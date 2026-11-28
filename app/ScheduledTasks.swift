@@ -189,29 +189,60 @@ struct TasksSettings: View {
         accountsSection.id("accounts")
     }
 
+    // Split into small pieces: as one expression the type checker of the CI compiler gives up.
     @ViewBuilder private func row(_ t: ScheduledTask, blocks: [TaskBlock], accounts: [TaskAccount]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Toggle(isOn: Binding(get: { t.on ?? false }, set: { on in Task { await run(["tasks", on ? "enable" : "disable", t.id]) } })) {
-                    Text(Demo.on ? Demo.mask(t.repo) : t.repo).bold()
-                }
-                .disabled(busy)
-                Spacer()
-                Button(L("Send now", "Jetzt senden")) { sendNow = t }.disabled(busy)
-                Button(L("Edit", "Bearbeiten")) { editTask = t }.buttonStyle(.link).disabled(busy)
-                Button(L("Delete", "Löschen")) { Task { await run(["tasks", "remove", t.id]) } }.buttonStyle(.link).disabled(busy)
-            }
-            Text([Self.scheduleText(t.schedule), (t.model ?? "sonnet").capitalized,
-                  t.account.map { a in accounts.first { $0.id == a }?.title ?? String(a.prefix(8)) } ?? L("account signed in", "angemeldetes Konto"),
-                  t.blocks.map { id in blocks.first { $0.id == id }?.name ?? id }.joined(separator: ", ")].joined(separator: " · "))
+            rowHeader(t)
+            Text(Self.summaryText(t, blocks: blocks, accounts: accounts))
                 .font(.caption).foregroundStyle(.secondary)
-            if let l = t.last {
-                HStack(spacing: 6) {
-                    Text(Self.statusText(l)).font(.caption).foregroundStyle(l.status == "failed" || l.status == "needs-setup" ? .orange : .secondary)
-                    if let s = l.session, let u = URL(string: s), s.hasPrefix("https://") {
-                        Link(L("Open session", "Sitzung öffnen"), destination: u).font(.caption)
-                    }
-                }
+            if let l = t.last { lastSendRow(l) }
+        }
+    }
+
+    private func rowHeader(_ t: ScheduledTask) -> some View {
+        let enabled = Binding<Bool>(get: { t.on ?? false }, set: { on in setEnabled(t, on) })
+        let title: String = Demo.on ? Demo.mask(t.repo) : t.repo
+        return HStack {
+            Toggle(isOn: enabled) { Text(title).bold() }
+                .disabled(busy)
+            Spacer()
+            Button(L("Send now", "Jetzt senden")) { sendNow = t }.disabled(busy)
+            Button(L("Edit", "Bearbeiten")) { editTask = t }.buttonStyle(.link).disabled(busy)
+            Button(L("Delete", "Löschen")) { remove(t) }.buttonStyle(.link).disabled(busy)
+        }
+    }
+
+    private func setEnabled(_ t: ScheduledTask, _ on: Bool) {
+        let verb: String = on ? "enable" : "disable"
+        Task { await run(["tasks", verb, t.id]) }
+    }
+
+    private func remove(_ t: ScheduledTask) {
+        Task { await run(["tasks", "remove", t.id]) }
+    }
+
+    /// Schedule, model, account and block names of one task, in one line.
+    private static func summaryText(_ t: ScheduledTask, blocks: [TaskBlock], accounts: [TaskAccount]) -> String {
+        let schedule: String = scheduleText(t.schedule)
+        let model: String = (t.model ?? "sonnet").capitalized
+        let account: String
+        if let a = t.account {
+            account = accounts.first { $0.id == a }?.title ?? String(a.prefix(8))
+        } else {
+            account = L("account signed in", "angemeldetes Konto")
+        }
+        let names: [String] = t.blocks.map { id -> String in blocks.first { $0.id == id }?.name ?? id }
+        let parts: [String] = [schedule, model, account, names.joined(separator: ", ")]
+        return parts.joined(separator: " · ")
+    }
+
+    private func lastSendRow(_ l: TaskFire) -> some View {
+        let bad: Bool = l.status == "failed" || l.status == "needs-setup"
+        let color: Color = bad ? .orange : .secondary
+        return HStack(spacing: 6) {
+            Text(Self.statusText(l)).font(.caption).foregroundStyle(color)
+            if let s = l.session, let u = URL(string: s), s.hasPrefix("https://") {
+                Link(L("Open session", "Sitzung öffnen"), destination: u).font(.caption)
             }
         }
     }
