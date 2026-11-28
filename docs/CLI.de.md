@@ -97,6 +97,8 @@ deploys where                           # Konfigurationsordner, Version, Schlüs
 deploys autofix [--dry-run]             # siehe AUTOFIX.md
 deploys guard [--dry-run] | status | schedule on|off   # Auto-Deploy wieder aus, wo es zurückkam
 deploys schedule daily 09:00 [--when-green] [--by-rules]   # deploy-changed --yes einmal am Tag (launchd oder Cron-Zeile)
+deploys autoship on | off | status          # selbst deployen, wenn jeder wartende Commit auf deine Muster passt (autoship.json; standardmäßig aus)
+deploys autoship run --dry-run              # jetzt einmal prüfen: was würde starten, warum wartet der Rest (run --yes deployt)
 deploys schedule daily 03:00 --when-green --skip-failed --between 03:00-05:00   # nachts gesammelt: was am selben Commit gescheitert ist, wartet; ein Lauf, den launchd zu spät startet (Mac schlief), startet nichts
 deploys hooks install [<repo>]          # vor jedem Push: welche Builds er starten würde (ein Git-Hook, nicht hooks.d)
 deploys logs mein-projekt --follow      # Build-Log laufend lesen (DEPLOYS_FOLLOW_EVERY Sekunden)

@@ -68,6 +68,7 @@
 #   deploys lock <p> "why" | lock [list] [--json]   close one project for starts until it is unlocked (no time window)
 #   deploys unlock <p>                        open a locked project again
 #   deploys morning [--hours 24] [--json] [--no-notify] [--offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting (a file and a notification)
+#   deploys autoship on|off|status | run [--dry-run] [--yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
 #   deploys digest [--days 7] [--json] [--no-savings]   the last week from the journal: deploys, failures, savings
 #   deploys timeline [--days 3] [--project <p>] [--limit 50]   what happened, newest day first (from the journal)
 #   deploys recovery [--days 30] [--project <p>]   how long a failure lasted until the next deploy
@@ -467,7 +468,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh"; fi
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix schedule morning disk; do
+for _l in risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix schedule morning autoship disk; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -2929,6 +2930,8 @@ case "${1:-} ${2:-}" in
   "check start"|"check run") require_write "check" ;;
   # The nightly run checks repos and may open fix PRs; its settings and status only read.
   "nightly run"|"nightly start"|"nightly ") require_write "nightly" ;;
+  "autoship on") require_write "autoship on" ;;
+  "autoship run") ! args_has "--yes" "${@:3}" || args_has "--dry-run -n" "${@:3}" || require_write "autoship run --yes" ;;
   "autofix "|"autofix --"*|"guard "|"guard --"*)
     args_has "--dry-run --preview" "${@:2}" || require_write "$1" ;;
 esac
@@ -3932,6 +3935,7 @@ case "${1:-} ${2:-}" in
     declare -F note_main >/dev/null || die "lib/notes.sh is not next to deploys."
     note_main "${@:2}" ;;
 
+  "autoship "*) declare -F autoship_main >/dev/null || die "lib/autoship.sh is not next to deploys."; autoship_main "${@:2}" ;;
   "morning "*) declare -F morning_main >/dev/null || die "lib/morning.sh is not next to deploys."; morning_main "${@:2}" ;;
   "digest "*)
     declare -F digest_main >/dev/null || die "lib/digest.sh is not next to deploys."

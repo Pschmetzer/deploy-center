@@ -101,7 +101,7 @@ struct SettingsView: View {
             page(.general) { _ in generalSection; notificationsSection; updatesSection; CommandPaletteSettings() }
             page(.platforms) { _ in platformsSection; HealthCard(store: store); HealthScoreCard(); AccountsCard(store: store); FailureGroupsCard(store: store) }
             page(.projects) { _ in projectsSection }
-            page(.deploy) { _ in deploySection; DeployWindowSettings(); RulesSettings(); GuardSettings(store: store); PRsSettingsSection() }
+            page(.deploy) { _ in deploySection; DeployWindowSettings(); RulesSettings(); AutoshipSettings(store: store); GuardSettings(store: store); PRsSettingsSection() }
             page(.costs) { _ in costsSection }
             page(.claude) { proxy in
                 ClaudeSettings { withAnimation { proxy.scrollTo("autofix", anchor: .top) } }
