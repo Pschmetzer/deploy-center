@@ -60,6 +60,18 @@ YEAR="$(date +%Y)"
 # built app by release.sh) the appcast's minimumSystemVersion. Change it here only.
 MIN_OS="15.0"
 
+# The installed app serves the MCP server from its own Resources, so --install fetches its packages
+# when they are missing (a fresh clone or worktree). Without that, the new copy would lose the server.
+if [ "$install" = 1 ] && [ ! -d integrations/mcp/node_modules/@modelcontextprotocol ]; then
+  echo "build.sh: installing the MCP server's packages (integrations/mcp) ..." >&2
+  if ! { command -v npm >/dev/null && (cd integrations/mcp && npm ci --omit=dev >&2); }; then
+    rm -rf integrations/mcp/node_modules
+    [ ! -d "$HOME/Applications/Deploy Center.app/Contents/Resources/mcp" ] \
+      || die "the MCP packages could not be installed (npm); not replacing an app that has the MCP server"
+    echo "build.sh: the MCP packages could not be installed (npm); building without the MCP server." >&2
+  fi
+fi
+
 # Sparkle (in-app updates): the pinned, checksum-verified release from scripts/sparkle.sh.
 # SPARKLE_FEED_URL and SPARKLE_PUBLIC_KEY override the feed and key only for local update tests.
 SPARKLE="$(scripts/sparkle.sh)"
