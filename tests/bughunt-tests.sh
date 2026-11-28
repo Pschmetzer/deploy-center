@@ -3,6 +3,7 @@
 # No network, no real projects.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
+export PATH="$PWD/tests/stubs:$PATH"   # never the real vercel: it opens a login page
 exec </dev/null
 fails=0
 ok()   { echo "ok   $1"; }
@@ -71,10 +72,12 @@ done
 rm -f "$DEPLOYS_CONFIG/budget.json"
 
 # --- changed, deploy-changed, plan: a read that gave nothing at all is "could not tell" (exit 1), not a table or a jq crash ---
-nc="$tmp/nocfg"; mkdir -p "$nc/c" "$nc/h"
+nc="$tmp/nocfg"; mkdir -p "$nc/c" "$nc/h" "$nc/bin"
+# Stand-ins for the CLIs: the real vercel, started with an empty HOME, opens a login page in the browser.
+for cli in vercel gh glab; do printf '#!/bin/sh\necho "Error: not logged in" >&2\nexit 1\n' > "$nc/bin/$cli"; chmod +x "$nc/bin/$cli"; done
 for c in "changed" "deploy-changed" "deploy-changed --yes" "plan" "plan --json"; do
   read -ra cw <<<"$c"
-  out="$(DEPLOYS_CONFIG="$nc/c" HOME="$nc/h" DEPLOYS_NO_GITHUB=1 env -u DEPLOYS_LIB bash ./deploys "${cw[@]}" 2>&1)"; rc=$?
+  out="$(DEPLOYS_CONFIG="$nc/c" HOME="$nc/h" DEPLOYS_NO_GITHUB=1 DEPLOYS_VERCEL_NO_KEYCHAIN=1 PATH="$nc/bin:$PATH" env -u DEPLOYS_LIB bash ./deploys "${cw[@]}" 2>&1)"; rc=$?
   expect "deploys $c: nothing could be read is an error (1)" "$rc" "1"
   expect "deploys $c: no jq error, no missing command, no table or promise after the error" \
     "$(grep -c -E 'jq:|command not found|PLATFORM|Would deploy|Nothing to deploy' <<<"$out")" "0"

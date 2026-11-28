@@ -16,6 +16,11 @@ expect "296: but not a POST" \
 printf '#!/bin/bash\nexec /bin/sleep 5\n' > "$tmp/hang"; chmod +x "$tmp/hang"
 expect "297: cli_limit stops a hanging call" "$( (DEPLOYS_CLI_TIMEOUT=1 cli_limit "$tmp/hang" 2>&1; echo "rc=$?") | tr '\n' ' ')" "$tmp/hang: no answer after 1s (DEPLOYS_CLI_TIMEOUT) rc=124 "
 
+# And what it started ends with it (the vercel CLI is node with a native child).
+printf '#!/bin/bash\n/bin/sleep 30 >/dev/null 2>&1 &\necho $! > "%s"\nwait\n' "$tmp/kid.pid" > "$tmp/hang-tree"; chmod +x "$tmp/hang-tree"
+( DEPLOYS_CLI_TIMEOUT=1 cli_limit "$tmp/hang-tree" >/dev/null 2>&1 ); /bin/sleep 0.3
+expect "297: cli_limit stops the children too" "$(kill -0 "$(cat "$tmp/kid.pid")" 2>/dev/null && echo alive || echo gone)" "gone"
+
 # 307: a window.json that cannot be read is exit 2, not 1 ("closed").
 fresh; echo '{"deny":' > "$e2e/config/window.json"
 expect "307: window with a broken window.json is 2" "$(run "$O" "$E" window)" "2"

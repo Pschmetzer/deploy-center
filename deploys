@@ -371,7 +371,11 @@ cli_limit() {  # cli_limit <program> <args...>
   if type -P perl >/dev/null 2>&1; then
     perl -e 'my $t = shift; my $pid = fork(); die "fork: $!\n" unless defined $pid;
       if ($pid == 0) { exec { $ARGV[0] } @ARGV; print STDERR "$ARGV[0]: $!\n"; exit 127; }
-      $SIG{ALRM} = sub { kill "TERM", $pid; print STDERR "$ARGV[0]: no answer after ${t}s (DEPLOYS_CLI_TIMEOUT)\n"; exit 124; };
+      $SIG{ALRM} = sub {
+        # The whole tree: the vercel CLI is node starting a native program, which would live on (and keep a login waiting).
+        my %kids; for (`ps -A -o pid= -o ppid=`) { my ($c, $p) = split; push @{$kids{$p}}, $c }
+        my @all = ($pid); for (my $i = 0; $i < @all; $i++) { push @all, @{$kids{$all[$i]} || []} }
+        kill "TERM", @all; print STDERR "$ARGV[0]: no answer after ${t}s (DEPLOYS_CLI_TIMEOUT)\n"; exit 124; };
       alarm $t; waitpid($pid, 0); exit($? & 127 ? 128 + ($? & 127) : $? >> 8);' "$s" "$@"
   elif type -P timeout >/dev/null 2>&1; then timeout "$s" "$@"
   elif type -P gtimeout >/dev/null 2>&1; then gtimeout "$s" "$@"

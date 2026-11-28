@@ -12,6 +12,8 @@
 # The integration tests need `npm ci` in integrations/mcp and integrations/vscode for their full run.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
+# No suite may reach the real vercel CLI (a suite with a stand-in of its own puts it before this one).
+export PATH="$PWD/tests/stubs:$PATH"
 quick=0 list=0 only="" changed=0
 while [ $# -gt 0 ]; do
   case "$1" in
