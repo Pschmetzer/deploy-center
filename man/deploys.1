@@ -74,6 +74,7 @@ No key is ever printed.
   deploys lock <p> "why" | lock [list] [\-\-json]   close one project for starts until it is unlocked (no time window)
   deploys unlock <p>                        open a locked project again
   deploys morning [\-\-hours 24] [\-\-json] [\-\-no\-notify] [\-\-offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting (a file and a notification)
+  deploys autoship on|off|status | run [\-\-dry\-run] [\-\-yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
   deploys digest [\-\-days 7] [\-\-json] [\-\-no\-savings]   the last week from the journal: deploys, failures, savings
   deploys timeline [\-\-days 3] [\-\-project <p>] [\-\-limit 50]   what happened, newest day first (from the journal)
   deploys recovery [\-\-days 30] [\-\-project <p>]   how long a failure lasted until the next deploy

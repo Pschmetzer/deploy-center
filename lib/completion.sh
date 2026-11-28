@@ -10,13 +10,14 @@ completion_main() {
     cmds="$( { grep -E '^  "[a-z][a-z -]*"\*?(\|"[a-z][a-z -]*"\*?)*\)' "$SELF" 2>/dev/null | sed 's/).*//' | tr '|' '\n' | sed -n 's/^ *"\([a-z][a-z-]*\)[ "].*/\1/p'; printf '%s\n' "${PROVIDERS[@]}" completion --help --version; } | sort -u | paste -sd' ' -)"
     # The case labels cannot be read when this script is not a readable file (a pipe, a different layout): then the
     # built-in list is what is completed, so a completion is never empty.
-    [ "$(printf '%s\n' $cmds | wc -l | tr -d ' ')" -ge 30 ] || cmds="$cmds $(printf '%s ' list deploy deploy-changed rollback status cancel logs watch verify risk history diff notes open details doctor config guard freeze digest journal idle certs creds secrets plan rules team scan check autofix autodeploy schedule readonly price budget hooks hook ignore metrics explain simulate triggers where window providers ai gitlab completion | tr ' ' '\n' | sort -u | paste -sd' ' -)"
+    [ "$(printf '%s\n' $cmds | wc -l | tr -d ' ')" -ge 30 ] || cmds="$cmds $(printf '%s ' list deploy deploy-changed rollback status cancel logs watch verify risk history diff notes open details doctor config guard freeze digest journal idle certs creds secrets plan rules team scan check autofix autodeploy autoship schedule readonly price budget hooks hook ignore metrics explain simulate triggers where window providers ai gitlab completion | tr ' ' '\n' | sort -u | paste -sd' ' -)"
     # The words that follow a command (second place), one line per command: "<command>:<words>". The one place for
     # them: zsh, bash and fish read this table (a word listed three times drifts apart).
     subs_table="autodeploy:allow allowed revoke
 guard:status schedule
 schedule:daily off status
 morning:schedule
+autoship:on off status run
 hooks:install uninstall status
 team:add remove list refresh journal init
 scan:start status list log
@@ -47,6 +48,7 @@ freeze:status add import remove clear --json
 lock:list --json
 digest:--days --json --no-savings --format
 morning:--hours --json --no-notify --no-file --offline
+autoship:--dry-run --yes --json
 preview:--json
 timeline:--days --project --limit --json
 recovery:--days --project --json

@@ -188,6 +188,8 @@ deploys team init me/my-repo > deploy-center.json   # a shared config from this 
 deploys schedule daily 09:00 [--when-green] [--by-rules]   # deploy-changed --yes once a day (launchd, or the cron line)
 deploys schedule daily 03:00 --when-green --skip-failed --between 03:00-05:00   # a nightly batch: what failed at the same commit waits, and a run launchd starts late (the Mac slept) starts nothing
 deploys schedule daily 09:00 --weekdays   # Monday to Friday only
+deploys autoship on | off | status          # deploy by itself when every waiting commit matches your patterns (autoship.json; off by default)
+deploys autoship run --dry-run              # one check now: what would start, and why the rest waits (run --yes deploys)
 deploys schedule off | status [--json]
 deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # before each push: which builds it would start (integrations/hooks); --hook pre-commit stops a commit that adds a key
 deploys hooks uninstall | status [<repo>]

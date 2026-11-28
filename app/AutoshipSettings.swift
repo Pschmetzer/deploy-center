@@ -1,0 +1,272 @@
+// Deploy Center — Settings > Deploy & guard > Autoship: deploy by itself, but only when every waiting
+// commit matches one of your patterns. The settings are ~/.config/deploys/autoship.json; the checks and
+// the deploys are `deploys autoship` (lib/autoship.sh) with its launchd job. Auto-deploy at the host
+// stays off. Off until switched on; with no patterns nothing is deployed.
+
+import SwiftUI
+
+struct AutoshipConfig: Equatable {
+    var projects: [String] = []        // "vercel/<name>"
+    var patterns: [String] = []        // regular expressions on the full commit message
+    var intervalMinutes = 15
+    var quietMinutes = 10
+    var maxPerDay = 3
+    var notify = true
+
+    static var url: URL {
+        let dir = ProcessInfo.processInfo.environment["DEPLOYS_CONFIG"].map { URL(fileURLWithPath: $0) }
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/deploys")
+        return dir.appendingPathComponent("autoship.json")
+    }
+
+    /// One pattern per line; empty lines are dropped (an empty pattern would match every commit).
+    static func lines(_ s: String) -> [String] {
+        s.split(whereSeparator: \.isNewline).map(String.init).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+
+    /// Why this cannot be saved, or nil.
+    var problem: String? {
+        for p in patterns where (try? NSRegularExpression(pattern: p)) == nil {
+            return L("Not a valid regular expression: \(p)", "Kein gültiger regulärer Ausdruck: \(p)")
+        }
+        return nil
+    }
+
+    /// True when `new` can deploy something `old` could not: saving that while autoship is on asks for the owner check.
+    static func widens(from old: AutoshipConfig, to new: AutoshipConfig) -> Bool {
+        !Set(new.projects).subtracting(old.projects).isEmpty || !Set(new.patterns).subtracting(old.patterns).isEmpty
+            || new.maxPerDay > old.maxPerDay || new.quietMinutes < old.quietMinutes
+    }
+
+    static func parse(_ data: Data?) -> AutoshipConfig {
+        var c = AutoshipConfig()
+        guard let data, let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return c }
+        c.projects = (o["projects"] as? [Any])?.compactMap { $0 as? String } ?? []
+        c.patterns = ((o["patterns"] as? [Any])?.compactMap { $0 as? String } ?? []).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        // The same limits as the script (autoship_config).
+        func num(_ k: String, _ d: Int, _ lo: Int, _ hi: Int) -> Int { (o[k] as? NSNumber).map { min(max($0.intValue, lo), hi) } ?? d }
+        c.intervalMinutes = num("intervalMinutes", 15, 5, 1440)
+        c.quietMinutes = num("quietMinutes", 10, 0, 1440)
+        c.maxPerDay = num("maxPerDay", 3, 0, 50)
+        c.notify = o["notify"] as? Bool ?? true
+        return c
+    }
+
+    /// The file's text; keys of `old` the app does not know are kept.
+    func encoded(over old: Data?) throws -> Data {
+        var o = old.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] } ?? [:]
+        o["projects"] = projects; o["patterns"] = patterns
+        o["intervalMinutes"] = intervalMinutes; o["quietMinutes"] = quietMinutes; o["maxPerDay"] = maxPerDay
+        o["notify"] = notify
+        var d = try JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        d.append(0x0A)
+        return d
+    }
+
+    static func load() -> AutoshipConfig { parse(try? Data(contentsOf: url)) }
+    /// An error text when it failed; a file that is not valid JSON is never written over.
+    func save() -> String? {
+        if let p = problem { return p }
+        let old = try? Data(contentsOf: Self.url)
+        if DeployWindowConfig.unreadable(old) {
+            return L("autoship.json is not valid JSON; nothing was changed. Fix it by hand first.",
+                     "autoship.json ist kein gültiges JSON; es wurde nichts geändert. Erst von Hand korrigieren.")
+        }
+        do { try PrivateFile.write(try encoded(over: old), to: Self.url); return nil }
+        catch { return error.localizedDescription }
+    }
+}
+
+struct AutoshipStatus: Decodable {
+    let scheduled: Bool
+    let runs: [Run]
+    let pathMissing: [String]
+    struct Run: Decodable, Identifiable {
+        let at: Double
+        let project: String
+        let code: String
+        let detail: String
+        let reason: String
+        var id: String { "\(project)-\(code)-\(at)" }
+
+        /// What happened, or why it waits.
+        var text: String {
+            let waits = L("waiting because ", "wartet, weil ")
+            switch code {
+            case "deploy": return L("deploy started (approved commits: ", "Deploy gestartet (freigegebene Commits: ") + detail + ")"
+            case "failed": return L("the deploy did not start (\(detail)); not tried again by itself", "der Deploy ist nicht gestartet (\(detail)); wird nicht von selbst wiederholt")
+            case "nothing-waits": return L("nothing waits", "nichts wartet")
+            case "building": return waits + L("a build is running", "ein Build läuft")
+            case "no-patterns": return waits + L("no patterns are set", "keine Muster eingetragen sind")
+            case "bad-pattern": return waits + L("this pattern is not a valid regular expression: \(detail)", "dieses Muster kein gültiger regulärer Ausdruck ist: \(detail)")
+            case "blocked": return waits + L("the preview says no: \(detail)", "die Vorschau abrät: \(detail)")
+            case "incomplete": return waits + L("not all waiting commits could be checked", "nicht alle wartenden Commits geprüft werden konnten")
+            case "unmatched": return waits + L("a commit matches no pattern (\(detail))", "ein Commit auf kein Muster passt (\(detail))")
+            case "quiet": return waits + L("of the quiet time (\(detail) min left)", "die Ruhezeit läuft (noch \(detail) Min)")
+            case "already-tried": return waits + L("\(detail) was already started once", "\(detail) schon einmal gestartet wurde")
+            case "limit": return waits + L("the limit of \(detail) deploys a day is reached", "die Grenze von \(detail) Deploys am Tag erreicht ist")
+            case "not-checkable": return waits + L("it cannot be checked: ", "es nicht prüfbar ist: ") + reason
+            case "error": return L("the check failed: ", "die Prüfung ist fehlgeschlagen: ") + reason
+            default: return reason
+            }
+        }
+    }
+}
+
+struct AutoshipSettings: View {
+    @ObservedObject var store: Store
+    @AppStorage("demoMode") private var demoMode = false
+    @State private var config = AutoshipConfig.load()
+    @State private var saved = AutoshipConfig.load()
+    @State private var patternText = AutoshipConfig.load().patterns.joined(separator: "\n")
+    @State private var status: AutoshipStatus?
+    @State private var readError: String?
+    @State private var saveError: String?
+    @State private var message: String?
+    @State private var failed = false
+    @State private var busy = false
+
+    private var dirty: Bool { config != saved }
+
+    /// The projects that can be chosen: those that can be deployed from a repo, plus any already in the file.
+    private var choices: [String] {
+        let known = Platform.allCases.flatMap { store.items[$0] ?? [] }
+            .filter { $0.deployable && $0.repo != nil }.map { "\($0.platform.cli)/\($0.name)" }
+        return Array(Set(known).union(config.projects)).sorted()
+    }
+
+    private func shown(_ key: String) -> String {
+        guard Demo.on, let slash = key.firstIndex(of: "/") else { return key }
+        return String(key[...slash]) + Demo.mask(String(key[key.index(after: slash)...]))
+    }
+
+    var body: some View {
+        Section {
+            Text(L("Deploys by itself, from this Mac, but only when every waiting commit matches one of your patterns, the preview says ok, nothing blocks it and the daily limit is not reached. Auto-deploy at the host stays off.",
+                   "Deployt von selbst, von diesem Mac aus, aber nur wenn jeder wartende Commit auf eines deiner Muster passt, die Vorschau ok sagt, nichts blockiert und die Tagesgrenze nicht erreicht ist. Auto-Deploy beim Anbieter bleibt aus."))
+                .font(.caption).foregroundStyle(.secondary)
+
+            Toggle(L("Deploy when only approved commits wait", "Automatisch deployen, wenn nur freigegebene Commits warten"), isOn: Binding(
+                get: { status?.scheduled ?? false },
+                set: { on in Task {
+                    if on, !(await OwnerCheck.confirm(L("let it deploy by itself", "es selbst deployen lassen"))) { return }
+                    await run(["autoship", on ? "on" : "off"])
+                } }))
+                // Switching off always works; switching on waits until what is on screen is saved.
+                .disabled(busy || status == nil || (dirty && status?.scheduled != true))
+            if let s = status, s.scheduled, !s.pathMissing.isEmpty {
+                PathMissingLine(missing: s.pathMissing, busy: busy) { Task { await run(["autoship", "on"]) } }
+            }
+            if saved.projects.isEmpty || saved.patterns.isEmpty {
+                Text(L("Nothing is deployed until at least one project and one pattern are saved.",
+                       "Deployt wird erst, wenn mindestens ein Projekt und ein Muster gespeichert sind."))
+                    .font(.caption).foregroundStyle(Color.warningText)
+            }
+
+            DisclosureGroup(L("Projects (\(config.projects.count) chosen)", "Projekte (\(config.projects.count) gewählt)")) {
+                if choices.isEmpty {
+                    Text(L("No project with a repo has been read yet.", "Noch kein Projekt mit Repo gelesen.")).font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(choices, id: \.self) { key in
+                    Toggle(shown(key), isOn: Binding(
+                        get: { config.projects.contains(key) },
+                        set: { on in config.projects = on ? (config.projects + [key]).sorted() : config.projects.filter { $0 != key } }))
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L("Approved commit messages (one regular expression per line)", "Freigegebene Commit-Nachrichten (ein regulärer Ausdruck je Zeile)"))
+                TextEditor(text: Binding(get: { patternText }, set: { patternText = $0; config.patterns = AutoshipConfig.lines($0) }))
+                    .font(.body.monospaced()).frame(minHeight: 70)
+                    .accessibilityLabel(L("Patterns for approved commit messages", "Muster für freigegebene Commit-Nachrichten"))
+                Text(L("Tested on the whole message; ^ is its start. Examples: ^docs:   or   Approved-by: release-bot. No patterns: nothing is deployed.",
+                       "Geprüft wird die ganze Nachricht; ^ ist ihr Anfang. Beispiele: ^docs:   oder   Approved-by: release-bot. Ohne Muster wird nichts deployt."))
+                    .font(.caption).foregroundStyle(.secondary)
+                Text(L("Whoever can write a commit message can match a pattern: use this only where you trust everyone who can merge.",
+                       "Wer eine Commit-Nachricht schreiben kann, kann ein Muster treffen: nur nutzen, wo du allen traust, die mergen dürfen."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            picker(L("Check every", "Prüfen alle"), [5, 10, 15, 30, 60], $config.intervalMinutes) { L("\($0) min", "\($0) Min") }
+            picker(L("Quiet time after the last commit", "Ruhezeit nach dem letzten Commit"), [0, 5, 10, 20, 30, 60], $config.quietMinutes) { L("\($0) min", "\($0) Min") }
+            picker(L("At most per project and day", "Höchstens je Projekt und Tag"), [1, 2, 3, 5, 10], $config.maxPerDay) { "\($0)" }
+            Toggle(L("Notify on a deploy or an error", "Mitteilung bei Deploy oder Fehler"), isOn: $config.notify)
+
+            if let p = config.problem { ErrorText(p) }
+            else if let saveError { ErrorText(saveError) }
+            HStack {
+                Button(L("Save", "Sichern")) { Task { await save() } }.disabled(!dirty || config.problem != nil || busy)
+                Button(L("Revert", "Zurücksetzen")) { config = saved; patternText = saved.patterns.joined(separator: "\n"); saveError = nil }.disabled(!dirty)
+                Spacer()
+                Button(L("Check now (deploys nothing)", "Jetzt prüfen (deployt nichts)")) { Task { await run(["autoship", "run", "--dry-run"], show: true) } }
+                    .disabled(busy || dirty)
+                if busy { ProgressView().controlSize(.small) }
+            }
+            if let readError {
+                ErrorText(L("Could not read the autoship status: ", "Autoship-Status nicht lesbar: ") + Demo.scrub(readError, items: allItems))
+            }
+            if let message {
+                if failed { ErrorText(message) }
+                else { Text(message).font(.caption.monospaced()).textSelection(.enabled).foregroundStyle(.secondary) }
+            }
+
+            if let runs = status?.runs, !runs.isEmpty {
+                DisclosureGroup(L("Last runs", "Letzte Läufe")) {
+                    ForEach(runs.prefix(20)) { r in
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(shown(r.project) + " · " + uiDate(Date(timeIntervalSince1970: r.at), date: .abbreviated, time: .shortened))
+                            Text(Demo.scrub(r.text, items: allItems)).foregroundStyle(r.code == "failed" || r.code == "error" ? Color.warningText : .secondary)
+                        }
+                        .font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+        } header: {
+            Text(L("Autoship", "Auto-Deploy für freigegebene Commits"))
+        }
+        .task {
+            // Changed by hand or by the CLI while Settings was closed: read again, unless edits wait to be saved.
+            if !dirty { let fresh = AutoshipConfig.load(); config = fresh; saved = fresh; patternText = fresh.patterns.joined(separator: "\n") }
+            await reload()
+        }
+    }
+
+    private var allItems: [Item] { Platform.allCases.flatMap { store.items[$0] ?? [] } }
+
+    /// The fixed choices plus a value set by hand, so the picker never shows an empty selection.
+    private func picker(_ title: String, _ base: [Int], _ value: Binding<Int>, _ label: @escaping (Int) -> String) -> some View {
+        Picker(title, selection: value) {
+            ForEach(Array(Set(base + [value.wrappedValue])).sorted(), id: \.self) { n in Text(label(n)).tag(n) }
+        }
+    }
+
+    private func save() async {
+        let on = status?.scheduled == true
+        if on, AutoshipConfig.widens(from: saved, to: config),
+           !(await OwnerCheck.confirm(L("let it deploy more by itself", "mehr selbst deployen lassen"))) { return }
+        saveError = config.save()
+        guard saveError == nil else { return }
+        let newInterval = config.intervalMinutes != saved.intervalMinutes
+        saved = config
+        // The job holds the interval: written again when it changed.
+        if on && newInterval { await run(["autoship", "on"]) }
+    }
+
+    private func reload() async {
+        do {
+            status = try await Tool.json(["autoship", "status", "--json"], as: AutoshipStatus.self, timeout: 20)
+            readError = nil
+        } catch { readError = error.localizedDescription }
+    }
+
+    private func run(_ args: [String], show: Bool = false) async {
+        busy = true; defer { busy = false }
+        do {
+            let out = String(data: try await Tool.run(args, timeout: 300), encoding: .utf8)?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            message = show && !out.isEmpty ? Demo.scrub(LogTools.maskSecrets(out), items: allItems) : nil
+            failed = false
+        } catch { message = Demo.scrub(LogTools.maskSecrets(error.localizedDescription), items: allItems); failed = true }
+        await reload()
+    }
+}
