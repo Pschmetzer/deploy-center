@@ -102,6 +102,10 @@ autoship_facts() {
       | jq -c '{status, total:.total_commits, commits:[.commits[] | {sha, message:.commit.message, at:.commit.committer.date}]}' 2>/dev/null)" || cmp=null
     prev="$("$SELF" preview "$plat:$name" --json </dev/null 2>/dev/null | jq -c . 2>/dev/null)" || prev=null
   fi
+  # A locked project (deploys lock) is not in the preview, and `deploy` would refuse it: that must not count
+  # as a start, or the commit would never be tried again after unlocking.
+  local locked=""; ! declare -F lock_denied >/dev/null || locked="$(lock_denied "$name")"
+  [ -z "$locked" ] || prev="$(jq -c --arg w "$locked" 'if . == null then . else .verdict = "blocked" | .blockers += [$w] end' <<<"$prev")"
   jq -nc --arg head "$head" --arg problem "$problem" --argjson cmp "${cmp:-null}" --argjson prev "${prev:-null}" \
     '{changed:true, building:false, problem:(if $problem == "" then null else $problem end), headSha:$head, compare:$cmp, preview:$prev}'
 }

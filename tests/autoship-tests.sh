@@ -99,6 +99,12 @@ rm -f "$(autoship_state_file)"
 jq -c '.total_commits = 400' "$tmp/compare.json" > "$tmp/c" && mv "$tmp/c" "$tmp/compare.json"
 autoship_run --yes >/dev/null 2>&1
 expect "shortened list: nothing starts" "$(started):$(jq -r '.runs[0].code' "$(autoship_state_file)")" "0:incomplete"
+echo '{"site":{"reason":"hold on"}}' > "$DEPLOYS_CONFIG/project-locks.json"
+rm -f "$(autoship_state_file)"
+autoship_run --yes >/dev/null 2>&1
+expect "a locked project: nothing starts, nothing counted" "$(started):$(jq -r '[.runs[0].code, (.counts | length | tostring)] | join(" ")' "$(autoship_state_file)")" "0:blocked 0"
+rm -f "$DEPLOYS_CONFIG/project-locks.json"
+jq -c '.total_commits = 1' "$tmp/compare.json" > "$tmp/c" && mv "$tmp/c" "$tmp/compare.json"
 echo '[]' > "$tmp/row.json"
 autoship_run --yes >/dev/null 2>&1; rc=$?
 expect "unknown project: error, nothing starts" "$rc:$(jq -r '.runs[0].code' "$(autoship_state_file)")" "1:error"
@@ -112,6 +118,7 @@ expect "status: off by default" "$(d status --json 2>/dev/null | jq -c .schedule
 echo '{"projects":["vercel/site"],"patterns":["^docs:"],"intervalMinutes":20}' > "$(autoship_file)"
 d on >/dev/null 2>&1
 expect "on: the job runs autoship run --yes" "$(grep -c '<string>autoship</string><string>run</string><string>--yes</string>' "$plist" 2>/dev/null)" "1"
+expect "on: the job starts this repo's script, as the other jobs do" "$(grep -cF "<string>/bin/bash</string><string>$PWD/deploys</string>" "$plist" 2>/dev/null)" "1"
 expect "on: every 20 minutes" "$(grep -c '<key>StartInterval</key><integer>1200</integer>' "$plist" 2>/dev/null)" "1"
 expect "status: on" "$(d status --json 2>/dev/null | jq -c .scheduled)" "true"
 d off >/dev/null 2>&1
