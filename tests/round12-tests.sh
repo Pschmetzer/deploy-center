@@ -3,6 +3,7 @@
 # the window zone, GitLab hosts, doctor, version and small helpers. No network, no real projects.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
+export PATH="$PWD/tests/stubs:$PATH"   # never the real vercel: it opens a login page
 exec </dev/null
 fails=0
 ok()   { echo "ok   $1"; }
