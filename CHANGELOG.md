@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: `./build.sh --install` from a checkout without the MCP packages installed an app without the MCP server ("Connection closed"); it now runs `npm ci` in `integrations/mcp` first, and keeps the installed app when that fails
 - Fixed: a `vercel` call that hit the time limit left the CLI's native program running (it could keep a login page waiting); the whole process tree ends now. The tests no longer reach the real `vercel` CLI, which opened "Authorize Device" in the browser.
 - Tasks: "Get the token …" next to a routine without one opens it on claude.ai and takes the token you copy there from the clipboard into the keychain (and clears the clipboard), no terminal needed
 - New: autoship (`deploys autoship`, Mac app: Settings › Deploy & guard): deploy by itself, but only when every waiting commit matches one of your patterns (full commit message), the preview says ok, the newest commit has been quiet for a while and the day's limit is not reached. It deploys exactly the commit it checked, from this Mac; auto-deploy at the host stays off. Off until you turn it on; no patterns, no deploy
