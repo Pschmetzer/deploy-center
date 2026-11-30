@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Policy for .github/workflows/*.yml, so the hardening cannot be undone by a later edit:
+every `uses:` of an outside action is pinned to a 40-character commit SHA, every job has timeout-minutes,
+every actions/checkout sets persist-credentials: false, and the file has a top-level permissions block.
+Usage: check-workflows.py [repo-root]. Stdlib only (a line scan, not a YAML parser)."""
+import re
+import sys
+from pathlib import Path
+
+root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent
+files = sorted((root / ".github" / "workflows").glob("*.yml"))
+if not files:
+    print("check-workflows: no workflows found", file=sys.stderr)
+    sys.exit(2)
+problems = []
+for f in files:
+    text = f.read_text(encoding="utf-8")
+    name = f.name
+    if not re.search(r"^permissions:", text, re.M):
+        problems.append(f"{name}: no top-level permissions block")
+    head, _, body = text.partition("\njobs:\n")
+    for m in re.finditer(r"^\s*-?\s*uses:\s*(\S+)", text, re.M):
+        ref = m.group(1)
+        if ref.startswith("./") or ref.startswith("docker://"):
+            continue
+        if not re.search(r"@[0-9a-f]{40}$", ref):
+            problems.append(f"{name}: {ref} is not pinned to a commit SHA")
+    for job in re.split(r"\n  (?=[A-Za-z0-9_-]+:[ ]*\n)", "\n" + body):
+        jm = re.match(r"([A-Za-z0-9_-]+):", job)
+        if not jm:
+            continue
+        jn = jm.group(1)
+        if "uses: ./" in job.split("steps:")[0] or re.search(r"^    uses:", job, re.M):
+            continue  # a reusable-workflow call has no steps or timeout of its own
+        if not re.search(r"^    timeout-minutes:", job, re.M):
+            problems.append(f"{name}: job {jn} has no timeout-minutes")
+        for c in re.finditer(r"uses:\s*actions/checkout@[^\n]*\n(.*?)(?=\n\s*- |\Z)", job, re.S):
+            if "persist-credentials: false" not in c.group(1):
+                problems.append(f"{name}: job {jn}: actions/checkout without persist-credentials: false")
+for p in problems:
+    print(f"check-workflows: {p}", file=sys.stderr)
+print(f"check-workflows: {len(files)} workflows, {len(problems)} problems")
+sys.exit(1 if problems else 0)
