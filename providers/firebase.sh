@@ -82,11 +82,18 @@ firebase_meta() {
 firebase_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && firebase_project >/dev/null 2>&1 && firebase_key >/dev/null 2>&1; }
 
 firebase_sites() {
-  local p out
+  local p out all='{"sites":[]}' tok="" n=0
   p="$(firebase_project)" || return 1
-  out="$(firebase_call GET "/projects/$p/sites?pageSize=100")" || return 1
-  printf '%s' "$out" | jq -e '(.sites // []) | type == "array"' >/dev/null 2>&1 || { echo "Firebase answered without a site list" >&2; return 1; }
-  printf '%s' "$out"
+  while :; do
+    out="$(firebase_call GET "/projects/$p/sites?pageSize=100${tok:+&pageToken=$tok}")" || return 1
+    printf '%s' "$out" | jq -e '(.sites // []) | type == "array"' >/dev/null 2>&1 || { echo "Firebase answered without a site list" >&2; return 1; }
+    all="$(printf '%s' "$out" | jq -c --argjson a "$all" '{sites: ($a.sites + (.sites // []))}')" || return 1
+    tok="$(printf '%s' "$out" | jq -r '.nextPageToken // ""')"
+    [ -n "$tok" ] || break
+    case "$tok" in *[!A-Za-z0-9._~-]*) echo "Firebase sent a page token that cannot be used" >&2; return 1 ;; esac
+    n=$((n + 1)); [ "$n" -lt 20 ] || { echo "Firebase: more than 2000 sites, stopped reading" >&2; return 1; }
+  done
+  printf '%s' "$all"
 }
 
 # The newest releases of the live channel of a site, newest first, as a JSON array.
