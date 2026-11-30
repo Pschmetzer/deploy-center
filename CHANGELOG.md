@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A queued row says about how long it waits ("place 4 of 7 (about 4 min)"), worked out from the usual build time and the number of parallel builds
 - Fixed: `./build.sh --install` from a checkout without the MCP packages installed an app without the MCP server ("Connection closed"); it now runs `npm ci` in `integrations/mcp` first, and keeps the installed app when that fails
 - Fixed: a `vercel` call that hit the time limit left the CLI's native program running (it could keep a login page waiting); the whole process tree ends now. The tests no longer reach the real `vercel` CLI, which opened "Authorize Device" in the browser.
 - Tasks: "Get the token …" next to a routine without one opens it on claude.ai and takes the token you copy there from the clipboard into the keychain (and clears the clipboard), no terminal needed
