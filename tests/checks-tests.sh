@@ -64,6 +64,18 @@ expect "check-build: a different Sparkle pin fails" "$(python3 -I scripts/check-
 cp Package.swift "$tmp/cb/Package.swift"; sed 's/^MIN_OS="[0-9.]*"/MIN_OS="13.0"/' build.sh > "$tmp/cb/build.sh"
 expect "check-build: a different minimum macOS fails" "$(python3 -I scripts/check-build.py "$tmp/cb" >/dev/null 2>&1; echo $?)" 1
 
+# --- scripts/check-workflows.py: pinned actions, timeouts, checkout without credentials ---
+expect "check-workflows: the repo passes" "$(python3 -I scripts/check-workflows.py >/dev/null 2>&1; echo $?)" 0
+mkdir -p "$tmp/cw/.github/workflows"
+printf 'name: X\npermissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n        with:\n          persist-credentials: false\n' > "$tmp/cw/.github/workflows/x.yml"
+expect "check-workflows: a clean workflow passes" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 0
+sed 's/@3d3c[0-9a-f]*/@v4/' "$tmp/cw/.github/workflows/x.yml" > "$tmp/cw/.github/workflows/y.yml"
+expect "check-workflows: an action pinned to a tag fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 1
+rm "$tmp/cw/.github/workflows/y.yml"; grep -v timeout-minutes "$tmp/cw/.github/workflows/x.yml" > "$tmp/cw/.github/workflows/y.yml"
+expect "check-workflows: a job without timeout fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 1
+grep -v persist-credentials "$tmp/cw/.github/workflows/x.yml" > "$tmp/cw/.github/workflows/y.yml"
+expect "check-workflows: checkout keeping credentials fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 1
+
 # --- scripts/new-provider.sh: refuses bad names and existing hosts, and what it scaffolds passes its own test ---
 expect "new-provider: a bad name is refused" "$(bash scripts/new-provider.sh 'Bad Name' >/dev/null 2>&1; echo $?)" 2
 expect "new-provider: an existing host is refused" "$(bash scripts/new-provider.sh deno >/dev/null 2>&1; echo $?)" 1
