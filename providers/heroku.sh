@@ -96,22 +96,24 @@ heroku_valid() { case "$1" in ''|-*|*[!a-z0-9-]*) return 1 ;; esac; }
 # Every app: Heroku sends 200 per answer and, for more, status 206 with a Next-Range header
 # ("id ]<uuid>..; max=200"), which goes back as the Range of the next call. At most 20 pages.
 heroku_apps() {
-  local out all="[]" range="" hf n=0 next outer="${HEROKU_HEADERS:-}"
-  hf="$(mktemp)"
+  local out range="" hf pf n=0 next rc outer="${HEROKU_HEADERS:-}"
+  hf="$(mktemp)"; pf="$(mktemp)"
   while :; do
-    : > "$hf"
-    out="$(HEROKU_HEADERS="$hf" heroku_call GET /apps "" "$range")" || { rm -f "$hf"; return 1; }
-    [ -z "$outer" ] || cp "$hf" "$outer"   # the caller (doctor) reads the rate limit from the last answer
-    printf '%s' "$out" | jq -e 'type == "array"' >/dev/null 2>&1 || { rm -f "$hf"; echo "Heroku answered without an app list" >&2; return 1; }
-    all="$(printf '%s' "$out" | jq -c --argjson a "$all" '$a + .')" || { rm -f "$hf"; return 1; }
+    : > "$hf"; rc=0
+    out="$(HEROKU_HEADERS="$hf" heroku_call GET /apps "" "$range")" || rc=$?
+    [ -z "$outer" ] || cp "$hf" "$outer"   # the caller (doctor) reads the rate limit from the last answer, a failed one too
+    [ "$rc" = 0 ] || { rm -f "$hf" "$pf"; return 1; }
+    printf '%s' "$out" | jq -e 'type == "array"' >/dev/null 2>&1 || { rm -f "$hf" "$pf"; echo "Heroku answered without an app list" >&2; return 1; }
+    printf '%s\n' "$out" >> "$pf"   # pages go to a file: a long list must not travel as one argument
     next="$(tr -d '\r' < "$hf" | awk 'tolower($1) == "next-range:" { $1 = ""; sub(/^ +/, ""); print }' | tail -n 1)"
     [ -n "$next" ] || break
-    case "$next" in *[!A-Za-z0-9\ \]\[.\;=,:_-]*) rm -f "$hf"; echo "Heroku sent a Next-Range that cannot be used" >&2; return 1 ;; esac
-    n=$((n + 1)); [ "$n" -lt 20 ] || { rm -f "$hf"; echo "Heroku: more than 4000 apps, stopped reading" >&2; return 1; }
+    case "$next" in *[!A-Za-z0-9\ \]\[.\;=,:_-]*) rm -f "$hf" "$pf"; echo "Heroku sent a Next-Range that cannot be used" >&2; return 1 ;; esac
+    n=$((n + 1)); [ "$n" -lt 20 ] || { rm -f "$hf" "$pf"; echo "Heroku: more than 4000 apps, stopped reading" >&2; return 1; }
     range="$next"
   done
-  rm -f "$hf"
-  printf '%s' "$all"
+  jq -sc 'add' "$pf"; rc=$?
+  rm -f "$hf" "$pf"
+  return "$rc"
 }
 
 # The newest releases of an app, newest first.
