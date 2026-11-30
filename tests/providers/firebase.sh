@@ -89,6 +89,14 @@ expect "set-key: the token went to security on stdin" "$(grep -c '^security -i S
 expect "set-key refuses a token Google does not take" "$(printf 'ya29.bad\n' | CURLSTUB=401 firebase_set_key 2>&1 | grep -c 'nothing was saved'):$(grep -c '^security -i' "$CALLS")" "1:0"
 expect "set-key refuses a space or a quote" "$(printf 'a b\n' | firebase_set_key 2>&1 | grep -c 'does not look like'):$(printf 'a"b\n' | firebase_set_key 2>&1 | grep -c 'does not look like')" "1:1"
 
+# A second page of sites (nextPageToken) is read too.
+mkdir -p "$tmp/fx2"; cp -R tests/fixtures/firebase "$tmp/fx2/firebase"
+f1="$tmp/fx2/firebase/GET_v1beta1_projects_fixture-project_sites_pageSize_100.json"
+{ jq -c '.sites |= .[0:2] | .nextPageToken = "tok2"' <(head -n 1 "$f1"); echo 200; } > "$tmp/p1.json"
+{ jq -c '.sites |= .[2:]' <(head -n 1 "$f1"); echo 200; } > "$tmp/fx2/firebase/GET_v1beta1_projects_fixture-project_sites_pageSize_100_pageToken_tok2.json"
+mv "$tmp/p1.json" "$f1"
+expect "sites: both pages are read" "$(FIXTURES="$tmp/fx2" firebase_sites | jq '.sites | length')" "4"
+
 doc="$(firebase_doctor)"
 expect "doctor" "$(echo "$doc" | jq -c '[.key, .keyOk, .project, .sites, .expiresAt, .rateLimit]')" '["env",true,"fixture-project",4,null,null]'
 expect "doctor: a command that prints a token counts as a key" "$(env -u FIREBASE_ACCESS_TOKEN FIREBASE_ACCESS_TOKEN_CMD='echo x' bash -c '. ./providers/firebase.sh; firebase_doctor' | jq -r .key)" "command"

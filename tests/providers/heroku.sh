@@ -114,6 +114,24 @@ expect "set-key: and was in no curl argument" "$(grep '^args' "$CALLS" | grep -c
 expect "set-key refuses a key Heroku does not take" "$(printf 'hk_bad\n' | CURLSTUB=401 heroku_set_key 2>&1 | grep -c 'nothing was saved'):$(grep -c '^security -i' "$CALLS")" "1:0"
 expect "set-key refuses a space or a quote" "$(printf 'a b\n' | heroku_set_key 2>&1 | grep -c 'does not look like'):$(printf 'a"b\n' | heroku_set_key 2>&1 | grep -c 'does not look like')" "1:1"
 
+# More than one page of apps: 206 and Next-Range on the first answer, the Range comes back on the second.
+mkdir -p "$tmp/pg"
+cat > "$tmp/pg/curl" <<'CURL'
+#!/bin/bash
+cat >/dev/null; hdr=""; rng=""; prev=""
+for a in "$@"; do [ "$prev" = -D ] && hdr="$a"; [ "$prev" = -H ] && case "$a" in Range:*) rng="$a" ;; esac; prev="$a"; done
+echo "range[$rng]" >> "$CALLS"
+if [ -z "$rng" ]; then
+  printf 'HTTP/2 206\r\nNext-Range: id ]33333333-3333-4333-8333-333333333333..; max=200\r\n\r\n' > "$hdr"
+  printf '[{"name":"one","id":"1"}]\n206'
+else
+  : > "$hdr"; printf '[{"name":"two","id":"2"}]\n200'
+fi
+CURL
+chmod +x "$tmp/pg/curl"
+: > "$CALLS"
+expect "apps: a second page is read with the Next-Range" "$(PATH="$tmp/pg:$PATH" heroku_apps | jq -c 'map(.name)'):$(grep -c 'range\[Range: id \]3' "$CALLS")" '["one","two"]:1'
+
 doc="$(heroku_doctor)"
 expect "doctor: the key, the count and the rate limit from the header" "$(echo "$doc" | jq -c '[.key, .keyOk, .apps, .expiresAt, .rateLimit]')" '["env",true,5,null,{"remaining":4321,"resetAt":null}]'
 expect "doctor: a refused key is reported" "$(CURLSTUB=401 heroku_doctor | jq -c '[.keyOk, (.error | length > 0)]')" "[false,true]"
