@@ -211,7 +211,7 @@ miss=""
 for s in $(grep -v '^#' tests/suites.txt | awk 'NF {print $1}'); do grep -q "^$s " tests/suites-map.txt || miss="$miss $s"; done
 expect "suites-map.txt (all.sh --changed) has a row for every suite" "$miss" ""
 miss=""
-for s in $(grep -oE 'bash tests/[A-Za-z0-9_-]+-tests\.sh' .github/workflows/ci.yml | awk '{print $2}' | sort -u); do [ -f "$s" ] || miss="$miss $s"; done
+for s in $(sed 's/^[[:space:]]*#.*//' .github/workflows/ci.yml | grep -oE 'bash (\./)?tests/[A-Za-z0-9_-]+-tests\.sh' | awk '{print $2}' | sed 's|^\./||' | sort -u); do [ -f "$s" ] || miss="$miss $s"; done
 expect "ci.yml names only suites that exist" "$miss" ""
 miss=""
 for s in $(grep -v '^#' tests/suites.txt | awk 'NF {print $1}'); do [ -f "$s" ] || miss="$miss $s"; done
