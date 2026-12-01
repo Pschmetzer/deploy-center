@@ -11,7 +11,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 5. Warteschlange: Zeile „wartet auf <Backend>“ mit Knopf „Backend zuerst zeigen“, der zur Zeile springt. Status: offen.
 6. Filterleiste: aktive Filter als Chips mit „×“ und einem „Alle Filter löschen“; heute ist ein aktiver Filter in kleinen Fenstern schwer zu erkennen. Status: offen.
 7. Werkzeugleiste: Beschriftungen der Knöpfe in schmalen Fenstern in ein „Mehr“-Menü falten, statt sie abzuschneiden. Status: offen.
-8. Leerer Zustand bei Suche ohne Treffer: „Nichts gefunden für …“ mit Knopf „Suche leeren“ und Hinweis auf versteckte Projekte. Status: offen.
+8. Leerer Zustand bei Suche ohne Treffer: gibt es schon („Nichts passt zu …“, „Suche leeren“, Hinweis auf ausgeblendete Treffer; `MainWindow`, leere Liste). Geprüft, nichts zu tun. Status: erledigt (war vorhanden).
 9. Große Projektlisten: `queueText` und `waitReason` je Zeile nur neu rechnen, wenn sich die Schlange ändert (Cache je Schlangenstand). Status: offen.
 10. VoiceOver: die Wartezeit der Schlange in `spoken` vorlesen (sie steht jetzt im Text). Status: PR (folgt aus 1).
 11. Tastatur: Pfeil hoch/runter springt zwischen Zeilen, Leertaste hakt an, Return öffnet die Details. Status: offen.
