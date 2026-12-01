@@ -84,6 +84,10 @@ printf '#!/bin/bash\necho hi\n' > "$tmp/sf/scripts/b.sh"
 expect "check-script-flags: a script without flags fails" "$(python3 -I scripts/check-script-flags.py "$tmp/sf" >/dev/null 2>&1; echo $?)" 1
 printf '#!/bin/bash\n# check-script-flags: skip sourced by the shell\necho hi\n' > "$tmp/sf/scripts/b.sh"
 expect "check-script-flags: a skip line with a reason passes" "$(python3 -I scripts/check-script-flags.py "$tmp/sf" >/dev/null 2>&1; echo $?)" 0
+printf '#!/bin/bash\nset -x -e\n' > "$tmp/sf/scripts/b.sh"
+expect "check-script-flags: -e after another option group passes" "$(python3 -I scripts/check-script-flags.py "$tmp/sf" >/dev/null 2>&1; echo $?)" 0
+printf '#!/bin/bash\n# check-script-flags: skip\necho hi\n' > "$tmp/sf/scripts/b.sh"
+expect "check-script-flags: a skip line without a reason fails" "$(python3 -I scripts/check-script-flags.py "$tmp/sf" >/dev/null 2>&1; echo $?)" 1
 
 # --- scripts/new-provider.sh: refuses bad names and existing hosts, and what it scaffolds passes its own test ---
 expect "new-provider: a bad name is refused" "$(bash scripts/new-provider.sh 'Bad Name' >/dev/null 2>&1; echo $?)" 2

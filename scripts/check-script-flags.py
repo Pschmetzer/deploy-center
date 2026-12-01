@@ -14,9 +14,14 @@ if not files:
 problems = []
 for f in files:
     text = f.read_text(encoding="utf-8")
-    if re.search(r"^\s*#\s*check-script-flags:\s*skip\s+\S", text, re.M):
+    if re.search(r"^\s*#\s*check-script-flags:\s*skip[ \t]+\S", text, re.M):
         continue
-    if not re.search(r"^\s*set\s+(-[A-Za-z]*[eu][A-Za-z]*|-o\s+(errexit|nounset))", text, re.M):
+    ok = False
+    for m in re.finditer(r"^[ \t]*set((?:[ \t]+-[A-Za-z]+(?:[ \t]+(?:errexit|nounset|pipefail|xtrace))?)+)", text, re.M):
+        opts = m.group(1)
+        if re.search(r"-[A-Za-z]*[eu]", opts) or re.search(r"-o[ \t]+(errexit|nounset)", opts):
+            ok = True
+    if not ok:
         problems.append(f"scripts/{f.name}: no `set -e` / `set -u` (or a `# check-script-flags: skip <reason>` line)")
 for p in problems:
     print(p, file=sys.stderr)
