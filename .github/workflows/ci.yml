@@ -41,6 +41,8 @@ jobs:
         run: python3 -I scripts/check-bash32.py
       - name: No secrets on command lines or in traces (curl -H, security -w, set -x)
         run: python3 -I scripts/check-secrets.py
+      - name: Workflows stay hardened (pinned actions, timeouts, checkout without credentials)
+        run: python3 -I scripts/check-workflows.py
 
   test:
     runs-on: macos-15
