@@ -177,7 +177,18 @@ final class Store: ObservableObject {
         guard let k = queue.firstIndex(where: { Self.key($0.item) == Self.key(i) }) else { return nil }
         if let b = waitsFor(queue[k]) { return L("waits for \(b.name)", "wartet auf \(b.name)") }
         guard queue.count > 1 else { return nil }
-        return L("place \(k + 1) of \(queue.count)", "Platz \(k + 1) von \(queue.count)")
+        let place = L("place \(k + 1) of \(queue.count)", "Platz \(k + 1) von \(queue.count)")
+        // A rough wait: the rounds of builds ahead of this one at the usual build time (needs a few past builds).
+        let usual = durations.values.filter { !$0.isEmpty }.map { $0.reduce(0, +) / Double($0.count) / 60 }
+        guard let eta = Self.queueETA(place: k + 1, parallel: maxParallel, usualMinutes: usual.isEmpty ? nil : usual.reduce(0, +) / Double(usual.count)) else { return place }
+        return place + L(" (about \(eta) min)", " (etwa \(eta) Min)")
+    }
+    /// Minutes until a queued build starts: it waits for ceil(place / parallel) - 1 rounds of builds.
+    /// Nil when it starts at once or the usual time is unknown.
+    nonisolated static func queueETA(place: Int, parallel: Int, usualMinutes: Double?) -> Int? {
+        guard let u = usualMinutes, u > 0, place > 1, parallel >= 1 else { return nil }
+        let rounds = (place + parallel - 1) / parallel - 1
+        return rounds > 0 ? max(1, Int((Double(rounds) * u).rounded())) : nil
     }
 
     /// The month at the pace of the last 7 whole days of builds, nil without costs.

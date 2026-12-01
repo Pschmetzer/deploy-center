@@ -110,6 +110,11 @@ import AppKit
            "\n\n" + L("These builds cost about \(2.0.formatted(.currency(code: "USD"))).", "Diese Builds kosten etwa \(2.0.formatted(.currency(code: "USD")))."))
     expect("cost note: nothing known, budget fine", Store.costNote(perBuild: [nil], month: 10, budget: 20), "")
     expect("cost note: budget used up", Store.costNote(perBuild: [], month: 30, budget: 20).contains("20"), true)
+    expect("queue ETA: first place starts at once", "\(String(describing: Store.queueETA(place: 1, parallel: 3, usualMinutes: 4)))", "nil")
+    expect("queue ETA: within the free slots", "\(String(describing: Store.queueETA(place: 3, parallel: 3, usualMinutes: 4)))", "nil")
+    expect("queue ETA: one round ahead", "\(String(describing: Store.queueETA(place: 4, parallel: 3, usualMinutes: 4)))", "Optional(4)")
+    expect("queue ETA: two rounds ahead", "\(String(describing: Store.queueETA(place: 7, parallel: 3, usualMinutes: 2.5)))", "Optional(5)")
+    expect("queue ETA: unknown build time", "\(String(describing: Store.queueETA(place: 7, parallel: 3, usualMinutes: nil)))", "nil")
     expect("project month", Store.projectMonth(build: 7, days: 7) ?? 0, 30.0)
 
     expect("watch: one bad answer is a blip", Store.watchFails([.fine, .broken]), false)
