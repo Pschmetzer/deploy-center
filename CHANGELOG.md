@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A row that cannot be deployed here wraps its explanation on a small window instead of cutting it off, and its tooltip says why
 - A queued row says about how long it waits ("place 4 of 7 (about 4 min)"), worked out from the usual build time and the number of parallel builds
 - Fixed: Firebase Hosting listed only the first 100 sites and Heroku only the first 200 apps; later pages are read now
 - Fixed: `./build.sh --install` from a checkout without the MCP packages installed an app without the MCP server ("Connection closed"); it now runs `npm ci` in `integrations/mcp` first, and keeps the installed app when that fails

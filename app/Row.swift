@@ -189,7 +189,10 @@ struct Row: View {
             if !item.deployable {
                 HStack(spacing: 6) {
                     Text(L("Cannot be deployed here (no Git source to build from)", "Hier nicht deploybar (keine Git-Quelle zum Bauen)"))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        // On a small window the line wraps instead of being cut off; the tooltip says why.
+                        .help(L("Deploy Center builds from a Git source (GitHub or GitLab). This project has none it can use.",
+                                "Deploy Center baut aus einer Git-Quelle (GitHub oder GitLab). Dieses Projekt hat keine, die es nutzen kann."))
                     if let onLinkRepo, item.repo == nil {
                         Button(L("Link repo …", "Repo verknüpfen …"), action: onLinkRepo).buttonStyle(.link).font(.caption)
                             .help(L("Tell Deploy Center which repo this project is, to see its commits. Stays on this Mac; it does not make the project deployable.",
