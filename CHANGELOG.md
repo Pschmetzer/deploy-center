@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Security: the MCP server bundled into the app uses cross-spawn 7.1.2 (an advisory about command injection on Windows in 7.0.x; the app runs on macOS)
 - A row that cannot be deployed here wraps its explanation on a small window instead of cutting it off, and its tooltip says why
 - A queued row says about how long it waits ("place 4 of 7 (about 4 min)"), worked out from the usual build time and the number of parallel builds
 - Fixed: Firebase Hosting listed only the first 100 sites and Heroku only the first 200 apps; later pages are read now
