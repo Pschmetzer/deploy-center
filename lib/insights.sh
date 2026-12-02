@@ -26,9 +26,10 @@ timeline_from() {
   jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" --argjson limit "$4" --arg kind "${5:-}" --arg text "${6:-}" "$INSIGHTS_JQ"'
     lines($now; $days) as $l
     | [ $l[] | select($project == "" or ((.name // "") | tostring) == $project)
-        | {at:.at, t:.t, platform:(.platform // "" | clean), name:(.name // "" | clean), kind:kind, detail:((.detail // "") | clean)}
+        | {at:.at, t:.t, platform:(.platform // "" | clean), name:(.name // "" | clean), kind:kind, detail:((.detail // "") | clean), full:((.detail // "" | tostring | gsub("[\\x00-\\x1f\\x7f]"; " ")))}
         | select($kind == "" or .kind == $kind)
-        | select($text == "" or ((.name + " " + .detail) | ascii_downcase | contains($text | ascii_downcase))) ]
+        | select($text == "" or ((.name + " " + .full) | test(($text | gsub("(?<c>[^A-Za-z0-9 ])"; "\\" + .c)); "i")))
+        | del(.full) ]
       | sort_by(-.t) as $all
     | {days:$days, project:(if $project == "" then null else $project end), total:($all | length),
        shown:($all[0:$limit] | length), entries:($all[0:$limit] | map(del(.t)))}'
@@ -56,7 +57,7 @@ timeline_main() {
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --limit) case "${2:-}" in ''|*[!0-9]*|0) die "--limit takes a number, 1 or more" ;; esac; limit="$2"; shift ;;
       --project) [ -n "${2:-}" ] || die "--project takes a project name"; project="$2"; shift ;;
-      --result) case "${2:-}" in deploy|failed|rollback|forced|other) kind="$2" ;; *) die "--result takes deploy, failed, rollback, forced or other" ;; esac; shift ;;
+      --result) case "${2:-}" in ''|*[!a-z]*) die "--result takes a kind such as deploy, failed, rollback, forced or note" ;; *) kind="$2" ;; esac; shift ;;
       --grep) [ -n "${2:-}" ] || die "--grep takes a text"; text="$2"; shift ;;
       *) die "Unknown option $1. Usage: deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--json]" ;;
     esac
