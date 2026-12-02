@@ -44,6 +44,10 @@ expect "timeline: a journaled start is a deploy, a failure keeps its kind" "$(jq
 expect "timeline: --limit shows fewer and says how many there are" "$(timeline_from "$now" 3 "" 2 <<<"$journal" | jq -c '{total, shown}')" '{"total":7,"shown":2}'
 expect "timeline: one project" "$(timeline_from "$now" 3 api 50 <<<"$journal" | jq -c '{total, n:[.entries[].name] | unique}')" '{"total":1,"n":["api"]}'
 expect "timeline: a longer window takes the old line in" "$(timeline_from "$now" 60 "" 50 <<<"$journal" | jq .total)" "8"
+expect "timeline: --result keeps one kind" "$(timeline_from "$now" 3 "" 50 failed <<<"$journal" | jq -c '{total, k:[.entries[].kind] | unique}')" '{"total":3,"k":["failed"]}'
+expect "timeline: text matches the detail, not case-sensitive" "$(timeline_from "$now" 3 "" 50 "" HOTFIX <<<"$journal" | jq -c '[.entries[].kind]')" '["forced"]'
+expect "timeline: the filters count before --limit" "$(timeline_from "$now" 60 "" 1 failed <<<"$journal" | jq -c '{total, shown}')" '{"total":4,"shown":1}'
+expect "timeline: a bad --result is refused" "$(cli timeline --result nope 2>&1 | head -1)" "Error: --result takes deploy, failed, rollback, forced or other"
 expect "timeline: an empty journal" "$(timeline_from "$now" 3 "" 50 </dev/null | jq -c '{total, entries}')" '{"total":0,"entries":[]}'
 out="$(timeline_print <<<"$t")"
 expect "timeline: the text starts with its title" "$(head -n 1 <<<"$out")" "Timeline of the last 3 days (UTC)"

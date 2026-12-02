@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys timeline --result failed --grep text` narrows the timeline to one kind of entry and to entries whose project or text contains a word
 - Heroku: after a 429 the wait the answer names (Retry-After) is respected, instead of a fixed 3 and 6 seconds; a wait over a minute ends the call with the 429 at once
 - Security: the Raycast extension picks up minimatch 11.0.10 (advisories about slow patterns and memory use in 11.0.0–11.0.7; the extension only uses it at build time)
 - Security: the MCP server bundled into the app uses cross-spawn 7.1.2 (an advisory about command injection on Windows in 7.0.x; the app runs on macOS)
