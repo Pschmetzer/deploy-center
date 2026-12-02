@@ -59,19 +59,25 @@ heroku_call() {
   local args=(-sS --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/vnd.heroku+json; version=3" -K -)
   [ -z "$range" ] || args+=(-H "Range: $range")
   if [ -n "$body" ]; then bodyf="$(mktemp)"; printf '%s' "$body" > "$bodyf"; args+=(-H "Content-Type: application/json" --data-binary "@$bodyf"); fi
-  [ -z "${HEROKU_HEADERS:-}" ] || args+=(-D "$HEROKU_HEADERS")
+  # The headers are needed for Retry-After: a file of our own when the caller gave none.
+  local hdr="${HEROKU_HEADERS:-}" ownhdr="" wait=""
+  [ -n "$hdr" ] || { hdr="$(mktemp)"; ownhdr="$hdr"; }
+  args+=(-D "$hdr")
   err="$(mktemp)"
   for try in 1 2 3; do
     out="$(printf 'header = "Authorization: Bearer %s"\n' "$qkey" | curl "${args[@]}" -w '\n%{http_code}' "$HEROKU_API$path" 2>"$err")" || out=$'\n000'
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
     case "$code" in
-      429) [ "$try" -lt 3 ] && { sleep $((try * 3)); continue; } ;;
+      429) wait="$(http_retry_after "$hdr" 2>/dev/null)"
+           # Over a minute asked for: not worth waiting here, the 429 is reported as it is.
+           if [ -n "$wait" ] && [ "$wait" -gt 60 ]; then break; fi
+           [ "$try" -lt 3 ] && { sleep "${wait:-$((try * 3))}"; continue; } ;;
       5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2)); continue; } ;;
     esac
     break
   done
   [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
-  rm -f "$err" ${bodyf:+"$bodyf"}
+  rm -f "$err" ${bodyf:+"$bodyf"} ${ownhdr:+"$ownhdr"}
   if [[ "$code" != 2* ]]; then
     msg="$(printf '%s' "$out" | jq -r '.message // empty' 2>/dev/null)" || msg=""
     [ -n "$msg" ] || msg="$(printf '%s' "$out" | tr '\n\r\t' '   ' | cut -c1-200)"
