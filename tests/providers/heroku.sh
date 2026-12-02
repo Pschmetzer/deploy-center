@@ -137,5 +137,24 @@ expect "doctor: the key, the count and the rate limit from the header" "$(echo "
 expect "doctor: a refused key is reported" "$(CURLSTUB=401 heroku_doctor | jq -c '[.keyOk, (.error | length > 0)]')" "[false,true]"
 expect "ratelimit: no header is null" "$(printf 'HTTP/2 200\r\n\r\n' > "$tmp/h"; heroku_ratelimit "$tmp/h")" "null"
 
+# A 429 with Retry-After: that many seconds are waited (not the fixed 3); over a minute is not waited at all.
+mkdir -p "$tmp/rl"
+cat > "$tmp/rl/curl" <<'CURL'
+#!/bin/bash
+cat >/dev/null; hdr=""; prev=""; for a in "$@"; do [ "$prev" = -D ] && hdr="$a"; prev="$a"; done
+n=$(cat "$RLCOUNT" 2>/dev/null || echo 0); echo $((n+1)) > "$RLCOUNT"
+if [ "$n" -lt "${RLFAIL:-1}" ]; then printf 'HTTP/2 429\r\nRetry-After: %s\r\n\r\n' "$RLWAIT" > "$hdr"; printf '{"message":"slow down"}\n429'
+else : > "$hdr"; printf '[]\n200'; fi
+CURL
+printf '#!/bin/bash\necho "$1" >> "$SLEEPS"\n' > "$tmp/rl/sleep"
+chmod +x "$tmp/rl"/*
+export RLCOUNT="$tmp/rlcount" SLEEPS="$tmp/sleeps"
+: > "$SLEEPS"; echo 0 > "$RLCOUNT"
+RLWAIT=7 PATH="$tmp/rl:$PATH" heroku_call GET /apps >/dev/null 2>&1
+expect "429: the Retry-After seconds are waited" "$(cat "$SLEEPS")" "7"
+: > "$SLEEPS"; echo 0 > "$RLCOUNT"
+RLFAIL=9 RLWAIT=500 PATH="$tmp/rl:$PATH" heroku_call GET /apps >/dev/null 2>&1; rc=$?
+expect "429: a wait over a minute is not waited, the call fails" "$rc:$(cat "$SLEEPS" | wc -l | tr -d ' '):$(cat "$RLCOUNT")" "1:0:1"
+
 echo
 [ "$fails" = 0 ] && echo "All Heroku tests passed." || { echo "$fails failed."; exit 1; }

@@ -8,7 +8,7 @@ Nichts davon startet einen Build, Deploy oder Rollback. Status: **PR** = umgeset
 2. Heroku: `heroku_apps` las nur die ersten 200 Apps; bei Status 206 wird `Next-Range` als `Range` zurückgeschickt (höchstens 20 Seiten); der Doctor liest die Rate-Limit-Zeile weiter. Status: PR.
 
 ## Geprüft, in Ordnung
-3. Zeitlimits und Wiederholung: alle Anbieter außer Hook und Railway laufen über `lib/http.sh` (10 s Verbindung, 60 s gesamt, 429 mit Retry-After, nie ein POST nach Zeitüberschreitung wiederholt). Ausnahmen mit eigenem curl-Code: Railway; Heroku (`heroku_call` wiederholt bei 429 auch einen POST nach festen 3 und 6 s und liest kein Retry-After – ein 429 heißt dort „nicht angenommen“, bleibt aber offen: Retry-After lesen).
+3. Zeitlimits und Wiederholung: alle Anbieter außer Hook und Railway laufen über `lib/http.sh` (10 s Verbindung, 60 s gesamt, 429 mit Retry-After, nie ein POST nach Zeitüberschreitung wiederholt). Ausnahmen mit eigenem curl-Code: Railway; Heroku (`heroku_call` wiederholt bei 429 auch einen POST nach festen 3 und 6 s und liest seit dieser Runde Retry-After, über einer Minute wird nicht gewartet – ein 429 heißt dort „nicht angenommen“).
 4. Schlüssel: überall auf stdin an curl, Steuerzeichen werden ohne Aufruf abgelehnt.
 5. Seiten: Koyeb, Deno, Northflank, Cloudflare, Netlify, DigitalOcean, Vercel, Render folgen ihren Seiten- oder Cursor-Feldern mit Obergrenze.
 
