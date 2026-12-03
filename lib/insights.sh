@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # lib/insights.sh — three read-only views of the journal: `deploys timeline`, `deploys recovery`, `deploys when`.
 #
-#   deploys timeline [--days 3] [--project <name>] [--limit 50] [--json]   what happened, newest day first
+#   deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--json] what happened, newest day first
 #   deploys recovery [--days 30] [--project <name>] [--json]               how long a failure lasted until the next deploy
 #   deploys when [--days 90] [--by weekday|hour] [--json]                  when deploys fail more often (UTC, a hint, not a rule)
 #
@@ -20,12 +20,16 @@ INSIGHTS_JQ='
         | select(.t != null and .t >= $since and .t <= $now) ];
 '
 
-# timeline_from <now> <days> <project> <limit>: stdin is the journal; one JSON object, newest first.
+# timeline_from <now> <days> <project> <limit> [kind] [text]: stdin is the journal; one JSON object, newest first.
+# kind keeps one kind (deploy, failed, rollback ...); text keeps entries whose name or detail contains it (not case-sensitive).
 timeline_from() {
-  jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" --argjson limit "$4" "$INSIGHTS_JQ"'
+  jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" --argjson limit "$4" --arg kind "${5:-}" --arg text "${6:-}" "$INSIGHTS_JQ"'
     lines($now; $days) as $l
     | [ $l[] | select($project == "" or ((.name // "") | tostring) == $project)
-        | {at:.at, t:.t, platform:(.platform // "" | clean), name:(.name // "" | clean), kind:kind, detail:((.detail // "") | clean)} ]
+        | {at:.at, t:.t, platform:(.platform // "" | clean), name:(.name // "" | clean), kind:kind, detail:((.detail // "") | clean), full:((.detail // "" | tostring | gsub("[\\x00-\\x1f\\x7f]"; " ")))}
+        | select($kind == "" or .kind == $kind)
+        | select($text == "" or ((.name + " " + .full) | test(($text | gsub("(?<c>[^A-Za-z0-9 ])"; "\\" + .c)); "i")))
+        | del(.full) ]
       | sort_by(-.t) as $all
     | {days:$days, project:(if $project == "" then null else $project end), total:($all | length),
        shown:($all[0:$limit] | length), entries:($all[0:$limit] | map(del(.t)))}'
@@ -47,13 +51,15 @@ timeline_print() {  # stdin is timeline JSON
 }
 
 timeline_main() {
-  local days=3 project="" limit=50 jf now
+  local days=3 project="" limit=50 jf now kind="" text=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --limit) case "${2:-}" in ''|*[!0-9]*|0) die "--limit takes a number, 1 or more" ;; esac; limit="$2"; shift ;;
       --project) [ -n "${2:-}" ] || die "--project takes a project name"; project="$2"; shift ;;
-      *) die "Unknown option $1. Usage: deploys timeline [--days 3] [--project <name>] [--limit 50] [--json]" ;;
+      --result) case "${2:-}" in ''|*[!a-z]*) die "--result takes a kind such as deploy, failed, rollback, forced or note" ;; *) kind="$2" ;; esac; shift ;;
+      --grep) [ -n "${2:-}" ] || die "--grep takes a text"; text="$2"; shift ;;
+      *) die "Unknown option $1. Usage: deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--json]" ;;
     esac
     shift
   done
@@ -61,7 +67,7 @@ timeline_main() {
   [ "$limit" -le 10000 ] || die "--limit: 10000 at most"
   jf="$(journal_file)"; now="$(date +%s)"
   local out
-  if [ -s "$jf" ]; then out="$(timeline_from "$now" "$days" "$project" "$limit" < "$jf")"; else out="$(timeline_from "$now" "$days" "$project" "$limit" < /dev/null)"; fi
+  if [ -s "$jf" ]; then out="$(timeline_from "$now" "$days" "$project" "$limit" "$kind" "$text" < "$jf")"; else out="$(timeline_from "$now" "$days" "$project" "$limit" "$kind" "$text" < /dev/null)"; fi
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else timeline_print <<<"$out"; fi
 }
 
