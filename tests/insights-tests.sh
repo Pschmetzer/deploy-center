@@ -69,6 +69,17 @@ expect "recovery_human" "$(recovery_human 45) $(recovery_human 720) $(recovery_h
 out="$(recovery_print <<<"$r")"
 expect "recovery: the text names the open outage" "$(grep -c 'api (Render): 0 recovered, OPEN since' <<<"$out")" "1"
 
+# --- outages_from ---
+o="$(outages_from "$now" 30 "" 20 <<<"$journal")"
+expect "outages: two failures in a row are one outage, longest first, open one lasts until now" "$(jq -c '[.outages[] | {name, open}]' <<<"$o")" '[{"name":"api","open":true},{"name":"web","open":false}]'
+expect "outages: length of the closed one" "$(jq -c '.outages[] | select(.name == "web") | .seconds' <<<"$o")" "10800"
+expect "outages: total and shown" "$(outages_from "$now" 30 "" 1 <<<"$journal" | jq -c '{total, shown}')" '{"total":2,"shown":1}'
+expect "outages: one project" "$(outages_from "$now" 30 web 20 <<<"$journal" | jq -c '[.outages[].name]')" '["web"]'
+expect "outages: empty journal" "$(outages_from "$now" 30 "" 20 </dev/null | jq -c '{total, outages}')" '{"total":0,"outages":[]}'
+expect "outages: csv header and quoting" "$(outages_csv <<<"$o" | head -n 1)" "project,platform,from,to,seconds,open"
+expect "outages: csv keeps a formula literal" "$(outages_csv <<<'{"outages":[{"name":"=1+1","platform":"x","from":"a","to":null,"seconds":1,"open":true}]}' | tail -n 1)" "'=1+1,x,a,,1,true"
+expect "outages: bad option is refused" "$(cli outages --bogus 2>&1 | head -1 | cut -c1-30)" "Error: Unknown option --bogus."
+
 # --- when_from ---
 w="$(when_from "$now" 90 weekday <<<"$journal")"
 expect "when: slots are weekdays, Monday first" "$(jq -c '[.slots[].slot]' <<<"$w")" '["Mon","Tue","Wed","Fri"]'

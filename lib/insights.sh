@@ -3,6 +3,7 @@
 #
 #   deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--json] what happened, newest day first
 #   deploys recovery [--days 30] [--project <name>] [--json]               how long a failure lasted until the next deploy
+#   deploys outages [--days 30] [--project <name>] [--limit 20] [--csv] [--json]   every outage, longest first
 #   deploys when [--days 90] [--by weekday|hour] [--json]                  when deploys fail more often (UTC, a hint, not a rule)
 #
 # Same journal and same counting as `deploys digest` (lib/digest.sh): a "deploy" is a line with the result
@@ -134,6 +135,67 @@ recovery_main() {
   jf="$(journal_file)"; now="$(date +%s)"
   if [ -s "$jf" ]; then out="$(recovery_from "$now" "$days" "$project" < "$jf")"; else out="$(recovery_from "$now" "$days" "$project" < /dev/null)"; fi
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else recovery_print <<<"$out"; fi
+}
+
+# outages_from <now> <days> <project> <limit>: every outage (first failure until the next deploy of the same project), longest first.
+# An outage without a later deploy is "open" and lasts until now.
+outages_from() {
+  jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" --argjson limit "$4" "$INSIGHTS_JQ"'
+    lines($now; $days) as $l
+    | [ $l[] | select(started or .result == "failed") | select($project == "" or ((.name // "") | tostring) == $project) ]
+    | group_by([(.platform // ""), (.name // "")])
+    | map(sort_by(.t) as $s
+        | (reduce $s[] as $e ({open: null, done: []};
+            if $e.result == "failed" then (if .open == null then .open = $e.t else . end)
+            elif ($e | started | not) then .
+            elif .open != null then .done += [{from: .open, to: $e.t}] | .open = null
+            else . end)) as $r
+        | ($r.done + (if $r.open == null then [] else [{from: $r.open, to: null}] end))[]
+        | {name:($s[0].name // "" | clean), platform:($s[0].platform // "" | clean),
+           from:(.from | todate), to:(if .to == null then null else (.to | todate) end),
+           open:(.to == null), seconds:((.to // $now) - .from)})
+    | sort_by(-.seconds, .name) as $o
+    | {days:$days, project:(if $project == "" then null else $project end),
+       total:($o | length), shown:($o[0:$limit] | length), outages:$o[0:$limit]}'
+}
+
+outages_print() {  # stdin is outages JSON
+  local j
+  j="$(cat)"
+  echo "Outages of the last $(jq -r '"\(.days) day\(if .days == 1 then "" else "s" end)"' <<<"$j")$(jq -r 'if .project then " for " + .project else "" end' <<<"$j"), longest first (UTC)"
+  if [ "$(jq .total <<<"$j")" = 0 ]; then echo "  No outages in the journal for this time."; return 0; fi
+  jq -r '.outages[] | [.name, .platform, .from, (.to // "-"), .seconds] | @tsv' <<<"$j" |
+    while IFS=$'\t' read -r name plat from to secs; do
+      from="${from/T/ }"; to="${to/T/ }"
+      if [ "$to" = - ]; then echo "  $name ($plat): $(recovery_human "$secs"), OPEN since ${from:0:16}"
+      else echo "  $name ($plat): $(recovery_human "$secs"), ${from:0:16} to ${to:0:16}"; fi
+    done
+  jq -r 'if .total > .shown then "  (\(.shown) of \(.total) shown, raise --limit to see more)" else empty end' <<<"$j"
+}
+
+outages_csv() {  # stdin is outages JSON; fields that could hold a formula are kept literal
+  jq -r '"project,platform,from,to,seconds,open", (.outages[] | [.name, .platform, .from, (.to // ""), .seconds, .open] | map(tostring | if test("^[=+@-]") then "\u0027" + . else . end | if test("[\",\n]") then "\"" + gsub("\""; "\"\"") + "\"" else . end) | join(","))'
+}
+
+outages_main() {
+  local days=30 project="" limit=20 csv=0 jf now out
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --project) [ -n "${2:-}" ] || die "--project takes a project name"; project="$2"; shift ;;
+      --limit) case "${2:-}" in ''|*[!0-9]*|0|??????*) die "--limit takes a number, 1 or more" ;; esac; limit="$2"; shift ;;
+      --csv) csv=1 ;;
+      --json) json=1 ;;
+      *) die "Unknown option $1. Usage: deploys outages [--days 30] [--project <name>] [--limit 20] [--csv] [--json]" ;;
+    esac
+    shift
+  done
+  [ "$days" -le 3650 ] || die "--days: 3650 at most"
+  [ "$limit" -le 10000 ] || die "--limit: 10000 at most"
+  jf="$(journal_file)"; now="$(date +%s)"
+  if [ -s "$jf" ]; then out="$(outages_from "$now" "$days" "$project" "$limit" < "$jf")"; else out="$(outages_from "$now" "$days" "$project" "$limit" < /dev/null)"; fi
+  if [ "$csv" = 1 ]; then outages_csv <<<"$out"
+  elif [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else outages_print <<<"$out"; fi
 }
 
 # when_from <now> <days> <by>: failure rate per weekday (Mon..Sun) or per hour of the day, in UTC.
