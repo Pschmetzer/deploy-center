@@ -2982,7 +2982,7 @@ case "${1:-} ${2:-}" in
      fi ;;
 esac
 if is_provider "${1:-}"; then
-  case "${2:-}" in deploy|deploy-json|rollback) usage_if_short $# 3 "$1 ${2} <$(meta_str "$1" noun)>" ;; esac
+  case "${2:-}" in deploy|deploy-json|rollback|logs|url|latest|has) usage_if_short $# 3 "$1 ${2} <$(meta_str "$1" noun)>" ;; esac
   if declare -F "${1}_usage" >/dev/null; then "${1}_usage" $# "${2:-}"; fi
 fi
 
