@@ -3913,13 +3913,9 @@ case "${1:-} ${2:-}" in
     declare -F timeline_main >/dev/null || die "lib/insights.sh is not next to deploys."
     timeline_main "${@:2}" ;;
 
-  "recovery "*)
-    declare -F recovery_main >/dev/null || die "lib/insights.sh is not next to deploys."
-    recovery_main "${@:2}" ;;
-
-  "outages "*)
-    declare -F outages_main >/dev/null || die "lib/insights.sh is not next to deploys."
-    outages_main "${@:2}" ;;
+  "recovery "*|"outages "*)
+    declare -F "${1}_main" >/dev/null || die "lib/insights.sh is not next to deploys."
+    "${1}_main" "${@:2}" ;;
 
   "when "*)
     declare -F when_main >/dev/null || die "lib/insights.sh is not next to deploys."
