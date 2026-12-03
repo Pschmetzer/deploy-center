@@ -255,5 +255,5 @@ exitcodes_main() {
     1) echo "1 an error, something failed to start, or the state of a project could not be read" ;;
     2) echo "2 a wrong call (a missing argument: Usage: ...)" ;;
   esac
-  sed -n '/^# Per command/,/^#$/p' "$self" | sed '1d;s/^# \{0,1\}//' | grep -E "(^|[ ,])$code [a-z]" || true
+  sed -n '/^# Per command/,/^#$/p' "$self" | sed '1d;s/^# \{0,1\}//' | grep -E "(^|[ ,])$code([ ,]|\$)" || true
 }
