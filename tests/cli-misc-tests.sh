@@ -69,6 +69,13 @@ o="$(echo vcp_good | vcli vercel set-key)"
 has "vercel set-key: a good token is saved" "$o" "Saved."
 has "vercel set-key: under deploy-center-vercel" "$(cat "$vt/saved" 2>/dev/null)" "-s deploy-center-vercel -w vcp_good"
 
+# A missing project name is a usage line, not bash's "unbound variable"
+for c in logs url latest has; do
+  o="$(cli vercel "$c")"
+  has "vercel $c without a name: a usage line" "$o" "Usage: deploys vercel $c <project>"
+  hasnt "vercel $c without a name: no unbound variable" "$o" "unbound variable"
+done
+
 echo
 if [ "$fails" -gt 0 ]; then echo "$fails failed"; exit 1; fi
 echo "All misc CLI tests passed."

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys <host> logs|url|latest|has` without a project name prints a usage line instead of bash's "unbound variable"
 - `deploys timeline --result failed --grep text` narrows the timeline to one kind of entry and to entries whose project or text contains a word
 - Heroku: after a 429 the wait the answer names (Retry-After) is respected, instead of a fixed 3 and 6 seconds; a wait over a minute ends the call with the 429 at once
 - Security: the Raycast extension picks up minimatch 11.0.10 (advisories about slow patterns and memory use in 11.0.0–11.0.7; the extension only uses it at build time)
