@@ -240,3 +240,20 @@ when_main() {
   if [ -s "$jf" ]; then out="$(when_from "$now" "$days" "$by" < "$jf")"; else out="$(when_from "$now" "$days" "$by" < /dev/null)"; fi
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else when_print <<<"$out"; fi
 }
+
+# deploys exit-codes [<code>]: the block of the help; with a number only that code and the commands that use it.
+exitcodes_main() {
+  local self="$1" code="${2:-}"
+  if [ -z "$code" ]; then
+    sed -n '/^# Exit codes: /,/^#$/p' "$self" | sed 's/^# \{0,1\}//'
+    echo "Every command: the table is in docs/CLI.md (Exit codes)."
+    return 0
+  fi
+  case "$code" in *[!0-9]*) echo "Usage: deploys exit-codes [<code>]" >&2; exit 2 ;; esac
+  case "$code" in
+    0) echo "0 done (also \"nothing to deploy\")" ;;
+    1) echo "1 an error, something failed to start, or the state of a project could not be read" ;;
+    2) echo "2 a wrong call (a missing argument: Usage: ...)" ;;
+  esac
+  sed -n '/^# Per command/,/^#$/p' "$self" | sed '1d;s/^# \{0,1\}//' | grep -E "(^|[ ,])$code [a-z]" || true
+}
