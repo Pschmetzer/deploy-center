@@ -56,6 +56,7 @@ health:--days --project --no-ci --json
 weeks:--days --project --json
 export:--format --what --days --project --out
 streak:--days --project --json
+outages:--days --project --limit --csv --json
 when:--days --by --json
 savings:--format --json
 rollback:

@@ -72,6 +72,7 @@
 #   deploys digest [--days 7] [--json] [--no-savings]   the last week from the journal: deploys, failures, savings
 #   deploys timeline [--days 3] [--project <p>] [--limit 50] [--result failed] [--grep text]   what happened, newest day first (from the journal)
 #   deploys recovery [--days 30] [--project <p>]   how long a failure lasted until the next deploy
+#   deploys outages [--days 30] [--project <p>] [--limit 20] [--csv]   every outage with start, end and length, longest first
 #   deploys streak [--days 90] [--project <p>]   deploys in a row without a failure, per project
 #   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
 #   deploys clean [--root <dir>] [--worktrees] [--yes] | clean schedule on|off   free disk space in old worktrees (a report without --yes)
@@ -3912,9 +3913,9 @@ case "${1:-} ${2:-}" in
     declare -F timeline_main >/dev/null || die "lib/insights.sh is not next to deploys."
     timeline_main "${@:2}" ;;
 
-  "recovery "*)
-    declare -F recovery_main >/dev/null || die "lib/insights.sh is not next to deploys."
-    recovery_main "${@:2}" ;;
+  "recovery "*|"outages "*)
+    declare -F "${1}_main" >/dev/null || die "lib/insights.sh is not next to deploys."
+    "${1}_main" "${@:2}" ;;
 
   "when "*)
     declare -F when_main >/dev/null || die "lib/insights.sh is not next to deploys."
