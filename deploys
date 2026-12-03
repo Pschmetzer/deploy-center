@@ -152,7 +152,7 @@
 #   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
 #                                             fish: deploys completion fish | source)
 #   deploys <command> --help                  the help lines of one command
-#   deploys exit-codes                        what the exit codes mean (the table of docs/CLI.md)
+#   deploys exit-codes [<code>]               what the exit codes mean (the table of docs/CLI.md); with a number: that code only
 #   deploys --help | --version
 #
 # Exit codes: 0 done (also "nothing to deploy"), 1 an error, something failed to
@@ -3899,8 +3899,19 @@ case "${1:-} ${2:-}" in
 
   "exit-codes"*)
     # The block "Exit codes" of the help, as it stands in the header of this script: one source.
-    sed -n '/^# Exit codes: /,/^#$/p' "$SELF" | sed 's/^# \{0,1\}//'
-    echo "Every command: the table is in docs/CLI.md (Exit codes)." ;;
+    if [ -n "${2:-}" ]; then
+      case "$2" in ''|*[!0-9]*) echo "Usage: deploys exit-codes [<code>]" >&2; exit 2 ;; esac
+      # One code: what it means in general, then the commands that use it in a special way.
+      case "$2" in
+        0) echo "0 done (also \"nothing to deploy\")" ;;
+        1) echo "1 an error, something failed to start, or the state of a project could not be read" ;;
+        2) echo "2 a wrong call (a missing argument: Usage: ...)" ;;
+      esac
+      sed -n '/^# Per command/,/^#$/p' "$SELF" | sed '1d;s/^# \{0,1\}//' | grep -E "(^|[ ,])$2 [a-z]" || true
+    else
+      sed -n '/^# Exit codes: /,/^#$/p' "$SELF" | sed 's/^# \{0,1\}//'
+      echo "Every command: the table is in docs/CLI.md (Exit codes)."
+    fi ;;
 
   "lock "*|"unlock "*)
     declare -F locks_main >/dev/null || die "$1 needs lib/locks.sh next to deploys."
