@@ -14,7 +14,7 @@ Nichts davon startet einen Build, Deploy oder Rollback. Status: **PR** = umgeset
 
 ## Offen
 6. Fly.io: `GET /apps?org_slug=` – Seitenlänge der Machines-API prüfen, wenn Fly sie dokumentiert; heute eine Antwort.
-7. Railway: GraphQL-Listen ohne `first`/`after`-Schleife (Projekte, Dienste); mit Fixture mit `pageInfo` ergänzen.
+7. Railway: Projektliste folgt `pageInfo` (50 je Seite, höchstens 20 Seiten); Dienste je Projekt noch ohne Schleife. Status: PR.
 8. Zusatzfähigkeit `preview` (`_cli_previews`) für Render, Koyeb, Northflank, Firebase (Kanäle).
 9. Zusatzfähigkeit `--no-cache` für Heroku (Build mit leerem Cache), Fly (`--no-cache` am Builder) und Railway.
 10. `_history` für Cloudflare, DigitalOcean, Coolify, Amplify (Deploy-Listen gegen Fixtures prüfen, siehe IDEEN-7).

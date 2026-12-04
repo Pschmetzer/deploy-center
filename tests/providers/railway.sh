@@ -24,6 +24,8 @@ for a in "$@"; do [ "$prev" = --data-binary ] && body="$(cat "${a#@}")"; prev="$
 echo "body $body" >> "$CALLS"; echo "args $*" >> "$CALLS"
 # SWAP: a fixture that takes over once the redeploy mutation has gone out (the new deployment appears).
 case "$body" in *serviceInstanceRedeploy*) [ ! -f "${SWAP:-/nonexistent}" ] || cp "$SWAP" "$FIXTURES/railway/POST_graphql_v2.json" ;; esac
+# PAGE2: the answer (body, newline, status) for a request that asks for the page after cursor c2.
+case "$body" in *'"a":"c2"'*) [ ! -f "${PAGE2:-/nonexistent}" ] || { cat "$PAGE2"; exit 0; } ;; esac
 printf '%s' "$cfg" | "$REAL_CURL" "$@"
 CURL
 cat > "$tmp/bin/security" <<'SEC'
@@ -55,6 +57,16 @@ expect "json: the timestamp with fractions is read" "$(echo "$j" | jq -c '.[] | 
 expect "has: name and id both give the id" "$(railway_has worker):$(railway_has "$ID")" "$ID:$ID"
 expect "has: a plain name that two projects share is not unique" "$(railway_has web >/dev/null; echo $?)" "1"
 expect "has: project/name works" "$(railway_has demo/web)" "a0000000-0000-4000-8000-000000000001:$E"
+
+# A second page of projects (pageInfo) is read too.
+p1="$tmp/fx/railway/POST_graphql_v2.json"; cp "$p1" "$tmp/page1.orig"
+{ jq -c '.data.projects.pageInfo = {hasNextPage:true,endCursor:"c2"}' <(head -n 1 "$p1"); echo 200; } > "$p1.new"
+{ echo '{"data":{"projects":{"pageInfo":{"hasNextPage":false,"endCursor":null},"edges":[{"node":{"id":"5f1c2a9e-9999-4a3b-9c2d-0a1b2c3d4e5f","name":"extra","environments":{"edges":[{"node":{"id":"7e3b1d20-9999-4c4d-8e1f-1a2b3c4d5e6f","name":"production"}}]},"services":{"edges":[{"node":{"id":"a0000000-0000-4000-8000-000000000099","name":"late","serviceInstances":{"edges":[]}}}]}}}]}}}'; echo 200; } > "$tmp/page2.json"
+mv "$p1.new" "$p1"
+: > "$CALLS"
+expect "items: both pages are read" "$(PAGE2="$tmp/page2.json" railway_items | jq -r 'map(.sname) | index("late") != null')" "true"
+expect "items: the second request carries the cursor" "$(bodies | grep -c '"a":"c2"')" "1"
+cp "$tmp/page1.orig" "$p1"
 
 # One query goes out as a POST with variables in the body.
 : > "$CALLS"; railway_status "$ID" dep-live-3 >/dev/null

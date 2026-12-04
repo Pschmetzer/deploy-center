@@ -65,7 +65,7 @@ railway_gql() {
 }
 
 # shellcheck disable=SC2016
-RAILWAY_LIST_Q='query { projects { edges { node { id name environments { edges { node { id name } } } services { edges { node { id name serviceInstances { edges { node { environmentId latestDeployment { id status createdAt staticUrl meta } } } } } } } } } } }'
+RAILWAY_LIST_Q='query($a: String) { projects(first: 50, after: $a) { pageInfo { hasNextPage endCursor } edges { node { id name environments { edges { node { id name } } } services { edges { node { id name serviceInstances { edges { node { environmentId latestDeployment { id status createdAt staticUrl meta } } } } } } } } } } }'
 # shellcheck disable=SC2016
 RAILWAY_DEPLOYS_Q='query($s: String!, $e: String!) { deployments(first: 20, input: {serviceId: $s, environmentId: $e}) { edges { node { id status createdAt staticUrl meta canRollback } } } }'
 
@@ -100,9 +100,17 @@ railway_ids() {  # railway_ids <id>: sets RW_S and RW_E, rc 1 when it is not one
 
 # The services of every project as one flat list: {project, projectId, sname, sid, eid, dep}.
 railway_items() {
-  local d
-  d="$(railway_gql "$RAILWAY_LIST_Q")" || return 1
-  printf '%s' "$d" | jq -c '
+  local d all='{"projects":{"edges":[]}}' after="" n=0 more
+  # Projects come 50 at a time; pageInfo says whether another page follows (at most 20 pages).
+  while [ "$n" -lt 20 ]; do
+    d="$(railway_gql "$RAILWAY_LIST_Q" "$(jq -nc --arg a "$after" 'if $a == "" then {} else {a:$a} end')")" || return 1
+    all="$(jq -nc --argjson a "$all" --argjson b "$d" '$a | .projects.edges += ($b.projects.edges // [])' 2>/dev/null)" \
+      || { echo "Railway answered without a project list" >&2; return 1; }
+    more="$(printf '%s' "$d" | jq -r 'if .projects.pageInfo.hasNextPage == true then (.projects.pageInfo.endCursor // "") else "" end' 2>/dev/null)"
+    [ -n "$more" ] && [ "$more" != "$after" ] || break
+    after="$more"; n=$((n+1))
+  done
+  printf '%s' "$all" | jq -c '
     [ (.projects.edges // [])[].node as $p
       | ($p.environments.edges | map(.node)) as $envs
       | ((($envs | map(select(.name == "production")) | .[0]) // $envs[0])) as $env
