@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- GitLab: a commit whose merge request was still open when first asked is asked again after ten minutes, so the PR count in `changed` catches up
 - Railway: accounts with more than 50 projects now see all of them (the project list follows the next page)
 - `deploys weeks --by-project` puts the last period against the one before for each project, most failures first
 - `deploys changed --min-age 1d` keeps only what has waited that long, and `--sort age|commits|name` orders the list

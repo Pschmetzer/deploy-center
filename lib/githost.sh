@@ -257,16 +257,17 @@ gitlab_pending_of() {
 }
 
 # gitlab_mrs_of <host> <project id> <sha>: the iids of the merged MRs a commit came from, one a
-# line. Kept in <config>/cache/gitlab-mrs/ once GitLab answered; a failed answer is not kept.
+# line. Kept in <config>/cache/gitlab-mrs/ once GitLab answered (an empty answer for ten minutes); a failed answer is not kept.
 gitlab_mrs_of() {
   local d f out
   d="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/cache/gitlab-mrs"
   f="$d/$(printf '%s_%s_%s' "$1" "$2" "$3" | tr -c 'A-Za-z0-9._-' '_')"
-  if [ -f "$f" ]; then cat "$f"; return 0; fi
+  # An answer with numbers is kept for good; an empty one only for ten minutes (the MR may still be open).
+  if [ -f "$f" ] && { [ -s "$f" ] || [ -z "$(find "$f" -mmin +10 2>/dev/null)" ]; }; then cat "$f"; return 0; fi
   out="$(gitlab_api "$1" "projects/$2/repository/commits/$3/merge_requests" 2>/dev/null)" || return 0
   out="$(printf '%s' "$out" | jq -r '.[] | select(.state == "merged") | .iid' 2>/dev/null)" || return 0
   if mkdir -p "$d" 2>/dev/null; then
-    printf '%s\n' "$out" | grep . > "$f.$$" || true
+    printf '%s\n' "$out" | grep . > "$f.$$" || : > "$f.$$"
     mv -f "$f.$$" "$f" 2>/dev/null || rm -f "$f.$$"
   fi
   printf '%s\n' "$out" | grep . || true

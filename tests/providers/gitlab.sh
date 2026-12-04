@@ -27,6 +27,7 @@ case "$p" in
   "projects/me%2Fapp/repository/compare?from=dead&to=main") echo "glab: 404 Not Found (HTTP 404)" >&2; exit 1 ;;
   "projects/me%2Fapp/repository/commits/main") echo '{"id":"bbbb"}' ;;
   "projects/me%2Fapp/repository/commits/c3/merge_requests") echo '[{"iid":13,"state":"merged"}]' ;;
+  "projects/me%2Fapp/repository/commits/c5/merge_requests") echo '[{"iid":15,"state":"opened"}]' ;;
   "projects/me%2Fapp/merge_requests?state=opened&per_page=100&page=1") jq -nc '[range(100) | {iid: ., author: {username: "ann"}}]' ;;
   "projects/me%2Fapp/merge_requests?state=opened&per_page=100&page=2") jq -nc '[range(30) | {iid: (. + 100), draft: true, author: {username: "renovate-bot"}}]' ;;
   "projects/big%2Fapp/merge_requests?state=opened&per_page=100&page="*) jq -nc '[range(100) | {iid: ., author: {username: "ann"}}]' ;;
@@ -69,6 +70,14 @@ expect "merged MRs of a commit: asked once, then kept" "$first:$second:$(grep -c
 reset
 GFAIL=c9/merge_requests gitlab_mrs_of gitlab.com "me%2Fapp" c9 >/dev/null
 expect "a failed answer is not kept" "$(find "$CONFIG_DIR/cache/gitlab-mrs" -name '*c9*' | wc -l | tr -d ' ')" "0"
+
+# An empty answer (the MR was still open) is kept only ten minutes
+reset
+gitlab_mrs_of gitlab.com "me%2Fapp" c5 >/dev/null; gitlab_mrs_of gitlab.com "me%2Fapp" c5 >/dev/null
+expect "an empty answer is kept for now" "$(grep -c 'c5/merge_requests' "$CALLS")" "1"
+touch -t 202001010000 "$CONFIG_DIR"/cache/gitlab-mrs/*c5
+gitlab_mrs_of gitlab.com "me%2Fapp" c5 >/dev/null
+expect "an old empty answer is asked again" "$(grep -c 'c5/merge_requests' "$CALLS")" "2"
 
 # --- PRV-128: open MRs past 100 ---
 reset
