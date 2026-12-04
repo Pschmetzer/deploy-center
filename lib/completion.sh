@@ -53,7 +53,7 @@ preview:--json
 timeline:--days --project --limit --json
 recovery:--days --project --json
 health:--days --project --no-ci --json
-weeks:--days --project --json
+weeks:--days --project --by-project --json
 export:--format --what --days --project --out
 streak:--days --project --json
 outages:--days --project --limit --csv --json

@@ -63,6 +63,11 @@ expect "weeks: the change is current minus previous" "$(jq -c '.change.deploys' 
 expect "weeks: --project" "$(weeks_from "$now" 7 api <<<"$journal" | jq -c '.current | {deploys, failures}')" '{"deploys":0,"failures":1}'
 expect "weeks: an empty journal" "$(weeks_from "$now" 7 "" </dev/null | jq -c '.current | {deploys, failureRate}')" '{"deploys":0,"failureRate":null}'
 expect "weeks: text says nothing when there is nothing" "$(weeks_from "$now" 7 "" </dev/null | weeks_print | tail -n 1)" "  Nothing in the journal for this time."
+bp="$(weeks_by_project "$now" 7 <<<"$journal")"
+expect "weeks --by-project: one row per project, most failures first" "$(jq -c '[.projects[] | [.project, .current.failures]]' <<<"$bp")" '[["api",1],["web",1]]'
+expect "weeks --by-project: the period before is counted" "$(jq -c '.projects[] | select(.project == "web") | .previous.deploys' <<<"$bp")" "2"
+expect "weeks --by-project: text" "$(weeks_by_project_print <<<"$bp" | grep -c 'api  deploys 0')" "1"
+expect "weeks --by-project: not with --project" "$(cli weeks --by-project --project web 2>&1 | grep -c 'do not go together')" "1"
 expect "weeks: a wrong --days is refused" "$(cli weeks --days 0 2>&1 | grep -c 'takes a number')" "1"
 
 # --- export ---

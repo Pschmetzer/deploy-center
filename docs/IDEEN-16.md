@@ -16,7 +16,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde, **
 7. `deploys quiet-days` – Tage ohne jeden Deploy und ohne Fehlschlag (Urlaub, Feiertag) herausrechnen, damit `streak` und `slo` nicht verzerrt sind. Beleg: `streak` zählt Deploys in Folge. Status: offen.
 8. `deploys outages` – jeder Ausfall (Fehlschlag bis „live") als Liste mit Dauer, sortiert nach Länge, mit `--csv`. Beleg: `recovery` nennt Median und Zahl, nicht die Liste. Status: offen.
 9. Journal-Suche mit Zeitraum und Ergebnis: `deploys timeline --result failed --grep text`. Beleg: `timeline` kennt nur `--days`, `--project`, `--limit`. Status: PR.
-10. `deploys diff-weeks` – zwei Zeiträume Projekt für Projekt gegeneinander (nicht nur gesamt). Beleg: `weeks` vergleicht die Summe. Status: offen.
+10. `deploys diff-weeks` – zwei Zeiträume Projekt für Projekt gegeneinander (nicht nur gesamt). Beleg: `weeks` vergleicht die Summe. Status: PR (`deploys weeks --by-project`).
 
 ## Planen und Kalender
 11. `deploys calendar` – Sperrzeiten und geplante Läufe (`freeze`, `window.json`, `schedule`, `prepare`) als `.ics`-Datei für die nächsten 30 Tage, zum Abonnieren im Kalender. Beleg: `freeze status` zeigt nur „jetzt"; kein `ics` im CLI. Status: PR.
