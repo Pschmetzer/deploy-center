@@ -133,6 +133,29 @@ weeks_from() {
              medianRecoverySeconds:(if $c.medianRecoverySeconds == null or $p.medianRecoverySeconds == null then null else $c.medianRecoverySeconds - $p.medianRecoverySeconds end)}}'
 }
 
+# weeks_by_project <now> <days>: stdin is the journal; one row per project, the last <days> days against the <days> before.
+weeks_by_project() {
+  local now="$1" days="$2" jr names n rows='[]' c p
+  jr="$(cat)"
+  names="$(jq -Rrs --argjson now "$now" --argjson days "$days" "$INSIGHTS_JQ"'
+    [ lines($now; $days * 2)[] | (.name // "" | tostring) | select(. != "") ] | unique | .[]' <<<"$jr" 2>/dev/null)"
+  while IFS= read -r n; do
+    [ -n "$n" ] || continue
+    c="$(weeks_period "$now" "$days" "$n" "$jr")"
+    p="$(weeks_period "$((now - days * 86400))" "$days" "$n" "$jr")"
+    rows="$(jq -cn --argjson r "$rows" --arg n "$n" --argjson c "$c" --argjson p "$p" '$r + [{project:$n, current:{deploys:$c.deploys, failures:$c.failures, failureRate:$c.failureRate}, previous:{deploys:$p.deploys, failures:$p.failures, failureRate:$p.failureRate}}]')"
+  done <<<"$names"
+  jq -cn --argjson days "$days" --argjson r "$rows" '{days:$days, projects:($r | sort_by(-.current.failures, .project))}'
+}
+
+weeks_by_project_print() {  # stdin is weeks_by_project JSON
+  jq -r '
+    def rate: if . == null then "-" else "\(.)%" end;
+    "The last \(.days) day(s) against the \(.days) before, per project (UTC)",
+    (if (.projects | length) == 0 then "  Nothing in the journal for this time."
+     else .projects[] | "  \(.project)  deploys \(.current.deploys) (before \(.previous.deploys)), failures \(.current.failures) (before \(.previous.failures)), failure rate \(.current.failureRate | rate) (before \(.previous.failureRate | rate))" end)'
+}
+
 weeks_print() {  # stdin is weeks JSON
   local j; j="$(cat)"
   jq -r '
@@ -151,17 +174,24 @@ weeks_print() {  # stdin is weeks JSON
 }
 
 weeks_main() {
-  local days=7 project="" jf now out
+  local days=7 project="" jf now out byproj=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
+      --by-project) byproj=1 ;;
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --project) [ -n "${2:-}" ] || die "--project takes a project name"; project="$2"; shift ;;
-      *) die "Unknown option $1. Usage: deploys weeks [--days 7] [--project <name>] [--json]" ;;
+      *) die "Unknown option $1. Usage: deploys weeks [--days 7] [--project <name> | --by-project] [--json]" ;;
     esac
     shift
   done
   [ "$days" -le 1825 ] || die "--days: 1825 at most"
+  [ "$byproj" = 0 ] || [ -z "$project" ] || die "--by-project and --project do not go together"
   jf="$(journal_file)"; now="$(date +%s)"
+  if [ "$byproj" = 1 ]; then
+    if [ -s "$jf" ]; then out="$(weeks_by_project "$now" "$days" < "$jf")"; else out="$(weeks_by_project "$now" "$days" < /dev/null)"; fi
+    if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else weeks_by_project_print <<<"$out"; fi
+    return 0
+  fi
   if [ -s "$jf" ]; then out="$(weeks_from "$now" "$days" "$project" < "$jf")"; else out="$(weeks_from "$now" "$days" "$project" < /dev/null)"; fi
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else weeks_print <<<"$out"; fi
 }
