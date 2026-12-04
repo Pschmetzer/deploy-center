@@ -12,7 +12,7 @@
 #
 # Commands:
 #   deploys doctor [--text [--strict]]        check tools and access (JSON; --text: one line each, with the fix; --strict: exit 1 on a FIX)
-#   deploys changed [--json]                  what has commits on GitHub that are not live
+#   deploys changed [--min-age 1d] [--sort age|commits|name] [--json]                  what has commits on GitHub that are not live
 #   deploys deploy-changed [--yes]            deploy all of those (shows the list without --yes; --dry-run says so too)
 #     [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>]   narrow what it looks at
 #     [--by-rules]                            only what a "deploy" rule matches; "hold" rules always count
@@ -3834,20 +3834,21 @@ case "${1:-} ${2:-}" in
 
   "changed "*)
     # Everything with commits on GitHub that are not live, and how many of them.
-    # changed [--json] [--platform <provider>]. Checked before anything is read: a typo in the
-    # platform must not read as "nothing to deploy".
-    only=""; shift
+    # changed [--json] [--platform <p>] [--min-age 1d] [--sort age|commits|name]. Checked before anything is read: a typo must not read as "nothing to deploy".
+    only=""; minage=0; csort=""; shift
     while [ $# -gt 0 ]; do
       case "$1" in
         --platform) is_provider "${2:-}" || die "--platform takes one of: ${PROVIDERS[*]}"; only="$2"; shift
           is_enabled "$only" || die "$(meta_str "$only" label) is off. Turn it on: deploys providers enable $only" ;;
-        *) die "Unknown option $1. Usage: deploys changed [--platform <provider>] [--json]" ;;
+        --min-age) minage="$(duration_s "${2:-}")" || die "--min-age takes a time like 90m, 6h or 1d"; shift ;;
+        --sort) csort="${2:-}"; case "$csort" in age|commits|name) ;; *) die "--sort takes age, commits or name" ;; esac; shift ;;
+        *) die "Unknown option $1. Usage: deploys changed [--platform <provider>] [--min-age 1d] [--sort age|commits|name] [--json]" ;;
       esac; shift
     done
     [ "$forced" = 0 ] || die "--force is for starting a deploy; changed only looks"
     rc=0; list="$(changed_json)" || rc=$?
     nonblank "$list" || list="[]"   # a read that printed nothing: jq on empty input prints nothing too, and every check below would misfire
-    [ -z "$only" ] || list="$(echo "$list" | jq --arg p "$only" 'map(select(.platform == $p))')"
+    [ -z "$only" ] || list="$(echo "$list" | jq --arg p "$only" 'map(select(.platform == $p))')"; list="$(changed_filter "$minage" "$csort" <<<"$list")"   # lib/insights.sh
     if [ "$json" = 1 ]; then echo "$list"; exit "$rc"; fi
     if [ "$(echo "$list" | jq length)" = "0" ]; then
       [ "$rc" = 0 ] || die "Could not tell what has changes (see above). Nothing is known to be up to date."

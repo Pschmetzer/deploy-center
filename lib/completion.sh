@@ -83,7 +83,7 @@ autodeploy-on:--yes --dry-run
 ai:--question --lang --json
 autofix:--dry-run --only --again --preview --json
 ci:--wait --exit-code --json
-changed:--json --no-github
+changed:--json --no-github --platform --min-age --sort
 notes:--json --days
 diff:--json
 costs:--json
