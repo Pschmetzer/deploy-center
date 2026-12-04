@@ -257,3 +257,13 @@ exitcodes_main() {
   esac
   sed -n '/^# Per command/,/^#$/p' "$self" | sed '1d;s/^# \{0,1\}//' | grep -E "(^|[ ,])$code([ ,]|\$)" || true
 }
+
+# changed_filter <min-age seconds> <age|commits|name|""> < list JSON: the list of `deploys changed`
+# narrowed to what has waited that long (an unknown age is left out) and sorted; age = longest wait first.
+changed_filter() {
+  jq --argjson now "$(date +%s)" --argjson m "${1:-0}" --arg s "${2:-}" '
+    (if $m > 0 then map(select(.oldestPendingAt != null and ($now - .oldestPendingAt) >= $m)) else . end)
+    | if $s == "age" then sort_by(.oldestPendingAt // 9999999999999)
+      elif $s == "commits" then sort_by(-(.pendingCommits // 0))
+      elif $s == "name" then sort_by(.name | ascii_downcase) else . end'
+}

@@ -3834,31 +3834,21 @@ case "${1:-} ${2:-}" in
 
   "changed "*)
     # Everything with commits on GitHub that are not live, and how many of them.
-    # changed [--json] [--platform <provider>]. Checked before anything is read: a typo in the
-    # platform must not read as "nothing to deploy".
+    # changed [--json] [--platform <p>] [--min-age 1d] [--sort age|commits|name]. Checked before anything is read: a typo must not read as "nothing to deploy".
     only=""; minage=0; csort=""; shift
     while [ $# -gt 0 ]; do
       case "$1" in
         --platform) is_provider "${2:-}" || die "--platform takes one of: ${PROVIDERS[*]}"; only="$2"; shift
           is_enabled "$only" || die "$(meta_str "$only" label) is off. Turn it on: deploys providers enable $only" ;;
         --min-age) minage="$(duration_s "${2:-}")" || die "--min-age takes a time like 90m, 6h or 1d"; shift ;;
-        --sort) case "${2:-}" in age|commits|name) csort="$2" ;; *) die "--sort takes age, commits or name" ;; esac; shift ;;
+        --sort) csort="${2:-}"; case "$csort" in age|commits|name) ;; *) die "--sort takes age, commits or name" ;; esac; shift ;;
         *) die "Unknown option $1. Usage: deploys changed [--platform <provider>] [--min-age 1d] [--sort age|commits|name] [--json]" ;;
       esac; shift
     done
     [ "$forced" = 0 ] || die "--force is for starting a deploy; changed only looks"
     rc=0; list="$(changed_json)" || rc=$?
     nonblank "$list" || list="[]"   # a read that printed nothing: jq on empty input prints nothing too, and every check below would misfire
-    [ -z "$only" ] || list="$(echo "$list" | jq --arg p "$only" 'map(select(.platform == $p))')"
-    # --min-age: only what has waited that long (an unknown age is left out); --sort age: longest wait first.
-    if [ "$minage" -gt 0 ]; then
-      list="$(echo "$list" | jq --argjson now "$(date +%s)" --argjson m "$minage" 'map(select(.oldestPendingAt != null and ($now - .oldestPendingAt) >= $m))')"
-    fi
-    case "$csort" in
-      age) list="$(echo "$list" | jq 'sort_by(.oldestPendingAt // 9999999999999)')" ;;
-      commits) list="$(echo "$list" | jq 'sort_by(-(.pendingCommits // 0))')" ;;
-      name) list="$(echo "$list" | jq 'sort_by(.name | ascii_downcase)')" ;;
-    esac
+    [ -z "$only" ] || list="$(echo "$list" | jq --arg p "$only" 'map(select(.platform == $p))')"; list="$(changed_filter "$minage" "$csort" <<<"$list")"   # lib/insights.sh
     if [ "$json" = 1 ]; then echo "$list"; exit "$rc"; fi
     if [ "$(echo "$list" | jq length)" = "0" ]; then
       [ "$rc" = 0 ] || die "Could not tell what has changes (see above). Nothing is known to be up to date."
