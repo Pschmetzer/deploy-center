@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys changed --min-age 1d` keeps only what has waited that long, and `--sort age|commits|name` orders the list
 - `deploys exit-codes 3` explains one exit code and names the commands that use it
 - `deploys outages` lists every outage (first failure until the next deploy) with start, end and length, longest first; `--csv` and `--json` for reports
 - `deploys <host> logs|url|latest|has` without a project name prints a usage line instead of bash's "unbound variable"

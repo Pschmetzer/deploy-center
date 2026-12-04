@@ -52,7 +52,7 @@ deploys when [--days 90] [--by weekday|hour] [--json]   # on which weekday or ho
 deploys list --format tsv               # platform, project, auto or manual, last state: tabs, no header, for scripts without jq
 deploys list --platform render --manual   # narrow it: one platform; --auto (a push builds by itself) or --manual
 deploys idle [--days 90] [--json]       # projects with no deploy for N days: candidates to pause (read only)
-deploys changed                         # what is merged on GitHub and not live: commits and PRs per project
+deploys changed [--min-age 1d] [--sort age|commits|name]   # what is merged on GitHub and not live: commits and PRs per project; --min-age keeps what has waited that long, --sort age puts the longest wait first
 deploys deploy-changed                  # the daily deploy: shows the list; add --yes to start it
 deploys deploy-changed --when-green --yes  # only commits whose CI passed, or that have no checks after DEPLOYS_CI_GRACE (waits for running checks)
 deploys deploy my-project               # one project to production, on whichever platform it is
