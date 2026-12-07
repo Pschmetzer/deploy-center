@@ -25,6 +25,17 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* \
  && if [ "$WITH_VERCEL" = 1 ]; then npm install -g --no-fund --no-audit "vercel@${VERCEL_CLI_VERSION}" && npm cache clean --force; fi
 
+# OCI labels: GitHub links the package to the repository by org.opencontainers.image.source. The release workflow can pass
+# --build-arg IMAGE_VERSION=… --build-arg IMAGE_REVISION=… ; without them the two stay "dev" / "unknown".
+ARG IMAGE_VERSION=dev
+ARG IMAGE_REVISION=unknown
+LABEL org.opencontainers.image.title="deploys" \
+      org.opencontainers.image.description="The Deploy Center command line (deploys) for CI: what is waiting to ship, across your hosts." \
+      org.opencontainers.image.source="https://github.com/Pschmetzer/deploy-center" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="$IMAGE_VERSION" \
+      org.opencontainers.image.revision="$IMAGE_REVISION"
+
 COPY deploys /usr/local/bin/deploys
 # VERSION next to the script, so `deploys --version` names the release.
 COPY VERSION /usr/local/bin/VERSION

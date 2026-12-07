@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docker image: carries the standard OCI labels (source, license, version, revision), so GitHub links the package to the repository
 - GitLab: a commit whose merge request was still open when first asked is asked again after ten minutes, so the PR count in `changed` catches up
 - Railway: accounts with more than 50 projects now see all of them (the project list follows the next page)
 - `deploys weeks --by-project` puts the last period against the one before for each project, most failures first
