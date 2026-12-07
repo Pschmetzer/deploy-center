@@ -80,6 +80,14 @@ expect "outages: csv header and quoting" "$(outages_csv <<<"$o" | head -n 1)" "p
 expect "outages: csv keeps a formula literal" "$(outages_csv <<<'{"outages":[{"name":"=1+1","platform":"x","from":"a","to":null,"seconds":1,"open":true}]}' | tail -n 1)" "'=1+1,x,a,,1,true"
 expect "outages: bad option is refused" "$(cli outages --bogus 2>&1 | head -1 | cut -c1-30)" "Error: Unknown option --bogus."
 
+# --- quietdays_from ---
+q="$(quietdays_from "$now" 7 "" <<<"$journal")"
+expect "quiet-days: quiet and active days add up to the window" "$(jq -c '.quietDays + .activeDays' <<<"$q")" "7"
+expect "quiet-days: the day of the last deploy is not quiet" "$(jq -c --arg d "$(iso $((now - 3 * 3600)) | cut -c1-10)" '.quiet | index($d)' <<<"$q")" "null"
+expect "quiet-days: empty journal, every day is quiet" "$(quietdays_from "$now" 5 "" </dev/null | jq -c '{quietDays, activeDays}')" '{"quietDays":5,"activeDays":0}'
+expect "quiet-days: one project that has none" "$(quietdays_from "$now" 5 nothing <<<"$journal" | jq -c .quietDays)" "5"
+expect "quiet-days: bad option is refused" "$(cli quiet-days --bogus 2>&1 | head -1 | cut -c1-30)" "Error: Unknown option --bogus."
+
 # --- when_from ---
 w="$(when_from "$now" 90 weekday <<<"$journal")"
 expect "when: slots are weekdays, Monday first" "$(jq -c '[.slots[].slot]' <<<"$w")" '["Mon","Tue","Wed","Fri"]'

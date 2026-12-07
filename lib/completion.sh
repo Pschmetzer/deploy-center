@@ -57,6 +57,7 @@ weeks:--days --project --by-project --json
 export:--format --what --days --project --out
 streak:--days --project --json
 outages:--days --project --limit --csv --json
+quiet-days:--days --project --json
 when:--days --by --json
 savings:--format --json
 rollback:

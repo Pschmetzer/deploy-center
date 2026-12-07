@@ -10,6 +10,7 @@
 - `deploys changed --min-age 1d` keeps only what has waited that long, and `--sort age|commits|name` orders the list
 - `deploys exit-codes 3` explains one exit code and names the commands that use it
 - `deploys outages` lists every outage (first failure until the next deploy) with start, end and length, longest first; `--csv` and `--json` for reports
+- `deploys quiet-days` lists the days (UTC) without a deploy and without a failure, so holidays can be told apart from a bad stretch
 - `deploys <host> logs|url|latest|has` without a project name prints a usage line instead of bash's "unbound variable"
 - `deploys timeline --result failed --grep text` narrows the timeline to one kind of entry and to entries whose project or text contains a word
 - Heroku: after a 429 the wait the answer names (Retry-After) is respected, instead of a fixed 3 and 6 seconds; a wait over a minute ends the call with the 429 at once
