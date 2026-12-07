@@ -57,6 +57,10 @@ team_fetch_one() {
     if grep -qiE 'rate limit|secondary rate|HTTP 429' "$err"; then echo "GitHub's rate limit is reached; try again later" > "$f.err"
     elif grep -qE 'HTTP 40[13]|Bad credentials|auth login' "$err"; then echo "no access to the repo (HTTP 401/403): gh auth login, or ask for access" > "$f.err"
     else grep -v '^[[:space:]]*$' "$err" | tail -n 1 | cut -c1-200 > "$f.err"; fi
+  elif ! gh api "repos/$repo" >/dev/null 2>&1; then
+    # GitHub answers 404 for a private repo the token cannot see, too: that is no proof the file is absent, and
+    # "none" would drop approvals and the observer list without a word. Not cached: the next read asks again.
+    echo "the repo cannot be read (HTTP 404): wrong name, or no access with this token" > "$f.err"
   else
     printf '{"repo":"%s","none":true,"fetchedAt":%s}\n' "$repo" "$now" > "$f"; rm -f "$f.err"
   fi
