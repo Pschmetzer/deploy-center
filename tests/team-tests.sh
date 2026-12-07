@@ -40,6 +40,10 @@ case "$path" in
     [ "$repo" != "${GH_DOWN:-}" ] || { echo "gh: Server Error (HTTP 500)" >&2; exit 1; }
     [ -f "$FIX/files/$repo/$file" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
     jq -n --rawfile c "$FIX/files/$repo/$file" '{sha:"f1x", content:($c | @base64)}' | answer; exit 0 ;;
+  repos/*/*)
+    # The repo itself (not a path below it): readable unless it is named in GH_HIDDEN (a private repo seen as 404).
+    case "$path" in repos/*/*/*) ;; *) [ "$path" != "repos/${GH_HIDDEN:-}" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+      echo '{"full_name":"x"}' | answer; exit 0 ;; esac ;;&
   repos/*/collaborators/*/permission)
     who="${path#*/collaborators/}"; who="${who%/permission}"
     r=write; [ ! -f "$FIX/perm/$who" ] || r="$(cat "$FIX/perm/$who")"
@@ -77,13 +81,15 @@ cat > "$DEPLOYS_CONFIG/vercel-repos.json" <<'EOF'
 EOF
 echo '["old-site"]' > "$DEPLOYS_CONFIG/ignored.json"
 echo '{"projects":{"web":{"health":"/up","approvals":0},"playground":{"ignored":false}}}' > "$DEPLOYS_CONFIG/overrides.json"
-printf 'acme/tools\nacme/empty\n' > "$DEPLOYS_CONFIG/team-repos"
+printf 'acme/tools\nacme/empty\nacme/hidden\n' > "$DEPLOYS_CONFIG/team-repos"
 
+export GH_HIDDEN=acme/hidden
 cfg="$("${D[@]}" config --json)"; rc=$?
 expect "config --json answers" "$rc" "0"
 q() { echo "$cfg" | jq -r "$1"; }
 expect "a project's repo file is found through vercel-repos.json" "$(q '.sources[] | select(.repo=="acme/shop") | "\(.found) \(.path)"')" "true deploy-center.json"
 expect ".deploy-center.json is read when deploy-center.json is not there" "$(q '.sources[] | select(.repo=="acme/tools") | .path')" ".deploy-center.json"
+expect "397: a repo GitHub hides (404) is an error, not 'no file'" "$(q '.sources[] | select(.repo=="acme/hidden") | "\(.found) \(.error // "")"' | cut -c1-56)" "false could not read: the repo cannot be read (HTTP 404)"
 expect "a repo without a file is found:false, not an error" "$(q '.sources[] | select(.repo=="acme/empty") | "\(.found) \(.error)"')" "false null"
 expect "branch: vercel-repos.json wins over the repo file" "$(q '.projects.web.branch | "\(.value) \(.from)"')" "main vercel-repos.json"
 expect "health: overrides.json wins over the project entry" "$(q '.projects.web.health | "\(.value) \(.from)"')" "/up overrides.json"
@@ -117,6 +123,7 @@ expect "a higher local approvals number tightens" "$(q '.projects.web.approvals 
 expect "a higher local number for one project tightens it" "$(q '.projects.docs.approvals | "\(.value) \(.from)"')" "3 overrides.json"
 rm -f "$DEPLOYS_CONFIG/window.json"
 echo '{"projects":{"web":{"health":"/up","approvals":0},"playground":{"ignored":false}}}' > "$DEPLOYS_CONFIG/overrides.json"
+printf 'acme/tools\nacme/empty\n' > "$DEPLOYS_CONFIG/team-repos"; unset GH_HIDDEN   # an unreadable repo is never cached
 
 # The cache: read once in ten minutes; a failure keeps the old copy, marked stale.
 : > "$CALLS"; "${D[@]}" config --json >/dev/null
