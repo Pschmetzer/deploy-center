@@ -4,6 +4,7 @@
 #   deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--json] what happened, newest day first
 #   deploys recovery [--days 30] [--project <name>] [--json]               how long a failure lasted until the next deploy
 #   deploys outages [--days 30] [--project <name>] [--limit 20] [--csv] [--json]   every outage, longest first
+#   deploys quiet-days [--days 30] [--project <name>] [--json]   days without a deploy and without a failure
 #   deploys when [--days 90] [--by weekday|hour] [--json]                  when deploys fail more often (UTC, a hint, not a rule)
 #
 # Same journal and same counting as `deploys digest` (lib/digest.sh): a "deploy" is a line with the result
@@ -196,6 +197,42 @@ outages_main() {
   if [ -s "$jf" ]; then out="$(outages_from "$now" "$days" "$project" "$limit" < "$jf")"; else out="$(outages_from "$now" "$days" "$project" "$limit" < /dev/null)"; fi
   if [ "$csv" = 1 ]; then outages_csv <<<"$out"
   elif [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else outages_print <<<"$out"; fi
+}
+
+quietdays_from() {  # quietdays_from <now> <days> <project>: stdin is the journal; days (UTC) with no deploy and no failure
+  jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" "$INSIGHTS_JQ"'
+    lines($now; $days) as $l
+    | [ $l[] | select(started or .result == "failed") | select($project == "" or ((.name // "") | tostring) == $project)
+        | (.t | strftime("%Y-%m-%d")) ] | unique as $busy
+    | [ range(0; $days) | ($now - . * 86400 | strftime("%Y-%m-%d")) ] as $all
+    | [ $all[] | select(. as $d | $busy | index($d) | not) ] as $quiet
+    | {days:$days, project:(if $project == "" then null else $project end),
+       activeDays:($busy | length), quietDays:($quiet | length), quiet:$quiet}'
+}
+
+quietdays_print() {  # stdin is quiet-days JSON
+  local j
+  j="$(cat)"
+  echo "Quiet days of the last $(jq -r '"\(.days) day\(if .days == 1 then "" else "s" end)"' <<<"$j")$(jq -r 'if .project then " for " + .project else "" end' <<<"$j") (no deploy, no failure; UTC)"
+  jq -r '"  \(.quietDays) quiet, \(.activeDays) with a deploy or a failure"' <<<"$j"
+  jq -r '.quiet[] | "  " + .' <<<"$j"
+}
+
+quietdays_main() {
+  local days=30 project="" json=0 jf now out
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --project) [ -n "${2:-}" ] || die "--project takes a project name"; project="$2"; shift ;;
+      --json) json=1 ;;
+      *) die "Unknown option $1. Usage: deploys quiet-days [--days 30] [--project <name>] [--json]" ;;
+    esac
+    shift
+  done
+  [ "$days" -le 3650 ] || die "--days: 3650 at most"
+  jf="$(journal_file)"; now="$(date +%s)"
+  if [ -s "$jf" ]; then out="$(quietdays_from "$now" "$days" "$project" < "$jf")"; else out="$(quietdays_from "$now" "$days" "$project" < /dev/null)"; fi
+  if [ "$json" = 1 ]; then jq . <<<"$out"; else quietdays_print <<<"$out"; fi
 }
 
 # when_from <now> <days> <by>: failure rate per weekday (Mon..Sun) or per hour of the day, in UTC.

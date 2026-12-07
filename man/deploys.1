@@ -79,6 +79,7 @@ No key is ever printed.
   deploys timeline [\-\-days 3] [\-\-project <p>] [\-\-limit 50] [\-\-result failed] [\-\-grep text]   what happened, newest day first (from the journal)
   deploys recovery [\-\-days 30] [\-\-project <p>]   how long a failure lasted until the next deploy
   deploys outages [\-\-days 30] [\-\-project <p>] [\-\-limit 20] [\-\-csv]   every outage with start, end and length, longest first
+  deploys quiet\-days [\-\-days 30] [\-\-project <p>]   days without a deploy and without a failure
   deploys streak [\-\-days 90] [\-\-project <p>]   deploys in a row without a failure, per project
   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
   deploys clean [\-\-root <dir>] [\-\-worktrees] [\-\-yes] | clean schedule on|off   free disk space in old worktrees (a report without \-\-yes)
