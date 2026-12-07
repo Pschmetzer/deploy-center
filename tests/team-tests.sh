@@ -33,6 +33,11 @@ while [ $# -gt 0 ]; do
   case "$1" in --jq) jqx="$2"; shift;; -H|--cache) shift;; --paginate) ;; -*) ;; *) path="$1";; esac; shift
 done
 answer() { if [ -n "$jqx" ]; then jq -r "$jqx"; else cat; fi; }
+# The repo itself (not a path below it): readable unless named in GH_HIDDEN (a private repo seen as 404).
+if [[ "$path" =~ ^repos/[^/]+/[^/]+$ ]]; then
+  [ "$path" != "repos/${GH_HIDDEN:-}" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+  echo '{"full_name":"x"}' | answer; exit 0
+fi
 case "$path" in
   user) echo "{\"login\":\"$GH_USER\"}" | answer; exit 0 ;;
   repos/*/contents/*)
@@ -40,10 +45,6 @@ case "$path" in
     [ "$repo" != "${GH_DOWN:-}" ] || { echo "gh: Server Error (HTTP 500)" >&2; exit 1; }
     [ -f "$FIX/files/$repo/$file" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
     jq -n --rawfile c "$FIX/files/$repo/$file" '{sha:"f1x", content:($c | @base64)}' | answer; exit 0 ;;
-  repos/*/*)
-    # The repo itself (not a path below it): readable unless it is named in GH_HIDDEN (a private repo seen as 404).
-    case "$path" in repos/*/*/*) ;; *) [ "$path" != "repos/${GH_HIDDEN:-}" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
-      echo '{"full_name":"x"}' | answer; exit 0 ;; esac ;;&
   repos/*/collaborators/*/permission)
     who="${path#*/collaborators/}"; who="${who%/permission}"
     r=write; [ ! -f "$FIX/perm/$who" ] || r="$(cat "$FIX/perm/$who")"
