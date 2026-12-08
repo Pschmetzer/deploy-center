@@ -14,7 +14,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde, **
 5. `deploys besttime` – die ruhigsten Zeitfenster für einen Deploy (wenige Fehlschläge, wenig Betrieb, nicht in einer Sperre). Beleg: `when` zeigt Wochentag und Stunde roh, ohne Empfehlung. Status: PR.
 6. `deploys slo` – ein Ziel („95 % der Deploys klappen in 30 Tagen"), Bericht je Projekt, Exit 1 darunter (für Cron und CI). Beleg: `health` ist ein Wert 0–100, kein Ziel; „slo" 0 Treffer. Status: PR.
 7. `deploys quiet-days` – Tage ohne jeden Deploy und ohne Fehlschlag (Urlaub, Feiertag) herausrechnen, damit `streak` und `slo` nicht verzerrt sind. Beleg: `streak` zählt Deploys in Folge. Status: PR (`deploys quiet-days`).
-8. `deploys outages` – jeder Ausfall (Fehlschlag bis „live") als Liste mit Dauer, sortiert nach Länge, mit `--csv`. Beleg: `recovery` nennt Median und Zahl, nicht die Liste. Status: offen.
+8. `deploys outages` – jeder Ausfall (Fehlschlag bis „live") als Liste mit Dauer, sortiert nach Länge, mit `--csv`. Beleg: `recovery` nennt Median und Zahl, nicht die Liste. Status: PR (`deploys outages`).
 9. Journal-Suche mit Zeitraum und Ergebnis: `deploys timeline --result failed --grep text`. Beleg: `timeline` kennt nur `--days`, `--project`, `--limit`. Status: PR.
 10. `deploys diff-weeks` – zwei Zeiträume Projekt für Projekt gegeneinander (nicht nur gesamt). Beleg: `weeks` vergleicht die Summe. Status: PR (`deploys weeks --by-project`).
 
@@ -33,7 +33,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde, **
 20. `deploys changelog <p>` – Release-Notizen nach Art gruppiert (feat, fix, docs, Rest) aus den Commit-Titeln. Beleg: `notes` ist flach, `ai notes` braucht einen Schlüssel. Status: PR.
 21. `deploys tips` – ein Hinweis pro Aufruf auf einen Befehl, den man noch nie benutzt hat (aus dem Journal und der Befehlsliste). Status: offen.
 22. `deploys shortcuts` – Spickzettel der Tastenkürzel der Mac-App, aus dem Quelltext gelesen, damit er nicht veraltet. Beleg: Kürzel stehen verstreut in `app/*.swift`, kein Spickzettel. Status: offen (App).
-23. `deploys exit` – `deploys exit-codes` mit dem Code des letzten Laufs (`$?`) erklärt. Status: offen.
+23. `deploys exit` – `deploys exit-codes` mit dem Code des letzten Laufs (`$?`) erklärt. Status: PR (`deploys exit-codes <code>` erklärt eine Zahl).
 
 ## Teams und Kosten
 24. Kosten-Warnung je Team (Vercel-Team): eigene Obergrenze je Team neben dem gemeinsamen Budget. Beleg: `budget` ist ein Betrag für alles. Status: offen.
