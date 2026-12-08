@@ -14,7 +14,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde, **
 5. `deploys besttime` – die ruhigsten Zeitfenster für einen Deploy (wenige Fehlschläge, wenig Betrieb, nicht in einer Sperre). Beleg: `when` zeigt Wochentag und Stunde roh, ohne Empfehlung. Status: PR.
 6. `deploys slo` – ein Ziel („95 % der Deploys klappen in 30 Tagen"), Bericht je Projekt, Exit 1 darunter (für Cron und CI). Beleg: `health` ist ein Wert 0–100, kein Ziel; „slo" 0 Treffer. Status: PR.
 7. `deploys quiet-days` – Tage ohne jeden Deploy und ohne Fehlschlag (Urlaub, Feiertag) herausrechnen, damit `streak` und `slo` nicht verzerrt sind. Beleg: `streak` zählt Deploys in Folge. Status: PR (`deploys quiet-days`).
-8. `deploys outages` – jeder Ausfall (Fehlschlag bis „live") als Liste mit Dauer, sortiert nach Länge, mit `--csv`. Beleg: `recovery` nennt Median und Zahl, nicht die Liste. Status: PR (`deploys outages`).
+8. `deploys outages` – jeder Ausfall (Fehlschlag bis zum Start des nächsten Deploys) als Liste mit Dauer, sortiert nach Länge, mit `--csv`. Beleg: `recovery` nennt Median und Zahl, nicht die Liste. Status: PR (`deploys outages`).
 9. Journal-Suche mit Zeitraum und Ergebnis: `deploys timeline --result failed --grep text`. Beleg: `timeline` kennt nur `--days`, `--project`, `--limit`. Status: PR.
 10. `deploys diff-weeks` – zwei Zeiträume Projekt für Projekt gegeneinander (nicht nur gesamt). Beleg: `weeks` vergleicht die Summe. Status: PR (`deploys weeks --by-project`).
 
