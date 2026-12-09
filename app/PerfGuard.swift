@@ -95,6 +95,9 @@ final class PerfMonitor: ObservableObject {
     @Published private(set) var stopped: [String] = []
     @Published private(set) var message: String?
     @Published private(set) var runs: [CheckRun] = []
+    /// The hottest CPU sensor in °C (Thermal.swift), read on the same 30 s beat; nil when the Mac gives none.
+    @Published private(set) var cpuCelsius: Double?
+    @Published private(set) var thermalState: ProcessInfo.ThermalState = .nominal
     private var lastRuns = Date.distantPast
     private var task: Task<Void, Never>?
     private var lastDocker = Date.distantPast
@@ -106,6 +109,7 @@ final class PerfMonitor: ObservableObject {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
+                self?.refreshThermal()
                 await self?.refreshDocker()
                 await self?.refreshRuns()
                 // Quitting the apps the person picked, when red with memory pressure (AppQuit.swift).
@@ -137,6 +141,13 @@ final class PerfMonitor: ObservableObject {
         guard Date().timeIntervalSince(lastRun) >= 60 else { return }
         lastRun = Date()
         if let s = try? await Tool.json(["perf", "status", "--json"], as: PerfStatus.self, timeout: 30), s != status { status = s }
+    }
+
+    func refreshThermal() {
+        let c = ThermalSensor.shared.cpuCelsius().map { ($0 * 10).rounded() / 10 }
+        if c != cpuCelsius { cpuCelsius = c }
+        let t = ThermalSensor.state
+        if t != thermalState { thermalState = t }
     }
 
     /// The Docker stacks, at most every 5 minutes (docker stats takes a few seconds); force after a click.
