@@ -1,4 +1,5 @@
 import Foundation
+import IOKit
 
 /// The CPU temperature of an Apple-silicon Mac, read from the HID temperature sensors (no root needed).
 /// IOHIDEventSystemClient is private API, so every symbol is looked up at run time: a missing one
@@ -60,6 +61,10 @@ final class ThermalSensor {
         return (cpu.isEmpty ? (named.isEmpty ? other : named) : cpu).map(\.1).max()
     }
 
+    /// The average speed of the fans in RPM from the SMC (keys FNum, F0Ac, F1Ac …), nil on a Mac without fans
+    /// or when the SMC does not answer.
+    func fanRPM() -> Double? { SMC.shared.fanRPM() }
+
     /// macOS's own judgement of the heat: nominal, fair, serious, critical.
     static var state: ProcessInfo.ThermalState { ProcessInfo.processInfo.thermalState }
 
@@ -71,5 +76,58 @@ final class ThermalSensor {
         case .critical: return L("critical", "kritisch")
         @unknown default: return L("unknown", "unbekannt")
         }
+    }
+}
+
+/// A minimal reader for the System Management Controller: read-only, no root. The struct must match the
+/// kernel's SMCKeyData_t byte for byte (80 bytes), hence the explicit padding after `attr`.
+final class SMC {
+    static let shared = SMC()
+
+    private struct Vers { var major: UInt8 = 0, minor: UInt8 = 0, build: UInt8 = 0, reserved: UInt8 = 0; var release: UInt16 = 0 }
+    private struct PLimit { var version: UInt16 = 0, length: UInt16 = 0; var cpu: UInt32 = 0, gpu: UInt32 = 0, mem: UInt32 = 0 }
+    private struct KeyInfo { var dataSize: UInt32 = 0; var dataType: UInt32 = 0; var attr: UInt8 = 0; var pad: (UInt8, UInt8, UInt8) = (0, 0, 0) }
+    private struct KeyData {
+        var key: UInt32 = 0; var vers = Vers(); var pLimit = PLimit(); var info = KeyInfo()
+        var result: UInt8 = 0, status: UInt8 = 0, data8: UInt8 = 0; var data32: UInt32 = 0
+        var bytes: (UInt64, UInt64, UInt64, UInt64) = (0, 0, 0, 0)
+    }
+
+    private var conn: io_connect_t = 0
+
+    private init() {
+        guard MemoryLayout<KeyData>.stride == 80 else { return }
+        let svc = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSMC"))
+        guard svc != 0 else { return }
+        defer { IOObjectRelease(svc) }
+        if IOServiceOpen(svc, mach_task_self_, 0, &conn) != KERN_SUCCESS { conn = 0 }
+    }
+
+    private static func code(_ s: String) -> UInt32 { s.utf8.reduce(0) { $0 << 8 | UInt32($1) } }
+
+    private func call(_ input: inout KeyData) -> KeyData? {
+        var out = KeyData(); var size = MemoryLayout<KeyData>.stride
+        let r = IOConnectCallStructMethod(conn, 2, &input, MemoryLayout<KeyData>.stride, &out, &size)
+        return r == KERN_SUCCESS && out.result == 0 ? out : nil
+    }
+
+    func read(_ key: String) -> [UInt8]? {
+        guard conn != 0 else { return nil }
+        var ask = KeyData(); ask.key = Self.code(key); ask.data8 = 9  // read key info
+        guard let info = call(&ask), info.info.dataSize > 0, info.info.dataSize <= 32 else { return nil }
+        var rd = KeyData(); rd.key = Self.code(key); rd.info.dataSize = info.info.dataSize; rd.data8 = 5  // read bytes
+        guard let o = call(&rd) else { return nil }
+        return Array(withUnsafeBytes(of: o.bytes) { Array($0) }.prefix(Int(info.info.dataSize)))
+    }
+
+    /// Apple silicon stores fan speeds as little-endian floats.
+    func fanRPM() -> Double? {
+        guard let n = read("FNum")?.first, n > 0 else { return nil }
+        let speeds: [Double] = (0..<Int(min(n, 4))).compactMap { i in
+            guard let b = read("F\(i)Ac"), b.count == 4 else { return nil }
+            let v = Double(b.withUnsafeBytes { $0.loadUnaligned(as: Float.self) })
+            return v >= 0 && v < 20_000 ? v : nil
+        }
+        return speeds.isEmpty ? nil : speeds.reduce(0, +) / Double(speeds.count)
     }
 }

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Mac app: the performance panel shows the CPU temperature (hottest die sensor, Apple silicon), coloured by macOS's thermal state, so you can see whether cooling helps
+- Mac app: the performance panel shows the CPU temperature (hottest die sensor, Apple silicon), coloured by macOS's thermal state, so you can see whether cooling helps. A "Cooling pad on" switch and a comparison (median temperature, fan speed and warm minutes with and without the pad at similar load, from perf/thermal.jsonl) show whether a cooling pad makes a difference
 - Team file: a repo GitHub answers 404 for (private, no access, wrong name) is shown as unreadable instead of "no shared file", so approvals and observers no longer drop out silently
 - Docker image: carries the standard OCI labels (source, license, version, revision), so GitHub links the package to the repository
 - GitLab: a commit whose merge request was still open when first asked is asked again after ten minutes, so the PR count in `changed` catches up
