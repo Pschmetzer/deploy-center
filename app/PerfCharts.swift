@@ -43,6 +43,7 @@ enum PerfTone {
 /// The four gauges in one row.
 struct PerfGauges: View {
     let s: PerfStatus
+    @ObservedObject private var perf = PerfMonitor.shared
 
     private var tiles: [(String, Double, String, PerfTone)] {
         var out: [(String, Double, String, PerfTone)] = []
@@ -58,6 +59,12 @@ struct PerfGauges: View {
         let maxS = Double(lim?.maxSwapUsedMB ?? 3072)
         out.append((L("Swap", "Swap"), total > 0 ? min(1, Double(s.swap.usedMB) / total) : 0, PerfText.gb(s.swap.usedMB),
                     (s.swap.freeMB ?? 1) < 256 ? .red : (Double(s.swap.usedMB) >= maxS ? .yellow : .green)))
+        if let c = perf.cpuCelsius {
+            // Coloured by macOS's thermal state, not by degrees: Apple silicon runs at 90 °C under normal load.
+            let t = perf.thermalState
+            out.append((L("CPU temp", "CPU-Temp"), min(1, c / 110), String(format: "%.0f °C", c),
+                        t == .serious || t == .critical ? .red : (t == .fair ? .yellow : .green)))
+        }
         if let d = s.disk?.freeGB {
             let minD = Double(lim?.minFreeDiskGB ?? 100)
             out.append((L("Disk free", "Platte frei"), min(1, d / max(1, minD * 3)), String(format: "%.0f GB", d),

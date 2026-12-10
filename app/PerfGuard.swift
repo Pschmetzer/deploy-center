@@ -95,6 +95,11 @@ final class PerfMonitor: ObservableObject {
     @Published private(set) var stopped: [String] = []
     @Published private(set) var message: String?
     @Published private(set) var runs: [CheckRun] = []
+    /// The hottest CPU sensor in °C (Thermal.swift), read on the same 30 s beat; nil when the Mac gives none.
+    @Published private(set) var cpuCelsius: Double?
+    @Published private(set) var thermalState: ProcessInfo.ThermalState = .nominal
+    @Published private(set) var fanRPM: Double?
+    private var lastCoolingLog = Date.distantPast
     private var lastRuns = Date.distantPast
     private var task: Task<Void, Never>?
     private var lastDocker = Date.distantPast
@@ -106,6 +111,7 @@ final class PerfMonitor: ObservableObject {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
+                self?.refreshThermal()
                 await self?.refreshDocker()
                 await self?.refreshRuns()
                 // Quitting the apps the person picked, when red with memory pressure (AppQuit.swift).
@@ -137,6 +143,21 @@ final class PerfMonitor: ObservableObject {
         guard Date().timeIntervalSince(lastRun) >= 60 else { return }
         lastRun = Date()
         if let s = try? await Tool.json(["perf", "status", "--json"], as: PerfStatus.self, timeout: 30), s != status { status = s }
+    }
+
+    func refreshThermal() {
+        let c = ThermalSensor.shared.cpuCelsius().map { ($0 * 10).rounded() / 10 }
+        if c != cpuCelsius { cpuCelsius = c }
+        let t = ThermalSensor.state
+        if t != thermalState { thermalState = t }
+        let f = ThermalSensor.shared.fanRPM().map { $0.rounded() }
+        if f != fanRPM { fanRPM = f }
+        // One line a minute for the cooling-pad comparison (Cooling.swift); load only from a fresh status.
+        guard c != nil, Date().timeIntervalSince(lastCoolingLog) >= 55 else { return }
+        lastCoolingLog = Date()
+        let now = Int(Date().timeIntervalSince1970)
+        let lpc = status.flatMap { now - $0.time < 180 ? $0.load.perCore : nil }
+        CoolingLog.append(CoolingSample(t: now, c: c, fan: f, st: t.rawValue, lpc: lpc, pad: CoolingLog.padOn))
     }
 
     /// The Docker stacks, at most every 5 minutes (docker stats takes a few seconds); force after a click.
@@ -280,6 +301,10 @@ struct PerfPill: View {
                 HStack(spacing: 5) {
                     Image(nsImage: PerfMonitor.dot(lvl))
                     Text(lvl.text).foregroundStyle(lvl == .green ? Color.secondary : Color.primary)
+                    if let c = perf.cpuCelsius {
+                        Text(String(format: "· %.0f °C", c)).monospacedDigit()
+                            .foregroundStyle(perf.thermalState.rawValue >= 2 ? Color.red : (perf.thermalState == .fair ? Color.orange : Color.secondary))
+                    }
                     Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.secondary)
                 }
                 .contentShape(Rectangle())
@@ -312,6 +337,8 @@ struct PerfPanel: View {
                 Text(PerfText.admit(s)).font(.caption)
                 Divider()
                 PerfHistoryCharts(s: s)
+                Divider()
+                CoolingCard()
                 Divider()
                 Text(L("Biggest consumers", "Größte Verbraucher")).font(.subheadline.weight(.semibold))
                 PerfConsumerBars(s: s)
