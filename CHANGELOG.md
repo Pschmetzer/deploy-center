@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Menu bar: under the Claude Code summary, up to three sessions that hang or wait, by folder.
 - Claude Code sessions window: "Next waiting" (⌘J) opens the message to the session that has waited longest.
 - Claude Code sessions window: sort newest first, by the time a session started.
 - Claude Code sessions window: the message sheets count characters from 1500 on and turn Send off above 2000, which the CLI refuses.

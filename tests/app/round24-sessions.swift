@@ -32,3 +32,15 @@ import AppKit
     expect("24-3 longest", SessionControlText.longestWaiting([short, busy, long])?.session ?? "nil", "long")
     expect("24-3 none waits", SessionControlText.longestWaiting([busy])?.session ?? "nil", "nil")
 }
+
+@MainActor func suite_round24_menu() {
+    // 4: up to three, stuck first, then waiting by longest idle.
+    let s = controlSession("s", state: "working", stuck: true)
+    let w1 = controlSession("w1", state: "waiting", idleS: 120), w2 = controlSession("w2", state: "waiting", idleS: 720)
+    let w3 = controlSession("w3", state: "waiting", idleS: 60), busy = controlSession("b", state: "working")
+    let lines = SessionControlText.menuLines([busy, w1, s, w2, w3])
+    expect("24-4 three", lines.count, 3)
+    expect("24-4 stuck first", lines.first ?? "nil", L("shop – hangs", "shop – hängt"))
+    expect("24-4 longest waiting next", lines.dropFirst().first ?? "nil", L("shop – waits 12 min", "shop – wartet seit 12 min"))
+    expect("24-4 nothing to say", SessionControlText.menuLines([busy]).count, 0)
+}
