@@ -34,6 +34,7 @@ MainActor.assumeIsolated {
     suite_today()
     suite_cooling()
     suite_relief()
+    suite_round17_stale()
     suite_round17_keys()
     suite_round17_fold()
     suite_round17_filters()
