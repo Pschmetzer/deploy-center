@@ -23,7 +23,7 @@ deploys env-diff <project> [--json]    # variable NAMES that exist in production
 deploys group list | add <name> <p>... | remove <name> | run <name> [--preview] [--yes]   # your own ordered groups (groups.json in the config folder): `run` deploys one member after the other, waits until each is live and stops at the first failure. Without --yes it asks on a terminal and otherwise only shows the order. Team groups: `deploys deploy group:<name>`
 deploys prepare on [HH:MM] [--weekdays] [--when-green] [--no-freeze] [--yes] [--only <p>]... | off | status | show | run   # a conditional morning job: it checks its conditions (CI green, no closed deploy window), saves what would go live (`prepare show`) and starts NOTHING, unless --yes is stored in the entry; then it runs `deploy-changed --yes`. It never uses --force through a closed window
 deploys creds [--max-age 90] [--json]   # per platform: where its key comes from (environment, keychain, login), if it works, how old a keychain key is. Reads only; never shows a key.
-deploys doctor --text                   # one line each (ok or the problem), with the fix
+deploys doctor --text                   # one line each (ok or the problem), with the fix; the settings files too, as the `lint` extra checks them
 deploys doctor --fix [--json]           # what to do about each problem, as commands for you to type; shows only, runs and changes nothing
 deploys morning [--hours 24] [--json] [--no-notify] [--no-file] [--offline]   # overnight: what was deployed, failed, merged (deploys prs), handed to autofix and still waits; writes ~/.config/deploys/morning/<date>.txt (the newest 30 stay) and sends one notification (also to DEPLOYS_NOTIFY_CMD). Starts nothing
 deploys morning schedule on [08:00] | off | status [--json]   # the same every morning (launchd; off until you turn it on)
@@ -258,7 +258,7 @@ deploys autoship run --dry-run              # one check now: what would start, a
 deploys schedule off | status [--json]
 deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # before each push: which builds it would start (integrations/hooks); --hook pre-commit stops a commit that adds a key
 deploys hooks uninstall | status [<repo>]
-deploys self-update --check              # is a newer release out? (DEPLOYS_UPDATE_BASE: another release folder or mirror) prints the command to update, installs nothing
+deploys self-update --check              # is a newer release out? (DEPLOYS_UPDATE_BASE: another release folder or mirror) prints the command to update and what changed since yours (the `whatsnew --since` extra) (`--json`: `command`, `whatsnew`), installs nothing
 eval "$(deploys completion zsh)"        # tab completion (also: bash; fish: deploys completion fish | source)
 deploys deploy --help                   # the help lines of one command
 ```

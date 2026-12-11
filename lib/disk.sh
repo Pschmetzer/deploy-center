@@ -559,22 +559,42 @@ disk_detach() {  # disk_detach <log> <deploys args>...
 }
 
 # One run of the perf agent (every minute): every 10 minutes a look at the free space; below minFreeGB (and at most
-# every everyHours) `disk free --yes --auto` in the background. Once a day a fresh report for the app, at low priority.
+# every everyHours) `disk free --yes --auto` in the background. Once a day a fresh report for the app, at low priority,
+# and (on another tick) a fresh `disk map`.
 disk_tick() {
   local now last
   now="$(disk_now)"
   last="$(cat "$DISK_DIR/last-check" 2>/dev/null || echo 0)"
   [ $(( now - last )) -ge 600 ] || return 0
   mkdir -p "$DISK_DIR"; echo "$now" > "$DISK_DIR/last-check"
-  ! declare -F disk_history_record >/dev/null || disk_history_record || true  # at most once an hour (lib/diskhistory.sh)
+  ! declare -F disk_history_record >/dev/null || { disk_history_record; disk_history_warn; } || true  # lib/diskhistory.sh
   if [ ! -d "$DISK_DIR/lock" ] && disk_auto_due; then
     disk_detach "$DISK_DIR/free.log" disk free --yes --auto
     return 0
   fi
   if [ $(( now - $(jq -r '.time // 0' "$DISK_DIR/report.json" 2>/dev/null || echo 0) )) -ge 86400 ]; then
     DEPLOYS_DISK_TIMEOUT="${DEPLOYS_DISK_TICK_TIMEOUT:-2400}" disk_detach /dev/null disk --refresh
+    return 0
   fi
+  disk_map_due && disk_map_bg
   return 0
+}
+
+# The map for "Where is the space?" once a day in the background, so the window opens with figures: when the
+# cached map is older than 24 hours (or missing), no scan runs and the Mac is not red (perf/status.json).
+disk_map_due() {
+  local pid lvl
+  pid="$(cat "$DISK_DIR/map.pid" 2>/dev/null)"
+  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && return 1
+  lvl="$(jq -r '.level // ""' "${PERF_DIR:-$DISK_DIR/../perf}/status.json" 2>/dev/null)"
+  [ "$lvl" != red ] || return 1
+  [ $(( $(disk_now) - $(jq -r '.time // 0' "$DISK_DIR/map.json" 2>/dev/null || echo 0) )) -ge 86400 ]
+}
+# At the lowest priority: background QoS on macOS (CPU and disk throttled), else nice 19.
+disk_map_bg() {
+  local pre=(nice -n 19)
+  command -v taskpolicy >/dev/null 2>&1 && pre=(taskpolicy -b)
+  perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "${pre[@]}" /bin/bash "${SELF:?}" disk map --refresh </dev/null >> "$DISK_DIR/map.log" 2>&1 &
 }
 
 # `deploys disk clear <category> [--yes] [--json]`: one category the button leaves to you, on its own click.
@@ -752,7 +772,9 @@ disk_map() {  # disk_map [refresh 0|1]
     age=$(( $(disk_now) - $(jq -r '.time // 0' "$f" 2>/dev/null || echo 0) ))
     if [ "$age" -lt 21600 ]; then jq -c --argjson a "$age" --argjson f "$(disk_free_kb)" '. + {cached:true, ageSec:$a, freeKB:$f}' "$f"; return 0; fi
   fi
+  echo "$$" > "$DISK_DIR/map.pid"
   disk_map_measure > "$f.$$" && mv -f "$f.$$" "$f"
+  rm -f "$DISK_DIR/map.pid" "$f.$$"
   jq -c '. + {cached:false, ageSec:0}' "$f"
 }
 

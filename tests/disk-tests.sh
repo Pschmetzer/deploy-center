@@ -291,6 +291,21 @@ expect "map: small folder left out" "$(echo "$out" | jq -r --arg p "$M/small" '[
 expect "map: root counted once" "$(echo "$out" | jq -r '.measuredKB >= 1300000')" true
 expect "map: cached second time" "$(DEPLOYS_DISK_MAP_ROOTS="$M" json=1 cli disk map --json | jq -r .cached)" true
 
+# The tick refreshes a map older than 24 hours in the background, but not while the Mac is red.
+mkdir -p "$DEPLOYS_CONFIG/perf"; D="$DEPLOYS_CONFIG/disk"
+jq -n --argjson t "$(date +%s)" '{time:$t}' > "$D/report.json"
+jq '.time = 1' "$D/map.json" > "$tmp/m.json" && mv "$tmp/m.json" "$D/map.json"
+echo '{"level":"red"}' > "$DEPLOYS_CONFIG/perf/status.json"; rm -f "$D/last-check"
+DEPLOYS_DISK_MAP_ROOTS="$M" cli disk tick; sleep 2
+expect "tick: red, old map stays" "$(jq -r .time "$D/map.json")" 1
+echo '{"level":"yellow"}' > "$DEPLOYS_CONFIG/perf/status.json"; rm -f "$D/last-check"
+DEPLOYS_DISK_MAP_ROOTS="$M" cli disk tick
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ "$(jq -r .time "$D/map.json")" != 1 ] && [ ! -f "$D/map.pid" ] && break; sleep 1; done
+expect "tick: old map refreshed in the background" "$(jq -r '.time > 1 and (.nodes | length) > 0' "$D/map.json")" true
+t1="$(jq -r .time "$D/map.json")"; rm -f "$D/last-check"
+DEPLOYS_DISK_MAP_ROOTS="$M" cli disk tick; sleep 2
+expect "tick: fresh map left alone" "$(jq -r .time "$D/map.json")" "$t1"
+
 # git-repack: a repository with the same objects in 25 packs is packed once; its commits stay.
 G="$tmp/code/bloat"; mkdir -p "$G"; git -C "$G" init -q -b main
 dd if=/dev/urandom of="$G/blob.bin" bs=1024 count=512 2>/dev/null
@@ -411,6 +426,15 @@ expect "node cache: old entry gone" "$([ -d "$TMPDIR/node-compile-cache/v1" ] &&
 expect "node cache: fresh entry stays" "$([ -d "$TMPDIR/node-compile-cache/v2" ] && echo kept)" kept
 expect "scan mirror: stale one gone" "$([ -d "$SM/old-repo" ] && echo kept || echo gone)" gone
 expect "scan mirror: fresh one stays" "$([ -d "$SM/new-repo" ] && echo kept)" kept
+# Full in fewer than 7 days: one notification, at most once a day.
+H="$tmp/hcfg2"; mkdir -p "$H/disk"; echo '{"time":9999999999}' > "$H/disk/report.json"; : > "$calls"
+for i in 0 1 2; do LANG=en_US.UTF-8 htick $(( t0 + i * d )) $(( 20971520 - i * 4194304 )); done
+expect "full soon: a notification" "$(grep -c '^notify Disk full soon Full in about 3 days' "$calls")" 1
+n_warn="$(grep -c '^notify Disk full soon' "$calls")"
+LANG=en_US.UTF-8 htick $(( t0 + 2 * d + 3600 )) 12000000
+expect "full soon: not again the same day" "$(grep -c '^notify Disk full soon' "$calls")" "$n_warn"
+LANG=de_DE.UTF-8 htick $(( t0 + 3 * d + 7200 )) 8000000
+expect "full soon: next day again, in German" "$(grep -c '^notify Speicher bald voll Voll in etwa' "$calls")" 1
 
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"

@@ -3,6 +3,21 @@
 ## Unreleased
 
 - Disk space: `deploys disk dupes` and a "Duplicate files" list under "Where is the space?" find big files (500 MB and more) that are there more than once; each extra copy can go to the Trash after a question
+- Claude Code sessions window: a button shows the session's transcript file in the Finder, when it exists (it is not read)
+
+- `deploys self-update --check` names `deploys whatsnew --since <your version>` when an update is out, and `--json` has it as `whatsnew`
+- `deploys doctor --text` also checks the settings files as `deploys lint` does: a broken `window.json` is a `FIX` line (and `--strict` exits 1)
+- Claude Code sessions window: under the list, the CPU and memory of all sessions added up ("All sessions: CPU 320 % · 6.2 GB")
+
+- Free-space forecast: the header's disk pill shows a small trend arrow and its tooltip says when the disk is full at the rate of the last 7 days; the Free Disk Space window shows the free space of the last 30 days as a line; the perf agent notifies (at most once a day) when the disk is full in fewer than 7 days
+
+- Disk: "Where is the space?" opens with figures at once: the perf agent refreshes the map once a day in the background, at the lowest priority and not while the Mac is busy (red)
+- Claude Code sessions window: "Status?" asks a session for its status with one click (not while a message still waits unread)
+
+- Install: `deploys doctor` works on a machine without jq (it ended silently with exit 127) and names the install command for this system (brew, apt-get, dnf, pacman, apk, zypper) instead of always `brew install`. `deploys self-update --check` prints the command that updates the copy that runs: install.sh with the same `--prefix`, the Mac app for its own copy, Podman as well as Docker. The Homebrew formula installs the pre-push hook, so `deploys hooks install` works after `brew install`
+- Claude Code sessions window: an "Only waiting (n)" switch next to "Only stuck" shows the sessions that wait for a message; one of the two at a time
+
+- Claude Code sessions window: a small badge says where a session runs ("CLI", "VS Code", "Desktop", "SDK")
 - `deploys disk history [--json]`: the perf agent records the free disk space once an hour (90 days kept); the command shows the points, GB per day over the last 7 days and the days until the disk is full
 - Releases: `check-release.py` refuses an appcast item Sparkle cannot install (no EdDSA signature, an http or wrong-version download URL, a length of 0, no minimum macOS, a version twice) and a `build.sh` without the Sparkle public key, an https feed or `SUVerifyUpdateBeforeExtraction`; `release.sh` also reads back `checksums.txt` and fetches the CLI tarball from its public URL before it says the release is done
 - `deploys journal restore <file|latest>` puts a copy from `journal backup` back: without `--yes` it only says what would change, the copy's chain must hold, and the journal now is backed up first

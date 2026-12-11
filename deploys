@@ -11,7 +11,7 @@
 # No key is ever printed.
 #
 # Commands:
-#   deploys doctor [--text [--strict]]        check tools and access (JSON; --text: one line each, with the fix; --strict: exit 1 on a FIX)
+#   deploys doctor [--text [--strict]]        check tools and access (JSON; --text: one line each, with the fix, and the settings files as lint does; --strict: exit 1 on a FIX)
 #   deploys changed [--min-age 1d] [--sort age|commits|name] [--json]                  what has commits on GitHub that are not live
 #   deploys deploy-changed [--yes]            deploy all of those (shows the list without --yes; --dry-run says so too)
 #     [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>]   narrow what it looks at
@@ -474,6 +474,30 @@ script_dir() {
   while [ -L "$f" ]; do d="$(cd -P "$(dirname "$f")" && pwd)"; f="$(readlink "$f")"; case "$f" in /*) ;; *) f="$d/$f";; esac; done
   cd -P "$(dirname "$f")" && pwd
 }
+# install_hint <tool>: the command that installs it here (Homebrew on macOS, the package manager on Linux), for doctor.
+install_hint() {
+  local pm="" sudo=""
+  [ "$(id -u 2>/dev/null)" = 0 ] || sudo="sudo "
+  if [ "$(uname 2>/dev/null)" = Darwin ]; then pm=brew
+  else
+    for pm in apt-get dnf pacman apk zypper brew ""; do [ -z "$pm" ] || ! type -P "$pm" >/dev/null 2>&1 || break; done
+  fi
+  case "$pm:$1" in
+    brew:*) echo "brew install $1" ;;
+    apt-get:gh) echo "${sudo}apt-get install -y gh   (older Debian/Ubuntu: https://github.com/cli/cli/blob/trunk/docs/install_linux.md)" ;;
+    apt-get:*) echo "${sudo}apt-get install -y $1" ;;
+    dnf:*) echo "${sudo}dnf install -y $1" ;;
+    pacman:gh) echo "${sudo}pacman -S github-cli" ;;
+    pacman:*) echo "${sudo}pacman -S $1" ;;
+    apk:gh) echo "${sudo}apk add github-cli" ;;
+    apk:*) echo "${sudo}apk add $1" ;;
+    zypper:*) echo "${sudo}zypper install $1" ;;
+    *:gh) echo "https://github.com/cli/cli#installation" ;;
+    *:jq) echo "https://jqlang.org/download/" ;;
+    *) echo "install $1 with your package manager" ;;
+  esac
+}
+
 # This script's own folder, worked out once.
 SELF_DIR="$(script_dir "${BASH_SOURCE[0]}")"
 deploys_dir() { printf '%s\n' "$SELF_DIR"; }
@@ -3488,7 +3512,8 @@ case "${1:-} ${2:-}" in
       o="$("${p}_doctor" 2>/dev/null | tr -d '\n')" || o=""
       case "$o" in '{'*'}') ;; *) continue ;; esac
       # A provider whose answer is not valid JSON must not make the whole doctor unreadable.
-      printf '%s' "$o" | jq -e . >/dev/null 2>&1 || o="{\"provider\":\"$p\",\"error\":\"doctor answered something that is not JSON\"}"
+      # (Only checked with jq: without it every answer would look broken, and the missing jq is the news.)
+      [ "$(has jq)" = false ] || printf '%s' "$o" | jq -e . >/dev/null 2>&1 || o="{\"provider\":\"$p\",\"error\":\"doctor answered something that is not JSON\"}"
       pn="$pn,\"$p\":$o"
       # Objects with plain keys (provider, key, tokenOk, error: Netlify, Coolify and others) also go
       # under the provider's name at the top: side by side, the last one would win. Vercel, Render
@@ -3503,7 +3528,8 @@ case "${1:-} ${2:-}" in
     case "$grl" in '{'*'}') ;; *) grl=null ;; esac
     gllogin=false; gitlab_logged_in && gllogin=true
     # The versions that matter (jq 1.6+ for the date functions).
-    jqv="$(jq --version 2>/dev/null | sed 's/^jq-//' | tr -d '"\\')"
+    # (|| jqv="": without jq the pipe fails, and under pipefail that ended doctor silently, exit 127.)
+    jqv="$(jq --version 2>/dev/null | sed 's/^jq-//' | tr -d '"\\')" || jqv=""
     ro=false; [ -z "$(readonly_from)" ] || ro=true
     cfgw=false; { mkdir -p "$CONFIG_DIR" 2>/dev/null && [ -w "$CONFIG_DIR" ]; } && cfgw=true
     # jobsMissing: "autofix:gh" = the autofix job's PATH no longer finds gh; deploys <job> schedule on renews it.
@@ -3514,15 +3540,24 @@ case "${1:-} ${2:-}" in
     dtext=""; dstrict=""; dfix=""
     for a in "${@:2}"; do case "$a" in --text) dtext=1;; --strict) dstrict=1; dtext=1;; --fix) dfix=1;; *) die "Unknown option $a. Usage: deploys doctor [--text [--strict]] [--fix]";; esac; done
     if [ -n "$dfix" ]; then
-      [ "$(has jq)" = true ] || die "doctor --fix needs jq to read its own answer: brew install jq"
+      [ "$(has jq)" = true ] || die "doctor --fix needs jq to read its own answer: $(install_hint jq)"
       declare -F fixes_main >/dev/null || die "lib/fixes.sh is not next to deploys."
       fixes_main "$dj"
-    elif [ -n "$dtext" ] && [ "$(has jq)" = true ]; then
-      dout="$(printf '%s' "$dj" | jq -r '
+    elif [ -n "$dtext" ] && [ "$(has jq)" = false ]; then
+      # No jq: nothing to render the JSON with, and most commands need it. Say that first, in plain lines.
+      dout="FIX  jq   -> $(install_hint jq)"
+      for t in curl perl gh git; do
+        if [ "$(has "$t")" = true ]; then dout="$dout"$'\n'"ok   $t"; else dout="$dout"$'\n'"FIX  $t   -> $(install_hint "$t")"; fi
+      done
+      dout="$dout"$'\n'"     bash ${BASH_VERSION%%(*}"$'\n'"     (install jq, then run deploys doctor --text again for the full check)"
+      printf '%s\n' "$dout"
+      [ -z "$dstrict" ] || exit 1
+    elif [ -n "$dtext" ]; then
+      dout="$(printf '%s' "$dj" | jq -r --arg hjq "$(install_hint jq)" --arg hgh "$(install_hint gh)" --arg hperl "$(install_hint perl)" --arg hcurl "$(install_hint curl)" '
         def m($b; $t; $fix): (if $b then "ok   " else "FIX  " end) + $t + (if $b then "" else "   -> " + $fix end);
-        m(.jq; "jq"; "brew install jq"), m(.githubCli; "gh (GitHub CLI)"; "brew install gh"),
-        m(.githubLoggedIn; "gh is logged in"; "gh auth login"), m(.perl; "perl"; "install perl (masking and time limits need it)"),
-        m(.curl; "curl"; "install curl"),
+        m(.jq; "jq"; $hjq), m(.githubCli; "gh (GitHub CLI)"; $hgh),
+        m(.githubLoggedIn; "gh is logged in"; "gh auth login"), m(.perl; "perl"; $hperl + "   (masking and time limits need it)"),
+        m(.curl; "curl"; $hcurl),
         m(.configWritable; "the settings folder is writable"; "chmod u+w the folder in DEPLOYS_CONFIG (default ~/.config/deploys)"),
         "     bash \(.bashVersion), jq \(.jqVersion)",
         (if .readonly then "NOTE observer mode is on: deploys readonly off" else empty end),
@@ -3537,7 +3572,7 @@ case "${1:-} ${2:-}" in
       dout="$dout"$'\n'"$(dtool openssl "certs"; dtool git "hooks"; dtool column "tables (plain padding is used instead)"
         if [ "$(uname)" = Darwin ]; then dtool security "the keychain (keys fall back to the environment)"; dtool launchctl "schedule, guard, autofix jobs"
         else dtool secret-tool "the keychain (keys fall back to the environment)"; fi
-        dtool claude "scan, autofix"; dtool shasum "journal verify" )"
+        dtool claude "scan, autofix"; dtool shasum "journal verify"; if declare -F lint_doctor_lines >/dev/null; then lint_doctor_lines; fi )"
       printf '%s\n' "$dout"
       # --strict: a FIX line is a failed check (a gate for install tests and CI).
       if [ -n "$dstrict" ] && printf '%s\n' "$dout" | grep -q '^FIX'; then exit 1; fi
