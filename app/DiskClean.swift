@@ -35,6 +35,8 @@ struct DiskCleanView: View {
         ScrollView { VStack(alignment: .leading, spacing: 12) {
             DiskSpaceSection()
             Divider()
+            DiskMapSection()
+            Divider()
             Text(L("Old worktrees", "Alte Worktrees")).font(.title3.bold())
             Text(L("Build output (node_modules, .next, dist …) in git worktrees unchanged for 2 days, and worktrees whose work is merged into main and that have no changes. Code with changes is never touched; branches stay.",
                    "Build-Reste (node_modules, .next, dist …) in Git-Worktrees, die 2 Tage nicht geändert wurden, und Worktrees, deren Arbeit in main ist und die keine Änderungen haben. Code mit Änderungen bleibt immer, Branches bleiben."))
