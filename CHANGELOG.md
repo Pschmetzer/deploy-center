@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys report --week|--month [--json|--csv]`: deploys, failures, build minutes, the slowest builds and the money saved by auto-deploy off, against the period before.
 - `deploys rollback`, `deploys render status` and a deploy of a Render service name that does not exist say "No Render service named …" and stop, instead of asking Render for an empty id and reporting "No earlier live deploy to roll back to"
 - Claude Code sessions window: a quiet hint when a session has run for eight hours or more.
 - Claude Code sessions window: pause the sessions' notifications for an hour; the window shows until when.
