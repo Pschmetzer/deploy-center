@@ -23,7 +23,7 @@ deploys env-diff <project> [--json]    # variable NAMES that exist in production
 deploys group list | add <name> <p>... | remove <name> | run <name> [--preview] [--yes]   # your own ordered groups (groups.json in the config folder): `run` deploys one member after the other, waits until each is live and stops at the first failure. Without --yes it asks on a terminal and otherwise only shows the order. Team groups: `deploys deploy group:<name>`
 deploys prepare on [HH:MM] [--weekdays] [--when-green] [--no-freeze] [--yes] [--only <p>]... | off | status | show | run   # a conditional morning job: it checks its conditions (CI green, no closed deploy window), saves what would go live (`prepare show`) and starts NOTHING, unless --yes is stored in the entry; then it runs `deploy-changed --yes`. It never uses --force through a closed window
 deploys creds [--max-age 90] [--json]   # per platform: where its key comes from (environment, keychain, login), if it works, how old a keychain key is. Reads only; never shows a key.
-deploys doctor --text                   # one line each (ok or the problem), with the fix; the settings files too, as the `lint` extra checks them
+deploys doctor --text                   # one line each (ok or the problem), with the fix; the settings files too, as the `lint` extra checks them, and the age of the newest journal backup
 deploys doctor --fix [--json]           # what to do about each problem, as commands for you to type; shows only, runs and changes nothing
 deploys morning [--hours 24] [--json] [--no-notify] [--no-file] [--offline]   # overnight: what was deployed, failed, merged (deploys prs), handed to autofix and still waits, who is on call today and the open claims; writes ~/.config/deploys/morning/<date>.txt (the newest 30 stay) and sends one notification (also to DEPLOYS_NOTIFY_CMD). Starts nothing
 deploys morning schedule on [08:00] | off | status [--json]   # the same every morning (launchd; off until you turn it on)
@@ -416,6 +416,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_VERCEL_NO_KEYCHAIN` | any value: the Vercel token of the keychain is not put in the CLI's environment |
 | `DEPLOYS_VERCEL_ANY_SHA` | `1` lets `vercel deploy --sha` take a commit that is not on the project's branch |
 | `DEPLOYS_CHANGELOG_URL` | where the `whatsnew` extra reads the changelog when there is no CHANGELOG.md next to `deploys` (default: the one of this version's tag on GitHub) |
+| `DEPLOYS_BACKUP_DAYS` | after how many days `doctor --text` calls the newest journal backup old (a FIX line); default 14 |
 | `DEPLOYS_UPDATE_BASE` | where `self-update --check` looks for releases (another folder or mirror) |
 | `DEPLOYS_PERF_GATE` | `0` turns the Claude Code performance hook off |
 | `DEPLOYS_PERF_KILL_AFTER` | seconds between TERM and KILL when `perf clean` or `perf reap` stop a process (default 10) |

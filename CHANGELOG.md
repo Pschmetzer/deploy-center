@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys doctor --text` says how old the newest journal backup is: a `FIX` after 14 days (`DEPLOYS_BACKUP_DAYS`), a note when there is none yet
 - `deploys oncall at <YYYY-MM-DD>` says who is on call on that day, a swap counted (`--json` too)
 - `deploys handover` names who is on call now and who is next from which day, and the open claims; `--json` has `onCall` and `claims`
 - `deploys morning` names who is on call today (a swap counted) and the open claims with their notes; `--json` has them as `onCall` and `claims`
