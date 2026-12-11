@@ -187,7 +187,7 @@ expect "yarn 2+: project cache stays" "$([ -f "$tmp/proj/.yarn/cache/blob" ] && 
 
 # An automatic run that is not due any more: lock released, last-free not written.
 rm -f "$DEPLOYS_CONFIG/disk/last-free"; echo '{"auto":false}' > "$DEPLOYS_CONFIG/disk.json"; : > "$calls"
-cli disk free --yes --auto >/dev/null 2>&1
+rm -f "$DEPLOYS_CONFIG/disk/last-free"; cli disk free --yes --auto >/dev/null 2>&1
 expect "auto not due: lock released" "$([ -d "$DEPLOYS_CONFIG/disk/lock" ] || echo free)" free
 expect "auto not due: last-free not written, no step" "$([ -f "$DEPLOYS_CONFIG/disk/last-free" ] && echo written || echo none) $(grep -c '^npm' "$calls")" "none 0"
 rm -f "$DEPLOYS_CONFIG/disk.json"
@@ -342,6 +342,15 @@ expect "named worktree listed" "$(json=1 cli disk clear worktrees-idle --json | 
 cli disk clear worktrees-idle --yes >/dev/null 2>&1
 expect "named worktree removed by click" "$([ -d "$tmp/code/oldproj-side" ] && echo kept || echo gone)" gone
 expect "named change backed up" "$(git -C "$O" show "refs/deploy-center/backup/oldproj-oldproj-side:a.txt" 2>/dev/null | tail -n 1)" side
+
+# auto-all: the automatic run also retires old worktrees, once a day even with room.
+expect "auto-all off by default" "$(cli disk auto-all)" off
+cli disk auto-all on >/dev/null
+expect "auto-all on" "$(cli disk auto-all)" on
+git -C "$O" worktree add -q -b o-auto "$O/.claude/worktrees/auto" 2>/dev/null; age_wt auto
+rm -f "$DEPLOYS_CONFIG/disk/last-free"; cli disk free --yes --auto >/dev/null 2>&1
+expect "auto-all: old worktree retired by the automatic run" "$([ -d "$O/.claude/worktrees/auto" ] && echo kept || echo gone)" gone
+cli disk auto-all off >/dev/null
 
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"
