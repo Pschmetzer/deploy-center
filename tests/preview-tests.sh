@@ -84,6 +84,48 @@ expect "group: run without --yes and without a terminal starts nothing" "$(gcli 
 expect "group: an unknown group is refused" "$(gcli group run nope >/dev/null 2>&1; echo $?)" "1"
 expect "group: a bad name is refused" "$(gcli group add 'a b' x y >/dev/null 2>&1; echo $?)" "1"
 
+# --- groups_run with --yes, and the rest of groups_main (the deploys it starts are a stand-in that records them) ---
+mkdir -p "$tmp/grp"
+cat > "$tmp/grp/deploys" <<'SH'
+#!/bin/bash
+echo "$*" >> "$GRP_LOG"
+case " $GRP_FAIL " in *" $2 "*) exit 1;; esac
+SH
+chmod +x "$tmp/grp/deploys"
+export GRP_LOG="$tmp/grp/log"
+echo '{"trio":["api","web","docs"]}' > "$tmp/grp/groups.json"
+gr() { : > "$GRP_LOG"; ( export SELF="$tmp/grp/deploys"; export GROUPS_FILE="$tmp/grp/groups.json"
+  window_json() { echo "${GRP_WINDOW:-{\"denied\":false\}}"; }; require_write() { :; }; "$@" ); }
+out="$(GRP_FAIL='' gr groups_run trio --yes 2>&1)"; rc=$?
+expect "group run --yes: each member waited for, in order" "$(paste -sd'|' "$GRP_LOG")" "deploy api --wait|deploy web --wait|deploy docs --wait"
+expect "group run --yes: says live" "$rc $(grep -c 'Group trio is live.' <<<"$out") $(grep -c '^\[2/3\] web$' <<<"$out")" "0 1 1"
+out="$(GRP_FAIL='web' gr groups_run trio --yes 2>&1)"; rc=$?
+expect "group run: stops at the first failure" "$(paste -sd'|' "$GRP_LOG")" "deploy api --wait|deploy web --wait"
+expect "group run: the failure is said, rc 1" "$rc $(grep -c 'web did not go live; the rest of the group was not started.' <<<"$out")" "1 1"
+GRP_FAIL='' gr groups_run --preview trio --yes >/dev/null 2>&1
+expect "group run --preview: every member as a preview" "$(paste -sd'|' "$GRP_LOG")" "deploy api --wait --preview|deploy web --wait --preview|deploy docs --wait --preview"
+expect "group run --preview: the list marks it" "$(GRP_FAIL='' gr groups_run trio --preview 2>&1 | grep -c '^  1\. api (preview)$')" "1"
+out="$(GRP_WINDOW='{"denied":true,"reason":"Friday"}' gr groups_run trio --yes 2>&1)"; rc=$?
+expect "group run: a closed window starts nothing" "$rc $(grep -c 'deploy window says "Friday". Nothing was started.' <<<"$out") $(wc -c < "$GRP_LOG" | tr -d ' ')" "1 1 0"
+GRP_WINDOW='{"denied":true,"reason":"Friday"}' forced=1 gr groups_run trio --yes >/dev/null 2>&1
+expect "group run: --force goes past the window" "$(grep -c . "$GRP_LOG")" "3"
+expect "group run: a preview is not asked about the window" "$(GRP_WINDOW='{"denied":true,"reason":"Friday"}' gr groups_run trio --preview --yes >/dev/null 2>&1; grep -c . "$GRP_LOG")" "3"
+expect "group run: an unknown option" "$(gr groups_run trio --fast 2>&1 >/dev/null | grep -c 'Unknown option --fast'; wc -c < "$GRP_LOG" | tr -d ' ')" $'1\n0'
+expect "group run: two names is a usage error" "$(gr groups_run trio web >/dev/null 2>&1; echo $?)" "2"
+expect "group run: no name is a usage error" "$(gr groups_run >/dev/null 2>&1; echo $?)" "2"
+expect "group: remove" "$(gr groups_main remove trio; jq -c . "$tmp/grp/groups.json")" $'Group trio removed.\n{}'
+expect "group: remove an unknown group" "$(gr groups_main remove trio 2>&1 >/dev/null | grep -c 'No group named "trio".')" "1"
+echo '{"a":["x","y"]}' > "$tmp/grp/groups.json"
+expect "group: list --json" "$(json=1 gr groups_main list | jq -c .)" '{"a":["x","y"]}'
+expect "group: list" "$(gr groups_main)" "a: x -> y"
+expect "group: add prints the order" "$(gr groups_main add b p q r)" "Group b: p -> q -> r"
+expect "group: add needs two members" "$(gr groups_main add b p >/dev/null 2>&1; echo $?)" "2"
+echo '["not","an","object"]' > "$tmp/grp/groups.json"
+expect "group: a file that is not an object reads as none" "$(gr groups_read)" "{}"
+echo 'broken' > "$tmp/grp/groups.json"
+expect "group: a broken file reads as none" "$(gr groups_read)" "{}"
+expect "group: an unknown subcommand" "$(gr groups_main rename a b 2>&1 >/dev/null | grep -c '^.*Usage: deploys group list')" "1"
+
 # --- prepare_decide ---
 rows='[{"platform":"vercel","name":"web","action":"would-deploy"},{"platform":"vercel","name":"api","action":"would-skip"}]'
 c0='{"noFreeze":true,"yes":false,"whenGreen":true,"args":[]}'

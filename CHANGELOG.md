@@ -4,13 +4,26 @@
 
 - Claude Code sessions window: a line under "Just ended" says how long that session ran.
 - Claude Code sessions window: the search understands is:stuck, is:waiting and is:working.
+- The app reloads less often on battery while it is in the background and while the Mac is overloaded (the load brake is red), at most four times the interval in Settings; the cloud sessions (every minute) and pull requests (every 5 minutes) are asked less often the same way; bringing the window to the front reloads lists older than two minutes at once
+- `deploys changed`, `status` and the app's refresh cost less: the branch heads are read with the ETag of the last answer, so a branch nobody pushed to comes back as "304 Not Modified", which GitHub does not count against the hourly budget (kept in `~/.config/deploys/etag`, cleared after a week unused); the GitHub answers of a refresh are counted with one `jq` per kind instead of one per repo (468 → 168 `jq` starts for 200 projects)
 - Claude Code sessions window: a thin bar under a running command shows how close it is to the stuck limit.
 - Claude Code sessions window: right-click the folder button to open the folder in Terminal.
+- `deploys prs check auto` sets up the local check for every repo you pushed to in the last 30 days (command read from package.json, Package.swift, a Makefile or Python tests; nothing to run means merged when clean) and requires `deploy-center/verify` on its default branch where GitHub allows it. A pull request the check fails is fixed by Claude on this Mac with a new commit on its branch and checked again; nothing is ever closed or force-pushed.
 - Claude Code sessions window: the runtime's tooltip names the process ID.
 - Claude Code sessions window: the sent line says "picked up" once the session has read the message.
 - Claude Code sessions window: after a message, the row counts the steps the session has taken since.
+- `deploys disk clear compress`: transparent APFS compression for projects under the clean roots untouched for 30 days (macOS; `afsctool -c` when installed, else `ditto --hfsCompression`). The files stay usable; git packs, compressed media and archives and open files are left alone. The plan estimates the savings from a sample. In Free Disk Space: "Compress …", with confirmation
+- `deploys control history --summary`: per folder the number of Claude Code sessions, their time, tool calls and failed ones
+- `deploys control show` finds a session whose record was cleaned in the history and shows that line
+- Session control counts failed tool calls per session (`failures`); `deploys control show` and `history` name them
+- `deploys control alert --waiting-min N` (or `DEPLOYS_CONTROL_WAITING_MIN`): tells once when a Claude Code session finished its turn over N minutes ago and waits for you; off unless set
+- MCP `deploys_control_list` takes `waitingOnly`: only the sessions that wait for the human (turn ended or a permission question open)
+- `deploys control watch` takes the filters of `list`: `--stuck`, `--waiting`, `--folder <name>`
 - Keyboard shortcuts (⌘/): a search field filters the list.
+- `deploys control list --json` names each session's `folder` (the last part of its path)
+- Tab completion offers the subcommands of `deploys control` (list, count, show, send, abort, unsend, log, history, clean, watch, alert, limit)
 - Main window: ⌥⌘A copies the repo address of the highlighted row.
+- `deploys group add` prints the order as "Group stack: api -> web" again, instead of "Group stack: -> api -> web"
 - Claude Code sessions window: a long folder name is cut in the middle; its tooltip shows the whole path.
 - Claude Code sessions window: "Hide" clears the "Just ended" lines until another session ends.
 - Claude Code sessions window: the message sheet shows what the session is doing right now.
