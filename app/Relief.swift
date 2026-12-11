@@ -395,8 +395,9 @@ struct PauseLedger {
     }
 }
 
-/// perf/relief-paused.json.lock, a folder (mkdir is atomic), shared with lib/perfclean.sh. A lock older than a minute
-/// belongs to a writer that crashed.
+/// perf/relief-paused.json.lock, a folder (mkdir is atomic) with the owner's pid in it, shared with lib/perfclean.sh.
+/// A lock is taken over only when it is older than a minute and its owner is gone: never while the owner lives, even
+/// when it was suspended in the middle.
 enum ReliefLock {
     static func acquire(_ file: URL, tries: Int = 80) -> URL? {
         let fm = FileManager.default
@@ -404,13 +405,23 @@ enum ReliefLock {
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let lock = dir.appendingPathComponent(file.lastPathComponent + ".lock")
         for _ in 0..<tries {
-            if (try? fm.createDirectory(at: lock, withIntermediateDirectories: false)) != nil { return lock }
-            if let m = (try? fm.attributesOfItem(atPath: lock.path))?[.modificationDate] as? Date, Date().timeIntervalSince(m) > 60 {
-                try? fm.removeItem(at: lock); continue
+            if (try? fm.createDirectory(at: lock, withIntermediateDirectories: false)) != nil {
+                try? Data("\(getpid())\n".utf8).write(to: lock.appendingPathComponent("pid"))
+                return lock
             }
+            if abandoned(lock) { try? fm.removeItem(at: lock); continue }
             usleep(25_000)
         }
         return nil
+    }
+
+    /// Older than a minute and its owner gone (no pid file, or no such process).
+    static func abandoned(_ lock: URL, now: Date = Date()) -> Bool {
+        guard let m = (try? FileManager.default.attributesOfItem(atPath: lock.path))?[.modificationDate] as? Date,
+              now.timeIntervalSince(m) > 60 else { return false }
+        let text = (try? String(contentsOf: lock.appendingPathComponent("pid"), encoding: .utf8)) ?? ""
+        guard let owner = Int32(text.trimmingCharacters(in: .whitespacesAndNewlines)), owner > 0 else { return true }
+        return kill(owner, 0) != 0 && errno == ESRCH
     }
     static func release(_ lock: URL) { try? FileManager.default.removeItem(at: lock) }
 }

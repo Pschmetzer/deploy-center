@@ -313,17 +313,22 @@ perf_relief_file() { echo "$PERF_DIR/relief-paused.json"; }
 perf_relief_pids() { jq -r '[.[].procs[].pid] | map(tostring) | join(" ")' "$(perf_relief_file)" 2>/dev/null || true; }
 perf_relief_lstart() { LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null | sed 's/  */ /g; s/^ //; s/ $//'; }
 
-# The file is shared with the app: both change it only under perf/relief-paused.json.lock (a folder; mkdir is atomic),
-# so neither drops what the other just added. A lock older than a minute belongs to a crashed writer.
+# The file is shared with the app: both change it only under perf/relief-paused.json.lock (a folder; mkdir is atomic,
+# with the owner's pid in it), so neither drops what the other just added. A lock is taken over only when it is older
+# than a minute and its owner is gone (a crashed writer), never while the owner lives, even if it was suspended.
 perf_relief_lock() {
-  local d i=0; d="$(perf_relief_file).lock"
+  local d i=0 o; d="$(perf_relief_file).lock"
   while ! mkdir "$d" 2>/dev/null; do
-    [ -z "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ] || { rmdir "$d" 2>/dev/null; continue; }
+    if [ -n "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then
+      o="$(cat "$d/pid" 2>/dev/null)"
+      if [ -z "$o" ] || ! kill -0 "$o" 2>/dev/null; then rm -rf "$d"; continue; fi
+    fi
     i=$((i + 1)); [ "$i" -lt 60 ] || return 1
     sleep 0.05
   done
+  echo "$$" > "$d/pid"
 }
-perf_relief_unlock() { rmdir "$(perf_relief_file).lock" 2>/dev/null || true; }
+perf_relief_unlock() { rm -rf "$(perf_relief_file).lock" 2>/dev/null || true; }
 
 # perf_relief_resume [all]: SIGCONT for the entries past their deadline (all: every entry). An entry leaves the file only
 # when each of its processes was continued, is gone or is another process now (start time changed); one whose state

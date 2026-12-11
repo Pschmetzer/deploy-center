@@ -162,6 +162,18 @@ final class FakeReliefSignals: ReliefSignals {
     expect("relief: lock held through the stops", fake.lockedAtStop, [true, true])
     expect("relief: and released after", FileManager.default.fileExists(atPath: lock.path), false)
     fake.lock = nil
+    // An old lock is taken over only when its owner is gone, never from a live (perhaps suspended) owner.
+    let fm = FileManager.default
+    try? fm.createDirectory(at: lock, withIntermediateDirectories: true)
+    let old = Date().addingTimeInterval(-600)
+    try? Data("\(getpid())".utf8).write(to: lock.appendingPathComponent("pid"))
+    try? fm.setAttributes([.modificationDate: old], ofItemAtPath: lock.path)
+    expect("relief: old lock of a live owner is kept", ReliefLock.abandoned(lock), false)
+    try? Data("99999999".utf8).write(to: lock.appendingPathComponent("pid"))
+    try? fm.setAttributes([.modificationDate: old], ofItemAtPath: lock.path)
+    expect("relief: old lock of a gone owner is taken over", ReliefLock.abandoned(lock), true)
+    expect("relief: a fresh lock is never taken over", ReliefLock.abandoned(lock, now: old.addingTimeInterval(10)), false)
+    try? fm.removeItem(at: lock)
     shared.resumeAll(now: t0)
 
     // --- the step: past the deadline always, when calm one at a time, oldest first ---

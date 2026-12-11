@@ -163,7 +163,14 @@ printf '[{"target":"%s","kind":"background","name":"example dev","at":1,"deadlin
 mkdir "$rf.lock"
 expect "locked: nothing resumed" "$(perf_relief_resume)" "0"
 expect "locked: the entry stays" "$(jq -r length "$rf")" "1"
-rmdir "$rf.lock"
+# Old, but its owner lives (a suspended app): still held. Old with its owner gone: taken over.
+echo "$$" > "$rf.lock/pid"; touch -t 200001010000 "$rf.lock"
+expect "old lock of a live owner: nothing resumed" "$(perf_relief_resume)" "0"
+sleep 0 & dead=$!; wait "$dead"
+echo "$dead" > "$rf.lock/pid"; touch -t 200001010000 "$rf.lock"
+expect "old lock of a gone owner: taken over" "$(perf_relief_resume)" "1"
+expect "and released" "$([ -d "$rf.lock" ] && echo held || echo free)" "free"
+kill -STOP "$sp"
 # An entry added by the app keeps its place when the agent resumes another one.
 printf '[{"target":"%s","kind":"background","name":"example dev","at":1,"deadline":2,"procs":[{"pid":%s,"start":1,"lstart":"%s"}]},{"target":"later","kind":"background","name":"later","at":%s,"deadline":%s,"procs":[{"pid":%s,"start":1,"lstart":"%s"}]}]' "$sp" "$sp" "$ls_now" "$now" $((now + 1800)) "$sp" "$ls_now" > "$rf"
 expect "due one resumed" "$(perf_relief_resume)" "1"
