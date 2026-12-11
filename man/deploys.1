@@ -29,6 +29,7 @@ No key is ever printed.
   deploys schedule daily [HH:MM] [\-\-weekdays] [\-\-when\-green] [\-\-skip\-failed] [\-\-between 03:00\-05:00] [\-\-by\-rules] [\-\-strict] [\-\-only <p>] [\-\-exclude <p>] [\-\-platform <p>] [\-\-max <n>] | off | status [\-\-json] | skip\-next [\-\-days N] | skip\-clear
                                             deploy\-changed \-\-yes once a day (launchd; else the cron line)
   deploys agenda [\-\-days 7] [\-\-json]        everything planned for the next days, marked where the deploy window would refuse it
+  deploys deploy\-at <p> <18:00> [\-\-yes]    one deploy later, agreed to now for the commit seen now (list, cancel <p>)
   deploys rules check [\-\-json]              which rule of rules.json matches which waiting project, and why not
   deploys preview <p> [\-\-json]              what a production deploy of <p> would do (commits, files, risk, rule, window, budget); starts nothing
   deploys deploy <p>|<group> [\-\-preview] [\-\-sha <c>] [\-\-wait [\-\-timeout 30m]] [\-\-dry\-run] [\-\-force "reason"]
@@ -73,6 +74,7 @@ No key is ever printed.
   deploys risk <project> [\-\-json]           green/yellow/red for what waits: migrations, lockfiles, config, size
   deploys ci <owner/repo> [<ref>] [\-\-wait 30m] [\-\-exit\-code]  the CI verdict of a commit: green, pending, red, none
   deploys window [\-\-json]                   is the deploy window (window.json) open now?
+  deploys zones [\-\-zones <a,b>] [\-\-days 7] the closed times of the window in several time zones side by side
   deploys window test "fri 16:00" [\-\-json]  would it be open then, and which rule closes it
   deploys freeze [status] [\-\-json]          the closed times of window.json and whether deploys are closed now
   deploys freeze add <days> <from> [<to>] [\-\-reason "why"] | remove <n> | clear   e.g. freeze add fri 15:00
@@ -276,7 +278,7 @@ days a dependency folder (node_modules, .next …) must be untouched before depl
 days without a Claude Code transcript before deploys disk offers a worktree (default 2)
 .TP
 .B DEPLOYS_CONTROL_STUCK_MIN
-minutes after which deploys control list calls a session stuck (default 20)
+minutes after which deploys control list calls a session stuck (default 20; a command with its own rule in deploys control limit gets that)
 .TP
 .B DEPLOYS_WATCH_EVERY
 seconds between the redraws of status \-\-watch (default 10)
