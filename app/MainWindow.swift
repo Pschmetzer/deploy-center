@@ -529,6 +529,13 @@ struct ContentView: View {
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .overlay(alignment: .bottom) {
+            if let t = keyHintText, store.toast == nil {
+                Text(t).font(.callout.weight(.medium)).padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(Capsule().fill(panelFill)).overlay(Capsule().stroke(Color.secondary.opacity(0.4)))
+                    .padding(.bottom, 72).transition(.opacity)
+            }
+        }
         .onChange(of: store.toast) { _, t in
             guard let t else { return }
             // Said out loud once, instead of a region that "updates frequently".
@@ -819,11 +826,23 @@ struct ContentView: View {
                     .accessibilityLabel(L("Demo mode is on: names are replaced by stand-ins", "Demo-Modus ist an: Namen sind durch Platzhalter ersetzt"))
             }
 
-            TextField(L("Search", "Suchen"), text: $search).textFieldStyle(.roundedBorder)
+            TextField(L("Search", "Suchen"), text: $search,
+                      prompt: Text(L("Search – e.g. is:failed host:render", "Suchen – z. B. is:failed host:render")))
+                .textFieldStyle(.roundedBorder)
                 .frame(minWidth: 110)
                 .layoutPriority(1)
                 .focused($searchFocused)
                 .onExitCommand { search = ""; searchFocused = false }
+                // ↓ moves into the list (⇥ does too): the first row, or the one highlighted before.
+                .onKeyPress(.downArrow) { focusList() }
+                .onKeyPress(.tab) { focusList() }
+            SearchHelpButton()
+            if let typo = SearchQuery(appliedSearch).typo {
+                Button(L("Did you mean \(typo.suggestion)?", "Meintest du \(typo.suggestion)?")) {
+                    search = search.replacingOccurrences(of: typo.word, with: typo.suggestion)
+                }
+                .buttonStyle(.link).font(.caption)
+            }
 
             if !appliedSearch.isEmpty {
                 let total = scopes.reduce(0) { $0 + (store.items[$1]?.count ?? 0) }
@@ -910,6 +929,9 @@ struct ContentView: View {
     private var nothingConnected: Bool { Connection.nothingConnected(store.doctor, providers.compactMap(\.platform)) }
     /// A platform whose setup screen is shown although the check says "connected" (a 401/403 asked to connect again).
     @State private var forceSetup: Platform?
+    /// A line for a key that does nothing here (instead of a beep); clears itself.
+    @State private var keyHintText: String?
+    @FocusState private var listFocused: Bool
     /// The "GitHub CLI is not logged in" hint closed for this session (the budget warning stays).
     @State private var githubHintClosed = false
     @AppStorage(ClaudeNudge.wantedKey) private var claudeNudge = false
@@ -1567,6 +1589,7 @@ struct ContentView: View {
                 }
             }
             .listStyle(.inset)
+            .focused($listFocused)
             .onKeyPress(.space) { keyTick() }
             .onKeyPress(.return) { keyOpen() }
             .onKeyPress(.escape) {
@@ -1625,6 +1648,18 @@ struct ContentView: View {
                 Button(L("Turn Critical on or off for the highlighted row", "Kritisch der hervorgehobenen Zeile ein- oder ausschalten")) { keyCritical() }
                     .keyboardShortcut("x", modifiers: [.command, .option])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Deploy the highlighted row (asks first)", "Hervorgehobene Zeile deployen (fragt vorher)")) { keyDeploy() }
+                    .keyboardShortcut(.return, modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Cancel the deploy of the highlighted row", "Deploy der hervorgehobenen Zeile abbrechen")) { keyCancel() }
+                    .keyboardShortcut(".", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Build the highlighted failed row again", "Hervorgehobene fehlgeschlagene Zeile nochmal bauen")) { keyRetry() }
+                    .keyboardShortcut("r", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Hide the highlighted row", "Hervorgehobene Zeile ausblenden")) { keyHide() }
+                    .keyboardShortcut("h", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
                 Button(L("Open the dashboard of the highlighted row", "Dashboard der hervorgehobenen Zeile öffnen")) { keyDashboard() }
                     .keyboardShortcut("d", modifiers: [.command, .option])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
@@ -1669,7 +1704,7 @@ struct ContentView: View {
     }
     private func keySite() {
         guard let i = ListKeys.item(cursor, in: visible) else { return }
-        if let u = ListKeys.siteURL(i) { SafeLink.open(u) } else { NSSound.beep() }
+        if let u = ListKeys.siteURL(i) { SafeLink.open(u) } else { keyHint() }
     }
     private func keySummary() {
         guard let i = ListKeys.item(cursor, in: visible) else { return }
@@ -1678,53 +1713,89 @@ struct ContentView: View {
     }
     private func keyRepo() {
         guard let i = ListKeys.item(cursor, in: visible) else { return }
-        if let u = ListKeys.repoURL(i, demo: Demo.on) { SafeLink.open(u) } else { NSSound.beep() }
+        if let u = ListKeys.repoURL(i, demo: Demo.on) { SafeLink.open(u) } else { keyHint() }
     }
     private func keyCheck() {
         guard let i = ListKeys.item(cursor, in: visible) else { return }
-        if ListKeys.canCheckSite(i) { Task { await store.checkSiteNow(i) } } else { NSSound.beep() }
+        if ListKeys.canCheckSite(i) { Task { await store.checkSiteNow(i) } } else { keyHint() }
     }
     private func keyAddress() {
         guard let i = ListKeys.item(cursor, in: visible) else { return }
-        guard let a = ListKeys.siteAddress(i, demo: Demo.on) else { NSSound.beep(); return }
+        guard let a = ListKeys.siteAddress(i, demo: Demo.on) else { keyHint(); return }
         Pasteboard.copy(a)
         store.show(Store.Toast(text: ListKeys.addressToast(name: i.name), ok: true))
     }
     private func keyWindow() {
         guard let i = ListKeys.item(cursor, in: visible) else { return }
-        if let k = ListKeys.windowKey(i) { openWindow(id: "project", value: k) } else { NSSound.beep() }
+        if let k = ListKeys.windowKey(i) { openWindow(id: "project", value: k) } else { keyHint() }
     }
     private func keyCommits() {
         guard let i = ListKeys.item(cursor, in: visible) else { return }
-        if let u = ListKeys.waitingCommitsURL(i) { SafeLink.open(u) } else { NSSound.beep() }
+        if let u = ListKeys.waitingCommitsURL(i) { SafeLink.open(u) } else { keyHint() }
     }
     private func keySha() {
         guard let i = ListKeys.item(cursor, in: visible) else { return }
-        guard let sha = ListKeys.liveSha(i, demo: Demo.on) else { NSSound.beep(); return }
+        guard let sha = ListKeys.liveSha(i, demo: Demo.on) else { keyHint(); return }
         Pasteboard.copy(sha)
         store.show(Store.Toast(text: ListKeys.shaToast(name: i.name, sha: sha), ok: true))
     }
     private func keyRepoAddress() {
         guard let i = ListKeys.item(cursor, in: visible) else { return }
-        guard let a = ListKeys.repoAddress(i, demo: Demo.on) else { NSSound.beep(); return }
+        guard let a = ListKeys.repoAddress(i, demo: Demo.on) else { keyHint(); return }
         Pasteboard.copy(a)
         store.show(Store.Toast(text: ListKeys.addressToast(name: i.name), ok: true))
     }
     private func keyPages() {
-        guard let i = ListKeys.item(cursor, in: visible) else { NSSound.beep(); return }
+        guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
         pathText = store.healthPath(i); siteText = store.siteText(i); pathItem = i
     }
     private func keyBudget() {
-        guard let i = ListKeys.item(cursor, in: visible), ListKeys.canEditBudget(i) else { NSSound.beep(); return }
+        guard let i = ListKeys.item(cursor, in: visible), ListKeys.canEditBudget(i) else { keyHint(); return }
         budgetText = ListKeys.budgetDraft(store.projectBudget(i)); budgetItem = i
     }
     private func keyCritical() {
-        guard let i = ListKeys.item(cursor, in: visible) else { NSSound.beep(); return }
+        guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
         store.toggleCritical(i)
         store.show(Store.Toast(text: ListKeys.criticalToast(name: Demo.mask(i.name), critical: store.isCritical(i)), ok: true))
     }
+    /// Instead of a beep (which says nothing, and nothing at all to VoiceOver): a short line and an announcement.
+    private func keyHint() {
+        let t = ListKeys.item(cursor, in: visible) == nil
+            ? L("No row is highlighted. Choose one with ↑ / ↓ first.", "Keine Zeile markiert. Wähle zuerst eine mit ↑ / ↓.")
+            : L("That is not available for this row.", "Das gibt es für diese Zeile nicht.")
+        keyHintText = t
+        AccessibilityNotification.Announcement(t).post()
+        Task { try? await Task.sleep(nanoseconds: 3_500_000_000); if keyHintText == t { keyHintText = nil } }
+    }
+    /// ⌥⌘↩: deploy the highlighted row, always after the question (a keystroke must not start a paid build).
+    private func keyDeploy() {
+        guard let i = ListKeys.item(cursor, in: visible), ListKeys.canDeploy(i, observer: store.observer) else { keyHint(); return }
+        askDeployItem = i
+    }
+    /// ⌥⌘R: build a failed row again, after the same question.
+    private func keyRetry() {
+        guard let i = ListKeys.item(cursor, in: visible), ListKeys.canRetry(i, observer: store.observer) else { keyHint(); return }
+        askDeployItem = i
+    }
+    /// ⌥⌘.: stop the running deploy of the highlighted row.
+    private func keyCancel() {
+        guard let i = ListKeys.item(cursor, in: visible), ListKeys.canCancel(i) else { keyHint(); return }
+        store.cancel(i)
+    }
+    /// ⌥⌘H: hide the highlighted row (with Undo), as "Hide" in its menu.
+    private func keyHide() {
+        guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
+        if i.selected { store.toggle(i.platform, i.id) }
+        store.hideWithUndo(i)
+    }
+    private func focusList() -> KeyPress.Result {
+        guard !visible.isEmpty else { return .ignored }
+        if ListKeys.item(cursor, in: visible) == nil { cursor = visible.first.map(Store.key) }
+        searchFocused = false; listFocused = true
+        return .handled
+    }
     private func keyDashboard() {
-        guard let i = ListKeys.item(cursor, in: visible), let d = ListKeys.dashboard(i) else { NSSound.beep(); return }
+        guard let i = ListKeys.item(cursor, in: visible), let d = ListKeys.dashboard(i) else { keyHint(); return }
         switch d {
         case .address(let u): SafeLink.open(u)
         case .vercel:
@@ -2205,17 +2276,65 @@ struct SearchQuery {
     var platform: String?
     var repo: String?
     var text = ""
+    /// A word that looks like an operator but is none (`is:faild`): what it was probably meant to be.
+    var typo: (word: String, suggestion: String)?
+
+    static let operators = ["is:failed", "is:waiting", "is:running", "platform:vercel", "platform:render", "host:vercel", "host:render"]
+
+    /// Words split at spaces, except inside double quotes: `"my app" is:failed` is a phrase and an operator.
+    /// A quoted word is never an operator (`"is:failed"` looks for that text). An open quote runs to the end.
+    static func tokens(_ raw: String) -> [(text: String, quoted: Bool)] {
+        var out: [(String, Bool)] = []
+        var cur = "", inQuote = false, wasQuoted = false
+        for ch in raw {
+            if ch == "\"" { inQuote.toggle(); wasQuoted = true; continue }
+            if ch == " " && !inQuote {
+                if !cur.isEmpty { out.append((cur, wasQuoted)) }
+                cur = ""; wasQuoted = false; continue
+            }
+            cur.append(ch)
+        }
+        if !cur.isEmpty { out.append((cur, wasQuoted)) }
+        return out
+    }
+
+    /// The closest known operator within two edits, for a word with an operator's shape.
+    static func suggestion(for word: String) -> String? {
+        let l = word.lowercased()
+        guard let colon = l.firstIndex(of: ":"), colon != l.startIndex else { return nil }
+        let best = operators.map { ($0, distance(l, $0)) }.min { $0.1 < $1.1 }
+        if let best, best.1 <= 2, best.1 > 0 { return best.0 }
+        return nil
+    }
+
+    private static func distance(_ a: String, _ b: String) -> Int {
+        let x = Array(a), y = Array(b)
+        var prev = Array(0...y.count)
+        for i in 1...max(x.count, 1) where !x.isEmpty {
+            var row = [i]
+            for j in 1...max(y.count, 1) where !y.isEmpty {
+                row.append(min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (x[i - 1] == y[j - 1] ? 0 : 1)))
+            }
+            prev = row
+        }
+        return prev.last ?? 0
+    }
+
     init(_ raw: String) {
         var words: [String] = []
-        for w in raw.split(separator: " ") {
+        for (w, quoted) in Self.tokens(raw) {
             let l = w.lowercased()
-            if l == "is:failed" { failed = true }
+            if quoted { words.append(w) }
+            else if l == "is:failed" { failed = true }
             else if l == "is:waiting" { waiting = true }
             else if l == "is:running" { running = true }
             else if l.hasPrefix("platform:"), Platform.allCases.contains(where: { $0.cli == String(l.dropFirst(9)) }) { platform = String(l.dropFirst(9)) }
             else if l.hasPrefix("host:"), Platform.allCases.contains(where: { $0.cli == String(l.dropFirst(5)) }) { platform = String(l.dropFirst(5)) }
             else if l.hasPrefix("repo:"), l.count > 5 { repo = String(l.dropFirst(5)) }
-            else { words.append(String(w)) }
+            else {
+                if typo == nil, let sug = Self.suggestion(for: w) { typo = (w, sug) }
+                words.append(w)
+            }
         }
         text = words.joined(separator: " ")
     }

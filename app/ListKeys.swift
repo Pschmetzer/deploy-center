@@ -12,6 +12,13 @@ enum ListKeys {
         return visible.first { Store.key($0) == key }
     }
 
+    /// ⌥⌘↩ deploys the highlighted row (after the question): what the row's menu offers as "Deploy".
+    static func canDeploy(_ i: Item, observer: Bool) -> Bool { i.deployable && !i.state.isActive && !observer }
+    /// ⌥⌘R builds a failed row again.
+    static func canRetry(_ i: Item, observer: Bool) -> Bool { canDeploy(i, observer: observer) && i.failed }
+    /// ⌥⌘. stops a running deploy.
+    static func canCancel(_ i: Item) -> Bool { i.state.isActive }
+
     /// Space ticks only what a click could tick: a deployable row with no deploy running.
     static func canTick(_ i: Item) -> Bool { i.deployable && !i.state.isActive }
 

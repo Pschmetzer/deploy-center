@@ -34,6 +34,7 @@ enum ShortcutCatalog {
                 .init(keys: "⇧⌘C", title: L("Copy the names of the ticked projects", "Namen der angehakten Projekte kopieren")),
                 .init(keys: "⌥⌘1 – ⌥⌘4", title: L("Quick filters and platform", "Schnellfilter und Plattform")),
                 .init(keys: "⇧⌘U", title: L("Read the summary aloud", "Zusammenfassung vorlesen")),
+                .init(keys: "↓ / ⇥", title: L("From the search field into the list", "Aus dem Suchfeld in die Liste")),
                 .init(keys: "↑ / ↓", title: L("Move between the rows of the list", "Zwischen den Zeilen der Liste wechseln")),
                 .init(keys: L("Space", "Leertaste"), title: L("Tick or untick the highlighted row", "Hervorgehobene Zeile an- oder abhaken")),
                 .init(keys: "↩", title: L("Details of the highlighted row", "Details der hervorgehobenen Zeile")),
@@ -56,6 +57,10 @@ enum ShortcutCatalog {
                 .init(keys: "⌥⌘B", title: L("Monthly budget of the highlighted row (Vercel)", "Monatsbudget der hervorgehobenen Zeile (Vercel)")),
                 .init(keys: "⌥⌘X", title: L("Turn Critical on or off for the highlighted row", "Kritisch der hervorgehobenen Zeile ein- oder ausschalten")),
                 .init(keys: "⌥⌘D", title: L("Open the dashboard of the highlighted row", "Dashboard der hervorgehobenen Zeile öffnen")),
+                .init(keys: "⌥⌘↩", title: L("Deploy the highlighted row (asks first)", "Hervorgehobene Zeile deployen (fragt vorher)")),
+                .init(keys: "⌥⌘.", title: L("Cancel the deploy of the highlighted row", "Deploy der hervorgehobenen Zeile abbrechen")),
+                .init(keys: "⌥⌘R", title: L("Build the highlighted failed row again (asks first)", "Hervorgehobene fehlgeschlagene Zeile nochmal bauen (fragt vorher)")),
+                .init(keys: "⌥⌘H", title: L("Hide the highlighted row", "Hervorgehobene Zeile ausblenden")),
                 .init(keys: "⌘/", title: L("This list", "Diese Liste")),
             ]),
             ShortcutGroup(name: L("Build log and details", "Build-Log und Details"), entries: [

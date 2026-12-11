@@ -95,3 +95,38 @@ extension View {
         toolbar { ToolbarItem(placement: .automatic) { HelpButton(topic: topic) } }
     }
 }
+
+/// A "?" next to the search field: the words it understands, with examples to click.
+struct SearchHelpButton: View {
+    @State private var shown = false
+    static var lines: [(String, String)] {
+        [("is:failed", L("failed projects", "fehlgeschlagene Projekte")),
+         ("is:waiting", L("projects with changes waiting", "Projekte mit wartenden Änderungen")),
+         ("is:running", L("deploys that are running", "laufende Deploys")),
+         ("host:render", L("one platform (also platform:vercel)", "eine Plattform (auch platform:vercel)")),
+         ("repo:name", L("part of the repo name", "Teil des Repo-Namens")),
+         ("\"my app\"", L("a phrase with spaces", "eine Wortgruppe mit Leerzeichen"))]
+    }
+    var body: some View {
+        Button { shown.toggle() } label: { Image(systemName: "questionmark.circle") }
+            .buttonStyle(.borderless)
+            .help(L("What can I search for?", "Wonach kann ich suchen?"))
+            .accessibilityLabel(L("Search help", "Suchhilfe"))
+            .popover(isPresented: $shown, arrowEdge: .bottom) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L("Search words", "Suchwörter")).font(.headline)
+                    ForEach(Self.lines, id: \.0) { l in
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(l.0).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+                            Text(l.1).foregroundStyle(.secondary)
+                        }
+                    }
+                    Text(L("Combine them: is:failed host:render api. Plain words search names, notes, commits and branches.",
+                           "Kombinierbar: is:failed host:render api. Gewöhnliche Wörter suchen in Namen, Notizen, Commits und Branches."))
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Link(L("More in the docs", "Mehr in der Anleitung"), destination: URL(string: "https://deploycenter.app/\(isGerman ? "de/" : "")docs/search/")!)
+                }
+                .padding(14).frame(width: 360)
+            }
+    }
+}
