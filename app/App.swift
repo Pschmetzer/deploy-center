@@ -23,6 +23,7 @@ struct SettingsView: View {
     @AppStorage("weeklySummary") private var weeklySummary = false
     @AppStorage(Speech.resultsKey) private var speakResults = false
     @AppStorage("quietFrom") private var quietFrom = 0
+    @AppStorage(FocusRule.defaultsKey) private var focusRuleData: Data?
     @AppStorage("quietTo") private var quietTo = 0
     @AppStorage("remindFailures") private var remindFailures = false
     @AppStorage("showMenuBar") private var showMenuBar = true
@@ -290,6 +291,11 @@ struct SettingsView: View {
             Text(SettingsText.quietHint(from: quietFrom, to: quietTo)).font(.caption).foregroundStyle(.secondary)
                 .onChange(of: quietTo) { Notify.rescheduleDigest() }
                 .onChange(of: quietFrom) { Notify.rescheduleDigest() }
+            // A Focus filter is set in System Settings → Focus; here it is only named (FocusFilter.swift).
+            if focusRuleData != nil, let rule = FocusRule.current() {
+                Label(L("Focus filter on: \(rule.summary)", "Fokusfilter an: \(rule.summary)"),
+                      systemImage: "moon.fill").font(.caption).foregroundStyle(.secondary)
+            }
             Toggle(L("Remind again after 30 minutes when a failure was not looked at", "Nach 30 Minuten noch einmal erinnern, wenn ein Fehler nicht angesehen wurde"),
                    isOn: $remindFailures)
             if notificationsDenied {
@@ -836,10 +842,7 @@ struct MenuBarContent: View {
             Text(L("Auto-deploy is still on for \(auto) \(auto == 1 ? "project" : "projects") (costs build minutes)",
                    "Auto-Deploy ist noch an bei \(auto) \(auto == 1 ? "Projekt" : "Projekten") (kostet Build-Minuten)"))
         }
-        if store.fixingCount > 0 {
-            Text(L("Claude is fixing \(store.fixingCount) failed \(store.fixingCount == 1 ? "build" : "builds")",
-                   "Claude behebt \(store.fixingCount) \(store.fixingCount == 1 ? "fehlgeschlagenen Build" : "fehlgeschlagene Builds")"))
-        }
+        AutofixMenuSection(store: store)
         ForEach(store.providerIssues, id: \.self) { Text("⚠︎ " + $0) }
         if perfIndicator { PerfMenuSection() }
         if localSessionsIndicator { LocalSessionsMenuSection() }

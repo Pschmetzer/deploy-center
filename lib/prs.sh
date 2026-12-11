@@ -7,6 +7,7 @@
 #   deploys prs set autoResolve|autoMerge|mergeWithoutChecks on|off
 #   deploys prs set perRun|perDay|mergesPerRun <n>        caps (0 = no cap)
 #   deploys prs allow|deny|unlist <owner/name>            limit it to some repos, or leave some out
+#   deploys prs check <owner/name> "<command>"|off        check on this Mac instead of CI, then merge (lib/prscheck.sh)
 #
 # One GraphQL search (is:pr is:open author:@me) covers every repo, so nothing has to be configured to see them.
 # The settings live in prs.json in the config folder (never in a repo): {"autoResolve":false,"autoMerge":false,
@@ -22,6 +23,7 @@
 #   red       the checks failed: never merged
 #   pending   the checks still run
 #   behind    the base moved and the repo wants branches up to date: GitHub updates the branch (no clone, no Claude)
+#   queued    a repo with a local check (no CI): checked on this Mac, then merged (lib/prscheck.sh)
 #   ready     MERGEABLE, CLEAN and green: merged
 #   blocked   anything else GitHub blocks (a review is required, a rule): left alone, with the reason
 
@@ -36,8 +38,9 @@ prs_conf() {  # the settings with their defaults; a number that is not one falls
       def b($k): ($f[$k] == true);
       {autoResolve: b("autoResolve"), autoMerge: b("autoMerge"), mergeWithoutChecks: b("mergeWithoutChecks"),
        perRun: n("perRun"; 2), perDay: n("perDay"; 8), mergesPerRun: n("mergesPerRun"; 10),
-       allow: ([$f.allow[]? | strings] | unique), deny: ([$f.deny[]? | strings] | unique)}' 2>/dev/null \
-    || echo '{"autoResolve":false,"autoMerge":false,"mergeWithoutChecks":false,"perRun":2,"perDay":8,"mergesPerRun":10,"allow":[],"deny":[]}'
+       allow: ([$f.allow[]? | strings] | unique), deny: ([$f.deny[]? | strings] | unique),
+       localCheck: ($f.localCheck | if type == "object" then with_entries(select(.value | type == "object" and (.run | type == "string"))) else {} end)}' 2>/dev/null \
+    || echo '{"autoResolve":false,"autoMerge":false,"mergeWithoutChecks":false,"perRun":2,"perDay":8,"mergesPerRun":10,"allow":[],"deny":[],"localCheck":{}}'
 }
 prs_save() { jq . | atomic_write "$PRS_FILE"; }
 prs_state() { { [ -s "$PRS_STATE" ] && jq -c 'if type == "object" then . else {} end' "$PRS_STATE" 2>/dev/null; } || echo '{}'; }
@@ -77,6 +80,7 @@ prs_rows_jq() {
       elif .mergeable == "CONFLICTING" then ["conflict", "merge conflict with \(.baseRefName)"]
       elif .mergeable != "MERGEABLE" then ["unknown", "GitHub is still computing whether it merges"]
       elif .reviewDecision == "CHANGES_REQUESTED" then ["changes", "changes requested"]
+      elif $c.localCheck[$repo] != null then ["queued", "waits for the local check on this Mac"]
       elif $ci == "FAILURE" or $ci == "ERROR" then ["red", "checks failed"]
       elif $ci == "PENDING" or $ci == "EXPECTED" then ["pending", "checks are running"]
       elif .mergeStateStatus == "BEHIND" then ["behind", "\(.baseRefName) moved on; the branch needs it"]
@@ -113,7 +117,7 @@ prs_report() {  # the whole answer as JSON
     | {at: ($now | todate), user: $user, settings: $conf, schedule: $sched, running: $running,
        firstRunPending: ($st.firstRunPending == true), errors: $errors,
        summary: {open: ($rows | length), conflicts: cnt("conflict"), unknown: cnt("unknown"), behind: cnt("behind"),
-                 ready: cnt("ready"), red: cnt("red"), pending: cnt("pending"), draft: cnt("draft"),
+                 ready: cnt("ready"), queued: cnt("queued"), red: cnt("red"), pending: cnt("pending"), draft: cnt("draft"),
                  changes: cnt("changes"), blocked: cnt("blocked"), resolving: (if $running == null then 0 else 1 end),
                  mergedToday: ([$day[] | select(.kind == "merge" and .result == "merged")] | length),
                  resolvedToday: ([$day[] | select((.kind == "resolve" or .kind == "update") and .result == "pushed")] | length),
@@ -150,6 +154,7 @@ prs_main() {
   local yes="" dry=""
   case "${1:-}" in
     set) prs_set "${2:-}" "${3:-}"; return ;;
+    check) shift; declare -F prscheck_set >/dev/null || die "lib/prscheck.sh is not next to deploys."; prscheck_set "$@"; return ;;
     allow|deny|unlist)
       [[ "${2:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die_usage "deploys prs $1 <owner/name>"
       case "$1" in

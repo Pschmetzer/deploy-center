@@ -168,6 +168,8 @@ does not make a copied key useless.
   never as `${{ … }}` inside a `run:` script (a test checks this). It has no
   `pull_request_target` trigger. The examples set `permissions: contents: read` (or none) and
   pass keys as secrets. Pin the action to a release tag or a commit SHA, not `@main`.
+  This repo's own workflows follow the same rules, checked by `scripts/check-workflows.py` in CI:
+  actions pinned to a commit SHA, no `pull_request_target`, no `${{ … }}` inside a `run:` script.
 - The MCP server is read-only unless you start it with `DEPLOYS_MCP_ALLOW_DEPLOY=1`. Build logs it
   returns are masked first (the same masker as Autofix; a help, not a guarantee), and they are text from somewhere else: an agent with deploy rights could
   be talked into a deploy by a log line. Keep deploy rights off unless you watch the agent.
