@@ -90,11 +90,20 @@ prscheck_exec() {  # <dir> <cfg json>
   {
     echo "== $(date '+%F %T') $(git -C "$dir" log -1 --format=%h)"
     if [ -n "$install" ] && [ "$lock_now" != "$lock_was" ]; then
-      (cd "$dir" && /bin/bash -c "$install") </dev/null || { echo "== install failed"; return 1; }
+      prscheck_timed "$dir" "$install" || { echo "== install failed"; return 1; }
       echo "$lock_now" > "$dir.lock"
     fi
-    (cd "$dir" && /bin/bash -c "$run") </dev/null
+    prscheck_timed "$dir" "$run"
   } > "$dir.log" 2>&1
+}
+# A check that hangs (a test waiting on a server, a watcher) ends after PRSCHECK_TIMEOUT seconds (1200), with every
+# process it started: it runs in its own process group, and the whole group gets TERM, then KILL. Exit 124 then.
+prscheck_timed() {  # <dir> <command>
+  (cd "$1" && perl -e '
+    my ($s, $c) = @ARGV; my $pid = fork() // exit 127;
+    if (!$pid) { setpgrp(0, 0); exec "/bin/bash", "-c", $c or exit 127; }
+    local $SIG{ALRM} = sub { kill "TERM", -$pid; sleep 5; kill "KILL", -$pid; print "\n== timed out after ${s}s\n"; exit 124; };
+    alarm $s; waitpid($pid, 0); exit($? & 127 ? 128 + ($? & 127) : $? >> 8);' "${PRSCHECK_TIMEOUT:-1200}" "$2") </dev/null
 }
 prscheck_why() {  # the first error line of the last run, short
   grep -m1 -iE 'error|failed|✗' "$1.log" 2>/dev/null | sed -E 's/^[[:space:]]+//' | cut -c1-120

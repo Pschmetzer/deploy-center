@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `deploys prs`: more than 100 open pull requests are all seen (pages of 100). `deploys prs set readyDrafts on` marks drafts ready so they are checked and merged too. A base that fails its local check and that no waiting pull request fixes gets a fix pull request from Claude, checked and merged first; each waiting one is tried alone once per base commit, three per pass.
+- `deploys prs`: more than 100 open pull requests are all seen (pages of 100). A local check that hangs ends after 20 minutes with every process it started. `deploys prs set readyDrafts on` marks drafts ready so they are checked and merged too. A base that fails its local check and that no waiting pull request fixes gets a fix pull request from Claude, checked and merged first; each waiting one is tried alone once per base commit, three per pass.
 - Notifications by e-mail: `integrations/notify` sends over SMTP (`smtps://` or `smtp://` with STARTTLS, the login only on curl's stdin) to `DEPLOYS_NOTIFY_MAIL_TO`. A deploy event can name who started it (`"by"`), shown as "Started by" in Slack, Teams, Discord, ntfy, Telegram and e-mail.
 - Vercel and Render showed as off and the window stayed empty when no providers file existed (macOS bash). Fixed.
 - `deploys disk clear hf-old`: deletes revisions in the Hugging Face hub cache that no ref points to, with the blobs only they use; the current revision of each model stays. The plan (`--json`) lists the models and GB. In Free Disk Space: "Old model revisions (Hugging Face)", with confirmation
