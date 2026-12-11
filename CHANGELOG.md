@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Main window: ⌥⌘K checks the site of the highlighted row now (one request; nothing is deployed).
 - Main window: ⌥⌘G opens the repo of the highlighted row on its git host.
 - Claude Code sessions window: right-click the folder button to copy the session's path (not in demo mode).
 - Claude Code sessions window: a quiet hint when a session has run for eight hours or more.
