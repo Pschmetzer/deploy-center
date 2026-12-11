@@ -44,6 +44,8 @@ struct ControlSession: Decodable, Equatable, Identifiable {
     /// When the session started and how many tool steps it took (IDEEN-21 2).
     let startedAt: Double?
     let tools: Double?
+    /// Where the session runs (`CLAUDE_CODE_ENTRYPOINT`: cli, claude-vscode, claude-desktop, sdk-…), IDEEN-22 4.
+    let entrypoint: String?
     var id: String { session }
     var folder: String { URL(fileURLWithPath: cwd).lastPathComponent.isEmpty ? cwd : URL(fileURLWithPath: cwd).lastPathComponent }
     var live: Bool { state != "ended" && state != "gone" }
@@ -228,6 +230,17 @@ enum SessionControlText {
             let one = LogTools.maskSecrets(e.text.replacingOccurrences(of: "\n", with: " "))
             return when + " · " + e.event + " · " + (one.count > 120 ? String(one.prefix(120)) + "…" : one)
         }
+    }
+
+    /// A short badge for where the session runs (IDEEN-22 4): "CLI", "VS Code", "Desktop", "SDK"; nil when unknown.
+    static func origin(_ s: ControlSession) -> String? {
+        guard let e = s.entrypoint?.lowercased(), !e.isEmpty else { return nil }
+        if e.contains("vscode") { return "VS Code" }
+        if e.contains("desktop") { return "Desktop" }
+        if e.contains("jetbrains") { return "JetBrains" }
+        if e.hasPrefix("sdk") { return "SDK" }
+        if e == "cli" { return "CLI" }
+        return String(e.prefix(12))
     }
 
     /// The person's own name for a session (IDEEN-22 3): only on this Mac, cut at 40 characters, never in demo mode.
@@ -875,6 +888,11 @@ struct SessionControlView: View {
                     Text(l).font(.headline.weight(.regular)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Text(SessionControlText.state(s)).font(.caption).foregroundStyle(.secondary)
+                if let o = SessionControlText.origin(s) {
+                    Text(o).font(.caption2).padding(.horizontal, 4).padding(.vertical, 1)
+                        .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                        .help(L("Where this session runs", "Wo diese Sitzung läuft"))
+                }
                 if let r = SessionControlText.runtime(s, now: Date()) { Text(r).font(.caption).foregroundStyle(.tertiary) }
                 if let n = SessionControlText.sameFolder(store.live)[s.cwd] {
                     Label(SessionControlText.sameFolderText(n), systemImage: "square.on.square").font(.caption).foregroundStyle(.orange)

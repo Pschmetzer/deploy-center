@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: a small badge says where a session runs ("CLI", "VS Code", "Desktop", "SDK")
+
 - Claude Code sessions window: "Name …" gives a session your own name ("Login rework"), kept on this Mac only and hidden in demo mode
 
 - Claude Code sessions window: a star keeps a session on top, right under the stuck ones; remembered while it lives

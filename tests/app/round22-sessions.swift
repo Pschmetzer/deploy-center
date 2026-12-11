@@ -28,3 +28,14 @@ import AppKit
     expect("22-3 none", SessionControlText.label(a, labels: [:], demo: false) ?? "nil", "nil")
     expect("22-3 cut", SessionControlText.label(a, labels: ["a": String(repeating: "x", count: 50)], demo: false)?.count ?? 0, 41)
 }
+
+@MainActor func suite_round22_origin() {
+    // 4: where a session runs.
+    let o = { (e: String) in SessionControlText.origin(controlSession20(extra: #","entrypoint":"\#(e)""#)) ?? "nil" }
+    expect("22-4 cli", o("cli"), "CLI")
+    expect("22-4 vs code", o("claude-vscode"), "VS Code")
+    expect("22-4 desktop", o("claude-desktop"), "Desktop")
+    expect("22-4 sdk", o("sdk-ts"), "SDK")
+    expect("22-4 empty", o(""), "nil")
+    expect("22-4 none", SessionControlText.origin(controlSession20()) ?? "nil", "nil")
+}
