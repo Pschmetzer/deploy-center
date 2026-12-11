@@ -905,6 +905,7 @@ final class Store: ObservableObject {
             fromCache.remove(p); loadedAt[p] = Date(); lastLoadError[p] = nil
             recordHistory()
             writeSnapshot()
+            resumeWatches()
             Spotlight.update(allItems.filter { !isHidden($0) })
             checkStale()
         } catch {
@@ -2319,19 +2320,21 @@ final class Store: ObservableObject {
     nonisolated static func watchFails(_ verdicts: [SiteVerdict]) -> Bool {
         verdicts.count >= 2 && verdicts.suffix(2).allSatisfy { $0 == .broken }
     }
-    private func watch(_ item: Item, _ url: URL, mayRollBack: Bool) {
+    private func watch(_ item: Item, _ url: URL, mayRollBack: Bool, until resumeUntil: Date? = nil) {
         let minutes = Self.watchMinutes, key = Self.key(item)
         guard minutes > 0 else { return }
         watches[key]?.cancel()
+        let deadline = resumeUntil ?? Date().addingTimeInterval(Double(minutes) * 60)
+        // The end time is kept, so a restart of the app picks the watch up again (resumeWatches), without an automatic rollback.
+        storeWatch(key, url: url, until: deadline)
         watches[key] = Task { [weak self] in
             var seen: [SiteVerdict] = []
             // Wall-clock deadline: a Mac that slept or a slow probe does not stretch the watch.
-            let deadline = Date().addingTimeInterval(Double(minutes) * 60)
             while Date() < deadline {
                 try? await Task.sleep(nanoseconds: 60_000_000_000)
                 guard !Task.isCancelled, let self else { return }
                 // A new deploy of the row is checked on its own.
-                if self.itemNow(item)?.state.isActive == true { self.watches[key] = nil; return }
+                if self.itemNow(item)?.state.isActive == true { self.endWatch(key); return }
                 let code = await Self.probe(url, timeout: 20)
                 let up = code != nil ? true : await Self.networkUp()
                 let v = Self.siteVerdict(code: code, networkUp: up)
@@ -2339,14 +2342,35 @@ final class Store: ObservableObject {
                 seen.append(v)
                 if v == .fine || v == .broken { SiteLog.note(key, up: v == .fine) }
                 guard Self.watchFails(seen) else { continue }
-                self.watches[key] = nil
+                self.endWatch(key)
                 if mayRollBack, self.rollsBack(item) { self.countDownToRollback(item, url.absoluteString, code); return }
                 self.say(L("\(item.name) stopped answering after the deploy", "\(item.name) antwortet nach dem Deploy nicht mehr richtig"),
                          url.absoluteString + " → " + (code.map(String.init) ?? L("no answer", "keine Antwort")), ok: false,
                          project: item.name, key: Self.key(item), rollBack: true)
                 return
             }
-            self?.watches[key] = nil
+            self?.endWatch(key)
+        }
+    }
+    private static let watchStateKey = "watchState"
+    private func storeWatch(_ key: String, url: URL, until: Date) {
+        var d = (UserDefaults.standard.dictionary(forKey: Self.watchStateKey) as? [String: [String: Double]]) ?? [:]
+        d = d.filter { $0.value["until"] ?? 0 > Date().timeIntervalSince1970 }   // done ones go
+        UserDefaults.standard.set(d.merging([key: ["until": until.timeIntervalSince1970]]) { _, n in n }, forKey: Self.watchStateKey)
+        UserDefaults.standard.set((UserDefaults.standard.dictionary(forKey: Self.watchStateKey + "URL") ?? [:]).merging([key: url.absoluteString]) { _, n in n }, forKey: Self.watchStateKey + "URL")
+    }
+    private func endWatch(_ key: String) {
+        watches[key] = nil
+        var d = (UserDefaults.standard.dictionary(forKey: Self.watchStateKey) as? [String: [String: Double]]) ?? [:]
+        d[key] = nil; UserDefaults.standard.set(d, forKey: Self.watchStateKey)
+    }
+    /// After a start: watches that were running when the app ended go on until their end time. Never with an automatic rollback.
+    private func resumeWatches() {
+        let d = (UserDefaults.standard.dictionary(forKey: Self.watchStateKey) as? [String: [String: Double]]) ?? [:]
+        let urls = (UserDefaults.standard.dictionary(forKey: Self.watchStateKey + "URL") as? [String: String]) ?? [:]
+        for (key, v) in d {
+            guard watches[key] == nil, let t = v["until"], t > Date().timeIntervalSince1970, let u = urls[key].flatMap(URL.init(string:)), let item = item(key: key), Self.watchMinutes > 0 else { continue }
+            watch(item, u, mayRollBack: false, until: Date(timeIntervalSince1970: t))
         }
     }
     /// Is this Mac online? Asked of the system itself (no third-party server sees the address): a

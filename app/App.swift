@@ -624,9 +624,9 @@ struct SettingsView: View {
     func confirmLeaving(restart: Bool = false) -> Bool { confirmQuit(running: running, restart: restart) }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if Self.confirmed { store?.flushSelectionSave(); return .terminateNow }
+        if Self.confirmed { store?.flushSelectionSave(); Store.flushMessages(); return .terminateNow }
         guard confirmLeaving() else { return .terminateCancel }
-        store?.flushSelectionSave()
+        store?.flushSelectionSave(); Store.flushMessages()
         return .terminateNow
     }
 }
