@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys snooze <project> 2d` leaves a project out of `changed` and `deploy-changed` for 30 minutes up to 30 days; it comes back by itself (`--undo` sooner, `--list` and `--json` show what is snoozed and until when)
+
 - CLI: `deploys slo --by-month` shows each project's share of deploys that worked per calendar month, side by side, marked where it is below the goal; exit 1 when one is below it in the running month
 - CLI: `deploys journal-check` checks the journal line by line (broken lines, missing fields, times in the future, unknown results, lines out of order, lines written twice) and names each with its line number; exit 1 on a problem, nothing is changed
 - CLI: `deploys ack <project> "why"` acknowledges a failure with one line in the journal; `deploys failing` and `deploys handover` show it as known, `deploys failing --unacked` leaves it out
