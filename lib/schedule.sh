@@ -101,6 +101,24 @@ schedule_main() {
       require_write "schedule skip-next"
       jq -n --argjson old "$(sched_skip_load)" --arg new "$dates" '{dates:(($old + ($new | split("\n") | map(select(. != "")))) | unique)}' | atomic_write "$(sched_skip_file)" || die "Could not write $(sched_skip_file)"
       echo "The daily deploy skips $(printf '%s' "$dates" | paste -sd ',' - | sed 's/,/, /g'). The job stays on; undo: deploys schedule skip-clear" ;;
+    skip)
+      # skip <YYYY-MM-DD>... [--undo]: fixed days (a holiday in three weeks) start nothing; the job stays (IDEEN-21-cli-b #4).
+      local a undo="" want="" today bad=""
+      for a in "${@:3}"; do case "$a" in --undo) undo=1 ;; *) want="$want$a"$'\n' ;; esac; done
+      [ -n "$want" ] || die "Usage: deploys schedule skip <YYYY-MM-DD>... [--undo]"
+      today="$(now_parts)"; today="${today##* }"
+      bad="$(printf '%s' "$want" | jq -Rr --arg t "$today" 'select(length > 0) | . as $d
+        | if (test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") | not) or ((((. + "T12:00:00Z") | fromdateiso8601?) // 0 | strftime("%Y-%m-%d")) != $d) then "\($d) is no date (YYYY-MM-DD)"
+          elif $d < $t then "\($d) is over" else empty end' | head -n 1)"
+      [ -z "$bad" ] || die "$bad"
+      require_write "schedule skip"
+      if [ -n "$undo" ]; then
+        jq -n --argjson old "$(sched_skip_load)" --arg w "$want" '{dates:($old - ($w | split("\n") | map(select(. != ""))))}' | atomic_write "$(sched_skip_file)" || die "Could not write $(sched_skip_file)"
+        echo "Not skipped any more: $(printf '%s' "$want" | paste -sd ',' - | sed 's/,/, /g')."
+      else
+        jq -n --argjson old "$(sched_skip_load)" --arg w "$want" '{dates:(($old + ($w | split("\n") | map(select(. != "")))) | unique)}' | atomic_write "$(sched_skip_file)" || die "Could not write $(sched_skip_file)"
+        echo "The daily deploy skips $(printf '%s' "$want" | paste -sd ',' - | sed 's/,/, /g')$([ -f "$sf" ] || echo ' once it is on (deploys schedule daily)'). Undo: deploys schedule skip <date> --undo"
+      fi ;;
     skip-clear) rm -f "$(sched_skip_file)"; echo "No day is skipped." ;;
     ""|status)
       on=false; [ -f "$(job_plist "$DAILY_LABEL")" ] && command -v launchctl >/dev/null 2>&1 && launchctl print "gui/$(id -u)/$DAILY_LABEL" >/dev/null 2>&1 && on=true
@@ -108,6 +126,6 @@ schedule_main() {
         || echo '{"at":null,"args":[],"scheduled":false,"pathMissing":[],"skipped":[]}')"
       if [ "${json:-0}" = 1 ]; then echo "$st"
       else echo "$st" | jq -r 'if .at then "daily at \(.at)\(if (.args | length) > 0 then " (\(.args | join(" ")))" else "" end): \(if .scheduled then "on" else "set, but launchd has no job (deploys schedule daily again)" end)\(if (.skipped | length) > 0 then "; skips \(.skipped | join(", "))" else "" end)" else "off" end'; fi ;;
-    *) die "Usage: deploys schedule daily [HH:MM] [--when-green] [--by-rules] [--strict] | off | status [--json] | skip-next [--days N] | skip-clear" ;;
+    *) die "Usage: deploys schedule daily [HH:MM] [--when-green] [--by-rules] [--strict] | off | status [--json] | skip-next [--days N] | skip <YYYY-MM-DD>... [--undo] | skip-clear" ;;
   esac
 }

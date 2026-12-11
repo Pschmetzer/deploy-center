@@ -189,7 +189,7 @@ rm -f "$tmp/fake-n"
 expect "watch: a 429 is waited for, not counted as a miss (ready on the third ask)" "$(FAKE_MODE=slow wm | tail -n 1; grep -c 'asks to slow down' "$tmp/wm.err")" $'rc=0\n2'
 expect "watch --quiet: no progress lines" "$(FAKE_MODE=ready wm --quiet >/dev/null; wc -l < "$tmp/wm.err" | tr -d ' ')" "0"
 expect "watch --interval: under 2 seconds is refused" "$(FAKE_MODE=ready wm --interval 1s | tail -n 1)" "rc=1"
-expect "watch_jitter: between the wait and a third more" "$(for i in 1 2 3 4 5 6; do watch_jitter 6; done | awk '$1 < 6 || $1 > 8 { bad = 1 } END { print bad + 0 }')" "0"
+expect "watch_jitter: between the wait and a third more" "$(for _ in 1 2 3 4 5 6; do watch_jitter 6; done | awk '$1 < 6 || $1 > 8 { bad = 1 } END { print bad + 0 }')" "0"
 ( sleep 30 ) & sp1=$!; ( sleep 30 ) & sp2=$!
 watch_stop_all; sleep 0.3
 expect "watch_stop_all: Ctrl-C of --and ends the background watches" "$(kill -0 $sp1 2>/dev/null && echo alive || echo gone):$(kill -0 $sp2 2>/dev/null && echo alive || echo gone)" "gone:gone"

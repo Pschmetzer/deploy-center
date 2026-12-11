@@ -163,7 +163,7 @@ expect "ci-mac-needed: Markdown in a code folder needs macOS" "$(mac 'integratio
 ci="$(cat .github/workflows/ci.yml)"
 expect "ci.yml: the macOS jobs depend on the path check" "$(echo "$ci" | grep -c "if: needs.changes.outputs.mac == 'true'")" 2
 expect "ci.yml: ci-ok runs always" "$(echo "$ci" | sed -n '/^  ci-ok:/,$p' | grep -c '^    if: always()')" 1
-jobs="$(echo "$ci" | sed -n "/^jobs:/,\$p" | sed -n 's/^  \([a-z-]*\):$/\1/p' | grep -v -x -e ci-ok -e flaky -e external-links -e step-times | sort)"
+jobs="$(echo "$ci" | sed -n "/^jobs:/,\$p" | sed -n 's/^  \([a-z-]*\):$/\1/p' | grep -v -x -e ci-ok -e flaky -e coverage -e external-links -e step-times | sort)"
 needed="$(echo "$ci" | sed -n '/^  ci-ok:/,$p' | sed -n 's/^    needs: \[\(.*\)\]/\1/p' | tr -d ' ' | tr ',' '\n' | sort)"
 expect "ci.yml: ci-ok waits for every job (not the weekly-only ones)" "$needed" "$jobs"
 

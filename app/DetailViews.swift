@@ -482,7 +482,7 @@ struct ProjectDetail: View {
         if state != nil || can || result != nil {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
-                    AgentChips(autofix: state, allowedUntil: nil)
+                    AgentChips(autofix: state, allowedUntil: nil, fire: state == nil ? nil : store.autofixFire(item))
                     if can {
                         Button { Task { await store.fixWithClaude(item) } } label: {
                             HStack(spacing: 4) {
@@ -492,6 +492,9 @@ struct ProjectDetail: View {
                         }
                         .disabled(busy)
                     }
+                }
+                if state != nil, let f = store.autofixFire(item) {
+                    Text(scrub(f.detailLines().joined(separator: "\n"))).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 if let result {
                     Text(scrub(result.text)).font(.caption).foregroundStyle(result.ok ? Color.secondary : Color.red).textSelection(.enabled)

@@ -33,6 +33,8 @@ if [ -f integrations/hooks/pre-push ]; then
 fi
 # The manual page, which install.sh and the Homebrew formula put where `man` looks.
 if [ -f man/deploys.1 ]; then want+="deploys-cli-$version/man/ deploys-cli-$version/man/deploys.1 "; fi
+# The changelog, for `deploys whatsnew` without asking GitHub.
+if [ -f CHANGELOG.md ]; then want+="deploys-cli-$version/CHANGELOG.md "; fi
 if [ -d providers ]; then
   want+="deploys-cli-$version/providers/ "
   while IFS= read -r f; do want+="deploys-cli-$version/$f "; done < <(find providers -type f | LC_ALL=C sort)

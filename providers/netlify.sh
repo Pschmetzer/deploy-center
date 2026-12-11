@@ -71,6 +71,9 @@ netlify_hooks_edit() {
   return "$rc"
 }
 declare -F b64d >/dev/null || b64d() { base64 -D 2>/dev/null || base64 -d; }
+# curl_cfg_quote (a value for a curl config line on stdin) from lib/http.sh, for a provider run on its own.
+# shellcheck source=../lib/http.sh
+declare -F curl_cfg_quote >/dev/null || { _ne_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_ne_h" ] || . "$_ne_h"; unset _ne_h; }
 
 # The token: environment first, then the keychain. Uses the shared key_of when A1 provides it.
 netlify_key() {
@@ -125,11 +128,20 @@ netlify_call() {
   esac
   local args=(-sS --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
   [ -n "$body" ] && args+=(-H "Content-Type: application/json" --data "$body")
+  # The URL and the token go to curl on stdin (-K -), never as arguments: a build hook URL is a secret
+  # (anyone with it can start a build) and `ps` shows every argument. A quote or line break in either
+  # must not add a directive of its own, so both are escaped (and a line break refused).
+  local cfg qurl qkey=""
+  qurl="$(curl_cfg_quote "$url")" || { echo "Netlify: the URL has a line break in it (check netlify-hooks.json)" >&2; return 1; }
+  if [ -n "$key" ]; then
+    qkey="$(curl_cfg_quote "$key")" || { echo "Netlify: the token has a line break or control character in it (a paste mistake?): set it again without" >&2; return 1; }
+  fi
+  cfg="url = \"$qurl\""; [ -z "$qkey" ] || cfg="$cfg"$'\n'"header = \"Authorization: Bearer $qkey\""
   local hdr; err="$(mktemp)"; hdr="$(mktemp)"
   args+=(-D "$hdr")
   for try in 1 2 3; do
     : > "$hdr"
-    out="$( { [ -z "$key" ] || printf 'header = "Authorization: Bearer %s"\n' "$key"; } | curl "${args[@]}" -w '\n%{http_code}' "$url" 2>"$err")" || out=$'\n000'
+    out="$(printf '%s\n' "$cfg" | curl "${args[@]}" -w '\n%{http_code}' 2>"$err")" || out=$'\n000'
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
     # Only reads are repeated: a POST that timed out may have started a build already.
     case "$code" in
@@ -281,11 +293,10 @@ netlify_site_deploys() {
 }
 
 netlify_json() {
-  local sites hooks out s id repo ref base rule tmpd n=0 ttl _NETLIFY_KEY pids=()
+  local sites out s id repo ref base rule tmpd n=0 ttl _NETLIFY_KEY pids=()
   sites="$(netlify_sites)" || die "Could not list Netlify sites"
   # The token once, for the reads below (they run eight at a time).
   _NETLIFY_KEY="$(netlify_key)" || die "Could not list Netlify sites"
-  hooks="$(cat "$(netlify_hooks_file)")"
   # A site turned off here whose rule is not confirmed yet: look again (the PR may be merged now),
   # at most every DEPLOYS_NETLIFY_RULE_TTL seconds (default 600) per site: a PR that is never
   # merged must not cost 1-3 GitHub calls on every refresh.
@@ -296,10 +307,9 @@ netlify_json() {
       rule="$(netlify_rule_in_repo "$repo" "$ref" "$base")"
       if [ "$rule" = yes ]; then netlify_hooks_edit --arg id "$id" '.[$id].rule = true | .[$id].ruleAt = (now|floor)'
       else netlify_hooks_edit --arg id "$id" '.[$id].ruleCheckedAt = (now|floor)'; fi || true
-    done < <(echo "$sites" | jq -r --argjson h "$hooks" --argjson ttl "$ttl" "$NETLIFY_JQ"'
-      .[] | select($h[.id] and ($h[.id].rule != true) and ((now - ($h[.id].ruleCheckedAt // 0)) >= $ttl))
+    done < <(echo "$sites" | jq -r --slurpfile hs "$(netlify_hooks_file)" --argjson ttl "$ttl" "$NETLIFY_JQ"'
+      ($hs[0] // {}) as $h | .[] | select($h[.id] and ($h[.id].rule != true) and ((now - ($h[.id].ruleCheckedAt // 0)) >= $ttl))
       | [.id, (repo_of // "null"), (.build_settings.repo_branch // "main"), (.build_settings.base // "")] | @tsv')
-    hooks="$(cat "$(netlify_hooks_file)")"
   fi
   # The deploys of every site, eight at a time (one after another took seconds to minutes for
   # 40 sites), one file each, read once at the end.
@@ -316,8 +326,8 @@ netlify_json() {
   wait ${pids[@]+"${pids[@]}"}
   out="$(cat "$tmpd"/*.json 2>/dev/null | jq -s '.')" || out="[]"
   rm -rf "$tmpd"
-  echo "$out" | jq --argjson h "$hooks" "$NETLIFY_JQ"'
-    [ .[] | ($h[.id] // {}) as $hk | (.build_settings // {}) as $b
+  echo "$out" | jq --slurpfile hs "$(netlify_hooks_file)" "$NETLIFY_JQ"'
+    ($hs[0] // {}) as $h | [ .[] | ($h[.id] // {}) as $hk | (.build_settings // {}) as $b
       | ((._d.deploys // []) | map(select(skipped | not))) as $ds
       | ($ds[0] // {}) as $new | (.published_deploy // {}) as $live
       | {name, id,
@@ -386,8 +396,9 @@ netlify_off_one() {
   [ -n "$url" ] || die "Netlify: the build hook of $site has no URL"
 
   if [ "$by_hand" = --rule-added ]; then rule=yes; else rule="$(netlify_rule_in_repo "$repo" "$ref" "$base")"; fi
-  netlify_hooks_edit --arg id "$id" --argjson hk "$hook" --arg r "$repo" --arg ref "$ref" --arg base "$base" --arg rule "$rule" \
-    '.[$id] = ((.[$id] // {}) + {hookId:$hk.id, url:$hk.url, repo:$r, ref:$ref, base:$base, rule:($rule=="yes")}
+  # The hook (its URL is a secret) reaches jq through the environment, not as an argument `ps` shows.
+  DEPLOYS_NETLIFY_HOOK="$hook" netlify_hooks_edit --arg id "$id" --arg r "$repo" --arg ref "$ref" --arg base "$base" --arg rule "$rule" \
+    '(env.DEPLOYS_NETLIFY_HOOK | fromjson) as $hk | .[$id] = ((.[$id] // {}) + {hookId:$hk.id, url:$hk.url, repo:$r, ref:$ref, base:$base, rule:($rule=="yes")}
       + (if $rule=="yes" then {ruleAt:(now|floor)} else {} end) + {offAt:(.[$id].offAt // (now|floor))})'
 
   if [ "$rule" = yes ]; then

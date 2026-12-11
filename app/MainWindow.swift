@@ -137,7 +137,9 @@ struct WindowCommands: Commands {
             Divider()
             // ⌘A and ⌘R stay with the window (⌘A selects text in the search field); here without a key.
             Button(L("Select all changed", "Alle mit Änderungen anhaken")) { actions?.selectChanged?() }.disabled(actions?.selectChanged == nil)
-            Button(L("Clear the selection", "Auswahl leeren")) { actions?.clearSelection?() }.disabled(actions?.clearSelection == nil)
+            // ⇧⌘A: every tick off (IDEEN-21 10); only unticks, nothing starts.
+            Button(L("Clear the selection", "Auswahl leeren")) { actions?.clearSelection?() }
+                .keyboardShortcut("a", modifiers: [.command, .shift]).disabled(actions?.clearSelection == nil)
             Divider()
             Button(L("Reload", "Neu laden")) { actions?.reload?() }.disabled(actions?.reload == nil)
             Button(L("Read the summary aloud", "Zusammenfassung vorlesen")) { actions?.speak?() }
@@ -357,20 +359,7 @@ struct ContentView: View {
             all = all.filter { $0.name == exact }
         } else if !appliedSearch.isEmpty {
             let q = SearchQuery(appliedSearch)
-            all = all.filter { i in
-                if q.failed && !i.failed { return false }
-                if q.waiting && !i.hasNewCommits { return false }
-                if q.running && !i.state.isActive { return false }
-                if let p = q.platform, i.platform.cli != p { return false }
-                // In demo mode the real repo name must not be searchable.
-                if let r = q.repo, Demo.on || !(i.repo ?? "").lowercased().contains(r) { return false }
-                if q.text.isEmpty { return true }
-                // In demo mode only the stand-in counts: typing a real name must not find the project.
-                if Demo.on { return Row.matches(Demo.mask(i.name), q.text) }
-                return Row.matches(i.name, q.text) || Row.matches(i.detail, q.text) || Row.matches(i.domain ?? "", q.text)
-                    || Row.matches(store.note(i) ?? "", q.text) || Row.matches(i.ref ?? "", q.text)
-                    || Row.matches(i.headMsg ?? "", q.text) || Row.matches(i.lastMsg ?? "", q.text)
-            }
+            all = all.filter { SearchFilter.matches($0, q, note: store.note($0)) }
         }
         // Pinned first, then what waits to go live (most commits first), then the rest by name.
         let pins = all.filter { store.isPinned($0) }
@@ -1517,6 +1506,11 @@ struct ContentView: View {
             .listStyle(.inset)
             .onKeyPress(.space) { keyTick() }
             .onKeyPress(.return) { keyOpen() }
+            .onKeyPress(.escape) {
+                guard EscapeClear.applies(search: search, onlyChanged: onlyChanged) else { return .ignored }
+                search = ""; onlyChanged = false
+                return .handled
+            }
             .onKeyPress(keys: [.downArrow, .upArrow]) { press in
                 guard press.modifiers.contains(.option), press.modifiers.isDisjoint(with: [.command, .control]) else { return .ignored }
                 return keyJump(forward: press.key == .downArrow, waiting: press.modifiers.contains(.shift), proxy)
@@ -1570,8 +1564,10 @@ struct ContentView: View {
         if !current.isEmpty && !savedSearches.contains(current) {
             Button(L("Save this search", "Diese Suche speichern")) { savedSearchesRaw = SavedSearches.adding(current, to: savedSearchesRaw) }
         }
+        // Each with how many rows it would show now (IDEEN-21 9), with "Changed only" as it is.
+        let base = scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) && (!onlyChanged || $0.hasNewCommits) }
         ForEach(savedSearches, id: \.self) { q in
-            Button(q) { search = q }
+            Button(SearchFilter.title(q, count: SearchFilter.count(base, query: q, note: { store.note($0) }))) { search = q }
         }
         if !savedSearches.isEmpty {
             Divider()
@@ -1667,7 +1663,7 @@ struct ContentView: View {
             usualMinutes: store.usualMinutes(item), queueText: store.queueText(item), waitWhy: store.waitReason(item), blocker: item.state == .queued ? store.blocker(item) : nil,
             onShowBlocker: { if let b = store.blocker(item) { store.show(b) } }, earlierError: Row.earlierError(item), loadHover: item.repo != nil && item.hasNewCommits ? { await WaitingHover.load(item) } : nil,
             onLinkRepo: !item.deployable && item.repo == nil && !store.observer ? { linkRepoText = ""; linkRepoError = nil; linkRepoItem = item } : nil, search: SearchQuery(appliedSearch).text,
-            autofix: fix, allowedUntil: store.allowance(item)?.expiresAt,
+            autofix: fix, autofixFire: fix == nil ? nil : store.autofixFire(item), allowedUntil: store.allowance(item)?.expiresAt,
             autofixBusy: store.autofixBusy(item),
             onAutofix: store.canFixWithClaude(item) ? { Task { await store.fixWithClaude(item) } } : nil,
             onDeployMerged: item.deployable && !store.observer && !item.state.isActive ? {
@@ -1939,6 +1935,12 @@ struct ContentView: View {
                 store.show(Store.Toast(text: L(plural(waitingRows.count, "project", "projects") + " copied", plural(waitingRows.count, "Projekt", "Projekte") + " kopiert"), ok: true))
             }
             .disabled(waitingRows.isEmpty)
+            // The rows shown, as Markdown (IDEEN-20 9).
+            Button(L("Copy the list as Markdown", "Liste als Markdown kopieren")) {
+                Pasteboard.copy(ListMarkdown.text(visible))
+                store.show(Store.Toast(text: L(plural(visible.count, "row", "rows") + " copied", plural(visible.count, "Zeile", "Zeilen") + " kopiert"), ok: true))
+            }
+            .disabled(visible.isEmpty)
             Divider()
             Button(L("Deploy history …", "Deploy-Verlauf …")) { showJournal = true }
             Button(L("Latest messages …", "Letzte Meldungen …")) { showMessages = true }
