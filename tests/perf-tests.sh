@@ -85,7 +85,7 @@ done
 grep -q 'HTTP 304' "$w/err2" && fail "etag: a 304 is no error on stderr" "$(head -2 "$w/err2")" || ok "etag: a 304 is no error on stderr"
 ls "$w/cfg2/etag"/*.etag >/dev/null 2>&1 && ok "etag: kept under the config folder" || fail "etag: kept" "$(ls "$w/cfg2")"
 # A batch of answers is merged with one jq; a broken answer (or a head without a date) leaves only itself out.
-eval "$(grep -E '^(json_esc\(\)|HEAD_JQ=)' deploys | sed 's/; par_fn json_esc$//')"
+eval "$(grep -E '^(json_esc(_v)?\(\)|HEAD_JQ=)' deploys | sed 's/; par_fn.*$//')"
 eval "$(awk '/^git_merge\(\)/,/^}/' deploys)"
 mkdir -p "$w/m"
 printf '{"k":"%s","a":{"sha":"s1","commit":{"message":"one\\ntwo","committer":{"date":"2026-01-02T00:00:00Z"}}}}\n' "$(json_esc 'acme/a@fe"at')" > "$w/m/1.json"

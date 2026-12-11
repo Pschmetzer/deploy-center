@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys changed` and `status` start fewer processes per repo: the parallel GitHub readers name their files and keys without a subshell (forks for 200 projects: 6170 → 4820)
 - Claude Code sessions window: with a search, "3 of 8" next to the field says how many sessions it finds.
 - Claude Code sessions window: "Just ended" names the last step before a session ended.
 - Claude Code sessions window: the totals under the list also add up the steps of all sessions.
