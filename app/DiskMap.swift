@@ -33,6 +33,7 @@ enum DiskMapText {
         case "claude-app": return (L("Claude app", "Claude-App"), "")
         case "docker": return (L("Docker disk image", "Docker-Festplatte"), L("Delete unused images above; the file shrinks after Docker restarts.", "Ungenutzte Images oben löschen; die Datei schrumpft nach einem Docker-Neustart."))
         case "caches": return (L("Caches", "Caches"), L("Can go; apps and tools rebuild them.", "Darf weg; Apps und Tools legen sie neu an."))
+        case "tool-cache": return (L("Tools' folder (.cache)", "Ordner von Tools (.cache)"), L("Mostly caches, but some tools keep data here (for example databases): check each folder.", "Meist Caches, manche Tools legen hier aber Daten ab (zum Beispiel Datenbanken): jeden Ordner einzeln prüfen."))
         case "chat-media": return (L("Chat media (WhatsApp, Telegram)", "Chat-Medien (WhatsApp, Telegram)"), L("Clean up in the app: Storage settings.", "In der App aufräumen: Speicher-Einstellungen."))
         case "media-library": return (L("Media library", "Medien-Bibliothek"), L("Render and proxy files can be deleted in the app.", "Render- und Proxy-Dateien lassen sich in der App löschen."))
         case "simulators": return (L("Simulators and Xcode", "Simulatoren und Xcode"), L("Old devices and runtimes can go (see below).", "Alte Geräte und Runtimes dürfen weg (siehe unten)."))
@@ -95,8 +96,8 @@ struct DiskMapSection: View {
                 Button(model.map == nil ? L("Search the Mac", "Mac durchsuchen") : L("Search again", "Neu durchsuchen")) { Task { await model.load(refresh: true) } }
                     .disabled(model.scanning)
             }
-            Text(L("Every folder of 0.5 GB and more on this Mac, with what it is. Runs in the background at the lowest priority (often 5–15 minutes).",
-                   "Jeder Ordner ab 0,5 GB auf diesem Mac, mit Erklärung. Läuft im Hintergrund mit niedrigster Priorität (oft 5–15 Minuten)."))
+            Text(L("Every folder of 0.5 GB and more on this Mac, with what it is. Runs in the background at the lowest priority (often 15–30 minutes).",
+                   "Jeder Ordner ab 0,5 GB auf diesem Mac, mit Erklärung. Läuft im Hintergrund mit niedrigster Priorität (oft 15–30 Minuten)."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let e = model.error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
             if let m = model.map { content(m) }

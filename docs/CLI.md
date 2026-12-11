@@ -128,6 +128,7 @@ deploys freeze                          # the closed times of window.json, numbe
 deploys freeze add fri 15:00            # close Fridays from 15:00 (<days>: fri, fri,sat, mon-fri, weekend, weekdays, daily; <to> is 24:00 unless given)
 deploys freeze add sat,sun 0 --reason "weekend"   # a reason is shown in the refusal
 deploys lock api "migration running"    # close one project for starts until it is unlocked (a start then needs --force "why"; the journal says so)
+deploys limit api 3/h                   # at most 3 production starts of api per hour (10/d per day); over it a start needs --force "why" like a lock; `limit` lists them with the starts counted now, `limit api off` removes it
 deploys unlock api                      # open it again; `deploys lock` (or `lock list --json`) shows what is locked
 deploys freeze import holidays.ics [--dry-run]   # closed dates from a calendar file (all-day events close their days; repeating events are skipped)
 deploys freeze remove 2 | clear         # take away rule 2 (the numbers `freeze` shows), or every rule
@@ -215,6 +216,7 @@ deploys autodeploy allowed | revoke vercel my-project
 deploys guard [--dry-run] | status | schedule on|off   # auto-deploy off where it came back on
 deploys perf status [--json]            # how full the Mac is: green, yellow, red, and the biggest consumers (PERF.md)
 deploys perf gate -- npm run verify     # start a heavy command only when there is room (perf wait: without a command)
+deploys perf brake pause 30m            # let heavy commands start at once for a while (perf brake on: now)
 deploys perf clean [--yes] [--dev]      # orphaned dev processes and test browsers; a dry run without --yes
 deploys perf reap [--all] [--yes] [--pid N]   # hung and orphaned process trees by class (PERF.md)
 deploys perf consumers | docker | stop <stack> --yes | wake <stack>   # Docker stacks, simulators, caches

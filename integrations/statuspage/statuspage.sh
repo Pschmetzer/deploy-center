@@ -49,6 +49,8 @@ cfg="$(jq -c '
      timeline: (.timeline // 30),
      # At most this many entries per project, so one busy project does not push the others out of the list.
      timelinePerProject: (.timelinePerProject // 10),
+     # A bar of the last days per project from the same entries (each day: deploys and failures), 0 for none; 90 at most.
+     historyDays: ((.historyDays // 30) | if type == "number" and . >= 0 and . <= 90 then floor else error("historyDays must be a number from 0 to 90") end),
      # The language of the page: its texts, the feed titles and "Updated" in status.json.
      lang: ((.lang // "en") | if . == "en" or . == "de" then . else error("lang must be en or de") end),
      # Your own wording for any text of the page (keys as in the text table below, e.g. "live", "failed",
@@ -199,7 +201,7 @@ done < <(jq -r 'to_entries[] | [.key, .value.name, (.value.changed // false), (.
 
 # The journal: one JSON object per line, oldest first (app/Journal.swift). Lines that do not
 # read are skipped. Only live and failed deploys of listed projects; never the `detail` text.
-timeline='[]'
+timeline='[]'; allrows='[]'
 if [ ! -f "$journal" ]; then
   # No journal (CI, another machine): the platforms' own history, from a CLI with history --json.
   # live and failed only; a provider without a history, or an older CLI, adds nothing.
@@ -211,16 +213,17 @@ if [ ! -f "$journal" ]; then
       | (if ($s | test("fail|error")) then "failed" elif ($s | test("^(ready|live|success|succeeded|deployed|active)$")) then "live" else empty end) as $r
       | {at, name: $n, platform: $p, result: $r, seconds: null, label: $l}' <<<"$h" >> "$tmp_hist" 2>/dev/null || true
   done < <(jq -r '.[] | select(.found) | [.name, .platform, .label] | @tsv' <<<"$picked")
-  timeline="$(jq -s -c --argjson cfg "$cfg" "$cap_timeline" "$tmp_hist")"
+  allrows="$(jq -s -c '.' "$tmp_hist")"
+  timeline="$(jq -c --argjson cfg "$cfg" "$cap_timeline" <<<"$allrows")"
 elif [ -f "$journal" ]; then
-  timeline="$(jq -R -c 'fromjson? // empty' "$journal" | jq -s -c --argjson cfg "$cfg" '
+  allrows="$(jq -R -c 'fromjson? // empty' "$journal" | jq -s -c --argjson cfg "$cfg" '
     map(select(type == "object" and (.result == "live" or .result == "failed")) | . as $e
         | select(any($cfg.projects[]; .name == $e.name and (.platform == null or .platform == $e.platform)))
         | {at: ((.at // "") | sub("\\.[0-9]+"; "") | fromdateiso8601? // null), name, platform, result,
            seconds: (.seconds | if type == "number" then round else null end),
            label: ((.name as $n | .platform as $pl | $cfg.projects | map(select(.name == $n and (.platform == null or .platform == $pl))) | .[0].label) // .name)}
-        | select(.at != null))
-    | '"$cap_timeline")"
+        | select(.at != null))')"
+  timeline="$(jq -c --argjson cfg "$cfg" "$cap_timeline" <<<"$allrows")"
 fi
 
 # The page's texts, English and German (config "lang").
@@ -233,7 +236,9 @@ texts='{
         "next":"Coming next","waiting":"Changes waiting to ship.","recent":"Recent deploys","noDeploys":"No deploys recorded yet.",
         "wentLive":"went live","deployFailed":"deploy failed","siteDownVerb":"is not reachable","tookSeconds":"took","footerUtc":"Made with Deploy Center. Times in UTC.",
         "footer":"Made with Deploy Center.","stale":"This page was last made {n} hours ago and may be out of date.",
-        "staleDays":"This page was last made {n} days ago and may be out of date."},
+        "staleDays":"This page was last made {n} days ago and may be out of date.",
+        "historyOf":"The last {n} days","historyFailed":"{k} of {n} days with a failed deploy","historyClean":"No failed deploy in {n} days",
+        "dayDeploys":"deploys","dayFailed":"failed","dayNone":"no deploy"},
  "de": {"updated":"Aktualisiert","depUpdate":"Abhängigkeit aktualisiert: ","never":"nie","live":"Live","liveFailed":"Live · letzter Deploy fehlgeschlagen",
         "failed":"Fehlgeschlagen","building":"Wird deployt","notYet":"Noch nicht deployt","unknown":"Unbekannt","feed":"Feed","projects":"Projekte",
         "unread":"Ließ sich gerade nicht lesen.","lastDeploy":"Letzter Deploy","siteUp":"Seite erreichbar","siteDown":"Seite nicht erreichbar",
@@ -242,12 +247,14 @@ texts='{
         "next":"Als Nächstes","waiting":"Änderungen warten darauf, live zu gehen.","recent":"Letzte Deploys","noDeploys":"Noch keine Deploys aufgezeichnet.",
         "wentLive":"ging live","deployFailed":"Deploy fehlgeschlagen","siteDownVerb":"ist nicht erreichbar","tookSeconds":"dauerte","footerUtc":"Erstellt mit Deploy Center. Zeiten in UTC.",
         "footer":"Erstellt mit Deploy Center.","stale":"Diese Seite wurde vor {n} Stunden zuletzt erstellt und ist vielleicht nicht aktuell.",
-        "staleDays":"Diese Seite wurde vor {n} Tagen zuletzt erstellt und ist vielleicht nicht aktuell."}}'
+        "staleDays":"Diese Seite wurde vor {n} Tagen zuletzt erstellt und ist vielleicht nicht aktuell.",
+        "historyOf":"Die letzten {n} Tage","historyFailed":"An {k} von {n} Tagen ein fehlgeschlagener Deploy","historyClean":"Kein fehlgeschlagener Deploy in {n} Tagen",
+        "dayDeploys":"Deploys","dayFailed":"fehlgeschlagen","dayNone":"kein Deploy"}}'
 L="$(jq -c --arg l "$(jq -r .lang <<<"$cfg")" --argjson o "$(jq -c .texts <<<"$cfg")" '.[$l] + $o' <<<"$texts")"
 
 mkdir -p "$out"
 # status.json is the source for the page and the feed.
-jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson t "$timeline" --argjson L "$L" --argjson now "$now" '
+jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson t "$timeline" --argjson all "$allrows" --argjson L "$L" --argjson now "$now" '
   def updated: $L.updated;
   def slug: ascii_downcase | gsub("[^a-z0-9]+"; "-") | sub("^-+"; "") | sub("-+$"; "");
   # A window is scheduled, active or completed; a completed one stays for a week.
@@ -271,7 +278,16 @@ jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson 
         check: during($v; $e.check),
         # Parts of the project that are checked on their own.
         components: [($e.components // [])[] | {name, check: during($v; .check)}],
-        maintenance: any($maint[]; .state == "active" and concerns($v))}],
+        maintenance: any($maint[]; .state == "active" and concerns($v)),
+        # The last historyDays days (UTC), oldest first: deploys that went live and failures of each day.
+        history: (if $cfg.historyDays == 0 then null
+          else ((($now / 86400 | floor) - $cfg.historyDays + 1) * 86400) as $from
+          | [$all[] | select(.label == $v.label and .at >= $from and .at <= $now)] as $mine
+          | [range(0; $cfg.historyDays) | ($from + . * 86400) as $d | ($d | strftime("%Y-%m-%d")) as $day
+              | {day: $day, live: ([$mine[] | select(.result == "live" and (.at | strftime("%Y-%m-%d")) == $day)] | length),
+                 failed: ([$mine[] | select(.result == "failed" and (.at | strftime("%Y-%m-%d")) == $day)] | length)}] as $bars
+          | {days: $cfg.historyDays, failedDays: ([$bars[] | select(.failed > 0)] | length),
+             deployDays: ([$bars[] | select(.live > 0)] | length), bars: $bars} end)}],
    maintenance: [$maint[] | . as $m | {id: (.id // ((.title | slug) + "-" + (.start | strftime("%Y%m%d")))), title, note, start, end, state,
                   projects: [$p[] | . as $pv | select($m | concerns($pv)) | .label]}],
    timeline: [$t[] | {name: .label, platform, result, at, seconds}]}' > "$out/status.json"
@@ -310,6 +326,12 @@ jq -r --arg css "$(cat "$here/page.css")" --argjson L "$L" '
   "<section aria-labelledby=\"now\"><h2 id=\"now\">\($L.projects | h)</h2><ul class=\"cards\">",
   (.projects[] | (.state | badge) as $b |
     "<li class=\"card\"><div class=\"row\"><h3>\(.name | h)</h3><span class=\"pill \($b[0])\">\($b[1] | h)</span></div>",
+    (if .history then .history as $hi | ($L.historyOf | sub("\\{n\\}"; "\($hi.days)")) as $lab |
+       "<ol class=\"days\" aria-label=\"\($lab | h)\">"
+       + ($hi.bars | map("<li class=\"\(if .failed > 0 then "bad" elif .live > 0 then "ok" else "none" end)\" title=\"\(.day): "
+          + (if .live + .failed == 0 then $L.dayNone else "\(.live) \($L.dayDeploys)\(if .failed > 0 then ", \(.failed) \($L.dayFailed)" else "" end)" end | h) + "\"></li>") | join(""))
+       + "</ol><p class=\"days-note muted\">\(if $hi.failedDays > 0 then ($L.historyFailed | sub("\\{k\\}"; "\($hi.failedDays)") | sub("\\{n\\}"; "\($hi.days)")) else ($L.historyClean | sub("\\{n\\}"; "\($hi.days)")) end | h)</p>"
+     else empty end),
     (if .maintenance then "<p class=\"maintnote\"><span class=\"pill warn\">\($L.maintenance | h)</span></p>" else empty end),
     (if .state == "unknown" then "<p class=\"when\">\($L.unread | h)</p>" else "<p class=\"when\">\($L.lastDeploy | h) \(.at | when)</p>" end),
     (if .message then "<p class=\"msg\">\(.message | h)</p>" else empty end),
