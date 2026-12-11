@@ -49,6 +49,13 @@ struct ControlSession: Decodable, Equatable, Identifiable {
     var live: Bool { state != "ended" && state != "gone" }
 }
 
+/// What Deploy Center handed one session (`deploys control log <id> --json`), oldest first (IDEEN-20 3).
+struct ControlLog: Decodable, Equatable {
+    struct Entry: Decodable, Equatable { let at: Double?; let event: String; let text: String }
+    let session: String
+    let delivered: [Entry]
+}
+
 enum SessionControlText {
     /// Live sessions, the stuck ones first, then by folder.
     static func live(_ all: [ControlSession]) -> [ControlSession] {
@@ -159,6 +166,15 @@ enum SessionControlText {
     static var secretWarning: String {
         L("This looks like a key or password. Messages are stored as plain text and land in the session's transcript.",
           "Das sieht nach einem Schlüssel oder Passwort aus. Nachrichten werden als Text gespeichert und landen im Verlauf der Sitzung.")
+    }
+
+    /// One line per handover, newest first: "10:02 · UserPromptSubmit · What is the status?" (masked, one line, cut).
+    static func deliveredLines(_ log: ControlLog) -> [String] {
+        log.delivered.reversed().map { e in
+            let when = e.at.map { uiTime(Date(timeIntervalSince1970: $0)) } ?? "?"
+            let one = LogTools.maskSecrets(e.text.replacingOccurrences(of: "\n", with: " "))
+            return when + " · " + e.event + " · " + (one.count > 120 ? String(one.prefix(120)) + "…" : one)
+        }
     }
 
     /// "message waiting 3 min" (IDEEN-20 2), from the age of the oldest unread message; nil when none waits.
@@ -422,6 +438,12 @@ final class SessionControlStore: ObservableObject {
                                                                     "\(Demo.mask(s.folder)) soll anhalten und berichten."))
     }
 
+    /// What was handed to the session, the last 20 (IDEEN-20 3); only reads.
+    func log(_ s: ControlSession) async -> Result<ControlLog, Error> {
+        do { return .success(try await Tool.json(["control", "log", s.session, "--last", "20", "--json"], as: ControlLog.self, timeout: 30)) }
+        catch { return .failure(error) }
+    }
+
     /// Takes back the messages the session has not read yet (IDEEN-20 2): asks first, then `deploys control unsend`.
     func unsend(_ s: ControlSession) async {
         let a = NSAlert()
@@ -465,6 +487,10 @@ struct SessionControlView: View {
     @ObservedObject var store = SessionControlStore.shared
     @State private var composing: ControlSession?
     @State private var text = ""
+    /// The "Handed over" sheet (IDEEN-20 3): the session, and its lines once read (or the error).
+    @State private var logFor: ControlSession?
+    @State private var logLines: [String]?
+    @State private var logError: String?
     /// The sheet for one message to all waiting sessions (IDEEN-21 4).
     @State private var composingAll = false
     /// Only the sessions that hang (IDEEN-18 5); remembered.
@@ -569,6 +595,39 @@ struct SessionControlView: View {
         .padding(16).frame(minWidth: 520, minHeight: 320)
         .navigationTitle(SessionControlText.windowTitle(store.live))
         .task { await store.refresh() }
+        .sheet(item: $logFor) { s in
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L("Handed to \(Demo.mask(s.folder))", "An \(Demo.mask(s.folder)) übergeben")).font(.headline)
+                if let e = logError {
+                    Text(e).foregroundStyle(.secondary)
+                } else if let lines = logLines {
+                    if lines.isEmpty {
+                        Text(L("Nothing handed over yet.", "Noch nichts übergeben.")).foregroundStyle(.secondary)
+                    } else {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 4) {
+                                ForEach(Array(lines.enumerated()), id: \.offset) { _, l in
+                                    Text(l).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
+                        }.frame(maxHeight: 300)
+                    }
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+                Text(L("Newest first, the last 20. Only shown; nothing is sent.", "Neueste zuerst, die letzten 20. Nur angezeigt; nichts wird gesendet."))
+                    .font(.caption).foregroundStyle(.secondary)
+                HStack { Spacer(); Button(L("Done", "Fertig")) { logFor = nil }.keyboardShortcut(.defaultAction) }
+            }
+            .padding(16).frame(width: 520)
+            .task {
+                switch await store.log(s) {
+                case .success(let l): logLines = SessionControlText.deliveredLines(l)
+                case .failure(let e): logError = LogTools.maskSecrets(e.localizedDescription)
+                }
+            }
+        }
         .onAppear { store.windowOpen = true }
         .onDisappear { store.windowOpen = false }
         .sheet(isPresented: $composingAll) {
@@ -678,6 +737,8 @@ struct SessionControlView: View {
             HStack {
                 Button(L("Message …", "Nachricht …")) { text = ""; composing = s }
                 Button(L("Ask to stop …", "Stoppen lassen …")) { Task { await store.stop(s) } }
+                Button(L("Handed over", "Übergeben")) { logLines = nil; logError = nil; logFor = s }
+                    .help(L("What Deploy Center handed this session, newest first", "Was Deploy Center dieser Sitzung übergeben hat, neueste zuerst"))
                 if s.pending {
                     Button(L("Withdraw …", "Zurückziehen …")) { Task { await store.unsend(s) } }
                         .help(L("Take back the messages this session has not read yet", "Die Nachrichten zurücknehmen, die diese Sitzung noch nicht gelesen hat"))
