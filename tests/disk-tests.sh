@@ -312,6 +312,7 @@ old_wt() { git -C "$O" worktree add -q -b "o-$1" "$O/.claude/worktrees/$1" 2>/de
 age_wt() { find "$O/.claude/worktrees/$1" -mindepth 1 -maxdepth 1 -exec touch -h -t 202001010000 {} +; touch -t 202001010000 "$O/.git/worktrees/$1/HEAD" "$O/.git/worktrees/$1/logs/HEAD"; }
 for w in clean dirty held recent big; do old_wt "$w"; done
 echo change >> "$O/.claude/worktrees/dirty/a.txt"; echo SECRET=1 > "$O/.claude/worktrees/dirty/.env"
+mkdir -p "$O/.claude/worktrees/dirty/pfad mit ü"; echo X=2 > "$O/.claude/worktrees/dirty/pfad mit ü/.env"; ln -s /nonexistent "$O/.claude/worktrees/dirty/.env.link"
 fill "$O/.claude/worktrees/big/video" 210000
 printf '{"cwd":"%s","isArchived":false}' "$(cd "$O" && pwd -P)/.claude/worktrees/held" > "$DEPLOYS_CLAUDE_SESSIONS_DIR/x/local_1.json"
 for w in clean dirty held recent big; do age_wt "$w"; done
@@ -327,6 +328,7 @@ expect "old clean worktree removed" "$([ -d "$O/.claude/worktrees/clean" ] && ec
 expect "old dirty worktree removed" "$([ -d "$O/.claude/worktrees/dirty" ] && echo kept || echo gone)" gone
 expect "dirty change kept in a backup ref" "$(git -C "$O" show "refs/deploy-center/backup/oldproj-dirty:a.txt" 2>/dev/null | tail -n 1)" change
 expect ".env backed up" "$(cat "$DEPLOYS_CONFIG/disk/backup/oldproj-dirty/.env" 2>/dev/null)" SECRET=1
+expect ".env in a path with ü and spaces backed up" "$(cat "$DEPLOYS_CONFIG/disk/backup/oldproj-dirty/pfad mit ü/.env" 2>/dev/null)" X=2
 expect "held worktree stays" "$([ -d "$O/.claude/worktrees/held" ] && echo kept)" kept
 expect "branches stay" "$(git -C "$O" rev-parse -q --verify o-dirty >/dev/null && echo kept)" kept
 

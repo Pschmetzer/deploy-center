@@ -419,12 +419,12 @@ disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
     git -C "$repo" update-ref "refs/deploy-center/backup/$name" "$now" || return 1
     git -C "$repo" stash drop -q "stash@{0}" >/dev/null 2>&1 || true
   fi
-  ign="$(cd "$wt" && git ls-files --others --ignored --exclude-standard 2>/dev/null | grep -Ev "$DISK_REBUILD_RE" || true)"
+  ign="$(cd "$wt" && git -c core.quotePath=false ls-files --others --ignored --exclude-standard 2>/dev/null | grep -Ev "$DISK_REBUILD_RE" || true)"
   if [ -n "$ign" ]; then
     kb="$(cd "$wt" && printf '%s\n' "$ign" | tr '\n' '\0' | xargs -0 du -ck 2>/dev/null | tail -n 1 | cut -f1)"
     [ "${kb:-0}" -le 51200 ] || return 1
     dest="$DISK_DIR/backup/$name"; mkdir -p "$dest" || return 1
-    (cd "$wt" && printf '%s\n' "$ign" | while IFS= read -r f; do mkdir -p "$dest/$(dirname "$f")" && cp -p "$f" "$dest/$f"; done) || return 1
+    (cd "$wt" && printf '%s\n' "$ign" | while IFS= read -r f; do mkdir -p "$dest/$(dirname "$f")" && cp -pP "$f" "$dest/$f"; done) || return 1
   fi
   git -C "$repo" worktree remove --force "$wt" || return 1
   git -C "$repo" worktree prune 2>/dev/null || true
