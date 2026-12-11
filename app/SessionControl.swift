@@ -158,6 +158,13 @@ enum SessionControlText {
           "Das sieht nach einem Schlüssel oder Passwort aus. Nachrichten werden als Text gespeichert und landen im Verlauf der Sitzung.")
     }
 
+    /// "message waiting 3 min" (IDEEN-20 2), from the age of the oldest unread message; nil when none waits.
+    static func pendingText(_ s: ControlSession) -> String? {
+        guard s.pending else { return nil }
+        guard let p = s.pendingS, p >= 5 else { return L("message waiting", "Nachricht wartet") }
+        return L("message waiting \(span(Int(p)))", "Nachricht wartet seit \(span(Int(p)))")
+    }
+
     /// "Waits 3 min for your answer in its terminal" (IDEEN-20 1): a permission question is open. Only shown;
     /// the answer is given in the session's own terminal, never here.
     static func askingHint(_ s: ControlSession) -> String? {
@@ -321,6 +328,21 @@ final class SessionControlStore: ObservableObject {
         guard a.runModal() == .alertSecondButtonReturn else { return }
         await act(["control", "send", s.session, "--stop"], done: L("\(Demo.mask(s.folder)) was asked to stop and report.",
                                                                     "\(Demo.mask(s.folder)) soll anhalten und berichten."))
+    }
+
+    /// Takes back the messages the session has not read yet (IDEEN-20 2): asks first, then `deploys control unsend`.
+    func unsend(_ s: ControlSession) async {
+        let a = NSAlert()
+        a.messageText = L("Withdraw the unread message to “\(Demo.mask(s.folder))”?", "Ungelesene Nachricht an „\(Demo.mask(s.folder))“ zurückziehen?")
+        a.informativeText = L("Messages the session has not read yet are removed. One it has already read stays read.",
+                              "Nachrichten, die die Sitzung noch nicht gelesen hat, werden entfernt. Eine schon gelesene bleibt gelesen.")
+        a.addButton(withTitle: L("Keep it", "Behalten"))
+        a.addButton(withTitle: L("Withdraw", "Zurückziehen"))
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertSecondButtonReturn else { return }
+        let ok = await act(["control", "unsend", s.session], done: L("Unread messages to \(Demo.mask(s.folder)) withdrawn (if any still waited).",
+                                                                   "Ungelesene Nachrichten an \(Demo.mask(s.folder)) zurückgezogen (falls noch welche warteten)."))
+        if ok { lastSent[s.session] = nil }
     }
 
     /// Ends the Bash calls running over 60 s: only after a click and a confirmation listing them.
@@ -491,7 +513,7 @@ struct SessionControlView: View {
             HStack {
                 Text(Demo.mask(s.folder)).font(.headline)
                 Text(SessionControlText.state(s)).font(.caption).foregroundStyle(.secondary)
-                if s.pending { Text(L("message waiting", "Nachricht wartet")).font(.caption).foregroundStyle(.blue) }
+                if let p = SessionControlText.pendingText(s) { Text(p).font(.caption).foregroundStyle(.blue) }
                 Spacer()
             }
             if let b = SessionControlText.bash(s) { Text(b).font(.system(.caption, design: .monospaced)).lineLimit(2) }
@@ -524,6 +546,10 @@ struct SessionControlView: View {
             HStack {
                 Button(L("Message …", "Nachricht …")) { text = ""; composing = s }
                 Button(L("Ask to stop …", "Stoppen lassen …")) { Task { await store.stop(s) } }
+                if s.pending {
+                    Button(L("Withdraw …", "Zurückziehen …")) { Task { await store.unsend(s) } }
+                        .help(L("Take back the messages this session has not read yet", "Die Nachrichten zurücknehmen, die diese Sitzung noch nicht gelesen hat"))
+                }
                 if !s.calls.isEmpty { Button(L("Abort test …", "Test abbrechen …")) { Task { await store.abort(s) } } }
                 Spacer()
                 if let u = SessionControlText.folderURL(s) {
