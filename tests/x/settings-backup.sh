@@ -15,6 +15,15 @@ expect "still one file" "$(ls "$dir" | grep -c '^settings-')" "1"
 for v in 1 2 3; do echo "{\"budget\":$v}" > "$DEPLOYS_CONFIG/budget.json"; cli settings backup --keep 2 >/dev/null 2>&1; done
 expect "--keep 2 keeps two" "$(ls "$dir" | grep -c '^settings-')" "2"
 expect "the newest holds the last change" "$(jq -c '.files["budget.json"]' "$dir/$(ls "$dir" | sort -r | head -n 1)")" '{"budget":3}'
+# Many backups in one second (a fast machine): the newest always gets the highest number, also after one was removed.
+mkdir -p "$tmp/clock" "$tmp/same"
+real_date="$(command -v date)"
+printf '#!/bin/bash\nif [ "$1" = "+%%Y-%%m-%%d-%%H%%M%%S" ]; then echo 2026-01-02-030405; else exec %s "$@"; fi\n' "$real_date" > "$tmp/clock/date"
+chmod +x "$tmp/clock/date"
+for v in 4 5 6 7; do echo "{\"budget\":$v}" > "$DEPLOYS_CONFIG/budget.json"; PATH="$tmp/clock:$PATH" cli settings backup --keep 2 --dir "$tmp/same" >/dev/null 2>&1; done
+expect "one second: --keep 2 keeps two" "$(ls "$tmp/same" | grep -c '^settings-')" "2"
+expect "one second: the newest holds the last change" "$(jq -c '.files["budget.json"]' "$tmp/same/$(ls "$tmp/same" | sort -r | head -n 1)")" '{"budget":7}'
+expect "one second: the numbers go on" "$(ls "$tmp/same" | sort | tr '\n' ' ')" "settings-2026-01-02-030405-03.json settings-2026-01-02-030405-04.json "
 has "backups lists them" "$(cli settings backups)" "file(s)"
 expect "backups --json, newest first" "$(cli settings backups --json | jq -c '[.[0].files, length]')" '[["budget.json","providers.json"],2]'
 # back from a backup: settings import

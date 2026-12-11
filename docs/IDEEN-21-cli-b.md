@@ -9,12 +9,16 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde.
 
 1. `handover` nennt gesperrte Projekte (`lock`), schlummernde (`snooze`) und solche, die ihr `limit` gerade schließt. Beleg: `handover` liest nur Journal und Fenster; wer übernimmt, sieht eine Sperre erst, wenn ein Deploy abgelehnt wird. Status: PR.
 2. `failing` nennt bei jedem Fehlschlag den Besitzer (`owners.json`) und wer Bereitschaft hat (`oncall`). Beleg: `failing` kennt weder `owners` noch `oncall`. Status: offen.
+3. `deploys oncall swap <datum> <name>` – ein einzelner Tag mit jemand anderem, ohne die Rota umzuschreiben. Beleg: `oncall.json` kennt nur „ab Tag X“; ein getauschter Tag heißt heute zwei Einträge setzen und wieder entfernen. Status: PR.
+2. `failing` nennt bei jedem Fehlschlag den Besitzer (`owners.json`) und wer Bereitschaft hat (`oncall`). Beleg: `failing` kennt weder `owners` noch `oncall`. Status: PR.
 3. `deploys oncall swap <datum> <name>` – ein einzelner Tag mit jemand anderem, ohne die Rota umzuschreiben. Beleg: `oncall.json` kennt nur „ab Tag X“; ein getauschter Tag heißt heute zwei Einträge setzen und wieder entfernen. Status: offen.
 
 ## Planung
 
 4. `deploys schedule skip <YYYY-MM-DD>…` – feste Tage (Feiertage) auslassen, nicht nur die nächsten N Läufe. Beleg: `skip-next` zählt Läufe; ein Feiertag in drei Wochen geht nicht. Status: offen.
 5. `deploys limit '*' 20/d` – eine Obergrenze für alle Projekte zusammen. Beleg: `limit` gilt je Projekt; eine Schleife über viele Projekte bremst es nicht. Status: PR.
+4. `deploys schedule skip <YYYY-MM-DD>…` – feste Tage (Feiertage) auslassen, nicht nur die nächsten N Läufe. Beleg: `skip-next` zählt Läufe; ein Feiertag in drei Wochen geht nicht. Status: PR.
+5. `deploys limit '*' 20/d` – eine Obergrenze für alle Projekte zusammen. Beleg: `limit` gilt je Projekt; eine Schleife über viele Projekte bremst es nicht. Status: offen.
 
 ## Sicherheit vor dem Deploy
 

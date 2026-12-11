@@ -6,13 +6,17 @@
 # No fixture: 404. CURLSTUB=401|403|429|503|empty|html|down answers every call with that error instead.
 # The key comes on stdin (-K -) and must never be needed here. A provider that puts the URL
 # itself in that config (hook: `curl -K -` with url, request, output and write-out lines) gets
-# them read from it: then the body goes to the output file and only the status is printed.
+# them read from it: then the body goes to the output file and only the status is printed. A provider
+# that puts only the url line there (Netlify) keeps its method and -w in the arguments.
 cfg="$(cat)"
 m=GET; prev=""; for a in "$@"; do [ "$prev" = -X ] && m="$a"; prev="$a"; done
 url="${*: -1}"; out=""
 cfgval() { printf '%s\n' "$cfg" | sed -n "s/^$1 = \"\(.*\)\"\$/\1/p" | head -n 1; }
 if [ "$url" = - ] && [ -n "$(cfgval url)" ]; then
   url="$(cfgval url)"; m="$(cfgval request)"; m="${m:-GET}"; out="$(cfgval output)"
+elif [ -n "$(cfgval url)" ]; then
+  # The URL in the config, the rest as arguments (Netlify: a build hook URL is a secret, never an argument).
+  url="$(cfgval url)"
 fi
 # answer <body+status>: as -w '\n%{http_code}' prints it, or split for an output file.
 answer() {

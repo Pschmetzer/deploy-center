@@ -36,6 +36,7 @@ enum ShortcutCatalog {
                 .init(keys: "↑ / ↓", title: L("Move between the rows of the list", "Zwischen den Zeilen der Liste wechseln")),
                 .init(keys: L("Space", "Leertaste"), title: L("Tick or untick the highlighted row", "Hervorgehobene Zeile an- oder abhaken")),
                 .init(keys: "↩", title: L("Details of the highlighted row", "Details der hervorgehobenen Zeile")),
+                .init(keys: "⎋", title: L("Clear the search and filters (in the list)", "Suche und Filter leeren (in der Liste)")),
                 .init(keys: "⌥↓ / ⌥↑", title: L("Jump to the next / previous failed row", "Zur nächsten / vorigen fehlgeschlagenen Zeile springen")),
                 .init(keys: "⇧⌥↓ / ⇧⌥↑", title: L("Jump to the next / previous row that waits to go live", "Zur nächsten / vorigen Zeile springen, die auf den Livegang wartet")),
                 .init(keys: "⌘L", title: L("Build log of the highlighted row", "Build-Log der hervorgehobenen Zeile")),
