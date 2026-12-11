@@ -50,7 +50,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde, **
 30. Checkliste vor dem Bestätigen: Punkte aus `checklists.json` als Häkchen im Bestätigungsblatt, ohne dass ein Haken den Deploy sperrt. Status: App.
 31. Einstellungen sichern und zurückspielen im Einstellungsfenster (ruft `backup`/`restore` auf). Status: App.
 32. Onboarding-Assistent für einen neuen Anbieter: Schlüssel, Prüfung (`creds`), erstes Projekt, erste Trockenübung. Beleg: `FirstStart` führt nur durch Vercel und Render. Status: App.
-33. Statusseite als eine HTML-Datei (aus `list`, `history`, `health`): `integrations/statuspage` existiert, aber ohne Journal-Verlauf der letzten 30 Tage. Status: offen.
+33. Statusseite als eine HTML-Datei (aus `list`, `history`, `health`): `integrations/statuspage` existiert, aber ohne Journal-Verlauf der letzten 30 Tage. Status: PR (30-Tage-Balken je Projekt, `historyDays`).
 34. Spickzettel-Fenster der Tastenkürzel (⌘/). Status: App.
 
 ## Zusammenspiel mit Claude Code
