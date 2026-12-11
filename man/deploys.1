@@ -17,7 +17,7 @@ No key is ever printed.
 .fi
 .SH COMMANDS
 .nf
-  deploys doctor [\-\-text [\-\-strict]]        check tools and access (JSON; \-\-text: one line each, with the fix; \-\-strict: exit 1 on a FIX)
+  deploys doctor [\-\-text [\-\-strict]]        check tools and access (JSON; \-\-text: one line each, with the fix, and the settings files as lint does; \-\-strict: exit 1 on a FIX)
   deploys changed [\-\-min\-age 1d] [\-\-sort age|commits|name] [\-\-json]                  what has commits on GitHub that are not live
   deploys deploy\-changed [\-\-yes]            deploy all of those (shows the list without \-\-yes; \-\-dry\-run says so too)
     [\-\-only <p>]... [\-\-exclude <p>]... [\-\-platform <p>] [\-\-max <n>]   narrow what it looks at
@@ -26,7 +26,7 @@ No key is ever printed.
     [\-\-skip\-failed]                         leave out what failed at the commit that would go out (a newer commit still goes)
     [\-\-between 03:00\-05:00]                 \-\-yes starts nothing outside these local times (a late launchd run after sleep)
   deploys plan [\-\-when\-green] [\-\-skip\-failed] [\-\-since 1d] [\-\-json]      what deploy\-changed \-\-yes would start, and an estimate of its cost
-  deploys schedule daily [HH:MM] [\-\-weekdays] [\-\-when\-green] [\-\-skip\-failed] [\-\-between 03:00\-05:00] [\-\-by\-rules] [\-\-strict] [\-\-only <p>] [\-\-exclude <p>] [\-\-platform <p>] [\-\-max <n>] | off | status [\-\-json] | skip\-next [\-\-days N] | skip\-clear
+  deploys schedule daily [HH:MM] [\-\-weekdays] [\-\-when\-green] [\-\-skip\-failed] [\-\-between 03:00\-05:00] [\-\-by\-rules] [\-\-strict] [\-\-only <p>] [\-\-exclude <p>] [\-\-platform <p>] [\-\-max <n>] | off | status [\-\-json] | skip\-next [\-\-days N] | skip <date>… | skip\-clear
                                             deploy\-changed \-\-yes once a day (launchd; else the cron line)
   deploys agenda [\-\-days 7] [\-\-json]        everything planned for the next days, marked where the deploy window would refuse it
   deploys deploy\-at <p> <18:00> [\-\-yes]    one deploy later, agreed to now for the commit seen now (list, cancel <p>)
@@ -40,7 +40,7 @@ No key is ever printed.
   deploys journal verify [\-\-json]           check the chain of the journal (each line holds the hash of the one before)
   deploys journal export [\-\-since D] [\-\-project <p>]   the journal as CSV
   deploys journal report [\-\-month YYYY\-MM]  the month as Markdown: results and projects
-  deploys journal backup [\-\-keep 30]        a checked copy in config/backups; a broken chain is said (exit 1)
+  deploys journal backup [\-\-keep 30] | restore <file|latest> [\-\-yes]   a checked copy in config/backups (a broken chain: exit 1); back in place
   deploys metrics [\-\-out <file>]            waiting commits, their age, failures: Prometheus text (a textfile for Grafana)
   deploys status [\-\-watch] [\-\-no\-github]    what is building or failed (\-\-no\-github: no GitHub calls)
   deploys watch <p> [<id>] [\-\-preview] [\-\-timeout 30m]   follow a deploy until it is live or failed
@@ -281,6 +281,12 @@ days a dependency folder (node_modules, .next …) must be untouched before depl
 .B DEPLOYS_WT_IDLE_DAYS
 days without a Claude Code transcript before deploys disk offers a worktree (default 2)
 .TP
+.B DEPLOYS_CLAUDE_SESSIONS_DIR
+where the Claude desktop app keeps its sessions; deploys disk keeps the worktrees of open ones (default ~/Library/Application Support/Claude/claude\-code\-sessions)
+.TP
+.B DEPLOYS_GIT_BLOAT_MIN_KB
+how many KB a repo's packs must exceed twice its objects before deploys disk offers to repack it (default 1048576, 1 GB)
+.TP
 .B DEPLOYS_CONTROL_STUCK_MIN
 minutes after which deploys control list calls a session stuck (default 20; a command with its own rule in deploys control limit gets that)
 .TP
@@ -346,6 +352,9 @@ any value: the Vercel token of the keychain is not put in the CLI's environment
 .TP
 .B DEPLOYS_VERCEL_ANY_SHA
 1 lets vercel deploy \-\-sha take a commit that is not on the project's branch
+.TP
+.B DEPLOYS_CHANGELOG_URL
+where the whatsnew extra reads the changelog when there is no CHANGELOG.md next to deploys (default: the one of this version's tag on GitHub)
 .TP
 .B DEPLOYS_UPDATE_BASE
 where self\-update \-\-check looks for releases (another folder or mirror)

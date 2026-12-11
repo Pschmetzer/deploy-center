@@ -523,6 +523,10 @@ fresh
 expect "deploy --dry-run: says what would start, starts nothing" "$(run "$O" "$E" deploy web --dry-run; cat "$O"; started)" $'0\nWould deploy Vercel: web. Nothing was started.\n0'
 expect "deploy --dry-run --json" "$(run "$O" "$E" deploy web --preview --dry-run --json; jq -c '[.wouldDeploy, .preview, .platform]' "$O")" $'0\n[true,true,"vercel"]'
 expect "deploy --dry-run is allowed in observer mode" "$(DEPLOYS_READONLY=1 run "$O" "$E" deploy web -n)" "0"
+# An option's value is not a flag: "-n" after --timeout is no dry run, so observer mode must refuse the deploy.
+expect "deploy --timeout -n is refused in observer mode, nothing starts" "$(DEPLOYS_READONLY=1 run "$O" "$E" deploy web --timeout -n; started)" $'1\n0'
+expect "deploy --timeout -n: a time cannot start with -" "$(run "$O" "$E" deploy web --wait --timeout -n; grep -c 'takes a time like 30m, not' "$E"; started)" $'1\n1\n0'
+expect "deploy --sha -n is refused in observer mode" "$(DEPLOYS_READONLY=1 run "$O" "$E" deploy web --sha -n; started)" $'1\n0'
 fresh
 expect "rollback <project>: the provider rolls it back" "$(run "$O" "$E" rollback web; rolled)" $'0\n1'
 expect "rollback with no project is a usage line (exit 2: a wrong call)" "$(run "$O" "$E" rollback; grep -c 'Usage: deploys rollback' "$E")" $'2\n1'

@@ -11,7 +11,7 @@
 # No key is ever printed.
 #
 # Commands:
-#   deploys doctor [--text [--strict]]        check tools and access (JSON; --text: one line each, with the fix; --strict: exit 1 on a FIX)
+#   deploys doctor [--text [--strict]]        check tools and access (JSON; --text: one line each, with the fix, and the settings files as lint does; --strict: exit 1 on a FIX)
 #   deploys changed [--min-age 1d] [--sort age|commits|name] [--json]                  what has commits on GitHub that are not live
 #   deploys deploy-changed [--yes]            deploy all of those (shows the list without --yes; --dry-run says so too)
 #     [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>]   narrow what it looks at
@@ -20,7 +20,7 @@
 #     [--skip-failed]                         leave out what failed at the commit that would go out (a newer commit still goes)
 #     [--between 03:00-05:00]                 --yes starts nothing outside these local times (a late launchd run after sleep)
 #   deploys plan [--when-green] [--skip-failed] [--since 1d] [--json]      what deploy-changed --yes would start, and an estimate of its cost
-#   deploys schedule daily [HH:MM] [--weekdays] [--when-green] [--skip-failed] [--between 03:00-05:00] [--by-rules] [--strict] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] | off | status [--json] | skip-next [--days N] | skip-clear
+#   deploys schedule daily [HH:MM] [--weekdays] [--when-green] [--skip-failed] [--between 03:00-05:00] [--by-rules] [--strict] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] | off | status [--json] | skip-next [--days N] | skip <date>… | skip-clear
 #                                             deploy-changed --yes once a day (launchd; else the cron line)
 #   deploys agenda [--days 7] [--json]        everything planned for the next days, marked where the deploy window would refuse it
 #   deploys deploy-at <p> <18:00> [--yes]    one deploy later, agreed to now for the commit seen now (list, cancel <p>)
@@ -34,7 +34,7 @@
 #   deploys journal verify [--json]           check the chain of the journal (each line holds the hash of the one before)
 #   deploys journal export [--since D] [--project <p>]   the journal as CSV
 #   deploys journal report [--month YYYY-MM]  the month as Markdown: results and projects
-#   deploys journal backup [--keep 30]        a checked copy in config/backups; a broken chain is said (exit 1)
+#   deploys journal backup [--keep 30] | restore <file|latest> [--yes]   a checked copy in config/backups (a broken chain: exit 1); back in place
 #   deploys metrics [--out <file>]            waiting commits, their age, failures: Prometheus text (a textfile for Grafana)
 #   deploys status [--watch] [--no-github]    what is building or failed (--no-github: no GitHub calls)
 #   deploys watch <p> [<id>] [--preview] [--timeout 30m]   follow a deploy until it is live or failed
@@ -474,6 +474,30 @@ script_dir() {
   while [ -L "$f" ]; do d="$(cd -P "$(dirname "$f")" && pwd)"; f="$(readlink "$f")"; case "$f" in /*) ;; *) f="$d/$f";; esac; done
   cd -P "$(dirname "$f")" && pwd
 }
+# install_hint <tool>: the command that installs it here (Homebrew on macOS, the package manager on Linux), for doctor.
+install_hint() {
+  local pm="" sudo=""
+  [ "$(id -u 2>/dev/null)" = 0 ] || sudo="sudo "
+  if [ "$(uname 2>/dev/null)" = Darwin ]; then pm=brew
+  else
+    for pm in apt-get dnf pacman apk zypper brew ""; do [ -z "$pm" ] || ! type -P "$pm" >/dev/null 2>&1 || break; done
+  fi
+  case "$pm:$1" in
+    brew:*) echo "brew install $1" ;;
+    apt-get:gh) echo "${sudo}apt-get install -y gh   (older Debian/Ubuntu: https://github.com/cli/cli/blob/trunk/docs/install_linux.md)" ;;
+    apt-get:*) echo "${sudo}apt-get install -y $1" ;;
+    dnf:*) echo "${sudo}dnf install -y $1" ;;
+    pacman:gh) echo "${sudo}pacman -S github-cli" ;;
+    pacman:*) echo "${sudo}pacman -S $1" ;;
+    apk:gh) echo "${sudo}apk add github-cli" ;;
+    apk:*) echo "${sudo}apk add $1" ;;
+    zypper:*) echo "${sudo}zypper install $1" ;;
+    *:gh) echo "https://github.com/cli/cli#installation" ;;
+    *:jq) echo "https://jqlang.org/download/" ;;
+    *) echo "install $1 with your package manager" ;;
+  esac
+}
+
 # This script's own folder, worked out once.
 SELF_DIR="$(script_dir "${BASH_SOURCE[0]}")"
 deploys_dir() { printf '%s\n' "$SELF_DIR"; }
@@ -501,7 +525,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh"; fi
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscheck schedule morning autoship disk diskworktrees; do
+for _l in risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscheck schedule morning autoship disk diskworktrees diskhistory diskdupes; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -2901,7 +2925,8 @@ args_has() {  # args_has "<flag> <flag>…" <args…>
   local want=" $1 " a skip=""; shift
   for a in "$@"; do
     if [ -n "$skip" ]; then skip=""; continue; fi
-    case "$a" in --question|--force|--path|--expect|--note|--reason) skip=1; continue ;; esac
+    # The value of an option is not a flag: `deploy web --timeout -n` waits "-n", it is no dry run.
+    case "$a" in --question|--force|--path|--expect|--note|--reason|--timeout|--sha) skip=1; continue ;; esac
     case "$want" in *" $a "*) return 0 ;; esac
   done
   return 1
@@ -3088,7 +3113,9 @@ case "${1:-} ${2:-}" in
     while [ $# -gt 0 ]; do
       case "$1" in
         --preview) pv=1;; --wait) wait_=1;; --dry-run|-n) dry=1;;
-        --timeout) [ $# -ge 2 ] || die "--timeout takes a time like 30m: deploys deploy <project> --wait --timeout 30m"; wto="$2"; shift ;;
+        --timeout) [ $# -ge 2 ] || die "--timeout takes a time like 30m: deploys deploy <project> --wait --timeout 30m"
+          case "$2" in -*) die "--timeout takes a time like 30m, not \"$2\": deploys deploy <project> --wait --timeout 30m";; esac
+          wto="$2"; shift ;;
         --sha) [ -n "${2:-}" ] || die "Usage: deploys deploy <project> --sha <commit>"; sha="$2"; shift
           case "$sha" in *[!0-9a-fA-F]*|"") die "--sha takes a commit id (7 to 40 hex digits), not \"$sha\"";; esac
           [ "${#sha}" -ge 7 ] && [ "${#sha}" -le 40 ] || die "--sha takes a commit id (7 to 40 hex digits), not \"$sha\"";;
@@ -3128,11 +3155,11 @@ case "${1:-} ${2:-}" in
       [ -z "$pv" ] || need_cap "$plat" preview "deploy a preview ($p)"
       # --dry-run: what would start, nothing is started (an observer is not stopped by it either).
       if [ -n "$dry" ]; then
-        dj="$(jq -nc --arg p "$plat" --arg n "${p#*:}" --arg s "$sha" --argjson pv "$([ -n "$pv" ] && echo true || echo false)" \
-          '{platform:$p, name:$n, wouldDeploy:true, preview:$pv, sha:(if $s == "" then null else $s end)}')"
+        dj="$(jq -nc --arg p "$plat" --arg n "${p#*:}" --arg s "$sha" --argjson pv "$([ -n "$pv" ] && echo true || echo false)" --argjson cl "$({ [ -z "$pv" ] && declare -F checklist_points >/dev/null && checklist_points "${p#*:}"; } || echo '[]')" \
+          '{platform:$p, name:$n, wouldDeploy:true, preview:$pv, sha:(if $s == "" then null else $s end), checklist:$cl}')"
         if [ "$json" = 1 ]; then
           if [ "$count" -gt 1 ]; then GROUP_STARTS="$(echo "$dj" | jq -c --argjson a "$GROUP_STARTS" '$a + [.]')"; else echo "$dj"; fi
-        else echo "Would deploy $label: ${p#*:}${pv:+ (preview)}${sha:+ at ${sha:0:7}}. Nothing was started."; fi
+        else echo "Would deploy $label: ${p#*:}${pv:+ (preview)}${sha:+ at ${sha:0:7}}. Nothing was started."; [ -n "$pv" ] || ! declare -F checklist_lines >/dev/null || checklist_lines "${p#*:}"; fi
         continue
       fi
       hook_run pre-deploy "$plat" "${p#*:}" "$sha" || { echo "A pre-deploy hook refused ${p#*:}: nothing was started." >&2; group_stop "$p" "$count"; }
@@ -3262,7 +3289,7 @@ case "${1:-} ${2:-}" in
             + ($l | group_by([.name, .platform]) | sort_by(-length) | map("| \(.[0].name | gsub("[|\n]"; " ")) | \(.[0].platform | gsub("[|\n]"; " ")) | \(length) |") | join("\n")) end' "$jf"
       exit 0 ;;
     verify) ;;
-    backup) declare -F journal_backup_main >/dev/null || die "journal backup needs lib/insights.sh next to deploys."; journal_backup_main "${@:3}"; exit $? ;;
+    backup|restore) declare -F journal_backup_main >/dev/null || die "journal $2 needs lib/insights.sh next to deploys."; "journal_${2}_main" "${@:3}"; exit $? ;;
     *) die "Usage: deploys journal verify [--json] | export [--since D] [--project p] | report [--month YYYY-MM] | backup [--keep 30]" ;;
     esac
     [ -s "$jf" ] || { if [ "$json" = 1 ]; then echo '{"lines":0,"linked":0,"unlinked":0,"broken":[]}'; else echo "No journal yet."; fi; exit 0; }
@@ -3485,7 +3512,8 @@ case "${1:-} ${2:-}" in
       o="$("${p}_doctor" 2>/dev/null | tr -d '\n')" || o=""
       case "$o" in '{'*'}') ;; *) continue ;; esac
       # A provider whose answer is not valid JSON must not make the whole doctor unreadable.
-      printf '%s' "$o" | jq -e . >/dev/null 2>&1 || o="{\"provider\":\"$p\",\"error\":\"doctor answered something that is not JSON\"}"
+      # (Only checked with jq: without it every answer would look broken, and the missing jq is the news.)
+      [ "$(has jq)" = false ] || printf '%s' "$o" | jq -e . >/dev/null 2>&1 || o="{\"provider\":\"$p\",\"error\":\"doctor answered something that is not JSON\"}"
       pn="$pn,\"$p\":$o"
       # Objects with plain keys (provider, key, tokenOk, error: Netlify, Coolify and others) also go
       # under the provider's name at the top: side by side, the last one would win. Vercel, Render
@@ -3500,7 +3528,8 @@ case "${1:-} ${2:-}" in
     case "$grl" in '{'*'}') ;; *) grl=null ;; esac
     gllogin=false; gitlab_logged_in && gllogin=true
     # The versions that matter (jq 1.6+ for the date functions).
-    jqv="$(jq --version 2>/dev/null | sed 's/^jq-//' | tr -d '"\\')"
+    # (|| jqv="": without jq the pipe fails, and under pipefail that ended doctor silently, exit 127.)
+    jqv="$(jq --version 2>/dev/null | sed 's/^jq-//' | tr -d '"\\')" || jqv=""
     ro=false; [ -z "$(readonly_from)" ] || ro=true
     cfgw=false; { mkdir -p "$CONFIG_DIR" 2>/dev/null && [ -w "$CONFIG_DIR" ]; } && cfgw=true
     # jobsMissing: "autofix:gh" = the autofix job's PATH no longer finds gh; deploys <job> schedule on renews it.
@@ -3511,15 +3540,24 @@ case "${1:-} ${2:-}" in
     dtext=""; dstrict=""; dfix=""
     for a in "${@:2}"; do case "$a" in --text) dtext=1;; --strict) dstrict=1; dtext=1;; --fix) dfix=1;; *) die "Unknown option $a. Usage: deploys doctor [--text [--strict]] [--fix]";; esac; done
     if [ -n "$dfix" ]; then
-      [ "$(has jq)" = true ] || die "doctor --fix needs jq to read its own answer: brew install jq"
+      [ "$(has jq)" = true ] || die "doctor --fix needs jq to read its own answer: $(install_hint jq)"
       declare -F fixes_main >/dev/null || die "lib/fixes.sh is not next to deploys."
       fixes_main "$dj"
-    elif [ -n "$dtext" ] && [ "$(has jq)" = true ]; then
-      dout="$(printf '%s' "$dj" | jq -r '
+    elif [ -n "$dtext" ] && [ "$(has jq)" = false ]; then
+      # No jq: nothing to render the JSON with, and most commands need it. Say that first, in plain lines.
+      dout="FIX  jq   -> $(install_hint jq)"
+      for t in curl perl gh git; do
+        if [ "$(has "$t")" = true ]; then dout="$dout"$'\n'"ok   $t"; else dout="$dout"$'\n'"FIX  $t   -> $(install_hint "$t")"; fi
+      done
+      dout="$dout"$'\n'"     bash ${BASH_VERSION%%(*}"$'\n'"     (install jq, then run deploys doctor --text again for the full check)"
+      printf '%s\n' "$dout"
+      [ -z "$dstrict" ] || exit 1
+    elif [ -n "$dtext" ]; then
+      dout="$(printf '%s' "$dj" | jq -r --arg hjq "$(install_hint jq)" --arg hgh "$(install_hint gh)" --arg hperl "$(install_hint perl)" --arg hcurl "$(install_hint curl)" '
         def m($b; $t; $fix): (if $b then "ok   " else "FIX  " end) + $t + (if $b then "" else "   -> " + $fix end);
-        m(.jq; "jq"; "brew install jq"), m(.githubCli; "gh (GitHub CLI)"; "brew install gh"),
-        m(.githubLoggedIn; "gh is logged in"; "gh auth login"), m(.perl; "perl"; "install perl (masking and time limits need it)"),
-        m(.curl; "curl"; "install curl"),
+        m(.jq; "jq"; $hjq), m(.githubCli; "gh (GitHub CLI)"; $hgh),
+        m(.githubLoggedIn; "gh is logged in"; "gh auth login"), m(.perl; "perl"; $hperl + "   (masking and time limits need it)"),
+        m(.curl; "curl"; $hcurl),
         m(.configWritable; "the settings folder is writable"; "chmod u+w the folder in DEPLOYS_CONFIG (default ~/.config/deploys)"),
         "     bash \(.bashVersion), jq \(.jqVersion)",
         (if .readonly then "NOTE observer mode is on: deploys readonly off" else empty end),
@@ -3534,7 +3572,7 @@ case "${1:-} ${2:-}" in
       dout="$dout"$'\n'"$(dtool openssl "certs"; dtool git "hooks"; dtool column "tables (plain padding is used instead)"
         if [ "$(uname)" = Darwin ]; then dtool security "the keychain (keys fall back to the environment)"; dtool launchctl "schedule, guard, autofix jobs"
         else dtool secret-tool "the keychain (keys fall back to the environment)"; fi
-        dtool claude "scan, autofix"; dtool shasum "journal verify" )"
+        dtool claude "scan, autofix"; dtool shasum "journal verify"; if declare -F lint_doctor_lines >/dev/null; then lint_doctor_lines; fi )"
       printf '%s\n' "$dout"
       # --strict: a FIX line is a failed check (a gate for install tests and CI).
       if [ -n "$dstrict" ] && printf '%s\n' "$dout" | grep -q '^FIX'; then exit 1; fi

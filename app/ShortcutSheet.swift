@@ -30,6 +30,7 @@ enum ShortcutCatalog {
                 .init(keys: "⌘↩", title: L("Deploy the ticked projects (asks first)", "Angehakte Projekte deployen (fragt vorher)")),
                 .init(keys: "⌘Y", title: L("Deploy history", "Deploy-Verlauf")),
                 .init(keys: "⌥⌘F", title: L("Show failed only", "Nur Fehlgeschlagene zeigen")),
+                .init(keys: "⇧⌘A", title: L("Untick all projects", "Alle Haken entfernen")),
                 .init(keys: "⇧⌘C", title: L("Copy the names of the ticked projects", "Namen der angehakten Projekte kopieren")),
                 .init(keys: "⌥⌘1 – ⌥⌘4", title: L("Quick filters and platform", "Schnellfilter und Plattform")),
                 .init(keys: "⇧⌘U", title: L("Read the summary aloud", "Zusammenfassung vorlesen")),
@@ -55,6 +56,8 @@ enum ShortcutCatalog {
             ]),
             ShortcutGroup(name: L("Everywhere", "Überall"), entries: [
                 .init(keys: "⌘O", title: L("Open Deploy Center (menu bar)", "Deploy Center öffnen (Menüleiste)")),
+                .init(keys: "⌘1 – ⌘9", title: L("Show a waiting project (menu bar, menu open)", "Wartendes Projekt zeigen (Menüleiste, Menü offen)")),
+                .init(keys: "⌘R", title: L("Reload (menu bar, menu open)", "Neu laden (Menüleiste, Menü offen)")),
                 .init(keys: "⇧⌘D", title: L("Demo mode", "Demo-Modus")),
                 .init(keys: "⌘,", title: L("Settings", "Einstellungen")),
                 .init(keys: "⌘Q", title: L("Quit", "Beenden")),

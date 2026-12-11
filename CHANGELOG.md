@@ -3,27 +3,54 @@
 ## Unreleased
 
 - Main window: ⌥⌘P pins or unpins the highlighted row; a short message says which.
+- Disk space: `deploys disk dupes` and a "Duplicate files" list under "Where is the space?" find big files (500 MB and more) that are there more than once; each extra copy can go to the Trash after a question
 - Claude Code sessions window: a button shows the session's transcript file in the Finder, when it exists (it is not read)
 
+- `deploys self-update --check` names `deploys whatsnew --since <your version>` when an update is out, and `--json` has it as `whatsnew`
+- `deploys doctor --text` also checks the settings files as `deploys lint` does: a broken `window.json` is a `FIX` line (and `--strict` exits 1)
 - Claude Code sessions window: under the list, the CPU and memory of all sessions added up ("All sessions: CPU 320 % · 6.2 GB")
 
+- Free-space forecast: the header's disk pill shows a small trend arrow and its tooltip says when the disk is full at the rate of the last 7 days; the Free Disk Space window shows the free space of the last 30 days as a line; the perf agent notifies (at most once a day) when the disk is full in fewer than 7 days
+
+- Disk: "Where is the space?" opens with figures at once: the perf agent refreshes the map once a day in the background, at the lowest priority and not while the Mac is busy (red)
 - Claude Code sessions window: "Status?" asks a session for its status with one click (not while a message still waits unread)
 
+- Install: `deploys doctor` works on a machine without jq (it ended silently with exit 127) and names the install command for this system (brew, apt-get, dnf, pacman, apk, zypper) instead of always `brew install`. `deploys self-update --check` prints the command that updates the copy that runs: install.sh with the same `--prefix`, the Mac app for its own copy, Podman as well as Docker. The Homebrew formula installs the pre-push hook, so `deploys hooks install` works after `brew install`
 - Claude Code sessions window: an "Only waiting (n)" switch next to "Only stuck" shows the sessions that wait for a message; one of the two at a time
 
 - Claude Code sessions window: a small badge says where a session runs ("CLI", "VS Code", "Desktop", "SDK")
+- `deploys disk history [--json]`: the perf agent records the free disk space once an hour (90 days kept); the command shows the points, GB per day over the last 7 days and the days until the disk is full
+- Releases: `check-release.py` refuses an appcast item Sparkle cannot install (no EdDSA signature, an http or wrong-version download URL, a length of 0, no minimum macOS, a version twice) and a `build.sh` without the Sparkle public key, an https feed or `SUVerifyUpdateBeforeExtraction`; `release.sh` also reads back `checksums.txt` and fetches the CLI tarball from its public URL before it says the release is done
+- `deploys journal restore <file|latest>` puts a copy from `journal backup` back: without `--yes` it only says what would change, the copy's chain must hold, and the journal now is backed up first
 
 - Claude Code sessions window: "Name …" gives a session your own name ("Login rework"), kept on this Mac only and hidden in demo mode
 
+- Security: guards an agent cannot talk its way around. MCP `deploys_control_send` (a message another Claude Code session reads as yours) now shows you the text and asks before it sends; MCP ids, sessions and repos may not start with `-`. The Claude Code plugin's deploy question is no longer skipped by a `--dry-run` in a comment or in quotes, and observer mode (`DEPLOYS_READONLY`) no longer reads `deploys deploy web --timeout -n` as a dry run
 - Claude Code sessions window: a star keeps a session on top, right under the stuck ones; remembered while it lives
 
 - Claude Code sessions window: a bell button mutes the notifications of one session (stuck, open question) until it ends
 
+- Menu bar: while the menu is open, ⌘1 – ⌘9 show the first nine waiting projects in the window and ⌘R reloads; both listed in ⌘/
+- MCP: `deploys_rollback_preview` takes the target from `deploys rollback <p> --dry-run --json` where the host can name it (the deploy its rollback would really pick); `targetFrom` and `exact` say so, an older CLI keeps the guess from the history
 - Claude Code sessions window: the message sheet shows the last three texts already handed to that session
+- `deploys preview <project>` and `deploys deploy <project> --dry-run` list the points of your `deploys checklist` for that project (a reminder; nothing waits for them); `--json` has them as `checklist`
+- Main window: ⇧⌘A unticks all projects ("Clear the selection" in the menu); listed in ⌘/
+
+- `deploys limit '*' 20/d` caps the production starts of all projects together; a start is refused when its own limit or this one is used up (with `--force "why"` as before)
+- `deploys schedule skip 2026-12-24 2026-12-31` leaves fixed days (holidays) out of the daily deploy, not only the next runs; `--undo` takes a day back, `schedule status` and `agenda` show them
+- Security: a Netlify build hook URL (anyone with it can start a build) no longer shows in the process list: `deploys netlify deploy` hands it to curl on stdin, and the stored hooks reach `jq` from a file instead of an argument. A Cloudflare token from the environment with a quote or line break is refused like the other keys, and a deploy hook's curl errors go to a private temp file
+- `deploys oncall swap <date> <name>` puts someone else on call for one day without rewriting the rota (`--undo` takes it back); `oncall`, `oncall list`, the digest and `failing` name the swap on its day
+- `deploys settings backup`: several backups in one second no longer reuse the number of one already removed, so the newest backup is never taken for an older one and removed by `--keep`
+- Shortcuts on the Mac: "Show the build log" opens the newest build log of a project in the app (or says why there is none); it starts nothing
+- `deploys failing` names the owner of each failing project (`deploys owners`) and who is on call today (`deploys oncall`); `--json` has `owner` and `onCall`
+
+- `deploys handover` names the projects held back now: locked (`deploys lock`), snoozed (`deploys snooze`, with its end) and closed by their own `deploys limit`; `--json` has them as `held`
 
 - Main window: Esc in the list clears the search and "Changed only" when one of them is set; listed in ⌘/
 
 - Main window: "Copy the list as Markdown" in the More menu copies the rows shown with name, platform and key figure (masked in demo mode)
+- Claude Code sessions: a stuck session is announced once per reason again; the growing minutes in the reason ("runs for 25 min") made the same hang a new notification every minute
+- `deploys whatsnew [<version>] [--since <version>]` shows the changelog section of the installed version (or every one since an older version) in the terminal; release packages now hold CHANGELOG.md, so it reads it without asking GitHub
 
 - Menu: when exactly one Claude Code session hangs, the menu line names its folder ("Claude Code: 3 live, shop hangs")
 
@@ -32,10 +59,15 @@
 - Claude Code sessions window: the reasons why a session counts as stuck are shown in German too (in the row, the notification and the copied report)
 
 - Claude Code sessions window: each session shows its CPU and memory with what runs under it ("CPU 140 % · 2.1 GB"), orange from 200 % CPU or 4 GB
+- `deploys changelog <project>` shows what waits to deploy as a changelog grouped by kind (breaking changes, features, fixes, performance, docs, maintenance, other) from the commit titles; dependency bots apart, `--authors`, `--format text`, `--json`
+
+- `deploys calendar [--days 30] [--out <file>]` writes the closed times of the deploy window and the planned runs of `deploys agenda` as an .ics calendar, to subscribe to or import; `--freezes-only` for the closed times alone
 
 - Claude Code sessions window: the running Bash call shows its stuck limit (" · limit 20 min") and turns orange from three quarters of it
 
 - Claude Code sessions window: "Handed over" shows what Deploy Center handed a session (the last 20, newest first, masked); read only
+- Claude Code: `/deploy-center:deploys-ship` lists the open points of `deploys checklist <project>` before it asks to deploy; they do not stop the deploy, the yes is the answer
+
 - Main window: each saved search shows how many rows it would show now ("is:failed host:render (3)")
 
 - Claude Code sessions window: a button copies the running Bash command, with secrets masked
@@ -62,6 +94,8 @@
 - Claude Code sessions window: a session with an open permission question says so ("Waits 3 min for your answer in its terminal"). Only shown: it is answered in the session's terminal, never by Deploy Center
 - `deploys checklist [<project>]`: your own points to look at before deploying a project (`checklist add <project|*> "text"`, `remove`), a reminder that holds nothing back; `--json` for the app and the Ship skill
 - `deploys lint` checks the settings files of the config folder (window, budget, slo, checklists, limits and the rest) for syntax and the fields each expects, with the rule and the problem; exit 1 on a problem
+- `deploys disk free` also removes Deploy Center's own leftovers: `deploys-prs.*` temp folders of stopped runs (older than 6 hours), Node compile cache entries unused for a day, and scan copies of repositories not fetched for 14 days (cloned again when needed). `deploys prs` now sweeps its stale temp folders itself.
+
 - Mac widgets: a new "Mac load" widget shows the load guard's level, free memory and disk, how warm the Mac runs, the heavy checks and whether the load brake is paused (until when); it only shows, a tap opens the app
 - `deploys rollback <project> --dry-run` says which deploy a rollback would go back to (its id, commit, age and whether it was live) and what is live now, and rolls nothing back; it is allowed in observer mode, `--json` for scripts. Vercel and Render name the exact deploy their rollback picks; other hosts show the last deploys
 - Main window: ⇧⌘C copies the names of the ticked projects, one per line (masked in demo mode); listed in ⌘/

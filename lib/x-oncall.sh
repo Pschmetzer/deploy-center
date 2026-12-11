@@ -6,11 +6,13 @@
 #   deploys oncall list [--json]                      today's entry and the ones to come
 #   deploys oncall set <name> [--from YYYY-MM-DD]     on call from that day (today when left out) until the next entry
 #   deploys oncall rota <a,b,c> [--from YYYY-MM-DD] [--weeks 8]   one week each, in turn
+#   deploys oncall swap <YYYY-MM-DD> <name> | swap <YYYY-MM-DD> --undo   one day with someone else; the rota stays
 #   deploys oncall clear
 #
-# oncall.json: {"oncall": [{"from": "2026-12-07", "name": "team-web"}, ...]}. Dates are local (now_parts). Nothing is
+# oncall.json: {"oncall": [{"from": "2026-12-07", "name": "team-web"}, ...], "swaps": {"2026-12-24": "sam"}}. A swap wins for
+# its one day (IDEEN-21-cli-b #3), everywhere the name is asked (now, list, digest, failing). Dates are local (now_parts). Nothing is
 # deployed. Sourced by deploys; uses CONFIG_DIR, now_parts, atomic_write, die, die_usage, json.
-# x-command: oncall | who is on call from which day (a rota by week too); the digest names it | deploys oncall [now|list] [--json] | set <name> [--from <date>] | rota <a,b,c> [--weeks 8] | clear
+# x-command: oncall | who is on call from which day (a rota by week too); the digest names it | deploys oncall [now|list] [--json] | set <name> [--from <date>] | rota <a,b,c> [--weeks 8] | swap <date> <name> | clear
 
 oncall_file() { echo "$CONFIG_DIR/oncall.json"; }
 oncall_load() { jq -c '[(.oncall // [])[] | select((.from | type) == "string" and (.from | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")) and (.name | type) == "string")] | sort_by(.from)' "$(oncall_file)" 2>/dev/null || echo '[]'; }
@@ -18,11 +20,18 @@ oncall_today() { local n; n="$(now_parts)"; echo "${n##* }"; }
 oncall_date_ok() { jq -en --arg d "$1" '$d | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") and ((((. + "T12:00:00Z") | fromdateiso8601?) // 0 | strftime("%Y-%m-%d")) == $d)' >/dev/null 2>&1; }  # a date that round-trips (no 02-30)
 oncall_name_ok() { [ -n "$1" ] && [ "${#1}" -le 60 ] && [[ "$1" =~ ^[^[:cntrl:],]+$ ]]; }
 
-# oncall_now_name: today's name, or nothing (the digest calls it).
-oncall_now_name() { oncall_load | jq -r --arg t "$(oncall_today)" '[.[] | select(.from <= $t)] | last | .name // empty'; }
+# oncall_swaps: {"YYYY-MM-DD": name} of single days with someone else ({} without).
+oncall_swaps() { jq -c '(.swaps // {}) | if type == "object" then with_entries(select((.key | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")) and (.value | type) == "string")) else {} end' "$(oncall_file)" 2>/dev/null || echo '{}'; }
 
-oncall_write() {  # stdin: the new list
-  jq -c '{oncall: (sort_by(.from) | group_by(.from) | map(last))}' | atomic_write "$(oncall_file)" || die "Could not write $(oncall_file)"
+# oncall_now_name: today's name (a swap for today first), or nothing (the digest and failing call it).
+oncall_now_name() {
+  local t; t="$(oncall_today)"
+  oncall_load | jq -r --arg t "$t" --argjson s "$(oncall_swaps)" '$s[$t] // ([.[] | select(.from <= $t)] | last | .name) // empty'
+}
+
+oncall_write() {  # stdin: the new list; [swaps JSON] (default: the swaps kept as they are)
+  jq -c --argjson s "${1:-$(oncall_swaps)}" '{oncall: (sort_by(.from) | group_by(.from) | map(last))} + (if $s == {} then {} else {swaps: $s} end)' \
+    | atomic_write "$(oncall_file)" || die "Could not write $(oncall_file)"
 }
 
 x_oncall_main() {
@@ -32,16 +41,18 @@ x_oncall_main() {
   case "$sub" in
     now)
       [ "$#" = 0 ] || die_usage "Usage: deploys oncall [now] [--json]"
-      l="$(oncall_load | jq -c --arg t "$t" '[.[] | select(.from <= $t)] | last')"
-      if [ "${json:-0}" = 1 ]; then jq -c --arg t "$t" '{today:$t, name:(.name // null), since:(.from // null)}' <<<"$l"
+      l="$(oncall_load | jq -c --arg t "$t" --argjson s "$(oncall_swaps)" '([.[] | select(.from <= $t)] | last) as $r
+        | if $s[$t] then {name:$s[$t], from:$t, swap:true, instead:($r.name // null)} else $r end')"
+      if [ "${json:-0}" = 1 ]; then jq -c --arg t "$t" '{today:$t, name:(.name // null), since:(.from // null), swap:(.swap // false), instead:(.instead // null)}' <<<"$l"
       elif [ "$l" = null ]; then echo "Nobody is on call (deploys oncall set <name>)."
-      else jq -r '"On call: \(.name) (since \(.from))"' <<<"$l"; fi ;;
+      else jq -r 'if .swap then "On call: \(.name) (today only\(if .instead then ", instead of \(.instead)" else "" end))" else "On call: \(.name) (since \(.from))" end' <<<"$l"; fi ;;
     list)
       [ "$#" = 0 ] || die_usage "Usage: deploys oncall list [--json]"
       l="$(oncall_load | jq -c --arg t "$t" '([.[] | select(.from <= $t)] | last // empty | . + {now:true}), (.[] | select(.from > $t) | . + {now:false})' | jq -sc .)"
+      l="$(jq -c --arg t "$t" --argjson s "$(oncall_swaps)" '. + [$s | to_entries[] | select(.key >= $t) | {from:.key, name:.value, now:(.key == $t), swap:true}] | sort_by(.from, (.swap // false))' <<<"$l")"
       if [ "${json:-0}" = 1 ]; then echo "$l"
       elif [ "$l" = "[]" ]; then echo "Nobody is on call (deploys oncall set <name>)."
-      else jq -r '.[] | "  \(.from)  \(.name)\(if .now then "   (now)" else "" end)"' <<<"$l"; fi ;;
+      else jq -r '.[] | "  \(.from)  \(.name)\(if .swap then "   (that day only)" else "" end)\(if .now then "   (now)" else "" end)"' <<<"$l"; fi ;;
     set)
       local name="${1:-}"; [ "$#" = 0 ] || shift
       while [ "$#" -gt 0 ]; do
@@ -75,7 +86,21 @@ x_oncall_main() {
         ($names | split(",")) as $n | (($s + "T12:00:00Z") | fromdateiso8601) as $e
         | [.[] | select(.from < $s)] + [range(0; $w) | {from:(($e + . * 7 * 86400) | strftime("%Y-%m-%d")), name:$n[. % ($n | length)]}]' | oncall_write
       echo "Rota of $weeks week(s) from $start: $(printf '%s' "$names" | sed 's/,/, /g'), one week each. See it: deploys oncall list" ;;
+    swap)
+      local day="${1:-}" who="${2:-}"
+      [ "$#" = 2 ] || die_usage "Usage: deploys oncall swap <YYYY-MM-DD> <name> | swap <YYYY-MM-DD> --undo"
+      oncall_date_ok "$day" || die_usage "swap takes a date like 2026-12-24"
+      if [ "$who" = --undo ]; then
+        oncall_swaps | jq -e --arg d "$day" 'has($d)' >/dev/null || die "No swap on $day (deploys oncall list)"
+        oncall_load | oncall_write "$(oncall_swaps | jq -c --arg d "$day" 'del(.[$d])')"
+        echo "$day is back to the rota."; return 0
+      fi
+      oncall_name_ok "$who" || die_usage "Usage: deploys oncall swap <YYYY-MM-DD> <name> (a name of 60 characters at most, no comma)"
+      [[ ! "$day" < "$t" ]] || die "$day is over; a swap is for today or a day to come"
+      # past swaps are dropped when a new one is written: the file stays short
+      oncall_load | oncall_write "$(oncall_swaps | jq -c --arg d "$day" --arg n "$who" --arg t "$t" 'with_entries(select(.key >= $t)) + {($d): $n}')"
+      echo "On call on $day: $who (that day only; deploys oncall swap $day --undo)" ;;
     clear) rm -f "$(oncall_file)"; echo "Nobody is on call any more." ;;
-    *) die_usage "Usage: deploys oncall [now|list] [--json] | set <name> [--from YYYY-MM-DD] | rota <a,b,c> [--from YYYY-MM-DD] [--weeks 8] | clear" ;;
+    *) die_usage "Usage: deploys oncall [now|list] [--json] | set <name> [--from YYYY-MM-DD] | rota <a,b,c> [--from YYYY-MM-DD] [--weeks 8] | swap <YYYY-MM-DD> <name> | clear" ;;
   esac
 }
