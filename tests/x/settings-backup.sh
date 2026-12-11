@@ -1,0 +1,29 @@
+#!/bin/bash
+# deploys settings backup / backups (lib/x-settings.sh): dated exports in a folder, the oldest go.
+. "$(dirname "$0")/lib.sh"
+mkdir -p "$tmp/lc"; printf '#!/bin/bash\nexit 0\n' > "$tmp/lc/launchctl"; chmod +x "$tmp/lc/launchctl"; export PATH="$tmp/lc:$PATH"
+echo '{"budget":25}' > "$DEPLOYS_CONFIG/budget.json"
+echo '{"token":"ghp_abcdefgh12345678"}' > "$DEPLOYS_CONFIG/prices.json"
+has "a first backup" "$(cli settings backup 2>/dev/null)" "Backed up 2 file(s)"
+dir="$DEPLOYS_CONFIG/backups"
+expect "one file" "$(ls "$dir" | grep -c '^settings-')" "1"
+expect "the folder is 0700" "$(stat -c %a "$dir" 2>/dev/null || stat -f %Lp "$dir")" "700"
+expect "the file is 0600" "$(stat -c %a "$dir"/settings-* 2>/dev/null || stat -f %Lp "$dir"/settings-*)" "600"
+case "$(cat "$dir"/settings-*)" in *ghp_*) fail "no key in a backup" "found" ;; *) ok "no key in a backup" ;; esac
+has "nothing changed: nothing written" "$(cli settings backup 2>/dev/null)" "Nothing changed"
+expect "still one file" "$(ls "$dir" | grep -c '^settings-')" "1"
+for v in 1 2 3; do echo "{\"budget\":$v}" > "$DEPLOYS_CONFIG/budget.json"; cli settings backup --keep 2 >/dev/null 2>&1; done
+expect "--keep 2 keeps two" "$(ls "$dir" | grep -c '^settings-')" "2"
+expect "the newest holds the last change" "$(jq -c '.files["budget.json"]' "$dir/$(ls "$dir" | sort -r | head -n 1)")" '{"budget":3}'
+has "backups lists them" "$(cli settings backups)" "file(s)"
+expect "backups --json, newest first" "$(cli settings backups --json | jq -c '[.[0].files, length]')" '[["budget.json","providers.json"],2]'
+# back from a backup: settings import
+echo '{"budget":99}' > "$DEPLOYS_CONFIG/budget.json"
+cli settings import "$dir/$(ls "$dir" | sort -r | head -n 1)" --yes >/dev/null
+expect "import of a backup" "$(jq -c . "$DEPLOYS_CONFIG/budget.json")" '{"budget":3}'
+cli settings backup --dir "$tmp/elsewhere" >/dev/null 2>&1
+expect "--dir" "$(ls "$tmp/elsewhere" | grep -c '^settings-')" "1"
+has "the schedule" "$(cli settings backup schedule on 02:15 2>&1)" "every day at 02:15"
+cli settings backup --keep 0 >/dev/null 2>&1; expect "--keep 0: exit 2" "$?" "2"
+cli settings backup schedule on 25:00 >/dev/null 2>&1; expect "a bad time: exit 2" "$?" "2"
+exit "$fails"
