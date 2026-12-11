@@ -4,6 +4,7 @@
 #   deploys disk [--refresh] [--json]          a report per category (cached for 6 hours; --refresh measures again)
 #   deploys disk free [--yes] [--json]         what can go; without --yes nothing is deleted
 #   deploys disk clear <category> [--yes]      one category left to you: docker, caches, pip, bun, trash
+#   deploys disk clear dedupe [--yes]          identical files in node_modules and worktrees become APFS clones: lib/diskdedupe.sh
 #   deploys disk map [--refresh] [--json]      where all the space goes: every folder of 0.5 GB and more, with its kind; dupes: lib/diskdupes.sh
 #   deploys disk auto-all [on|off]             the perf agent also clears old Claude things, daily (with backups)
 #   deploys disk transcript-days [<n>]         after how many days Claude Code transcripts go (default 14)
@@ -669,7 +670,7 @@ disk_main() {
   local refresh=0 a
   case "${1:-}" in
     free) shift; disk_free_main "$@"; return ;;
-    clear) shift; case " $* " in *" sim-runtimes "*|*" docker-volumes "*) disk_clear_more "$@" ;; *) disk_clear_main "$@" ;; esac; return ;;
+    clear) shift; case " $* " in *" sim-runtimes "*|*" docker-volumes "*) disk_clear_more "$@" ;; *" dedupe "*) disk_dedupe_main "$@" ;; *) disk_clear_main "$@" ;; esac; return ;;
     dupes) shift; disk_dupes_main "$@"; return ;;
     old-worktrees) local x sc=claude; for x in "${@:2}"; do case "$x" in --json) ;; --named) sc=named ;; *) die "Usage: deploys disk old-worktrees [--named] [--json]" ;; esac; done
       if [ "${json:-0}" = 1 ]; then disk_old_worktrees "$sc" | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {status:.[0], reason:.[1], path:.[2], repo:.[3]})'

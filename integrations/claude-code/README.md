@@ -142,7 +142,7 @@ and reports. When a session is about to end its turn, the message makes it go on
 
 The MCP server in `integrations/mcp/` (read-only tools `deploys_changed`, `deploys_status`,
 `deploys_plan`, `deploys_explain`, `deploys_notes`, `deploys_logs`, `deploys_doctor`, the prompt
-`ship-check`, the estimates `deploys_simulate` and `deploys_ledger`, and for sessions `deploys_control_list`,
+`ship-check`, the estimates `deploys_simulate` and `deploys_ledger`, and for sessions `deploys_control_list`, `deploys_control_log`, `deploys_control_history`,
 `deploys_control_send` and `deploys_control_abort`, which asks you to confirm; deploy and rollback only with `DEPLOYS_MCP_ALLOW_DEPLOY=1`) is not started by the
 plugin: a plugin may only point at files inside its own folder, and the server is not in it.
 The Mac app ships it ready to run (with its packages) in its bundle, so no clone and no `npm ci`
