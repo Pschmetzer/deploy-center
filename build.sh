@@ -148,6 +148,8 @@ chmod +x "$BUILD/Contents/Resources/deploys"
 cp -R providers "$BUILD/Contents/Resources/providers"
 # Team mode (lib/team.sh) and GitLab support (lib/githost.sh) are sourced by the script from next to it.
 mkdir -p "$BUILD/Contents/Resources/lib" && cp lib/*.sh "$BUILD/Contents/Resources/lib/"
+# The changelog: the app's "What's new" sheet after an update, and `deploys whatsnew` from the app's copy.
+cp CHANGELOG.md "$BUILD/Contents/Resources/CHANGELOG.md"
 [ -f app/AppIcon.icns ] && cp app/AppIcon.icns "$BUILD/Contents/Resources/AppIcon.icns"
 # The MCP server for Settings > Claude, only when its packages are installed (cd integrations/mcp && npm ci).
 # Without them the app points to the repo's copy, or says what is missing. A release

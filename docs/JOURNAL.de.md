@@ -53,4 +53,16 @@ deploys journal report --month 2026-10   # ein anderer Monat
 
 Der Bericht ist Markdown: wie viele Einträge, eine Tabelle der Ergebnisse und eine der Projekte mit ihren Eintragszahlen. Ohne Einträge steht dort „Nothing in this month.“, ohne Journal „No journal yet.“ (englisch).
 
+## Die Woche oder der Monat auf einen Blick
+
+```bash
+deploys report                 # die letzten 7 Tage
+deploys report --month         # die letzten 30 Tage
+deploys report --json          # für Skripte; --csv ist eine Zeile je Projekt
+```
+
+Der Bericht zählt Deploys und Fehler (mit Quote), die Build-Minuten (die gemessenen Sekunden der Builds, die liefen), die fünf langsamsten Builds und die Projekte, jeweils gegenüber der gleichen Spanne davor. Dazu kommt, was Auto-Deploy aus gespart hat: die Schätzung von `deploys ledger`, die GitHub und die Hosts fragt (`--no-savings` lässt sie weg).
+
+In der Mac-App ist derselbe Bericht **Darstellung → Bericht …** (⌥⌘R): eine Woche oder ein Monat, als CSV (eine Zeile je Projekt) oder PDF exportiert. Er liest das Journal dieses Macs und das Spar-Ledger, das die App schon hat; nichts wird verschickt.
+
 Siehe auch [CLI.de.md](CLI.de.md) und [TEAM.md](TEAM.md) (`deploys team journal`).

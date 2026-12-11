@@ -594,6 +594,7 @@ struct ContentView: View {
             .padding(20).frame(width: 400)
         }
         .sheet(isPresented: $showFirstStart) { FirstStartView(store: store) }
+        .whatsNewSheet()
         .onAppear { checkFirstStartOnce() }
         .onChange(of: autoOnTotal + (firstStartDone ? 0 : 1_000_000)) { _, _ in
             if FirstStart.due(done: firstStartDone, autoOn: autoOnTotal), !Demo.on { showFirstStart = true }
