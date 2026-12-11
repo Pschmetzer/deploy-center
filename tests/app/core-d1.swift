@@ -25,6 +25,7 @@ import Foundation
     expect("d1 sendAll partial", f.contains("3") && f.contains("4") && f.contains("shop (timeout)"), true)
     suite_core_d1_clean()
     suite_core_d1_disk()
+    suite_core_d1_dupes()
 }
 
 @MainActor func suite_core_d1_clean() {
@@ -55,4 +56,18 @@ import Foundation
     let r = DiskFreeResult(deleted: true, freeKB: 1048576, estimateKB: nil, freedKB: 2048, failed: 1, steps: [.init(id: "npm", kb: 1024, what: "cache", status: "failed")])
     let log = DiskRules.logText(r, at: t)
     expect("d1 log", log.contains("npm\tfailed") && log.contains("failed 1"), true)
+}
+
+@MainActor func suite_core_d1_dupes() {
+    let t = Date(timeIntervalSince1970: 1_000_000)
+    let m = ["/a/x": t, "/b/long/x": t.addingTimeInterval(100), "/c/x": t.addingTimeInterval(50)]
+    let ps = ["/a/x", "/b/long/x", "/c/x"]
+    expect("d1 dupes keep newest", DupeRules.toTrash(ps, rule: .newest, mtimes: m).sorted(), ["/a/x", "/c/x"])
+    expect("d1 dupes keep oldest", DupeRules.toTrash(ps, rule: .oldest, mtimes: m).sorted(), ["/b/long/x", "/c/x"])
+    expect("d1 dupes keep shortest", DupeRules.toTrash(ps, rule: .shortestPath, mtimes: m).sorted(), ["/b/long/x", "/c/x"])
+    expect("d1 dupes single", DupeRules.toTrash(["/a"], rule: .newest, mtimes: [:]), [])
+    let g = (try? JSONDecoder().decode(DiskDupes.self, from: Data(#"{"minMB":500,"groups":[{"hash":"h","kb":10,"paths":["/a/x","/b/y","/b/z"]}]}"#.utf8)))?.groups ?? []
+    expect("d1 dupes exclude folder", DupeRules.apply(excluded: ["/b"], to: g).count, 0)
+    expect("d1 dupes exclude one", DupeRules.apply(excluded: ["/a"], to: g).first?.paths ?? [], ["/b/y", "/b/z"])
+    expect("d1 dupes clones", DupeRules.distinctCopies(["a", "b", "c"], cloneIDs: ["a": 1, "b": 1, "c": 2]), 2)
 }
