@@ -644,6 +644,16 @@ enum SessionControlText {
         default: return nil
         }
     }
+    /// The search history with `query` on top (IDEEN-32 3): trimmed, each once, at most five; an empty search or one
+    /// that looks like a secret is not kept.
+    static func rememberSearch(_ query: String, history: String) -> String {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty, !looksSecret(q) else { return history }
+        return ([q] + searchList(history).filter { $0 != q }).prefix(5).joined(separator: "\n")
+    }
+    static func searchList(_ history: String) -> [String] {
+        history.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
     /// "3 of 8" next to the search (IDEEN-29 7): how many live sessions the search finds; nil without a search.
     static func searchCount(_ live: [ControlSession], _ query: String, labels: [String: String], demo: Bool,
                             pinned: Set<String> = [], muted: Set<String> = []) -> String? {
@@ -1327,6 +1337,8 @@ struct SessionControlView: View {
     @AppStorage("sessionControlTemplates") private var customTemplates = ""
     /// The search over folder, state and command (IDEEN-19 2); ⌘F puts the cursor in it.
     @State private var search = ""
+    /// The last searches (IDEEN-32 3), newest first, one per line; only on this Mac.
+    @AppStorage("sessionControlSearches") private var recentSearches = ""
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -1474,8 +1486,19 @@ struct SessionControlView: View {
                         .background(Button("") { searchFocused = true }.keyboardShortcut("f").hidden())
                         // Esc empties the search (IDEEN-26 8), as in the main window's list.
                         .onExitCommand { if EscapeClear.applies(search: search, onlyChanged: false) { search = "" } }
+                        .onSubmit { recentSearches = SessionControlText.rememberSearch(search, history: recentSearches) }
                         .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking, is:quiet, is:heavy, is:unread, is:long and is:bash test the state, steps>50 and cpu>100 the figures, is:named, is:pinned and is:muted what is kept here; tool:bash the last step, dir:shop only the folder",
                                 "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking, is:quiet, is:heavy, is:unread, is:long und is:bash prüfen den Zustand, steps>50 und cpu>100 die Zahlen, is:named, is:pinned und is:muted das hier Gemerkte; tool:bash den letzten Schritt, dir:shop nur den Ordner"))
+                    if !recentSearches.isEmpty {
+                        Menu {
+                            ForEach(SessionControlText.searchList(recentSearches), id: \.self) { q in Button(q) { search = q } }
+                            Divider()
+                            Button(L("Forget them", "Vergessen")) { recentSearches = "" }
+                        } label: { Image(systemName: "clock.arrow.circlepath") }
+                            .menuStyle(.borderlessButton).fixedSize()
+                            .help(L("The last searches (↩ in the field keeps one)", "Die letzten Suchen (↩ im Feld merkt eine)"))
+                            .accessibilityLabel(L("Last searches", "Letzte Suchen"))
+                    }
                     if let n = SessionControlText.searchCount(store.live, search, labels: store.labels, demo: Demo.on, pinned: store.pinned, muted: store.muted) {
                         Text(n).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                             .help(L("Sessions the search finds, of all running ones", "Sitzungen, die die Suche findet, von allen laufenden"))

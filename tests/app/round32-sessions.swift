@@ -16,3 +16,12 @@ import Foundation
     let runs = controlSession("r", state: "working", bash: "npm test"), idle = controlSession("i", state: "working")
     expect("32-2 is:bash", [runs, idle].filter { SessionControlText.matches($0, "is:bash") }.map(\.session), ["r"])
 }
+
+@MainActor func suite_round32_searches() {
+    // 3: newest first, each once, five at most, no empty or secret ones.
+    expect("32-3 first", SessionControlText.rememberSearch(" is:stuck ", history: ""), "is:stuck")
+    expect("32-3 on top, once", SessionControlText.rememberSearch("shop", history: "is:stuck\nshop"), "shop\nis:stuck")
+    expect("32-3 five", SessionControlText.searchList(SessionControlText.rememberSearch("f", history: "a\nb\nc\nd\ne")), ["f", "a", "b", "c", "d"])
+    expect("32-3 empty", SessionControlText.rememberSearch("  ", history: "a"), "a")
+    expect("32-3 secret", SessionControlText.rememberSearch("ghp_abcdefghijklmnopqrstuvwxyz0123", history: "a"), "a")
+}
