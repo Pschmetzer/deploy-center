@@ -89,6 +89,25 @@ whose commits have waited longer than 24 hours, with the hours and the number of
 at most once an hour, and reminds of a project once: again only after it went live and then waits anew. Off by
 default. When `deploys changed` cannot be read, it says so and reminds of nothing that time.
 
+**The weekly digest.** `--digest` posts `deploys digest` instead: deploys and failures of the last days, the
+projects, the latest failures, who is on call and the savings, to the same targets and formats.
+
+```bash
+integrations/notify/notify.sh --digest                       # the last 7 days, every Monday by cron or launchd
+integrations/notify/notify.sh --digest --days 1 --no-savings # a daily one, without asking GitHub and the hosts
+integrations/notify/notify.sh --digest --quiet-when-empty    # nothing for a week without a journal line
+```
+
+When `deploys digest` cannot answer, nothing is posted and the exit code is 1.
+
+**Asking for an approval.** `--ask <project>` posts what a production deploy still needs (`deploys team ask`, see
+[docs/TEAM.md](../../docs/TEAM.md)): the commit, how many approvals it has and needs, who asks, and the pull request
+to approve as the button. Nothing is posted when the approvals are there; nothing is ever deployed by it.
+
+```bash
+integrations/notify/notify.sh --ask shop-web
+```
+
 **More than one target.** `DEPLOYS_NOTIFY_URLS` takes several URLs separated by commas (Slack and ntfy at
 once); one that fails does not stop the others, and the exit code is 1 if any failed.
 **Keep the URL out of a plist or crontab.** `DEPLOYS_NOTIFY_URL_FILE` names a file (`chmod 600`) whose first
