@@ -74,6 +74,66 @@
     "@type": "BlogPosting",
     "headline": "Previews are for people: a policy for bots and agents",
     "url": "https://deploycenter.app/blog/previews-are-for-people/"
+   },
+   {
+    "@type": "BlogPosting",
+    "headline": "Where your Vercel build minutes go",
+    "url": "https://deploycenter.app/blog/where-vercel-build-minutes-go/"
+   },
+   {
+    "@type": "BlogPosting",
+    "headline": "Auto-deploy off on Render and Netlify: what changes",
+    "url": "https://deploycenter.app/blog/auto-deploy-off-on-render-and-netlify/"
+   },
+   {
+    "@type": "BlogPosting",
+    "headline": "What a preview build costs, and how to see yours",
+    "url": "https://deploycenter.app/blog/what-a-preview-build-costs/"
+   },
+   {
+    "@type": "BlogPosting",
+    "headline": "Ignored Build Step or deploy by hand: which to pick",
+    "url": "https://deploycenter.app/blog/ignored-build-step-or-deploy-by-hand/"
+   },
+   {
+    "@type": "BlogPosting",
+    "headline": "A rollback is a plan, not a button",
+    "url": "https://deploycenter.app/blog/rollback-is-a-plan-not-a-button/"
+   },
+   {
+    "@type": "BlogPosting",
+    "headline": "Deploy windows beyond Friday: nights, holidays, one-off dates",
+    "url": "https://deploycenter.app/blog/deploy-windows-beyond-friday/"
+   },
+   {
+    "@type": "BlogPosting",
+    "headline": "Monorepo: one push, many builds",
+    "url": "https://deploycenter.app/blog/monorepo-one-push-many-builds/"
+   },
+   {
+    "@type": "BlogPosting",
+    "headline": "A deploy workflow with Claude Code and MCP",
+    "url": "https://deploycenter.app/blog/claude-code-and-mcp-deploy-workflow/"
+   },
+   {
+    "@type": "BlogPosting",
+    "headline": "How the build cost calculator works, line by line",
+    "url": "https://deploycenter.app/blog/how-the-build-cost-calculator-works/"
+   },
+   {
+    "@type": "BlogPosting",
+    "headline": "Agents push often. Deploy once.",
+    "url": "https://deploycenter.app/blog/agents-push-often-deploy-once/"
+   },
+   {
+    "@type": "BlogPosting",
+    "headline": "Deploy only what is green",
+    "url": "https://deploycenter.app/blog/deploy-only-what-is-green/"
+   },
+   {
+    "@type": "BlogPosting",
+    "headline": "The deploy journal as a weekly review",
+    "url": "https://deploycenter.app/blog/the-deploy-journal-as-a-weekly-review/"
    }
   ]
  },
@@ -119,6 +179,18 @@
   <a href="/blog/friday-freeze-is-a-setting/"><b>A Friday freeze should be a setting, not a rule</b><span>A deploy freeze that depends on people remembering fails when it matters. Put it in a file, record the exceptions, keep rollbacks open and close the side doors.</span></a>
   <a href="/blog/count-your-builds-before-you-cut/"><b>Count your builds before you cut them</b><span>Before you change a single setting, find out where your builds come from. A formula, four commands and the order in which cutting builds pays off.</span></a>
   <a href="/blog/previews-are-for-people/"><b>Previews are for people: a policy for bots and agents</b><span>A preview build earns its cost when a person looks at it. A short policy: previews for pull requests people review, none for bot and agent branches.</span></a>
+  <a href="/blog/where-vercel-build-minutes-go/"><b>Where your Vercel build minutes go</b><span>Build minutes are spent by every push to every connected project, production or preview. Three multipliers, three commands to measure them and the order to cut.</span></a>
+  <a href="/blog/auto-deploy-off-on-render-and-netlify/"><b>Auto-deploy off on Render and Netlify: what changes</b><span>Turning auto-deploy off on Render and Netlify moves the decision from the push to you. What stops, what stays, how to deploy afterwards and how to see what is manual.</span></a>
+  <a href="/blog/what-a-preview-build-costs/"><b>What a preview build costs, and how to see yours</b><span>A preview is a full build per push to a branch. How to see which previews exist, why the cost estimate leaves them out, and when a preview is worth its minutes.</span></a>
+  <a href="/blog/ignored-build-step-or-deploy-by-hand/"><b>Ignored Build Step or deploy by hand: which to pick</b><span>An Ignored Build Step skips builds by rule; deploying by hand skips them by decision. What each costs to keep, where each breaks, and when to combine them.</span></a>
+  <a href="/blog/rollback-is-a-plan-not-a-button/"><b>A rollback is a plan, not a button</b><span>A rollback button is fast but answers none of the hard questions: back to what, who decides, what about the database. A short plan with the commands for each step.</span></a>
+  <a href="/blog/deploy-windows-beyond-friday/"><b>Deploy windows beyond Friday: nights, holidays, one-off dates</b><span>A deploy window is a list of closed times: days, dates and hours, also over midnight. How to write one, how to ask it from a script and where to schedule a deploy instead.</span></a>
+  <a href="/blog/monorepo-one-push-many-builds/"><b>Monorepo: one push, many builds</b><span>In a monorepo every connected project builds on every push. How to count the waste, which rule each host offers and why a shared package is the usual trap.</span></a>
+  <a href="/blog/claude-code-and-mcp-deploy-workflow/"><b>A deploy workflow with Claude Code and MCP</b><span>Let Claude Code write and push, and keep deploys yours. Read-only MCP tools, a question before each deploy, deny rules and a CLAUDE.md block, as the repo documents them.</span></a>
+  <a href="/blog/how-the-build-cost-calculator-works/"><b>How the build cost calculator works, line by line</b><span>The calculator is two multiplications and a subtraction. What each slider means, what the result leaves out and how to put your real cost per build into it.</span></a>
+  <a href="/blog/agents-push-often-deploy-once/"><b>Agents push often. Deploy once.</b><span>Coding agents push after almost every step. With auto-deploy off, the pushes pile up for free and one command turns them into one deploy. The commands and the checks around it.</span></a>
+  <a href="/blog/deploy-only-what-is-green/"><b>Deploy only what is green</b><span>Deploying the branch head ships whatever is on it. Deploying the commit whose checks passed ships what you tested. How the CI check treats green, pending, red and no checks.</span></a>
+  <a href="/blog/the-deploy-journal-as-a-weekly-review/"><b>The deploy journal as a weekly review</b><span>Deploy Center writes a local journal of every deploy, failure, rollback and forced start. Five read-only commands turn it into a ten-minute weekly review.</span></a>
 </div>
 <p><a href="/de/blog/" hreflang="de" lang="de">Der Blog auf Deutsch</a></p>
 </article></main>
