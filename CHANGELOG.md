@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: a search field (⌘F) over folder, state and running command; every word must appear
+
 - Claude Code sessions window: the title counts the sessions by state ("3 working · 1 waiting · 1 stuck")
 
 - Main window: when ticked rows are hidden by the search or a filter, the footer says how many ("2 ticked rows are filtered out · Show"), since a deploy takes them along

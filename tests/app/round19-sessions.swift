@@ -12,3 +12,14 @@ import AppKit
     expect("19-1 only waiting", SessionControlText.counts([controlSession("a"), controlSession("b")]), L("2 waiting", "2 warten"))
     expect("19-1 none", SessionControlText.counts([]), "")
 }
+
+@MainActor func suite_round19_search() {
+    // 2: the search over folder, state and command.
+    let s = controlSession("a", state: "working", lastTool: "Edit", bash: "npm test")
+    expect("19-2 empty search keeps all", SessionControlText.matches(s, "  "), true)
+    expect("19-2 folder, any case", SessionControlText.matches(s, "SHOP"), true)
+    expect("19-2 command", SessionControlText.matches(s, "npm"), true)
+    expect("19-2 state", SessionControlText.matches(s, "working"), true)
+    expect("19-2 every word must appear", SessionControlText.matches(s, "shop cargo"), false)
+    expect("19-2 two words", SessionControlText.matches(s, "test shop"), true)
+}

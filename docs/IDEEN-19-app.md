@@ -7,7 +7,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 ## Claude-Code-Sitzungen
 
 1. Zähler im Titel: „3 arbeiten · 1 wartet · 1 hängt“, damit der Zustand ohne Scrollen klar ist. Reine Funktion über `live`. Status: PR (`SessionControlText.counts`).
-2. Suchfeld über der Liste: filtert nach Ordner, Zustand und laufendem Befehl (ohne Groß/Klein), ⌘F setzt den Fokus. Status: offen.
+2. Suchfeld über der Liste: filtert nach Ordner, Zustand und laufendem Befehl (ohne Groß/Klein), ⌘F setzt den Fokus. Status: PR (`SessionControlText.matches`).
 3. Sortierung „am längsten still zuerst“ als Wahl neben „Ordner“ (hängende bleiben oben), gemerkt in `@AppStorage`. Status: offen.
 4. „Wartet auf dich seit 12 min“: eine Sitzung im Zustand `waiting`, die seit über 10 min nichts tut, bekommt einen Hinweis. Nur ein Hinweis, keine Antwort an die Sitzung. Status: offen.
 5. Warnung im Nachrichtenfenster, wenn der Text wie ein Schlüssel aussieht (`LogTools.maskSecrets` ändert ihn): die Nachricht landet als Text in der Warteschlange der Sitzung. Senden bleibt möglich, aber erst nach dem Hinweis. Status: offen.
