@@ -554,6 +554,9 @@ enum SessionControlText {
         return s.cwd
     }
 
+    /// The app that "Open in Terminal" uses (IDEEN-28 4): macOS's own Terminal, given the folder to open in.
+    static let terminalApp = "com.apple.Terminal"
+
     /// The tooltip on a folder name that may be cut in the middle (IDEEN-27 8): the whole path, or only the
     /// (masked) folder name in demo mode.
     static func folderHelp(_ s: ControlSession, demo: Bool) -> String { demo ? Demo.mask(s.folder) : s.cwd }
@@ -1620,6 +1623,12 @@ struct SessionControlView: View {
                         .help(L("Show the session's folder in the Finder; right-click to copy its path",
                                 "Den Ordner der Sitzung im Finder zeigen; Rechtsklick kopiert den Pfad"))
                         .contextMenu {
+                            // Opens a new Terminal window in the folder (IDEEN-28 4); nothing runs in the session.
+                            Button(L("Open in Terminal", "Im Terminal öffnen")) {
+                                if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: SessionControlText.terminalApp) {
+                                    NSWorkspace.shared.open([u], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+                                }
+                            }
                             if let p = SessionControlText.copyablePath(s, demo: Demo.on) {
                                 Button(L("Copy the path", "Pfad kopieren")) { Pasteboard.copy(p) }
                             }
