@@ -175,11 +175,15 @@ final class PerfMonitor: ObservableObject {
         }
     }
 
+    private var throttle = ThrottleWatch()
     func refreshThermal() {
         let c = ThermalSensor.shared.cpuCelsius().map { ($0 * 10).rounded() / 10 }
         if c != cpuCelsius { cpuCelsius = c }
         let t = ThermalSensor.state
         if t != thermalState { thermalState = t }
+        if let msg = throttle.observe(t) {
+            Notify.post(L("Mac is throttling", "Mac drosselt"), msg + L(" Heavy builds will be slow; Relieve the Mac may help.", " Schwere Builds werden langsam; „Mac entlasten“ kann helfen."))
+        }
         let f = ThermalSensor.shared.fanRPM().map { $0.rounded() }
         if f != fanRPM { fanRPM = f }
         // One line a minute for the cooling-pad comparison (Cooling.swift); load only from a fresh status.

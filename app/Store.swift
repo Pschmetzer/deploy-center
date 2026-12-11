@@ -250,12 +250,10 @@ final class Store: ObservableObject {
         let sum = known.reduce(0, +).formatted(.currency(code: "USD"))
         return "≈ " + sum + (known.count < perBuild.count ? "+" : "")
     }
-    /// Build costs a month at the pace of the last 7 whole days. Today is not over yet: half a day
-    /// of builds would pull the pace down (billing days are UTC, like `today`).
+    /// Build costs for the month (see `CostForecast.monthEstimate`): so far plus the pace of the last
+    /// 7 whole days for the days to come (billing days are UTC, like `today`).
     nonisolated static func monthPace(_ days: [Costs.Day], today: String) -> Double? {
-        let whole = days.filter { $0.day < today }.suffix(7)
-        guard !whole.isEmpty else { return nil }
-        return whole.map(\.build).reduce(0, +) / Double(whole.count) * 30
+        CostForecast.monthEstimate(days, today: today)
     }
 
     /// Once a day: if the pace of the last 7 days passes 80 % of the monthly budget (Settings), say so.
@@ -724,7 +722,7 @@ final class Store: ObservableObject {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 5_000_000_000)   // the network needs a moment
-                await self?.autoRefresh(); self?.remindIfDue(); self?.summaryIfDue()
+                await self?.autoRefresh(); self?.remindIfDue(); self?.summaryIfDue(); Notify.catchUpDigest()
             }
         }
         // Screens off: nobody looks, so no refresh; on wake one, if it is due.
@@ -1416,12 +1414,13 @@ final class Store: ObservableObject {
         // The project ran again: a second reminder of its last failure is no longer true.
         if let key { Notify.dropEscalations(key) }
         Notify.post(title, body, project: project, key: key, failed: !ok, rollBack: rollBack, silent: silent)
+        if !ok, let key { TaskTriggers.failed(repo: item(key: key)?.repo) }
         show(Toast(text: title, ok: ok, undoLabel: undoLabel, undo: undo), logged: true)
         // With VoiceOver the toast is announced already; saying it twice would stutter.
         let spoken = UserDefaults.standard
         // Quiet hours hold the voice back like they hold the notifications.
         let hushed = Notify.quiet(hour: Calendar.current.component(.hour, from: Date()), from: spoken.integer(forKey: "quietFrom"), to: spoken.integer(forKey: "quietTo"))
-        if spoken.bool(forKey: Speech.resultsKey), !NSWorkspace.shared.isVoiceOverEnabled, !hushed { Speech.say(title) }
+        if spoken.bool(forKey: Speech.resultsKey), !NSWorkspace.shared.isVoiceOverEnabled, !hushed { Speech.say(title, priority: ok ? .low : .high) }
         log(Message(date: Date(), text: title + (body.isEmpty ? "" : " – " + body), ok: ok, project: row ?? key))
     }
     /// Newest first; `messages`' didSet keeps 30 and writes them to disk.

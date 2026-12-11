@@ -100,7 +100,7 @@ struct SettingsView: View {
     var body: some View {
         TabView(selection: tab) {
             page(.general) { _ in generalSection; notificationsSection; updatesSection; CommandPaletteSettings() }
-            page(.platforms) { _ in platformsSection; HealthCard(store: store); HealthScoreCard(); AccountsCard(store: store); FailureGroupsCard(store: store) }
+            page(.platforms) { _ in platformsSection; HealthCard(store: store); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store) }
             page(.projects) { _ in projectsSection }
             page(.deploy) { _ in deploySection; DeployWindowSettings(); RulesSettings(); AutoshipSettings(store: store); GuardSettings(store: store); PRsSettingsSection() }
             page(.costs) { _ in costsSection }
@@ -643,9 +643,12 @@ struct DeployCenterApp: App {
     @AppStorage("perfIndicator") private var perfIndicator = true
     @ObservedObject private var perf = PerfMonitor.shared
 
+    @Environment(\.openWindow) private var openWindow
+
     init() {
         let store = Store()
         _store = StateObject(wrappedValue: store)
+        JournalRowActions.shared = JournalRowActions.make(store: store)
         SoftwareUpdate.shared.isBusy = { [weak store] in store?.deploysBusy ?? false }
         // No menu bar and no Dock icon would leave the app without any way in.
         let d = UserDefaults.standard
@@ -664,6 +667,21 @@ struct DeployCenterApp: App {
                 .onOpenURL { url in
                     guard url.scheme == "deploycenter" else { return }
                     if let tab = SettingsNav.tab(from: url) { store.openSettings(tab); return }
+                    if let panel = DeepLink.panel(url) {
+                        switch panel {
+                        case .disk: openWindow(id: "clean")
+                        case .sessions: openWindow(id: "sessions")
+                        case .report(let days):
+                            if let days { let r = DeepLink.reportSettings(days: days); UserDefaults.standard.set(r.choice, forKey: "reportDays"); UserDefaults.standard.set(r.custom, forKey: "reportCustomDays") }
+                            openWindow(id: "report")
+                        case .costs: store.openSettings(.costs); return
+                        case .journal(let project):
+                            // The history is a sheet of the main window: the link shows the project it names there.
+                            if let project, let req = Store.showRequest(project, items: store.allItems) { store.pendingShow = req }
+                        }
+                        NSApp.activate(ignoringOtherApps: true)
+                        return
+                    }
                     guard let action = DeepLink.action(url), let req = Store.showRequest(action.project, items: store.allItems) else { return }
                     switch action.kind {
                     case .select: store.pendingShow = req

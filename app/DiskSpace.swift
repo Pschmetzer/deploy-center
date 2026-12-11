@@ -329,7 +329,10 @@ final class DiskModel: ObservableObject {
 
     func load(refresh: Bool) async {
         measuring = true; error = nil; begin("measure"); defer { measuring = false; end("measure") }
-        do { report = try JSONDecoder().decode(DiskReport.self, from: try await Tool.run(["disk", "--json"] + (refresh ? ["--refresh"] : []), timeout: 600)) }
+        do {
+            report = try JSONDecoder().decode(DiskReport.self, from: try await Tool.run(["disk", "--json"] + (refresh ? ["--refresh"] : []), timeout: 600))
+            if let report { DiskWeekly.record(report) }
+        }
         catch { self.error = "\(error.localizedDescription)" }
         poll()
     }
@@ -373,6 +376,7 @@ final class DiskModel: ObservableObject {
         do {
             let r = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "clear", id, "--yes", "--json"], timeout: 3600))
             let gb = DiskText.gb(r.freedKB ?? 0)
+            CleanupLog.record(id: id, kb: r.freedKB ?? 0)
             done = DiskText.name(id) + ": " + L("\(gb) freed", "\(gb) freigegeben") + ((r.failed ?? 0) > 0 ? L(" (not everything could be removed)", " (nicht alles ließ sich entfernen)") : "")
             lastLog = DiskRules.logText(r); if (r.freedKB ?? 0) > 0 { markCleanup() }
         } catch { self.error = DiskText.name(id) + ": " + error.localizedDescription }
@@ -393,6 +397,7 @@ final class DiskModel: ObservableObject {
         do {
             let r = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "free", "--yes", "--json"], timeout: 3600))
             let gb = DiskText.gb(r.freedKB ?? 0)
+            CleanupLog.record(id: "all", kb: r.freedKB ?? 0)
             done = L("Freed \(gb)", "\(gb) freigegeben") + ((r.failed ?? 0) > 0 ? L(", \(r.failed!) steps failed", ", \(r.failed!) Schritte fehlgeschlagen") : "")
             lastLog = DiskRules.logText(r); if (r.freedKB ?? 0) > 0 { markCleanup() }
             Notify.post(L("Disk space freed", "Speicher freigegeben"),
@@ -612,6 +617,7 @@ struct DiskSpaceSection: View {
                 Text(L("free", "frei")).foregroundStyle(.secondary)
             }
             ProgressView(value: disk.usedFraction).tint(disk.color)
+            DiskInsightsCard()
             if let t = disk.totalBytes {
                 Text(L("of \(String(format: "%.0f GB", Double(t) / 1_073_741_824)), checked every minute",
                        "von \(String(format: "%.0f GB", Double(t) / 1_073_741_824)), jede Minute geprüft"))

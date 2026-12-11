@@ -99,6 +99,25 @@ struct PeriodReport {
         return (["project,platform,deploys,failures,build_minutes"] + rows).joined(separator: "\n") + "\n"
     }
 
+    /// The report as JSON for other tools: figures first, then one object per project. Names go through `mask`.
+    func json(mask: (String) -> String = { $0 }) -> Data {
+        let iso = ISO8601DateFormatter()
+        let obj: [String: Any] = [
+            "days": days, "since": iso.string(from: since), "until": iso.string(from: until),
+            "deploys": deploys, "failed": failed, "rollbacks": rollbacks,
+            "buildMinutes": Double(Self.one(buildMinutes)) ?? 0,
+            "previous": ["deploys": previousDeploys, "failed": previousFailed, "buildMinutes": Double(Self.one(previousBuildMinutes)) ?? 0],
+            "skippedBuilds": skippedBuilds, "savedUsd": savedUsd.map { $0 as Any } ?? NSNull(),
+            "projects": projects.map { ["name": mask($0.name), "platform": $0.platform, "deploys": $0.deploys, "failed": $0.failed,
+                                       "buildMinutes": Double(Self.one($0.buildMinutes)) ?? 0] as [String: Any] },
+            "slowest": slowest.map { ["name": mask($0.name), "platform": $0.platform, "seconds": Int($0.seconds.rounded()), "at": iso.string(from: $0.at)] as [String: Any] },
+        ]
+        return (try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys])) ?? Data("{}".utf8)
+    }
+
+    /// "week", "month", "quarter" or "<n>-days", for file names.
+    nonisolated static func stem(days: Int) -> String { days == 7 ? "week" : (days == 30 ? "month" : (days == 90 ? "quarter" : "\(days)-days")) }
+
     /// Minutes with one decimal, the same in every language (for CSV).
     nonisolated static func one(_ v: Double) -> String { String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), v) }
 }
@@ -107,7 +126,10 @@ struct PeriodReport {
 
 struct ReportView: View {
     @ObservedObject private var savings = SavingsModel.shared
-    @AppStorage("reportDays") private var days = 7
+    /// 7, 30, 90, or 0 for the free span (`customDays`).
+    @AppStorage("reportDays") private var choice = 7
+    @AppStorage("reportCustomDays") private var customDays = 14
+    private var days: Int { choice == 0 ? max(1, min(customDays, 366)) : choice }
     @AppStorage("demoMode") private var demoMode = false
     @State private var entries: [JournalEntry] = []
     @State private var error: String?
@@ -117,12 +139,18 @@ struct ReportView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Picker(L("Period", "Zeitraum"), selection: $days) {
+                Picker(L("Period", "Zeitraum"), selection: $choice) {
                     Text(L("Week", "Woche")).tag(7)
                     Text(L("Month", "Monat")).tag(30)
-                }.pickerStyle(.segmented).frame(width: 200).labelsHidden()
+                    Text(L("Quarter", "Quartal")).tag(90)
+                    Text(L("Span", "Spanne")).tag(0)
+                }.pickerStyle(.segmented).frame(width: 320).labelsHidden()
+                if choice == 0 {
+                    Stepper(value: $customDays, in: 1...366) { Text(L("\(customDays) days", "\(customDays) Tage")).monospacedDigit() }
+                }
                 Spacer()
                 Button(L("Export CSV …", "CSV exportieren …")) { exportCSV() }.disabled(report.projects.isEmpty)
+                Button(L("Export JSON …", "JSON exportieren …")) { save(report.json(mask: Demo.mask), type: .json, ext: "json") }
                 Button(L("Export PDF …", "PDF exportieren …")) { exportPDF() }
             }.padding(12)
             Divider()
@@ -139,7 +167,7 @@ struct ReportView: View {
 
     private var fileStem: String {
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
-        return "deploy-report-\(days == 7 ? "week" : "month")-\(f.string(from: Date()))"
+        return "deploy-report-\(PeriodReport.stem(days: days))-\(f.string(from: Date()))"
     }
 
     private func save(_ data: Data, type: UTType, ext: String) {
@@ -153,19 +181,44 @@ struct ReportView: View {
 
     private func exportCSV() { save(Data(report.csv(mask: Demo.mask).utf8), type: .commaSeparatedText, ext: "csv") }
 
-    /// The same view as in the window, on one A4-wide PDF page as tall as it needs.
     @MainActor private func exportPDF() {
-        let r = ImageRenderer(content: ReportBody(report: report, printed: true).padding(32).frame(width: 595).background(Color.white).environment(\.colorScheme, .light))
+        guard let data = ReportPDF.make(report) else { error = L("The PDF could not be made.", "Das PDF ließ sich nicht erstellen."); return }
+        save(data, type: .pdf, ext: "pdf")
+    }
+}
+
+/// The report as a PDF on A4 pages: the view of the window, as wide as a page, cut into page-high
+/// slices, so a long project list runs over onto more pages. Used by the window and by Shortcuts.
+enum ReportPDF {
+    @MainActor static func make(_ report: PeriodReport) -> Data? {
+        let r = ImageRenderer(content: ReportBody(report: report, printed: true).padding(32).frame(width: PDFPaging.pageWidth).background(Color.white).environment(\.colorScheme, .light))
         let data = NSMutableData()
         r.render { size, draw in
-            var box = CGRect(origin: .zero, size: size)
-            guard let consumer = CGDataConsumer(data: data as CFMutableData),
-                  let ctx = CGContext(consumer: consumer, mediaBox: &box, nil) else { return }
-            ctx.beginPDFPage(nil); draw(ctx); ctx.endPDFPage(); ctx.closePDF()
+            guard let consumer = CGDataConsumer(data: data as CFMutableData) else { return }
+            var box = CGRect(x: 0, y: 0, width: PDFPaging.pageWidth, height: PDFPaging.pageHeight)
+            guard let ctx = CGContext(consumer: consumer, mediaBox: &box, nil) else { return }
+            for page in 0..<PDFPaging.pageCount(contentHeight: size.height) {
+                ctx.beginPDFPage(nil)
+                ctx.saveGState()
+                ctx.clip(to: box)
+                ctx.translateBy(x: 0, y: PDFPaging.shift(page: page, contentHeight: size.height))
+                draw(ctx)
+                ctx.restoreGState()
+                ctx.endPDFPage()
+            }
+            ctx.closePDF()
         }
-        guard data.length > 0 else { error = L("The PDF could not be made.", "Das PDF ließ sich nicht erstellen."); return }
-        save(data as Data, type: .pdf, ext: "pdf")
+        return data.length > 0 ? data as Data : nil
     }
+}
+
+/// A4 in points, and how a tall content is cut into pages.
+enum PDFPaging {
+    static let pageWidth: CGFloat = 595, pageHeight: CGFloat = 842
+    static func pageCount(contentHeight: CGFloat) -> Int { max(1, Int((contentHeight / pageHeight).rounded(.up))) }
+    /// The upward shift of the content's drawing space for `page` (0 = first): page 0 shows the content's
+    /// top, so the content's bottom edge lies below the page and later pages pull the content up.
+    static func shift(page: Int, contentHeight: CGFloat) -> CGFloat { CGFloat(page + 1) * pageHeight - contentHeight }
 }
 
 /// The figures and lists, shared by the window and the PDF.
@@ -173,7 +226,14 @@ struct ReportBody: View {
     let report: PeriodReport
     var printed = false
 
-    private var title: String { report.days == 7 ? L("Weekly report", "Wochenbericht") : L("Monthly report", "Monatsbericht") }
+    private var title: String {
+        switch report.days {
+        case 7: return L("Weekly report", "Wochenbericht")
+        case 30: return L("Monthly report", "Monatsbericht")
+        case 90: return L("Quarterly report", "Quartalsbericht")
+        default: return L("Report, \(report.days) days", "Bericht, \(report.days) Tage")
+        }
+    }
     private var span: String {
         let f = DateFormatter(); f.dateStyle = .medium; f.timeStyle = .none
         return "\(f.string(from: report.since)) – \(f.string(from: report.until))"
