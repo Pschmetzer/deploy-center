@@ -8,7 +8,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 
 1. Suchwörter `is:heavy` (CPU ab 200 % oder Speicher ab 4 GB, wie die orange Zahl) und `is:unread` (eine Nachricht wartet noch). Status: PR (`SessionControlText.isToken`).
 2. Nachricht liegt lange: „Nachricht wartet seit 12 min“ wird ab 10 Minuten orange, mit dem Hinweis, dass die Sitzung keinen Schritt macht. Status: PR (`SessionControlText.pendingStale`, `pendingHelp`).
-3. „Als Vorlage merken“ im Nachrichtenfenster: der Text kommt unter die eigenen Vorlagen (einmal, nicht wenn er wie ein Schlüssel aussieht). Status: offen.
+3. „Als Vorlage merken“ im Nachrichtenfenster: der Text kommt unter die eigenen Vorlagen (einmal, nicht wenn er wie ein Schlüssel aussieht). Status: PR (`SessionControlText.addingTemplate`; im Vorlagen-Menü, nur einzeilige Texte).
 4. Der kopierte Bericht nennt die eigenen Namen der Sitzungen (im Demo-Modus nicht). Status: offen.
 5. „Gerade beendet“: Rechtsklick kopiert auch den Ordnerpfad (im Demo-Modus aus). Status: offen.
 6. „Alle stumm schalten …“: alle laufenden Sitzungen stumm, mit Rückfrage; das Gegenstück zu „Alle wieder einschalten“. Status: offen.
