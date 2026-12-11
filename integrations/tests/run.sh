@@ -77,6 +77,9 @@ case "\$*" in
   "control log s1-abcd --last "*" --json") echo '{"session":"s1-abcd","delivered":[{"at":1,"event":"PostToolUse","text":"use token ghp_abcdefghijklmnop1234 please"}]}' ;;
   "control history --last "*) echo '[{"session":"s9","cwd":"/w/shop","startedAt":1,"endedAt":61,"runS":60,"tools":3,"prompts":1,"how":"ended"}]' ;;
   "control list --json") echo '[{"session":"s1","state":"working","stuck":true,"bash":{"command":"curl -H \\"Authorization: Bearer ghp_abcdefghijklmnop1234\\" https://api.example.invalid"}},{"session":"s2","state":"working","stuck":false},{"session":"s3","state":"ended","stuck":false},{"session":"s4","state":"waiting","stuck":false,"waitingS":600},{"session":"s5","state":"working","stuck":false,"askingS":60,"asking":{"kind":"permission","since":1}}]' ;;
+  "desktop-sessions --json --idle-hours "*) echo '{"idleHours":4,"totals":{"open":3,"closable":2},"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501,"pids":[501]},{"account":"Account 1","title":"Gone one","folder":"blog","live":false,"pid":null,"pids":[]}]}' ;;
+  "desktop-sessions --json") echo '{"idleHours":4,"totals":{"open":3,"closable":2},"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501,"pids":[501]},{"account":"Account 1","title":"Gone one","folder":"blog","live":false,"pid":null,"pids":[]}]}' ;;
+  "desktop-sessions close "*) echo "Ended pid 501." ;;
   "local-sessions --json") echo '{"level":"yellow","local":{"count":9,"max":30,"over":false},"cloud":{"count":null,"status":"unknown"},"bursts":[],"duplicates":[],"hint":null}' ;;
   "idle --days "*" --json") echo "[{\"platform\":\"render\",\"name\":\"old-api\",\"lastAt\":1,\"days\":\$3}]" ;;
   "certs --days "*" --json") echo "[{\"platform\":\"vercel\",\"name\":\"app-web\",\"host\":\"app-web.example.invalid\",\"daysLeft\":5,\"expiring\":true}]" ;;

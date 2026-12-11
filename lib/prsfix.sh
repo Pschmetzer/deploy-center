@@ -61,6 +61,11 @@ prs_busy() {
 PRS_RUN_STATE=""   # the state while a pass runs: kept in memory, saved after each step
 prs_put() { PRS_RUN_STATE="$(jq -c "$@" <<<"$PRS_RUN_STATE")"; printf '%s' "$PRS_RUN_STATE" | prs_state_save; }
 # prs_event <kind> <row json> <result> <detail>: remembered (one attempt per key), told in the journal and on stdout.
+# Changelogs merge as a union: every branch adds its lines under "Unreleased", and keeping both is the resolution.
+# In the clone's own info/attributes, so no repo file changes; GitHub's merge of the result is then clean.
+prs_union_attrs() {  # <git dir>
+  mkdir -p "$1/info" 2>/dev/null && printf '%s\n' 'CHANGELOG* merge=union' 'CHANGES* merge=union' 'HISTORY* merge=union' > "$1/info/attributes" 2>/dev/null || true
+}
 prs_event() {
   local now; now="$(prs_now)"
   prs_put --arg k "$1" --argjson r "$2" --arg res "$3" --arg d "$4" --argjson now "$now" '
@@ -113,6 +118,7 @@ prs_resolve() {  # prs_resolve <row json>
   git -C "$cache" worktree prune 2>/dev/null || true
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/deploys-prs.XXXXXX")"; wt="$tmp/wt"
   git -C "$cache" worktree add -q --detach "$wt" "refs/remotes/origin/$head" </dev/null >/dev/null 2>&1 || { rm -rf "$tmp"; PRS_D="could not check out $head"; return; }
+  prs_union_attrs "$cache"
   local ident=()
   [ -n "$(git -C "$wt" config user.email 2>/dev/null)" ] || ident=(-c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com")
   how="clean merge"

@@ -61,6 +61,7 @@ prscheck_clone() {  # <repo> <base>
     prs_git clone -q --no-tags "$(prs_remote_url "$1")" "$dir" </dev/null >/dev/null 2>&1 || { rm -rf "$dir"; return 1; }
   fi
   prs_git -C "$dir" fetch -q --no-tags origin "+refs/heads/$2:refs/remotes/origin/$2" </dev/null >/dev/null 2>&1 || return 1
+  prs_union_attrs "$dir/.git"
   echo "$dir"
 }
 

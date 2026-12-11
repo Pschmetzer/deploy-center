@@ -52,6 +52,14 @@ Stehen gebliebene Sitzungen (Nutzungslimit, API-Fehler, mitten im Schritt abgebr
 untätig) zeigt der Befehl als `stopped` mit einem Link `claude://claude.ai/epitaxy/<id>`, der sie in der Claude-App
 öffnet. Selbst fortgesetzt wird nichts: von außen gibt es dafür keinen sauberen Weg (siehe englische Fassung).
 
+Fertige Sitzungen beenden (nur mit deinem Ja): Als Kandidat gilt eine Sitzung, die seit `idleHours` (Standard 4, auch
+`--idle-hours N`) untätig ist und entweder fertig ist (alle Pull Requests gemergt oder geschlossen) oder keinen Pull
+Request und keinen laufenden Prozess hat; nie laufend, wartend, angepinnt, mit offenem PR oder stehen geblieben.
+`deploys desktop-sessions close [--idle-hours N] [--yes]` beendet deren Prozess (spart RAM; ohne `--yes` nur Liste), im
+Menü „Fertige Sitzungen beenden“ (fragt erst), per MCP `deploys_desktop_sessions` (lesend) und `deploys_desktop_close`
+(der Server fragt selbst). Die App-Dateien werden nie angefasst und nichts wird archiviert: das Archivieren in der
+Seitenleiste bleibt Sache der Claude-App. Keine Automatik, kein Timer.
+
 Schalter „Untätige Sitzungen weiterlaufen lassen“: `deploys desktop-sessions nudge on|off|status` (und ein Schalter im
 Menü) schreibt `{"enabled": true|false}` nach `~/.config/deploys/nudge.json`, an, wenn die Datei fehlt. Deploy Center
 stößt selbst nichts an; was untätige Sitzungen anstößt (etwa eine geplante Aufgabe in der Claude-App), liest die Datei
