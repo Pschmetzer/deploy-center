@@ -230,6 +230,9 @@ enum SessionControlText {
         }
     }
 
+    /// The last `n` handovers for the message sheet, newest first (IDEEN-21 8), so one knows what it already got.
+    static func recentHanded(_ log: ControlLog, n: Int = 3) -> [String] { Array(deliveredLines(log).prefix(n)) }
+
     /// "message waiting 3 min" (IDEEN-20 2), from the age of the oldest unread message; nil when none waits.
     static func pendingText(_ s: ControlSession) -> String? {
         guard s.pending else { return nil }
@@ -555,6 +558,8 @@ struct SessionControlView: View {
     @State private var logFor: ControlSession?
     @State private var logLines: [String]?
     @State private var logError: String?
+    /// The last handovers shown in the message sheet (IDEEN-21 8); nil while they are read.
+    @State private var recent: [String]?
     /// The limits popover (IDEEN-20 7): its lines once read, or the error.
     @State private var showLimits = false
     @State private var limitLines: [String]?
@@ -736,6 +741,15 @@ struct SessionControlView: View {
                 }
                 .fixedSize()
                 .help(L("Puts a ready text into the field; it is sent only with Send", "Setzt einen fertigen Text ins Feld; gesendet wird erst mit Senden"))
+                if let r = recent, !r.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L("Already handed over", "Schon übergeben")).font(.caption.weight(.semibold))
+                        ForEach(Array(r.enumerated()), id: \.offset) { _, l in
+                            Text(l).font(.system(.caption2, design: .monospaced)).lineLimit(1).truncationMode(.tail)
+                        }
+                    }
+                    .foregroundStyle(.secondary)
+                }
                 if SessionControlText.looksSecret(text) {
                     HStack(alignment: .top) {
                         Label(SessionControlText.secretWarning, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
@@ -753,6 +767,10 @@ struct SessionControlView: View {
                     }.keyboardShortcut(.defaultAction).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }.padding(16).frame(width: 420)
+            .task {
+                recent = nil
+                if case .success(let l) = await store.log(s) { recent = SessionControlText.recentHanded(l) }
+            }
         }
     }
 
