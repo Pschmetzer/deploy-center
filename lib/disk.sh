@@ -328,6 +328,109 @@ disk_done_worktrees() {  # disk_done_worktrees [named]: named = merged worktrees
   return 0
 }
 
+# Repositories under the clean roots whose packs hold far more than their objects (the same objects packed again
+# and again): at least 20 packs and more than twice the objects' size plus 1 GB. Prints "<repo>\t<pack kb>\t<object kb>".
+# cat-file only reads objects that are here: a partial clone fetches nothing.
+disk_git_bloated() {
+  declare -F clean_cfg >/dev/null || return 0
+  local r repo packs pk ok
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
+    for repo in "$r"/*/ "$r"/*/*/; do
+      repo="${repo%/}"; [ -d "$repo/.git/objects/pack" ] || continue
+      packs="$(find "$repo/.git/objects/pack" -maxdepth 1 -name '*.pack' 2>/dev/null | wc -l | tr -d ' ')"
+      [ "$packs" -ge 20 ] || continue
+      pk="$(git -C "$repo" count-objects -v 2>/dev/null | awk '/^size-pack:/{print $2}')"
+      [ -n "$pk" ] || continue
+      ok="$(nice -n 19 git -C "$repo" cat-file --batch-all-objects --batch-check='%(objectsize:disk)' --unordered 2>/dev/null | awk '{s+=$1} END{print int(s/1024)}')"
+      [ "$pk" -gt $(( 2 * ${ok:-0} + ${DEPLOYS_GIT_BLOAT_MIN_KB:-1048576} )) ] && printf '%s\t%s\t%s\n' "$repo" "$pk" "$ok"
+    done
+  done < <(clean_cfg '.roots[]?')
+  return 0
+}
+
+# Old Claude worktrees (<repo>/.claude/worktrees/*) under the clean roots that nobody used for the Claude days
+# (disk_transcript_days, default 14, set by `deploys disk transcript-days`): no commit or checkout, no changed
+# top-level entry, no transcript written. They stay when locked, detached, a process works in them, or a Claude
+# app session that is not archived has them as its folder. Before removal nothing is lost: uncommitted and
+# untracked changes become a commit under refs/deploy-center/backup/<name> in the repository (restore:
+# git stash apply refs/deploy-center/backup/<name>), and ignored files outside build output (.env, local
+# databases) are copied to <config>/disk/backup/<name>/. A worktree whose untracked files exceed 200 MB, or whose
+# ignored files to keep exceed 50 MB, stays. Prints "<go-clean|go-dirty|keep>\t<reason>\t<path>\t<repo>".
+DISK_REBUILD_RE='(^|/)(node_modules|\.next|\.turbo|dist|build|\.build|target|\.vercel|coverage|__pycache__|\.venv|venv|\.cache|\.parcel-cache|out)(/|$)'
+disk_old_worktrees() {  # disk_old_worktrees [named]: named = worktrees next to the projects (by click only)
+  local scope="${1:-claude}"
+  declare -F clean_cfg >/dev/null || return 0
+  local days cwds active r repo rr wt br locked gd esc untr ign
+  days="$(disk_transcript_days)"
+  cwds="$(lsof -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | sort -u || true)"
+  local sd="${DEPLOYS_CLAUDE_SESSIONS_DIR:-$HOME/Library/Application Support/Claude/claude-code-sessions}"
+  active="$(find "$sd" -name 'local_*.json' -print0 2>/dev/null | xargs -0 jq -r 'select(.isArchived != true) | .cwd // empty' 2>/dev/null | sort -u || true)"
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
+    for repo in "$r"/*/ "$r"/*/*/; do
+      repo="${repo%/}"
+      [ -d "$repo/.git" ] || continue
+      [ "$scope" = named ] || [ -d "$repo/.claude/worktrees" ] || continue
+      [ "$(git -C "$repo" worktree list 2>/dev/null | wc -l)" -gt 1 ] || continue
+      rr="$(cd "$repo" && pwd -P)"
+      # Read from fd 3: nothing in the loop may eat the list from stdin.
+      while IFS=$'\t' read -r wt br locked <&3; do
+        [ "$wt" != "$repo" ] && [ "$wt" != "$rr" ] || continue
+        case "$wt" in "$repo"/.claude/worktrees/?*|"$rr"/.claude/worktrees/?*) [ "$scope" = claude ] || continue ;; *) [ "$scope" = named ] || continue ;; esac
+        [ -d "$wt" ] && [ ! -L "$wt" ] || continue
+        k() { printf 'keep\t%s\t%s\t%s\n' "$1" "$wt" "$repo"; }
+        [ "$locked" = 0 ] || { k locked; continue; }
+        [ -n "$br" ] || { k detached; continue; }
+        if printf '%s\n' "$cwds" | grep -q "^$wt\(/\|$\)"; then k in-use; continue; fi
+        if printf '%s\n' "$active" | grep -qxF "$wt"; then k session; continue; fi
+        esc="$HOME/.claude/projects/$(printf '%s' "$wt" | sed 's/[^A-Za-z0-9]/-/g')"
+        if [ -d "$esc" ] && [ -n "$(find "$esc" -maxdepth 1 -name '*.jsonl' -mtime "-$days" -print -quit 2>/dev/null)" ]; then k recent; continue; fi
+        gd="$(git -C "$wt" rev-parse --absolute-git-dir 2>/dev/null)" || { k broken; continue; }
+        if [ -n "$(find "$gd/logs/HEAD" "$gd/HEAD" -mtime "-$days" -print -quit 2>/dev/null)" ] ||
+           [ -n "$(find "$wt" -mindepth 1 -maxdepth 1 -mtime "-$days" -not -name node_modules -not -name .next -not -name .git -print -quit 2>/dev/null)" ]; then
+          k recent; continue
+        fi
+        if [ -n "$(git -C "$wt" ls-files -u 2>/dev/null | head -n 1)" ]; then k unfinished-merge; continue; fi
+        if [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ]; then
+          ign="$(cd "$wt" && git ls-files --others --ignored --exclude-standard --directory 2>/dev/null | grep -Ev "$DISK_REBUILD_RE" | head -n 1 || true)"
+          [ -n "$ign" ] && { printf 'go-dirty\tignored-files\t%s\t%s\n' "$wt" "$repo"; continue; }
+          printf 'go-clean\tclean\t%s\t%s\n' "$wt" "$repo"; continue
+        fi
+        untr="$(cd "$wt" && git ls-files --others --exclude-standard -z 2>/dev/null | xargs -0 du -ck 2>/dev/null | tail -n 1 | cut -f1 || true)"
+        [ "${untr:-0}" -le 204800 ] || { k big-untracked; continue; }
+        printf 'go-dirty\tchanges\t%s\t%s\n' "$wt" "$repo"
+      done 3< <(git -C "$repo" worktree list --porcelain 2>/dev/null | awk '
+        /^worktree /{p=substr($0,10); b=""; l=0} /^branch /{b=substr($0,19)} /^locked/{l=1}
+        /^$/{ if (p!="") print p "\t" b "\t" l; p="" } END{ if (p!="") print p "\t" b "\t" l }')
+    done
+  done < <(clean_cfg '.roots[]?')
+  return 0
+}
+
+# Back up what only this worktree has, then remove it. Fails (and keeps the worktree) when a backup fails.
+disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
+  local wt="$1" repo="$2" name dest ign kb before
+  name="$(basename "$repo")-$(basename "$wt")"
+  if [ -n "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ]; then
+    before="$(git -C "$repo" rev-parse -q --verify refs/stash 2>/dev/null || true)"
+    git -C "$wt" stash push -u -q -m "deploy-center backup of $(basename "$wt")" || return 1
+    local now; now="$(git -C "$repo" rev-parse -q --verify refs/stash 2>/dev/null || true)"
+    [ -n "$now" ] && [ "$now" != "$before" ] || return 1
+    git -C "$repo" update-ref "refs/deploy-center/backup/$name" "$now" || return 1
+    git -C "$repo" stash drop -q "stash@{0}" >/dev/null 2>&1 || true
+  fi
+  ign="$(cd "$wt" && git -c core.quotePath=false ls-files --others --ignored --exclude-standard 2>/dev/null | grep -Ev "$DISK_REBUILD_RE" || true)"
+  if [ -n "$ign" ]; then
+    kb="$(cd "$wt" && printf '%s\n' "$ign" | tr '\n' '\0' | xargs -0 du -ck 2>/dev/null | tail -n 1 | cut -f1)"
+    [ "${kb:-0}" -le 51200 ] || return 1
+    dest="$DISK_DIR/backup/$name"; mkdir -p "$dest" || return 1
+    (cd "$wt" && printf '%s\n' "$ign" | while IFS= read -r f; do mkdir -p "$dest/$(dirname "$f")" && cp -pP "$f" "$dest/$f"; done) || return 1
+  fi
+  git -C "$repo" worktree remove --force "$wt" || return 1
+  git -C "$repo" worktree prune 2>/dev/null || true
+}
+
 disk_sum_kb() { tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
 
 # The steps of `disk free`: "<id>\t<estimate kb>\t<what>" for each tool that is there.
@@ -353,7 +456,13 @@ disk_steps() {  # disk_steps <report json>
   local deps tr
   deps="$(disk_deps_old)"
   [ -z "$deps" ] || printf 'deps\t%s\t%s\n' "$(printf '%s\n' "$deps" | disk_sum_kb)" "node_modules and build output of projects unchanged for ${DEPLOYS_DEPS_DAYS:-14} days ($(printf '%s\n' "$deps" | wc -l | tr -d ' ') folders; npm install brings them back)"
-  local wts
+  local wts old
+  old="$(disk_old_worktrees | grep '^go-' || true)"
+  [ -z "$old" ] || printf 'worktrees-old	%s	%s
+' "$(printf '%s
+' "$old" | cut -f3 | disk_sum_kb)" "Claude worktrees unused for $(disk_transcript_days) days and not held by an open session ($(printf '%s
+' "$old" | grep -c '^go-clean' | tr -d ' ') clean, $(printf '%s
+' "$old" | grep -c '^go-dirty' | tr -d ' ') with changes backed up first; branches stay)"
   wts="$(disk_done_worktrees)"
   [ -z "$wts" ] || printf 'worktrees-done\t%s\t%s\n' "$(printf '%s\n' "$wts" | cut -f1 | disk_sum_kb)" "finished Claude worktrees: PR merged on GitHub, no changes, not in use ($(printf '%s\n' "$wts" | wc -l | tr -d ' ') folders; branches stay)"
   tr="$(disk_transcripts_old)"
@@ -405,6 +514,10 @@ disk_run_step() {  # disk_run_step <id>
         git -C "$repo" worktree prune 2>/dev/null || true
       done <<<"$l"; fi
       return "$rc" ;;
+    worktrees-old)
+      local l wt repo rc=0; l="$(disk_old_worktrees | grep '^go-' || true)"
+      if [ -n "$l" ]; then while IFS=$'\t' read -r _ _ wt repo; do disk_retire_worktree "$wt" "$repo" || { echo "kept $wt: backup or removal failed"; rc=1; }; done <<<"$l"; fi
+      return "$rc" ;;
     deps|transcripts)
       local list e rc=0
       if [ "$1" = deps ]; then list="$(disk_deps_old)"; else list="$(disk_transcripts_old)"; fi
@@ -422,7 +535,7 @@ disk_free_main() {
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --auto) auto=1 ;; --json) ;; *) die "Usage: deploys disk free [--yes] [--json]" ;; esac; done
   rep="$(disk_report 0)"; steps="$(disk_steps "$rep")"
   # The automatic run (perf agent) leaves transcripts and project dependencies alone: only a click deletes those.
-  [ "$auto" != 1 ] || steps="$(printf '%s\n' "$steps" | grep -vE '^(deps|transcripts)'$'\t' || true)"
+  [ "$auto" != 1 ] || steps="$(printf '%s\n' "$steps" | grep -vE '^(deps|transcripts|worktrees-old)'$'\t' || true)"
   local keep; keep="$(jq -c '[.categories[] | select(.action != "auto") | {id, label, kb, action, hint}]' <<<"$rep")"
   if [ "$yes" != 1 ]; then
     if [ "${json:-0}" = 1 ]; then
@@ -559,13 +672,15 @@ disk_tick() {
 #   docker   every unused image and the whole build cache (containers and volumes stay)
 #   caches   ~/Library/Caches, except folders of apps that run and Apple's own
 #   pip|bun  their download caches          trash   the Trash (for good)
-DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged"
+DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-repack"
 disk_clear_what() {
   case "$1" in
     docker) echo "every unused Docker image and the whole build cache; containers and volumes stay" ;;
     caches) echo "app caches in ~/Library/Caches, except those of running apps and Apple's; apps rebuild them" ;;
     pip) echo "pip cache purge" ;; bun) echo "bun pm cache rm" ;;
     trash) echo "everything in the Trash, for good" ;;
+    worktrees-idle) echo "worktree folders next to your projects unused for the set days and not held by an open session; changes and .env are backed up first, branches stay" ;;
+    git-repack) echo "packs the same git objects only once (git repack -a -d) in repositories whose packs repeat them; history and branches stay" ;;
     worktrees-merged) echo "worktree folders next to your projects whose PR is merged on GitHub, without changes and not in use; branches stay" ;;
   esac
 }
@@ -597,6 +712,17 @@ disk_clear_run() {
         git -C "$repo" worktree prune 2>/dev/null || true
       done <<<"$l"; fi
       return "$rc" ;;
+    worktrees-idle)
+      local l wt repo rc=0; l="$(disk_old_worktrees named | grep '^go-' || true)"
+      if [ -n "$l" ]; then while IFS=$'\t' read -r _ _ wt repo; do disk_retire_worktree "$wt" "$repo" || { echo "kept $wt: backup or removal failed"; rc=1; }; done <<<"$l"; fi
+      return "$rc" ;;
+    git-repack)
+      local l repo rc=0; l="$(disk_git_bloated)"
+      if [ -n "$l" ]; then while IFS=$'\t' read -r repo _ _; do
+        nice -n 19 git -C "$repo" repack -a -d -q || rc=1
+        git -C "$repo" prune-packed 2>/dev/null || true
+      done <<<"$l"; fi
+      return "$rc" ;;
     pip) if command -v pip3 >/dev/null 2>&1; then pip3 cache purge; else pip cache purge; fi ;;
     bun) bun pm cache rm ;;
     trash) find "$HOME/.Trash" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null \
@@ -609,7 +735,15 @@ disk_clear_main() {
   case " $DISK_CLEAR_IDS " in *" $id "*) [ -n "$id" ] ;; *) false ;; esac || die "Usage: deploys disk clear <$(echo "$DISK_CLEAR_IDS" | tr ' ' '|')> [--yes] [--json]"
   rep="$(disk_report 0)"
   local n=""
-  if [ "$id" = worktrees-merged ]; then
+  if [ "$id" = worktrees-idle ]; then
+    local l; l="$(disk_old_worktrees named | grep '^go-' || true)"
+    n="$(printf '%s' "$l" | grep -c . || true)"
+    kb="$([ -z "$l" ] && echo 0 || printf '%s\n' "$l" | cut -f3 | disk_sum_kb)"
+  elif [ "$id" = git-repack ]; then
+    local l; l="$(disk_git_bloated)"
+    n="$(printf '%s' "$l" | grep -c . || true)"
+    kb="$([ -z "$l" ] && echo 0 || printf '%s\n' "$l" | awk -F'\t' '{s+=$2-$3} END{print s+0}')"
+  elif [ "$id" = worktrees-merged ]; then
     local l; l="$(disk_done_worktrees named)"
     n="$(printf '%s' "$l" | grep -c . || true)"
     kb="$([ -z "$l" ] && echo 0 || printf '%s\n' "$l" | cut -f1 | disk_sum_kb)"
@@ -647,12 +781,13 @@ disk_map_kind() {  # disk_map_kind <path>: a short kind for a folder, from gener
     */Application\ Support/Claude/scratch-workspaces*) echo claude-sessions ;;
     */Application\ Support/Claude) echo claude-app ;;
     */Containers/com.docker.docker*) echo docker ;;
-    */Library/Caches|*/Library/Caches/*|*/.cache|*/.npm|*/Library/pnpm) echo caches ;;
+    */Library/Caches|*/Library/Caches/*|*/.npm|*/Library/pnpm) echo caches ;;
     */Containers/net.whatsapp*|*/Group\ Containers/*whatsapp*|*/Group\ Containers/*Telegram*) echo chat-media ;;
     *.fcpbundle|*.photoslibrary|*.lrcat*|*/Lightroom) echo media-library ;;
     */Developer/CoreSimulator*|*/Developer/XCTestDevices|*/Developer/Xcode*) echo simulators ;;
     */.config/deploys/scan*) echo deploys-scan ;;
-    */huggingface*|*/models|*/lora*|*/checkpoints) echo models ;;
+    */.cache/huggingface*|*/huggingface*|*/models|*/lora*|*/checkpoints) echo models ;;
+    */.cache|*/.cache/*) echo tool-cache ;;
     /Applications|/Applications/*) echo apps ;;
     /private/var/run/com.apple.security.cryptexd*|/private/var/vm*|/private/var/db*|/System*|/Library/Apple*) echo system ;;
     /private/var/folders*) echo temp ;;
@@ -726,6 +861,9 @@ disk_main() {
   case "${1:-}" in
     free) shift; disk_free_main "$@"; return ;;
     clear) shift; disk_clear_main "$@"; return ;;
+    old-worktrees) local x sc=claude; for x in "${@:2}"; do case "$x" in --json) ;; --named) sc=named ;; *) die "Usage: deploys disk old-worktrees [--named] [--json]" ;; esac; done
+      if [ "${json:-0}" = 1 ]; then disk_old_worktrees "$sc" | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {status:.[0], reason:.[1], path:.[2], repo:.[3]})'
+      else disk_old_worktrees "$sc" | awk -F'\t' '{printf "%-9s %-14s %s\n", $1, $2, $3}'; fi; return ;;
     map) shift; local rf=0 x; for x in "$@"; do case "$x" in --refresh) rf=1 ;; --json) ;; *) die "Usage: deploys disk map [--refresh] [--json]" ;; esac; done
          if [ "${json:-0}" = 1 ]; then disk_map "$rf"; else disk_map "$rf" | disk_map_print; fi; return ;;
     transcript-days)
