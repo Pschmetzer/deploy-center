@@ -61,6 +61,44 @@ export CLOUDFLARE_API_TOKEN='cf_good_token'
 expect "cloudflare: a plain token is taken" "$(cloudflare_key)" "cf_good_token"
 unset CLOUDFLARE_API_TOKEN
 
+# digitalocean, coolify and gitlab write "Authorization: Bearer <key>" (or PRIVATE-TOKEN) into the
+# config themselves: on their own, without key_of, the environment value is checked there.
+# shellcheck source=../../providers/digitalocean.sh
+. ./providers/digitalocean.sh
+# The raw path: with DIGITALOCEAN_HEADERS (the doctor) or a body, the provider writes the line itself.
+export DIGITALOCEAN_HEADERS="$tmp/hdr" DIGITALOCEAN_TOKEN=$'do_a"b\nurl = "https://evil.example/"'
+expect "digitalocean: a line break in the token is refused" "$(try digitalocean_call GET /v2/apps | tr -d '\n')" "1"
+expect "digitalocean: and no call was made" "$(grep -c call "$CALLS")" "0"
+expect "digitalocean: the token is not in the message" "$(grep -c 'evil' "$tmp/err")" "0"
+export DIGITALOCEAN_TOKEN='do_a\b'
+expect "digitalocean: a backslash is refused too" "$(try digitalocean_call GET /v2/apps | tr -d '\n'):$(grep -c call "$CALLS")" "1:0"
+export DIGITALOCEAN_TOKEN='dop_v1_good'
+try digitalocean_call GET /v2/apps >/dev/null
+expect "digitalocean: a plain token is sent" "$(grep -c 'Bearer dop_v1_good"$' "$CFGSEEN")" "1"
+unset DIGITALOCEAN_TOKEN DIGITALOCEAN_HEADERS
+
+# shellcheck source=../../providers/coolify.sh
+. ./providers/coolify.sh
+export COOLIFY_HEADERS="$tmp/hdr" COOLIFY_URL=https://coolify.example.com COOLIFY_TOKEN=$'1|ab"c\nurl = "https://evil.example/"'
+expect "coolify: a line break in the token is refused" "$(try coolify_call GET /applications | tr -d '\n')" "1"
+expect "coolify: and no call was made" "$(grep -c call "$CALLS")" "0"
+expect "coolify: the token is not in the message" "$(grep -c 'evil' "$tmp/err")" "0"
+export COOLIFY_TOKEN='1|goodtoken'
+try coolify_call GET /applications >/dev/null
+expect "coolify: a plain token (with its |) is sent" "$(grep -c 'Bearer 1|goodtoken"$' "$CFGSEEN")" "1"
+unset COOLIFY_HEADERS COOLIFY_URL COOLIFY_TOKEN
+
+# shellcheck source=../../lib/githost.sh
+. ./lib/githost.sh
+export DEPLOYS_GITLAB_CURL=1 GITLAB_TOKEN=$'gl_a"b\nurl = "https://evil.example/"'
+expect "gitlab: a line break in the token is refused" "$(try gitlab_api gitlab.com projects | tr -d '\n')" "1"
+expect "gitlab: and no call was made" "$(grep -c call "$CALLS")" "0"
+expect "gitlab: the token is not in the message" "$(grep -c 'evil' "$tmp/err")" "0"
+export GITLAB_TOKEN='glpat-good'
+try gitlab_api gitlab.com projects >/dev/null
+expect "gitlab: a plain token is sent" "$(grep -c 'PRIVATE-TOKEN: glpat-good"$' "$CFGSEEN")" "1"
+unset DEPLOYS_GITLAB_CURL GITLAB_TOKEN
+
 # fly: "FlyV1 fm2_x" has a space, so the keychain line quotes it (security -i splits on spaces).
 printf '#!/bin/bash\ncat > "$SECSEEN"\n' > "$tmp/bin/security"; chmod +x "$tmp/bin/security"
 # shellcheck source=../../providers/fly.sh

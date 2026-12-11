@@ -78,6 +78,9 @@ coolify_key() {
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$COOLIFY_KEYCHAIN" -w 2>/dev/null)" || k=""
   fi
   [ -n "$k" ] || { echo "No Coolify token. Create one in Coolify under Keys & Tokens > API tokens (read, write, deploy), then: pbpaste | deploys coolify set-key" >&2; return 1; }
+  # The key goes into a line of curl's config: a quote, backslash or line break would add a directive.
+  # key_of refuses those already; the environment and keychain paths on their own are checked here.
+  case "$k" in *[\"\\]*|*[[:cntrl:]]*) echo "The Coolify token has a character a token cannot have (quote, backslash or line break): set it again (COOLIFY_TOKEN or deploys coolify set-key)" >&2; return 1;; esac
   printf '%s' "$k"
 }
 
