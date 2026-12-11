@@ -28,7 +28,7 @@ deploys doctor --fix [--json]           # what to do about each problem, as comm
 deploys morning [--hours 24] [--json] [--no-notify] [--no-file] [--offline]   # overnight: what was deployed, failed, merged (deploys prs), handed to autofix and still waits, who is on call today and the open claims; writes ~/.config/deploys/morning/<date>.txt (the newest 30 stay) and sends one notification (also to DEPLOYS_NOTIFY_CMD). Starts nothing
 deploys morning schedule on [08:00] | off | status [--json]   # the same every morning (launchd; off until you turn it on)
 deploys tasks [list|blocks|add|remove|enable|disable|run|tick|schedule|save|routine|set-token|accounts|repos|prompt|status]   # your own prompts sent to a Claude Code routine for chosen repos, once, hourly, daily or weekly (~/.config/deploys/tasks.json), to the routine of the Claude account signed in now; nothing goes out without --yes or `deploys tasks schedule on`. DEPLOYS_TASKS_TOKEN, DEPLOYS_TASKS_PER_DAY (30), DEPLOYS_TASKS_PER_TASK (24), DEPLOYS_TASKS_LATE (360 minutes), DEPLOYS_TASKS_ACCOUNT and DEPLOYS_TASKS_CLOCK (tests) ([TASKS.md](TASKS.md))
-deploys digest [--days 7] [--json] [--no-savings]   # the last week from the journal: deploys, failures, rollbacks, busiest day, projects, and the saving of `ledger` (an estimate; --no-savings skips it, it needs the network)
+deploys digest [--days 7] [--json] [--no-savings]   # the last week from the journal: deploys, failures, rollbacks, busiest day, who started them, the team's approvals (approved, by whom, forced, asked), projects, and the saving of `ledger` (an estimate; --no-savings skips it, it needs the network)
 deploys oncall set team-web [--from 2026-12-14]   # who is on call from that day; `oncall rota a,b,c [--weeks 8]` one week each from this Monday; `oncall` / `oncall list` [--json]; the digest names who is on call
 deploys oncall swap 2026-12-24 sam       # one day with someone else, the rota stays (`swap 2026-12-24 --undo`); oncall, list, the digest and failing name it on that day
 deploys oncall at 2026-12-24 [--json]    # who is on call that day, past or to come (a swap counted)
@@ -180,7 +180,7 @@ deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove
 
 ```bash
 deploys config [--json] [--refresh]     # the effective config, and where each value came from
-deploys team add|remove owner/repo | list | refresh | journal
+deploys team add|remove owner/repo | list | refresh | journal | ask <project>
 deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # see JOURNAL.md
 deploys journal backup [--keep 30] [--dir <folder>]   # a copy of the journal in config/backups (0600), checked first like verify: a broken chain is copied all the same, named "-broken" and said (exit 1); no copy when nothing changed; the oldest over --keep go
 deploys journal restore <file|name|latest> [--yes] [--allow-broken]   # a copy back in place: without --yes only what would change (lines, how many would be gone); the chain must hold; --yes backs up the journal now first
@@ -246,6 +246,7 @@ deploys perf install [--clean] [--docker] [--shed] [--stop-finished] --yes | uni
 deploys local-sessions [--json]         # Claude Code sessions on this Mac: tasks started together on one repo, twins, idle ones (LOCAL-SESSIONS.md)
 deploys local-sessions stop <pid> --yes # end one session (its transcript file stays); without --yes only what it would do
 deploys desktop-sessions [--json]       # the desktop app's Code sessions per account: done but not archived yet (LOCAL-SESSIONS.md)
+deploys desktop-sessions close [--idle-hours N] [--yes]   # ends the process of finished sessions idle for N hours (default 4); asks/--yes, archives nothing (LOCAL-SESSIONS.md)
 deploys desktop-sessions nudge on|off   # the switch for keeping idle sessions going, in nudge.json (LOCAL-SESSIONS.md)
 deploys local-sessions set max-local 30 | bundle-to 3 | burst-min 10 | idle-min 60   # yellow count, what counts as started together, idle
 deploys ai explain|notes|ship my-project   # ask Claude with your own key, see CLAUDE-IN-APP.md

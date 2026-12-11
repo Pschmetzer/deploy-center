@@ -4,6 +4,8 @@ Every deploy, rollback and cancel that Deploy Center starts is written to a jour
 
 Where it is: the app's journal file (on Linux, in the config folder); `DEPLOYS_JOURNAL` points the CLI at another file.
 
+Lines written by `deploys` also say who ran the command (`by`, see [TEAM.md](TEAM.md#who-deployed-what)).
+
 ## Check it
 
 ```bash
