@@ -39,6 +39,7 @@ MainActor.assumeIsolated {
     suite_round19_sessions()
     suite_round19_search()
     suite_round19_sort()
+    suite_round19_waiting()
     suite_round18_sessions()
     suite_round17_stale()
     suite_round17_keys()
