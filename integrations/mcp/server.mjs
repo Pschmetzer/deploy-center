@@ -756,7 +756,8 @@ const tools = [
     description:
       "The Claude Code sessions on this Mac as they report themselves through the deploy-center plugin (option session_control; deploys control list --json): " +
       "per session id, folder (cwd), state (working, waiting = turn ended, ended, gone = process gone), lastAt, the Bash call that runs (bash.command, bashS seconds), " +
-      "`calls` (its running Bash shells: pid, ageS, procs, command), `pending` (a message waits), and `stuck` with a `reason` (a Bash call or no step for over stuckMin minutes, default 20). " +
+      "`calls` (its running Bash shells: pid, ageS, procs, command), `pending` (a message waits), `waitingS` (how long a session that ended its turn has waited for the human), `cpu` and `mb` (its processes), " +
+      "and `stuck` with a `reason` (a Bash call over its `stuckAfterMin`, a per-command limit from deploys control limit, or no step for over stuckMin minutes, default 20). " +
       "A Bash call that runs long can also be an approval nobody gave: say so instead of guessing. Read-only. Empty when the option is off.",
     inputSchema: {
       type: "object",

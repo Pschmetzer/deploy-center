@@ -116,6 +116,9 @@ deploys control send <session> "Please stop after this step and report."   # --s
 deploys control abort <session>            # shows which Bash calls would end (longer than 60 s)
 deploys control abort <session> --yes      # ends them; the session is told why
 deploys control clean --days 1             # removes the records of sessions that ended over a day ago
+deploys control watch                      # the list again every 5 s until Ctrl-C
+deploys control watch --notify             # and a notification with the folder when a session hangs
+deploys control limit xcodebuild 60        # a Bash call with xcodebuild counts as stuck after 60 min (limit: the rules)
 ```
 
 A session is named by its id, the start of it (four characters or more), or its folder when only
