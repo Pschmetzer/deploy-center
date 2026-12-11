@@ -6,7 +6,7 @@
 #     -v "$PWD/deploys-config:/config" deploys changed --json
 # Pinned by digest (the multi-arch index), so a rebuild gets the same base. To update:
 #   docker buildx imagetools inspect node:22-bookworm-slim   (the Digest: line)
-FROM node:26-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c
 
 ARG VERCEL_CLI_VERSION=65.12.1
 # WITH_VERCEL=0 leaves the Vercel CLI out (about 250 MB less): for Render, Netlify and the other hosts that need only curl.
