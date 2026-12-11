@@ -315,6 +315,22 @@ enum SessionControlText {
         return L("Waiting for you for \(span(idle))", "Wartet seit \(span(idle)) auf dich")
     }
 
+    /// "Most load first" (IDEEN-23 4): the stuck ones stay on top, then by CPU (none last), then by memory, then by folder.
+    static func byLoad(_ live: [ControlSession]) -> [ControlSession] {
+        live.sorted {
+            let a = ($0.stuck ? 0 : 1, -($0.cpu ?? -1), -($0.mb ?? -1)), b = ($1.stuck ? 0 : 1, -($1.cpu ?? -1), -($1.mb ?? -1))
+            return a != b ? a < b : ($0.folder.lowercased(), $0.session) < ($1.folder.lowercased(), $1.session)
+        }
+    }
+    /// The list in the order the picker names: "idle", "load", or the usual one.
+    static func ordered(_ live: [ControlSession], by order: String) -> [ControlSession] {
+        switch order {
+        case "idle": return byIdle(live)
+        case "load": return byLoad(live)
+        default: return live
+        }
+    }
+
     /// "Longest idle first" (IDEEN-19 3): the stuck ones stay on top, then by `idleS` (none last), then by folder.
     static func byIdle(_ live: [ControlSession]) -> [ControlSession] {
         live.sorted {
@@ -703,7 +719,7 @@ struct SessionControlView: View {
     @AppStorage("sessionControlOnlyStuck") private var onlyStuck = false
     /// Only the waiting sessions (IDEEN-22 5); one of the two switches at a time.
     @AppStorage("sessionControlOnlyWaiting") private var onlyWaitingOn = false
-    /// "folder" (the usual order) or "idle": longest idle first (IDEEN-19 3); remembered.
+    /// "folder" (the usual order), "idle": longest idle first (IDEEN-19 3), or "load": most CPU first (IDEEN-23 4); remembered.
     @AppStorage("sessionControlSort") private var sortOrder = "folder"
     /// Cancelled messages by session ID (IDEEN-23 2), found again when the sheet opens; only while the app runs.
     @State private var drafts: [String: String] = [:]
@@ -755,6 +771,7 @@ struct SessionControlView: View {
                     Picker(L("Sort", "Sortieren"), selection: $sortOrder) {
                         Text(L("By folder", "Nach Ordner")).tag("folder")
                         Text(L("Longest idle first", "Am längsten still zuerst")).tag("idle")
+                        Text(L("Most load first", "Höchste Last zuerst")).tag("load")
                     }
                     .labelsHidden().fixedSize().controlSize(.small)
                     .help(L("The order of the sessions; the stuck ones stay on top", "Reihenfolge der Sitzungen; hängende bleiben oben"))
@@ -793,7 +810,7 @@ struct SessionControlView: View {
             } else {
                 ScrollView {
                     VStack(spacing: 8) {
-                        let ordered = SessionControlText.pinnedFirst(sortOrder == "idle" ? SessionControlText.byIdle(store.live) : store.live, pinned: store.pinned)
+                        let ordered = SessionControlText.pinnedFirst(SessionControlText.ordered(store.live, by: sortOrder), pinned: store.pinned)
                         let shown = SessionControlText.onlyWaiting(SessionControlText.shown(ordered, onlyStuck: onlyStuck), onlyWaitingOn)
                             .filter { SessionControlText.matches($0, search) }
                         ForEach(shown) { row($0) }

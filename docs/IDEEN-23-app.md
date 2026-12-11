@@ -9,7 +9,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 1. Eigene Vorlagen: unter den festen Vorlagen im Nachrichtenfenster stehen eigene, eine je Zeile in den Einstellungen des Fensters, nur auf diesem Mac. Status: PR (`SessionControlText.allTemplates`; die Liste steht aufklappbar im Nachrichtenfenster, Zeilen, die wie ein Schlüssel aussehen, fallen weg).
 2. Entwurf behalten: wer das Nachrichtenfenster mit „Abbrechen“ schließt, findet den Text beim nächsten Öffnen für dieselbe Sitzung wieder; gesendet oder leer löscht ihn. Status: PR (`SessionControlText.keepDraft`; nur im Speicher, solange die App läuft, damit nichts Geheimes auf der Platte landet; die Zeile zeigt, dass ein Entwurf wartet).
 3. Mitteilung, wenn eine Sitzung endet (abschaltbar, aus für stumm geschaltete Sitzungen): „shop ist fertig“. Status: PR (`SessionControlText.newlyEnded`; Schalter mit Zielflagge, anfangs aus; der erste Blick nach dem Start meldet nichts).
-4. Sortieren nach Last: CPU zuerst, damit die Sitzung auffällt, die den Mac bremst. Status: offen.
+4. Sortieren nach Last: CPU zuerst, damit die Sitzung auffällt, die den Mac bremst. Status: PR (`SessionControlText.byLoad`; dann Speicher; ohne Werte zuletzt).
 5. Alte Sitzungen ausblenden: Schalter „ruhige ausblenden“ für Sitzungen, die seit über zwei Stunden nichts getan haben und nicht warten. Status: offen.
 6. Befehl zum Fortsetzen kopieren: `cd '<Ordner>' && claude --resume <ID>`, sicher in Anführungszeichen, für ein Terminal auf diesem Mac. Status: offen.
 7. Zeile als Text kopieren: Ordner, Zustand, laufender Befehl (Geheimnisse maskiert), Wartezeit – für einen Chat. Status: offen.

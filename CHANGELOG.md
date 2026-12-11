@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: sort by load, the session with the most CPU first.
 - `deploys doctor --text` says how old the newest journal backup is: a `FIX` after 14 days (`DEPLOYS_BACKUP_DAYS`), a note when there is none yet
 - Claude Code sessions window: an optional notification when a session ends (off at first, never for muted sessions).
 - `deploys oncall at <YYYY-MM-DD>` says who is on call on that day, a swap counted (`--json` too)
