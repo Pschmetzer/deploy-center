@@ -10,7 +10,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 2. Suchwort `is:bash`: gerade läuft ein Bash-Aufruf. Status: PR (`SessionControlText.isToken`).
 3. Letzte Suchen: ein kleines Menü neben dem Suchfeld mit den letzten fünf Suchen (nur auf diesem Mac). Status: PR (`SessionControlText.rememberSearch`, `searchList`; ↩ im Feld merkt eine Suche, nichts, was wie ein Schlüssel aussieht).
 4. Sortieren „Höchster Speicher zuerst“ (`mb`), neben „Höchste Last zuerst“, das nach CPU geht. Status: PR (`SessionControlText.byMemory`; hängende bleiben oben).
-5. „Gerade beendet“: Rechtsklick „Nur diese ausblenden“ blendet eine einzelne Zeile aus. Status: offen.
+5. „Gerade beendet“: Rechtsklick „Nur diese ausblenden“ blendet eine einzelne Zeile aus. Status: PR (`SessionControlText.unhiddenEnded` mit einer ID; wie „Ausblenden“ nur, solange das Fenster offen ist).
 6. Mitteilung, wenn alle Sitzungen zusammen über 8 GB Speicher kommen (abschaltbar, anfangs aus, einmal je Überschreiten). Status: offen.
 7. Rechtsklick auf „Gesendet vor 3 min …“ kopiert den gesendeten Text. Status: offen.
 8. ⌘] und ⌘[ wählen die nächste und vorige Sortierung; beide stehen in der Liste der Tastenkürzel (⌘/). Status: offen.

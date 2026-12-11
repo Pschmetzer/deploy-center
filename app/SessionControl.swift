@@ -1612,6 +1612,9 @@ struct SessionControlView: View {
                                     if let p = SessionControlText.copyablePath(e, demo: Demo.on) {
                                         Button(L("Copy the folder path", "Ordnerpfad kopieren")) { Pasteboard.copy(p) }
                                     }
+                                    // Just this line (IDEEN-32 5), not all of them as "Hide" does.
+                                    Divider()
+                                    Button(L("Hide only this one", "Nur diese ausblenden")) { hiddenEnded.insert(e.session) }
                                 }
                         }
                     }

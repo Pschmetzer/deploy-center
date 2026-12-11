@@ -32,3 +32,9 @@ import Foundation
     let none = controlSession20("n"), stuck = controlSession("x", state: "working", stuck: true)
     expect("32-4 order", SessionControlText.ordered([small, none, stuck, big], by: "memory").map(\.session), ["x", "b", "s", "n"])
 }
+
+@MainActor func suite_round32_hideone() {
+    // 5: one hidden line, the others stay.
+    let a = controlSession("a", state: "ended"), b = controlSession("b", state: "ended")
+    expect("32-5 one hidden", SessionControlText.unhiddenEnded([a, b], hidden: ["a"]).map(\.session), ["b"])
+}
