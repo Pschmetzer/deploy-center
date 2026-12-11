@@ -1,0 +1,28 @@
+// App tests: round 28 (app), the Claude Code sessions window (docs/IDEEN-28-app.md). Called from tests/app/main.swift.
+// `controlSession20(...)` comes from round20-sessions.swift, `controlSession(...)` from round18-sessions.swift.
+
+import AppKit
+
+@MainActor func suite_round28_steps() {
+    // 1: steps since the message; nothing before a step or without counts.
+    expect("28-1 steps", SessionControlText.stepsSince(atSend: 30, now: 42) ?? "nil", L("since then 12 steps", "seitdem 12 Schritte"))
+    expect("28-1 one", SessionControlText.stepsSince(atSend: 30, now: 31) ?? "nil", L("since then 1 step", "seitdem 1 Schritt"))
+    expect("28-1 none yet", SessionControlText.stepsSince(atSend: 30, now: 30) ?? "nil", "nil")
+    expect("28-1 no counts", SessionControlText.stepsSince(atSend: nil, now: 30) ?? "nil", "nil")
+}
+
+@MainActor func suite_round28_pickedup() {
+    // 2: picked up once nothing waits unread.
+    expect("28-2 picked up", SessionControlText.pickedUp(pending: false) ?? "nil", L("picked up", "abgeholt"))
+    expect("28-2 still waiting", SessionControlText.pickedUp(pending: true) ?? "nil", "nil")
+}
+
+@MainActor func suite_round28_sentline() {
+    // 1 and 2 together on one line.
+    let at = Date(timeIntervalSince1970: 1000)
+    let line = SessionControlText.sentLine("Run the tests.", at: at, now: at.addingTimeInterval(180), pending: false, toolsAtSend: 5, tools: 8)
+    expect("28 sent line", line, SessionControlText.sentNote("Run the tests.", at: at, now: at.addingTimeInterval(180)) + " · "
+           + L("picked up", "abgeholt") + " · " + L("since then 3 steps", "seitdem 3 Schritte"))
+    expect("28 sent line, waiting", SessionControlText.sentLine("x", at: at, now: at, pending: true, toolsAtSend: nil, tools: nil),
+           SessionControlText.sentNote("x", at: at, now: at))
+}

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the sent line says "picked up" once the session has read the message.
+- Claude Code sessions window: after a message, the row counts the steps the session has taken since.
 - `deploys disk clear compress`: transparent APFS compression for projects under the clean roots untouched for 30 days (macOS; `afsctool -c` when installed, else `ditto --hfsCompression`). The files stay usable; git packs, compressed media and archives and open files are left alone. The plan estimates the savings from a sample. In Free Disk Space: "Compress …", with confirmation
 - `deploys control history --summary`: per folder the number of Claude Code sessions, their time, tool calls and failed ones
 - `deploys control show` finds a session whose record was cleaned in the history and shows that line

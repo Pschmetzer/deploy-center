@@ -1,0 +1,21 @@
+# Deploy Center – Ideen, Runde 28 (Mac-App)
+
+Ideen für die Mac-App (`app/*.swift`), zuerst für das Fenster der Claude-Code-Sitzungen (`app/SessionControl.swift`).
+Nichts davon startet einen Build, Deploy oder Rollback, und nichts bestätigt eine Berechtigungsabfrage von Claude.
+Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Geprüft wird nur von der macOS-CI (kein Swift auf Linux).
+
+## Claude-Code-Sitzungen
+
+1. Schritte seit deiner Nachricht: unter „Gesendet vor 3 min“ steht „seitdem 12 Schritte“, damit man sieht, ob sie daran arbeitet. Status: PR (`SessionControlText.stepsSince`; der Zählerstand beim Senden bleibt nur, solange die App läuft).
+2. Abgeholt: „Gesendet vor 3 min · abgeholt“, sobald die Sitzung die Nachricht gelesen hat. Status: PR (`SessionControlText.pickedUp`; aus `pending` im Herzschlag).
+3. Die Prozess-ID steht im Tooltip der Laufzeit (für die Aktivitätsanzeige). Status: offen.
+4. Ordner im Terminal öffnen: Rechtsklick auf den Ordner-Knopf. Startet nichts in der Sitzung. Status: offen.
+5. Fortschritt bis „hängt“: ein schmaler Balken unter dem laufenden Befehl, wie weit er bis zur Grenze ist. Status: offen.
+6. Suchwörter `is:stuck`, `is:waiting`, `is:working` in der Suche des Sitzungsfensters. Status: offen.
+7. „Gerade beendet“ nennt, wie lange die Sitzung lief. Status: offen.
+8. „Hängende kopieren“: die Zeilen aller hängenden Sitzungen als Text (maskiert) für einen Chat. Status: offen.
+
+## Hauptfenster
+
+9. ⌥⌘T öffnet „Seiten für die Prüfung nach dem Deploy …“ der hervorgehobenen Zeile. Status: offen.
+10. ⌥⌘B öffnet das Monatsbudget der hervorgehobenen Zeile (nur Vercel). Status: offen.
