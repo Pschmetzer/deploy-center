@@ -554,6 +554,69 @@ expect "hf-old: the current revision still resolves" "$(cat "$H/snapshots/bbb222
 expect "hf-old: without refs the newest stays" "$(ls "$N/snapshots" | tr '\n' ' ')$(ls "$N/blobs" | tr '\n' ' ')" "c2 x2 "
 expect "hf-old: a download in progress is left alone" "$(ls "$P/snapshots" | tr '\n' ' ')" "d1 d2 "
 expect "hf-old: nothing left" "$(json=1 cli disk clear hf-old --json | jq .count)" 0
+# compress: idle projects get transparent APFS compression (macOS only).
+C="$tmp/cc"; P="$C/idle"; Q="$C/busy"
+for r in "$P" "$Q"; do mkdir -p "$r/src" "$r/media"; git -C "$r" init -q -b main; git -C "$r" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init; done
+printf '{"roots":["%s"]}' "$C" > "$DEPLOYS_CONFIG/clean.json"
+for i in $(seq 1 3000); do echo "line $i of a made-up file that compresses well"; done > "$P/src/data.txt"
+cp "$P/src/data.txt" "$P/src/held.txt"; cp "$P/src/data.txt" "$P/media/clip.mp4"; cp "$P/src/data.txt" "$Q/src/data.txt"
+mkdir -p "$P/.git/objects/pack"; cp "$P/src/data.txt" "$P/.git/objects/pack/pack-x.pack"
+echo small > "$P/src/small.txt"; chmod 600 "$P/src/data.txt"
+find "$P" -exec touch -t 202001020304 {} +   # untouched for years; $Q is fresh
+ncomp() { local f n=0; for f in "$@"; do [ $(( $(stat -f %f "$f") & 32 )) = 0 ] || n=$(( n + 1 )); done; echo "$n"; }   # UF_COMPRESSED
+if [ "$(uname -s)" = Darwin ]; then
+  mv "$tmp/bin/lsof" "$tmp/lsof.fake"   # the real lsof sees the held file
+  (exec 3<"$P/src/held.txt"; sleep 60) & holder=$!
+  plan="$(json=1 cli disk clear compress --json)"
+  expect "compress: plan counts the idle project's file only" "$(echo "$plan" | jq -c '{deleted, count, supported, estimated}')" '{"deleted":false,"count":1,"supported":true,"estimated":true}'
+  expect "compress: plan estimates savings from a sample" "$(echo "$plan" | jq '.kb > 0 and .savedPercent > 10')" true
+  expect "compress: the plan changes nothing" "$(ncomp "$P/src/data.txt")" 0
+  res="$(json=1 cli disk clear compress --yes --json)"
+  expect "compress: result" "$(echo "$res" | jq -c '{deleted, ok, count}')" '{"deleted":true,"ok":true,"count":1}'
+  expect "compress: the file is compressed" "$(ncomp "$P/src/data.txt")" 1
+  expect "compress: same content" "$(cmp -s "$P/src/data.txt" "$Q/src/data.txt" && echo same)" same
+  expect "compress: mode and mtime kept" "$(stat -f '%Lp %Sm' -t '%Y%m%d%H%M' "$P/src/data.txt")" "600 202001020304"
+  expect "compress: open, media, pack files and fresh projects stay" "$(ncomp "$P/src/held.txt" "$P/media/clip.mp4" "$P/.git/objects/pack/pack-x.pack" "$Q/src/data.txt")" 0
+  expect "compress: no temp file left" "$(find "$C" -name '.dc-compress.*' | wc -l | tr -d ' ')" 0
+  kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null; mv "$tmp/lsof.fake" "$tmp/bin/lsof"
+  expect "compress: nothing left but the once-open file" "$(json=1 cli disk clear compress --refresh --json | jq .count)" 1
+else
+  expect "compress: not on this system" "$(json=1 cli disk clear compress --json | jq -c '{supported, count}')" '{"supported":false,"count":0}'
+  expect "compress: --yes changes nothing here" "$(cli disk clear compress --yes | grep -c 'needs APFS')" 1
+  # The search works anywhere: a pretended Mac finds the idle project's two text files (no ditto here: no estimate).
+  expect "compress: the search finds the idle files" "$(DEPLOYS_DISK_COMPRESS_OS=Darwin json=1 cli disk clear compress --refresh --json | jq -c '{count, filesKB}')" '{"count":2,"filesKB":286}'
+fi
+
+# archive-projects: idle checkouts whose every commit is pushed go, with .env kept; restore brings one back.
+A="$tmp/aa"; mkdir -p "$A/remotes" "$A/code"
+printf '{"roots":["%s"]}' "$A/code" > "$DEPLOYS_CONFIG/clean.json"
+for p in ok unpushed stash dirty wt fresh noremote; do
+  git init -q --bare "$A/remotes/$p.git"
+  git -C "$A/code" clone -q "$A/remotes/$p.git" "$p" 2>/dev/null
+  printf '.env\nnode_modules/\n' > "$A/code/$p/.gitignore"; echo "x" > "$A/code/$p/app.js"
+  git -C "$A/code/$p" add -A; git -C "$A/code/$p" -c user.email=t@t -c user.name=t commit -q -m init
+  git -C "$A/code/$p" push -q origin HEAD 2>/dev/null
+done
+echo "SECRET=made-up" > "$A/code/ok/.env"; mkdir -p "$A/code/ok/node_modules/x"; echo y > "$A/code/ok/node_modules/x/i.js"
+git -C "$A/code/unpushed" -c user.email=t@t -c user.name=t commit -q --allow-empty -m local
+echo z >> "$A/code/stash/app.js"; git -C "$A/code/stash" stash -q
+echo z >> "$A/code/dirty/app.js"
+git -C "$A/code/wt" worktree add -q "$A/wt-other" -b other 2>/dev/null
+git -C "$A/code/noremote" remote remove origin
+for p in ok unpushed stash dirty wt noremote; do find "$A/code/$p" -exec touch -t 202001020304 {} +; done
+plan="$(json=1 cli disk clear archive-projects --json)"
+expect "archive: only the pushed, clean, idle project" "$(echo "$plan" | jq -c '[.items[].path | split("/") | last]')" '["ok"]'
+expect "archive: the plan deletes nothing" "$([ -d "$A/code/ok" ] && echo kept)" kept
+res="$(json=1 cli disk clear archive-projects --yes --json)"
+expect "archive: result" "$(echo "$res" | jq -c '{deleted, ok, count}')" '{"deleted":true,"ok":true,"count":1}'
+expect "archive: the folder is gone, the others stay" "$([ -d "$A/code/ok" ] && echo kept || echo gone) $(ls "$A/code" | tr '\n' ' ')" "gone dirty fresh noremote stash unpushed wt "
+expect "archive: .env kept, node_modules not" "$(cat "$DEPLOYS_CONFIG/disk/backup/ok/.env") $([ -e "$DEPLOYS_CONFIG/disk/backup/ok/node_modules" ] && echo nm || echo no-nm)" "SECRET=made-up no-nm"
+expect "archive: the remote is recorded" "$(jq -r '.[0] | .name + " " + .remote' "$DEPLOYS_CONFIG/disk/archived.json")" "ok $A/remotes/ok.git"
+expect "restore: the list" "$(cli disk restore | head -n 1 | awk '{print $1}')" ok
+cli disk restore ok >/dev/null 2>&1
+expect "restore: cloned back with .env" "$(cat "$A/code/ok/app.js") $(cat "$A/code/ok/.env")" "x SECRET=made-up"
+expect "restore: the record is gone" "$(jq length "$DEPLOYS_CONFIG/disk/archived.json")" 0
+expect "restore: an unknown name fails" "$(cli disk restore nope >/dev/null 2>&1 && echo ran || echo refused)" refused
 
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"

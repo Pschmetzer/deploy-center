@@ -1,6 +1,5 @@
 # shellcheck shell=bash
 # lib/names.sh: the names for tab completion and lookups (remember_names), sourced by deploys.
-# shellcheck disable=SC2154  # CONFIG_DIR comes from deploys
 
 # Names for tab completion and lookups, kept up to date by every list read: `names` (one per
 # line, read by the completion scripts already in people's shell profiles, and by `ignore`) and
