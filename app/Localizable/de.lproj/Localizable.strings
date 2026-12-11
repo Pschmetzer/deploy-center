@@ -42,3 +42,11 @@
 "Opens the newest build log of a project in Deploy Center. Starts nothing." = "Öffnet das neueste Build-Log eines Projekts in Deploy Center. Startet nichts.";
 "Show the build log of ${project}" = "Build-Log von ${project} zeigen";
 "Build log" = "Build-Log";
+"Free disk space" = "Freier Speicherplatz";
+"How much space is free on this Mac and, from the recorded history, when it would be full. Gives the free gigabytes." = "Wie viel Platz auf diesem Mac frei ist und, aus dem aufgezeichneten Verlauf, wann er voll wäre. Gibt die freien Gigabyte zurück.";
+"Free space" = "Platz frei";
+"Costs this week" = "Kosten diese Woche";
+"The build costs of the last 7 days and what the month comes to at this pace. Gives the week's costs in dollars." = "Die Build-Kosten der letzten 7 Tage und was der Monat bei diesem Tempo ergibt. Gibt die Wochenkosten in Dollar zurück.";
+"Weekly report as PDF" = "Wochenbericht als PDF";
+"Makes the report of the last 7 days as a PDF file. Sends or saves nothing by itself." = "Erstellt den Bericht der letzten 7 Tage als PDF-Datei. Sendet oder speichert nichts selbst.";
+"Weekly report" = "Wochenbericht";

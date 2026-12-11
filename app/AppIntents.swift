@@ -127,6 +127,53 @@ struct ProjectStatusIntent: AppIntent {
     }
 }
 
+/// Free disk space and when it would run out, from the history the perf agent records.
+struct DiskFreeIntent: AppIntent {
+    static let title: LocalizedStringResource = "Free disk space"
+    static let description = IntentDescription("How much space is free on this Mac and, from the recorded history, when it would be full. Gives the free gigabytes.")
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Double> & ProvidesDialog {
+        let d = DiskModel.shared
+        d.poll()
+        await d.loadHistory()
+        guard let free = d.freeBytes else { throw IntentMessage(text: L("The free space could not be read.", "Der freie Platz ließ sich nicht lesen.")) }
+        let gb = Double(free) / 1_073_741_824
+        let text = L("\(d.freeText) free", "\(d.freeText) frei") + (d.forecastText.map { ", " + $0 } ?? "") + "."
+        return .result(value: gb, dialog: IntentDialog(stringLiteral: text))
+    }
+}
+
+/// This week's Vercel build costs (the last 7 days of the billing data) and the month's estimate.
+struct CostsWeekIntent: AppIntent {
+    static let title: LocalizedStringResource = "Costs this week"
+    static let description = IntentDescription("The build costs of the last 7 days and what the month comes to at this pace. Gives the week's costs in dollars.")
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Double> & ProvidesDialog {
+        let s = try await IntentStore.ready()
+        guard let c = s.costs else { throw IntentMessage(text: L("No cost data yet. Open the costs once, then try again.", "Noch keine Kostendaten. Öffne einmal die Kosten und versuche es erneut.")) }
+        let usd = FloatingPointFormatStyle<Double>.Currency(code: "USD").locale(uiLocale)
+        var text = L("Last 7 days: \(c.weekTotal.formatted(usd))", "Letzte 7 Tage: \(c.weekTotal.formatted(usd))")
+        if let m = CostForecast.monthEstimate(c.days, today: CostsSheet.today()) {
+            text += L(", this month ≈ \(m.formatted(usd)).", ", diesen Monat ≈ \(m.formatted(usd)).")
+        } else { text += "." }
+        return .result(value: c.weekTotal, dialog: IntentDialog(stringLiteral: text))
+    }
+}
+
+/// The weekly report as a PDF file for the next Shortcuts action (mail, save …). Reads the journal; sends nothing itself.
+struct WeeklyReportPDFIntent: AppIntent {
+    static let title: LocalizedStringResource = "Weekly report as PDF"
+    static let description = IntentDescription("Makes the report of the last 7 days as a PDF file. Sends or saves nothing by itself.")
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
+        let ledger = SavingsModel.shared.ledger
+        let report = PeriodReport.make(Journal.load(limit: .max), days: 7, ledger: ledger)
+        guard let data = ReportPDF.make(report) else { throw IntentMessage(text: L("The PDF could not be made.", "Das PDF ließ sich nicht erstellen.")) }
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
+        return .result(value: IntentFile(data: data, filename: "deploy-report-week-\(f.string(from: Date())).pdf", type: .pdf))
+    }
+}
+
 // MARK: - Showing and deploying
 
 struct OpenProjectIntent: AppIntent {
@@ -188,6 +235,12 @@ struct DeployCenterShortcuts: AppShortcutsProvider {
                     shortTitle: "Build log", systemImageName: "text.alignleft")
         AppShortcut(intent: DeployProjectIntent(), phrases: ["Deploy \(\.$project) with \(.applicationName)"],
                     shortTitle: "Deploy project", systemImageName: "paperplane")
+        AppShortcut(intent: DiskFreeIntent(), phrases: ["Free disk space in \(.applicationName)"],
+                    shortTitle: "Free space", systemImageName: "internaldrive")
+        AppShortcut(intent: CostsWeekIntent(), phrases: ["Costs this week in \(.applicationName)"],
+                    shortTitle: "Costs this week", systemImageName: "dollarsign.circle")
+        AppShortcut(intent: WeeklyReportPDFIntent(), phrases: ["Weekly report from \(.applicationName)"],
+                    shortTitle: "Weekly report", systemImageName: "doc.richtext")
         // The Mac itself (MacIntents.swift).
         AppShortcut(intent: PauseBrakeIntent(), phrases: ["Pause the load brake in \(.applicationName)"],
                     shortTitle: "Pause load brake", systemImageName: "pause.circle")

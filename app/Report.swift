@@ -181,9 +181,16 @@ struct ReportView: View {
 
     private func exportCSV() { save(Data(report.csv(mask: Demo.mask).utf8), type: .commaSeparatedText, ext: "csv") }
 
-    /// The same view as in the window, on A4 pages (595 × 842 pt): the content is as wide as a page and
-    /// cut into page-high slices, so a long project list runs over onto more pages.
     @MainActor private func exportPDF() {
+        guard let data = ReportPDF.make(report) else { error = L("The PDF could not be made.", "Das PDF ließ sich nicht erstellen."); return }
+        save(data, type: .pdf, ext: "pdf")
+    }
+}
+
+/// The report as a PDF on A4 pages: the view of the window, as wide as a page, cut into page-high
+/// slices, so a long project list runs over onto more pages. Used by the window and by Shortcuts.
+enum ReportPDF {
+    @MainActor static func make(_ report: PeriodReport) -> Data? {
         let r = ImageRenderer(content: ReportBody(report: report, printed: true).padding(32).frame(width: PDFPaging.pageWidth).background(Color.white).environment(\.colorScheme, .light))
         let data = NSMutableData()
         r.render { size, draw in
@@ -201,8 +208,7 @@ struct ReportView: View {
             }
             ctx.closePDF()
         }
-        guard data.length > 0 else { error = L("The PDF could not be made.", "Das PDF ließ sich nicht erstellen."); return }
-        save(data as Data, type: .pdf, ext: "pdf")
+        return data.length > 0 ? data as Data : nil
     }
 }
 
