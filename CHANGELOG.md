@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The menu bar's failed list and count, and "Failed deploys" in Shortcuts, now include a project whose very first deploy failed (it showed as never deployed).
+
 - Claude Code sessions window: the message sheet has templates ("What is the status?", "Run the tests and report", "Commit and push what is finished"); a template only fills the field
 - Claude Code sessions window: the running Bash calls of a session unfold, each with its age, number of processes and command
 - Mac app: the queue line of each row ("place 4 of 7") is worked out once per state of the queue instead of on every redraw, so long lists with a queue stay responsive
