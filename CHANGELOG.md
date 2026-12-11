@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Main window: "Copy the list as Markdown" in the More menu copies the rows shown with name, platform and key figure (masked in demo mode)
 - Claude Code sessions: a stuck session is announced once per reason again; the growing minutes in the reason ("runs for 25 min") made the same hang a new notification every minute
 - `deploys whatsnew [<version>] [--since <version>]` shows the changelog section of the installed version (or every one since an older version) in the terminal; release packages now hold CHANGELOG.md, so it reads it without asking GitHub
 
