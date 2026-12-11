@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Notifications by e-mail: `integrations/notify` sends over SMTP (`smtps://` or `smtp://` with STARTTLS, the login only on curl's stdin) to `DEPLOYS_NOTIFY_MAIL_TO`. A deploy event can name who started it (`"by"`), shown as "Started by" in Slack, Teams, Discord, ntfy, Telegram and e-mail.
 - `deploys disk clear hf-old`: deletes revisions in the Hugging Face hub cache that no ref points to, with the blobs only they use; the current revision of each model stays. The plan (`--json`) lists the models and GB. In Free Disk Space: "Old model revisions (Hugging Face)", with confirmation
 - Claude Code sessions window: is:named in the search finds sessions with an own name.
 - The app's Claude Code session lines (local every minute, desktop every 5 minutes) and the deploy-freeze footer also ask less often on battery in the background and while the Mac is overloaded, like the main refresh
