@@ -3,11 +3,12 @@
 import AppKit
 
 /// A session as `deploys control list --json` gives it, with the fields of round 20 added as raw JSON.
-func controlSession20(_ id: String = "cccc3333", state: String = "working", bash: String? = nil, extra: String = "") -> ControlSession {
+func controlSession20(_ id: String = "cccc3333", state: String = "working", bash: String? = nil, pending: Bool = false,
+                      extra: String = "") -> ControlSession {
     let b = bash.map { #"{"command":"\#($0)","since":1}"# } ?? "null"
     let json = """
     {"session":"\(id)","cwd":"/w/shop","pid":1,"state":"\(state)","lastAt":1,"lastEvent":"Notification","lastTool":null,
-     "bash":\(b),"alive":true,"calls":[],"idleS":60,"bashS":\(bash == nil ? "null" : "240"),"pending":false,"reason":null,"stuck":false\(extra)}
+     "bash":\(b),"alive":true,"calls":[],"idleS":60,"bashS":\(bash == nil ? "null" : "240"),"pending":\(pending),"reason":null,"stuck":false\(extra)}
     """
     return try! JSONDecoder().decode(ControlSession.self, from: Data(json.utf8))
 }
@@ -24,4 +25,13 @@ func controlSession20(_ id: String = "cccc3333", state: String = "working", bash
     expect("20-1 input, not permission", SessionControlText.askingHint(controlSession20(extra: #","asking":{"kind":"input","since":1},"askingS":60"#)), nil as String?)
     expect("20-1 nothing asked", SessionControlText.askingHint(controlSession20()), nil as String?)
     expect("20-1 ended session", SessionControlText.askingHint(controlSession20(state: "ended", extra: #","asking":{"kind":"permission","since":1}"#)), nil as String?)
+}
+
+@MainActor func suite_round20_unsend() {
+    // 2: how long a message waits, when one does.
+    expect("20-2 nothing waits", SessionControlText.pendingText(controlSession20(extra: #","pendingS":180"#)) ?? "nil", "nil")
+    expect("20-2 waits 3 min", SessionControlText.pendingText(controlSession20(pending: true, extra: #","pendingS":180"#)) ?? "nil",
+           L("message waiting 3 min", "Nachricht wartet seit 3 min"))
+    expect("20-2 no age", SessionControlText.pendingText(controlSession20(pending: true)) ?? "nil", L("message waiting", "Nachricht wartet"))
+    expect("20-2 just now", SessionControlText.pendingText(controlSession20(pending: true, extra: #","pendingS":2"#)) ?? "nil", L("message waiting", "Nachricht wartet"))
 }
