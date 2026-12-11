@@ -7,7 +7,7 @@ Nichts davon startet einen Build, Deploy oder Rollback; wer etwas schreibt, schr
 Status: **PR** = umgesetzt, **offen** = noch nicht gebaut.
 
 ## Journal lesen
-1. `deploys overdue` – Projekte, die sonst regelmäßig deployen und jetzt auffällig lange nicht (Abstand seit dem letzten Deploy mehr als dreimal der übliche, Median der Abstände; ab 4 Deploys). Exit 1, wenn eines überfällig ist. Beleg: `idle` nennt Tage ohne Deploy mit fester Grenze, ohne Blick auf den eigenen Takt; „overdue" 0 Treffer. Status: offen.
+1. `deploys overdue` – Projekte, die sonst regelmäßig deployen und jetzt auffällig lange nicht (Abstand seit dem letzten Deploy mehr als dreimal der übliche, Median der Abstände; ab 4 Deploys). Exit 1, wenn eines überfällig ist. Beleg: `idle` nennt Tage ohne Deploy mit fester Grenze, ohne Blick auf den eigenen Takt; „overdue" 0 Treffer. Status: PR (`deploys overdue`).
 2. `deploys buildtimes` – Build-Zeiten je Projekt als p50, p90 und Maximum aus den `seconds` des Journals, mit der Zahl der Builds. Beleg: `slowbuilds` vergleicht nur neu gegen üblich; „p90", „percentil" 0 Treffer. Status: PR (`deploys buildtimes`).
 3. `deploys after-hours` – Deploys außerhalb der Arbeitszeit (`--hours 08-18`, Wochenende) in der Ortszeit, je Projekt, und die Fehlerquote drinnen gegen draußen. Beleg: `when` zählt Fehlschläge nach Stunde in UTC, ohne Arbeitszeit; „after-hours" 0 Treffer. Status: offen.
 4. `deploys by-platform` – je Plattform: Projekte, Deploys, Fehlschläge, Fehlerquote, mittlere Build-Zeit. Beleg: `digest` und `weeks` zählen gesamt oder je Projekt, nie je Plattform; „by-platform" 0 Treffer. Status: offen.
