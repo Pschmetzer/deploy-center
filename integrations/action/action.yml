@@ -111,8 +111,9 @@ inputs:
     default: "false"
   allow-untrusted-event:
     description: >-
-      With deploy: true the action refuses to run under pull_request_target, workflow_run and issue_comment: those events
-      run with secrets and can be started by someone who cannot push. "true" allows it (you checked the workflow).
+      With deploy: true the action refuses to run under events that run with secrets and can be started by someone who
+      cannot push: pull_request_target, workflow_run, issues, issue_comment, pull_request_review(_comment), discussion(_comment),
+      fork, watch and gollum. "true" allows it (you checked the workflow).
     required: false
     default: "false"
   comment-on-pr:
@@ -250,7 +251,9 @@ runs:
         case "${DEPLOY_IN:-}" in true|false|dry-run|setup|"") ;; *) echo "::warning::deploy: \"${DEPLOY_IN:-}\" is not true, dry-run, setup or false: this run only reports and starts nothing." ;; esac
         # Events that run with secrets for someone who cannot push: no deploy unless the workflow says it is fine.
         if [ "${DEPLOY_IN:-}" = true ]; then
-          case "${EVENT_NAME:-}" in pull_request_target|workflow_run|issue_comment)
+          # Each of these runs with the repo's secrets and can be set off by someone without push rights: a fork's PR
+          # (pull_request_target, workflow_run after it), any GitHub user (issues, comments, reviews, discussions, a fork, a star).
+          case "${EVENT_NAME:-}" in pull_request_target|workflow_run|issue_comment|issues|pull_request_review|pull_request_review_comment|discussion|discussion_comment|fork|watch|gollum)
             [ "${ALLOW_UNTRUSTED:-}" = true ] || { echo "::error::deploy: true is refused under $EVENT_NAME (it runs with secrets for events anyone can start). Set allow-untrusted-event: true if you checked the workflow."; exit 1; } ;;
           esac
         fi

@@ -17,13 +17,14 @@ deploys <vercel|netlify|cloudflare> previews <project>   # neueste Vorschau je P
 deploys certs [--days 14] [--json]      # TLS-Zertifikat der Adresse jedes Projekts (auch der Anbieter-Domain); Exit 1, wenn eines innerhalb von N Tagen abläuft. Ein nicht erreichbarer Host ist „unknown“, kein Fehler.
 deploys creds [--max-age 90] [--json]   # je Plattform: woher der Schlüssel kommt (Umgebung, Schlüsselbund, Login), ob er geht, wie alt ein Schlüsselbund-Schlüssel ist. Nur lesend; zeigt nie einen Schlüssel.
 deploys tips [--all] [--json]           # je Aufruf ein Hinweis auf etwas, das dieser Mac noch nie benutzt hat (aus den Einstellungsdateien und dem Journal); jeder kommt einmal, bevor einer wiederkommt
-deploys doctor --text                   # eine Zeile je Prüfung (ok oder das Problem), mit der Lösung; auch die Einstellungsdateien, wie die Erweiterung `lint` sie prüft
+deploys doctor --text                   # eine Zeile je Prüfung (ok oder das Problem), mit der Lösung; auch die Einstellungsdateien, wie die Erweiterung `lint` sie prüft, und das Alter der neuesten Journal-Sicherung
 deploys doctor --fix [--json]           # was bei jedem Problem zu tun ist, als Befehle zum Selbsttippen; zeigt nur an, führt nichts aus und ändert nichts
-deploys morning [--hours 24] [--json] [--no-notify] [--no-file] [--offline]   # über Nacht: was deployt wurde, gescheitert ist, gemergt wurde (deploys prs), an Autofix ging und noch wartet; schreibt ~/.config/deploys/morning/<Datum>.txt (die neuesten 30 bleiben) und schickt eine Mitteilung (auch an DEPLOYS_NOTIFY_CMD). Startet nichts
+deploys morning [--hours 24] [--json] [--no-notify] [--no-file] [--offline]   # über Nacht: was deployt wurde, gescheitert ist, gemergt wurde (deploys prs), an Autofix ging und noch wartet, wer heute Bereitschaft hat und die offenen Ansprüche (claim); schreibt ~/.config/deploys/morning/<Datum>.txt (die neuesten 30 bleiben) und schickt eine Mitteilung (auch an DEPLOYS_NOTIFY_CMD). Startet nichts
 deploys morning schedule on [08:00] | off | status [--json]   # dasselbe jeden Morgen (launchd; aus, bis du es einschaltest)
 deploys digest [--days 7] [--json] [--no-savings]   # die letzte Woche aus dem Journal: Deploys, Fehler, Rollbacks, aktivster Tag, Projekte und die Ersparnis aus `ledger` (eine Schätzung; --no-savings lässt sie weg, sie braucht das Netz)
 deploys oncall set team-web [--from 2026-12-14]   # wer ab dem Tag Bereitschaft hat; `oncall rota a,b,c [--weeks 8]` je eine Woche ab diesem Montag; `oncall` / `oncall list` [--json]; der Digest nennt die Bereitschaft
 deploys oncall swap 2026-12-24 sam       # ein Tag mit jemand anderem, die Rota bleibt (`swap 2026-12-24 --undo`); oncall, list, der Digest und failing nennen es an dem Tag
+deploys oncall at 2026-12-24 [--json]    # wer an dem Tag Bereitschaft hat, vergangen oder kommend (ein Tausch zählt)
 deploys claim shop "schaue mir den Build an" [--for 4h]   # „ich kümmere mich“ um einen Fehlschlag: läuft allein ab (5m bis 24h), `claim --done shop` früher, `claim` listet sie; `outages` zeigt den Vermerk neben einem offenen Ausfall
 deploys limit shop 3/h                  # höchstens 3 Produktions-Starts von shop je Stunde (10/d je Tag); darüber braucht ein Start --force "warum" wie bei einer Sperre; `limit` listet sie mit den Starts gerade, `limit shop off` hebt sie auf; `limit '*' 20/d` begrenzt alle Projekte zusammen
 deploys settings backup [--keep 14] [--dir <ordner>]   # der Export als datierte Datei in config/backups (0600), nur wenn sich etwas geändert hat; die ältesten über --keep gehen. `settings backups [--json]` listet sie, `settings import <datei>` holt eine zurück, `settings backup schedule on [03:30]|off` einmal am Tag
@@ -47,6 +48,7 @@ deploys logs mein-projekt 200 --id <deploy>   # das Log dieses Deploys statt des
 deploys open mein-projekt [--dashboard] [--print]   # die Seite oder ihre Seite bei der Plattform; --print schreibt nur die Adresse
 deploys ignore mein-projekt             # aus changed / deploy-changed herauslassen
 deploys snooze mein-projekt 2d          # für 30m, 6h, 2d (höchstens 30 Tage) aus changed / deploy-changed herauslassen; kommt allein zurück (--undo, --list, --json)
+deploys snooze mein-projekt --until 2026-12-14T07:30   # dasselbe bis zu einer festen Ortszeit (nur ein Tag: 00:00)
 deploys list                            # jedes Projekt jeder eingeschalteten Plattform
 deploys list --platform render --manual   # eingrenzen: eine Plattform; --auto (ein Push baut von selbst) oder --manual
 ```
@@ -62,6 +64,7 @@ deploys risk mein-projekt               # grün/gelb/rot für das, was wartet
 deploys ci owner/repo [<ref>] [--wait 30m]   # das CI-Urteil eines Commits
 deploys window                          # ist das Deploy-Fenster (window.json) jetzt offen?
 deploys zones --zones Europe/Berlin,America/New_York,Asia/Tokyo   # die Sperrzeiten des Deploy-Fensters der nächsten 7 Tage (--days) je Zeitzone nebeneinander; die Zonen des Teams können in zones.json {"zones":[...]} stehen (--json)
+deploys zones --at 18:00 [--date 2026-12-14]   # eine Uhrzeit dieses Rechners in jeder Zone, und ob das Deploy-Fenster dann offen ist (--json)
 deploys window test "fri 16:00"         # wäre es dann offen (der nächste Freitag; auch "16:00" heute oder "2026-12-24 16:00") und welche Regel schließt es; Exit 1, wenn zu, --json
 deploys freeze                          # die gesperrten Zeiten aus window.json, nummeriert, und ob Deploys jetzt gesperrt sind (auch --json)
 deploys freeze add fri 15:00            # freitags ab 15 Uhr sperren (<Tage>: fri, fri,sat, mon-fri, weekend, weekdays, daily; <bis> ist 24:00, wenn es fehlt)
@@ -114,6 +117,7 @@ deploys schedule daily 09:00 [--when-green] [--by-rules]   # deploy-changed --ye
 deploys schedule skip-next [--days 3]   # der nächste Lauf (oder die nächsten 3) des täglichen Deploys startet nichts, der Job bleibt an (ein Feiertag); `schedule status` nennt die Tage, `schedule skip-clear` nimmt es zurück
 deploys schedule skip 2026-12-24 2026-12-31   # feste Tage (Feiertage) starten nichts, der Job bleibt an; `--undo` nimmt einen Tag zurück, `schedule skip-clear` alle
 deploys agenda [--days 7] [--json]      # alles Geplante, das Nächste zuerst: täglicher Deploy (mit ausgelassenen Tagen), prepare, deploy-at, der nächtliche Check; ein Lauf, der bei geschlossenem Deploy-Fenster deployen würde, ist mit der Regel als CLOSED markiert
+deploys agenda --zones [America/New_York,Asia/Tokyo]   # jede Zeit auch in diesen Zonen (ohne Namen: die aus zones.json); --json: zones
 deploys deploy-at shop 18:00 --yes        # ein Deploy später (oder "2026-12-24 18:00", höchstens 7 Tage voraus): das --yes von jetzt gilt für den Commit von jetzt; ein verschobener Branch oder eine verpasste Zeit (--grace 30m) startet nichts; list, cancel <p>, --any-commit
 deploys autoship on | off | status          # selbst deployen, wenn jeder wartende Commit auf deine Muster passt (autoship.json; standardmäßig aus)
 deploys autoship run --dry-run              # jetzt einmal prüfen: was würde starten, warum wartet der Rest (run --yes deployt)

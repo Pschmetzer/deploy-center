@@ -41,6 +41,9 @@ enum ShortcutCatalog {
                 .init(keys: "⌥↓ / ⌥↑", title: L("Jump to the next / previous failed row", "Zur nächsten / vorigen fehlgeschlagenen Zeile springen")),
                 .init(keys: "⇧⌥↓ / ⇧⌥↑", title: L("Jump to the next / previous row that waits to go live", "Zur nächsten / vorigen Zeile springen, die auf den Livegang wartet")),
                 .init(keys: "⌘L", title: L("Build log of the highlighted row", "Build-Log der hervorgehobenen Zeile")),
+                .init(keys: "⌥⌘P", title: L("Pin or unpin the highlighted row", "Hervorgehobene Zeile anheften oder lösen")),
+                .init(keys: "⌥⌘N", title: L("Note of the highlighted row", "Notiz der hervorgehobenen Zeile")),
+                .init(keys: "⌥⌘O", title: L("Open the site of the highlighted row", "Seite der hervorgehobenen Zeile öffnen")),
                 .init(keys: "⌘/", title: L("This list", "Diese Liste")),
             ]),
             ShortcutGroup(name: L("Build log and details", "Build-Log und Details"), entries: [

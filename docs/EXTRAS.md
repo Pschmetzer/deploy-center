@@ -39,7 +39,8 @@ deploys handover --hours 48 --json
 `handover` asks no platform and no GitHub: it reads the journal and `window.json`. "Failing now" means the project's newest
 start or failure is a failure. Write a note with `deploys note <project> "text"` and it shows up in the handover. The next
 change of the window is looked for in the next 8 days, in the window's own clock (a change of summer time is not counted);
-the shared window of `deploy-center.json` and `deploys lock` are not part of it.
+the shared window of `deploy-center.json` and `deploys lock` are not part of it. With a rota (`deploys oncall`) it names who is
+on call now and who is next from which day (a swap counted), and it lists the open claims (`deploys claim`) with their notes.
 ## flaky: a retry helped
 
 ```bash
@@ -138,7 +139,8 @@ deploys failing --json || echo "something fails"
 
 No network and no key: only the journal is read, so it answers in milliseconds (a cron job, a shell prompt). `deploys status`
 asks the platforms instead. Each failing project names its owner ([`deploys owners`](CLI.md)) and the list ends with who is
-on call today (`deploys oncall`), where those are set.
+on call today (`deploys oncall`), where those are set. A project someone has claimed (`deploys claim`) shows the note and
+until when, so nobody starts on the same work twice.
 
 ## ack: someone looks at it
 
@@ -173,7 +175,9 @@ deploys lint                                                       # window, bud
 A checklist is a reminder: nothing waits for a tick and no deploy command reads it, so it cannot hold a deploy back or let one
 through (use [rules and the deploy window](SAFE-DEPLOY.md) for that). `add` and `remove` change `checklists.json` and are refused
 in observer mode; a point that looks like a secret is refused. `deploys lint` names the file, the rule and the problem
-(`rule 2: "from" must be HH:MM`) and exits 1; `deploys doctor` checks tools and access, `lint` checks your files.
+(`rule 2: "from" must be HH:MM`) and exits 1; `deploys doctor` checks tools and access, `lint` checks your files. The fields
+are checked in window, budget, slo, checklists, limits (`max`, `per`), oncall (dates, names, swaps), snoozed, deploy-at and
+owners; the other files only for valid JSON.
 ## whatsnew: what an update brought
 
 ```bash

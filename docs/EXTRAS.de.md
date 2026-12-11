@@ -39,7 +39,8 @@ deploys handover --hours 48 --json
 `handover` fragt keine Plattform und kein GitHub: es liest das Journal und `window.json`. „Scheitert gerade“ heißt: der neueste
 Start oder Fehlschlag des Projekts ist ein Fehlschlag. Eine Notiz mit `deploys note <Projekt> "Text"` erscheint in der Übergabe.
 Die nächste Änderung des Fensters wird in den nächsten 8 Tagen gesucht, in der Uhr des Fensters (eine Umstellung auf Sommerzeit
-zählt nicht); das gemeinsame Fenster aus `deploy-center.json` und `deploys lock` gehören nicht dazu.
+zählt nicht); das gemeinsame Fenster aus `deploy-center.json` und `deploys lock` gehören nicht dazu. Mit einer Rota (`deploys oncall`) nennt es,
+wer jetzt Bereitschaft hat und wer als Nächstes ab welchem Tag (ein Tausch zählt), und es listet die offenen Ansprüche (`deploys claim`) mit Notiz.
 ## flaky: Wiederholen hat geholfen
 
 ```bash
@@ -139,7 +140,8 @@ deploys failing --json || echo "etwas scheitert"
 
 Kein Netz und kein Schlüssel: gelesen wird nur das Journal, die Antwort kommt in Millisekunden (Cron, Shell-Prompt).
 `deploys status` fragt dagegen die Plattformen. Jedes Projekt nennt seinen Besitzer ([`deploys owners`](CLI.de.md)), und am
-Ende steht, wer heute Bereitschaft hat (`deploys oncall`), wo das eingetragen ist.
+Ende steht, wer heute Bereitschaft hat (`deploys oncall`), wo das eingetragen ist. Ein Projekt, das jemand übernommen hat
+(`deploys claim`), zeigt die Notiz und bis wann, damit niemand dieselbe Arbeit noch einmal anfängt.
 
 ## ack: jemand kümmert sich
 
@@ -175,7 +177,8 @@ Eine Checkliste ist eine Erinnerung: nichts wartet auf ein Häkchen, und kein De
 auf und lässt keinen durch (dafür gibt es [Regeln und das Deploy-Fenster](SAFE-DEPLOY.de.md)). `add` und `remove` ändern
 `checklists.json` und sind im Beobachter-Modus verboten; ein Punkt, der wie ein Geheimnis aussieht, wird abgelehnt. `deploys lint`
 nennt Datei, Regel und Problem (`rule 2: "from" must be HH:MM`) und endet mit 1; `deploys doctor` prüft Werkzeuge und Zugänge,
-`lint` deine Dateien.
+`lint` deine Dateien. Die Felder werden geprüft in window, budget, slo, checklists, limits (`max`, `per`), oncall (Daten, Namen,
+Tausch), snoozed, deploy-at und owners; die übrigen Dateien nur auf gültiges JSON.
 ## whatsnew: was ein Update gebracht hat
 
 ```bash
