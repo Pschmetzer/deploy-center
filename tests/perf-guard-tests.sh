@@ -61,6 +61,18 @@ expect "red after the wait: not started, exit 75" "$rc $(grep -c '^ran' <<<"$out
 expect "red: the reason says not to retry at once" "$(grep -c 'Do not retry right away' <<<"$out")" "1"
 expect "red with --fail-open: started" "$(perf gate --max-wait 0 --fail-open echo ran 2>/dev/null)" "ran"
 expect "DEPLOYS_PERF_GATE=0 skips the wait" "$(DEPLOYS_PERF_GATE=0 perf wait --max-wait 0 2>/dev/null; echo $?)" "0"
+# The load brake paused by hand: red still starts, until the time is over or it is switched on again.
+expect "brake: on by default" "$(perf brake --json | jq -c '[.paused, .until]')" '[false,null]'
+expect "brake: pause needs a sane time" "$(perf brake pause soon 2>/dev/null; echo $?)" "2"
+expect "brake: pause 30m" "$(perf brake pause 30m --json | jq -c '[.paused, .minutesLeft]')" '[true,30]'
+expect "brake: paused, red starts at once" "$(perf gate --max-wait 0 echo ran 2>/dev/null)" "ran"
+expect "brake: at most 24 hours" "$(perf brake pause 48h --json | jq -r .minutesLeft)" "1440"
+expect "brake: text says when it is back" "$(perf brake | grep -c 'Back on in')" "1"
+expect "brake: on again" "$(perf brake on --json | jq -r .paused)" "false"
+expect "brake: on again, red waits" "$(perf wait --max-wait 0 2>/dev/null; echo $?)" "75"
+echo "$(( $(date +%s) - 5 ))" > "$DEPLOYS_CONFIG/perf/brake-paused-until"
+expect "brake: a past time is on" "$(perf brake --json | jq -r .paused)" "false"
+expect "brake: a past time is cleaned up" "$([ -f "$DEPLOYS_CONFIG/perf/brake-paused-until" ] && echo left || echo gone)" "gone"
 setsys 2 40 3.10 1024.00M
 printf '%s 0\n' "$(( $(date +%s) - 60 ))" > "$DEPLOYS_CONFIG/perf/samples.tsv"
 out="$(perf wait --max-wait 0 2>&1)"; rc=$?

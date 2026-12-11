@@ -3,6 +3,27 @@
 ## Unreleased
 
 - `deploys handover` adds a line when the month's forecast is near or over the budget of `deploys budget` (as `deploys forecast` says it), so the next person on duty knows before deploying; `--no-budget` leaves out the one billing read, `--json` has it as `budget`
+- Main window: when ticked rows are hidden by the search or a filter, the footer says how many ("2 ticked rows are filtered out · Show"), since a deploy takes them along
+- Claude Code sessions window: says how fresh the list is ("updated 20 s ago") and has a reload button (⌘R)
+- Claude Code sessions window: each session has "Show in Finder" for its folder and "Copy the session ID" (for `claude --resume`)
+- Claude Code sessions window: when the sessions cannot be read, the last list stays in grey with how old it is and a "Reload" button, instead of an empty window; the menu bar line hides until a read works again
+- Claude Code sessions window: an "Only stuck (n)" switch shows just the sessions that hang
+- Claude Code sessions window: the message sheet has templates ("What is the status?", "Run the tests and report", "Commit and push what is finished"); a template only fills the field
+- Claude Code sessions window: the running Bash calls of a session unfold, each with its age, number of processes and command
+- Mac app: the queue line of each row ("place 4 of 7") is worked out once per state of the queue instead of on every redraw, so long lists with a queue stay responsive
+- VS Code extension tests: the test of `activate` no longer races the removal of its temporary folder (it failed CI now and then with ENOTEMPTY)
+
+- `deploys perf brake pause 30m` pauses the load brake for a while (at most 24 hours; `deploys perf brake on` switches it back on): heavy commands start at once, from the Claude Code hook and `perf gate`. In Shortcuts: "Pause the load brake", "Switch the load brake on", and "Relieve the Mac", which lists the idle apps, dev servers and Docker stacks that would help and quits or pauses them only after you confirm.
+
+- `deploys disk free` also removes Claude worktrees (`.claude/worktrees/*`) unused for the set days ("Delete old Claude things after", 3/7/14/30): no commit, change or transcript in that time, no process in them, not the folder of an open Claude app session. Uncommitted changes go to `refs/deploy-center/backup/<name>` first and ignored files such as `.env` to the backup folder; worktrees with more than 200 MB untracked stay. `deploys disk old-worktrees` lists every worktree with its reason.
+
+- `deploys disk clear git-repack`: repositories whose packs hold the same objects many times (at least 20 packs, more than twice the objects' size) are packed again with each object once; history and branches stay. A button in the Free Disk Space window.
+
+- `deploys limit <project> 3/h` (or `10/d`): at most that many production starts of a project per hour or day. Over it, `deploy`, `deploy-changed --yes` and autoship refuse the project like a lock until older starts drop out, or until `--force "why"`; the journal says why. `deploys limit` lists every limit with the starts counted now, `limit <project> off` removes one. Brakes a loop of deploys from a script or a hook
+
+- Status page (`integrations/statuspage`): each project shows its last 30 days as a bar, one block per day (green: a deploy went live, red: one failed, grey: none), with "2 of 30 days with a failed deploy" under it. `historyDays` sets the length (0 to 90, 0 leaves it out); `status.json` has it as `projects[].history`
+
+- `deploys timeline --cost` puts an estimated cost next to each deploy: a build whose length the journal has costs its minutes at your price (`deploys price`), else a Vercel deploy of this month gets this month's Vercel spend shared by its deploys, as `forecast` shares it. A sum ends the list; `--json` has `costUsd` per entry
 
 - `deploys owners set <project> <owner>` records who looks after a project (by name, `platform:name` or a prefix like `shop-*`, in `owners.json`); `deploys owners` lists every project with its owner, and `deploys digest --by-owner` gives each owner their own deploys and failures. The owners travel with `deploys settings export`
 
@@ -60,6 +81,11 @@
 
 - `deploys schedule skip-next [--days 3]` leaves out the next run (or runs) of the daily deploy without turning it off, for a holiday: the job's run on such a day starts nothing and says so in its log and the journal. `schedule status` names the skipped days, `schedule skip-clear` undoes it; a run by hand is never skipped
 
+- `deploys control list --stuck` shows only stuck sessions and exits 1 while one hangs (for scripts); `--folder <name>` shows one folder. The MCP tool `deploys_control_list` takes `stuckOnly`
+- `deploys control unsend <session>` takes back a message the session has not read yet; `control list` shows how long one has waited (`pendingS`)
+- `deploys control log <session>` shows what Deploy Center handed a session, when and at which step (read only)
+- The nightly check (`deploys nightly run`) also removes the session-control records of Claude Code sessions that ended over a day ago (`deploys control clean --days 1`)
+- `deploys control list` shows CPU and memory per session (the Claude Code process and everything under it, as `deploys local-sessions` measures them), so a hung test that burns a core stands out from a sleeping one
 - `deploys control alert` sends one desktop notification per stuck Claude Code session, with its folder ("shop: a Bash call runs for 25 min"), and the same hang only once; `control watch --notify` runs it each round
 - `deploys control watch` prints the session list again every few seconds (`--every S`, default 5) until Ctrl-C; `--count N` and `--json` for scripts
 - Claude Code plugin (session_control): the heartbeat notes when a session waits for your answer to a permission question; `deploys control list` marks it with `?` and says so instead of calling it stuck. Nothing is ever answered for you

@@ -46,6 +46,9 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde, **
 25. `deploys owners` – Besitzer je Projekt (`owners.json`) und `digest --by-owner`. Beleg: „owner" betrifft nur den Eigentümer-Check der App. Status: PR (`deploys owners`, `digest --by-owner`).
 26. Kosten je Deploy im `timeline` mitführen (Schätzung aus `forecast`). Status: offen.
 27. Budget-Brücke: Warnung im `handover`, wenn `forecast` „near" sagt. Status: PR (`handover` nennt ein Budget kurz vor dem Ende).
+25. `deploys owners` – Besitzer je Projekt (`owners.json`) und `digest --by-owner`. Beleg: „owner" betrifft nur den Eigentümer-Check der App. Status: offen.
+26. Kosten je Deploy im `timeline` mitführen (Schätzung aus `forecast`). Status: PR (`deploys timeline --cost`).
+27. Budget-Brücke: Warnung im `handover`, wenn `forecast` „near" sagt. Status: offen.
 
 ## Mac-App (nur auf dem Mac prüfbar)
 28. Handover als Fenster („Übergabe"): derselbe Text wie `deploys handover`, kopierbar. Status: App.
@@ -53,7 +56,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde, **
 30. Checkliste vor dem Bestätigen: Punkte aus `checklists.json` als Häkchen im Bestätigungsblatt, ohne dass ein Haken den Deploy sperrt. Status: App.
 31. Einstellungen sichern und zurückspielen im Einstellungsfenster (ruft `backup`/`restore` auf). Status: App.
 32. Onboarding-Assistent für einen neuen Anbieter: Schlüssel, Prüfung (`creds`), erstes Projekt, erste Trockenübung. Beleg: `FirstStart` führt nur durch Vercel und Render. Status: App.
-33. Statusseite als eine HTML-Datei (aus `list`, `history`, `health`): `integrations/statuspage` existiert, aber ohne Journal-Verlauf der letzten 30 Tage. Status: offen.
+33. Statusseite als eine HTML-Datei (aus `list`, `history`, `health`): `integrations/statuspage` existiert, aber ohne Journal-Verlauf der letzten 30 Tage. Status: PR (30-Tage-Balken je Projekt, `historyDays`).
 34. Spickzettel-Fenster der Tastenkürzel (⌘/). Status: App.
 
 ## Zusammenspiel mit Claude Code
