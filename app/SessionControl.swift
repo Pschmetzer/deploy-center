@@ -240,9 +240,12 @@ enum SessionControlText {
 
     /// All sessions as a short Markdown list for a ticket or a chat (IDEEN-19 7): folder as shown, state,
     /// what runs (masked) and, for stuck ones, the reason. No session IDs and no full paths.
-    static func report(_ live: [ControlSession]) -> String {
+    /// `labels`: the own names (IDEEN-31 4), put in quotes after the folder; none in demo mode, as the rows hide them.
+    static func report(_ live: [ControlSession], labels: [String: String] = [:], demo: Bool = false) -> String {
         let lines = live.map { s -> String in
-            var l = "- **\(Demo.mask(s.folder))** · " + (s.stuck ? L("stuck", "hängt") : state(s))
+            var l = "- **\(Demo.mask(s.folder))**"
+            if let n = label(s, labels: labels, demo: demo) { l += " \"" + n + "\"" }
+            l += " · " + (s.stuck ? L("stuck", "hängt") : state(s))
             if let b = bash(s) ?? lastStep(s) { l += " · " + b }
             if s.stuck, let r = s.reason, !r.isEmpty { l += " · " + LogTools.maskSecrets(reasonText(r)) }
             return l
@@ -1296,7 +1299,7 @@ struct SessionControlView: View {
                     }
                 }
                 if !store.live.isEmpty {
-                    Button { Pasteboard.copy(SessionControlText.report(store.live)) } label: { Image(systemName: "doc.on.clipboard") }
+                    Button { Pasteboard.copy(SessionControlText.report(store.live, labels: store.labels, demo: Demo.on)) } label: { Image(systemName: "doc.on.clipboard") }
                         .buttonStyle(.borderless)
                         .help(L("Copy all sessions as a short Markdown list (commands masked, no session IDs)",
                                 "Alle Sitzungen als kurze Markdown-Liste kopieren (Befehle maskiert, ohne Sitzungs-IDs)"))

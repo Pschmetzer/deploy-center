@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the copied report names the sessions' own names.
 - Claude Code sessions window: the Templates menu can remember the typed message as an own template.
 - Claude Code sessions window: a message unread for over 10 minutes turns orange.
 - Claude Code sessions window: is:heavy and is:unread in the search.

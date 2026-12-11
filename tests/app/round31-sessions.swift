@@ -29,3 +29,11 @@ import Foundation
     let ten = (1...10).map { "Own \($0)" }.joined(separator: "\n")
     expect("31-3 full", SessionControlText.addingTemplate("Eleven", custom: ten) ?? "nil", "nil")
 }
+
+@MainActor func suite_round31_report() {
+    // 4: the own name after the folder; not in demo mode.
+    let a = controlSession("a", state: "working")
+    let r = SessionControlText.report([a], labels: ["a": "Login rework"], demo: false).components(separatedBy: "\n")
+    expect("31-4 named", r[1].hasPrefix("- **shop** \"Login rework\" · "), true)
+    expect("31-4 demo", SessionControlText.report([a], labels: ["a": "Login rework"], demo: true).contains("Login rework"), false)
+}
