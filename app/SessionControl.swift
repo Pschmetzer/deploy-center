@@ -204,6 +204,15 @@ enum SessionControlText {
         guard let start = s.startedAt, start > 0, let end = s.lastAt, end > start else { return nil }
         return L(" · ran \(span(Int(end - start)))", " · lief \(span(Int(end - start)))")
     }
+    /// The last step before the session ended (IDEEN-29 6): " · last Bash", so one that stopped mid-way shows it.
+    static func endedTool(_ s: ControlSession) -> String? {
+        guard let t = s.lastTool, !t.isEmpty else { return nil }
+        return L(" · last \(t)", " · zuletzt \(t)")
+    }
+    /// The whole "Just ended" line: folder and when, how long it ran, its last step.
+    static func endedFull(_ s: ControlSession, now: Date) -> String {
+        endedLine(s, now: now) + (ranFor(s) ?? "") + (endedTool(s) ?? "")
+    }
     /// The "Just ended" lines without those hidden by the person (IDEEN-27 7); one that ends later shows again.
     static func unhiddenEnded(_ ended: [ControlSession], hidden: Set<String>) -> [ControlSession] {
         ended.filter { !hidden.contains($0.session) }
@@ -324,6 +333,12 @@ enum SessionControlText {
         var parts: [String] = []
         if !withCPU.isEmpty { parts.append("CPU \(Int(withCPU.reduce(0, +).rounded())) %") }
         if !withMB.isEmpty { parts.append(PerfText.gb(Int(withMB.reduce(0, +).rounded()))) }
+        // The steps of all sessions together (IDEEN-29 5), where sessions report them.
+        let steps = live.compactMap(\.tools)
+        if !steps.isEmpty {
+            let n = Int(steps.reduce(0, +).rounded())
+            parts.append(n == 1 ? L("1 step", "1 Schritt") : L("\(n) steps", "\(n) Schritte"))
+        }
         return L("All sessions: ", "Alle Sitzungen: ") + parts.joined(separator: " · ")
     }
     /// What the test notification (IDEEN-25 7) reports: handed to macOS, or held back here (and why it might be).
@@ -542,6 +557,12 @@ enum SessionControlText {
         let text = hay.joined(separator: "\n").lowercased()
         return words.allSatisfy { w in isToken(String(w)).map { $0(s) } ?? text.contains(w) }
     }
+    /// "3 of 8" next to the search (IDEEN-29 7): how many live sessions the search finds; nil without a search.
+    static func searchCount(_ live: [ControlSession], _ query: String, labels: [String: String], demo: Bool) -> String? {
+        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        let n = live.filter { matches($0, query, label: label($0, labels: labels, demo: demo)) }.count
+        return L("\(n) of \(live.count)", "\(n) von \(live.count)")
+    }
     /// `is:stuck`, `is:waiting`, `is:working` in the search (IDEEN-28 6): a test of the state, not of the text;
     /// `is:asking` (a permission question open) and `is:quiet` (over two hours still) since IDEEN-29 1.
     static func isToken(_ w: String) -> ((ControlSession) -> Bool)? {
@@ -678,6 +699,12 @@ enum SessionControlText {
         let ok = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
         guard !s.session.isEmpty, s.session.unicodeScalars.allSatisfy(ok.contains), !s.cwd.isEmpty else { return nil }
         return "cd '" + s.cwd.replacingOccurrences(of: "'", with: #"'\''"#) + "' && claude --resume " + s.session
+    }
+
+    /// The commands that resume all shown "Just ended" sessions (IDEEN-29 4), one per line; nil when none has one.
+    static func resumeAll(_ ended: [ControlSession]) -> String? {
+        let lines = ended.compactMap(resumeCommand)
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 
     /// Seconds between two reads (IDEEN-21 6): every 5 while the window is open, every 20 otherwise.
@@ -1274,13 +1301,19 @@ struct SessionControlView: View {
                 }
             }
             if store.live.count > 1 || !search.isEmpty {
-                TextField(L("Search folder, name, state or command", "Ordner, Name, Zustand oder Befehl suchen"), text: $search)
-                    .textFieldStyle(.roundedBorder).focused($searchFocused)
-                    .background(Button("") { searchFocused = true }.keyboardShortcut("f").hidden())
-                    // Esc empties the search (IDEEN-26 8), as in the main window's list.
-                    .onExitCommand { if EscapeClear.applies(search: search, onlyChanged: false) { search = "" } }
-                    .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking and is:quiet test the state; tool:bash the last step",
-                            "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking und is:quiet prüfen den Zustand; tool:bash den letzten Schritt"))
+                HStack {
+                    TextField(L("Search folder, name, state or command", "Ordner, Name, Zustand oder Befehl suchen"), text: $search)
+                        .textFieldStyle(.roundedBorder).focused($searchFocused)
+                        .background(Button("") { searchFocused = true }.keyboardShortcut("f").hidden())
+                        // Esc empties the search (IDEEN-26 8), as in the main window's list.
+                        .onExitCommand { if EscapeClear.applies(search: search, onlyChanged: false) { search = "" } }
+                        .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking and is:quiet test the state; tool:bash the last step",
+                                "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking und is:quiet prüfen den Zustand; tool:bash den letzten Schritt"))
+                    if let n = SessionControlText.searchCount(store.live, search, labels: store.labels, demo: Demo.on) {
+                        Text(n).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            .help(L("Sessions the search finds, of all running ones", "Sitzungen, die die Suche findet, von allen laufenden"))
+                    }
+                }
             }
             if let e = store.failed {
                 HStack(alignment: .top) {
@@ -1348,9 +1381,15 @@ struct SessionControlView: View {
                             Button(L("Hide", "Ausblenden")) { hiddenEnded.formUnion(ended.map(\.session)) }
                                 .buttonStyle(.link).controlSize(.small)
                                 .help(L("Hide these until another session ends", "Diese ausblenden, bis eine weitere Sitzung endet"))
+                            if !Demo.on, let all = SessionControlText.resumeAll(ended) {
+                                Button(L("Copy the commands to resume", "Befehle zum Fortsetzen kopieren")) { Pasteboard.copy(all) }
+                                    .buttonStyle(.link).controlSize(.small)
+                                    .help(L("One line per session: cd into its folder and claude --resume; only copied, nothing runs",
+                                            "Eine Zeile je Sitzung: in ihren Ordner wechseln und claude --resume; nur kopiert, nichts läuft"))
+                            }
                         }
                         ForEach(ended) { e in
-                            Text(SessionControlText.endedLine(e, now: Date()) + (SessionControlText.ranFor(e) ?? "")).font(.caption)
+                            Text(SessionControlText.endedFull(e, now: Date())).font(.caption)
                                 // Right-click: the command that resumes it (IDEEN-27 3); only copied.
                                 .contextMenu {
                                     if let c = SessionControlText.resumeCommand(e) {

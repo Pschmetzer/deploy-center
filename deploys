@@ -179,6 +179,7 @@
 #   deploys tips [--all] [--json]             one hint per call on a command this Mac has never used
 #   deploys control list|send|abort|clean   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
 #   deploys slowbuilds [--days 30] [--threshold 40]   projects whose newest builds are much slower than usual (journal)
+#   deploys report [--week|--month] [--json|--csv]   the week or the month: deploys, failures, build minutes, savings (journal)
 #   deploys settings export|import|list|backup|backups|diff   this Mac's settings in one file, without keys; dated backups
 #   deploys where                             config folder, version, key source, logins
 #   deploys self-update --check [--json]      is a newer release out? only checks and prints (exit 10: yes)
@@ -879,9 +880,7 @@ par_fn head_of head_why gh_etag
 json_esc() { local _jv; json_esc_v _jv "$1"; printf '%s' "$_jv"; }; par_fn json_esc json_esc_v
 json_esc_v() { case "$2" in *[\"\\[:cntrl:]]*) local _je; _je="$(printf '%s' "$2" | jq -Rj '@json | .[1:-1]')"; printf -v "$1" '%s' "$_je" ;; *) printf -v "$1" '%s' "$2" ;; esac; }
 # What each wrapper ({"k", "a": the raw answer}) becomes; a record already made (an error, GitLab) stays.
-# shellcheck disable=SC2016  # jq, not bash
 HEAD_JQ='{key:.k, value:{at:(.a.commit.committer.date|fromdateiso8601), msg:(.a.commit.message|split("\n")[0]), sha:.a.sha}}'
-# shellcheck disable=SC2016
 OPENS_JQ='{key:.k, value:{all:(.a|length), partial:((.a|length) >= 100), drafts:(.a|map(select(.draft))|length), bots:(.a|map(select(.user.type=="Bot"))|length)}}'
 git_merge() {  # git_merge <dir> <jq for a wrapper>: {key: value} from every *.json in the folder, with one jq
   local f r e="if has(\"a\") then (try ($2) catch empty) else . end"

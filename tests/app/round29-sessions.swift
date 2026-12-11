@@ -25,3 +25,36 @@ import Foundation
     let none = controlSession20("n"), stuck = controlSession("s", state: "working", stuck: true)
     expect("29-3 order", SessionControlText.ordered([few, none, stuck, many], by: "steps").map(\.session), ["s", "m", "f", "n"])
 }
+
+@MainActor func suite_round29_resumeall() {
+    // 4: one resume command per line; nil when there is none.
+    let a = controlSession20("a1", state: "ended"), b = controlSession20("b2", state: "ended")
+    let bad = controlSession20("x y", state: "ended")
+    expect("29-4 two lines", SessionControlText.resumeAll([a, bad, b]) ?? "nil",
+           (SessionControlText.resumeCommand(a) ?? "") + "\n" + (SessionControlText.resumeCommand(b) ?? ""))
+    expect("29-4 none", SessionControlText.resumeAll([bad]) ?? "nil", "nil")
+}
+
+@MainActor func suite_round29_stepstotal() {
+    // 5: the steps added up in the totals line.
+    let a = controlSession20("a", extra: #","cpu":100,"mb":1024,"tools":300"#), b = controlSession20("b", extra: #","cpu":20,"mb":1024,"tools":40"#)
+    expect("29-5 steps", SessionControlText.totals([a, b]) ?? "nil",
+           L("All sessions: ", "Alle Sitzungen: ") + "CPU 120 % · " + PerfText.gb(2048) + " · " + L("340 steps", "340 Schritte"))
+}
+
+@MainActor func suite_round29_endedtool() {
+    // 6: the last step before the end.
+    let e = controlSession("e", state: "ended", lastTool: "Bash"), n = controlSession("n", state: "ended")
+    expect("29-6 tool", SessionControlText.endedTool(e) ?? "nil", L(" · last Bash", " · zuletzt Bash"))
+    expect("29-6 none", SessionControlText.endedTool(n) ?? "nil", "nil")
+    let now = Date(timeIntervalSince1970: 61)
+    expect("29-6 full", SessionControlText.endedFull(e, now: now), SessionControlText.endedLine(e, now: now) + L(" · last Bash", " · zuletzt Bash"))
+}
+
+@MainActor func suite_round29_count() {
+    // 7: "1 of 2" with a search, nil without.
+    let a = controlSession("a", lastTool: "Bash"), b = controlSession("b", lastTool: "Edit")
+    expect("29-7 count", SessionControlText.searchCount([a, b], "tool:bash", labels: [:], demo: false) ?? "nil", L("1 of 2", "1 von 2"))
+    expect("29-7 own name", SessionControlText.searchCount([a, b], "login", labels: ["b": "Login rework"], demo: false) ?? "nil", L("1 of 2", "1 von 2"))
+    expect("29-7 no search", SessionControlText.searchCount([a, b], "  ", labels: [:], demo: false) ?? "nil", "nil")
+}
