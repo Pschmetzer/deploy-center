@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: sessions that ended or vanished in the last 10 minutes are listed faintly under "Just ended", so a session that drops out is explained
+
 - Claude Code sessions window: a button copies all sessions as a short Markdown list (folder, state, what runs with secrets masked, the reason of stuck ones; no session IDs or paths)
 
 - Claude Code sessions window: under each session, the last message sent to it from this Mac app ("Sent 2 min ago: …"), kept only in memory, masked and cut
