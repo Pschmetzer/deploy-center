@@ -539,6 +539,10 @@ enum SessionControlText {
         return s.cwd
     }
 
+    /// The tooltip on a folder name that may be cut in the middle (IDEEN-27 8): the whole path, or only the
+    /// (masked) folder name in demo mode.
+    static func folderHelp(_ s: ControlSession, demo: Bool) -> String { demo ? Demo.mask(s.folder) : s.cwd }
+
     /// The transcript path to copy (IDEEN-27 4): an absolute path, not in demo mode (it holds the real folder names).
     static func copyableTranscript(_ s: ControlSession, demo: Bool) -> String? {
         guard !demo, let t = s.transcript, t.hasPrefix("/") else { return nil }
@@ -1494,6 +1498,8 @@ struct SessionControlView: View {
                                                            : L("Keep this session on top", "Diese Sitzung oben halten"))
                     .accessibilityLabel(store.pinned.contains(s.session) ? L("Unpin", "Lösen") : L("Pin", "Anheften"))
                 Text(Demo.mask(s.folder)).font(.headline)
+                    .lineLimit(1).truncationMode(.middle).layoutPriority(1)
+                    .help(SessionControlText.folderHelp(s, demo: Demo.on))
                 if let l = SessionControlText.label(s, labels: store.labels, demo: Demo.on) {
                     Text(l).font(.headline.weight(.regular)).foregroundStyle(.secondary).lineLimit(1)
                 }
