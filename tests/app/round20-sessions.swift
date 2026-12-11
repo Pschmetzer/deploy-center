@@ -89,3 +89,13 @@ func controlSession20(_ id: String = "cccc3333", state: String = "working", bash
     expect("20-7 lines", SessionControlText.limitLines(l), ["docker build · 30 min", "Gradle · 30 min", "xcodebuild · 45 min"])
     expect("20-7 none", SessionControlText.limitLines([:]).count, 0)
 }
+
+@MainActor func suite_round20_menu() {
+    // 8: the menu line names the folder when exactly one session hangs.
+    let stuck = { (id: String) in controlSession(id, state: "working", stuck: true) }
+    expect("20-8 one hangs", SessionControlText.summary([stuck("a"), controlSession("b")]),
+           L("Claude Code: 2 live, shop hangs", "Claude Code: 2 aktiv, shop hängt"))
+    expect("20-8 two hang: counted", SessionControlText.summary([stuck("a"), stuck("b")]),
+           L("Claude Code: 2 live, 2 stuck", "Claude Code: 2 aktiv, 2 hängen"))
+    expect("20-8 none hangs", SessionControlText.summary([controlSession("b")]), L("Claude Code: 1 live", "Claude Code: 1 aktiv"))
+}

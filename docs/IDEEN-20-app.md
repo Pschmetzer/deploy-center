@@ -15,7 +15,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 5. CPU und Speicher je Sitzung: „CPU 140 % · 2,1 GB“ aus `cpu` und `mb`, damit ein Ausreißer auffällt. Status: PR (`SessionControlText.usage`, orange ab 200 % CPU oder 4 GB).
 6. Gründe auf Deutsch: die drei Gründe der CLI („a Bash call runs for …“, „no step for …“, „no answer to a permission question …“) in der Oberfläche übersetzen; Unbekanntes bleibt wie geliefert. Status: PR (`SessionControlText.reasonText`, auch in Mitteilung, Bericht und Suche).
 7. Grenzen ansehen: ein Popover mit den Regeln von `deploys control limit --json` („xcodebuild 45 min“), nur lesen, mit dem Hinweis auf den Befehl zum Ändern. Status: PR (`SessionControlText.limitLines`, Popover am Titel).
-8. Menüzeile nennt den Ordner, wenn genau eine Sitzung hängt: „Claude Code: 3 aktiv, shop hängt“. Status: offen.
+8. Menüzeile nennt den Ordner, wenn genau eine Sitzung hängt: „Claude Code: 3 aktiv, shop hängt“. Status: PR (`SessionControlText.summary`).
 
 ## Hauptfenster
 
