@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Menu bar: two Claude Code sessions in the same folder each get their line (the menu dropped or mixed them up); in demo mode "Copy the command to resume it" copies no real folder
 - `deploys disk clear docker-volumes`: the plan lists only what `docker volume prune -f` removes (unused anonymous volumes, each with its size); named volumes were counted although they stay, so the category promised space it never freed
 - Disk map: "Move to the Trash …" and the kind "your files" only for folders inside ~/Downloads, ~/Desktop, ~/Movies, ~/Pictures and ~/Music, no longer for a project such as ~/code/MusicPlayer
 - Claude Code sessions window: "End calls" ends only the calls its question listed (`deploys control abort --pid`); a command the session started while the question was open keeps running

@@ -697,11 +697,13 @@ enum SessionControlText {
 
     /// The menu bar lines under the summary (IDEEN-24 4): up to three sessions that need the person, the stuck ones
     /// first, then the waiting ones, longest idle first. "shop – hangs", "docs – waits 12 min".
-    static func menuLines(_ all: [ControlSession]) -> [String] {
+    static func menuLines(_ all: [ControlSession]) -> [String] { menuItems(all).map(\.text) }
+    /// The same lines with the session as their identity: two sessions in one folder read alike.
+    static func menuItems(_ all: [ControlSession]) -> [(id: String, text: String)] {
         let l = live(all)
-        let stuck = l.filter(\.stuck).map { Demo.mask($0.folder) + " – " + L("hangs", "hängt") }
+        let stuck = l.filter(\.stuck).map { (id: $0.session, text: Demo.mask($0.folder) + " – " + L("hangs", "hängt")) }
         let waiting = l.filter { !$0.stuck && $0.state == "waiting" }.sorted { ($0.idleS ?? 0) > ($1.idleS ?? 0) }
-            .map { Demo.mask($0.folder) + " – " + L("waits \(span(max(0, $0.idleS ?? 0)))", "wartet seit \(span(max(0, $0.idleS ?? 0)))") }
+            .map { (id: $0.session, text: Demo.mask($0.folder) + " – " + L("waits \(span(max(0, $0.idleS ?? 0)))", "wartet seit \(span(max(0, $0.idleS ?? 0)))")) }
         return Array((stuck + waiting).prefix(3))
     }
 
@@ -719,8 +721,10 @@ enum SessionControlText {
 
     /// The command to continue the session in a terminal on this Mac (IDEEN-23 6): `cd '<folder>' && claude --resume <id>`,
     /// the folder in single quotes (a quote inside is closed, escaped and reopened). Nil for an ID that is not plain
-    /// letters, digits and dashes, or an empty folder, so nothing odd ends up in a shell. Only copied, never run.
-    static func resumeCommand(_ s: ControlSession) -> String? {
+    /// letters, digits and dashes, or an empty folder, so nothing odd ends up in a shell, and in demo mode. Only copied, never run.
+    static func resumeCommand(_ s: ControlSession, demo: Bool = Demo.on) -> String? {
+        // Demo mode copies no real folder, as the other copy actions.
+        guard !demo else { return nil }
         let ok = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
         guard !s.session.isEmpty, s.session.unicodeScalars.allSatisfy(ok.contains), !s.cwd.isEmpty else { return nil }
         return "cd '" + s.cwd.replacingOccurrences(of: "'", with: #"'\''"#) + "' && claude --resume " + s.session
@@ -728,7 +732,7 @@ enum SessionControlText {
 
     /// The commands that resume all shown "Just ended" sessions (IDEEN-29 4), one per line; nil when none has one.
     static func resumeAll(_ ended: [ControlSession]) -> String? {
-        let lines = ended.compactMap(resumeCommand)
+        let lines = ended.compactMap { resumeCommand($0) }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 
@@ -1834,8 +1838,8 @@ struct SessionControlMenuSection: View {
     var body: some View {
         if !store.live.isEmpty {
             Button(SessionControlText.summary(store.sessions) + " …") { openWindow(id: "control"); NSApp.activate(ignoringOtherApps: true) }
-            ForEach(SessionControlText.menuLines(store.sessions), id: \.self) { line in
-                Button("   " + line) { openWindow(id: "control"); NSApp.activate(ignoringOtherApps: true) }
+            ForEach(SessionControlText.menuItems(store.sessions), id: \.id) { line in
+                Button("   " + line.text) { openWindow(id: "control"); NSApp.activate(ignoringOtherApps: true) }
             }
         }
     }
