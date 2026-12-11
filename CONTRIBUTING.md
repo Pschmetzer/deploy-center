@@ -66,10 +66,11 @@ scripts/lint.sh                     # all lint steps at once: shellcheck, action
 scripts/check-public.sh             # no personal data in tracked files
 scripts/check-size.sh               # line ceilings for deploys, lib/, providers/ and the Swift files
 actionlint .github/workflows/*.yml docs/deploy-on-label.yml examples/*.yml integrations/*/examples/*.yml
-shellcheck --severity=warning deploys providers/*.sh build.sh release.sh scripts/*.sh tests/*.sh tests/lib/*.sh tests/providers/*.sh lib/*.sh
+scripts/lint.sh shellcheck          # shellcheck, one file per process and several at once (seconds, not minutes)
 plutil -lint scripts/*.plist.example
 swiftc -typecheck scripts/make-icon.swift
 bash tests/script-tests.sh          # the rules in deploys, and tests/providers/*.sh
+scripts/coverage.sh --only perf     # which lines of deploys, lib/, providers/ those suites run (bash 4.1+; COVERAGE_FUNCTIONS=1 lists untested functions)
 bash tests/team-tests.sh            # team mode
 bash tests/install-tests.sh         # install.sh, the release tarball, the Homebrew formula
 bash tests/release-tests.sh         # release gate, bump.sh, site checks, check-public, Homebrew cask

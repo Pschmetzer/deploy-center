@@ -173,6 +173,9 @@ does not make a copied key useless.
 - The MCP server is read-only unless you start it with `DEPLOYS_MCP_ALLOW_DEPLOY=1`. Build logs it
   returns are masked first (the same masker as Autofix; a help, not a guarantee), and they are text from somewhere else: an agent with deploy rights could
   be talked into a deploy by a log line. Keep deploy rights off unless you watch the agent.
+- With session control on (the Claude Code plugin), `deploys_control_send` hands another Claude Code session a
+  message it reads as yours. The server shows you the exact text and sends nothing without your yes in the client,
+  as for a deploy; names, ids and texts the MCP tools take never start with `-` (so they cannot be read as options).
 
 ## Provenance of the CLI download
 

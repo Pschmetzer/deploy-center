@@ -33,6 +33,15 @@ deploys journal backup --keep 90 --dir /Volumes/Backup/deploys
 
 Zuerst wird die Kette geprüft wie bei `journal verify`. Eine gebrochene Kette wird trotzdem kopiert (sie ist ein Beleg), mit `-broken` im Dateinamen; der Befehl sagt es und endet mit `1`. Ist das Journal gleich der neuesten Kopie, wird nichts geschrieben.
 
+Eine Kopie zurückspielen:
+
+```bash
+deploys journal restore latest          # sagt, was sich ändert: Zeilen der Kopie, des Journals jetzt und wie viele wegfielen
+deploys journal restore latest --yes    # sichert zuerst das Journal jetzt, dann tritt die Kopie an seine Stelle
+```
+
+Ein Name aus `backups/` oder ein Pfad geht auch. Die Kopie muss ein JSON-Objekt pro Zeile sein und ihre Kette muss halten; `--allow-broken` spielt auch eine gebrochene zurück.
+
 ## Ein Monatsbericht
 
 ```bash

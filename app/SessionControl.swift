@@ -44,9 +44,18 @@ struct ControlSession: Decodable, Equatable, Identifiable {
     /// When the session started and how many tool steps it took (IDEEN-21 2).
     let startedAt: Double?
     let tools: Double?
+    /// Where the session runs (`CLAUDE_CODE_ENTRYPOINT`: cli, claude-vscode, claude-desktop, sdk-…), IDEEN-22 4.
+    let entrypoint: String?
     var id: String { session }
     var folder: String { URL(fileURLWithPath: cwd).lastPathComponent.isEmpty ? cwd : URL(fileURLWithPath: cwd).lastPathComponent }
     var live: Bool { state != "ended" && state != "gone" }
+}
+
+/// What Deploy Center handed one session (`deploys control log <id> --json`), oldest first (IDEEN-20 3).
+struct ControlLog: Decodable, Equatable {
+    struct Entry: Decodable, Equatable { let at: Double?; let event: String; let text: String }
+    let session: String
+    let delivered: [Entry]
 }
 
 enum SessionControlText {
@@ -138,7 +147,7 @@ enum SessionControlText {
         let lines = live.map { s -> String in
             var l = "- **\(Demo.mask(s.folder))** · " + (s.stuck ? L("stuck", "hängt") : state(s))
             if let b = bash(s) ?? lastStep(s) { l += " · " + b }
-            if s.stuck, let r = s.reason, !r.isEmpty { l += " · " + LogTools.maskSecrets(r) }
+            if s.stuck, let r = s.reason, !r.isEmpty { l += " · " + LogTools.maskSecrets(reasonText(r)) }
             return l
         }
         return ([L("Claude Code sessions", "Claude-Code-Sitzungen") + " (" + counts(live) + ")"] + lines).joined(separator: "\n")
@@ -160,6 +169,98 @@ enum SessionControlText {
         L("This looks like a key or password. Messages are stored as plain text and land in the session's transcript.",
           "Das sieht nach einem Schlüssel oder Passwort aus. Nachrichten werden als Text gespeichert und landen im Verlauf der Sitzung.")
     }
+
+    /// The stuck limits by command word (`deploys control limit --json`), by name: "xcodebuild · 45 min" (IDEEN-20 7).
+    static func limitLines(_ limits: [String: Double]) -> [String] {
+        limits.sorted { $0.key.lowercased() < $1.key.lowercased() }.map { "\($0.key) · \(Int($0.value)) min" }
+    }
+
+    /// The stuck reasons `deploys control list` gives (in English) in the app's language (IDEEN-20 6).
+    /// An unknown text stays as it came.
+    static func reasonText(_ r: String) -> String {
+        func nums(_ pattern: String) -> [String]? {
+            guard let re = try? NSRegularExpression(pattern: pattern),
+                  let m = re.firstMatch(in: r, range: NSRange(r.startIndex..., in: r)) else { return nil }
+            return (1..<m.numberOfRanges).compactMap { Range(m.range(at: $0), in: r).map { String(r[$0]) } }
+        }
+        if let n = nums(#"^a Bash call runs for (\d+) min, its limit is (\d+)"#), n.count == 2 {
+            let (a, b) = (n[0], n[1])
+            return L("a Bash call runs for \(a) min, its limit is \(b) (a hung test, a watcher, or an approval nobody gave)",
+                     "ein Bash-Aufruf läuft seit \(a) min, seine Grenze ist \(b) (ein hängender Test, ein Watcher oder eine Freigabe, die niemand gab)")
+        }
+        if let n = nums(#"^no answer to a permission question for (\d+) min.*limit is (\d+)"#), n.count == 2 {
+            let (a, b) = (n[0], n[1])
+            return L("no answer to a permission question for \(a) min, or the approved call hangs (its limit is \(b))",
+                     "seit \(a) min keine Antwort auf eine Berechtigungsfrage, oder der freigegebene Aufruf hängt (seine Grenze ist \(b))")
+        }
+        if let n = nums(#"^no step for (\d+) min$"#), n.count == 1 {
+            let a = n[0]
+            return L("no step for \(a) min", "seit \(a) min kein Schritt")
+        }
+        return r
+    }
+
+    /// "CPU 140 % · 2.1 GB" for the session and what runs under it (IDEEN-20 5); nil when neither is known.
+    static func usage(_ s: ControlSession) -> String? {
+        var parts: [String] = []
+        if let c = s.cpu { parts.append("CPU \(Int(c.rounded())) %") }
+        if let m = s.mb { parts.append(PerfText.gb(Int(m.rounded()))) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+    /// An outlier worth a look: two cores or more busy, or 4 GB or more.
+    static func heavy(_ s: ControlSession) -> Bool { (s.cpu ?? 0) >= 200 || (s.mb ?? 0) >= 4096 }
+
+    /// How far the running Bash call is towards its stuck limit (IDEEN-20 4): 0 below three quarters,
+    /// 1 from three quarters, 2 at or past it; nil without a call or a limit.
+    static func limitLevel(_ s: ControlSession) -> Int? {
+        guard s.bash != nil, let run = s.bashS, let lim = s.stuckAfterMin, lim > 0 else { return nil }
+        let f = Double(run) / (lim * 60)
+        return f >= 1 ? 2 : f >= 0.75 ? 1 : 0
+    }
+    /// " · limit 20 min" after the Bash line.
+    static func limitText(_ s: ControlSession) -> String? {
+        guard limitLevel(s) != nil, let lim = s.stuckAfterMin else { return nil }
+        return L(" · limit \(Int(lim)) min", " · Grenze \(Int(lim)) min")
+    }
+
+    /// One line per handover, newest first: "10:02 · UserPromptSubmit · What is the status?" (masked, one line, cut).
+    static func deliveredLines(_ log: ControlLog) -> [String] {
+        log.delivered.reversed().map { e in
+            let when = e.at.map { uiTime(Date(timeIntervalSince1970: $0)) } ?? "?"
+            let one = LogTools.maskSecrets(e.text.replacingOccurrences(of: "\n", with: " "))
+            return when + " · " + e.event + " · " + (one.count > 120 ? String(one.prefix(120)) + "…" : one)
+        }
+    }
+
+    /// A short badge for where the session runs (IDEEN-22 4): "CLI", "VS Code", "Desktop", "SDK"; nil when unknown.
+    static func origin(_ s: ControlSession) -> String? {
+        guard let e = s.entrypoint?.lowercased(), !e.isEmpty else { return nil }
+        if e.contains("vscode") { return "VS Code" }
+        if e.contains("desktop") { return "Desktop" }
+        if e.contains("jetbrains") { return "JetBrains" }
+        if e.hasPrefix("sdk") { return "SDK" }
+        if e == "cli" { return "CLI" }
+        return String(e.prefix(12))
+    }
+
+    /// The person's own name for a session (IDEEN-22 3): only on this Mac, cut at 40 characters, never in demo mode.
+    static func label(_ s: ControlSession, labels: [String: String], demo: Bool) -> String? {
+        guard !demo, let l = labels[s.session]?.trimmingCharacters(in: .whitespacesAndNewlines), !l.isEmpty else { return nil }
+        return l.count > 40 ? String(l.prefix(40)) + "…" : l
+    }
+
+    /// Pinned sessions come right after the stuck ones (IDEEN-22 2); the order inside each part stays.
+    static func pinnedFirst(_ list: [ControlSession], pinned: Set<String>) -> [ControlSession] {
+        let stuck = list.filter(\.stuck), rest = list.filter { !$0.stuck }
+        return stuck + rest.filter { pinned.contains($0.session) } + rest.filter { !pinned.contains($0.session) }
+    }
+
+    /// Muted sessions (IDEEN-22 1): what is announced leaves them out, and only live ones stay muted.
+    static func unmuted(_ announce: [ControlSession], muted: Set<String>) -> [ControlSession] { announce.filter { !muted.contains($0.session) } }
+    static func pruneMuted(_ muted: Set<String>, live: [ControlSession]) -> Set<String> { muted.intersection(live.map(\.session)) }
+
+    /// The last `n` handovers for the message sheet, newest first (IDEEN-21 8), so one knows what it already got.
+    static func recentHanded(_ log: ControlLog, n: Int = 3) -> [String] { Array(deliveredLines(log).prefix(n)) }
 
     /// "message waiting 3 min" (IDEEN-20 2), from the age of the oldest unread message; nil when none waits.
     static func pendingText(_ s: ControlSession) -> String? {
@@ -196,12 +297,20 @@ enum SessionControlText {
     static func matches(_ s: ControlSession, _ query: String) -> Bool {
         let words = query.lowercased().split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else { return true }
-        let hay = [Demo.mask(s.folder), s.state, state(s), s.lastTool ?? "", s.reason ?? "",
+        let hay = [Demo.mask(s.folder), s.state, state(s), s.lastTool ?? "", s.reason ?? "", s.reason.map(reasonText) ?? "",
                    s.bash.map { LogTools.maskSecrets($0.command) } ?? ""]
             + s.calls.map { LogTools.maskSecrets($0.command) }
         let text = hay.joined(separator: "\n").lowercased()
         return words.allSatisfy { text.contains($0) }
     }
+    /// The one-click question (IDEEN-22 6): the first template. Not while a message still waits unread, so a
+    /// second click does not pile up the same question.
+    static var statusQuestion: String { templates[0] }
+    static func canAskStatus(_ s: ControlSession) -> Bool { s.live && !s.pending }
+
+    /// "Only waiting (n)" (IDEEN-22 5): the live sessions in the state waiting, the ones a message to all reaches.
+    static func onlyWaiting(_ list: [ControlSession], _ on: Bool) -> [ControlSession] { on ? list.filter { $0.state == "waiting" && !$0.stuck } : list }
+    static func onlyWaitingTitle(_ n: Int) -> String { L("Only waiting (\(n))", "Nur wartende (\(n))") }
     static func onlyStuckTitle(_ n: Int) -> String { L("Only stuck (\(n))", "Nur hängende (\(n))") }
 
     /// "Could not read the sessions: … · as of 3 min ago (10:02)"
@@ -237,8 +346,19 @@ enum SessionControlText {
 
     static func summary(_ all: [ControlSession]) -> String {
         let l = live(all), stuck = l.filter(\.stuck).count
+        // Exactly one hangs: name it, so the menu says where to look (IDEEN-20 8).
+        if stuck == 1, let one = l.first(where: \.stuck) {
+            let f = Demo.mask(one.folder)
+            return L("Claude Code: \(l.count) live, \(f) hangs", "Claude Code: \(l.count) aktiv, \(f) hängt")
+        }
         if stuck > 0 { return L("Claude Code: \(l.count) live, \(stuck) stuck", "Claude Code: \(l.count) aktiv, \(stuck) hängen") }
         return L("Claude Code: \(l.count) live", "Claude Code: \(l.count) aktiv")
+    }
+
+    /// One notification per session and reason: a different reason later is news again. The numbers are left
+    /// out: the reason says "runs for 25 min", and the next minute must not announce the same hang again.
+    static func stuckKey(_ s: ControlSession) -> String {
+        "\(s.session):" + (s.reason ?? "").replacingOccurrences(of: "[0-9]+", with: "#", options: .regularExpression)
     }
 
     /// The running Bash command for the clipboard (IDEEN-21 7): whole, but with secrets masked; nil without a call.
@@ -294,9 +414,6 @@ enum SessionControlText {
         return (open.filter { !seen.contains(key($0)) }, Set(open.map(key)))
     }
 
-    /// One notification per session and reason: a different reason later is news again.
-    static func stuckKey(_ s: ControlSession) -> String { "\(s.session):\(s.reason ?? "")" }
-
     /// The keys to announce now, and the keys to remember (only what is still stuck, so the memory stays small).
     static func newlyStuck(_ all: [ControlSession], seen: Set<String>) -> (announce: [ControlSession], keep: Set<String>) {
         let stuck = all.filter { $0.live && $0.stuck }
@@ -323,6 +440,25 @@ final class SessionControlStore: ObservableObject {
     /// The last message sent to each session in this run of the app (IDEEN-19 6); only in memory.
     @Published private(set) var lastSent: [String: (text: String, at: Date)] = [:]
     private var task: Task<Void, Never>?
+    /// Sessions whose notifications are off until they end (IDEEN-22 1); kept in the preferences.
+    @Published private(set) var muted: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "sessionControlMuted") ?? [])
+    /// Sessions kept on top (IDEEN-22 2); kept in the preferences while they live.
+    @Published private(set) var pinned: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "sessionControlPinned") ?? [])
+    func togglePin(_ s: ControlSession) {
+        if pinned.remove(s.session) == nil { pinned.insert(s.session) }
+        UserDefaults.standard.set(Array(pinned), forKey: "sessionControlPinned")
+    }
+    /// The person's own names for sessions (IDEEN-22 3); kept in the preferences while the sessions live.
+    @Published private(set) var labels: [String: String] = (UserDefaults.standard.dictionary(forKey: "sessionControlLabels") as? [String: String]) ?? [:]
+    func setLabel(_ s: ControlSession, _ text: String) {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        labels[s.session] = t.isEmpty ? nil : t
+        UserDefaults.standard.set(labels, forKey: "sessionControlLabels")
+    }
+    func toggleMute(_ s: ControlSession) {
+        if muted.remove(s.session) == nil { muted.insert(s.session) }
+        UserDefaults.standard.set(Array(muted), forKey: "sessionControlMuted")
+    }
     /// True while the sessions window is on screen: then the list is read every 5 seconds (IDEEN-21 6).
     var windowOpen = false
 
@@ -350,6 +486,14 @@ final class SessionControlStore: ObservableObject {
             let s = try await Tool.json(["control", "list", "--json"], as: [ControlSession].self, timeout: 30)
             if s != sessions { sessions = s }
             failed = nil; loaded = true; loadedAt = Date()
+            let keep = SessionControlText.pruneMuted(muted, live: SessionControlText.live(s))
+            if keep != muted { muted = keep; UserDefaults.standard.set(Array(keep), forKey: "sessionControlMuted") }
+            let ids = Set(SessionControlText.live(s).map(\.session))
+            if labels.keys.contains(where: { !ids.contains($0) }) {
+                labels = labels.filter { ids.contains($0.key) }; UserDefaults.standard.set(labels, forKey: "sessionControlLabels")
+            }
+            let pins = SessionControlText.pruneMuted(pinned, live: SessionControlText.live(s))
+            if pins != pinned { pinned = pins; UserDefaults.standard.set(Array(pins), forKey: "sessionControlPinned") }
             tell(s)
             tellAsking(s)
         } catch {
@@ -365,9 +509,9 @@ final class SessionControlStore: ObservableObject {
         let r = SessionControlText.newlyStuck(s, seen: Set(d.stringArray(forKey: seenKey) ?? []))
         d.set(Array(r.keep), forKey: seenKey)
         guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true else { return }
-        for x in r.announce {
+        for x in SessionControlText.unmuted(r.announce, muted: muted) {
             Notify.remind(L("A Claude Code session hangs", "Eine Claude-Code-Sitzung hängt"),
-                          "\(Demo.mask(x.folder)): \(x.reason ?? SessionControlText.state(x))",
+                          "\(Demo.mask(x.folder)): \(x.reason.map(SessionControlText.reasonText) ?? SessionControlText.state(x))",
                           id: "control-stuck-" + SessionControlText.stuckKey(x))
         }
     }
@@ -380,7 +524,7 @@ final class SessionControlStore: ObservableObject {
         let r = SessionControlText.newlyAsking(s, seen: Set(d.stringArray(forKey: key) ?? []))
         d.set(Array(r.keep), forKey: key)
         guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true else { return }
-        for x in r.announce {
+        for x in SessionControlText.unmuted(r.announce, muted: muted) {
             Notify.remind(L("A Claude Code session waits for your answer", "Eine Claude-Code-Sitzung wartet auf deine Antwort"),
                           L("\(Demo.mask(x.folder)): a permission question is open. Answer it in its terminal.",
                             "\(Demo.mask(x.folder)): eine Berechtigungsfrage ist offen. Beantworte sie in ihrem Terminal."),
@@ -420,6 +564,18 @@ final class SessionControlStore: ObservableObject {
         guard a.runModal() == .alertSecondButtonReturn else { return }
         await act(["control", "send", s.session, "--stop"], done: L("\(Demo.mask(s.folder)) was asked to stop and report.",
                                                                     "\(Demo.mask(s.folder)) soll anhalten und berichten."))
+    }
+
+    /// The stuck limits in force (IDEEN-20 7); only reads.
+    func limits() async -> Result<[String: Double], Error> {
+        do { return .success(try await Tool.json(["control", "limit", "--json"], as: [String: Double].self, timeout: 30)) }
+        catch { return .failure(error) }
+    }
+
+    /// What was handed to the session, the last 20 (IDEEN-20 3); only reads.
+    func log(_ s: ControlSession) async -> Result<ControlLog, Error> {
+        do { return .success(try await Tool.json(["control", "log", s.session, "--last", "20", "--json"], as: ControlLog.self, timeout: 30)) }
+        catch { return .failure(error) }
     }
 
     /// Takes back the messages the session has not read yet (IDEEN-20 2): asks first, then `deploys control unsend`.
@@ -465,10 +621,25 @@ struct SessionControlView: View {
     @ObservedObject var store = SessionControlStore.shared
     @State private var composing: ControlSession?
     @State private var text = ""
+    /// The "Handed over" sheet (IDEEN-20 3): the session, and its lines once read (or the error).
+    @State private var logFor: ControlSession?
+    @State private var logLines: [String]?
+    @State private var logError: String?
+    /// The last handovers shown in the message sheet (IDEEN-21 8); nil while they are read.
+    @State private var recent: [String]?
+    /// The session being named, and the name being typed (IDEEN-22 3).
+    @State private var labelFor: ControlSession?
+    @State private var labelText = ""
+    /// The limits popover (IDEEN-20 7): its lines once read, or the error.
+    @State private var showLimits = false
+    @State private var limitLines: [String]?
+    @State private var limitsError: String?
     /// The sheet for one message to all waiting sessions (IDEEN-21 4).
     @State private var composingAll = false
     /// Only the sessions that hang (IDEEN-18 5); remembered.
     @AppStorage("sessionControlOnlyStuck") private var onlyStuck = false
+    /// Only the waiting sessions (IDEEN-22 5); one of the two switches at a time.
+    @AppStorage("sessionControlOnlyWaiting") private var onlyWaitingOn = false
     /// "folder" (the usual order) or "idle": longest idle first (IDEEN-19 3); remembered.
     @AppStorage("sessionControlSort") private var sortOrder = "folder"
     /// The search over folder, state and command (IDEEN-19 2); ⌘F puts the cursor in it.
@@ -493,6 +664,11 @@ struct SessionControlView: View {
                                 "Alle Sitzungen als kurze Markdown-Liste kopieren (Befehle maskiert, ohne Sitzungs-IDs)"))
                         .accessibilityLabel(L("Copy report", "Bericht kopieren"))
                 }
+                Button { limitLines = nil; limitsError = nil; showLimits = true } label: { Image(systemName: "timer") }
+                    .buttonStyle(.borderless)
+                    .help(L("How long a Bash call may run before the session counts as stuck", "Wie lange ein Bash-Aufruf laufen darf, bevor die Sitzung als hängend gilt"))
+                    .accessibilityLabel(L("Stuck limits", "Grenzen fürs Hängen"))
+                    .popover(isPresented: $showLimits) { limitsPopover }
                 if SessionControlText.waitingTargets(store.live).count >= 2 {
                     Button(L("Message all waiting …", "Allen wartenden schreiben …")) { text = ""; composingAll = true }
                         .controlSize(.small)
@@ -511,9 +687,13 @@ struct SessionControlView: View {
                     .help(L("The order of the sessions; the stuck ones stay on top", "Reihenfolge der Sitzungen; hängende bleiben oben"))
                 }
                 if !store.live.isEmpty {
-                    Toggle(SessionControlText.onlyStuckTitle(store.stuckCount), isOn: $onlyStuck)
+                    Toggle(SessionControlText.onlyStuckTitle(store.stuckCount), isOn: Binding(get: { onlyStuck }, set: { onlyStuck = $0; if $0 { onlyWaitingOn = false } }))
                         .toggleStyle(.button).controlSize(.small)
                         .help(L("Show only the sessions that hang", "Nur die Sitzungen zeigen, die hängen"))
+                    Toggle(SessionControlText.onlyWaitingTitle(SessionControlText.onlyWaiting(store.live, true).count),
+                           isOn: Binding(get: { onlyWaitingOn }, set: { onlyWaitingOn = $0; if $0 { onlyStuck = false } }))
+                        .toggleStyle(.button).controlSize(.small)
+                        .help(L("Show only the sessions that wait for a message", "Nur die Sitzungen zeigen, die auf eine Nachricht warten"))
                 }
             }
             if store.live.count > 1 || !search.isEmpty {
@@ -540,7 +720,9 @@ struct SessionControlView: View {
             } else {
                 ScrollView {
                     VStack(spacing: 8) {
-                        let shown = SessionControlText.shown(sortOrder == "idle" ? SessionControlText.byIdle(store.live) : store.live, onlyStuck: onlyStuck).filter { SessionControlText.matches($0, search) }
+                        let ordered = SessionControlText.pinnedFirst(sortOrder == "idle" ? SessionControlText.byIdle(store.live) : store.live, pinned: store.pinned)
+                        let shown = SessionControlText.onlyWaiting(SessionControlText.shown(ordered, onlyStuck: onlyStuck), onlyWaitingOn)
+                            .filter { SessionControlText.matches($0, search) }
                         ForEach(shown) { row($0) }
                         if shown.isEmpty && !search.isEmpty {
                             Text(L("No session matches the search.", "Keine Sitzung passt zur Suche.")).foregroundStyle(.secondary)
@@ -569,6 +751,46 @@ struct SessionControlView: View {
         .padding(16).frame(minWidth: 520, minHeight: 320)
         .navigationTitle(SessionControlText.windowTitle(store.live))
         .task { await store.refresh() }
+        .alert(L("Name this session", "Diese Sitzung benennen"), isPresented: Binding(get: { labelFor != nil }, set: { if !$0 { labelFor = nil } })) {
+            TextField(L("e.g. Login rework", "z. B. Umbau Login"), text: $labelText)
+            Button(L("Cancel", "Abbrechen"), role: .cancel) { labelFor = nil }
+            Button(L("Save", "Sichern")) { if let s = labelFor { store.setLabel(s, labelText) }; labelFor = nil }
+        } message: {
+            Text(L("Kept on this Mac only and hidden in demo mode. Empty removes it.", "Bleibt nur auf diesem Mac und ist im Demo-Modus verborgen. Leer entfernt ihn."))
+        }
+        .sheet(item: $logFor) { s in
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L("Handed to \(Demo.mask(s.folder))", "An \(Demo.mask(s.folder)) übergeben")).font(.headline)
+                if let e = logError {
+                    Text(e).foregroundStyle(.secondary)
+                } else if let lines = logLines {
+                    if lines.isEmpty {
+                        Text(L("Nothing handed over yet.", "Noch nichts übergeben.")).foregroundStyle(.secondary)
+                    } else {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 4) {
+                                ForEach(Array(lines.enumerated()), id: \.offset) { _, l in
+                                    Text(l).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
+                        }.frame(maxHeight: 300)
+                    }
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+                Text(L("Newest first, the last 20. Only shown; nothing is sent.", "Neueste zuerst, die letzten 20. Nur angezeigt; nichts wird gesendet."))
+                    .font(.caption).foregroundStyle(.secondary)
+                HStack { Spacer(); Button(L("Done", "Fertig")) { logFor = nil }.keyboardShortcut(.defaultAction) }
+            }
+            .padding(16).frame(width: 520)
+            .task {
+                switch await store.log(s) {
+                case .success(let l): logLines = SessionControlText.deliveredLines(l)
+                case .failure(let e): logError = LogTools.maskSecrets(e.localizedDescription)
+                }
+            }
+        }
         .onAppear { store.windowOpen = true }
         .onDisappear { store.windowOpen = false }
         .sheet(isPresented: $composingAll) {
@@ -604,6 +826,15 @@ struct SessionControlView: View {
                 }
                 .fixedSize()
                 .help(L("Puts a ready text into the field; it is sent only with Send", "Setzt einen fertigen Text ins Feld; gesendet wird erst mit Senden"))
+                if let r = recent, !r.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L("Already handed over", "Schon übergeben")).font(.caption.weight(.semibold))
+                        ForEach(Array(r.enumerated()), id: \.offset) { _, l in
+                            Text(l).font(.system(.caption2, design: .monospaced)).lineLimit(1).truncationMode(.tail)
+                        }
+                    }
+                    .foregroundStyle(.secondary)
+                }
                 if SessionControlText.looksSecret(text) {
                     HStack(alignment: .top) {
                         Label(SessionControlText.secretWarning, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
@@ -621,6 +852,35 @@ struct SessionControlView: View {
                     }.keyboardShortcut(.defaultAction).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }.padding(16).frame(width: 420)
+            .task {
+                recent = nil
+                if case .success(let l) = await store.log(s) { recent = SessionControlText.recentHanded(l) }
+            }
+        }
+    }
+
+    private var limitsPopover: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(L("Stuck limits", "Grenzen fürs Hängen")).font(.headline)
+            if let e = limitsError {
+                Text(e).foregroundStyle(.secondary)
+            } else if let lines = limitLines {
+                ForEach(lines, id: \.self) { Text($0).font(.system(.caption, design: .monospaced)) }
+                Text(L("A call whose command contains the word may run this long; any other the default (20 min unless set otherwise).",
+                       "Ein Aufruf, dessen Befehl das Wort enthält, darf so lange laufen; jeder andere die Vorgabe (20 min, wenn nicht anders gesetzt)."))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(L("Change it in Terminal: deploys control limit <word> <minutes>", "Ändern im Terminal: deploys control limit <Wort> <Minuten>"))
+                    .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            } else {
+                ProgressView().controlSize(.small)
+            }
+        }
+        .padding(12).frame(width: 340)
+        .task {
+            switch await store.limits() {
+            case .success(let l): limitLines = SessionControlText.limitLines(l)
+            case .failure(let e): limitsError = LogTools.maskSecrets(e.localizedDescription)
+            }
         }
     }
 
@@ -637,8 +897,21 @@ struct SessionControlView: View {
     private func row(_ s: ControlSession) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
+                Button { store.togglePin(s) } label: { Image(systemName: store.pinned.contains(s.session) ? "star.fill" : "star") }
+                    .buttonStyle(.borderless).foregroundStyle(store.pinned.contains(s.session) ? Color.yellow : Color.secondary)
+                    .help(store.pinned.contains(s.session) ? L("Pinned: stays on top; click to unpin", "Angeheftet: bleibt oben; klicken löst sie")
+                                                           : L("Keep this session on top", "Diese Sitzung oben halten"))
+                    .accessibilityLabel(store.pinned.contains(s.session) ? L("Unpin", "Lösen") : L("Pin", "Anheften"))
                 Text(Demo.mask(s.folder)).font(.headline)
+                if let l = SessionControlText.label(s, labels: store.labels, demo: Demo.on) {
+                    Text(l).font(.headline.weight(.regular)).foregroundStyle(.secondary).lineLimit(1)
+                }
                 Text(SessionControlText.state(s)).font(.caption).foregroundStyle(.secondary)
+                if let o = SessionControlText.origin(s) {
+                    Text(o).font(.caption2).padding(.horizontal, 4).padding(.vertical, 1)
+                        .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                        .help(L("Where this session runs", "Wo diese Sitzung läuft"))
+                }
                 if let r = SessionControlText.runtime(s, now: Date()) { Text(r).font(.caption).foregroundStyle(.tertiary) }
                 if let n = SessionControlText.sameFolder(store.live)[s.cwd] {
                     Label(SessionControlText.sameFolderText(n), systemImage: "square.on.square").font(.caption).foregroundStyle(.orange)
@@ -647,8 +920,17 @@ struct SessionControlView: View {
                 }
                 if let p = SessionControlText.pendingText(s) { Text(p).font(.caption).foregroundStyle(.blue) }
                 Spacer()
+                if let u = SessionControlText.usage(s) {
+                    Text(u).font(.caption.monospacedDigit()).foregroundStyle(SessionControlText.heavy(s) ? Color.orange : Color.secondary)
+                        .help(L("The session and everything that runs under it", "Die Sitzung und alles, was unter ihr läuft"))
+                }
             }
-            if let b = SessionControlText.bash(s) { Text(b).font(.system(.caption, design: .monospaced)).lineLimit(2) }
+            if let b = SessionControlText.bash(s) {
+                Text(b + (SessionControlText.limitText(s) ?? "")).font(.system(.caption, design: .monospaced)).lineLimit(2)
+                    .foregroundStyle((SessionControlText.limitLevel(s) ?? 0) >= 1 ? Color.orange : Color.primary)
+                    .help(L("After the limit the session counts as stuck; deploys control limit changes it per command word",
+                            "Nach der Grenze gilt die Sitzung als hängend; deploys control limit ändert sie je Befehlswort"))
+            }
             else if let l = SessionControlText.lastStep(s) { Text(l).font(.caption).foregroundStyle(.secondary) }
             if !s.calls.isEmpty {
                 DisclosureGroup(SessionControlText.callsTitle(s.calls.count)) {
@@ -660,7 +942,7 @@ struct SessionControlView: View {
                 }
                 .font(.caption)
             }
-            if s.stuck, let r = s.reason { Text(r).font(.caption).foregroundStyle(.orange) }
+            if s.stuck, let r = s.reason { Text(SessionControlText.reasonText(r)).font(.caption).foregroundStyle(.orange) }
             if let sent = store.lastSent[s.session] {
                 TimelineView(.periodic(from: .now, by: 30)) { ctx in
                     Text(SessionControlText.sentNote(sent.text, at: sent.at, now: ctx.date))
@@ -677,7 +959,16 @@ struct SessionControlView: View {
             }
             HStack {
                 Button(L("Message …", "Nachricht …")) { text = ""; composing = s }
+                Button(L("Status?", "Stand?")) { Task { await store.send(s, text: SessionControlText.statusQuestion) } }
+                    .disabled(!SessionControlText.canAskStatus(s))
+                    .help(L("Sends “\(SessionControlText.statusQuestion)” with one click", "Schickt mit einem Klick „\(SessionControlText.statusQuestion)“"))
                 Button(L("Ask to stop …", "Stoppen lassen …")) { Task { await store.stop(s) } }
+                if !Demo.on {
+                    Button(L("Name …", "Name …")) { labelText = store.labels[s.session] ?? ""; labelFor = s }
+                        .help(L("Your own name for this session, kept on this Mac only", "Dein eigener Name für diese Sitzung, nur auf diesem Mac"))
+                }
+                Button(L("Handed over", "Übergeben")) { logLines = nil; logError = nil; logFor = s }
+                    .help(L("What Deploy Center handed this session, newest first", "Was Deploy Center dieser Sitzung übergeben hat, neueste zuerst"))
                 if s.pending {
                     Button(L("Withdraw …", "Zurückziehen …")) { Task { await store.unsend(s) } }
                         .help(L("Take back the messages this session has not read yet", "Die Nachrichten zurücknehmen, die diese Sitzung noch nicht gelesen hat"))
@@ -694,6 +985,11 @@ struct SessionControlView: View {
                         .help(L("Copy the running command (secrets masked)", "Den laufenden Befehl kopieren (Geheimnisse maskiert)"))
                         .accessibilityLabel(L("Copy the command", "Befehl kopieren"))
                 }
+                Button { store.toggleMute(s) } label: { Image(systemName: store.muted.contains(s.session) ? "bell.slash.fill" : "bell") }
+                    .help(store.muted.contains(s.session) ? L("Notifications of this session are off until it ends; click to turn them on",
+                                                              "Mitteilungen dieser Sitzung sind aus, bis sie endet; klicken schaltet sie ein")
+                                                          : L("Turn off the notifications of this session until it ends", "Mitteilungen dieser Sitzung ausschalten, bis sie endet"))
+                    .accessibilityLabel(store.muted.contains(s.session) ? L("Unmute", "Stummschaltung aufheben") : L("Mute", "Stumm schalten"))
                 Button { Pasteboard.copy(s.session) } label: { Image(systemName: "number") }
                     .help(L("Copy the session ID (for claude --resume)", "Sitzungs-ID kopieren (für claude --resume)"))
                     .accessibilityLabel(L("Copy the session ID", "Sitzungs-ID kopieren"))

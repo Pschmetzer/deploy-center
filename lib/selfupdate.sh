@@ -23,13 +23,31 @@ selfupdate_newer() {
   return 1
 }
 
-# How this copy was installed, and the command that updates it. Only the printing depends on it.
+# In a container (Docker writes /.dockerenv, Podman /run/.containerenv).
+selfupdate_in_container() { [ -f /.dockerenv ] || [ -f /run/.containerenv ]; }
+
+# How this copy was installed, and the command that updates THIS copy (not a second one elsewhere on PATH).
+# Only the printing depends on it. selfupdate_how [<folder of deploys>] (default: where this script lives).
 selfupdate_how() {
-  local d; d="$(script_dir "$SELF" 2>/dev/null)"
+  local d="${1:-}" inst="curl -fsSL https://deploycenter.app/install.sh | sh" p
+  [ -n "$d" ] || d="$(script_dir "$SELF" 2>/dev/null)"
   case "$d" in
     */Cellar/*|*/homebrew/*|*/Homebrew/*|*/linuxbrew/*) echo "brew upgrade deploys" ;;
-    /usr/local/bin) if [ -f /.dockerenv ]; then echo "docker pull (the image tag you run), then start a new container"; else echo "curl -fsSL https://deploycenter.app/install.sh | sh"; fi ;;
-    *) echo "curl -fsSL https://deploycenter.app/install.sh | sh" ;;
+    # The copy inside the Mac app is replaced with the app (Sparkle); install.sh would add a second one.
+    *.app/Contents/Resources|*.app/Contents/Resources/*) echo "update the Deploy Center app (Check for Updates … in its menu); it brings this copy along" ;;
+    *)
+      if [ "$d" = /usr/local/bin ] && selfupdate_in_container; then
+        echo "docker pull (the image tag you run), then start a new container"; return
+      fi
+      # install.sh puts deploys in <prefix>/lib/deploys: the same prefix again, or the update lands in ~/.local
+      # while this copy stays first on PATH.
+      case "$d" in
+        */lib/deploys)
+          p="${d%/lib/deploys}"
+          if [ "$p" = "${HOME:-}/.local" ]; then echo "$inst"
+          else case "$p" in *[!A-Za-z0-9._/-]*) p="'${p//\'/\'\\\'\'}'" ;; esac; echo "$inst -s -- --prefix $p"; fi ;;
+        *) echo "$inst" ;;
+      esac ;;
   esac
 }
 
@@ -51,7 +69,9 @@ selfupdate_main() {
   cur="$(deploys_version)"
   sums="$(curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 10 --max-time 30 --retry 2 \
     "$base/latest/download/checksums.txt" 2>/dev/null)" || sums=""
-  latest="$(printf '%s\n' "$sums" | sed -n 's/^[0-9a-f]\{64\}  deploys-cli-\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)\.tar\.gz$/\1/p' | head -n 1)"
+  latest="$(printf '%s\n' "$sums" | sed -n 's/^[0-9a-f]\{64\}  deploys-cli-\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)\.tar\.gz$/\1/p')"
+  # Exactly one CLI tarball, as install.sh requires: two lines (a release put together by hand) is no answer.
+  [ "$(printf '%s\n' "$latest" | grep -c .)" -le 1 ] || latest=""
   if [ -z "$latest" ]; then
     err="could not read the latest release from $base (offline, behind a proxy that blocks it, or no CLI release yet)"
     if [ "$json" = 1 ]; then jq -nc --arg c "$cur" --arg e "$err" '{current:$c, latest:null, update:null, error:$e}'

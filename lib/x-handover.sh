@@ -12,6 +12,8 @@
 # die and die_usage.
 # With a budget (deploys budget set 50) it also says when the month's forecast is near or over it, as `deploys forecast`
 # does (IDEEN-16 #27): that one read asks Vercel's billing; --no-budget leaves it out.
+# Projects held back now are named too (IDEEN-21-cli-b #1): locked (`deploys lock`), snoozed (`deploys snooze`, left out of
+# changed until a time) and closed by their own `deploys limit`; JSON `held: [{project, kind, why, until}]`.
 # x-command: handover | for the next person on duty: what still fails, the notes, the counts, when deploys close next, a budget near its end | deploys handover [--hours 24] [--no-budget] [--json]
 
 # handover_next <window.json> <now parts "fri 08:49 2026-12-11">: the next change of the window after now, as
@@ -66,8 +68,28 @@ handover_print() {
        + (if .window.next == null then ""
           elif .window.next.closes then "; closes \(.window.next.at)\(if .window.next.reason then " (\(.window.next.reason))" else "" end)"
           else "; opens \(.window.next.at)" end) end),
+    (if (.held // []) == [] then empty else "  Held back:", (.held[] | "    \(.project)  \(.kind)\(if .why then ": \(.why)" else "" end)\(if .until then " (until \(.until))" else "" end)") end),
     (if .budget == null or .budget.warning == null then empty
      else "  Budget: \(if .budget.warning == "over" then "OVER" else "near the end" end): the month ends at about $\(.budget.projectedUsd) of the $\(.budget.limitUsd) budget, $\(.budget.spentUsd) spent (deploys forecast)" end)'
+}
+
+# handover_held <now>: [{project, kind: lock|snooze|limit, why, until}] of what is held back now (files absent: none).
+handover_held() {
+  local locks='{}' snz='{}' lim="" n
+  [ ! -s "${LOCKS_FILE:-}" ] || locks="$(jq -c 'if type == "object" then . else {} end' "$LOCKS_FILE" 2>/dev/null)" || locks='{}'
+  [ ! -s "$CONFIG_DIR/snoozed.json" ] || snz="$(jq -c 'if type == "object" then . else {} end' "$CONFIG_DIR/snoozed.json" 2>/dev/null)" || snz='{}'
+  [ -n "$locks" ] || locks='{}'; [ -n "$snz" ] || snz='{}'
+  if declare -F limit_load >/dev/null && declare -F limit_denied >/dev/null; then
+    # read line by line: the key "*" (all projects) must not become a file name
+    while IFS= read -r n; do
+      [ -n "$n" ] || continue
+      lim="$lim$(jq -nc --arg p "$n" --arg w "$(limit_denied "$n")" 'if $w == "" then empty else {project:$p, kind:"limit", why:$w, until:null} end')"$'\n'
+    done < <(limit_load | jq -r 'keys[]' 2>/dev/null)
+  fi
+  jq -nc --argjson now "$1" --argjson l "$locks" --argjson s "$snz" --arg lim "$lim" '
+    [ ($l | to_entries[] | select(.value | type == "object") | {project:.key, kind:"lock", why:(.value.reason // null), until:null}),
+      ($s | to_entries[] | select((.value | type) == "number" and .value > $now) | {project:.key, kind:"snooze", why:null, until:(.value | strftime("%Y-%m-%d %H:%M UTC"))}),
+      ($lim | split("\n")[] | select(length > 0) | fromjson) ] | sort_by(.project, .kind)'
 }
 
 # handover_budget <now> <journal file> [warn percent]: {warning, spentUsd, projectedUsd, limitUsd} from `deploys forecast`'s
@@ -83,7 +105,7 @@ handover_budget() {
 }
 
 x_handover_main() {
-  local hours=24 jf now win tz next bud=1 budget=null
+  local hours=24 jf now win tz next bud=1 budget=null held
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --hours) case "${2:-}" in ''|*[!0-9]*|0) die "--hours takes a number of hours, 1 or more" ;; esac; hours="$2"; shift ;;
@@ -101,6 +123,7 @@ x_handover_main() {
     win="$(jq -c --argjson n "$next" '. + {next: $n}' <<<"$win")"
   fi
   [ -z "$bud" ] || budget="$(handover_budget "$now" "$jf")"; [ -n "$budget" ] || budget=null
-  if [ "${json:-0}" = 1 ]; then handover_from "$now" "$hours" "$win" < "$jf" | jq --argjson b "$budget" '. + {budget: $b}'
-  else handover_from "$now" "$hours" "$win" < "$jf" | jq -c --argjson b "$budget" '. + {budget: $b}' | handover_print; fi
+  held="$(handover_held "$now")"; [ -n "$held" ] || held='[]'
+  if [ "${json:-0}" = 1 ]; then handover_from "$now" "$hours" "$win" < "$jf" | jq --argjson b "$budget" --argjson h "$held" '. + {held: $h, budget: $b}'
+  else handover_from "$now" "$hours" "$win" < "$jf" | jq -c --argjson b "$budget" --argjson h "$held" '. + {held: $h, budget: $b}' | handover_print; fi
 }

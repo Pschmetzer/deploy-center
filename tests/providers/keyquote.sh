@@ -46,6 +46,21 @@ export RAILWAY_API_TOKEN='rw_a"b\c'
 try railway_gql 'query{x}' >/dev/null
 expect "railway: a quote and a backslash are escaped in the config" "$(grep -c 'Bearer rw_a\\"b\\\\c"$' "$CFGSEEN")" "1"
 
+# cloudflare: its form calls (the deploy upload) write their own config line, so the token from the
+# environment is checked before it gets there, alone and with deploys loaded (key_of).
+export CLOUDFLARE_API_TOKEN=$'cf_a"b\nurl = "https://evil.example/"'
+# shellcheck source=../../providers/cloudflare.sh
+. ./providers/cloudflare.sh
+: > "$CALLS"; ( cf_call POST /x --form-string a=b ) >/dev/null 2>"$tmp/err"
+expect "cloudflare: a line break in the token is refused" "$?" "1"
+expect "cloudflare: and no call was made" "$(grep -c call "$CALLS")" "0"
+expect "cloudflare: the token is not in the message" "$(grep -c 'evil' "$tmp/err")" "0"
+out="$(DEPLOYS_LIB=1 bash -c '. ./deploys; . ./providers/cloudflare.sh; cloudflare_key' 2>&1)"; rc=$?
+expect "cloudflare: with deploys loaded, key_of refuses it too" "$rc:$(grep -c 'cannot be in a key' <<< "$out"):$(grep -c evil <<< "$out")" "1:1:0"
+export CLOUDFLARE_API_TOKEN='cf_good_token'
+expect "cloudflare: a plain token is taken" "$(cloudflare_key)" "cf_good_token"
+unset CLOUDFLARE_API_TOKEN
+
 # fly: "FlyV1 fm2_x" has a space, so the keychain line quotes it (security -i splits on spaces).
 printf '#!/bin/bash\ncat > "$SECSEEN"\n' > "$tmp/bin/security"; chmod +x "$tmp/bin/security"
 # shellcheck source=../../providers/fly.sh

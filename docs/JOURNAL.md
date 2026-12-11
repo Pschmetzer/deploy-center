@@ -31,6 +31,15 @@ deploys journal backup --keep 90 --dir /Volumes/Backup/deploys
 
 The chain is checked first, as `journal verify` does. A broken chain is copied all the same (it is evidence), with `-broken` in the file name, and the command says so and exits with `1`. When the journal is the same as the newest copy, nothing is written.
 
+To put a copy back:
+
+```bash
+deploys journal restore latest          # says what would change: the lines of the copy, of the journal now, and how many would be gone
+deploys journal restore latest --yes    # backs up the journal now first, then puts the copy in its place
+```
+
+A name from `backups/` or a path works too. The copy must be one JSON object per line, and its chain must hold; `--allow-broken` restores a broken one all the same.
+
 ## A monthly report
 
 ```bash

@@ -1,7 +1,7 @@
 // The Shortcuts actions' texts (app/IntentText.swift): what waits, one project's state, refusals, finding by name.
 import Foundation
 
-func suite_intents() {
+@MainActor func suite_intents() {
     func named(_ n: String, _ p: Platform = .vercel) -> Item {
         var i = Item(id: n, name: n, detail: "", platform: p, deployable: true, auto: false, note: nil, link: nil)
         i.lastSha = "a"; i.headSha = "a"; i.changed = false; i.lastAt = Date(); i.lastState = "READY"
