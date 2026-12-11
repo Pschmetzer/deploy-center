@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: a cancelled message is kept as a draft for that session while the app runs.
 - Claude Code sessions window: own message templates, one per line, under the fixed ones (kept on this Mac only).
 - Claude Code sessions window: a button shows the session's transcript file in the Finder, when it exists (it is not read)
 

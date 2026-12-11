@@ -13,3 +13,12 @@ import AppKit
     let many = (1...15).map { "Step \($0)" }.joined(separator: "\n")
     expect("23-1 at most ten own", SessionControlText.allTemplates(custom: many).count, fixed.count + 10)
 }
+
+@MainActor func suite_round23_drafts() {
+    // 2: a cancelled text is kept per session; an empty or sent one removes it.
+    let kept = SessionControlText.keepDraft("Also check the cache", for: "a", in: ["b": "other"])
+    expect("23-2 kept", kept["a"] ?? "nil", "Also check the cache")
+    expect("23-2 others stay", kept["b"] ?? "nil", "other")
+    expect("23-2 blank removes", SessionControlText.keepDraft("  \n", for: "a", in: kept)["a"] ?? "nil", "nil")
+    expect("23-2 sent removes", SessionControlText.keepDraft("", for: "a", in: kept).count, 1)
+}
