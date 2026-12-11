@@ -106,6 +106,12 @@ expect "cpu and mb: in the text list" "$("$D" control list | grep -c '% CPU, [0-
 
 expect "resolve by folder" "$("$D" control send shop 'kurz Status bitte' --json | jq -r .session)" "$sid"
 box="$DEPLOYS_CONFIG/control/inbox/$sid.jsonl"
+expect "pending: a message waits" "$("$D" control list --json | jq -r '.[0] | [.pending, (.pendingS < 5)] | map(tostring) | join(" ")')" "true true"
+"$D" control send "$sid" 'noch etwas' >/dev/null
+expect "unsend: takes back both unread messages" "$("$D" control unsend shop --json | jq -r .withdrawn)" "2"
+expect "unsend: nothing waits any more" "$("$D" control list --json | jq -r '.[0] | [.pending, .pendingS] | map(tostring) | join(" ")')" "false null"
+expect "unsend: a second time finds nothing" "$("$D" control unsend "$sid" | grep -c 'no message waits')" "1"
+"$D" control send shop 'kurz Status bitte' >/dev/null
 expect "inbox only for the user" "$(stat -c %a "$box" 2>/dev/null || stat -f %Lp "$box")" "600"
 expect "a note is not delivered before a tool call" \
   "$(hook '{"session_id":"'"$sid"'","hook_event_name":"PreToolUse","tool_name":"Read"}')" ""
