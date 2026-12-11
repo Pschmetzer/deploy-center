@@ -202,7 +202,9 @@ deploys control clean --days 1         # records of sessions that ended over a d
 deploys control log <session> [--last N]   # what Deploy Center handed that session, when and at which step (read only)
 deploys control unsend <session>       # withdraw the messages that session has not read yet (list shows how long one waits: pendingS)
 deploys control list --stuck [--folder shop]   # only stuck sessions (exit 1 while one hangs, for scripts), or only those of one folder
+deploys control list --waiting         # only sessions that wait for you: their turn ended, or a permission question is open (exit 1 while one does)
 deploys control limit xcodebuild 60     # a Bash call whose command contains the word counts as stuck after 60 min; no arguments: the rules (built in: xcodebuild 45, docker build 30 ...; when several words match, the largest limit counts); <word> --unset
+deploys control count [--json]         # only the numbers: "2 live · 1 stuck · 1 waiting" for a status bar or tmux; --json: live, working, waiting, asking, stuck, pending
 deploys notes my-project                # the same as release notes (Markdown)
 deploys history my-project [n]          # the last n deploys
 deploys logs my-project [lines] [--follow]  # the end of the newest build log; --follow reads it again (DEPLOYS_FOLLOW_EVERY) until the build ends

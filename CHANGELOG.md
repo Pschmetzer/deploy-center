@@ -3,8 +3,11 @@
 ## Unreleased
 
 - Claude Code sessions window: the state of a row says in its tooltip what happened last.
+- `deploys control list --waiting`: only the sessions that wait for you (turn ended or a permission question open); exit 1 while one does, for scripts
+- `deploys control count [--json]`: only the numbers of the Claude Code sessions ("2 live · 1 stuck · 1 waiting"), for a status bar, tmux or a widget
 - Main window: ⌥⌘E opens the highlighted row in its own window.
 - Main window: ⌥⌘C copies the site address of the highlighted row.
+- Mac app: empty lists say what to do next: old worktrees in Free Disk Space, checkouts in Repo Upkeep, prompt blocks in Settings → Tasks and the savings simulator without pushes.
 - Claude Code sessions window: "Waiting first" puts the sessions that wait for a message right under the stuck ones.
 - Claude Code sessions window: a button sends a test notification and says where to look if none appears.
 - Claude Code sessions window: "Remove all names …" clears the own session names after a question.
