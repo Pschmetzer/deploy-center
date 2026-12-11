@@ -3,7 +3,11 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    # "/" covers .github/workflows only; the composite action pins its own (actions/cache), so its folder is
+    # listed too (scripts/check-workflows.py checks that every action.yml with a pinned action is here).
+    directories:
+      - /
+      - /integrations/action
     schedule:
       interval: weekly
   - package-ecosystem: npm
