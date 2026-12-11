@@ -3,6 +3,27 @@
 ## Unreleased
 
 - Security: a Netlify build hook URL (anyone with it can start a build) no longer shows in the process list: `deploys netlify deploy` hands it to curl on stdin, and the stored hooks reach `jq` from a file instead of an argument. A Cloudflare token from the environment with a quote or line break is refused like the other keys, and a deploy hook's curl errors go to a private temp file
+- Claude Code: `/deploy-center:deploys-ship` lists the open points of `deploys checklist <project>` before it asks to deploy; they do not stop the deploy, the yes is the answer
+
+- Main window: each saved search shows how many rows it would show now ("is:failed host:render (3)")
+
+- Claude Code sessions window: a button copies the running Bash command, with secrets masked
+
+- Claude Code sessions window: while it is open, the sessions are read every 5 seconds instead of every 20
+
+- Claude Code sessions window: the window title says how many sessions hang or wait for your answer ("Claude Code sessions – 1 stuck"), also in the Window menu
+
+- Claude Code sessions window: "Message all waiting …" sends one message to every waiting session, after a question that names them (from two waiting sessions on)
+
+- Claude Code sessions window: when two or more sessions work in the same folder, each says so ("2 sessions in this folder")
+
+- Claude Code sessions window: each session shows how long it runs and how many steps it took ("running 2 h · 34 steps")
+
+- Claude Code sessions: a permission question open for 5 minutes or more gets one notification ("answer it in its terminal"), with the same switch as for stuck sessions. Nothing answers it
+
+- `deploys prs check <owner/name> "<command>"`: repos without CI (GitHub Actions off to save money) are checked on this Mac before they are merged. Waiting pull requests are merged onto the newest base in a kept clone, checked together (halved until the culprit is found) and merged with the commit status `deploy-center/verify`, which a ruleset can require. Pull requests that pass alone but break each other no longer both reach main.
+- Autofix hands a project over once at a time: while a Claude session still works on its last failure (no PR yet, under 90 minutes), a newer failure of the same project waits instead of starting another session.
+- Autofix says where each hand-over stands instead of only "Claude is fixing it": how long it has run, the build error, the commit and four steps (handed over, PR, merged, live). The menu bar lists every hand-over of the last 24 hours with its result, including fixes that went live or builds that turned green again, and opens its PR or session.
 - Main window: ⇧⌥↓ / ⇧⌥↑ moves the keyboard highlight to the next / previous row that waits to go live, and ⌘L opens the build log of the highlighted row; both listed in ⌘/
 - Mac app: a Focus filter (System Settings → Focus → Deploy Center notifications) limits notifications to chosen projects, or to failures, while that Focus is on; a broken live site still gets through
 - Claude Code sessions window: "message waiting" says for how long, and "Withdraw …" takes back messages the session has not read yet (asks first; `deploys control unsend`)
