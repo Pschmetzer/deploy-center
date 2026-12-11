@@ -150,6 +150,15 @@ enum SessionControlText {
     /// Send is on for a text that is not empty and not too long.
     static func canSend(_ text: String) -> Bool { (1...maxMessage).contains(messageLength(text)) }
 
+    /// A question about the running command (IDEEN-26 5): "What is `npm test` doing, and how long will it take?",
+    /// the command masked and cut at 80 characters. Nil while no command runs.
+    static func commandQuestion(_ s: ControlSession) -> String? {
+        guard let b = s.bash, !b.command.isEmpty else { return nil }
+        let c = LogTools.maskSecrets(b.command.replacingOccurrences(of: "\n", with: " ")).replacingOccurrences(of: "`", with: "'")
+        let cut = c.count > 80 ? String(c.prefix(80)) + "…" : c
+        return L("What is `\(cut)` doing, and how long will it take?", "Was macht `\(cut)` gerade, und wie lange dauert es noch?")
+    }
+
     /// "Use the last message" in the message sheet (IDEEN-23 8): the last text sent to this session, unless the field
     /// already holds it. Only fills the field; it is sent with Send.
     static func againText(last: String?, current: String) -> String? {
@@ -1267,6 +1276,12 @@ struct SessionControlView: View {
                 .fixedSize()
                 ownTemplates
                 .help(L("Puts a ready text into the field; it is sent only with Send", "Setzt einen fertigen Text ins Feld; gesendet wird erst mit Senden"))
+                if let q = SessionControlText.commandQuestion(s), q != text {
+                    Button(L("Ask about the command", "Nach dem Befehl fragen")) { text = q }
+                        .controlSize(.small)
+                        .help(L("Puts a question about the running command into the field (secrets masked); it is sent only with Send",
+                                "Setzt eine Frage zum laufenden Befehl ins Feld (Geheimnisse maskiert); gesendet wird erst mit Senden"))
+                }
                 if let again = SessionControlText.againText(last: store.lastSent[s.session]?.text, current: text) {
                     Button(L("Use the last message", "Letzte Nachricht übernehmen")) { text = again }
                         .controlSize(.small)
