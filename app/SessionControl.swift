@@ -81,6 +81,19 @@ enum SessionControlText {
                   "Beim nächsten Schritt hört die Sitzung mit der Arbeit auf und berichtet, was sie getan hat. Nichts wird gewaltsam beendet.\nGerade: \(doing)"))
     }
 
+    /// Each running call: "5 min · 3 processes · npm test" (IDEEN-18 2).
+    static func callLines(_ s: ControlSession) -> [String] {
+        s.calls.map { c in
+            let cmd = LogTools.maskSecrets(String(c.command.replacingOccurrences(of: "\n", with: " ").prefix(100)))
+            let procs = c.procs.map { $0 > 1 ? L(" · \($0) processes", " · \($0) Prozesse") : "" } ?? ""
+            return span(c.ageS) + procs + " · " + cmd
+        }
+    }
+
+    static func callsTitle(_ n: Int) -> String {
+        L("\(n) \(n == 1 ? "call" : "calls") running", "\(n) \(n == 1 ? "Aufruf läuft" : "Aufrufe laufen")")
+    }
+
     static func summary(_ all: [ControlSession]) -> String {
         let l = live(all), stuck = l.filter(\.stuck).count
         if stuck > 0 { return L("Claude Code: \(l.count) live, \(stuck) stuck", "Claude Code: \(l.count) aktiv, \(stuck) hängen") }
@@ -246,6 +259,16 @@ struct SessionControlView: View {
             }
             if let b = SessionControlText.bash(s) { Text(b).font(.system(.caption, design: .monospaced)).lineLimit(2) }
             else if let l = SessionControlText.lastStep(s) { Text(l).font(.caption).foregroundStyle(.secondary) }
+            if !s.calls.isEmpty {
+                DisclosureGroup(SessionControlText.callsTitle(s.calls.count)) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(Array(SessionControlText.callLines(s).enumerated()), id: \.offset) { _, line in
+                            Text(line).font(.system(.caption, design: .monospaced)).lineLimit(2).textSelection(.enabled)
+                        }
+                    }
+                }
+                .font(.caption)
+            }
             if s.stuck, let r = s.reason { Text(r).font(.caption).foregroundStyle(.orange) }
             HStack {
                 Button(L("Message …", "Nachricht …")) { text = ""; composing = s }
