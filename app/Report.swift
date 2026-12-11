@@ -52,9 +52,13 @@ struct PeriodReport {
         r.previousDeploys = before.count
         r.previousFailed = before.filter { $0.kind == .failed }.count
         r.previousBuildSeconds = secs(before)
-        r.slowest = recent.filter { ($0.kind == .live || $0.kind == .forced) && ($0.seconds ?? 0) > 0 }
-            .sorted { ($0.seconds ?? 0) != ($1.seconds ?? 0) ? ($0.seconds ?? 0) > ($1.seconds ?? 0) : $0.name < $1.name }
-            .prefix(5).map { Build(at: $0.at, platform: $0.platform, name: $0.name, seconds: $0.seconds ?? 0) }
+        // In steps, with typed values: one long chain of closures can be too much for the type checker.
+        let timed = recent.filter { ($0.kind == .live || $0.kind == .forced) && ($0.seconds ?? 0) > 0 }
+        let slowFirst = timed.sorted { a, b in
+            let x: Double = a.seconds ?? 0, y: Double = b.seconds ?? 0
+            return x != y ? x > y : a.name < b.name
+        }
+        r.slowest = slowFirst.prefix(5).map { Build(at: $0.at, platform: $0.platform, name: $0.name, seconds: $0.seconds ?? 0) }
         var by: [String: Project] = [:]
         for e in recent {
             let k = e.platform + "/" + e.name

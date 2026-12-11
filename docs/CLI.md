@@ -196,9 +196,10 @@ deploys control list|send|abort|clean   # Claude Code sessions on this Mac (plug
 deploys control list --json            # per session also waitingS: how long one that ended its turn waits for you (the list says "waits for you 12 min")
 deploys control list                   # a session that waits for your answer to a permission question is marked ? (asking in --json); Deploy Center never answers it
 deploys control watch [--every 5]      # the session list again every few seconds until Ctrl-C (--count N for scripts, --json: one array per round)
-deploys control alert                  # one desktop notification per stuck session, with its folder; the same hang only once (watch --notify runs it each round)
+deploys control alert                  # one desktop notification per stuck session, with its folder; the same hang only once (watch --notify runs it each round; none in DEPLOYS_CONTROL_QUIET hours, e.g. 22-7)
 deploys control list                   # also CPU and memory per session (cpu, mb in --json): its Claude Code process and what runs under it, as in deploys local-sessions
 deploys control clean --days 1         # records of sessions that ended over a day ago; deploys nightly run does this too; each leaves a line for history
+deploys control alert --asking-min 10  # also once per permission question open over 10 min (the default): "shop: a permission question is open for 12 min (answer it in the session)"; Deploy Center never answers it
 deploys control history [--last N] [--folder shop]   # the sessions that ended and were cleaned: folder, start, how long, tool calls and prompts (read only)
 deploys control show <session>         # everything about one session: folder, state, steps, Bash calls with pid and age, its limit, unread messages, the last handover (read only)
 deploys control log <session> [--last N]   # what Deploy Center handed that session, when and at which step (read only)
@@ -405,6 +406,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_WT_IDLE_DAYS` | days without a Claude Code transcript before `deploys disk` offers a worktree (default 2) |
 | `DEPLOYS_CLAUDE_SESSIONS_DIR` | where the Claude desktop app keeps its sessions; `deploys disk` keeps the worktrees of open ones (default `~/Library/Application Support/Claude/claude-code-sessions`) |
 | `DEPLOYS_GIT_BLOAT_MIN_KB` | how many KB a repo's packs must exceed twice its objects before `deploys disk` offers to repack it (default 1048576, 1 GB) |
+| `DEPLOYS_CONTROL_QUIET` | hours in which `deploys control alert` (and `watch --notify`) tells nothing, e.g. `22-7` (22:00 to 6:59) or `12-13`; a hang that lasts is told once they are over |
 | `DEPLOYS_CONTROL_STUCK_MIN` | minutes after which `deploys control list` calls a session stuck (default 20; a command with its own rule in `deploys control limit` gets that) |
 | `DEPLOYS_WATCH_EVERY` | seconds between the redraws of `status --watch` (default 10) |
 | `DEPLOYS_CHECK_TIMEOUT` | seconds a `check` may run (default 900) |

@@ -93,14 +93,22 @@ expect "watch: --every 00 is refused too" "$("$D" control watch --every 00 --cou
 
 # alert: one notification per hang, with the folder; the same hang only once
 export DEPLOYS_NOTIFY=0 DEPLOYS_NOTIFY_CMD="cat >> '$tmp/notified'"
+h=$((10#$(date +%H))); q="$h-$(( (h + 1) % 24 ))"
+a="$(DEPLOYS_CONTROL_QUIET="$q" "$D" control alert --stuck-min 0 --json)"
+expect "alert: quiet hours tell nothing" "$(jq -c '[.notified, .quiet]' <<<"$a")" '[[],true]'
+expect "alert: quiet hours mark nothing as told" "$([ -s "$DEPLOYS_CONFIG/control/alerted.json" ] && echo marked || echo none)" "none"
+expect "alert: quiet hours in text" "$(DEPLOYS_CONTROL_QUIET="$q" "$D" control alert --stuck-min 0 | cut -c1-12)" "Quiet hours "
+expect "alert: other hours are not quiet" "$(DEPLOYS_CONTROL_QUIET="$(( (h + 1) % 24 ))-$(( (h + 2) % 24 ))" "$D" control alert --stuck-min 0 --json | jq -c '[.quiet]'; rm -f "$DEPLOYS_CONFIG/control/alerted.json")" '[false]'
+expect "alert: a broken value is never quiet" "$(DEPLOYS_CONTROL_QUIET="nachts" "$D" control alert --json | jq .quiet)" "false"
+: > "$tmp/notified"
 a="$("$D" control alert --stuck-min 0 --json)"
 expect "alert: the stuck session is told, with its folder" "$(jq -r '.notified[0]' <<<"$a" | cut -c1-30)" "shop: a Bash call runs for 0 m"
 expect "alert: through the notify command" "$(grep -c '^Claude Code session stuck in shop: ' "$tmp/notified")" "1"
 expect "alert: the same hang only once" "$("$D" control alert --stuck-min 0 --json | jq -c .notified)" "[]"
-expect "alert: nothing new in text" "$("$D" control alert --stuck-min 0)" "No new stuck session."
+expect "alert: nothing new in text" "$("$D" control alert --stuck-min 0)" "Nothing new: no new stuck session, no new open permission question."
 expect "alert: not stuck, no notification" "$("$D" control alert --json | jq -c .notified)" "[]"
 expect "alert: a hang that ended is forgotten" "$(jq -c . "$DEPLOYS_CONFIG/control/alerted.json")" "{}"
-expect "watch --notify: tells it again after it was over" "$("$D" control watch --notify --count 1 --stuck-min 0 | grep -c 'Notified about 1 stuck session')" "1"
+expect "watch --notify: tells it again after it was over" "$("$D" control watch --notify --count 1 --stuck-min 0 | grep -c 'Notified about 1 session')" "1"
 expect "alert: the file is only for the user" "$(stat -c %a "$DEPLOYS_CONFIG/control/alerted.json" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/control/alerted.json")" "600"
 unset DEPLOYS_NOTIFY_CMD
 
@@ -156,6 +164,13 @@ expect "asking: kept in the heartbeat" "$(jq -r '.asking.kind + " " + .state + "
 jq '.bash.since -= 1500' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
 j="$("$D" control list --json)"
 expect "asking: not stuck while it waits for an answer" "$(jq -r '.[0] | [.stuck, (.askingS >= 0)] | map(tostring) | join(" ")' <<<"$j")" "false true"
+: > "$tmp/notified"; export DEPLOYS_NOTIFY_CMD="cat >> '$tmp/notified'"
+expect "alert: a permission question open under 10 min is not told" "$("$D" control alert --json | jq -c .notified)" "[]"
+expect "alert: one open over --asking-min is told" "$("$D" control alert --asking-min 0 --json | jq -r '.notified[0]' | cut -c1-37)" "shop: a permission question is open f"
+expect "alert: the same question only once" "$("$D" control alert --asking-min 0 --json | jq -c .notified)" "[]"
+expect "alert: through the notify command, saying it is answered in the session" "$(grep -c '^Claude Code session waits in shop: .*answer it in the session' "$tmp/notified")" "1"
+expect "alert: --asking-min takes minutes" "$("$D" control alert --asking-min x >/dev/null 2>&1; echo $?)" "2"
+unset DEPLOYS_NOTIFY_CMD
 jq '.asking.since -= 1500' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
 j="$("$D" control list --json)"
 expect "asking: past the limit an approved call may hang, stuck again" "$(jq -r '.[0] | [.stuck, (.reason | test("permission question for 25 min"))] | map(tostring) | join(" ")' <<<"$j")" "true true"
@@ -195,6 +210,17 @@ expect "and removed" "$([ -f "$box" ] && echo left || echo gone)" "gone"
 
 expect "unknown session" "$("$D" control send nosuchthing hi 2>&1 >/dev/null | grep -c 'No session')" "1"
 expect "bad session word" "$("$D" control send 'a;b' hi >/dev/null 2>&1; echo $?)" "2"
+
+# doctor: session control in its text lines
+dr="$("$D" doctor --text 2>/dev/null)"
+expect "doctor: the newest heartbeat" "$(grep -c '^ok   session control (the newest heartbeat [0-9]* min ago)' <<<"$dr")" "1"
+chmod 644 "$hb"
+expect "doctor: a heartbeat others can read is a FIX" "$("$D" doctor --text 2>/dev/null | grep -c '^FIX  1 session control file(s) others can read')" "1"
+chmod 600 "$hb"
+jq '.lastAt -= 9 * 86400' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
+expect "doctor: none for 9 days is a NOTE" "$("$D" doctor --text 2>/dev/null | grep -c '^NOTE session control: no Claude Code session reported for 9 days')" "1"
+jq '.lastAt += 9 * 86400' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
+expect "doctor: no line without session control" "$(DEPLOYS_CONFIG="$tmp/none" "$D" doctor --text 2>/dev/null | grep -c 'session control')" "0"
 
 # show: one session, everything (read only)
 hook '{"session_id":"'"$sid"'","hook_event_name":"Stop","stop_hook_active":true}' >/dev/null
