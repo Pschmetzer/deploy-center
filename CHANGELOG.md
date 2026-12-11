@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the window title says when notifications are paused.
 - Claude Code sessions window: the totals under the list say how many sessions they add up.
 - Claude Code sessions window: ⌘] and ⌘[ pick the next or previous sort order.
 - Claude Code sessions window: right-clicking the "Sent …" line copies the whole sent text.

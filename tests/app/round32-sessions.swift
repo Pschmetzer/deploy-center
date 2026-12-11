@@ -69,3 +69,12 @@ import Foundation
     let a = controlSession20("a", extra: #","cpu":10"#), b = controlSession20("b", extra: #","cpu":10"#), c = controlSession20("c")
     expect("32-9 counts all", SessionControlText.totals([a, b, c])?.hasPrefix(SessionControlText.totalsPrefix(3)) ?? false, true)
 }
+
+@MainActor func suite_round32_titlepaused() {
+    // 10: paused in the title, after stuck and asking.
+    let base = L("Claude Code sessions", "Claude-Code-Sitzungen")
+    expect("32-10 paused", SessionControlText.windowTitle([controlSession("a")], paused: true), base + " – " + L("notifications paused", "Mitteilungen pausiert"))
+    expect("32-10 stuck first", SessionControlText.windowTitle([controlSession("a", state: "working", stuck: true)], paused: true),
+           base + " – " + L("1 stuck", "1 hängt"))
+    expect("32-10 not paused", SessionControlText.windowTitle([controlSession("a")]), base)
+}
