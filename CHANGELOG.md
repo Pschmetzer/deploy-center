@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys owners set <project> <owner>` records who looks after a project (by name, `platform:name` or a prefix like `shop-*`, in `owners.json`); `deploys owners` lists every project with its owner, and `deploys digest --by-owner` gives each owner their own deploys and failures. The owners travel with `deploys settings export`
+
 - `deploys team-budget set <team id> 20` gives each Vercel team its own monthly limit next to the shared budget. `deploys team-budget` reads each team's spend, projects it to the end of the month like `forecast` and warns near and over the limit (exit 1 when over, for cron and CI). A warning only; it stops nothing. The limits travel with `deploys settings export`
 
 - Claude Code sessions window: "Ask to stop …" asks first and says what the session is doing

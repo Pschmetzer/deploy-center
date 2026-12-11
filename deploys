@@ -76,7 +76,7 @@
 #   deploys unlock <p>                        open a locked project again
 #   deploys morning [--hours 24] [--json] [--no-notify] [--offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting (a file and a notification)
 #   deploys autoship on|off|status | run [--dry-run] [--yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
-#   deploys digest [--days 7] [--json] [--no-savings]   the last week from the journal: deploys, failures, savings
+#   deploys digest [--days 7] [--json] [--no-savings] [--by-owner]   the last week from the journal: deploys, failures, savings
 #   deploys oncall [now|list] | set <name> [--from <date>] | rota <a,b,c>   who is on call (the digest names it)
 #   deploys timeline [--days 3] [--project <p>] [--limit 50] [--result failed] [--grep text]   what happened, newest day first (from the journal)
 #   deploys recovery [--days 30] [--project <p>]   how long a failure lasted until the next deploy
@@ -173,6 +173,7 @@
 #
 #   deploys tasks [list|add|run|schedule …]   your prompts sent to a Claude routine for chosen repos on a schedule
 #   deploys more [--json]                     the extra commands (lib/x-*.sh): what each does and its usage
+#   deploys owners [list] | set <p> <owner> | remove <p>   who looks after which project (owners.json)
 #   deploys tips [--all] [--json]             one hint per call on a command this Mac has never used
 #   deploys control list|send|abort|clean   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
 #   deploys slowbuilds [--days 30] [--threshold 40]   projects whose newest builds are much slower than usual (journal)
