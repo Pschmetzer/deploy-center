@@ -64,6 +64,7 @@ deploys failing [--json]                # the projects whose newest start or fai
 deploys claim shop "looking at the build" [--for 4h]   # "I am on it" for a failure, so nobody else starts on it: runs out by itself (5m to 24h), `claim --done shop` sooner, `claim` lists them; `outages` shows the note next to an open outage
 deploys quiet-days [--days 30] [--project <name>] [--json]   # days (UTC) without a deploy and without a failure, from the journal; reads only
 deploys slowbuilds [--days 30] [--recent 3] [--threshold 40] [--project <name>] [--json]   # projects whose newest builds are more than 40% slower than their usual build time (median of the older ones); exit 1 when one is (from the journal; reads only)
+deploys report [--week | --month] [--json | --csv] [--no-savings]   # the last 7 (or 30) days in one report: deploys, failures and rate, build minutes, the slowest builds, the projects, the period before, and the money saved by auto-deploy off (an estimate, needs the network; --csv is one line per project; reads only)
 deploys settings export [--out <file>] | import <file> [--yes] | list   # this Mac's settings (rules, window, budget, groups, prices ...) as one JSON file for another Mac; never keys or webhook URLs; import shows what changes and writes only with --yes, keeping <name>.bak
 deploys settings backup [--keep 14] [--dir <folder>]   # the same export as a dated file in config/backups (0600), only when something changed; the oldest over --keep go. `settings backups [--json]` lists them, `settings import <file>` brings one back, `settings backup schedule on [03:30]|off` once a day
 deploys settings diff <file> [--json]    # field by field, what importing an export or a backup would change here: ~ changed, + comes, - goes (an import replaces a whole file); files the export lacks stay as they are
@@ -72,8 +73,10 @@ deploys export [--format csv|json] [--what journal|costs|all] [--days 30] [--pro
 deploys clean [--root <dir>] [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]   # free disk space in old git worktrees: ignored build output, with --worktrees merged worktrees without changes, with --docker Docker's old build cache and dangling images (a report without --yes)
 deploys clean schedule on|off|status [--min-free 60]   # daily at 04:30, build output and Docker's old build cache, when less than <GB> are free
 deploys disk [--refresh] [--json]   # where the disk space goes: worktree build folders, Docker, package caches, Xcode, ~/Library/Caches, Trash, Claude folders (measured in parallel with a time limit, cached 6 hours)
-deploys disk free [--yes] [--json]   # free only what comes back (clean --docker, npm/pnpm/yarn/brew caches, old DerivedData, unavailable simulators); a report without --yes
+deploys disk free [--yes] [--json]   # free only what comes back (clean --docker, npm/pnpm/yarn/brew caches, old DerivedData, unavailable simulators and Xcode's test devices); a report without --yes
 deploys disk dupes [--min-mb 500] [--refresh] [--json]   # big files under the home folder that are there more than once (same size, then same SHA-256), with the GB in extra copies; deletes nothing (APFS clones share blocks, so the real gain can be smaller)
+deploys disk clear sim-runtimes [--yes] [--json]   # simulator runtimes that are not the newest of their platform (a list without --yes; not while Xcode runs)
+deploys disk clear docker-volumes [--yes] [--json]   # docker volume prune -f: volumes no container uses, with their data (a plan without --yes; never automatic)
 deploys disk schedule on|off|status [--min-free 100] [--yes]   # the perf agent runs `disk free --yes` when less than <GB> are free (docs/PERF.md)
 deploys disk history [--json]   # the free space the perf agent records once an hour (90 days kept), GB/day over the last 7 days and the days until full (null while space grows)
 deploys repos status [--no-fetch] [--json]   # local checkouts against origin/main: what a sync would do (changes nothing; docs/REPOS.md)
@@ -128,6 +131,7 @@ git diff A..B | deploys secrets --stdin # the same on a diff you pipe in (for Gi
 deploys ci owner/repo [<ref>] [--wait 30m]   # the CI verdict of a commit
 deploys window                          # is the deploy window (window.json) open now?
 deploys zones --zones Europe/Berlin,America/New_York,Asia/Tokyo   # the closed times of the deploy window for the next 7 days (--days) in each zone side by side; the team's zones can live in zones.json {"zones":[...]} (--json)
+deploys zones --at 18:00 [--date 2026-12-14]   # one time of this machine in every zone, and whether the deploy window is open then (--json)
 deploys window test "fri 16:00"         # would it be open then (the next Friday; also "16:00" today or "2026-12-24 16:00"), and which rule closes it; exit 1 when closed, --json
 deploys freeze                          # the closed times of window.json, numbered, and whether deploys are closed now (--json too)
 deploys freeze add fri 15:00            # close Fridays from 15:00 (<days>: fri, fri,sat, mon-fri, weekend, weekdays, daily; <to> is 24:00 unless given)
@@ -168,7 +172,7 @@ deploys cloudflare selftest <project> --yes     # one real build: does deploying
 deploys cloudflare account [<id>]
 deploys coolify set-url https://coolify.example.com [--allow-http]
 deploys netlify autodeploy-off my-site [--rule-added]
-deploys hook add <name> <url> | remove <name> | list
+deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove <name> | list   # add and list name each variable a hook's headers send, and to which host; $DEPLOYS_* settings are never sent
 ```
 
 ## Team ([TEAM.md](TEAM.md))

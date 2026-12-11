@@ -33,18 +33,22 @@ failing_print() {
   jq -r '
     def dur: if . < 48 then "\(.) h" else "\((. / 24 * 10 | floor) / 10) days" end;
     if .failing == 0 then "Nothing fails (the newest start or failure of every project in the journal worked)."
-    else "\(.failing) project(s) fail now:", (.projects[] | "  \(.project)  for \(.sinceHours | dur)\(if .detail != "" then "  (\(.detail))" else "" end)\(if .owner then "  owner: \(.owner)" else "" end)\(if .ack != null then "  acknowledged: \(.ack.text)" else "" end)"),
+    else "\(.failing) project(s) fail now:", (.projects[] | "  \(.project)  for \(.sinceHours | dur)\(if .detail != "" then "  (\(.detail))" else "" end)\(if .owner then "  owner: \(.owner)" else "" end)\(if .claim then "  claimed: \(.claim.note) (until \(.claim.until | strflocaltime("%H:%M")))" else "" end)\(if .ack != null then "  acknowledged: \(.ack.text)" else "" end)"),
       (if .onCall then "On call today: \(.onCall)" else empty end) end'
 }
 
-# failing_people <failing JSON>: each project with its owner (owners.json) and the whole with onCall (oncall.json), both null
+# failing_people <failing JSON>: each project with its owner (owners.json) and an open claim (claims.json: {note, until},
+# by name or platform:name; IDEEN-23-cli-b #10), and the whole with onCall (oncall.json), each null
 # where not set or where lib/x-owners.sh or lib/x-oncall.sh is missing.
 failing_people() {
-  local o='{}' oc=""
+  local o='{}' oc="" c='{}'
+  if declare -F claim_live >/dev/null; then c="$(claim_live 2>/dev/null)" || c='{}'; [ -n "$c" ] || c='{}'; fi
   if declare -F owners_load >/dev/null && [ -n "${OWNERS_JQ:-}" ]; then o="$(owners_load)"; [ -n "$o" ] || o='{}'; fi
   ! declare -F oncall_now_name >/dev/null || oc="$(oncall_now_name 2>/dev/null)" || oc=""
-  jq -c --argjson o "$o" --arg oc "$oc" "${OWNERS_JQ:-def owner(\$o): null;}"'
-    .projects |= map(. + {owner: ({platform, name} | owner($o))}) | . + {onCall: (if $oc == "" then null else $oc end)}' <<<"$1" 2>/dev/null || printf '%s\n' "$1"
+  jq -c --argjson o "$o" --arg oc "$oc" --argjson c "$c" "${OWNERS_JQ:-def owner(\$o): null;}"'
+    .projects |= map(. + {owner: ({platform, name} | owner($o)),
+      claim: (($c[.name] // $c[((.platform // "") | ascii_downcase) + ":" + (.name // "")]) | if . then {note: (.note // ""), until} else null end)})
+    | . + {onCall: (if $oc == "" then null else $oc end)}' <<<"$1" 2>/dev/null || printf '%s\n' "$1"
 }
 
 x_failing_main() {

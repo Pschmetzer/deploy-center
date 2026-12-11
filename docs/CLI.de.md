@@ -30,6 +30,7 @@ deploys limit shop 3/h                  # höchstens 3 Produktions-Starts von sh
 deploys settings backup [--keep 14] [--dir <ordner>]   # der Export als datierte Datei in config/backups (0600), nur wenn sich etwas geändert hat; die ältesten über --keep gehen. `settings backups [--json]` listet sie, `settings import <datei>` holt eine zurück, `settings backup schedule on [03:30]|off` einmal am Tag
 deploys settings diff <datei> [--json]   # Feld für Feld, was ein Import eines Exports oder einer Sicherung hier ändern würde: ~ geändert, + kommt, - geht (ein Import ersetzt eine ganze Datei); Dateien, die der Export nicht hat, bleiben
 deploys digest --by-owner [--days 7] [--json]   # dasselbe je Besitzer aus owners.json: Deploys, Fehler und Projekte, „kein Besitzer“ zuletzt
+deploys report [--week | --month] [--json | --csv] [--no-savings]   # die letzten 7 (oder 30) Tage in einem Bericht: Deploys, Fehler und Quote, Build-Minuten, die langsamsten Builds, die Projekte, der Zeitraum davor und die Ersparnis durch Auto-Deploy aus (eine Schätzung, braucht das Netz; --csv ist eine Zeile je Projekt; liest nur)
 deploys owners set shop team-web        # wer sich um ein Projekt kümmert (freier Text; ein Name, platform:name oder ein Präfix wie shop-*); `deploys owners` zeigt jedes gesehene Projekt mit Besitzer, `owners remove <p>`
 deploys list --format tsv               # Plattform, Projekt, auto oder manuell, letzter Stand: Tabs, ohne Kopfzeile, für Skripte ohne jq
 deploys idle [--days 90] [--json]       # Projekte ohne Deploy seit N Tagen: Kandidaten zum Pausieren (nur lesend)
@@ -64,6 +65,7 @@ deploys risk mein-projekt               # grün/gelb/rot für das, was wartet
 deploys ci owner/repo [<ref>] [--wait 30m]   # das CI-Urteil eines Commits
 deploys window                          # ist das Deploy-Fenster (window.json) jetzt offen?
 deploys zones --zones Europe/Berlin,America/New_York,Asia/Tokyo   # die Sperrzeiten des Deploy-Fensters der nächsten 7 Tage (--days) je Zeitzone nebeneinander; die Zonen des Teams können in zones.json {"zones":[...]} stehen (--json)
+deploys zones --at 18:00 [--date 2026-12-14]   # eine Uhrzeit dieses Rechners in jeder Zone, und ob das Deploy-Fenster dann offen ist (--json)
 deploys window test "fri 16:00"         # wäre es dann offen (der nächste Freitag; auch "16:00" heute oder "2026-12-24 16:00") und welche Regel schließt es; Exit 1, wenn zu, --json
 deploys freeze                          # die gesperrten Zeiten aus window.json, nummeriert, und ob Deploys jetzt gesperrt sind (auch --json)
 deploys freeze add fri 15:00            # freitags ab 15 Uhr sperren (<Tage>: fri, fri,sat, mon-fri, weekend, weekdays, daily; <bis> ist 24:00, wenn es fehlt)

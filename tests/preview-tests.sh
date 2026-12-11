@@ -169,4 +169,117 @@ expect "env-diff cmd: no project is refused" "$(ed "$diffnames" | tail -n 1)" "r
 expect "env-diff cmd: two projects are refused" "$(ed "$diffnames" web api | grep -c 'Usage: deploys env-diff'):$(ed "$diffnames" web api | tail -n 1)" "1:rc=2"
 expect "env-diff cmd: an option is refused" "$(ed "$diffnames" web --all | grep -c 'Unknown option --all')" "1"
 
+# --- domains_print and domains_main (no network: all_json and cert_days_left are stand-ins) ---
+out="$(domains_from 30 <<<"$tsv" | domains_print)"
+expect "domains print: header" "$(head -n 1 <<<"$out" | tr -s ' ')" "PLATFORM PROJECT HOST KIND CERT LEFT NOTE"
+expect "domains print: renew soon" "$(grep 'shop.example.test' <<<"$out" | grep -c '12 days *RENEW SOON')" "1"
+expect "domains print: expired" "$(grep 'api.example.test' <<<"$out" | grep -c 'expired 3 days ago *EXPIRED')" "1"
+expect "domains print: unknown" "$(grep 'api.onrender.com' <<<"$out" | grep -c 'unknown')" "1"
+dm() {  # dm <days left for every host> [options]: domains_main in a subshell, then "rc=<status>"
+  DM_DAYS="$1"; shift
+  (
+    all_json() { echo '[{"platform":"vercel","name":"web","domain":"shop.example.test","url":"https://web.example.test/x"},{"platform":"render","name":"api","domain":"","url":null}]'; }
+    cert_days_left() { echo "$DM_DAYS"; }
+    domains_main "$@"
+  ) 2>&1; echo "rc=$?"
+}
+if command -v openssl >/dev/null 2>&1; then
+  out="$(dm 90)"
+  expect "domains cmd: every host of a project, scheme and path cut" "$(grep -c 'web.example.test\|shop.example.test' <<<"$out"):$(grep -c 'https://\|/x' <<<"$out")" "2:0"
+  expect "domains cmd: a project without a domain is left out" "$(grep -c 'api' <<<"$out")" "0"
+  expect "domains cmd: all fine, exit 0" "$(tail -n 1 <<<"$out")" "rc=0"
+  expect "domains cmd: one renewing soon, exit 1" "$(dm 5 | tail -n 1)" "rc=1"
+  expect "domains cmd: --warn moves the line" "$(dm 5 --warn 3 | tail -n 1)" "rc=0"
+  expect "domains cmd: --json" "$(json=1 dm 5 | sed '$d' | jq -c '[.problems, (.domains | length)]')" '[2,2]'
+  expect "domains cmd: an unknown option" "$(dm 5 --all | grep -c 'Unknown option --all')" "1"
+else
+  ok "domains cmd: skipped (no openssl here)"
+fi
+
+# --- preview_main: the command, with a stand-in for deploys itself (notes, risk, rules) and no network ---
+mkdir -p "$tmp/pv"
+cat > "$tmp/pv/deploys" <<'EOF'
+#!/bin/bash
+case "$1 $2" in
+  "notes web") echo '{"commits":[{"sha":"abc1234567","message":"Fix header","author":"ann"}]}' ;;
+  "risk web") echo '{"level":"red","reasons":[{"level":"red","text":"database migrations: db/001.sql"}],"files":2,"lines":9}' ;;
+  "rules check") echo '[{"name":"web","platform":"vercel","rule":"nofri","index":1,"matched":false,"action":"hold"},{"name":"other","platform":"vercel","rule":"x","index":2,"matched":true,"action":"hold"}]' ;;
+  *) exit 1 ;;
+esac
+EOF
+chmod +x "$tmp/pv/deploys"
+pm() {  # pm [window JSON] -- [preview arguments]: preview_main in a subshell, then "rc=<status>"
+  PM_WIN="$1"; shift
+  (
+    export SELF="$tmp/pv/deploys"   # the stand-in, read by preview_main and prepare_run
+    resolve() { PLAT=vercel PID=prj_1 PNAME="$1"; export PLAT PID PNAME; }   # read by preview_main
+    window_json() { echo "$PM_WIN"; }
+    budget_json() { echo null; }
+    preview_main "$@"
+  ) 2>&1; echo "rc=$?"
+}
+out="$(pm '{"denied":false}' web)"
+expect "preview cmd: title" "$(head -n 1 <<<"$out")" "Preview of a production deploy: web (vercel)"
+expect "preview cmd: the commit from notes" "$(grep -c 'abc1234  Fix header (ann)' <<<"$out")" "1"
+expect "preview cmd: says nothing started, exit 0" "$(grep -c '^Nothing was started' <<<"$out"):$(tail -n 1 <<<"$out")" "1:rc=0"
+j="$(json=1 pm '{"denied":false}' web | sed '$d')"
+expect "preview cmd: red risk is careful" "$(jq -r .verdict <<<"$j")" "careful"
+expect "preview cmd: only this project's rules count" "$(jq -r .rule <<<"$j")" "null"
+expect "preview cmd: a closed window blocks" "$(json=1 pm '{"denied":true,"reason":"Friday"}' web | sed '$d' | jq -c '[.verdict, .blockers[0]]')" '["blocked","deploy window closed: Friday"]'
+expect "preview cmd: notes and risk that fail are no error; that project's hold rule blocks" "$(json=1 pm '{"denied":false}' other | sed '$d' | jq -c '[.verdict, .commits.count, .rule.name]')" '["blocked",0,"x"]'
+expect "preview cmd: no project is refused" "$(pm '{"denied":false}' | tail -n 1)" "rc=2"
+expect "preview cmd: two projects are refused" "$(pm '{"denied":false}' web api | tail -n 1)" "rc=2"
+expect "preview cmd: an option is refused" "$(pm '{"denied":false}' web --yes | grep -c 'Unknown option --yes')" "1"
+
+# --- prepare_on and prepare_run: the schedule (job_on is a stand-in: no LaunchAgent, no cron) and a run, where
+#     deploy-changed is a stand-in that logs its arguments: nothing is ever started for real ---
+cat > "$tmp/pv/deploys" <<'EOF'
+#!/bin/bash
+echo "$*" >> "$PREP_LOG"
+case "$*" in
+  "deploy-changed --json"*) cat "$PREP_ROWS" ;;
+  "deploy-changed --yes"*) echo "stand-in: deploy-changed --yes" ;;
+esac
+EOF
+chmod +x "$tmp/pv/deploys"
+export PREP_LOG="$tmp/pv/log" PREP_ROWS="$tmp/pv/rows"
+po() {  # po <prepare_on or prepare_run> [arguments]: in a subshell with the stand-ins, then "rc=<status>"
+  local fn="$1"; shift
+  (
+    export SELF="$tmp/pv/deploys"   # the stand-in, read by preview_main and prepare_run
+    job_on() { echo "job_on $*"; }
+    window_json() { if [ -n "${PREP_WIN:-}" ]; then echo "$PREP_WIN"; else echo '{"denied":false}'; fi; }
+    "$fn" "$@"
+  ) 2>&1; echo "rc=$?"
+}
+rm -f "$PREPARE_FILE" "$PREPARED_FILE" "$PREP_LOG"
+expect "prepare run: without an entry it says how to set one up" "$(po prepare_run | grep -c 'No prepared deploy is set up'):$(po prepare_run | tail -n 1)" "1:rc=1"
+out="$(po prepare_on 07:45 --weekdays --when-green --only web --exclude api)"
+expect "prepare on: the entry" "$(jq -c '[.at, .weekdays, .whenGreen, .noFreeze, .yes, .args]' "$PREPARE_FILE")" '["07:45",true,true,false,false,["--only","web","--exclude","api"]]'
+expect "prepare on: the job at that time" "$(grep -c '^job_on app.deploycenter.prepare @07:45 DeployCenter-prepare prepare run$' <<<"$out")" "1"
+expect "prepare on: shows the status, exit 0" "$(grep -c 'Every weekday at 07:45: get a deploy ready, only green commits; starts nothing' <<<"$out"):$(tail -n 1 <<<"$out")" "1:rc=0"
+expect "prepare on: 24:00 is refused" "$(po prepare_on 24:00 | grep -c '00:00 to 23:59')" "1"
+expect "prepare on: --only without a name" "$(po prepare_on --only | grep -c 'takes a project name')" "1"
+expect "prepare on: --max 0 is refused" "$(po prepare_on --max 0 | grep -c 'a number of projects')" "1"
+expect "prepare on: an unknown platform" "$(po prepare_on --platform nowhere | grep -c 'is not a platform here')" "1"
+expect "prepare on: an unknown option" "$(po prepare_on --soon | grep -c 'Unknown option --soon')" "1"
+echo '[{"platform":"vercel","name":"web","action":"would-deploy","commits":3}]' > "$PREP_ROWS"
+out="$(po prepare_run)"
+expect "prepare run: prepared, nothing started" "$(grep -c '^Prepared 1 deploy(s), nothing was started' <<<"$out"):$(grep -c 'deploy-changed --yes' "$PREP_LOG")" "1:0"
+expect "prepare run: asks deploy-changed with the stored options" "$(grep -c '^deploy-changed --json --when-green --only web --exclude api$' "$PREP_LOG")" "1"
+expect "prepare run: the last run is kept" "$(jq -c '[.state, (.rows | length), .command]' "$PREPARED_FILE")" '["prepared",1,"deploys deploy-changed --yes --when-green --only web --exclude api"]'
+expect "prepare show: the last run" "$(env -u DEPLOYS_LIB bash ./deploys prepare show 2>&1 | grep -c 'vercel/web  3 commits')" "1"
+echo '[]' > "$PREP_ROWS"
+expect "prepare run: nothing waits" "$(po prepare_run | grep -c '^Nothing waits that matches')" "1"
+echo 'not json' > "$PREP_ROWS"
+expect "prepare run: an answer that is not JSON counts as nothing" "$(po prepare_run | grep -c '^Nothing waits that matches')" "1"
+echo '[{"platform":"vercel","name":"web","action":"would-deploy"}]' > "$PREP_ROWS"
+jq -c '.noFreeze = true' "$PREPARE_FILE" > "$tmp/pv/e" && mv "$tmp/pv/e" "$PREPARE_FILE"
+expect "prepare run: a closed window prepares nothing" "$(PREP_WIN='{"denied":true}' po prepare_run | grep -c '^The deploy window is closed')" "1"
+jq -c '.yes = true' "$PREPARE_FILE" > "$tmp/pv/e" && mv "$tmp/pv/e" "$PREPARE_FILE"; : > "$PREP_LOG"
+out="$(po prepare_run)"
+expect "prepare run: --yes stored starts deploy-changed --yes (a stand-in here)" "$(grep -c '^deploy-changed --yes --when-green --only web --exclude api$' "$PREP_LOG"):$(grep -c 'stand-in: deploy-changed --yes' <<<"$out")" "1:1"
+expect "prepare run: --yes stored is refused in observer mode" "$(DEPLOYS_READONLY=1 po prepare_run | grep -c 'Observer mode'):$(grep -c 'deploy-changed --yes' "$PREP_LOG")" "1:1"
+rm -f "$PREPARE_FILE" "$PREPARED_FILE"
+
 [ "$fails" = 0 ] && echo "all ok" || { echo "$fails failed"; exit 1; }
