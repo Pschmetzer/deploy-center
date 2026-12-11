@@ -8,7 +8,7 @@ Das Fenster Einstellungen hat die Reiter Allgemein, Plattformen, Projekte, Deplo
 
 | Option | Beispiel |
 | --- | --- |
-| Listen neu laden alle | 15 Minuten bei langsamer Verbindung: die App fragt Vercel, Render und GitHub seltener. |
+| Listen neu laden alle | 15 Minuten bei langsamer Verbindung: die App fragt Vercel, Render und GitHub seltener. Die App streckt den Abstand selbst: doppelt so lang im Stromsparmodus, im Akkubetrieb, solange die App im Hintergrund ist, solange der Mac überlastet ist (die Lastbremse steht auf Rot) und solange das Stundenbudget von GitHub fast aufgebraucht ist, höchstens viermal die Einstellung. Kommt das Fenster nach vorn, lädt die App Listen, die älter als zwei Minuten sind, sofort neu. |
 | In der Menüleiste zeigen / Kein Dock-Symbol | Beides an: Deploy Center ist nur ein kleines Menüleisten-Symbol. |
 | Beim Anmelden öffnen | An, wenn du jeden Morgen deployst. Ein Build ohne Developer-ID-Signatur kann kein Anmeldeobjekt sein. |
 | Demo-Modus | An vor einer Bildschirmfreigabe: `my-shop` erscheint als Platzhalter. Kürzel ⇧⌘D. |
