@@ -19,7 +19,7 @@ Feste Grenzen für jede Idee: Nichts genehmigt je eine Berechtigungsabfrage, än
 
 5. Mitteilung, wenn eine Sitzung hängt: `deploys control alert` schickt je hängender Sitzung einmal eine Mitteilung mit dem Ordnernamen („shop: ein Bash-Aufruf läuft seit 25 Min“), über den gewohnten Weg (`af_notify`, `DEPLOYS_NOTIFY_CMD`). Dieselbe Hänge-Episode meldet es nur einmal; `watch --notify` ruft es bei jedem Durchlauf. Status: PR.
 
-6. CPU und Speicher je Sitzung: `list` nimmt `cpu` und `mb` aus `deploys local-sessions` (der Claude-Prozess und alles darunter) dazu; die Textliste zeigt sie in der Zeile. Beleg: ein hängender Test, der eine CPU voll auslastet, ist heute nicht von einem schlafenden zu unterscheiden. Status: offen.
+6. CPU und Speicher je Sitzung: `list` nimmt `cpu` und `mb` aus `deploys local-sessions` (der Claude-Prozess und alles darunter) dazu; die Textliste zeigt sie in der Zeile. Beleg: ein hängender Test, der eine CPU voll auslastet, ist heute nicht von einem schlafenden zu unterscheiden. Status: PR.
 
 ## Aufräumen und Nachvollziehen
 

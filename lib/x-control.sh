@@ -7,7 +7,8 @@
 #   deploys control list [--json] [--stuck-min N]   every session: folder, state, last activity, the Bash call that runs
 #                                                   and for how long; `stuck` with a reason when it hangs; `waitingS`:
 #                                                   how long a session that ended its turn waits for you; `asking`:
-#                                                   it waits for your answer to a permission question (never answered here)
+#                                                   it waits for your answer to a permission question (never answered here);
+#                                                   `cpu` and `mb`: the session and what runs under it (as local-sessions)
 #   deploys control send <session> <text…> [--stop] a message to one session, handed over at its next step; --stop asks
 #                                                   it to stop and report instead of going on
 #   deploys control abort <session> [--yes] [--min-age S] [--note text]
@@ -116,7 +117,15 @@ control_rows() {
       | .stuck = (.reason != null)' "$f" 2>/dev/null)" || continue
     out="$out$one"$'\n'
   done
-  printf '%s' "$out" | jq -sc 'sort_by(-(.lastAt // 0))'
+  out="$(printf '%s' "$out" | jq -sc 'sort_by(-(.lastAt // 0))')"
+  # CPU (percent) and memory (MB) of each live session: its Claude Code process and everything under it, measured
+  # the way `deploys local-sessions` does (lsess_procs); null when that file is not there.
+  local pids procs='{}'
+  pids="$(jq -r '[.[] | select(.alive) | .pid] | join(" ")' <<<"$out")"
+  if [ -n "$pids" ] && declare -F lsess_procs >/dev/null; then procs="$(lsess_procs "$pids" "$now" 2>/dev/null)"; fi
+  [ -n "$procs" ] || procs='{}'
+  jq -c --argjson p "$procs" 'map((.alive and .state != "ended") as $on | . + {cpu: (if $on then $p[(.pid | tostring)].cpu else null end),
+    mb: (if $on then $p[(.pid | tostring)].mb else null end)})' <<<"$out" 2>/dev/null || printf '%s\n' "$out"
 }
 
 # control_resolve <word>: the session id it names (an id, its start, or a folder name with one live session), or dies.
@@ -201,6 +210,7 @@ x_control_main() {
             + ($live | map(select(.askingS != null and .asking.kind == "permission")) | length | if . > 0 then ", \(.) wait for your answer" else "" end),
           (.[] | select(.state != "ended" and .state != "gone")
            | "  \(if .stuck then "!" elif .askingS != null and .asking.kind == "permission" then "?" else " " end) \(.session[0:8])  \(.state | .[0:8] | . + (" " * (8 - length)))  \(.cwd | split("/") | last)"
+             + (if .cpu != null then "  · \(.cpu)% CPU, \(.mb) MB" else "" end)
              + (if .bash and .asking.kind != "permission" then "  · Bash \(.bashS / 60 | floor) min: \(.bash.command[0:60])"
                 elif .askingS != null and .asking.kind == "permission" then "  · waits for your answer to a permission question \(.askingS / 60 | floor) min (answer it in the session)"
                 elif .waitingS != null then "  · waits for you \(.waitingS / 60 | floor) min"
