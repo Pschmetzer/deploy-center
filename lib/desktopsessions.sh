@@ -57,10 +57,11 @@ dsess_nudge() {
 dsess_conf() {
   local f='{}'
   [ -f "$DSESS_CONF" ] && f="$(jq -c 'if type == "object" then . else {} end' "$DSESS_CONF" 2>/dev/null || echo '{}')"
-  jq -nc --argjson f "$f" '{labels: {}, idleHours: 24, stoppedMin: 10} + $f
+  jq -nc --argjson f "$f" --arg o "${DSESS_IDLE_OVERRIDE:-}" '{labels: {}, idleHours: 4, stoppedMin: 10} + $f
     | .stoppedMin |= (if type == "number" and . >= 1 then floor else 10 end)
     | .labels |= (if type == "object" then with_entries(select(.value | type == "string")) else {} end)
-    | .idleHours |= (if type == "number" and . >= 1 then floor else 24 end)'
+    | .idleHours |= (if type == "number" and . >= 1 then floor else 4 end)
+    | if ($o | length) > 0 then .idleHours = ($o | tonumber) else . end'
 }
 
 # The fields one desktop file contributes. The account and org come from the path, never from the file.
@@ -72,6 +73,7 @@ select(type == "object" and .isArchived != true)
      prs: [(.prs // [] | if type == "array" then .[] else empty end) | select(type == "object")
            | {state: (.state // "" | tostring | ascii_upcase), number: .prNumber, repo: (.repo // null), url: (.url // null)}],
      lastActivity: (if (.lastActivityAt | type) == "number" then (.lastActivityAt / 1000 | floor) else null end),
+     pinned: (.isPinned == true or .pinned == true or (.pinnedAt // null) != null),
      awaiting: (.interruptedAwaitingPerson as $a | $a != null and $a != false and $a != ""),
      status: (.postTurnSummary.status_category // null),
      needsAction: ((.postTurnSummary.needs_action // "") | if type == "string" then length > 0 else . == true end),
@@ -222,7 +224,11 @@ dsess_judge() {  # dsess_judge <files> <live> <agents> <activeOrg> <conf> <now> 
         | ($base != "running" and $base != "waiting" and $base != "done"
            and ($end == "limit" or $end == "error" or $end == "cut")
            and $idleM != null and $idleM >= $conf.stoppedMin) as $stopped
-        | $s + {live: ($procs | length > 0), busy: $busy, waiting: $asks, idleHours: $idleH, idleMin: $idleM,
+        | ($procs | map(.pid) | unique) as $pids
+        | (($base == "done" or ($base != "running" and $base != "waiting" and ($s.prs | length) == 0 and ($pids | length) == 0))
+           and ($s.pinned | not) and ($stopped | not) and ($end != "tool") and ($s.prs | any(.state == "OPEN") | not)
+           and $idleM != null and $idleM >= ($conf.idleHours * 60)) as $closable
+        | $s + {live: ($procs | length > 0), pids: $pids, closable: $closable, busy: $busy, waiting: $asks, idleHours: $idleH, idleMin: $idleM,
                 folder: ($s.cwd | split("/") | map(select(. != "")) | last // ""),
                 state: (if $stopped then "stopped" else $base end),
                 stopReason: (if $stopped then $t.end else null end),
@@ -246,11 +252,15 @@ dsess_judge() {  # dsess_judge <files> <live> <agents> <activeOrg> <conf> <now> 
            sessions: $mine} ] as $accounts
     | {time: $now, idleHours: $conf.idleHours,
        activeAmbiguous: ($acct == "" and $nActive > 1),
+       candidates: [$accounts[] | .label as $l | .sessions[] | select(.closable)
+                    | {account: $l, id, title, folder, prs: [.prs[] | "#\(.number // "?") \(.state | ascii_downcase)"],
+                       lastActivity, idleMin, pid: (.pids[0] // null), pids, live, state}],
        totals: {accounts: ($accounts | length), open: ($all | length),
                 done: ($all | map(select(.state == "done")) | length),
                 waiting: ($all | map(select(.state == "waiting")) | length),
                 running: ($all | map(select(.state == "running")) | length),
                 stopped: ($all | map(select(.state == "stopped")) | length),
+                closable: ($all | map(select(.closable)) | length),
                 accountsWithDone: ($accounts | map(select(.done > 0)) | length)},
        accounts: $accounts,
        hint: (if ($accounts | any(.done > 0)) then "Turn on \"Auto-archive sessions when their pull request closes\" (Claude app, Settings → Claude Code) in every account that has done sessions." else null end)}'
@@ -285,13 +295,54 @@ dsess_print() {
       (.sessions[] | select(.state == "idle" and (.idleHours // 0) >= $ih) | "  idle \(.idleHours | age)  \(name) — \(.folder) (no pull request)"),
       (if .done > 0 then "  Archiving is the Claude app'"'"'s job: turn on \"Auto-archive sessions when their pull request closes\" (Settings → Claude Code) in this account." else empty end)),
     (if .activeAmbiguous then "", "Note: the signed-in org appears in several accounts; \"signed in now\" may mark more than one." else empty end),
+    (if .totals.closable > 0 then "", "Ready to end (idle \(.idleHours) h or more, done or no pull request, nothing asked): \(.totals.closable). deploys desktop-sessions close  (asks first)" else empty end),
     "",
-    "Read-only: nothing is archived, ended or resumed from here."'
+    "Listing is read-only. Archiving stays with the Claude app (sidebar); close only ends a session'"'"'s process."'
+}
+
+# deploys desktop-sessions close [--idle-hours N] [--yes]: ends the process of every candidate (done or no pull request,
+# idle at least N hours, not pinned, no open PR, nobody asked) that still runs. Without --yes it only lists. It never
+# touches the app's JSON and never archives: the sidebar stays the Claude app's job. A session whose process is already
+# gone is only listed ("archive it in the app").
+dsess_close() {
+  local yes=0 snap n pid sid out=0 failed=0 line
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --yes) yes=1 ;;
+      --idle-hours) case "${2:-}" in ""|*[!0-9]*|0) echo "--idle-hours needs a whole number of at least 1" >&2; return 2 ;; esac; DSESS_IDLE_OVERRIDE="$2"; shift ;;
+      *) echo "Usage: deploys desktop-sessions close [--idle-hours N] [--yes]" >&2; return 2 ;;
+    esac
+    shift
+  done
+  snap="$(dsess_snapshot)" || return 1
+  n="$(jq '.candidates | length' <<<"$snap")"
+  [ "$n" -gt 0 ] || { echo "Nothing to end: no finished session has been idle for $(jq -r .idleHours <<<"$snap") h or more."; return 0; }
+  jq -r '.candidates[] | "  \(.account): \(if .title == "" then .folder else .title end) — \(.folder) — idle \((.idleMin // 0) / 60 | floor) h — \(if .live then "running, pid \(.pids | join(","))" else "process gone (archive it in the Claude app)" end)"' <<<"$snap"
+  if [ "$yes" != 1 ]; then echo "Would end $(jq '[.candidates[] | select(.live)] | length' <<<"$snap") of $n. Add --yes. Archiving stays with the Claude app."; return 0; fi
+  while IFS= read -r line; do
+    pid="${line%% *}"; sid="${line#* }"
+    # Checked again right before the signal: the pid must still be that desktop session's own live process.
+    if ! dsess_alive "$pid" || ! dsess_live | jq -e --argjson p "$pid" --arg h "$sid" 'any(.[]; .pid == $p and .host == $h)' >/dev/null 2>&1; then
+      echo "pid $pid is gone or belongs to another session now; skipped." >&2; failed=1; continue
+    fi
+    if [ -n "${DEPLOYS_DESKTOP_SESSIONS_FIXTURE:-}" ]; then echo "Ended pid $pid (fixture: nothing sent)."; out=$((out + 1)); continue; fi
+    if kill -TERM "$pid" 2>/dev/null; then echo "Ended pid $pid."; out=$((out + 1)); else echo "Could not end pid $pid." >&2; failed=1; fi
+  done < <(jq -r '.candidates[] | select(.live) | .id as $i | .pids[] | "\(.) \($i)"' <<<"$snap")
+  echo "Ended $out. Archiving stays with the Claude app (sidebar)."
+  [ "$failed" = 0 ]
 }
 
 desktopsessions_main() {
   local sub="list" a rest=(); json="${json:-0}"
-  for a in "$@"; do case "$a" in --json) json=1 ;; *) rest+=("$a") ;; esac; done
+  DSESS_IDLE_OVERRIDE="${DSESS_IDLE_OVERRIDE:-}"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --json) json=1 ;;
+      --idle-hours) case "${2:-}" in ""|*[!0-9]*|0) echo "--idle-hours needs a whole number of at least 1" >&2; return 2 ;; esac; DSESS_IDLE_OVERRIDE="$2"; shift ;;
+      *) rest+=("$1") ;;
+    esac
+    shift
+  done
   if [ "${#rest[@]}" -gt 0 ]; then sub="${rest[0]}"; fi
   case "$sub" in
     list|status)
@@ -299,7 +350,8 @@ desktopsessions_main() {
       if [ "$json" = 1 ]; then echo "$snap"; else dsess_print <<<"$snap"; fi ;;
     config) dsess_conf ;;
     nudge) dsess_nudge "${rest[1]:-status}" ;;
-    *) echo "Usage: deploys desktop-sessions [--json] | config | nudge on|off|status" >&2; return 2 ;;
+    close) dsess_close ${rest[@]+"${rest[@]:1}"} ;;
+    *) echo "Usage: deploys desktop-sessions [--json] [--idle-hours N] | close [--idle-hours N] [--yes] | config | nudge on|off|status" >&2; return 2 ;;
   esac
 }
 
