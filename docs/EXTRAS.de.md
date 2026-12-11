@@ -160,6 +160,22 @@ deploys journal-check --limit 200 --json
 `deploys journal verify` prüft die Hash-Kette; das hier prüft, was die anderen Befehle lesen. Außer der Reihe heißt: mehr als
 5 Minuten älter als die Zeile davor (App und CLI schreiben gleichzeitig). Geändert wird nichts.
 
+## checklist und lint: eigene Punkte, eigene Dateien
+
+```bash
+deploys checklist add web "Migration als Probelauf"
+deploys checklist add '*' "Support vor einem Freitags-Deploy informieren"   # * = jedes Projekt
+deploys checklist web                                                     # die Punkte für web, dann die für alle
+deploys checklist remove web 1
+deploys lint                                                              # window, budget, slo, checklists, limits und der Rest: gültig, und die richtigen Felder?
+```
+
+Eine Checkliste ist eine Erinnerung: nichts wartet auf ein Häkchen, und kein Deploy-Befehl liest sie, sie hält also keinen Deploy
+auf und lässt keinen durch (dafür gibt es [Regeln und das Deploy-Fenster](SAFE-DEPLOY.de.md)). `add` und `remove` ändern
+`checklists.json` und sind im Beobachter-Modus verboten; ein Punkt, der wie ein Geheimnis aussieht, wird abgelehnt. `deploys lint`
+nennt Datei, Regel und Problem (`rule 2: "from" must be HH:MM`) und endet mit 1; `deploys doctor` prüft Werkzeuge und Zugänge,
+`lint` deine Dateien.
+
 ## Einen neuen hinzufügen
 
 `lib/x-<name>.sh` neben `deploys` legen. Die Datei definiert `x_<name>_main` (Bindestriche im Namen werden zu Unterstrichen)

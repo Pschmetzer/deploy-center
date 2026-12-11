@@ -9,7 +9,7 @@ j="$(
   ln $((now - 1*h)) Vercel web live 60; ln $((now - 2*h)) Vercel web live 100; ln $((now - 3*h)) Vercel blog live 200
   ln $((now - 4*h)) Vercel web failed null
   ln $((now - 5*h)) Render api live 400; ln $((now - 6*h)) Render api failed null; ln $((now - 7*h)) Render api failed null
-  ln $((now - 8*h)) cli web note null                         # the CLI's own lines are no platform
+  ln $((now - 8*h)) cli web note null                         # lines of the CLI itself are no platform
   ln $((now - 9*h)) Netlify docs rollback null                # a rollback is neither a deploy nor a failure
 )"
 o="$(by_platform_from "$now" 30 <<<"$j")"

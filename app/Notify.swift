@@ -23,7 +23,8 @@ enum Notify {
     /// handed to the system, so a caller marks it as sent only then.
     static func remind(_ title: String, _ body: String, id: String = NotifyRouter.reminderId, then: (@MainActor (Bool) -> Void)? = nil) {
         let d = UserDefaults.standard
-        guard available, !QuietHours.current(d).isQuiet() else {
+        // A Focus filter set to "only failures" holds reminders back too (FocusFilter.swift).
+        guard available, !QuietHours.current(d).isQuiet(), FocusRule.current(d)?.failuresOnly != true else {
             then?(false); return
         }
         // "Neutral notifications" holds for reminders, sessions and the day and week summaries too: they carry
@@ -60,6 +61,8 @@ enum Notify {
     static func post(_ title: String, _ body: String, project: String? = nil, key: String? = nil, failed: Bool = false, rollBack: Bool = false, autoOn: Bool = false, silent: Bool = false) {
         let d = UserDefaults.standard
         guard available, !windowInFront, d.object(forKey: "notifications") as? Bool ?? true else { return }
+        // A Focus filter (FocusFilter.swift): only the chosen projects, or only failures; a broken live site gets through.
+        if let rule = FocusRule.current(d), !rule.allows(key: key, failed: failed, urgent: rollBack) { return }
         // Quiet hours (Settings → Notifications): only failures still come.
         let inQuiet = QuietHours.current(d).isQuiet()
         if !failed, inQuiet {
