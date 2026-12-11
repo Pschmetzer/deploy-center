@@ -21,6 +21,11 @@ disk_map_kind() {  # disk_map_kind <path>: a short kind for a folder, from gener
     */Library/Caches|*/Library/Caches/*|*/.npm|*/Library/pnpm) echo caches ;;
     */Containers/net.whatsapp*|*/Group\ Containers/*whatsapp*|*/Group\ Containers/*Telegram*) echo chat-media ;;
     *.fcpbundle|*.photoslibrary|*.lrcat*|*/Lightroom) echo media-library ;;
+    */Developer/Xcode/*DeviceSupport*) echo ios-leftovers ;;
+    */Application\ Support/MobileSync/Backup*) echo ios-backups ;;
+    */Mail\ Downloads*) echo mail-downloads ;;
+    */Library/Logs|*/Library/Logs/*) echo logs ;;
+    */.ollama*|*/.lmstudio*|*/.cache/lm-studio*|*/.cache/torch*|*/.cache/whisper*) echo models ;;
     */Developer/CoreSimulator*|*/Developer/XCTestDevices|*/Developer/Xcode*) echo simulators ;;
     */.config/deploys/scan*) echo deploys-scan ;;
     */.cache/huggingface*|*/huggingface*|*/models|*/lora*|*/checkpoints) echo models ;;
