@@ -24,7 +24,11 @@
 #                                                   end the Bash calls of that session that run longer than S seconds
 #                                                   (default 60: a hung test, a watcher, a prompt nobody answers) and tell
 #                                                   the session why; without --yes it only shows what would end
-#   deploys control clean [--days N]                remove heartbeats of sessions that ended over N days ago (default 1)
+#   deploys control clean [--days N]                remove heartbeats of sessions that ended over N days ago (default 1);
+#                                                   each leaves one line in <config>/control/history.jsonl (last 500)
+#   deploys control history [--last N] [--folder name]
+#                                                   the sessions that ended and were cleaned: folder, start, how long,
+#                                                   tool calls and prompts (the last N, default 20); read only
 #   deploys control watch [--every S] [--count N] [--stuck-min N] [--notify]
 #                                                   the list again every S seconds (default 5) until Ctrl-C, or N times;
 #                                                   --notify runs `alert` each round
@@ -42,7 +46,7 @@
 # it. Nothing here approves anything for a session, changes its permissions or runs text from a message: a message is
 # plain text the session reads; ending a call is a signal to its processes, only with --yes.
 # Sourced by deploys; uses die, die_usage, json, CONFIG_DIR.
-# x-command: control | watch the Claude Code sessions on this Mac, send them a message, end a hung test | deploys control list|count|show|watch|alert|send|abort|clean|limit [--json]
+# x-command: control | watch the Claude Code sessions on this Mac, send them a message, end a hung test | deploys control list|count|show|watch|alert|send|abort|clean|history|limit [--json]
 
 CONTROL_DIR="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/control"
 
@@ -202,6 +206,19 @@ control_alert() {
   done <<<"$msgs"
 }
 
+# control_remember <row>: one line for `history` before a record goes: the folder, when it ran, how long, how much.
+# The file keeps the last 500 lines and only this user can read it.
+control_remember() {
+  local f="$CONTROL_DIR/history.jsonl"
+  [ -n "$1" ] || return 0
+  ( umask 077
+    jq -c '{session, cwd: (.cwd // ""), startedAt: (.startedAt // null), endedAt: (.lastAt // null),
+      runS: (if .startedAt and .lastAt then .lastAt - .startedAt else null end), tools: (.tools // 0), prompts: (.prompts // null),
+      how: .state, entrypoint: (.entrypoint // "")}' <<<"$1" >> "$f" || exit 0
+    if [ "$(wc -l < "$f" | tr -d ' ')" -gt 500 ]; then tail -n 500 "$f" > "$f.$$" && mv -f "$f.$$" "$f"; fi
+  ) 2>/dev/null || true
+}
+
 # control_end_tree <pid>: TERM to the call and everything under it, KILL after 3 s for what is left.
 control_end_tree() {
   local root="$1" pids rows
@@ -338,11 +355,34 @@ x_control_main() {
     clean)
       while [ "$#" -gt 0 ]; do case "$1" in --days) days="${2:-}"; shift ;; *) die_usage "Usage: deploys control clean [--days N]" ;; esac; shift; done
       case "$days" in ''|*[!0-9]*) die_usage "--days takes a number." ;; esac
-      n=0
-      for id in $(control_rows | jq -r --argjson d "$days" '.[] | select((.state == "ended" or .state == "gone") and .idleS >= $d * 86400) | .session'); do
+      n=0 row="$(control_rows)"
+      for id in $(jq -r --argjson d "$days" '.[] | select((.state == "ended" or .state == "gone") and .idleS >= $d * 86400) | .session' <<<"$row"); do
+        control_remember "$(jq -c --arg s "$id" '.[] | select(.session == $s)' <<<"$row")"
         rm -f "$CONTROL_DIR/sessions/$id.json" "$CONTROL_DIR/inbox/$id.jsonl" "$CONTROL_DIR/delivered-$id.log"; n=$((n+1))
       done
       if [ "${json:-0}" = 1 ]; then jq -cn --argjson n "$n" '{removed: $n}'; else echo "Removed $n ended session(s)."; fi
+      ;;
+    history)
+      n=20
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          --last) n="${2:-}"; shift ;;
+          --folder) note="${2:-}"; [ -n "$note" ] || die_usage "--folder needs a folder name."; shift ;;
+          *) die_usage "Usage: deploys control history [--last N] [--folder name]" ;;
+        esac; shift
+      done
+      case "$n" in ''|*[!0-9]*|0) die_usage "--last takes a number (1 or more)." ;; esac
+      row="$CONTROL_DIR/history.jsonl"
+      text="$( { if [ -f "$row" ]; then cat "$row"; fi; } | jq -sc --arg f "$note" --argjson n "$n" '
+        map(select(type == "object" and ($f == "" or (.cwd // "" | split("/") | map(select(. != "")) | last // "") == ($f | split("/") | map(select(. != "")) | last // ""))))
+        | .[-$n:]' 2>/dev/null)"
+      [ -n "$text" ] || text='[]'
+      if [ "${json:-0}" = 1 ]; then printf '%s\n' "$text"; return 0; fi
+      if [ "$(jq length <<<"$text")" = 0 ]; then echo "No ended session${note:+ in $note} in the history yet (deploys control clean, also nightly, writes it)."; return 0; fi
+      echo "Ended Claude Code sessions (newest last):"
+      jq -r '.[] | "  \(if .startedAt then (.startedAt | strflocaltime("%Y-%m-%d %H:%M")) else "?               " end)  \(.session[0:8])  \((.cwd | split("/") | map(select(. != "")) | last // "?") | . + (" " * ([16 - length, 1] | max)))"
+        + "\(if .runS != null then (if .runS >= 3600 then "\(.runS / 3600 | floor) h \(.runS % 3600 / 60 | floor) min" else "\(.runS / 60 | floor) min" end) else "?" end)"
+        + ", \(.tools) tool calls\(if .prompts != null then ", \(.prompts) prompts" else "" end)\(if .how == "gone" then " (ended without a goodbye)" else "" end)"' <<<"$text"
       ;;
     watch)
       local every=5 count=0 round=0 pass=()
@@ -427,6 +467,6 @@ x_control_main() {
       elif [ "$n" = --unset ]; then echo "\"$text\": back to $(control_limits | jq -r --arg k "$text" --arg d "${DEPLOYS_CONTROL_STUCK_MIN:-20}" '.[$k] // ($d | tonumber)') min."
       else echo "\"$text\": a Bash call with it counts as stuck after $n min."; fi
       ;;
-    *) die_usage "Usage: deploys control list|count|show|send|abort|clean|limit (deploys more control)" ;;
+    *) die_usage "Usage: deploys control list|count|show|send|abort|clean|history|limit (deploys more control)" ;;
   esac
 }
