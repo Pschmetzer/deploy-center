@@ -291,5 +291,18 @@ expect "map: small folder left out" "$(echo "$out" | jq -r --arg p "$M/small" '[
 expect "map: root counted once" "$(echo "$out" | jq -r '.measuredKB >= 1300000')" true
 expect "map: cached second time" "$(DEPLOYS_DISK_MAP_ROOTS="$M" json=1 cli disk map --json | jq -r .cached)" true
 
+# git-repack: a repository with the same objects in 25 packs is packed once; its commits stay.
+G="$tmp/code/bloat"; mkdir -p "$G"; git -C "$G" init -q -b main
+dd if=/dev/urandom of="$G/blob.bin" bs=1024 count=512 2>/dev/null
+git -C "$G" add blob.bin; git -C "$G" -c user.email=t@t -c user.name=t commit -q -m blob
+git -C "$G" repack -a -d -q; pk="$(ls "$G/.git/objects/pack/"*.pack)"
+for i in $(seq 10 34); do h="$(printf '%040d' "$i")"; cp "$pk" "$G/.git/objects/pack/pack-$h.pack"; cp "${pk%.pack}.idx" "$G/.git/objects/pack/pack-$h.idx"; done
+expect "git: many packs before" "$([ "$(ls "$G/.git/objects/pack/"*.pack | wc -l)" -ge 20 ] && echo yes)" yes
+out="$(DEPLOYS_GIT_BLOAT_MIN_KB=100 json=1 cli disk clear git-repack --json)"
+expect "git-repack plan finds the repo" "$(echo "$out" | jq -r .count)" 1
+DEPLOYS_GIT_BLOAT_MIN_KB=100 cli disk clear git-repack --yes >/dev/null 2>&1
+expect "git-repack: one pack left" "$(ls "$G/.git/objects/pack/"*.pack | wc -l | tr -d ' ')" 1
+expect "git-repack: commit stays" "$(git -C "$G" log --oneline | wc -l | tr -d ' ')" 1
+
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"
