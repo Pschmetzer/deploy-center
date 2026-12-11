@@ -50,6 +50,16 @@ deploys flaky --within 2h --min 1 --json
 A failure followed by a start of the same project within `--within` counts as a quick retry. When both journal lines name
 their commit and the commits differ, a fix went out, and that is no retry; a retry at the same commit is counted apart. A hint
 that a retry helped, not a verdict.
+## besttime: when deploys went best
+
+```bash
+deploys besttime                     # the slots (weekday and hour, UTC) that went best, the ones that failed most, the next good one
+deploys besttime --next              # only that: "Wed 11:00 (2026-12-16T11:00:00Z)"
+```
+
+A slot needs `--min` (5) starts and failures to count. The next good slot is looked for in the next 15 days and skips the ones
+the deploy window (`window.json`, read in its own clock) closes; `deploys lock` and the shared window of `deploy-center.json`
+are not read. A hint from your own history, not a rule.
 
 ## Adding one
 
