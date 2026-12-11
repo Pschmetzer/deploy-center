@@ -25,8 +25,8 @@ Feste Grenzen für jede Idee: Nichts genehmigt je eine Berechtigungsabfrage, än
 
 7. `clean` läuft in der nächtlichen Prüfung (`deploys nightly run`) mit: Herzschläge beendeter Sitzungen verschwinden ohne Zutun nach einem Tag. Status: PR.
 
-8. `deploys control log <sitzung>`: was Deploy Center einer Sitzung wann übergeben hat und bei welchem Ereignis (aus `delivered-<id>.log`), nur lesend. Status: offen.
+8. `deploys control log <sitzung>`: was Deploy Center einer Sitzung wann übergeben hat und bei welchem Ereignis (aus `delivered-<id>.log`), nur lesend. Status: PR.
 
-9. `deploys control unsend <sitzung>`: eine noch nicht abgeholte Nachricht zurückziehen; `list --json` nennt `pendingS`, seit wann sie wartet. Beleg: heute bleibt eine Nachricht an eine Sitzung, die nichts mehr tut, liegen und kommt Stunden später an. Status: offen.
+9. `deploys control unsend <sitzung>`: eine noch nicht abgeholte Nachricht zurückziehen; `list --json` nennt `pendingS`, seit wann sie wartet. Beleg: heute bleibt eine Nachricht an eine Sitzung, die nichts mehr tut, liegen und kommt Stunden später an. Status: PR.
 
-10. Filter: `list --stuck` zeigt nur hängende Sitzungen (Exit 1, wenn eine hängt, für Skripte), `--folder <name>` nur die eines Ordners; das MCP-Werkzeug `deploys_control_list` bekommt `stuckOnly`. Status: offen.
+10. Filter: `list --stuck` zeigt nur hängende Sitzungen (Exit 1, wenn eine hängt, für Skripte), `--folder <name>` nur die eines Ordners; das MCP-Werkzeug `deploys_control_list` bekommt `stuckOnly`. Status: PR.

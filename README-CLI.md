@@ -118,6 +118,8 @@ deploys control abort <session> --yes      # ends them; the session is told why
 deploys control clean --days 1             # removes the records of sessions that ended over a day ago
 deploys control watch                      # the list again every 5 s until Ctrl-C
 deploys control watch --notify             # and a notification with the folder when a session hangs
+deploys control log <session>              # what was handed to that session, when and at which step
+deploys control unsend <session>           # take back a message the session has not read yet
 deploys control limit xcodebuild 60        # a Bash call with xcodebuild counts as stuck after 60 min (limit: the rules)
 ```
 

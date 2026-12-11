@@ -55,6 +55,11 @@ expect "listed as working" "$(jq -r '.[0].state' <<<"$j")" "working"
 expect "stuck at threshold 0" "$(jq -r '.[0].stuck' <<<"$j")" "true"
 case "$(jq -r '.[0].reason' <<<"$j")" in *"its limit is 0"*) ok "the reason names the limit" ;; *) fail "the reason names the limit" "$(jq -r '.[0].reason' <<<"$j")" ;; esac
 expect "the hung call is found" "$(jq -r '.[0].calls | length' <<<"$j")" "1"
+expect "--stuck: only the stuck ones, exit 1 while one hangs" "$("$D" control list --json --stuck --stuck-min 0 | jq length; echo "rc=${PIPESTATUS[0]}")" "$(printf '1\nrc=1')"
+expect "--stuck: none, exit 0" "$("$D" control list --stuck; echo "rc=$?")" "$(printf 'No stuck session.\nrc=0')"
+expect "--folder: one folder" "$("$D" control list --json --folder shop | jq -r '.[0].session')" "$sid"
+expect "--folder: a path is read by its last part" "$("$D" control list --json --folder /x/shop | jq length)" "1"
+expect "--folder: another folder" "$("$D" control list --folder other)" "No session in other."
 expect "not stuck at 20 min" "$("$D" control list --json | jq -r '.[0].stuck')" "false"
 
 # Stuck thresholds per command: a long build may run longer than a test.
@@ -106,6 +111,12 @@ expect "cpu and mb: in the text list" "$("$D" control list | grep -c '% CPU, [0-
 
 expect "resolve by folder" "$("$D" control send shop 'kurz Status bitte' --json | jq -r .session)" "$sid"
 box="$DEPLOYS_CONFIG/control/inbox/$sid.jsonl"
+expect "pending: a message waits" "$("$D" control list --json | jq -r '.[0] | [.pending, (.pendingS < 5)] | map(tostring) | join(" ")')" "true true"
+"$D" control send "$sid" 'noch etwas' >/dev/null
+expect "unsend: takes back both unread messages" "$("$D" control unsend shop --json | jq -r .withdrawn)" "2"
+expect "unsend: nothing waits any more" "$("$D" control list --json | jq -r '.[0] | [.pending, .pendingS] | map(tostring) | join(" ")')" "false null"
+expect "unsend: a second time finds nothing" "$("$D" control unsend "$sid" | grep -c 'no message waits')" "1"
+"$D" control send shop 'kurz Status bitte' >/dev/null
 expect "inbox only for the user" "$(stat -c %a "$box" 2>/dev/null || stat -f %Lp "$box")" "600"
 expect "a note is not delivered before a tool call" \
   "$(hook '{"session_id":"'"$sid"'","hook_event_name":"PreToolUse","tool_name":"Read"}')" ""
@@ -174,6 +185,17 @@ expect "and removed" "$([ -f "$box" ] && echo left || echo gone)" "gone"
 
 expect "unknown session" "$("$D" control send nosuchthing hi 2>&1 >/dev/null | grep -c 'No session')" "1"
 expect "bad session word" "$("$D" control send 'a;b' hi >/dev/null 2>&1; echo $?)" "2"
+
+# log: what was handed over, when and at which step (read only)
+lg="$("$D" control log "$sid" --json)"
+expect "log: every delivery is listed" "$(jq -r '.delivered | length' <<<"$lg")" "$(wc -l < "$DEPLOYS_CONFIG/control/delivered-$sid.log" | tr -d ' ')"
+expect "log: the first was the note after a tool call" "$(jq -r '.delivered[0] | .event + " " + .text' <<<"$lg")" "PostToolUse kurz Status bitte"
+expect "log: --last 1" "$("$D" control log "$sid" --last 1 --json | jq -r '.delivered | length')" "1"
+expect "log: text list" "$("$D" control log abcd1234 | grep -c 'PostToolUse *kurz Status bitte')" "1"
+expect "log: --last 0 is refused" "$("$D" control log "$sid" --last 0 >/dev/null 2>&1; echo $?)" "2"
+mv "$DEPLOYS_CONFIG/control/delivered-$sid.log" "$tmp/dl"
+expect "log: none yet" "$("$D" control log "$sid")" "abcd1234: nothing handed over yet."
+mv "$tmp/dl" "$DEPLOYS_CONFIG/control/delivered-$sid.log"
 
 kill "$fake" 2>/dev/null; wait "$fake" 2>/dev/null; fake=""
 hook '{"session_id":"'"$sid"'","hook_event_name":"SessionEnd"}'

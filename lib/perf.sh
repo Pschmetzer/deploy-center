@@ -227,6 +227,8 @@ perf_wait_main() {
     shift
   done
   [ "${DEPLOYS_PERF_GATE:-1}" != 0 ] || return 0
+  # Paused by hand (perf brake pause, the app, Shortcuts): let everything start until then.
+  [ "$(perf_brake_until)" -le "$(date +%s)" ] || return 0
   conf="$(perf_conf 2>/dev/null)" || return 0
   [ -n "$maxw" ] || maxw="$(jq -r .maxWait <<<"$conf")"
   maxw="$(perf_dur "$maxw")"; case "$maxw" in ''|*[!0-9]*) maxw=600 ;; esac
@@ -267,6 +269,35 @@ perf_wait_main() {
     fi
     sleep "$poll"
   done
+}
+
+# The load brake (perf wait/gate and the Claude Code hook) paused by hand until a time: brake-paused-until holds it.
+perf_brake_until() { local u; u="$(cat "$PERF_DIR/brake-paused-until" 2>/dev/null)"; case "$u" in ''|*[!0-9]*) echo 0 ;; *) echo "$u" ;; esac; }
+
+# perf_brake_main [status|pause [30m|2h]|on] [--json]: pause the load brake for a while (at most 24 h; 1 h without a
+# time) or switch it back on. It switches itself back on when the time is over; nothing is stopped or started here.
+perf_brake_main() {
+  local sub="${1:-status}" now until dur
+  now="$(date +%s)"
+  case "$sub" in
+    status) ;;
+    pause)
+      dur="$(perf_dur "${2:-1h}" 2>/dev/null)"
+      case "$dur" in ''|*[!0-9]*|0) echo "Usage: deploys perf brake pause [30m|2h] (at most 24h)" >&2; return 2 ;; esac
+      [ "$dur" -le 86400 ] || dur=86400
+      mkdir -p "$PERF_DIR" && echo $(( now + dur )) > "$PERF_DIR/brake-paused-until" || return 1 ;;
+    on|resume) rm -f "$PERF_DIR/brake-paused-until" ;;
+    *) echo "Usage: deploys perf brake [status|pause [30m|2h]|on] [--json]" >&2; return 2 ;;
+  esac
+  until="$(perf_brake_until)"
+  [ "$until" -gt "$now" ] || { until=0; rm -f "$PERF_DIR/brake-paused-until"; }
+  if [ "${json:-0}" = 1 ]; then
+    jq -nc --argjson u "$until" --argjson n "$now" '{paused: ($u > 0), until: (if $u > 0 then $u else null end), minutesLeft: (if $u > 0 then ((($u - $n) + 59) / 60 | floor) else 0 end)}'
+  elif [ "$until" -gt 0 ]; then
+    echo "perf brake: paused, heavy commands start without waiting. Back on in $(( (until - now + 59) / 60 )) min (deploys perf brake on: now)."
+  else
+    echo "perf brake: on, heavy commands wait while the Mac is overloaded."
+  fi
 }
 
 perf_gate_main() {  # perf gate [options] -- <command…>: wait, then run it with its exit code
@@ -314,6 +345,7 @@ perf_main() {
     status) perf_status_main ;;
     wait) perf_wait_main ${rest[@]+"${rest[@]}"} ;;
     gate) perf_gate_main ${rest[@]+"${rest[@]}"} ;;
+    brake) perf_brake_main ${rest[@]+"${rest[@]}"} ;;
     docker|consumers|stop|wake)
       declare -F perfdocker_main >/dev/null || { echo "perf $sub needs lib/perfdocker.sh next to perf.sh" >&2; return 1; }
       perfdocker_main "$sub" ${rest[@]+"${rest[@]}"} ;;
@@ -329,7 +361,7 @@ perf_main() {
     clean|reap|tick|resume|install|uninstall|hook)
       declare -F perfclean_main >/dev/null || { echo "perf $sub needs lib/perfclean.sh next to perf.sh" >&2; return 1; }
       perfclean_main "$sub" ${rest[@]+"${rest[@]}"} ;;
-    *) echo "Usage: deploys perf status|wait|gate|clean|reap|shed|finished|mcp|consumers|docker|stop|wake|resume|install|uninstall|hook [--json]" >&2; return 2 ;;
+    *) echo "Usage: deploys perf status|wait|gate|brake|clean|reap|shed|finished|mcp|consumers|docker|stop|wake|resume|install|uninstall|hook [--json]" >&2; return 2 ;;
   esac
 }
 
