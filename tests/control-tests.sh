@@ -22,7 +22,7 @@ hook() { printf '%s' "$1" | "$B"; }
 
 # Off by default: no option, no file.
 hook '{"session_id":"x1","hook_event_name":"SessionStart","cwd":"/w/off"}'
-expect "off by default writes nothing" "$(ls "$DEPLOYS_CONFIG" | grep -c control)" "0"
+expect "off by default writes nothing" "$([ -e "$DEPLOYS_CONFIG/control" ] && echo yes || echo no)" "no"
 export DEPLOYS_SESSION_CONTROL=1
 
 # Like Claude Code: hooks run through sh -c (whose arguments name the plugin folder), Bash calls are a shell with a
