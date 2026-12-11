@@ -55,6 +55,7 @@ No key is ever printed.
   deploys notes <project> [\-\-json]          the same as release notes (Markdown; \-\-json: author as a field)
   deploys open <project> [\-\-dashboard] [\-\-print]   the site, or its page at the platform (\-\-print: only the address)
   deploys ignore <p> [\-\-undo] | \-\-list      leave a project out of changed and deploy\-changed
+  deploys snooze <p> <2d|6h|30m> | \-\-undo   the same for a while; it comes back by itself (\-\-list)
   deploys certs [\-\-days 14] [\-\-json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
   deploys domains [\-\-warn 30] [\-\-json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside \-\-warn
   deploys forecast [\-\-warn 80] [\-\-json]     the month's build cost so far and where it ends (estimate), against `budget`; exit 1 when over
@@ -92,9 +93,21 @@ No key is ever printed.
   deploys disk [\-\-refresh] | disk free [\-\-yes] | disk schedule on|off|status   where the disk space goes; free caches that come back (a report without \-\-yes)
   deploys repos status|sync [\-\-yes]|last|schedule on|off|stranded|rescue <dir>|rescue \-\-auto|clean [\-\-yes]   checkouts on top of origin/main; rescue left\-behind work (docs/REPOS.md)
   deploys quiet\-days [\-\-days 30] [\-\-project <p>]   days (UTC) without a deploy and without a failure
+  deploys journal\-check [\-\-limit 50]        the journal line by line: broken, future, unknown result, out of order, doubles
+  deploys ack <p> "why"                     acknowledge a failure; failing and handover show it as known
+  deploys failing [\-\-unacked]               the projects that fail now, from the journal, offline (exit 1 when one does)
+  deploys pairs [\-\-days 90] [\-\-within 10m]   projects often deployed together, as candidates for deploys group
+  deploys bursts [\-\-days 90] [\-\-factor 3]    days with far more deploys than usual (a deploy storm)
+  deploys by\-platform [\-\-days 30]           the journal per platform: deploys, failures, failure rate, median build
+  deploys after\-hours [\-\-hours 08\-18] [\-\-tz <z>]   deploys outside working hours and at weekends; failure rate inside/outside
   deploys heatmap [\-\-weeks 12] [\-\-project <p>]   the last weeks as a calendar, one block per day (! = a failure)
   deploys trend [<p>] [\-\-days 30]           deploys a day as a sparkline per project, failure days marked below
   deploys handover [\-\-hours 24]             for the next person on duty: still failing, notes, counts, when the window closes
+  deploys flaky [\-\-days 30] [\-\-within 30m] [\-\-min 2]   projects whose builds fail and pass again within minutes
+  deploys besttime [\-\-days 90] [\-\-min 5] [\-\-next]   when deploys went best and worst; the next good slot the window leaves open
+  deploys slo [\-\-days 30|\-\-by\-month] [\-\-goal 95] | set <percent> | off   a goal for how many deploys work; exit 1 below it
+  deploys overdue [\-\-days 180] [\-\-factor 3]   projects that usually deploy steadily and now have not for long (exit 1)
+  deploys buildtimes [\-\-days 30] [\-\-project <p>]   build time per project: median, p90, longest
   deploys when [\-\-days 90] [\-\-by weekday|hour]   on which weekday or hour deploys fail more often (UTC)
   deploys health [\-\-days 30] [\-\-project <p>] [\-\-no\-ci]   0\-100 per project from failures, recovery, age of the last deploy, CI
   deploys local\-sessions [\-\-json] | stop <pid> \-\-yes | set <key> <n>   Claude Code sessions on this Mac; tasks started together, twins (docs/LOCAL\-SESSIONS.md)
