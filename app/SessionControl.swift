@@ -106,6 +106,13 @@ enum SessionControlText {
     static func shown(_ live: [ControlSession], onlyStuck: Bool) -> [ControlSession] { onlyStuck ? live.filter(\.stuck) : live }
     static func onlyStuckTitle(_ n: Int) -> String { L("Only stuck (\(n))", "Nur hängende (\(n))") }
 
+    /// "Could not read the sessions: … · as of 3 min ago (10:02)"
+    static func failedNote(_ error: String, loadedAt: Date?, now: Date) -> String {
+        let head = L("Could not read the sessions: ", "Sitzungen nicht lesbar: ") + error
+        guard let at = loadedAt else { return head }
+        return head + " · " + StaleList.asOf(at, now: now)
+    }
+
     static func summary(_ all: [ControlSession]) -> String {
         let l = live(all), stuck = l.filter(\.stuck).count
         if stuck > 0 { return L("Claude Code: \(l.count) live, \(stuck) stuck", "Claude Code: \(l.count) aktiv, \(stuck) hängen") }
@@ -135,10 +142,14 @@ final class SessionControlStore: ObservableObject {
     /// False until the first answer; an error leaves the list empty and says so.
     @Published private(set) var loaded = false
     @Published private(set) var failed: String?
+    /// When the list on screen was read.
+    @Published private(set) var loadedAt: Date?
     @Published private(set) var message: String?
     private var task: Task<Void, Never>?
 
-    var live: [ControlSession] { SessionControlText.live(sessions) }
+    /// Live sessions from the last answer that worked; none while reading fails (the window shows them grey).
+    var live: [ControlSession] { failed == nil ? SessionControlText.live(sessions) : [] }
+    var lastLive: [ControlSession] { SessionControlText.live(sessions) }
     var stuckCount: Int { live.filter(\.stuck).count }
 
     /// One `deploys control list --json` every 20 seconds while the Claude Code line is switched on.
@@ -157,10 +168,10 @@ final class SessionControlStore: ObservableObject {
         do {
             let s = try await Tool.json(["control", "list", "--json"], as: [ControlSession].self, timeout: 30)
             if s != sessions { sessions = s }
-            failed = nil; loaded = true
+            failed = nil; loaded = true; loadedAt = Date()
             tell(s)
         } catch {
-            if !sessions.isEmpty { sessions = [] }
+            // The last list stays, grey, with its age (IDEEN-18 6); it is no longer counted or announced.
             failed = LogTools.maskSecrets(error.localizedDescription); loaded = true
         }
     }
@@ -237,7 +248,16 @@ struct SessionControlView: View {
                 }
             }
             if let e = store.failed {
-                Text(e).foregroundStyle(.secondary)
+                HStack(alignment: .top) {
+                    Text(SessionControlText.failedNote(e, loadedAt: store.loadedAt, now: Date())).foregroundStyle(.secondary)
+                    Spacer()
+                    Button(L("Reload", "Neu laden")) { Task { await store.refresh() } }
+                }
+                if !store.lastLive.isEmpty {
+                    ScrollView { VStack(spacing: 8) { ForEach(store.lastLive) { row($0) } }.disabled(true) }
+                        .saturation(0)
+                        .help(L("The last list that could be read; the actions wait for a fresh one", "Die letzte Liste, die lesbar war; die Aktionen warten auf eine frische"))
+                }
             } else if store.loaded && store.live.isEmpty {
                 Text(L("No session reports in. Turn on the option session_control in the Claude Code plugin deploy-center; then every session shows up here.",
                        "Keine Sitzung meldet sich. Schalte im Claude-Code-Plugin deploy-center die Option session_control ein; dann erscheint hier jede Sitzung."))

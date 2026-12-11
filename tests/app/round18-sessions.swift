@@ -56,4 +56,13 @@ func controlSession(_ id: String = "aaaa1111", state: String = "waiting", lastTo
         expect("18-5 off shows all", SessionControlText.shown(all, onlyStuck: false).count, 2)
         expect("18-5 title counts", SessionControlText.onlyStuckTitle(1), L("Only stuck (1)", "Nur hängende (1)"))
     }
+
+    // 6: a failed read keeps the last list, with its age.
+    do {
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        expect("18-6 note without an earlier list", SessionControlText.failedNote("timeout", loadedAt: nil, now: t0),
+               L("Could not read the sessions: timeout", "Sitzungen nicht lesbar: timeout"))
+        expect("18-6 note names the age", SessionControlText.failedNote("timeout", loadedAt: t0, now: t0.addingTimeInterval(180))
+               .contains(StaleList.age(t0, now: t0.addingTimeInterval(180))), true)
+    }
 }
