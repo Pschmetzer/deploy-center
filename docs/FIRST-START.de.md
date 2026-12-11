@@ -6,6 +6,10 @@ Was beim ersten Öffnen von Deploy Center zu sehen ist und was jeder Schritt tut
 
 Der Rundgang hat drei Schritte: **Überspringen** schließt ihn, **Zurück** und **Weiter** wechseln den Schritt, und du zeigst ihn mit **Erststart-Anleitung wieder zeigen** in Einstellungen → Hilfe erneut an.
 
+## Ohne Konto: Beispielprojekte
+
+**Hilfe → Mit Beispielprojekten ausprobieren …** (auch ein Link auf dem Einrichtungsbildschirm) öffnet ein Fenster mit erfundenen Projekten neben einer kurzen Anleitung in vier Schritten: einen Host verbinden, deine Projekte finden, was Auto-Deploy aus ändert und was „wartet“ heißt. Du kannst Beispielprojekte anhaken und **Angehakte deployen (simuliert)** drücken: sie bauen kurz und gehen live, nur in diesem Fenster. Nichts wird aus einem Konto gelesen und nichts deployt.
+
 ## 1. Nur ansehen
 
 Die App liest deine Projekte von Vercel, Render und GitHub und zeigt, wie viele noch bei jedem Push bauen. Sie ändert nichts. Fehlt etwas Nötiges, steht das dort, statt „verbunden“.
