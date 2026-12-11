@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Main window: ⌥⌘P pins or unpins the highlighted row; a short message says which.
 - Claude Code sessions window: a button shows the session's transcript file in the Finder, when it exists (it is not read)
 
 - Claude Code sessions window: under the list, the CPU and memory of all sessions added up ("All sessions: CPU 320 % · 6.2 GB")
