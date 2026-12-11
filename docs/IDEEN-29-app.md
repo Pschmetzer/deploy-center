@@ -17,5 +17,5 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 
 ## Hauptfenster
 
-9. ⌥⌘X schaltet „Kritisch“ der hervorgehobenen Zeile um (wie im Menü der Zeile), mit einer kurzen Meldung. Status: offen.
+9. ⌥⌘X schaltet „Kritisch“ der hervorgehobenen Zeile um (wie im Menü der Zeile), mit einer kurzen Meldung. Status: PR (`ListKeys.criticalToast`; deployt nichts, ändert nur die Rückfrage).
 10. ⌥⌘D öffnet das Dashboard der hervorgehobenen Zeile beim Host (wie im Menü der Zeile). Status: offen.

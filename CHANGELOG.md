@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Main list: ⌥⌘X turns "Critical" on or off for the highlighted row.
 - Claude Code sessions window: "Unpin all …" unpins every pinned session after a question.
 - `deploys changed` and `status` start fewer processes per repo: the parallel GitHub readers name their files and keys without a subshell (forks for 200 projects: 6170 → 4820)
 - Claude Code sessions window: with a search, "3 of 8" next to the field says how many sessions it finds.
