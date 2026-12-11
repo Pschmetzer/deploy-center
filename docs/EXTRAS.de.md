@@ -138,7 +138,8 @@ deploys failing --json || echo "etwas scheitert"
 ```
 
 Kein Netz und kein Schlüssel: gelesen wird nur das Journal, die Antwort kommt in Millisekunden (Cron, Shell-Prompt).
-`deploys status` fragt dagegen die Plattformen.
+`deploys status` fragt dagegen die Plattformen. Jedes Projekt nennt seinen Besitzer ([`deploys owners`](CLI.de.md)), und am
+Ende steht, wer heute Bereitschaft hat (`deploys oncall`), wo das eingetragen ist.
 
 ## ack: jemand kümmert sich
 
@@ -175,6 +176,16 @@ auf und lässt keinen durch (dafür gibt es [Regeln und das Deploy-Fenster](SAFE
 `checklists.json` und sind im Beobachter-Modus verboten; ein Punkt, der wie ein Geheimnis aussieht, wird abgelehnt. `deploys lint`
 nennt Datei, Regel und Problem (`rule 2: "from" must be HH:MM`) und endet mit 1; `deploys doctor` prüft Werkzeuge und Zugänge,
 `lint` deine Dateien.
+## whatsnew: was ein Update gebracht hat
+
+```bash
+deploys whatsnew                       # der Abschnitt des Changelogs zur installierten Version
+deploys whatsnew --since 0.15.0        # jeder Abschnitt nach 0.15.0 bis zu dieser Version, der neueste zuerst
+deploys whatsnew 0.14.0 --json
+```
+
+Liest die CHANGELOG.md neben `deploys` (ein Checkout oder ein Release-Paket, das sie enthält), sonst die des Tags dieser Version
+auf GitHub. `self-update --check` sagt, ob es eine neuere Version gibt; dies sagt, was in einer steckt. Es ändert nichts.
 ## changelog: Release-Notizen nach Art
 
 ```bash

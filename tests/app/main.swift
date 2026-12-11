@@ -44,7 +44,9 @@ MainActor.assumeIsolated {
     suite_round21_title()
     suite_round21_interval()
     suite_round21_command()
+    suite_round21_recent()
     suite_round21_main()
+    suite_round21_untick()
     suite_round20_sessions()
     suite_round20_unsend()
     suite_round20_handed()
@@ -52,6 +54,9 @@ MainActor.assumeIsolated {
     suite_round20_usage()
     suite_round20_reasons()
     suite_round20_limits()
+    suite_round20_menu()
+    suite_round20_main()
+    suite_round20_escape()
     suite_round19_sessions()
     suite_round19_search()
     suite_round19_sort()
@@ -75,6 +80,7 @@ MainActor.assumeIsolated {
     suite_mac_intents()
     suite_focus_filter()
     suite_list_keys()
+    suite_log_intent()
     insightsAppTests(expect); insightsAppTests2(expect)
 }
 

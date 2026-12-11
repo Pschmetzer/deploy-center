@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- MCP: `deploys_rollback_preview` takes the target from `deploys rollback <p> --dry-run --json` where the host can name it (the deploy its rollback would really pick); `targetFrom` and `exact` say so, an older CLI keeps the guess from the history
+- Claude Code sessions window: the message sheet shows the last three texts already handed to that session
+- `deploys preview <project>` and `deploys deploy <project> --dry-run` list the points of your `deploys checklist` for that project (a reminder; nothing waits for them); `--json` has them as `checklist`
+- Main window: ⇧⌘A unticks all projects ("Clear the selection" in the menu); listed in ⌘/
+
+- `deploys limit '*' 20/d` caps the production starts of all projects together; a start is refused when its own limit or this one is used up (with `--force "why"` as before)
+- `deploys schedule skip 2026-12-24 2026-12-31` leaves fixed days (holidays) out of the daily deploy, not only the next runs; `--undo` takes a day back, `schedule status` and `agenda` show them
+- Security: a Netlify build hook URL (anyone with it can start a build) no longer shows in the process list: `deploys netlify deploy` hands it to curl on stdin, and the stored hooks reach `jq` from a file instead of an argument. A Cloudflare token from the environment with a quote or line break is refused like the other keys, and a deploy hook's curl errors go to a private temp file
+- `deploys oncall swap <date> <name>` puts someone else on call for one day without rewriting the rota (`--undo` takes it back); `oncall`, `oncall list`, the digest and `failing` name the swap on its day
+- `deploys settings backup`: several backups in one second no longer reuse the number of one already removed, so the newest backup is never taken for an older one and removed by `--keep`
+- Shortcuts on the Mac: "Show the build log" opens the newest build log of a project in the app (or says why there is none); it starts nothing
+- `deploys failing` names the owner of each failing project (`deploys owners`) and who is on call today (`deploys oncall`); `--json` has `owner` and `onCall`
+
+- `deploys handover` names the projects held back now: locked (`deploys lock`), snoozed (`deploys snooze`, with its end) and closed by their own `deploys limit`; `--json` has them as `held`
+
+- Main window: Esc in the list clears the search and "Changed only" when one of them is set; listed in ⌘/
+
+- Main window: "Copy the list as Markdown" in the More menu copies the rows shown with name, platform and key figure (masked in demo mode)
+- Claude Code sessions: a stuck session is announced once per reason again; the growing minutes in the reason ("runs for 25 min") made the same hang a new notification every minute
+- `deploys whatsnew [<version>] [--since <version>]` shows the changelog section of the installed version (or every one since an older version) in the terminal; release packages now hold CHANGELOG.md, so it reads it without asking GitHub
+
+- Menu: when exactly one Claude Code session hangs, the menu line names its folder ("Claude Code: 3 live, shop hangs")
+
 - Claude Code sessions window: a timer button shows the stuck limits by command word ("xcodebuild · 45 min") and how to change them; read only
 
 - Claude Code sessions window: the reasons why a session counts as stuck are shown in German too (in the row, the notification and the copied report)

@@ -137,7 +137,9 @@ struct WindowCommands: Commands {
             Divider()
             // ⌘A and ⌘R stay with the window (⌘A selects text in the search field); here without a key.
             Button(L("Select all changed", "Alle mit Änderungen anhaken")) { actions?.selectChanged?() }.disabled(actions?.selectChanged == nil)
-            Button(L("Clear the selection", "Auswahl leeren")) { actions?.clearSelection?() }.disabled(actions?.clearSelection == nil)
+            // ⇧⌘A: every tick off (IDEEN-21 10); only unticks, nothing starts.
+            Button(L("Clear the selection", "Auswahl leeren")) { actions?.clearSelection?() }
+                .keyboardShortcut("a", modifiers: [.command, .shift]).disabled(actions?.clearSelection == nil)
             Divider()
             Button(L("Reload", "Neu laden")) { actions?.reload?() }.disabled(actions?.reload == nil)
             Button(L("Read the summary aloud", "Zusammenfassung vorlesen")) { actions?.speak?() }
@@ -1504,6 +1506,11 @@ struct ContentView: View {
             .listStyle(.inset)
             .onKeyPress(.space) { keyTick() }
             .onKeyPress(.return) { keyOpen() }
+            .onKeyPress(.escape) {
+                guard EscapeClear.applies(search: search, onlyChanged: onlyChanged) else { return .ignored }
+                search = ""; onlyChanged = false
+                return .handled
+            }
             .onKeyPress(keys: [.downArrow, .upArrow]) { press in
                 guard press.modifiers.contains(.option), press.modifiers.isDisjoint(with: [.command, .control]) else { return .ignored }
                 return keyJump(forward: press.key == .downArrow, waiting: press.modifiers.contains(.shift), proxy)
@@ -1928,6 +1935,12 @@ struct ContentView: View {
                 store.show(Store.Toast(text: L(plural(waitingRows.count, "project", "projects") + " copied", plural(waitingRows.count, "Projekt", "Projekte") + " kopiert"), ok: true))
             }
             .disabled(waitingRows.isEmpty)
+            // The rows shown, as Markdown (IDEEN-20 9).
+            Button(L("Copy the list as Markdown", "Liste als Markdown kopieren")) {
+                Pasteboard.copy(ListMarkdown.text(visible))
+                store.show(Store.Toast(text: L(plural(visible.count, "row", "rows") + " copied", plural(visible.count, "Zeile", "Zeilen") + " kopiert"), ok: true))
+            }
+            .disabled(visible.isEmpty)
             Divider()
             Button(L("Deploy history …", "Deploy-Verlauf …")) { showJournal = true }
             Button(L("Latest messages …", "Letzte Meldungen …")) { showMessages = true }
