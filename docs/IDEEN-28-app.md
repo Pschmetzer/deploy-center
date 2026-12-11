@@ -11,7 +11,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 3. Die Prozess-ID steht im Tooltip der Laufzeit (für die Aktivitätsanzeige). Status: PR (`SessionControlText.pidHelp`).
 4. Ordner im Terminal öffnen: Rechtsklick auf den Ordner-Knopf. Startet nichts in der Sitzung. Status: PR (`SessionControlText.terminalApp`; ein neues Terminal-Fenster im Ordner, nur wo der Ordner-Knopf steht).
 5. Fortschritt bis „hängt“: ein schmaler Balken unter dem laufenden Befehl, wie weit er bis zur Grenze ist. Status: PR (`SessionControlText.limitFraction`; orange ab drei Vierteln wie die Zeile darüber).
-6. Suchwörter `is:stuck`, `is:waiting`, `is:working` in der Suche des Sitzungsfensters. Status: offen.
+6. Suchwörter `is:stuck`, `is:waiting`, `is:working` in der Suche des Sitzungsfensters. Status: PR (`SessionControlText.isToken`; mit anderen Wörtern kombinierbar).
 7. „Gerade beendet“ nennt, wie lange die Sitzung lief. Status: offen.
 8. „Hängende kopieren“: die Zeilen aller hängenden Sitzungen als Text (maskiert) für einen Chat. Status: offen.
 
