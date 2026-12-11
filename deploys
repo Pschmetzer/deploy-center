@@ -99,6 +99,7 @@
 #   deploys heatmap [--weeks 12] [--project <p>]   the last weeks as a calendar, one block per day (! = a failure)
 #   deploys trend [<p>] [--days 30]           deploys a day as a sparkline per project, failure days marked below
 #   deploys handover [--hours 24] [--no-budget]   for the next person on duty: still failing, notes, counts, when the window closes, a budget near its end
+#   deploys report [--week|--month] [--json|--csv]   the week or the month: deploys, failures, build minutes, savings (journal)
 #   deploys flaky [--days 30] [--within 30m] [--min 2]   projects whose builds fail and pass again within minutes
 #   deploys besttime [--days 90] [--min 5] [--next]   when deploys went best and worst; the next good slot the window leaves open
 #   deploys slo [--days 30|--by-month] [--goal 95] | set <percent> | off   a goal for how many deploys work; exit 1 below it
@@ -527,7 +528,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh"; fi
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in names risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscheck schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe; do
+for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscheck schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskcompress diskarchive; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -867,16 +868,29 @@ head_why() {  # head_why <stderr file> <host name>
 head_of() {
   local repo="$1" ref="$2" out="$3" f ans
   f="$out/$(cache_name "$repo@$ref").json"
-  if ans="$(gh api "repos/$repo/commits/$ref" 2>"$f.err")"; then
-    echo "$ans" | jq -c --arg k "$repo@$ref" '{key:$k, value:{at:(.commit.committer.date|fromdateiso8601), msg:(.commit.message|split("\n")[0]), sha:.sha}}' \
-      > "$f" 2>/dev/null || rm -f "$f"
+  if ans="$(gh_etag "repos/$repo/commits/$ref" 2>"$f.err")"; then
+    # The answer as it came, wrapped with its key: no jq per repo. git_merge turns them all into records with one jq.
+    [ -z "$ans" ] || printf '{"k":"%s","a":%s}\n' "$(json_esc "$repo@$ref")" "$ans" > "$f"
   else
     # A record of why, so `changed` names the reason instead of guessing "is gh logged in?".
     jq -nc --arg k "$repo@$ref" --arg e "$(head_why "$f.err" GitHub)" '{key:$k, value:{error:$e}}' > "$f" 2>/dev/null || true
   fi
-  rm -f "$f.err"
 }
-par_fn head_of head_why
+declare -F gh_etag >/dev/null || gh_etag() { gh api "$1"; }   # without lib/ghcache.sh: no ETag, every read counts
+par_fn head_of head_why gh_etag
+# A key for the wrappers above: a repo or a branch may hold a quote (git allows one in a branch name).
+json_esc() { case "$1" in *[\"\\[:cntrl:]]*) printf '%s' "$1" | jq -Rj '@json | .[1:-1]' ;; *) printf '%s' "$1" ;; esac; }; par_fn json_esc
+# What each wrapper ({"k", "a": the raw answer}) becomes; a record already made (an error, GitLab) stays.
+# shellcheck disable=SC2016  # jq, not bash
+HEAD_JQ='{key:.k, value:{at:(.a.commit.committer.date|fromdateiso8601), msg:(.a.commit.message|split("\n")[0]), sha:.a.sha}}'
+# shellcheck disable=SC2016
+OPENS_JQ='{key:.k, value:{all:(.a|length), partial:((.a|length) >= 100), drafts:(.a|map(select(.draft))|length), bots:(.a|map(select(.user.type=="Bot"))|length)}}'
+git_merge() {  # git_merge <dir> <jq for a wrapper>: {key: value} from every *.json in the folder, with one jq
+  local f r e="if has(\"a\") then (try ($2) catch empty) else . end"
+  if r="$(jq -n "[inputs | $e] | from_entries" "$1"/*.json 2>/dev/null)"; then printf '%s\n' "$r"; return 0; fi
+  # None there, or a broken answer stopped the batch: one by one, so the rest still counts.
+  for f in "$1"/*.json; do [ ! -f "$f" ] || jq -c "$e" "$f" 2>/dev/null; done | jq -s 'from_entries'
+}
 
 # What is merged but not live: commits from the live commit to the branch, and the pull
 # requests among them (squash "(#12)" or "Merge pull request #12"). ahead_by is exact;
@@ -923,10 +937,9 @@ par_fn pending_of
 # Drafts and bots (Dependabot, Renovate) counted apart, since they rarely mean "ship soon".
 open_prs_of() {
   local repo="$1" out="$2"
-  # The repo goes to jq as --arg, never into the filter text.
-  gh api --cache 5m "repos/$repo/pulls?state=open&per_page=100" 2>/dev/null \
-    | jq -c --arg k "$repo" '{key:$k, value:{all:length, partial:(length >= 100), drafts:(map(select(.draft)) | length), bots:(map(select(.user.type=="Bot")) | length)}}' \
-    > "$out/$(cache_name "$repo").json" 2>/dev/null || true
+  # The answer wrapped with its key (escaped, never in a filter text); git_merge counts them all with one jq.
+  local ans; ans="$(gh api --cache 5m "repos/$repo/pulls?state=open&per_page=100" 2>/dev/null)" || return 0
+  [ -z "$ans" ] || printf '{"k":"%s","a":%s}\n' "$(json_esc "$repo")" "$ans" > "$out/$(cache_name "$repo").json" 2>/dev/null || true
 }
 par_fn open_prs_of
 
@@ -1007,9 +1020,11 @@ with_heads() {
   local left budget reset plim; budget="$(github_budget)"
   left="$(echo "$budget" | jq -r '.remaining // 5000' 2>/dev/null || echo 5000)"
   plim="$(parallel_limit 8)"; [ "${left:-5000}" -ge 1000 ] || [ "$plim" -le 3 ] || plim=3
+  # The heads with the ETag of the last answer (lib/ghcache.sh): an unchanged branch costs no budget.
+  local etag="$CONFIG_DIR/etag"; mkdir -p "$etag" 2>/dev/null && find "$etag" -type f -mtime +7 -delete 2>/dev/null || etag=""
   echo "$list" | jq -r '.[] | select(.repo and .ref) | "\(.repo) \(.ref)"' | sort -u \
-    | tr ' \n' '\000\000' | xargs_par -0 -r -P "$plim" -n 2 bash -c 'githost_head_of "$1" "$2" "$0"' "$tmp/h"
-  heads="$(cat_all "$tmp/h"/*.json | jq -s 'from_entries')"
+    | tr ' \n' '\000\000' | DEPLOYS_ETAG_DIR="$etag" xargs_par -0 -r -P "$plim" -n 2 bash -c 'githost_head_of "$1" "$2" "$0"' "$tmp/h"
+  heads="$(git_merge "$tmp/h" "$HEAD_JQ")"
   # An empty answer becomes {} on its own line: bash 3.2 keeps the backslash of an escaped {} default (invalid JSON).
   [ -n "$heads" ] || heads='{}'
   # Through files (--slurpfile), not --argjson: a list of hundreds of projects is more than one argument may hold.
@@ -1029,7 +1044,7 @@ with_heads() {
     | sort -u | tr ' \n' '\000\000' | xargs_par -0 -r -P "$plim" -n 3 bash -c 'githost_pending_of "$1" "$2" "$3" "$0"' "$tmp/p"
   echo "$list" | jq -r '.[] | .repo // empty' | sort -u | tr '\n' '\000' | xargs_par -0 -r -P "$plim" -n 1 bash -c 'githost_open_prs_of "$1" "$0"' "$tmp/o"
   pend="$(cat_all "$tmp/p"/*.json | jq -s 'from_entries')"
-  opens="$(cat_all "$tmp/o"/*.json | jq -s 'from_entries')"
+  opens="$(git_merge "$tmp/o" "$OPENS_JQ")"
   [ -n "$pend" ] || pend='{}'; [ -n "$opens" ] || opens='{}'
   printf '%s' "$pend" > "$tmp/pend.json"; printf '%s' "$opens" > "$tmp/opens.json"
   echo "$list" | jq --slurpfile p "$tmp/pend.json" --slurpfile o "$tmp/opens.json" 'map(
@@ -4273,7 +4288,7 @@ case "${1:-} ${2:-}" in
               # A host that cannot deploy a given commit builds the newest one of the branch: read the head
               # again, and if a push came in after the checks, wait for the next run instead of shipping it unchecked.
               if [ -n "$ref" ] && ! meta_flag "$plat" sha; then
-                hd="$(mktemp -d)"; githost_head_of "$repo" "$ref" "$hd" 2>/dev/null; now="$(cat "$hd"/*.json 2>/dev/null | jq -r '.value.sha // empty' 2>/dev/null)"; rm -rf "$hd"
+                hd="$(mktemp -d)"; githost_head_of "$repo" "$ref" "$hd" 2>/dev/null; now="$(git_merge "$hd" "$HEAD_JQ" | jq -r '.[].sha // empty' 2>/dev/null)"; rm -rf "$hd"
                 if [ -n "$now" ] && [ "$now" != "$sha" ]; then
                   skip=$((skip+1)); say "$plat" "$name" skipped "a newer commit (${now:0:7}) came in after the checks on ${sha:0:7}, and $(meta_str "$plat" label) builds the newest one; the next run checks it"
                   continue

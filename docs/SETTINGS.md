@@ -6,7 +6,7 @@ The window Settings has the tabs General, Platforms, Projects, Deploy, Costs, Cl
 
 | Option | Example |
 | --- | --- |
-| Reload the lists every | Set 15 minutes on a slow connection, so the app asks Vercel, Render and GitHub less often. |
+| Reload the lists every | Set 15 minutes on a slow connection, so the app asks Vercel, Render and GitHub less often. The app stretches it on its own: twice as long in Low Power Mode, on battery while the app is in the background, while the Mac is overloaded (the load brake is red) and while GitHub's hourly budget is nearly used up, at most four times the setting. Bringing the window to the front reloads lists older than two minutes at once. |
 | Show in the menu bar / No Dock icon | Turn both on to keep Deploy Center as a small menu bar item and nothing in the Dock. |
 | Open at login | On when you deploy every morning. A build without a Developer ID signature cannot be a login item. |
 | Demo mode | On before a screen share: `my-shop` shows as a stand-in name. Shortcut ⇧⌘D. |

@@ -86,6 +86,8 @@ enum DiskText {
         case "sim-runtimes": return L("Older simulator runtimes", "Ältere Simulator-Runtimes")
         case "docker-volumes": return L("Unused Docker volumes", "Ungenutzte Docker-Volumes")
         case "dedupe": return L("Identical files in node_modules and worktrees", "Gleiche Dateien in node_modules und Worktrees")
+        case "compress": return L("Projects untouched for 30 days (compress)", "Seit 30 Tagen unberührte Projekte (komprimieren)")
+        case "archive-projects": return L("Projects untouched for 60 days, all pushed (archive)", "Seit 60 Tagen unberührte, ganz gepushte Projekte (archivieren)")
         case "worktrees-idle": return L("Unused project folders (worktrees)", "Ungenutzte Projektordner (Worktrees)")
         case "deps": return L("node_modules of idle projects", "node_modules ruhender Projekte")
         case "transcripts": return L("Old Claude Code transcripts", "Alte Claude-Code-Verläufe")
@@ -94,15 +96,19 @@ enum DiskText {
     }
 
     /// Categories with their own delete button (`deploys disk clear <id>`).
-    static let clearable: Set<String> = ["docker", "caches", "pip", "bun", "trash", "worktrees-merged", "worktrees-idle", "git-repack", "sim-runtimes", "docker-volumes", "dedupe"]
+    static let clearable: Set<String> = ["docker", "caches", "pip", "bun", "trash", "worktrees-merged", "worktrees-idle", "git-repack", "sim-runtimes", "docker-volumes", "dedupe", "compress", "archive-projects"]
     /// Clear ids that change no file a program sees (they share or compress blocks): their button does not say "Delete".
-    static let keepsFiles: Set<String> = ["dedupe"]
+    static let keepsFiles: Set<String> = ["dedupe", "compress"]
     static func clearButton(_ id: String) -> String {
         if id == "docker" { return L("Delete all unused …", "Alles Ungenutzte …") }
+        if id == "compress" { return L("Compress …", "Komprimieren …") }
+        if id == "archive-projects" { return L("Archive …", "Archivieren …") }
         return keepsFiles.contains(id) ? L("Share copies …", "Kopien teilen …") : L("Delete …", "Löschen …")
     }
     static func clearTitle(_ id: String) -> String {
-        keepsFiles.contains(id) ? L("\(name(id)): share the copies?", "\(name(id)): Kopien teilen?") : L("Delete \(name(id))?", "\(name(id)) löschen?")
+        if id == "compress" { return L("Compress projects untouched for 30 days?", "Seit 30 Tagen unberührte Projekte komprimieren?") }
+        if id == "archive-projects" { return L("Archive projects untouched for 60 days?", "Seit 60 Tagen unberührte Projekte archivieren?") }
+        return keepsFiles.contains(id) ? L("\(name(id)): share the copies?", "\(name(id)): Kopien teilen?") : L("Delete \(name(id))?", "\(name(id)) löschen?")
     }
     static func clearConfirm(_ id: String, _ kb: Int) -> String {
         keepsFiles.contains(id) ? L("Save about \(gb(kb))", "Etwa \(gb(kb)) sparen") : L("Delete about \(gb(kb))", "Etwa \(gb(kb)) löschen")
@@ -118,6 +124,8 @@ enum DiskText {
         case "git-repack": return L("Repositories whose packs hold the same objects many times are packed again, each object once (git repack -a -d). History, branches and your code stay; it can take several minutes. Copies that APFS shares count fully in the size, so the real gain can be smaller.", "Repos, deren Packs dieselben Objekte mehrfach enthalten, werden neu gepackt, jedes Objekt nur einmal (git repack -a -d). Historie, Branches und dein Code bleiben; das kann einige Minuten dauern. Kopien, die sich APFS teilt, zählen voll mit, der echte Gewinn kann kleiner sein.")
         case "docker-volumes": return L("Docker volumes that no container uses (docker volume prune -f), WITH THE DATA IN THEM: a database or uploads of a project whose containers were removed are gone for good. This cannot be undone. Volumes of existing containers, also stopped ones, stay. Recent Docker versions remove only anonymous volumes; named ones stay.", "Docker-Volumes, die kein Container nutzt (docker volume prune -f), MIT DEN DATEN DARIN: eine Datenbank oder Uploads eines Projekts, dessen Container entfernt wurden, sind endgültig weg. Das lässt sich nicht rückgängig machen. Volumes vorhandener Container, auch gestoppter, bleiben. Neuere Docker-Versionen entfernen nur anonyme Volumes; benannte bleiben.")
         case "dedupe": return L("Files that are byte for byte the same in several node_modules folders and Claude worktrees become APFS clones of one copy. Every file stays where it is, with its content, mode and date; programs notice nothing. Only the disk blocks are shared, until a copy is changed. Files under 64 KB, hard links and files that share blocks already are left alone. Can take several minutes.", "Dateien, die in mehreren node_modules-Ordnern und Claude-Worktrees Byte für Byte gleich sind, werden APFS-Klone einer Kopie. Jede Datei bleibt, wo sie ist, mit Inhalt, Rechten und Datum; Programme merken nichts. Nur die Blöcke auf der Platte werden geteilt, bis eine Kopie geändert wird. Dateien unter 64 KB, Hardlinks und Dateien, die schon Blöcke teilen, bleiben, wie sie sind. Kann einige Minuten dauern.")
+        case "archive-projects": return L("Project folders under your project folders that nobody touched for 60 days are deleted, but only when every commit of every branch and tag is on the remote and there is no stash, no worktree and no uncommitted change; the remote is fetched and all of that checked again first. .env, local databases and other ignored files outside build output are copied to Deploy Center's backup folder, the remote address goes into archived.json. `deploys disk restore <name>` clones a project back and puts those files back. node_modules and build output come back with the next install or build.", "Projektordner in deinen Projektordnern, die 60 Tage niemand angefasst hat, werden gelöscht, aber nur, wenn jeder Commit jedes Branches und Tags auf dem Remote liegt und es keinen Stash, keinen Worktree und keine offene Änderung gibt; vorher wird der Remote geholt und alles noch einmal geprüft. .env, lokale Datenbanken und andere ignorierte Dateien außerhalb der Build-Ausgabe werden in den Sicherungsordner von Deploy Center kopiert, die Remote-Adresse kommt in archived.json. `deploys disk restore <name>` klont ein Projekt zurück und legt diese Dateien wieder hinein. node_modules und Build-Ausgabe kommen mit der nächsten Installation oder dem nächsten Build wieder.")
+        case "compress": return L("The files of projects under your project folders that nobody touched for 30 days get transparent APFS compression. They stay where they are and open as before; macOS unpacks them while reading. Left alone: git packs, media and archives that are compressed already, and files a program has open. The size shown is an estimate from a sample. Can take a long time.", "Die Dateien von Projekten in deinen Projektordnern, die 30 Tage niemand angefasst hat, werden transparent mit APFS komprimiert. Sie bleiben, wo sie sind, und öffnen sich wie vorher; macOS entpackt sie beim Lesen. Ausgelassen: Git-Packs, schon komprimierte Medien und Archive und Dateien, die ein Programm offen hat. Die angezeigte Größe ist aus einer Stichprobe geschätzt. Kann lange dauern.")
         case "sim-runtimes": return L("Simulator runtimes that are not the newest of their platform (iOS, watchOS …). The newest stays; Xcode downloads an older one again when a project needs it. Not while Xcode or xcodebuild runs.", "Simulator-Runtimes, die nicht die neueste ihrer Plattform sind (iOS, watchOS …). Die neueste bleibt; Xcode lädt eine ältere neu, wenn ein Projekt sie braucht. Nicht, solange Xcode oder xcodebuild läuft.")
         case "worktrees-merged": return L("Worktree folders next to your projects whose PR is merged on GitHub with exactly this commit, without changes and not in use. Only the folder goes; branches and commits stay.", "Worktree-Ordner neben deinen Projekten, deren PR auf GitHub mit genau diesem Stand gemergt ist, ohne Änderungen und nicht in Benutzung. Nur der Ordner geht; Branches und Commits bleiben.")
         default: return ""
@@ -132,6 +140,8 @@ enum DiskText {
         case "git-repack": return L("The same objects in many packs; compacting keeps all history", "Dieselben Objekte in vielen Packs; Verdichten behält die ganze Historie")
         case "sim-runtimes": return L("All but the newest per platform", "Alle bis auf die neueste je Plattform")
         case "dedupe": return L("Same bytes become APFS clones; every file stays usable", "Gleiche Bytes werden APFS-Klone; jede Datei bleibt nutzbar")
+        case "compress": return L("Transparent APFS compression; estimated, files stay usable", "Transparente APFS-Kompression; geschätzt, Dateien bleiben nutzbar")
+        case "archive-projects": return L("Everything pushed; .env backed up; deploys disk restore brings one back", "Alles gepusht; .env gesichert; deploys disk restore holt eins zurück")
         case "docker-volumes": return L("No container uses them; their data is lost for good", "Kein Container nutzt sie; ihre Daten sind endgültig weg")
         case "simulators": return L("Devices of removed runtimes and Xcode's test devices", "Geräte entfernter Runtimes und Test-Geräte von Xcode")
         case "worktrees-merged": return L("PR merged on GitHub, no changes, not in use; branches stay", "PR auf GitHub gemergt, keine Änderungen, nicht in Benutzung; Branches bleiben")
@@ -265,7 +275,7 @@ final class DiskModel: ObservableObject {
         guard !checkingMerged else { return }
         checkingMerged = true; begin("merged"); defer { checkingMerged = false; end("merged") }
         // Slow checks of their own: merged worktrees against GitHub, git packs against their objects.
-        for id in ["git-repack", "worktrees-merged", "worktrees-idle", "sim-runtimes", "docker-volumes", "dedupe"] {
+        for id in ["git-repack", "worktrees-merged", "worktrees-idle", "sim-runtimes", "docker-volumes", "dedupe", "compress", "archive-projects"] {
             if let p = try? JSONDecoder().decode(ClearPlan.self, from: try await Tool.run(["disk", "clear", id, "--json"], timeout: 900)) {
                 extras[id] = DiskReport.Category(id: id, kb: p.kb, action: "manual", timedOut: nil, stale: nil, freeableKB: nil, parts: nil)
             }

@@ -60,7 +60,7 @@ enum PRsNews {
     }
 }
 
-/// Polls `deploys prs --json` every 5 minutes while the app runs. The first answer after a start only fills the memory.
+/// Polls `deploys prs --json` every 5 minutes while the app runs (less often per PollPace). The first answer after a start only fills the memory.
 @MainActor final class PRsWatch: ObservableObject {
     static let shared = PRsWatch()
     @Published private(set) var report: PRsReport?
@@ -72,10 +72,19 @@ enum PRsNews {
     func start() {
         guard timer == nil else { return }
         Task { await refresh() }
-        timer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { _ in Task { @MainActor in await PRsWatch.shared.refresh() } }
+        // Every 5 minutes, less often on battery in the background or under load (PollPace).
+        timer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { _ in
+            Task { @MainActor in
+                let w = PRsWatch.shared
+                guard PollPace.due(last: w.lastPoll, every: 300, factor: PollPace.now) else { return }
+                await w.refresh()
+            }
+        }
     }
+    private var lastPoll: Date?
 
     func refresh() async {
+        lastPoll = Date()
         do {
             let r = try await Tool.json(["prs", "--json"], as: PRsReport.self, timeout: 60)
             report = r
