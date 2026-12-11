@@ -43,16 +43,20 @@ def check(path, problems):
 
 
 def check_intents(problems):
-    """Every title of a Shortcuts action (app/AppIntents.swift) has a German line in the app's Localizable.strings."""
-    src_path = os.path.join(ROOT, "app", "AppIntents.swift")
+    """Every title of a Shortcuts action (app/AppIntents.swift, app/MacIntents.swift) has a German line in the app's
+    Localizable.strings."""
+    paths = [os.path.join(ROOT, "app", f) for f in ("AppIntents.swift", "MacIntents.swift")]
     table = os.path.join(ROOT, "app", "Localizable", "de.lproj", "Localizable.strings")
-    if not os.path.exists(src_path):
+    src = "".join(open(p, encoding="utf-8").read() for p in paths if os.path.exists(p))
+    if not src:
         return
-    src = open(src_path, encoding="utf-8").read()
     keys = set(re.findall(r'^"((?:[^"\\]|\\.)*)"\s*=\s*"(?:[^"\\]|\\.)+"\s*;', open(table, encoding="utf-8").read(), re.M)) if os.path.exists(table) else set()
     wanted = re.findall(r'(?:LocalizedStringResource = |IntentDescription\(|@Parameter\(title: |shortTitle: |TypeDisplayRepresentation = )"([^"\\]+)"', src)
     wanted += [re.sub(r'\\\(\\\.\$(\w+)\)', r'${\1}', m) for m in re.findall(r'Summary\("((?:[^"\\]|\\.)*)"\)', src)]
-    for w in wanted:
+    # The cases of an AppEnum: .name: "Title" inside caseDisplayRepresentations.
+    for block in re.findall(r'caseDisplayRepresentations[^=]*= \[(.*?)\]', src, re.S):
+        wanted += re.findall(r'\.\w+: "([^"\\]+)"', block)
+    for w in dict.fromkeys(wanted):
         if w not in keys:
             problems.append(f"app/Localizable/de.lproj/Localizable.strings: no German line for the Shortcuts text \"{w}\"")
 

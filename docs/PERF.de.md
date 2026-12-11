@@ -29,6 +29,10 @@ Claude-Code-Hook (`integrations/claude-code/hooks/perf-gate.sh`) macht das autom
 Bleibt der Mac die ganze Wartezeit rot, startet der Befehl nicht, und Claude bekommt den Hinweis, später oder in einer
 Cloud-Sitzung weiterzumachen.
 
+`deploys perf brake pause 30m` hält die Lastbremse eine Weile an (ohne Zeit 1 Stunde, höchstens 24 Stunden): Schwere
+Befehle starten dann sofort. Danach ist sie von selbst wieder an; `deploys perf brake on` schaltet sie gleich wieder
+ein, `deploys perf brake` zeigt den Stand. Dasselbe geht in Kurzbefehle („Lastbremse anhalten“).
+
 ## Hängende und verwaiste Prozesse
 
 Alles, was Speicher kostet, gehört zu einer Klasse mit einer Regel: Prüfläufe (Lint, Typecheck, Tests, Builds),

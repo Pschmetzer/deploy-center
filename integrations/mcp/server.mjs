@@ -756,17 +756,26 @@ const tools = [
     description:
       "The Claude Code sessions on this Mac as they report themselves through the deploy-center plugin (option session_control; deploys control list --json): " +
       "per session id, folder (cwd), state (working, waiting = turn ended, ended, gone = process gone), lastAt, the Bash call that runs (bash.command, bashS seconds), " +
-      "`calls` (its running Bash shells: pid, ageS, procs, command), `pending` (a message waits), `waitingS` (how long a session that ended its turn has waited for the human), " +
+      "`calls` (its running Bash shells: pid, ageS, procs, command), `pending` (a message waits), `waitingS` (how long a session that ended its turn has waited for the human), `cpu` and `mb` (its processes), " +
       "and `stuck` with a `reason` (a Bash call over its `stuckAfterMin`, a per-command limit from deploys control limit, or no step for over stuckMin minutes, default 20). " +
       "A Bash call that runs long can also be an approval nobody gave: say so instead of guessing. Read-only. Empty when the option is off.",
     inputSchema: {
       type: "object",
-      properties: { stuckMin: { type: "integer", minimum: 0, maximum: 1440, description: "Minutes after which a session counts as stuck (default 20)." } },
+      properties: {
+        stuckMin: { type: "integer", minimum: 0, maximum: 1440, description: "Minutes after which a session counts as stuck (default 20)." },
+        stuckOnly: { type: "boolean", description: "Only the sessions that are stuck now (a working session with stuck: true)." },
+      },
       additionalProperties: false,
     },
     annotations: { title: "Session control: sessions on this Mac", ...READ, openWorldHint: false },
     json: true,
-    run: (a) => textOf(["control", "list", "--json", ...(Number.isInteger(a?.stuckMin) ? ["--stuck-min", String(a.stuckMin)] : [])]),
+    run: async (a) => {
+      const out = await textOf(["control", "list", "--json", ...(Number.isInteger(a?.stuckMin) ? ["--stuck-min", String(a.stuckMin)] : [])]);
+      if (a?.stuckOnly !== true) return out;
+      // filtered here, not with --stuck: that exits 1 while a session hangs, which is no error for this tool
+      const rows = JSON.parse(out);
+      return JSON.stringify(Array.isArray(rows) ? rows.filter((s) => s && s.stuck === true && s.state === "working") : rows);
+    },
   },
   {
     name: "deploys_repos",

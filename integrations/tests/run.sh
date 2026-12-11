@@ -73,6 +73,7 @@ case "\$*" in
   "simulate --days "*" --json") jq --argjson d "\$3" '.days = \$d' "$here/../tests/fixtures/savings/simulate-report.json" ;;
   "plan --json") echo '{"estimate":true,"total":{"builds":2,"usd":1.2,"unpriced":0,"minutes":6},"projects":[{"platform":"vercel","name":"app-web","action":"would-deploy","usd":0.8},{"platform":"render","name":"api","action":"would-deploy","usd":0.4},{"platform":"vercel","name":"site","action":"would-skip","usd":null}]}' ;;
   "repos last --json") echo '{"ranAt":"2026-01-01T00:00:00Z","applied":true,"repos":[],"summary":{"repos":2,"updated":1,"needsHand":1,"unmerged":0,"worktrees":0}}' ;;
+  "control list --json") echo '[{"session":"s1","state":"working","stuck":true},{"session":"s2","state":"working","stuck":false},{"session":"s3","state":"ended","stuck":false}]' ;;
   "local-sessions --json") echo '{"level":"yellow","local":{"count":9,"max":30,"over":false},"cloud":{"count":null,"status":"unknown"},"bursts":[],"duplicates":[],"hint":null}' ;;
   "idle --days "*" --json") echo "[{\"platform\":\"render\",\"name\":\"old-api\",\"lastAt\":1,\"days\":\$3}]" ;;
   "certs --days "*" --json") echo "[{\"platform\":\"vercel\",\"name\":\"app-web\",\"host\":\"app-web.example.invalid\",\"daysLeft\":5,\"expiring\":true}]" ;;
@@ -518,6 +519,16 @@ sp() { SP_CURL_LOG="$tmp/sp-curl.log" PATH="$tmp/sp-bin:$PATH" RENDER_API_KEY=x 
 sp --config "$tmp/sp.json" --out "$tmp/sp" >/dev/null; expect "statuspage: runs" "$?" 0
 st="$(cat "$tmp/sp/status.json")"; page="$(cat "$tmp/sp/index.html")"; feed="$(cat "$tmp/sp/feed.xml")"
 expect "statuspage: only allowlisted projects, in config order" "$(jq -c '[.projects[].name]' <<<"$st")" '["app-web","API","missing"]'
+expect "statuspage: history of 30 days per project" "$(jq -c '.projects[0].history | [.days, (.bars | length), ([.bars[].live] | add), .failedDays]' <<<"$st")" '[30,30,35,0]'
+expect "statuspage: today's failure is the last bar" "$(jq -c '.projects[1].history | [.failedDays, .bars[-1].failed, .bars[-1].day]' <<<"$st")" "[1,1,\"$(date -u +%Y-%m-%d)\"]"
+contains "statuspage: the bar is on the page" "$page" '<ol class="days" aria-label="The last 30 days">'
+contains "statuspage: the failed days are said" "$page" "1 of 30 days with a failed deploy"
+contains "statuspage: a clean project says so" "$page" "No failed deploy in 30 days"
+jq '. + {historyDays: 0}' "$tmp/sp.json" > "$tmp/sp-h0.json"
+sp --config "$tmp/sp-h0.json" --out "$tmp/sp-h0" --no-check --no-notes >/dev/null 2>&1
+expect "statuspage: historyDays 0 leaves the bar out" "$(jq -c '[.projects[].history]' "$tmp/sp-h0/status.json")" '[null,null,null]'
+jq '. + {historyDays: 91}' "$tmp/sp.json" > "$tmp/sp-h91.json"
+sp --config "$tmp/sp-h91.json" --out "$tmp/sp-h91" --no-check --no-notes >/dev/null 2>&1; expect "statuspage: historyDays over 90 is refused" "$?" 1
 case "$page$st$feed" in *site*|*"Secret launch"*) fail "statuspage: a project not listed does not leak" "found" ;; *) ok "statuspage: a project not listed does not leak" ;; esac
 expect "statuspage: a listed project that is not found is unknown" "$(jq -r '.projects[2].state' <<<"$st")" unknown
 echo '{"projects":["netlify/shop"]}' > "$tmp/sp-nl.json"
