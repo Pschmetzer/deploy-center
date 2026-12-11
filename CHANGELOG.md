@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys prs check auto` sets up the local check for every repo you pushed to in the last 30 days (command read from package.json, Package.swift, a Makefile or Python tests; nothing to run means merged when clean) and requires `deploy-center/verify` on its default branch where GitHub allows it. A pull request the check fails is fixed by Claude on this Mac with a new commit on its branch and checked again; nothing is ever closed or force-pushed.
 - `deploys prs check <owner/name> "<command>"`: repos without CI (GitHub Actions off to save money) are checked on this Mac before they are merged. Waiting pull requests are merged onto the newest base in a kept clone, checked together (halved until the culprit is found) and merged with the commit status `deploy-center/verify`, which a ruleset can require. Pull requests that pass alone but break each other no longer both reach main.
 - Autofix hands a project over once at a time: while a Claude session still works on its last failure (no PR yet, under 90 minutes), a newer failure of the same project waits instead of starting another session.
 - Autofix says where each hand-over stands instead of only "Claude is fixing it": how long it has run, the build error, the commit and four steps (handed over, PR, merged, live). The menu bar lists every hand-over of the last 24 hours with its result, including fixes that went live or builds that turned green again, and opens its PR or session.
