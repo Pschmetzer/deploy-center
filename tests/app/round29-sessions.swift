@@ -66,3 +66,17 @@ import Foundation
     expect("29-8 ended not counted", SessionControlText.pinnedCount([a, b, e].filter(\.live), pinned: ["a", "b", "e"]), 2)
     expect("29-8 question", SessionControlText.unpinAllQuestion(3), L("Unpin all 3 pinned sessions?", "Alle 3 angehefteten Sitzungen lösen?"))
 }
+
+@MainActor func suite_round29_critical() {
+    // 9: the toast after ⌥⌘X, and the key in the shortcut sheet once.
+    expect("29-9 on", ListKeys.criticalToast(name: "shop", critical: true), L("shop is critical: type its name to go live", "shop ist kritisch: zum Live-Schalten Namen tippen"))
+    expect("29-9 off", ListKeys.criticalToast(name: "shop", critical: false), L("shop is no longer critical", "shop ist nicht mehr kritisch"))
+    expect("29-9 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘X" }.count, 1)
+}
+
+@MainActor func suite_round29_dashboard() {
+    // 10: Render by its address, Vercel through the script.
+    expect("29-10 render", ListKeys.dashboard(item(.render)) == .address(URL(string: "https://dashboard.render.com/web/srv-1")!), true)
+    expect("29-10 vercel", ListKeys.dashboard(item(.vercel)) == .vercel, true)
+    expect("29-10 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘D" }.count, 1)
+}

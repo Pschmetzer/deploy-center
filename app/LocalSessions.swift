@@ -121,12 +121,14 @@ final class LocalSessionsMonitor: ObservableObject {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
-                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                // A minute, longer on battery in the background or under load (PollPace).
+                let f = await MainActor.run { PollPace.now }
+                try? await Task.sleep(nanoseconds: 60_000_000_000 * UInt64(f))
             }
         }
     }
 
-    /// One `deploys local-sessions --json` a minute while the line is switched on. When it fails the old figures are
+    /// One `deploys local-sessions --json` a minute (less often per PollPace) while the line is switched on. When it fails the old figures are
     /// dropped instead of shown as current (the section disappears until the next answer).
     func refresh() async {
         guard UserDefaults.standard.object(forKey: Self.key) as? Bool ?? true else { return }
