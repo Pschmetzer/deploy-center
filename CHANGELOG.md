@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: sessions that ended or vanished in the last 10 minutes are listed faintly under "Just ended", so a session that drops out is explained
+
 - Claude Code sessions window: a button copies all sessions as a short Markdown list (folder, state, what runs with secrets masked, the reason of stuck ones; no session IDs or paths)
 
 - `deploys disk`: the worktree and git-history checks moved from lib/disk.sh to lib/diskworktrees.sh, so lib/disk.sh is under its 800-line ceiling again (check-size failed after the old-worktrees change).

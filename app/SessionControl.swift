@@ -104,6 +104,21 @@ enum SessionControlText {
 
     /// The list as the window shows it: all live sessions, or only the stuck ones.
     static func shown(_ live: [ControlSession], onlyStuck: Bool) -> [ControlSession] { onlyStuck ? live.filter(\.stuck) : live }
+    /// Sessions that ended or vanished in the last 10 minutes, newest first, at most five (IDEEN-19 8),
+    /// so a session that drops out of the list is explained. Without a time they are left out.
+    static func recentlyEnded(_ all: [ControlSession], now: Date) -> [ControlSession] {
+        let t = now.timeIntervalSince1970
+        return Array(all.filter { !$0.live && ($0.lastAt.map { t - $0 <= 600 && t - $0 >= -60 } ?? false) }
+            .sorted { ($0.lastAt ?? 0) > ($1.lastAt ?? 0) }.prefix(5))
+    }
+    /// "shop · ended 3 min ago" or "shop · gone 3 min ago (its process no longer runs)".
+    static func endedLine(_ s: ControlSession, now: Date) -> String {
+        let ago = span(max(0, Int(now.timeIntervalSince1970 - (s.lastAt ?? now.timeIntervalSince1970))))
+        let what = s.state == "gone" ? L("gone \(ago) ago (its process no longer runs)", "weg seit \(ago) (ihr Prozess läuft nicht mehr)")
+                                     : L("ended \(ago) ago", "beendet vor \(ago)")
+        return Demo.mask(s.folder) + " · " + what
+    }
+
     /// All sessions as a short Markdown list for a ticket or a chat (IDEEN-19 7): folder as shown, state,
     /// what runs (masked) and, for stuck ones, the reason. No session IDs and no full paths.
     static func report(_ live: [ControlSession]) -> String {
@@ -395,6 +410,16 @@ struct SessionControlView: View {
                             Text(L("No session hangs.", "Keine Sitzung hängt.")).foregroundStyle(.secondary)
                         }
                     }
+                }
+            }
+            if store.failed == nil {
+                let ended = SessionControlText.recentlyEnded(store.sessions, now: Date())
+                if !ended.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L("Just ended", "Gerade beendet")).font(.caption.weight(.semibold))
+                        ForEach(ended) { Text(SessionControlText.endedLine($0, now: Date())).font(.caption) }
+                    }
+                    .foregroundStyle(.secondary).opacity(0.7)
                 }
             }
             if let m = store.message { Text(m).font(.caption).foregroundStyle(.secondary) }
