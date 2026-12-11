@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the title counts the sessions by state ("3 working · 1 waiting · 1 stuck")
+
 - The menu bar's failed list and count, and "Failed deploys" in Shortcuts, now include a project whose very first deploy failed (it showed as never deployed).
 
 - Main window: ⌥↓ / ⌥↑ moves the keyboard highlight to the next / previous failed row, in the order the list shows them, and wraps around; listed in ⌘/. It only moves the highlight
