@@ -24,5 +24,5 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde.
 ## Sicherungen und Pflege
 
 8. `deploys journal restore <datei> [--yes]` – eine Sicherung aus `journal backup` zurückspielen; ohne `--yes` nur sagen, was sich ändert, die Kette wird vorher geprüft. Beleg: `journal backup` schreibt, nichts liest zurück. Status: PR.
-9. `doctor --text` ruft `lint` auf und nennt kaputte Einstellungsdateien mit. Beleg: `doctor` prüft Werkzeuge und Zugänge, `lint` die Dateien; wer nur `doctor` kennt, sieht eine kaputte `window.json` nicht. Status: offen.
-10. `self-update --check` nennt bei einer neuen Version `deploys whatsnew --since <jetzt>`, und `--json` gibt den Befehl mit. Beleg: `self-update --check` sagt nur „neu: ja/nein“. Status: offen.
+9. `doctor --text` ruft `lint` auf und nennt kaputte Einstellungsdateien mit. Beleg: `doctor` prüft Werkzeuge und Zugänge, `lint` die Dateien; wer nur `doctor` kennt, sieht eine kaputte `window.json` nicht. Status: PR.
+10. `self-update --check` nennt bei einer neuen Version `deploys whatsnew --since <jetzt>`, und `--json` gibt den Befehl mit. Beleg: `self-update --check` sagt nur „neu: ja/nein“. Status: PR.

@@ -46,6 +46,8 @@ struct ControlSession: Decodable, Equatable, Identifiable {
     let tools: Double?
     /// Where the session runs (`CLAUDE_CODE_ENTRYPOINT`: cli, claude-vscode, claude-desktop, sdk-…), IDEEN-22 4.
     let entrypoint: String?
+    /// The session's transcript file (IDEEN-22 8); only shown in the Finder, never read here.
+    let transcript: String?
     var id: String { session }
     var folder: String { URL(fileURLWithPath: cwd).lastPathComponent.isEmpty ? cwd : URL(fileURLWithPath: cwd).lastPathComponent }
     var live: Bool { state != "ended" && state != "gone" }
@@ -122,6 +124,26 @@ enum SessionControlText {
          L("Run the tests and report the result.", "Lass die Tests laufen und berichte das Ergebnis."),
          L("Commit and push what is finished, then report.", "Committe und pushe, was fertig ist, und berichte dann."),
          L("Stop the long-running command and say why it took so long.", "Beende den lang laufenden Befehl und sag, warum er so lange gebraucht hat.")]
+    }
+
+    /// The drafts after a message sheet closes (IDEEN-23 2): a cancelled text is kept for that session, an empty or
+    /// sent one (`text` "") removes it. Only in memory, never written to disk: a draft may hold what should not be kept.
+    static func keepDraft(_ text: String, for id: String, in drafts: [String: String]) -> [String: String] {
+        var d = drafts
+        d[id] = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+        return d
+    }
+
+    /// The fixed templates, then the person's own (IDEEN-23 1): one per line of `custom`, trimmed, each once,
+    /// at most ten. A line that looks like a secret is left out, so no key sits in a menu.
+    static func allTemplates(custom: String) -> [String] {
+        var out = templates
+        for line in custom.components(separatedBy: .newlines) {
+            let t = line.trimmingCharacters(in: .whitespaces)
+            guard !t.isEmpty, !out.contains(t), !looksSecret(t), out.count < templates.count + 10 else { continue }
+            out.append(t)
+        }
+        return out
     }
 
     /// The list as the window shows it: all live sessions, or only the stuck ones.
@@ -206,6 +228,15 @@ enum SessionControlText {
         if let c = s.cpu { parts.append("CPU \(Int(c.rounded())) %") }
         if let m = s.mb { parts.append(PerfText.gb(Int(m.rounded()))) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+    /// "All sessions: CPU 320 % · 6.2 GB" under the list (IDEEN-22 7), from two sessions with figures on.
+    static func totals(_ live: [ControlSession]) -> String? {
+        let withCPU = live.compactMap(\.cpu), withMB = live.compactMap(\.mb)
+        guard max(withCPU.count, withMB.count) >= 2 else { return nil }
+        var parts: [String] = []
+        if !withCPU.isEmpty { parts.append("CPU \(Int(withCPU.reduce(0, +).rounded())) %") }
+        if !withMB.isEmpty { parts.append(PerfText.gb(Int(withMB.reduce(0, +).rounded()))) }
+        return L("All sessions: ", "Alle Sitzungen: ") + parts.joined(separator: " · ")
     }
     /// An outlier worth a look: two cores or more busy, or 4 GB or more.
     static func heavy(_ s: ControlSession) -> Bool { (s.cpu ?? 0) >= 200 || (s.mb ?? 0) >= 4096 }
@@ -324,6 +355,12 @@ enum SessionControlText {
     static func folderURL(_ s: ControlSession, exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> URL? {
         guard s.cwd.hasPrefix("/"), exists(s.cwd) else { return nil }
         return URL(fileURLWithPath: s.cwd, isDirectory: true)
+    }
+
+    /// The transcript file for the Finder (IDEEN-22 8): an absolute path that exists, nil otherwise.
+    static func transcriptURL(_ s: ControlSession, exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> URL? {
+        guard let t = s.transcript, t.hasPrefix("/"), exists(t) else { return nil }
+        return URL(fileURLWithPath: t)
     }
 
     /// "updated 20 s ago" (IDEEN-18 8).
@@ -642,6 +679,10 @@ struct SessionControlView: View {
     @AppStorage("sessionControlOnlyWaiting") private var onlyWaitingOn = false
     /// "folder" (the usual order) or "idle": longest idle first (IDEEN-19 3); remembered.
     @AppStorage("sessionControlSort") private var sortOrder = "folder"
+    /// Cancelled messages by session ID (IDEEN-23 2), found again when the sheet opens; only while the app runs.
+    @State private var drafts: [String: String] = [:]
+    /// The person's own templates, one per line (IDEEN-23 1); only on this Mac.
+    @AppStorage("sessionControlTemplates") private var customTemplates = ""
     /// The search over folder, state and command (IDEEN-19 2); ⌘F puts the cursor in it.
     @State private var search = ""
     @FocusState private var searchFocused: Bool
@@ -733,6 +774,10 @@ struct SessionControlView: View {
                     }
                 }
             }
+            if store.failed == nil, let t = SessionControlText.totals(store.live) {
+                Text(t).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .help(L("The sessions and everything that runs under them, added up", "Die Sitzungen und alles, was unter ihnen läuft, zusammengezählt"))
+            }
             if store.failed == nil {
                 let ended = SessionControlText.recentlyEnded(store.sessions, now: Date())
                 if !ended.isEmpty {
@@ -798,9 +843,10 @@ struct SessionControlView: View {
                 Text(L("Message to all waiting sessions", "Nachricht an alle wartenden Sitzungen")).font(.headline)
                 TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
                 Menu(L("Templates", "Vorlagen")) {
-                    ForEach(SessionControlText.templates, id: \.self) { t in Button(t) { text = t } }
+                    ForEach(SessionControlText.allTemplates(custom: customTemplates), id: \.self) { t in Button(t) { text = t } }
                 }
                 .fixedSize()
+                ownTemplates
                 if SessionControlText.looksSecret(text) {
                     Label(SessionControlText.secretWarning, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                 }
@@ -822,9 +868,10 @@ struct SessionControlView: View {
                 Text(L("Message to \(Demo.mask(s.folder))", "Nachricht an \(Demo.mask(s.folder))")).font(.headline)
                 TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
                 Menu(L("Templates", "Vorlagen")) {
-                    ForEach(SessionControlText.templates, id: \.self) { t in Button(t) { text = t } }
+                    ForEach(SessionControlText.allTemplates(custom: customTemplates), id: \.self) { t in Button(t) { text = t } }
                 }
                 .fixedSize()
+                ownTemplates
                 .help(L("Puts a ready text into the field; it is sent only with Send", "Setzt einen fertigen Text ins Feld; gesendet wird erst mit Senden"))
                 if let r = recent, !r.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
@@ -843,11 +890,14 @@ struct SessionControlView: View {
                 }
                 HStack {
                     Spacer()
-                    Button(L("Cancel", "Abbrechen")) { composing = nil }.keyboardShortcut(.cancelAction)
+                    Button(L("Cancel", "Abbrechen")) {
+                        drafts = SessionControlText.keepDraft(text, for: s.session, in: drafts); composing = nil
+                    }.keyboardShortcut(.cancelAction)
                     Button(L("Send", "Senden")) {
                         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
                         if SessionControlText.looksSecret(t) && !confirmSecret() { return }
                         composing = nil
+                        drafts = SessionControlText.keepDraft("", for: s.session, in: drafts)
                         if !t.isEmpty { Task { await store.send(s, text: t) } }
                     }.keyboardShortcut(.defaultAction).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
@@ -885,6 +935,18 @@ struct SessionControlView: View {
     }
 
     /// Asks once more before a message that looks like a key is sent (IDEEN-19 5).
+    /// Where the person keeps their own templates (IDEEN-23 1): one per line, shown in the Templates menu.
+    private var ownTemplates: some View {
+        DisclosureGroup(L("Own templates", "Eigene Vorlagen")) {
+            TextEditor(text: $customTemplates).font(.caption).frame(height: 60)
+                .overlay(RoundedRectangle(cornerRadius: 4).stroke(.quaternary))
+            Text(L("One per line, at most ten; only on this Mac. Lines that look like a key are left out.",
+                   "Eine je Zeile, höchstens zehn; nur auf diesem Mac. Zeilen, die wie ein Schlüssel aussehen, fehlen."))
+                .font(.caption2).foregroundStyle(.secondary)
+        }
+        .font(.caption)
+    }
+
     private func confirmSecret() -> Bool {
         let a = NSAlert()
         a.messageText = L("Send a message that looks like a key?", "Nachricht senden, die nach einem Schlüssel aussieht?")
@@ -949,6 +1011,10 @@ struct SessionControlView: View {
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
+            if drafts[s.session] != nil {
+                Label(L("An unsent draft waits in Message …", "Ein ungesendeter Entwurf liegt in Nachricht …"), systemImage: "pencil")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if let a = SessionControlText.askingHint(s) {
                 Label(a, systemImage: "questionmark.bubble").font(.caption).foregroundStyle(.purple)
                     .help(L("A permission question is open. Answer it in the session's terminal; Deploy Center never answers it.",
@@ -958,7 +1024,7 @@ struct SessionControlView: View {
                     .help(L("The session finished its step and waits for a message from you", "Die Sitzung hat ihren Schritt beendet und wartet auf eine Nachricht von dir"))
             }
             HStack {
-                Button(L("Message …", "Nachricht …")) { text = ""; composing = s }
+                Button(L("Message …", "Nachricht …")) { text = drafts[s.session] ?? ""; composing = s }
                 Button(L("Status?", "Stand?")) { Task { await store.send(s, text: SessionControlText.statusQuestion) } }
                     .disabled(!SessionControlText.canAskStatus(s))
                     .help(L("Sends “\(SessionControlText.statusQuestion)” with one click", "Schickt mit einem Klick „\(SessionControlText.statusQuestion)“"))
@@ -979,6 +1045,11 @@ struct SessionControlView: View {
                     Button { NSWorkspace.shared.activateFileViewerSelecting([u]) } label: { Image(systemName: "folder") }
                         .help(L("Show the session's folder in the Finder", "Den Ordner der Sitzung im Finder zeigen"))
                         .accessibilityLabel(L("Show in Finder", "Im Finder zeigen"))
+                }
+                if let t = SessionControlText.transcriptURL(s) {
+                    Button { NSWorkspace.shared.activateFileViewerSelecting([t]) } label: { Image(systemName: "doc.text") }
+                        .help(L("Show the session's transcript file in the Finder", "Die Verlaufsdatei der Sitzung im Finder zeigen"))
+                        .accessibilityLabel(L("Show the transcript in Finder", "Verlauf im Finder zeigen"))
                 }
                 if let c = SessionControlText.copyableCommand(s) {
                     Button { Pasteboard.copy(c) } label: { Image(systemName: "terminal") }

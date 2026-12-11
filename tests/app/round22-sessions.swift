@@ -55,3 +55,20 @@ import AppKit
     expect("22-6 not while a message waits", SessionControlText.canAskStatus(controlSession20(pending: true)), false)
     expect("22-6 not an ended session", SessionControlText.canAskStatus(controlSession20(state: "ended")), false)
 }
+
+@MainActor func suite_round22_totals() {
+    // 7: the sessions added up, from two with figures on.
+    let a = controlSession20("a", extra: #","cpu":120.4,"mb":1024"#), b = controlSession20("b", extra: #","cpu":200,"mb":2048"#)
+    expect("22-7 totals", SessionControlText.totals([a, b]) ?? "nil", L("All sessions: ", "Alle Sitzungen: ") + "CPU 320 % · " + PerfText.gb(3072))
+    expect("22-7 one session: none", SessionControlText.totals([a]) ?? "nil", "nil")
+    expect("22-7 no figures", SessionControlText.totals([controlSession20("a"), controlSession20("b")]) ?? "nil", "nil")
+}
+
+@MainActor func suite_round22_transcript() {
+    // 8: the transcript file, only when it exists.
+    let s = controlSession20(extra: #","transcript":"/w/.claude/projects/shop/x.jsonl""#)
+    expect("22-8 existing file", SessionControlText.transcriptURL(s, exists: { _ in true })?.lastPathComponent ?? "nil", "x.jsonl")
+    expect("22-8 gone", SessionControlText.transcriptURL(s, exists: { _ in false }) == nil, true)
+    expect("22-8 relative path", SessionControlText.transcriptURL(controlSession20(extra: #","transcript":"x.jsonl""#), exists: { _ in true }) == nil, true)
+    expect("22-8 none", SessionControlText.transcriptURL(controlSession20(), exists: { _ in true }) == nil, true)
+}
