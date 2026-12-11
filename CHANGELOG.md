@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the "Just ended" heading counts the sessions under it.
 - Claude Code sessions window: sort "Longest running first".
 - Claude Code sessions window: dir:<text> in the search looks only at the folder name.
 - Claude Code sessions window: is:named in the search finds sessions with an own name.
