@@ -333,7 +333,7 @@ dsess_close() {
 }
 
 desktopsessions_main() {
-  local sub="list" a rest=(); json="${json:-0}"
+  local sub="list" rest=(); json="${json:-0}"
   DSESS_IDLE_OVERRIDE="${DSESS_IDLE_OVERRIDE:-}"
   while [ $# -gt 0 ]; do
     case "$1" in
