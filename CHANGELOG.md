@@ -4,9 +4,22 @@
 
 - `deploys snooze <project> 2d` leaves a project out of `changed` and `deploy-changed` for 30 minutes up to 30 days; it comes back by itself (`--undo` sooner, `--list` and `--json` show what is snoozed and until when)
 
+- CLI: `deploys slo --by-month` shows each project's share of deploys that worked per calendar month, side by side, marked where it is below the goal; exit 1 when one is below it in the running month
+- CLI: `deploys journal-check` checks the journal line by line (broken lines, missing fields, times in the future, unknown results, lines out of order, lines written twice) and names each with its line number; exit 1 on a problem, nothing is changed
+- CLI: `deploys ack <project> "why"` acknowledges a failure with one line in the journal; `deploys failing` and `deploys handover` show it as known, `deploys failing --unacked` leaves it out
+- CLI: `deploys failing` lists only the projects that fail right now, from the journal and without any network call, with the time since and the reason; exit 1 when one does
+- CLI: `deploys pairs` finds projects that are often deployed together (within 10 minutes) and suggests them for `deploys group`; `--within`, `--min`, `--json`
+- CLI: `deploys bursts` names deploy storms: days with three times the usual number of deploys or more, with the failures and projects of that day; `--factor`, `--min`, `--json`
+- CLI: `deploys by-platform` sums up the journal per platform (projects, deploys, failures, failure rate, median build time), to see which host fails more; `--days`, `--json`
+- CLI: `deploys after-hours` counts deploys outside working hours and at weekends in local time, per project, and compares their failure rate with the one inside working hours; `--hours 08-18`, `--tz`, `--json`
 - CLI: `deploys heatmap` shows the last weeks of the journal as a calendar in the terminal, one block per day (darker = more deploys, `!` = a day with a failure); `--weeks`, `--project`, `--json`
 - CLI: `deploys trend [<project>]` draws one sparkline per project from the journal (deploys a day for 30 days, `!` under each day with a failure); `--days`, `--json`
 - CLI: `deploys handover` writes the shift handover from the journal: what still fails, the notes of the last 24 hours, the counts, and whether the deploy window is closed and when it closes or opens next; `--hours`, `--json`
+- CLI: `deploys flaky` names projects whose build fails and passes again within 30 minutes without a new commit (a retry helped: a flaky test, a slow registry), from the journal; `--within`, `--min`, `--json`
+- CLI: `deploys besttime` names the weekday and hour when your deploys went best and worst, from the journal, and with `--next` the next good slot that the deploy window leaves open
+- CLI: `deploys slo` checks each project against a goal for how many deploys work (`deploys slo set 95`, or `--goal` for one run) and exits 1 when one is below it, for cron and CI; from the journal
+- CLI: `deploys overdue` names projects that usually deploy at a steady pace and now have not for more than three times their usual gap, from the journal; exit 1 for scripts
+- CLI: `deploys buildtimes` shows each project's build time as median, p90 and the longest from the journal, the slowest first; `--days`, `--project`, `--json`
 - CI: the weekly run lists its five slowest steps in the run summary (`scripts/ci-step-times.py`)
 - A deploy that takes twice its usual time, or has not reached its build after ten minutes, shows "Stuck? Log" next to its state, also while it is still starting
 - CI: a pull request that changes only docs, the website or Markdown skips the two macOS jobs (`scripts/ci-mac-needed.sh`); a new `ci-ok` job always runs and is red when any needed job failed
