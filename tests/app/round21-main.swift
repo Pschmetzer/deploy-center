@@ -15,3 +15,10 @@ import AppKit
     expect("21-9 empty search shows all", SearchFilter.count(rows, query: "", note: { _ in nil }), 2)
     expect("21-9 title", SearchFilter.title("is:failed host:render", count: 3), "is:failed host:render (3)")
 }
+
+@MainActor func suite_round21_untick() {
+    // 10: ⇧⌘A is listed once, in the main window.
+    let main = ShortcutCatalog.groups.first?.entries ?? []
+    expect("21-10 listed in the main window", main.contains { $0.keys == "⇧⌘A" }, true)
+    expect("21-10 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⇧⌘A" }.count, 1)
+}

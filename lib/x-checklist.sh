@@ -21,6 +21,19 @@ checklist_for() {
                                + (if $p == "" or $p == "*" then [] else [ ($c[$p] // []) | to_entries[] | {scope: $p, n: (.key + 1), text: (.value | tostring)} ] end) ) }'
 }
 
+# checklist_points <project>: the texts of its points and the "*" ones, as a JSON array ([] without any). preview and
+# deploy --dry-run show them (IDEEN-21-cli-b #6); nothing waits for them.
+checklist_points() {
+  local f; f="$(checklist_file)"
+  [ -s "$f" ] || { echo '[]'; return 0; }
+  checklist_for "$1" < "$f" 2>/dev/null | jq -c '[.points[].text]' 2>/dev/null || echo '[]'
+}
+
+# checklist_lines <project>: the points as lines for a person, nothing when there are none.
+checklist_lines() {
+  checklist_points "$1" | jq -r --arg p "$1" 'if length == 0 then empty else "Your checklist for \($p) (a reminder; nothing waits for it):", (.[] | "  [ ] \(.)") end'
+}
+
 x_checklist_main() {
   local f; f="$(checklist_file)"
   case "${1:-}" in
