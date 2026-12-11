@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys whatsnew [<version>] [--since <version>]` shows the changelog section of the installed version (or every one since an older version) in the terminal; release packages now hold CHANGELOG.md, so it reads it without asking GitHub
+
 - Menu: when exactly one Claude Code session hangs, the menu line names its folder ("Claude Code: 3 live, shop hangs")
 
 - Claude Code sessions window: a timer button shows the stuck limits by command word ("xcodebuild · 45 min") and how to change them; read only

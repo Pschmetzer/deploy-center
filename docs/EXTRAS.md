@@ -173,6 +173,16 @@ A checklist is a reminder: nothing waits for a tick and no deploy command reads 
 through (use [rules and the deploy window](SAFE-DEPLOY.md) for that). `add` and `remove` change `checklists.json` and are refused
 in observer mode; a point that looks like a secret is refused. `deploys lint` names the file, the rule and the problem
 (`rule 2: "from" must be HH:MM`) and exits 1; `deploys doctor` checks tools and access, `lint` checks your files.
+## whatsnew: what an update brought
+
+```bash
+deploys whatsnew                       # the changelog section of the installed version
+deploys whatsnew --since 0.15.0        # every section after 0.15.0 up to this version, newest first
+deploys whatsnew 0.14.0 --json
+```
+
+Reads the CHANGELOG.md next to `deploys` (a checkout, or a release package, which holds it), and otherwise the one of this
+version's tag on GitHub. `self-update --check` says whether a newer version is out; this says what is in one. Nothing is changed.
 ## changelog: release notes by kind
 
 ```bash
