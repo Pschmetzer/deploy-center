@@ -155,6 +155,7 @@ No key is ever printed.
 
   deploys tasks [list|add|run|schedule …]   your prompts sent to a Claude routine for chosen repos on a schedule
   deploys more [\-\-json]                     the extra commands (lib/x\-*.sh): what each does and its usage
+  deploys control list|send|abort|clean   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
   deploys slowbuilds [\-\-days 30] [\-\-threshold 40]   projects whose newest builds are much slower than usual (journal)
   deploys settings export|import|list       this Mac's settings in one file, without keys
   deploys where                             config folder, version, key source, logins
@@ -240,6 +241,9 @@ seconds a shared deploy\-center.json is cached (default 600)
 .TP
 .B DEPLOYS_LOCKS
 the file of deploys lock (default project\-locks.json in the config folder)
+.TP
+.B DEPLOYS_CONTROL_STUCK_MIN
+minutes after which deploys control list calls a session stuck (default 20)
 .TP
 .B DEPLOYS_WATCH_EVERY
 seconds between the redraws of status \-\-watch (default 10)

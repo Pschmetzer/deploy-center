@@ -36,6 +36,7 @@ tests/examples-tests.sh
 tests/sessions-tests.sh
 tests/localsessions-tests.sh
 tests/desktopsessions-tests.sh
+tests/control-tests.sh
 tests/stranded-tests.sh
 tests/prs-tests.sh
 tests/clean-tests.sh

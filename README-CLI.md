@@ -86,6 +86,7 @@ unpack, and put the folder anywhere; run `deploys` from inside it (it reads `VER
 | `providers`, `netlify`, `cloudflare`, `amplify`, `coolify`, `hook` | [docs/PROVIDERS.md](docs/PROVIDERS.md), [docs/providers/](docs/providers/README.md) |
 | `gitlab` | [docs/GITLAB.md](docs/GITLAB.md) |
 | `hooks install` (a Git hook in one repo) and the `hooks.d` folder (scripts around a deploy) | [docs/CLI.md](docs/CLI.md) |
+| `control` (Claude Code sessions: list, send, abort, clean) | [Claude Code sessions](#claude-code-sessions) below |
 
 ## First steps
 
@@ -101,6 +102,26 @@ deploys deploy-changed              # shows the list; add --yes to deploy it
 Render: `export RENDER_API_KEY=…` (on a Mac, `deploys render set-key` stores it in the keychain
 instead), then `deploys render list`. `deploys --help` lists every command. Tab completion:
 `eval "$(deploys completion bash)"` in `~/.bashrc` (or `zsh` in `~/.zshrc`; fish: `deploys completion fish | source`).
+
+## Claude Code sessions
+
+`deploys control` watches the Claude Code sessions on this Mac. It needs the plugin option
+`session_control` (off by default; see [integrations/claude-code](integrations/claude-code/README.md)),
+which writes one small heartbeat file per session to `~/.config/deploys/control`.
+
+```bash
+deploys control list                       # every session: folder, state, the Bash call running and for how long
+deploys control list --stuck-min 20        # mark sessions stuck after 20 min without a step or in one call
+deploys control send <session> "Please stop after this step and report."   # --stop asks it to stop
+deploys control abort <session>            # shows which Bash calls would end (longer than 60 s)
+deploys control abort <session> --yes      # ends them; the session is told why
+deploys control clean --days 1             # removes the records of sessions that ended over a day ago
+```
+
+A session is named by its id, the start of it (four characters or more), or its folder when only
+one session works there. Limits: an idle session (waiting for you) reads a message only at its next
+step. Cloud sessions cannot be reached, because their files are not on this Mac. A message is your
+word to the session, not a permission: it cannot approve anything, and no text from it is run.
 
 ## In CI
 

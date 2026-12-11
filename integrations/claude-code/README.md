@@ -46,6 +46,9 @@ shows what it loaded. More in [docs/CLAUDE-CODE.md](../../docs/CLAUDE-CODE.md).
 | Hook | PostToolUse on `git push` | One line after Claude pushes, for example `3 commits waiting on app-web: deploy when ready (deploys changed)`. |
 | Hook | PreToolUse on a deploy | When Claude is about to run `deploys deploy`, `deploys deploy-changed --yes` or `deploys rollback`, the user is asked first, with the risk and the deploy window in the question. [Details](#before-a-deploy-and-after-a-failure) |
 | Hook | PostToolUseFailure on a deploy | After a failed deploy, one line that points Claude to `/deploy-center:deploys-diagnose <project>`. Runs nothing itself. |
+| Command | `/deploy-center:deploys-sessions` | Lists the Claude Code sessions on this Mac (`deploys control list`) and says which are stuck. Changes nothing; ends a hung call only after your yes. Needs `session_control`. |
+| Subagent | `session-watch` | Read-only check of stuck sessions. It proposes a message or an end of a hung call; it ends nothing without your yes. |
+| Hook | Session heartbeat (option `session_control`) | Writes one small file per session to `~/.config/deploys/control`, and hands a message from `deploys control send` to the session at its next step. Off by default. [Details](#session-control) |
 | MCP | optional, not loaded | See [MCP server](#mcp-server). |
 
 Plugin commands carry the plugin name, so type `/deploys` and pick from the menu. They are
@@ -114,12 +117,30 @@ Two more hooks, both read-only, both on by default and each with its own switch.
 The project name from the command goes into those lines only when it is one plain word of letters, digits and `. _ : -`.
 A user who runs a deploy by hand in the terminal is not asked: the hooks see only what Claude runs.
 
+## Session control
+
+Option `session_control` (off by default) turns on two things. The first is a heartbeat: each session
+writes a small JSON file to `~/.config/deploys/control/sessions/` with its folder, its state, the last
+step and, while a Bash call runs, its command and start time. Nothing leaves the Mac, and the hook starts
+nothing. `deploys control list` reads these files and marks a session stuck when one Bash call runs
+for 20 minutes or more, or no step came for 20 minutes. The second is the inbox: a message from
+`deploys control send <session> <text>` reaches the session as context after its next tool call or
+prompt. With `--stop`, the next tool call is denied with the message as the reason, so the session stops
+and reports. When a session is about to end its turn, the message makes it go on once, never twice in a row.
+
+- **A message is plain text.** The session reads it; nothing in it is run, and it never allows a tool call
+  or approves a permission.
+- **Ending a hung call** (`deploys control abort <session> --yes`, or `/deploy-center:deploys-sessions`
+  after your yes) ends that call and its processes, and the session is told why. Without `--yes` it only lists them.
+- **Limits.** An idle session (waiting for you) reads a message only at its next step. Cloud sessions cannot
+  be reached, because their files are not on this Mac. The inbox files are readable by you only.
+
 ## MCP server
 
 The MCP server in `integrations/mcp/` (read-only tools `deploys_changed`, `deploys_status`,
 `deploys_plan`, `deploys_explain`, `deploys_notes`, `deploys_logs`, `deploys_doctor`, the prompt
-`ship-check`, and the estimates
-`deploys_simulate` and `deploys_ledger`; deploy and rollback only with `DEPLOYS_MCP_ALLOW_DEPLOY=1`) is not started by the
+`ship-check`, the estimates `deploys_simulate` and `deploys_ledger`, and for sessions `deploys_control_list`,
+`deploys_control_send` and `deploys_control_abort`, which asks you to confirm; deploy and rollback only with `DEPLOYS_MCP_ALLOW_DEPLOY=1`) is not started by the
 plugin: a plugin may only point at files inside its own folder, and the server is not in it.
 The Mac app ships it ready to run (with its packages) in its bundle, so no clone and no `npm ci`
 are needed. Add it yourself once:
@@ -137,16 +158,18 @@ after `npm ci` there. The skill and commands work without it: they call the CLI.
 ```text
 .claude-plugin/marketplace.json        (repo root) the marketplace: deploy-center
 integrations/claude-code/
-├── .claude-plugin/plugin.json         the manifest (name, version, the options push_reminder, session_hint, deploy_gate, failure_hint)
+├── .claude-plugin/plugin.json         the manifest (name, version, the options push_reminder, session_hint, deploy_gate, failure_hint, session_control)
 ├── .claude-plugin/icon.png
 ├── skills/deploy-center/SKILL.md      the skill Claude loads by itself
-├── skills/deploys-*/SKILL.md          the commands (waiting, status, precheck, diagnose, fix, ship, notes, rollback)
+├── skills/deploys-*/SKILL.md          the commands (waiting, status, precheck, diagnose, fix, ship, notes, rollback, sessions)
 ├── agents/ship-reviewer.md            the read-only review subagent
+├── agents/session-watch.md            the subagent that looks for stuck sessions
 ├── hooks/hooks.json                   PreToolUse and PostToolUse(Failure), matcher Bash (the scripts find the command); SessionStart
 ├── scripts/after-push.sh              the push hook (--session-start for the session hint)
 ├── scripts/before-deploy.sh           asks before a deploy, with risk and window
 ├── scripts/after-failure.sh           points to the read-only diagnosis after a failed deploy
 ├── scripts/deploys-call.sh            finds a deploy in a Bash command (sourced by the two above)
+├── scripts/session-beacon.sh          the session heartbeat and inbox (option session_control)
 └── mcp/deploys.mcp.json               optional MCP config (the app's bundled server), not loaded by the plugin
 ```
 

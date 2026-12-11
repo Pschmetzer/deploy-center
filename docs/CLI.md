@@ -144,6 +144,7 @@ deploys readonly [on|off]               # observer mode: every command that chan
 deploys explain my-project              # why a project is (not) counted as changed
 deploys diff my-project                 # commits and files between what is live and the branch
 deploys compare shop-staging shop-prod   # two projects side by side: branch, live commit, state, age; differing rows marked (read only, --json)
+deploys control list|send|abort|clean   # Claude Code sessions on this Mac (plugin option session_control): stuck ones, a message at their next step, end a hung test (--yes)
 deploys notes my-project                # the same as release notes (Markdown)
 deploys history my-project [n]          # the last n deploys
 deploys logs my-project [lines] [--follow]  # the end of the newest build log; --follow reads it again (DEPLOYS_FOLLOW_EVERY) until the build ends
@@ -327,6 +328,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_NOTIFY` | `0`: no macOS notifications from autofix and guard |
 | `DEPLOYS_TEAM_TTL` | seconds a shared `deploy-center.json` is cached (default 600) |
 | `DEPLOYS_LOCKS` | the file of `deploys lock` (default `project-locks.json` in the config folder) |
+| `DEPLOYS_CONTROL_STUCK_MIN` | minutes after which `deploys control list` calls a session stuck (default 20) |
 | `DEPLOYS_WATCH_EVERY` | seconds between the redraws of `status --watch` (default 10) |
 | `DEPLOYS_CHECK_TIMEOUT` | seconds a `check` may run (default 900) |
 | `DEPLOYS_SEMGREP_CONFIG` | the semgrep rule set `check` uses (default `p/default`) |

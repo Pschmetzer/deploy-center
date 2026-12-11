@@ -1,0 +1,27 @@
+// The session control panel (app/SessionControl.swift): the answer of `deploys control list --json` decodes, live
+// sessions list stuck ones first, and a session is announced once per session and reason.
+import AppKit
+
+func suite_session_control() {
+    let json = """
+    [{"session":"aaaa1111","cwd":"/w/shop","pid":1,"state":"working","lastAt":1,"lastEvent":"PreToolUse","lastTool":"Bash","startedAt":1,"tools":3,
+      "bash":{"command":"npm test","since":1},"alive":true,"calls":[{"pid":9,"ageS":300,"procs":2,"command":"npm test"}],"idleS":0,"bashS":300,"pending":true,"reason":"Bash runs 5 min","stuck":true},
+     {"session":"bbbb2222","cwd":"/w/blog","pid":2,"state":"waiting","lastAt":1,"lastEvent":"Stop","lastTool":null,"startedAt":1,"tools":0,
+      "bash":null,"alive":true,"calls":[],"idleS":10,"bashS":null,"pending":false,"reason":null,"stuck":false},
+     {"session":"cccc3333","cwd":"/w/old","pid":3,"state":"ended","lastAt":1,"lastEvent":"SessionEnd","lastTool":null,"startedAt":1,"tools":0,
+      "bash":null,"alive":false,"calls":[],"idleS":9000,"bashS":null,"pending":false,"reason":null,"stuck":false}]
+    """
+    guard let all = try? JSONDecoder().decode([ControlSession].self, from: Data(json.utf8)) else { expect("control: decodes", false, true); return }
+    expect("control: decodes", all.count, 3)
+    expect("control: ended sessions are not listed", SessionControlText.live(all).map(\.session), ["aaaa1111", "bbbb2222"])
+    expect("control: folder name", all[0].folder, "shop")
+    expect("control: bash line", SessionControlText.bash(all[0]) ?? "", "Bash 5 min: npm test")
+    expect("control: no call, no line", SessionControlText.bash(all[1]) == nil, true)
+    expect("control: spans", [SessionControlText.span(40), SessionControlText.span(300), SessionControlText.span(7200)], ["40 s", "5 min", "2 h"])
+    let r1 = SessionControlText.newlyStuck(all, seen: [])
+    expect("control: a newly stuck session is announced", r1.announce.map(\.session), ["aaaa1111"])
+    let r2 = SessionControlText.newlyStuck(all, seen: r1.keep)
+    expect("control: not twice for the same reason", r2.announce.count, 0)
+    expect("control: only what is still stuck is kept", SessionControlText.newlyStuck([all[1]], seen: r1.keep).keep.isEmpty, true)
+    expect("control: abort list names the call", SessionControlText.abortList(all[0]), "• 5 min: npm test")
+}

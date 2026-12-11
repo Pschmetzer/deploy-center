@@ -6,7 +6,8 @@
         "/Applications/Deploy Center.app/Contents/Resources/mcp/server.mjs"
       ],
       "env": {
-        "DEPLOYS_MCP_ALLOW_DEPLOY": "0"
+        "DEPLOYS_MCP_ALLOW_DEPLOY": "0",
+        "DEPLOYS_MCP_SESSION_CONTROL": "1"
       }
     }
   }

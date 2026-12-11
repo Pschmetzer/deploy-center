@@ -1,0 +1,245 @@
+// Deploy Center — Claude Code sessions on this Mac, with a hand on them: which ones work, wait or hang, the Bash call
+// that runs and for how long, and three actions: a message (delivered at the session's next step), "stop and report",
+// and ending a hung test. The figures come from `deploys control list --json` (lib/x-control.sh, fed by the option
+// session_control of the Claude Code plugin deploy-center). Nothing here approves a permission prompt or changes a
+// session's permission mode; ending a call asks first.
+
+import AppKit
+import SwiftUI
+
+struct ControlCall: Decodable, Equatable {
+    let pid: Int
+    let ageS: Int
+    let procs: Int?
+    let command: String
+}
+
+struct ControlSession: Decodable, Equatable, Identifiable {
+    struct Bash: Decodable, Equatable { let command: String; let since: Double? }
+    let session: String
+    let cwd: String
+    let pid: Int?
+    let state: String
+    let lastAt: Double?
+    let lastEvent: String?
+    let lastTool: String?
+    let bash: Bash?
+    let alive: Bool?
+    let calls: [ControlCall]
+    let idleS: Int?
+    let bashS: Int?
+    let pending: Bool
+    let reason: String?
+    let stuck: Bool
+    var id: String { session }
+    var folder: String { URL(fileURLWithPath: cwd).lastPathComponent.isEmpty ? cwd : URL(fileURLWithPath: cwd).lastPathComponent }
+    var live: Bool { state != "ended" && state != "gone" }
+}
+
+enum SessionControlText {
+    /// Live sessions, the stuck ones first, then by folder.
+    static func live(_ all: [ControlSession]) -> [ControlSession] {
+        all.filter(\.live).sorted { ($0.stuck ? 0 : 1, $0.folder.lowercased(), $0.session) < ($1.stuck ? 0 : 1, $1.folder.lowercased(), $1.session) }
+    }
+
+    /// "5 min", "40 s", "2 h"
+    static func span(_ s: Int) -> String {
+        if s < 90 { return "\(s) s" }
+        if s < 5400 { return "\(s / 60) min" }
+        return "\(s / 3600) h"
+    }
+
+    static func state(_ s: ControlSession) -> String {
+        switch s.state {
+        case "working": return L("working", "arbeitet")
+        case "waiting": return L("waiting", "wartet")
+        default: return s.state
+        }
+    }
+
+    /// "Bash 4 min: npm test" or nil when no call runs.
+    static func bash(_ s: ControlSession) -> String? {
+        guard let b = s.bash else { return nil }
+        let cmd = b.command.replacingOccurrences(of: "\n", with: " ")
+        let c = cmd.count > 90 ? String(cmd.prefix(90)) + "…" : cmd
+        return "Bash \(span(s.bashS ?? 0)): " + LogTools.maskSecrets(c)
+    }
+
+    static func summary(_ all: [ControlSession]) -> String {
+        let l = live(all), stuck = l.filter(\.stuck).count
+        if stuck > 0 { return L("Claude Code: \(l.count) live, \(stuck) stuck", "Claude Code: \(l.count) aktiv, \(stuck) hängen") }
+        return L("Claude Code: \(l.count) live", "Claude Code: \(l.count) aktiv")
+    }
+
+    /// One notification per session and reason: a different reason later is news again.
+    static func stuckKey(_ s: ControlSession) -> String { "\(s.session):\(s.reason ?? "")" }
+
+    /// The keys to announce now, and the keys to remember (only what is still stuck, so the memory stays small).
+    static func newlyStuck(_ all: [ControlSession], seen: Set<String>) -> (announce: [ControlSession], keep: Set<String>) {
+        let stuck = all.filter { $0.live && $0.stuck }
+        return (stuck.filter { !seen.contains(stuckKey($0)) }, Set(stuck.map(stuckKey)))
+    }
+
+    static func abortList(_ s: ControlSession) -> String {
+        s.calls.map { "• " + span($0.ageS) + ": " + LogTools.maskSecrets(String($0.command.replacingOccurrences(of: "\n", with: " ").prefix(100))) }.joined(separator: "\n")
+    }
+}
+
+@MainActor
+final class SessionControlStore: ObservableObject {
+    static let shared = SessionControlStore()
+    static let notifyKey = "sessionControlStuckNotify"
+    private let seenKey = "sessionControlStuckSeen"
+    @Published private(set) var sessions: [ControlSession] = []
+    /// False until the first answer; an error leaves the list empty and says so.
+    @Published private(set) var loaded = false
+    @Published private(set) var failed: String?
+    @Published private(set) var message: String?
+    private var task: Task<Void, Never>?
+
+    var live: [ControlSession] { SessionControlText.live(sessions) }
+    var stuckCount: Int { live.filter(\.stuck).count }
+
+    /// One `deploys control list --json` every 20 seconds while the Claude Code line is switched on.
+    func start() {
+        guard task == nil else { return }
+        task = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refresh()
+                try? await Task.sleep(nanoseconds: 20_000_000_000)
+            }
+        }
+    }
+
+    func refresh() async {
+        guard UserDefaults.standard.object(forKey: LocalSessionsMonitor.key) as? Bool ?? true else { return }
+        do {
+            let s = try await Tool.json(["control", "list", "--json"], as: [ControlSession].self, timeout: 30)
+            if s != sessions { sessions = s }
+            failed = nil; loaded = true
+            tell(s)
+        } catch {
+            if !sessions.isEmpty { sessions = [] }
+            failed = LogTools.maskSecrets(error.localizedDescription); loaded = true
+        }
+    }
+
+    /// The first look is the silent baseline, so what already hangs at launch is not announced.
+    private func tell(_ s: [ControlSession]) {
+        let d = UserDefaults.standard
+        let first = d.object(forKey: seenKey) == nil
+        let r = SessionControlText.newlyStuck(s, seen: Set(d.stringArray(forKey: seenKey) ?? []))
+        d.set(Array(r.keep), forKey: seenKey)
+        guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true else { return }
+        for x in r.announce {
+            Notify.remind(L("A Claude Code session hangs", "Eine Claude-Code-Sitzung hängt"),
+                          "\(Demo.mask(x.folder)): \(x.reason ?? SessionControlText.state(x))",
+                          id: "control-stuck-" + SessionControlText.stuckKey(x))
+        }
+    }
+
+    func send(_ s: ControlSession, text: String) async {
+        await act(["control", "send", s.session, text], done: L("Message sent to \(Demo.mask(s.folder)); it arrives at the next step.",
+                                                               "Nachricht an \(Demo.mask(s.folder)) gesendet; sie kommt beim nächsten Schritt an."))
+    }
+
+    func stop(_ s: ControlSession) async {
+        await act(["control", "send", s.session, "--stop"], done: L("\(Demo.mask(s.folder)) was asked to stop and report.",
+                                                                    "\(Demo.mask(s.folder)) soll anhalten und berichten."))
+    }
+
+    /// Ends the Bash calls running over 60 s: only after a click and a confirmation listing them.
+    func abort(_ s: ControlSession) async {
+        guard !s.calls.isEmpty else { return }
+        let a = NSAlert()
+        a.messageText = L("End the running test of “\(Demo.mask(s.folder))”?", "Laufenden Test von „\(Demo.mask(s.folder))“ abbrechen?")
+        a.informativeText = L("These Bash calls are ended (those running over 60 s) and the session is told why:\n\(SessionControlText.abortList(s))",
+                              "Diese Bash-Aufrufe werden beendet (die länger als 60 s laufen) und die Sitzung erfährt den Grund:\n\(SessionControlText.abortList(s))")
+        a.addButton(withTitle: L("Keep running", "Weiterlaufen lassen"))
+        a.addButton(withTitle: L("End calls", "Aufrufe beenden")).hasDestructiveAction = true
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertSecondButtonReturn else { return }
+        await act(["control", "abort", s.session, "--yes"], done: L("Calls of \(Demo.mask(s.folder)) ended.", "Aufrufe von \(Demo.mask(s.folder)) beendet."))
+    }
+
+    private func act(_ args: [String], done: String) async {
+        do { _ = try await Tool.run(args, timeout: 30); message = done }
+        catch { message = LogTools.maskSecrets(error.localizedDescription) }
+        await refresh()
+    }
+}
+
+struct SessionControlView: View {
+    @ObservedObject var store = SessionControlStore.shared
+    @State private var composing: ControlSession?
+    @State private var text = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L("Claude Code sessions", "Claude-Code-Sitzungen")).font(.title2.bold())
+            if let e = store.failed {
+                Text(e).foregroundStyle(.secondary)
+            } else if store.loaded && store.live.isEmpty {
+                Text(L("No session reports in. Turn on the option session_control in the Claude Code plugin deploy-center; then every session shows up here.",
+                       "Keine Sitzung meldet sich. Schalte im Claude-Code-Plugin deploy-center die Option session_control ein; dann erscheint hier jede Sitzung."))
+                    .foregroundStyle(.secondary)
+            } else {
+                ScrollView {
+                    VStack(spacing: 8) { ForEach(store.live) { row($0) } }
+                }
+            }
+            if let m = store.message { Text(m).font(.caption).foregroundStyle(.secondary) }
+            Text(L("Messages are plain text the session reads at its next step. Nothing here approves a permission prompt.",
+                   "Nachrichten sind Text, den die Sitzung beim nächsten Schritt liest. Hier wird keine Berechtigungsabfrage bestätigt."))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(16).frame(minWidth: 520, minHeight: 320)
+        .task { await store.refresh() }
+        .sheet(item: $composing) { s in
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L("Message to \(Demo.mask(s.folder))", "Nachricht an \(Demo.mask(s.folder))")).font(.headline)
+                TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
+                HStack {
+                    Spacer()
+                    Button(L("Cancel", "Abbrechen")) { composing = nil }.keyboardShortcut(.cancelAction)
+                    Button(L("Send", "Senden")) {
+                        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        composing = nil
+                        if !t.isEmpty { Task { await store.send(s, text: t) } }
+                    }.keyboardShortcut(.defaultAction).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }.padding(16).frame(width: 420)
+        }
+    }
+
+    private func row(_ s: ControlSession) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(Demo.mask(s.folder)).font(.headline)
+                Text(SessionControlText.state(s)).font(.caption).foregroundStyle(.secondary)
+                if s.pending { Text(L("message waiting", "Nachricht wartet")).font(.caption).foregroundStyle(.blue) }
+                Spacer()
+            }
+            if let b = SessionControlText.bash(s) { Text(b).font(.system(.caption, design: .monospaced)).lineLimit(2) }
+            if s.stuck, let r = s.reason { Text(r).font(.caption).foregroundStyle(.orange) }
+            HStack {
+                Button(L("Message …", "Nachricht …")) { text = ""; composing = s }
+                Button(L("Ask to stop", "Stoppen lassen")) { Task { await store.stop(s) } }
+                if !s.calls.isEmpty { Button(L("Abort test …", "Test abbrechen …")) { Task { await store.abort(s) } } }
+            }.controlSize(.small)
+        }
+        .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 8).fill(s.stuck ? Color.orange.opacity(0.12) : Color.secondary.opacity(0.08)))
+    }
+}
+
+/// One line in the menu, only when sessions report in; it opens the window.
+struct SessionControlMenuSection: View {
+    @ObservedObject var store = SessionControlStore.shared
+    @Environment(\.openWindow) private var openWindow
+    var body: some View {
+        if !store.live.isEmpty {
+            Button(SessionControlText.summary(store.sessions) + " …") { openWindow(id: "control"); NSApp.activate(ignoringOtherApps: true) }
+        }
+    }
+}

@@ -2,7 +2,7 @@
   "name": "deploy-center",
   "displayName": "Deploy Center",
   "version": "0.16.0",
-  "description": "Works with the deploys CLI: after a push, say what is waiting to go live; read failed build logs and fix them; deploy only after the user says yes.",
+  "description": "Works with the deploys CLI: after a push, say what is waiting to go live; read failed build logs and fix them; deploy only after the user says yes. Optional: Deploy Center watches your Claude Code sessions, ends hung tests and hands them your messages.",
   "author": {
     "name": "Deploy Center",
     "url": "https://deploycenter.app"
@@ -15,7 +15,9 @@
     "vercel",
     "render",
     "auto-deploy",
-    "build-logs"
+    "build-logs",
+    "sessions",
+    "monitoring"
   ],
   "userConfig": {
     "push_reminder": {
@@ -41,6 +43,12 @@
       "title": "Hint after a failed deploy",
       "description": "After a failed deploy through deploys, point Claude to the read-only log analysis (/deploy-center:deploys-diagnose). Nothing is retried or changed.",
       "default": true
+    },
+    "session_control": {
+      "type": "boolean",
+      "title": "Session control from Deploy Center",
+      "description": "Every session writes a small heartbeat to ~/.config/deploys/control (folder, state, the Bash call that runs; nothing leaves this Mac), so Deploy Center can show stuck sessions, end a hung test and hand a session your message at its next step. Messages are plain text; nothing is ever allowed or approved for you.",
+      "default": false
     }
   }
 }

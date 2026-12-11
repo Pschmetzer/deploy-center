@@ -709,6 +709,8 @@ struct DeployCenterApp: App {
         }
         // Claude Code cloud sessions on GitHub: done, waiting, stuck (app/Sessions.swift).
         Window(L("Cloud Sessions", "Cloud-Sessions"), id: "sessions") { SessionsView() }
+        // Claude Code sessions on this Mac: message, stop, end a hung test (app/SessionControl.swift).
+        Window(L("Claude Code Sessions", "Claude-Code-Sitzungen"), id: "control") { SessionControlView() }
         // Free disk space: a report of old worktrees, deleted only after a click and a confirmation.
         Window(L("Free Disk Space", "Speicher freigeben"), id: "clean") { DiskCleanView() }
         // Local checkouts against origin/main: fast-forward and back to main, never a checkout with changes (app/RepoCare.swift).
@@ -730,7 +732,7 @@ struct DeployCenterApp: App {
             // drawn into the icon (PerfMonitor.icon) instead of standing next to it.
             Image(nsImage: PerfMonitor.icon(active ? "paperplane.fill" : (failed ? "exclamationmark.triangle.fill" : (overBudget ? "dollarsign.circle.fill" : "paperplane")),
                                             level: perfIndicator ? perf.level : nil))
-                .task { appDelegate.attach(store); store.boot(); PerfMonitor.shared.start(); LocalSessionsMonitor.shared.start() }
+                .task { appDelegate.attach(store); store.boot(); PerfMonitor.shared.start(); LocalSessionsMonitor.shared.start(); SessionControlStore.shared.start() }
                 .modifier(OpensSettingsOnRequest(store: store))
                 .accessibilityLabel("Deploy Center")
                 .accessibilityValue(active ? L("deploying", "deployt gerade")
@@ -842,6 +844,7 @@ struct MenuBarContent: View {
         if perfIndicator { PerfMenuSection() }
         if localSessionsIndicator { LocalSessionsMenuSection() }
         if localSessionsIndicator { DesktopSessionsMenuSection() }
+        if localSessionsIndicator { SessionControlMenuSection() }
         StrandedMenuSection()
         PRsMenuSection()
         if tipOn { Text(L("Tip: ", "Tipp: ") + Tips.tip()).foregroundStyle(.secondary) }

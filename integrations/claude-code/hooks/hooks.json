@@ -1,5 +1,5 @@
 {
-  "description": "After a git push, one read-only line: what is waiting to go live (deploys changed). Before a deploy, the user is asked first, with risk and window. After a failed deploy, Claude is pointed to the read-only log analysis. Optional: the push line at session start.",
+  "description": "After a git push, one read-only line: what is waiting to go live (deploys changed). Before a deploy, the user is asked first, with risk and window. After a failed deploy, Claude is pointed to the read-only log analysis. Optional: the push line at session start. With session_control on: every session reports a small heartbeat to Deploy Center (folder, state, the Bash call that runs) and receives the messages you send it from Deploy Center; it never allows anything by itself.",
   "hooks": {
     "PreToolUse": [
       {
@@ -19,6 +19,15 @@
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/before-config-edit.sh\"",
             "timeout": 10
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/session-beacon.sh\"",
+            "timeout": 5
           }
         ]
       }
@@ -43,6 +52,15 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/session-beacon.sh\"",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "PostToolUseFailure": [
@@ -55,6 +73,15 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/session-beacon.sh\"",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "SessionStart": [
@@ -64,6 +91,48 @@
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/after-push.sh\" --session-start",
             "timeout": 20
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/session-beacon.sh\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/session-beacon.sh\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/session-beacon.sh\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/session-beacon.sh\"",
+            "timeout": 5
           }
         ]
       }

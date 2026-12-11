@@ -141,6 +141,9 @@ tests/localsessions-tests.sh providers/*
 tests/localsessions-tests.sh tests/fixtures/*
 tests/localsessions-tests.sh tests/cli/*
 tests/localsessions-tests.sh tests/providers/*
+tests/control-tests.sh deploys
+tests/control-tests.sh lib/x-control.sh
+tests/control-tests.sh integrations/claude-code/scripts/*
 tests/desktopsessions-tests.sh deploys
 tests/desktopsessions-tests.sh lib/*
 tests/desktopsessions-tests.sh tests/fixtures/*
