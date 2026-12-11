@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gating deploys: GitHub Actions or Deploy Center · Deploy Center</title>
+<meta name="description" content="You can gate a deploy in a GitHub Actions workflow or with Deploy Center&#x27;s checks. What each gives you for CI, a freeze, a cost brake and a rollback, and how they combine.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/compare/deploy-center-vs-github-actions-gating/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/compare/deploy-center-vs-github-actions-gating/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/vergleich/deploy-center-oder-github-actions-gating/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/compare/deploy-center-vs-github-actions-gating/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-11">
+<meta property="article:published_time" content="2026-12-11">
+<meta property="og:title" content="Gating deploys: GitHub Actions or Deploy Center · Deploy Center">
+<meta property="og:description" content="You can gate a deploy in a GitHub Actions workflow or with Deploy Center&#x27;s checks. What each gives you for CI, a freeze, a cost brake and a rollback, and how they combine.">
+<meta property="og:url" content="https://deploycenter.app/compare/deploy-center-vs-github-actions-gating/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Gating deploys: GitHub Actions or Deploy Center · Deploy Center">
+<meta name="twitter:description" content="You can gate a deploy in a GitHub Actions workflow or with Deploy Center&#x27;s checks. What each gives you for CI, a freeze, a cost brake and a rollback, and how they combine.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "Gating deploys: GitHub Actions or Deploy Center",
+  "description": "You can gate a deploy in a GitHub Actions workflow or with Deploy Center's checks. What each gives you for CI, a freeze, a cost brake and a rollback, and how they combine.",
+  "url": "https://deploycenter.app/compare/deploy-center-vs-github-actions-gating/",
+  "mainEntityOfPage": "https://deploycenter.app/compare/deploy-center-vs-github-actions-gating/",
+  "datePublished": "2026-12-11",
+  "dateModified": "2026-12-11",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does the action deploy by default?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. deploy defaults to false. It reports until a workflow sets it."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Can I try it without deploying?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Yes. dry-run: true writes the plan to the job summary and starts nothing."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does the app block on red CI?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. In the app a red CI shows \"CI is red\" and Deploy starts anyway; use the CLI where the rule must hold."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Compare",
+    "item": "https://deploycenter.app/compare/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Gating deploys: GitHub Actions or Deploy Center",
+    "item": "https://deploycenter.app/compare/deploy-center-vs-github-actions-gating/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/compare/">Compare</a></p>
+<h1>Gating deploys: GitHub Actions or Deploy Center</h1>
+<p class="answer">A workflow is code you write and review, and it runs on GitHub's runners. Deploy Center ships the checks ready-made and runs on your Mac or as a CLI in CI. The gates are the same ideas, so the choice is who writes and keeps them.</p>
+<p class="meta">Last updated <time datetime="2026-12-11">11 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/vergleich/deploy-center-oder-github-actions-gating/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="table">The gates side by side</h2>
+<div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
+  <thead><tr><th scope="col"></th><th scope="col">GitHub Actions workflow</th><th scope="col">Deploy Center</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">CI must be green</th><td>You write it with <code>needs</code> or a check query</td><td><code>--when-green</code>: green or no checks go, pending is waited for, red is skipped</td></tr>
+    <tr><th scope="row">Deploy freeze</th><td>You write it</td><td><code>window.json</code>; <code>--force</code> with a reason is journaled</td></tr>
+    <tr><th scope="row">Cost brake</th><td>You write it</td><td><code>deploys budget set 50</code> stops <code>deploy-changed --yes</code> over the budget</td></tr>
+    <tr><th scope="row">Risk</th><td>You write it</td><td><code>deploys risk</code>: migrations, lockfiles, config, size</td></tr>
+    <tr><th scope="row">Rollback check</th><td>You write it</td><td><code>deploys verify</code>: 5xx on all three tries rolls back</td></tr>
+    <tr><th scope="row">Shows what waits</th><td>Only what you build in</td><td><code>deploys changed</code> across hosts</td></tr>
+    <tr><th scope="row">Runs where</th><td>GitHub's runners</td><td>Your Mac, or the CLI on Linux and in CI</td></tr>
+    <tr><th scope="row">Secrets</th><td>Repository secrets</td><td>Keychain or environment</td></tr>
+  </tbody>
+</table></div>
+<h2 id="combine">They combine</h2>
+<p>The repository ships a GitHub Action, <code>integrations/action</code>, that runs <code>deploys changed</code> in a workflow. It deploys only when the workflow sets <code>deploy: true</code>, and it takes the gates as inputs: <code>when-green</code>, <code>max-cost</code>, <code>fail-on-risk</code> and <code>dry-run</code>. So a workflow can keep the trigger (a label, a schedule) and use Deploy Center's checks.</p>
+<h2 id="watch">What to watch in a workflow</h2>
+<ul><li>Scheduled workflows stop after 60 days without repository activity.</li><li>With <code>deploy: true</code> the action refuses <code>pull_request_target</code>, <code>workflow_run</code> and <code>issue_comment</code> unless you allow it, since they run with secrets for events anyone can start.</li><li>Pin the action to a tag or a full commit SHA, not to <code>main</code>.</li></ul>
+<h2 id="pick">How to pick</h2>
+<p>One host, one pipeline you already review as code: a workflow. Several hosts and a Mac you work on: Deploy Center. Both: the action. See <a href="/compare/ways-to-deploy-on-demand/">Deploy on demand compared</a> for the other ways to start a deploy.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Does the action deploy by default?</summary><p>No. <code>deploy</code> defaults to false. It reports until a workflow sets it.</p></details>
+  <details><summary>Can I try it without deploying?</summary><p>Yes. <code>dry-run: true</code> writes the plan to the job summary and starts nothing.</p></details>
+  <details><summary>Does the app block on red CI?</summary><p>No. In the app a red CI shows "CI is red" and Deploy starts anyway; use the CLI where the rule must hold.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/ci/">Deploy from CI</a> · <a href="/docs/safe-deploy/">Safe deploys</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/compare/ways-to-deploy-on-demand/">Deploy on demand: hook, CLI, Actions or Deploy Center</a></li>
+  <li><a href="/guides/deploy-only-when-ci-is-green/">Deploy only when CI is green</a></li>
+  <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/datenschutz.html">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>
