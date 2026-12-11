@@ -21,7 +21,7 @@ slowbuilds_from() {  # slowbuilds_from <now> <days> <recent> <threshold> <projec
         | {project:$g[0].name, platform:$g[0].platform, recentBuilds:($r | length), baselineBuilds:($b | length),
            recentSeconds:($r | med), usualSeconds:($b | med)}
         | if .baselineBuilds >= 4 and .recentBuilds >= 1 and .usualSeconds > 0
-          then . + {percent:(((.recentSeconds / .usualSeconds - 1) * 100) | round), slower:(.recentSeconds > .usualSeconds * (1 + $thr / 100))}
+          then . + {percent:(((.recentSeconds / .usualSeconds - 1) * 100) | round), slower:(.recentSeconds * 100 > .usualSeconds * (100 + $thr))}
           else . + {percent:null, slower:false} end)
     | sort_by(-(.percent // -1000), .project) as $rows
     | {days:$days, thresholdPercent:$thr, recent:$recent, slower:($rows | map(select(.slower)) | length), projects:$rows}'
@@ -40,13 +40,21 @@ slowbuilds_print() {  # stdin is the JSON
   jq -r 'if .slower > 0 then "\(.slower) project(s) build slower than usual: look at new dependencies, a lost cache or a bigger bundle (deploys logs <project>)." else empty end' <<<"$j"
 }
 
+# slowbuilds_num <value> <max>: the number without leading zeros, when it is 1 to max (00 is zero, not a number).
+slowbuilds_num() {
+  case "$1" in ''|*[!0-9]*) return 1 ;; esac
+  [ "${#1}" -le 4 ] || return 1
+  [ $((10#$1)) -ge 1 ] && [ $((10#$1)) -le "$2" ] || return 1
+  echo $((10#$1))
+}
+
 x_slowbuilds_main() {
   local days=30 recent=3 thr=40 project="" jf out
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0|????*) die_usage "--days takes a number of days, 1 to 999" ;; esac; days="$2"; shift ;;
-      --recent) case "${2:-}" in ''|*[!0-9]*|0|[0-9][0-9][0-9]*) die_usage "--recent takes a number of builds, 1 to 99" ;; esac; recent="$2"; shift ;;
-      --threshold) case "${2:-}" in ''|*[!0-9]*|0|????*) die_usage "--threshold takes a percent, 1 to 999" ;; esac; thr="$2"; shift ;;
+      --days) days="$(slowbuilds_num "${2:-}" 999)" || die_usage "--days takes a number of days, 1 to 999"; shift ;;
+      --recent) recent="$(slowbuilds_num "${2:-}" 99)" || die_usage "--recent takes a number of builds, 1 to 99"; shift ;;
+      --threshold) thr="$(slowbuilds_num "${2:-}" 999)" || die_usage "--threshold takes a percent, 1 to 999"; shift ;;
       --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
       --json) json=1 ;;
       *) die_usage "Unknown option $1. Usage: deploys slowbuilds [--days 30] [--recent 3] [--threshold 40] [--project <p>] [--json]" ;;

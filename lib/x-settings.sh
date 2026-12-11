@@ -16,7 +16,12 @@ SETTINGS_FILES="providers.json rules.json window.json budget.json prices.json gr
 # 0 when nothing in the pretty-printed JSON on stdin would be masked. af_mask cuts a line over 4000 characters, which is
 # no secret: a long line is checked in overlapping windows (a key is far shorter than the 1000 characters they overlap).
 settings_clean() {
-  local txt; txt="$(awk '{ n = length($0); if (n <= 3500) print; else for (i = 1; i <= n; i += 2000) print substr($0, i, 3000) }')"
+  local txt in; in="$(cat)"
+  txt="$(printf '%s\n' "$in" | awk '{ n = length($0); if (n <= 3500) print; else for (i = 1; i <= n; i += 2000) print substr($0, i, 3000) }')"
+  [ "$(printf '%s\n' "$txt" | af_mask 2>/dev/null)" = "$txt" ] || return 1
+  # The windows cut an assignment from its quoted value (TOKEN='<6000 characters>'): the same lines with every long run
+  # of characters shortened keep the quotes and the name together.
+  txt="$(printf '%s\n' "$in" | perl -pe 'if (length($_) > 3500) { s/([A-Za-z0-9_+\/=.-]{200})[A-Za-z0-9_+\/=.-]+/$1/g }')" || return 1
   [ "$(printf '%s\n' "$txt" | af_mask 2>/dev/null)" = "$txt" ]
 }
 
@@ -28,10 +33,12 @@ settings_export_doc() {  # the document on stdout; skipped files on stderr; no c
     jq -S . "$CONFIG_DIR/$f" > "$d/$f" 2>/dev/null || { echo "Left out $f: it is not valid JSON" >&2; rm -f "$d/$f"; continue; }
     if ! settings_clean < "$d/$f"; then echo "Left out $f: it holds something that looks like a key" >&2; rm -f "$d/$f"; fi
   done
+  local rc=0
   if ls "$d"/*.json >/dev/null 2>&1; then
-    jq -n '{deployCenterSettings:1, files:(reduce inputs as $x ({}; . + {(input_filename | sub(".*/"; "")): $x}))}' "$d"/*.json
-  else jq -n '{deployCenterSettings:1, files:{}}'; fi
+    jq -n '{deployCenterSettings:1, files:(reduce inputs as $x ({}; . + {(input_filename | sub(".*/"; "")): $x}))}' "$d"/*.json || rc=$?
+  else jq -n '{deployCenterSettings:1, files:{}}' || rc=$?; fi
   rm -rf "$d"
+  return "$rc"
 }
 
 settings_import() {  # settings_import <file> <yes>
@@ -43,7 +50,8 @@ settings_import() {  # settings_import <file> <yes>
   while IFS= read -r f; do
     n=$((n+1)); cur=""
     [ -s "$CONFIG_DIR/$f" ] && cur="$(jq -S . "$CONFIG_DIR/$f" 2>/dev/null || true)"
-    if [ -z "$cur" ]; then new=$((new+1)); echo "  new      $f"
+    if [ -z "$cur" ] && [ -e "$CONFIG_DIR/$f" ]; then chg=$((chg+1)); echo "  changed  $f (the file here is empty or not valid JSON)"
+    elif [ -z "$cur" ]; then new=$((new+1)); echo "  new      $f"
     elif [ "$cur" = "$(jq -S --arg f "$f" '.files[$f]' "$src")" ]; then same=$((same+1)); echo "  same     $f"
     else chg=$((chg+1)); echo "  changed  $f"; fi
     if [ "$yes" = 1 ] && [ "$cur" != "$(jq -S --arg f "$f" '.files[$f]' "$src")" ]; then
