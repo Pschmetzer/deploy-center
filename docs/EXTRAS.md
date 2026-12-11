@@ -109,6 +109,15 @@ deploys by-platform --days 90 --json
 
 Counted as [`deploys digest`](CLI.md) counts. The CLI's own lines (notes, refusals) are left out.
 
+## bursts: deploy storms
+
+```bash
+deploys bursts                       # days with 3x the usual number of deploys or more (and at least 5)
+deploys bursts --days 30 --factor 4 --json
+```
+
+The usual day is the median of the days that had a deploy. [`deploys heatmap`](CLI.md) shows every day; this names the outliers.
+
 ## Adding one
 
 Put `lib/x-<name>.sh` next to `deploys`. It defines `x_<name>_main` (dashes in the name become underscores) and says what it

@@ -11,7 +11,7 @@ Status: **PR** = umgesetzt, **offen** = noch nicht gebaut.
 2. `deploys buildtimes` – Build-Zeiten je Projekt als p50, p90 und Maximum aus den `seconds` des Journals, mit der Zahl der Builds. Beleg: `slowbuilds` vergleicht nur neu gegen üblich; „p90", „percentil" 0 Treffer. Status: PR (`deploys buildtimes`).
 3. `deploys after-hours` – Deploys außerhalb der Arbeitszeit (`--hours 08-18`, Wochenende) in der Ortszeit, je Projekt, und die Fehlerquote drinnen gegen draußen. Beleg: `when` zählt Fehlschläge nach Stunde in UTC, ohne Arbeitszeit; „after-hours" 0 Treffer. Status: PR (`deploys after-hours`).
 4. `deploys by-platform` – je Plattform: Projekte, Deploys, Fehlschläge, Fehlerquote, mittlere Build-Zeit. Beleg: `digest` und `weeks` zählen gesamt oder je Projekt, nie je Plattform; „by-platform" 0 Treffer. Status: PR (`deploys by-platform`).
-5. `deploys bursts` – Tage mit auffällig vielen Deploys (mindestens dreimal der Median der Tage mit Deploys), mit den Fehlschlägen dieses Tages. Beleg: `heatmap` zeigt Tage, nennt aber keine Ausreißer; „burst" nur in `lib/localsessions.sh` für Sitzungen. Status: offen.
+5. `deploys bursts` – Tage mit auffällig vielen Deploys (mindestens dreimal der Median der Tage mit Deploys), mit den Fehlschlägen dieses Tages. Beleg: `heatmap` zeigt Tage, nennt aber keine Ausreißer; „burst" nur in `lib/localsessions.sh` für Sitzungen. Status: PR (`deploys bursts`).
 6. `deploys pairs` – Projekte, die oft gemeinsam deployt werden (binnen 10 Minuten), als Vorschlag für `deploys group`. Beleg: `group` muss man von Hand füllen; „pairs", „zusammen deploy" 0 Treffer. Status: offen.
 
 ## Was gerade nicht stimmt
