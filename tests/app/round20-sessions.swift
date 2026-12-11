@@ -59,3 +59,14 @@ func controlSession20(_ id: String = "cccc3333", state: String = "working", bash
     expect("20-4 no limit", SessionControlText.limitLevel(controlSession20(bash: "npm test")) ?? -1, -1)
     expect("20-4 no call", SessionControlText.limitText(controlSession20(extra: #","stuckAfterMin":20"#)) ?? "nil", "nil")
 }
+
+@MainActor func suite_round20_usage() {
+    // 5: CPU and memory, and when they stand out.
+    let s = controlSession20(extra: #","cpu":140.4,"mb":2150"#)
+    expect("20-5 both", SessionControlText.usage(s) ?? "nil", "CPU 140 % · " + PerfText.gb(2150))
+    expect("20-5 only memory", SessionControlText.usage(controlSession20(extra: #","mb":300"#)) ?? "nil", "300 MB")
+    expect("20-5 none", SessionControlText.usage(controlSession20()) ?? "nil", "nil")
+    expect("20-5 not heavy", SessionControlText.heavy(s), false)
+    expect("20-5 heavy CPU", SessionControlText.heavy(controlSession20(extra: #","cpu":250"#)), true)
+    expect("20-5 heavy memory", SessionControlText.heavy(controlSession20(extra: #","mb":5000"#)), true)
+}
