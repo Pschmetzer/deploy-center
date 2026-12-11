@@ -15,3 +15,14 @@ import AppKit
            SessionControlText.newlyAsking([controlSession20(extra: #","asking":{"kind":"input","since":1},"askingS":900"#)], seen: []).announce.count, 0)
     expect("21-1 answered: forgotten", SessionControlText.newlyAsking([controlSession20()], seen: r1.keep).keep.isEmpty, true)
 }
+
+@MainActor func suite_round21_runtime() {
+    // 2: how long a session runs and how many steps it took.
+    let s = controlSession20(extra: #","startedAt":1000,"tools":34"#)
+    let now = Date(timeIntervalSince1970: 1000 + 7200)
+    expect("21-2 runtime and steps", SessionControlText.runtime(s, now: now) ?? "nil", L("running 2 h · 34 steps", "läuft seit 2 h · 34 Schritte"))
+    expect("21-2 one step", SessionControlText.runtime(controlSession20(extra: #","startedAt":1000,"tools":1"#), now: now) ?? "nil",
+           L("running 2 h · 1 step", "läuft seit 2 h · 1 Schritt"))
+    expect("21-2 no steps yet", SessionControlText.runtime(controlSession20(extra: #","startedAt":1000"#), now: now) ?? "nil", L("running 2 h", "läuft seit 2 h"))
+    expect("21-2 no start", SessionControlText.runtime(controlSession20(), now: now) ?? "nil", "nil")
+}

@@ -41,6 +41,9 @@ struct ControlSession: Decodable, Equatable, Identifiable {
     let stuckAfterMin: Double?
     let cpu: Double?
     let mb: Double?
+    /// When the session started and how many tool steps it took (IDEEN-21 2).
+    let startedAt: Double?
+    let tools: Double?
     var id: String { session }
     var folder: String { URL(fileURLWithPath: cwd).lastPathComponent.isEmpty ? cwd : URL(fileURLWithPath: cwd).lastPathComponent }
     var live: Bool { state != "ended" && state != "gone" }
@@ -236,6 +239,14 @@ enum SessionControlText {
         let l = live(all), stuck = l.filter(\.stuck).count
         if stuck > 0 { return L("Claude Code: \(l.count) live, \(stuck) stuck", "Claude Code: \(l.count) aktiv, \(stuck) hängen") }
         return L("Claude Code: \(l.count) live", "Claude Code: \(l.count) aktiv")
+    }
+
+    /// "running 2 h · 34 steps" (IDEEN-21 2); nil without a start time.
+    static func runtime(_ s: ControlSession, now: Date) -> String? {
+        guard let start = s.startedAt, start > 0 else { return nil }
+        let t = L("running \(span(max(0, Int(now.timeIntervalSince1970 - start))))", "läuft seit \(span(max(0, Int(now.timeIntervalSince1970 - start))))")
+        guard let n = s.tools.map({ Int($0) }), n > 0 else { return t }
+        return t + (n == 1 ? L(" · 1 step", " · 1 Schritt") : L(" · \(n) steps", " · \(n) Schritte"))
     }
 
     /// Permission questions open for 5 minutes or more that were not announced yet (IDEEN-21 1), and the keys to
@@ -538,6 +549,7 @@ struct SessionControlView: View {
             HStack {
                 Text(Demo.mask(s.folder)).font(.headline)
                 Text(SessionControlText.state(s)).font(.caption).foregroundStyle(.secondary)
+                if let r = SessionControlText.runtime(s, now: Date()) { Text(r).font(.caption).foregroundStyle(.tertiary) }
                 if let p = SessionControlText.pendingText(s) { Text(p).font(.caption).foregroundStyle(.blue) }
                 Spacer()
             }
