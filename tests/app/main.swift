@@ -38,6 +38,7 @@ MainActor.assumeIsolated {
     suite_round18_main()
     suite_round17_queuecache()
     suite_round22_sessions()
+    suite_round22_pin()
     suite_round21_sessions()
     suite_round21_runtime()
     suite_round21_folder()

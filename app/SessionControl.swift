@@ -230,6 +230,12 @@ enum SessionControlText {
         }
     }
 
+    /// Pinned sessions come right after the stuck ones (IDEEN-22 2); the order inside each part stays.
+    static func pinnedFirst(_ list: [ControlSession], pinned: Set<String>) -> [ControlSession] {
+        let stuck = list.filter(\.stuck), rest = list.filter { !$0.stuck }
+        return stuck + rest.filter { pinned.contains($0.session) } + rest.filter { !pinned.contains($0.session) }
+    }
+
     /// Muted sessions (IDEEN-22 1): what is announced leaves them out, and only live ones stay muted.
     static func unmuted(_ announce: [ControlSession], muted: Set<String>) -> [ControlSession] { announce.filter { !muted.contains($0.session) } }
     static func pruneMuted(_ muted: Set<String>, live: [ControlSession]) -> Set<String> { muted.intersection(live.map(\.session)) }
@@ -406,6 +412,12 @@ final class SessionControlStore: ObservableObject {
     private var task: Task<Void, Never>?
     /// Sessions whose notifications are off until they end (IDEEN-22 1); kept in the preferences.
     @Published private(set) var muted: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "sessionControlMuted") ?? [])
+    /// Sessions kept on top (IDEEN-22 2); kept in the preferences while they live.
+    @Published private(set) var pinned: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "sessionControlPinned") ?? [])
+    func togglePin(_ s: ControlSession) {
+        if pinned.remove(s.session) == nil { pinned.insert(s.session) }
+        UserDefaults.standard.set(Array(pinned), forKey: "sessionControlPinned")
+    }
     func toggleMute(_ s: ControlSession) {
         if muted.remove(s.session) == nil { muted.insert(s.session) }
         UserDefaults.standard.set(Array(muted), forKey: "sessionControlMuted")
@@ -439,6 +451,8 @@ final class SessionControlStore: ObservableObject {
             failed = nil; loaded = true; loadedAt = Date()
             let keep = SessionControlText.pruneMuted(muted, live: SessionControlText.live(s))
             if keep != muted { muted = keep; UserDefaults.standard.set(Array(keep), forKey: "sessionControlMuted") }
+            let pins = SessionControlText.pruneMuted(pinned, live: SessionControlText.live(s))
+            if pins != pinned { pinned = pins; UserDefaults.standard.set(Array(pins), forKey: "sessionControlPinned") }
             tell(s)
             tellAsking(s)
         } catch {
@@ -656,7 +670,7 @@ struct SessionControlView: View {
             } else {
                 ScrollView {
                     VStack(spacing: 8) {
-                        let shown = SessionControlText.shown(sortOrder == "idle" ? SessionControlText.byIdle(store.live) : store.live, onlyStuck: onlyStuck).filter { SessionControlText.matches($0, search) }
+                        let shown = SessionControlText.shown(SessionControlText.pinnedFirst(sortOrder == "idle" ? SessionControlText.byIdle(store.live) : store.live, pinned: store.pinned), onlyStuck: onlyStuck).filter { SessionControlText.matches($0, search) }
                         ForEach(shown) { row($0) }
                         if shown.isEmpty && !search.isEmpty {
                             Text(L("No session matches the search.", "Keine Sitzung passt zur Suche.")).foregroundStyle(.secondary)
@@ -824,6 +838,11 @@ struct SessionControlView: View {
     private func row(_ s: ControlSession) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
+                Button { store.togglePin(s) } label: { Image(systemName: store.pinned.contains(s.session) ? "star.fill" : "star") }
+                    .buttonStyle(.borderless).foregroundStyle(store.pinned.contains(s.session) ? Color.yellow : Color.secondary)
+                    .help(store.pinned.contains(s.session) ? L("Pinned: stays on top; click to unpin", "Angeheftet: bleibt oben; klicken löst sie")
+                                                           : L("Keep this session on top", "Diese Sitzung oben halten"))
+                    .accessibilityLabel(store.pinned.contains(s.session) ? L("Unpin", "Lösen") : L("Pin", "Anheften"))
                 Text(Demo.mask(s.folder)).font(.headline)
                 Text(SessionControlText.state(s)).font(.caption).foregroundStyle(.secondary)
                 if let r = SessionControlText.runtime(s, now: Date()) { Text(r).font(.caption).foregroundStyle(.tertiary) }
