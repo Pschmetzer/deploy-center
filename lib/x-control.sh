@@ -343,8 +343,22 @@ x_control_main() {
         | map(select(.[1] > 0) | "\(.[1]) \(.[0])")) | join(" · ")' <<<"$row"
       ;;
     show)
+      [ "$#" -le 1 ] || die_usage "Usage: deploys control show <session> [--json]"
+      # a session whose record was cleaned: its line in the history, if it has one
+      if ! id="$(control_resolve "${1:-}" 2>/dev/null)" && [ -n "${1:-}" ] && [ -f "$CONTROL_DIR/history.jsonl" ]; then
+        row="$(jq -c --arg w "$1" 'select(type == "object" and (.session == $w or (($w | length) >= 4 and (.session // "" | startswith($w)))))' \
+          "$CONTROL_DIR/history.jsonl" 2>/dev/null | tail -n 1)"
+        if [ -n "$row" ]; then
+          if [ "${json:-0}" = 1 ]; then jq -c '. + {cleaned: true}' <<<"$row"; return 0; fi
+          jq -r 'def m: . / 60 | floor | tostring + " min";
+            "\(.session)  \(.cwd | split("/") | map(select(. != "")) | last // "?")  (\(.cwd))",
+            "  ended      \(if .endedAt then (.endedAt | strflocaltime("%Y-%m-%d %H:%M")) else "?" end)\(if .how == "gone" then " (without a goodbye)" else "" end), ran \(if .runS != null then (.runS | m) else "?" end)",
+            "  steps      \(.tools // 0) tool calls\(if (.failures // 0) > 0 then " (\(.failures) failed)" else "" end)\(if .prompts != null then ", \(.prompts) prompts" else "" end)",
+            "  (from the history: its record was cleaned)"' <<<"$row"
+          return 0
+        fi
+      fi
       id="$(control_resolve "${1:-}")"; shift || true
-      [ "$#" -eq 0 ] || die_usage "Usage: deploys control show <session> [--json]"
       text="$CONTROL_DIR/inbox/$id.jsonl"; n=0; [ -f "$text" ] && n="$(grep -c . "$text" || true)"
       calls="$CONTROL_DIR/delivered-$id.log"
       row="$(control_rows | jq -c --arg s "$id" --argjson n "${n:-0}" --arg last "$(if [ -f "$calls" ]; then tail -n 1 "$calls"; fi)" --argjson now "$(date +%s)" '

@@ -266,6 +266,9 @@ expect "clean removes ended" "$("$D" control clean --days 0 --json | jq -r .remo
 # history: clean leaves one line per session it removes
 h="$("$D" control history --json)"
 expect "history: the cleaned session is remembered" "$(jq -r '.[0] | .session + " " + .cwd + " " + .how' <<<"$h")" "$sid /w/shop ended"
+expect "show: a cleaned session from the history" "$("$D" control show abcd1234 | tail -n 1)" "  (from the history: its record was cleaned)"
+expect "show --json: a cleaned session is marked" "$("$D" control show "$sid" --json | jq -r '.cleaned')" "true"
+expect "show: an unknown session still says so" "$("$D" control show nosuchthing 2>&1 >/dev/null | grep -c 'No session')" "1"
 expect "history: failed tool calls too" "$(jq -r '.[0].failures' <<<"$h")" "1"
 expect "history: tool calls and prompts are counted" "$(jq -r '.[0] | [(.tools > 0), (.prompts >= 1)] | map(tostring) | join(" ")' <<<"$h")" "true true"
 expect "history: only for the user" "$(stat -c %a "$DEPLOYS_CONFIG/control/history.jsonl" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/control/history.jsonl")" "600"
