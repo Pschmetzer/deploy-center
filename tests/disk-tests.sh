@@ -436,5 +436,32 @@ expect "full soon: not again the same day" "$(grep -c '^notify Disk full soon' "
 LANG=de_DE.UTF-8 htick $(( t0 + 3 * d + 7200 )) 8000000
 expect "full soon: next day again, in German" "$(grep -c '^notify Speicher bald voll Voll in etwa' "$calls")" 1
 
+# Simulators: test devices go with disk free, not while xcodebuild runs. Runtimes: all but the newest per platform go
+# by click; one that comes with Xcode (not deletable) stays but still counts as the newest.
+mkdir -p "$HOME/Library/Developer/XCTestDevices/ABC"; : > "$calls"
+cat > "$tmp/runtimes.json" <<'J'
+{"A1":{"identifier":"A1","platformIdentifier":"com.apple.platform.iphonesimulator","version":"17.5","sizeBytes":8589934592,"deletable":true},
+ "A2":{"identifier":"A2","platformIdentifier":"com.apple.platform.iphonesimulator","version":"18.2","sizeBytes":9663676416,"deletable":true},
+ "A3":{"identifier":"A3","platformIdentifier":"com.apple.platform.iphonesimulator","version":"17.10","sizeBytes":1073741824,"deletable":true},
+ "W1":{"identifier":"W1","platformIdentifier":"com.apple.platform.watchsimulator","version":"10.5","sizeBytes":4294967296,"deletable":false},
+ "W2":{"identifier":"W2","platformIdentifier":"com.apple.platform.watchsimulator","version":"11.0","sizeBytes":4294967296,"deletable":false},
+ "V1":{"identifier":"V1","platformIdentifier":"com.apple.platform.xrsimulator","version":"2.0","sizeBytes":4294967296,"deletable":true}}
+J
+printf '#!/bin/bash\necho "xcrun $*" >> "%s"\n[ "$*" = "simctl runtime list -j" ] && cat "%s"\nexit 0\n' "$calls" "$tmp/runtimes.json" > "$tmp/bin/xcrun"
+cli disk free --yes >/dev/null 2>&1
+expect "simulators: test devices deleted" "$(grep -c '^xcrun simctl --set testing delete all$' "$calls")" 1
+printf '#!/bin/bash\necho "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test"\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"; : > "$calls"
+cli disk free --yes >/dev/null 2>&1
+expect "simulators: not while xcodebuild runs" "$(grep -c 'set testing' "$calls") $(grep -c '^xcrun simctl delete unavailable$' "$calls")" "0 1"
+plan="$(json=1 cli disk clear sim-runtimes --json)"
+expect "sim-runtimes: plan lists the older iOS ones" "$(echo "$plan" | jq -r '[.items[].id] | sort | join(",")') $(echo "$plan" | jq .kb)" "A1,A3 9437184"
+expect "sim-runtimes: plan deletes nothing" "$(grep -c 'runtime delete' "$calls")" 0
+expect "sim-runtimes: refused while xcodebuild runs" "$(cli disk clear sim-runtimes --yes >/dev/null 2>&1 && echo ran || echo refused) $(grep -c 'runtime delete' "$calls")" "refused 0"
+rm -f "${tmp:?}/bin/ps"
+res="$(json=1 cli disk clear sim-runtimes --yes --json)"
+expect "sim-runtimes: deleted A1 and A3 only" "$(grep '^xcrun simctl runtime delete' "$calls" | awk '{print $NF}' | sort | tr '\n' ' ')" "A1 A3 "
+expect "sim-runtimes: result" "$(echo "$res" | jq -c '{deleted, ok}')" '{"deleted":true,"ok":true}'
+printf '#!/bin/bash\necho "xcrun $*" >> "%s"\n' "$calls" > "$tmp/bin/xcrun"
+
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"
