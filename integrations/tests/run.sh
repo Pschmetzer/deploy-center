@@ -548,6 +548,14 @@ echo '{"title":"x","projects":[{"name":"app-web","url":"https://a.redir.test/"},
 STATUSPAGE_RETRY_WAIT=0 sp --config "$tmp/sp-redir.json" --out "$tmp/spr" >/dev/null
 expect "statuspage: a redirect to localhost is not followed" "$(grep -c '127.0.0.1' "$tmp/sp-curl.log")" 0
 expect "statuspage: a redirect to a public host is followed" "$(grep -c 'next.up.test' "$tmp/sp-curl.log")" 1
+# Other spellings of a private address (curl reads them as 127.0.0.1 or 169.254.169.254) are no public host.
+eval "$(sed -n '/^public_url() {/,/^}/p' statuspage/statuspage.sh)"
+for u in http://0x7f.0.0.1/ http://0177.0.0.1/ http://0251.0376.0251.0376/ http://2130706433/ http://127.1/ https://localhost./ http://1.2.3.04/; do
+  public_url "$u" && fail "statuspage: $u is not public" "taken as public" || ok "statuspage: $u is not public"
+done
+for u in http://8.8.8.8/ https://example.com/ https://cafe.example/ https://dead.beef/x http://93.184.216.34:8080/; do
+  public_url "$u" && ok "statuspage: $u is public" || fail "statuspage: $u is public" "refused"
+done
 expect "statuspage: the hop's final answer counts" "$(jq -c '[.projects[] | .check.up]' "$tmp/spr/status.json")" '[false,true]'
 expect "statuspage: timeline is the last 30" "$(jq '.timeline | length' <<<"$st")" 30
 expect "statuspage: timeline newest first, only listed, live and failed" "$(jq -r '.timeline[0] | "\(.name) \(.result)"' <<<"$st")" "API failed"
