@@ -238,6 +238,11 @@ enum SessionControlText {
         return parts.joined(separator: " · ")
     }
 
+    /// The whole sent line: the note, then "picked up" and the steps since, where known.
+    static func sentLine(_ text: String, at: Date, now: Date, pending: Bool, toolsAtSend: Double?, tools: Double?) -> String {
+        ([sentNote(text, at: at, now: now)] + [pickedUp(pending: pending), stepsSince(atSend: toolsAtSend, now: tools)].compactMap { $0 })
+            .joined(separator: " · ")
+    }
     /// "picked up" after the sent line (IDEEN-28 2), once no message waits unread any more; nil while one waits.
     static func pickedUp(pending: Bool) -> String? { pending ? nil : L("picked up", "abgeholt") }
 
@@ -1563,9 +1568,8 @@ struct SessionControlView: View {
             if s.stuck, let r = s.reason { Text(SessionControlText.reasonText(r)).font(.caption).foregroundStyle(.orange) }
             if let sent = store.lastSent[s.session] {
                 TimelineView(.periodic(from: .now, by: 30)) { ctx in
-                    Text(SessionControlText.sentNote(sent.text, at: sent.at, now: ctx.date)
-                         + (SessionControlText.pickedUp(pending: s.pending).map { " · " + $0 } ?? "")
-                         + (SessionControlText.stepsSince(atSend: store.sentTools[s.session], now: s.tools).map { " · " + $0 } ?? ""))
+                    Text(SessionControlText.sentLine(sent.text, at: sent.at, now: ctx.date, pending: s.pending,
+                                                     toolsAtSend: store.sentTools[s.session], tools: s.tools))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }

@@ -39,6 +39,7 @@ MainActor.assumeIsolated {
     suite_round17_queuecache()
     suite_round28_steps()
     suite_round28_pickedup()
+    suite_round28_sentline()
     suite_round27_wait()
     suite_round27_name()
     suite_round27_endedresume()
