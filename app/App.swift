@@ -689,6 +689,7 @@ struct DeployCenterApp: App {
             WindowCommands()
             DiskCleanCommand()
             RepoCareCommand()
+            ReportCommand()
             // Edit → Find (⌘F): the build log's find bar. In the main window ⌘F still goes to the search.
             TextEditingCommands()
             // View menu: demo mode without opening Settings (⌥⌘D is the system's Dock shortcut).
@@ -721,6 +722,8 @@ struct DeployCenterApp: App {
         Window(L("Free Disk Space", "Speicher freigeben"), id: "clean") { DiskCleanView() }
         // Local checkouts against origin/main: fast-forward and back to main, never a checkout with changes (app/RepoCare.swift).
         Window(L("Repo Upkeep", "Repo-Pflege"), id: "repos") { RepoCareView() }
+        // The weekly and monthly report: deploys, failures, build minutes, savings; CSV and PDF (app/Report.swift).
+        Window(L("Report", "Bericht"), id: "report") { ReportView() }
         Settings { SettingsView(store: store) }
         MenuBarExtra(isInserted: $showMenuBar) {
             MenuBarContent(store: store)
