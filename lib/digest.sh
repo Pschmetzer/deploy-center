@@ -2,6 +2,7 @@
 # lib/digest.sh — `deploys digest`: the last days (a week by default) from the journal, as a few lines or JSON.
 #
 #   deploys digest [--days 7] [--json | --format markdown] [--no-savings]
+#   deploys digest --by-owner [--days 7] [--json]     the same journal per owner of owners.json (lib/x-owners.sh)
 #
 # Counts: "deploys" are the lines with the result live, and the starts the terminal journaled as "other"
 # ("Started from the terminal ...", "Started by deploy-changed ..."); failures are "failed"; rollbacks,
@@ -78,17 +79,24 @@ digest_markdown() {
 }
 
 digest_main() {
-  local days=7 savings=1 jf now out sv="null" fmt=""
+  local days=7 savings=1 jf now out sv="null" fmt="" byowner=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --no-savings) savings=0 ;;
+      --by-owner) byowner=1 ;;
       --format) fmt="${2:-}"; shift; case "$fmt" in markdown|text|json) ;; *) die "--format is markdown, text or json" ;; esac ;;
-      *) die "Unknown option $1. Usage: deploys digest [--days 7] [--json | --format markdown] [--no-savings]" ;;
+      *) die "Unknown option $1. Usage: deploys digest [--days 7] [--json | --format markdown] [--no-savings] [--by-owner]" ;;
     esac
     shift
   done
   [ "$days" -le 3650 ] || die "--days: 3650 at most"
+  if [ "$byowner" = 1 ]; then
+    declare -F owners_digest >/dev/null || die "--by-owner needs lib/x-owners.sh next to deploys."
+    [ -z "$fmt" ] || [ "$fmt" = json ] || die "--by-owner is text or --json"
+    [ "$fmt" != json ] || json=1
+    owners_digest "$days"; return $?
+  fi
   jf="$(journal_file)"; now="$(date +%s)"
   if [ -s "$jf" ]; then out="$(digest_from "$now" "$days" < "$jf")"; else out="$(digest_from "$now" "$days" < /dev/null)"; fi
   if [ "$savings" = 1 ]; then
