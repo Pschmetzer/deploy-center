@@ -20,6 +20,8 @@ struct JournalEntry: Codable, Identifiable {
     /// entries have neither; the history keeps working without them.
     var sha: String? = nil
     var deployId: String? = nil
+    /// Vercel, however the platform was written (older entries kept "Vercel", the script writes "vercel").
+    var isVercel: Bool { platform.lowercased() == "vercel" }
     init(at: Date = Date(), platform: String, name: String, result: String, seconds: Double?, detail: String?,
          sha: String? = nil, deployId: String? = nil) {
         self.at = at; self.platform = platform; self.name = name; self.result = result; self.seconds = seconds; self.detail = detail
@@ -74,7 +76,12 @@ enum Journal {
 
     /// "<journal>.lock", a folder, as the script takes it (deploys journal_add): waited for two
     /// seconds at most, and a stale lock never costs a line.
-    static func withFileLock<T>(_ body: () -> T) -> T {
+    static func withFileLock<T>(_ body: () -> T) -> T { withFileLock { _ in body() } }
+
+    /// Same lock; `body` is told whether it holds it. Without it (a stale lock) the caller decides:
+    /// the appender parks its line in the `.pending` file instead of writing into a file a
+    /// second writer may be rewriting.
+    static func withFileLock<T>(_ body: (_ locked: Bool) -> T) -> T {
         let l = url.path + ".lock"
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         var locked = false
@@ -83,12 +90,48 @@ enum Journal {
             Thread.sleep(forTimeInterval: 0.1)
         }
         defer { if locked { rmdir(l) } }
-        return body()
+        return body(locked)
     }
+
+    /// Lines that could not be written because the lock was not free; merged by the next append.
+    static var pendingURL: URL { url.appendingPathExtension("pending") }
 
     private static func appendNow(_ e: JournalEntry) {
         lock.lock(); defer { lock.unlock() }
-        withFileLock { appendLocked(e) }
+        withFileLock { (locked: Bool) in
+            if locked {
+                drainPending()
+                appendLocked(e)
+            } else {
+                parkPending(e)
+            }
+        }
+    }
+    private static func parkPending(_ e: JournalEntry) {
+        let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601
+        guard let data = try? enc.encode(e) else { return }
+        let line = data + Data("\n".utf8)
+        let fm = FileManager.default
+        do {
+            if fm.fileExists(atPath: pendingURL.path) {
+                let h = try FileHandle(forWritingTo: pendingURL)
+                defer { try? h.close() }
+                try h.seekToEnd(); try h.write(contentsOf: line)
+            } else {
+                guard fm.createFile(atPath: pendingURL.path, contents: line, attributes: [.posixPermissions: 0o600]) else { throw CocoaError(.fileWriteUnknown) }
+            }
+            Log.write("journal: lock busy, entry parked")
+        } catch { Log.write("journal: could not park an entry (\(error.localizedDescription))") }
+    }
+    /// Moves the parked lines into the journal (the lock is held); the file goes only after they are in.
+    static func drainPending() {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: pendingURL.path), let text = try? String(contentsOf: pendingURL, encoding: .utf8) else { return }
+        let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
+        for l in text.split(separator: "\n") {
+            if let e = try? dec.decode(JournalEntry.self, from: Data(l.utf8)) { appendLocked(e) }
+        }
+        try? fm.removeItem(at: pendingURL)
     }
     private static func appendLocked(_ e: JournalEntry) {
         migrate()
@@ -193,7 +236,12 @@ enum Journal {
         migrate()
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
         let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
-        let all = text.split(separator: "\n").compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }
+        var all = text.split(separator: "\n").compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }
+        // Lines parked while the lock was busy show up at once, before the next append merges them.
+        if let p = try? String(contentsOf: pendingURL, encoding: .utf8) {
+            all += p.split(separator: "\n").compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }
+            all.sort { $0.at < $1.at }
+        }
         return limit == .max ? all : Array(all.suffix(limit))
     }
 
@@ -209,7 +257,7 @@ enum Journal {
             return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
         }
         func usd(_ e: JournalEntry) -> String {
-            guard e.platform == "Vercel", ["live", "failed", "forced", "preview", "rollback"].contains(e.result),
+            guard e.isVercel, ["live", "failed", "forced", "preview", "rollback"].contains(e.result),
                   let p = perBuild?(e.name) else { return "" }
             return String(format: "%.2f", p)
         }

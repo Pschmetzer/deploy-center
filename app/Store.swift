@@ -245,12 +245,10 @@ final class Store: ObservableObject {
         let sum = known.reduce(0, +).formatted(.currency(code: "USD"))
         return "≈ " + sum + (known.count < perBuild.count ? "+" : "")
     }
-    /// Build costs a month at the pace of the last 7 whole days. Today is not over yet: half a day
-    /// of builds would pull the pace down (billing days are UTC, like `today`).
+    /// Build costs for the month (see `CostForecast.monthEstimate`): so far plus the pace of the last
+    /// 7 whole days for the days to come (billing days are UTC, like `today`).
     nonisolated static func monthPace(_ days: [Costs.Day], today: String) -> Double? {
-        let whole = days.filter { $0.day < today }.suffix(7)
-        guard !whole.isEmpty else { return nil }
-        return whole.map(\.build).reduce(0, +) / Double(whole.count) * 30
+        CostForecast.monthEstimate(days, today: today)
     }
 
     /// Once a day: if the pace of the last 7 days passes 80 % of the monthly budget (Settings), say so.
