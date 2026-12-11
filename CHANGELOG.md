@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `deploys compare <A> <B>` puts two projects side by side (platform, branch, live commit, state, age) and marks what differs; read only, `--json` for scripts
+- Mac app: ticking, clearing and selecting rows writes the list once, and the remembered ticks are saved after a short pause instead of on every row, so large lists stay responsive
 - Mac app: the performance panel shows the CPU temperature (hottest die sensor, Apple silicon), coloured by macOS's thermal state, so you can see whether cooling helps. A "Cooling pad on" switch and a comparison (median temperature, fan speed and warm minutes with and without the pad at similar load, from perf/thermal.jsonl) show whether a cooling pad makes a difference
 - Team file: a repo GitHub answers 404 for (private, no access, wrong name) is shown as unreadable instead of "no shared file", so approvals and observers no longer drop out silently
 - Docker image: carries the standard OCI labels (source, license, version, revision), so GitHub links the package to the repository
