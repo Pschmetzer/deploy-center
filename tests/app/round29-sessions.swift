@@ -41,3 +41,12 @@ import Foundation
     expect("29-5 steps", SessionControlText.totals([a, b]) ?? "nil",
            L("All sessions: ", "Alle Sitzungen: ") + "CPU 120 % · " + PerfText.gb(2048) + " · " + L("340 steps", "340 Schritte"))
 }
+
+@MainActor func suite_round29_endedtool() {
+    // 6: the last step before the end.
+    let e = controlSession("e", state: "ended", lastTool: "Bash"), n = controlSession("n", state: "ended")
+    expect("29-6 tool", SessionControlText.endedTool(e) ?? "nil", L(" · last Bash", " · zuletzt Bash"))
+    expect("29-6 none", SessionControlText.endedTool(n) ?? "nil", "nil")
+    let now = Date(timeIntervalSince1970: 61)
+    expect("29-6 full", SessionControlText.endedFull(e, now: now), SessionControlText.endedLine(e, now: now) + L(" · last Bash", " · zuletzt Bash"))
+}

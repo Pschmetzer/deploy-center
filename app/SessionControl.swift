@@ -204,6 +204,15 @@ enum SessionControlText {
         guard let start = s.startedAt, start > 0, let end = s.lastAt, end > start else { return nil }
         return L(" · ran \(span(Int(end - start)))", " · lief \(span(Int(end - start)))")
     }
+    /// The last step before the session ended (IDEEN-29 6): " · last Bash", so one that stopped mid-way shows it.
+    static func endedTool(_ s: ControlSession) -> String? {
+        guard let t = s.lastTool, !t.isEmpty else { return nil }
+        return L(" · last \(t)", " · zuletzt \(t)")
+    }
+    /// The whole "Just ended" line: folder and when, how long it ran, its last step.
+    static func endedFull(_ s: ControlSession, now: Date) -> String {
+        endedLine(s, now: now) + (ranFor(s) ?? "") + (endedTool(s) ?? "")
+    }
     /// The "Just ended" lines without those hidden by the person (IDEEN-27 7); one that ends later shows again.
     static func unhiddenEnded(_ ended: [ControlSession], hidden: Set<String>) -> [ControlSession] {
         ended.filter { !hidden.contains($0.session) }
@@ -1368,7 +1377,7 @@ struct SessionControlView: View {
                             }
                         }
                         ForEach(ended) { e in
-                            Text(SessionControlText.endedLine(e, now: Date()) + (SessionControlText.ranFor(e) ?? "")).font(.caption)
+                            Text(SessionControlText.endedFull(e, now: Date())).font(.caption)
                                 // Right-click: the command that resumes it (IDEEN-27 3); only copied.
                                 .contextMenu {
                                     if let c = SessionControlText.resumeCommand(e) {
