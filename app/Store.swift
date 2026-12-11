@@ -661,7 +661,7 @@ final class Store: ObservableObject {
     private var booted = false
     func boot() {
         guard !booted else { return }
-        booted = true
+        booted = true; Store.current = self   // for the Shortcuts actions (AppIntents.swift)
         if UserDefaults.standard.bool(forKey: "hideDock") { NSApp.setActivationPolicy(.accessory) }
         Task.detached(priority: .utility) { LogoCache.sweep() }
         if !UserDefaults.standard.bool(forKey: "migratedCacheV2") {
