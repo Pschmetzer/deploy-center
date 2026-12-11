@@ -21,6 +21,14 @@ deploys heatmap --weeks 26 --project web --json
 ```
 
 Counted as [`deploys digest`](CLI.md) counts, in UTC. Only the journal is read.
+## trend: a sparkline per project
+
+```bash
+deploys trend                        # one sparkline per project: deploys a day for 30 days, failures marked below
+deploys trend web --days 14 --json
+```
+
+Counted as [`deploys digest`](CLI.md) counts, in UTC. Only the journal is read; at most 20 projects, the busiest first.
 
 ## Adding one
 

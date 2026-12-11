@@ -21,6 +21,14 @@ deploys heatmap --weeks 26 --project web --json
 ```
 
 Gezählt wie bei [`deploys digest`](CLI.md), in UTC. Gelesen wird nur das Journal.
+## trend: eine Sparkline je Projekt
+
+```bash
+deploys trend                        # je Projekt eine Sparkline: Deploys pro Tag der letzten 30 Tage, Fehlschläge darunter
+deploys trend web --days 14 --json
+```
+
+Gezählt wie bei [`deploys digest`](CLI.md), in UTC. Gelesen wird nur das Journal; höchstens 20 Projekte, die geschäftigsten zuerst.
 
 ## Einen neuen hinzufügen
 
