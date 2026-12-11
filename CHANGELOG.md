@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys disk free` also removes Claude worktrees (`.claude/worktrees/*`) unused for the set days ("Delete old Claude things after", 3/7/14/30): no commit, change or transcript in that time, no process in them, not the folder of an open Claude app session. Uncommitted changes go to `refs/deploy-center/backup/<name>` first and ignored files such as `.env` to the backup folder; worktrees with more than 200 MB untracked stay. `deploys disk old-worktrees` lists every worktree with its reason.
+
 - `deploys disk clear git-repack`: repositories whose packs hold the same objects many times (at least 20 packs, more than twice the objects' size) are packed again with each object once; history and branches stay. A button in the Free Disk Space window.
 
 - "Where is the space?" in the Free Disk Space window, and `deploys disk map`: every folder of 0.5 GB and more on the Mac with what it is (git history, dependencies, worktrees, Claude, Docker, caches, chat media, models, system) and what can be done, the APFS Data volume against what was found, simulator runtimes and files of 2 GB and more.

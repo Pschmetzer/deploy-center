@@ -60,8 +60,10 @@ enum DiskText {
         case "snapshots": return L("Local snapshots", "Lokale Snapshots")
         case "clean": return L("Old worktrees and Docker build cache", "Alte Worktrees und Docker-Build-Cache")
         case "worktrees-done": return L("Finished Claude worktrees", "Fertige Claude-Worktrees")
+        case "worktrees-old": return L("Unused Claude worktrees", "Ungenutzte Claude-Worktrees")
         case "worktrees-merged": return L("Merged project folders (worktrees)", "Gemergte Projektordner (Worktrees)")
         case "git-repack": return L("Git history packed several times", "Mehrfach gepackte Git-Historie")
+        case "worktrees-idle": return L("Unused project folders (worktrees)", "Ungenutzte Projektordner (Worktrees)")
         case "deps": return L("node_modules of idle projects", "node_modules ruhender Projekte")
         case "transcripts": return L("Old Claude Code transcripts", "Alte Claude-Code-Verläufe")
         default: return id
@@ -69,7 +71,7 @@ enum DiskText {
     }
 
     /// Categories with their own delete button (`deploys disk clear <id>`).
-    static let clearable: Set<String> = ["docker", "caches", "pip", "bun", "trash", "worktrees-merged", "git-repack"]
+    static let clearable: Set<String> = ["docker", "caches", "pip", "bun", "trash", "worktrees-merged", "worktrees-idle", "git-repack"]
     static func clearWhat(_ id: String) -> String {
         switch id {
         case "docker": return L("Every unused Docker image and the whole build cache. Containers and volumes stay; images come back with the next pull or build.", "Alle ungenutzten Docker-Images und der ganze Build-Cache. Container und Volumes bleiben; Images kommen beim nächsten Pull oder Build wieder.")
@@ -77,6 +79,7 @@ enum DiskText {
         case "pip": return L("pip's download cache. Packages are downloaded again when needed.", "Der Download-Cache von pip. Pakete werden bei Bedarf neu geladen.")
         case "bun": return L("bun's download cache. Packages are downloaded again when needed.", "Der Download-Cache von bun. Pakete werden bei Bedarf neu geladen.")
         case "trash": return L("Everything in the Trash, for good. This cannot be undone.", "Alles im Papierkorb, endgültig. Das lässt sich nicht rückgängig machen.")
+        case "worktrees-idle": return L("Worktree folders next to your projects that nobody used for the set days and that no open Claude session holds. Uncommitted changes are kept in the repository (refs/deploy-center/backup/…), .env and other ignored files in Deploy Center's backup folder. Branches stay.", "Worktree-Ordner neben deinen Projekten, die die eingestellten Tage niemand benutzt hat und die keine offene Claude-Session hält. Offene Änderungen bleiben im Repo erhalten (refs/deploy-center/backup/…), .env und andere ignorierte Dateien im Sicherungsordner von Deploy Center. Branches bleiben.")
         case "git-repack": return L("Repositories whose packs hold the same objects many times are packed again, each object once (git repack -a -d). History, branches and your code stay; it can take several minutes.", "Repos, deren Packs dieselben Objekte mehrfach enthalten, werden neu gepackt, jedes Objekt nur einmal (git repack -a -d). Historie, Branches und dein Code bleiben; das kann einige Minuten dauern.")
         case "worktrees-merged": return L("Worktree folders next to your projects whose PR is merged on GitHub with exactly this commit, without changes and not in use. Only the folder goes; branches and commits stay.", "Worktree-Ordner neben deinen Projekten, deren PR auf GitHub mit genau diesem Stand gemergt ist, ohne Änderungen und nicht in Benutzung. Nur der Ordner geht; Branches und Commits bleiben.")
         default: return ""
@@ -87,6 +90,7 @@ enum DiskText {
         switch c.id {
         case "trash": return L("Empty it in Finder", "Im Finder leeren")
         case "claude-projects": return L("Older than the days set above: the button; memory stays", "Älter als oben eingestellt: räumt der Knopf; Memory bleibt")
+        case "worktrees-idle": return L("Unused for the set days, no open session; changes and .env backed up first", "Die eingestellten Tage unbenutzt, keine offene Session; Änderungen und .env werden vorher gesichert")
         case "git-repack": return L("The same objects in many packs; compacting keeps all history", "Dieselben Objekte in vielen Packs; Verdichten behält die ganze Historie")
         case "worktrees-merged": return L("PR merged on GitHub, no changes, not in use; branches stay", "PR auf GitHub gemergt, keine Änderungen, nicht in Benutzung; Branches bleiben")
         case "claude-app": return L("Sessions' folders: delete old sessions in the Claude app", "Ordner der Sessions: alte Sessions in der Claude-App löschen")
@@ -186,7 +190,7 @@ final class DiskModel: ObservableObject {
         guard !checkingMerged else { return }
         checkingMerged = true; begin("merged"); defer { checkingMerged = false; end("merged") }
         // Slow checks of their own: merged worktrees against GitHub, git packs against their objects.
-        for id in ["git-repack", "worktrees-merged"] {
+        for id in ["git-repack", "worktrees-merged", "worktrees-idle"] {
             if let p = try? JSONDecoder().decode(ClearPlan.self, from: try await Tool.run(["disk", "clear", id, "--json"], timeout: 900)) {
                 extras[id] = DiskReport.Category(id: id, kb: p.kb, action: "manual", timedOut: nil, stale: nil, freeableKB: nil, parts: nil)
             }
@@ -361,12 +365,12 @@ struct DiskSpaceSection: View {
                     } else {
                         Text(L("Measuring what can go …", "Wird gemessen, was weg kann …")).font(.headline)
                     }
-                    Picker(L("Delete Claude transcripts after", "Claude-Verläufe löschen nach"), selection: Binding(get: { disk.transcriptDays }, set: { d in Task { await disk.setTranscriptDays(d) } })) {
+                    Picker(L("Delete old Claude things after", "Alte Claude-Sachen löschen nach"), selection: Binding(get: { disk.transcriptDays }, set: { d in Task { await disk.setTranscriptDays(d) } })) {
                         ForEach([3, 7, 14, 30], id: \.self) { d in Text(L("\(d) days", "\(d) Tagen")).tag(d) }
                     }
                     .pickerStyle(.menu).fixedSize().font(.caption)
                     if disk.freeing { DiskElapsed(op: "free") } else if disk.preparing { DiskElapsed(op: "prepare") }
-                    Text(L("Plus finished Claude worktrees (PR merged on GitHub, no changes, not in use), node_modules of idle projects and Claude transcripts older than \(disk.transcriptDays) days. Shows the list and asks first.", "Dazu fertige Claude-Worktrees (PR auf GitHub gemergt, keine Änderungen, nicht in Benutzung), node_modules ruhender Projekte und Claude-Verläufe älter als \(disk.transcriptDays) Tage. Zeigt die Liste und fragt vorher."))
+                    Text(L("Plus Claude worktrees unused for \(disk.transcriptDays) days or merged (changes and .env are backed up first, open sessions keep theirs), node_modules of idle projects and Claude transcripts older than \(disk.transcriptDays) days. Shows the list and asks first.", "Dazu Claude-Worktrees, die \(disk.transcriptDays) Tage unbenutzt oder gemergt sind (Änderungen und .env werden vorher gesichert, offene Sessions behalten ihre), node_modules ruhender Projekte und Claude-Verläufe älter als \(disk.transcriptDays) Tage. Zeigt die Liste und fragt vorher."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
