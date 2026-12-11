@@ -64,10 +64,12 @@ selfupdate_main() {
     else echo "This copy says its version is '$cur', so it cannot be compared. The latest release is $latest."; fi
     return 0
   fi
-  local how; how="$(selfupdate_how)"
+  local how news; how="$(selfupdate_how)"
   if selfupdate_newer "$latest" "$cur"; then
-    if [ "$json" = 1 ]; then jq -nc --arg c "$cur" --arg l "$latest" --arg h "$how" '{current:$c, latest:$l, update:true, command:$h, error:null}'
-    else echo "Update available: $cur -> $latest"; echo "To update: $how"; fi
+    # what the update brings (IDEEN-21-cli-b #10): after updating, `whatsnew --since` shows every section since this one
+    news="deploys whatsnew --since $cur"
+    if [ "$json" = 1 ]; then jq -nc --arg c "$cur" --arg l "$latest" --arg h "$how" --arg w "$news" '{current:$c, latest:$l, update:true, command:$h, whatsnew:$w, error:null}'
+    else echo "Update available: $cur -> $latest"; echo "To update: $how"; echo "Then what changed: $news"; fi
     return 10
   fi
   if [ "$json" = 1 ]; then jq -nc --arg c "$cur" --arg l "$latest" '{current:$c, latest:$l, update:false, error:null}'

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys self-update --check` names `deploys whatsnew --since <your version>` when an update is out, and `--json` has it as `whatsnew`
 - `deploys doctor --text` also checks the settings files as `deploys lint` does: a broken `window.json` is a `FIX` line (and `--strict` exits 1)
 - `deploys journal restore <file|latest>` puts a copy from `journal backup` back: without `--yes` it only says what would change, the copy's chain must hold, and the journal now is backed up first
 

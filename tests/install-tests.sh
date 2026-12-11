@@ -286,8 +286,10 @@ out="$(DEPLOYS_UPDATE_BASE="$(su_rel 99.0.0)" su --check)"; rc=$?
 expect "self-update --check: newer release: exit 10" "$rc" 10
 contains "self-update --check: names both versions" "$out" "$version -> 99.0.0"
 contains "self-update --check: prints the update command" "$out" "install.sh"
+contains "self-update --check: names whatsnew since this version" "$out" "deploys whatsnew --since $version"
 out="$(DEPLOYS_UPDATE_BASE="$(su_rel 99.0.0)" su --check --json)"
 expect "self-update --check --json: update true and the latest" "$(jq -r '"\(.update) \(.latest)"' <<<"$out")" "true 99.0.0"
+expect "self-update --check --json: the whatsnew command" "$(jq -r .whatsnew <<<"$out")" "deploys whatsnew --since $version"
 out="$(DEPLOYS_UPDATE_BASE="$(su_rel 0.0.1)" su --check --json)"; rc=$?
 expect "self-update --check: an older release feed is not an update" "$rc:$(jq -r .update <<<"$out")" "0:false"
 out="$(DEPLOYS_UPDATE_BASE="file://$tmp/nowhere" su --check)"; rc=$?

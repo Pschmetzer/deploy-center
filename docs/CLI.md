@@ -256,7 +256,7 @@ deploys autoship run --dry-run              # one check now: what would start, a
 deploys schedule off | status [--json]
 deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # before each push: which builds it would start (integrations/hooks); --hook pre-commit stops a commit that adds a key
 deploys hooks uninstall | status [<repo>]
-deploys self-update --check              # is a newer release out? (DEPLOYS_UPDATE_BASE: another release folder or mirror) prints the command to update, installs nothing
+deploys self-update --check              # is a newer release out? (DEPLOYS_UPDATE_BASE: another release folder or mirror) prints the command to update and what changed since yours (the `whatsnew --since` extra) (`--json`: `command`, `whatsnew`), installs nothing
 eval "$(deploys completion zsh)"        # tab completion (also: bash; fish: deploys completion fish | source)
 deploys deploy --help                   # the help lines of one command
 ```
