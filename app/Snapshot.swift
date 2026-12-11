@@ -27,7 +27,10 @@ extension Store {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try DeploySnapshot.encoder.encode(snap).write(to: url, options: .atomic)
             Self.lastSnapshot = snap
-            if onlyToday { WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.todayKind) }
+            if onlyToday {
+                WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.todayKind)
+                WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.macKind)
+            }
             else { WidgetCenter.shared.reloadAllTimelines() }
         } catch {
             Log.write("snapshot: \(error.localizedDescription)")

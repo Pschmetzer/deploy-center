@@ -36,6 +36,7 @@ MainActor.assumeIsolated {
     suite_relief()
     suite_round18_main()
     suite_round17_queuecache()
+    suite_round20_sessions()
     suite_round19_sessions()
     suite_round19_search()
     suite_round19_sort()

@@ -94,4 +94,36 @@ func suite_today() {
     let midnight = WidgetRefresh.nextMidnight(after: noon, calendar: cal)
     expect("today: next midnight", midnight == cal.startOfDay(for: noon.addingTimeInterval(86_400)), true)
     expect("today: just before midnight", WidgetRefresh.nextMidnight(after: midnight.addingTimeInterval(-1), calendar: cal) == midnight, true)
+
+    // The "Mac load" widget: disk, heat, heavy checks and a pause of the load brake.
+    let perf = try! dec.decode(PerfStatus.self, from: Data("""
+    {"time":1,"level":"yellow","reasons":[],"admit":true,"load":{"one":4.2,"cores":8,"perCore":0.53},
+     "swap":{"usedMB":512,"freeMB":1536,"swapoutMBPerMin":0},"checks":{"running":2,"cap":3},"claudeSessions":1,"groups":[],
+     "disk":{"freeGB":180.7}}
+    """.utf8))
+    let paused = noon.addingTimeInterval(1800)
+    let extra = TodaySummary.macExtra(perf: perf, thermal: .serious, brakeFile: "\(Int(paused.timeIntervalSince1970))\n", now: noon)
+    expect("mac load: disk in whole GB, rounded down", extra.diskFreeGB ?? -1, 180)
+    expect("mac load: heat", extra.thermal ?? "", "serious")
+    expect("mac load: heavy checks and their cap", [extra.checks ?? -1, extra.checksCap ?? -1], [2, 3])
+    expect("mac load: the brake is paused until", extra.brakeUntil == paused, true)
+    expect("mac load: a pause that is over is none", TodaySummary.brakeUntil("\(Int(noon.timeIntervalSince1970) - 60)", now: noon) == nil, true)
+    expect("mac load: no file, no pause", TodaySummary.brakeUntil(nil, now: noon) == nil, true)
+    expect("mac load: an unreadable file is no pause", TodaySummary.brakeUntil("soon", now: noon) == nil, true)
+    expect("mac load: every thermal state has a name", [ProcessInfo.ThermalState.nominal, .fair, .serious, .critical].map(TodaySummary.thermalName),
+           ["nominal", "fair", "serious", "critical"])
+    let noPerf = TodaySummary.macExtra(perf: nil, thermal: .nominal, brakeFile: nil, now: noon)
+    expect("mac load: without a reading disk and checks are unknown", noPerf.diskFreeGB == nil && noPerf.checks == nil, true)
+    let withExtra = TodaySummary.make(now: noon, calendar: cal, desktop: nil, cloud: nil, prs: nil, level: "yellow", memory: mem,
+                                      journal: [], failed: [], demo: false, extra: extra)
+    expect("mac load: the snapshot carries it", "\(withExtra.mac?.diskFreeGB ?? -1)/\(withExtra.mac?.thermal ?? "")/\(withExtra.mac?.checks ?? -1)", "180/serious/2")
+    expect("mac load: and the pause", withExtra.mac?.brakeUntil == paused, true)
+    // An unknown level is no Mac at all, whatever else is known.
+    expect("mac load: no level, no Mac", TodaySummary.make(now: noon, calendar: cal, desktop: nil, cloud: nil, prs: nil, level: nil, memory: mem,
+                                                          journal: [], failed: [], demo: false, extra: extra).mac == nil, true)
+    // An older snapshot's Mac (level and memory only) still decodes; the new fields survive a round trip.
+    let oldMac = try? DeploySnapshot.decoder.decode(DeploySnapshot.Today.Mac.self, from: Data(#"{"level":"green","freeGB":12}"#.utf8))
+    expect("mac load: an old Mac part decodes", oldMac?.diskFreeGB == nil && oldMac?.freeGB == 12, true)
+    let macData = (try? DeploySnapshot.encoder.encode(withExtra.mac)) ?? Data()
+    expect("mac load: round trip", (try? DeploySnapshot.decoder.decode(DeploySnapshot.Today.Mac.self, from: macData)) == withExtra.mac, true)
 }
