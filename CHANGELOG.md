@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the runtime's tooltip names the process ID.
 - Claude Code sessions window: the sent line says "picked up" once the session has read the message.
 - Claude Code sessions window: after a message, the row counts the steps the session has taken since.
 - `deploys disk clear compress`: transparent APFS compression for projects under the clean roots untouched for 30 days (macOS; `afsctool -c` when installed, else `ditto --hfsCompression`). The files stay usable; git packs, compressed media and archives and open files are left alone. The plan estimates the savings from a sample. In Free Disk Space: "Compress …", with confirmation

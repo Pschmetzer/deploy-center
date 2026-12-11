@@ -8,7 +8,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 
 1. Schritte seit deiner Nachricht: unter „Gesendet vor 3 min“ steht „seitdem 12 Schritte“, damit man sieht, ob sie daran arbeitet. Status: PR (`SessionControlText.stepsSince`; der Zählerstand beim Senden bleibt nur, solange die App läuft).
 2. Abgeholt: „Gesendet vor 3 min · abgeholt“, sobald die Sitzung die Nachricht gelesen hat. Status: PR (`SessionControlText.pickedUp`; aus `pending` im Herzschlag).
-3. Die Prozess-ID steht im Tooltip der Laufzeit (für die Aktivitätsanzeige). Status: offen.
+3. Die Prozess-ID steht im Tooltip der Laufzeit (für die Aktivitätsanzeige). Status: PR (`SessionControlText.pidHelp`).
 4. Ordner im Terminal öffnen: Rechtsklick auf den Ordner-Knopf. Startet nichts in der Sitzung. Status: offen.
 5. Fortschritt bis „hängt“: ein schmaler Balken unter dem laufenden Befehl, wie weit er bis zur Grenze ist. Status: offen.
 6. Suchwörter `is:stuck`, `is:waiting`, `is:working` in der Suche des Sitzungsfensters. Status: offen.
