@@ -10,7 +10,9 @@
 # window's times are its own local times, as `deploys window` reads them.
 # Sourced by deploys; uses journal_file, INSIGHTS_JQ (lib/insights.sh), WINDOW, WINDOW_RULE, window_json, now_parts,
 # die and die_usage.
-# x-command: handover | for the next person on duty: what still fails, the notes, the counts, when deploys close next | deploys handover [--hours 24] [--json]
+# With a budget (deploys budget set 50) it also says when the month's forecast is near or over it, as `deploys forecast`
+# does (IDEEN-16 #27): that one read asks Vercel's billing; --no-budget leaves it out.
+# x-command: handover | for the next person on duty: what still fails, the notes, the counts, when deploys close next, a budget near its end | deploys handover [--hours 24] [--no-budget] [--json]
 
 # handover_next <window.json> <now parts "fri 08:49 2026-12-11">: the next change of the window after now, as
 # {at:"fri 15:00 2026-12-11", closes:true|false, reason} or null. Only the times where a rule starts or ends are asked,
@@ -63,15 +65,30 @@ handover_print() {
      else (if .window.closed then "  Deploy window: CLOSED now\(if .window.reason then " (\(.window.reason))" else "" end)" else "  Deploy window: open" end)
        + (if .window.next == null then ""
           elif .window.next.closes then "; closes \(.window.next.at)\(if .window.next.reason then " (\(.window.next.reason))" else "" end)"
-          else "; opens \(.window.next.at)" end) end)'
+          else "; opens \(.window.next.at)" end) end),
+    (if .budget == null or .budget.warning == null then empty
+     else "  Budget: \(if .budget.warning == "over" then "OVER" else "near the end" end): the month ends at about $\(.budget.projectedUsd) of the $\(.budget.limitUsd) budget, $\(.budget.spentUsd) spent (deploys forecast)" end)'
+}
+
+# handover_budget <now> <journal file> [warn percent]: {warning, spentUsd, projectedUsd, limitUsd} from `deploys forecast`'s
+# sums, or null without a budget or when the spend cannot be read.
+handover_budget() {
+  local spent limit
+  [ -f "${BUDGET:-}" ] && declare -F forecast_from >/dev/null && declare -F budget_spent >/dev/null || { echo null; return 0; }
+  limit="$(jq -c '.monthlyUsd | numbers' "$BUDGET" 2>/dev/null)" || limit=""
+  [ -n "$limit" ] || { echo null; return 0; }
+  spent="$(budget_spent | jq -c '.spentUsd // null' 2>/dev/null)" || spent=""
+  case "$spent" in ''|null) echo null; return 0 ;; esac
+  forecast_from "$1" "$spent" "$limit" "${3:-80}" < "$2" | jq -c '{warning, spentUsd, projectedUsd, limitUsd}' 2>/dev/null || echo null
 }
 
 x_handover_main() {
-  local hours=24 jf now win tz next
+  local hours=24 jf now win tz next bud=1 budget=null
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --hours) case "${2:-}" in ''|*[!0-9]*|0) die "--hours takes a number of hours, 1 or more" ;; esac; hours="$2"; shift ;;
-      *) die_usage "Unknown option $1. Usage: deploys handover [--hours 24] [--json]" ;;
+      --no-budget) bud="" ;;
+      *) die_usage "Unknown option $1. Usage: deploys handover [--hours 24] [--no-budget] [--json]" ;;
     esac
     shift
   done
@@ -83,6 +100,7 @@ x_handover_main() {
     next="$(handover_next "$WINDOW" "$(now_parts "$tz")")"; [ -n "$next" ] || next=null
     win="$(jq -c --argjson n "$next" '. + {next: $n}' <<<"$win")"
   fi
-  if [ "${json:-0}" = 1 ]; then handover_from "$now" "$hours" "$win" < "$jf" | jq .
-  else handover_from "$now" "$hours" "$win" < "$jf" | handover_print; fi
+  [ -z "$bud" ] || budget="$(handover_budget "$now" "$jf")"; [ -n "$budget" ] || budget=null
+  if [ "${json:-0}" = 1 ]; then handover_from "$now" "$hours" "$win" < "$jf" | jq --argjson b "$budget" '. + {budget: $b}'
+  else handover_from "$now" "$hours" "$win" < "$jf" | jq -c --argjson b "$budget" '. + {budget: $b}' | handover_print; fi
 }
