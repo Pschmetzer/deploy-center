@@ -18,6 +18,7 @@
 
 - `deploys schedule skip-next [--days 3]` leaves out the next run (or runs) of the daily deploy without turning it off, for a holiday: the job's run on such a day starts nothing and says so in its log and the journal. `schedule status` names the skipped days, `schedule skip-clear` undoes it; a run by hand is never skipped
 
+- `deploys control list --stuck` shows only stuck sessions and exits 1 while one hangs (for scripts); `--folder <name>` shows one folder. The MCP tool `deploys_control_list` takes `stuckOnly`
 - `deploys control unsend <session>` takes back a message the session has not read yet; `control list` shows how long one has waited (`pendingS`)
 - `deploys control log <session>` shows what Deploy Center handed a session, when and at which step (read only)
 - The nightly check (`deploys nightly run`) also removes the session-control records of Claude Code sessions that ended over a day ago (`deploys control clean --days 1`)
