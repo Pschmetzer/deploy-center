@@ -63,3 +63,12 @@ import AppKit
     expect("22-7 one session: none", SessionControlText.totals([a]) ?? "nil", "nil")
     expect("22-7 no figures", SessionControlText.totals([controlSession20("a"), controlSession20("b")]) ?? "nil", "nil")
 }
+
+@MainActor func suite_round22_transcript() {
+    // 8: the transcript file, only when it exists.
+    let s = controlSession20(extra: #","transcript":"/w/.claude/projects/shop/x.jsonl""#)
+    expect("22-8 existing file", SessionControlText.transcriptURL(s, exists: { _ in true })?.lastPathComponent ?? "nil", "x.jsonl")
+    expect("22-8 gone", SessionControlText.transcriptURL(s, exists: { _ in false }) == nil, true)
+    expect("22-8 relative path", SessionControlText.transcriptURL(controlSession20(extra: #","transcript":"x.jsonl""#), exists: { _ in true }) == nil, true)
+    expect("22-8 none", SessionControlText.transcriptURL(controlSession20(), exists: { _ in true }) == nil, true)
+}
