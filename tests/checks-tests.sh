@@ -134,6 +134,24 @@ expect "ci-step-times: --top 2" "$(python3 -I scripts/ci-step-times.py tests/fix
 expect "ci-step-times: no jobs, no table" "$(echo '{"jobs": []}' > "$tmp/nojobs.json"; python3 -I scripts/ci-step-times.py "$tmp/nojobs.json" | tail -1)" "No finished steps."
 expect "ci-step-times: a missing file is exit 2" "$(python3 -I scripts/ci-step-times.py "$tmp/none.json" 2>/dev/null; echo $?)" 2
 expect "ci.yml: step-times runs on the weekly run only" "$(sed -n '/^  step-times:/,/^  [a-z]/p' .github/workflows/ci.yml | grep -c "if: always() && github.event_name == 'schedule'")" 1
+# --- scripts/ci-mac-needed.sh: a docs-only pull request skips the macOS jobs, anything else runs them ---
+mac() { printf '%b' "$1" | bash scripts/ci-mac-needed.sh; }
+expect "ci-mac-needed: docs and Markdown only skip macOS" "$(mac 'docs/CLI.md\ndocs/providers/vercel.md\nREADME.md\n')" false
+expect "ci-mac-needed: the website and doc images skip macOS" "$(mac 'site/index.html\nsite/css/a.css\ndocs/images/app.png\n')" false
+expect "ci-mac-needed: the CLI needs macOS" "$(mac 'docs/CLI.md\ndeploys\n')" true
+expect "ci-mac-needed: the app needs macOS" "$(mac 'app/Sources/A.swift\n')" true
+expect "ci-mac-needed: site/install.sh needs macOS" "$(mac 'site/install.sh\n')" true
+expect "ci-mac-needed: an example workflow under docs/ needs macOS" "$(mac 'docs/deploy-on-label.yml\n')" true
+expect "ci-mac-needed: the JSON schema under docs/ needs macOS" "$(mac 'docs/deploy-center.schema.json\n')" true
+expect "ci-mac-needed: a top-level file that is not Markdown needs macOS" "$(mac 'VERSION\n')" true
+expect "ci-mac-needed: an empty list runs everything" "$(mac '')" true
+expect "ci-mac-needed: Markdown in a code folder needs macOS" "$(mac 'integrations/mcp/README.md\n')" true
+ci="$(cat .github/workflows/ci.yml)"
+expect "ci.yml: the macOS jobs depend on the path check" "$(echo "$ci" | grep -c "if: needs.changes.outputs.mac == 'true'")" 2
+expect "ci.yml: ci-ok runs always" "$(echo "$ci" | sed -n '/^  ci-ok:/,$p' | grep -c '^    if: always()')" 1
+jobs="$(echo "$ci" | sed -n "/^jobs:/,\$p" | sed -n 's/^  \([a-z-]*\):$/\1/p' | grep -v -x -e ci-ok -e flaky -e external-links -e step-times | sort)"
+needed="$(echo "$ci" | sed -n '/^  ci-ok:/,$p' | sed -n 's/^    needs: \[\(.*\)\]/\1/p' | tr -d ' ' | tr ',' '\n' | sort)"
+expect "ci.yml: ci-ok waits for every job (not the weekly-only ones)" "$needed" "$jobs"
 
 echo
 if [ "$fails" -gt 0 ]; then echo "$fails failed"; exit 1; fi

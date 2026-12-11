@@ -22,6 +22,15 @@ deploys journal export --since 2026-11-01 --project my-shop > my-shop.csv
 
 The CSV has the columns `at,platform,name,result,detail`. Text that a spreadsheet could read as a formula (starting with `=`, `+`, `-` or `@`) gets a `'` in front, so opening the file never runs anything.
 
+## Back it up
+
+```bash
+deploys journal backup             # a copy in the config folder's backups/, the 30 newest are kept
+deploys journal backup --keep 90 --dir /Volumes/Backup/deploys
+```
+
+The chain is checked first, as `journal verify` does. A broken chain is copied all the same (it is evidence), with `-broken` in the file name, and the command says so and exits with `1`. When the journal is the same as the newest copy, nothing is written.
+
 ## A monthly report
 
 ```bash
