@@ -216,7 +216,8 @@ mail_send() {
 # gets the same facts as text. The event is JSON:
 #   {"project":"web", "status":"live|failed|building|rolledback", "platform":"vercel", "duration":125,
 #    "commit":"abc1234", "by":"dev-one", "url":"https://…"}   (project and status are required; duration in
-#    seconds; "by" is who started it: a login or a name)
+#    seconds; "by" is who started it: a login or a name; optional "failedInARow" (a count) and "usualDuration"
+#    (seconds) add the facts "In a row" and "Usually ... slower")
 # Its link ("url") wins over the link argument. Nothing here deploys or rolls back: for a live or failed deploy the
 # message carries a rollback HINT (the commands to look and decide), as text. DEPLOYS_LANG=de for German.
 # Sets $WEBHOOK_BODY and $WEBHOOK_TYPE like webhook_body; returns 1 with a message for a bad event.
@@ -228,9 +229,11 @@ webhook_event_body() {
       elif $s >= 60 then "\($s / 60 | floor) min \($s % 60 | pad) s" else "\($s) s" end;
     (if $lang == "de" then {live:"Live", failed:"Fehlgeschlagen", building:"Baut", rolledback:"Zurückgerollt",
         project:"Projekt", status:"Status", duration:"Dauer", commit:"Commit", platform:"Plattform", by:"Gestartet von",
+        row:"In Folge", rowv:"%s Fehlschläge", usual:"Sonst", slower:"langsamer",
         is:"ist", hint:"Rollback nur nach Prüfung: deploys history %s, dann deploys rollback %s --yes. Diese Nachricht rollt nichts zurück."}
      else {live:"Live", failed:"Failed", building:"Building", rolledback:"Rolled back",
         project:"Project", status:"Status", duration:"Duration", commit:"Commit", platform:"Platform", by:"Started by",
+        row:"In a row", rowv:"%s failures", usual:"Usually", slower:"slower",
         is:"is", hint:"Roll back only after checking: deploys history %s, then deploys rollback %s --yes. This message rolls nothing back."} end) as $t
     | if type != "object" then error("the event must be a JSON object") else . end
     | if (.project | type) != "string" or (.project | test("^[A-Za-z0-9._:-]{1,100}$") | not) then error("event.project must be a project name") else . end
@@ -239,6 +242,8 @@ webhook_event_body() {
     | if .commit != null and ((.commit | type) != "string" or (.commit | test("^[0-9a-fA-F]{4,40}$") | not)) then error("event.commit must be a commit id") else . end
     | if .platform != null and ((.platform | type) != "string" or (.platform | test("^[a-z0-9]{1,30}$") | not)) then error("event.platform must be a platform id like vercel") else . end
     | if .by != null and ((.by | type) != "string" or (.by | test("^[A-Za-z0-9][A-Za-z0-9._@ +-]{0,63}$") | not)) then error("event.by must be a name or login (letters, digits, . _ @ + - and spaces)") else . end
+    | if .failedInARow != null and ((.failedInARow | type) != "number" or .failedInARow < 1) then error("event.failedInARow must be a count") else . end
+    | if .usualDuration != null and ((.usualDuration | type) != "number" or .usualDuration < 0) then error("event.usualDuration must be seconds (a number)") else . end
     | (.url // $u) as $link
     | (if $link == null or $link == "" then ""
        elif ($link | test("^https://[^ \"\\\\<>]+$")) or ($link | test("^http://(localhost|127\\.0\\.0\\.1)([:/][^ \"\\\\<>]*)?$")) then $link
@@ -249,7 +254,10 @@ webhook_event_body() {
          + (if .platform then [[$t.platform, .platform]] else [] end)
          + (if .duration != null then [[$t.duration, (.duration | dur)]] else [] end)
          + (if .commit then [[$t.commit, .commit[0:7]]] else [] end)
-         + (if .by then [[$t.by, .by]] else [] end)),
+         + (if .by then [[$t.by, .by]] else [] end)
+         + (if .failedInARow then (.failedInARow | floor | tostring) as $n | [[$t.row, ($t.rowv | sub("%s"; $n))]] else [] end)
+         + (if .usualDuration != null then [[$t.usual, (.usualDuration | dur) + (if .duration != null and .usualDuration > 0
+             then " (+\(((.duration / .usualDuration - 1) * 100) | round) %, \($t.slower))" else "" end)]] else [] end)),
        hint: (if .status == "live" or .status == "failed" then ($t.hint | sub("%s"; $ev) | sub("%s"; $ev)) else "" end),
        url: $url}' --arg ev "$(jq -r '.project // empty' <<<"$ev" 2>/dev/null)" <<<"$ev" 2>&1)" \
     || { echo "Bad event: $(printf '%s' "$norm" | sed -n 's/^jq: error (at [^)]*): //p' | head -n 1)" >&2; return 1; }

@@ -71,6 +71,16 @@ hours (the clock of `DEPLOYS_NOTIFY_TZ`, else `DEPLOYS_TZ`, else UTC) a message 
 and comes after they end, grouped like a burst. A route may have its own `"quiet"`, or `"quiet": null` for none.
 A bad file is refused with the reason, before anything is posted.
 
+**Failed twice, and much slower.** Two more events a route can pick, beside `live`, `failed` and `rolledback`:
+
+- `failed-twice`: a project failed again after a failure. The message has the fact "In a row: 3 failures".
+- `slower`: a build took more than `DEPLOYS_NOTIFY_SLOWER` percent (default 40; `0` is off) longer than usual, the
+  same test as `deploys slowbuilds` (the median of the older timed builds of the last 30 days, at least 4 of them).
+  The message has the fact "Usually: 1 min 40 s (+100 %, slower)".
+
+A route with `"events": ["failed-twice", "slower"]` sends only those, for example to the person on call; in `except`
+they come through the quiet hours.
+
 **More than one target.** `DEPLOYS_NOTIFY_URLS` takes several URLs separated by commas (Slack and ntfy at
 once); one that fails does not stop the others, and the exit code is 1 if any failed.
 **Keep the URL out of a plist or crontab.** `DEPLOYS_NOTIFY_URL_FILE` names a file (`chmod 600`) whose first

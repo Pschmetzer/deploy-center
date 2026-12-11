@@ -113,4 +113,37 @@ contains "routes: a bad quiet time" "$(bad '{"routes":[{"to":"A"}],"quiet":{"fro
 contains "routes: a route without its variable says so" "$(add '{"at":"2026-12-12T09:00:00Z","platform":"Vercel","name":"site-one","result":"failed"}'; printf '%s' '{"routes":[{"to":"UNSET_URL_X"}]}' > "$tmp/r2.json"; w --now $((t0 + 23 * 3600)) --routes "$tmp/r2.json" 2>&1 >/dev/null)" 'Route UNSET_URL_X: no URL'
 case "$(cat "$tmp/cfg/notify-watch.json")" in *example.test*) fail "the state file holds no URL" "found" ;; *) ok "the state file holds no URL" ;; esac
 
+# Failed twice in a row, and a much slower build: their own journal and state.
+export DEPLOYS_CONFIG="$tmp/cfg2"; j="$tmp/j2.jsonl"; : > "$tmp/posts"
+for d in 01 02 03 04 05; do add "{\"at\":\"2026-12-${d}T10:00:00Z\",\"platform\":\"Vercel\",\"name\":\"shop-x\",\"result\":\"live\",\"seconds\":100}"; done
+add '{"at":"2026-12-06T10:00:00Z","platform":"Vercel","name":"api-y","result":"live","seconds":50}'
+w --now $t0 >/dev/null
+add '{"at":"2026-12-11T09:00:00Z","platform":"Vercel","name":"api-y","result":"failed"}'
+w --now $t0 >/dev/null
+case "$(posts)" in *"In a row"*) fail "one failure is not failed-twice" "marked" ;; *) ok "one failure is not failed-twice" ;; esac
+: > "$tmp/posts"
+add '{"at":"2026-12-11T09:30:00Z","platform":"Vercel","name":"api-y","result":"failed"}'
+w --now $t0 >/dev/null
+expect "the second failure in a row says so" "$(posts | cut -d' ' -f2- | jq -r '.blocks[1].fields[-1].text')" $'*In a row*\n2 failures'
+: > "$tmp/posts"
+add '{"at":"2026-12-11T09:40:00Z","platform":"Vercel","name":"shop-x","result":"live","seconds":200}'
+w --now $t0 >/dev/null
+expect "a slower build says how much" "$(posts | cut -d' ' -f2- | jq -r '.blocks[1].fields[-1].text')" $'*Usually*\n1 min 40 s (+100 %, slower)'
+: > "$tmp/posts"
+add '{"at":"2026-12-11T09:41:00Z","platform":"Vercel","name":"shop-x","result":"live","seconds":110}'
+w --now $t0 >/dev/null
+case "$(posts)" in *Usually*) fail "a build near its usual time is not slower" "marked" ;; *) ok "a build near its usual time is not slower" ;; esac
+: > "$tmp/posts"
+add '{"at":"2026-12-11T09:42:00Z","platform":"Vercel","name":"shop-x","result":"live","seconds":300}'
+expect "DEPLOYS_NOTIFY_SLOWER=0 turns it off" "$(DEPLOYS_NOTIFY_SLOWER=0 w --now $t0 --dry-run | grep -c Usually)" 0
+# Routes by alert: only failed-twice and slower to the on-call channel.
+printf '%s' '{"routes":[{"to":"ONCALL_URL","events":["failed-twice","slower"]}],"quiet":{"from":"00:00","to":"23:59","except":["failed-twice"]}}' > "$tmp/r3.json"
+add '{"at":"2026-12-11T09:50:00Z","platform":"Vercel","name":"api-y","result":"failed"}' '{"at":"2026-12-11T09:51:00Z","platform":"Vercel","name":"other-z","result":"failed"}'
+out="$(ONCALL_URL=https://oncall.example.test/h w --now $t0 --routes "$tmp/r3.json")"
+expect "routes by alert: the slower build waits (quiet), the third failure comes, the single failure does not" "$(posts | cut -d' ' -f1 | sort | uniq -c | awk '{print $1, $2}' | tr '\n' ' ')" "1 https://oncall.example.test/h "
+contains "routes by alert: three in a row" "$(posts | cut -d' ' -f2- | jq -r '.blocks[1].fields[-1].text')" '3 failures'
+contains "routes by alert: the slower one waits" "$out" 'Quiet hours: 1 message(s)'
+contains "the list names the streak" "$(add '{"at":"2026-12-11T09:52:00Z","platform":"Vercel","name":"api-y","result":"failed"}' '{"at":"2026-12-11T09:52:01Z","platform":"Vercel","name":"a1","result":"live"}' '{"at":"2026-12-11T09:52:02Z","platform":"Vercel","name":"a2","result":"live"}'; w --now $t0 --dry-run | sed -n 3p | jq -r .text)" 'api-y failed – 4 times in a row'
+contains "routes: an unknown alert is refused" "$(bad '{"routes":[{"to":"A","events":["slow"]}]}')" 'failed-twice, slower'
+
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
