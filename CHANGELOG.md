@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Main window: each saved search shows how many rows it would show now ("is:failed host:render (3)")
+
 - Claude Code sessions window: a button copies the running Bash command, with secrets masked
 
 - Claude Code sessions window: while it is open, the sessions are read every 5 seconds instead of every 20
