@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Settings: the idle hours after which finished Claude sessions may be ended (1 to 48, default 4) are a stepper; it writes `idleHours` in `desktop-sessions.json`, which the CLI, the MCP server and the menu read.
+
 - `deploys desktop-sessions` lists finished, idle Claude desktop sessions of every account (done, or no pull request and no process; idle 4 h by default, `--idle-hours N`; never running, waiting, pinned or with an open pull request). `deploys desktop-sessions close [--yes]`, the MCP tools `deploys_desktop_sessions` (read-only) and `deploys_desktop_close` (the server asks the human) and a menu entry end their processes after a confirmation. Nothing is archived and the app's files are not touched; no timer ([docs/LOCAL-SESSIONS.md](docs/LOCAL-SESSIONS.md)).
 
 - Notifications by e-mail: `integrations/notify` sends over SMTP (`smtps://` or `smtp://` with STARTTLS, the login only on curl's stdin) to `DEPLOYS_NOTIFY_MAIL_TO`. A deploy event can name who started it (`"by"`), shown as "Started by" in Slack, Teams, Discord, ntfy, Telegram and e-mail.
