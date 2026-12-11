@@ -34,6 +34,8 @@ MainActor.assumeIsolated {
     suite_today()
     suite_cooling()
     suite_relief()
+    suite_round18_main()
+    suite_round17_queuecache()
     suite_round18_sessions()
     suite_round17_stale()
     suite_round17_keys()
@@ -44,6 +46,7 @@ MainActor.assumeIsolated {
     suite_round17_app()
     suite_round18_jump()
     suite_intents()
+    suite_mac_intents()
     insightsAppTests(expect); insightsAppTests2(expect)
 }
 

@@ -3,6 +3,21 @@
 ## Unreleased
 
 - Main window: ⌥↓ / ⌥↑ moves the keyboard highlight to the next / previous failed row, in the order the list shows them, and wraps around; listed in ⌘/. It only moves the highlight
+- Main window: when ticked rows are hidden by the search or a filter, the footer says how many ("2 ticked rows are filtered out · Show"), since a deploy takes them along
+- Claude Code sessions window: says how fresh the list is ("updated 20 s ago") and has a reload button (⌘R)
+- Claude Code sessions window: each session has "Show in Finder" for its folder and "Copy the session ID" (for `claude --resume`)
+- Claude Code sessions window: when the sessions cannot be read, the last list stays in grey with how old it is and a "Reload" button, instead of an empty window; the menu bar line hides until a read works again
+- Claude Code sessions window: an "Only stuck (n)" switch shows just the sessions that hang
+- Claude Code sessions window: the message sheet has templates ("What is the status?", "Run the tests and report", "Commit and push what is finished"); a template only fills the field
+- Claude Code sessions window: the running Bash calls of a session unfold, each with its age, number of processes and command
+- Mac app: the queue line of each row ("place 4 of 7") is worked out once per state of the queue instead of on every redraw, so long lists with a queue stay responsive
+- VS Code extension tests: the test of `activate` no longer races the removal of its temporary folder (it failed CI now and then with ENOTEMPTY)
+
+- `deploys perf brake pause 30m` pauses the load brake for a while (at most 24 hours; `deploys perf brake on` switches it back on): heavy commands start at once, from the Claude Code hook and `perf gate`. In Shortcuts: "Pause the load brake", "Switch the load brake on", and "Relieve the Mac", which lists the idle apps, dev servers and Docker stacks that would help and quits or pauses them only after you confirm.
+
+- `deploys disk free` also removes Claude worktrees (`.claude/worktrees/*`) unused for the set days ("Delete old Claude things after", 3/7/14/30): no commit, change or transcript in that time, no process in them, not the folder of an open Claude app session. Uncommitted changes go to `refs/deploy-center/backup/<name>` first and ignored files such as `.env` to the backup folder; worktrees with more than 200 MB untracked stay. `deploys disk old-worktrees` lists every worktree with its reason.
+
+- `deploys disk clear git-repack`: repositories whose packs hold the same objects many times (at least 20 packs, more than twice the objects' size) are packed again with each object once; history and branches stay. A button in the Free Disk Space window.
 
 - `deploys limit <project> 3/h` (or `10/d`): at most that many production starts of a project per hour or day. Over it, `deploy`, `deploy-changed --yes` and autoship refuse the project like a lock until older starts drop out, or until `--force "why"`; the journal says why. `deploys limit` lists every limit with the starts counted now, `limit <project> off` removes one. Brakes a loop of deploys from a script or a hook
 

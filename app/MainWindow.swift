@@ -1815,6 +1815,14 @@ struct ContentView: View {
                             : L("\(count) selected", "\(count) ausgewählt"))
                 .foregroundStyle(.secondary)
                 .help(L("Shift-click ticks everything between the last tick and this one", "Mit ⇧-Klick wird alles zwischen dem letzten Haken und diesem angehakt"))
+            // Ticks out of sight go along with a deploy: say so, with a way back to them.
+            let hiddenTicks = HiddenTicks.count(selected: selectedAll, visible: visible)
+            if hiddenTicks > 0 {
+                Button(HiddenTicks.text(hiddenTicks) + L(" · Show", " · Zeigen")) { search = ""; onlyChanged = false }
+                    .buttonStyle(.link).font(.caption)
+                    .help(L("They are deployed too. Clears the search and \"Changed only\" so they show.",
+                            "Sie werden mit deployt. Leert die Suche und „Nur mit Änderungen“, damit sie zu sehen sind."))
+            }
             FreezeNote(reply: $store.freezeReply)
             // What these builds cost, before the button is pressed (an average build of the week each).
             let cost = Store.selectionCost(perBuild: selectedAll.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil })

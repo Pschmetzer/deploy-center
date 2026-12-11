@@ -81,6 +81,50 @@ enum SessionControlText {
                   "Beim nächsten Schritt hört die Sitzung mit der Arbeit auf und berichtet, was sie getan hat. Nichts wird gewaltsam beendet.\nGerade: \(doing)"))
     }
 
+    /// Each running call: "5 min · 3 processes · npm test" (IDEEN-18 2).
+    static func callLines(_ s: ControlSession) -> [String] {
+        s.calls.map { c in
+            let cmd = LogTools.maskSecrets(String(c.command.replacingOccurrences(of: "\n", with: " ").prefix(100)))
+            let procs = c.procs.map { $0 > 1 ? L(" · \($0) processes", " · \($0) Prozesse") : "" } ?? ""
+            return span(c.ageS) + procs + " · " + cmd
+        }
+    }
+
+    static func callsTitle(_ n: Int) -> String {
+        L("\(n) \(n == 1 ? "call" : "calls") running", "\(n) \(n == 1 ? "Aufruf läuft" : "Aufrufe laufen")")
+    }
+
+    /// Ready texts for the message sheet (IDEEN-18 4). Plain requests: none approves or allows anything.
+    static var templates: [String] {
+        [L("What is the status? Answer in three lines.", "Wie ist der Stand? Antworte in drei Zeilen."),
+         L("Run the tests and report the result.", "Lass die Tests laufen und berichte das Ergebnis."),
+         L("Commit and push what is finished, then report.", "Committe und pushe, was fertig ist, und berichte dann."),
+         L("Stop the long-running command and say why it took so long.", "Beende den lang laufenden Befehl und sag, warum er so lange gebraucht hat.")]
+    }
+
+    /// The list as the window shows it: all live sessions, or only the stuck ones.
+    static func shown(_ live: [ControlSession], onlyStuck: Bool) -> [ControlSession] { onlyStuck ? live.filter(\.stuck) : live }
+    static func onlyStuckTitle(_ n: Int) -> String { L("Only stuck (\(n))", "Nur hängende (\(n))") }
+
+    /// "Could not read the sessions: … · as of 3 min ago (10:02)"
+    static func failedNote(_ error: String, loadedAt: Date?, now: Date) -> String {
+        let head = L("Could not read the sessions: ", "Sitzungen nicht lesbar: ") + error
+        guard let at = loadedAt else { return head }
+        return head + " · " + StaleList.asOf(at, now: now)
+    }
+
+    /// The session's folder for the Finder: an absolute path that exists, nil otherwise (IDEEN-18 7).
+    static func folderURL(_ s: ControlSession, exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> URL? {
+        guard s.cwd.hasPrefix("/"), exists(s.cwd) else { return nil }
+        return URL(fileURLWithPath: s.cwd, isDirectory: true)
+    }
+
+    /// "updated 20 s ago" (IDEEN-18 8).
+    static func updatedText(_ at: Date, now: Date) -> String {
+        let s = max(0, Int(now.timeIntervalSince(at)))
+        return s < 5 ? L("updated just now", "gerade aktualisiert") : L("updated \(span(s)) ago", "aktualisiert vor \(span(s))")
+    }
+
     static func summary(_ all: [ControlSession]) -> String {
         let l = live(all), stuck = l.filter(\.stuck).count
         if stuck > 0 { return L("Claude Code: \(l.count) live, \(stuck) stuck", "Claude Code: \(l.count) aktiv, \(stuck) hängen") }
@@ -110,10 +154,14 @@ final class SessionControlStore: ObservableObject {
     /// False until the first answer; an error leaves the list empty and says so.
     @Published private(set) var loaded = false
     @Published private(set) var failed: String?
+    /// When the list on screen was read.
+    @Published private(set) var loadedAt: Date?
     @Published private(set) var message: String?
     private var task: Task<Void, Never>?
 
-    var live: [ControlSession] { SessionControlText.live(sessions) }
+    /// Live sessions from the last answer that worked; none while reading fails (the window shows them grey).
+    var live: [ControlSession] { failed == nil ? SessionControlText.live(sessions) : [] }
+    var lastLive: [ControlSession] { SessionControlText.live(sessions) }
     var stuckCount: Int { live.filter(\.stuck).count }
 
     /// One `deploys control list --json` every 20 seconds while the Claude Code line is switched on.
@@ -132,10 +180,10 @@ final class SessionControlStore: ObservableObject {
         do {
             let s = try await Tool.json(["control", "list", "--json"], as: [ControlSession].self, timeout: 30)
             if s != sessions { sessions = s }
-            failed = nil; loaded = true
+            failed = nil; loaded = true; loadedAt = Date()
             tell(s)
         } catch {
-            if !sessions.isEmpty { sessions = [] }
+            // The last list stays, grey, with its age (IDEEN-18 6); it is no longer counted or announced.
             failed = LogTools.maskSecrets(error.localizedDescription); loaded = true
         }
     }
@@ -197,19 +245,52 @@ struct SessionControlView: View {
     @ObservedObject var store = SessionControlStore.shared
     @State private var composing: ControlSession?
     @State private var text = ""
+    /// Only the sessions that hang (IDEEN-18 5); remembered.
+    @AppStorage("sessionControlOnlyStuck") private var onlyStuck = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(L("Claude Code sessions", "Claude-Code-Sitzungen")).font(.title2.bold())
+            HStack {
+                Text(L("Claude Code sessions", "Claude-Code-Sitzungen")).font(.title2.bold())
+                Spacer()
+                if let at = store.loadedAt {
+                    TimelineView(.periodic(from: .now, by: 5)) { ctx in
+                        Text(SessionControlText.updatedText(at, now: ctx.date)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Button { Task { await store.refresh() } } label: { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(.borderless).keyboardShortcut("r")
+                    .help(L("Read the sessions now (⌘R); otherwise every 20 seconds", "Sitzungen jetzt lesen (⌘R); sonst alle 20 Sekunden"))
+                    .accessibilityLabel(L("Reload", "Neu laden"))
+                if !store.live.isEmpty {
+                    Toggle(SessionControlText.onlyStuckTitle(store.stuckCount), isOn: $onlyStuck)
+                        .toggleStyle(.button).controlSize(.small)
+                        .help(L("Show only the sessions that hang", "Nur die Sitzungen zeigen, die hängen"))
+                }
+            }
             if let e = store.failed {
-                Text(e).foregroundStyle(.secondary)
+                HStack(alignment: .top) {
+                    Text(SessionControlText.failedNote(e, loadedAt: store.loadedAt, now: Date())).foregroundStyle(.secondary)
+                    Spacer()
+                    Button(L("Reload", "Neu laden")) { Task { await store.refresh() } }
+                }
+                if !store.lastLive.isEmpty {
+                    ScrollView { VStack(spacing: 8) { ForEach(store.lastLive) { row($0) } }.disabled(true) }
+                        .saturation(0)
+                        .help(L("The last list that could be read; the actions wait for a fresh one", "Die letzte Liste, die lesbar war; die Aktionen warten auf eine frische"))
+                }
             } else if store.loaded && store.live.isEmpty {
                 Text(L("No session reports in. Turn on the option session_control in the Claude Code plugin deploy-center; then every session shows up here.",
                        "Keine Sitzung meldet sich. Schalte im Claude-Code-Plugin deploy-center die Option session_control ein; dann erscheint hier jede Sitzung."))
                     .foregroundStyle(.secondary)
             } else {
                 ScrollView {
-                    VStack(spacing: 8) { ForEach(store.live) { row($0) } }
+                    VStack(spacing: 8) {
+                        ForEach(SessionControlText.shown(store.live, onlyStuck: onlyStuck)) { row($0) }
+                        if onlyStuck && store.stuckCount == 0 {
+                            Text(L("No session hangs.", "Keine Sitzung hängt.")).foregroundStyle(.secondary)
+                        }
+                    }
                 }
             }
             if let m = store.message { Text(m).font(.caption).foregroundStyle(.secondary) }
@@ -223,6 +304,11 @@ struct SessionControlView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("Message to \(Demo.mask(s.folder))", "Nachricht an \(Demo.mask(s.folder))")).font(.headline)
                 TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
+                Menu(L("Templates", "Vorlagen")) {
+                    ForEach(SessionControlText.templates, id: \.self) { t in Button(t) { text = t } }
+                }
+                .fixedSize()
+                .help(L("Puts a ready text into the field; it is sent only with Send", "Setzt einen fertigen Text ins Feld; gesendet wird erst mit Senden"))
                 HStack {
                     Spacer()
                     Button(L("Cancel", "Abbrechen")) { composing = nil }.keyboardShortcut(.cancelAction)
@@ -246,11 +332,30 @@ struct SessionControlView: View {
             }
             if let b = SessionControlText.bash(s) { Text(b).font(.system(.caption, design: .monospaced)).lineLimit(2) }
             else if let l = SessionControlText.lastStep(s) { Text(l).font(.caption).foregroundStyle(.secondary) }
+            if !s.calls.isEmpty {
+                DisclosureGroup(SessionControlText.callsTitle(s.calls.count)) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(Array(SessionControlText.callLines(s).enumerated()), id: \.offset) { _, line in
+                            Text(line).font(.system(.caption, design: .monospaced)).lineLimit(2).textSelection(.enabled)
+                        }
+                    }
+                }
+                .font(.caption)
+            }
             if s.stuck, let r = s.reason { Text(r).font(.caption).foregroundStyle(.orange) }
             HStack {
                 Button(L("Message …", "Nachricht …")) { text = ""; composing = s }
                 Button(L("Ask to stop …", "Stoppen lassen …")) { Task { await store.stop(s) } }
                 if !s.calls.isEmpty { Button(L("Abort test …", "Test abbrechen …")) { Task { await store.abort(s) } } }
+                Spacer()
+                if let u = SessionControlText.folderURL(s) {
+                    Button { NSWorkspace.shared.activateFileViewerSelecting([u]) } label: { Image(systemName: "folder") }
+                        .help(L("Show the session's folder in the Finder", "Den Ordner der Sitzung im Finder zeigen"))
+                        .accessibilityLabel(L("Show in Finder", "Im Finder zeigen"))
+                }
+                Button { Pasteboard.copy(s.session) } label: { Image(systemName: "number") }
+                    .help(L("Copy the session ID (for claude --resume)", "Sitzungs-ID kopieren (für claude --resume)"))
+                    .accessibilityLabel(L("Copy the session ID", "Sitzungs-ID kopieren"))
             }.controlSize(.small)
         }
         .padding(8).frame(maxWidth: .infinity, alignment: .leading)
