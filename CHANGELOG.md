@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Main window: ⌥⌘K checks the site of the highlighted row now (one request; nothing is deployed).
+- `deploys control list`: the first line also counts sessions that ended their turn and wait for you ("1 waits for you"), apart from those waiting for a permission answer
+- Main window: ⌥⌘G opens the repo of the highlighted row on its git host.
 - Security: a GitLab, DigitalOcean or Coolify token with a quote, backslash or line break in it (a paste mistake, or a doctored value) is refused before it goes into curl's config, where it could have added a directive. Only GitLab's `GITLAB_TOKEN` and DigitalOcean and Coolify on their own (without `deploys`) did not check it
 - Claude Code sessions window: right-click the folder button to copy the session's path (not in demo mode).
 - `deploys report --week|--month [--json|--csv]`: deploys, failures, build minutes, the slowest builds and the money saved by auto-deploy off, against the period before.
