@@ -671,6 +671,7 @@ final class Store: ObservableObject {
         booted = true; Store.current = self   // for the Shortcuts actions (AppIntents.swift)
         if UserDefaults.standard.bool(forKey: "hideDock") { NSApp.setActivationPolicy(.accessory) }
         Task.detached(priority: .utility) { LogoCache.sweep() }
+        startNetworkWatch()
         // The shared team file once at launch: observer mode and approvals show in "why is it waiting" without opening Settings.
         Task { if let c = try? await Tool.json(["config", "--json"], as: TeamConfig.self, timeout: 60) {
             teamObserver = c.readonly.value; teamApprovals = Dictionary(c.guarded.map { ($0.name, $0.approvals) }, uniquingKeysWith: { a, _ in a }) } }
@@ -753,7 +754,7 @@ final class Store: ObservableObject {
                 // Screens asleep: nobody looks; one round when they wake (below). Low Power Mode or a
                 // low GitHub budget: less often (effectiveRefreshMinutes).
                 // A refresh in between (the window came to the front, the Mac woke) counts as a round too.
-                guard !screensAsleep, Self.refreshDue(since: max(last, lastAutoRefresh), minutes: effectiveRefreshMinutes) else { continue }
+                guard !screensAsleep, online, Self.refreshDue(since: max(last, lastAutoRefresh), minutes: effectiveRefreshMinutes) else { continue }
                 last = Date()
                 await autoRefresh()
                 await PhoneLinkModel.shared.pushIfStale()
@@ -892,7 +893,7 @@ final class Store: ObservableObject {
                 say(L("\(p.rawValue): empty list", "\(p.rawValue): leere Liste"), text, ok: false)
                 return
             }
-            emptyOnce.remove(p)
+            emptyOnce.remove(p); retryAttempts[p] = nil
             merge(p, fresh)
             pruneDurations(p, keeping: fresh)
             writeCache(p, data)
@@ -911,7 +912,45 @@ final class Store: ObservableObject {
             loadError[p] = error.localizedDescription
             lastLoadError[p] = LoadFailure(message: error.localizedDescription, at: Date())
             if Self.isAuthFailure(error.localizedDescription) { Task { await recheckDoctor() } }
+            else { scheduleRetry(p) }
         }
+    }
+
+    /// A list that failed for another reason than the login (a hiccup, a slow answer) is asked for again: after about
+    /// 25 s, then twice as long each time, at most 5 times. A success or a manual refresh starts the count anew.
+    private var retryAttempts: [Platform: Int] = [:]
+    private var retryTasks: [Platform: Task<Void, Never>] = [:]
+    nonisolated static func retryDelay(attempt: Int) -> Int { attempt >= 5 ? 0 : min(25 << attempt, 400) }
+    private func scheduleRetry(_ p: Platform) {
+        let n = retryAttempts[p] ?? 0
+        let delay = Self.retryDelay(attempt: n)
+        guard delay > 0, retryTasks[p] == nil else { return }
+        retryAttempts[p] = n + 1
+        retryTasks[p] = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard let self, !Task.isCancelled else { return }
+            self.retryTasks[p] = nil
+            guard self.loadError[p] != nil, self.online, self.canLoad(p), self.deploysBusy == false else { return }
+            await self.load(p)
+        }
+    }
+
+    // MARK: Network path: no rounds while offline, one at once when it is back
+
+    private(set) var online = true
+    private var pathMonitor: NWPathMonitor?
+    private func startNetworkWatch() {
+        guard pathMonitor == nil else { return }
+        let m = NWPathMonitor(); pathMonitor = m
+        m.pathUpdateHandler = { [weak self] path in
+            let up = path.status == .satisfied
+            Task { @MainActor in
+                guard let self else { return }
+                let was = self.online; self.online = up
+                if up && !was { self.retryAttempts = [:]; await self.autoRefresh() }
+            }
+        }
+        m.start(queue: DispatchQueue(label: "deploycenter.path", qos: .utility))
     }
 
     /// A login or key that was fine at the start and has run out since: the script says
@@ -1919,6 +1958,7 @@ final class Store: ObservableObject {
                           startedAt: (itemNow(item)?.startedAt ?? Date()).timeIntervalSince1970, preview: preview, rolledBack: rolledBack, sha: sha))
         defer { cancelled.remove(Self.key(item)); forget(p, item.id) }   // however it ended, a later deploy can be cancelled again
         var misses = 0
+        var firstMiss: SuspendingClock.Instant?
         // A deadline, not a count of rounds: slow status answers must not stretch 40 minutes to hours.
         // On the suspending clock, which stands still while the Mac sleeps: a lid closed for an hour
         // must not turn a deploy that went live meanwhile into "no result".
@@ -1930,7 +1970,9 @@ final class Store: ObservableObject {
             if let n = Self.pollNanos { try await Task.sleep(nanoseconds: n) }
             else {
                 let elapsed = start.duration(to: clock.now).components.seconds
-                let wait = clock.now < overdue ? Self.pollSeconds(elapsed: TimeInterval(elapsed), usualMinutes: usual) : 30
+                var wait = clock.now < overdue ? Self.pollSeconds(elapsed: TimeInterval(elapsed), usualMinutes: usual) : 30
+                // Five answers in a row missing: no use asking every 6 s; 30 s, then a minute (the login or the network is gone).
+                wait = Self.backoffSeconds(base: wait, misses: misses)
                 try await Task.sleep(nanoseconds: UInt64(wait) * 1_000_000_000)
             }
             if !toldOverdue, clock.now >= overdue, !cancelled.contains(Self.key(item)) {
@@ -1940,23 +1982,29 @@ final class Store: ObservableObject {
                     L("Still asking. Check the dashboard; the deploy button stays locked until it ends.",
                       "Fragt weiter. Im Dashboard nachsehen; der Deploy-Knopf bleibt gesperrt, bis er endet."), ok: false)
             }
-            guard let s = await status(item, deployId) else {
+            let answer = await status(item, deployId)
+            guard let s = answer.reply else {
                 // Network or login gone: say so instead of spinning for 40 minutes without a word.
                 misses += 1
-                if misses >= 5 { set(p, item.id, .running(L("status unavailable, retrying", "Status nicht abrufbar, neuer Versuch"))) }
+                firstMiss = firstMiss ?? clock.now
+                if let e = answer.error, Self.isAuthFailure(e.localizedDescription) { Task { await recheckDoctor() } }
+                if misses >= 5 {
+                    let why = answer.error.map { Tool.shorten(LogTools.maskSecrets($0.localizedDescription)) }
+                    set(p, item.id, .running(L("status unavailable, retrying", "Status nicht abrufbar, neuer Versuch") + (why.map { " (\($0))" } ?? "")))
+                }
                 // About 20 minutes of nothing (deleted deploy, lost login): stop holding the row; a start right away stays held.
-                if misses >= 80 {
+                if let f = firstMiss, f.duration(to: clock.now) >= .seconds(20 * 60) {
                     unsureStarts[Self.key(item)] = Date()
                     set(p, item.id, .failed(L("Status not available – check the dashboard", "Status nicht abrufbar – im Dashboard nachsehen")))
                     return
                 }
                 continue
             }
-            misses = 0
+            misses = 0; firstMiss = nil
             if ended(item, s, deployId: deployId, url: url, preview: preview, rolledBack: rolledBack, sha: sha, resumed: resumed, overdue: toldOverdue) { return }
         }
         // One last question before giving up: the last round may have been long ago.
-        if let s = await status(item, deployId), ended(item, s, deployId: deployId, url: url, preview: preview, rolledBack: rolledBack, sha: sha, resumed: resumed, overdue: true) { return }
+        if let s = await status(item, deployId).reply, ended(item, s, deployId: deployId, url: url, preview: preview, rolledBack: rolledBack, sha: sha, resumed: resumed, overdue: true) { return }
         // Still no end after 12 hours: the button frees, but a start right away is held (see enqueue).
         unsureStarts[Self.key(item)] = Date()
         set(p, item.id, .failed(L("No result after 12 hours – check the dashboard", "Kein Ergebnis nach 12 Stunden – im Dashboard nachsehen")))
@@ -1970,10 +2018,17 @@ final class Store: ObservableObject {
         return 15
     }
 
-    private func status(_ item: Item, _ deployId: String) async -> StatusReply? {
+    /// The wait between two status questions: the usual one, 30 s from the fifth miss in a row, a minute from the tenth.
+    nonisolated static func backoffSeconds(base: Int, misses: Int) -> Int {
+        misses >= 10 ? max(base, 60) : (misses >= 5 ? max(base, 30) : base)
+    }
+
+    /// The answer, or why there was none (an expired login is told apart from a network that is down).
+    private func status(_ item: Item, _ deployId: String) async -> (reply: StatusReply?, error: Error?) {
         // `deploys <platform> status` (JSON for the app); never another platform's command.
         let args = item.platform == .vercel ? ["vercel", "status", deployId] : [item.platform.cli, "status", item.id, deployId]
-        return try? await Tool.json(args, as: StatusReply.self, timeout: 60)
+        do { return (try await Tool.json(args, as: StatusReply.self, timeout: 60), nil) }
+        catch { return (nil, error) }
     }
 
     /// One status answer applied to the row; true when the deploy ended.
