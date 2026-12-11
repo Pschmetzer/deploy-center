@@ -50,3 +50,11 @@ import Foundation
     let now = Date(timeIntervalSince1970: 61)
     expect("29-6 full", SessionControlText.endedFull(e, now: now), SessionControlText.endedLine(e, now: now) + L(" · last Bash", " · zuletzt Bash"))
 }
+
+@MainActor func suite_round29_count() {
+    // 7: "1 of 2" with a search, nil without.
+    let a = controlSession("a", lastTool: "Bash"), b = controlSession("b", lastTool: "Edit")
+    expect("29-7 count", SessionControlText.searchCount([a, b], "tool:bash", labels: [:], demo: false) ?? "nil", L("1 of 2", "1 von 2"))
+    expect("29-7 own name", SessionControlText.searchCount([a, b], "login", labels: ["b": "Login rework"], demo: false) ?? "nil", L("1 of 2", "1 von 2"))
+    expect("29-7 no search", SessionControlText.searchCount([a, b], "  ", labels: [:], demo: false) ?? "nil", "nil")
+}

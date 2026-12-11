@@ -557,6 +557,12 @@ enum SessionControlText {
         let text = hay.joined(separator: "\n").lowercased()
         return words.allSatisfy { w in isToken(String(w)).map { $0(s) } ?? text.contains(w) }
     }
+    /// "3 of 8" next to the search (IDEEN-29 7): how many live sessions the search finds; nil without a search.
+    static func searchCount(_ live: [ControlSession], _ query: String, labels: [String: String], demo: Bool) -> String? {
+        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        let n = live.filter { matches($0, query, label: label($0, labels: labels, demo: demo)) }.count
+        return L("\(n) of \(live.count)", "\(n) von \(live.count)")
+    }
     /// `is:stuck`, `is:waiting`, `is:working` in the search (IDEEN-28 6): a test of the state, not of the text;
     /// `is:asking` (a permission question open) and `is:quiet` (over two hours still) since IDEEN-29 1.
     static func isToken(_ w: String) -> ((ControlSession) -> Bool)? {
@@ -1295,13 +1301,19 @@ struct SessionControlView: View {
                 }
             }
             if store.live.count > 1 || !search.isEmpty {
-                TextField(L("Search folder, name, state or command", "Ordner, Name, Zustand oder Befehl suchen"), text: $search)
-                    .textFieldStyle(.roundedBorder).focused($searchFocused)
-                    .background(Button("") { searchFocused = true }.keyboardShortcut("f").hidden())
-                    // Esc empties the search (IDEEN-26 8), as in the main window's list.
-                    .onExitCommand { if EscapeClear.applies(search: search, onlyChanged: false) { search = "" } }
-                    .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking and is:quiet test the state; tool:bash the last step",
-                            "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking und is:quiet prüfen den Zustand; tool:bash den letzten Schritt"))
+                HStack {
+                    TextField(L("Search folder, name, state or command", "Ordner, Name, Zustand oder Befehl suchen"), text: $search)
+                        .textFieldStyle(.roundedBorder).focused($searchFocused)
+                        .background(Button("") { searchFocused = true }.keyboardShortcut("f").hidden())
+                        // Esc empties the search (IDEEN-26 8), as in the main window's list.
+                        .onExitCommand { if EscapeClear.applies(search: search, onlyChanged: false) { search = "" } }
+                        .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking and is:quiet test the state; tool:bash the last step",
+                                "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking und is:quiet prüfen den Zustand; tool:bash den letzten Schritt"))
+                    if let n = SessionControlText.searchCount(store.live, search, labels: store.labels, demo: Demo.on) {
+                        Text(n).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            .help(L("Sessions the search finds, of all running ones", "Sitzungen, die die Suche findet, von allen laufenden"))
+                    }
+                }
             }
             if let e = store.failed {
                 HStack(alignment: .top) {
