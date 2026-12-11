@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deploy Center oder ein Ignored Build Step: Regel oder Schalter · Deploy Center</title>
+<meta name="description" content="Ein Ignored Build Step überspringt einen Push-Build per Skript; Deploy Center schaltet Push-Builds ab und deployt, was sich geändert hat, wenn du es entscheidest. Was jedes entscheidet, kostet und nicht kann.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/vergleich/deploy-center-oder-ignored-build-step/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/compare/deploy-center-vs-ignored-build-step/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/vergleich/deploy-center-oder-ignored-build-step/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/compare/deploy-center-vs-ignored-build-step/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-11">
+<meta property="article:published_time" content="2026-12-11">
+<meta property="og:title" content="Deploy Center oder ein Ignored Build Step: Regel oder Schalter · Deploy Center">
+<meta property="og:description" content="Ein Ignored Build Step überspringt einen Push-Build per Skript; Deploy Center schaltet Push-Builds ab und deployt, was sich geändert hat, wenn du es entscheidest. Was jedes entscheidet, kostet und nicht kann.">
+<meta property="og:url" content="https://deploycenter.app/de/vergleich/deploy-center-oder-ignored-build-step/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Deploy Center oder ein Ignored Build Step: Regel oder Schalter · Deploy Center">
+<meta name="twitter:description" content="Ein Ignored Build Step überspringt einen Push-Build per Skript; Deploy Center schaltet Push-Builds ab und deployt, was sich geändert hat, wenn du es entscheidest. Was jedes entscheidet, kostet und nicht kann.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "Deploy Center oder ein Ignored Build Step: Regel oder Schalter",
+  "description": "Ein Ignored Build Step überspringt einen Push-Build per Skript; Deploy Center schaltet Push-Builds ab und deployt, was sich geändert hat, wenn du es entscheidest. Was jedes entscheidet, kostet und nicht kann.",
+  "url": "https://deploycenter.app/de/vergleich/deploy-center-oder-ignored-build-step/",
+  "mainEntityOfPage": "https://deploycenter.app/de/vergleich/deploy-center-oder-ignored-build-step/",
+  "datePublished": "2026-12-11",
+  "dateModified": "2026-12-11",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Ersetzt Deploy Center den Ignored Build Step?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Es nimmt den Push-Build weg; es filtert nicht nach Ordnern. Ein Monorepo, das Previews pro App will, braucht weiter eine Regel."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Was hat weniger Pflege?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Der Schalter. Eine Regel ist ein Skript, das bricht, wenn Ordner umziehen."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Kann ich beides zurücknehmen?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Ja. Auto-Deploy lässt sich mit deploys vercel autodeploy-on <project> wieder einschalten, und eine Regel ist eine Einstellung, die du leeren kannst."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Vergleich",
+    "item": "https://deploycenter.app/de/vergleich/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Deploy Center oder Ignored Build Step",
+    "item": "https://deploycenter.app/de/vergleich/deploy-center-oder-ignored-build-step/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/vergleich/">Vergleich</a></p>
+<h1>Deploy Center oder ein Ignored Build Step: Regel oder Schalter</h1>
+<p class="answer">Ein Ignored Build Step ist eine Regel beim Anbieter, die pro Push entscheidet, ob gebaut wird. Deploy Center nimmt den Push-Build weg und gibt dir die Entscheidung. Sie lösen verschiedene Probleme und lassen sich zusammen nutzen.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-11">11. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="langnote"><a href="/compare/deploy-center-vs-ignored-build-step/" hreflang="en" lang="en">English version</a></p>
+
+<h2 id="table">Nebeneinander</h2>
+<div class="tablewrap" role="region" aria-label="Tabelle" tabindex="0"><table>
+  <thead><tr><th scope="col"></th><th scope="col">Ignored Build Step</th><th scope="col">Deploy Center</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Wer entscheidet</th><td>Der Exit-Code eines Skripts bei jedem Push (0 überspringt)</td><td>Du, per Klick oder Befehl mit <code>--yes</code></td></tr>
+    <tr><th scope="row">Wo es liegt</th><td>In den Projekteinstellungen beim Anbieter</td><td>Auf deinem Mac oder als CLI in CI; Auto-Deploy beim Anbieter ist abgeschaltet</td></tr>
+    <tr><th scope="row">Ein übersprungener Push</th><td>Der Anbieter legt trotzdem ein Deployment an, das dann abgebrochen wird</td><td>Kein Build startet, also gibt es nichts abzubrechen</td></tr>
+    <tr><th scope="row">Ordner im Monorepo</th><td>Kann die Ordner des Projekts und geteilte Pakete vergleichen</td><td>Zählt wartende Commits pro Projekt; wendet keine Pfadregeln an</td></tr>
+    <tr><th scope="row">Pflege</th><td>Ein Skript, das dir gehört und das du testen musst</td><td>Keine für den Schalter; jemand muss deployen</td></tr>
+    <tr><th scope="row">Anbieter</th><td>Eine Regel pro Anbieter, in dessen Schreibweise</td><td>Dieselben Befehle für jeden unterstützten Anbieter</td></tr>
+    <tr><th scope="row">Prüfungen um den Deploy</th><td>Keine</td><td>CI grün, Deploy-Fenster, Risiko-Ampel, Health-Check mit Rollback</td></tr>
+  </tbody>
+</table></div>
+<h2 id="rule">Wann die Regel richtig ist</h2>
+<p>Wenn viele Projekte ein Repository teilen und ein Push meist eines berührt, baut eine Regel pro Projekt nur, was sich geändert hat. Diese Filterung kann Deploy Center nicht für dich übernehmen: <code>changed</code> und <code>explain</code> zeigen, was wartet, nicht welche Builds dein Anbieter starten würde. Siehe <a href="/de/blog/monorepo-ein-push-viele-builds/">Monorepo: ein Push, viele Builds</a>.</p>
+<h2 id="switch">Wann der Schalter richtig ist</h2>
+<p>Wenn Production live gehen soll, wenn du es sagst, egal was gepusht wurde. Zehn Pushes werden zu einem Build. Es gibt kein Skript zu testen, und derselbe Schritt gilt für Vercel, Render und die optionalen Anbieter: <code>deploys vercel autodeploy-off --all</code>, <code>deploys render autodeploy-off --all</code>.</p>
+<h2 id="both">Nimm beides</h2>
+<p>Auto-Deploy aus für Production und ein Ignored Build Step für Previews von Bot-Branches: So bleibt die Preview für Menschen, und der Production-Build pro Push entfällt. Mehr in <a href="/de/blog/ignored-build-step-oder-von-hand-deployen/">Ignored Build Step oder von Hand deployen</a>.</p>
+
+<h2 id="faq">Fragen</h2>
+  <details><summary>Ersetzt Deploy Center den Ignored Build Step?</summary><p>Nein. Es nimmt den Push-Build weg; es filtert nicht nach Ordnern. Ein Monorepo, das Previews pro App will, braucht weiter eine Regel.</p></details>
+  <details><summary>Was hat weniger Pflege?</summary><p>Der Schalter. Eine Regel ist ein Skript, das bricht, wenn Ordner umziehen.</p></details>
+  <details><summary>Kann ich beides zurücknehmen?</summary><p>Ja. Auto-Deploy lässt sich mit <code>deploys vercel autodeploy-on &lt;project&gt;</code> wieder einschalten, und eine Regel ist eine Einstellung, die du leeren kannst.</p></details>
+
+<div class="ctabox">
+  <h2>Du nutzt Vercel oder Render?</h2>
+  <p>Deploy Center schaltet Auto-Deploy bei Vercel und Render mit einem Klick ab, Netlify und andere Hosts sind optional, und es deployt, was sich geändert hat, wenn du es entscheidest. Kostenlos und Open Source für macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für den Mac laden</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  </div>
+</div>
+
+<p class="reference"><b>Nachschlagen:</b> <a href="/docs/auto-deploy/" lang="en">Auto-deploy</a></p>
+
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/guides/vercel-ignored-build-step/" lang="en">Vercel Ignored Build Step</a></li>
+  <li><a href="/de/vergleich/push-builds-stoppen-vergleich/">Push-Builds stoppen im Vergleich</a></li>
+  <li><a href="/de/blog/ignored-build-step-oder-von-hand-deployen/">Ignored Build Step oder von Hand deployen</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site" lang="en"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html" lang="de">Impressum</a></li>
+      <li><a href="/datenschutz.html" lang="de">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

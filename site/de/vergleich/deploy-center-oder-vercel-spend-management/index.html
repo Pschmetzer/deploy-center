@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vercel Spend Management oder Builds abschalten: Deckel oder Ursache · Deploy Center</title>
+<meta name="description" content="Spend Management begrenzt und meldet die Summe beim Anbieter. Auto-Deploy abzuschalten beseitigt die Builds, die ein Push startet. Wie jedes wirkt, was die Budget-Bremse ergänzt und warum beides.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/vergleich/deploy-center-oder-vercel-spend-management/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/compare/deploy-center-vs-vercel-spend-management/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/vergleich/deploy-center-oder-vercel-spend-management/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/compare/deploy-center-vs-vercel-spend-management/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-11">
+<meta property="article:published_time" content="2026-12-11">
+<meta property="og:title" content="Vercel Spend Management oder Builds abschalten: Deckel oder Ursache · Deploy Center">
+<meta property="og:description" content="Spend Management begrenzt und meldet die Summe beim Anbieter. Auto-Deploy abzuschalten beseitigt die Builds, die ein Push startet. Wie jedes wirkt, was die Budget-Bremse ergänzt und warum beides.">
+<meta property="og:url" content="https://deploycenter.app/de/vergleich/deploy-center-oder-vercel-spend-management/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Vercel Spend Management oder Builds abschalten: Deckel oder Ursache · Deploy Center">
+<meta name="twitter:description" content="Spend Management begrenzt und meldet die Summe beim Anbieter. Auto-Deploy abzuschalten beseitigt die Builds, die ein Push startet. Wie jedes wirkt, was die Budget-Bremse ergänzt und warum beides.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "Vercel Spend Management oder Builds abschalten: Deckel oder Ursache",
+  "description": "Spend Management begrenzt und meldet die Summe beim Anbieter. Auto-Deploy abzuschalten beseitigt die Builds, die ein Push startet. Wie jedes wirkt, was die Budget-Bremse ergänzt und warum beides.",
+  "url": "https://deploycenter.app/de/vergleich/deploy-center-oder-vercel-spend-management/",
+  "mainEntityOfPage": "https://deploycenter.app/de/vergleich/deploy-center-oder-vercel-spend-management/",
+  "datePublished": "2026-12-11",
+  "dateModified": "2026-12-11",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Stoppt ein Budget einen Push-Build?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Die Bremse sichert Deploys, die mit Deploy Center gestartet werden. Ein Anbieter, der bei Push noch baut, ist nicht betroffen."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Kann ich den bisherigen Monat sehen?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Ja: deploys forecast rechnet die Build-Kosten dieses Monats bis zum Monatsende hoch, und deploys costs listet die Kosten pro Tag."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Kann CI dieselbe Idee nutzen?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Ja. Die GitHub Action hat die Eingabe max-cost, die scheitert, bevor etwas deployt wird, wenn die Schätzung höher ist."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Vergleich",
+    "item": "https://deploycenter.app/de/vergleich/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Spend Management oder Builds abschalten",
+    "item": "https://deploycenter.app/de/vergleich/deploy-center-oder-vercel-spend-management/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/vergleich/">Vergleich</a></p>
+<h1>Vercel Spend Management oder Builds abschalten: Deckel oder Ursache</h1>
+<p class="answer">Ein Ausgabenlimit wirkt auf die Rechnung, nachdem Builds passiert sind. Auto-Deploy abzuschalten wirkt auf die Ursache: den Build pro Push. Deploy Center hat zusätzlich eine Budget-Bremse für Deploys, die es startet. Nimm zuerst den Ursachen-Schalter und einen Deckel als Netz.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-11">11. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="langnote"><a href="/compare/deploy-center-vs-vercel-spend-management/" hreflang="en" lang="en">English version</a></p>
+
+<h2 id="table">Drei Werkzeuge, drei Aufgaben</h2>
+<div class="tablewrap" role="region" aria-label="Tabelle" tabindex="0"><table>
+  <thead><tr><th scope="col"></th><th scope="col">Vercel Spend Management</th><th scope="col">Auto-Deploy aus</th><th scope="col">Budget-Bremse von Deploy Center</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Wirkt auf</th><td>Die Ausgaben des Teams</td><td>Den Build, den ein Push startet</td><td>Deploys, die mit Deploy Center gestartet werden</td></tr>
+    <tr><th scope="row">Was es tut</th><td>Meldet bei einem Betrag deiner Wahl und kann Projekte pausieren, wenn er erreicht ist</td><td>Ein Push baut nicht mehr; du deployst, wenn du entscheidest</td><td><code>deploy-changed --yes</code> stoppt, bevor die Kosten dieses Monats plus Plan das Budget überschreiten würden; <code>--force "Grund"</code> geht durch und wird im Journal festgehalten</td></tr>
+    <tr><th scope="row">Deckt Pushes, die du nicht gestartet hast</th><td>Ja, als Teil der Summe</td><td>Es verhindert sie</td><td>Nein. Es sichert nur Deploys, die hier gestartet werden</td></tr>
+    <tr><th scope="row">Wo du es setzt</th><td>Im Dashboard von Vercel</td><td>Vercel und Render mit einem Klick; andere Anbieter optional</td><td><code>deploys budget set 50</code> (mit <code>--strict</code> stoppt es, wenn die Ausgaben nicht lesbar sind)</td></tr>
+  </tbody>
+</table></div>
+<h2 id="details">Was die Budget-Bremse liest</h2>
+<p>Sie addiert die Vercel-Build-Kosten dieses Monats bis gestern (<code>deploys costs</code>) und die Schätzung für den Lauf. Sind die Kosten nicht lesbar, warnt sie und macht weiter; mit <code>--strict</code> stoppt sie stattdessen. Render hat keine Abrechnungs-API und steckt nicht in der Summe. Die Zahlen sind Schätzungen, nimm die Bremse also als Geländer.</p>
+<h2 id="order">In welcher Reihenfolge</h2>
+<ol><li>Auto-Deploy abschalten: der größte und billigste Schnitt. Siehe <a href="/de/blog/wohin-vercel-build-minuten-gehen/">wohin Build-Minuten gehen</a>.</li><li>Ein Budget in Deploy Center setzen für die Deploys, die du startest.</li><li>Ein Limit beim Anbieter als Netz behalten für das, was keines deckt: Previews, andere Mitglieder, alles, was zwischendurch gepusht wird.</li></ol><p>Diese Seite nennt nur, was das Deploy-Center-Repository über Spend Management dokumentiert. Wie es in deinem Tarif funktioniert, steht in Vercels eigener Dokumentation.</p>
+
+<h2 id="faq">Fragen</h2>
+  <details><summary>Stoppt ein Budget einen Push-Build?</summary><p>Nein. Die Bremse sichert Deploys, die mit Deploy Center gestartet werden. Ein Anbieter, der bei Push noch baut, ist nicht betroffen.</p></details>
+  <details><summary>Kann ich den bisherigen Monat sehen?</summary><p>Ja: <code>deploys forecast</code> rechnet die Build-Kosten dieses Monats bis zum Monatsende hoch, und <code>deploys costs</code> listet die Kosten pro Tag.</p></details>
+  <details><summary>Kann CI dieselbe Idee nutzen?</summary><p>Ja. Die GitHub Action hat die Eingabe <code>max-cost</code>, die scheitert, bevor etwas deployt wird, wenn die Schätzung höher ist.</p></details>
+
+<div class="ctabox">
+  <h2>Du nutzt Vercel oder Render?</h2>
+  <p>Deploy Center schaltet Auto-Deploy bei Vercel und Render mit einem Klick ab, Netlify und andere Hosts sind optional, und es deployt, was sich geändert hat, wenn du es entscheidest. Kostenlos und Open Source für macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für den Mac laden</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  </div>
+</div>
+
+<p class="reference"><b>Nachschlagen:</b> <a href="/docs/cli/" lang="en">CLI reference</a></p>
+
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/guides/reduce-vercel-costs/" lang="en">Reduce Vercel costs</a></li>
+  <li><a href="/de/anleitungen/build-minuten-sparen/">Build-Minuten sparen</a></li>
+  <li><a href="/de/vercel-build-kosten-rechner/">Vercel-Build-Kosten-Rechner</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site" lang="en"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html" lang="de">Impressum</a></li>
+      <li><a href="/datenschutz.html" lang="de">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>
