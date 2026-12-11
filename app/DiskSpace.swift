@@ -65,6 +65,19 @@ enum DiskText {
         }
     }
 
+    /// Categories with their own delete button (`deploys disk clear <id>`).
+    static let clearable: Set<String> = ["docker", "caches", "pip", "bun", "trash"]
+    static func clearWhat(_ id: String) -> String {
+        switch id {
+        case "docker": return L("Every unused Docker image and the whole build cache. Containers and volumes stay; images come back with the next pull or build.", "Alle ungenutzten Docker-Images und der ganze Build-Cache. Container und Volumes bleiben; Images kommen beim nächsten Pull oder Build wieder.")
+        case "caches": return L("App caches in ~/Library/Caches, except those of running apps and Apple's. Apps rebuild them; the first start may be slower.", "App-Caches in ~/Library/Caches, außer denen laufender Apps und Apples. Apps legen sie neu an; der erste Start kann langsamer sein.")
+        case "pip": return L("pip's download cache. Packages are downloaded again when needed.", "Der Download-Cache von pip. Pakete werden bei Bedarf neu geladen.")
+        case "bun": return L("bun's download cache. Packages are downloaded again when needed.", "Der Download-Cache von bun. Pakete werden bei Bedarf neu geladen.")
+        case "trash": return L("Everything in the Trash, for good. This cannot be undone.", "Alles im Papierkorb, endgültig. Das lässt sich nicht rückgängig machen.")
+        default: return ""
+        }
+    }
+
     static func rule(_ c: DiskReport.Category) -> String {
         switch c.id {
         case "trash": return L("Empty it in Finder", "Im Finder leeren")
@@ -91,6 +104,7 @@ final class DiskModel: ObservableObject {
     @Published var measuring = false
     @Published var freeing = false
     @Published var preparing = false
+    @Published var clearing: String?
     @Published var error: String?
     @Published var done: String?
     private var timer: Timer?
@@ -138,6 +152,19 @@ final class DiskModel: ObservableObject {
             plan = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "free", "--json"], timeout: 600))
             return true
         } catch { self.error = "\(error.localizedDescription)"; return false }
+    }
+
+    /// One category on its own: `deploys disk clear <id> --yes`.
+    func clear(_ id: String) async {
+        clearing = id; error = nil; done = nil
+        do {
+            let r = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "clear", id, "--yes", "--json"], timeout: 3600))
+            let gb = DiskText.gb(r.freedKB ?? 0)
+            done = DiskText.name(id) + ": " + L("\(gb) freed", "\(gb) freigegeben") + ((r.failed ?? 0) > 0 ? L(" (not everything could be removed)", " (nicht alles ließ sich entfernen)") : "")
+        } catch { self.error = DiskText.name(id) + ": " + error.localizedDescription }
+        clearing = nil
+        poll()
+        await load(refresh: false)
     }
 
     func free() async {
@@ -229,6 +256,7 @@ struct DiskPill: View {
 struct DiskSpaceSection: View {
     @ObservedObject var disk = DiskModel.shared
     @State private var confirming = false
+    @State private var toClear: DiskReport.Category?
 
     private func cats(_ r: DiskReport, _ actions: Set<String>) -> [DiskReport.Category] {
         r.categories.filter { actions.contains($0.action) && ($0.kb > 0 || ($0.id == "snapshots" && !($0.parts ?? []).isEmpty)) }.sorted { $0.kb > $1.kb }
@@ -294,6 +322,11 @@ struct DiskSpaceSection: View {
         }
         .task { disk.start(); if disk.report == nil { await disk.load(refresh: false) } }
         .sheet(isPresented: $confirming) { DiskFreeConfirm(shown: $confirming) }
+        .alert(toClear.map { L("Delete \(DiskText.name($0.id))?", "\(DiskText.name($0.id)) löschen?") } ?? "",
+               isPresented: Binding(get: { toClear != nil }, set: { if !$0 { toClear = nil } }), presenting: toClear) { c in
+            Button(L("Delete about \(DiskText.gb(c.kb))", "Etwa \(DiskText.gb(c.kb)) löschen"), role: .destructive) { Task { await disk.clear(c.id) } }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        } message: { c in Text(DiskText.clearWhat(c.id)) }
     }
 
     @ViewBuilder private func group(_ title: String, _ icon: String, _ items: [DiskReport.Category]) -> some View {
@@ -314,6 +347,15 @@ struct DiskSpaceSection: View {
                         Text(c.id == "snapshots" ? L("\(c.parts?.count ?? 0) snapshots", "\(c.parts?.count ?? 0) Snapshots") : DiskText.gb(c.kb) + ((c.timedOut ?? false) ? (c.stale ?? false ? " ⏱" : "+") : ""))
                             .monospacedDigit()
                             .help((c.timedOut ?? false) ? L("Time ran out while measuring: an older or partial number", "Beim Messen lief die Zeit ab: eine ältere oder unvollständige Zahl") : "")
+                        if DiskText.clearable.contains(c.id) && c.kb > 0 {
+                            if disk.clearing == c.id {
+                                ProgressView().controlSize(.small).frame(width: 110)
+                            } else {
+                                Button(c.id == "docker" ? L("Delete all unused …", "Alles Ungenutzte …") : L("Delete …", "Löschen …"), role: .destructive) { toClear = c }
+                                    .controlSize(.small).frame(width: 110, alignment: .trailing)
+                                    .disabled(disk.clearing != nil || disk.freeing)
+                            }
+                        }
                     }
                     .padding(.leading, 24)
                 }

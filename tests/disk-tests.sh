@@ -237,5 +237,23 @@ expect "old transcript deleted" "$([ -e "$P/old-sess.jsonl" ] || [ -e "$P/old-se
 expect "new transcript stays" "$([ -e "$P/new-sess.jsonl" ] && [ -d "$P/new-sess" ] && echo kept)" kept
 expect "memory stays" "$([ -e "$P/memory/MEMORY.md" ] && echo kept)" kept
 
+# disk clear: nothing without --yes; with --yes only that category.
+printf '#!/bin/bash\necho "pip3 $*" >> "%s"\n' "$calls" > "$tmp/bin/pip3"; chmod +x "$tmp/bin/pip3"
+: > "$calls"
+cli disk clear docker >/dev/null
+expect "clear without --yes: no prune" "$(grep -c 'prune' "$calls")" 0
+cli disk clear docker --yes >/dev/null 2>&1
+expect "clear docker: all unused images" "$(grep -c '^docker image prune -a -f$' "$calls")" 1
+expect "clear docker: no volume prune" "$(grep -c 'volume' "$calls")" 0
+cli disk clear pip --yes >/dev/null 2>&1
+expect "clear pip" "$(grep -c '^pip3 cache purge$' "$calls")" 1
+mkdir -p "$HOME/.Trash/old" "$HOME/Library/Caches/some.app" "$HOME/Library/Caches/com.apple.x"
+cli disk clear trash --yes >/dev/null 2>&1
+expect "clear trash empties it" "$(find "$HOME/.Trash" -mindepth 1 | wc -l | tr -d ' ')" 0
+cli disk clear caches --yes >/dev/null 2>&1
+expect "clear caches: app cache gone" "$([ -e "$HOME/Library/Caches/some.app" ] && echo kept || echo gone)" gone
+expect "clear caches: Apple's stays" "$([ -e "$HOME/Library/Caches/com.apple.x" ] && echo kept)" kept
+expect "clear unknown: refused" "$(cli disk clear volumes --yes >/dev/null 2>&1 && echo ran || echo refused)" refused
+
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"
