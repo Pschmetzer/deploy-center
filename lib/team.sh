@@ -185,7 +185,7 @@ def resolve($n):
 # team_eff_forget; deploys removes the file on exit, and leftovers go after an hour.
 # The pid alone is not enough: a later run may get the same pid and find an old file. The token
 # is made once per process (subshells share it, a child process makes its own).
-TEAM_EFF_TOKEN="$$.$RANDOM.$(date +%s)"
+TEAM_EFF_TOKEN="$$.$RANDOM.${EPOCHSECONDS:-$(date +%s)}"   # EPOCHSECONDS (bash 5): no date process
 team_eff_file() { echo "$TEAM_CACHE/eff.$TEAM_EFF_TOKEN"; }
 team_eff_key() { printf '%s|%s|%s|%s' "${DEPLOYS_NO_GITHUB:-}" "${DEPLOYS_TEAM_REFRESH:-}" "${DEPLOYS_READONLY-unset}" "$CONFIG_DIR"; }
 team_eff_forget() { rm -f "$(team_eff_file)"; }
