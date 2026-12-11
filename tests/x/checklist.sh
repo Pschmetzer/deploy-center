@@ -47,4 +47,27 @@ expect "lint: json" "$(cli lint --json 2>/dev/null | jq -c '[.checked,.withProbl
 clear_json; printf '{"deny":[{"days":["sat"],"from":"09:00","to":"24:00"}]}' > "$C/window.json"
 cli lint >/dev/null 2>&1; expect "lint: a good file exits 0" "$?" "0"
 cli lint --bad >/dev/null 2>&1; expect "lint: unknown option exits 2" "$?" "2"
+# preview and deploy --dry-run show the points (IDEEN-21-cli-b #6); a fake host, nothing starts
+inst="$tmp/inst"; mkdir -p "$inst"; cp -R deploys lib providers VERSION "$inst/"
+cat > "$inst/providers/fake.sh" <<'P'
+fake_meta() { printf '{"id":"fake","label":"Fake","noun":"project","defaultOn":false,"keyEnv":["FAKE_KEY"],"keychain":"deploy-center-fake","caps":{"off":false,"sha":false,"cancel":false,"rollback":false,"logs":false,"preview":true}}\n'; }
+fake_ready() { return 0; }
+fake_json() { printf '[{"name":"shop","id":"s1","deployable":true}]\n'; }
+fake_has() { case "$1" in shop) echo s1;; *) return 1;; esac; }
+fake_deploy_json() { echo started >> "$FAKE_CALLS"; printf '{"id":"d1","state":"building"}\n'; }
+P
+export FAKE_CALLS="$tmp/calls"; : > "$FAKE_CALLS"
+printf '{"enabled":["fake"]}' > "$DEPLOYS_CONFIG/providers.json"
+printf '{"shop":["run the migration dry run"],"*":["tell support"]}' > "$DEPLOYS_CONFIG/checklists.json"
+c() { bash "$inst/deploys" "$@" 2>&1; }
+out="$(c deploy shop --dry-run)"
+has "deploy --dry-run: the points" "$out" "[ ] run the migration dry run"
+has "deploy --dry-run: the ones for all" "$out" "[ ] tell support"
+expect "deploy --dry-run --json: checklist" "$(c deploy shop --dry-run --json | jq -c .checklist)" '["tell support","run the migration dry run"]'
+case "$(c deploy shop --dry-run --preview)" in *"[ ]"*) fail "a preview deploy shows no checklist" "shown" ;; *) ok "a preview deploy shows no checklist" ;; esac
+expect "nothing was started" "$(wc -l < "$FAKE_CALLS" | tr -d ' ')" "0"
+pj="$(DEPLOYS_LIB=1 bash -c '. ./deploys; preview_from "{\"name\":\"shop\",\"platform\":\"fake\"}" "{\"commits\":[]}" "{\"level\":\"green\"}" "[]" "{\"denied\":false}" null "[\"tell support\"]"')"
+expect "preview_from: the checklist field" "$(jq -c .checklist <<<"$pj")" '["tell support"]'
+has "preview text: the points" "$(DEPLOYS_LIB=1 bash -c '. ./deploys; preview_print' <<<"$pj")" "    [ ] tell support"
+expect "preview_from without the argument: []" "$(DEPLOYS_LIB=1 bash -c '. ./deploys; preview_from "{\"name\":\"shop\"}" "{}" "{}" "[]" "{}" null' | jq -c .checklist)" "[]"
 exit "$fails"
