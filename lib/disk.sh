@@ -280,6 +280,49 @@ disk_deps_old() {
   return 0
 }
 
+# Finished Claude worktrees (<repo>/.claude/worktrees/*) under the clean roots: the PR of its branch is merged on
+# GitHub with exactly this HEAD (or HEAD is in origin/main), no uncommitted or untracked change, not locked, no
+# process works in it, and no Claude Code transcript of it was written for DEPLOYS_WT_IDLE_DAYS (2) days. Only the
+# worktree folder goes (git worktree remove); the branch and its commits stay. When gh fails for a repo, all of its
+# worktrees stay. Prints "<path>\t<repo>" per worktree.
+disk_done_worktrees() {  # disk_done_worktrees [named]: named = merged worktrees outside .claude/worktrees (by click)
+  local scope="${1:-claude}"
+  declare -F clean_cfg >/dev/null || return 0
+  command -v gh >/dev/null 2>&1 || return 0
+  local idle="${DEPLOYS_WT_IDLE_DAYS:-2}" cwds r repo merged main wt head br locked esc rr
+  cwds="$(lsof -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | sort -u)"
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
+    for repo in "$r"/*/ "$r"/*/*/; do
+      repo="${repo%/}"
+      [ -d "$repo/.git" ] || continue
+      [ "$scope" = named ] || [ -d "$repo/.claude/worktrees" ] || continue
+      [ "$(git -C "$repo" worktree list 2>/dev/null | wc -l)" -gt 1 ] || continue
+      merged="$(cd "$repo" && gh pr list --state merged --limit 1000 --json headRefName,headRefOid -q '.[] | .headRefName + "\t" + .headRefOid' 2>/dev/null)" || continue
+      main="$(git -C "$repo" rev-parse -q --verify origin/main 2>/dev/null || git -C "$repo" rev-parse -q --verify origin/master 2>/dev/null || true)"
+      rr="$(cd "$repo" && pwd -P)"   # git names worktrees by their real path (/private/var, not /var)
+      git -C "$repo" worktree list --porcelain 2>/dev/null | awk '
+        /^worktree /{p=substr($0,10); b=""; l=0} /^branch /{b=substr($0,19)} /^locked/{l=1}
+        /^$/{ if (p!="") print p "\t" b "\t" l; p="" } END{ if (p!="") print p "\t" b "\t" l }' |
+      while IFS=$'\t' read -r wt br locked; do
+        [ "$wt" != "$repo" ] && [ "$wt" != "$rr" ] || continue
+        case "$wt" in "$repo"/.claude/worktrees/?*|"$rr"/.claude/worktrees/?*) [ "$scope" = claude ] || continue ;; *) [ "$scope" = named ] || continue ;; esac
+        [ -d "$wt" ] && [ ! -L "$wt" ] && [ "$locked" = 0 ] && [ -n "$br" ] || continue
+        head="$(git -C "$wt" rev-parse -q --verify HEAD 2>/dev/null)" || continue
+        if ! printf '%s\n' "$merged" | grep -qxF "$br"$'\t'"$head"; then
+          [ -n "$main" ] && git -C "$repo" merge-base --is-ancestor "$head" "$main" 2>/dev/null || continue
+        fi
+        [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ] || continue
+        printf '%s\n' "$cwds" | grep -q "^$wt\(/\|$\)" && continue
+        esc="$HOME/.claude/projects/$(printf '%s' "$wt" | sed 's/[^A-Za-z0-9]/-/g')"
+        [ -d "$esc" ] && [ -n "$(find "$esc" -maxdepth 1 -name '*.jsonl' -mtime "-$idle" -print -quit 2>/dev/null)" ] && continue
+        printf '%s\t%s\n' "$wt" "$repo"
+      done
+    done
+  done < <(clean_cfg '.roots[]?')
+  return 0
+}
+
 disk_sum_kb() { tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
 
 # The steps of `disk free`: "<id>\t<estimate kb>\t<what>" for each tool that is there.
@@ -305,6 +348,9 @@ disk_steps() {  # disk_steps <report json>
   local deps tr
   deps="$(disk_deps_old)"
   [ -z "$deps" ] || printf 'deps\t%s\t%s\n' "$(printf '%s\n' "$deps" | disk_sum_kb)" "node_modules and build output of projects unchanged for ${DEPLOYS_DEPS_DAYS:-14} days ($(printf '%s\n' "$deps" | wc -l | tr -d ' ') folders; npm install brings them back)"
+  local wts
+  wts="$(disk_done_worktrees)"
+  [ -z "$wts" ] || printf 'worktrees-done\t%s\t%s\n' "$(printf '%s\n' "$wts" | cut -f1 | disk_sum_kb)" "finished Claude worktrees: PR merged on GitHub, no changes, not in use ($(printf '%s\n' "$wts" | wc -l | tr -d ' ') folders; branches stay)"
   tr="$(disk_transcripts_old)"
   [ -z "$tr" ] || printf 'transcripts\t%s\t%s\n' "$(printf '%s\n' "$tr" | disk_sum_kb)" "Claude Code transcripts older than $(disk_transcript_days) days ($(printf '%s\n' "$tr" | grep -c '\.jsonl$' | tr -d ' ') sessions; they can no longer be resumed)"
   command -v xcrun >/dev/null 2>&1 && printf 'simulators\t0\t%s\n' "xcrun simctl delete unavailable"
@@ -347,6 +393,13 @@ disk_run_step() {  # disk_run_step <id>
       if declare -F perf_xcode_up >/dev/null && perf_xcode_up; then echo "Xcode runs: DerivedData left alone."; return 0; fi
       find "$HOME/Library/Developer/Xcode/DerivedData" -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec rm -rf -- {} + ;;
     simulators) xcrun simctl delete unavailable ;;
+    worktrees-done)
+      local l wt repo rc=0; l="$(disk_done_worktrees)"
+      if [ -n "$l" ]; then while IFS=$'\t' read -r wt repo; do
+        git -C "$repo" worktree remove --force "$wt" || rc=1
+        git -C "$repo" worktree prune 2>/dev/null || true
+      done <<<"$l"; fi
+      return "$rc" ;;
     deps|transcripts)
       local list e rc=0
       if [ "$1" = deps ]; then list="$(disk_deps_old)"; else list="$(disk_transcripts_old)"; fi
@@ -501,13 +554,14 @@ disk_tick() {
 #   docker   every unused image and the whole build cache (containers and volumes stay)
 #   caches   ~/Library/Caches, except folders of apps that run and Apple's own
 #   pip|bun  their download caches          trash   the Trash (for good)
-DISK_CLEAR_IDS="docker caches pip bun trash"
+DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged"
 disk_clear_what() {
   case "$1" in
     docker) echo "every unused Docker image and the whole build cache; containers and volumes stay" ;;
     caches) echo "app caches in ~/Library/Caches, except those of running apps and Apple's; apps rebuild them" ;;
     pip) echo "pip cache purge" ;; bun) echo "bun pm cache rm" ;;
     trash) echo "everything in the Trash, for good" ;;
+    worktrees-merged) echo "worktree folders next to your projects whose PR is merged on GitHub, without changes and not in use; branches stay" ;;
   esac
 }
 disk_caches_list() {
@@ -531,6 +585,13 @@ disk_clear_run() {
     caches) local l e rc=0; l="$(disk_caches_list)"
       if [ -n "$l" ]; then while IFS= read -r e; do rm -rf -- "$e" 2>/dev/null || rc=1; done <<<"$l"; fi
       return 0 ;;
+    worktrees-merged)
+      local l wt repo rc=0; l="$(disk_done_worktrees named)"
+      if [ -n "$l" ]; then while IFS=$'\t' read -r wt repo; do
+        git -C "$repo" worktree remove --force "$wt" || rc=1
+        git -C "$repo" worktree prune 2>/dev/null || true
+      done <<<"$l"; fi
+      return "$rc" ;;
     pip) if command -v pip3 >/dev/null 2>&1; then pip3 cache purge; else pip cache purge; fi ;;
     bun) bun pm cache rm ;;
     trash) find "$HOME/.Trash" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null \
@@ -542,9 +603,16 @@ disk_clear_main() {
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --json) ;; -*) die "Usage: deploys disk clear <$(echo "$DISK_CLEAR_IDS" | tr ' ' '|')> [--yes] [--json]" ;; *) id="$a" ;; esac; done
   case " $DISK_CLEAR_IDS " in *" $id "*) [ -n "$id" ] ;; *) false ;; esac || die "Usage: deploys disk clear <$(echo "$DISK_CLEAR_IDS" | tr ' ' '|')> [--yes] [--json]"
   rep="$(disk_report 0)"
-  kb="$(jq -r --arg i "$id" '[.categories[] | select(.id == $i) | .kb][0] // 0' <<<"$rep")"
+  local n=""
+  if [ "$id" = worktrees-merged ]; then
+    local l; l="$(disk_done_worktrees named)"
+    n="$(printf '%s' "$l" | grep -c . || true)"
+    kb="$([ -z "$l" ] && echo 0 || printf '%s\n' "$l" | cut -f1 | disk_sum_kb)"
+  else
+    kb="$(jq -r --arg i "$id" '[.categories[] | select(.id == $i) | .kb][0] // 0' <<<"$rep")"
+  fi
   if [ "$yes" != 1 ]; then
-    if [ "${json:-0}" = 1 ]; then jq -nc --arg i "$id" --argjson k "$kb" --arg w "$(disk_clear_what "$id")" '{deleted:false, id:$i, kb:$k, what:$w}'
+    if [ "${json:-0}" = 1 ]; then jq -nc --arg i "$id" --argjson k "$kb" --arg n "$n" --arg w "$(disk_clear_what "$id")" '{deleted:false, id:$i, kb:$k, count:($n | tonumber? // null), what:$w}'
     else echo "Would delete about $(disk_gb "$kb") GB: $(disk_clear_what "$id"). Nothing was deleted; add --yes."; fi
     return 0
   fi
@@ -555,7 +623,7 @@ disk_clear_main() {
   rm -f "$DISK_DIR/report.json"
   journal_add cli disk live "Cleared $id: $(disk_gb "$freed") GB" 2>/dev/null || true
   if [ "${json:-0}" = 1 ]; then jq -nc --arg i "$id" --argjson ok "$ok" --argjson f "$freed" --argjson a "$after" '{deleted:true, id:$i, ok:$ok, freedKB:$f, freeKB:$a, failed:(if $ok then 0 else 1 end), steps:[]}'
-  else echo "$id: $([ "$ok" = true ] && echo done || echo "failed (log: $DISK_DIR/free.log)"), $(disk_gb "$freed") GB freed, $(disk_gb "$after") GB free now."; fi
+  else echo "$id: $([ "$ok" = true ] && echo "done" || echo "failed (log: $DISK_DIR/free.log)"), $(disk_gb "$freed") GB freed, $(disk_gb "$after") GB free now."; fi
   [ "$ok" = true ]
 }
 

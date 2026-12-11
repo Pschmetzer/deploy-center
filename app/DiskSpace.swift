@@ -59,6 +59,8 @@ enum DiskText {
         case "library": return L("System library", "System-Library")
         case "snapshots": return L("Local snapshots", "Lokale Snapshots")
         case "clean": return L("Old worktrees and Docker build cache", "Alte Worktrees und Docker-Build-Cache")
+        case "worktrees-done": return L("Finished Claude worktrees", "Fertige Claude-Worktrees")
+        case "worktrees-merged": return L("Merged project folders (worktrees)", "Gemergte Projektordner (Worktrees)")
         case "deps": return L("node_modules of idle projects", "node_modules ruhender Projekte")
         case "transcripts": return L("Old Claude Code transcripts", "Alte Claude-Code-Verläufe")
         default: return id
@@ -66,7 +68,7 @@ enum DiskText {
     }
 
     /// Categories with their own delete button (`deploys disk clear <id>`).
-    static let clearable: Set<String> = ["docker", "caches", "pip", "bun", "trash"]
+    static let clearable: Set<String> = ["docker", "caches", "pip", "bun", "trash", "worktrees-merged"]
     static func clearWhat(_ id: String) -> String {
         switch id {
         case "docker": return L("Every unused Docker image and the whole build cache. Containers and volumes stay; images come back with the next pull or build.", "Alle ungenutzten Docker-Images und der ganze Build-Cache. Container und Volumes bleiben; Images kommen beim nächsten Pull oder Build wieder.")
@@ -74,6 +76,7 @@ enum DiskText {
         case "pip": return L("pip's download cache. Packages are downloaded again when needed.", "Der Download-Cache von pip. Pakete werden bei Bedarf neu geladen.")
         case "bun": return L("bun's download cache. Packages are downloaded again when needed.", "Der Download-Cache von bun. Pakete werden bei Bedarf neu geladen.")
         case "trash": return L("Everything in the Trash, for good. This cannot be undone.", "Alles im Papierkorb, endgültig. Das lässt sich nicht rückgängig machen.")
+        case "worktrees-merged": return L("Worktree folders next to your projects whose PR is merged on GitHub with exactly this commit, without changes and not in use. Only the folder goes; branches and commits stay.", "Worktree-Ordner neben deinen Projekten, deren PR auf GitHub mit genau diesem Stand gemergt ist, ohne Änderungen und nicht in Benutzung. Nur der Ordner geht; Branches und Commits bleiben.")
         default: return ""
         }
     }
@@ -82,6 +85,7 @@ enum DiskText {
         switch c.id {
         case "trash": return L("Empty it in Finder", "Im Finder leeren")
         case "claude-projects": return L("Older than 14 days: the button (cleanupPeriodDays sets the days); memory stays", "Älter als 14 Tage: räumt der Knopf (cleanupPeriodDays legt die Tage fest); Memory bleibt")
+        case "worktrees-merged": return L("PR merged on GitHub, no changes, not in use; branches stay", "PR auf GitHub gemergt, keine Änderungen, nicht in Benutzung; Branches bleiben")
         case "claude-app": return L("Sessions' folders: delete old sessions in the Claude app", "Ordner der Sessions: alte Sessions in der Claude-App löschen")
         case "huggingface", "applications", "library": return L("Stays", "Bleibt")
         case "snapshots": return L("macOS keeps them; installing or cancelling a pending update frees one", "macOS behält sie; ein anstehendes Update installieren oder abbrechen gibt einen frei")
@@ -105,6 +109,9 @@ final class DiskModel: ObservableObject {
     @Published var freeing = false
     @Published var preparing = false
     @Published var clearing: String?
+    /// Merged worktrees next to the projects (`disk clear worktrees-merged`), checked against GitHub; slow, so on its own.
+    @Published var merged: DiskReport.Category?
+    @Published var checkingMerged = false
     @Published var error: String?
     @Published var done: String?
     private var timer: Timer?
@@ -154,6 +161,15 @@ final class DiskModel: ObservableObject {
         } catch { self.error = "\(error.localizedDescription)"; return false }
     }
 
+    struct ClearPlan: Decodable { let kb: Int; let count: Int? }
+    func loadMerged() async {
+        guard !checkingMerged else { return }
+        checkingMerged = true; defer { checkingMerged = false }
+        if let p = try? JSONDecoder().decode(ClearPlan.self, from: try await Tool.run(["disk", "clear", "worktrees-merged", "--json"], timeout: 900)) {
+            merged = DiskReport.Category(id: "worktrees-merged", kb: p.kb, action: "manual", timedOut: nil, stale: nil, freeableKB: nil, parts: nil)
+        }
+    }
+
     /// One category on its own: `deploys disk clear <id> --yes`.
     func clear(_ id: String) async {
         clearing = id; error = nil; done = nil
@@ -164,6 +180,7 @@ final class DiskModel: ObservableObject {
         } catch { self.error = DiskText.name(id) + ": " + error.localizedDescription }
         clearing = nil
         poll()
+        if id == "worktrees-merged" { merged = nil; await loadMerged() }
         await load(refresh: false)
     }
 
@@ -287,7 +304,7 @@ struct DiskSpaceSection: View {
                     } else {
                         Text(L("Measuring what can go …", "Wird gemessen, was weg kann …")).font(.headline)
                     }
-                    Text(L("Plus node_modules of idle projects, merged worktrees and Claude transcripts older than 14 days. Shows the list and asks first.", "Dazu node_modules ruhender Projekte, gemergte Worktrees und Claude-Verläufe älter als 14 Tage. Zeigt die Liste und fragt vorher."))
+                    Text(L("Plus finished Claude worktrees (PR merged on GitHub, no changes, not in use), node_modules of idle projects and Claude transcripts older than 14 days. Shows the list and asks first.", "Dazu fertige Claude-Worktrees (PR auf GitHub gemergt, keine Änderungen, nicht in Benutzung), node_modules ruhender Projekte und Claude-Verläufe älter als 14 Tage. Zeigt die Liste und fragt vorher."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -304,7 +321,10 @@ struct DiskSpaceSection: View {
 
             if let r = disk.report {
                 group(L("Freed by the button", "Räumt der Knopf"), "arrow.3.trianglepath", cats(r, ["auto"]))
-                group(L("You decide", "Entscheidest du"), "hand.raised", cats(r, Set(r.categories.map(\.action)).subtracting(["auto", "never"])))
+                group(L("You decide", "Entscheidest du"), "hand.raised", (disk.merged.map { [$0] } ?? []) + cats(r, Set(r.categories.map(\.action)).subtracting(["auto", "never"])))
+                if disk.checkingMerged {
+                    ProgressView(L("Checking worktrees against GitHub …", "Worktrees werden mit GitHub abgeglichen …")).controlSize(.small)
+                }
                 group(L("Stays", "Bleibt"), "lock", cats(r, ["never"]))
                 if let u = r.unassignedKB, u > r.usedKB / 10 {
                     Label(L("Not assigned: \(DiskText.gb(u)) (other users, system data, snapshots, folders not measured here)",
@@ -321,6 +341,7 @@ struct DiskSpaceSection: View {
             Button(L("Measure again", "Neu messen")) { Task { await disk.load(refresh: true) } }.disabled(disk.measuring || disk.freeing)
         }
         .task { disk.start(); if disk.report == nil { await disk.load(refresh: false) } }
+        .task { if disk.merged == nil { await disk.loadMerged() } }
         .sheet(isPresented: $confirming) { DiskFreeConfirm(shown: $confirming) }
         .alert(toClear.map { L("Delete \(DiskText.name($0.id))?", "\(DiskText.name($0.id)) löschen?") } ?? "",
                isPresented: Binding(get: { toClear != nil }, set: { if !$0 { toClear = nil } }), presenting: toClear) { c in
