@@ -1451,7 +1451,7 @@ struct SessionControlView: View {
                         Text(L("By name", "Nach Name")).tag("name")
                         Text(L("Most steps first", "Nach Schritten")).tag("steps")
                         Text(L("Longest running first", "Am längsten laufend")).tag("old")
-                        Text(L("Most memory first", "Meister Speicher zuerst")).tag("memory")
+                        Text(L("Most memory first", "Höchster Speicher zuerst")).tag("memory")
                     }
                     .labelsHidden().fixedSize().controlSize(.small)
                     .help(L("The order of the sessions; the stuck ones stay on top", "Reihenfolge der Sitzungen; hängende bleiben oben"))
