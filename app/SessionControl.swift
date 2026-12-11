@@ -204,6 +204,15 @@ enum SessionControlText {
         guard let start = s.startedAt, start > 0, let end = s.lastAt, end > start else { return nil }
         return L(" · ran \(span(Int(end - start)))", " · lief \(span(Int(end - start)))")
     }
+    /// The last step before the session ended (IDEEN-29 6): " · last Bash", so one that stopped mid-way shows it.
+    static func endedTool(_ s: ControlSession) -> String? {
+        guard let t = s.lastTool, !t.isEmpty else { return nil }
+        return L(" · last \(t)", " · zuletzt \(t)")
+    }
+    /// The whole "Just ended" line: folder and when, how long it ran, its last step.
+    static func endedFull(_ s: ControlSession, now: Date) -> String {
+        endedLine(s, now: now) + (ranFor(s) ?? "") + (endedTool(s) ?? "")
+    }
     /// The "Just ended" lines without those hidden by the person (IDEEN-27 7); one that ends later shows again.
     static func unhiddenEnded(_ ended: [ControlSession], hidden: Set<String>) -> [ControlSession] {
         ended.filter { !hidden.contains($0.session) }
@@ -324,6 +333,12 @@ enum SessionControlText {
         var parts: [String] = []
         if !withCPU.isEmpty { parts.append("CPU \(Int(withCPU.reduce(0, +).rounded())) %") }
         if !withMB.isEmpty { parts.append(PerfText.gb(Int(withMB.reduce(0, +).rounded()))) }
+        // The steps of all sessions together (IDEEN-29 5), where sessions report them.
+        let steps = live.compactMap(\.tools)
+        if !steps.isEmpty {
+            let n = Int(steps.reduce(0, +).rounded())
+            parts.append(n == 1 ? L("1 step", "1 Schritt") : L("\(n) steps", "\(n) Schritte"))
+        }
         return L("All sessions: ", "Alle Sitzungen: ") + parts.joined(separator: " · ")
     }
     /// What the test notification (IDEEN-25 7) reports: handed to macOS, or held back here (and why it might be).
@@ -345,6 +360,16 @@ enum SessionControlText {
     static func clearLabelsQuestion(_ n: Int) -> String {
         n == 1 ? L("Remove the one own name?", "Den einen eigenen Namen entfernen?")
                : L("Remove all \(n) own names?", "Alle \(n) eigenen Namen entfernen?")
+    }
+
+    /// Pinned sessions that still run (IDEEN-29 8): the button to unpin all shows from two on.
+    static func pinnedCount(_ live: [ControlSession], pinned: Set<String>) -> Int {
+        live.filter { pinned.contains($0.session) }.count
+    }
+    /// The question before all pins go (IDEEN-29 8).
+    static func unpinAllQuestion(_ n: Int) -> String {
+        n == 1 ? L("Unpin the one pinned session?", "Die eine angeheftete Sitzung lösen?")
+               : L("Unpin all \(n) pinned sessions?", "Alle \(n) angehefteten Sitzungen lösen?")
     }
 
     /// All sessions together hold over 8 GB (IDEEN-25 5): the totals line turns orange and says so.
@@ -540,7 +565,25 @@ enum SessionControlText {
                    s.bash.map { LogTools.maskSecrets($0.command) } ?? "", label ?? ""]
             + s.calls.map { LogTools.maskSecrets($0.command) }
         let text = hay.joined(separator: "\n").lowercased()
-        return words.allSatisfy { w in isToken(String(w)).map { $0(s) } ?? text.contains(w) }
+        return words.allSatisfy { w in
+            if let t = isToken(String(w)) { return t(s) }
+            if let f = ownToken(String(w), label: label) { return f }
+            return text.contains(w)
+        }
+    }
+    /// Search words that test what is kept on this Mac, not the session (IDEEN-30 1): `is:named` has an own name
+    /// (none in demo mode, as the row hides them). nil for any other word.
+    static func ownToken(_ w: String, label: String?) -> Bool? {
+        switch w {
+        case "is:named": return label != nil
+        default: return nil
+        }
+    }
+    /// "3 of 8" next to the search (IDEEN-29 7): how many live sessions the search finds; nil without a search.
+    static func searchCount(_ live: [ControlSession], _ query: String, labels: [String: String], demo: Bool) -> String? {
+        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        let n = live.filter { matches($0, query, label: label($0, labels: labels, demo: demo)) }.count
+        return L("\(n) of \(live.count)", "\(n) von \(live.count)")
     }
     /// `is:stuck`, `is:waiting`, `is:working` in the search (IDEEN-28 6): a test of the state, not of the text;
     /// `is:asking` (a permission question open) and `is:quiet` (over two hours still) since IDEEN-29 1.
@@ -888,6 +931,21 @@ final class SessionControlStore: ObservableObject {
         guard a.runModal() == .alertSecondButtonReturn else { return }
         labels = [:]
         UserDefaults.standard.set(labels, forKey: "sessionControlLabels")
+    }
+    /// Unpins every session (IDEEN-29 8), after a question that says how many still run pinned. Only the order
+    /// on this Mac changes; the sessions are not touched.
+    func unpinAll() {
+        let n = SessionControlText.pinnedCount(live, pinned: pinned)
+        guard n > 0 else { return }
+        let a = NSAlert()
+        a.messageText = SessionControlText.unpinAllQuestion(n)
+        a.informativeText = L("Only the order on this Mac changes; the sessions go on as they are.", "Nur die Reihenfolge auf diesem Mac ändert sich; die Sitzungen laufen weiter wie sie sind.")
+        a.addButton(withTitle: L("Keep them", "Behalten"))
+        a.addButton(withTitle: L("Unpin", "Lösen"))
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertSecondButtonReturn else { return }
+        pinned = []
+        UserDefaults.standard.set([String](), forKey: "sessionControlPinned")
     }
     func toggleMute(_ s: ControlSession) {
         if muted.remove(s.session) == nil { muted.insert(s.session) }
@@ -1280,13 +1338,19 @@ struct SessionControlView: View {
                 }
             }
             if store.live.count > 1 || !search.isEmpty {
-                TextField(L("Search folder, name, state or command", "Ordner, Name, Zustand oder Befehl suchen"), text: $search)
-                    .textFieldStyle(.roundedBorder).focused($searchFocused)
-                    .background(Button("") { searchFocused = true }.keyboardShortcut("f").hidden())
-                    // Esc empties the search (IDEEN-26 8), as in the main window's list.
-                    .onExitCommand { if EscapeClear.applies(search: search, onlyChanged: false) { search = "" } }
-                    .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking and is:quiet test the state; tool:bash the last step",
-                            "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking und is:quiet prüfen den Zustand; tool:bash den letzten Schritt"))
+                HStack {
+                    TextField(L("Search folder, name, state or command", "Ordner, Name, Zustand oder Befehl suchen"), text: $search)
+                        .textFieldStyle(.roundedBorder).focused($searchFocused)
+                        .background(Button("") { searchFocused = true }.keyboardShortcut("f").hidden())
+                        // Esc empties the search (IDEEN-26 8), as in the main window's list.
+                        .onExitCommand { if EscapeClear.applies(search: search, onlyChanged: false) { search = "" } }
+                        .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking and is:quiet test the state, is:named an own name; tool:bash the last step",
+                                "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking und is:quiet prüfen den Zustand, is:named einen eigenen Namen; tool:bash den letzten Schritt"))
+                    if let n = SessionControlText.searchCount(store.live, search, labels: store.labels, demo: Demo.on) {
+                        Text(n).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            .help(L("Sessions the search finds, of all running ones", "Sitzungen, die die Suche findet, von allen laufenden"))
+                    }
+                }
             }
             if let e = store.failed {
                 HStack(alignment: .top) {
@@ -1339,6 +1403,11 @@ struct SessionControlView: View {
                     .controlSize(.small).buttonStyle(.link)
                     .help(L("The own names of the sessions, on this Mac only; asks first", "Die eigenen Namen der Sitzungen, nur auf diesem Mac; fragt vorher"))
             }
+            if SessionControlText.pinnedCount(store.live, pinned: store.pinned) >= 2 {
+                Button(L("Unpin all …", "Alle lösen …")) { store.unpinAll() }
+                    .controlSize(.small).buttonStyle(.link)
+                    .help(L("Unpin all pinned sessions, on this Mac only; asks first", "Alle angehefteten Sitzungen lösen, nur auf diesem Mac; fragt vorher"))
+            }
             if store.failed == nil, let t = SessionControlText.totals(store.live) {
                 let warn = SessionControlText.memoryHeavy(store.live)
                 Text(warn ? t + " · " + SessionControlText.memoryWarning : t).font(.caption.monospacedDigit())
@@ -1362,7 +1431,7 @@ struct SessionControlView: View {
                             }
                         }
                         ForEach(ended) { e in
-                            Text(SessionControlText.endedLine(e, now: Date()) + (SessionControlText.ranFor(e) ?? "")).font(.caption)
+                            Text(SessionControlText.endedFull(e, now: Date())).font(.caption)
                                 // Right-click: the command that resumes it (IDEEN-27 3); only copied.
                                 .contextMenu {
                                     if let c = SessionControlText.resumeCommand(e) {

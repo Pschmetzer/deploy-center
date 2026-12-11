@@ -179,6 +179,7 @@
 #   deploys tips [--all] [--json]             one hint per call on a command this Mac has never used
 #   deploys control list|send|abort|clean   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
 #   deploys slowbuilds [--days 30] [--threshold 40]   projects whose newest builds are much slower than usual (journal)
+#   deploys report [--week|--month] [--json|--csv]   the week or the month: deploys, failures, build minutes, savings (journal)
 #   deploys settings export|import|list|backup|backups|diff   this Mac's settings in one file, without keys; dated backups
 #   deploys where                             config folder, version, key source, logins
 #   deploys self-update --check [--json]      is a newer release out? only checks and prints (exit 10: yes)
@@ -335,13 +336,10 @@ par_fn mtime   # team_fetch_one runs under xargs
 # A file name for a key like owner/repo@ref: "/" and "@" become "_", as always. A key that has
 # a "_" of its own also gets its checksum, so a_b/c and a/b_c no longer meet in one file (one
 # answer was lost when they did).
-cache_name() {
-  # No tr and no subshell: this runs once per repo (and again for each compare), in every parallel reader.
-  local n="${1//[\/@]/_}" ck
-  case "$1" in *_*) ck="$(printf '%s' "$1" | cksum)"; n="$n-${ck%% *}" ;; esac
-  printf '%s' "$n"
-}
-par_fn cache_name
+# cache_name prints, cache_name_v <var> <text> sets the variable (no $(…) fork: it runs in every parallel reader, per repo).
+cache_name_v() { local _cn="${2//[\/@]/_}" _ck; case "$2" in *_*) _ck="$(printf '%s' "$2" | cksum)"; _cn="$_cn-${_ck%% *}" ;; esac; printf -v "$1" '%s' "$_cn"; }
+cache_name() { local _cv; cache_name_v _cv "$1"; printf '%s' "$_cv"; }
+par_fn cache_name cache_name_v
 
 # with_timeout <seconds> <command...>: a command that may hang ends after that long (0 = no
 # limit): perl's alarm survives the exec, so the program itself gets the signal. Without perl,
@@ -867,10 +865,10 @@ head_why() {  # head_why <stderr file> <host name>
 }
 head_of() {
   local repo="$1" ref="$2" out="$3" f ans
-  f="$out/$(cache_name "$repo@$ref").json"
+  cache_name_v f "$repo@$ref"; f="$out/$f.json"
   if ans="$(gh_etag "repos/$repo/commits/$ref" 2>"$f.err")"; then
     # The answer as it came, wrapped with its key: no jq per repo. git_merge turns them all into records with one jq.
-    [ -z "$ans" ] || printf '{"k":"%s","a":%s}\n' "$(json_esc "$repo@$ref")" "$ans" > "$f"
+    local k; json_esc_v k "$repo@$ref"; [ -z "$ans" ] || printf '{"k":"%s","a":%s}\n' "$k" "$ans" > "$f"
   else
     # A record of why, so `changed` names the reason instead of guessing "is gh logged in?".
     jq -nc --arg k "$repo@$ref" --arg e "$(head_why "$f.err" GitHub)" '{key:$k, value:{error:$e}}' > "$f" 2>/dev/null || true
@@ -879,11 +877,10 @@ head_of() {
 declare -F gh_etag >/dev/null || gh_etag() { gh api "$1"; }   # without lib/ghcache.sh: no ETag, every read counts
 par_fn head_of head_why gh_etag
 # A key for the wrappers above: a repo or a branch may hold a quote (git allows one in a branch name).
-json_esc() { case "$1" in *[\"\\[:cntrl:]]*) printf '%s' "$1" | jq -Rj '@json | .[1:-1]' ;; *) printf '%s' "$1" ;; esac; }; par_fn json_esc
+json_esc() { local _jv; json_esc_v _jv "$1"; printf '%s' "$_jv"; }; par_fn json_esc json_esc_v
+json_esc_v() { case "$2" in *[\"\\[:cntrl:]]*) local _je; _je="$(printf '%s' "$2" | jq -Rj '@json | .[1:-1]')"; printf -v "$1" '%s' "$_je" ;; *) printf -v "$1" '%s' "$2" ;; esac; }
 # What each wrapper ({"k", "a": the raw answer}) becomes; a record already made (an error, GitLab) stays.
-# shellcheck disable=SC2016  # jq, not bash
 HEAD_JQ='{key:.k, value:{at:(.a.commit.committer.date|fromdateiso8601), msg:(.a.commit.message|split("\n")[0]), sha:.a.sha}}'
-# shellcheck disable=SC2016
 OPENS_JQ='{key:.k, value:{all:(.a|length), partial:((.a|length) >= 100), drafts:(.a|map(select(.draft))|length), bots:(.a|map(select(.user.type=="Bot"))|length)}}'
 git_merge() {  # git_merge <dir> <jq for a wrapper>: {key: value} from every *.json in the folder, with one jq
   local f r e="if has(\"a\") then (try ($2) catch empty) else . end"
@@ -897,7 +894,7 @@ git_merge() {  # git_merge <dir> <jq for a wrapper>: {key: value} from every *.j
 # the PR count reads at most the 250 commits GitHub lists.
 pending_of() {
   local repo="$1" base="$2" ref="$3" out="$4" key f cmp
-  key="$repo@$base@$ref"; f="$out/$(cache_name "$key").json"
+  key="$repo@$base@$ref"; cache_name_v f "$key"; f="$out/$f.json"
   # Cached for five minutes: a reload every quarter hour should not eat GitHub's hourly budget.
   if ! cmp="$(gh api --cache 5m "repos/$repo/compare/$base...$ref" 2>"$f.err")"; then
     # Only a 404 means the live commit is gone from the repo (the branch was rewritten by a
@@ -939,7 +936,8 @@ open_prs_of() {
   local repo="$1" out="$2"
   # The answer wrapped with its key (escaped, never in a filter text); git_merge counts them all with one jq.
   local ans; ans="$(gh api --cache 5m "repos/$repo/pulls?state=open&per_page=100" 2>/dev/null)" || return 0
-  [ -z "$ans" ] || printf '{"k":"%s","a":%s}\n' "$(json_esc "$repo")" "$ans" > "$out/$(cache_name "$repo").json" 2>/dev/null || true
+  local k n; json_esc_v k "$repo"; cache_name_v n "$repo"
+  [ -z "$ans" ] || printf '{"k":"%s","a":%s}\n' "$k" "$ans" > "$out/$n.json" 2>/dev/null || true
 }
 par_fn open_prs_of
 

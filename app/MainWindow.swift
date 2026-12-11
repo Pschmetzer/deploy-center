@@ -1560,6 +1560,12 @@ struct ContentView: View {
                 Button(L("Monthly budget of the highlighted row", "Monatsbudget der hervorgehobenen Zeile")) { keyBudget() }
                     .keyboardShortcut("b", modifiers: [.command, .option])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Turn Critical on or off for the highlighted row", "Kritisch der hervorgehobenen Zeile ein- oder ausschalten")) { keyCritical() }
+                    .keyboardShortcut("x", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Open the dashboard of the highlighted row", "Dashboard der hervorgehobenen Zeile öffnen")) { keyDashboard() }
+                    .keyboardShortcut("d", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             }
             }
             }
@@ -1649,6 +1655,22 @@ struct ContentView: View {
     private func keyBudget() {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canEditBudget(i) else { NSSound.beep(); return }
         budgetText = ListKeys.budgetDraft(store.projectBudget(i)); budgetItem = i
+    }
+    private func keyCritical() {
+        guard let i = ListKeys.item(cursor, in: visible) else { NSSound.beep(); return }
+        store.toggleCritical(i)
+        store.show(Store.Toast(text: ListKeys.criticalToast(name: Demo.mask(i.name), critical: store.isCritical(i)), ok: true))
+    }
+    private func keyDashboard() {
+        guard let i = ListKeys.item(cursor, in: visible), let d = ListKeys.dashboard(i) else { NSSound.beep(); return }
+        switch d {
+        case .address(let u): SafeLink.open(u)
+        case .vercel:
+            Task {
+                do { _ = try await Tool.run(["open", i.id, "--dashboard"], timeout: 30) }
+                catch { store.show(Store.Toast(text: Tool.shorten(error.localizedDescription), ok: false)) }
+            }
+        }
     }
     private func keyOpen() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }

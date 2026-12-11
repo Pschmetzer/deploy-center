@@ -91,13 +91,15 @@ final class DesktopSessionsMonitor: ObservableObject {
     private let sentKey = "desktopSessionsStoppedSent"
     private let perHour = 6, perDay = 30
 
-    /// Every five minutes while the Claude Code line is switched on (the same switch as app/LocalSessions.swift).
+    /// Every five minutes (less often per PollPace) while the Claude Code line is switched on (the same switch as app/LocalSessions.swift).
     func start() {
         guard task == nil else { return }
         task = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
-                try? await Task.sleep(nanoseconds: 300_000_000_000)
+                // Five minutes, longer on battery in the background or under load (PollPace).
+                let f = await MainActor.run { PollPace.now }
+                try? await Task.sleep(nanoseconds: 300_000_000_000 * UInt64(f))
             }
         }
     }
