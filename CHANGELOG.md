@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Main window: ⌥⌘O opens the site of the highlighted row.
 - Claude Code sessions window: "Use the last message" puts the message last sent to a session back into the field.
 - Claude Code sessions window: copy one session's row as a line of text for a chat (secrets masked).
 - `deploys agenda --zones [<a,b>]` shows each planned time in other time zones too (without names: the ones of `zones.json`)
