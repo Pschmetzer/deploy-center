@@ -373,11 +373,19 @@ enum SessionControlText {
             return a != b ? a < b : ($0.folder.lowercased(), $0.session) < ($1.folder.lowercased(), $1.session)
         }
     }
-    /// The list in the order the picker names: "idle", "load", or the usual one.
+    /// "Newest first" (IDEEN-24 2): the stuck ones stay on top, then by start time, latest first (none last), then by folder.
+    static func byStart(_ live: [ControlSession]) -> [ControlSession] {
+        live.sorted {
+            let a = ($0.stuck ? 0 : 1, -($0.startedAt ?? -1)), b = ($1.stuck ? 0 : 1, -($1.startedAt ?? -1))
+            return a != b ? a < b : ($0.folder.lowercased(), $0.session) < ($1.folder.lowercased(), $1.session)
+        }
+    }
+    /// The list in the order the picker names: "idle", "load", "new", or the usual one.
     static func ordered(_ live: [ControlSession], by order: String) -> [ControlSession] {
         switch order {
         case "idle": return byIdle(live)
         case "load": return byLoad(live)
+        case "new": return byStart(live)
         default: return live
         }
     }
@@ -495,6 +503,13 @@ enum SessionControlText {
     }
 
     /// The sessions a message to "all waiting" goes to (IDEEN-21 4): live and in the state waiting.
+    /// "Next waiting" (⌘J, IDEEN-24 3): the waiting session idle longest, ties by folder. Nil when none waits.
+    static func longestWaiting(_ live: [ControlSession]) -> ControlSession? {
+        waitingTargets(live).min {
+            let a = (-($0.idleS ?? 0), $0.folder.lowercased(), $0.session), b = (-($1.idleS ?? 0), $1.folder.lowercased(), $1.session)
+            return a < b
+        }
+    }
     static func waitingTargets(_ live: [ControlSession]) -> [ControlSession] { live.filter { $0.live && $0.state == "waiting" } }
     /// The question before it is sent, naming every folder.
     static func allQuestion(_ targets: [ControlSession]) -> (title: String, info: String) {
@@ -779,7 +794,7 @@ struct SessionControlView: View {
     @AppStorage("sessionControlOnlyStuck") private var onlyStuck = false
     /// Only the waiting sessions (IDEEN-22 5); one of the two switches at a time.
     @AppStorage("sessionControlOnlyWaiting") private var onlyWaitingOn = false
-    /// "folder" (the usual order), "idle": longest idle first (IDEEN-19 3), or "load": most CPU first (IDEEN-23 4); remembered.
+    /// "folder" (the usual order), "idle": longest idle first (IDEEN-19 3), "load": most CPU first (IDEEN-23 4), or "new": latest started first (IDEEN-24 2); remembered.
     @AppStorage("sessionControlSort") private var sortOrder = "folder"
     /// Cancelled messages by session ID (IDEEN-23 2), found again when the sheet opens; only while the app runs.
     @State private var drafts: [String: String] = [:]
@@ -816,6 +831,12 @@ struct SessionControlView: View {
                     .help(L("How long a Bash call may run before the session counts as stuck", "Wie lange ein Bash-Aufruf laufen darf, bevor die Sitzung als hängend gilt"))
                     .accessibilityLabel(L("Stuck limits", "Grenzen fürs Hängen"))
                     .popover(isPresented: $showLimits) { limitsPopover }
+                if let next = SessionControlText.longestWaiting(store.live) {
+                    Button(L("Next waiting", "Nächste wartende")) { text = drafts[next.session] ?? ""; composing = next }
+                        .controlSize(.small).keyboardShortcut("j")
+                        .help(L("Opens the message to the session that has waited longest (⌘J); it is sent only with Send",
+                                "Öffnet die Nachricht an die Sitzung, die am längsten wartet (⌘J); gesendet wird erst mit Senden"))
+                }
                 if SessionControlText.waitingTargets(store.live).count >= 2 {
                     Button(L("Message all waiting …", "Allen wartenden schreiben …")) { text = ""; composingAll = true }
                         .controlSize(.small)
@@ -834,6 +855,7 @@ struct SessionControlView: View {
                         Text(L("By folder", "Nach Ordner")).tag("folder")
                         Text(L("Longest idle first", "Am längsten still zuerst")).tag("idle")
                         Text(L("Most load first", "Höchste Last zuerst")).tag("load")
+                        Text(L("Newest first", "Neueste zuerst")).tag("new")
                     }
                     .labelsHidden().fixedSize().controlSize(.small)
                     .help(L("The order of the sessions; the stuck ones stay on top", "Reihenfolge der Sitzungen; hängende bleiben oben"))

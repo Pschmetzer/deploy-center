@@ -8,6 +8,8 @@ Each trace line starts with `+<file>:<line> ` (PS4 in scripts/coverage.sh). A li
 blank, not a comment and not only a keyword such as `fi`, `done`, `;;` or `}`; the share is an estimate (a command
 that spans lines is traced on one of them), good for "which parts are never run", not for a badge.
 --functions lists, per file, the functions no test ran: the place to start a new test.
+Code that turns the trace off on purpose shows as not run: http_call (lib/http.sh) and the token calls in deploys and
+lib/x-tasks.sh switch `set -x` off so a key never ends up in a trace.
 --min fails (exit 1) when the total is below PERCENT, for a floor in CI.
 """
 import os

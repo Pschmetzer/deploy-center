@@ -13,3 +13,22 @@ import AppKit
     expect("24-1 blank", SessionControlText.canSend("  \n "), false)
     expect("24-1 trimmed", SessionControlText.messageLength("  hi \n"), 2)
 }
+
+@MainActor func suite_round24_newest() {
+    // 2: latest started first, the stuck ones on top, sessions without a start last.
+    let old = controlSession20("old", extra: #","startedAt":1000"#)
+    let new = controlSession20("new", extra: #","startedAt":5000"#)
+    let none = controlSession20("none")
+    let stuck = controlSession("s", state: "working", stuck: true)
+    expect("24-2 newest first", SessionControlText.byStart([none, old, stuck, new]).map(\.session), ["s", "new", "old", "none"])
+    expect("24-2 picker", SessionControlText.ordered([old, new], by: "new").map(\.session), ["new", "old"])
+}
+
+@MainActor func suite_round24_next() {
+    // 3: the waiting session idle longest; none when nothing waits.
+    let short = controlSession("short", state: "waiting", idleS: 120)
+    let long = controlSession("long", state: "waiting", idleS: 900)
+    let busy = controlSession("busy", state: "working", idleS: 5000)
+    expect("24-3 longest", SessionControlText.longestWaiting([short, busy, long])?.session ?? "nil", "long")
+    expect("24-3 none waits", SessionControlText.longestWaiting([busy])?.session ?? "nil", "nil")
+}

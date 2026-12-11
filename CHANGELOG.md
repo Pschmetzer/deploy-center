@@ -4,6 +4,8 @@
 
 - Disk: in "Where is the space?" a folder gets the cleanup that fits it: worktrees, caches, Docker and Git history a "Clean up …" button (the matching `disk clear` category, after a question), transcripts and the scan mirror the "Free space …" plan, folders inside Downloads, Desktop, Movies, Pictures or Music "Move to the Trash …" (after a question; nothing is deleted). System folders get no button
 
+- Claude Code sessions window: "Next waiting" (⌘J) opens the message to the session that has waited longest.
+- Claude Code sessions window: sort newest first, by the time a session started.
 - Claude Code sessions window: the message sheets count characters from 1500 on and turn Send off above 2000, which the CLI refuses.
 - Disk space: "Unused Docker volumes" (`deploys disk clear docker-volumes`) runs `docker volume prune -f` after a question that says their data is lost; never automatic
 - Disk: "Where is the space?" shows what grew since the last scan: "+3.2 GB" next to each folder that grew, and a list of the 10 that grew most (`deploys disk map` keeps the previous map and adds `deltaKB` per folder)
