@@ -239,6 +239,7 @@ expect "show: the session by its folder" "$(jq -r '.session + " " + .state' <<<"
 expect "show: the last handover" "$(jq -r '.lastHandover.event' <<<"$sh")" "$(tail -n 1 "$DEPLOYS_CONFIG/control/delivered-$sid.log" | cut -f2)"
 "$D" control send "$sid" "eins" >/dev/null; "$D" control send "$sid" "zwei" >/dev/null
 st="$("$D" control show "$sid")"
+expect "show: failed tool calls are counted" "$(jq -r '.failures' "$hb"):$(grep -c 'tool calls (1 failed)' <<<"$st")" "1:1"
 expect "show: unread messages" "$(grep -c '^  unread     2 message' <<<"$st")" "1"
 expect "show: the folder in the first line" "$(head -n 1 <<<"$st")" "$sid  shop  (/w/shop)"
 expect "show: waiting for you" "$(grep -c '^  waiting    for you' <<<"$st")" "1"
@@ -265,6 +266,7 @@ expect "clean removes ended" "$("$D" control clean --days 0 --json | jq -r .remo
 # history: clean leaves one line per session it removes
 h="$("$D" control history --json)"
 expect "history: the cleaned session is remembered" "$(jq -r '.[0] | .session + " " + .cwd + " " + .how' <<<"$h")" "$sid /w/shop ended"
+expect "history: failed tool calls too" "$(jq -r '.[0].failures' <<<"$h")" "1"
 expect "history: tool calls and prompts are counted" "$(jq -r '.[0] | [(.tools > 0), (.prompts >= 1)] | map(tostring) | join(" ")' <<<"$h")" "true true"
 expect "history: only for the user" "$(stat -c %a "$DEPLOYS_CONFIG/control/history.jsonl" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/control/history.jsonl")" "600"
 expect "history: text, one line" "$("$D" control history | grep -c 'abcd1234  shop ')" "1"

@@ -233,6 +233,7 @@ control_remember() {
   ( umask 077
     jq -c '{session, cwd: (.cwd // ""), startedAt: (.startedAt // null), endedAt: (.lastAt // null),
       runS: (if .startedAt and .lastAt then .lastAt - .startedAt else null end), tools: (.tools // 0), prompts: (.prompts // null),
+      failures: (.failures // null),
       how: .state, entrypoint: (.entrypoint // "")}' <<<"$1" >> "$f" || exit 0
     if [ "$(wc -l < "$f" | tr -d ' ')" -gt 500 ]; then tail -n 500 "$f" > "$f.$$" && mv -f "$f.$$" "$f"; fi
   ) 2>/dev/null || true
@@ -354,7 +355,7 @@ x_control_main() {
       jq -r 'def m: . / 60 | floor | tostring + " min";
         "\(.session)  \(.cwd | split("/") | map(select(. != "")) | last // "?")  (\(.cwd))",
         "  state      \(.state)\(if .stuck then " (stuck)" else "" end), started \(.runS | m) ago, last step \(.idleS | m) ago (\(.lastEvent // "?")\(if .lastTool then ", " + .lastTool else "" end))",
-        "  steps      \(.tools // 0) tool calls\(if .prompts then ", \(.prompts) prompts" else "" end)",
+        "  steps      \(.tools // 0) tool calls\(if (.failures // 0) > 0 then " (\(.failures) failed)" else "" end)\(if .prompts then ", \(.prompts) prompts" else "" end)",
         (if .cpu != null then "  load       \(.cpu)% CPU, \(.mb) MB" else empty end),
         (if .bash then "  Bash       runs \(.bashS | m) (limit \(.stuckAfterMin)): \(.bash.command[0:100])" else empty end),
         (.calls[]? | "  call       pid \(.pid)  \(.ageS | m)  \(.procs) processes  \(.command[0:80])"),
@@ -434,7 +435,7 @@ x_control_main() {
       echo "Ended Claude Code sessions (newest last):"
       jq -r '.[] | "  \(if .startedAt then (.startedAt | strflocaltime("%Y-%m-%d %H:%M")) else "?               " end)  \(.session[0:8])  \((.cwd | split("/") | map(select(. != "")) | last // "?") | . + (" " * ([16 - length, 1] | max)))"
         + "\(if .runS != null then (if .runS >= 3600 then "\(.runS / 3600 | floor) h \(.runS % 3600 / 60 | floor) min" else "\(.runS / 60 | floor) min" end) else "?" end)"
-        + ", \(.tools) tool calls\(if .prompts != null then ", \(.prompts) prompts" else "" end)\(if .how == "gone" then " (ended without a goodbye)" else "" end)"' <<<"$text"
+        + ", \(.tools) tool calls\(if (.failures // 0) > 0 then " (\(.failures) failed)" else "" end)\(if .prompts != null then ", \(.prompts) prompts" else "" end)\(if .how == "gone" then " (ended without a goodbye)" else "" end)"' <<<"$text"
       ;;
     watch)
       local every=5 count=0 round=0 pass=()
