@@ -209,7 +209,7 @@ printf '#!/bin/bash\necho "lsof ok"\n' > "$tmp/bin/lsof"
 expect "schedule on without --yes changes nothing" "$(cli disk schedule on >/dev/null; [ -f "$DEPLOYS_CONFIG/disk.json" ] || echo none)" none
 cli disk schedule on --min-free 100 --yes >/dev/null
 expect "disk.json" "$(jq -c '{auto, minFreeGB}' "$DEPLOYS_CONFIG/disk.json")" '{"auto":true,"minFreeGB":100}'
-expect "status on" "$(cli disk schedule status | cut -d: -f1)" on
+expect "status on" "$(cli disk schedule status | head -n 1 | cut -d: -f1)" on
 # The disk of this machine has less than a huge minimum free: the tick must run free (in the background).
 jq '.minFreeGB = 999999' "$DEPLOYS_CONFIG/disk.json" > "$tmp/d.json" && mv "$tmp/d.json" "$DEPLOYS_CONFIG/disk.json"
 rm -f "$DEPLOYS_CONFIG/disk/last-free" "$DEPLOYS_CONFIG/disk/last-check"; : > "$calls"
@@ -221,7 +221,7 @@ expect "tick: a notification with the freed GB" "$(grep -c '^notify Disk space f
 cli disk tick; sleep 1
 expect "tick again within 6 hours: nothing" "$(grep -c '^npm' "$calls")" 0
 cli disk schedule off >/dev/null
-expect "schedule off" "$(cli disk schedule status)" off
+expect "schedule off" "$(cli disk schedule status | head -n 1)" off
 rm -f "$DEPLOYS_CONFIG/disk/last-free" "$DEPLOYS_CONFIG/disk/last-check"; : > "$calls"
 cli disk tick; sleep 1
 expect "tick when off: nothing" "$(grep -c '^npm' "$calls")" 0
@@ -367,6 +367,14 @@ rm -f "$DEPLOYS_CONFIG/disk/last-free"; cli disk free --yes --auto >/dev/null 2>
 expect "auto-all: old worktree retired by the automatic run" "$([ -d "$O/.claude/worktrees/auto" ] && echo kept || echo gone)" gone
 cli disk auto-all off >/dev/null
 
+# schedule status also says whether the daily run (autoAll) is on and when it last ran.
+expect "the automatic run is noted" "$([ -s "$DEPLOYS_CONFIG/disk/last-auto" ] && echo yes)" yes
+expect "status: daily run off" "$(cli disk schedule status | sed -n 2p | cut -c1-26)" "daily run (auto-all): off "
+cli disk auto-all on >/dev/null; rm -f "$DEPLOYS_CONFIG/disk/last-auto"
+expect "status: daily run on, not run yet" "$(cli disk schedule status | sed -n 2p)" "daily run (auto-all): on, has not run yet"
+echo 1700000000 > "$DEPLOYS_CONFIG/disk/last-auto"
+expect "status: daily run on, last run" "$(TZ=UTC cli disk schedule status | sed -n 2p)" "daily run (auto-all): on, last ran 2023-11-14 22:13"
+cli disk auto-all off >/dev/null; rm -f "$DEPLOYS_CONFIG/disk/last-auto"
 # Duplicate big files: same content twice (and a hard link, which counts once), same size but other content, a copy
 # under Library and node_modules (skipped). Nothing is deleted.
 D="$HOME/dupes"; mkdir -p "$D/a" "$D/b" "$HOME/Library/dup" "$D/proj/node_modules"

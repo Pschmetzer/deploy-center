@@ -462,7 +462,7 @@ disk_free_main() {
   # is stopped. This shell forwards a stop to it and waits, so the lock never outlives the run.
   (
     own=0 stop=0 skip=0
-    trap '[ "$own" = 1 ] && { [ "$skip" = 1 ] || disk_now > "$DISK_DIR/last-free"; rmdir "$DISK_DIR/lock" 2>/dev/null; }' EXIT
+    trap '[ "$own" = 1 ] && { [ "$skip" = 1 ] || { disk_now > "$DISK_DIR/last-free"; [ "$auto" = 0 ] || disk_now > "$DISK_DIR/last-auto"; }; rmdir "$DISK_DIR/lock" 2>/dev/null; }' EXIT
     # While the lock is taken a stop is only noted: between mkdir and own=1 it would leave the lock behind.
     trap 'stop=1' INT TERM HUP
     mkdir "$DISK_DIR/lock" 2>/dev/null || { echo "disk free runs already (remove $DISK_DIR/lock if it does not)." >&2; exit 3; }
@@ -506,36 +506,6 @@ disk_free_main() {
     printf '%s' "$results" | sed 's/^/  /'
     echo "Freed $(disk_gb "$freed") GB, $(disk_gb "$after") GB free now. Steps failed: $failed (log: $DISK_DIR/free.log)"
   fi
-}
-
-disk_schedule() {
-  local sub="${1:-status}" yes=0 min="" a; shift || true
-  while [ $# -gt 0 ]; do
-    case "$1" in
-      --yes) yes=1; shift ;;
-      --min-free) [[ "${2:-}" =~ ^[0-9]+$ ]] || die "--min-free needs a number of GB"; min="$2"; shift 2 ;;
-      *) die "Usage: deploys disk schedule on|off|status [--min-free 100] [--yes]" ;;
-    esac
-  done
-  [ -n "$min" ] || min="$(disk_cfg .minFreeGB)"; [ -n "$min" ] || min=100
-  local f="$CONFIG_DIR/disk.json" agent="no"
-  [ -f "$(job_plist "${PERF_LABEL:-app.deploycenter.perf}" 2>/dev/null)" ] && agent="yes"
-  case "$sub" in
-    on)
-      [ "$yes" = 1 ] || { echo "disk schedule on lets the perf agent run \`deploys disk free --yes\` when less than $min GB are free (at most every 6 hours). Add --yes."; return 0; }
-      mkdir -p "$CONFIG_DIR"; [ -f "$f" ] || echo '{}' > "$f"
-      jq --argjson m "$min" '.auto = true | .minFreeGB = $m' "$f" > "$f.new" && mv -f "$f.new" "$f"
-      echo "On: when less than $min GB are free, the perf agent frees what comes back by itself (checked every 10 minutes, at most every 6 hours)."
-      [ "$agent" = yes ] || echo "The perf agent is not installed, so nothing runs yet: deploys perf install --yes" ;;
-    off)
-      [ ! -f "$f" ] || { jq '.auto = false' "$f" > "$f.new" && mv -f "$f.new" "$f"; }
-      echo "Off: disk space is freed only by hand (deploys disk free --yes)." ;;
-    status)
-      if [ "$(disk_cfg .auto)" = true ]; then
-        echo "on: below $min GB free, perf agent $([ "$agent" = yes ] && echo installed || echo "NOT installed (deploys perf install --yes)")$([ -f "$DISK_DIR/last-free" ] && echo ", last run $(date -r "$(cat "$DISK_DIR/last-free")" '+%Y-%m-%d %H:%M' 2>/dev/null)")"
-      else echo "off"; fi ;;
-    *) die "Usage: deploys disk schedule on|off|status [--min-free 100] [--yes]" ;;
-  esac
 }
 
 # Whether the automatic run is due: on, below minFreeGB free, and the last run at least everyHours ago.

@@ -420,6 +420,21 @@ journal_restore_main() {
   echo "Restored the journal from $src ($src_n lines). The journal before is in $dir."
 }
 
+# journal_backup_doctor: `deploys doctor --text` (IDEEN-23-cli-b #4) — the age of the newest copy in config/backups.
+# "ok" up to 14 days (DEPLOYS_BACKUP_DAYS), "FIX" when older (so --strict fails), "NOTE" when there is no copy yet;
+# no line without a journal. A copy made elsewhere (--dir) is not seen.
+journal_backup_doctor() {
+  local jf newest m days max="${DEPLOYS_BACKUP_DAYS:-14}"
+  case "$max" in ''|*[!0-9]*) max=14 ;; esac
+  jf="$(journal_file)"; [ -s "$jf" ] || return 0
+  newest="$(journal_backup_files "$CONFIG_DIR/backups" | head -n 1)"
+  if [ -z "$newest" ]; then echo "NOTE no copy of the journal yet: deploys journal backup"; return 0; fi
+  m="$(mtime "$CONFIG_DIR/backups/$newest" 2>/dev/null)" || return 0
+  days=$(( ($(date +%s) - m) / 86400 ))
+  if [ "$days" -le "$max" ]; then printf 'ok   journal backup (%s day(s) old)\n' "$days"
+  else printf 'FIX  the newest journal backup is %s days old   -> deploys journal backup\n' "$days"; fi
+}
+
 # journal_backup_files <dir>: the copies, newest first (the names sort by time).
 journal_backup_files() {
   local f

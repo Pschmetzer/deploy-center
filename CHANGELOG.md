@@ -3,6 +3,16 @@
 ## Unreleased
 
 - Security: `deploys hook add` says which environment variables a hook's headers send and to which host; `deploys hook list` shows them under SENDS and `hook doctor` as `env`. A header never sends a Deploy Center setting (`$DEPLOYS_…`): `hook add` refuses it, and a hand-edited hooks.json cannot make a trigger send it
+- `deploys snooze <project> --until 2026-12-14T07:30` snoozes until a fixed local time instead of for a length
+- `deploys disk schedule status` also says whether the daily cleanup (`deploys disk auto-all`) is on and when it last ran
+- `deploys lint` checks the fields of `limits.json`, `oncall.json`, `snoozed.json`, `deploy-at.json` and `owners.json`, not only their JSON
+- Claude Code sessions window: "Hide quiet" hides sessions that did nothing for over two hours and wait for nothing.
+- Examples: the workflow examples of the GitHub Action, the digest and the approval flow use a release tag of the action (`@v0.16.0`, moved by each release) instead of `@main`, as SECURITY.md asks; `scripts/check-workflows.py` now holds every example workflow to the same rules as the repo's own (pinned actions, no `pull_request_target`, no `${{ }}` in `run:`)
+- `deploys tips` suggests `deploys journal backup` (and `journal restore`) once there is a journal and no copy of it
+- Claude Code sessions window: sort by load, the session with the most CPU first.
+- `deploys doctor --text` says how old the newest journal backup is: a `FIX` after 14 days (`DEPLOYS_BACKUP_DAYS`), a note when there is none yet
+- Claude Code sessions window: an optional notification when a session ends (off at first, never for muted sessions).
+- `deploys oncall at <YYYY-MM-DD>` says who is on call on that day, a swap counted (`--json` too)
 - install.sh: refuses a tarball that holds a link or a special file (only files and folders are unpacked); asks for sudo when `<prefix>/lib` is not writable even though `lib/deploys` is (the update stopped halfway); `--uninstall` names every scheduled job that still runs deploys (`app.deploycenter.*`, `com.deploycenter.*`) and a crontab line, not only guard and autofix
 - `deploys handover` names who is on call now and who is next from which day, and the open claims; `--json` has `onCall` and `claims`
 - Claude Code sessions window: a cancelled message is kept as a draft for that session while the app runs.

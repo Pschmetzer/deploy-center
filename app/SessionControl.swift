@@ -315,6 +315,38 @@ enum SessionControlText {
         return L("Waiting for you for \(span(idle))", "Wartet seit \(span(idle)) auf dich")
     }
 
+    /// Quiet (IDEEN-23 5): nothing done for over two hours, and nothing waits on the person: not stuck, not waiting
+    /// for a message, no question open.
+    static func isQuiet(_ s: ControlSession) -> Bool {
+        s.live && !s.stuck && s.state != "waiting" && s.asking == nil && (s.idleS ?? 0) >= 7200
+    }
+    /// The rows left when quiet ones are hidden (pinned ones always stay), and how many were hidden.
+    static func hidingQuiet(_ list: [ControlSession], _ on: Bool, pinned: Set<String>) -> (shown: [ControlSession], hidden: Int) {
+        guard on else { return (list, 0) }
+        let shown = list.filter { !isQuiet($0) || pinned.contains($0.session) }
+        return (shown, list.count - shown.count)
+    }
+    static func quietHidden(_ n: Int) -> String {
+        n == 1 ? L("1 quiet session hidden (nothing done for over 2 h)", "1 ruhige Sitzung ausgeblendet (seit über 2 h nichts getan)")
+               : L("\(n) quiet sessions hidden (nothing done for over 2 h)", "\(n) ruhige Sitzungen ausgeblendet (seit über 2 h nichts getan)")
+    }
+
+    /// "Most load first" (IDEEN-23 4): the stuck ones stay on top, then by CPU (none last), then by memory, then by folder.
+    static func byLoad(_ live: [ControlSession]) -> [ControlSession] {
+        live.sorted {
+            let a = ($0.stuck ? 0 : 1, -($0.cpu ?? -1), -($0.mb ?? -1)), b = ($1.stuck ? 0 : 1, -($1.cpu ?? -1), -($1.mb ?? -1))
+            return a != b ? a < b : ($0.folder.lowercased(), $0.session) < ($1.folder.lowercased(), $1.session)
+        }
+    }
+    /// The list in the order the picker names: "idle", "load", or the usual one.
+    static func ordered(_ live: [ControlSession], by order: String) -> [ControlSession] {
+        switch order {
+        case "idle": return byIdle(live)
+        case "load": return byLoad(live)
+        default: return live
+        }
+    }
+
     /// "Longest idle first" (IDEEN-19 3): the stuck ones stay on top, then by `idleS` (none last), then by folder.
     static func byIdle(_ live: [ControlSession]) -> [ControlSession] {
         live.sorted {
@@ -451,6 +483,16 @@ enum SessionControlText {
         return (open.filter { !seen.contains(key($0)) }, Set(open.map(key)))
     }
 
+    /// Sessions that were live at the last look and have ended or gone now (IDEEN-23 3), without muted ones; and
+    /// the IDs to remember (the live ones). `seen` nil is the first look: nothing is announced. A session that
+    /// left the list entirely is not named, as nothing is known about it any more.
+    static func newlyEnded(_ all: [ControlSession], seen: Set<String>?, muted: Set<String>) -> (announce: [ControlSession], keep: Set<String>) {
+        let keep = Set(all.filter(\.live).map(\.session))
+        guard let seen else { return ([], keep) }
+        return (all.filter { !$0.live && seen.contains($0.session) && !muted.contains($0.session) }, keep)
+    }
+    static let endedNotifyKey = "sessionControlEndedNotify"
+
     /// The keys to announce now, and the keys to remember (only what is still stuck, so the memory stays small).
     static func newlyStuck(_ all: [ControlSession], seen: Set<String>) -> (announce: [ControlSession], keep: Set<String>) {
         let stuck = all.filter { $0.live && $0.stuck }
@@ -523,6 +565,7 @@ final class SessionControlStore: ObservableObject {
             let s = try await Tool.json(["control", "list", "--json"], as: [ControlSession].self, timeout: 30)
             if s != sessions { sessions = s }
             failed = nil; loaded = true; loadedAt = Date()
+            tellEnded(s, muted: muted)
             let keep = SessionControlText.pruneMuted(muted, live: SessionControlText.live(s))
             if keep != muted { muted = keep; UserDefaults.standard.set(Array(keep), forKey: "sessionControlMuted") }
             let ids = Set(SessionControlText.live(s).map(\.session))
@@ -566,6 +609,21 @@ final class SessionControlStore: ObservableObject {
                           L("\(Demo.mask(x.folder)): a permission question is open. Answer it in its terminal.",
                             "\(Demo.mask(x.folder)): eine Berechtigungsfrage ist offen. Beantworte sie in ihrem Terminal."),
                           id: "control-asking-" + x.session)
+        }
+    }
+
+    /// The sessions live at the last look (IDEEN-23 3); nil until the first look, which announces nothing.
+    private var liveSeen: Set<String>?
+    /// "shop is done": one notification when a session ends, only when switched on (off at first); not for muted ones.
+    private func tellEnded(_ s: [ControlSession], muted: Set<String>) {
+        let r = SessionControlText.newlyEnded(s, seen: liveSeen, muted: muted)
+        liveSeen = r.keep
+        let d = UserDefaults.standard
+        guard d.bool(forKey: SessionControlText.endedNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true else { return }
+        for x in r.announce {
+            Notify.remind(L("A Claude Code session has ended", "Eine Claude-Code-Sitzung ist beendet"),
+                          L("\(Demo.mask(x.folder)) is done.", "\(Demo.mask(x.folder)) ist fertig."),
+                          id: "control-ended-" + x.session)
         }
     }
 
@@ -677,10 +735,14 @@ struct SessionControlView: View {
     @AppStorage("sessionControlOnlyStuck") private var onlyStuck = false
     /// Only the waiting sessions (IDEEN-22 5); one of the two switches at a time.
     @AppStorage("sessionControlOnlyWaiting") private var onlyWaitingOn = false
-    /// "folder" (the usual order) or "idle": longest idle first (IDEEN-19 3); remembered.
+    /// "folder" (the usual order), "idle": longest idle first (IDEEN-19 3), or "load": most CPU first (IDEEN-23 4); remembered.
     @AppStorage("sessionControlSort") private var sortOrder = "folder"
     /// Cancelled messages by session ID (IDEEN-23 2), found again when the sheet opens; only while the app runs.
     @State private var drafts: [String: String] = [:]
+    /// A notification when a session ends (IDEEN-23 3); off at first.
+    @AppStorage(SessionControlText.endedNotifyKey) private var endedNotify = false
+    /// Hide the quiet sessions (IDEEN-23 5); remembered.
+    @AppStorage("sessionControlHideQuiet") private var hideQuiet = false
     /// The person's own templates, one per line (IDEEN-23 1); only on this Mac.
     @AppStorage("sessionControlTemplates") private var customTemplates = ""
     /// The search over folder, state and command (IDEEN-19 2); ⌘F puts the cursor in it.
@@ -719,10 +781,15 @@ struct SessionControlView: View {
                     .buttonStyle(.borderless).keyboardShortcut("r")
                     .help(L("Read the sessions now (⌘R); otherwise every 5 seconds while this window is open", "Sitzungen jetzt lesen (⌘R); sonst alle 5 Sekunden, solange dieses Fenster offen ist"))
                     .accessibilityLabel(L("Reload", "Neu laden"))
+                Toggle(isOn: $endedNotify) { Image(systemName: "flag.checkered") }
+                    .toggleStyle(.button).controlSize(.small)
+                    .help(L("A notification when a session ends (not for muted ones)", "Eine Mitteilung, wenn eine Sitzung endet (nicht für stumm geschaltete)"))
+                    .accessibilityLabel(L("Tell me when a session ends", "Melden, wenn eine Sitzung endet"))
                 if store.live.count > 1 {
                     Picker(L("Sort", "Sortieren"), selection: $sortOrder) {
                         Text(L("By folder", "Nach Ordner")).tag("folder")
                         Text(L("Longest idle first", "Am längsten still zuerst")).tag("idle")
+                        Text(L("Most load first", "Höchste Last zuerst")).tag("load")
                     }
                     .labelsHidden().fixedSize().controlSize(.small)
                     .help(L("The order of the sessions; the stuck ones stay on top", "Reihenfolge der Sitzungen; hängende bleiben oben"))
@@ -735,6 +802,10 @@ struct SessionControlView: View {
                            isOn: Binding(get: { onlyWaitingOn }, set: { onlyWaitingOn = $0; if $0 { onlyStuck = false } }))
                         .toggleStyle(.button).controlSize(.small)
                         .help(L("Show only the sessions that wait for a message", "Nur die Sitzungen zeigen, die auf eine Nachricht warten"))
+                    Toggle(L("Hide quiet", "Ruhige ausblenden"), isOn: $hideQuiet)
+                        .toggleStyle(.button).controlSize(.small)
+                        .help(L("Hide sessions that did nothing for over 2 hours and wait for nothing; pinned ones stay",
+                                "Sitzungen ausblenden, die seit über 2 Stunden nichts getan haben und auf nichts warten; angeheftete bleiben"))
                 }
             }
             if store.live.count > 1 || !search.isEmpty {
@@ -761,10 +832,18 @@ struct SessionControlView: View {
             } else {
                 ScrollView {
                     VStack(spacing: 8) {
-                        let ordered = SessionControlText.pinnedFirst(sortOrder == "idle" ? SessionControlText.byIdle(store.live) : store.live, pinned: store.pinned)
-                        let shown = SessionControlText.onlyWaiting(SessionControlText.shown(ordered, onlyStuck: onlyStuck), onlyWaitingOn)
+                        let ordered = SessionControlText.pinnedFirst(SessionControlText.ordered(store.live, by: sortOrder), pinned: store.pinned)
+                        let found = SessionControlText.onlyWaiting(SessionControlText.shown(ordered, onlyStuck: onlyStuck), onlyWaitingOn)
                             .filter { SessionControlText.matches($0, search) }
+                        let quiet = SessionControlText.hidingQuiet(found, hideQuiet, pinned: store.pinned)
+                        let shown = quiet.shown
                         ForEach(shown) { row($0) }
+                        if quiet.hidden > 0 {
+                            HStack {
+                                Text(SessionControlText.quietHidden(quiet.hidden)).font(.caption).foregroundStyle(.secondary)
+                                Button(L("Show them", "Zeigen")) { hideQuiet = false }.controlSize(.small)
+                            }
+                        }
                         if shown.isEmpty && !search.isEmpty {
                             Text(L("No session matches the search.", "Keine Sitzung passt zur Suche.")).foregroundStyle(.secondary)
                         }

@@ -3,6 +3,7 @@
 # and anyone who asks see who looks after failures now. `deploys owners` says whose a project is; this says who is on duty.
 #
 #   deploys oncall [now] [--json]                     who is on call today
+#   deploys oncall at <YYYY-MM-DD> [--json]           who is on call that day (a swap counted)
 #   deploys oncall list [--json]                      today's entry and the ones to come
 #   deploys oncall set <name> [--from YYYY-MM-DD]     on call from that day (today when left out) until the next entry
 #   deploys oncall rota <a,b,c> [--from YYYY-MM-DD] [--weeks 8]   one week each, in turn
@@ -12,7 +13,7 @@
 # oncall.json: {"oncall": [{"from": "2026-12-07", "name": "team-web"}, ...], "swaps": {"2026-12-24": "sam"}}. A swap wins for
 # its one day (IDEEN-21-cli-b #3), everywhere the name is asked (now, list, digest, failing). Dates are local (now_parts). Nothing is
 # deployed. Sourced by deploys; uses CONFIG_DIR, now_parts, atomic_write, die, die_usage, json.
-# x-command: oncall | who is on call from which day (a rota by week too); the digest names it | deploys oncall [now|list] [--json] | set <name> [--from <date>] | rota <a,b,c> [--weeks 8] | swap <date> <name> | clear
+# x-command: oncall | who is on call from which day (a rota by week too); the digest names it | deploys oncall [now|list] [--json] | at <YYYY-MM-DD> | set <name> [--from <date>] | rota <a,b,c> [--weeks 8] | swap <date> <name> | clear
 
 oncall_file() { echo "$CONFIG_DIR/oncall.json"; }
 oncall_load() { jq -c '[(.oncall // [])[] | select((.from | type) == "string" and (.from | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")) and (.name | type) == "string")] | sort_by(.from)' "$(oncall_file)" 2>/dev/null || echo '[]'; }
@@ -39,13 +40,15 @@ x_oncall_main() {
   [ "$#" -eq 0 ] || shift
   t="$(oncall_today)"
   case "$sub" in
-    now)
-      [ "$#" = 0 ] || die_usage "Usage: deploys oncall [now] [--json]"
+    now|at)
+      # at <YYYY-MM-DD>: the same answer for another day, past or to come, a swap counted (IDEEN-23-cli-b #3)
+      if [ "$sub" = at ]; then oncall_date_ok "${1:-}" || die_usage "Usage: deploys oncall at <YYYY-MM-DD> [--json]"; t="$1"; shift; fi
+      [ "$#" = 0 ] || die_usage "Usage: deploys oncall [now] [--json] | at <YYYY-MM-DD> [--json]"
       l="$(oncall_load | jq -c --arg t "$t" --argjson s "$(oncall_swaps)" '([.[] | select(.from <= $t)] | last) as $r
         | if $s[$t] then {name:$s[$t], from:$t, swap:true, instead:($r.name // null)} else $r end')"
-      if [ "${json:-0}" = 1 ]; then jq -c --arg t "$t" '{today:$t, name:(.name // null), since:(.from // null), swap:(.swap // false), instead:(.instead // null)}' <<<"$l"
-      elif [ "$l" = null ]; then echo "Nobody is on call (deploys oncall set <name>)."
-      else jq -r 'if .swap then "On call: \(.name) (today only\(if .instead then ", instead of \(.instead)" else "" end))" else "On call: \(.name) (since \(.from))" end' <<<"$l"; fi ;;
+      if [ "${json:-0}" = 1 ]; then jq -c --arg t "$t" --arg k "$([ "$sub" = at ] && echo date || echo today)" '{($k):$t, name:(.name // null), since:(.from // null), swap:(.swap // false), instead:(.instead // null)}' <<<"$l"
+      elif [ "$l" = null ]; then if [ "$sub" = at ]; then echo "Nobody is on call on $t."; else echo "Nobody is on call (deploys oncall set <name>)."; fi
+      else jq -r --arg on "$([ "$sub" = at ] && echo "On call on $t" || echo "On call")" --arg d "$([ "$sub" = at ] && echo "that day" || echo today)" 'if .swap then "\($on): \(.name) (\($d) only\(if .instead then ", instead of \(.instead)" else "" end))" else "\($on): \(.name) (since \(.from))" end' <<<"$l"; fi ;;
     list)
       [ "$#" = 0 ] || die_usage "Usage: deploys oncall list [--json]"
       l="$(oncall_load | jq -c --arg t "$t" '([.[] | select(.from <= $t)] | last // empty | . + {now:true}), (.[] | select(.from > $t) | . + {now:false})' | jq -sc .)"
