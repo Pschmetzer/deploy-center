@@ -27,8 +27,10 @@ pings) or a Microsoft Teams Adaptive Card (facts and an `Action.OpenUrl` button)
 same facts as text. The event is JSON, `project` and `status` are required:
 
 ```json
-{"project": "web", "status": "failed", "platform": "vercel", "duration": 125, "commit": "abc1234", "url": "https://status.example.com/web"}
+{"project": "web", "status": "failed", "platform": "vercel", "duration": 125, "commit": "abc1234", "by": "dev-one", "url": "https://status.example.com/web"}
 ```
+
+`by` (optional) is who started the deploy, a login or a name; it shows as "Started by" in every format.
 
 `status` is `live`, `failed`, `building` or `rolledback`; `duration` is in seconds ("2 min 05 s"); `url` (https
 only) or `--link` becomes the button. A `live` or `failed` message carries a rollback hint: the commands to look
@@ -57,13 +59,26 @@ The format is guessed from the host. To choose it yourself, set `DEPLOYS_NOTIFY_
 | `matrix` | (set `DEPLOYS_NOTIFY_FORMAT=matrix`) | `{"text": …, "username": …}` for a [matrix-hookshot](https://github.com/matrix-org/matrix-hookshot) generic webhook |
 | `custom` | never guessed: set `DEPLOYS_NOTIFY_FORMAT=custom` | Your own body for PagerDuty, Opsgenie, Zulip, a Lambda: `DEPLOYS_NOTIFY_TEMPLATE` is a jq program whose input is `{text, url, label}` and whose output is the JSON body, e.g. `{summary: .text}`. |
 | `pushover` | api.pushover.net | JSON with your keys from `DEPLOYS_PUSHOVER_TOKEN` (the app) and `DEPLOYS_PUSHOVER_USER`. URL: `https://api.pushover.net/1/messages.json` |
+| `email` | an `smtps://` or `smtp://` URL | A plain-text e-mail, see below. |
 | `slack` | anything else | `{"text": …}`, with Block Kit blocks when there is a link. Slack and most compatible hooks. |
 | `plain` | never guessed: set `DEPLOYS_NOTIFY_FORMAT=plain` | `{"text": …}` and nothing else, no blocks: for a self-hosted Mattermost, Rocket.Chat or Zulip-style hook that dislikes Slack's blocks. |
 
 ntfy also takes `DEPLOYS_NOTIFY_PRIORITY` (`1`–`5`, or `min`, `low`, `default`, `high`, `urgent`),
 `DEPLOYS_NOTIFY_TAGS` (`rocket,warning`) and `DEPLOYS_NOTIFY_TOKEN`, an access token for a protected
-topic; the token goes to curl on stdin like the URL. For e-mail, use ntfy's or Pushover's e-mail
-forwarding: the script sends no mail itself.
+topic; the token goes to curl on stdin like the URL.
+
+**E-mail.** Give an SMTP URL with the login in it, and the addresses:
+
+```bash
+export DEPLOYS_NOTIFY_URL='smtps://user:password@smtp.example.com:465'   # a secret, like a webhook URL
+export DEPLOYS_NOTIFY_MAIL_FROM='deploys@example.com'
+export DEPLOYS_NOTIFY_MAIL_TO='dev-one@example.com, dev-two@example.com'
+```
+
+`smtps://` is TLS from the start; `smtp://` (port 587) must switch to TLS with STARTTLS or nothing is sent,
+except to a relay on this machine (`smtp://localhost`). The URL, the sender and the recipients go to curl on
+stdin, never on its command line. The subject is the first line of the message. Addresses are plain
+(`name@example.com`, no display names), at most 20 recipients. Percent-encode a `@` or `:` in the password.
 
 The URL goes to curl on stdin, so it never appears in the process list. It must be `https://` (`http://` only for localhost).
 curl gives up after 20 seconds and retries a 429 or 5xx three times; a text over Discord's or
