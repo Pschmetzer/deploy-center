@@ -93,7 +93,8 @@ disk_media_app_runs() {
 # (a bad value must not turn the age check off).
 disk_media_days() {
   local d="${DEPLOYS_MEDIA_DAYS:-30}"
-  case "$d" in ""|*[!0-9]*|0) d=30 ;; esac
+  case "$d" in [1-9]|[1-9]*[0-9]) ;; *) d=30 ;; esac  # no leading zero: -mtime -00 would match nothing
+  case "$d" in *[!0-9]*) d=30 ;; esac
   printf '%s' "$d"
 }
 
