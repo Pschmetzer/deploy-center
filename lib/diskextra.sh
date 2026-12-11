@@ -1,0 +1,91 @@
+# shellcheck shell=bash
+# lib/diskextra.sh — `deploys disk clear` ids that live outside lib/disk.sh (near its line ceiling), and the
+# simulator parts of `disk free`.
+#
+#   deploys disk clear sim-runtimes [--yes] [--json]   simulator runtimes that are not the newest of their platform
+#
+# Sourced by deploys; uses die, journal_add, DISK_DIR, disk_free_kb, disk_gb (lib/disk.sh).
+
+DISK_CLEAR_MORE="sim-runtimes"
+
+# Whether Xcode or xcodebuild runs: then simulators and their runtimes are left alone.
+disk_xcode_busy() { ps -axo args= 2>/dev/null | grep -Eq '(^|/)xcodebuild( |$)|/Xcode\.app/Contents/MacOS/Xcode( |$)'; }
+
+disk_sim_test_dir() { printf '%s' "$HOME/Library/Developer/XCTestDevices"; }
+disk_sim_test_kb() { local d; d="$(disk_sim_test_dir)"; if [ -d "$d" ]; then du -sk "$d" 2>/dev/null | awk '{print $1+0}'; else echo 0; fi; }
+
+# The `simulators` step of `disk free`: devices of runtimes that are gone, and the test devices Xcode's tests leave
+# in ~/Library/Developer/XCTestDevices (made again on the next test run), unless Xcode or xcodebuild runs.
+disk_sim_free() {
+  local rc=0
+  xcrun simctl delete unavailable || rc=1
+  if [ -d "$(disk_sim_test_dir)" ]; then
+    if disk_xcode_busy; then echo "Xcode or xcodebuild runs: test devices left alone."
+    else xcrun simctl --set testing delete all || rc=1; fi
+  fi
+  return "$rc"
+}
+
+# Simulator runtimes that are not the newest of their platform and can be deleted: "<identifier>\t<kb>\t<name>".
+# The newest counts also when it comes with Xcode (not deletable): the older ones still go.
+disk_sim_old_runtimes() {
+  command -v xcrun >/dev/null 2>&1 || return 0
+  xcrun simctl runtime list -j 2>/dev/null | jq -r '
+    [(if type == "array" then .[] else .[]? end) | select(type == "object" and (.identifier // "") != "") |
+      {id:.identifier, p:(.platformIdentifier // ""), v:(.version // "0"), del:(.deletable != false), kb:((.sizeBytes // 0) / 1024 | floor)}] |
+    group_by(.p)[] | sort_by(.v | split(".") | map(tonumber? // 0)) | .[:-1][] | select(.del) |
+    "\(.id)\t\(.kb)\t\(.p | split(".") | last) \(.v)"' 2>/dev/null || true
+}
+
+disk_clear_more_what() {
+  case "$1" in
+    sim-runtimes) echo "simulator runtimes that are not the newest of their platform (xcrun simctl runtime delete); Xcode downloads one again when you need it" ;;
+  esac
+}
+disk_clear_more_list() {
+  case "$1" in
+    sim-runtimes) disk_sim_old_runtimes ;;
+  esac
+}
+disk_clear_more_run() {
+  local l rid rc=0
+  case "$1" in
+    sim-runtimes)
+      if disk_xcode_busy; then echo "Xcode or xcodebuild runs: simulator runtimes left alone. Quit Xcode and try again." >&2; return 1; fi
+      l="$(disk_sim_old_runtimes)"
+      if [ -n "$l" ]; then while IFS=$'\t' read -r rid _ _; do
+        [ -n "$rid" ] || continue
+        xcrun simctl runtime delete "$rid" || rc=1
+      done <<<"$l"; fi
+      return "$rc" ;;
+  esac
+}
+
+# `deploys disk clear <id>` for the ids above: the plan without --yes, else the run, as disk_clear_main does.
+disk_clear_more() {
+  local id="" yes=0 a l n kb before after freed ok=true
+  for a in "$@"; do case "$a" in --yes) yes=1 ;; --json) ;; -*) die "Usage: deploys disk clear <id> [--yes] [--json]" ;; *) id="$a" ;; esac; done
+  case " $DISK_CLEAR_MORE " in *" $id "*) ;; *) die "Usage: deploys disk clear <id> [--yes] [--json]" ;; esac
+  l="$(disk_clear_more_list "$id")"
+  n="$(printf '%s' "$l" | grep -c . || true)"
+  kb="$(printf '%s\n' "$l" | awk -F'\t' '{s+=$2} END{print s+0}')"
+  if [ "$yes" != 1 ]; then
+    if [ "${json:-0}" = 1 ]; then
+      jq -nc --arg i "$id" --argjson k "$kb" --argjson n "${n:-0}" --arg w "$(disk_clear_more_what "$id")" --arg l "$l" \
+        '{deleted:false, id:$i, kb:$k, count:$n, what:$w, items:($l | split("\n") | map(select(length > 0) | split("\t") | {id:.[0], kb:(.[1] | tonumber? // 0), name:.[2]}))}'
+    else
+      echo "Would delete about $(disk_gb "$kb") GB: $(disk_clear_more_what "$id"). Nothing was deleted; add --yes."
+      [ -z "$l" ] || printf '%s\n' "$l" | awk -F'\t' '{printf "  %7.1f GB  %s\n", $2/1048576, $3}'
+    fi
+    return 0
+  fi
+  mkdir -p "$DISK_DIR"
+  before="$(disk_free_kb)"
+  disk_clear_more_run "$id" </dev/null >> "$DISK_DIR/free.log" 2>&1 || ok=false
+  after="$(disk_free_kb)"; freed=$(( ${after:-0} - ${before:-0} )); [ "$freed" -ge 0 ] || freed=0
+  rm -f "$DISK_DIR/report.json"
+  journal_add cli disk live "Cleared $id: $(disk_gb "$freed") GB" 2>/dev/null || true
+  if [ "${json:-0}" = 1 ]; then jq -nc --arg i "$id" --argjson ok "$ok" --argjson f "$freed" --argjson a "$after" '{deleted:true, id:$i, ok:$ok, freedKB:$f, freeKB:$a, failed:(if $ok then 0 else 1 end), steps:[]}'
+  else echo "$id: $([ "$ok" = true ] && echo "done" || echo "failed (log: $DISK_DIR/free.log)"), $(disk_gb "$freed") GB freed, $(disk_gb "$after") GB free now."; fi
+  [ "$ok" = true ]
+}

@@ -3,12 +3,29 @@
 ## Unreleased
 
 - Claude Code sessions window: copy one session's row as a line of text for a chat (secrets masked).
+- Disk space: "Free space" also clears Xcode's test devices (`~/Library/Developer/XCTestDevices`) unless Xcode or xcodebuild runs; "Older simulator runtimes" (`deploys disk clear sim-runtimes`) deletes every simulator runtime but the newest per platform, after a question
+- `deploys agenda --zones [<a,b>]` shows each planned time in other time zones too (without names: the ones of `zones.json`)
 - Claude Code sessions window: right-click the session ID button to copy the command that resumes the session in its folder.
+- `deploys snooze <project> --until 2026-12-14T07:30` snoozes until a fixed local time instead of for a length
+- `deploys disk schedule status` also says whether the daily cleanup (`deploys disk auto-all`) is on and when it last ran
+- `deploys lint` checks the fields of `limits.json`, `oncall.json`, `snoozed.json`, `deploy-at.json` and `owners.json`, not only their JSON
 - Claude Code sessions window: "Hide quiet" hides sessions that did nothing for over two hours and wait for nothing.
+- Examples: the workflow examples of the GitHub Action, the digest and the approval flow use a release tag of the action (`@v0.16.0`, moved by each release) instead of `@main`, as SECURITY.md asks; `scripts/check-workflows.py` now holds every example workflow to the same rules as the repo's own (pinned actions, no `pull_request_target`, no `${{ }}` in `run:`)
+- `deploys tips` suggests `deploys journal backup` (and `journal restore`) once there is a journal and no copy of it
 - Claude Code sessions window: sort by load, the session with the most CPU first.
+- `deploys doctor --text` says how old the newest journal backup is: a `FIX` after 14 days (`DEPLOYS_BACKUP_DAYS`), a note when there is none yet
 - Claude Code sessions window: an optional notification when a session ends (off at first, never for muted sessions).
+- `deploys oncall at <YYYY-MM-DD>` says who is on call on that day, a swap counted (`--json` too)
+- install.sh: refuses a tarball that holds a link or a special file (only files and folders are unpacked); asks for sudo when `<prefix>/lib` is not writable even though `lib/deploys` is (the update stopped halfway); `--uninstall` names every scheduled job that still runs deploys (`app.deploycenter.*`, `com.deploycenter.*`) and a crontab line, not only guard and autofix
+- `deploys handover` names who is on call now and who is next from which day, and the open claims; `--json` has `onCall` and `claims`
 - Claude Code sessions window: a cancelled message is kept as a draft for that session while the app runs.
+- `deploys morning` names who is on call today (a swap counted) and the open claims with their notes; `--json` has them as `onCall` and `claims`
 - Claude Code sessions window: own message templates, one per line, under the fixed ones (kept on this Mac only).
+- `deploys disk map` lives in lib/diskmap.sh now (moved unchanged out of lib/disk.sh, which had reached its 800-line ceiling).
+- Security: the GitHub Action refuses `deploy: true` under every event anyone can start (issues, comments, reviews, discussions, fork, watch), not only `pull_request_target`, `workflow_run` and `issue_comment`. Webhooks refuse an `http://` URL with a user name in it (`http://localhost:x@other.example/` went to `other.example`). MCP `deploys_control_list` masks keys in other sessions' command lines. The Claude Code plugin also asks before a command removes or edits `readonly`, `providers.json` or `mcp-starts.json`, and before `rm` at the start of a command
+- Main window: ⌥⌘N opens the note of the highlighted row.
+- Main window: ⌥⌘P pins or unpins the highlighted row; a short message says which.
+- Disk space: `deploys disk dupes` and a "Duplicate files" list under "Where is the space?" find big files (500 MB and more) that are there more than once; each extra copy can go to the Trash after a question
 - Claude Code sessions window: a button shows the session's transcript file in the Finder, when it exists (it is not read)
 
 - `deploys self-update --check` names `deploys whatsnew --since <your version>` when an update is out, and `--json` has it as `whatsnew`

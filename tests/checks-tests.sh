@@ -89,6 +89,21 @@ mkdir -p "$tmp/cw/integrations/action"
 printf 'name: A\nruns:\n  using: composite\n  steps:\n    - shell: bash\n      run: echo "${{ inputs.project }}"\n' > "$tmp/cw/integrations/action/action.yml"
 expect "check-workflows: an expression in the action's run: fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" 2>&1 >/dev/null | grep -c 'action.yml:6:')" 1
 rm -rf "$tmp/cw/integrations"; rm -f "$tmp/cw/.github/workflows/y.yml"
+# Example workflows people copy: pinned, no pull_request_target, no ${{ }} in run:; this repo's action may use a release tag.
+mkdir -p "$tmp/cw/examples"
+printf 'on: push\njobs:\n  a:\n    steps:\n      - uses: Pschmetzer/deploy-center/integrations/action@v1.2.3\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n' > "$tmp/cw/examples/ok.yml"
+expect "check-workflows: an example with a release tag of this action passes" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 0
+printf '# never use pull_request_target here\non: push\njobs:\n  a:\n    steps:\n      - run: echo ok\n' > "$tmp/cw/examples/comment.yml"
+expect "check-workflows: pull_request_target in a comment is fine" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 0
+printf 'on: push\njobs:\n  a:\n    steps:\n      - uses: Pschmetzer/deploy-center/integrations/action@main\n' > "$tmp/cw/examples/bad.yml"
+expect "check-workflows: an example on @main fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" 2>&1 >/dev/null | grep -c 'examples/bad.yml: .*@main is not pinned')" 1
+printf 'on: push\njobs:\n  a:\n    steps:\n      - uses: actions/checkout@v4\n' > "$tmp/cw/examples/bad.yml"
+expect "check-workflows: an example with an outside action on a tag fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 1
+printf 'on:\n  pull_request_target:\njobs:\n  a:\n    steps:\n      - run: echo ok\n' > "$tmp/cw/examples/bad.yml"
+expect "check-workflows: an example on pull_request_target fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 1
+printf 'on: issue_comment\njobs:\n  a:\n    steps:\n      - run: echo "${{ github.event.comment.body }}"\n' > "$tmp/cw/examples/bad.yml"
+expect "check-workflows: an example with an expression in run: fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 1
+rm -rf "$tmp/cw/examples"
 
 # --- scripts/check-script-flags.py: every scripts/*.sh sets -e or -u, unless it says why not ---
 expect "check-script-flags: the repo passes" "$(python3 -I scripts/check-script-flags.py >/dev/null 2>&1; echo $?)" 0

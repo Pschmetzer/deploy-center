@@ -209,7 +209,7 @@ printf '#!/bin/bash\necho "lsof ok"\n' > "$tmp/bin/lsof"
 expect "schedule on without --yes changes nothing" "$(cli disk schedule on >/dev/null; [ -f "$DEPLOYS_CONFIG/disk.json" ] || echo none)" none
 cli disk schedule on --min-free 100 --yes >/dev/null
 expect "disk.json" "$(jq -c '{auto, minFreeGB}' "$DEPLOYS_CONFIG/disk.json")" '{"auto":true,"minFreeGB":100}'
-expect "status on" "$(cli disk schedule status | cut -d: -f1)" on
+expect "status on" "$(cli disk schedule status | head -n 1 | cut -d: -f1)" on
 # The disk of this machine has less than a huge minimum free: the tick must run free (in the background).
 jq '.minFreeGB = 999999' "$DEPLOYS_CONFIG/disk.json" > "$tmp/d.json" && mv "$tmp/d.json" "$DEPLOYS_CONFIG/disk.json"
 rm -f "$DEPLOYS_CONFIG/disk/last-free" "$DEPLOYS_CONFIG/disk/last-check"; : > "$calls"
@@ -221,7 +221,7 @@ expect "tick: a notification with the freed GB" "$(grep -c '^notify Disk space f
 cli disk tick; sleep 1
 expect "tick again within 6 hours: nothing" "$(grep -c '^npm' "$calls")" 0
 cli disk schedule off >/dev/null
-expect "schedule off" "$(cli disk schedule status)" off
+expect "schedule off" "$(cli disk schedule status | head -n 1)" off
 rm -f "$DEPLOYS_CONFIG/disk/last-free" "$DEPLOYS_CONFIG/disk/last-check"; : > "$calls"
 cli disk tick; sleep 1
 expect "tick when off: nothing" "$(grep -c '^npm' "$calls")" 0
@@ -367,6 +367,38 @@ rm -f "$DEPLOYS_CONFIG/disk/last-free"; cli disk free --yes --auto >/dev/null 2>
 expect "auto-all: old worktree retired by the automatic run" "$([ -d "$O/.claude/worktrees/auto" ] && echo kept || echo gone)" gone
 cli disk auto-all off >/dev/null
 
+# schedule status also says whether the daily run (autoAll) is on and when it last ran.
+expect "the automatic run is noted" "$([ -s "$DEPLOYS_CONFIG/disk/last-auto" ] && echo yes)" yes
+expect "status: daily run off" "$(cli disk schedule status | sed -n 2p | cut -c1-26)" "daily run (auto-all): off "
+cli disk auto-all on >/dev/null; rm -f "$DEPLOYS_CONFIG/disk/last-auto"
+expect "status: daily run on, not run yet" "$(cli disk schedule status | sed -n 2p)" "daily run (auto-all): on, has not run yet"
+echo 1700000000 > "$DEPLOYS_CONFIG/disk/last-auto"
+expect "status: daily run on, last run" "$(TZ=UTC cli disk schedule status | sed -n 2p)" "daily run (auto-all): on, last ran 2023-11-14 22:13"
+cli disk auto-all off >/dev/null; rm -f "$DEPLOYS_CONFIG/disk/last-auto"
+# Duplicate big files: same content twice (and a hard link, which counts once), same size but other content, a copy
+# under Library and node_modules (skipped). Nothing is deleted.
+D="$HOME/dupes"; mkdir -p "$D/a" "$D/b" "$HOME/Library/dup" "$D/proj/node_modules"
+dd if=/dev/urandom of="$D/a/video.mov" bs=1024 count=2100 2>/dev/null
+cp "$D/a/video.mov" "$D/b/video copy.mov"; ln "$D/a/video.mov" "$D/a/hardlink.mov"
+cp "$D/a/video.mov" "$HOME/Library/dup/v.mov"; cp "$D/a/video.mov" "$D/proj/node_modules/v.mov"
+# Same size, same first and last MB, another middle: only the full hash tells them apart.
+cp "$D/a/video.mov" "$D/b/other.mov"; printf 'X' | dd of="$D/b/other.mov" bs=1 seek=1075000 conv=notrunc 2>/dev/null
+dd if=/dev/zero of="$D/small1" bs=1024 count=100 2>/dev/null; cp "$D/small1" "$D/small2"
+out="$(json=1 cli disk dupes --min-mb 2 --json)"
+expect "dupes: one group" "$(echo "$out" | jq '.groups | length')" 1
+expect "dupes: the two copies, hard link once, not Library or node_modules" "$(echo "$out" | jq -r '.groups[0].paths | map(sub(".*/dupes/"; "")) | join(",")' | tr ',' '\n' | grep -c 'video')" 2
+expect "dupes: other content left out" "$(echo "$out" | jq '[.groups[].paths[] | select(test("other"))] | length')" 0
+expect "dupes: wasted is one copy" "$(echo "$out" | jq '.wastedKB == .groups[0].kb and .wastedKB >= 2100')" true
+expect "dupes: small files left out" "$(echo "$out" | jq '[.groups[].paths[] | select(test("small"))] | length')" 0
+expect "dupes: text names APFS clones" "$(cli disk dupes --min-mb 2 | grep -c 'APFS clones')" 1
+expect "dupes: second run from the cache" "$(json=1 cli disk dupes --min-mb 2 --json | jq .cached)" true
+rm -f "$D/b/video copy.mov"
+expect "dupes: a copy gone drops the group from the cache" "$(json=1 cli disk dupes --min-mb 2 --json | jq '.groups | length')" 0
+expect "dupes: nothing deleted" "$([ -f "$D/a/video.mov" ] && [ -f "$HOME/Library/dup/v.mov" ] && echo kept)" kept
+expect "dupes: --min-mb 0 refused" "$(cli disk dupes --min-mb 0 >/dev/null 2>&1 && echo ran || echo refused)" refused
+rm -rf "$D" "$HOME/Library/dup"
+
+
 # History: the tick records the free space at most once an hour, keeps 90 days; `disk history` gives the trend.
 H="$tmp/hcfg"; mkdir -p "$H/disk"; echo '{"time":9999999999}' > "$H/disk/report.json"
 htick() { DEPLOYS_CONFIG="$H" DEPLOYS_DISK_NOW="$1" DEPLOYS_DISK_FREE_KB="$2" cli disk tick; }
@@ -411,6 +443,33 @@ LANG=en_US.UTF-8 htick $(( t0 + 2 * d + 3600 )) 12000000
 expect "full soon: not again the same day" "$(grep -c '^notify Disk full soon' "$calls")" "$n_warn"
 LANG=de_DE.UTF-8 htick $(( t0 + 3 * d + 7200 )) 8000000
 expect "full soon: next day again, in German" "$(grep -c '^notify Speicher bald voll Voll in etwa' "$calls")" 1
+
+# Simulators: test devices go with disk free, not while xcodebuild runs. Runtimes: all but the newest per platform go
+# by click; one that comes with Xcode (not deletable) stays but still counts as the newest.
+mkdir -p "$HOME/Library/Developer/XCTestDevices/ABC"; : > "$calls"
+cat > "$tmp/runtimes.json" <<'J'
+{"A1":{"identifier":"A1","platformIdentifier":"com.apple.platform.iphonesimulator","version":"17.5","sizeBytes":8589934592,"deletable":true},
+ "A2":{"identifier":"A2","platformIdentifier":"com.apple.platform.iphonesimulator","version":"18.2","sizeBytes":9663676416,"deletable":true},
+ "A3":{"identifier":"A3","platformIdentifier":"com.apple.platform.iphonesimulator","version":"17.10","sizeBytes":1073741824,"deletable":true},
+ "W1":{"identifier":"W1","platformIdentifier":"com.apple.platform.watchsimulator","version":"10.5","sizeBytes":4294967296,"deletable":false},
+ "W2":{"identifier":"W2","platformIdentifier":"com.apple.platform.watchsimulator","version":"11.0","sizeBytes":4294967296,"deletable":false},
+ "V1":{"identifier":"V1","platformIdentifier":"com.apple.platform.xrsimulator","version":"2.0","sizeBytes":4294967296,"deletable":true}}
+J
+printf '#!/bin/bash\necho "xcrun $*" >> "%s"\n[ "$*" = "simctl runtime list -j" ] && cat "%s"\nexit 0\n' "$calls" "$tmp/runtimes.json" > "$tmp/bin/xcrun"
+cli disk free --yes >/dev/null 2>&1
+expect "simulators: test devices deleted" "$(grep -c '^xcrun simctl --set testing delete all$' "$calls")" 1
+printf '#!/bin/bash\necho "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test"\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"; : > "$calls"
+cli disk free --yes >/dev/null 2>&1
+expect "simulators: not while xcodebuild runs" "$(grep -c 'set testing' "$calls") $(grep -c '^xcrun simctl delete unavailable$' "$calls")" "0 1"
+plan="$(json=1 cli disk clear sim-runtimes --json)"
+expect "sim-runtimes: plan lists the older iOS ones" "$(echo "$plan" | jq -r '[.items[].id] | sort | join(",")') $(echo "$plan" | jq .kb)" "A1,A3 9437184"
+expect "sim-runtimes: plan deletes nothing" "$(grep -c 'runtime delete' "$calls")" 0
+expect "sim-runtimes: refused while xcodebuild runs" "$(cli disk clear sim-runtimes --yes >/dev/null 2>&1 && echo ran || echo refused) $(grep -c 'runtime delete' "$calls")" "refused 0"
+rm -f "${tmp:?}/bin/ps"
+res="$(json=1 cli disk clear sim-runtimes --yes --json)"
+expect "sim-runtimes: deleted A1 and A3 only" "$(grep '^xcrun simctl runtime delete' "$calls" | awk '{print $NF}' | sort | tr '\n' ' ')" "A1 A3 "
+expect "sim-runtimes: result" "$(echo "$res" | jq -c '{deleted, ok}')" '{"deleted":true,"ok":true}'
+printf '#!/bin/bash\necho "xcrun $*" >> "%s"\n' "$calls" > "$tmp/bin/xcrun"
 
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"
