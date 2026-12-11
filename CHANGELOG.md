@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys changed` and `status` start fewer processes per repo: the parallel GitHub readers name their files and keys without a subshell (forks for 200 projects: 6170 → 4820)
 - Claude Code sessions window: sort "Most steps first".
 - Claude Code sessions window: tool:bash in the search finds sessions whose last step was that tool.
 - Claude Code sessions window: the search also knows is:asking (a permission question open) and is:quiet.
