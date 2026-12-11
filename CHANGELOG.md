@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the state of a row says in its tooltip what happened last.
 - Main window: ⌥⌘E opens the highlighted row in its own window.
 - Main window: ⌥⌘C copies the site address of the highlighted row.
 - Claude Code sessions window: "Waiting first" puts the sessions that wait for a message right under the stuck ones.

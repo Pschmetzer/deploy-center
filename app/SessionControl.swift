@@ -601,6 +601,26 @@ enum SessionControlText {
         return t + (n == 1 ? L(" · 1 step", " · 1 Schritt") : L(" · \(n) steps", " · \(n) Schritte"))
     }
 
+    /// The last hook event in words (IDEEN-26 1), for the tooltip on the state; nil for none, the name itself for an
+    /// event this list does not know.
+    static func eventText(_ e: String?) -> String? {
+        guard let e, !e.isEmpty else { return nil }
+        let words: String
+        switch e {
+        case "SessionStart": words = L("started", "hat begonnen")
+        case "UserPromptSubmit": words = L("got a prompt", "hat eine Eingabe bekommen")
+        case "PreToolUse": words = L("is about to use a tool", "setzt gleich ein Werkzeug ein")
+        case "PostToolUse": words = L("used a tool", "hat ein Werkzeug benutzt")
+        case "Notification": words = L("asked for attention", "hat um Aufmerksamkeit gebeten")
+        case "Stop": words = L("finished its step", "hat ihren Schritt beendet")
+        case "SubagentStop": words = L("a helper agent finished", "ein Hilfsagent ist fertig")
+        case "PreCompact": words = L("is compacting its context", "verdichtet ihren Kontext")
+        case "SessionEnd": words = L("ended", "hat geendet")
+        default: words = e
+        }
+        return L("Last: \(words)", "Zuletzt: \(words)")
+    }
+
     /// "new" for the first five minutes after the start (IDEEN-25 3); a start a little in the future (clocks) counts too.
     static func isNew(_ s: ControlSession, now: Date) -> Bool {
         guard s.live, let start = s.startedAt, start > 0 else { return false }
@@ -1294,6 +1314,7 @@ struct SessionControlView: View {
                     Text(l).font(.headline.weight(.regular)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Text(SessionControlText.state(s)).font(.caption).foregroundStyle(.secondary)
+                    .help(SessionControlText.eventText(s.lastEvent) ?? "")
                 if let o = SessionControlText.origin(s) {
                     Text(o).font(.caption2).padding(.horizontal, 4).padding(.vertical, 1)
                         .background(Capsule().fill(Color.secondary.opacity(0.15)))
