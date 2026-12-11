@@ -39,6 +39,7 @@ MainActor.assumeIsolated {
     suite_round17_queuecache()
     suite_round23_templates()
     suite_round23_drafts()
+    suite_round23_ended()
     suite_round22_sessions()
     suite_round22_pin()
     suite_round22_label()

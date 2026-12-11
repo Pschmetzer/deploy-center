@@ -22,3 +22,16 @@ import AppKit
     expect("23-2 blank removes", SessionControlText.keepDraft("  \n", for: "a", in: kept)["a"] ?? "nil", "nil")
     expect("23-2 sent removes", SessionControlText.keepDraft("", for: "a", in: kept).count, 1)
 }
+
+@MainActor func suite_round23_ended() {
+    // 3: a session live at the last look and ended now is announced once; not on the first look, not when muted.
+    let a = controlSession20("a"), b = controlSession20("b", state: "ended"), c = controlSession20("c", state: "gone")
+    let first = SessionControlText.newlyEnded([a, b], seen: nil, muted: [])
+    expect("23-3 first look silent", first.announce.count, 0)
+    expect("23-3 live remembered", first.keep.sorted(), ["a"])
+    let next = SessionControlText.newlyEnded([b, c], seen: ["b", "c"], muted: [])
+    expect("23-3 ended and gone announced", next.announce.map(\.session), ["b", "c"])
+    expect("23-3 nothing live kept", next.keep.count, 0)
+    expect("23-3 muted not announced", SessionControlText.newlyEnded([b, c], seen: ["b", "c"], muted: ["c"]).announce.map(\.session), ["b"])
+    expect("23-3 not seen live, not announced", SessionControlText.newlyEnded([b], seen: ["a"], muted: []).announce.count, 0)
+}

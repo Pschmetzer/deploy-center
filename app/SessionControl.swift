@@ -451,6 +451,16 @@ enum SessionControlText {
         return (open.filter { !seen.contains(key($0)) }, Set(open.map(key)))
     }
 
+    /// Sessions that were live at the last look and have ended or gone now (IDEEN-23 3), without muted ones; and
+    /// the IDs to remember (the live ones). `seen` nil is the first look: nothing is announced. A session that
+    /// left the list entirely is not named, as nothing is known about it any more.
+    static func newlyEnded(_ all: [ControlSession], seen: Set<String>?, muted: Set<String>) -> (announce: [ControlSession], keep: Set<String>) {
+        let keep = Set(all.filter(\.live).map(\.session))
+        guard let seen else { return ([], keep) }
+        return (all.filter { !$0.live && seen.contains($0.session) && !muted.contains($0.session) }, keep)
+    }
+    static let endedNotifyKey = "sessionControlEndedNotify"
+
     /// The keys to announce now, and the keys to remember (only what is still stuck, so the memory stays small).
     static func newlyStuck(_ all: [ControlSession], seen: Set<String>) -> (announce: [ControlSession], keep: Set<String>) {
         let stuck = all.filter { $0.live && $0.stuck }
@@ -523,6 +533,7 @@ final class SessionControlStore: ObservableObject {
             let s = try await Tool.json(["control", "list", "--json"], as: [ControlSession].self, timeout: 30)
             if s != sessions { sessions = s }
             failed = nil; loaded = true; loadedAt = Date()
+            tellEnded(s, muted: muted)
             let keep = SessionControlText.pruneMuted(muted, live: SessionControlText.live(s))
             if keep != muted { muted = keep; UserDefaults.standard.set(Array(keep), forKey: "sessionControlMuted") }
             let ids = Set(SessionControlText.live(s).map(\.session))
@@ -566,6 +577,21 @@ final class SessionControlStore: ObservableObject {
                           L("\(Demo.mask(x.folder)): a permission question is open. Answer it in its terminal.",
                             "\(Demo.mask(x.folder)): eine Berechtigungsfrage ist offen. Beantworte sie in ihrem Terminal."),
                           id: "control-asking-" + x.session)
+        }
+    }
+
+    /// The sessions live at the last look (IDEEN-23 3); nil until the first look, which announces nothing.
+    private var liveSeen: Set<String>?
+    /// "shop is done": one notification when a session ends, only when switched on (off at first); not for muted ones.
+    private func tellEnded(_ s: [ControlSession], muted: Set<String>) {
+        let r = SessionControlText.newlyEnded(s, seen: liveSeen, muted: muted)
+        liveSeen = r.keep
+        let d = UserDefaults.standard
+        guard d.bool(forKey: SessionControlText.endedNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true else { return }
+        for x in r.announce {
+            Notify.remind(L("A Claude Code session has ended", "Eine Claude-Code-Sitzung ist beendet"),
+                          L("\(Demo.mask(x.folder)) is done.", "\(Demo.mask(x.folder)) ist fertig."),
+                          id: "control-ended-" + x.session)
         }
     }
 
@@ -681,6 +707,8 @@ struct SessionControlView: View {
     @AppStorage("sessionControlSort") private var sortOrder = "folder"
     /// Cancelled messages by session ID (IDEEN-23 2), found again when the sheet opens; only while the app runs.
     @State private var drafts: [String: String] = [:]
+    /// A notification when a session ends (IDEEN-23 3); off at first.
+    @AppStorage(SessionControlText.endedNotifyKey) private var endedNotify = false
     /// The person's own templates, one per line (IDEEN-23 1); only on this Mac.
     @AppStorage("sessionControlTemplates") private var customTemplates = ""
     /// The search over folder, state and command (IDEEN-19 2); ⌘F puts the cursor in it.
@@ -719,6 +747,10 @@ struct SessionControlView: View {
                     .buttonStyle(.borderless).keyboardShortcut("r")
                     .help(L("Read the sessions now (⌘R); otherwise every 5 seconds while this window is open", "Sitzungen jetzt lesen (⌘R); sonst alle 5 Sekunden, solange dieses Fenster offen ist"))
                     .accessibilityLabel(L("Reload", "Neu laden"))
+                Toggle(isOn: $endedNotify) { Image(systemName: "flag.checkered") }
+                    .toggleStyle(.button).controlSize(.small)
+                    .help(L("A notification when a session ends (not for muted ones)", "Eine Mitteilung, wenn eine Sitzung endet (nicht für stumm geschaltete)"))
+                    .accessibilityLabel(L("Tell me when a session ends", "Melden, wenn eine Sitzung endet"))
                 if store.live.count > 1 {
                     Picker(L("Sort", "Sortieren"), selection: $sortOrder) {
                         Text(L("By folder", "Nach Ordner")).tag("folder")
