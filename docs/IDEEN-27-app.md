@@ -9,7 +9,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 1. Erinnerung, wenn eine Sitzung seit 15 Minuten auf eine Nachricht wartet (abschaltbar, anfangs aus, einmal je Warten). Status: PR (`SessionControlText.newlyLongWaiting`; Schalter mit Sanduhr; Pause und Stummschaltung gelten).
 2. Sortieren „Nach Name“: der eigene Name, sonst der Ordner. Status: PR (`SessionControlText.byName`; im Demo-Modus nur der Ordner).
 3. „Gerade beendet“: Rechtsklick auf eine Zeile kopiert den Befehl zum Fortsetzen. Status: PR (`SessionControlText.resumeCommand` wie bei laufenden Sitzungen).
-4. Pfad des Verlaufs kopieren: Rechtsklick auf den Verlauf-Knopf; im Demo-Modus aus. Status: offen.
+4. Pfad des Verlaufs kopieren: Rechtsklick auf den Verlauf-Knopf; im Demo-Modus aus. Status: PR (`SessionControlText.copyableTranscript`).
 5. Schalter „nur angeheftete“. Status: offen.
 6. Das Nachrichtenfenster zeigt oben, was die Sitzung gerade tut (laufender Befehl oder letzter Schritt). Status: offen.
 7. „Gerade beendet“ ausblenden: ein Knopf blendet die gezeigten aus, bis neue enden. Status: offen.

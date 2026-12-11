@@ -31,3 +31,11 @@ import AppKit
     expect("27-3 ended listed", SessionControlText.recentlyEnded([e], now: Date(timeIntervalSince1970: 60)).count, 1)
     expect("27-3 resume", SessionControlText.resumeCommand(e) ?? "nil", "cd '/w/shop' && claude --resume ab-12")
 }
+
+@MainActor func suite_round27_transcript() {
+    // 4: the transcript path, never in demo mode, only absolute.
+    let s = controlSession20("a", extra: #","transcript":"/w/.claude/a.jsonl""#)
+    expect("27-4 path", SessionControlText.copyableTranscript(s, demo: false) ?? "nil", "/w/.claude/a.jsonl")
+    expect("27-4 demo", SessionControlText.copyableTranscript(s, demo: true) ?? "nil", "nil")
+    expect("27-4 none", SessionControlText.copyableTranscript(controlSession20("b"), demo: false) ?? "nil", "nil")
+}
