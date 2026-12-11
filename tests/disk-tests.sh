@@ -209,7 +209,7 @@ printf '#!/bin/bash\necho "lsof ok"\n' > "$tmp/bin/lsof"
 expect "schedule on without --yes changes nothing" "$(cli disk schedule on >/dev/null; [ -f "$DEPLOYS_CONFIG/disk.json" ] || echo none)" none
 cli disk schedule on --min-free 100 --yes >/dev/null
 expect "disk.json" "$(jq -c '{auto, minFreeGB}' "$DEPLOYS_CONFIG/disk.json")" '{"auto":true,"minFreeGB":100}'
-expect "status on" "$(cli disk schedule status | cut -d: -f1)" on
+expect "status on" "$(cli disk schedule status | head -n 1 | cut -d: -f1)" on
 # The disk of this machine has less than a huge minimum free: the tick must run free (in the background).
 jq '.minFreeGB = 999999' "$DEPLOYS_CONFIG/disk.json" > "$tmp/d.json" && mv "$tmp/d.json" "$DEPLOYS_CONFIG/disk.json"
 rm -f "$DEPLOYS_CONFIG/disk/last-free" "$DEPLOYS_CONFIG/disk/last-check"; : > "$calls"
@@ -221,7 +221,7 @@ expect "tick: a notification with the freed GB" "$(grep -c '^notify Disk space f
 cli disk tick; sleep 1
 expect "tick again within 6 hours: nothing" "$(grep -c '^npm' "$calls")" 0
 cli disk schedule off >/dev/null
-expect "schedule off" "$(cli disk schedule status)" off
+expect "schedule off" "$(cli disk schedule status | head -n 1)" off
 rm -f "$DEPLOYS_CONFIG/disk/last-free" "$DEPLOYS_CONFIG/disk/last-check"; : > "$calls"
 cli disk tick; sleep 1
 expect "tick when off: nothing" "$(grep -c '^npm' "$calls")" 0
@@ -366,6 +366,38 @@ git -C "$O" worktree add -q -b o-auto "$O/.claude/worktrees/auto" 2>/dev/null; a
 rm -f "$DEPLOYS_CONFIG/disk/last-free"; cli disk free --yes --auto >/dev/null 2>&1
 expect "auto-all: old worktree retired by the automatic run" "$([ -d "$O/.claude/worktrees/auto" ] && echo kept || echo gone)" gone
 cli disk auto-all off >/dev/null
+
+# schedule status also says whether the daily run (autoAll) is on and when it last ran.
+expect "the automatic run is noted" "$([ -s "$DEPLOYS_CONFIG/disk/last-auto" ] && echo yes)" yes
+expect "status: daily run off" "$(cli disk schedule status | sed -n 2p | cut -c1-26)" "daily run (auto-all): off "
+cli disk auto-all on >/dev/null; rm -f "$DEPLOYS_CONFIG/disk/last-auto"
+expect "status: daily run on, not run yet" "$(cli disk schedule status | sed -n 2p)" "daily run (auto-all): on, has not run yet"
+echo 1700000000 > "$DEPLOYS_CONFIG/disk/last-auto"
+expect "status: daily run on, last run" "$(TZ=UTC cli disk schedule status | sed -n 2p)" "daily run (auto-all): on, last ran 2023-11-14 22:13"
+cli disk auto-all off >/dev/null; rm -f "$DEPLOYS_CONFIG/disk/last-auto"
+# Duplicate big files: same content twice (and a hard link, which counts once), same size but other content, a copy
+# under Library and node_modules (skipped). Nothing is deleted.
+D="$HOME/dupes"; mkdir -p "$D/a" "$D/b" "$HOME/Library/dup" "$D/proj/node_modules"
+dd if=/dev/urandom of="$D/a/video.mov" bs=1024 count=2100 2>/dev/null
+cp "$D/a/video.mov" "$D/b/video copy.mov"; ln "$D/a/video.mov" "$D/a/hardlink.mov"
+cp "$D/a/video.mov" "$HOME/Library/dup/v.mov"; cp "$D/a/video.mov" "$D/proj/node_modules/v.mov"
+# Same size, same first and last MB, another middle: only the full hash tells them apart.
+cp "$D/a/video.mov" "$D/b/other.mov"; printf 'X' | dd of="$D/b/other.mov" bs=1 seek=1075000 conv=notrunc 2>/dev/null
+dd if=/dev/zero of="$D/small1" bs=1024 count=100 2>/dev/null; cp "$D/small1" "$D/small2"
+out="$(json=1 cli disk dupes --min-mb 2 --json)"
+expect "dupes: one group" "$(echo "$out" | jq '.groups | length')" 1
+expect "dupes: the two copies, hard link once, not Library or node_modules" "$(echo "$out" | jq -r '.groups[0].paths | map(sub(".*/dupes/"; "")) | join(",")' | tr ',' '\n' | grep -c 'video')" 2
+expect "dupes: other content left out" "$(echo "$out" | jq '[.groups[].paths[] | select(test("other"))] | length')" 0
+expect "dupes: wasted is one copy" "$(echo "$out" | jq '.wastedKB == .groups[0].kb and .wastedKB >= 2100')" true
+expect "dupes: small files left out" "$(echo "$out" | jq '[.groups[].paths[] | select(test("small"))] | length')" 0
+expect "dupes: text names APFS clones" "$(cli disk dupes --min-mb 2 | grep -c 'APFS clones')" 1
+expect "dupes: second run from the cache" "$(json=1 cli disk dupes --min-mb 2 --json | jq .cached)" true
+rm -f "$D/b/video copy.mov"
+expect "dupes: a copy gone drops the group from the cache" "$(json=1 cli disk dupes --min-mb 2 --json | jq '.groups | length')" 0
+expect "dupes: nothing deleted" "$([ -f "$D/a/video.mov" ] && [ -f "$HOME/Library/dup/v.mov" ] && echo kept)" kept
+expect "dupes: --min-mb 0 refused" "$(cli disk dupes --min-mb 0 >/dev/null 2>&1 && echo ran || echo refused)" refused
+rm -rf "$D" "$HOME/Library/dup"
+
 
 # History: the tick records the free space at most once an hour, keeps 90 days; `disk history` gives the trend.
 H="$tmp/hcfg"; mkdir -p "$H/disk"; echo '{"time":9999999999}' > "$H/disk/report.json"

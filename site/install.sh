@@ -122,12 +122,17 @@ report() {  # report <tool> <required|optional> <what for>
 # --- steps ----------------------------------------------------------------------------------
 do_uninstall() {
   removed=0
-  # Jobs of this deploys keep running from launchd and fail every few minutes once it is gone.
-  for job in guard autofix; do
-    if [ -f "$HOME/Library/LaunchAgents/app.deploycenter.$job.plist" ]; then
-      warn "a scheduled deploys $job job is set up; turn it off first: deploys $job schedule off"
-    fi
+  # Jobs of this deploys keep running from launchd and fail every few minutes once it is gone: every one
+  # deploys set up (app.deploycenter.* and com.deploycenter.*), not only guard and autofix.
+  for plist in "$HOME"/Library/LaunchAgents/app.deploycenter.*.plist "$HOME"/Library/LaunchAgents/com.deploycenter.*.plist; do
+    [ -f "$plist" ] || continue
+    job="${plist##*/}"; job="${job%.plist}"
+    case "$job" in app.deploycenter.mac|app.deploycenter.mac.*) continue ;; esac   # the Mac app's own
+    warn "the scheduled job $job still runs deploys; turn it off first: launchctl bootout gui/\$(id -u) $plist && rm $plist"
   done
+  if crontab -l 2>/dev/null | grep -q 'deploys'; then
+    warn "your crontab still runs deploys (crontab -e to remove those lines)"
+  fi
   if ours "$bindir/deploys"; then run rm -f "$bindir/deploys"; say "Removed $bindir/deploys"; removed=1
   elif [ -e "$bindir/deploys" ] || [ -L "$bindir/deploys" ]; then
     warn "$bindir/deploys was not installed by this script (Homebrew or by hand?); left alone"
@@ -185,6 +190,10 @@ download() {
   # A path that leaves the folder (absolute, or with ..) is refused before anything is unpacked.
   if tar -tzf "$tmp/$file" | grep -Eq '^/|(^|/)\.\.(/|$)'; then
     die "$file holds a path outside its own folder; nothing was unpacked."
+  fi
+  # Only files and folders: a link in the archive could point outside it, and a later entry would be written through it.
+  if tar -tvzf "$tmp/$file" | grep -Eq '^[^-d]'; then
+    die "$file holds a link or a special file; nothing was unpacked."
   fi
   tar -xzf "$tmp/$file" -C "$tmp/x" --no-same-owner
   src="$tmp/x/deploys-cli-$version"
@@ -350,7 +359,8 @@ main() {
     printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || die "not a version: $version (like 0.8.0)"
   fi
 
-  if [ "$(id -u)" != 0 ] && { ! writable "$bindir" || ! writable "$libdir"; }; then
+  # $prefix/lib too: the old $libdir is renamed beside it (deploys.old), which needs that folder, not only $libdir.
+  if [ "$(id -u)" != 0 ] && { ! writable "$bindir" || ! writable "$libdir" || ! writable "$prefix/lib"; }; then
     has sudo || die "$prefix is not writable and sudo is missing. Use --prefix \"\$HOME/.local\" or run as root."
     SUDO=sudo
     say "$prefix is not writable by $(id -un). The steps that write there run with sudo (it may ask for your password)."

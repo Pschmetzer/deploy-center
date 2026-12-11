@@ -36,7 +36,7 @@ jobs:
           path: deploy-center
           persist-credentials: false
       # Only lists (no deploy: true); it also sets up `deploys` for the next step.
-      - uses: Pschmetzer/deploy-center/integrations/action@main
+      - uses: Pschmetzer/deploy-center/integrations/action@v0.16.0   # a release tag (scripts/bump.sh moves it) or a full commit SHA, never @main
         with:
           vercel-token: ${{ secrets.VERCEL_TOKEN }}
           vercel-team: ${{ vars.DEPLOYS_VERCEL_TEAM }}
