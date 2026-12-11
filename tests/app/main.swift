@@ -62,6 +62,7 @@ MainActor.assumeIsolated {
     suite_round30_dir()
     suite_round30_age()
     suite_round30_endedtitle()
+    suite_round30_cpuhelp()
     suite_round27_wait()
     suite_round27_name()
     suite_round27_endedresume()

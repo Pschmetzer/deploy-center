@@ -30,3 +30,11 @@ import Foundation
     expect("30-4 one", SessionControlText.endedTitle(1), L("Just ended", "Gerade beendet"))
     expect("30-4 three", SessionControlText.endedTitle(3), L("Just ended (3)", "Gerade beendet (3)"))
 }
+
+@MainActor func suite_round30_cpuhelp() {
+    // 5: the cores behind over 100 % CPU.
+    let base = L("The session and everything that runs under it", "Die Sitzung und alles, was unter ihr läuft")
+    expect("30-5 low", SessionControlText.usageHelp(controlSession20("a", extra: #","cpu":80"#)), base)
+    expect("30-5 high", SessionControlText.usageHelp(controlSession20("a", extra: #","cpu":240"#)),
+           base + L(" – over 100 % CPU means more than one core: about 3 now", " – über 100 % CPU heißt mehr als ein Kern: gerade etwa 3"))
+}
