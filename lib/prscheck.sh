@@ -4,7 +4,7 @@
 #
 #   deploys prs check <owner/name> "<command>" [--install "<command>"] [--batch <n>]   turn it on for a repo
 #   deploys prs check <owner/name> off                                                    turn it off
-#   deploys prs check auto [--dry-run]       every repo with open pull requests, its check read from package.json
+#   deploys prs check auto [--yes]           every repo with open pull requests, its check read from package.json
 #
 # Settings in prs.json: "localCheck": {"owner/name": {"run": "...", "install": "...", "batch": 5}}.
 # A pass (part of `deploys prs run --yes`, so it runs every 5 minutes with the schedule) takes the waiting pull
@@ -22,7 +22,16 @@ PRSCHECK_DIR="${CONFIG_DIR:-$HOME/.config/deploys}/prscheck"
 
 prscheck_set() {  # prscheck_set <owner/name> <command|off> [--install <cmd>] [--batch <n>]
   local repo="${1:-}" run="${2:-}" install="" batch=5
-  if [ "$repo" = auto ]; then [ "${2:-}" = --dry-run ] && prscheck_auto 1 || prscheck_auto; return; fi
+  # auto changes many repos (a local check each, a ruleset on GitHub): only with --yes; without it, what it would do.
+  if [ "$repo" = auto ]; then
+    if [ "${2:-}" = --yes ]; then prscheck_auto
+    else
+      [ -z "${2:-}" ] || [ "${2:-}" = --dry-run ] || die_usage "deploys prs check auto [--dry-run|--yes]"
+      prscheck_auto 1
+      echo "Nothing was changed. deploys prs check auto --yes sets these checks and adds the rule on GitHub."
+    fi
+    return
+  fi
   [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] && [ -n "$run" ] \
     || die_usage "deploys prs check <owner/name> \"<command>\" [--install \"<command>\"] [--batch <n>] | <owner/name> off"
   shift 2
@@ -36,7 +45,8 @@ prscheck_set() {  # prscheck_set <owner/name> <command|off> [--install <cmd>] [-
   done
   if [ "$run" = off ]; then
     { cat "$PRS_FILE" 2>/dev/null || echo '{}'; } | jq --arg r "$repo" 'del(.localCheck[$r])' | prs_save
-    echo "$repo: no local check any more."; return
+    echo "$repo: no local check any more."
+    prscheck_ruleset_off "$repo"; return
   fi
   { cat "$PRS_FILE" 2>/dev/null || echo '{}'; } \
     | jq --arg r "$repo" --arg run "$run" --arg i "$install" --argjson b "$batch" \
@@ -221,7 +231,7 @@ prscheck_detect() {  # <dir>
   jq -nc --arg r "export npm_config_engine_strict=false; $run" --arg i "npm_config_engine_strict=false $install" '{run: $r, install: $i}'
 }
 
-# deploys prs check auto [--dry-run]: every repo you pushed to in the last 30 days (yours and your organisations')
+# deploys prs check auto [--yes]: every repo pushed to in the last 30 days (yours, and your organisations' by anyone)
 # or with your open pull requests that has no local check yet gets one, read from its files. A repo whose check cannot be read is listed with the reason and left as it is.
 prscheck_auto() {
   local dry="${1:-}" report repo base dir cfg
@@ -301,6 +311,16 @@ PROMPT
 
 # Require deploy-center/verify on the default branch, so nothing merges around the check. Where GitHub does not allow
 # rules (a private repo on a free plan) it says so; the check and the merges work there all the same.
+# The rule `auto` added goes with the check: otherwise no deploy-center/verify ever comes and nothing can merge.
+prscheck_ruleset_off() {  # <repo>
+  local id
+  for id in $(gh api "repos/$1/rulesets" --jq '.[] | select(.name == "Deploy Center check") | .id' </dev/null 2>/dev/null); do
+    case "$id" in ''|*[!0-9]*) continue ;; esac
+    if gh api -X DELETE "repos/$1/rulesets/$id" </dev/null >/dev/null 2>&1; then echo "  The rule \"Deploy Center check\" on GitHub is removed."
+    else echo "  The rule \"Deploy Center check\" stays on GitHub (could not remove it): GitHub > Settings > Rules."; fi
+  done
+}
+
 prscheck_ruleset() {  # <repo>
   local have
   have="$(gh api "repos/$1/rulesets" --jq '[.[] | select(.name == "Deploy Center check")] | length' </dev/null 2>/dev/null)" || have=""

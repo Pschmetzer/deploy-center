@@ -156,8 +156,29 @@ answer 11:feat/red2
 out="$(cli prs run --yes)"
 expect "red: after the fix, checked again and merged" "$(merged 11)" 1
 
+# off also removes the rule `auto` added on GitHub (a stand-in gh lists it as id 7 and logs the DELETE).
+cat > "$tmp/bin/gh" <<SH
+#!/bin/bash
+echo "\$*" >> "$tmp/gh.log"
+case "\$*" in
+  *"api graphql"*) cat "$tmp/answer.json" ;;
+  "api repos/acme/app/rulesets --jq"*) echo 7 ;;
+  "api -X DELETE repos/acme/app/rulesets/7") exit 0 ;;
+  "api repos/acme/app --jq"*) echo main ;;
+  *) exit 1 ;;
+esac
+SH
 cli prs check acme/app off >/dev/null
 expect "check off" "$(cli prs --json | jq -r '.prs[0].state')" red
+expect "check off: the rule on GitHub goes too" "$(grep -c '^api -X DELETE repos/acme/app/rulesets/7$' "$tmp/gh.log")" 1
+
+# auto changes nothing without --yes: no local check, no rule.
+out="$(cli prs check auto)"
+expect "auto without --yes: lists the repo" "$(printf '%s\n' "$out" | grep -c 'acme/app')" 1
+expect "auto without --yes: no local check" "$(jq -r '.localCheck["acme/app"] // "none"' "$DEPLOYS_CONFIG/prs.json")" none
+expect "auto without --yes: no rule" "$(grep -c 'POST repos/acme/app/rulesets' "$tmp/gh.log")" 0
+cli prs check auto --yes >/dev/null
+expect "auto --yes: the local check is set" "$(jq -r '.localCheck["acme/app"] | type' "$DEPLOYS_CONFIG/prs.json")" object
 
 [ "$fails" = 0 ] && echo "prscheck-tests: all ok" || echo "prscheck-tests: $fails failed"
 [ "$fails" = 0 ]
