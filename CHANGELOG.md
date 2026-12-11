@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app: the queue line of each row ("place 4 of 7") is worked out once per state of the queue instead of on every redraw, so long lists with a queue stay responsive
 - A queued frontend that waits for the backend of its repo has a "Show <backend> first" link that jumps to the backend's row
 - `deploys snooze <project> 2d` leaves a project out of `changed` and `deploy-changed` for 30 minutes up to 30 days; it comes back by itself (`--undo` sooner, `--list` and `--json` show what is snoozed and until when)
 
