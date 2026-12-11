@@ -53,6 +53,7 @@ enum ShortcutCatalog {
                 .init(keys: "⌥⌘I", title: L("Copy the live commit of the highlighted row", "Live-Commit der hervorgehobenen Zeile kopieren")),
                 .init(keys: "⌥⌘A", title: L("Copy the repo address of the highlighted row", "Repo-Adresse der hervorgehobenen Zeile kopieren")),
                 .init(keys: "⌥⌘T", title: L("Pages to check after deploy for the highlighted row", "Seiten für die Prüfung nach dem Deploy der hervorgehobenen Zeile")),
+                .init(keys: "⌥⌘B", title: L("Monthly budget of the highlighted row (Vercel)", "Monatsbudget der hervorgehobenen Zeile (Vercel)")),
                 .init(keys: "⌘/", title: L("This list", "Diese Liste")),
             ]),
             ShortcutGroup(name: L("Build log and details", "Build-Log und Details"), entries: [
