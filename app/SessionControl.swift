@@ -503,6 +503,13 @@ enum SessionControlText {
     }
 
     /// The sessions a message to "all waiting" goes to (IDEEN-21 4): live and in the state waiting.
+    /// "Next waiting" (⌘J, IDEEN-24 3): the waiting session idle longest, ties by folder. Nil when none waits.
+    static func longestWaiting(_ live: [ControlSession]) -> ControlSession? {
+        waitingTargets(live).min {
+            let a = (-($0.idleS ?? 0), $0.folder.lowercased(), $0.session), b = (-($1.idleS ?? 0), $1.folder.lowercased(), $1.session)
+            return a < b
+        }
+    }
     static func waitingTargets(_ live: [ControlSession]) -> [ControlSession] { live.filter { $0.live && $0.state == "waiting" } }
     /// The question before it is sent, naming every folder.
     static func allQuestion(_ targets: [ControlSession]) -> (title: String, info: String) {
@@ -824,6 +831,12 @@ struct SessionControlView: View {
                     .help(L("How long a Bash call may run before the session counts as stuck", "Wie lange ein Bash-Aufruf laufen darf, bevor die Sitzung als hängend gilt"))
                     .accessibilityLabel(L("Stuck limits", "Grenzen fürs Hängen"))
                     .popover(isPresented: $showLimits) { limitsPopover }
+                if let next = SessionControlText.longestWaiting(store.live) {
+                    Button(L("Next waiting", "Nächste wartende")) { text = drafts[next.session] ?? ""; composing = next }
+                        .controlSize(.small).keyboardShortcut("j")
+                        .help(L("Opens the message to the session that has waited longest (⌘J); it is sent only with Send",
+                                "Öffnet die Nachricht an die Sitzung, die am längsten wartet (⌘J); gesendet wird erst mit Senden"))
+                }
                 if SessionControlText.waitingTargets(store.live).count >= 2 {
                     Button(L("Message all waiting …", "Allen wartenden schreiben …")) { text = ""; composingAll = true }
                         .controlSize(.small)
