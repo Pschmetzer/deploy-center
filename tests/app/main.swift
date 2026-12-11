@@ -41,6 +41,7 @@ MainActor.assumeIsolated {
     suite_round24_newest()
     suite_round24_next()
     suite_round24_menu()
+    suite_round24_handed()
     suite_round23_templates()
     suite_round23_drafts()
     suite_round23_ended()
