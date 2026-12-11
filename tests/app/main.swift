@@ -52,6 +52,7 @@ MainActor.assumeIsolated {
     suite_round21_command()
     suite_round21_recent()
     suite_round21_main()
+    suite_round21_untick()
     suite_round20_sessions()
     suite_round20_unsend()
     suite_round20_handed()
@@ -85,6 +86,7 @@ MainActor.assumeIsolated {
     suite_mac_intents()
     suite_focus_filter()
     suite_list_keys()
+    suite_log_intent()
     insightsAppTests(expect); insightsAppTests2(expect)
 }
 

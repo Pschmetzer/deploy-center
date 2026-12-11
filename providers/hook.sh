@@ -332,7 +332,7 @@ hook_record() {
 
 # Fire the hook once (never again on failure: it may already have started a build).
 hook_deploy_json() {
-  local n="${1:-}" e u method headers body cfg out code rc=0 h hv miss head sha=null msg=null now rec repo ref
+  local n="${1:-}" e u method headers body cfg out errf code rc=0 h hv miss head sha=null msg=null now rec repo ref
   hook_known "$n" || die "No hook named \"$n\""
   local _a; for _a in "${@:2}"; do case "$_a" in --preview|--sha) ;; --no-cache) die "Deploy hook cannot clear the build cache: the hook builds what the host is set to build.";; -*) die "Deploy hook: unknown option $_a";; esac; done
   case " ${*:2} " in
@@ -345,10 +345,12 @@ hook_deploy_json() {
   method="$(echo "$e" | jq -r '.method // "POST"')"
   body="$(echo "$e" | jq -r '.body // empty')"
   repo="$(echo "$e" | jq -r '.repo // empty')"; ref="$(echo "$e" | jq -r '.ref // "main"')"
-  cfg="$(umask 077; mktemp)"; out="$(umask 077; mktemp)"
+  # curl's errors go to a file of our own too: a name next to $out (out.err) could be a link someone
+  # planted in a shared /tmp, and the shell would write through it.
+  cfg="$(umask 077; mktemp)"; out="$(umask 077; mktemp)"; errf="$(umask 077; mktemp)"
   # The name is looked up here, checked, and curl is told which address to use (see hook_pin).
   local pin lock=""
-  pin="$(hook_pin "$u")" || { rm -f "$cfg" "$out"; exit 1; }
+  pin="$(hook_pin "$u")" || { rm -f "$cfg" "$out" "$errf"; exit 1; }
   # The URL and the headers go to curl on stdin (a config), never on its command line.
   {
     printf 'url = %s\nrequest = %s\n' "$(hook_cq "$u")" "$(hook_cq "$method")"
@@ -360,7 +362,7 @@ hook_deploy_json() {
   headers="$(echo "$e" | jq -r '(.headers // {}) | to_entries[] | "\(.key)\t\(.value)"')"
   while IFS=$'\t' read -r h hv; do
     [ -n "$h" ] || continue
-    if ! hv="$(hook_expand "$hv" 2>&1)"; then miss="$hv"; rm -f "$cfg" "$out"; die "Hook $n needs $miss in the environment for its $h header"; fi
+    if ! hv="$(hook_expand "$hv" 2>&1)"; then miss="$hv"; rm -f "$cfg" "$out" "$errf"; die "Hook $n needs $miss in the environment for its $h header"; fi
     printf 'header = %s\n' "$(hook_cq "$h: $hv")" >> "$cfg"
   done <<< "$headers"
   if [ -n "$repo" ]; then head="$(hook_head "$repo" "$ref")"
@@ -370,9 +372,9 @@ hook_deploy_json() {
   if declare -F start_lock >/dev/null; then
     # In a subshell: start_lock's die would end the script here and leave the config, which
     # holds the secret URL, in the temp folder.
-    lock="$( start_lock "hook-$n" )" || { rm -f "$cfg" "$out"; exit 1; }
+    lock="$( start_lock "hook-$n" )" || { rm -f "$cfg" "$out" "$errf"; exit 1; }
   fi
-  code="$(curl -K - < "$cfg" 2>"$out.err")" || rc=$?
+  code="$(curl -K - < "$cfg" 2>"$errf")" || rc=$?
   local said=""; said="$(head -c 200 "$out" 2>/dev/null | tr '\n\r\t' '   ')" || said=""
   rm -f "$cfg" "$out"
   now="$(date +%s)"
@@ -381,13 +383,13 @@ hook_deploy_json() {
   case "$rc:$code" in 6:*|7:*|0:4[0-9][0-9]) [ -z "$lock" ] || rm -f "$lock" ;; esac
   if [ "$rc" = 0 ] && [[ "$code" =~ ^2[0-9][0-9]$ ]]; then
     rec="$(jq -nc --argjson sha "$sha" --argjson msg "$msg" --argjson at "$now" --arg c "$code" '{ok:true, http:($c|tonumber), at:$at, sha:$sha, msg:$msg}')"
-    hook_record "$n" "$rec"; rm -f "$out.err"
+    hook_record "$n" "$rec"; rm -f "$errf"
     jq -nc --arg n "$n" --argjson r "$rec" --arg site "$(echo "$e" | jq -r '.site // empty')" '{name:$n, id:"\($n)@\($r.at)", url:(if $site == "" then null else $site end), phase:"queued", state:"triggered", http:$r.http, sha:$r.sha, at:$r.at,
       note:"The host accepted the trigger; it reports no build status."}'
     return 0
   fi
   # curl's own error, with the URL masked in case it names it.
-  local err; err="$(tail -n 1 "$out.err" 2>/dev/null | cut -c1-200)"; rm -f "$out.err"
+  local err; err="$(tail -n 1 "$errf" 2>/dev/null | cut -c1-200)"; rm -f "$errf"
   err="${err//"$u"/$(hook_mask "$u")}"
   said="${said//"$u"/$(hook_mask "$u")}"
   if [ "$rc" != 0 ]; then err="no answer (${err:-curl exit $rc})"; else err="HTTP ${code:-000}${said:+: $said}"; fi

@@ -806,11 +806,13 @@ struct MenuBarContent: View {
                    plural(w.projects, "Projekt", "Projekte") + " · " + plural(w.prs, "PR", "PRs") + (w.projects == 1 ? " wartet" : " warten")))
             if let line = MenuBarSummary.text(waiting: w.projects, failed: failedRows.count) { Text(line).font(.caption).foregroundStyle(.secondary) }
             Divider()
-            ForEach(changed.prefix(12)) { i in
+            // ⌘1 – ⌘9 while the menu is open: the first nine show their project in the window (never a deploy).
+            ForEach(Array(changed.prefix(12).enumerated()), id: \.element.id) { n, i in
                 Button("\(Demo.mask(i.name))  –  \(Row.waitingText(i))") {
                     store.show(i)
                     openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true)
                 }
+                .keyboardShortcut(MenuBarSummary.digit(n).map { KeyboardShortcut(KeyEquivalent($0), modifiers: .command) })
             }
             if changed.count > 12 {
                 // Opens the window with everything that waits, not only the first twelve.
@@ -884,6 +886,7 @@ struct MenuBarContent: View {
         }
         Button(store.loading.isEmpty ? L("Reload", "Neu laden") : L("Loading …", "Lädt …")) { Task { await store.autoRefresh() } }
             .disabled(!store.loading.isEmpty)
+            .keyboardShortcut("r")
         if let at = store.loadedAt.values.min() {
             Text(L("As of ", "Stand ") + uiTime(at)
                  + (store.fromCache.isEmpty ? "" : L(" (saved copy)", " (gespeicherte Kopie)")))
