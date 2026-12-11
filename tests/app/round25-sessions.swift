@@ -46,3 +46,9 @@ import AppKit
     expect("25-5 fine", SessionControlText.memoryHeavy([a]), false)
     expect("25-5 no figures", SessionControlText.memoryHeavy([controlSession20("c")]), false)
 }
+
+@MainActor func suite_round25_labels() {
+    // 6: the question names how many.
+    expect("25-6 one", SessionControlText.clearLabelsQuestion(1), L("Remove the one own name?", "Den einen eigenen Namen entfernen?"))
+    expect("25-6 many", SessionControlText.clearLabelsQuestion(3), L("Remove all 3 own names?", "Alle 3 eigenen Namen entfernen?"))
+}
