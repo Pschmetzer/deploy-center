@@ -273,6 +273,9 @@ enum SessionControlText {
         if !withMB.isEmpty { parts.append(PerfText.gb(Int(withMB.reduce(0, +).rounded()))) }
         return L("All sessions: ", "Alle Sitzungen: ") + parts.joined(separator: " · ")
     }
+    /// All sessions together hold over 8 GB (IDEEN-25 5): the totals line turns orange and says so.
+    static func memoryHeavy(_ live: [ControlSession]) -> Bool { live.compactMap(\.mb).reduce(0, +) > 8192 }
+    static var memoryWarning: String { L("together over 8 GB – a session you no longer need frees memory", "zusammen über 8 GB – eine Sitzung, die du nicht mehr brauchst, gibt Speicher frei") }
     /// An outlier worth a look: two cores or more busy, or 4 GB or more.
     static func heavy(_ s: ControlSession) -> Bool { (s.cpu ?? 0) >= 200 || (s.mb ?? 0) >= 4096 }
 
@@ -1014,7 +1017,9 @@ struct SessionControlView: View {
                 }
             }
             if store.failed == nil, let t = SessionControlText.totals(store.live) {
-                Text(t).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                let warn = SessionControlText.memoryHeavy(store.live)
+                Text(warn ? t + " · " + SessionControlText.memoryWarning : t).font(.caption.monospacedDigit())
+                    .foregroundStyle(warn ? Color.orange : Color.secondary)
                     .help(L("The sessions and everything that runs under them, added up", "Die Sitzungen und alles, was unter ihnen läuft, zusammengezählt"))
             }
             if store.failed == nil {

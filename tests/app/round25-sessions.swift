@@ -38,3 +38,11 @@ import AppKit
     expect("25-4 all", SessionControlText.byOrigin([cli, code], "").count, 2)
     expect("25-4 gone origin keeps all", SessionControlText.byOrigin([cli, none], "VS Code").count, 2)
 }
+
+@MainActor func suite_round25_memory() {
+    // 5: over 8 GB together warns; at or below does not.
+    let a = controlSession20("a", extra: #","mb":5000"#), b = controlSession20("b", extra: #","mb":3500"#)
+    expect("25-5 heavy", SessionControlText.memoryHeavy([a, b]), true)
+    expect("25-5 fine", SessionControlText.memoryHeavy([a]), false)
+    expect("25-5 no figures", SessionControlText.memoryHeavy([controlSession20("c")]), false)
+}
