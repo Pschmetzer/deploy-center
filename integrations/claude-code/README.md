@@ -39,7 +39,7 @@ shows what it loaded. More in [docs/CLAUDE-CODE.md](../../docs/CLAUDE-CODE.md).
 | Command | `/deploy-center:deploys-precheck <project>` | Before a deploy, read-only: what waits, the notes, the risk, secrets in the diff, the deploy window and freeze, CI, the plan. Ends with **ship now**, **check first** or **wait**. Never deploys. |
 | Command | `/deploy-center:deploys-diagnose <project>` | After a failed build or deploy, read-only: the first error in the log, whether it is code, a dependency, settings or the platform, the commit that fits, and the fix it would make. Changes nothing. |
 | Command | `/deploy-center:deploys-fix <project>` | Reads the build log and fixes the cause in the current repository. Never deploys. |
-| Command | `/deploy-center:deploys-ship <project>` | Shows what would go live, asks "Deploy … now? (yes/no)", and deploys only on yes. |
+| Command | `/deploy-center:deploys-ship <project>` | Shows what would go live and the open points of your `deploys checklist`, asks "Deploy … now? (yes/no)", and deploys only on yes. |
 | Command | `/deploy-center:deploys-notes <project>` | The release notes of what waits, and one or two sentences on what changes for users. |
 | Command | `/deploy-center:deploys-rollback <project>` | Shows the last deploys, asks "Roll back … ? (yes/no)", and rolls back only on yes. |
 | Subagent | `ship-reviewer` | Read-only: plan, notes and risk per project, then ship now / check first / wait. Never deploys. |
