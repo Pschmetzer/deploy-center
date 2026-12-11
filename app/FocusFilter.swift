@@ -1,0 +1,77 @@
+// Deploy Center — A Focus filter (System Settings → Focus → a Focus → Focus filters → Deploy Center): while that
+// Focus is on, only the notifications of the chosen projects come, or only failures. It only holds notifications
+// back; nothing is deployed, stopped or changed. A broken live site and the rollback countdown always get through.
+
+import AppIntents
+import Foundation
+
+/// What a Focus lets through. Stored in the defaults while the Focus is on, removed when it ends.
+struct FocusRule: Codable, Equatable {
+    /// Store.key of the chosen projects; empty: every project.
+    var keys: [String] = []
+    var failuresOnly = false
+    /// When the Focus turned it on.
+    var since: Date
+
+    static let defaultsKey = "focusRule"
+    /// A Focus that ended while the app could not hear it must not silence the app for good: a rule ends on its own after a day.
+    static let maxAge: TimeInterval = 24 * 3600
+
+    /// Nothing chosen: the filter lets everything through, as without one.
+    var isEmpty: Bool { keys.isEmpty && !failuresOnly }
+
+    /// Whether a notification may show. `key` nil: not about one project (free disk, savings), so only "only failures"
+    /// holds it back. `urgent`: a broken live site or a rollback countdown, which always gets through.
+    func allows(key: String?, failed: Bool, urgent: Bool = false) -> Bool {
+        if urgent { return true }
+        if failuresOnly && !failed { return false }
+        if let key, !keys.isEmpty, !keys.contains(key) { return false }
+        return true
+    }
+
+    /// The rule in force now: nil without one, when it is empty or older than a day.
+    static func current(_ d: UserDefaults = .standard, now: Date = Date()) -> FocusRule? {
+        guard let data = d.data(forKey: defaultsKey), let r = try? JSONDecoder().decode(FocusRule.self, from: data),
+              !r.isEmpty, now.timeIntervalSince(r.since) < maxAge else { return nil }
+        return r
+    }
+
+    /// Stores the rule; an empty one (the Focus ended, or nothing chosen) removes it.
+    static func store(_ r: FocusRule?, _ d: UserDefaults = .standard) {
+        guard let r, !r.isEmpty, let data = try? JSONEncoder().encode(r) else { d.removeObject(forKey: defaultsKey); return }
+        d.set(data, forKey: defaultsKey)
+    }
+
+    /// One line for Settings and the filter's own label.
+    var summary: String {
+        let n = keys.count
+        switch (failuresOnly, n) {
+        case (false, 1): return L("Only 1 project", "Nur 1 Projekt")
+        case (false, _): return L("Only \(n) projects", "Nur \(n) Projekte")
+        case (true, 0): return L("Only failures", "Nur Fehler")
+        case (true, 1): return L("Only failures of 1 project", "Nur Fehler von 1 Projekt")
+        case (true, _): return L("Only failures of \(n) projects", "Nur Fehler von \(n) Projekten")
+        }
+    }
+}
+
+struct DeployFocusFilter: SetFocusFilterIntent {
+    static let title: LocalizedStringResource = "Deploy Center notifications"
+    static let description = IntentDescription("While this Focus is on, only the notifications of the chosen projects come, or only failures. A broken live site always gets through.")
+
+    @Parameter(title: "Only these projects") var projects: [ProjectEntity]?
+    @Parameter(title: "Only failures", default: false) var failuresOnly: Bool
+
+    var rule: FocusRule { FocusRule(keys: (projects ?? []).map(\.id), failuresOnly: failuresOnly, since: Date()) }
+
+    var displayRepresentation: DisplayRepresentation {
+        let r = rule
+        return DisplayRepresentation(title: "\(r.isEmpty ? L("All notifications", "Alle Mitteilungen") : r.summary)")
+    }
+
+    /// Called when the Focus turns on (with the choice) and off (with nothing chosen, which removes the rule).
+    func perform() async throws -> some IntentResult {
+        FocusRule.store(rule)
+        return .result()
+    }
+}
