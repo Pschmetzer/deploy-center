@@ -227,8 +227,9 @@ enum IdleHoursSetting {
     /// Reads the file, sets idleHours, writes it back; an unreadable file is left alone (false).
     @discardableResult static func save(_ hours: Int) -> Bool {
         var o: [String: Any] = [:]
-        if let d = try? Data(contentsOf: url) {
-            guard let x = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return false }
+        if FileManager.default.fileExists(atPath: url.path) {
+            guard let d = try? Data(contentsOf: url),
+                  let x = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return false }
             o = x
         }
         o["idleHours"] = min(max(hours, 1), 48)
