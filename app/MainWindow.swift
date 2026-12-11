@@ -1566,6 +1566,9 @@ struct ContentView: View {
                 Button(L("Open the dashboard of the highlighted row", "Dashboard der hervorgehobenen Zeile öffnen")) { keyDashboard() }
                     .keyboardShortcut("d", modifiers: [.command, .option])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Copy the waiting commits of the highlighted row", "Wartende Commits der hervorgehobenen Zeile kopieren")) { keyCopyCommits() }
+                    .keyboardShortcut("v", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             }
             }
             }
@@ -1671,6 +1674,11 @@ struct ContentView: View {
                 catch { store.show(Store.Toast(text: Tool.shorten(error.localizedDescription), ok: false)) }
             }
         }
+    }
+    private func keyCopyCommits() {
+        guard let i = ListKeys.item(cursor, in: visible), let text = Row.waitingCopy(i) else { NSSound.beep(); return }
+        Pasteboard.copy(text)
+        store.show(Store.Toast(text: ListKeys.commitsToast(name: Demo.mask(i.name)), ok: true))
     }
     private func keyOpen() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }

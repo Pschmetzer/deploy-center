@@ -56,6 +56,7 @@ enum ShortcutCatalog {
                 .init(keys: "⌥⌘B", title: L("Monthly budget of the highlighted row (Vercel)", "Monatsbudget der hervorgehobenen Zeile (Vercel)")),
                 .init(keys: "⌥⌘X", title: L("Turn Critical on or off for the highlighted row", "Kritisch der hervorgehobenen Zeile ein- oder ausschalten")),
                 .init(keys: "⌥⌘D", title: L("Open the dashboard of the highlighted row", "Dashboard der hervorgehobenen Zeile öffnen")),
+                .init(keys: "⌥⌘V", title: L("Copy the waiting commits of the highlighted row", "Wartende Commits der hervorgehobenen Zeile kopieren")),
                 .init(keys: "⌘/", title: L("This list", "Diese Liste")),
             ]),
             ShortcutGroup(name: L("Build log and details", "Build-Log und Details"), entries: [

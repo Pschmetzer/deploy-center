@@ -64,3 +64,9 @@ import Foundation
     expect("30-8 muted", SessionControlText.matches(a, "is:muted", muted: true), true)
     expect("30-8 count", SessionControlText.searchCount([a, b], "is:pinned", labels: [:], demo: false, pinned: ["b"]) ?? "nil", L("1 of 2", "1 von 2"))
 }
+
+@MainActor func suite_round30_commitskey() {
+    // 9: the toast, and the key in the shortcut sheet once.
+    expect("30-9 toast", ListKeys.commitsToast(name: "shop"), L("Waiting commits of shop copied", "Wartende Commits von shop kopiert"))
+    expect("30-9 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘V" }.count, 1)
+}

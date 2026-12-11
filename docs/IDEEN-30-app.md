@@ -17,5 +17,5 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 
 ## Hauptfenster
 
-9. ⌥⌘V kopiert die wartenden Commits der hervorgehobenen Zeile (wie „Wartende Commits kopieren“ im Menü). Status: offen.
+9. ⌥⌘V kopiert die wartenden Commits der hervorgehobenen Zeile (wie „Wartende Commits kopieren“ im Menü). Status: PR (`Row.waitingCopy`, `ListKeys.commitsToast`; ohne wartende ein Piepton).
 10. ⌥⌘L kopiert den Fehler der hervorgehobenen Zeile, wenn ihr letzter Deploy fehlschlug (wie „Fehler kopieren“). Status: offen.
