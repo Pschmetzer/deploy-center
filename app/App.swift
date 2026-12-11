@@ -737,7 +737,7 @@ struct DeployCenterApp: App {
                 .accessibilityLabel("Deploy Center")
                 .accessibilityValue(active ? L("deploying", "deployt gerade")
                     : failed ? L("a deploy failed", "ein Deploy ist fehlgeschlagen")
-                    : MenuBarSummary.text(waiting: n, failed: store.allItems.filter { Row.keyFigure($0) == .failed && !store.isHidden($0) }.count) ?? L("everything is live", "alles ist live"))
+                    : MenuBarSummary.text(waiting: n, failed: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).count) ?? L("everything is live", "alles ist live"))
             if n > 0 { Text("\(n)") }
         }
     }
