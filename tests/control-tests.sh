@@ -99,6 +99,11 @@ expect "watch --notify: tells it again after it was over" "$("$D" control watch 
 expect "alert: the file is only for the user" "$(stat -c %a "$DEPLOYS_CONFIG/control/alerted.json" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/control/alerted.json")" "600"
 unset DEPLOYS_NOTIFY_CMD
 
+# CPU and memory, measured as deploys local-sessions does (the session's process and everything under it)
+j="$("$D" control list --json)"
+expect "cpu and mb: numbers for a live session" "$(jq -r '.[0] | [(.cpu | type), (.mb | type)] | join(" ")' <<<"$j")" "number number"
+expect "cpu and mb: in the text list" "$("$D" control list | grep -c '% CPU, [0-9]* MB')" "1"
+
 expect "resolve by folder" "$("$D" control send shop 'kurz Status bitte' --json | jq -r .session)" "$sid"
 box="$DEPLOYS_CONFIG/control/inbox/$sid.jsonl"
 expect "inbox only for the user" "$(stat -c %a "$box" 2>/dev/null || stat -f %Lp "$box")" "600"
@@ -173,6 +178,7 @@ expect "bad session word" "$("$D" control send 'a;b' hi >/dev/null 2>&1; echo $?
 kill "$fake" 2>/dev/null; wait "$fake" 2>/dev/null; fake=""
 hook '{"session_id":"'"$sid"'","hook_event_name":"SessionEnd"}'
 expect "ended" "$("$D" control list --json | jq -r '.[0].state')" "ended"
+expect "cpu and mb: null when the session is gone" "$("$D" control list --json | jq -c '.[0] | [.cpu, .mb]')" "[null,null]"
 expect "clean removes ended" "$("$D" control clean --days 0 --json | jq -r .removed)" "1"
 
 echo; [ "$fails" = 0 ] && echo "All control tests passed." || { echo "$fails failed."; exit 1; }
