@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- In a narrow main window, saved searches, "Changed only" and the sort order fold into one "More" menu instead of being cut off; its icon is filled while "Changed only" is on
 - `deploys deploy-at <project> 18:00 --yes` plans one production deploy for later (at most 7 days ahead). The `--yes` given now agrees to the commit at the head of the branch now: when the branch has moved by then, or the time and its grace (`--grace 30m`) are over because the Mac slept, nothing starts and the journal says why. A closed deploy window and a freeze still hold. `deploy-at list` and `deploy-at cancel <project>`
 
 - The filters that are on (quick filters, platform, repo, search words, "Changed only") show as chips with an "×" under the quick filters, with "Clear all filters", so an active filter is easy to see in a small window

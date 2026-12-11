@@ -14,7 +14,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 6. Filterleiste: aktive Filter als Chips mit „×“ und einem „Alle Filter löschen“; heute ist ein aktiver Filter in kleinen Fenstern schwer zu erkennen. Umgesetzt als `ActiveFilterChips` (`ActiveFilters.list`, `.removing`). Status: PR.
 5. Warteschlange: Zeile „wartet auf <Backend>“ mit Knopf „Backend zuerst zeigen“, der zur Zeile springt. Regel jetzt in `QueueBlock.backend`, Link in `Row.status`. Status: PR.
 6. Filterleiste: aktive Filter als Chips mit „×“ und einem „Alle Filter löschen“; heute ist ein aktiver Filter in kleinen Fenstern schwer zu erkennen. Status: offen.
-7. Werkzeugleiste: Beschriftungen der Knöpfe in schmalen Fenstern in ein „Mehr“-Menü falten, statt sie abzuschneiden. Status: offen.
+7. Werkzeugleiste: Beschriftungen der Knöpfe in schmalen Fenstern in ein „Mehr“-Menü falten, statt sie abzuschneiden. Umgesetzt mit `ViewThatFits` im Kopf des Fensters (`HeaderFold`). Status: PR.
 8. Leerer Zustand bei Suche ohne Treffer: gibt es schon („Nichts passt zu …“, „Suche leeren“, Hinweis auf ausgeblendete Treffer; `MainWindow`, leere Liste). Geprüft, nichts zu tun. Status: erledigt (war vorhanden).
 9. Große Projektlisten: `queueText` und `waitReason` je Zeile nur neu rechnen, wenn sich die Schlange ändert (Cache je Schlangenstand). Status: offen.
 10. VoiceOver: die Wartezeit der Schlange in `spoken` vorlesen (sie steht jetzt im Text). Status: PR (folgt aus 1).
