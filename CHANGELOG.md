@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: with a search, "3 of 8" next to the field says how many sessions it finds.
 - Claude Code sessions window: "Just ended" names the last step before a session ended.
 - Claude Code sessions window: the totals under the list also add up the steps of all sessions.
 - Claude Code sessions window: "Just ended" can copy the commands to resume all of them at once.

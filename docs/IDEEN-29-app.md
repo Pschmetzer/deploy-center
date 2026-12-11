@@ -12,7 +12,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 4. „Gerade beendet“: „Befehle zum Fortsetzen kopieren“ kopiert für alle gezeigten beendeten Sitzungen den Befehl, je Zeile einen (im Demo-Modus aus). Status: PR (`SessionControlText.resumeAll`; nur kopiert).
 5. Summe unter der Liste nennt auch die Schritte aller Sitzungen zusammen: „… · 340 Schritte“. Status: PR (`SessionControlText.totals`; nur, wo Sitzungen Schritte melden).
 6. „Gerade beendet“ nennt den letzten Schritt vor dem Ende („zuletzt Bash“), damit man sieht, ob sie mitten in etwas aufhörte. Status: PR (`SessionControlText.endedTool`, `endedFull`).
-7. Bei gesetzter Suche steht neben dem Feld „3 von 8“, damit klar ist, dass Zeilen ausgeblendet sind. Status: offen.
+7. Bei gesetzter Suche steht neben dem Feld „3 von 8“, damit klar ist, dass Zeilen ausgeblendet sind. Status: PR (`SessionControlText.searchCount`; zählt nur die Suche, nicht die Schalter).
 8. „Alle lösen“: im Menü des Fensters alle angehefteten Sitzungen wieder lösen, mit Rückfrage. Status: offen.
 
 ## Hauptfenster
