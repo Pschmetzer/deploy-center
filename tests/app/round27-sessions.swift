@@ -39,3 +39,12 @@ import AppKit
     expect("27-4 demo", SessionControlText.copyableTranscript(s, demo: true) ?? "nil", "nil")
     expect("27-4 none", SessionControlText.copyableTranscript(controlSession20("b"), demo: false) ?? "nil", "nil")
 }
+
+@MainActor func suite_round27_pinned() {
+    // 5: only the pinned ones; with none pinned the list stays whole.
+    let a = controlSession20("a"), b = controlSession20("b")
+    expect("27-5 only pinned", SessionControlText.onlyPinned([a, b], true, pinned: ["b"]).map(\.session), ["b"])
+    expect("27-5 none pinned", SessionControlText.onlyPinned([a, b], true, pinned: []).count, 2)
+    expect("27-5 off", SessionControlText.onlyPinned([a, b], false, pinned: ["b"]).count, 2)
+    expect("27-5 title", SessionControlText.onlyPinnedTitle(1), L("Only pinned (1)", "Nur angeheftete (1)"))
+}
