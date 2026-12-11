@@ -22,4 +22,13 @@ func controlSession(_ id: String = "aaaa1111", state: String = "waiting", lastTo
     expect("18-1 last step without a tool", SessionControlText.lastStep(controlSession()) ?? "nil", L("last step 3 min ago", "letzter Schritt vor 3 min"))
     expect("18-1 none while Bash runs", SessionControlText.lastStep(controlSession(bash: "npm test")) == nil, true)
     expect("18-1 none without a time", SessionControlText.lastStep(controlSession(idleS: nil)) == nil, true)
+
+    // 3: "Ask to stop" asks first and says what the session is doing.
+    do {
+        let q = SessionControlText.stopQuestion(controlSession(bash: "npm test"))
+        expect("18-3 stop question names the folder", q.title, L("Ask “shop” to stop?", "„shop“ stoppen lassen?"))
+        expect("18-3 stop question says what runs", q.info.hasSuffix("Bash 60 s: npm test"), true)
+        expect("18-3 stop question: the last step without a call",
+               SessionControlText.stopQuestion(controlSession(lastTool: "Edit")).info.hasSuffix(L("last step 3 min ago: Edit", "letzter Schritt vor 3 min: Edit")), true)
+    }
 }
