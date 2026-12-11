@@ -32,6 +32,17 @@ morning_from() {
          else [$w[] | {name:(.name // "" | clean), platform:(.platform // "" | clean), commits:(.pendingCommits // null)}] end)}'
 }
 
+# morning_people: stdin is morning JSON; adds who is on call today (`deploys oncall`, a swap counted) as onCall and the
+# open claims (`deploys claim`) as claims [{name, note, until}] (IDEEN-23-cli-b #1). Without those extras: null and [].
+morning_people() {
+  local o="" c="{}"
+  if declare -F oncall_now_name >/dev/null; then o="$(oncall_now_name 2>/dev/null)" || o=""; fi
+  if declare -F claim_live >/dev/null; then c="$(claim_live 2>/dev/null)" || c=""; fi
+  [ -n "$c" ] || c='{}'
+  jq -c --arg o "$o" --argjson c "$c" '. + {onCall:(if $o == "" then null else $o end),
+    claims:($c | to_entries | map({name:.key, note:(.value.note // "" | tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160]), until:.value.until}) | sort_by(.until))}'
+}
+
 # morning_text: stdin is morning JSON; the lines of the report.
 morning_text() {
   jq -r '
@@ -42,7 +53,9 @@ morning_text() {
     "  Merged PRs: \(.merged | length)", (.merged[] | "    \(.repo)#\(.pr) \(.title)"),
     "  Handed to autofix: \(.autofix.handedOver)\(if .autofix.handedOver > 0 then " (\(.autofix.projects | join(", ")))" else "" end)",
     (if .waiting == null then "  Still waiting: not read (offline, or the platforms could not be asked)"
-     else "  Still waiting: \(.waiting | length)", (.waiting[] | "    \(.name) (\(.platform))\(if .commits then ", \(.commits) commits" else "" end)") end)'
+     else "  Still waiting: \(.waiting | length)", (.waiting[] | "    \(.name) (\(.platform))\(if .commits then ", \(.commits) commits" else "" end)") end),
+    (if .onCall then "  On call today: \(.onCall)" else empty end),
+    (if (.claims // []) | length > 0 then "  Claimed: \(.claims | length)", (.claims[] | "    \(.name): \(.note) (until \(.until | strflocaltime("%H:%M")))") else empty end)'
 }
 
 # morning_line: stdin is morning JSON; the one line of the notification.
@@ -98,6 +111,7 @@ morning_main() {
   f="$(af_state 2>/dev/null)" || f='{"fires":[]}'; jq -e 'type == "object"' <<<"$f" >/dev/null 2>&1 || f='{"fires":[]}'
   local jf; jf="$(journal_file)"
   if [ -s "$jf" ]; then out="$(morning_from "$now" "$hours" "$d" "$f" "$w" < "$jf")"; else out="$(morning_from "$now" "$hours" "$d" "$f" "$w" < /dev/null)"; fi
+  out="$(morning_people <<<"$out")"
   txt="$(morning_text <<<"$out")"
   if [ "$file" = 1 ]; then
     mkdir -p "$(morning_dir)"
