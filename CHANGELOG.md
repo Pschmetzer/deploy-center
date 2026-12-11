@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the totals under the list also add up the steps of all sessions.
 - `man deploys` lists `deploys report` again and names `DEPLOYS_DISK_DUPES_TIMEOUT` and `DEPLOYS_CONTROL_QUIET`.
 - Claude Code sessions window: "Just ended" can copy the commands to resume all of them at once.
 - Claude Code sessions window: sort "Most steps first".
