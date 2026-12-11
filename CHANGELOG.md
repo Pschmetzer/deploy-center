@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys control alert` (and `watch --notify`) also tells once when a permission question has been open for over 10 min (`--asking-min N`); it is answered in the session, never by Deploy Center
 - `deploys control alert` and `watch --notify` keep quiet in the hours of `DEPLOYS_CONTROL_QUIET` (e.g. `22-7`); a hang that lasts is told once they are over
 - `deploys control history`: the Claude Code sessions that ended, with folder, start, how long they ran, tool calls and prompts. `deploys control clean` (also nightly) keeps one line per session it removes (the last 500)
 - `deploys control show <session>`: everything about one Claude Code session in one place (state, steps, Bash calls with pid and age, its limit, unread messages, the last handover); read only
