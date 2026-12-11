@@ -646,6 +646,7 @@ struct DeployCenterApp: App {
     init() {
         let store = Store()
         _store = StateObject(wrappedValue: store)
+        JournalRowActions.shared = JournalRowActions.make(store: store)
         SoftwareUpdate.shared.isBusy = { [weak store] in store?.deploysBusy ?? false }
         // No menu bar and no Dock icon would leave the app without any way in.
         let d = UserDefaults.standard

@@ -367,6 +367,63 @@ extension JournalEntry {
     var kind: Kind { Kind(rawValue: result) ?? .other }
 }
 
+/// What a journal row's menu can do beyond copying. Every action is optional: a closure that is nil
+/// leaves its entry out. Deploying and rolling back only ask for the usual confirmation (the store's
+/// `pendingDeploy` / `pendingRollback`); nothing starts from here.
+struct JournalRowActions {
+    var redeploy: ((JournalEntry) -> Void)?
+    var rollback: ((JournalEntry) -> Void)?
+    var url: ((JournalEntry) -> URL?)?
+    var diff: ((JournalEntry) -> URL?)?
+
+    /// Set once by the app at start; the history picks it up without its callers passing a store.
+    @MainActor static var shared = JournalRowActions()
+
+    enum Kind: String, Equatable { case redeploy, rollback, openURL, diff }
+    struct Entry: Equatable { let kind: Kind; let title: String }
+
+    /// The menu lines for an entry, in order. Pure. A rollback is offered for deploys that went live
+    /// only, and a redeploy not for one that was skipped or cancelled.
+    func entries(for e: JournalEntry) -> [Entry] {
+        var out: [Entry] = []
+        let ran: Bool = [.live, .forced, .failed, .preview, .rollback].contains(e.kind)
+        if redeploy != nil, ran { out.append(Entry(kind: .redeploy, title: L("Deploy again …", "Erneut deployen …"))) }
+        if rollback != nil, e.kind == .live || e.kind == .forced { out.append(Entry(kind: .rollback, title: L("Roll back to before …", "Auf den Stand davor zurückrollen …"))) }
+        if url?(e) != nil { out.append(Entry(kind: .openURL, title: L("Open the site", "Seite öffnen"))) }
+        if diff?(e) != nil { out.append(Entry(kind: .diff, title: L("Show the changes on GitHub", "Änderungen auf GitHub zeigen"))) }
+        return out
+    }
+
+    func run(_ k: Kind, _ e: JournalEntry) {
+        switch k {
+        case .redeploy: redeploy?(e)
+        case .rollback: rollback?(e)
+        case .openURL: if let u = url?(e) { NSWorkspace.shared.open(u) }
+        case .diff: if let u = diff?(e) { NSWorkspace.shared.open(u) }
+        }
+    }
+
+    /// The standard wiring on the app's store. The project is found by platform and name.
+    @MainActor static func make(store: Store) -> JournalRowActions {
+        func item(_ e: JournalEntry) -> Item? {
+            store.items.values.flatMap { $0 }.first { $0.platform.cli == e.platform.lowercased() && $0.name == e.name }
+        }
+        var a = JournalRowActions()
+        a.redeploy = { e in if let i = item(e), i.deployable, !i.state.isActive { store.pendingDeploy = i } }
+        a.rollback = { e in if let i = item(e), i.deployable { store.pendingRollback = Store.key(i) } }
+        a.url = { e in
+            guard let i = item(e), let d = i.domain ?? i.link, let u = URL(string: d.contains("://") ? d : "https://" + d), u.scheme == "https" || u.scheme == "http" else { return nil }
+            return u
+        }
+        a.diff = { e in
+            guard let sha = e.sha, !sha.isEmpty, sha.allSatisfy(\.isHexDigit), let r = item(e)?.repo, r.split(separator: "/").count == 2,
+                  r.allSatisfy({ $0.isLetter || $0.isNumber || "-_./".contains($0) }) else { return nil }
+            return URL(string: "https://github.com/\(r)/commit/\(sha)")
+        }
+        return a
+    }
+}
+
 struct JournalView: View {
     /// For "costliest failures" (an average build's price); nil leaves that part out.
     var costs: Costs? = nil
@@ -521,6 +578,11 @@ struct JournalView: View {
                 noteText = e.note ?? ""; noteFor = e
             }
             Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub)) }
+            let more = JournalRowActions.shared.entries(for: e)
+            if !more.isEmpty {
+                Divider()
+                ForEach(more, id: \.kind) { m in Button(m.title) { JournalRowActions.shared.run(m.kind, e) } }
+            }
         }
     }
 
