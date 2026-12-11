@@ -102,9 +102,8 @@ struct FailedIntent: AppIntent {
 
     @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
         let s = try await IntentStore.ready()
-        // Item.failed: the rule of the widget and the menu bar, a deploy that failed here included.
-        let rows = s.allItems.filter { $0.failed && !$0.state.isActive && !s.isHidden($0) }
-            .sorted { ($0.lastAt ?? .distantPast) > ($1.lastAt ?? .distantPast) }
+        // The menu bar's rule and list (a failed first deploy included), so both say the same number.
+        let rows = MenuBarSummary.failed(s.allItems, hidden: { s.isHidden($0) })
         let text = rows.isEmpty ? L("No deploy failed.", "Kein Deploy ist fehlgeschlagen.")
             : rows.prefix(IntentText.maxNames).map(IntentText.status).joined(separator: " ")
               + (rows.count > IntentText.maxNames ? L(" And \(rows.count - IntentText.maxNames) more.", " Und \(rows.count - IntentText.maxNames) weitere.") : "")

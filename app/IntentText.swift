@@ -27,7 +27,7 @@ import Foundation
             return head + L("the newest deploy failed", "der neueste Deploy ist fehlgeschlagen") + (why.isEmpty ? "." : " (" + why + ").")
         }
         // Also a first deploy that failed: no production deploy yet, but a failed attempt.
-        if Row.keyFigure(i) == .failed || i.anyFailure {
+        if MenuBarSummary.isFailed(i) {
             let why = DeployState.text(i.latestState ?? i.lastState ?? "")
             return head + L("the newest deploy failed", "der neueste Deploy ist fehlgeschlagen") + " (" + why + ")."
         }
