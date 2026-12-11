@@ -71,6 +71,7 @@ enum ShortcutCatalog {
                 .init(keys: "⌘F", title: L("Search the sessions", "Sitzungen durchsuchen")),
                 .init(keys: "⌘R", title: L("Read the sessions now", "Sitzungen jetzt lesen")),
                 .init(keys: "⌘J", title: L("Message to the session that has waited longest", "Nachricht an die Sitzung, die am längsten wartet")),
+                .init(keys: "⌘]  /  ⌘[", title: L("Next or previous order", "Nächste oder vorige Sortierung")),
                 .init(keys: "esc", title: L("Clear the search (in the search field)", "Suche leeren (im Suchfeld)")),
             ]),
             ShortcutGroup(name: L("Sheets and questions", "Blätter und Rückfragen"), entries: [

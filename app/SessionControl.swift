@@ -580,6 +580,14 @@ enum SessionControlText {
             return a < b
         }
     }
+    /// The orders as the picker lists them (IDEEN-32 8), and the one `by` steps from `current`, wrapping round;
+    /// an unknown one starts at the first.
+    static let sortOrders = ["folder", "idle", "load", "new", "name", "steps", "old", "memory"]
+    static func nextSort(_ current: String, by step: Int) -> String {
+        guard let i = sortOrders.firstIndex(of: current) else { return sortOrders[0] }
+        let n = sortOrders.count
+        return sortOrders[((i + step) % n + n) % n]
+    }
     /// "Most memory first" (IDEEN-32 4): the stuck ones stay on top, then by `mb` (none last), then by folder.
     static func byMemory(_ live: [ControlSession]) -> [ControlSession] {
         live.sorted {
@@ -1487,7 +1495,13 @@ struct SessionControlView: View {
                         Text(L("Most memory first", "Höchster Speicher zuerst")).tag("memory")
                     }
                     .labelsHidden().fixedSize().controlSize(.small)
-                    .help(L("The order of the sessions; the stuck ones stay on top", "Reihenfolge der Sitzungen; hängende bleiben oben"))
+                    .help(L("The order of the sessions; the stuck ones stay on top; ⌘] and ⌘[ pick the next or previous",
+                            "Reihenfolge der Sitzungen; hängende bleiben oben; ⌘] und ⌘[ wählen die nächste oder vorige"))
+                    // ⌘] and ⌘[ step through the orders (IDEEN-32 8).
+                    .background {
+                        Button("") { sortOrder = SessionControlText.nextSort(sortOrder, by: 1) }.keyboardShortcut("]").hidden()
+                        Button("") { sortOrder = SessionControlText.nextSort(sortOrder, by: -1) }.keyboardShortcut("[").hidden()
+                    }
                 }
                 if !store.live.isEmpty {
                     Toggle(SessionControlText.onlyStuckTitle(store.stuckCount), isOn: Binding(get: { onlyStuck }, set: { onlyStuck = $0; if $0 { onlyWaitingOn = false } }))
