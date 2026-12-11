@@ -9,6 +9,10 @@ srcs=()
 for f in app/*.swift shared/*.swift; do
   case "$f" in app/App.swift|app/SoftwareUpdate.swift) ;; *) srcs+=("$f") ;; esac
 done
+# Two files whose names differ only in case (app/Relief.swift, tests/app/relief.swift) compile to the
+# same object file on a case-insensitive disk: one overwrites the other and the link fails.
+same="$(for f in "${srcs[@]}" tests/app/*.swift; do basename "$f"; done | tr '[:upper:]' '[:lower:]' | sort | uniq -d)"
+[ -z "$same" ] || { echo "file names that clash on a case-insensitive disk: $same" >&2; exit 1; }
 swiftc -swift-version 5 -o "$out/tests" "${srcs[@]}" tests/app/*.swift
 # The app's sources in Swift 5 mode with Swift 6's concurrency checks: data races show up as
 # warnings (counted here, listed with DC_CONCURRENCY=1), nothing fails on them. Not the test file:
