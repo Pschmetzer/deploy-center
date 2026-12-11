@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Disk: "Where is the space?" opens with figures at once: the perf agent refreshes the map once a day in the background, at the lowest priority and not while the Mac is busy (red)
 - Claude Code sessions window: "Status?" asks a session for its status with one click (not while a message still waits unread)
 
 - Install: `deploys doctor` works on a machine without jq (it ended silently with exit 127) and names the install command for this system (brew, apt-get, dnf, pacman, apk, zypper) instead of always `brew install`. `deploys self-update --check` prints the command that updates the copy that runs: install.sh with the same `--prefix`, the Mac app for its own copy, Podman as well as Docker. The Homebrew formula installs the pre-push hook, so `deploys hooks install` works after `brew install`
