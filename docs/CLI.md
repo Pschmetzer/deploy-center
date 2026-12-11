@@ -101,6 +101,7 @@ deploys logs my-project 200 --id <deploy>   # the log of that deploy instead of 
 deploys open my-project [--dashboard] [--print]   # the site, or its page at the platform; --print only writes the address
 deploys ignore my-project               # leave it out of changed / deploy-changed
 deploys snooze my-project 2d            # leave it out of changed / deploy-changed for 30m, 6h, 2d (at most 30 days); back by itself (--undo, --list, --json)
+deploys snooze my-project --until 2026-12-14T07:30   # the same until a fixed local time (a day alone: 00:00)
 deploys list                            # every project on every provider that is on
 ```
 

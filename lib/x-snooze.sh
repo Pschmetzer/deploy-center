@@ -4,12 +4,13 @@
 # {"<name>": <until, epoch seconds>}; a time that is over counts as nothing and is dropped at the next write.
 #
 #   deploys snooze <project> <duration>     duration: 30m, 6h, 2d (at most 30 days)
+#   deploys snooze <project> --until <YYYY-MM-DD[THH:MM]>   until that local time (00:00 without a time)
 #   deploys snooze <project> --undo         counted again now
 #   deploys snooze [--list] [--json]        what is snoozed and until when
 #
 # Nothing is deployed. changed_json (deploys) adds the names from snooze_names to the ignored ones.
 # Sourced by deploys; uses CONFIG_DIR, duration_s, file_lock, file_unlock, atomic_write, is_provider, die, die_usage, json.
-# x-command: snooze | leave a project out of changed for hours or days; it comes back by itself | deploys snooze <project> <30m|6h|2d> | <project> --undo | --list [--json]
+# x-command: snooze | leave a project out of changed for hours or days; it comes back by itself | deploys snooze <project> <30m|6h|2d> | <project> --until <YYYY-MM-DD[THH:MM]> | <project> --undo | --list [--json]
 
 snooze_file() { echo "$CONFIG_DIR/snoozed.json"; }
 snooze_now() { if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi; }
@@ -52,13 +53,25 @@ snooze_write() {
   return "$rc"
 }
 
+# snooze_epoch <YYYY-MM-DD[THH:MM]>: that local time as epoch seconds (00:00 without a time); nothing for no such time.
+snooze_epoch() {
+  local d="${1%%T*}" t="00:00" e
+  case "$1" in *T*) t="${1#*T}" ;; esac
+  [[ "$d" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "$t" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || return 1
+  e="$(date -j -f '%Y-%m-%d %H:%M:%S' "$d $t:00" '+%s' 2>/dev/null || date -d "$d $t:00" '+%s' 2>/dev/null)" || return 1
+  # BSD date rolls 02-30 over into March: the time must read back the same
+  [ "$(date -r "$e" '+%Y-%m-%d %H:%M' 2>/dev/null || date -d "@$e" '+%Y-%m-%d %H:%M' 2>/dev/null)" = "$d $t" ] || return 1
+  echo "$e"
+}
+
 x_snooze_main() {
-  local p="" dur="" undo=0 secs until bare
+  local p="" dur="" undo=0 secs until bare at=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --list) ;;
       --undo) undo=1 ;;
-      -*) die_usage "Unknown option $1. Usage: deploys snooze <project> <30m|6h|2d> | <project> --undo | --list" ;;
+      --until) [ -n "${2:-}" ] || die_usage "--until takes a time: YYYY-MM-DD or YYYY-MM-DDTHH:MM"; at="$2"; shift ;;
+      -*) die_usage "Unknown option $1. Usage: deploys snooze <project> <30m|6h|2d> | <project> --until <YYYY-MM-DD[THH:MM]> | <project> --undo | --list" ;;
       *) if [ -z "$p" ]; then p="$1"; elif [ -z "$dur" ]; then dur="$1"; else die_usage "Usage: deploys snooze <project> <30m|6h|2d>"; fi ;;
     esac
     shift
@@ -69,8 +82,15 @@ x_snooze_main() {
     snooze_write "$p" "" || die "Could not write $(snooze_file)"
     echo "$p is counted again"; return 0
   fi
-  [ -n "$dur" ] || die_usage "Usage: deploys snooze <project> <30m|6h|2d> (how long: 30m, 6h, 2d)"
-  secs="$(duration_s "$dur")" || die_usage "\"$dur\" is no duration. Use 30m, 6h or 2d."
+  if [ -n "$at" ]; then
+    # --until <YYYY-MM-DD[THH:MM]>: a fixed end in local time instead of a length (IDEEN-23-cli-b #7)
+    [ -z "$dur" ] || die_usage "Give a duration or --until, not both"
+    until="$(snooze_epoch "$at")" || die_usage "\"$at\" is no time. Use YYYY-MM-DD (00:00) or YYYY-MM-DDTHH:MM, local time."
+    secs=$(( until - $(snooze_now) ))
+  else
+    [ -n "$dur" ] || die_usage "Usage: deploys snooze <project> <30m|6h|2d> | --until <YYYY-MM-DD[THH:MM]> (how long, or until when)"
+    secs="$(duration_s "$dur")" || die_usage "\"$dur\" is no duration. Use 30m, 6h or 2d."
+  fi
   [ "$secs" -ge 60 ] || die_usage "Snooze for a minute at least (30m, 6h, 2d)."
   [ "$secs" -le 2592000 ] || die_usage "Snooze for 30 days at most; to leave a project out for good: deploys ignore $p"
   # A typo would be snoozed silently: a name never seen in a list read is refused (as with ignore).

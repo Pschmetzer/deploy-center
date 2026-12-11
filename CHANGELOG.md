@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys snooze <project> --until 2026-12-14T07:30` snoozes until a fixed local time instead of for a length
 - `deploys lint` checks the fields of `limits.json`, `oncall.json`, `snoozed.json`, `deploy-at.json` and `owners.json`, not only their JSON
 - `deploys tips` suggests `deploys journal backup` (and `journal restore`) once there is a journal and no copy of it
 - `deploys doctor --text` says how old the newest journal backup is: a `FIX` after 14 days (`DEPLOYS_BACKUP_DAYS`), a note when there is none yet
