@@ -195,6 +195,13 @@ jq '.lastAt -= 720 | .waitingSince -= 720' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
 expect "waiting: waitingS counts from the end of its turn" "$("$D" control list --json | jq -r '.[0].waitingS | . >= 720 and . < 760')" "true"
 hook '{"session_id":"'"$sid"'","hook_event_name":"Notification","notification_type":"idle_prompt","message":"Claude is waiting for your input"}'
 expect "waiting: a reminder later does not restart it" "$("$D" control list --json | jq -r '.[0] | [.state, (.waitingS >= 720)] | map(tostring) | join(" ")')" "waiting true"
+export DEPLOYS_NOTIFY_CMD="cat >> '$tmp/notified'"
+expect "alert: a finished session is not told unless asked for" "$("$D" control alert --json | jq -c .notified)" "[]"
+expect "alert --waiting-min: told once" "$("$D" control alert --waiting-min 10 --json | jq -r '.notified[0]')" "shop: done, waits for you for 12 min"
+expect "alert --waiting-min: the same turn only once" "$(DEPLOYS_CONTROL_WAITING_MIN=10 "$D" control alert --json | jq -c .notified)" "[]"
+expect "alert --waiting-min: not before its minutes" "$(rm -f "$DEPLOYS_CONFIG/control/alerted.json"; "$D" control alert --waiting-min 30 --json | jq -c .notified)" "[]"
+expect "alert --waiting-min: takes minutes" "$("$D" control alert --waiting-min x >/dev/null 2>&1; echo $?)" "2"
+unset DEPLOYS_NOTIFY_CMD
 expect "waiting: the text list says so" "$("$D" control list | grep -c 'waits for you 12 min')" "1"
 expect "--waiting: the one whose turn ended, exit 1" "$("$D" control list --json --waiting | jq length; echo "rc=${PIPESTATUS[0]}")" "$(printf '1\nrc=1')"
 expect "--waiting: with --folder of another folder, none" "$("$D" control list --waiting --folder other; echo "rc=$?")" "$(printf 'No session waits for you in other.\nrc=0')"
