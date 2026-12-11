@@ -23,4 +23,13 @@ import Foundation
     expect("d1 sendAll ok", SessionControlText.sendAllSummary(total: 2, failed: []).contains("2"), true)
     let f = SessionControlText.sendAllSummary(total: 4, failed: [(folder: "shop", reason: "timeout")])
     expect("d1 sendAll partial", f.contains("3") && f.contains("4") && f.contains("shop (timeout)"), true)
+    suite_core_d1_clean()
+}
+
+@MainActor func suite_core_d1_clean() {
+    let a = CleanReport.Item(kind: "worktree", kb: 5, repo: "/x/shop", path: "/x/shop-wt/a b", what: "feat")
+    let b = CleanReport.Item(kind: "build", kb: 5, repo: "/x/shop", path: "/x/shop-wt/a b", what: "node_modules")
+    expect("d1 clean worktrees only", CleanBackup.worktrees([a, b, a]).count, 1)
+    expect("d1 clean env files", CleanBackup.envFiles(in: [".env", ".env.local", ".envrc", "env.txt", ".env.example", "src"]), [".env", ".env.example", ".env.local"])
+    expect("d1 clean folder name", CleanBackup.folderName(a), "shop-a_b")
 }
