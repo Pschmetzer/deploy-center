@@ -108,6 +108,9 @@ prs_resolve() {  # prs_resolve <row json>
   prs_git -C "$cache" fetch -q --no-tags origin "+refs/heads/$base:refs/remotes/origin/$base" "+refs/heads/$head:refs/remotes/origin/$head" </dev/null >/dev/null 2>&1 \
     || { PRS_D="could not fetch $base and $head"; return; }
   if [ "$(git -C "$cache" rev-parse "refs/remotes/origin/$head" 2>/dev/null)" != "$oid" ]; then PRS_R=moved; PRS_D="the branch moved since GitHub was read"; return; fi
+  # A stopped run leaves its folder behind: those older than 6 hours go first (and their worktree entries).
+  find "${TMPDIR:-/tmp}" -mindepth 1 -maxdepth 1 -type d -name 'deploys-prs.*' -mmin +360 -exec rm -rf {} + 2>/dev/null || true
+  git -C "$cache" worktree prune 2>/dev/null || true
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/deploys-prs.XXXXXX")"; wt="$tmp/wt"
   git -C "$cache" worktree add -q --detach "$wt" "refs/remotes/origin/$head" </dev/null >/dev/null 2>&1 || { rm -rf "$tmp"; PRS_D="could not check out $head"; return; }
   local ident=()
