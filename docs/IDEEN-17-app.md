@@ -8,7 +8,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 2. Zeile „hier nicht deploybar“ bricht auf kleinen Fenstern um (zwei Zeilen) statt abgeschnitten zu werden, mit Tooltip zum Grund. Beleg: `Row.reasonLine` hatte `lineLimit(1)`. Status: PR.
 3. Fehlgeschlagene Zeile: den ersten Satz der Fehlerursache auch bei einem Fehler aus einem früheren Lauf zeigen (heute nur im aktuellen Lauf, sonst „Zuletzt deployt … · Error“). Status: offen.
 4. Hängendes INITIALIZING: nach dem Doppelten der üblichen Zeit ein Hinweis „hängt die Bereitstellung?“ mit Link zum Log, auch in der Phase vor dem Build. Beleg: die Warnfarbe in `Row.status` gilt nur für `.running`. Status: offen.
-5. Warteschlange: Zeile „wartet auf <Backend>“ mit Knopf „Backend zuerst zeigen“, der zur Zeile springt. Status: offen.
+5. Warteschlange: Zeile „wartet auf <Backend>“ mit Knopf „Backend zuerst zeigen“, der zur Zeile springt. Regel jetzt in `QueueBlock.backend`, Link in `Row.status`. Status: PR.
 6. Filterleiste: aktive Filter als Chips mit „×“ und einem „Alle Filter löschen“; heute ist ein aktiver Filter in kleinen Fenstern schwer zu erkennen. Status: offen.
 7. Werkzeugleiste: Beschriftungen der Knöpfe in schmalen Fenstern in ein „Mehr“-Menü falten, statt sie abzuschneiden. Status: offen.
 8. Leerer Zustand bei Suche ohne Treffer: gibt es schon („Nichts passt zu …“, „Suche leeren“, Hinweis auf ausgeblendete Treffer; `MainWindow`, leere Liste). Geprüft, nichts zu tun. Status: erledigt (war vorhanden).

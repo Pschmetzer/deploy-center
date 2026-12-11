@@ -1659,18 +1659,12 @@ final class Store: ObservableObject {
         holdAwake()
     }
 
-    /// The Render service of the same repo that a Vercel frontend waits for, while it is queued or building.
+    /// The Render service of the same repo that a Vercel frontend waits for (QueueBlock).
     private func waitsFor(_ job: Job) -> Item? {
-        guard job.item.platform == .vercel, !job.preview, let repo = job.item.repo else { return nil }
-        return (items[.render] ?? []).first { b in
-            guard b.repo == repo else { return false }
-            // A cron job, a worker or a static site is independent: the frontend does not wait for it.
-            if let k = b.kind, !["web_service", "private_service"].contains(k) { return false }
-            if b.state.isActive || queue.contains(where: { Self.key($0.item) == Self.key(b) }) { return true }
-            if case .failed = b.state, queueBatch.contains(b.id) { return true }
-            return false
-        }
+        QueueBlock.backend(for: job.item, preview: job.preview, renders: items[.render] ?? [], queued: Set(queue.map { Self.key($0.item) }), batch: queueBatch)
     }
+    /// The backend a queued row waits for, for its "Show … first" link.
+    func blocker(_ i: Item) -> Item? { queue.first { Self.key($0.item) == Self.key(i) }.flatMap(waitsFor) }
     /// Render services started in the current run of the queue, so an old failure does not hold a frontend.
     private var queueBatch: Set<String> = []
 
