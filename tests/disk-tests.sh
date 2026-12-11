@@ -352,5 +352,28 @@ rm -f "$DEPLOYS_CONFIG/disk/last-free"; cli disk free --yes --auto >/dev/null 2>
 expect "auto-all: old worktree retired by the automatic run" "$([ -d "$O/.claude/worktrees/auto" ] && echo kept || echo gone)" gone
 cli disk auto-all off >/dev/null
 
+# Duplicate big files: same content twice (and a hard link, which counts once), same size but other content, a copy
+# under Library and node_modules (skipped). Nothing is deleted.
+D="$HOME/dupes"; mkdir -p "$D/a" "$D/b" "$HOME/Library/dup" "$D/proj/node_modules"
+dd if=/dev/urandom of="$D/a/video.mov" bs=1024 count=2100 2>/dev/null
+cp "$D/a/video.mov" "$D/b/video copy.mov"; ln "$D/a/video.mov" "$D/a/hardlink.mov"
+cp "$D/a/video.mov" "$HOME/Library/dup/v.mov"; cp "$D/a/video.mov" "$D/proj/node_modules/v.mov"
+# Same size, same first and last MB, another middle: only the full hash tells them apart.
+cp "$D/a/video.mov" "$D/b/other.mov"; printf 'X' | dd of="$D/b/other.mov" bs=1 seek=1075000 conv=notrunc 2>/dev/null
+dd if=/dev/zero of="$D/small1" bs=1024 count=100 2>/dev/null; cp "$D/small1" "$D/small2"
+out="$(json=1 cli disk dupes --min-mb 2 --json)"
+expect "dupes: one group" "$(echo "$out" | jq '.groups | length')" 1
+expect "dupes: the two copies, hard link once, not Library or node_modules" "$(echo "$out" | jq -r '.groups[0].paths | map(sub(".*/dupes/"; "")) | join(",")' | tr ',' '\n' | grep -c 'video')" 2
+expect "dupes: other content left out" "$(echo "$out" | jq '[.groups[].paths[] | select(test("other"))] | length')" 0
+expect "dupes: wasted is one copy" "$(echo "$out" | jq '.wastedKB == .groups[0].kb and .wastedKB >= 2100')" true
+expect "dupes: small files left out" "$(echo "$out" | jq '[.groups[].paths[] | select(test("small"))] | length')" 0
+expect "dupes: text names APFS clones" "$(cli disk dupes --min-mb 2 | grep -c 'APFS clones')" 1
+expect "dupes: second run from the cache" "$(json=1 cli disk dupes --min-mb 2 --json | jq .cached)" true
+rm -f "$D/b/video copy.mov"
+expect "dupes: a copy gone drops the group from the cache" "$(json=1 cli disk dupes --min-mb 2 --json | jq '.groups | length')" 0
+expect "dupes: nothing deleted" "$([ -f "$D/a/video.mov" ] && [ -f "$HOME/Library/dup/v.mov" ] && echo kept)" kept
+expect "dupes: --min-mb 0 refused" "$(cli disk dupes --min-mb 0 >/dev/null 2>&1 && echo ran || echo refused)" refused
+rm -rf "$D" "$HOME/Library/dup"
+
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"

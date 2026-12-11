@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Disk space: `deploys disk dupes` and a "Duplicate files" list under "Where is the space?" find big files (500 MB and more) that are there more than once; each extra copy can go to the Trash after a question
+
 - Main window: each saved search shows how many rows it would show now ("is:failed host:render (3)")
 
 - Claude Code sessions window: a button copies the running Bash command, with secrets masked
