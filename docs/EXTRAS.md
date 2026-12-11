@@ -174,7 +174,9 @@ deploys lint                                                       # window, bud
 A checklist is a reminder: nothing waits for a tick and no deploy command reads it, so it cannot hold a deploy back or let one
 through (use [rules and the deploy window](SAFE-DEPLOY.md) for that). `add` and `remove` change `checklists.json` and are refused
 in observer mode; a point that looks like a secret is refused. `deploys lint` names the file, the rule and the problem
-(`rule 2: "from" must be HH:MM`) and exits 1; `deploys doctor` checks tools and access, `lint` checks your files.
+(`rule 2: "from" must be HH:MM`) and exits 1; `deploys doctor` checks tools and access, `lint` checks your files. The fields
+are checked in window, budget, slo, checklists, limits (`max`, `per`), oncall (dates, names, swaps), snoozed, deploy-at and
+owners; the other files only for valid JSON.
 ## whatsnew: what an update brought
 
 ```bash
