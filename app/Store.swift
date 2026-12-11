@@ -9,7 +9,28 @@ import Network
 @MainActor
 final class Store: ObservableObject {
     @Published var items: [Platform: [Item]] = [.vercel: [], .render: []] {
-        didSet { waitingCache = [:]; for p in Platform.allCases { SelectionMemory.save(p, rows: items[p] ?? []) } }
+        didSet {
+            waitingCache = [:]; allItemsCache = Platform.allCases.flatMap { items[$0] ?? [] }
+            // Rows unloaded (provider off): keep the last ticks now, an empty list is never saved.
+            for p in Platform.allCases where (items[p] ?? []).isEmpty { SelectionMemory.save(p, rows: oldValue[p] ?? []) }
+            scheduleSelectionSave()
+        }
+    }
+    /// `allItems`, rebuilt once per change of `items` instead of on every read.
+    private var allItemsCache: [Item] = []
+    private var selectionSaveTask: Task<Void, Never>?
+    /// Writes the ticks at once (the app is quitting); the pause would never end.
+    func flushSelectionSave() {
+        selectionSaveTask?.cancel(); selectionSaveTask = nil
+        for p in Platform.allCases { SelectionMemory.save(p, rows: items[p] ?? []) }
+    }
+    /// The ticks are written once the rows stop changing, not per row.
+    private func scheduleSelectionSave() {
+        selectionSaveTask?.cancel()
+        selectionSaveTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            if !Task.isCancelled { self?.flushSelectionSave() }
+        }
     }
     /// `waiting(for:)` per set of platforms, until the rows or the hidden marks change: the window
     /// asks for it several times per redraw (tabs, filter, footer, subtitle, badge).
@@ -498,14 +519,17 @@ final class Store: ObservableObject {
         var seen = before
         var current = Set<String>()
         for p in Platform.allCases {
-            for k in (items[p] ?? []).indices {
-                let i = items[p]![k]
+            var rows = items[p] ?? []   // changed locally, written back once
+            var touched = false
+            for k in rows.indices {
+                let i = rows[k]
                 guard case .merged(let sha, _, _)? = autofixState(i), i.deployable, !i.state.isActive, !isHidden(i) else { continue }
                 let key = RowAutofix.preselectKey(i, sha: sha)
                 current.insert(key)
                 if seen.contains(key) { continue }
-                seen.append(key); items[p]![k].selected = true
+                seen.append(key); rows[k].selected = true; touched = true
             }
+            if touched { items[p] = rows }
         }
         let kept = Self.keepPreselected(seen, current: current)
         if kept != before { d.set(kept, forKey: "autofixPreselected") }
@@ -1064,15 +1088,20 @@ final class Store: ObservableObject {
     }
 
     func clearSelection(_ p: Platform) {
-        for i in (items[p] ?? []).indices { items[p]![i].selected = false }
+        guard var rows = items[p], rows.contains(where: \.selected) else { return }
+        for i in rows.indices { rows[i].selected = false }
+        items[p] = rows
     }
 
     /// Ticks what waits (never a hidden project). `only` (row keys, `Store.key`) limits it to what
     /// the window shows, so a search or filter does not tick rows the person cannot see.
     func selectChanged(_ p: Platform, only keys: Set<String>? = nil) {
-        for i in (items[p] ?? []).indices where isWaiting(items[p]![i]) && (keys?.contains(Self.key(items[p]![i])) ?? true) {
-            items[p]![i].selected = true
+        guard var rows = items[p] else { return }
+        var touched = false
+        for i in rows.indices where isWaiting(rows[i]) && (keys?.contains(Self.key(rows[i])) ?? true) {
+            rows[i].selected = true; touched = true
         }
+        if touched { items[p] = rows }
     }
 
     func turnOffAutoDeploy(_ p: Platform) async {
@@ -1341,7 +1370,7 @@ final class Store: ObservableObject {
     @Published var notes: [String: String] = (UserDefaults.standard.dictionary(forKey: "notes") as? [String: String]) ?? [:]
     static func key(_ i: Item) -> String { "\(i.platform.cli)/\(i.id)" }
     /// Every row of every platform, in one list. Use this instead of joining `items` by hand.
-    var allItems: [Item] { Platform.allCases.flatMap { items[$0] ?? [] } }
+    var allItems: [Item] { allItemsCache }
     /// The row with this `Store.key`, if the lists hold it.
     func item(key: String) -> Item? {
         // "<cli>/<id>": only that platform's list is searched, nothing is joined.
