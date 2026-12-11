@@ -119,6 +119,12 @@ prscheck_repo() {  # <dry> <repo> <report json>
   dir="$(prscheck_clone "$repo" "$base")" || { echo "  check $repo: could not clone or fetch"; return 0; }
   base_sha="$(git -C "$dir" rev-parse "refs/remotes/origin/$base")"
   prs_put --arg r "$repo" --argjson now "$(prs_now)" '.running = {repo: $r, pr: null, at: $now, check: true}'
+  # One that does not merge onto the base (a conflict GitHub has not seen yet, or it moved) is left for this pass.
+  while [ "$n" -gt 0 ] && [ "$(prscheck_tree "$dir" "$base" "$(jq -c '.[0:1]' <<<"$rows")" 1)" = 0 ]; do
+    prs_skip "$(jq -c '.[0]' <<<"$rows")" "does not merge onto $base here (conflict, or the branch moved)"
+    rows="$(jq -c '.[1:]' <<<"$rows")"; n=$((n - 1))
+  done
+  [ "$n" -gt 0 ] || { prs_put '.running = null'; return 0; }
   k="$n"
   while [ "$k" -gt 0 ]; do
     got="$(prscheck_tree "$dir" "$base" "$rows" "$k")"
@@ -135,12 +141,25 @@ prscheck_repo() {  # <dry> <repo> <report json>
     # One pull request is left and fails: is it the base that fails?
     prscheck_tree "$dir" "$base" "[]" 0 >/dev/null
     if ! prscheck_exec "$dir" "$cfg"; then
-      prs_skip "$row" "$base itself fails the check ($(prscheck_why "$dir")); no pull request is blamed"
-      echo "  check $repo: $base itself fails the check: $(prscheck_why "$dir")"; return 0
-    fi
+      echo "  check $repo: $base itself fails the check: $(prscheck_why "$dir")"
+      # A red base: the pull request that makes it green again is the one to merge, wherever it is in the queue.
+      i=1
+      while [ "$i" -lt "$n" ]; do
+        row="$(jq -c ".[$i]" <<<"$rows")"
+        if [ "$(prscheck_tree "$dir" "$base" "[$row]" 1)" = 1 ] && prscheck_exec "$dir" "$cfg"; then
+          rows="[$row]"; passed=1; echo "  check $repo: #$(jq -r .pr <<<"$row") makes $base pass again"; break
+        fi
+        i=$((i + 1))
+      done
+      if [ "$passed" -eq 0 ]; then
+        prs_skip "$(jq -c '.[0]' <<<"$rows")" "$base itself fails the check and no waiting pull request fixes it; no pull request is blamed"
+        return 0
+      fi
+    else
     prscheck_tree "$dir" "$base" "$rows" 1 >/dev/null; prscheck_exec "$dir" "$cfg" || true   # its own log, for the reason
     prscheck_status "$repo" "$(jq -r .headOid <<<"$row")" failure "Local check failed: $(prscheck_why "$dir")"
     prs_event check "$row" failed "$(prscheck_why "$dir")"; return 0
+    fi
   fi
   # Merge what passed, in the order it was checked, while the base is still where it was checked.
   i=0

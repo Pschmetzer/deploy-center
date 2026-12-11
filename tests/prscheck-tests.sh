@@ -96,12 +96,31 @@ expect "red base: nothing merged" "$(merged 4)" 0
 expect "red base: no failure status on the pull request" "$(grep -c "^$(oid feat/four) failure" "$tmp/status.log")" 0
 expect "red base: said" "$(grep -c 'check acme/app: main itself fails' <<<"$out")" 1
 
-# The brake holds the run.
-G -C "$seed" rm -q broken.txt; G -C "$seed" commit -qm "main fixed"; G -C "$seed" push -q origin main
-out="$(DEPLOYS_PRS_BRAKE="swap 90%" cli prs run --yes)"
-expect "brake: nothing merged" "$(merged 4)" 0
+# A red base: the pull request that fixes it is merged, even when it is not the first.
+br feat/five five.txt
+G -C "$seed" checkout -q -b feat/fix main; G -C "$seed" rm -q broken.txt; G -C "$seed" commit -qm fix; G -C "$seed" push -q origin feat/fix; G -C "$seed" checkout -q main
+answer 4:feat/four 5:feat/five 6:feat/fix
 out="$(cli prs run --yes)"
-expect "after the brake: merged" "$(merged 4)" 1
+expect "red base: the batch with the fix passes and is merged" "$(merged 4)$(merged 5)$(merged 6)" 111
+G -C "$seed" merge -q feat/fix; G -C "$seed" push -q origin main
+# Alone in the queue behind one that still fails: the fix is found.
+br feat/eight eight.txt
+G -C "$seed" checkout -q -b feat/bad2 main; printf 'y\n' > "$seed/broken.txt"; G -C "$seed" add -A; G -C "$seed" commit -qm bad2; G -C "$seed" push -q origin feat/bad2; G -C "$seed" checkout -q main
+printf 'x\n' > "$seed/broken.txt"; G -C "$seed" add -A; G -C "$seed" commit -qm "main breaks again"; G -C "$seed" push -q origin main
+G -C "$seed" checkout -q -b feat/fix2 main; G -C "$seed" rm -q broken.txt; G -C "$seed" commit -qm fix2; G -C "$seed" push -q origin feat/fix2; G -C "$seed" checkout -q main
+answer 7:feat/bad2 9:feat/fix2
+out="$(cli prs run --yes)"
+expect "red base: the fix behind a broken one is merged" "$(merged 9)" 1
+expect "red base: the broken one is not" "$(merged 7)" 0
+G -C "$seed" merge -q feat/fix2; G -C "$seed" push -q origin main
+br feat/ten ten.txt
+answer 10:feat/ten
+
+# The brake holds the run.
+out="$(DEPLOYS_PRS_BRAKE="swap 90%" cli prs run --yes)"
+expect "brake: nothing merged" "$(merged 10)" 0
+out="$(cli prs run --yes)"
+expect "after the brake: merged" "$(merged 10)" 1
 
 cli prs check acme/app off >/dev/null
 expect "check off" "$(cli prs --json | jq -r '.prs[0].state')" red
