@@ -175,6 +175,14 @@ The same check runs wherever production deploys start: `deploys deploy`, `deploy
 `vercel deploy`, `render deploy` and the app's buttons. The app shows the end of the message;
 the whole message is in its log (Settings → Help → Open the error log).
 
+### Approvals that expire
+
+`"approvalsValidHours": 24` (at the top or per project) makes an approval count for 24 hours after it was given:
+the review's time, or when its person added the label. An older one is named in the refusal ("Expired (approvals
+count for 24 h): dev-two (review on PR #12, 30 h ago). Ask again.") and does not count. `overrides.json` on your Mac
+can shorten the hours, never lengthen them. The team journal keeps when each approval was given, how long they
+counted, and which had expired. An approval without a time (an older GitHub answer) still counts.
+
 ### `--force`
 
 ```bash

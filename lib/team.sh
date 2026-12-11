@@ -144,17 +144,17 @@ def named($n): [cf[] | select(((.config.projects // {})[$n] != null) or ((.confi
 def fileof($n):
   (userrepo($n) // (named($n)[0] | if . then ((.config.projects // {})[$n].repo // .repo) else null end) // ($extra[$n].repo // null)) as $r
   | ([cf[] | select(.repo == $r)][0]) // named($n)[0] // null;
-def keep: with_entries(select(.key as $k | ["repo","branch","health","checks","window","approvals","ignored","platform","freeze"] | index($k)));
+def keep: with_entries(select(.key as $k | ["repo","branch","health","checks","window","approvals","ignored","platform","freeze","approvalsValidHours"] | index($k)));
 def layers($n): fileof($n) as $f | [
   ($extra[$n] // null | if . then {from:"platform", v:(keep | with_entries(select(.value != null)))} else empty end),
-  (if $f then {from:($f | src), v:($f.config | {window, approvals, health, freeze} | with_entries(select(.value != null)))} else empty end),
+  (if $f then {from:($f | src), v:($f.config | {window, approvals, approvalsValidHours, health, freeze} | with_entries(select(.value != null)))} else empty end),
   (if $f then {from:($f | src), v:(
       (if (($f.config.ignored // []) | index($n)) then {ignored:true} else {} end)
       + (if ($f.config.projects // {})[$n] then {repo:$f.repo} + ($f.config.projects[$n] | keep) else {} end))} else empty end),
   ($repos[$n] | if . != null and .repo then {from:"vercel-repos.json", v:({repo:"\(.org)/\(.repo)"} + (if .ref then {branch:.ref} else {} end))} else empty end),
   (if ($ign | index($n)) then {from:"ignored.json", v:{ignored:true}} else empty end),
   (if $win != null then {from:"window.json", v:{window:$win}} else empty end),
-  ($ov | {window, approvals, health, freeze} | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
+  ($ov | {window, approvals, approvalsValidHours, health, freeze} | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
   (($ov.projects // {})[$n] // null | if . then {from:"overrides.json", v:keep} else empty end)];
 def userfile: . as $f | ["vercel-repos.json","ignored.json","window.json","overrides.json"] | index($f);
 def resolve($n):
@@ -164,6 +164,10 @@ def resolve($n):
       if $e.key == "freeze" then
         .freeze = {value:((.freeze.value // []) + [($e.value | if type == "array" then .[] else . end) | select(type == "object") | . + {source:$l.from}]),
                    from:(if .freeze then "\(.freeze.from), \($l.from)" else $l.from end)}
+      elif $e.key == "approvalsValidHours" and ($l.from | userfile) and .approvalsValidHours != null then
+        # This Mac can only shorten how long an approval counts, never lengthen it.
+        (if ((.approvalsValidHours.value | type) != "number") or (($e.value | type) == "number" and $e.value < .approvalsValidHours.value)
+         then .approvalsValidHours = {value:$e.value, from:$l.from} else . end)
       elif $e.key == "approvals" and ($l.from | userfile) then
         # This Mac can only tighten it: a lower number here does not count (--force is for that).
         (if (($e.value // 0) > .approvals.value) then .approvals = {value:$e.value, from:$l.from} else . end)
@@ -314,7 +318,7 @@ team_approvals() {
       '[.[][]? | select(.user.login and ((.user.login | ascii_downcase) != ($me | ascii_downcase)) and (.state != "COMMENTED"))]
        | group_by(.user.login) | map(max_by(.submitted_at // "")) | map(select(.state == "APPROVED"))
        | map(select($head == "" or .commit_id == null or .commit_id == $head))
-       | $have + map({user:.user.login, via:"review on PR #\($n)", url:(.html_url // null)})' 2>/dev/null || echo "$have")"
+       | $have + map({user:.user.login, via:"review on PR #\($n)", url:(.html_url // null), at:(.submitted_at // null)})' 2>/dev/null || echo "$have")"
   done
   # Labels: on those PRs, and on open issues that name the commit.
   # An issue names the commit by at least 12 characters (7 collide too easily).
@@ -322,15 +326,16 @@ team_approvals() {
   issues="$(gh api --paginate "repos/$repo/issues?state=open&per_page=100" 2>/dev/null | jq -s -c --arg s "$short" \
     '[add // [] | .[] | select(((.title // "") + " " + (.body // "")) | contains($s)) | {number, url:.html_url, labels:[.labels[]?.name]}]' 2>/dev/null)" || issues='[]'
   [ -n "$issues" ] || issues='[]'
-  local item num lbl who by
+  local item num lbl who by at
   while IFS=$'\t' read -r num item lbl; do
     [ -n "$lbl" ] || continue
     who="${lbl#deploy-approved-by:}"
     [ "$(printf '%s' "$who" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "$me" | tr '[:upper:]' '[:lower:]')" ] || continue
     by="$(gh api --paginate "repos/$repo/issues/$num/events" 2>/dev/null \
-      | jq -s -r --arg l "$lbl" '[.[][]? | select(.event == "labeled" and .label.name == $l)] | last | .actor.login // empty' 2>/dev/null)"
+      | jq -s -r --arg l "$lbl" '[.[][]? | select(.event == "labeled" and .label.name == $l)] | last | "\(.actor.login // "")\t\(.created_at // "")"' 2>/dev/null)"
+    at="${by#*$'\t'}"; by="${by%%$'\t'*}"
     [ "$(printf '%s' "$by" | tr '[:upper:]' '[:lower:]')" = "$(printf '%s' "$who" | tr '[:upper:]' '[:lower:]')" ] || continue
-    have="$(jq -c --arg u "$who" --arg via "label on #$num" --arg url "$item" '. + [{user:$u, via:$via, url:$url}]' <<< "$have")"
+    have="$(jq -c --arg u "$who" --arg via "label on #$num" --arg url "$item" --arg at "$at" '. + [{user:$u, via:$via, url:$url, at:(if $at == "" then null else $at end)}]' <<< "$have")"
   done < <(jq -s -r 'add | unique_by(.number) | .[] | . as $i | .labels[] | select(startswith("deploy-approved-by:")) | "\($i.number)\t\($i.url)\t\(.)"' <(echo "$prs") <(echo "$issues"))
   # Only people who may push count, reviews and labels alike.
   local kept='[]' u
@@ -345,6 +350,13 @@ team_approvals() {
 # what was approved is what goes live), or nothing when no approval is needed; stops with what
 # is missing otherwise. DEPLOYS_FORCE_REASON skips a missing approval and is journaled.
 # team_gate <platform> <project> <owner/repo> <branch> [<sha>]
+# Now, in epoch seconds; DEPLOYS_NOW ("tue 10:00 2026-11-10") counts only with DEPLOYS_TESTING=1, as in now_parts.
+team_now() {
+  if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then
+    jq -rn --arg n "$DEPLOYS_NOW" '$n | split(" ") | "\(.[2])T\(.[1]):00Z" | fromdateiso8601'
+  else date +%s; fi
+}
+
 team_gate() {
   local plat="$1" p="$2" repo="$3" ref="$4" sha="${5:-}" eff need me a n
   eff="$(team_effective "$p=$repo@$ref@$plat")" || die "Could not work out the team config for $p, so its approvals are unknown (see above)"
@@ -383,16 +395,25 @@ team_gate() {
   if [ -n "$gherr" ] && [ -z "${DEPLOYS_FORCE_REASON:-}" ]; then
     die "$p needs $need approval(s) ($from), but GitHub could not be read to check them ($gherr). Nothing was started. Try again, or deliberately: --force \"reason\""
   fi
+  # approvalsValidHours: an approval older than that no longer counts (an approval without a time counts, as before).
+  local valid; valid="$(jq -r --arg p "$p" '.projects[$p].approvalsValidHours.value // empty' <<< "$eff")"
+  if [ -n "$valid" ]; then
+    case "$valid" in *[!0-9]*|0) die "\"approvalsValidHours\" for $p is \"$valid\" ($(jq -r --arg p "$p" '.projects[$p].approvalsValidHours.from' <<< "$eff")): it must be a whole number of hours (1 or more). Fix the file; until then $p is not deployed." ;; esac
+    a="$(jq -c --argjson now "$(team_now)" --argjson h "$valid" '
+      def age: if (.at | type) == "string" then $now - (.at | sub("\\.[0-9]+"; "") | try fromdateiso8601 catch $now) else 0 end;
+      .validHours = $h | .expired = [.have[] | select(age > $h * 3600) | . + {ageHours:(age / 3600 | floor)}]
+      | .have = [.have[] | select(age <= $h * 3600)]' <<< "$a")"
+  fi
   n="$(jq '.have | length' <<< "$a")"
   if [ "$n" -ge "$need" ]; then
     team_journal "$(jq -c --arg p "$p" --arg pl "$plat" --arg sha "$sha" --arg me "$me" --argjson need "$need" \
-      '{kind:"approved", project:$p, platform:$pl, sha:$sha, by:$me, need:$need, approvals:.have}' <<< "$a")"
+      '{kind:"approved", project:$p, platform:$pl, sha:$sha, by:$me, need:$need, approvals:.have} + (if .validHours then {validHours, expired} else {} end)' <<< "$a")"
     echo "$p: approved by $(jq -r '[.have[] | "\(.user) (\(.via))"] | join(", ")' <<< "$a")" >&2
     echo "$sha"; return 0
   fi
   if [ -n "${DEPLOYS_FORCE_REASON:-}" ]; then
     team_journal "$(jq -c --arg p "$p" --arg pl "$plat" --arg sha "$sha" --arg me "$me" --argjson need "$need" --arg why "$DEPLOYS_FORCE_REASON" \
-      '{kind:"forced", project:$p, platform:$pl, sha:$sha, by:$me, need:$need, approvals:.have, reason:$why}' <<< "$a")"
+      '{kind:"forced", project:$p, platform:$pl, sha:$sha, by:$me, need:$need, approvals:.have, reason:$why} + (if .validHours then {validHours, expired} else {} end)' <<< "$a")"
     echo "$p: $n of $need approval(s); deploying anyway (--force: $DEPLOYS_FORCE_REASON). Written to $TEAM_JOURNAL" >&2
     echo "$sha"; return 0
   fi
@@ -400,6 +421,7 @@ team_gate() {
   {
     echo "Approvals for $p at ${sha:0:7} ($from):"
     if [ "$n" -gt 0 ]; then echo "  Found $n: $(jq -r '[.have[] | "\(.user) (\(.via))"] | join(", ")' <<< "$a")"; else echo "  Found none. Your own reviews and labels do not count."; fi
+    jq -r 'if ((.expired // []) | length) > 0 then "  Expired (approvals count for \(.validHours) h): " + ([.expired[] | "\(.user) (\(.via), \(.ageHours) h ago)"] | join(", ")) + ". Ask again." else empty end' <<< "$a"
     echo "  Any of these counts:"
     jq -r '.prs[] | "    - an approving review on PR #\(.number) (\(.url))"' <<< "$a"
     echo "    - the label deploy-approved-by:<their login> on $(jq -r 'if (.prs | length) > 0 then "that PR, or " else "" end' <<< "$a")an open issue in $repo that names ${sha:0:7}, added by that person"
