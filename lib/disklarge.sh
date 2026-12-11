@@ -31,8 +31,10 @@ disk_large_used() {
 }
 
 # "<bytes>\t<mtime>\t<atime>\t<path>" for every file of at least <min bytes>, without what may not be touched.
+# Fails when the time limit stopped the search: a part of the home folder is no list of its biggest files.
 disk_large_find() {  # disk_large_find <min bytes>
-  local min="$1" t="${DEPLOYS_DISK_LARGE_TIMEOUT:-1800}" f s L="$HOME/Library"
+  local min="$1" t="${DEPLOYS_DISK_LARGE_TIMEOUT:-1800}" f s L="$HOME/Library" found rc
+  found="$(mktemp "${TMPDIR:-/tmp}/deploys-large.XXXXXX")" || return 1
   perl -e 'alarm shift; exec @ARGV' "$t" nice -n 19 find "$HOME" -xdev \
       \( -path "$HOME/.Trash" -o -name .git -o -name node_modules -o -name '*.app' \
          -o -name '*.photoslibrary' -o -name '*.musiclibrary' -o -name '*.fcpbundle' -o -name '*.tvlibrary' \
@@ -42,20 +44,28 @@ disk_large_find() {  # disk_large_find <min bytes>
          -o -path "$L/Group Containers/*docker*" -o -path "$L/Group Containers/*orbstack*" \
          -o -path "$HOME/.orbstack" -o -path "$HOME/OrbStack" -o -path "$HOME/.docker" -o -path "$HOME/.colima" \
          -o -path "$HOME/.lima" -o -path "${DISK_DIR:-$HOME/.config/deploys/disk}" \) -prune -o \
-      -type f -size +"$(( min / 1024 - 1 ))"k -print 2>/dev/null |
-    while IFS= read -r f; do
-      case "${f##*/}" in Docker.raw|*.orbstack) continue ;; esac
-      s="$(disk_large_stat "$f")" || continue
-      [ "${s%%	*}" -ge "$min" ] 2>/dev/null || continue
-      printf '%s\t%s\n' "$s" "$f"
-    done
+      -type f -size +"$(( min / 1024 - 1 ))"k -print > "$found" 2>/dev/null
+  rc=$?  # 1: folders it may not read (normal); 128 and more: stopped by the time limit
+  if [ "$rc" -ge 128 ]; then
+    rm -f "$found"; echo "The search for large files was stopped after ${t} seconds (DEPLOYS_DISK_LARGE_TIMEOUT)." >&2; return 1
+  fi
+  while IFS= read -r f; do
+    case "${f##*/}" in Docker.raw|*.orbstack) continue ;; esac
+    s="$(disk_large_stat "$f")" || continue
+    [ "${s%%	*}" -ge "$min" ] 2>/dev/null || continue
+    printf '%s\t%s\n' "$s" "$f"
+  done < "$found"
+  rm -f "$found"
 }
 
 disk_large_measure() {  # disk_large_measure <min MB> <limit>
-  local mb="$1" n="$2" b m a f kb rows
-  rows="$(disk_large_find $(( mb * 1048576 )) | sort -t "$(printf '\t')" -k1,1nr | head -n "$(( n * 2 ))" |
+  local mb="$1" n="$2" b m a f kb rows cand
+  cand="$(disk_large_find $(( mb * 1048576 )))" || return 1
+  # Every candidate is measured before the limit: a big sparse file holds less than it says.
+  rows="$(printf '%s\n' "$cand" | sort -t "$(printf '\t')" -k1,1nr |
     while IFS=$'\t' read -r b m a f; do
       # Allocated, not apparent size: a sparse file takes what it holds.
+      [ -n "$f" ] || continue
       kb="$(du -k -- "$f" 2>/dev/null | cut -f1)"; [ -n "$kb" ] || continue
       [ "$kb" -ge $(( mb * 1024 )) ] || continue
       printf '%s\t%s\t%s\t%s\t%s\n' "$kb" "$m" "$a" "$(disk_large_used "$f")" "$f"
@@ -89,10 +99,14 @@ disk_large() {  # disk_large <min MB> <limit> <refresh 0|1>
   mkdir -p "$DISK_DIR"
   [ -f "$f" ] && age=$(( $(disk_now) - $(jq -r '.time // 0' "$f" 2>/dev/null || echo 0) ))
   if [ "$3" = 1 ] || [ "$age" -ge 86400 ] || ! jq -e --argjson m "$mb" --argjson n "$n" '.minMB <= $m and .limit >= $n' "$f" >/dev/null 2>&1; then
-    disk_large_measure "$mb" "$n" > "$f.$$" && mv -f "$f.$$" "$f"; rm -f "$f.$$"
-    cached=false; age=0
+    if disk_large_measure "$mb" "$n" > "$f.$$" && mv -f "$f.$$" "$f"; then cached=false; age=0
+    else
+      rm -f "$f.$$"
+      [ -f "$f" ] || die "The search for large files failed; nothing to show yet."
+      echo "The search for large files failed; this is the previous result." >&2
+    fi
   fi
-  local alive; alive="$(jq -r '.files[].path' "$f" 2>/dev/null | while IFS= read -r p; do [ -e "$p" ] && printf '%s\n' "$p"; done)"
+  local alive; alive="$(jq -r '.files[].path' "$f" 2>/dev/null | while IFS= read -r p; do if [ -e "$p" ]; then printf '%s\n' "$p"; fi; done)"
   jq -c --arg alive "$alive" --argjson m "$mb" --argjson n "$n" --argjson c "$cached" --argjson a "$age" '
     ($alive | split("\n") | map(select(length > 0)) | map({key:., value:true}) | from_entries) as $ok |
     .files |= (map(select($ok[.path] and .kb >= $m * 1024)) | .[:$n]) | .minMB = $m | .limit = $n |
@@ -103,8 +117,8 @@ disk_large_main() {
   local mb=200 n=100 rf=0
   while [ $# -gt 0 ]; do
     case "$1" in
-      --min-mb) [[ "${2:-}" =~ ^[0-9]+$ ]] && [ "$2" -ge 1 ] || die "--min-mb needs a number of MB (1 or more)"; mb="$2"; shift 2 ;;
-      --limit) [[ "${2:-}" =~ ^[0-9]+$ ]] && [ "$2" -ge 1 ] && [ "$2" -le 1000 ] || die "--limit needs a number from 1 to 1000"; n="$2"; shift 2 ;;
+      --min-mb) [[ "${2:-}" =~ ^[0-9]+$ ]] && [ $(( 10#$2 )) -ge 1 ] || die "--min-mb needs a number of MB (1 or more)"; mb=$(( 10#$2 )); shift 2 ;;
+      --limit) [[ "${2:-}" =~ ^[0-9]+$ ]] && [ $(( 10#$2 )) -ge 1 ] && [ $(( 10#$2 )) -le 1000 ] || die "--limit needs a number from 1 to 1000"; n=$(( 10#$2 )); shift 2 ;;
       --refresh) rf=1; shift ;;
       --json) shift ;;
       *) die "Usage: deploys disk large [--min-mb 200] [--limit 100] [--refresh] [--json]" ;;
@@ -148,16 +162,17 @@ disk_apps_bundles() {
 }
 
 # Outside the bundle, safe to drop: the app's cache and old updater downloads (Squirrel's ShipIt, electron-updater).
-disk_apps_extras() {  # disk_apps_extras <bundle id> <name>
+disk_apps_extras() {  # disk_apps_extras <bundle id> <name>: one path per line
   local c="$HOME/Library/Caches" lc p
   [ -n "$1" ] || return 0
+  case "$1" in */*|.*) return 0 ;; esac  # a bundle id that names no single folder in Caches
   lc="$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]' | tr ' ' '-')"
   for p in "$c/$1" "$c/$1.ShipIt" "$c/$lc-updater"; do [ -d "$p" ] && [ ! -L "$p" ] && printf '%s\n' "$p"; done
   return 0
 }
 
 disk_apps_measure() {
-  local root a pl id name ver kb used ex exkb rows
+  local root a pl id name ver kb used ex exj p rows
   rows="$(disk_apps_bundles | while IFS=$'\t' read -r root a; do
       pl="$a/Contents/Info.plist"; id=""; name=""; ver=""
       if [ -f "$pl" ]; then id="$(disk_plist_get "$pl" CFBundleIdentifier)"; ver="$(disk_plist_get "$pl" CFBundleShortVersionString)"; fi
@@ -165,38 +180,47 @@ disk_apps_measure() {
       kb="$(nice -n 19 du -sk -- "$a" 2>/dev/null | cut -f1)"
       used="$(disk_large_used "$a")"
       ex="$(disk_apps_extras "$id" "$name")"
-      exkb=0; [ -z "$ex" ] || exkb="$(printf '%s\n' "$ex" | tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}')"
-      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$a" "$root" "$name" "$id" "$ver" "${kb:-0}" "$used" "$exkb" "$(printf '%s' "$ex" | tr '\n' '|')"
+      # The extras as a JSON array of {path, kb}: a path may hold any character a separator could.
+      exj='[]'; [ -z "$ex" ] || exj="$(printf '%s\n' "$ex" | while IFS= read -r p; do printf '%s\t%s\n' "$(du -sk -- "$p" 2>/dev/null | cut -f1)" "$p"; done |
+        jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {kb:(.[0] | tonumber? // 0), path:(.[1:] | join("\t"))})')"
+      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$a" "$root" "$name" "$id" "$ver" "${kb:-0}" "$used" "$exj"
     done)"
   printf '%s\n' "$rows" | jq -Rsc --argjson time "$(disk_now)" --argjson days "$DISK_LARGE_UNUSED_DAYS" --arg home "$HOME" '
     def utc: if . == "" then null else (strptime("%Y-%m-%d %H:%M:%S") | mktime) end;
     split("\n") | map(select(length > 0) | split("\t") |
       {path:.[0], name:.[2], bundleId:.[3], version:.[4], kb:(.[5] | tonumber? // 0), lastUsed:(.[6] | utc),
        folder:(if .[1] == ($home + "/Applications") then "user" else "system" end),
-       extrasKB:(.[7] | tonumber? // 0), extras:(.[8] // "" | split("|") | map(select(length > 0)))}) |
-    (map(select(.bundleId != "")) | group_by(.bundleId) | map(select(length > 1) | {key:.[0].bundleId, value:map(.path)}) | from_entries) as $twice |
-    map(. + {unused:(.lastUsed != null and ($time - .lastUsed) >= $days * 86400),
-             duplicate:($twice[.bundleId] != null),
-             duplicates:(($twice[.bundleId] // []) - [.path])}) |
-    sort_by(-.kb) |
-    {time:$time, unusedDays:$days, totalKB:(map(.kb) | add // 0),
-     extrasKB:(map(select(.extrasKB > 0)) | group_by(.bundleId) | map(.[0].extrasKB) | add // 0),
-     unusedKB:(map(select(.unused) | .kb) | add // 0), apps:.}'
+       extras:(.[7] | fromjson? // [])} | . + {extrasKB:(.extras | map(.kb) | add // 0)}) |
+    map(. + {unused:(.lastUsed != null and ($time - .lastUsed) >= $days * 86400)}) |
+    sort_by(-.kb) | {time:$time, unusedDays:$days, apps:.}'
 }
+
+# From the apps still there: installed twice (the same bundle id more than once, with the other copies) and the
+# totals; the caches two copies share count once.
+DISK_APPS_TOTALS='
+  (.apps | map(select(.bundleId != "")) | group_by(.bundleId) | map(select(length > 1) | {key:.[0].bundleId, value:map(.path)}) | from_entries) as $twice |
+  .apps |= map(. + {duplicate:($twice[.bundleId] != null), duplicates:(($twice[.bundleId] // []) - [.path])}) |
+  .totalKB = (.apps | map(.kb) | add // 0) |
+  .extrasKB = ([.apps[].extras[]] | unique_by(.path) | map(.kb) | add // 0) |
+  .unusedKB = (.apps | map(select(.unused) | .kb) | add // 0)'
+
 
 disk_apps() {  # disk_apps <refresh 0|1>: cached for a day; apps that are gone since drop out
   local f="$DISK_DIR/apps.json" age=999999 cached=true
   mkdir -p "$DISK_DIR"
   [ -f "$f" ] && age=$(( $(disk_now) - $(jq -r '.time // 0' "$f" 2>/dev/null || echo 0) ))
   if [ "$1" = 1 ] || [ "$age" -ge 86400 ] || ! jq -e '.apps' "$f" >/dev/null 2>&1; then
-    disk_apps_measure > "$f.$$" && mv -f "$f.$$" "$f"; rm -f "$f.$$"
-    cached=false; age=0
+    if disk_apps_measure > "$f.$$" && mv -f "$f.$$" "$f"; then cached=false; age=0
+    else
+      rm -f "$f.$$"
+      [ -f "$f" ] || die "Measuring the apps failed; nothing to show yet."
+      echo "Measuring the apps failed; this is the previous result." >&2
+    fi
   fi
-  local alive; alive="$(jq -r '.apps[].path' "$f" 2>/dev/null | while IFS= read -r p; do [ -d "$p" ] && printf '%s\n' "$p"; done)"
+  local alive; alive="$(jq -r '.apps[].path' "$f" 2>/dev/null | while IFS= read -r p; do if [ -d "$p" ]; then printf '%s\n' "$p"; fi; done)"
   jq -c --arg alive "$alive" --argjson c "$cached" --argjson a "$age" '
     ($alive | split("\n") | map(select(length > 0)) | map({key:., value:true}) | from_entries) as $ok |
-    .apps |= map(select($ok[.path])) | .totalKB = (.apps | map(.kb) | add // 0) |
-    .unusedKB = (.apps | map(select(.unused) | .kb) | add // 0) | . + {cached:$c, ageSec:$a}' "$f"
+    .apps |= map(select($ok[.path])) | '"$DISK_APPS_TOTALS"' | . + {cached:$c, ageSec:$a}' "$f"
 }
 
 disk_apps_main() {

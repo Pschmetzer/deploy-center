@@ -666,6 +666,13 @@ expect "large: a file gone since drops out" "$(DEPLOYS_DISK_NOW=$((N + 100)) cli
 expect "large: a lower minimum searches again" "$(DEPLOYS_DISK_NOW=$((N + 100)) cli disk large --min-mb 2 --json | jq -c '{cached, small:([.files[].name] | index("small.zip"))}')" '{"cached":false,"small":null}'
 expect "large: text report" "$(DEPLOYS_DISK_NOW=$((N + 100)) cli disk large --min-mb 3 | head -n 1)" "The 6 biggest files of 3 MB and more: 29 MB together."
 expect "large: nothing was deleted" "$(for f in Downloads/installer-sample.dmg Downloads/small.zip proj/node_modules/pkg/huge.bin .Trash/thrown.mov Movies/holiday/clip-one.MOV; do [ -f "$HOME/$f" ] && echo y; done | grep -c y)" 5
+expect "large: a leading zero is a decimal number" "$(DEPLOYS_DISK_NOW=$((N + 100)) cli disk large --min-mb 08 --limit 09 --json | jq -c '{minMB, limit}')" '{"minMB":8,"limit":9}'
+# The search stopped by its time limit: the previous list stays, with its real age, and the stop is said.
+printf '#!/bin/bash\nexit 142\n' > "$tmp/bin/find"; chmod +x "$tmp/bin/find"
+cut_out="$(DEPLOYS_DISK_NOW=$((N + 200)) cli disk large --min-mb 3 --refresh --json 2>"$tmp/large.err")"
+expect "large: a stopped search keeps the previous list" "$(echo "$cut_out" | jq -c '{cached, ageSec, n:(.files | length)}')" '{"cached":true,"ageSec":100,"n":6}'
+expect "large: a stopped search says so" "$(grep -c 'stopped after' "$tmp/large.err")" 1
+rm -f "$tmp/bin/find"
 expect "large: bad --limit refused" "$(cli disk large --limit 0 >/dev/null 2>&1 && echo ran || echo refused)" refused
 
 plist() { mkdir -p "$1/Contents/MacOS"; printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n\t<key>CFBundleIdentifier</key>\n\t<string>%s</string>\n\t<key>CFBundleShortVersionString</key>\n\t<string>%s</string>\n</dict>\n</plist>\n' "$2" "$3" > "$1/Contents/Info.plist"; big "$1/Contents/MacOS/bin" "$4"; }
@@ -688,12 +695,24 @@ expect "apps: the other copy is named" "$(echo "$ap" | jq -r --arg h "$HOME" '.a
 expect "apps: unused for 90 days" "$(echo "$ap" | jq -c '[.apps[] | select(.unused) | .name]')" '["Unused Viewer"]'
 expect "apps: last used from Spotlight" "$(echo "$ap" | jq --argjson N "$N" '[.apps[] | select(.name == "Fresh Editor") | .lastUsed] | unique | length == 1 and .[0] == ($N - 86400)')" true
 expect "apps: extras outside the bundle (cache, ShipIt, updater)" \
-  "$(echo "$ap" | jq -r '.apps[] | select(.folder == "system" and .name == "Fresh Editor" or .name == "Unused Viewer") | "\(.name):\(.extras | map(split("/") | last) | join("+"))"' | sort | tr '\n' ' ')" \
+  "$(echo "$ap" | jq -r '.apps[] | select(.folder == "system" and .name == "Fresh Editor" or .name == "Unused Viewer") | "\(.name):\(.extras | map(.path | split("/") | last) | join("+"))"' | sort | tr '\n' ' ')" \
   "Fresh Editor:com.example.fresheditor+com.example.fresheditor.ShipIt Unused Viewer:unused-viewer-updater "
 expect "apps: extras counted once for an app installed twice" "$(echo "$ap" | jq '.extrasKB >= 224 and .extrasKB < 300')" true
 expect "apps: no app bundle changed" "$(find "$DEPLOYS_DISK_APPS" "$HOME/Applications" | sort | md5sum)" "$before"
 expect "apps: cached" "$(DEPLOYS_DISK_NOW=$((N + 60)) cli disk apps --json | jq -c '{cached, ageSec}')" '{"cached":true,"ageSec":60}'
 expect "apps: text report flags" "$(DEPLOYS_DISK_NOW=$((N + 60)) cli disk apps | grep -c 'installed twice\|\[unused\]')" 3
+expect "apps: extras with their own size" "$(echo "$ap" | jq '[.apps[] | select(.name == "Unused Viewer") | .extras[0].kb >= 32 and .extrasKB == .extras[0].kb][0]')" true
+# A bundle id that would lead out of ~/Library/Caches names no extras.
+plist "$DEPLOYS_DISK_APPS/Odd.app" "../Application Support" 1 8
+mkdir -p "$HOME/Library/Application Support"
+expect "apps: a bundle id with a slash has no extras" \
+  "$(DEPLOYS_DISK_NOW="$N" cli disk apps --refresh --json | jq -c '[.apps[] | select(.name == "Odd") | .extras][0]')" '[]'
+rm -rf "$DEPLOYS_DISK_APPS/Odd.app"
+# One copy gone since the scan: the other is no longer installed twice.
+mv "$HOME/Applications/Fresh Editor.app" "$tmp/moved-away.app"
+expect "apps: a copy gone since, the other no longer twice" \
+  "$(DEPLOYS_DISK_NOW="$((N + 30))" cli disk apps --json | jq -c '[.apps[] | select(.name == "Fresh Editor") | {duplicate, n:(.duplicates | length)}]')" '[{"duplicate":false,"n":0}]'
+mv "$tmp/moved-away.app" "$HOME/Applications/Fresh Editor.app"
 expect "apps: bad flag refused" "$(cli disk apps --nope >/dev/null 2>&1 && echo ran || echo refused)" refused
 rm -f "$DEPLOYS_CONFIG/disk/large.json" "$DEPLOYS_CONFIG/disk/apps.json"
 DEPLOYS_DISK_NOW="$N" cli disk large-scan >/dev/null 2>&1

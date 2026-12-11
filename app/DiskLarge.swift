@@ -21,7 +21,8 @@ struct DiskApps: Decodable {
     struct App: Decodable, Identifiable {
         let path: String; let name: String; let bundleId: String; let version: String; let kb: Int
         let lastUsed: Int?; let folder: String
-        var extrasKB: Int; var extras: [String]
+        struct Extra: Decodable { let path: String; let kb: Int }
+        var extrasKB: Int; var extras: [Extra]
         let unused: Bool; var duplicate: Bool; var duplicates: [String]
         var id: String { path }
         var lastUsedDate: Date? { lastUsed.map { Date(timeIntervalSince1970: TimeInterval($0)) } }
@@ -90,62 +91,82 @@ final class DiskLargeModel: ObservableObject {
     @Published var error: String?
     @Published var done: String?
 
+    /// Everything moved to the Trash in this run of the app: a search that started before a move and ends after it
+    /// must not bring the row back.
+    private var trashed: Set<String> = []
+    private func isTrashed(_ p: String) -> Bool { trashed.contains { p == $0 || p.hasPrefix($0 + "/") } }
+
     func loadFiles(refresh: Bool) async {
         guard !loadingFiles else { return }
         loadingFiles = true; error = nil; defer { loadingFiles = false }
-        do { large = try JSONDecoder().decode(DiskLarge.self, from: try await Tool.run(["disk", "large", "--json"] + (refresh ? ["--refresh"] : []), timeout: 3600)) }
-        catch { self.error = error.localizedDescription }
+        do {
+            var l = try JSONDecoder().decode(DiskLarge.self, from: try await Tool.run(["disk", "large", "--json"] + (refresh ? ["--refresh"] : []), timeout: 3600))
+            l.files.removeAll { isTrashed($0.path) }
+            large = l
+        } catch { self.error = error.localizedDescription }
     }
 
     func loadApps(refresh: Bool) async {
         guard !loadingApps else { return }
         loadingApps = true; error = nil; defer { loadingApps = false }
-        do { apps = try JSONDecoder().decode(DiskApps.self, from: try await Tool.run(["disk", "apps", "--json"] + (refresh ? ["--refresh"] : []), timeout: 1800)) }
-        catch { self.error = error.localizedDescription }
+        do {
+            apps = try JSONDecoder().decode(DiskApps.self, from: try await Tool.run(["disk", "apps", "--json"] + (refresh ? ["--refresh"] : []), timeout: 1800))
+            reconcile()
+        } catch { self.error = error.localizedDescription }
     }
 
-    /// Moves to the Trash, never deletes: until the Trash is emptied it can be put back.
-    private func recycle(_ paths: [String]) async -> Bool {
+    /// Moves to the Trash, never deletes: until the Trash is emptied it can be put back. Returns the paths that moved,
+    /// also when others failed (then `error` says so).
+    private func recycle(_ paths: [String]) async -> Set<String> {
         error = nil; done = nil
-        do {
-            try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
-                NSWorkspace.shared.recycle(paths.map { URL(fileURLWithPath: $0) }) { _, err in
-                    if let err { c.resume(throwing: err) } else { c.resume() }
-                }
+        let (moved, err): (Set<String>, Error?) = await withCheckedContinuation { c in
+            NSWorkspace.shared.recycle(paths.map { URL(fileURLWithPath: $0) }) { urls, err in
+                c.resume(returning: (Set(urls.keys.map { $0.path }), err))
             }
-        } catch {
-            self.error = L("Could not move it to the Trash: ", "Ließ sich nicht in den Papierkorb legen: ") + error.localizedDescription
-            return false
         }
-        DiskModel.shared.poll()
-        return true
+        if let err {
+            self.error = L("Could not move it to the Trash: ", "Ließ sich nicht in den Papierkorb legen: ") + err.localizedDescription
+        }
+        trashed.formUnion(moved)
+        if !moved.isEmpty {
+            reconcile()
+            DiskModel.shared.poll()
+        }
+        return moved
+    }
+
+    /// Takes what is in the Trash off both lists: files, files inside moved folders, apps and their extras; an app
+    /// whose other copy is gone is no longer installed twice.
+    private func reconcile() {
+        large?.files.removeAll { isTrashed($0.path) }
+        guard var d = apps else { return }
+        d.apps.removeAll { isTrashed($0.path) }
+        let left = Set(d.apps.map(\.path))
+        d.apps = d.apps.map { app in
+            var x = app
+            x.extras.removeAll { isTrashed($0.path) }
+            x.extrasKB = x.extras.reduce(0) { $0 + $1.kb }
+            x.duplicates.removeAll { !left.contains($0) }
+            x.duplicate = !x.duplicates.isEmpty
+            return x
+        }
+        apps = d
     }
 
     func trash(_ f: DiskLarge.File) async {
-        guard await recycle([f.path]) else { return }
-        large?.files.removeAll { $0.path == f.path }
+        guard await recycle([f.path]).contains(f.path) else { return }
         done = L("Moved to the Trash: ", "In den Papierkorb gelegt: ") + f.name
     }
 
     /// The whole app bundle goes to the Trash as it is (nothing inside it is changed).
     func trash(_ a: DiskApps.App) async {
-        guard await recycle([a.path]) else { return }
-        apps?.apps.removeAll { $0.path == a.path }
-        // The copy left behind is no longer installed twice.
-        if var d = apps {
-            d.apps = d.apps.map { app in var x = app; x.duplicates.removeAll { p in p == a.path }; x.duplicate = !x.duplicates.isEmpty; return x }
-            apps = d
-        }
+        guard await recycle([a.path]).contains(a.path) else { return }
         done = L("Moved to the Trash: ", "In den Papierkorb gelegt: ") + a.name
     }
 
     /// Only what lies outside the bundle: its cache and old updater downloads.
     func trashExtras(_ a: DiskApps.App) async {
-        guard await recycle(a.extras) else { return }
-        if var d = apps {
-            d.apps = d.apps.map { app in var x = app; if x.bundleId == a.bundleId { x.extras = []; x.extrasKB = 0 }; return x }
-            apps = d
-        }
+        guard !(await recycle(a.extras.map(\.path))).isEmpty, error == nil else { return }
         done = L("Caches of \(a.name) moved to the Trash", "Caches von \(a.name) in den Papierkorb gelegt")
     }
 }
@@ -259,7 +280,7 @@ struct DiskLargeSection: View {
         } message: { a in
             Text(L("\(DiskLargeText.size(a.extrasKB)) of \(a.name) outside the app: its cache and old update downloads. The app itself is not touched and builds its cache again.",
                    "\(DiskLargeText.size(a.extrasKB)) von \(a.name) außerhalb der App: ihr Cache und alte Update-Downloads. Die App selbst bleibt unberührt und legt den Cache neu an.")
-                 + "\n\n" + a.extras.map(DiskMapText.short).joined(separator: "\n"))
+                 + "\n\n" + a.extras.map { DiskMapText.short($0.path) }.joined(separator: "\n"))
         }
     }
 
