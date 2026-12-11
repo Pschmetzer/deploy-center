@@ -105,6 +105,17 @@ enum SessionControlText {
                   "Beim nächsten Schritt hört die Sitzung mit der Arbeit auf und berichtet, was sie getan hat. Nichts wird gewaltsam beendet.\nGerade: \(doing)"))
     }
 
+    /// The question before every stuck session is asked to stop (IDEEN-26 3), naming each. Nil for fewer than two
+    /// (one has its own button).
+    static func stopAllQuestion(_ live: [ControlSession]) -> (title: String, info: String)? {
+        let stuck = live.filter { $0.live && $0.stuck }
+        guard stuck.count >= 2 else { return nil }
+        let names = stuck.map { "• " + Demo.mask($0.folder) }.joined(separator: "\n")
+        return (L("Ask \(stuck.count) stuck sessions to stop?", "\(stuck.count) hängende Sitzungen stoppen lassen?"),
+                L("At its next step each stops its work and reports what it has done. Nothing is ended by force.\n\(names)",
+                  "Beim nächsten Schritt hört jede mit der Arbeit auf und berichtet, was sie getan hat. Nichts wird gewaltsam beendet.\n\(names)"))
+    }
+
     /// Each running call: "5 min · 3 processes · npm test" (IDEEN-18 2).
     static func callLines(_ s: ControlSession) -> [String] {
         s.calls.map { c in
@@ -138,6 +149,15 @@ enum SessionControlText {
     }
     /// Send is on for a text that is not empty and not too long.
     static func canSend(_ text: String) -> Bool { (1...maxMessage).contains(messageLength(text)) }
+
+    /// A question about the running command (IDEEN-26 5): "What is `npm test` doing, and how long will it take?",
+    /// the command masked and cut at 80 characters. Nil while no command runs.
+    static func commandQuestion(_ s: ControlSession) -> String? {
+        guard let b = s.bash, !b.command.isEmpty else { return nil }
+        let c = LogTools.maskSecrets(b.command.replacingOccurrences(of: "\n", with: " ")).replacingOccurrences(of: "`", with: "'")
+        let cut = c.count > 80 ? String(c.prefix(80)) + "…" : c
+        return L("What is `\(cut)` doing, and how long will it take?", "Was macht `\(cut)` gerade, und wie lange dauert es noch?")
+    }
 
     /// "Use the last message" in the message sheet (IDEEN-23 8): the last text sent to this session, unless the field
     /// already holds it. Only fills the field; it is sent with Send.
@@ -279,6 +299,13 @@ enum SessionControlText {
                    "Test-Mitteilung gesendet. Erscheint keine, erlaube Deploy Center in Systemeinstellungen › Mitteilungen.")
                : L("No test notification: quiet hours, a Focus filter or the app's notification setting hold it back.",
                    "Keine Test-Mitteilung: Ruhezeiten, ein Fokus-Filter oder die Mitteilungs-Einstellung der App halten sie zurück.")
+    }
+
+    /// "2 muted" under the list (IDEEN-26 4), counting only live sessions; nil for none.
+    static func mutedNote(_ muted: Set<String>, live: [ControlSession]) -> String? {
+        let n = live.filter { muted.contains($0.session) }.count
+        guard n > 0 else { return nil }
+        return n == 1 ? L("1 session muted", "1 Sitzung stumm geschaltet") : L("\(n) sessions muted", "\(n) Sitzungen stumm geschaltet")
     }
 
     /// The question before all own names go (IDEEN-25 6).
@@ -502,6 +529,14 @@ enum SessionControlText {
     }
 
     /// "3 working · 1 waiting · 1 stuck" for the title (IDEEN-19 1); a stuck session counts only as stuck.
+    /// "2 messages not read yet" at the top (IDEEN-26 6): live sessions that have not picked up a message; nil for none.
+    static func unreadNote(_ live: [ControlSession]) -> String? {
+        let n = live.filter { $0.live && $0.pending }.count
+        guard n > 0 else { return nil }
+        return n == 1 ? L("1 session has not read its message yet", "1 Sitzung hat ihre Nachricht noch nicht gelesen")
+                      : L("\(n) sessions have not read their message yet", "\(n) Sitzungen haben ihre Nachricht noch nicht gelesen")
+    }
+
     static func counts(_ live: [ControlSession]) -> String {
         let stuck = live.filter(\.stuck).count
         let working = live.filter { !$0.stuck && $0.state == "working" }.count
@@ -601,6 +636,26 @@ enum SessionControlText {
         return t + (n == 1 ? L(" · 1 step", " · 1 Schritt") : L(" · \(n) steps", " · \(n) Schritte"))
     }
 
+    /// The last hook event in words (IDEEN-26 1), for the tooltip on the state; nil for none, the name itself for an
+    /// event this list does not know.
+    static func eventText(_ e: String?) -> String? {
+        guard let e, !e.isEmpty else { return nil }
+        let words: String
+        switch e {
+        case "SessionStart": words = L("started", "hat begonnen")
+        case "UserPromptSubmit": words = L("got a prompt", "hat eine Eingabe bekommen")
+        case "PreToolUse": words = L("is about to use a tool", "setzt gleich ein Werkzeug ein")
+        case "PostToolUse": words = L("used a tool", "hat ein Werkzeug benutzt")
+        case "Notification": words = L("asked for attention", "hat um Aufmerksamkeit gebeten")
+        case "Stop": words = L("finished its step", "hat ihren Schritt beendet")
+        case "SubagentStop": words = L("a helper agent finished", "ein Hilfsagent ist fertig")
+        case "PreCompact": words = L("is compacting its context", "verdichtet ihren Kontext")
+        case "SessionEnd": words = L("ended", "hat geendet")
+        default: words = e
+        }
+        return L("Last: \(words)", "Zuletzt: \(words)")
+    }
+
     /// "new" for the first five minutes after the start (IDEEN-25 3); a start a little in the future (clocks) counts too.
     static func isNew(_ s: ControlSession, now: Date) -> Bool {
         guard s.live, let start = s.startedAt, start > 0 else { return false }
@@ -692,6 +747,11 @@ final class SessionControlStore: ObservableObject {
         Notify.remind(L("Claude Code sessions: test", "Claude-Code-Sitzungen: Test"),
                       L("This is how a session that hangs or waits is announced.", "So wird eine Sitzung gemeldet, die hängt oder wartet."),
                       id: "control-test") { [weak self] ok in self?.message = SessionControlText.testResult(ok) }
+    }
+    /// Turns the notifications of every muted session back on (IDEEN-26 4).
+    func unmuteAll() {
+        muted = []
+        UserDefaults.standard.set([String](), forKey: "sessionControlMuted")
     }
     /// Removes every own name (IDEEN-25 6), after a question that says how many. Only on this Mac; the sessions
     /// are not touched.
@@ -824,6 +884,25 @@ final class SessionControlStore: ObservableObject {
                     "Nachricht an \(targets.count) Sitzungen gesendet; jede liest sie beim nächsten Schritt.")
     }
 
+    /// Asks every stuck session to stop and report (IDEEN-26 3), after one question that names them all.
+    func stopAll() async {
+        guard let q = SessionControlText.stopAllQuestion(live) else { return }
+        let targets = live.filter(\.stuck)
+        let a = NSAlert()
+        a.messageText = q.title; a.informativeText = q.info
+        a.addButton(withTitle: L("Keep working", "Weiterarbeiten lassen"))
+        a.addButton(withTitle: L("Ask all to stop", "Alle stoppen lassen")).hasDestructiveAction = true
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertSecondButtonReturn else { return }
+        var asked = 0
+        for s in targets {
+            if await act(["control", "send", s.session, "--stop"], done: "") { asked += 1 }
+        }
+        if asked > 0 {
+            message = L("\(asked) of \(targets.count) sessions were asked to stop and report.", "\(asked) von \(targets.count) Sitzungen sollen anhalten und berichten.")
+        }
+    }
+
     /// Asks first: the session stops what it is doing at its next step (IDEEN-18 3).
     func stop(_ s: ControlSession) async {
         let q = SessionControlText.stopQuestion(s)
@@ -936,6 +1015,10 @@ struct SessionControlView: View {
             HStack {
                 Text(L("Claude Code sessions", "Claude-Code-Sitzungen")).font(.title2.bold())
                 if !store.live.isEmpty { Text(SessionControlText.counts(store.live)).foregroundStyle(.secondary) }
+                if let u = SessionControlText.unreadNote(store.live) {
+                    Label(u, systemImage: "envelope.badge").font(.caption).foregroundStyle(.blue)
+                        .help(L("A session reads a message at its next step", "Eine Sitzung liest eine Nachricht bei ihrem nächsten Schritt"))
+                }
                 Spacer()
                 if let at = store.loadedAt {
                     TimelineView(.periodic(from: .now, by: 5)) { ctx in
@@ -954,6 +1037,12 @@ struct SessionControlView: View {
                     .help(L("How long a Bash call may run before the session counts as stuck", "Wie lange ein Bash-Aufruf laufen darf, bevor die Sitzung als hängend gilt"))
                     .accessibilityLabel(L("Stuck limits", "Grenzen fürs Hängen"))
                     .popover(isPresented: $showLimits) { limitsPopover }
+                if SessionControlText.stopAllQuestion(store.live) != nil {
+                    Button(L("Ask all stuck to stop …", "Alle hängenden stoppen lassen …")) { Task { await store.stopAll() } }
+                        .controlSize(.small)
+                        .help(L("Asks every stuck session to stop and report; asks first and names them. Nothing is ended by force.",
+                                "Bittet jede hängende Sitzung, anzuhalten und zu berichten; fragt vorher und nennt sie. Nichts wird gewaltsam beendet."))
+                }
                 if let next = SessionControlText.longestWaiting(store.live) {
                     Button(L("Next waiting", "Nächste wartende")) { text = drafts[next.session] ?? ""; composing = next }
                         .controlSize(.small).keyboardShortcut("j")
@@ -1069,6 +1158,13 @@ struct SessionControlView: View {
                             Text(L("No session hangs.", "Keine Sitzung hängt.")).foregroundStyle(.secondary)
                         }
                     }
+                }
+            }
+            if store.failed == nil, let m = SessionControlText.mutedNote(store.muted, live: store.live) {
+                HStack {
+                    Label(m, systemImage: "bell.slash").font(.caption).foregroundStyle(.secondary)
+                    Button(L("Turn all back on", "Alle wieder einschalten")) { store.unmuteAll() }
+                        .controlSize(.small).buttonStyle(.link)
                 }
             }
             if store.labels.count >= 2 && !Demo.on {
@@ -1192,6 +1288,12 @@ struct SessionControlView: View {
                 .fixedSize()
                 ownTemplates
                 .help(L("Puts a ready text into the field; it is sent only with Send", "Setzt einen fertigen Text ins Feld; gesendet wird erst mit Senden"))
+                if let q = SessionControlText.commandQuestion(s), q != text {
+                    Button(L("Ask about the command", "Nach dem Befehl fragen")) { text = q }
+                        .controlSize(.small)
+                        .help(L("Puts a question about the running command into the field (secrets masked); it is sent only with Send",
+                                "Setzt eine Frage zum laufenden Befehl ins Feld (Geheimnisse maskiert); gesendet wird erst mit Senden"))
+                }
                 if let again = SessionControlText.againText(last: store.lastSent[s.session]?.text, current: text) {
                     Button(L("Use the last message", "Letzte Nachricht übernehmen")) { text = again }
                         .controlSize(.small)
@@ -1294,6 +1396,7 @@ struct SessionControlView: View {
                     Text(l).font(.headline.weight(.regular)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Text(SessionControlText.state(s)).font(.caption).foregroundStyle(.secondary)
+                    .help(SessionControlText.eventText(s.lastEvent) ?? "")
                 if let o = SessionControlText.origin(s) {
                     Text(o).font(.caption2).padding(.horizontal, 4).padding(.vertical, 1)
                         .background(Capsule().fill(Color.secondary.opacity(0.15)))
