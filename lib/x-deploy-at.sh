@@ -66,8 +66,9 @@ deployat_list() {
   local l; l="$(deployat_load)"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$l"; return 0; fi
   if [ "$(jq length <<<"$l")" = 0 ]; then echo "No deploy is planned."; return 0; fi
-  jq -r '.[] | "\(.at)\t\(.platform):\(.name)\t\(.sha // "")\t\(.grace)"' <<<"$l" | while IFS=$'\t' read -r at n s g; do
-    printf '  %s  %-28s %s (starts until %s min after)\n' "$(deployat_fmt "$at")" "$n" "${s:+at ${s:0:7}}${s:-any commit}" "$((g / 60))"
+  # "-" for no commit: read with a tab IFS, two tabs in a row would be one and shift the grace into the commit.
+  jq -r '.[] | "\(.at)\t\(.platform):\(.name)\t\(.sha // "-")\t\(.grace)"' <<<"$l" | while IFS=$'\t' read -r at n s g; do
+    printf '  %s  %-28s %s (starts until %s min after)\n' "$(deployat_fmt "$at")" "$n" "$(if [ "$s" = - ]; then echo "any commit"; else echo "at ${s:0:7}"; fi)" "$((g / 60))"
   done
 }
 
@@ -107,14 +108,25 @@ deployat_plan() {
   else job_on "$DEPLOY_AT_LABEL" 300 DeployCenter-deploy-at deploy-at tick; fi
 }
 
-deployat_tick() {
-  local now due e n pl sha grace at row head rc=0
-  now="$(deployat_now)"
-  due="$(deployat_load | jq -c --argjson now "$now" '[.[] | select(.at <= $now)]')"
-  if [ "$(jq length <<<"$due")" != 0 ]; then
-    # Off the list before anything starts: a plan runs once, also when this run is cut off.
-    deployat_edit '[.[] | select(.at > $now)]' --argjson now "$now" || die "Could not write $(deployat_file)"
+# deployat_take_due <now>: prints the due plans and takes them off the list in one step under the lock, so two ticks
+# at once (launchd and a hand-run tick) never both get the same plan.
+deployat_take_due() {
+  local f l="" all rc=0; f="$(deployat_file)"
+  file_lock "$f" && l=1
+  all="$(deployat_load)"
+  if jq -e --argjson now "$1" 'any(.[]; .at <= $now)' <<<"$all" >/dev/null; then
+    jq -c --argjson now "$1" '[.[] | select(.at > $now)]' <<<"$all" | atomic_write "$f" || rc=1
   fi
+  [ -z "$l" ] || file_unlock "$f"
+  [ "$rc" = 0 ] || return 1
+  jq -c --argjson now "$1" '[.[] | select(.at <= $now)]' <<<"$all"
+}
+
+deployat_tick() {
+  local now due e n pl sha grace at row head pin rc=0
+  now="$(deployat_now)"
+  # Off the list before anything starts: a plan runs once, also when this run is cut off.
+  due="$(deployat_take_due "$now")" || die "Could not write $(deployat_file)"
   while IFS= read -r e; do
     [ -n "$e" ] || continue
     n="$(jq -r .name <<<"$e")"; pl="$(jq -r .platform <<<"$e")"; sha="$(jq -r '.sha // empty' <<<"$e")"
@@ -134,7 +146,9 @@ deployat_tick() {
       fi
     fi
     echo "Deploying $pl:$n (planned for $(deployat_fmt "$at"))"
-    "$SELF" deploy "$pl:$n" || { rc=1; journal_add "$pl" "$n" failed "deploy-at: the start was refused or failed" 2>/dev/null || true; }
+    # The agreed commit, not whatever is pushed between the check above and the start (where the host can pin one).
+    pin=""; if [ -n "$sha" ] && meta_flag "$pl" sha 2>/dev/null; then pin=1; fi
+    "$SELF" deploy "$pl:$n" ${pin:+--sha "$sha"} || { rc=1; journal_add "$pl" "$n" failed "deploy-at: the start was refused or failed" 2>/dev/null || true; }
   done < <(jq -c '.[]' <<<"$due")
   if [ "$(deployat_load | jq length)" = 0 ]; then job_off "$DEPLOY_AT_LABEL" >/dev/null 2>&1 || true; fi
   return "$rc"
