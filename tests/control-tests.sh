@@ -146,6 +146,9 @@ hook '{"session_id":"'"$sid"'","hook_event_name":"PreToolUse","tool_name":"Bash"
 dry="$("$D" control abort abcd1234 --min-age 0 --json)"
 expect "abort without --yes only shows" "$(jq -r '.wouldEnd | length' <<<"$dry")" "1"
 pgrep -f "sleep 600" >/dev/null && ok "hung call still runs" || fail "hung call still runs" "ended without --yes"
+# --pid: only the calls a confirmation listed; another one (here a pid that is no call of it) is left running.
+expect "abort --pid of another call ends nothing" "$("$D" control abort abcd1234 --min-age 0 --pid 1 --yes --json | jq -r '.ended | length')" "0"
+pgrep -f "sleep 600" >/dev/null && ok "abort --pid: the unlisted call still runs" || fail "abort --pid: the unlisted call still runs" "ended"
 "$D" control abort abcd1234 --min-age 0 --yes --note "nimm --run" >/dev/null
 sleep 0.5
 pgrep -f "sleep 600" >/dev/null && fail "abort --yes ends the call" "still running" || ok "abort --yes ends the call"

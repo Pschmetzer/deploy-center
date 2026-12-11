@@ -20,7 +20,7 @@
 #                                                   handover; read only
 #   deploys control send <session> <text…> [--stop] a message to one session, handed over at its next step; --stop asks
 #                                                   it to stop and report instead of going on
-#   deploys control abort <session> [--yes] [--min-age S] [--note text]
+#   deploys control abort <session> [--yes] [--min-age S] [--pid N ...] [--note text]
 #                                                   end the Bash calls of that session that run longer than S seconds
 #                                                   (default 60: a hung test, a watcher, a prompt nobody answers) and tell
 #                                                   the session why; without --yes it only shows what would end
@@ -287,7 +287,7 @@ control_end_tree() {
 }
 
 x_control_main() {
-  local sub="${1:-list}" min="" yes=0 minage=60 note="" stop=0 days=1 id="" row="" calls="" text="" n=""
+  local sub="${1:-list}" min="" yes=0 minage=60 note="" stop=0 days=1 id="" row="" calls="" text="" n="" only=""
   [ "$#" -eq 0 ] || shift
   case "$sub" in
     list|ls)
@@ -396,11 +396,14 @@ x_control_main() {
           --yes|-y) yes=1 ;;
           --min-age) minage="${2:-}"; shift ;;
           --note) note="${2:-}"; shift ;;
-          *) die_usage "Usage: deploys control abort <session> [--yes] [--min-age S] [--note text]" ;;
+          # only these calls (the ones a confirmation listed): a call that started meanwhile is left alone
+          --pid) case "${2:-}" in ''|*[!0-9]*) die_usage "--pid takes a process id." ;; esac; only="$only $2"; shift ;;
+          *) die_usage "Usage: deploys control abort <session> [--yes] [--min-age S] [--pid N ...] [--note text]" ;;
         esac; shift
       done
       case "$minage" in ''|*[!0-9]*) die_usage "--min-age takes seconds." ;; esac
-      calls="$(control_rows | jq -c --arg s "$id" --argjson m "$minage" '[.[] | select(.session == $s) | .calls[] | select(.ageS >= $m)]')"
+      calls="$(control_rows | jq -c --arg s "$id" --argjson m "$minage" --arg only "$only" '($only | split(" ") | map(select(. != ""))) as $o
+        | [.[] | select(.session == $s) | .calls[] | select(.ageS >= $m) | select(($o | length) == 0 or ((.pid | tostring) as $p | $o | index($p)))]')"
       n="$(jq length <<<"$calls")"
       if [ "$n" = 0 ]; then
         if [ "${json:-0}" = 1 ]; then jq -cn --arg s "$id" '{session: $s, ended: [], note: "no Bash call runs that long"}'

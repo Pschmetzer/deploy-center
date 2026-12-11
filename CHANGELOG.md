@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: "End calls" ends only the calls its question listed (`deploys control abort --pid`); a command the session started while the question was open keeps running
 - `deploys prs check auto` only lists what it would set up; `--yes` sets the checks and adds the rule on GitHub (before, it changed every active repo, your organisations' included, at once). `deploys prs check <owner/name> off` also removes that rule, so pull requests can merge again
 - Claude Code sessions window: the reminder for a session that has waited 15 minutes now comes; Claude Code's own idle reminder after a minute had hidden every wait
 - Free Disk Space: turning "clean up automatically" (auto-all) off also turns off the automatic run it had turned on; one turned on by hand (`deploys disk schedule on`) stays

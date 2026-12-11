@@ -875,8 +875,15 @@ enum SessionControlText {
         return (stuck.filter { !seen.contains(stuckKey($0)) }, Set(stuck.map(stuckKey)))
     }
 
+    /// The calls "End calls" ends: those running 60 s or more (as `control abort` without --min-age), listed in its
+    /// question and then named with --pid, so a call that starts while the question is open is never ended.
+    static func abortCalls(_ s: ControlSession) -> [ControlCall] { s.calls.filter { $0.ageS >= 60 } }
+    static func abortArgs(_ s: ControlSession) -> [String] {
+        ["control", "abort", s.session] + abortCalls(s).flatMap { ["--pid", String($0.pid)] } + ["--yes"]
+    }
+
     static func abortList(_ s: ControlSession) -> String {
-        s.calls.map { "• " + span($0.ageS) + ": " + LogTools.maskSecrets(String($0.command.replacingOccurrences(of: "\n", with: " ").prefix(100))) }.joined(separator: "\n")
+        abortCalls(s).map { "• " + span($0.ageS) + ": " + LogTools.maskSecrets(String($0.command.replacingOccurrences(of: "\n", with: " ").prefix(100))) }.joined(separator: "\n")
     }
 }
 
@@ -1153,7 +1160,7 @@ final class SessionControlStore: ObservableObject {
 
     /// Ends the Bash calls running over 60 s: only after a click and a confirmation listing them.
     func abort(_ s: ControlSession) async {
-        guard !s.calls.isEmpty else { return }
+        guard !SessionControlText.abortCalls(s).isEmpty else { return }
         let a = NSAlert()
         a.messageText = L("End the running test of “\(Demo.mask(s.folder))”?", "Laufenden Test von „\(Demo.mask(s.folder))“ abbrechen?")
         a.informativeText = L("These Bash calls are ended (those running over 60 s) and the session is told why:\n\(SessionControlText.abortList(s))",
@@ -1162,7 +1169,7 @@ final class SessionControlStore: ObservableObject {
         a.addButton(withTitle: L("End calls", "Aufrufe beenden")).hasDestructiveAction = true
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertSecondButtonReturn else { return }
-        await act(["control", "abort", s.session, "--yes"], done: L("Calls of \(Demo.mask(s.folder)) ended.", "Aufrufe von \(Demo.mask(s.folder)) beendet."))
+        await act(SessionControlText.abortArgs(s), done: L("Calls of \(Demo.mask(s.folder)) ended.", "Aufrufe von \(Demo.mask(s.folder)) beendet."))
     }
 
     @discardableResult
