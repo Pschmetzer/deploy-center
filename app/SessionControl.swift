@@ -580,6 +580,13 @@ enum SessionControlText {
             return a < b
         }
     }
+    /// "Most memory first" (IDEEN-32 4): the stuck ones stay on top, then by `mb` (none last), then by folder.
+    static func byMemory(_ live: [ControlSession]) -> [ControlSession] {
+        live.sorted {
+            let a = ($0.stuck ? 0 : 1, -($0.mb ?? -1)), b = ($1.stuck ? 0 : 1, -($1.mb ?? -1))
+            return a != b ? a < b : ($0.folder.lowercased(), $0.session) < ($1.folder.lowercased(), $1.session)
+        }
+    }
     /// "Longest running first" (IDEEN-30 3), the opposite of "Newest first": the stuck ones stay on top, then by
     /// `startedAt` ascending (none last), then by folder.
     static func byAge(_ live: [ControlSession]) -> [ControlSession] {
@@ -596,7 +603,7 @@ enum SessionControlText {
             return a != b ? a < b : ($0.folder.lowercased(), $0.session) < ($1.folder.lowercased(), $1.session)
         }
     }
-    /// The list in the order the picker names: "idle", "load", "new", "name" (with `labels`), "steps", "old", or the usual one.
+    /// The list in the order the picker names: "idle", "load", "new", "name" (with `labels`), "steps", "old", "memory", or the usual one.
     static func ordered(_ live: [ControlSession], by order: String, labels: [String: String] = [:], demo: Bool = false) -> [ControlSession] {
         switch order {
         case "name": return byName(live, labels: labels, demo: demo)
@@ -605,6 +612,7 @@ enum SessionControlText {
         case "new": return byStart(live)
         case "steps": return bySteps(live)
         case "old": return byAge(live)
+        case "memory": return byMemory(live)
         default: return live
         }
     }
@@ -1443,6 +1451,7 @@ struct SessionControlView: View {
                         Text(L("By name", "Nach Name")).tag("name")
                         Text(L("Most steps first", "Nach Schritten")).tag("steps")
                         Text(L("Longest running first", "Am längsten laufend")).tag("old")
+                        Text(L("Most memory first", "Meister Speicher zuerst")).tag("memory")
                     }
                     .labelsHidden().fixedSize().controlSize(.small)
                     .help(L("The order of the sessions; the stuck ones stay on top", "Reihenfolge der Sitzungen; hängende bleiben oben"))

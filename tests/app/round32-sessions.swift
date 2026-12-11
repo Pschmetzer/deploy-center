@@ -25,3 +25,10 @@ import Foundation
     expect("32-3 empty", SessionControlText.rememberSearch("  ", history: "a"), "a")
     expect("32-3 secret", SessionControlText.rememberSearch("ghp_abcdefghijklmnopqrstuvwxyz0123", history: "a"), "a")
 }
+
+@MainActor func suite_round32_memory() {
+    // 4: most memory first, stuck on top, none last.
+    let small = controlSession20("s", extra: #","mb":500,"cpu":300"#), big = controlSession20("b", extra: #","mb":4000,"cpu":10"#)
+    let none = controlSession20("n"), stuck = controlSession("x", state: "working", stuck: true)
+    expect("32-4 order", SessionControlText.ordered([small, none, stuck, big], by: "memory").map(\.session), ["x", "b", "s", "n"])
+}

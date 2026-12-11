@@ -81,6 +81,7 @@ MainActor.assumeIsolated {
     suite_round32_numbers()
     suite_round32_bash()
     suite_round32_searches()
+    suite_round32_memory()
     suite_round27_wait()
     suite_round27_name()
     suite_round27_endedresume()
