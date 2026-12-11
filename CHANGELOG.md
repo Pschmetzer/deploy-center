@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys tips` gives one hint per call on something this Mac has never used (a deploy window, rules, a budget, groups, a rollback ...), read from the settings files and the journal; each hint comes once before any comes again. `--all` lists them, `--json` for scripts
+
 - When a list could not be loaded, its last state stays on screen in grey, the banner says how old it is ("as of 12 min ago (09:02)") and has a "Reload" button
 - `deploys zones` shows the closed times of the deploy window for the next days in several time zones side by side (`--zones Europe/Berlin,America/New_York`, or the team's zones in `zones.json`), so "Friday from 15:00" reads right everywhere; summer time and half-hour zones included, `--json` for scripts
 
