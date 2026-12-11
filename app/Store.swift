@@ -700,7 +700,7 @@ final class Store: ObservableObject {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 5_000_000_000)   // the network needs a moment
-                await self?.autoRefresh(); self?.remindIfDue(); self?.summaryIfDue()
+                await self?.autoRefresh(); self?.remindIfDue(); self?.summaryIfDue(); Notify.catchUpDigest()
             }
         }
         // Screens off: nobody looks, so no refresh; on wake one, if it is due.
@@ -1347,7 +1347,7 @@ final class Store: ObservableObject {
         let spoken = UserDefaults.standard
         // Quiet hours hold the voice back like they hold the notifications.
         let hushed = Notify.quiet(hour: Calendar.current.component(.hour, from: Date()), from: spoken.integer(forKey: "quietFrom"), to: spoken.integer(forKey: "quietTo"))
-        if spoken.bool(forKey: Speech.resultsKey), !NSWorkspace.shared.isVoiceOverEnabled, !hushed { Speech.say(title) }
+        if spoken.bool(forKey: Speech.resultsKey), !NSWorkspace.shared.isVoiceOverEnabled, !hushed { Speech.say(title, priority: ok ? .low : .high) }
         log(Message(date: Date(), text: title + (body.isEmpty ? "" : " – " + body), ok: ok, project: row ?? key))
     }
     /// Newest first; `messages`' didSet keeps 30 and writes them to disk.

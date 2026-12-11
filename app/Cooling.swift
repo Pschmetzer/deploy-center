@@ -142,6 +142,7 @@ struct CoolingCard: View {
                     Text(CoolingCompare.summary(b)).font(.caption.monospacedDigit()).foregroundStyle(b.enough ? .primary : .secondary)
                 }
             }
+            CoolingChartRow()
             Text(L("Without → with pad, medians at similar load. Set the switch whenever you put the Mac on or off the pad; the first 10 minutes after switching are left out. A rough comparison: room temperature, charging and the lid change it too.",
                    "Ohne → mit Pad, Mediane bei ähnlicher Last. Stell den Schalter um, wann immer du den Mac aufs Pad stellst oder runternimmst; die ersten 10 Minuten danach zählen nicht. Ein grober Vergleich: Raumtemperatur, Laden und Deckel ändern ihn auch."))
                 .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
