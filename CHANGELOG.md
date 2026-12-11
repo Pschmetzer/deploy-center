@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Mac app, core and extras (audit round): PR watch keeps an ordered memory, never runs twice at once, groups three or more notices and asks (owner check and the list of PRs) before "resolve and merge" or the two automatic switches; lists decode tolerantly and say how many rows were dropped; a list that failed is asked again after ~25 s; offline rounds are skipped; follow-ups of deploys back off and name the reason; the site watch survives a restart; keys are cleaned and masked, keychain errors are named; Render error patterns; notices for new nightly findings, failed guard actions and allowances ending in 10 minutes; update waits show "Install anyway" after 30 minutes; disk, relief, sessions, scheduled tasks, costs, report, deep links, Shortcuts and cooling extras as listed in the pull request.
+
 - `deploys desktop-sessions` lists finished, idle Claude desktop sessions of every account (done, or no pull request and no process; idle 4 h by default, `--idle-hours N`; never running, waiting, pinned or with an open pull request). `deploys desktop-sessions close [--yes]`, the MCP tools `deploys_desktop_sessions` (read-only) and `deploys_desktop_close` (the server asks the human) and a menu entry end their processes after a confirmation. Nothing is archived and the app's files are not touched; no timer ([docs/LOCAL-SESSIONS.md](docs/LOCAL-SESSIONS.md)).
 
 - Notifications by e-mail: `integrations/notify` sends over SMTP (`smtps://` or `smtp://` with STARTTLS, the login only on curl's stdin) to `DEPLOYS_NOTIFY_MAIL_TO`. A deploy event can name who started it (`"by"`), shown as "Started by" in Slack, Teams, Discord, ntfy, Telegram and e-mail.
