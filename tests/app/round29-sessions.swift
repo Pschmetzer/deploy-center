@@ -25,3 +25,12 @@ import Foundation
     let none = controlSession20("n"), stuck = controlSession("s", state: "working", stuck: true)
     expect("29-3 order", SessionControlText.ordered([few, none, stuck, many], by: "steps").map(\.session), ["s", "m", "f", "n"])
 }
+
+@MainActor func suite_round29_resumeall() {
+    // 4: one resume command per line; nil when there is none.
+    let a = controlSession20("a1", state: "ended"), b = controlSession20("b2", state: "ended")
+    let bad = controlSession20("x y", state: "ended")
+    expect("29-4 two lines", SessionControlText.resumeAll([a, bad, b]) ?? "nil",
+           (SessionControlText.resumeCommand(a) ?? "") + "\n" + (SessionControlText.resumeCommand(b) ?? ""))
+    expect("29-4 none", SessionControlText.resumeAll([bad]) ?? "nil", "nil")
+}
