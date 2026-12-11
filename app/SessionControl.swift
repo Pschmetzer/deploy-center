@@ -534,12 +534,15 @@ enum SessionControlText {
         let text = hay.joined(separator: "\n").lowercased()
         return words.allSatisfy { w in isToken(String(w)).map { $0(s) } ?? text.contains(w) }
     }
-    /// `is:stuck`, `is:waiting`, `is:working` in the search (IDEEN-28 6): a test of the state, not of the text.
+    /// `is:stuck`, `is:waiting`, `is:working` in the search (IDEEN-28 6): a test of the state, not of the text;
+    /// `is:asking` (a permission question open) and `is:quiet` (over two hours still) since IDEEN-29 1.
     static func isToken(_ w: String) -> ((ControlSession) -> Bool)? {
         switch w {
         case "is:stuck": return { $0.stuck }
         case "is:waiting": return { !$0.stuck && $0.state == "waiting" }
         case "is:working": return { !$0.stuck && $0.state == "working" }
+        case "is:asking": return { $0.live && $0.asking?.kind == "permission" }
+        case "is:quiet": return { isQuiet($0) }
         default: return nil
         }
     }
@@ -1263,8 +1266,8 @@ struct SessionControlView: View {
                     .background(Button("") { searchFocused = true }.keyboardShortcut("f").hidden())
                     // Esc empties the search (IDEEN-26 8), as in the main window's list.
                     .onExitCommand { if EscapeClear.applies(search: search, onlyChanged: false) { search = "" } }
-                    .help(L("⌘F; every word must appear; is:stuck, is:waiting and is:working test the state",
-                            "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting und is:working prüfen den Zustand"))
+                    .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking and is:quiet test the state",
+                            "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking und is:quiet prüfen den Zustand"))
             }
             if let e = store.failed {
                 HStack(alignment: .top) {
