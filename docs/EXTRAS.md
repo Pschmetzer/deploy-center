@@ -128,6 +128,16 @@ deploys pairs --within 1h --min 2 --json
 "Together" is the share of the rounds of the rarer project that had the other one too. A pair that always goes out together
 is a candidate for [`deploys group`](TEAM.md), which deploys in a fixed order and stops at the first failure.
 
+## failing: what fails right now
+
+```bash
+deploys failing                      # the projects whose newest start or failure is a failure, and since when
+deploys failing --json || echo "something fails"
+```
+
+No network and no key: only the journal is read, so it answers in milliseconds (a cron job, a shell prompt). `deploys status`
+asks the platforms instead.
+
 ## Adding one
 
 Put `lib/x-<name>.sh` next to `deploys`. It defines `x_<name>_main` (dashes in the name become underscores) and says what it

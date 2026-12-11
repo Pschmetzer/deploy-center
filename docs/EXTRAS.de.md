@@ -129,6 +129,16 @@ deploys pairs --within 1h --min 2 --json
 „Zusammen" ist der Anteil der Runden des selteneren Projekts, in denen auch das andere dabei war. Ein Paar, das immer zusammen
 rausgeht, ist ein Kandidat für [`deploys group`](TEAM.md), das in fester Reihenfolge deployt und beim ersten Fehlschlag anhält.
 
+## failing: was gerade scheitert
+
+```bash
+deploys failing                      # die Projekte, deren neuester Start oder Fehlschlag ein Fehlschlag ist, und seit wann
+deploys failing --json || echo "etwas scheitert"
+```
+
+Kein Netz und kein Schlüssel: gelesen wird nur das Journal, die Antwort kommt in Millisekunden (Cron, Shell-Prompt).
+`deploys status` fragt dagegen die Plattformen.
+
 ## Einen neuen hinzufügen
 
 `lib/x-<name>.sh` neben `deploys` legen. Die Datei definiert `x_<name>_main` (Bindestriche im Namen werden zu Unterstrichen)

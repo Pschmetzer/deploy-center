@@ -15,7 +15,7 @@ Status: **PR** = umgesetzt, **offen** = noch nicht gebaut.
 6. `deploys pairs` – Projekte, die oft gemeinsam deployt werden (binnen 10 Minuten), als Vorschlag für `deploys group`. Beleg: `group` muss man von Hand füllen; „pairs", „zusammen deploy" 0 Treffer. Status: PR (`deploys pairs`).
 
 ## Was gerade nicht stimmt
-7. `deploys failing` – nur die Projekte, deren neuester Start oder Fehlschlag ein Fehlschlag ist, mit Dauer seitdem; ohne Netz, Exit 1, wenn eines scheitert (für Skripte, Cron). Beleg: `status` fragt die Plattformen, `handover` ist ein Bericht; „failing" nur als Wort in Texten. Status: offen.
+7. `deploys failing` – nur die Projekte, deren neuester Start oder Fehlschlag ein Fehlschlag ist, mit Dauer seitdem; ohne Netz, Exit 1, wenn eines scheitert (für Skripte, Cron). Beleg: `status` fragt die Plattformen, `handover` ist ein Bericht; „failing" nur als Wort in Texten. Status: PR (`deploys failing`).
 8. `deploys ack <p> "Grund"` – einen Fehlschlag quittieren (eine Zeile im Journal); `failing` und `handover` zeigen ihn als bekannt, `failing --unacked` lässt ihn weg. Beleg: „quittieren" nur als Eskalationskette in IDEEN-15; kein `ack`. Status: offen.
 
 ## Das Journal selbst und Ziele
