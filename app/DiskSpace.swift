@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 
 /// `deploys disk --json`: where the disk space goes, per category.
@@ -20,6 +21,22 @@ struct DiskReport: Decodable {
     let cached: Bool?
     let ageSec: Int?
     let categories: [Category]
+}
+
+/// `deploys disk history --json`: the free space once an hour (lib/diskhistory.sh), GB/day over the last 7 days and the
+/// days until full at that rate (nil while the free space grows or with too little data).
+struct DiskHistory: Decodable {
+    struct Point: Decodable, Identifiable {
+        let time: Int
+        let freeKB: Int
+        var id: Int { time }
+        var date: Date { Date(timeIntervalSince1970: Double(time)) }
+        var gb: Double { Double(freeKB) / 1_048_576 }
+    }
+    let points: [Point]
+    let freeKB: Int?
+    let gbPerDay: Double?
+    let daysUntilFull: Int?
 }
 
 /// `deploys disk free --json`: the plan (without --yes) or the result (with --yes).
@@ -61,6 +78,9 @@ enum DiskText {
         case "clean": return L("Old worktrees and Docker build cache", "Alte Worktrees und Docker-Build-Cache")
         case "worktrees-done": return L("Finished Claude worktrees", "Fertige Claude-Worktrees")
         case "worktrees-old": return L("Unused Claude worktrees", "Ungenutzte Claude-Worktrees")
+        case "own-temp": return L("Deploy Center's leftover temp folders", "Liegen gebliebene Temp-Ordner von Deploy Center")
+        case "node-cache": return L("Node compile cache", "Compile-Cache von Node")
+        case "scan-mirrors": return L("Old scan copies of repositories", "Alte Scan-Kopien von Repos")
         case "worktrees-merged": return L("Merged project folders (worktrees)", "Gemergte Projektordner (Worktrees)")
         case "git-repack": return L("Git history packed several times", "Mehrfach gepackte Git-Historie")
         case "worktrees-idle": return L("Unused project folders (worktrees)", "Ungenutzte Projektordner (Worktrees)")
@@ -150,6 +170,28 @@ final class DiskModel: ObservableObject {
     @Published var done: String?
     private var timer: Timer?
 
+    /// The free-space history the perf agent records; read again once an hour.
+    @Published var history: DiskHistory?
+    private var historyRead: Date?
+    func loadHistory() async {
+        historyRead = Date()
+        if let d = try? await Tool.run(["disk", "history", "--json"], timeout: 30), let h = try? JSONDecoder().decode(DiskHistory.self, from: d) { history = h }
+    }
+    /// A small arrow for the header: down while the disk fills, up while space comes back.
+    var trendIcon: String? {
+        guard let g = history?.gbPerDay else { return nil }
+        return g < -0.05 ? "arrow.down.right" : (g > 0.05 ? "arrow.up.right" : "arrow.right")
+    }
+    var trendText: String? {
+        guard let g = history?.gbPerDay else { return nil }
+        return String(format: "%+.1f GB/", g) + L("day", "Tag")
+    }
+    var forecastText: String? {
+        guard let h = history, let g = h.gbPerDay else { return nil }
+        if let n = h.daysUntilFull { return L("full in about \(n) days", "voll in etwa \(n) Tagen") }
+        return g > 0.05 ? L("free space is growing", "freier Platz wächst") : L("not filling up", "füllt sich nicht")
+    }
+
     enum Level { case ok, low, critical }
     /// Below 15 GB macOS and builds start failing; below 40 GB it fills within days here.
     var level: Level {
@@ -177,6 +219,7 @@ final class DiskModel: ObservableObject {
         let v = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityKey, .volumeTotalCapacityKey])
         if let a = v?.volumeAvailableCapacity { freeBytes = Int64(a) }
         if let t = v?.volumeTotalCapacity { totalBytes = Int64(t) }
+        if historyRead.map({ Date().timeIntervalSince($0) > 3600 }) ?? true { historyRead = Date(); Task { await loadHistory() } }
     }
 
     func load(refresh: Bool) async {
@@ -307,6 +350,7 @@ struct DiskPill: View {
                 HStack(spacing: 6) {
                     Image(systemName: disk.level == .ok ? "internaldrive" : "exclamationmark.triangle.fill")
                     Text(L("Disk: \(disk.freeText) free", "Speicher: \(disk.freeText) frei")).monospacedDigit().fontWeight(.semibold)
+                    if let t = disk.trendIcon { Image(systemName: t).font(.caption2.bold()) }
                 }
                 .foregroundStyle(disk.level == .ok ? Color.primary : Color.white)
                 .padding(.horizontal, 10).padding(.vertical, 4)
@@ -314,7 +358,8 @@ struct DiskPill: View {
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .help(L("Free space on this Mac, checked every minute. Click for the details.", "Freier Platz auf diesem Mac, jede Minute geprüft. Klick zeigt die Details."))
+            .help(L("Free space on this Mac, checked every minute. Click for the details.", "Freier Platz auf diesem Mac, jede Minute geprüft. Klick zeigt die Details.")
+                  + [disk.trendText, disk.forecastText].compactMap { $0 }.map { "\n" + $0 }.joined())
 
             if disk.freeing {
                 ProgressView().controlSize(.small)
@@ -365,6 +410,7 @@ struct DiskSpaceSection: View {
                        "von \(String(format: "%.0f GB", Double(t) / 1_073_741_824)), jede Minute geprüft"))
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if let h = disk.history { DiskHistoryChart(history: h) }
 
             // What the button does, first.
             HStack(spacing: 12) {
@@ -471,6 +517,34 @@ struct DiskSpaceSection: View {
             }
             .padding(10)
             .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.06)))
+        }
+    }
+}
+
+/// The free space of the last 30 days as a small line, under the bar in the Free Disk Space window.
+struct DiskHistoryChart: View {
+    @ObservedObject var disk = DiskModel.shared
+    let history: DiskHistory
+
+    private var points: [DiskHistory.Point] {
+        let cut = Date().addingTimeInterval(-30 * 86400)
+        return history.points.filter { $0.date >= cut }
+    }
+
+    var body: some View {
+        if points.count >= 2 {
+            VStack(alignment: .leading, spacing: 2) {
+                Chart(points) { p in
+                    LineMark(x: .value(L("Time", "Zeit"), p.date), y: .value(L("Free GB", "Frei (GB)"), p.gb))
+                        .foregroundStyle(disk.color).interpolationMethod(.monotone)
+                }
+                .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { _ in AxisGridLine(); AxisValueLabel().font(.system(size: 9)) } }
+                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated)).font(.system(size: 9)) } }
+                .frame(height: 70)
+                Text(([L("Free space, last 30 days", "Freier Platz, letzte 30 Tage")] + [disk.trendText, disk.forecastText].compactMap { $0 }).joined(separator: " · "))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
         }
     }
 }
