@@ -409,6 +409,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_GITLAB_CURL` | `1` uses curl for GitLab even when `glab` is installed |
 | `DEPLOYS_VERCEL_NO_KEYCHAIN` | any value: the Vercel token of the keychain is not put in the CLI's environment |
 | `DEPLOYS_VERCEL_ANY_SHA` | `1` lets `vercel deploy --sha` take a commit that is not on the project's branch |
+| `DEPLOYS_CHANGELOG_URL` | where the `whatsnew` extra reads the changelog when there is no CHANGELOG.md next to `deploys` (default: the one of this version's tag on GitHub) |
 | `DEPLOYS_UPDATE_BASE` | where `self-update --check` looks for releases (another folder or mirror) |
 | `DEPLOYS_PERF_GATE` | `0` turns the Claude Code performance hook off |
 | `DEPLOYS_PERF_KILL_AFTER` | seconds between TERM and KILL when `perf clean` or `perf reap` stop a process (default 10) |

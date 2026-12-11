@@ -37,3 +37,11 @@ enum ListKeys {
         jump(from: key, in: rows, forward: forward) { Row.keyFigure($0) == .waiting }
     }
 }
+
+/// Esc in the main list (IDEEN-20 10): clears the search and "Changed only" when one of them is set; otherwise Esc
+/// is left alone (a sheet or the system may want it).
+enum EscapeClear {
+    static func applies(search: String, onlyChanged: Bool) -> Bool {
+        onlyChanged || !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+}
