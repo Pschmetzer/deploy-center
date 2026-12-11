@@ -234,3 +234,41 @@ freeze_write() {
   jq . <<<"$new" | atomic_write "$WINDOW" || { [ -z "$locked" ] || file_unlock "$WINDOW"; die "Could not write $WINDOW"; }
   [ -z "$locked" ] || file_unlock "$WINDOW"
 }
+
+# window_test_main <when> [--json]: `deploys window test "fri 16:00"` — would the deploy window be open then, and which
+# rule closes it. <when>: "fri 16:00" (the next Friday, today included), "16:00" (today), or "2026-12-24 16:00". The time is
+# read in the window's own "tz" when it has one, as the window reads the clock. Exit 1 when closed (--json: always 0).
+window_test_main() {
+  local when="" tz np today d t day w
+  while [ "$#" -gt 0 ]; do
+    case "$1" in -*) die_usage "Usage: deploys window test \"fri 16:00\" | \"16:00\" | \"2026-12-24 16:00\" [--json]" ;; *) [ -z "$when" ] || die_usage "The time goes in quotes: deploys window test \"fri 16:00\""; when="$1" ;; esac
+    shift
+  done
+  [ -n "$when" ] || die_usage "Usage: deploys window test \"fri 16:00\" | \"16:00\" | \"2026-12-24 16:00\" [--json]"
+  tz=""; [ ! -f "$WINDOW" ] || tz="$(jq -r '.tz // empty' "$WINDOW" 2>/dev/null || true)"
+  [[ -z "$tz" || "$tz" =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ ]] || die "$WINDOW: \"tz\" must be a time zone like Europe/Berlin"
+  np="$(now_parts "$tz")"; today="${np##* }"
+  w="$(printf '%s' "$when" | tr '[:upper:]' '[:lower:]' | sed 's/^ *//; s/ *$//')"
+  case "$w" in
+    [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\ *) d="${w%% *}"; t="${w#* }" ;;
+    [a-z][a-z][a-z]*\ *) day="$(printf '%s' "${w%% *}" | cut -c1-3)"; t="${w#* }"
+      case "$day" in mon|tue|wed|thu|fri|sat|sun) ;; *) die_usage "\"${w%% *}\" is no day (mon to sun)" ;; esac
+      d="$(jq -nr --arg t "$today" --arg day "$day" '[range(0; 7) | (($t + "T12:00:00Z") | fromdateiso8601) + . * 86400
+        | select(strftime("%a") | ascii_downcase == $day) | strftime("%Y-%m-%d")][0]')" ;;
+    *) d="$today"; t="$w" ;;
+  esac
+  t="$(freeze_time "$t")" || die_usage "\"$when\": the time is HH:MM (fri 16:00, 16:00 or 2026-12-24 16:00)"
+  [ "$t" != "24:00" ] || die_usage "24:00 is the end of a day: use 00:00 of the next one"
+  day="$(jq -nr --arg d "$d" '($d + "T12:00:00Z") | fromdateiso8601? // empty | strftime("%a") | ascii_downcase')"
+  [ -n "$day" ] || die_usage "\"$d\" is no date (YYYY-MM-DD)"
+  local r='{"denied":false,"configured":false}'
+  if [ -f "$WINDOW" ]; then
+    r="$(jq -c --arg day "$day" --arg time "$t" --arg date "$d" "$WINDOW_RULE" "$WINDOW" 2>/dev/null)" || die "$WINDOW could not be read (see docs/SAFE-DEPLOY.md for the format)"
+  fi
+  r="$(jq -c --arg at "$d $t" --arg tz "$tz" '. + {at:$at, tz:(if $tz == "" then null else $tz end)} | del(.now)' <<<"$r")"
+  if [ "${json:-0}" = 1 ]; then echo "$r"; return 0; fi
+  if [ "$(jq -r .configured <<<"$r")" != true ]; then echo "Open at $day $d $t: no deploy window set ($WINDOW)."
+  elif [ "$(jq -r .denied <<<"$r")" = true ]; then echo "Closed at $day $d $t${tz:+ ($tz)}: $(jq -r .reason <<<"$r"). A deploy then needs --force \"why\"."
+  else echo "Open at $day $d $t${tz:+ ($tz)}: no rule in $WINDOW applies."; fi
+  [ "$(jq -r .denied <<<"$r")" != true ]
+}
