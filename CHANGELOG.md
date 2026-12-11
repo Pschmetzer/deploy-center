@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys team-budget set <team id> 20` gives each Vercel team its own monthly limit next to the shared budget. `deploys team-budget` reads each team's spend, projects it to the end of the month like `forecast` and warns near and over the limit (exit 1 when over, for cron and CI). A warning only; it stops nothing. The limits travel with `deploys settings export`
+
 - Claude Code sessions window: "Ask to stop …" asks first and says what the session is doing
 - Claude Code sessions window: a session with no Bash call running shows its last step ("last step 3 min ago: Edit")
 - `deploys tips` gives one hint per call on something this Mac has never used (a deploy window, rules, a budget, groups, a rollback ...), read from the settings files and the journal; each hint comes once before any comes again. `--all` lists them, `--json` for scripts
