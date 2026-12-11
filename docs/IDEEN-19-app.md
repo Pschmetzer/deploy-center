@@ -17,5 +17,5 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 
 ## Hauptfenster
 
-9. Fußzeile bei angehakten Zeilen: „üblicher Build: 2–4 min“ aus `usualMinutes` der angehakten Projekte, vor dem Klick auf Deploy. Fehlt eine Zeit, steht „für 1 Projekt keine Zeit“. Status: offen.
+9. Fußzeile bei angehakten Zeilen: „üblicher Build: 2–4 min“ aus `usualMinutes` der angehakten Projekte, vor dem Klick auf Deploy. Fehlt eine Zeit, steht „für 1 Projekt keine Zeit“. Status: PR (`app/TickedBuild.swift`).
 10. ⇧⌘C kopiert die Namen der angehakten Projekte (je Zeile einer, im Demo-Modus maskiert), z. B. für eine Notiz zum Deploy. Status: offen.

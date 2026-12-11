@@ -1806,6 +1806,12 @@ struct ContentView: View {
                     .help(L("They are deployed too. Clears the search and \"Changed only\" so they show.",
                             "Sie werden mit deployt. Leert die Suche und „Nur mit Änderungen“, damit sie zu sehen sind."))
             }
+            // How long these builds usually take, before the button is pressed (IDEEN-19 9).
+            if count > 0, let usual = TickedBuild.text(selectedAll.map { store.usualMinutes($0) }) {
+                Text(usual).font(.caption).foregroundStyle(.secondary)
+                    .help(L("The usual build time of each ticked project, from the builds this Mac has seen",
+                            "Übliche Build-Zeit je angehaktem Projekt, aus den Builds, die dieser Mac gesehen hat"))
+            }
             FreezeNote(reply: $store.freezeReply)
             // What these builds cost, before the button is pressed (an average build of the week each).
             let cost = Store.selectionCost(perBuild: selectedAll.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil })

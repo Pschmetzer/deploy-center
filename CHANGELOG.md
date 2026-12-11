@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Main window: with rows ticked, the footer shows how long their builds usually take ("usual build: 2–4 min"), and for how many projects no time is known yet
+
 - Claude Code sessions window: sessions that ended or vanished in the last 10 minutes are listed faintly under "Just ended", so a session that drops out is explained
 
 - Claude Code sessions window: a button copies all sessions as a short Markdown list (folder, state, what runs with secrets masked, the reason of stuck ones; no session IDs or paths)
