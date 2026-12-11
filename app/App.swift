@@ -699,6 +699,15 @@ struct DeployCenterApp: App {
                 Toggle(L("Demo Mode", "Demo-Modus"), isOn: $demoMode).keyboardShortcut("d", modifiers: [.command, .shift])
             }
             CommandGroup(after: .appInfo) {
+                if let since = updates.waitingSince {
+                    Text(L("Update ready – waits for running deploys", "Update bereit – wartet auf laufende Deploys"))
+                    if Date().timeIntervalSince(since) >= SoftwareUpdate.patience {
+                        Button(L("Install anyway", "Jetzt trotzdem installieren")) { SoftwareUpdate.shared.installAnyway() }
+                    }
+                }
+                if updates.failure != nil {
+                    Button(L("Update failed – try again", "Update fehlgeschlagen – erneut versuchen")) { SoftwareUpdate.shared.check() }
+                }
                 Button(L("Check for Updates …", "Nach Updates suchen …")) { SoftwareUpdate.shared.check() }
                     .disabled(!updates.canCheck)
             }
