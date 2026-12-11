@@ -1926,6 +1926,12 @@ struct ContentView: View {
                 store.show(Store.Toast(text: L(plural(waitingRows.count, "project", "projects") + " copied", plural(waitingRows.count, "Projekt", "Projekte") + " kopiert"), ok: true))
             }
             .disabled(waitingRows.isEmpty)
+            // The rows shown, as Markdown (IDEEN-20 9).
+            Button(L("Copy the list as Markdown", "Liste als Markdown kopieren")) {
+                Pasteboard.copy(ListMarkdown.text(visible))
+                store.show(Store.Toast(text: L(plural(visible.count, "row", "rows") + " copied", plural(visible.count, "Zeile", "Zeilen") + " kopiert"), ok: true))
+            }
+            .disabled(visible.isEmpty)
             Divider()
             Button(L("Deploy history …", "Deploy-Verlauf …")) { showJournal = true }
             Button(L("Latest messages …", "Letzte Meldungen …")) { showMessages = true }
