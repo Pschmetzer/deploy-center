@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: own message templates, one per line, under the fixed ones (kept on this Mac only).
 - Claude Code sessions window: a button shows the session's transcript file in the Finder, when it exists (it is not read)
 
 - `deploys self-update --check` names `deploys whatsnew --since <your version>` when an update is out, and `--json` has it as `whatsnew`

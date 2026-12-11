@@ -126,6 +126,18 @@ enum SessionControlText {
          L("Stop the long-running command and say why it took so long.", "Beende den lang laufenden Befehl und sag, warum er so lange gebraucht hat.")]
     }
 
+    /// The fixed templates, then the person's own (IDEEN-23 1): one per line of `custom`, trimmed, each once,
+    /// at most ten. A line that looks like a secret is left out, so no key sits in a menu.
+    static func allTemplates(custom: String) -> [String] {
+        var out = templates
+        for line in custom.components(separatedBy: .newlines) {
+            let t = line.trimmingCharacters(in: .whitespaces)
+            guard !t.isEmpty, !out.contains(t), !looksSecret(t), out.count < templates.count + 10 else { continue }
+            out.append(t)
+        }
+        return out
+    }
+
     /// The list as the window shows it: all live sessions, or only the stuck ones.
     static func shown(_ live: [ControlSession], onlyStuck: Bool) -> [ControlSession] { onlyStuck ? live.filter(\.stuck) : live }
     /// Sessions that ended or vanished in the last 10 minutes, newest first, at most five (IDEEN-19 8),
@@ -659,6 +671,8 @@ struct SessionControlView: View {
     @AppStorage("sessionControlOnlyWaiting") private var onlyWaitingOn = false
     /// "folder" (the usual order) or "idle": longest idle first (IDEEN-19 3); remembered.
     @AppStorage("sessionControlSort") private var sortOrder = "folder"
+    /// The person's own templates, one per line (IDEEN-23 1); only on this Mac.
+    @AppStorage("sessionControlTemplates") private var customTemplates = ""
     /// The search over folder, state and command (IDEEN-19 2); ⌘F puts the cursor in it.
     @State private var search = ""
     @FocusState private var searchFocused: Bool
@@ -819,9 +833,10 @@ struct SessionControlView: View {
                 Text(L("Message to all waiting sessions", "Nachricht an alle wartenden Sitzungen")).font(.headline)
                 TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
                 Menu(L("Templates", "Vorlagen")) {
-                    ForEach(SessionControlText.templates, id: \.self) { t in Button(t) { text = t } }
+                    ForEach(SessionControlText.allTemplates(custom: customTemplates), id: \.self) { t in Button(t) { text = t } }
                 }
                 .fixedSize()
+                ownTemplates
                 if SessionControlText.looksSecret(text) {
                     Label(SessionControlText.secretWarning, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                 }
@@ -843,9 +858,10 @@ struct SessionControlView: View {
                 Text(L("Message to \(Demo.mask(s.folder))", "Nachricht an \(Demo.mask(s.folder))")).font(.headline)
                 TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
                 Menu(L("Templates", "Vorlagen")) {
-                    ForEach(SessionControlText.templates, id: \.self) { t in Button(t) { text = t } }
+                    ForEach(SessionControlText.allTemplates(custom: customTemplates), id: \.self) { t in Button(t) { text = t } }
                 }
                 .fixedSize()
+                ownTemplates
                 .help(L("Puts a ready text into the field; it is sent only with Send", "Setzt einen fertigen Text ins Feld; gesendet wird erst mit Senden"))
                 if let r = recent, !r.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
@@ -906,6 +922,18 @@ struct SessionControlView: View {
     }
 
     /// Asks once more before a message that looks like a key is sent (IDEEN-19 5).
+    /// Where the person keeps their own templates (IDEEN-23 1): one per line, shown in the Templates menu.
+    private var ownTemplates: some View {
+        DisclosureGroup(L("Own templates", "Eigene Vorlagen")) {
+            TextEditor(text: $customTemplates).font(.caption).frame(height: 60)
+                .overlay(RoundedRectangle(cornerRadius: 4).stroke(.quaternary))
+            Text(L("One per line, at most ten; only on this Mac. Lines that look like a key are left out.",
+                   "Eine je Zeile, höchstens zehn; nur auf diesem Mac. Zeilen, die wie ein Schlüssel aussehen, fehlen."))
+                .font(.caption2).foregroundStyle(.secondary)
+        }
+        .font(.caption)
+    }
+
     private func confirmSecret() -> Bool {
         let a = NSAlert()
         a.messageText = L("Send a message that looks like a key?", "Nachricht senden, die nach einem Schlüssel aussieht?")
