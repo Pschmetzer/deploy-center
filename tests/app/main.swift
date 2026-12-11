@@ -94,6 +94,7 @@ MainActor.assumeIsolated {
     suite_round21_command()
     suite_round21_recent()
     suite_round27_main()
+    suite_round27_shortcutsearch()
     suite_round26_main()
     suite_round25_main()
     suite_round24_main()

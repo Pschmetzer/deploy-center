@@ -18,4 +18,4 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 ## Hauptfenster
 
 9. ⌥⌘A kopiert die Repo-Adresse der hervorgehobenen Zeile (im Demo-Modus aus). Status: PR (`ListKeys.repoAddress`; ⌥⌘A statt ⌥⌘R, das schon den Bericht öffnet).
-10. Die Liste der Tastenkürzel (⌘/) bekommt ein Suchfeld. Status: offen.
+10. Die Liste der Tastenkürzel (⌘/) bekommt ein Suchfeld. Status: PR (`ShortcutCatalog.filtered`; jedes Wort muss in Titel oder Tasten vorkommen).
