@@ -1,0 +1,167 @@
+// Deploy Center — The "Mac load" widget: the load guard's level, free memory and disk, how warm the Mac runs,
+// the heavy checks and whether the load brake is paused. Mac only: the iPhone has no load guard. It reads the
+// `today.mac` part of the snapshot the app writes; it never stops, starts or pauses anything. A tap opens the app.
+
+#if os(macOS)
+import SwiftUI
+import WidgetKit
+
+struct MacLoadWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: DeploySnapshot.macKind, provider: MacLoadProvider()) { MacLoadWidgetView(entry: $0) }
+            .configurationDisplayName(Words(DeploySnapshot.read())("Mac load", "Mac-Last"))
+            .description(Words(DeploySnapshot.read())("Free memory and disk, heat, heavy checks and the load brake.",
+                                                      "Freier Speicher und Platz, Wärme, schwere Checks und die Lastbremse."))
+            .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
+struct MacLoadProvider: TimelineProvider {
+    func placeholder(in context: Context) -> Entry { Entry(date: Date(), snap: .sample) }
+    func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
+        let r = DeploySnapshot.readOutcome()
+        completion(Entry(date: Date(), snap: r.snapshot?.today?.mac == nil && context.isPreview ? .sample : r.snapshot, problem: r.problem))
+    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
+        let r = DeploySnapshot.readOutcome(), now = Date()
+        var entries = [Entry(date: now, snap: r.snapshot, problem: r.problem)]
+        // The pause ends on its own: one more entry then, so "paused" does not stay without the app.
+        if let s = r.snapshot, let end = s.today?.mac?.brakeUntil, end > now { entries.append(Entry(date: end, snap: s)) }
+        // The app reloads this widget after each reading; a reading is only good for a few minutes without it.
+        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(15 * 60))))
+    }
+}
+
+struct MacLoadWidgetView: View {
+    @Environment(\.widgetFamily) var family
+    let entry: Entry
+    var body: some View {
+        Group {
+            if let s = entry.snap {
+                MacLoadContent(snap: s, mac: s.today?.current(at: entry.date)?.mac, date: entry.date, family: family)
+            } else {
+                NoSnapshotView(problem: entry.problem)
+            }
+        }
+        .environment(\.words, Words(entry.snap))
+        .containerBackground(.fill.tertiary, for: .widget)
+        .widgetURL(URL(string: "deploycenter://"))
+    }
+}
+
+/// Words and colours of the Mac's state, shared by the sizes and VoiceOver.
+struct MacLoadText {
+    let w: Words
+    func level(_ l: String) -> String {
+        switch l { case "green": w("Load green", "Last grün"); case "yellow": w("Load yellow", "Last gelb"); default: w("Load red", "Last rot") }
+    }
+    func levelColor(_ l: String?) -> Color {
+        switch l { case "green"?: .green; case "yellow"?: .yellow; case "red"?: .red; default: .secondary }
+    }
+    func thermal(_ t: String) -> String {
+        switch t { case "fair": w("warm", "warm"); case "serious": w("hot", "heiß"); case "critical": w("very hot", "sehr heiß"); default: w("normal", "normal") }
+    }
+    func thermalColor(_ t: String?) -> Color? {
+        switch t { case "fair"?: .yellow; case "serious"?: .orange; case "critical"?: .red; default: nil }
+    }
+    func brake(_ until: Date?, at date: Date) -> String? {
+        guard let until, until > date else { return nil }
+        let t = until.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(w.locale))
+        return w("Load brake paused until \(t)", "Lastbremse pausiert bis \(t)")
+    }
+    func spoken(_ m: DeploySnapshot.Today.Mac?, at date: Date) -> String {
+        guard let m else { return w("Mac load unknown", "Mac-Last unbekannt") }
+        var s = "Mac: " + level(m.level)
+        if let g = m.freeGB { s += w(", \(g) GB memory free", ", \(g) GB Speicher frei") }
+        if let d = m.diskFreeGB { s += w(", \(d) GB disk free", ", \(d) GB Platte frei") }
+        if let t = m.thermal, t != "nominal" { s += w(", runs \(thermal(t))", ", läuft \(thermal(t))") }
+        if let c = m.checks, let cap = m.checksCap { s += w(", \(c) of \(cap) heavy checks", ", \(c) von \(cap) schweren Checks") }
+        if let b = brake(m.brakeUntil, at: date) { s += ", " + b }
+        return s + "."
+    }
+}
+
+struct MacLoadContent: View {
+    let snap: DeploySnapshot
+    let mac: DeploySnapshot.Today.Mac?
+    let date: Date
+    let family: WidgetFamily
+    @Environment(\.words) private var w
+    private var t: MacLoadText { MacLoadText(w: w) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: family == .systemSmall ? 4 : 8) {
+            HStack(spacing: 4) {
+                Image(systemName: "memorychip").accessibilityHidden(true)
+                Text("Mac").lineLimit(1)
+                if snap.demo { Text("Demo").padding(.horizontal, 4).background(.quaternary, in: Capsule()) }
+                Spacer(minLength: 2)
+                if let m = mac {
+                    Text(t.level(m.level)).foregroundStyle(t.levelColor(m.level)).lineLimit(1).widgetAccentable()
+                }
+            }
+            .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            if mac == nil {
+                Spacer(minLength: 0)
+                Text(w("Open Deploy Center to read the Mac's load.", "Öffne Deploy Center, um die Last des Macs zu lesen."))
+                    .font(.caption).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            } else if family == .systemSmall {
+                small
+            } else {
+                medium
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(t.spoken(mac, at: date) + (snap.demo ? w(" Demo data.", " Demodaten.") : ""))
+    }
+
+    private func num(_ n: Int?) -> String { n.map(String.init) ?? "–" }
+
+    @ViewBuilder private var small: some View {
+        let m = mac
+        Spacer(minLength: 0)
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(num(m?.freeGB)).font(.system(size: 36, weight: .bold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(t.levelColor(m?.level)).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
+            Text(w("GB free", "GB frei")).font(.caption.weight(.medium)).lineLimit(1)
+        }
+        if let d = m?.diskFreeGB {
+            Text(w("\(d) GB disk free", "\(d) GB Platte frei")).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        if let th = m?.thermal, let c = t.thermalColor(th) {
+            // Yellow and orange text in the darker orange of warnText, for contrast; red as it is.
+            Label(w("Runs \(t.thermal(th))", "Läuft \(t.thermal(th))"), systemImage: "thermometer.medium")
+                .font(.caption2.weight(.semibold)).warnText(c != .red, otherwise: c).lineLimit(1)
+        }
+        if let b = t.brake(m?.brakeUntil, at: date) {
+            Label(b, systemImage: "pause.circle.fill").font(.caption2).warnText().lineLimit(2).minimumScaleFactor(0.7)
+        }
+    }
+
+    @ViewBuilder private var medium: some View {
+        let m = mac
+        Grid(alignment: .topLeading, horizontalSpacing: 10, verticalSpacing: 6) {
+            GridRow {
+                TodayTile(title: w("Memory", "Speicher"), icon: "memorychip", tint: t.levelColor(m?.level),
+                          value: num(m?.freeGB), unit: w("GB free", "GB frei"), parts: [])
+                TodayTile(title: w("Disk", "Platte"), icon: "internaldrive", tint: .gray,
+                          value: num(m?.diskFreeGB), unit: w("GB free", "GB frei"), parts: [])
+            }
+            GridRow {
+                TodayTile(title: w("Heat", "Wärme"), icon: "thermometer.medium", tint: t.thermalColor(m?.thermal) ?? .green,
+                          value: m?.thermal.map(t.thermal) ?? "–", unit: "", parts: [])
+                TodayTile(title: w("Heavy checks", "Schwere Checks"), icon: "gauge.with.dots.needle.67percent", tint: .blue,
+                          value: num(m?.checks), unit: m?.checksCap.map { w("of \($0)", "von \($0)") } ?? "", parts: [])
+            }
+        }
+        Spacer(minLength: 0)
+        if let b = t.brake(m?.brakeUntil, at: date) {
+            Label(b, systemImage: "pause.circle.fill").font(.caption2.weight(.semibold)).warnText().lineLimit(1)
+        } else {
+            Label(w("Load brake on", "Lastbremse an"), systemImage: "hand.raised.fill").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+        }
+    }
+}
+#endif

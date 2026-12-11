@@ -21,6 +21,40 @@ enum TodaySummary {
     /// A reading counts for three minutes (as the guard's own rule); older is unknown.
     static let fresh: TimeInterval = 180
 
+    /// What the "Mac load" widget shows besides the level and the free memory.
+    struct MacExtra: Equatable {
+        var diskFreeGB: Int? = nil
+        var thermal: String? = nil
+        var checks: Int? = nil
+        var checksCap: Int? = nil
+        var brakeUntil: Date? = nil
+    }
+
+    /// The thermal state as the snapshot names it.
+    static func thermalName(_ t: ProcessInfo.ThermalState) -> String {
+        switch t {
+        case .nominal: return "nominal"
+        case .fair: return "fair"
+        case .serious: return "serious"
+        case .critical: return "critical"
+        @unknown default: return "nominal"
+        }
+    }
+
+    /// The end of a pause of the load brake from perf/brake-paused-until (epoch seconds, as lib/perf.sh writes it);
+    /// nil when there is none, it is unreadable or over.
+    static func brakeUntil(_ text: String?, now: Date) -> Date? {
+        guard let t = text?.trimmingCharacters(in: .whitespacesAndNewlines), let s = Int(t), s > 0 else { return nil }
+        let d = Date(timeIntervalSince1970: TimeInterval(s))
+        return d > now ? d : nil
+    }
+
+    /// The disk and the heavy checks from a fresh guard reading, the thermal state and a pause of the brake.
+    static func macExtra(perf: PerfStatus?, thermal: ProcessInfo.ThermalState, brakeFile: String?, now: Date) -> MacExtra {
+        MacExtra(diskFreeGB: perf?.disk?.freeGB.map { Int($0.rounded(.down)) }, thermal: thermalName(thermal),
+                 checks: perf?.checks.running, checksCap: perf?.checks.cap, brakeUntil: brakeUntil(brakeFile, now: now))
+    }
+
     /// Deploys that ended on the day of `now`: live (also rollbacks and forced) and failed.
     static func deploys(_ journal: [JournalEntry], now: Date, calendar: Calendar = .current) -> DeploySnapshot.Today.Deploys {
         let today = journal.filter { calendar.isDate($0.at, inSameDayAs: now) }
@@ -30,7 +64,8 @@ enum TodaySummary {
 
     static func make(now: Date, calendar: Calendar = .current, desktop: DesktopSessionsSnapshot?, cloud: SessionsReport?,
                      prs: PRsReport?, level: String?, memory: Memory?, journal: [JournalEntry],
-                     failed: [DeploySnapshot.Project], demo: Bool, mask: (String) -> String = Demo.mask) -> DeploySnapshot.Today {
+                     failed: [DeploySnapshot.Project], demo: Bool, extra: MacExtra = MacExtra(),
+                     mask: (String) -> String = Demo.mask) -> DeploySnapshot.Today {
         typealias Item = DeploySnapshot.Today.Item
         var items: [Item] = failed.map { Item(kind: .failed, title: $0.name, detail: $0.platform) }
 
@@ -69,7 +104,8 @@ enum TodaySummary {
 
         var mac: DeploySnapshot.Today.Mac?
         if let level, ["green", "yellow", "red"].contains(level) {
-            mac = .init(level: level, freeGB: memory?.freeGB)
+            mac = .init(level: level, freeGB: memory?.freeGB, diskFreeGB: extra.diskFreeGB, thermal: extra.thermal,
+                        checks: extra.checks, checksCap: extra.checksCap, brakeUntil: extra.brakeUntil)
             if level == "red" {
                 items.append(Item(kind: .mac, title: L("Mac is overloaded", "Mac ist überlastet"),
                                   detail: memory?.freeGB.map { L("\($0) GB free", "\($0) GB frei") } ?? L("load is red", "Last ist rot")))
@@ -96,6 +132,8 @@ extension Store {
             PRsWatch.shared.$report.map { _ in () }.eraseToAnyPublisher(),
             PerfMonitor.shared.$status.map { _ in () }.eraseToAnyPublisher(),
             NotificationCenter.default.publisher(for: Journal.didAppend).map { _ in () }.eraseToAnyPublisher(),
+            // The "Mac load" widget shows it: a Mac that runs hot is news before the next tick of the guard.
+            NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification).map { _ in () }.eraseToAnyPublisher(),
         ]
         Self.todayWatch = Publishers.MergeMany(changes)
             .debounce(for: .seconds(2), scheduler: DispatchQueue.main)
@@ -107,9 +145,12 @@ extension Store {
         let level = perf.flatMap { now.timeIntervalSince1970 - Double($0.time) < TodaySummary.fresh ? $0.level : nil }
         let memory = (try? Data(contentsOf: PerfMonitor.agentFile)).flatMap { try? JSONDecoder().decode(TodaySummary.Memory.self, from: $0) }
         let freshMemory = memory.flatMap { m in m.time.map { now.timeIntervalSince1970 - Double($0) < TodaySummary.fresh } ?? false ? m : nil }
+        let freshPerf = perf.flatMap { now.timeIntervalSince1970 - Double($0.time) < TodaySummary.fresh ? $0 : nil }
+        let brake = try? String(contentsOf: PerfMonitor.agentFile.deletingLastPathComponent().appendingPathComponent("brake-paused-until"), encoding: .utf8)
+        let extra = TodaySummary.macExtra(perf: freshPerf, thermal: ProcessInfo.processInfo.thermalState, brakeFile: brake, now: now)
         return TodaySummary.make(now: now, desktop: DesktopSessionsMonitor.shared.snapshot, cloud: SessionsWatch.shared.report,
                                  prs: PRsWatch.shared.report, level: level, memory: freshMemory, journal: Self.todayJournal(),
-                                 failed: failed, demo: Demo.on)
+                                 failed: failed, demo: Demo.on, extra: extra)
     }
 
     /// The journal's newest entries, read again only when the file changed.
