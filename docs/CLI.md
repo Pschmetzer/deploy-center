@@ -166,7 +166,7 @@ deploys cloudflare selftest <project> --yes     # one real build: does deploying
 deploys cloudflare account [<id>]
 deploys coolify set-url https://coolify.example.com [--allow-http]
 deploys netlify autodeploy-off my-site [--rule-added]
-deploys hook add <name> <url> | remove <name> | list
+deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove <name> | list   # add and list name each variable a hook's headers send, and to which host; $DEPLOYS_* settings are never sent
 ```
 
 ## Team ([TEAM.md](TEAM.md))
