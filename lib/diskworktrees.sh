@@ -148,3 +148,6 @@ disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
   git -C "$repo" worktree remove --force "$wt" || return 1
   git -C "$repo" worktree prune 2>/dev/null || true
 }
+
+# Sum of du -sk over the paths on stdin, in KB (used by lib/disk.sh).
+disk_sum_kb() { tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}'; }

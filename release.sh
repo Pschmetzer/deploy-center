@@ -320,18 +320,28 @@ rm -f "$notes"
 # The files people download must be the ones that were notarized and packed. Read back with gh
 # (signed in), which also works while the release is still a draft.
 got_dir="$(mktemp -d)"; TMPS+=("$got_dir")
-gh release download "$TAG" --repo "$REPO" --dir "$got_dir" --pattern "$(basename "$ZIP")" --pattern "$(basename "$CLI")" \
+gh release download "$TAG" --repo "$REPO" --dir "$got_dir" --pattern "$(basename "$ZIP")" --pattern "$(basename "$CLI")" --pattern checksums.txt \
   || { rm -rf "$got_dir"; die "could not download the files of $TAG back to check them"; }
 got="$(shasum -a 256 "$got_dir/$(basename "$ZIP")" | cut -d' ' -f1)"
 cgot="$(shasum -a 256 "$got_dir/$(basename "$CLI")" | cut -d' ' -f1)"
+# checksums.txt is what install.sh and self-update trust: it must be the one written here, byte for byte.
+sums_same=0; cmp -s "$got_dir/checksums.txt" "$DIST/checksums.txt" && sums_same=1
 rm -rf "$got_dir"
 [ "$got" = "$SHA" ] || die "the uploaded zip has SHA-256 $got, expected $SHA; $TAG stays a draft (or as it was)"
 [ "$cgot" = "$CLI_SHA" ] || die "the uploaded CLI tarball has SHA-256 $cgot, expected $CLI_SHA; $TAG stays a draft (or as it was)"
+[ "$sums_same" = 1 ] || die "the uploaded checksums.txt differs from $DIST/checksums.txt; $TAG stays a draft (or as it was)"
 # Only now public (a release that was public already stays so).
 gh release edit "$TAG" --repo "$REPO" --draft=false >/dev/null
 url="https://github.com/$REPO/releases/download/$TAG/$(basename "$ZIP")"
 got="$(curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 "$url" | shasum -a 256 | cut -d' ' -f1)"
 [ "$got" = "$SHA" ] || die "the published zip has SHA-256 $got, expected $SHA ($url)"
+# The CLI as install.sh fetches it: the tarball and checksums.txt from their public URLs.
+url="https://github.com/$REPO/releases/download/$TAG/$(basename "$CLI")"
+got="$(curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 "$url" | shasum -a 256 | cut -d' ' -f1)"
+[ "$got" = "$CLI_SHA" ] || die "the published CLI tarball has SHA-256 $got, expected $CLI_SHA ($url)"
+url="https://github.com/$REPO/releases/download/$TAG/checksums.txt"
+curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 "$url" | cmp -s - "$DIST/checksums.txt" \
+  || die "the published checksums.txt differs from $DIST/checksums.txt ($url)"
 echo "Published: https://github.com/$REPO/releases/tag/$TAG"
 
 # --- Sparkle: sign the published zip, add it to the appcast (served by the website) --------

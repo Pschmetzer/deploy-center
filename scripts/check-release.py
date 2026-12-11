@@ -11,6 +11,11 @@
 - Once the tag vVERSION exists (release.sh --publish made the release), the newest appcast
   item is VERSION: until the appcast PR is merged, installed copies are never offered it.
   Without the tag (between bump and publish) the appcast may still name the release before.
+- Every appcast item can update someone: an enclosure with an https URL naming its own version's zip
+  (.../vX.Y.Z/DeployCenter-X.Y.Z-universal.zip), a length above 0, an EdDSA signature (sparkle:edSignature,
+  64 bytes in base64) and a minimumSystemVersion; sparkle:version and shortVersionString agree; no version twice.
+- build.sh writes the Sparkle keys into Info.plist: SUPublicEDKey (32 bytes in base64), an https SUFeedURL
+  and SUVerifyUpdateBeforeExtraction true (the signature is checked before the zip is unpacked).
 Exits 1 and lists each mismatch. Standard library only, no network.
 """
 import os
@@ -101,6 +106,21 @@ if os.path.exists(os.path.join(root, "build.sh")) and os.path.exists(os.path.joi
     elif min_os and not re.search(r"depends_on macos: :\w+", made.stdout):
         problems.append(f"the Homebrew cask names no oldest macOS for MIN_OS {min_os.group(1)}")
 
+# The Sparkle keys build.sh writes into Info.plist: without them (or with an http feed) updates are unchecked or refused.
+if os.path.exists(os.path.join(root, "build.sh")):
+    bsh = read("build.sh")
+    key = re.search(r'^PUBLIC_ED_KEY="\$\{SPARKLE_PUBLIC_KEY:-([^}]*)\}"', bsh, re.M)
+    if not key or not re.fullmatch(r"[A-Za-z0-9+/]{43}=", key.group(1)):
+        problems.append("build.sh: PUBLIC_ED_KEY is not a 32-byte EdDSA public key in base64")
+    feed = re.search(r'^FEED_URL="\$\{SPARKLE_FEED_URL:-([^}]*)\}"', bsh, re.M)
+    if not feed or not feed.group(1).startswith("https://"):
+        problems.append("build.sh: FEED_URL is not an https URL")
+    for k, want in (("SUPublicEDKey", "${PUBLIC_ED_KEY}"), ("SUFeedURL", "${FEED_URL}")):
+        if f"<key>{k}</key><string>{want}</string>" not in bsh:
+            problems.append(f"build.sh: Info.plist does not set {k} to {want}")
+    if "<key>SUVerifyUpdateBeforeExtraction</key><true/>" not in bsh:
+        problems.append("build.sh: Info.plist does not set SUVerifyUpdateBeforeExtraction to true")
+
 items = []
 sizes = {}
 try:
@@ -108,10 +128,30 @@ try:
     for item in channel.findall("item") if channel is not None else []:
         v = (item.findtext(SPARKLE + "shortVersionString") or item.findtext(SPARKLE + "version") or "").strip()
         if re.fullmatch(r"\d+\.\d+\.\d+", v):
+            if v in items:
+                problems.append(f"site/appcast.xml: {v} is listed twice")
             items.append(v)
+            build = (item.findtext(SPARKLE + "version") or "").strip()
+            short = (item.findtext(SPARKLE + "shortVersionString") or "").strip()
+            if build and short and build != short:
+                problems.append(f"site/appcast.xml: {v}: sparkle:version {build} and shortVersionString {short} differ")
+            if not (item.findtext(SPARKLE + "minimumSystemVersion") or "").strip():
+                problems.append(f"site/appcast.xml: {v}: no sparkle:minimumSystemVersion")
             enc = item.find("enclosure")
-            if enc is not None and enc.get("length", "").isdigit():
+            if enc is None:
+                problems.append(f"site/appcast.xml: {v}: no enclosure (nothing to download)")
+                continue
+            if enc.get("length", "").isdigit() and int(enc.get("length")) > 0:
                 sizes[v] = int(enc.get("length"))
+            else:
+                problems.append(f"site/appcast.xml: {v}: enclosure length is not a number above 0 ({enc.get('length')!r})")
+            url = enc.get("url", "")
+            if not url.startswith("https://"):
+                problems.append(f"site/appcast.xml: {v}: enclosure URL is not https: {url!r}")
+            elif not url.endswith(f"/v{v}/DeployCenter-{v}-universal.zip"):
+                problems.append(f"site/appcast.xml: {v}: enclosure URL names another release: {url}")
+            if not re.fullmatch(r"[A-Za-z0-9+/]{86}==", enc.get(SPARKLE + "edSignature", "")):
+                problems.append(f"site/appcast.xml: {v}: no valid sparkle:edSignature (Sparkle refuses the update)")
         else:
             problems.append(f"site/appcast.xml: an item without an x.y.z version ({v!r})")
 except (ET.ParseError, OSError) as e:

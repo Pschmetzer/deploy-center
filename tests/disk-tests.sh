@@ -352,5 +352,41 @@ rm -f "$DEPLOYS_CONFIG/disk/last-free"; cli disk free --yes --auto >/dev/null 2>
 expect "auto-all: old worktree retired by the automatic run" "$([ -d "$O/.claude/worktrees/auto" ] && echo kept || echo gone)" gone
 cli disk auto-all off >/dev/null
 
+# History: the tick records the free space at most once an hour, keeps 90 days; `disk history` gives the trend.
+H="$tmp/hcfg"; mkdir -p "$H/disk"; echo '{"time":9999999999}' > "$H/disk/report.json"
+htick() { DEPLOYS_CONFIG="$H" DEPLOYS_DISK_NOW="$1" DEPLOYS_DISK_FREE_KB="$2" cli disk tick; }
+hist() { DEPLOYS_CONFIG="$H" DEPLOYS_DISK_NOW="$1" cli disk history "${@:2}"; }
+expect "history: none yet" "$(hist 1000000 | head -n 1 | cut -c1-15)" "No history yet:"
+t0=1000000; d=86400
+htick "$t0" 104857600
+htick $(( t0 + 1200 )) 104000000
+expect "history: at most one point an hour" "$(wc -l < "$H/disk/history.jsonl" | tr -d ' ')" 1
+# 2 GB less every day for 8 days, one tick a day.
+for i in 1 2 3 4 5 6 7 8; do htick $(( t0 + i * d )) $(( 104857600 - i * 2097152 )); done
+expect "history: one point per tick an hour apart" "$(wc -l < "$H/disk/history.jsonl" | tr -d ' ')" 9
+now=$(( t0 + 8 * d ))
+expect "history: GB per day" "$(json=1 hist "$now" --json | jq -c .gbPerDay)" -2
+expect "history: days until full" "$(json=1 hist "$now" --json | jq -c .daysUntilFull)" 42
+expect "history: text says when full" "$(hist "$now" | grep -c 'Full in about 42 days')" 1
+# Growing free space: no days until full.
+htick $(( now + d )) 419430400
+expect "history: growing gives null" "$(json=1 hist $(( now + d )) --json | jq -c .daysUntilFull)" null
+# 90 days later the old points are gone.
+htick $(( t0 + 100 * d )) 50000000
+expect "history: 90 days kept" "$(jq -s "map(select(.time < $(( t0 + 10 * d )))) | length" "$H/disk/history.jsonl")" 0
+expect "history: too little data, no trend" "$(json=1 hist $(( t0 + 100 * d )) --json | jq -c '[.gbPerDay, .daysUntilFull, .freeKB]')" '[null,null,50000000]'
+# Own leftovers: old deploys-prs temp folders, old Node compile cache entries, stale scan mirrors.
+mkdir -p "$TMPDIR/deploys-prs.old1/wt" "$TMPDIR/deploys-prs.new1" "$TMPDIR/node-compile-cache/v1" "$TMPDIR/node-compile-cache/v2"
+touch -t 202001010000 "$TMPDIR/deploys-prs.old1" "$TMPDIR/node-compile-cache/v1"
+SM="$DEPLOYS_CONFIG/scan/repos"; mkdir -p "$SM/old-repo/.git" "$SM/new-repo/.git"
+touch -t 202001010000 "$SM/old-repo/.git/HEAD"; touch "$SM/new-repo/.git/HEAD"
+cli disk free --yes >/dev/null 2>&1
+expect "own temp: old folder gone" "$([ -d "$TMPDIR/deploys-prs.old1" ] && echo kept || echo gone)" gone
+expect "own temp: new folder stays" "$([ -d "$TMPDIR/deploys-prs.new1" ] && echo kept)" kept
+expect "node cache: old entry gone" "$([ -d "$TMPDIR/node-compile-cache/v1" ] && echo kept || echo gone)" gone
+expect "node cache: fresh entry stays" "$([ -d "$TMPDIR/node-compile-cache/v2" ] && echo kept)" kept
+expect "scan mirror: stale one gone" "$([ -d "$SM/old-repo" ] && echo kept || echo gone)" gone
+expect "scan mirror: fresh one stays" "$([ -d "$SM/new-repo" ] && echo kept)" kept
+
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"
