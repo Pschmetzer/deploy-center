@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: is:heavy and is:unread in the search.
 - Main list: ⌥⌘L copies the error of the highlighted row's failed deploy.
 - Main list: ⌥⌘V copies the waiting commits of the highlighted row.
 - Claude Code sessions window: is:pinned and is:muted in the search.
