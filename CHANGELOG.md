@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys disk clear hf-old`: deletes revisions in the Hugging Face hub cache that no ref points to, with the blobs only they use; the current revision of each model stays. The plan (`--json`) lists the models and GB. In Free Disk Space: "Old model revisions (Hugging Face)", with confirmation
 - Tab completion offers the subcommands of `deploys control` (list, count, show, send, abort, unsend, log, history, clean, watch, alert, limit)
 - Main window: ⌥⌘A copies the repo address of the highlighted row.
 - `deploys group add` prints the order as "Group stack: api -> web" again, instead of "Group stack: -> api -> web"

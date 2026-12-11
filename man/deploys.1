@@ -184,7 +184,6 @@ No key is ever printed.
   deploys tips [\-\-all] [\-\-json]             one hint per call on a command this Mac has never used
   deploys control list|send|abort|clean   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
   deploys slowbuilds [\-\-days 30] [\-\-threshold 40]   projects whose newest builds are much slower than usual (journal)
-  deploys report [\-\-week|\-\-month] [\-\-json|\-\-csv]   the week or the month: deploys, failures, build minutes, savings (journal)
   deploys settings export|import|list|backup|backups|diff   this Mac's settings in one file, without keys; dated backups
   deploys where                             config folder, version, key source, logins
   deploys self\-update \-\-check [\-\-json]      is a newer release out? only checks and prints (exit 10: yes)
@@ -276,6 +275,9 @@ folders (:\-separated) the disk map scans instead of the home folder and the sys
 .B DEPLOYS_DISK_MAP_TIMEOUT
 seconds the disk map may scan (default 1800)
 .TP
+.B DEPLOYS_DISK_DUPES_TIMEOUT
+seconds deploys disk dupes may search for big files (default 1800)
+.TP
 .B DEPLOYS_DEPS_DAYS
 days a dependency folder (node_modules, .next …) must be untouched before deploys disk offers it (default 14)
 .TP
@@ -287,6 +289,9 @@ where the Claude desktop app keeps its sessions; deploys disk keeps the worktree
 .TP
 .B DEPLOYS_GIT_BLOAT_MIN_KB
 how many KB a repo's packs must exceed twice its objects before deploys disk offers to repack it (default 1048576, 1 GB)
+.TP
+.B DEPLOYS_CONTROL_QUIET
+hours in which deploys control alert (and watch \-\-notify) tells nothing, e.g. 22\-7 (22:00 to 6:59) or 12\-13; a hang that lasts is told once they are over
 .TP
 .B DEPLOYS_CONTROL_STUCK_MIN
 minutes after which deploys control list calls a session stuck (default 20; a command with its own rule in deploys control limit gets that)

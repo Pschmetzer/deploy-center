@@ -528,5 +528,32 @@ else
   expect "dedupe: the search finds the copies" "$(DEPLOYS_DISK_DEDUPE_OS=Darwin json=1 cli disk clear dedupe --refresh --json | jq -c '{count, kb}')" '{"count":2,"kb":392}'
 fi
 
+# hf-old: revisions in the Hugging Face hub cache that no ref names go; the current one stays.
+H="$HOME/.cache/huggingface/hub/models--acme--tiny-model"
+mkdir -p "$H/refs" "$H/blobs" "$H/snapshots/aaa1111/sub" "$H/snapshots/bbb2222"
+echo bbb2222 > "$H/refs/main"
+dd if=/dev/zero of="$H/blobs/b-old" bs=1024 count=300 2>/dev/null; dd if=/dev/zero of="$H/blobs/b-new" bs=1024 count=100 2>/dev/null
+echo shared > "$H/blobs/b-shared"
+ln -s ../../../blobs/b-old "$H/snapshots/aaa1111/sub/weights.bin"; ln -s ../../blobs/b-shared "$H/snapshots/aaa1111/config.json"
+ln -s ../../blobs/b-new "$H/snapshots/bbb2222/weights.bin"; ln -s ../../blobs/b-shared "$H/snapshots/bbb2222/config.json"
+N="$HOME/.cache/huggingface/hub/datasets--acme--norefs"   # no refs: the newest snapshot stays
+mkdir -p "$N/blobs" "$N/snapshots/c1" "$N/snapshots/c2"
+echo x > "$N/blobs/x1"; echo y > "$N/blobs/x2"; ln -s ../../blobs/x1 "$N/snapshots/c1/f"; ln -s ../../blobs/x2 "$N/snapshots/c2/f"
+touch -t 202001010000 "$N/snapshots/c1"
+P="$HOME/.cache/huggingface/hub/models--acme--loading"   # a download in progress: left alone
+mkdir -p "$P/refs" "$P/blobs" "$P/snapshots/d1" "$P/snapshots/d2"; echo d2 > "$P/refs/main"; echo z > "$P/blobs/z.incomplete"
+plan="$(json=1 cli disk clear hf-old --json)"
+expect "hf-old: plan lists the models" "$(echo "$plan" | jq -r '[.items[].name] | join(",")')" "acme/tiny-model (model),acme/norefs (dataset)"
+expect "hf-old: plan counts the old blob" "$(echo "$plan" | jq '.items[0].kb >= 300 and .items[0].kb < 400')" true
+expect "hf-old: the plan deletes nothing" "$(ls "$H/blobs" | wc -l | tr -d ' ')" 3
+expect "hf-old: text plan" "$(cli disk clear hf-old | grep -c 'acme/tiny-model')" 1
+res="$(json=1 cli disk clear hf-old --yes --json)"
+expect "hf-old: result" "$(echo "$res" | jq -c '{deleted, ok}')" '{"deleted":true,"ok":true}'
+expect "hf-old: old revision and its blob gone, current one stays" "$(ls "$H/snapshots" | tr '\n' ' ')$(ls "$H/blobs" | tr '\n' ' ')" "bbb2222 b-new b-shared "
+expect "hf-old: the current revision still resolves" "$(cat "$H/snapshots/bbb2222/config.json")" shared
+expect "hf-old: without refs the newest stays" "$(ls "$N/snapshots" | tr '\n' ' ')$(ls "$N/blobs" | tr '\n' ' ')" "c2 x2 "
+expect "hf-old: a download in progress is left alone" "$(ls "$P/snapshots" | tr '\n' ' ')" "d1 d2 "
+expect "hf-old: nothing left" "$(json=1 cli disk clear hf-old --json | jq .count)" 0
+
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"

@@ -45,6 +45,7 @@ disk_clear_more_what() {
   case "$1" in
     sim-runtimes) echo "simulator runtimes that are not the newest of their platform (xcrun simctl runtime delete); Xcode downloads one again when you need it" ;;
     docker-volumes) echo "docker volume prune -f: Docker volumes that no container uses, with the data in them (databases too); this cannot be undone. Volumes of containers, also stopped ones, stay" ;;
+    *) ! declare -F disk_apps_what >/dev/null || disk_apps_what "$1" ;;
   esac
 }
 disk_clear_more_list() {
@@ -56,6 +57,7 @@ disk_clear_more_list() {
       kb="$(perl -e 'alarm shift; exec @ARGV' 60 "$d" system df --format '{{json .}}' 2>/dev/null | jq -r 'select(.Type == "Local Volumes") | .Reclaimable // "0B"' 2>/dev/null | head -n 1)"
       kb="$(disk_unit_kb "${kb:-0B}")"
       perl -e 'alarm shift; exec @ARGV' 60 "$d" volume ls -q --filter dangling=true 2>/dev/null | awk -v kb="${kb:-0}" 'NF { printf "%s\t%s\t%s\n", $1, (NR == 1 ? kb : 0), $1 }' ;;
+    *) ! declare -F disk_apps_list >/dev/null || disk_apps_list "$1" ;;
   esac
 }
 disk_clear_more_run() {
@@ -72,6 +74,7 @@ disk_clear_more_run() {
     docker-volumes)
       disk_docker_up || { echo "Docker does not run: start Docker Desktop first." >&2; return 1; }
       "${DEPLOYS_DOCKER_BIN:-docker}" volume prune -f ;;
+    *) declare -F disk_apps_run >/dev/null && disk_apps_run "$1" ;;
   esac
 }
 
@@ -79,7 +82,7 @@ disk_clear_more_run() {
 disk_clear_more() {
   local id="" yes=0 a l n kb before after freed ok=true
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --json) ;; -*) die "Usage: deploys disk clear <id> [--yes] [--json]" ;; *) id="$a" ;; esac; done
-  case " $DISK_CLEAR_MORE " in *" $id "*) ;; *) die "Usage: deploys disk clear <id> [--yes] [--json]" ;; esac
+  case " $DISK_CLEAR_MORE ${DISK_CLEAR_APPS:-} " in *" $id "*) [ -n "$id" ] ;; *) false ;; esac || die "Usage: deploys disk clear <id> [--yes] [--json]"
   l="$(disk_clear_more_list "$id")"
   n="$(printf '%s' "$l" | grep -c . || true)"
   kb="$(printf '%s\n' "$l" | awk -F'\t' '{s+=$2} END{print s+0}')"
