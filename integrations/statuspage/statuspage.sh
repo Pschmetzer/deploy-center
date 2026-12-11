@@ -119,7 +119,13 @@ public_url() {
   case "$1" in https://*|http://*) ;; *) return 1 ;; esac
   host="$(printf '%s' "$1" | sed -E 's#^[a-zA-Z]+://([^/?#]*@)?##; s#[/?#].*$##')"
   case "$host" in \[*) return 1 ;; esac
-  host="$(printf '%s' "${host%%:*}" | tr 'A-Z' 'a-z')"
+  host="$(printf '%s' "${host%%:*}" | tr 'A-Z' 'a-z')"; host="${host%.}"
+  # An address written as numbers must be the plain a.b.c.d form: curl also reads 0x7f.1, 0177.0.0.1 or 2130706433
+  # as 127.0.0.1, and those would slip past the ranges below. (A name that resolves to a private address is not
+  # caught here: only the redirect targets are checked, and the page's author picks the first URL.)
+  if printf '%s' "$host" | grep -Eq '^[0-9a-fx.]+$' && ! printf '%s' "$host" | grep -Eq '[g-wyz]|[a-f][a-f0-9]*[a-f]$'; then
+    printf '%s' "$host" | grep -Eq '^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}$' || return 1
+  fi
   case "$host" in
     ''|localhost|*.localhost|*.local|*.internal|*.lan|*.home|*.corp|127.*|10.*|192.168.*|169.254.*|0.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*|100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*) return 1 ;;
     *.*) return 0 ;;
