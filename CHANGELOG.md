@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keyboard shortcuts (⌘/): the sessions window's keys have their own group.
 - Claude Code sessions window: the state of a row says in its tooltip what happened last.
 - Main window: ⌥⌘E opens the highlighted row in its own window.
 - Main window: ⌥⌘C copies the site address of the highlighted row.

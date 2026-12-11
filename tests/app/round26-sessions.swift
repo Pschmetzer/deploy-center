@@ -10,3 +10,10 @@ import AppKit
     expect("26-1 unknown", SessionControlText.eventText("NewHook") ?? "nil", L("Last: NewHook", "Zuletzt: NewHook"))
     expect("26-1 none", SessionControlText.eventText(nil) ?? "nil", "nil")
 }
+
+@MainActor func suite_round26_keys() {
+    // 2: the sessions window has its own group in the shortcut list.
+    let g = ShortcutCatalog.groups.first { $0.name == L("Claude Code sessions", "Claude-Code-Sitzungen") }
+    expect("26-2 group", g != nil, true)
+    expect("26-2 keys", g?.entries.map(\.keys) ?? [], ["⌘F", "⌘R", "⌘J"])
+}
