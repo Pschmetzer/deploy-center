@@ -102,6 +102,10 @@ enum SessionControlText {
          L("Stop the long-running command and say why it took so long.", "Beende den lang laufenden Befehl und sag, warum er so lange gebraucht hat.")]
     }
 
+    /// The list as the window shows it: all live sessions, or only the stuck ones.
+    static func shown(_ live: [ControlSession], onlyStuck: Bool) -> [ControlSession] { onlyStuck ? live.filter(\.stuck) : live }
+    static func onlyStuckTitle(_ n: Int) -> String { L("Only stuck (\(n))", "Nur hängende (\(n))") }
+
     static func summary(_ all: [ControlSession]) -> String {
         let l = live(all), stuck = l.filter(\.stuck).count
         if stuck > 0 { return L("Claude Code: \(l.count) live, \(stuck) stuck", "Claude Code: \(l.count) aktiv, \(stuck) hängen") }
@@ -218,10 +222,20 @@ struct SessionControlView: View {
     @ObservedObject var store = SessionControlStore.shared
     @State private var composing: ControlSession?
     @State private var text = ""
+    /// Only the sessions that hang (IDEEN-18 5); remembered.
+    @AppStorage("sessionControlOnlyStuck") private var onlyStuck = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(L("Claude Code sessions", "Claude-Code-Sitzungen")).font(.title2.bold())
+            HStack {
+                Text(L("Claude Code sessions", "Claude-Code-Sitzungen")).font(.title2.bold())
+                Spacer()
+                if !store.live.isEmpty {
+                    Toggle(SessionControlText.onlyStuckTitle(store.stuckCount), isOn: $onlyStuck)
+                        .toggleStyle(.button).controlSize(.small)
+                        .help(L("Show only the sessions that hang", "Nur die Sitzungen zeigen, die hängen"))
+                }
+            }
             if let e = store.failed {
                 Text(e).foregroundStyle(.secondary)
             } else if store.loaded && store.live.isEmpty {
@@ -230,7 +244,12 @@ struct SessionControlView: View {
                     .foregroundStyle(.secondary)
             } else {
                 ScrollView {
-                    VStack(spacing: 8) { ForEach(store.live) { row($0) } }
+                    VStack(spacing: 8) {
+                        ForEach(SessionControlText.shown(store.live, onlyStuck: onlyStuck)) { row($0) }
+                        if onlyStuck && store.stuckCount == 0 {
+                            Text(L("No session hangs.", "Keine Sitzung hängt.")).foregroundStyle(.secondary)
+                        }
+                    }
                 }
             }
             if let m = store.message { Text(m).font(.caption).foregroundStyle(.secondary) }

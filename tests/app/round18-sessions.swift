@@ -48,4 +48,12 @@ func controlSession(_ id: String = "aaaa1111", state: String = "waiting", lastTo
         expect("18-4 four templates", t.count, 4)
         expect("18-4 no template approves anything", t.contains { text in ["approve", "allow", "yes", "genehmig", "erlaub"].contains { word in text.lowercased().contains(word) } }, false)
     }
+
+    // 5: "Only stuck".
+    do {
+        let all = [controlSession("a", stuck: true), controlSession("b")]
+        expect("18-5 only stuck filters", SessionControlText.shown(all, onlyStuck: true).map(\.session), ["a"])
+        expect("18-5 off shows all", SessionControlText.shown(all, onlyStuck: false).count, 2)
+        expect("18-5 title counts", SessionControlText.onlyStuckTitle(1), L("Only stuck (1)", "Nur hängende (1)"))
+    }
 }

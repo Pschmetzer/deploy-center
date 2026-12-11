@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: an "Only stuck (n)" switch shows just the sessions that hang
 - Claude Code sessions window: the message sheet has templates ("What is the status?", "Run the tests and report", "Commit and push what is finished"); a template only fills the field
 - Claude Code sessions window: the running Bash calls of a session unfold, each with its age, number of processes and command
 - Claude Code sessions window: "Ask to stop …" asks first and says what the session is doing
