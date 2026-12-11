@@ -1,7 +1,7 @@
 // The Shortcuts actions for the Mac itself (app/MacIntents.swift): the load brake's answer, what "Relieve the Mac" lists.
 import Foundation
 
-func suite_mac_intents() {
+@MainActor func suite_mac_intents() {
     // The brake: on, and paused with the minutes left.
     expect("mac intents: brake on", MacIntentText.brake(BrakeState(paused: false, minutesLeft: 0))
            .hasPrefix(L("The load brake is on", "Die Lastbremse ist an")), true)

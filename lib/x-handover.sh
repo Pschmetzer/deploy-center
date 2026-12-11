@@ -80,9 +80,11 @@ handover_held() {
   [ ! -s "$CONFIG_DIR/snoozed.json" ] || snz="$(jq -c 'if type == "object" then . else {} end' "$CONFIG_DIR/snoozed.json" 2>/dev/null)" || snz='{}'
   [ -n "$locks" ] || locks='{}'; [ -n "$snz" ] || snz='{}'
   if declare -F limit_load >/dev/null && declare -F limit_denied >/dev/null; then
-    for n in $(limit_load | jq -r 'keys[]' 2>/dev/null); do
+    # read line by line: the key "*" (all projects) must not become a file name
+    while IFS= read -r n; do
+      [ -n "$n" ] || continue
       lim="$lim$(jq -nc --arg p "$n" --arg w "$(limit_denied "$n")" 'if $w == "" then empty else {project:$p, kind:"limit", why:$w, until:null} end')"$'\n'
-    done
+    done < <(limit_load | jq -r 'keys[]' 2>/dev/null)
   fi
   jq -nc --argjson now "$1" --argjson l "$locks" --argjson s "$snz" --arg lim "$lim" '
     [ ($l | to_entries[] | select(.value | type == "object") | {project:.key, kind:"lock", why:(.value.reason // null), until:null}),

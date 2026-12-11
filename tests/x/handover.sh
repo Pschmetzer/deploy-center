@@ -75,6 +75,8 @@ has "text: held back" "$txt" "Held back:"
 has "text: the lock" "$txt" "web  lock: migration running"
 has "text: the limit" "$txt" "api  limit: api had 1 production start(s) in the last hour"
 has "text: the snooze with its end" "$txt" "blog  snooze (until "
+printf '{"*":{"max":1,"per":"h"}}' > "$DEPLOYS_CONFIG/limits.json"
+expect "a limit for all projects is one entry, not a file name" "$(cli handover --no-budget --json | jq -c '[.held[] | select(.kind == "limit") | .project]')" '["*"]'
 rm -f "$DEPLOYS_CONFIG/project-locks.json" "$DEPLOYS_CONFIG/snoozed.json" "$DEPLOYS_CONFIG/limits.json"
 has "more lists it" "$(cli more)" "handover"
 exit "$fails"
