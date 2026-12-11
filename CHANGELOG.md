@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Main window: ⌥⌘S copies the summary of the highlighted row.
 - Main window: ⌥⌘O opens the site of the highlighted row.
 - `deploys failing` names an open claim (`deploys claim`) next to the failure, with its note and end; `--json` has it as `claim`
 - Claude Code sessions window: "Use the last message" puts the message last sent to a session back into the field.
