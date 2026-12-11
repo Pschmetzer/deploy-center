@@ -49,6 +49,7 @@ expect "pid is the claude process" "$(jq -r .pid "$hb")" "$fake"
 [ "$(jq -r .pid "$hb")" = "$fake" ] || { echo "Stopping: the heartbeat names another process."; exit 1; }
 expect "bash call recorded, newline folded" "$(jq -r .bash.command "$hb")" "npx vitest run"
 expect "folder" "$(jq -r .cwd "$hb")" "/w/shop"
+expect "list --json: folder, the last part of cwd" "$("$D" control list --json | jq -r '.[0].folder')" "shop"
 
 j="$("$D" control list --json --stuck-min 0)"
 expect "listed as working" "$(jq -r '.[0].state' <<<"$j")" "working"
