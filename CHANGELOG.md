@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the search also knows is:asking (a permission question open) and is:quiet.
 - Main list: ⌥⌘B opens the monthly budget of the highlighted Vercel row.
 - Main list: ⌥⌘T opens "Pages to check after deploy" for the highlighted row.
 - Claude Code sessions window: "Copy stuck" copies the rows of all stuck sessions as text.
