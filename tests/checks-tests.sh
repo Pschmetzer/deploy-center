@@ -123,6 +123,18 @@ cwl --remove >/dev/null
 expect "clean-worktrees: --remove takes only the stale one" "$(ls "$cw/repo/.claude/worktrees" | tr '\n' ' ')" "dirty unpushed "
 expect "clean-worktrees: its merged branch goes with it" "$(git -C "$cw/repo" branch --list wt-old | wc -l | tr -d ' ')" 0
 
+# --- scripts/ci-step-times.py: the slowest steps of a run, from the run's job list ---
+st="$(python3 -I scripts/ci-step-times.py tests/fixtures/ci/jobs.json)"
+expect "ci-step-times: five rows" "$(echo "$st" | grep -c '^| [a-z]')" 5
+expect "ci-step-times: the slowest first" "$(echo "$st" | grep '^| [a-z]' | head -1)" "| test | Script tests | 11m 26s | success |"
+expect "ci-step-times: a skipped step is left out" "$(echo "$st" | grep -c 'Upload')" 0
+expect "ci-step-times: a step still running is left out" "$(echo "$st" | grep -c 'Still running')" 0
+expect "ci-step-times: a pipe in a step name does not break the table" "$(echo "$st" | grep -c 'Build / universal')" 1
+expect "ci-step-times: --top 2" "$(python3 -I scripts/ci-step-times.py tests/fixtures/ci/jobs.json --top 2 | grep -c '^| [a-z]')" 2
+expect "ci-step-times: no jobs, no table" "$(echo '{"jobs": []}' > "$tmp/nojobs.json"; python3 -I scripts/ci-step-times.py "$tmp/nojobs.json" | tail -1)" "No finished steps."
+expect "ci-step-times: a missing file is exit 2" "$(python3 -I scripts/ci-step-times.py "$tmp/none.json" 2>/dev/null; echo $?)" 2
+expect "ci.yml: step-times runs on the weekly run only" "$(sed -n '/^  step-times:/,/^  [a-z]/p' .github/workflows/ci.yml | grep -c "if: always() && github.event_name == 'schedule'")" 1
+
 echo
 if [ "$fails" -gt 0 ]; then echo "$fails failed"; exit 1; fi
 echo "All check-script tests passed."

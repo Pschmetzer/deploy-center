@@ -257,6 +257,30 @@ jobs:
       - name: Run the quick suites twice and compare
         run: bash scripts/flaky-check.sh --quick | tee -a "$GITHUB_STEP_SUMMARY"
 
+  step-times:
+    # The weekly run only: the five slowest steps of this run across the test jobs, in the run's summary
+    # (scripts/ci-step-times.py), so a suite that grows slow shows up week by week. Reads the run's own job list.
+    if: always() && github.event_name == 'schedule'
+    needs: [test, linux-cli, integrations]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The slowest steps of this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" > "$RUNNER_TEMP/jobs.json"
+          python3 -I scripts/ci-step-times.py "$RUNNER_TEMP/jobs.json" | tee -a "$GITHUB_STEP_SUMMARY"
+
   linux-cli:
     # The CLI on Linux (GNU date/stat/sed, bash 5), as README, Docker image and Action promise.
     runs-on: ubuntu-latest
