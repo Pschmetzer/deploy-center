@@ -121,6 +121,86 @@ extension SearchQuery {
     }
 }
 
+/// One filter that is on, as a chip with "×" under the quick filters (IDEEN-17 6). `id` is what
+/// `ActiveFilters.removing` takes: a token (`is:failed`), `platform`, `repo`, `text` or `changed`.
+struct ActiveFilter: Equatable {
+    let id: String
+    let title: String
+}
+
+enum ActiveFilters {
+    /// The filters the search text and "Changed only" switch on, in the order the chips show them.
+    static func list(_ raw: String, onlyChanged: Bool) -> [ActiveFilter] {
+        let q = SearchQuery(raw)
+        var out: [ActiveFilter] = []
+        for f in QuickFilter.allCases where f.active(in: raw) { out.append(ActiveFilter(id: f.token, title: f.title)) }
+        if let p = q.platform {
+            let name = Platform.allCases.first(where: { $0.cli == p })?.rawValue ?? p
+            out.append(ActiveFilter(id: "platform", title: L("Platform: \(name)", "Plattform: \(name)")))
+        }
+        if let r = q.repo { out.append(ActiveFilter(id: "repo", title: "Repo: " + (Demo.on ? Demo.mask(r) : r))) }
+        if !q.text.isEmpty { out.append(ActiveFilter(id: "text", title: "\u{201C}" + q.text + "\u{201D}")) }
+        if onlyChanged { out.append(ActiveFilter(id: "changed", title: L("Changed only", "Nur mit Änderungen"))) }
+        return out
+    }
+
+    /// The search text without one filter. `changed` is no part of it and leaves it as it is.
+    static func removing(_ id: String, from raw: String) -> String {
+        let words = raw.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let kept = words.filter { w in
+            let one = SearchQuery(w)
+            switch id {
+            case "platform": return one.platform == nil
+            case "repo": return one.repo == nil
+            case "text": return one.text.isEmpty   // operators stay, words go
+            case "changed": return true
+            default: return w.lowercased() != id
+            }
+        }
+        return kept.joined(separator: " ")
+    }
+}
+
+/// The chips of the filters that are on, each with "×", and "Clear all filters". Scrolls sideways in a
+/// narrow window instead of cutting chips off.
+struct ActiveFilterChips: View {
+    @Binding var search: String
+    @Binding var onlyChanged: Bool
+
+    var body: some View {
+        let list = ActiveFilters.list(search, onlyChanged: onlyChanged)
+        if !list.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    Text(L("Filters:", "Filter:")).font(.caption).foregroundStyle(.secondary)
+                    ForEach(list, id: \.id) { f in
+                        Button {
+                            if f.id == "changed" { onlyChanged = false } else { search = ActiveFilters.removing(f.id, from: search) }
+                        } label: {
+                            HStack(spacing: 3) {
+                                Text(f.title).lineLimit(1)
+                                Image(systemName: "xmark").font(.caption2.weight(.bold)).accessibilityHidden(true)
+                            }
+                            .font(.caption)
+                            .padding(.horizontal, 8).padding(.vertical, 2)
+                            .background(Capsule().fill(Color.accentColor.opacity(0.18)))
+                        }
+                        .buttonStyle(.plain)
+                        .help(L("Remove this filter", "Diesen Filter entfernen"))
+                        .accessibilityLabel(L("Remove filter \(f.title)", "Filter \(f.title) entfernen"))
+                    }
+                    if list.count > 1 {
+                        Button(L("Clear all filters", "Alle Filter löschen")) { search = ""; onlyChanged = false }
+                            .buttonStyle(.link).font(.caption)
+                    }
+                }
+                .padding(.horizontal, 12)
+            }
+            .padding(.bottom, 4)
+        }
+    }
+}
+
 /// The chip row. `platforms` are the provider ids of the tabs ("vercel", "render"); one chip shows the
 /// one in the search, and ⌥⌘4 or a click moves on.
 struct QuickFilterBar: View {
