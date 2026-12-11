@@ -26,6 +26,7 @@ import Foundation
     suite_core_d1_clean()
     suite_core_d1_disk()
     suite_core_d1_dupes()
+    suite_core_d1_tasks()
 }
 
 @MainActor func suite_core_d1_clean() {
@@ -70,4 +71,21 @@ import Foundation
     expect("d1 dupes exclude folder", DupeRules.apply(excluded: ["/b"], to: g).count, 0)
     expect("d1 dupes exclude one", DupeRules.apply(excluded: ["/a"], to: g).first?.paths ?? [], ["/b/y", "/b/z"])
     expect("d1 dupes clones", DupeRules.distinctCopies(["a", "b", "c"], cloneIDs: ["a": 1, "b": 1, "c": 2]), 2)
+}
+
+@MainActor func suite_core_d1_tasks() {
+    func task(_ id: String, _ last: TaskFire?) -> ScheduledTask {
+        ScheduledTask(id: id, name: nil, repo: "o/\(id)", blocks: [], schedule: TaskSchedule(kind: "daily", at: "02:00", date: nil, minute: nil, days: nil), model: nil, on: true, account: nil, last: last)
+    }
+    var h = TaskRules.record([:], tasks: [task("a", TaskFire(status: "pending", slot: "s1", session: nil, error: nil))])
+    h = TaskRules.record(h, tasks: [task("a", TaskFire(status: "fired", slot: "s1", session: nil, error: nil))])
+    expect("d1 tasks same slot replaced", h["a"]?.map(\.status) ?? [], ["fired"])
+    for i in 2...14 { h = TaskRules.record(h, tasks: [task("a", TaskFire(status: "fired", slot: "s\(i)", session: nil, error: nil))]) }
+    expect("d1 tasks max 10", h["a"]?.count ?? 0, 10)
+    expect("d1 tasks removed task forgotten", TaskRules.record(h, tasks: []).isEmpty, true)
+    let d = TaskRules.duplicate(task("a", TaskFire(status: "fired", slot: nil, session: nil, error: nil)))
+    expect("d1 tasks duplicate", d.id.isEmpty && d.on == false && d.last == nil, true)
+    let list = [task("a", nil), task("c", nil)]
+    expect("d1 tasks restore", TaskRules.restore(task("b", nil), at: 1, in: list).map(\.id), ["a", "b", "c"])
+    expect("d1 tasks restore once", TaskRules.restore(task("a", nil), at: 0, in: list).count, 2)
 }
