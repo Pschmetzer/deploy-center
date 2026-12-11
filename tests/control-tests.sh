@@ -41,7 +41,7 @@ sleep 1.5
 
 hb="$DEPLOYS_CONFIG/control/sessions/$sid.json"
 expect "heartbeat written" "$([ -f "$hb" ] && echo yes)" "yes"
-expect "heartbeat only for the user" "$(stat -f %Lp "$hb" 2>/dev/null || stat -c %a "$hb")" "600"
+expect "heartbeat only for the user" "$(stat -c %a "$hb" 2>/dev/null || stat -f %Lp "$hb")" "600"
 expect "pid is the claude process" "$(jq -r .pid "$hb")" "$fake"
 # Never go on with a wrong pid: abort would end calls of whatever Claude Code runs this test.
 [ "$(jq -r .pid "$hb")" = "$fake" ] || { echo "Stopping: the heartbeat names another process."; exit 1; }
@@ -56,7 +56,7 @@ expect "not stuck at 20 min" "$("$D" control list --json | jq -r '.[0].stuck')" 
 
 expect "resolve by folder" "$("$D" control send shop 'kurz Status bitte' --json | jq -r .session)" "$sid"
 box="$DEPLOYS_CONFIG/control/inbox/$sid.jsonl"
-expect "inbox only for the user" "$(stat -f %Lp "$box" 2>/dev/null || stat -c %a "$box")" "600"
+expect "inbox only for the user" "$(stat -c %a "$box" 2>/dev/null || stat -f %Lp "$box")" "600"
 expect "a note is not delivered before a tool call" \
   "$(hook '{"session_id":"'"$sid"'","hook_event_name":"PreToolUse","tool_name":"Read"}')" ""
 out="$(hook '{"session_id":"'"$sid"'","hook_event_name":"PostToolUse","tool_name":"Read"}')"
