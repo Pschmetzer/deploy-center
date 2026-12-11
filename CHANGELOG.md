@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys snooze <project> --until 2026-12-14T07:30` snoozes until a fixed local time instead of for a length
 - `deploys disk schedule status` also says whether the daily cleanup (`deploys disk auto-all`) is on and when it last ran
 - `deploys lint` checks the fields of `limits.json`, `oncall.json`, `snoozed.json`, `deploy-at.json` and `owners.json`, not only their JSON
 - Claude Code sessions window: "Hide quiet" hides sessions that did nothing for over two hours and wait for nothing.
