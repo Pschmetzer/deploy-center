@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Main list: ⌥⌘D opens the dashboard of the highlighted row at its host.
 - Main list: ⌥⌘X turns "Critical" on or off for the highlighted row.
 - Claude Code sessions window: "Unpin all …" unpins every pinned session after a question.
 - Claude Code sessions window: with a search, "3 of 8" next to the field says how many sessions it finds.
