@@ -375,6 +375,51 @@ journal_backup_main() {
     return 1
   fi
 }
+# journal_restore_main <file|name|latest> [--dir <folder>] [--yes] [--allow-broken]: `deploys journal restore`
+# (IDEEN-21-cli-b #8) — a copy made by `journal backup` back in place of the journal. Without --yes it only says what would
+# change: the lines of the copy and of the journal now, and how many of today's lines the copy does not hold. The copy must
+# be JSON lines, and its chain must hold (verify) unless --allow-broken. With --yes the journal now is first backed up
+# itself, then replaced under the journal's lock. Refused in observer mode.
+journal_restore_main() {
+  local dir="$CONFIG_DIR/backups" src="" yes="" broken_ok="" jf v broken now_n src_n lost
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --dir) [ -n "${2:-}" ] || die_usage "--dir takes a folder"; dir="$2"; shift ;;
+      --yes) yes=1 ;;
+      --allow-broken) broken_ok=1 ;;
+      -*) die_usage "Usage: deploys journal restore <file|name|latest> [--dir <folder>] [--yes] [--allow-broken]" ;;
+      *) [ -z "$src" ] || die_usage "Usage: deploys journal restore <file|name|latest> [--yes]"; src="$1" ;;
+    esac
+    shift
+  done
+  [ -n "$src" ] || die_usage "Usage: deploys journal restore <file|name|latest> [--dir <folder>] [--yes] (deploys journal backup makes the copies)"
+  if [ "$src" = latest ]; then src="$(journal_backup_files "$dir" | head -n 1)"; [ -n "$src" ] || die "No copy in $dir (deploys journal backup)"; fi
+  case "$src" in */*) ;; *) [ -f "$src" ] || src="$dir/$src" ;; esac
+  [ -s "$src" ] || die "No copy at $src"
+  jq -e -R -n '[inputs | select(length > 0) | ((fromjson? // null) | type == "object")] | length > 0 and all' "$src" >/dev/null 2>&1 || die "$src is not a journal (one JSON object per line)"
+  v="$(DEPLOYS_JOURNAL="$src" json=1 "$SELF" journal verify --json 2>/dev/null)" || true
+  broken="$(jq -r '.broken | length' <<<"${v:-null}" 2>/dev/null)"; [ -n "$broken" ] || broken="?"
+  jf="$(journal_file)"
+  src_n="$(grep -c . "$src" || true)"; now_n=0; lost=0
+  if [ -s "$jf" ]; then
+    now_n="$(grep -c . "$jf" || true)"
+    # today's lines the copy does not hold (by their text)
+    lost="$(grep -vxFf "$src" "$jf" | grep -c . || true)"
+  fi
+  echo "Restore $src:"
+  echo "  the copy: $src_n line(s), chain $(if [ "$broken" = 0 ]; then echo "holds"; else echo "BROKEN at $broken place(s)"; fi)"
+  echo "  the journal now: $now_n line(s); $lost of them are not in the copy and would be gone (a copy of them is made first)"
+  if [ "$broken" != 0 ] && [ -z "$broken_ok" ]; then die "The copy's chain does not hold (deploys journal verify): add --allow-broken to restore it all the same"; fi
+  [ -n "$yes" ] || { echo "Nothing was changed. To restore it: deploys journal restore $src --yes"; return 0; }
+  require_write "journal restore"
+  if [ -s "$jf" ]; then journal_backup_main --dir "$dir" --keep 1000 >/dev/null 2>&1 || true; fi
+  mkdir -p "$(dirname "$jf")" 2>/dev/null || die "No folder for $jf"
+  file_lock "$jf" 0 || die "The journal is in use (its lock is held); try again in a moment"
+  if ( umask 077; cp "$src" "$jf.restore.$$" ) && mv -f "$jf.restore.$$" "$jf"; then file_unlock "$jf"
+  else rm -f "$jf.restore.$$"; file_unlock "$jf"; die "Could not write $jf"; fi
+  echo "Restored the journal from $src ($src_n lines). The journal before is in $dir."
+}
+
 # journal_backup_files <dir>: the copies, newest first (the names sort by time).
 journal_backup_files() {
   local f

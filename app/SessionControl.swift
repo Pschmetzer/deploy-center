@@ -230,6 +230,12 @@ enum SessionControlText {
         }
     }
 
+    /// The person's own name for a session (IDEEN-22 3): only on this Mac, cut at 40 characters, never in demo mode.
+    static func label(_ s: ControlSession, labels: [String: String], demo: Bool) -> String? {
+        guard !demo, let l = labels[s.session]?.trimmingCharacters(in: .whitespacesAndNewlines), !l.isEmpty else { return nil }
+        return l.count > 40 ? String(l.prefix(40)) + "…" : l
+    }
+
     /// Pinned sessions come right after the stuck ones (IDEEN-22 2); the order inside each part stays.
     static func pinnedFirst(_ list: [ControlSession], pinned: Set<String>) -> [ControlSession] {
         let stuck = list.filter(\.stuck), rest = list.filter { !$0.stuck }
@@ -421,6 +427,13 @@ final class SessionControlStore: ObservableObject {
         if pinned.remove(s.session) == nil { pinned.insert(s.session) }
         UserDefaults.standard.set(Array(pinned), forKey: "sessionControlPinned")
     }
+    /// The person's own names for sessions (IDEEN-22 3); kept in the preferences while the sessions live.
+    @Published private(set) var labels: [String: String] = (UserDefaults.standard.dictionary(forKey: "sessionControlLabels") as? [String: String]) ?? [:]
+    func setLabel(_ s: ControlSession, _ text: String) {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        labels[s.session] = t.isEmpty ? nil : t
+        UserDefaults.standard.set(labels, forKey: "sessionControlLabels")
+    }
     func toggleMute(_ s: ControlSession) {
         if muted.remove(s.session) == nil { muted.insert(s.session) }
         UserDefaults.standard.set(Array(muted), forKey: "sessionControlMuted")
@@ -454,6 +467,10 @@ final class SessionControlStore: ObservableObject {
             failed = nil; loaded = true; loadedAt = Date()
             let keep = SessionControlText.pruneMuted(muted, live: SessionControlText.live(s))
             if keep != muted { muted = keep; UserDefaults.standard.set(Array(keep), forKey: "sessionControlMuted") }
+            let ids = Set(SessionControlText.live(s).map(\.session))
+            if labels.keys.contains(where: { !ids.contains($0) }) {
+                labels = labels.filter { ids.contains($0.key) }; UserDefaults.standard.set(labels, forKey: "sessionControlLabels")
+            }
             let pins = SessionControlText.pruneMuted(pinned, live: SessionControlText.live(s))
             if pins != pinned { pinned = pins; UserDefaults.standard.set(Array(pins), forKey: "sessionControlPinned") }
             tell(s)
@@ -589,6 +606,9 @@ struct SessionControlView: View {
     @State private var logError: String?
     /// The last handovers shown in the message sheet (IDEEN-21 8); nil while they are read.
     @State private var recent: [String]?
+    /// The session being named, and the name being typed (IDEEN-22 3).
+    @State private var labelFor: ControlSession?
+    @State private var labelText = ""
     /// The limits popover (IDEEN-20 7): its lines once read, or the error.
     @State private var showLimits = false
     @State private var limitLines: [String]?
@@ -702,6 +722,13 @@ struct SessionControlView: View {
         .padding(16).frame(minWidth: 520, minHeight: 320)
         .navigationTitle(SessionControlText.windowTitle(store.live))
         .task { await store.refresh() }
+        .alert(L("Name this session", "Diese Sitzung benennen"), isPresented: Binding(get: { labelFor != nil }, set: { if !$0 { labelFor = nil } })) {
+            TextField(L("e.g. Login rework", "z. B. Umbau Login"), text: $labelText)
+            Button(L("Cancel", "Abbrechen"), role: .cancel) { labelFor = nil }
+            Button(L("Save", "Sichern")) { if let s = labelFor { store.setLabel(s, labelText) }; labelFor = nil }
+        } message: {
+            Text(L("Kept on this Mac only and hidden in demo mode. Empty removes it.", "Bleibt nur auf diesem Mac und ist im Demo-Modus verborgen. Leer entfernt ihn."))
+        }
         .sheet(item: $logFor) { s in
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("Handed to \(Demo.mask(s.folder))", "An \(Demo.mask(s.folder)) übergeben")).font(.headline)
@@ -847,6 +874,9 @@ struct SessionControlView: View {
                                                            : L("Keep this session on top", "Diese Sitzung oben halten"))
                     .accessibilityLabel(store.pinned.contains(s.session) ? L("Unpin", "Lösen") : L("Pin", "Anheften"))
                 Text(Demo.mask(s.folder)).font(.headline)
+                if let l = SessionControlText.label(s, labels: store.labels, demo: Demo.on) {
+                    Text(l).font(.headline.weight(.regular)).foregroundStyle(.secondary).lineLimit(1)
+                }
                 Text(SessionControlText.state(s)).font(.caption).foregroundStyle(.secondary)
                 if let r = SessionControlText.runtime(s, now: Date()) { Text(r).font(.caption).foregroundStyle(.tertiary) }
                 if let n = SessionControlText.sameFolder(store.live)[s.cwd] {
@@ -896,6 +926,10 @@ struct SessionControlView: View {
             HStack {
                 Button(L("Message …", "Nachricht …")) { text = ""; composing = s }
                 Button(L("Ask to stop …", "Stoppen lassen …")) { Task { await store.stop(s) } }
+                if !Demo.on {
+                    Button(L("Name …", "Name …")) { labelText = store.labels[s.session] ?? ""; labelFor = s }
+                        .help(L("Your own name for this session, kept on this Mac only", "Dein eigener Name für diese Sitzung, nur auf diesem Mac"))
+                }
                 Button(L("Handed over", "Übergeben")) { logLines = nil; logError = nil; logFor = s }
                     .help(L("What Deploy Center handed this session, newest first", "Was Deploy Center dieser Sitzung übergeben hat, neueste zuerst"))
                 if s.pending {

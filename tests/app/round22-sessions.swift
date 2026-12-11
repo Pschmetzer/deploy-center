@@ -19,3 +19,12 @@ import AppKit
     expect("22-2 nothing pinned", SessionControlText.pinnedFirst(list, pinned: []).map(\.session), ["s", "a", "b", "c"])
     expect("22-2 a stuck pinned one stays with the stuck", SessionControlText.pinnedFirst(list, pinned: ["s", "b"]).map(\.session), ["s", "b", "a", "c"])
 }
+
+@MainActor func suite_round22_label() {
+    // 3: the own name of a session; never in demo mode.
+    let a = controlSession20("a")
+    expect("22-3 label", SessionControlText.label(a, labels: ["a": " Login rework "], demo: false) ?? "nil", "Login rework")
+    expect("22-3 hidden in demo mode", SessionControlText.label(a, labels: ["a": "Login rework"], demo: true) ?? "nil", "nil")
+    expect("22-3 none", SessionControlText.label(a, labels: [:], demo: false) ?? "nil", "nil")
+    expect("22-3 cut", SessionControlText.label(a, labels: ["a": String(repeating: "x", count: 50)], demo: false)?.count ?? 0, 41)
+}

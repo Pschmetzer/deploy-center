@@ -3,6 +3,10 @@
 ## Unreleased
 
 - Releases: `check-release.py` refuses an appcast item Sparkle cannot install (no EdDSA signature, an http or wrong-version download URL, a length of 0, no minimum macOS, a version twice) and a `build.sh` without the Sparkle public key, an https feed or `SUVerifyUpdateBeforeExtraction`; `release.sh` also reads back `checksums.txt` and fetches the CLI tarball from its public URL before it says the release is done
+- `deploys journal restore <file|latest>` puts a copy from `journal backup` back: without `--yes` it only says what would change, the copy's chain must hold, and the journal now is backed up first
+
+- Claude Code sessions window: "Name …" gives a session your own name ("Login rework"), kept on this Mac only and hidden in demo mode
+
 - Security: guards an agent cannot talk its way around. MCP `deploys_control_send` (a message another Claude Code session reads as yours) now shows you the text and asks before it sends; MCP ids, sessions and repos may not start with `-`. The Claude Code plugin's deploy question is no longer skipped by a `--dry-run` in a comment or in quotes, and observer mode (`DEPLOYS_READONLY`) no longer reads `deploys deploy web --timeout -n` as a dry run
 - Claude Code sessions window: a star keeps a session on top, right under the stuck ones; remembered while it lives
 
