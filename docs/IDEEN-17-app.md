@@ -14,5 +14,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 8. Leerer Zustand bei Suche ohne Treffer: gibt es schon („Nichts passt zu …“, „Suche leeren“, Hinweis auf ausgeblendete Treffer; `MainWindow`, leere Liste). Geprüft, nichts zu tun. Status: erledigt (war vorhanden).
 9. Große Projektlisten: `queueText` und `waitReason` je Zeile nur neu rechnen, wenn sich die Schlange ändert (Cache je Schlangenstand). `queueText` hat jetzt einen Cache, den Änderungen an Schlange, Zeilen und Build-Zeiten leeren; `waitReason` hängt auch an Sperrzeiten und Regeln und rechnet weiter neu, nutzt aber den Cache. Status: PR.
 10. VoiceOver: die Wartezeit der Schlange in `spoken` vorlesen (sie steht jetzt im Text). Status: PR (folgt aus 1).
+11. Tastatur: Pfeil hoch/runter springt zwischen Zeilen, Leertaste hakt an, Return öffnet die Details. Status: offen.
+12. Fehlerzustand der Liste: bei „konnte nicht laden“ den letzten Stand grau zeigen mit „Stand von vor 12 Min“ und Knopf „Neu laden“. Das Banner nannte nur die Uhrzeit; jetzt `StaleList` (graue Zeilen, Alter, „Neu laden“). Status: PR.
 11. Tastatur: Pfeil hoch/runter springt zwischen Zeilen, Leertaste hakt an, Return öffnet die Details. Umgesetzt mit der Auswahl der Liste als Markierung (`ListKeys`), in ⌘/ aufgeführt. Status: PR.
 12. Fehlerzustand der Liste: bei „konnte nicht laden“ den letzten Stand grau zeigen mit „Stand von vor 12 Min“ und Knopf „Neu laden“. Das Banner nannte nur die Uhrzeit; jetzt `StaleList` (graue Zeilen, Alter, „Neu laden“). Status: PR.

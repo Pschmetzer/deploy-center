@@ -33,6 +33,8 @@ printf '%s' '{"session_id":"$sid","hook_event_name":"PreToolUse","tool_name":"Ba
 /bin/bash -c 'true shell-snapshots/x.sh
 cd integrations/mcp && sleep 600; true' &
 wait
+# the stand-in stays alive after its call is ended, as Claude Code does (same pid, so the session is not "gone")
+exec sleep 599
 EOF
 # A process whose executable is named claude (a link to bash), as the hook looks for the executable, not its args.
 ln -s /bin/bash "$tmp/bin/claude"
@@ -53,6 +55,11 @@ expect "listed as working" "$(jq -r '.[0].state' <<<"$j")" "working"
 expect "stuck at threshold 0" "$(jq -r '.[0].stuck' <<<"$j")" "true"
 case "$(jq -r '.[0].reason' <<<"$j")" in *"its limit is 0"*) ok "the reason names the limit" ;; *) fail "the reason names the limit" "$(jq -r '.[0].reason' <<<"$j")" ;; esac
 expect "the hung call is found" "$(jq -r '.[0].calls | length' <<<"$j")" "1"
+expect "--stuck: only the stuck ones, exit 1 while one hangs" "$("$D" control list --json --stuck --stuck-min 0 | jq length; echo "rc=${PIPESTATUS[0]}")" "$(printf '1\nrc=1')"
+expect "--stuck: none, exit 0" "$("$D" control list --stuck; echo "rc=$?")" "$(printf 'No stuck session.\nrc=0')"
+expect "--folder: one folder" "$("$D" control list --json --folder shop | jq -r '.[0].session')" "$sid"
+expect "--folder: a path is read by its last part" "$("$D" control list --json --folder /x/shop | jq length)" "1"
+expect "--folder: another folder" "$("$D" control list --folder other)" "No session in other."
 expect "not stuck at 20 min" "$("$D" control list --json | jq -r '.[0].stuck')" "false"
 
 # Stuck thresholds per command: a long build may run longer than a test.
@@ -75,8 +82,41 @@ printf 'not json' > "$DEPLOYS_CONFIG/control/stuck.json"
 expect "limit: a broken file falls back to the built-in rules" "$("$D" control limit --json | jq -r .xcodebuild)" "45"
 rm -f "$DEPLOYS_CONFIG/control/stuck.json"
 
+# watch: the list again and again; --count ends it
+w="$("$D" control watch --count 2 --every 1)"
+expect "watch: prints the list each round" "$(grep -c '^1 live' <<<"$w")" "2"
+expect "watch: a time line per round" "$(grep -c 'every 1s, Ctrl-C ends' <<<"$w")" "2"
+expect "watch --json: one JSON array per round" "$("$D" control watch --json --count 2 --every 1 | jq -s 'map(type) | join(",")' -r)" "array,array"
+expect "watch: a pipe gets no escape codes" "$(printf '%s' "$w" | grep -c $'\033')" "0"
+expect "watch: --every 0 is refused" "$("$D" control watch --every 0 >/dev/null 2>&1; echo $?)" "2"
+expect "watch: --every 00 is refused too" "$("$D" control watch --every 00 --count 1 >/dev/null 2>&1; echo $?)" "2"
+
+# alert: one notification per hang, with the folder; the same hang only once
+export DEPLOYS_NOTIFY=0 DEPLOYS_NOTIFY_CMD="cat >> '$tmp/notified'"
+a="$("$D" control alert --stuck-min 0 --json)"
+expect "alert: the stuck session is told, with its folder" "$(jq -r '.notified[0]' <<<"$a" | cut -c1-30)" "shop: a Bash call runs for 0 m"
+expect "alert: through the notify command" "$(grep -c '^Claude Code session stuck in shop: ' "$tmp/notified")" "1"
+expect "alert: the same hang only once" "$("$D" control alert --stuck-min 0 --json | jq -c .notified)" "[]"
+expect "alert: nothing new in text" "$("$D" control alert --stuck-min 0)" "No new stuck session."
+expect "alert: not stuck, no notification" "$("$D" control alert --json | jq -c .notified)" "[]"
+expect "alert: a hang that ended is forgotten" "$(jq -c . "$DEPLOYS_CONFIG/control/alerted.json")" "{}"
+expect "watch --notify: tells it again after it was over" "$("$D" control watch --notify --count 1 --stuck-min 0 | grep -c 'Notified about 1 stuck session')" "1"
+expect "alert: the file is only for the user" "$(stat -c %a "$DEPLOYS_CONFIG/control/alerted.json" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/control/alerted.json")" "600"
+unset DEPLOYS_NOTIFY_CMD
+
+# CPU and memory, measured as deploys local-sessions does (the session's process and everything under it)
+j="$("$D" control list --json)"
+expect "cpu and mb: numbers for a live session" "$(jq -r '.[0] | [(.cpu | type), (.mb | type)] | join(" ")' <<<"$j")" "number number"
+expect "cpu and mb: in the text list" "$("$D" control list | grep -c '% CPU, [0-9]* MB')" "1"
+
 expect "resolve by folder" "$("$D" control send shop 'kurz Status bitte' --json | jq -r .session)" "$sid"
 box="$DEPLOYS_CONFIG/control/inbox/$sid.jsonl"
+expect "pending: a message waits" "$("$D" control list --json | jq -r '.[0] | [.pending, (.pendingS < 5)] | map(tostring) | join(" ")')" "true true"
+"$D" control send "$sid" 'noch etwas' >/dev/null
+expect "unsend: takes back both unread messages" "$("$D" control unsend shop --json | jq -r .withdrawn)" "2"
+expect "unsend: nothing waits any more" "$("$D" control list --json | jq -r '.[0] | [.pending, .pendingS] | map(tostring) | join(" ")')" "false null"
+expect "unsend: a second time finds nothing" "$("$D" control unsend "$sid" | grep -c 'no message waits')" "1"
+"$D" control send shop 'kurz Status bitte' >/dev/null
 expect "inbox only for the user" "$(stat -c %a "$box" 2>/dev/null || stat -f %Lp "$box")" "600"
 expect "a note is not delivered before a tool call" \
   "$(hook '{"session_id":"'"$sid"'","hook_event_name":"PreToolUse","tool_name":"Read"}')" ""
@@ -108,6 +148,33 @@ out="$(hook '{"session_id":"'"$sid"'","hook_event_name":"Stop","stop_hook_active
 expect "no block while a stop hook is active (no loop)" "$out" ""
 out="$(hook '{"session_id":"'"$sid"'","hook_event_name":"Stop","stop_hook_active":false}')"
 expect "a waiting note keeps the turn going" "$(jq -r .decision <<<"$out")" "block"
+# A permission question: shown, never answered; the hung-call rule does not call it stuck.
+hook '{"session_id":"'"$sid"'","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"rm -rf build"}}'
+out="$(hook '{"session_id":"'"$sid"'","hook_event_name":"Notification","notification_type":"permission_prompt","message":"Claude needs your permission to use Bash"}')"
+expect "asking: the hook answers nothing" "$out" ""
+expect "asking: kept in the heartbeat" "$(jq -r '.asking.kind + " " + .state + " " + .bash.command' "$hb")" "permission working rm -rf build"
+jq '.bash.since -= 1500' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
+j="$("$D" control list --json)"
+expect "asking: not stuck while it waits for an answer" "$(jq -r '.[0] | [.stuck, (.askingS >= 0)] | map(tostring) | join(" ")' <<<"$j")" "false true"
+jq '.asking.since -= 1500' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
+j="$("$D" control list --json)"
+expect "asking: past the limit an approved call may hang, stuck again" "$(jq -r '.[0] | [.stuck, (.reason | test("permission question for 25 min"))] | map(tostring) | join(" ")' <<<"$j")" "true true"
+jq '.asking.since += 1500' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
+expect "asking: the text list says so" "$("$D" control list | grep -c -e 'waits for your answer to a permission question' -e '1 wait for your answer' -e '^  ? ')" "2"
+hook '{"session_id":"'"$sid"'","hook_event_name":"PostToolUse","tool_name":"Bash"}' >/dev/null
+expect "asking: cleared by the next step" "$(jq -r .asking "$hb")" "null"
+hook '{"session_id":"'"$sid"'","hook_event_name":"Notification","message":"Claude is waiting for your input"}'
+expect "asking: an older message without a type is read too" "$(jq -r .asking.kind "$hb")" "input"
+hook '{"session_id":"'"$sid"'","hook_event_name":"Notification","notification_type":"auth_success","message":"ok"}'
+expect "asking: another notification keeps what was there" "$(jq -r .asking.kind "$hb")" "input"
+hook '{"session_id":"'"$sid"'","hook_event_name":"Stop","stop_hook_active":true}'
+expect "waiting: the session waits for you" "$("$D" control list --json | jq -r '.[0] | [.state, (.waitingS < 5)] | map(tostring) | join(" ")')" "waiting true"
+jq '.lastAt -= 720 | .waitingSince -= 720' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
+expect "waiting: waitingS counts from the end of its turn" "$("$D" control list --json | jq -r '.[0].waitingS | . >= 720 and . < 760')" "true"
+hook '{"session_id":"'"$sid"'","hook_event_name":"Notification","notification_type":"idle_prompt","message":"Claude is waiting for your input"}'
+expect "waiting: a reminder later does not restart it" "$("$D" control list --json | jq -r '.[0] | [.state, (.waitingS >= 720)] | map(tostring) | join(" ")')" "waiting true"
+expect "waiting: the text list says so" "$("$D" control list | grep -c 'waits for you 12 min')" "1"
+expect "waiting: a working session has no waitingS" "$(hook '{"session_id":"'"$sid"'","hook_event_name":"UserPromptSubmit"}' >/dev/null; "$D" control list --json | jq -r '.[0].waitingS')" "null"
 expect "stop clears the bash call" "$(jq -r .bash "$hb")" "null"
 expect "folder kept when the input has none" "$(jq -r .cwd "$hb")" "/w/shop"
 
@@ -119,9 +186,21 @@ expect "and removed" "$([ -f "$box" ] && echo left || echo gone)" "gone"
 expect "unknown session" "$("$D" control send nosuchthing hi 2>&1 >/dev/null | grep -c 'No session')" "1"
 expect "bad session word" "$("$D" control send 'a;b' hi >/dev/null 2>&1; echo $?)" "2"
 
+# log: what was handed over, when and at which step (read only)
+lg="$("$D" control log "$sid" --json)"
+expect "log: every delivery is listed" "$(jq -r '.delivered | length' <<<"$lg")" "$(wc -l < "$DEPLOYS_CONFIG/control/delivered-$sid.log" | tr -d ' ')"
+expect "log: the first was the note after a tool call" "$(jq -r '.delivered[0] | .event + " " + .text' <<<"$lg")" "PostToolUse kurz Status bitte"
+expect "log: --last 1" "$("$D" control log "$sid" --last 1 --json | jq -r '.delivered | length')" "1"
+expect "log: text list" "$("$D" control log abcd1234 | grep -c 'PostToolUse *kurz Status bitte')" "1"
+expect "log: --last 0 is refused" "$("$D" control log "$sid" --last 0 >/dev/null 2>&1; echo $?)" "2"
+mv "$DEPLOYS_CONFIG/control/delivered-$sid.log" "$tmp/dl"
+expect "log: none yet" "$("$D" control log "$sid")" "abcd1234: nothing handed over yet."
+mv "$tmp/dl" "$DEPLOYS_CONFIG/control/delivered-$sid.log"
+
 kill "$fake" 2>/dev/null; wait "$fake" 2>/dev/null; fake=""
 hook '{"session_id":"'"$sid"'","hook_event_name":"SessionEnd"}'
 expect "ended" "$("$D" control list --json | jq -r '.[0].state')" "ended"
+expect "cpu and mb: null when the session is gone" "$("$D" control list --json | jq -c '.[0] | [.cpu, .mb]')" "[null,null]"
 expect "clean removes ended" "$("$D" control clean --days 0 --json | jq -r .removed)" "1"
 
 echo; [ "$fails" = 0 ] && echo "All control tests passed." || { echo "$fails failed."; exit 1; }

@@ -3,6 +3,29 @@
 ## Unreleased
 
 - Mac app: the queue line of each row ("place 4 of 7") is worked out once per state of the queue instead of on every redraw, so long lists with a queue stay responsive
+- VS Code extension tests: the test of `activate` no longer races the removal of its temporary folder (it failed CI now and then with ENOTEMPTY)
+
+- `deploys perf brake pause 30m` pauses the load brake for a while (at most 24 hours; `deploys perf brake on` switches it back on): heavy commands start at once, from the Claude Code hook and `perf gate`. In Shortcuts: "Pause the load brake", "Switch the load brake on", and "Relieve the Mac", which lists the idle apps, dev servers and Docker stacks that would help and quits or pauses them only after you confirm.
+
+- `deploys disk free` also removes Claude worktrees (`.claude/worktrees/*`) unused for the set days ("Delete old Claude things after", 3/7/14/30): no commit, change or transcript in that time, no process in them, not the folder of an open Claude app session. Uncommitted changes go to `refs/deploy-center/backup/<name>` first and ignored files such as `.env` to the backup folder; worktrees with more than 200 MB untracked stay. `deploys disk old-worktrees` lists every worktree with its reason.
+
+- `deploys disk clear git-repack`: repositories whose packs hold the same objects many times (at least 20 packs, more than twice the objects' size) are packed again with each object once; history and branches stay. A button in the Free Disk Space window.
+
+- `deploys limit <project> 3/h` (or `10/d`): at most that many production starts of a project per hour or day. Over it, `deploy`, `deploy-changed --yes` and autoship refuse the project like a lock until older starts drop out, or until `--force "why"`; the journal says why. `deploys limit` lists every limit with the starts counted now, `limit <project> off` removes one. Brakes a loop of deploys from a script or a hook
+
+- Status page (`integrations/statuspage`): each project shows its last 30 days as a bar, one block per day (green: a deploy went live, red: one failed, grey: none), with "2 of 30 days with a failed deploy" under it. `historyDays` sets the length (0 to 90, 0 leaves it out); `status.json` has it as `projects[].history`
+
+- `deploys timeline --cost` puts an estimated cost next to each deploy: a build whose length the journal has costs its minutes at your price (`deploys price`), else a Vercel deploy of this month gets this month's Vercel spend shared by its deploys, as `forecast` shares it. A sum ends the list; `--json` has `costUsd` per entry
+
+- `deploys owners set <project> <owner>` records who looks after a project (by name, `platform:name` or a prefix like `shop-*`, in `owners.json`); `deploys owners` lists every project with its owner, and `deploys digest --by-owner` gives each owner their own deploys and failures. The owners travel with `deploys settings export`
+
+- `deploys team-budget set <team id> 20` gives each Vercel team its own monthly limit next to the shared budget. `deploys team-budget` reads each team's spend, projects it to the end of the month like `forecast` and warns near and over the limit (exit 1 when over, for cron and CI). A warning only; it stops nothing. The limits travel with `deploys settings export`
+
+- Claude Code sessions window: "Ask to stop …" asks first and says what the session is doing
+- Claude Code sessions window: a session with no Bash call running shows its last step ("last step 3 min ago: Edit")
+- `deploys tips` gives one hint per call on something this Mac has never used (a deploy window, rules, a budget, groups, a rollback ...), read from the settings files and the journal; each hint comes once before any comes again. `--all` lists them, `--json` for scripts
+
+- When a list could not be loaded, its last state stays on screen in grey, the banner says how old it is ("as of 12 min ago (09:02)") and has a "Reload" button
 - `deploys zones` shows the closed times of the deploy window for the next days in several time zones side by side (`--zones Europe/Berlin,America/New_York`, or the team's zones in `zones.json`), so "Friday from 15:00" reads right everywhere; summer time and half-hour zones included, `--json` for scripts
 
 - The main list works by keyboard: ↑ and ↓ move a highlight between the rows, space ticks the highlighted row, return opens its details (also listed under ⌘/)
@@ -50,6 +73,15 @@
 
 - `deploys schedule skip-next [--days 3]` leaves out the next run (or runs) of the daily deploy without turning it off, for a holiday: the job's run on such a day starts nothing and says so in its log and the journal. `schedule status` names the skipped days, `schedule skip-clear` undoes it; a run by hand is never skipped
 
+- `deploys control list --stuck` shows only stuck sessions and exits 1 while one hangs (for scripts); `--folder <name>` shows one folder. The MCP tool `deploys_control_list` takes `stuckOnly`
+- `deploys control unsend <session>` takes back a message the session has not read yet; `control list` shows how long one has waited (`pendingS`)
+- `deploys control log <session>` shows what Deploy Center handed a session, when and at which step (read only)
+- The nightly check (`deploys nightly run`) also removes the session-control records of Claude Code sessions that ended over a day ago (`deploys control clean --days 1`)
+- `deploys control list` shows CPU and memory per session (the Claude Code process and everything under it, as `deploys local-sessions` measures them), so a hung test that burns a core stands out from a sleeping one
+- `deploys control alert` sends one desktop notification per stuck Claude Code session, with its folder ("shop: a Bash call runs for 25 min"), and the same hang only once; `control watch --notify` runs it each round
+- `deploys control watch` prints the session list again every few seconds (`--every S`, default 5) until Ctrl-C; `--count N` and `--json` for scripts
+- Claude Code plugin (session_control): the heartbeat notes when a session waits for your answer to a permission question; `deploys control list` marks it with `?` and says so instead of calling it stuck. Nothing is ever answered for you
+- `deploys control list` says how long a session that ended its turn has waited for you ("waits for you 12 min"; `waitingS` in `--json`)
 - `deploys control limit <word> <min>`: a Bash call whose command contains the word counts as stuck only after that many minutes; `xcodebuild` (45), `docker build` (30) and other long builds have rules built in. `control list --json` names each session's `stuckAfterMin`
 - `scripts/flaky-check.sh --history <file>` keeps one line per run and prints the last weeks as a table; the weekly CI run keeps the file in its cache and shows the table in the summary
 - "Where is the space?" in the Free Disk Space window, and `deploys disk map`: every folder of 0.5 GB and more on the Mac with what it is (git history, dependencies, worktrees, Claude, Docker, caches, chat media, models, system) and what can be done, the APFS Data volume against what was found, simulator runtimes and files of 2 GB and more.

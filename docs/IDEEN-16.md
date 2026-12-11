@@ -39,14 +39,16 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde, **
 18. `deploys lint` – alle Einstellungsdateien auf Syntax und bekannte Felder prüfen (`window.json`, `rules.json`, `budget.json`, `ignored.json`, `checklists.json` …), mit Zeile und Hinweis. Beleg: `doctor` prüft Werkzeuge und Zugang, nicht die Dateien. Status: PR.
 19. `deploys whatsnew` – die Änderungen der installierten Version aus dem CHANGELOG im Terminal. Beleg: `self-update --check` sagt nur „neu: ja/nein". Status: PR.
 20. `deploys changelog <p>` – Release-Notizen nach Art gruppiert (feat, fix, docs, Rest) aus den Commit-Titeln. Beleg: `notes` ist flach, `ai notes` braucht einen Schlüssel. Status: PR.
-21. `deploys tips` – ein Hinweis pro Aufruf auf einen Befehl, den man noch nie benutzt hat (aus dem Journal und der Befehlsliste). Status: offen.
+21. `deploys tips` – ein Hinweis pro Aufruf auf einen Befehl, den man noch nie benutzt hat (aus dem Journal und der Befehlsliste). Status: PR (`deploys tips`).
 22. `deploys shortcuts` – Spickzettel der Tastenkürzel der Mac-App, aus dem Quelltext gelesen, damit er nicht veraltet. Beleg: Kürzel stehen verstreut in `app/*.swift`, kein Spickzettel. Status: offen (App).
 23. `deploys exit` – `deploys exit-codes` mit dem Code des letzten Laufs (`$?`) erklärt. Status: PR (`deploys exit-codes <code>` erklärt eine Zahl).
 
 ## Teams und Kosten
 24. Kosten-Warnung je Team (Vercel-Team): eigene Obergrenze je Team neben dem gemeinsamen Budget. Beleg: `budget` ist ein Betrag für alles. Status: offen.
+25. `deploys owners` – Besitzer je Projekt (`owners.json`) und `digest --by-owner`. Beleg: „owner" betrifft nur den Eigentümer-Check der App. Status: PR (`deploys owners`, `digest --by-owner`).
+24. Kosten-Warnung je Team (Vercel-Team): eigene Obergrenze je Team neben dem gemeinsamen Budget. Beleg: `budget` ist ein Betrag für alles. Status: PR (`deploys team-budget`).
 25. `deploys owners` – Besitzer je Projekt (`owners.json`) und `digest --by-owner`. Beleg: „owner" betrifft nur den Eigentümer-Check der App. Status: offen.
-26. Kosten je Deploy im `timeline` mitführen (Schätzung aus `forecast`). Status: offen.
+26. Kosten je Deploy im `timeline` mitführen (Schätzung aus `forecast`). Status: PR (`deploys timeline --cost`).
 27. Budget-Brücke: Warnung im `handover`, wenn `forecast` „near" sagt. Status: offen.
 
 ## Mac-App (nur auf dem Mac prüfbar)
@@ -55,7 +57,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde, **
 30. Checkliste vor dem Bestätigen: Punkte aus `checklists.json` als Häkchen im Bestätigungsblatt, ohne dass ein Haken den Deploy sperrt. Status: App.
 31. Einstellungen sichern und zurückspielen im Einstellungsfenster (ruft `backup`/`restore` auf). Status: App.
 32. Onboarding-Assistent für einen neuen Anbieter: Schlüssel, Prüfung (`creds`), erstes Projekt, erste Trockenübung. Beleg: `FirstStart` führt nur durch Vercel und Render. Status: App.
-33. Statusseite als eine HTML-Datei (aus `list`, `history`, `health`): `integrations/statuspage` existiert, aber ohne Journal-Verlauf der letzten 30 Tage. Status: offen.
+33. Statusseite als eine HTML-Datei (aus `list`, `history`, `health`): `integrations/statuspage` existiert, aber ohne Journal-Verlauf der letzten 30 Tage. Status: PR (30-Tage-Balken je Projekt, `historyDays`).
 34. Spickzettel-Fenster der Tastenkürzel (⌘/). Status: App.
 
 ## Zusammenspiel mit Claude Code
