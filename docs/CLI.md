@@ -156,6 +156,7 @@ deploys control list                   # a session that waits for your answer to
 deploys control watch [--every 5]      # the session list again every few seconds until Ctrl-C (--count N for scripts, --json: one array per round)
 deploys control alert                  # one desktop notification per stuck session, with its folder; the same hang only once (watch --notify runs it each round)
 deploys control list                   # also CPU and memory per session (cpu, mb in --json): its Claude Code process and what runs under it, as in deploys local-sessions
+deploys control clean --days 1         # records of sessions that ended over a day ago; deploys nightly run does this too
 deploys control limit xcodebuild 60     # a Bash call whose command contains the word counts as stuck after 60 min; no arguments: the rules (built in: xcodebuild 45, docker build 30 ...; when several words match, the largest limit counts); <word> --unset
 deploys notes my-project                # the same as release notes (Markdown)
 deploys history my-project [n]          # the last n deploys
