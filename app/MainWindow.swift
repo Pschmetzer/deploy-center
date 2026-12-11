@@ -1859,6 +1859,12 @@ struct ContentView: View {
             Button(L("Show failed only", "Nur Fehlgeschlagene zeigen")) { search = SearchQuery.toggledFailed(search) }
                 .keyboardShortcut("f", modifiers: [.command, .option])
                 .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+            // ⇧⌘C: the names of the ticked projects to the clipboard (IDEEN-19 10).
+            Button(L("Copy the ticked names", "Angehakte Namen kopieren")) {
+                if let t = TickedNames.text(selectedAll) { Pasteboard.copy(t) }
+            }
+                .keyboardShortcut("c", modifiers: [.command, .shift])
+                .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
         }
     }
 

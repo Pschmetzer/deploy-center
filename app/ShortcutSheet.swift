@@ -30,6 +30,7 @@ enum ShortcutCatalog {
                 .init(keys: "⌘↩", title: L("Deploy the ticked projects (asks first)", "Angehakte Projekte deployen (fragt vorher)")),
                 .init(keys: "⌘Y", title: L("Deploy history", "Deploy-Verlauf")),
                 .init(keys: "⌥⌘F", title: L("Show failed only", "Nur Fehlgeschlagene zeigen")),
+                .init(keys: "⇧⌘C", title: L("Copy the names of the ticked projects", "Namen der angehakten Projekte kopieren")),
                 .init(keys: "⌥⌘1 – ⌥⌘4", title: L("Quick filters and platform", "Schnellfilter und Plattform")),
                 .init(keys: "⇧⌘U", title: L("Read the summary aloud", "Zusammenfassung vorlesen")),
                 .init(keys: "↑ / ↓", title: L("Move between the rows of the list", "Zwischen den Zeilen der Liste wechseln")),

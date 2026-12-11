@@ -45,6 +45,7 @@ MainActor.assumeIsolated {
     suite_round19_report()
     suite_round19_ended()
     suite_round19_main()
+    suite_round19_names()
     suite_round18_sessions()
     suite_round17_stale()
     suite_round17_keys()
