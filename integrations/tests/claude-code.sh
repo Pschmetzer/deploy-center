@@ -119,10 +119,11 @@ grep -q 'Stop and wait for the answer' "$plug/skills/deploys-ship/SKILL.md" \
 grep -q 'Stop and wait for the answer' "$plug/skills/deploys-rollback/SKILL.md" \
   && ok "deploys-rollback: asks before rolling back" || fail "deploys-rollback: asks before rolling back" "missing"
 # Every `deploys <command>` an allowed-tools line names is a command the CLI has (a typo such as
-# `deploys logs` for `log` would silently ask the user at every call).
+# `deploys logs` for `log` would silently ask the user at every call). An extra command (lib/x-<name>.sh with its
+# "# x-command: <name>" line, listed by `deploys more`) counts too.
 unknown=""
 for c in $(grep -hE '^allowed-tools:' "$plug"/skills/*/SKILL.md | grep -oE 'Bash\(deploys [a-z-]+' | sed 's/Bash(deploys //' | sort -u); do
-  grep -qE "^#   deploys $c( |\$)" deploys || unknown="$unknown $c"
+  grep -qE "^#   deploys $c( |\$)" deploys || grep -qE "^# x-command: $c \|" "lib/x-$c.sh" 2>/dev/null || unknown="$unknown $c"
 done
 [ -z "$unknown" ] && ok "skills: every allowed-tools command exists in deploys" || fail "skills: every allowed-tools command exists in deploys" "unknown:$unknown"
 # The subagent: read-only, never --yes.

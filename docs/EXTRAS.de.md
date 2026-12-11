@@ -187,6 +187,20 @@ Liest dieselben Commits wie `deploys notes web --json` (gemergt, aber nicht live
 des Titels (`feat:`, `fix(scope):`, `docs:` …). Ein `!` hinter der Art oder „BREAKING CHANGE" im Titel stellt einen Commit unter „Breaking
 changes". Ein Titel ohne Präfix kommt unter „Other"; Commits von Abhängigkeits-Bots stehen für sich. Autoren fehlen, solange du sie nicht
 verlangst. Es wird nichts geschrieben oder deployt.
+## calendar: Sperrzeiten und geplante Läufe im Kalender
+
+```bash
+deploys calendar                       # die Sperrzeiten und geplanten Läufe der nächsten 30 Tage als .ics-Datei im Terminal
+deploys calendar --days 90 --out sperren.ics
+deploys calendar --freezes-only        # nur die Sperrzeiten
+```
+
+Ein Termin „Deploys closed“ je gesperrtem Zeitraum aus den „deny“-Regeln von `window.json` (der Grund, oder „closed by the
+deploy window“, ist sein Text). Die Zeiten sind die lokalen Zeiten des Fensters, mit seinem `tz` als Zeitzone des Kalenders.
+Die Läufe aus [`deploys agenda`](CLI.de.md) (täglicher Deploy, prepare, deploy-at, der nächtliche Check; höchstens die nächsten
+31 Tage) sind Termine von 15 Minuten, „Deploy Center: daily“ usw., in UTC; ein mit `schedule skip-next` ausgelassener Tag fehlt,
+und ein Lauf, den das Deploy-Fenster ablehnen würde, sagt es. [`deploys freeze import`](SAFE-DEPLOY.de.md) liest eine
+Kalenderdatei in die andere Richtung.
 
 ## Einen neuen hinzufügen
 

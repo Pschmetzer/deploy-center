@@ -35,3 +35,27 @@ func controlSession20(_ id: String = "cccc3333", state: String = "working", bash
     expect("20-2 no age", SessionControlText.pendingText(controlSession20(pending: true)) ?? "nil", L("message waiting", "Nachricht wartet"))
     expect("20-2 just now", SessionControlText.pendingText(controlSession20(pending: true, extra: #","pendingS":2"#)) ?? "nil", L("message waiting", "Nachricht wartet"))
 }
+
+@MainActor func suite_round20_handed() {
+    // 3: what was handed over, newest first, masked and on one line.
+    let json = #"{"session":"cccc3333","delivered":[{"at":1000,"event":"UserPromptSubmit","text":"first"},{"at":null,"event":"PreToolUse","text":"Authorization: Bearer abc.def-123456\nnext"}]}"#
+    let log = try! JSONDecoder().decode(ControlLog.self, from: Data(json.utf8))
+    let lines = SessionControlText.deliveredLines(log)
+    expect("20-3 two lines", lines.count, 2)
+    expect("20-3 newest first, no time", lines[0].hasPrefix("? · PreToolUse · "), true)
+    expect("20-3 masked", lines[0].contains("abc.def"), false)
+    expect("20-3 one line", lines[0].contains("\n"), false)
+    expect("20-3 oldest last, with its time", lines[1], uiTime(Date(timeIntervalSince1970: 1000)) + " · UserPromptSubmit · first")
+    expect("20-3 nothing handed over", SessionControlText.deliveredLines(ControlLog(session: "x", delivered: [])).count, 0)
+}
+
+@MainActor func suite_round20_limit() {
+    // 4: the Bash call against its limit (the helper's call runs 240 s).
+    let lim = { (m: Int) in controlSession20(bash: "npm test", extra: #","stuckAfterMin":\#(m)"#) }
+    expect("20-4 well below", SessionControlText.limitLevel(lim(20)) ?? -1, 0)
+    expect("20-4 three quarters", SessionControlText.limitLevel(lim(5)) ?? -1, 1)
+    expect("20-4 past it", SessionControlText.limitLevel(lim(4)) ?? -1, 2)
+    expect("20-4 text", SessionControlText.limitText(lim(20)) ?? "nil", L(" · limit 20 min", " · Grenze 20 min"))
+    expect("20-4 no limit", SessionControlText.limitLevel(controlSession20(bash: "npm test")) ?? -1, -1)
+    expect("20-4 no call", SessionControlText.limitText(controlSession20(extra: #","stuckAfterMin":20"#)) ?? "nil", "nil")
+}
