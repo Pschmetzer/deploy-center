@@ -60,13 +60,17 @@ final class Store: ObservableObject {
     /// Why a waiting row still waits, if something known says so (see WaitReason).
     func waitReason(_ i: Item) -> String? {
         guard i.hasNewCommits, i.state == .idle else { return nil }
-        let keyOK: Bool? = doctor.map { i.platform == .vercel ? $0.vercelLoggedIn : $0.renderKey }
+        // The same rule as canLoad: Vercel needs its API too, not only the login.
+        let keyOK: Bool? = doctor.map { i.platform == .vercel ? ($0.vercelLoggedIn && $0.vercelApi) : $0.renderKey }
         let f = freezeReply
         return WaitReason.text(.init(keyMissing: keyOK == false, observer: observer, freezeClosed: f?.closed == true, freezeReason: f?.reason,
-                                     queue: queueText(i), holdRule: WaitReason.holdRule(project: i.id, platform: i.platform, in: rulesConfig)))
+                                     queue: queueText(i), holdRule: WaitReason.holdRule(project: i.id, name: i.name, platform: i.platform, in: rulesConfig),
+                                     approvals: teamApprovals[i.name] ?? teamApprovals[i.id], opensAt: f?.closed == true ? f?.opensAt() : nil))
     }
     /// An observer by a shared list (deploy-center.json), as Settings > Team last read it.
     @Published var teamObserver = false
+    /// Projects that need others' approval (deploy-center.json), by name: set where Settings → Team reads the config.
+    @Published var teamApprovals: [String: Int] = [:]
     /// Observer mode: the window shows no deploy buttons, and the script would refuse anyway.
     var observer: Bool { doctor?.readonly == true || teamObserver }
     @Published var busyMessage: String?
@@ -667,6 +671,9 @@ final class Store: ObservableObject {
         booted = true; Store.current = self   // for the Shortcuts actions (AppIntents.swift)
         if UserDefaults.standard.bool(forKey: "hideDock") { NSApp.setActivationPolicy(.accessory) }
         Task.detached(priority: .utility) { LogoCache.sweep() }
+        // The shared team file once at launch: observer mode and approvals show in "why is it waiting" without opening Settings.
+        Task { if let c = try? await Tool.json(["config", "--json"], as: TeamConfig.self, timeout: 60) {
+            teamObserver = c.readonly.value; teamApprovals = Dictionary(c.guarded.map { ($0.name, $0.approvals) }, uniquingKeysWith: { a, _ in a }) } }
         Task.detached(priority: .utility) { PrivateFile.sweepTemp(in: [Self.cacheDir, QuitApps.configDir, QuitApps.configDir.appendingPathComponent("perf")]) }
         if !UserDefaults.standard.bool(forKey: "migratedCacheV2") {
             for p in Platform.allCases { try? FileManager.default.removeItem(at: Self.cacheDir.appendingPathComponent("\(p.cli)-v1.json")) }
@@ -1145,13 +1152,18 @@ final class Store: ObservableObject {
     }
 
     func saveRenderKey(_ key: String) async -> String? {
+        // The same cleaning as for an account: no quotes, spaces or backslashes; the key never in the error text.
+        guard let clean = Accounts.cleanKey(key) else {
+            return L("This does not look like a key (no spaces or quotes allowed).", "Das sieht nicht wie ein Schlüssel aus (keine Leerzeichen oder Anführungszeichen).")
+        }
         do {
-            _ = try await Tool.run(["render", "set-key"], stdin: key.trimmingCharacters(in: .whitespacesAndNewlines))
+            _ = try await Tool.run(["render", "set-key"], stdin: clean)
             // A failed check keeps the last answer: nil would mean "not set up" and a fresh start.
             if let fresh = try? await Tool.json(["doctor"], as: Doctor.self) { doctor = fresh }
             await load(.render, fresh: true)
+            TokenAge.save(TokenAge.reset(TokenAge.load(), id: "render"))
             return nil
-        } catch { return error.localizedDescription }
+        } catch { return LogTools.maskSecrets(error.localizedDescription.replacingOccurrences(of: clean, with: "…")) }
     }
 
     /// Rows whose last deploy was cancelled by the person: not a failure in the journal or the summary.
