@@ -126,6 +126,14 @@ enum SessionControlText {
          L("Stop the long-running command and say why it took so long.", "Beende den lang laufenden Befehl und sag, warum er so lange gebraucht hat.")]
     }
 
+    /// The drafts after a message sheet closes (IDEEN-23 2): a cancelled text is kept for that session, an empty or
+    /// sent one (`text` "") removes it. Only in memory, never written to disk: a draft may hold what should not be kept.
+    static func keepDraft(_ text: String, for id: String, in drafts: [String: String]) -> [String: String] {
+        var d = drafts
+        d[id] = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+        return d
+    }
+
     /// The fixed templates, then the person's own (IDEEN-23 1): one per line of `custom`, trimmed, each once,
     /// at most ten. A line that looks like a secret is left out, so no key sits in a menu.
     static func allTemplates(custom: String) -> [String] {
@@ -671,6 +679,8 @@ struct SessionControlView: View {
     @AppStorage("sessionControlOnlyWaiting") private var onlyWaitingOn = false
     /// "folder" (the usual order) or "idle": longest idle first (IDEEN-19 3); remembered.
     @AppStorage("sessionControlSort") private var sortOrder = "folder"
+    /// Cancelled messages by session ID (IDEEN-23 2), found again when the sheet opens; only while the app runs.
+    @State private var drafts: [String: String] = [:]
     /// The person's own templates, one per line (IDEEN-23 1); only on this Mac.
     @AppStorage("sessionControlTemplates") private var customTemplates = ""
     /// The search over folder, state and command (IDEEN-19 2); ⌘F puts the cursor in it.
@@ -880,11 +890,14 @@ struct SessionControlView: View {
                 }
                 HStack {
                     Spacer()
-                    Button(L("Cancel", "Abbrechen")) { composing = nil }.keyboardShortcut(.cancelAction)
+                    Button(L("Cancel", "Abbrechen")) {
+                        drafts = SessionControlText.keepDraft(text, for: s.session, in: drafts); composing = nil
+                    }.keyboardShortcut(.cancelAction)
                     Button(L("Send", "Senden")) {
                         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
                         if SessionControlText.looksSecret(t) && !confirmSecret() { return }
                         composing = nil
+                        drafts = SessionControlText.keepDraft("", for: s.session, in: drafts)
                         if !t.isEmpty { Task { await store.send(s, text: t) } }
                     }.keyboardShortcut(.defaultAction).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
@@ -998,6 +1011,10 @@ struct SessionControlView: View {
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
+            if drafts[s.session] != nil {
+                Label(L("An unsent draft waits in Message …", "Ein ungesendeter Entwurf liegt in Nachricht …"), systemImage: "pencil")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if let a = SessionControlText.askingHint(s) {
                 Label(a, systemImage: "questionmark.bubble").font(.caption).foregroundStyle(.purple)
                     .help(L("A permission question is open. Answer it in the session's terminal; Deploy Center never answers it.",
@@ -1007,7 +1024,7 @@ struct SessionControlView: View {
                     .help(L("The session finished its step and waits for a message from you", "Die Sitzung hat ihren Schritt beendet und wartet auf eine Nachricht von dir"))
             }
             HStack {
-                Button(L("Message …", "Nachricht …")) { text = ""; composing = s }
+                Button(L("Message …", "Nachricht …")) { text = drafts[s.session] ?? ""; composing = s }
                 Button(L("Status?", "Stand?")) { Task { await store.send(s, text: SessionControlText.statusQuestion) } }
                     .disabled(!SessionControlText.canAskStatus(s))
                     .help(L("Sends “\(SessionControlText.statusQuestion)” with one click", "Schickt mit einem Klick „\(SessionControlText.statusQuestion)“"))
