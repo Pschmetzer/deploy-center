@@ -1548,6 +1548,9 @@ struct ContentView: View {
                 Button(L("Show the waiting commits of the highlighted row", "Wartende Commits der hervorgehobenen Zeile zeigen")) { keyCommits() }
                     .keyboardShortcut("u", modifiers: [.command, .option])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Copy the live commit of the highlighted row", "Live-Commit der hervorgehobenen Zeile kopieren")) { keySha() }
+                    .keyboardShortcut("i", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             }
             }
             }
@@ -1617,6 +1620,12 @@ struct ContentView: View {
     private func keyCommits() {
         guard let i = ListKeys.item(cursor, in: visible) else { return }
         if let u = ListKeys.waitingCommitsURL(i) { SafeLink.open(u) } else { NSSound.beep() }
+    }
+    private func keySha() {
+        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        guard let sha = ListKeys.liveSha(i, demo: Demo.on) else { NSSound.beep(); return }
+        Pasteboard.copy(sha)
+        store.show(Store.Toast(text: ListKeys.shaToast(name: i.name, sha: sha), ok: true))
     }
     private func keyOpen() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }
