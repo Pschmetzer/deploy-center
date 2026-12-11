@@ -23,9 +23,23 @@ enum QuitApps {
     static let never: Set<String> = ["com.anthropic.claudefordesktop", "com.apple.Terminal", "com.googlecode.iterm2",
                                      "com.apple.dt.Xcode", "com.apple.iphonesimulator", "com.apple.finder",
                                      "com.apple.loginwindow", "com.apple.dock", "com.apple.systemuiserver",
-                                     "com.apple.controlcenter", "com.apple.systempreferences"]
+                                     "com.apple.controlcenter", "com.apple.systempreferences",
+                                     // Calls and meetings, VPNs, password managers, sync and backup, recording: quitting these costs more than it frees.
+                                     "us.zoom.xos", "com.microsoft.teams", "com.microsoft.teams2", "com.tinyspeck.slackmacgap", "com.apple.FaceTime",
+                                     "com.cisco.webexmeetingsapp", "com.hnc.Discord",
+                                     "io.tailscale.ipn.macos", "com.tailscale.ipn.macsys", "com.wireguard.macos", "net.mullvad.vpn", "com.nordvpn.macos",
+                                     "com.1password.1password", "com.agilebits.onepassword7", "com.bitwarden.desktop", "org.keepassxc.keepassxc",
+                                     "com.getdropbox.dropbox", "com.backblaze.bzbmenu", "com.apple.TimeMachine", "com.apple.backup.launcher",
+                                     "com.apple.QuickTimePlayerX", "com.obsproject.obs-studio", "com.apple.PhotoBooth"]
     /// Not in the "not needed" suggestion (they may still be picked by hand).
     static let notSuggested: Set<String> = ["com.google.Chrome"]
+
+    /// An app that asks for the microphone or camera may be in a call or recording right now: never suggested (it may
+    /// still be picked by hand). Read from its Info.plist, since macOS does not say which app is using them.
+    static func usesMicOrCamera(_ bundlePath: String) -> Bool {
+        guard !bundlePath.isEmpty, let b = Bundle(path: bundlePath) else { return false }
+        return b.object(forInfoDictionaryKey: "NSMicrophoneUsageDescription") != nil || b.object(forInfoDictionaryKey: "NSCameraUsageDescription") != nil
+    }
 
     static func allowed(_ id: String) -> Bool {
         !never.contains(id) && !id.hasPrefix("com.anthropic.") && !id.hasPrefix("app.deploycenter.")
@@ -58,8 +72,7 @@ enum QuitApps {
         o["quitApps"] = ["enabled": c.enabled, "apps": c.apps.filter(allowed), "idleMin": c.idleMin, "helpers": c.helpers,
                          "neverSuggest": c.neverSuggest]
         guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]) else { return }
-        try? FileManager.default.createDirectory(at: configDir, withIntermediateDirectories: true)
-        try? d.write(to: confFile, options: .atomic)
+        try? PrivateFile.write(d, to: confFile)
     }
 
     /// RSS in MB of each pid with everything below it (one ps). Shared pages count twice: enough to sort by.
@@ -170,6 +183,10 @@ final class AppQuitter: ObservableObject {
     private var pending: [Pending] = []
     private var lastQuit = Date.distantPast
     private var observing = false
+    /// Settings → General is on screen: the app list stays fresh then, even with the switch off.
+    var settingsOpen = false
+    private var lastPlan: Data?
+    private var idlePlanWritten = false
 
     /// When each app was last in front: its deactivation (or activation) time. Unknown means "since Deploy Center
     /// started", so nothing is quit before idleMin after a restart.
@@ -212,7 +229,8 @@ final class AppQuitter: ObservableObject {
 
     /// The apps the "not needed" suggestion offers: running, allowed, not suggested against, not picked yet.
     var suggestion: [RunningAppInfo] {
-        apps.filter { QuitApps.allowed($0.id) && !QuitApps.notSuggested.contains($0.id) && !config.apps.contains($0.id) }
+        apps.filter { QuitApps.allowed($0.id) && !QuitApps.notSuggested.contains($0.id) && !config.apps.contains($0.id)
+                      && !config.neverSuggest.contains($0.id) && !QuitApps.usesMicOrCamera($0.path) }
     }
 
     /// The candidates now, biggest first.
@@ -224,6 +242,13 @@ final class AppQuitter: ObservableObject {
     func tick(level: String, memoryTight: Bool) async {
         start()
         config = QuitApps.load()
+        // Off and nobody looks: no ps, no plan every 30 s. One last plan says "off".
+        if !config.enabled && !settingsOpen {
+            tightSince = nil; keptOpen = []
+            if !idlePlanWritten { idlePlanWritten = true; writePlan(pressed: false) }
+            return
+        }
+        idlePlanWritten = false
         await refreshApps()
         let now = Date()
         let pressed = level == "red" && memoryTight
@@ -267,13 +292,22 @@ final class AppQuitter: ObservableObject {
 
     private func finish(_ p: Pending) {
         pending.removeAll { $0.app == p.app }
-        var extra = ""
-        if config.helpers, let url = p.app.bundleURL {
-            let pids = QuitApps.helpers(of: url, family: p.family)
-            // the start time (microseconds) once more right before the signal: a reused pid is skipped
-            for h in pids where Tool.startTime(h.pid) == h.start { kill(h.pid, SIGTERM) }
-            if !pids.isEmpty { extra = L(", \(pids.count) helper(s) stopped", ", \(pids.count) Helfer beendet") }
+        let wantHelpers = config.helpers, url = p.app.bundleURL, family = p.family
+        // The helper search runs ps and the signals need the start time again: not on the main thread.
+        Task {
+            let stopped: Int = await Task.detached(priority: .utility) {
+                guard wantHelpers, let url else { return 0 }
+                let pids = QuitApps.helpers(of: url, family: family)
+                // the start time (microseconds) once more right before the signal: a reused pid is skipped
+                for h in pids where Tool.startTime(h.pid) == h.start { kill(h.pid, SIGTERM) }
+                return pids.count
+            }.value
+            self.announce(p, helpers: stopped)
         }
+    }
+
+    private func announce(_ p: Pending, helpers n: Int) {
+        let extra = n > 0 ? L(", \(n) helper(s) stopped", ", \(n) Helfer beendet") : ""
         let gb = PerfText.gb(p.mb)
         Self.log("quit: \(p.name) quit, about \(p.mb) MB\(extra)")
         Notify.post(L("Quit \(p.name) to free memory", "\(p.name) beendet, um Speicher freizugeben"),
@@ -289,16 +323,28 @@ final class AppQuitter: ObservableObject {
                                 "pressedMin": tightSince.map { Int(Date().timeIntervalSince($0) / 60) } ?? 0,
                                 "candidates": c.map { ["bundleId": $0.id, "name": $0.name, "mb": $0.mb, "idleMin": $0.idleMin] }]
         let f = PerfMonitor.agentFile.deletingLastPathComponent().appendingPathComponent("quit-plan.json")
-        try? FileManager.default.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]) { try? d.write(to: f, options: .atomic) }
+        // Only when the content changed (the time and the minutes alone do not count): not a write every 30 s.
+        var same = o; same["time"] = 0; same["pressedMin"] = 0
+        guard let key = try? JSONSerialization.data(withJSONObject: same, options: [.sortedKeys]), key != lastPlan,
+              let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]) else { return }
+        lastPlan = key
+        try? PrivateFile.write(d, to: f)
     }
 
     static func log(_ s: String) {
         let f = PerfMonitor.agentFile.deletingLastPathComponent().appendingPathComponent("clean.log")
         let df = DateFormatter(); df.dateFormat = "yyyy-MM-dd HH:mm:ss"; df.locale = Locale(identifier: "en_US_POSIX")
         let line = Data((df.string(from: Date()) + " " + s + "\n").utf8)
-        if let h = try? FileHandle(forWritingTo: f) { h.seekToEndOfFile(); h.write(line); try? h.close() }
-        else { try? line.write(to: f) }
+        // Over 256 KB: the old log moves to clean.log.1 (one generation), a new one starts.
+        if let size = (try? FileManager.default.attributesOfItem(atPath: f.path))?[.size] as? Int, size > 256 * 1024 {
+            let old = f.appendingPathExtension("1")
+            try? FileManager.default.removeItem(at: old)
+            try? FileManager.default.moveItem(at: f, to: old)
+        }
+        if let h = try? FileHandle(forWritingTo: f) {
+            defer { try? h.close() }
+            do { try h.seekToEnd(); try h.write(contentsOf: line) } catch { /* a full disk must not stop the app */ }
+        } else { try? PrivateFile.write(line, to: f) }
     }
 }
 
@@ -309,7 +355,8 @@ struct QuitAppsSettings: View {
     var body: some View {
         Toggle(L("Quit apps I picked when the Mac is overloaded", "Ausgewählte Apps beenden, wenn der Mac überlastet ist"), isOn: $q.config.enabled)
             .onChange(of: q.config.enabled) { _, _ in q.save() }
-            .task { await q.refreshApps() }
+            .task { q.settingsOpen = true; await q.refreshApps() }
+            .onDisappear { q.settingsOpen = false }
             .help(L("Only when red with memory pressure for 5 minutes, only apps in the background, not used for a while, biggest first. Like ⌘Q: an app with unsaved documents stays open.",
                     "Nur bei Rot mit Speicherdruck seit 5 Minuten, nur Apps im Hintergrund, die eine Weile nicht benutzt wurden, größte zuerst. Wie ⌘Q: eine App mit ungesicherten Dokumenten bleibt offen."))
         if q.config.enabled {
