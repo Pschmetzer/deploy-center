@@ -378,6 +378,7 @@ expect "auto-all on" "$(cli disk auto-all)" on
 git -C "$O" worktree add -q -b o-auto "$O/.claude/worktrees/auto" 2>/dev/null; age_wt auto
 rm -f "$DEPLOYS_CONFIG/disk/last-free"; cli disk free --yes --auto >/dev/null 2>&1
 expect "auto-all: old worktree retired by the automatic run" "$([ -d "$O/.claude/worktrees/auto" ] && echo kept || echo gone)" gone
+expect "auto-all: the weekly dedupe ran and noted the time" "$([ -s "$DEPLOYS_CONFIG/disk/last-dedupe" ] && echo noted || echo none)" noted
 cli disk auto-all off >/dev/null
 
 # schedule status also says whether the daily run (autoAll) is on and when it last ran.

@@ -450,6 +450,7 @@ disk_run_step() {  # disk_run_step <id>
       if [ -n "$l" ]; then while IFS=$'\t' read -r _ _ wt repo; do disk_retire_worktree "$wt" "$repo" || { echo "kept $wt: backup or removal failed"; rc=1; }; done <<<"$l"; fi
       return "$rc" ;;
     worktrees-idle) disk_clear_run worktrees-idle ;;
+    dedupe) mkdir -p "$DISK_DIR"; disk_now > "$DISK_DIR/last-dedupe"; (json=0 disk_dedupe_main dedupe --refresh --yes) ;;
     scratch-dirs)
       local l e rc=0; l="$(disk_scratch_list)"
       if [ -n "$l" ]; then while IFS= read -r e; do [ -z "$e" ] || rm -rf -- "$e" || rc=1; done <<<"$l"; fi
@@ -486,6 +487,10 @@ disk_free_main() {
   if [ "$auto" = 1 ]; then
     if [ "$(disk_cfg .autoAll)" = true ]; then
       steps="$steps"$'\n'"$(printf 'worktrees-idle\t0\t%s' "unused worktrees next to the projects (automatic)")"
+      # Identical files as APFS clones, at most once a week (a full scan; nothing is deleted).
+      if declare -F disk_dedupe_main >/dev/null && [ $(( $(disk_now) - $(cat "$DISK_DIR/last-dedupe" 2>/dev/null || echo 0) )) -ge 604800 ]; then
+        steps="$steps"$'\n'"$(printf 'dedupe\t0\t%s' "identical files in node_modules and worktrees as APFS clones (weekly)")"
+      fi
     else
       steps="$(printf '%s\n' "$steps" | grep -vE '^(deps|transcripts|worktrees-old|scratch-dirs)'$'\t' || true)"
     fi
