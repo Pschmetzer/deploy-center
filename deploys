@@ -675,8 +675,7 @@ enabled_providers() {
     [ ! -s "$PROVIDERS_FILE" ] || echo "Warning: $PROVIDERS_FILE cannot be read; the default providers are on until it is fixed (deploys providers enable|disable rewrites it)." >&2
     # Every meta in one subshell (one per provider was a start each): \001 <p> \002 <meta>, then matched in bash.
     local metas re; metas="$(for p in "${PROVIDERS[@]}"; do printf '\001%s\002' "$p"; "${p}_meta" 2>/dev/null || true; done)"
-    # Glob, not =~: bash 3.2's regex never matches across the \001 marks, so every default was off.
-    local seg; for p in "${PROVIDERS[@]}"; do
+    local seg; for p in "${PROVIDERS[@]}"; do   # a glob, not =~: bash 3.2's regex never matched across the \001 marks
       seg="${metas#*$'\001'"$p"$'\002'}"; seg="${seg%%$'\001'*}"
       if [[ "$seg" == *'"defaultOn":true'* || "$seg" == *'"defaultOn": true'* ]]; then out="${out:+$out$'\n'}$p"; fi
     done
