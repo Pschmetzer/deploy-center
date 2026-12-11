@@ -8,6 +8,7 @@ MainActor.assumeIsolated {
     suite_build_logs_claude()
     suite_safe_deploys_providers()
     suite_autofix_savings()
+    suite_autofix_progress()
     suite_palette_settings()
     suite_mac_logic()
     suite_queue_phone_link()
@@ -36,6 +37,8 @@ MainActor.assumeIsolated {
     suite_relief()
     suite_round18_main()
     suite_round17_queuecache()
+    suite_round20_sessions()
+    suite_round20_unsend()
     suite_round19_sessions()
     suite_round19_search()
     suite_round19_sort()
@@ -57,6 +60,8 @@ MainActor.assumeIsolated {
     suite_round18_jump()
     suite_intents()
     suite_mac_intents()
+    suite_focus_filter()
+    suite_list_keys()
     insightsAppTests(expect); insightsAppTests2(expect)
 }
 

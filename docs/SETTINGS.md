@@ -24,6 +24,7 @@ The window Settings has the tabs General, Platforms, Projects, Deploy, Costs, Cl
 | Summary of the day | 17:00: what went live today and what still waits. |
 | Week in review on Mondays | A Monday note: the last 7 days against the 7 before. The same review is shown in Settings → Costs. |
 | Quiet hours (from / to) | 22:00 to 07:00: no notification in between. |
+| Focus filter (in System Settings → Focus) | Add "Deploy Center notifications" to a Focus: while it is on, only the chosen projects notify, or only failures. A broken live site and the rollback countdown always get through. Settings names the filter while it is on; it ends with the Focus, at the latest after a day. |
 | Remind again after 30 minutes | A failure you did not open comes back once. |
 
 ## Deploy
