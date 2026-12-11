@@ -66,11 +66,12 @@ das gemeinsame Fenster aus `deploy-center.json` werden nicht gelesen. Ein Hinwei
 deploys slo set 95                   # ein Ziel: 95 % der Deploys jedes Projekts klappen (slo.json im Konfigurationsordner)
 deploys slo --days 30                # jedes Projekt dagegen; Exit 1, wenn eines darunter liegt (für Cron oder CI)
 deploys slo --goal 99.5 --project web   # ein eigenes Ziel nur für diesen Lauf, nichts wird geschrieben
+deploys slo --by-month --months 12  # je Kalendermonat nebeneinander; * = unter dem Ziel
 deploys slo off
 ```
 
 `slo` zählt wie `deploys digest`: Starts gegen Starts plus Fehlschläge. Ein Projekt ohne beides im Zeitraum wird nicht bewertet.
-`set` und `off` werden im Beobachter-Modus abgelehnt.
+`set` und `off` werden im Beobachter-Modus abgelehnt. `--by-month` endet mit Exit 1, wenn ein Projekt im laufenden Monat unter dem Ziel liegt.
 ## overdue: aus dem eigenen Takt
 
 ```bash

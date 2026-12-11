@@ -97,7 +97,7 @@
 #   deploys handover [--hours 24]             for the next person on duty: still failing, notes, counts, when the window closes
 #   deploys flaky [--days 30] [--within 30m] [--min 2]   projects whose builds fail and pass again within minutes
 #   deploys besttime [--days 90] [--min 5] [--next]   when deploys went best and worst; the next good slot the window leaves open
-#   deploys slo [--days 30] [--goal 95] | set <percent> | off   a goal for how many deploys work; exit 1 below it
+#   deploys slo [--days 30|--by-month] [--goal 95] | set <percent> | off   a goal for how many deploys work; exit 1 below it
 #   deploys overdue [--days 180] [--factor 3]   projects that usually deploy steadily and now have not for long (exit 1)
 #   deploys buildtimes [--days 30] [--project <p>]   build time per project: median, p90, longest
 #   deploys when [--days 90] [--by weekday|hour]   on which weekday or hour deploys fail more often (UTC)

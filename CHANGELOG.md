@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: `deploys slo --by-month` shows each project's share of deploys that worked per calendar month, side by side, marked where it is below the goal; exit 1 when one is below it in the running month
 - CLI: `deploys journal-check` checks the journal line by line (broken lines, missing fields, times in the future, unknown results, lines out of order, lines written twice) and names each with its line number; exit 1 on a problem, nothing is changed
 - CLI: `deploys ack <project> "why"` acknowledges a failure with one line in the journal; `deploys failing` and `deploys handover` show it as known, `deploys failing --unacked` leaves it out
 - CLI: `deploys failing` lists only the projects that fail right now, from the journal and without any network call, with the time since and the reason; exit 1 when one does
