@@ -21,6 +21,7 @@ deploys doctor --fix [--json]           # was bei jedem Problem zu tun ist, als 
 deploys morning [--hours 24] [--json] [--no-notify] [--no-file] [--offline]   # über Nacht: was deployt wurde, gescheitert ist, gemergt wurde (deploys prs), an Autofix ging und noch wartet; schreibt ~/.config/deploys/morning/<Datum>.txt (die neuesten 30 bleiben) und schickt eine Mitteilung (auch an DEPLOYS_NOTIFY_CMD). Startet nichts
 deploys morning schedule on [08:00] | off | status [--json]   # dasselbe jeden Morgen (launchd; aus, bis du es einschaltest)
 deploys digest [--days 7] [--json] [--no-savings]   # die letzte Woche aus dem Journal: Deploys, Fehler, Rollbacks, aktivster Tag, Projekte und die Ersparnis aus `ledger` (eine Schätzung; --no-savings lässt sie weg, sie braucht das Netz)
+deploys oncall set team-web [--from 2026-12-14]   # wer ab dem Tag Bereitschaft hat; `oncall rota a,b,c [--weeks 8]` je eine Woche ab diesem Montag; `oncall` / `oncall list` [--json]; der Digest nennt die Bereitschaft
 deploys list --format tsv               # Plattform, Projekt, auto oder manuell, letzter Stand: Tabs, ohne Kopfzeile, für Skripte ohne jq
 deploys idle [--days 90] [--json]       # Projekte ohne Deploy seit N Tagen: Kandidaten zum Pausieren (nur lesend)
 deploys changed                         # was auf GitHub gemergt und nicht live ist: Commits und PRs je Projekt

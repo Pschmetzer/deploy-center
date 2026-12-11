@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys oncall` says who is on call: `oncall set <name> [--from <date>]`, or a rota with `oncall rota a,b,c` (one week each), `oncall list` for what comes next. The digest (text, Markdown and JSON) names who is on call
+
 - `deploys window test "fri 16:00"` says whether the deploy window would be open at that time (the next Friday, a time today, or a date) and which rule closes it, read in the window's own time zone; exit 1 when closed, `--json` for scripts
 
 - `deploys agenda` lists everything planned for the next days in one list: the daily deploy (with the days `skip-next` leaves out), the morning prepare job, one-off deploys (`deploy-at`) and the nightly check. A run that would deploy while the deploy window is closed is marked with the rule, before it is refused. `--days`, `--json`

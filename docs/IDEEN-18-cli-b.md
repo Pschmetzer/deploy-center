@@ -10,7 +10,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde.
 3. `deploys window test "fri 16:00"` – ob das Deploy-Fenster zu einer bestimmten Zeit offen wäre und welche Regel greift (für Planung und zum Prüfen einer neuen `window.json`). Beleg: `window` antwortet nur für „jetzt“. Status: PR.
 
 ## Team
-4. `deploys oncall` – wer diese Woche Bereitschaft hat (`oncall.json`: Wochen oder Tage → Name), `oncall set`, `oncall now`, `--json`; `digest` nennt die Bereitschaft der Woche. Beleg: `owners` sagt, wem ein Projekt gehört, nicht wer gerade dran ist. Status: offen.
+4. `deploys oncall` – wer diese Woche Bereitschaft hat (`oncall.json`: Wochen oder Tage → Name), `oncall set`, `oncall now`, `--json`; `digest` nennt die Bereitschaft der Woche. Beleg: `owners` sagt, wem ein Projekt gehört, nicht wer gerade dran ist. Status: PR.
 5. `deploys claim <p> "note"` – „ich kümmere mich“ für einen fehlgeschlagenen Deploy, mit Ablauf (Standard 4 h); `list` und `outages` zeigen den Vermerk, `claim --done` gibt frei. Beleg: ein offener Fehlschlag sagt nicht, ob schon jemand daran sitzt. Status: offen.
 
 ## Sicherungen
