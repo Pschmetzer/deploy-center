@@ -39,7 +39,8 @@ deploys handover --hours 48 --json
 `handover` fragt keine Plattform und kein GitHub: es liest das Journal und `window.json`. „Scheitert gerade“ heißt: der neueste
 Start oder Fehlschlag des Projekts ist ein Fehlschlag. Eine Notiz mit `deploys note <Projekt> "Text"` erscheint in der Übergabe.
 Die nächste Änderung des Fensters wird in den nächsten 8 Tagen gesucht, in der Uhr des Fensters (eine Umstellung auf Sommerzeit
-zählt nicht); das gemeinsame Fenster aus `deploy-center.json` und `deploys lock` gehören nicht dazu.
+zählt nicht); das gemeinsame Fenster aus `deploy-center.json` und `deploys lock` gehören nicht dazu. Mit einer Rota (`deploys oncall`) nennt es,
+wer jetzt Bereitschaft hat und wer als Nächstes ab welchem Tag (ein Tausch zählt), und es listet die offenen Ansprüche (`deploys claim`) mit Notiz.
 ## flaky: Wiederholen hat geholfen
 
 ```bash

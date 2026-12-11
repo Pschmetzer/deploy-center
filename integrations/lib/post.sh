@@ -195,12 +195,19 @@ webhook_send() {
   # (Telegram, Slack, Discord) would cross the network in clear text.
   case "$url" in
     https://*) ;;
-    http://localhost|http://localhost[:/]*|http://127.0.0.1|http://127.0.0.1[:/]*|http://\[::1\]|http://\[::1\][:/]*) ;;
     http://*)
-      # A ntfy or Matrix server in your own network: allowed by name, only for the hosts you list.
-      h="${url#http://}"; h="${h%%[/?#]*}"; h="${h%%:*}"
-      case ",${DEPLOYS_NOTIFY_ALLOW_HTTP_HOSTS:-}," in *",$h,"*) [ -n "$h" ] || { echo "DEPLOYS_NOTIFY_URL has no host" >&2; return 1; } ;;
-        *) echo "DEPLOYS_NOTIFY_URL must start with https:// (http:// only for localhost)${DEPLOYS_NOTIFY_ALLOW_HTTP_HOSTS:+, or a host in DEPLOYS_NOTIFY_ALLOW_HTTP_HOSTS}" >&2; return 1 ;; esac ;;
+      # The host is what stands between http:// and the first / ? #, after a user name: "http://localhost:x@other/"
+      # goes to "other". A user name or password in an http:// URL is refused (it would cross the network in clear text).
+      h="${url#http://}"; h="${h%%[/?#]*}"
+      case "$h" in *@*) echo "DEPLOYS_NOTIFY_URL: an http:// URL with a user name or password is refused (use https://)" >&2; return 1 ;; esac
+      case "$h" in
+        localhost|localhost:*|127.0.0.1|127.0.0.1:*|\[::1\]|\[::1\]:*) ;;
+        *)
+          # A ntfy or Matrix server in your own network: allowed by name, only for the hosts you list.
+          h="${h%%:*}"
+          case ",${DEPLOYS_NOTIFY_ALLOW_HTTP_HOSTS:-}," in *",$h,"*) [ -n "$h" ] || { echo "DEPLOYS_NOTIFY_URL has no host" >&2; return 1; } ;;
+            *) echo "DEPLOYS_NOTIFY_URL must start with https:// (http:// only for localhost)${DEPLOYS_NOTIFY_ALLOW_HTTP_HOSTS:+, or a host in DEPLOYS_NOTIFY_ALLOW_HTTP_HOSTS}" >&2; return 1 ;; esac ;;
+      esac ;;
     *) echo "DEPLOYS_NOTIFY_URL must start with https:// (http:// only for localhost)" >&2; return 1 ;;
   esac
   case "$url" in *'"'*|*'\'*|*$'\n'*) echo "DEPLOYS_NOTIFY_URL has characters a URL cannot have" >&2; return 1 ;; esac

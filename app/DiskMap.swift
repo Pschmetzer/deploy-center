@@ -101,6 +101,7 @@ struct DiskMapSection: View {
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let e = model.error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
             if let m = model.map { content(m) }
+            DiskDupesView()
         }
         .task { if model.map == nil { await model.load(refresh: false) } }
     }
