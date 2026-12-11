@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `deploys failing` names an open claim (`deploys claim`) next to the failure, with its note and end; `--json` has it as `claim`
+- Claude Code sessions window: "Use the last message" puts the message last sent to a session back into the field.
 - Security: `deploys hook add` says which environment variables a hook's headers send and to which host; `deploys hook list` shows them under SENDS and `hook doctor` as `env`. A header never sends a Deploy Center setting (`$DEPLOYS_…`): `hook add` refuses it, and a hand-edited hooks.json cannot make a trigger send it
 - `deploys zones --at 18:00 [--date <day>]` shows one time of this machine in every team zone and whether the deploy window is open then
 - Claude Code sessions window: copy one session's row as a line of text for a chat (secrets masked).
