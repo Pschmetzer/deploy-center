@@ -242,4 +242,26 @@ expect "not sent to another route" "$(posts | wc -l | tr -d ' ')" 0
 webhook_event_body slack '{"project":"fast-x","status":"live","duration":50,"usualDuration":100}' "" Open
 case "$WEBHOOK_BODY" in *slower*|*"+-"*) fail "a faster build is not called slower" "$WEBHOOK_BODY" ;; *) ok "a faster build is not called slower" ;; esac
 
+# A deploy refused for missing approvals (lib/team.sh journals it as skipped): event approval, the PR as the button.
+: > "$tmp/posts"
+add '{"at":"2026-12-11T10:50:00Z","platform":"Vercel","name":"shop-web","result":"skipped","by":"dev-one","detail":"Waiting for approval: 0 of 2 for 1234567890abcdef1234567890abcdef12345678 (https://github.com/acme/shop/pull/13)"}' \
+    '{"at":"2026-12-11T10:50:01Z","platform":"cli","name":"deploy","result":"skipped","detail":"Refused in observer mode (x): deploys deploy"}'
+w --now $((t0 + 3100)) >/dev/null
+ap="$(posts | cut -d' ' -f2-)"
+expect "approval: one post (other skipped lines are no event)" "$(posts | wc -l | tr -d ' ')" 1
+expect "approval: the title" "$(jq -r '.blocks[0].text.text' <<<"$ap")" "shop-web waits for approval"
+contains "approval: how many it has and needs" "$(jq -r '.blocks[1].fields | map(.text) | join(" ")' <<<"$ap")" $'*Approvals*\n0 of 2'
+expect "approval: the button opens the pull request" "$(jq -r '.blocks[-1].elements[0] | "\(.text.text) \(.url)"' <<<"$ap")" "Approve https://github.com/acme/shop/pull/13"
+: > "$tmp/posts"
+add '{"at":"2026-12-11T10:51:00Z","platform":"Vercel","name":"shop-web","result":"skipped","detail":"Waiting for approval: 0 of 2 for 1234567890abcdef1234567890abcdef12345678 (https://github.com/acme/shop/pull/13)"}'
+expect "approval: trying again the same commit posts nothing new that day" "$(w --now $((t0 + 3200)) >/dev/null; posts | wc -l | tr -d ' ')" 0
+add '{"at":"2026-12-11T10:52:00Z","platform":"Vercel","name":"shop-web","result":"skipped","detail":"Waiting for approval: 1 of 2 for abcdef1234567890abcdef1234567890abcdef12 (https://evil.example/pull/1)"}'
+w --now $((t0 + 3300)) >/dev/null
+expect "approval: a new commit is asked for, a link that is no GitHub PR is not taken" "$(posts | wc -l | tr -d ' '):$(posts | grep -c evil)" "1:0"
+printf '%s' '{"routes":[{"to":"APPROVERS_URL","events":["approval"]}]}' > "$tmp/r7.json"; : > "$tmp/posts"
+add '{"at":"2026-12-11T10:53:00Z","platform":"Render","name":"shop-api","result":"skipped","detail":"Waiting for approval: 0 of 1 for 0000000000000000000000000000000000000abc"}' \
+    '{"at":"2026-12-11T10:53:01Z","platform":"Render","name":"shop-api","result":"live"}'
+APPROVERS_URL=https://approvers.example.test/h w --now $((t0 + 3400)) --routes "$tmp/r7.json" >/dev/null
+expect "approval: a route can pick only that event" "$(posts | wc -l | tr -d ' '):$(posts | grep -c 'shop-api waits for approval')" "1:1"
+
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

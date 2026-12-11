@@ -8,7 +8,8 @@
 # ("Started from the terminal ...", "Started by deploy-changed ..."); failures are "failed"; rollbacks,
 # forced starts, skipped and cancelled are counted as they are. The savings are the estimate of
 # `deploys ledger` (builds that did not run since auto-deploy went off, not only this week): they need
-# the network, so --no-savings leaves them out. Reads only; starts nothing. Sourced by deploys; uses
+# the network, so --no-savings leaves them out. "By" counts who started them (the journal's "by"); "Team" counts the
+# team journal: deploys approved (and by whom), forced past their approvals, and asks (deploys team ask). Reads only; starts nothing. Sourced by deploys; uses
 # journal_file, SELF, die and json from there.
 
 # digest_from <now epoch> <days>: stdin is the journal (JSON lines); prints the digest as one JSON object.
@@ -31,7 +32,25 @@ digest_from() {
                 failures:(map(select(.result == "failed")) | length)})
          | sort_by(-.deploys, -.failures, .name) | .[0:10]),
        lastFailures:($f | sort_by(-.t) | .[0:5] | map({at:.at, name:(.name // "" | clean), detail:((.detail // "") | clean)})),
-       busiestDay:($d | map(.t | strftime("%Y-%m-%d")) | group_by(.) | map({day:.[0], deploys:length}) | sort_by(-.deploys, .day) | .[0] // null)}'
+       busiestDay:($d | map(.t | strftime("%Y-%m-%d")) | group_by(.) | map({day:.[0], deploys:length}) | sort_by(-.deploys, .day) | .[0] // null),
+       # Who started them (the journal says "by" since who-deployed-what); lines without it are left out.
+       people:($l | map(select((started or .result == "failed") and ((.by // "") | tostring | length) > 0)) | group_by(.by | tostring)
+         | map({by:(.[0].by | clean | .[0:64]), deploys:(map(select(started)) | length), failures:(map(select(.result == "failed")) | length)})
+         | sort_by(-.deploys, -.failures, .by) | .[0:5])}'
+}
+
+# digest_team <now epoch> <days>: stdin is the team journal (lib/team.sh); the approvals of those days as
+# {approved, forced, asked, approvers:[{user, count}]}, or null when it has no line for them.
+digest_team() {
+  jq -cRs --argjson now "$1" --argjson days "$2" '
+    def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:64];
+    ($now - $days * 86400) as $since
+    | [split("\n")[] | fromjson? | select(type == "object" and (.at | type) == "number" and .at >= $since and .at <= $now)] as $l
+    | if ($l | length) == 0 then null else
+        def n($k): $l | map(select(.kind == $k)) | length;
+        {approved:n("approved"), forced:n("forced"), asked:n("asked"),
+         approvers:([$l[] | select(.kind == "approved") | .approvals[]? | .user // empty | clean] | group_by(.)
+           | map({user:.[0], count:length}) | sort_by(-.count, .user) | .[0:5])} end'
 }
 
 # digest_savings <ledger json>: {usd, skipped, estimate} from `deploys ledger --json`, or null.
@@ -51,6 +70,8 @@ digest_print() {
      else
        "  \(plural(.deploys; "deploy")), \(.failures) failed\(if .failureRate != null then " (\(.failureRate)%)" else "" end), \(.rollbacks) rolled back, \(.forced) forced",
        (if .busiestDay then "  Busiest day: \(.busiestDay.day) (\(.busiestDay.deploys))" else empty end),
+       (if ((.people // []) | length) > 0 then "  By: " + ([.people[] | "\(.by) (\(.deploys)\(if .failures > 0 then ", \(.failures) failed" else "" end))"] | join(", ")) else empty end),
+       (if .team then "  Team: \(.team.approved) approved\(if (.team.approvers | length) > 0 then " (by " + ([.team.approvers[] | "\(.user) \(.count)"] | join(", ")) + ")" else "" end), \(.team.forced) forced past their approvals, \(plural(.team.asked; "ask"))" else empty end),
        (if (.projects | length) > 0 then "  Projects:", (.projects[] | "    \(.name) (\(.platform)): \(.deploys) deploys, \(.failures) failed") else empty end),
        (if (.lastFailures | length) > 0 then "  Latest failures:", (.lastFailures[] | "    \(.at[0:16] | sub("T"; " ")) \(.name): \(.detail)") else empty end)
      end),
@@ -71,6 +92,8 @@ digest_markdown() {
        "- Deploys: **\(.deploys)**, failed: **\(.failures)**\(if .failureRate != null then " (\(.failureRate)%)" else "" end)",
        "- Rolled back: \(.rollbacks), forced: \(.forced)",
        (if .busiestDay then "- Busiest day: \(.busiestDay.day) (\(.busiestDay.deploys))" else empty end),
+       (if ((.people // []) | length) > 0 then "- By: " + ([.people[] | "\(.by | cell) (\(.deploys))"] | join(", ")) else empty end),
+       (if .team then "- Approved: \(.team.approved)\(if (.team.approvers | length) > 0 then " (by " + ([.team.approvers[] | "\(.user | cell) \(.count)"] | join(", ")) + ")" else "" end), forced past their approvals: \(.team.forced), asks: \(.team.asked)" else empty end),
        (if (.projects | length) > 0 then "", "| Project | Platform | Deploys | Failed |", "|---|---|---:|---:|",
           (.projects[] | "| \(.name | cell) | \(.platform | cell) | \(.deploys) | \(.failures) |") else empty end),
        (if (.lastFailures | length) > 0 then "", "Latest failures:", "", (.lastFailures[] | "- \(.at[0:16] | sub("T"; " ")) \(.name | cell): \(.detail | cell)") else empty end)
@@ -99,6 +122,10 @@ digest_main() {
   fi
   jf="$(journal_file)"; now="$(date +%s)"
   if [ -s "$jf" ]; then out="$(digest_from "$now" "$days" < "$jf")"; else out="$(digest_from "$now" "$days" < /dev/null)"; fi
+  # The approvals of the team (lib/team.sh writes team-journal.jsonl): approved, forced, asked, and by whom.
+  if [ -n "${TEAM_JOURNAL:-}" ] && [ -s "$TEAM_JOURNAL" ]; then
+    out="$(jq -c --argjson t "$(digest_team "$now" "$days" < "$TEAM_JOURNAL" 2>/dev/null || echo null)" '. + {team:$t}' <<<"$out")"
+  fi
   if [ "$savings" = 1 ]; then
     # The ledger asks GitHub and the platforms; when it cannot, the digest still comes, without it.
     sv="$(digest_savings "$("$SELF" ledger --json 2>/dev/null || echo null)")"
