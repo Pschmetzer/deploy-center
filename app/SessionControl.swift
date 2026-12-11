@@ -238,6 +238,14 @@ enum SessionControlText {
         return L("Claude Code: \(l.count) live", "Claude Code: \(l.count) aktiv")
     }
 
+    /// Permission questions open for 5 minutes or more that were not announced yet (IDEEN-21 1), and the keys to
+    /// remember: one per session and question (its start), so a new question later is news again.
+    static func newlyAsking(_ all: [ControlSession], seen: Set<String>) -> (announce: [ControlSession], keep: Set<String>) {
+        let open = all.filter { $0.live && $0.asking?.kind == "permission" && ($0.askingS ?? 0) >= 300 }
+        let key = { (s: ControlSession) in "\(s.session):\(Int(s.asking?.since ?? 0))" }
+        return (open.filter { !seen.contains(key($0)) }, Set(open.map(key)))
+    }
+
     /// One notification per session and reason: a different reason later is news again.
     static func stuckKey(_ s: ControlSession) -> String { "\(s.session):\(s.reason ?? "")" }
 
@@ -291,6 +299,7 @@ final class SessionControlStore: ObservableObject {
             if s != sessions { sessions = s }
             failed = nil; loaded = true; loadedAt = Date()
             tell(s)
+            tellAsking(s)
         } catch {
             // The last list stays, grey, with its age (IDEEN-18 6); it is no longer counted or announced.
             failed = LogTools.maskSecrets(error.localizedDescription); loaded = true
@@ -308,6 +317,22 @@ final class SessionControlStore: ObservableObject {
             Notify.remind(L("A Claude Code session hangs", "Eine Claude-Code-Sitzung hängt"),
                           "\(Demo.mask(x.folder)): \(x.reason ?? SessionControlText.state(x))",
                           id: "control-stuck-" + SessionControlText.stuckKey(x))
+        }
+    }
+
+    /// A permission question open for 5 minutes: one notification that says where to answer (IDEEN-21 1). Never
+    /// answered from here. The first look is the silent baseline, as for stuck sessions.
+    private func tellAsking(_ s: [ControlSession]) {
+        let d = UserDefaults.standard, key = "sessionControlAskingSeen"
+        let first = d.object(forKey: key) == nil
+        let r = SessionControlText.newlyAsking(s, seen: Set(d.stringArray(forKey: key) ?? []))
+        d.set(Array(r.keep), forKey: key)
+        guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true else { return }
+        for x in r.announce {
+            Notify.remind(L("A Claude Code session waits for your answer", "Eine Claude-Code-Sitzung wartet auf deine Antwort"),
+                          L("\(Demo.mask(x.folder)): a permission question is open. Answer it in its terminal.",
+                            "\(Demo.mask(x.folder)): eine Berechtigungsfrage ist offen. Beantworte sie in ihrem Terminal."),
+                          id: "control-asking-" + x.session)
         }
     }
 
