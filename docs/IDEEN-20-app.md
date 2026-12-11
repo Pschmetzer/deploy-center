@@ -20,4 +20,4 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 ## Hauptfenster
 
 9. „Liste als Markdown kopieren“ im Mehr-Menü: die gezeigten Zeilen mit Name, Plattform und Kennzahl (fehlgeschlagen, wartet, zuletzt live), im Demo-Modus maskiert. Status: PR (`app/ListMarkdown.swift`).
-10. Esc in der Liste leert Suche und Filter, wenn welche gesetzt sind; sonst tut Esc nichts Neues. Status: offen.
+10. Esc in der Liste leert Suche und Filter, wenn welche gesetzt sind; sonst tut Esc nichts Neues. Status: PR (`EscapeClear` in `app/ListKeys.swift`).

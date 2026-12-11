@@ -54,6 +54,7 @@ MainActor.assumeIsolated {
     suite_round20_limits()
     suite_round20_menu()
     suite_round20_main()
+    suite_round20_escape()
     suite_round19_sessions()
     suite_round19_search()
     suite_round19_sort()

@@ -1504,6 +1504,11 @@ struct ContentView: View {
             .listStyle(.inset)
             .onKeyPress(.space) { keyTick() }
             .onKeyPress(.return) { keyOpen() }
+            .onKeyPress(.escape) {
+                guard EscapeClear.applies(search: search, onlyChanged: onlyChanged) else { return .ignored }
+                search = ""; onlyChanged = false
+                return .handled
+            }
             .onKeyPress(keys: [.downArrow, .upArrow]) { press in
                 guard press.modifiers.contains(.option), press.modifiers.isDisjoint(with: [.command, .control]) else { return .ignored }
                 return keyJump(forward: press.key == .downArrow, waiting: press.modifiers.contains(.shift), proxy)
