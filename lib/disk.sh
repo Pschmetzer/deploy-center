@@ -5,6 +5,7 @@
 #   deploys disk free [--yes] [--json]         what can go; without --yes nothing is deleted
 #   deploys disk clear <category> [--yes]      one category left to you: docker, caches, pip, bun, trash
 #   deploys disk clear dedupe [--yes]          identical files in node_modules and worktrees become APFS clones: lib/diskdedupe.sh
+#   deploys disk clear hf-old [--yes]          revisions in the Hugging Face cache that no ref needs: lib/diskapps.sh
 #   deploys disk clear compress [--yes]        transparent APFS compression of projects idle for 30 days: lib/diskcompress.sh
 #   deploys disk clear archive-projects [--yes] | disk restore [<name>]   idle, fully pushed checkouts: lib/diskarchive.sh
 #   deploys disk map [--refresh] [--json]      where all the space goes: every folder of 0.5 GB and more, with its kind; dupes: lib/diskdupes.sh
@@ -672,7 +673,7 @@ disk_main() {
   local refresh=0 a
   case "${1:-}" in
     free) shift; disk_free_main "$@"; return ;;
-    clear) shift; case " $* " in *" sim-runtimes "*|*" docker-volumes "*) disk_clear_more "$@" ;; *" dedupe "*) disk_dedupe_main "$@" ;; *" compress "*) disk_compress_main "$@" ;; *" archive-projects "*) disk_archive_main "$@" ;; *) disk_clear_main "$@" ;; esac; return ;;
+    clear) shift; case " $* " in *" sim-runtimes "*|*" docker-volumes "*|*" hf-old "*) disk_clear_more "$@" ;; *" dedupe "*) disk_dedupe_main "$@" ;; *" compress "*) disk_compress_main "$@" ;; *" archive-projects "*) disk_archive_main "$@" ;; *) disk_clear_main "$@" ;; esac; return ;;
     dupes) shift; disk_dupes_main "$@"; return ;;
     restore) shift; disk_restore_main "$@"; return ;;
     old-worktrees) local x sc=claude; for x in "${@:2}"; do case "$x" in --json) ;; --named) sc=named ;; *) die "Usage: deploys disk old-worktrees [--named] [--json]" ;; esac; done
