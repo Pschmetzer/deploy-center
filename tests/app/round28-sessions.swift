@@ -10,3 +10,9 @@ import AppKit
     expect("28-1 none yet", SessionControlText.stepsSince(atSend: 30, now: 30) ?? "nil", "nil")
     expect("28-1 no counts", SessionControlText.stepsSince(atSend: nil, now: 30) ?? "nil", "nil")
 }
+
+@MainActor func suite_round28_pickedup() {
+    // 2: picked up once nothing waits unread.
+    expect("28-2 picked up", SessionControlText.pickedUp(pending: false) ?? "nil", L("picked up", "abgeholt"))
+    expect("28-2 still waiting", SessionControlText.pickedUp(pending: true) ?? "nil", "nil")
+}

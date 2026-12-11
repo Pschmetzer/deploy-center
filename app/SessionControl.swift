@@ -238,6 +238,9 @@ enum SessionControlText {
         return parts.joined(separator: " · ")
     }
 
+    /// "picked up" after the sent line (IDEEN-28 2), once no message waits unread any more; nil while one waits.
+    static func pickedUp(pending: Bool) -> String? { pending ? nil : L("picked up", "abgeholt") }
+
     /// "since then 12 steps" after the sent line (IDEEN-28 1); nil without counts or before a step.
     static func stepsSince(atSend: Double?, now: Double?) -> String? {
         guard let a = atSend, let n = now, n > a else { return nil }
@@ -1561,6 +1564,7 @@ struct SessionControlView: View {
             if let sent = store.lastSent[s.session] {
                 TimelineView(.periodic(from: .now, by: 30)) { ctx in
                     Text(SessionControlText.sentNote(sent.text, at: sent.at, now: ctx.date)
+                         + (SessionControlText.pickedUp(pending: s.pending).map { " · " + $0 } ?? "")
                          + (SessionControlText.stepsSince(atSend: store.sentTools[s.session], now: s.tools).map { " · " + $0 } ?? ""))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
