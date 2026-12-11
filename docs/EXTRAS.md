@@ -100,6 +100,15 @@ deploys after-hours --hours 09-17 --tz Europe/Berlin --json
 The clock is this machine's, or `--tz`. When deploys after hours fail more often than the others, the hint says so: a closed
 time in the deploy window (`deploys freeze add`) can keep those hours free.
 
+## by-platform: which host fails more
+
+```bash
+deploys by-platform                  # per platform: projects, deploys, failures, failure rate, median build time
+deploys by-platform --days 90 --json
+```
+
+Counted as [`deploys digest`](CLI.md) counts. The CLI's own lines (notes, refusals) are left out.
+
 ## Adding one
 
 Put `lib/x-<name>.sh` next to `deploys`. It defines `x_<name>_main` (dashes in the name become underscores) and says what it
