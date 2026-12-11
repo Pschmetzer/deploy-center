@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys disk clear dedupe`: byte-identical files of 64 KB and more in node_modules folders and Claude worktrees under the clean roots become APFS clones of one copy (macOS); programs see the same files, the blocks are shared. The plan (`--json`) says how many files and how many GB. In Free Disk Space: "Share copies …", with confirmation
 - Claude Code sessions window: an optional reminder when a session has waited 15 minutes for a message.
 - `deploys morning` names the Claude Code sessions that need someone: "Claude Code: 1 stuck (shop), 1 waits for you" (`sessions` in `--json`); no line when none does
 - Main window: ⌥⌘I copies the live commit (SHA) of the highlighted row.
