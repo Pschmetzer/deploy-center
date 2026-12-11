@@ -10,7 +10,7 @@
 # preview_from <project JSON> <notes JSON> <risk JSON> <rules JSON> <window JSON> <budget JSON>: one object.
 # Every part may be null (not known / not set up); the verdict is the worst of what is known.
 preview_from() {
-  jq -nc --argjson p "$1" --argjson notes "$2" --argjson risk "$3" --argjson rules "$4" --argjson win "$5" --argjson budget "$6" '
+  jq -nc --argjson p "$1" --argjson notes "$2" --argjson risk "$3" --argjson rules "$4" --argjson win "$5" --argjson budget "$6" --argjson cl "${7:-[]}" '
     ($notes.commits // []) as $c
     | ($rules | map(select(.matched)) | sort_by(.index) | .[0]) as $rule
     | ($win.denied == true) as $frozen
@@ -30,6 +30,7 @@ preview_from() {
                  elif ($risk.level // "") == "red" then "careful"
                  elif ($c | length) == 0 and $risk.level == "green" then "nothing-waits"
                  else "ok" end),
+        checklist:$cl,
         startedNothing:true }'
 }
 
@@ -44,6 +45,7 @@ preview_print() {  # stdin: preview JSON
     "  Rule: \(if .rule then "\(.rule.name) -> \(.rule.action)" else "none matches" end)",
     "  Deploy window: \(if .freeze.denied then "CLOSED (\(.freeze.reason))" else "open" end)",
     "  Budget: \(if .budget == null then "none set" else "$\(.budget.spentUsd // "?") of $\(.budget.monthlyUsd) spent this month\(if .budget.over then " (over)" else "" end)" end)",
+    (if (.checklist // []) == [] then empty else "  Your checklist (a reminder; nothing waits for it):", (.checklist[] | "    [ ] \(.)") end),
     "  Verdict: \(.verdict)\(if (.blockers | length) > 0 then " - " + (.blockers | join("; ")) else "" end)",
     "Nothing was started. To deploy: deploys deploy \(.project)"'
 }
@@ -71,6 +73,7 @@ preview_main() {  # preview_main <project> [--json handled globally]
   fi
   budget="$(budget_json 0 2>/dev/null)" || budget=null
   [ -n "$budget" ] || budget=null
-  j="$(preview_from "$(jq -nc --arg n "$name" --arg p "$plat" '{name:$n, platform:$p}')" "$notes" "$risk" "$rules" "$win" "$budget")"
+  local cl='[]'; ! declare -F checklist_points >/dev/null || cl="$(checklist_points "$name")"; [ -n "$cl" ] || cl='[]'
+  j="$(preview_from "$(jq -nc --arg n "$name" --arg p "$plat" '{name:$n, platform:$p}')" "$notes" "$risk" "$rules" "$win" "$budget" "$cl")"
   if [ "${json:-0}" = 1 ]; then echo "$j" | jq .; else echo "$j" | preview_print; fi
 }

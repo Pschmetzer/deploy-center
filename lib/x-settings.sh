@@ -80,9 +80,15 @@ settings_backup() {
   if [ -n "$last" ] && [ "$(jq -S .files "$dir/$last" 2>/dev/null)" = "$(jq -S .files "$new")" ]; then
     rm -f "$new"; echo "Nothing changed since $last: no new backup."
   else
-    # A number after the time keeps two backups of one second apart, and the names in the order they were made.
-    f="$(date '+%Y-%m-%d-%H%M%S')"; n=1
-    while [ -e "$dir/settings-$f-$(printf '%02d' "$n").json" ]; do n=$((n + 1)); done
+    # A number after the time keeps two backups of one second apart, and the names in the order they were made:
+    # one past the highest of that second, never a gap left by a backup already removed (it would sort as older).
+    f="$(date '+%Y-%m-%d-%H%M%S')"; n=0
+    for last in "$dir/settings-$f-"*.json; do
+      [ -f "$last" ] || continue; last="${last##*-}"; last="${last%.json}"
+      case "$last" in ''|*[!0-9]*) continue ;; esac
+      [ "$((10#$last))" -gt "$n" ] && n="$((10#$last))"
+    done
+    n=$((n + 1))
     f="settings-$f-$(printf '%02d' "$n").json"
     chmod 600 "$new" 2>/dev/null || true; mv "$new" "$dir/$f" || die "Could not write $dir/$f"
     echo "Backed up $(jq '.files | length' "$dir/$f") file(s) to $dir/$f"

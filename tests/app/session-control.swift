@@ -22,6 +22,11 @@ func suite_session_control() {
     expect("control: a newly stuck session is announced", r1.announce.map(\.session), ["aaaa1111"])
     let r2 = SessionControlText.newlyStuck(all, seen: r1.keep)
     expect("control: not twice for the same reason", r2.announce.count, 0)
+    // The minutes in the reason grow: still the same hang, not news. Another kind of reason is.
+    let later = try! JSONDecoder().decode([ControlSession].self, from: Data(json.replacingOccurrences(of: "Bash runs 5 min", with: "Bash runs 6 min").utf8))
+    expect("control: not again a minute later", SessionControlText.newlyStuck(later, seen: r1.keep).announce.count, 0)
+    let other = try! JSONDecoder().decode([ControlSession].self, from: Data(json.replacingOccurrences(of: "Bash runs 5 min", with: "no step for 25 min").utf8))
+    expect("control: a different reason is news", SessionControlText.newlyStuck(other, seen: r1.keep).announce.map(\.session), ["aaaa1111"])
     expect("control: only what is still stuck is kept", SessionControlText.newlyStuck([all[1]], seen: r1.keep).keep.isEmpty, true)
     expect("control: abort list names the call", SessionControlText.abortList(all[0]), "• 5 min: npm test")
 }

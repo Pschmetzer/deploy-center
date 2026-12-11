@@ -20,7 +20,7 @@
 #     [--skip-failed]                         leave out what failed at the commit that would go out (a newer commit still goes)
 #     [--between 03:00-05:00]                 --yes starts nothing outside these local times (a late launchd run after sleep)
 #   deploys plan [--when-green] [--skip-failed] [--since 1d] [--json]      what deploy-changed --yes would start, and an estimate of its cost
-#   deploys schedule daily [HH:MM] [--weekdays] [--when-green] [--skip-failed] [--between 03:00-05:00] [--by-rules] [--strict] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] | off | status [--json] | skip-next [--days N] | skip-clear
+#   deploys schedule daily [HH:MM] [--weekdays] [--when-green] [--skip-failed] [--between 03:00-05:00] [--by-rules] [--strict] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] | off | status [--json] | skip-next [--days N] | skip <date>… | skip-clear
 #                                             deploy-changed --yes once a day (launchd; else the cron line)
 #   deploys agenda [--days 7] [--json]        everything planned for the next days, marked where the deploy window would refuse it
 #   deploys deploy-at <p> <18:00> [--yes]    one deploy later, agreed to now for the commit seen now (list, cancel <p>)
@@ -2901,7 +2901,8 @@ args_has() {  # args_has "<flag> <flag>…" <args…>
   local want=" $1 " a skip=""; shift
   for a in "$@"; do
     if [ -n "$skip" ]; then skip=""; continue; fi
-    case "$a" in --question|--force|--path|--expect|--note|--reason) skip=1; continue ;; esac
+    # The value of an option is not a flag: `deploy web --timeout -n` waits "-n", it is no dry run.
+    case "$a" in --question|--force|--path|--expect|--note|--reason|--timeout|--sha) skip=1; continue ;; esac
     case "$want" in *" $a "*) return 0 ;; esac
   done
   return 1
@@ -3088,7 +3089,9 @@ case "${1:-} ${2:-}" in
     while [ $# -gt 0 ]; do
       case "$1" in
         --preview) pv=1;; --wait) wait_=1;; --dry-run|-n) dry=1;;
-        --timeout) [ $# -ge 2 ] || die "--timeout takes a time like 30m: deploys deploy <project> --wait --timeout 30m"; wto="$2"; shift ;;
+        --timeout) [ $# -ge 2 ] || die "--timeout takes a time like 30m: deploys deploy <project> --wait --timeout 30m"
+          case "$2" in -*) die "--timeout takes a time like 30m, not \"$2\": deploys deploy <project> --wait --timeout 30m";; esac
+          wto="$2"; shift ;;
         --sha) [ -n "${2:-}" ] || die "Usage: deploys deploy <project> --sha <commit>"; sha="$2"; shift
           case "$sha" in *[!0-9a-fA-F]*|"") die "--sha takes a commit id (7 to 40 hex digits), not \"$sha\"";; esac
           [ "${#sha}" -ge 7 ] && [ "${#sha}" -le 40 ] || die "--sha takes a commit id (7 to 40 hex digits), not \"$sha\"";;
@@ -3128,11 +3131,11 @@ case "${1:-} ${2:-}" in
       [ -z "$pv" ] || need_cap "$plat" preview "deploy a preview ($p)"
       # --dry-run: what would start, nothing is started (an observer is not stopped by it either).
       if [ -n "$dry" ]; then
-        dj="$(jq -nc --arg p "$plat" --arg n "${p#*:}" --arg s "$sha" --argjson pv "$([ -n "$pv" ] && echo true || echo false)" \
-          '{platform:$p, name:$n, wouldDeploy:true, preview:$pv, sha:(if $s == "" then null else $s end)}')"
+        dj="$(jq -nc --arg p "$plat" --arg n "${p#*:}" --arg s "$sha" --argjson pv "$([ -n "$pv" ] && echo true || echo false)" --argjson cl "$({ [ -z "$pv" ] && declare -F checklist_points >/dev/null && checklist_points "${p#*:}"; } || echo '[]')" \
+          '{platform:$p, name:$n, wouldDeploy:true, preview:$pv, sha:(if $s == "" then null else $s end), checklist:$cl}')"
         if [ "$json" = 1 ]; then
           if [ "$count" -gt 1 ]; then GROUP_STARTS="$(echo "$dj" | jq -c --argjson a "$GROUP_STARTS" '$a + [.]')"; else echo "$dj"; fi
-        else echo "Would deploy $label: ${p#*:}${pv:+ (preview)}${sha:+ at ${sha:0:7}}. Nothing was started."; fi
+        else echo "Would deploy $label: ${p#*:}${pv:+ (preview)}${sha:+ at ${sha:0:7}}. Nothing was started."; [ -n "$pv" ] || ! declare -F checklist_lines >/dev/null || checklist_lines "${p#*:}"; fi
         continue
       fi
       hook_run pre-deploy "$plat" "${p#*:}" "$sha" || { echo "A pre-deploy hook refused ${p#*:}: nothing was started." >&2; group_stop "$p" "$count"; }
