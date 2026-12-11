@@ -2,7 +2,12 @@ import SwiftUI
 
 /// `deploys disk map --json`: every folder of 0.5 GB and more, with what it is, against the APFS Data volume.
 struct DiskMap: Decodable {
-    struct Node: Decodable, Identifiable { let kb: Int; let path: String; let kind: String; var id: String { path } }
+    struct Node: Decodable, Identifiable {
+        let kb: Int; let path: String; let kind: String
+        /// Against the previous scan; nil when the folder was not in it.
+        let deltaKB: Int?
+        var id: String { path }
+    }
     struct Runtime: Decodable, Identifiable { let name: String; let kb: Int; let id: String? }
     struct BigFile: Decodable, Identifiable { let kb: Int; let atime: Int; let path: String; var id: String { path } }
     struct Volume: Decodable { let name: String; let role: String; let kb: Int }
@@ -18,6 +23,21 @@ struct DiskMap: Decodable {
     let bigFiles: [BigFile]
     let cached: Bool?
     let ageSec: Int?
+    /// When the previous scan ran (nil: this is the first one).
+    let prevTime: Int?
+
+    /// Growth worth showing: 0.1 GB and more.
+    static let grewKB = 104_858
+
+    /// The folders that grew most, without a parent whose growth is almost all in one listed child.
+    var grown: [Node] {
+        let g = nodes.filter { ($0.deltaKB ?? 0) >= Self.grewKB }
+        return g.filter { n in
+            !g.contains { c in c.path.hasPrefix(n.path + "/") && Double(c.deltaKB ?? 0) >= 0.9 * Double(n.deltaKB ?? 0) }
+        }
+        .sorted { ($0.deltaKB ?? 0) > ($1.deltaKB ?? 0) }
+        .prefix(10).map { $0 }
+    }
 }
 
 enum DiskMapText {
@@ -48,6 +68,9 @@ enum DiskMapText {
         default: return nil
         }
     }
+
+    /// "+3.2 GB"
+    static func plus(_ kb: Int) -> String { "+" + DiskText.gb(kb) }
 
     static func short(_ p: String) -> String {
         let h = NSHomeDirectory()
@@ -139,13 +162,31 @@ struct DiskMapSection: View {
             ForEach(roots) { n in tree(n, m.nodes, top, 0) }
         }
 
+        if let pt = m.prevTime, !m.grown.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(L("Grew since the last scan", "Gewachsen seit dem letzten Scan"), systemImage: "arrow.up.right").font(.headline)
+                Text(L("Compared with the scan of ", "Verglichen mit dem Scan von ") + Date(timeIntervalSince1970: TimeInterval(pt)).formatted(date: .abbreviated, time: .shortened))
+                    .font(.caption).foregroundStyle(.secondary).padding(.leading, 24)
+                ForEach(m.grown) { n in
+                    HStack {
+                        Text(DiskMapText.short(n.path)).lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        Text(DiskMapText.plus(n.deltaKB ?? 0)).monospacedDigit().foregroundStyle(Color.warningText)
+                        Text(DiskText.gb(n.kb)).monospacedDigit().frame(width: 70, alignment: .trailing)
+                        reveal(n.path)
+                    }
+                    .padding(.leading, 24)
+                }
+            }
+        }
+
         if !m.runtimes.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Label(L("Simulator runtimes", "Simulator-Runtimes"), systemImage: "iphone").font(.headline)
                 ForEach(m.runtimes) { r in
                     HStack { Text(r.name); Spacer(); Text(DiskText.gb(r.kb)).monospacedDigit() }.padding(.leading, 24)
                 }
-                Text(L("Old ones can go in Xcode: Settings > Components.", "Alte lassen sich in Xcode löschen: Einstellungen > Components."))
+                Text(L("All but the newest per platform go with \"Older simulator runtimes\" above.", "Alle bis auf die neueste je Plattform räumt „Ältere Simulator-Runtimes“ oben."))
                     .font(.caption).foregroundStyle(.secondary).padding(.leading, 24)
             }
         }
@@ -205,6 +246,10 @@ struct DiskMapSection: View {
                         .frame(width: max(2, g.size.width * CGFloat(n.kb) / CGFloat(max(top, 1))))
                 }
                 .frame(width: 80, height: 6)
+                if let d = n.deltaKB, d >= DiskMap.grewKB {
+                    Text(DiskMapText.plus(d)).font(.caption).monospacedDigit().foregroundStyle(Color.warningText)
+                        .help(L("Grew since the last scan", "Gewachsen seit dem letzten Scan"))
+                }
                 Text(DiskText.gb(n.kb)).monospacedDigit().frame(width: 70, alignment: .trailing)
                 reveal(n.path)
             }

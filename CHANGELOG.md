@@ -3,10 +3,17 @@
 ## Unreleased
 
 - Claude Code sessions window: the message sheets count characters from 1500 on and turn Send off above 2000, which the CLI refuses.
+- Disk space: "Unused Docker volumes" (`deploys disk clear docker-volumes`) runs `docker volume prune -f` after a question that says their data is lost; never automatic
+- Disk: "Where is the space?" shows what grew since the last scan: "+3.2 GB" next to each folder that grew, and a list of the 10 that grew most (`deploys disk map` keeps the previous map and adds `deltaKB` per folder)
+
 - Main window: ⌥⌘S copies the summary of the highlighted row.
 - Main window: ⌥⌘O opens the site of the highlighted row.
+- `deploys failing` names an open claim (`deploys claim`) next to the failure, with its note and end; `--json` has it as `claim`
 - Claude Code sessions window: "Use the last message" puts the message last sent to a session back into the field.
+- Security: `deploys hook add` says which environment variables a hook's headers send and to which host; `deploys hook list` shows them under SENDS and `hook doctor` as `env`. A header never sends a Deploy Center setting (`$DEPLOYS_…`): `hook add` refuses it, and a hand-edited hooks.json cannot make a trigger send it
+- `deploys zones --at 18:00 [--date <day>]` shows one time of this machine in every team zone and whether the deploy window is open then
 - Claude Code sessions window: copy one session's row as a line of text for a chat (secrets masked).
+- Disk space: "Free space" also clears Xcode's test devices (`~/Library/Developer/XCTestDevices`) unless Xcode or xcodebuild runs; "Older simulator runtimes" (`deploys disk clear sim-runtimes`) deletes every simulator runtime but the newest per platform, after a question
 - `deploys agenda --zones [<a,b>]` shows each planned time in other time zones too (without names: the ones of `zones.json`)
 - Claude Code sessions window: right-click the session ID button to copy the command that resumes the session in its folder.
 - `deploys snooze <project> --until 2026-12-14T07:30` snoozes until a fixed local time instead of for a length

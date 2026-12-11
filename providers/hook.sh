@@ -237,11 +237,15 @@ hook_expand() {
   local s="$1" out="" v re='^([^$]*)\$(\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))(.*)$'
   while [[ "$s" =~ $re ]]; do
     v="${BASH_REMATCH[3]:-${BASH_REMATCH[4]}}"
+    # The CLI's own tokens (DEPLOYS_TASKS_TOKEN, DEPLOYS_ANTHROPIC_API_KEY ...) never go to a hook host.
+    case "$v" in DEPLOYS_*) echo "\$$v (a Deploy Center setting, never sent to a hook)" >&2; return 1;; esac
     [ -n "${!v+x}" ] || { echo "\$$v" >&2; return 1; }
     out+="${BASH_REMATCH[1]}${!v}"; s="${BASH_REMATCH[5]}"
   done
   printf '%s' "$out$s"
 }
+# The environment variables a hook's headers send (names only, never values): [names].
+hook_env_names() { jq -c '[(.headers // {})[] | scan("\\$\\{?([A-Za-z_][A-Za-z0-9_]*)") | .[0]] | unique'; }
 # A value for curl's config file: backslashes and quotes escaped.
 # Newlines, returns and tabs as \n, \r, \t (curl reads those escapes): a body over several lines
 # would otherwise end the option and leave the rest as garbage.
@@ -468,7 +472,8 @@ hook_doctor() {
     items="$(echo "$items" | jq -c --arg n "$n" --arg m "$( [ -n "$u" ] && hook_mask "$u")" --argjson ok "$ok" \
       --argjson e "$(echo "$list" | jq -c --arg n "$n" '.[] | select(.name == $n)')" \
       '. + [{name:$n, stored:$ok, url:(if $ok then $m else null end), method:($e.method // "POST"),
-             headers:(($e.headers // {}) | keys), repo:($e.repo // null), site:($e.site // null)}]')"
+             headers:(($e.headers // {}) | keys), env:([($e.headers // {})[] | scan("\\$\\{?([A-Za-z_][A-Za-z0-9_]*)") | .[0]] | unique),
+             repo:($e.repo // null), site:($e.site // null)}]')"
   done
   jq -nc --arg store "$(hook_store)" --argjson h "$items" --argjson curl "$(command -v curl >/dev/null && echo true || echo false)" \
     '{hookReady:($h | length > 0), hookStore:$store, hookCurl:$curl, hooks:$h}'
@@ -498,6 +503,7 @@ hook_add() {
         if [[ "$k" =~ [Aa]uthorization|[Tt]oken|[Kk]ey|[Ss]ecret|[Pp]assword|[Cc]ookie ]] && ! [[ "$v" =~ $ref_re ]]; then
           die "The $k header looks like a secret. Put it in the environment and write a reference: --header '$k: Bearer \$TOKEN'"
         fi
+        case "$v" in *'$DEPLOYS_'*|*'${DEPLOYS_'*) die "The $k header names a Deploy Center setting (\$DEPLOYS_…): those are never sent to a hook";; esac
         headers="$(echo "$headers" | jq -c --arg k "$k" --arg v "$v" '.[$k] = $v')";;
       *) die "Unknown option $1";;
     esac; shift
@@ -539,6 +545,9 @@ hook_add() {
         (if $s == "" and .site then "site \(.site)" else empty end) ] | join("; ")')"
     echo "Hook $n updated ($(hook_mask "$u"))${kept:+; kept: $kept}."
   else echo "Hook $n added ($(hook_mask "$u"))."; fi
+  # Say which variables leave this machine, and to which host: a header can send any of them.
+  local envs; envs="$(hook_entry "$n" | hook_env_names | jq -r 'map("$" + .) | join(", ")')"
+  [ -z "$envs" ] || echo "Each trigger sends $envs from the environment to $(hook_mask "$u" | sed 's#/•••$##')."
 }
 
 hook_remove() {
@@ -559,9 +568,10 @@ hook_list() {
     rows+="$(echo "$list" | jq -r --arg n "$n" --arg m "$( if [ -n "$u" ]; then hook_mask "$u"; else echo "(not stored)"; fi)" --argjson st "$(hook_state)" \
       '.[] | select(.name == $n) | ($st[.name] // {}) as $s | [.name, (.method // "POST"), $m,
         (if .repo then "\(.repo)@\(.ref // "main")" else "-" end), (.site // "-"),
+        ([(.headers // {})[] | scan("\\$\\{?([A-Za-z_][A-Za-z0-9_]*)") | .[0]] | unique | if length == 0 then "-" else map("$" + .) | join(",") end),
         (if $s.at == null then "never" elif $s.ok then ($s.at | strftime("%Y-%m-%d %H:%M")) + " ok" else ($s.at | strftime("%Y-%m-%d %H:%M")) + " failed" end)] | @tsv')"$'\n'
   done
-  printf 'NAME\tMETHOD\tURL\tREPO\tSITE\tLAST TRIGGER (UTC)\n%s' "$rows" \
+  printf 'NAME\tMETHOD\tURL\tREPO\tSITE\tSENDS\tLAST TRIGGER (UTC)\n%s' "$rows" \
     | if command -v column >/dev/null 2>&1; then column -t -s $'\t'; else cat; fi
 }
 
