@@ -48,6 +48,7 @@ deploys logs mein-projekt 200 --id <deploy>   # das Log dieses Deploys statt des
 deploys open mein-projekt [--dashboard] [--print]   # die Seite oder ihre Seite bei der Plattform; --print schreibt nur die Adresse
 deploys ignore mein-projekt             # aus changed / deploy-changed herauslassen
 deploys snooze mein-projekt 2d          # für 30m, 6h, 2d (höchstens 30 Tage) aus changed / deploy-changed herauslassen; kommt allein zurück (--undo, --list, --json)
+deploys snooze mein-projekt --until 2026-12-14T07:30   # dasselbe bis zu einer festen Ortszeit (nur ein Tag: 00:00)
 deploys list                            # jedes Projekt jeder eingeschalteten Plattform
 deploys list --platform render --manual   # eingrenzen: eine Plattform; --auto (ein Push baut von selbst) oder --manual
 ```
