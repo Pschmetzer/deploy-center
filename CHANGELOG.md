@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys zones --at 18:00 [--date <day>]` shows one time of this machine in every team zone and whether the deploy window is open then
 - Claude Code sessions window: copy one session's row as a line of text for a chat (secrets masked).
 - Disk space: "Free space" also clears Xcode's test devices (`~/Library/Developer/XCTestDevices`) unless Xcode or xcodebuild runs; "Older simulator runtimes" (`deploys disk clear sim-runtimes`) deletes every simulator runtime but the newest per platform, after a question
 - `deploys agenda --zones [<a,b>]` shows each planned time in other time zones too (without names: the ones of `zones.json`)
