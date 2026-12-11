@@ -17,5 +17,5 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 
 ## Hauptfenster
 
-9. ⌥⌘U zeigt die wartenden Commits der hervorgehobenen Zeile bei ihrem Git-Host. Status: offen.
+9. ⌥⌘U zeigt die wartenden Commits der hervorgehobenen Zeile bei ihrem Git-Host. Status: PR (`ListKeys.waitingCommitsURL`; nur wenn Commits warten, sonst ein Ton).
 10. ⌥⌘I kopiert den Live-Commit (SHA) der hervorgehobenen Zeile (im Demo-Modus aus). Status: offen.
