@@ -71,7 +71,9 @@ INTERNAL = {"DEPLOYS_PRSCHECK_STATUS_LOG", "DEPLOYS_FORCE_REASON", "DEPLOYS_ONLY
             "DEPLOYS_LIB", "DEPLOYS_NO_JOURNAL", "DEPLOYS_PRS_REMOTE", "DEPLOYS_PRS_BRAKE", "DEPLOYS_DOCKER_BIN", "DEPLOYS_CALLER", "DEPLOYS_VERCEL_NO_KEYCHAIN",
             # the performance guard's test seams and knobs, described in docs/PERF.md where they matter
             "DEPLOYS_PERF_FIXTURE", "DEPLOYS_PERF_NOW", "DEPLOYS_PERF_NORECORD", "DEPLOYS_PERF_KILL_AFTER", "DEPLOYS_PERF_DB_WAIT",
-            "DEPLOYS_PERF_LABEL", "DEPLOYS_PERF_NOTIFY_CMD", "DEPLOYS_PERF_LIB", "DEPLOYS_PERF_MAX_WAIT", "DEPLOYS_PERF_GATE"}
+            "DEPLOYS_PERF_LABEL", "DEPLOYS_PERF_NOTIFY_CMD", "DEPLOYS_PERF_LIB", "DEPLOYS_PERF_MAX_WAIT", "DEPLOYS_PERF_GATE",
+            # a test seam of deploys disk and a value handed to jq inside the Netlify provider, not settings
+            "DEPLOYS_DISK_FREE_KB", "DEPLOYS_NETLIFY_HOOK"}
 def _read_all(paths):
     out = ""
     for pth in paths:

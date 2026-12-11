@@ -229,7 +229,8 @@ x_control_main() {
         return 0; }
       jq -r 'map(select(.state != "ended" and .state != "gone")) as $live
         | "\($live | length) live, \($live | map(select(.stuck)) | length) stuck"
-            + ($live | map(select(.askingS != null and .asking.kind == "permission")) | length | if . > 0 then ", \(.) wait for your answer" else "" end),
+            + ($live | map(select(.askingS != null and .asking.kind == "permission")) | length | if . > 0 then ", \(.) wait for your answer" else "" end)
+            + ($live | map(select(.waitingS != null and (.askingS == null or .asking.kind != "permission"))) | length | if . > 0 then ", \(.) wait\(if . == 1 then "s" else "" end) for you" else "" end),
           (.[] | select(.state != "ended" and .state != "gone")
            | "  \(if .stuck then "!" elif .askingS != null and .asking.kind == "permission" then "?" else " " end) \(.session[0:8])  \(.state | .[0:8] | . + (" " * (8 - length)))  \(.cwd | split("/") | last)"
              + (if .cpu != null then "  · \(.cpu)% CPU, \(.mb) MB" else "" end)
