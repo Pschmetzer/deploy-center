@@ -104,6 +104,18 @@ enum SessionControlText {
 
     /// The list as the window shows it: all live sessions, or only the stuck ones.
     static func shown(_ live: [ControlSession], onlyStuck: Bool) -> [ControlSession] { onlyStuck ? live.filter(\.stuck) : live }
+    /// All sessions as a short Markdown list for a ticket or a chat (IDEEN-19 7): folder as shown, state,
+    /// what runs (masked) and, for stuck ones, the reason. No session IDs and no full paths.
+    static func report(_ live: [ControlSession]) -> String {
+        let lines = live.map { s -> String in
+            var l = "- **\(Demo.mask(s.folder))** · " + (s.stuck ? L("stuck", "hängt") : state(s))
+            if let b = bash(s) ?? lastStep(s) { l += " · " + b }
+            if s.stuck, let r = s.reason, !r.isEmpty { l += " · " + LogTools.maskSecrets(r) }
+            return l
+        }
+        return ([L("Claude Code sessions", "Claude-Code-Sitzungen") + " (" + counts(live) + ")"] + lines).joined(separator: "\n")
+    }
+
     /// "Sent 2 min ago: What is the status?" under the row (IDEEN-19 6): one line, masked, cut at 60 characters.
     static func sentNote(_ text: String, at: Date, now: Date) -> String {
         let one = LogTools.maskSecrets(text.replacingOccurrences(of: "\n", with: " "))
@@ -324,6 +336,13 @@ struct SessionControlView: View {
                     TimelineView(.periodic(from: .now, by: 5)) { ctx in
                         Text(SessionControlText.updatedText(at, now: ctx.date)).font(.caption).foregroundStyle(.secondary)
                     }
+                }
+                if !store.live.isEmpty {
+                    Button { Pasteboard.copy(SessionControlText.report(store.live)) } label: { Image(systemName: "doc.on.clipboard") }
+                        .buttonStyle(.borderless)
+                        .help(L("Copy all sessions as a short Markdown list (commands masked, no session IDs)",
+                                "Alle Sitzungen als kurze Markdown-Liste kopieren (Befehle maskiert, ohne Sitzungs-IDs)"))
+                        .accessibilityLabel(L("Copy report", "Bericht kopieren"))
                 }
                 Button { Task { await store.refresh() } } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless).keyboardShortcut("r")

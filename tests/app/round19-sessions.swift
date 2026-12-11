@@ -58,3 +58,14 @@ import AppKit
     expect("19-6 cut at 60", SessionControlText.sentNote(long, at: t0, now: t0).hasSuffix(String(repeating: "a", count: 60) + "…"), true)
     expect("19-6 masked", SessionControlText.sentNote("Authorization: Bearer abc.def-123456", at: t0, now: t0).contains("abc.def"), false)
 }
+
+@MainActor func suite_round19_report() {
+    // 7: the report: a title with the counts, one line per session, no session ID and no full path.
+    let r = SessionControlText.report([controlSession("aaaa1111", state: "working", bash: "npm test"), controlSession("bbbb2222", idleS: 120)])
+    let lines = r.components(separatedBy: "\n")
+    expect("19-7 three lines", lines.count, 3)
+    expect("19-7 title", lines[0], L("Claude Code sessions", "Claude-Code-Sitzungen") + " (" + L("1 working · 1 waiting", "1 arbeitet · 1 wartet") + ")")
+    expect("19-7 running command", lines[1].contains("npm test") && lines[1].hasPrefix("- **"), true)
+    expect("19-7 no session ID", r.contains("aaaa1111"), false)
+    expect("19-7 no full path", r.contains("/w/"), false)
+}
