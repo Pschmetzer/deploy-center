@@ -46,6 +46,7 @@ MainActor.assumeIsolated {
     suite_round17_backend()
     suite_round17_stuck()
     suite_round17_app()
+    suite_round18_jump()
     suite_intents()
     suite_mac_intents()
     insightsAppTests(expect); insightsAppTests2(expect)
