@@ -34,3 +34,14 @@ import AppKit
     expect("21-3 alone", SessionControlText.sameFolder([controlSession20("a")]).isEmpty, true)
     expect("21-3 text", SessionControlText.sameFolderText(2), L("2 sessions in this folder", "2 Sitzungen in diesem Ordner"))
 }
+
+@MainActor func suite_round21_all() {
+    // 4: the waiting sessions, and the question that names them.
+    let all = [controlSession20("a", state: "waiting"), controlSession20("b", state: "working"), controlSession20("c", state: "waiting"),
+               controlSession20("d", state: "ended")]
+    let t = SessionControlText.waitingTargets(all)
+    expect("21-4 only waiting and live", t.map(\.session), ["a", "c"])
+    let q = SessionControlText.allQuestion(t)
+    expect("21-4 title counts", q.title, L("Send this message to 2 waiting sessions?", "Diese Nachricht an 2 wartende Sitzungen senden?"))
+    expect("21-4 names each folder", q.info.components(separatedBy: "\n").filter { $0 == "• shop" }.count, 2)
+}

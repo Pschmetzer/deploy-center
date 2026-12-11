@@ -241,6 +241,15 @@ enum SessionControlText {
         return L("Claude Code: \(l.count) live", "Claude Code: \(l.count) aktiv")
     }
 
+    /// The sessions a message to "all waiting" goes to (IDEEN-21 4): live and in the state waiting.
+    static func waitingTargets(_ live: [ControlSession]) -> [ControlSession] { live.filter { $0.live && $0.state == "waiting" } }
+    /// The question before it is sent, naming every folder.
+    static func allQuestion(_ targets: [ControlSession]) -> (title: String, info: String) {
+        let names = targets.map { "• " + Demo.mask($0.folder) }.joined(separator: "\n")
+        return (L("Send this message to \(targets.count) waiting sessions?", "Diese Nachricht an \(targets.count) wartende Sitzungen senden?"),
+                L("Each reads it at its next step:\n\(names)", "Jede liest sie beim nächsten Schritt:\n\(names)"))
+    }
+
     /// How many live sessions work in each folder (by full path), only where two or more do (IDEEN-21 3).
     static func sameFolder(_ live: [ControlSession]) -> [String: Int] {
         Dictionary(grouping: live, by: \.cwd).mapValues(\.count).filter { $0.value >= 2 }
@@ -361,6 +370,21 @@ final class SessionControlStore: ObservableObject {
         if ok { lastSent[s.session] = (text, Date()) }
     }
 
+    /// One message to every waiting session (IDEEN-21 4), after a question that names them; one by one.
+    func sendAll(_ targets: [ControlSession], text: String) async {
+        guard !targets.isEmpty else { return }
+        let q = SessionControlText.allQuestion(targets)
+        let a = NSAlert()
+        a.messageText = q.title; a.informativeText = q.info
+        a.addButton(withTitle: L("Cancel", "Abbrechen"))
+        a.addButton(withTitle: L("Send to all", "An alle senden"))
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertSecondButtonReturn else { return }
+        for s in targets { await send(s, text: text) }
+        message = L("Message sent to \(targets.count) sessions; each reads it at its next step.",
+                    "Nachricht an \(targets.count) Sitzungen gesendet; jede liest sie beim nächsten Schritt.")
+    }
+
     /// Asks first: the session stops what it is doing at its next step (IDEEN-18 3).
     func stop(_ s: ControlSession) async {
         let q = SessionControlText.stopQuestion(s)
@@ -417,6 +441,8 @@ struct SessionControlView: View {
     @ObservedObject var store = SessionControlStore.shared
     @State private var composing: ControlSession?
     @State private var text = ""
+    /// The sheet for one message to all waiting sessions (IDEEN-21 4).
+    @State private var composingAll = false
     /// Only the sessions that hang (IDEEN-18 5); remembered.
     @AppStorage("sessionControlOnlyStuck") private var onlyStuck = false
     /// "folder" (the usual order) or "idle": longest idle first (IDEEN-19 3); remembered.
@@ -442,6 +468,11 @@ struct SessionControlView: View {
                         .help(L("Copy all sessions as a short Markdown list (commands masked, no session IDs)",
                                 "Alle Sitzungen als kurze Markdown-Liste kopieren (Befehle maskiert, ohne Sitzungs-IDs)"))
                         .accessibilityLabel(L("Copy report", "Bericht kopieren"))
+                }
+                if SessionControlText.waitingTargets(store.live).count >= 2 {
+                    Button(L("Message all waiting …", "Allen wartenden schreiben …")) { text = ""; composingAll = true }
+                        .controlSize(.small)
+                        .help(L("One message to every waiting session; asks first and names them", "Eine Nachricht an jede wartende Sitzung; fragt vorher und nennt sie"))
                 }
                 Button { Task { await store.refresh() } } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless).keyboardShortcut("r")
@@ -513,6 +544,30 @@ struct SessionControlView: View {
         }
         .padding(16).frame(minWidth: 520, minHeight: 320)
         .task { await store.refresh() }
+        .sheet(isPresented: $composingAll) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L("Message to all waiting sessions", "Nachricht an alle wartenden Sitzungen")).font(.headline)
+                TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
+                Menu(L("Templates", "Vorlagen")) {
+                    ForEach(SessionControlText.templates, id: \.self) { t in Button(t) { text = t } }
+                }
+                .fixedSize()
+                if SessionControlText.looksSecret(text) {
+                    Label(SessionControlText.secretWarning, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                }
+                HStack {
+                    Spacer()
+                    Button(L("Cancel", "Abbrechen")) { composingAll = false }.keyboardShortcut(.cancelAction)
+                    Button(L("Send …", "Senden …")) {
+                        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if SessionControlText.looksSecret(t) && !confirmSecret() { return }
+                        composingAll = false
+                        let targets = SessionControlText.waitingTargets(store.live)
+                        if !t.isEmpty { Task { await store.sendAll(targets, text: t) } }
+                    }.keyboardShortcut(.defaultAction).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }.padding(16).frame(width: 420)
+        }
         .sheet(item: $composing) { s in
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("Message to \(Demo.mask(s.folder))", "Nachricht an \(Demo.mask(s.folder))")).font(.headline)
