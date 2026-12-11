@@ -315,6 +315,12 @@ enum SessionControlText {
         return L("Claude Code: \(l.count) live", "Claude Code: \(l.count) aktiv")
     }
 
+    /// One notification per session and reason: a different reason later is news again. The numbers are left
+    /// out: the reason says "runs for 25 min", and the next minute must not announce the same hang again.
+    static func stuckKey(_ s: ControlSession) -> String {
+        "\(s.session):" + (s.reason ?? "").replacingOccurrences(of: "[0-9]+", with: "#", options: .regularExpression)
+    }
+
     /// The running Bash command for the clipboard (IDEEN-21 7): whole, but with secrets masked; nil without a call.
     static func copyableCommand(_ s: ControlSession) -> String? {
         guard let c = s.bash?.command, !c.isEmpty else { return nil }
@@ -367,9 +373,6 @@ enum SessionControlText {
         let key = { (s: ControlSession) in "\(s.session):\(Int(s.asking?.since ?? 0))" }
         return (open.filter { !seen.contains(key($0)) }, Set(open.map(key)))
     }
-
-    /// One notification per session and reason: a different reason later is news again.
-    static func stuckKey(_ s: ControlSession) -> String { "\(s.session):\(s.reason ?? "")" }
 
     /// The keys to announce now, and the keys to remember (only what is still stuck, so the memory stays small).
     static func newlyStuck(_ all: [ControlSession], seen: Set<String>) -> (announce: [ControlSession], keep: Set<String>) {
