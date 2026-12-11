@@ -24,3 +24,10 @@ import AppKit
     expect("27-2 demo ignores names", SessionControlText.byName([b, a], labels: labels, demo: true).map(\.session), ["a", "b"])
     expect("27-2 picker", SessionControlText.ordered([a, b], by: "name", labels: labels).map(\.session), ["b", "a"])
 }
+
+@MainActor func suite_round27_endedresume() {
+    // 3: an ended session in "Just ended" still has its resume command.
+    let e = controlSession20("ab-12", state: "ended")
+    expect("27-3 ended listed", SessionControlText.recentlyEnded([e], now: Date(timeIntervalSince1970: 60)).count, 1)
+    expect("27-3 resume", SessionControlText.resumeCommand(e) ?? "nil", "cd '/w/shop' && claude --resume ab-12")
+}

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: right-click a line under "Just ended" to copy the command that resumes that session.
 - Claude Code sessions window: sort by name, the own name or else the folder.
 - Claude Code sessions window: an optional reminder when a session has waited 15 minutes for a message.
 - Main window: ⌥⌘I copies the live commit (SHA) of the highlighted row.
