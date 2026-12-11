@@ -166,6 +166,9 @@ nightly_run() {
   ng_lock || { echo "nightly: a run is in progress already."; return 0; }
   trap_add 'ng_unlock'
   log_rotate DeployCenter-nightly
+  # Session control: the records of Claude Code sessions that ended over a day ago go (deploys control clean). Only
+  # files under <config>/control of sessions that ended; a live session is never touched.
+  if declare -F x_control_main >/dev/null; then json=0 x_control_main clean --days 1 2>/dev/null | sed 's/^/nightly: control: /' || true; fi
   ck_has osv-scanner || ck_has gitleaks || ck_has semgrep || { trap_pop; ng_unlock; die "No checker is installed: brew install osv-scanner gitleaks semgrep"; }
   cfg="$(ng_settings)"; fix="$(echo "$cfg" | jq -r .fix)"; st="$(ng_state)"; now="$(date +%s)"
   while IFS=$'\t' read -r repo br; do

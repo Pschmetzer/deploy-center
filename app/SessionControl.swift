@@ -65,6 +65,22 @@ enum SessionControlText {
         return "Bash \(span(s.bashS ?? 0)): " + LogTools.maskSecrets(c)
     }
 
+    /// "last step 3 min ago: Edit", while no Bash call runs (that line says more); nil without a time.
+    static func lastStep(_ s: ControlSession) -> String? {
+        guard s.bash == nil, let idle = s.idleS else { return nil }
+        let base = L("last step \(span(max(0, idle))) ago", "letzter Schritt vor \(span(max(0, idle)))")
+        guard let t = s.lastTool, !t.isEmpty else { return base }
+        return base + ": " + t
+    }
+
+    /// The question before "Ask to stop": what the session is doing, and that nothing is ended by force.
+    static func stopQuestion(_ s: ControlSession) -> (title: String, info: String) {
+        let doing = bash(s) ?? lastStep(s) ?? state(s)
+        return (L("Ask “\(Demo.mask(s.folder))” to stop?", "„\(Demo.mask(s.folder))“ stoppen lassen?"),
+                L("At its next step the session stops its work and reports what it has done. Nothing is ended by force.\nNow: \(doing)",
+                  "Beim nächsten Schritt hört die Sitzung mit der Arbeit auf und berichtet, was sie getan hat. Nichts wird gewaltsam beendet.\nGerade: \(doing)"))
+    }
+
     static func summary(_ all: [ControlSession]) -> String {
         let l = live(all), stuck = l.filter(\.stuck).count
         if stuck > 0 { return L("Claude Code: \(l.count) live, \(stuck) stuck", "Claude Code: \(l.count) aktiv, \(stuck) hängen") }
@@ -143,7 +159,15 @@ final class SessionControlStore: ObservableObject {
                                                                "Nachricht an \(Demo.mask(s.folder)) gesendet; sie kommt beim nächsten Schritt an."))
     }
 
+    /// Asks first: the session stops what it is doing at its next step (IDEEN-18 3).
     func stop(_ s: ControlSession) async {
+        let q = SessionControlText.stopQuestion(s)
+        let a = NSAlert()
+        a.messageText = q.title; a.informativeText = q.info
+        a.addButton(withTitle: L("Keep working", "Weiterarbeiten lassen"))
+        a.addButton(withTitle: L("Ask to stop", "Stoppen lassen")).hasDestructiveAction = true
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertSecondButtonReturn else { return }
         await act(["control", "send", s.session, "--stop"], done: L("\(Demo.mask(s.folder)) was asked to stop and report.",
                                                                     "\(Demo.mask(s.folder)) soll anhalten und berichten."))
     }
@@ -221,10 +245,11 @@ struct SessionControlView: View {
                 Spacer()
             }
             if let b = SessionControlText.bash(s) { Text(b).font(.system(.caption, design: .monospaced)).lineLimit(2) }
+            else if let l = SessionControlText.lastStep(s) { Text(l).font(.caption).foregroundStyle(.secondary) }
             if s.stuck, let r = s.reason { Text(r).font(.caption).foregroundStyle(.orange) }
             HStack {
                 Button(L("Message …", "Nachricht …")) { text = ""; composing = s }
-                Button(L("Ask to stop", "Stoppen lassen")) { Task { await store.stop(s) } }
+                Button(L("Ask to stop …", "Stoppen lassen …")) { Task { await store.stop(s) } }
                 if !s.calls.isEmpty { Button(L("Abort test …", "Test abbrechen …")) { Task { await store.abort(s) } } }
             }.controlSize(.small)
         }
