@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: an optional reminder when a session has waited 15 minutes for a message.
 - Main window: ⌥⌘I copies the live commit (SHA) of the highlighted row.
 - Main window: ⌥⌘U shows the waiting commits of the highlighted row on its git host.
 - Claude Code sessions window: Esc in the search field empties it.
