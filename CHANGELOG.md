@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: after a message, the row counts the steps the session has taken since.
 - Keyboard shortcuts (⌘/): a search field filters the list.
 - Main window: ⌥⌘A copies the repo address of the highlighted row.
 - Claude Code sessions window: a long folder name is cut in the middle; its tooltip shows the whole path.

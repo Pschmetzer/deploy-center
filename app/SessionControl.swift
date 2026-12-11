@@ -238,6 +238,13 @@ enum SessionControlText {
         return parts.joined(separator: " · ")
     }
 
+    /// "since then 12 steps" after the sent line (IDEEN-28 1); nil without counts or before a step.
+    static func stepsSince(atSend: Double?, now: Double?) -> String? {
+        guard let a = atSend, let n = now, n > a else { return nil }
+        let d = Int(n - a)
+        return d == 1 ? L("since then 1 step", "seitdem 1 Schritt") : L("since then \(d) steps", "seitdem \(d) Schritte")
+    }
+
     /// "Sent 2 min ago: What is the status?" under the row (IDEEN-19 6): one line, masked, cut at 60 characters.
     static func sentNote(_ text: String, at: Date, now: Date) -> String {
         let one = LogTools.maskSecrets(text.replacingOccurrences(of: "\n", with: " "))
@@ -773,6 +780,8 @@ final class SessionControlStore: ObservableObject {
     @Published private(set) var loadedAt: Date?
     @Published private(set) var message: String?
     /// The last message sent to each session in this run of the app (IDEEN-19 6); only in memory.
+    /// The step count of a session when the last message went to it (IDEEN-28 1).
+    @Published private(set) var sentTools: [String: Double] = [:]
     @Published private(set) var lastSent: [String: (text: String, at: Date)] = [:]
     private var task: Task<Void, Never>?
     /// Sessions whose notifications are off until they end (IDEEN-22 1); kept in the preferences.
@@ -934,7 +943,7 @@ final class SessionControlStore: ObservableObject {
     func send(_ s: ControlSession, text: String) async {
         let ok = await act(["control", "send", s.session, text], done: L("Message sent to \(Demo.mask(s.folder)); it arrives at the next step.",
                                                                "Nachricht an \(Demo.mask(s.folder)) gesendet; sie kommt beim nächsten Schritt an."))
-        if ok { lastSent[s.session] = (text, Date()) }
+        if ok { lastSent[s.session] = (text, Date()); sentTools[s.session] = s.tools ?? 0 }
     }
 
     /// One message to every waiting session (IDEEN-21 4), after a question that names them; one by one.
@@ -1551,7 +1560,8 @@ struct SessionControlView: View {
             if s.stuck, let r = s.reason { Text(SessionControlText.reasonText(r)).font(.caption).foregroundStyle(.orange) }
             if let sent = store.lastSent[s.session] {
                 TimelineView(.periodic(from: .now, by: 30)) { ctx in
-                    Text(SessionControlText.sentNote(sent.text, at: sent.at, now: ctx.date))
+                    Text(SessionControlText.sentNote(sent.text, at: sent.at, now: ctx.date)
+                         + (SessionControlText.stepsSince(atSend: store.sentTools[s.session], now: s.tools).map { " · " + $0 } ?? ""))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
