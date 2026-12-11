@@ -561,5 +561,36 @@ else
   expect "compress: the search finds the idle files" "$(DEPLOYS_DISK_COMPRESS_OS=Darwin json=1 cli disk clear compress --refresh --json | jq -c '{count, filesKB}')" '{"count":2,"filesKB":286}'
 fi
 
+# archive-projects: idle checkouts whose every commit is pushed go, with .env kept; restore brings one back.
+A="$tmp/aa"; mkdir -p "$A/remotes" "$A/code"
+printf '{"roots":["%s"]}' "$A/code" > "$DEPLOYS_CONFIG/clean.json"
+for p in ok unpushed stash dirty wt fresh noremote; do
+  git init -q --bare "$A/remotes/$p.git"
+  git -C "$A/code" clone -q "$A/remotes/$p.git" "$p" 2>/dev/null
+  printf '.env\nnode_modules/\n' > "$A/code/$p/.gitignore"; echo "x" > "$A/code/$p/app.js"
+  git -C "$A/code/$p" add -A; git -C "$A/code/$p" -c user.email=t@t -c user.name=t commit -q -m init
+  git -C "$A/code/$p" push -q origin HEAD 2>/dev/null
+done
+echo "SECRET=made-up" > "$A/code/ok/.env"; mkdir -p "$A/code/ok/node_modules/x"; echo y > "$A/code/ok/node_modules/x/i.js"
+git -C "$A/code/unpushed" -c user.email=t@t -c user.name=t commit -q --allow-empty -m local
+echo z >> "$A/code/stash/app.js"; git -C "$A/code/stash" stash -q
+echo z >> "$A/code/dirty/app.js"
+git -C "$A/code/wt" worktree add -q "$A/wt-other" -b other 2>/dev/null
+git -C "$A/code/noremote" remote remove origin
+for p in ok unpushed stash dirty wt noremote; do find "$A/code/$p" -exec touch -t 202001020304 {} +; done
+plan="$(json=1 cli disk clear archive-projects --json)"
+expect "archive: only the pushed, clean, idle project" "$(echo "$plan" | jq -c '[.items[].path | split("/") | last]')" '["ok"]'
+expect "archive: the plan deletes nothing" "$([ -d "$A/code/ok" ] && echo kept)" kept
+res="$(json=1 cli disk clear archive-projects --yes --json)"
+expect "archive: result" "$(echo "$res" | jq -c '{deleted, ok, count}')" '{"deleted":true,"ok":true,"count":1}'
+expect "archive: the folder is gone, the others stay" "$([ -d "$A/code/ok" ] && echo kept || echo gone) $(ls "$A/code" | tr '\n' ' ')" "gone dirty fresh noremote stash unpushed wt "
+expect "archive: .env kept, node_modules not" "$(cat "$DEPLOYS_CONFIG/disk/backup/ok/.env") $([ -e "$DEPLOYS_CONFIG/disk/backup/ok/node_modules" ] && echo nm || echo no-nm)" "SECRET=made-up no-nm"
+expect "archive: the remote is recorded" "$(jq -r '.[0] | .name + " " + .remote' "$DEPLOYS_CONFIG/disk/archived.json")" "ok $A/remotes/ok.git"
+expect "restore: the list" "$(cli disk restore | head -n 1 | awk '{print $1}')" ok
+cli disk restore ok >/dev/null 2>&1
+expect "restore: cloned back with .env" "$(cat "$A/code/ok/app.js") $(cat "$A/code/ok/.env")" "x SECRET=made-up"
+expect "restore: the record is gone" "$(jq length "$DEPLOYS_CONFIG/disk/archived.json")" 0
+expect "restore: an unknown name fails" "$(cli disk restore nope >/dev/null 2>&1 && echo ran || echo refused)" refused
+
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"
