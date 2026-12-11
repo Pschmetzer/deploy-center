@@ -386,7 +386,7 @@ expect "cost_day: build and total of one day, per project" \
   '["2026-03-01",4,2,[{"name":"web","build":2}]]'
 expect "cost_day: the team goes into the request" \
   "$(vercel_cli() { echo "$*" > "$tmp/costday.args"; echo '{}'; }; cost_day 2026-03-01 2026-03-02 team_1 "$cd_out"; grep -c 'billing/charges?from=2026-03-01T00:00:00.000Z&to=2026-03-02T00:00:00.000Z&teamId=team_1' "$tmp/costday.args")" "1"
-rm -f "$cd_out"/*
+rm -f "${cd_out:?}"/*
 expect "cost_day: a day that cannot be read writes nothing (missing, not \$0)" \
   "$(vercel_cli() { return 1; }; cost_day 2026-03-03 2026-03-04 "" "$cd_out"; ls "$cd_out" | wc -l | tr -d ' ')" "0"
 op_out="$tmp/openprs"; mkdir -p "$op_out"

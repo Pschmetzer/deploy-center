@@ -106,7 +106,7 @@ w --now $((t0 + 22 * 3600)) >/dev/null
 case "$(posts)" in *old-one*) fail "a line older than a day is not posted" "posted" ;; *) ok "a line older than a day is not posted" ;; esac
 
 # Bad routes files say why.
-bad() { printf '%s' "$1" > "$tmp/bad.json"; w --now $t0 --routes "$tmp/bad.json" 2>&1 >/dev/null; }
+bad() { printf '%s' "$1" > "$tmp/bad.json"; { w --now $t0 --routes "$tmp/bad.json" >/dev/null; } 2>&1; }
 contains "routes: no routes" "$(bad '{}')" 'needs "routes"'
 contains "routes: a URL in to is refused" "$(bad '{"routes":[{"to":"https://hooks.example.test/x"}]}')" 'must name an environment variable'
 contains "routes: an unknown event" "$(bad '{"routes":[{"to":"A","events":["done"]}]}')" '"events" may hold'
