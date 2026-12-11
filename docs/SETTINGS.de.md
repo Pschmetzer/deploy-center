@@ -26,6 +26,7 @@ Das Fenster Einstellungen hat die Reiter Allgemein, Plattformen, Projekte, Deplo
 | Tagesabschluss | 17:00: was heute live ging und was noch wartet. |
 | Wochenrückblick am Montag | Eine Mitteilung am Montag: die letzten 7 Tage gegen die 7 davor. Derselbe Rückblick steht in Einstellungen → Kosten. |
 | Ruhezeit (von / bis) | 22:00 bis 07:00: dazwischen keine Mitteilung. |
+| Fokusfilter (in den Systemeinstellungen → Fokus) | „Mitteilungen von Deploy Center“ zu einem Fokus hinzufügen: Solange er an ist, melden sich nur die gewählten Projekte oder nur Fehler. Eine kaputte Live-Seite und der Countdown vor einem Rollback kommen immer durch. Die Einstellungen nennen den Filter, solange er an ist; er endet mit dem Fokus, spätestens nach einem Tag. |
 | Nach 30 Minuten noch einmal erinnern | Ein Fehler, den du nicht geöffnet hast, kommt einmal wieder. |
 
 ## Deploy
