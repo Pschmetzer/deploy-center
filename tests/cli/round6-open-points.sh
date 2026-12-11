@@ -31,7 +31,7 @@ r6="$tmp/r6"; mkdir -p "$r6"
   # 295: 100 open PRs is one full page: the count is marked as a floor.
   mkdir -p "$r6/o"
   ( gh() { jq -nc '[range(100)] | map({draft:false, user:{type:"User"}})'; }; open_prs_of me/big "$r6/o" )
-  expect "295: a full page of open PRs is partial" "$(jq -c '.value | [.all, .partial]' "$r6/o/me_big.json")" "[100,true]"
+  expect "295: a full page of open PRs is partial" "$(git_merge "$r6/o" "$OPENS_JQ" | jq -c '.["me/big"] | [.all, .partial]')" "[100,true]"
 
   # 289: the reason a branch head is unknown, in words.
   printf 'gh: API rate limit exceeded for user (HTTP 403)\n' > "$r6/e1"; printf 'gh: Not Found (HTTP 404)\n' > "$r6/e2"
