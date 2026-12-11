@@ -45,6 +45,7 @@ digest_print() {
   jq -r '
     def plural($n; $w): "\($n) \($w)\(if $n == 1 then "" else "s" end)";
     "Digest of the last \(plural(.days; "day")) (\(.since[0:10]) to \(.until[0:10]))",
+    (if .onCall then "  On call: \(.onCall)" else empty end),
     (if .entries == 0 then "  Nothing in the journal for this time."
      else
        "  \(plural(.deploys; "deploy")), \(.failures) failed\(if .failureRate != null then " (\(.failureRate)%)" else "" end), \(.rollbacks) rolled back, \(.forced) forced",
@@ -63,6 +64,7 @@ digest_markdown() {
     def cell: tostring | gsub("[|]"; "\\|") | gsub("[\r\n]"; " ");
     "## Deploys of the last \(.days) day\(if .days == 1 then "" else "s" end) (\(.since[0:10]) to \(.until[0:10]))",
     "",
+    (if .onCall then "On call: **\(.onCall | cell)**", "" else empty end),
     (if .entries == 0 then "Nothing in the journal for this time."
      else
        "- Deploys: **\(.deploys)**, failed: **\(.failures)**\(if .failureRate != null then " (\(.failureRate)%)" else "" end)",
@@ -94,6 +96,8 @@ digest_main() {
     sv="$(digest_savings "$("$SELF" ledger --json 2>/dev/null || echo null)")"
   fi
   out="$(jq -c --argjson s "${sv:-null}" --argjson a "$([ "$savings" = 1 ] && echo true || echo false)" '. + {savings:$s, savingsAsked:$a}' <<<"$out")"
+  # Who is on call now (lib/x-oncall.sh), when someone is.
+  if declare -F oncall_now_name >/dev/null; then out="$(jq -c --arg o "$(oncall_now_name 2>/dev/null)" '. + {onCall:(if $o == "" then null else $o end)}' <<<"$out")"; fi
   [ "$fmt" != json ] || json=1
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"
   elif [ "$fmt" = markdown ]; then digest_markdown <<<"$out"
