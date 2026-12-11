@@ -229,4 +229,20 @@
   <url><loc>https://deploycenter.app/de/vergleich/deploy-center-oder-github-actions-gating/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/compare/deploy-center-vs-vercel-spend-management/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/de/vergleich/deploy-center-oder-vercel-spend-management/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/fly-io-restart-machines-from-the-terminal/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/fly-io-maschinen-im-terminal-neu-starten/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/railway-redeploy-and-roll-back-from-the-terminal/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/railway-im-terminal-neu-deployen-und-zurueckrollen/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/heroku-restart-dynos-and-roll-back-from-the-terminal/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/heroku-dynos-neu-starten-und-zurueckrollen/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/firebase-hosting-roll-back-and-forward-from-the-terminal/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/firebase-hosting-im-terminal-zurueckrollen-und-vorwaerts/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/deploy-github-pages-workflow-from-the-terminal/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/github-pages-workflow-im-terminal-deployen/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/koyeb-redeploy-a-service-from-the-terminal/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/koyeb-service-im-terminal-neu-deployen/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/northflank-start-a-build-from-the-terminal/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/northflank-build-im-terminal-starten/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/deno-deploy-redeploy-as-production-from-the-terminal/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deno-deploy-als-production-im-terminal-neu-deployen/</loc><lastmod>2026-12-11</lastmod></url>
 </urlset>
