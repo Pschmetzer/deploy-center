@@ -52,6 +52,18 @@ enum OwnerCheck {
     nonisolated static func needed(projects: Int) -> Bool { projects > 1 }
 }
 
+/// Keeps an alert's first button off until its condition holds (a typed name, a ticked box).
+@MainActor final class AlertGate: NSObject {
+    private weak var button: NSButton?
+    private let ok: () -> Bool
+    init(button: NSButton?, ok: @escaping () -> Bool) {
+        self.button = button; self.ok = ok
+        super.init()
+        button?.isEnabled = ok()
+    }
+    @objc func changed() { button?.isEnabled = ok() }
+}
+
 /// Projects marked critical (row menu) go live only after their name is typed (FEA-030).
 /// An NSAlert of its own, so every way to a live deploy (row, palette, details, Dock, footer)
 /// passes the same check without a view to present it.
@@ -78,6 +90,12 @@ enum NameCheck {
             a.addButton(withTitle: L("Deploy", "Deployen"))
             a.addButton(withTitle: L("Cancel", "Abbrechen"))
             a.window.initialFirstResponder = field
+            // "Deploy" stays grey until the typed text is the name: no round trip through "That was not the name".
+            let gate = AlertGate(button: a.buttons.first) { matches(field.stringValue, name) }
+            let token = NotificationCenter.default.addObserver(forName: NSControl.textDidChangeNotification, object: field, queue: .main) { _ in
+                MainActor.assumeIsolated { gate.changed() }
+            }
+            defer { NotificationCenter.default.removeObserver(token) }
             NSApp.activate(ignoringOtherApps: true)
             guard a.runModal() == .alertFirstButtonReturn else { return false }
             if matches(field.stringValue, name) { return true }
@@ -102,10 +120,13 @@ enum MigrationCheck {
     /// clicked without the tick.
     @MainActor static func confirm(_ items: [Item]) -> Bool {
         let names = items.map { Demo.mask($0.name) }.joined(separator: ", ")
-        let files = items.compactMap { i -> String? in
+        let all = items.compactMap { i -> String? in
             guard let r = i.risk, let m = r.reasons.first(where: { $0.kind == "migrations" }) else { return nil }
             return r.text(m)
-        }.prefix(3).joined(separator: "\n")
+        }
+        let files = all.prefix(3).joined(separator: "\n")
+            + (all.count > 3 ? "\n" + L("… and \(all.count - 3) more", "… und \(all.count - 3) weitere") : "")
+        let compare = items.compactMap(\.compareURL).first
         var unticked = false
         while true {
             let a = NSAlert()
@@ -119,8 +140,15 @@ enum MigrationCheck {
             a.accessoryView = box
             a.addButton(withTitle: L("Deploy", "Deployen"))
             a.addButton(withTitle: L("Cancel", "Abbrechen"))
+            if compare != nil { a.addButton(withTitle: L("View changes", "Änderungen ansehen")) }
+            // "Deploy" stays grey until the box is ticked.
+            let gate = AlertGate(button: a.buttons.first) { box.state == .on }
+            box.target = gate; box.action = #selector(AlertGate.changed)
             NSApp.activate(ignoringOtherApps: true)
-            guard a.runModal() == .alertFirstButtonReturn else { return false }
+            let answer = a.runModal()
+            withExtendedLifetime(gate) {}
+            if answer == .alertThirdButtonReturn, let u = compare { SafeLink.open(u); continue }
+            guard answer == .alertFirstButtonReturn else { return false }
             if box.state == .on { return true }
             unticked = true
         }

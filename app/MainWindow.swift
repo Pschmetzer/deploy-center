@@ -334,6 +334,10 @@ struct ContentView: View {
         return out
     }
 
+    /// The window title's second line walks all rows, so it is kept in state and rebuilt a moment after the store
+    /// changed (see the `onReceive` below), not on every run of the body.
+    @State private var subtitleCache = ""
+
     private var waitingSubtitle: String {
         let n = store.waiting.projects
         let failed = store.items.values.flatMap { $0 }.filter { Row.keyFigure($0) == .failed }.count
@@ -504,6 +508,10 @@ struct ContentView: View {
                     Label(Demo.scrub(t.text, items: allItems), systemImage: t.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
                     if let label = t.undoLabel, let undo = t.undo {
                         Button(label) { undo(); store.toast = nil }.buttonStyle(.link)
+                    } else if !t.ok {
+                        // A failure says where to look next, not only that it failed.
+                        Button(L("Details", "Details")) { Log.reveal() }.buttonStyle(.link)
+                            .help(L("Opens the error log", "Öffnet das Fehlerprotokoll"))
                     }
                     Button { store.toast = nil; stickyError = nil } label: { Image(systemName: "xmark") }
                         .buttonStyle(.borderless).help(L("Close", "Schließen")).accessibilityLabel(L("Close", "Schließen"))
@@ -549,7 +557,12 @@ struct ContentView: View {
         }
         // Mission Control and the window title say what waits; the Dock badge is set by the app
         // delegate, so it stays current with the window closed.
-        .navigationSubtitle(waitingSubtitle)
+        .navigationSubtitle(subtitleCache)
+        .onAppear { subtitleCache = waitingSubtitle }
+        .onReceive(store.objectWillChange.debounce(for: .milliseconds(300), scheduler: RunLoop.main)) { _ in
+            let t = waitingSubtitle
+            if t != subtitleCache { subtitleCache = t }
+        }
         // Not while a sheet is open: there ⌘F belongs to the build log's find bar.
         .focusedSceneValue(\.windowActions, logItem != nil || detailItem != nil || showJournal || showCosts || showShortcuts ? nil
                            : WindowActions(tabs: tabCommands, search: { searchFocused = true },
@@ -651,11 +664,15 @@ struct ContentView: View {
         }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks([i])) { confirmedItem = i } }
         .sheet(isPresented: $confirming, onDismiss: {
             if confirmedAll { confirmedAll = false; startDeploy() }
+            else if previewAfterConfirm { previewAfterConfirm = false; previewScopes.forEach { store.deploySelected($0, preview: true) } }
         }) {
             DeployConfirmSheet(items: selectedAll, platforms: showsAll,
                                costNote: Store.costNote(perBuild: selectedAll.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil },
                                                         month: store.monthPace, budget: UserDefaults.standard.double(forKey: "monthlyBudget")),
-                               marks: store.confirmMarks(selectedAll)) { confirmedKeys = Set(selectedAll.map { Store.key($0) }); confirmedAll = true }
+                               marks: store.confirmMarks(selectedAll),
+                               onDeploy: { confirmedKeys = Set(selectedAll.map { Store.key($0) }); confirmedAll = true },
+                               onPreview: previewScopes.isEmpty ? nil : { previewAfterConfirm = true },
+                               onRemoved: { gone in for i in gone where i.selected { store.toggle(i.platform, i.id) } })
         }
         // Each on a view of its own: one long chain of alerts is too much for the type checker.
         .background {
@@ -931,6 +948,7 @@ struct ContentView: View {
     @State private var forceSetup: Platform?
     /// A line for a key that does nothing here (instead of a beep); clears itself.
     @State private var keyHintText: String?
+    @State private var previewAfterConfirm = false
     @FocusState private var listFocused: Bool
     /// The "GitHub CLI is not logged in" hint closed for this session (the budget warning stays).
     @State private var githubHintClosed = false
@@ -1054,7 +1072,8 @@ struct ContentView: View {
                     Text(L("Something else still starts builds", "Etwas anderes startet noch Builds")).font(.headline)
                     ForEach(triggers.prefix(6)) { tr in
                         HStack(spacing: 6) {
-                            Text("• \(Self.triggerName(tr.kind)): " + Demo.scrub("\(tr.where) – \(tr.detail)", items: allItems)).font(.caption).textSelection(.enabled)
+                            Text("• \(Self.triggerName(tr.kind)): " + Demo.scrub("\(tr.where) – \(tr.detail)", items: allItems)
+                                 + "  →  " + Self.triggerFix(tr.kind)).font(.caption).textSelection(.enabled)
                             // Known and wanted (a nightly workflow, say): it stops being an alarm.
                             Button(L("Ignore", "Ignorieren")) { ignore(tr) }
                                 .buttonStyle(.link).font(.caption)
@@ -1111,6 +1130,17 @@ struct ContentView: View {
         }
         guard let v = Double(t), v.isFinite, v >= 0 else { return nil }
         return v
+    }
+
+    /// Where that trigger is switched off: the one place to look, in a few words.
+    static func triggerFix(_ k: String) -> String {
+        switch k {
+        case "workflow": return L("Where to switch off: the workflow file in .github/workflows (remove the push trigger).", "Wo abschalten: die Workflow-Datei in .github/workflows (den Push-Auslöser entfernen).")
+        case "vercel-build": return L("Where to switch off: the “Turn off auto-deploy” button above.", "Wo abschalten: der Knopf „Auto-Deploy ausschalten“ oben.")
+        case "render-build": return L("Where to switch off: the “Turn off auto-deploy” button above.", "Wo abschalten: der Knopf „Auto-Deploy ausschalten“ oben.")
+        case "render-blueprint": return L("Where to switch off: Render dashboard → Blueprint → Auto-sync off.", "Wo abschalten: Render-Dashboard → Blueprint → Auto-Sync aus.")
+        default: return L("Where to switch off: see the details of this trigger.", "Wo abschalten: siehe die Details dieses Auslösers.")
+        }
     }
 
     static func triggerName(_ k: String) -> String {
@@ -2120,7 +2150,14 @@ struct ContentView: View {
                     .foregroundStyle(.secondary).padding(.horizontal, 6)
                     .help(L("This Mac only looks. Turn it off in \(SettingsTab.team.path).", "Dieser Mac schaut nur zu. Abschalten unter \(SettingsTab.team.path)."))
             } else {
-                Button { confirming = true } label: {
+                Button {
+                    // A second ⌘↩ while the first deploy is starting says so, instead of doing nothing.
+                    if startingDeploy {
+                        let t = L("A deploy is starting – one moment.", "Ein Deploy startet gerade – einen Moment.")
+                        store.show(Store.Toast(text: t, ok: true))
+                    } else { confirming = true }
+                } label: {
+                    if startingDeploy { ProgressView().controlSize(.small) }
                     Label(nothingConnected ? Connection.footerHint
                           : count > 1 ? L("Go live: \(count)", "\(count) live schalten") : Wording.goLive,
                           systemImage: "paperplane.fill").padding(.horizontal, 6)

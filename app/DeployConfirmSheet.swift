@@ -14,35 +14,72 @@ struct DeployConfirmSheet: View {
     var costNote: String = ""
     /// The person's own marks on these projects (a note, "critical"); `Store.confirmMarks`. Empty when there are none.
     var marks: String = ""
+    /// Said first, before the usual message (a commit that goes live, say).
+    var note: String = ""
     let onDeploy: () -> Void
+    /// "Preview instead": set where the platforms can build a preview; the sheet then closes and the caller builds one.
+    var onPreview: (() -> Void)? = nil
+    /// Called with the projects taken off the list just before Deploy / Preview (the window unticks them).
+    var onRemoved: ([Item]) -> Void = { _ in }
     @Environment(\.dismiss) private var dismiss
+    /// Projects taken off this one deploy; the ticks themselves stay as they are.
+    @State private var removed: Set<String> = []
+    private var kept: [Item] { items.filter { !removed.contains(Store.key($0)) } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L("Put this live now?", "Jetzt live schalten?")).font(.headline).accessibilityAddTraits(.isHeader)
+            // One line per project, each with a way to leave it out of this deploy (a list of 12 is a list of 12 decisions).
+            if items.count > 1 {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(items.prefix(12), id: \.id) { i in
+                        let key = Store.key(i)
+                        HStack(spacing: 6) {
+                            Text(Demo.mask(i.name) + (platforms ? " (\(i.platform.rawValue))" : ""))
+                                .strikethrough(removed.contains(key)).foregroundStyle(removed.contains(key) ? .secondary : .primary)
+                            Spacer()
+                            Button(removed.contains(key) ? L("Add back", "Wieder dazu") : L("Remove", "Entfernen")) {
+                                if removed.contains(key) { removed.remove(key) } else { removed.insert(key) }
+                            }
+                            .buttonStyle(.link).font(.caption)
+                            .accessibilityLabel(removed.contains(key) ? L("Add \(Demo.mask(i.name)) back", "\(Demo.mask(i.name)) wieder dazunehmen")
+                                                                      : L("Remove \(Demo.mask(i.name)) from this deploy", "\(Demo.mask(i.name)) aus diesem Deploy entfernen"))
+                        }
+                    }
+                    if items.count > 12 { Text(L("and \(items.count - 12) more", "und \(items.count - 12) weitere")).font(.caption).foregroundStyle(.secondary) }
+                }
+            }
             ScrollView {
-                Text(DeployConfirm.message(items, platforms: platforms) + DeployConfirm.headNote(items) + DeployConfirm.freshnessNote(items) + DeployConfirm.unchangedNote(items) + costNote + marks)
+                Text(note + DeployConfirm.message(kept, platforms: platforms) + DeployConfirm.headNote(items) + DeployConfirm.freshnessNote(items) + DeployConfirm.unchangedNote(items) + costNote + marks)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: 300)
             HStack {
-                Button(L("Copy list", "Liste kopieren")) {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(DeployConfirm.message(items, platforms: platforms), forType: .string)
-                }
+                CopyButton(title: L("Copy list", "Liste kopieren")) { DeployConfirm.message(kept, platforms: platforms) }
                 .buttonStyle(.link).font(.caption)
                 .help(L("Copies the projects of this deploy as text", "Kopiert die Projekte dieses Deploys als Text"))
                 Spacer()
+                if let onPreview {
+                    Button(L("Preview instead", "Stattdessen Vorschau")) { onRemoved(items.filter { removed.contains(Store.key($0)) }); onPreview(); dismiss() }
+                        .help(L("Builds a preview that is not live", "Baut eine Vorschau, die nicht live ist"))
+                }
                 // Many projects or a red risk: Return must not be the way to go live; Cancel is the default then.
                 let careful = items.count > 3 || items.contains { $0.risk?.isRed == true } || !marks.isEmpty
                 Button(L("Cancel", "Abbrechen")) { dismiss() }.keyboardShortcut(careful ? .defaultAction : .cancelAction)
-                Button(L("Deploy", "Deployen")) { onDeploy(); dismiss() }
+                Button(Wording.goLive) { onRemoved(items.filter { removed.contains(Store.key($0)) }); onDeploy(); dismiss() }
+                    .disabled(kept.isEmpty)
                     .keyboardShortcut(careful ? KeyboardShortcut("d", modifiers: .command) : .defaultAction)
                     .accessibilityHint(careful ? L("Shortcut Command D", "Kurzbefehl Befehl D") : "")
                 // Cancel is the default button then, so Esc needs its own: a hidden twin.
                 if careful {
                     Button("") { dismiss() }.keyboardShortcut(.cancelAction)
+                        .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+                }
+                // ⌘↩ again confirms what ⌘↩ opened (not when the question is a careful one).
+                if !careful && !kept.isEmpty {
+                    Button("") { onRemoved(items.filter { removed.contains(Store.key($0)) }); onDeploy(); dismiss() }
+                        .keyboardShortcut(.return, modifiers: .command)
                         .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
                 }
             }
