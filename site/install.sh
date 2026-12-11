@@ -232,7 +232,7 @@ do_install() {
   # the last word of the first line, compared exactly: "0.1.1" must not pass for "10.1.10"
   installed_v="$(printf '%s\n' "$installed" | head -n 1 | awk '{print $NF}')"
   if [ "$installed_v" != "$version" ]; then
-    warn "expected version $version, but the installed deploys says '${installed:-nothing}'. Run: deploys doctor"
+    warn "expected version $version, but the installed deploys says '${installed:-nothing}'. Run: deploys doctor --text"
   fi
 }
 
@@ -386,7 +386,7 @@ main() {
   [ "$quiet" = 1 ] || check_tools
 
   say ""
-  say "Next: deploys doctor   (checks tools and access)."
+  say "Next: deploys doctor --text   (checks tools and access)."
   say "Keys: vercel login or VERCEL_TOKEN; RENDER_API_KEY for Render (on a Mac also: deploys render set-key)."
   say "Docs: https://deploycenter.app/docs/cli/"
   if ! { has bash && has jq && has curl; }; then
