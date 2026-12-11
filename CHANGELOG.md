@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: a thin bar under a running command shows how close it is to the stuck limit.
 - Claude Code sessions window: right-click the folder button to open the folder in Terminal.
 - `deploys prs check auto` sets up the local check for every repo you pushed to in the last 30 days (command read from package.json, Package.swift, a Makefile or Python tests; nothing to run means merged when clean) and requires `deploy-center/verify` on its default branch where GitHub allows it. A pull request the check fails is fixed by Claude on this Mac with a new commit on its branch and checked again; nothing is ever closed or force-pushed.
 - Claude Code sessions window: the runtime's tooltip names the process ID.

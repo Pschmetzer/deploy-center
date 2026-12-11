@@ -350,6 +350,11 @@ enum SessionControlText {
         let f = Double(run) / (lim * 60)
         return f >= 1 ? 2 : f >= 0.75 ? 1 : 0
     }
+    /// How far the running call is towards its stuck limit, 0 to 1, for a thin bar under it (IDEEN-28 5).
+    static func limitFraction(_ s: ControlSession) -> Double? {
+        guard s.bash != nil, let run = s.bashS, let lim = s.stuckAfterMin, lim > 0 else { return nil }
+        return min(1, max(0, Double(run) / (lim * 60)))
+    }
     /// " · limit 20 min" after the Bash line.
     static func limitText(_ s: ControlSession) -> String? {
         guard limitLevel(s) != nil, let lim = s.stuckAfterMin else { return nil }
@@ -1563,6 +1568,11 @@ struct SessionControlView: View {
                     .foregroundStyle((SessionControlText.limitLevel(s) ?? 0) >= 1 ? Color.orange : Color.primary)
                     .help(L("After the limit the session counts as stuck; deploys control limit changes it per command word",
                             "Nach der Grenze gilt die Sitzung als hängend; deploys control limit ändert sie je Befehlswort"))
+                if let f = SessionControlText.limitFraction(s) {
+                    ProgressView(value: f).progressViewStyle(.linear).controlSize(.mini).frame(maxWidth: 220)
+                        .tint((SessionControlText.limitLevel(s) ?? 0) >= 1 ? Color.orange : Color.accentColor)
+                        .accessibilityLabel(L("Way to the stuck limit", "Weg bis zur Hänge-Grenze"))
+                }
             }
             else if let l = SessionControlText.lastStep(s) { Text(l).font(.caption).foregroundStyle(.secondary) }
             if !s.calls.isEmpty {
