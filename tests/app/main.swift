@@ -52,6 +52,7 @@ MainActor.assumeIsolated {
     suite_round29_tool()
     suite_round29_steps()
     suite_round29_resumeall()
+    suite_round29_stepstotal()
     suite_round27_wait()
     suite_round27_name()
     suite_round27_endedresume()

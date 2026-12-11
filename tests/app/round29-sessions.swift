@@ -34,3 +34,10 @@ import Foundation
            (SessionControlText.resumeCommand(a) ?? "") + "\n" + (SessionControlText.resumeCommand(b) ?? ""))
     expect("29-4 none", SessionControlText.resumeAll([bad]) ?? "nil", "nil")
 }
+
+@MainActor func suite_round29_stepstotal() {
+    // 5: the steps added up in the totals line.
+    let a = controlSession20("a", extra: #","cpu":100,"mb":1024,"tools":300"#), b = controlSession20("b", extra: #","cpu":20,"mb":1024,"tools":40"#)
+    expect("29-5 steps", SessionControlText.totals([a, b]) ?? "nil",
+           L("All sessions: ", "Alle Sitzungen: ") + "CPU 120 % · " + PerfText.gb(2048) + " · " + L("340 steps", "340 Schritte"))
+}

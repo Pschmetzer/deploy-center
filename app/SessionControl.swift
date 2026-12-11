@@ -324,6 +324,12 @@ enum SessionControlText {
         var parts: [String] = []
         if !withCPU.isEmpty { parts.append("CPU \(Int(withCPU.reduce(0, +).rounded())) %") }
         if !withMB.isEmpty { parts.append(PerfText.gb(Int(withMB.reduce(0, +).rounded()))) }
+        // The steps of all sessions together (IDEEN-29 5), where sessions report them.
+        let steps = live.compactMap(\.tools)
+        if !steps.isEmpty {
+            let n = Int(steps.reduce(0, +).rounded())
+            parts.append(n == 1 ? L("1 step", "1 Schritt") : L("\(n) steps", "\(n) Schritte"))
+        }
         return L("All sessions: ", "Alle Sitzungen: ") + parts.joined(separator: " · ")
     }
     /// What the test notification (IDEEN-25 7) reports: handed to macOS, or held back here (and why it might be).
