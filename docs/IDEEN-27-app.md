@@ -13,7 +13,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 5. Schalter „nur angeheftete“. Status: PR (`SessionControlText.onlyPinned`; sichtbar, sobald eine laufende Sitzung angeheftet ist).
 6. Das Nachrichtenfenster zeigt oben, was die Sitzung gerade tut (laufender Befehl oder letzter Schritt). Status: PR (`SessionControlText.sheetContext`; eine offene Frage zuerst; frisch aus der Liste, solange das Fenster offen ist).
 7. „Gerade beendet“ ausblenden: ein Knopf blendet die gezeigten aus, bis neue enden. Status: PR (`SessionControlText.unhiddenEnded`; gemerkt, solange das Fenster offen ist).
-8. Folder-Zeile im Kopf der Zeile kürzt lange Namen in der Mitte („shop-…-api“), damit Knöpfe Platz behalten. Status: offen.
+8. Folder-Zeile im Kopf der Zeile kürzt lange Namen in der Mitte („shop-…-api“), damit Knöpfe Platz behalten. Status: PR (`.truncationMode(.middle)` von SwiftUI; der Tooltip zeigt den ganzen Pfad, im Demo-Modus nur den Namen: `SessionControlText.folderHelp`).
 
 ## Hauptfenster
 
