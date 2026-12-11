@@ -41,4 +41,11 @@ func controlSession(_ id: String = "aaaa1111", state: String = "waiting", lastTo
         expect("18-2 calls title", SessionControlText.callsTitle(2), L("2 calls running", "2 Aufrufe laufen"))
         expect("18-2 one call", SessionControlText.callsTitle(1), L("1 call running", "1 Aufruf läuft"))
     }
+
+    // 4: message templates are requests, never an approval.
+    do {
+        let t = SessionControlText.templates
+        expect("18-4 four templates", t.count, 4)
+        expect("18-4 no template approves anything", t.contains { text in ["approve", "allow", "yes", "genehmig", "erlaub"].contains { word in text.lowercased().contains(word) } }, false)
+    }
 }

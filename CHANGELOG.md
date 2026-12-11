@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the message sheet has templates ("What is the status?", "Run the tests and report", "Commit and push what is finished"); a template only fills the field
 - Claude Code sessions window: the running Bash calls of a session unfold, each with its age, number of processes and command
 - Mac app: the queue line of each row ("place 4 of 7") is worked out once per state of the queue instead of on every redraw, so long lists with a queue stay responsive
 - VS Code extension tests: the test of `activate` no longer races the removal of its temporary folder (it failed CI now and then with ENOTEMPTY)

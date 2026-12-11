@@ -94,6 +94,14 @@ enum SessionControlText {
         L("\(n) \(n == 1 ? "call" : "calls") running", "\(n) \(n == 1 ? "Aufruf läuft" : "Aufrufe laufen")")
     }
 
+    /// Ready texts for the message sheet (IDEEN-18 4). Plain requests: none approves or allows anything.
+    static var templates: [String] {
+        [L("What is the status? Answer in three lines.", "Wie ist der Stand? Antworte in drei Zeilen."),
+         L("Run the tests and report the result.", "Lass die Tests laufen und berichte das Ergebnis."),
+         L("Commit and push what is finished, then report.", "Committe und pushe, was fertig ist, und berichte dann."),
+         L("Stop the long-running command and say why it took so long.", "Beende den lang laufenden Befehl und sag, warum er so lange gebraucht hat.")]
+    }
+
     static func summary(_ all: [ControlSession]) -> String {
         let l = live(all), stuck = l.filter(\.stuck).count
         if stuck > 0 { return L("Claude Code: \(l.count) live, \(stuck) stuck", "Claude Code: \(l.count) aktiv, \(stuck) hängen") }
@@ -236,6 +244,11 @@ struct SessionControlView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("Message to \(Demo.mask(s.folder))", "Nachricht an \(Demo.mask(s.folder))")).font(.headline)
                 TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
+                Menu(L("Templates", "Vorlagen")) {
+                    ForEach(SessionControlText.templates, id: \.self) { t in Button(t) { text = t } }
+                }
+                .fixedSize()
+                .help(L("Puts a ready text into the field; it is sent only with Send", "Setzt einen fertigen Text ins Feld; gesendet wird erst mit Senden"))
                 HStack {
                     Spacer()
                     Button(L("Cancel", "Abbrechen")) { composing = nil }.keyboardShortcut(.cancelAction)
