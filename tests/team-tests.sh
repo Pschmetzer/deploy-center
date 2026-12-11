@@ -246,6 +246,10 @@ jq -c '. + {projects:(.projects + {web:(.projects.web + {freeze:{from:"2026-11-1
 fresh; : > "$CALLS"
 out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
 expect "freeze: one project, by the hour (10:00 inside 09:00-11:00)" "$rc:$(echo "$out" | grep -c 'shared deploy freeze (until 2026-11-10 11:00')" "1:1"
+jq -c '. + {projects:(.projects + {web:(.projects.web + {freeze:{from:"2026-11-10 08:00", to:"2026-11-10 10:00"}})})}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "freeze: its last minute is included (10:00 with to 10:00)" "$rc:$(grep -c 'vercel POST' "$CALLS")" "1:0"
 out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --force "release fix" 2>&1)"; rc=$?
 expect "freeze: --force with a reason goes through" "$rc:$(grep -c 'vercel POST' "$CALLS")" "0:1"
 cp "$tmp/overrides.keep" "$DEPLOYS_CONFIG/overrides.json"
