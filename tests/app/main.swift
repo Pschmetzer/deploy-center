@@ -44,6 +44,7 @@ MainActor.assumeIsolated {
     suite_round25_memory()
     suite_round25_labels()
     suite_round25_test()
+    suite_round25_waitingfirst()
     suite_round24_length()
     suite_round24_newest()
     suite_round24_next()

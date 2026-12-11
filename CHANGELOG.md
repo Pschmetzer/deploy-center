@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: "Waiting first" puts the sessions that wait for a message right under the stuck ones.
 - Claude Code sessions window: a button sends a test notification and says where to look if none appears.
 - Claude Code sessions window: "Remove all names …" clears the own session names after a question.
 - Claude Code sessions window: the totals line turns orange when all sessions together hold over 8 GB.
