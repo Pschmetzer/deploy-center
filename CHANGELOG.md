@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Releases: `check-release.py` refuses an appcast item Sparkle cannot install (no EdDSA signature, an http or wrong-version download URL, a length of 0, no minimum macOS, a version twice) and a `build.sh` without the Sparkle public key, an https feed or `SUVerifyUpdateBeforeExtraction`; `release.sh` also reads back `checksums.txt` and fetches the CLI tarball from its public URL before it says the release is done
 - `deploys journal restore <file|latest>` puts a copy from `journal backup` back: without `--yes` it only says what would change, the copy's chain must hold, and the journal now is backed up first
 
 - Claude Code sessions window: "Name …" gives a session your own name ("Login rework"), kept on this Mac only and hidden in demo mode
