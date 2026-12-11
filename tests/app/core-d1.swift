@@ -27,6 +27,7 @@ import Foundation
     suite_core_d1_disk()
     suite_core_d1_dupes()
     suite_core_d1_tasks()
+    suite_core_d1_cooling()
 }
 
 @MainActor func suite_core_d1_clean() {
@@ -88,4 +89,11 @@ import Foundation
     let list = [task("a", nil), task("c", nil)]
     expect("d1 tasks restore", TaskRules.restore(task("b", nil), at: 1, in: list).map(\.id), ["a", "b", "c"])
     expect("d1 tasks restore once", TaskRules.restore(task("a", nil), at: 0, in: list).count, 2)
+}
+
+@MainActor func suite_core_d1_cooling() {
+    let f = FileManager.default.temporaryDirectory.appendingPathComponent("cool-\(UUID().uuidString)/thermal.jsonl")
+    for i in 0..<5 { CoolingLog.append(CoolingSample(t: 1_000_000 + i * 60, c: 50, fan: 2000, st: 0, lpc: 0.4, pad: false), file: f) }
+    expect("d1 cooling lines", CoolingLog.load(text: (try? String(contentsOf: f, encoding: .utf8)) ?? "").count, 5)
+    try? FileManager.default.removeItem(at: f.deletingLastPathComponent())
 }
