@@ -46,6 +46,7 @@
 
 - `deploys schedule skip-next [--days 3]` leaves out the next run (or runs) of the daily deploy without turning it off, for a holiday: the job's run on such a day starts nothing and says so in its log and the journal. `schedule status` names the skipped days, `schedule skip-clear` undoes it; a run by hand is never skipped
 
+- `deploys control limit <word> <min>`: a Bash call whose command contains the word counts as stuck only after that many minutes; `xcodebuild` (45), `docker build` (30) and other long builds have rules built in. `control list --json` names each session's `stuckAfterMin`
 - `scripts/flaky-check.sh --history <file>` keeps one line per run and prints the last weeks as a table; the weekly CI run keeps the file in its cache and shows the table in the summary
 - "Where is the space?" in the Free Disk Space window, and `deploys disk map`: every folder of 0.5 GB and more on the Mac with what it is (git history, dependencies, worktrees, Claude, Docker, caches, chat media, models, system) and what can be done, the APFS Data volume against what was found, simulator runtimes and files of 2 GB and more.
 
