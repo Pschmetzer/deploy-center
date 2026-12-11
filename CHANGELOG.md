@@ -30,6 +30,8 @@
 - Claude Code sessions window: a session with an open permission question says so ("Waits 3 min for your answer in its terminal"). Only shown: it is answered in the session's terminal, never by Deploy Center
 - `deploys checklist [<project>]`: your own points to look at before deploying a project (`checklist add <project|*> "text"`, `remove`), a reminder that holds nothing back; `--json` for the app and the Ship skill
 - `deploys lint` checks the settings files of the config folder (window, budget, slo, checklists, limits and the rest) for syntax and the fields each expects, with the rule and the problem; exit 1 on a problem
+- `deploys disk free` also removes Deploy Center's own leftovers: `deploys-prs.*` temp folders of stopped runs (older than 6 hours), Node compile cache entries unused for a day, and scan copies of repositories not fetched for 14 days (cloned again when needed). `deploys prs` now sweeps its stale temp folders itself.
+
 - Mac widgets: a new "Mac load" widget shows the load guard's level, free memory and disk, how warm the Mac runs, the heavy checks and whether the load brake is paused (until when); it only shows, a tap opens the app
 - `deploys rollback <project> --dry-run` says which deploy a rollback would go back to (its id, commit, age and whether it was live) and what is live now, and rolls nothing back; it is allowed in observer mode, `--json` for scripts. Vercel and Render name the exact deploy their rollback picks; other hosts show the last deploys
 - Main window: ⇧⌘C copies the names of the ticked projects, one per line (masked in demo mode); listed in ⌘/
