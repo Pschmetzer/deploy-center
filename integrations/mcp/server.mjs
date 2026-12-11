@@ -1098,8 +1098,9 @@ const tools = [
   {
     name: "deploys_rollback_preview",
     description:
-      "What a rollback of one project would do, without doing it: the newest deploys, current first, and the one production would go back to (deploys history). " +
-      "Read-only: nothing is rolled back. Returns {project, platform, current, target, recent, note}; `target` is null when there is no earlier deploy that went live. " +
+      "What a rollback of one project would do, without doing it: the newest deploys, current first, and the one production would go back to. " +
+      "The target comes from `deploys rollback <p> --dry-run --json` where the host can name it (the same deploy the rollback picks), else it is the newest earlier deploy that went live in `deploys history`. " +
+      "Read-only: nothing is rolled back. Returns {project, platform, current, target, targetFrom, exact, recent, note}; `target` is null when there is no earlier deploy that went live. " +
       "A rollback stays a separate step that the human confirms (deploys_rollback, when it is offered at all, or the CLI with --yes).",
     inputSchema: { type: "object", properties: { project: projectProp }, required: ["project"], additionalProperties: false },
     annotations: { title: "Preview a rollback", ...READ },
@@ -1120,9 +1121,24 @@ const tools = [
       const recent = scrub(list.slice(0, 5));
       const isLive = (d) => /^(ready|live|succe|success|active)/i.test(String(d?.state ?? ""));
       const current = recent[0] ?? null;
-      const target = recent.slice(1).find(isLive) ?? null;
+      let target = recent.slice(1).find(isLive) ?? null;
+      let targetFrom = "history", exact = null;
+      // The host's own choice where it can say it ahead (Vercel, Render): a redeploy of the same commit is skipped there.
+      // An older CLI without --dry-run, or a host that cannot say, keeps the guess from history.
+      const dry = await runDeploys(["rollback", `${platform}:${name}`, "--dry-run", "--json"]);
+      if (!dry.timedOut && dry.code === 0) {
+        try {
+          const d = JSON.parse(dry.stdout);
+          if (d && d.known === true && d.target && typeof d.target.id === "string") {
+            exact = scrub(d.target);
+            const sha = typeof exact.sha === "string" ? exact.sha : "";
+            target = (sha && recent.find((r) => typeof r?.commit === "string" && r.commit.length >= 7 && sha.startsWith(r.commit))) ?? { id: exact.id, commit: sha ? sha.slice(0, 7) : null, state: exact.wasLive === false ? "unknown" : "READY" };
+            targetFrom = "rollback --dry-run";
+          }
+        } catch { /* not JSON: keep the guess from history */ }
+      }
       return JSON.stringify({
-        project: name, platform, current, target, recent,
+        project: name, platform, current, target, targetFrom, exact, recent,
         note: target ? "Nothing was rolled back. A rollback goes back to `target`; the human confirms it." : "Nothing was rolled back. No earlier deploy that went live is in the newest five.",
       }, null, 2);
     },
