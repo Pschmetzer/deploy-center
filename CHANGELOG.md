@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code: `/deploy-center:deploys-ship` lists the open points of `deploys checklist <project>` before it asks to deploy; they do not stop the deploy, the yes is the answer
+
 - Main window: each saved search shows how many rows it would show now ("is:failed host:render (3)")
 
 - Claude Code sessions window: a button copies the running Bash command, with secrets masked
