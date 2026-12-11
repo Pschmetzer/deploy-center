@@ -699,11 +699,12 @@ enum SessionControlText {
     /// first, then the waiting ones, longest idle first. "shop – hangs", "docs – waits 12 min".
     static func menuLines(_ all: [ControlSession]) -> [String] { menuItems(all).map(\.text) }
     /// The same lines with the session as their identity: two sessions in one folder read alike.
-    static func menuItems(_ all: [ControlSession]) -> [(id: String, text: String)] {
+    struct MenuItem: Equatable { let id: String; let text: String }
+    static func menuItems(_ all: [ControlSession]) -> [MenuItem] {
         let l = live(all)
-        let stuck = l.filter(\.stuck).map { (id: $0.session, text: Demo.mask($0.folder) + " – " + L("hangs", "hängt")) }
+        let stuck = l.filter(\.stuck).map { MenuItem(id: $0.session, text: Demo.mask($0.folder) + " – " + L("hangs", "hängt")) }
         let waiting = l.filter { !$0.stuck && $0.state == "waiting" }.sorted { ($0.idleS ?? 0) > ($1.idleS ?? 0) }
-            .map { (id: $0.session, text: Demo.mask($0.folder) + " – " + L("waits \(span(max(0, $0.idleS ?? 0)))", "wartet seit \(span(max(0, $0.idleS ?? 0)))")) }
+            .map { MenuItem(id: $0.session, text: Demo.mask($0.folder) + " – " + L("waits \(span(max(0, $0.idleS ?? 0)))", "wartet seit \(span(max(0, $0.idleS ?? 0)))")) }
         return Array((stuck + waiting).prefix(3))
     }
 
