@@ -333,6 +333,105 @@ expect "ad_list_any: the contract list, id falls back to the name, auto only whe
 expect "ad_list: a provider without its own lister uses the contract list" \
   "$(extra_json() { echo '[{"name":"a","auto":true}]'; }; ad_list extra | jq -c '[.[].auto]')" "[true]"
 
+# --- ad_off and ad_on: which switch each platform gets, and the read-back after "off" ---
+ado() {  # ado <ad_off|ad_on> <platform> <name> <id>: the switches are stand-ins that log; then "rc=<status>"
+  (
+    vercel_off_one() { echo "vercel_off_one $*"; }
+    render_off_one() { echo "render_off_one $*"; }
+    vercel_on_one() { echo "vercel_on_one $*"; }
+    render_on_one() { echo "render_on_one $*"; }
+    extra_off() { echo "extra_off $*"; }
+    extra_on() { echo "extra_on $*"; }
+    extra_json() { echo "${EXTRA_LIST:-[]}"; }
+    meta_str() { echo "Extra"; }
+    "$@"
+  ) 2>&1; echo "rc=$?"
+}
+expect "ad_off: Vercel by name" "$(ado ad_off vercel web prj_1 | tr '\n' ' ')" "vercel_off_one web rc=0 "
+expect "ad_off: Render by id, then name" "$(ado ad_off render api srv-1 | tr '\n' ' ')" "render_off_one srv-1 api rc=0 "
+EXTRA_LIST='[{"name":"site","id":"x-1","auto":false}]'
+expect "ad_off: another provider by id, read back as off" "$(ado ad_off extra site x-1 | tr '\n' ' ')" "extra_off x-1 rc=0 "
+EXTRA_LIST='[{"name":"site","id":"x-1","auto":true}]'
+expect "ad_off: still on after the switch (a step by hand left) is an error" \
+  "$(ado ad_off extra site x-1 | grep -c 'auto-deploy of site is still on'):$(ado ad_off extra site x-1 | tail -n 1)" "1:rc=1"
+EXTRA_LIST='[{"name":"site","auto":true}]'
+expect "ad_off: the read-back finds it by name too" "$(ado ad_off extra site x-1 | tail -n 1)" "rc=1"
+unset EXTRA_LIST
+expect "ad_on: Vercel by name" "$(ado ad_on vercel web prj_1 | tr '\n' ' ')" "vercel_on_one web rc=0 "
+expect "ad_on: Render by id, then name" "$(ado ad_on render api srv-1 | tr '\n' ' ')" "render_on_one srv-1 api rc=0 "
+expect "ad_on: another provider with its own switch" "$(ado ad_on extra site x-1 | tr '\n' ' ')" "extra_on x-1 rc=0 "
+expect "ad_on: a provider without a switch says so" "$(ado ad_on nowhere site x-1 | grep -c 'cannot turn auto-deploy on again from here')" "1"
+
+# --- cost_day, open_prs_of, default_branch_of: the readers behind costs, prs and the branch (stand-ins, no network) ---
+cd_out="$tmp/costday"; mkdir -p "$cd_out"
+expect "cost_day: build and total of one day, per project" \
+  "$(vercel_cli() { printf '%s\n' '{"BilledCost":1.5,"ServiceCategory":"Build & Deploy","ServiceName":"Build Minutes","Tags":{"ProjectName":"web"}}' \
+       '{"BilledCost":0.5,"ServiceCategory":"Compute","ServiceName":"Build Cache","Tags":{"ProjectName":"web"}}' \
+       '{"BilledCost":2,"ServiceCategory":"Networking","ServiceName":"Bandwidth","Tags":{}}'; }
+     cost_day 2026-03-01 2026-03-02 "" "$cd_out"; jq -c '[.day, .total, .build, .projects]' "$cd_out/2026-03-01.json")" \
+  '["2026-03-01",4,2,[{"name":"web","build":2}]]'
+expect "cost_day: the team goes into the request" \
+  "$(vercel_cli() { echo "$*" > "$tmp/costday.args"; echo '{}'; }; cost_day 2026-03-01 2026-03-02 team_1 "$cd_out"; grep -c 'billing/charges?from=2026-03-01T00:00:00.000Z&to=2026-03-02T00:00:00.000Z&teamId=team_1' "$tmp/costday.args")" "1"
+rm -f "$cd_out"/*
+expect "cost_day: a day that cannot be read writes nothing (missing, not \$0)" \
+  "$(vercel_cli() { return 1; }; cost_day 2026-03-03 2026-03-04 "" "$cd_out"; ls "$cd_out" | wc -l | tr -d ' ')" "0"
+op_out="$tmp/openprs"; mkdir -p "$op_out"
+expect "open_prs_of: counts, drafts, bots" \
+  "$(gh() { echo '[{"draft":true,"user":{"type":"User"}},{"draft":false,"user":{"type":"Bot"}},{"draft":false,"user":{"type":"User"}}]'; }
+     open_prs_of acme/web "$op_out"; jq -c . "$op_out/$(cache_name acme/web).json")" \
+  '{"key":"acme/web","value":{"all":3,"partial":false,"drafts":1,"bots":1}}'
+expect "open_prs_of: 100 or more is marked partial" \
+  "$(gh() { jq -nc '[range(100) | {draft:false, user:{type:"User"}}]'; }; open_prs_of acme/big "$op_out"; jq -c '.value | [.all, .partial]' "$op_out/$(cache_name acme/big).json")" '[100,true]'
+expect "open_prs_of: gh failing records no count (not 0 open)" \
+  "$(gh() { return 1; }; open_prs_of acme/none "$op_out"; cat "$op_out/$(cache_name acme/none).json" 2>/dev/null | jq -s 'length')" "0"
+expect "default_branch_of: GitHub's default branch" \
+  "$(githost_of() { echo github; }; gh() { echo "$*" > "$tmp/db.args"; echo trunk; }; default_branch_of acme/web; grep -c '^api --cache 1h repos/acme/web --jq' "$tmp/db.args")" "$(printf 'trunk\n1')"
+expect "default_branch_of: gh failing is nothing, no error" "$(githost_of() { echo github; }; gh() { return 1; }; default_branch_of acme/web; echo "rc=$?")" "rc=0"
+expect "default_branch_of: GitLab asks its own reader" "$(githost_of() { echo gitlab; }; gitlab_default_branch() { echo "gl:$1"; }; default_branch_of group/app)" "gl:group/app"
+expect "default_branch_of: another host is nothing" "$(githost_of() { echo other; }; default_branch_of x/y)" ""
+
+# --- ai_excerpt, ai_row, ai_project: what `deploys ai` reads before it asks ---
+# The first real error with 10 lines before it and 70 after; "0 errors", warnings and a missed
+# cache are not the error. Without an error, the last 80 lines.
+xl="$tmp/ai-log"
+{ for i in $(seq 1 30); do echo "line $i"; done; echo "Found 0 errors"; echo "warn: build failed before, retrying"
+  echo "cache not found, building"; for i in $(seq 34 40); do echo "line $i"; done
+  echo "npm ERR! build failed"; for i in $(seq 42 200); do echo "line $i"; done; } > "$xl"
+ax="$(ai_excerpt < "$xl")"
+expect "ai_excerpt: starts 10 lines before the first real error" "$(printf '%s\n' "$ax" | head -n 1)" "Found 0 errors"
+expect "ai_excerpt: 81 lines around the error" "$(printf '%s\n' "$ax" | wc -l | tr -d ' ')" "81"
+expect "ai_excerpt: the error is line 11" "$(printf '%s\n' "$ax" | sed -n 11p)" "npm ERR! build failed"
+expect "ai_excerpt: no error, the last 80 lines" "$(seq 1 200 | ai_excerpt | head -n 1),$(seq 1 200 | ai_excerpt | wc -l | tr -d ' ')" "121,80"
+expect "ai_excerpt: a short log whole" "$(printf 'a\nError: x\nb\n' | ai_excerpt | tr '\n' ,)" "a,Error: x,b,"
+
+# ai_row asks the platform's list for the one project and keeps only its row; ai_project adds the
+# commit details. The CLI they call is a stand-in that records how it was asked.
+mkdir -p "$tmp/ai"
+cat > "$tmp/ai/deploys" <<'SH'
+#!/bin/bash
+case "$1" in
+  details) echo "{\"args\":\"$2 $3 $4\"}";;
+  *) echo "$* only=$DEPLOYS_ONLY id=$DEPLOYS_ONLY_ID" >> "$AI_CALLS"
+     echo '[{"name":"other","id":"p0"},{"name":"web","id":"p1","repo":"me/web","lastSha":"abc","ref":"main"},{"name":"web","id":"p9"},{"name":"bare","id":"p5","platform":"vercel"}]';;
+esac
+SH
+chmod +x "$tmp/ai/deploys"
+export AI_CALLS="$tmp/ai/calls"
+ar() { ( export SELF="$tmp/ai/deploys"
+  lookup() { case "$1" in web|vercel:web) printf 'vercel\tp1\n';; bare) printf 'vercel\tp5\n';; nore) printf 'render\tsrv-2\n';; *) die "$1 not found";; esac; }
+  "$@" ); }
+: > "$AI_CALLS"
+expect "ai_row: the first matching row, with its platform" "$(ar ai_row web | jq -c '[.id,.platform]')" '["p1","vercel"]'
+expect "ai_row: asks only for that project" "$(cat "$AI_CALLS")" "vercel json only=web id=p1"
+: > "$AI_CALLS"
+expect "ai_row: p:name finds the bare name" "$(ar ai_row vercel:web | jq -r .id)" "p1"
+expect "ai_row: p:name asks for the bare name" "$(cat "$AI_CALLS")" "vercel json only=web id=p1"
+expect "ai_row: a name the list lacks gives nothing" "$(ar ai_row nore)" ""
+ar ai_row '../x' >/dev/null 2>&1; expect "ai_row: a bad name stops" "$?" "1"
+expect "ai_project: the row and the commit details" "$(ar ai_project web | jq -c '[.row.id,.d.args]')" '["p1","me/web abc main"]'
+expect "ai_project: not found" "$(ar ai_project nore 2>&1 >/dev/null | grep -c 'nore not found')" "1"
+expect "ai_project: no repo" "$(ar ai_project bare 2>&1 >/dev/null | grep -c 'bare has no known repo')" "1"
+
 # --- guard: the notification and the record say why ---
 ad_platforms() { printf 'vercel\nrender\n'; }
 ad_list_vercel() { echo "$VLIST"; }

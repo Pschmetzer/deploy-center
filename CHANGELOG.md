@@ -8,9 +8,13 @@
 - Claude Code sessions window: right-click the transcript button to copy the transcript's path (not in demo mode).
 - Claude Code sessions window: right-click a line under "Just ended" to copy the command that resumes that session.
 - Claude Code sessions window: sort by name, the own name or else the folder.
+- `deploys disk clear dedupe`: byte-identical files of 64 KB and more in node_modules folders and Claude worktrees under the clean roots become APFS clones of one copy (macOS); programs see the same files, the blocks are shared. The plan (`--json`) says how many files and how many GB. In Free Disk Space: "Share copies …", with confirmation
 - Claude Code sessions window: an optional reminder when a session has waited 15 minutes for a message.
+- `deploys morning` names the Claude Code sessions that need someone: "Claude Code: 1 stuck (shop), 1 waits for you" (`sessions` in `--json`); no line when none does
 - Main window: ⌥⌘I copies the live commit (SHA) of the highlighted row.
+- Faster start of every `deploys` command (about half the time: 11 process starts instead of 56 before the first line of work); the app calls it many times a minute. `scripts/bench.sh` now also times the start alone and `list --json`
 - Main window: ⌥⌘U shows the waiting commits of the highlighted row on its git host.
+- MCP server: `deploys_control_log` (did a message reach a Claude Code session?) and `deploys_control_history` (the sessions that ended), both read-only and masked
 - Claude Code sessions window: Esc in the search field empties it.
 - Claude Code sessions window: the "Message all waiting" sheet names who gets the message.
 - Claude Code sessions window: the top line says how many sessions have not read their message yet.
