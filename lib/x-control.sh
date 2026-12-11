@@ -23,6 +23,7 @@
 #                                                   usual way: macOS, DEPLOYS_NOTIFY_CMD); the same hang only once
 #   deploys control log <session> [--last N]       what Deploy Center handed that session, when and at which step
 #                                                   (the last N, default 20); read only
+#   deploys control unsend <session>                withdraw the messages that session has not read yet
 #   deploys control limit [<word> <min>|<word> --unset]
 #                                                   how long a Bash call whose command contains <word> may run before it
 #                                                   counts as stuck (built in: xcodebuild 45, docker build 30, ...);
@@ -95,9 +96,10 @@ control_rows() {
       alive=true; calls="$(control_calls "$pid" "$rows")"
     fi
     one="$(jq -c --argjson now "$now" --argjson alive "$alive" --argjson calls "$calls" --argjson min "$min" --argjson lim "$limits" \
-      --arg inbox "$([ -f "$CONTROL_DIR/inbox/$(basename "$f" .json).jsonl" ] && echo 1)" '
+      --arg inbox "$(b="$CONTROL_DIR/inbox/$(basename "$f" .json).jsonl"; if [ -f "$b" ]; then head -n 1 "$b" | jq -r '.at // 0' 2>/dev/null || echo 0; fi)" '
       . + {alive: $alive, calls: $calls, idleS: ($now - (.lastAt // $now)),
-           bashS: (if .bash then $now - .bash.since else null end), pending: ($inbox == "1")}
+           bashS: (if .bash then $now - .bash.since else null end), pending: ($inbox != ""),
+           pendingS: (if $inbox == "" then null else ($inbox | tonumber? // 0) as $a | (if $a > 0 then $now - $a else null end) end)}
       # a Bash call whose command names a long build may run longer: the largest matching rule, else the default
       | .stuckAfterMin = ((.bash.command // "") as $c
           | ([$lim | to_entries[] | select(.key as $k | $c | contains($k)) | .value] | max) // $min)
@@ -217,7 +219,7 @@ x_control_main() {
                 elif .askingS != null and .asking.kind == "permission" then "  · waits for your answer to a permission question \(.askingS / 60 | floor) min (answer it in the session)"
                 elif .waitingS != null then "  · waits for you \(.waitingS / 60 | floor) min"
                 else "  · last step \(.idleS / 60 | floor) min ago" end)
-             + (if .pending then "  · message waiting" else "" end)
+             + (if .pending then "  · message waiting\(if .pendingS != null then " \(.pendingS / 60 | floor) min" else "" end)" else "" end)
              + (if .stuck then "\n       \(.reason)" else "" end))' <<<"$row"
       ;;
     send)
@@ -317,6 +319,16 @@ x_control_main() {
       if [ "$(jq length <<<"$text")" = 0 ]; then echo "${id:0:8}: nothing handed over yet."; return 0; fi
       echo "Handed to ${id:0:8} (newest last):"
       jq -r '.[] | "  \(if .at then (.at | strflocaltime("%Y-%m-%d %H:%M")) else "?" end)  \(.event | . + (" " * ([18 - length, 1] | max)))\(.text[0:120])"' <<<"$text"
+      ;;
+    unsend)
+      id="$(control_resolve "${1:-}")"; shift || true
+      [ "$#" -eq 0 ] || die_usage "Usage: deploys control unsend <session>"
+      row="$CONTROL_DIR/inbox/$id.jsonl" n=0
+      # Claimed first, like the hook does: a message is either handed over or withdrawn, never both.
+      if [ -f "$row" ] && mv -f "$row" "$row.unsend.$$" 2>/dev/null; then n="$(grep -c . "$row.unsend.$$" || true)"; rm -f "$row.unsend.$$"; fi
+      if [ "${json:-0}" = 1 ]; then jq -cn --arg s "$id" --argjson n "${n:-0}" '{session: $s, withdrawn: $n}'
+      elif [ "${n:-0}" = 0 ]; then echo "${id:0:8}: no message waits (it was read already, or none was sent)."
+      else echo "Withdrew ${n} message(s) from ${id:0:8}."; fi
       ;;
     limit|limits)
       if [ "$#" -eq 0 ]; then
