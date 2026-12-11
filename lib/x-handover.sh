@@ -2,7 +2,8 @@
 # lib/x-handover.sh — `deploys handover [--hours 24] [--json]`: what the next person on duty needs to know, from the
 # journal and the deploy window.
 #
-# Four things: projects whose newest start or failure is a failure (so, not fixed yet), the notes written with
+# Four things: projects whose newest start or failure is a failure (so, not fixed yet; an ack from `deploys ack` is
+# shown with it), the notes written with
 # `deploys note` in the period, the counts of the period, and the deploy window: closed now or not, and when it next
 # closes (or opens again), within the next 8 days. It asks no platform and no GitHub; the window is read from
 # window.json (not the shared window of deploy-center.json, not `deploys lock`). Read-only. Journal times are UTC, the
@@ -36,8 +37,12 @@ handover_from() {
     def key: ((.platform // "") | clean) + "/" + ((.name // "") | clean);
     ($now - $hours * 3600) as $since
     | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t <= $now) ] as $all
+    | ($all | map(select(.result == "ack"))) as $acks
     | ($all | map(select(started or .result == "failed")) | group_by(key)
-       | map(sort_by(.t) | last | select(.result == "failed") | {project: key, failedAt: .at, t: .t, detail: ((.detail // "") | clean)})
+       | map(sort_by(.t) | last | select(.result == "failed") | (.name // "" | clean) as $n | .t as $ft
+           | {project: key, failedAt: .at, t: .t, detail: ((.detail // "") | clean),
+              ack: ([$acks[] | select((.name // "" | clean) == $n and .t >= $ft)] | sort_by(.t) | last
+                    | if . == null then null else {at: .at, text: ((.detail // "") | clean)} end)})
        | sort_by(-.t) | map(del(.t))) as $open
     | ($all | map(select(.t >= $since)) | sort_by(-.t)) as $l
     | { hours: $hours,
@@ -51,7 +56,7 @@ handover_from() {
 handover_print() {
   jq -r '
     "Handover, the last \(.hours) hours (UTC)",
-    (if (.open | length) == 0 then "  Failing now: nothing" else "  Failing now:", (.open[] | "    \(.project)  since \(.failedAt)\(if .detail != "" then "  (\(.detail))" else "" end)") end),
+    (if (.open | length) == 0 then "  Failing now: nothing" else "  Failing now:", (.open[] | "    \(.project)  since \(.failedAt)\(if .detail != "" then "  (\(.detail))" else "" end)\(if .ack != null then "  acknowledged: \(.ack.text)" else "" end)") end),
     (if (.notes | length) == 0 then "  Notes: none" else "  Notes:", (.notes[] | "    \(.at)  \(.project): \(.text)") end),
     "  Counts: \(.deploys) deploys, \(.failures) failures",
     (if (.window.configured | not) then "  Deploy window: none set (window.json)"

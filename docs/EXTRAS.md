@@ -40,6 +40,124 @@ deploys handover --hours 48 --json
 start or failure is a failure. Write a note with `deploys note <project> "text"` and it shows up in the handover. The next
 change of the window is looked for in the next 8 days, in the window's own clock (a change of summer time is not counted);
 the shared window of `deploy-center.json` and `deploys lock` are not part of it.
+## flaky: a retry helped
+
+```bash
+deploys flaky                        # projects with 2 or more failures that passed again within 30 minutes (last 30 days)
+deploys flaky --within 2h --min 1 --json
+```
+
+A failure followed by a start of the same project within `--within` counts as a quick retry. When both journal lines name
+their commit and the commits differ, a fix went out, and that is no retry; a retry at the same commit is counted apart. A hint
+that a retry helped, not a verdict.
+## besttime: when deploys went best
+
+```bash
+deploys besttime                     # the slots (weekday and hour, UTC) that went best, the ones that failed most, the next good one
+deploys besttime --next              # only that: "Wed 11:00 (2026-12-16T11:00:00Z)"
+```
+
+A slot needs `--min` (5) starts and failures to count. The next good slot is looked for in the next 15 days and skips the ones
+the deploy window (`window.json`, read in its own clock) closes; `deploys lock` and the shared window of `deploy-center.json`
+are not read. A hint from your own history, not a rule.
+## slo: a goal for how many deploys work
+
+```bash
+deploys slo set 95                   # a goal: 95 % of the deploys of each project work (slo.json in the config folder)
+deploys slo --days 30                # each project against it; exit 1 when one is below (a cron or CI gate)
+deploys slo --goal 99.5 --project web   # a goal of its own for this run, nothing written
+deploys slo --by-month --months 12  # per calendar month, side by side; * = below the goal
+deploys slo off
+```
+
+`slo` counts like `deploys digest`: starts against starts plus failures. A project with neither in the period is not rated.
+`set` and `off` are refused in observer mode. `--by-month` exits 1 when a project is below the goal in the running month.
+## overdue: off its own pace
+
+```bash
+deploys overdue                      # each project against its own pace: overdue after 3x its usual gap
+deploys overdue --factor 5 --min 6 --json
+```
+
+The usual gap is the median time between a project's deploys in the last `--days` (180). A project needs `--min` (4) deploys
+to have a pace. `deploys idle` asks the other way round: no deploy for a fixed number of days. Exit 1 when one is overdue.
+## buildtimes: how long builds take
+
+```bash
+deploys buildtimes                   # per project: builds, p50, p90, longest (last 30 days)
+deploys buildtimes --days 90 --project web --json
+```
+
+From the `seconds` of the journal's "live" lines, which the app writes. Percentiles are nearest-rank. `deploys slowbuilds` warns
+when the newest builds got slower; this is the plain table.
+
+## after-hours: deploys outside working hours
+
+```bash
+deploys after-hours                  # weekdays 08:00-18:00 count as working hours, the rest and weekends do not
+deploys after-hours --hours 09-17 --tz Europe/Berlin --json
+```
+
+The clock is this machine's, or `--tz`. When deploys after hours fail more often than the others, the hint says so: a closed
+time in the deploy window (`deploys freeze add`) can keep those hours free.
+
+## by-platform: which host fails more
+
+```bash
+deploys by-platform                  # per platform: projects, deploys, failures, failure rate, median build time
+deploys by-platform --days 90 --json
+```
+
+Counted as [`deploys digest`](CLI.md) counts. The CLI's own lines (notes, refusals) are left out.
+
+## bursts: deploy storms
+
+```bash
+deploys bursts                       # days with 3x the usual number of deploys or more (and at least 5)
+deploys bursts --days 30 --factor 4 --json
+```
+
+The usual day is the median of the days that had a deploy. [`deploys heatmap`](CLI.md) shows every day; this names the outliers.
+
+## pairs: what goes out together
+
+```bash
+deploys pairs                        # pairs deployed in the same round 3 times or more (gaps of 10 minutes at most)
+deploys pairs --within 1h --min 2 --json
+```
+
+"Together" is the share of the rounds of the rarer project that had the other one too. A pair that always goes out together
+is a candidate for [`deploys group`](TEAM.md), which deploys in a fixed order and stops at the first failure.
+
+## failing: what fails right now
+
+```bash
+deploys failing                      # the projects whose newest start or failure is a failure, and since when
+deploys failing --json || echo "something fails"
+```
+
+No network and no key: only the journal is read, so it answers in milliseconds (a cron job, a shell prompt). `deploys status`
+asks the platforms instead.
+
+## ack: someone looks at it
+
+```bash
+deploys ack web "looking at the lockfile"   # only for a project that fails now
+deploys failing --unacked                   # what fails and nobody has taken yet (exit 1)
+```
+
+One line in the journal (result `ack`), like `deploys note`; a text that looks like a secret is refused. The next start or
+failure of the project ends the ack: a new failure needs a new one. Nothing is started.
+
+## journal-check: is the journal sound?
+
+```bash
+deploys journal-check                # every problem with its line number; exit 1 when there is one
+deploys journal-check --limit 200 --json
+```
+
+`deploys journal verify` checks the hash chain; this checks what the other commands read. Out of order means more than
+5 minutes older than the line before (the app and the CLI write at the same time). Nothing is changed.
 
 ## Adding one
 
