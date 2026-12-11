@@ -70,9 +70,17 @@ expect "hook asks for freeze clear" "$(hook 'deploys freeze clear' | jq -r .hook
 expect "hook asks for sed -i on window.json" "$(hook "sed -i 's/fri/mon/' ~/.config/deploys/window.json" | jq -r .hookSpecificOutput.permissionDecision)" "ask"
 expect "hook asks for a redirect into rules.json" "$(hook 'echo {} > ~/.config/deploys/rules.json' | jq -r .hookSpecificOutput.permissionDecision)" "ask"
 expect "hook leaves cat window.json alone" "$(hook 'cat ~/.config/deploys/window.json')" ""
+expect "hook asks for rm of window.json at the start of the command" "$(hook 'rm ~/.config/deploys/window.json' | jq -r .hookSpecificOutput.permissionDecision)" "ask"
+expect "hook asks for rm of readonly (observer mode off)" "$(hook 'rm -f ~/.config/deploys/readonly' | jq -r .hookSpecificOutput.permissionDecision)" "ask"
+expect "hook asks for a redirect into mcp-starts.json (the hourly cap)" "$(hook 'echo [] > ~/.config/deploys/mcp-starts.json' | jq -r .hookSpecificOutput.permissionDecision)" "ask"
+expect "hook asks for cd and rm of providers.json" "$(hook 'cd /tmp && rm ~/.config/deploys/providers.json' | jq -r .hookSpecificOutput.permissionDecision)" "ask"
+expect "hook leaves cat readonly alone" "$(hook 'cat ~/.config/deploys/readonly')" ""
+expect "hook leaves a file named readonly-notes alone" "$(hook 'rm ~/.config/deploys/readonly-notes.txt')" ""
 cfg() { jq -nc --arg f "$1" '{tool_input:{file_path:$f}}' | bash "$cc/scripts/before-config-edit.sh"; }
 expect "edit of window.json is asked" "$(cfg /home/u/.config/deploys/window.json | jq -r .hookSpecificOutput.permissionDecision)" "ask"
 expect "edit of another file is quiet" "$(cfg /home/u/project/src/app.ts)" ""
+expect "edit of readonly is asked" "$(cfg /home/u/.config/deploys/readonly | jq -r .hookSpecificOutput.permissionDecision)" "ask"
+expect "edit of mcp-starts.json is asked" "$(cfg /home/u/.config/deploys/mcp-starts.json | jq -r .hookSpecificOutput.permissionDecision)" "ask"
 expect "hooks.json has the edit hook" "$(jq -r '[.hooks.PreToolUse[].matcher] | index("Edit|Write|MultiEdit") != null' "$cc/hooks/hooks.json")" "true"
 
 # perf-gate: a stand-in lib that says "red" (75) holds every heavy command; light ones pass.
@@ -184,5 +192,14 @@ case "$out" in *invalid_blocks*) ok "post: a rejected post shows the answer" ;; 
 expect "post: no temp file is left after a failed post" "$(mkdir -p "$tmp/t"; TMPDIR="$tmp/t" PATH="$tmp/bin:$PATH" webhook_send https://hooks.example.test/x slack >/dev/null 2>&1; ls "$tmp/t" | wc -l | tr -d ' ')" 0
 out="$(PATH="$tmp/bin:$PATH" webhook_send http://ntfy.lan.example/topic ntfy 2>&1)"; case "$out" in *must\ start\ with\ https*) ok "post: http to an unlisted host is refused" ;; *) fail "post: http refused" "[$out]" ;; esac
 out="$(DEPLOYS_NOTIFY_ALLOW_HTTP_HOSTS=ntfy.lan.example PATH="$tmp/bin:$PATH" webhook_send http://ntfy.lan.example/topic ntfy 2>&1)"; case "$out" in *must\ start*) fail "post: an allowed http host" "[$out]" ;; *) ok "post: http to an allowed host goes out" ;; esac
+
+# A user name in an http:// URL hides the real host: "http://localhost:x@other.example/" goes to other.example.
+for u in 'http://localhost:x@attacker.example/hook' 'http://127.0.0.1@attacker.example/' 'http://ntfy.lan.example:x@attacker.example/t'; do
+  : > "$tmp/posted"
+  out="$(DEPLOYS_NOTIFY_ALLOW_HTTP_HOSTS=ntfy.lan.example PATH="$tmp/bin:$PATH" webhook_send "$u" ntfy 2>&1)"
+  case "$out" in *"user name or password is refused"*) ok "post: refused, the host hides behind a user name: $u" ;; *) fail "post: refused: $u" "[$out]" ;; esac
+done
+out="$(PATH="$tmp/bin:$PATH" webhook_send http://localhost:8080/topic ntfy 2>&1)"; case "$out" in *must\ start*|*refused*) fail "post: http to localhost" "[$out]" ;; *) ok "post: http to localhost:8080 still goes out" ;; esac
+out="$(PATH="$tmp/bin:$PATH" webhook_send 'http://[::1]:8080/t' ntfy 2>&1)"; case "$out" in *must\ start*|*refused*) fail "post: http to [::1]" "[$out]" ;; *) ok "post: http to [::1]:8080 still goes out" ;; esac
 
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

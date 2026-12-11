@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Security: the GitHub Action refuses `deploy: true` under every event anyone can start (issues, comments, reviews, discussions, fork, watch), not only `pull_request_target`, `workflow_run` and `issue_comment`. Webhooks refuse an `http://` URL with a user name in it (`http://localhost:x@other.example/` went to `other.example`). MCP `deploys_control_list` masks keys in other sessions' command lines. The Claude Code plugin also asks before a command removes or edits `readonly`, `providers.json` or `mcp-starts.json`, and before `rm` at the start of a command
 - Claude Code: `/deploy-center:deploys-ship` lists the open points of `deploys checklist <project>` before it asks to deploy; they do not stop the deploy, the yes is the answer
 
 - Main window: each saved search shows how many rows it would show now ("is:failed host:render (3)")

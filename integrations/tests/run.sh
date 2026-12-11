@@ -73,7 +73,7 @@ case "\$*" in
   "simulate --days "*" --json") jq --argjson d "\$3" '.days = \$d' "$here/../tests/fixtures/savings/simulate-report.json" ;;
   "plan --json") echo '{"estimate":true,"total":{"builds":2,"usd":1.2,"unpriced":0,"minutes":6},"projects":[{"platform":"vercel","name":"app-web","action":"would-deploy","usd":0.8},{"platform":"render","name":"api","action":"would-deploy","usd":0.4},{"platform":"vercel","name":"site","action":"would-skip","usd":null}]}' ;;
   "repos last --json") echo '{"ranAt":"2026-01-01T00:00:00Z","applied":true,"repos":[],"summary":{"repos":2,"updated":1,"needsHand":1,"unmerged":0,"worktrees":0}}' ;;
-  "control list --json") echo '[{"session":"s1","state":"working","stuck":true},{"session":"s2","state":"working","stuck":false},{"session":"s3","state":"ended","stuck":false}]' ;;
+  "control list --json") echo '[{"session":"s1","state":"working","stuck":true,"bash":{"command":"curl -H \\"Authorization: Bearer ghp_abcdefghijklmnop1234\\" https://api.example.invalid"}},{"session":"s2","state":"working","stuck":false},{"session":"s3","state":"ended","stuck":false}]' ;;
   "local-sessions --json") echo '{"level":"yellow","local":{"count":9,"max":30,"over":false},"cloud":{"count":null,"status":"unknown"},"bursts":[],"duplicates":[],"hint":null}' ;;
   "idle --days "*" --json") echo "[{\"platform\":\"render\",\"name\":\"old-api\",\"lastAt\":1,\"days\":\$3}]" ;;
   "certs --days "*" --json") echo "[{\"platform\":\"vercel\",\"name\":\"app-web\",\"host\":\"app-web.example.invalid\",\"daysLeft\":5,\"expiring\":true}]" ;;
@@ -703,6 +703,10 @@ if command -v ruby >/dev/null; then
   expect "action: a deploy: typo warns" "$(: > "$tmp/out"; DEPLOY_IN=True GITHUB_OUTPUT="$tmp/out" GITHUB_STEP_SUMMARY="$tmp/sum" bash "$tmp/changed.sh" 2>&1 | grep -c '::warning::deploy: "True"')" "1"
   DEPLOY_IN=true EVENT_NAME=pull_request_target run_step changed.sh; expect "action: deploy: true under pull_request_target is refused" "$?" 1
   DEPLOY_IN=true EVENT_NAME=pull_request_target ALLOW_UNTRUSTED=true run_step changed.sh; expect "action: allow-untrusted-event allows it" "$?" 0
+  for ev in issues issue_comment pull_request_review_comment discussion_comment watch; do
+    DEPLOY_IN=true EVENT_NAME=$ev run_step changed.sh; expect "action: deploy: true under $ev (anyone can start it) is refused" "$?" 1
+  done
+  DEPLOY_IN=true EVENT_NAME=push run_step changed.sh; expect "action: deploy: true under push is allowed" "$?" 0
   DEPLOY_IN=true EVENT_NAME=push run_step changed.sh; expect "action: deploy: true under push passes" "$?" 0
   rm -f "$DEPLOYS_CONFIG/ignored.json"
   ONLY=api run_step changed.sh; expect "action: only keeps the named projects" "$(grep '^names=' "$tmp/out")" "names=api"

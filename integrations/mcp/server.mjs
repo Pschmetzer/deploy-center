@@ -787,9 +787,11 @@ const tools = [
     json: true,
     run: async (a) => {
       const out = await textOf(["control", "list", "--json", ...(Number.isInteger(a?.stuckMin) ? ["--stuck-min", String(a.stuckMin)] : [])]);
-      if (a?.stuckOnly !== true) return out;
+      // The rows hold other sessions' running command lines (a key in `curl -H ...`, FOO_SECRET=... npm test) and text
+      // that other sessions wrote: masked and without control characters, like every JSON answer from outside.
+      const rows = scrub(JSON.parse(out));
       // filtered here, not with --stuck: that exits 1 while a session hangs, which is no error for this tool
-      const rows = JSON.parse(out);
+      if (a?.stuckOnly !== true) return JSON.stringify(rows);
       return JSON.stringify(Array.isArray(rows) ? rows.filter((s) => s && s.stuck === true && s.state === "working") : rows);
     },
   },
