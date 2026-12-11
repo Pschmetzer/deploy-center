@@ -719,4 +719,44 @@ check("logs: tokens are masked, the rest stays", !r.error && !/ghp_abcdefgh12345
   /\[masked\]/.test(r.text) && /Build ok · Umlaut ä/.test(r.text), r.text);
 s.stop();
 
+// --- session control: a message reaches another session as the human's words, so the human confirms it ---
+s = start({ DEPLOYS_MCP_SESSION_CONTROL: "1" });
+await s.init();
+writeFileSync(calls, "");
+r = await s.call("deploys_control_send", { session: "s1-abcd", text: "please stop the watcher" });
+check("control send: refused without a way to ask the human, nothing sent", r.error && /cannot ask/.test(r.text) && !/control send/.test(callLog()), r.text + callLog());
+s.stop();
+let ctlAnswer = { action: "decline" };
+s = start({ DEPLOYS_MCP_SESSION_CONTROL: "1" }, { elicit: () => ctlAnswer });
+await s.init();
+writeFileSync(calls, "");
+r = await s.call("deploys_control_send", { session: "s1-abcd", text: "please stop the watcher" });
+check("control send: the human declines, nothing sent", r.error && /did not confirm/.test(r.text) && !/control send/.test(callLog()), r.text + callLog());
+check("control send: the human sees the exact text", /please stop the watcher/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
+ctlAnswer = { action: "accept", content: { confirm: true } };
+r = await s.call("deploys_control_send", { session: "s1-abcd", text: "please stop the watcher", stop: true });
+check("control send: sent after the yes", !r.error && callLog().trim() === "control send s1-abcd please stop the watcher --stop --json", r.text + callLog());
+check("control send: the question says it asks the session to stop", /STOP/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
+writeFileSync(calls, "");
+for (const [args, why] of [[{ session: "--all", text: "x" }, "a session that looks like an option"], [{ session: "s1-abcd", text: "--stop" }, "text that looks like an option"],
+  [{ session: "-abc", stop: true }, "a session starting with -"]]) {
+  r = await s.call("deploys_control_send", args);
+  check(`control send: ${why} is refused`, r.error === true && callLog() === "", r.text + callLog());
+}
+r = await s.call("deploys_control_abort", { session: "--yes" });
+check("control abort: a session that looks like an option is refused", r.error === true && callLog() === "", r.text + callLog());
+s.stop();
+s = start({});
+await s.init();
+writeFileSync(calls, "");
+for (const id of ["--runtime", "-x", "--debug"]) {
+  r = await s.call("deploys_logs", { project: "app-web", id });
+  check(`logs: an id like an option (${id}) is refused`, r.error === true && callLog() === "", r.text + callLog());
+}
+r = await s.call("deploys_journal_search", { project: "--force" });
+check("journal search: a project like an option is refused", r.error === true && !/--force/.test(callLog()), r.text + callLog());
+r = await s.call("deploys_sessions", { repo: "-x/y" });
+check("sessions: a repo starting with - is refused", r.error === true && callLog() === "", r.text + callLog());
+s.stop();
+
 process.exit(fails ? 1 : 0);
