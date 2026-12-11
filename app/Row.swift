@@ -19,6 +19,9 @@ struct Row: View {
     var queueText: String? = nil
     /// "Why is this waiting?" (WaitReason), only for a row that waits.
     var waitWhy: String? = nil
+    /// A queued frontend that waits for its backend: "Show <backend> first" jumps to that row.
+    var blocker: Item? = nil
+    var onShowBlocker: (() -> Void)? = nil
     /// The error of a failed deploy from an earlier run (the journal), when the row shows a failure
     /// but this run has no message of its own (`Row.earlierError`).
     var earlierError: String? = nil
@@ -246,6 +249,7 @@ struct Row: View {
             if let showDetails { Button(L("Details", "Details"), action: showDetails) }
             if let onLinkRepo, !item.deployable, item.repo == nil { Button(L("Link repo", "Repo verknüpfen"), action: onLinkRepo) }
             if let showLog { Button(L("Build log", "Build-Log"), action: showLog) }
+            if let blocker, let onShowBlocker, item.state == .queued { Button(QueueBlock.showTitle(blocker), action: onShowBlocker) }
             if case .failed = item.state, let onRetry { Button(L("Try again", "Nochmal versuchen"), action: onRetry) }
             if let onAutofix, !autofixBusy { Button(L("Fix with Claude", "Mit Claude beheben"), action: onAutofix) }
             if item.state.isActive, let onCancel { Button(L("Cancel the deploy", "Deploy abbrechen"), action: onCancel) }
@@ -465,6 +469,11 @@ struct Row: View {
             HStack(spacing: 6) {
                 Image(systemName: "hourglass").foregroundStyle(.secondary).accessibilityHidden(true)
                 Text(queueText ?? L("queued", "in der Schlange")).font(.caption)
+                if let blocker, let onShowBlocker {
+                    Button(QueueBlock.showTitle(blocker), action: onShowBlocker).buttonStyle(.link).font(.caption)
+                        .help(L("This frontend goes out after the backend of its repo. Shows that row.",
+                                "Dieses Frontend geht nach dem Backend seines Repos raus. Zeigt diese Zeile."))
+                }
                 cancelButton
             }
         case .starting:
