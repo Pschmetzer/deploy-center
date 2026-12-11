@@ -8,7 +8,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde.
 ## Wer ist dran
 
 1. `morning` nennt, wer heute Bereitschaft hat (mit Tausch), und die offenen `claim`s mit Notiz. Beleg: `morning` liest Journal, PRs und Autofix; wer morgens liest, sucht die Bereitschaft in `oncall`. Status: PR.
-2. `handover` nennt, wer jetzt Bereitschaft hat und wer als Nächstes ab wann, und die offenen `claim`s. Beleg: `handover` ist für die nächste Person gedacht, nennt sie aber nicht. Status: offen.
+2. `handover` nennt, wer jetzt Bereitschaft hat und wer als Nächstes ab wann, und die offenen `claim`s. Beleg: `handover` ist für die nächste Person gedacht, nennt sie aber nicht. Status: PR.
 3. `deploys oncall at <YYYY-MM-DD>` – wer an einem Tag Bereitschaft hat, Tausch eingerechnet; `--json`. Beleg: `oncall list` zeigt Einträge ab einem Tag; wer einen bestimmten Tag wissen will, rechnet selbst. Status: offen.
 
 ## Sicherungen
