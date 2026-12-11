@@ -34,11 +34,30 @@
   }
   ids.forEach(function (id) { setValue(id, +q.get(id)); });
 
+  // optional helper: minutes per build x price per minute (in cents) fills the cost per build
+  var bm = $('bm'), br = $('br');
+  function num(el) { var v = parseFloat(el && el.value); return v > 0 ? v : 0; }
+  if (bm && br) {
+    var qm = parseFloat(q.get('m')), qr = parseFloat(q.get('r'));
+    if (qm > 0) bm.value = qm;
+    if (qr > 0) br.value = qr;
+  }
+  function fromMinutes() {
+    var v = Math.round(num(bm) * num(br));
+    if (v < 1) return false;
+    $('c').value = Math.min(+$('c').max, v);
+    return true;
+  }
+  function extra() {
+    return (num(bm) ? '&m=' + num(bm) : '') + (num(br) ? '&r=' + num(br) : '');
+  }
+  if (bm && br && num(bm) && num(br)) fromMinutes();
+
   var moved = false;
   function link() {
     var canon = document.querySelector('link[rel="canonical"]');
     var base = canon ? canon.href.split('?')[0] : location.origin + location.pathname;
-    return base + '?' + ids.map(function (id) { return id + '=' + $(id).value; }).join('&');
+    return base + '?' + ids.map(function (id) { return id + '=' + $(id).value; }).join('&') + extra();
   }
   function calc() {
     var p = +$('p').value, u = +$('u').value, c = +$('c').value / 100, d = +$('d').value, days = +$('w').value || 22;
@@ -52,7 +71,7 @@
     if (moved) {
       try {
         var keep = q.get('embed') === '1' ? '&embed=1' : '';
-        history.replaceState(null, '', '?' + ids.map(function (id) { return id + '=' + $(id).value; }).join('&') + keep);
+        history.replaceState(null, '', '?' + ids.map(function (id) { return id + '=' + $(id).value; }).join('&') + extra() + keep);
       } catch (e) { /* no history API access: the page still works */ }
     }
     return { now: now, after: after, save: save };
@@ -73,6 +92,11 @@
       var v = Math.min(+r.max, Math.max(+r.min, Math.round(+n.value) || +r.min));
       r.value = v; n.value = v; moved = true; sayLater();
     });
+  });
+
+  [bm, br].forEach(function (el) {
+    if (!el) return;
+    el.addEventListener('input', function () { if (fromMinutes()) { moved = true; calc(); sayLater(); } else if (moved) { moved = true; calc(); } });
   });
 
   // example scenarios: they set projects, pushes and deploys by hand, never the cost per build

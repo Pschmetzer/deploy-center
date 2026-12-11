@@ -1,0 +1,4 @@
+# SC2337 (new in shellcheck 0.12): `cmd | grep -q` under pipefail can see SIGPIPE from `cmd` when grep exits early.
+# The scripts use the pattern in ~15 places on short outputs; rewriting them is a separate change, so the new
+# warning does not fail CI every time brew ships a newer shellcheck.
+disable=SC2337

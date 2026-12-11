@@ -195,3 +195,7 @@ article h1.top-gap{margin-top:56px}
   a{text-decoration:underline}
 }
 .tag{min-height:24px;display:inline-flex;align-items:center}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:20px 0}
+.gallery figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+.gallery img{display:block;margin:0 auto 8px;max-height:320px;width:auto;max-width:100%}
+.gallery figcaption{font-size:.9em;color:var(--muted)}
