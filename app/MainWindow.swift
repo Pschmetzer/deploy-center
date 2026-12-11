@@ -1497,6 +1497,7 @@ struct ContentView: View {
             let complete = store.costs?.buildsComplete == true
             // One timer for the whole list: "3 minutes ago" in every row moves on once a minute.
             TimelineView(.everyMinute) { _ in
+            ScrollViewReader { proxy in
             // The list's selection is a keyboard highlight (↑/↓), not the ticks: space ticks, return opens.
             List(selection: $cursor) {
                 ForEach(RepoGroup.groups(visible)) { g in
@@ -1516,6 +1517,11 @@ struct ContentView: View {
             .listStyle(.inset)
             .onKeyPress(.space) { keyTick() }
             .onKeyPress(.return) { keyOpen() }
+            .onKeyPress(keys: [.downArrow, .upArrow]) { press in
+                guard press.modifiers.contains(.option), press.modifiers.isDisjoint(with: [.command, .shift, .control]) else { return .ignored }
+                return keyJumpFailed(forward: press.key == .downArrow, proxy)
+            }
+            }
             }
         }
     }
@@ -1525,6 +1531,17 @@ struct ContentView: View {
     private func keyTick() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canTick(i) else { return .ignored }
         tick(i); return .handled
+    }
+    /// ⌥↓ / ⌥↑: the highlight jumps to the next / previous failed row shown (collapsed groups skipped).
+    private func keyJumpFailed(forward: Bool, _ proxy: ScrollViewProxy) -> KeyPress.Result {
+        let shown = RepoGroup.groups(visible).flatMap { g in
+            g.showsHeader && g.repo.map { collapsedRepos.contains($0) } == true ? [] : g.items
+        }
+        guard let key = FailedJump.target(from: cursor, in: shown, forward: forward),
+              let i = shown.first(where: { Store.key($0) == key }) else { return .ignored }
+        cursor = key
+        proxy.scrollTo(i.id)
+        return .handled
     }
     private func keyOpen() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }
@@ -1798,6 +1815,14 @@ struct ContentView: View {
                             : L("\(count) selected", "\(count) ausgewählt"))
                 .foregroundStyle(.secondary)
                 .help(L("Shift-click ticks everything between the last tick and this one", "Mit ⇧-Klick wird alles zwischen dem letzten Haken und diesem angehakt"))
+            // Ticks out of sight go along with a deploy: say so, with a way back to them.
+            let hiddenTicks = HiddenTicks.count(selected: selectedAll, visible: visible)
+            if hiddenTicks > 0 {
+                Button(HiddenTicks.text(hiddenTicks) + L(" · Show", " · Zeigen")) { search = ""; onlyChanged = false }
+                    .buttonStyle(.link).font(.caption)
+                    .help(L("They are deployed too. Clears the search and \"Changed only\" so they show.",
+                            "Sie werden mit deployt. Leert die Suche und „Nur mit Änderungen“, damit sie zu sehen sind."))
+            }
             FreezeNote(reply: $store.freezeReply)
             // What these builds cost, before the button is pressed (an average build of the week each).
             let cost = Store.selectionCost(perBuild: selectedAll.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil })

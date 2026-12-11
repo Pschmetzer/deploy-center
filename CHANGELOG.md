@@ -4,6 +4,35 @@
 
 - MCP: `deploys_handover(hours?)`, a read-only tool over `deploys handover --json`: what still fails, the notes, the counts and the deploy window for the next person on duty
 
+- Claude Code sessions window: sessions that ended or vanished in the last 10 minutes are listed faintly under "Just ended", so a session that drops out is explained
+
+- Claude Code sessions window: a button copies all sessions as a short Markdown list (folder, state, what runs with secrets masked, the reason of stuck ones; no session IDs or paths)
+
+- `deploys disk`: the worktree and git-history checks moved from lib/disk.sh to lib/diskworktrees.sh, so lib/disk.sh is under its 800-line ceiling again (check-size failed after the old-worktrees change).
+- Claude Code sessions window: under each session, the last message sent to it from this Mac app ("Sent 2 min ago: …"), kept only in memory, masked and cut
+
+- Claude Code sessions window: a message that looks like a key or password gets a warning and a "Mask it" button, and Send asks once more
+
+- Claude Code sessions window: a session that has waited for a message for 10 minutes or more says so ("Waiting for you for 12 min")
+
+- Claude Code sessions window: a sort choice "Longest idle first" next to "By folder" (the stuck sessions stay on top); remembered
+
+- Claude Code sessions window: a search field (⌘F) over folder, state and running command; every word must appear
+
+- Claude Code sessions window: the title counts the sessions by state ("3 working · 1 waiting · 1 stuck")
+
+- The menu bar's failed list and count, and "Failed deploys" in Shortcuts, now include a project whose very first deploy failed (it showed as never deployed).
+
+- Main window: ⌥↓ / ⌥↑ moves the keyboard highlight to the next / previous failed row, in the order the list shows them, and wraps around; listed in ⌘/. It only moves the highlight
+- `deploys handover` adds a line when the month's forecast is near or over the budget of `deploys budget` (as `deploys forecast` says it), so the next person on duty knows before deploying; `--no-budget` leaves out the one billing read, `--json` has it as `budget`
+- Main window: when ticked rows are hidden by the search or a filter, the footer says how many ("2 ticked rows are filtered out · Show"), since a deploy takes them along
+- Claude Code sessions window: says how fresh the list is ("updated 20 s ago") and has a reload button (⌘R)
+- Claude Code sessions window: each session has "Show in Finder" for its folder and "Copy the session ID" (for `claude --resume`)
+- Claude Code sessions window: when the sessions cannot be read, the last list stays in grey with how old it is and a "Reload" button, instead of an empty window; the menu bar line hides until a read works again
+- Claude Code sessions window: an "Only stuck (n)" switch shows just the sessions that hang
+- Claude Code sessions window: the message sheet has templates ("What is the status?", "Run the tests and report", "Commit and push what is finished"); a template only fills the field
+- Claude Code sessions window: the running Bash calls of a session unfold, each with its age, number of processes and command
+- Mac app: the queue line of each row ("place 4 of 7") is worked out once per state of the queue instead of on every redraw, so long lists with a queue stay responsive
 - VS Code extension tests: the test of `activate` no longer races the removal of its temporary folder (it failed CI now and then with ENOTEMPTY)
 
 - `deploys perf brake pause 30m` pauses the load brake for a while (at most 24 hours; `deploys perf brake on` switches it back on): heavy commands start at once, from the Claude Code hook and `perf gate`. In Shortcuts: "Pause the load brake", "Switch the load brake on", and "Relieve the Mac", which lists the idle apps, dev servers and Docker stacks that would help and quits or pauses them only after you confirm.

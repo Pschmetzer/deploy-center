@@ -81,6 +81,132 @@ enum SessionControlText {
                   "Beim nächsten Schritt hört die Sitzung mit der Arbeit auf und berichtet, was sie getan hat. Nichts wird gewaltsam beendet.\nGerade: \(doing)"))
     }
 
+    /// Each running call: "5 min · 3 processes · npm test" (IDEEN-18 2).
+    static func callLines(_ s: ControlSession) -> [String] {
+        s.calls.map { c in
+            let cmd = LogTools.maskSecrets(String(c.command.replacingOccurrences(of: "\n", with: " ").prefix(100)))
+            let procs = c.procs.map { $0 > 1 ? L(" · \($0) processes", " · \($0) Prozesse") : "" } ?? ""
+            return span(c.ageS) + procs + " · " + cmd
+        }
+    }
+
+    static func callsTitle(_ n: Int) -> String {
+        L("\(n) \(n == 1 ? "call" : "calls") running", "\(n) \(n == 1 ? "Aufruf läuft" : "Aufrufe laufen")")
+    }
+
+    /// Ready texts for the message sheet (IDEEN-18 4). Plain requests: none approves or allows anything.
+    static var templates: [String] {
+        [L("What is the status? Answer in three lines.", "Wie ist der Stand? Antworte in drei Zeilen."),
+         L("Run the tests and report the result.", "Lass die Tests laufen und berichte das Ergebnis."),
+         L("Commit and push what is finished, then report.", "Committe und pushe, was fertig ist, und berichte dann."),
+         L("Stop the long-running command and say why it took so long.", "Beende den lang laufenden Befehl und sag, warum er so lange gebraucht hat.")]
+    }
+
+    /// The list as the window shows it: all live sessions, or only the stuck ones.
+    static func shown(_ live: [ControlSession], onlyStuck: Bool) -> [ControlSession] { onlyStuck ? live.filter(\.stuck) : live }
+    /// Sessions that ended or vanished in the last 10 minutes, newest first, at most five (IDEEN-19 8),
+    /// so a session that drops out of the list is explained. Without a time they are left out.
+    static func recentlyEnded(_ all: [ControlSession], now: Date) -> [ControlSession] {
+        let t = now.timeIntervalSince1970
+        return Array(all.filter { !$0.live && ($0.lastAt.map { t - $0 <= 600 && t - $0 >= -60 } ?? false) }
+            .sorted { ($0.lastAt ?? 0) > ($1.lastAt ?? 0) }.prefix(5))
+    }
+    /// "shop · ended 3 min ago" or "shop · gone 3 min ago (its process no longer runs)".
+    static func endedLine(_ s: ControlSession, now: Date) -> String {
+        let ago = span(max(0, Int(now.timeIntervalSince1970 - (s.lastAt ?? now.timeIntervalSince1970))))
+        let what = s.state == "gone" ? L("gone \(ago) ago (its process no longer runs)", "weg seit \(ago) (ihr Prozess läuft nicht mehr)")
+                                     : L("ended \(ago) ago", "beendet vor \(ago)")
+        return Demo.mask(s.folder) + " · " + what
+    }
+
+    /// All sessions as a short Markdown list for a ticket or a chat (IDEEN-19 7): folder as shown, state,
+    /// what runs (masked) and, for stuck ones, the reason. No session IDs and no full paths.
+    static func report(_ live: [ControlSession]) -> String {
+        let lines = live.map { s -> String in
+            var l = "- **\(Demo.mask(s.folder))** · " + (s.stuck ? L("stuck", "hängt") : state(s))
+            if let b = bash(s) ?? lastStep(s) { l += " · " + b }
+            if s.stuck, let r = s.reason, !r.isEmpty { l += " · " + LogTools.maskSecrets(r) }
+            return l
+        }
+        return ([L("Claude Code sessions", "Claude-Code-Sitzungen") + " (" + counts(live) + ")"] + lines).joined(separator: "\n")
+    }
+
+    /// "Sent 2 min ago: What is the status?" under the row (IDEEN-19 6): one line, masked, cut at 60 characters.
+    static func sentNote(_ text: String, at: Date, now: Date) -> String {
+        let one = LogTools.maskSecrets(text.replacingOccurrences(of: "\n", with: " "))
+        let cut = one.count > 60 ? String(one.prefix(60)) + "…" : one
+        let s = max(0, Int(now.timeIntervalSince(at)))
+        let when = s < 5 ? L("Sent just now", "Gerade gesendet") : L("Sent \(span(s)) ago", "Gesendet vor \(span(s))")
+        return when + ": " + cut
+    }
+
+    /// True when a message looks like it holds a key or password (IDEEN-19 5): the masking would change it.
+    /// A message is stored as plain text in the session's queue and read into its transcript.
+    static func looksSecret(_ text: String) -> Bool { LogTools.maskSecrets(text) != text }
+    static var secretWarning: String {
+        L("This looks like a key or password. Messages are stored as plain text and land in the session's transcript.",
+          "Das sieht nach einem Schlüssel oder Passwort aus. Nachrichten werden als Text gespeichert und landen im Verlauf der Sitzung.")
+    }
+
+    /// "Waiting for you for 12 min" (IDEEN-19 4): a waiting session idle for 10 minutes or more. Only a hint;
+    /// nothing is answered for the person. Nil for stuck sessions (their reason says more).
+    static func waitingHint(_ s: ControlSession) -> String? {
+        guard s.state == "waiting", !s.stuck, let idle = s.idleS, idle >= 600 else { return nil }
+        return L("Waiting for you for \(span(idle))", "Wartet seit \(span(idle)) auf dich")
+    }
+
+    /// "Longest idle first" (IDEEN-19 3): the stuck ones stay on top, then by `idleS` (none last), then by folder.
+    static func byIdle(_ live: [ControlSession]) -> [ControlSession] {
+        live.sorted {
+            let a = ($0.stuck ? 0 : 1, -($0.idleS ?? -1)), b = ($1.stuck ? 0 : 1, -($1.idleS ?? -1))
+            return a != b ? a < b : ($0.folder.lowercased(), $0.session) < ($1.folder.lowercased(), $1.session)
+        }
+    }
+
+    /// The search over the sessions (IDEEN-19 2): every word must appear in the folder as shown, the state,
+    /// the last tool or the running command (masked); case is ignored. An empty search keeps all.
+    static func matches(_ s: ControlSession, _ query: String) -> Bool {
+        let words = query.lowercased().split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return true }
+        let hay = [Demo.mask(s.folder), s.state, state(s), s.lastTool ?? "", s.reason ?? "",
+                   s.bash.map { LogTools.maskSecrets($0.command) } ?? ""]
+            + s.calls.map { LogTools.maskSecrets($0.command) }
+        let text = hay.joined(separator: "\n").lowercased()
+        return words.allSatisfy { text.contains($0) }
+    }
+    static func onlyStuckTitle(_ n: Int) -> String { L("Only stuck (\(n))", "Nur hängende (\(n))") }
+
+    /// "Could not read the sessions: … · as of 3 min ago (10:02)"
+    static func failedNote(_ error: String, loadedAt: Date?, now: Date) -> String {
+        let head = L("Could not read the sessions: ", "Sitzungen nicht lesbar: ") + error
+        guard let at = loadedAt else { return head }
+        return head + " · " + StaleList.asOf(at, now: now)
+    }
+
+    /// The session's folder for the Finder: an absolute path that exists, nil otherwise (IDEEN-18 7).
+    static func folderURL(_ s: ControlSession, exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> URL? {
+        guard s.cwd.hasPrefix("/"), exists(s.cwd) else { return nil }
+        return URL(fileURLWithPath: s.cwd, isDirectory: true)
+    }
+
+    /// "updated 20 s ago" (IDEEN-18 8).
+    static func updatedText(_ at: Date, now: Date) -> String {
+        let s = max(0, Int(now.timeIntervalSince(at)))
+        return s < 5 ? L("updated just now", "gerade aktualisiert") : L("updated \(span(s)) ago", "aktualisiert vor \(span(s))")
+    }
+
+    /// "3 working · 1 waiting · 1 stuck" for the title (IDEEN-19 1); a stuck session counts only as stuck.
+    static func counts(_ live: [ControlSession]) -> String {
+        let stuck = live.filter(\.stuck).count
+        let working = live.filter { !$0.stuck && $0.state == "working" }.count
+        let waiting = live.filter { !$0.stuck && $0.state == "waiting" }.count
+        var parts: [String] = []
+        if working > 0 { parts.append((working == 1 ? L("\(working) working", "\(working) arbeitet") : L("\(working) working", "\(working) arbeiten"))) }
+        if waiting > 0 { parts.append((waiting == 1 ? L("\(waiting) waiting", "\(waiting) wartet") : L("\(waiting) waiting", "\(waiting) warten"))) }
+        if stuck > 0 { parts.append((stuck == 1 ? L("\(stuck) stuck", "\(stuck) hängt") : L("\(stuck) stuck", "\(stuck) hängen"))) }
+        return parts.joined(separator: " · ")
+    }
+
     static func summary(_ all: [ControlSession]) -> String {
         let l = live(all), stuck = l.filter(\.stuck).count
         if stuck > 0 { return L("Claude Code: \(l.count) live, \(stuck) stuck", "Claude Code: \(l.count) aktiv, \(stuck) hängen") }
@@ -110,10 +236,16 @@ final class SessionControlStore: ObservableObject {
     /// False until the first answer; an error leaves the list empty and says so.
     @Published private(set) var loaded = false
     @Published private(set) var failed: String?
+    /// When the list on screen was read.
+    @Published private(set) var loadedAt: Date?
     @Published private(set) var message: String?
+    /// The last message sent to each session in this run of the app (IDEEN-19 6); only in memory.
+    @Published private(set) var lastSent: [String: (text: String, at: Date)] = [:]
     private var task: Task<Void, Never>?
 
-    var live: [ControlSession] { SessionControlText.live(sessions) }
+    /// Live sessions from the last answer that worked; none while reading fails (the window shows them grey).
+    var live: [ControlSession] { failed == nil ? SessionControlText.live(sessions) : [] }
+    var lastLive: [ControlSession] { SessionControlText.live(sessions) }
     var stuckCount: Int { live.filter(\.stuck).count }
 
     /// One `deploys control list --json` every 20 seconds while the Claude Code line is switched on.
@@ -132,10 +264,10 @@ final class SessionControlStore: ObservableObject {
         do {
             let s = try await Tool.json(["control", "list", "--json"], as: [ControlSession].self, timeout: 30)
             if s != sessions { sessions = s }
-            failed = nil; loaded = true
+            failed = nil; loaded = true; loadedAt = Date()
             tell(s)
         } catch {
-            if !sessions.isEmpty { sessions = [] }
+            // The last list stays, grey, with its age (IDEEN-18 6); it is no longer counted or announced.
             failed = LogTools.maskSecrets(error.localizedDescription); loaded = true
         }
     }
@@ -155,8 +287,9 @@ final class SessionControlStore: ObservableObject {
     }
 
     func send(_ s: ControlSession, text: String) async {
-        await act(["control", "send", s.session, text], done: L("Message sent to \(Demo.mask(s.folder)); it arrives at the next step.",
+        let ok = await act(["control", "send", s.session, text], done: L("Message sent to \(Demo.mask(s.folder)); it arrives at the next step.",
                                                                "Nachricht an \(Demo.mask(s.folder)) gesendet; sie kommt beim nächsten Schritt an."))
+        if ok { lastSent[s.session] = (text, Date()) }
     }
 
     /// Asks first: the session stops what it is doing at its next step (IDEEN-18 3).
@@ -186,10 +319,13 @@ final class SessionControlStore: ObservableObject {
         await act(["control", "abort", s.session, "--yes"], done: L("Calls of \(Demo.mask(s.folder)) ended.", "Aufrufe von \(Demo.mask(s.folder)) beendet."))
     }
 
-    private func act(_ args: [String], done: String) async {
-        do { _ = try await Tool.run(args, timeout: 30); message = done }
+    @discardableResult
+    private func act(_ args: [String], done: String) async -> Bool {
+        var ok = false
+        do { _ = try await Tool.run(args, timeout: 30); message = done; ok = true }
         catch { message = LogTools.maskSecrets(error.localizedDescription) }
         await refresh()
+        return ok
     }
 }
 
@@ -197,19 +333,93 @@ struct SessionControlView: View {
     @ObservedObject var store = SessionControlStore.shared
     @State private var composing: ControlSession?
     @State private var text = ""
+    /// Only the sessions that hang (IDEEN-18 5); remembered.
+    @AppStorage("sessionControlOnlyStuck") private var onlyStuck = false
+    /// "folder" (the usual order) or "idle": longest idle first (IDEEN-19 3); remembered.
+    @AppStorage("sessionControlSort") private var sortOrder = "folder"
+    /// The search over folder, state and command (IDEEN-19 2); ⌘F puts the cursor in it.
+    @State private var search = ""
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(L("Claude Code sessions", "Claude-Code-Sitzungen")).font(.title2.bold())
+            HStack {
+                Text(L("Claude Code sessions", "Claude-Code-Sitzungen")).font(.title2.bold())
+                if !store.live.isEmpty { Text(SessionControlText.counts(store.live)).foregroundStyle(.secondary) }
+                Spacer()
+                if let at = store.loadedAt {
+                    TimelineView(.periodic(from: .now, by: 5)) { ctx in
+                        Text(SessionControlText.updatedText(at, now: ctx.date)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if !store.live.isEmpty {
+                    Button { Pasteboard.copy(SessionControlText.report(store.live)) } label: { Image(systemName: "doc.on.clipboard") }
+                        .buttonStyle(.borderless)
+                        .help(L("Copy all sessions as a short Markdown list (commands masked, no session IDs)",
+                                "Alle Sitzungen als kurze Markdown-Liste kopieren (Befehle maskiert, ohne Sitzungs-IDs)"))
+                        .accessibilityLabel(L("Copy report", "Bericht kopieren"))
+                }
+                Button { Task { await store.refresh() } } label: { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(.borderless).keyboardShortcut("r")
+                    .help(L("Read the sessions now (⌘R); otherwise every 20 seconds", "Sitzungen jetzt lesen (⌘R); sonst alle 20 Sekunden"))
+                    .accessibilityLabel(L("Reload", "Neu laden"))
+                if store.live.count > 1 {
+                    Picker(L("Sort", "Sortieren"), selection: $sortOrder) {
+                        Text(L("By folder", "Nach Ordner")).tag("folder")
+                        Text(L("Longest idle first", "Am längsten still zuerst")).tag("idle")
+                    }
+                    .labelsHidden().fixedSize().controlSize(.small)
+                    .help(L("The order of the sessions; the stuck ones stay on top", "Reihenfolge der Sitzungen; hängende bleiben oben"))
+                }
+                if !store.live.isEmpty {
+                    Toggle(SessionControlText.onlyStuckTitle(store.stuckCount), isOn: $onlyStuck)
+                        .toggleStyle(.button).controlSize(.small)
+                        .help(L("Show only the sessions that hang", "Nur die Sitzungen zeigen, die hängen"))
+                }
+            }
+            if store.live.count > 1 || !search.isEmpty {
+                TextField(L("Search folder, state or command", "Ordner, Zustand oder Befehl suchen"), text: $search)
+                    .textFieldStyle(.roundedBorder).focused($searchFocused)
+                    .background(Button("") { searchFocused = true }.keyboardShortcut("f").hidden())
+                    .help(L("⌘F; every word must appear", "⌘F; jedes Wort muss vorkommen"))
+            }
             if let e = store.failed {
-                Text(e).foregroundStyle(.secondary)
+                HStack(alignment: .top) {
+                    Text(SessionControlText.failedNote(e, loadedAt: store.loadedAt, now: Date())).foregroundStyle(.secondary)
+                    Spacer()
+                    Button(L("Reload", "Neu laden")) { Task { await store.refresh() } }
+                }
+                if !store.lastLive.isEmpty {
+                    ScrollView { VStack(spacing: 8) { ForEach(store.lastLive) { row($0) } }.disabled(true) }
+                        .saturation(0)
+                        .help(L("The last list that could be read; the actions wait for a fresh one", "Die letzte Liste, die lesbar war; die Aktionen warten auf eine frische"))
+                }
             } else if store.loaded && store.live.isEmpty {
                 Text(L("No session reports in. Turn on the option session_control in the Claude Code plugin deploy-center; then every session shows up here.",
                        "Keine Sitzung meldet sich. Schalte im Claude-Code-Plugin deploy-center die Option session_control ein; dann erscheint hier jede Sitzung."))
                     .foregroundStyle(.secondary)
             } else {
                 ScrollView {
-                    VStack(spacing: 8) { ForEach(store.live) { row($0) } }
+                    VStack(spacing: 8) {
+                        let shown = SessionControlText.shown(sortOrder == "idle" ? SessionControlText.byIdle(store.live) : store.live, onlyStuck: onlyStuck).filter { SessionControlText.matches($0, search) }
+                        ForEach(shown) { row($0) }
+                        if shown.isEmpty && !search.isEmpty {
+                            Text(L("No session matches the search.", "Keine Sitzung passt zur Suche.")).foregroundStyle(.secondary)
+                        }
+                        if onlyStuck && store.stuckCount == 0 {
+                            Text(L("No session hangs.", "Keine Sitzung hängt.")).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            if store.failed == nil {
+                let ended = SessionControlText.recentlyEnded(store.sessions, now: Date())
+                if !ended.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L("Just ended", "Gerade beendet")).font(.caption.weight(.semibold))
+                        ForEach(ended) { Text(SessionControlText.endedLine($0, now: Date())).font(.caption) }
+                    }
+                    .foregroundStyle(.secondary).opacity(0.7)
                 }
             }
             if let m = store.message { Text(m).font(.caption).foregroundStyle(.secondary) }
@@ -223,17 +433,39 @@ struct SessionControlView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("Message to \(Demo.mask(s.folder))", "Nachricht an \(Demo.mask(s.folder))")).font(.headline)
                 TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
+                Menu(L("Templates", "Vorlagen")) {
+                    ForEach(SessionControlText.templates, id: \.self) { t in Button(t) { text = t } }
+                }
+                .fixedSize()
+                .help(L("Puts a ready text into the field; it is sent only with Send", "Setzt einen fertigen Text ins Feld; gesendet wird erst mit Senden"))
+                if SessionControlText.looksSecret(text) {
+                    HStack(alignment: .top) {
+                        Label(SessionControlText.secretWarning, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                        Button(L("Mask it", "Maskieren")) { text = LogTools.maskSecrets(text) }.controlSize(.small)
+                    }
+                }
                 HStack {
                     Spacer()
                     Button(L("Cancel", "Abbrechen")) { composing = nil }.keyboardShortcut(.cancelAction)
                     Button(L("Send", "Senden")) {
                         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if SessionControlText.looksSecret(t) && !confirmSecret() { return }
                         composing = nil
                         if !t.isEmpty { Task { await store.send(s, text: t) } }
                     }.keyboardShortcut(.defaultAction).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }.padding(16).frame(width: 420)
         }
+    }
+
+    /// Asks once more before a message that looks like a key is sent (IDEEN-19 5).
+    private func confirmSecret() -> Bool {
+        let a = NSAlert()
+        a.messageText = L("Send a message that looks like a key?", "Nachricht senden, die nach einem Schlüssel aussieht?")
+        a.informativeText = SessionControlText.secretWarning
+        a.addButton(withTitle: L("Edit", "Bearbeiten"))
+        a.addButton(withTitle: L("Send anyway", "Trotzdem senden"))
+        return a.runModal() == .alertSecondButtonReturn
     }
 
     private func row(_ s: ControlSession) -> some View {
@@ -246,11 +478,40 @@ struct SessionControlView: View {
             }
             if let b = SessionControlText.bash(s) { Text(b).font(.system(.caption, design: .monospaced)).lineLimit(2) }
             else if let l = SessionControlText.lastStep(s) { Text(l).font(.caption).foregroundStyle(.secondary) }
+            if !s.calls.isEmpty {
+                DisclosureGroup(SessionControlText.callsTitle(s.calls.count)) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(Array(SessionControlText.callLines(s).enumerated()), id: \.offset) { _, line in
+                            Text(line).font(.system(.caption, design: .monospaced)).lineLimit(2).textSelection(.enabled)
+                        }
+                    }
+                }
+                .font(.caption)
+            }
             if s.stuck, let r = s.reason { Text(r).font(.caption).foregroundStyle(.orange) }
+            if let sent = store.lastSent[s.session] {
+                TimelineView(.periodic(from: .now, by: 30)) { ctx in
+                    Text(SessionControlText.sentNote(sent.text, at: sent.at, now: ctx.date))
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            if let w = SessionControlText.waitingHint(s) {
+                Label(w, systemImage: "hourglass").font(.caption).foregroundStyle(.blue)
+                    .help(L("The session finished its step and waits for a message from you", "Die Sitzung hat ihren Schritt beendet und wartet auf eine Nachricht von dir"))
+            }
             HStack {
                 Button(L("Message …", "Nachricht …")) { text = ""; composing = s }
                 Button(L("Ask to stop …", "Stoppen lassen …")) { Task { await store.stop(s) } }
                 if !s.calls.isEmpty { Button(L("Abort test …", "Test abbrechen …")) { Task { await store.abort(s) } } }
+                Spacer()
+                if let u = SessionControlText.folderURL(s) {
+                    Button { NSWorkspace.shared.activateFileViewerSelecting([u]) } label: { Image(systemName: "folder") }
+                        .help(L("Show the session's folder in the Finder", "Den Ordner der Sitzung im Finder zeigen"))
+                        .accessibilityLabel(L("Show in Finder", "Im Finder zeigen"))
+                }
+                Button { Pasteboard.copy(s.session) } label: { Image(systemName: "number") }
+                    .help(L("Copy the session ID (for claude --resume)", "Sitzungs-ID kopieren (für claude --resume)"))
+                    .accessibilityLabel(L("Copy the session ID", "Sitzungs-ID kopieren"))
             }.controlSize(.small)
         }
         .padding(8).frame(maxWidth: .infinity, alignment: .leading)
