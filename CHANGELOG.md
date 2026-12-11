@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: "Just ended" names the last step before a session ended.
 - Claude Code sessions window: the totals under the list also add up the steps of all sessions.
 - Claude Code sessions window: "Just ended" can copy the commands to resume all of them at once.
 - Claude Code sessions window: sort "Most steps first".
