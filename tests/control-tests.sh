@@ -275,10 +275,13 @@ expect "history: only for the user" "$(stat -c %a "$DEPLOYS_CONFIG/control/histo
 expect "history: text, one line" "$("$D" control history | grep -c 'abcd1234  shop ')" "1"
 expect "history: --folder of another folder" "$("$D" control history --folder other | grep -c '^No ended session in other')" "1"
 expect "history: --last 0 is refused" "$("$D" control history --last 0 >/dev/null 2>&1; echo $?)" "2"
+expect "history --summary: per folder" "$("$D" control history --summary --json | jq -c 'map([.folder, .sessions, (.tools > 0)])')" '[["shop",1,true]]'
+expect "history --summary: text" "$("$D" control history --summary --folder shop | tail -n 1 | cut -c1-29)" "  shop            1 session, "
 for i in $(seq 1 505); do echo '{"session":"old'"$i"'","cwd":"/w/old","tools":1}'; done >> "$DEPLOYS_CONFIG/control/history.jsonl"
 printf '{"session":"gone1234","cwd":"/w/old","pid":1,"startedAt":1,"lastAt":2,"state":"working"}' > "$DEPLOYS_CONFIG/control/sessions/gone1234.json"
 "$D" control clean --days 0 >/dev/null
 expect "history: kept to the last 500 lines" "$(wc -l < "$DEPLOYS_CONFIG/control/history.jsonl" | tr -d ' ')" "500"
+expect "history --summary: the most time first" "$("$D" control history --summary --last 500 --json | jq -c 'map(.folder)')" '["old"]'
 expect "history: a session that went without SessionEnd" "$("$D" control history --last 1 --json | jq -r '.[0].how')" "gone"
 
 echo; [ "$fails" = 0 ] && echo "All control tests passed." || { echo "$fails failed."; exit 1; }
