@@ -16,6 +16,11 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 g() { git -C "$1" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c tag.gpgsign=false "${@:2}"; }
 
+# One appcast item as release.sh writes it (a made-up signature in the right shape).
+SIG="$(printf 'a%.0s' $(seq 86))=="
+appcast_item() {
+  echo "<item><title>Version $1</title><sparkle:version>$1</sparkle:version><sparkle:shortVersionString>$1</sparkle:shortVersionString><sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion><enclosure url=\"https://example.com/releases/download/v$1/DeployCenter-$1-universal.zip\" length=\"1000\" type=\"application/octet-stream\" sparkle:edSignature=\"$SIG\" /></item>"
+}
 # A repo with VERSION, a home page and an appcast. $1 VERSION, $2 site version, $3.. appcast items.
 release_repo() {
   local d v="$1" site="$2"; shift 2
@@ -26,7 +31,7 @@ release_repo() {
   {
     echo '<?xml version="1.0" encoding="utf-8"?>'
     echo '<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><title>t</title>'
-    for i in "$@"; do echo "<item><title>Version $i</title><sparkle:version>$i</sparkle:version><sparkle:shortVersionString>$i</sparkle:shortVersionString></item>"; done
+    for i in "$@"; do appcast_item "$i"; done
     echo '</channel></rss>'
   } > "$d/site/appcast.xml"
   g "$d" init -q && g "$d" add -A && g "$d" commit -qm init
@@ -64,6 +69,37 @@ contains "gate: says it is missing" "$out" 'no "Version x.y.z ·" line'
 
 d="$(release_repo 1.2.0 1.2.0 1.1.0)"; echo '<rss><channel>' > "$d/site/appcast.xml"
 out="$(gate "$d")"; expect "gate: a broken appcast fails" "$?" 1
+
+# Each appcast item must be one Sparkle can install.
+item_case() {  # item_case <name> <sed expression on the appcast> <expected text>
+  local d out; d="$(release_repo 1.2.0 1.2.0 1.2.0 1.1.0)"
+  sed -i.bak "$2" "$d/site/appcast.xml" && rm -f "$d/site/appcast.xml.bak"
+  out="$(gate "$d")"; expect "gate: $1 fails" "$?" 1
+  contains "gate: $1 is named" "$out" "$3"
+}
+item_case "an item without a signature" 's/ sparkle:edSignature="[^"]*"//' "1.2.0: no valid sparkle:edSignature"
+item_case "a cut-off signature" 's/sparkle:edSignature="aaaa/sparkle:edSignature="/' "no valid sparkle:edSignature"
+item_case "an http enclosure" 's#https://example.com/releases/download/v1.1.0#http://example.com/releases/download/v1.1.0#' "1.1.0: enclosure URL is not https"
+item_case "an enclosure of another release" 's#v1.1.0/DeployCenter-1.1.0#v1.2.0/DeployCenter-1.2.0#' "1.1.0: enclosure URL names another release"
+item_case "a length of 0" 's/length="1000"/length="0"/' "enclosure length is not a number above 0"
+item_case "versions that differ" 's#<sparkle:version>1.1.0</sparkle:version>#<sparkle:version>1.0.9</sparkle:version>#' "sparkle:version 1.0.9 and shortVersionString 1.1.0 differ"
+item_case "an item without a minimum macOS" 's#<sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>##' "no sparkle:minimumSystemVersion"
+d="$(release_repo 1.2.0 1.2.0 1.2.0 1.2.0)"
+out="$(gate "$d")"; expect "gate: a version listed twice fails" "$?" 1
+contains "gate: names the twice-listed version" "$out" "1.2.0 is listed twice"
+
+# build.sh: the Sparkle keys of Info.plist
+d="$(release_repo 1.2.0 1.2.0 1.2.0)"; cp "$repo/build.sh" "$d/"
+out="$(gate "$d")"; expect "gate: the repo's build.sh passes" "$?" 0
+grep -v SUVerifyUpdateBeforeExtraction "$repo/build.sh" > "$d/build.sh"
+out="$(gate "$d")"; expect "gate: build.sh without SUVerifyUpdateBeforeExtraction fails" "$?" 1
+contains "gate: names SUVerifyUpdateBeforeExtraction" "$out" "SUVerifyUpdateBeforeExtraction"
+sed 's#SPARKLE_FEED_URL:-https://#SPARKLE_FEED_URL:-http://#' "$repo/build.sh" > "$d/build.sh"
+out="$(gate "$d")"; expect "gate: an http feed fails" "$?" 1
+contains "gate: names the feed" "$out" "FEED_URL is not an https URL"
+sed 's#^PUBLIC_ED_KEY="${SPARKLE_PUBLIC_KEY:-[^}]*}"#PUBLIC_ED_KEY="${SPARKLE_PUBLIC_KEY:-}"#' "$repo/build.sh" > "$d/build.sh"
+out="$(gate "$d")"; expect "gate: an empty public key fails" "$?" 1
+contains "gate: names the key" "$out" "PUBLIC_ED_KEY is not a 32-byte"
 
 # --- bump.sh: VERSION, CHANGELOG.md and the home page move together ------------------------
 bump_repo() {
