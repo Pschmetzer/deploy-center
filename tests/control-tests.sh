@@ -33,6 +33,8 @@ printf '%s' '{"session_id":"$sid","hook_event_name":"PreToolUse","tool_name":"Ba
 /bin/bash -c 'true shell-snapshots/x.sh
 cd integrations/mcp && sleep 600; true' &
 wait
+# the stand-in stays alive after its call is ended, as Claude Code does (same pid, so the session is not "gone")
+exec sleep 599
 EOF
 # A process whose executable is named claude (a link to bash), as the hook looks for the executable, not its args.
 ln -s /bin/bash "$tmp/bin/claude"
