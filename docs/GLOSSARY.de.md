@@ -133,3 +133,15 @@ Der `deploys`-Server, mit dem ein KI-Agent in Claude Code, Cursor oder Codex lie
 
 ## Simulate und Ledger
 `deploys simulate` schätzt, was Auto-Deploy einen Monat gekostet hätte, bevor du es abschaltest; `deploys ledger` schätzt, was das Abschalten gespart hat. Beides ist als Schätzung gekennzeichnet. Siehe [SAVINGS.md](SAVINGS.md) (englisch).
+
+## CI-Schranke (`--when-green`)
+Eine Prüfung vor dem Deploy: Nur der Commit, dessen CI-Checks bestanden haben, geht live. Auf ausstehende Checks wird gewartet, rote werden übersprungen, und gar keine Checks gelten als Freigabe. Siehe [SAFE-DEPLOY.md](SAFE-DEPLOY.md).
+
+## Risiko-Ampel
+Ein grüner, gelber oder roter Punkt für das, was zum Deploy wartet: Migrationen, Lockfiles, Konfiguration und Größe des Diffs. `deploys risk <project>` gibt ihn aus.
+
+## Deploy-Journal
+Die lokale Aufzeichnung jedes Deploys, Fehlschlags, Rollbacks, erzwungenen Starts und jeder Notiz auf deinem Mac, als Hash-Kette geführt. `deploys digest`, `timeline`, `weeks` und `journal report` lesen sie. Siehe [JOURNAL.de.md](JOURNAL.de.md).
+
+## Schätzung (≈)
+Jede Kosten- und Ersparnis-Zahl in Deploy Center ist eine Schätzung und trägt ein „≈“. Die JSON-Ausgabe nennt, wie sie entstand (`method`). Siehe [ERSPARNIS.md](ERSPARNIS.md).

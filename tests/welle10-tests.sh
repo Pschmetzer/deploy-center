@@ -178,7 +178,7 @@ hook_run post-deploy fake web abc 2>"$tmp/err"
 expect "hooks.d: a hook its group can write to is not run" "$(grep -c 'writable by its group' "$tmp/err"):$(wc -c < "$tmp/hook.log" | tr -d ' ')" "1:0"
 chmod 755 "$hd/post-deploy-1"; hook_run post-deploy fake web abc 2>/dev/null
 expect "hooks.d: a 755 hook of mine runs" "$(cat "$tmp/hook.log")" "ran"
-rm -f "$hd"/*
+rm -f "${hd:?}"/*
 printf '#!/bin/bash\nsleep 5\n' > "$hd/pre-deploy-1"; chmod 755 "$hd/pre-deploy-1"
 start=$SECONDS; DEPLOYS_HOOK_TIMEOUT=1 hook_run pre-deploy fake web abc 2>"$tmp/err"; rc=$?
 expect "hooks.d: a slow pre-deploy hook is stopped and refuses the start" "$rc:$(grep -c 'ran longer than 1s' "$tmp/err")" "1:1"

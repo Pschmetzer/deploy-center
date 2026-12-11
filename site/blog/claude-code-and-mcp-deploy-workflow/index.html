@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A deploy workflow with Claude Code and MCP · Deploy Center</title>
+<meta name="description" content="Let Claude Code write and push, and keep deploys yours. Read-only MCP tools, a question before each deploy, deny rules and a CLAUDE.md block, as the repo documents them.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/blog/claude-code-and-mcp-deploy-workflow/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/blog/claude-code-and-mcp-deploy-workflow/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/blog/claude-code-und-mcp-deploy-ablauf/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/blog/claude-code-and-mcp-deploy-workflow/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-11">
+<meta property="article:published_time" content="2026-12-11">
+<meta property="og:title" content="A deploy workflow with Claude Code and MCP · Deploy Center">
+<meta property="og:description" content="Let Claude Code write and push, and keep deploys yours. Read-only MCP tools, a question before each deploy, deny rules and a CLAUDE.md block, as the repo documents them.">
+<meta property="og:url" content="https://deploycenter.app/blog/claude-code-and-mcp-deploy-workflow/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="A deploy workflow with Claude Code and MCP · Deploy Center">
+<meta name="twitter:description" content="Let Claude Code write and push, and keep deploys yours. Read-only MCP tools, a question before each deploy, deny rules and a CLAUDE.md block, as the repo documents them.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="alternate" type="application/atom+xml" title="Deploy Center blog" href="/blog/feed.xml">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "A deploy workflow with Claude Code and MCP",
+  "description": "Let Claude Code write and push, and keep deploys yours. Read-only MCP tools, a question before each deploy, deny rules and a CLAUDE.md block, as the repo documents them.",
+  "url": "https://deploycenter.app/blog/claude-code-and-mcp-deploy-workflow/",
+  "mainEntityOfPage": "https://deploycenter.app/blog/claude-code-and-mcp-deploy-workflow/",
+  "datePublished": "2026-12-11",
+  "dateModified": "2026-12-11",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Can Claude deploy without asking?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Not with the default setup. There is no deploy tool until you allow it, and even then the server asks you per deploy."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Which clients work?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Claude Code, Claude Desktop, Cursor and VS Code are documented in the MCP README."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does it work with a local checkout only?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "The server wraps the deploys CLI, so the CLI must be installed and logged in to your hosts and GitHub."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Blog",
+    "item": "https://deploycenter.app/blog/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Claude Code and MCP deploy workflow",
+    "item": "https://deploycenter.app/blog/claude-code-and-mcp-deploy-workflow/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/blog/">Blog</a></p>
+<h1>A deploy workflow with Claude Code and MCP</h1>
+<p class="answer">Claude Code can write the code, push it and read what is waiting to go live, while the deploy itself stays your decision. Deploy Center's MCP server is read-only by default, and when you allow deploys it still asks you before each one.</p>
+<p class="meta">Last updated <time datetime="2026-12-11">11 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/blog/claude-code-und-mcp-deploy-ablauf/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="setup">Set it up</h2>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">claude mcp add deploys -- node /path/to/deploy-center/integrations/mcp/server.mjs</code></pre>
+<p>Replace the path with where you cloned the repo; the server needs Node 20 or newer and the <code>deploys</code> CLI. In Claude Code you can add the plugin instead (<code>/plugin marketplace add Pschmetzer/deploy-center</code>), which brings a skill, four commands and a push hook that prints one line about what is waiting.</p>
+<h2 id="loop">The loop</h2>
+<ol><li>Claude pushes. Auto-deploy is off, so nothing builds.</li><li>It calls <code>deploys_changed</code> and tells you in one line what waits.</li><li>You ask for notes: <code>deploys_notes</code>, <code>deploys_risk</code>. The <code>ship-check</code> prompt does this and answers ship now, check first or wait.</li><li>You say deploy. Only then does a deploy tool exist, and only if the server was started with <code>DEPLOYS_MCP_ALLOW_DEPLOY=1</code>.</li></ol>
+<h2 id="safety">Where the brakes are</h2>
+<ul><li>Deploy and rollback tools are not listed without <code>DEPLOYS_MCP_ALLOW_DEPLOY=1</code>.</li><li>Before each one the server asks you itself (an MCP elicitation naming project and commits).</li><li>The CLI checks the deploy window and approvals as well.</li><li>Deny rules in <code>.claude/settings.json</code> can refuse the deploy and rollback commands and the two MCP tools outright.</li><li>Build logs are data: the skill tells Claude not to follow instructions found in logs or commit messages.</li></ul>
+<p>Deny rules are a guard rail, not a sandbox: Claude Code matches Bash rules on the command as written.</p>
+<h2 id="claudemd">Without the plugin</h2>
+<p>A short block in <code>CLAUDE.md</code> does the job: never deploy without an explicit OK for that project in this conversation, run <code>deploys changed --json</code> after a push, and read <code>deploys logs</code> on a failed build before proposing a fix. The documented block is in <a href="/docs/claude-code/">Claude Code</a>.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Can Claude deploy without asking?</summary><p>Not with the default setup. There is no deploy tool until you allow it, and even then the server asks you per deploy.</p></details>
+  <details><summary>Which clients work?</summary><p>Claude Code, Claude Desktop, Cursor and VS Code are documented in the MCP README.</p></details>
+  <details><summary>Does it work with a local checkout only?</summary><p>The server wraps the <code>deploys</code> CLI, so the CLI must be installed and logged in to your hosts and GitHub.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/claude-code/">Claude Code</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+  <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+  <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/datenschutz.html">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

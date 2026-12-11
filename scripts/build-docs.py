@@ -139,6 +139,8 @@ PAGES = [
      "How Deploy Center counts changed projects, commits waiting, PRs waiting and open pull requests."),
     ("glossary", "Glossary", "Reference", "docs/GLOSSARY.md",
      "Auto-deploy, Git connection, Ignored Build Step, Blueprint, deploy hook and the other words used in Deploy Center."),
+    ("changelog", "Changelog", "Reference", "CHANGELOG.md",
+     "What changed in each Deploy Center release, from the first release to the next one: the Mac app, the deploys CLI, the integrations and the website."),
     ("faq", "FAQ", "Reference", "docs/FAQ.md",
      "Short answers: cost, privacy, where the Render key is stored, GitLab, Linux, monorepos, builds that still run."),
     ("troubleshooting", "Troubleshooting", "Reference", "docs/TROUBLESHOOTING.md",

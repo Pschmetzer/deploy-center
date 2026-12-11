@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redeploy and roll back a Railway service from the terminal · Deploy Center</title>
+<meta name="description" content="Save a Railway account token, redeploy a service with deploys railway deploy --yes, cancel, roll back and read the build log. With refused flags and error patterns.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/railway-redeploy-and-roll-back-from-the-terminal/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/railway-redeploy-and-roll-back-from-the-terminal/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/railway-im-terminal-neu-deployen-und-zurueckrollen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/railway-redeploy-and-roll-back-from-the-terminal/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-11">
+<meta property="article:published_time" content="2026-12-11">
+<meta property="og:title" content="Redeploy and roll back a Railway service from the terminal · Deploy Center">
+<meta property="og:description" content="Save a Railway account token, redeploy a service with deploys railway deploy --yes, cancel, roll back and read the build log. With refused flags and error patterns.">
+<meta property="og:url" content="https://deploycenter.app/guides/railway-redeploy-and-roll-back-from-the-terminal/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Redeploy and roll back a Railway service from the terminal · Deploy Center">
+<meta name="twitter:description" content="Save a Railway account token, redeploy a service with deploys railway deploy --yes, cancel, roll back and read the build log. With refused flags and error patterns.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Redeploy and roll back a Railway service from the terminal",
+  "description": "Save a Railway account token, redeploy a service with deploys railway deploy --yes, cancel, roll back and read the build log. With refused flags and error patterns.",
+  "url": "https://deploycenter.app/guides/railway-redeploy-and-roll-back-from-the-terminal/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/railway-redeploy-and-roll-back-from-the-terminal/",
+  "datePublished": "2026-12-11",
+  "dateModified": "2026-12-11",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Can Deploy Center turn off Railway's push deploys?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. deploys railway autodeploy-off is refused without a call. Disconnect the branch in the service settings in Railway."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does redeploy take a new commit?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It is Railway's redeploy of the newest deployment: the same source, built again."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Has this been tested on a real Railway account?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Not checked against a live account. The GraphQL field names follow Railway's public schema and are tested with fixtures."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Redeploy and roll back a Railway service",
+    "item": "https://deploycenter.app/guides/railway-redeploy-and-roll-back-from-the-terminal/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Redeploy and roll back a Railway service from the terminal",
+  "description": "Save a Railway account token, redeploy a service with deploys railway deploy --yes, cancel, roll back and read the build log. With refused flags and error patterns.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Create a token",
+    "url": "https://deploycenter.app/guides/railway-redeploy-and-roll-back-from-the-terminal/#token"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Turn the provider on and save the token",
+    "url": "https://deploycenter.app/guides/railway-redeploy-and-roll-back-from-the-terminal/#turn-on"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Stop push deploys in Railway",
+    "url": "https://deploycenter.app/guides/railway-redeploy-and-roll-back-from-the-terminal/#push"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Redeploy a service",
+    "url": "https://deploycenter.app/guides/railway-redeploy-and-roll-back-from-the-terminal/#deploy"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Cancel, roll back, read the log",
+    "url": "https://deploycenter.app/guides/railway-redeploy-and-roll-back-from-the-terminal/#more"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Redeploy and roll back a Railway service from the terminal</h1>
+<p class="answer">Railway deploys a service when its connected branch gets a push. Deploy Center redeploys a service, cancels a running deployment, goes back to an earlier one and reads a build log. It cannot turn the push trigger off and never takes a commit.</p>
+<p class="meta">Last updated <time datetime="2026-12-11">11 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/railway-im-terminal-neu-deployen-und-zurueckrollen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="token">1. Create a token</h2>
+<p>You need an <strong>account</strong> or <strong>workspace</strong> token from railway.com/account/tokens. A project token cannot list projects and is not used.</p><p>One service in one environment is one item. The environment is <code>production</code> if the project has one, otherwise its first. The item's id is <code>&lt;service id&gt;:&lt;environment id&gt;</code>; its name is the service name, or <code>project/service</code> where two projects use the same name.</p>
+<h2 id="turn-on">2. Turn the provider on and save the token</h2>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys providers enable railway
+pbpaste | deploys railway set-key</code></pre><p>The token is tried first (a <code>projects</code> query) and saved in the keychain (<code>deploy-center-railway</code>) only if Railway takes it. <code>RAILWAY_API_TOKEN</code> in the environment wins. The token goes to curl on stdin, never as an argument.</p>
+<h2 id="push">3. Stop push deploys in Railway</h2>
+<p>This cannot be done from here: <code>deploys railway autodeploy-off</code> is refused without a call. In Railway, disconnect the branch in the service settings.</p>
+<h2 id="deploy">4. Redeploy a service</h2>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys railway deploy my-service --yes</code></pre><p>This is Railway's redeploy of the service's newest deployment: the same source, built again. The new deployment is looked up a few times (<code>DEPLOYS_RAILWAY_POLLS</code>, default 5, 2 s apart). If it is not listed yet, the answer has no id and says so; <code>deploys railway latest my-service</code> shows it later.</p>
+<h2 id="more">5. Cancel, roll back, read the log</h2>
+<ul><li><code>deploys railway cancel my-service &lt;deployment id&gt;</code> cancels a deployment that is queued or building.</li><li><code>deploys railway rollback my-service</code> goes back to the newest deployment after the live one that Railway still allows (<code>canRollback</code>).</li><li><code>deploys railway logs my-service 100 [deployment id]</code> prints the end of the build log.</li><li><code>deploys railway status my-service &lt;deployment id&gt;</code> follows a deployment.</li></ul>
+<h2 id="errors">Error patterns</h2>
+<div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
+  <thead><tr><th scope="col">Symptom</th><th scope="col">Cause</th><th scope="col">What to do</th></tr></thead>
+  <tbody>
+    <tr><th scope="row"><code>deploys railway autodeploy-off</code> is refused</th><td>The push trigger is a setting of the service in Railway</td><td>Disconnect the branch in the service settings in Railway.</td></tr>
+    <tr><th scope="row"><code>--sha</code>, <code>--preview</code> or <code>--no-cache</code> is refused</th><td>A redeploy reuses the newest deployment's source</td><td>Push to the connected branch, or redeploy as above.</td></tr>
+    <tr><th scope="row">A redeploy answers without a deployment id</th><td>The new deployment is not listed yet after the polls</td><td><code>deploys railway latest &lt;service&gt;</code> later; raise <code>DEPLOYS_RAILWAY_POLLS</code> if it repeats.</td></tr>
+    <tr><th scope="row">The key is rejected or no projects show</th><td>A project token was used; only account or workspace tokens list projects</td><td>Create an account or workspace token and run <code>pbpaste | deploys railway set-key</code>.</td></tr>
+    <tr><th scope="row">A timeout is reported and nothing is retried</th><td>Every call is one POST that is never repeated</td><td>Check with <code>deploys railway latest &lt;service&gt;</code> before you try again.</td></tr>
+    <tr><th scope="row">A message from Railway with HTTP 200</th><td>A GraphQL error (<code>errors</code> in the answer)</td><td>The first message is reported; read it for the cause.</td></tr>
+    <tr><th scope="row"><code>lastSha</code> is empty</th><td>It is shown only while the newest deployment is live</td><td>Wait for the deployment to go live.</td></tr>
+    <tr><th scope="row"><code>deploys railway doctor</code> shows <code>expiresAt</code> and <code>rateLimit</code> as <code>null</code></th><td>Both are reported as <code>null</code></td><td>Nothing. Not checked against a live account; the GraphQL field names follow Railway's public schema and are tested with fixtures.</td></tr>
+  </tbody>
+</table></div>
+<h2 id="undo">Undo</h2>
+<p>Redeploys and rollbacks are ordinary Railway deployments; roll forward by redeploying. Revoke the token at railway.com/account/tokens and delete the keychain item <code>deploy-center-railway</code>.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Can Deploy Center turn off Railway's push deploys?</summary><p>No. <code>deploys railway autodeploy-off</code> is refused without a call. Disconnect the branch in the service settings in Railway.</p></details>
+  <details><summary>Does redeploy take a new commit?</summary><p>No. It is Railway's redeploy of the newest deployment: the same source, built again.</p></details>
+  <details><summary>Has this been tested on a real Railway account?</summary><p>Not checked against a live account. The GraphQL field names follow Railway's public schema and are tested with fixtures.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/railway/">Railway in Deploy Center</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/docs/railway/">Railway in Deploy Center</a></li>
+  <li><a href="/docs/hosts/">Supported hosts</a></li>
+  <li><a href="/guides/automatic-rollback-after-deploy/">Automatic rollback after a deploy</a></li>
+  <li><a href="/guides/check-your-setup-deploys-doctor/">Check your setup with deploys doctor</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/datenschutz.html">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

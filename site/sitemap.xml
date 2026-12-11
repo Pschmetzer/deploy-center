@@ -149,6 +149,7 @@
   <url><loc>https://deploycenter.app/docs/settings/</loc><lastmod>2026-11-25</lastmod></url>
   <url><loc>https://deploycenter.app/docs/numbers/</loc><lastmod>2026-11-25</lastmod></url>
   <url><loc>https://deploycenter.app/docs/glossary/</loc><lastmod>2026-11-25</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/changelog/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/docs/faq/</loc><lastmod>2026-11-26</lastmod></url>
   <url><loc>https://deploycenter.app/docs/troubleshooting/</loc><lastmod>2026-11-25</lastmod></url>
   <url><loc>https://deploycenter.app/docs/providers/</loc><lastmod>2026-11-25</lastmod></url>
@@ -198,4 +199,52 @@
   <url><loc>https://deploycenter.app/de/docs/providers/</loc><lastmod>2026-12-01</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/git-hosts/</loc><lastmod>2026-12-01</lastmod></url>
   <!-- /docs -->
+  <url><loc>https://deploycenter.app/blog/where-vercel-build-minutes-go/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/blog/wohin-vercel-build-minuten-gehen/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/blog/auto-deploy-off-on-render-and-netlify/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/blog/auto-deploy-bei-render-und-netlify-abschalten/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/blog/what-a-preview-build-costs/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/blog/was-ein-preview-build-kostet/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/blog/ignored-build-step-or-deploy-by-hand/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/blog/ignored-build-step-oder-von-hand-deployen/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/blog/rollback-is-a-plan-not-a-button/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/blog/rollback-ist-ein-plan-kein-knopf/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/blog/deploy-windows-beyond-friday/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/blog/deploy-fenster-ueber-den-freitag-hinaus/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/blog/monorepo-one-push-many-builds/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/blog/monorepo-ein-push-viele-builds/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/blog/claude-code-and-mcp-deploy-workflow/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/blog/claude-code-und-mcp-deploy-ablauf/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/blog/how-the-build-cost-calculator-works/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/blog/so-rechnet-der-build-kostenrechner/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/blog/agents-push-often-deploy-once/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/blog/agenten-pushen-oft-deploye-einmal/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/blog/deploy-only-what-is-green/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/blog/deploye-nur-was-gruen-ist/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/blog/the-deploy-journal-as-a-weekly-review/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/blog/das-deploy-journal-als-wochenrueckblick/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/compare/deploy-center-vs-ignored-build-step/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/vergleich/deploy-center-oder-ignored-build-step/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/compare/deploy-center-vs-github-actions-gating/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/vergleich/deploy-center-oder-github-actions-gating/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/compare/deploy-center-vs-vercel-spend-management/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/vergleich/deploy-center-oder-vercel-spend-management/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/fly-io-restart-machines-from-the-terminal/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/fly-io-maschinen-im-terminal-neu-starten/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/railway-redeploy-and-roll-back-from-the-terminal/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/railway-im-terminal-neu-deployen-und-zurueckrollen/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/heroku-restart-dynos-and-roll-back-from-the-terminal/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/heroku-dynos-neu-starten-und-zurueckrollen/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/firebase-hosting-roll-back-and-forward-from-the-terminal/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/firebase-hosting-im-terminal-zurueckrollen-und-vorwaerts/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/deploy-github-pages-workflow-from-the-terminal/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/github-pages-workflow-im-terminal-deployen/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/koyeb-redeploy-a-service-from-the-terminal/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/koyeb-service-im-terminal-neu-deployen/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/northflank-start-a-build-from-the-terminal/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/northflank-build-im-terminal-starten/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/deno-deploy-redeploy-as-production-from-the-terminal/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deno-deploy-als-production-im-terminal-neu-deployen/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/press/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/de/presse/</loc><lastmod>2026-12-11</lastmod></url>
 </urlset>
