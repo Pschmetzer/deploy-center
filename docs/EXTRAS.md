@@ -66,11 +66,12 @@ are not read. A hint from your own history, not a rule.
 deploys slo set 95                   # a goal: 95 % of the deploys of each project work (slo.json in the config folder)
 deploys slo --days 30                # each project against it; exit 1 when one is below (a cron or CI gate)
 deploys slo --goal 99.5 --project web   # a goal of its own for this run, nothing written
+deploys slo --by-month --months 12  # per calendar month, side by side; * = below the goal
 deploys slo off
 ```
 
 `slo` counts like `deploys digest`: starts against starts plus failures. A project with neither in the period is not rated.
-`set` and `off` are refused in observer mode.
+`set` and `off` are refused in observer mode. `--by-month` exits 1 when a project is below the goal in the running month.
 ## overdue: off its own pace
 
 ```bash
