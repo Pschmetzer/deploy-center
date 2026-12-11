@@ -29,7 +29,8 @@ patterns=(
   '(srv|crn|usr|tea)-[a-z0-9]{16,}'             # Render IDs
 )
 # Placeholders that may appear in docs and examples.
-allowed='/Users/(YOURNAME|you|me|name|Shared)\b'   # Shared: the system's shared folder, not a person
+# Shared: the system's shared folder, not a person. A whole path part: /Users/Shared-x is not it.
+allowed='/Users/(YOURNAME|you|me|name|Shared)([^A-Za-z0-9._-]|$)'
 
 # Tokens and keys. Tests carry made-up ones on purpose (to check the masking), so test folders are
 # left out of these; everywhere else a token is never right.
@@ -70,7 +71,8 @@ report() { while IFS= read -r line; do echo "$1:$line"; done <<<"$2"; found=1; }
 check() {
   local name="$1" file="$2" p hits
   for p in "${patterns[@]}"; do
-    if hits="$(grep -nIE -e "$p" "$file" | grep -vE "$allowed")"; then report "$name" "$hits"; fi
+    # Only the allowed paths are taken out of a line, so another path on the same line is still found.
+    if hits="$(grep -nIE -e "$p" "$file" | sed -E "s#${allowed}#<ok>\\2#g" | grep -E -e "$p")"; then report "$name" "$hits"; fi
   done
   if ! is_test_path "$name"; then
     for p in "${tokens[@]}"; do

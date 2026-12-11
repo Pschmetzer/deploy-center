@@ -18,15 +18,22 @@ extension Store {
 }
 
 @MainActor enum IntentStore {
-    /// The app's store once it has read something (a saved copy counts). The app may have been started by the
-    /// action itself, so this waits up to 20 seconds instead of answering "nothing" too early.
+    /// The app's store once every connected platform has been read (a saved copy or a failed read counts), so no
+    /// answer is given from half the list. The app may have been started by the action itself: this waits up to 20 s.
     static func ready(timeout: Double = 20) async throws -> Store {
         let end = Date().addingTimeInterval(timeout)
         while true {
-            if let s = Store.current, Platform.allCases.contains(where: { s.listState($0) != .notLoaded }) { return s }
+            if let s = Store.current, let d = s.doctor {
+                let connected = Platform.allCases.filter { $0 == .vercel ? d.vercelLoggedIn : d.renderKey }
+                if connected.isEmpty {
+                    throw IntentMessage(text: L("Nothing is connected yet: open Deploy Center and connect an account.",
+                                                "Noch nichts verbunden: Öffne Deploy Center und verbinde ein Konto."))
+                }
+                if connected.allSatisfy({ s.listState($0) != .notLoaded || s.lastLoadError[$0] != nil }) { return s }
+            }
             if Date() > end {
-                throw IntentMessage(text: L("Deploy Center has not read your projects yet. Open it once and try again.",
-                                            "Deploy Center hat deine Projekte noch nicht gelesen. Öffne es einmal und versuche es erneut."))
+                throw IntentMessage(text: L("Deploy Center has not read all your projects yet. Try again in a moment.",
+                                            "Deploy Center hat noch nicht alle Projekte gelesen. Versuche es gleich noch einmal."))
             }
             try await Task.sleep(nanoseconds: 300_000_000)
         }
@@ -92,7 +99,9 @@ struct FailedIntent: AppIntent {
 
     @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
         let s = try await IntentStore.ready()
-        let rows = MenuBarSummary.failed(s.allItems, hidden: { s.isHidden($0) })
+        // Item.failed: the rule of the widget and the menu bar, a deploy that failed here included.
+        let rows = s.allItems.filter { $0.failed && !$0.state.isActive && !s.isHidden($0) }
+            .sorted { ($0.lastAt ?? .distantPast) > ($1.lastAt ?? .distantPast) }
         let text = rows.isEmpty ? L("No deploy failed.", "Kein Deploy ist fehlgeschlagen.")
             : rows.prefix(IntentText.maxNames).map(IntentText.status).joined(separator: " ")
               + (rows.count > IntentText.maxNames ? L(" And \(rows.count - IntentText.maxNames) more.", " Und \(rows.count - IntentText.maxNames) weitere.") : "")

@@ -27,6 +27,11 @@ func suite_intents() {
     expect("intents: failed status", IntentText.status(failed).contains(L("failed", "fehlgeschlagen")), true)
     var running = named("api"); running.state = .running("building")
     expect("intents: deploying status", IntentText.status(running).contains(L("deploying now", "wird gerade deployt")), true)
+    // A deploy that failed here counts before the platform's older fields; a failed first deploy is a failure.
+    var failedHere = named("web"); failedHere.state = .failed("boom")
+    expect("intents: failed here", IntentText.status(failedHere).contains(L("failed", "fehlgeschlagen")) && IntentText.status(failedHere).contains("boom"), true)
+    var firstFailed = named("first"); firstFailed.lastAt = nil; firstFailed.lastSha = nil; firstFailed.lastState = nil; firstFailed.latestState = "ERROR"
+    expect("intents: a failed first deploy is a failure", IntentText.status(firstFailed).contains(L("failed", "fehlgeschlagen")), true)
     var never = named("new"); never.lastAt = nil; never.lastSha = nil; never.changed = nil; never.headSha = nil
     expect("intents: never deployed", IntentText.status(never).contains(L("never deployed", "noch nie deployt")), true)
 
@@ -44,5 +49,11 @@ func suite_intents() {
     expect("intents: exact match first", IntentText.matching("shop", in: rows).map(\.name), ["Shop", "shop-admin"])
     expect("intents: accents ignored", IntentText.matching("cafe", in: rows).map(\.name), ["café"])
     expect("intents: hidden left out", IntentText.matching("shop", in: rows, hidden: { $0.name == "Shop" }).map(\.name), ["shop-admin"])
+    // Demo mode: the stand-in name Shortcuts shows is what is searched.
+    let demoWas = UserDefaults.standard.bool(forKey: "demoMode")
+    UserDefaults.standard.set(true, forKey: "demoMode")
+    let shown = Demo.mask("Shop")
+    expect("intents: demo searches the shown name", IntentText.matching(shown, in: rows).map(\.name).first ?? "-", "Shop")
+    UserDefaults.standard.set(demoWas, forKey: "demoMode")
     expect("intents: empty lists all, sorted", IntentText.matching("", in: rows).map(\.name), ["café", "docs", "Shop", "shop-admin"])
 }

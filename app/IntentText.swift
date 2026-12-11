@@ -22,7 +22,12 @@ import Foundation
     static func status(_ i: Item) -> String {
         let head = Demo.mask(i.name) + L(" on ", " auf ") + i.platform.rawValue + ": "
         if i.state.isActive { return head + L("deploying now.", "wird gerade deployt.") }
-        if Row.keyFigure(i) == .failed {
+        // A deploy that failed here comes first: the platform's fields are from before it until the next reload.
+        if case .failed(let why) = i.state {
+            return head + L("the newest deploy failed", "der neueste Deploy ist fehlgeschlagen") + (why.isEmpty ? "." : " (" + why + ").")
+        }
+        // Also a first deploy that failed: no production deploy yet, but a failed attempt.
+        if Row.keyFigure(i) == .failed || i.anyFailure {
             let why = DeployState.text(i.latestState ?? i.lastState ?? "")
             return head + L("the newest deploy failed", "der neueste Deploy ist fehlgeschlagen") + " (" + why + ")."
         }
@@ -46,15 +51,17 @@ import Foundation
                  "\(Demo.mask(i.name)) auf \(i.platform.rawValue) in Produktion deployen? (\(what))")
     }
 
-    /// Projects whose name contains `text` (case and accents ignored); an exact name first. Hidden rows stay out.
+    /// Projects whose shown name contains `text` (case and accents ignored); an exact name first. Hidden rows stay out.
     static func matching(_ text: String, in items: [Item], hidden: (Item) -> Bool = { _ in false }) -> [Item] {
         let q = text.trimmingCharacters(in: .whitespaces)
         let opts: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
-        let rows = items.filter { !hidden($0) && (q.isEmpty || $0.name.range(of: q, options: opts) != nil) }
+        // The name Shortcuts shows (the stand-in in demo mode), so what is seen can be searched.
+        let name: (Item) -> String = { Demo.mask($0.name) }
+        let rows = items.filter { !hidden($0) && (q.isEmpty || name($0).range(of: q, options: opts) != nil) }
         return rows.sorted { a, b in
-            let ea = a.name.compare(q, options: opts) == .orderedSame, eb = b.name.compare(q, options: opts) == .orderedSame
+            let ea = name(a).compare(q, options: opts) == .orderedSame, eb = name(b).compare(q, options: opts) == .orderedSame
             if ea != eb { return ea }
-            return a.name.localizedStandardCompare(b.name) == .orderedAscending
+            return name(a).localizedStandardCompare(name(b)) == .orderedAscending
         }
     }
 }
