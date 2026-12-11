@@ -522,7 +522,16 @@ enum SessionControlText {
                    s.bash.map { LogTools.maskSecrets($0.command) } ?? "", label ?? ""]
             + s.calls.map { LogTools.maskSecrets($0.command) }
         let text = hay.joined(separator: "\n").lowercased()
-        return words.allSatisfy { text.contains($0) }
+        return words.allSatisfy { w in isToken(String(w)).map { $0(s) } ?? text.contains(w) }
+    }
+    /// `is:stuck`, `is:waiting`, `is:working` in the search (IDEEN-28 6): a test of the state, not of the text.
+    static func isToken(_ w: String) -> ((ControlSession) -> Bool)? {
+        switch w {
+        case "is:stuck": return { $0.stuck }
+        case "is:waiting": return { !$0.stuck && $0.state == "waiting" }
+        case "is:working": return { !$0.stuck && $0.state == "working" }
+        default: return nil
+        }
     }
     /// The one-click question (IDEEN-22 6): the first template. Not while a message still waits unread, so a
     /// second click does not pile up the same question.
@@ -1238,7 +1247,8 @@ struct SessionControlView: View {
                     .background(Button("") { searchFocused = true }.keyboardShortcut("f").hidden())
                     // Esc empties the search (IDEEN-26 8), as in the main window's list.
                     .onExitCommand { if EscapeClear.applies(search: search, onlyChanged: false) { search = "" } }
-                    .help(L("⌘F; every word must appear", "⌘F; jedes Wort muss vorkommen"))
+                    .help(L("⌘F; every word must appear; is:stuck, is:waiting and is:working test the state",
+                            "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting und is:working prüfen den Zustand"))
             }
             if let e = store.failed {
                 HStack(alignment: .top) {

@@ -46,3 +46,13 @@ import AppKit
     expect("28-5 capped", SessionControlText.limitFraction(over) ?? -1, 1.0)
     expect("28-5 no limit", SessionControlText.limitFraction(controlSession20("c", bash: "npm test")) == nil, true)
 }
+
+@MainActor func suite_round28_tokens() {
+    // 6: state words in the search.
+    let stuck = controlSession("s", state: "working", stuck: true), waits = controlSession("w", state: "waiting")
+    let works = controlSession("k", state: "working")
+    expect("28-6 is:stuck", [stuck, waits, works].filter { SessionControlText.matches($0, "is:stuck") }.map(\.session), ["s"])
+    expect("28-6 is:waiting", [stuck, waits, works].filter { SessionControlText.matches($0, "IS:WAITING") }.map(\.session), ["w"])
+    expect("28-6 is:working with a word", [stuck, waits, works].filter { SessionControlText.matches($0, "is:working shop") }.map(\.session), ["k"])
+    expect("28-6 unknown token is text", SessionControlText.matches(works, "is:gone"), false)
+}

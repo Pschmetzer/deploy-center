@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the search understands is:stuck, is:waiting and is:working.
 - Claude Code sessions window: a thin bar under a running command shows how close it is to the stuck limit.
 - Claude Code sessions window: right-click the folder button to open the folder in Terminal.
 - Claude Code sessions window: the runtime's tooltip names the process ID.
