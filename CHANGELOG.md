@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Tab completion offers the subcommands of `deploys control` (list, count, show, send, abort, unsend, log, history, clean, watch, alert, limit)
 - Claude Code sessions window: a long folder name is cut in the middle; its tooltip shows the whole path.
 - Claude Code sessions window: "Hide" clears the "Just ended" lines until another session ends.
 - Claude Code sessions window: the message sheet shows what the session is doing right now.
