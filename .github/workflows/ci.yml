@@ -135,6 +135,8 @@ jobs:
         run: bash tests/localsessions-tests.sh
       - name: Desktop session monitor tests (deploys desktop-sessions)
         run: bash tests/desktopsessions-tests.sh
+      - name: Session control tests (deploys control, plugin hook session-beacon.sh)
+        run: bash tests/control-tests.sh
       - name: Left-behind work and its rescue (deploys repos stranded|rescue)
         run: bash tests/stranded-tests.sh
       - name: Pull request conflict and merge tests (deploys prs)
@@ -310,6 +312,8 @@ jobs:
         run: bash tests/localsessions-tests.sh
       - name: Desktop session monitor tests (deploys desktop-sessions)
         run: bash tests/desktopsessions-tests.sh
+      - name: Session control tests (deploys control, plugin hook session-beacon.sh)
+        run: bash tests/control-tests.sh
       - name: Left-behind work and its rescue (deploys repos stranded|rescue)
         run: bash tests/stranded-tests.sh
       - name: Pull request conflict and merge tests (deploys prs)

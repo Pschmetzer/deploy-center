@@ -537,7 +537,6 @@ repos_json() {
   cat "$REPOS"
 }
 
-
 # ---------- Providers ----------
 # One file per platform in providers/ next to this script (docs/PROVIDERS.md). There is no list
 # to edit: every providers/<p>.sh is a provider. Symlinks are followed (a ~/bin/deploys link
