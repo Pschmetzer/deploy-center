@@ -716,6 +716,12 @@ enum SessionControlText {
         return now.timeIntervalSince1970 - start < 300
     }
 
+    /// The tooltip on the runtime (IDEEN-28 3): the process ID, to find it in Activity Monitor; nil without one.
+    static func pidHelp(_ s: ControlSession) -> String? {
+        guard let p = s.pid, p > 0 else { return nil }
+        return L("Process ID \(p), as Activity Monitor shows it", "Prozess-ID \(p), wie die Aktivitätsanzeige sie zeigt")
+    }
+
     /// The pace (IDEEN-25 2): "12 steps/h", once the session has run 30 minutes and made 10 steps; nil before.
     static func pace(_ s: ControlSession, now: Date) -> String? {
         guard let start = s.startedAt, start > 0, let n = s.tools, n >= 10 else { return nil }
@@ -1535,6 +1541,7 @@ struct SessionControlView: View {
                 }
                 if let r = SessionControlText.runtime(s, now: Date()) {
                     Text(r + (SessionControlText.pace(s, now: Date()).map { " · " + $0 } ?? "")).font(.caption).foregroundStyle(.tertiary)
+                        .help(SessionControlText.pidHelp(s) ?? "")
                 }
                 if let n = SessionControlText.sameFolder(store.live)[s.cwd] {
                     Label(SessionControlText.sameFolderText(n), systemImage: "square.on.square").font(.caption).foregroundStyle(.orange)

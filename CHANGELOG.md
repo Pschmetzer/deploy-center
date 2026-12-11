@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the runtime's tooltip names the process ID.
 - Claude Code sessions window: the sent line says "picked up" once the session has read the message.
 - Claude Code sessions window: after a message, the row counts the steps the session has taken since.
 - Keyboard shortcuts (⌘/): a search field filters the list.

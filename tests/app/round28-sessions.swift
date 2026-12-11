@@ -26,3 +26,8 @@ import AppKit
     expect("28 sent line, waiting", SessionControlText.sentLine("x", at: at, now: at, pending: true, toolsAtSend: nil, tools: nil),
            SessionControlText.sentNote("x", at: at, now: at))
 }
+
+@MainActor func suite_round28_pid() {
+    // 3: the process ID for the tooltip.
+    expect("28-3 pid", SessionControlText.pidHelp(controlSession20("a")) ?? "nil", L("Process ID 1, as Activity Monitor shows it", "Prozess-ID 1, wie die Aktivitätsanzeige sie zeigt"))
+}
