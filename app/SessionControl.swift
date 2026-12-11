@@ -503,13 +503,21 @@ enum SessionControlText {
             return a < b
         }
     }
-    /// The list in the order the picker names: "idle", "load", "new", "name" (with `labels`), or the usual one.
+    /// "Most steps first" (IDEEN-29 3): the stuck ones stay on top, then by `tools` (none last), then by folder.
+    static func bySteps(_ live: [ControlSession]) -> [ControlSession] {
+        live.sorted {
+            let a = ($0.stuck ? 0 : 1, -($0.tools ?? -1)), b = ($1.stuck ? 0 : 1, -($1.tools ?? -1))
+            return a != b ? a < b : ($0.folder.lowercased(), $0.session) < ($1.folder.lowercased(), $1.session)
+        }
+    }
+    /// The list in the order the picker names: "idle", "load", "new", "name" (with `labels`), "steps", or the usual one.
     static func ordered(_ live: [ControlSession], by order: String, labels: [String: String] = [:], demo: Bool = false) -> [ControlSession] {
         switch order {
         case "name": return byName(live, labels: labels, demo: demo)
         case "idle": return byIdle(live)
         case "load": return byLoad(live)
         case "new": return byStart(live)
+        case "steps": return bySteps(live)
         default: return live
         }
     }
@@ -1228,6 +1236,7 @@ struct SessionControlView: View {
                         Text(L("Most load first", "Höchste Last zuerst")).tag("load")
                         Text(L("Newest first", "Neueste zuerst")).tag("new")
                         Text(L("By name", "Nach Name")).tag("name")
+                        Text(L("Most steps first", "Nach Schritten")).tag("steps")
                     }
                     .labelsHidden().fixedSize().controlSize(.small)
                     .help(L("The order of the sessions; the stuck ones stay on top", "Reihenfolge der Sitzungen; hängende bleiben oben"))

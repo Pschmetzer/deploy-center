@@ -18,3 +18,10 @@ import Foundation
     expect("29-2 not a part", SessionControlText.matches(bash, "tool:ba"), false)
     expect("29-2 empty", SessionControlText.matches(bash, "tool:"), false)
 }
+
+@MainActor func suite_round29_steps() {
+    // 3: most steps first, stuck on top, none last.
+    let few = controlSession20("f", extra: #","tools":3"#), many = controlSession20("m", extra: #","tools":40"#)
+    let none = controlSession20("n"), stuck = controlSession("s", state: "working", stuck: true)
+    expect("29-3 order", SessionControlText.ordered([few, none, stuck, many], by: "steps").map(\.session), ["s", "m", "f", "n"])
+}
