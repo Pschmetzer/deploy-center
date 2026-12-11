@@ -15,6 +15,8 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde.
 
 ## Planung
 
+4. `deploys schedule skip <YYYY-MM-DD>…` – feste Tage (Feiertage) auslassen, nicht nur die nächsten N Läufe. Beleg: `skip-next` zählt Läufe; ein Feiertag in drei Wochen geht nicht. Status: offen.
+5. `deploys limit '*' 20/d` – eine Obergrenze für alle Projekte zusammen. Beleg: `limit` gilt je Projekt; eine Schleife über viele Projekte bremst es nicht. Status: PR.
 4. `deploys schedule skip <YYYY-MM-DD>…` – feste Tage (Feiertage) auslassen, nicht nur die nächsten N Läufe. Beleg: `skip-next` zählt Läufe; ein Feiertag in drei Wochen geht nicht. Status: PR.
 5. `deploys limit '*' 20/d` – eine Obergrenze für alle Projekte zusammen. Beleg: `limit` gilt je Projekt; eine Schleife über viele Projekte bremst es nicht. Status: offen.
 
