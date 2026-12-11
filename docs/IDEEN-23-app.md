@@ -17,5 +17,5 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 
 ## Hauptfenster
 
-9. ⌥⌘O öffnet die Seite der hervorgehobenen Zeile (wie „Seite öffnen“ im Kontextmenü). Status: offen.
+9. ⌥⌘O öffnet die Seite der hervorgehobenen Zeile (wie „Seite öffnen“ im Kontextmenü). Status: PR (`ListKeys.siteURL`; nur ein Link, den `SafeLink` erlaubt, sonst ein Ton).
 10. ⌥⌘S kopiert die Zusammenfassung der hervorgehobenen Zeile (wie „Zusammenfassung kopieren“). Status: offen.
