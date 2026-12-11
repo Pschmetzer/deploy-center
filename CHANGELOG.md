@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: each session shows its CPU and memory with what runs under it ("CPU 140 % · 2.1 GB"), orange from 200 % CPU or 4 GB
 - `deploys changelog <project>` shows what waits to deploy as a changelog grouped by kind (breaking changes, features, fixes, performance, docs, maintenance, other) from the commit titles; dependency bots apart, `--authors`, `--format text`, `--json`
 
 - `deploys calendar [--days 30] [--out <file>]` writes the closed times of the deploy window and the planned runs of `deploys agenda` as an .ics calendar, to subscribe to or import; `--freezes-only` for the closed times alone

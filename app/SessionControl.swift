@@ -168,6 +168,16 @@ enum SessionControlText {
           "Das sieht nach einem Schlüssel oder Passwort aus. Nachrichten werden als Text gespeichert und landen im Verlauf der Sitzung.")
     }
 
+    /// "CPU 140 % · 2.1 GB" for the session and what runs under it (IDEEN-20 5); nil when neither is known.
+    static func usage(_ s: ControlSession) -> String? {
+        var parts: [String] = []
+        if let c = s.cpu { parts.append("CPU \(Int(c.rounded())) %") }
+        if let m = s.mb { parts.append(PerfText.gb(Int(m.rounded()))) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+    /// An outlier worth a look: two cores or more busy, or 4 GB or more.
+    static func heavy(_ s: ControlSession) -> Bool { (s.cpu ?? 0) >= 200 || (s.mb ?? 0) >= 4096 }
+
     /// How far the running Bash call is towards its stuck limit (IDEEN-20 4): 0 below three quarters,
     /// 1 from three quarters, 2 at or past it; nil without a call or a limit.
     static func limitLevel(_ s: ControlSession) -> Int? {
@@ -719,6 +729,10 @@ struct SessionControlView: View {
                 }
                 if let p = SessionControlText.pendingText(s) { Text(p).font(.caption).foregroundStyle(.blue) }
                 Spacer()
+                if let u = SessionControlText.usage(s) {
+                    Text(u).font(.caption.monospacedDigit()).foregroundStyle(SessionControlText.heavy(s) ? Color.orange : Color.secondary)
+                        .help(L("The session and everything that runs under it", "Die Sitzung und alles, was unter ihr läuft"))
+                }
             }
             if let b = SessionControlText.bash(s) {
                 Text(b + (SessionControlText.limitText(s) ?? "")).font(.system(.caption, design: .monospaced)).lineLimit(2)
