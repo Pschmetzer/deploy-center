@@ -5,7 +5,7 @@
 # marked with the rule, so a plan that would only be refused shows before it is refused. Read only.
 # Times are this machine's; a window with its own "tz" is read in that zone. Sourced by deploys; uses CONFIG_DIR, WINDOW,
 # WINDOW_RULE, now_parts, job_plist, die_usage, json.
-# x-command: agenda | everything planned (daily deploy, prepare, deploy-at, nightly) for the next days, with closed-window marks | deploys agenda [--days 7] [--json]
+# x-command: agenda | everything planned (daily deploy, prepare, deploy-at, nightly) for the next days, with closed-window marks | deploys agenda [--days 7] [--zones [<a,b>]] [--json]
 
 # agenda_epoch <YYYY-MM-DD> <HH:MM> [tz]: epoch seconds of that wall clock time (BSD date -j with seconds, or GNU date -d).
 agenda_epoch() {
@@ -45,15 +45,28 @@ agenda_daily() {
 }
 
 x_agenda_main() {
-  local days=7 now np today rows f skip what e k w dep why
+  local days=7 now np today rows f skip what e k w dep why zl="" z zs
+  local -a zlist=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number, 1 to 31" ;; esac; days="$2"; shift ;;
-      *) die_usage "Usage: deploys agenda [--days 7] [--json]" ;;
+      # --zones [<a,b>]: each time in those zones too; without names, the ones of zones.json (IDEEN-23-cli-b #8)
+      --zones) case "${2:-}" in ''|-*) zl="@" ;; *) zl="$2"; shift ;; esac ;;
+      *) die_usage "Usage: deploys agenda [--days 7] [--zones [<a,b>]] [--json]" ;;
     esac
     shift
   done
   [ "$days" -le 31 ] || die_usage "--days takes a number, 1 to 31"
+  if [ "$zl" = "@" ]; then
+    zl="$(jq -r 'if (.zones | type) == "array" then .zones | map(strings) | join(",") else empty end' "$CONFIG_DIR/zones.json" 2>/dev/null || true)"
+    [ -n "$zl" ] || die_usage "No zones in zones.json: name them (--zones Europe/Berlin,America/New_York)"
+  fi
+  if [ -n "$zl" ]; then
+    declare -F zones_valid >/dev/null && declare -F zones_day >/dev/null || die "agenda --zones needs lib/x-zones.sh next to deploys."
+    IFS=',' read -r -a zlist <<<"$zl"
+    [ "${#zlist[@]}" -le 6 ] || die_usage "At most 6 time zones"
+    for z in "${zlist[@]}"; do zones_valid "$z" || die_usage "\"$z\" is no time zone known here (like Europe/Berlin)"; done
+  fi
   np="$(now_parts)"; today="${np##* }"
   now="$(agenda_epoch "$today" "$(echo "$np" | cut -d' ' -f2)")" || now="$(date +%s)"
   rows="$(
@@ -79,18 +92,21 @@ x_agenda_main() {
   )"
   rows="$(printf '%s\n' "$rows" | { grep . || true; } | sort -n | while IFS=$'\t' read -r e k w dep _; do
     why=""; [ "$dep" != true ] || why="$(agenda_window "$e" | head -n 1)"
-    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$e" "$(agenda_fmt "$e" '%a %Y-%m-%d %H:%M')" "$k" "$w" "$dep" "$why"
+    zs=""; for z in ${zlist[@]+"${zlist[@]}"}; do zs="$zs${zs:+, }$z $(zones_day "$z" "$e" '%a %H:%M')"; done
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$e" "$(agenda_fmt "$e" '%a %Y-%m-%d %H:%M')" "$k" "$w" "$dep" "${why:--}" "${zs:--}"
   done)"
   if [ "${json:-0}" = 1 ]; then
     printf '%s\n' "$rows" | jq -cRn --argjson d "$days" '{days:$d, runs:[inputs | select(length > 0) | split("\t")
       | {at:(.[0] | tonumber), local:.[1][4:], weekday:.[1][0:3], kind:.[2], what:.[3], deploys:(.[4] == "true"), skipped:(.[4] == "skip"),
-         windowClosed:(if .[5] == "" then null else .[5] end)}]}'
+         windowClosed:(if .[5] == "-" then null else .[5] end)}
+         + (if .[6] == "-" then {} else {zones:(.[6] | split(", ") | map(capture("^(?<key>[^ ]+) (?<value>.*)$")) | from_entries)} end)]}'
     return 0
   fi
   echo "Planned for the next $days day(s):"
   [ -n "$rows" ] || { echo "  nothing (deploys schedule daily, deploys prepare on, deploys deploy-at)"; return 0; }
-  printf '%s\n' "$rows" | while IFS=$'\t' read -r e when k w dep why; do
-    if [ "$dep" = skip ]; then printf '  %s  %-10s skipped (schedule skip-next)\n' "$when" "$k"
-    else printf '  %s  %-10s %s%s\n' "$when" "$k" "$w" "${why:+   CLOSED: $why (it would be refused)}"; fi
+  printf '%s\n' "$rows" | while IFS=$'\t' read -r e when k w dep why zs; do
+    [ "$why" != - ] || why=""; [ "$zs" != - ] || zs=""
+    if [ "$dep" = skip ]; then printf '  %s  %-10s skipped (schedule skip-next)%s\n' "$when" "$k" "${zs:+   ($zs)}"
+    else printf '  %s  %-10s %s%s%s\n' "$when" "$k" "$w" "${zs:+   ($zs)}" "${why:+   CLOSED: $why (it would be refused)}"; fi
   done
 }

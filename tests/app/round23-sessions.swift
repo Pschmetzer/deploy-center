@@ -13,3 +13,67 @@ import AppKit
     let many = (1...15).map { "Step \($0)" }.joined(separator: "\n")
     expect("23-1 at most ten own", SessionControlText.allTemplates(custom: many).count, fixed.count + 10)
 }
+
+@MainActor func suite_round23_drafts() {
+    // 2: a cancelled text is kept per session; an empty or sent one removes it.
+    let kept = SessionControlText.keepDraft("Also check the cache", for: "a", in: ["b": "other"])
+    expect("23-2 kept", kept["a"] ?? "nil", "Also check the cache")
+    expect("23-2 others stay", kept["b"] ?? "nil", "other")
+    expect("23-2 blank removes", SessionControlText.keepDraft("  \n", for: "a", in: kept)["a"] ?? "nil", "nil")
+    expect("23-2 sent removes", SessionControlText.keepDraft("", for: "a", in: kept).count, 1)
+}
+
+@MainActor func suite_round23_ended() {
+    // 3: a session live at the last look and ended now is announced once; not on the first look, not when muted.
+    let a = controlSession20("a"), b = controlSession20("b", state: "ended"), c = controlSession20("c", state: "gone")
+    let first = SessionControlText.newlyEnded([a, b], seen: nil, muted: [])
+    expect("23-3 first look silent", first.announce.count, 0)
+    expect("23-3 live remembered", first.keep.sorted(), ["a"])
+    let next = SessionControlText.newlyEnded([b, c], seen: ["b", "c"], muted: [])
+    expect("23-3 ended and gone announced", next.announce.map(\.session), ["b", "c"])
+    expect("23-3 nothing live kept", next.keep.count, 0)
+    expect("23-3 muted not announced", SessionControlText.newlyEnded([b, c], seen: ["b", "c"], muted: ["c"]).announce.map(\.session), ["b"])
+    expect("23-3 not seen live, not announced", SessionControlText.newlyEnded([b], seen: ["a"], muted: []).announce.count, 0)
+}
+
+@MainActor func suite_round23_load() {
+    // 4: most CPU first, the stuck ones on top, sessions without figures last.
+    let low = controlSession20("low", extra: #","cpu":12.5,"mb":300"#)
+    let high = controlSession20("high", extra: #","cpu":180,"mb":900"#)
+    let none = controlSession20("none")
+    let tie = controlSession20("tie", extra: #","cpu":12.5,"mb":800"#)
+    let stuck = controlSession("s", state: "working", stuck: true)
+    expect("23-4 by load", SessionControlText.byLoad([none, low, stuck, high, tie]).map(\.session), ["s", "high", "tie", "low", "none"])
+    expect("23-4 picker: load", SessionControlText.ordered([low, high], by: "load").map(\.session), ["high", "low"])
+    expect("23-4 picker: usual order kept", SessionControlText.ordered([low, high], by: "folder").map(\.session), ["low", "high"])
+}
+
+@MainActor func suite_round23_quiet() {
+    // 5: quiet = over two hours without a step and nothing waits on the person; pinned ones stay.
+    let old = controlSession("old", state: "working", idleS: 9000)
+    let fresh = controlSession("fresh", state: "working", idleS: 600)
+    let waits = controlSession("waits", state: "waiting", idleS: 9000)
+    let hangs = controlSession("hangs", state: "working", idleS: 9000, stuck: true)
+    expect("23-5 old is quiet", SessionControlText.isQuiet(old), true)
+    expect("23-5 fresh is not", SessionControlText.isQuiet(fresh), false)
+    expect("23-5 waiting is not", SessionControlText.isQuiet(waits), false)
+    expect("23-5 stuck is not", SessionControlText.isQuiet(hangs), false)
+    let r = SessionControlText.hidingQuiet([old, fresh, waits], true, pinned: [])
+    expect("23-5 hidden", r.shown.map(\.session), ["fresh", "waits"])
+    expect("23-5 hidden count", r.hidden, 1)
+    expect("23-5 pinned stays", SessionControlText.hidingQuiet([old, fresh], true, pinned: ["old"]).hidden, 0)
+    expect("23-5 off", SessionControlText.hidingQuiet([old, fresh], false, pinned: []).shown.count, 2)
+    expect("23-5 text", SessionControlText.quietHidden(2), L("2 quiet sessions hidden (nothing done for over 2 h)", "2 ruhige Sitzungen ausgeblendet (seit über 2 h nichts getan)"))
+}
+
+@MainActor func suite_round23_resume() {
+    // 6: the resume command, the folder quoted; nothing for an odd ID.
+    func at(_ id: String, _ cwd: String) -> ControlSession {
+        let json = #"{"session":"\#(id)","cwd":"\#(cwd)","pid":1,"state":"ended","lastAt":1,"lastEvent":null,"lastTool":null,"bash":null,"alive":false,"calls":[],"idleS":null,"bashS":null,"pending":false,"reason":null,"stuck":false}"#
+        return try! JSONDecoder().decode(ControlSession.self, from: Data(json.utf8))
+    }
+    expect("23-6 plain", SessionControlText.resumeCommand(controlSession20("ab-12")) ?? "nil", "cd '/w/shop' && claude --resume ab-12")
+    expect("23-6 quote in the folder", SessionControlText.resumeCommand(at("ab-12", "/w/it's here")) ?? "nil", #"cd '/w/it'\''s here' && claude --resume ab-12"#)
+    expect("23-6 odd ID", SessionControlText.resumeCommand(at("ab;rm", "/w/shop")) ?? "nil", "nil")
+    expect("23-6 no folder", SessionControlText.resumeCommand(at("ab-12", "")) ?? "nil", "nil")
+}

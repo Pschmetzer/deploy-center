@@ -81,7 +81,7 @@ No key is ever printed.
   deploys lock <p> "why" | lock [list] [\-\-json]   close one project for starts until it is unlocked (no time window)
   deploys limit <p> 3/h|10/d|off | limit [\-\-json] at most n production starts per hour or day; over it a start needs \-\-force
   deploys unlock <p>                        open a locked project again
-  deploys morning [\-\-hours 24] [\-\-json] [\-\-no\-notify] [\-\-offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting (a file and a notification)
+  deploys morning [\-\-hours 24] [\-\-json] [\-\-no\-notify] [\-\-offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting, on call, claims (a file and a notification)
   deploys autoship on|off|status | run [\-\-dry\-run] [\-\-yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
   deploys digest [\-\-days 7] [\-\-json] [\-\-no\-savings] [\-\-by\-owner]   the last week from the journal: deploys, failures, savings
   deploys oncall [now|list] | set <name> [\-\-from <date>] | rota <a,b,c>   who is on call (the digest names it)
@@ -355,6 +355,9 @@ any value: the Vercel token of the keychain is not put in the CLI's environment
 .TP
 .B DEPLOYS_CHANGELOG_URL
 where the whatsnew extra reads the changelog when there is no CHANGELOG.md next to deploys (default: the one of this version's tag on GitHub)
+.TP
+.B DEPLOYS_BACKUP_DAYS
+after how many days doctor \-\-text calls the newest journal backup old (a FIX line); default 14
 .TP
 .B DEPLOYS_UPDATE_BASE
 where self\-update \-\-check looks for releases (another folder or mirror)

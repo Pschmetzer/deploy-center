@@ -33,6 +33,8 @@ deploys journal backup --keep 90 --dir /Volumes/Backup/deploys
 
 Zuerst wird die Kette geprüft wie bei `journal verify`. Eine gebrochene Kette wird trotzdem kopiert (sie ist ein Beleg), mit `-broken` im Dateinamen; der Befehl sagt es und endet mit `1`. Ist das Journal gleich der neuesten Kopie, wird nichts geschrieben.
 
+`deploys doctor --text` sagt, wie alt die neueste Kopie ist, und nennt sie nach 14 Tagen ein `FIX` (`DEPLOYS_BACKUP_DAYS`).
+
 Eine Kopie zurückspielen:
 
 ```bash
