@@ -57,3 +57,10 @@ import AppKit
     let asks = controlSession20("q", extra: #","asking":{"kind":"permission","since":1},"askingS":120"#)
     expect("27-6 question first", SessionControlText.sheetContext(asks) ?? "nil", L("Waits 2 min for your answer in its terminal", "Wartet seit 2 min auf deine Antwort im Terminal"))
 }
+
+@MainActor func suite_round27_hideended() {
+    // 7: hidden ones stay out; another that ends shows.
+    let a = controlSession20("a", state: "ended"), b = controlSession20("b", state: "ended")
+    expect("27-7 hidden", SessionControlText.unhiddenEnded([a, b], hidden: ["a"]).map(\.session), ["b"])
+    expect("27-7 none hidden", SessionControlText.unhiddenEnded([a, b], hidden: []).count, 2)
+}
