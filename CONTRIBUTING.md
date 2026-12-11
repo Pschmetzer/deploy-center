@@ -70,6 +70,7 @@ shellcheck --severity=warning deploys providers/*.sh build.sh release.sh scripts
 plutil -lint scripts/*.plist.example
 swiftc -typecheck scripts/make-icon.swift
 bash tests/script-tests.sh          # the rules in deploys, and tests/providers/*.sh
+scripts/coverage.sh --only perf     # which lines of deploys, lib/, providers/ those suites run (bash 4.1+; COVERAGE_FUNCTIONS=1 lists untested functions)
 bash tests/team-tests.sh            # team mode
 bash tests/install-tests.sh         # install.sh, the release tarball, the Homebrew formula
 bash tests/release-tests.sh         # release gate, bump.sh, site checks, check-public, Homebrew cask
