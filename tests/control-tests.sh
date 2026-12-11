@@ -174,6 +174,7 @@ expect "waiting: waitingS counts from the end of its turn" "$("$D" control list 
 hook '{"session_id":"'"$sid"'","hook_event_name":"Notification","notification_type":"idle_prompt","message":"Claude is waiting for your input"}'
 expect "waiting: a reminder later does not restart it" "$("$D" control list --json | jq -r '.[0] | [.state, (.waitingS >= 720)] | map(tostring) | join(" ")')" "waiting true"
 expect "waiting: the text list says so" "$("$D" control list | grep -c 'waits for you 12 min')" "1"
+expect "waiting: the summary counts it apart from permission questions" "$("$D" control list | head -n 1)" "1 live, 0 stuck, 1 waits for you"
 expect "waiting: a working session has no waitingS" "$(hook '{"session_id":"'"$sid"'","hook_event_name":"UserPromptSubmit"}' >/dev/null; "$D" control list --json | jq -r '.[0].waitingS')" "null"
 expect "stop clears the bash call" "$(jq -r .bash "$hb")" "null"
 expect "folder kept when the input has none" "$(jq -r .cwd "$hb")" "/w/shop"
