@@ -211,13 +211,16 @@ struct ReportBody: View {
                 section(L("Projects", "Projekte"))
                 Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 4) {
                     GridRow {
-                        Text(L("Project", "Projekt")); Text(L("Deploys", "Deploys")); Text(L("Failed", "Fehler")); Text(L("Build min.", "Build-Min."))
+                        Text(L("Project", "Projekt"))
+                        Text(L("Deploys", "Deploys"))
+                        Text(L("Failed", "Fehler"))
+                        Text(L("Build min.", "Build-Min."))
                     }.font(.caption.bold()).foregroundStyle(.secondary)
                     ForEach(report.projects) { p in
                         GridRow {
                             Text("\(Demo.mask(p.name)) · \(p.platform)").lineLimit(1)
                             Text("\(p.deploys)").monospacedDigit()
-                            Text("\(p.failed)").monospacedDigit().foregroundStyle(p.failed > 0 ? .red : .primary)
+                            Text("\(p.failed)").monospacedDigit().foregroundStyle(p.failed > 0 ? Color.red : Color.primary)
                             Text(Self.mins(p.buildMinutes)).monospacedDigit()
                         }
                     }
