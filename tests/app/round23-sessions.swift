@@ -1,0 +1,49 @@
+// App tests: round 23 (app), the Claude Code sessions window (docs/IDEEN-23-app.md). Called from tests/app/main.swift.
+// `controlSession20(...)` comes from round20-sessions.swift.
+
+import AppKit
+
+@MainActor func suite_round23_templates() {
+    // 1: own templates after the fixed ones; trimmed, each once, no secrets, at most ten.
+    let fixed = SessionControlText.templates
+    let all = SessionControlText.allTemplates(custom: "  Write the changelog line.\n\nWrite the changelog line.\nuse Authorization: Bearer abc.def-123456 for it\n" + fixed[0])
+    expect("23-1 fixed first", Array(all.prefix(fixed.count)), fixed)
+    expect("23-1 own added once, trimmed, no secret", Array(all.dropFirst(fixed.count)), ["Write the changelog line."])
+    expect("23-1 nothing own", SessionControlText.allTemplates(custom: "").count, fixed.count)
+    let many = (1...15).map { "Step \($0)" }.joined(separator: "\n")
+    expect("23-1 at most ten own", SessionControlText.allTemplates(custom: many).count, fixed.count + 10)
+}
+
+@MainActor func suite_round23_drafts() {
+    // 2: a cancelled text is kept per session; an empty or sent one removes it.
+    let kept = SessionControlText.keepDraft("Also check the cache", for: "a", in: ["b": "other"])
+    expect("23-2 kept", kept["a"] ?? "nil", "Also check the cache")
+    expect("23-2 others stay", kept["b"] ?? "nil", "other")
+    expect("23-2 blank removes", SessionControlText.keepDraft("  \n", for: "a", in: kept)["a"] ?? "nil", "nil")
+    expect("23-2 sent removes", SessionControlText.keepDraft("", for: "a", in: kept).count, 1)
+}
+
+@MainActor func suite_round23_ended() {
+    // 3: a session live at the last look and ended now is announced once; not on the first look, not when muted.
+    let a = controlSession20("a"), b = controlSession20("b", state: "ended"), c = controlSession20("c", state: "gone")
+    let first = SessionControlText.newlyEnded([a, b], seen: nil, muted: [])
+    expect("23-3 first look silent", first.announce.count, 0)
+    expect("23-3 live remembered", first.keep.sorted(), ["a"])
+    let next = SessionControlText.newlyEnded([b, c], seen: ["b", "c"], muted: [])
+    expect("23-3 ended and gone announced", next.announce.map(\.session), ["b", "c"])
+    expect("23-3 nothing live kept", next.keep.count, 0)
+    expect("23-3 muted not announced", SessionControlText.newlyEnded([b, c], seen: ["b", "c"], muted: ["c"]).announce.map(\.session), ["b"])
+    expect("23-3 not seen live, not announced", SessionControlText.newlyEnded([b], seen: ["a"], muted: []).announce.count, 0)
+}
+
+@MainActor func suite_round23_load() {
+    // 4: most CPU first, the stuck ones on top, sessions without figures last.
+    let low = controlSession20("low", extra: #","cpu":12.5,"mb":300"#)
+    let high = controlSession20("high", extra: #","cpu":180,"mb":900"#)
+    let none = controlSession20("none")
+    let tie = controlSession20("tie", extra: #","cpu":12.5,"mb":800"#)
+    let stuck = controlSession("s", state: "working", stuck: true)
+    expect("23-4 by load", SessionControlText.byLoad([none, low, stuck, high, tie]).map(\.session), ["s", "high", "tie", "low", "none"])
+    expect("23-4 picker: load", SessionControlText.ordered([low, high], by: "load").map(\.session), ["high", "low"])
+    expect("23-4 picker: usual order kept", SessionControlText.ordered([low, high], by: "folder").map(\.session), ["low", "high"])
+}
