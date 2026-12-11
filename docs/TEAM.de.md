@@ -177,6 +177,14 @@ Dieselbe Prüfung läuft überall, wo Produktions-Deploys starten: `deploys depl
 `vercel deploy`, `render deploy` und die Buttons der App. Die App zeigt das Ende der Meldung;
 die ganze Meldung steht in ihrem Protokoll (Einstellungen → Hilfe → Fehlerprotokoll öffnen).
 
+### Freigaben, die ablaufen
+
+`"approvalsValidHours": 24` (oben oder pro Projekt) lässt eine Freigabe 24 Stunden nach ihrer Abgabe zählen: die Zeit
+des Reviews oder wann die Person das Label gesetzt hat. Eine ältere wird in der Ablehnung genannt („Expired (approvals
+count for 24 h): dev-two (review on PR #12, 30 h ago). Ask again.“) und zählt nicht. `overrides.json` auf deinem Mac
+kann die Stunden verkürzen, nie verlängern. Das Team-Journal hält fest, wann jede Freigabe gegeben wurde, wie lange
+sie zählten und welche abgelaufen waren. Eine Freigabe ohne Zeit (eine ältere Antwort von GitHub) zählt weiter.
+
 ### `--force`
 
 ```bash

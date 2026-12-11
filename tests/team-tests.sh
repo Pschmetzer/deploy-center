@@ -263,6 +263,37 @@ expect "freeze: its last minute is included (10:00 with to 10:00)" "$rc:$(grep -
 out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --force "release fix" 2>&1)"; rc=$?
 expect "freeze: --force with a reason goes through" "$rc:$(grep -c 'vercel POST' "$CALLS")" "0:1"
 cp "$tmp/overrides.keep" "$DEPLOYS_CONFIG/overrides.json"
+# Approvals that expire: approvalsValidHours. The review of aaaa111 was given 2026-11-01 10:00, the clock says 2026-11-10 10:00.
+expect "an approved deploy journals when each approval was given" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '.approvals[0].at')" "2026-11-01T10:00:00Z"
+cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/overrides.keep"
+jq -c '. + {approvalsValidHours:24}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "expiry: an approval older than approvalsValidHours does not count" "$rc:$(grep -c 'vercel POST' "$CALLS")" "1:0"
+has "expiry: it says which expired and how old" "$out" "Expired (approvals count for 24 h): dev-two (review on PR #12, 216 h ago). Ask again."
+jq -c '. + {approvalsValidHours:300}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "expiry: within the hours it counts" "$rc:$(grep -c 'vercel POST' "$CALLS")" "0:1"
+expect "expiry: the journal says for how long approvals count" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -c '[.validHours, (.expired | length)]')" "[300,0]"
+jq -c '. + {approvalsValidHours:24}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --force "release needs it" 2>&1)"; rc=$?
+expect "expiry: --force journals the expired approvals" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -c '[.kind, .expired[0].user, .expired[0].ageHours]')" '0:["forced","dev-two",216]'
+jq -c '. + {approvalsValidHours:0}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "expiry: 0 hours is refused as a broken file" "$rc:$(echo "$out" | grep -c 'it must be a whole number of hours')" "1:1"
+cp "$tmp/overrides.keep" "$DEPLOYS_CONFIG/overrides.json"
+# The merge itself: a shared limit can be shortened on this Mac, not lengthened.
+merge_hours() {  # merge_hours <shared hours> <local hours>
+  ( CONFIG_DIR="$tmp/merge"; . lib/team.sh
+    jq -n --argjson files "[{\"repo\":\"acme/shop\",\"path\":\"deploy-center.json\",\"config\":{\"approvalsValidHours\":$1,\"projects\":{\"web\":{}}}}]" \
+      --argjson repos '{}' --argjson ign '[]' --argjson win null --argjson ov "{\"approvalsValidHours\":$2}" --argjson extra '{}' \
+      --arg ro "" --arg me "dev-one" --arg dir "$tmp" "$TEAM_MERGE" | jq -r '.projects.web.approvalsValidHours | "\(.value) \(.from)"' )
+}
+expect "expiry: this Mac can shorten the shared hours" "$(merge_hours 48 12)" "12 overrides.json"
+expect "expiry: this Mac cannot lengthen them" "$(merge_hours 48 500)" "48 acme/shop:deploy-center.json"
 
 fresh
 out="$(GH_HEAD=cccc333cccc333cccc333cccc333cccc333cccc "${D[@]}" deploy web 2>&1)"; rc=$?

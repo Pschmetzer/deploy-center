@@ -17,6 +17,9 @@
       "$ref": "#/$defs/approvals",
       "description": "Default for every project that deploys from this repo."
     },
+    "approvalsValidHours": {
+      "$ref": "#/$defs/approvalsValidHours"
+    },
     "health": {
       "$ref": "#/$defs/health",
       "description": "Default health path for every project that deploys from this repo."
@@ -179,6 +182,9 @@
         "approvals": {
           "$ref": "#/$defs/approvals"
         },
+        "approvalsValidHours": {
+          "$ref": "#/$defs/approvalsValidHours"
+        },
         "ignored": {
           "type": "boolean"
         },
@@ -310,6 +316,11 @@
           "minItems": 1
         }
       ]
+    },
+    "approvalsValidHours": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Hours an approval counts after it was given (the review's time, or when its person added the label). overrides.json can only shorten it."
     }
   }
 }
