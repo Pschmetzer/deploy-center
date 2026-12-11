@@ -400,6 +400,10 @@ team_ask() {
       "  Your own reviews and labels do not count. To post this to the team chat: integrations/notify/notify.sh --ask \(.project)" end)' <<< "$a"
 }
 
+# team_refused_take: true (once) when team_gate of this run refused a deploy for missing approvals and journaled it
+# as skipped already; the caller then writes no "the start failed" line for it. $$ is this run's, in subshells too.
+team_refused_take() { [ -f "$CONFIG_DIR/team-refused.$$" ] && rm -f "$CONFIG_DIR/team-refused.$$"; }
+
 # team_gate <platform> <project> <owner/repo> <branch> [<sha>]
 # Now, in epoch seconds; DEPLOYS_NOW ("tue 10:00 2026-11-10") counts only with DEPLOYS_TESTING=1, as in now_parts.
 team_now() {
@@ -460,6 +464,14 @@ team_gate() {
       '{kind:"forced", project:$p, platform:$pl, sha:$sha, by:$me, need:$need, approvals:.have, reason:$why} + (if .validHours then {validHours, expired} else {} end)' <<< "$a")"
     echo "$p: $n of $need approval(s); deploying anyway (--force: $DEPLOYS_FORCE_REASON). Written to $TEAM_JOURNAL" >&2
     echo "$sha"; return 0
+  fi
+  # Refused: in the journal as skipped, with what it needs, so the team's chat can ask for it
+  # (integrations/notify/watch.sh, event approval, with the pull request as its link).
+  if declare -F journal_add >/dev/null; then
+    journal_add "$plat" "$p" skipped "Waiting for approval: $n of $need for $sha$(jq -r '.prs[0].url // empty | " (" + . + ")"' <<< "$a")" 2>/dev/null || true
+    # The caller would journal the same refusal as a failed start: this tells it not to (team_refused_take).
+    find "$CONFIG_DIR" -maxdepth 1 -name 'team-refused.*' -mmin +60 -exec rm -f {} + 2>/dev/null || true
+    : > "$CONFIG_DIR/team-refused.$$" 2>/dev/null || true
   fi
   # The verdict comes last: the app shows the end of a message (the whole of it is in its log).
   {
