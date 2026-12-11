@@ -1,5 +1,5 @@
 // Deploy Center — The main list by keyboard (IDEEN-17 11): ↑/↓ move the highlighted row (the list's
-// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits, ⌥⌘I copies its live commit, ⌥⌘A its repo address; ⌥↓/⌥↑ jump
+// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits, ⌥⌘I copies its live commit, ⌥⌘A its repo address, ⌥⌘T opens its pages to check after deploy; ⌥↓/⌥↑ jump
 // between failed rows (FailedJump.swift), ⇧⌥↓/⇧⌥↑ between waiting ones. Nothing here deploys.
 
 import Foundation

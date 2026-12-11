@@ -73,3 +73,9 @@ import AppKit
     expect("28-8 same as the row", SessionControlText.stuckText([a]), SessionControlText.rowText(a))
     expect("28-8 none", SessionControlText.stuckText([c]), "")
 }
+
+@MainActor func suite_round28_pageskey() {
+    // 9: ⌥⌘T is in the shortcut sheet once, in the main list.
+    expect("28-9 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘T" }.count, 1)
+    expect("28-9 in the main list", ShortcutCatalog.groups.first?.entries.contains { $0.keys == "⌥⌘T" } ?? false, true)
+}
