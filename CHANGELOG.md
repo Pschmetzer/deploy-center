@@ -3,6 +3,21 @@
 ## Unreleased
 
 - Mac app: Shortcuts, Spotlight and Siri actions. "What waits to go live" and "Failed deploys" answer and give the number for an automation, "Status of a project" says whether it is live, waiting, deploying or failed, "Show a project" opens it in the window, and "Deploy a project" asks in Shortcuts first and then goes the window's usual way (deploy window, typed names, the time to undo). The build now writes the App Intents metadata, so the widget settings work on the Mac too.
+- `deploys settings diff <file>` shows field by field what importing an export or a backup would change here (a value that changes, comes or goes), not only which files; `--json` for scripts
+
+- `deploys journal backup` copies the journal into `config/backups` (the 30 newest are kept, `--keep`, `--dir`). The chain is checked first: a broken one is copied all the same with `-broken` in the name, said, and the command exits 1. Nothing is written when nothing changed
+
+- `deploys settings backup` keeps dated copies of the settings (the same export, without keys) in `config/backups`, only when something changed, and removes the oldest over `--keep 14`. `settings backups` lists them, `settings import <file>` brings one back, and `settings backup schedule on` makes one every day
+
+- `deploys claim <project> "note"` says "I am on it" for a failed deploy, so nobody else starts on the same failure. A claim runs out by itself (4 h by default, `--for`), `claim --done` lets it go sooner, and `deploys outages` shows the note next to an open outage
+
+- `deploys oncall` says who is on call: `oncall set <name> [--from <date>]`, or a rota with `oncall rota a,b,c` (one week each), `oncall list` for what comes next. The digest (text, Markdown and JSON) names who is on call
+
+- `deploys window test "fri 16:00"` says whether the deploy window would be open at that time (the next Friday, a time today, or a date) and which rule closes it, read in the window's own time zone; exit 1 when closed, `--json` for scripts
+
+- `deploys agenda` lists everything planned for the next days in one list: the daily deploy (with the days `skip-next` leaves out), the morning prepare job, one-off deploys (`deploy-at`) and the nightly check. A run that would deploy while the deploy window is closed is marked with the rule, before it is refused. `--days`, `--json`
+
+- `deploys schedule skip-next [--days 3]` leaves out the next run (or runs) of the daily deploy without turning it off, for a holiday: the job's run on such a day starts nothing and says so in its log and the journal. `schedule status` names the skipped days, `schedule skip-clear` undoes it; a run by hand is never skipped
 
 - "Where is the space?" in the Free Disk Space window, and `deploys disk map`: every folder of 0.5 GB and more on the Mac with what it is (git history, dependencies, worktrees, Claude, Docker, caches, chat media, models, system) and what can be done, the APFS Data volume against what was found, simulator runtimes and files of 2 GB and more.
 
