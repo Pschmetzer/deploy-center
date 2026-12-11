@@ -28,6 +28,7 @@ deploys morning [--hours 24] [--json] [--no-notify] [--no-file] [--offline]   # 
 deploys morning schedule on [08:00] | off | status [--json]   # the same every morning (launchd; off until you turn it on)
 deploys tasks [list|blocks|add|remove|enable|disable|run|tick|schedule|save|routine|set-token|accounts|repos|prompt|status]   # your own prompts sent to a Claude Code routine for chosen repos, once, hourly, daily or weekly (~/.config/deploys/tasks.json), to the routine of the Claude account signed in now; nothing goes out without --yes or `deploys tasks schedule on`. DEPLOYS_TASKS_TOKEN, DEPLOYS_TASKS_PER_DAY (30), DEPLOYS_TASKS_PER_TASK (24), DEPLOYS_TASKS_LATE (360 minutes), DEPLOYS_TASKS_ACCOUNT and DEPLOYS_TASKS_CLOCK (tests) ([TASKS.md](TASKS.md))
 deploys digest [--days 7] [--json] [--no-savings]   # the last week from the journal: deploys, failures, rollbacks, busiest day, projects, and the saving of `ledger` (an estimate; --no-savings skips it, it needs the network)
+deploys oncall set team-web [--from 2026-12-14]   # who is on call from that day; `oncall rota a,b,c [--weeks 8]` one week each from this Monday; `oncall` / `oncall list` [--json]; the digest names who is on call
 deploys preview <project> [--json]       # what a production deploy would do: commits, files, risk, rule, deploy window, budget, verdict. Starts nothing
 deploys timeline [--days 3] [--project <name>] [--limit 50] [--json]   # what happened, newest day first: deploys, failures, rollbacks, forced starts (from the journal, UTC; reads only)
 deploys recovery [--days 30] [--project <name>] [--json]   # how long a failure lasted until the next deploy of that project; an outage without a later deploy is "open"
@@ -49,9 +50,12 @@ deploys after-hours [--days 30] [--hours 08-18] [--tz <zone>] [--json]   # deplo
 deploys by-platform [--days 30] [--json]   # per platform: projects, deploys, failures, failure rate and the median build time (from the journal; reads only)
 deploys bursts [--days 90] [--factor 3] [--min 5] [--json]   # days (UTC) with 3x the usual number of deploys or more, with their failures and projects (from the journal; reads only)
 deploys pairs [--days 90] [--within 10m] [--min 3] [--json]   # projects that are often deployed within minutes of each other, as candidates for deploys group (from the journal; reads only)
+deploys claim shop "looking at the build" [--for 4h]   # "I am on it" for a failure, so nobody else starts on it: runs out by itself (5m to 24h), `claim --done shop` sooner, `claim` lists them; `outages` shows the note next to an open outage
 deploys quiet-days [--days 30] [--project <name>] [--json]   # days (UTC) without a deploy and without a failure, from the journal; reads only
 deploys slowbuilds [--days 30] [--recent 3] [--threshold 40] [--project <name>] [--json]   # projects whose newest builds are more than 40% slower than their usual build time (median of the older ones); exit 1 when one is (from the journal; reads only)
 deploys settings export [--out <file>] | import <file> [--yes] | list   # this Mac's settings (rules, window, budget, groups, prices ...) as one JSON file for another Mac; never keys or webhook URLs; import shows what changes and writes only with --yes, keeping <name>.bak
+deploys settings backup [--keep 14] [--dir <folder>]   # the same export as a dated file in config/backups (0600), only when something changed; the oldest over --keep go. `settings backups [--json]` lists them, `settings import <file>` brings one back, `settings backup schedule on [03:30]|off` once a day
+deploys settings diff <file> [--json]    # field by field, what importing an export or a backup would change here: ~ changed, + comes, - goes (an import replaces a whole file); files the export lacks stay as they are
 deploys weeks [--days 7] [--project <name> | --by-project] [--json]   # the last --days days against the same number before: deploys, failure rate, typical recovery, open failures (from the journal; reads only)
 deploys export [--format csv|json] [--what journal|costs|all] [--days 30] [--project <name>] [--out <file>]   # journal and Vercel costs with a fixed schema (below); secrets in details masked, files 0600
 deploys clean [--root <dir>] [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]   # free disk space in old git worktrees: ignored build output, with --worktrees merged worktrees without changes, with --docker Docker's old build cache and dangling images (a report without --yes)
@@ -108,6 +112,7 @@ deploys secrets my-project              # added lines that look like a key or to
 git diff A..B | deploys secrets --stdin # the same on a diff you pipe in (for GitLab or any repo)
 deploys ci owner/repo [<ref>] [--wait 30m]   # the CI verdict of a commit
 deploys window                          # is the deploy window (window.json) open now?
+deploys window test "fri 16:00"         # would it be open then (the next Friday; also "16:00" today or "2026-12-24 16:00"), and which rule closes it; exit 1 when closed, --json
 deploys freeze                          # the closed times of window.json, numbered, and whether deploys are closed now (--json too)
 deploys freeze add fri 15:00            # close Fridays from 15:00 (<days>: fri, fri,sat, mon-fri, weekend, weekdays, daily; <to> is 24:00 unless given)
 deploys freeze add sat,sun 0 --reason "weekend"   # a reason is shown in the refusal
@@ -155,6 +160,7 @@ deploys hook add <name> <url> | remove <name> | list
 deploys config [--json] [--refresh]     # the effective config, and where each value came from
 deploys team add|remove owner/repo | list | refresh | journal
 deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # see JOURNAL.md
+deploys journal backup [--keep 30] [--dir <folder>]   # a copy of the journal in config/backups (0600), checked first like verify: a broken chain is copied all the same, named "-broken" and said (exit 1); no copy when nothing changed; the oldest over --keep go
 deploys readonly [on|off]               # observer mode: every command that changes something is refused
 ```
 
@@ -214,6 +220,8 @@ deploys team init me/my-repo > deploy-center.json   # a shared config from this 
 deploys schedule daily 09:00 [--when-green] [--by-rules]   # deploy-changed --yes once a day (launchd, or the cron line)
 deploys schedule daily 03:00 --when-green --skip-failed --between 03:00-05:00   # a nightly batch: what failed at the same commit waits, and a run launchd starts late (the Mac slept) starts nothing
 deploys schedule daily 09:00 --weekdays   # Monday to Friday only
+deploys schedule skip-next [--days 3]   # the next run (or the next 3) of the daily deploy starts nothing, the job stays on (a holiday); `schedule status` names the days, `schedule skip-clear` undoes it
+deploys agenda [--days 7] [--json]      # everything planned, soonest first: the daily deploy (with skipped days), prepare, deploy-at, the nightly check; a run that would deploy while the deploy window is closed is marked CLOSED with the rule
 deploys autoship on | off | status          # deploy by itself when every waiting commit matches your patterns (autoship.json; off by default)
 deploys autoship run --dry-run              # one check now: what would start, and why the rest waits (run --yes deploys)
 deploys schedule off | status [--json]
