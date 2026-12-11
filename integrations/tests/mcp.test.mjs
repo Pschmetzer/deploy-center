@@ -340,6 +340,11 @@ check("repos: read-only, the last result", !r.error && callLog().trim() === "rep
 writeFileSync(calls, "");
 r = await s.call("deploys_local_sessions");
 check("local sessions: read-only, the count and cloud unknown", !r.error && callLog().trim() === "local-sessions --json" && /"count":9/.test(r.text) && /"unknown"/.test(r.text), r.text + callLog());
+writeFileSync(calls, "");
+r = await s.call("deploys_control_list", { stuckOnly: true });
+check("control list: stuckOnly keeps only the stuck session, read with list --json", !r.error && callLog().trim() === "control list --json" && JSON.parse(r.text).map((x) => x.session).join() === "s1", r.text + callLog());
+r = await s.call("deploys_control_list");
+check("control list: all sessions without stuckOnly", !r.error && JSON.parse(r.text).length === 3, r.text);
 r = await s.call("deploys_idle", { days: 0 });
 check("idle refuses days below 1", r.error === true || /days must be/.test(r.text), r.text);
 r = await s.call("deploys_idle", { days: "7; rm" });

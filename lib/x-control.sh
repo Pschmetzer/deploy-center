@@ -4,9 +4,13 @@
 # The Claude Code plugin deploy-center (integrations/claude-code, option session_control) writes one heartbeat file per
 # session to <config>/control/sessions/<id>.json (scripts/session-beacon.sh). This command reads them:
 #
-#   deploys control list [--json] [--stuck-min N]   every session: folder, state, last activity, the Bash call that runs
+#   deploys control list [--json] [--stuck-min N] [--stuck] [--folder name]
+#                                                   every session: folder, state, last activity, the Bash call that runs
 #                                                   and for how long; `stuck` with a reason when it hangs; `waitingS`:
-#                                                   how long a session that ended its turn waits for you
+#                                                   how long a session that ended its turn waits for you; `asking`:
+#                                                   it waits for your answer to a permission question (never answered here);
+#                                                   `cpu` and `mb`: the session and what runs under it (as local-sessions);
+#                                                   --stuck: only stuck ones, exit 1 when there is one; --folder: one folder
 #   deploys control send <session> <text…> [--stop] a message to one session, handed over at its next step; --stop asks
 #                                                   it to stop and report instead of going on
 #   deploys control abort <session> [--yes] [--min-age S] [--note text]
@@ -14,6 +18,14 @@
 #                                                   (default 60: a hung test, a watcher, a prompt nobody answers) and tell
 #                                                   the session why; without --yes it only shows what would end
 #   deploys control clean [--days N]                remove heartbeats of sessions that ended over N days ago (default 1)
+#   deploys control watch [--every S] [--count N] [--stuck-min N] [--notify]
+#                                                   the list again every S seconds (default 5) until Ctrl-C, or N times;
+#                                                   --notify runs `alert` each round
+#   deploys control alert [--stuck-min N]           one desktop notification per stuck session, with its folder (the
+#                                                   usual way: macOS, DEPLOYS_NOTIFY_CMD); the same hang only once
+#   deploys control log <session> [--last N]       what Deploy Center handed that session, when and at which step
+#                                                   (the last N, default 20); read only
+#   deploys control unsend <session>                withdraw the messages that session has not read yet
 #   deploys control limit [<word> <min>|<word> --unset]
 #                                                   how long a Bash call whose command contains <word> may run before it
 #                                                   counts as stuck (built in: xcodebuild 45, docker build 30, ...);
@@ -23,7 +35,7 @@
 # it. Nothing here approves anything for a session, changes its permissions or runs text from a message: a message is
 # plain text the session reads; ending a call is a signal to its processes, only with --yes.
 # Sourced by deploys; uses die, die_usage, json, CONFIG_DIR.
-# x-command: control | watch the Claude Code sessions on this Mac, send them a message, end a hung test | deploys control list|send|abort|clean|limit [--json]
+# x-command: control | watch the Claude Code sessions on this Mac, send them a message, end a hung test | deploys control list|watch|alert|send|abort|clean|limit [--json]
 
 CONTROL_DIR="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/control"
 
@@ -86,17 +98,24 @@ control_rows() {
       alive=true; calls="$(control_calls "$pid" "$rows")"
     fi
     one="$(jq -c --argjson now "$now" --argjson alive "$alive" --argjson calls "$calls" --argjson min "$min" --argjson lim "$limits" \
-      --arg inbox "$([ -f "$CONTROL_DIR/inbox/$(basename "$f" .json).jsonl" ] && echo 1)" '
+      --arg inbox "$(b="$CONTROL_DIR/inbox/$(basename "$f" .json).jsonl"; if [ -f "$b" ]; then head -n 1 "$b" | jq -r '.at // 0' 2>/dev/null || echo 0; fi)" '
       . + {alive: $alive, calls: $calls, idleS: ($now - (.lastAt // $now)),
-           bashS: (if .bash then $now - .bash.since else null end), pending: ($inbox == "1")}
+           bashS: (if .bash then $now - .bash.since else null end), pending: ($inbox != ""),
+           pendingS: (if $inbox == "" then null else ($inbox | tonumber? // 0) as $a | (if $a > 0 then $now - $a else null end) end)}
       # a Bash call whose command names a long build may run longer: the largest matching rule, else the default
       | .stuckAfterMin = ((.bash.command // "") as $c
           | ([$lim | to_entries[] | select(.key as $k | $c | contains($k)) | .value] | max) // $min)
       | .state = (if .state == "ended" then "ended" elif ($alive | not) then "gone" else .state end)
       # how long it waits for you: since its turn ended (the Stop hook), while nothing else happened
-      | .waitingS = (if .state == "waiting" then .idleS else null end)
+      | .waitingS = (if .state == "waiting" then $now - (.waitingSince // .lastAt // $now) else null end)
+      | .askingS = (if .asking and (.state == "working" or .state == "waiting") then $now - .asking.since else null end)
       | .reason = (
           if .state != "working" then null
+          # a permission question waits for the user, it is no hang; but no hook tells when it was approved, so past
+          # the limit an approved call that hangs counts again
+          elif .asking.kind == "permission" and .askingS < .stuckAfterMin * 60 then null
+          elif .asking.kind == "permission" then
+            "no answer to a permission question for \(.askingS / 60 | floor) min, or the approved call hangs (its limit is \(.stuckAfterMin))"
           elif .bashS != null and .bashS >= .stuckAfterMin * 60 then
             "a Bash call runs for \(.bashS / 60 | floor) min, its limit is \(.stuckAfterMin) (a hung test, a watcher, or an approval nobody gave)"
           elif .bashS == null and .idleS >= $min * 60 then "no step for \(.idleS / 60 | floor) min"
@@ -104,7 +123,15 @@ control_rows() {
       | .stuck = (.reason != null)' "$f" 2>/dev/null)" || continue
     out="$out$one"$'\n'
   done
-  printf '%s' "$out" | jq -sc 'sort_by(-(.lastAt // 0))'
+  out="$(printf '%s' "$out" | jq -sc 'sort_by(-(.lastAt // 0))')"
+  # CPU (percent) and memory (MB) of each live session: its Claude Code process and everything under it, measured
+  # the way `deploys local-sessions` does (lsess_procs); null when that file is not there.
+  local pids procs='{}'
+  pids="$(jq -r '[.[] | select(.alive) | .pid] | join(" ")' <<<"$out")"
+  if [ -n "$pids" ] && declare -F lsess_procs >/dev/null; then procs="$(lsess_procs "$pids" "$now" 2>/dev/null)"; fi
+  [ -n "$procs" ] || procs='{}'
+  jq -c --argjson p "$procs" 'map((.alive and .state != "ended") as $on | . + {cpu: (if $on then $p[(.pid | tostring)].cpu else null end),
+    mb: (if $on then $p[(.pid | tostring)].mb else null end)})' <<<"$out" 2>/dev/null || printf '%s\n' "$out"
 }
 
 # control_resolve <word>: the session id it names (an id, its start, or a folder name with one live session), or dies.
@@ -138,6 +165,26 @@ control_send() {
   chmod 600 "$box" 2>/dev/null || true
 }
 
+# control_alert [<stuck minutes>]: notify each stuck live session once per hang (the session and the start of the hung
+# call, or of its silence, is the key in <config>/control/alerted.json). Prints the folders it notified about.
+control_alert() {
+  local rows seen new msgs line f="$CONTROL_DIR/alerted.json"
+  rows="$(control_rows "${1:-}")"
+  seen='{}'; [ -s "$f" ] && jq -e 'type == "object"' "$f" >/dev/null 2>&1 && seen="$(cat "$f")"
+  # the hangs now: {session: key}; one that is not stuck any more drops out, so a new hang is told again
+  new="$(jq -c '[.[] | select(.stuck and .state == "working") | {key: .session, value: "\(.session):\(.bash.since // ("idle" + ((.lastAt // 0) | tostring)))"}] | from_entries' <<<"$rows")"
+  msgs="$(jq -r --argjson seen "$seen" '.[] | select(.stuck and .state == "working")
+    | select($seen[.session] != "\(.session):\(.bash.since // ("idle" + ((.lastAt // 0) | tostring)))")
+    | "\(.cwd | split("/") | map(select(. != "")) | last // "?"): \(.reason)"' <<<"$rows")"
+  ( umask 077; mkdir -p "$CONTROL_DIR" && printf '%s\n' "$new" > "$f.$$" && mv -f "$f.$$" "$f" ) 2>/dev/null || true
+  [ -n "$msgs" ] || return 0
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    af_notify "Claude Code session stuck in $line" >/dev/null
+    printf '%s\n' "$line"
+  done <<<"$msgs"
+}
+
 # control_end_tree <pid>: TERM to the call and everything under it, KILL after 3 s for what is left.
 control_end_tree() {
   local root="$1" pids rows
@@ -156,23 +203,43 @@ x_control_main() {
   case "$sub" in
     list|ls)
       while [ "$#" -gt 0 ]; do
-        case "$1" in --stuck-min) min="${2:-}"; shift ;; *) die_usage "Usage: deploys control list [--json] [--stuck-min N]" ;; esac; shift
+        case "$1" in
+          --stuck-min) min="${2:-}"; shift ;;
+          --stuck) stop=1 ;;
+          --folder) note="${2:-}"; [ -n "$note" ] || die_usage "--folder needs a folder name."; shift ;;
+          *) die_usage "Usage: deploys control list [--json] [--stuck-min N] [--stuck] [--folder name]" ;;
+        esac; shift
       done
       case "$min" in ''|*[!0-9]*) min="" ;; esac
       row="$(control_rows "$min")"
-      if [ "${json:-0}" = 1 ]; then printf '%s\n' "$row"; return 0; fi
+      local all; all="$(jq length <<<"$row")"
+      if [ "$stop" = 1 ] || [ -n "$note" ]; then
+        row="$(jq -c --argjson s "$stop" --arg f "$note" 'map(select(($s == 0 or (.stuck and .state == "working"))
+          and ($f == "" or (.cwd | split("/") | map(select(. != "")) | last // "") == ($f | split("/") | map(select(. != "")) | last // ""))))' <<<"$row")"
+      fi
+      # --stuck in a script: exit 1 while a session hangs
+      if [ "$stop" = 1 ] && [ "$(jq length <<<"$row")" -gt 0 ]; then n=1; else n=0; fi
+      if [ "${json:-0}" = 1 ]; then printf '%s\n' "$row"; return "$n"; fi
+      if [ "$all" -gt 0 ] && [ "$(jq length <<<"$row")" = 0 ]; then
+        if [ "$stop" = 1 ]; then echo "No stuck session${note:+ in $note}."; else echo "No session in $note."; fi
+        return 0
+      fi
       [ "$(jq length <<<"$row")" -gt 0 ] || {
         echo "No session has reported yet. Turn on session_control in the Claude Code plugin deploy-center (/plugin), then start a session."
         return 0; }
       jq -r 'map(select(.state != "ended" and .state != "gone")) as $live
-        | "\($live | length) live, \($live | map(select(.stuck)) | length) stuck",
+        | "\($live | length) live, \($live | map(select(.stuck)) | length) stuck"
+            + ($live | map(select(.askingS != null and .asking.kind == "permission")) | length | if . > 0 then ", \(.) wait for your answer" else "" end),
           (.[] | select(.state != "ended" and .state != "gone")
-           | "  \(if .stuck then "!" else " " end) \(.session[0:8])  \(.state | .[0:8] | . + (" " * (8 - length)))  \(.cwd | split("/") | last)"
-             + (if .bash then "  · Bash \(.bashS / 60 | floor) min: \(.bash.command[0:60])"
+           | "  \(if .stuck then "!" elif .askingS != null and .asking.kind == "permission" then "?" else " " end) \(.session[0:8])  \(.state | .[0:8] | . + (" " * (8 - length)))  \(.cwd | split("/") | last)"
+             + (if .cpu != null then "  · \(.cpu)% CPU, \(.mb) MB" else "" end)
+             + (if .bash and .asking.kind != "permission" then "  · Bash \(.bashS / 60 | floor) min: \(.bash.command[0:60])"
+                elif .askingS != null and .asking.kind == "permission" then "  · waits for your answer to a permission question \(.askingS / 60 | floor) min (answer it in the session)"
                 elif .waitingS != null then "  · waits for you \(.waitingS / 60 | floor) min"
                 else "  · last step \(.idleS / 60 | floor) min ago" end)
-             + (if .pending then "  · message waiting" else "" end)
+             + (if .pending then "  · message waiting\(if .pendingS != null then " \(.pendingS / 60 | floor) min" else "" end)" else "" end)
              + (if .stuck then "\n       \(.reason)" else "" end))' <<<"$row"
+      return "$n"
       ;;
     send)
       id="$(control_resolve "${1:-}")"; shift || true
@@ -222,6 +289,65 @@ x_control_main() {
         rm -f "$CONTROL_DIR/sessions/$id.json" "$CONTROL_DIR/inbox/$id.jsonl" "$CONTROL_DIR/delivered-$id.log"; n=$((n+1))
       done
       if [ "${json:-0}" = 1 ]; then jq -cn --argjson n "$n" '{removed: $n}'; else echo "Removed $n ended session(s)."; fi
+      ;;
+    watch)
+      local every=5 count=0 round=0 pass=()
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          --every) every="${2:-}"; shift ;;
+          --count) count="${2:-}"; shift ;;
+          --stuck-min) pass+=(--stuck-min "${2:-}"); min="${2:-}"; shift ;;
+          --notify) yes=1 ;;
+          *) die_usage "Usage: deploys control watch [--every S] [--count N] [--stuck-min N] [--notify]" ;;
+        esac; shift
+      done
+      case "$every" in ''|*[!0-9]*) every=0 ;; esac
+      every=$((10#$every)); [ "$every" -ge 1 ] || die_usage "--every takes seconds (1 or more)."
+      case "$count" in ''|*[!0-9]*) die_usage "--count takes a number." ;; esac
+      while :; do
+        round=$((round + 1))
+        if [ "${json:-0}" != 1 ]; then
+          if [ -t 1 ]; then clear 2>/dev/null || true; fi   # a pipe or file gets no control characters
+          echo "$(date '+%H:%M:%S')  every ${every}s, Ctrl-C ends"
+        fi
+        x_control_main list ${pass[@]+"${pass[@]}"}
+        if [ "$yes" = 1 ]; then n="$(control_alert "$min" | grep -c .)"; [ "$n" = 0 ] || [ "${json:-0}" = 1 ] || echo "Notified about $n stuck session(s)."; fi
+        [ "$count" -gt 0 ] && [ "$round" -ge "$count" ] && break
+        [ "${json:-0}" = 1 ] || echo
+        sleep "$every"
+      done
+      ;;
+    alert)
+      while [ "$#" -gt 0 ]; do case "$1" in --stuck-min) min="${2:-}"; shift ;; *) die_usage "Usage: deploys control alert [--stuck-min N]" ;; esac; shift; done
+      case "$min" in ''|*[!0-9]*) min="" ;; esac
+      text="$(control_alert "$min")"
+      if [ "${json:-0}" = 1 ]; then printf '%s\n' "$text" | jq -Rsc 'split("\n") | map(select(length > 0)) | {notified: .}'
+      elif [ -n "$text" ]; then printf 'Notified: %s\n' "$text"
+      else echo "No new stuck session."; fi
+      ;;
+    log)
+      id="$(control_resolve "${1:-}")"; shift || true
+      n=20
+      while [ "$#" -gt 0 ]; do case "$1" in --last) n="${2:-}"; shift ;; *) die_usage "Usage: deploys control log <session> [--last N]" ;; esac; shift; done
+      case "$n" in ''|*[!0-9]*|0) die_usage "--last takes a number (1 or more)." ;; esac
+      row="$CONTROL_DIR/delivered-$id.log"
+      text="$( { if [ -f "$row" ]; then tail -n "$n" "$row"; fi; } | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t")
+        | {at: (.[0] | tonumber? // null), event: (.[1] // ""), text: (.[2:] | join(" "))})')"
+      [ -n "$text" ] || text='[]'
+      if [ "${json:-0}" = 1 ]; then jq -c --arg s "$id" '{session: $s, delivered: .}' <<<"$text"; return 0; fi
+      if [ "$(jq length <<<"$text")" = 0 ]; then echo "${id:0:8}: nothing handed over yet."; return 0; fi
+      echo "Handed to ${id:0:8} (newest last):"
+      jq -r '.[] | "  \(if .at then (.at | strflocaltime("%Y-%m-%d %H:%M")) else "?" end)  \(.event | . + (" " * ([18 - length, 1] | max)))\(.text[0:120])"' <<<"$text"
+      ;;
+    unsend)
+      id="$(control_resolve "${1:-}")"; shift || true
+      [ "$#" -eq 0 ] || die_usage "Usage: deploys control unsend <session>"
+      row="$CONTROL_DIR/inbox/$id.jsonl" n=0
+      # Claimed first, like the hook does: a message is either handed over or withdrawn, never both.
+      if [ -f "$row" ] && mv -f "$row" "$row.unsend.$$" 2>/dev/null; then n="$(grep -c . "$row.unsend.$$" || true)"; rm -f "$row.unsend.$$"; fi
+      if [ "${json:-0}" = 1 ]; then jq -cn --arg s "$id" --argjson n "${n:-0}" '{session: $s, withdrawn: $n}'
+      elif [ "${n:-0}" = 0 ]; then echo "${id:0:8}: no message waits (it was read already, or none was sent)."
+      else echo "Withdrew ${n} message(s) from ${id:0:8}."; fi
       ;;
     limit|limits)
       if [ "$#" -eq 0 ]; then
