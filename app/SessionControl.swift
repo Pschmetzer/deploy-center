@@ -213,8 +213,11 @@ enum SessionControlText {
         return L("Claude Code: \(l.count) live", "Claude Code: \(l.count) aktiv")
     }
 
-    /// One notification per session and reason: a different reason later is news again.
-    static func stuckKey(_ s: ControlSession) -> String { "\(s.session):\(s.reason ?? "")" }
+    /// One notification per session and reason: a different reason later is news again. The numbers are left
+    /// out: the reason says "runs for 25 min", and the next minute must not announce the same hang again.
+    static func stuckKey(_ s: ControlSession) -> String {
+        "\(s.session):" + (s.reason ?? "").replacingOccurrences(of: "[0-9]+", with: "#", options: .regularExpression)
+    }
 
     /// The keys to announce now, and the keys to remember (only what is still stuck, so the memory stays small).
     static func newlyStuck(_ all: [ControlSession], seen: Set<String>) -> (announce: [ControlSession], keep: Set<String>) {
