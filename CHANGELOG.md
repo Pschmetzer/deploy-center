@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A row whose newest deploy failed in an earlier run (before a restart, say) shows the first line of that error again, from the history, instead of only "Last deploy … · Error"; the tooltip has the whole text
 - Mac app: Shortcuts, Spotlight and Siri actions. "What waits to go live" and "Failed deploys" answer and give the number for an automation, "Status of a project" says whether it is live, waiting, deploying or failed, "Show a project" opens it in the window, and "Deploy a project" asks in Shortcuts first and then goes the window's usual way (deploy window, typed names, the time to undo). The build now writes the App Intents metadata, so the widget settings work on the Mac too.
 - `deploys settings diff <file>` shows field by field what importing an export or a backup would change here (a value that changes, comes or goes), not only which files; `--json` for scripts
 
