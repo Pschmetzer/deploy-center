@@ -3,6 +3,14 @@
 ## Unreleased
 
 - Security: a Netlify build hook URL (anyone with it can start a build) no longer shows in the process list: `deploys netlify deploy` hands it to curl on stdin, and the stored hooks reach `jq` from a file instead of an argument. A Cloudflare token from the environment with a quote or line break is refused like the other keys, and a deploy hook's curl errors go to a private temp file
+- Main window: ⇧⌥↓ / ⇧⌥↑ moves the keyboard highlight to the next / previous row that waits to go live, and ⌘L opens the build log of the highlighted row; both listed in ⌘/
+- Mac app: a Focus filter (System Settings → Focus → Deploy Center notifications) limits notifications to chosen projects, or to failures, while that Focus is on; a broken live site still gets through
+- Claude Code sessions window: "message waiting" says for how long, and "Withdraw …" takes back messages the session has not read yet (asks first; `deploys control unsend`)
+
+- Claude Code sessions window: a session with an open permission question says so ("Waits 3 min for your answer in its terminal"). Only shown: it is answered in the session's terminal, never by Deploy Center
+- `deploys checklist [<project>]`: your own points to look at before deploying a project (`checklist add <project|*> "text"`, `remove`), a reminder that holds nothing back; `--json` for the app and the Ship skill
+- `deploys lint` checks the settings files of the config folder (window, budget, slo, checklists, limits and the rest) for syntax and the fields each expects, with the rule and the problem; exit 1 on a problem
+- Mac widgets: a new "Mac load" widget shows the load guard's level, free memory and disk, how warm the Mac runs, the heavy checks and whether the load brake is paused (until when); it only shows, a tap opens the app
 - `deploys rollback <project> --dry-run` says which deploy a rollback would go back to (its id, commit, age and whether it was live) and what is live now, and rolls nothing back; it is allowed in observer mode, `--json` for scripts. Vercel and Render name the exact deploy their rollback picks; other hosts show the last deploys
 - Main window: ⇧⌘C copies the names of the ticked projects, one per line (masked in demo mode); listed in ⌘/
 
@@ -27,7 +35,6 @@
 - Claude Code sessions window: the title counts the sessions by state ("3 working · 1 waiting · 1 stuck")
 
 - The menu bar's failed list and count, and "Failed deploys" in Shortcuts, now include a project whose very first deploy failed (it showed as never deployed).
-
 - Main window: ⌥↓ / ⌥↑ moves the keyboard highlight to the next / previous failed row, in the order the list shows them, and wraps around; listed in ⌘/. It only moves the highlight
 - `deploys handover` adds a line when the month's forecast is near or over the budget of `deploys budget` (as `deploys forecast` says it), so the next person on duty knows before deploying; `--no-budget` leaves out the one billing read, `--json` has it as `budget`
 - Main window: when ticked rows are hidden by the search or a filter, the footer says how many ("2 ticked rows are filtered out · Show"), since a deploy takes them along
