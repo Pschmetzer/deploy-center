@@ -212,6 +212,10 @@ printf '{}\n200\n' > "$tmp/fx/vercel/POST_v1_projects_prj_alpha_rollback_dpl_o1.
 out="$(lib 'vercel_rollback alpha')"; rc=$?
 expect "rollback: relative to the live deployment, not the newest" "$rc:$(echo "$out" | jq -r .id)" "0:dpl_o1"
 fresh
+printf '{"deployments":[{"uid":"dpl_n3","meta":{"githubCommitSha":"c3"}},{"uid":"dpl_alpha1","meta":{"githubCommitSha":"c2"}},{"uid":"dpl_o1","createdAt":1700000000000,"isRollbackCandidate":true,"meta":{"githubCommitSha":"c1"}}]}\n200\n' > "$RB"
+out="$(lib 'vercel_rollback_target alpha')"
+expect "rollback target (--dry-run): the same one, nothing posted" "$(echo "$out" | jq -c '[.id, .sha, .createdAt, .wasLive, .liveId]'):$(calls -- '--method POST')" '["dpl_o1","c1",1700000000,true,"dpl_alpha1"]:0'
+fresh
 printf '{"deployments":[{"uid":"dpl_n3"},{"uid":"dpl_o1"}]}\n200\n' > "$RB"
 lib 'vercel_rollback alpha' >/dev/null; rc=$?
 expect "rollback: the live deployment is not in the list: refused, nothing posted" "$rc:$(calls -- '--method POST'):$(grep -c 'not among its 20 newest' "$tmp/err")" "1:0:1"

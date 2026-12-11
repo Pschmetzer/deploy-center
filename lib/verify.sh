@@ -320,3 +320,37 @@ verify_main() {
     journal_add "$plat" "$p" failed "Check failed ($codes) and the rollback failed too"
     report false false false 2
 }
+
+# rollback_dry <platform> <provider id> <name> [<deploy>]: `deploys rollback <p> --dry-run`. Names the deploy a rollback would
+# go back to (its id, commit, age, whether it was live) and starts nothing. A provider with <p>_rollback_target answers
+# from the same choice its rollback makes; any other says it cannot tell ahead and shows the last deploys instead.
+rollback_dry() {
+  local plat="$1" pid="$2" name="$3" want="${4:-}" label t now
+  label="$(meta_str "$plat" label 2>/dev/null)"; [ -n "$label" ] || label="$plat"
+  if [ -n "$want" ]; then
+    t="$(jq -nc --arg i "$want" '{id:$i, sha:null, createdAt:null, wasLive:null, liveId:null, asked:true}')"
+  elif declare -F "${plat}_rollback_target" >/dev/null; then
+    t="$("${plat}_rollback_target" "$pid")" || return 1
+  else
+    if [ "${json:-0}" = 1 ]; then jq -nc --arg p "$name" --arg pl "$label" '{project:$p, platform:$pl, target:null, known:false, started:false}'; return 0; fi
+    echo "$label does not say ahead which deploy a rollback of $name goes back to (its rollback picks it). The last deploys:"
+    "$SELF" history "$plat:$name" 5 2>/dev/null || "$SELF" history "$name" 5 2>/dev/null || echo "  (the history could not be read)"
+    echo "Nothing was rolled back. To do it: deploys rollback $name"
+    return 0
+  fi
+  now="$(date +%s)"
+  if [ "${json:-0}" = 1 ]; then
+    jq -c --arg p "$name" --arg pl "$label" --argjson now "$now" '{project:$p, platform:$pl, known:true, started:false,
+      target:(del(.projectId, .asked) + {ageSeconds:(if (.createdAt | type) == "number" then $now - .createdAt else null end)})}' <<<"$t"
+    return 0
+  fi
+  jq -r --arg p "$name" --arg pl "$label" --argjson now "$now" '
+    def ago: if . == null then "unknown" else ($now - .) as $s | if $s < 3600 then "\($s / 60 | floor) min ago" elif $s < 172800 then "\($s / 3600 | floor) h ago" else "\($s / 86400 | floor) days ago" end end;
+    (if .asked then "A rollback of \($p) (\($pl)) to the deploy you named:" else "A rollback of \($p) (\($pl)) would go back to:" end),
+    "  deploy    \(.id)",
+    "  commit    \(if .sha then .sha[0:7] else "unknown" end)",
+    "  made      \(if .createdAt then "\(.createdAt | strftime("%Y-%m-%d %H:%M")) UTC (\(.createdAt | ago))" else "unknown" end)",
+    "  was live  \(if .wasLive == true then "yes" elif .wasLive == false then "no (never production)" else "unknown" end)",
+    (if .liveId then "  live now  \(.liveId)" else empty end)' <<<"$t"
+  echo "Nothing was rolled back. To do it: deploys rollback $name${want:+ $want}"
+}
