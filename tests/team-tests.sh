@@ -208,6 +208,16 @@ fresh
   expect "290: a GitHub error is an error, not an empty list" "$(team_approvals acme/shop eeee555 dev-one | jq -r '.error')" "gh: Not Found (HTTP 404)"
   out="$(team_gate render api acme/shop main eeee555 2>&1)"; rc=$?
   expect "290: team_gate says GitHub could not be read" "$rc:$(echo "$out" | grep -c 'could not be read to check them'):$(echo "$out" | grep -c 'Found none')" "1:1:0"
+  # A freeze is checked again with the name the platform answered (a Render srv- id finds no project
+  # before), also when no approval is needed (docs needs 0).
+  cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/overrides.gate"
+  jq -c '. + {projects:((.projects // {}) + {docs:{freeze:{from:"2026-11-09", to:"2026-11-11", reason:"Audit"}}})}' "$tmp/overrides.gate" > "$DEPLOYS_CONFIG/overrides.json"
+  rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+  out="$(team_gate render docs acme/shop main 2>&1)"; rc=$?
+  expect "freeze: team_gate refuses with 0 approvals needed" "$rc:$(echo "$out" | grep -c 'No deploys of docs now: the shared deploy freeze "Audit"')" "1:1"
+  out="$(forced=1 force_reason="hotfix" team_gate render docs acme/shop main 2>&1)"; rc=$?
+  expect "freeze: team_gate lets a forced start through and journals it" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/journal.jsonl" | jq -r '"\(.result) \(.name)"')" "0:forced docs"
+  cp "$tmp/overrides.gate" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
   [ "$fails" = 0 ] || exit 1
 ) || fails=$((fails + 1))
 
@@ -228,6 +238,31 @@ expect "approved: started" "$rc:$(echo "$out" | grep -c 'Vercel: web started')" 
 has "approved: it says by whom" "$out" "approved by dev-two (review on PR #12)"
 expect "the approved commit is the one deployed (pinned)" "$(grep 'vercel POST' "$CALLS")" "vercel POST sha=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa ref=main target=production"
 expect "an approved deploy is journaled" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.project) \(.by) \(.approvals[0].user)"')" "approved web dev-one dev-two"
+
+# A shared freeze: every Mac that reads the file refuses, even an approved commit; this Mac can add one, not lift one.
+cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/overrides.keep"
+jq -c '. + {freeze:[{from:"2026-11-09", to:"2026-11-11", reason:"Release week"}]}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+cfg="$("${D[@]}" config --json)"
+expect "freeze: from overrides.json, with its source" "$(q '.projects.web.freeze.value | map("\(.reason) \(.source)") | join("|")')" "Release week overrides.json"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "freeze: an approved deploy is refused inside it" "$rc:$(echo "$out" | grep -c 'No deploys of web now: the shared deploy freeze "Release week" (until 2026-11-11')" "1:1"
+expect "freeze: nothing was sent to Vercel" "$(grep -c 'vercel POST' "$CALLS")" "0"
+jq -c '. + {freeze:[{from:"2026-11-11", to:"2026-11-12", reason:"Later"}]}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "freeze: outside it the deploy starts" "$rc:$(grep -c 'vercel POST' "$CALLS")" "0:1"
+jq -c '. + {projects:(.projects + {web:(.projects.web + {freeze:{from:"2026-11-10 09:00", to:"2026-11-10 11:00"}})})}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "freeze: one project, by the hour (10:00 inside 09:00-11:00)" "$rc:$(echo "$out" | grep -c 'shared deploy freeze (until 2026-11-10 11:00')" "1:1"
+jq -c '. + {projects:(.projects + {web:(.projects.web + {freeze:{from:"2026-11-10 08:00", to:"2026-11-10 10:00"}})})}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "freeze: its last minute is included (10:00 with to 10:00)" "$rc:$(grep -c 'vercel POST' "$CALLS")" "1:0"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --force "release fix" 2>&1)"; rc=$?
+expect "freeze: --force with a reason goes through" "$rc:$(grep -c 'vercel POST' "$CALLS")" "0:1"
+cp "$tmp/overrides.keep" "$DEPLOYS_CONFIG/overrides.json"
 
 fresh
 out="$(GH_HEAD=cccc333cccc333cccc333cccc333cccc333cccc "${D[@]}" deploy web 2>&1)"; rc=$?

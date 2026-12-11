@@ -43,14 +43,31 @@ prüft dein Editor die Datei beim Tippen.
 
 | Schlüssel | Was er bewirkt |
 |---|---|
-| `approvals`, `health`, `window` auf oberster Ebene | Standardwerte für jedes Projekt, das aus diesem Repo deployt |
-| `projects.<name>` | Ein Vercel-Projekt oder ein Render-Dienst: `platform`, `repo` (Standard: dieses Repo), `branch`, `health`, `window`, `approvals`, `ignored` |
+| `approvals`, `health`, `window`, `freeze` auf oberster Ebene | Standardwerte für jedes Projekt, das aus diesem Repo deployt |
+| `projects.<name>` | Ein Vercel-Projekt oder ein Render-Dienst: `platform`, `repo` (Standard: dieses Repo), `branch`, `health`, `window`, `freeze`, `approvals`, `ignored` |
 | `ignored` | Wird bei `deploys changed` und `deploy-changed` ausgelassen |
 | `groups.<name>` | Projekte, die zusammen deployt werden, in Reihenfolge. `deploys deploy shop` startet `shop-web`, sobald `shop-api` live ist |
 | `observers` | GitHub-Logins, die ansehen, aber nicht deployen dürfen |
 
 `health` und `window` werden hier gespeichert und angezeigt. Die Prüfungen für sicheres Deployen nutzen sie (Health-Check
 nach einem Deploy, Deploy-Fenster). Diese Datei legt nur fest, was sie sind.
+
+### Ein gemeinsamer Freeze
+
+`freeze` sperrt Deploys für eine Zeitspanne auf jedem Mac, der die Datei liest, egal was das Fenster sagt:
+
+```json
+"freeze": [
+  { "from": "2026-12-20", "to": "2027-01-06", "reason": "Feiertage", "tz": "Europe/Berlin" },
+  { "from": "2026-11-27 15:00", "to": "2026-11-27 23:00", "reason": "Launch" }
+]
+```
+
+`from` und `to` zählen beide mit: ein Datum heißt der ganze Tag, ein Datum mit `HH:MM` diese Minute, in `tz` (Standard
+UTC). Auf oberster Ebene gilt er für jedes Projekt des Repos, unter `projects.<name>` für eines. Freezes addieren sich:
+einer in `overrides.json` auf deinem Mac sperrt mehr, und nichts hebt einen aus der gemeinsamen Datei auf. Während eines
+Freezes lehnen `deploys deploy`, `deploy-changed`, geplante Deploys und die App mit Grund und Ende ab; `--force "warum"`
+geht durch und landet im Journal, wie bei einem geschlossenen Fenster.
 
 ### Welche Repos gelesen werden
 
