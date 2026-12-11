@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys tips` suggests `deploys journal backup` (and `journal restore`) once there is a journal and no copy of it
 - Claude Code sessions window: sort by load, the session with the most CPU first.
 - `deploys doctor --text` says how old the newest journal backup is: a `FIX` after 14 days (`DEPLOYS_BACKUP_DAYS`), a note when there is none yet
 - Claude Code sessions window: an optional notification when a session ends (off at first, never for muted sessions).
