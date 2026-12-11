@@ -179,6 +179,16 @@ This starts the members of `groups.shop` in order. Each one waits until the one 
 (`deploys watch`). A failure stops the rest. Every member goes through the observer and approval
 checks on its own.
 
+## Who deployed what
+
+Every line `deploys` writes to the journal names who ran it, in `by`: `DEPLOYS_BY` when it is set (a CI job sets
+the GitHub actor there), else your GitHub login as `gh` gave it last (from the cache, no network), else the account
+on this Mac. `deploys timeline` shows it ("– by dev-one"), and `integrations/notify/watch.sh` puts it into the
+message as "Started by".
+
+`deploys history <project>` has a BY column where the platform says who started a deploy: Vercel (the user, or the
+commit author GitHub names for a push) and Netlify (the committer).
+
 ## Files
 
 | File | Where | What |
