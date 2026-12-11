@@ -1464,7 +1464,8 @@ struct ContentView: View {
             let complete = store.costs?.buildsComplete == true
             // One timer for the whole list: "3 minutes ago" in every row moves on once a minute.
             TimelineView(.everyMinute) { _ in
-            List {
+            // The list's selection is a keyboard highlight (↑/↓), not the ticks: space ticks, return opens.
+            List(selection: $cursor) {
                 ForEach(RepoGroup.groups(visible)) { g in
                     if g.showsHeader, let repo = g.repo {
                         Section {
@@ -1480,8 +1481,21 @@ struct ContentView: View {
                 }
             }
             .listStyle(.inset)
+            .onKeyPress(.space) { keyTick() }
+            .onKeyPress(.return) { keyOpen() }
             }
         }
+    }
+
+    /// The row the keyboard highlight is on (`Store.key`).
+    @State private var cursor: String?
+    private func keyTick() -> KeyPress.Result {
+        guard let i = ListKeys.item(cursor, in: visible), ListKeys.canTick(i) else { return .ignored }
+        tick(i); return .handled
+    }
+    private func keyOpen() -> KeyPress.Result {
+        guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }
+        detailItem = i; return .handled
     }
 
     /// Searches kept by the person (one per line), e.g. `is:failed host:render`. Only text; nothing runs.
@@ -1597,6 +1611,7 @@ struct ContentView: View {
             // A merged fix waits for a click: the row stands out until it is live.
             .listRowBackground(isMerged(fix) ? ground(Color.good, 0.12) : nil)
             .contextMenu { rowMenu(item) }
+            .tag(Store.key(item))
     }
 
     /// Deploy, Log, Open site; the rest under More.
