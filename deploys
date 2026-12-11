@@ -881,9 +881,7 @@ par_fn head_of head_why gh_etag
 # A key for the wrappers above: a repo or a branch may hold a quote (git allows one in a branch name).
 json_esc() { case "$1" in *[\"\\[:cntrl:]]*) printf '%s' "$1" | jq -Rj '@json | .[1:-1]' ;; *) printf '%s' "$1" ;; esac; }; par_fn json_esc
 # What each wrapper ({"k", "a": the raw answer}) becomes; a record already made (an error, GitLab) stays.
-# shellcheck disable=SC2016  # jq, not bash
 HEAD_JQ='{key:.k, value:{at:(.a.commit.committer.date|fromdateiso8601), msg:(.a.commit.message|split("\n")[0]), sha:.a.sha}}'
-# shellcheck disable=SC2016
 OPENS_JQ='{key:.k, value:{all:(.a|length), partial:((.a|length) >= 100), drafts:(.a|map(select(.draft))|length), bots:(.a|map(select(.user.type=="Bot"))|length)}}'
 git_merge() {  # git_merge <dir> <jq for a wrapper>: {key: value} from every *.json in the folder, with one jq
   local f r e="if has(\"a\") then (try ($2) catch empty) else . end"
