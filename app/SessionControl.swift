@@ -568,6 +568,15 @@ enum SessionControlText {
         return t + (n == 1 ? L(" · 1 step", " · 1 Schritt") : L(" · \(n) steps", " · \(n) Schritte"))
     }
 
+    /// The pace (IDEEN-25 2): "12 steps/h", once the session has run 30 minutes and made 10 steps; nil before.
+    static func pace(_ s: ControlSession, now: Date) -> String? {
+        guard let start = s.startedAt, start > 0, let n = s.tools, n >= 10 else { return nil }
+        let hours = (now.timeIntervalSince1970 - start) / 3600
+        guard hours >= 0.5 else { return nil }
+        let r = Int((n / hours).rounded())
+        return L("\(r) steps/h", "\(r) Schritte/h")
+    }
+
     /// A quiet hint after eight hours (IDEEN-24 7): a long session carries a long context, and a fresh start is often
     /// quicker. Only a hint; nothing is ended. Nil before eight hours or without a start time.
     static func longHint(_ s: ControlSession, now: Date) -> String? {
@@ -1200,7 +1209,9 @@ struct SessionControlView: View {
                         .background(Capsule().fill(Color.secondary.opacity(0.15)))
                         .help(L("Where this session runs", "Wo diese Sitzung läuft"))
                 }
-                if let r = SessionControlText.runtime(s, now: Date()) { Text(r).font(.caption).foregroundStyle(.tertiary) }
+                if let r = SessionControlText.runtime(s, now: Date()) {
+                    Text(r + (SessionControlText.pace(s, now: Date()).map { " · " + $0 } ?? "")).font(.caption).foregroundStyle(.tertiary)
+                }
                 if let n = SessionControlText.sameFolder(store.live)[s.cwd] {
                     Label(SessionControlText.sameFolderText(n), systemImage: "square.on.square").font(.caption).foregroundStyle(.orange)
                         .help(L("Several sessions change the same folder; they can get in each other's way",

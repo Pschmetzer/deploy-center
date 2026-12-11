@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the runtime line adds the pace, steps per hour.
 - Claude Code sessions window: the search also finds a session's own name.
 - Main window: ⌥⌘K checks the site of the highlighted row now (one request; nothing is deployed).
 - Main window: ⌥⌘G opens the repo of the highlighted row on its git host.

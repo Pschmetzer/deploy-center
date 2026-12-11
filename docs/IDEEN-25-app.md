@@ -7,7 +7,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 ## Claude-Code-Sitzungen
 
 1. Die Suche findet auch den eigenen Namen einer Sitzung („Umbau Login“), nicht nur Ordner, Zustand und Befehl. Status: PR (`SessionControlText.matches(_:_:label:)`; im Demo-Modus nicht, wie die Zeile ihn dort verbirgt).
-2. Tempo: neben der Laufzeit „12 Schritte/h“, wenn es genug Schritte gibt; zeigt, welche Sitzung zügig arbeitet. Status: offen.
+2. Tempo: neben der Laufzeit „12 Schritte/h“, wenn es genug Schritte gibt; zeigt, welche Sitzung zügig arbeitet. Status: PR (`SessionControlText.pace`; ab 30 Minuten und 10 Schritten).
 3. Neue Sitzung: ein kleines Kennzeichen „neu“ in den ersten fünf Minuten nach dem Start. Status: offen.
 4. Filter nach Herkunft (CLI, VS Code, Desktop …), sobald Sitzungen aus mehr als einer Herkunft laufen. Status: offen.
 5. Speicherwarnung in der Summe: über 8 GB zusammen färbt sich die Zeile und sagt es. Status: offen.
