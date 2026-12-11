@@ -176,7 +176,13 @@ j="$(DEPLOYS_NO_GITHUB=1 hook_json | jq -c '.[0]')"
 expect "json after a failure: failed, last good sha kept" "$(echo "$j" | jq -r '"\(.phase)|\(.lastState)|\(.lastSha)|\(.triggeredSha)"')" "failed|trigger failed (HTTP 500)|aaaa|aaaa"
 unlock; out="$(HOOKSTUB=down hook_deploy_json site 2>&1)"
 expect "no answer is a failed trigger" "$?:$(grep -c 'no answer' <<< "$out")" "1:1"
+expect "no answer: curl's own error is shown" "$(grep -c 'Could not resolve host' <<< "$out")" "1"
 expect "curl was asked once per trigger (never retried)" "$(grep -c '^curl' "$CALLS")" "3"
+# curl's errors go to a temp file of its own (mktemp), not to a name next to the output file that a
+# link planted in a shared /tmp could catch; and nothing is left behind.
+mkdir -p "$tmp/td"; unlock; ( export TMPDIR="$tmp/td"; HOOKSTUB=down hook_deploy_json site >/dev/null 2>&1 )
+expect "temp files: none left in TMPDIR after a failed trigger" "$(find "$tmp/td" -type f | wc -l | tr -d ' ')" "0"
+expect "temp files: no <name>.err next to the output file" "$(grep -c '"\$out.err"' providers/hook.sh)" "0"
 
 # --- headers from the environment ---
 hook_cli add ci "https://api.github.com/repos/me/app/actions/workflows/deploy.yml/dispatches" \
@@ -189,6 +195,19 @@ expect "the body is sent as JSON" "$(grep -c '^data = "{\\"ref\\":\\"main\\"}"' 
 expect "the token is not in hooks.json" "$(leaks "$(cat "$DEPLOYS_CONFIG/hooks.json")")" "0"
 expect "the token is not in the trigger's answer" "$(leaks "$out")" "0"
 expect "expansion is not eval" "$(X='$(touch '"$tmp"'/pwned)' hook_expand 'a $X b'; [ -e "$tmp/pwned" ] && echo " pwned")" 'a $(touch '"$tmp"'/pwned) b'
+# Which variables leave the machine is said, not hidden in hooks.json (names only, never values).
+out="$(GH_DISPATCH=tok-s3cr3t hook_cli add ci2 "https://api.github.com/repos/me/app/dispatches" --header 'Authorization: Bearer ${GH_DISPATCH}' --header 'X-Extra: $OTHER_VAR' 2>&1)"
+expect "hook add names the variables it sends and the host" "$(grep -c 'sends \$GH_DISPATCH, \$OTHER_VAR from the environment to https://api.github.com\.$' <<< "$out")" "1"
+expect "hook add never prints a value" "$(leaks "$out")" "0"
+expect "hook add without a variable says nothing about the environment" "$(printf '%s\n' https://hooks.example.com/b/1 | hook_cli add plain - 2>&1 | grep -c 'from the environment')" "0"
+expect "hook list has a SENDS column" "$(hook_cli list | grep -c 'SENDS')" "1"
+expect "hook list shows the variable names of a hook" "$(hook_cli list | grep -E '^ci2[[:space:]]' | grep -c '\$GH_DISPATCH,\$OTHER_VAR')" "1"
+expect "hook doctor lists the variables" "$(hook_doctor | jq -c '.hooks[] | select(.name == "ci2") | .env')" '["GH_DISPATCH","OTHER_VAR"]'
+out="$(hook_cli add ci3 "https://hooks.example.com/x" --header 'X-Key: $DEPLOYS_TASKS_TOKEN' 2>&1)"
+expect "hook add refuses a header with a DEPLOYS_ setting" "$?:$(grep -c 'never sent to a hook' <<< "$out")" "1:1"
+out="$(DEPLOYS_TASKS_TOKEN=tok-s3cr3t hook_expand 'Bearer ${DEPLOYS_TASKS_TOKEN}' 2>&1)"
+expect "a DEPLOYS_ variable is never expanded (hooks.json edited by hand)" "$?:$(leaks "$out"):$(grep -c 'never sent to a hook' <<< "$out")" "1:0:1"
+hook_cli remove ci2 >/dev/null; hook_cli remove plain >/dev/null
 
 # --- caps that are false die ---
 for f in off cancel rollback logs; do

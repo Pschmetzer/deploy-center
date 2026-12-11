@@ -33,6 +33,8 @@ if [ -f integrations/hooks/pre-push ]; then
 fi
 # The manual page, which install.sh and the Homebrew formula put where `man` looks.
 if [ -f man/deploys.1 ]; then want+="deploys-cli-$version/man/ deploys-cli-$version/man/deploys.1 "; fi
+# The changelog, for `deploys whatsnew` without asking GitHub.
+if [ -f CHANGELOG.md ]; then want+="deploys-cli-$version/CHANGELOG.md "; fi
 if [ -d providers ]; then
   want+="deploys-cli-$version/providers/ "
   while IFS= read -r f; do want+="deploys-cli-$version/$f "; done < <(find providers -type f | LC_ALL=C sort)
@@ -171,6 +173,34 @@ contains "bad checksum: says so" "$out" "SHA-256 mismatch"
 [ ! -e "$tmp/p5/bin/deploys" ] && [ ! -e "$tmp/p5/lib/deploys" ] && ok "bad checksum: nothing installed" \
   || fail "bad checksum: nothing installed" "files written"
 
+# Releases that are wrong in other ways: nothing is unpacked or installed, and the reason is named.
+evil_rel() {  # evil_rel <name> <command run inside the folder that becomes deploys-cli-9.0.0 (cwd: its parent)>: a base URL
+  local d="$tmp/evil-$1"; mkdir -p "$d/src/deploys-cli-9.0.0" "$d/r/latest/download" "$d/r/download/v9.0.0"
+  cp deploys "$d/src/deploys-cli-9.0.0/"; echo 9.0.0 > "$d/src/deploys-cli-9.0.0/VERSION"
+  (cd "$d/src" && eval "$2")
+  (cd "$d/r/download/v9.0.0" && printf '%s  %s\n' "$(sha256 deploys-cli-9.0.0.tar.gz)" deploys-cli-9.0.0.tar.gz > checksums.txt)
+  cp "$d/r/download/v9.0.0/"* "$d/r/latest/download/"
+  echo "file://$d/r"
+}
+# (tar itself strips a leading ../ when it packs: Python writes the name as it is)
+b="$(evil_rel dotdot 'echo x > evil.txt; python3 -I -c "import tarfile; t = tarfile.open(\"../r/download/v9.0.0/deploys-cli-9.0.0.tar.gz\", \"w:gz\"); t.add(\"deploys-cli-9.0.0\"); t.add(\"evil.txt\", arcname=\"deploys-cli-9.0.0/../../evil.txt\"); t.close()"')"
+out="$(DEPLOYS_INSTALL_BASE="$b" inst --prefix "$tmp/pe1")"; rc=$?
+expect "tarball with a .. path: refused" "$rc:$(grep -c 'outside its own folder' <<<"$out")" "1:1"
+[ ! -e "$tmp/pe1/bin/deploys" ] && ok "tarball with a .. path: nothing installed" || fail "tarball with a .. path: nothing installed" "installed"
+b="$(evil_rel link 'ln -s /etc deploys-cli-9.0.0/etc; tar -czf ../r/download/v9.0.0/deploys-cli-9.0.0.tar.gz deploys-cli-9.0.0')"
+out="$(DEPLOYS_INSTALL_BASE="$b" inst --prefix "$tmp/pe2")"; rc=$?
+expect "tarball with a symlink: refused" "$rc:$(grep -c 'a link or a special file' <<<"$out")" "1:1"
+[ ! -e "$tmp/pe2/bin/deploys" ] && ok "tarball with a symlink: nothing installed" || fail "tarball with a symlink: nothing installed" "installed"
+two="$tmp/two"; cp -R "$rel" "$two"
+printf '%s  deploys-cli-0.0.1.tar.gz\n' "$(printf 'a%.0s' $(seq 64))" >> "$two/latest/download/checksums.txt"
+out="$(DEPLOYS_INSTALL_BASE="file://$two" inst --prefix "$tmp/pe3")"; rc=$?
+expect "checksums.txt with two tarballs: refused" "$rc:$(grep -c 'more than one deploys-cli tarball' <<<"$out")" "1:1"
+out="$(inst --prefix "$tmp/pe4" --sha256 "$(printf 'b%.0s' $(seq 64))")"; rc=$?
+expect "--sha256 that does not match: refused" "$rc:$(grep -c 'not the .* you asked for' <<<"$out")" "1:1"
+[ ! -e "$tmp/pe4/bin/deploys" ] && ok "--sha256 mismatch: nothing installed" || fail "--sha256 mismatch: nothing installed" "installed"
+out="$(inst --prefix "$tmp/pe5" --sha256 "$(sha256 "$rel/latest/download/deploys-cli-$version.tar.gz")")"; rc=$?
+expect "--sha256 that matches: installs" "$rc" 0
+
 # A deploys this script did not put there (Homebrew, by hand) is not replaced without --force.
 mkdir -p "$tmp/p6/bin"; printf '#!/bin/sh\necho other\n' > "$tmp/p6/bin/deploys"; chmod +x "$tmp/p6/bin/deploys"
 out="$(inst --prefix "$tmp/p6")"; rc=$?
@@ -183,8 +213,12 @@ expect "foreign deploys: --force replaces it" "$("$tmp/p6/bin/deploys" --version
 
 # Uninstall.
 mkdir -p "$DEPLOYS_CONFIG"; echo '{}' > "$DEPLOYS_CONFIG/vercel-repos.json"
-out="$(inst --prefix "$prefix" --uninstall)"; rc=$?
+mkdir -p "$tmp/uh/Library/LaunchAgents"; for j in app.deploycenter.nightly com.deploycenter.repos-clean app.deploycenter.mac; do : > "$tmp/uh/Library/LaunchAgents/$j.plist"; done
+out="$(HOME="$tmp/uh" inst --prefix "$prefix" --uninstall)"; rc=$?
 expect "uninstall: exit 0" "$rc" 0
+contains "uninstall: names a scheduled job that still runs deploys" "$out" "app.deploycenter.nightly still runs deploys"
+contains "uninstall: also the com.deploycenter ones" "$out" "com.deploycenter.repos-clean still runs deploys"
+expect "uninstall: not the Mac app's own" "$(grep -c 'app.deploycenter.mac ' <<<"$out")" 0
 [ ! -e "$prefix/bin/deploys" ] && [ ! -e "$prefix/lib/deploys" ] && ok "uninstall: files gone" || fail "uninstall: files gone" "still there"
 [ ! -e "$prefix/share/man/man1/deploys.1" ] && ok "uninstall: the man page is gone too" || fail "uninstall: the man page is gone too" "still there"
 [ -f "$DEPLOYS_CONFIG/vercel-repos.json" ] && ok "uninstall: config stays" || fail "uninstall: config stays" "removed"
@@ -201,6 +235,12 @@ if [ "$(id -u)" != 0 ]; then
   contains "read-only prefix: says sudo is used" "$out" "run with sudo"
   [ -s "$tmp/sudo.log" ] && ok "read-only prefix: sudo was used" || fail "read-only prefix: sudo was used" "no sudo calls"
   expect "read-only prefix: installed" "$("$ro/bin/deploys" --version)" "$version"
+  # lib/deploys is ours but lib/ is not: the old folder is renamed inside lib/, so sudo is needed for that too.
+  ro2="$tmp/ro2"; mkdir -p "$ro2/bin" "$ro2/lib"; inst --prefix "$ro2" >/dev/null; chmod 555 "$ro2/lib"; : > "$tmp/sudo.log"
+  printf '#!/bin/sh\necho "$*" >> "%s/sudo.log"\nchmod u+w "%s/lib"\n"$@"\n' "$tmp" "$ro2" > "$fake/sudo"
+  out="$(PATH="$fake:$PATH" inst --prefix "$ro2" --force)"; rc=$?
+  expect "lib/ not writable, lib/deploys is: an update asks for sudo and works" "$rc:$(grep -c 'run with sudo' <<<"$out")" "0:1"
+  chmod 755 "$ro2/lib" 2>/dev/null || true
 else
   echo "skip sudo tests (running as root)"
 fi
@@ -216,6 +256,9 @@ for d in $(printf '%s\n' $sourced providers/x.sh | cut -d/ -f1 | LC_ALL=C sort -
   contains "formula: installs $d/ (deploys sources from it)" "$f" "libexec.install \"$d\""
 done
 contains "formula: test runs --version" "$f" 'deploys --version'
+# deploys hooks install looks for integrations/hooks/pre-push next to deploys: the tarball has it, so the formula installs it there.
+contains "formula: installs the pre-push hook next to deploys" "$f" '(libexec/"integrations/hooks").install "integrations/hooks/pre-push"'
+contains "package: the pre-push hook goes in" "$(tar -tzf "$tarball")" "deploys-cli-$version/integrations/hooks/pre-push"
 if command -v ruby >/dev/null; then
   ruby -c <<<"$f" >/dev/null 2>&1 && ok "formula: valid Ruby" || fail "formula: valid Ruby" "ruby -c failed"
 fi
@@ -284,8 +327,10 @@ out="$(DEPLOYS_UPDATE_BASE="$(su_rel 99.0.0)" su --check)"; rc=$?
 expect "self-update --check: newer release: exit 10" "$rc" 10
 contains "self-update --check: names both versions" "$out" "$version -> 99.0.0"
 contains "self-update --check: prints the update command" "$out" "install.sh"
+contains "self-update --check: names whatsnew since this version" "$out" "deploys whatsnew --since $version"
 out="$(DEPLOYS_UPDATE_BASE="$(su_rel 99.0.0)" su --check --json)"
 expect "self-update --check --json: update true and the latest" "$(jq -r '"\(.update) \(.latest)"' <<<"$out")" "true 99.0.0"
+expect "self-update --check --json: the whatsnew command" "$(jq -r .whatsnew <<<"$out")" "deploys whatsnew --since $version"
 out="$(DEPLOYS_UPDATE_BASE="$(su_rel 0.0.1)" su --check --json)"; rc=$?
 expect "self-update --check: an older release feed is not an update" "$rc:$(jq -r .update <<<"$out")" "0:false"
 out="$(DEPLOYS_UPDATE_BASE="file://$tmp/nowhere" su --check)"; rc=$?
@@ -301,6 +346,51 @@ expect "self-update --check: changes no file in the checkout" "$(cd "$repo" && g
 # the proxy variables are curl's own: a dead proxy is the "could not read" path, not a hang
 out="$(HTTPS_PROXY=http://127.0.0.1:9 DEPLOYS_UPDATE_BASE="https://example.invalid/releases" su --check)"; rc=$?
 expect "self-update --check: a dead proxy fails with exit 1" "$rc" 1
+# two CLI tarballs in one checksums.txt is no answer (install.sh refuses it too)
+d="$(su_rel 99.0.0)"; printf 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  deploys-cli-98.0.0.tar.gz\n' >> "${d#file://}/latest/download/checksums.txt"
+out="$(DEPLOYS_UPDATE_BASE="$d" su --check)"; rc=$?
+expect "self-update --check: two CLI tarballs in checksums.txt is an error" "$rc" 1
+# The update command fits the copy that runs: install.sh into the same prefix, brew, the app, a container.
+how() { ( selfupdate_in_container() { [ -n "${IN_CT:-}" ]; }; selfupdate_how "$1" ); }
+# shellcheck source=../lib/selfupdate.sh
+. "$repo/lib/selfupdate.sh"
+expect "update command: ~/.local needs no prefix" "$(HOME=/home/u how /home/u/.local/lib/deploys)" "curl -fsSL https://deploycenter.app/install.sh | sh"
+expect "update command: another prefix is named" "$(HOME=/home/u how /usr/local/lib/deploys)" "curl -fsSL https://deploycenter.app/install.sh | sh -s -- --prefix /usr/local"
+expect "update command: a prefix with a space is quoted" "$(HOME=/home/u how "/opt/my tools/lib/deploys")" "curl -fsSL https://deploycenter.app/install.sh | sh -s -- --prefix '/opt/my tools'"
+expect "update command: Homebrew" "$(how /opt/homebrew/Cellar/deploys/1.0.0/libexec)" "brew upgrade deploys"
+contains "update command: the copy in the Mac app is updated with the app" "$(how "/Applications/Deploy Center.app/Contents/Resources")" "Check for Updates"
+contains "update command: the Docker image" "$(IN_CT=1 how /usr/local/bin)" "docker pull"
+expect "update command: /usr/local/bin outside a container" "$(how /usr/local/bin)" "curl -fsSL https://deploycenter.app/install.sh | sh"
+
+# --- doctor where tools are missing (a fresh Linux box): it still answers, and names the command that installs them ---
+pathwithout() {  # pathwithout <dir> <program>...: a PATH folder with every program on PATH except these
+  local d="$1" f g n skip; shift; mkdir -p "$d"; skip=" $* "
+  local IFS=:; for g in $PATH; do [ -d "$g" ] || continue
+    for f in "$g"/*; do n="${f##*/}"; [ -x "$f" ] && [ ! -e "$d/$n" ] || continue
+      case "$skip" in *" $n "*) continue ;; esac; ln -s "$f" "$d/$n"; done
+  done
+}
+pathwithout "$tmp/nojq" jq apt-get dnf pacman apk zypper brew
+printf '#!/bin/sh\necho Linux\n' > "$tmp/nojq/uname"; rm -f "$tmp/nojq/dnf"; printf '#!/bin/sh\nexit 0\n' > "$tmp/nojq/dnf"; chmod +x "$tmp/nojq/uname" "$tmp/nojq/dnf"
+doc() { env -u DEPLOYS_LIB PATH="$tmp/nojq" HOME="$tmp/doc-home" DEPLOYS_CONFIG="$tmp/doc-cfg" bash "$repo/deploys" doctor "$@" 2>&1; }
+out="$(doc --text)"; rc=$?
+expect "doctor --text without jq: answers (exit 0)" "$rc" 0
+contains "doctor --text without jq: says how to install it here (dnf)" "$out" "FIX  jq   -> "
+contains "doctor --text without jq: the dnf command" "$out" "dnf install -y jq"
+expect "doctor --text without jq: no brew advice on Linux" "$(grep -c 'brew install' <<<"$out")" 0
+out="$(doc)"; rc=$?
+expect "doctor without jq: the JSON still comes (exit 0)" "$rc" 0
+contains "doctor without jq: says jq is missing" "$out" '"jq":false'
+expect "doctor without jq: no provider is called broken for it" "$(grep -c 'not JSON' <<<"$out")" 0
+out="$(doc --text --strict)"; rc=$?
+expect "doctor --text --strict without jq: a failed check (exit 1)" "$rc" 1
+ih() { env -u DEPLOYS_LIB PATH="$1" DEPLOYS_LIB=1 bash -c '. "$0"; install_hint "$1"' "$repo/deploys" "$2" 2>/dev/null; }
+contains "install_hint: dnf on Linux" "$(ih "$tmp/nojq" gh)" "dnf install -y gh"
+pathwithout "$tmp/bare" apt-get dnf pacman apk zypper brew
+printf '#!/bin/sh\necho Linux\n' > "$tmp/bare/uname.x"; rm -f "$tmp/bare/uname"; mv "$tmp/bare/uname.x" "$tmp/bare/uname"; chmod +x "$tmp/bare/uname"
+expect "install_hint: no package manager, gh's own page" "$(ih "$tmp/bare" gh)" "https://github.com/cli/cli#installation"
+printf '#!/bin/sh\necho Darwin\n' > "$tmp/bare/uname"
+expect "install_hint: Homebrew on macOS" "$(ih "$tmp/bare" jq)" "brew install jq"
 
 # ===== end CLI track =====
 

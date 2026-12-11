@@ -4,7 +4,8 @@
 #
 # Exit 1 when one fails, so a cron job, a shell prompt or a CI step can ask in a few milliseconds. `deploys status` asks the
 # platforms (slow, needs keys); `deploys handover` is a report. A failure acknowledged with `deploys ack` is marked;
-# --unacked leaves it out (and out of the exit code). Read-only. Sourced by deploys; uses journal_file,
+# --unacked leaves it out (and out of the exit code). Each project names its owner (`deploys owners`) and the answer who
+# is on call today (`deploys oncall`), where those are set (IDEEN-21-cli-b #2). Read-only. Sourced by deploys; uses journal_file,
 # INSIGHTS_JQ (lib/insights.sh), die and die_usage.
 # x-command: failing | the projects that fail right now (newest start or failure is a failure), offline; exit 1 when one does | deploys failing [--unacked] [--json]
 
@@ -32,7 +33,22 @@ failing_print() {
   jq -r '
     def dur: if . < 48 then "\(.) h" else "\((. / 24 * 10 | floor) / 10) days" end;
     if .failing == 0 then "Nothing fails (the newest start or failure of every project in the journal worked)."
-    else "\(.failing) project(s) fail now:", (.projects[] | "  \(.project)  for \(.sinceHours | dur)\(if .detail != "" then "  (\(.detail))" else "" end)\(if .ack != null then "  acknowledged: \(.ack.text)" else "" end)") end'
+    else "\(.failing) project(s) fail now:", (.projects[] | "  \(.project)  for \(.sinceHours | dur)\(if .detail != "" then "  (\(.detail))" else "" end)\(if .owner then "  owner: \(.owner)" else "" end)\(if .claim then "  claimed: \(.claim.note) (until \(.claim.until | strflocaltime("%H:%M")))" else "" end)\(if .ack != null then "  acknowledged: \(.ack.text)" else "" end)"),
+      (if .onCall then "On call today: \(.onCall)" else empty end) end'
+}
+
+# failing_people <failing JSON>: each project with its owner (owners.json) and an open claim (claims.json: {note, until},
+# by name or platform:name; IDEEN-23-cli-b #10), and the whole with onCall (oncall.json), each null
+# where not set or where lib/x-owners.sh or lib/x-oncall.sh is missing.
+failing_people() {
+  local o='{}' oc="" c='{}'
+  if declare -F claim_live >/dev/null; then c="$(claim_live 2>/dev/null)" || c='{}'; [ -n "$c" ] || c='{}'; fi
+  if declare -F owners_load >/dev/null && [ -n "${OWNERS_JQ:-}" ]; then o="$(owners_load)"; [ -n "$o" ] || o='{}'; fi
+  ! declare -F oncall_now_name >/dev/null || oc="$(oncall_now_name 2>/dev/null)" || oc=""
+  jq -c --argjson o "$o" --arg oc "$oc" --argjson c "$c" "${OWNERS_JQ:-def owner(\$o): null;}"'
+    .projects |= map(. + {owner: ({platform, name} | owner($o)),
+      claim: (($c[.name] // $c[((.platform // "") | ascii_downcase) + ":" + (.name // "")]) | if . then {note: (.note // ""), until} else null end)})
+    | . + {onCall: (if $oc == "" then null else $oc end)}' <<<"$1" 2>/dev/null || printf '%s\n' "$1"
 }
 
 x_failing_main() {
@@ -46,6 +62,7 @@ x_failing_main() {
   done
   jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   out="$(failing_from "$now" "$only" < "$jf")" || die "Could not read the journal"
+  out="$(failing_people "$out")"
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else failing_print <<<"$out"; fi
   [ "$(jq -r .failing <<<"$out")" = 0 ]
 }

@@ -71,7 +71,7 @@ function start(env = {}, { elicit = null } = {}) {
   return s;
 }
 
-const READ = ["deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_control_list", "deploys_cost", "deploys_creds", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_list", "deploys_local_sessions", "deploys_logs", "deploys_notes", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_recovery", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_sessions", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_timeline", "deploys_weeks", "deploys_when"];
+const READ = ["deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_creds", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_list", "deploys_local_sessions", "deploys_logs", "deploys_notes", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_recovery", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_sessions", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_timeline", "deploys_weeks", "deploys_when"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -287,10 +287,19 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   check("ci: repo and ref go to the CLI, no --wait", !ci.error && /ci acme\/web main --json/.test(callLog()) && !/--wait/.test(callLog()) && ci.structured?.state === "green", ci.text);
   check("ci: a repo that is not owner/name is refused", (await s.call("deploys_ci", { repo: "--help" })).error === true && (await s.call("deploys_ci", { repo: "a/b", ref: "-x" })).error === true);
   const rp = await s.call("deploys_rollback_preview", { project: "app-web" });
-  check("rollback preview: current, target and nothing rolled back", !rp.error && rp.structured?.current?.commit === "cccc333" && rp.structured?.target?.commit === "aaaa111" && /Nothing was rolled back/.test(rp.structured?.note) && !/rollback app-web/.test(callLog()), rp.text);
+  check("rollback preview: current, target and nothing rolled back", !rp.error && rp.structured?.current?.commit === "cccc333" && rp.structured?.target?.commit === "aaaa111" && rp.structured?.targetFrom === "history" && /Nothing was rolled back/.test(rp.structured?.note) && !/rollback (vercel:)?app-web( --json)?$/m.test(callLog()), rp.text);
   const rp2 = await s.call("deploys_rollback_preview", { project: "site" });
   check("rollback preview: no earlier live deploy gives a null target", !rp2.error && rp2.structured?.target === null, rp2.text);
   const rp3 = await s.call("deploys_rollback_preview", { project: "a;b" });
+  {
+    // A CLI with rollback --dry-run names the exact target (the host's own choice).
+    const s2 = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "", FAKE_ROLLBACK_DRY: "1" });
+    await s2.init();
+    const rx = await s2.call("deploys_rollback_preview", { project: "app-web" });
+    check("rollback preview: the target from rollback --dry-run", !rx.error && rx.structured?.targetFrom === "rollback --dry-run" && rx.structured?.exact?.id === "dpl_older" && rx.structured?.target?.commit === "aaaa111", rx.text);
+    check("rollback preview: only the dry run was asked", /rollback vercel:app-web --dry-run --json/.test(callLog()) && !/rollback vercel:app-web( --json)?$/m.test(callLog()));
+    s2.stop();
+  }
   check("rollback preview: a bad name is refused", rp3.error === true, rp3.text);
 }
 r = await s.call("deploys_journal_report", { month: "2026-13; rm" });
@@ -348,6 +357,19 @@ r = await s.call("deploys_control_list", { stuckOnly: true });
 check("control list: stuckOnly keeps only the stuck session, read with list --json", !r.error && callLog().trim() === "control list --json" && JSON.parse(r.text).map((x) => x.session).join() === "s1", r.text + callLog());
 r = await s.call("deploys_control_list");
 check("control list: all sessions without stuckOnly", !r.error && JSON.parse(r.text).length === 3, r.text);
+check("control list: other sessions' command lines are masked", !/ghp_abcdefghijklmnop1234/.test(r.text) && /\[masked\]/.test(r.text), r.text);
+writeFileSync(calls, "");
+r = await s.call("deploys_control_log", { session: "s1-abcd", last: 5 });
+check("control log: read-only, masked", !r.error && callLog().trim() === "control log s1-abcd --last 5 --json" && JSON.parse(r.text).delivered.length === 1 && !/ghp_abcdefghijklmnop1234/.test(r.text), r.text + callLog());
+writeFileSync(calls, "");
+r = await s.call("deploys_control_log", { session: "--yes" });
+check("control log: a session that looks like an option is refused", r.error === true && callLog() === "", r.text + callLog());
+writeFileSync(calls, "");
+r = await s.call("deploys_control_history", { folder: "shop" });
+check("control history: read-only, last 20 by default, one folder", !r.error && callLog().trim() === "control history --last 20 --folder shop --json" && JSON.parse(r.text)[0].tools === 3, r.text + callLog());
+writeFileSync(calls, "");
+r = await s.call("deploys_control_history", { folder: "-x" });
+check("control history: a folder that looks like an option is refused", r.error === true && callLog() === "", r.text + callLog());
 r = await s.call("deploys_idle", { days: 0 });
 check("idle refuses days below 1", r.error === true || /days must be/.test(r.text), r.text);
 r = await s.call("deploys_idle", { days: "7; rm" });
@@ -708,6 +730,46 @@ await s.init();
 r = await s.call("deploys_logs", { project: "app-web" });
 check("logs: tokens are masked, the rest stays", !r.error && !/ghp_abcdefgh12345678|hunter2|sk-ant-abc12345678|rnd_abcdefgh123|s3cr3t/.test(r.text) &&
   /\[masked\]/.test(r.text) && /Build ok · Umlaut ä/.test(r.text), r.text);
+s.stop();
+
+// --- session control: a message reaches another session as the human's words, so the human confirms it ---
+s = start({ DEPLOYS_MCP_SESSION_CONTROL: "1" });
+await s.init();
+writeFileSync(calls, "");
+r = await s.call("deploys_control_send", { session: "s1-abcd", text: "please stop the watcher" });
+check("control send: refused without a way to ask the human, nothing sent", r.error && /cannot ask/.test(r.text) && !/control send/.test(callLog()), r.text + callLog());
+s.stop();
+let ctlAnswer = { action: "decline" };
+s = start({ DEPLOYS_MCP_SESSION_CONTROL: "1" }, { elicit: () => ctlAnswer });
+await s.init();
+writeFileSync(calls, "");
+r = await s.call("deploys_control_send", { session: "s1-abcd", text: "please stop the watcher" });
+check("control send: the human declines, nothing sent", r.error && /did not confirm/.test(r.text) && !/control send/.test(callLog()), r.text + callLog());
+check("control send: the human sees the exact text", /please stop the watcher/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
+ctlAnswer = { action: "accept", content: { confirm: true } };
+r = await s.call("deploys_control_send", { session: "s1-abcd", text: "please stop the watcher", stop: true });
+check("control send: sent after the yes", !r.error && callLog().trim() === "control send s1-abcd please stop the watcher --stop --json", r.text + callLog());
+check("control send: the question says it asks the session to stop", /STOP/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
+writeFileSync(calls, "");
+for (const [args, why] of [[{ session: "--all", text: "x" }, "a session that looks like an option"], [{ session: "s1-abcd", text: "--stop" }, "text that looks like an option"],
+  [{ session: "-abc", stop: true }, "a session starting with -"]]) {
+  r = await s.call("deploys_control_send", args);
+  check(`control send: ${why} is refused`, r.error === true && callLog() === "", r.text + callLog());
+}
+r = await s.call("deploys_control_abort", { session: "--yes" });
+check("control abort: a session that looks like an option is refused", r.error === true && callLog() === "", r.text + callLog());
+s.stop();
+s = start({});
+await s.init();
+writeFileSync(calls, "");
+for (const id of ["--runtime", "-x", "--debug"]) {
+  r = await s.call("deploys_logs", { project: "app-web", id });
+  check(`logs: an id like an option (${id}) is refused`, r.error === true && callLog() === "", r.text + callLog());
+}
+r = await s.call("deploys_journal_search", { project: "--force" });
+check("journal search: a project like an option is refused", r.error === true && !/--force/.test(callLog()), r.text + callLog());
+r = await s.call("deploys_sessions", { repo: "-x/y" });
+check("sessions: a repo starting with - is refused", r.error === true && callLog() === "", r.text + callLog());
 s.stop();
 
 process.exit(fails ? 1 : 0);

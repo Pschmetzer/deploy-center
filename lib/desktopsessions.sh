@@ -64,7 +64,7 @@ dsess_conf() {
 }
 
 # The fields one desktop file contributes. The account and org come from the path, never from the file.
-DSESS_PICK="$(cat <<'JQ'
+IFS= read -r -d '' DSESS_PICK <<'JQ' || true  # read, not $(cat): no process at every start
 select(type == "object" and .isArchived != true)
   | (input_filename | split("/")) as $p
   | {id: ($p[-1] | rtrimstr(".json")), account: $p[-3], org: $p[-2],
@@ -77,13 +77,11 @@ select(type == "object" and .isArchived != true)
      needsAction: ((.postTurnSummary.needs_action // "") | if type == "string" then length > 0 else . == true end),
      cli: [.cliSessionId, .lastAssistantCliSessionId | select(type == "string" and length > 0)]}
 JQ
-)"
 # Reads the files given to it; a batch that jq stops at a broken file is read again one by one.
-DSESS_READ="$(cat <<'SH'
+IFS= read -r -d '' DSESS_READ <<'SH' || true  # read, not $(cat): no process at every start
 [ $# -gt 0 ] || exit 0
 jq -c "$F" "$@" 2>/dev/null || for f in "$@"; do jq -c "$F" "$f" 2>/dev/null; done
 SH
-)"
 
 # The desktop files as one JSON array. jq stops a batch at the first broken file, so a failed batch is read again
 # file by file; the duplicates that leaves are dropped by id.
@@ -162,7 +160,7 @@ dsess_active_account() {
 # limit, error, cut (a tool result or prompt without an answer; a background task's notice does not count), tool (a tool call without its result: maybe a
 # permission prompt, left alone), user-stopped or unknown. key is the uuid of that last entry (the stop point).
 # Nothing of the conversation leaves this function except a limit's "resets ..." note.
-DSESS_TAIL="$(cat <<'JQ'
+IFS= read -r -d '' DSESS_TAIL <<'JQ' || true  # read, not $(cat): no process at every start
 split("\n") | map(fromjson? // empty | select(type == "object"))
 | map(select(.type == "assistant" or .type == "user" or (.type == "system" and (.subtype == "api_error" or .subtype == "stop_hook_summary"))))
 # a notice of a background task that arrived after the turn is no sign of a stop: it is skipped
@@ -180,7 +178,6 @@ split("\n") | map(fromjson? // empty | select(type == "object"))
          else "cut" end),
    note: (if $e.type == "assistant" and $e.error == "rate_limit" then ($text | capture("(?<r>resets [^·\n]+)").r // null | if . then rtrimstr(" ") else . end) else null end)}
 JQ
-)"
 
 dsess_tails() {  # stdin: cli session ids, one per line
   local pj id f m out first=1; pj="$(dsess_projects)"

@@ -39,7 +39,8 @@ deploys handover --hours 48 --json
 `handover` asks no platform and no GitHub: it reads the journal and `window.json`. "Failing now" means the project's newest
 start or failure is a failure. Write a note with `deploys note <project> "text"` and it shows up in the handover. The next
 change of the window is looked for in the next 8 days, in the window's own clock (a change of summer time is not counted);
-the shared window of `deploy-center.json` and `deploys lock` are not part of it.
+the shared window of `deploy-center.json` and `deploys lock` are not part of it. With a rota (`deploys oncall`) it names who is
+on call now and who is next from which day (a swap counted), and it lists the open claims (`deploys claim`) with their notes.
 ## flaky: a retry helped
 
 ```bash
@@ -137,7 +138,9 @@ deploys failing --json || echo "something fails"
 ```
 
 No network and no key: only the journal is read, so it answers in milliseconds (a cron job, a shell prompt). `deploys status`
-asks the platforms instead.
+asks the platforms instead. Each failing project names its owner ([`deploys owners`](CLI.md)) and the list ends with who is
+on call today (`deploys oncall`), where those are set. A project someone has claimed (`deploys claim`) shows the note and
+until when, so nobody starts on the same work twice.
 
 ## ack: someone looks at it
 
@@ -172,7 +175,44 @@ deploys lint                                                       # window, bud
 A checklist is a reminder: nothing waits for a tick and no deploy command reads it, so it cannot hold a deploy back or let one
 through (use [rules and the deploy window](SAFE-DEPLOY.md) for that). `add` and `remove` change `checklists.json` and are refused
 in observer mode; a point that looks like a secret is refused. `deploys lint` names the file, the rule and the problem
-(`rule 2: "from" must be HH:MM`) and exits 1; `deploys doctor` checks tools and access, `lint` checks your files.
+(`rule 2: "from" must be HH:MM`) and exits 1; `deploys doctor` checks tools and access, `lint` checks your files. The fields
+are checked in window, budget, slo, checklists, limits (`max`, `per`), oncall (dates, names, swaps), snoozed, deploy-at and
+owners; the other files only for valid JSON.
+## whatsnew: what an update brought
+
+```bash
+deploys whatsnew                       # the changelog section of the installed version
+deploys whatsnew --since 0.15.0        # every section after 0.15.0 up to this version, newest first
+deploys whatsnew 0.14.0 --json
+```
+
+Reads the CHANGELOG.md next to `deploys` (a checkout, or a release package, which holds it), and otherwise the one of this
+version's tag on GitHub. `self-update --check` says whether a newer version is out; this says what is in one. Nothing is changed.
+## changelog: release notes by kind
+
+```bash
+deploys changelog web                  # Markdown: Breaking changes, Features, Fixes, Performance, Documentation, ...
+deploys changelog web --authors --format text
+deploys changelog web --json
+```
+
+Reads the same commits as `deploys notes web --json` (what is merged but not live) and sorts them by the conventional-commit
+prefix of the title (`feat:`, `fix(scope):`, `docs:` …). A `!` after the type, or "BREAKING CHANGE" in the title, puts a commit
+under "Breaking changes". A title without a prefix goes under "Other"; dependency-bot commits are listed apart. Authors are left out
+unless you ask. Nothing is written or deployed.
+## calendar: the freezes and the planned runs in your calendar
+
+```bash
+deploys calendar                       # the closed times and planned runs of the next 30 days as an .ics file on the terminal
+deploys calendar --days 90 --out freezes.ics
+deploys calendar --freezes-only        # only the closed times
+```
+
+One event "Deploys closed" per closed period of the "deny" rules of `window.json` (the reason, or "closed by the deploy window",
+is its text). Times are the window's own local times, with its `tz` as the calendar's time zone when it has one.
+The runs of [`deploys agenda`](CLI.md) (the daily deploy, prepare, deploy-at, the nightly check; the next 31 days at most) are
+events of 15 minutes, "Deploy Center: daily" and so on, in UTC; a day left out with `schedule skip-next` is not in it, and a run
+the deploy window would refuse says so. [`deploys freeze import`](SAFE-DEPLOY.md) reads a calendar file the other way.
 
 ## Adding one
 

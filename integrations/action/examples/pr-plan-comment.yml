@@ -27,7 +27,7 @@ jobs:
     steps:
       # Pin to a release tag or a full commit SHA, not a branch: this step holds your tokens.
       # @main is only here because these inputs are newer than the v0.9.1 tag.
-      - uses: Pschmetzer/deploy-center/integrations/action@main
+      - uses: Pschmetzer/deploy-center/integrations/action@v0.16.0   # a release tag (scripts/bump.sh moves it) or a full commit SHA, never @main
         id: dc
         with:
           deploy: dry-run

@@ -31,6 +31,16 @@ case "$out" in *"skips today"*) fail "without --yes nothing is skipped (it start
 export DEPLOYS_NOW="sat 10:00 2026-12-12"
 expect "a past date is not listed" "$(cli schedule status --json | jq -c .skipped)" '["2026-12-14","2026-12-15"]'
 has "skip-clear" "$(cli schedule skip-clear)" "No day is skipped."
+# skip <date>...: fixed days (IDEEN-21-cli-b #4)
+has "skip two dates" "$(cli schedule skip 2026-12-24 2026-12-31)" "skips 2026-12-24, 2026-12-31"
+expect "stored" "$(jq -c .dates "$DEPLOYS_CONFIG/schedule-skip.json")" '["2026-12-24","2026-12-31"]'
+expect "status names them" "$(cli schedule status --json | jq -c .skipped)" '["2026-12-24","2026-12-31"]'
+has "undo one" "$(cli schedule skip 2026-12-24 --undo)" "Not skipped any more: 2026-12-24"
+expect "the other stays" "$(jq -c .dates "$DEPLOYS_CONFIG/schedule-skip.json")" '["2026-12-31"]'
+cli schedule skip 2026-12-01 >/dev/null 2>&1; expect "a day that is over: exit 1" "$?" "1"
+cli schedule skip 2026-02-30 >/dev/null 2>&1; expect "no such date: exit 1" "$?" "1"
+cli schedule skip >/dev/null 2>&1; expect "no date: a usage error" "$?" "2"
+cli schedule skip-clear >/dev/null
 cli schedule off >/dev/null 2>&1
 [ ! -e "$DEPLOYS_CONFIG/schedule-skip.json" ] && ok "off removes the skipped days" || fail "off removes the skipped days" "still there"
 exit "$fails"

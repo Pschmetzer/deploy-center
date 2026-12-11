@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 
 /// `deploys disk --json`: where the disk space goes, per category.
@@ -20,6 +21,22 @@ struct DiskReport: Decodable {
     let cached: Bool?
     let ageSec: Int?
     let categories: [Category]
+}
+
+/// `deploys disk history --json`: the free space once an hour (lib/diskhistory.sh), GB/day over the last 7 days and the
+/// days until full at that rate (nil while the free space grows or with too little data).
+struct DiskHistory: Decodable {
+    struct Point: Decodable, Identifiable {
+        let time: Int
+        let freeKB: Int
+        var id: Int { time }
+        var date: Date { Date(timeIntervalSince1970: Double(time)) }
+        var gb: Double { Double(freeKB) / 1_048_576 }
+    }
+    let points: [Point]
+    let freeKB: Int?
+    let gbPerDay: Double?
+    let daysUntilFull: Int?
 }
 
 /// `deploys disk free --json`: the plan (without --yes) or the result (with --yes).
@@ -61,8 +78,14 @@ enum DiskText {
         case "clean": return L("Old worktrees and Docker build cache", "Alte Worktrees und Docker-Build-Cache")
         case "worktrees-done": return L("Finished Claude worktrees", "Fertige Claude-Worktrees")
         case "worktrees-old": return L("Unused Claude worktrees", "Ungenutzte Claude-Worktrees")
+        case "own-temp": return L("Deploy Center's leftover temp folders", "Liegen gebliebene Temp-Ordner von Deploy Center")
+        case "node-cache": return L("Node compile cache", "Compile-Cache von Node")
+        case "scan-mirrors": return L("Old scan copies of repositories", "Alte Scan-Kopien von Repos")
         case "worktrees-merged": return L("Merged project folders (worktrees)", "Gemergte Projektordner (Worktrees)")
         case "git-repack": return L("Git history packed several times", "Mehrfach gepackte Git-Historie")
+        case "sim-runtimes": return L("Older simulator runtimes", "Ältere Simulator-Runtimes")
+        case "docker-volumes": return L("Unused Docker volumes", "Ungenutzte Docker-Volumes")
+        case "dedupe": return L("Identical files in node_modules and worktrees", "Gleiche Dateien in node_modules und Worktrees")
         case "worktrees-idle": return L("Unused project folders (worktrees)", "Ungenutzte Projektordner (Worktrees)")
         case "deps": return L("node_modules of idle projects", "node_modules ruhender Projekte")
         case "transcripts": return L("Old Claude Code transcripts", "Alte Claude-Code-Verläufe")
@@ -71,7 +94,19 @@ enum DiskText {
     }
 
     /// Categories with their own delete button (`deploys disk clear <id>`).
-    static let clearable: Set<String> = ["docker", "caches", "pip", "bun", "trash", "worktrees-merged", "worktrees-idle", "git-repack"]
+    static let clearable: Set<String> = ["docker", "caches", "pip", "bun", "trash", "worktrees-merged", "worktrees-idle", "git-repack", "sim-runtimes", "docker-volumes", "dedupe"]
+    /// Clear ids that change no file a program sees (they share or compress blocks): their button does not say "Delete".
+    static let keepsFiles: Set<String> = ["dedupe"]
+    static func clearButton(_ id: String) -> String {
+        if id == "docker" { return L("Delete all unused …", "Alles Ungenutzte …") }
+        return keepsFiles.contains(id) ? L("Share copies …", "Kopien teilen …") : L("Delete …", "Löschen …")
+    }
+    static func clearTitle(_ id: String) -> String {
+        keepsFiles.contains(id) ? L("\(name(id)): share the copies?", "\(name(id)): Kopien teilen?") : L("Delete \(name(id))?", "\(name(id)) löschen?")
+    }
+    static func clearConfirm(_ id: String, _ kb: Int) -> String {
+        keepsFiles.contains(id) ? L("Save about \(gb(kb))", "Etwa \(gb(kb)) sparen") : L("Delete about \(gb(kb))", "Etwa \(gb(kb)) löschen")
+    }
     static func clearWhat(_ id: String) -> String {
         switch id {
         case "docker": return L("Every unused Docker image and the whole build cache. Containers and volumes stay; images come back with the next pull or build.", "Alle ungenutzten Docker-Images und der ganze Build-Cache. Container und Volumes bleiben; Images kommen beim nächsten Pull oder Build wieder.")
@@ -81,6 +116,9 @@ enum DiskText {
         case "trash": return L("Everything in the Trash, for good. This cannot be undone.", "Alles im Papierkorb, endgültig. Das lässt sich nicht rückgängig machen.")
         case "worktrees-idle": return L("Worktree folders next to your projects that nobody used for the set days and that no open Claude session holds. Uncommitted changes are kept in the repository (refs/deploy-center/backup/…), .env and other ignored files in Deploy Center's backup folder. Branches stay.", "Worktree-Ordner neben deinen Projekten, die die eingestellten Tage niemand benutzt hat und die keine offene Claude-Session hält. Offene Änderungen bleiben im Repo erhalten (refs/deploy-center/backup/…), .env und andere ignorierte Dateien im Sicherungsordner von Deploy Center. Branches bleiben.")
         case "git-repack": return L("Repositories whose packs hold the same objects many times are packed again, each object once (git repack -a -d). History, branches and your code stay; it can take several minutes. Copies that APFS shares count fully in the size, so the real gain can be smaller.", "Repos, deren Packs dieselben Objekte mehrfach enthalten, werden neu gepackt, jedes Objekt nur einmal (git repack -a -d). Historie, Branches und dein Code bleiben; das kann einige Minuten dauern. Kopien, die sich APFS teilt, zählen voll mit, der echte Gewinn kann kleiner sein.")
+        case "docker-volumes": return L("Docker volumes that no container uses (docker volume prune -f), WITH THE DATA IN THEM: a database or uploads of a project whose containers were removed are gone for good. This cannot be undone. Volumes of existing containers, also stopped ones, stay. Recent Docker versions remove only anonymous volumes; named ones stay.", "Docker-Volumes, die kein Container nutzt (docker volume prune -f), MIT DEN DATEN DARIN: eine Datenbank oder Uploads eines Projekts, dessen Container entfernt wurden, sind endgültig weg. Das lässt sich nicht rückgängig machen. Volumes vorhandener Container, auch gestoppter, bleiben. Neuere Docker-Versionen entfernen nur anonyme Volumes; benannte bleiben.")
+        case "dedupe": return L("Files that are byte for byte the same in several node_modules folders and Claude worktrees become APFS clones of one copy. Every file stays where it is, with its content, mode and date; programs notice nothing. Only the disk blocks are shared, until a copy is changed. Files under 64 KB, hard links and files that share blocks already are left alone. Can take several minutes.", "Dateien, die in mehreren node_modules-Ordnern und Claude-Worktrees Byte für Byte gleich sind, werden APFS-Klone einer Kopie. Jede Datei bleibt, wo sie ist, mit Inhalt, Rechten und Datum; Programme merken nichts. Nur die Blöcke auf der Platte werden geteilt, bis eine Kopie geändert wird. Dateien unter 64 KB, Hardlinks und Dateien, die schon Blöcke teilen, bleiben, wie sie sind. Kann einige Minuten dauern.")
+        case "sim-runtimes": return L("Simulator runtimes that are not the newest of their platform (iOS, watchOS …). The newest stays; Xcode downloads an older one again when a project needs it. Not while Xcode or xcodebuild runs.", "Simulator-Runtimes, die nicht die neueste ihrer Plattform sind (iOS, watchOS …). Die neueste bleibt; Xcode lädt eine ältere neu, wenn ein Projekt sie braucht. Nicht, solange Xcode oder xcodebuild läuft.")
         case "worktrees-merged": return L("Worktree folders next to your projects whose PR is merged on GitHub with exactly this commit, without changes and not in use. Only the folder goes; branches and commits stay.", "Worktree-Ordner neben deinen Projekten, deren PR auf GitHub mit genau diesem Stand gemergt ist, ohne Änderungen und nicht in Benutzung. Nur der Ordner geht; Branches und Commits bleiben.")
         default: return ""
         }
@@ -92,6 +130,10 @@ enum DiskText {
         case "claude-projects": return L("Older than the days set above: the button; memory stays", "Älter als oben eingestellt: räumt der Knopf; Memory bleibt")
         case "worktrees-idle": return L("Unused for the set days, no open session; changes and .env backed up first", "Die eingestellten Tage unbenutzt, keine offene Session; Änderungen und .env werden vorher gesichert")
         case "git-repack": return L("The same objects in many packs; compacting keeps all history", "Dieselben Objekte in vielen Packs; Verdichten behält die ganze Historie")
+        case "sim-runtimes": return L("All but the newest per platform", "Alle bis auf die neueste je Plattform")
+        case "dedupe": return L("Same bytes become APFS clones; every file stays usable", "Gleiche Bytes werden APFS-Klone; jede Datei bleibt nutzbar")
+        case "docker-volumes": return L("No container uses them; their data is lost for good", "Kein Container nutzt sie; ihre Daten sind endgültig weg")
+        case "simulators": return L("Devices of removed runtimes and Xcode's test devices", "Geräte entfernter Runtimes und Test-Geräte von Xcode")
         case "worktrees-merged": return L("PR merged on GitHub, no changes, not in use; branches stay", "PR auf GitHub gemergt, keine Änderungen, nicht in Benutzung; Branches bleiben")
         case "claude-app": return L("Sessions' folders: delete old sessions in the Claude app", "Ordner der Sessions: alte Sessions in der Claude-App löschen")
         case "huggingface", "applications", "library": return L("Stays", "Bleibt")
@@ -150,6 +192,28 @@ final class DiskModel: ObservableObject {
     @Published var done: String?
     private var timer: Timer?
 
+    /// The free-space history the perf agent records; read again once an hour.
+    @Published var history: DiskHistory?
+    private var historyRead: Date?
+    func loadHistory() async {
+        historyRead = Date()
+        if let d = try? await Tool.run(["disk", "history", "--json"], timeout: 30), let h = try? JSONDecoder().decode(DiskHistory.self, from: d) { history = h }
+    }
+    /// A small arrow for the header: down while the disk fills, up while space comes back.
+    var trendIcon: String? {
+        guard let g = history?.gbPerDay else { return nil }
+        return g < -0.05 ? "arrow.down.right" : (g > 0.05 ? "arrow.up.right" : "arrow.right")
+    }
+    var trendText: String? {
+        guard let g = history?.gbPerDay else { return nil }
+        return String(format: "%+.1f GB/", g) + L("day", "Tag")
+    }
+    var forecastText: String? {
+        guard let h = history, let g = h.gbPerDay else { return nil }
+        if let n = h.daysUntilFull { return L("full in about \(n) days", "voll in etwa \(n) Tagen") }
+        return g > 0.05 ? L("free space is growing", "freier Platz wächst") : L("not filling up", "füllt sich nicht")
+    }
+
     enum Level { case ok, low, critical }
     /// Below 15 GB macOS and builds start failing; below 40 GB it fills within days here.
     var level: Level {
@@ -177,6 +241,7 @@ final class DiskModel: ObservableObject {
         let v = try? URL(fileURLWithPath: "/").resourceValues(forKeys: [.volumeAvailableCapacityKey, .volumeTotalCapacityKey])
         if let a = v?.volumeAvailableCapacity { freeBytes = Int64(a) }
         if let t = v?.volumeTotalCapacity { totalBytes = Int64(t) }
+        if historyRead.map({ Date().timeIntervalSince($0) > 3600 }) ?? true { historyRead = Date(); Task { await loadHistory() } }
     }
 
     func load(refresh: Bool) async {
@@ -200,7 +265,7 @@ final class DiskModel: ObservableObject {
         guard !checkingMerged else { return }
         checkingMerged = true; begin("merged"); defer { checkingMerged = false; end("merged") }
         // Slow checks of their own: merged worktrees against GitHub, git packs against their objects.
-        for id in ["git-repack", "worktrees-merged", "worktrees-idle"] {
+        for id in ["git-repack", "worktrees-merged", "worktrees-idle", "sim-runtimes", "docker-volumes", "dedupe"] {
             if let p = try? JSONDecoder().decode(ClearPlan.self, from: try await Tool.run(["disk", "clear", id, "--json"], timeout: 900)) {
                 extras[id] = DiskReport.Category(id: id, kb: p.kb, action: "manual", timedOut: nil, stale: nil, freeableKB: nil, parts: nil)
             }
@@ -307,6 +372,7 @@ struct DiskPill: View {
                 HStack(spacing: 6) {
                     Image(systemName: disk.level == .ok ? "internaldrive" : "exclamationmark.triangle.fill")
                     Text(L("Disk: \(disk.freeText) free", "Speicher: \(disk.freeText) frei")).monospacedDigit().fontWeight(.semibold)
+                    if let t = disk.trendIcon { Image(systemName: t).font(.caption2.bold()) }
                 }
                 .foregroundStyle(disk.level == .ok ? Color.primary : Color.white)
                 .padding(.horizontal, 10).padding(.vertical, 4)
@@ -314,7 +380,8 @@ struct DiskPill: View {
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .help(L("Free space on this Mac, checked every minute. Click for the details.", "Freier Platz auf diesem Mac, jede Minute geprüft. Klick zeigt die Details."))
+            .help(L("Free space on this Mac, checked every minute. Click for the details.", "Freier Platz auf diesem Mac, jede Minute geprüft. Klick zeigt die Details.")
+                  + [disk.trendText, disk.forecastText].compactMap { $0 }.map { "\n" + $0 }.joined())
 
             if disk.freeing {
                 ProgressView().controlSize(.small)
@@ -365,6 +432,7 @@ struct DiskSpaceSection: View {
                        "von \(String(format: "%.0f GB", Double(t) / 1_073_741_824)), jede Minute geprüft"))
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if let h = disk.history { DiskHistoryChart(history: h) }
 
             // What the button does, first.
             HStack(spacing: 12) {
@@ -430,9 +498,9 @@ struct DiskSpaceSection: View {
         .task { if disk.extras.isEmpty { await disk.loadMerged() } }
         .task { await disk.loadAutoAll() }
         .sheet(isPresented: $confirming) { DiskFreeConfirm(shown: $confirming) }
-        .alert(toClear.map { L("Delete \(DiskText.name($0.id))?", "\(DiskText.name($0.id)) löschen?") } ?? "",
+        .alert(toClear.map { DiskText.clearTitle($0.id) } ?? "",
                isPresented: Binding(get: { toClear != nil }, set: { if !$0 { toClear = nil } }), presenting: toClear) { c in
-            Button(L("Delete about \(DiskText.gb(c.kb))", "Etwa \(DiskText.gb(c.kb)) löschen"), role: .destructive) { Task { await disk.clear(c.id) } }
+            Button(DiskText.clearConfirm(c.id, c.kb), role: DiskText.keepsFiles.contains(c.id) ? nil : .destructive) { Task { await disk.clear(c.id) } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { c in Text(DiskText.clearWhat(c.id)) }
     }
@@ -460,7 +528,7 @@ struct DiskSpaceSection: View {
                                 HStack(spacing: 4) { ProgressView().controlSize(.small); DiskElapsed(op: "clear-" + c.id, short: true) }
                                     .frame(width: 110, alignment: .trailing)
                             } else {
-                                Button(c.id == "docker" ? L("Delete all unused …", "Alles Ungenutzte …") : L("Delete …", "Löschen …"), role: .destructive) { toClear = c }
+                                Button(DiskText.clearButton(c.id), role: DiskText.keepsFiles.contains(c.id) ? nil : .destructive) { toClear = c }
                                     .controlSize(.small).frame(width: 110, alignment: .trailing)
                                     .disabled(disk.clearing != nil || disk.freeing)
                             }
@@ -471,6 +539,34 @@ struct DiskSpaceSection: View {
             }
             .padding(10)
             .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.06)))
+        }
+    }
+}
+
+/// The free space of the last 30 days as a small line, under the bar in the Free Disk Space window.
+struct DiskHistoryChart: View {
+    @ObservedObject var disk = DiskModel.shared
+    let history: DiskHistory
+
+    private var points: [DiskHistory.Point] {
+        let cut = Date().addingTimeInterval(-30 * 86400)
+        return history.points.filter { $0.date >= cut }
+    }
+
+    var body: some View {
+        if points.count >= 2 {
+            VStack(alignment: .leading, spacing: 2) {
+                Chart(points) { p in
+                    LineMark(x: .value(L("Time", "Zeit"), p.date), y: .value(L("Free GB", "Frei (GB)"), p.gb))
+                        .foregroundStyle(disk.color).interpolationMethod(.monotone)
+                }
+                .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { _ in AxisGridLine(); AxisValueLabel().font(.system(size: 9)) } }
+                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated)).font(.system(size: 9)) } }
+                .frame(height: 70)
+                Text(([L("Free space, last 30 days", "Freier Platz, letzte 30 Tage")] + [disk.trendText, disk.forecastText].compactMap { $0 }).joined(separator: " · "))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
         }
     }
 }

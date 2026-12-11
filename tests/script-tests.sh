@@ -523,6 +523,10 @@ fresh
 expect "deploy --dry-run: says what would start, starts nothing" "$(run "$O" "$E" deploy web --dry-run; cat "$O"; started)" $'0\nWould deploy Vercel: web. Nothing was started.\n0'
 expect "deploy --dry-run --json" "$(run "$O" "$E" deploy web --preview --dry-run --json; jq -c '[.wouldDeploy, .preview, .platform]' "$O")" $'0\n[true,true,"vercel"]'
 expect "deploy --dry-run is allowed in observer mode" "$(DEPLOYS_READONLY=1 run "$O" "$E" deploy web -n)" "0"
+# An option's value is not a flag: "-n" after --timeout is no dry run, so observer mode must refuse the deploy.
+expect "deploy --timeout -n is refused in observer mode, nothing starts" "$(DEPLOYS_READONLY=1 run "$O" "$E" deploy web --timeout -n; started)" $'1\n0'
+expect "deploy --timeout -n: a time cannot start with -" "$(run "$O" "$E" deploy web --wait --timeout -n; grep -c 'takes a time like 30m, not' "$E"; started)" $'1\n1\n0'
+expect "deploy --sha -n is refused in observer mode" "$(DEPLOYS_READONLY=1 run "$O" "$E" deploy web --sha -n; started)" $'1\n0'
 fresh
 expect "rollback <project>: the provider rolls it back" "$(run "$O" "$E" rollback web; rolled)" $'0\n1'
 expect "rollback with no project is a usage line (exit 2: a wrong call)" "$(run "$O" "$E" rollback; grep -c 'Usage: deploys rollback' "$E")" $'2\n1'
@@ -1353,6 +1357,39 @@ pr="$(ck_findings_prompt c1)"
 expect "check: osv and semgrep go to the bug scan" "$(echo "$pr" | grep -c 'lodash 4.17.15\|js.eval')" "2"
 expect "check: no gitleaks and no secret rule go to the bug scan" "$(echo "$pr" | grep -ci 'aws')" "0"
 expect "check: no findings, no prompt" "$(echo '{"osv":{"items":[]},"semgrep":{"items":[]}}' > "$SCAN_DIR/checks/c2.json"; ck_findings_prompt c2 | wc -c | tr -d ' ')" "0"
+
+# --- check_start / check_run / ck_reap: a whole check on the local stand-in repo (gh clones $sc/remote.git) ---
+gh() { case "$*" in "repo clone"*) git clone -q "$sc/remote.git" "$4";; *) return 1;; esac; }
+export DEPLOYS_SCAN_FOREGROUND=1
+sc_reset; out="$( ( PATH="$ck/bin:$PATH"; check_start me/web main ) 2>&1)"
+cid="$(echo "$out" | tail -n 1)"
+expect "check run: an id for the repo, printed last" "$(case "$cid" in check-*web-[0-9]*) echo ok;; *) echo "$cid";; esac)" "ok"
+expect "check run: done, with the counts (semgrep secret rules count as secrets)" \
+  "$(jq -c --arg i "$cid" '.checks[] | select(.id == $i) | [.status, .osv, .gitleaks, .semgrep, .tools.osv, .tools.gitleaks, .tools.semgrep]' "$SCAN_STATE")" \
+  '["done",1,2,1,"found","found","found"]'
+expect "check run: the commit checked is the branch head" "$(jq -r .sha "$SCAN_DIR/checks/$cid.json")" "$(git -C "$sc/remote.git" rev-parse main)"
+expect "check run: the findings file holds no secret value" "$(grep -c 'AKIATHESECRETVALUE\|REDACTED' "$SCAN_DIR/checks/$cid.json")" "0"
+expect "check run: the worktree is given back" "$([ -e "$SCAN_DIR/work/$cid" ] && echo left || echo gone)" "gone"
+expect "check run: the notification counts" "$(echo "$out" | grep -c '^Security check of me/web: 1 vulnerable packages, 2 secrets, 1 code findings.$')" "1"
+sc_reset; out="$( ( PATH="$ck/bin:$PATH"; check_start me/web nope ) 2>&1)"; cid="$(echo "$out" | tail -n 1)"
+expect "check run: a checkout that fails is recorded with the reason" "$(jq -c --arg i "$cid" '.checks[] | select(.id == $i) | [.status, .error]' "$SCAN_STATE")" '["failed","could not clone the repo"]'
+expect "check run: no findings file for a failed checkout" "$([ -e "$SCAN_DIR/checks/$cid.json" ] && echo kept || echo none)" "none"
+sc_reset
+expect "check start: no checker installed is refused" "$( ( PATH=/usr/bin:/bin; check_start me/web main ) 2>&1 | grep -c 'No checker is installed')" "1"
+echo '{"runs":[],"checks":[{"id":"c0","repo":"me/web","at":'"$(date +%s)"',"status":"running"}]}' > "$SCAN_STATE"
+expect "check start: one check of a repo at a time" "$( ( PATH="$ck/bin:$PATH"; check_start me/web main ) 2>&1 | grep -c 'a check of me/web is running already')" "1"
+expect "check start: a bad branch name is refused" "$( ( PATH="$ck/bin:$PATH"; check_start me/web 'a..b' ) 2>&1 | grep -c 'not a branch name')" "1"
+now_s="$(date +%s)"
+echo '{"runs":[],"checks":[{"id":"gone","repo":"me/a","at":'"$now_s"',"status":"running","pid":999999},
+  {"id":"young","repo":"me/b","at":'"$now_s"',"status":"running"},
+  {"id":"old","repo":"me/c","at":1,"status":"running"},
+  {"id":"live","repo":"me/d","at":1,"status":"running","pid":'"$$"'},
+  {"id":"over","repo":"me/e","at":1,"status":"done"}]}' > "$SCAN_STATE"
+ck_reap
+expect "ck_reap: a check whose process is gone, or that never got one in 2 minutes, failed; the rest stay" \
+  "$(jq -c '[.checks[] | "\(.id)=\(.status)"]' "$SCAN_STATE")" '["gone=failed","young=running","old=failed","live=running","over=done"]'
+expect "ck_reap: says why" "$(jq -r '.checks[0].error' "$SCAN_STATE")" "the check stopped"
+sc_reset; unset -f gh; unset DEPLOYS_SCAN_FOREGROUND
 
 # --- appcast.py: newest first, same version replaced, bad input refused ---
 ac="$tmp/appcast.xml"; printf -- '- one & <two>\n' > "$tmp/notes.md"; sig="$(printf 'A%.0s' $(seq 86))=="

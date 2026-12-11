@@ -31,8 +31,9 @@ case "\$1" in
   info) exit 0 ;;
   system) [ "\$2" = df ] || exit 1
     echo '{"Reclaimable":"1GB (50%)","Size":"2GB","Type":"Images"}'
-    echo '{"Reclaimable":"0B","Size":"512MB","Type":"Local Volumes"}'
+    echo '{"Reclaimable":"256MB","Size":"512MB","Type":"Local Volumes"}'
     echo '{"Reclaimable":"1.5GB","Size":"1.5GB","Type":"Build Cache"}' ;;
+  volume) [ "\$2" = ls ] && printf 'vol-a\nvol-b\n' ;;
 esac
 EOF
 chmod +x "$tmp/bin/"*
@@ -209,7 +210,7 @@ printf '#!/bin/bash\necho "lsof ok"\n' > "$tmp/bin/lsof"
 expect "schedule on without --yes changes nothing" "$(cli disk schedule on >/dev/null; [ -f "$DEPLOYS_CONFIG/disk.json" ] || echo none)" none
 cli disk schedule on --min-free 100 --yes >/dev/null
 expect "disk.json" "$(jq -c '{auto, minFreeGB}' "$DEPLOYS_CONFIG/disk.json")" '{"auto":true,"minFreeGB":100}'
-expect "status on" "$(cli disk schedule status | cut -d: -f1)" on
+expect "status on" "$(cli disk schedule status | head -n 1 | cut -d: -f1)" on
 # The disk of this machine has less than a huge minimum free: the tick must run free (in the background).
 jq '.minFreeGB = 999999' "$DEPLOYS_CONFIG/disk.json" > "$tmp/d.json" && mv "$tmp/d.json" "$DEPLOYS_CONFIG/disk.json"
 rm -f "$DEPLOYS_CONFIG/disk/last-free" "$DEPLOYS_CONFIG/disk/last-check"; : > "$calls"
@@ -221,7 +222,7 @@ expect "tick: a notification with the freed GB" "$(grep -c '^notify Disk space f
 cli disk tick; sleep 1
 expect "tick again within 6 hours: nothing" "$(grep -c '^npm' "$calls")" 0
 cli disk schedule off >/dev/null
-expect "schedule off" "$(cli disk schedule status)" off
+expect "schedule off" "$(cli disk schedule status | head -n 1)" off
 rm -f "$DEPLOYS_CONFIG/disk/last-free" "$DEPLOYS_CONFIG/disk/last-check"; : > "$calls"
 cli disk tick; sleep 1
 expect "tick when off: nothing" "$(grep -c '^npm' "$calls")" 0
@@ -291,6 +292,33 @@ expect "map: small folder left out" "$(echo "$out" | jq -r --arg p "$M/small" '[
 expect "map: root counted once" "$(echo "$out" | jq -r '.measuredKB >= 1300000')" true
 expect "map: cached second time" "$(DEPLOYS_DISK_MAP_ROOTS="$M" json=1 cli disk map --json | jq -r .cached)" true
 
+# The tick refreshes a map older than 24 hours in the background, but not while the Mac is red.
+mkdir -p "$DEPLOYS_CONFIG/perf"; D="$DEPLOYS_CONFIG/disk"
+jq -n --argjson t "$(date +%s)" '{time:$t}' > "$D/report.json"
+jq '.time = 1' "$D/map.json" > "$tmp/m.json" && mv "$tmp/m.json" "$D/map.json"
+echo '{"level":"red"}' > "$DEPLOYS_CONFIG/perf/status.json"; rm -f "$D/last-check"
+DEPLOYS_DISK_MAP_ROOTS="$M" cli disk tick; sleep 2
+expect "tick: red, old map stays" "$(jq -r .time "$D/map.json")" 1
+echo '{"level":"yellow"}' > "$DEPLOYS_CONFIG/perf/status.json"; rm -f "$D/last-check"
+DEPLOYS_DISK_MAP_ROOTS="$M" cli disk tick
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ "$(jq -r .time "$D/map.json")" != 1 ] && [ ! -f "$D/map.pid" ] && break; sleep 1; done
+expect "tick: old map refreshed in the background" "$(jq -r '.time > 1 and (.nodes | length) > 0' "$D/map.json")" true
+t1="$(jq -r .time "$D/map.json")"; rm -f "$D/last-check"
+DEPLOYS_DISK_MAP_ROOTS="$M" cli disk tick; sleep 2
+expect "tick: fresh map left alone" "$(jq -r .time "$D/map.json")" "$t1"
+
+# Growth: the previous map stays; each node gets deltaKB against it, new nodes null.
+dd if=/dev/zero of="$M/proj/node_modules/more" bs=1024 count=200000 2>/dev/null; fill "$M/new/big" 600000
+out="$(DEPLOYS_DISK_MAP_ROOTS="$M" json=1 cli disk map --refresh --json)"
+expect "growth: previous map kept" "$(jq -r .time "$D/map.prev.json")" "$t1"
+expect "growth: prevTime" "$(echo "$out" | jq -r .prevTime)" "$t1"
+expect "growth: node_modules grew" "$(echo "$out" | jq -r --arg p "$M/proj/node_modules" '.nodes[] | select(.path == $p) | .deltaKB >= 190000 and .deltaKB <= 210000')" true
+expect "growth: .git unchanged" "$(echo "$out" | jq -r --arg p "$M/proj/.git" '.nodes[] | select(.path == $p) | .deltaKB | fabs < 1000')" true
+expect "growth: new folder has no delta" "$(echo "$out" | jq -r --arg p "$M/new" '.nodes[] | select(.path == $p) | .deltaKB')" null
+expect "growth: cached map keeps deltaKB" "$(DEPLOYS_DISK_MAP_ROOTS="$M" json=1 cli disk map --json | jq -r --arg p "$M/proj/node_modules" '.cached and (.nodes[] | select(.path == $p) | .deltaKB > 0)')" true
+expect "growth: printed list" "$(DEPLOYS_DISK_MAP_ROOTS="$M" cli disk map | grep -A3 '^Grew since the last scan:' | grep -c 'node_modules')" 1
+rm -rf "$M/new"
+
 # git-repack: a repository with the same objects in 25 packs is packed once; its commits stay.
 G="$tmp/code/bloat"; mkdir -p "$G"; git -C "$G" init -q -b main
 dd if=/dev/urandom of="$G/blob.bin" bs=1024 count=512 2>/dev/null
@@ -351,6 +379,154 @@ git -C "$O" worktree add -q -b o-auto "$O/.claude/worktrees/auto" 2>/dev/null; a
 rm -f "$DEPLOYS_CONFIG/disk/last-free"; cli disk free --yes --auto >/dev/null 2>&1
 expect "auto-all: old worktree retired by the automatic run" "$([ -d "$O/.claude/worktrees/auto" ] && echo kept || echo gone)" gone
 cli disk auto-all off >/dev/null
+
+# schedule status also says whether the daily run (autoAll) is on and when it last ran.
+expect "the automatic run is noted" "$([ -s "$DEPLOYS_CONFIG/disk/last-auto" ] && echo yes)" yes
+expect "status: daily run off" "$(cli disk schedule status | sed -n 2p | cut -c1-26)" "daily run (auto-all): off "
+cli disk auto-all on >/dev/null; rm -f "$DEPLOYS_CONFIG/disk/last-auto"
+expect "status: daily run on, not run yet" "$(cli disk schedule status | sed -n 2p)" "daily run (auto-all): on, has not run yet"
+echo 1700000000 > "$DEPLOYS_CONFIG/disk/last-auto"
+expect "status: daily run on, last run" "$(TZ=UTC cli disk schedule status | sed -n 2p)" "daily run (auto-all): on, last ran 2023-11-14 22:13"
+cli disk auto-all off >/dev/null; rm -f "$DEPLOYS_CONFIG/disk/last-auto"
+# Duplicate big files: same content twice (and a hard link, which counts once), same size but other content, a copy
+# under Library and node_modules (skipped). Nothing is deleted.
+D="$HOME/dupes"; mkdir -p "$D/a" "$D/b" "$HOME/Library/dup" "$D/proj/node_modules"
+dd if=/dev/urandom of="$D/a/video.mov" bs=1024 count=2100 2>/dev/null
+cp "$D/a/video.mov" "$D/b/video copy.mov"; ln "$D/a/video.mov" "$D/a/hardlink.mov"
+cp "$D/a/video.mov" "$HOME/Library/dup/v.mov"; cp "$D/a/video.mov" "$D/proj/node_modules/v.mov"
+# Same size, same first and last MB, another middle: only the full hash tells them apart.
+cp "$D/a/video.mov" "$D/b/other.mov"; printf 'X' | dd of="$D/b/other.mov" bs=1 seek=1075000 conv=notrunc 2>/dev/null
+dd if=/dev/zero of="$D/small1" bs=1024 count=100 2>/dev/null; cp "$D/small1" "$D/small2"
+out="$(json=1 cli disk dupes --min-mb 2 --json)"
+expect "dupes: one group" "$(echo "$out" | jq '.groups | length')" 1
+expect "dupes: the two copies, hard link once, not Library or node_modules" "$(echo "$out" | jq -r '.groups[0].paths | map(sub(".*/dupes/"; "")) | join(",")' | tr ',' '\n' | grep -c 'video')" 2
+expect "dupes: other content left out" "$(echo "$out" | jq '[.groups[].paths[] | select(test("other"))] | length')" 0
+expect "dupes: wasted is one copy" "$(echo "$out" | jq '.wastedKB == .groups[0].kb and .wastedKB >= 2100')" true
+expect "dupes: small files left out" "$(echo "$out" | jq '[.groups[].paths[] | select(test("small"))] | length')" 0
+expect "dupes: text names APFS clones" "$(cli disk dupes --min-mb 2 | grep -c 'APFS clones')" 1
+expect "dupes: second run from the cache" "$(json=1 cli disk dupes --min-mb 2 --json | jq .cached)" true
+rm -f "$D/b/video copy.mov"
+expect "dupes: a copy gone drops the group from the cache" "$(json=1 cli disk dupes --min-mb 2 --json | jq '.groups | length')" 0
+expect "dupes: nothing deleted" "$([ -f "$D/a/video.mov" ] && [ -f "$HOME/Library/dup/v.mov" ] && echo kept)" kept
+expect "dupes: --min-mb 0 refused" "$(cli disk dupes --min-mb 0 >/dev/null 2>&1 && echo ran || echo refused)" refused
+rm -rf "$D" "$HOME/Library/dup"
+
+
+# History: the tick records the free space at most once an hour, keeps 90 days; `disk history` gives the trend.
+H="$tmp/hcfg"; mkdir -p "$H/disk"; echo '{"time":9999999999}' > "$H/disk/report.json"
+htick() { DEPLOYS_CONFIG="$H" DEPLOYS_DISK_NOW="$1" DEPLOYS_DISK_FREE_KB="$2" cli disk tick; }
+hist() { DEPLOYS_CONFIG="$H" DEPLOYS_DISK_NOW="$1" cli disk history "${@:2}"; }
+expect "history: none yet" "$(hist 1000000 | head -n 1 | cut -c1-15)" "No history yet:"
+t0=1000000; d=86400
+htick "$t0" 104857600
+htick $(( t0 + 1200 )) 104000000
+expect "history: at most one point an hour" "$(wc -l < "$H/disk/history.jsonl" | tr -d ' ')" 1
+# 2 GB less every day for 8 days, one tick a day.
+for i in 1 2 3 4 5 6 7 8; do htick $(( t0 + i * d )) $(( 104857600 - i * 2097152 )); done
+expect "history: one point per tick an hour apart" "$(wc -l < "$H/disk/history.jsonl" | tr -d ' ')" 9
+now=$(( t0 + 8 * d ))
+expect "history: GB per day" "$(json=1 hist "$now" --json | jq -c .gbPerDay)" -2
+expect "history: days until full" "$(json=1 hist "$now" --json | jq -c .daysUntilFull)" 42
+expect "history: text says when full" "$(hist "$now" | grep -c 'Full in about 42 days')" 1
+# Growing free space: no days until full.
+htick $(( now + d )) 419430400
+expect "history: growing gives null" "$(json=1 hist $(( now + d )) --json | jq -c .daysUntilFull)" null
+# 90 days later the old points are gone.
+htick $(( t0 + 100 * d )) 50000000
+expect "history: 90 days kept" "$(jq -s "map(select(.time < $(( t0 + 10 * d )))) | length" "$H/disk/history.jsonl")" 0
+expect "history: too little data, no trend" "$(json=1 hist $(( t0 + 100 * d )) --json | jq -c '[.gbPerDay, .daysUntilFull, .freeKB]')" '[null,null,50000000]'
+# Own leftovers: old deploys-prs temp folders, old Node compile cache entries, stale scan mirrors.
+mkdir -p "$TMPDIR/deploys-prs.old1/wt" "$TMPDIR/deploys-prs.new1" "$TMPDIR/node-compile-cache/v1" "$TMPDIR/node-compile-cache/v2"
+touch -t 202001010000 "$TMPDIR/deploys-prs.old1" "$TMPDIR/node-compile-cache/v1"
+SM="$DEPLOYS_CONFIG/scan/repos"; mkdir -p "$SM/old-repo/.git" "$SM/new-repo/.git"
+touch -t 202001010000 "$SM/old-repo/.git/HEAD"; touch "$SM/new-repo/.git/HEAD"
+cli disk free --yes >/dev/null 2>&1
+expect "own temp: old folder gone" "$([ -d "$TMPDIR/deploys-prs.old1" ] && echo kept || echo gone)" gone
+expect "own temp: new folder stays" "$([ -d "$TMPDIR/deploys-prs.new1" ] && echo kept)" kept
+expect "node cache: old entry gone" "$([ -d "$TMPDIR/node-compile-cache/v1" ] && echo kept || echo gone)" gone
+expect "node cache: fresh entry stays" "$([ -d "$TMPDIR/node-compile-cache/v2" ] && echo kept)" kept
+expect "scan mirror: stale one gone" "$([ -d "$SM/old-repo" ] && echo kept || echo gone)" gone
+expect "scan mirror: fresh one stays" "$([ -d "$SM/new-repo" ] && echo kept)" kept
+# Full in fewer than 7 days: one notification, at most once a day.
+H="$tmp/hcfg2"; mkdir -p "$H/disk"; echo '{"time":9999999999}' > "$H/disk/report.json"; : > "$calls"
+for i in 0 1 2; do LANG=en_US.UTF-8 htick $(( t0 + i * d )) $(( 20971520 - i * 4194304 )); done
+expect "full soon: a notification" "$(grep -c '^notify Disk full soon Full in about 3 days' "$calls")" 1
+n_warn="$(grep -c '^notify Disk full soon' "$calls")"
+LANG=en_US.UTF-8 htick $(( t0 + 2 * d + 3600 )) 12000000
+expect "full soon: not again the same day" "$(grep -c '^notify Disk full soon' "$calls")" "$n_warn"
+LANG=de_DE.UTF-8 htick $(( t0 + 3 * d + 7200 )) 8000000
+expect "full soon: next day again, in German" "$(grep -c '^notify Speicher bald voll Voll in etwa' "$calls")" 1
+
+# Simulators: test devices go with disk free, not while xcodebuild runs. Runtimes: all but the newest per platform go
+# by click; one that comes with Xcode (not deletable) stays but still counts as the newest.
+mkdir -p "$HOME/Library/Developer/XCTestDevices/ABC"; : > "$calls"
+cat > "$tmp/runtimes.json" <<'J'
+{"A1":{"identifier":"A1","platformIdentifier":"com.apple.platform.iphonesimulator","version":"17.5","sizeBytes":8589934592,"deletable":true},
+ "A2":{"identifier":"A2","platformIdentifier":"com.apple.platform.iphonesimulator","version":"18.2","sizeBytes":9663676416,"deletable":true},
+ "A3":{"identifier":"A3","platformIdentifier":"com.apple.platform.iphonesimulator","version":"17.10","sizeBytes":1073741824,"deletable":true},
+ "W1":{"identifier":"W1","platformIdentifier":"com.apple.platform.watchsimulator","version":"10.5","sizeBytes":4294967296,"deletable":false},
+ "W2":{"identifier":"W2","platformIdentifier":"com.apple.platform.watchsimulator","version":"11.0","sizeBytes":4294967296,"deletable":false},
+ "V1":{"identifier":"V1","platformIdentifier":"com.apple.platform.xrsimulator","version":"2.0","sizeBytes":4294967296,"deletable":true}}
+J
+printf '#!/bin/bash\necho "xcrun $*" >> "%s"\n[ "$*" = "simctl runtime list -j" ] && cat "%s"\nexit 0\n' "$calls" "$tmp/runtimes.json" > "$tmp/bin/xcrun"
+cli disk free --yes >/dev/null 2>&1
+expect "simulators: test devices deleted" "$(grep -c '^xcrun simctl --set testing delete all$' "$calls")" 1
+printf '#!/bin/bash\necho "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test"\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"; : > "$calls"
+cli disk free --yes >/dev/null 2>&1
+expect "simulators: not while xcodebuild runs" "$(grep -c 'set testing' "$calls") $(grep -c '^xcrun simctl delete unavailable$' "$calls")" "0 1"
+plan="$(json=1 cli disk clear sim-runtimes --json)"
+expect "sim-runtimes: plan lists the older iOS ones" "$(echo "$plan" | jq -r '[.items[].id] | sort | join(",")') $(echo "$plan" | jq .kb)" "A1,A3 9437184"
+expect "sim-runtimes: plan deletes nothing" "$(grep -c 'runtime delete' "$calls")" 0
+expect "sim-runtimes: refused while xcodebuild runs" "$(cli disk clear sim-runtimes --yes >/dev/null 2>&1 && echo ran || echo refused) $(grep -c 'runtime delete' "$calls")" "refused 0"
+rm -f "${tmp:?}/bin/ps"
+res="$(json=1 cli disk clear sim-runtimes --yes --json)"
+expect "sim-runtimes: deleted A1 and A3 only" "$(grep '^xcrun simctl runtime delete' "$calls" | awk '{print $NF}' | sort | tr '\n' ' ')" "A1 A3 "
+expect "sim-runtimes: result" "$(echo "$res" | jq -c '{deleted, ok}')" '{"deleted":true,"ok":true}'
+printf '#!/bin/bash\necho "xcrun $*" >> "%s"\n' "$calls" > "$tmp/bin/xcrun"
+
+# Docker volumes: only by click, the plan says the data is lost, the run is `docker volume prune -f`.
+: > "$calls"
+plan="$(json=1 cli disk clear docker-volumes --json)"
+expect "docker-volumes: plan" "$(echo "$plan" | jq -c '{deleted, count, kb}')" '{"deleted":false,"count":2,"kb":262144}'
+expect "docker-volumes: the plan warns of data loss" "$(cli disk clear docker-volumes | grep -c 'cannot be undone')" 1
+expect "docker-volumes: no prune without --yes" "$(grep -c 'prune' "$calls")" 0
+cli disk free --yes >/dev/null 2>&1
+expect "docker-volumes: never by disk free" "$(grep -c 'volume prune' "$calls")" 0
+cli disk clear docker-volumes --yes >/dev/null 2>&1
+expect "docker-volumes: docker volume prune -f" "$(grep -c '^docker volume prune -f$' "$calls")" 1
+
+# dedupe: identical files in node_modules and worktrees become APFS clones (macOS only).
+D="$tmp/dd"; mkdir -p "$D/a/node_modules/x" "$D/b/node_modules/x" "$D/c/.claude/worktrees/w/lib" "$D/a/src"
+printf '{"roots":["%s"]}' "$D" > "$DEPLOYS_CONFIG/clean.json"
+head -c 200000 /dev/urandom > "$D/a/node_modules/x/big.js"
+cp "$D/a/node_modules/x/big.js" "$D/b/node_modules/x/big.js"; cp "$D/a/node_modules/x/big.js" "$D/c/.claude/worktrees/w/lib/big.js"
+cp "$D/a/node_modules/x/big.js" "$D/a/src/big.js"                       # outside node_modules and worktrees: stays
+head -c 1000 /dev/urandom > "$D/a/node_modules/x/small.js"; cp "$D/a/node_modules/x/small.js" "$D/b/node_modules/x/small.js"   # under 64 KB
+head -c 100000 /dev/urandom > "$D/a/node_modules/x/linked.js"; ln "$D/a/node_modules/x/linked.js" "$D/b/node_modules/x/linked.js"   # hard link
+chmod 600 "$D/b/node_modules/x/big.js"; touch -t 202001020304 "$D/b/node_modules/x/big.js"
+if [ "$(uname -s)" = Darwin ]; then
+  head -c 150000 /dev/urandom > "$D/a/node_modules/x/cloned.js"; cp -c "$D/a/node_modules/x/cloned.js" "$D/b/node_modules/x/cloned.js"   # shares already
+  plan="$(json=1 cli disk clear dedupe --json)"
+  expect "dedupe: plan counts the two extra copies" "$(echo "$plan" | jq -c '{deleted, count, supported}')" '{"deleted":false,"count":2,"supported":true}'
+  expect "dedupe: plan reports the KB saved" "$(echo "$plan" | jq '.kb >= 390')" true
+  ino="$(ls -i "$D/b/node_modules/x/big.js" | awk '{print $1}')"
+  expect "dedupe: the plan changes nothing" "$(ls -i "$D/b/node_modules/x/big.js" | awk '{print $1}')" "$ino"
+  res="$(json=1 cli disk clear dedupe --yes --json)"
+  expect "dedupe: result" "$(echo "$res" | jq -c '{deleted, ok, count}')" '{"deleted":true,"ok":true,"count":2}'
+  expect "dedupe: same content" "$(cmp -s "$D/a/node_modules/x/big.js" "$D/b/node_modules/x/big.js" && cmp -s "$D/a/node_modules/x/big.js" "$D/c/.claude/worktrees/w/lib/big.js" && echo same)" same
+  expect "dedupe: the file was replaced" "$([ "$(ls -i "$D/b/node_modules/x/big.js" | awk '{print $1}')" != "$ino" ] && echo yes)" yes
+  expect "dedupe: mode and mtime kept" "$(stat -f '%Lp %Sm' -t '%Y%m%d%H%M' "$D/b/node_modules/x/big.js")" "600 202001020304"
+  expect "dedupe: a hard link stays a hard link" "$(stat -f '%l' "$D/a/node_modules/x/linked.js")" 2
+  expect "dedupe: no temp file left" "$(find "$D" -name '.dc-dedupe.*' | wc -l | tr -d ' ')" 0
+  expect "dedupe: nothing left to share" "$(json=1 cli disk clear dedupe --refresh --json | jq .count)" 0
+else
+  plan="$(json=1 cli disk clear dedupe --json)"
+  expect "dedupe: not on this system" "$(echo "$plan" | jq -c '{supported, count}')" '{"supported":false,"count":0}'
+  cli disk clear dedupe --yes >/dev/null 2>&1
+  expect "dedupe: --yes changes nothing here" "$(cli disk clear dedupe --yes | grep -c 'needs APFS clones') $(find "$D" -name '.dc-dedupe.*' | wc -l | tr -d ' ')" "1 0"
+  # The search itself works anywhere: the plan of a pretended Mac finds the two copies (cp -c is never run).
+  expect "dedupe: the search finds the copies" "$(DEPLOYS_DISK_DEDUPE_OS=Darwin json=1 cli disk clear dedupe --refresh --json | jq -c '{count, kb}')" '{"count":2,"kb":392}'
+fi
 
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"

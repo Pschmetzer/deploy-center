@@ -137,7 +137,9 @@ struct WindowCommands: Commands {
             Divider()
             // ⌘A and ⌘R stay with the window (⌘A selects text in the search field); here without a key.
             Button(L("Select all changed", "Alle mit Änderungen anhaken")) { actions?.selectChanged?() }.disabled(actions?.selectChanged == nil)
-            Button(L("Clear the selection", "Auswahl leeren")) { actions?.clearSelection?() }.disabled(actions?.clearSelection == nil)
+            // ⇧⌘A: every tick off (IDEEN-21 10); only unticks, nothing starts.
+            Button(L("Clear the selection", "Auswahl leeren")) { actions?.clearSelection?() }
+                .keyboardShortcut("a", modifiers: [.command, .shift]).disabled(actions?.clearSelection == nil)
             Divider()
             Button(L("Reload", "Neu laden")) { actions?.reload?() }.disabled(actions?.reload == nil)
             Button(L("Read the summary aloud", "Zusammenfassung vorlesen")) { actions?.speak?() }
@@ -357,20 +359,7 @@ struct ContentView: View {
             all = all.filter { $0.name == exact }
         } else if !appliedSearch.isEmpty {
             let q = SearchQuery(appliedSearch)
-            all = all.filter { i in
-                if q.failed && !i.failed { return false }
-                if q.waiting && !i.hasNewCommits { return false }
-                if q.running && !i.state.isActive { return false }
-                if let p = q.platform, i.platform.cli != p { return false }
-                // In demo mode the real repo name must not be searchable.
-                if let r = q.repo, Demo.on || !(i.repo ?? "").lowercased().contains(r) { return false }
-                if q.text.isEmpty { return true }
-                // In demo mode only the stand-in counts: typing a real name must not find the project.
-                if Demo.on { return Row.matches(Demo.mask(i.name), q.text) }
-                return Row.matches(i.name, q.text) || Row.matches(i.detail, q.text) || Row.matches(i.domain ?? "", q.text)
-                    || Row.matches(store.note(i) ?? "", q.text) || Row.matches(i.ref ?? "", q.text)
-                    || Row.matches(i.headMsg ?? "", q.text) || Row.matches(i.lastMsg ?? "", q.text)
-            }
+            all = all.filter { SearchFilter.matches($0, q, note: store.note($0)) }
         }
         // Pinned first, then what waits to go live (most commits first), then the rest by name.
         let pins = all.filter { store.isPinned($0) }
@@ -605,6 +594,7 @@ struct ContentView: View {
             .padding(20).frame(width: 400)
         }
         .sheet(isPresented: $showFirstStart) { FirstStartView(store: store) }
+        .whatsNewSheet()
         .onAppear { checkFirstStartOnce() }
         .onChange(of: autoOnTotal + (firstStartDone ? 0 : 1_000_000)) { _, _ in
             if FirstStart.due(done: firstStartDone, autoOn: autoOnTotal), !Demo.on { showFirstStart = true }
@@ -1517,6 +1507,11 @@ struct ContentView: View {
             .listStyle(.inset)
             .onKeyPress(.space) { keyTick() }
             .onKeyPress(.return) { keyOpen() }
+            .onKeyPress(.escape) {
+                guard EscapeClear.applies(search: search, onlyChanged: onlyChanged) else { return .ignored }
+                search = ""; onlyChanged = false
+                return .handled
+            }
             .onKeyPress(keys: [.downArrow, .upArrow]) { press in
                 guard press.modifiers.contains(.option), press.modifiers.isDisjoint(with: [.command, .control]) else { return .ignored }
                 return keyJump(forward: press.key == .downArrow, waiting: press.modifiers.contains(.shift), proxy)
@@ -1525,6 +1520,36 @@ struct ContentView: View {
             .background {
                 Button(L("Build log of the highlighted row", "Build-Log der hervorgehobenen Zeile")) { keyLog() }
                     .keyboardShortcut("l", modifiers: .command)
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Pin or unpin the highlighted row", "Hervorgehobene Zeile anheften oder lösen")) { keyPin() }
+                    .keyboardShortcut("p", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Note of the highlighted row", "Notiz der hervorgehobenen Zeile")) { keyNote() }
+                    .keyboardShortcut("n", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Open the site of the highlighted row", "Seite der hervorgehobenen Zeile öffnen")) { keySite() }
+                    .keyboardShortcut("o", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Copy the summary of the highlighted row", "Zusammenfassung der hervorgehobenen Zeile kopieren")) { keySummary() }
+                    .keyboardShortcut("s", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Open the repo of the highlighted row", "Repo der hervorgehobenen Zeile öffnen")) { keyRepo() }
+                    .keyboardShortcut("g", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Check the site of the highlighted row now", "Seite der hervorgehobenen Zeile jetzt prüfen")) { keyCheck() }
+                    .keyboardShortcut("k", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Copy the site address of the highlighted row", "Seiten-Adresse der hervorgehobenen Zeile kopieren")) { keyAddress() }
+                    .keyboardShortcut("c", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Open the highlighted row in its own window", "Hervorgehobene Zeile in eigenem Fenster öffnen")) { keyWindow() }
+                    .keyboardShortcut("e", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Show the waiting commits of the highlighted row", "Wartende Commits der hervorgehobenen Zeile zeigen")) { keyCommits() }
+                    .keyboardShortcut("u", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Copy the live commit of the highlighted row", "Live-Commit der hervorgehobenen Zeile kopieren")) { keySha() }
+                    .keyboardShortcut("i", modifiers: [.command, .option])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             }
             }
@@ -1556,6 +1581,52 @@ struct ContentView: View {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canShowLog(logs: store.provider(i.platform)?.caps.logs) else { return }
         logItem = i
     }
+    private func keyPin() {
+        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        store.togglePin(i)
+        store.show(Store.Toast(text: ListKeys.pinToast(name: i.name, pinned: store.isPinned(i)), ok: true))
+    }
+    private func keyNote() {
+        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        noteText = ListKeys.noteDraft(store.note(i)); noteItem = i
+    }
+    private func keySite() {
+        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        if let u = ListKeys.siteURL(i) { SafeLink.open(u) } else { NSSound.beep() }
+    }
+    private func keySummary() {
+        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        Pasteboard.copy(DeployConfirm.line(i, platform: true))
+        store.show(Store.Toast(text: ListKeys.summaryToast(name: Demo.mask(i.name)), ok: true))
+    }
+    private func keyRepo() {
+        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        if let u = ListKeys.repoURL(i, demo: Demo.on) { SafeLink.open(u) } else { NSSound.beep() }
+    }
+    private func keyCheck() {
+        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        if ListKeys.canCheckSite(i) { Task { await store.checkSiteNow(i) } } else { NSSound.beep() }
+    }
+    private func keyAddress() {
+        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        guard let a = ListKeys.siteAddress(i, demo: Demo.on) else { NSSound.beep(); return }
+        Pasteboard.copy(a)
+        store.show(Store.Toast(text: ListKeys.addressToast(name: i.name), ok: true))
+    }
+    private func keyWindow() {
+        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        if let k = ListKeys.windowKey(i) { openWindow(id: "project", value: k) } else { NSSound.beep() }
+    }
+    private func keyCommits() {
+        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        if let u = ListKeys.waitingCommitsURL(i) { SafeLink.open(u) } else { NSSound.beep() }
+    }
+    private func keySha() {
+        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        guard let sha = ListKeys.liveSha(i, demo: Demo.on) else { NSSound.beep(); return }
+        Pasteboard.copy(sha)
+        store.show(Store.Toast(text: ListKeys.shaToast(name: i.name, sha: sha), ok: true))
+    }
     private func keyOpen() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }
         detailItem = i; return .handled
@@ -1570,8 +1641,10 @@ struct ContentView: View {
         if !current.isEmpty && !savedSearches.contains(current) {
             Button(L("Save this search", "Diese Suche speichern")) { savedSearchesRaw = SavedSearches.adding(current, to: savedSearchesRaw) }
         }
+        // Each with how many rows it would show now (IDEEN-21 9), with "Changed only" as it is.
+        let base = scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) && (!onlyChanged || $0.hasNewCommits) }
         ForEach(savedSearches, id: \.self) { q in
-            Button(q) { search = q }
+            Button(SearchFilter.title(q, count: SearchFilter.count(base, query: q, note: { store.note($0) }))) { search = q }
         }
         if !savedSearches.isEmpty {
             Divider()
@@ -1939,6 +2012,12 @@ struct ContentView: View {
                 store.show(Store.Toast(text: L(plural(waitingRows.count, "project", "projects") + " copied", plural(waitingRows.count, "Projekt", "Projekte") + " kopiert"), ok: true))
             }
             .disabled(waitingRows.isEmpty)
+            // The rows shown, as Markdown (IDEEN-20 9).
+            Button(L("Copy the list as Markdown", "Liste als Markdown kopieren")) {
+                Pasteboard.copy(ListMarkdown.text(visible))
+                store.show(Store.Toast(text: L(plural(visible.count, "row", "rows") + " copied", plural(visible.count, "Zeile", "Zeilen") + " kopiert"), ok: true))
+            }
+            .disabled(visible.isEmpty)
             Divider()
             Button(L("Deploy history …", "Deploy-Verlauf …")) { showJournal = true }
             Button(L("Latest messages …", "Letzte Meldungen …")) { showMessages = true }

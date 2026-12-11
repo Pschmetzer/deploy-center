@@ -75,6 +75,21 @@ rm "$tmp/cw/.github/workflows/y.yml"; grep -v timeout-minutes "$tmp/cw/.github/w
 expect "check-workflows: a job without timeout fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 1
 grep -v persist-credentials "$tmp/cw/.github/workflows/x.yml" > "$tmp/cw/.github/workflows/y.yml"
 expect "check-workflows: checkout keeping credentials fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 1
+# A composite action: its outside actions are pinned, and Dependabot watches its folder (else no update ever).
+mkdir -p "$tmp/cw/act/one"; rm -f "$tmp/cw/.github/workflows/y.yml"
+printf 'runs:\n  using: composite\n  steps:\n    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9\n' > "$tmp/cw/act/one/action.yml"
+expect "check-workflows: a composite action without dependabot.yml passes" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 0
+printf 'version: 2\nupdates:\n  - package-ecosystem: github-actions\n    directory: /\n  - package-ecosystem: npm\n    directory: /act/one\n' > "$tmp/cw/.github/dependabot.yml"
+expect "check-workflows: a composite action dependabot does not watch fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" 2>&1 >/dev/null | grep -c 'does not watch /act/one')" 1
+printf 'version: 2\nupdates:\n  - package-ecosystem: github-actions\n    directories:\n      - "/"\n      - "/act/one/"\n' > "$tmp/cw/.github/dependabot.yml"
+expect "check-workflows: listed under directories, it passes" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 0
+printf 'version: 2\nupdates:\n  - package-ecosystem: "github-actions"\n    directories: ["/", "/act/one"]\n' > "$tmp/cw/.github/dependabot.yml"
+expect "check-workflows: the inline [..] list counts too" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 0
+printf 'runs:\n  using: composite\n  steps:\n    - uses: actions/cache@v4\n' > "$tmp/cw/act/one/action.yml"
+expect "check-workflows: a composite action pinned to a tag fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" 2>&1 >/dev/null | grep -c 'actions/cache@v4 is not pinned')" 1
+mkdir -p "$tmp/cw/node_modules/x"; cp "$tmp/cw/act/one/action.yml" "$tmp/cw/node_modules/x/"; rm -r "$tmp/cw/act" "$tmp/cw/.github/dependabot.yml"
+expect "check-workflows: an action.yml under node_modules is not ours" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 0
+rm -r "$tmp/cw/node_modules"
 printf 'name: X\non:\n  pull_request_target:\npermissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - run: echo hi\n' > "$tmp/cw/.github/workflows/y.yml"
 expect "check-workflows: pull_request_target fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" 2>&1 >/dev/null | grep -c pull_request_target)" 1
 printf 'name: X\non: [push, pull_request_target]\npermissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - run: echo hi\n' > "$tmp/cw/.github/workflows/y.yml"
@@ -89,6 +104,21 @@ mkdir -p "$tmp/cw/integrations/action"
 printf 'name: A\nruns:\n  using: composite\n  steps:\n    - shell: bash\n      run: echo "${{ inputs.project }}"\n' > "$tmp/cw/integrations/action/action.yml"
 expect "check-workflows: an expression in the action's run: fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" 2>&1 >/dev/null | grep -c 'action.yml:6:')" 1
 rm -rf "$tmp/cw/integrations"; rm -f "$tmp/cw/.github/workflows/y.yml"
+# Example workflows people copy: pinned, no pull_request_target, no ${{ }} in run:; this repo's action may use a release tag.
+mkdir -p "$tmp/cw/examples"
+printf 'on: push\njobs:\n  a:\n    steps:\n      - uses: Pschmetzer/deploy-center/integrations/action@v1.2.3\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n' > "$tmp/cw/examples/ok.yml"
+expect "check-workflows: an example with a release tag of this action passes" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 0
+printf '# never use pull_request_target here\non: push\njobs:\n  a:\n    steps:\n      - run: echo ok\n' > "$tmp/cw/examples/comment.yml"
+expect "check-workflows: pull_request_target in a comment is fine" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 0
+printf 'on: push\njobs:\n  a:\n    steps:\n      - uses: Pschmetzer/deploy-center/integrations/action@main\n' > "$tmp/cw/examples/bad.yml"
+expect "check-workflows: an example on @main fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" 2>&1 >/dev/null | grep -c 'examples/bad.yml: .*@main is not pinned')" 1
+printf 'on: push\njobs:\n  a:\n    steps:\n      - uses: actions/checkout@v4\n' > "$tmp/cw/examples/bad.yml"
+expect "check-workflows: an example with an outside action on a tag fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 1
+printf 'on:\n  pull_request_target:\njobs:\n  a:\n    steps:\n      - run: echo ok\n' > "$tmp/cw/examples/bad.yml"
+expect "check-workflows: an example on pull_request_target fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 1
+printf 'on: issue_comment\njobs:\n  a:\n    steps:\n      - run: echo "${{ github.event.comment.body }}"\n' > "$tmp/cw/examples/bad.yml"
+expect "check-workflows: an example with an expression in run: fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 1
+rm -rf "$tmp/cw/examples"
 
 # --- scripts/check-script-flags.py: every scripts/*.sh sets -e or -u, unless it says why not ---
 expect "check-script-flags: the repo passes" "$(python3 -I scripts/check-script-flags.py >/dev/null 2>&1; echo $?)" 0
@@ -163,7 +193,7 @@ expect "ci-mac-needed: Markdown in a code folder needs macOS" "$(mac 'integratio
 ci="$(cat .github/workflows/ci.yml)"
 expect "ci.yml: the macOS jobs depend on the path check" "$(echo "$ci" | grep -c "if: needs.changes.outputs.mac == 'true'")" 2
 expect "ci.yml: ci-ok runs always" "$(echo "$ci" | sed -n '/^  ci-ok:/,$p' | grep -c '^    if: always()')" 1
-jobs="$(echo "$ci" | sed -n "/^jobs:/,\$p" | sed -n 's/^  \([a-z-]*\):$/\1/p' | grep -v -x -e ci-ok -e flaky -e external-links -e step-times | sort)"
+jobs="$(echo "$ci" | sed -n "/^jobs:/,\$p" | sed -n 's/^  \([a-z-]*\):$/\1/p' | grep -v -x -e ci-ok -e flaky -e coverage -e external-links -e step-times | sort)"
 needed="$(echo "$ci" | sed -n '/^  ci-ok:/,$p' | sed -n 's/^    needs: \[\(.*\)\]/\1/p' | tr -d ' ' | tr ',' '\n' | sort)"
 expect "ci.yml: ci-ok waits for every job (not the weekly-only ones)" "$needed" "$jobs"
 

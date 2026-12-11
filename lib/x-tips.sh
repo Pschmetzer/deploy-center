@@ -12,7 +12,7 @@
 # x-command: tips | one hint per call on a command this Mac has never used (from the settings files and the journal) | deploys tips [--all] [--json]
 
 # name|trace|command|text. The trace: file:<name in the config folder, there and not empty or []>, journal:<regex on
-# result and detail>, fn:<a function that must exist for the hint to count>, or - for none. Several with "+".
+# result and detail>, fn:<a function that must exist for the hint to count>, has:journal (offered only with a journal), or - for none. Several with "+".
 TIPS_TABLE='window|file:window.json|deploys freeze add fri 15:00|Close deploys on Friday afternoons and at night; `deploys window` says whether it is open now.
 rules|file:rules.json|deploys rules check|Let rules decide what the daily deploy takes and what it holds (docs/SAFE-DEPLOY.md).
 budget|file:budget.json|deploys budget set 50|A monthly build budget: deploy-changed --yes stops before going over it; `deploys forecast` shows where the month ends.
@@ -34,6 +34,7 @@ outages|-|deploys outages --days 30|Every outage of the last days with start, en
 health|-|deploys health|A score from 0 to 100 per project from failures, recovery and the age of what is live.
 preview|-|deploys preview <project>|What a production deploy would do (commits, files, risk, rules, window, budget) before it starts.
 digest|-|deploys digest|The last week from the journal: deploys, failures and what auto-deploy off saved.
+backup|has:journal+file:backups|deploys journal backup|A checked copy of the journal in the config folder; `deploys journal restore latest` puts it back, and doctor --text says when it is old.
 settings|-|deploys settings export --out settings.json|Move the settings of this Mac to another one, without keys.
 more|-|deploys more|The extra commands, one line each.'
 
@@ -45,6 +46,7 @@ tips_used() {
   for part in $t; do
     case "$part" in
       fn:*) declare -F "${part#fn:}" >/dev/null || return 0 ;;
+      has:journal) [ -s "$(journal_file)" ] || return 0 ;;   # only offered once there is a journal to copy
       file:*) f="$CONFIG_DIR/${part#file:}"
         if [ -d "$f" ]; then [ -z "$(ls -A "$f" 2>/dev/null)" ] || return 0
         elif [ -s "$f" ]; then case "$(tr -d ' \n\t' < "$f" 2>/dev/null)" in ""|"[]"|"{}") ;; *) return 0 ;; esac; fi ;;

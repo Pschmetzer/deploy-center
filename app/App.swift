@@ -655,6 +655,7 @@ struct DeployCenterApp: App {
     var body: some Scene {
         WindowGroup("Deploy Center", id: "main") {
             ContentView(store: store)
+                .panelHelp(.projects)
                 .modifier(OpensSettingsOnRequest(store: store))
                 .task { appDelegate.attach(store); await ClaudeNudge.refresh() }
                 // deploycenter://select?project=name (or platform:name) shows exactly that project in the
@@ -689,6 +690,8 @@ struct DeployCenterApp: App {
             WindowCommands()
             DiskCleanCommand()
             RepoCareCommand()
+            ReportCommand()
+            SampleTourCommand()
             // Edit → Find (⌘F): the build log's find bar. In the main window ⌘F still goes to the search.
             TextEditingCommands()
             // View menu: demo mode without opening Settings (⌥⌘D is the system's Dock shortcut).
@@ -701,7 +704,7 @@ struct DeployCenterApp: App {
             }
             CommandGroup(replacing: .help) {
                 Button(L("Deploy Center on GitHub", "Deploy Center auf GitHub")) { open("https://github.com/\(Updater.repo)#readme") }
-                Button(L("What's new", "Was ist neu")) { open("https://github.com/\(Updater.repo)/releases") }
+                Button(L("What's new", "Was ist neu")) { NotificationCenter.default.post(name: WhatsNew.show, object: nil) }
                 Button(L("Report a problem …", "Problem melden …")) { open("https://github.com/\(Updater.repo)/issues/new/choose") }
                 Divider()
                 Button(L("Open the error log", "Fehlerprotokoll öffnen")) {
@@ -714,13 +717,17 @@ struct DeployCenterApp: App {
             ProjectWindow(store: store, key: key ?? "")
         }
         // Claude Code cloud sessions on GitHub: done, waiting, stuck (app/Sessions.swift).
-        Window(L("Cloud Sessions", "Cloud-Sessions"), id: "sessions") { SessionsView() }
+        Window(L("Cloud Sessions", "Cloud-Sessions"), id: "sessions") { SessionsView().panelHelp(.cloudSessions) }
         // Claude Code sessions on this Mac: message, stop, end a hung test (app/SessionControl.swift).
-        Window(L("Claude Code Sessions", "Claude-Code-Sitzungen"), id: "control") { SessionControlView() }
+        Window(L("Claude Code Sessions", "Claude-Code-Sitzungen"), id: "control") { SessionControlView().panelHelp(.localSessions) }
         // Free disk space: a report of old worktrees, deleted only after a click and a confirmation.
-        Window(L("Free Disk Space", "Speicher freigeben"), id: "clean") { DiskCleanView() }
+        Window(L("Free Disk Space", "Speicher freigeben"), id: "clean") { DiskCleanView().panelHelp(.disk) }
         // Local checkouts against origin/main: fast-forward and back to main, never a checkout with changes (app/RepoCare.swift).
-        Window(L("Repo Upkeep", "Repo-Pflege"), id: "repos") { RepoCareView() }
+        Window(L("Repo Upkeep", "Repo-Pflege"), id: "repos") { RepoCareView().panelHelp(.repos) }
+        // The weekly and monthly report: deploys, failures, build minutes, savings; CSV and PDF (app/Report.swift).
+        Window(L("Report", "Bericht"), id: "report") { ReportView().panelHelp(.report) }
+        // Made-up projects and a four-step guide, for trying the app without an account; it never deploys (app/SampleTour.swift).
+        Window(L("Sample Projects", "Beispielprojekte"), id: "sample") { SampleTourView(store: store) }
         Settings { SettingsView(store: store) }
         MenuBarExtra(isInserted: $showMenuBar) {
             MenuBarContent(store: store)
@@ -806,11 +813,13 @@ struct MenuBarContent: View {
                    plural(w.projects, "Projekt", "Projekte") + " · " + plural(w.prs, "PR", "PRs") + (w.projects == 1 ? " wartet" : " warten")))
             if let line = MenuBarSummary.text(waiting: w.projects, failed: failedRows.count) { Text(line).font(.caption).foregroundStyle(.secondary) }
             Divider()
-            ForEach(changed.prefix(12)) { i in
+            // ⌘1 – ⌘9 while the menu is open: the first nine show their project in the window (never a deploy).
+            ForEach(Array(changed.prefix(12).enumerated()), id: \.element.id) { n, i in
                 Button("\(Demo.mask(i.name))  –  \(Row.waitingText(i))") {
                     store.show(i)
                     openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true)
                 }
+                .keyboardShortcut(MenuBarSummary.digit(n).map { KeyboardShortcut(KeyEquivalent($0), modifiers: .command) })
             }
             if changed.count > 12 {
                 // Opens the window with everything that waits, not only the first twelve.
@@ -884,6 +893,7 @@ struct MenuBarContent: View {
         }
         Button(store.loading.isEmpty ? L("Reload", "Neu laden") : L("Loading …", "Lädt …")) { Task { await store.autoRefresh() } }
             .disabled(!store.loading.isEmpty)
+            .keyboardShortcut("r")
         if let at = store.loadedAt.values.min() {
             Text(L("As of ", "Stand ") + uiTime(at)
                  + (store.fromCache.isEmpty ? "" : L(" (saved copy)", " (gespeicherte Kopie)")))

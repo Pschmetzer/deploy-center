@@ -4,9 +4,11 @@
 #   deploys disk [--refresh] [--json]          a report per category (cached for 6 hours; --refresh measures again)
 #   deploys disk free [--yes] [--json]         what can go; without --yes nothing is deleted
 #   deploys disk clear <category> [--yes]      one category left to you: docker, caches, pip, bun, trash
-#   deploys disk map [--refresh] [--json]      where all the space goes: every folder of 0.5 GB and more, with its kind
+#   deploys disk clear dedupe [--yes]          identical files in node_modules and worktrees become APFS clones: lib/diskdedupe.sh
+#   deploys disk map [--refresh] [--json]      where all the space goes: every folder of 0.5 GB and more, with its kind; dupes: lib/diskdupes.sh
 #   deploys disk auto-all [on|off]             the perf agent also clears old Claude things, daily (with backups)
 #   deploys disk transcript-days [<n>]         after how many days Claude Code transcripts go (default 14)
+#   deploys disk history [--json]              the free space once an hour (90 days), GB/day over 7 days, days until full
 #   deploys disk schedule on|off|status [--min-free 100] [--yes]   the perf agent runs `disk free --yes` when less is free
 #
 # Measuring: every category at once in the background, each `du` with a time limit (DEPLOYS_DISK_TIMEOUT, 120 s), at
@@ -15,7 +17,7 @@
 # `disk free --yes` only touches what comes back on the next build or install:
 #   deploys clean --yes --docker (build folders of old worktrees, Docker's build cache older than 3 days, dangling
 #   images), npm cache clean --force, pnpm store prune, yarn cache clean, brew cleanup -s, Xcode DerivedData older
-#   than 7 days (not while Xcode runs), xcrun simctl delete unavailable, entries in this user's TMPDIR older than
+#   than 7 days (not while Xcode runs), xcrun simctl delete unavailable and test devices, entries in this user's TMPDIR older than
 #   3 days that no running process uses (lsof), node_modules/.next/.turbo/__pycache__ of projects under the clean
 #   roots unchanged for 14 days, merged unchanged worktrees, Claude Code transcripts older than cleanupPeriodDays (14).
 # Never, only shown: the Trash, Docker volumes and containers, newer Claude Code transcripts and memory, the Claude
@@ -32,7 +34,7 @@ disk_cfg() {  # disk_cfg <jq path>: a value of disk.json, empty without one
   jq -r "$1 // empty" "$CONFIG_DIR/disk.json" 2>/dev/null || true
 }
 disk_now() { if [ -n "${DEPLOYS_DISK_NOW:-}" ]; then echo "$DEPLOYS_DISK_NOW"; else date +%s; fi; }
-disk_free_kb() { df -k "$HOME" 2>/dev/null | awk 'NR==2{print $4+0}'; }
+disk_free_kb() { if [ -n "${DEPLOYS_DISK_FREE_KB:-}" ]; then echo "$DEPLOYS_DISK_FREE_KB"; else df -k "$HOME" 2>/dev/null | awk 'NR==2{print $4+0}'; fi; }
 disk_gb() { awk -v k="${1:-0}" 'BEGIN{printf "%.1f", k/1048576}'; }
 
 # What each category is, for the text output (the app has its own texts per id) and the rule that decides it.
@@ -286,7 +288,32 @@ disk_deps_old() {
   return 0
 }
 
-disk_sum_kb() { tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
+# Deploy Center's own leftovers, and Node's compile cache. Prints one path per line.
+#   own-temp: deploys-prs.* temp folders older than 6 hours (a run that was stopped leaves its worktree behind)
+#   node-cache: entries of Node's compile cache in TMPDIR not used for a day (Node writes them again)
+#   scan-mirrors: the scan's repository copies not fetched for 14 days and not locked (the scan clones them again)
+disk_own_what() {  # disk_own_what <id> <count>
+  if [ "$1" = own-temp ]; then echo "temp folders Deploy Center left behind ($2)"
+  elif [ "$1" = node-cache ]; then echo "Node compile cache entries unused for a day"
+  else echo "scan copies of repositories not fetched for 14 days ($2; cloned again when needed)"; fi
+}
+disk_own_list() {
+  local t="${TMPDIR:-/tmp}"; t="${t%/}"
+  case "$1" in
+    own-temp) find "$t" -mindepth 1 -maxdepth 1 -type d -name 'deploys-prs.*' -mmin +360 2>/dev/null ;;
+    node-cache) [ -d "$t/node-compile-cache" ] && find "$t/node-compile-cache" -mindepth 1 -maxdepth 1 -mtime +1 2>/dev/null ;;
+    scan-mirrors)
+      local sd="${SCAN_DIR:-${CONFIG_DIR:-$HOME/.config/deploys}/scan}" d
+      for d in "$sd"/repos/*/; do
+        d="${d%/}"; [ -d "$d/.git" ] || continue
+        [ ! -d "${CONFIG_DIR:-$HOME/.config/deploys}/locks/repo-${d##*/}" ] || continue
+        local ref="$d/.git/FETCH_HEAD"; [ -f "$ref" ] || ref="$d/.git/HEAD"
+        [ -n "$(find "$ref" -mtime -14 -print -quit 2>/dev/null)" ] && continue
+        printf '%s\n' "$d"
+      done ;;
+  esac
+  return 0
+}
 
 # The steps of `disk free`: "<id>\t<estimate kb>\t<what>" for each tool that is there.
 disk_steps() {  # disk_steps <report json>
@@ -308,6 +335,11 @@ disk_steps() {  # disk_steps <report json>
     printf 'tmp\t0\t%s\n' "temporary files: lsof failed, so they are left alone"
   elif [ -n "$tmpold" ]; then printf 'tmp\t%s\t%s\n' "$(printf '%s\n' "$tmpold" | tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}')" "temporary files older than 3 days, not in use ($(printf '%s\n' "$tmpold" | wc -l | tr -d ' ') entries)"
   fi
+  local own_id own_l
+  for own_id in own-temp node-cache scan-mirrors; do
+    own_l="$(disk_own_list "$own_id")"
+    [ -z "$own_l" ] || printf '%s\t%s\t%s\n' "$own_id" "$(printf '%s\n' "$own_l" | disk_sum_kb)" "$(disk_own_what "$own_id" "$(printf '%s\n' "$own_l" | wc -l | tr -d ' ')")"
+  done
   local deps tr
   deps="$(disk_deps_old)"
   [ -z "$deps" ] || printf 'deps\t%s\t%s\n' "$(printf '%s\n' "$deps" | disk_sum_kb)" "node_modules and build output of projects unchanged for ${DEPLOYS_DEPS_DAYS:-14} days ($(printf '%s\n' "$deps" | wc -l | tr -d ' ') folders; npm install brings them back)"
@@ -322,7 +354,7 @@ disk_steps() {  # disk_steps <report json>
   [ -z "$wts" ] || printf 'worktrees-done\t%s\t%s\n' "$(printf '%s\n' "$wts" | cut -f1 | disk_sum_kb)" "finished Claude worktrees: PR merged on GitHub, no changes, not in use ($(printf '%s\n' "$wts" | wc -l | tr -d ' ') folders; branches stay)"
   tr="$(disk_transcripts_old)"
   [ -z "$tr" ] || printf 'transcripts\t%s\t%s\n' "$(printf '%s\n' "$tr" | disk_sum_kb)" "Claude Code transcripts older than $(disk_transcript_days) days ($(printf '%s\n' "$tr" | grep -c '\.jsonl$' | tr -d ' ') sessions; they can no longer be resumed)"
-  command -v xcrun >/dev/null 2>&1 && printf 'simulators\t0\t%s\n' "xcrun simctl delete unavailable"
+  command -v xcrun >/dev/null 2>&1 && printf 'simulators\t%s\t%s\n' "$(disk_sim_test_kb)" "xcrun simctl delete unavailable; test devices in XCTestDevices (not while Xcode or xcodebuild runs)"
   return 0
 }
 
@@ -361,7 +393,7 @@ disk_run_step() {  # disk_run_step <id>
     xcode)
       if declare -F perf_xcode_up >/dev/null && perf_xcode_up; then echo "Xcode runs: DerivedData left alone."; return 0; fi
       find "$HOME/Library/Developer/Xcode/DerivedData" -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec rm -rf -- {} + ;;
-    simulators) xcrun simctl delete unavailable ;;
+    simulators) disk_sim_free ;;
     worktrees-done)
       local l wt repo rc=0; l="$(disk_done_worktrees)"
       if [ -n "$l" ]; then while IFS=$'\t' read -r wt repo; do
@@ -374,6 +406,17 @@ disk_run_step() {  # disk_run_step <id>
       if [ -n "$l" ]; then while IFS=$'\t' read -r _ _ wt repo; do disk_retire_worktree "$wt" "$repo" || { echo "kept $wt: backup or removal failed"; rc=1; }; done <<<"$l"; fi
       return "$rc" ;;
     worktrees-idle) disk_clear_run worktrees-idle ;;
+    own-temp|node-cache|scan-mirrors)
+      local l e rc=0; l="$(disk_own_list "$1")"
+      if [ -n "$l" ]; then while IFS= read -r e; do
+        [ -n "$e" ] || continue
+        if [ "$1" = own-temp ] && [ -d "$e/wt" ]; then
+          local gd; gd="$(sed -n 's/^gitdir: //p' "$e/wt/.git" 2>/dev/null)"
+          rm -rf -- "$e" || rc=1
+          [ -z "$gd" ] || git -C "${gd%/worktrees/*}" worktree prune 2>/dev/null || true
+        else rm -rf -- "$e" || rc=1; fi
+      done <<<"$l"; fi
+      return "$rc" ;;
     deps|transcripts)
       local list e rc=0
       if [ "$1" = deps ]; then list="$(disk_deps_old)"; else list="$(disk_transcripts_old)"; fi
@@ -420,7 +463,7 @@ disk_free_main() {
   # is stopped. This shell forwards a stop to it and waits, so the lock never outlives the run.
   (
     own=0 stop=0 skip=0
-    trap '[ "$own" = 1 ] && { [ "$skip" = 1 ] || disk_now > "$DISK_DIR/last-free"; rmdir "$DISK_DIR/lock" 2>/dev/null; }' EXIT
+    trap '[ "$own" = 1 ] && { [ "$skip" = 1 ] || { disk_now > "$DISK_DIR/last-free"; [ "$auto" = 0 ] || disk_now > "$DISK_DIR/last-auto"; }; rmdir "$DISK_DIR/lock" 2>/dev/null; }' EXIT
     # While the lock is taken a stop is only noted: between mkdir and own=1 it would leave the lock behind.
     trap 'stop=1' INT TERM HUP
     mkdir "$DISK_DIR/lock" 2>/dev/null || { echo "disk free runs already (remove $DISK_DIR/lock if it does not)." >&2; exit 3; }
@@ -466,36 +509,6 @@ disk_free_main() {
   fi
 }
 
-disk_schedule() {
-  local sub="${1:-status}" yes=0 min="" a; shift || true
-  while [ $# -gt 0 ]; do
-    case "$1" in
-      --yes) yes=1; shift ;;
-      --min-free) [[ "${2:-}" =~ ^[0-9]+$ ]] || die "--min-free needs a number of GB"; min="$2"; shift 2 ;;
-      *) die "Usage: deploys disk schedule on|off|status [--min-free 100] [--yes]" ;;
-    esac
-  done
-  [ -n "$min" ] || min="$(disk_cfg .minFreeGB)"; [ -n "$min" ] || min=100
-  local f="$CONFIG_DIR/disk.json" agent="no"
-  [ -f "$(job_plist "${PERF_LABEL:-app.deploycenter.perf}" 2>/dev/null)" ] && agent="yes"
-  case "$sub" in
-    on)
-      [ "$yes" = 1 ] || { echo "disk schedule on lets the perf agent run \`deploys disk free --yes\` when less than $min GB are free (at most every 6 hours). Add --yes."; return 0; }
-      mkdir -p "$CONFIG_DIR"; [ -f "$f" ] || echo '{}' > "$f"
-      jq --argjson m "$min" '.auto = true | .minFreeGB = $m' "$f" > "$f.new" && mv -f "$f.new" "$f"
-      echo "On: when less than $min GB are free, the perf agent frees what comes back by itself (checked every 10 minutes, at most every 6 hours)."
-      [ "$agent" = yes ] || echo "The perf agent is not installed, so nothing runs yet: deploys perf install --yes" ;;
-    off)
-      [ ! -f "$f" ] || { jq '.auto = false' "$f" > "$f.new" && mv -f "$f.new" "$f"; }
-      echo "Off: disk space is freed only by hand (deploys disk free --yes)." ;;
-    status)
-      if [ "$(disk_cfg .auto)" = true ]; then
-        echo "on: below $min GB free, perf agent $([ "$agent" = yes ] && echo installed || echo "NOT installed (deploys perf install --yes)")$([ -f "$DISK_DIR/last-free" ] && echo ", last run $(date -r "$(cat "$DISK_DIR/last-free")" '+%Y-%m-%d %H:%M' 2>/dev/null)")"
-      else echo "off"; fi ;;
-    *) die "Usage: deploys disk schedule on|off|status [--min-free 100] [--yes]" ;;
-  esac
-}
-
 # Whether the automatic run is due: on, below minFreeGB free, and the last run at least everyHours ago.
 disk_auto_due() {
   local min every
@@ -517,28 +530,49 @@ disk_detach() {  # disk_detach <log> <deploys args>...
 }
 
 # One run of the perf agent (every minute): every 10 minutes a look at the free space; below minFreeGB (and at most
-# every everyHours) `disk free --yes --auto` in the background. Once a day a fresh report for the app, at low priority.
+# every everyHours) `disk free --yes --auto` in the background. Once a day a fresh report for the app, at low priority,
+# and (on another tick) a fresh `disk map`.
 disk_tick() {
   local now last
   now="$(disk_now)"
   last="$(cat "$DISK_DIR/last-check" 2>/dev/null || echo 0)"
   [ $(( now - last )) -ge 600 ] || return 0
   mkdir -p "$DISK_DIR"; echo "$now" > "$DISK_DIR/last-check"
+  ! declare -F disk_history_record >/dev/null || { disk_history_record; disk_history_warn; } || true  # lib/diskhistory.sh
   if [ ! -d "$DISK_DIR/lock" ] && disk_auto_due; then
     disk_detach "$DISK_DIR/free.log" disk free --yes --auto
     return 0
   fi
   if [ $(( now - $(jq -r '.time // 0' "$DISK_DIR/report.json" 2>/dev/null || echo 0) )) -ge 86400 ]; then
     DEPLOYS_DISK_TIMEOUT="${DEPLOYS_DISK_TICK_TIMEOUT:-2400}" disk_detach /dev/null disk --refresh
+    return 0
   fi
+  disk_map_due && disk_map_bg
   return 0
+}
+
+# The map for "Where is the space?" once a day in the background, so the window opens with figures: when the
+# cached map is older than 24 hours (or missing), no scan runs and the Mac is not red (perf/status.json).
+disk_map_due() {
+  local pid lvl
+  pid="$(cat "$DISK_DIR/map.pid" 2>/dev/null)"
+  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && return 1
+  lvl="$(jq -r '.level // ""' "${PERF_DIR:-$DISK_DIR/../perf}/status.json" 2>/dev/null)"
+  [ "$lvl" != red ] || return 1
+  [ $(( $(disk_now) - $(jq -r '.time // 0' "$DISK_DIR/map.json" 2>/dev/null || echo 0) )) -ge 86400 ]
+}
+# At the lowest priority: background QoS on macOS (CPU and disk throttled), else nice 19.
+disk_map_bg() {
+  local pre=(nice -n 19)
+  command -v taskpolicy >/dev/null 2>&1 && pre=(taskpolicy -b)
+  perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "${pre[@]}" /bin/bash "${SELF:?}" disk map --refresh </dev/null >> "$DISK_DIR/map.log" 2>&1 &
 }
 
 # `deploys disk clear <category> [--yes] [--json]`: one category the button leaves to you, on its own click.
 #   docker   every unused image and the whole build cache (containers and volumes stay)
 #   caches   ~/Library/Caches, except folders of apps that run and Apple's own
 #   pip|bun  their download caches          trash   the Trash (for good)
-DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-repack"
+DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-repack sim-runtimes docker-volumes"
 disk_clear_what() {
   case "$1" in
     docker) echo "every unused Docker image and the whole build cache; containers and volumes stay" ;;
@@ -632,101 +666,12 @@ disk_clear_main() {
   [ "$ok" = true ]
 }
 
-# `deploys disk map [--refresh] [--json]`: where ALL the space goes, for the window "Where is the space?".
-# One du pass (-x: no mounted volumes, three levels deep, lowest priority) over the home folder and the system
-# folders, every folder of at least 0.5 GB with a kind that says what it is; the APFS Data volume next to what
-# was measured, so the rest can be explained (snapshots, other users, swap); simulator runtimes and files of
-# 2 GB and more. Cached for 6 hours. Roots: DEPLOYS_DISK_MAP_ROOTS (tests), else the home folder and the system.
-disk_map_kind() {  # disk_map_kind <path>: a short kind for a folder, from generic path rules
-  case "$1" in
-    */.git|*/.git/objects|*/.git/objects/pack) echo git ;;
-    */node_modules|*/.next|*/.turbo|*/.venv|*/venv|*/__pycache__|*/target|*/.build|*/dist) echo deps ;;
-    */.claude/worktrees|*/.claude/worktrees/*) echo worktrees ;;
-    */.claude/projects) echo transcripts ;;
-    */Application\ Support/Claude/vm_bundles*) echo claude-vm ;;
-    */Application\ Support/Claude/scratch-workspaces*) echo claude-sessions ;;
-    */Application\ Support/Claude) echo claude-app ;;
-    */Containers/com.docker.docker*) echo docker ;;
-    */Library/Caches|*/Library/Caches/*|*/.npm|*/Library/pnpm) echo caches ;;
-    */Containers/net.whatsapp*|*/Group\ Containers/*whatsapp*|*/Group\ Containers/*Telegram*) echo chat-media ;;
-    *.fcpbundle|*.photoslibrary|*.lrcat*|*/Lightroom) echo media-library ;;
-    */Developer/CoreSimulator*|*/Developer/XCTestDevices|*/Developer/Xcode*) echo simulators ;;
-    */.config/deploys/scan*) echo deploys-scan ;;
-    */.cache/huggingface*|*/huggingface*|*/models|*/lora*|*/checkpoints) echo models ;;
-    */.cache|*/.cache/*) echo tool-cache ;;
-    /Applications|/Applications/*) echo apps ;;
-    /private/var/run/com.apple.security.cryptexd*|/private/var/vm*|/private/var/db*|/System*|/Library/Apple*) echo system ;;
-    /private/var/folders*) echo temp ;;
-    /opt/homebrew*|/usr/local*) echo homebrew ;;
-    /Library|/Library/*) echo system-library ;;
-    */Movies*|*/Desktop*|*/Downloads*|*/Pictures*|*/Music*) echo your-files ;;
-    *) echo "" ;;
-  esac
-}
-
-disk_map_measure() {
-  local roots=() r t="${DEPLOYS_DISK_MAP_TIMEOUT:-1800}" nodes
-  if [ -n "${DEPLOYS_DISK_MAP_ROOTS:-}" ]; then IFS=: read -r -a roots <<<"$DEPLOYS_DISK_MAP_ROOTS"
-  else
-    roots=("$HOME" /Applications /Library /opt/homebrew /usr/local /private/var)
-    # The other home folders next to this one (Shared aside).
-    for r in "$(dirname "$HOME")"/*; do [ "$r" = "$HOME" ] || [ "${r##*/}" = Shared ] || [ ! -d "$r" ] || roots+=("$r"); done
-  fi
-  nodes="$(for r in "${roots[@]}"; do
-      [ -d "$r" ] || continue
-      perl -e 'alarm shift; exec @ARGV' "$t" nice -n 19 du -x -k -d 3 "$r" 2>/dev/null |
-        awk -F'\t' -v root="$r" '$1 >= 524288 || $2 == root { print $1 "\t" $2 }'
-    done | while IFS=$'\t' read -r kb p; do printf '%s\t%s\t%s\n' "$kb" "$p" "$(disk_map_kind "$p")"; done)"
-  local big runtimes snaps vols
-  big="$(find "$HOME" -xdev -type f -size +2G 2>/dev/null | head -100 | while IFS= read -r f; do
-      printf '%s\t%s\t%s\n' "$(du -k "$f" 2>/dev/null | cut -f1)" "$(stat -f %a "$f" 2>/dev/null)" "$f"; done)"
-  runtimes="$(xcrun simctl runtime list -j 2>/dev/null | jq -c '[.[]? | {name:(.platformIdentifier // "" | split(".") | last) + " " + (.version // ""), kb:((.sizeBytes // 0) / 1024 | floor), id:.identifier}]' 2>/dev/null || echo '[]')"
-  [ -n "$runtimes" ] || runtimes='[]'
-  snaps="$(tmutil listlocalsnapshots / 2>/dev/null | grep -c '^com\.apple' || true)"
-  vols="$(diskutil apfs list -plist 2>/dev/null | plutil -convert json -o - - 2>/dev/null | jq -c '
-      [.Containers[]? | select(any(.Volumes[]?; (.Roles // []) | index("Data"))) | .Volumes[]? |
-       {name:.Name, role:((.Roles // [])[0] // ""), kb:((.CapacityInUse // 0) / 1024 | floor)}]' 2>/dev/null || echo '[]')"
-  [ -n "$vols" ] || vols='[]'
-  local df_line; df_line="$(df -k "$HOME" 2>/dev/null | awk 'NR==2{print $2+0, $4+0}')"
-  jq -n --argjson time "$(disk_now)" --arg nodes "$nodes" --arg big "$big" --argjson rt "$runtimes" --argjson snaps "${snaps:-0}" \
-     --argjson vols "$vols" --arg df "$df_line" --arg home "$HOME" --arg roots "$(printf '%s\n' "${roots[@]}")" '
-    ($df | split(" ") | map(tonumber? // 0)) as $d |
-    ($roots | split("\n") | map(select(length > 0))) as $rs |
-    ($nodes | split("\n") | map(select(length > 0) | split("\t") | {kb:(.[0] | tonumber), path:.[1], kind:(.[2] // "")})) as $n |
-    {time:$time, diskKB:($d[0] // 0), freeKB:($d[1] // 0), volumes:$vols,
-     dataKB:([$vols[] | select(.role == "Data") | .kb] | add // 0),
-     snapshots:$snaps, runtimes:$rt,
-     measuredKB:([$n[] | select(.path as $p | $rs | index($p)) | .kb] | add // 0),
-     nodes:($n | sort_by(-.kb)),
-     bigFiles:($big | split("\n") | map(select(length > 0) | split("\t") | {kb:(.[0] | tonumber? // 0), atime:(.[1] | tonumber? // 0), path:.[2]}) | sort_by(-.kb))}
-    | .restKB = ([.dataKB - .measuredKB, 0] | max)'
-}
-
-disk_map() {  # disk_map [refresh 0|1]
-  local f="$DISK_DIR/map.json" age
-  mkdir -p "$DISK_DIR"
-  if [ "${1:-0}" != 1 ] && [ -f "$f" ]; then
-    age=$(( $(disk_now) - $(jq -r '.time // 0' "$f" 2>/dev/null || echo 0) ))
-    if [ "$age" -lt 21600 ]; then jq -c --argjson a "$age" --argjson f "$(disk_free_kb)" '. + {cached:true, ageSec:$a, freeKB:$f}' "$f"; return 0; fi
-  fi
-  disk_map_measure > "$f.$$" && mv -f "$f.$$" "$f"
-  jq -c '. + {cached:false, ageSec:0}' "$f"
-}
-
-disk_map_print() {
-  jq -r --arg home "$HOME" '
-    def gb: . / 1048576 * 10 | round / 10 | tostring + " GB";
-    "Data volume: \(.dataKB | gb) used, measured \(.measuredKB | gb), rest \(.restKB | gb) (system data, \(.snapshots) local snapshots, other users, swap)",
-    (.nodes[] | "  \(.kb | gb | (" " * (9 - length)) + .)  \(.path | sub("^" + $home; "~"))\(if .kind != "" then "  [" + .kind + "]" else "" end)"),
-    (if (.runtimes | length) > 0 then "Simulator runtimes:", (.runtimes[] | "  \(.kb | gb)  \(.name)") else empty end),
-    (if (.bigFiles | length) > 0 then "Files of 2 GB and more:", (.bigFiles[] | "  \(.kb | gb)  \(.path | sub("^" + $home; "~"))") else empty end)'
-}
-
 disk_main() {
   local refresh=0 a
   case "${1:-}" in
     free) shift; disk_free_main "$@"; return ;;
-    clear) shift; disk_clear_main "$@"; return ;;
+    clear) shift; case " $* " in *" sim-runtimes "*|*" docker-volumes "*) disk_clear_more "$@" ;; *" dedupe "*) disk_dedupe_main "$@" ;; *) disk_clear_main "$@" ;; esac; return ;;
+    dupes) shift; disk_dupes_main "$@"; return ;;
     old-worktrees) local x sc=claude; for x in "${@:2}"; do case "$x" in --json) ;; --named) sc=named ;; *) die "Usage: deploys disk old-worktrees [--named] [--json]" ;; esac; done
       if [ "${json:-0}" = 1 ]; then disk_old_worktrees "$sc" | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {status:.[0], reason:.[1], path:.[2], repo:.[3]})'
       else disk_old_worktrees "$sc" | awk -F'\t' '{printf "%-9s %-14s %s\n", $1, $2, $3}'; fi; return ;;
@@ -749,6 +694,7 @@ disk_main() {
       echo "Claude Code transcripts older than $2 days now go with disk free."; return 0 ;;
     schedule) shift; disk_schedule "$@"; return ;;
     tick) disk_tick; return ;;
+    history) shift; declare -F disk_history_main >/dev/null || die "lib/diskhistory.sh is missing next to deploys."; disk_history_main "$@"; return ;;
   esac
   for a in "$@"; do case "$a" in --refresh) refresh=1 ;; --json) ;; *) die "Usage: deploys disk [--refresh] [--json] | disk free [--yes] | disk schedule on|off|status" ;; esac; done
   if [ "${json:-0}" = 1 ]; then disk_report "$refresh"; else disk_report "$refresh" | disk_print; fi
