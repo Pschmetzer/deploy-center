@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: "Ask to stop …" asks first and says what the session is doing
 - Claude Code sessions window: a session with no Bash call running shows its last step ("last step 3 min ago: Edit")
 - "Where is the space?" in the Free Disk Space window, and `deploys disk map`: every folder of 0.5 GB and more on the Mac with what it is (git history, dependencies, worktrees, Claude, Docker, caches, chat media, models, system) and what can be done, the APFS Data volume against what was found, simulator runtimes and files of 2 GB and more.
 
