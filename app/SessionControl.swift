@@ -238,6 +238,21 @@ enum SessionControlText {
         return parts.joined(separator: " · ")
     }
 
+    /// The whole sent line: the note, then "picked up" and the steps since, where known.
+    static func sentLine(_ text: String, at: Date, now: Date, pending: Bool, toolsAtSend: Double?, tools: Double?) -> String {
+        ([sentNote(text, at: at, now: now)] + [pickedUp(pending: pending), stepsSince(atSend: toolsAtSend, now: tools)].compactMap { $0 })
+            .joined(separator: " · ")
+    }
+    /// "picked up" after the sent line (IDEEN-28 2), once no message waits unread any more; nil while one waits.
+    static func pickedUp(pending: Bool) -> String? { pending ? nil : L("picked up", "abgeholt") }
+
+    /// "since then 12 steps" after the sent line (IDEEN-28 1); nil without counts or before a step.
+    static func stepsSince(atSend: Double?, now: Double?) -> String? {
+        guard let a = atSend, let n = now, n > a else { return nil }
+        let d = Int(n - a)
+        return d == 1 ? L("since then 1 step", "seitdem 1 Schritt") : L("since then \(d) steps", "seitdem \(d) Schritte")
+    }
+
     /// "Sent 2 min ago: What is the status?" under the row (IDEEN-19 6): one line, masked, cut at 60 characters.
     static func sentNote(_ text: String, at: Date, now: Date) -> String {
         let one = LogTools.maskSecrets(text.replacingOccurrences(of: "\n", with: " "))
@@ -334,6 +349,11 @@ enum SessionControlText {
         guard s.bash != nil, let run = s.bashS, let lim = s.stuckAfterMin, lim > 0 else { return nil }
         let f = Double(run) / (lim * 60)
         return f >= 1 ? 2 : f >= 0.75 ? 1 : 0
+    }
+    /// How far the running call is towards its stuck limit, 0 to 1, for a thin bar under it (IDEEN-28 5).
+    static func limitFraction(_ s: ControlSession) -> Double? {
+        guard s.bash != nil, let run = s.bashS, let lim = s.stuckAfterMin, lim > 0 else { return nil }
+        return min(1, max(0, Double(run) / (lim * 60)))
     }
     /// " · limit 20 min" after the Bash line.
     static func limitText(_ s: ControlSession) -> String? {
@@ -539,6 +559,9 @@ enum SessionControlText {
         return s.cwd
     }
 
+    /// The app that "Open in Terminal" uses (IDEEN-28 4): macOS's own Terminal, given the folder to open in.
+    static let terminalApp = "com.apple.Terminal"
+
     /// The tooltip on a folder name that may be cut in the middle (IDEEN-27 8): the whole path, or only the
     /// (masked) folder name in demo mode.
     static func folderHelp(_ s: ControlSession, demo: Bool) -> String { demo ? Demo.mask(s.folder) : s.cwd }
@@ -701,6 +724,12 @@ enum SessionControlText {
         return now.timeIntervalSince1970 - start < 300
     }
 
+    /// The tooltip on the runtime (IDEEN-28 3): the process ID, to find it in Activity Monitor; nil without one.
+    static func pidHelp(_ s: ControlSession) -> String? {
+        guard let p = s.pid, p > 0 else { return nil }
+        return L("Process ID \(p), as Activity Monitor shows it", "Prozess-ID \(p), wie die Aktivitätsanzeige sie zeigt")
+    }
+
     /// The pace (IDEEN-25 2): "12 steps/h", once the session has run 30 minutes and made 10 steps; nil before.
     static func pace(_ s: ControlSession, now: Date) -> String? {
         guard let start = s.startedAt, start > 0, let n = s.tools, n >= 10 else { return nil }
@@ -773,6 +802,8 @@ final class SessionControlStore: ObservableObject {
     @Published private(set) var loadedAt: Date?
     @Published private(set) var message: String?
     /// The last message sent to each session in this run of the app (IDEEN-19 6); only in memory.
+    /// The step count of a session when the last message went to it (IDEEN-28 1).
+    @Published private(set) var sentTools: [String: Double] = [:]
     @Published private(set) var lastSent: [String: (text: String, at: Date)] = [:]
     private var task: Task<Void, Never>?
     /// Sessions whose notifications are off until they end (IDEEN-22 1); kept in the preferences.
@@ -934,7 +965,7 @@ final class SessionControlStore: ObservableObject {
     func send(_ s: ControlSession, text: String) async {
         let ok = await act(["control", "send", s.session, text], done: L("Message sent to \(Demo.mask(s.folder)); it arrives at the next step.",
                                                                "Nachricht an \(Demo.mask(s.folder)) gesendet; sie kommt beim nächsten Schritt an."))
-        if ok { lastSent[s.session] = (text, Date()) }
+        if ok { lastSent[s.session] = (text, Date()); sentTools[s.session] = s.tools ?? 0 }
     }
 
     /// One message to every waiting session (IDEEN-21 4), after a question that names them; one by one.
@@ -1518,6 +1549,7 @@ struct SessionControlView: View {
                 }
                 if let r = SessionControlText.runtime(s, now: Date()) {
                     Text(r + (SessionControlText.pace(s, now: Date()).map { " · " + $0 } ?? "")).font(.caption).foregroundStyle(.tertiary)
+                        .help(SessionControlText.pidHelp(s) ?? "")
                 }
                 if let n = SessionControlText.sameFolder(store.live)[s.cwd] {
                     Label(SessionControlText.sameFolderText(n), systemImage: "square.on.square").font(.caption).foregroundStyle(.orange)
@@ -1536,6 +1568,11 @@ struct SessionControlView: View {
                     .foregroundStyle((SessionControlText.limitLevel(s) ?? 0) >= 1 ? Color.orange : Color.primary)
                     .help(L("After the limit the session counts as stuck; deploys control limit changes it per command word",
                             "Nach der Grenze gilt die Sitzung als hängend; deploys control limit ändert sie je Befehlswort"))
+                if let f = SessionControlText.limitFraction(s) {
+                    ProgressView(value: f).progressViewStyle(.linear).controlSize(.mini).frame(maxWidth: 220)
+                        .tint((SessionControlText.limitLevel(s) ?? 0) >= 1 ? Color.orange : Color.accentColor)
+                        .accessibilityLabel(L("Way to the stuck limit", "Weg bis zur Hänge-Grenze"))
+                }
             }
             else if let l = SessionControlText.lastStep(s) { Text(l).font(.caption).foregroundStyle(.secondary) }
             if !s.calls.isEmpty {
@@ -1551,7 +1588,8 @@ struct SessionControlView: View {
             if s.stuck, let r = s.reason { Text(SessionControlText.reasonText(r)).font(.caption).foregroundStyle(.orange) }
             if let sent = store.lastSent[s.session] {
                 TimelineView(.periodic(from: .now, by: 30)) { ctx in
-                    Text(SessionControlText.sentNote(sent.text, at: sent.at, now: ctx.date))
+                    Text(SessionControlText.sentLine(sent.text, at: sent.at, now: ctx.date, pending: s.pending,
+                                                     toolsAtSend: store.sentTools[s.session], tools: s.tools))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
@@ -1595,6 +1633,12 @@ struct SessionControlView: View {
                         .help(L("Show the session's folder in the Finder; right-click to copy its path",
                                 "Den Ordner der Sitzung im Finder zeigen; Rechtsklick kopiert den Pfad"))
                         .contextMenu {
+                            // Opens a new Terminal window in the folder (IDEEN-28 4); nothing runs in the session.
+                            Button(L("Open in Terminal", "Im Terminal öffnen")) {
+                                if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: SessionControlText.terminalApp) {
+                                    NSWorkspace.shared.open([u], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+                                }
+                            }
                             if let p = SessionControlText.copyablePath(s, demo: Demo.on) {
                                 Button(L("Copy the path", "Pfad kopieren")) { Pasteboard.copy(p) }
                             }
