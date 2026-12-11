@@ -1520,6 +1520,9 @@ struct ContentView: View {
                 Button(L("Build log of the highlighted row", "Build-Log der hervorgehobenen Zeile")) { keyLog() }
                     .keyboardShortcut("l", modifiers: .command)
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Pin or unpin the highlighted row", "Hervorgehobene Zeile anheften oder lösen")) { keyPin() }
+                    .keyboardShortcut("p", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             }
             }
             }
@@ -1549,6 +1552,11 @@ struct ContentView: View {
     private func keyLog() {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canShowLog(logs: store.provider(i.platform)?.caps.logs) else { return }
         logItem = i
+    }
+    private func keyPin() {
+        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        store.togglePin(i)
+        store.show(Store.Toast(text: ListKeys.pinToast(name: i.name, pinned: store.isPinned(i)), ok: true))
     }
     private func keyOpen() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }

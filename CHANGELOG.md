@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Main window: ⌥⌘P pins or unpins the highlighted row; a short message says which.
 - Disk space: `deploys disk dupes` and a "Duplicate files" list under "Where is the space?" find big files (500 MB and more) that are there more than once; each extra copy can go to the Trash after a question
 - Claude Code sessions window: a button shows the session's transcript file in the Finder, when it exists (it is not read)
 
