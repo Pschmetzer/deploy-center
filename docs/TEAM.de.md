@@ -185,6 +185,18 @@ count for 24 h): dev-two (review on PR #12, 30 h ago). Ask again.“) und zählt
 kann die Stunden verkürzen, nie verlängern. Das Team-Journal hält fest, wann jede Freigabe gegeben wurde, wie lange
 sie zählten und welche abgelaufen waren. Eine Freigabe ohne Zeit (eine ältere Antwort von GitHub) zählt weiter.
 
+### Eine Freigabe aus dem Chat anfragen
+
+`deploys team ask shop-web` sagt, was ein Produktions-Deploy von `shop-web` noch braucht: den Commit an der Spitze
+seines Branches, wie viele Freigaben er hat und braucht (abgelaufene mit Namen) und den Pull Request zum Freigeben.
+Es startet nichts; die Anfrage steht im Team-Journal (`asked`). `--json` gibt dasselbe als JSON.
+
+`integrations/notify/notify.sh --ask shop-web` schickt das in den Team-Chat (Slack, Teams, Discord, Telegram, ntfy
+oder E-Mail), mit dem Pull Request als Knopf. Wer ihn öffnet, gibt dort mit einem Review frei, wie GitHub ihn kennt;
+das nächste `deploys deploy shop-web` zählt es (innerhalb von `approvalsValidHours`, falls gesetzt). Ohne Pull
+Request öffnet der Knopf den Commit, und die Nachricht nennt den Weg über das Label. Sind die Freigaben da, wird
+nichts geschickt.
+
 ### `--force`
 
 ```bash

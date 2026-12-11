@@ -239,6 +239,19 @@ has "approved: it says by whom" "$out" "approved by dev-two (review on PR #12)"
 expect "the approved commit is the one deployed (pinned)" "$(grep 'vercel POST' "$CALLS")" "vercel POST sha=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa ref=main target=production"
 expect "an approved deploy is journaled" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.project) \(.by) \(.approvals[0].user)"')" "approved web dev-one dev-two"
 
+# team ask: what a deploy still needs, for the team chat. Starts nothing; the ask is journaled.
+fresh; : > "$CALLS"
+out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" team ask web 2>&1)"; rc=$?
+expect "team ask: not yet approved, says what counts" "$rc:$(echo "$out" | head -n 1)" "0:web at bbbb222 (acme/shop main): 0 of 1 approval(s)."
+has "team ask: the PR to approve" "$out" "Approve: an approving review on PR #13"
+expect "team ask: nothing was deployed" "$(grep -c 'vercel POST' "$CALLS")" "0"
+expect "team ask: journaled as asked" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.project) \(.by) \(.sha[0:7])"')" "asked web dev-one bbbb222"
+j="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --json 2>/dev/null)"
+expect "team ask --json: approved, with who and the button's link" "$(jq -c '[.ready, .need, [.have[].user], (.approveUrl | test("/pull/12$"))]' <<< "$j")" '[true,1,["dev-two"],true]'
+expect "team ask: a project needing none says so" "$("${D[@]}" team ask docs 2>&1)" "docs needs no approval."
+out="$("${D[@]}" team ask nope 2>&1)"; rc=$?
+expect "team ask: an unknown project is refused" "$rc:$(echo "$out" | grep -c 'not in the team config')" "1:1"
+
 # A shared freeze: every Mac that reads the file refuses, even an approved commit; this Mac can add one, not lift one.
 cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/overrides.keep"
 jq -c '. + {freeze:[{from:"2026-11-09", to:"2026-11-11", reason:"Release week"}]}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
