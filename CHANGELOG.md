@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys report --week|--month [--json|--csv]`: deploys, failures, build minutes, the slowest builds and the money saved by auto-deploy off, against the period before.
 - Claude Code sessions window: "Next waiting" (⌘J) opens the message to the session that has waited longest.
 - Claude Code sessions window: sort newest first, by the time a session started.
 - Claude Code sessions window: the message sheets count characters from 1500 on and turn Send off above 2000, which the CLI refuses.
