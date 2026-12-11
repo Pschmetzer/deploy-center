@@ -9,11 +9,12 @@
 #                                                the oldest over --keep go; nothing is written when nothing changed
 #   deploys settings backups [--dir <d>] [--json]     the backups, newest first (back with: settings import <file>)
 #   deploys settings backup schedule on [HH:MM] | off   once a day (launchd, or the cron line)
+#   deploys settings diff <file> [--json]        field by field: what an import of <file> would change here
 #
 # Only the files named in SETTINGS_FILES travel, never keys, tokens, webhook URLs, the journal or caches. A file whose text
 # holds something the secret mask would change is left out and said so. Import accepts only those names, only valid JSON, and
 # keeps the file it replaces as <name>.bak. Nothing is deployed. Sourced by deploys; uses CONFIG_DIR, af_mask, atomic_write, die.
-# x-command: settings | export, import and back up this Mac's settings (rules, window, budget, groups ...) without keys | deploys settings export [--out <file>] | import <file> [--yes] | list | backup [--keep 14] | backups
+# x-command: settings | export, import and back up this Mac's settings (rules, window, budget, groups ...) without keys | deploys settings export [--out <file>] | import <file> [--yes] | list | backup [--keep 14] | backups | diff <file>
 
 SETTINGS_FILES="providers.json rules.json window.json budget.json prices.json groups.json ignored.json autoship.json overrides.json names.json tasks.json prepare.json guard.json nightly.json autofix-limits.json schedule.json project-locks.json"
 
@@ -97,6 +98,30 @@ settings_backup_files() {
   done | sort -r
 }
 
+# settings_diff <file>: one JSON row per value an import of <file> would change: {file, path, here, there, kind}, kind
+# changed, added (only in the file) or removed (only here, in a file the import replaces). A file the export lacks is
+# left alone by an import, so it is not named. Only the names of SETTINGS_FILES.
+settings_diff() {
+  local src="$1" f here there
+  [ -f "$src" ] || die "No such file: $src"
+  jq -e '.deployCenterSettings == 1 and (.files | type == "object")' "$src" >/dev/null 2>&1 || die "$src is not a Deploy Center settings file (deploys settings export)"
+  for f in $SETTINGS_FILES; do
+    there="$(jq -c --arg f "$f" '.files[$f] // null' "$src")"
+    [ "$there" != null ] || continue
+    here=null; [ ! -s "$CONFIG_DIR/$f" ] || here="$(jq -c . "$CONFIG_DIR/$f" 2>/dev/null || echo '"(not valid JSON)"')"
+    jq -nc --arg f "$f" --argjson a "$here" --argjson b "$there" '
+      def leaves: [paths(scalars or (type == "array" and length == 0) or (type == "object" and length == 0)) as $p | {key:($p | tojson), p:$p, v:getpath($p)}]
+        + (if (type == "array" or type == "object") then [] else [{key:"[]", p:[], v:.}] end);
+      def path_text: map(if type == "number" then "[\(.)]" else "." + tostring end) | join("") | if . == "" then "." else . end;
+      (if $a == null then [] else ($a | leaves) end) as $la | ($b | leaves) as $lb
+      | ($la | map({(.key): .}) | add // {}) as $ma | ($lb | map({(.key): .}) | add // {}) as $mb
+      | (($ma | keys) + ($mb | keys) | unique)[] as $k
+      | if ($ma | has($k)) and ($mb | has($k)) then (if $ma[$k].v != $mb[$k].v then {file:$f, path:($ma[$k].p | path_text), here:$ma[$k].v, there:$mb[$k].v, kind:"changed"} else empty end)
+        elif ($mb | has($k)) then {file:$f, path:($mb[$k].p | path_text), here:null, there:$mb[$k].v, kind:"added"}
+        else {file:$f, path:($ma[$k].p | path_text), here:$ma[$k].v, there:null, kind:"removed"} end'
+  done
+}
+
 x_settings_main() {
   local sub="${1:-}" out="" src="" yes=0
   [ "$#" -gt 0 ] && shift
@@ -121,6 +146,15 @@ x_settings_main() {
       [ -n "$src" ] || die_usage "Usage: deploys settings import <file> [--yes]"
       [ "$yes" = 0 ] || require_write "settings import"
       settings_import "$src" "$yes" ;;
+    diff)
+      local src="${1:-}" rows
+      [ -n "$src" ] && [ "$#" = 1 ] || die_usage "Usage: deploys settings diff <file> [--json]"
+      rows="$(settings_diff "$src" | jq -sc .)" || exit $?
+      if [ "${json:-0}" = 1 ]; then echo "$rows"; return 0; fi
+      if [ "$rows" = "[]" ]; then echo "No difference: importing $src would change nothing."; return 0; fi
+      echo "What importing $src would change here:"
+      jq -r 'group_by(.file)[] | "  \(.[0].file)", (.[] | "    \(if .kind == "added" then "+" elif .kind == "removed" then "-" else "~" end) \(.path): \(if .kind == "added" then (.there | tojson) elif .kind == "removed" then (.here | tojson) else "\(.here | tojson) -> \(.there | tojson)" end)")' <<<"$rows"
+      echo "+ comes with the file, - goes (the import replaces the whole file), ~ changes. Import: deploys settings import $src" ;;
     backup|backups)
       local dir="$CONFIG_DIR/backups" keep=14 at="03:30"
       if [ "$sub" = backup ] && [ "${1:-}" = schedule ]; then

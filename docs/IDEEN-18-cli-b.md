@@ -16,7 +16,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde.
 ## Sicherungen
 6. `deploys settings backup [--keep 14]` – die Einstellungen (wie `settings export`) als datierte Datei in einen Ordner, die ältesten über `--keep` gehen; `settings backups` listet sie; als Job einmal am Tag. Beleg: `settings export` schreibt eine Datei auf Zuruf, ohne Verlauf. Status: PR.
 7. `deploys journal backup [--keep 30]` – eine Kopie des Journals, vorher `journal verify` (eine gebrochene Kette wird gemeldet, nicht still gesichert), älteste über `--keep` gehen. Beleg: das Journal hat Prüfung und Export, aber keine Sicherung. Status: PR.
-8. `deploys settings diff <file>` – Feld für Feld, was sich gegenüber einer Sicherung oder einem Export geändert hat (nicht nur „changed“ je Datei). Beleg: `settings import` ohne `--yes` nennt nur Dateinamen. Status: offen.
+8. `deploys settings diff <file>` – Feld für Feld, was sich gegenüber einer Sicherung oder einem Export geändert hat (nicht nur „changed“ je Datei). Beleg: `settings import` ohne `--yes` nennt nur Dateinamen. Status: PR.
 
 ## Sicherheit
 9. `deploys limit <p> 3/h` – höchstens N Produktions-Deploys je Stunde oder Tag für ein Projekt; darüber verweigert `deploy` ohne `--force "why"`, das Journal sagt warum. Beleg: `lock` sperrt ganz, `budget` zählt Geld, nichts bremst eine Schleife aus Deploys. Status: offen.

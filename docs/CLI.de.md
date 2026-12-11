@@ -24,6 +24,7 @@ deploys digest [--days 7] [--json] [--no-savings]   # die letzte Woche aus dem J
 deploys oncall set team-web [--from 2026-12-14]   # wer ab dem Tag Bereitschaft hat; `oncall rota a,b,c [--weeks 8]` je eine Woche ab diesem Montag; `oncall` / `oncall list` [--json]; der Digest nennt die Bereitschaft
 deploys claim shop "schaue mir den Build an" [--for 4h]   # „ich kümmere mich“ um einen Fehlschlag: läuft allein ab (5m bis 24h), `claim --done shop` früher, `claim` listet sie; `outages` zeigt den Vermerk neben einem offenen Ausfall
 deploys settings backup [--keep 14] [--dir <ordner>]   # der Export als datierte Datei in config/backups (0600), nur wenn sich etwas geändert hat; die ältesten über --keep gehen. `settings backups [--json]` listet sie, `settings import <datei>` holt eine zurück, `settings backup schedule on [03:30]|off` einmal am Tag
+deploys settings diff <datei> [--json]   # Feld für Feld, was ein Import eines Exports oder einer Sicherung hier ändern würde: ~ geändert, + kommt, - geht (ein Import ersetzt eine ganze Datei); Dateien, die der Export nicht hat, bleiben
 deploys list --format tsv               # Plattform, Projekt, auto oder manuell, letzter Stand: Tabs, ohne Kopfzeile, für Skripte ohne jq
 deploys idle [--days 90] [--json]       # Projekte ohne Deploy seit N Tagen: Kandidaten zum Pausieren (nur lesend)
 deploys changed                         # was auf GitHub gemergt und nicht live ist: Commits und PRs je Projekt

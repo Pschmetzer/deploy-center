@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys settings diff <file>` shows field by field what importing an export or a backup would change here (a value that changes, comes or goes), not only which files; `--json` for scripts
+
 - `deploys journal backup` copies the journal into `config/backups` (the 30 newest are kept, `--keep`, `--dir`). The chain is checked first: a broken one is copied all the same with `-broken` in the name, said, and the command exits 1. Nothing is written when nothing changed
 
 - `deploys settings backup` keeps dated copies of the settings (the same export, without keys) in `config/backups`, only when something changed, and removes the oldest over `--keep 14`. `settings backups` lists them, `settings import <file>` brings one back, and `settings backup schedule on` makes one every day
