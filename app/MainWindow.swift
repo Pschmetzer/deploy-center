@@ -1189,6 +1189,8 @@ struct ContentView: View {
                 }
                 Spacer()
                 // The performance guard: how full this Mac is, with its panel (PerfGuard.swift).
+                // Free disk space with its button (DiskSpace.swift).
+                DiskPill()
                 PerfPill()
                 if let c = costs {
                     Button { showCosts = true } label: {

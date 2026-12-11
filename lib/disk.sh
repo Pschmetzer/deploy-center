@@ -12,9 +12,10 @@
 #   deploys clean --yes --docker (build folders of old worktrees, Docker's build cache older than 3 days, dangling
 #   images), npm cache clean --force, pnpm store prune, yarn cache clean, brew cleanup -s, Xcode DerivedData older
 #   than 7 days (not while Xcode runs), xcrun simctl delete unavailable, entries in this user's TMPDIR older than
-#   3 days that no running process uses (lsof).
-# Never, only shown: the Trash, Docker volumes and containers, ~/.claude/projects (Claude Code's own setting
-# cleanupPeriodDays keeps them shorter), the Claude app's own folders, ~/.cache (huggingface never), bun and pip
+#   3 days that no running process uses (lsof), node_modules/.next/.turbo/__pycache__ of projects under the clean
+#   roots unchanged for 14 days, merged unchanged worktrees, Claude Code transcripts older than cleanupPeriodDays (14).
+# Never, only shown: the Trash, Docker volumes and containers, newer Claude Code transcripts and memory, the Claude
+# app's own folders, ~/.cache (huggingface never), bun and pip
 # caches, /Applications and /Library.
 #
 # disk.json in the config folder (optional): {"auto":true,"minFreeGB":100,"everyHours":6}
@@ -46,8 +47,8 @@ disk_label() {
 disk_hint() {
   case "$1" in
     bun) echo "bun pm cache rm" ;; pip) echo "pip cache purge" ;; caches) echo "app caches; quit the app and delete its folder if you must" ;;
-    trash) echo "empty it in Finder" ;; claude-projects) echo "Claude Code keeps 30 days; set cleanupPeriodDays in ~/.claude/settings.json for fewer" ;;
-    claude-app) echo "the Claude app's own state; it cleans it itself" ;; huggingface) echo "downloaded models (Whisper); they would be downloaded again" ;;
+    trash) echo "empty it in Finder" ;; claude-projects) echo "transcripts older than $(disk_transcript_days) days go with the button (cleanupPeriodDays in ~/.claude/settings.json sets the days); memory stays" ;;
+    claude-app) echo "the Claude app's own state; delete old sessions in the app to free their folders" ;; huggingface) echo "downloaded models (Whisper); they would be downloaded again" ;;
     docker) echo "build cache and dangling images go; volumes and containers stay" ;; xcode) echo "folders older than 7 days" ;;
     simulators) echo "only simulators of runtimes that are gone" ;;
     tmp) echo "entries older than 3 days that no process uses" ;; dotcache) echo "other tools' caches; delete one you no longer use" ;;
@@ -230,12 +231,62 @@ disk_print() {  # the text report from JSON on stdin
     "Measured: \(.measuredKB | gb). `deploys disk free` frees up to about \(.autoKB | gb) of it (only what comes back by itself)."'
 }
 
+# Claude Code transcripts older than this many days go with the button: cleanupPeriodDays when set, else 14.
+disk_transcript_days() {
+  local d=""
+  [ ! -f "$HOME/.claude/settings.json" ] || d="$(jq -r '.cleanupPeriodDays // empty' "$HOME/.claude/settings.json" 2>/dev/null || true)"
+  [[ "$d" =~ ^[0-9]+$ ]] && [ "$d" -gt 0 ] || d=14
+  echo "$d"
+}
+
+# Old Claude Code transcripts: <project>/<session>.jsonl not written for that many days, and the session's own folder
+# next to it. Never memory/ or anything else in a project folder.
+disk_transcripts_old() {
+  local root="$HOME/.claude/projects" days f
+  [ -d "$root" ] || return 0
+  days="$(disk_transcript_days)"
+  find "$root" -mindepth 2 -maxdepth 2 -type f -name '*.jsonl' -mtime "+$days" 2>/dev/null | while IFS= read -r f; do
+    printf '%s\n' "$f"
+    [ -d "${f%.jsonl}" ] && [ ! -L "${f%.jsonl}" ] && [ "${f%.jsonl}" != "${f%/*}/memory" ] && printf '%s\n' "${f%.jsonl}"
+  done
+  return 0
+}
+
+# Dependencies and build output in main checkouts under the clean roots (clean.json, two levels deep) where nothing
+# changed for DEPLOYS_DEPS_DAYS (14) days: node_modules, .next, .turbo, __pycache__ – only when git ignores them and
+# tracks nothing in them. They come back with npm install or the next build. Worktrees are `deploys clean`'s.
+disk_deps_old() {
+  declare -F clean_cfg >/dev/null && declare -F clean_recent >/dev/null || return 0
+  local days="${DEPLOYS_DEPS_DAYS:-14}" r repo
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue; r="${r/#\~/$HOME}"
+    [ -d "$r" ] || continue
+    for repo in "$r"/*/ "$r"/*/*/; do
+      repo="${repo%/}"
+      [ -d "$repo/.git" ] || continue
+      case "$repo" in */.claude/worktrees/*) continue ;; esac
+      clean_recent "$repo" "$days" && continue
+      # Up to four levels down (monorepos: apps/web/node_modules), never into .git or .claude (worktrees).
+      find "$repo" -maxdepth 4 \( -name .git -o -name .claude \) -prune -o -type d \( -name node_modules -o -name .next -o -name .turbo -o -name __pycache__ \) -prune -print 2>/dev/null |
+        while IFS= read -r d; do
+          [ ! -L "$d" ] || continue
+          git -C "$repo" check-ignore -q "${d#"$repo"/}" 2>/dev/null || continue
+          [ -z "$(git -C "$repo" ls-files -- "${d#"$repo"/}" 2>/dev/null | head -n 1)" ] || continue
+          printf '%s\n' "$d"
+        done
+    done
+  done < <(clean_cfg '.roots[]?')
+  return 0
+}
+
+disk_sum_kb() { tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
+
 # The steps of `disk free`: "<id>\t<estimate kb>\t<what>" for each tool that is there.
 disk_steps() {  # disk_steps <report json>
   local rep="$1"
   disk_k() { jq -r --arg i "$1" '[.categories[] | select(.id == $i) | .kb][0] // 0' <<<"$rep"; }
   local dk; dk="$(jq -r '[.categories[] | select(.id == "docker") | .parts[] | select(.name == "Build Cache") | .reclaimableKB][0] // 0' <<<"$rep")"
-  printf 'clean\t%s\t%s\n' "$(( $(disk_k worktrees) + dk ))" "deploys clean --yes --docker (build folders of old worktrees, Docker build cache > 3 days, dangling images)"
+  printf 'clean\t%s\t%s\n' "$(( $(disk_k worktrees) + dk ))" "deploys clean --yes --docker --worktrees (build folders of old worktrees, merged unchanged worktrees, Docker build cache > 3 days, dangling images)"
   command -v npm >/dev/null 2>&1 && printf 'npm\t%s\t%s\n' "$(disk_k npm)" "npm cache clean --force"
   command -v pnpm >/dev/null 2>&1 && printf 'pnpm\t%s\t%s\n' "$(disk_k pnpm)" "pnpm store prune (up to)"
   command -v yarn >/dev/null 2>&1 && printf 'yarn\t%s\t%s\n' "$(disk_k yarn)" "yarn cache clean"
@@ -250,6 +301,11 @@ disk_steps() {  # disk_steps <report json>
     printf 'tmp\t0\t%s\n' "temporary files: lsof failed, so they are left alone"
   elif [ -n "$tmpold" ]; then printf 'tmp\t%s\t%s\n' "$(printf '%s\n' "$tmpold" | tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}')" "temporary files older than 3 days, not in use ($(printf '%s\n' "$tmpold" | wc -l | tr -d ' ') entries)"
   fi
+  local deps tr
+  deps="$(disk_deps_old)"
+  [ -z "$deps" ] || printf 'deps\t%s\t%s\n' "$(printf '%s\n' "$deps" | disk_sum_kb)" "node_modules and build output of projects unchanged for ${DEPLOYS_DEPS_DAYS:-14} days ($(printf '%s\n' "$deps" | wc -l | tr -d ' ') folders; npm install brings them back)"
+  tr="$(disk_transcripts_old)"
+  [ -z "$tr" ] || printf 'transcripts\t%s\t%s\n' "$(printf '%s\n' "$tr" | disk_sum_kb)" "Claude Code transcripts older than $(disk_transcript_days) days ($(printf '%s\n' "$tr" | grep -c '\.jsonl$' | tr -d ' ') sessions; they can no longer be resumed)"
   command -v xcrun >/dev/null 2>&1 && printf 'simulators\t0\t%s\n' "xcrun simctl delete unavailable"
   return 0
 }
@@ -257,7 +313,7 @@ disk_steps() {  # disk_steps <report json>
 disk_run_step() {  # disk_run_step <id>
   case "$1" in
     clean)
-      if declare -F clean_main >/dev/null && [ -n "$(clean_cfg '.roots[]?' 2>/dev/null)" ]; then (json=0 clean_main --yes --docker)
+      if declare -F clean_main >/dev/null && [ -n "$(clean_cfg '.roots[]?' 2>/dev/null)" ]; then (json=0 clean_main --yes --docker --worktrees)
       elif declare -F clean_docker >/dev/null; then clean_docker; fi ;;
     npm) npm cache clean --force ;;
     pnpm) pnpm store prune ;;
@@ -290,6 +346,11 @@ disk_run_step() {  # disk_run_step <id>
       if declare -F perf_xcode_up >/dev/null && perf_xcode_up; then echo "Xcode runs: DerivedData left alone."; return 0; fi
       find "$HOME/Library/Developer/Xcode/DerivedData" -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec rm -rf -- {} + ;;
     simulators) xcrun simctl delete unavailable ;;
+    deps|transcripts)
+      local list e rc=0
+      if [ "$1" = deps ]; then list="$(disk_deps_old)"; else list="$(disk_transcripts_old)"; fi
+      if [ -n "$list" ]; then while IFS= read -r e; do [ -n "$e" ] && { rm -rf -- "$e" || rc=1; }; done <<<"$list"; fi
+      return "$rc" ;;
     tmp) local old; old="$(disk_tmp_old)" || return 1
          local rc=0
          if [ -n "$old" ]; then while IFS= read -r e; do rm -rf -- "$e" || rc=1; done <<<"$old"; fi
@@ -301,6 +362,8 @@ disk_free_main() {
   local yes=0 auto=0 a rep steps
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --auto) auto=1 ;; --json) ;; *) die "Usage: deploys disk free [--yes] [--json]" ;; esac; done
   rep="$(disk_report 0)"; steps="$(disk_steps "$rep")"
+  # The automatic run (perf agent) leaves transcripts and project dependencies alone: only a click deletes those.
+  [ "$auto" != 1 ] || steps="$(printf '%s\n' "$steps" | grep -vE '^(deps|transcripts)'$'\t' || true)"
   local keep; keep="$(jq -c '[.categories[] | select(.action != "auto") | {id, label, kb, action, hint}]' <<<"$rep")"
   if [ "$yes" != 1 ]; then
     if [ "${json:-0}" = 1 ]; then

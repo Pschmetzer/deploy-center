@@ -226,5 +226,16 @@ rm -f "$DEPLOYS_CONFIG/disk/last-free" "$DEPLOYS_CONFIG/disk/last-check"; : > "$
 cli disk tick; sleep 1
 expect "tick when off: nothing" "$(grep -c '^npm' "$calls")" 0
 
+# Old Claude Code transcripts go with --yes; new ones and memory stay.
+P="$HOME/.claude/projects/-x-proj"; mkdir -p "$P/memory" "$P/old-sess" "$P/new-sess"
+echo '{}' > "$P/old-sess.jsonl"; echo '{}' > "$P/new-sess.jsonl"; echo note > "$P/memory/MEMORY.md"; echo x > "$P/old-sess/t.txt"
+touch -t 202001010000 "$P/old-sess.jsonl" "$P/memory/MEMORY.md"
+out="$(json=1 cli disk free --json)"
+expect "plan lists old transcripts" "$(echo "$out" | jq -r '[.steps[] | select(.id == "transcripts")] | length')" 1
+cli disk free --yes >/dev/null 2>&1
+expect "old transcript deleted" "$([ -e "$P/old-sess.jsonl" ] || [ -e "$P/old-sess" ] && echo kept || echo gone)" gone
+expect "new transcript stays" "$([ -e "$P/new-sess.jsonl" ] && [ -d "$P/new-sess" ] && echo kept)" kept
+expect "memory stays" "$([ -e "$P/memory/MEMORY.md" ] && echo kept)" kept
+
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"
