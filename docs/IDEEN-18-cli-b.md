@@ -11,7 +11,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde.
 
 ## Team
 4. `deploys oncall` – wer diese Woche Bereitschaft hat (`oncall.json`: Wochen oder Tage → Name), `oncall set`, `oncall now`, `--json`; `digest` nennt die Bereitschaft der Woche. Beleg: `owners` sagt, wem ein Projekt gehört, nicht wer gerade dran ist. Status: PR.
-5. `deploys claim <p> "note"` – „ich kümmere mich“ für einen fehlgeschlagenen Deploy, mit Ablauf (Standard 4 h); `list` und `outages` zeigen den Vermerk, `claim --done` gibt frei. Beleg: ein offener Fehlschlag sagt nicht, ob schon jemand daran sitzt. Status: offen.
+5. `deploys claim <p> "note"` – „ich kümmere mich“ für einen fehlgeschlagenen Deploy, mit Ablauf (Standard 4 h); `list` und `outages` zeigen den Vermerk, `claim --done` gibt frei. Beleg: ein offener Fehlschlag sagt nicht, ob schon jemand daran sitzt. Status: PR.
 
 ## Sicherungen
 6. `deploys settings backup [--keep 14]` – die Einstellungen (wie `settings export`) als datierte Datei in einen Ordner, die ältesten über `--keep` gehen; `settings backups` listet sie; als Job einmal am Tag. Beleg: `settings export` schreibt eine Datei auf Zuruf, ohne Verlauf. Status: offen.

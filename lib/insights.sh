@@ -165,10 +165,10 @@ outages_print() {  # stdin is outages JSON
   j="$(cat)"
   echo "Outages of the last $(jq -r '"\(.days) day\(if .days == 1 then "" else "s" end)"' <<<"$j")$(jq -r 'if .project then " for " + .project else "" end' <<<"$j"), longest first (UTC)"
   if [ "$(jq .total <<<"$j")" = 0 ]; then echo "  No outages in the journal for this time."; return 0; fi
-  jq -r '.outages[] | [.name, .platform, .from, (.to // "-"), .seconds] | @tsv' <<<"$j" |
-    while IFS=$'\t' read -r name plat from to secs; do
+  jq -r '.outages[] | [.name, .platform, .from, (.to // "-"), .seconds, (if .claim then "claimed: " + .claim.note else "-" end)] | @tsv' <<<"$j" |
+    while IFS=$'\t' read -r name plat from to secs cl; do
       from="${from/T/ }"; to="${to/T/ }"
-      if [ "$to" = - ]; then echo "  $name ($plat): $(recovery_human "$secs"), OPEN since ${from:0:16}"
+      if [ "$to" = - ]; then echo "  $name ($plat): $(recovery_human "$secs"), OPEN since ${from:0:16}$([ "$cl" = - ] || echo " — $cl")"
       else echo "  $name ($plat): $(recovery_human "$secs"), ${from:0:16} to ${to:0:16}"; fi
     done
   jq -r 'if .total > .shown then "  (\(.shown) of \(.total) shown, raise --limit to see more)" else empty end' <<<"$j"
@@ -195,6 +195,8 @@ outages_main() {
   [ "$limit" -le 10000 ] || die "--limit: 10000 at most"
   jf="$(journal_file)"; now="$(date +%s)"
   if [ -s "$jf" ]; then out="$(outages_from "$now" "$days" "$project" "$limit" < "$jf")"; else out="$(outages_from "$now" "$days" "$project" "$limit" < /dev/null)"; fi
+  # An open outage someone works on (deploys claim, lib/x-claim.sh) carries the claim.
+  if declare -F claim_annotate >/dev/null; then out="$(claim_annotate <<<"$out")"; fi
   if [ "$csv" = 1 ]; then outages_csv <<<"$out"
   elif [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else outages_print <<<"$out"; fi
 }

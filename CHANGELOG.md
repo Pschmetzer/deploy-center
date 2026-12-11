@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys claim <project> "note"` says "I am on it" for a failed deploy, so nobody else starts on the same failure. A claim runs out by itself (4 h by default, `--for`), `claim --done` lets it go sooner, and `deploys outages` shows the note next to an open outage
+
 - `deploys oncall` says who is on call: `oncall set <name> [--from <date>]`, or a rota with `oncall rota a,b,c` (one week each), `oncall list` for what comes next. The digest (text, Markdown and JSON) names who is on call
 
 - `deploys window test "fri 16:00"` says whether the deploy window would be open at that time (the next Friday, a time today, or a date) and which rule closes it, read in the window's own time zone; exit 1 when closed, `--json` for scripts
