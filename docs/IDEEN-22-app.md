@@ -18,4 +18,4 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 ## Hauptfenster
 
 9. ⌥⌘P heftet die hervorgehobene Zeile an oder löst sie (wie „Anheften“ im Kontextmenü). Status: PR (`ListKeys.pinToast`; eine Meldung sagt, ob angeheftet oder gelöst).
-10. ⌥⌘N öffnet die Notiz der hervorgehobenen Zeile. Status: offen.
+10. ⌥⌘N öffnet die Notiz der hervorgehobenen Zeile. Status: PR (`ListKeys.noteDraft`; dasselbe Fenster wie „Notiz hinzufügen …“ im Kontextmenü).

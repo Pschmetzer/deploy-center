@@ -1523,6 +1523,9 @@ struct ContentView: View {
                 Button(L("Pin or unpin the highlighted row", "Hervorgehobene Zeile anheften oder lösen")) { keyPin() }
                     .keyboardShortcut("p", modifiers: [.command, .option])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Note of the highlighted row", "Notiz der hervorgehobenen Zeile")) { keyNote() }
+                    .keyboardShortcut("n", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             }
             }
             }
@@ -1557,6 +1560,10 @@ struct ContentView: View {
         guard let i = ListKeys.item(cursor, in: visible) else { return }
         store.togglePin(i)
         store.show(Store.Toast(text: ListKeys.pinToast(name: i.name, pinned: store.isPinned(i)), ok: true))
+    }
+    private func keyNote() {
+        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        noteText = ListKeys.noteDraft(store.note(i)); noteItem = i
     }
     private func keyOpen() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }
