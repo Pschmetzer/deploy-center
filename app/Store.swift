@@ -10,7 +10,7 @@ import Network
 final class Store: ObservableObject {
     @Published var items: [Platform: [Item]] = [.vercel: [], .render: []] {
         didSet {
-            waitingCache = [:]; allItemsCache = Platform.allCases.flatMap { items[$0] ?? [] }
+            waitingCache = [:]; queueTextCache = [:]; allItemsCache = Platform.allCases.flatMap { items[$0] ?? [] }
             // Rows unloaded (provider off): keep the last ticks now, an empty list is never saved.
             for p in Platform.allCases where (items[p] ?? []).isEmpty { SelectionMemory.save(p, rows: oldValue[p] ?? []) }
             scheduleSelectionSave()
@@ -194,7 +194,13 @@ final class Store: ObservableObject {
 
     /// "Place 2 of 5" for a queued row (only queued ones count, not the builds already running),
     /// or "waits for <backend>" for a frontend held for its backend; nil when it is alone.
+    /// Every row asks on each redraw: worked out once per state of the queue, the rows and the build times (IDEEN-17 9).
+    private var queueTextCache: [String: String?] = [:]
     func queueText(_ i: Item) -> String? {
+        let k = Self.key(i) + "#\(maxParallel)"; if let hit = queueTextCache[k] { return hit }
+        let t = queueTextNow(i); queueTextCache[k] = t; return t
+    }
+    private func queueTextNow(_ i: Item) -> String? {
         guard let k = queue.firstIndex(where: { Self.key($0.item) == Self.key(i) }) else { return nil }
         if let b = waitsFor(queue[k]) { return L("waits for \(b.name)", "wartet auf \(b.name)") }
         guard queue.count > 1 else { return nil }
@@ -661,7 +667,7 @@ final class Store: ObservableObject {
     private var booted = false
     func boot() {
         guard !booted else { return }
-        booted = true
+        booted = true; Store.current = self   // for the Shortcuts actions (AppIntents.swift)
         if UserDefaults.standard.bool(forKey: "hideDock") { NSApp.setActivationPolicy(.accessory) }
         Task.detached(priority: .utility) { LogoCache.sweep() }
         if !UserDefaults.standard.bool(forKey: "migratedCacheV2") {
@@ -1472,7 +1478,7 @@ final class Store: ObservableObject {
         /// Why it goes out inside a closed deploy window; the script writes it to the journal.
         var force: String? = nil
     }
-    private var queue: [Job] = []
+    private var queue: [Job] = [] { didSet { queueTextCache = [:] } }
     private var running = 0
     private var cancelled: Set<String> = []
     var maxParallel: Int { let n = UserDefaults.standard.integer(forKey: "maxParallel"); return n >= 1 ? n : 3 }
@@ -1659,20 +1665,14 @@ final class Store: ObservableObject {
         holdAwake()
     }
 
-    /// The Render service of the same repo that a Vercel frontend waits for, while it is queued or building.
+    /// The Render service of the same repo that a Vercel frontend waits for (QueueBlock).
     private func waitsFor(_ job: Job) -> Item? {
-        guard job.item.platform == .vercel, !job.preview, let repo = job.item.repo else { return nil }
-        return (items[.render] ?? []).first { b in
-            guard b.repo == repo else { return false }
-            // A cron job, a worker or a static site is independent: the frontend does not wait for it.
-            if let k = b.kind, !["web_service", "private_service"].contains(k) { return false }
-            if b.state.isActive || queue.contains(where: { Self.key($0.item) == Self.key(b) }) { return true }
-            if case .failed = b.state, queueBatch.contains(b.id) { return true }
-            return false
-        }
+        QueueBlock.backend(for: job.item, preview: job.preview, renders: items[.render] ?? [], queued: Set(queue.map { Self.key($0.item) }), batch: queueBatch)
     }
+    /// The backend a queued row waits for, for its "Show … first" link.
+    func blocker(_ i: Item) -> Item? { queue.first { Self.key($0.item) == Self.key(i) }.flatMap(waitsFor) }
     /// Render services started in the current run of the queue, so an old failure does not hold a frontend.
-    private var queueBatch: Set<String> = []
+    private var queueBatch: Set<String> = [] { didSet { queueTextCache = [:] } }
 
     func cancel(_ item: Item) {
         if let k = queue.firstIndex(where: { Self.key($0.item) == Self.key(item) }) {
@@ -1769,7 +1769,7 @@ final class Store: ObservableObject {
     private lazy var durationsCache: [String: [Double]] = (UserDefaults.standard.dictionary(forKey: "durations") as? [String: [Double]]) ?? [:]
     private var durations: [String: [Double]] {
         get { durationsCache }
-        set { durationsCache = newValue; UserDefaults.standard.set(newValue, forKey: "durations") }
+        set { durationsCache = newValue; queueTextCache = [:]; UserDefaults.standard.set(newValue, forKey: "durations") }
     }
     func usualMinutes(_ i: Item) -> Int? {
         guard let d = durations[Self.key(i)], !d.isEmpty else { return nil }

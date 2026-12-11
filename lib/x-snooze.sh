@@ -1,0 +1,84 @@
+# shellcheck shell=bash
+# lib/x-snooze.sh — `deploys snooze <project> <2d|6h|30m>`: leave a project out of `changed` and `deploy-changed` for a
+# while; it comes back by itself when the time is up (`ignore` is for good). The times live in snoozed.json as
+# {"<name>": <until, epoch seconds>}; a time that is over counts as nothing and is dropped at the next write.
+#
+#   deploys snooze <project> <duration>     duration: 30m, 6h, 2d (at most 30 days)
+#   deploys snooze <project> --undo         counted again now
+#   deploys snooze [--list] [--json]        what is snoozed and until when
+#
+# Nothing is deployed. changed_json (deploys) adds the names from snooze_names to the ignored ones.
+# Sourced by deploys; uses CONFIG_DIR, duration_s, file_lock, file_unlock, atomic_write, is_provider, die, die_usage, json.
+# x-command: snooze | leave a project out of changed for hours or days; it comes back by itself | deploys snooze <project> <30m|6h|2d> | <project> --undo | --list [--json]
+
+snooze_file() { echo "$CONFIG_DIR/snoozed.json"; }
+snooze_now() { if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi; }
+
+# snooze_live: the snoozes still running as {name: until}; {} without a file or with a damaged one.
+snooze_live() {
+  local f now; f="$(snooze_file)"; now="$(snooze_now)"
+  [ -s "$f" ] || { echo '{}'; return 0; }
+  jq -c --argjson now "$now" 'if type == "object" then with_entries(select((.value | type) == "number" and .value > $now)) else {} end' "$f" 2>/dev/null || echo '{}'
+}
+
+# snooze_names <ignored list JSON>: that list plus every name snoozed right now (for changed_json).
+snooze_names() {
+  local base="${1:-[]}"
+  jq -c --argjson s "$(snooze_live)" '(if type == "array" then . else [] end) + ($s | keys) | unique' <<<"$base" 2>/dev/null || printf '%s\n' "$base"
+}
+
+# snooze_when <epoch>: a local date and time (BSD date -r, GNU date -d @).
+snooze_when() { date -r "$1" '+%Y-%m-%d %H:%M' 2>/dev/null || date -d "@$1" '+%Y-%m-%d %H:%M' 2>/dev/null || echo "$1"; }
+
+snooze_list() {
+  local live now; live="$(snooze_live)"; now="$(snooze_now)"
+  if [ "${json:-0}" = 1 ]; then
+    jq -c --argjson now "$now" '[to_entries[] | {name:.key, until:.value, left:(.value - $now)}] | sort_by(.until)' <<<"$live"; return 0
+  fi
+  if [ "$(jq 'length' <<<"$live")" = 0 ]; then echo "Nothing is snoozed."; return 0; fi
+  jq -r --argjson now "$now" 'to_entries | sort_by(.value)[] | "\(.key)\t\(.value)\t\(((.value - $now) / 3600) | floor)"' <<<"$live" |
+    while IFS=$'\t' read -r n u h; do
+      if [ "$h" -ge 48 ]; then h="$((h / 24)) days"; elif [ "$h" -ge 1 ]; then h="$h h"; else h="under 1 h"; fi
+      printf '  %-28s until %s (%s left)\n' "$n" "$(snooze_when "$u")" "$h"
+    done
+}
+
+# snooze_write <name> <until|""> : sets or clears one name and drops the ones that are over, under a lock.
+snooze_write() {
+  local f now l="" rc=0; f="$(snooze_file)"; now="$(snooze_now)"
+  file_lock "$f" && l=1
+  { snooze_live | jq -c --arg n "$1" --arg u "$2" 'if $u == "" then del(.[$n]) else . + {($n): ($u | tonumber)} end' | atomic_write "$f"; } || rc=1
+  [ -z "$l" ] || file_unlock "$f"
+  return "$rc"
+}
+
+x_snooze_main() {
+  local p="" dur="" undo=0 secs until bare
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --list) ;;
+      --undo) undo=1 ;;
+      -*) die_usage "Unknown option $1. Usage: deploys snooze <project> <30m|6h|2d> | <project> --undo | --list" ;;
+      *) if [ -z "$p" ]; then p="$1"; elif [ -z "$dur" ]; then dur="$1"; else die_usage "Usage: deploys snooze <project> <30m|6h|2d>"; fi ;;
+    esac
+    shift
+  done
+  if [ -z "$p" ]; then snooze_list; return 0; fi
+  if [ "$undo" = 1 ]; then
+    [ -z "$dur" ] || die_usage "Usage: deploys snooze <project> --undo"
+    snooze_write "$p" "" || die "Could not write $(snooze_file)"
+    echo "$p is counted again"; return 0
+  fi
+  [ -n "$dur" ] || die_usage "Usage: deploys snooze <project> <30m|6h|2d> (how long: 30m, 6h, 2d)"
+  secs="$(duration_s "$dur")" || die_usage "\"$dur\" is no duration. Use 30m, 6h or 2d."
+  [ "$secs" -ge 60 ] || die_usage "Snooze for a minute at least (30m, 6h, 2d)."
+  [ "$secs" -le 2592000 ] || die_usage "Snooze for 30 days at most; to leave a project out for good: deploys ignore $p"
+  # A typo would be snoozed silently: a name never seen in a list read is refused (as with ignore).
+  bare="$p"; case "$p" in *:*) if is_provider "${p%%:*}"; then bare="${p#*:}"; fi ;; esac
+  if [ -s "$CONFIG_DIR/names" ] && ! grep -qxF -- "$bare" "$CONFIG_DIR/names"; then
+    die "No project or service named \"$p\" was seen yet (deploys changed reads the names)"
+  fi
+  until=$(( $(snooze_now) + secs ))
+  snooze_write "$p" "$until" || die "Could not write $(snooze_file)"
+  echo "$p is left out of changed and deploy-changed until $(snooze_when "$until"); back sooner: deploys snooze $p --undo"
+}

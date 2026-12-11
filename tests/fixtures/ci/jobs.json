@@ -1,0 +1,13 @@
+{"total_count": 3, "jobs": [
+ {"name": "test", "steps": [
+  {"name": "Set up job", "conclusion": "success", "started_at": "2026-01-05T05:23:00Z", "completed_at": "2026-01-05T05:23:04Z"},
+  {"name": "shellcheck", "conclusion": "success", "started_at": "2026-01-05T05:23:04Z", "completed_at": "2026-01-05T05:31:34Z"},
+  {"name": "Script tests", "conclusion": "success", "started_at": "2026-01-05T05:31:34Z", "completed_at": "2026-01-05T05:43:00Z"},
+  {"name": "Build | universal", "conclusion": "failure", "started_at": "2026-01-05T05:43:00Z", "completed_at": "2026-01-05T05:45:05Z"},
+  {"name": "Upload", "conclusion": "skipped", "started_at": "2026-01-05T05:45:05Z", "completed_at": "2026-01-05T05:59:05Z"}]},
+ {"name": "linux-cli", "steps": [
+  {"name": "Script tests", "conclusion": "success", "started_at": "2026-01-05T05:23:00Z", "completed_at": "2026-01-05T05:27:00Z"},
+  {"name": "Speed tests", "conclusion": "success", "started_at": "2026-01-05T05:27:00Z", "completed_at": "2026-01-05T05:27:30Z"},
+  {"name": "Still running", "conclusion": null, "started_at": "2026-01-05T05:27:30Z", "completed_at": null}]},
+ {"name": "lint", "steps": null}
+]}
