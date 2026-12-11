@@ -93,6 +93,14 @@ expect "watch: --every 00 is refused too" "$("$D" control watch --every 00 --cou
 
 # alert: one notification per hang, with the folder; the same hang only once
 export DEPLOYS_NOTIFY=0 DEPLOYS_NOTIFY_CMD="cat >> '$tmp/notified'"
+h=$((10#$(date +%H))); q="$h-$(( (h + 1) % 24 ))"
+a="$(DEPLOYS_CONTROL_QUIET="$q" "$D" control alert --stuck-min 0 --json)"
+expect "alert: quiet hours tell nothing" "$(jq -c '[.notified, .quiet]' <<<"$a")" '[[],true]'
+expect "alert: quiet hours mark nothing as told" "$([ -s "$DEPLOYS_CONFIG/control/alerted.json" ] && echo marked || echo none)" "none"
+expect "alert: quiet hours in text" "$(DEPLOYS_CONTROL_QUIET="$q" "$D" control alert --stuck-min 0 | cut -c1-12)" "Quiet hours "
+expect "alert: other hours are not quiet" "$(DEPLOYS_CONTROL_QUIET="$(( (h + 1) % 24 ))-$(( (h + 2) % 24 ))" "$D" control alert --stuck-min 0 --json | jq -c '[.quiet]'; rm -f "$DEPLOYS_CONFIG/control/alerted.json")" '[false]'
+expect "alert: a broken value is never quiet" "$(DEPLOYS_CONTROL_QUIET="nachts" "$D" control alert --json | jq .quiet)" "false"
+: > "$tmp/notified"
 a="$("$D" control alert --stuck-min 0 --json)"
 expect "alert: the stuck session is told, with its folder" "$(jq -r '.notified[0]' <<<"$a" | cut -c1-30)" "shop: a Bash call runs for 0 m"
 expect "alert: through the notify command" "$(grep -c '^Claude Code session stuck in shop: ' "$tmp/notified")" "1"
