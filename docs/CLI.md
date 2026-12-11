@@ -128,7 +128,7 @@ deploys freeze                          # the closed times of window.json, numbe
 deploys freeze add fri 15:00            # close Fridays from 15:00 (<days>: fri, fri,sat, mon-fri, weekend, weekdays, daily; <to> is 24:00 unless given)
 deploys freeze add sat,sun 0 --reason "weekend"   # a reason is shown in the refusal
 deploys lock api "migration running"    # close one project for starts until it is unlocked (a start then needs --force "why"; the journal says so)
-deploys limit api 3/h                   # at most 3 production starts of api per hour (10/d per day); over it a start needs --force "why" like a lock; `limit` lists them with the starts counted now, `limit api off` removes it
+deploys limit api 3/h                   # at most 3 production starts of api per hour (10/d per day); over it a start needs --force "why" like a lock; `limit` lists them with the starts counted now, `limit api off` removes it; `limit '*' 20/d` caps all projects together
 deploys unlock api                      # open it again; `deploys lock` (or `lock list --json`) shows what is locked
 deploys freeze import holidays.ics [--dry-run]   # closed dates from a calendar file (all-day events close their days; repeating events are skipped)
 deploys freeze remove 2 | clear         # take away rule 2 (the numbers `freeze` shows), or every rule
