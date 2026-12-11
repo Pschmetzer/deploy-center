@@ -31,4 +31,14 @@ func controlSession(_ id: String = "aaaa1111", state: String = "waiting", lastTo
         expect("18-3 stop question: the last step without a call",
                SessionControlText.stopQuestion(controlSession(lastTool: "Edit")).info.hasSuffix(L("last step 3 min ago: Edit", "letzter Schritt vor 3 min: Edit")), true)
     }
+
+    // 2: the running calls, one line each.
+    do {
+        let calls = #"[{"pid":9,"ageS":300,"procs":3,"command":"npm test"},{"pid":10,"ageS":40,"procs":1,"command":"sleep\n5"}]"#
+        let s = controlSession(bash: "npm test", calls: calls)
+        expect("18-2 call lines", SessionControlText.callLines(s).joined(separator: "|"),
+               L("5 min · 3 processes · npm test|40 s · sleep 5", "5 min · 3 Prozesse · npm test|40 s · sleep 5"))
+        expect("18-2 calls title", SessionControlText.callsTitle(2), L("2 calls running", "2 Aufrufe laufen"))
+        expect("18-2 one call", SessionControlText.callsTitle(1), L("1 call running", "1 Aufruf läuft"))
+    }
 }
