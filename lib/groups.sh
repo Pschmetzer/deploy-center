@@ -37,7 +37,7 @@ groups_main() {
       shift
       local m; for m in "$@"; do safe_name "$m"; done
       groups_add_json "$(groups_read)" "$name" "$@" | atomic_write "$GROUPS_FILE" || die "Could not write $GROUPS_FILE."
-      echo "Group $name: $*" | sed 's/ /, /2g;s/, / -> /g' ;;
+      m="$*"; echo "Group $name: ${m// / -> }" ;;
     remove)
       name="${1:-}"; [ -n "$name" ] || die_usage "Usage: deploys group remove <name>"
       g="$(groups_read)"; jq -e --arg n "$name" 'has($n)' <<<"$g" >/dev/null || die "No group named \"$name\"."
