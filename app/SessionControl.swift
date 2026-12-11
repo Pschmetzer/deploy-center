@@ -241,6 +241,14 @@ enum SessionControlText {
         return L("Claude Code: \(l.count) live", "Claude Code: \(l.count) aktiv")
     }
 
+    /// How many live sessions work in each folder (by full path), only where two or more do (IDEEN-21 3).
+    static func sameFolder(_ live: [ControlSession]) -> [String: Int] {
+        Dictionary(grouping: live, by: \.cwd).mapValues(\.count).filter { $0.value >= 2 }
+    }
+    static func sameFolderText(_ n: Int) -> String {
+        L("\(n) sessions in this folder", "\(n) Sitzungen in diesem Ordner")
+    }
+
     /// "running 2 h · 34 steps" (IDEEN-21 2); nil without a start time.
     static func runtime(_ s: ControlSession, now: Date) -> String? {
         guard let start = s.startedAt, start > 0 else { return nil }
@@ -550,6 +558,11 @@ struct SessionControlView: View {
                 Text(Demo.mask(s.folder)).font(.headline)
                 Text(SessionControlText.state(s)).font(.caption).foregroundStyle(.secondary)
                 if let r = SessionControlText.runtime(s, now: Date()) { Text(r).font(.caption).foregroundStyle(.tertiary) }
+                if let n = SessionControlText.sameFolder(store.live)[s.cwd] {
+                    Label(SessionControlText.sameFolderText(n), systemImage: "square.on.square").font(.caption).foregroundStyle(.orange)
+                        .help(L("Several sessions change the same folder; they can get in each other's way",
+                                "Mehrere Sitzungen ändern denselben Ordner; sie können sich in die Quere kommen"))
+                }
                 if let p = SessionControlText.pendingText(s) { Text(p).font(.caption).foregroundStyle(.blue) }
                 Spacer()
             }

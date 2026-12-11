@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: when two or more sessions work in the same folder, each says so ("2 sessions in this folder")
+
 - Claude Code sessions window: each session shows how long it runs and how many steps it took ("running 2 h · 34 steps")
 
 - Claude Code sessions: a permission question open for 5 minutes or more gets one notification ("answer it in its terminal"), with the same switch as for stuck sessions. Nothing answers it

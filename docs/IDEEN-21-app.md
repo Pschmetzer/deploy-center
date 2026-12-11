@@ -8,7 +8,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 
 1. Mitteilung, wenn eine Berechtigungsfrage seit über 5 min offen ist (einmal je Sitzung und Frage, mit demselben Schalter wie bei hängenden). Die Mitteilung sagt, dass die Antwort im Terminal gegeben wird. Status: PR (`SessionControlText.newlyAsking`).
 2. Laufzeit und Schritte je Sitzung: „läuft seit 2 h · 34 Schritte“ aus `startedAt` und `tools`, die die CLI schon liefert. Status: PR (`SessionControlText.runtime`).
-3. Gruppen je Ordner: arbeiten zwei oder mehr Sitzungen im selben Ordner, steht darüber „shop · 2 Sitzungen“, damit man sieht, dass sie sich in die Quere kommen können. Status: offen.
+3. Gleicher Ordner: arbeiten zwei oder mehr Sitzungen im selben Ordner, steht an jeder „2 Sitzungen in diesem Ordner“, damit man sieht, dass sie sich in die Quere kommen können. Status: PR (`SessionControlText.sameFolder`; ein Hinweis je Zeile statt einer Überschrift, weil hängende oben stehen und die Sitzungen eines Ordners deshalb nicht immer beieinander sind).
 4. „Allen wartenden schreiben …“: eine Nachricht an alle Sitzungen im Zustand `waiting`, mit Rückfrage, die die Ordner nennt. Status: offen.
 5. Fenstertitel mit Zähler: „Claude-Code-Sitzungen – 1 hängt“, damit es im Fenster-Menü und in Mission Control auffällt. Status: offen.
 6. Schneller lesen, solange das Fenster offen ist: alle 5 s statt alle 20 s, danach wieder 20 s. Status: offen.

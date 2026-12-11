@@ -26,3 +26,11 @@ import AppKit
     expect("21-2 no steps yet", SessionControlText.runtime(controlSession20(extra: #","startedAt":1000"#), now: now) ?? "nil", L("running 2 h", "läuft seit 2 h"))
     expect("21-2 no start", SessionControlText.runtime(controlSession20(), now: now) ?? "nil", "nil")
 }
+
+@MainActor func suite_round21_folder() {
+    // 3: two or more sessions in one folder (the helper's sessions all work in /w/shop).
+    let two = [controlSession20("a"), controlSession20("b")]
+    expect("21-3 shared", SessionControlText.sameFolder(two)["/w/shop"] ?? 0, 2)
+    expect("21-3 alone", SessionControlText.sameFolder([controlSession20("a")]).isEmpty, true)
+    expect("21-3 text", SessionControlText.sameFolderText(2), L("2 sessions in this folder", "2 Sitzungen in diesem Ordner"))
+}
