@@ -357,20 +357,7 @@ struct ContentView: View {
             all = all.filter { $0.name == exact }
         } else if !appliedSearch.isEmpty {
             let q = SearchQuery(appliedSearch)
-            all = all.filter { i in
-                if q.failed && !i.failed { return false }
-                if q.waiting && !i.hasNewCommits { return false }
-                if q.running && !i.state.isActive { return false }
-                if let p = q.platform, i.platform.cli != p { return false }
-                // In demo mode the real repo name must not be searchable.
-                if let r = q.repo, Demo.on || !(i.repo ?? "").lowercased().contains(r) { return false }
-                if q.text.isEmpty { return true }
-                // In demo mode only the stand-in counts: typing a real name must not find the project.
-                if Demo.on { return Row.matches(Demo.mask(i.name), q.text) }
-                return Row.matches(i.name, q.text) || Row.matches(i.detail, q.text) || Row.matches(i.domain ?? "", q.text)
-                    || Row.matches(store.note(i) ?? "", q.text) || Row.matches(i.ref ?? "", q.text)
-                    || Row.matches(i.headMsg ?? "", q.text) || Row.matches(i.lastMsg ?? "", q.text)
-            }
+            all = all.filter { SearchFilter.matches($0, q, note: store.note($0)) }
         }
         // Pinned first, then what waits to go live (most commits first), then the rest by name.
         let pins = all.filter { store.isPinned($0) }
@@ -1570,8 +1557,10 @@ struct ContentView: View {
         if !current.isEmpty && !savedSearches.contains(current) {
             Button(L("Save this search", "Diese Suche speichern")) { savedSearchesRaw = SavedSearches.adding(current, to: savedSearchesRaw) }
         }
+        // Each with how many rows it would show now (IDEEN-21 9), with "Changed only" as it is.
+        let base = scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) && (!onlyChanged || $0.hasNewCommits) }
         ForEach(savedSearches, id: \.self) { q in
-            Button(q) { search = q }
+            Button(SearchFilter.title(q, count: SearchFilter.count(base, query: q, note: { store.note($0) }))) { search = q }
         }
         if !savedSearches.isEmpty {
             Divider()
