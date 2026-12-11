@@ -1545,6 +1545,9 @@ struct ContentView: View {
                 Button(L("Open the highlighted row in its own window", "Hervorgehobene Zeile in eigenem Fenster öffnen")) { keyWindow() }
                     .keyboardShortcut("e", modifiers: [.command, .option])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Show the waiting commits of the highlighted row", "Wartende Commits der hervorgehobenen Zeile zeigen")) { keyCommits() }
+                    .keyboardShortcut("u", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             }
             }
             }
@@ -1610,6 +1613,10 @@ struct ContentView: View {
     private func keyWindow() {
         guard let i = ListKeys.item(cursor, in: visible) else { return }
         if let k = ListKeys.windowKey(i) { openWindow(id: "project", value: k) } else { NSSound.beep() }
+    }
+    private func keyCommits() {
+        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        if let u = ListKeys.waitingCommitsURL(i) { SafeLink.open(u) } else { NSSound.beep() }
     }
     private func keyOpen() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }

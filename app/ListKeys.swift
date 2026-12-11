@@ -1,5 +1,5 @@
 // Deploy Center — The main list by keyboard (IDEEN-17 11): ↑/↓ move the highlighted row (the list's
-// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window; ⌥↓/⌥↑ jump
+// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits; ⌥↓/⌥↑ jump
 // between failed rows (FailedJump.swift), ⇧⌥↓/⇧⌥↑ between waiting ones. Nothing here deploys.
 
 import Foundation
@@ -52,6 +52,13 @@ enum ListKeys {
     /// ⌥⌘E opens the highlighted row in its own window (IDEEN-25 10): the key of that window, where the menu offers
     /// "Open in its own window" (a row with a linked repo); nil otherwise.
     static func windowKey(_ i: Item) -> String? { canOpen(i) ? Store.key(i) : nil }
+
+    /// ⌥⌘U shows the waiting commits of the highlighted row on its git host (IDEEN-26 9), as the menu does: only when
+    /// commits wait and an address SafeLink allows is known.
+    static func waitingCommitsURL(_ i: Item) -> URL? {
+        guard let u = i.compareURL, SafeLink.ok(u) else { return nil }
+        return u
+    }
 
     /// ⌥⌘S copies the summary of the highlighted row (IDEEN-23 10), as "Copy summary" in its menu; the toast says so.
     static func summaryToast(name: String) -> String {
