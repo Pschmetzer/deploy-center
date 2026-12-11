@@ -31,8 +31,9 @@ case "\$1" in
   info) exit 0 ;;
   system) [ "\$2" = df ] || exit 1
     echo '{"Reclaimable":"1GB (50%)","Size":"2GB","Type":"Images"}'
-    echo '{"Reclaimable":"0B","Size":"512MB","Type":"Local Volumes"}'
+    echo '{"Reclaimable":"256MB","Size":"512MB","Type":"Local Volumes"}'
     echo '{"Reclaimable":"1.5GB","Size":"1.5GB","Type":"Build Cache"}' ;;
+  volume) [ "\$2" = ls ] && printf 'vol-a\nvol-b\n' ;;
 esac
 EOF
 chmod +x "$tmp/bin/"*
@@ -470,6 +471,17 @@ res="$(json=1 cli disk clear sim-runtimes --yes --json)"
 expect "sim-runtimes: deleted A1 and A3 only" "$(grep '^xcrun simctl runtime delete' "$calls" | awk '{print $NF}' | sort | tr '\n' ' ')" "A1 A3 "
 expect "sim-runtimes: result" "$(echo "$res" | jq -c '{deleted, ok}')" '{"deleted":true,"ok":true}'
 printf '#!/bin/bash\necho "xcrun $*" >> "%s"\n' "$calls" > "$tmp/bin/xcrun"
+
+# Docker volumes: only by click, the plan says the data is lost, the run is `docker volume prune -f`.
+: > "$calls"
+plan="$(json=1 cli disk clear docker-volumes --json)"
+expect "docker-volumes: plan" "$(echo "$plan" | jq -c '{deleted, count, kb}')" '{"deleted":false,"count":2,"kb":262144}'
+expect "docker-volumes: the plan warns of data loss" "$(cli disk clear docker-volumes | grep -c 'cannot be undone')" 1
+expect "docker-volumes: no prune without --yes" "$(grep -c 'prune' "$calls")" 0
+cli disk free --yes >/dev/null 2>&1
+expect "docker-volumes: never by disk free" "$(grep -c 'volume prune' "$calls")" 0
+cli disk clear docker-volumes --yes >/dev/null 2>&1
+expect "docker-volumes: docker volume prune -f" "$(grep -c '^docker volume prune -f$' "$calls")" 1
 
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"

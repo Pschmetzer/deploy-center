@@ -176,6 +176,11 @@ system folders elsewhere.
 platform (`xcrun simctl runtime list -j`, then `xcrun simctl runtime delete <id>`); the newest stays, also when it
 comes with Xcode. Without `--yes` it only lists them; it refuses while Xcode or xcodebuild runs. Never automatic.
 
+`deploys disk clear docker-volumes [--yes] [--json]` runs `docker volume prune -f`: Docker volumes that no container
+uses go **with their data** (a database of a project whose containers were removed, for example). Volumes of
+existing containers, also stopped ones, stay; Docker 23 and newer removes only anonymous volumes. The size is what
+`docker system df` calls reclaimable. Only by click or `--yes`, never in `disk free` or the automatic run.
+
 ## Shedding load under memory pressure
 
 ```bash

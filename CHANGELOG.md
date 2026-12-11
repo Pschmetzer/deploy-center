@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Disk space: "Unused Docker volumes" (`deploys disk clear docker-volumes`) runs `docker volume prune -f` after a question that says their data is lost; never automatic
 - Disk space: "Free space" also clears Xcode's test devices (`~/Library/Developer/XCTestDevices`) unless Xcode or xcodebuild runs; "Older simulator runtimes" (`deploys disk clear sim-runtimes`) deletes every simulator runtime but the newest per platform, after a question
 - `deploys agenda --zones [<a,b>]` shows each planned time in other time zones too (without names: the ones of `zones.json`)
 - Claude Code sessions window: right-click the session ID button to copy the command that resumes the session in its folder.
