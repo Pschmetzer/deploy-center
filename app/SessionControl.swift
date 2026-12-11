@@ -498,6 +498,14 @@ enum SessionControlText {
         return L("message waiting \(span(Int(p)))", "Nachricht wartet seit \(span(Int(p)))")
     }
 
+    /// A message unread for 10 minutes (IDEEN-31 2): the session takes no step, so it may be stuck or idle.
+    static func pendingStale(_ s: ControlSession) -> Bool { s.live && s.pending && (s.pendingS ?? 0) >= 600 }
+    static func pendingHelp(_ s: ControlSession) -> String {
+        pendingStale(s) ? L("Unread for over 10 minutes: the session takes no step. It reads the message at its next one.",
+                            "Seit über 10 Minuten ungelesen: die Sitzung macht keinen Schritt. Sie liest die Nachricht beim nächsten.")
+                        : L("The session reads the message at its next step.", "Die Sitzung liest die Nachricht beim nächsten Schritt.")
+    }
+
     /// "Waits 3 min for your answer in its terminal" (IDEEN-20 1): a permission question is open. Only shown;
     /// the answer is given in the session's own terminal, never here.
     static func askingHint(_ s: ControlSession) -> String? {
@@ -1740,7 +1748,10 @@ struct SessionControlView: View {
                         .help(L("Several sessions change the same folder; they can get in each other's way",
                                 "Mehrere Sitzungen ändern denselben Ordner; sie können sich in die Quere kommen"))
                 }
-                if let p = SessionControlText.pendingText(s) { Text(p).font(.caption).foregroundStyle(.blue) }
+                if let p = SessionControlText.pendingText(s) {
+                    Text(p).font(.caption).foregroundStyle(SessionControlText.pendingStale(s) ? Color.orange : Color.blue)
+                        .help(SessionControlText.pendingHelp(s))
+                }
                 Spacer()
                 if let u = SessionControlText.usage(s) {
                     Text(u).font(.caption.monospacedDigit()).foregroundStyle(SessionControlText.heavy(s) ? Color.orange : Color.secondary)

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: a message unread for over 10 minutes turns orange.
 - Claude Code sessions window: is:heavy and is:unread in the search.
 - Main list: ⌥⌘L copies the error of the highlighted row's failed deploy.
 - Main list: ⌥⌘V copies the waiting commits of the highlighted row.

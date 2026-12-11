@@ -69,6 +69,7 @@ MainActor.assumeIsolated {
     suite_round30_commitskey()
     suite_round30_errorkey()
     suite_round31_tokens()
+    suite_round31_stale()
     suite_round27_wait()
     suite_round27_name()
     suite_round27_endedresume()
