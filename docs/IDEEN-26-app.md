@@ -1,0 +1,21 @@
+# Deploy Center – Ideen, Runde 26 (Mac-App)
+
+Ideen für die Mac-App (`app/*.swift`), zuerst für das Fenster der Claude-Code-Sitzungen (`app/SessionControl.swift`).
+Nichts davon startet einen Build, Deploy oder Rollback, und nichts bestätigt eine Berechtigungsabfrage von Claude.
+Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Geprüft wird nur von der macOS-CI (kein Swift auf Linux).
+
+## Claude-Code-Sitzungen
+
+1. Das letzte Ereignis in Worten: der Zustand einer Zeile erklärt im Tooltip, was zuletzt geschah („hat ihren Schritt beendet“, „verdichtet ihren Kontext“). Status: PR (`SessionControlText.eventText`; ein unbekanntes Ereignis steht mit seinem Namen da).
+2. Die Tastenkürzel des Sitzungsfensters (⌘F, ⌘R, ⌘J) stehen in der Liste der Tastenkürzel (⌘/). Status: offen.
+3. „Alle hängenden stoppen lassen …“: bittet jede hängende Sitzung, anzuhalten und zu berichten, nach einer Frage, die sie nennt. Nichts wird mit Gewalt beendet. Status: offen.
+4. Stumm geschaltete zählen: eine Zeile „2 stumm geschaltet“ mit „Alle wieder einschalten“. Status: offen.
+5. Vorlage zum laufenden Befehl: im Nachrichtenfenster „Frag nach dem Befehl“ setzt „Was macht `npm test` gerade, und wie lange dauert es noch?“ ins Feld (maskiert). Status: offen.
+6. Ungelesene Nachrichten zählen: oben „2 Nachrichten noch ungelesen“, wenn Sitzungen Nachrichten noch nicht abgeholt haben. Status: offen.
+7. „Allen wartenden schreiben“: das Fenster nennt die Empfänger unter dem Feld, bevor man sendet. Status: offen.
+8. Esc leert die Suche im Sitzungsfenster. Status: offen.
+
+## Hauptfenster
+
+9. ⌥⌘U zeigt die wartenden Commits der hervorgehobenen Zeile bei ihrem Git-Host. Status: offen.
+10. ⌥⌘I kopiert den Live-Commit (SHA) der hervorgehobenen Zeile (im Demo-Modus aus). Status: offen.
