@@ -326,6 +326,14 @@ enum SessionControlText {
         return String(e.prefix(12))
     }
 
+    /// The origins among the live sessions (IDEEN-25 4), sorted; the filter shows from two on.
+    static func origins(_ live: [ControlSession]) -> [String] { Array(Set(live.compactMap(origin))).sorted() }
+    /// Only the sessions of one origin; "" or an origin none of them has (any more) keeps the whole list.
+    static func byOrigin(_ list: [ControlSession], _ o: String) -> [ControlSession] {
+        let hit = list.filter { origin($0) == o }
+        return o.isEmpty || hit.isEmpty ? list : hit
+    }
+
     /// The person's own name for a session (IDEEN-22 3): only on this Mac, cut at 40 characters, never in demo mode.
     static func label(_ s: ControlSession, labels: [String: String], demo: Bool) -> String? {
         guard !demo, let l = labels[s.session]?.trimmingCharacters(in: .whitespacesAndNewlines), !l.isEmpty else { return nil }
@@ -863,6 +871,8 @@ struct SessionControlView: View {
     @AppStorage(SessionControlText.pauseKey) private var pausedUntil: Double = 0
     /// A notification when a session ends (IDEEN-23 3); off at first.
     @AppStorage(SessionControlText.endedNotifyKey) private var endedNotify = false
+    /// Only the sessions of one origin (IDEEN-25 4); "" for all. Not remembered: the origins change.
+    @State private var originFilter = ""
     /// Hide the quiet sessions (IDEEN-23 5); remembered.
     @AppStorage("sessionControlHideQuiet") private var hideQuiet = false
     /// The person's own templates, one per line (IDEEN-23 1); only on this Mac.
@@ -943,6 +953,15 @@ struct SessionControlView: View {
                            isOn: Binding(get: { onlyWaitingOn }, set: { onlyWaitingOn = $0; if $0 { onlyStuck = false } }))
                         .toggleStyle(.button).controlSize(.small)
                         .help(L("Show only the sessions that wait for a message", "Nur die Sitzungen zeigen, die auf eine Nachricht warten"))
+                    let origins = SessionControlText.origins(store.live)
+                    if origins.count >= 2 {
+                        Picker(L("Origin", "Herkunft"), selection: $originFilter) {
+                            Text(L("All origins", "Alle Herkünfte")).tag("")
+                            ForEach(origins, id: \.self) { Text($0).tag($0) }
+                        }
+                        .labelsHidden().fixedSize().controlSize(.small)
+                        .help(L("Only the sessions from one place: the terminal, an editor or the desktop app", "Nur die Sitzungen von einem Ort: Terminal, Editor oder Desktop-App"))
+                    }
                     Toggle(L("Hide quiet", "Ruhige ausblenden"), isOn: $hideQuiet)
                         .toggleStyle(.button).controlSize(.small)
                         .help(L("Hide sessions that did nothing for over 2 hours and wait for nothing; pinned ones stay",
@@ -974,7 +993,7 @@ struct SessionControlView: View {
                 ScrollView {
                     VStack(spacing: 8) {
                         let ordered = SessionControlText.pinnedFirst(SessionControlText.ordered(store.live, by: sortOrder), pinned: store.pinned)
-                        let found = SessionControlText.onlyWaiting(SessionControlText.shown(ordered, onlyStuck: onlyStuck), onlyWaitingOn)
+                        let found = SessionControlText.byOrigin(SessionControlText.onlyWaiting(SessionControlText.shown(ordered, onlyStuck: onlyStuck), onlyWaitingOn), originFilter)
                             .filter { SessionControlText.matches($0, search, label: SessionControlText.label($0, labels: store.labels, demo: Demo.on)) }
                         let quiet = SessionControlText.hidingQuiet(found, hideQuiet, pinned: store.pinned)
                         let shown = quiet.shown

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: filter by origin (CLI, VS Code, Desktop …) when sessions run from more than one.
 - Claude Code sessions window: a "new" badge for the first five minutes of a session.
 - Claude Code sessions window: the runtime line adds the pace, steps per hour.
 - Claude Code sessions window: the search also finds a session's own name.

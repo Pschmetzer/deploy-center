@@ -27,3 +27,14 @@ import AppKit
     expect("25-3 not any more", SessionControlText.isNew(s, now: Date(timeIntervalSince1970: 1000 + 300)), false)
     expect("25-3 no start", SessionControlText.isNew(controlSession20("b"), now: Date()), false)
 }
+
+@MainActor func suite_round25_origin() {
+    // 4: the origins present, and the list of one of them; an origin no longer there keeps all.
+    let cli = controlSession20("c", extra: #","entrypoint":"cli""#)
+    let code = controlSession20("v", extra: #","entrypoint":"claude-vscode""#)
+    let none = controlSession20("n")
+    expect("25-4 origins", SessionControlText.origins([cli, code, none, cli]), ["CLI", "VS Code"])
+    expect("25-4 only VS Code", SessionControlText.byOrigin([cli, code, none], "VS Code").map(\.session), ["v"])
+    expect("25-4 all", SessionControlText.byOrigin([cli, code], "").count, 2)
+    expect("25-4 gone origin keeps all", SessionControlText.byOrigin([cli, none], "VS Code").count, 2)
+}
