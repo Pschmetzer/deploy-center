@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ignored Build Step oder von Hand deployen: was wählen · Deploy Center</title>
+<meta name="description" content="Ein Ignored Build Step überspringt Builds per Regel, Deployen von Hand per Entscheidung. Was jedes im Unterhalt kostet, wo es bricht und wann du beides kombinierst.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/blog/ignored-build-step-oder-von-hand-deployen/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/blog/ignored-build-step-or-deploy-by-hand/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/blog/ignored-build-step-oder-von-hand-deployen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/blog/ignored-build-step-or-deploy-by-hand/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-11">
+<meta property="article:published_time" content="2026-12-11">
+<meta property="og:title" content="Ignored Build Step oder von Hand deployen: was wählen · Deploy Center">
+<meta property="og:description" content="Ein Ignored Build Step überspringt Builds per Regel, Deployen von Hand per Entscheidung. Was jedes im Unterhalt kostet, wo es bricht und wann du beides kombinierst.">
+<meta property="og:url" content="https://deploycenter.app/de/blog/ignored-build-step-oder-von-hand-deployen/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Ignored Build Step oder von Hand deployen: was wählen · Deploy Center">
+<meta name="twitter:description" content="Ein Ignored Build Step überspringt Builds per Regel, Deployen von Hand per Entscheidung. Was jedes im Unterhalt kostet, wo es bricht und wann du beides kombinierst.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="alternate" type="application/atom+xml" title="Deploy Center blog" href="/de/blog/feed.xml">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Ignored Build Step oder von Hand deployen: was wählen",
+  "description": "Ein Ignored Build Step überspringt Builds per Regel, Deployen von Hand per Entscheidung. Was jedes im Unterhalt kostet, wo es bricht und wann du beides kombinierst.",
+  "url": "https://deploycenter.app/de/blog/ignored-build-step-oder-von-hand-deployen/",
+  "mainEntityOfPage": "https://deploycenter.app/de/blog/ignored-build-step-oder-von-hand-deployen/",
+  "datePublished": "2026-12-11",
+  "dateModified": "2026-12-11",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Kann ich beides nutzen?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Ja. Auto-Deploy aus für Production und eine Regel für Previews ist eine übliche Mischung."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Kostet ein übersprungener Build etwas?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Der Anbieter bricht ihn ab. Wie ein abgebrochener Build abgerechnet wird, bestimmt der Anbieter, prüfe also deinen Tarif."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Was lässt sich leichter zurücknehmen?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Der Schalter. Auto-Deploy wieder einzuschalten ist eine Einstellung; eine Regel ist ein Skript, das du entfernen oder reparieren musst."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Blog",
+    "item": "https://deploycenter.app/de/blog/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Ignored Build Step oder von Hand deployen",
+    "item": "https://deploycenter.app/de/blog/ignored-build-step-oder-von-hand-deployen/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/blog/">Blog</a></p>
+<h1>Ignored Build Step oder von Hand deployen: was wählen</h1>
+<p class="answer">Ein Ignored Build Step entscheidet pro Push per Skript, ob gebaut wird. Von Hand deployen entscheidest du einmal selbst. Nimm die Regel, wenn die meisten Pushes für ein Projekt unwichtig sind; nimm den Schalter, wenn Production live gehen soll, wenn du es sagst.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-11">11. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="langnote"><a href="/blog/ignored-build-step-or-deploy-by-hand/" hreflang="en" lang="en">English version</a></p>
+
+<h2 id="rule">Was eine Regel von dir verlangt</h2>
+<p>Eine Regel läuft bei jedem Push, und ihr Exit-Code entscheidet: Exit 0 überspringt den Build, alles andere baut. Sie ist präzise, weil sie sehen kann, welche Ordner sich geändert haben. Sie ist auch Code, den du pflegst: Sie bricht, wenn ein Ordner umzieht, sie kann ein geteiltes Paket übersehen, und ein Skript mit Fehler ist ein Build, den du nicht starten wolltest. Ein übersprungener Build wird vom Anbieter abgebrochen; er ist kein Deploy.</p>
+<h2 id="switch">Was ein Schalter von dir verlangt</h2>
+<p>Bei abgeschaltetem Auto-Deploy baut nichts, bis du es startest, es gibt also keine Regel zu pflegen. Der Preis: Jemand muss deployen. Dafür sind <code>deploys changed</code> und <code>deploy-changed</code> da: Sie listen, was wartet, und starten es, wenn du mit <code>--yes</code> bestätigst.</p>
+<h2 id="pick">So wählst du</h2>
+<ul><li>Viele Projekte in einem Repository, ein Push berührt meist eins: eine <a href="/de/blog/monorepo-ein-push-viele-builds/">Regel pro Projekt</a>.</li><li>Ein Projekt, viele Pushes am Tag, Production, wenn du entscheidest: der Schalter.</li><li>Beides: der Schalter für Production, eine Regel für Previews von Bot-Branches.</li></ul>
+<p>Die Anleitung <a href="/guides/ignored-build-step-or-auto-deploy-off/" lang="en">Ignored Build Step or auto-deploy off</a> geht dieselbe Wahl mit den Schritten für jede durch.</p>
+<h2 id="test">Teste, was du wählst</h2>
+<p>Führe die Regel lokal aus und gib ihren Exit-Code aus, bevor du ihr vertraust. Für den Schalter: Mach einen unwichtigen Push und prüfe, dass kein Build startet. Beide Tests dauern eine Minute und fangen die üblichen Fehler.</p>
+
+<h2 id="faq">Fragen</h2>
+  <details><summary>Kann ich beides nutzen?</summary><p>Ja. Auto-Deploy aus für Production und eine Regel für Previews ist eine übliche Mischung.</p></details>
+  <details><summary>Kostet ein übersprungener Build etwas?</summary><p>Der Anbieter bricht ihn ab. Wie ein abgebrochener Build abgerechnet wird, bestimmt der Anbieter, prüfe also deinen Tarif.</p></details>
+  <details><summary>Was lässt sich leichter zurücknehmen?</summary><p>Der Schalter. Auto-Deploy wieder einzuschalten ist eine Einstellung; eine Regel ist ein Skript, das du entfernen oder reparieren musst.</p></details>
+
+<div class="ctabox">
+  <h2>Du nutzt Vercel oder Render?</h2>
+  <p>Deploy Center schaltet Auto-Deploy bei Vercel und Render mit einem Klick ab, Netlify und andere Hosts sind optional, und es deployt, was sich geändert hat, wenn du es entscheidest. Kostenlos und Open Source für macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für den Mac laden</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  </div>
+</div>
+
+<p class="reference"><b>Nachschlagen:</b> <a href="/docs/auto-deploy/" lang="en">Auto-deploy</a></p>
+
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/guides/vercel-ignored-build-step/" lang="en">Vercel Ignored Build Step</a></li>
+  <li><a href="/guides/ignored-build-step-or-auto-deploy-off/" lang="en">Ignored Build Step or auto-deploy off</a></li>
+  <li><a href="/de/vergleich/push-builds-stoppen-vergleich/">Push-Builds stoppen im Vergleich</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site" lang="en"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html" lang="de">Impressum</a></li>
+      <li><a href="/datenschutz.html" lang="de">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

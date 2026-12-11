@@ -4,8 +4,104 @@
   <link href="https://deploycenter.app/de/blog/feed.xml" rel="self"/>
   <link href="https://deploycenter.app/de/blog/"/>
   <id>https://deploycenter.app/de/blog/</id>
-  <updated>2026-11-20T00:00:00Z</updated>
+  <updated>2026-12-11T00:00:00Z</updated>
   <author><name>Deploy Center</name></author>
+  <entry>
+    <title>Wohin deine Vercel-Build-Minuten gehen</title>
+    <link href="https://deploycenter.app/de/blog/wohin-vercel-build-minuten-gehen/"/>
+    <id>https://deploycenter.app/de/blog/wohin-vercel-build-minuten-gehen/</id>
+    <published>2026-12-11T00:00:00Z</published>
+    <updated>2026-12-11T00:00:00Z</updated>
+    <summary>Build-Minuten verbraucht jeder Push in jedes verbundene Projekt, Production oder Preview. Drei Faktoren, drei Befehle zum Messen und die Reihenfolge zum Kürzen.</summary>
+  </entry>
+  <entry>
+    <title>Auto-Deploy bei Render und Netlify abschalten: was sich ändert</title>
+    <link href="https://deploycenter.app/de/blog/auto-deploy-bei-render-und-netlify-abschalten/"/>
+    <id>https://deploycenter.app/de/blog/auto-deploy-bei-render-und-netlify-abschalten/</id>
+    <published>2026-12-11T00:00:00Z</published>
+    <updated>2026-12-11T00:00:00Z</updated>
+    <summary>Schaltest du Auto-Deploy bei Render und Netlify ab, entscheidest du statt des Pushs. Was aufhört, was bleibt, wie du danach deployst und wie du siehst, was manuell ist.</summary>
+  </entry>
+  <entry>
+    <title>Was ein Preview-Build kostet und wie du deine siehst</title>
+    <link href="https://deploycenter.app/de/blog/was-ein-preview-build-kostet/"/>
+    <id>https://deploycenter.app/de/blog/was-ein-preview-build-kostet/</id>
+    <published>2026-12-11T00:00:00Z</published>
+    <updated>2026-12-11T00:00:00Z</updated>
+    <summary>Eine Preview ist ein voller Build pro Push auf einen Branch. Wie du siehst, welche Previews es gibt, warum die Kostenschätzung sie auslässt und wann sich eine lohnt.</summary>
+  </entry>
+  <entry>
+    <title>Ignored Build Step oder von Hand deployen: was wählen</title>
+    <link href="https://deploycenter.app/de/blog/ignored-build-step-oder-von-hand-deployen/"/>
+    <id>https://deploycenter.app/de/blog/ignored-build-step-oder-von-hand-deployen/</id>
+    <published>2026-12-11T00:00:00Z</published>
+    <updated>2026-12-11T00:00:00Z</updated>
+    <summary>Ein Ignored Build Step überspringt Builds per Regel, Deployen von Hand per Entscheidung. Was jedes im Unterhalt kostet, wo es bricht und wann du beides kombinierst.</summary>
+  </entry>
+  <entry>
+    <title>Ein Rollback ist ein Plan, kein Knopf</title>
+    <link href="https://deploycenter.app/de/blog/rollback-ist-ein-plan-kein-knopf/"/>
+    <id>https://deploycenter.app/de/blog/rollback-ist-ein-plan-kein-knopf/</id>
+    <published>2026-12-11T00:00:00Z</published>
+    <updated>2026-12-11T00:00:00Z</updated>
+    <summary>Der Rollback-Knopf ist schnell, beantwortet aber keine der schweren Fragen: zurück worauf, wer entscheidet, was ist mit der Datenbank. Ein kurzer Plan mit den Befehlen.</summary>
+  </entry>
+  <entry>
+    <title>Deploy-Fenster über den Freitag hinaus: Nächte, Feiertage, Einzeltermine</title>
+    <link href="https://deploycenter.app/de/blog/deploy-fenster-ueber-den-freitag-hinaus/"/>
+    <id>https://deploycenter.app/de/blog/deploy-fenster-ueber-den-freitag-hinaus/</id>
+    <published>2026-12-11T00:00:00Z</published>
+    <updated>2026-12-11T00:00:00Z</updated>
+    <summary>Ein Deploy-Fenster ist eine Liste geschlossener Zeiten: Tage, Daten und Uhrzeiten, auch über Mitternacht. Wie du es schreibst, aus Skripten abfragst und wann du stattdessen planst.</summary>
+  </entry>
+  <entry>
+    <title>Monorepo: ein Push, viele Builds</title>
+    <link href="https://deploycenter.app/de/blog/monorepo-ein-push-viele-builds/"/>
+    <id>https://deploycenter.app/de/blog/monorepo-ein-push-viele-builds/</id>
+    <published>2026-12-11T00:00:00Z</published>
+    <updated>2026-12-11T00:00:00Z</updated>
+    <summary>In einem Monorepo baut jedes verbundene Projekt bei jedem Push. Wie du den Verschnitt zählst, welche Regel jeder Anbieter bietet und warum ein geteiltes Paket die übliche Falle ist.</summary>
+  </entry>
+  <entry>
+    <title>Ein Deploy-Ablauf mit Claude Code und MCP</title>
+    <link href="https://deploycenter.app/de/blog/claude-code-und-mcp-deploy-ablauf/"/>
+    <id>https://deploycenter.app/de/blog/claude-code-und-mcp-deploy-ablauf/</id>
+    <published>2026-12-11T00:00:00Z</published>
+    <updated>2026-12-11T00:00:00Z</updated>
+    <summary>Claude Code schreibt und pusht, das Deployen bleibt deine Entscheidung. Lesende MCP-Werkzeuge, eine Rückfrage vor jedem Deploy, Deny-Regeln und ein CLAUDE.md-Block, wie das Repo sie dokumentiert.</summary>
+  </entry>
+  <entry>
+    <title>So rechnet der Build-Kostenrechner, Zeile für Zeile</title>
+    <link href="https://deploycenter.app/de/blog/so-rechnet-der-build-kostenrechner/"/>
+    <id>https://deploycenter.app/de/blog/so-rechnet-der-build-kostenrechner/</id>
+    <published>2026-12-11T00:00:00Z</published>
+    <updated>2026-12-11T00:00:00Z</updated>
+    <summary>Der Rechner besteht aus zwei Multiplikationen und einer Subtraktion. Was jeder Regler bedeutet, was das Ergebnis auslässt und wie du deine echten Kosten pro Build einträgst.</summary>
+  </entry>
+  <entry>
+    <title>Agenten pushen oft. Deploye einmal.</title>
+    <link href="https://deploycenter.app/de/blog/agenten-pushen-oft-deploye-einmal/"/>
+    <id>https://deploycenter.app/de/blog/agenten-pushen-oft-deploye-einmal/</id>
+    <published>2026-12-11T00:00:00Z</published>
+    <updated>2026-12-11T00:00:00Z</updated>
+    <summary>Coding-Agenten pushen nach fast jedem Schritt. Bei abgeschaltetem Auto-Deploy häufen sich die Pushes kostenlos, und ein Befehl macht daraus einen Deploy. Die Befehle und die Prüfungen drumherum.</summary>
+  </entry>
+  <entry>
+    <title>Deploye nur, was grün ist</title>
+    <link href="https://deploycenter.app/de/blog/deploye-nur-was-gruen-ist/"/>
+    <id>https://deploycenter.app/de/blog/deploye-nur-was-gruen-ist/</id>
+    <published>2026-12-11T00:00:00Z</published>
+    <updated>2026-12-11T00:00:00Z</updated>
+    <summary>Den Branch-Kopf zu deployen liefert aus, was gerade darauf liegt. Den Commit zu deployen, dessen Checks bestanden haben, liefert aus, was du getestet hast. Wie die CI-Prüfung Grün, Ausstehend, Rot und keine Checks behandelt.</summary>
+  </entry>
+  <entry>
+    <title>Das Deploy-Journal als Wochenrückblick</title>
+    <link href="https://deploycenter.app/de/blog/das-deploy-journal-als-wochenrueckblick/"/>
+    <id>https://deploycenter.app/de/blog/das-deploy-journal-als-wochenrueckblick/</id>
+    <published>2026-12-11T00:00:00Z</published>
+    <updated>2026-12-11T00:00:00Z</updated>
+    <summary>Deploy Center schreibt ein lokales Journal jedes Deploys, Fehlschlags, Rollbacks und erzwungenen Starts. Fünf lesende Befehle machen daraus einen Wochenrückblick in zehn Minuten.</summary>
+  </entry>
   <entry>
     <title>Zähle deine Builds, bevor du sie kürzt</title>
     <link href="https://deploycenter.app/de/blog/builds-zaehlen-bevor-du-kuerzt/"/>
