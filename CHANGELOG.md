@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Install: `deploys doctor` works on a machine without jq (it ended silently with exit 127) and names the install command for this system (brew, apt-get, dnf, pacman, apk, zypper) instead of always `brew install`. `deploys self-update --check` prints the command that updates the copy that runs: install.sh with the same `--prefix`, the Mac app for its own copy, Podman as well as Docker. The Homebrew formula installs the pre-push hook, so `deploys hooks install` works after `brew install`
 - Main window: ⇧⌥↓ / ⇧⌥↑ moves the keyboard highlight to the next / previous row that waits to go live, and ⌘L opens the build log of the highlighted row; both listed in ⌘/
 - Mac app: a Focus filter (System Settings → Focus → Deploy Center notifications) limits notifications to chosen projects, or to failures, while that Focus is on; a broken live site still gets through
 - Claude Code sessions window: "message waiting" says for how long, and "Withdraw …" takes back messages the session has not read yet (asks first; `deploys control unsend`)
