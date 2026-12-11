@@ -529,6 +529,14 @@ enum SessionControlText {
     }
 
     /// "3 working · 1 waiting · 1 stuck" for the title (IDEEN-19 1); a stuck session counts only as stuck.
+    /// "2 messages not read yet" at the top (IDEEN-26 6): live sessions that have not picked up a message; nil for none.
+    static func unreadNote(_ live: [ControlSession]) -> String? {
+        let n = live.filter { $0.live && $0.pending }.count
+        guard n > 0 else { return nil }
+        return n == 1 ? L("1 session has not read its message yet", "1 Sitzung hat ihre Nachricht noch nicht gelesen")
+                      : L("\(n) sessions have not read their message yet", "\(n) Sitzungen haben ihre Nachricht noch nicht gelesen")
+    }
+
     static func counts(_ live: [ControlSession]) -> String {
         let stuck = live.filter(\.stuck).count
         let working = live.filter { !$0.stuck && $0.state == "working" }.count
@@ -1007,6 +1015,10 @@ struct SessionControlView: View {
             HStack {
                 Text(L("Claude Code sessions", "Claude-Code-Sitzungen")).font(.title2.bold())
                 if !store.live.isEmpty { Text(SessionControlText.counts(store.live)).foregroundStyle(.secondary) }
+                if let u = SessionControlText.unreadNote(store.live) {
+                    Label(u, systemImage: "envelope.badge").font(.caption).foregroundStyle(.blue)
+                        .help(L("A session reads a message at its next step", "Eine Sitzung liest eine Nachricht bei ihrem nächsten Schritt"))
+                }
                 Spacer()
                 if let at = store.loadedAt {
                     TimelineView(.periodic(from: .now, by: 5)) { ctx in
