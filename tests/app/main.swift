@@ -42,6 +42,7 @@ MainActor.assumeIsolated {
     suite_round28_sentline()
     suite_round28_pid()
     suite_round28_terminal()
+    suite_round28_bar()
     suite_round27_wait()
     suite_round27_name()
     suite_round27_endedresume()

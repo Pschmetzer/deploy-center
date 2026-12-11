@@ -37,3 +37,12 @@ import AppKit
     expect("28-4 app", SessionControlText.terminalApp, "com.apple.Terminal")
     expect("28-4 existing folder", SessionControlText.folderURL(controlSession20("a"), exists: { _ in true })?.path ?? "nil", "/w/shop")
 }
+
+@MainActor func suite_round28_bar() {
+    // 5: the way to the limit, 0 to 1; none without a call or a limit.
+    let half = controlSession20("a", bash: "npm test", extra: #","stuckAfterMin":8"#)  // bashS 240 of 480
+    expect("28-5 half", SessionControlText.limitFraction(half) ?? -1, 0.5)
+    let over = controlSession20("b", bash: "npm test", extra: #","stuckAfterMin":2"#)
+    expect("28-5 capped", SessionControlText.limitFraction(over) ?? -1, 1.0)
+    expect("28-5 no limit", SessionControlText.limitFraction(controlSession20("c", bash: "npm test")) == nil, true)
+}
