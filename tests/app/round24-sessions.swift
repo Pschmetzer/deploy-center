@@ -62,3 +62,12 @@ import AppKit
     expect("24-6 text", SessionControlText.pauseText(until: 103_600, now: now) ?? "nil", L("Notifications paused until \(t)", "Mitteilungen pausiert bis \(t)"))
     expect("24-6 no text when not paused", SessionControlText.pauseText(until: 0, now: now) ?? "nil", "nil")
 }
+
+@MainActor func suite_round24_long() {
+    // 7: a hint from eight hours on; nothing before, nothing without a start.
+    let s = controlSession20("a", extra: #","startedAt":1000"#)
+    expect("24-7 before", SessionControlText.longHint(s, now: Date(timeIntervalSince1970: 1000 + 7 * 3600)) ?? "nil", "nil")
+    expect("24-7 after nine hours", SessionControlText.longHint(s, now: Date(timeIntervalSince1970: 1000 + 9 * 3600)) ?? "nil",
+           L("Running for 9 h – maybe time to start afresh", "Läuft seit 9 h – vielleicht neu beginnen"))
+    expect("24-7 no start", SessionControlText.longHint(controlSession20("b"), now: Date()) ?? "nil", "nil")
+}

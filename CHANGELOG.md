@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: a quiet hint when a session has run for eight hours or more.
 - Claude Code sessions window: pause the sessions' notifications for an hour; the window shows until when.
 - Claude Code sessions window: the "Handed over" sheet can copy its lines.
 - Menu bar: under the Claude Code summary, up to three sessions that hang or wait, by folder.
