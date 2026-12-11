@@ -5,6 +5,7 @@
 #   deploys disk free [--yes] [--json]         what can go; without --yes nothing is deleted
 #   deploys disk clear <category> [--yes]      one category left to you: docker, caches, pip, bun, trash
 #   deploys disk map [--refresh] [--json]      where all the space goes: every folder of 0.5 GB and more, with its kind
+#   deploys disk auto-all [on|off]             the perf agent also clears old Claude things, daily (with backups)
 #   deploys disk transcript-days [<n>]         after how many days Claude Code transcripts go (default 14)
 #   deploys disk schedule on|off|status [--min-free 100] [--yes]   the perf agent runs `disk free --yes` when less is free
 #
@@ -372,6 +373,7 @@ disk_run_step() {  # disk_run_step <id>
       local l wt repo rc=0; l="$(disk_old_worktrees | grep '^go-' || true)"
       if [ -n "$l" ]; then while IFS=$'\t' read -r _ _ wt repo; do disk_retire_worktree "$wt" "$repo" || { echo "kept $wt: backup or removal failed"; rc=1; }; done <<<"$l"; fi
       return "$rc" ;;
+    worktrees-idle) disk_clear_run worktrees-idle ;;
     deps|transcripts)
       local list e rc=0
       if [ "$1" = deps ]; then list="$(disk_deps_old)"; else list="$(disk_transcripts_old)"; fi
@@ -388,8 +390,15 @@ disk_free_main() {
   local yes=0 auto=0 a rep steps
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --auto) auto=1 ;; --json) ;; *) die "Usage: deploys disk free [--yes] [--json]" ;; esac; done
   rep="$(disk_report 0)"; steps="$(disk_steps "$rep")"
-  # The automatic run (perf agent) leaves transcripts and project dependencies alone: only a click deletes those.
-  [ "$auto" != 1 ] || steps="$(printf '%s\n' "$steps" | grep -vE '^(deps|transcripts|worktrees-old)'$'\t' || true)"
+  # The automatic run (perf agent) leaves transcripts, project dependencies and old worktrees alone unless "autoAll"
+  # is on (`deploys disk auto-all on`); then it also retires unused worktrees next to the projects. All with backups.
+  if [ "$auto" = 1 ]; then
+    if [ "$(disk_cfg .autoAll)" = true ]; then
+      steps="$steps"$'\n'"$(printf 'worktrees-idle\t0\t%s' "unused worktrees next to the projects (automatic)")"
+    else
+      steps="$(printf '%s\n' "$steps" | grep -vE '^(deps|transcripts|worktrees-old)'$'\t' || true)"
+    fi
+  fi
   local keep; keep="$(jq -c '[.categories[] | select(.action != "auto") | {id, label, kb, action, hint}]' <<<"$rep")"
   if [ "$yes" != 1 ]; then
     if [ "${json:-0}" = 1 ]; then
@@ -493,8 +502,11 @@ disk_auto_due() {
   [ "$(disk_cfg .auto)" = true ] || return 1
   min="$(disk_cfg .minFreeGB)"; [ -n "$min" ] || min=100
   every="$(disk_cfg .everyHours)"; [ -n "$every" ] || every=6
+  local since; since=$(( $(disk_now) - $(cat "$DISK_DIR/last-free" 2>/dev/null || echo 0) ))
+  # "autoAll": also once a day when there is room, so old Claude things never pile up.
+  if [ "$(disk_cfg .autoAll)" = true ] && [ "$since" -ge 86400 ]; then return 0; fi
   [ "$(disk_free_kb)" -lt $(( min * 1048576 )) ] || return 1
-  [ $(( $(disk_now) - $(cat "$DISK_DIR/last-free" 2>/dev/null || echo 0) )) -ge $(( every * 3600 )) ]
+  [ "$since" -ge $(( every * 3600 )) ]
 }
 
 # Starts deploys in its own session, so launchd does not stop it when the perf agent's tick (its job) ends: launchd
@@ -534,7 +546,7 @@ disk_clear_what() {
     pip) echo "pip cache purge" ;; bun) echo "bun pm cache rm" ;;
     trash) echo "everything in the Trash, for good" ;;
     worktrees-idle) echo "worktree folders next to your projects unused for the set days and not held by an open session; changes and .env are backed up first, branches stay" ;;
-    git-repack) echo "packs the same git objects only once (git repack -a -d) in repositories whose packs repeat them; history and branches stay" ;;
+    git-repack) echo "packs the same git objects only once (git repack -a -d) in repositories whose packs repeat them; history and branches stay. Packs that APFS shares as copies count fully here, so the real gain can be smaller" ;;
     worktrees-merged) echo "worktree folders next to your projects whose PR is merged on GitHub, without changes and not in use; branches stay" ;;
   esac
 }
@@ -720,6 +732,15 @@ disk_main() {
       else disk_old_worktrees "$sc" | awk -F'\t' '{printf "%-9s %-14s %s\n", $1, $2, $3}'; fi; return ;;
     map) shift; local rf=0 x; for x in "$@"; do case "$x" in --refresh) rf=1 ;; --json) ;; *) die "Usage: deploys disk map [--refresh] [--json]" ;; esac; done
          if [ "${json:-0}" = 1 ]; then disk_map "$rf"; else disk_map "$rf" | disk_map_print; fi; return ;;
+    auto-all)
+      case "${2:-}" in
+        "") [ "$(disk_cfg .autoAll)" = true ] && echo on || echo off; return 0 ;;
+        on|off) mkdir -p "$CONFIG_DIR"; [ -f "$CONFIG_DIR/disk.json" ] || echo '{}' > "$CONFIG_DIR/disk.json"
+          jq --argjson v "$([ "$2" = on ] && echo true || echo false)" '.autoAll = $v | if $v then .auto = true else . end' "$CONFIG_DIR/disk.json" > "$CONFIG_DIR/disk.json.new" && mv -f "$CONFIG_DIR/disk.json.new" "$CONFIG_DIR/disk.json"
+          [ "$2" = on ] && echo "On: once a day, and when space runs low, the perf agent also deletes old Claude transcripts, unused worktrees (changes and .env backed up) and node_modules of idle projects." || echo "Off: those go only by click."
+          return 0 ;;
+        *) die "Usage: deploys disk auto-all [on|off]" ;;
+      esac ;;
     transcript-days)
       if [ -z "${2:-}" ]; then disk_transcript_days; return 0; fi
       [[ "$2" =~ ^[0-9]+$ ]] && [ "$2" -ge 1 ] && [ "$2" -le 365 ] || die "Usage: deploys disk transcript-days <1-365>"
