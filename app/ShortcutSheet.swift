@@ -32,6 +32,9 @@ enum ShortcutCatalog {
                 .init(keys: "⌥⌘F", title: L("Show failed only", "Nur Fehlgeschlagene zeigen")),
                 .init(keys: "⌥⌘1 – ⌥⌘4", title: L("Quick filters and platform", "Schnellfilter und Plattform")),
                 .init(keys: "⇧⌘U", title: L("Read the summary aloud", "Zusammenfassung vorlesen")),
+                .init(keys: "↑ / ↓", title: L("Move between the rows of the list", "Zwischen den Zeilen der Liste wechseln")),
+                .init(keys: L("Space", "Leertaste"), title: L("Tick or untick the highlighted row", "Hervorgehobene Zeile an- oder abhaken")),
+                .init(keys: "↩", title: L("Details of the highlighted row", "Details der hervorgehobenen Zeile")),
                 .init(keys: "⌘/", title: L("This list", "Diese Liste")),
             ]),
             ShortcutGroup(name: L("Build log and details", "Build-Log und Details"), entries: [
