@@ -172,6 +172,16 @@ expect "base fix: #12 not blamed" "$(grep -c "^$(oid feat/twelve) failure" "$tmp
 out="$(cli prs run --yes)"
 expect "base fix: once per base commit" "$(grep -c 'pr create' "$tmp/gh.log")" 1
 
+# Drafts, with readyDrafts on: marked ready.
+br feat/draft draft.txt
+node 13 feat/draft | jq -c '.isDraft = true' | jq -sc '{data: {viewer: {login: "octo"}, search: {issueCount: 1, nodes: .}}}' > "$tmp/answer.json"
+cli prs run --yes >/dev/null
+expect "draft: left alone by default" "$(grep -c 'pr ready 13' "$tmp/gh.log")" 0
+cli prs set readyDrafts on >/dev/null
+cli prs run --yes >/dev/null
+expect "draft: marked ready with readyDrafts on" "$(grep -c 'pr ready 13 --repo acme/app' "$tmp/gh.log")" 1
+answer 13:feat/draft
+
 cli prs check acme/app off >/dev/null
 expect "check off" "$(cli prs --json | jq -r '.prs[0].state')" red
 

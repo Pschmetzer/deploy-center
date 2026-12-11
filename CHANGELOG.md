@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `deploys prs`: more than 100 open pull requests are all seen (pages of 100). A base that fails its local check and that no waiting pull request fixes gets a fix pull request from Claude, checked and merged first; each waiting one is tried alone once per base commit, three per pass.
+- `deploys prs`: more than 100 open pull requests are all seen (pages of 100). `deploys prs set readyDrafts on` marks drafts ready so they are checked and merged too. A base that fails its local check and that no waiting pull request fixes gets a fix pull request from Claude, checked and merged first; each waiting one is tried alone once per base commit, three per pass.
 - Vercel and Render showed as off and the window stayed empty when no providers file existed (macOS bash). Fixed.
 - `deploys disk clear hf-old`: deletes revisions in the Hugging Face hub cache that no ref points to, with the blobs only they use; the current revision of each model stays. The plan (`--json`) lists the models and GB. In Free Disk Space: "Old model revisions (Hugging Face)", with confirmation
 - Claude Code sessions window: is:named in the search finds sessions with an own name.

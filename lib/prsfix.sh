@@ -176,8 +176,18 @@ prs_run() {  # prs_run <dry: 1 or "">
   perRun="$(jq -r .perRun <<<"$conf")"; perDay="$(jq -r .perDay <<<"$conf")"; perMerge="$(jq -r .mergesPerRun <<<"$conf")"
   echo "deploys prs$([ -n "$dry" ] && echo " (dry run$([ -n "$first" ] && echo ", the first pass after turning it on"))"): $(jq -r '"\(.summary.open) open, \(.summary.conflicts) with conflicts, \(.summary.behind) behind, \(.summary.ready) ready"' <<<"$report")"
 
+  # Drafts, when readyDrafts is on: marked ready (not one a session on this Mac works on); the next pass takes them.
+  if [ -z "$dry" ] && jq -e '.readyDrafts' <<<"$conf" >/dev/null; then
+    while IFS= read -r row <&3; do
+      printf '%s\n' "$busy" | grep -qxF "$(jq -r '"\(.repo)\t\(.head)"' <<<"$row")" && continue
+      gh pr ready "$(jq -r .pr <<<"$row")" --repo "$(jq -r .repo <<<"$row")" </dev/null >/dev/null 2>&1 \
+        && prs_event ready "$row" done "marked ready for review"
+    done 3< <(jq -c '.prs[] | select(.state == "draft")' <<<"$report")
+  fi
+
   # Conflicts and branches behind their base: brought up to date, within the caps.
   while IFS= read -r row <&3; do
+    touch "$lock" 2>/dev/null || true   # a long pass keeps its lock
     key="$(jq -r .key <<<"$row")"; repo="$(jq -r .repo <<<"$row")"; pr="$(jq -r .pr <<<"$row")"
     local kind=resolve; [ "$(jq -r .state <<<"$row")" = behind ] && kind=update
     if [ -z "$dry" ] && ! jq -e '.autoResolve' <<<"$conf" >/dev/null; then prs_skip "$row" "autoResolve is off"; continue; fi
