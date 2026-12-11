@@ -13,7 +13,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 5. Fortschritt bis „hängt“: ein schmaler Balken unter dem laufenden Befehl, wie weit er bis zur Grenze ist. Status: PR (`SessionControlText.limitFraction`; orange ab drei Vierteln wie die Zeile darüber).
 6. Suchwörter `is:stuck`, `is:waiting`, `is:working` in der Suche des Sitzungsfensters. Status: PR (`SessionControlText.isToken`; mit anderen Wörtern kombinierbar).
 7. „Gerade beendet“ nennt, wie lange die Sitzung lief. Status: PR (`SessionControlText.ranFor`; vom Start bis zum letzten Ereignis).
-8. „Hängende kopieren“: die Zeilen aller hängenden Sitzungen als Text (maskiert) für einen Chat. Status: offen.
+8. „Hängende kopieren“: die Zeilen aller hängenden Sitzungen als Text (maskiert) für einen Chat. Status: PR (`SessionControlText.stuckText`; dieselbe Zeile wie „Zeile kopieren“).
 
 ## Hauptfenster
 

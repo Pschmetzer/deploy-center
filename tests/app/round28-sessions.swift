@@ -64,3 +64,12 @@ import AppKit
     expect("28-7 ran", SessionControlText.ranFor(e) ?? "nil", L(" · ran 2 h", " · lief 2 h"))
     expect("28-7 no start", SessionControlText.ranFor(controlSession20("a", state: "ended")) ?? "nil", "nil")
 }
+
+@MainActor func suite_round28_copystuck() {
+    // 8: the stuck rows, one per line.
+    let a = controlSession("a", state: "working", stuck: true), b = controlSession("b", state: "working", stuck: true)
+    let c = controlSession("c", state: "working")
+    expect("28-8 two lines", SessionControlText.stuckText([a, c, b]).components(separatedBy: "\n").count, 2)
+    expect("28-8 same as the row", SessionControlText.stuckText([a]), SessionControlText.rowText(a))
+    expect("28-8 none", SessionControlText.stuckText([c]), "")
+}
