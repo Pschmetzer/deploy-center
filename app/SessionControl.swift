@@ -543,7 +543,11 @@ enum SessionControlText {
         case "is:working": return { !$0.stuck && $0.state == "working" }
         case "is:asking": return { $0.live && $0.asking?.kind == "permission" }
         case "is:quiet": return { isQuiet($0) }
-        default: return nil
+        default:
+            // `tool:bash` (IDEEN-29 2): the last step was this tool; case is ignored, an empty name matches nothing.
+            guard w.hasPrefix("tool:") else { return nil }
+            let name = String(w.dropFirst(5))
+            return { !name.isEmpty && ($0.lastTool ?? "").lowercased() == name }
         }
     }
     /// The one-click question (IDEEN-22 6): the first template. Not while a message still waits unread, so a
@@ -1266,8 +1270,8 @@ struct SessionControlView: View {
                     .background(Button("") { searchFocused = true }.keyboardShortcut("f").hidden())
                     // Esc empties the search (IDEEN-26 8), as in the main window's list.
                     .onExitCommand { if EscapeClear.applies(search: search, onlyChanged: false) { search = "" } }
-                    .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking and is:quiet test the state",
-                            "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking und is:quiet prüfen den Zustand"))
+                    .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking and is:quiet test the state; tool:bash the last step",
+                            "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking und is:quiet prüfen den Zustand; tool:bash den letzten Schritt"))
             }
             if let e = store.failed {
                 HStack(alignment: .top) {

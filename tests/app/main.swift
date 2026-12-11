@@ -49,6 +49,7 @@ MainActor.assumeIsolated {
     suite_round28_pageskey()
     suite_round28_budgetkey()
     suite_round29_tokens()
+    suite_round29_tool()
     suite_round27_wait()
     suite_round27_name()
     suite_round27_endedresume()
