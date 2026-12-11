@@ -114,6 +114,7 @@ MainActor.assumeIsolated {
     suite_log_intent()
     suite_whats_new()
     suite_period_report()
+    suite_panel_help()
     insightsAppTests(expect); insightsAppTests2(expect)
 }
 

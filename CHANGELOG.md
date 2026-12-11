@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app: a "?" in the toolbar of the main window, the report, the sessions windows, Free Disk Space and Repo Upkeep says in two lines what the panel is for and links to its docs page (German where there is one).
 - Mac app: View → Report … (⌥⌘R) shows the week or the month: deploys, failures, build minutes, money saved by auto-deploy off, the slowest builds and the projects, against the period before; exports as CSV or PDF.
 - Mac app: after an update, a "What's new" sheet shows the changelog of the versions it brought (from the copy inside the app, nothing is fetched); Help → What's new opens it any time.
 - Claude Code sessions window: filter by origin (CLI, VS Code, Desktop …) when sessions run from more than one.
