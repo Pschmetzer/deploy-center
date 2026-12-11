@@ -86,6 +86,19 @@ expect "watch: a pipe gets no escape codes" "$(printf '%s' "$w" | grep -c $'\033
 expect "watch: --every 0 is refused" "$("$D" control watch --every 0 >/dev/null 2>&1; echo $?)" "2"
 expect "watch: --every 00 is refused too" "$("$D" control watch --every 00 --count 1 >/dev/null 2>&1; echo $?)" "2"
 
+# alert: one notification per hang, with the folder; the same hang only once
+export DEPLOYS_NOTIFY=0 DEPLOYS_NOTIFY_CMD="cat >> '$tmp/notified'"
+a="$("$D" control alert --stuck-min 0 --json)"
+expect "alert: the stuck session is told, with its folder" "$(jq -r '.notified[0]' <<<"$a" | cut -c1-30)" "shop: a Bash call runs for 0 m"
+expect "alert: through the notify command" "$(grep -c '^Claude Code session stuck in shop: ' "$tmp/notified")" "1"
+expect "alert: the same hang only once" "$("$D" control alert --stuck-min 0 --json | jq -c .notified)" "[]"
+expect "alert: nothing new in text" "$("$D" control alert --stuck-min 0)" "No new stuck session."
+expect "alert: not stuck, no notification" "$("$D" control alert --json | jq -c .notified)" "[]"
+expect "alert: a hang that ended is forgotten" "$(jq -c . "$DEPLOYS_CONFIG/control/alerted.json")" "{}"
+expect "watch --notify: tells it again after it was over" "$("$D" control watch --notify --count 1 --stuck-min 0 | grep -c 'Notified about 1 stuck session')" "1"
+expect "alert: the file is only for the user" "$(stat -c %a "$DEPLOYS_CONFIG/control/alerted.json" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/control/alerted.json")" "600"
+unset DEPLOYS_NOTIFY_CMD
+
 expect "resolve by folder" "$("$D" control send shop 'kurz Status bitte' --json | jq -r .session)" "$sid"
 box="$DEPLOYS_CONFIG/control/inbox/$sid.jsonl"
 expect "inbox only for the user" "$(stat -c %a "$box" 2>/dev/null || stat -f %Lp "$box")" "600"

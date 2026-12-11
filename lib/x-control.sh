@@ -15,8 +15,11 @@
 #                                                   (default 60: a hung test, a watcher, a prompt nobody answers) and tell
 #                                                   the session why; without --yes it only shows what would end
 #   deploys control clean [--days N]                remove heartbeats of sessions that ended over N days ago (default 1)
-#   deploys control watch [--every S] [--count N] [--stuck-min N]
-#                                                   the list again every S seconds (default 5) until Ctrl-C, or N times
+#   deploys control watch [--every S] [--count N] [--stuck-min N] [--notify]
+#                                                   the list again every S seconds (default 5) until Ctrl-C, or N times;
+#                                                   --notify runs `alert` each round
+#   deploys control alert [--stuck-min N]           one desktop notification per stuck session, with its folder (the
+#                                                   usual way: macOS, DEPLOYS_NOTIFY_CMD); the same hang only once
 #   deploys control limit [<word> <min>|<word> --unset]
 #                                                   how long a Bash call whose command contains <word> may run before it
 #                                                   counts as stuck (built in: xcodebuild 45, docker build 30, ...);
@@ -26,7 +29,7 @@
 # it. Nothing here approves anything for a session, changes its permissions or runs text from a message: a message is
 # plain text the session reads; ending a call is a signal to its processes, only with --yes.
 # Sourced by deploys; uses die, die_usage, json, CONFIG_DIR.
-# x-command: control | watch the Claude Code sessions on this Mac, send them a message, end a hung test | deploys control list|send|abort|clean|limit [--json]
+# x-command: control | watch the Claude Code sessions on this Mac, send them a message, end a hung test | deploys control list|watch|alert|send|abort|clean|limit [--json]
 
 CONTROL_DIR="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/control"
 
@@ -147,6 +150,26 @@ control_send() {
   chmod 600 "$box" 2>/dev/null || true
 }
 
+# control_alert [<stuck minutes>]: notify each stuck live session once per hang (the session and the start of the hung
+# call, or of its silence, is the key in <config>/control/alerted.json). Prints the folders it notified about.
+control_alert() {
+  local rows seen new msgs line f="$CONTROL_DIR/alerted.json"
+  rows="$(control_rows "${1:-}")"
+  seen='{}'; [ -s "$f" ] && jq -e 'type == "object"' "$f" >/dev/null 2>&1 && seen="$(cat "$f")"
+  # the hangs now: {session: key}; one that is not stuck any more drops out, so a new hang is told again
+  new="$(jq -c '[.[] | select(.stuck and .state == "working") | {key: .session, value: "\(.session):\(.bash.since // ("idle" + ((.lastAt // 0) | tostring)))"}] | from_entries' <<<"$rows")"
+  msgs="$(jq -r --argjson seen "$seen" '.[] | select(.stuck and .state == "working")
+    | select($seen[.session] != "\(.session):\(.bash.since // ("idle" + ((.lastAt // 0) | tostring)))")
+    | "\(.cwd | split("/") | map(select(. != "")) | last // "?"): \(.reason)"' <<<"$rows")"
+  ( umask 077; mkdir -p "$CONTROL_DIR" && printf '%s\n' "$new" > "$f.$$" && mv -f "$f.$$" "$f" ) 2>/dev/null || true
+  [ -n "$msgs" ] || return 0
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    af_notify "Claude Code session stuck in $line" >/dev/null
+    printf '%s\n' "$line"
+  done <<<"$msgs"
+}
+
 # control_end_tree <pid>: TERM to the call and everything under it, KILL after 3 s for what is left.
 control_end_tree() {
   local root="$1" pids rows
@@ -240,8 +263,9 @@ x_control_main() {
         case "$1" in
           --every) every="${2:-}"; shift ;;
           --count) count="${2:-}"; shift ;;
-          --stuck-min) pass+=(--stuck-min "${2:-}"); shift ;;
-          *) die_usage "Usage: deploys control watch [--every S] [--count N] [--stuck-min N]" ;;
+          --stuck-min) pass+=(--stuck-min "${2:-}"); min="${2:-}"; shift ;;
+          --notify) yes=1 ;;
+          *) die_usage "Usage: deploys control watch [--every S] [--count N] [--stuck-min N] [--notify]" ;;
         esac; shift
       done
       case "$every" in ''|*[!0-9]*) every=0 ;; esac
@@ -254,10 +278,19 @@ x_control_main() {
           echo "$(date '+%H:%M:%S')  every ${every}s, Ctrl-C ends"
         fi
         x_control_main list ${pass[@]+"${pass[@]}"}
+        if [ "$yes" = 1 ]; then n="$(control_alert "$min" | grep -c .)"; [ "$n" = 0 ] || [ "${json:-0}" = 1 ] || echo "Notified about $n stuck session(s)."; fi
         [ "$count" -gt 0 ] && [ "$round" -ge "$count" ] && break
         [ "${json:-0}" = 1 ] || echo
         sleep "$every"
       done
+      ;;
+    alert)
+      while [ "$#" -gt 0 ]; do case "$1" in --stuck-min) min="${2:-}"; shift ;; *) die_usage "Usage: deploys control alert [--stuck-min N]" ;; esac; shift; done
+      case "$min" in ''|*[!0-9]*) min="" ;; esac
+      text="$(control_alert "$min")"
+      if [ "${json:-0}" = 1 ]; then printf '%s\n' "$text" | jq -Rsc 'split("\n") | map(select(length > 0)) | {notified: .}'
+      elif [ -n "$text" ]; then printf 'Notified: %s\n' "$text"
+      else echo "No new stuck session."; fi
       ;;
     limit|limits)
       if [ "$#" -eq 0 ]; then
