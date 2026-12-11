@@ -328,6 +328,27 @@ disk_done_worktrees() {  # disk_done_worktrees [named]: named = merged worktrees
   return 0
 }
 
+# Repositories under the clean roots whose packs hold far more than their objects (the same objects packed again
+# and again): at least 20 packs and more than twice the objects' size plus 1 GB. Prints "<repo>\t<pack kb>\t<object kb>".
+# cat-file only reads objects that are here: a partial clone fetches nothing.
+disk_git_bloated() {
+  declare -F clean_cfg >/dev/null || return 0
+  local r repo packs pk ok
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
+    for repo in "$r"/*/ "$r"/*/*/; do
+      repo="${repo%/}"; [ -d "$repo/.git/objects/pack" ] || continue
+      packs="$(find "$repo/.git/objects/pack" -maxdepth 1 -name '*.pack' 2>/dev/null | wc -l | tr -d ' ')"
+      [ "$packs" -ge 20 ] || continue
+      pk="$(git -C "$repo" count-objects -v 2>/dev/null | awk '/^size-pack:/{print $2}')"
+      [ -n "$pk" ] || continue
+      ok="$(nice -n 19 git -C "$repo" cat-file --batch-all-objects --batch-check='%(objectsize:disk)' --unordered 2>/dev/null | awk '{s+=$1} END{print int(s/1024)}')"
+      [ "$pk" -gt $(( 2 * ${ok:-0} + ${DEPLOYS_GIT_BLOAT_MIN_KB:-1048576} )) ] && printf '%s\t%s\t%s\n' "$repo" "$pk" "$ok"
+    done
+  done < <(clean_cfg '.roots[]?')
+  return 0
+}
+
 disk_sum_kb() { tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
 
 # The steps of `disk free`: "<id>\t<estimate kb>\t<what>" for each tool that is there.
@@ -559,13 +580,14 @@ disk_tick() {
 #   docker   every unused image and the whole build cache (containers and volumes stay)
 #   caches   ~/Library/Caches, except folders of apps that run and Apple's own
 #   pip|bun  their download caches          trash   the Trash (for good)
-DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged"
+DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged git-repack"
 disk_clear_what() {
   case "$1" in
     docker) echo "every unused Docker image and the whole build cache; containers and volumes stay" ;;
     caches) echo "app caches in ~/Library/Caches, except those of running apps and Apple's; apps rebuild them" ;;
     pip) echo "pip cache purge" ;; bun) echo "bun pm cache rm" ;;
     trash) echo "everything in the Trash, for good" ;;
+    git-repack) echo "packs the same git objects only once (git repack -a -d) in repositories whose packs repeat them; history and branches stay" ;;
     worktrees-merged) echo "worktree folders next to your projects whose PR is merged on GitHub, without changes and not in use; branches stay" ;;
   esac
 }
@@ -597,6 +619,13 @@ disk_clear_run() {
         git -C "$repo" worktree prune 2>/dev/null || true
       done <<<"$l"; fi
       return "$rc" ;;
+    git-repack)
+      local l repo rc=0; l="$(disk_git_bloated)"
+      if [ -n "$l" ]; then while IFS=$'\t' read -r repo _ _; do
+        nice -n 19 git -C "$repo" repack -a -d -q || rc=1
+        git -C "$repo" prune-packed 2>/dev/null || true
+      done <<<"$l"; fi
+      return "$rc" ;;
     pip) if command -v pip3 >/dev/null 2>&1; then pip3 cache purge; else pip cache purge; fi ;;
     bun) bun pm cache rm ;;
     trash) find "$HOME/.Trash" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null \
@@ -609,7 +638,11 @@ disk_clear_main() {
   case " $DISK_CLEAR_IDS " in *" $id "*) [ -n "$id" ] ;; *) false ;; esac || die "Usage: deploys disk clear <$(echo "$DISK_CLEAR_IDS" | tr ' ' '|')> [--yes] [--json]"
   rep="$(disk_report 0)"
   local n=""
-  if [ "$id" = worktrees-merged ]; then
+  if [ "$id" = git-repack ]; then
+    local l; l="$(disk_git_bloated)"
+    n="$(printf '%s' "$l" | grep -c . || true)"
+    kb="$([ -z "$l" ] && echo 0 || printf '%s\n' "$l" | awk -F'\t' '{s+=$2-$3} END{print s+0}')"
+  elif [ "$id" = worktrees-merged ]; then
     local l; l="$(disk_done_worktrees named)"
     n="$(printf '%s' "$l" | grep -c . || true)"
     kb="$([ -z "$l" ] && echo 0 || printf '%s\n' "$l" | cut -f1 | disk_sum_kb)"
@@ -647,12 +680,13 @@ disk_map_kind() {  # disk_map_kind <path>: a short kind for a folder, from gener
     */Application\ Support/Claude/scratch-workspaces*) echo claude-sessions ;;
     */Application\ Support/Claude) echo claude-app ;;
     */Containers/com.docker.docker*) echo docker ;;
-    */Library/Caches|*/Library/Caches/*|*/.cache|*/.npm|*/Library/pnpm) echo caches ;;
+    */Library/Caches|*/Library/Caches/*|*/.npm|*/Library/pnpm) echo caches ;;
     */Containers/net.whatsapp*|*/Group\ Containers/*whatsapp*|*/Group\ Containers/*Telegram*) echo chat-media ;;
     *.fcpbundle|*.photoslibrary|*.lrcat*|*/Lightroom) echo media-library ;;
     */Developer/CoreSimulator*|*/Developer/XCTestDevices|*/Developer/Xcode*) echo simulators ;;
     */.config/deploys/scan*) echo deploys-scan ;;
-    */huggingface*|*/models|*/lora*|*/checkpoints) echo models ;;
+    */.cache/huggingface*|*/huggingface*|*/models|*/lora*|*/checkpoints) echo models ;;
+    */.cache|*/.cache/*) echo tool-cache ;;
     /Applications|/Applications/*) echo apps ;;
     /private/var/run/com.apple.security.cryptexd*|/private/var/vm*|/private/var/db*|/System*|/Library/Apple*) echo system ;;
     /private/var/folders*) echo temp ;;
