@@ -127,7 +127,7 @@ control_end_tree() {
 }
 
 x_control_main() {
-  local sub="${1:-list}" min="" yes=0 minage=60 note="" stop=0 days=1 id row calls text n
+  local sub="${1:-list}" min="" yes=0 minage=60 note="" stop=0 days=1 id="" row="" calls="" text="" n=""
   [ "$#" -eq 0 ] || shift
   case "$sub" in
     list|ls)
