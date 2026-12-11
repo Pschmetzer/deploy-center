@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: a cancelled message is kept as a draft for that session while the app runs.
 - `deploys morning` names who is on call today (a swap counted) and the open claims with their notes; `--json` has them as `onCall` and `claims`
 - Claude Code sessions window: own message templates, one per line, under the fixed ones (kept on this Mac only).
 - `deploys disk map` lives in lib/diskmap.sh now (moved unchanged out of lib/disk.sh, which had reached its 800-line ceiling).
