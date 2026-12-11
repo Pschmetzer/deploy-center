@@ -92,7 +92,7 @@ for pv in heroku:HEROKU_API netlify:NETLIFY_API cloudflare:CLOUDFLARE_API_BASE; 
 done
 
 # --- robustness: huge numbers, budget 0, typo hint, export folder, risk of .sql ---
-out="$(cli digest --days 99999999999999999999 2>&1)"; rc=$?
+out="$(cli digest --days 99999999999999999999 2>&1)"
 expect "--days with a huge number: our error only (2/1), no raw bash message" "$(printf '%s' "$out" | grep -c 'integer expression')" "0"
 cli budget set 0 >/dev/null 2>&1; expect "budget set 0 is refused" "$?" "2"
 cli budget set 5 >/dev/null 2>&1; expect "budget set 5 works" "$?" "0"
