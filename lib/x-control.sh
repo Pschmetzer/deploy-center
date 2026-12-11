@@ -5,7 +5,8 @@
 # session to <config>/control/sessions/<id>.json (scripts/session-beacon.sh). This command reads them:
 #
 #   deploys control list [--json] [--stuck-min N]   every session: folder, state, last activity, the Bash call that runs
-#                                                   and for how long; `stuck` with a reason when it hangs
+#                                                   and for how long; `stuck` with a reason when it hangs; `waitingS`:
+#                                                   how long a session that ended its turn waits for you
 #   deploys control send <session> <text…> [--stop] a message to one session, handed over at its next step; --stop asks
 #                                                   it to stop and report instead of going on
 #   deploys control abort <session> [--yes] [--min-age S] [--note text]
@@ -92,6 +93,8 @@ control_rows() {
       | .stuckAfterMin = ((.bash.command // "") as $c
           | ([$lim | to_entries[] | select(.key as $k | $c | contains($k)) | .value] | max) // $min)
       | .state = (if .state == "ended" then "ended" elif ($alive | not) then "gone" else .state end)
+      # how long it waits for you: since its turn ended (the Stop hook), while nothing else happened
+      | .waitingS = (if .state == "waiting" then .idleS else null end)
       | .reason = (
           if .state != "working" then null
           elif .bashS != null and .bashS >= .stuckAfterMin * 60 then
@@ -165,7 +168,9 @@ x_control_main() {
         | "\($live | length) live, \($live | map(select(.stuck)) | length) stuck",
           (.[] | select(.state != "ended" and .state != "gone")
            | "  \(if .stuck then "!" else " " end) \(.session[0:8])  \(.state | .[0:8] | . + (" " * (8 - length)))  \(.cwd | split("/") | last)"
-             + (if .bash then "  · Bash \(.bashS / 60 | floor) min: \(.bash.command[0:60])" else "  · last step \(.idleS / 60 | floor) min ago" end)
+             + (if .bash then "  · Bash \(.bashS / 60 | floor) min: \(.bash.command[0:60])"
+                elif .waitingS != null then "  · waits for you \(.waitingS / 60 | floor) min"
+                else "  · last step \(.idleS / 60 | floor) min ago" end)
              + (if .pending then "  · message waiting" else "" end)
              + (if .stuck then "\n       \(.reason)" else "" end))' <<<"$row"
       ;;
