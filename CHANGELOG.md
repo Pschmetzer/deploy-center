@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys doctor --text` also checks the settings files as `deploys lint` does: a broken `window.json` is a `FIX` line (and `--strict` exits 1)
 - `deploys journal restore <file|latest>` puts a copy from `journal backup` back: without `--yes` it only says what would change, the copy's chain must hold, and the journal now is backed up first
 
 - MCP: `deploys_rollback_preview` takes the target from `deploys rollback <p> --dry-run --json` where the host can name it (the deploy its rollback would really pick); `targetFrom` and `exact` say so, an older CLI keeps the guess from the history
