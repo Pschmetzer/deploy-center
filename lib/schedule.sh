@@ -29,6 +29,39 @@ between_valid() {  # between_valid <text>: HH:MM-HH:MM with real times and two d
   [ "$((10#${BASH_REMATCH[1]}))" -le 23 ] && [ "$((10#${BASH_REMATCH[3]}))" -le 23 ] && [ "${1%-*}" != "${1#*-}" ]
 }
 
+# --- skip-next: the daily deploy leaves out chosen days without being turned off (schedule-skip.json) ---
+sched_skip_file() { echo "$CONFIG_DIR/schedule-skip.json"; }
+# sched_skip_load: the skipped dates from today on (older ones count as nothing).
+sched_skip_load() {
+  local today; today="$(now_parts)"; today="${today##* }"
+  jq -c --arg t "$today" '[(.dates // [])[] | strings | select(test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") and . >= $t)] | unique' "$(sched_skip_file)" 2>/dev/null || echo '[]'
+}
+# sched_run_dates <schedule.json> <n>: the dates of the next n runs of the daily deploy (local time): today when its time
+# is still to come, else from tomorrow; with weekdays only Monday to Friday.
+sched_run_dates() {
+  local f="$1" n="$2" now at wd
+  at="$(jq -r '.daily.at // empty' "$f" 2>/dev/null)"; [ -n "$at" ] || return 1
+  wd="$(jq -r '.daily.weekdays // false' "$f" 2>/dev/null)"
+  now="$(now_parts)"
+  jq -nr --arg date "${now##* }" --arg time "$(echo "$now" | cut -d' ' -f2)" --arg at "$at" --argjson wd "$wd" --argjson n "$n" '
+    (($date + "T12:00:00Z") | fromdateiso8601) as $noon
+    | [range(0; 3 * $n + 7) | ($noon + . * 86400) | {d: strftime("%Y-%m-%d"), w: strftime("%u")}]
+    | map(select(.d != $date or $time < $at)) | map(select(($wd | not) or (.w | tonumber) <= 5)) | .[0:$n][] | .d'
+}
+# sched_skip_now <the words of deploy-changed>: in a run the daily job started (launchd names it, the cron line sets
+# DEPLOYS_LOG_ROTATE), with --yes, on a skipped day: says so, journals it, and ends the run without an error.
+sched_skip_now() {
+  local a yes="" today
+  for a in "$@"; do [ "$a" != --yes ] || yes=1; done
+  [ -n "$yes" ] || return 0
+  case "${XPC_SERVICE_NAME:-}" in app.deploycenter.daily) ;; app.deploycenter.*) return 0 ;; *) [ -n "${DEPLOYS_LOG_ROTATE:-}" ] || return 0 ;; esac
+  today="$(now_parts)"; today="${today##* }"
+  sched_skip_load | jq -e --arg t "$today" 'index($t)' >/dev/null || return 0
+  echo "The daily deploy skips today ($today): deploys schedule skip-next. Nothing was started."
+  journal_add cli deploy-changed skipped "The daily deploy skipped $today (schedule skip-next)" 2>/dev/null || true
+  exit 0
+}
+
 # schedule_main <the words of the command line>: FEA-068, the daily deploy as a launchd job (or the cron line).
 schedule_main() {
   # FEA-068: the daily deploy as a launchd job (or the cron line): deploy-changed --yes at a time.
@@ -57,13 +90,24 @@ schedule_main() {
       JOB_WEEKDAYS="$wkd" job_on "$DAILY_LABEL" "@$at" DeployCenter-daily deploy-changed --yes ${extra[@]+"${extra[@]}"}
       jq -n --arg at "$at" --argjson wd "$([ -n "$wkd" ] && echo true || echo false)" --args '{daily:({at:$at, args:$ARGS.positional} + (if $wd then {weekdays:true} else {} end))}' -- ${extra[@]+"${extra[@]}"} > "$sf"
       command -v launchctl >/dev/null 2>&1 && echo "deploy-changed --yes${extra[*]:+ ${extra[*]}} runs every $([ -n "$wkd" ] && echo "weekday (Monday to Friday)" || echo day) at $at (log: ~/Library/Logs/DeployCenter-daily.log)." ;;
-    off) job_off "$DAILY_LABEL"; rm -f "$sf"; echo "The daily deploy no longer runs by itself." ;;
+    off) job_off "$DAILY_LABEL"; rm -f "$sf" "$(sched_skip_file)"; echo "The daily deploy no longer runs by itself." ;;
+    skip-next)
+      # skip-next [--days N]: the next N runs (1 by default) start nothing; the job stays.
+      local n=1 dates
+      case "${3:-}" in "") ;; --days) case "${4:-}" in ''|*[!0-9]*|0) die "--days takes a number of runs, 1 to 31" ;; esac; n="$4" ;; *) die "Usage: deploys schedule skip-next [--days N] | skip-clear" ;; esac
+      [ "$n" -le 31 ] || die "--days takes a number of runs, 1 to 31"
+      [ -f "$sf" ] || die "The daily deploy is off: there is nothing to skip (deploys schedule daily)"
+      dates="$(sched_run_dates "$sf" "$n")" || die "$sf could not be read"
+      require_write "schedule skip-next"
+      jq -n --argjson old "$(sched_skip_load)" --arg new "$dates" '{dates:(($old + ($new | split("\n") | map(select(. != "")))) | unique)}' | atomic_write "$(sched_skip_file)" || die "Could not write $(sched_skip_file)"
+      echo "The daily deploy skips $(printf '%s' "$dates" | paste -sd ',' - | sed 's/,/, /g'). The job stays on; undo: deploys schedule skip-clear" ;;
+    skip-clear) rm -f "$(sched_skip_file)"; echo "No day is skipped." ;;
     ""|status)
       on=false; [ -f "$(job_plist "$DAILY_LABEL")" ] && command -v launchctl >/dev/null 2>&1 && launchctl print "gui/$(id -u)/$DAILY_LABEL" >/dev/null 2>&1 && on=true
-      st="$(jq -c --argjson on "$on" --arg miss "$(job_missing "$DAILY_LABEL")" '.daily + {scheduled:$on, pathMissing:($miss | split(" ") | map(select(. != "")))}' "$sf" 2>/dev/null \
-        || echo '{"at":null,"args":[],"scheduled":false,"pathMissing":[]}')"
+      st="$(jq -c --argjson on "$on" --arg miss "$(job_missing "$DAILY_LABEL")" --argjson sk "$(sched_skip_load)" '.daily + {scheduled:$on, pathMissing:($miss | split(" ") | map(select(. != ""))), skipped:$sk}' "$sf" 2>/dev/null \
+        || echo '{"at":null,"args":[],"scheduled":false,"pathMissing":[],"skipped":[]}')"
       if [ "${json:-0}" = 1 ]; then echo "$st"
-      else echo "$st" | jq -r 'if .at then "daily at \(.at)\(if (.args | length) > 0 then " (\(.args | join(" ")))" else "" end): \(if .scheduled then "on" else "set, but launchd has no job (deploys schedule daily again)" end)" else "off" end'; fi ;;
-    *) die "Usage: deploys schedule daily [HH:MM] [--when-green] [--by-rules] [--strict] | off | status [--json]" ;;
+      else echo "$st" | jq -r 'if .at then "daily at \(.at)\(if (.args | length) > 0 then " (\(.args | join(" ")))" else "" end): \(if .scheduled then "on" else "set, but launchd has no job (deploys schedule daily again)" end)\(if (.skipped | length) > 0 then "; skips \(.skipped | join(", "))" else "" end)" else "off" end'; fi ;;
+    *) die "Usage: deploys schedule daily [HH:MM] [--when-green] [--by-rules] [--strict] | off | status [--json] | skip-next [--days N] | skip-clear" ;;
   esac
 }

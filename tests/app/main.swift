@@ -35,6 +35,14 @@ MainActor.assumeIsolated {
     suite_cooling()
     suite_relief()
     suite_round18_sessions()
+    suite_round17_stale()
+    suite_round17_keys()
+    suite_round17_fold()
+    suite_round17_filters()
+    suite_round17_backend()
+    suite_round17_stuck()
+    suite_round17_app()
+    suite_intents()
     insightsAppTests(expect); insightsAppTests2(expect)
 }
 

@@ -151,7 +151,7 @@ g "$pub" init -q && g "$pub" add -A
 out="$(bash "$pub/scripts/check-public.sh" 2>&1)"; expect "check-public: placeholders pass" "$?" 0
 # The leaks are put together at run time, so this file itself passes check-public.sh.
 r=Zq81LmX0pRt7Vw2Ys5Kb9Nc4
-for leak in "/Us""ers/someone/Projects" "Team""Identifier=AB12CD34EF" "export GITHUB_TOKEN=gh""p_${r}${r:0:12}" \
+for leak in "/Us""ers/someone/Projects" "cp /Us""ers/someone/x /Users/Shared/x" "/Us""ers/Shared-other/p" "Team""Identifier=AB12CD34EF" "export GITHUB_TOKEN=gh""p_${r}${r:0:12}" \
             "sk-""ant-api03-$r" "gl""pat-$r" "tea""m_$r"; do
   echo "$leak" > "$pub/leak.txt"; g "$pub" add leak.txt
   out="$(bash "$pub/scripts/check-public.sh" 2>&1)"; rc=$?
@@ -159,6 +159,8 @@ for leak in "/Us""ers/someone/Projects" "Team""Identifier=AB12CD34EF" "export GI
 done
 echo 'only a picture' > "$pub/leak.txt"; g "$pub" add leak.txt
 out="$(bash "$pub/scripts/check-public.sh" 2>&1)"; expect "check-public: clean again" "$?" 0
+echo 'for r in /Users/*; do [ "$r" = /Users/Shared ] || echo; done; ls /Users/Shared/x' > "$pub/leak.txt"; g "$pub" add leak.txt
+out="$(bash "$pub/scripts/check-public.sh" 2>&1)"; expect "check-public: the system folder /Users/Shared passes" "$?" 0
 
 # --- check-strings.py: every L(en, de) has both texts with the same values ------------------
 sw="$tmp/strings.swift"
