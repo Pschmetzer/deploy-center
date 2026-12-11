@@ -18,6 +18,7 @@ deploys certs [--days 14] [--json]      # TLS certificate of every project's add
 deploys domains [--warn 30] [--json]    # custom domains apart from the platform's own addresses, with the days their TLS certificate has left; exit 1 inside --warn (certificate only, no registration lookup)
 deploys forecast [--warn 80] [--json]   # this month's build cost so far, projected to the end of the month (an estimate: Vercel billing, shared by the journal's deploys; Render has no billing API), with a warning near the `budget` limit; exit 1 when over
 deploys more [<command>] [--json]   # the extra commands that live in lib/x-*.sh, one line each; with a name, its usage ([EXTRAS.md](EXTRAS.md))
+deploys tips [--all] [--json]   # one hint per call on something this Mac has never used (read from the settings files and the journal); each hint comes once before any comes again
 deploys env-diff <project> [--json]    # variable NAMES that exist in production but not in preview and the other way round (Vercel; values are never read into output). Exit 1 when they differ; hosts without a preview/production split say so
 deploys group list | add <name> <p>... | remove <name> | run <name> [--preview] [--yes]   # your own ordered groups (groups.json in the config folder): `run` deploys one member after the other, waits until each is live and stops at the first failure. Without --yes it asks on a terminal and otherwise only shows the order. Team groups: `deploys deploy group:<name>`
 deploys prepare on [HH:MM] [--weekdays] [--when-green] [--no-freeze] [--yes] [--only <p>]... | off | status | show | run   # a conditional morning job: it checks its conditions (CI green, no closed deploy window), saves what would go live (`prepare show`) and starts NOTHING, unless --yes is stored in the entry; then it runs `deploy-changed --yes`. It never uses --force through a closed window
@@ -29,8 +30,11 @@ deploys morning schedule on [08:00] | off | status [--json]   # the same every m
 deploys tasks [list|blocks|add|remove|enable|disable|run|tick|schedule|save|routine|set-token|accounts|repos|prompt|status]   # your own prompts sent to a Claude Code routine for chosen repos, once, hourly, daily or weekly (~/.config/deploys/tasks.json), to the routine of the Claude account signed in now; nothing goes out without --yes or `deploys tasks schedule on`. DEPLOYS_TASKS_TOKEN, DEPLOYS_TASKS_PER_DAY (30), DEPLOYS_TASKS_PER_TASK (24), DEPLOYS_TASKS_LATE (360 minutes), DEPLOYS_TASKS_ACCOUNT and DEPLOYS_TASKS_CLOCK (tests) ([TASKS.md](TASKS.md))
 deploys digest [--days 7] [--json] [--no-savings]   # the last week from the journal: deploys, failures, rollbacks, busiest day, projects, and the saving of `ledger` (an estimate; --no-savings skips it, it needs the network)
 deploys oncall set team-web [--from 2026-12-14]   # who is on call from that day; `oncall rota a,b,c [--weeks 8]` one week each from this Monday; `oncall` / `oncall list` [--json]; the digest names who is on call
+deploys digest --by-owner [--days 7] [--json]   # the same per owner of owners.json: deploys, failures and projects of each, "no owner" last
+deploys owners set shop team-web        # who looks after a project (free text; a name, platform:name, or a prefix like shop-*); `deploys owners` lists every project seen with its owner, `owners remove <p>`
 deploys preview <project> [--json]       # what a production deploy would do: commits, files, risk, rule, deploy window, budget, verdict. Starts nothing
 deploys timeline [--days 3] [--project <name>] [--limit 50] [--json]   # what happened, newest day first: deploys, failures, rollbacks, forced starts (from the journal, UTC; reads only)
+deploys timeline --cost                 # with an estimated cost per deploy: a build with its length in the journal at your price of a minute (deploys price), else this month's Vercel spend shared by its deploys (the share of `forecast`); a sum at the end
 deploys recovery [--days 30] [--project <name>] [--json]   # how long a failure lasted until the next deploy of that project; an outage without a later deploy is "open"
 deploys health [--days 30] [--project <name>] [--no-ci] [--json]   # 0-100 per project, worst first (formula below); CI is read from GitHub/GitLab, --no-ci stays offline
 deploys sessions [--hours 6] [--repo <owner/name>] [--json]   # Claude Code cloud sessions on GitHub: merged (a slot is free), closed, open, waiting (pull request open for `wait` min), stuck (no change for `idle` min), pushed (branch without pull request); reads only
@@ -118,11 +122,13 @@ deploys secrets my-project              # added lines that look like a key or to
 git diff A..B | deploys secrets --stdin # the same on a diff you pipe in (for GitLab or any repo)
 deploys ci owner/repo [<ref>] [--wait 30m]   # the CI verdict of a commit
 deploys window                          # is the deploy window (window.json) open now?
+deploys zones --zones Europe/Berlin,America/New_York,Asia/Tokyo   # the closed times of the deploy window for the next 7 days (--days) in each zone side by side; the team's zones can live in zones.json {"zones":[...]} (--json)
 deploys window test "fri 16:00"         # would it be open then (the next Friday; also "16:00" today or "2026-12-24 16:00"), and which rule closes it; exit 1 when closed, --json
 deploys freeze                          # the closed times of window.json, numbered, and whether deploys are closed now (--json too)
 deploys freeze add fri 15:00            # close Fridays from 15:00 (<days>: fri, fri,sat, mon-fri, weekend, weekdays, daily; <to> is 24:00 unless given)
 deploys freeze add sat,sun 0 --reason "weekend"   # a reason is shown in the refusal
 deploys lock api "migration running"    # close one project for starts until it is unlocked (a start then needs --force "why"; the journal says so)
+deploys limit api 3/h                   # at most 3 production starts of api per hour (10/d per day); over it a start needs --force "why" like a lock; `limit` lists them with the starts counted now, `limit api off` removes it
 deploys unlock api                      # open it again; `deploys lock` (or `lock list --json`) shows what is locked
 deploys freeze import holidays.ics [--dry-run]   # closed dates from a calendar file (all-day events close their days; repeating events are skipped)
 deploys freeze remove 2 | clear         # take away rule 2 (the numbers `freeze` shows), or every rule
@@ -177,6 +183,16 @@ deploys explain my-project              # why a project is (not) counted as chan
 deploys diff my-project                 # commits and files between what is live and the branch
 deploys compare shop-staging shop-prod   # two projects side by side: branch, live commit, state, age; differing rows marked (read only, --json)
 deploys control list|send|abort|clean   # Claude Code sessions on this Mac (plugin option session_control): stuck ones, a message at their next step, end a hung test (--yes)
+deploys control list --json            # per session also waitingS: how long one that ended its turn waits for you (the list says "waits for you 12 min")
+deploys control list                   # a session that waits for your answer to a permission question is marked ? (asking in --json); Deploy Center never answers it
+deploys control watch [--every 5]      # the session list again every few seconds until Ctrl-C (--count N for scripts, --json: one array per round)
+deploys control alert                  # one desktop notification per stuck session, with its folder; the same hang only once (watch --notify runs it each round)
+deploys control list                   # also CPU and memory per session (cpu, mb in --json): its Claude Code process and what runs under it, as in deploys local-sessions
+deploys control clean --days 1         # records of sessions that ended over a day ago; deploys nightly run does this too
+deploys control log <session> [--last N]   # what Deploy Center handed that session, when and at which step (read only)
+deploys control unsend <session>       # withdraw the messages that session has not read yet (list shows how long one waits: pendingS)
+deploys control list --stuck [--folder shop]   # only stuck sessions (exit 1 while one hangs, for scripts), or only those of one folder
+deploys control limit xcodebuild 60     # a Bash call whose command contains the word counts as stuck after 60 min; no arguments: the rules (built in: xcodebuild 45, docker build 30 ...; when several words match, the largest limit counts); <word> --unset
 deploys notes my-project                # the same as release notes (Markdown)
 deploys history my-project [n]          # the last n deploys
 deploys logs my-project [lines] [--follow]  # the end of the newest build log; --follow reads it again (DEPLOYS_FOLLOW_EVERY) until the build ends
@@ -189,6 +205,7 @@ deploys simulate [--days 30]            # estimate: auto-deploy a month vs. once
 deploys ledger                          # estimate: builds and money saved since auto-deploy was off
 deploys price set vercel 0.008          # your price of one build minute, where no billing says it (prices.json)
 deploys budget set 50 [--strict]        # deploy-changed --yes stops before going over $50 a month
+deploys team-budget set team_abc123 20 --name "Shop team"   # a monthly limit per Vercel team next to the shared budget; `deploys team-budget` shows each team's spend and forecast, warns near (--warn 80) and over it, exit 1 when over (a warning: it stops nothing)
 deploys triggers                        # builds nobody started from here, deploying workflows, Blueprints
 deploys where                           # config folder, version, key source, logins
 deploys autofix [--dry-run]             # see AUTOFIX.md
@@ -199,6 +216,7 @@ deploys autodeploy allowed | revoke vercel my-project
 deploys guard [--dry-run] | status | schedule on|off   # auto-deploy off where it came back on
 deploys perf status [--json]            # how full the Mac is: green, yellow, red, and the biggest consumers (PERF.md)
 deploys perf gate -- npm run verify     # start a heavy command only when there is room (perf wait: without a command)
+deploys perf brake pause 30m            # let heavy commands start at once for a while (perf brake on: now)
 deploys perf clean [--yes] [--dev]      # orphaned dev processes and test browsers; a dry run without --yes
 deploys perf reap [--all] [--yes] [--pid N]   # hung and orphaned process trees by class (PERF.md)
 deploys perf consumers | docker | stop <stack> --yes | wake <stack>   # Docker stacks, simulators, caches
@@ -228,6 +246,7 @@ deploys schedule daily 03:00 --when-green --skip-failed --between 03:00-05:00   
 deploys schedule daily 09:00 --weekdays   # Monday to Friday only
 deploys schedule skip-next [--days 3]   # the next run (or the next 3) of the daily deploy starts nothing, the job stays on (a holiday); `schedule status` names the days, `schedule skip-clear` undoes it
 deploys agenda [--days 7] [--json]      # everything planned, soonest first: the daily deploy (with skipped days), prepare, deploy-at, the nightly check; a run that would deploy while the deploy window is closed is marked CLOSED with the rule
+deploys deploy-at shop 18:00 --yes        # one production deploy later today (or "2026-12-24 18:00", at most 7 days ahead): the --yes now agrees to the commit at the head now; a moved branch or a missed time (--grace 30m) starts nothing; list, cancel <p>, --any-commit
 deploys autoship on | off | status          # deploy by itself when every waiting commit matches your patterns (autoship.json; off by default)
 deploys autoship run --dry-run              # one check now: what would start, and why the rest waits (run --yes deploys)
 deploys schedule off | status [--json]
@@ -366,7 +385,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_DISK_MAP_TIMEOUT` | seconds the disk map may scan (default 1800) |
 | `DEPLOYS_DEPS_DAYS` | days a dependency folder (node_modules, .next …) must be untouched before `deploys disk` offers it (default 14) |
 | `DEPLOYS_WT_IDLE_DAYS` | days without a Claude Code transcript before `deploys disk` offers a worktree (default 2) |
-| `DEPLOYS_CONTROL_STUCK_MIN` | minutes after which `deploys control list` calls a session stuck (default 20) |
+| `DEPLOYS_CONTROL_STUCK_MIN` | minutes after which `deploys control list` calls a session stuck (default 20; a command with its own rule in `deploys control limit` gets that) |
 | `DEPLOYS_WATCH_EVERY` | seconds between the redraws of `status --watch` (default 10) |
 | `DEPLOYS_CHECK_TIMEOUT` | seconds a `check` may run (default 900) |
 | `DEPLOYS_SEMGREP_CONFIG` | the semgrep rule set `check` uses (default `p/default`) |

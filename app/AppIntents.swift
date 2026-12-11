@@ -187,5 +187,12 @@ struct DeployCenterShortcuts: AppShortcutsProvider {
                     shortTitle: "Show project", systemImageName: "macwindow")
         AppShortcut(intent: DeployProjectIntent(), phrases: ["Deploy \(\.$project) with \(.applicationName)"],
                     shortTitle: "Deploy project", systemImageName: "paperplane")
+        // The Mac itself (MacIntents.swift).
+        AppShortcut(intent: PauseBrakeIntent(), phrases: ["Pause the load brake in \(.applicationName)"],
+                    shortTitle: "Pause load brake", systemImageName: "pause.circle")
+        AppShortcut(intent: ResumeBrakeIntent(), phrases: ["Switch the load brake on in \(.applicationName)"],
+                    shortTitle: "Load brake on", systemImageName: "gauge.with.dots.needle.67percent")
+        AppShortcut(intent: RelieveMacIntent(), phrases: ["Relieve the Mac with \(.applicationName)"],
+                    shortTitle: "Relieve the Mac", systemImageName: "wind")
     }
 }
