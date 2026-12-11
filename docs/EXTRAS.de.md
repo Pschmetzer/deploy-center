@@ -175,6 +175,20 @@ auf und lässt keinen durch (dafür gibt es [Regeln und das Deploy-Fenster](SAFE
 `checklists.json` und sind im Beobachter-Modus verboten; ein Punkt, der wie ein Geheimnis aussieht, wird abgelehnt. `deploys lint`
 nennt Datei, Regel und Problem (`rule 2: "from" must be HH:MM`) und endet mit 1; `deploys doctor` prüft Werkzeuge und Zugänge,
 `lint` deine Dateien.
+## calendar: Sperrzeiten und geplante Läufe im Kalender
+
+```bash
+deploys calendar                       # die Sperrzeiten und geplanten Läufe der nächsten 30 Tage als .ics-Datei im Terminal
+deploys calendar --days 90 --out sperren.ics
+deploys calendar --freezes-only        # nur die Sperrzeiten
+```
+
+Ein Termin „Deploys closed“ je gesperrtem Zeitraum aus den „deny“-Regeln von `window.json` (der Grund, oder „closed by the
+deploy window“, ist sein Text). Die Zeiten sind die lokalen Zeiten des Fensters, mit seinem `tz` als Zeitzone des Kalenders.
+Die Läufe aus [`deploys agenda`](CLI.de.md) (täglicher Deploy, prepare, deploy-at, der nächtliche Check; höchstens die nächsten
+31 Tage) sind Termine von 15 Minuten, „Deploy Center: daily“ usw., in UTC; ein mit `schedule skip-next` ausgelassener Tag fehlt,
+und ein Lauf, den das Deploy-Fenster ablehnen würde, sagt es. [`deploys freeze import`](SAFE-DEPLOY.de.md) liest eine
+Kalenderdatei in die andere Richtung.
 
 ## Einen neuen hinzufügen
 

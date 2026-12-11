@@ -173,6 +173,19 @@ A checklist is a reminder: nothing waits for a tick and no deploy command reads 
 through (use [rules and the deploy window](SAFE-DEPLOY.md) for that). `add` and `remove` change `checklists.json` and are refused
 in observer mode; a point that looks like a secret is refused. `deploys lint` names the file, the rule and the problem
 (`rule 2: "from" must be HH:MM`) and exits 1; `deploys doctor` checks tools and access, `lint` checks your files.
+## calendar: the freezes and the planned runs in your calendar
+
+```bash
+deploys calendar                       # the closed times and planned runs of the next 30 days as an .ics file on the terminal
+deploys calendar --days 90 --out freezes.ics
+deploys calendar --freezes-only        # only the closed times
+```
+
+One event "Deploys closed" per closed period of the "deny" rules of `window.json` (the reason, or "closed by the deploy window",
+is its text). Times are the window's own local times, with its `tz` as the calendar's time zone when it has one.
+The runs of [`deploys agenda`](CLI.md) (the daily deploy, prepare, deploy-at, the nightly check; the next 31 days at most) are
+events of 15 minutes, "Deploy Center: daily" and so on, in UTC; a day left out with `schedule skip-next` is not in it, and a run
+the deploy window would refuse says so. [`deploys freeze import`](SAFE-DEPLOY.md) reads a calendar file the other way.
 
 ## Adding one
 

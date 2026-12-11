@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys calendar [--days 30] [--out <file>]` writes the closed times of the deploy window and the planned runs of `deploys agenda` as an .ics calendar, to subscribe to or import; `--freezes-only` for the closed times alone
+
 - Claude Code sessions window: the running Bash call shows its stuck limit (" · limit 20 min") and turns orange from three quarters of it
 
 - Claude Code sessions window: "Handed over" shows what Deploy Center handed a session (the last 20, newest first, masked); read only
