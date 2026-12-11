@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Security: guards an agent cannot talk its way around. MCP `deploys_control_send` (a message another Claude Code session reads as yours) now shows you the text and asks before it sends; MCP ids, sessions and repos may not start with `-`. The Claude Code plugin's deploy question is no longer skipped by a `--dry-run` in a comment or in quotes, and observer mode (`DEPLOYS_READONLY`) no longer reads `deploys deploy web --timeout -n` as a dry run
 - Main window: ⇧⌥↓ / ⇧⌥↑ moves the keyboard highlight to the next / previous row that waits to go live, and ⌘L opens the build log of the highlighted row; both listed in ⌘/
 - Mac app: a Focus filter (System Settings → Focus → Deploy Center notifications) limits notifications to chosen projects, or to failures, while that Focus is on; a broken live site still gets through
 - Claude Code sessions window: "message waiting" says for how long, and "Withdraw …" takes back messages the session has not read yet (asks first; `deploys control unsend`)

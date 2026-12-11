@@ -73,6 +73,7 @@ case "\$*" in
   "simulate --days "*" --json") jq --argjson d "\$3" '.days = \$d' "$here/../tests/fixtures/savings/simulate-report.json" ;;
   "plan --json") echo '{"estimate":true,"total":{"builds":2,"usd":1.2,"unpriced":0,"minutes":6},"projects":[{"platform":"vercel","name":"app-web","action":"would-deploy","usd":0.8},{"platform":"render","name":"api","action":"would-deploy","usd":0.4},{"platform":"vercel","name":"site","action":"would-skip","usd":null}]}' ;;
   "repos last --json") echo '{"ranAt":"2026-01-01T00:00:00Z","applied":true,"repos":[],"summary":{"repos":2,"updated":1,"needsHand":1,"unmerged":0,"worktrees":0}}' ;;
+  "control send "*) echo '{"sent":true}' ;;
   "control list --json") echo '[{"session":"s1","state":"working","stuck":true},{"session":"s2","state":"working","stuck":false},{"session":"s3","state":"ended","stuck":false}]' ;;
   "local-sessions --json") echo '{"level":"yellow","local":{"count":9,"max":30,"over":false},"cloud":{"count":null,"status":"unknown"},"bursts":[],"duplicates":[],"hint":null}' ;;
   "idle --days "*" --json") echo "[{\"platform\":\"render\",\"name\":\"old-api\",\"lastAt\":1,\"days\":\$3}]" ;;
