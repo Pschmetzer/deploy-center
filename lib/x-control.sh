@@ -114,6 +114,7 @@ control_rows() {
     one="$(jq -c --argjson now "$now" --argjson alive "$alive" --argjson calls "$calls" --argjson min "$min" --argjson lim "$limits" \
       --arg inbox "$(b="$CONTROL_DIR/inbox/$(basename "$f" .json).jsonl"; if [ -f "$b" ]; then head -n 1 "$b" | jq -r '.at // 0' 2>/dev/null || echo 0; fi)" '
       . + {alive: $alive, calls: $calls, idleS: ($now - (.lastAt // $now)),
+           folder: (.cwd // "" | split("/") | map(select(. != "")) | last // ""),
            bashS: (if .bash then $now - .bash.since else null end), pending: ($inbox != ""),
            pendingS: (if $inbox == "" then null else ($inbox | tonumber? // 0) as $a | (if $a > 0 then $now - $a else null end) end)}
       # a Bash call whose command names a long build may run longer: the largest matching rule, else the default
