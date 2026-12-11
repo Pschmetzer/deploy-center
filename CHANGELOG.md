@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: "Ask all stuck to stop …" asks every stuck session to stop and report, after a question that names them.
 - Keyboard shortcuts (⌘/): the sessions window's keys have their own group.
 - Claude Code sessions window: the state of a row says in its tooltip what happened last.
 - `deploys doctor --text` checks session control once a Claude Code session has reported: when the newest heartbeat came, a note when none came for 7 days (option `session_control` off?), and a FIX when others can read its files

@@ -105,6 +105,17 @@ enum SessionControlText {
                   "Beim nächsten Schritt hört die Sitzung mit der Arbeit auf und berichtet, was sie getan hat. Nichts wird gewaltsam beendet.\nGerade: \(doing)"))
     }
 
+    /// The question before every stuck session is asked to stop (IDEEN-26 3), naming each. Nil for fewer than two
+    /// (one has its own button).
+    static func stopAllQuestion(_ live: [ControlSession]) -> (title: String, info: String)? {
+        let stuck = live.filter { $0.live && $0.stuck }
+        guard stuck.count >= 2 else { return nil }
+        let names = stuck.map { "• " + Demo.mask($0.folder) }.joined(separator: "\n")
+        return (L("Ask \(stuck.count) stuck sessions to stop?", "\(stuck.count) hängende Sitzungen stoppen lassen?"),
+                L("At its next step each stops its work and reports what it has done. Nothing is ended by force.\n\(names)",
+                  "Beim nächsten Schritt hört jede mit der Arbeit auf und berichtet, was sie getan hat. Nichts wird gewaltsam beendet.\n\(names)"))
+    }
+
     /// Each running call: "5 min · 3 processes · npm test" (IDEEN-18 2).
     static func callLines(_ s: ControlSession) -> [String] {
         s.calls.map { c in
@@ -844,6 +855,25 @@ final class SessionControlStore: ObservableObject {
                     "Nachricht an \(targets.count) Sitzungen gesendet; jede liest sie beim nächsten Schritt.")
     }
 
+    /// Asks every stuck session to stop and report (IDEEN-26 3), after one question that names them all.
+    func stopAll() async {
+        guard let q = SessionControlText.stopAllQuestion(live) else { return }
+        let targets = live.filter(\.stuck)
+        let a = NSAlert()
+        a.messageText = q.title; a.informativeText = q.info
+        a.addButton(withTitle: L("Keep working", "Weiterarbeiten lassen"))
+        a.addButton(withTitle: L("Ask all to stop", "Alle stoppen lassen")).hasDestructiveAction = true
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertSecondButtonReturn else { return }
+        var asked = 0
+        for s in targets {
+            if await act(["control", "send", s.session, "--stop"], done: "") { asked += 1 }
+        }
+        if asked > 0 {
+            message = L("\(asked) of \(targets.count) sessions were asked to stop and report.", "\(asked) von \(targets.count) Sitzungen sollen anhalten und berichten.")
+        }
+    }
+
     /// Asks first: the session stops what it is doing at its next step (IDEEN-18 3).
     func stop(_ s: ControlSession) async {
         let q = SessionControlText.stopQuestion(s)
@@ -974,6 +1004,12 @@ struct SessionControlView: View {
                     .help(L("How long a Bash call may run before the session counts as stuck", "Wie lange ein Bash-Aufruf laufen darf, bevor die Sitzung als hängend gilt"))
                     .accessibilityLabel(L("Stuck limits", "Grenzen fürs Hängen"))
                     .popover(isPresented: $showLimits) { limitsPopover }
+                if SessionControlText.stopAllQuestion(store.live) != nil {
+                    Button(L("Ask all stuck to stop …", "Alle hängenden stoppen lassen …")) { Task { await store.stopAll() } }
+                        .controlSize(.small)
+                        .help(L("Asks every stuck session to stop and report; asks first and names them. Nothing is ended by force.",
+                                "Bittet jede hängende Sitzung, anzuhalten und zu berichten; fragt vorher und nennt sie. Nichts wird gewaltsam beendet."))
+                }
                 if let next = SessionControlText.longestWaiting(store.live) {
                     Button(L("Next waiting", "Nächste wartende")) { text = drafts[next.session] ?? ""; composing = next }
                         .controlSize(.small).keyboardShortcut("j")
