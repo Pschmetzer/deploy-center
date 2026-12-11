@@ -4,6 +4,7 @@
 
 - Main window: ⇧⌘A unticks all projects ("Clear the selection" in the menu); listed in ⌘/
 
+- Claude Code sessions: a stuck session is announced once per reason again; the growing minutes in the reason ("runs for 25 min") made the same hang a new notification every minute
 - Main window: each saved search shows how many rows it would show now ("is:failed host:render (3)")
 
 - Claude Code sessions window: a button copies the running Bash command, with secrets masked
