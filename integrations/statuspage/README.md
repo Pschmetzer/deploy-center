@@ -28,6 +28,10 @@ For each project in the config:
 - **Site check** (optional): with a `url`, the address is fetched once while the page is made.
   2xx and 3xx count as up, and 401/403 too (a login wall answers). At most 5 redirects, http(s) only. It is the result at that moment, not uptime over time.
 
+- **The last 30 days** as a bar: one block per day (UTC), green with a deploy that went live, red with a failed
+  one, grey without any, and a line such as "2 of 30 days with a failed deploy". Hover a block for the counts.
+  `historyDays` sets the length (0 leaves the bar out). `status.json` has it as `projects[].history`.
+
 Below that, **Recent deploys**: the last 30 that went live or failed, newest first, from the
 app's journal. Skipped and cancelled deploys are left out. The journal's error text is never
 published.
@@ -107,6 +111,7 @@ The name in an id is the project's `label` when you set one: changing a label ch
 | `showAuthors` | `false` | Keep the author names that `deploys notes` adds. |
 | `timeline` | `30` | How many deploys the timeline keeps. |
 | `timelinePerProject` | `10` | At most this many of them per project, so one busy project does not push the others out of the list. |
+| `historyDays` | `30` | Days in the bar of each project (0 to 90; 0: no bar). From the same journal, or the platforms' history without one. |
 | `lang` | `en` | `en` or `de`: the page's texts, the feed's titles and "Updated" in `status.json`. |
 | `staleHours` | `48` | When the page is older than this (the job that makes it may have stopped), a red line on the page says how old it is. Needs scripts in the browser. |
 | `journal` | the app's | Path to a `journal.jsonl`. `DEPLOYS_JOURNAL` overrides it. Without a journal (in CI, on another machine) the timeline comes from each platform's history, when the CLI has `deploys history --json`. |
