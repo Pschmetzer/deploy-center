@@ -70,3 +70,15 @@ func controlSession20(_ id: String = "cccc3333", state: String = "working", bash
     expect("20-5 heavy CPU", SessionControlText.heavy(controlSession20(extra: #","cpu":250"#)), true)
     expect("20-5 heavy memory", SessionControlText.heavy(controlSession20(extra: #","mb":5000"#)), true)
 }
+
+@MainActor func suite_round20_reasons() {
+    // 6: the CLI's reasons in the app's language; anything else as it came.
+    expect("20-6 Bash call", SessionControlText.reasonText("a Bash call runs for 25 min, its limit is 20 (a hung test, a watcher, or an approval nobody gave)"),
+           L("a Bash call runs for 25 min, its limit is 20 (a hung test, a watcher, or an approval nobody gave)",
+             "ein Bash-Aufruf läuft seit 25 min, seine Grenze ist 20 (ein hängender Test, ein Watcher oder eine Freigabe, die niemand gab)"))
+    expect("20-6 permission", SessionControlText.reasonText("no answer to a permission question for 31 min, or the approved call hangs (its limit is 30)"),
+           L("no answer to a permission question for 31 min, or the approved call hangs (its limit is 30)",
+             "seit 31 min keine Antwort auf eine Berechtigungsfrage, oder der freigegebene Aufruf hängt (seine Grenze ist 30)"))
+    expect("20-6 no step", SessionControlText.reasonText("no step for 22 min"), L("no step for 22 min", "seit 22 min kein Schritt"))
+    expect("20-6 unknown stays", SessionControlText.reasonText("something new"), "something new")
+}

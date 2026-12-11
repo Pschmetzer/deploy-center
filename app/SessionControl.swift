@@ -145,7 +145,7 @@ enum SessionControlText {
         let lines = live.map { s -> String in
             var l = "- **\(Demo.mask(s.folder))** · " + (s.stuck ? L("stuck", "hängt") : state(s))
             if let b = bash(s) ?? lastStep(s) { l += " · " + b }
-            if s.stuck, let r = s.reason, !r.isEmpty { l += " · " + LogTools.maskSecrets(r) }
+            if s.stuck, let r = s.reason, !r.isEmpty { l += " · " + LogTools.maskSecrets(reasonText(r)) }
             return l
         }
         return ([L("Claude Code sessions", "Claude-Code-Sitzungen") + " (" + counts(live) + ")"] + lines).joined(separator: "\n")
@@ -166,6 +166,31 @@ enum SessionControlText {
     static var secretWarning: String {
         L("This looks like a key or password. Messages are stored as plain text and land in the session's transcript.",
           "Das sieht nach einem Schlüssel oder Passwort aus. Nachrichten werden als Text gespeichert und landen im Verlauf der Sitzung.")
+    }
+
+    /// The stuck reasons `deploys control list` gives (in English) in the app's language (IDEEN-20 6).
+    /// An unknown text stays as it came.
+    static func reasonText(_ r: String) -> String {
+        func nums(_ pattern: String) -> [String]? {
+            guard let re = try? NSRegularExpression(pattern: pattern),
+                  let m = re.firstMatch(in: r, range: NSRange(r.startIndex..., in: r)) else { return nil }
+            return (1..<m.numberOfRanges).compactMap { Range(m.range(at: $0), in: r).map { String(r[$0]) } }
+        }
+        if let n = nums(#"^a Bash call runs for (\d+) min, its limit is (\d+)"#), n.count == 2 {
+            let (a, b) = (n[0], n[1])
+            return L("a Bash call runs for \(a) min, its limit is \(b) (a hung test, a watcher, or an approval nobody gave)",
+                     "ein Bash-Aufruf läuft seit \(a) min, seine Grenze ist \(b) (ein hängender Test, ein Watcher oder eine Freigabe, die niemand gab)")
+        }
+        if let n = nums(#"^no answer to a permission question for (\d+) min.*limit is (\d+)"#), n.count == 2 {
+            let (a, b) = (n[0], n[1])
+            return L("no answer to a permission question for \(a) min, or the approved call hangs (its limit is \(b))",
+                     "seit \(a) min keine Antwort auf eine Berechtigungsfrage, oder der freigegebene Aufruf hängt (seine Grenze ist \(b))")
+        }
+        if let n = nums(#"^no step for (\d+) min$"#), n.count == 1 {
+            let a = n[0]
+            return L("no step for \(a) min", "seit \(a) min kein Schritt")
+        }
+        return r
     }
 
     /// "CPU 140 % · 2.1 GB" for the session and what runs under it (IDEEN-20 5); nil when neither is known.
@@ -235,7 +260,7 @@ enum SessionControlText {
     static func matches(_ s: ControlSession, _ query: String) -> Bool {
         let words = query.lowercased().split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else { return true }
-        let hay = [Demo.mask(s.folder), s.state, state(s), s.lastTool ?? "", s.reason ?? "",
+        let hay = [Demo.mask(s.folder), s.state, state(s), s.lastTool ?? "", s.reason ?? "", s.reason.map(reasonText) ?? "",
                    s.bash.map { LogTools.maskSecrets($0.command) } ?? ""]
             + s.calls.map { LogTools.maskSecrets($0.command) }
         let text = hay.joined(separator: "\n").lowercased()
@@ -406,7 +431,7 @@ final class SessionControlStore: ObservableObject {
         guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true else { return }
         for x in r.announce {
             Notify.remind(L("A Claude Code session hangs", "Eine Claude-Code-Sitzung hängt"),
-                          "\(Demo.mask(x.folder)): \(x.reason ?? SessionControlText.state(x))",
+                          "\(Demo.mask(x.folder)): \(x.reason.map(SessionControlText.reasonText) ?? SessionControlText.state(x))",
                           id: "control-stuck-" + SessionControlText.stuckKey(x))
         }
     }
@@ -751,7 +776,7 @@ struct SessionControlView: View {
                 }
                 .font(.caption)
             }
-            if s.stuck, let r = s.reason { Text(r).font(.caption).foregroundStyle(.orange) }
+            if s.stuck, let r = s.reason { Text(SessionControlText.reasonText(r)).font(.caption).foregroundStyle(.orange) }
             if let sent = store.lastSent[s.session] {
                 TimelineView(.periodic(from: .now, by: 30)) { ctx in
                     Text(SessionControlText.sentNote(sent.text, at: sent.at, now: ctx.date))

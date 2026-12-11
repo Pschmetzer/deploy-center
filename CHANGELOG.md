@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the reasons why a session counts as stuck are shown in German too (in the row, the notification and the copied report)
+
 - Claude Code sessions window: each session shows its CPU and memory with what runs under it ("CPU 140 % · 2.1 GB"), orange from 200 % CPU or 4 GB
 - `deploys changelog <project>` shows what waits to deploy as a changelog grouped by kind (breaking changes, features, fixes, performance, docs, maintenance, other) from the commit titles; dependency bots apart, `--authors`, `--format text`, `--json`
 
