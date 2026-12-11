@@ -528,5 +528,38 @@ else
   expect "dedupe: the search finds the copies" "$(DEPLOYS_DISK_DEDUPE_OS=Darwin json=1 cli disk clear dedupe --refresh --json | jq -c '{count, kb}')" '{"count":2,"kb":392}'
 fi
 
+# compress: idle projects get transparent APFS compression (macOS only).
+C="$tmp/cc"; P="$C/idle"; Q="$C/busy"
+for r in "$P" "$Q"; do mkdir -p "$r/src" "$r/media"; git -C "$r" init -q -b main; git -C "$r" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init; done
+printf '{"roots":["%s"]}' "$C" > "$DEPLOYS_CONFIG/clean.json"
+for i in $(seq 1 3000); do echo "line $i of a made-up file that compresses well"; done > "$P/src/data.txt"
+cp "$P/src/data.txt" "$P/src/held.txt"; cp "$P/src/data.txt" "$P/media/clip.mp4"; cp "$P/src/data.txt" "$Q/src/data.txt"
+mkdir -p "$P/.git/objects/pack"; cp "$P/src/data.txt" "$P/.git/objects/pack/pack-x.pack"
+echo small > "$P/src/small.txt"; chmod 600 "$P/src/data.txt"
+find "$P" -exec touch -t 202001020304 {} +   # untouched for years; $Q is fresh
+ncomp() { local f n=0; for f in "$@"; do [ $(( $(stat -f %f "$f") & 32 )) = 0 ] || n=$(( n + 1 )); done; echo "$n"; }   # UF_COMPRESSED
+if [ "$(uname -s)" = Darwin ]; then
+  mv "$tmp/bin/lsof" "$tmp/lsof.fake"   # the real lsof sees the held file
+  (exec 3<"$P/src/held.txt"; sleep 60) & holder=$!
+  plan="$(json=1 cli disk clear compress --json)"
+  expect "compress: plan counts the idle project's file only" "$(echo "$plan" | jq -c '{deleted, count, supported, estimated}')" '{"deleted":false,"count":1,"supported":true,"estimated":true}'
+  expect "compress: plan estimates savings from a sample" "$(echo "$plan" | jq '.kb > 0 and .savedPercent > 10')" true
+  expect "compress: the plan changes nothing" "$(ncomp "$P/src/data.txt")" 0
+  res="$(json=1 cli disk clear compress --yes --json)"
+  expect "compress: result" "$(echo "$res" | jq -c '{deleted, ok, count}')" '{"deleted":true,"ok":true,"count":1}'
+  expect "compress: the file is compressed" "$(ncomp "$P/src/data.txt")" 1
+  expect "compress: same content" "$(cmp -s "$P/src/data.txt" "$Q/src/data.txt" && echo same)" same
+  expect "compress: mode and mtime kept" "$(stat -f '%Lp %Sm' -t '%Y%m%d%H%M' "$P/src/data.txt")" "600 202001020304"
+  expect "compress: open, media, pack files and fresh projects stay" "$(ncomp "$P/src/held.txt" "$P/media/clip.mp4" "$P/.git/objects/pack/pack-x.pack" "$Q/src/data.txt")" 0
+  expect "compress: no temp file left" "$(find "$C" -name '.dc-compress.*' | wc -l | tr -d ' ')" 0
+  kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null; mv "$tmp/lsof.fake" "$tmp/bin/lsof"
+  expect "compress: nothing left but the once-open file" "$(json=1 cli disk clear compress --refresh --json | jq .count)" 1
+else
+  expect "compress: not on this system" "$(json=1 cli disk clear compress --json | jq -c '{supported, count}')" '{"supported":false,"count":0}'
+  expect "compress: --yes changes nothing here" "$(cli disk clear compress --yes | grep -c 'needs APFS')" 1
+  # The search works anywhere: a pretended Mac finds the idle project's two text files (no ditto here: no estimate).
+  expect "compress: the search finds the idle files" "$(DEPLOYS_DISK_COMPRESS_OS=Darwin json=1 cli disk clear compress --refresh --json | jq -c '{count, filesKB}')" '{"count":2,"filesKB":286}'
+fi
+
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"
