@@ -196,7 +196,8 @@ against an EdDSA key (see [Updates](#updates)).
 
 `notify.sh` posts to the one URL you give it. The URL (it may carry a token, as Telegram's does)
 goes to `curl` on stdin, redirects are not followed, and only `https://` and `http://` are
-accepted. `http://` is meant for a server on your own network; the message, and any token in the
+accepted. An `http://` URL with a user name or password in it is refused: `http://localhost:x@other/`
+would go to `other`. `http://` is meant for a server on your own network; the message, and any token in the
 URL, then travel unencrypted. Since only you choose the URL, a request to an internal address
 (SSRF) gains nothing you could not do yourself.
 
