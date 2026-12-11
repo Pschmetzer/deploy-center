@@ -149,6 +149,16 @@ deploys failing --unacked                      # was scheitert und noch niemand 
 Eine Zeile im Journal (Ergebnis `ack`), wie bei `deploys note`; ein Text, der wie ein Geheimnis aussieht, wird abgelehnt. Der
 nächste Start oder Fehlschlag des Projekts beendet die Quittung: ein neuer Fehlschlag braucht eine neue. Gestartet wird nichts.
 
+## journal-check: ist das Journal in Ordnung?
+
+```bash
+deploys journal-check                # jedes Problem mit Zeilennummer; Exit 1, wenn es eines gibt
+deploys journal-check --limit 200 --json
+```
+
+`deploys journal verify` prüft die Hash-Kette; das hier prüft, was die anderen Befehle lesen. Außer der Reihe heißt: mehr als
+5 Minuten älter als die Zeile davor (App und CLI schreiben gleichzeitig). Geändert wird nichts.
+
 ## Einen neuen hinzufügen
 
 `lib/x-<name>.sh` neben `deploys` legen. Die Datei definiert `x_<name>_main` (Bindestriche im Namen werden zu Unterstrichen)
