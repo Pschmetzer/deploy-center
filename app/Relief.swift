@@ -324,11 +324,18 @@ struct PauseLedger {
         guard !procs.isEmpty else { return nil }
         let at = now.timeIntervalSince1970
         let e = PausedEntry(target: target, kind: kind, name: name, mb: mb, at: at, deadline: at + Self.limit, procs: procs.reversed())
+        // The lock is held from the write through the last SIGSTOP, so `deploys perf resume` cannot drop the entry in between.
+        var lock: URL?
+        if let file {
+            guard let l = ReliefLock.acquire(file) else { return nil }
+            lock = l
+        }
+        defer { if let lock { ReliefLock.release(lock) } }
         entries.append(e)
-        guard sync(write: true) else { entries.removeAll { $0.target == target }; return nil }
+        guard syncLocked(write: true) else { entries.removeAll { $0.target == target }; return nil }
         var stopped = 0
         for p in procs where sig.signal(p.pid, SIGSTOP) { stopped += 1 }
-        guard stopped > 0 else { entries.removeAll { $0.target == target }; sync(write: true); return nil }
+        guard stopped > 0 else { entries.removeAll { $0.target == target }; syncLocked(write: true); return nil }
         return e
     }
 
@@ -368,6 +375,13 @@ struct PauseLedger {
         guard let file else { return true }
         guard let lock = ReliefLock.acquire(file) else { return false }
         defer { ReliefLock.release(lock) }
+        return syncLocked(write: write)
+    }
+
+    /// The same, for a caller that holds the lock already.
+    @discardableResult
+    private mutating func syncLocked(write: Bool) -> Bool {
+        guard let file else { return true }
         let gone = known.subtracting(Self.read(file).map(\.target))
         if !gone.isEmpty { entries.removeAll { gone.contains($0.target) } }
         var ok = true

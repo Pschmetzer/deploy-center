@@ -7,8 +7,12 @@ import AppKit
 final class FakeReliefSignals: ReliefSignals {
     var starts: [Int32: UInt64] = [:]
     var sent: [String] = []
+    /// When set: whether this lock folder existed at each SIGSTOP.
+    var lock: URL?
+    var lockedAtStop: [Bool] = []
     func signal(_ pid: Int32, _ sig: Int32) -> Bool {
         guard starts[pid] != nil else { return false }
+        if sig == SIGSTOP, let lock { lockedAtStop.append(FileManager.default.fileExists(atPath: lock.path)) }
         sent.append("\(sig == SIGSTOP ? "STOP" : (sig == SIGCONT ? "CONT" : "\(sig)")) \(pid)"); return true
     }
     func startTime(_ pid: Int32) -> UInt64? { starts[pid] }
@@ -151,6 +155,13 @@ final class FakeReliefSignals: ReliefSignals {
     try? FileManager.default.removeItem(at: lock)
     expect("relief: lock free: paused", shared.pause(target: "80", kind: .background, name: "h", mb: 1, pids: [80], now: t0) != nil, true)
     expect("relief: written before the signal", PauseLedger.read(file).map(\.target), ["80"])
+    // `deploys perf resume` must not get between the write and the stop: the lock is held through every SIGSTOP.
+    fake.starts[90] = 9; fake.starts[91] = 10
+    fake.lock = lock
+    shared.pause(target: "90", kind: .background, name: "i", mb: 1, pids: [90, 91], now: t0)
+    expect("relief: lock held through the stops", fake.lockedAtStop, [true, true])
+    expect("relief: and released after", FileManager.default.fileExists(atPath: lock.path), false)
+    fake.lock = nil
     shared.resumeAll(now: t0)
 
     // --- the step: past the deadline always, when calm one at a time, oldest first ---
