@@ -72,8 +72,9 @@ deploys export [--format csv|json] [--what journal|costs|all] [--days 30] [--pro
 deploys clean [--root <dir>] [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]   # free disk space in old git worktrees: ignored build output, with --worktrees merged worktrees without changes, with --docker Docker's old build cache and dangling images (a report without --yes)
 deploys clean schedule on|off|status [--min-free 60]   # daily at 04:30, build output and Docker's old build cache, when less than <GB> are free
 deploys disk [--refresh] [--json]   # where the disk space goes: worktree build folders, Docker, package caches, Xcode, ~/Library/Caches, Trash, Claude folders (measured in parallel with a time limit, cached 6 hours)
-deploys disk free [--yes] [--json]   # free only what comes back (clean --docker, npm/pnpm/yarn/brew caches, old DerivedData, unavailable simulators); a report without --yes
+deploys disk free [--yes] [--json]   # free only what comes back (clean --docker, npm/pnpm/yarn/brew caches, old DerivedData, unavailable simulators and Xcode's test devices); a report without --yes
 deploys disk dupes [--min-mb 500] [--refresh] [--json]   # big files under the home folder that are there more than once (same size, then same SHA-256), with the GB in extra copies; deletes nothing (APFS clones share blocks, so the real gain can be smaller)
+deploys disk clear sim-runtimes [--yes] [--json]   # simulator runtimes that are not the newest of their platform (a list without --yes; not while Xcode runs)
 deploys disk schedule on|off|status [--min-free 100] [--yes]   # the perf agent runs `disk free --yes` when less than <GB> are free (docs/PERF.md)
 deploys disk history [--json]   # the free space the perf agent records once an hour (90 days kept), GB/day over the last 7 days and the days until full (null while space grows)
 deploys repos status [--no-fetch] [--json]   # local checkouts against origin/main: what a sync would do (changes nothing; docs/REPOS.md)
@@ -128,6 +129,7 @@ git diff A..B | deploys secrets --stdin # the same on a diff you pipe in (for Gi
 deploys ci owner/repo [<ref>] [--wait 30m]   # the CI verdict of a commit
 deploys window                          # is the deploy window (window.json) open now?
 deploys zones --zones Europe/Berlin,America/New_York,Asia/Tokyo   # the closed times of the deploy window for the next 7 days (--days) in each zone side by side; the team's zones can live in zones.json {"zones":[...]} (--json)
+deploys zones --at 18:00 [--date 2026-12-14]   # one time of this machine in every zone, and whether the deploy window is open then (--json)
 deploys window test "fri 16:00"         # would it be open then (the next Friday; also "16:00" today or "2026-12-24 16:00"), and which rule closes it; exit 1 when closed, --json
 deploys freeze                          # the closed times of window.json, numbered, and whether deploys are closed now (--json too)
 deploys freeze add fri 15:00            # close Fridays from 15:00 (<days>: fri, fri,sat, mon-fri, weekend, weekdays, daily; <to> is 24:00 unless given)
@@ -254,6 +256,7 @@ deploys schedule daily 09:00 --weekdays   # Monday to Friday only
 deploys schedule skip-next [--days 3]   # the next run (or the next 3) of the daily deploy starts nothing, the job stays on (a holiday); `schedule status` names the days, `schedule skip-clear` undoes it
 deploys schedule skip 2026-12-24 2026-12-31   # fixed days (holidays) start nothing, the job stays on; `--undo` takes a day back, `schedule skip-clear` all
 deploys agenda [--days 7] [--json]      # everything planned, soonest first: the daily deploy (with skipped days), prepare, deploy-at, the nightly check; a run that would deploy while the deploy window is closed is marked CLOSED with the rule
+deploys agenda --zones [America/New_York,Asia/Tokyo]   # each time in those zones too (without names: the ones of zones.json); --json: zones
 deploys deploy-at shop 18:00 --yes        # one production deploy later today (or "2026-12-24 18:00", at most 7 days ahead): the --yes now agrees to the commit at the head now; a moved branch or a missed time (--grace 30m) starts nothing; list, cancel <p>, --any-commit
 deploys autoship on | off | status          # deploy by itself when every waiting commit matches your patterns (autoship.json; off by default)
 deploys autoship run --dry-run              # one check now: what would start, and why the rest waits (run --yes deploys)

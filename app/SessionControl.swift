@@ -175,6 +175,21 @@ enum SessionControlText {
         return ([L("Claude Code sessions", "Claude-Code-Sitzungen") + " (" + counts(live) + ")"] + lines).joined(separator: "\n")
     }
 
+    /// One row as a line for a chat (IDEEN-23 7): folder, state, the running command or last step, what it waits
+    /// for, and why it hangs. Secrets are masked before the command is cut; folder names masked in demo mode.
+    static func rowText(_ s: ControlSession) -> String {
+        var parts = [Demo.mask(s.folder), s.stuck ? L("stuck", "hängt") : state(s)]
+        if let b = s.bash {
+            let c = LogTools.maskSecrets(b.command.replacingOccurrences(of: "\n", with: " "))
+            parts.append("Bash \(span(s.bashS ?? 0)): " + (c.count > 200 ? String(c.prefix(200)) + "…" : c))
+        } else if let l = lastStep(s) {
+            parts.append(l)
+        }
+        if let w = askingHint(s) ?? waitingHint(s) { parts.append(w) }
+        if s.stuck, let r = s.reason, !r.isEmpty { parts.append(LogTools.maskSecrets(reasonText(r))) }
+        return parts.joined(separator: " · ")
+    }
+
     /// "Sent 2 min ago: What is the status?" under the row (IDEEN-19 6): one line, masked, cut at 60 characters.
     static func sentNote(_ text: String, at: Date, now: Date) -> String {
         let one = LogTools.maskSecrets(text.replacingOccurrences(of: "\n", with: " "))
@@ -434,6 +449,15 @@ enum SessionControlText {
     static func copyableCommand(_ s: ControlSession) -> String? {
         guard let c = s.bash?.command, !c.isEmpty else { return nil }
         return LogTools.maskSecrets(c)
+    }
+
+    /// The command to continue the session in a terminal on this Mac (IDEEN-23 6): `cd '<folder>' && claude --resume <id>`,
+    /// the folder in single quotes (a quote inside is closed, escaped and reopened). Nil for an ID that is not plain
+    /// letters, digits and dashes, or an empty folder, so nothing odd ends up in a shell. Only copied, never run.
+    static func resumeCommand(_ s: ControlSession) -> String? {
+        let ok = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
+        guard !s.session.isEmpty, s.session.unicodeScalars.allSatisfy(ok.contains), !s.cwd.isEmpty else { return nil }
+        return "cd '" + s.cwd.replacingOccurrences(of: "'", with: #"'\''"#) + "' && claude --resume " + s.session
     }
 
     /// Seconds between two reads (IDEEN-21 6): every 5 while the window is open, every 20 otherwise.
@@ -1130,6 +1154,9 @@ struct SessionControlView: View {
                         .help(L("Show the session's transcript file in the Finder", "Die Verlaufsdatei der Sitzung im Finder zeigen"))
                         .accessibilityLabel(L("Show the transcript in Finder", "Verlauf im Finder zeigen"))
                 }
+                Button { Pasteboard.copy(SessionControlText.rowText(s)) } label: { Image(systemName: "doc.on.doc") }
+                    .help(L("Copy this row as text for a chat (secrets masked)", "Diese Zeile als Text für einen Chat kopieren (Geheimnisse maskiert)"))
+                    .accessibilityLabel(L("Copy the row", "Zeile kopieren"))
                 if let c = SessionControlText.copyableCommand(s) {
                     Button { Pasteboard.copy(c) } label: { Image(systemName: "terminal") }
                         .help(L("Copy the running command (secrets masked)", "Den laufenden Befehl kopieren (Geheimnisse maskiert)"))
@@ -1141,7 +1168,13 @@ struct SessionControlView: View {
                                                           : L("Turn off the notifications of this session until it ends", "Mitteilungen dieser Sitzung ausschalten, bis sie endet"))
                     .accessibilityLabel(store.muted.contains(s.session) ? L("Unmute", "Stummschaltung aufheben") : L("Mute", "Stumm schalten"))
                 Button { Pasteboard.copy(s.session) } label: { Image(systemName: "number") }
-                    .help(L("Copy the session ID (for claude --resume)", "Sitzungs-ID kopieren (für claude --resume)"))
+                    .help(L("Copy the session ID (for claude --resume); right-click for the whole command",
+                            "Sitzungs-ID kopieren (für claude --resume); Rechtsklick für den ganzen Befehl"))
+                    .contextMenu {
+                        if let c = SessionControlText.resumeCommand(s) {
+                            Button(L("Copy the command to resume it", "Befehl zum Fortsetzen kopieren")) { Pasteboard.copy(c) }
+                        }
+                    }
                     .accessibilityLabel(L("Copy the session ID", "Sitzungs-ID kopieren"))
             }.controlSize(.small)
         }

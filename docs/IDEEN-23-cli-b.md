@@ -20,6 +20,6 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde.
 ## Zeiten
 
 7. `deploys snooze <p> --until <YYYY-MM-DD[THH:MM]>` – bis zu einem festen Zeitpunkt statt einer Dauer. Beleg: „bis Montag früh“ heißt heute Stunden ausrechnen. Status: PR.
-8. `agenda --zones <a,b>` – jede geplante Zeit zusätzlich in anderen Zeitzonen (Standard: die aus `zones`). Beleg: `zones` zeigt Sperrzeiten in mehreren Zonen, `agenda` nur in der eigenen. Status: offen.
-9. `deploys zones --at <HH:MM> [--date <YYYY-MM-DD>]` – eine Uhrzeit in allen Team-Zonen, mit dem Hinweis, ob das Fenster dann offen ist. Beleg: „18:00 bei uns, wie spät ist das drüben, und dürfen wir dann?“ braucht heute zwei Befehle und Kopfrechnen. Status: offen.
+8. `agenda --zones <a,b>` – jede geplante Zeit zusätzlich in anderen Zeitzonen (Standard: die aus `zones`). Beleg: `zones` zeigt Sperrzeiten in mehreren Zonen, `agenda` nur in der eigenen. Status: PR.
+9. `deploys zones --at <HH:MM> [--date <YYYY-MM-DD>]` – eine Uhrzeit in allen Team-Zonen, mit dem Hinweis, ob das Fenster dann offen ist. Beleg: „18:00 bei uns, wie spät ist das drüben, und dürfen wir dann?“ braucht heute zwei Befehle und Kopfrechnen. Status: PR.
 10. `failing` nennt einen offenen `claim` („Alex ist dran: Migration prüfen“) neben dem Fehlschlag. Beleg: `outages` zeigt Ansprüche, `failing` nicht; wer dort schaut, fängt dieselbe Arbeit noch einmal an. Status: offen.
