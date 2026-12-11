@@ -34,7 +34,7 @@
 #   deploys journal verify [--json]           check the chain of the journal (each line holds the hash of the one before)
 #   deploys journal export [--since D] [--project <p>]   the journal as CSV
 #   deploys journal report [--month YYYY-MM]  the month as Markdown: results and projects
-#   deploys journal backup [--keep 30]        a checked copy in config/backups; a broken chain is said (exit 1)
+#   deploys journal backup [--keep 30] | restore <file|latest> [--yes]   a checked copy in config/backups (a broken chain: exit 1); back in place
 #   deploys metrics [--out <file>]            waiting commits, their age, failures: Prometheus text (a textfile for Grafana)
 #   deploys status [--watch] [--no-github]    what is building or failed (--no-github: no GitHub calls)
 #   deploys watch <p> [<id>] [--preview] [--timeout 30m]   follow a deploy until it is live or failed
@@ -2901,7 +2901,8 @@ args_has() {  # args_has "<flag> <flag>…" <args…>
   local want=" $1 " a skip=""; shift
   for a in "$@"; do
     if [ -n "$skip" ]; then skip=""; continue; fi
-    case "$a" in --question|--force|--path|--expect|--note|--reason) skip=1; continue ;; esac
+    # The value of an option is not a flag: `deploy web --timeout -n` waits "-n", it is no dry run.
+    case "$a" in --question|--force|--path|--expect|--note|--reason|--timeout|--sha) skip=1; continue ;; esac
     case "$want" in *" $a "*) return 0 ;; esac
   done
   return 1
@@ -3088,7 +3089,9 @@ case "${1:-} ${2:-}" in
     while [ $# -gt 0 ]; do
       case "$1" in
         --preview) pv=1;; --wait) wait_=1;; --dry-run|-n) dry=1;;
-        --timeout) [ $# -ge 2 ] || die "--timeout takes a time like 30m: deploys deploy <project> --wait --timeout 30m"; wto="$2"; shift ;;
+        --timeout) [ $# -ge 2 ] || die "--timeout takes a time like 30m: deploys deploy <project> --wait --timeout 30m"
+          case "$2" in -*) die "--timeout takes a time like 30m, not \"$2\": deploys deploy <project> --wait --timeout 30m";; esac
+          wto="$2"; shift ;;
         --sha) [ -n "${2:-}" ] || die "Usage: deploys deploy <project> --sha <commit>"; sha="$2"; shift
           case "$sha" in *[!0-9a-fA-F]*|"") die "--sha takes a commit id (7 to 40 hex digits), not \"$sha\"";; esac
           [ "${#sha}" -ge 7 ] && [ "${#sha}" -le 40 ] || die "--sha takes a commit id (7 to 40 hex digits), not \"$sha\"";;
@@ -3262,7 +3265,7 @@ case "${1:-} ${2:-}" in
             + ($l | group_by([.name, .platform]) | sort_by(-length) | map("| \(.[0].name | gsub("[|\n]"; " ")) | \(.[0].platform | gsub("[|\n]"; " ")) | \(length) |") | join("\n")) end' "$jf"
       exit 0 ;;
     verify) ;;
-    backup) declare -F journal_backup_main >/dev/null || die "journal backup needs lib/insights.sh next to deploys."; journal_backup_main "${@:3}"; exit $? ;;
+    backup|restore) declare -F journal_backup_main >/dev/null || die "journal $2 needs lib/insights.sh next to deploys."; "journal_${2}_main" "${@:3}"; exit $? ;;
     *) die "Usage: deploys journal verify [--json] | export [--since D] [--project p] | report [--month YYYY-MM] | backup [--keep 30]" ;;
     esac
     [ -s "$jf" ] || { if [ "$json" = 1 ]; then echo '{"lines":0,"linked":0,"unlinked":0,"broken":[]}'; else echo "No journal yet."; fi; exit 0; }
