@@ -4,7 +4,7 @@
 #   deploys lint [--json]       exit 1 when a file has a problem; files that are not there are skipped
 #
 # Checked: window.json (deny rules: days, dates, from/to), budget.json (monthlyUsd), slo.json (percent), checklists.json
-# (lists of short texts), and for rules, prices, ignored, groups, guard, providers, clean, nightly, prepare and sessions that
+# (lists of short texts), limits, oncall, snoozed, deploy-at and owners (their fields, IDEEN-23-cli-b #6), and for rules, prices, ignored, groups, guard, providers, clean, nightly, prepare and sessions that
 # the file is valid JSON. Read-only. `deploys doctor` checks tools and access; this checks your files. Sourced by deploys;
 # uses CONFIG_DIR and die.
 # x-command: lint | check the settings files (window, budget, slo, checklists, rules …) for syntax and the fields each expects | deploys lint [--json]
@@ -30,6 +30,27 @@ lint_check() {
     budget) jq -r 'if type != "object" then "must be an object" elif (.monthlyUsd | type) != "number" or .monthlyUsd <= 0 then "\"monthlyUsd\" must be a number above 0" else empty end' "$f" ;;
     slo) jq -r 'if type != "object" then "must be an object" elif (.percent | type) != "number" or .percent < 1 or .percent > 100 then "\"percent\" must be a number from 1 to 100" else empty end' "$f" ;;
     checklists) jq -r 'if type != "object" then "must be an object: {\"project\": [\"point\"]}" else to_entries[] | .key as $k | if (.value | type) != "array" then "\"\($k)\" must be a list of texts" else (.value[] | select((type == "string" and length > 0 and length <= 200) | not) | "\"\($k)\": a point must be a text of 1 to 200 characters") end end' "$f" ;;
+    # IDEEN-23-cli-b #6: the fields of the files of limit, oncall, snooze, deploy-at and owners, not only the syntax.
+    limits) jq -r 'if type != "object" then "must be an object: {\"project\": {\"max\": 3, \"per\": \"h\"}}" else to_entries[] | .key as $k | .value
+      | if type != "object" then "\"\($k)\" must be an object with max and per"
+        else (if (.max | type) != "number" or .max < 1 or .max != (.max | floor) then "\"\($k)\": \"max\" must be a whole number of 1 or more" else empty end),
+             (if .per != "h" and .per != "d" then "\"\($k)\": \"per\" must be \"h\" or \"d\"" else empty end) end end' "$f" ;;
+    oncall) jq -r 'def day: type == "string" and test("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
+      if type != "object" then "must be an object with an \"oncall\" list"
+      else ((.oncall // []) | if type != "array" then "\"oncall\" must be a list" else to_entries[] | .key as $i | .value
+              | if type != "object" then "entry \($i + 1) must be an object with from and name"
+                else (if (.from | day) | not then "entry \($i + 1): \"from\" must be YYYY-MM-DD" else empty end),
+                     (if (.name | type) != "string" or .name == "" then "entry \($i + 1): \"name\" must be a text" else empty end) end end),
+           ((.swaps // {}) | if type != "object" then "\"swaps\" must be an object: {\"YYYY-MM-DD\": \"name\"}"
+              else to_entries[] | (if (.key | day) | not then "swap \(.key | tojson): the key must be YYYY-MM-DD" else empty end),
+                (if (.value | type) != "string" or .value == "" then "swap \(.key): the name must be a text" else empty end) end) end' "$f" ;;
+    snoozed) jq -r 'if type != "object" then "must be an object: {\"project\": <until, epoch seconds>}" else to_entries[] | select((.value | type) != "number") | "\"\(.key)\": the end must be a number (epoch seconds)" end' "$f" ;;
+    deploy-at) jq -r 'if type != "array" then "must be a list" else to_entries[] | .key as $i | .value
+      | if type != "object" then "entry \($i + 1) must be an object"
+        else (if (.name | type) != "string" or .name == "" or (.platform | type) != "string" then "entry \($i + 1): \"name\" and \"platform\" must be texts" else empty end),
+             (if (.at | type) != "number" then "entry \($i + 1): \"at\" must be a number (epoch seconds)" else empty end) end end' "$f" ;;
+    owners) jq -r 'if type != "object" or (has("owners") | not) or (.owners | type) != "object" then "must be an object with an \"owners\" object: {\"owners\": {\"project\": \"team\"}}"
+      else .owners | to_entries[] | select((.value | type) != "string" or .value == "") | "\"\(.key)\": the owner must be a text" end' "$f" ;;
     *) : ;;
   esac
 }

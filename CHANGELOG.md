@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys lint` checks the fields of `limits.json`, `oncall.json`, `snoozed.json`, `deploy-at.json` and `owners.json`, not only their JSON
 - `deploys tips` suggests `deploys journal backup` (and `journal restore`) once there is a journal and no copy of it
 - `deploys doctor --text` says how old the newest journal backup is: a `FIX` after 14 days (`DEPLOYS_BACKUP_DAYS`), a note when there is none yet
 - `deploys oncall at <YYYY-MM-DD>` says who is on call on that day, a swap counted (`--json` too)
