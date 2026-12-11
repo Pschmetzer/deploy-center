@@ -282,3 +282,29 @@ coloured by the guard's own limits (`maxLoadPerCore`, `redLoadPerCore`, `maxSwap
 disk.json), the last 60 minutes as small charts with the limits as dashed lines, and the biggest consumers as bars.
 The history comes from the agent: one line a minute in `perf/history.jsonl` in the config folder, the last 24 hours
 kept (`DEPLOYS_PERF_HISTORY_SEC` sets another window, for tests).
+
+### Relieve the Mac
+
+While the Mac is overloaded (load per core over `maxLoadPerCore`, memory pressure or swapping, or macOS's thermal
+state "serious" or worse), the panel shows "Relieve the Mac": a short list, ranked by what helps against the cause
+(memory freed under memory pressure, CPU freed when the CPU is busy or hot), each line with what it frees and one
+button. Nothing happens without a click; "Relieve now" runs the ticked lines after one confirmation that lists them.
+
+| Suggestion | Button |
+| --- | --- |
+| An app not in front for 15 minutes with 300 MB or 10 % CPU | Quit, like ⌘Q (the same quit as "Quitting apps" above: unsaved documents ask first) |
+| A dev server or test browser without a terminal; a check or `npm exec` helper without a Claude Code session above it | Pause (SIGSTOP for the tree), or Quit (`deploys perf reap --pid`) |
+| An MCP server, anything with a terminal, a check under a live session | Quit only: a pause would hang the session or the terminal |
+| An idle Docker stack | Stop (the same as under "Docker") |
+| The busiest idle Claude Code session | Pause when it has no terminal (the Claude app's sessions), else "End …" with the usual question |
+| Spotlight, Time Machine, photo analysis, downloads, iCloud Drive using CPU | A hint what you can do; no button, nothing needs admin rights |
+
+Never suggested: the app in front, Claude, terminals, Xcode, the Simulator, Finder, the Dock, apps inside macOS,
+Deploy Center, and the apps under "Never suggest …" (`"quitApps": {"neverSuggest": [bundle ids]}` in `perf.json`).
+A pause frees CPU, not memory: macOS can compress or swap the paused memory out. Paused processes are listed with
+Resume (and Quit) and resume on their own: one a minute once the Mac has been calm for 10 minutes, each after 30
+minutes at the latest, and all when Deploy Center quits or starts again after a crash. The agent resumes them after the
+30 minutes too, when the app is not running (`perf/relief-paused.json`, only the same process by its start time); the
+cleanup passes leave paused processes alone. `deploys perf resume` lists them, `--yes` resumes them now. A small
+history (`perf/relief-history.json`, the last 50, on this Mac only) shows what was paused or quit, when, and the load
+and free memory 3 minutes later from `perf/history.jsonl`.

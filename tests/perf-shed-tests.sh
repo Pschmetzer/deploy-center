@@ -128,4 +128,32 @@ expect "and in --json" "$(json=1 perf_clean_main | jq -c '.apps')" '[{"name":"Ex
 echo '{}' > "$DEPLOYS_CONFIG/perf.json"
 expect "off: nothing about apps" "$(json=0 perf_clean_main | grep -c 'apps\|quit app')" "0"
 
+# --- what the app paused ("Relieve the Mac"): resumed by the tick past its deadline, never a reused pid ---
+# Only a `sleep` this script starts itself is stopped and continued.
+rf="$DEPLOYS_CONFIG/perf/relief-paused.json"
+sleep 120 & sp=$!
+kill -STOP "$sp"
+ls_now="$(perf_relief_lstart "$sp")"
+printf '[{"target":"%s","kind":"background","name":"example dev","at":%s,"deadline":%s,"procs":[{"pid":%s,"start":1,"lstart":"%s"}]}]' "$sp" "$now" $((now + 1800)) "$sp" "$ls_now" > "$rf"
+expect "paused pids are listed for the cleanup passes" "$(perf_relief_pids)" "$sp"
+expect "before the deadline nothing is resumed" "$(perf_relief_resume)" "0"
+expect "the entry stays" "$(jq -r length "$rf")" "1"
+expect "perf resume lists it" "$(bash lib/perf.sh resume | grep -c 'paused  example dev  (1 processes, resumes by itself in 30 min)')" "1"
+case "$(ps -o stat= -p "$sp")" in *T*) ok "still stopped" ;; *) fail "still stopped" "$(ps -o stat= -p "$sp")" ;; esac
+printf '[{"target":"x","kind":"background","name":"other","at":1,"deadline":2,"procs":[{"pid":%s,"start":1,"lstart":"Mon Jan  1 00:00:00 2001"}]}]' "$sp" > "$rf"
+expect "another start time: a reused pid is not touched" "$(perf_relief_resume)" "0"
+case "$(ps -o stat= -p "$sp")" in *T*) ok "reused pid stays as it was" ;; *) fail "reused pid stays as it was" "$(ps -o stat= -p "$sp")" ;; esac
+expect "an expired entry is dropped anyway" "$([ -f "$rf" ] && echo kept || echo gone)" "gone"
+printf '[{"target":"%s","kind":"background","name":"example dev","at":1,"deadline":2,"procs":[{"pid":%s,"start":1,"lstart":"%s"}]}]' "$sp" "$sp" "$ls_now" > "$rf"
+expect "past the deadline: resumed" "$(perf_relief_resume)" "1"
+case "$(ps -o stat= -p "$sp")" in *T*) fail "running again" "still stopped" ;; *) ok "running again" ;; esac
+expect "and the file is gone" "$([ -f "$rf" ] && echo kept || echo gone)" "gone"
+kill -STOP "$sp"
+printf '[{"target":"%s","kind":"background","name":"example dev","at":%s,"deadline":%s,"procs":[{"pid":%s,"start":1,"lstart":"%s"}]}]' "$sp" "$now" $((now + 1800)) "$sp" "$ls_now" > "$rf"
+expect "perf resume without --yes changes nothing" "$(bash lib/perf.sh resume >/dev/null; jq -r length "$rf")" "1"
+expect "perf resume --yes resumes all now" "$(bash lib/perf.sh resume --yes)" "perf resume: 1 processes resumed."
+case "$(ps -o stat= -p "$sp")" in *T*) fail "resumed by hand" "still stopped" ;; *) ok "resumed by hand" ;; esac
+expect "nothing paused" "$(bash lib/perf.sh resume)" "perf resume: nothing is paused."
+kill "$sp" 2>/dev/null; wait "$sp" 2>/dev/null
+
 [ "$fails" = 0 ] && echo "perf-shed: all passed" || { echo "perf-shed: $fails failed"; exit 1; }

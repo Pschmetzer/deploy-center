@@ -98,6 +98,29 @@ iTerm, Xcode, Simulator, Finder, Deploy Center. `deploys perf clean` zeigt, was 
 `deploys perf gate` startet schwere Befehle bei Gelb oder Rot mit niedriger Priorität (`taskpolicy -b`);
 `"lowPriority": false` in `perf.json` schaltet das ab.
 
+## Mac entlasten
+
+Solange der Mac überlastet ist (Last pro Kern über `maxLoadPerCore`, Speicherdruck oder Auslagern, oder macOS meldet
+die Temperatur „ernst“ oder schlimmer), zeigt das Fenster „Mac entlasten“: eine kurze Liste, sortiert nach dem, was
+gegen die Ursache hilft (bei Speicherdruck freier Speicher, bei hoher Last oder Hitze freie CPU), jede Zeile mit dem,
+was sie freigibt, und einem Knopf. Ohne Klick passiert nichts; „Jetzt entlasten“ führt die angehakten Zeilen nach einer
+Bestätigung aus, die sie auflistet.
+
+- Apps, seit 15 Minuten nicht im Vordergrund, mit 300 MB oder 10 % CPU: Beenden wie ⌘Q (dasselbe Beenden wie oben).
+- Dev-Server und Test-Browser ohne Terminal, Checks und `npm exec` ohne Claude-Code-Sitzung darüber: Pausieren
+  (SIGSTOP für den Baum) oder Beenden. MCP-Server, alles mit Terminal und Checks unter einer Sitzung: nur Beenden.
+- Ungenutzte Docker-Stacks: Stoppen. Die geschäftigste wartende Claude-Code-Sitzung: Pausieren ohne Terminal, sonst
+  „Beenden …“ mit der üblichen Rückfrage.
+- Spotlight, Time Machine, Foto-Analyse, Downloads, iCloud Drive: nur ein Hinweis, was du tun kannst.
+
+Nie vorgeschlagen: die App vorne, Claude, Terminals, Xcode, Simulator, Finder, Dock, Apps von macOS, Deploy Center und
+die Apps unter „Nie vorschlagen …“ (`"quitApps": {"neverSuggest": [...]}` in `perf.json`). Pausieren gibt CPU frei,
+keinen Speicher. Pausiertes steht mit „Fortsetzen“ in der Liste und läuft von selbst weiter: eins pro Minute, sobald
+der Mac 10 Minuten ruhig ist, spätestens nach 30 Minuten, und alles, wenn Deploy Center beendet wird oder nach einem
+Absturz neu startet. Der Agent setzt nach 30 Minuten ebenfalls fort (`perf/relief-paused.json`); `deploys perf resume
+--yes` setzt sofort alles fort. Ein kleiner Verlauf (`perf/relief-history.json`, nur auf diesem Mac) zeigt, was wann
+pausiert oder beendet wurde und wie Last und freier Speicher 3 Minuten danach standen.
+
 ## Anzeigen und Verlauf
 
 Das Fenster hinter „Mac: …“ im Hauptfenster zeigt vier Anzeigen (Speicher, Last pro Kern, Swap, freie Platte) in den

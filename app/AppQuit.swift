@@ -14,6 +14,8 @@ struct QuitAppsConfig: Equatable {
     var apps: [String] = []
     var idleMin = 30
     var helpers = false
+    /// Never offered in "Relieve the Mac" (app/Relief.swift), bundle ids; the person edits it there.
+    var neverSuggest: [String] = []
 }
 
 enum QuitApps {
@@ -45,6 +47,7 @@ enum QuitApps {
         c.apps = (q["apps"] as? [String] ?? []).filter(allowed)
         c.idleMin = max(5, q["idleMin"] as? Int ?? 30)
         c.helpers = q["helpers"] as? Bool ?? false
+        c.neverSuggest = q["neverSuggest"] as? [String] ?? []
         return c
     }
 
@@ -52,7 +55,8 @@ enum QuitApps {
     static func save(_ c: QuitAppsConfig) {
         var o: [String: Any] = [:]
         if let d = try? Data(contentsOf: confFile), let x = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { o = x }
-        o["quitApps"] = ["enabled": c.enabled, "apps": c.apps.filter(allowed), "idleMin": c.idleMin, "helpers": c.helpers]
+        o["quitApps"] = ["enabled": c.enabled, "apps": c.apps.filter(allowed), "idleMin": c.idleMin, "helpers": c.helpers,
+                         "neverSuggest": c.neverSuggest]
         guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]) else { return }
         try? FileManager.default.createDirectory(at: configDir, withIntermediateDirectories: true)
         try? d.write(to: confFile, options: .atomic)
@@ -145,6 +149,8 @@ struct RunningAppInfo: Identifiable, Equatable {
     let mb: Int
     let idleMin: Int
     let front: Bool
+    var pid: pid_t = 0
+    var path: String = ""
 }
 
 @MainActor
@@ -159,7 +165,9 @@ final class AppQuitter: ObservableObject {
     private var firstSeen: [pid_t: Date] = [:]
     private var tightSince: Date?
     private var keptOpen: Set<String> = []
-    private var pending: (app: NSRunningApplication, id: String, name: String, mb: Int, at: Date, family: [pid_t: UInt64])?
+    private typealias Pending = (app: NSRunningApplication, id: String, name: String, mb: Int, at: Date, family: [pid_t: UInt64])
+    /// Apps asked to quit and not gone yet: the automatic quit asks one at a time, a click in "Relieve the Mac" may add more.
+    private var pending: [Pending] = []
     private var lastQuit = Date.distantPast
     private var observing = false
 
@@ -194,7 +202,8 @@ final class AppQuitter: ObservableObject {
             let born = max(a.launchDate ?? firstSeen[pid] ?? now, started)
             let last = a.isActive ? now : max(lastActive[pid] ?? born, born)
             return RunningAppInfo(id: id, name: a.localizedName ?? id, mb: mb[a.processIdentifier] ?? 0,
-                                  idleMin: Int(now.timeIntervalSince(last) / 60), front: a.isActive)
+                                  idleMin: Int(now.timeIntervalSince(last) / 60), front: a.isActive,
+                                  pid: pid, path: a.bundleURL?.path ?? "")
         }.sorted { $0.mb > $1.mb }
         let alive = Set(pids)
         lastActive = lastActive.filter { alive.contains($0.key) }; firstSeen = firstSeen.filter { alive.contains($0.key) }
@@ -219,23 +228,32 @@ final class AppQuitter: ObservableObject {
         let now = Date()
         let pressed = level == "red" && memoryTight
         if pressed { tightSince = tightSince ?? now } else { tightSince = nil; keptOpen = [] }
-        if let p = pending {
+        for p in pending {
             if p.app.isTerminated {
                 finish(p)
             } else if now.timeIntervalSince(p.at) >= 30 {
-                keptOpen.insert(p.id); pending = nil
+                keptOpen.insert(p.id); pending.removeAll { $0.app == p.app }
                 Self.log("quit: \(p.name) stayed open (unsaved documents?); left alone until the pressure is over")
             }
         }
         writePlan(pressed: pressed)
-        guard config.enabled, pressed, pending == nil, let since = tightSince, now.timeIntervalSince(since) >= 300,
+        guard config.enabled, pressed, pending.isEmpty, let since = tightSince, now.timeIntervalSince(since) >= 300,
               now.timeIntervalSince(lastQuit) >= 120, shedSettled(now) else { return }
-        guard let c = candidates().first,
-              let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == c.id && !$0.isActive }) else { return }
-        lastQuit = now
-        Self.log("quit: asking \(c.name) to quit (red with memory pressure for \(Int(now.timeIntervalSince(since) / 60)) min, idle \(c.idleMin) min, about \(c.mb) MB)")
+        guard let c = candidates().first else { return }
+        if quitNow(c, why: "red with memory pressure for \(Int(now.timeIntervalSince(since) / 60)) min") { lastQuit = now }
+    }
+
+    /// Ask one app to quit, like ⌘Q: the automatic quit and a click in "Relieve the Mac" both come here. Never the app
+    /// in front, never one on the never list; an app with unsaved documents asks and stays open. False when it was not asked.
+    @discardableResult
+    func quitNow(_ c: RunningAppInfo, why: String) -> Bool {
+        guard QuitApps.allowed(c.id), !pending.contains(where: { $0.id == c.id }),
+              let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == c.id && !$0.isActive }) else { return false }
+        Self.log("quit: asking \(c.name) to quit (\(why), idle \(c.idleMin) min, about \(c.mb) MB)")
         let fam = (config.helpers ? app.bundleURL.map { QuitApps.family(of: app.processIdentifier, bundle: $0) } : nil) ?? [:]
-        if app.terminate() { pending = (app, c.id, c.name, c.mb, now, fam) } else { keptOpen.insert(c.id) }
+        if app.terminate() { pending.append((app, c.id, c.name, c.mb, Date(), fam)); return true }
+        keptOpen.insert(c.id)
+        return false
     }
 
     /// A shedding pass that just ran gets 90 s to show its effect (perf/shed-done, lib/perfshed.sh).
@@ -247,8 +265,8 @@ final class AppQuitter: ObservableObject {
         return now.timeIntervalSince(m) >= 90
     }
 
-    private func finish(_ p: (app: NSRunningApplication, id: String, name: String, mb: Int, at: Date, family: [pid_t: UInt64])) {
-        pending = nil
+    private func finish(_ p: Pending) {
+        pending.removeAll { $0.app == p.app }
         var extra = ""
         if config.helpers, let url = p.app.bundleURL {
             let pids = QuitApps.helpers(of: url, family: p.family)

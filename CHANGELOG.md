@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app: "Relieve the Mac" in the performance panel. While the Mac is overloaded (load, memory pressure, heat) it suggests, ranked by what helps, idle heavy apps to quit, dev servers and test browsers to pause, idle Docker stacks to stop and the busiest idle Claude Code session, each with what it frees and one button, plus hints for Spotlight or Time Machine. "Relieve now" runs the ticked ones after one confirmation. Paused processes resume by themselves (calm for 10 minutes, after 30 minutes at the latest, when the app quits; the agent too), and a small local history shows what helped. `deploys perf resume` lists and resumes them
 - `deploys compare <A> <B>` puts two projects side by side (platform, branch, live commit, state, age) and marks what differs; read only, `--json` for scripts
 - CLI: `deploys settings export` and `import` move rules, deploy window, budget, groups and the other settings to another Mac in one file, without keys or webhook URLs; import shows what changes first and writes only with `--yes`
 - CLI: `deploys slowbuilds` warns when a project's newest builds are more than 40% slower than its usual build time (a new dependency, a lost cache), from the journal; exit 1 for scripts

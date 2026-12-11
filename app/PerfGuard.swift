@@ -119,6 +119,7 @@ final class PerfMonitor: ObservableObject {
                 let s = self?.status
                 let fresh = s.map { Date().timeIntervalSince1970 - Double($0.time) < 180 } ?? false
                 await AppQuitter.shared.tick(level: fresh ? (s?.level ?? "unknown") : "unknown", memoryTight: fresh && (s?.memoryTight ?? false))
+                await ReliefCenter.shared.tick()  // "Relieve the Mac": suggestions and resuming (ReliefView.swift)
                 try? await Task.sleep(nanoseconds: 30_000_000_000)
             }
         }
@@ -335,6 +336,7 @@ struct PerfPanel: View {
                        "Last \(String(format: "%.1f", s.load.one)) auf \(s.load.cores) Kernen · Swap \(PerfText.gb(s.swap.usedMB)) · \(s.claudeSessions) Claude-Code-Sitzungen · \(s.checks.running) schwere Checks (Grenze \(s.checks.cap))"))
                     .font(.caption).foregroundStyle(.secondary)
                 Text(PerfText.admit(s)).font(.caption)
+                ReliefSection()
                 Divider()
                 PerfHistoryCharts(s: s)
                 Divider()
