@@ -18,4 +18,4 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 ## Hauptfenster
 
 9. Gespeicherte Suchen zeigen, wie viele Zeilen sie gerade treffen: „is:failed host:render (3)“. Dafür wandert der Suchfilter aus `visible` in eine testbare Funktion. Status: PR (`app/SearchFilter.swift`; `visible` nutzt dieselbe Funktion).
-10. ⇧⌘A hebt alle Haken auf (wie „Auswahl leeren“ im Mehr-Menü). Status: offen.
+10. ⇧⌘A hebt alle Haken auf (wie „Auswahl leeren“ im Mehr-Menü). Status: PR (im App-Menü an „Auswahl leeren“, in ⌘/ gelistet).
