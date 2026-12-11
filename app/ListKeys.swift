@@ -1,5 +1,5 @@
 // Deploy Center — The main list by keyboard (IDEEN-17 11): ↑/↓ move the highlighted row (the list's
-// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits; ⌥↓/⌥↑ jump
+// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits, ⌥⌘I copies its live commit; ⌥↓/⌥↑ jump
 // between failed rows (FailedJump.swift), ⇧⌥↓/⇧⌥↑ between waiting ones. Nothing here deploys.
 
 import Foundation
@@ -58,6 +58,16 @@ enum ListKeys {
     static func waitingCommitsURL(_ i: Item) -> URL? {
         guard let u = i.compareURL, SafeLink.ok(u) else { return nil }
         return u
+    }
+
+    /// ⌥⌘I copies the live commit (SHA) of the highlighted row (IDEEN-26 10), where the menu offers it: a known commit,
+    /// not a row whose deploy was only triggered, not in demo mode.
+    static func liveSha(_ i: Item, demo: Bool) -> String? {
+        guard !demo, !i.triggered, let sha = i.lastSha, !sha.isEmpty else { return nil }
+        return sha
+    }
+    static func shaToast(name: String, sha: String) -> String {
+        L("Live commit of \(name) copied: \(String(sha.prefix(7)))", "Live-Commit von \(name) kopiert: \(String(sha.prefix(7)))")
     }
 
     /// ⌥⌘S copies the summary of the highlighted row (IDEEN-23 10), as "Copy summary" in its menu; the toast says so.

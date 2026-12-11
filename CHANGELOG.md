@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Main window: ⌥⌘I copies the live commit (SHA) of the highlighted row.
 - Main window: ⌥⌘U shows the waiting commits of the highlighted row on its git host.
 - Claude Code sessions window: Esc in the search field empties it.
 - Claude Code sessions window: the "Message all waiting" sheet names who gets the message.
