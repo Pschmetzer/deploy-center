@@ -1535,6 +1535,9 @@ struct ContentView: View {
                 Button(L("Open the repo of the highlighted row", "Repo der hervorgehobenen Zeile öffnen")) { keyRepo() }
                     .keyboardShortcut("g", modifiers: [.command, .option])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Check the site of the highlighted row now", "Seite der hervorgehobenen Zeile jetzt prüfen")) { keyCheck() }
+                    .keyboardShortcut("k", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             }
             }
             }
@@ -1586,6 +1589,10 @@ struct ContentView: View {
     private func keyRepo() {
         guard let i = ListKeys.item(cursor, in: visible) else { return }
         if let u = ListKeys.repoURL(i, demo: Demo.on) { SafeLink.open(u) } else { NSSound.beep() }
+    }
+    private func keyCheck() {
+        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        if ListKeys.canCheckSite(i) { Task { await store.checkSiteNow(i) } } else { NSSound.beep() }
     }
     private func keyOpen() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }

@@ -1,5 +1,5 @@
 // Deploy Center — The main list by keyboard (IDEEN-17 11): ↑/↓ move the highlighted row (the list's
-// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo; ⌥↓/⌥↑ jump
+// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site; ⌥↓/⌥↑ jump
 // between failed rows (FailedJump.swift), ⇧⌥↓/⇧⌥↑ between waiting ones. Nothing here deploys.
 
 import Foundation
@@ -32,6 +32,13 @@ enum ListKeys {
     static func repoURL(_ i: Item, demo: Bool) -> URL? {
         guard !demo, let repo = i.repo, let u = URL(string: GitHost.web(repo)), SafeLink.ok(u) else { return nil }
         return u
+    }
+
+    /// ⌥⌘K checks the site of the highlighted row now (IDEEN-24 10), as "Check the site now" in its menu: one request
+    /// to a web address the row links to; nothing is deployed or rolled back. The result comes as a toast.
+    static func canCheckSite(_ i: Item) -> Bool {
+        guard let l = i.link, let u = URL(string: l) else { return false }
+        return ["http", "https"].contains(u.scheme?.lowercased() ?? "")
     }
 
     /// ⌥⌘S copies the summary of the highlighted row (IDEEN-23 10), as "Copy summary" in its menu; the toast says so.
