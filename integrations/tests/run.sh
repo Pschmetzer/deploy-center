@@ -74,7 +74,7 @@ case "\$*" in
   "plan --json") echo '{"estimate":true,"total":{"builds":2,"usd":1.2,"unpriced":0,"minutes":6},"projects":[{"platform":"vercel","name":"app-web","action":"would-deploy","usd":0.8},{"platform":"render","name":"api","action":"would-deploy","usd":0.4},{"platform":"vercel","name":"site","action":"would-skip","usd":null}]}' ;;
   "repos last --json") echo '{"ranAt":"2026-01-01T00:00:00Z","applied":true,"repos":[],"summary":{"repos":2,"updated":1,"needsHand":1,"unmerged":0,"worktrees":0}}' ;;
   "control send "*) echo '{"sent":true}' ;;
-  "control list --json") echo '[{"session":"s1","state":"working","stuck":true},{"session":"s2","state":"working","stuck":false},{"session":"s3","state":"ended","stuck":false}]' ;;
+  "control list --json") echo '[{"session":"s1","state":"working","stuck":true,"bash":{"command":"curl -H \\"Authorization: Bearer ghp_abcdefghijklmnop1234\\" https://api.example.invalid"}},{"session":"s2","state":"working","stuck":false},{"session":"s3","state":"ended","stuck":false}]' ;;
   "local-sessions --json") echo '{"level":"yellow","local":{"count":9,"max":30,"over":false},"cloud":{"count":null,"status":"unknown"},"bursts":[],"duplicates":[],"hint":null}' ;;
   "idle --days "*" --json") echo "[{\"platform\":\"render\",\"name\":\"old-api\",\"lastAt\":1,\"days\":\$3}]" ;;
   "certs --days "*" --json") echo "[{\"platform\":\"vercel\",\"name\":\"app-web\",\"host\":\"app-web.example.invalid\",\"daysLeft\":5,\"expiring\":true}]" ;;
@@ -552,6 +552,14 @@ echo '{"title":"x","projects":[{"name":"app-web","url":"https://a.redir.test/"},
 STATUSPAGE_RETRY_WAIT=0 sp --config "$tmp/sp-redir.json" --out "$tmp/spr" >/dev/null
 expect "statuspage: a redirect to localhost is not followed" "$(grep -c '127.0.0.1' "$tmp/sp-curl.log")" 0
 expect "statuspage: a redirect to a public host is followed" "$(grep -c 'next.up.test' "$tmp/sp-curl.log")" 1
+# Other spellings of a private address (curl reads them as 127.0.0.1 or 169.254.169.254) are no public host.
+eval "$(sed -n '/^public_url() {/,/^}/p' statuspage/statuspage.sh)"
+for u in http://0x7f.0.0.1/ http://0177.0.0.1/ http://0251.0376.0251.0376/ http://2130706433/ http://127.1/ https://localhost./ http://1.2.3.04/; do
+  public_url "$u" && fail "statuspage: $u is not public" "taken as public" || ok "statuspage: $u is not public"
+done
+for u in http://8.8.8.8/ https://example.com/ https://cafe.example/ https://dead.beef/x http://93.184.216.34:8080/; do
+  public_url "$u" && ok "statuspage: $u is public" || fail "statuspage: $u is public" "refused"
+done
 expect "statuspage: the hop's final answer counts" "$(jq -c '[.projects[] | .check.up]' "$tmp/spr/status.json")" '[false,true]'
 expect "statuspage: timeline is the last 30" "$(jq '.timeline | length' <<<"$st")" 30
 expect "statuspage: timeline newest first, only listed, live and failed" "$(jq -r '.timeline[0] | "\(.name) \(.result)"' <<<"$st")" "API failed"
@@ -707,6 +715,10 @@ if command -v ruby >/dev/null; then
   expect "action: a deploy: typo warns" "$(: > "$tmp/out"; DEPLOY_IN=True GITHUB_OUTPUT="$tmp/out" GITHUB_STEP_SUMMARY="$tmp/sum" bash "$tmp/changed.sh" 2>&1 | grep -c '::warning::deploy: "True"')" "1"
   DEPLOY_IN=true EVENT_NAME=pull_request_target run_step changed.sh; expect "action: deploy: true under pull_request_target is refused" "$?" 1
   DEPLOY_IN=true EVENT_NAME=pull_request_target ALLOW_UNTRUSTED=true run_step changed.sh; expect "action: allow-untrusted-event allows it" "$?" 0
+  for ev in issues issue_comment pull_request_review_comment discussion_comment watch; do
+    DEPLOY_IN=true EVENT_NAME=$ev run_step changed.sh; expect "action: deploy: true under $ev (anyone can start it) is refused" "$?" 1
+  done
+  DEPLOY_IN=true EVENT_NAME=push run_step changed.sh; expect "action: deploy: true under push is allowed" "$?" 0
   DEPLOY_IN=true EVENT_NAME=push run_step changed.sh; expect "action: deploy: true under push passes" "$?" 0
   rm -f "$DEPLOYS_CONFIG/ignored.json"
   ONLY=api run_step changed.sh; expect "action: only keeps the named projects" "$(grep '^names=' "$tmp/out")" "names=api"

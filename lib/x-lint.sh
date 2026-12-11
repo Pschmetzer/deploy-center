@@ -34,6 +34,22 @@ lint_check() {
   esac
 }
 
+# lint_doctor_lines: `deploys doctor --text` (IDEEN-21-cli-b #9) — the settings files in the same "ok"/"FIX" form, so a broken
+# window.json shows up where people look first. One "ok" line when all are fine, one FIX line per file with a problem (its
+# first problem), nothing when there are no settings files. A FIX makes `doctor --text --strict` exit 1.
+lint_doctor_lines() {
+  local name f probs checked=0 bad=0
+  for name in $LINT_FILES; do
+    f="$CONFIG_DIR/$name.json"; [ -f "$f" ] || continue
+    checked=$((checked + 1))
+    probs="$(lint_check "$name" "$f" | head -n 1)"
+    [ -n "$probs" ] || continue
+    bad=$((bad + 1)); printf 'FIX  settings: %s.json: %s   -> deploys lint\n' "$name" "$probs"
+  done
+  if [ "$checked" -gt 0 ] && [ "$bad" = 0 ]; then printf 'ok   settings files (%s checked, deploys lint)\n' "$checked"; fi
+  return 0
+}
+
 x_lint_main() {
   local name f probs rows="[]" bad=0 checked=0
   [ "$#" -eq 0 ] || die "Unknown option $1. Usage: deploys lint [--json]"
