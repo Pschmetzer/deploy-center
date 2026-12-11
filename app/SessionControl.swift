@@ -436,6 +436,15 @@ enum SessionControlText {
         return LogTools.maskSecrets(c)
     }
 
+    /// The command to continue the session in a terminal on this Mac (IDEEN-23 6): `cd '<folder>' && claude --resume <id>`,
+    /// the folder in single quotes (a quote inside is closed, escaped and reopened). Nil for an ID that is not plain
+    /// letters, digits and dashes, or an empty folder, so nothing odd ends up in a shell. Only copied, never run.
+    static func resumeCommand(_ s: ControlSession) -> String? {
+        let ok = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
+        guard !s.session.isEmpty, s.session.unicodeScalars.allSatisfy(ok.contains), !s.cwd.isEmpty else { return nil }
+        return "cd '" + s.cwd.replacingOccurrences(of: "'", with: #"'\''"#) + "' && claude --resume " + s.session
+    }
+
     /// Seconds between two reads (IDEEN-21 6): every 5 while the window is open, every 20 otherwise.
     static func interval(windowOpen: Bool) -> UInt64 { windowOpen ? 5 : 20 }
 
@@ -1141,7 +1150,13 @@ struct SessionControlView: View {
                                                           : L("Turn off the notifications of this session until it ends", "Mitteilungen dieser Sitzung ausschalten, bis sie endet"))
                     .accessibilityLabel(store.muted.contains(s.session) ? L("Unmute", "Stummschaltung aufheben") : L("Mute", "Stumm schalten"))
                 Button { Pasteboard.copy(s.session) } label: { Image(systemName: "number") }
-                    .help(L("Copy the session ID (for claude --resume)", "Sitzungs-ID kopieren (für claude --resume)"))
+                    .help(L("Copy the session ID (for claude --resume); right-click for the whole command",
+                            "Sitzungs-ID kopieren (für claude --resume); Rechtsklick für den ganzen Befehl"))
+                    .contextMenu {
+                        if let c = SessionControlText.resumeCommand(s) {
+                            Button(L("Copy the command to resume it", "Befehl zum Fortsetzen kopieren")) { Pasteboard.copy(c) }
+                        }
+                    }
                     .accessibilityLabel(L("Copy the session ID", "Sitzungs-ID kopieren"))
             }.controlSize(.small)
         }

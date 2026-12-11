@@ -65,3 +65,15 @@ import AppKit
     expect("23-5 off", SessionControlText.hidingQuiet([old, fresh], false, pinned: []).shown.count, 2)
     expect("23-5 text", SessionControlText.quietHidden(2), L("2 quiet sessions hidden (nothing done for over 2 h)", "2 ruhige Sitzungen ausgeblendet (seit über 2 h nichts getan)"))
 }
+
+@MainActor func suite_round23_resume() {
+    // 6: the resume command, the folder quoted; nothing for an odd ID.
+    func at(_ id: String, _ cwd: String) -> ControlSession {
+        let json = #"{"session":"\#(id)","cwd":"\#(cwd)","pid":1,"state":"ended","lastAt":1,"lastEvent":null,"lastTool":null,"bash":null,"alive":false,"calls":[],"idleS":null,"bashS":null,"pending":false,"reason":null,"stuck":false}"#
+        return try! JSONDecoder().decode(ControlSession.self, from: Data(json.utf8))
+    }
+    expect("23-6 plain", SessionControlText.resumeCommand(controlSession20("ab-12")) ?? "nil", "cd '/w/shop' && claude --resume ab-12")
+    expect("23-6 quote in the folder", SessionControlText.resumeCommand(at("ab-12", "/w/it's here")) ?? "nil", #"cd '/w/it'\''s here' && claude --resume ab-12"#)
+    expect("23-6 odd ID", SessionControlText.resumeCommand(at("ab;rm", "/w/shop")) ?? "nil", "nil")
+    expect("23-6 no folder", SessionControlText.resumeCommand(at("ab-12", "")) ?? "nil", "nil")
+}
