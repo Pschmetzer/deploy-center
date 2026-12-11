@@ -43,5 +43,21 @@ expect "cli: json" "$(cli handover --json | jq -c '.open')" "[]"
 printf '%s' '{"deny":[{"days":["fri"],"from":"15:00","reason":"Friday"}]}' > "$DEPLOYS_CONFIG/window.json"
 has "cli: the window and the next change" "$(DEPLOYS_NOW="fri 16:00 2026-12-11" cli handover)" "CLOSED now (Friday); opens sat 00:00 2026-12-12"
 has "cli: open, closes" "$(DEPLOYS_NOW="thu 16:00 2026-12-10" cli handover)" "open; closes fri 15:00 2026-12-11 (Friday)"
+# the budget bridge (IDEEN-16 #27): a line when the month's forecast is near or over the budget
+b='{"warning":"near","spentUsd":40,"projectedUsd":45,"limitUsd":50}'
+has "text: budget near" "$(handover_from "$now" 24 '{}' </dev/null | jq -c --argjson b "$b" '. + {budget:$b}' | handover_print)" "Budget: near the end: the month ends at about \$45 of the \$50 budget, \$40 spent"
+case "$(handover_from "$now" 24 '{}' </dev/null | jq -c '. + {budget:{warning:null}}' | handover_print)" in *Budget*) fail "no warning: no budget line" "shown" ;; *) ok "no warning: no budget line" ;; esac
+expect "no budget file: null" "$(BUDGET="$tmp/none.json" handover_budget "$(date +%s)" /dev/null)" "null"
+printf '{"monthlyUsd":50}' > "$tmp/b.json"
+budget_spent() { echo '{"spentUsd":45}'; }
+d="$(date -u +%d)"; d=$((10#$d))
+expect "spent 45 of 50: near or over by the end of the month" "$(BUDGET="$tmp/b.json" handover_budget "$(date +%s)" /dev/null | jq -r '.warning // "none"' | grep -cE '^(near|over)$')" "1"
+budget_spent() { echo '{"spentUsd":null}'; }
+expect "spend unknown: null" "$(BUDGET="$tmp/b.json" handover_budget "$(date +%s)" /dev/null)" "null"
+unset -f budget_spent
+cp "$tmp/b.json" "$DEPLOYS_CONFIG/budget.json"
+expect "cli --json: no billing here, budget null" "$(cli handover --json | jq -c .budget)" "null"
+expect "cli --no-budget" "$(cli handover --no-budget --json | jq -c .budget)" "null"
+cli handover --nope >/dev/null 2>&1; expect "unknown option: exit 2" "$?" "2"
 has "more lists it" "$(cli more)" "handover"
 exit "$fails"
