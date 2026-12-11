@@ -648,8 +648,11 @@ expect "media-caches: a path with a newline is left alone" "$([ -f "$M/Nl.fcpbun
 # A bad DEPLOYS_MEDIA_DAYS does not switch the age check off.
 fill "$M/Fresh.fcpbundle/Event/Render Files" 64
 expect "media-caches: a bad DEPLOYS_MEDIA_DAYS counts as 30" "$(DEPLOYS_MEDIA_DAYS=x json=1 cli disk clear media-caches --json | jq -r '[.items[].name] | join(",")')" ""
+# Five days old: -mtime -00 would match only the last day, so a bad value must not admit it.
+fill "$M/Week.fcpbundle/Event/Render Files" 64
+find "$M/Week.fcpbundle" -exec perl -e '$t = time - 5 * 86400; utime $t, $t, @ARGV' {} +
 for v in 0 00 000 -1 1x; do
-  expect "media-caches: DEPLOYS_MEDIA_DAYS=$v counts as 30" "$(DEPLOYS_MEDIA_DAYS=$v json=1 cli disk clear media-caches --json | jq -r '[.items[].name | select(test("Fresh"))] | length')" 0
+  expect "media-caches: DEPLOYS_MEDIA_DAYS=$v counts as 30" "$(DEPLOYS_MEDIA_DAYS=$v json=1 cli disk clear media-caches --json | jq -r '[.items[].name | select(test("Fresh|Week"))] | length')" 0
 done
 expect "media-caches: DEPLOYS_MEDIA_DAYS=0 says 30 in the plan" "$(DEPLOYS_MEDIA_DAYS=00 json=1 cli disk clear media-caches --json | jq -r .what | grep -c 'for 30 days')" 1
 if [ "$(id -u)" != 0 ]; then   # root reads every folder
