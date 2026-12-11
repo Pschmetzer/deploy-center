@@ -51,8 +51,29 @@ expect "folder" "$(jq -r .cwd "$hb")" "/w/shop"
 j="$("$D" control list --json --stuck-min 0)"
 expect "listed as working" "$(jq -r '.[0].state' <<<"$j")" "working"
 expect "stuck at threshold 0" "$(jq -r '.[0].stuck' <<<"$j")" "true"
+case "$(jq -r '.[0].reason' <<<"$j")" in *"its limit is 0"*) ok "the reason names the limit" ;; *) fail "the reason names the limit" "$(jq -r '.[0].reason' <<<"$j")" ;; esac
 expect "the hung call is found" "$(jq -r '.[0].calls | length' <<<"$j")" "1"
 expect "not stuck at 20 min" "$("$D" control list --json | jq -r '.[0].stuck')" "false"
+
+# Stuck thresholds per command: a long build may run longer than a test.
+lim="$("$D" control limit --json)"
+expect "limit: xcodebuild is built in at 45 min" "$(jq -r '.xcodebuild' <<<"$lim")" "45"
+expect "limit: the test call gets the default" "$("$D" control list --json | jq -r '.[0].stuckAfterMin')" "20"
+"$D" control limit vitest 90 >/dev/null
+expect "limit: an own rule is written" "$(jq -r .vitest "$DEPLOYS_CONFIG/control/stuck.json")" "90"
+expect "limit: the matching call gets it" "$("$D" control list --json | jq -r '.[0].stuckAfterMin')" "90"
+expect "limit: a matching call is not stuck at --stuck-min 0" "$("$D" control list --json --stuck-min 0 | jq -r '.[0].stuck')" "false"
+"$D" control limit xcodebuild 60 >/dev/null
+expect "limit: an own rule overrides a built-in one" "$("$D" control limit --json | jq -r .xcodebuild)" "60"
+expect "limit: the text list marks built-in rules" "$("$D" control limit | grep -c '(built in)')" "$(jq -r 'length - 1' <<<"$lim")"
+"$D" control limit vitest --unset >/dev/null
+"$D" control limit xcodebuild --unset >/dev/null
+expect "limit: --unset goes back" "$("$D" control limit --json | jq -c '[.vitest, .xcodebuild]')" "[null,45]"
+expect "limit: a bad word is refused" "$("$D" control limit 'a;b' 5 >/dev/null 2>&1; echo $?)" "2"
+expect "limit: 0 minutes is refused" "$("$D" control limit vitest 0 >/dev/null 2>&1; echo $?)" "2"
+printf 'not json' > "$DEPLOYS_CONFIG/control/stuck.json"
+expect "limit: a broken file falls back to the built-in rules" "$("$D" control limit --json | jq -r .xcodebuild)" "45"
+rm -f "$DEPLOYS_CONFIG/control/stuck.json"
 
 expect "resolve by folder" "$("$D" control send shop 'kurz Status bitte' --json | jq -r .session)" "$sid"
 box="$DEPLOYS_CONFIG/control/inbox/$sid.jsonl"
