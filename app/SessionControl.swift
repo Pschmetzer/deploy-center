@@ -303,6 +303,11 @@ enum SessionControlText {
         let text = hay.joined(separator: "\n").lowercased()
         return words.allSatisfy { text.contains($0) }
     }
+    /// The one-click question (IDEEN-22 6): the first template. Not while a message still waits unread, so a
+    /// second click does not pile up the same question.
+    static var statusQuestion: String { templates[0] }
+    static func canAskStatus(_ s: ControlSession) -> Bool { s.live && !s.pending }
+
     /// "Only waiting (n)" (IDEEN-22 5): the live sessions in the state waiting, the ones a message to all reaches.
     static func onlyWaiting(_ list: [ControlSession], _ on: Bool) -> [ControlSession] { on ? list.filter { $0.state == "waiting" && !$0.stuck } : list }
     static func onlyWaitingTitle(_ n: Int) -> String { L("Only waiting (\(n))", "Nur wartende (\(n))") }
@@ -951,6 +956,9 @@ struct SessionControlView: View {
             }
             HStack {
                 Button(L("Message …", "Nachricht …")) { text = ""; composing = s }
+                Button(L("Status?", "Stand?")) { Task { await store.send(s, text: SessionControlText.statusQuestion) } }
+                    .disabled(!SessionControlText.canAskStatus(s))
+                    .help(L("Sends “\(SessionControlText.statusQuestion)” with one click", "Schickt mit einem Klick „\(SessionControlText.statusQuestion)“"))
                 Button(L("Ask to stop …", "Stoppen lassen …")) { Task { await store.stop(s) } }
                 if !Demo.on {
                     Button(L("Name …", "Name …")) { labelText = store.labels[s.session] ?? ""; labelFor = s }
