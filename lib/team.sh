@@ -144,23 +144,27 @@ def named($n): [cf[] | select(((.config.projects // {})[$n] != null) or ((.confi
 def fileof($n):
   (userrepo($n) // (named($n)[0] | if . then ((.config.projects // {})[$n].repo // .repo) else null end) // ($extra[$n].repo // null)) as $r
   | ([cf[] | select(.repo == $r)][0]) // named($n)[0] // null;
-def keep: with_entries(select(.key as $k | ["repo","branch","health","checks","window","approvals","ignored","platform"] | index($k)));
+def keep: with_entries(select(.key as $k | ["repo","branch","health","checks","window","approvals","ignored","platform","freeze"] | index($k)));
 def layers($n): fileof($n) as $f | [
   ($extra[$n] // null | if . then {from:"platform", v:(keep | with_entries(select(.value != null)))} else empty end),
-  (if $f then {from:($f | src), v:($f.config | {window, approvals, health} | with_entries(select(.value != null)))} else empty end),
+  (if $f then {from:($f | src), v:($f.config | {window, approvals, health, freeze} | with_entries(select(.value != null)))} else empty end),
   (if $f then {from:($f | src), v:(
       (if (($f.config.ignored // []) | index($n)) then {ignored:true} else {} end)
       + (if ($f.config.projects // {})[$n] then {repo:$f.repo} + ($f.config.projects[$n] | keep) else {} end))} else empty end),
   ($repos[$n] | if . != null and .repo then {from:"vercel-repos.json", v:({repo:"\(.org)/\(.repo)"} + (if .ref then {branch:.ref} else {} end))} else empty end),
   (if ($ign | index($n)) then {from:"ignored.json", v:{ignored:true}} else empty end),
   (if $win != null then {from:"window.json", v:{window:$win}} else empty end),
-  ($ov | {window, approvals, health} | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
+  ($ov | {window, approvals, health, freeze} | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
   (($ov.projects // {})[$n] // null | if . then {from:"overrides.json", v:keep} else empty end)];
 def userfile: . as $f | ["vercel-repos.json","ignored.json","window.json","overrides.json"] | index($f);
 def resolve($n):
   reduce (layers($n)[]) as $l ({approvals:{value:0, from:"default"}, ignored:{value:false, from:"default"}};
     reduce ($l.v | to_entries[]) as $e (.;
-      if $e.key == "approvals" and ($l.from | userfile) then
+      # A freeze (a closed span of days) adds up from every layer: no file and no Mac can lift another one.
+      if $e.key == "freeze" then
+        .freeze = {value:((.freeze.value // []) + [($e.value | if type == "array" then .[] else . end) | select(type == "object") | . + {source:$l.from}]),
+                   from:(if .freeze then "\(.freeze.from), \($l.from)" else $l.from end)}
+      elif $e.key == "approvals" and ($l.from | userfile) then
         # This Mac can only tighten it: a lower number here does not count (--force is for that).
         (if (($e.value // 0) > .approvals.value) then .approvals = {value:$e.value, from:$l.from} else . end)
       else .[$e.key] = {value:$e.value, from:$l.from} end));
@@ -411,15 +415,25 @@ TEAM_WINDOW_RULE='def hm: split(":") | (.[0] | tonumber) * 60 + ((.[1] // "0") |
   def says: "\((.days // ["every day"]) | join(", ")) \(.from // "00:00")–\(.to // "24:00")\(if .tz then " " + .tz else "" end)";
   (if type == "array" then . else [.] end) as $w
   | if any($w[]; open1) then {denied:false} else {denied:true, reason:"outside the shared deploy window (\($w | map(says) | join("; ")))"} end'
+# A shared freeze of deploy-center.json (docs/TEAM.md): closed from "from" to "to", both included, in "tz" (default UTC).
+# Each is a date (2026-12-20: the whole day) or a date and time (2026-12-20 15:00). Prints why it is closed now, or nothing.
+TEAM_FREEZE_RULE='def at($z): ($nows[$z] // $nows[""]) | "\(.date) \(.time)";
+  def start: (.from // "0000-01-01") | tostring | if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") then . + " 00:00" else sub("T"; " ") | .[0:16] end;
+  def stop: (.to // "9999-12-31") | tostring | if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") then . + " 24:00" else sub("T"; " ") | .[0:16] end;
+  [.[] | at(.tz // "UTC") as $n | select(start <= $n and $n < stop)][0] // empty
+  | "the shared deploy freeze\(if .reason then " \"" + (.reason | tostring | gsub("[\\x00-\\x1f\"]"; " ") | .[0:80]) + "\"" else "" end) (until \(.to // "further notice")\(if .tz then " " + .tz else "" end), \(.source // "deploy-center.json"))"'
 TEAM_EFF_CACHE=""
 team_eff_once() { if [ -z "$TEAM_EFF_CACHE" ]; then TEAM_EFF_CACHE="$(team_effective 2>/dev/null)" || TEAM_EFF_CACHE='{}'; fi; echo "$TEAM_EFF_CACHE"; }
 # team_window_denied <name>: why the shared window of that project is closed now, or nothing.
 team_window_denied() {
   team_on || return 0
-  local n="${1#*:}" w now
+  local n="${1#*:}" w now fz
   is_provider "${1%%:*}" || n="$1"
   w="$(team_eff_once | jq -c --arg n "$n" '.projects[$n].window.value // null | if type == "object" and has("deny") then null else . end' 2>/dev/null)"
-  [ -n "$w" ] && [ "$w" != null ] || return 0
+  fz="$(team_eff_once | jq -c --arg n "$n" '.projects[$n].freeze.value // [] | if type == "array" then . else [] end' 2>/dev/null)" || fz='[]'
+  [ -n "$fz" ] || fz='[]'
+  { [ -n "$w" ] && [ "$w" != null ]; } || [ "$fz" != '[]' ] || return 0
+  [ -n "$w" ] || w=null
   # DEPLOYS_NOW counts only with DEPLOYS_TESTING=1, as in now_parts.
   local testnow=""; [ -z "${DEPLOYS_NOW:-}" ] || [ "${DEPLOYS_TESTING:-}" != 1 ] || testnow=1
   # Every window reads the clock in its own zone ("" = this machine's).
@@ -433,6 +447,12 @@ team_window_denied() {
     else now="$(TZ="$z" LC_ALL=C date '+%a %H:%M %Y-%m-%d' | tr '[:upper:]' '[:lower:]')"; fi
     nows="$(jq -c --arg z "$z" --arg d "${now%% *}" --arg t "$(echo "$now" | cut -d' ' -f2)" --arg dt "${now##* }" \
       '. + {($z): {day:$d, time:$t, date:$dt}}' <<<"$nows")"
-  done < <(echo "$w" | jq -r '(if type == "array" then . else [.] end)[] | (.tz // "")' | sort -u)
+  done < <({ echo "$w" | jq -r 'if . == null then empty else (if type == "array" then . else [.] end)[] | (.tz // "") end'
+              echo "$fz" | jq -r '.[] | (.tz // "UTC")'; } | sort -u)
+  # A freeze first: it closes whatever the window says.
+  local why
+  why="$(echo "$fz" | jq -r --argjson nows "$nows" "$TEAM_FREEZE_RULE" 2>/dev/null)" || why="the shared deploy freeze of $n could not be read"
+  if [ -n "$why" ]; then echo "$why"; return 0; fi
+  [ "$w" != null ] || return 0
   echo "$w" | jq -r --argjson nows "$nows" "$TEAM_WINDOW_RULE"' | if .denied then .reason else empty end' 2>/dev/null || echo "the shared deploy window of $n could not be read"
 }

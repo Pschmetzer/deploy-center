@@ -41,14 +41,31 @@ your editor checks the file as you type.
 
 | Key | What it does |
 |---|---|
-| `approvals`, `health`, `window` at the top | Defaults for every project that deploys from this repo |
-| `projects.<name>` | One Vercel project or Render service: `platform`, `repo` (default: this repo), `branch`, `health`, `window`, `approvals`, `ignored` |
+| `approvals`, `health`, `window`, `freeze` at the top | Defaults for every project that deploys from this repo |
+| `projects.<name>` | One Vercel project or Render service: `platform`, `repo` (default: this repo), `branch`, `health`, `window`, `freeze`, `approvals`, `ignored` |
 | `ignored` | Left out of `deploys changed` and `deploy-changed` |
 | `groups.<name>` | Projects deployed together, in order. `deploys deploy shop` starts `shop-web` once `shop-api` is live |
 | `observers` | GitHub logins that may look but not deploy |
 
 `health` and `window` are stored and shown here. The safe-deploy checks use them (health check
 after a deploy, deploy windows). This file only says what they are.
+
+### A shared freeze
+
+`freeze` closes deploys for a span of days on every Mac that reads the file, whatever the window says:
+
+```json
+"freeze": [
+  { "from": "2026-12-20", "to": "2027-01-06", "reason": "Holidays", "tz": "Europe/Berlin" },
+  { "from": "2026-11-27 15:00", "to": "2026-11-27 23:00", "reason": "Launch" }
+]
+```
+
+`from` and `to` are both included: a date means the whole day, a date with `HH:MM` that minute, in `tz` (default UTC).
+At the top it holds for every project of the repo, under `projects.<name>` for one. Freezes add up: one in
+`overrides.json` on your Mac closes more, and nothing lifts one from the shared file. Inside a freeze, `deploys
+deploy`, `deploy-changed`, scheduled deploys and the app refuse with the reason and the end; `--force "why"` goes
+through and is journaled, like a closed window.
 
 ### Which repos are read
 
