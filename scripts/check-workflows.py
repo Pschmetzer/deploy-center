@@ -6,6 +6,9 @@ No workflow uses pull_request_target (it runs a fork's PR with this repo's secre
 `run:` script holds a ${{ }} expression: a PR title, branch name or input put there is pasted into the script as
 code (script injection); values reach a script through `env:` instead. The run: rule also covers the composite
 GitHub Action (integrations/action/action.yml).
+The example workflows people copy (examples/, integrations/*/examples/, docs/*.yml) follow the same rules for
+pinning, pull_request_target and run: scripts; this repo's own action may be pinned to a release tag (vX.Y.Z,
+which scripts/bump.sh moves), never to a branch such as @main.
 Usage: check-workflows.py [repo-root]. Stdlib only (a line scan, not a YAML parser)."""
 import re
 import sys
@@ -45,6 +48,28 @@ def run_expressions(name, text):
     return found
 
 
+def uses_target(text):
+    """A pull_request_target trigger: as a key (`  pull_request_target:`), or in a list after on: (not in a comment)."""
+    code = "\n".join(l.split(" #")[0] for l in text.split("\n") if not l.lstrip().startswith("#"))
+    return bool(re.search(r"^\s*-?\s*pull_request_target\s*:?\s*$", code, re.M)
+                or re.search(r"^on:.*\bpull_request_target\b", code, re.M))
+
+
+examples = sorted(list(root.glob("examples/*.yml")) + list(root.glob("integrations/*/examples/*.yml")) + list(root.glob("docs/*.yml")))
+for f in examples:
+    text = f.read_text(encoding="utf-8")
+    name = str(f.relative_to(root))
+    if uses_target(text):
+        problems.append(f"{name}: pull_request_target trigger (a fork's code with the secrets of whoever copies this)")
+    problems += run_expressions(name, text)
+    for m in re.finditer(r"^\s*-?\s*uses:\s*(\S+)", text, re.M):
+        ref = m.group(1)
+        if ref.startswith("./") or ref.startswith("docker://") or re.search(r"@[0-9a-f]{40}$", ref):
+            continue
+        if ref.startswith("Pschmetzer/deploy-center/") and re.search(r"@v\d+\.\d+\.\d+$", ref):
+            continue
+        problems.append(f"{name}: {ref} is not pinned (a commit SHA; this repo's action may use a release tag vX.Y.Z)")
+
 action = root / "integrations" / "action" / "action.yml"
 if action.is_file():
     problems += run_expressions("integrations/action/action.yml", action.read_text(encoding="utf-8"))
@@ -53,7 +78,7 @@ for f in files:
     name = f.name
     if not re.search(r"^permissions:", text, re.M):
         problems.append(f"{name}: no top-level permissions block")
-    if re.search(r"^\s*-?\s*pull_request_target\s*:?", text, re.M) or re.search(r"\bpull_request_target\b", text.split("\njobs:")[0]):
+    if uses_target(text):
         problems.append(f"{name}: pull_request_target trigger (a fork's code with this repo's secrets)")
     problems += run_expressions(name, text)
     head, _, body = text.partition("\njobs:\n")
@@ -77,5 +102,5 @@ for f in files:
                 problems.append(f"{name}: job {jn}: actions/checkout without persist-credentials: false")
 for p in problems:
     print(f"check-workflows: {p}", file=sys.stderr)
-print(f"check-workflows: {len(files)} workflows, {len(problems)} problems")
+print(f"check-workflows: {len(files)} workflows, {len(examples)} examples, {len(problems)} problems")
 sys.exit(1 if problems else 0)

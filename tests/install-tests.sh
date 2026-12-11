@@ -173,6 +173,34 @@ contains "bad checksum: says so" "$out" "SHA-256 mismatch"
 [ ! -e "$tmp/p5/bin/deploys" ] && [ ! -e "$tmp/p5/lib/deploys" ] && ok "bad checksum: nothing installed" \
   || fail "bad checksum: nothing installed" "files written"
 
+# Releases that are wrong in other ways: nothing is unpacked or installed, and the reason is named.
+evil_rel() {  # evil_rel <name> <command run inside the folder that becomes deploys-cli-9.0.0 (cwd: its parent)>: a base URL
+  local d="$tmp/evil-$1"; mkdir -p "$d/src/deploys-cli-9.0.0" "$d/r/latest/download" "$d/r/download/v9.0.0"
+  cp deploys "$d/src/deploys-cli-9.0.0/"; echo 9.0.0 > "$d/src/deploys-cli-9.0.0/VERSION"
+  (cd "$d/src" && eval "$2")
+  (cd "$d/r/download/v9.0.0" && printf '%s  %s\n' "$(sha256 deploys-cli-9.0.0.tar.gz)" deploys-cli-9.0.0.tar.gz > checksums.txt)
+  cp "$d/r/download/v9.0.0/"* "$d/r/latest/download/"
+  echo "file://$d/r"
+}
+# (tar itself strips a leading ../ when it packs: Python writes the name as it is)
+b="$(evil_rel dotdot 'echo x > evil.txt; python3 -I -c "import tarfile; t = tarfile.open(\"../r/download/v9.0.0/deploys-cli-9.0.0.tar.gz\", \"w:gz\"); t.add(\"deploys-cli-9.0.0\"); t.add(\"evil.txt\", arcname=\"deploys-cli-9.0.0/../../evil.txt\"); t.close()"')"
+out="$(DEPLOYS_INSTALL_BASE="$b" inst --prefix "$tmp/pe1")"; rc=$?
+expect "tarball with a .. path: refused" "$rc:$(grep -c 'outside its own folder' <<<"$out")" "1:1"
+[ ! -e "$tmp/pe1/bin/deploys" ] && ok "tarball with a .. path: nothing installed" || fail "tarball with a .. path: nothing installed" "installed"
+b="$(evil_rel link 'ln -s /etc deploys-cli-9.0.0/etc; tar -czf ../r/download/v9.0.0/deploys-cli-9.0.0.tar.gz deploys-cli-9.0.0')"
+out="$(DEPLOYS_INSTALL_BASE="$b" inst --prefix "$tmp/pe2")"; rc=$?
+expect "tarball with a symlink: refused" "$rc:$(grep -c 'a link or a special file' <<<"$out")" "1:1"
+[ ! -e "$tmp/pe2/bin/deploys" ] && ok "tarball with a symlink: nothing installed" || fail "tarball with a symlink: nothing installed" "installed"
+two="$tmp/two"; cp -R "$rel" "$two"
+printf '%s  deploys-cli-0.0.1.tar.gz\n' "$(printf 'a%.0s' $(seq 64))" >> "$two/latest/download/checksums.txt"
+out="$(DEPLOYS_INSTALL_BASE="file://$two" inst --prefix "$tmp/pe3")"; rc=$?
+expect "checksums.txt with two tarballs: refused" "$rc:$(grep -c 'more than one deploys-cli tarball' <<<"$out")" "1:1"
+out="$(inst --prefix "$tmp/pe4" --sha256 "$(printf 'b%.0s' $(seq 64))")"; rc=$?
+expect "--sha256 that does not match: refused" "$rc:$(grep -c 'not the .* you asked for' <<<"$out")" "1:1"
+[ ! -e "$tmp/pe4/bin/deploys" ] && ok "--sha256 mismatch: nothing installed" || fail "--sha256 mismatch: nothing installed" "installed"
+out="$(inst --prefix "$tmp/pe5" --sha256 "$(sha256 "$rel/latest/download/deploys-cli-$version.tar.gz")")"; rc=$?
+expect "--sha256 that matches: installs" "$rc" 0
+
 # A deploys this script did not put there (Homebrew, by hand) is not replaced without --force.
 mkdir -p "$tmp/p6/bin"; printf '#!/bin/sh\necho other\n' > "$tmp/p6/bin/deploys"; chmod +x "$tmp/p6/bin/deploys"
 out="$(inst --prefix "$tmp/p6")"; rc=$?
@@ -185,8 +213,12 @@ expect "foreign deploys: --force replaces it" "$("$tmp/p6/bin/deploys" --version
 
 # Uninstall.
 mkdir -p "$DEPLOYS_CONFIG"; echo '{}' > "$DEPLOYS_CONFIG/vercel-repos.json"
-out="$(inst --prefix "$prefix" --uninstall)"; rc=$?
+mkdir -p "$tmp/uh/Library/LaunchAgents"; for j in app.deploycenter.nightly com.deploycenter.repos-clean app.deploycenter.mac; do : > "$tmp/uh/Library/LaunchAgents/$j.plist"; done
+out="$(HOME="$tmp/uh" inst --prefix "$prefix" --uninstall)"; rc=$?
 expect "uninstall: exit 0" "$rc" 0
+contains "uninstall: names a scheduled job that still runs deploys" "$out" "app.deploycenter.nightly still runs deploys"
+contains "uninstall: also the com.deploycenter ones" "$out" "com.deploycenter.repos-clean still runs deploys"
+expect "uninstall: not the Mac app's own" "$(grep -c 'app.deploycenter.mac ' <<<"$out")" 0
 [ ! -e "$prefix/bin/deploys" ] && [ ! -e "$prefix/lib/deploys" ] && ok "uninstall: files gone" || fail "uninstall: files gone" "still there"
 [ ! -e "$prefix/share/man/man1/deploys.1" ] && ok "uninstall: the man page is gone too" || fail "uninstall: the man page is gone too" "still there"
 [ -f "$DEPLOYS_CONFIG/vercel-repos.json" ] && ok "uninstall: config stays" || fail "uninstall: config stays" "removed"
@@ -203,6 +235,12 @@ if [ "$(id -u)" != 0 ]; then
   contains "read-only prefix: says sudo is used" "$out" "run with sudo"
   [ -s "$tmp/sudo.log" ] && ok "read-only prefix: sudo was used" || fail "read-only prefix: sudo was used" "no sudo calls"
   expect "read-only prefix: installed" "$("$ro/bin/deploys" --version)" "$version"
+  # lib/deploys is ours but lib/ is not: the old folder is renamed inside lib/, so sudo is needed for that too.
+  ro2="$tmp/ro2"; mkdir -p "$ro2/bin" "$ro2/lib"; inst --prefix "$ro2" >/dev/null; chmod 555 "$ro2/lib"; : > "$tmp/sudo.log"
+  printf '#!/bin/sh\necho "$*" >> "%s/sudo.log"\nchmod u+w "%s/lib"\n"$@"\n' "$tmp" "$ro2" > "$fake/sudo"
+  out="$(PATH="$fake:$PATH" inst --prefix "$ro2" --force)"; rc=$?
+  expect "lib/ not writable, lib/deploys is: an update asks for sudo and works" "$rc:$(grep -c 'run with sudo' <<<"$out")" "0:1"
+  chmod 755 "$ro2/lib" 2>/dev/null || true
 else
   echo "skip sudo tests (running as root)"
 fi

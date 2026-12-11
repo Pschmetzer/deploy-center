@@ -31,6 +31,8 @@ deploys journal backup --keep 90 --dir /Volumes/Backup/deploys
 
 The chain is checked first, as `journal verify` does. A broken chain is copied all the same (it is evidence), with `-broken` in the file name, and the command says so and exits with `1`. When the journal is the same as the newest copy, nothing is written.
 
+`deploys doctor --text` says how old the newest copy is, and calls it a `FIX` after 14 days (`DEPLOYS_BACKUP_DAYS`).
+
 To put a copy back:
 
 ```bash
