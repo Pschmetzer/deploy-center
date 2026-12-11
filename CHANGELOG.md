@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reading a platform's list keeps the names for tab completion with 2 jq instead of 3 jq, grep, sort and 2 mktemp (about 40% quicker per read); a broken names.json is rebuilt on the next read instead of staying broken
 - Claude Code sessions window: is:named in the search finds sessions with an own name.
 - Netlify reads its sites' deploys `DEPLOYS_PARALLEL` at a time like the other platforms (it was always 8); Amplify, Coolify and DigitalOcean work out that limit once per read instead of once per app
 - The app's Claude Code session lines (local every minute, desktop every 5 minutes) and the deploy-freeze footer also ask less often on battery in the background and while the Mac is overloaded, like the main refresh
