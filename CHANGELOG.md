@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the reasons why a session counts as stuck are shown in German too (in the row, the notification and the copied report)
+
 - Claude Code sessions window: each session shows its CPU and memory with what runs under it ("CPU 140 % · 2.1 GB"), orange from 200 % CPU or 4 GB
 
 - Claude Code sessions window: the running Bash call shows its stuck limit (" · limit 20 min") and turns orange from three quarters of it
