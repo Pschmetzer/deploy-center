@@ -399,9 +399,9 @@ disk_run_step() {  # disk_run_step <id>
     simulators) disk_sim_free ;;
     worktrees-done)
       local l wt repo rc=0; l="$(disk_done_worktrees)"
+      # Clean as git sees it, but .env and other ignored files go to the backup folder first, as for old worktrees.
       if [ -n "$l" ]; then while IFS=$'\t' read -r wt repo; do
-        git -C "$repo" worktree remove --force "$wt" || rc=1
-        git -C "$repo" worktree prune 2>/dev/null || true
+        disk_retire_worktree "$wt" "$repo" || { echo "kept $wt: backup or removal failed"; rc=1; }
       done <<<"$l"; fi
       return "$rc" ;;
     worktrees-old)
@@ -610,9 +610,9 @@ disk_clear_run() {
       return 0 ;;
     worktrees-merged)
       local l wt repo rc=0; l="$(disk_done_worktrees named)"
+      # Clean as git sees it, but .env and other ignored files go to the backup folder first, as for old worktrees.
       if [ -n "$l" ]; then while IFS=$'\t' read -r wt repo; do
-        git -C "$repo" worktree remove --force "$wt" || rc=1
-        git -C "$repo" worktree prune 2>/dev/null || true
+        disk_retire_worktree "$wt" "$repo" || { echo "kept $wt: backup or removal failed"; rc=1; }
       done <<<"$l"; fi
       return "$rc" ;;
     worktrees-idle)

@@ -130,6 +130,11 @@ disk_old_worktrees() {  # disk_old_worktrees [named]: named = worktrees next to 
 disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
   local wt="$1" repo="$2" name dest ign kb before
   name="$(basename "$repo")-$(basename "$wt")"
+  # A worktree of the same name retired earlier keeps its backup: the ref and the folder get a number.
+  local b="$name" i=1
+  while git -C "$repo" rev-parse -q --verify "refs/deploy-center/backup/$name" >/dev/null 2>&1 || [ -e "$DISK_DIR/backup/$name" ]; do
+    i=$(( i + 1 )); name="$b-$i"
+  done
   if [ -n "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ]; then
     before="$(git -C "$repo" rev-parse -q --verify refs/stash 2>/dev/null || true)"
     git -C "$wt" stash push -u -q -m "deploy-center backup of $(basename "$wt")" || return 1
@@ -143,7 +148,7 @@ disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
     kb="$(cd "$wt" && printf '%s\n' "$ign" | tr '\n' '\0' | xargs -0 du -ck 2>/dev/null | tail -n 1 | cut -f1)"
     [ "${kb:-0}" -le 51200 ] || return 1
     dest="$DISK_DIR/backup/$name"; mkdir -p "$dest" || return 1
-    (cd "$wt" && printf '%s\n' "$ign" | while IFS= read -r f; do mkdir -p "$dest/$(dirname "$f")" && cp -pP "$f" "$dest/$f"; done) || return 1
+    (cd "$wt" && printf '%s\n' "$ign" | while IFS= read -r f; do mkdir -p "$dest/$(dirname "$f")" && cp -pP "$f" "$dest/$f" || exit 1; done) || return 1
   fi
   git -C "$repo" worktree remove --force "$wt" || return 1
   git -C "$repo" worktree prune 2>/dev/null || true

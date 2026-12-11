@@ -258,11 +258,16 @@ expect "clear unknown: refused" "$(cli disk clear volumes --yes >/dev/null 2>&1 
 
 # Finished Claude worktrees: only merged (same commit), clean ones go; branches stay.
 R="$tmp/code/proj"; mkdir -p "$R"; git -C "$R" init -q -b main; git -C "$R" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
-for b in a b c; do git -C "$R" worktree add -q -b "br-$b" "$R/.claude/worktrees/$b" 2>/dev/null; git -C "$R/.claude/worktrees/$b" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "$b"; done
+for b in a b c d; do git -C "$R" worktree add -q -b "br-$b" "$R/.claude/worktrees/$b" 2>/dev/null; git -C "$R/.claude/worktrees/$b" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "$b"; done
+# Ignored files are not "changes": a finished worktree goes, but its .env is backed up first. When a copy fails (d:
+# the fake cp fails for a.env, the copy after it works), the worktree stays.
+printf '.env\n*.env\n' >> "$R/.git/info/exclude"; echo SECRET=done > "$R/.claude/worktrees/a/.env"
+echo x > "$R/.claude/worktrees/d/a.env"; echo y > "$R/.claude/worktrees/d/z.env"
+printf '#!/bin/bash\ncase "$*" in *a.env*) exit 1 ;; esac\nexec /bin/cp "$@"\n' > "$tmp/bin/cp"; chmod +x "$tmp/bin/cp"
 echo dirty > "$R/.claude/worktrees/b/file.txt"
 git -C "$R/.claude/worktrees/b" add file.txt; git -C "$R/.claude/worktrees/b" -c user.email=t@t -c user.name=t commit -q -m b2; echo more >> "$R/.claude/worktrees/b/file.txt"
-oa="$(git -C "$R/.claude/worktrees/a" rev-parse HEAD)"; ob="$(git -C "$R/.claude/worktrees/b" rev-parse HEAD)"
-printf '#!/bin/bash\nprintf "br-a\\t%s\\nbr-b\\t%s\\nbr-c\\tdeadbeef\\n"\n' "$oa" "$ob" > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"
+oa="$(git -C "$R/.claude/worktrees/a" rev-parse HEAD)"; ob="$(git -C "$R/.claude/worktrees/b" rev-parse HEAD)"; od="$(git -C "$R/.claude/worktrees/d" rev-parse HEAD)"
+printf '#!/bin/bash\nprintf "br-a\\t%s\\nbr-b\\t%s\\nbr-c\\tdeadbeef\\nbr-d\\t%s\\n"\n' "$oa" "$ob" "$od" > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"
 printf '{"roots":["%s"]}' "$tmp/code" > "$DEPLOYS_CONFIG/clean.json"
 out="$(json=1 cli disk free --json)"
 expect "plan lists finished worktrees" "$(echo "$out" | jq -r '[.steps[] | select(.id == "worktrees-done")] | length')" 1
@@ -271,6 +276,9 @@ expect "merged clean worktree removed" "$([ -d "$R/.claude/worktrees/a" ] && ech
 expect "dirty worktree stays" "$([ -d "$R/.claude/worktrees/b" ] && echo kept)" kept
 expect "other commit than the PR stays" "$([ -d "$R/.claude/worktrees/c" ] && echo kept)" kept
 expect "branch stays" "$(git -C "$R" rev-parse -q --verify br-a >/dev/null && echo kept)" kept
+expect "finished worktree: .env backed up" "$(cat "$DEPLOYS_CONFIG/disk/backup/proj-a/.env" 2>/dev/null)" SECRET=done
+expect "finished worktree: a failed backup keeps it" "$([ -d "$R/.claude/worktrees/d" ] && echo kept || echo gone)" kept
+rm -f "$tmp/bin/cp"
 
 # transcript-days: a 5-day-old transcript goes with 3 days, stays with 14.
 P2="$HOME/.claude/projects/-x-days"; mkdir -p "$P2"; echo '{}' > "$P2/s5.jsonl"; touch -t "$(date -v-5d +%Y%m%d%H%M 2>/dev/null || date -d "5 days ago" +%Y%m%d%H%M)" "$P2/s5.jsonl"
