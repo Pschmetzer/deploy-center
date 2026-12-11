@@ -138,7 +138,8 @@ deploys failing --json || echo "etwas scheitert"
 ```
 
 Kein Netz und kein Schlüssel: gelesen wird nur das Journal, die Antwort kommt in Millisekunden (Cron, Shell-Prompt).
-`deploys status` fragt dagegen die Plattformen.
+`deploys status` fragt dagegen die Plattformen. Jedes Projekt nennt seinen Besitzer ([`deploys owners`](CLI.de.md)), und am
+Ende steht, wer heute Bereitschaft hat (`deploys oncall`), wo das eingetragen ist.
 
 ## ack: jemand kümmert sich
 

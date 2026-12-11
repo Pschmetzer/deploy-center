@@ -8,7 +8,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde.
 ## Übergabe und Bereitschaft
 
 1. `handover` nennt gesperrte Projekte (`lock`), schlummernde (`snooze`) und solche, die ihr `limit` gerade schließt. Beleg: `handover` liest nur Journal und Fenster; wer übernimmt, sieht eine Sperre erst, wenn ein Deploy abgelehnt wird. Status: PR.
-2. `failing` nennt bei jedem Fehlschlag den Besitzer (`owners.json`) und wer Bereitschaft hat (`oncall`). Beleg: `failing` kennt weder `owners` noch `oncall`. Status: offen.
+2. `failing` nennt bei jedem Fehlschlag den Besitzer (`owners.json`) und wer Bereitschaft hat (`oncall`). Beleg: `failing` kennt weder `owners` noch `oncall`. Status: PR.
 3. `deploys oncall swap <datum> <name>` – ein einzelner Tag mit jemand anderem, ohne die Rota umzuschreiben. Beleg: `oncall.json` kennt nur „ab Tag X“; ein getauschter Tag heißt heute zwei Einträge setzen und wieder entfernen. Status: offen.
 
 ## Planung
