@@ -56,3 +56,11 @@ import AppKit
     expect("28-6 is:working with a word", [stuck, waits, works].filter { SessionControlText.matches($0, "is:working shop") }.map(\.session), ["k"])
     expect("28-6 unknown token is text", SessionControlText.matches(works, "is:gone"), false)
 }
+
+@MainActor func suite_round28_ran() {
+    // 7: how long an ended session ran.
+    let json = #"{"session":"e","cwd":"/w/shop","pid":1,"state":"ended","lastAt":8200,"lastEvent":"SessionEnd","lastTool":null,"bash":null,"alive":false,"calls":[],"idleS":null,"bashS":null,"pending":false,"reason":null,"stuck":false,"startedAt":1000}"#
+    let e = try! JSONDecoder().decode(ControlSession.self, from: Data(json.utf8))
+    expect("28-7 ran", SessionControlText.ranFor(e) ?? "nil", L(" · ran 2 h", " · lief 2 h"))
+    expect("28-7 no start", SessionControlText.ranFor(controlSession20("a", state: "ended")) ?? "nil", "nil")
+}

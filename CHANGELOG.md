@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: a line under "Just ended" says how long that session ran.
 - Claude Code sessions window: the search understands is:stuck, is:waiting and is:working.
 - The app reloads less often on battery while it is in the background and while the Mac is overloaded (the load brake is red), at most four times the interval in Settings; the cloud sessions (every minute) and pull requests (every 5 minutes) are asked less often the same way; bringing the window to the front reloads lists older than two minutes at once
 - `deploys changed`, `status` and the app's refresh cost less: the branch heads are read with the ETag of the last answer, so a branch nobody pushed to comes back as "304 Not Modified", which GitHub does not count against the hourly budget (kept in `~/.config/deploys/etag`, cleared after a week unused); the GitHub answers of a refresh are counted with one `jq` per kind instead of one per repo (468 → 168 `jq` starts for 200 projects)
