@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the message sheet shows the last three texts already handed to that session
 - `deploys preview <project>` and `deploys deploy <project> --dry-run` list the points of your `deploys checklist` for that project (a reminder; nothing waits for them); `--json` has them as `checklist`
 - Main window: ⇧⌘A unticks all projects ("Clear the selection" in the menu); listed in ⌘/
 
