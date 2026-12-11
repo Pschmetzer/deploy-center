@@ -4,6 +4,10 @@ What you see the first time Deploy Center opens, and what each step does. Nothin
 
 The tour has three steps: **Skip** closes it, **Back** and **Next** move between steps, and you can show it again with **Show the first-start guide again** in Settings → Help.
 
+## Without an account: sample projects
+
+**Help → Try with sample projects …** (also a link on the setup screen) opens a window with made-up projects next to a short guide in four steps: connect a host, find your projects, what auto-deploy off changes, and what "waiting" means. You can tick sample projects and press **Deploy ticked (simulated)**: they build for a moment and go live, in that window alone. Nothing is read from an account and nothing is deployed.
+
 ## 1. Only look
 
 The app reads your projects from Vercel, Render and GitHub and shows how many still build on every push. It changes nothing. If something needed is missing, the step says so instead of saying "connected".

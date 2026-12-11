@@ -137,6 +137,8 @@ gitlab_api() {
     printf '%s\n' "$out"; return 0
   fi
   [ "$host" = "$(gitlab_host)" ] && tok="$(gitlab_token)"
+  # The token goes into a line of curl's config: a quote, backslash or line break would add a directive.
+  case "$tok" in *[\"\\]*|*[[:cntrl:]]*) echo "gitlab: the token has a character a token cannot have (quote, backslash or line break): set GITLAB_TOKEN again" >&2; return 1;; esac
   local cerr; cerr="$(umask 077; mktemp)"
   for try in 1 2 3; do
     # The token on stdin as a curl config line, so it never shows in the process list.

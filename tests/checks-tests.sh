@@ -75,6 +75,21 @@ rm "$tmp/cw/.github/workflows/y.yml"; grep -v timeout-minutes "$tmp/cw/.github/w
 expect "check-workflows: a job without timeout fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 1
 grep -v persist-credentials "$tmp/cw/.github/workflows/x.yml" > "$tmp/cw/.github/workflows/y.yml"
 expect "check-workflows: checkout keeping credentials fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 1
+# A composite action: its outside actions are pinned, and Dependabot watches its folder (else no update ever).
+mkdir -p "$tmp/cw/act/one"; rm -f "$tmp/cw/.github/workflows/y.yml"
+printf 'runs:\n  using: composite\n  steps:\n    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9\n' > "$tmp/cw/act/one/action.yml"
+expect "check-workflows: a composite action without dependabot.yml passes" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 0
+printf 'version: 2\nupdates:\n  - package-ecosystem: github-actions\n    directory: /\n  - package-ecosystem: npm\n    directory: /act/one\n' > "$tmp/cw/.github/dependabot.yml"
+expect "check-workflows: a composite action dependabot does not watch fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" 2>&1 >/dev/null | grep -c 'does not watch /act/one')" 1
+printf 'version: 2\nupdates:\n  - package-ecosystem: github-actions\n    directories:\n      - "/"\n      - "/act/one/"\n' > "$tmp/cw/.github/dependabot.yml"
+expect "check-workflows: listed under directories, it passes" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 0
+printf 'version: 2\nupdates:\n  - package-ecosystem: "github-actions"\n    directories: ["/", "/act/one"]\n' > "$tmp/cw/.github/dependabot.yml"
+expect "check-workflows: the inline [..] list counts too" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 0
+printf 'runs:\n  using: composite\n  steps:\n    - uses: actions/cache@v4\n' > "$tmp/cw/act/one/action.yml"
+expect "check-workflows: a composite action pinned to a tag fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" 2>&1 >/dev/null | grep -c 'actions/cache@v4 is not pinned')" 1
+mkdir -p "$tmp/cw/node_modules/x"; cp "$tmp/cw/act/one/action.yml" "$tmp/cw/node_modules/x/"; rm -r "$tmp/cw/act" "$tmp/cw/.github/dependabot.yml"
+expect "check-workflows: an action.yml under node_modules is not ours" "$(python3 -I scripts/check-workflows.py "$tmp/cw" >/dev/null 2>&1; echo $?)" 0
+rm -r "$tmp/cw/node_modules"
 printf 'name: X\non:\n  pull_request_target:\npermissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - run: echo hi\n' > "$tmp/cw/.github/workflows/y.yml"
 expect "check-workflows: pull_request_target fails" "$(python3 -I scripts/check-workflows.py "$tmp/cw" 2>&1 >/dev/null | grep -c pull_request_target)" 1
 printf 'name: X\non: [push, pull_request_target]\npermissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\n    steps:\n      - run: echo hi\n' > "$tmp/cw/.github/workflows/y.yml"

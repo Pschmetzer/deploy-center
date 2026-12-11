@@ -8,6 +8,7 @@ struct Setup: View {
     let text: String
     let commands: [String]
     let retry: () -> Void
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(spacing: 14) {
@@ -22,6 +23,7 @@ struct Setup: View {
                 .padding(8).background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.12)))
             }
             Button(L("Done – check again", "Fertig – nochmal prüfen"), action: retry).buttonStyle(.borderedProminent)
+            Button(L("Try with sample projects first", "Erst mit Beispielprojekten ausprobieren")) { openWindow(id: "sample") }.buttonStyle(.link)
         }
         .padding(30).frame(maxWidth: 460).frame(maxWidth: .infinity, maxHeight: .infinity)
     }

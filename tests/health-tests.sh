@@ -96,4 +96,39 @@ expect "export: csv all needs a folder" "$(cli export --what all 2>&1 | grep -c 
 expect "export: a wrong format is refused" "$(cli export --format xml 2>&1 | grep -c 'csv or json')" "1"
 expect "completion knows the commands" "$(cli completion bash | grep -c 'health')" "2"
 
+# --- health_ci_json: the CI of each project's branch head (all_json and ci_of are stand-ins, no network) ---
+hc() {  # hc <all_json answer or "fail">: health_ci_json in a subshell; ci_of logs its arguments to $tmp/ci.log
+  HC_ALL="$1"
+  (
+    all_json() { [ "$HC_ALL" != fail ] || return 1; printf '%s\n' "$HC_ALL"; }
+    ci_of() {
+      echo "$1 $2" >> "$tmp/ci.log"
+      case "$2" in
+        sha-green) echo '{"state":"green"}' ;;
+        sha-red) echo '{"state":"red"}' ;;
+        sha-odd) echo 'not json' ;;
+        sha-none) echo '{}' ;;
+        *) return 1 ;;
+      esac
+    }
+    health_ci_json
+  )
+}
+: > "$tmp/ci.log"
+all='[{"platform":"Vercel","name":"web","repo":"acme/web","headSha":"sha-green"},
+      {"platform":"Render","name":"api","repo":"acme/api","headSha":"sha-red"},
+      {"platform":"Vercel","name":"docs","repo":"acme/docs","headSha":"sha-odd"},
+      {"platform":"Vercel","name":"blog","repo":"acme/blog","headSha":"sha-none"},
+      {"platform":"Vercel","name":"shop","repo":"acme/shop","headSha":"sha-gone"},
+      {"platform":"Vercel","name":"norepo","repo":null,"headSha":"sha-green"},
+      {"platform":"Vercel","name":"nosha","repo":"acme/nosha"}]'
+out="$(hc "$all")"
+expect "health ci: one row per project with a repo and a head" "$(jq -c '[.[] | "\(.name)=\(.state)"]' <<<"$out")" '["web=green","api=red","docs=unknown","blog=unknown","shop=unknown"]'
+expect "health ci: the platform is kept" "$(jq -r '.[1].platform' <<<"$out")" "Render"
+expect "health ci: asked for repo and head only" "$(tr '\n' ' ' < "$tmp/ci.log")" "acme/web sha-green acme/api sha-red acme/docs sha-odd acme/blog sha-none acme/shop sha-gone "
+expect "health ci: nothing set up is an empty list" "$(hc fail)" "[]"
+expect "health ci: an empty answer is an empty list" "$(hc '')" "[]"
+expect "health ci: not a list is an empty list" "$(hc '{"error":"x"}')" "[]"
+expect "health ci: the rows feed the score (red costs its points)" "$(health_from "$now" 30 "" "$(hc '[{"platform":"Vercel","name":"x","repo":"acme/x","headSha":"sha-red"}]')" <<<"$perfect" | jq '.projects[0].score')" "85"
+
 [ "$fails" = 0 ] && echo "all ok" || { echo "$fails failed"; exit 1; }
