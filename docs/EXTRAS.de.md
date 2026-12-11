@@ -101,6 +101,15 @@ deploys after-hours --hours 09-17 --tz Europe/Berlin --json
 Die Uhr ist die dieses Rechners oder `--tz`. Scheitern Deploys nach Feierabend öfter als die anderen, sagt der Hinweis das:
 eine Sperrzeit im Deploy-Fenster (`deploys freeze add`) kann diese Stunden freihalten.
 
+## by-platform: welche Plattform öfter scheitert
+
+```bash
+deploys by-platform                  # je Plattform: Projekte, Deploys, Fehlschläge, Fehlerquote, mittlere Build-Zeit
+deploys by-platform --days 90 --json
+```
+
+Gezählt wie bei [`deploys digest`](CLI.md). Die eigenen Zeilen des CLI (Notizen, Ablehnungen) bleiben außen vor.
+
 ## Einen neuen hinzufügen
 
 `lib/x-<name>.sh` neben `deploys` legen. Die Datei definiert `x_<name>_main` (Bindestriche im Namen werden zu Unterstrichen)
