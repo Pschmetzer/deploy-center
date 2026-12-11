@@ -38,3 +38,11 @@ import Foundation
     let a = controlSession("a", state: "ended"), b = controlSession("b", state: "ended")
     expect("32-5 one hidden", SessionControlText.unhiddenEnded([a, b], hidden: ["a"]).map(\.session), ["b"])
 }
+
+@MainActor func suite_round32_memorynotify() {
+    // 6: only the step from under to over; not the first look, not twice in a row.
+    expect("32-6 first look", SessionControlText.memoryCrossed(was: nil, now: true).announce, false)
+    expect("32-6 crossing", SessionControlText.memoryCrossed(was: false, now: true).announce, true)
+    expect("32-6 still over", SessionControlText.memoryCrossed(was: true, now: true).announce, false)
+    expect("32-6 remembers", SessionControlText.memoryCrossed(was: true, now: false).heavy, false)
+}

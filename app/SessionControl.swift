@@ -963,6 +963,12 @@ enum SessionControlText {
         return (all.filter { !$0.live && seen.contains($0.session) && !muted.contains($0.session) }, keep)
     }
     static let endedNotifyKey = "sessionControlEndedNotify"
+    /// All sessions together went over 8 GB (IDEEN-32 6): announce on the step from under to over, not on the first
+    /// look and not again until they were under once more. `heavy` is what to remember for the next look.
+    static func memoryCrossed(was: Bool?, now: Bool) -> (announce: Bool, heavy: Bool) {
+        (was == false && now, now)
+    }
+    static let memoryNotifyKey = "sessionControlMemoryNotify"
 
     /// Sessions waiting 15 minutes or more for a message (IDEEN-27 1), not stuck, no question open, not muted, and not
     /// announced for this wait yet (one key per session and its last event); and the keys to keep. `seen` nil is the
@@ -1111,6 +1117,7 @@ final class SessionControlStore: ObservableObject {
             failed = nil; loaded = true; loadedAt = Date()
             tellEnded(s, muted: muted)
             tellLongWaiting(s, muted: muted)
+            tellMemory(SessionControlText.live(s))
             let keep = SessionControlText.pruneMuted(muted, live: SessionControlText.live(s))
             if keep != muted { muted = keep; UserDefaults.standard.set(Array(keep), forKey: "sessionControlMuted") }
             let ids = Set(SessionControlText.live(s).map(\.session))
@@ -1176,6 +1183,21 @@ final class SessionControlStore: ObservableObject {
                           L("\(shownName(x)) has waited 15 minutes for a message.", "\(shownName(x)) wartet seit 15 Minuten auf eine Nachricht."),
                           id: "control-wait-" + x.session)
         }
+    }
+
+    /// Whether all sessions held over 8 GB at the last look (IDEEN-32 6); nil until the first look.
+    private var memoryWasHeavy: Bool?
+    /// "Claude Code sessions use over 8 GB": once per crossing, only when switched on (off at first).
+    private func tellMemory(_ live: [ControlSession]) {
+        let r = SessionControlText.memoryCrossed(was: memoryWasHeavy, now: SessionControlText.memoryHeavy(live))
+        memoryWasHeavy = r.heavy
+        let d = UserDefaults.standard
+        guard r.announce, d.bool(forKey: SessionControlText.memoryNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true,
+              !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
+        Notify.remind(L("Claude Code sessions use a lot of memory", "Claude-Code-Sitzungen brauchen viel Speicher"),
+                      L("Together over 8 GB. A session you no longer need frees memory.",
+                        "Zusammen über 8 GB. Eine Sitzung, die du nicht mehr brauchst, gibt Speicher frei."),
+                      id: "control-memory")
     }
 
     /// The sessions live at the last look (IDEEN-23 3); nil until the first look, which announces nothing.
@@ -1331,6 +1353,7 @@ struct SessionControlView: View {
     @AppStorage(SessionControlText.longWaitNotifyKey) private var longWaitNotify = false
     /// A notification when a session ends (IDEEN-23 3); off at first.
     @AppStorage(SessionControlText.endedNotifyKey) private var endedNotify = false
+    @AppStorage(SessionControlText.memoryNotifyKey) private var memoryNotify = false
     /// Only the sessions of one origin (IDEEN-25 4); "" for all. Not remembered: the origins change.
     @State private var originFilter = ""
     /// The "Just ended" sessions the person hid (IDEEN-27 7); only while the window is open.
@@ -1442,6 +1465,11 @@ struct SessionControlView: View {
                     .toggleStyle(.button).controlSize(.small)
                     .help(L("A notification when a session ends (not for muted ones)", "Eine Mitteilung, wenn eine Sitzung endet (nicht für stumm geschaltete)"))
                     .accessibilityLabel(L("Tell me when a session ends", "Melden, wenn eine Sitzung endet"))
+                Toggle(isOn: $memoryNotify) { Image(systemName: "memorychip") }
+                    .toggleStyle(.button).controlSize(.small)
+                    .help(L("A notification when all sessions together go over 8 GB (once each time)",
+                            "Eine Mitteilung, wenn alle Sitzungen zusammen über 8 GB kommen (einmal je Mal)"))
+                    .accessibilityLabel(L("Tell me about high memory", "Bei viel Speicher melden"))
                 if store.live.count > 1 {
                     Picker(L("Sort", "Sortieren"), selection: $sortOrder) {
                         Text(L("By folder", "Nach Ordner")).tag("folder")
