@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Settings: the idle hours after which finished Claude sessions may be ended (1 to 48, default 4) are a stepper; it writes `idleHours` in `desktop-sessions.json`, which the CLI, the MCP server and the menu read.
+- `deploys digest` (and `notify.sh --digest`) says who started the deploys ("By: dev-one (5), dev-two (2, 1 failed)") and, from the team journal, how many were approved and by whom, how many were forced past their approvals, and how many approvals were asked for.
 - Team: ask for an approval from the chat. `deploys team ask <project>` says what a production deploy still needs (commit, approvals had and needed, the pull request to approve) and journals the ask; `integrations/notify/notify.sh --ask <project>` posts it to Slack, Teams, Discord, Telegram, ntfy or e-mail with the pull request as the button. Nothing is deployed by either.
 - Pushover: the app token and user key no longer appear among jq's process arguments when a message is sent.
 - `integrations/notify/watch.sh`: `DEPLOYS_NOTIFY_REMIND_HOURS=24` reminds once of each project whose commits have waited longer than 24 hours (event `waiting`, routable, held in quiet hours).
