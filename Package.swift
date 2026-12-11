@@ -16,7 +16,7 @@ let package = Package(
             name: "DeployCenter",
             dependencies: [.product(name: "Sparkle", package: "Sparkle")],
             path: ".",
-            exclude: ["app/AppIcon.icns", "app/Assets.xcassets"],
+            exclude: ["app/AppIcon.icns", "app/Assets.xcassets", "app/Localizable"],
             sources: ["app", "shared"]
         ),
     ],

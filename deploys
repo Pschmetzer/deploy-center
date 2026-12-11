@@ -20,8 +20,9 @@
 #     [--skip-failed]                         leave out what failed at the commit that would go out (a newer commit still goes)
 #     [--between 03:00-05:00]                 --yes starts nothing outside these local times (a late launchd run after sleep)
 #   deploys plan [--when-green] [--skip-failed] [--since 1d] [--json]      what deploy-changed --yes would start, and an estimate of its cost
-#   deploys schedule daily [HH:MM] [--weekdays] [--when-green] [--skip-failed] [--between 03:00-05:00] [--by-rules] [--strict] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] | off | status [--json]
+#   deploys schedule daily [HH:MM] [--weekdays] [--when-green] [--skip-failed] [--between 03:00-05:00] [--by-rules] [--strict] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] | off | status [--json] | skip-next [--days N] | skip-clear
 #                                             deploy-changed --yes once a day (launchd; else the cron line)
+#   deploys agenda [--days 7] [--json]        everything planned for the next days, marked where the deploy window would refuse it
 #   deploys rules check [--json]              which rule of rules.json matches which waiting project, and why not
 #   deploys preview <p> [--json]              what a production deploy of <p> would do (commits, files, risk, rule, window, budget); starts nothing
 #   deploys deploy <p>|<group> [--preview] [--sha <c>] [--wait [--timeout 30m]] [--dry-run] [--force "reason"]
@@ -32,6 +33,7 @@
 #   deploys journal verify [--json]           check the chain of the journal (each line holds the hash of the one before)
 #   deploys journal export [--since D] [--project <p>]   the journal as CSV
 #   deploys journal report [--month YYYY-MM]  the month as Markdown: results and projects
+#   deploys journal backup [--keep 30]        a checked copy in config/backups; a broken chain is said (exit 1)
 #   deploys metrics [--out <file>]            waiting commits, their age, failures: Prometheus text (a textfile for Grafana)
 #   deploys status [--watch] [--no-github]    what is building or failed (--no-github: no GitHub calls)
 #   deploys watch <p> [<id>] [--preview] [--timeout 30m]   follow a deploy until it is live or failed
@@ -64,6 +66,7 @@
 #   deploys risk <project> [--json]           green/yellow/red for what waits: migrations, lockfiles, config, size
 #   deploys ci <owner/repo> [<ref>] [--wait 30m] [--exit-code]  the CI verdict of a commit: green, pending, red, none
 #   deploys window [--json]                   is the deploy window (window.json) open now?
+#   deploys window test "fri 16:00" [--json]  would it be open then, and which rule closes it
 #   deploys freeze [status] [--json]          the closed times of window.json and whether deploys are closed now
 #   deploys freeze add <days> <from> [<to>] [--reason "why"] | remove <n> | clear   e.g. freeze add fri 15:00
 #   deploys lock <p> "why" | lock [list] [--json]   close one project for starts until it is unlocked (no time window)
@@ -71,9 +74,11 @@
 #   deploys morning [--hours 24] [--json] [--no-notify] [--offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting (a file and a notification)
 #   deploys autoship on|off|status | run [--dry-run] [--yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
 #   deploys digest [--days 7] [--json] [--no-savings]   the last week from the journal: deploys, failures, savings
+#   deploys oncall [now|list] | set <name> [--from <date>] | rota <a,b,c>   who is on call (the digest names it)
 #   deploys timeline [--days 3] [--project <p>] [--limit 50] [--result failed] [--grep text]   what happened, newest day first (from the journal)
 #   deploys recovery [--days 30] [--project <p>]   how long a failure lasted until the next deploy
 #   deploys outages [--days 30] [--project <p>] [--limit 20] [--csv]   every outage with start, end and length, longest first
+#   deploys claim <p> "note" [--for 4h] | --done <p> | [list]   "I am on it" for a failure; outages show it
 #   deploys streak [--days 90] [--project <p>]   deploys in a row without a failure, per project
 #   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
 #   deploys clean [--root <dir>] [--worktrees] [--yes] | clean schedule on|off   free disk space in old worktrees (a report without --yes)
@@ -158,7 +163,7 @@
 #   deploys more [--json]                     the extra commands (lib/x-*.sh): what each does and its usage
 #   deploys control list|send|abort|clean   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
 #   deploys slowbuilds [--days 30] [--threshold 40]   projects whose newest builds are much slower than usual (journal)
-#   deploys settings export|import|list       this Mac's settings in one file, without keys
+#   deploys settings export|import|list|backup|backups|diff   this Mac's settings in one file, without keys; dated backups
 #   deploys where                             config folder, version, key source, logins
 #   deploys self-update --check [--json]      is a newer release out? only checks and prints (exit 10: yes)
 #   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
@@ -3240,7 +3245,8 @@ case "${1:-} ${2:-}" in
             + ($l | group_by([.name, .platform]) | sort_by(-length) | map("| \(.[0].name | gsub("[|\n]"; " ")) | \(.[0].platform | gsub("[|\n]"; " ")) | \(length) |") | join("\n")) end' "$jf"
       exit 0 ;;
     verify) ;;
-    *) die "Usage: deploys journal verify [--json] | export [--since D] [--project p] | report [--month YYYY-MM]" ;;
+    backup) declare -F journal_backup_main >/dev/null || die "journal backup needs lib/insights.sh next to deploys."; journal_backup_main "${@:3}"; exit $? ;;
+    *) die "Usage: deploys journal verify [--json] | export [--since D] [--project p] | report [--month YYYY-MM] | backup [--keep 30]" ;;
     esac
     [ -s "$jf" ] || { if [ "$json" = 1 ]; then echo '{"lines":0,"linked":0,"unlinked":0,"broken":[]}'; else echo "No journal yet."; fi; exit 0; }
     hasher=""; command -v sha256sum >/dev/null 2>&1 && hasher="sha256sum"; [ -n "$hasher" ] || { command -v shasum >/dev/null 2>&1 && hasher="shasum -a 256"; }
@@ -3897,6 +3903,7 @@ case "${1:-} ${2:-}" in
   "window "*)
     # Whether the deploy window is open now (window.json); exit 0 open, 1 closed (--json: always 0),
     # 2 window.json could not be read (it said why): never mistaken for "closed".
+    if [ "${2:-}" = test ]; then declare -F window_test_main >/dev/null || die "window test needs lib/freeze.sh next to deploys."; window_test_main "${@:3}"; exit $?; fi
     w="$(window_json)" || exit 2
     [ ! -f "$WINDOW" ] || jq -r "$WINDOW_LINT" "$WINDOW" 2>/dev/null | sed "s|^|Warning: $WINDOW: |" >&2 || true
     if [ "$json" = 1 ]; then echo "$w" | jq '. + {file:$f}' --arg f "$WINDOW"; exit 0
@@ -4072,7 +4079,7 @@ case "${1:-} ${2:-}" in
     # The daily deploy: everything with changes. Without --yes it only shows what it would do.
     # Only what is known to have changes is started; what could not be read is named and left out.
     # --when-green: only commits whose CI passed; pending checks are waited for (--wait, default 30m).
-    log_rotate DeployCenter-daily   # the daily job's log: only a run launchd (or the cron line) started rotates it
+    log_rotate DeployCenter-daily; ! declare -F sched_skip_now >/dev/null || sched_skip_now "$@"   # the job's log rotates; a day of schedule skip-next ends here
     yes=""; green=""; maxw=1800; strict=""; byrules=""; dryc=""; only=(); excl=(); platf=""; maxn=0; wfw=""; skipf=""; betw=""
     shift
     while [ $# -gt 0 ]; do

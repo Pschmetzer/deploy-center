@@ -226,6 +226,30 @@ enum Journal {
         return (mine.filter { $0.result == "failed" }.count, mine.count)
     }
 
+    /// The newest ended production deploy (live, forced, rollback or failed) of each project, keyed
+    /// "platform/name": a failure counts only while nothing went live after it (IDEEN-17 3).
+    static func lastEnded(_ list: [JournalEntry]) -> [String: JournalEntry] {
+        var out: [String: JournalEntry] = [:]
+        for e in list where ["live", "forced", "rollback", "failed"].contains(e.result) {
+            let k = "\(e.platform)/\(e.name)"
+            if let o = out[k], o.at > e.at { continue }
+            out[k] = e
+        }
+        return out
+    }
+
+    /// `lastEnded` of the file, read again only when it changed (the app or the script wrote a line),
+    /// and its date looked at no more than every five seconds: every row asks on each redraw.
+    private static var endedCache: (checked: Date, stamp: Date?, table: [String: JournalEntry])?
+    static func lastEndedNow(now: Date = Date()) -> [String: JournalEntry] {
+        if let c = endedCache, now.timeIntervalSince(c.checked) < 5 { return c.table }
+        let s = stamp()
+        if let c = endedCache, c.stamp == s { endedCache = (now, s, c.table); return c.table }
+        let t = lastEnded(load(limit: maxEntries))
+        endedCache = (now, s, t)
+        return t
+    }
+
     /// The same count for every project at once, keyed "platform/name": one pass instead of one per row.
     static func failureTable(_ list: [JournalEntry], window: Int = 10) -> [String: (failed: Int, total: Int)] {
         var recent: [String: [Bool]] = [:]
