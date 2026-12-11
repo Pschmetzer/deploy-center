@@ -566,7 +566,7 @@ disk_tick() {
   last="$(cat "$DISK_DIR/last-check" 2>/dev/null || echo 0)"
   [ $(( now - last )) -ge 600 ] || return 0
   mkdir -p "$DISK_DIR"; echo "$now" > "$DISK_DIR/last-check"
-  ! declare -F disk_history_record >/dev/null || disk_history_record || true  # at most once an hour (lib/diskhistory.sh)
+  ! declare -F disk_history_record >/dev/null || { disk_history_record; disk_history_warn; } || true  # lib/diskhistory.sh
   if [ ! -d "$DISK_DIR/lock" ] && disk_auto_due; then
     disk_detach "$DISK_DIR/free.log" disk free --yes --auto
     return 0

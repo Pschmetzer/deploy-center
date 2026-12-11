@@ -387,6 +387,15 @@ expect "node cache: old entry gone" "$([ -d "$TMPDIR/node-compile-cache/v1" ] &&
 expect "node cache: fresh entry stays" "$([ -d "$TMPDIR/node-compile-cache/v2" ] && echo kept)" kept
 expect "scan mirror: stale one gone" "$([ -d "$SM/old-repo" ] && echo kept || echo gone)" gone
 expect "scan mirror: fresh one stays" "$([ -d "$SM/new-repo" ] && echo kept)" kept
+# Full in fewer than 7 days: one notification, at most once a day.
+H="$tmp/hcfg2"; mkdir -p "$H/disk"; echo '{"time":9999999999}' > "$H/disk/report.json"; : > "$calls"
+for i in 0 1 2; do LANG=en_US.UTF-8 htick $(( t0 + i * d )) $(( 20971520 - i * 4194304 )); done
+expect "full soon: a notification" "$(grep -c '^notify Disk full soon Full in about 3 days' "$calls")" 1
+n_warn="$(grep -c '^notify Disk full soon' "$calls")"
+LANG=en_US.UTF-8 htick $(( t0 + 2 * d + 3600 )) 12000000
+expect "full soon: not again the same day" "$(grep -c '^notify Disk full soon' "$calls")" "$n_warn"
+LANG=de_DE.UTF-8 htick $(( t0 + 3 * d + 7200 )) 8000000
+expect "full soon: next day again, in German" "$(grep -c '^notify Speicher bald voll Voll in etwa' "$calls")" 1
 
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"
