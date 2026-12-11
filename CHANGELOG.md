@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys disk schedule status` also says whether the daily cleanup (`deploys disk auto-all`) is on and when it last ran
+
 - Free-space forecast: the header's disk pill shows a small trend arrow and its tooltip says when the disk is full at the rate of the last 7 days; the Free Disk Space window shows the free space of the last 30 days as a line; the perf agent notifies (at most once a day) when the disk is full in fewer than 7 days
 
 - Disk: "Where is the space?" opens with figures at once: the perf agent refreshes the map once a day in the background, at the lowest priority and not while the Mac is busy (red)

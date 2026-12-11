@@ -462,7 +462,7 @@ disk_free_main() {
   # is stopped. This shell forwards a stop to it and waits, so the lock never outlives the run.
   (
     own=0 stop=0 skip=0
-    trap '[ "$own" = 1 ] && { [ "$skip" = 1 ] || disk_now > "$DISK_DIR/last-free"; rmdir "$DISK_DIR/lock" 2>/dev/null; }' EXIT
+    trap '[ "$own" = 1 ] && { [ "$skip" = 1 ] || { disk_now > "$DISK_DIR/last-free"; [ "$auto" = 0 ] || disk_now > "$DISK_DIR/last-auto"; }; rmdir "$DISK_DIR/lock" 2>/dev/null; }' EXIT
     # While the lock is taken a stop is only noted: between mkdir and own=1 it would leave the lock behind.
     trap 'stop=1' INT TERM HUP
     mkdir "$DISK_DIR/lock" 2>/dev/null || { echo "disk free runs already (remove $DISK_DIR/lock if it does not)." >&2; exit 3; }
@@ -533,7 +533,11 @@ disk_schedule() {
     status)
       if [ "$(disk_cfg .auto)" = true ]; then
         echo "on: below $min GB free, perf agent $([ "$agent" = yes ] && echo installed || echo "NOT installed (deploys perf install --yes)")$([ -f "$DISK_DIR/last-free" ] && echo ", last run $(date -r "$(cat "$DISK_DIR/last-free")" '+%Y-%m-%d %H:%M' 2>/dev/null)")"
-      else echo "off"; fi ;;
+      else echo "off"; fi
+      local la; la="$(cat "$DISK_DIR/last-auto" 2>/dev/null || true)"; [[ "$la" =~ ^[0-9]+$ ]] || la=""
+      [ -z "$la" ] || la="$(jq -rn --argjson t "$la" '$t | strflocaltime("%Y-%m-%d %H:%M")' 2>/dev/null || true)"
+      if [ "$(disk_cfg .autoAll)" = true ]; then echo "daily run (auto-all): on, $([ -n "$la" ] && echo "last ran $la" || echo "has not run yet")"
+      else echo "daily run (auto-all): off (deploys disk auto-all on)$([ -z "$la" ] || echo ", last automatic run $la")"; fi ;;
     *) die "Usage: deploys disk schedule on|off|status [--min-free 100] [--yes]" ;;
   esac
 }
