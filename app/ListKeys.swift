@@ -1,5 +1,5 @@
 // Deploy Center — The main list by keyboard (IDEEN-17 11): ↑/↓ move the highlighted row (the list's
-// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits, ⌥⌘I copies its live commit; ⌥↓/⌥↑ jump
+// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits, ⌥⌘I copies its live commit, ⌥⌘A its repo address; ⌥↓/⌥↑ jump
 // between failed rows (FailedJump.swift), ⇧⌥↓/⇧⌥↑ between waiting ones. Nothing here deploys.
 
 import Foundation
@@ -68,6 +68,13 @@ enum ListKeys {
     }
     static func shaToast(name: String, sha: String) -> String {
         L("Live commit of \(name) copied: \(String(sha.prefix(7)))", "Live-Commit von \(name) kopiert: \(String(sha.prefix(7)))")
+    }
+
+    /// ⌥⌘A copies the repo address of the highlighted row (IDEEN-27 9), as "Copy the repo address" under More: not in
+    /// demo mode, where the menu hides it too.
+    static func repoAddress(_ i: Item, demo: Bool) -> String? {
+        guard !demo, let repo = i.repo else { return nil }
+        return GitHost.web(repo)
     }
 
     /// ⌥⌘S copies the summary of the highlighted row (IDEEN-23 10), as "Copy summary" in its menu; the toast says so.
