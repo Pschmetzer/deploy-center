@@ -185,6 +185,7 @@ No key is ever printed.
   deploys tips [\-\-all] [\-\-json]             one hint per call on a command this Mac has never used
   deploys control list|send|abort|clean   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
   deploys slowbuilds [\-\-days 30] [\-\-threshold 40]   projects whose newest builds are much slower than usual (journal)
+  deploys report [\-\-week|\-\-month] [\-\-json|\-\-csv]   the week or the month: deploys, failures, build minutes, savings (journal)
   deploys settings export|import|list|backup|backups|diff   this Mac's settings in one file, without keys; dated backups
   deploys where                             config folder, version, key source, logins
   deploys self\-update \-\-check [\-\-json]      is a newer release out? only checks and prints (exit 10: yes)
@@ -293,6 +294,9 @@ how many KB a repo's packs must exceed twice its objects before deploys disk off
 .TP
 .B DEPLOYS_CONTROL_QUIET
 hours in which deploys control alert (and watch \-\-notify) tells nothing, e.g. 22\-7 (22:00 to 6:59) or 12\-13; a hang that lasts is told once they are over
+.TP
+.B DEPLOYS_CONTROL_WAITING_MIN
+minutes after which deploys control alert (and watch \-\-notify) tells once that a session finished its turn and waits for you; off when not set (alert \-\-waiting\-min N sets it for one run)
 .TP
 .B DEPLOYS_CONTROL_STUCK_MIN
 minutes after which deploys control list calls a session stuck (default 20; a command with its own rule in deploys control limit gets that)
