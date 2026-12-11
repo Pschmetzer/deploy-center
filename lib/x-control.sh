@@ -11,6 +11,8 @@
 #                                                   it waits for your answer to a permission question (never answered here);
 #                                                   `cpu` and `mb`: the session and what runs under it (as local-sessions);
 #                                                   --stuck: only stuck ones, exit 1 when there is one; --folder: one folder
+#   deploys control count [--stuck-min N]          only the numbers (live, working, waiting, asking, stuck, pending) as
+#                                                   one short line or JSON: for a status bar, tmux or a widget
 #   deploys control send <session> <text…> [--stop] a message to one session, handed over at its next step; --stop asks
 #                                                   it to stop and report instead of going on
 #   deploys control abort <session> [--yes] [--min-age S] [--note text]
@@ -35,7 +37,7 @@
 # it. Nothing here approves anything for a session, changes its permissions or runs text from a message: a message is
 # plain text the session reads; ending a call is a signal to its processes, only with --yes.
 # Sourced by deploys; uses die, die_usage, json, CONFIG_DIR.
-# x-command: control | watch the Claude Code sessions on this Mac, send them a message, end a hung test | deploys control list|watch|alert|send|abort|clean|limit [--json]
+# x-command: control | watch the Claude Code sessions on this Mac, send them a message, end a hung test | deploys control list|count|watch|alert|send|abort|clean|limit [--json]
 
 CONTROL_DIR="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/control"
 
@@ -132,6 +134,16 @@ control_rows() {
   [ -n "$procs" ] || procs='{}'
   jq -c --argjson p "$procs" 'map((.alive and .state != "ended") as $on | . + {cpu: (if $on then $p[(.pid | tostring)].cpu else null end),
     mb: (if $on then $p[(.pid | tostring)].mb else null end)})' <<<"$out" 2>/dev/null || printf '%s\n' "$out"
+}
+
+# control_counts <rows>: {live, working, waiting, asking, stuck, pending} over the live sessions of control_rows. The
+# same rules as the summary line of `list`: a permission question counts as asking, not as waiting.
+control_counts() {
+  jq -c 'map(select(.state != "ended" and .state != "gone")) as $l
+    | ($l | map(select(.askingS != null and .asking.kind == "permission"))) as $ask
+    | {live: ($l | length), working: ($l | map(select(.state == "working")) | length),
+       waiting: ($l | map(select(.waitingS != null and (.askingS == null or .asking.kind != "permission"))) | length),
+       asking: ($ask | length), stuck: ($l | map(select(.stuck)) | length), pending: ($l | map(select(.pending)) | length)}' <<<"$1"
 }
 
 # control_resolve <word>: the session id it names (an id, its start, or a folder name with one live session), or dies.
@@ -241,6 +253,15 @@ x_control_main() {
              + (if .pending then "  · message waiting\(if .pendingS != null then " \(.pendingS / 60 | floor) min" else "" end)" else "" end)
              + (if .stuck then "\n       \(.reason)" else "" end))' <<<"$row"
       return "$n"
+      ;;
+    count)
+      while [ "$#" -gt 0 ]; do case "$1" in --stuck-min) min="${2:-}"; shift ;; *) die_usage "Usage: deploys control count [--json] [--stuck-min N]" ;; esac; shift; done
+      case "$min" in ''|*[!0-9]*) min="" ;; esac
+      row="$(control_counts "$(control_rows "$min")")"
+      if [ "${json:-0}" = 1 ]; then printf '%s\n' "$row"; return 0; fi
+      # short for a status bar: what is not zero, live always
+      jq -r '["\(.live) live"] + ([["stuck", .stuck], ["asking", .asking], ["waiting", .waiting], ["unread", .pending]]
+        | map(select(.[1] > 0) | "\(.[1]) \(.[0])")) | join(" · ")' <<<"$row"
       ;;
     send)
       id="$(control_resolve "${1:-}")"; shift || true
@@ -374,6 +395,6 @@ x_control_main() {
       elif [ "$n" = --unset ]; then echo "\"$text\": back to $(control_limits | jq -r --arg k "$text" --arg d "${DEPLOYS_CONTROL_STUCK_MIN:-20}" '.[$k] // ($d | tonumber)') min."
       else echo "\"$text\": a Bash call with it counts as stuck after $n min."; fi
       ;;
-    *) die_usage "Usage: deploys control list|send|abort|clean|limit (deploys more control)" ;;
+    *) die_usage "Usage: deploys control list|count|send|abort|clean|limit (deploys more control)" ;;
   esac
 }

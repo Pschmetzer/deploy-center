@@ -160,6 +160,7 @@ jq '.asking.since -= 1500' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
 j="$("$D" control list --json)"
 expect "asking: past the limit an approved call may hang, stuck again" "$(jq -r '.[0] | [.stuck, (.reason | test("permission question for 25 min"))] | map(tostring) | join(" ")' <<<"$j")" "true true"
 jq '.asking.since += 1500' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
+expect "count: a permission question is asking, not waiting" "$("$D" control count --json | jq -c '[.asking, .waiting, .working]')" "[1,0,1]"
 expect "asking: the text list says so" "$("$D" control list | grep -c -e 'waits for your answer to a permission question' -e '1 wait for your answer' -e '^  ? ')" "2"
 hook '{"session_id":"'"$sid"'","hook_event_name":"PostToolUse","tool_name":"Bash"}' >/dev/null
 expect "asking: cleared by the next step" "$(jq -r .asking "$hb")" "null"
@@ -174,6 +175,9 @@ expect "waiting: waitingS counts from the end of its turn" "$("$D" control list 
 hook '{"session_id":"'"$sid"'","hook_event_name":"Notification","notification_type":"idle_prompt","message":"Claude is waiting for your input"}'
 expect "waiting: a reminder later does not restart it" "$("$D" control list --json | jq -r '.[0] | [.state, (.waitingS >= 720)] | map(tostring) | join(" ")')" "waiting true"
 expect "waiting: the text list says so" "$("$D" control list | grep -c 'waits for you 12 min')" "1"
+expect "count: the numbers as JSON" "$("$D" control count --json | jq -c '[.live, .working, .waiting, .asking, .stuck]')" "[1,0,1,0,0]"
+expect "count: one short line, zeros left out" "$("$D" control count)" "1 live · 1 waiting"
+expect "count: a bad option is refused" "$("$D" control count --nope >/dev/null 2>&1; echo $?)" "2"
 expect "waiting: the summary counts it apart from permission questions" "$("$D" control list | head -n 1)" "1 live, 0 stuck, 1 waits for you"
 expect "waiting: a working session has no waitingS" "$(hook '{"session_id":"'"$sid"'","hook_event_name":"UserPromptSubmit"}' >/dev/null; "$D" control list --json | jq -r '.[0].waitingS')" "null"
 expect "stop clears the bash call" "$(jq -r .bash "$hb")" "null"
