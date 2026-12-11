@@ -91,6 +91,7 @@ No key is ever printed.
   deploys disk [\-\-refresh] | disk free [\-\-yes] | disk schedule on|off|status   where the disk space goes; free caches that come back (a report without \-\-yes)
   deploys repos status|sync [\-\-yes]|last|schedule on|off|stranded|rescue <dir>|rescue \-\-auto|clean [\-\-yes]   checkouts on top of origin/main; rescue left\-behind work (docs/REPOS.md)
   deploys quiet\-days [\-\-days 30] [\-\-project <p>]   days (UTC) without a deploy and without a failure
+  deploys bursts [\-\-days 90] [\-\-factor 3]    days with far more deploys than usual (a deploy storm)
   deploys by\-platform [\-\-days 30]           the journal per platform: deploys, failures, failure rate, median build
   deploys after\-hours [\-\-hours 08\-18] [\-\-tz <z>]   deploys outside working hours and at weekends; failure rate inside/outside
   deploys heatmap [\-\-weeks 12] [\-\-project <p>]   the last weeks as a calendar, one block per day (! = a failure)

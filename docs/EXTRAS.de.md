@@ -110,6 +110,15 @@ deploys by-platform --days 90 --json
 
 Gezählt wie bei [`deploys digest`](CLI.md). Die eigenen Zeilen des CLI (Notizen, Ablehnungen) bleiben außen vor.
 
+## bursts: Deploy-Stürme
+
+```bash
+deploys bursts                       # Tage mit dem Dreifachen der üblichen Deploys oder mehr (und mindestens 5)
+deploys bursts --days 30 --factor 4 --json
+```
+
+Der übliche Tag ist der Median der Tage, an denen deployt wurde. [`deploys heatmap`](CLI.md) zeigt jeden Tag; das hier nennt die Ausreißer.
+
 ## Einen neuen hinzufügen
 
 `lib/x-<name>.sh` neben `deploys` legen. Die Datei definiert `x_<name>_main` (Bindestriche im Namen werden zu Unterstrichen)
