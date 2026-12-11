@@ -181,6 +181,16 @@ Das startet die Mitglieder von `groups.shop` der Reihe nach. Jedes wartet, bis d
 (`deploys watch`). Ein Fehler stoppt den Rest. Jedes Mitglied durchläuft die Beobachter- und Freigabe-Prüfungen
 für sich.
 
+## Wer was deployt hat
+
+Jede Zeile, die `deploys` ins Journal schreibt, nennt in `by`, wer sie ausgelöst hat: `DEPLOYS_BY`, wenn gesetzt
+(ein CI-Job trägt dort den GitHub-Actor ein), sonst dein GitHub-Login, wie `gh` ihn zuletzt nannte (aus dem Cache,
+ohne Netz), sonst das Konto auf diesem Mac. `deploys timeline` zeigt es („– by dev-one“), und
+`integrations/notify/watch.sh` schreibt es als „Started by“ / „Gestartet von“ in die Nachricht.
+
+`deploys history <projekt>` hat eine Spalte BY, wo die Plattform sagt, wer einen Deploy gestartet hat: Vercel (der
+Nutzer, bei einem Push der Commit-Autor laut GitHub) und Netlify (der Committer).
+
 ## Dateien
 
 | Datei | Wo | Was |
