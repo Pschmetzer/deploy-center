@@ -390,6 +390,48 @@ expect "default_branch_of: gh failing is nothing, no error" "$(githost_of() { ec
 expect "default_branch_of: GitLab asks its own reader" "$(githost_of() { echo gitlab; }; gitlab_default_branch() { echo "gl:$1"; }; default_branch_of group/app)" "gl:group/app"
 expect "default_branch_of: another host is nothing" "$(githost_of() { echo other; }; default_branch_of x/y)" ""
 
+# --- ai_excerpt, ai_row, ai_project: what `deploys ai` reads before it asks ---
+# The first real error with 10 lines before it and 70 after; "0 errors", warnings and a missed
+# cache are not the error. Without an error, the last 80 lines.
+xl="$tmp/ai-log"
+{ for i in $(seq 1 30); do echo "line $i"; done; echo "Found 0 errors"; echo "warn: build failed before, retrying"
+  echo "cache not found, building"; for i in $(seq 34 40); do echo "line $i"; done
+  echo "npm ERR! build failed"; for i in $(seq 42 200); do echo "line $i"; done; } > "$xl"
+ax="$(ai_excerpt < "$xl")"
+expect "ai_excerpt: starts 10 lines before the first real error" "$(printf '%s\n' "$ax" | head -n 1)" "Found 0 errors"
+expect "ai_excerpt: 81 lines around the error" "$(printf '%s\n' "$ax" | wc -l | tr -d ' ')" "81"
+expect "ai_excerpt: the error is line 11" "$(printf '%s\n' "$ax" | sed -n 11p)" "npm ERR! build failed"
+expect "ai_excerpt: no error, the last 80 lines" "$(seq 1 200 | ai_excerpt | head -n 1),$(seq 1 200 | ai_excerpt | wc -l | tr -d ' ')" "121,80"
+expect "ai_excerpt: a short log whole" "$(printf 'a\nError: x\nb\n' | ai_excerpt | tr '\n' ,)" "a,Error: x,b,"
+
+# ai_row asks the platform's list for the one project and keeps only its row; ai_project adds the
+# commit details. The CLI they call is a stand-in that records how it was asked.
+mkdir -p "$tmp/ai"
+cat > "$tmp/ai/deploys" <<'SH'
+#!/bin/bash
+case "$1" in
+  details) echo "{\"args\":\"$2 $3 $4\"}";;
+  *) echo "$* only=$DEPLOYS_ONLY id=$DEPLOYS_ONLY_ID" >> "$AI_CALLS"
+     echo '[{"name":"other","id":"p0"},{"name":"web","id":"p1","repo":"me/web","lastSha":"abc","ref":"main"},{"name":"web","id":"p9"},{"name":"bare","id":"p5","platform":"vercel"}]';;
+esac
+SH
+chmod +x "$tmp/ai/deploys"
+export AI_CALLS="$tmp/ai/calls"
+ar() { ( export SELF="$tmp/ai/deploys"
+  lookup() { case "$1" in web|vercel:web) printf 'vercel\tp1\n';; bare) printf 'vercel\tp5\n';; nore) printf 'render\tsrv-2\n';; *) die "$1 not found";; esac; }
+  "$@" ); }
+: > "$AI_CALLS"
+expect "ai_row: the first matching row, with its platform" "$(ar ai_row web | jq -c '[.id,.platform]')" '["p1","vercel"]'
+expect "ai_row: asks only for that project" "$(cat "$AI_CALLS")" "vercel json only=web id=p1"
+: > "$AI_CALLS"
+expect "ai_row: p:name finds the bare name" "$(ar ai_row vercel:web | jq -r .id)" "p1"
+expect "ai_row: p:name asks for the bare name" "$(cat "$AI_CALLS")" "vercel json only=web id=p1"
+expect "ai_row: a name the list lacks gives nothing" "$(ar ai_row nore)" ""
+ar ai_row '../x' >/dev/null 2>&1; expect "ai_row: a bad name stops" "$?" "1"
+expect "ai_project: the row and the commit details" "$(ar ai_project web | jq -c '[.row.id,.d.args]')" '["p1","me/web abc main"]'
+expect "ai_project: not found" "$(ar ai_project nore 2>&1 >/dev/null | grep -c 'nore not found')" "1"
+expect "ai_project: no repo" "$(ar ai_project bare 2>&1 >/dev/null | grep -c 'bare has no known repo')" "1"
+
 # --- guard: the notification and the record say why ---
 ad_platforms() { printf 'vercel\nrender\n'; }
 ad_list_vercel() { echo "$VLIST"; }
