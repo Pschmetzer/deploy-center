@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys failing` names the owner of each failing project (`deploys owners`) and who is on call today (`deploys oncall`); `--json` has `owner` and `onCall`
+
 - `deploys handover` names the projects held back now: locked (`deploys lock`), snoozed (`deploys snooze`, with its end) and closed by their own `deploys limit`; `--json` has them as `held`
 
 - Main window: Esc in the list clears the search and "Changed only" when one of them is set; listed in ⌘/
