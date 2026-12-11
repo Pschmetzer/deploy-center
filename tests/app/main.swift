@@ -42,6 +42,7 @@ MainActor.assumeIsolated {
     suite_round27_endedresume()
     suite_round27_transcript()
     suite_round27_pinned()
+    suite_round27_context()
     suite_round26_event()
     suite_round26_keys()
     suite_round26_stopall()

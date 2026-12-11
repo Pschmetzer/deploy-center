@@ -150,6 +150,10 @@ enum SessionControlText {
     /// Send is on for a text that is not empty and not too long.
     static func canSend(_ text: String) -> Bool { (1...maxMessage).contains(messageLength(text)) }
 
+    /// What the session does now, for the top of its message sheet (IDEEN-27 6): an open question first, then the
+    /// running command (masked), then the last step. Nil when nothing is known.
+    static func sheetContext(_ s: ControlSession) -> String? { askingHint(s) ?? bash(s) ?? lastStep(s) }
+
     /// A question about the running command (IDEEN-26 5): "What is `npm test` doing, and how long will it take?",
     /// the command masked and cut at 80 characters. Nil while no command runs.
     static func commandQuestion(_ s: ControlSession) -> String? {
@@ -1361,6 +1365,9 @@ struct SessionControlView: View {
         .sheet(item: $composing) { s in
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("Message to \(Demo.mask(s.folder))", "Nachricht an \(Demo.mask(s.folder))")).font(.headline)
+                if let c = SessionControlText.sheetContext(store.live.first(where: { $0.session == s.session }) ?? s) {
+                    Text(c).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
                 TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
                 if let n = SessionControlText.lengthNote(text) {
                     Text(n).font(.caption.monospacedDigit())
