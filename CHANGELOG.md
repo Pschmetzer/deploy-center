@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys changelog <project>` shows what waits to deploy as a changelog grouped by kind (breaking changes, features, fixes, performance, docs, maintenance, other) from the commit titles; dependency bots apart, `--authors`, `--format text`, `--json`
+
 - `deploys calendar [--days 30] [--out <file>]` writes the closed times of the deploy window and the planned runs of `deploys agenda` as an .ics calendar, to subscribe to or import; `--freezes-only` for the closed times alone
 
 - Claude Code sessions window: the running Bash call shows its stuck limit (" · limit 20 min") and turns orange from three quarters of it

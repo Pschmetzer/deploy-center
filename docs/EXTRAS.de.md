@@ -175,6 +175,18 @@ auf und lässt keinen durch (dafür gibt es [Regeln und das Deploy-Fenster](SAFE
 `checklists.json` und sind im Beobachter-Modus verboten; ein Punkt, der wie ein Geheimnis aussieht, wird abgelehnt. `deploys lint`
 nennt Datei, Regel und Problem (`rule 2: "from" must be HH:MM`) und endet mit 1; `deploys doctor` prüft Werkzeuge und Zugänge,
 `lint` deine Dateien.
+## changelog: Release-Notizen nach Art
+
+```bash
+deploys changelog web                  # Markdown: Breaking changes, Features, Fixes, Performance, Documentation, ...
+deploys changelog web --authors --format text
+deploys changelog web --json
+```
+
+Liest dieselben Commits wie `deploys notes web --json` (gemergt, aber nicht live) und sortiert sie nach dem Conventional-Commit-Präfix
+des Titels (`feat:`, `fix(scope):`, `docs:` …). Ein `!` hinter der Art oder „BREAKING CHANGE" im Titel stellt einen Commit unter „Breaking
+changes". Ein Titel ohne Präfix kommt unter „Other"; Commits von Abhängigkeits-Bots stehen für sich. Autoren fehlen, solange du sie nicht
+verlangst. Es wird nichts geschrieben oder deployt.
 ## calendar: Sperrzeiten und geplante Läufe im Kalender
 
 ```bash
