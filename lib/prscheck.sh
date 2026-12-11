@@ -4,6 +4,7 @@
 #
 #   deploys prs check <owner/name> "<command>" [--install "<command>"] [--batch <n>]   turn it on for a repo
 #   deploys prs check <owner/name> off                                                    turn it off
+#   deploys prs check auto [--dry-run]       every repo with open pull requests, its check read from package.json
 #
 # Settings in prs.json: "localCheck": {"owner/name": {"run": "...", "install": "...", "batch": 5}}.
 # A pass (part of `deploys prs run --yes`, so it runs every 5 minutes with the schedule) takes the waiting pull
@@ -21,6 +22,7 @@ PRSCHECK_DIR="${CONFIG_DIR:-$HOME/.config/deploys}/prscheck"
 
 prscheck_set() {  # prscheck_set <owner/name> <command|off> [--install <cmd>] [--batch <n>]
   local repo="${1:-}" run="${2:-}" install="" batch=5
+  if [ "$repo" = auto ]; then [ "${2:-}" = --dry-run ] && prscheck_auto 1 || prscheck_auto; return; fi
   [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] && [ -n "$run" ] \
     || die_usage "deploys prs check <owner/name> \"<command>\" [--install \"<command>\"] [--batch <n>] | <owner/name> off"
   shift 2
@@ -104,8 +106,10 @@ prscheck_repo() {  # <dry> <repo> <report json>
   # Oldest first, into the base of the oldest, not tried at this commit, no forks, no branch a session works on.
   rows="$(jq -c --arg r "$repo" '[.prs[] | select(.state == "queued" and .repo == $r and (.cross | not))] | sort_by(.pr)
     | (.[0].base // "") as $b | [.[] | select(.base == $b)]' <<<"$report")"
-  rows="$(jq -c --argjson att "$(jq -c '.attempts // {}' <<<"$PRS_RUN_STATE")" \
-    '[.[] | select(($att["check:\(.key)"].result // "") != "failed")]' <<<"$rows")"
+  # Red at this commit on this base: left until either moves (a new base may make it pass, or fix it by itself).
+  local tip; tip="$(prs_git ls-remote "$(prs_remote_url "$repo")" "refs/heads/$(jq -r '.[0].base // "main"' <<<"$rows")" </dev/null 2>/dev/null | cut -f1)"
+  rows="$(jq -c --argjson red "$(jq -c '.redOn // {}' <<<"$PRS_RUN_STATE")" --arg tip "$tip" \
+    '[.[] | select(($red[.key] // "") != $tip)]' <<<"$rows")"
   if [ -n "${PRS_BUSY:-}" ]; then
     rows="$(jq -c --arg busy "$PRS_BUSY" '($busy | split("\n")) as $b | [.[] | select(("\(.repo)\t\(.head)") as $k | $b | index($k) | not)]' <<<"$rows")"
   fi
@@ -158,7 +162,9 @@ prscheck_repo() {  # <dry> <repo> <report json>
     else
     prscheck_tree "$dir" "$base" "$rows" 1 >/dev/null; prscheck_exec "$dir" "$cfg" || true   # its own log, for the reason
     prscheck_status "$repo" "$(jq -r .headOid <<<"$row")" failure "Local check failed: $(prscheck_why "$dir")"
-    prs_event check "$row" failed "$(prscheck_why "$dir")"; return 0
+    prs_event check "$row" failed "$(prscheck_why "$dir")"
+    prs_put --arg k "$(jq -r .key <<<"$row")" --arg b "$base_sha" '.redOn = ((.redOn // {}) + {($k): $b}) | .redOn |= (to_entries | .[-500:] | from_entries)'
+    prscheck_red "$repo" "$row" "$dir" "$cfg"; return 0
     fi
   fi
   # Merge what passed, in the order it was checked, while the base is still where it was checked.
@@ -186,4 +192,120 @@ prscheck_run() {  # <dry> <report json>: every repo with a local check and waiti
   for repo in $(jq -r '[.prs[] | select(.state == "queued") | .repo] | unique | .[]' <<<"$2"); do
     prscheck_repo "$1" "$repo" "$2"
   done
+}
+
+# The check of a repo, read from its files: what a person would run before merging. Prints {run, install} or nothing
+# (not a Node project, or no script worth running). typecheck, lint, test and build, in that order, those that exist.
+prscheck_detect() {  # <dir>
+  local d="$1" pm="npm" install run="" s
+  if [ ! -f "$d/package.json" ]; then
+    if [ -f "$d/Package.swift" ]; then jq -nc '{run: "swift build && swift test", install: ""}'
+    elif grep -qE '^test:' "$d/Makefile" 2>/dev/null; then jq -nc '{run: "make test", install: ""}'
+    elif { [ -f "$d/pyproject.toml" ] || [ -f "$d/requirements.txt" ]; } && ls "$d"/tests/test_*.py "$d"/test_*.py >/dev/null 2>&1; then
+      jq -nc '{run: "python3 -m pytest -q", install: ""}'
+    else jq -nc '{run: "true", install: "", none: true}'; fi   # nothing to run: merged once it merges cleanly
+    return 0
+  fi
+  if [ -f "$d/pnpm-lock.yaml" ]; then pm=pnpm; install="pnpm install --frozen-lockfile"
+  elif [ -f "$d/yarn.lock" ]; then pm=yarn; install="yarn install --frozen-lockfile"
+  elif [ -f "$d/bun.lock" ] || [ -f "$d/bun.lockb" ]; then pm=bun; install="bun install --frozen-lockfile"
+  elif [ -f "$d/package-lock.json" ]; then install="npm ci"
+  else install="npm install"; fi
+  for s in typecheck lint test build; do
+    jq -e --arg s "$s" '.scripts[$s] | type == "string" and (test("echo .*no test"; "i") | not)' "$d/package.json" >/dev/null 2>&1 || continue
+    # vitest/jest in watch mode would never end: run them once.
+    case "$s" in test) run="$run${run:+ && }CI=1 $pm run test" ;; *) run="$run${run:+ && }$pm run $s" ;; esac
+  done
+  [ -n "$run" ] || { jq -nc '{run: "true", install: "", none: true}'; return 0; }
+  # A newer Node than the repo names (engines) is fine for a check; npm must not refuse to install for it.
+  jq -nc --arg r "export npm_config_engine_strict=false; $run" --arg i "npm_config_engine_strict=false $install" '{run: $r, install: $i}'
+}
+
+# deploys prs check auto [--dry-run]: every repo you pushed to in the last 30 days (yours and your organisations')
+# or with your open pull requests that has no local check yet gets one, read from its files. A repo whose check cannot be read is listed with the reason and left as it is.
+prscheck_auto() {
+  local dry="${1:-}" report repo base dir cfg
+  # Your repos and your organisations' repos pushed to in the last 30 days, and any with your open pull requests.
+  local since owner repos
+  since="$(date -u -v-30d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '30 days ago' +%Y-%m-%dT%H:%M:%SZ)"
+  report="$(prs_report)"
+  repos="$(jq -r '[.prs[] | select(.draft | not) | .repo] | unique | .[]' <<<"$report")"
+  for owner in $(gh api user --jq .login </dev/null 2>/dev/null) $(gh api user/orgs --jq '.[].login' </dev/null 2>/dev/null); do
+    repos="$repos
+$(gh repo list "$owner" --limit 300 --no-archived --json nameWithOwner,pushedAt --jq ".[] | select(.pushedAt >= \"$since\") | .nameWithOwner" </dev/null 2>/dev/null)"
+  done
+  for repo in $(printf '%s\n' "$repos" | grep -E '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' | sort -u \
+      | jq -Rr --argjson have "$(prs_conf | jq -c '.localCheck | keys')" 'select(. as $r | $have | index($r) | not)'); do
+    base="$(gh api "repos/$repo" --jq .default_branch </dev/null 2>/dev/null)" || { echo "  $repo: GitHub did not answer"; continue; }
+    dir="$(prscheck_clone "$repo" "$base")" || { echo "  $repo: could not clone"; continue; }
+    git -C "$dir" checkout -q -f --detach "refs/remotes/origin/$base" </dev/null >/dev/null 2>&1
+    cfg="$(prscheck_detect "$dir")"
+    if jq -e '.none' <<<"$cfg" >/dev/null; then echo "  $repo: nothing to run; merged once it merges cleanly"
+    else echo "  $repo: $(jq -r .run <<<"$cfg" | sed 's/^export npm_config_engine_strict=false; //')"; fi
+    [ -n "$dry" ] || prscheck_set "$repo" "$(jq -r .run <<<"$cfg")" --install "$(jq -r .install <<<"$cfg")" >/dev/null
+    [ -n "$dry" ] || prscheck_ruleset "$repo"
+  done
+}
+
+# A pull request the check failed: Claude on this Mac fixes it on its own branch with a new commit, so the next pass
+# checks it again. Nothing is ever closed, deleted or force-pushed: the code stays. A fix that did not work is tried
+# again when the base has moved (main changed, so the same error may now be fixable) and at most PRSCHECK_FIXES times
+# a day per pull request, so a hopeless one does not burn the Mac or tokens all day.
+PRSCHECK_FIXES="${DEPLOYS_PRSCHECK_FIXES:-3}"
+prscheck_red() {  # <repo> <row json> <dir with the failed run's log> <cfg>
+  local repo="$1" row="$2" dir="$3" cfg="$4" pr head oid wt report sha base_sha day
+  pr="$(jq -r .pr <<<"$row")"; head="$(jq -r .head <<<"$row")"; oid="$(jq -r .headOid <<<"$row")"
+  base_sha="$(git -C "$dir" rev-parse "refs/remotes/origin/$(jq -r .base <<<"$row")" 2>/dev/null)"
+  day="$(jq -r --arg k "$repo#$pr" --argjson now "$(prs_now)" '[((.prfix // {})[$k] // [])[] | select(.at > $now - 86400)] | length' <<<"$PRS_RUN_STATE")"
+  if [ "$day" -ge "$PRSCHECK_FIXES" ]; then prs_skip "$row" "fixed $day times today without success; tried again tomorrow"; return 0; fi
+  if jq -e --arg k "$repo#$pr" --arg o "$oid" --arg b "$base_sha" '((.prfix // {})[$k] // []) | any(.head == $o and .base == $b)' <<<"$PRS_RUN_STATE" >/dev/null; then
+    prs_skip "$row" "already tried at this commit on this base; tried again when either moves"; return 0
+  fi
+  prs_put --arg k "$repo#$pr" --arg o "$oid" --arg b "$base_sha" --argjson now "$(prs_now)" \
+    '.prfix = ((.prfix // {}) + {($k): ((((.prfix // {})[$k] // []) + [{at: $now, head: $o, base: $b}]) | .[-20:])})'
+  if [ -z "$(sc_claude_bin 2>/dev/null)" ] || [ "$(jq -r .cross <<<"$row")" = true ]; then return 0; fi
+  wt="$dir.fix"; rm -rf "$wt"
+  git -C "$dir" worktree prune >/dev/null 2>&1
+  git -C "$dir" worktree add -q --detach "$wt" "refs/prscheck/0" </dev/null >/dev/null 2>&1 || { prs_event fix "$row" failed "could not check out $head"; return 0; }
+  [ "$(git -C "$wt" rev-parse HEAD)" = "$oid" ] || { git -C "$dir" worktree remove --force "$wt" >/dev/null 2>&1; return 0; }
+  # The base merged in first: the fix is made against what will be merged, and the branch is up to date after it.
+  git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" merge -q --no-edit "$base_sha" </dev/null >/dev/null 2>&1 \
+    || git -C "$wt" merge --abort >/dev/null 2>&1
+  report="$(SCAN_TIMEOUT="${PRS_TIMEOUT:-1800}" sc_claude "$wt" "$(prscheck_prompt "$head" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log")")" </dev/null 2>/dev/null)" || report=""
+  if printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
+    git -C "$wt" add -A && git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
+      commit -qm "fix: what the local check of Deploy Center found ($(prscheck_why "$dir" | cut -c1-60))" </dev/null >/dev/null 2>&1
+    sha="$(git -C "$wt" rev-parse HEAD)"
+    # A normal push: if someone pushed in the meantime it is refused, and nothing of theirs is lost.
+    if prs_git -C "$wt" push -q origin "HEAD:refs/heads/$head" </dev/null >/dev/null 2>&1; then prs_event fix "$row" pushed "Claude fixed it, pushed ${sha:0:7}"
+    else prs_event fix "$row" failed "the push was refused (the branch moved?)"; fi
+  else prs_event fix "$row" failed "Claude did not fix it: $(printf '%s\n' "$report" | grep -E '^RESULT:' | tail -1 | cut -c1-120)"; fi
+  git -C "$dir" worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
+}
+prscheck_prompt() {  # <branch> <check command> <log tail>
+  cat <<PROMPT
+You are in a git worktree of the pull request branch "$1". The check that must pass before it is merged failed:
+
+    $2
+
+The end of its output:
+$3
+
+1. Fix the cause in the code of this branch so the check passes. Keep the change small and keep the pull request's intent.
+2. Do not run git commands that change history or the index (no commit, add, merge, rebase, reset, checkout, push).
+3. Run the check again (the command above) and fix until it passes.
+4. End your answer with exactly one line: "RESULT: PASS" when the check passes, or "RESULT: FAIL <short reason>".
+   Never paste tokens or environment values.
+PROMPT
+}
+
+# Require deploy-center/verify on the default branch, so nothing merges around the check. Where GitHub does not allow
+# rules (a private repo on a free plan) it says so; the check and the merges work there all the same.
+prscheck_ruleset() {  # <repo>
+  local have
+  have="$(gh api "repos/$1/rulesets" --jq '[.[] | select(.name == "Deploy Center check")] | length' </dev/null 2>/dev/null)" || have=""
+  [ "$have" = 0 ] || { [ -n "$have" ] && return 0; echo "    (no rule: GitHub does not offer rulesets for this repo on its plan)"; return 0; }
+  printf '%s' '{"name":"Deploy Center check","target":"branch","enforcement":"active","conditions":{"ref_name":{"include":["~DEFAULT_BRANCH"],"exclude":[]}},"rules":[{"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":false,"do_not_enforce_on_create":false,"required_status_checks":[{"context":"deploy-center/verify"}]}}]}' \
+    | gh api -X POST "repos/$1/rulesets" --input - >/dev/null 2>&1 && echo "    rule on: only pull requests with deploy-center/verify merge" \
+    || echo "    (no rule: GitHub refused it for this repo, probably its plan)"
 }

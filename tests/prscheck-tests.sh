@@ -122,6 +122,40 @@ expect "brake: nothing merged" "$(merged 10)" 0
 out="$(cli prs run --yes)"
 expect "after the brake: merged" "$(merged 10)" 1
 
+# Nothing here deploys: the code calls no deploy command, and a pass leaves no deploy behind.
+expect "no deploy command in the local check" "$(grep -cE 'deploys (vercel|render) deploy|vercel deploy|_deploy |deploy_one' lib/prscheck.sh)" 0
+expect "no deploy in the journal" "$(cat "$DEPLOYS_JOURNAL" 2>/dev/null | grep -c '"deploy')" 0
+
+# The check of a repo, read from its package.json.
+d="$tmp/detect"; mkdir -p "$d"
+printf '{"scripts":{"build":"vite build","typecheck":"tsc -b","test":"vitest","dev":"vite"}}' > "$d/package.json"; : > "$d/package-lock.json"
+expect "detect: typecheck, test, build in order" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .run)" \
+  "export npm_config_engine_strict=false; npm run typecheck && CI=1 npm run test && npm run build"
+expect "detect: npm ci with a lockfile" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .install)" "npm_config_engine_strict=false npm ci"
+printf '{"scripts":{"test":"echo \\"Error: no test specified\\" && exit 1"}}' > "$d/package.json"
+expect "detect: the npm placeholder test is no check: merged when clean" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .run)" true
+rm -f "$d/package.json"
+expect "detect: nothing to run: merged when clean" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .run)" true
+: > "$d/Package.swift"
+expect "detect: Swift" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .run)" "swift build && swift test"
+
+# A red pull request: Claude fixes it on its branch with a new commit; nothing is closed, the branch keeps its history.
+br feat/red2 broken.txt
+cat > "$tmp/bin/claude" <<'SH'
+#!/bin/bash
+case "$1" in -p) rm -f broken.txt; echo '{"result":"Removed it.\nRESULT: PASS"}' ;; *) exit 1 ;; esac
+SH
+chmod +x "$tmp/bin/claude"
+before="$(oid feat/red2)"
+answer 11:feat/red2
+out="$(cli prs run --yes)"
+expect "red: not merged" "$(merged 11)" 0
+expect "red: a fix commit on top of the branch" "$(G -C "$tmp/remotes/acme/app.git" merge-base --is-ancestor "$before" feat/red2 && [ "$(oid feat/red2)" != "$before" ] && echo yes)" yes
+expect "red: never closed" "$(grep -c '^close' "$tmp/status.log")" 0
+answer 11:feat/red2
+out="$(cli prs run --yes)"
+expect "red: after the fix, checked again and merged" "$(merged 11)" 1
+
 cli prs check acme/app off >/dev/null
 expect "check off" "$(cli prs --json | jq -r '.prs[0].state')" red
 
