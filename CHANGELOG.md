@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Claude Code sessions window: with a search, "3 of 8" next to the field says how many sessions it finds.
+- Claude Code sessions window: "Just ended" names the last step before a session ended.
+- Claude Code sessions window: the totals under the list also add up the steps of all sessions.
+- `man deploys` lists `deploys report` again and names `DEPLOYS_DISK_DUPES_TIMEOUT` and `DEPLOYS_CONTROL_QUIET`.
+- Claude Code sessions window: "Just ended" can copy the commands to resume all of them at once.
+- Claude Code sessions window: sort "Most steps first".
+- Claude Code sessions window: tool:bash in the search finds sessions whose last step was that tool.
+- Claude Code sessions window: the search also knows is:asking (a permission question open) and is:quiet.
 - Main list: ⌥⌘B opens the monthly budget of the highlighted Vercel row.
 - Main list: ⌥⌘T opens "Pages to check after deploy" for the highlighted row.
 - `deploys disk clear archive-projects`: main checkouts under the clean roots untouched for 60 days, with every commit pushed, no stash, no worktree and nothing uncommitted, are deleted after a fetch and a second check; ignored files outside build output (`.env`, local databases) are kept in `<config>/disk/backup/<name>/`, the remote in `<config>/disk/archived.json`. `deploys disk restore [<name>]` lists them or clones one back with its kept files. Never automatic; in Free Disk Space: "Archive …", with confirmation
