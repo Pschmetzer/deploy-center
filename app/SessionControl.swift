@@ -298,6 +298,13 @@ enum SessionControlText {
         }
     }
 
+    /// The "Handed over" lines for the clipboard (IDEEN-24 5): a heading with the folder, then the lines as shown
+    /// (already masked). Empty when there is nothing to copy.
+    static func handedCopy(folder: String, lines: [String]) -> String {
+        guard !lines.isEmpty else { return "" }
+        return ([L("Handed over to \(Demo.mask(folder)):", "An \(Demo.mask(folder)) übergeben:")] + lines).joined(separator: "\n")
+    }
+
     /// A short badge for where the session runs (IDEEN-22 4): "CLI", "VS Code", "Desktop", "SDK"; nil when unknown.
     static func origin(_ s: ControlSession) -> String? {
         guard let e = s.entrypoint?.lowercased(), !e.isEmpty else { return nil }
@@ -981,7 +988,14 @@ struct SessionControlView: View {
                 }
                 Text(L("Newest first, the last 20. Only shown; nothing is sent.", "Neueste zuerst, die letzten 20. Nur angezeigt; nichts wird gesendet."))
                     .font(.caption).foregroundStyle(.secondary)
-                HStack { Spacer(); Button(L("Done", "Fertig")) { logFor = nil }.keyboardShortcut(.defaultAction) }
+                HStack {
+                    if let l = logLines, !l.isEmpty {
+                        Button(L("Copy", "Kopieren")) { Pasteboard.copy(SessionControlText.handedCopy(folder: s.folder, lines: l)) }
+                            .help(L("Copy these lines (secrets already masked)", "Diese Zeilen kopieren (Geheimnisse schon maskiert)"))
+                    }
+                    Spacer()
+                    Button(L("Done", "Fertig")) { logFor = nil }.keyboardShortcut(.defaultAction)
+                }
             }
             .padding(16).frame(width: 520)
             .task {

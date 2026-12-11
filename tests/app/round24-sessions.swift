@@ -44,3 +44,10 @@ import AppKit
     expect("24-4 longest waiting next", lines.dropFirst().first ?? "nil", L("shop – waits 12 min", "shop – wartet seit 12 min"))
     expect("24-4 nothing to say", SessionControlText.menuLines([busy]).count, 0)
 }
+
+@MainActor func suite_round24_handed() {
+    // 5: the handed-over lines with a heading; nothing for no lines.
+    expect("24-5 copy", SessionControlText.handedCopy(folder: "shop", lines: ["10:02 · send · Run the tests."]),
+           L("Handed over to shop:", "An shop übergeben:") + "\n10:02 · send · Run the tests.")
+    expect("24-5 nothing", SessionControlText.handedCopy(folder: "shop", lines: []), "")
+}
