@@ -561,6 +561,15 @@ enum SessionControlText {
         return t + (n == 1 ? L(" · 1 step", " · 1 Schritt") : L(" · \(n) steps", " · \(n) Schritte"))
     }
 
+    /// A quiet hint after eight hours (IDEEN-24 7): a long session carries a long context, and a fresh start is often
+    /// quicker. Only a hint; nothing is ended. Nil before eight hours or without a start time.
+    static func longHint(_ s: ControlSession, now: Date) -> String? {
+        guard s.live, let start = s.startedAt, start > 0 else { return nil }
+        let run = Int(now.timeIntervalSince1970 - start)
+        guard run >= 8 * 3600 else { return nil }
+        return L("Running for \(span(run)) – maybe time to start afresh", "Läuft seit \(span(run)) – vielleicht neu beginnen")
+    }
+
     /// Permission questions open for 5 minutes or more that were not announced yet (IDEEN-21 1), and the keys to
     /// remember: one per session and question (its start), so a new question later is news again.
     static func newlyAsking(_ all: [ControlSession], seen: Set<String>) -> (announce: [ControlSession], keep: Set<String>) {
@@ -1220,6 +1229,11 @@ struct SessionControlView: View {
                     Text(SessionControlText.sentNote(sent.text, at: sent.at, now: ctx.date))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
+            }
+            if let h = SessionControlText.longHint(s, now: Date()) {
+                Label(h, systemImage: "clock.arrow.circlepath").font(.caption).foregroundStyle(.secondary)
+                    .help(L("A long session carries a long context; a new one is often quicker. Nothing is ended here.",
+                            "Eine lange Sitzung trägt viel Kontext; eine neue ist oft schneller. Hier wird nichts beendet."))
             }
             if drafts[s.session] != nil {
                 Label(L("An unsent draft waits in Message …", "Ein ungesendeter Entwurf liegt in Nachricht …"), systemImage: "pencil")
