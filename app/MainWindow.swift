@@ -409,19 +409,50 @@ struct ContentView: View {
     /// How the list is sorted, remembered. "waiting" is the usual order.
     @AppStorage("sortOrder") private var sortOrder = "waiting"
 
+    @ViewBuilder private var sortChoices: some View {
+        Text(L("Waiting first", "Wartende zuerst")).tag("waiting")
+        Text(L("Failed first", "Fehler zuerst")).tag("failed")
+        Text(L("Last deployed", "Zuletzt deployt")).tag("recent")
+        Text(L("Build costs (Vercel)", "Build-Kosten (Vercel)")).tag("cost")
+        Text(L("Name", "Name")).tag("name")
+    }
+
     private var sortMenu: some View {
         Picker(selection: $sortOrder) {
-            Text(L("Waiting first", "Wartende zuerst")).tag("waiting")
-            Text(L("Failed first", "Fehler zuerst")).tag("failed")
-            Text(L("Last deployed", "Zuletzt deployt")).tag("recent")
-            Text(L("Build costs (Vercel)", "Build-Kosten (Vercel)")).tag("cost")
-            Text(L("Name", "Name")).tag("name")
+            sortChoices
         } label: {
             Image(systemName: "arrow.up.arrow.down")
         }
         .pickerStyle(.menu).fixedSize()
         .help(L("Sort the list (pinned stay on top)", "Liste sortieren (Angeheftete bleiben oben)"))
         .accessibilityLabel(L("Sort", "Sortieren"))
+    }
+
+    private var changedCount: Int { scopes.map { Self.changedShown(store, $0) }.reduce(0, +) }
+
+    private var changedToggle: some View {
+        Toggle(isOn: Binding(get: { onlyChanged }, set: { onlyChanged = $0 })) {
+            Text(HeaderFold.changedOnlyTitle(changedCount))
+        }
+        .toggleStyle(.button)
+        .fixedSize()
+        .help(L("Only projects with a merged commit that is not live yet",
+                "Nur Projekte mit einem gemergten Commit, der noch nicht live ist"))
+    }
+
+    /// The header's tools as one menu, for a narrow window.
+    private var foldedTools: some View {
+        Menu {
+            Toggle(HeaderFold.changedOnlyTitle(changedCount), isOn: Binding(get: { onlyChanged }, set: { onlyChanged = $0 }))
+            Picker(L("Sort", "Sortieren"), selection: $sortOrder) { sortChoices }
+            Menu(L("Saved searches", "Gespeicherte Suchen")) { savedSearchItems }
+        } label: {
+            Image(systemName: onlyChanged ? "ellipsis.circle.fill" : "ellipsis.circle")
+        }
+        .menuStyle(.borderlessButton).fixedSize()
+        .help(HeaderFold.moreHelp(onlyChanged: onlyChanged))
+        .accessibilityLabel(L("More", "Mehr"))
+        .accessibilityValue(onlyChanged ? L("changed only is on", "nur mit Änderungen ist an") : "")
     }
 
     /// The note dialog's text; a note that looks like a token says so, as notes are kept in plain text.
@@ -796,17 +827,12 @@ struct ContentView: View {
                     .help(L("Rows that match the search, of all rows", "Zeilen, die zur Suche passen, von allen Zeilen"))
                     .accessibilityLabel(L("\(visible.count) of \(total) match", "\(visible.count) von \(total) passen"))
             }
-            savedSearchMenu
-
-            Toggle(isOn: Binding(get: { onlyChanged }, set: { onlyChanged = $0 })) {
-                Text(L("Changed only", "Nur mit Änderungen") + " (\(scopes.map { Self.changedShown(store, $0) }.reduce(0, +)))")
+            // In a narrow window the three fold into one "More" menu instead of being cut off.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { savedSearchMenu; changedToggle; sortMenu }
+                foldedTools
             }
-            .toggleStyle(.button)
-            .fixedSize()
-            .help(L("Only projects with a merged commit that is not live yet",
-                    "Nur Projekte mit einem gemergten Commit, der noch nicht live ist"))
-
-            sortMenu
+            .layoutPriority(2)
 
             let busy = scopes.contains { store.loading.contains($0) }
             Button { reloadNow() } label: {
@@ -1488,26 +1514,30 @@ struct ContentView: View {
     @AppStorage("savedSearches") private var savedSearchesRaw = ""
     private var savedSearches: [String] { SavedSearches.parse(savedSearchesRaw) }
 
-    private var savedSearchMenu: some View {
-        Menu {
-            let current = search.trimmingCharacters(in: .whitespaces)
-            if !current.isEmpty && !savedSearches.contains(current) {
-                Button(L("Save this search", "Diese Suche speichern")) { savedSearchesRaw = SavedSearches.adding(current, to: savedSearchesRaw) }
-            }
-            ForEach(savedSearches, id: \.self) { q in
-                Button(q) { search = q }
-            }
-            if !savedSearches.isEmpty {
-                Divider()
-                Menu(L("Remove a saved search", "Gespeicherte Suche entfernen")) {
-                    ForEach(savedSearches, id: \.self) { q in
-                        Button(q, role: .destructive) { savedSearchesRaw = SavedSearches.removing(q, from: savedSearchesRaw) }
-                    }
+    @ViewBuilder private var savedSearchItems: some View {
+        let current = search.trimmingCharacters(in: .whitespaces)
+        if !current.isEmpty && !savedSearches.contains(current) {
+            Button(L("Save this search", "Diese Suche speichern")) { savedSearchesRaw = SavedSearches.adding(current, to: savedSearchesRaw) }
+        }
+        ForEach(savedSearches, id: \.self) { q in
+            Button(q) { search = q }
+        }
+        if !savedSearches.isEmpty {
+            Divider()
+            Menu(L("Remove a saved search", "Gespeicherte Suche entfernen")) {
+                ForEach(savedSearches, id: \.self) { q in
+                    Button(q, role: .destructive) { savedSearchesRaw = SavedSearches.removing(q, from: savedSearchesRaw) }
                 }
             }
-            if current.isEmpty && savedSearches.isEmpty {
-                Text(L("Type a search (e.g. is:failed host:render), then save it here", "Suche eintippen (z. B. is:failed host:render) und hier speichern"))
-            }
+        }
+        if current.isEmpty && savedSearches.isEmpty {
+            Text(L("Type a search (e.g. is:failed host:render), then save it here", "Suche eintippen (z. B. is:failed host:render) und hier speichern"))
+        }
+    }
+
+    private var savedSearchMenu: some View {
+        Menu {
+            savedSearchItems
         } label: {
             Image(systemName: "bookmark")
         }
