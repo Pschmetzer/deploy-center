@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys zones --at 18:00 [--date <day>]` shows one time of this machine in every team zone and whether the deploy window is open then
 - `deploys agenda --zones [<a,b>]` shows each planned time in other time zones too (without names: the ones of `zones.json`)
 - `deploys snooze <project> --until 2026-12-14T07:30` snoozes until a fixed local time instead of for a length
 - `deploys lint` checks the fields of `limits.json`, `oncall.json`, `snoozed.json`, `deploy-at.json` and `owners.json`, not only their JSON
