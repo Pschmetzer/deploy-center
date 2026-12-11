@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the title counts the sessions by state ("3 working · 1 waiting · 1 stuck")
+
 - Main window: when ticked rows are hidden by the search or a filter, the footer says how many ("2 ticked rows are filtered out · Show"), since a deploy takes them along
 - Claude Code sessions window: says how fresh the list is ("updated 20 s ago") and has a reload button (⌘R)
 - Claude Code sessions window: each session has "Show in Finder" for its folder and "Copy the session ID" (for `claude --resume`)

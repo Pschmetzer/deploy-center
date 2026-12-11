@@ -125,6 +125,18 @@ enum SessionControlText {
         return s < 5 ? L("updated just now", "gerade aktualisiert") : L("updated \(span(s)) ago", "aktualisiert vor \(span(s))")
     }
 
+    /// "3 working · 1 waiting · 1 stuck" for the title (IDEEN-19 1); a stuck session counts only as stuck.
+    static func counts(_ live: [ControlSession]) -> String {
+        let stuck = live.filter(\.stuck).count
+        let working = live.filter { !$0.stuck && $0.state == "working" }.count
+        let waiting = live.filter { !$0.stuck && $0.state == "waiting" }.count
+        var parts: [String] = []
+        if working > 0 { parts.append((working == 1 ? L("\(working) working", "\(working) arbeitet") : L("\(working) working", "\(working) arbeiten"))) }
+        if waiting > 0 { parts.append((waiting == 1 ? L("\(waiting) waiting", "\(waiting) wartet") : L("\(waiting) waiting", "\(waiting) warten"))) }
+        if stuck > 0 { parts.append((stuck == 1 ? L("\(stuck) stuck", "\(stuck) hängt") : L("\(stuck) stuck", "\(stuck) hängen"))) }
+        return parts.joined(separator: " · ")
+    }
+
     static func summary(_ all: [ControlSession]) -> String {
         let l = live(all), stuck = l.filter(\.stuck).count
         if stuck > 0 { return L("Claude Code: \(l.count) live, \(stuck) stuck", "Claude Code: \(l.count) aktiv, \(stuck) hängen") }
@@ -252,6 +264,7 @@ struct SessionControlView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(L("Claude Code sessions", "Claude-Code-Sitzungen")).font(.title2.bold())
+                if !store.live.isEmpty { Text(SessionControlText.counts(store.live)).foregroundStyle(.secondary) }
                 Spacer()
                 if let at = store.loadedAt {
                     TimelineView(.periodic(from: .now, by: 5)) { ctx in
