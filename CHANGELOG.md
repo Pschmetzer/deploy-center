@@ -3,6 +3,9 @@
 ## Unreleased
 
 - MCP server: `deploys_control_log` (did a message reach a Claude Code session?) and `deploys_control_history` (the sessions that ended), both read-only and masked
+- Claude Code sessions window: a line counts the muted sessions, with a link to turn them all back on.
+- Claude Code sessions window: "Ask all stuck to stop …" asks every stuck session to stop and report, after a question that names them.
+- Keyboard shortcuts (⌘/): the sessions window's keys have their own group.
 - Claude Code sessions window: the state of a row says in its tooltip what happened last.
 - `deploys doctor --text` checks session control once a Claude Code session has reported: when the newest heartbeat came, a note when none came for 7 days (option `session_control` off?), and a FIX when others can read its files
 - `deploys control alert` (and `watch --notify`) also tells once when a permission question has been open for over 10 min (`--asking-min N`); it is answered in the session, never by Deploy Center

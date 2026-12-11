@@ -10,3 +10,28 @@ import AppKit
     expect("26-1 unknown", SessionControlText.eventText("NewHook") ?? "nil", L("Last: NewHook", "Zuletzt: NewHook"))
     expect("26-1 none", SessionControlText.eventText(nil) ?? "nil", "nil")
 }
+
+@MainActor func suite_round26_keys() {
+    // 2: the sessions window has its own group in the shortcut list.
+    let g = ShortcutCatalog.groups.first { $0.name == L("Claude Code sessions", "Claude-Code-Sitzungen") }
+    expect("26-2 group", g != nil, true)
+    expect("26-2 keys", g?.entries.map(\.keys) ?? [], ["⌘F", "⌘R", "⌘J"])
+}
+
+@MainActor func suite_round26_stopall() {
+    // 3: from two stuck sessions on, a question naming each.
+    let a = controlSession("a", state: "working", stuck: true), b = controlSession("b", state: "working", stuck: true)
+    let busy = controlSession("c", state: "working")
+    let q = SessionControlText.stopAllQuestion([a, busy, b])
+    expect("26-3 title", q?.title ?? "nil", L("Ask 2 stuck sessions to stop?", "2 hängende Sitzungen stoppen lassen?"))
+    expect("26-3 names both", q?.info.components(separatedBy: "• shop").count ?? 0, 3)
+    expect("26-3 one stuck: none", SessionControlText.stopAllQuestion([a, busy]) == nil, true)
+}
+
+@MainActor func suite_round26_muted() {
+    // 4: muted live sessions counted; ended ones not.
+    let a = controlSession20("a"), b = controlSession20("b")
+    expect("26-4 two", SessionControlText.mutedNote(["a", "b", "gone"], live: [a, b]) ?? "nil", L("2 sessions muted", "2 Sitzungen stumm geschaltet"))
+    expect("26-4 one", SessionControlText.mutedNote(["a"], live: [a, b]) ?? "nil", L("1 session muted", "1 Sitzung stumm geschaltet"))
+    expect("26-4 none", SessionControlText.mutedNote(["gone"], live: [a]) ?? "nil", "nil")
+}
