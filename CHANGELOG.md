@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the runtime line adds the pace, steps per hour.
 - Claude Code sessions window: the search also finds a session's own name.
 - Main window: ⌥⌘K checks the site of the highlighted row now (one request; nothing is deployed).
 - `deploys control list`: the first line also counts sessions that ended their turn and wait for you ("1 waits for you"), apart from those waiting for a permission answer
