@@ -706,6 +706,19 @@ struct ContentView: View {
         .onReceive(PaletteCenter.shared.$filterToggles.dropFirst()) { _ in onlyChanged.toggle() }
         .onReceive(PaletteCenter.shared.$failedToggles.dropFirst()) { _ in search = SearchQuery.toggledFailed(search) }
         .onReceive(PaletteCenter.shared.$searchRequest.dropFirst()) { search = $0.text }
+        .onReceive(PaletteCenter.shared.$windowRequest.dropFirst()) { req in
+            switch req.kind {
+            case "connect":
+                // The first platform that is not connected: its setup screen; else Settings → Platforms.
+                if let p = providers.compactMap(\.platform).first(where: { !Connection.isConnected($0, store.doctor) }) {
+                    select(.provider(p.cli)); forceSetup = p
+                } else { store.openSettings(.platforms) }
+            case "shortcuts": showShortcuts = true
+            case "firstStart": showFirstStart = true
+            case "sample": openWindow(id: "sample")
+            default: break
+            }
+        }
         .onChange(of: store.pendingShow) { _, req in
             guard let req else { return }
             // Exactly this project: "app" as a plain search would also show "app-backend".

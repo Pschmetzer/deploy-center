@@ -34,12 +34,12 @@ struct Setup: View {
     let title: String
     let text: String
     let commands: [String]
-    /// Reads again; true when it is fine now.
-    let retry: () async -> Bool
     /// The script's own words, folded away with a copy button and the log.
     var details: String? = nil
     /// An extra link under the commands (Homebrew's site, say).
     var link: (String, URL)? = nil
+    /// Reads again; true when it is fine now.
+    let retry: () async -> Bool
     @Environment(\.openWindow) private var openWindow
     @State private var checking = false
     @State private var result: String?
