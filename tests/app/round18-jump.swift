@@ -10,12 +10,12 @@ import AppKit
     }
     let rows = [row("a", failed: false), row("b", failed: true), row("c", failed: false), row("d", failed: true)]
     let k = rows.map { Store.key($0) }
-    expect("18-10 nothing highlighted: down goes to the first failed", FailedJump.target(from: nil, in: rows, forward: true), k[1])
-    expect("18-10 nothing highlighted: up goes to the last failed", FailedJump.target(from: nil, in: rows, forward: false), k[3])
-    expect("18-10 down from a failed row: the next one", FailedJump.target(from: k[1], in: rows, forward: true), k[3])
-    expect("18-10 down from the last failed: wraps", FailedJump.target(from: k[3], in: rows, forward: true), k[1])
-    expect("18-10 up from a green row", FailedJump.target(from: k[2], in: rows, forward: false), k[1])
-    expect("18-10 up from the first failed: wraps", FailedJump.target(from: k[1], in: rows, forward: false), k[3])
-    expect("18-10 highlight filtered away: from the top", FailedJump.target(from: "vercel/gone", in: rows, forward: true), k[1])
+    expect("18-10 nothing highlighted: down goes to the first failed", FailedJump.target(from: nil, in: rows, forward: true) ?? "nil", k[1])
+    expect("18-10 nothing highlighted: up goes to the last failed", FailedJump.target(from: nil, in: rows, forward: false) ?? "nil", k[3])
+    expect("18-10 down from a failed row: the next one", FailedJump.target(from: k[1], in: rows, forward: true) ?? "nil", k[3])
+    expect("18-10 down from the last failed: wraps", FailedJump.target(from: k[3], in: rows, forward: true) ?? "nil", k[1])
+    expect("18-10 up from a green row", FailedJump.target(from: k[2], in: rows, forward: false) ?? "nil", k[1])
+    expect("18-10 up from the first failed: wraps", FailedJump.target(from: k[1], in: rows, forward: false) ?? "nil", k[3])
+    expect("18-10 highlight filtered away: from the top", FailedJump.target(from: "vercel/gone", in: rows, forward: true) ?? "nil", k[1])
     expect("18-10 none failed", FailedJump.target(from: k[0], in: [rows[0], rows[2]], forward: true), nil as String?)
 }
