@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Faster start of every `deploys` command (about half the time: 11 process starts instead of 56 before the first line of work); the app calls it many times a minute. `scripts/bench.sh` now also times the start alone and `list --json`
 - Claude Code sessions window: a line counts the muted sessions, with a link to turn them all back on.
 - Claude Code sessions window: "Ask all stuck to stop …" asks every stuck session to stop and report, after a question that names them.
 - Keyboard shortcuts (⌘/): the sessions window's keys have their own group.
