@@ -60,3 +60,10 @@ import AppKit
     expect("21-6 window open", SessionControlText.interval(windowOpen: true), 5)
     expect("21-6 window closed", SessionControlText.interval(windowOpen: false), 20)
 }
+
+@MainActor func suite_round21_command() {
+    // 7: the running command, whole and masked.
+    expect("21-7 command", SessionControlText.copyableCommand(controlSession20(bash: "npm test -- --watch=false")) ?? "nil", "npm test -- --watch=false")
+    expect("21-7 masked", (SessionControlText.copyableCommand(controlSession20(bash: "curl -H 'Authorization: Bearer abc.def-123456' x")) ?? "").contains("abc.def"), false)
+    expect("21-7 no call", SessionControlText.copyableCommand(controlSession20()) ?? "nil", "nil")
+}

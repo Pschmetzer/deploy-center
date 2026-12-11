@@ -241,6 +241,12 @@ enum SessionControlText {
         return L("Claude Code: \(l.count) live", "Claude Code: \(l.count) aktiv")
     }
 
+    /// The running Bash command for the clipboard (IDEEN-21 7): whole, but with secrets masked; nil without a call.
+    static func copyableCommand(_ s: ControlSession) -> String? {
+        guard let c = s.bash?.command, !c.isEmpty else { return nil }
+        return LogTools.maskSecrets(c)
+    }
+
     /// Seconds between two reads (IDEEN-21 6): every 5 while the window is open, every 20 otherwise.
     static func interval(windowOpen: Bool) -> UInt64 { windowOpen ? 5 : 20 }
 
@@ -682,6 +688,11 @@ struct SessionControlView: View {
                     Button { NSWorkspace.shared.activateFileViewerSelecting([u]) } label: { Image(systemName: "folder") }
                         .help(L("Show the session's folder in the Finder", "Den Ordner der Sitzung im Finder zeigen"))
                         .accessibilityLabel(L("Show in Finder", "Im Finder zeigen"))
+                }
+                if let c = SessionControlText.copyableCommand(s) {
+                    Button { Pasteboard.copy(c) } label: { Image(systemName: "terminal") }
+                        .help(L("Copy the running command (secrets masked)", "Den laufenden Befehl kopieren (Geheimnisse maskiert)"))
+                        .accessibilityLabel(L("Copy the command", "Befehl kopieren"))
                 }
                 Button { Pasteboard.copy(s.session) } label: { Image(systemName: "number") }
                     .help(L("Copy the session ID (for claude --resume)", "Sitzungs-ID kopieren (für claude --resume)"))

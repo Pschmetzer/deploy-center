@@ -12,7 +12,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 4. „Allen wartenden schreiben …“: eine Nachricht an alle Sitzungen im Zustand `waiting`, mit Rückfrage, die die Ordner nennt. Status: PR (`SessionControlText.waitingTargets`, `allQuestion`, `SessionControlStore.sendAll`).
 5. Fenstertitel mit Zähler: „Claude-Code-Sitzungen – 1 hängt“, damit es im Fenster-Menü und in Mission Control auffällt. Status: PR (`SessionControlText.windowTitle`; ohne hängende zählt er offene Berechtigungsfragen).
 6. Schneller lesen, solange das Fenster offen ist: alle 5 s statt alle 20 s, danach wieder 20 s. Status: PR (`SessionControlText.interval`, `windowOpen`).
-7. „Befehl kopieren“ im Kontextmenü des laufenden Bash-Aufrufs (maskiert), z. B. um ihn im Terminal nachzusehen. Status: offen.
+7. „Befehl kopieren“ im Kontextmenü des laufenden Bash-Aufrufs (maskiert), z. B. um ihn im Terminal nachzusehen. Status: PR (`SessionControlText.copyableCommand`; ein Knopf neben „Sitzungs-ID kopieren“ statt eines Kontextmenüs).
 8. Im Nachrichtenfenster die letzten drei übergebenen Texte der Sitzung (aus `deploys control log`), damit man weiß, was sie schon bekommen hat. Status: offen.
 
 ## Hauptfenster

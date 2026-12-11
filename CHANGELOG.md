@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: a button copies the running Bash command, with secrets masked
+
 - Claude Code sessions window: while it is open, the sessions are read every 5 seconds instead of every 20
 
 - Claude Code sessions window: the window title says how many sessions hang or wait for your answer ("Claude Code sessions – 1 stuck"), also in the Window menu
