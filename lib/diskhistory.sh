@@ -1,0 +1,58 @@
+# shellcheck shell=bash
+# lib/diskhistory.sh — the free-space history of `deploys disk` (lib/disk.sh): the perf agent's tick records the free
+# space at most once an hour, and `deploys disk history [--json]` shows it with the trend and the days until full.
+# Sourced by deploys right after lib/disk.sh (uses DISK_DIR, disk_now, disk_free_kb, disk_gb).
+#
+#   <config>/disk/history.jsonl   one {"time":<epoch>,"freeKB":<n>} per line, at most one an hour, 90 days kept
+
+disk_history_file() { printf '%s' "$DISK_DIR/history.jsonl"; }
+
+# Appends the free space when the last point is an hour old or older; drops points older than 90 days.
+disk_history_record() {
+  local f now last kb
+  f="$(disk_history_file)"; now="$(disk_now)"
+  last=0; [ ! -s "$f" ] || last="$(tail -n 1 "$f" | jq -r '.time // 0' 2>/dev/null || true)"; [[ "$last" =~ ^[0-9]+$ ]] || last=0
+  [ $(( now - last )) -ge 3600 ] || return 0
+  kb="$(disk_free_kb)"; [[ "$kb" =~ ^[0-9]+$ ]] || return 0
+  mkdir -p "$DISK_DIR"
+  printf '{"time":%s,"freeKB":%s}\n' "$now" "$kb" >> "$f"
+  local first; first="$(head -n 1 "$f" | jq -r '.time // 0' 2>/dev/null || true)"; [[ "$first" =~ ^[0-9]+$ ]] || first=0
+  if [ $(( now - first )) -gt $(( 90 * 86400 )) ]; then
+    if jq -c --argjson cut $(( now - 90 * 86400 )) 'select((.time // 0) >= $cut)' "$f" > "$f.new" 2>/dev/null; then mv -f "$f.new" "$f"; else rm -f "$f.new"; fi
+  fi
+  return 0
+}
+
+# The history as JSON: the points, GB/day over the last 7 days (a least-squares line; negative while the disk fills)
+# and the days until full at that rate (null while the free space grows or stays, or with too little data).
+disk_history_json() {
+  local f; f="$(disk_history_file)"
+  { cat "$f" 2>/dev/null || true; } | jq -sc --argjson now "$(disk_now)" '
+    map(select(type == "object" and (.time | type) == "number" and (.freeKB | type) == "number")) | sort_by(.time) as $p |
+    ($p | map(select(.time >= $now - 7 * 86400))) as $w |
+    (if ($w | length) >= 2 and (($w[-1].time - $w[0].time) >= 6 * 3600) then
+       ($w | length) as $n | ($w | map(.time) | add / $n) as $mt | ($w | map(.freeKB) | add / $n) as $mk |
+       ($w | map((.time - $mt) * (.freeKB - $mk)) | add) / ($w | map((.time - $mt) * (.time - $mt)) | add)
+     else null end) as $slope |
+    (if $slope == null then null else ($slope * 86400 / 1048576 * 10 | round / 10) end) as $gbd |
+    {points: $p, freeKB: (if ($p | length) > 0 then $p[-1].freeKB else null end), gbPerDay: $gbd,
+     daysUntilFull: (if $slope != null and $slope < 0 and ($p | length) > 0 then ($p[-1].freeKB / (-$slope * 86400) | floor) else null end)}'
+}
+
+disk_history_main() {
+  local a
+  for a in "$@"; do case "$a" in --json) ;; *) die "Usage: deploys disk history [--json]" ;; esac; done
+  if [ "${json:-0}" = 1 ]; then disk_history_json; return 0; fi
+  disk_history_json | jq -r '
+    def gb: . / 1048576 * 10 | round / 10 | tostring | if test("\\.") then . else . + ".0" end;
+    if (.points | length) == 0 then "No history yet: the perf agent records the free space once an hour (deploys perf install --yes)."
+    else
+      "Free now: \(.freeKB | gb) GB (\(.points | length) points since \(.points[0].time | strftime("%Y-%m-%d")))",
+      (if .gbPerDay == null then "Last 7 days: not enough points yet for a trend."
+       else "Last 7 days: \(if .gbPerDay > 0 then "+" else "" end)\(.gbPerDay) GB/day" end),
+      (if .daysUntilFull != null then "Full in about \(.daysUntilFull) days at this rate."
+       elif .gbPerDay != null then "Not filling up." else empty end),
+      "Per day (last point):",
+      (.points | group_by(.time / 86400 | floor) | .[-14:][] | .[-1] | "  \(.time | strftime("%Y-%m-%d"))  \(.freeKB | gb) GB")
+    end'
+}

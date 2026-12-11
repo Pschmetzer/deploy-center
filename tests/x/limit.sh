@@ -38,5 +38,18 @@ cli limit shop 0/h >/dev/null 2>&1; expect "0/h: exit 2" "$?" "2"
 cli limit shop 3/w >/dev/null 2>&1; expect "3/w: exit 2" "$?" "2"
 cli limit "../x" 3/h >/dev/null 2>&1; expect "a path is no project: exit 2" "$?" "2"
 cli limit shop >/dev/null 2>&1; expect "no value: exit 2" "$?" "2"
+# one limit for all projects together (IDEEN-21-cli-b #5)
+now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+{ printf '{"at":"%s","platform":"Vercel","name":"a","result":"other","detail":"Started from the terminal"}\n' "$now"
+  printf '{"at":"%s","platform":"Vercel","name":"b","result":"other","detail":"Started from the terminal"}\n' "$now"; } > "$DEPLOYS_JOURNAL"
+has "set '*'" "$(cli limit '*' 2/h)" "at most 2 production start(s) per hour"
+expect "counted over all projects" "$(cli limit --json | jq -c '.[] | select(.project == "*") | .now')" "2"
+has "the list says all projects" "$(cli limit)" "* (all projects)"
+has "a third project is refused by it" "$(bash -c 'DEPLOYS_LIB=1; . ./deploys; lock_denied c' 2>&1)" "all projects together had 2 production start(s) in the last hour"
+cli limit c 5/h >/dev/null
+has "its own limit is not used up, the one for all is" "$(bash -c 'DEPLOYS_LIB=1; . ./deploys; lock_denied c' 2>&1)" "the limit for all is 2/h"
+cli limit '*' off >/dev/null
+expect "without it c is free" "$(bash -c 'DEPLOYS_LIB=1; . ./deploys; lock_denied c' 2>&1)" ""
+cli limit c off >/dev/null
 has "listed in more" "$(cli more)" "limit"
 exit "$fails"

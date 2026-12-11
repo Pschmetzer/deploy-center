@@ -23,9 +23,24 @@ deploys_call() {
   # shellcheck disable=SC2086
   set -- $words
   set +f
+  # A dry run is the one thing that makes the gate stay quiet, so only a real `--dry-run` or `-n` word counts:
+  # not one in a comment (`deploys deploy web # --dry-run` deploys), not one inside quotes (`--force "x -n"`).
+  # Such a word is kept as a marker that matches no flag; everything else (--yes, the project) is read as before.
+  local q="" quoted c i comment=0
   for w in "$@" ";"; do
-    if [ "$w" = ";" ]; then deploys_segment; [ -n "$DC_SUB" ] && return 0; seg=()
-    else seg+=("${w//[\"\']/}"); fi
+    if [ "$w" = ";" ]; then deploys_segment; [ -n "$DC_SUB" ] && return 0; seg=(); comment=0; q=""; continue; fi
+    quoted=0; [ -z "$q" ] || quoted=1
+    [ -n "$q" ] || [ "${w#\#}" = "$w" ] || comment=1
+    for ((i = 0; i < ${#w}; i++)); do
+      c="${w:$i:1}"
+      case "$c" in \"|\') quoted=1; if [ -z "$q" ]; then q="$c"; elif [ "$q" = "$c" ]; then q=""; fi ;; esac
+    done
+    w="${w//[\"\']/}"
+    if [ "$comment" = 1 ] || [ "$quoted" = 1 ]; then
+      case "$w" in -n|--dry-run|--preview) w="(not-a-flag)$w" ;; esac
+      [ "$comment" = 0 ] || continue
+    fi
+    seg+=("$w")
   done
   return 0
 }
@@ -73,8 +88,13 @@ deploys_verbs() {
     if [ "$seen" = 0 ]; then case "$a" in deploy|deploy-json|deploy-changed|rollback) seen=1 ;; esac; continue; fi
     rest+=("$a")
   done
+  # The value of an option is no flag: `deploys deploy web --timeout -n` waits "-n" and deploys.
+  prev=""
   for a in ${rest[@]+"${rest[@]}"}; do
+    case "$prev" in --sha|--timeout|--force|--reason|--note|--rollback-after|--max|--to|--id|--only|--exclude|--platform|--between)
+      prev=""; continue ;; esac
     case "$a" in --yes|-y) DC_YES=1 ;; --dry-run|-n) DC_DRY=1 ;; esac
+    prev="$a"
   done
   # deploy-changed starts something only with --yes.
   [ "$sub" != deploy-changed ] || [ "$DC_YES" = 1 ] || { DC_YES=0; return 0; }

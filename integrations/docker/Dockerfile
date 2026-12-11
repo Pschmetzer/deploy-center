@@ -5,7 +5,7 @@
 #   docker run --rm -e VERCEL_TOKEN -e RENDER_API_KEY -e GH_TOKEN \
 #     -v "$PWD/deploys-config:/config" deploys changed --json
 # Pinned by digest (the multi-arch index), so a rebuild gets the same base. To update:
-#   docker buildx imagetools inspect node:22-bookworm-slim   (the Digest: line)
+#   docker buildx imagetools inspect node:26-bookworm-slim   (the Digest: line; the tag must stay the one in FROM)
 FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c
 
 ARG VERCEL_CLI_VERSION=65.12.1
