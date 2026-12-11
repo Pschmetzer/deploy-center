@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys control history --summary`: per folder the number of Claude Code sessions, their time, tool calls and failed ones
 - `deploys control show` finds a session whose record was cleaned in the history and shows that line
 - Session control counts failed tool calls per session (`failures`); `deploys control show` and `history` name them
 - `deploys control alert --waiting-min N` (or `DEPLOYS_CONTROL_WAITING_MIN`): tells once when a Claude Code session finished its turn over N minutes ago and waits for you; off unless set

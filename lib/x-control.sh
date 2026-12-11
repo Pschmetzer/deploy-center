@@ -26,9 +26,10 @@
 #                                                   the session why; without --yes it only shows what would end
 #   deploys control clean [--days N]                remove heartbeats of sessions that ended over N days ago (default 1);
 #                                                   each leaves one line in <config>/control/history.jsonl (last 500)
-#   deploys control history [--last N] [--folder name]
+#   deploys control history [--last N] [--folder name] [--summary]
 #                                                   the sessions that ended and were cleaned: folder, start, how long,
-#                                                   tool calls and prompts (the last N, default 20); read only
+#                                                   tool calls and prompts (the last N, default 20); --summary: per
+#                                                   folder sessions, time, tool calls and failures; read only
 #   deploys control watch [--every S] [--count N] [--stuck-min N] [--stuck] [--waiting] [--folder name] [--notify]
 #                                                   the list again every S seconds (default 5) until Ctrl-C, or N times,
 #                                                   with the filters of list; --notify runs `alert` each round
@@ -435,7 +436,8 @@ x_control_main() {
         case "$1" in
           --last) n="${2:-}"; shift ;;
           --folder) note="${2:-}"; [ -n "$note" ] || die_usage "--folder needs a folder name."; shift ;;
-          *) die_usage "Usage: deploys control history [--last N] [--folder name]" ;;
+          --summary) yes=1 ;;
+          *) die_usage "Usage: deploys control history [--last N] [--folder name] [--summary]" ;;
         esac; shift
       done
       case "$n" in ''|*[!0-9]*|0) die_usage "--last takes a number (1 or more)." ;; esac
@@ -444,6 +446,20 @@ x_control_main() {
         map(select(type == "object" and ($f == "" or (.cwd // "" | split("/") | map(select(. != "")) | last // "") == ($f | split("/") | map(select(. != "")) | last // ""))))
         | .[-$n:]' 2>/dev/null)"
       [ -n "$text" ] || text='[]'
+      # --summary: per folder, the most time first
+      if [ "$yes" = 1 ]; then
+        text="$(jq -c 'group_by(.cwd // "" | split("/") | map(select(. != "")) | last // "?")
+          | map({folder: (.[0].cwd // "" | split("/") | map(select(. != "")) | last // "?"), sessions: length,
+                 runS: (map(.runS // 0) | add), tools: (map(.tools // 0) | add), failures: (map(.failures // 0) | add)})
+          | sort_by(-.runS)' <<<"$text")"
+        if [ "${json:-0}" = 1 ]; then printf '%s\n' "$text"; return 0; fi
+        if [ "$(jq length <<<"$text")" = 0 ]; then echo "No ended session${note:+ in $note} in the history yet."; return 0; fi
+        echo "Per folder (the last $n ended sessions at most):"
+        jq -r '.[] | "  \(.folder | . + (" " * ([16 - length, 1] | max)))\(.sessions) session\(if .sessions == 1 then "" else "s" end), "
+          + "\(if .runS >= 3600 then "\(.runS / 3600 | floor) h \(.runS % 3600 / 60 | floor) min" else "\(.runS / 60 | floor) min" end), "
+          + "\(.tools) tool calls\(if .failures > 0 then " (\(.failures) failed)" else "" end)"' <<<"$text"
+        return 0
+      fi
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$text"; return 0; fi
       if [ "$(jq length <<<"$text")" = 0 ]; then echo "No ended session${note:+ in $note} in the history yet (deploys control clean, also nightly, writes it)."; return 0; fi
       echo "Ended Claude Code sessions (newest last):"
