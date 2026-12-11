@@ -47,3 +47,14 @@ import AppKit
     expect("19-5 plain text", SessionControlText.looksSecret("Run the tests and report the result."), false)
     expect("19-5 no template is flagged", SessionControlText.templates.contains { SessionControlText.looksSecret($0) }, false)
 }
+
+@MainActor func suite_round19_sent() {
+    // 6: the last message sent, one line, masked and cut.
+    let t0 = Date(timeIntervalSince1970: 1_000_000)
+    expect("19-6 just now", SessionControlText.sentNote("Hi", at: t0, now: t0), L("Sent just now", "Gerade gesendet") + ": Hi")
+    expect("19-6 minutes", SessionControlText.sentNote("Run the tests\nand report", at: t0, now: t0.addingTimeInterval(120)),
+           L("Sent 2 min ago", "Gesendet vor 2 min") + ": Run the tests and report")
+    let long = String(repeating: "a", count: 80)
+    expect("19-6 cut at 60", SessionControlText.sentNote(long, at: t0, now: t0).hasSuffix(String(repeating: "a", count: 60) + "…"), true)
+    expect("19-6 masked", SessionControlText.sentNote("Authorization: Bearer abc.def-123456", at: t0, now: t0).contains("abc.def"), false)
+}

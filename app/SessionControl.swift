@@ -104,6 +104,15 @@ enum SessionControlText {
 
     /// The list as the window shows it: all live sessions, or only the stuck ones.
     static func shown(_ live: [ControlSession], onlyStuck: Bool) -> [ControlSession] { onlyStuck ? live.filter(\.stuck) : live }
+    /// "Sent 2 min ago: What is the status?" under the row (IDEEN-19 6): one line, masked, cut at 60 characters.
+    static func sentNote(_ text: String, at: Date, now: Date) -> String {
+        let one = LogTools.maskSecrets(text.replacingOccurrences(of: "\n", with: " "))
+        let cut = one.count > 60 ? String(one.prefix(60)) + "…" : one
+        let s = max(0, Int(now.timeIntervalSince(at)))
+        let when = s < 5 ? L("Sent just now", "Gerade gesendet") : L("Sent \(span(s)) ago", "Gesendet vor \(span(s))")
+        return when + ": " + cut
+    }
+
     /// True when a message looks like it holds a key or password (IDEEN-19 5): the masking would change it.
     /// A message is stored as plain text in the session's queue and read into its transcript.
     static func looksSecret(_ text: String) -> Bool { LogTools.maskSecrets(text) != text }
@@ -203,6 +212,8 @@ final class SessionControlStore: ObservableObject {
     /// When the list on screen was read.
     @Published private(set) var loadedAt: Date?
     @Published private(set) var message: String?
+    /// The last message sent to each session in this run of the app (IDEEN-19 6); only in memory.
+    @Published private(set) var lastSent: [String: (text: String, at: Date)] = [:]
     private var task: Task<Void, Never>?
 
     /// Live sessions from the last answer that worked; none while reading fails (the window shows them grey).
@@ -249,8 +260,9 @@ final class SessionControlStore: ObservableObject {
     }
 
     func send(_ s: ControlSession, text: String) async {
-        await act(["control", "send", s.session, text], done: L("Message sent to \(Demo.mask(s.folder)); it arrives at the next step.",
+        let ok = await act(["control", "send", s.session, text], done: L("Message sent to \(Demo.mask(s.folder)); it arrives at the next step.",
                                                                "Nachricht an \(Demo.mask(s.folder)) gesendet; sie kommt beim nächsten Schritt an."))
+        if ok { lastSent[s.session] = (text, Date()) }
     }
 
     /// Asks first: the session stops what it is doing at its next step (IDEEN-18 3).
@@ -280,10 +292,13 @@ final class SessionControlStore: ObservableObject {
         await act(["control", "abort", s.session, "--yes"], done: L("Calls of \(Demo.mask(s.folder)) ended.", "Aufrufe von \(Demo.mask(s.folder)) beendet."))
     }
 
-    private func act(_ args: [String], done: String) async {
-        do { _ = try await Tool.run(args, timeout: 30); message = done }
+    @discardableResult
+    private func act(_ args: [String], done: String) async -> Bool {
+        var ok = false
+        do { _ = try await Tool.run(args, timeout: 30); message = done; ok = true }
         catch { message = LogTools.maskSecrets(error.localizedDescription) }
         await refresh()
+        return ok
     }
 }
 
@@ -430,6 +445,12 @@ struct SessionControlView: View {
                 .font(.caption)
             }
             if s.stuck, let r = s.reason { Text(r).font(.caption).foregroundStyle(.orange) }
+            if let sent = store.lastSent[s.session] {
+                TimelineView(.periodic(from: .now, by: 30)) { ctx in
+                    Text(SessionControlText.sentNote(sent.text, at: sent.at, now: ctx.date))
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
             if let w = SessionControlText.waitingHint(s) {
                 Label(w, systemImage: "hourglass").font(.caption).foregroundStyle(.blue)
                     .help(L("The session finished its step and waits for a message from you", "Die Sitzung hat ihren Schritt beendet und wartet auf eine Nachricht von dir"))

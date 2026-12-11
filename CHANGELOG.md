@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: under each session, the last message sent to it from this Mac app ("Sent 2 min ago: …"), kept only in memory, masked and cut
+
 - Claude Code sessions window: a message that looks like a key or password gets a warning and a "Mask it" button, and Send asks once more
 
 - Claude Code sessions window: a session that has waited for a message for 10 minutes or more says so ("Waiting for you for 12 min")

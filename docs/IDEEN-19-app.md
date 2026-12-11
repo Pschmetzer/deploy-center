@@ -11,7 +11,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 3. Sortierung „am längsten still zuerst“ als Wahl neben „Ordner“ (hängende bleiben oben), gemerkt in `@AppStorage`. Status: PR (`SessionControlText.byIdle`).
 4. „Wartet auf dich seit 12 min“: eine Sitzung im Zustand `waiting`, die seit über 10 min nichts tut, bekommt einen Hinweis. Nur ein Hinweis, keine Antwort an die Sitzung. Status: PR (`SessionControlText.waitingHint`).
 5. Warnung im Nachrichtenfenster, wenn der Text wie ein Schlüssel aussieht (`LogTools.maskSecrets` ändert ihn): die Nachricht landet als Text in der Warteschlange der Sitzung. Senden bleibt möglich, aber erst nach dem Hinweis. Status: PR (`SessionControlText.looksSecret`, „Maskieren“, Rückfrage vor dem Senden).
-6. Letzte gesendete Nachricht je Sitzung unter der Zeile: „Gesendet vor 2 min: Wie ist der Stand?“ (nur im Speicher, gekürzt und maskiert), damit man nicht doppelt schreibt. Status: offen.
+6. Letzte gesendete Nachricht je Sitzung unter der Zeile: „Gesendet vor 2 min: Wie ist der Stand?“ (nur im Speicher, gekürzt und maskiert), damit man nicht doppelt schreibt. Status: PR (`SessionControlText.sentNote`, `lastSent` im Speicher).
 7. „Bericht kopieren“: alle Sitzungen als kurze Markdown-Liste (Ordner, Zustand, laufender Befehl maskiert, Grund bei hängenden) in die Zwischenablage, für ein Ticket oder einen Chat. Status: offen.
 8. Abschnitt „Gerade beendet“: Sitzungen mit Zustand `ended`/`gone` der letzten 10 Minuten blass unter der Liste, damit eine verschwundene Sitzung erklärt ist. Ohne Knöpfe. Status: offen.
 
