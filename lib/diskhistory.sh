@@ -56,3 +56,22 @@ disk_history_main() {
       (.points | group_by(.time / 86400 | floor) | .[-14:][] | .[-1] | "  \(.time | strftime("%Y-%m-%d"))  \(.freeKB | gb) GB")
     end'
 }
+
+disk_de() {  # whether texts go in German: the locale, else the Mac's first language
+  case "${LC_ALL:-${LANG:-}}" in de*) return 0 ;; en*|C|C.*|POSIX) return 1 ;; esac
+  case "$(defaults read -g AppleLocale 2>/dev/null || true)" in de*) return 0 ;; esac
+  return 1
+}
+
+# From the tick: a notification when the disk is full in fewer than 7 days at the current rate, at most once a day.
+disk_history_warn() {
+  local now last days
+  now="$(disk_now)"; last="$(cat "$DISK_DIR/last-full-warn" 2>/dev/null || echo 0)"; [[ "$last" =~ ^[0-9]+$ ]] || last=0
+  [ $(( now - last )) -ge 86400 ] || return 0
+  days="$(disk_history_json | jq -r '.daysUntilFull // empty' 2>/dev/null || true)"
+  [[ "$days" =~ ^[0-9]+$ ]] && [ "$days" -lt 7 ] || return 0
+  echo "$now" > "$DISK_DIR/last-full-warn"
+  declare -F perf_notify >/dev/null || return 0
+  if disk_de; then perf_notify "Speicher bald voll" "Voll in etwa $days Tagen, jetzt $(disk_gb "$(disk_free_kb)") GB frei. Deploy Center → Speicher freigeben."
+  else perf_notify "Disk full soon" "Full in about $days days, $(disk_gb "$(disk_free_kb)") GB free now. Deploy Center → Free space."; fi
+}

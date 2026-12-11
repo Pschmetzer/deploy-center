@@ -21,8 +21,10 @@ command -v jq >/dev/null 2>&1 || exit 0
 cmd="$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null)"
 # A write to the files that hold the deploy window, rules and ignore list (sed -i, >, tee, mv, rm ...) is asked too:
 # it would lift a freeze as well as `deploys freeze clear` does.
-guarded='deploys/(window|rules|ignored|overrides|vercel-repos|schedule)\.json'
-if printf '%s' "$cmd" | grep -Eq "$guarded" && printf '%s' "$cmd" | grep -Eq '(>|sed[[:space:]]+(-[a-z]*i)|tee|[[:space:]](rm|mv|cp|truncate|install|ln)[[:space:]]|perl[[:space:]]+-[a-z]*i|jq[[:space:]].*-i)'; then
+# Also the safety files: readonly (observer mode: removing it turns it off), providers.json (which hosts are on) and
+# mcp-starts.json (the MCP server's hourly deploy count: removing it resets the cap).
+guarded='deploys/((window|rules|ignored|overrides|vercel-repos|schedule|providers|mcp-starts)\.json|readonly([^A-Za-z0-9._-]|$))'
+if printf '%s' "$cmd" | grep -Eq "$guarded" && printf '%s' "$cmd" | grep -Eq '(>|sed[[:space:]]+(-[a-z]*i)|tee|(^|[[:space:];&|(])(rm|mv|cp|truncate|install|ln|unlink)[[:space:]]|perl[[:space:]]+-[a-z]*i|jq[[:space:]].*-i)'; then
   jq -cn '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision: "ask",permissionDecisionReason:"Deploy Center: this changes the deploy window, rules or ignore list on disk, which can lift a freeze. Confirm only if the user asked for it."}}'
   exit 0
 fi
