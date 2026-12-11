@@ -100,7 +100,7 @@ struct SettingsView: View {
     var body: some View {
         TabView(selection: tab) {
             page(.general) { _ in generalSection; notificationsSection; updatesSection; CommandPaletteSettings() }
-            page(.platforms) { _ in platformsSection; HealthCard(store: store); HealthScoreCard(); AccountsCard(store: store); FailureGroupsCard(store: store) }
+            page(.platforms) { _ in platformsSection; HealthCard(store: store); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store) }
             page(.projects) { _ in projectsSection }
             page(.deploy) { _ in deploySection; DeployWindowSettings(); RulesSettings(); AutoshipSettings(store: store); GuardSettings(store: store); PRsSettingsSection() }
             page(.costs) { _ in costsSection }
