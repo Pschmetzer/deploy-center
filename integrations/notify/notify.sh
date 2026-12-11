@@ -12,6 +12,10 @@
 #                            {"project":"web","status":"live|failed|building|rolledback","platform":"vercel",
 #                             "duration":125,"commit":"abc1234","url":"https://…"}; project and status are required.
 #                            A live or failed event carries a rollback hint (text only: nothing is rolled back).
+#   --digest [--days 7]      the digest of the journal instead (`deploys digest`: deploys, failures, the projects,
+#                            the latest failures, who is on call, the savings), for a weekly post. --no-savings leaves
+#                            the savings out (they ask GitHub and the platforms); --quiet-when-empty posts nothing
+#                            for days without a journal line.
 #
 # Env:
 #   DEPLOYS_NOTIFY_URL     where to post. A secret (Telegram's carries the bot token): it goes to
@@ -47,15 +51,18 @@ tz="${DEPLOYS_NOTIFY_TZ:-${DEPLOYS_TZ:-UTC}}"
 # An unknown zone would silently be read as UTC while the heading names it: refused when the zone folder is there to ask.
 case "$tz" in *..*|/*) echo "DEPLOYS_NOTIFY_TZ / DEPLOYS_TZ must be a zone name like Europe/Berlin" >&2; exit 1 ;; esac
 if [ -d /usr/share/zoneinfo ] && [ "$tz" != UTC ] && [ ! -f "/usr/share/zoneinfo/$tz" ]; then echo "DEPLOYS_NOTIFY_TZ / DEPLOYS_TZ: \"$tz\" is not a time zone known here (like Europe/Berlin)" >&2; exit 1; fi
-dry=0 quiet=0 from="" event="" link="${DEPLOYS_NOTIFY_LINK:-}"
+dry=0 quiet=0 from="" event="" link="${DEPLOYS_NOTIFY_LINK:-}" digest=0 days=7 nosav=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) dry=1 ;;
     --quiet-when-empty) quiet=1 ;;
     --link) link="${2:?--link <url>}"; shift ;;
     --event) event="${2:?--event <event.json|->}"; shift ;;
+    --digest) digest=1 ;;
+    --days) days="${2:?--days <n>}"; shift; case "$days" in *[!0-9]*|0) echo "--days takes a number of days, 1 or more" >&2; exit 1 ;; esac ;;
+    --no-savings) nosav=--no-savings ;;
     -) from=- ;;
-    -*) echo "Unknown option $1 (--dry-run, --quiet-when-empty, --link <url>, --event <file|->)" >&2; exit 1 ;;
+    -*) echo "Unknown option $1 (--dry-run, --quiet-when-empty, --link <url>, --event <file|->, --digest [--days 7] [--no-savings])" >&2; exit 1 ;;
     *) [ -z "$from" ] || { echo "Only one list file, got $from and $1" >&2; exit 1; }; from="$1" ;;
   esac
   shift
@@ -84,6 +91,32 @@ if [ -n "$event" ]; then
     [ -n "$url" ] || continue
     format="$(webhook_format "$url")"
     webhook_event_body "$format" "$evjson" "$link" "Open" || { rc=1; continue; }
+    if [ "$dry" = 1 ]; then printf 'format: %s\n%s\n' "$format" "$WEBHOOK_BODY"; continue; fi
+    if webhook_send "$url" "$format"; then echo "Posted ($format)."; else rc=1; fi
+  done <<<"$urls"
+  exit "$rc"
+fi
+
+# The digest of the journal (`deploys digest`), as it prints it. A CLI that cannot answer posts nothing (exit 1),
+# so a broken setup never looks like a quiet week.
+if [ "$digest" = 1 ]; then
+  [ -z "$event" ] && [ -z "$from" ] || { echo "--digest reads the journal: no --event and no list file with it" >&2; exit 1; }
+  if [ "$quiet" = 1 ]; then
+    entries="$("$DEPLOYS" digest --days "$days" --no-savings --json </dev/null 2>/dev/null | jq -r '.entries // empty' 2>/dev/null)" \
+      || entries=""
+    [ -n "$entries" ] || { echo "deploys digest gave no answer; nothing posted." >&2; exit 1; }
+    [ "$entries" != 0 ] || { echo "Nothing in the journal for these days; nothing posted."; exit 0; }
+  fi
+  text="$("$DEPLOYS" digest --days "$days" ${nosav:+"$nosav"} </dev/null 2>/dev/null)" && [ -n "$text" ] \
+    || { echo "deploys digest gave no answer; nothing posted." >&2; exit 1; }
+  # Its lines are indented for a terminal; a chat shows them as they are.
+  text="Deploy Center: $(printf '%s\n' "$text" | sed 's/^  //')"
+  rc=0
+  if [ -z "$urls" ]; then format="$(webhook_format "")"; webhook_body "$format" "$text" "$link" "Open"; printf 'format: %s\n%s\n' "$format" "$WEBHOOK_BODY"; exit 0; fi
+  while IFS= read -r url; do
+    [ -n "$url" ] || continue
+    format="$(webhook_format "$url")"
+    webhook_body "$format" "$text" "$link" "Open" || { rc=1; continue; }
     if [ "$dry" = 1 ]; then printf 'format: %s\n%s\n' "$format" "$WEBHOOK_BODY"; continue; fi
     if webhook_send "$url" "$format"; then echo "Posted ($format)."; else rc=1; fi
   done <<<"$urls"

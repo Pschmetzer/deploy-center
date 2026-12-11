@@ -101,6 +101,9 @@ case "\$*" in
     '2026-11-04T09:00:00Z,render,api,forced,"Deployed in the window ""freeze"": VERCEL_TOKEN=s3cr3t-value hotfix"' \
     "2026-11-05T09:00:00Z,vercel,app-web,rollback,\"'=SUM(1) rolled back\"" ;;
   "journal verify --json") echo '{"lines":4,"linked":3,"unlinked":0,"broken":[]}' ;;
+  "digest --days "*" --no-savings --json") echo "{\"entries\":\${FAKE_DIGEST_ENTRIES:-3}}" ;;
+  "digest --days "*) [ -z "\${FAKE_DIGEST_FAIL:-}" ] || exit 1; echo "\$*" > "$tmp/digest.args"
+    printf 'Digest of the last %s days (2026-11-03 to 2026-11-10)\n  On call: dev-two\n  3 deploys, 1 failed (33%%), 0 rolled back, 0 forced\n' "\$3" ;;
   "history vercel:app-web 5 --json") echo '[{"when":"now","state":"BUILDING","commit":"cccc333","at":3},{"when":"b","state":"ERROR","commit":"bbbb222","at":2},{"when":"a","state":"READY","commit":"aaaa111","at":1}]' ;;
   "history vercel:site 5 --json") echo '[{"when":"now","state":"READY","commit":"dddd444","at":2}]' ;;
   "ledger --json") cat "$here/../tests/fixtures/savings/ledger-report.json" ;;
@@ -376,6 +379,17 @@ mail env DEPLOYS_NOTIFY_URL='smtp://localhost:25' notify/notify.sh --event "$tmp
 case "$(cat "$tmp/curl.stdin")" in *ssl-reqd*) fail "notify mail: a local relay may go without TLS" "ssl-reqd" ;; *) ok "notify mail: a local relay may go without TLS" ;; esac
 mail env DEPLOYS_NOTIFY_FORMAT=email DEPLOYS_NOTIFY_URL='https://smtp.example.test' notify/notify.sh --event "$tmp/event-by.json" >/dev/null 2>"$tmp/err"
 contains "notify mail: an https URL is no SMTP URL" "$(cat "$tmp/err")" 'must start with smtps://'
+# The journal digest, for a weekly post.
+expect "notify digest: the digest as the text" "$(notify/notify.sh --dry-run --digest | sed -n 2p | jq -r .text)" $'Deploy Center: Digest of the last 7 days (2026-11-03 to 2026-11-10)\nOn call: dev-two\n3 deploys, 1 failed (33%), 0 rolled back, 0 forced'
+expect "notify digest: --days and --no-savings reach deploys digest" "$(notify/notify.sh --dry-run --digest --days 30 --no-savings >/dev/null; cat "$tmp/digest.args")" "digest --days 30 --no-savings"
+expect "notify digest: a bad --days is refused" "$(notify/notify.sh --dry-run --digest --days x 2>&1)" "--days takes a number of days, 1 or more"
+expect "notify digest: a quiet week posts nothing with --quiet-when-empty" "$(FAKE_DIGEST_ENTRIES=0 notify/notify.sh --dry-run --digest --quiet-when-empty)" "Nothing in the journal for these days; nothing posted."
+contains "notify digest: a week with lines still posts" "$(notify/notify.sh --dry-run --digest --quiet-when-empty)" "3 deploys"
+expect "notify digest: a CLI that fails posts nothing, exit 1" "$(FAKE_DIGEST_FAIL=1 notify/notify.sh --dry-run --digest >/dev/null 2>&1; echo $?)" 1
+expect "notify digest: Discord by host" "$(DEPLOYS_NOTIFY_URL=https://discord.com/api/webhooks/1/x notify/notify.sh --dry-run --digest | sed -n 2p | jq -r '.content | split("\n")[0]')" "Deploy Center: Digest of the last 7 days (2026-11-03 to 2026-11-10)"
+: > "$tmp/curl.body"
+DEPLOYS_NOTIFY_URL=https://hooks.example.test/T/secret notify/notify.sh --digest >/dev/null
+contains "notify digest: posts it" "$(jq -r .text "$tmp/curl.body")" "On call: dev-two"
 expect "notify: DEPLOYS_NOTIFY_FORMAT=plain is {text} only" "$(RENDER_API_KEY=x DEPLOYS_NOTIFY_FORMAT=plain notify/notify.sh --dry-run --link https://status.example.test | sed -n 2p | jq -c 'keys')" '["text"]'
 expect "notify: Discord never pings" "$(DEPLOYS_NOTIFY_URL=https://discord.com/api/webhooks/1/x notify/notify.sh --dry-run | sed -n 2p | jq -c .allowed_mentions)" '{"parse":[]}'
 expect "notify: Discord by host" "$(DEPLOYS_NOTIFY_URL=https://discord.com/api/webhooks/1/x notify/notify.sh --dry-run | sed -n 2p | jq -r 'has("content")')" true
