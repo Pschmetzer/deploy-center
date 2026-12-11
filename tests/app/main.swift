@@ -35,6 +35,7 @@ MainActor.assumeIsolated {
     suite_today()
     suite_cooling()
     suite_relief()
+    suite_core_d1()
     suite_round18_main()
     suite_round17_queuecache()
     suite_round28_steps()

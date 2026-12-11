@@ -71,7 +71,7 @@ final class ReliefCenter: ObservableObject {
     }
 
     func replan() async {
-        let text = await Task.detached { ReliefCenter.run("/bin/ps", ["-axo", "pid=,ppid=,pcpu=,rss=,tty=,comm="]) }.value
+        let text = await Self.psText()
         procs = ReliefPlanner.parsePS(text)
         let perf = PerfMonitor.shared, q = AppQuitter.shared
         var inp = ReliefInputs()
@@ -104,14 +104,18 @@ final class ReliefCenter: ObservableObject {
         case .pause:
             guard let pid = Int32(s.target) else { return }
             // A fresh look right before the signal: still there, still without a terminal.
-            let text = await Task.detached { ReliefCenter.run("/bin/ps", ["-axo", "pid=,ppid=,pcpu=,rss=,tty=,comm="]) }.value
+            let text = await Self.psText()
             let now = ReliefPlanner.parsePS(text)
             // A session only while it still waits for you.
             let waiting = s.kind != .session || (LocalSessionsMonitor.shared.snapshot?.sessions.first { $0.pid == Int(pid) }?.idle ?? false)
             guard waiting, let root = now.first(where: { $0.pid == pid }), root.detached else {
                 message = L("\(Demo.mask(s.name)) changed meanwhile; not paused", "\(Demo.mask(s.name)) hat sich geändert; nicht pausiert"); break
             }
-            ok = ledger.pause(target: s.target, kind: s.kind, name: s.name, mb: s.mb, pids: ReliefPlanner.tree(pid, now)) != nil
+            let tree = ReliefPlanner.tree(pid, now)
+            if ReliefPlanner.hasListener(tree, listening: ReliefPlanner.listeningPids(await Self.listeningText())) {
+                message = L("\(Demo.mask(s.name)) listens on a port; not paused", "\(Demo.mask(s.name)) lauscht auf einem Port; nicht pausiert"); break
+            }
+            ok = ledger.pause(target: s.target, kind: s.kind, name: s.name, mb: s.mb, pids: tree) != nil
             message = ok ? L("Paused \(Demo.mask(s.name)); resumes by itself within 30 min", "\(Demo.mask(s.name)) pausiert; läuft spätestens in 30 min von selbst weiter")
                          : L("Could not pause \(Demo.mask(s.name))", "\(Demo.mask(s.name)) ließ sich nicht pausieren")
             paused = ledger.entries
@@ -192,6 +196,18 @@ final class ReliefCenter: ObservableObject {
         if on { q.config.neverSuggest.append(id) }
         q.save()
         suggestions.removeAll { $0.kind == .app && q.config.neverSuggest.contains($0.target) }
+    }
+
+    /// `ps` through Tool.exec: no waiting thread, ended after 8 s (a stuck ps must not freeze the panel).
+    static func psText() async -> String {
+        let r = await Tool.exec("/bin/ps", ["-axo", "pid=,ppid=,pcpu=,rss=,tty=,comm="], env: ["LC_ALL": "C"], timeout: 8)
+        return String(decoding: r.out, as: UTF8.self)
+    }
+
+    /// The pids that hold a listening TCP port ("" -> none known, e.g. lsof timed out).
+    static func listeningText() async -> String {
+        let r = await Tool.exec("/usr/sbin/lsof", ["-nP", "-iTCP", "-sTCP:LISTEN", "-Fp"], env: ["LC_ALL": "C"], timeout: 8)
+        return String(decoding: r.out, as: UTF8.self)
     }
 
     nonisolated static func run(_ exe: String, _ args: [String]) -> String {
