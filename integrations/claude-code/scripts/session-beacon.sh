@@ -1,11 +1,12 @@
 #!/bin/bash
 # session-beacon.sh — Claude Code hook (plugin deploy-center) for SessionStart, UserPromptSubmit, PreToolUse,
-# PostToolUse, PostToolUseFailure, Stop and SessionEnd. Two jobs, both off unless the plugin option session_control
+# PostToolUse, PostToolUseFailure, Notification, Stop and SessionEnd. Two jobs, both off unless the plugin option session_control
 # (or DEPLOYS_SESSION_CONTROL=1) is on:
 #
 #  1. Heartbeat: one small JSON file per session in <config>/control/sessions/<session_id>.json with the folder, the
 #     Claude Code process, the last event and, while a Bash call runs, its command and start time. `deploys control
-#     list` reads these files to tell working, waiting and stuck sessions apart. Pure shell and jq: no `deploys` call,
+#     list` reads these files to tell working, waiting and stuck sessions apart. A Notification that Claude Code waits
+#     for a permission answer or for input is kept as `asking` until the next step: shown, never answered. Pure shell and jq: no `deploys` call,
 #     no network, nothing started.
 #  2. Inbox: a message the user wrote in Deploy Center (`deploys control send`) for this session is handed to Claude at
 #     the next hook that can carry text: after a tool call or a prompt as added context, before a tool call when the
@@ -26,9 +27,14 @@ done
 [ "$on" = 1 ] || exit 0
 command -v jq >/dev/null 2>&1 || exit 0
 
-IFS=$'\037' read -r sid ev tool cwd tpath stopact cmd < <(jq -r '[
+IFS=$'\037' read -r sid ev tool cwd tpath stopact ask cmd < <(jq -r '[
   (.session_id // ""), (.hook_event_name // ""), (.tool_name // ""), (.cwd // ""), (.transcript_path // ""),
   ((.stop_hook_active // false) | tostring),
+  # a Notification: what Claude Code waits for (notification_type, or older versions: the message)
+  (if .hook_event_name != "Notification" then ""
+   elif (.notification_type // "") == "permission_prompt" or ((.message // "") | test("permission"; "i")) then "permission"
+   elif (.notification_type // "") == "idle_prompt" or ((.message // "") | test("waiting for your input"; "i")) then "input"
+   else "" end),
   ((.tool_input.command // "") | gsub("[\t\n\r]"; " ") | .[0:240])
 ] | map(tostring) | join("\u001f")' <<<"$input" 2>/dev/null) || exit 0
 sid="${sid//[^A-Za-z0-9_-]/}"
@@ -65,12 +71,18 @@ if [ "$ev" = PreToolUse ] && [ "$tool" = Bash ]; then bash_cmd="$cmd"; bash_sinc
 tmp="$hb.$$"
 if jq -n --arg sid "$sid" --arg cwd "$cwd" --arg tp "$tpath" --argjson pid "${pid:-0}" --arg ev "$ev" --arg tool "$tool" \
      --arg st "$state" --arg bc "$bash_cmd" --argjson bs "$bash_since" --argjson now "$now" \
-     --arg entry "${CLAUDE_CODE_ENTRYPOINT:-}" --slurpfile old <( [ -f "$hb" ] && cat "$hb" || echo '{}' ) '
+     --arg ask "$ask" --arg entry "${CLAUDE_CODE_ENTRYPOINT:-}" --slurpfile old <( [ -f "$hb" ] && cat "$hb" || echo '{}' ) '
   ($old[0] // {}) as $o
   | {session: $sid, cwd: (if $cwd == "" then ($o.cwd // "") else $cwd end),
      transcript: (if $tp == "" then ($o.transcript // "") else $tp end), pid: $pid, entrypoint: $entry,
      startedAt: ($o.startedAt // $now), lastAt: $now, lastEvent: $ev, lastTool: (if $tool == "" then $o.lastTool else $tool end),
-     state: $st, tools: (($o.tools // 0) + (if $ev == "PreToolUse" then 1 else 0 end)),
+     state: (if $ev == "Notification" then ($o.state // "working") else $st end),
+     # when its turn ended: a later Notification (an idle reminder) does not move it
+     waitingSince: (if $ev == "Stop" then $now elif $ev == "Notification" then $o.waitingSince else null end),
+     asking: (if $ev == "Notification" then (if $ask == "" then $o.asking else {kind: $ask, since: $now} end)
+              elif ($ev | test("^(PreToolUse|PostToolUse|PostToolUseFailure|UserPromptSubmit|SessionEnd)$")) then null
+              else $o.asking end),
+     tools: (($o.tools // 0) + (if $ev == "PreToolUse" then 1 else 0 end)),
      bash: (if $ev == "PreToolUse" and $bc != "" then {command: $bc, since: $bs}
             elif ($ev | test("^(PostToolUse|PostToolUseFailure|Stop|SessionEnd|UserPromptSubmit)$")) then null
             else $o.bash end)}' > "$tmp" 2>/dev/null; then

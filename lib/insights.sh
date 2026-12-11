@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # lib/insights.sh — three read-only views of the journal: `deploys timeline`, `deploys recovery`, `deploys when`.
 #
-#   deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--json] what happened, newest day first
+#   deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--cost] [--json] what happened, newest day first
 #   deploys recovery [--days 30] [--project <name>] [--json]               how long a failure lasted until the next deploy
 #   deploys outages [--days 30] [--project <name>] [--limit 20] [--csv] [--json]   every outage, longest first
 #   deploys quiet-days [--days 30] [--project <name>] [--json]   days without a deploy and without a failure
@@ -25,16 +25,40 @@ INSIGHTS_JQ='
 # timeline_from <now> <days> <project> <limit> [kind] [text]: stdin is the journal; one JSON object, newest first.
 # kind keeps one kind (deploy, failed, rollback ...); text keeps entries whose name or detail contains it (not case-sensitive).
 timeline_from() {
+  local keep="del(.t, .seconds)"; [ -z "${TIMELINE_KEEP_SECONDS:-}" ] || keep="del(.t)"
   jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" --argjson limit "$4" --arg kind "${5:-}" --arg text "${6:-}" "$INSIGHTS_JQ"'
     lines($now; $days) as $l
     | [ $l[] | select($project == "" or ((.name // "") | tostring) == $project)
-        | {at:.at, t:.t, platform:(.platform // "" | clean), name:(.name // "" | clean), kind:kind, detail:((.detail // "") | clean), full:((.detail // "" | tostring | gsub("[\\x00-\\x1f\\x7f]"; " ")))}
+        | {at:.at, t:.t, platform:(.platform // "" | clean), name:(.name // "" | clean), kind:kind, detail:((.detail // "") | clean), full:((.detail // "" | tostring | gsub("[\\x00-\\x1f\\x7f]"; " "))), seconds:(.seconds | numbers? // null)}
         | select($kind == "" or .kind == $kind)
         | select($text == "" or ((.name + " " + .full) | test(($text | gsub("(?<c>[^A-Za-z0-9 ])"; "\\" + .c)); "i")))
         | del(.full) ]
       | sort_by(-.t) as $all
     | {days:$days, project:(if $project == "" then null else $project end), total:($all | length),
-       shown:($all[0:$limit] | length), entries:($all[0:$limit] | map(del(.t)))}'
+       shown:($all[0:$limit] | length), entries:($all[0:$limit] | map('"$keep"'))}'
+}
+
+# timeline_cost_from <now> <days> <project> <limit> <kind> <text> <vercel spend this month or null> <vercel $/min or ""> <render $/min or "">:
+# stdin is the journal; the timeline with an estimated cost per deploy (`--cost`). A build with its length in the journal
+# costs its minutes at your price (deploys price); else a Vercel deploy of this month gets this month's Vercel spend shared by
+# this month's Vercel deploys (the share of `deploys forecast`). Anything else has no price (null).
+timeline_cost_from() {
+  local jtext; jtext="$(cat)"
+  jq -c --argjson now "$1" --argjson spent "$7" --arg vr "${8:-}" --arg rr "${9:-}" --argjson all "$(TIMELINE_KEEP_SECONDS=1 timeline_from "$1" "$2" "$3" "$4" "$5" "$6" <<<"$jtext" | jq -c .)" \
+     --argjson raw "$(printf '%s' "$jtext" | jq -cRs "$INSIGHTS_JQ"'lines($now; 40) | map(select(started) | {t, platform:((.platform // "") | tostring | ascii_downcase), seconds:(.seconds | numbers? // null), at:.at})' --argjson now "$1")" -n '
+    def r2: (. * 100 | round) / 100;
+    ($now | strftime("%Y-%m")) as $month
+    | ([$raw[] | select(.platform == "vercel" and (.at // "" | tostring | .[0:7]) == $month)] | length) as $vn
+    | (if $spent == null or $vn == 0 then null else ($spent / $vn | r2) end) as $share
+    | ($vr | tonumber? // null) as $vrate | ($rr | tonumber? // null) as $rrate
+    | $all | .entries |= map(
+        (.platform | ascii_downcase) as $p
+        | (if $p == "vercel" then $vrate elif $p == "render" then $rrate else null end) as $rate
+        | . + (if (.kind == "deploy" or .kind == "failed") and .seconds != null and $rate != null then {costUsd:(.seconds / 60 * $rate | r2), costFrom:"minutes"}
+               elif .kind == "deploy" and $p == "vercel" and $share != null and ((.at // "") | tostring | .[0:7]) == $month then {costUsd:$share, costFrom:"share"}
+               else {costUsd:null, costFrom:null} end))
+    | .entries |= map(del(.seconds))
+    | . + {costUsd:([.entries[].costUsd | numbers] | add // 0 | r2), costPriced:([.entries[].costUsd | numbers] | length), costShareUsd:$share}'
 }
 
 timeline_print() {  # stdin is timeline JSON
@@ -46,14 +70,15 @@ timeline_print() {  # stdin is timeline JSON
        (reduce .entries[] as $e ({day: "", out: []};
           ($e.at[0:10]) as $d
           | .out += (if $d != .day then ["  \($d)"] else [] end)
-              + ["    \($e.at[11:16])  \(if $e.kind == "deploy" then "deploy  " elif $e.kind == "failed" then "FAILED  " else ($e.kind + "          ")[0:8] end) \($e.name) (\($e.platform))\(if $e.detail != "" then ": " + $e.detail else "" end)"]
+              + ["    \($e.at[11:16])  \(if $e.kind == "deploy" then "deploy  " elif $e.kind == "failed" then "FAILED  " else ($e.kind + "          ")[0:8] end) \($e.name) (\($e.platform))\(if $e.costUsd != null then " ~$\($e.costUsd)" else "" end)\(if $e.detail != "" then ": " + $e.detail else "" end)"]
               | .day = $d) | .out[]),
-       (if .total > .shown then "  … \(.total - .shown) more (--limit)" else empty end)
+       (if .total > .shown then "  … \(.total - .shown) more (--limit)" else empty end),
+       (if has("costUsd") then "  Cost: about $\(.costUsd) for the \(.costPriced) shown entries with a price (an estimate: build minutes at your price, deploys price; or this month'"'"'s Vercel spend shared by its deploys\(if .costShareUsd != null then ", $\(.costShareUsd) each" else "" end))" else empty end)
      end)'
 }
 
 timeline_main() {
-  local days=3 project="" limit=50 jf now kind="" text=""
+  local days=3 project="" limit=50 jf now kind="" text="" cost=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
@@ -61,7 +86,8 @@ timeline_main() {
       --project) [ -n "${2:-}" ] || die "--project takes a project name"; project="$2"; shift ;;
       --result) case "${2:-}" in ''|*[!a-z]*) die "--result takes a kind such as deploy, failed, rollback, forced or note" ;; *) kind="$2" ;; esac; shift ;;
       --grep) [ -n "${2:-}" ] || die "--grep takes a text"; text="$2"; shift ;;
-      *) die "Unknown option $1. Usage: deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--json]" ;;
+      --cost) cost=1 ;;
+      *) die "Unknown option $1. Usage: deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--cost] [--json]" ;;
     esac
     shift
   done
@@ -69,7 +95,15 @@ timeline_main() {
   [ "$limit" -le 10000 ] || die "--limit: 10000 at most"
   jf="$(journal_file)"; now="$(date +%s)"
   local out
-  if [ -s "$jf" ]; then out="$(timeline_from "$now" "$days" "$project" "$limit" "$kind" "$text" < "$jf")"; else out="$(timeline_from "$now" "$days" "$project" "$limit" "$kind" "$text" < /dev/null)"; fi
+  [ -s "$jf" ] || jf=/dev/null
+  if [ "$cost" = 1 ]; then
+    # This month's Vercel spend (the network; unknown without it) and your prices of a build minute (lib/savings.sh).
+    local spent="null" vr="" rr=""
+    if declare -F budget_spent >/dev/null; then spent="$(budget_spent 2>/dev/null | jq -c '.spentUsd' 2>/dev/null)" || spent=null; fi
+    [ -n "$spent" ] || spent=null
+    if [ -f "$LIB_DIR/savings.sh" ]; then load_savings 2>/dev/null && { vr="$(sv_rate vercel)"; rr="$(sv_rate render)"; } || true; fi
+    out="$(timeline_cost_from "$now" "$days" "$project" "$limit" "$kind" "$text" "$spent" "$vr" "$rr" < "$jf")" || die "Could not read the journal"
+  else out="$(timeline_from "$now" "$days" "$project" "$limit" "$kind" "$text" < "$jf")"; fi
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else timeline_print <<<"$out"; fi
 }
 
@@ -165,10 +199,10 @@ outages_print() {  # stdin is outages JSON
   j="$(cat)"
   echo "Outages of the last $(jq -r '"\(.days) day\(if .days == 1 then "" else "s" end)"' <<<"$j")$(jq -r 'if .project then " for " + .project else "" end' <<<"$j"), longest first (UTC)"
   if [ "$(jq .total <<<"$j")" = 0 ]; then echo "  No outages in the journal for this time."; return 0; fi
-  jq -r '.outages[] | [.name, .platform, .from, (.to // "-"), .seconds] | @tsv' <<<"$j" |
-    while IFS=$'\t' read -r name plat from to secs; do
+  jq -r '.outages[] | [.name, .platform, .from, (.to // "-"), .seconds, (if .claim then "claimed: " + .claim.note else "-" end)] | @tsv' <<<"$j" |
+    while IFS=$'\t' read -r name plat from to secs cl; do
       from="${from/T/ }"; to="${to/T/ }"
-      if [ "$to" = - ]; then echo "  $name ($plat): $(recovery_human "$secs"), OPEN since ${from:0:16}"
+      if [ "$to" = - ]; then echo "  $name ($plat): $(recovery_human "$secs"), OPEN since ${from:0:16}$([ "$cl" = - ] || echo " — $cl")"
       else echo "  $name ($plat): $(recovery_human "$secs"), ${from:0:16} to ${to:0:16}"; fi
     done
   jq -r 'if .total > .shown then "  (\(.shown) of \(.total) shown, raise --limit to see more)" else empty end' <<<"$j"
@@ -195,6 +229,8 @@ outages_main() {
   [ "$limit" -le 10000 ] || die "--limit: 10000 at most"
   jf="$(journal_file)"; now="$(date +%s)"
   if [ -s "$jf" ]; then out="$(outages_from "$now" "$days" "$project" "$limit" < "$jf")"; else out="$(outages_from "$now" "$days" "$project" "$limit" < /dev/null)"; fi
+  # An open outage someone works on (deploys claim, lib/x-claim.sh) carries the claim.
+  if declare -F claim_annotate >/dev/null; then out="$(claim_annotate <<<"$out")"; fi
   if [ "$csv" = 1 ]; then outages_csv <<<"$out"
   elif [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else outages_print <<<"$out"; fi
 }
@@ -303,4 +339,47 @@ changed_filter() {
     | if $s == "age" then sort_by(.oldestPendingAt // 9999999999999)
       elif $s == "commits" then sort_by(-(.pendingCommits // 0))
       elif $s == "name" then sort_by(.name | ascii_downcase) else . end'
+}
+
+# journal_backup_main [--dir <folder>] [--keep 30]: `deploys journal backup` — a copy of the journal in a folder
+# (config/backups by default; folder 0700, file 0600), checked first like `journal verify`. A broken chain is backed up
+# all the same (it is evidence), with "-broken" in the name, said, and the exit is 1. Nothing is written when the journal
+# is the same as the newest copy; the oldest copies over --keep go.
+journal_backup_main() {
+  local dir="$CONFIG_DIR/backups" keep=30 jf v broken last f n
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --dir) [ -n "${2:-}" ] || die_usage "--dir takes a folder"; dir="$2"; shift ;;
+      --keep) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--keep takes a number, 1 or more" ;; esac; keep="$2"; shift ;;
+      *) die_usage "Usage: deploys journal backup [--dir <folder>] [--keep 30]" ;;
+    esac
+    shift
+  done
+  jf="$(journal_file)"
+  [ -s "$jf" ] || { echo "No journal yet: nothing to back up."; return 0; }
+  v="$(json=1 "$SELF" journal verify --json 2>/dev/null)" || true   # exit 1 when broken: the JSON says how
+  broken="$(jq -r '.broken | length' <<<"${v:-null}" 2>/dev/null)"; [ -n "$broken" ] || broken="?"
+  ( umask 077; mkdir -p "$dir" ) || die "Could not make $dir"
+  last="$(journal_backup_files "$dir" | head -n 1)"
+  if [ -n "$last" ] && cmp -s "$jf" "$dir/$last"; then echo "The journal is the same as $last: no new copy."
+  else
+    f="$(date '+%Y-%m-%d-%H%M%S')"; n=1
+    while [ -e "$dir/journal-$f-$(printf '%02d' "$n").jsonl" ] || [ -e "$dir/journal-$f-$(printf '%02d' "$n")-broken.jsonl" ]; do n=$((n + 1)); done
+    f="journal-$f-$(printf '%02d' "$n")$([ "$broken" = 0 ] || echo -broken).jsonl"
+    ( umask 077; cp "$jf" "$dir/$f.tmp" ) && chmod 600 "$dir/$f.tmp" 2>/dev/null && mv "$dir/$f.tmp" "$dir/$f" || { rm -f "$dir/$f.tmp"; die "Could not write $dir/$f"; }
+    echo "Backed up the journal ($(wc -l < "$jf" | tr -d ' ') lines) to $dir/$f"
+  fi
+  journal_backup_files "$dir" | tail -n +"$((keep + 1))" | while IFS= read -r f; do rm -f "$dir/$f"; echo "Removed the old copy $f"; done
+  if [ "$broken" != 0 ]; then
+    echo "Warning: the chain of the journal is broken at $broken place(s) (deploys journal verify): the copy says so in its name." >&2
+    return 1
+  fi
+}
+# journal_backup_files <dir>: the copies, newest first (the names sort by time).
+journal_backup_files() {
+  local f
+  for f in "$1"/journal-*.jsonl; do
+    [ -f "$f" ] || continue; f="${f##*/}"
+    if [[ "$f" =~ ^journal-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}-[0-9]{2,}(-broken)?\.jsonl$ ]]; then echo "$f"; fi
+  done | sort -r
 }

@@ -223,6 +223,25 @@ expect "all.sh --changed: no change, no suite" "$(CHANGED_FILES='' bash tests/al
 expect "all.sh --changed refuses an unknown base" "$(CHANGED_BASE=no-such-ref bash tests/all.sh --changed --list >/dev/null 2>&1; echo $?)" "2"
 expect "flaky-check.sh: a wrong call exits 2" "$(bash scripts/flaky-check.sh --runs 1 >/dev/null 2>&1; echo $?)" "2"
 expect "flaky-check.sh: two runs of a small suite agree" "$(bash scripts/flaky-check.sh --only clean-tests >/dev/null 2>&1; echo $?)" "0"
+# flaky-check --history: one line per run, the last --weeks as a table (a made-up all.sh whose second run differs)
+cat > "$tmp/fake-all.sh" <<'EOF2'
+n=$(($(cat "$FLAKY_COUNTER" 2>/dev/null || echo 0) + 1)); echo "$n" > "$FLAKY_COUNTER"
+echo "=== tests/a.sh"; echo "ok   stable one"
+if [ "${FLAKY_STABLE:-0}" = 1 ] || [ $((n % 2)) = 1 ]; then echo "ok   wobbly 12ms"; else echo "FAIL wobbly 15ms: timeout"; fi
+EOF2
+fk() { FLAKY_COUNTER="$tmp/fk-count" FLAKY_ALL_SH="$tmp/fake-all.sh" bash scripts/flaky-check.sh "$@"; }
+fo="$(fk --history "$tmp/fk-hist")"; frc=$?
+expect "flaky-check --history: a flaky run still exits 1" "$frc" "1"
+expect "flaky-check --history: one line per run, the test named once" "$(cut -f2- "$tmp/fk-hist")" "$(printf '1\t3\twobbly Nms')"
+expect "flaky-check --history: a table in Markdown" "$(echo "$fo" | grep -c '^| Date | Flaky | Compared | Tests |$')" "1"
+fo="$(FLAKY_STABLE=1 fk --history "$tmp/fk-hist" --weeks 1)"
+expect "flaky-check --history: a calm run is recorded as 0" "$(tail -1 "$tmp/fk-hist" | cut -f2,4)" "$(printf '0\t-')"
+expect "flaky-check --weeks 1: one row" "$(echo "$fo" | grep -c '^| [0-9]')" "1"
+for i in $(seq 1 60); do printf '2026-01-01\t0\t3\t-\n'; done >> "$tmp/fk-hist"
+FLAKY_STABLE=1 fk --history "$tmp/fk-hist" >/dev/null
+expect "flaky-check --history: keeps the last 52 runs" "$(wc -l < "$tmp/fk-hist" | tr -d ' ')" "52"
+expect "flaky-check --weeks 0 is a wrong call" "$(fk --weeks 0 >/dev/null 2>&1; echo $?)" "2"
+expect "ci.yml: the weekly flaky job keeps its history in the cache" "$(sed -n '/^  flaky:/,/^  [a-z]/p' .github/workflows/ci.yml | grep -c -e 'actions/cache@' -e '--history')" "2"
 expect "CODEOWNERS: lib/ and site/install.sh" "$(grep -c '^/lib/ \|^/site/install.sh ' .github/CODEOWNERS)" "2"
 expect "examples pin the current release" "$(grep -h 'DEPLOYS_VERSION: "' examples/*.yml | grep -vc "\"$(cat VERSION)\"")" "0"
 
