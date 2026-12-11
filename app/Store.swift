@@ -579,8 +579,9 @@ final class Store: ObservableObject {
     /// A toast and a line in the messages, names scrubbed in demo mode.
     private func tell(_ title: String, _ body: String, ok: Bool, key: String) {
         let b = Demo.scrub(body, items: allItems)
-        let text = title + (b.isEmpty ? "" : " – " + b)
-        show(Toast(text: text, ok: ok))
+        let text = LogTools.maskSecrets(title + (b.isEmpty ? "" : " – " + b))
+        // Once, masked: show() would log a second copy (without the project) when not told it is logged.
+        show(Toast(text: text, ok: ok), logged: true)
         let m = Message(date: Date(), text: text, ok: ok, project: key)
         log(m); autofixResult[key] = m
     }
@@ -643,16 +644,19 @@ final class Store: ObservableObject {
         // Not the copy of a platform switched off at the last start (the provider list comes later).
         let off = Set(UserDefaults.standard.stringArray(forKey: "disabledProviders") ?? [])
         for p in Platform.allCases where !off.contains(p.cli) {
-            guard let data = try? Data(contentsOf: cacheURL(p)), let list = try? decode(p, data) else { continue }
+            guard let data = try? Data(contentsOf: cacheURL(p)), let list = try? Self.decode(p, data) else { continue }
             items[p] = list
             fromCache.insert(p)
             loadedAt[p] = (try? FileManager.default.attributesOfItem(atPath: cacheURL(p).path)[.modificationDate]) as? Date
         }
     }
 
+    /// Rows of the last answer that could not be read, by platform (0 = all read).
+    @Published var droppedRows: [Platform: Int] = [:]
     private func writeCache(_ p: Platform, _ data: Data) {
-        // Project, repo and commit texts: readable by this user only, like the messages.
-        try? PrivateFile.write(data, to: cacheURL(p))
+        // Project, repo and commit texts: readable by this user only, like the messages. Off the main thread.
+        let url = cacheURL(p)
+        Task.detached(priority: .utility) { try? PrivateFile.write(data, to: url) }
     }
 
     /// Started once, by whichever comes first: the window or the menu bar. The refresh loop lives
@@ -865,7 +869,7 @@ final class Store: ObservableObject {
             // Switched off in Settings while this read ran: its rows must not come back.
             guard loadGeneration[p] == gen, isEnabled(p) else { return }
             let fresh: [Item]
-            do { fresh = try decode(p, data) } catch {
+            do { fresh = try await Task.detached(priority: .userInitiated) { try Self.decode(p, data) }.value } catch {
                 Log.write("\(p.cli) json: unreadable answer (\(error)); it began: \(String(decoding: data.prefix(300), as: UTF8.self))")
                 throw (error as? ToolError) ?? ToolError(message: L("Unexpected answer from deploys \(p.cli) json – details in the log.",
                                                                     "Unerwartete Antwort von deploys \(p.cli) json – Details im Log."))
@@ -884,6 +888,11 @@ final class Store: ObservableObject {
             merge(p, fresh)
             pruneDurations(p, keeping: fresh)
             writeCache(p, data)
+            let dropped = DecodeStats.take("\(p.cli) json")
+            if dropped > 0, dropped != droppedRows[p] {
+                show(Toast(text: L("\(p.rawValue): \(dropped) rows could not be read and are hidden – details in the log.", "\(p.rawValue): \(dropped) Zeilen waren nicht lesbar und fehlen – Details im Log."), ok: false))
+            }
+            droppedRows[p] = dropped
             fromCache.remove(p); loadedAt[p] = Date(); lastLoadError[p] = nil
             recordHistory()
             writeSnapshot()
@@ -967,7 +976,7 @@ final class Store: ObservableObject {
         return was == now
     }
 
-    private func decode(_ p: Platform, _ data: Data) throws -> [Item] {
+    nonisolated private static func decode(_ p: Platform, _ data: Data) throws -> [Item] {
         switch p {
         case .vercel:
             return try decodeLossy(VercelProject.self, from: data, label: "vercel json", maxBadShare: 0.3).map { v in

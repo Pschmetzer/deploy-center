@@ -55,6 +55,14 @@ struct Doctor: Decodable {
     private enum CodingKeys: String, CodingKey { case jq, vercelCli, vercelApi, vercelLoggedIn, githubCli, githubLoggedIn, renderKey, readonly, perl, curl, jobsMissing, providers }
 }
 
+/// How many rows of the last answer per label were dropped by `decodeLossy` (read once by the Store, shown as a notice).
+enum DecodeStats {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var counts: [String: Int] = [:]
+    static func set(_ label: String, _ n: Int) { lock.lock(); counts[label] = n; lock.unlock() }
+    static func take(_ label: String) -> Int { lock.lock(); defer { lock.unlock() }; return counts[label] ?? 0 }
+}
+
 /// What the script prints instead of a list when a command fails with `--json`.
 struct ScriptFailure: Decodable { let error: String }
 /// A list where a broken element is skipped and named, not the reason the whole list is gone.
@@ -70,6 +78,7 @@ func decodeLossy<T: Decodable>(_ type: T.Type, from data: Data, label: String, m
         throw ToolError(message: L("Unexpected answer from \(label) – details in the log.", "Unerwartete Antwort von \(label) – Details im Log."))
     }
     let bad = all.enumerated().filter { $0.element.value == nil }
+    DecodeStats.set(label, bad.count)
     if let first = bad.first {
         Log.write("\(label): skipped \(bad.count) of \(all.count) entries; first at \(first.offset): \(first.element.error ?? "")")
         if all.count >= 3, Double(bad.count) / Double(all.count) > maxBadShare {
@@ -98,6 +107,44 @@ struct VercelProject: Decodable {
     /// Deploy hooks: the branch head when the hook fired, not a commit seen live; `phase` says
     /// "queued" for a while after a trigger.
     let triggeredSha: String?; let phase: String?
+    /// Tolerant: only the name (and id) is a must; a field an older or newer script leaves out or sends as text is unknown, not a lost row.
+    init(from d: Decoder) throws {
+        let l = Lax(d)
+        guard let name = l.str("name"), !name.isEmpty else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "VercelProject without name")) }
+        self.name = name
+        auto = l.bool("auto") ?? false
+        repo = l.str("repo")
+        ref = l.str("ref")
+        deployable = l.bool("deployable") ?? true
+        domain = l.str("domain")
+        lastAt = l.num("lastAt")
+        lastState = l.str("lastState")
+        headAt = l.num("headAt")
+        headMsg = l.str("headMsg")
+        lastSha = l.str("lastSha")
+        headSha = l.str("headSha")
+        changed = l.bool("changed")
+        pendingCommits = l.num("pendingCommits").map { Int($0) }
+        pendingPRs = l.num("pendingPRs").map { Int($0) }
+        openPRs = l.num("openPRs").map { Int($0) }
+        building = l.bool("building")
+        pendingPartial = l.bool("pendingPartial")
+        oldestPendingAt = l.num("oldestPendingAt")
+        rewritten = l.bool("rewritten")
+        openDrafts = l.num("openDrafts").map { Int($0) }
+        openBots = l.num("openBots").map { Int($0) }
+        lastMsg = l.str("lastMsg")
+        risk = l.obj("risk")
+        latestState = l.str("latestState")
+        latestId = l.str("latestId")
+        latestSha = l.str("latestSha")
+        openPRsPartial = l.bool("openPRsPartial")
+        budgetLow = l.bool("budgetLow")
+        partial = l.bool("partial")
+        fetchWarn = l.str("fetchWarn")
+        triggeredSha = l.str("triggeredSha")
+        phase = l.str("phase")
+    }
 }
 struct RenderService: Decodable {
     let id: String; let name: String; let type: String; let paused: Bool; let auto: Bool; let deployable: Bool
@@ -113,6 +160,48 @@ struct RenderService: Decodable {
     let openPRsPartial: Bool?; let budgetLow: Bool?; let partial: Bool?
     let fetchWarn: String?
     let triggeredSha: String?; let phase: String?
+    /// Tolerant: only the name (and id) is a must; a field an older or newer script leaves out or sends as text is unknown, not a lost row.
+    init(from d: Decoder) throws {
+        let l = Lax(d)
+        guard let id = l.str("id"), !id.isEmpty else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "RenderService without id")) }
+        self.id = id
+        guard let name = l.str("name"), !name.isEmpty else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "RenderService without name")) }
+        self.name = name
+        type = l.str("type") ?? ""
+        paused = l.bool("paused") ?? false
+        auto = l.bool("auto") ?? false
+        deployable = l.bool("deployable") ?? true
+        url = l.str("url")
+        domain = l.str("domain")
+        repo = l.str("repo")
+        ref = l.str("ref")
+        lastAt = l.num("lastAt")
+        lastState = l.str("lastState")
+        headAt = l.num("headAt")
+        headMsg = l.str("headMsg")
+        lastSha = l.str("lastSha")
+        headSha = l.str("headSha")
+        changed = l.bool("changed")
+        pendingCommits = l.num("pendingCommits").map { Int($0) }
+        pendingPRs = l.num("pendingPRs").map { Int($0) }
+        openPRs = l.num("openPRs").map { Int($0) }
+        building = l.bool("building")
+        pendingPartial = l.bool("pendingPartial")
+        oldestPendingAt = l.num("oldestPendingAt")
+        rewritten = l.bool("rewritten")
+        openDrafts = l.num("openDrafts").map { Int($0) }
+        openBots = l.num("openBots").map { Int($0) }
+        lastMsg = l.str("lastMsg")
+        risk = l.obj("risk")
+        latestId = l.str("latestId")
+        latestSha = l.str("latestSha")
+        openPRsPartial = l.bool("openPRsPartial")
+        budgetLow = l.bool("budgetLow")
+        partial = l.bool("partial")
+        fetchWarn = l.str("fetchWarn")
+        triggeredSha = l.str("triggeredSha")
+        phase = l.str("phase")
+    }
 }
 /// What every platform's list says of a project the same way; the row is built once from it,
 /// so a new column is added here and in the two field lists only.
@@ -294,11 +383,17 @@ struct Item: Identifiable {
         return URL(string: "https://dashboard.render.com/\(section)/\(id)")
     }
 
+    /// One commit, one of the two written short (Vercel gives 7 characters, GitHub 40): a prefix either way.
+    nonisolated static func sameCommit(_ a: String, _ b: String) -> Bool {
+        let x = a.lowercased(), y = b.lowercased()
+        return !x.isEmpty && !y.isEmpty && (x.hasPrefix(y) || y.hasPrefix(x))
+    }
+
     /// A commit on GitHub that is not live yet.
     var hasNewCommits: Bool {
         if let changed { return changed }
         // An older script without `changed`: compare commits, times only as a fallback.
-        if let live = lastSha, let head = headSha, !live.isEmpty, !head.isEmpty { return live != head }
+        if let live = lastSha, let head = headSha, !live.isEmpty, !head.isEmpty { return !Item.sameCommit(live, head) }
         guard let h = headAt else { return false }
         guard let l = lastAt else { return true }
         return h > l.addingTimeInterval(60)
