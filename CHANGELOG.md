@@ -4,6 +4,7 @@
 
 - Main window: ⇧⌘A unticks all projects ("Clear the selection" in the menu); listed in ⌘/
 
+- `deploys limit '*' 20/d` caps the production starts of all projects together; a start is refused when its own limit or this one is used up (with `--force "why"` as before)
 - `deploys schedule skip 2026-12-24 2026-12-31` leaves fixed days (holidays) out of the daily deploy, not only the next runs; `--undo` takes a day back, `schedule status` and `agenda` show them
 - Security: a Netlify build hook URL (anyone with it can start a build) no longer shows in the process list: `deploys netlify deploy` hands it to curl on stdin, and the stored hooks reach `jq` from a file instead of an argument. A Cloudflare token from the environment with a quote or line break is refused like the other keys, and a deploy hook's curl errors go to a private temp file
 - `deploys oncall swap <date> <name>` puts someone else on call for one day without rewriting the rota (`--undo` takes it back); `oncall`, `oncall list`, the digest and `failing` name the swap on its day
