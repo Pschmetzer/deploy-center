@@ -48,4 +48,33 @@ func controlSession(_ id: String = "aaaa1111", state: String = "waiting", lastTo
         expect("18-4 four templates", t.count, 4)
         expect("18-4 no template approves anything", t.contains { text in ["approve", "allow", "yes", "genehmig", "erlaub"].contains { word in text.lowercased().contains(word) } }, false)
     }
+
+    // 5: "Only stuck".
+    do {
+        let all = [controlSession("a", stuck: true), controlSession("b")]
+        expect("18-5 only stuck filters", SessionControlText.shown(all, onlyStuck: true).map(\.session), ["a"])
+        expect("18-5 off shows all", SessionControlText.shown(all, onlyStuck: false).count, 2)
+        expect("18-5 title counts", SessionControlText.onlyStuckTitle(1), L("Only stuck (1)", "Nur hängende (1)"))
+    }
+
+    // 6: a failed read keeps the last list, with its age.
+    do {
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        expect("18-6 note without an earlier list", SessionControlText.failedNote("timeout", loadedAt: nil, now: t0),
+               L("Could not read the sessions: timeout", "Sitzungen nicht lesbar: timeout"))
+        expect("18-6 note names the age", SessionControlText.failedNote("timeout", loadedAt: t0, now: t0.addingTimeInterval(180))
+               .contains(StaleList.age(t0, now: t0.addingTimeInterval(180))), true)
+    }
+
+    // 7: the folder for the Finder.
+    expect("18-7 folder of an existing path", SessionControlText.folderURL(controlSession(), exists: { _ in true })?.path ?? "nil", "/w/shop")
+    expect("18-7 no folder when it is gone", SessionControlText.folderURL(controlSession(), exists: { _ in false }) == nil, true)
+
+    // 8: how fresh the list is.
+    do {
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        expect("18-8 just now", SessionControlText.updatedText(t0, now: t0.addingTimeInterval(2)), L("updated just now", "gerade aktualisiert"))
+        expect("18-8 seconds", SessionControlText.updatedText(t0, now: t0.addingTimeInterval(20)), L("updated 20 s ago", "aktualisiert vor 20 s"))
+        expect("18-8 a clock that is off", SessionControlText.updatedText(t0, now: t0.addingTimeInterval(-30)), L("updated just now", "gerade aktualisiert"))
+    }
 }
