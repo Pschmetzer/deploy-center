@@ -64,6 +64,7 @@ deploys risk mein-projekt               # grün/gelb/rot für das, was wartet
 deploys ci owner/repo [<ref>] [--wait 30m]   # das CI-Urteil eines Commits
 deploys window                          # ist das Deploy-Fenster (window.json) jetzt offen?
 deploys zones --zones Europe/Berlin,America/New_York,Asia/Tokyo   # die Sperrzeiten des Deploy-Fensters der nächsten 7 Tage (--days) je Zeitzone nebeneinander; die Zonen des Teams können in zones.json {"zones":[...]} stehen (--json)
+deploys zones --at 18:00 [--date 2026-12-14]   # eine Uhrzeit dieses Rechners in jeder Zone, und ob das Deploy-Fenster dann offen ist (--json)
 deploys window test "fri 16:00"         # wäre es dann offen (der nächste Freitag; auch "16:00" heute oder "2026-12-24 16:00") und welche Regel schließt es; Exit 1, wenn zu, --json
 deploys freeze                          # die gesperrten Zeiten aus window.json, nummeriert, und ob Deploys jetzt gesperrt sind (auch --json)
 deploys freeze add fri 15:00            # freitags ab 15 Uhr sperren (<Tage>: fri, fri,sat, mon-fri, weekend, weekdays, daily; <bis> ist 24:00, wenn es fehlt)

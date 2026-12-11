@@ -6,7 +6,8 @@
 # One du pass (-x: no mounted volumes, three levels deep, lowest priority) over the home folder and the system
 # folders, every folder of at least 0.5 GB with a kind that says what it is; the APFS Data volume next to what
 # was measured, so the rest can be explained (snapshots, other users, swap); simulator runtimes and files of
-# 2 GB and more. Cached for 6 hours. Roots: DEPLOYS_DISK_MAP_ROOTS (tests), else the home folder and the system.
+# 2 GB and more. Cached for 6 hours. The map before stays (map.prev.json): deltaKB per node says what grew since.
+# Roots: DEPLOYS_DISK_MAP_ROOTS (tests), else the home folder and the system.
 disk_map_kind() {  # disk_map_kind <path>: a short kind for a folder, from generic path rules
   case "$1" in
     */.git|*/.git/objects|*/.git/objects/pack) echo git ;;
@@ -72,6 +73,14 @@ disk_map_measure() {
     | .restKB = ([.dataKB - .measuredKB, 0] | max)'
 }
 
+disk_map_delta() {  # disk_map_delta <new map> <previous map>: the new map with prevTime and deltaKB per node
+  local prev="$2"; [ -s "$prev" ] && jq -e . "$prev" >/dev/null 2>&1 || prev=/dev/null
+  jq -c --slurpfile p "$prev" '
+    (($p[0].nodes // []) | map({key:.path, value:.kb}) | from_entries) as $m |
+    .prevTime = ($p[0].time // null) |
+    .nodes |= map(. + {deltaKB:(if $m[.path] != null then .kb - $m[.path] else null end)})' "$1"
+}
+
 disk_map() {  # disk_map [refresh 0|1]
   local f="$DISK_DIR/map.json" age
   mkdir -p "$DISK_DIR"
@@ -80,8 +89,12 @@ disk_map() {  # disk_map [refresh 0|1]
     if [ "$age" -lt 21600 ]; then jq -c --argjson a "$age" --argjson f "$(disk_free_kb)" '. + {cached:true, ageSec:$a, freeKB:$f}' "$f"; return 0; fi
   fi
   echo "$$" > "$DISK_DIR/map.pid"
-  disk_map_measure > "$f.$$" && mv -f "$f.$$" "$f"
-  rm -f "$DISK_DIR/map.pid" "$f.$$"
+  if disk_map_measure > "$f.$$"; then
+    # The map before stays as map.prev.json: each node gets deltaKB against it (null: not in the previous scan).
+    [ ! -f "$f" ] || mv -f "$f" "$DISK_DIR/map.prev.json"
+    disk_map_delta "$f.$$" "$DISK_DIR/map.prev.json" > "$f.d.$$" && mv -f "$f.d.$$" "$f" || mv -f "$f.$$" "$f"
+  fi
+  rm -f "$DISK_DIR/map.pid" "$f.$$" "$f.d.$$"
   jq -c '. + {cached:false, ageSec:0}' "$f"
 }
 
@@ -89,7 +102,11 @@ disk_map_print() {
   jq -r --arg home "$HOME" '
     def gb: . / 1048576 * 10 | round / 10 | tostring + " GB";
     "Data volume: \(.dataKB | gb) used, measured \(.measuredKB | gb), rest \(.restKB | gb) (system data, \(.snapshots) local snapshots, other users, swap)",
-    (.nodes[] | "  \(.kb | gb | (" " * (9 - length)) + .)  \(.path | sub("^" + $home; "~"))\(if .kind != "" then "  [" + .kind + "]" else "" end)"),
+    (.nodes[] | "  \(.kb | gb | (" " * (9 - length)) + .)  \(.path | sub("^" + $home; "~"))\(if .kind != "" then "  [" + .kind + "]" else "" end)\(if (.deltaKB // 0) >= 104858 then "  +" + (.deltaKB | gb) else "" end)"),
+    (if .prevTime != null then
+       ([.nodes[] | select((.deltaKB // 0) >= 104858)] | sort_by(-.deltaKB) | .[:10]) as $g |
+       if ($g | length) > 0 then "Grew since the last scan:", ($g[] | "  +\(.deltaKB | gb)  \(.path | sub("^" + $home; "~"))") else empty end
+     else empty end),
     (if (.runtimes | length) > 0 then "Simulator runtimes:", (.runtimes[] | "  \(.kb | gb)  \(.name)") else empty end),
     (if (.bigFiles | length) > 0 then "Files of 2 GB and more:", (.bigFiles[] | "  \(.kb | gb)  \(.path | sub("^" + $home; "~"))") else empty end)'
 }

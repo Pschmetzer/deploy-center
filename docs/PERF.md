@@ -160,7 +160,7 @@ well above what was measured, the report names the rest as not assigned (other u
 `deploys disk free --yes` runs only what comes back on the next install or build: `deploys clean --yes --docker`
 (build folders of old worktrees, Docker's build cache older than 3 days, dangling images), `npm cache clean --force`,
 `pnpm store prune`, `yarn cache clean` (Yarn 2+: its global cache folder, never a project's own `.yarn/cache`), `brew cleanup -s`, Xcode DerivedData older than 7 days (not while Xcode runs)
-`xcrun simctl delete unavailable` and entries in your own `$TMPDIR` older than 3 days that no running process has
+`xcrun simctl delete unavailable`, Xcode's test devices in `~/Library/Developer/XCTestDevices` (`xcrun simctl --set testing delete all`, not while Xcode or xcodebuild runs) and entries in your own `$TMPDIR` older than 3 days that no running process has
 open (`lsof`; never `com.apple.*`). It never touches the Trash, Docker volumes or containers, Claude Code's
 transcripts (Claude Code deletes them after 30 days; `cleanupPeriodDays` in `~/.claude/settings.json` sets fewer),
 the Claude app's own folders, downloaded models in `~/.cache/huggingface`, bun and pip caches, or anything git tracks.
@@ -171,6 +171,15 @@ every 10 minutes; below `minFreeGB` (100) free it runs `disk free --yes` in the 
 app (`DEPLOYS_DISK_TICK_TIMEOUT`, 2400 seconds: a big `~/.cache` takes 20 minutes). It needs the perf agent (`deploys perf install --yes`).
 `DEPLOYS_DISK_NOW` fixes the clock in tests and `DEPLOYS_DISK_TEST_AFTER_LOCK` runs a command right after the lock is taken (tests only); `DEPLOYS_DISK_APPS` and `DEPLOYS_DISK_LIBRARY` point the two shown-only
 system folders elsewhere.
+
+`deploys disk clear sim-runtimes [--yes] [--json]` deletes the simulator runtimes that are not the newest of their
+platform (`xcrun simctl runtime list -j`, then `xcrun simctl runtime delete <id>`); the newest stays, also when it
+comes with Xcode. Without `--yes` it only lists them; it refuses while Xcode or xcodebuild runs. Never automatic.
+
+`deploys disk clear docker-volumes [--yes] [--json]` runs `docker volume prune -f`: Docker volumes that no container
+uses go **with their data** (a database of a project whose containers were removed, for example). Volumes of
+existing containers, also stopped ones, stay; Docker 23 and newer removes only anonymous volumes. The size is what
+`docker system df` calls reclaimable. Only by click or `--yes`, never in `disk free` or the automatic run.
 
 ## Shedding load under memory pressure
 
