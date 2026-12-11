@@ -18,4 +18,4 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 ## Hauptfenster
 
 9. ⌥⌘C kopiert die Seiten-Adresse der hervorgehobenen Zeile (wie im Menü „Mehr“; im Demo-Modus aus). Status: PR (`ListKeys.siteAddress`, `addressToast`).
-10. ⌥⌘E öffnet die hervorgehobene Zeile in einem eigenen Fenster. Status: offen.
+10. ⌥⌘E öffnet die hervorgehobene Zeile in einem eigenen Fenster. Status: PR (`ListKeys.windowKey`; nur wo das Menü es anbietet, sonst ein Ton).

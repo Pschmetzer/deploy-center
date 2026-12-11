@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Main window: ⌥⌘E opens the highlighted row in its own window.
 - Main window: ⌥⌘C copies the site address of the highlighted row.
 - Mac app: empty lists say what to do next: old worktrees in Free Disk Space, checkouts in Repo Upkeep, prompt blocks in Settings → Tasks and the savings simulator without pushes.
 - Claude Code sessions window: "Waiting first" puts the sessions that wait for a message right under the stuck ones.
