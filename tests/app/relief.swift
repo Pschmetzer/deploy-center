@@ -137,6 +137,22 @@ final class FakeReliefSignals: ReliefSignals {
     expect("relief: resumed target cools down", ledger.cooling(now: t0.addingTimeInterval(60)), Set(["10"]))
     expect("relief: and is offered again after 30 min", ledger.cooling(now: t0.addingTimeInterval(1900)).isEmpty, true)
 
+    // --- the file is shared with the agent: what it resumed drops out here too; a held lock pauses nothing ---
+    fake.starts = [70: 7, 80: 8]
+    var shared = PauseLedger(file: file, sig: fake)
+    shared.pause(target: "70", kind: .background, name: "g", mb: 1, pids: [70], now: t0)
+    try? FileManager.default.removeItem(at: file)   // the agent resumed it and removed the file
+    fake.sent = []
+    _ = shared.step(calm: false, now: t0.addingTimeInterval(60))
+    expect("relief: resumed outside: dropped, not signalled again", "\(shared.entries.count) \(fake.sent)", "0 []")
+    let lock = dir.appendingPathComponent("relief-paused.json.lock")
+    try? FileManager.default.createDirectory(at: lock, withIntermediateDirectories: true)
+    expect("relief: lock held: nothing is paused", shared.pause(target: "80", kind: .background, name: "h", mb: 1, pids: [80], now: t0) == nil && fake.sent.isEmpty, true)
+    try? FileManager.default.removeItem(at: lock)
+    expect("relief: lock free: paused", shared.pause(target: "80", kind: .background, name: "h", mb: 1, pids: [80], now: t0) != nil, true)
+    expect("relief: written before the signal", PauseLedger.read(file).map(\.target), ["80"])
+    shared.resumeAll(now: t0)
+
     // --- the step: past the deadline always, when calm one at a time, oldest first ---
     fake.starts = [10: 1, 20: 2, 30: 3]
     ledger = PauseLedger(file: nil, sig: fake)
@@ -172,7 +188,7 @@ final class FakeReliefSignals: ReliefSignals {
     let rec = ReliefRecord(at: 1000, action: .quitApp, kind: .app, name: "Example Chat", mb: 900, loadBefore: 6.2, freeBefore: 8)
     let pts = [PerfHistoryPoint(t: 1100, lvl: "red", lpc: 6.0, swap: nil, free: 9, checks: nil, disk: nil),
                PerfHistoryPoint(t: 1200, lvl: "yellow", lpc: 3.1, swap: nil, free: 21, checks: nil, disk: nil)]
-    expect("relief: effect from the sample 3 min later", rec.effect(pts, now: Date(timeIntervalSince1970: 2000)).contains("3.1"), true)
+    expect("relief: effect from the sample 3 min later", rec.effect(pts, now: Date(timeIntervalSince1970: 2000)).contains("3.1") && rec.effect(pts, now: Date(timeIntervalSince1970: 2000)).contains("3 min"), true)
     expect("relief: effect shows free memory", rec.effect(pts, now: Date(timeIntervalSince1970: 2000)).contains("21 %"), true)
     expect("relief: measuring before the sample", rec.effect([], now: Date(timeIntervalSince1970: 1100)) == L("measuring …", "wird gemessen …"), true)
     let attrs = try? FileManager.default.attributesOfItem(atPath: hfile.path)

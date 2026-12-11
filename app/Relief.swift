@@ -20,8 +20,9 @@ struct ReliefLoad: Equatable {
         self.perCore = perCore; self.maxPerCore = maxPerCore; self.memoryTight = memoryTight; self.freePct = freePct; self.thermal = thermal
     }
 
-    init(_ s: PerfStatus, thermal: Int) {
-        self.init(perCore: s.load.perCore, maxPerCore: s.limits?.maxLoadPerCore ?? 1.0, memoryTight: s.memoryTight ?? false,
+    /// Without the agent the status has no limits: then perf.json's maxLoadPerCore (`configured`), else 1.0.
+    init(_ s: PerfStatus, thermal: Int, configured: Double? = nil) {
+        self.init(perCore: s.load.perCore, maxPerCore: s.limits?.maxLoadPerCore ?? configured ?? 1.0, memoryTight: s.memoryTight ?? false,
                   freePct: s.memory?.freePct, thermal: thermal)
     }
 
@@ -54,7 +55,8 @@ enum ReliefAction: String, Codable, Equatable {
     }
     var verb: String {
         switch self {
-        case .quitApp, .stopRun, .endSession: return L("quit", "beendet")
+        case .quitApp: return L("asked to quit", "zum Beenden aufgefordert")
+        case .stopRun, .endSession: return L("quit", "beendet")
         case .pause: return L("paused", "pausiert")
         case .stopDocker: return L("stopped", "gestoppt")
         case .hint: return ""
@@ -292,29 +294,41 @@ struct PauseLedger {
     var resumed: [String: Date] = [:]
     let file: URL?
     let sig: ReliefSignals
+    /// The targets in the file at the last read or write: one missing later was resumed outside the app (the agent or
+    /// `deploys perf resume`) and is dropped here too.
+    private var known: Set<String> = []
 
     init(file: URL?, sig: ReliefSignals) {
         self.file = file; self.sig = sig
-        if let file, let d = try? Data(contentsOf: file), let e = try? JSONDecoder().decode([PausedEntry].self, from: d) { entries = e }
+        if let file { entries = Self.read(file); known = Set(entries.map(\.target)) }
+    }
+
+    static func read(_ file: URL) -> [PausedEntry] {
+        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([PausedEntry].self, from: $0) } ?? []
     }
 
     func cooling(now: Date = Date()) -> Set<String> { Set(resumed.filter { now.timeIntervalSince($0.value) < Self.limit }.keys) }
 
     /// SIGSTOP for the tree, children first; only processes whose start time is known, never Deploy Center or launchd.
-    /// Nil when nothing could be paused.
+    /// The entry is written before the first signal: if that fails nothing is paused, so a crash can never leave a
+    /// stopped process without a record. Nil when nothing could be paused.
     @discardableResult
     mutating func pause(target: String, kind: ReliefKind, name: String, mb: Int, pids: [Int32], now: Date = Date()) -> PausedEntry? {
         guard !entries.contains(where: { $0.target == target }) else { return nil }
         let own = Int32(ProcessInfo.processInfo.processIdentifier)
-        var done: [PausedEntry.Proc] = []
+        var procs: [PausedEntry.Proc] = []
         for pid in pids.reversed() where pid > 1 && pid != own {
-            guard let t = sig.startTime(pid), let ls = sig.lstart(pid), sig.signal(pid, SIGSTOP) else { continue }
-            done.append(.init(pid: pid, start: t, lstart: ls))
+            guard let t = sig.startTime(pid), let ls = sig.lstart(pid) else { continue }
+            procs.append(.init(pid: pid, start: t, lstart: ls))
         }
-        guard !done.isEmpty else { return nil }
+        guard !procs.isEmpty else { return nil }
         let at = now.timeIntervalSince1970
-        let e = PausedEntry(target: target, kind: kind, name: name, mb: mb, at: at, deadline: at + Self.limit, procs: done.reversed())
-        entries.append(e); save()
+        let e = PausedEntry(target: target, kind: kind, name: name, mb: mb, at: at, deadline: at + Self.limit, procs: procs.reversed())
+        entries.append(e)
+        guard sync(write: true) else { entries.removeAll { $0.target == target }; return nil }
+        var stopped = 0
+        for p in procs where sig.signal(p.pid, SIGSTOP) { stopped += 1 }
+        guard stopped > 0 else { entries.removeAll { $0.target == target }; sync(write: true); return nil }
         return e
     }
 
@@ -327,30 +341,64 @@ struct PauseLedger {
         for p in entries[i].procs where sig.startTime(p.pid) == p.start {
             if sig.signal(p.pid, SIGCONT) { n += 1 }
         }
-        entries.remove(at: i); resumed[target] = now; save()
+        entries.remove(at: i); resumed[target] = now; sync(write: true)
         return n
     }
 
     @discardableResult
     mutating func resumeAll(now: Date = Date()) -> Int { entries.map(\.target).reduce(0) { $0 + resume($1, now: now) } }
 
-    /// The calm or deadline step, once a minute: every entry past its deadline, and when `calm` the oldest one too
-    /// (one at a time, so the Mac does not fall straight back into red). Returns the names resumed.
+    /// Once a minute: what was resumed outside drops out, every entry past its deadline is resumed, and when `calm`
+    /// the oldest one too (one at a time, so the Mac does not fall straight back into red). Returns the names resumed.
     mutating func step(calm: Bool, now: Date = Date()) -> [String] {
+        sync(write: false)
         var names: [String] = []
         for e in entries where e.deadline <= now.timeIntervalSince1970 { resume(e.target, now: now); names.append(e.name) }
         if calm, let e = entries.min(by: { $0.at < $1.at }) { resume(e.target, now: now); names.append(e.name) }
         // Entries whose processes are all gone (quit meanwhile) are dropped.
         let alive = entries.filter { e in e.procs.contains { sig.startTime($0.pid) == $0.start } }
-        if alive != entries { entries = alive; save() }
+        if alive != entries { entries = alive; sync(write: true) }
         return names
     }
 
-    private func save() {
-        guard let file else { return }
-        if entries.isEmpty { try? FileManager.default.removeItem(at: file); return }
-        if let d = try? JSONEncoder().encode(entries) { try? PrivateFile.write(d, to: file) }
+    /// Under the lock shared with lib/perfclean.sh: drop what was resumed outside, then (with `write`, or when
+    /// something dropped out) write the list. False when it could not be written.
+    @discardableResult
+    private mutating func sync(write: Bool) -> Bool {
+        guard let file else { return true }
+        guard let lock = ReliefLock.acquire(file) else { return false }
+        defer { ReliefLock.release(lock) }
+        let gone = known.subtracting(Self.read(file).map(\.target))
+        if !gone.isEmpty { entries.removeAll { gone.contains($0.target) } }
+        var ok = true
+        if write || !gone.isEmpty {
+            if entries.isEmpty { try? FileManager.default.removeItem(at: file) }
+            else if let d = try? JSONEncoder().encode(entries) { do { try PrivateFile.write(d, to: file) } catch { ok = false } }
+            else { ok = false }
+        }
+        if ok { known = Set(entries.map(\.target)) }
+        return ok
     }
+}
+
+/// perf/relief-paused.json.lock, a folder (mkdir is atomic), shared with lib/perfclean.sh. A lock older than a minute
+/// belongs to a writer that crashed.
+enum ReliefLock {
+    static func acquire(_ file: URL, tries: Int = 80) -> URL? {
+        let fm = FileManager.default
+        let dir = file.deletingLastPathComponent()
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let lock = dir.appendingPathComponent(file.lastPathComponent + ".lock")
+        for _ in 0..<tries {
+            if (try? fm.createDirectory(at: lock, withIntermediateDirectories: false)) != nil { return lock }
+            if let m = (try? fm.attributesOfItem(atPath: lock.path))?[.modificationDate] as? Date, Date().timeIntervalSince(m) > 60 {
+                try? fm.removeItem(at: lock); continue
+            }
+            usleep(25_000)
+        }
+        return nil
+    }
+    static func release(_ lock: URL) { try? FileManager.default.removeItem(at: lock) }
 }
 
 /// When to resume on its own: after the load has been low for `calmFor` seconds in a row.
@@ -380,14 +428,15 @@ struct ReliefRecord: Codable, Equatable, Identifiable {
     let freeBefore: Double?
     var id: String { "\(at)-\(kind.rawValue)-\(name)" }
 
-    /// "load 6.2 → 3.1 within 3 min · free memory 8 % → 21 %": what happened afterwards, not proof of the cause.
+    /// "load 6.2 → 3.1 after 3 min · free memory 8 % → 21 %": what happened afterwards, not proof of the cause.
     func effect(_ points: [PerfHistoryPoint], now: Date = Date()) -> String {
         let t = Int(at) + 180
-        guard let p = points.filter({ $0.t >= t && $0.t <= t + 300 }).min(by: { $0.t < $1.t }), let la = p.lpc else {
-            return now.timeIntervalSince1970 - at < 480 ? L("measuring …", "wird gemessen …") : L("no figures (agent not running)", "keine Werte (Agent läuft nicht)")
+        guard let p = points.filter({ $0.t >= t && $0.t <= t + 120 }).min(by: { $0.t < $1.t }), let la = p.lpc else {
+            return now.timeIntervalSince1970 - at < 360 ? L("measuring …", "wird gemessen …") : L("no figures (agent not running)", "keine Werte (Agent läuft nicht)")
         }
-        var s = L("load \(String(format: "%.1f", loadBefore)) → \(String(format: "%.1f", la)) within 3 min",
-                  "Last \(String(format: "%.1f", loadBefore)) → \(String(format: "%.1f", la)) nach 3 min")
+        let mins = (p.t - Int(at)) / 60
+        var s = L("load \(String(format: "%.1f", loadBefore)) → \(String(format: "%.1f", la)) after \(mins) min",
+                  "Last \(String(format: "%.1f", loadBefore)) → \(String(format: "%.1f", la)) nach \(mins) min")
         if let fb = freeBefore, let fa = p.free {
             s += L(" · free memory \(Int(fb)) % → \(Int(fa)) %", " · freier Speicher \(Int(fb)) % → \(Int(fa)) %")
         }

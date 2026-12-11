@@ -313,20 +313,44 @@ perf_relief_file() { echo "$PERF_DIR/relief-paused.json"; }
 perf_relief_pids() { jq -r '[.[].procs[].pid] | map(tostring) | join(" ")' "$(perf_relief_file)" 2>/dev/null || true; }
 perf_relief_lstart() { LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null | sed 's/  */ /g; s/^ //; s/ $//'; }
 
-# perf_relief_resume [all]: SIGCONT for the entries past their deadline (all: every entry), then drops them from the file.
+# The file is shared with the app: both change it only under perf/relief-paused.json.lock (a folder; mkdir is atomic),
+# so neither drops what the other just added. A lock older than a minute belongs to a crashed writer.
+perf_relief_lock() {
+  local d i=0; d="$(perf_relief_file).lock"
+  while ! mkdir "$d" 2>/dev/null; do
+    [ -z "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ] || { rmdir "$d" 2>/dev/null; continue; }
+    i=$((i + 1)); [ "$i" -lt 60 ] || return 1
+    sleep 0.05
+  done
+}
+perf_relief_unlock() { rmdir "$(perf_relief_file).lock" 2>/dev/null || true; }
+
+# perf_relief_resume [all]: SIGCONT for the entries past their deadline (all: every entry). An entry leaves the file only
+# when each of its processes was continued, is gone or is another process now (start time changed); one whose state
+# could not be read (ps failed, kill failed) stays for the next try. Prints how many were continued.
 perf_relief_resume() {
-  local f now pid ls n=0 cut
+  local f now cut n=0 t pid ls cur bad=""
   f="$(perf_relief_file)"; [ -f "$f" ] || { echo 0; return 0; }
   now="$(perf_now)"; cut="$now"; [ "${1:-}" = all ] && cut=99999999999
-  while IFS="$(printf '\t')" read -r pid ls; do
+  perf_relief_lock || { echo 0; return 0; }
+  while IFS="$(printf '\t')" read -r t pid ls; do
     case "$pid" in ''|*[!0-9]*) continue ;; esac
-    [ -n "$ls" ] && [ "$(perf_relief_lstart "$pid")" = "$ls" ] || continue
-    if kill -CONT "$pid" 2>/dev/null; then n=$((n + 1)); perf_log "relief: CONT $pid (paused from the app, $( [ "${1:-}" = all ] && echo "resumed by hand" || echo "past its 30 min limit" ))"; fi
+    cur="$(perf_relief_lstart "$pid")"
+    if [ -z "$cur" ]; then
+      ! kill -0 "$pid" 2>/dev/null || bad="$bad$t
+"
+    elif [ "$cur" = "$ls" ]; then
+      if kill -CONT "$pid" 2>/dev/null; then n=$((n + 1)); perf_log "relief: CONT $pid (paused from the app, $( [ "${1:-}" = all ] && echo "resumed by hand" || echo "past its 30 min limit" ))"
+      else bad="$bad$t
+"; fi
+    fi
   done <<EOF2
-$(jq -r --argjson n "$cut" '.[] | select((.deadline // 0) <= $n) | .procs[] | "\(.pid)\t\(.lstart // "")"' "$f" 2>/dev/null)
+$(jq -r --argjson n "$cut" '.[] | select((.deadline // 0) <= $n) | .target as $t | .procs[] | "\($t)\t\(.pid)\t\(.lstart // "")"' "$f" 2>/dev/null)
 EOF2
-  ( umask 077; jq -c --argjson n "$cut" '[.[] | select((.deadline // 0) > $n)]' "$f" > "$f.$$" 2>/dev/null ) || { rm -f "$f.$$"; echo "$n"; return 0; }
-  if [ "$(cat "$f.$$")" = "[]" ]; then rm -f "$f" "$f.$$"; else mv -f "$f.$$" "$f"; fi
+  if ( umask 077; jq -c --argjson n "$cut" --arg bad "$bad" '($bad | split("\n")) as $b | [.[] | select((.deadline // 0) > $n or ([.target] | inside($b)))]' "$f" > "$f.$$" 2>/dev/null ); then
+    if [ "$(cat "$f.$$")" = "[]" ]; then rm -f "$f" "$f.$$"; else mv -f "$f.$$" "$f"; fi
+  else rm -f "$f.$$"; fi
+  perf_relief_unlock
   echo "$n"
 }
 

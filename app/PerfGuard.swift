@@ -178,23 +178,29 @@ final class PerfMonitor: ObservableObject {
         if let r = try? await Tool.json(["perf", "reap", "--all", "--json"], as: ReapAnswer.self, timeout: 60), r.runs != runs { runs = r.runs }
     }
 
-    /// Stop one run with its whole process tree: only from a click.
-    func stopRun(_ r: CheckRun) async {
+    /// Stop one run with its whole process tree: only from a click. True when it was stopped.
+    @discardableResult
+    func stopRun(_ r: CheckRun) async -> Bool {
+        var ok = false
         do {
             _ = try await Tool.run(["perf", "reap", "--pid", String(r.pid), "--yes"], timeout: 60)
-            message = L("Stopped \(r.key)", "\(r.key) beendet")
+            message = L("Stopped \(r.key)", "\(r.key) beendet"); ok = true
         } catch { message = LogTools.maskSecrets(error.localizedDescription) }
         await refreshRuns(force: true)
+        return ok
     }
 
     /// Stop or wake one stack: only from a click. Containers, volumes and data stay.
-    func act(_ stack: String, wake: Bool) async {
+    @discardableResult
+    func act(_ stack: String, wake: Bool) async -> Bool {
         let args = wake ? ["perf", "wake", stack] : ["perf", "stop", stack, "--yes"]
+        var ok = false
         do {
             _ = try await Tool.run(args, timeout: 120)
-            message = wake ? L("Started \(stack)", "\(stack) gestartet") : L("Stopped \(stack)", "\(stack) gestoppt")
+            message = wake ? L("Started \(stack)", "\(stack) gestartet") : L("Stopped \(stack)", "\(stack) gestoppt"); ok = true
         } catch { message = LogTools.maskSecrets(error.localizedDescription) }
         await refreshDocker(force: true)
+        return ok
     }
 
     /// The menu bar icon: the SF Symbol, and with a level a colored dot at its lower right. Without a level it stays a

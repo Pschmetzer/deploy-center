@@ -138,8 +138,9 @@ final class LocalSessionsMonitor: ObservableObject {
         }
     }
 
-    /// End one session: only from a click, after the person said yes.
-    func close(_ c: LocalClaudeSession) async {
+    /// End one session: only from a click, after the person said yes. True when this call ended it.
+    @discardableResult
+    func close(_ c: LocalClaudeSession) async -> Bool {
         let a = NSAlert()
         a.messageText = L("End the session “\(LocalSessionsText.name(c))”?", "Sitzung „\(LocalSessionsText.name(c))“ beenden?")
         let why = LocalSessionsText.reason(c), cap = why.prefix(1).uppercased() + why.dropFirst()
@@ -149,13 +150,15 @@ final class LocalSessionsMonitor: ObservableObject {
         a.addButton(withTitle: L("Keep running", "Weiterlaufen lassen"))
         a.addButton(withTitle: L("End session", "Sitzung beenden")).hasDestructiveAction = true
         NSApp.activate(ignoringOtherApps: true)
-        guard a.runModal() == .alertSecondButtonReturn else { return }
+        guard a.runModal() == .alertSecondButtonReturn else { return false }
+        var ok = false
         do {
             // The session id too: a pid that meanwhile belongs to another session is refused by the CLI.
             _ = try await Tool.run(["local-sessions", "stop", String(c.pid), "--session", c.sessionId, "--yes"], timeout: 30)
-            outcome = .ended(c.title.isEmpty ? c.folder : c.title)
+            outcome = .ended(c.title.isEmpty ? c.folder : c.title); ok = true
         } catch { outcome = .failed(LogTools.maskSecrets(error.localizedDescription)) }
         await refresh()
+        return ok
     }
 }
 

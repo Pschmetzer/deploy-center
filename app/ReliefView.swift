@@ -47,17 +47,27 @@ final class ReliefCenter: ObservableObject {
     /// Every 30 s from PerfMonitor: the trigger, the suggestions while the Mac is overloaded, and resuming.
     func tick() async {
         let perf = PerfMonitor.shared
-        guard let s = perf.status, Date().timeIntervalSince1970 - Double(s.time) < 180 else { return }
-        let l = ReliefLoad(s, thermal: perf.thermalState.rawValue)
+        // Only a fresh reading counts; without one the calm time starts over, but the 30-minute limit still applies.
+        var l: ReliefLoad?
+        if let s = perf.status, Date().timeIntervalSince1970 - Double(s.time) < 180 {
+            l = ReliefLoad(s, thermal: perf.thermalState.rawValue, configured: Self.configuredMaxLoad())
+        }
         if l != load { load = l }
-        let isCalm = calm.feed(low: l.low)
+        let isCalm = calm.feed(low: l?.low ?? false)
         if Date().timeIntervalSince(lastStep) >= 55 {
             lastStep = Date()
             let names = ledger.step(calm: isCalm)
             if !names.isEmpty { message = L("Resumed: ", "Fortgesetzt: ") + names.map(Demo.mask).joined(separator: ", ") }
         }
         if ledger.entries != paused { paused = ledger.entries }
-        if l.high { await replan() } else if !suggestions.isEmpty { suggestions = []; ticked = [] }
+        if l?.high ?? false { await replan() } else if !suggestions.isEmpty { suggestions = []; ticked = [] }
+    }
+
+    /// perf.json's maxLoadPerCore, for a status from `deploys perf status` (only the agent's status carries the limits).
+    static func configuredMaxLoad() -> Double? {
+        guard let d = try? Data(contentsOf: QuitApps.confFile),
+              let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
+        return (o["maxLoadPerCore"] as? NSNumber)?.doubleValue
     }
 
     func replan() async {
@@ -96,7 +106,9 @@ final class ReliefCenter: ObservableObject {
             // A fresh look right before the signal: still there, still without a terminal.
             let text = await Task.detached { ReliefCenter.run("/bin/ps", ["-axo", "pid=,ppid=,pcpu=,rss=,tty=,comm="]) }.value
             let now = ReliefPlanner.parsePS(text)
-            guard let root = now.first(where: { $0.pid == pid }), root.detached else {
+            // A session only while it still waits for you.
+            let waiting = s.kind != .session || (LocalSessionsMonitor.shared.snapshot?.sessions.first { $0.pid == Int(pid) }?.idle ?? false)
+            guard waiting, let root = now.first(where: { $0.pid == pid }), root.detached else {
                 message = L("\(Demo.mask(s.name)) changed meanwhile; not paused", "\(Demo.mask(s.name)) hat sich geändert; nicht pausiert"); break
             }
             ok = ledger.pause(target: s.target, kind: s.kind, name: s.name, mb: s.mb, pids: ReliefPlanner.tree(pid, now)) != nil
@@ -104,13 +116,17 @@ final class ReliefCenter: ObservableObject {
                          : L("Could not pause \(Demo.mask(s.name))", "\(Demo.mask(s.name)) ließ sich nicht pausieren")
             paused = ledger.entries
         case .stopRun:
-            if let r = PerfMonitor.shared.runs.first(where: { String($0.pid) == s.target }) { await PerfMonitor.shared.stopRun(r); ok = true }
+            if let r = PerfMonitor.shared.runs.first(where: { String($0.pid) == s.target }) { ok = await PerfMonitor.shared.stopRun(r) }
         case .stopDocker:
-            await PerfMonitor.shared.act(s.target, wake: false); ok = true
+            // Only a stack that is still idle (it may have got work since the list was made).
+            if let d = PerfMonitor.shared.docker.first(where: { $0.stack == s.target }), d.running > 0, !d.active, !d.always {
+                ok = await PerfMonitor.shared.act(s.target, wake: false)
+            } else {
+                message = L("\(Demo.mask(s.name)) is in use now; not stopped", "\(Demo.mask(s.name)) wird jetzt benutzt; nicht gestoppt")
+            }
         case .endSession:
             if let c = LocalSessionsMonitor.shared.snapshot?.sessions.first(where: { String($0.pid) == s.target }) {
-                await LocalSessionsMonitor.shared.close(c)
-                if case .ended? = LocalSessionsMonitor.shared.outcome { ok = true }
+                ok = await LocalSessionsMonitor.shared.close(c)
             }
         case .hint:
             return
@@ -160,6 +176,11 @@ final class ReliefCenter: ObservableObject {
         guard a.runModal() == .alertSecondButtonReturn else { return }
         busy = true
         defer { busy = false }
+        // Fresh figures after the answer: what changed while the question was open drops out.
+        await PerfMonitor.shared.refreshDocker(force: true)
+        await PerfMonitor.shared.refreshRuns(force: true)
+        await LocalSessionsMonitor.shared.refresh()
+        await AppQuitter.shared.refreshApps()
         await replan()
         for s in suggestions where chosen.contains(where: { $0.id == s.id && $0.action == s.action }) { await perform(s, s.action) }
         ticked = []

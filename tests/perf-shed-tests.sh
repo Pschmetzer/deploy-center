@@ -132,6 +132,9 @@ expect "off: nothing about apps" "$(json=0 perf_clean_main | grep -c 'apps\|quit
 # Only a `sleep` this script starts itself is stopped and continued.
 rf="$DEPLOYS_CONFIG/perf/relief-paused.json"
 sleep 120 & sp=$!
+# Whatever happens below, the child ends: a stopped process ignores TERM until it is continued.
+relief_cleanup() { kill -CONT "$sp" 2>/dev/null; kill -KILL "$sp" 2>/dev/null; wait "$sp" 2>/dev/null; }
+trap 'relief_cleanup; rm -rf "$tmp"' EXIT
 kill -STOP "$sp"
 ls_now="$(perf_relief_lstart "$sp")"
 printf '[{"target":"%s","kind":"background","name":"example dev","at":%s,"deadline":%s,"procs":[{"pid":%s,"start":1,"lstart":"%s"}]}]' "$sp" "$now" $((now + 1800)) "$sp" "$ls_now" > "$rf"
@@ -154,6 +157,20 @@ expect "perf resume without --yes changes nothing" "$(bash lib/perf.sh resume >/
 expect "perf resume --yes resumes all now" "$(bash lib/perf.sh resume --yes)" "perf resume: 1 processes resumed."
 case "$(ps -o stat= -p "$sp")" in *T*) fail "resumed by hand" "still stopped" ;; *) ok "resumed by hand" ;; esac
 expect "nothing paused" "$(bash lib/perf.sh resume)" "perf resume: nothing is paused."
-kill "$sp" 2>/dev/null; wait "$sp" 2>/dev/null
+# The lock shared with the app: while it is held, nothing is resumed or rewritten.
+kill -STOP "$sp"
+printf '[{"target":"%s","kind":"background","name":"example dev","at":1,"deadline":2,"procs":[{"pid":%s,"start":1,"lstart":"%s"}]}]' "$sp" "$sp" "$ls_now" > "$rf"
+mkdir "$rf.lock"
+expect "locked: nothing resumed" "$(perf_relief_resume)" "0"
+expect "locked: the entry stays" "$(jq -r length "$rf")" "1"
+rmdir "$rf.lock"
+# An entry added by the app keeps its place when the agent resumes another one.
+printf '[{"target":"%s","kind":"background","name":"example dev","at":1,"deadline":2,"procs":[{"pid":%s,"start":1,"lstart":"%s"}]},{"target":"later","kind":"background","name":"later","at":%s,"deadline":%s,"procs":[{"pid":%s,"start":1,"lstart":"%s"}]}]' "$sp" "$sp" "$ls_now" "$now" $((now + 1800)) "$sp" "$ls_now" > "$rf"
+expect "due one resumed" "$(perf_relief_resume)" "1"
+expect "the later one stays" "$(jq -r '.[].target' "$rf")" "later"
+expect "and the lock is released" "$([ -d "$rf.lock" ] && echo held || echo free)" "free"
+rm -f "$rf"
+relief_cleanup
+trap 'rm -rf "$tmp"' EXIT
 
 [ "$fails" = 0 ] && echo "perf-shed: all passed" || { echo "perf-shed: $fails failed"; exit 1; }
