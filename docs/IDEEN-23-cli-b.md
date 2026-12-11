@@ -14,7 +14,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde.
 ## Sicherungen
 
 4. `doctor --text` nennt das Alter der neuesten Journal-Sicherung: `ok` bis 14 Tage, sonst `FIX … -> deploys journal backup`; ohne Journal keine Zeile. Beleg: `journal backup` gibt es, aber nichts erinnert daran. Status: PR.
-5. `tips` kennt `journal backup` und `journal restore`: ein Tipp, wenn es ein Journal, aber keine Sicherung gibt. Beleg: `tips` nennt nur Befehle, die Einstellungsdateien hinterlassen. Status: offen.
+5. `tips` kennt `journal backup` und `journal restore`: ein Tipp, wenn es ein Journal, aber keine Sicherung gibt. Beleg: `tips` nennt nur Befehle, die Einstellungsdateien hinterlassen. Status: PR.
 6. `lint` prüft die Felder von `limits.json` (`n/h`, `n/d`), `oncall.json` (Datum, Name, Tausch), `snoozed.json` (Zeitpunkt), `deploy-at.json` und `owners.json`, nicht nur die JSON-Syntax. Beleg: `lint` prüft diese Dateien heute nur auf gültiges JSON. Status: offen.
 
 ## Zeiten
