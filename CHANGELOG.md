@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys compare <A> <B>` puts two projects side by side (platform, branch, live commit, state, age) and marks what differs; read only, `--json` for scripts
 - CLI: `deploys settings export` and `import` move rules, deploy window, budget, groups and the other settings to another Mac in one file, without keys or webhook URLs; import shows what changes first and writes only with `--yes`
 - CLI: `deploys slowbuilds` warns when a project's newest builds are more than 40% slower than its usual build time (a new dependency, a lost cache), from the journal; exit 1 for scripts
 - Mac app: ticking, clearing and selecting rows writes the list once, and the remembered ticks are saved after a short pause instead of on every row, so large lists stay responsive
