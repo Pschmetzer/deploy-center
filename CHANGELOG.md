@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the totals line turns orange when all sessions together hold over 8 GB.
 - Claude Code sessions window: filter by origin (CLI, VS Code, Desktop …) when sessions run from more than one.
 - Claude Code sessions window: a "new" badge for the first five minutes of a session.
 - Claude Code sessions window: the runtime line adds the pace, steps per hour.
