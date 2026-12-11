@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: a sort choice "Longest idle first" next to "By folder" (the stuck sessions stay on top); remembered
+
 - Claude Code sessions window: a search field (⌘F) over folder, state and running command; every word must appear
 
 - Claude Code sessions window: the title counts the sessions by state ("3 working · 1 waiting · 1 stuck")

@@ -104,6 +104,14 @@ enum SessionControlText {
 
     /// The list as the window shows it: all live sessions, or only the stuck ones.
     static func shown(_ live: [ControlSession], onlyStuck: Bool) -> [ControlSession] { onlyStuck ? live.filter(\.stuck) : live }
+    /// "Longest idle first" (IDEEN-19 3): the stuck ones stay on top, then by `idleS` (none last), then by folder.
+    static func byIdle(_ live: [ControlSession]) -> [ControlSession] {
+        live.sorted {
+            let a = ($0.stuck ? 0 : 1, -($0.idleS ?? -1)), b = ($1.stuck ? 0 : 1, -($1.idleS ?? -1))
+            return a != b ? a < b : ($0.folder.lowercased(), $0.session) < ($1.folder.lowercased(), $1.session)
+        }
+    }
+
     /// The search over the sessions (IDEEN-19 2): every word must appear in the folder as shown, the state,
     /// the last tool or the running command (masked); case is ignored. An empty search keeps all.
     static func matches(_ s: ControlSession, _ query: String) -> Bool {
@@ -270,6 +278,8 @@ struct SessionControlView: View {
     @State private var text = ""
     /// Only the sessions that hang (IDEEN-18 5); remembered.
     @AppStorage("sessionControlOnlyStuck") private var onlyStuck = false
+    /// "folder" (the usual order) or "idle": longest idle first (IDEEN-19 3); remembered.
+    @AppStorage("sessionControlSort") private var sortOrder = "folder"
     /// The search over folder, state and command (IDEEN-19 2); ⌘F puts the cursor in it.
     @State private var search = ""
     @FocusState private var searchFocused: Bool
@@ -289,6 +299,14 @@ struct SessionControlView: View {
                     .buttonStyle(.borderless).keyboardShortcut("r")
                     .help(L("Read the sessions now (⌘R); otherwise every 20 seconds", "Sitzungen jetzt lesen (⌘R); sonst alle 20 Sekunden"))
                     .accessibilityLabel(L("Reload", "Neu laden"))
+                if store.live.count > 1 {
+                    Picker(L("Sort", "Sortieren"), selection: $sortOrder) {
+                        Text(L("By folder", "Nach Ordner")).tag("folder")
+                        Text(L("Longest idle first", "Am längsten still zuerst")).tag("idle")
+                    }
+                    .labelsHidden().fixedSize().controlSize(.small)
+                    .help(L("The order of the sessions; the stuck ones stay on top", "Reihenfolge der Sitzungen; hängende bleiben oben"))
+                }
                 if !store.live.isEmpty {
                     Toggle(SessionControlText.onlyStuckTitle(store.stuckCount), isOn: $onlyStuck)
                         .toggleStyle(.button).controlSize(.small)
@@ -319,7 +337,7 @@ struct SessionControlView: View {
             } else {
                 ScrollView {
                     VStack(spacing: 8) {
-                        let shown = SessionControlText.shown(store.live, onlyStuck: onlyStuck).filter { SessionControlText.matches($0, search) }
+                        let shown = SessionControlText.shown(sortOrder == "idle" ? SessionControlText.byIdle(store.live) : store.live, onlyStuck: onlyStuck).filter { SessionControlText.matches($0, search) }
                         ForEach(shown) { row($0) }
                         if shown.isEmpty && !search.isEmpty {
                             Text(L("No session matches the search.", "Keine Sitzung passt zur Suche.")).foregroundStyle(.secondary)

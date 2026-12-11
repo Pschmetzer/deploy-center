@@ -23,3 +23,11 @@ import AppKit
     expect("19-2 every word must appear", SessionControlText.matches(s, "shop cargo"), false)
     expect("19-2 two words", SessionControlText.matches(s, "test shop"), true)
 }
+
+@MainActor func suite_round19_sort() {
+    // 3: longest idle first, the stuck ones on top, no time last.
+    let a = controlSession("a", idleS: 60), b = controlSession("b", idleS: 900), c = controlSession("c", idleS: nil),
+        d = controlSession("d", idleS: 30, stuck: true)
+    expect("19-3 order", SessionControlText.byIdle([a, b, c, d]).map(\.session), ["d", "b", "a", "c"])
+    expect("19-3 same time: by session", SessionControlText.byIdle([controlSession("y"), controlSession("x")]).map(\.session), ["x", "y"])
+}
