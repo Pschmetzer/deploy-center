@@ -444,7 +444,7 @@ struct ContentView: View {
         }
         .menuStyle(.borderlessButton).fixedSize()
         .help(HeaderFold.moreHelp(onlyChanged: onlyChanged))
-        .accessibilityLabel(L("More", "Mehr"))
+        .accessibilityLabel(L("Filter and sort", "Filter und Sortierung"))
         .accessibilityValue(onlyChanged ? L("changed only is on", "nur mit Änderungen ist an") : "")
     }
 
@@ -738,6 +738,7 @@ struct ContentView: View {
                     select(.provider(p.cli)); forceSetup = p
                 } else { store.openSettings(.platforms) }
             case "shortcuts": showShortcuts = true
+            case "journal": showJournal = true
             case "firstStart": showFirstStart = true
             case "sample": openWindow(id: "sample")
             default: break
@@ -1572,6 +1573,9 @@ struct ContentView: View {
                     }
                     .buttonStyle(.link)
                 }
+                if let hint = SearchFilter.demoRepoHint(SearchQuery(appliedSearch)) {
+                    Text(hint).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 24)
+                }
                 if hiddenHits > 0 {
                     Text(L("\(hiddenHits) hidden \(hiddenHits == 1 ? "project matches" : "projects match") (\(SettingsTab.projects.path))",
                            "\(hiddenHits) \(hiddenHits == 1 ? "ausgeblendetes Projekt passt" : "ausgeblendete Projekte passen") (\(SettingsTab.projects.path))"))
@@ -1946,7 +1950,7 @@ struct ContentView: View {
             onCancel: { store.cancel(item) },
             onRetry: item.deployable && !store.observer ? { deployOne(item) } : nil,
             usualMinutes: store.usualMinutes(item), queueText: store.queueText(item), waitWhy: store.waitReason(item), blocker: item.state == .queued ? store.blocker(item) : nil,
-            onShowBlocker: { if let b = store.blocker(item) { store.show(b) } }, earlierError: Row.earlierError(item), loadHover: item.repo != nil && item.hasNewCommits ? { await WaitingHover.load(item) } : nil,
+            onShowBlocker: { if let b = store.blocker(item) { store.show(b) } }, earlierError: Row.earlierError(item), loadHover: item.repo != nil && item.hasNewCommits ? { await WaitingHover.load(item, budgetRemaining: store.githubBudget?.remaining) } : nil,
             onLinkRepo: !item.deployable && item.repo == nil && !store.observer ? { linkRepoText = ""; linkRepoError = nil; linkRepoItem = item } : nil, search: SearchQuery(appliedSearch).text,
             autofix: fix, autofixFire: fix == nil ? nil : store.autofixFire(item), allowedUntil: store.allowance(item)?.expiresAt,
             autofixBusy: store.autofixBusy(item),
@@ -1990,7 +1994,7 @@ struct ContentView: View {
         if canDeploy {
             // Asks first, like the palette: with no wait set, a slip of the mouse would start a paid build.
             // Settings → Deploy can turn that off for single deploys (both ways at once).
-            Button(confirmSingle ? L("Deploy to production …", "Live deployen …") : L("Deploy to production", "Live deployen")) {
+            Button(confirmSingle ? Wording.goLiveEllipsis : Wording.goLive) {
                 if item.hasNewCommits || item.headSha == nil { if confirmSingle { askDeployItem = item } else { deployOne(item) } }
                 else { unchangedItem = item }
             }
@@ -2007,7 +2011,7 @@ struct ContentView: View {
             Button(L("Check the site now", "Seite jetzt prüfen")) { Task { await store.checkSiteNow(item) } }
         }
         Divider()
-        Menu(L("More", "Mehr")) {
+        Menu(L("More for this project", "Mehr zu diesem Projekt")) {
             // One line for a chat or a ticket: name, platform, what waits (names masked in demo mode).
             Button(L("Copy summary", "Zusammenfassung kopieren")) { Pasteboard.copy(DeployConfirm.line(item, platform: true)) }
             if let repo = item.repo, !Demo.on {
@@ -2107,7 +2111,7 @@ struct ContentView: View {
         return HStack {
             Text(nothingConnected ? Connection.footerHint
                  : count == 0 ? L("Tick the projects that should go live", "Projekte anhaken, die live gehen sollen")
-                            : L("\(count) selected", "\(count) ausgewählt"))
+                            : L("\(count) ticked", "\(count) angehakt"))
                 .foregroundStyle(.secondary)
                 .help(L("Shift-click ticks everything between the last tick and this one", "Mit ⇧-Klick wird alles zwischen dem letzten Haken und diesem angehakt"))
             // Ticks out of sight go along with a deploy: say so, with a way back to them.

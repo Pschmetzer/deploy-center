@@ -7,23 +7,48 @@ enum Tips {
     static let key = "tipOfTheDay"
     static var on: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
 
-    static var all: [String] { [
-        L("⌘K opens the command palette.", "⌘K öffnet die Befehlspalette."),
-        L("Right-click a row: pin it, add a note, or set pages to check after a deploy.", "Rechtsklick auf eine Zeile: anheften, Notiz, oder Seiten für die Prüfung nach dem Deploy."),
-        L("Mark a project critical: going live then asks for its name.", "Ein Projekt als kritisch markieren: der Live-Gang fragt dann nach dem Namen."),
-        L("The simulator shows what auto-deploy would cost.", "Der Simulator zeigt, was Auto-Deploy kosten würde."),
-        L("⌘Y opens the deploy history; Figures shows when deploys fail.", "⌘Y öffnet den Deploy-Verlauf; Zahlen zeigt, wann Deploys fehlschlagen."),
-        L("A preview deploy builds without touching production.", "Ein Vorschau-Deploy baut, ohne Live anzufassen."),
-        L("Settings → Deploy: wait a few seconds before a build starts, to cancel in time.", "Einstellungen → Deploy: ein paar Sekunden warten, bevor ein Build startet, um rechtzeitig abzubrechen."),
-        L("Demo mode hides project names for screenshots.", "Der Demo-Modus verbirgt Projektnamen für Screenshots."),
-        L("⇧⌘U reads the summary aloud.", "⇧⌘U liest die Zusammenfassung vor."),
-        L("A project can roll back by itself when its site fails the check (its details).", "Ein Projekt kann selbst zurückrollen, wenn seine Seite den Check nicht besteht (seine Details)."),
+    /// What a tip's click does: the thing the tip is about (never a deploy).
+    enum Action: Equatable {
+        case palette, shortcuts, journal, search(String), sample
+    }
+    struct Entry { let text: String; var action: Action? = nil }
+
+    static var entries: [Entry] { [
+        Entry(text: L("⌘K opens the command palette.", "⌘K öffnet die Befehlspalette."), action: .palette),
+        Entry(text: L("Right-click a row: pin it, add a note, or set pages to check after a deploy.", "Rechtsklick auf eine Zeile: anheften, Notiz, oder Seiten für die Prüfung nach dem Deploy.")),
+        Entry(text: L("Mark a project critical: going live then asks for its name.", "Ein Projekt als kritisch markieren: der Live-Gang fragt dann nach dem Namen.")),
+        Entry(text: L("The simulator shows what auto-deploy would cost.", "Der Simulator zeigt, was Auto-Deploy kosten würde."), action: .sample),
+        Entry(text: L("⌘Y opens the deploy history; Figures shows when deploys fail.", "⌘Y öffnet den Deploy-Verlauf; Zahlen zeigt, wann Deploys fehlschlagen."), action: .journal),
+        Entry(text: L("A preview deploy builds without touching production.", "Ein Vorschau-Deploy baut, ohne Live anzufassen.")),
+        Entry(text: L("Settings → Deploy: wait a few seconds before a build starts, to cancel in time.", "Einstellungen → Deploy: ein paar Sekunden warten, bevor ein Build startet, um rechtzeitig abzubrechen.")),
+        Entry(text: L("Demo mode hides project names for screenshots.", "Der Demo-Modus verbirgt Projektnamen für Screenshots.")),
+        Entry(text: L("⇧⌘U reads the summary aloud.", "⇧⌘U liest die Zusammenfassung vor.")),
+        Entry(text: L("A project can roll back by itself when its site fails the check (its details).", "Ein Projekt kann selbst zurückrollen, wenn seine Seite den Check nicht besteht (seine Details).")),
+        Entry(text: L("Search understands words like is:failed, is:waiting and host:render – click to try is:failed.", "Die Suche versteht Wörter wie is:failed, is:waiting und host:render – klicke, um is:failed zu probieren."), action: .search("is:failed")),
+        Entry(text: L("Shift-click a tick: everything between it and the last tick is ticked.", "⇧-Klick auf einen Haken: alles zwischen ihm und dem letzten Haken wird angehakt.")),
+        Entry(text: L("⌥↓ jumps to the next failed row, ⇧⌥↓ to the next one that waits.", "⌥↓ springt zur nächsten fehlgeschlagenen Zeile, ⇧⌥↓ zur nächsten wartenden.")),
+        Entry(text: L("⌘/ lists every keyboard shortcut.", "⌘/ listet alle Tastenkürzel."), action: .shortcuts),
+        Entry(text: L("Save a search you use often: the bookmark next to the search field keeps it.", "Eine oft genutzte Suche speichern: das Lesezeichen neben dem Suchfeld behält sie.")),
     ] }
 
+    static var all: [String] { entries.map(\.text) }
+
     /// The same tip all day, the next one tomorrow.
-    static func tip(on day: Date = Date(), calendar: Calendar = .current) -> String {
+    static func tip(on day: Date = Date(), calendar: Calendar = .current) -> String { entry(on: day, calendar: calendar).text }
+
+    static func entry(on day: Date = Date(), calendar: Calendar = .current) -> Entry {
         let n = calendar.ordinality(of: .day, in: .era, for: day) ?? 0
-        let list = all
+        let list = entries
         return list[((n % list.count) + list.count) % list.count]
+    }
+
+    @MainActor static func run(_ a: Action) {
+        switch a {
+        case .palette: PaletteCenter.shared.requests += 1
+        case .shortcuts: PaletteCenter.shared.ask("shortcuts")
+        case .journal: PaletteCenter.shared.ask("journal")
+        case .sample: PaletteCenter.shared.ask("sample")
+        case .search(let q): PaletteCenter.shared.searchRequest = (PaletteCenter.shared.searchRequest.n + 1, q)
+        }
     }
 }

@@ -233,6 +233,9 @@ struct SettingsView: View {
             Toggle(L("Load logos from the project sites", "Logos von den Projektseiten laden"), isOn: $loadLogos)
                 .help(L("Off: no request goes to your sites; a letter stands in for the logo.",
                         "Aus: keine Anfrage geht an deine Seiten; ein Buchstabe ersetzt das Logo."))
+            Text(L("Privacy: a logo is fetched from the project's own site with an ordinary web request (no cookies, nothing about you or your account), and kept for a week on this Mac.",
+                   "Datenschutz: Ein Logo wird von der Seite des Projekts mit einer gewöhnlichen Web-Anfrage geholt (ohne Cookies, nichts über dich oder dein Konto) und eine Woche auf diesem Mac behalten."))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Picker(L("Language", "Sprache") + (isGerman ? " · Language" : " · Sprache"), selection: $language) {
                 ForEach(AppLanguage.allCases) { Text($0.title).tag($0) }
             }
@@ -859,7 +862,15 @@ struct MenuBarContent: View {
         if localSessionsIndicator { SessionControlMenuSection() }
         StrandedMenuSection()
         PRsMenuSection()
-        if tipOn { Text(L("Tip: ", "Tipp: ") + Tips.tip()).foregroundStyle(.secondary) }
+        if tipOn {
+            let tip = Tips.entry()
+            if let action = tip.action {
+                // A tip about something the app can do shows it: the window opens and does it.
+                Button(L("Tip: ", "Tipp: ") + tip.text) { openMain(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { Tips.run(action) } }
+            } else {
+                Text(L("Tip: ", "Tipp: ") + tip.text).foregroundStyle(.secondary)
+            }
+        }
         // Stopping needs no confirmation in the window either; it is the same cancel as the row's.
         let active = store.allItems.filter { $0.state.isActive }.sorted { $0.name < $1.name }
         if !active.isEmpty {

@@ -508,7 +508,7 @@ struct Row: View {
                 if item.previewId != nil {
                     Label(L("Preview ready", "Vorschau fertig"), systemImage: "eye.circle.fill").foregroundStyle(Color.infoText).font(.caption.weight(.semibold))
                 } else {
-                    Label("Live", systemImage: "checkmark.circle.fill").foregroundStyle(Color.good).font(.caption.weight(.semibold))
+                    Label(L("Live", "Live"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good).font(.caption.weight(.semibold))
                 }
                 if let url, let u = URL(string: url) {
                     Button { SafeLink.open(u) } label: { Image(systemName: "arrow.up.right.square") }

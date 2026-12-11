@@ -87,7 +87,7 @@ enum NameCheck {
             field.placeholderString = name
             field.setAccessibilityLabel(L("Project name", "Projektname"))
             a.accessoryView = field
-            a.addButton(withTitle: L("Deploy", "Deployen"))
+            a.addButton(withTitle: Wording.goLive)
             a.addButton(withTitle: L("Cancel", "Abbrechen"))
             a.window.initialFirstResponder = field
             // "Deploy" stays grey until the typed text is the name: no round trip through "That was not the name".
@@ -138,7 +138,7 @@ enum MigrationCheck {
             let box = NSButton(checkboxWithTitle: L("I checked the migrations", "Ich habe die Migrationen geprüft"), target: nil, action: nil)
             box.setAccessibilityLabel(L("I checked the migrations", "Ich habe die Migrationen geprüft"))
             a.accessoryView = box
-            a.addButton(withTitle: L("Deploy", "Deployen"))
+            a.addButton(withTitle: Wording.goLive)
             a.addButton(withTitle: L("Cancel", "Abbrechen"))
             if compare != nil { a.addButton(withTitle: L("View changes", "Änderungen ansehen")) }
             // "Deploy" stays grey until the box is ticked.

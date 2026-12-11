@@ -59,7 +59,7 @@ enum ShortcutCatalog {
                 .init(keys: "⌥⌘D", title: L("Open the dashboard of the highlighted row", "Dashboard der hervorgehobenen Zeile öffnen")),
                 .init(keys: "⌥⌘↩", title: L("Deploy the highlighted row (asks first)", "Hervorgehobene Zeile deployen (fragt vorher)")),
                 .init(keys: "⌥⌘.", title: L("Cancel the deploy of the highlighted row", "Deploy der hervorgehobenen Zeile abbrechen")),
-                .init(keys: "⌥⌘R", title: L("Build the highlighted failed row again (asks first)", "Hervorgehobene fehlgeschlagene Zeile nochmal bauen (fragt vorher)")),
+                .init(keys: "⌥⌘R", title: L("Build the highlighted row again if it failed (asks first)", "Hervorgehobene Zeile nochmal bauen, wenn sie fehlschlug (fragt vorher)")),
                 .init(keys: "⌥⌘H", title: L("Hide the highlighted row", "Hervorgehobene Zeile ausblenden")),
                 .init(keys: "⌘/", title: L("This list", "Diese Liste")),
             ]),

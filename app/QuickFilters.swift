@@ -247,7 +247,7 @@ struct QuickFilterBar: View {
         .buttonStyle(.plain)
         .help(help)
         .accessibilityLabel(title + (count.map { $0 > 0 ? ", \($0)" : "" } ?? ""))
-        .accessibilityAddTraits(on ? [.isSelected] : [])
+        // One of the two, not both: "selected" and "on" said the same thing twice.
         .accessibilityValue(on ? L("on", "an") : L("off", "aus"))
     }
 }
