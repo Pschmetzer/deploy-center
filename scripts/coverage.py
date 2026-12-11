@@ -41,16 +41,74 @@ def key_for(path, names):
     return None
 
 
+def open_quote(raw, state):
+    """The contexts still open at the end of a line, given those open at its start (a tuple: ' " $' for quotes,
+    $( and ( for code). A jq program or a message over several lines is one command, traced once, so its inner lines
+    are not code of their own; the lines of a $( ... ) over several lines are."""
+    st, i, n = list(state), 0, len(raw)
+    while i < n:
+        c, top = raw[i], (st[-1] if st else "")
+        if top == "'":
+            if c == "'":
+                st.pop()
+        elif top == "$'":
+            if c == "\\":
+                i += 1
+            elif c == "'":
+                st.pop()
+        elif top == '"':
+            if c == "\\":
+                i += 1
+            elif c == '"':
+                st.pop()
+            elif raw.startswith("$(", i):
+                st.append("$(")
+                i += 1
+        else:
+            if c == "\\":
+                i += 1
+            elif raw.startswith("$'", i):
+                st.append("$'")
+                i += 1
+            elif c == "'":
+                st.append("'")
+            elif c == '"':
+                st.append('"')
+            elif raw.startswith("$(", i):
+                st.append("$(")
+                i += 1
+            elif c == "(":
+                st.append("(")
+            elif c == ")" and top in ("$(", "("):
+                st.pop()
+            elif c == "#" and (i == 0 or raw[i - 1] in " \t;"):
+                break
+        i += 1
+    return tuple(st)
+
+
+def in_quote(state):
+    return bool(state) and state[-1] in ("'", '"', "$'")
+
+
 def code_lines(text):
     """The lines that hold a command, and the function each line belongs to."""
-    code, owner, funcs = set(), {}, {}
-    current, heredoc = None, None
+    code, owner, funcs, alias = set(), {}, {}, {}
+    current, heredoc, quote, start = None, None, (), 0
     for i, raw in enumerate(text.split("\n"), 1):
         line = raw.strip()
         if heredoc:
             if line == heredoc:
                 heredoc = None
             continue
+        inside, quote = quote, open_quote(raw, quote)
+        if in_quote(inside):
+            # a quote over several lines (a jq program, a message): one command, which bash traces at its first or at
+            # its last line; every line of it stands for the first
+            alias[i] = start
+            continue
+        if in_quote(quote):
+            start = i
         m = re.search(r"<<-?\s*['\"]?([A-Za-z_][A-Za-z0-9_]*)['\"]?", raw)
         if m and "<<<" not in raw:
             heredoc = m.group(1)
@@ -72,7 +130,7 @@ def code_lines(text):
         code.add(i)
         if current:
             owner[i] = current
-    return code, owner, funcs
+    return code, owner, funcs, alias
 
 
 def main(argv):
@@ -96,8 +154,8 @@ def main(argv):
     rows, total_code, total_hit = [], 0, 0
     for n in names:
         with open(os.path.join(ROOT, n), errors="replace") as fh:
-            code, owner, funcs = code_lines(fh.read())
-        run = code & hit[n]
+            code, owner, funcs, alias = code_lines(fh.read())
+        run = code & {alias.get(i, i) for i in hit[n]}
         entered = {owner[i] for i in run if i in owner}
         missed = sorted((ln, f) for f, ln in funcs.items() if f not in entered)
         total_code += len(code)
