@@ -3128,11 +3128,11 @@ case "${1:-} ${2:-}" in
       [ -z "$pv" ] || need_cap "$plat" preview "deploy a preview ($p)"
       # --dry-run: what would start, nothing is started (an observer is not stopped by it either).
       if [ -n "$dry" ]; then
-        dj="$(jq -nc --arg p "$plat" --arg n "${p#*:}" --arg s "$sha" --argjson pv "$([ -n "$pv" ] && echo true || echo false)" \
-          '{platform:$p, name:$n, wouldDeploy:true, preview:$pv, sha:(if $s == "" then null else $s end)}')"
+        dj="$(jq -nc --arg p "$plat" --arg n "${p#*:}" --arg s "$sha" --argjson pv "$([ -n "$pv" ] && echo true || echo false)" --argjson cl "$({ [ -z "$pv" ] && declare -F checklist_points >/dev/null && checklist_points "${p#*:}"; } || echo '[]')" \
+          '{platform:$p, name:$n, wouldDeploy:true, preview:$pv, sha:(if $s == "" then null else $s end), checklist:$cl}')"
         if [ "$json" = 1 ]; then
           if [ "$count" -gt 1 ]; then GROUP_STARTS="$(echo "$dj" | jq -c --argjson a "$GROUP_STARTS" '$a + [.]')"; else echo "$dj"; fi
-        else echo "Would deploy $label: ${p#*:}${pv:+ (preview)}${sha:+ at ${sha:0:7}}. Nothing was started."; fi
+        else echo "Would deploy $label: ${p#*:}${pv:+ (preview)}${sha:+ at ${sha:0:7}}. Nothing was started."; [ -n "$pv" ] || ! declare -F checklist_lines >/dev/null || checklist_lines "${p#*:}"; fi
         continue
       fi
       hook_run pre-deploy "$plat" "${p#*:}" "$sha" || { echo "A pre-deploy hook refused ${p#*:}: nothing was started." >&2; group_stop "$p" "$count"; }

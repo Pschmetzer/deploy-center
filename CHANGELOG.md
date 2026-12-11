@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys preview <project>` and `deploys deploy <project> --dry-run` list the points of your `deploys checklist` for that project (a reminder; nothing waits for them); `--json` has them as `checklist`
 - Main window: ⇧⌘A unticks all projects ("Clear the selection" in the menu); listed in ⌘/
 
 - `deploys limit '*' 20/d` caps the production starts of all projects together; a start is refused when its own limit or this one is used up (with `--force "why"` as before)
