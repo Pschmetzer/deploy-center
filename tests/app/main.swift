@@ -44,6 +44,7 @@ MainActor.assumeIsolated {
     suite_round28_terminal()
     suite_round28_bar()
     suite_round28_tokens()
+    suite_round28_ran()
     suite_round27_wait()
     suite_round27_name()
     suite_round27_endedresume()

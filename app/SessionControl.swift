@@ -199,6 +199,11 @@ enum SessionControlText {
         return Array(all.filter { !$0.live && ($0.lastAt.map { t - $0 <= 600 && t - $0 >= -60 } ?? false) }
             .sorted { ($0.lastAt ?? 0) > ($1.lastAt ?? 0) }.prefix(5))
     }
+    /// " · ran 2 h" after an ended line (IDEEN-28 7): from its start to its last event; nil without both.
+    static func ranFor(_ s: ControlSession) -> String? {
+        guard let start = s.startedAt, start > 0, let end = s.lastAt, end > start else { return nil }
+        return L(" · ran \(span(Int(end - start)))", " · lief \(span(Int(end - start)))")
+    }
     /// The "Just ended" lines without those hidden by the person (IDEEN-27 7); one that ends later shows again.
     static func unhiddenEnded(_ ended: [ControlSession], hidden: Set<String>) -> [ControlSession] {
         ended.filter { !hidden.contains($0.session) }
@@ -1318,7 +1323,7 @@ struct SessionControlView: View {
                                 .help(L("Hide these until another session ends", "Diese ausblenden, bis eine weitere Sitzung endet"))
                         }
                         ForEach(ended) { e in
-                            Text(SessionControlText.endedLine(e, now: Date())).font(.caption)
+                            Text(SessionControlText.endedLine(e, now: Date()) + (SessionControlText.ranFor(e) ?? "")).font(.caption)
                                 // Right-click: the command that resumes it (IDEEN-27 3); only copied.
                                 .contextMenu {
                                     if let c = SessionControlText.resumeCommand(e) {

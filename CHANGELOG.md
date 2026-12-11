@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: a line under "Just ended" says how long that session ran.
 - Claude Code sessions window: the search understands is:stuck, is:waiting and is:working.
 - Claude Code sessions window: a thin bar under a running command shows how close it is to the stuck limit.
 - Claude Code sessions window: right-click the folder button to open the folder in Terminal.
