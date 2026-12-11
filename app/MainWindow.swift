@@ -1518,8 +1518,14 @@ struct ContentView: View {
             .onKeyPress(.space) { keyTick() }
             .onKeyPress(.return) { keyOpen() }
             .onKeyPress(keys: [.downArrow, .upArrow]) { press in
-                guard press.modifiers.contains(.option), press.modifiers.isDisjoint(with: [.command, .shift, .control]) else { return .ignored }
-                return keyJumpFailed(forward: press.key == .downArrow, proxy)
+                guard press.modifiers.contains(.option), press.modifiers.isDisjoint(with: [.command, .control]) else { return .ignored }
+                return keyJump(forward: press.key == .downArrow, waiting: press.modifiers.contains(.shift), proxy)
+            }
+            // ⌘L: the build log of the highlighted row. A hidden button, so the shortcut works without a menu item.
+            .background {
+                Button(L("Build log of the highlighted row", "Build-Log der hervorgehobenen Zeile")) { keyLog() }
+                    .keyboardShortcut("l", modifiers: .command)
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             }
             }
             }
@@ -1532,16 +1538,23 @@ struct ContentView: View {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canTick(i) else { return .ignored }
         tick(i); return .handled
     }
-    /// ⌥↓ / ⌥↑: the highlight jumps to the next / previous failed row shown (collapsed groups skipped).
-    private func keyJumpFailed(forward: Bool, _ proxy: ScrollViewProxy) -> KeyPress.Result {
+    /// ⌥↓ / ⌥↑: the highlight jumps to the next / previous failed row shown (collapsed groups skipped);
+    /// with ⇧ to the next / previous row that waits to go live.
+    private func keyJump(forward: Bool, waiting: Bool, _ proxy: ScrollViewProxy) -> KeyPress.Result {
         let shown = RepoGroup.groups(visible).flatMap { g in
             g.showsHeader && g.repo.map { collapsedRepos.contains($0) } == true ? [] : g.items
         }
-        guard let key = FailedJump.target(from: cursor, in: shown, forward: forward),
+        let target = waiting ? ListKeys.waitingTarget(from: cursor, in: shown, forward: forward)
+                             : FailedJump.target(from: cursor, in: shown, forward: forward)
+        guard let key = target,
               let i = shown.first(where: { Store.key($0) == key }) else { return .ignored }
         cursor = key
         proxy.scrollTo(i.id)
         return .handled
+    }
+    private func keyLog() {
+        guard let i = ListKeys.item(cursor, in: visible), ListKeys.canShowLog(logs: store.provider(i.platform)?.caps.logs) else { return }
+        logItem = i
     }
     private func keyOpen() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }
