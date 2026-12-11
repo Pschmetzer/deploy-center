@@ -48,3 +48,12 @@ import AppKit
     expect("27-5 off", SessionControlText.onlyPinned([a, b], false, pinned: ["b"]).count, 2)
     expect("27-5 title", SessionControlText.onlyPinnedTitle(1), L("Only pinned (1)", "Nur angeheftete (1)"))
 }
+
+@MainActor func suite_round27_context() {
+    // 6: what the session does now, for the message sheet.
+    expect("27-6 command", SessionControlText.sheetContext(controlSession20("a", bash: "npm test")) ?? "nil", "Bash 4 min: npm test")
+    expect("27-6 last step", SessionControlText.sheetContext(controlSession("w", state: "waiting", idleS: 900)) ?? "nil",
+           L("last step 15 min ago", "letzter Schritt vor 15 min"))
+    let asks = controlSession20("q", extra: #","asking":{"kind":"permission","since":1},"askingS":120"#)
+    expect("27-6 question first", SessionControlText.sheetContext(asks) ?? "nil", L("Waits 2 min for your answer in its terminal", "Wartet seit 2 min auf deine Antwort im Terminal"))
+}

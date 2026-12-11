@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the message sheet shows what the session is doing right now.
 - Claude Code sessions window: an "Only pinned" switch.
 - Claude Code sessions window: right-click the transcript button to copy the transcript's path (not in demo mode).
 - Claude Code sessions window: right-click a line under "Just ended" to copy the command that resumes that session.
