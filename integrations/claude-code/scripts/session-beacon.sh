@@ -47,8 +47,9 @@ pid=""
 if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then
   pid="" p="$PPID" i=0
   while [ -n "$p" ] && [ "$p" -gt 1 ] 2>/dev/null && [ "$i" -lt 8 ]; do
-    a="$(ps -o args= -p "$p" 2>/dev/null)"
-    case " $a" in *[/\ ]claude|*[/\ ]claude\ *|*/claude-code/*) pid="$p"; break ;; esac
+    # The executable itself (comm), not its arguments: the sh -c that runs this hook names the plugin folder.
+    c="$(ps -o comm= -p "$p" 2>/dev/null)"
+    [ "${c##*/}" = claude ] && { pid="$p"; break; }
     p="$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')"; i=$((i+1))
   done
   [ -n "$pid" ] || pid="$PPID"

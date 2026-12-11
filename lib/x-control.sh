@@ -24,11 +24,15 @@ CONTROL_DIR="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/control"
 
 # control_ps: "pid<TAB>ppid<TAB>elapsed seconds<TAB>args" for every process of this user.
 control_ps() {
+  # Arguments can hold newlines (Claude Code's Bash shells do): a line that does not start a new process continues the last.
   ps -U "$(id -u)" -o pid=,ppid=,etime=,args= 2>/dev/null | awk '
     function secs(e,   d, n, t, s, i) { d = 0; if (e ~ /-/) { d = substr(e, 1, index(e, "-") - 1); e = substr(e, index(e, "-") + 1) }
       n = split(e, t, ":"); s = 0; for (i = 1; i <= n; i++) s = s * 60 + t[i]; return d * 86400 + s }
-    { line = $0; sub(/^ +/, "", line); split(line, f, " "); a = line; sub(/^[0-9]+ +[0-9]+ +[^ ]+ +/, "", a)
-      printf "%s\t%s\t%d\t%s\n", f[1], f[2], secs(f[3]), a }'
+    function flush() { if (pid != "") printf "%s\t%s\t%d\t%s\n", pid, ppid, age, a; pid = "" }
+    /^ *[0-9]+ +[0-9]+ +([0-9]+-)?[0-9]+(:[0-9]+)+ / { flush(); line = $0; sub(/^ +/, "", line); split(line, f, " ")
+      pid = f[1]; ppid = f[2]; age = secs(f[3]); a = line; sub(/^[0-9]+ +[0-9]+ +[^ ]+ +/, "", a); next }
+    { gsub(/\t/, " "); a = a " " $0 }
+    END { flush() }'
 }
 
 # control_calls <claude pid> [<ps rows>]: JSON [{pid, ageS, command, procs}] — the shells Claude Code started for Bash
@@ -43,7 +47,7 @@ control_calls() {
     END { printf "["; sep = ""
       for (j = 1; j <= n; j++) { p = order[j]; if (P[p] != root) continue
         a = A[p]; if (a !~ /(^|\/)(ba|z|da)?sh +(-[a-zA-Z]+ +)*-c( |$)|shell-snapshots/) continue
-        if (a ~ /mcp|modelcontextprotocol/) continue
+        if (a !~ /shell-snapshots/ && a ~ /mcp|modelcontextprotocol/) continue
         cmd = a; if (match(cmd, /eval .*/)) cmd = substr(cmd, RSTART + 5); cmd = substr(cmd, 1, 200)
         printf "%s{\"pid\":%d,\"ageS\":%d,\"procs\":%d,\"command\":\"%s\"}", sep, p, AGE[p], count(p), esc(cmd); sep = "," }
       print "]" }'

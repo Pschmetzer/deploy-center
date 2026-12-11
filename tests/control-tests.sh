@@ -25,21 +25,26 @@ hook '{"session_id":"x1","hook_event_name":"SessionStart","cwd":"/w/off"}'
 expect "off by default writes nothing" "$(ls "$DEPLOYS_CONFIG" | grep -c control)" "0"
 export DEPLOYS_SESSION_CONTROL=1
 
-cat > "$tmp/bin/claude" <<EOF
-#!/bin/bash
-printf '%s' '{"session_id":"$sid","hook_event_name":"SessionStart","cwd":"/w/shop","transcript_path":""}' | "$B"
-printf '%s' '{"session_id":"$sid","hook_event_name":"PreToolUse","tool_name":"Bash","cwd":"/w/shop","tool_input":{"command":"npx vitest\nrun"}}' | "$B"
-/bin/bash -c 'sleep 600; true' &
+# Like Claude Code: hooks run through sh -c (whose arguments name the plugin folder), Bash calls are a shell with a
+# snapshot and a multi-line command, under the integrations/mcp folder.
+cat > "$tmp/fake.sh" <<EOF
+printf '%s' '{"session_id":"$sid","hook_event_name":"SessionStart","cwd":"/w/shop","transcript_path":""}' | /bin/sh -c "'$B'"
+printf '%s' '{"session_id":"$sid","hook_event_name":"PreToolUse","tool_name":"Bash","cwd":"/w/shop","tool_input":{"command":"npx vitest\nrun"}}' | /bin/sh -c "'$B'"
+/bin/bash -c 'true shell-snapshots/x.sh
+cd integrations/mcp && sleep 600; true' &
 wait
 EOF
-chmod +x "$tmp/bin/claude"
-"$tmp/bin/claude" & fake=$!
+# A process whose executable is named claude (a link to bash), as the hook looks for the executable, not its args.
+ln -s /bin/bash "$tmp/bin/claude"
+"$tmp/bin/claude" "$tmp/fake.sh" & fake=$!
 sleep 1.5
 
 hb="$DEPLOYS_CONFIG/control/sessions/$sid.json"
 expect "heartbeat written" "$([ -f "$hb" ] && echo yes)" "yes"
 expect "heartbeat only for the user" "$(stat -f %Lp "$hb" 2>/dev/null || stat -c %a "$hb")" "600"
 expect "pid is the claude process" "$(jq -r .pid "$hb")" "$fake"
+# Never go on with a wrong pid: abort would end calls of whatever Claude Code runs this test.
+[ "$(jq -r .pid "$hb")" = "$fake" ] || { echo "Stopping: the heartbeat names another process."; exit 1; }
 expect "bash call recorded, newline folded" "$(jq -r .bash.command "$hb")" "npx vitest run"
 expect "folder" "$(jq -r .cwd "$hb")" "/w/shop"
 
@@ -63,10 +68,10 @@ expect "never allows" "$(printf '%s' "$out" | grep -c '"allow"')" "0"
 hook '{"session_id":"'"$sid"'","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"npx vitest"}}'
 dry="$("$D" control abort abcd1234 --min-age 0 --json)"
 expect "abort without --yes only shows" "$(jq -r '.wouldEnd | length' <<<"$dry")" "1"
-pgrep -f "sleep 600; true" >/dev/null && ok "hung call still runs" || fail "hung call still runs" "ended without --yes"
+pgrep -f "sleep 600" >/dev/null && ok "hung call still runs" || fail "hung call still runs" "ended without --yes"
 "$D" control abort abcd1234 --min-age 0 --yes --note "nimm --run" >/dev/null
 sleep 0.5
-pgrep -f "sleep 600; true" >/dev/null && fail "abort --yes ends the call" "still running" || ok "abort --yes ends the call"
+pgrep -f "sleep 600" >/dev/null && fail "abort --yes ends the call" "still running" || ok "abort --yes ends the call"
 out="$(hook '{"session_id":"'"$sid"'","hook_event_name":"PostToolUseFailure","tool_name":"Bash"}')"
 case "$(jq -r .hookSpecificOutput.additionalContext <<<"$out")" in
   *"ended by the user from Deploy Center"*"nimm --run"*) ok "session told why" ;;
