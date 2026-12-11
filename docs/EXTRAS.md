@@ -90,6 +90,16 @@ deploys buildtimes --days 90 --project web --json
 From the `seconds` of the journal's "live" lines, which the app writes. Percentiles are nearest-rank. `deploys slowbuilds` warns
 when the newest builds got slower; this is the plain table.
 
+## after-hours: deploys outside working hours
+
+```bash
+deploys after-hours                  # weekdays 08:00-18:00 count as working hours, the rest and weekends do not
+deploys after-hours --hours 09-17 --tz Europe/Berlin --json
+```
+
+The clock is this machine's, or `--tz`. When deploys after hours fail more often than the others, the hint says so: a closed
+time in the deploy window (`deploys freeze add`) can keep those hours free.
+
 ## Adding one
 
 Put `lib/x-<name>.sh` next to `deploys`. It defines `x_<name>_main` (dashes in the name become underscores) and says what it

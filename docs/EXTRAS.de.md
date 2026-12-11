@@ -91,6 +91,16 @@ deploys buildtimes --days 90 --project web --json
 Aus den `seconds` der „live"-Zeilen des Journals, die die App schreibt. Die Perzentile sind Rangwerte (nearest rank).
 `deploys slowbuilds` warnt, wenn die neuesten Builds langsamer wurden; das hier ist die schlichte Tabelle.
 
+## after-hours: Deploys außerhalb der Arbeitszeit
+
+```bash
+deploys after-hours                  # werktags 08:00-18:00 ist Arbeitszeit, der Rest und das Wochenende nicht
+deploys after-hours --hours 09-17 --tz Europe/Berlin --json
+```
+
+Die Uhr ist die dieses Rechners oder `--tz`. Scheitern Deploys nach Feierabend öfter als die anderen, sagt der Hinweis das:
+eine Sperrzeit im Deploy-Fenster (`deploys freeze add`) kann diese Stunden freihalten.
+
 ## Einen neuen hinzufügen
 
 `lib/x-<name>.sh` neben `deploys` legen. Die Datei definiert `x_<name>_main` (Bindestriche im Namen werden zu Unterstrichen)
