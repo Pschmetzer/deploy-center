@@ -287,7 +287,32 @@ disk_deps_old() {
   return 0
 }
 
-disk_sum_kb() { tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
+# Deploy Center's own leftovers, and Node's compile cache. Prints one path per line.
+#   own-temp: deploys-prs.* temp folders older than 6 hours (a run that was stopped leaves its worktree behind)
+#   node-cache: entries of Node's compile cache in TMPDIR not used for a day (Node writes them again)
+#   scan-mirrors: the scan's repository copies not fetched for 14 days and not locked (the scan clones them again)
+disk_own_what() {  # disk_own_what <id> <count>
+  if [ "$1" = own-temp ]; then echo "temp folders Deploy Center left behind ($2)"
+  elif [ "$1" = node-cache ]; then echo "Node compile cache entries unused for a day"
+  else echo "scan copies of repositories not fetched for 14 days ($2; cloned again when needed)"; fi
+}
+disk_own_list() {
+  local t="${TMPDIR:-/tmp}"; t="${t%/}"
+  case "$1" in
+    own-temp) find "$t" -mindepth 1 -maxdepth 1 -type d -name 'deploys-prs.*' -mmin +360 2>/dev/null ;;
+    node-cache) [ -d "$t/node-compile-cache" ] && find "$t/node-compile-cache" -mindepth 1 -maxdepth 1 -mtime +1 2>/dev/null ;;
+    scan-mirrors)
+      local sd="${SCAN_DIR:-${CONFIG_DIR:-$HOME/.config/deploys}/scan}" d
+      for d in "$sd"/repos/*/; do
+        d="${d%/}"; [ -d "$d/.git" ] || continue
+        [ ! -d "${CONFIG_DIR:-$HOME/.config/deploys}/locks/repo-${d##*/}" ] || continue
+        local ref="$d/.git/FETCH_HEAD"; [ -f "$ref" ] || ref="$d/.git/HEAD"
+        [ -n "$(find "$ref" -mtime -14 -print -quit 2>/dev/null)" ] && continue
+        printf '%s\n' "$d"
+      done ;;
+  esac
+  return 0
+}
 
 # The steps of `disk free`: "<id>\t<estimate kb>\t<what>" for each tool that is there.
 disk_steps() {  # disk_steps <report json>
@@ -309,6 +334,11 @@ disk_steps() {  # disk_steps <report json>
     printf 'tmp\t0\t%s\n' "temporary files: lsof failed, so they are left alone"
   elif [ -n "$tmpold" ]; then printf 'tmp\t%s\t%s\n' "$(printf '%s\n' "$tmpold" | tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}')" "temporary files older than 3 days, not in use ($(printf '%s\n' "$tmpold" | wc -l | tr -d ' ') entries)"
   fi
+  local own_id own_l
+  for own_id in own-temp node-cache scan-mirrors; do
+    own_l="$(disk_own_list "$own_id")"
+    [ -z "$own_l" ] || printf '%s\t%s\t%s\n' "$own_id" "$(printf '%s\n' "$own_l" | disk_sum_kb)" "$(disk_own_what "$own_id" "$(printf '%s\n' "$own_l" | wc -l | tr -d ' ')")"
+  done
   local deps tr
   deps="$(disk_deps_old)"
   [ -z "$deps" ] || printf 'deps\t%s\t%s\n' "$(printf '%s\n' "$deps" | disk_sum_kb)" "node_modules and build output of projects unchanged for ${DEPLOYS_DEPS_DAYS:-14} days ($(printf '%s\n' "$deps" | wc -l | tr -d ' ') folders; npm install brings them back)"
@@ -375,6 +405,17 @@ disk_run_step() {  # disk_run_step <id>
       if [ -n "$l" ]; then while IFS=$'\t' read -r _ _ wt repo; do disk_retire_worktree "$wt" "$repo" || { echo "kept $wt: backup or removal failed"; rc=1; }; done <<<"$l"; fi
       return "$rc" ;;
     worktrees-idle) disk_clear_run worktrees-idle ;;
+    own-temp|node-cache|scan-mirrors)
+      local l e rc=0; l="$(disk_own_list "$1")"
+      if [ -n "$l" ]; then while IFS= read -r e; do
+        [ -n "$e" ] || continue
+        if [ "$1" = own-temp ] && [ -d "$e/wt" ]; then
+          local gd; gd="$(sed -n 's/^gitdir: //p' "$e/wt/.git" 2>/dev/null)"
+          rm -rf -- "$e" || rc=1
+          [ -z "$gd" ] || git -C "${gd%/worktrees/*}" worktree prune 2>/dev/null || true
+        else rm -rf -- "$e" || rc=1; fi
+      done <<<"$l"; fi
+      return "$rc" ;;
     deps|transcripts)
       local list e rc=0
       if [ "$1" = deps ]; then list="$(disk_deps_old)"; else list="$(disk_transcripts_old)"; fi

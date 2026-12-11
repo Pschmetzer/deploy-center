@@ -67,3 +67,14 @@ import AppKit
     expect("21-7 masked", (SessionControlText.copyableCommand(controlSession20(bash: "curl -H 'Authorization: Bearer abc.def-123456' x")) ?? "").contains("abc.def"), false)
     expect("21-7 no call", SessionControlText.copyableCommand(controlSession20()) ?? "nil", "nil")
 }
+
+@MainActor func suite_round21_recent() {
+    // 8: the last three handovers for the message sheet, newest first.
+    let entries = (1...4).map { #"{"at":\#(1000 + $0),"event":"UserPromptSubmit","text":"m\#($0)"}"# }.joined(separator: ",")
+    let log = try! JSONDecoder().decode(ControlLog.self, from: Data(#"{"session":"x","delivered":[\#(entries)]}"#.utf8))
+    let r = SessionControlText.recentHanded(log)
+    expect("21-8 three", r.count, 3)
+    expect("21-8 newest first", r.first?.hasSuffix(" · m4") ?? false, true)
+    expect("21-8 the oldest left out", r.contains { $0.hasSuffix(" · m1") }, false)
+    expect("21-8 none", SessionControlText.recentHanded(ControlLog(session: "x", delivered: [])).count, 0)
+}

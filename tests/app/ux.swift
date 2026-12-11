@@ -14,6 +14,9 @@ import AppKit
     var first = Item(id: "n", name: "n", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
     first.latestState = "ERROR"
     expect("menu bar: a failed first deploy counts", MenuBarSummary.failed([first, ok], hidden: { _ in false }).map(\.id), ["n"])
+    expect("menu bar: ⌘1 for the first waiting project", MenuBarSummary.digit(0).map(String.init) ?? "", "1")
+    expect("menu bar: ⌘9 for the ninth", MenuBarSummary.digit(8).map(String.init) ?? "", "9")
+    expect("menu bar: none after the ninth", MenuBarSummary.digit(9) == nil && MenuBarSummary.digit(-1) == nil, true)
     expect("menu bar: never deployed is not failed", MenuBarSummary.isFailed(ok), false)
     expect("menu bar: a hidden one is left out", MenuBarSummary.failed([bad], hidden: { _ in true }).isEmpty, true)
     expect("claude hint: shown when wanted", ClaudeNudge.visible(wanted: true, dismissed: false), true)

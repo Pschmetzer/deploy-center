@@ -375,6 +375,18 @@ expect "history: growing gives null" "$(json=1 hist $(( now + d )) --json | jq -
 htick $(( t0 + 100 * d )) 50000000
 expect "history: 90 days kept" "$(jq -s "map(select(.time < $(( t0 + 10 * d )))) | length" "$H/disk/history.jsonl")" 0
 expect "history: too little data, no trend" "$(json=1 hist $(( t0 + 100 * d )) --json | jq -c '[.gbPerDay, .daysUntilFull, .freeKB]')" '[null,null,50000000]'
+# Own leftovers: old deploys-prs temp folders, old Node compile cache entries, stale scan mirrors.
+mkdir -p "$TMPDIR/deploys-prs.old1/wt" "$TMPDIR/deploys-prs.new1" "$TMPDIR/node-compile-cache/v1" "$TMPDIR/node-compile-cache/v2"
+touch -t 202001010000 "$TMPDIR/deploys-prs.old1" "$TMPDIR/node-compile-cache/v1"
+SM="$DEPLOYS_CONFIG/scan/repos"; mkdir -p "$SM/old-repo/.git" "$SM/new-repo/.git"
+touch -t 202001010000 "$SM/old-repo/.git/HEAD"; touch "$SM/new-repo/.git/HEAD"
+cli disk free --yes >/dev/null 2>&1
+expect "own temp: old folder gone" "$([ -d "$TMPDIR/deploys-prs.old1" ] && echo kept || echo gone)" gone
+expect "own temp: new folder stays" "$([ -d "$TMPDIR/deploys-prs.new1" ] && echo kept)" kept
+expect "node cache: old entry gone" "$([ -d "$TMPDIR/node-compile-cache/v1" ] && echo kept || echo gone)" gone
+expect "node cache: fresh entry stays" "$([ -d "$TMPDIR/node-compile-cache/v2" ] && echo kept)" kept
+expect "scan mirror: stale one gone" "$([ -d "$SM/old-repo" ] && echo kept || echo gone)" gone
+expect "scan mirror: fresh one stays" "$([ -d "$SM/new-repo" ] && echo kept)" kept
 
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"
