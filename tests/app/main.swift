@@ -40,6 +40,7 @@ MainActor.assumeIsolated {
     suite_round22_sessions()
     suite_round22_pin()
     suite_round22_label()
+    suite_round22_origin()
     suite_round21_sessions()
     suite_round21_runtime()
     suite_round21_folder()
