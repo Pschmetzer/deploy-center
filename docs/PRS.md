@@ -32,6 +32,7 @@ settings are in `~/.config/deploys/prs.json`, what the passes did in `prs-state.
 | conflict | GitHub says `CONFLICTING` | The head branch is checked out in a temporary worktree of a cached clone and the base is merged into it. When git stops with conflicts, a headless `claude -p` resolves them there, keeping the intent of both sides, and runs the repo's checks. A normal merge commit is pushed only when no conflict marker is left and Claude ends with `RESULT: PASS`. |
 | behind | the repo wants branches up to date | GitHub merges the base into the branch (`update-branch` with the expected head SHA). |
 | ready | not a draft, `MERGEABLE`, `CLEAN`, checks green, no changes requested | `gh pr merge --merge --match-head-commit <sha>` (squash when the repo allows only that). |
+| queued | the repo has a local check (no CI) | Checked on this Mac, then merged. See "Repos without CI" below. |
 | unknown | GitHub has not computed mergeability yet | Nothing. This is normal on a first read; the next pass reads it again. Never notified. |
 | red, pending, changes, draft, blocked | | Nothing. |
 
@@ -49,6 +50,28 @@ Rules that always hold:
 - Claude runs with the CLI's own login (`claude login`), not an API key, with `--restricted`: the repo's own Claude
   settings and MCP servers are ignored, and the environment variables of this Mac that are not needed are removed.
 - Merging is all it does. Auto-deploy stays as it is; a host that deploys on every merge to main will do so.
+
+## Repos without CI
+
+For a repo that runs no CI (GitHub Actions turned off to save money), this Mac does the check:
+
+```bash
+deploys prs check acme/web "npm run typecheck && npm run build" --install "npm ci" --batch 5
+deploys prs check acme/web off
+```
+
+Its pull requests are then `queued`, whatever their (missing or failed) checks say. A pass takes up to `--batch` of
+them, oldest first, merges them one after another onto the newest base in a clone kept in
+`~/.config/deploys/prscheck/` (`node_modules` and build caches stay, `--install` runs only when a lockfile changed)
+and runs the command once. When it passes, each gets the commit status `deploy-center/verify` = success and is
+merged, in that order, as long as the base has not moved. When it fails, the first half is tried, then its half,
+until a run passes or one pull request is left. That one gets `failure` and stays open; a new push is a new try. When
+the base alone already fails, no pull request is blamed. Pull requests checked together on the newest base are the
+point: two that pass alone but break each other never both reach the base.
+
+The statuses API is free. To keep sessions and people from merging around the check, require the status
+`deploy-center/verify` on the base branch (Settings > Rules > Rulesets, "Require status checks to pass", without
+"up to date"). It needs `set autoMerge on` and the schedule, and it pauses with the load brake like the rest.
 
 ## In the app
 
