@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys disk history [--json]`: the perf agent records the free disk space once an hour (90 days kept); the command shows the points, GB per day over the last 7 days and the days until the disk is full
+
 - Main window: each saved search shows how many rows it would show now ("is:failed host:render (3)")
 
 - Claude Code sessions window: a button copies the running Bash command, with secrets masked
