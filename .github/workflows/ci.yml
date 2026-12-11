@@ -167,6 +167,8 @@ jobs:
         run: bash tests/stranded-tests.sh
       - name: Pull request conflict and merge tests (deploys prs)
         run: bash tests/prs-tests.sh
+      - name: Local check of pull requests without CI (deploys prs check)
+        run: bash tests/prscheck-tests.sh
       - name: Clean tests (deploys clean)
         run: bash tests/clean-tests.sh
       - name: Disk tests (deploys disk)
@@ -380,6 +382,8 @@ jobs:
         run: bash tests/stranded-tests.sh
       - name: Pull request conflict and merge tests (deploys prs)
         run: bash tests/prs-tests.sh
+      - name: Local check of pull requests without CI (deploys prs check)
+        run: bash tests/prscheck-tests.sh
       - name: Clean tests (deploys clean)
         run: bash tests/clean-tests.sh
       - name: Disk tests (deploys disk)
