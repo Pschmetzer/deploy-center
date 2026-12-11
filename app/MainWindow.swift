@@ -460,6 +460,7 @@ struct ContentView: View {
             if !allItems.isEmpty {
                 QuickFilterBar(search: $search, items: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) },
                                platforms: providers.compactMap(\.platform).map(\.cli))
+                ActiveFilterChips(search: $search, onlyChanged: Binding(get: { onlyChanged }, set: { onlyChanged = $0 }))
             }
             SavingsEntry(store: store)
             content
