@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Main window: ⇧⌘A unticks all projects ("Clear the selection" in the menu); listed in ⌘/
+
 - Main window: each saved search shows how many rows it would show now ("is:failed host:render (3)")
 
 - Claude Code sessions window: a button copies the running Bash command, with secrets masked

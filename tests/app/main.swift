@@ -45,6 +45,7 @@ MainActor.assumeIsolated {
     suite_round21_interval()
     suite_round21_command()
     suite_round21_main()
+    suite_round21_untick()
     suite_round20_sessions()
     suite_round20_unsend()
     suite_round19_sessions()
