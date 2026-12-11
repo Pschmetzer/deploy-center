@@ -1,0 +1,88 @@
+# shellcheck shell=bash
+# lib/x-handover.sh — `deploys handover [--hours 24] [--json]`: what the next person on duty needs to know, from the
+# journal and the deploy window.
+#
+# Four things: projects whose newest start or failure is a failure (so, not fixed yet; an ack from `deploys ack` is
+# shown with it), the notes written with
+# `deploys note` in the period, the counts of the period, and the deploy window: closed now or not, and when it next
+# closes (or opens again), within the next 8 days. It asks no platform and no GitHub; the window is read from
+# window.json (not the shared window of deploy-center.json, not `deploys lock`). Read-only. Journal times are UTC, the
+# window's times are its own local times, as `deploys window` reads them.
+# Sourced by deploys; uses journal_file, INSIGHTS_JQ (lib/insights.sh), WINDOW, WINDOW_RULE, window_json, now_parts,
+# die and die_usage.
+# x-command: handover | for the next person on duty: what still fails, the notes, the counts, when deploys close next | deploys handover [--hours 24] [--json]
+
+# handover_next <window.json> <now parts "fri 08:49 2026-12-11">: the next change of the window after now, as
+# {at:"fri 15:00 2026-12-11", closes:true|false, reason} or null. Only the times where a rule starts or ends are asked,
+# so the answer is exact to the minute. Read in wall-clock time (a change of summer time is not counted).
+handover_next() {
+  jq -c --arg n "$2" 'def at($day; $time; $date): '"$WINDOW_RULE"';
+    def hm: split(":") | (.[0] | tonumber) * 60 + ((.[1] // "0") | tonumber);
+    def parts($t): {day: ($t | strftime("%a") | ascii_downcase), time: ($t | strftime("%H:%M")), date: ($t | strftime("%Y-%m-%d"))};
+    . as $w | ($n | split(" ")) as $p
+    | (($p[2] + "T" + $p[1] + ":00Z") | fromdateiso8601) as $now
+    | ($w | at($p[0]; $p[1]; $p[2]) | .denied) as $closed
+    | ($now - ($now % 86400)) as $d0
+    | [ range(0; 9) as $k | ($w.deny // [])[] | (.from // "00:00"), (.to // "24:00")
+        | select(type == "string" and test("^[0-9]{1,2}:[0-9]{2}$")) | ($d0 + $k * 86400 + (hm * 60)) | select(. > $now) ]
+    | unique
+    | map(. as $t | parts($t) as $q | ($w | at($q.day; $q.time; $q.date)) as $r
+          | select($r.denied != $closed) | {at: "\($q.day) \($q.time) \($q.date)", closes: ($closed | not), reason: ($r.reason // null)})
+    | .[0] // null' "$1" 2>/dev/null || echo null
+}
+
+# handover_from <now> <hours> <window json>: stdin is the journal.
+handover_from() {
+  jq -cRs --argjson now "$1" --argjson hours "$2" --argjson win "$3" "$INSIGHTS_JQ"'
+    def key: ((.platform // "") | clean) + "/" + ((.name // "") | clean);
+    ($now - $hours * 3600) as $since
+    | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t <= $now) ] as $all
+    | ($all | map(select(.result == "ack"))) as $acks
+    | ($all | map(select(started or .result == "failed")) | group_by(key)
+       | map(sort_by(.t) | last | select(.result == "failed") | (.name // "" | clean) as $n | .t as $ft
+           | {project: key, failedAt: .at, t: .t, detail: ((.detail // "") | clean),
+              ack: ([$acks[] | select((.name // "" | clean) == $n and .t >= $ft)] | sort_by(.t) | last
+                    | if . == null then null else {at: .at, text: ((.detail // "") | clean)} end)})
+       | sort_by(-.t) | map(del(.t))) as $open
+    | ($all | map(select(.t >= $since)) | sort_by(-.t)) as $l
+    | { hours: $hours,
+        open: $open,
+        notes: ($l | map(select(.result == "note") | {at: .at, project: ((.name // "") | clean), text: ((.detail // "") | clean)})),
+        deploys: ($l | map(select(started)) | length),
+        failures: ($l | map(select(.result == "failed")) | length),
+        window: {configured: ($win.configured // false), closed: ($win.denied // false), reason: ($win.reason // null), next: ($win.next // null)} }'
+}
+
+handover_print() {
+  jq -r '
+    "Handover, the last \(.hours) hours (UTC)",
+    (if (.open | length) == 0 then "  Failing now: nothing" else "  Failing now:", (.open[] | "    \(.project)  since \(.failedAt)\(if .detail != "" then "  (\(.detail))" else "" end)\(if .ack != null then "  acknowledged: \(.ack.text)" else "" end)") end),
+    (if (.notes | length) == 0 then "  Notes: none" else "  Notes:", (.notes[] | "    \(.at)  \(.project): \(.text)") end),
+    "  Counts: \(.deploys) deploys, \(.failures) failures",
+    (if (.window.configured | not) then "  Deploy window: none set (window.json)"
+     else (if .window.closed then "  Deploy window: CLOSED now\(if .window.reason then " (\(.window.reason))" else "" end)" else "  Deploy window: open" end)
+       + (if .window.next == null then ""
+          elif .window.next.closes then "; closes \(.window.next.at)\(if .window.next.reason then " (\(.window.next.reason))" else "" end)"
+          else "; opens \(.window.next.at)" end) end)'
+}
+
+x_handover_main() {
+  local hours=24 jf now win tz next
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --hours) case "${2:-}" in ''|*[!0-9]*|0) die "--hours takes a number of hours, 1 or more" ;; esac; hours="$2"; shift ;;
+      *) die_usage "Unknown option $1. Usage: deploys handover [--hours 24] [--json]" ;;
+    esac
+    shift
+  done
+  [ "${#hours}" -le 4 ] && [ "$hours" -le 2160 ] || die "--hours: 2160 at most"
+  jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
+  win="$(window_json 2>/dev/null)"; jq -e 'type == "object"' >/dev/null 2>&1 <<<"$win" || win='{}'
+  if [ "$(jq -r '.configured // false' <<<"$win")" = true ]; then
+    tz="$(jq -r '.tz // empty' "$WINDOW" 2>/dev/null)" || tz=""
+    next="$(handover_next "$WINDOW" "$(now_parts "$tz")")"; [ -n "$next" ] || next=null
+    win="$(jq -c --argjson n "$next" '. + {next: $n}' <<<"$win")"
+  fi
+  if [ "${json:-0}" = 1 ]; then handover_from "$now" "$hours" "$win" < "$jf" | jq .
+  else handover_from "$now" "$hours" "$win" < "$jf" | handover_print; fi
+}
