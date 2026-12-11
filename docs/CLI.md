@@ -180,6 +180,7 @@ deploys diff my-project                 # commits and files between what is live
 deploys compare shop-staging shop-prod   # two projects side by side: branch, live commit, state, age; differing rows marked (read only, --json)
 deploys control list|send|abort|clean   # Claude Code sessions on this Mac (plugin option session_control): stuck ones, a message at their next step, end a hung test (--yes)
 deploys control list --json            # per session also waitingS: how long one that ended its turn waits for you (the list says "waits for you 12 min")
+deploys control list                   # a session that waits for your answer to a permission question is marked ? (asking in --json); Deploy Center never answers it
 deploys control limit xcodebuild 60     # a Bash call whose command contains the word counts as stuck after 60 min; no arguments: the rules (built in: xcodebuild 45, docker build 30 ...); <word> --unset
 deploys notes my-project                # the same as release notes (Markdown)
 deploys history my-project [n]          # the last n deploys

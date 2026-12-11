@@ -110,9 +110,31 @@ out="$(hook '{"session_id":"'"$sid"'","hook_event_name":"Stop","stop_hook_active
 expect "no block while a stop hook is active (no loop)" "$out" ""
 out="$(hook '{"session_id":"'"$sid"'","hook_event_name":"Stop","stop_hook_active":false}')"
 expect "a waiting note keeps the turn going" "$(jq -r .decision <<<"$out")" "block"
+# A permission question: shown, never answered; the hung-call rule does not call it stuck.
+hook '{"session_id":"'"$sid"'","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"rm -rf build"}}'
+out="$(hook '{"session_id":"'"$sid"'","hook_event_name":"Notification","notification_type":"permission_prompt","message":"Claude needs your permission to use Bash"}')"
+expect "asking: the hook answers nothing" "$out" ""
+expect "asking: kept in the heartbeat" "$(jq -r '.asking.kind + " " + .state + " " + .bash.command' "$hb")" "permission working rm -rf build"
+jq '.bash.since -= 1500' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
+j="$("$D" control list --json)"
+expect "asking: not stuck while it waits for an answer" "$(jq -r '.[0] | [.stuck, (.askingS >= 0)] | map(tostring) | join(" ")' <<<"$j")" "false true"
+jq '.asking.since -= 1500' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
+j="$("$D" control list --json)"
+expect "asking: past the limit an approved call may hang, stuck again" "$(jq -r '.[0] | [.stuck, (.reason | test("permission question for 25 min"))] | map(tostring) | join(" ")' <<<"$j")" "true true"
+jq '.asking.since += 1500' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
+expect "asking: the text list says so" "$("$D" control list | grep -c -e 'waits for your answer to a permission question' -e '1 wait for your answer' -e '^  ? ')" "2"
+hook '{"session_id":"'"$sid"'","hook_event_name":"PostToolUse","tool_name":"Bash"}' >/dev/null
+expect "asking: cleared by the next step" "$(jq -r .asking "$hb")" "null"
+hook '{"session_id":"'"$sid"'","hook_event_name":"Notification","message":"Claude is waiting for your input"}'
+expect "asking: an older message without a type is read too" "$(jq -r .asking.kind "$hb")" "input"
+hook '{"session_id":"'"$sid"'","hook_event_name":"Notification","notification_type":"auth_success","message":"ok"}'
+expect "asking: another notification keeps what was there" "$(jq -r .asking.kind "$hb")" "input"
+hook '{"session_id":"'"$sid"'","hook_event_name":"Stop","stop_hook_active":true}'
 expect "waiting: the session waits for you" "$("$D" control list --json | jq -r '.[0] | [.state, (.waitingS < 5)] | map(tostring) | join(" ")')" "waiting true"
-jq '.lastAt -= 720' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
+jq '.lastAt -= 720 | .waitingSince -= 720' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
 expect "waiting: waitingS counts from the end of its turn" "$("$D" control list --json | jq -r '.[0].waitingS | . >= 720 and . < 760')" "true"
+hook '{"session_id":"'"$sid"'","hook_event_name":"Notification","notification_type":"idle_prompt","message":"Claude is waiting for your input"}'
+expect "waiting: a reminder later does not restart it" "$("$D" control list --json | jq -r '.[0] | [.state, (.waitingS >= 720)] | map(tostring) | join(" ")')" "waiting true"
 expect "waiting: the text list says so" "$("$D" control list | grep -c 'waits for you 12 min')" "1"
 expect "waiting: a working session has no waitingS" "$(hook '{"session_id":"'"$sid"'","hook_event_name":"UserPromptSubmit"}' >/dev/null; "$D" control list --json | jq -r '.[0].waitingS')" "null"
 expect "stop clears the bash call" "$(jq -r .bash "$hb")" "null"
