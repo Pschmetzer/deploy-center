@@ -24,6 +24,7 @@ import Foundation
     let f = SessionControlText.sendAllSummary(total: 4, failed: [(folder: "shop", reason: "timeout")])
     expect("d1 sendAll partial", f.contains("3") && f.contains("4") && f.contains("shop (timeout)"), true)
     suite_core_d1_clean()
+    suite_core_d1_disk()
 }
 
 @MainActor func suite_core_d1_clean() {
@@ -32,4 +33,26 @@ import Foundation
     expect("d1 clean worktrees only", CleanBackup.worktrees([a, b, a]).count, 1)
     expect("d1 clean env files", CleanBackup.envFiles(in: [".env", ".env.local", ".envrc", "env.txt", ".env.example", "src"]), [".env", ".env.example", ".env.local"])
     expect("d1 clean folder name", CleanBackup.folderName(a), "shop-a_b")
+}
+
+@MainActor func suite_core_d1_disk() {
+    expect("d1 level big disk 41 GB ok", DiskRules.level(freeGB: 50, totalGB: 256, daysUntilFull: nil) == .ok, true)
+    expect("d1 level big disk percent", DiskRules.level(freeGB: 50, totalGB: 2000, daysUntilFull: nil) == .low, true)
+    expect("d1 level trend", DiskRules.level(freeGB: 100, totalGB: 500, daysUntilFull: 2) == .critical, true)
+    expect("d1 level trend low", DiskRules.level(freeGB: 100, totalGB: 500, daysUntilFull: 10) == .low, true)
+    expect("d1 level small", DiskRules.level(freeGB: 10, totalGB: 100, daysUntilFull: nil) == .critical, true)
+    let t = Date(timeIntervalSince1970: 1_000_000)
+    expect("d1 plan fresh", DiskRules.planStale(t, now: t.addingTimeInterval(100)), false)
+    expect("d1 plan stale", DiskRules.planStale(t, now: t.addingTimeInterval(121)), true)
+    expect("d1 plan none", DiskRules.planStale(nil, now: t), true)
+    expect("d1 docker error", DiskRules.checkError("docker-volumes", "Cannot connect to the Docker daemon").lowercased().contains("docker"), true)
+    expect("d1 typed confirm", DiskRules.typedConfirmOK("vol1 ", expected: "vol1"), true)
+    expect("d1 typed confirm wrong", DiskRules.typedConfirmOK("vol", expected: "vol1"), false)
+    let items = (1...8).map { DiskRules.TrashItem(name: "f\($0)", kb: $0 * 10, modified: t.addingTimeInterval(-Double($0) * 86400)) }
+    let v = DiskRules.trashView(items, now: t)
+    expect("d1 trash biggest", v.biggest.map(\.name), ["f8", "f7", "f6", "f5", "f4"])
+    expect("d1 trash recent", v.recent.map(\.name), ["f1", "f2", "f3", "f4", "f5", "f6"])
+    let r = DiskFreeResult(deleted: true, freeKB: 1048576, estimateKB: nil, freedKB: 2048, failed: 1, steps: [.init(id: "npm", kb: 1024, what: "cache", status: "failed")])
+    let log = DiskRules.logText(r, at: t)
+    expect("d1 log", log.contains("npm\tfailed") && log.contains("failed 1"), true)
 }
