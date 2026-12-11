@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Free Disk Space shows how long measuring, checking and freeing run, and how long they took last time. After how many days Claude Code transcripts go is a setting (3, 7, 14 or 30 days; `deploys disk transcript-days <n>`).
+
 - Mac app: "Relieve the Mac" in the performance panel. While the Mac is overloaded (load, memory pressure, heat) it suggests, ranked by what helps, idle heavy apps to quit, dev servers and test browsers to pause, idle Docker stacks to stop and the busiest idle Claude Code session, each with what it frees and one button, plus hints for Spotlight or Time Machine. "Relieve now" runs the ticked ones after one confirmation. Paused processes resume by themselves (calm for 10 minutes, after 30 minutes at the latest, when the app quits; the agent too), and a small local history shows what helped. `deploys perf resume` lists and resumes them
 - New: `deploys control` shows the Claude Code sessions on this Mac: folder, state, the Bash call that runs and for how long, and stuck sessions marked with the reason. `control send <session> <text>` hands a message to one session at its next step (`--stop` asks it to stop and report); `control abort <session> --yes` ends a hung Bash call and tells the session why; `control clean` removes the records of ended sessions
 - Claude Code plugin: new option `session_control` (off by default) writes one heartbeat per session and delivers messages at the session's next step. It never approves anything and never runs text from a message
