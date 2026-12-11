@@ -2,6 +2,10 @@
 """Policy for .github/workflows/*.yml, so the hardening cannot be undone by a later edit:
 every `uses:` of an outside action is pinned to a 40-character commit SHA, every job has timeout-minutes,
 every actions/checkout sets persist-credentials: false, and the file has a top-level permissions block.
+No workflow uses pull_request_target (it runs a fork's PR with this repo's secrets and a write token), and no
+`run:` script holds a ${{ }} expression: a PR title, branch name or input put there is pasted into the script as
+code (script injection); values reach a script through `env:` instead. The run: rule also covers the composite
+GitHub Action (integrations/action/action.yml).
 Usage: check-workflows.py [repo-root]. Stdlib only (a line scan, not a YAML parser)."""
 import re
 import sys
@@ -13,11 +17,45 @@ if not files:
     print("check-workflows: no workflows found", file=sys.stderr)
     sys.exit(2)
 problems = []
+
+
+def run_expressions(name, text):
+    """`${{` inside a run: script (a one-line run: or the indented block under `run: |`)."""
+    found = []
+    lines = text.split("\n")
+    block = None  # the indent of the run: key while inside its block
+    for i, line in enumerate(lines, 1):
+        stripped = line.lstrip()
+        indent = len(line) - len(stripped)
+        if block is not None:
+            if stripped and indent <= block:
+                block = None
+            else:
+                if "${{" in line:
+                    found.append(f"{name}:{i}: ${{{{ }}}} in a run: script (pass it through env: instead)")
+                continue
+        m = re.match(r"(-\s+)?run:\s*(.*)$", stripped)
+        if not m:
+            continue
+        rest = m.group(2)
+        if rest[:1] in ("|", ">"):
+            block = indent + (len(m.group(1)) if m.group(1) else 0)
+        elif "${{" in rest:
+            found.append(f"{name}:{i}: ${{{{ }}}} in a run: script (pass it through env: instead)")
+    return found
+
+
+action = root / "integrations" / "action" / "action.yml"
+if action.is_file():
+    problems += run_expressions("integrations/action/action.yml", action.read_text(encoding="utf-8"))
 for f in files:
     text = f.read_text(encoding="utf-8")
     name = f.name
     if not re.search(r"^permissions:", text, re.M):
         problems.append(f"{name}: no top-level permissions block")
+    if re.search(r"^\s*-?\s*pull_request_target\s*:?", text, re.M) or re.search(r"\bpull_request_target\b", text.split("\njobs:")[0]):
+        problems.append(f"{name}: pull_request_target trigger (a fork's code with this repo's secrets)")
+    problems += run_expressions(name, text)
     head, _, body = text.partition("\njobs:\n")
     for m in re.finditer(r"^\s*-?\s*uses:\s*(\S+)", text, re.M):
         ref = m.group(1)
