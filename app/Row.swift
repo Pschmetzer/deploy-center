@@ -19,6 +19,12 @@ struct Row: View {
     var queueText: String? = nil
     /// "Why is this waiting?" (WaitReason), only for a row that waits.
     var waitWhy: String? = nil
+    /// A queued frontend that waits for its backend: "Show <backend> first" jumps to that row.
+    var blocker: Item? = nil
+    var onShowBlocker: (() -> Void)? = nil
+    /// The error of a failed deploy from an earlier run (the journal), when the row shows a failure
+    /// but this run has no message of its own (`Row.earlierError`).
+    var earlierError: String? = nil
     /// Hover on a waiting row: who pushed, when, how many files (loaded when asked).
     var loadHover: (() async -> [String])? = nil
     /// "Link repo …" on a project the platform has no Git source for.
@@ -186,6 +192,11 @@ struct Row: View {
             Text(Self.firstLine(Demo.scrub(m, items: [item]))).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 .help(Demo.scrub(m, items: [item]))
         default:
+            if let e = earlierError {
+                let shown = LogTools.maskSecrets(Demo.scrub(e, items: [item]))
+                Text(Self.firstLine(shown)).font(.caption).foregroundStyle(Color.dangerText).lineLimit(1)
+                    .help(L("From an earlier run:\n", "Aus einem früheren Lauf:\n") + shown)
+            }
             if !item.deployable {
                 HStack(spacing: 6) {
                     Text(L("Cannot be deployed here (no Git source to build from)", "Hier nicht deploybar (keine Git-Quelle zum Bauen)"))
@@ -201,6 +212,23 @@ struct Row: View {
                 }
             }
         }
+    }
+
+    /// The error to show under a row whose newest deploy failed before this run (after a restart,
+    /// or a failure the script or autoship journaled): the newest ended deploy of the project, when
+    /// it failed, has a message and is not older than the deploy the row knows. Nil while a deploy
+    /// of this run runs or has its own message.
+    static func earlierError(_ i: Item, _ last: JournalEntry?) -> String? {
+        guard i.state == .idle, keyFigure(i) == .failed, let e = last, e.result == "failed",
+              let d = e.detail?.trimmingCharacters(in: .whitespacesAndNewlines), !d.isEmpty else { return nil }
+        // A failure older than the deploy the platform reports is about another deploy.
+        if let at = i.lastAt, e.at < at.addingTimeInterval(-60) { return nil }
+        return d
+    }
+
+    /// `earlierError` from the journal as it is now.
+    static func earlierError(_ i: Item) -> String? {
+        earlierError(i, Journal.lastEndedNow()["\(i.platform.rawValue)/\(i.name)"])
     }
 
     static func firstLine(_ s: String) -> String {
@@ -221,6 +249,7 @@ struct Row: View {
             if let showDetails { Button(L("Details", "Details"), action: showDetails) }
             if let onLinkRepo, !item.deployable, item.repo == nil { Button(L("Link repo", "Repo verknüpfen"), action: onLinkRepo) }
             if let showLog { Button(L("Build log", "Build-Log"), action: showLog) }
+            if let blocker, let onShowBlocker, item.state == .queued { Button(QueueBlock.showTitle(blocker), action: onShowBlocker) }
             if case .failed = item.state, let onRetry { Button(L("Try again", "Nochmal versuchen"), action: onRetry) }
             if let onAutofix, !autofixBusy { Button(L("Fix with Claude", "Mit Claude beheben"), action: onAutofix) }
             if item.state.isActive, let onCancel { Button(L("Cancel the deploy", "Deploy abbrechen"), action: onCancel) }
@@ -303,6 +332,9 @@ struct Row: View {
         case .failed(let m): parts.append(L("failed: ", "fehlgeschlagen: ") + Demo.scrub(m, items: [item]))
         case .skipped: parts.append(L("skipped", "übersprungen"))
         case .idle: break
+        }
+        if item.state == .idle, let e = earlierError {
+            parts.append(L("earlier error: ", "früherer Fehler: ") + Self.firstLine(LogTools.maskSecrets(Demo.scrub(e, items: [item]))))
         }
         if let autofix { parts.append(AgentChips.text(autofix)) }
         if let allowedUntil { parts.append(AgentChips.allowedText(allowedUntil)) }
@@ -437,10 +469,18 @@ struct Row: View {
             HStack(spacing: 6) {
                 Image(systemName: "hourglass").foregroundStyle(.secondary).accessibilityHidden(true)
                 Text(queueText ?? L("queued", "in der Schlange")).font(.caption)
+                if let blocker, let onShowBlocker {
+                    Button(QueueBlock.showTitle(blocker), action: onShowBlocker).buttonStyle(.link).font(.caption)
+                        .help(L("This frontend goes out after the backend of its repo. Shows that row.",
+                                "Dieses Frontend geht nach dem Backend seines Repos raus. Zeigt diese Zeile."))
+                }
                 cancelButton
             }
         case .starting:
-            HStack(spacing: 6) { ProgressView().controlSize(.small); Text(L("starting", "startet")).font(.caption) }
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small); Text(L("starting", "startet")).font(.caption)
+                StuckHint(state: item.state, startedAt: item.startedAt, usualMinutes: usualMinutes, showLog: showLog)
+            }
         case .running(let s):
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
@@ -458,6 +498,7 @@ struct Row: View {
                             .accessibilityLabel(L("\(s), running for \(plural(secs / 60, "minute", "minutes"))", "\(s), läuft seit \(plural(secs / 60, "Minute", "Minuten"))"))
                     }
                 } else { Text(s).font(.caption) }
+                StuckHint(state: item.state, startedAt: item.startedAt, usualMinutes: usualMinutes, showLog: showLog)
                 cancelButton
             }
         case .done(let url):
@@ -495,6 +536,62 @@ struct Row: View {
                 if let onRetry {
                     Button(action: onRetry) { Image(systemName: "arrow.clockwise").hitArea() }
                         .buttonStyle(.borderless).help(L("Try again", "Nochmal versuchen")).accessibilityLabel(L("Try again", "Nochmal versuchen"))
+                }
+            }
+        }
+    }
+}
+
+/// "Is the deploy stuck?" with the build log, once a deploy takes twice its usual time, also in the
+/// phase before the build (IDEEN-17 4). Own view: it redraws every 15 seconds, the row does not.
+struct StuckHint: View {
+    let state: RunState
+    let startedAt: Date?
+    let usualMinutes: Int?
+    let showLog: (() -> Void)?
+
+    /// Without a usual time a deploy that has not reached its build after this long is suspect.
+    static let preBuildLimit: TimeInterval = 600
+
+    /// Before the build: starting, queued or initializing on the platform.
+    static func preBuild(_ state: RunState) -> Bool {
+        switch state {
+        case .starting: return true
+        case .running(let s):
+            let pre: Set<String> = ["queued", "created", "initializing", DeployState.running("queued").lowercased(),
+                                    L("started", "gestartet").lowercased()]
+            return pre.contains(s.lowercased())
+        default: return false
+        }
+    }
+
+    /// Twice the usual build time has passed (any phase), or, with no usual time, ten minutes before the build.
+    static func maybeStuck(_ state: RunState, startedAt: Date?, usualMinutes: Int?, now: Date) -> Bool {
+        guard let startedAt else { return false }
+        switch state { case .starting, .running: break; default: return false }
+        let limit: TimeInterval
+        if let u = usualMinutes { limit = TimeInterval(120 * max(1, u)) }
+        else if preBuild(state) { limit = preBuildLimit }
+        else { return false }
+        return now.timeIntervalSince(startedAt) > limit
+    }
+
+    static var help: String {
+        L("This deploy takes twice as long as usual (or has not reached its build for ten minutes). The build log shows where it stands; Cancel stops it.",
+          "Dieser Deploy dauert doppelt so lange wie üblich (oder hat seit zehn Minuten nicht mit dem Bauen begonnen). Das Build-Log zeigt, wo er steht; Abbrechen beendet ihn.")
+    }
+
+    var body: some View {
+        if startedAt != nil {
+            TimelineView(.periodic(from: .now, by: 15)) { ctx in
+                if Self.maybeStuck(state, startedAt: startedAt, usualMinutes: usualMinutes, now: ctx.date) {
+                    if let showLog {
+                        Button(L("Stuck? Log", "Hängt es? Log"), action: showLog)
+                            .buttonStyle(.link).font(.caption).help(Self.help)
+                            .accessibilityLabel(L("The deploy may be stuck: show the build log", "Der Deploy hängt vielleicht: Build-Log zeigen"))
+                    } else {
+                        Text(L("Stuck?", "Hängt es?")).font(.caption).foregroundStyle(Color.warningText).help(Self.help)
+                    }
                 }
             }
         }
