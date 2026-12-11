@@ -131,16 +131,19 @@ disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
   local wt="$1" repo="$2" name dest ign kb before
   name="$(basename "$repo")-$(basename "$wt")"
   # A worktree of the same name retired earlier keeps its backup: the ref and the folder get a number.
+  # The folder is made here (mkdir without -p fails when it is there), so two retirements at once never share a name.
   local b="$name" i=1
-  while git -C "$repo" rev-parse -q --verify "refs/deploy-center/backup/$name" >/dev/null 2>&1 || [ -e "$DISK_DIR/backup/$name" ]; do
+  mkdir -p "$DISK_DIR/backup" || return 1
+  while git -C "$repo" rev-parse -q --verify "refs/deploy-center/backup/$name" >/dev/null 2>&1 || ! mkdir "$DISK_DIR/backup/$name" 2>/dev/null; do
     i=$(( i + 1 )); name="$b-$i"
+    [ "$i" -le 1000 ] || return 1
   done
   if [ -n "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ]; then
     before="$(git -C "$repo" rev-parse -q --verify refs/stash 2>/dev/null || true)"
     git -C "$wt" stash push -u -q -m "deploy-center backup of $(basename "$wt")" || return 1
     local now; now="$(git -C "$repo" rev-parse -q --verify refs/stash 2>/dev/null || true)"
     [ -n "$now" ] && [ "$now" != "$before" ] || return 1
-    git -C "$repo" update-ref "refs/deploy-center/backup/$name" "$now" || return 1
+    git -C "$repo" update-ref "refs/deploy-center/backup/$name" "$now" "" || return 1   # "": only if it is new
     git -C "$repo" stash drop -q "stash@{0}" >/dev/null 2>&1 || true
   fi
   ign="$(cd "$wt" && git -c core.quotePath=false ls-files --others --ignored --exclude-standard 2>/dev/null | grep -Ev "$DISK_REBUILD_RE" || true)"
@@ -150,6 +153,8 @@ disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
     dest="$DISK_DIR/backup/$name"; mkdir -p "$dest" || return 1
     (cd "$wt" && printf '%s\n' "$ign" | while IFS= read -r f; do mkdir -p "$dest/$(dirname "$f")" && cp -pP "$f" "$dest/$f" || exit 1; done) || return 1
   fi
+  # A worktree without ignored files leaves no empty folder behind.
+  rmdir "$DISK_DIR/backup/$name" 2>/dev/null || true
   git -C "$repo" worktree remove --force "$wt" || return 1
   git -C "$repo" worktree prune 2>/dev/null || true
 }

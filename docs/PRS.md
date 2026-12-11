@@ -70,7 +70,7 @@ the base alone already fails, no pull request is blamed. Pull requests checked t
 point: two that pass alone but break each other never both reach the base.
 
 `deploys prs check auto` lists what it would set up; `deploys prs check auto --yes` does it, for every repo pushed to
-in the last 30 days (yours, and your organisations' whoever pushed) or with your open pull requests, reading the command from the repo: `package.json` scripts (typecheck, lint, test, build), `Package.swift`,
+in the last 30 days (yours, and your organisations' whoever pushed) or with your open pull requests (not drafts), reading the command from the repo: `package.json` scripts (typecheck, lint, test, build), `Package.swift`,
 a `Makefile` with `test`, or Python tests. A repo with nothing to run is merged once it merges cleanly. It also adds the
 ruleset below where GitHub allows it; `deploys prs check <owner/name> off` removes that ruleset again.
 

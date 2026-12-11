@@ -162,7 +162,7 @@ cat > "$tmp/bin/gh" <<SH
 echo "\$*" >> "$tmp/gh.log"
 case "\$*" in
   *"api graphql"*) cat "$tmp/answer.json" ;;
-  "api repos/acme/app/rulesets --jq"*) echo 7 ;;
+  "api --paginate repos/acme/app/rulesets?per_page=100 --jq"*) echo 7 ;;
   "api -X DELETE repos/acme/app/rulesets/7") exit 0 ;;
   "api repos/acme/app --jq"*) echo main ;;
   *) exit 1 ;;
@@ -171,6 +171,11 @@ SH
 cli prs check acme/app off >/dev/null
 expect "check off" "$(cli prs --json | jq -r '.prs[0].state')" red
 expect "check off: the rule on GitHub goes too" "$(grep -c '^api -X DELETE repos/acme/app/rulesets/7$' "$tmp/gh.log")" 1
+# The rules cannot be read: off says the rule may stay instead of nothing.
+sed -i.bak 's|^  "api --paginate repos/acme/app/rulesets.*$|  "api --paginate"*) exit 1 ;;|' "$tmp/bin/gh"
+cli prs check acme/app on >/dev/null 2>&1 || true
+out="$(cli prs check acme/app off 2>&1)"
+expect "check off: a failed rule lookup is reported" "$(printf '%s\n' "$out" | grep -c 'may stay')" 1
 
 # auto changes nothing without --yes: no local check, no rule.
 out="$(cli prs check auto)"

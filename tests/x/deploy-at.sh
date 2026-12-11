@@ -59,6 +59,12 @@ export DEPLOYS_NOW=1799056800
 c deploy-at shop 18:00 --yes >/dev/null
 export DEPLOYS_NOW=1799085700
 : > "$FAKE_CALLS"
+# a tick that cannot get the lock takes nothing (another tick may be starting the plan)
+: > "$DEPLOYS_CONFIG/deploy-at.json.lock"
+c deploy-at tick >/dev/null 2>&1
+expect "no lock: nothing started" "$(grep -c 'deploy s1' "$FAKE_CALLS")" "0"
+expect "no lock: the plan stays" "$(jq length "$DEPLOYS_CONFIG/deploy-at.json")" "1"
+rm -f "$DEPLOYS_CONFIG/deploy-at.json.lock"
 c deploy-at tick >/dev/null & c deploy-at tick >/dev/null & c deploy-at tick >/dev/null & wait
 expect "two ticks at once: one start" "$(grep -c 'deploy s1' "$FAKE_CALLS")" "1"
 echo "deploy s1 (earlier)" > "$FAKE_CALLS"

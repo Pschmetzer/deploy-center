@@ -122,13 +122,13 @@ final class ReliefCenter: ObservableObject {
             // A fresh look right before the signal: still there, still without a terminal.
             let text = await Task.detached { ReliefCenter.run("/bin/ps", ["-axo", "pid=,ppid=,pcpu=,rss=,tty=,comm="]) }.value
             let now = ReliefPlanner.parsePS(text)
-            // A session only while it still waits for you.
+            let tree = ReliefPlanner.tree(pid, now)
+            let ls = await Task.detached { SystemReliefSignals.lstarts(tree) }.value
+            // A session only while it still waits for you: read after the last await, so nothing changes before the signal.
             let waiting = s.kind != .session || (LocalSessionsMonitor.shared.snapshot?.sessions.first { $0.pid == Int(pid) }?.idle ?? false)
             guard waiting, let root = now.first(where: { $0.pid == pid }), root.detached else {
                 message = L("\(Demo.mask(s.name)) changed meanwhile; not paused", "\(Demo.mask(s.name)) hat sich geändert; nicht pausiert"); break
             }
-            let tree = ReliefPlanner.tree(pid, now)
-            let ls = await Task.detached { SystemReliefSignals.lstarts(tree) }.value
             ok = ledger.pause(target: s.target, kind: s.kind, name: s.name, mb: s.mb, pids: tree, lstarts: ls) != nil
             message = ok ? L("Paused \(Demo.mask(s.name)); resumes by itself within 30 min", "\(Demo.mask(s.name)) pausiert; läuft spätestens in 30 min von selbst weiter")
                          : L("Could not pause \(Demo.mask(s.name))", "\(Demo.mask(s.name)) ließ sich nicht pausieren")

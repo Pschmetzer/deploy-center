@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys disk clear docker-volumes` prunes only anonymous volumes, as its plan lists, also where an older Docker API would prune named ones; `deploys deploy-at` ticks that cannot get the list's lock start nothing (the next tick does); `deploys prs check off` reads every page of rules and says when the GitHub rule may stay; a worktree's backup folder is reserved before copying, so two clean-ups at once never mix their `.env` files
+- Session control: "Abort test …" shows only when a call runs over 60 s; a message that could not be sent comes back as the draft next to a newer one instead of replacing it
 - `deploys ack`: an ack is for the failing platform only; `deploys ack netlify/web` no longer marks a failing Vercel project of the same name as acknowledged
 - Relieve the Mac: pausing a process tree reads all start times with one `ps` in the background instead of one `ps` per process on the main thread, so the window no longer freezes for seconds on an overloaded Mac
 - Menu bar: two Claude Code sessions in the same folder each get their line (the menu dropped or mixed them up); in demo mode "Copy the command to resume it" copies no real folder

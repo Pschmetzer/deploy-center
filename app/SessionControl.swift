@@ -181,6 +181,15 @@ enum SessionControlText {
         return d
     }
 
+    /// A message `control send` refused comes back as the draft. When a newer draft was written meanwhile, both stay:
+    /// the newer one first, then the refused one.
+    static func restoreDraft(_ failed: String, for id: String, in drafts: [String: String]) -> [String: String] {
+        guard let now = drafts[id], !now.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, now != failed else {
+            return keepDraft(failed, for: id, in: drafts)
+        }
+        return keepDraft(now + "\n\n" + failed, for: id, in: drafts)
+    }
+
     /// The fixed templates, then the person's own (IDEEN-23 1): one per line of `custom`, trimmed, each once,
     /// at most ten. A line that looks like a secret is left out, so no key sits in a menu.
     static func allTemplates(custom: String) -> [String] {
@@ -1609,7 +1618,7 @@ struct SessionControlView: View {
                         composing = nil
                         drafts = SessionControlText.keepDraft("", for: s.session, in: drafts)
                         // A refused message (too long, no inbox) comes back as the draft, so the text is not lost.
-                        if !t.isEmpty { Task { if !(await store.send(s, text: t)) { drafts = SessionControlText.keepDraft(t, for: s.session, in: drafts) } } }
+                        if !t.isEmpty { Task { if !(await store.send(s, text: t)) { drafts = SessionControlText.restoreDraft(t, for: s.session, in: drafts) } } }
                     }.keyboardShortcut(.defaultAction).disabled(!SessionControlText.canSend(text))
                 }
             }.padding(16).frame(width: 420)
@@ -1773,7 +1782,7 @@ struct SessionControlView: View {
                     Button(L("Withdraw …", "Zurückziehen …")) { Task { await store.unsend(s) } }
                         .help(L("Take back the messages this session has not read yet", "Die Nachrichten zurücknehmen, die diese Sitzung noch nicht gelesen hat"))
                 }
-                if !s.calls.isEmpty { Button(L("Abort test …", "Test abbrechen …")) { Task { await store.abort(s) } } }
+                if !SessionControlText.abortCalls(s).isEmpty { Button(L("Abort test …", "Test abbrechen …")) { Task { await store.abort(s) } } }
                 Spacer()
                 if let u = SessionControlText.folderURL(s) {
                     Button { NSWorkspace.shared.activateFileViewerSelecting([u]) } label: { Image(systemName: "folder") }

@@ -388,6 +388,8 @@ expect "named worktree listed" "$(json=1 cli disk clear worktrees-idle --json | 
 cli disk clear worktrees-idle --yes >/dev/null 2>&1
 expect "named worktree removed by click" "$([ -d "$tmp/code/oldproj-side" ] && echo kept || echo gone)" gone
 expect "named change backed up" "$(git -C "$O" show "refs/deploy-center/backup/oldproj-oldproj-side:a.txt" 2>/dev/null | tail -n 1)" side
+# The backup folder is reserved before anything is copied (two retirements never share it); with nothing to copy it goes again.
+expect "no empty backup folder left" "$([ -e "$DEPLOYS_CONFIG/disk/backup/oldproj-oldproj-side" ] && echo left || echo none)" none
 
 # auto-all: the automatic run also retires old worktrees, once a day even with room.
 expect "auto-all off by default" "$(cli disk auto-all)" off
@@ -519,7 +521,7 @@ expect "docker-volumes: no prune without --yes" "$(grep -c 'prune' "$calls")" 0
 cli disk free --yes >/dev/null 2>&1
 expect "docker-volumes: never by disk free" "$(grep -c 'volume prune' "$calls")" 0
 cli disk clear docker-volumes --yes >/dev/null 2>&1
-expect "docker-volumes: docker volume prune -f" "$(grep -c '^docker volume prune -f$' "$calls")" 1
+expect "docker-volumes: docker volume prune -f, anonymous ones only" "$(grep -c '^docker volume prune -f --filter label=com.docker.volume.anonymous$' "$calls")" 1
 
 # dedupe: identical files in node_modules and worktrees become APFS clones (macOS only).
 D="$tmp/dd"; mkdir -p "$D/a/node_modules/x" "$D/b/node_modules/x" "$D/c/.claude/worktrees/w/lib" "$D/a/src"

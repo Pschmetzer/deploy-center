@@ -111,13 +111,14 @@ deployat_plan() {
 # deployat_take_due <now>: prints the due plans and takes them off the list in one step under the lock, so two ticks
 # at once (launchd and a hand-run tick) never both get the same plan.
 deployat_take_due() {
-  local f l="" all rc=0; f="$(deployat_file)"
-  file_lock "$f" && l=1
+  local f all rc=0; f="$(deployat_file)"
+  # No lock, no plans: a tick that read them without it could start a plan another tick has taken. The next tick retries.
+  file_lock "$f" || { echo "The deploy-at list is busy; tried again at the next tick." >&2; return 1; }
   all="$(deployat_load)"
   if jq -e --argjson now "$1" 'any(.[]; .at <= $now)' <<<"$all" >/dev/null; then
     jq -c --argjson now "$1" '[.[] | select(.at > $now)]' <<<"$all" | atomic_write "$f" || rc=1
   fi
-  [ -z "$l" ] || file_unlock "$f"
+  file_unlock "$f"
   [ "$rc" = 0 ] || return 1
   jq -c --argjson now "$1" '[.[] | select(.at <= $now)]' <<<"$all"
 }

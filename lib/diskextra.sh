@@ -80,7 +80,8 @@ disk_clear_more_run() {
       return "$rc" ;;
     docker-volumes)
       disk_docker_up || { echo "Docker does not run: start Docker Desktop first." >&2; return 1; }
-      "${DEPLOYS_DOCKER_BIN:-docker}" volume prune -f ;;
+      # Only what the plan lists: anonymous volumes. An older API (DOCKER_API_VERSION) prunes named ones too otherwise.
+      "${DEPLOYS_DOCKER_BIN:-docker}" volume prune -f --filter label=com.docker.volume.anonymous ;;
     *) declare -F disk_apps_run >/dev/null && disk_apps_run "$1" ;;
   esac
 }

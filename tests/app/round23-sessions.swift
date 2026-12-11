@@ -21,6 +21,9 @@ import AppKit
     expect("23-2 others stay", kept["b"] ?? "nil", "other")
     expect("23-2 blank removes", SessionControlText.keepDraft("  \n", for: "a", in: kept)["a"] ?? "nil", "nil")
     expect("23-2 sent removes", SessionControlText.keepDraft("", for: "a", in: kept).count, 1)
+    // A refused send comes back as the draft; a newer draft written meanwhile is kept too, first.
+    expect("23-2 refused send restored", SessionControlText.restoreDraft("A", for: "a", in: [:])["a"] ?? "nil", "A")
+    expect("23-2 refused send after a newer draft", SessionControlText.restoreDraft("A", for: "a", in: ["a": "B"])["a"] ?? "nil", "B\n\nA")
 }
 
 @MainActor func suite_round23_ended() {

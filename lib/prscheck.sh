@@ -313,8 +313,13 @@ PROMPT
 # rules (a private repo on a free plan) it says so; the check and the merges work there all the same.
 # The rule `auto` added goes with the check: otherwise no deploy-center/verify ever comes and nothing can merge.
 prscheck_ruleset_off() {  # <repo>
-  local id
-  for id in $(gh api "repos/$1/rulesets" --jq '.[] | select(.name == "Deploy Center check") | .id' </dev/null 2>/dev/null); do
+  local id ids
+  # Every page: a repo can have up to 75 rulesets. A failed lookup says so instead of leaving the rule silently.
+  if ! ids="$(gh api --paginate "repos/$1/rulesets?per_page=100" --jq '.[] | select(.name == "Deploy Center check") | .id' </dev/null 2>/dev/null)"; then
+    echo "  Could not read the rules of $1 on GitHub: the rule \"Deploy Center check\" may stay. Run off again, or remove it in GitHub > Settings > Rules."
+    return 0
+  fi
+  for id in $ids; do
     case "$id" in ''|*[!0-9]*) continue ;; esac
     if gh api -X DELETE "repos/$1/rulesets/$id" </dev/null >/dev/null 2>&1; then echo "  The rule \"Deploy Center check\" on GitHub is removed."
     else echo "  The rule \"Deploy Center check\" stays on GitHub (could not remove it): GitHub > Settings > Rules."; fi
