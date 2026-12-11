@@ -87,8 +87,15 @@ cf_toggle_on() { [ "${DEPLOYS_CLOUDFLARE_TOGGLE:-}" = 1 ]; }
 
 # The token: the environment first, then the keychain. key_of from `deploys` when it has one.
 cloudflare_key() {
-  if [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then printf '%s' "$CLOUDFLARE_API_TOKEN"; return; fi
-  if declare -F key_of >/dev/null; then key_of cloudflare && return; fi
+  # key_of reads CLOUDFLARE_API_TOKEN first and refuses a quote or line break in it (the key goes
+  # into a line of curl's config, where such a character would add a directive). On its own (no
+  # deploys loaded) the same check is done here.
+  if declare -F key_of >/dev/null; then key_of cloudflare && return
+    [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || return 1
+  elif [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
+    case "$CLOUDFLARE_API_TOKEN" in *[\"\\]*|*$'\n'*|*$'\r'*) die "CLOUDFLARE_API_TOKEN has a character that cannot be in a key (quote, backslash or line break).";; esac
+    printf '%s' "$CLOUDFLARE_API_TOKEN"; return
+  fi
   security find-generic-password -a "$USER" -s "$CLOUDFLARE_KEYCHAIN" -w 2>/dev/null \
     || die "No Cloudflare API token. Create one (template \"Edit Cloudflare Pages\" or permission Pages: Edit) at dash.cloudflare.com > My Profile > API Tokens, then: deploys cloudflare set-key"
 }
