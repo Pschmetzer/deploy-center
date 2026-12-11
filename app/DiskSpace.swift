@@ -91,6 +91,7 @@ enum DiskText {
         case "archive-projects": return L("Projects untouched for 60 days, all pushed (archive)", "Seit 60 Tagen unberührte, ganz gepushte Projekte (archivieren)")
         case "worktrees-idle": return L("Unused project folders (worktrees)", "Ungenutzte Projektordner (Worktrees)")
         case "deps": return L("node_modules of idle projects", "node_modules ruhender Projekte")
+        case "scratch-dirs": return L("Your old scratch folders", "Deine alten Arbeitsordner (Cache)")
         case "transcripts": return L("Old Claude Code transcripts", "Alte Claude-Code-Verläufe")
         default: return id
         }
