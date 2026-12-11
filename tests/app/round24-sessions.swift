@@ -32,3 +32,42 @@ import AppKit
     expect("24-3 longest", SessionControlText.longestWaiting([short, busy, long])?.session ?? "nil", "long")
     expect("24-3 none waits", SessionControlText.longestWaiting([busy])?.session ?? "nil", "nil")
 }
+
+@MainActor func suite_round24_menu() {
+    // 4: up to three, stuck first, then waiting by longest idle.
+    let s = controlSession("s", state: "working", stuck: true)
+    let w1 = controlSession("w1", state: "waiting", idleS: 120), w2 = controlSession("w2", state: "waiting", idleS: 720)
+    let w3 = controlSession("w3", state: "waiting", idleS: 60), busy = controlSession("b", state: "working")
+    let lines = SessionControlText.menuLines([busy, w1, s, w2, w3])
+    expect("24-4 three", lines.count, 3)
+    expect("24-4 stuck first", lines.first ?? "nil", L("shop – hangs", "shop – hängt"))
+    expect("24-4 longest waiting next", lines.dropFirst().first ?? "nil", L("shop – waits 12 min", "shop – wartet seit 12 min"))
+    expect("24-4 nothing to say", SessionControlText.menuLines([busy]).count, 0)
+}
+
+@MainActor func suite_round24_handed() {
+    // 5: the handed-over lines with a heading; nothing for no lines.
+    expect("24-5 copy", SessionControlText.handedCopy(folder: "shop", lines: ["10:02 · send · Run the tests."]),
+           L("Handed over to shop:", "An shop übergeben:") + "\n10:02 · send · Run the tests.")
+    expect("24-5 nothing", SessionControlText.handedCopy(folder: "shop", lines: []), "")
+}
+
+@MainActor func suite_round24_pause() {
+    // 6: paused until a time in the future; 0 or a past time is not paused.
+    let now = Date(timeIntervalSince1970: 100_000)
+    expect("24-6 paused", SessionControlText.isPaused(until: 103_600, now: now), true)
+    expect("24-6 not set", SessionControlText.isPaused(until: 0, now: now), false)
+    expect("24-6 over", SessionControlText.isPaused(until: 99_000, now: now), false)
+    let t = uiTime(Date(timeIntervalSince1970: 103_600))
+    expect("24-6 text", SessionControlText.pauseText(until: 103_600, now: now) ?? "nil", L("Notifications paused until \(t)", "Mitteilungen pausiert bis \(t)"))
+    expect("24-6 no text when not paused", SessionControlText.pauseText(until: 0, now: now) ?? "nil", "nil")
+}
+
+@MainActor func suite_round24_long() {
+    // 7: a hint from eight hours on; nothing before, nothing without a start.
+    let s = controlSession20("a", extra: #","startedAt":1000"#)
+    expect("24-7 before", SessionControlText.longHint(s, now: Date(timeIntervalSince1970: 1000 + 7 * 3600)) ?? "nil", "nil")
+    expect("24-7 after nine hours", SessionControlText.longHint(s, now: Date(timeIntervalSince1970: 1000 + 9 * 3600)) ?? "nil",
+           L("Running for 9 h – maybe time to start afresh", "Läuft seit 9 h – vielleicht neu beginnen"))
+    expect("24-7 no start", SessionControlText.longHint(controlSession20("b"), now: Date()) ?? "nil", "nil")
+}

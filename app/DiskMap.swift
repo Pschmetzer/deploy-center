@@ -19,7 +19,7 @@ struct DiskMap: Decodable {
     let snapshots: Int
     let volumes: [Volume]
     let runtimes: [Runtime]
-    let nodes: [Node]
+    var nodes: [Node]
     let bigFiles: [BigFile]
     let cached: Bool?
     let ageSec: Int?
@@ -72,6 +72,24 @@ enum DiskMapText {
     /// "+3.2 GB"
     static func plus(_ kb: Int) -> String { "+" + DiskText.gb(kb) }
 
+    /// What a row of the tree can do about its folder.
+    enum Action: Equatable { case clear(String), plan, trash }
+    static func action(_ n: DiskMap.Node) -> Action? {
+        switch n.kind {
+        case "worktrees": return .clear("worktrees-idle")
+        case "caches": return .clear("caches")
+        case "docker": return .clear("docker")
+        case "git": return .clear("git-repack")
+        case "deploys-scan", "transcripts": return .plan
+        case "your-files":
+            // Only folders inside the standard ones (Downloads, Movies …), never those folders themselves.
+            let h = NSHomeDirectory()
+            guard n.path.hasPrefix(h + "/"), n.path.dropFirst(h.count + 1).contains("/") else { return nil }
+            return .trash
+        default: return nil
+        }
+    }
+
     static func short(_ p: String) -> String {
         let h = NSHomeDirectory()
         return p.hasPrefix(h) ? "~" + p.dropFirst(h.count) : p
@@ -86,6 +104,16 @@ final class DiskMapModel: ObservableObject {
     @Published var scanning = false
     @Published var error: String?
 
+    /// Moves a folder to the Trash (never deletes it) and takes it and what lies inside it off the map.
+    func recycle(_ n: DiskMap.Node) async {
+        do {
+            _ = try await NSWorkspace.shared.recycle([URL(fileURLWithPath: n.path)])
+            map?.nodes.removeAll { $0.path == n.path || $0.path.hasPrefix(n.path + "/") }
+            DiskModel.shared.done = L("Moved to the Trash: ", "In den Papierkorb gelegt: ") + DiskMapText.short(n.path)
+            DiskModel.shared.poll()
+        } catch { self.error = error.localizedDescription }
+    }
+
     func load(refresh: Bool) async {
         guard !scanning else { return }
         scanning = true; error = nil
@@ -99,6 +127,10 @@ final class DiskMapModel: ObservableObject {
 
 struct DiskMapSection: View {
     @ObservedObject var model = DiskMapModel.shared
+    @ObservedObject var disk = DiskModel.shared
+    @State private var toClear: String?
+    @State private var toTrash: DiskMap.Node?
+    @State private var confirmingPlan = false
     @State private var expanded: Set<String> = []
     @State private var showAll = false
 
@@ -123,10 +155,26 @@ struct DiskMapSection: View {
                    "Jeder Ordner ab 0,5 GB auf diesem Mac, mit Erklärung. Läuft im Hintergrund mit niedrigster Priorität (oft 15–30 Minuten)."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let e = model.error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
+            if let e = disk.error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
+            if let d = disk.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
             if let m = model.map { content(m) }
             DiskDupesView()
         }
         .task { if model.map == nil { await model.load(refresh: false) } }
+        .sheet(isPresented: $confirmingPlan) { DiskFreeConfirm(shown: $confirmingPlan) }
+        .alert(toClear.map { L("Delete \(DiskText.name($0))?", "\(DiskText.name($0)) löschen?") } ?? "",
+               isPresented: Binding(get: { toClear != nil }, set: { if !$0 { toClear = nil } }), presenting: toClear) { id in
+            Button(L("Delete", "Löschen"), role: .destructive) { Task { await disk.clear(id) } }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        } message: { id in Text(DiskText.clearWhat(id)) }
+        .alert(L("Move to the Trash?", "In den Papierkorb legen?"),
+               isPresented: Binding(get: { toTrash != nil }, set: { if !$0 { toTrash = nil } }), presenting: toTrash) { n in
+            Button(L("Move to the Trash", "In den Papierkorb legen"), role: .destructive) { Task { await model.recycle(n) } }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        } message: { n in
+            Text(L("“\(DiskMapText.short(n.path))” (\(DiskText.gb(n.kb))) goes to the Trash. Nothing is deleted: the space comes back only when you empty the Trash, and until then you can put it back.",
+                   "„\(DiskMapText.short(n.path))“ (\(DiskText.gb(n.kb))) kommt in den Papierkorb. Gelöscht wird nichts: Der Platz wird erst frei, wenn du den Papierkorb leerst, bis dahin lässt es sich zurücklegen."))
+        }
     }
 
     @ViewBuilder private func content(_ m: DiskMap) -> some View {
@@ -220,6 +268,31 @@ struct DiskMapSection: View {
             .help(L("Show in Finder", "Im Finder zeigen"))
     }
 
+    /// The cleanup that fits the folder's kind: a `disk clear` category, the plan of the button, or the Trash.
+    @ViewBuilder private func actionButton(_ n: DiskMap.Node) -> some View {
+        switch DiskMapText.action(n) {
+        case .clear(let id)?:
+            if disk.clearing == id {
+                ProgressView().controlSize(.small).frame(width: 130, alignment: .trailing)
+            } else {
+                Button(L("Clean up …", "Aufräumen …")) { toClear = id }
+                    .controlSize(.small).frame(width: 130, alignment: .trailing)
+                    .disabled(disk.clearing != nil || disk.freeing)
+                    .help(DiskText.clearWhat(id))
+            }
+        case .plan?:
+            Button(L("Free space …", "Platz freigeben …")) { Task { if await disk.prepare() { confirmingPlan = true } } }
+                .controlSize(.small).frame(width: 130, alignment: .trailing)
+                .disabled(disk.freeing || disk.preparing)
+                .help(L("Shows what the button frees, old ones of these included, and asks first.", "Zeigt, was der Knopf freigibt, alte davon eingeschlossen, und fragt vorher."))
+        case .trash?:
+            Button(L("Move to the Trash …", "In den Papierkorb …")) { toTrash = n }
+                .controlSize(.small).frame(width: 130, alignment: .trailing)
+        case nil:
+            Color.clear.frame(width: 130, height: 1)
+        }
+    }
+
     private func tree(_ n: DiskMap.Node, _ nodes: [DiskMap.Node], _ top: Int, _ depth: Int) -> AnyView {
         let kids = children(of: n.path, in: nodes)
         let open = expanded.contains(n.path)
@@ -252,6 +325,7 @@ struct DiskMapSection: View {
                 }
                 Text(DiskText.gb(n.kb)).monospacedDigit().frame(width: 70, alignment: .trailing)
                 reveal(n.path)
+                actionButton(n)
             }
             .padding(.leading, CGFloat(depth) * 18)
             if open { ForEach(kids) { k in tree(k, nodes, top, depth + 1) } }

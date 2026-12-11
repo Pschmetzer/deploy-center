@@ -302,7 +302,7 @@ render_json() {
 render_deploy_json() {
   local id sha="" cc="" lock body out
   local name="${1:?service}" svc
-  id="$(render_id_of "$name")"; shift || true
+  id="$(render_id_of "$name")" || exit 1; shift || true
   while [ $# -gt 0 ]; do case "$1" in --sha) sha="${2:?commit}"; shift;; --clear-cache|--no-cache) cc=1;; --preview) die "Render cannot deploy a preview";; "") ;; *) die "Unknown option $1. Usage: deploy-json <service> [--sha <commit>] [--no-cache]";; esac; shift; done
   # Production waits for its approvals (two-person rule); the commit checked is the one deployed.
   # Render has no deploy for cron jobs (HTTP 400): they run the latest commit by themselves.
@@ -348,7 +348,7 @@ render_cancel() {
 # wasLive, liveId}; reads only. render_rollback uses it, so `deploys rollback <p> --dry-run` names the same one.
 render_rollback_target() {
   local id t
-  id="$(render_id_of "${1:?service}")"
+  id="$(render_id_of "${1:?service}")" || exit 1
   t="$(render_call GET "/services/$id/deploys?limit=20" | jq -c '[.[].deploy | select(.status=="live")][0] as $live | ($live.commit.id // "") as $cur
       | [.[].deploy | select(.status=="deactivated" and ((.commit.id // "") != $cur))][0] as $t
       | if $t == null then empty else {id:$t.id, sha:($t.commit.id // null), createdAt:((($t.finishedAt // $t.createdAt // "") | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null)),
@@ -359,7 +359,7 @@ render_rollback_target() {
 
 render_rollback() {
   local id prev
-  id="$(render_id_of "${1:?service}")"
+  id="$(render_id_of "${1:?service}")" || exit 1
   prev="$(render_rollback_target "$1" | jq -r .id)" || exit 1
   [ -n "$prev" ] || die "No earlier live deploy to roll back to"
   render_call POST "/services/$id/rollback" "{\"deployId\":\"$prev\"}" | jq --arg s "$id" '{id, serviceId:$s, state:.status}'
@@ -471,7 +471,7 @@ render_cli_deploy() { render_deploy_json "$@" | jq -r '"Render: deploy started (
 
 # render status <service name or srv- id> <deploy id>
 render_cli_status() {
-  local id; id="$(render_id_of "${1:?Usage: deploys render status <service> <deploy id>}")"
+  local id; id="$(render_id_of "${1:?Usage: deploys render status <service> <deploy id>}")" || exit 1
   render_call GET "/services/$id/deploys/${2:?Usage: deploys render status <service> <deploy id>}" | jq '{id, state:.status}'
 }
 
