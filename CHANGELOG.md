@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keyboard shortcuts (⌘/): a search field filters the list.
 - Main window: ⌥⌘A copies the repo address of the highlighted row.
 - Claude Code sessions window: a long folder name is cut in the middle; its tooltip shows the whole path.
 - Claude Code sessions window: "Hide" clears the "Just ended" lines until another session ends.
