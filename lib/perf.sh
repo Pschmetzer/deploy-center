@@ -326,10 +326,10 @@ perf_main() {
     shed)
       declare -F perf_shed_main >/dev/null || { echo "perf shed needs lib/perfshed.sh next to perf.sh" >&2; return 1; }
       perf_shed_main ${rest[@]+"${rest[@]}"} ;;
-    clean|reap|tick|install|uninstall|hook)
+    clean|reap|tick|resume|install|uninstall|hook)
       declare -F perfclean_main >/dev/null || { echo "perf $sub needs lib/perfclean.sh next to perf.sh" >&2; return 1; }
       perfclean_main "$sub" ${rest[@]+"${rest[@]}"} ;;
-    *) echo "Usage: deploys perf status|wait|gate|clean|reap|shed|finished|mcp|consumers|docker|stop|wake|install|uninstall|hook [--json]" >&2; return 2 ;;
+    *) echo "Usage: deploys perf status|wait|gate|clean|reap|shed|finished|mcp|consumers|docker|stop|wake|resume|install|uninstall|hook [--json]" >&2; return 2 ;;
   esac
 }
 

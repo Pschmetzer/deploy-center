@@ -32,6 +32,7 @@ MainActor.assumeIsolated {
     suite_round15_a11y()
     suite_today()
     suite_cooling()
+    suite_relief()
     insightsAppTests(expect); insightsAppTests2(expect)
 }
 

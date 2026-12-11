@@ -32,7 +32,7 @@ perf_candidates() {
   # One lsof for the working folders of all node processes (and the checks that run as their own binary).
   cwds="$(perf_src cwd lsof -a -d cwd -u "$me" -c node -c tsc -c esbuild -c next-buil -c vitest -Fpn | awk '/^p/ {p = substr($0, 2)} /^n/ {print p "\t" substr($0, 2)}')"
   { echo "$jobs"; echo "@@"; echo "$listen"; echo "@@"; echo "$cwds"; echo "@@"; perf_src psu ps -U "$me" -o pid=,ppid=,etime=,tty=,args=; } | awk -F'\n' \
-    -v self="$$" -v prot="$PERF_PROTECT_RE" -v sess="$(perf_session_cwds 2>/dev/null | tr '\n' '\t')" "$PERF_AWK_FN"'
+    -v self="$$" -v paused=" $(perf_relief_pids) " -v prot="$PERF_PROTECT_RE" -v sess="$(perf_session_cwds 2>/dev/null | tr '\n' '\t')" "$PERF_AWK_FN"'
     function secs(e,   d, n, t, s) { d = 0; if (e ~ /-/) { d = substr(e, 1, index(e, "-") - 1); e = substr(e, index(e, "-") + 1) }
       n = split(e, t, ":"); s = 0; for (i = 1; i <= n; i++) s = s * 60 + t[i]; return d * 86400 + s }
     function isdev(a,   w) { w = base(substr(a, 1, index(a " ", " ") - 1))
@@ -45,7 +45,7 @@ perf_candidates() {
       a = line; sub(/^[0-9]+ +[0-9]+ +[^ ]+ +[^ ]+ +/, "", a); P[pid] = pp; A[pid] = a; AGE[pid] = secs(et); TTY[pid] = f[4]; order[++np] = pid }
     END {
       for (k = 1; k <= np; k++) { pid = order[k]; a = A[pid]
-        if (pid == self || (pid in job) || a ~ prot) continue
+        if (pid == self || (pid in job) || a ~ prot || index(paused, " " pid " ")) continue
         rule = ""; live = 0; q = P[pid]; hops = 0
         while (q > 1 && hops < 40) { if (A[q] ~ /claude-code\/[^ ]*\/claude( |$)|\/\.local\/bin\/claude( |$)/) live = 1; q = P[q]; hops++ }
         if (a ~ /next dev|vite( |$)/ && TTY[pid] ~ /^\?+$/ && AGE[pid] > 7200 && !live) {
@@ -295,6 +295,7 @@ perf_tick_main() {
   ! declare -F perf_shed_tick >/dev/null || perf_shed_tick "$snap" || true
   ! declare -F perf_finished_tick >/dev/null || perf_finished_tick || true
   ! declare -F disk_tick >/dev/null || disk_tick || true
+  [ ! -f "$(perf_relief_file)" ] || perf_relief_resume >/dev/null || true
   declare -F perf_caches >/dev/null && perf_caches measure >/dev/null 2>&1 &
   lastc="$(cat "$PERF_DIR/last-clean" 2>/dev/null || echo 0)"
   if [ $(( now - lastc )) -ge 600 ]; then
@@ -302,6 +303,71 @@ perf_tick_main() {
     if [ "$(jq -r .clean <<<"$conf")" = true ]; then json=0 perf_clean_main --yes --quiet; else json=0 perf_clean_main --dry-run --quiet; fi
   fi
   return 0
+}
+
+# What the app paused ("Relieve the Mac", app/Relief.swift): perf/relief-paused.json, [{target, name, deadline,
+# procs: [{pid, start, lstart}]}]. The cleanup passes leave those pids alone; the tick sends SIGCONT once a deadline
+# (30 min after the pause) is past, so a crashed or force-quit app never leaves anything frozen. Only the same process:
+# `ps -o lstart=` must still be the start time the app wrote, a reused pid is skipped.
+perf_relief_file() { echo "$PERF_DIR/relief-paused.json"; }
+perf_relief_pids() { jq -r '[.[].procs[].pid] | map(tostring) | join(" ")' "$(perf_relief_file)" 2>/dev/null || true; }
+perf_relief_lstart() { LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null | sed 's/  */ /g; s/^ //; s/ $//'; }
+
+# The file is shared with the app: both change it only under perf/relief-paused.json.lock (a folder; mkdir is atomic,
+# with the owner's pid in it), so neither drops what the other just added. A lock is taken over only when it is older
+# than a minute and its owner is gone (a crashed writer), never while the owner lives, even if it was suspended.
+perf_relief_lock() {
+  local d i=0 o; d="$(perf_relief_file).lock"
+  while ! mkdir "$d" 2>/dev/null; do
+    if [ -n "$(find "$d" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then
+      o="$(cat "$d/pid" 2>/dev/null)"
+      if [ -z "$o" ] || ! kill -0 "$o" 2>/dev/null; then rm -rf "$d"; continue; fi
+    fi
+    i=$((i + 1)); [ "$i" -lt 60 ] || return 1
+    sleep 0.05
+  done
+  echo "$$" > "$d/pid"
+}
+perf_relief_unlock() { rm -rf "$(perf_relief_file).lock" 2>/dev/null || true; }
+
+# perf_relief_resume [all]: SIGCONT for the entries past their deadline (all: every entry). An entry leaves the file only
+# when each of its processes was continued, is gone or is another process now (start time changed); one whose state
+# could not be read (ps failed, kill failed) stays for the next try. Prints how many were continued.
+perf_relief_resume() {
+  local f now cut n=0 t pid ls cur bad=""
+  f="$(perf_relief_file)"; [ -f "$f" ] || { echo 0; return 0; }
+  now="$(perf_now)"; cut="$now"; [ "${1:-}" = all ] && cut=99999999999
+  perf_relief_lock || { echo 0; return 0; }
+  while IFS="$(printf '\t')" read -r t pid ls; do
+    case "$pid" in ''|*[!0-9]*) continue ;; esac
+    cur="$(perf_relief_lstart "$pid")"
+    if [ -z "$cur" ]; then
+      ! kill -0 "$pid" 2>/dev/null || bad="$bad$t
+"
+    elif [ "$cur" = "$ls" ]; then
+      if kill -CONT "$pid" 2>/dev/null; then n=$((n + 1)); perf_log "relief: CONT $pid (paused from the app, $( [ "${1:-}" = all ] && echo "resumed by hand" || echo "past its 30 min limit" ))"
+      else bad="$bad$t
+"; fi
+    fi
+  done <<EOF2
+$(jq -r --argjson n "$cut" '.[] | select((.deadline // 0) <= $n) | .target as $t | .procs[] | "\($t)\t\(.pid)\t\(.lstart // "")"' "$f" 2>/dev/null)
+EOF2
+  if ( umask 077; jq -c --argjson n "$cut" --arg bad "$bad" '($bad | split("\n")) as $b | [.[] | select((.deadline // 0) > $n or ([.target] | inside($b)))]' "$f" > "$f.$$" 2>/dev/null ); then
+    if [ "$(cat "$f.$$")" = "[]" ]; then rm -f "$f" "$f.$$"; else mv -f "$f.$$" "$f"; fi
+  else rm -f "$f.$$"; fi
+  perf_relief_unlock
+  echo "$n"
+}
+
+# perf_resume_main [--yes]: lists what the app paused; with --yes resumes all of it now.
+perf_resume_main() {
+  local f n; f="$(perf_relief_file)"
+  if [ ! -f "$f" ] || [ "$(jq -r 'length' "$f" 2>/dev/null || echo 0)" = 0 ]; then echo "perf resume: nothing is paused."; return 0; fi
+  if [ "${1:-}" != --yes ]; then
+    jq -r --argjson n "$(perf_now)" '.[] | "paused  \(.name)  (\(.procs | length) processes, resumes by itself in \(((.deadline // 0) - $n) / 60 | if . < 0 then 0 else floor end) min)"' "$f"
+    echo "deploys perf resume --yes resumes them now."; return 0
+  fi
+  n="$(perf_relief_resume all)"; echo "perf resume: $n processes resumed."
 }
 
 perf_hook_json() {  # the PreToolUse entry for ~/.claude/settings.json
@@ -314,6 +380,7 @@ perfclean_main() {
     clean) perf_clean_main "$@" ;;
     reap) perf_reap_main "$@" ;;
     tick) perf_tick_main ;;
+    resume) perf_resume_main "$@" ;;
     hook)
       echo "The Claude Code hook (integrations/claude-code/hooks/perf-gate.sh): copy it to ~/.claude/hooks/perf-gate.sh"
       echo "and add this entry to \"hooks\".\"PreToolUse\" in ~/.claude/settings.json (nothing is changed here):"

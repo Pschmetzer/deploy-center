@@ -119,6 +119,7 @@ final class PerfMonitor: ObservableObject {
                 let s = self?.status
                 let fresh = s.map { Date().timeIntervalSince1970 - Double($0.time) < 180 } ?? false
                 await AppQuitter.shared.tick(level: fresh ? (s?.level ?? "unknown") : "unknown", memoryTight: fresh && (s?.memoryTight ?? false))
+                await ReliefCenter.shared.tick()  // "Relieve the Mac": suggestions and resuming (ReliefView.swift)
                 try? await Task.sleep(nanoseconds: 30_000_000_000)
             }
         }
@@ -177,23 +178,29 @@ final class PerfMonitor: ObservableObject {
         if let r = try? await Tool.json(["perf", "reap", "--all", "--json"], as: ReapAnswer.self, timeout: 60), r.runs != runs { runs = r.runs }
     }
 
-    /// Stop one run with its whole process tree: only from a click.
-    func stopRun(_ r: CheckRun) async {
+    /// Stop one run with its whole process tree: only from a click. True when it was stopped.
+    @discardableResult
+    func stopRun(_ r: CheckRun) async -> Bool {
+        var ok = false
         do {
             _ = try await Tool.run(["perf", "reap", "--pid", String(r.pid), "--yes"], timeout: 60)
-            message = L("Stopped \(r.key)", "\(r.key) beendet")
+            message = L("Stopped \(r.key)", "\(r.key) beendet"); ok = true
         } catch { message = LogTools.maskSecrets(error.localizedDescription) }
         await refreshRuns(force: true)
+        return ok
     }
 
     /// Stop or wake one stack: only from a click. Containers, volumes and data stay.
-    func act(_ stack: String, wake: Bool) async {
+    @discardableResult
+    func act(_ stack: String, wake: Bool) async -> Bool {
         let args = wake ? ["perf", "wake", stack] : ["perf", "stop", stack, "--yes"]
+        var ok = false
         do {
             _ = try await Tool.run(args, timeout: 120)
-            message = wake ? L("Started \(stack)", "\(stack) gestartet") : L("Stopped \(stack)", "\(stack) gestoppt")
+            message = wake ? L("Started \(stack)", "\(stack) gestartet") : L("Stopped \(stack)", "\(stack) gestoppt"); ok = true
         } catch { message = LogTools.maskSecrets(error.localizedDescription) }
         await refreshDocker(force: true)
+        return ok
     }
 
     /// The menu bar icon: the SF Symbol, and with a level a colored dot at its lower right. Without a level it stays a
@@ -335,6 +342,7 @@ struct PerfPanel: View {
                        "Last \(String(format: "%.1f", s.load.one)) auf \(s.load.cores) Kernen · Swap \(PerfText.gb(s.swap.usedMB)) · \(s.claudeSessions) Claude-Code-Sitzungen · \(s.checks.running) schwere Checks (Grenze \(s.checks.cap))"))
                     .font(.caption).foregroundStyle(.secondary)
                 Text(PerfText.admit(s)).font(.caption)
+                ReliefSection()
                 Divider()
                 PerfHistoryCharts(s: s)
                 Divider()

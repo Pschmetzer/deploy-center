@@ -595,6 +595,9 @@ struct SettingsView: View {
         s.pendingDeployAll = true
     }
 
+    /// Nothing the person paused in "Relieve the Mac" stays frozen after Deploy Center (ReliefView.swift).
+    func applicationWillTerminate(_ notification: Notification) { ReliefCenter.shared.resumeAll() }
+
     func applicationDidFinishLaunching(_ notification: Notification) { SessionsWatch.shared.start(); DesktopSessionsMonitor.shared.start(); PRsWatch.shared.start(); StrandedMonitor.shared.start() }
 
     func attach(_ s: Store) {
