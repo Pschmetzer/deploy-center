@@ -187,7 +187,8 @@ expect "temp files: no <name>.err next to the output file" "$(grep -c '"\$out.er
 # --- headers from the environment ---
 hook_cli add ci "https://api.github.com/repos/me/app/actions/workflows/deploy.yml/dispatches" \
   --header 'Authorization: Bearer $GH_DISPATCH' --header 'Accept: application/vnd.github+json' --body '{"ref":"main"}' >/dev/null
-out="$(env -u GH_DISPATCH bash -c '. ./deploys; . ./providers/hook.sh; hook_deploy_json ci' 2>&1)"
+# A shell of its own: the stand-in lookup again, so no real DNS answer (or its absence) decides the test.
+out="$(env -u GH_DISPATCH bash -c '. ./deploys; . ./providers/hook.sh; hook_resolve() { echo 93.184.216.34; }; hook_deploy_json ci' 2>&1)"
 expect "an unset header variable stops the trigger" "$?:$(grep -c 'needs $GH_DISPATCH' <<< "$out")" "1:1"
 unlock; out="$(GH_DISPATCH=tok-s3cr3t hook_deploy_json ci 2>&1)"
 expect "a header variable is expanded" "$?:$(grep -c '^header = "Authorization: Bearer tok-s3cr3t"' "$CURLCFG")" "0:1"
