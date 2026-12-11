@@ -47,3 +47,11 @@ import AppKit
     expect("22-5 off keeps all", SessionControlText.onlyWaiting(list, false).count, 3)
     expect("22-5 title", SessionControlText.onlyWaitingTitle(2), L("Only waiting (2)", "Nur wartende (2)"))
 }
+
+@MainActor func suite_round22_status() {
+    // 6: the one-click question, not while a message waits.
+    expect("22-6 the status template", SessionControlText.statusQuestion, L("What is the status? Answer in three lines.", "Wie ist der Stand? Antworte in drei Zeilen."))
+    expect("22-6 can ask", SessionControlText.canAskStatus(controlSession20()), true)
+    expect("22-6 not while a message waits", SessionControlText.canAskStatus(controlSession20(pending: true)), false)
+    expect("22-6 not an ended session", SessionControlText.canAskStatus(controlSession20(state: "ended")), false)
+}
