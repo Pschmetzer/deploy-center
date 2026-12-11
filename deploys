@@ -471,9 +471,11 @@ readonly_from() {
 # and VERSION are found from here.
 script_dir() {
   local f="$1" d
-  while [ -L "$f" ]; do d="$(cd -P "$(dirname "$f")" && pwd)"; f="$(readlink "$f")"; case "$f" in /*) ;; *) f="$d/$f";; esac; done
-  cd -P "$(dirname "$f")" && pwd
+  while [ -L "$f" ]; do d="$(cd -P "$(dir_of "$f")" && pwd)"; f="$(readlink "$f")"; case "$f" in /*) ;; *) f="$d/$f";; esac; done
+  cd -P "$(dir_of "$f")" && pwd
 }
+# dirname of a file path without starting dirname (each start counts at every run of deploys).
+dir_of() { case "$1" in */*) local d="${1%/*}"; printf '%s\n' "${d:-/}" ;; *) echo . ;; esac; }
 # install_hint <tool>: the command that installs it here (Homebrew on macOS, the package manager on Linux), for doctor.
 install_hint() {
   local pm="" sudo=""
@@ -503,7 +505,7 @@ SELF_DIR="$(script_dir "${BASH_SOURCE[0]}")"
 deploys_dir() { printf '%s\n' "$SELF_DIR"; }
 # This script as it was called (a symlink stays a symlink), for the commands that run it again and
 # for launchd jobs. Not $0: that is the caller's name when the file is sourced (tests, bash -c).
-SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+SELF="$(cd "$(dir_of "${BASH_SOURCE[0]}")" && pwd)/${BASH_SOURCE[0]##*/}"
 # lib/ (team.sh, githost.sh, savings.sh) next to the script, as in a checkout and the app. Without
 # one there, the lib/ under a DEPLOYS_DIR from the environment (the Docker image keeps the files
 # apart). A copy of the script without either still deploys, and says so where it matters.
@@ -525,7 +527,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh"; fi
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscheck schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra; do
+for _l in names risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscheck schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -653,11 +655,13 @@ set -- ${args[@]+"${args[@]}"}
 # is off until `deploys providers enable <p>` (its meta says defaultOn). The choice is kept in
 # providers.json as {"enabled":[...]}; without that file, the defaults. In PROVIDERS order.
 PROVIDERS_FILE="$CONFIG_DIR/providers.json"
-meta_flag() { grep -Eq "\"$2\"[[:space:]]*:[[:space:]]*true" <<<"$("${1}_meta")"; }
+meta_flag() { local m re="\"$2\"[[:space:]]*:[[:space:]]*true"; m="$("${1}_meta")"; [[ "$m" =~ $re ]]; }
 # Kept per process (ENABLED_KEY/ENABLED_VAL) for as long as providers.json reads the same: lookup
 # and completion ask once per name or provider, and each answer used to start jq. Filled once in
 # this shell below, so the $(…) subshells inherit it.
 ENABLED_KEY=""; ENABLED_VAL=""
+# in_lines <word> <lines>: one of the lines is exactly the word (grep -qxF without a process).
+in_lines() { case $'\n'"$2"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac; return 1; }
 enabled_providers() {
   local p on="" raw="" key out=""
   # read, not cat: no process for the check.
@@ -665,19 +669,21 @@ enabled_providers() {
   key="$PROVIDERS_FILE:$raw"
   if [ -n "$ENABLED_KEY" ] && [ "$ENABLED_KEY" = "$key" ]; then [ -z "$ENABLED_VAL" ] || printf '%s\n' "$ENABLED_VAL"; return 0; fi
   if [ -n "$raw" ] && on="$(jq -r '.enabled // empty | .[]' <<<"$raw" 2>/dev/null)"; then
-    for p in "${PROVIDERS[@]}"; do grep -qxF "$p" <<<"$on" && out="${out:+$out$'\n'}$p"; done
+    for p in "${PROVIDERS[@]}"; do in_lines "$p" "$on" && out="${out:+$out$'\n'}$p"; done
   else
     # A broken file means the defaults (as without one), but never in silence: a provider that was
     # turned off may be read again.
     [ ! -s "$PROVIDERS_FILE" ] || echo "Warning: $PROVIDERS_FILE cannot be read; the default providers are on until it is fixed (deploys providers enable|disable rewrites it)." >&2
-    for p in "${PROVIDERS[@]}"; do meta_flag "$p" defaultOn && out="${out:+$out$'\n'}$p"; done
+    # Every meta in one subshell (one per provider was a start each): \001 <p> \002 <meta>, then matched in bash.
+    local metas re; metas="$(for p in "${PROVIDERS[@]}"; do printf '\001%s\002' "$p"; "${p}_meta" 2>/dev/null || true; done)"
+    for p in "${PROVIDERS[@]}"; do re=$'\001'"$p"$'\002''[^'$'\001'']*"defaultOn"[[:space:]]*:[[:space:]]*true'; [[ "$metas" =~ $re ]] && out="${out:+$out$'\n'}$p"; done
   fi
   ENABLED_KEY="$key"; ENABLED_VAL="$out"
   [ -z "$out" ] || printf '%s\n' "$out"
   return 0
 }
 enabled_providers >/dev/null
-is_enabled() { grep -qxF "$1" <<<"$(enabled_providers)"; }
+is_enabled() { in_lines "$1" "$(enabled_providers)"; }
 # Set up and switched on: the only providers the shared commands touch. A provider that is off
 # is never asked anything, not even whether it has a key.
 # One whose keychain cannot be read (locked under launchd) counts too: reading it then fails with
@@ -1042,29 +1048,7 @@ with_heads() {
 }
 
 
-# Names for tab completion and lookups, kept up to date by every list read: `names` (one per
-# line, read by the completion scripts already in people's shell profiles, and by `ignore`) and
-# names.json ([{name, platform, id}], read by lookup).
-remember_names() {  # remember_names <p>, the list on stdin
-  # In names.json this provider's entries are replaced by the fresh list, so a deleted project
-  # goes with the next read; `names` is made from names.json (it used to keep every name for ever).
-  # Two providers' lists are read at the same time: each writes its own temp file, and a lost
-  # race only costs a name until the next read, never the list itself.
-  local p="$1" list t; list="$(cat)"
-  t="$(mktemp "$CONFIG_DIR/names.XXXXXX" 2>/dev/null)" || return 0
-
-  { cat "$CONFIG_DIR/names.json" 2>/dev/null || echo '[]'; } \
-    | jq -c --arg p "$p" --argjson l "$(echo "$list" | jq -c 'if type == "array" then . else [] end' 2>/dev/null || echo '[]')" \
-        '(if type == "array" then . else [] end) | map(select(.platform != $p)) + ($l | map({name, platform:$p, id:(.id // .name)}))' \
-        > "$t" 2>/dev/null && mv -f "$t" "$CONFIG_DIR/names.json" 2>/dev/null; rm -f "$t"
-  t="$(mktemp "$CONFIG_DIR/names.XXXXXX" 2>/dev/null)" || return 0
-  # Only plain names: the completion scripts read this file, and a name like $(cmd) from a
-  # platform list must never reach a shell. ASCII classes in the C locale: [[:alnum:]] means other things in other locales.
-  jq -r '.[]? | .name' "$CONFIG_DIR/names.json" 2>/dev/null | { LC_ALL=C grep -E '^[A-Za-z0-9._:@ +,=-]+$' || true; } | sort -u > "$t" 2>/dev/null \
-    && mv -f "$t" "$CONFIG_DIR/names" 2>/dev/null; rm -f "$t" "$CONFIG_DIR/names.tmp" "$CONFIG_DIR/names.new"
-  return 0
-}
-
+declare -F remember_names >/dev/null || remember_names() { cat >/dev/null; }   # without lib/names.sh: no names kept
 # `deploys <p> json`: the provider's list, with the branch heads and the rule above.
 provider_json() {
   local p="$1" list; list="$("${p}_json")" || exit 1
@@ -1565,7 +1549,8 @@ api_url_ok "$AUTOFIX_API" || die "DEPLOYS_ROUTINE_API must be an https address (
 # then the default. 0 means no cap. A value that is not a whole number falls back to the default.
 af_limit() { # <env value> <json key> <default>
   local v="$1"
-  [ -n "$v" ] || v="$(jq -r --arg k "$2" '.[$k] // empty' "$CONFIG_DIR/autofix-limits.json" 2>/dev/null || true)"
+  # No file (the usual case): no jq at every start.
+  [ -n "$v" ] || [ ! -f "$CONFIG_DIR/autofix-limits.json" ] || v="$(jq -r --arg k "$2" '.[$k] // empty' "$CONFIG_DIR/autofix-limits.json" 2>/dev/null || true)"
   case "$v" in ''|*[!0-9]*) v="$3" ;; esac
   echo "$v"
 }

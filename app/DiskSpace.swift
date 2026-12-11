@@ -85,6 +85,7 @@ enum DiskText {
         case "git-repack": return L("Git history packed several times", "Mehrfach gepackte Git-Historie")
         case "sim-runtimes": return L("Older simulator runtimes", "Ältere Simulator-Runtimes")
         case "docker-volumes": return L("Unused Docker volumes", "Ungenutzte Docker-Volumes")
+        case "dedupe": return L("Identical files in node_modules and worktrees", "Gleiche Dateien in node_modules und Worktrees")
         case "worktrees-idle": return L("Unused project folders (worktrees)", "Ungenutzte Projektordner (Worktrees)")
         case "deps": return L("node_modules of idle projects", "node_modules ruhender Projekte")
         case "transcripts": return L("Old Claude Code transcripts", "Alte Claude-Code-Verläufe")
@@ -93,7 +94,19 @@ enum DiskText {
     }
 
     /// Categories with their own delete button (`deploys disk clear <id>`).
-    static let clearable: Set<String> = ["docker", "caches", "pip", "bun", "trash", "worktrees-merged", "worktrees-idle", "git-repack", "sim-runtimes", "docker-volumes"]
+    static let clearable: Set<String> = ["docker", "caches", "pip", "bun", "trash", "worktrees-merged", "worktrees-idle", "git-repack", "sim-runtimes", "docker-volumes", "dedupe"]
+    /// Clear ids that change no file a program sees (they share or compress blocks): their button does not say "Delete".
+    static let keepsFiles: Set<String> = ["dedupe"]
+    static func clearButton(_ id: String) -> String {
+        if id == "docker" { return L("Delete all unused …", "Alles Ungenutzte …") }
+        return keepsFiles.contains(id) ? L("Share copies …", "Kopien teilen …") : L("Delete …", "Löschen …")
+    }
+    static func clearTitle(_ id: String) -> String {
+        keepsFiles.contains(id) ? L("\(name(id)): share the copies?", "\(name(id)): Kopien teilen?") : L("Delete \(name(id))?", "\(name(id)) löschen?")
+    }
+    static func clearConfirm(_ id: String, _ kb: Int) -> String {
+        keepsFiles.contains(id) ? L("Save about \(gb(kb))", "Etwa \(gb(kb)) sparen") : L("Delete about \(gb(kb))", "Etwa \(gb(kb)) löschen")
+    }
     static func clearWhat(_ id: String) -> String {
         switch id {
         case "docker": return L("Every unused Docker image and the whole build cache. Containers and volumes stay; images come back with the next pull or build.", "Alle ungenutzten Docker-Images und der ganze Build-Cache. Container und Volumes bleiben; Images kommen beim nächsten Pull oder Build wieder.")
@@ -104,6 +117,7 @@ enum DiskText {
         case "worktrees-idle": return L("Worktree folders next to your projects that nobody used for the set days and that no open Claude session holds. Uncommitted changes are kept in the repository (refs/deploy-center/backup/…), .env and other ignored files in Deploy Center's backup folder. Branches stay.", "Worktree-Ordner neben deinen Projekten, die die eingestellten Tage niemand benutzt hat und die keine offene Claude-Session hält. Offene Änderungen bleiben im Repo erhalten (refs/deploy-center/backup/…), .env und andere ignorierte Dateien im Sicherungsordner von Deploy Center. Branches bleiben.")
         case "git-repack": return L("Repositories whose packs hold the same objects many times are packed again, each object once (git repack -a -d). History, branches and your code stay; it can take several minutes. Copies that APFS shares count fully in the size, so the real gain can be smaller.", "Repos, deren Packs dieselben Objekte mehrfach enthalten, werden neu gepackt, jedes Objekt nur einmal (git repack -a -d). Historie, Branches und dein Code bleiben; das kann einige Minuten dauern. Kopien, die sich APFS teilt, zählen voll mit, der echte Gewinn kann kleiner sein.")
         case "docker-volumes": return L("Docker volumes that no container uses (docker volume prune -f), WITH THE DATA IN THEM: a database or uploads of a project whose containers were removed are gone for good. This cannot be undone. Volumes of existing containers, also stopped ones, stay. Recent Docker versions remove only anonymous volumes; named ones stay.", "Docker-Volumes, die kein Container nutzt (docker volume prune -f), MIT DEN DATEN DARIN: eine Datenbank oder Uploads eines Projekts, dessen Container entfernt wurden, sind endgültig weg. Das lässt sich nicht rückgängig machen. Volumes vorhandener Container, auch gestoppter, bleiben. Neuere Docker-Versionen entfernen nur anonyme Volumes; benannte bleiben.")
+        case "dedupe": return L("Files that are byte for byte the same in several node_modules folders and Claude worktrees become APFS clones of one copy. Every file stays where it is, with its content, mode and date; programs notice nothing. Only the disk blocks are shared, until a copy is changed. Files under 64 KB, hard links and files that share blocks already are left alone. Can take several minutes.", "Dateien, die in mehreren node_modules-Ordnern und Claude-Worktrees Byte für Byte gleich sind, werden APFS-Klone einer Kopie. Jede Datei bleibt, wo sie ist, mit Inhalt, Rechten und Datum; Programme merken nichts. Nur die Blöcke auf der Platte werden geteilt, bis eine Kopie geändert wird. Dateien unter 64 KB, Hardlinks und Dateien, die schon Blöcke teilen, bleiben, wie sie sind. Kann einige Minuten dauern.")
         case "sim-runtimes": return L("Simulator runtimes that are not the newest of their platform (iOS, watchOS …). The newest stays; Xcode downloads an older one again when a project needs it. Not while Xcode or xcodebuild runs.", "Simulator-Runtimes, die nicht die neueste ihrer Plattform sind (iOS, watchOS …). Die neueste bleibt; Xcode lädt eine ältere neu, wenn ein Projekt sie braucht. Nicht, solange Xcode oder xcodebuild läuft.")
         case "worktrees-merged": return L("Worktree folders next to your projects whose PR is merged on GitHub with exactly this commit, without changes and not in use. Only the folder goes; branches and commits stay.", "Worktree-Ordner neben deinen Projekten, deren PR auf GitHub mit genau diesem Stand gemergt ist, ohne Änderungen und nicht in Benutzung. Nur der Ordner geht; Branches und Commits bleiben.")
         default: return ""
@@ -117,6 +131,7 @@ enum DiskText {
         case "worktrees-idle": return L("Unused for the set days, no open session; changes and .env backed up first", "Die eingestellten Tage unbenutzt, keine offene Session; Änderungen und .env werden vorher gesichert")
         case "git-repack": return L("The same objects in many packs; compacting keeps all history", "Dieselben Objekte in vielen Packs; Verdichten behält die ganze Historie")
         case "sim-runtimes": return L("All but the newest per platform", "Alle bis auf die neueste je Plattform")
+        case "dedupe": return L("Same bytes become APFS clones; every file stays usable", "Gleiche Bytes werden APFS-Klone; jede Datei bleibt nutzbar")
         case "docker-volumes": return L("No container uses them; their data is lost for good", "Kein Container nutzt sie; ihre Daten sind endgültig weg")
         case "simulators": return L("Devices of removed runtimes and Xcode's test devices", "Geräte entfernter Runtimes und Test-Geräte von Xcode")
         case "worktrees-merged": return L("PR merged on GitHub, no changes, not in use; branches stay", "PR auf GitHub gemergt, keine Änderungen, nicht in Benutzung; Branches bleiben")
@@ -250,7 +265,7 @@ final class DiskModel: ObservableObject {
         guard !checkingMerged else { return }
         checkingMerged = true; begin("merged"); defer { checkingMerged = false; end("merged") }
         // Slow checks of their own: merged worktrees against GitHub, git packs against their objects.
-        for id in ["git-repack", "worktrees-merged", "worktrees-idle", "sim-runtimes", "docker-volumes"] {
+        for id in ["git-repack", "worktrees-merged", "worktrees-idle", "sim-runtimes", "docker-volumes", "dedupe"] {
             if let p = try? JSONDecoder().decode(ClearPlan.self, from: try await Tool.run(["disk", "clear", id, "--json"], timeout: 900)) {
                 extras[id] = DiskReport.Category(id: id, kb: p.kb, action: "manual", timedOut: nil, stale: nil, freeableKB: nil, parts: nil)
             }
@@ -483,9 +498,9 @@ struct DiskSpaceSection: View {
         .task { if disk.extras.isEmpty { await disk.loadMerged() } }
         .task { await disk.loadAutoAll() }
         .sheet(isPresented: $confirming) { DiskFreeConfirm(shown: $confirming) }
-        .alert(toClear.map { L("Delete \(DiskText.name($0.id))?", "\(DiskText.name($0.id)) löschen?") } ?? "",
+        .alert(toClear.map { DiskText.clearTitle($0.id) } ?? "",
                isPresented: Binding(get: { toClear != nil }, set: { if !$0 { toClear = nil } }), presenting: toClear) { c in
-            Button(L("Delete about \(DiskText.gb(c.kb))", "Etwa \(DiskText.gb(c.kb)) löschen"), role: .destructive) { Task { await disk.clear(c.id) } }
+            Button(DiskText.clearConfirm(c.id, c.kb), role: DiskText.keepsFiles.contains(c.id) ? nil : .destructive) { Task { await disk.clear(c.id) } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { c in Text(DiskText.clearWhat(c.id)) }
     }
@@ -513,7 +528,7 @@ struct DiskSpaceSection: View {
                                 HStack(spacing: 4) { ProgressView().controlSize(.small); DiskElapsed(op: "clear-" + c.id, short: true) }
                                     .frame(width: 110, alignment: .trailing)
                             } else {
-                                Button(c.id == "docker" ? L("Delete all unused …", "Alles Ungenutzte …") : L("Delete …", "Löschen …"), role: .destructive) { toClear = c }
+                                Button(DiskText.clearButton(c.id), role: DiskText.keepsFiles.contains(c.id) ? nil : .destructive) { toClear = c }
                                     .controlSize(.small).frame(width: 110, alignment: .trailing)
                                     .disabled(disk.clearing != nil || disk.freeing)
                             }

@@ -43,6 +43,18 @@ morning_people() {
     claims:($c | to_entries | map({name:.key, note:(.value.note // "" | tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160]), until:.value.until}) | sort_by(.until))}'
 }
 
+# morning_sessions: stdin is morning JSON; adds the Claude Code sessions that need someone (`deploys control`, IDEEN-22
+# #10) as sessions {stuck: [folders], waiting, asking}; null when session control never reported or nothing needs you.
+morning_sessions() {
+  local r="" c="null"
+  if declare -F control_rows >/dev/null && [ -d "${CONTROL_DIR:-/nonexistent}/sessions" ]; then r="$(control_rows 2>/dev/null)" || r=""; fi
+  if [ -n "$r" ] && declare -F control_counts >/dev/null; then
+    c="$(jq -c --argjson n "$(control_counts "$r")" '{stuck: [.[] | select(.stuck and .state == "working") | .cwd | split("/") | map(select(. != "")) | last // "?"],
+      waiting: $n.waiting, asking: $n.asking} | if (.stuck | length) + .waiting + .asking > 0 then . else null end' <<<"$r" 2>/dev/null)" || c="null"
+  fi
+  jq -c --argjson c "${c:-null}" '. + {sessions: $c}'
+}
+
 # morning_text: stdin is morning JSON; the lines of the report.
 morning_text() {
   jq -r '
@@ -55,7 +67,10 @@ morning_text() {
     (if .waiting == null then "  Still waiting: not read (offline, or the platforms could not be asked)"
      else "  Still waiting: \(.waiting | length)", (.waiting[] | "    \(.name) (\(.platform))\(if .commits then ", \(.commits) commits" else "" end)") end),
     (if .onCall then "  On call today: \(.onCall)" else empty end),
-    (if (.claims // []) | length > 0 then "  Claimed: \(.claims | length)", (.claims[] | "    \(.name): \(.note) (until \(.until | strflocaltime("%H:%M")))") else empty end)'
+    (if (.claims // []) | length > 0 then "  Claimed: \(.claims | length)", (.claims[] | "    \(.name): \(.note) (until \(.until | strflocaltime("%H:%M")))") else empty end),
+    (if .sessions then "  Claude Code: " + ([(if (.sessions.stuck | length) > 0 then "\(.sessions.stuck | length) stuck (\(.sessions.stuck | join(", ")))" else empty end),
+       (if .sessions.asking > 0 then "\(.sessions.asking) wait\(if .sessions.asking == 1 then "s" else "" end) for a permission answer" else empty end),
+       (if .sessions.waiting > 0 then "\(.sessions.waiting) wait\(if .sessions.waiting == 1 then "s" else "" end) for you" else empty end)] | join(", ")) else empty end)'
 }
 
 # morning_line: stdin is morning JSON; the one line of the notification.
@@ -112,6 +127,7 @@ morning_main() {
   local jf; jf="$(journal_file)"
   if [ -s "$jf" ]; then out="$(morning_from "$now" "$hours" "$d" "$f" "$w" < "$jf")"; else out="$(morning_from "$now" "$hours" "$d" "$f" "$w" < /dev/null)"; fi
   out="$(morning_people <<<"$out")"
+  out="$(morning_sessions <<<"$out")"
   txt="$(morning_text <<<"$out")"
   if [ "$file" = 1 ]; then
     mkdir -p "$(morning_dir)"
