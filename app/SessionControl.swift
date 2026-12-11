@@ -277,6 +277,11 @@ enum SessionControlText {
         let lines = live.filter(\.live).compactMap { s in s.bash.map { Demo.mask(s.folder) + ": " + LogTools.maskSecrets($0.command) } }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
+    /// The name a notification uses (IDEEN-30 7): the own name where one is set, else the folder; in demo mode
+    /// always the masked folder, as the row hides own names there.
+    static func notifyName(_ s: ControlSession, labels: [String: String], demo: Bool) -> String {
+        label(s, labels: labels, demo: demo) ?? Demo.mask(s.folder)
+    }
     /// The rows of all stuck sessions as text for a chat (IDEEN-28 8), one per line; empty when none is stuck.
     static func stuckText(_ live: [ControlSession]) -> String {
         live.filter { $0.live && $0.stuck }.map(rowText).joined(separator: "\n")
@@ -1039,10 +1044,13 @@ final class SessionControlStore: ObservableObject {
               !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
         for x in SessionControlText.unmuted(r.announce, muted: muted) {
             Notify.remind(L("A Claude Code session hangs", "Eine Claude-Code-Sitzung hängt"),
-                          "\(Demo.mask(x.folder)): \(x.reason.map(SessionControlText.reasonText) ?? SessionControlText.state(x))",
+                          "\(shownName(x)): \(x.reason.map(SessionControlText.reasonText) ?? SessionControlText.state(x))",
                           id: "control-stuck-" + SessionControlText.stuckKey(x))
         }
     }
+
+    /// How notifications name a session (IDEEN-30 7): its own name if it has one, else the folder.
+    private func shownName(_ x: ControlSession) -> String { SessionControlText.notifyName(x, labels: labels, demo: Demo.on) }
 
     /// A permission question open for 5 minutes: one notification that says where to answer (IDEEN-21 1). Never
     /// answered from here. The first look is the silent baseline, as for stuck sessions.
@@ -1055,8 +1063,8 @@ final class SessionControlStore: ObservableObject {
               !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
         for x in SessionControlText.unmuted(r.announce, muted: muted) {
             Notify.remind(L("A Claude Code session waits for your answer", "Eine Claude-Code-Sitzung wartet auf deine Antwort"),
-                          L("\(Demo.mask(x.folder)): a permission question is open. Answer it in its terminal.",
-                            "\(Demo.mask(x.folder)): eine Berechtigungsfrage ist offen. Beantworte sie in ihrem Terminal."),
+                          L("\(shownName(x)): a permission question is open. Answer it in its terminal.",
+                            "\(shownName(x)): eine Berechtigungsfrage ist offen. Beantworte sie in ihrem Terminal."),
                           id: "control-asking-" + x.session)
         }
     }
@@ -1072,7 +1080,7 @@ final class SessionControlStore: ObservableObject {
               !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
         for x in r.announce {
             Notify.remind(L("A Claude Code session waits for you", "Eine Claude-Code-Sitzung wartet auf dich"),
-                          L("\(Demo.mask(x.folder)) has waited 15 minutes for a message.", "\(Demo.mask(x.folder)) wartet seit 15 Minuten auf eine Nachricht."),
+                          L("\(shownName(x)) has waited 15 minutes for a message.", "\(shownName(x)) wartet seit 15 Minuten auf eine Nachricht."),
                           id: "control-wait-" + x.session)
         }
     }
@@ -1088,7 +1096,7 @@ final class SessionControlStore: ObservableObject {
               !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
         for x in r.announce {
             Notify.remind(L("A Claude Code session has ended", "Eine Claude-Code-Sitzung ist beendet"),
-                          L("\(Demo.mask(x.folder)) is done.", "\(Demo.mask(x.folder)) ist fertig."),
+                          L("\(shownName(x)) is done.", "\(shownName(x)) ist fertig."),
                           id: "control-ended-" + x.session)
         }
     }

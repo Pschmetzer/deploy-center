@@ -12,7 +12,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 4. „Gerade beendet (3)“: die Überschrift zählt die gezeigten beendeten Sitzungen. Status: PR (`SessionControlText.endedTitle`; ab zwei).
 5. Tooltip an „CPU 140 %“: über 100 % heißt, die Sitzung nutzt mehr als einen Kern. Status: PR (`SessionControlText.usageHelp`; nennt die Zahl der Kerne, aufgerundet).
 6. „Laufende Befehle kopieren“: die laufenden Bash-Befehle aller Sitzungen (maskiert), je Zeile Ordner und Befehl. Status: PR (`SessionControlText.runningText`; Knopf neben „Bericht kopieren“, nur wenn einer läuft).
-7. Mitteilungen nennen den eigenen Namen der Sitzung, wenn es einen gibt (im Demo-Modus den maskierten Ordner). Status: offen.
+7. Mitteilungen nennen den eigenen Namen der Sitzung, wenn es einen gibt (im Demo-Modus den maskierten Ordner). Status: PR (`SessionControlText.notifyName`; hängt, Frage offen, wartet, fertig).
 8. Suchwörter `is:pinned` und `is:muted`. Status: offen.
 
 ## Hauptfenster

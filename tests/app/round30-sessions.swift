@@ -47,3 +47,11 @@ import Foundation
     expect("30-6 masked", SessionControlText.runningText([key]) ?? "nil", "shop: echo [GITHUB TOKEN]")
     expect("30-6 none", SessionControlText.runningText([b]) ?? "nil", "nil")
 }
+
+@MainActor func suite_round30_notifyname() {
+    // 7: the own name, else the folder; never the own name in demo mode.
+    let a = controlSession("a")
+    expect("30-7 own name", SessionControlText.notifyName(a, labels: ["a": "Login rework"], demo: false), "Login rework")
+    expect("30-7 folder", SessionControlText.notifyName(a, labels: [:], demo: false), "shop")
+    expect("30-7 demo", SessionControlText.notifyName(a, labels: ["a": "Login rework"], demo: true) == "Login rework", false)
+}
