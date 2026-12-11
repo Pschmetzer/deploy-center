@@ -49,12 +49,20 @@ enum ShortcutCatalog {
                 .init(keys: "⌥⌘K", title: L("Check the site of the highlighted row now", "Seite der hervorgehobenen Zeile jetzt prüfen")),
                 .init(keys: "⌥⌘C", title: L("Copy the site address of the highlighted row", "Seiten-Adresse der hervorgehobenen Zeile kopieren")),
                 .init(keys: "⌥⌘E", title: L("Open the highlighted row in its own window", "Hervorgehobene Zeile in eigenem Fenster öffnen")),
+                .init(keys: "⌥⌘U", title: L("Show the waiting commits of the highlighted row", "Wartende Commits der hervorgehobenen Zeile zeigen")),
+                .init(keys: "⌥⌘I", title: L("Copy the live commit of the highlighted row", "Live-Commit der hervorgehobenen Zeile kopieren")),
                 .init(keys: "⌘/", title: L("This list", "Diese Liste")),
             ]),
             ShortcutGroup(name: L("Build log and details", "Build-Log und Details"), entries: [
                 .init(keys: "⌘F", title: L("Find in the log", "Im Log suchen")),
                 .init(keys: "⌘+  /  ⌘−", title: L("Larger or smaller text", "Größere oder kleinere Schrift")),
                 .init(keys: "esc", title: L("Close", "Schließen")),
+            ]),
+            ShortcutGroup(name: L("Claude Code sessions", "Claude-Code-Sitzungen"), entries: [
+                .init(keys: "⌘F", title: L("Search the sessions", "Sitzungen durchsuchen")),
+                .init(keys: "⌘R", title: L("Read the sessions now", "Sitzungen jetzt lesen")),
+                .init(keys: "⌘J", title: L("Message to the session that has waited longest", "Nachricht an die Sitzung, die am längsten wartet")),
+                .init(keys: "esc", title: L("Clear the search (in the search field)", "Suche leeren (im Suchfeld)")),
             ]),
             ShortcutGroup(name: L("Sheets and questions", "Blätter und Rückfragen"), entries: [
                 .init(keys: "↩", title: L("The highlighted button", "Der hervorgehobene Knopf")),

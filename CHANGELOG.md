@@ -3,6 +3,21 @@
 ## Unreleased
 
 - `deploys disk clear dedupe`: byte-identical files of 64 KB and more in node_modules folders and Claude worktrees under the clean roots become APFS clones of one copy (macOS); programs see the same files, the blocks are shared. The plan (`--json`) says how many files and how many GB. In Free Disk Space: "Share copies …", with confirmation
+- Claude Code sessions window: an optional reminder when a session has waited 15 minutes for a message.
+- `deploys morning` names the Claude Code sessions that need someone: "Claude Code: 1 stuck (shop), 1 waits for you" (`sessions` in `--json`); no line when none does
+- Main window: ⌥⌘I copies the live commit (SHA) of the highlighted row.
+- Faster start of every `deploys` command (about half the time: 11 process starts instead of 56 before the first line of work); the app calls it many times a minute. `scripts/bench.sh` now also times the start alone and `list --json`
+- Main window: ⌥⌘U shows the waiting commits of the highlighted row on its git host.
+- MCP server: `deploys_control_log` (did a message reach a Claude Code session?) and `deploys_control_history` (the sessions that ended), both read-only and masked
+- Claude Code sessions window: Esc in the search field empties it.
+- Claude Code sessions window: the "Message all waiting" sheet names who gets the message.
+- Claude Code sessions window: the top line says how many sessions have not read their message yet.
+- Claude Code sessions window: "Ask about the command" puts a question about the running command into the message field.
+- Claude Code sessions window: a line counts the muted sessions, with a link to turn them all back on.
+- Claude Code sessions window: "Ask all stuck to stop …" asks every stuck session to stop and report, after a question that names them.
+- Keyboard shortcuts (⌘/): the sessions window's keys have their own group.
+- Claude Code sessions window: the state of a row says in its tooltip what happened last.
+- `deploys doctor --text` checks session control once a Claude Code session has reported: when the newest heartbeat came, a note when none came for 7 days (option `session_control` off?), and a FIX when others can read its files
 - `deploys control alert` (and `watch --notify`) also tells once when a permission question has been open for over 10 min (`--asking-min N`); it is answered in the session, never by Deploy Center
 - `deploys control alert` and `watch --notify` keep quiet in the hours of `DEPLOYS_CONTROL_QUIET` (e.g. `22-7`); a hang that lasts is told once they are over
 - `deploys control history`: the Claude Code sessions that ended, with folder, start, how long they ran, tool calls and prompts. `deploys control clean` (also nightly) keeps one line per session it removes (the last 500)

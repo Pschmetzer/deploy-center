@@ -211,6 +211,17 @@ expect "and removed" "$([ -f "$box" ] && echo left || echo gone)" "gone"
 expect "unknown session" "$("$D" control send nosuchthing hi 2>&1 >/dev/null | grep -c 'No session')" "1"
 expect "bad session word" "$("$D" control send 'a;b' hi >/dev/null 2>&1; echo $?)" "2"
 
+# doctor: session control in its text lines
+dr="$("$D" doctor --text 2>/dev/null)"
+expect "doctor: the newest heartbeat" "$(grep -c '^ok   session control (the newest heartbeat [0-9]* min ago)' <<<"$dr")" "1"
+chmod 644 "$hb"
+expect "doctor: a heartbeat others can read is a FIX" "$("$D" doctor --text 2>/dev/null | grep -c '^FIX  1 session control file(s) others can read')" "1"
+chmod 600 "$hb"
+jq '.lastAt -= 9 * 86400' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
+expect "doctor: none for 9 days is a NOTE" "$("$D" doctor --text 2>/dev/null | grep -c '^NOTE session control: no Claude Code session reported for 9 days')" "1"
+jq '.lastAt += 9 * 86400' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
+expect "doctor: no line without session control" "$(DEPLOYS_CONFIG="$tmp/none" "$D" doctor --text 2>/dev/null | grep -c 'session control')" "0"
+
 # show: one session, everything (read only)
 hook '{"session_id":"'"$sid"'","hook_event_name":"Stop","stop_hook_active":true}' >/dev/null
 sh="$("$D" control show shop --json)"

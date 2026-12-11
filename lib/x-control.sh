@@ -240,6 +240,29 @@ control_quiet() {
   if [ "$a" -lt "$b" ]; then [ "$h" -ge "$a" ] && [ "$h" -lt "$b" ]; else [ "$h" -ge "$a" ] || [ "$h" -lt "$b" ]; fi
 }
 
+# control_doctor: `deploys doctor --text` lines for session control, only once a session has reported (else silence:
+# not everyone uses Claude Code). "ok" with the newest heartbeat; "NOTE" when none came for 7 days (the plugin option
+# session_control may be off); "FIX" when others can read or write heartbeats or messages (they hold folders and text).
+control_doctor() {
+  local d="$CONTROL_DIR" newest n open
+  [ -d "$d/sessions" ] || return 0
+  open="$(find "$d" \( -perm -004 -o -perm -040 -o -perm -002 -o -perm -020 \) \( -path "$d/sessions*" -o -path "$d/inbox*" -o -name 'delivered-*' -o -name 'history.jsonl' \) 2>/dev/null | grep -c . || true)"
+  if [ "${open:-0}" -gt 0 ]; then printf 'FIX  %s session control file(s) others can read   -> chmod -R go-rwx %s\n' "$open" "$d"; fi
+  command -v jq >/dev/null 2>&1 || return 0
+  n=0 newest=0
+  for f in "$d"/sessions/*.json; do
+    [ -f "$f" ] || continue
+    n=$((n + 1)); f="$(jq -r '.lastAt // 0 | floor' "$f" 2>/dev/null)" || continue
+    [ "${f:-0}" -gt "$newest" ] 2>/dev/null && newest="$f"
+  done
+  if [ "$n" = 0 ] || [ "$newest" = 0 ]; then echo "NOTE session control: no Claude Code session reports (plugin deploy-center, option session_control)"; return 0; fi
+  n=$(( $(date +%s) - newest ))
+  if [ "$n" -gt $((7 * 86400)) ]; then
+    printf 'NOTE session control: no Claude Code session reported for %s days; is the plugin option session_control still on? (/plugin)\n' "$((n / 86400))"
+  elif [ "$n" -ge 3600 ]; then printf 'ok   session control (the newest heartbeat %s h ago)\n' "$((n / 3600))"
+  else printf 'ok   session control (the newest heartbeat %s min ago)\n' "$((n / 60))"; fi
+}
+
 # control_end_tree <pid>: TERM to the call and everything under it, KILL after 3 s for what is left.
 control_end_tree() {
   local root="$1" pids rows
