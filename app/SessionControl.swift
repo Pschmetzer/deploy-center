@@ -1237,7 +1237,15 @@ struct SessionControlView: View {
                 if !ended.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L("Just ended", "Gerade beendet")).font(.caption.weight(.semibold))
-                        ForEach(ended) { Text(SessionControlText.endedLine($0, now: Date())).font(.caption) }
+                        ForEach(ended) { e in
+                            Text(SessionControlText.endedLine(e, now: Date())).font(.caption)
+                                // Right-click: the command that resumes it (IDEEN-27 3); only copied.
+                                .contextMenu {
+                                    if let c = SessionControlText.resumeCommand(e) {
+                                        Button(L("Copy the command to resume it", "Befehl zum Fortsetzen kopieren")) { Pasteboard.copy(c) }
+                                    }
+                                }
+                        }
                     }
                     .foregroundStyle(.secondary).opacity(0.7)
                 }
