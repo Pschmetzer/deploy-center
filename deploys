@@ -148,6 +148,8 @@
 #
 #   deploys tasks [list|add|run|schedule …]   your prompts sent to a Claude routine for chosen repos on a schedule
 #   deploys more [--json]                     the extra commands (lib/x-*.sh): what each does and its usage
+#   deploys slowbuilds [--days 30] [--threshold 40]   projects whose newest builds are much slower than usual (journal)
+#   deploys settings export|import|list       this Mac's settings in one file, without keys
 #   deploys where                             config folder, version, key source, logins
 #   deploys self-update --check [--json]      is a newer release out? only checks and prints (exit 10: yes)
 #   deploys completion zsh|bash|fish          tab completion (eval "$(deploys completion zsh)";
