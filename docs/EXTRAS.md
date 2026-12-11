@@ -138,6 +138,16 @@ deploys failing --json || echo "something fails"
 No network and no key: only the journal is read, so it answers in milliseconds (a cron job, a shell prompt). `deploys status`
 asks the platforms instead.
 
+## ack: someone looks at it
+
+```bash
+deploys ack web "looking at the lockfile"   # only for a project that fails now
+deploys failing --unacked                   # what fails and nobody has taken yet (exit 1)
+```
+
+One line in the journal (result `ack`), like `deploys note`; a text that looks like a secret is refused. The next start or
+failure of the project ends the ack: a new failure needs a new one. Nothing is started.
+
 ## Adding one
 
 Put `lib/x-<name>.sh` next to `deploys`. It defines `x_<name>_main` (dashes in the name become underscores) and says what it

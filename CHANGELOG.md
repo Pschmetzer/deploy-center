@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: `deploys ack <project> "why"` acknowledges a failure with one line in the journal; `deploys failing` and `deploys handover` show it as known, `deploys failing --unacked` leaves it out
 - CLI: `deploys failing` lists only the projects that fail right now, from the journal and without any network call, with the time since and the reason; exit 1 when one does
 - CLI: `deploys pairs` finds projects that are often deployed together (within 10 minutes) and suggests them for `deploys group`; `--within`, `--min`, `--json`
 - CLI: `deploys bursts` names deploy storms: days with three times the usual number of deploys or more, with the failures and projects of that day; `--factor`, `--min`, `--json`

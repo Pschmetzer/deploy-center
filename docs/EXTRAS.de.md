@@ -139,6 +139,16 @@ deploys failing --json || echo "etwas scheitert"
 Kein Netz und kein Schlüssel: gelesen wird nur das Journal, die Antwort kommt in Millisekunden (Cron, Shell-Prompt).
 `deploys status` fragt dagegen die Plattformen.
 
+## ack: jemand kümmert sich
+
+```bash
+deploys ack web "schaue mir die Lockfile an"   # nur für ein Projekt, das gerade scheitert
+deploys failing --unacked                      # was scheitert und noch niemand übernommen hat (Exit 1)
+```
+
+Eine Zeile im Journal (Ergebnis `ack`), wie bei `deploys note`; ein Text, der wie ein Geheimnis aussieht, wird abgelehnt. Der
+nächste Start oder Fehlschlag des Projekts beendet die Quittung: ein neuer Fehlschlag braucht eine neue. Gestartet wird nichts.
+
 ## Einen neuen hinzufügen
 
 `lib/x-<name>.sh` neben `deploys` legen. Die Datei definiert `x_<name>_main` (Bindestriche im Namen werden zu Unterstrichen)

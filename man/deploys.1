@@ -86,7 +86,8 @@ No key is ever printed.
   deploys disk [\-\-refresh] | disk free [\-\-yes] | disk schedule on|off|status   where the disk space goes; free caches that come back (a report without \-\-yes)
   deploys repos status|sync [\-\-yes]|last|schedule on|off|stranded|rescue <dir>|rescue \-\-auto|clean [\-\-yes]   checkouts on top of origin/main; rescue left\-behind work (docs/REPOS.md)
   deploys quiet\-days [\-\-days 30] [\-\-project <p>]   days (UTC) without a deploy and without a failure
-  deploys failing                           the projects that fail now, from the journal, offline (exit 1 when one does)
+  deploys ack <p> "why"                     acknowledge a failure; failing and handover show it as known
+  deploys failing [\-\-unacked]               the projects that fail now, from the journal, offline (exit 1 when one does)
   deploys pairs [\-\-days 90] [\-\-within 10m]   projects often deployed together, as candidates for deploys group
   deploys bursts [\-\-days 90] [\-\-factor 3]    days with far more deploys than usual (a deploy storm)
   deploys by\-platform [\-\-days 30]           the journal per platform: deploys, failures, failure rate, median build
