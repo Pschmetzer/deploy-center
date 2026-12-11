@@ -165,6 +165,19 @@ enum SessionControlText {
           "Das sieht nach einem Schlüssel oder Passwort aus. Nachrichten werden als Text gespeichert und landen im Verlauf der Sitzung.")
     }
 
+    /// How far the running Bash call is towards its stuck limit (IDEEN-20 4): 0 below three quarters,
+    /// 1 from three quarters, 2 at or past it; nil without a call or a limit.
+    static func limitLevel(_ s: ControlSession) -> Int? {
+        guard s.bash != nil, let run = s.bashS, let lim = s.stuckAfterMin, lim > 0 else { return nil }
+        let f = Double(run) / (lim * 60)
+        return f >= 1 ? 2 : f >= 0.75 ? 1 : 0
+    }
+    /// " · limit 20 min" after the Bash line.
+    static func limitText(_ s: ControlSession) -> String? {
+        guard limitLevel(s) != nil, let lim = s.stuckAfterMin else { return nil }
+        return L(" · limit \(Int(lim)) min", " · Grenze \(Int(lim)) min")
+    }
+
     /// One line per handover, newest first: "10:02 · UserPromptSubmit · What is the status?" (masked, one line, cut).
     static func deliveredLines(_ log: ControlLog) -> [String] {
         log.delivered.reversed().map { e in
@@ -575,7 +588,12 @@ struct SessionControlView: View {
                 if let p = SessionControlText.pendingText(s) { Text(p).font(.caption).foregroundStyle(.blue) }
                 Spacer()
             }
-            if let b = SessionControlText.bash(s) { Text(b).font(.system(.caption, design: .monospaced)).lineLimit(2) }
+            if let b = SessionControlText.bash(s) {
+                Text(b + (SessionControlText.limitText(s) ?? "")).font(.system(.caption, design: .monospaced)).lineLimit(2)
+                    .foregroundStyle((SessionControlText.limitLevel(s) ?? 0) >= 1 ? Color.orange : Color.primary)
+                    .help(L("After the limit the session counts as stuck; deploys control limit changes it per command word",
+                            "Nach der Grenze gilt die Sitzung als hängend; deploys control limit ändert sie je Befehlswort"))
+            }
             else if let l = SessionControlText.lastStep(s) { Text(l).font(.caption).foregroundStyle(.secondary) }
             if !s.calls.isEmpty {
                 DisclosureGroup(SessionControlText.callsTitle(s.calls.count)) {
