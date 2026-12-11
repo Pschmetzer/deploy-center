@@ -357,6 +357,7 @@ r = await s.call("deploys_control_list", { stuckOnly: true });
 check("control list: stuckOnly keeps only the stuck session, read with list --json", !r.error && callLog().trim() === "control list --json" && JSON.parse(r.text).map((x) => x.session).join() === "s1", r.text + callLog());
 r = await s.call("deploys_control_list");
 check("control list: all sessions without stuckOnly", !r.error && JSON.parse(r.text).length === 3, r.text);
+check("control list: other sessions' command lines are masked", !/ghp_abcdefghijklmnop1234/.test(r.text) && /\[masked\]/.test(r.text), r.text);
 r = await s.call("deploys_idle", { days: 0 });
 check("idle refuses days below 1", r.error === true || /days must be/.test(r.text), r.text);
 r = await s.call("deploys_idle", { days: "7; rm" });
