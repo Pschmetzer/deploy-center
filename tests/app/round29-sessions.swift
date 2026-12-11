@@ -9,3 +9,12 @@ import Foundation
     expect("29-1 is:asking", [asks, quiet, busy].filter { SessionControlText.matches($0, "is:asking") }.map(\.session), ["a"])
     expect("29-1 is:quiet", [asks, quiet, busy].filter { SessionControlText.matches($0, "is:quiet") }.map(\.session), ["q"])
 }
+
+@MainActor func suite_round29_tool() {
+    // 2: tool:<name>, the whole name, case ignored.
+    let bash = controlSession("b", lastTool: "Bash"), edit = controlSession("e", lastTool: "Edit"), none = controlSession("n")
+    expect("29-2 tool:bash", [bash, edit, none].filter { SessionControlText.matches($0, "tool:bash") }.map(\.session), ["b"])
+    expect("29-2 case", [bash, edit, none].filter { SessionControlText.matches($0, "TOOL:Edit") }.map(\.session), ["e"])
+    expect("29-2 not a part", SessionControlText.matches(bash, "tool:ba"), false)
+    expect("29-2 empty", SessionControlText.matches(bash, "tool:"), false)
+}
