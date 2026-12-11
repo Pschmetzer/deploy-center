@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The app's Claude Code session lines (local every minute, desktop every 5 minutes) and the deploy-freeze footer also ask less often on battery in the background and while the Mac is overloaded, like the main refresh
 - `deploys changed` and `status` start fewer processes per repo: the parallel GitHub readers name their files and keys without a subshell (forks for 200 projects: 6170 → 4820)
 - Claude Code sessions window: with a search, "3 of 8" next to the field says how many sessions it finds.
 - Claude Code sessions window: "Just ended" names the last step before a session ended.
