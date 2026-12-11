@@ -86,6 +86,7 @@ deploys readonly [on|off]               # Beobachter-Modus: jeder ändernde Befe
 ```bash
 deploys explain mein-projekt            # warum ein Projekt (nicht) als geändert zählt
 deploys diff mein-projekt               # Commits und Dateien zwischen live und Branch
+deploys compare shop-staging shop-prod   # zwei Projekte nebeneinander: Branch, Live-Commit, Status, Alter; Unterschiede markiert (nur lesend, --json)
 deploys notes mein-projekt              # dasselbe als Release-Notes (Markdown)
 deploys history mein-projekt [n]        # die letzten n Deploys
 deploys costs [tage]                    # Vercel-Kosten pro Tag (nur Vercel)

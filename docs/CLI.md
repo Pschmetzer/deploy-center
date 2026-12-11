@@ -141,6 +141,7 @@ deploys readonly [on|off]               # observer mode: every command that chan
 ```bash
 deploys explain my-project              # why a project is (not) counted as changed
 deploys diff my-project                 # commits and files between what is live and the branch
+deploys compare shop-staging shop-prod   # two projects side by side: branch, live commit, state, age; differing rows marked (read only, --json)
 deploys notes my-project                # the same as release notes (Markdown)
 deploys history my-project [n]          # the last n deploys
 deploys logs my-project [lines] [--follow]  # the end of the newest build log; --follow reads it again (DEPLOYS_FOLLOW_EVERY) until the build ends
