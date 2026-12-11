@@ -29,6 +29,17 @@ deploys trend web --days 14 --json
 ```
 
 Gezählt wie bei [`deploys digest`](CLI.md), in UTC. Gelesen wird nur das Journal; höchstens 20 Projekte, die geschäftigsten zuerst.
+## handover: für die nächste Schicht
+
+```bash
+deploys handover                     # was gerade scheitert, Notizen, Zahlen, das Deploy-Fenster und seine nächste Änderung
+deploys handover --hours 48 --json
+```
+
+`handover` fragt keine Plattform und kein GitHub: es liest das Journal und `window.json`. „Scheitert gerade“ heißt: der neueste
+Start oder Fehlschlag des Projekts ist ein Fehlschlag. Eine Notiz mit `deploys note <Projekt> "Text"` erscheint in der Übergabe.
+Die nächste Änderung des Fensters wird in den nächsten 8 Tagen gesucht, in der Uhr des Fensters (eine Umstellung auf Sommerzeit
+zählt nicht); das gemeinsame Fenster aus `deploy-center.json` und `deploys lock` gehören nicht dazu.
 
 ## Einen neuen hinzufügen
 
