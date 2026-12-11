@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Main list: ⌥⌘J copies the note of the highlighted row.
 - Claude Code sessions window: is:long in the search finds sessions running for over eight hours.
 - Claude Code sessions window: right-clicking "Copy report" copies the folder paths of all running sessions.
 - Claude Code sessions window: "Mute all …" mutes every running session after a question.

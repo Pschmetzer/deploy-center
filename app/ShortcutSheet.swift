@@ -58,6 +58,7 @@ enum ShortcutCatalog {
                 .init(keys: "⌥⌘D", title: L("Open the dashboard of the highlighted row", "Dashboard der hervorgehobenen Zeile öffnen")),
                 .init(keys: "⌥⌘V", title: L("Copy the waiting commits of the highlighted row", "Wartende Commits der hervorgehobenen Zeile kopieren")),
                 .init(keys: "⌥⌘L", title: L("Copy the error of the highlighted row", "Fehler der hervorgehobenen Zeile kopieren")),
+                .init(keys: "⌥⌘J", title: L("Copy the note of the highlighted row", "Notiz der hervorgehobenen Zeile kopieren")),
                 .init(keys: "⌘/", title: L("This list", "Diese Liste")),
             ]),
             ShortcutGroup(name: L("Build log and details", "Build-Log und Details"), entries: [
