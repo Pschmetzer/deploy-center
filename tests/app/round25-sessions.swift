@@ -58,3 +58,12 @@ import AppKit
     expect("25-7 handed", SessionControlText.testResult(true).contains(L("System Settings", "Systemeinstellungen")), true)
     expect("25-7 held back", SessionControlText.testResult(false).contains(L("quiet hours", "Ruhezeiten")), true)
 }
+
+@MainActor func suite_round25_waitingfirst() {
+    // 8: stuck, then waiting, then the rest; the order inside each part stays.
+    let s = controlSession("s", state: "working", stuck: true)
+    let b1 = controlSession("b1", state: "working"), w1 = controlSession("w1", state: "waiting")
+    let b2 = controlSession("b2", state: "working"), w2 = controlSession("w2", state: "waiting")
+    expect("25-8 on", SessionControlText.waitingFirst([b1, w1, s, b2, w2], true).map(\.session), ["s", "w1", "w2", "b1", "b2"])
+    expect("25-8 off", SessionControlText.waitingFirst([b1, w1], false).map(\.session), ["b1", "w1"])
+}

@@ -363,6 +363,14 @@ enum SessionControlText {
         return stuck + rest.filter { pinned.contains($0.session) } + rest.filter { !pinned.contains($0.session) }
     }
 
+    /// "Waiting first" (IDEEN-25 8): the sessions that wait for a message come right after the stuck ones; the order
+    /// inside each part stays (pinned ones first, as `pinnedFirst` put them).
+    static func waitingFirst(_ list: [ControlSession], _ on: Bool) -> [ControlSession] {
+        guard on else { return list }
+        let waits = { (s: ControlSession) in !s.stuck && s.state == "waiting" }
+        return list.filter(\.stuck) + list.filter(waits) + list.filter { !$0.stuck && !waits($0) }
+    }
+
     /// Muted sessions (IDEEN-22 1): what is announced leaves them out, and only live ones stay muted.
     static func unmuted(_ announce: [ControlSession], muted: Set<String>) -> [ControlSession] { announce.filter { !muted.contains($0.session) } }
     static func pruneMuted(_ muted: Set<String>, live: [ControlSession]) -> Set<String> { muted.intersection(live.map(\.session)) }
@@ -913,6 +921,8 @@ struct SessionControlView: View {
     @AppStorage(SessionControlText.endedNotifyKey) private var endedNotify = false
     /// Only the sessions of one origin (IDEEN-25 4); "" for all. Not remembered: the origins change.
     @State private var originFilter = ""
+    /// The waiting sessions right under the stuck ones (IDEEN-25 8); remembered.
+    @AppStorage("sessionControlWaitingFirst") private var waitingFirstOn = false
     /// Hide the quiet sessions (IDEEN-23 5); remembered.
     @AppStorage("sessionControlHideQuiet") private var hideQuiet = false
     /// The person's own templates, one per line (IDEEN-23 1); only on this Mac.
@@ -1007,6 +1017,9 @@ struct SessionControlView: View {
                         .labelsHidden().fixedSize().controlSize(.small)
                         .help(L("Only the sessions from one place: the terminal, an editor or the desktop app", "Nur die Sitzungen von einem Ort: Terminal, Editor oder Desktop-App"))
                     }
+                    Toggle(L("Waiting first", "Wartende zuerst"), isOn: $waitingFirstOn)
+                        .toggleStyle(.button).controlSize(.small)
+                        .help(L("Put the sessions that wait for a message right under the stuck ones", "Die Sitzungen, die auf eine Nachricht warten, direkt unter die hängenden stellen"))
                     Toggle(L("Hide quiet", "Ruhige ausblenden"), isOn: $hideQuiet)
                         .toggleStyle(.button).controlSize(.small)
                         .help(L("Hide sessions that did nothing for over 2 hours and wait for nothing; pinned ones stay",
@@ -1037,7 +1050,7 @@ struct SessionControlView: View {
             } else {
                 ScrollView {
                     VStack(spacing: 8) {
-                        let ordered = SessionControlText.pinnedFirst(SessionControlText.ordered(store.live, by: sortOrder), pinned: store.pinned)
+                        let ordered = SessionControlText.waitingFirst(SessionControlText.pinnedFirst(SessionControlText.ordered(store.live, by: sortOrder), pinned: store.pinned), waitingFirstOn)
                         let found = SessionControlText.byOrigin(SessionControlText.onlyWaiting(SessionControlText.shown(ordered, onlyStuck: onlyStuck), onlyWaitingOn), originFilter)
                             .filter { SessionControlText.matches($0, search, label: SessionControlText.label($0, labels: store.labels, demo: Demo.on)) }
                         let quiet = SessionControlText.hidingQuiet(found, hideQuiet, pinned: store.pinned)
