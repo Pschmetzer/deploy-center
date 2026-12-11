@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: says how fresh the list is ("updated 20 s ago") and has a reload button (⌘R)
 - Claude Code sessions window: each session has "Show in Finder" for its folder and "Copy the session ID" (for `claude --resume`)
 - Claude Code sessions window: when the sessions cannot be read, the last list stays in grey with how old it is and a "Reload" button, instead of an empty window; the menu bar line hides until a read works again
 - Claude Code sessions window: an "Only stuck (n)" switch shows just the sessions that hang

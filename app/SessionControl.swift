@@ -119,6 +119,12 @@ enum SessionControlText {
         return URL(fileURLWithPath: s.cwd, isDirectory: true)
     }
 
+    /// "updated 20 s ago" (IDEEN-18 8).
+    static func updatedText(_ at: Date, now: Date) -> String {
+        let s = max(0, Int(now.timeIntervalSince(at)))
+        return s < 5 ? L("updated just now", "gerade aktualisiert") : L("updated \(span(s)) ago", "aktualisiert vor \(span(s))")
+    }
+
     static func summary(_ all: [ControlSession]) -> String {
         let l = live(all), stuck = l.filter(\.stuck).count
         if stuck > 0 { return L("Claude Code: \(l.count) live, \(stuck) stuck", "Claude Code: \(l.count) aktiv, \(stuck) hängen") }
@@ -247,6 +253,15 @@ struct SessionControlView: View {
             HStack {
                 Text(L("Claude Code sessions", "Claude-Code-Sitzungen")).font(.title2.bold())
                 Spacer()
+                if let at = store.loadedAt {
+                    TimelineView(.periodic(from: .now, by: 5)) { ctx in
+                        Text(SessionControlText.updatedText(at, now: ctx.date)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Button { Task { await store.refresh() } } label: { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(.borderless).keyboardShortcut("r")
+                    .help(L("Read the sessions now (⌘R); otherwise every 20 seconds", "Sitzungen jetzt lesen (⌘R); sonst alle 20 Sekunden"))
+                    .accessibilityLabel(L("Reload", "Neu laden"))
                 if !store.live.isEmpty {
                     Toggle(SessionControlText.onlyStuckTitle(store.stuckCount), isOn: $onlyStuck)
                         .toggleStyle(.button).controlSize(.small)

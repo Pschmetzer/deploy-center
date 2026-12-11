@@ -69,4 +69,12 @@ func controlSession(_ id: String = "aaaa1111", state: String = "waiting", lastTo
     // 7: the folder for the Finder.
     expect("18-7 folder of an existing path", SessionControlText.folderURL(controlSession(), exists: { _ in true })?.path ?? "nil", "/w/shop")
     expect("18-7 no folder when it is gone", SessionControlText.folderURL(controlSession(), exists: { _ in false }) == nil, true)
+
+    // 8: how fresh the list is.
+    do {
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        expect("18-8 just now", SessionControlText.updatedText(t0, now: t0.addingTimeInterval(2)), L("updated just now", "gerade aktualisiert"))
+        expect("18-8 seconds", SessionControlText.updatedText(t0, now: t0.addingTimeInterval(20)), L("updated 20 s ago", "aktualisiert vor 20 s"))
+        expect("18-8 a clock that is off", SessionControlText.updatedText(t0, now: t0.addingTimeInterval(-30)), L("updated just now", "gerade aktualisiert"))
+    }
 }
