@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- install.sh: refuses a tarball that holds a link or a special file (only files and folders are unpacked); asks for sudo when `<prefix>/lib` is not writable even though `lib/deploys` is (the update stopped halfway); `--uninstall` names every scheduled job that still runs deploys (`app.deploycenter.*`, `com.deploycenter.*`) and a crontab line, not only guard and autofix
 - `deploys handover` names who is on call now and who is next from which day, and the open claims; `--json` has `onCall` and `claims`
 - Claude Code sessions window: a cancelled message is kept as a draft for that session while the app runs.
 - `deploys morning` names who is on call today (a swap counted) and the open claims with their notes; `--json` has them as `onCall` and `claims`
