@@ -1125,6 +1125,8 @@ struct SessionControlView: View {
                 TextField(L("Search folder, name, state or command", "Ordner, Name, Zustand oder Befehl suchen"), text: $search)
                     .textFieldStyle(.roundedBorder).focused($searchFocused)
                     .background(Button("") { searchFocused = true }.keyboardShortcut("f").hidden())
+                    // Esc empties the search (IDEEN-26 8), as in the main window's list.
+                    .onExitCommand { if EscapeClear.applies(search: search, onlyChanged: false) { search = "" } }
                     .help(L("⌘F; every word must appear", "⌘F; jedes Wort muss vorkommen"))
             }
             if let e = store.failed {
