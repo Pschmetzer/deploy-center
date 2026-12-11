@@ -3,8 +3,17 @@
 ## Unreleased
 
 - Claude Code sessions window: an optional notification when a session ends (off at first, never for muted sessions).
+- `deploys oncall at <YYYY-MM-DD>` says who is on call on that day, a swap counted (`--json` too)
+- install.sh: refuses a tarball that holds a link or a special file (only files and folders are unpacked); asks for sudo when `<prefix>/lib` is not writable even though `lib/deploys` is (the update stopped halfway); `--uninstall` names every scheduled job that still runs deploys (`app.deploycenter.*`, `com.deploycenter.*`) and a crontab line, not only guard and autofix
+- `deploys handover` names who is on call now and who is next from which day, and the open claims; `--json` has `onCall` and `claims`
 - Claude Code sessions window: a cancelled message is kept as a draft for that session while the app runs.
+- `deploys morning` names who is on call today (a swap counted) and the open claims with their notes; `--json` has them as `onCall` and `claims`
 - Claude Code sessions window: own message templates, one per line, under the fixed ones (kept on this Mac only).
+- `deploys disk map` lives in lib/diskmap.sh now (moved unchanged out of lib/disk.sh, which had reached its 800-line ceiling).
+- Security: the GitHub Action refuses `deploy: true` under every event anyone can start (issues, comments, reviews, discussions, fork, watch), not only `pull_request_target`, `workflow_run` and `issue_comment`. Webhooks refuse an `http://` URL with a user name in it (`http://localhost:x@other.example/` went to `other.example`). MCP `deploys_control_list` masks keys in other sessions' command lines. The Claude Code plugin also asks before a command removes or edits `readonly`, `providers.json` or `mcp-starts.json`, and before `rm` at the start of a command
+- Main window: ⌥⌘N opens the note of the highlighted row.
+- Main window: ⌥⌘P pins or unpins the highlighted row; a short message says which.
+- Disk space: `deploys disk dupes` and a "Duplicate files" list under "Where is the space?" find big files (500 MB and more) that are there more than once; each extra copy can go to the Trash after a question
 - Claude Code sessions window: a button shows the session's transcript file in the Finder, when it exists (it is not read)
 
 - `deploys self-update --check` names `deploys whatsnew --since <your version>` when an update is out, and `--json` has it as `whatsnew`
