@@ -18,22 +18,25 @@ extension Store {
 }
 
 @MainActor enum IntentStore {
-    /// The app's store once every connected platform has been read (a saved copy or a failed read counts), so no
-    /// answer is given from half the list. The app may have been started by the action itself: this waits up to 20 s.
+    /// The app's store once every platform it reads has been read (a saved copy or a failed read counts), so no
+    /// answer is given from half the list. "Reads" is Store.canLoad, the rule of Store.start: connected and not
+    /// switched off in Settings. The app may have been started by the action itself: this waits up to 20 s.
     static func ready(timeout: Double = 20) async throws -> Store {
         let end = Date().addingTimeInterval(timeout)
+        var nothing = false
         while true {
-            if let s = Store.current, let d = s.doctor {
-                let connected = Platform.allCases.filter { $0 == .vercel ? d.vercelLoggedIn : d.renderKey }
-                if connected.isEmpty {
-                    throw IntentMessage(text: L("Nothing is connected yet: open Deploy Center and connect an account.",
-                                                "Noch nichts verbunden: Öffne Deploy Center und verbinde ein Konto."))
-                }
-                if connected.allSatisfy({ s.listState($0) != .notLoaded || s.lastLoadError[$0] != nil }) { return s }
+            if let s = Store.current, s.doctor != nil {
+                let read = Platform.allCases.filter { s.canLoad($0) }
+                // Empty may only mean the list of platforms is not loaded yet: said at the end, not at once.
+                nothing = read.isEmpty
+                if !read.isEmpty, read.allSatisfy({ s.listState($0) != .notLoaded || s.lastLoadError[$0] != nil }) { return s }
             }
             if Date() > end {
-                throw IntentMessage(text: L("Deploy Center has not read all your projects yet. Try again in a moment.",
-                                            "Deploy Center hat noch nicht alle Projekte gelesen. Versuche es gleich noch einmal."))
+                throw IntentMessage(text: nothing
+                    ? L("Nothing is connected yet: open Deploy Center and connect an account.",
+                        "Noch nichts verbunden: Öffne Deploy Center und verbinde ein Konto.")
+                    : L("Deploy Center has not read all your projects yet. Try again in a moment.",
+                        "Deploy Center hat noch nicht alle Projekte gelesen. Versuche es gleich noch einmal."))
             }
             try await Task.sleep(nanoseconds: 300_000_000)
         }
