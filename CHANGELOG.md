@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Disk: "Where is the space?" shows what grew since the last scan: "+3.2 GB" next to each folder that grew, and a list of the 10 that grew most (`deploys disk map` keeps the previous map and adds `deltaKB` per folder)
+
 - Main window: ⌥⌘S copies the summary of the highlighted row.
 - Main window: ⌥⌘O opens the site of the highlighted row.
 - `deploys failing` names an open claim (`deploys claim`) next to the failure, with its note and end; `--json` has it as `claim`
