@@ -1,0 +1,200 @@
+# shellcheck shell=bash
+# lib/x-control.sh — `deploys control`: watch the Claude Code sessions on this Mac and hand them a word from you.
+#
+# The Claude Code plugin deploy-center (integrations/claude-code, option session_control) writes one heartbeat file per
+# session to <config>/control/sessions/<id>.json (scripts/session-beacon.sh). This command reads them:
+#
+#   deploys control list [--json] [--stuck-min N]   every session: folder, state, last activity, the Bash call that runs
+#                                                   and for how long; `stuck` with a reason when it hangs
+#   deploys control send <session> <text…> [--stop] a message to one session, handed over at its next step; --stop asks
+#                                                   it to stop and report instead of going on
+#   deploys control abort <session> [--yes] [--min-age S] [--note text]
+#                                                   end the Bash calls of that session that run longer than S seconds
+#                                                   (default 60: a hung test, a watcher, a prompt nobody answers) and tell
+#                                                   the session why; without --yes it only shows what would end
+#   deploys control clean [--days N]                remove heartbeats of sessions that ended over N days ago (default 1)
+#
+# <session> is a session id, the start of one (at least 4 characters), or a folder name when only one session works in
+# it. Nothing here approves anything for a session, changes its permissions or runs text from a message: a message is
+# plain text the session reads; ending a call is a signal to its processes, only with --yes.
+# Sourced by deploys; uses die, die_usage, json, CONFIG_DIR.
+# x-command: control | watch the Claude Code sessions on this Mac, send them a message, end a hung test | deploys control list|send|abort|clean [--json]
+
+CONTROL_DIR="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/control"
+
+# control_ps: "pid<TAB>ppid<TAB>elapsed seconds<TAB>args" for every process of this user.
+control_ps() {
+  ps -U "$(id -u)" -o pid=,ppid=,etime=,args= 2>/dev/null | awk '
+    function secs(e,   d, n, t, s, i) { d = 0; if (e ~ /-/) { d = substr(e, 1, index(e, "-") - 1); e = substr(e, index(e, "-") + 1) }
+      n = split(e, t, ":"); s = 0; for (i = 1; i <= n; i++) s = s * 60 + t[i]; return d * 86400 + s }
+    { line = $0; sub(/^ +/, "", line); split(line, f, " "); a = line; sub(/^[0-9]+ +[0-9]+ +[^ ]+ +/, "", a)
+      printf "%s\t%s\t%d\t%s\n", f[1], f[2], secs(f[3]), a }'
+}
+
+# control_calls <claude pid> [<ps rows>]: JSON [{pid, ageS, command, procs}] — the shells Claude Code started for Bash
+# calls (direct children running `sh|bash|zsh -c …`), with the number of processes under each. MCP servers and other
+# helpers of the session are not calls and are never listed.
+control_calls() {
+  local rows="${2:-$(control_ps)}"
+  printf '%s\n' "$rows" | awk -F'\t' -v root="$1" '
+    { P[$1] = $2; AGE[$1] = $3; A[$1] = $4; kids[$2] = kids[$2] " " $1; order[++n] = $1 }
+    function count(p,   k, m, i, c) { c = 1; m = split(kids[p], k, " "); for (i = 1; i <= m; i++) c += count(k[i]); return c }
+    function esc(s) { gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); gsub(/\t/, " ", s); return s }
+    END { printf "["; sep = ""
+      for (j = 1; j <= n; j++) { p = order[j]; if (P[p] != root) continue
+        a = A[p]; if (a !~ /(^|\/)(ba|z|da)?sh +(-[a-zA-Z]+ +)*-c( |$)|shell-snapshots/) continue
+        if (a ~ /mcp|modelcontextprotocol/) continue
+        cmd = a; if (match(cmd, /eval .*/)) cmd = substr(cmd, RSTART + 5); cmd = substr(cmd, 1, 200)
+        printf "%s{\"pid\":%d,\"ageS\":%d,\"procs\":%d,\"command\":\"%s\"}", sep, p, AGE[p], count(p), esc(cmd); sep = "," }
+      print "]" }'
+}
+
+# control_rows [<stuck minutes>]: JSON of all heartbeats, newest first, with alive, ageS, bashS, calls, stuck, reason.
+control_rows() {
+  local min="${1:-${DEPLOYS_CONTROL_STUCK_MIN:-20}}" now rows f pid alive calls out="" one
+  now="$(date +%s)"
+  [ -d "$CONTROL_DIR/sessions" ] || { echo '[]'; return 0; }
+  rows="$(control_ps)"
+  for f in "$CONTROL_DIR"/sessions/*.json; do
+    [ -f "$f" ] || continue
+    pid="$(jq -r '.pid // 0' "$f" 2>/dev/null)" || continue
+    alive=false; calls='[]'
+    if [ "${pid:-0}" -gt 1 ] 2>/dev/null && printf '%s\n' "$rows" | awk -F'\t' -v p="$pid" '$1 == p { f = 1 } END { exit !f }'; then
+      alive=true; calls="$(control_calls "$pid" "$rows")"
+    fi
+    one="$(jq -c --argjson now "$now" --argjson alive "$alive" --argjson calls "$calls" --argjson min "$min" \
+      --arg inbox "$([ -f "$CONTROL_DIR/inbox/$(basename "$f" .json).jsonl" ] && echo 1)" '
+      . + {alive: $alive, calls: $calls, idleS: ($now - (.lastAt // $now)),
+           bashS: (if .bash then $now - .bash.since else null end), pending: ($inbox == "1")}
+      | .state = (if .state == "ended" then "ended" elif ($alive | not) then "gone" else .state end)
+      | .reason = (
+          if .state != "working" then null
+          elif .bashS != null and .bashS >= $min * 60 then
+            "a Bash call runs for \(.bashS / 60 | floor) min (a hung test, a watcher, or an approval nobody gave)"
+          elif .bashS == null and .idleS >= $min * 60 then "no step for \(.idleS / 60 | floor) min"
+          else null end)
+      | .stuck = (.reason != null)' "$f" 2>/dev/null)" || continue
+    out="$out$one"$'\n'
+  done
+  printf '%s' "$out" | jq -sc 'sort_by(-(.lastAt // 0))'
+}
+
+# control_resolve <word>: the session id it names (an id, its start, or a folder name with one live session), or dies.
+control_resolve() {
+  local w="$1" ids
+  [ -n "$w" ] || die_usage "Name a session: its id, the start of it, or its folder. List: deploys control list"
+  case "$w" in *[!A-Za-z0-9._/-]*) die_usage "\"$w\" is no session id or folder name." ;; esac
+  ids="$(control_rows | jq -r --arg w "$w" '
+    [ .[] | select(.session == $w) ] as $exact
+    | if ($exact | length) > 0 then $exact
+      else [ .[] | select(($w | length) >= 4 and (.session | startswith($w))) ] as $pre
+      | if ($pre | length) > 0 then $pre
+        else [ .[] | select(.alive and ((.cwd | split("/") | last) == ($w | split("/") | last) or .cwd == $w)) ] end end
+    | .[].session')"
+  case "$(printf '%s\n' "$ids" | grep -c .)" in
+    0) die "No session \"$w\". List: deploys control list" ;;
+    1) printf '%s\n' "$ids" ;;
+    *) die "\"$w\" names $(printf '%s\n' "$ids" | grep -c .) sessions; give more of the id. List: deploys control list" ;;
+  esac
+}
+
+# control_send <id> <kind note|stop> <text>: append one message to the session's inbox (only this user can read it).
+control_send() {
+  local id="$1" kind="$2" text="$3" box
+  [ -n "$text" ] || die_usage "The message is empty."
+  [ "${#text}" -le 2000 ] || die_usage "The message is longer than 2000 characters."
+  ( umask 077; mkdir -p "$CONTROL_DIR/inbox" ) || die "Cannot write $CONTROL_DIR/inbox"
+  box="$CONTROL_DIR/inbox/$id.jsonl"
+  ( umask 077; jq -cn --arg k "$kind" --arg t "$text" --argjson at "$(date +%s)" '{at: $at, from: "deploy-center", kind: $k, text: $t}' >> "$box" ) \
+    || die "Cannot write $box"
+  chmod 600 "$box" 2>/dev/null || true
+}
+
+# control_end_tree <pid>: TERM to the call and everything under it, KILL after 3 s for what is left.
+control_end_tree() {
+  local root="$1" pids rows
+  rows="$(control_ps)"
+  pids="$(printf '%s\n' "$rows" | awk -F'\t' -v r="$root" '{ kids[$2] = kids[$2] " " $1 }
+    function walk(p,   k, m, i) { print p; m = split(kids[p], k, " "); for (i = 1; i <= m; i++) walk(k[i]) }
+    END { walk(r) }')"
+  # shellcheck disable=SC2086
+  kill -TERM $pids 2>/dev/null || true
+  sleep 3
+  # shellcheck disable=SC2086
+  kill -KILL $pids 2>/dev/null || true
+}
+
+x_control_main() {
+  local sub="${1:-list}" min="" yes=0 minage=60 note="" stop=0 days=1 id row calls text n
+  [ "$#" -eq 0 ] || shift
+  case "$sub" in
+    list|ls)
+      while [ "$#" -gt 0 ]; do
+        case "$1" in --stuck-min) min="${2:-}"; shift ;; *) die_usage "Usage: deploys control list [--json] [--stuck-min N]" ;; esac; shift
+      done
+      case "$min" in ''|*[!0-9]*) min="" ;; esac
+      row="$(control_rows "$min")"
+      if [ "${json:-0}" = 1 ]; then printf '%s\n' "$row"; return 0; fi
+      [ "$(jq length <<<"$row")" -gt 0 ] || {
+        echo "No session has reported yet. Turn on session_control in the Claude Code plugin deploy-center (/plugin), then start a session."
+        return 0; }
+      jq -r 'map(select(.state != "ended" and .state != "gone")) as $live
+        | "\($live | length) live, \($live | map(select(.stuck)) | length) stuck",
+          (.[] | select(.state != "ended" and .state != "gone")
+           | "  \(if .stuck then "!" else " " end) \(.session[0:8])  \(.state | .[0:8] | . + (" " * (8 - length)))  \(.cwd | split("/") | last)"
+             + (if .bash then "  · Bash \(.bashS / 60 | floor) min: \(.bash.command[0:60])" else "  · last step \(.idleS / 60 | floor) min ago" end)
+             + (if .pending then "  · message waiting" else "" end)
+             + (if .stuck then "\n       \(.reason)" else "" end))' <<<"$row"
+      ;;
+    send)
+      id="$(control_resolve "${1:-}")"; shift || true
+      while [ "$#" -gt 0 ]; do case "$1" in --stop) stop=1 ;; *) text="${text:+$text }$1" ;; esac; shift; done
+      [ "$stop" = 1 ] && [ -z "$text" ] && text="Please stop here."
+      control_send "$id" "$([ "$stop" = 1 ] && echo stop || echo note)" "$text"
+      if [ "${json:-0}" = 1 ]; then jq -cn --arg s "$id" --argjson stop "$([ "$stop" = 1 ] && echo true || echo false)" '{session: $s, queued: true, stop: $stop}'
+      else echo "Queued for ${id:0:8}: the session reads it at its next step (after a tool call, before the next one when it is a stop, or when it ends its turn)."; fi
+      ;;
+    abort)
+      id="$(control_resolve "${1:-}")"; shift || true
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          --yes|-y) yes=1 ;;
+          --min-age) minage="${2:-}"; shift ;;
+          --note) note="${2:-}"; shift ;;
+          *) die_usage "Usage: deploys control abort <session> [--yes] [--min-age S] [--note text]" ;;
+        esac; shift
+      done
+      case "$minage" in ''|*[!0-9]*) die_usage "--min-age takes seconds." ;; esac
+      calls="$(control_rows | jq -c --arg s "$id" --argjson m "$minage" '[.[] | select(.session == $s) | .calls[] | select(.ageS >= $m)]')"
+      n="$(jq length <<<"$calls")"
+      if [ "$n" = 0 ]; then
+        if [ "${json:-0}" = 1 ]; then jq -cn --arg s "$id" '{session: $s, ended: [], note: "no Bash call runs that long"}'
+        else echo "${id:0:8}: no Bash call runs longer than $minage s. Nothing ended."; fi
+        return 0
+      fi
+      if [ "$yes" != 1 ]; then
+        if [ "${json:-0}" = 1 ]; then jq -c --arg s "$id" '{session: $s, wouldEnd: ., confirm: "run again with --yes"}' <<<"$calls"
+        else
+          echo "Would end in ${id:0:8}:"; jq -r '.[] | "  pid \(.pid)  \(.ageS / 60 | floor) min  \(.procs) processes  \(.command[0:90])"' <<<"$calls"
+          echo "Run again with --yes to end them. The session is told why."
+        fi
+        return 0
+      fi
+      for n in $(jq -r '.[].pid' <<<"$calls"); do control_end_tree "$n"; done
+      text="The command you were running was ended by the user from Deploy Center because it hung ($(jq -r 'map(.command[0:80]) | join("; ")' <<<"$calls")). Do not run it again unchanged: find out why it did not finish (watch mode, a prompt waiting for input, a server that never exits, a missing timeout), fix that, then go on.${note:+ The user adds: $note}"
+      control_send "$id" note "$text"
+      if [ "${json:-0}" = 1 ]; then jq -c --arg s "$id" '{session: $s, ended: ., told: true}' <<<"$calls"
+      else echo "Ended $(jq length <<<"$calls") call(s) in ${id:0:8}; the session is told why at its next step."; fi
+      ;;
+    clean)
+      while [ "$#" -gt 0 ]; do case "$1" in --days) days="${2:-}"; shift ;; *) die_usage "Usage: deploys control clean [--days N]" ;; esac; shift; done
+      case "$days" in ''|*[!0-9]*) die_usage "--days takes a number." ;; esac
+      n=0
+      for id in $(control_rows | jq -r --argjson d "$days" '.[] | select((.state == "ended" or .state == "gone") and .idleS >= $d * 86400) | .session'); do
+        rm -f "$CONTROL_DIR/sessions/$id.json" "$CONTROL_DIR/inbox/$id.jsonl" "$CONTROL_DIR/delivered-$id.log"; n=$((n+1))
+      done
+      if [ "${json:-0}" = 1 ]; then jq -cn --argjson n "$n" '{removed: $n}'; else echo "Removed $n ended session(s)."; fi
+      ;;
+    *) die_usage "Usage: deploys control list|send|abort|clean (deploys more control)" ;;
+  esac
+}

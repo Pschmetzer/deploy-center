@@ -112,6 +112,7 @@ Batching many pushes (AI agents)? [Safe deploys](docs/SAFE-DEPLOY.md): green CI 
 - **Copy for Claude.** The build log of a failed deploy has a button that copies the error and the log around it as a prompt, ready to paste.
 - **MCP server.** Claude can ask what is waiting and deploy only with your OK. [MCP server](integrations/mcp/) · [Claude Code plugin](integrations/claude-code/)
 - **Agent digest.** Once a day, what the agent pushed, for you to approve. [Digest](integrations/digest/)
+- **Session control.** `deploys control` lists the Claude Code sessions on your Mac and flags the stuck ones. Send a message to a session, or end a hung test with your OK. Off until you turn on the plugin option `session_control`. [Claude Code sessions](README-CLI.md#claude-code-sessions)
 
 More: [deploycenter.app/claude-code](https://deploycenter.app/claude-code/)
 
