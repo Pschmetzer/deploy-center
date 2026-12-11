@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys control watch` takes the filters of `list`: `--stuck`, `--waiting`, `--folder <name>`
 - Keyboard shortcuts (⌘/): a search field filters the list.
 - `deploys control list --json` names each session's `folder` (the last part of its path)
 - Tab completion offers the subcommands of `deploys control` (list, count, show, send, abort, unsend, log, history, clean, watch, alert, limit)
