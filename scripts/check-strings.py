@@ -45,7 +45,7 @@ def check(path, problems):
 def check_intents(problems):
     """Every title of a Shortcuts action (app/AppIntents.swift, app/MacIntents.swift, app/FocusFilter.swift) has a German line in the app's
     Localizable.strings."""
-    paths = [os.path.join(ROOT, "app", f) for f in ("AppIntents.swift", "MacIntents.swift", "FocusFilter.swift")]
+    paths = [os.path.join(ROOT, "app", f) for f in ("AppIntents.swift", "MacIntents.swift", "FocusFilter.swift", "LogIntent.swift")]
     table = os.path.join(ROOT, "app", "Localizable", "de.lproj", "Localizable.strings")
     src = "".join(open(p, encoding="utf-8").read() for p in paths if os.path.exists(p))
     if not src:

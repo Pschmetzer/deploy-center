@@ -7,6 +7,7 @@
 #   deploys disk map [--refresh] [--json]      where all the space goes: every folder of 0.5 GB and more, with its kind
 #   deploys disk auto-all [on|off]             the perf agent also clears old Claude things, daily (with backups)
 #   deploys disk transcript-days [<n>]         after how many days Claude Code transcripts go (default 14)
+#   deploys disk history [--json]              the free space once an hour (90 days), GB/day over 7 days, days until full
 #   deploys disk schedule on|off|status [--min-free 100] [--yes]   the perf agent runs `disk free --yes` when less is free
 #
 # Measuring: every category at once in the background, each `du` with a time limit (DEPLOYS_DISK_TIMEOUT, 120 s), at
@@ -32,7 +33,7 @@ disk_cfg() {  # disk_cfg <jq path>: a value of disk.json, empty without one
   jq -r "$1 // empty" "$CONFIG_DIR/disk.json" 2>/dev/null || true
 }
 disk_now() { if [ -n "${DEPLOYS_DISK_NOW:-}" ]; then echo "$DEPLOYS_DISK_NOW"; else date +%s; fi; }
-disk_free_kb() { df -k "$HOME" 2>/dev/null | awk 'NR==2{print $4+0}'; }
+disk_free_kb() { if [ -n "${DEPLOYS_DISK_FREE_KB:-}" ]; then echo "$DEPLOYS_DISK_FREE_KB"; else df -k "$HOME" 2>/dev/null | awk 'NR==2{print $4+0}'; fi; }
 disk_gb() { awk -v k="${1:-0}" 'BEGIN{printf "%.1f", k/1048576}'; }
 
 # What each category is, for the text output (the app has its own texts per id) and the rule that decides it.
@@ -286,7 +287,32 @@ disk_deps_old() {
   return 0
 }
 
-disk_sum_kb() { tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
+# Deploy Center's own leftovers, and Node's compile cache. Prints one path per line.
+#   own-temp: deploys-prs.* temp folders older than 6 hours (a run that was stopped leaves its worktree behind)
+#   node-cache: entries of Node's compile cache in TMPDIR not used for a day (Node writes them again)
+#   scan-mirrors: the scan's repository copies not fetched for 14 days and not locked (the scan clones them again)
+disk_own_what() {  # disk_own_what <id> <count>
+  if [ "$1" = own-temp ]; then echo "temp folders Deploy Center left behind ($2)"
+  elif [ "$1" = node-cache ]; then echo "Node compile cache entries unused for a day"
+  else echo "scan copies of repositories not fetched for 14 days ($2; cloned again when needed)"; fi
+}
+disk_own_list() {
+  local t="${TMPDIR:-/tmp}"; t="${t%/}"
+  case "$1" in
+    own-temp) find "$t" -mindepth 1 -maxdepth 1 -type d -name 'deploys-prs.*' -mmin +360 2>/dev/null ;;
+    node-cache) [ -d "$t/node-compile-cache" ] && find "$t/node-compile-cache" -mindepth 1 -maxdepth 1 -mtime +1 2>/dev/null ;;
+    scan-mirrors)
+      local sd="${SCAN_DIR:-${CONFIG_DIR:-$HOME/.config/deploys}/scan}" d
+      for d in "$sd"/repos/*/; do
+        d="${d%/}"; [ -d "$d/.git" ] || continue
+        [ ! -d "${CONFIG_DIR:-$HOME/.config/deploys}/locks/repo-${d##*/}" ] || continue
+        local ref="$d/.git/FETCH_HEAD"; [ -f "$ref" ] || ref="$d/.git/HEAD"
+        [ -n "$(find "$ref" -mtime -14 -print -quit 2>/dev/null)" ] && continue
+        printf '%s\n' "$d"
+      done ;;
+  esac
+  return 0
+}
 
 # The steps of `disk free`: "<id>\t<estimate kb>\t<what>" for each tool that is there.
 disk_steps() {  # disk_steps <report json>
@@ -308,6 +334,11 @@ disk_steps() {  # disk_steps <report json>
     printf 'tmp\t0\t%s\n' "temporary files: lsof failed, so they are left alone"
   elif [ -n "$tmpold" ]; then printf 'tmp\t%s\t%s\n' "$(printf '%s\n' "$tmpold" | tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}')" "temporary files older than 3 days, not in use ($(printf '%s\n' "$tmpold" | wc -l | tr -d ' ') entries)"
   fi
+  local own_id own_l
+  for own_id in own-temp node-cache scan-mirrors; do
+    own_l="$(disk_own_list "$own_id")"
+    [ -z "$own_l" ] || printf '%s\t%s\t%s\n' "$own_id" "$(printf '%s\n' "$own_l" | disk_sum_kb)" "$(disk_own_what "$own_id" "$(printf '%s\n' "$own_l" | wc -l | tr -d ' ')")"
+  done
   local deps tr
   deps="$(disk_deps_old)"
   [ -z "$deps" ] || printf 'deps\t%s\t%s\n' "$(printf '%s\n' "$deps" | disk_sum_kb)" "node_modules and build output of projects unchanged for ${DEPLOYS_DEPS_DAYS:-14} days ($(printf '%s\n' "$deps" | wc -l | tr -d ' ') folders; npm install brings them back)"
@@ -374,6 +405,17 @@ disk_run_step() {  # disk_run_step <id>
       if [ -n "$l" ]; then while IFS=$'\t' read -r _ _ wt repo; do disk_retire_worktree "$wt" "$repo" || { echo "kept $wt: backup or removal failed"; rc=1; }; done <<<"$l"; fi
       return "$rc" ;;
     worktrees-idle) disk_clear_run worktrees-idle ;;
+    own-temp|node-cache|scan-mirrors)
+      local l e rc=0; l="$(disk_own_list "$1")"
+      if [ -n "$l" ]; then while IFS= read -r e; do
+        [ -n "$e" ] || continue
+        if [ "$1" = own-temp ] && [ -d "$e/wt" ]; then
+          local gd; gd="$(sed -n 's/^gitdir: //p' "$e/wt/.git" 2>/dev/null)"
+          rm -rf -- "$e" || rc=1
+          [ -z "$gd" ] || git -C "${gd%/worktrees/*}" worktree prune 2>/dev/null || true
+        else rm -rf -- "$e" || rc=1; fi
+      done <<<"$l"; fi
+      return "$rc" ;;
     deps|transcripts)
       local list e rc=0
       if [ "$1" = deps ]; then list="$(disk_deps_old)"; else list="$(disk_transcripts_old)"; fi
@@ -517,21 +559,42 @@ disk_detach() {  # disk_detach <log> <deploys args>...
 }
 
 # One run of the perf agent (every minute): every 10 minutes a look at the free space; below minFreeGB (and at most
-# every everyHours) `disk free --yes --auto` in the background. Once a day a fresh report for the app, at low priority.
+# every everyHours) `disk free --yes --auto` in the background. Once a day a fresh report for the app, at low priority,
+# and (on another tick) a fresh `disk map`.
 disk_tick() {
   local now last
   now="$(disk_now)"
   last="$(cat "$DISK_DIR/last-check" 2>/dev/null || echo 0)"
   [ $(( now - last )) -ge 600 ] || return 0
   mkdir -p "$DISK_DIR"; echo "$now" > "$DISK_DIR/last-check"
+  ! declare -F disk_history_record >/dev/null || { disk_history_record; disk_history_warn; } || true  # lib/diskhistory.sh
   if [ ! -d "$DISK_DIR/lock" ] && disk_auto_due; then
     disk_detach "$DISK_DIR/free.log" disk free --yes --auto
     return 0
   fi
   if [ $(( now - $(jq -r '.time // 0' "$DISK_DIR/report.json" 2>/dev/null || echo 0) )) -ge 86400 ]; then
     DEPLOYS_DISK_TIMEOUT="${DEPLOYS_DISK_TICK_TIMEOUT:-2400}" disk_detach /dev/null disk --refresh
+    return 0
   fi
+  disk_map_due && disk_map_bg
   return 0
+}
+
+# The map for "Where is the space?" once a day in the background, so the window opens with figures: when the
+# cached map is older than 24 hours (or missing), no scan runs and the Mac is not red (perf/status.json).
+disk_map_due() {
+  local pid lvl
+  pid="$(cat "$DISK_DIR/map.pid" 2>/dev/null)"
+  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && return 1
+  lvl="$(jq -r '.level // ""' "${PERF_DIR:-$DISK_DIR/../perf}/status.json" 2>/dev/null)"
+  [ "$lvl" != red ] || return 1
+  [ $(( $(disk_now) - $(jq -r '.time // 0' "$DISK_DIR/map.json" 2>/dev/null || echo 0) )) -ge 86400 ]
+}
+# At the lowest priority: background QoS on macOS (CPU and disk throttled), else nice 19.
+disk_map_bg() {
+  local pre=(nice -n 19)
+  command -v taskpolicy >/dev/null 2>&1 && pre=(taskpolicy -b)
+  perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "${pre[@]}" /bin/bash "${SELF:?}" disk map --refresh </dev/null >> "$DISK_DIR/map.log" 2>&1 &
 }
 
 # `deploys disk clear <category> [--yes] [--json]`: one category the button leaves to you, on its own click.
@@ -709,7 +772,9 @@ disk_map() {  # disk_map [refresh 0|1]
     age=$(( $(disk_now) - $(jq -r '.time // 0' "$f" 2>/dev/null || echo 0) ))
     if [ "$age" -lt 21600 ]; then jq -c --argjson a "$age" --argjson f "$(disk_free_kb)" '. + {cached:true, ageSec:$a, freeKB:$f}' "$f"; return 0; fi
   fi
+  echo "$$" > "$DISK_DIR/map.pid"
   disk_map_measure > "$f.$$" && mv -f "$f.$$" "$f"
+  rm -f "$DISK_DIR/map.pid" "$f.$$"
   jq -c '. + {cached:false, ageSec:0}' "$f"
 }
 
@@ -749,6 +814,7 @@ disk_main() {
       echo "Claude Code transcripts older than $2 days now go with disk free."; return 0 ;;
     schedule) shift; disk_schedule "$@"; return ;;
     tick) disk_tick; return ;;
+    history) shift; declare -F disk_history_main >/dev/null || die "lib/diskhistory.sh is missing next to deploys."; disk_history_main "$@"; return ;;
   esac
   for a in "$@"; do case "$a" in --refresh) refresh=1 ;; --json) ;; *) die "Usage: deploys disk [--refresh] [--json] | disk free [--yes] | disk schedule on|off|status" ;; esac; done
   if [ "${json:-0}" = 1 ]; then disk_report "$refresh"; else disk_report "$refresh" | disk_print; fi
