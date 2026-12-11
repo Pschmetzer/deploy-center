@@ -127,7 +127,7 @@ struct AutofixMenuSection: View {
         if let r = store.autofix {
             let recent = r.recent()
             if !recent.isEmpty {
-                Menu(L("Autofix: \(Self.headline(recent) { Self.failedNow($0, store) })", "Autofix: \(Self.headline(recent) { Self.failedNow($0, store) })")) {
+                Menu("Autofix: " + Self.headline(recent) { Self.failedNow($0, store) }) {   // "Autofix" in both languages; headline is L()
                     ForEach(recent) { f in
                         let red = Self.failedNow(f, store)
                         let line = Demo.mask(f.project) + " — " + f.progressText(failedNow: red)
