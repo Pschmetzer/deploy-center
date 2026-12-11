@@ -11,7 +11,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 1. Offene Berechtigungsfrage zeigen: „Wartet seit 3 min auf deine Antwort im Terminal“, wenn `asking.kind` `permission` ist. Ohne Knopf zum Beantworten. Status: PR (`SessionControlText.askingHint`; dazu dekodiert `ControlSession` die neuen Felder).
 2. Ungelesene Nachricht zurückziehen: bei „Nachricht wartet“ (mit Alter aus `pendingS`) ein Knopf „Zurückziehen …“ mit Rückfrage, dann `deploys control unsend`. Status: PR (`SessionControlText.pendingText`, `SessionControlStore.unsend`).
 3. „Übergeben“: je Sitzung ein Blatt mit dem, was Deploy Center ihr übergeben hat (`deploys control log --json`), mit Zeit und Schritt, maskiert, nur lesen. Status: PR (`ControlLog`, `SessionControlText.deliveredLines`).
-4. Grenze beim Bash-Aufruf: „Bash 4 min von 20“ aus `stuckAfterMin`, ab drei Vierteln orange, damit ein Hängen vorher sichtbar wird. Status: offen.
+4. Grenze beim Bash-Aufruf: „Bash 4 min von 20“ aus `stuckAfterMin`, ab drei Vierteln orange, damit ein Hängen vorher sichtbar wird. Status: PR (`SessionControlText.limitLevel`, `limitText`).
 5. CPU und Speicher je Sitzung: „CPU 140 % · 2,1 GB“ aus `cpu` und `mb`, damit ein Ausreißer auffällt. Status: offen.
 6. Gründe auf Deutsch: die drei Gründe der CLI („a Bash call runs for …“, „no step for …“, „no answer to a permission question …“) in der Oberfläche übersetzen; Unbekanntes bleibt wie geliefert. Status: offen.
 7. Grenzen ansehen: ein Popover mit den Regeln von `deploys control limit --json` („xcodebuild 45 min“), nur lesen, mit dem Hinweis auf den Befehl zum Ändern. Status: offen.

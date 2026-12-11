@@ -48,3 +48,14 @@ func controlSession20(_ id: String = "cccc3333", state: String = "working", bash
     expect("20-3 oldest last, with its time", lines[1], uiTime(Date(timeIntervalSince1970: 1000)) + " · UserPromptSubmit · first")
     expect("20-3 nothing handed over", SessionControlText.deliveredLines(ControlLog(session: "x", delivered: [])).count, 0)
 }
+
+@MainActor func suite_round20_limit() {
+    // 4: the Bash call against its limit (the helper's call runs 240 s).
+    let lim = { (m: Int) in controlSession20(bash: "npm test", extra: #","stuckAfterMin":\#(m)"#) }
+    expect("20-4 well below", SessionControlText.limitLevel(lim(20)) ?? -1, 0)
+    expect("20-4 three quarters", SessionControlText.limitLevel(lim(5)) ?? -1, 1)
+    expect("20-4 past it", SessionControlText.limitLevel(lim(4)) ?? -1, 2)
+    expect("20-4 text", SessionControlText.limitText(lim(20)) ?? "nil", L(" · limit 20 min", " · Grenze 20 min"))
+    expect("20-4 no limit", SessionControlText.limitLevel(controlSession20(bash: "npm test")) ?? -1, -1)
+    expect("20-4 no call", SessionControlText.limitText(controlSession20(extra: #","stuckAfterMin":20"#)) ?? "nil", "nil")
+}
