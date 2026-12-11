@@ -313,12 +313,15 @@ struct PauseLedger {
     /// The entry is written before the first signal: if that fails nothing is paused, so a crash can never leave a
     /// stopped process without a record. Nil when nothing could be paused.
     @discardableResult
-    mutating func pause(target: String, kind: ReliefKind, name: String, mb: Int, pids: [Int32], now: Date = Date()) -> PausedEntry? {
+    /// `lstarts`: start times read beforehand, off the main actor (`SystemReliefSignals.lstarts`); a pid missing
+    /// there is asked one by one.
+    mutating func pause(target: String, kind: ReliefKind, name: String, mb: Int, pids: [Int32], lstarts: [Int32: String] = [:],
+                        now: Date = Date()) -> PausedEntry? {
         guard !entries.contains(where: { $0.target == target }) else { return nil }
         let own = Int32(ProcessInfo.processInfo.processIdentifier)
         var procs: [PausedEntry.Proc] = []
         for pid in pids.reversed() where pid > 1 && pid != own {
-            guard let t = sig.startTime(pid), let ls = sig.lstart(pid) else { continue }
+            guard let t = sig.startTime(pid), let ls = lstarts[pid] ?? sig.lstart(pid) else { continue }
             procs.append(.init(pid: pid, start: t, lstart: ls))
         }
         guard !procs.isEmpty else { return nil }

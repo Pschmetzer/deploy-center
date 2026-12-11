@@ -15,6 +15,22 @@ struct SystemReliefSignals: ReliefSignals {
         let s = out.split(whereSeparator: { $0 == " " || $0 == "\n" }).joined(separator: " ")
         return s.isEmpty ? nil : s
     }
+
+    /// `ps -o pid=,lstart=` for all of them in one call: a pause of a tree of 30 must not run 30 `ps` on the main
+    /// actor (the Mac is overloaded whenever this is offered). Same format as `lstart(_:)`.
+    static func lstarts(_ pids: [Int32]) -> [Int32: String] {
+        guard !pids.isEmpty else { return [:] }
+        return parseLstarts(ReliefCenter.run("/bin/ps", ["-o", "pid=,lstart=", "-p", pids.map(String.init).joined(separator: ",")]))
+    }
+    static func parseLstarts(_ text: String) -> [Int32: String] {
+        var out: [Int32: String] = [:]
+        for line in text.split(separator: "\n") {
+            let w = line.split(separator: " ")
+            guard w.count > 1, let pid = Int32(w[0]) else { continue }
+            out[pid] = w.dropFirst().joined(separator: " ")
+        }
+        return out
+    }
 }
 
 @MainActor
@@ -111,7 +127,9 @@ final class ReliefCenter: ObservableObject {
             guard waiting, let root = now.first(where: { $0.pid == pid }), root.detached else {
                 message = L("\(Demo.mask(s.name)) changed meanwhile; not paused", "\(Demo.mask(s.name)) hat sich geändert; nicht pausiert"); break
             }
-            ok = ledger.pause(target: s.target, kind: s.kind, name: s.name, mb: s.mb, pids: ReliefPlanner.tree(pid, now)) != nil
+            let tree = ReliefPlanner.tree(pid, now)
+            let ls = await Task.detached { SystemReliefSignals.lstarts(tree) }.value
+            ok = ledger.pause(target: s.target, kind: s.kind, name: s.name, mb: s.mb, pids: tree, lstarts: ls) != nil
             message = ok ? L("Paused \(Demo.mask(s.name)); resumes by itself within 30 min", "\(Demo.mask(s.name)) pausiert; läuft spätestens in 30 min von selbst weiter")
                          : L("Could not pause \(Demo.mask(s.name))", "\(Demo.mask(s.name)) ließ sich nicht pausieren")
             paused = ledger.entries
