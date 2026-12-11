@@ -14,6 +14,7 @@
 # does (IDEEN-16 #27): that one read asks Vercel's billing; --no-budget leaves it out.
 # Projects held back now are named too (IDEEN-21-cli-b #1): locked (`deploys lock`), snoozed (`deploys snooze`, left out of
 # changed until a time) and closed by their own `deploys limit`; JSON `held: [{project, kind, why, until}]`.
+# Who is on call now and next, and the open claims (IDEEN-23-cli-b #2); JSON `onCall: {now, next: {name, from}}`, `claims`.
 # x-command: handover | for the next person on duty: what still fails, the notes, the counts, when deploys close next, a budget near its end | deploys handover [--hours 24] [--no-budget] [--json]
 
 # handover_next <window.json> <now parts "fri 08:49 2026-12-11">: the next change of the window after now, as
@@ -68,9 +69,30 @@ handover_print() {
        + (if .window.next == null then ""
           elif .window.next.closes then "; closes \(.window.next.at)\(if .window.next.reason then " (\(.window.next.reason))" else "" end)"
           else "; opens \(.window.next.at)" end) end),
+    (if .onCall == null then empty
+     else "  On call: \(.onCall.now // "nobody")\(if .onCall.next then "; next: \(.onCall.next.name) from \(.onCall.next.from)" else "" end)" end),
+    (if (.claims // []) == [] then empty else "  Claimed:", (.claims[] | "    \(.name): \(.note) (until \(.until | strflocaltime("%H:%M")))") end),
     (if (.held // []) == [] then empty else "  Held back:", (.held[] | "    \(.project)  \(.kind)\(if .why then ": \(.why)" else "" end)\(if .until then " (until \(.until))" else "" end)") end),
     (if .budget == null or .budget.warning == null then empty
      else "  Budget: \(if .budget.warning == "over" then "OVER" else "near the end" end): the month ends at about $\(.budget.projectedUsd) of the $\(.budget.limitUsd) budget, $\(.budget.spentUsd) spent (deploys forecast)" end)'
+}
+
+# handover_people: who is on call now and who next from which day (a swap counted: `deploys oncall`), and the open
+# claims (`deploys claim`) (IDEEN-23-cli-b #2): {onCall: {now, next: {name, from} | null} | null, claims: [{name, note, until}]}.
+handover_people() {
+  local oc="null" c="" t
+  if declare -F oncall_load >/dev/null && [ -s "$(oncall_file)" ]; then
+    t="$(oncall_today)"
+    oc="$(oncall_load | jq -c --arg t "$t" --argjson s "$(oncall_swaps)" '
+      ($s[$t] // ([.[] | select(.from <= $t)] | last | .name)) as $now
+      | ([.[] | select(.from > $t) | {name, from}] + [$s | to_entries[] | select(.key > $t) | {name: .value, from: .key}])
+        | sort_by(.from) | map(select(.name != $now)) | .[0] // null
+      | if $now == null and . == null then null else {now: $now, next: .} end')" || oc="null"
+  fi
+  if declare -F claim_live >/dev/null; then c="$(claim_live 2>/dev/null)" || c=""; fi
+  [ -n "$c" ] || c='{}'; [ -n "$oc" ] || oc="null"
+  jq -nc --argjson o "$oc" --argjson c "$c" '{onCall: $o,
+    claims: ($c | to_entries | map({name: .key, note: (.value.note // "" | tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160]), until: .value.until}) | sort_by(.until))}'
 }
 
 # handover_held <now>: [{project, kind: lock|snooze|limit, why, until}] of what is held back now (files absent: none).
@@ -105,7 +127,7 @@ handover_budget() {
 }
 
 x_handover_main() {
-  local hours=24 jf now win tz next bud=1 budget=null held
+  local hours=24 jf now win tz next bud=1 budget=null held ppl
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --hours) case "${2:-}" in ''|*[!0-9]*|0) die "--hours takes a number of hours, 1 or more" ;; esac; hours="$2"; shift ;;
@@ -124,6 +146,7 @@ x_handover_main() {
   fi
   [ -z "$bud" ] || budget="$(handover_budget "$now" "$jf")"; [ -n "$budget" ] || budget=null
   held="$(handover_held "$now")"; [ -n "$held" ] || held='[]'
-  if [ "${json:-0}" = 1 ]; then handover_from "$now" "$hours" "$win" < "$jf" | jq --argjson b "$budget" --argjson h "$held" '. + {held: $h, budget: $b}'
-  else handover_from "$now" "$hours" "$win" < "$jf" | jq -c --argjson b "$budget" --argjson h "$held" '. + {held: $h, budget: $b}' | handover_print; fi
+  ppl="$(handover_people)"; [ -n "$ppl" ] || ppl='{"onCall":null,"claims":[]}'
+  if [ "${json:-0}" = 1 ]; then handover_from "$now" "$hours" "$win" < "$jf" | jq --argjson b "$budget" --argjson h "$held" --argjson p "$ppl" '. + {held: $h, budget: $b} + $p'
+  else handover_from "$now" "$hours" "$win" < "$jf" | jq -c --argjson b "$budget" --argjson h "$held" --argjson p "$ppl" '. + {held: $h, budget: $b} + $p' | handover_print; fi
 }
