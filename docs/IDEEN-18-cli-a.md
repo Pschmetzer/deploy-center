@@ -12,7 +12,7 @@ Status: **PR** = umgesetzt, **offen** = noch nicht gebaut.
 3. `deploys after-hours` – Deploys außerhalb der Arbeitszeit (`--hours 08-18`, Wochenende) in der Ortszeit, je Projekt, und die Fehlerquote drinnen gegen draußen. Beleg: `when` zählt Fehlschläge nach Stunde in UTC, ohne Arbeitszeit; „after-hours" 0 Treffer. Status: PR (`deploys after-hours`).
 4. `deploys by-platform` – je Plattform: Projekte, Deploys, Fehlschläge, Fehlerquote, mittlere Build-Zeit. Beleg: `digest` und `weeks` zählen gesamt oder je Projekt, nie je Plattform; „by-platform" 0 Treffer. Status: PR (`deploys by-platform`).
 5. `deploys bursts` – Tage mit auffällig vielen Deploys (mindestens dreimal der Median der Tage mit Deploys), mit den Fehlschlägen dieses Tages. Beleg: `heatmap` zeigt Tage, nennt aber keine Ausreißer; „burst" nur in `lib/localsessions.sh` für Sitzungen. Status: PR (`deploys bursts`).
-6. `deploys pairs` – Projekte, die oft gemeinsam deployt werden (binnen 10 Minuten), als Vorschlag für `deploys group`. Beleg: `group` muss man von Hand füllen; „pairs", „zusammen deploy" 0 Treffer. Status: offen.
+6. `deploys pairs` – Projekte, die oft gemeinsam deployt werden (binnen 10 Minuten), als Vorschlag für `deploys group`. Beleg: `group` muss man von Hand füllen; „pairs", „zusammen deploy" 0 Treffer. Status: PR (`deploys pairs`).
 
 ## Was gerade nicht stimmt
 7. `deploys failing` – nur die Projekte, deren neuester Start oder Fehlschlag ein Fehlschlag ist, mit Dauer seitdem; ohne Netz, Exit 1, wenn eines scheitert (für Skripte, Cron). Beleg: `status` fragt die Plattformen, `handover` ist ein Bericht; „failing" nur als Wort in Texten. Status: offen.
