@@ -230,6 +230,10 @@ enum SessionControlText {
         }
     }
 
+    /// Muted sessions (IDEEN-22 1): what is announced leaves them out, and only live ones stay muted.
+    static func unmuted(_ announce: [ControlSession], muted: Set<String>) -> [ControlSession] { announce.filter { !muted.contains($0.session) } }
+    static func pruneMuted(_ muted: Set<String>, live: [ControlSession]) -> Set<String> { muted.intersection(live.map(\.session)) }
+
     /// The last `n` handovers for the message sheet, newest first (IDEEN-21 8), so one knows what it already got.
     static func recentHanded(_ log: ControlLog, n: Int = 3) -> [String] { Array(deliveredLines(log).prefix(n)) }
 
@@ -400,6 +404,12 @@ final class SessionControlStore: ObservableObject {
     /// The last message sent to each session in this run of the app (IDEEN-19 6); only in memory.
     @Published private(set) var lastSent: [String: (text: String, at: Date)] = [:]
     private var task: Task<Void, Never>?
+    /// Sessions whose notifications are off until they end (IDEEN-22 1); kept in the preferences.
+    @Published private(set) var muted: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "sessionControlMuted") ?? [])
+    func toggleMute(_ s: ControlSession) {
+        if muted.remove(s.session) == nil { muted.insert(s.session) }
+        UserDefaults.standard.set(Array(muted), forKey: "sessionControlMuted")
+    }
     /// True while the sessions window is on screen: then the list is read every 5 seconds (IDEEN-21 6).
     var windowOpen = false
 
@@ -427,6 +437,8 @@ final class SessionControlStore: ObservableObject {
             let s = try await Tool.json(["control", "list", "--json"], as: [ControlSession].self, timeout: 30)
             if s != sessions { sessions = s }
             failed = nil; loaded = true; loadedAt = Date()
+            let keep = SessionControlText.pruneMuted(muted, live: SessionControlText.live(s))
+            if keep != muted { muted = keep; UserDefaults.standard.set(Array(keep), forKey: "sessionControlMuted") }
             tell(s)
             tellAsking(s)
         } catch {
@@ -442,7 +454,7 @@ final class SessionControlStore: ObservableObject {
         let r = SessionControlText.newlyStuck(s, seen: Set(d.stringArray(forKey: seenKey) ?? []))
         d.set(Array(r.keep), forKey: seenKey)
         guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true else { return }
-        for x in r.announce {
+        for x in SessionControlText.unmuted(r.announce, muted: muted) {
             Notify.remind(L("A Claude Code session hangs", "Eine Claude-Code-Sitzung hängt"),
                           "\(Demo.mask(x.folder)): \(x.reason.map(SessionControlText.reasonText) ?? SessionControlText.state(x))",
                           id: "control-stuck-" + SessionControlText.stuckKey(x))
@@ -457,7 +469,7 @@ final class SessionControlStore: ObservableObject {
         let r = SessionControlText.newlyAsking(s, seen: Set(d.stringArray(forKey: key) ?? []))
         d.set(Array(r.keep), forKey: key)
         guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true else { return }
-        for x in r.announce {
+        for x in SessionControlText.unmuted(r.announce, muted: muted) {
             Notify.remind(L("A Claude Code session waits for your answer", "Eine Claude-Code-Sitzung wartet auf deine Antwort"),
                           L("\(Demo.mask(x.folder)): a permission question is open. Answer it in its terminal.",
                             "\(Demo.mask(x.folder)): eine Berechtigungsfrage ist offen. Beantworte sie in ihrem Terminal."),
@@ -880,6 +892,11 @@ struct SessionControlView: View {
                         .help(L("Copy the running command (secrets masked)", "Den laufenden Befehl kopieren (Geheimnisse maskiert)"))
                         .accessibilityLabel(L("Copy the command", "Befehl kopieren"))
                 }
+                Button { store.toggleMute(s) } label: { Image(systemName: store.muted.contains(s.session) ? "bell.slash.fill" : "bell") }
+                    .help(store.muted.contains(s.session) ? L("Notifications of this session are off until it ends; click to turn them on",
+                                                              "Mitteilungen dieser Sitzung sind aus, bis sie endet; klicken schaltet sie ein")
+                                                          : L("Turn off the notifications of this session until it ends", "Mitteilungen dieser Sitzung ausschalten, bis sie endet"))
+                    .accessibilityLabel(store.muted.contains(s.session) ? L("Unmute", "Stummschaltung aufheben") : L("Mute", "Stumm schalten"))
                 Button { Pasteboard.copy(s.session) } label: { Image(systemName: "number") }
                     .help(L("Copy the session ID (for claude --resume)", "Sitzungs-ID kopieren (für claude --resume)"))
                     .accessibilityLabel(L("Copy the session ID", "Sitzungs-ID kopieren"))

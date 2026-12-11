@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: a bell button mutes the notifications of one session (stuck, open question) until it ends
+
 - Claude Code sessions window: the message sheet shows the last three texts already handed to that session
 
 - Main window: Esc in the list clears the search and "Changed only" when one of them is set; listed in ⌘/
