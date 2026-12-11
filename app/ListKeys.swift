@@ -1,5 +1,6 @@
 // Deploy Center — The main list by keyboard (IDEEN-17 11): ↑/↓ move the highlighted row (the list's
-// own selection, not the ticks), space ticks it, return opens its details. Nothing here deploys.
+// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log; ⌥↓/⌥↑ jump
+// between failed rows (FailedJump.swift), ⇧⌥↓/⇧⌥↑ between waiting ones. Nothing here deploys.
 
 import Foundation
 
@@ -16,4 +17,23 @@ enum ListKeys {
 
     /// Return opens the details only where the row has them (a linked repo).
     static func canOpen(_ i: Item) -> Bool { i.repo != nil }
+
+    /// ⌘L opens the build log where the row's menu offers it: the platform can show logs (`logs` false: it cannot).
+    static func canShowLog(logs: Bool?) -> Bool { logs != false }
+
+    /// The key (`Store.key`) of the next (or previous) row after `key` among `rows` that `match` picks, wrapping at the
+    /// ends. Starts at the top (or bottom) when nothing is highlighted; nil when no shown row matches.
+    static func jump(from key: String?, in rows: [Item], forward: Bool, to match: (Item) -> Bool) -> String? {
+        let keys = rows.map { Store.key($0) }
+        let hits = rows.indices.filter { match(rows[$0]) }
+        guard let first = hits.first, let last = hits.last else { return nil }
+        let at = key.flatMap { keys.firstIndex(of: $0) }
+        if forward { return keys[hits.first { $0 > (at ?? -1) } ?? first] }
+        return keys[hits.last { $0 < (at ?? keys.count) } ?? last]
+    }
+
+    /// ⇧⌥↓ / ⇧⌥↑: the next / previous row whose changes wait to go live (as the row shows it).
+    static func waitingTarget(from key: String?, in rows: [Item], forward: Bool) -> String? {
+        jump(from: key, in: rows, forward: forward) { Row.keyFigure($0) == .waiting }
+    }
 }
