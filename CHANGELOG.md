@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keyboard shortcuts (⌘/): the sessions window's keys have their own group.
 - Claude Code sessions window: the state of a row says in its tooltip what happened last.
 - `deploys doctor --text` checks session control once a Claude Code session has reported: when the newest heartbeat came, a note when none came for 7 days (option `session_control` off?), and a FIX when others can read its files
 - `deploys control alert` (and `watch --notify`) also tells once when a permission question has been open for over 10 min (`--asking-min N`); it is answered in the session, never by Deploy Center
