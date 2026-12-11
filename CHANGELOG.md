@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys ack`: an ack is for the failing platform only; `deploys ack netlify/web` no longer marks a failing Vercel project of the same name as acknowledged
 - Relieve the Mac: pausing a process tree reads all start times with one `ps` in the background instead of one `ps` per process on the main thread, so the window no longer freezes for seconds on an overloaded Mac
 - Menu bar: two Claude Code sessions in the same folder each get their line (the menu dropped or mixed them up); in demo mode "Copy the command to resume it" copies no real folder
 - `deploys disk clear docker-volumes`: the plan lists only what `docker volume prune -f` removes (unused anonymous volumes, each with its size); named volumes were counted although they stay, so the category promised space it never freed
