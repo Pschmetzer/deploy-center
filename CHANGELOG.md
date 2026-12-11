@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys disk`: the worktree and git-history checks moved from lib/disk.sh to lib/diskworktrees.sh, so lib/disk.sh is under its 800-line ceiling again (check-size failed after the old-worktrees change).
 - Claude Code sessions window: under each session, the last message sent to it from this Mac app ("Sent 2 min ago: …"), kept only in memory, masked and cut
 
 - Claude Code sessions window: a message that looks like a key or password gets a warning and a "Mask it" button, and Send asks once more
