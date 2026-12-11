@@ -46,6 +46,6 @@ func controlSession(_ id: String = "aaaa1111", state: String = "waiting", lastTo
     do {
         let t = SessionControlText.templates
         expect("18-4 four templates", t.count, 4)
-        expect("18-4 no template approves anything", t.contains { ["approve", "allow", "yes", "genehmig", "erlaub"].contains(where: $0.lowercased().contains) }, false)
+        expect("18-4 no template approves anything", t.contains { text in ["approve", "allow", "yes", "genehmig", "erlaub"].contains { word in text.lowercased().contains(word) } }, false)
     }
 }
