@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Free Disk Space: turning "clean up automatically" (auto-all) off also turns off the automatic run it had turned on; one turned on by hand (`deploys disk schedule on`) stays
+- Vercel and Render showed as off and the window stayed empty when no providers file existed (macOS bash). Fixed.
 - `deploys deploy-at`: two ticks at once (launchd and one run by hand) no longer both start the plan; a host that can deploy a given commit gets the agreed one; `deploy-at list` shows the short commit and, for `--any-commit`, the right grace time
 - `deploys control send` counts the 2000-character limit in characters, also when the app starts it (an umlaut counted twice), and the message sheet keeps a refused message as the draft instead of losing it
 - Free Disk Space: the check for a running Xcode or xcodebuild could miss it on a Mac with many processes, so test simulators, simulator runtimes and DerivedData could be deleted during a build

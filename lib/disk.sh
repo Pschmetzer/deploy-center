@@ -684,8 +684,9 @@ disk_main() {
     auto-all)
       case "${2:-}" in
         "") [ "$(disk_cfg .autoAll)" = true ] && echo on || echo off; return 0 ;;
+        # On also turns on the automatic run below the free-space limit; off turns that off again only when on did it.
         on|off) mkdir -p "$CONFIG_DIR"; [ -f "$CONFIG_DIR/disk.json" ] || echo '{}' > "$CONFIG_DIR/disk.json"
-          jq --argjson v "$([ "$2" = on ] && echo true || echo false)" '.autoAll = $v | if $v then .auto = true else . end' "$CONFIG_DIR/disk.json" > "$CONFIG_DIR/disk.json.new" && mv -f "$CONFIG_DIR/disk.json.new" "$CONFIG_DIR/disk.json"
+          jq --argjson v "$([ "$2" = on ] && echo true || echo false)" '.autoAll = $v | if $v then (if .auto == true then . else .auto = true | .autoByAll = true end) else (if .autoByAll then .auto = false else . end) | del(.autoByAll) end' "$CONFIG_DIR/disk.json" > "$CONFIG_DIR/disk.json.new" && mv -f "$CONFIG_DIR/disk.json.new" "$CONFIG_DIR/disk.json"
           [ "$2" = on ] && echo "On: once a day, and when space runs low, the perf agent also deletes old Claude transcripts, unused worktrees (changes and .env backed up) and node_modules of idle projects." || echo "Off: those go only by click."
           return 0 ;;
         *) die "Usage: deploys disk auto-all [on|off]" ;;

@@ -387,6 +387,10 @@ git -C "$O" worktree add -q -b o-auto "$O/.claude/worktrees/auto" 2>/dev/null; a
 rm -f "$DEPLOYS_CONFIG/disk/last-free"; cli disk free --yes --auto >/dev/null 2>&1
 expect "auto-all: old worktree retired by the automatic run" "$([ -d "$O/.claude/worktrees/auto" ] && echo kept || echo gone)" gone
 cli disk auto-all off >/dev/null
+expect "auto-all off: the automatic run it turned on is off again" "$(cli disk schedule status | head -n 1)" off
+cli disk schedule on --yes >/dev/null; cli disk auto-all on >/dev/null; cli disk auto-all off >/dev/null
+expect "auto-all off: a schedule turned on by hand stays" "$(cli disk schedule status | head -n 1 | cut -c1-3)" "on:"
+cli disk schedule off >/dev/null
 
 # schedule status also says whether the daily run (autoAll) is on and when it last ran.
 expect "the automatic run is noted" "$([ -s "$DEPLOYS_CONFIG/disk/last-auto" ] && echo yes)" yes
