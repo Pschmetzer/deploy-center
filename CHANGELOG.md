@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: `deploys failing` lists only the projects that fail right now, from the journal and without any network call, with the time since and the reason; exit 1 when one does
 - CLI: `deploys pairs` finds projects that are often deployed together (within 10 minutes) and suggests them for `deploys group`; `--within`, `--min`, `--json`
 - CLI: `deploys bursts` names deploy storms: days with three times the usual number of deploys or more, with the failures and projects of that day; `--factor`, `--min`, `--json`
 - CLI: `deploys by-platform` sums up the journal per platform (projects, deploys, failures, failure rate, median build time), to see which host fails more; `--days`, `--json`
