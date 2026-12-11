@@ -768,7 +768,7 @@ r = await s.call("deploys_control_abort", { session: "--yes" });
 check("control abort: a session that looks like an option is refused", r.error === true && callLog() === "", r.text + callLog());
 r = await s.call("deploys_desktop_close", {});
 check("desktop close: the human confirms first, the running one is named", ctlAnswer.action === "accept" && /Done one/.test(s.asked.at(-1)?.message ?? "") && !/Gone one/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
-check("desktop close: ended after the yes, with --yes", !r.error && /desktop-sessions close --idle-hours 4 --yes/.test(callLog()), r.text + callLog());
+check("desktop close: ended after the yes, with --yes", !r.error && /desktop-sessions close --yes/.test(callLog()) && !/close --idle-hours/.test(callLog()), r.text + callLog());
 writeFileSync(calls, "");
 ctlAnswer = { action: "decline" };
 r = await s.call("deploys_desktop_close", {});

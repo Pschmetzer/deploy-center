@@ -241,14 +241,24 @@ enum IdleHoursSetting {
 /// Settings: after how many idle hours a finished session may be ended. Nothing runs by itself.
 struct DesktopSessionsSettings: View {
     @State private var hours = IdleHoursSetting.current
+    @State private var failed = false
     var body: some View {
         Section(L("Finished Claude sessions", "Fertige Claude-Sitzungen")) {
-            Stepper(value: Binding(get: { hours }, set: { hours = $0; IdleHoursSetting.save($0); Task { await DesktopSessionsMonitor.shared.refresh() } }), in: 1...48) {
+            Stepper(value: Binding(get: { hours }, set: {
+                if IdleHoursSetting.save($0) {
+                    hours = $0; failed = false
+                    Task { await DesktopSessionsMonitor.shared.refresh() }
+                } else { failed = true }
+            }), in: 1...48) {
                 Text(L("Ending finished sessions after \(hours) h idle", "Fertige Sitzungen beenden nach \(hours) Std. Leerlauf"))
             }
             Text(L("Used by the menu, deploys desktop-sessions and Claude. Sessions are only ended after you confirm; nothing runs on a timer.",
                    "Gilt für das Menü, deploys desktop-sessions und Claude. Sitzungen werden nur nach deiner Bestätigung beendet; nichts läuft automatisch."))
                 .font(.caption).foregroundStyle(.secondary)
+            if failed {
+                Text(L("Could not save the setting; the value stays as it was.", "Die Einstellung konnte nicht gespeichert werden; der Wert bleibt unverändert."))
+                    .font(.caption).foregroundStyle(.red)
+            }
         }
     }
 }
