@@ -4,6 +4,7 @@
 #   deploys disk [--refresh] [--json]          a report per category (cached for 6 hours; --refresh measures again)
 #   deploys disk free [--yes] [--json]         what can go; without --yes nothing is deleted
 #   deploys disk clear <category> [--yes]      one category left to you: docker, caches, pip, bun, trash
+#   deploys disk transcript-days [<n>]         after how many days Claude Code transcripts go (default 14)
 #   deploys disk schedule on|off|status [--min-free 100] [--yes]   the perf agent runs `disk free --yes` when less is free
 #
 # Measuring: every category at once in the background, each `du` with a time limit (DEPLOYS_DISK_TIMEOUT, 120 s), at
@@ -232,9 +233,12 @@ disk_print() {  # the text report from JSON on stdin
     "Measured: \(.measuredKB | gb). `deploys disk free` frees up to about \(.autoKB | gb) of it (only what comes back by itself)."'
 }
 
-# Claude Code transcripts older than this many days go with the button: cleanupPeriodDays when set, else 14.
+# Claude Code transcripts older than this many days go with the button: "transcriptDays" in disk.json
+# (`deploys disk transcript-days <n>`), else cleanupPeriodDays, else 14.
 disk_transcript_days() {
   local d=""
+  d="$(disk_cfg .transcriptDays)"
+  if [[ "$d" =~ ^[0-9]+$ ]] && [ "$d" -gt 0 ]; then echo "$d"; return 0; fi
   [ ! -f "$HOME/.claude/settings.json" ] || d="$(jq -r '.cleanupPeriodDays // empty' "$HOME/.claude/settings.json" 2>/dev/null || true)"
   [[ "$d" =~ ^[0-9]+$ ]] && [ "$d" -gt 0 ] || d=14
   echo "$d"
@@ -632,6 +636,12 @@ disk_main() {
   case "${1:-}" in
     free) shift; disk_free_main "$@"; return ;;
     clear) shift; disk_clear_main "$@"; return ;;
+    transcript-days)
+      if [ -z "${2:-}" ]; then disk_transcript_days; return 0; fi
+      [[ "$2" =~ ^[0-9]+$ ]] && [ "$2" -ge 1 ] && [ "$2" -le 365 ] || die "Usage: deploys disk transcript-days <1-365>"
+      mkdir -p "$CONFIG_DIR"; [ -f "$CONFIG_DIR/disk.json" ] || echo '{}' > "$CONFIG_DIR/disk.json"
+      jq --argjson d "$2" '.transcriptDays = $d' "$CONFIG_DIR/disk.json" > "$CONFIG_DIR/disk.json.new" && mv -f "$CONFIG_DIR/disk.json.new" "$CONFIG_DIR/disk.json"
+      echo "Claude Code transcripts older than $2 days now go with disk free."; return 0 ;;
     schedule) shift; disk_schedule "$@"; return ;;
     tick) disk_tick; return ;;
   esac
