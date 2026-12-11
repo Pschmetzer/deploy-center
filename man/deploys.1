@@ -281,6 +281,12 @@ days a dependency folder (node_modules, .next …) must be untouched before depl
 .B DEPLOYS_WT_IDLE_DAYS
 days without a Claude Code transcript before deploys disk offers a worktree (default 2)
 .TP
+.B DEPLOYS_CLAUDE_SESSIONS_DIR
+where the Claude desktop app keeps its sessions; deploys disk keeps the worktrees of open ones (default ~/Library/Application Support/Claude/claude\-code\-sessions)
+.TP
+.B DEPLOYS_GIT_BLOAT_MIN_KB
+how many KB a repo's packs must exceed twice its objects before deploys disk offers to repack it (default 1048576, 1 GB)
+.TP
 .B DEPLOYS_CONTROL_STUCK_MIN
 minutes after which deploys control list calls a session stuck (default 20; a command with its own rule in deploys control limit gets that)
 .TP
@@ -346,6 +352,9 @@ any value: the Vercel token of the keychain is not put in the CLI's environment
 .TP
 .B DEPLOYS_VERCEL_ANY_SHA
 1 lets vercel deploy \-\-sha take a commit that is not on the project's branch
+.TP
+.B DEPLOYS_CHANGELOG_URL
+where the whatsnew extra reads the changelog when there is no CHANGELOG.md next to deploys (default: the one of this version's tag on GitHub)
 .TP
 .B DEPLOYS_UPDATE_BASE
 where self\-update \-\-check looks for releases (another folder or mirror)

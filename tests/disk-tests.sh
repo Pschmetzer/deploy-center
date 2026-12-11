@@ -352,5 +352,18 @@ rm -f "$DEPLOYS_CONFIG/disk/last-free"; cli disk free --yes --auto >/dev/null 2>
 expect "auto-all: old worktree retired by the automatic run" "$([ -d "$O/.claude/worktrees/auto" ] && echo kept || echo gone)" gone
 cli disk auto-all off >/dev/null
 
+# Own leftovers: old deploys-prs temp folders, old Node compile cache entries, stale scan mirrors.
+mkdir -p "$TMPDIR/deploys-prs.old1/wt" "$TMPDIR/deploys-prs.new1" "$TMPDIR/node-compile-cache/v1" "$TMPDIR/node-compile-cache/v2"
+touch -t 202001010000 "$TMPDIR/deploys-prs.old1" "$TMPDIR/node-compile-cache/v1"
+SM="$DEPLOYS_CONFIG/scan/repos"; mkdir -p "$SM/old-repo/.git" "$SM/new-repo/.git"
+touch -t 202001010000 "$SM/old-repo/.git/HEAD"; touch "$SM/new-repo/.git/HEAD"
+cli disk free --yes >/dev/null 2>&1
+expect "own temp: old folder gone" "$([ -d "$TMPDIR/deploys-prs.old1" ] && echo kept || echo gone)" gone
+expect "own temp: new folder stays" "$([ -d "$TMPDIR/deploys-prs.new1" ] && echo kept)" kept
+expect "node cache: old entry gone" "$([ -d "$TMPDIR/node-compile-cache/v1" ] && echo kept || echo gone)" gone
+expect "node cache: fresh entry stays" "$([ -d "$TMPDIR/node-compile-cache/v2" ] && echo kept)" kept
+expect "scan mirror: stale one gone" "$([ -d "$SM/old-repo" ] && echo kept || echo gone)" gone
+expect "scan mirror: fresh one stays" "$([ -d "$SM/new-repo" ] && echo kept)" kept
+
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"
