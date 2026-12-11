@@ -65,4 +65,8 @@ func controlSession(_ id: String = "aaaa1111", state: String = "waiting", lastTo
         expect("18-6 note names the age", SessionControlText.failedNote("timeout", loadedAt: t0, now: t0.addingTimeInterval(180))
                .contains(StaleList.age(t0, now: t0.addingTimeInterval(180))), true)
     }
+
+    // 7: the folder for the Finder.
+    expect("18-7 folder of an existing path", SessionControlText.folderURL(controlSession(), exists: { _ in true })?.path ?? "nil", "/w/shop")
+    expect("18-7 no folder when it is gone", SessionControlText.folderURL(controlSession(), exists: { _ in false }) == nil, true)
 }

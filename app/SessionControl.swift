@@ -113,6 +113,12 @@ enum SessionControlText {
         return head + " · " + StaleList.asOf(at, now: now)
     }
 
+    /// The session's folder for the Finder: an absolute path that exists, nil otherwise (IDEEN-18 7).
+    static func folderURL(_ s: ControlSession, exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> URL? {
+        guard s.cwd.hasPrefix("/"), exists(s.cwd) else { return nil }
+        return URL(fileURLWithPath: s.cwd, isDirectory: true)
+    }
+
     static func summary(_ all: [ControlSession]) -> String {
         let l = live(all), stuck = l.filter(\.stuck).count
         if stuck > 0 { return L("Claude Code: \(l.count) live, \(stuck) stuck", "Claude Code: \(l.count) aktiv, \(stuck) hängen") }
@@ -326,6 +332,15 @@ struct SessionControlView: View {
                 Button(L("Message …", "Nachricht …")) { text = ""; composing = s }
                 Button(L("Ask to stop …", "Stoppen lassen …")) { Task { await store.stop(s) } }
                 if !s.calls.isEmpty { Button(L("Abort test …", "Test abbrechen …")) { Task { await store.abort(s) } } }
+                Spacer()
+                if let u = SessionControlText.folderURL(s) {
+                    Button { NSWorkspace.shared.activateFileViewerSelecting([u]) } label: { Image(systemName: "folder") }
+                        .help(L("Show the session's folder in the Finder", "Den Ordner der Sitzung im Finder zeigen"))
+                        .accessibilityLabel(L("Show in Finder", "Im Finder zeigen"))
+                }
+                Button { Pasteboard.copy(s.session) } label: { Image(systemName: "number") }
+                    .help(L("Copy the session ID (for claude --resume)", "Sitzungs-ID kopieren (für claude --resume)"))
+                    .accessibilityLabel(L("Copy the session ID", "Sitzungs-ID kopieren"))
             }.controlSize(.small)
         }
         .padding(8).frame(maxWidth: .infinity, alignment: .leading)
