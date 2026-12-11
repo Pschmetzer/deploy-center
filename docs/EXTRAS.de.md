@@ -60,6 +60,17 @@ deploys besttime --next              # nur das: "Wed 11:00 (2026-12-16T11:00:00Z
 Ein Zeitfenster braucht `--min` (5) Starts und Fehlschläge, um zu zählen. Das nächste gute Fenster wird in den nächsten 15 Tagen
 gesucht und überspringt die, die das Deploy-Fenster (`window.json`, in seiner eigenen Uhr gelesen) schließt; `deploys lock` und
 das gemeinsame Fenster aus `deploy-center.json` werden nicht gelesen. Ein Hinweis aus der eigenen Geschichte, keine Regel.
+## slo: ein Ziel, wie viele Deploys klappen
+
+```bash
+deploys slo set 95                   # ein Ziel: 95 % der Deploys jedes Projekts klappen (slo.json im Konfigurationsordner)
+deploys slo --days 30                # jedes Projekt dagegen; Exit 1, wenn eines darunter liegt (für Cron oder CI)
+deploys slo --goal 99.5 --project web   # ein eigenes Ziel nur für diesen Lauf, nichts wird geschrieben
+deploys slo off
+```
+
+`slo` zählt wie `deploys digest`: Starts gegen Starts plus Fehlschläge. Ein Projekt ohne beides im Zeitraum wird nicht bewertet.
+`set` und `off` werden im Beobachter-Modus abgelehnt.
 
 ## Einen neuen hinzufügen
 
