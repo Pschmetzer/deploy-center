@@ -704,6 +704,18 @@ enum SessionControlText {
     }
     static let endedNotifyKey = "sessionControlEndedNotify"
 
+    /// Sessions waiting 15 minutes or more for a message (IDEEN-27 1), not stuck, no question open, not muted, and not
+    /// announced for this wait yet (one key per session and its last event); and the keys to keep. `seen` nil is the
+    /// first look: nothing is announced.
+    static func newlyLongWaiting(_ all: [ControlSession], seen: Set<String>?, muted: Set<String>) -> (announce: [ControlSession], keep: Set<String>) {
+        let waits = all.filter { $0.live && !$0.stuck && $0.state == "waiting" && $0.asking == nil && ($0.idleS ?? 0) >= 900 }
+        let key = { (s: ControlSession) in "\(s.session):\(Int(s.lastAt ?? 0))" }
+        let keep = Set(waits.map(key))
+        guard let seen else { return ([], keep) }
+        return (waits.filter { !seen.contains(key($0)) && !muted.contains($0.session) }, keep)
+    }
+    static let longWaitNotifyKey = "sessionControlLongWaitNotify"
+
     /// The keys to announce now, and the keys to remember (only what is still stuck, so the memory stays small).
     static func newlyStuck(_ all: [ControlSession], seen: Set<String>) -> (announce: [ControlSession], keep: Set<String>) {
         let stuck = all.filter { $0.live && $0.stuck }
@@ -805,6 +817,7 @@ final class SessionControlStore: ObservableObject {
             if s != sessions { sessions = s }
             failed = nil; loaded = true; loadedAt = Date()
             tellEnded(s, muted: muted)
+            tellLongWaiting(s, muted: muted)
             let keep = SessionControlText.pruneMuted(muted, live: SessionControlText.live(s))
             if keep != muted { muted = keep; UserDefaults.standard.set(Array(keep), forKey: "sessionControlMuted") }
             let ids = Set(SessionControlText.live(s).map(\.session))
@@ -850,6 +863,22 @@ final class SessionControlStore: ObservableObject {
                           L("\(Demo.mask(x.folder)): a permission question is open. Answer it in its terminal.",
                             "\(Demo.mask(x.folder)): eine Berechtigungsfrage ist offen. Beantworte sie in ihrem Terminal."),
                           id: "control-asking-" + x.session)
+        }
+    }
+
+    /// The waits already announced (IDEEN-27 1); nil until the first look.
+    private var waitSeen: Set<String>?
+    /// "shop has waited 15 min for you": once per wait, only when switched on (off at first).
+    private func tellLongWaiting(_ s: [ControlSession], muted: Set<String>) {
+        let r = SessionControlText.newlyLongWaiting(s, seen: waitSeen, muted: muted)
+        waitSeen = r.keep
+        let d = UserDefaults.standard
+        guard d.bool(forKey: SessionControlText.longWaitNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true,
+              !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
+        for x in r.announce {
+            Notify.remind(L("A Claude Code session waits for you", "Eine Claude-Code-Sitzung wartet auf dich"),
+                          L("\(Demo.mask(x.folder)) has waited 15 minutes for a message.", "\(Demo.mask(x.folder)) wartet seit 15 Minuten auf eine Nachricht."),
+                          id: "control-wait-" + x.session)
         }
     }
 
@@ -1002,6 +1031,8 @@ struct SessionControlView: View {
     @State private var drafts: [String: String] = [:]
     /// Notifications paused until this time (IDEEN-24 6); 0: not paused.
     @AppStorage(SessionControlText.pauseKey) private var pausedUntil: Double = 0
+    /// A reminder for a session waiting 15 minutes (IDEEN-27 1); off at first.
+    @AppStorage(SessionControlText.longWaitNotifyKey) private var longWaitNotify = false
     /// A notification when a session ends (IDEEN-23 3); off at first.
     @AppStorage(SessionControlText.endedNotifyKey) private var endedNotify = false
     /// Only the sessions of one origin (IDEEN-25 4); "" for all. Not remembered: the origins change.
@@ -1081,6 +1112,11 @@ struct SessionControlView: View {
                     .help(L("Send a test notification, to see whether macOS shows those of the sessions",
                             "Eine Test-Mitteilung senden, um zu sehen, ob macOS die der Sitzungen zeigt"))
                     .accessibilityLabel(L("Test notification", "Test-Mitteilung"))
+                Toggle(isOn: $longWaitNotify) { Image(systemName: "hourglass") }
+                    .toggleStyle(.button).controlSize(.small)
+                    .help(L("A reminder when a session has waited 15 minutes for a message (once per wait, not for muted ones)",
+                            "Eine Erinnerung, wenn eine Sitzung seit 15 Minuten auf eine Nachricht wartet (einmal je Warten, nicht für stumm geschaltete)"))
+                    .accessibilityLabel(L("Remind me of waiting sessions", "An wartende Sitzungen erinnern"))
                 Toggle(isOn: $endedNotify) { Image(systemName: "flag.checkered") }
                     .toggleStyle(.button).controlSize(.small)
                     .help(L("A notification when a session ends (not for muted ones)", "Eine Mitteilung, wenn eine Sitzung endet (nicht für stumm geschaltete)"))

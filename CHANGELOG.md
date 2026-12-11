@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: an optional reminder when a session has waited 15 minutes for a message.
 - `deploys morning` names the Claude Code sessions that need someone: "Claude Code: 1 stuck (shop), 1 waits for you" (`sessions` in `--json`); no line when none does
 - Main window: ⌥⌘I copies the live commit (SHA) of the highlighted row.
 - Faster start of every `deploys` command (about half the time: 11 process starts instead of 56 before the first line of work); the app calls it many times a minute. `scripts/bench.sh` now also times the start alone and `list --json`
