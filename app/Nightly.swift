@@ -157,7 +157,10 @@ struct NightlySettings: View {
                                     .accessibilityLabel(L("Open the pull request of \(Demo.on ? Demo.mask(r.repo) : r.repo)", "Pull Request von \(Demo.on ? Demo.mask(r.repo) : r.repo) öffnen"))
                             }
                             Button(status?.skip.contains(r.repo) == true ? L("Include", "Aufnehmen") : L("Skip", "Auslassen")) {
-                                Task { await run(["nightly", status?.skip.contains(r.repo) == true ? "unskip" : "skip", r.repo]) }
+                                Task {
+                                    guard Store.safeArg(r.repo) else { message = L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."); failed = true; return }
+                                    await run(["nightly", status?.skip.contains(r.repo) == true ? "unskip" : "skip", r.repo])
+                                }
                             }
                             .buttonStyle(.link).disabled(busy)
                             .accessibilityLabel((status?.skip.contains(r.repo) == true ? L("Include repo ", "Repo aufnehmen: ") : L("Skip repo ", "Repo auslassen: ")) + (Demo.on ? Demo.mask(r.repo) : r.repo))

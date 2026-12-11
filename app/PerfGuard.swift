@@ -219,6 +219,7 @@ final class PerfMonitor: ObservableObject {
     /// Stop or wake one stack: only from a click. Containers, volumes and data stay.
     @discardableResult
     func act(_ stack: String, wake: Bool) async -> Bool {
+        guard Store.safeArg(stack) else { message = L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."); return false }
         let args = wake ? ["perf", "wake", stack] : ["perf", "stop", stack, "--yes"]
         var ok = false
         do {
