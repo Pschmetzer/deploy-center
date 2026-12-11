@@ -5,6 +5,7 @@
 #   deploys disk free [--yes] [--json]         what can go; without --yes nothing is deleted
 #   deploys disk clear <category> [--yes]      one category left to you: docker, caches, pip, bun, trash
 #   deploys disk map [--refresh] [--json]      where all the space goes: every folder of 0.5 GB and more, with its kind
+#   deploys disk auto-all [on|off]             the perf agent also clears old Claude things, daily (with backups)
 #   deploys disk transcript-days [<n>]         after how many days Claude Code transcripts go (default 14)
 #   deploys disk schedule on|off|status [--min-free 100] [--yes]   the perf agent runs `disk free --yes` when less is free
 #
@@ -285,152 +286,6 @@ disk_deps_old() {
   return 0
 }
 
-# Finished Claude worktrees (<repo>/.claude/worktrees/*) under the clean roots: the PR of its branch is merged on
-# GitHub with exactly this HEAD (or HEAD is in origin/main), no uncommitted or untracked change, not locked, no
-# process works in it, and no Claude Code transcript of it was written for DEPLOYS_WT_IDLE_DAYS (2) days. Only the
-# worktree folder goes (git worktree remove); the branch and its commits stay. When gh fails for a repo, all of its
-# worktrees stay. Prints "<path>\t<repo>" per worktree.
-disk_done_worktrees() {  # disk_done_worktrees [named]: named = merged worktrees outside .claude/worktrees (by click)
-  local scope="${1:-claude}"
-  declare -F clean_cfg >/dev/null || return 0
-  command -v gh >/dev/null 2>&1 || return 0
-  local idle="${DEPLOYS_WT_IDLE_DAYS:-2}" cwds r repo merged main wt head br locked esc rr
-  cwds="$(lsof -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | sort -u)"
-  while IFS= read -r r; do
-    [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
-    for repo in "$r"/*/ "$r"/*/*/; do
-      repo="${repo%/}"
-      [ -d "$repo/.git" ] || continue
-      [ "$scope" = named ] || [ -d "$repo/.claude/worktrees" ] || continue
-      [ "$(git -C "$repo" worktree list 2>/dev/null | wc -l)" -gt 1 ] || continue
-      merged="$(cd "$repo" && gh pr list --state merged --limit 1000 --json headRefName,headRefOid -q '.[] | .headRefName + "\t" + .headRefOid' 2>/dev/null)" || continue
-      main="$(git -C "$repo" rev-parse -q --verify origin/main 2>/dev/null || git -C "$repo" rev-parse -q --verify origin/master 2>/dev/null || true)"
-      rr="$(cd "$repo" && pwd -P)"   # git names worktrees by their real path (/private/var, not /var)
-      git -C "$repo" worktree list --porcelain 2>/dev/null | awk '
-        /^worktree /{p=substr($0,10); b=""; l=0} /^branch /{b=substr($0,19)} /^locked/{l=1}
-        /^$/{ if (p!="") print p "\t" b "\t" l; p="" } END{ if (p!="") print p "\t" b "\t" l }' |
-      while IFS=$'\t' read -r wt br locked; do
-        [ "$wt" != "$repo" ] && [ "$wt" != "$rr" ] || continue
-        case "$wt" in "$repo"/.claude/worktrees/?*|"$rr"/.claude/worktrees/?*) [ "$scope" = claude ] || continue ;; *) [ "$scope" = named ] || continue ;; esac
-        [ -d "$wt" ] && [ ! -L "$wt" ] && [ "$locked" = 0 ] && [ -n "$br" ] || continue
-        head="$(git -C "$wt" rev-parse -q --verify HEAD 2>/dev/null)" || continue
-        if ! printf '%s\n' "$merged" | grep -qxF "$br"$'\t'"$head"; then
-          [ -n "$main" ] && git -C "$repo" merge-base --is-ancestor "$head" "$main" 2>/dev/null || continue
-        fi
-        [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ] || continue
-        printf '%s\n' "$cwds" | grep -q "^$wt\(/\|$\)" && continue
-        esc="$HOME/.claude/projects/$(printf '%s' "$wt" | sed 's/[^A-Za-z0-9]/-/g')"
-        [ -d "$esc" ] && [ -n "$(find "$esc" -maxdepth 1 -name '*.jsonl' -mtime "-$idle" -print -quit 2>/dev/null)" ] && continue
-        printf '%s\t%s\n' "$wt" "$repo"
-      done
-    done
-  done < <(clean_cfg '.roots[]?')
-  return 0
-}
-
-# Repositories under the clean roots whose packs hold far more than their objects (the same objects packed again
-# and again): at least 20 packs and more than twice the objects' size plus 1 GB. Prints "<repo>\t<pack kb>\t<object kb>".
-# cat-file only reads objects that are here: a partial clone fetches nothing.
-disk_git_bloated() {
-  declare -F clean_cfg >/dev/null || return 0
-  local r repo packs pk ok
-  while IFS= read -r r; do
-    [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
-    for repo in "$r"/*/ "$r"/*/*/; do
-      repo="${repo%/}"; [ -d "$repo/.git/objects/pack" ] || continue
-      packs="$(find "$repo/.git/objects/pack" -maxdepth 1 -name '*.pack' 2>/dev/null | wc -l | tr -d ' ')"
-      [ "$packs" -ge 20 ] || continue
-      pk="$(git -C "$repo" count-objects -v 2>/dev/null | awk '/^size-pack:/{print $2}')"
-      [ -n "$pk" ] || continue
-      ok="$(nice -n 19 git -C "$repo" cat-file --batch-all-objects --batch-check='%(objectsize:disk)' --unordered 2>/dev/null | awk '{s+=$1} END{print int(s/1024)}')"
-      [ "$pk" -gt $(( 2 * ${ok:-0} + ${DEPLOYS_GIT_BLOAT_MIN_KB:-1048576} )) ] && printf '%s\t%s\t%s\n' "$repo" "$pk" "$ok"
-    done
-  done < <(clean_cfg '.roots[]?')
-  return 0
-}
-
-# Old Claude worktrees (<repo>/.claude/worktrees/*) under the clean roots that nobody used for the Claude days
-# (disk_transcript_days, default 14, set by `deploys disk transcript-days`): no commit or checkout, no changed
-# top-level entry, no transcript written. They stay when locked, detached, a process works in them, or a Claude
-# app session that is not archived has them as its folder. Before removal nothing is lost: uncommitted and
-# untracked changes become a commit under refs/deploy-center/backup/<name> in the repository (restore:
-# git stash apply refs/deploy-center/backup/<name>), and ignored files outside build output (.env, local
-# databases) are copied to <config>/disk/backup/<name>/. A worktree whose untracked files exceed 200 MB, or whose
-# ignored files to keep exceed 50 MB, stays. Prints "<go-clean|go-dirty|keep>\t<reason>\t<path>\t<repo>".
-DISK_REBUILD_RE='(^|/)(node_modules|\.next|\.turbo|dist|build|\.build|target|\.vercel|coverage|__pycache__|\.venv|venv|\.cache|\.parcel-cache|out)(/|$)'
-disk_old_worktrees() {  # disk_old_worktrees [named]: named = worktrees next to the projects (by click only)
-  local scope="${1:-claude}"
-  declare -F clean_cfg >/dev/null || return 0
-  local days cwds active r repo rr wt br locked gd esc untr ign
-  days="$(disk_transcript_days)"
-  cwds="$(lsof -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | sort -u || true)"
-  local sd="${DEPLOYS_CLAUDE_SESSIONS_DIR:-$HOME/Library/Application Support/Claude/claude-code-sessions}"
-  active="$(find "$sd" -name 'local_*.json' -print0 2>/dev/null | xargs -0 jq -r 'select(.isArchived != true) | .cwd // empty' 2>/dev/null | sort -u || true)"
-  while IFS= read -r r; do
-    [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
-    for repo in "$r"/*/ "$r"/*/*/; do
-      repo="${repo%/}"
-      [ -d "$repo/.git" ] || continue
-      [ "$scope" = named ] || [ -d "$repo/.claude/worktrees" ] || continue
-      [ "$(git -C "$repo" worktree list 2>/dev/null | wc -l)" -gt 1 ] || continue
-      rr="$(cd "$repo" && pwd -P)"
-      # Read from fd 3: nothing in the loop may eat the list from stdin.
-      while IFS=$'\t' read -r wt br locked <&3; do
-        [ "$wt" != "$repo" ] && [ "$wt" != "$rr" ] || continue
-        case "$wt" in "$repo"/.claude/worktrees/?*|"$rr"/.claude/worktrees/?*) [ "$scope" = claude ] || continue ;; *) [ "$scope" = named ] || continue ;; esac
-        [ -d "$wt" ] && [ ! -L "$wt" ] || continue
-        k() { printf 'keep\t%s\t%s\t%s\n' "$1" "$wt" "$repo"; }
-        [ "$locked" = 0 ] || { k locked; continue; }
-        [ -n "$br" ] || { k detached; continue; }
-        if printf '%s\n' "$cwds" | grep -q "^$wt\(/\|$\)"; then k in-use; continue; fi
-        if printf '%s\n' "$active" | grep -qxF "$wt"; then k session; continue; fi
-        esc="$HOME/.claude/projects/$(printf '%s' "$wt" | sed 's/[^A-Za-z0-9]/-/g')"
-        if [ -d "$esc" ] && [ -n "$(find "$esc" -maxdepth 1 -name '*.jsonl' -mtime "-$days" -print -quit 2>/dev/null)" ]; then k recent; continue; fi
-        gd="$(git -C "$wt" rev-parse --absolute-git-dir 2>/dev/null)" || { k broken; continue; }
-        if [ -n "$(find "$gd/logs/HEAD" "$gd/HEAD" -mtime "-$days" -print -quit 2>/dev/null)" ] ||
-           [ -n "$(find "$wt" -mindepth 1 -maxdepth 1 -mtime "-$days" -not -name node_modules -not -name .next -not -name .git -print -quit 2>/dev/null)" ]; then
-          k recent; continue
-        fi
-        if [ -n "$(git -C "$wt" ls-files -u 2>/dev/null | head -n 1)" ]; then k unfinished-merge; continue; fi
-        if [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ]; then
-          ign="$(cd "$wt" && git ls-files --others --ignored --exclude-standard --directory 2>/dev/null | grep -Ev "$DISK_REBUILD_RE" | head -n 1 || true)"
-          [ -n "$ign" ] && { printf 'go-dirty\tignored-files\t%s\t%s\n' "$wt" "$repo"; continue; }
-          printf 'go-clean\tclean\t%s\t%s\n' "$wt" "$repo"; continue
-        fi
-        untr="$(cd "$wt" && git ls-files --others --exclude-standard -z 2>/dev/null | xargs -0 du -ck 2>/dev/null | tail -n 1 | cut -f1 || true)"
-        [ "${untr:-0}" -le 204800 ] || { k big-untracked; continue; }
-        printf 'go-dirty\tchanges\t%s\t%s\n' "$wt" "$repo"
-      done 3< <(git -C "$repo" worktree list --porcelain 2>/dev/null | awk '
-        /^worktree /{p=substr($0,10); b=""; l=0} /^branch /{b=substr($0,19)} /^locked/{l=1}
-        /^$/{ if (p!="") print p "\t" b "\t" l; p="" } END{ if (p!="") print p "\t" b "\t" l }')
-    done
-  done < <(clean_cfg '.roots[]?')
-  return 0
-}
-
-# Back up what only this worktree has, then remove it. Fails (and keeps the worktree) when a backup fails.
-disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
-  local wt="$1" repo="$2" name dest ign kb before
-  name="$(basename "$repo")-$(basename "$wt")"
-  if [ -n "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ]; then
-    before="$(git -C "$repo" rev-parse -q --verify refs/stash 2>/dev/null || true)"
-    git -C "$wt" stash push -u -q -m "deploy-center backup of $(basename "$wt")" || return 1
-    local now; now="$(git -C "$repo" rev-parse -q --verify refs/stash 2>/dev/null || true)"
-    [ -n "$now" ] && [ "$now" != "$before" ] || return 1
-    git -C "$repo" update-ref "refs/deploy-center/backup/$name" "$now" || return 1
-    git -C "$repo" stash drop -q "stash@{0}" >/dev/null 2>&1 || true
-  fi
-  ign="$(cd "$wt" && git -c core.quotePath=false ls-files --others --ignored --exclude-standard 2>/dev/null | grep -Ev "$DISK_REBUILD_RE" || true)"
-  if [ -n "$ign" ]; then
-    kb="$(cd "$wt" && printf '%s\n' "$ign" | tr '\n' '\0' | xargs -0 du -ck 2>/dev/null | tail -n 1 | cut -f1)"
-    [ "${kb:-0}" -le 51200 ] || return 1
-    dest="$DISK_DIR/backup/$name"; mkdir -p "$dest" || return 1
-    (cd "$wt" && printf '%s\n' "$ign" | while IFS= read -r f; do mkdir -p "$dest/$(dirname "$f")" && cp -pP "$f" "$dest/$f"; done) || return 1
-  fi
-  git -C "$repo" worktree remove --force "$wt" || return 1
-  git -C "$repo" worktree prune 2>/dev/null || true
-}
-
 disk_sum_kb() { tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
 
 # The steps of `disk free`: "<id>\t<estimate kb>\t<what>" for each tool that is there.
@@ -518,6 +373,7 @@ disk_run_step() {  # disk_run_step <id>
       local l wt repo rc=0; l="$(disk_old_worktrees | grep '^go-' || true)"
       if [ -n "$l" ]; then while IFS=$'\t' read -r _ _ wt repo; do disk_retire_worktree "$wt" "$repo" || { echo "kept $wt: backup or removal failed"; rc=1; }; done <<<"$l"; fi
       return "$rc" ;;
+    worktrees-idle) disk_clear_run worktrees-idle ;;
     deps|transcripts)
       local list e rc=0
       if [ "$1" = deps ]; then list="$(disk_deps_old)"; else list="$(disk_transcripts_old)"; fi
@@ -534,8 +390,15 @@ disk_free_main() {
   local yes=0 auto=0 a rep steps
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --auto) auto=1 ;; --json) ;; *) die "Usage: deploys disk free [--yes] [--json]" ;; esac; done
   rep="$(disk_report 0)"; steps="$(disk_steps "$rep")"
-  # The automatic run (perf agent) leaves transcripts and project dependencies alone: only a click deletes those.
-  [ "$auto" != 1 ] || steps="$(printf '%s\n' "$steps" | grep -vE '^(deps|transcripts|worktrees-old)'$'\t' || true)"
+  # The automatic run (perf agent) leaves transcripts, project dependencies and old worktrees alone unless "autoAll"
+  # is on (`deploys disk auto-all on`); then it also retires unused worktrees next to the projects. All with backups.
+  if [ "$auto" = 1 ]; then
+    if [ "$(disk_cfg .autoAll)" = true ]; then
+      steps="$steps"$'\n'"$(printf 'worktrees-idle\t0\t%s' "unused worktrees next to the projects (automatic)")"
+    else
+      steps="$(printf '%s\n' "$steps" | grep -vE '^(deps|transcripts|worktrees-old)'$'\t' || true)"
+    fi
+  fi
   local keep; keep="$(jq -c '[.categories[] | select(.action != "auto") | {id, label, kb, action, hint}]' <<<"$rep")"
   if [ "$yes" != 1 ]; then
     if [ "${json:-0}" = 1 ]; then
@@ -639,8 +502,11 @@ disk_auto_due() {
   [ "$(disk_cfg .auto)" = true ] || return 1
   min="$(disk_cfg .minFreeGB)"; [ -n "$min" ] || min=100
   every="$(disk_cfg .everyHours)"; [ -n "$every" ] || every=6
+  local since; since=$(( $(disk_now) - $(cat "$DISK_DIR/last-free" 2>/dev/null || echo 0) ))
+  # "autoAll": also once a day when there is room, so old Claude things never pile up.
+  if [ "$(disk_cfg .autoAll)" = true ] && [ "$since" -ge 86400 ]; then return 0; fi
   [ "$(disk_free_kb)" -lt $(( min * 1048576 )) ] || return 1
-  [ $(( $(disk_now) - $(cat "$DISK_DIR/last-free" 2>/dev/null || echo 0) )) -ge $(( every * 3600 )) ]
+  [ "$since" -ge $(( every * 3600 )) ]
 }
 
 # Starts deploys in its own session, so launchd does not stop it when the perf agent's tick (its job) ends: launchd
@@ -680,7 +546,7 @@ disk_clear_what() {
     pip) echo "pip cache purge" ;; bun) echo "bun pm cache rm" ;;
     trash) echo "everything in the Trash, for good" ;;
     worktrees-idle) echo "worktree folders next to your projects unused for the set days and not held by an open session; changes and .env are backed up first, branches stay" ;;
-    git-repack) echo "packs the same git objects only once (git repack -a -d) in repositories whose packs repeat them; history and branches stay" ;;
+    git-repack) echo "packs the same git objects only once (git repack -a -d) in repositories whose packs repeat them; history and branches stay. Packs that APFS shares as copies count fully here, so the real gain can be smaller" ;;
     worktrees-merged) echo "worktree folders next to your projects whose PR is merged on GitHub, without changes and not in use; branches stay" ;;
   esac
 }
@@ -866,6 +732,15 @@ disk_main() {
       else disk_old_worktrees "$sc" | awk -F'\t' '{printf "%-9s %-14s %s\n", $1, $2, $3}'; fi; return ;;
     map) shift; local rf=0 x; for x in "$@"; do case "$x" in --refresh) rf=1 ;; --json) ;; *) die "Usage: deploys disk map [--refresh] [--json]" ;; esac; done
          if [ "${json:-0}" = 1 ]; then disk_map "$rf"; else disk_map "$rf" | disk_map_print; fi; return ;;
+    auto-all)
+      case "${2:-}" in
+        "") [ "$(disk_cfg .autoAll)" = true ] && echo on || echo off; return 0 ;;
+        on|off) mkdir -p "$CONFIG_DIR"; [ -f "$CONFIG_DIR/disk.json" ] || echo '{}' > "$CONFIG_DIR/disk.json"
+          jq --argjson v "$([ "$2" = on ] && echo true || echo false)" '.autoAll = $v | if $v then .auto = true else . end' "$CONFIG_DIR/disk.json" > "$CONFIG_DIR/disk.json.new" && mv -f "$CONFIG_DIR/disk.json.new" "$CONFIG_DIR/disk.json"
+          [ "$2" = on ] && echo "On: once a day, and when space runs low, the perf agent also deletes old Claude transcripts, unused worktrees (changes and .env backed up) and node_modules of idle projects." || echo "Off: those go only by click."
+          return 0 ;;
+        *) die "Usage: deploys disk auto-all [on|off]" ;;
+      esac ;;
     transcript-days)
       if [ -z "${2:-}" ]; then disk_transcript_days; return 0; fi
       [[ "$2" =~ ^[0-9]+$ ]] && [ "$2" -ge 1 ] && [ "$2" -le 365 ] || die "Usage: deploys disk transcript-days <1-365>"

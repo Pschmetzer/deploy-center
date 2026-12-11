@@ -1823,6 +1823,12 @@ struct ContentView: View {
                     .help(L("They are deployed too. Clears the search and \"Changed only\" so they show.",
                             "Sie werden mit deployt. Leert die Suche und „Nur mit Änderungen“, damit sie zu sehen sind."))
             }
+            // How long these builds usually take, before the button is pressed (IDEEN-19 9).
+            if count > 0, let usual = TickedBuild.text(selectedAll.map { store.usualMinutes($0) }) {
+                Text(usual).font(.caption).foregroundStyle(.secondary)
+                    .help(L("The usual build time of each ticked project, from the builds this Mac has seen",
+                            "Übliche Build-Zeit je angehaktem Projekt, aus den Builds, die dieser Mac gesehen hat"))
+            }
             FreezeNote(reply: $store.freezeReply)
             // What these builds cost, before the button is pressed (an average build of the week each).
             let cost = Store.selectionCost(perBuild: selectedAll.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil })
@@ -1869,6 +1875,12 @@ struct ContentView: View {
             // ⌥⌘F: only failed projects, i.e. the search operator `is:failed` on or off.
             Button(L("Show failed only", "Nur Fehlgeschlagene zeigen")) { search = SearchQuery.toggledFailed(search) }
                 .keyboardShortcut("f", modifiers: [.command, .option])
+                .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+            // ⇧⌘C: the names of the ticked projects to the clipboard (IDEEN-19 10).
+            Button(L("Copy the ticked names", "Angehakte Namen kopieren")) {
+                if let t = TickedNames.text(selectedAll) { Pasteboard.copy(t) }
+            }
+                .keyboardShortcut("c", modifiers: [.command, .shift])
                 .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
         }
     }
