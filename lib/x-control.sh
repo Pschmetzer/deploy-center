@@ -15,6 +15,8 @@
 #                                                   (default 60: a hung test, a watcher, a prompt nobody answers) and tell
 #                                                   the session why; without --yes it only shows what would end
 #   deploys control clean [--days N]                remove heartbeats of sessions that ended over N days ago (default 1)
+#   deploys control watch [--every S] [--count N] [--stuck-min N]
+#                                                   the list again every S seconds (default 5) until Ctrl-C, or N times
 #   deploys control limit [<word> <min>|<word> --unset]
 #                                                   how long a Bash call whose command contains <word> may run before it
 #                                                   counts as stuck (built in: xcodebuild 45, docker build 30, ...);
@@ -231,6 +233,31 @@ x_control_main() {
         rm -f "$CONTROL_DIR/sessions/$id.json" "$CONTROL_DIR/inbox/$id.jsonl" "$CONTROL_DIR/delivered-$id.log"; n=$((n+1))
       done
       if [ "${json:-0}" = 1 ]; then jq -cn --argjson n "$n" '{removed: $n}'; else echo "Removed $n ended session(s)."; fi
+      ;;
+    watch)
+      local every=5 count=0 round=0 pass=()
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          --every) every="${2:-}"; shift ;;
+          --count) count="${2:-}"; shift ;;
+          --stuck-min) pass+=(--stuck-min "${2:-}"); shift ;;
+          *) die_usage "Usage: deploys control watch [--every S] [--count N] [--stuck-min N]" ;;
+        esac; shift
+      done
+      case "$every" in ''|*[!0-9]*) every=0 ;; esac
+      every=$((10#$every)); [ "$every" -ge 1 ] || die_usage "--every takes seconds (1 or more)."
+      case "$count" in ''|*[!0-9]*) die_usage "--count takes a number." ;; esac
+      while :; do
+        round=$((round + 1))
+        if [ "${json:-0}" != 1 ]; then
+          if [ -t 1 ]; then clear 2>/dev/null || true; fi   # a pipe or file gets no control characters
+          echo "$(date '+%H:%M:%S')  every ${every}s, Ctrl-C ends"
+        fi
+        x_control_main list ${pass[@]+"${pass[@]}"}
+        [ "$count" -gt 0 ] && [ "$round" -ge "$count" ] && break
+        [ "${json:-0}" = 1 ] || echo
+        sleep "$every"
+      done
       ;;
     limit|limits)
       if [ "$#" -eq 0 ]; then

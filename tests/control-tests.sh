@@ -77,6 +77,15 @@ printf 'not json' > "$DEPLOYS_CONFIG/control/stuck.json"
 expect "limit: a broken file falls back to the built-in rules" "$("$D" control limit --json | jq -r .xcodebuild)" "45"
 rm -f "$DEPLOYS_CONFIG/control/stuck.json"
 
+# watch: the list again and again; --count ends it
+w="$("$D" control watch --count 2 --every 1)"
+expect "watch: prints the list each round" "$(grep -c '^1 live' <<<"$w")" "2"
+expect "watch: a time line per round" "$(grep -c 'every 1s, Ctrl-C ends' <<<"$w")" "2"
+expect "watch --json: one JSON array per round" "$("$D" control watch --json --count 2 --every 1 | jq -s 'map(type) | join(",")' -r)" "array,array"
+expect "watch: a pipe gets no escape codes" "$(printf '%s' "$w" | grep -c $'\033')" "0"
+expect "watch: --every 0 is refused" "$("$D" control watch --every 0 >/dev/null 2>&1; echo $?)" "2"
+expect "watch: --every 00 is refused too" "$("$D" control watch --every 00 --count 1 >/dev/null 2>&1; echo $?)" "2"
+
 expect "resolve by folder" "$("$D" control send shop 'kurz Status bitte' --json | jq -r .session)" "$sid"
 box="$DEPLOYS_CONFIG/control/inbox/$sid.jsonl"
 expect "inbox only for the user" "$(stat -c %a "$box" 2>/dev/null || stat -f %Lp "$box")" "600"

@@ -18,6 +18,7 @@
 
 - `deploys schedule skip-next [--days 3]` leaves out the next run (or runs) of the daily deploy without turning it off, for a holiday: the job's run on such a day starts nothing and says so in its log and the journal. `schedule status` names the skipped days, `schedule skip-clear` undoes it; a run by hand is never skipped
 
+- `deploys control watch` prints the session list again every few seconds (`--every S`, default 5) until Ctrl-C; `--count N` and `--json` for scripts
 - Claude Code plugin (session_control): the heartbeat notes when a session waits for your answer to a permission question; `deploys control list` marks it with `?` and says so instead of calling it stuck. Nothing is ever answered for you
 - `deploys control list` says how long a session that ended its turn has waited for you ("waits for you 12 min"; `waitingS` in `--json`)
 - `deploys control limit <word> <min>`: a Bash call whose command contains the word counts as stuck only after that many minutes; `xcodebuild` (45), `docker build` (30) and other long builds have rules built in. `control list --json` names each session's `stuckAfterMin`
