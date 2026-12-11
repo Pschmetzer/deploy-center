@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Tab completion offers the subcommands of `deploys control` (list, count, show, send, abort, unsend, log, history, clean, watch, alert, limit)
 - Main window: ⌥⌘A copies the repo address of the highlighted row.
 - `deploys group add` prints the order as "Group stack: api -> web" again, instead of "Group stack: -> api -> web"
 - Claude Code sessions window: a long folder name is cut in the middle; its tooltip shows the whole path.
