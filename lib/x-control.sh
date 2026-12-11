@@ -33,7 +33,8 @@
 #                                                   the list again every S seconds (default 5) until Ctrl-C, or N times;
 #                                                   --notify runs `alert` each round
 #   deploys control alert [--stuck-min N]           one desktop notification per stuck session, with its folder (the
-#                                                   usual way: macOS, DEPLOYS_NOTIFY_CMD); the same hang only once
+#                                                   usual way: macOS, DEPLOYS_NOTIFY_CMD); the same hang only once; none during
+#                                                   DEPLOYS_CONTROL_QUIET hours ("22-7"), told after them
 #   deploys control log <session> [--last N]       what Deploy Center handed that session, when and at which step
 #                                                   (the last N, default 20); read only
 #   deploys control unsend <session>                withdraw the messages that session has not read yet
@@ -190,6 +191,8 @@ control_send() {
 # call, or of its silence, is the key in <config>/control/alerted.json). Prints the folders it notified about.
 control_alert() {
   local rows seen new msgs line f="$CONTROL_DIR/alerted.json"
+  # quiet hours: nothing is told and nothing marked as told, so a hang that lasts is told once they are over
+  control_quiet && return 0
   rows="$(control_rows "${1:-}")"
   seen='{}'; [ -s "$f" ] && jq -e 'type == "object"' "$f" >/dev/null 2>&1 && seen="$(cat "$f")"
   # the hangs now: {session: key}; one that is not stuck any more drops out, so a new hang is told again
@@ -217,6 +220,16 @@ control_remember() {
       how: .state, entrypoint: (.entrypoint // "")}' <<<"$1" >> "$f" || exit 0
     if [ "$(wc -l < "$f" | tr -d ' ')" -gt 500 ]; then tail -n 500 "$f" > "$f.$$" && mv -f "$f.$$" "$f"; fi
   ) 2>/dev/null || true
+}
+
+# control_quiet: true during DEPLOYS_CONTROL_QUIET ("22-7": from 22:00 to 6:59, across midnight; "13-14": one hour).
+# Anything else, or no value, is never quiet.
+control_quiet() {
+  local q="${DEPLOYS_CONTROL_QUIET:-}" a b h
+  case "$q" in [0-9]-[0-9]|[0-9]-[0-9][0-9]|[0-9][0-9]-[0-9]|[0-9][0-9]-[0-9][0-9]) ;; *) return 1 ;; esac
+  a=$((10#${q%-*})); b=$((10#${q#*-})); h=$((10#$(date +%H)))
+  [ "$a" -le 23 ] && [ "$b" -le 23 ] && [ "$a" != "$b" ] || return 1
+  if [ "$a" -lt "$b" ]; then [ "$h" -ge "$a" ] && [ "$h" -lt "$b" ]; else [ "$h" -ge "$a" ] || [ "$h" -lt "$b" ]; fi
 }
 
 # control_end_tree <pid>: TERM to the call and everything under it, KILL after 3 s for what is left.
@@ -415,7 +428,8 @@ x_control_main() {
       while [ "$#" -gt 0 ]; do case "$1" in --stuck-min) min="${2:-}"; shift ;; *) die_usage "Usage: deploys control alert [--stuck-min N]" ;; esac; shift; done
       case "$min" in ''|*[!0-9]*) min="" ;; esac
       text="$(control_alert "$min")"
-      if [ "${json:-0}" = 1 ]; then printf '%s\n' "$text" | jq -Rsc 'split("\n") | map(select(length > 0)) | {notified: .}'
+      if [ "${json:-0}" = 1 ]; then printf '%s\n' "$text" | jq -Rsc --argjson q "$(control_quiet && echo true || echo false)" 'split("\n") | map(select(length > 0)) | {notified: ., quiet: $q}'
+      elif control_quiet; then echo "Quiet hours ($DEPLOYS_CONTROL_QUIET): no notification now; a hang that lasts is told after them."
       elif [ -n "$text" ]; then printf 'Notified: %s\n' "$text"
       else echo "No new stuck session."; fi
       ;;
