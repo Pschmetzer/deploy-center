@@ -5,7 +5,7 @@ import SwiftUI
 import AppKit
 
 enum HelpTopic: String, CaseIterable, Identifiable {
-    case projects, report, cloudSessions, localSessions, disk, repos
+    case projects, report, cloudSessions, localSessions, disk, repos, setup
 
     var id: String { rawValue }
 
@@ -17,6 +17,7 @@ enum HelpTopic: String, CaseIterable, Identifiable {
         case .localSessions: return L("Claude Code Sessions", "Claude-Code-Sitzungen")
         case .disk: return L("Free Disk Space", "Speicher freigeben")
         case .repos: return L("Repo Upkeep", "Repo-Pflege")
+        case .setup: return L("Connect a platform", "Plattform verbinden")
         }
     }
 
@@ -38,6 +39,9 @@ enum HelpTopic: String, CaseIterable, Identifiable {
         case .disk:
             return L("Where the disk space goes: caches, old worktrees and build output that come back by themselves.\nNothing is deleted before you click and confirm; code with changes is never touched.",
                      "Wohin der Speicher geht: Caches, alte Worktrees und Build-Reste, die von selbst wiederkommen.\nNichts wird gelöscht, bevor du klickst und bestätigst; Code mit Änderungen bleibt immer.")
+        case .setup:
+            return L("Vercel needs one login in Terminal (`vercel login`), Render an API key from its dashboard. The key stays in your macOS keychain.\nDeploy Center only reads until you click and confirm; sample projects let you try it without any account.",
+                     "Vercel braucht eine Anmeldung im Terminal (`vercel login`), Render einen API-Key aus seinem Dashboard. Der Key bleibt im macOS-Schlüsselbund.\nDeploy Center liest nur, bis du klickst und bestätigst; mit den Beispielprojekten probierst du es ohne Konto aus.")
         case .repos:
             return L("Keeps your local checkouts on top of origin/main: a clean main is fast-forwarded, a merged branch goes back to main.\nChanges, conflicts and branches with work of their own are left to you.",
                      "Hält deine lokalen Checkouts auf dem Stand von origin/main: ein sauberer main wird vorgespult, ein gemergter Branch geht zurück auf main.\nÄnderungen, Konflikte und Branches mit eigener Arbeit bleiben dir überlassen.")
@@ -53,6 +57,7 @@ enum HelpTopic: String, CaseIterable, Identifiable {
         case .localSessions: return ("local-sessions", true)
         case .disk: return ("perf", true)
         case .repos: return ("repos", true)
+        case .setup: return ("first-start", true)
         }
     }
 

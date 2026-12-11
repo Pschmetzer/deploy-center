@@ -317,12 +317,12 @@ struct ContentView: View {
     /// The name with its counts, for the header.
     private func tabTitle(_ t: ProviderTab) -> String {
         guard case .provider(let id) = t, let p = Platform.allCases.first(where: { $0.cli == id }) else { return tabName(t) }
-        return tabName(t) + "  " + Self.tabCount(store, p)
+        return tabName(t) + "  " + Connection.tabCount(p, store.doctor, count: Self.tabCount(store, p))
     }
 
     private func tabSpoken(_ t: ProviderTab) -> String {
         guard case .provider(let id) = t, let p = Platform.allCases.first(where: { $0.cli == id }) else { return tabTitle(t) }
-        return Self.tabLabel(store, p)
+        return Connection.tabSpoken(p, store.doctor, connected: Self.tabLabel(store, p))
     }
 
     private var tabCommands: [WindowActions.TabCommand] {
@@ -482,7 +482,7 @@ struct ContentView: View {
                                platforms: providers.compactMap(\.platform).map(\.cli))
                 ActiveFilterChips(search: $search, onlyChanged: Binding(get: { onlyChanged }, set: { onlyChanged = $0 }))
             }
-            SavingsEntry(store: store)
+            if !nothingConnected { SavingsEntry(store: store) }
             content
                 // Over the list, not above it: the list does not jump when the line comes and goes.
                 .overlay(alignment: .top) {
@@ -597,7 +597,7 @@ struct ContentView: View {
         .whatsNewSheet()
         .onAppear { checkFirstStartOnce() }
         .onChange(of: autoOnTotal + (firstStartDone ? 0 : 1_000_000)) { _, _ in
-            if FirstStart.due(done: firstStartDone, autoOn: autoOnTotal), !Demo.on { showFirstStart = true }
+            if FirstStart.due(done: firstStartDone, autoOn: autoOnTotal, nothingConnected: nothingConnected), !Demo.on { showFirstStart = true }
         }
         .sheet(isPresented: $showCosts) {
             if let c = store.costs { CostsSheet(costs: c) }
@@ -843,6 +843,11 @@ struct ContentView: View {
 
     /// The platforms at the same time, not one after the other; then the extras.
     private func reloadNow() {
+        // A missing login or a failed check: reading the lists would only fail again. Check the access first.
+        if store.doctorError != nil || nothingConnected || scopes.contains(where: { setupNeeded($0) != nil }) {
+            Task { await store.start() }
+            return
+        }
         let chosen = scopes.filter { !store.loading.contains($0) }
         guard !chosen.isEmpty else { return }
         Task {
@@ -888,6 +893,12 @@ struct ContentView: View {
     /// the others fold away, so the list keeps its room.
     enum Notice: Hashable { case trigger, loadFailed(Platform), setup(Platform), auto(Platform), allowance, github, tools, provider, claude }
     @AppStorage("noticesExpanded") private var noticesExpanded = false
+    /// Not one platform is connected: the notices stay open (nothing to fold away behind), no savings or cost bars.
+    private var nothingConnected: Bool { Connection.nothingConnected(store.doctor, providers.compactMap(\.platform)) }
+    /// A platform whose setup screen is shown although the check says "connected" (a 401/403 asked to connect again).
+    @State private var forceSetup: Platform?
+    /// The "GitHub CLI is not logged in" hint closed for this session (the budget warning stays).
+    @State private var githubHintClosed = false
     @AppStorage(ClaudeNudge.wantedKey) private var claudeNudge = false
     @AppStorage(ClaudeNudge.dismissedKey) private var claudeNudgeDismissed = false
 
@@ -899,7 +910,7 @@ struct ContentView: View {
         if showsAll { for p in scopes where setupNeeded(p) != nil { out.append(.setup(p)) } }
         for p in scopes where !store.autoOn(p).isEmpty { out.append(.auto(p)) }
         if !store.activeAllowances.isEmpty { out.append(.allowance) }
-        if store.doctor.map({ $0.githubCli && $0.githubLoggedIn == false }) == true || (store.githubBudget?.remaining ?? .max) < 300 { out.append(.github) }
+        if (!githubHintClosed && store.doctor.map({ $0.githubCli && $0.githubLoggedIn == false }) == true) || (store.githubBudget?.remaining ?? .max) < 300 { out.append(.github) }
         if !(store.doctor?.missingTools.isEmpty ?? true) { out.append(.tools) }
         if !store.providerIssues.isEmpty && !providerIssuesClosed { out.append(.provider) }
         if ClaudeNudge.visible(wanted: claudeNudge, dismissed: claudeNudgeDismissed) { out.append(.claude) }
@@ -968,9 +979,10 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 notice(first)
                 if all.count > 1 {
-                    if noticesExpanded {
+                    if noticesExpanded || nothingConnected {
                         ForEach(all.dropFirst(), id: \.self) { n in Divider(); notice(n) }
                     }
+                    if !nothingConnected {
                     Divider()
                     Button { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.15)) { noticesExpanded.toggle() } } label: {
                         HStack(spacing: 6) {
@@ -992,6 +1004,7 @@ struct ContentView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint(L("Shows or hides the other notices", "Zeigt oder verbirgt die anderen Hinweise"))
+                    }
                 }
             }
         }
@@ -1137,13 +1150,17 @@ struct ContentView: View {
                          "perl fehlt auf diesem Mac, darum senden Claude und Autofix nichts: Geheimnisse in Logs lassen sich nicht maskieren."))
                     .font(.caption).fixedSize(horizontal: false, vertical: true)
                 Spacer()
+                if missing.contains("curl") {
+                    CopyButton(title: L("Copy xcode-select --install", "xcode-select --install kopieren")) { "xcode-select --install" }.controlSize(.small)
+                    Button(L("Run in Terminal", "Im Terminal ausführen")) { TerminalRun.open("xcode-select --install") }.controlSize(.small)
+                }
             }
             .padding(.horizontal, 12).padding(.vertical, 6).background(ground(.orange, 0.08))
         }
     }
     /// Without a GitHub login, or with its hourly budget spent, the counts are missing. Say why.
     @ViewBuilder private var githubBanner: some View {
-        if let d = store.doctor, d.githubCli, d.githubLoggedIn == false {
+        if !githubHintClosed, let d = store.doctor, d.githubCli, d.githubLoggedIn == false {
             HStack(spacing: 10) {
                 Image(systemName: "person.crop.circle.badge.exclamationmark").foregroundStyle(.orange).accessibilityHidden(true)
                 Text(L("GitHub CLI is not logged in, so the waiting commits and PRs cannot be counted. In Terminal: gh auth login",
@@ -1151,6 +1168,11 @@ struct ContentView: View {
                     .font(.caption).textSelection(.enabled)
                 Spacer()
                 CopyButton(title: L("Copy gh auth login", "gh auth login kopieren")) { "gh auth login" }.controlSize(.small)
+                Button(L("Open Terminal", "Terminal öffnen")) {
+                    NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
+                }.controlSize(.small)
+                Button { githubHintClosed = true } label: { Image(systemName: "xmark") }
+                    .buttonStyle(.borderless).help(L("Hide this hint", "Hinweis ausblenden")).accessibilityLabel(L("Hide this hint", "Hinweis ausblenden"))
             }
             .padding(.horizontal, 12).padding(.vertical, 6).background(ground(.orange, 0.08))
         } else if let b = store.githubBudget, b.remaining < 300 {
@@ -1179,7 +1201,7 @@ struct ContentView: View {
         let w = store.waiting(for: scopes)
         // On a tab: what waits on the other platforms, so "everything is live" is never said wrongly.
         let elsewhere = showsAll ? 0 : store.waiting.projects - w.projects
-        let costs = scopes.contains(.vercel) ? store.costs : nil
+        let costs = scopes.contains(.vercel) && !nothingConnected ? store.costs : nil
         let saved = costs?.saved(today: CostsSheet.today())
         let line = waitingSummary(w, saved: saved, elsewhere: elsewhere, here: platform?.rawValue)
         if w.projects > 0 || elsewhere > 0 || w.openPRs > 0 || costs != nil {
@@ -1349,6 +1371,10 @@ struct ContentView: View {
                 Spacer()
                 if store.loading.contains(p) { ProgressView().controlSize(.small) }
                 else {
+                    if Connection.needsReconnect(f.message) {
+                        Button(L("Connect again", "Neu verbinden")) { select(.provider(p.cli)); forceSetup = p }
+                            .help(Connection.reconnectHelp(p))
+                    }
                     Button(L("Reload", "Neu laden")) { Task { await store.load(p) } }
                         .help(L("Load the list of \(p.rawValue) again; until then the rows are grey", "Die Liste von \(p.rawValue) neu laden; bis dahin sind die Zeilen grau"))
                 }
@@ -1395,13 +1421,24 @@ struct ContentView: View {
         // Filtered and sorted once per render; the list and the empty states both use it.
         let visible = self.visible
         if let err = store.doctorError {
-            Setup(title: L("Something is missing", "Etwas fehlt"), text: err, commands: []) { Task { await store.start() } }
+            Setup(title: L("Something is missing", "Etwas fehlt"),
+                  text: Self.friendlyError(err, "Deploy Center") ?? err, commands: [], details: Demo.scrub(err, items: allItems)) {
+                await store.recheckSetup { _ in true }
+            }
         } else if store.doctor == nil && scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
-            ProgressView(L("Checking access …", "Prüfe Zugang …")).frame(maxWidth: .infinity, maxHeight: .infinity)
+            CheckingAccessView { Task { await store.start() } }
         } else if let d = store.doctor, !d.jq {
+            let hasBrew = FileManager.default.fileExists(atPath: "/opt/homebrew/bin/brew") || FileManager.default.fileExists(atPath: "/usr/local/bin/brew")
             Setup(title: L("jq is missing", "jq fehlt"),
-                  text: L("Deploy Center needs the small tool jq. Install it with Homebrew:", "Deploy Center braucht das kleine Werkzeug jq. Installieren mit Homebrew:"),
-                  commands: ["brew install jq"]) { Task { await store.start() } }
+                  text: hasBrew
+                    ? L("Deploy Center needs the small tool jq. Install it with Homebrew:", "Deploy Center braucht das kleine Werkzeug jq. Installieren mit Homebrew:")
+                    : L("Deploy Center needs the small tool jq, and Homebrew is not installed. Get Homebrew first (brew.sh), then install jq:",
+                        "Deploy Center braucht das kleine Werkzeug jq, und Homebrew ist nicht installiert. Hole zuerst Homebrew (brew.sh), dann installiere jq:"),
+                  commands: ["brew install jq"], link: hasBrew ? nil : (L("Open brew.sh", "brew.sh öffnen"), URL(string: "https://brew.sh")!)) {
+                await store.recheckSetup { $0.jq }
+            }
+        } else if showsAll && nothingConnected {
+            NothingConnectedView(store: store, platforms: providers.compactMap(\.platform)) { select(.provider($0.cli)) }
         } else if !showsAll && platform == nil {
             // Switched on in Settings, but this version of the app cannot list it yet.
             VStack(spacing: 8) {
@@ -1410,29 +1447,42 @@ struct ContentView: View {
                 Text(L("This version of Deploy Center cannot list \(currentLabel) projects yet.",
                        "Diese Version von Deploy Center kann \(currentLabel)-Projekte noch nicht anzeigen."))
                     .font(.caption).foregroundStyle(.secondary)
+                Button(L("Switch \(currentLabel) off again", "\(currentLabel) wieder abschalten")) {
+                    let id = currentId
+                    Task { _ = await store.setProvider(id, on: false) }
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if !showsAll, platform == .vercel, let d = store.doctor, d.vercelCli, !d.vercelApi {
             Setup(title: L("Update the Vercel CLI", "Vercel-CLI aktualisieren"),
                   text: L("Your Vercel CLI is too old (it has no `vercel api`).", "Deine Vercel-CLI ist zu alt (ihr fehlt `vercel api`)."),
-                  commands: ["npm i -g vercel@latest"]) { Task { await store.start() } }
-        } else if !showsAll, platform == .vercel, let d = store.doctor, !d.vercelLoggedIn {
+                  commands: ["npm i -g vercel@latest"]) { await store.recheckSetup { $0.vercelApi } }
+        } else if !showsAll, platform == .vercel, let d = store.doctor, !d.vercelLoggedIn || forceSetup == .vercel {
             Setup(title: L("Connect Vercel", "Vercel verbinden"),
                   text: d.vercelCli
                     ? L("Log in once in Terminal. The app uses that login.", "Einmal im Terminal anmelden. Die App nutzt diese Anmeldung.")
                     : L("Install the Vercel CLI, then log in once in Terminal.", "Vercel-CLI installieren und einmal im Terminal anmelden."),
                   commands: d.vercelCli ? ["vercel login"] : ["npm i -g vercel", "vercel login"]) {
-                Task { await store.start() }
+                forceSetup = nil
+                return await store.recheckSetup { $0.vercelLoggedIn }
             }
-        } else if !showsAll, platform == .render, let d = store.doctor, !d.renderKey {
-            RenderKeySetup(store: store)
+        } else if !showsAll, platform == .render, let d = store.doctor, !d.renderKey || forceSetup == .render {
+            RenderKeySetup(store: store) { forceSetup = nil }
         } else if let p = platform, errorFillsWindow(p), let err = store.lastLoadError[p]?.message ?? store.loadError[p] {
             VStack(spacing: 10) {
                 Image(systemName: "exclamationmark.triangle").font(.largeTitle).foregroundStyle(.orange).accessibilityHidden(true)
                 Text(L("Could not load \(p.rawValue)", "\(p.rawValue) konnte nicht geladen werden")).font(.headline)
-                Text(Demo.scrub(err, items: allItems)).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).textSelection(.enabled)
+                Text(Self.friendlyError(err, p.rawValue) ?? Demo.scrub(err, items: allItems)).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).textSelection(.enabled)
+                errorDetails(Demo.scrub(err, items: allItems)).frame(maxWidth: 420)
                 if store.loading.contains(p) { ProgressView().controlSize(.small) }
-                else { Button(L("Try again", "Nochmal versuchen")) { Task { await store.load(p) } } }
+                else {
+                    HStack {
+                        if Connection.needsReconnect(err) {
+                            Button(L("Connect again", "Neu verbinden")) { forceSetup = p }.buttonStyle(.borderedProminent)
+                        }
+                        Button(L("Try again", "Nochmal versuchen")) { Task { await store.load(p) } }
+                    }
+                }
             }
             .padding(30).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if scopes.contains(where: { store.loading.contains($0) }) && scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
@@ -1468,17 +1518,16 @@ struct ContentView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if visible.isEmpty && scopes.flatMap({ store.items[$0] ?? [] }).filter({ store.isHidden($0) }).isEmpty {
+            EmptyAccountView(store: store, scopes: scopes)
         } else if visible.isEmpty {
             let hiddenHere = scopes.flatMap { store.items[$0] ?? [] }.filter { store.isHidden($0) }.count
             VStack(spacing: 8) {
-                Image(systemName: hiddenHere > 0 ? "eye.slash" : "tray").font(.system(size: 34)).foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(hiddenHere > 0 ? L("All projects here are hidden", "Alle Projekte hier sind ausgeblendet") : L("No projects here", "Keine Projekte hier"))
-                    .font(.headline)
-                Text(hiddenHere > 0
-                     ? L("\(hiddenHere) hidden. Show them again in \(SettingsTab.projects.path).", "\(hiddenHere) ausgeblendet. Wieder zeigen unter \(SettingsTab.projects.path).")
-                     : L("This account has no projects on \(scopes.map(\.rawValue).joined(separator: " or ")).", "Dieses Konto hat keine Projekte bei \(scopes.map(\.rawValue).joined(separator: " oder "))."))
+                Image(systemName: "eye.slash").font(.system(size: 34)).foregroundStyle(.secondary).accessibilityHidden(true)
+                Text(L("All projects here are hidden", "Alle Projekte hier sind ausgeblendet")).font(.headline)
+                Text(L("\(hiddenHere) hidden. Show them again in \(SettingsTab.projects.path).", "\(hiddenHere) ausgeblendet. Wieder zeigen unter \(SettingsTab.projects.path)."))
                     .font(.caption).foregroundStyle(.secondary)
-                if hiddenHere > 0 { Button(L("Open Settings", "Einstellungen öffnen")) { store.openSettings(.projects) } }
+                Button(L("Open Settings", "Einstellungen öffnen")) { store.openSettings(.projects) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -1942,7 +1991,8 @@ struct ContentView: View {
         let count = selectedAll.count
         let changedHere = scopes.map { Self.changedShown(store, $0) }.reduce(0, +)
         return HStack {
-            Text(count == 0 ? L("Tick the projects that should go live", "Projekte anhaken, die live gehen sollen")
+            Text(nothingConnected ? Connection.footerHint
+                 : count == 0 ? L("Tick the projects that should go live", "Projekte anhaken, die live gehen sollen")
                             : L("\(count) selected", "\(count) ausgewählt"))
                 .foregroundStyle(.secondary)
                 .help(L("Shift-click ticks everything between the last tick and this one", "Mit ⇧-Klick wird alles zwischen dem letzten Haken und diesem angehakt"))
@@ -1987,13 +2037,14 @@ struct ContentView: View {
                     .help(L("This Mac only looks. Turn it off in \(SettingsTab.team.path).", "Dieser Mac schaut nur zu. Abschalten unter \(SettingsTab.team.path)."))
             } else {
                 Button { confirming = true } label: {
-                    Label(count > 1 ? L("Deploy \(count) live", "\(count) live deployen") : L("Deploy live", "Live deployen"),
+                    Label(nothingConnected ? Connection.footerHint
+                          : count > 1 ? L("Go live: \(count)", "\(count) live schalten") : Wording.goLive,
                           systemImage: "paperplane.fill").padding(.horizontal, 6)
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large)
                 .keyboardShortcut(.return, modifiers: .command)
-                .disabled(count == 0)
-                .help(count == 0 ? L("Tick the projects first", "Zuerst Projekte anhaken")
+                .disabled(count == 0 || nothingConnected)
+                .help(nothingConnected ? Connection.footerHint : count == 0 ? L("Tick the projects first", "Zuerst Projekte anhaken")
                                  : L("Puts the ticked projects live, after a confirmation (⌘↩)", "Schaltet die angehakten Projekte live, nach einer Rückfrage (⌘↩)"))
             }
         }
