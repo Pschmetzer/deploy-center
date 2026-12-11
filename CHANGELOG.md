@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- MCP: `deploys_rollback_preview` takes the target from `deploys rollback <p> --dry-run --json` where the host can name it (the deploy its rollback would really pick); `targetFrom` and `exact` say so, an older CLI keeps the guess from the history
+
 - `deploys handover` names the projects held back now: locked (`deploys lock`), snoozed (`deploys snooze`, with its end) and closed by their own `deploys limit`; `--json` has them as `held`
 
 - Main window: ⇧⌥↓ / ⇧⌥↑ moves the keyboard highlight to the next / previous row that waits to go live, and ⌘L opens the build log of the highlighted row; both listed in ⌘/
