@@ -71,7 +71,7 @@ function start(env = {}, { elicit = null } = {}) {
   return s;
 }
 
-const READ = ["deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_control_list", "deploys_cost", "deploys_creds", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_list", "deploys_local_sessions", "deploys_logs", "deploys_notes", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_recovery", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_sessions", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_timeline", "deploys_weeks", "deploys_when"];
+const READ = ["deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_creds", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_list", "deploys_local_sessions", "deploys_logs", "deploys_notes", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_recovery", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_sessions", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_timeline", "deploys_weeks", "deploys_when"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -358,6 +358,18 @@ check("control list: stuckOnly keeps only the stuck session, read with list --js
 r = await s.call("deploys_control_list");
 check("control list: all sessions without stuckOnly", !r.error && JSON.parse(r.text).length === 3, r.text);
 check("control list: other sessions' command lines are masked", !/ghp_abcdefghijklmnop1234/.test(r.text) && /\[masked\]/.test(r.text), r.text);
+writeFileSync(calls, "");
+r = await s.call("deploys_control_log", { session: "s1-abcd", last: 5 });
+check("control log: read-only, masked", !r.error && callLog().trim() === "control log s1-abcd --last 5 --json" && JSON.parse(r.text).delivered.length === 1 && !/ghp_abcdefghijklmnop1234/.test(r.text), r.text + callLog());
+writeFileSync(calls, "");
+r = await s.call("deploys_control_log", { session: "--yes" });
+check("control log: a session that looks like an option is refused", r.error === true && callLog() === "", r.text + callLog());
+writeFileSync(calls, "");
+r = await s.call("deploys_control_history", { folder: "shop" });
+check("control history: read-only, last 20 by default, one folder", !r.error && callLog().trim() === "control history --last 20 --folder shop --json" && JSON.parse(r.text)[0].tools === 3, r.text + callLog());
+writeFileSync(calls, "");
+r = await s.call("deploys_control_history", { folder: "-x" });
+check("control history: a folder that looks like an option is refused", r.error === true && callLog() === "", r.text + callLog());
 r = await s.call("deploys_idle", { days: 0 });
 check("idle refuses days below 1", r.error === true || /days must be/.test(r.text), r.text);
 r = await s.call("deploys_idle", { days: "7; rm" });
