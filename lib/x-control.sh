@@ -21,6 +21,8 @@
 #                                                   --notify runs `alert` each round
 #   deploys control alert [--stuck-min N]           one desktop notification per stuck session, with its folder (the
 #                                                   usual way: macOS, DEPLOYS_NOTIFY_CMD); the same hang only once
+#   deploys control log <session> [--last N]       what Deploy Center handed that session, when and at which step
+#                                                   (the last N, default 20); read only
 #   deploys control limit [<word> <min>|<word> --unset]
 #                                                   how long a Bash call whose command contains <word> may run before it
 #                                                   counts as stuck (built in: xcodebuild 45, docker build 30, ...);
@@ -301,6 +303,20 @@ x_control_main() {
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$text" | jq -Rsc 'split("\n") | map(select(length > 0)) | {notified: .}'
       elif [ -n "$text" ]; then printf 'Notified: %s\n' "$text"
       else echo "No new stuck session."; fi
+      ;;
+    log)
+      id="$(control_resolve "${1:-}")"; shift || true
+      n=20
+      while [ "$#" -gt 0 ]; do case "$1" in --last) n="${2:-}"; shift ;; *) die_usage "Usage: deploys control log <session> [--last N]" ;; esac; shift; done
+      case "$n" in ''|*[!0-9]*|0) die_usage "--last takes a number (1 or more)." ;; esac
+      row="$CONTROL_DIR/delivered-$id.log"
+      text="$( { if [ -f "$row" ]; then tail -n "$n" "$row"; fi; } | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t")
+        | {at: (.[0] | tonumber? // null), event: (.[1] // ""), text: (.[2:] | join(" "))})')"
+      [ -n "$text" ] || text='[]'
+      if [ "${json:-0}" = 1 ]; then jq -c --arg s "$id" '{session: $s, delivered: .}' <<<"$text"; return 0; fi
+      if [ "$(jq length <<<"$text")" = 0 ]; then echo "${id:0:8}: nothing handed over yet."; return 0; fi
+      echo "Handed to ${id:0:8} (newest last):"
+      jq -r '.[] | "  \(if .at then (.at | strflocaltime("%Y-%m-%d %H:%M")) else "?" end)  \(.event | . + (" " * ([18 - length, 1] | max)))\(.text[0:120])"' <<<"$text"
       ;;
     limit|limits)
       if [ "$#" -eq 0 ]; then

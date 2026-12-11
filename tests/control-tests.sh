@@ -175,6 +175,17 @@ expect "and removed" "$([ -f "$box" ] && echo left || echo gone)" "gone"
 expect "unknown session" "$("$D" control send nosuchthing hi 2>&1 >/dev/null | grep -c 'No session')" "1"
 expect "bad session word" "$("$D" control send 'a;b' hi >/dev/null 2>&1; echo $?)" "2"
 
+# log: what was handed over, when and at which step (read only)
+lg="$("$D" control log "$sid" --json)"
+expect "log: every delivery is listed" "$(jq -r '.delivered | length' <<<"$lg")" "$(wc -l < "$DEPLOYS_CONFIG/control/delivered-$sid.log" | tr -d ' ')"
+expect "log: the first was the note after a tool call" "$(jq -r '.delivered[0] | .event + " " + .text' <<<"$lg")" "PostToolUse kurz Status bitte"
+expect "log: --last 1" "$("$D" control log "$sid" --last 1 --json | jq -r '.delivered | length')" "1"
+expect "log: text list" "$("$D" control log abcd1234 | grep -c 'PostToolUse *kurz Status bitte')" "1"
+expect "log: --last 0 is refused" "$("$D" control log "$sid" --last 0 >/dev/null 2>&1; echo $?)" "2"
+mv "$DEPLOYS_CONFIG/control/delivered-$sid.log" "$tmp/dl"
+expect "log: none yet" "$("$D" control log "$sid")" "abcd1234: nothing handed over yet."
+mv "$tmp/dl" "$DEPLOYS_CONFIG/control/delivered-$sid.log"
+
 kill "$fake" 2>/dev/null; wait "$fake" 2>/dev/null; fake=""
 hook '{"session_id":"'"$sid"'","hook_event_name":"SessionEnd"}'
 expect "ended" "$("$D" control list --json | jq -r '.[0].state')" "ended"
