@@ -14,3 +14,13 @@ import AppKit
     expect("27-1 once per wait", SessionControlText.newlyLongWaiting([long], seen: first.keep, muted: []).announce.count, 0)
     expect("27-1 muted", SessionControlText.newlyLongWaiting([long], seen: [], muted: ["long"]).announce.count, 0)
 }
+
+@MainActor func suite_round27_name() {
+    // 2: by own name, else folder; stuck on top; no names in demo mode.
+    let a = controlSession20("a"), b = controlSession20("b"), s = controlSession("s", state: "working", stuck: true)
+    let labels = ["a": "Zebra", "b": "Alpha"]
+    expect("27-2 by name", SessionControlText.byName([a, s, b], labels: labels, demo: false).map(\.session), ["s", "b", "a"])
+    expect("27-2 folder without name", SessionControlText.byName([a, b], labels: ["a": "Zebra"], demo: false).map(\.session), ["b", "a"])
+    expect("27-2 demo ignores names", SessionControlText.byName([b, a], labels: labels, demo: true).map(\.session), ["a", "b"])
+    expect("27-2 picker", SessionControlText.ordered([a, b], by: "name", labels: labels).map(\.session), ["b", "a"])
+}

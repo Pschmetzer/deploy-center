@@ -7,7 +7,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 ## Claude-Code-Sitzungen
 
 1. Erinnerung, wenn eine Sitzung seit 15 Minuten auf eine Nachricht wartet (abschaltbar, anfangs aus, einmal je Warten). Status: PR (`SessionControlText.newlyLongWaiting`; Schalter mit Sanduhr; Pause und Stummschaltung gelten).
-2. Sortieren „Nach Name“: der eigene Name, sonst der Ordner. Status: offen.
+2. Sortieren „Nach Name“: der eigene Name, sonst der Ordner. Status: PR (`SessionControlText.byName`; im Demo-Modus nur der Ordner).
 3. „Gerade beendet“: Rechtsklick auf eine Zeile kopiert den Befehl zum Fortsetzen. Status: offen.
 4. Pfad des Verlaufs kopieren: Rechtsklick auf den Verlauf-Knopf; im Demo-Modus aus. Status: offen.
 5. Schalter „nur angeheftete“. Status: offen.
