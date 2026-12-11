@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Main window: ⌥⌘C copies the site address of the highlighted row.
 - Claude Code sessions window: "Waiting first" puts the sessions that wait for a message right under the stuck ones.
 - Claude Code sessions window: a button sends a test notification and says where to look if none appears.
 - Claude Code sessions window: "Remove all names …" clears the own session names after a question.
