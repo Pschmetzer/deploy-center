@@ -273,6 +273,14 @@ enum SessionControlText {
         if !withMB.isEmpty { parts.append(PerfText.gb(Int(withMB.reduce(0, +).rounded()))) }
         return L("All sessions: ", "Alle Sitzungen: ") + parts.joined(separator: " · ")
     }
+    /// What the test notification (IDEEN-25 7) reports: handed to macOS, or held back here (and why it might be).
+    static func testResult(_ handed: Bool) -> String {
+        handed ? L("Test notification sent. If none appears, allow Deploy Center in System Settings › Notifications.",
+                   "Test-Mitteilung gesendet. Erscheint keine, erlaube Deploy Center in Systemeinstellungen › Mitteilungen.")
+               : L("No test notification: quiet hours, a Focus filter or the app's notification setting hold it back.",
+                   "Keine Test-Mitteilung: Ruhezeiten, ein Fokus-Filter oder die Mitteilungs-Einstellung der App halten sie zurück.")
+    }
+
     /// The question before all own names go (IDEEN-25 6).
     static func clearLabelsQuestion(_ n: Int) -> String {
         n == 1 ? L("Remove the one own name?", "Den einen eigenen Namen entfernen?")
@@ -668,6 +676,15 @@ final class SessionControlStore: ObservableObject {
         labels[s.session] = t.isEmpty ? nil : t
         UserDefaults.standard.set(labels, forKey: "sessionControlLabels")
     }
+    /// One test notification (IDEEN-25 7), so the person sees whether macOS shows those of the sessions.
+    func testNotification() {
+        guard UserDefaults.standard.object(forKey: "sessionNotifications") as? Bool ?? true else {
+            message = SessionControlText.testResult(false); return
+        }
+        Notify.remind(L("Claude Code sessions: test", "Claude-Code-Sitzungen: Test"),
+                      L("This is how a session that hangs or waits is announced.", "So wird eine Sitzung gemeldet, die hängt oder wartet."),
+                      id: "control-test") { [weak self] ok in self?.message = SessionControlText.testResult(ok) }
+    }
     /// Removes every own name (IDEEN-25 6), after a question that says how many. Only on this Mac; the sessions
     /// are not touched.
     func clearLabels() {
@@ -954,6 +971,11 @@ struct SessionControlView: View {
                             .accessibilityLabel(L("Pause notifications for an hour", "Mitteilungen eine Stunde pausieren"))
                     }
                 }
+                Button { store.testNotification() } label: { Image(systemName: "bell.badge") }
+                    .controlSize(.small)
+                    .help(L("Send a test notification, to see whether macOS shows those of the sessions",
+                            "Eine Test-Mitteilung senden, um zu sehen, ob macOS die der Sitzungen zeigt"))
+                    .accessibilityLabel(L("Test notification", "Test-Mitteilung"))
                 Toggle(isOn: $endedNotify) { Image(systemName: "flag.checkered") }
                     .toggleStyle(.button).controlSize(.small)
                     .help(L("A notification when a session ends (not for muted ones)", "Eine Mitteilung, wenn eine Sitzung endet (nicht für stumm geschaltete)"))

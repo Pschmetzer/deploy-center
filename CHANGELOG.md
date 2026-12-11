@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: a button sends a test notification and says where to look if none appears.
 - Claude Code sessions window: "Remove all names …" clears the own session names after a question.
 - Claude Code sessions window: the totals line turns orange when all sessions together hold over 8 GB.
 - Mac app: Help → Try with sample projects … shows made-up projects beside a four-step guide (connect a host, find projects, auto-deploy off, what "waiting" means); ticking and deploying them is simulated in that window and never reaches an account.

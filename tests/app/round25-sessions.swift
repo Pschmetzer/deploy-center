@@ -52,3 +52,9 @@ import AppKit
     expect("25-6 one", SessionControlText.clearLabelsQuestion(1), L("Remove the one own name?", "Den einen eigenen Namen entfernen?"))
     expect("25-6 many", SessionControlText.clearLabelsQuestion(3), L("Remove all 3 own names?", "Alle 3 eigenen Namen entfernen?"))
 }
+
+@MainActor func suite_round25_test() {
+    // 7: the result says where to look.
+    expect("25-7 handed", SessionControlText.testResult(true).contains(L("System Settings", "Systemeinstellungen")), true)
+    expect("25-7 held back", SessionControlText.testResult(false).contains(L("quiet hours", "Ruhezeiten")), true)
+}
