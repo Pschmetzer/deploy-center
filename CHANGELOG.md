@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys disk clear archive-projects`: main checkouts under the clean roots untouched for 60 days, with every commit pushed, no stash, no worktree and nothing uncommitted, are deleted after a fetch and a second check; ignored files outside build output (`.env`, local databases) are kept in `<config>/disk/backup/<name>/`, the remote in `<config>/disk/archived.json`. `deploys disk restore [<name>]` lists them or clones one back with its kept files. Never automatic; in Free Disk Space: "Archive …", with confirmation
 - Claude Code sessions window: "Copy stuck" copies the rows of all stuck sessions as text.
 - Claude Code sessions window: a line under "Just ended" says how long that session ran.
 - Claude Code sessions window: the search understands is:stuck, is:waiting and is:working.
