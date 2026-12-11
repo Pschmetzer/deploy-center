@@ -1,0 +1,21 @@
+/* Deploy Center: the German titles of the Shortcuts actions (app/AppIntents.swift). build.sh copies this file into the app.
+   Every title, description and short title there needs a line here; scripts/check-strings.py checks it. */
+"What waits to go live" = "Was darauf wartet, live zu gehen";
+"The projects with merged changes that are not live yet. Gives the number of projects." = "Die Projekte mit gemergten Änderungen, die noch nicht live sind. Gibt die Zahl der Projekte.";
+"Failed deploys" = "Fehlgeschlagene Deploys";
+"The projects whose newest deploy failed. Gives the number of projects." = "Die Projekte, deren neuester Deploy fehlgeschlagen ist. Gibt die Zahl der Projekte.";
+"Status of a project" = "Stand eines Projekts";
+"Whether a project is live, waiting, deploying or failed." = "Ob ein Projekt live ist, wartet, gerade deployt wird oder fehlgeschlagen ist.";
+"Show a project" = "Projekt zeigen";
+"Shows a project in Deploy Center's window. Starts nothing." = "Zeigt ein Projekt im Fenster von Deploy Center. Startet nichts.";
+"Deploy a project" = "Projekt deployen";
+"Asks first, then deploys one project to production the way the window does: deploy window, typed names and the time to undo still apply." = "Fragt zuerst und deployt dann ein Projekt in Produktion wie das Fenster: Deploy-Fenster, getippte Namen und die Zeit zum Rückgängigmachen gelten weiter.";
+"Project" = "Projekt";
+"Status of ${project}" = "Stand von ${project}";
+"Show ${project}" = "${project} zeigen";
+"Deploy ${project}" = "${project} deployen";
+"What waits" = "Was wartet";
+
+"Project status" = "Projektstand";
+"Show project" = "Projekt zeigen";
+"Deploy project" = "Projekt deployen";
