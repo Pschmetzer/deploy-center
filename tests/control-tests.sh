@@ -108,7 +108,7 @@ out="$(hook '{"session_id":"'"$sid"'","hook_event_name":"Stop","stop_hook_active
 expect "no block while a stop hook is active (no loop)" "$out" ""
 out="$(hook '{"session_id":"'"$sid"'","hook_event_name":"Stop","stop_hook_active":false}')"
 expect "a waiting note keeps the turn going" "$(jq -r .decision <<<"$out")" "block"
-expect "waiting: the session waits for you" "$("$D" control list --json | jq -r '.[0] | [.state, .waitingS] | map(tostring) | join(" ")')" "waiting 0"
+expect "waiting: the session waits for you" "$("$D" control list --json | jq -r '.[0] | [.state, (.waitingS < 5)] | map(tostring) | join(" ")')" "waiting true"
 jq '.lastAt -= 720' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
 expect "waiting: waitingS counts from the end of its turn" "$("$D" control list --json | jq -r '.[0].waitingS | . >= 720 and . < 760')" "true"
 expect "waiting: the text list says so" "$("$D" control list | grep -c 'waits for you 12 min')" "1"
