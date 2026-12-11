@@ -80,7 +80,7 @@ enum DiskText {
         case "bun": return L("bun's download cache. Packages are downloaded again when needed.", "Der Download-Cache von bun. Pakete werden bei Bedarf neu geladen.")
         case "trash": return L("Everything in the Trash, for good. This cannot be undone.", "Alles im Papierkorb, endgültig. Das lässt sich nicht rückgängig machen.")
         case "worktrees-idle": return L("Worktree folders next to your projects that nobody used for the set days and that no open Claude session holds. Uncommitted changes are kept in the repository (refs/deploy-center/backup/…), .env and other ignored files in Deploy Center's backup folder. Branches stay.", "Worktree-Ordner neben deinen Projekten, die die eingestellten Tage niemand benutzt hat und die keine offene Claude-Session hält. Offene Änderungen bleiben im Repo erhalten (refs/deploy-center/backup/…), .env und andere ignorierte Dateien im Sicherungsordner von Deploy Center. Branches bleiben.")
-        case "git-repack": return L("Repositories whose packs hold the same objects many times are packed again, each object once (git repack -a -d). History, branches and your code stay; it can take several minutes.", "Repos, deren Packs dieselben Objekte mehrfach enthalten, werden neu gepackt, jedes Objekt nur einmal (git repack -a -d). Historie, Branches und dein Code bleiben; das kann einige Minuten dauern.")
+        case "git-repack": return L("Repositories whose packs hold the same objects many times are packed again, each object once (git repack -a -d). History, branches and your code stay; it can take several minutes. Copies that APFS shares count fully in the size, so the real gain can be smaller.", "Repos, deren Packs dieselben Objekte mehrfach enthalten, werden neu gepackt, jedes Objekt nur einmal (git repack -a -d). Historie, Branches und dein Code bleiben; das kann einige Minuten dauern. Kopien, die sich APFS teilt, zählen voll mit, der echte Gewinn kann kleiner sein.")
         case "worktrees-merged": return L("Worktree folders next to your projects whose PR is merged on GitHub with exactly this commit, without changes and not in use. Only the folder goes; branches and commits stay.", "Worktree-Ordner neben deinen Projekten, deren PR auf GitHub mit genau diesem Stand gemergt ist, ohne Änderungen und nicht in Benutzung. Nur der Ordner geht; Branches und Commits bleiben.")
         default: return ""
         }
@@ -131,6 +131,16 @@ final class DiskModel: ObservableObject {
     var merged: DiskReport.Category? { extras["worktrees-merged"] }
     /// After how many days Claude Code transcripts go with the button (`deploys disk transcript-days`).
     @Published var transcriptDays = UserDefaults.standard.integer(forKey: "diskTranscriptDays") == 0 ? 14 : UserDefaults.standard.integer(forKey: "diskTranscriptDays")
+    /// "Clean up automatically": the perf agent also clears old Claude things, daily (`deploys disk auto-all`).
+    @Published var autoAll = false
+    func loadAutoAll() async {
+        if let d = try? await Tool.run(["disk", "auto-all"], timeout: 30) { autoAll = String(decoding: d, as: UTF8.self).hasPrefix("on") }
+    }
+    func setAutoAll(_ on: Bool) async {
+        autoAll = on
+        do { _ = try await Tool.run(["disk", "auto-all", on ? "on" : "off"], timeout: 30) } catch { self.error = error.localizedDescription }
+    }
+
     func setTranscriptDays(_ d: Int) async {
         transcriptDays = d; UserDefaults.standard.set(d, forKey: "diskTranscriptDays")
         do { _ = try await Tool.run(["disk", "transcript-days", String(d)], timeout: 30) } catch { self.error = error.localizedDescription }
@@ -369,6 +379,10 @@ struct DiskSpaceSection: View {
                         ForEach([3, 7, 14, 30], id: \.self) { d in Text(L("\(d) days", "\(d) Tagen")).tag(d) }
                     }
                     .pickerStyle(.menu).fixedSize().font(.caption)
+                    Toggle(L("Clean up automatically every day (with backups)", "Jeden Tag automatisch aufräumen (mit Sicherung)"),
+                           isOn: Binding(get: { disk.autoAll }, set: { v in Task { await disk.setAutoAll(v) } }))
+                        .toggleStyle(.checkbox).font(.caption)
+                        .help(L("The background agent then also deletes old Claude transcripts, unused worktrees and node_modules of idle projects, once a day and when space runs low.", "Der Hintergrund-Agent löscht dann auch alte Claude-Verläufe, ungenutzte Worktrees und node_modules ruhender Projekte, einmal am Tag und wenn der Platz knapp wird."))
                     if disk.freeing { DiskElapsed(op: "free") } else if disk.preparing { DiskElapsed(op: "prepare") }
                     Text(L("Plus Claude worktrees unused for \(disk.transcriptDays) days or merged (changes and .env are backed up first, open sessions keep theirs), node_modules of idle projects and Claude transcripts older than \(disk.transcriptDays) days. Shows the list and asks first.", "Dazu Claude-Worktrees, die \(disk.transcriptDays) Tage unbenutzt oder gemergt sind (Änderungen und .env werden vorher gesichert, offene Sessions behalten ihre), node_modules ruhender Projekte und Claude-Verläufe älter als \(disk.transcriptDays) Tage. Zeigt die Liste und fragt vorher."))
                         .font(.caption).foregroundStyle(.secondary)
@@ -414,6 +428,7 @@ struct DiskSpaceSection: View {
         }
         .task { disk.start(); if disk.report == nil { await disk.load(refresh: false) } }
         .task { if disk.extras.isEmpty { await disk.loadMerged() } }
+        .task { await disk.loadAutoAll() }
         .sheet(isPresented: $confirming) { DiskFreeConfirm(shown: $confirming) }
         .alert(toClear.map { L("Delete \(DiskText.name($0.id))?", "\(DiskText.name($0.id)) löschen?") } ?? "",
                isPresented: Binding(get: { toClear != nil }, set: { if !$0 { toClear = nil } }), presenting: toClear) { c in

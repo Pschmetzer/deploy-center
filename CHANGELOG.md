@@ -4,6 +4,14 @@
 
 - `deploys checklist [<project>]`: your own points to look at before deploying a project (`checklist add <project|*> "text"`, `remove`), a reminder that holds nothing back; `--json` for the app and the Ship skill
 - `deploys lint` checks the settings files of the config folder (window, budget, slo, checklists, limits and the rest) for syntax and the fields each expects, with the rule and the problem; exit 1 on a problem
+- Mac widgets: a new "Mac load" widget shows the load guard's level, free memory and disk, how warm the Mac runs, the heavy checks and whether the load brake is paused (until when); it only shows, a tap opens the app
+- `deploys rollback <project> --dry-run` says which deploy a rollback would go back to (its id, commit, age and whether it was live) and what is live now, and rolls nothing back; it is allowed in observer mode, `--json` for scripts. Vercel and Render name the exact deploy their rollback picks; other hosts show the last deploys
+- Main window: ⇧⌘C copies the names of the ticked projects, one per line (masked in demo mode); listed in ⌘/
+
+- Main window: with rows ticked, the footer shows how long their builds usually take ("usual build: 2–4 min"), and for how many projects no time is known yet
+- MCP: `deploys_handover(hours?)`, a read-only tool over `deploys handover --json`: what still fails, the notes, the counts and the deploy window for the next person on duty
+
+- Claude Code sessions window: sessions that ended or vanished in the last 10 minutes are listed faintly under "Just ended", so a session that drops out is explained
 
 - Claude Code sessions window: a button copies all sessions as a short Markdown list (folder, state, what runs with secrets masked, the reason of stuck ones; no session IDs or paths)
 
@@ -21,7 +29,6 @@
 - Claude Code sessions window: the title counts the sessions by state ("3 working · 1 waiting · 1 stuck")
 
 - The menu bar's failed list and count, and "Failed deploys" in Shortcuts, now include a project whose very first deploy failed (it showed as never deployed).
-
 - Main window: ⌥↓ / ⌥↑ moves the keyboard highlight to the next / previous failed row, in the order the list shows them, and wraps around; listed in ⌘/. It only moves the highlight
 - `deploys handover` adds a line when the month's forecast is near or over the budget of `deploys budget` (as `deploys forecast` says it), so the next person on duty knows before deploying; `--no-budget` leaves out the one billing read, `--json` has it as `budget`
 - Main window: when ticked rows are hidden by the search or a filter, the footer says how many ("2 ticked rows are filtered out · Show"), since a deploy takes them along
@@ -35,6 +42,7 @@
 - VS Code extension tests: the test of `activate` no longer races the removal of its temporary folder (it failed CI now and then with ENOTEMPTY)
 
 - `deploys perf brake pause 30m` pauses the load brake for a while (at most 24 hours; `deploys perf brake on` switches it back on): heavy commands start at once, from the Claude Code hook and `perf gate`. In Shortcuts: "Pause the load brake", "Switch the load brake on", and "Relieve the Mac", which lists the idle apps, dev servers and Docker stacks that would help and quits or pauses them only after you confirm.
+- "Clean up automatically every day (with backups)" (`deploys disk auto-all on`): the background agent also clears old Claude transcripts, unused worktrees (changes and `.env` backed up) and node_modules of idle projects, once a day and when space runs low.
 
 - `deploys disk free` also removes Claude worktrees (`.claude/worktrees/*`) unused for the set days ("Delete old Claude things after", 3/7/14/30): no commit, change or transcript in that time, no process in them, not the folder of an open Claude app session. Uncommitted changes go to `refs/deploy-center/backup/<name>` first and ignored files such as `.env` to the backup folder; worktrees with more than 200 MB untracked stay. `deploys disk old-worktrees` lists every worktree with its reason.
 

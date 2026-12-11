@@ -48,7 +48,7 @@ private func money(_ v: Double, _ w: Words) -> String { v.formatted(.currency(co
 
 /// Orange for small text: the system orange is about 2.3:1 on white; this one reaches 4.5:1 in light mode
 /// (the app's `warningText`), and is the system orange in dark mode. `warn` false gives `other`.
-private struct WarnText<S: ShapeStyle>: ViewModifier {
+struct WarnText<S: ShapeStyle>: ViewModifier {
     let warn: Bool
     let other: S
     @Environment(\.colorScheme) private var scheme
@@ -57,7 +57,7 @@ private struct WarnText<S: ShapeStyle>: ViewModifier {
         else { content.foregroundStyle(other) }
     }
 }
-private extension View {
+extension View {
     func warnText<S: ShapeStyle>(_ warn: Bool = true, otherwise other: S = Color.secondary) -> some View { modifier(WarnText(warn: warn, other: other)) }
 }
 
@@ -1056,6 +1056,7 @@ struct DeployWidgets: WidgetBundle {
         #if os(macOS)
         NextDeployWidget()    // the Mac app writes the schedule; the iPhone has none to show
         TodayWidget()         // sessions, deploys, PRs and the load: only the Mac knows them
+        MacLoadWidget()       // the load guard lives on the Mac (MacLoadWidget.swift)
         #endif
         #if os(iOS)
         DeployActivityWidget()

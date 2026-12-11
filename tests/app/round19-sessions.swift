@@ -34,7 +34,7 @@ import AppKit
 
 @MainActor func suite_round19_waiting() {
     // 4: a waiting session idle for 10 minutes or more gets a hint.
-    expect("19-4 hint", SessionControlText.waitingHint(controlSession(idleS: 720)), L("Waiting for you for 12 min", "Wartet seit 12 min auf dich"))
+    expect("19-4 hint", SessionControlText.waitingHint(controlSession(idleS: 720)) ?? "nil", L("Waiting for you for 12 min", "Wartet seit 12 min auf dich"))
     expect("19-4 not yet", SessionControlText.waitingHint(controlSession(idleS: 599)), nil as String?)
     expect("19-4 working", SessionControlText.waitingHint(controlSession(state: "working", idleS: 900)), nil as String?)
     expect("19-4 stuck", SessionControlText.waitingHint(controlSession(idleS: 900, stuck: true)), nil as String?)
@@ -68,4 +68,15 @@ import AppKit
     expect("19-7 running command", lines[1].contains("npm test") && lines[1].hasPrefix("- **"), true)
     expect("19-7 no session ID", r.contains("aaaa1111"), false)
     expect("19-7 no full path", r.contains("/w/"), false)
+}
+
+@MainActor func suite_round19_ended() {
+    // 8: ended or gone in the last 10 minutes (the helper's lastAt is 1), live ones never.
+    let ended = controlSession("e", state: "ended"), gone = controlSession("g", state: "gone"), live = controlSession("l")
+    let soon = Date(timeIntervalSince1970: 1 + 180), later = Date(timeIntervalSince1970: 1 + 601)
+    expect("19-8 ended and gone, not live", SessionControlText.recentlyEnded([ended, gone, live], now: soon).map(\.session).sorted(), ["e", "g"])
+    expect("19-8 older than 10 min", SessionControlText.recentlyEnded([ended], now: later).count, 0)
+    expect("19-8 ended line", SessionControlText.endedLine(ended, now: soon), "shop · " + L("ended 3 min ago", "beendet vor 3 min"))
+    expect("19-8 gone line", SessionControlText.endedLine(gone, now: soon),
+           "shop · " + L("gone 3 min ago (its process no longer runs)", "weg seit 3 min (ihr Prozess läuft nicht mehr)"))
 }
