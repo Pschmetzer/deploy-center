@@ -39,6 +39,56 @@ back." Nothing is rolled back or deployed by posting it. A failed event sets ntf
 event (a name that is no project name, an unknown status, a link that is not https) is refused with a message.
 `DEPLOYS_LANG=de` for German. `--dry-run` prints the body instead of posting.
 
+## Each deploy as it ends: `watch.sh`
+
+`notify.sh --event` posts one deploy you describe. `watch.sh` finds them itself: run it every few minutes and it
+posts each deploy that ended since its last run, from the journal the Mac app and `deploys` write (`live`, `failed`,
+`rollback`; `DEPLOYS_JOURNAL` names another file). The first run only remembers where the journal ends, so turning it
+on never sends the past; a line older than a day is never sent. It deploys nothing.
+
+```bash
+integrations/notify/watch.sh             # posts what is new (launchd or cron, every 5 minutes)
+integrations/notify/watch.sh --dry-run   # what it would post; remembers nothing
+```
+
+Three or more deploys in one run (a burst) come as one list instead of three messages (`DEPLOYS_NOTIFY_BURST`, 2 or
+more). Without a routes file every message goes to the targets above (`DEPLOYS_NOTIFY_URL`, `_URLS`, `_URL_FILE`).
+
+**Routes and quiet hours.** `~/.config/deploys/notify-routes.json` (or `DEPLOYS_NOTIFY_ROUTES`) says which projects
+and events go where. It names environment *variables* that hold the URLs, never a URL, so the file holds no secret:
+
+```json
+{"routes": [
+   {"to": "OPS_CHAT_URL", "projects": ["api", "web-*"], "events": ["failed", "rolledback"]},
+   {"to": "TEAM_MAIL_URL", "format": "email"},
+   {"to": "DEPLOYS_NOTIFY_URL"}],
+ "quiet": {"from": "22:00", "to": "07:00", "except": ["failed"]}}
+```
+
+Every route that matches gets the message. `projects` are names, `*` matches any text (left out: all); `events` are
+`live`, `failed`, `rolledback` (left out: all); `format` picks one of the formats below for that route. In the quiet
+hours (the clock of `DEPLOYS_NOTIFY_TZ`, else `DEPLOYS_TZ`, else UTC) a message whose event is not in `except` waits
+and comes after they end, grouped like a burst. A route may have its own `"quiet"`, or `"quiet": null` for none.
+A bad file is refused with the reason, before anything is posted.
+A message that reached none of its route's targets (a hook down, a route's variable not set) is kept and tried
+again at each run, for up to a day; one that reached some targets is not sent to them again. Messages held for a
+route that was changed or removed are dropped, and the run says how many, rather than sent to another route.
+
+**Failed twice, and much slower.** Two more events a route can pick, beside `live`, `failed` and `rolledback`:
+
+- `failed-twice`: a project failed again after a failure. The message has the fact "In a row: 3 failures".
+- `slower`: a build took more than `DEPLOYS_NOTIFY_SLOWER` percent (default 40; `0` is off) longer than usual, the
+  same test as `deploys slowbuilds` (the median of the older timed builds of the last 30 days, at least 4 of them).
+  The message has the fact "Usually: 1 min 40 s (+100 %, slower)".
+
+A route with `"events": ["failed-twice", "slower"]` sends only those, for example to the person on call; in `except`
+they come through the quiet hours.
+
+**A reminder of what waits.** `DEPLOYS_NOTIFY_REMIND_HOURS=24` sends one message (event `waiting`) for each project
+whose commits have waited longer than 24 hours, with the hours and the number of commits. It asks `deploys changed`
+at most once an hour, and reminds of a project once: again only after it went live and then waits anew. Off by
+default. When `deploys changed` cannot be read, it says so and reminds of nothing that time.
+
 **More than one target.** `DEPLOYS_NOTIFY_URLS` takes several URLs separated by commas (Slack and ntfy at
 once); one that fails does not stop the others, and the exit code is 1 if any failed.
 **Keep the URL out of a plist or crontab.** `DEPLOYS_NOTIFY_URL_FILE` names a file (`chmod 600`) whose first

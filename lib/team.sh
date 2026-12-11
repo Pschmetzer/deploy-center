@@ -115,6 +115,25 @@ team_me() {
   cat "$f" 2>/dev/null || true
 }
 
+# Who runs this, for the journal ("who deployed what"): DEPLOYS_BY (a CI job sets the actor), else the GitHub login
+# team_me keeps (read from its cache: no network while a line is written), else the account on this computer.
+# Prints nothing when that is no plain name.
+journal_by() {
+  local b="${DEPLOYS_BY:-}" f best=""
+  if [ -z "$b" ]; then
+    for f in "$TEAM_CACHE"/me "$TEAM_CACHE"/me-*; do
+      [ -s "$f" ] || continue
+      if [ -z "$best" ] || [ "$f" -nt "$best" ]; then best="$f"; fi
+    done
+    [ -z "$best" ] || b="$(head -n 1 "$best")"
+  fi
+  [ -n "$b" ] || b="${USER:-$(id -un 2>/dev/null)}"
+  # One line of letters, digits and . _ @ + - or a space, starting with a letter or digit, at most 64 characters.
+  case "$b" in ''|[!A-Za-z0-9]*|*[!A-Za-z0-9._@+\ -]*) return 0 ;; esac
+  [ "${#b}" -le 64 ] || return 0
+  printf '%s' "$b"
+}
+
 # The merge itself. Every value comes with where it came from: {value, from}.
 TEAM_MERGE='
 def cf: [$files[] | select(.config)];

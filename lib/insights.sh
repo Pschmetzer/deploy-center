@@ -29,7 +29,7 @@ timeline_from() {
   jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" --argjson limit "$4" --arg kind "${5:-}" --arg text "${6:-}" "$INSIGHTS_JQ"'
     lines($now; $days) as $l
     | [ $l[] | select($project == "" or ((.name // "") | tostring) == $project)
-        | {at:.at, t:.t, platform:(.platform // "" | clean), name:(.name // "" | clean), kind:kind, detail:((.detail // "") | clean), full:((.detail // "" | tostring | gsub("[\\x00-\\x1f\\x7f]"; " "))), seconds:(.seconds | numbers? // null)}
+        | {at:.at, t:.t, platform:(.platform // "" | clean), name:(.name // "" | clean), kind:kind, detail:((.detail // "") | clean), by:(if (.by | type) == "string" then (.by | clean) else null end), full:((.detail // "" | tostring | gsub("[\\x00-\\x1f\\x7f]"; " "))), seconds:(.seconds | numbers? // null)}
         | select($kind == "" or .kind == $kind)
         | select($text == "" or ((.name + " " + .full) | test(($text | gsub("(?<c>[^A-Za-z0-9 ])"; "\\" + .c)); "i")))
         | del(.full) ]
@@ -70,7 +70,7 @@ timeline_print() {  # stdin is timeline JSON
        (reduce .entries[] as $e ({day: "", out: []};
           ($e.at[0:10]) as $d
           | .out += (if $d != .day then ["  \($d)"] else [] end)
-              + ["    \($e.at[11:16])  \(if $e.kind == "deploy" then "deploy  " elif $e.kind == "failed" then "FAILED  " else ($e.kind + "          ")[0:8] end) \($e.name) (\($e.platform))\(if $e.costUsd != null then " ~$\($e.costUsd)" else "" end)\(if $e.detail != "" then ": " + $e.detail else "" end)"]
+              + ["    \($e.at[11:16])  \(if $e.kind == "deploy" then "deploy  " elif $e.kind == "failed" then "FAILED  " else ($e.kind + "          ")[0:8] end) \($e.name) (\($e.platform))\(if $e.costUsd != null then " ~$\($e.costUsd)" else "" end)\(if $e.detail != "" then ": " + $e.detail else "" end)\(if $e.by then " – by " + $e.by else "" end)"]
               | .day = $d) | .out[]),
        (if .total > .shown then "  … \(.total - .shown) more (--limit)" else empty end),
        (if has("costUsd") then "  Cost: about $\(.costUsd) for the \(.costPriced) shown entries with a price (an estimate: build minutes at your price, deploys price; or this month'"'"'s Vercel spend shared by its deploys\(if .costShareUsd != null then ", $\(.costShareUsd) each" else "" end))" else empty end)

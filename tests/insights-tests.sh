@@ -152,6 +152,20 @@ expect "cli note: it is in the timeline" "$(cli timeline --days 1 | grep -c 'not
 expect "cli note: observer mode may use it (only the local journal)" "$(DEPLOYS_READONLY=1 cli note web "seen" | head -n 1)" "Noted for web: seen"
 expect "cli note: a bad project name is refused" "$(cli note 'a b' x 2>&1 | head -n 1 | cut -c1-31)" "Error: A project name has lette"
 expect "cli note: text is needed" "$(cli note web 2>&1 | head -n 1)" 'Error: Usage: deploys note <project> "text"'
+# Who did it: DEPLOYS_BY, else the cached GitHub login, else the account; shown in the timeline.
+: > "$tmp/journal.jsonl"
+DEPLOYS_BY=dev-two cli note web "by test" >/dev/null
+expect "journal by: DEPLOYS_BY is written" "$(jq -r .by "$tmp/journal.jsonl")" "dev-two"
+expect "journal by: the timeline names who" "$(cli timeline --days 1 | grep -c 'web (cli): by test – by dev-two')" "1"
+: > "$tmp/journal.jsonl"; mkdir -p "$DEPLOYS_CONFIG/team-cache"; printf 'gh-login-one' > "$DEPLOYS_CONFIG/team-cache/me"
+cli note web x >/dev/null
+expect "journal by: the cached GitHub login" "$(jq -r .by "$tmp/journal.jsonl")" "gh-login-one"
+rm -f "$DEPLOYS_CONFIG/team-cache/me"; : > "$tmp/journal.jsonl"
+USER=local-acct cli note web x >/dev/null
+expect "journal by: else the account" "$(jq -r .by "$tmp/journal.jsonl" | tail -n 1)" "local-acct"
+: > "$tmp/journal.jsonl"
+DEPLOYS_BY=$'two\nlines' cli note web x >/dev/null
+expect "journal by: no plain name, no by" "$(jq -c 'has("by")' "$tmp/journal.jsonl")" "false"
 expect "cli streak --json" "$(cli streak --json | jq -c '[.projects[].name]')" "[]"
 expect "cli streak: an empty window says so" "$(cli streak | tail -n 1)" "  No deploys in the journal for this time."
 
