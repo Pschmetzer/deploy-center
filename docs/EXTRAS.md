@@ -80,6 +80,15 @@ deploys overdue --factor 5 --min 6 --json
 
 The usual gap is the median time between a project's deploys in the last `--days` (180). A project needs `--min` (4) deploys
 to have a pace. `deploys idle` asks the other way round: no deploy for a fixed number of days. Exit 1 when one is overdue.
+## buildtimes: how long builds take
+
+```bash
+deploys buildtimes                   # per project: builds, p50, p90, longest (last 30 days)
+deploys buildtimes --days 90 --project web --json
+```
+
+From the `seconds` of the journal's "live" lines, which the app writes. Percentiles are nearest-rank. `deploys slowbuilds` warns
+when the newest builds got slower; this is the plain table.
 
 ## Adding one
 
