@@ -4,11 +4,13 @@
 # The Claude Code plugin deploy-center (integrations/claude-code, option session_control) writes one heartbeat file per
 # session to <config>/control/sessions/<id>.json (scripts/session-beacon.sh). This command reads them:
 #
-#   deploys control list [--json] [--stuck-min N]   every session: folder, state, last activity, the Bash call that runs
+#   deploys control list [--json] [--stuck-min N] [--stuck] [--folder name]
+#                                                   every session: folder, state, last activity, the Bash call that runs
 #                                                   and for how long; `stuck` with a reason when it hangs; `waitingS`:
 #                                                   how long a session that ended its turn waits for you; `asking`:
 #                                                   it waits for your answer to a permission question (never answered here);
-#                                                   `cpu` and `mb`: the session and what runs under it (as local-sessions)
+#                                                   `cpu` and `mb`: the session and what runs under it (as local-sessions);
+#                                                   --stuck: only stuck ones, exit 1 when there is one; --folder: one folder
 #   deploys control send <session> <text…> [--stop] a message to one session, handed over at its next step; --stop asks
 #                                                   it to stop and report instead of going on
 #   deploys control abort <session> [--yes] [--min-age S] [--note text]
@@ -201,11 +203,27 @@ x_control_main() {
   case "$sub" in
     list|ls)
       while [ "$#" -gt 0 ]; do
-        case "$1" in --stuck-min) min="${2:-}"; shift ;; *) die_usage "Usage: deploys control list [--json] [--stuck-min N]" ;; esac; shift
+        case "$1" in
+          --stuck-min) min="${2:-}"; shift ;;
+          --stuck) stop=1 ;;
+          --folder) note="${2:-}"; [ -n "$note" ] || die_usage "--folder needs a folder name."; shift ;;
+          *) die_usage "Usage: deploys control list [--json] [--stuck-min N] [--stuck] [--folder name]" ;;
+        esac; shift
       done
       case "$min" in ''|*[!0-9]*) min="" ;; esac
       row="$(control_rows "$min")"
-      if [ "${json:-0}" = 1 ]; then printf '%s\n' "$row"; return 0; fi
+      local all; all="$(jq length <<<"$row")"
+      if [ "$stop" = 1 ] || [ -n "$note" ]; then
+        row="$(jq -c --argjson s "$stop" --arg f "$note" 'map(select(($s == 0 or (.stuck and .state == "working"))
+          and ($f == "" or (.cwd | split("/") | map(select(. != "")) | last // "") == ($f | split("/") | map(select(. != "")) | last // ""))))' <<<"$row")"
+      fi
+      # --stuck in a script: exit 1 while a session hangs
+      if [ "$stop" = 1 ] && [ "$(jq length <<<"$row")" -gt 0 ]; then n=1; else n=0; fi
+      if [ "${json:-0}" = 1 ]; then printf '%s\n' "$row"; return "$n"; fi
+      if [ "$all" -gt 0 ] && [ "$(jq length <<<"$row")" = 0 ]; then
+        if [ "$stop" = 1 ]; then echo "No stuck session${note:+ in $note}."; else echo "No session in $note."; fi
+        return 0
+      fi
       [ "$(jq length <<<"$row")" -gt 0 ] || {
         echo "No session has reported yet. Turn on session_control in the Claude Code plugin deploy-center (/plugin), then start a session."
         return 0; }
@@ -221,6 +239,7 @@ x_control_main() {
                 else "  · last step \(.idleS / 60 | floor) min ago" end)
              + (if .pending then "  · message waiting\(if .pendingS != null then " \(.pendingS / 60 | floor) min" else "" end)" else "" end)
              + (if .stuck then "\n       \(.reason)" else "" end))' <<<"$row"
+      return "$n"
       ;;
     send)
       id="$(control_resolve "${1:-}")"; shift || true

@@ -55,6 +55,11 @@ expect "listed as working" "$(jq -r '.[0].state' <<<"$j")" "working"
 expect "stuck at threshold 0" "$(jq -r '.[0].stuck' <<<"$j")" "true"
 case "$(jq -r '.[0].reason' <<<"$j")" in *"its limit is 0"*) ok "the reason names the limit" ;; *) fail "the reason names the limit" "$(jq -r '.[0].reason' <<<"$j")" ;; esac
 expect "the hung call is found" "$(jq -r '.[0].calls | length' <<<"$j")" "1"
+expect "--stuck: only the stuck ones, exit 1 while one hangs" "$("$D" control list --json --stuck --stuck-min 0 | jq length; echo "rc=${PIPESTATUS[0]}")" "$(printf '1\nrc=1')"
+expect "--stuck: none, exit 0" "$("$D" control list --stuck; echo "rc=$?")" "$(printf 'No stuck session.\nrc=0')"
+expect "--folder: one folder" "$("$D" control list --json --folder shop | jq -r '.[0].session')" "$sid"
+expect "--folder: a path is read by its last part" "$("$D" control list --json --folder /x/shop | jq length)" "1"
+expect "--folder: another folder" "$("$D" control list --folder other)" "No session in other."
 expect "not stuck at 20 min" "$("$D" control list --json | jq -r '.[0].stuck')" "false"
 
 # Stuck thresholds per command: a long build may run longer than a test.
