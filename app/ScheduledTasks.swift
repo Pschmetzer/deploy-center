@@ -165,6 +165,11 @@ struct TasksSettings: View {
         }
 
         Section {
+            if status != nil && (status?.blocks ?? []).isEmpty {
+                Text(L("No prompt blocks yet. Add one below: a task sends one or more blocks, so this comes first.",
+                       "Noch keine Prompt-Bausteine. Unten einen hinzufügen: eine Aufgabe sendet einen oder mehrere Bausteine, darum kommt das zuerst."))
+                    .foregroundStyle(.secondary)
+            }
             ForEach(status?.blocks ?? []) { b in
                 HStack {
                     VStack(alignment: .leading) {

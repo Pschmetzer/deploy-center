@@ -45,7 +45,14 @@ struct RepoCareView: View {
                     if !needsHand.isEmpty {
                         Section(L("Needs you", "Braucht dich")) { ForEach(needsHand) { row($0) } }
                     }
-                    Section(L("Checkouts", "Checkouts")) { ForEach(others) { row($0) } }
+                    Section(L("Checkouts", "Checkouts")) {
+                        if others.isEmpty && needsHand.isEmpty {
+                            Text(L("No checkouts found. Repos are read from the folders named in repos.json (\"roots\" in the config folder), else from ~/Documents/Claude. Add your code folder there, then run this again.",
+                                   "Keine Checkouts gefunden. Repos werden aus den Ordnern in repos.json gelesen (\"roots\" im Konfigurationsordner), sonst aus ~/Documents/Claude. Trag dort deinen Code-Ordner ein, dann nochmal ausführen."))
+                                .foregroundStyle(.secondary)
+                        }
+                        ForEach(others) { row($0) }
+                    }
                 }
                 .frame(minHeight: 260)
                 if let at = report?.ranAt { Text(L("Last run: \(at)", "Letzter Lauf: \(at)")).font(.caption).foregroundStyle(.secondary) }
