@@ -6,7 +6,8 @@
 #
 #   deploys control list [--json] [--stuck-min N]   every session: folder, state, last activity, the Bash call that runs
 #                                                   and for how long; `stuck` with a reason when it hangs; `waitingS`:
-#                                                   how long a session that ended its turn waits for you
+#                                                   how long a session that ended its turn waits for you; `asking`:
+#                                                   it waits for your answer to a permission question (never answered here)
 #   deploys control send <session> <text…> [--stop] a message to one session, handed over at its next step; --stop asks
 #                                                   it to stop and report instead of going on
 #   deploys control abort <session> [--yes] [--min-age S] [--note text]
@@ -94,9 +95,15 @@ control_rows() {
           | ([$lim | to_entries[] | select(.key as $k | $c | contains($k)) | .value] | max) // $min)
       | .state = (if .state == "ended" then "ended" elif ($alive | not) then "gone" else .state end)
       # how long it waits for you: since its turn ended (the Stop hook), while nothing else happened
-      | .waitingS = (if .state == "waiting" then .idleS else null end)
+      | .waitingS = (if .state == "waiting" then $now - (.waitingSince // .lastAt // $now) else null end)
+      | .askingS = (if .asking and (.state == "working" or .state == "waiting") then $now - .asking.since else null end)
       | .reason = (
           if .state != "working" then null
+          # a permission question waits for the user, it is no hang; but no hook tells when it was approved, so past
+          # the limit an approved call that hangs counts again
+          elif .asking.kind == "permission" and .askingS < .stuckAfterMin * 60 then null
+          elif .asking.kind == "permission" then
+            "no answer to a permission question for \(.askingS / 60 | floor) min, or the approved call hangs (its limit is \(.stuckAfterMin))"
           elif .bashS != null and .bashS >= .stuckAfterMin * 60 then
             "a Bash call runs for \(.bashS / 60 | floor) min, its limit is \(.stuckAfterMin) (a hung test, a watcher, or an approval nobody gave)"
           elif .bashS == null and .idleS >= $min * 60 then "no step for \(.idleS / 60 | floor) min"
@@ -165,10 +172,12 @@ x_control_main() {
         echo "No session has reported yet. Turn on session_control in the Claude Code plugin deploy-center (/plugin), then start a session."
         return 0; }
       jq -r 'map(select(.state != "ended" and .state != "gone")) as $live
-        | "\($live | length) live, \($live | map(select(.stuck)) | length) stuck",
+        | "\($live | length) live, \($live | map(select(.stuck)) | length) stuck"
+            + ($live | map(select(.askingS != null and .asking.kind == "permission")) | length | if . > 0 then ", \(.) wait for your answer" else "" end),
           (.[] | select(.state != "ended" and .state != "gone")
-           | "  \(if .stuck then "!" else " " end) \(.session[0:8])  \(.state | .[0:8] | . + (" " * (8 - length)))  \(.cwd | split("/") | last)"
-             + (if .bash then "  · Bash \(.bashS / 60 | floor) min: \(.bash.command[0:60])"
+           | "  \(if .stuck then "!" elif .askingS != null and .asking.kind == "permission" then "?" else " " end) \(.session[0:8])  \(.state | .[0:8] | . + (" " * (8 - length)))  \(.cwd | split("/") | last)"
+             + (if .bash and .asking.kind != "permission" then "  · Bash \(.bashS / 60 | floor) min: \(.bash.command[0:60])"
+                elif .askingS != null and .asking.kind == "permission" then "  · waits for your answer to a permission question \(.askingS / 60 | floor) min (answer it in the session)"
                 elif .waitingS != null then "  · waits for you \(.waitingS / 60 | floor) min"
                 else "  · last step \(.idleS / 60 | floor) min ago" end)
              + (if .pending then "  · message waiting" else "" end)

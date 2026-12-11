@@ -11,7 +11,7 @@ Feste Grenzen für jede Idee: Nichts genehmigt je eine Berechtigungsabfrage, än
 
 2. Wartezeit auf den Nutzer: `list --json` nennt `waitingS`, wie lange eine Sitzung im Zustand `waiting` schon auf eine Antwort wartet; die Textliste sagt „wartet seit 12 Min auf dich“. Beleg: heute steht dort nur „last step … ago“, auch wenn die Sitzung fertig ist und auf dich wartet. Status: PR.
 
-3. Wartet auf eine Freigabe: der Hook hört auf das Ereignis `Notification` von Claude Code und merkt sich, wenn eine Sitzung auf eine Berechtigungsfrage wartet (`asking: "permission"`); `list` zeigt „wartet auf deine Freigabe“. Deploy Center genehmigt nichts, es zeigt nur, wo jemand klicken muss. Beleg: heute rät der Grund „an approval nobody gave“ nur. Status: offen.
+3. Wartet auf eine Freigabe: der Hook hört auf das Ereignis `Notification` von Claude Code und merkt sich, wenn eine Sitzung auf eine Berechtigungsfrage wartet (`asking: {kind: "permission", since}`); `list` zeigt „wartet auf deine Freigabe“. Weil kein Hook meldet, wann eine Frage beantwortet wurde, gilt die Ausnahme nur bis zur Hänge-Schwelle des Befehls; danach kann es auch ein genehmigter, hängender Aufruf sein. Deploy Center genehmigt nichts, es zeigt nur, wo jemand klicken muss. Beleg: heute rät der Grund „an approval nobody gave“ nur. Status: PR.
 
 ## Sehen, ohne nachzufragen
 
