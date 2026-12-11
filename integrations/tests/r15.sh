@@ -62,6 +62,14 @@ deploys guard schedule on
 LIST
 deploys_call "deploys deploy --sha abc123 web"; expect "project after --sha" "$DC_PROJECT" "web"
 deploys_call "deploys deploy web --dry-run"; expect "dry run is seen" "$DC_DRY" "1"
+deploys_call "deploys deploy web -n"; expect "dry run -n is seen" "$DC_DRY" "1"
+deploys_call "deploys deploy web # --dry-run"; expect "a dry run in a comment does not count" "$DC_SUB:$DC_DRY:$DC_PROJECT" "deploy:0:web"
+deploys_call 'deploys deploy web --force "hotfix -n"'; expect "a dry run inside quotes does not count" "$DC_SUB:$DC_DRY" "deploy:0"
+deploys_call "deploys deploy web --force 'a --dry-run b'"; expect "a dry run inside single quotes does not count" "$DC_DRY" "0"
+deploys_call "deploys deploy web --timeout -n"; expect "-n as the value of --timeout does not count" "$DC_SUB:$DC_DRY" "deploy:0"
+deploys_call 'deploys deploy "web" --dry-run'; expect "a quoted project with a real dry run" "$DC_DRY:$DC_PROJECT" "1:web"
+deploys_call 'deploys deploy-changed "--yes"'; expect "a quoted --yes still counts" "$DC_SUB:$DC_YES" "deploy-changed:1"
+deploys_call $'deploys status # x\ndeploys deploy web'; expect "a comment ends at the line break" "$DC_SUB:$DC_PROJECT" "deploy:web"
 deploys_call "deploys freeze clear"; expect "weaken text" "$DC_WEAKEN" "removes a freeze"
 
 # The hook itself: weakening commands and writes to the window file are asked.
@@ -76,6 +84,10 @@ expect "hook asks for a redirect into mcp-starts.json (the hourly cap)" "$(hook 
 expect "hook asks for cd and rm of providers.json" "$(hook 'cd /tmp && rm ~/.config/deploys/providers.json' | jq -r .hookSpecificOutput.permissionDecision)" "ask"
 expect "hook leaves cat readonly alone" "$(hook 'cat ~/.config/deploys/readonly')" ""
 expect "hook leaves a file named readonly-notes alone" "$(hook 'rm ~/.config/deploys/readonly-notes.txt')" ""
+expect "hook asks when --dry-run is only a comment" "$(hook 'deploys deploy web # --dry-run' | jq -r .hookSpecificOutput.permissionDecision)" "ask"
+expect "hook asks when -n is only inside quotes" "$(hook 'deploys deploy web --force "hotfix -n"' | jq -r .hookSpecificOutput.permissionDecision)" "ask"
+expect "hook asks when -n is the value of --timeout" "$(hook 'deploys deploy web --timeout -n' | jq -r .hookSpecificOutput.permissionDecision)" "ask"
+expect "hook stays quiet for a real dry run" "$(hook 'deploys deploy web --dry-run')" ""
 cfg() { jq -nc --arg f "$1" '{tool_input:{file_path:$f}}' | bash "$cc/scripts/before-config-edit.sh"; }
 expect "edit of window.json is asked" "$(cfg /home/u/.config/deploys/window.json | jq -r .hookSpecificOutput.permissionDecision)" "ask"
 expect "edit of another file is quiet" "$(cfg /home/u/project/src/app.ts)" ""
@@ -185,7 +197,7 @@ expect "notify: a javascript: link is refused" "$(DEPLOYS_NOTIFY_URL=https://hoo
 expect "notify: an https link passes the check" "$(DEPLOYS_NOTIFY_URL=https://hooks.example.test/x bash "$nt" --dry-run --link 'https://x.example.test/a' "$tmp/empty.json" 2>&1 | grep -c 'must be an https')" 0
 expect "notify: an unknown zone is refused" "$(DEPLOYS_NOTIFY_TZ=Mars/Base bash "$nt" --dry-run "$tmp/empty.json" 2>&1 | grep -c 'not a time zone')" 1
 . integrations/lib/post.sh
-WEBHOOK_BODY='{"text":"x"}' WEBHOOK_TYPE=application/json
+export WEBHOOK_BODY='{"text":"x"}' WEBHOOK_TYPE=application/json
 printf '#!/bin/bash\n[ -t 0 ] || cat >/dev/null; for a in "$@"; do [ "$p" = -o ] && echo "{\"error\":\"invalid_blocks\"}" > "$a"; p="$a"; done; exit 22\n' > "$tmp/bin/curl"; chmod +x "$tmp/bin/curl"
 out="$(PATH="$tmp/bin:$PATH" webhook_send https://hooks.example.test/x slack 2>&1)"
 case "$out" in *invalid_blocks*) ok "post: a rejected post shows the answer" ;; *) fail "post: a rejected post shows the answer" "[$out]" ;; esac

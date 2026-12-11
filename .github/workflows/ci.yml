@@ -21,8 +21,9 @@ concurrency:
 
 jobs:
   lint:
-    # What needs no macOS: the personal-data and size checks. Fails fast and cheap. (shellcheck stays in the macOS job:
-    # on a stock Ubuntu runner it was killed after about two minutes on the 300 KB `deploys`.)
+    # What needs no macOS: the personal-data and size checks. Fails fast and cheap. (shellcheck runs in the macOS job,
+    # with the brew version people have on their Macs; scripts/lint.sh checks one file per process, which took it from
+    # 14 minutes to about one.)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -93,10 +94,12 @@ jobs:
           if [ ! -d "$x" ]; then for d in /Applications/Xcode_16*.app; do x="$d"; done; fi
           sudo xcode-select -s "$x"
       - name: Tools
+        timeout-minutes: 10
         run: brew install jq shellcheck actionlint
       - name: actionlint (workflows and the example workflows people copy)
         run: actionlint .github/workflows/*.yml docs/deploy-on-label.yml examples/*.yml integrations/*/examples/*.yml
       - name: shellcheck (the same as scripts/lint.sh shellcheck)
+        timeout-minutes: 10
         run: scripts/lint.sh shellcheck
       # check-public and check-size run in the lint job (Ubuntu): macOS minutes count tenfold.
       - name: Lint the example LaunchAgents and the icon script
@@ -112,6 +115,7 @@ jobs:
           { echo "### swift-format"; echo; grep -o '\[[A-Za-z]*\]' fmt.txt | sort | uniq -c | sort -rn | head -15 | sed 's/^/    /'; } >> "$GITHUB_STEP_SUMMARY"
           echo "$(grep -c 'warning:' fmt.txt) swift-format hints (see the run summary)"
       - name: Script tests
+        timeout-minutes: 20
         run: bash tests/script-tests.sh
       - name: Team mode tests
         run: bash tests/team-tests.sh
@@ -126,6 +130,7 @@ jobs:
       - name: Small CLI command tests (where, help, unknown command)
         run: bash tests/cli-misc-tests.sh
       - name: App tests (English and German, with the deploys JSON contract)
+        timeout-minutes: 15
         run: bash tests/app-tests.sh
       - name: The "waiting" rule in deploys and in the iPhone app agree
         run: bash tests/ios-rule-tests.sh
@@ -223,6 +228,7 @@ jobs:
         working-directory: integrations/vscode
         run: npm audit --omit=dev --audit-level=high
       - name: Integration tests (MCP, Action, Claude Code plugin, digest, hooks)
+        timeout-minutes: 10
         # REQUIRE_ALL=1: a part that cannot run here fails the job instead of being skipped.
         run: REQUIRE_ALL=1 bash integrations/tests/run.sh
       - name: Sparkle download (cached; scripts/sparkle.sh checks its SHA-256 either way)
@@ -231,6 +237,7 @@ jobs:
           path: vendor
           key: sparkle-${{ hashFiles('scripts/sparkle.sh') }}
       - name: Build with the widgets (ad-hoc signed, universal)
+        timeout-minutes: 20
         # DEPLOYS_REQUIRE_INTENTS=1: no App Intents metadata (Shortcuts actions, widget settings) fails the build here.
         env:
           DEPLOYS_REQUIRE_INTENTS: "1"
@@ -255,15 +262,19 @@ jobs:
       - name: Xcode
         run: xcodebuild -version
       - name: Build for the simulator (unsigned)
+        timeout-minutes: 15
         run: |
           xcodebuild -project ios/DeployCenter.xcodeproj -scheme DeployCenter -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build/ios-dd CODE_SIGNING_ALLOWED=NO build -quiet
       - name: iPhone tests without a simulator (the log masking against the script's af_mask)
+        timeout-minutes: 10
         run: bash ios/Tests/run.sh
       - name: iPhone logic tests (rule, API clients, snapshot, from made-up JSON)
+        timeout-minutes: 10
         run: bash ios/test.sh
       - name: Smoke test on iPhone and iPad simulators (demo data, standard and largest text)
+        timeout-minutes: 20
         # Reports only for now: a simulator that will not boot must not block a PR. Make it required once it has run green a few times.
         continue-on-error: true
         run: bash ios/smoke.sh build/ios-dd/Build/Products/Debug-iphonesimulator/DeployCenter.app
@@ -296,6 +307,27 @@ jobs:
       - name: Run the quick suites twice and compare
         # through tee, so a flaky run still saves its line to the cache; the table of the last 8 runs goes to the summary
         run: bash scripts/flaky-check.sh --quick --history ~/.flaky-history.tsv | tee -a "$GITHUB_STEP_SUMMARY"
+
+  coverage:
+    # The weekly run (or by hand): which lines of deploys, lib/ and providers/ the quick suites run, and the functions
+    # no test reaches, in the run's summary (scripts/coverage.sh). The trace makes the suites several times slower, so
+    # never on a pull request; it reports only and is not part of ci-ok.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tools
+        timeout-minutes: 5
+        run: command -v column >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q bsdextrautils; }
+      - name: The quick suites with a trace, then the table
+        timeout-minutes: 110
+        env:
+          COVERAGE_FUNCTIONS: "1"
+        run: scripts/coverage.sh --quick
 
   step-times:
     # The weekly run only: the five slowest steps of this run across the test jobs, in the run's summary
@@ -335,6 +367,7 @@ jobs:
           command -v column >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q bsdextrautils; }
           bash --version | head -1; jq --version
       - name: Script tests
+        timeout-minutes: 15
         run: bash tests/script-tests.sh
       - name: Team mode tests
         run: bash tests/team-tests.sh
