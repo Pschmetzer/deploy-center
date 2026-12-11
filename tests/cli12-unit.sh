@@ -378,10 +378,10 @@ expect "cost_day: a day that cannot be read writes nothing (missing, not \$0)" \
 op_out="$tmp/openprs"; mkdir -p "$op_out"
 expect "open_prs_of: counts, drafts, bots" \
   "$(gh() { echo '[{"draft":true,"user":{"type":"User"}},{"draft":false,"user":{"type":"Bot"}},{"draft":false,"user":{"type":"User"}}]'; }
-     open_prs_of acme/web "$op_out"; jq -c . "$op_out/$(cache_name acme/web).json")" \
+     open_prs_of acme/web "$op_out"; git_merge "$op_out" "$OPENS_JQ" | jq -c '{key: "acme/web", value: .["acme/web"]}')" \
   '{"key":"acme/web","value":{"all":3,"partial":false,"drafts":1,"bots":1}}'
 expect "open_prs_of: 100 or more is marked partial" \
-  "$(gh() { jq -nc '[range(100) | {draft:false, user:{type:"User"}}]'; }; open_prs_of acme/big "$op_out"; jq -c '.value | [.all, .partial]' "$op_out/$(cache_name acme/big).json")" '[100,true]'
+  "$(gh() { jq -nc '[range(100) | {draft:false, user:{type:"User"}}]'; }; open_prs_of acme/big "$op_out"; git_merge "$op_out" "$OPENS_JQ" | jq -c '.["acme/big"] | [.all, .partial]')" '[100,true]'
 expect "open_prs_of: gh failing records no count (not 0 open)" \
   "$(gh() { return 1; }; open_prs_of acme/none "$op_out"; cat "$op_out/$(cache_name acme/none).json" 2>/dev/null | jq -s 'length')" "0"
 expect "default_branch_of: GitHub's default branch" \

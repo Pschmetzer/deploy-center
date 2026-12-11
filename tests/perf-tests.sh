@@ -65,5 +65,36 @@ t0=$SECONDS; nonblank "$big"; rcb=$?; dt=$((SECONDS - t0))
 [ "$rcb" = 0 ] && [ "$dt" -le 2 ] && ok "nonblank on a ${#big}-byte list is quick (${dt}s)" || fail "nonblank is quick" "rc=$rcb after ${dt}s"
 nonblank "$(printf ' \n\t ')" && fail "nonblank: whitespace only is blank" "said not blank" || ok "nonblank: whitespace only is blank"
 nonblank "" && fail "nonblank: empty is blank" "said not blank" || ok "nonblank: empty is blank"
+# The branch heads with ETags (lib/ghcache.sh): a gh that sends headers with -i and answers 304 to a known ETag.
+# The list must still equal the golden file, on the first read (200) and on the second (304, from the kept answer).
+mkdir -p "$w/bin2"
+cat > "$w/bin2/gh" <<GH
+#!/bin/bash
+case "\$*" in
+  *-i*"If-None-Match: W/\"e1\""*"/commits/main"*) echo "\$*" >> "$w/gh304"; printf 'HTTP/2.0 304 Not Modified\r\nEtag: W/"e1"\r\n\r\n'; echo "gh: HTTP 304" >&2; exit 1 ;;
+  *-i*"/commits/main"*) printf 'HTTP/2.0 200 OK\r\nX-Other: 1\r\nEtag: W/"e1"\r\n\r\n'; exec "$w/bin/gh" "\$@" ;;
+  *) exec "$w/bin/gh" "\$@" ;;
+esac
+GH
+chmod +x "$w/bin2/gh"
+for round in first second; do
+  got2="$(PATH="$w/bin2:$PATH" DEPLOYS_CONFIG="$w/cfg2" DEPLOYS_DIR="$w/dd" HOME="$w" "$w/dd/deploys" fake json 2>"$w/err2" | jq -S .)"
+  [ "$got2" = "$(cat "$golden")" ] && ok "etag, $round read: the list is the same" || fail "etag, $round read: same list" "$(diff <(echo "$got2") "$golden" | head -6; head -3 "$w/err2")"
+done
+[ -s "$w/gh304" ] && ok "etag: the second read asks with If-None-Match" || fail "etag: If-None-Match is sent" "no 304"
+grep -q 'HTTP 304' "$w/err2" && fail "etag: a 304 is no error on stderr" "$(head -2 "$w/err2")" || ok "etag: a 304 is no error on stderr"
+ls "$w/cfg2/etag"/*.etag >/dev/null 2>&1 && ok "etag: kept under the config folder" || fail "etag: kept" "$(ls "$w/cfg2")"
+# A batch of answers is merged with one jq; a broken answer (or a head without a date) leaves only itself out.
+eval "$(grep -E '^(json_esc(_v)?\(\)|HEAD_JQ=)' deploys | sed 's/; par_fn.*$//')"
+eval "$(awk '/^git_merge\(\)/,/^}/' deploys)"
+mkdir -p "$w/m"
+printf '{"k":"%s","a":{"sha":"s1","commit":{"message":"one\\ntwo","committer":{"date":"2026-01-02T00:00:00Z"}}}}\n' "$(json_esc 'acme/a@fe"at')" > "$w/m/1.json"
+printf '{"k":"acme/b@main","a":{"sha":"s2"' > "$w/m/2.json"
+printf '{"k":"acme/c@main","a":{"sha":"s3","commit":{"message":"m","committer":{"date":null}}}}\n' > "$w/m/3.json"
+printf '{"key":"acme/d@main","value":{"error":"GitHub did not answer"}}\n' > "$w/m/4.json"
+mg="$(git_merge "$w/m" "$HEAD_JQ" | jq -c .)"
+[ "$mg" = '{"acme/a@fe\"at":{"at":1767312000,"msg":"one","sha":"s1"},"acme/d@main":{"error":"GitHub did not answer"}}' ] \
+  && ok "git_merge: one by one after a broken answer; a quote in the key" || fail "git_merge" "$mg"
+[ "$(git_merge "$w/none" "$HEAD_JQ" | jq -c .)" = '{}' ] && ok "git_merge: no answers is {}" || fail "git_merge: no answers" "not {}"
 [ "$fails" = 0 ] || { echo "$fails failed"; exit 1; }
 echo "all ok"
