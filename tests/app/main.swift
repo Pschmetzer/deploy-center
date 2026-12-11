@@ -43,6 +43,7 @@ MainActor.assumeIsolated {
     suite_round26_muted()
     suite_round26_askcommand()
     suite_round26_unread()
+    suite_round26_targets()
     suite_round25_search()
     suite_round25_pace()
     suite_round25_new()

@@ -613,6 +613,12 @@ enum SessionControlText {
         }
     }
     static func waitingTargets(_ live: [ControlSession]) -> [ControlSession] { live.filter { $0.live && $0.state == "waiting" } }
+    /// Under the field of the "all waiting" sheet (IDEEN-26 7): who gets it, before Send. "To: shop, docs, api".
+    static func targetsLine(_ targets: [ControlSession]) -> String {
+        let names = targets.map { Demo.mask($0.folder) }
+        let shown = names.count > 6 ? names.prefix(6).joined(separator: ", ") + " …" : names.joined(separator: ", ")
+        return L("To: \(shown)", "An: \(shown)")
+    }
     /// The question before it is sent, naming every folder.
     static func allQuestion(_ targets: [ControlSession]) -> (title: String, info: String) {
         let names = targets.map { "• " + Demo.mask($0.folder) }.joined(separator: "\n")
@@ -1248,6 +1254,8 @@ struct SessionControlView: View {
         .sheet(isPresented: $composingAll) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("Message to all waiting sessions", "Nachricht an alle wartenden Sitzungen")).font(.headline)
+                Text(SessionControlText.targetsLine(SessionControlText.waitingTargets(store.live)))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
                 if let n = SessionControlText.lengthNote(text) {
                     Text(n).font(.caption.monospacedDigit())

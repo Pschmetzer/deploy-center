@@ -51,3 +51,11 @@ import AppKit
     expect("26-6 two", SessionControlText.unreadNote([a, b, c]) ?? "nil", L("2 sessions have not read their message yet", "2 Sitzungen haben ihre Nachricht noch nicht gelesen"))
     expect("26-6 none", SessionControlText.unreadNote([c]) ?? "nil", "nil")
 }
+
+@MainActor func suite_round26_targets() {
+    // 7: the receivers by folder, at most six named.
+    let one = [controlSession("a", state: "waiting"), controlSession("b", state: "waiting")]
+    expect("26-7 two", SessionControlText.targetsLine(one), L("To: shop, shop", "An: shop, shop"))
+    let many = (1...8).map { controlSession("w\($0)", state: "waiting") }
+    expect("26-7 cut", SessionControlText.targetsLine(many).hasSuffix(" …"), true)
+}

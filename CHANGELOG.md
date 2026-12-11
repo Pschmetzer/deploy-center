@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the "Message all waiting" sheet names who gets the message.
 - Claude Code sessions window: the top line says how many sessions have not read their message yet.
 - Claude Code sessions window: "Ask about the command" puts a question about the running command into the message field.
 - Claude Code sessions window: a line counts the muted sessions, with a link to turn them all back on.
