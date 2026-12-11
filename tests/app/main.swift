@@ -35,6 +35,7 @@ MainActor.assumeIsolated {
     suite_cooling()
     suite_relief()
     suite_intents()
+    suite_mac_intents()
     insightsAppTests(expect); insightsAppTests2(expect)
 }
 
