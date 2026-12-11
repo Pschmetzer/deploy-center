@@ -303,6 +303,11 @@ enum SessionControlText {
 
     static func summary(_ all: [ControlSession]) -> String {
         let l = live(all), stuck = l.filter(\.stuck).count
+        // Exactly one hangs: name it, so the menu says where to look (IDEEN-20 8).
+        if stuck == 1, let one = l.first(where: \.stuck) {
+            let f = Demo.mask(one.folder)
+            return L("Claude Code: \(l.count) live, \(f) hangs", "Claude Code: \(l.count) aktiv, \(f) hängt")
+        }
         if stuck > 0 { return L("Claude Code: \(l.count) live, \(stuck) stuck", "Claude Code: \(l.count) aktiv, \(stuck) hängen") }
         return L("Claude Code: \(l.count) live", "Claude Code: \(l.count) aktiv")
     }
