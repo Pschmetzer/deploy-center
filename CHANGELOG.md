@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys doctor --text` says how old the newest journal backup is: a `FIX` after 14 days (`DEPLOYS_BACKUP_DAYS`), a note when there is none yet
 - Claude Code sessions window: an optional notification when a session ends (off at first, never for muted sessions).
 - `deploys oncall at <YYYY-MM-DD>` says who is on call on that day, a swap counted (`--json` too)
 - install.sh: refuses a tarball that holds a link or a special file (only files and folders are unpacked); asks for sudo when `<prefix>/lib` is not writable even though `lib/deploys` is (the update stopped halfway); `--uninstall` names every scheduled job that still runs deploys (`app.deploycenter.*`, `com.deploycenter.*`) and a crontab line, not only guard and autofix
