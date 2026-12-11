@@ -24,9 +24,11 @@ cat > "$tmp/bin/curl" <<'CURL'
 #!/bin/bash
 m=GET; prev=""; data=""; for a in "$@"; do
   [ "$prev" = -X ] && m="$a"; [ "$prev" = --data ] && data="$a"; prev="$a"; done
-url="${*: -1}"
 conf="$(cat)"
-echo "curl $m $url ARGS[$*] DATA[$data]" >> "$CALLS"
+# The URL comes in the config on stdin (url = "..."), never as an argument: a hook URL is a secret.
+url="$(printf '%s\n' "$conf" | sed -n 's/^url = "\(.*\)"$/\1/p')"
+case "$*" in *https://*) echo "URL-IN-ARGV $*" >> "$CALLS.all" ;; esac
+echo "curl $m $url ARGS[$*] DATA[$data]" | tee -a "$CALLS.all" >> "$CALLS"
 # The API needs the token; a build hook must never get it (the hook URL is the only secret there).
 case "$url" in
   https://api.netlify.com/build_hooks/*) case "$conf" in *Authorization*) echo "TOKEN-TO-HOOK $url" >> "$CALLS"; exit 2 ;; esac ;;
@@ -64,6 +66,8 @@ case "$1" in find-generic-password) exit 44 ;; esac
 exit 0
 SEC
 printf '#!/bin/bash\nexit 0\n' > "$tmp/bin/sleep"
+# jq: its arguments are logged (a hook URL there would show in `ps`), then the real jq runs.
+printf '#!/bin/bash\nprintf "%%s\\n" "$*" >> "%s/jq-args"\nexec %s "$@"\n' "$tmp" "$(command -v jq)" > "$tmp/bin/jq"
 chmod +x "$tmp/bin"/*
 export PATH="$tmp/bin:$PATH"
 calls() { grep -c -- "$1" "$CALLS" 2>/dev/null || true; }
@@ -318,6 +322,11 @@ out="$( netlify_call() { echo "$full100"; }; netlify_sites 2>&1 | grep -c 'more 
 expect "sites: a host that ignores page stops" "$out" 1
 out="$(printf '' | netlify_set_key 2>&1)"; rc=$?
 expect "set-key: empty refused" "$rc" 1
+
+# A build hook URL is a secret: it never was an argument of curl or of jq in any call above.
+expect "hook URL: never in curl's arguments" "$(grep -c URL-IN-ARGV "$CALLS.all")" 0
+expect "hook URL: never in jq's arguments" "$(grep -c 'build_hooks/' "$tmp/jq-args")" 0
+expect "hook URL: the deploy did post to the hook (through stdin)" "$(grep -c 'curl POST https://api.netlify.com/build_hooks/hook-shop' "$CALLS.all")" 2
 
 echo
 [ "$fails" = 0 ] && echo "All Netlify provider tests passed." || { echo "$fails failed."; exit 1; }
