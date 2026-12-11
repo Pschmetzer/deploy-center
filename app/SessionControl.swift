@@ -116,6 +116,16 @@ enum SessionControlText {
                   "Beim nächsten Schritt hört jede mit der Arbeit auf und berichtet, was sie getan hat. Nichts wird gewaltsam beendet.\n\(names)"))
     }
 
+    /// The line after "ask all to stop": how many were asked, and each one that was not, with its error, so the
+    /// right one can be tried again (review of IDEEN-26 3). The errors arrive masked; folders are masked here.
+    static func stopAllSummary(asked: Int, total: Int, failed: [(folder: String, error: String)]) -> String {
+        var line = L("\(asked) of \(total) sessions were asked to stop and report.", "\(asked) von \(total) Sitzungen sollen anhalten und berichten.")
+        for f in failed {
+            line += "\n" + L("Not asked: \(Demo.mask(f.folder)) – \(f.error)", "Nicht gefragt: \(Demo.mask(f.folder)) – \(f.error)")
+        }
+        return line
+    }
+
     /// Each running call: "5 min · 3 processes · npm test" (IDEEN-18 2).
     static func callLines(_ s: ControlSession) -> [String] {
         s.calls.map { c in
@@ -791,6 +801,7 @@ enum SessionControlText {
         case "UserPromptSubmit": words = L("got a prompt", "hat eine Eingabe bekommen")
         case "PreToolUse": words = L("is about to use a tool", "setzt gleich ein Werkzeug ein")
         case "PostToolUse": words = L("used a tool", "hat ein Werkzeug benutzt")
+        case "PostToolUseFailure": words = L("a tool call failed", "ein Werkzeugaufruf ist fehlgeschlagen")
         case "Notification": words = L("asked for attention", "hat um Aufmerksamkeit gebeten")
         case "Stop": words = L("finished its step", "hat ihren Schritt beendet")
         case "SubagentStop": words = L("a helper agent finished", "ein Hilfsagent ist fertig")
@@ -1092,12 +1103,12 @@ final class SessionControlStore: ObservableObject {
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertSecondButtonReturn else { return }
         var asked = 0
+        var failed: [(folder: String, error: String)] = []
         for s in targets {
             if await act(["control", "send", s.session, "--stop"], done: "") { asked += 1 }
+            else { failed.append((s.folder, message ?? "")) }
         }
-        if asked > 0 {
-            message = L("\(asked) of \(targets.count) sessions were asked to stop and report.", "\(asked) von \(targets.count) Sitzungen sollen anhalten und berichten.")
-        }
+        message = SessionControlText.stopAllSummary(asked: asked, total: targets.count, failed: failed)
     }
 
     /// Asks first: the session stops what it is doing at its next step (IDEEN-18 3).
