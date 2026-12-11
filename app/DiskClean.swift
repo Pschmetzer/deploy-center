@@ -51,10 +51,16 @@ struct DiskCleanView: View {
                     Spacer()
                     Text(L("\(r.freeGB) GB free", "\(r.freeGB) GB frei")).foregroundStyle(.secondary)
                 }
-                List(byRepo, id: \.repo) { row in
-                    HStack { Text(row.repo); Spacer(); Text("\(row.n)").foregroundStyle(.secondary); Text(Self.gb(row.kb)).monospacedDigit().frame(width: 80, alignment: .trailing) }
+                if byRepo.isEmpty {
+                    Text(L("No old worktrees to clean up. Turn on \"Also remove merged worktrees\" to include merged ones, or look at the caches above.",
+                           "Keine alten Worktrees zum Aufräumen. Schalte „Auch gemergte Worktrees entfernen“ ein, um gemergte einzuschließen, oder sieh dir die Caches oben an."))
+                        .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 80)
+                } else {
+                    List(byRepo, id: \.repo) { row in
+                        HStack { Text(row.repo); Spacer(); Text("\(row.n)").foregroundStyle(.secondary); Text(Self.gb(row.kb)).monospacedDigit().frame(width: 80, alignment: .trailing) }
+                    }
+                    .frame(minHeight: 200)
                 }
-                .frame(minHeight: 200)
                 if let k = r.keptRecent, k > 0 {
                     Text(L("\(k) worktrees changed recently and are left alone.", "\(k) Worktrees wurden kürzlich geändert und bleiben.")).font(.caption).foregroundStyle(.secondary)
                 }
