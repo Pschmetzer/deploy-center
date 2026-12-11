@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys control send` counts the 2000-character limit in characters, also when the app starts it (an umlaut counted twice), and the message sheet keeps a refused message as the draft instead of losing it
 - Free Disk Space: the check for a running Xcode or xcodebuild could miss it on a Mac with many processes, so test simulators, simulator runtimes and DerivedData could be deleted during a build
 - Free Disk Space: finished and merged worktrees keep their `.env` and other ignored files in the backup folder before they go (the automatic run deleted them); a worktree whose backup copy fails stays, and a backup never replaces an earlier one of the same name
 - `deploys disk clear archive-projects` keeps projects with submodules, and projects with commits pushed only to a remote other than the one it records (origin, else the first): restoring them would have lost those commits

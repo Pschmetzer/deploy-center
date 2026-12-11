@@ -127,6 +127,11 @@ expect "pending: a message waits" "$("$D" control list --json | jq -r '.[0] | [.
 expect "unsend: takes back both unread messages" "$("$D" control unsend shop --json | jq -r .withdrawn)" "2"
 expect "unsend: nothing waits any more" "$("$D" control list --json | jq -r '.[0] | [.pending, .pendingS] | map(tostring) | join(" ")')" "false null"
 expect "unsend: a second time finds nothing" "$("$D" control unsend "$sid" | grep -c 'no message waits')" "1"
+# The limit counts characters as the app does, also in the C locale the app starts bash in: 1500 umlauts are 3000 bytes.
+long="$(printf 'ä%.0s' $(seq 1 1500))"
+expect "send: 1500 umlauts fit in the C locale" "$(LC_ALL=C LANG=C "$D" control send "$sid" "$long" >/dev/null 2>&1 && echo sent || echo refused)" "sent"
+expect "send: 2001 characters are refused" "$(LC_ALL=C LANG=C "$D" control send "$sid" "$(printf 'a%.0s' $(seq 1 2001))" >/dev/null 2>&1 && echo sent || echo refused)" "refused"
+"$D" control unsend "$sid" >/dev/null
 "$D" control send shop 'kurz Status bitte' >/dev/null
 expect "inbox only for the user" "$(stat -c %a "$box" 2>/dev/null || stat -f %Lp "$box")" "600"
 expect "a note is not delivered before a tool call" \

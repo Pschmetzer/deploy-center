@@ -1060,10 +1060,13 @@ final class SessionControlStore: ObservableObject {
         }
     }
 
-    func send(_ s: ControlSession, text: String) async {
+    /// True when `control send` took it; the message sheet keeps the text as a draft otherwise.
+    @discardableResult
+    func send(_ s: ControlSession, text: String) async -> Bool {
         let ok = await act(["control", "send", s.session, text], done: L("Message sent to \(Demo.mask(s.folder)); it arrives at the next step.",
                                                                "Nachricht an \(Demo.mask(s.folder)) gesendet; sie kommt beim nächsten Schritt an."))
         if ok { lastSent[s.session] = (text, Date()); sentTools[s.session] = s.tools ?? 0 }
+        return ok
     }
 
     /// One message to every waiting session (IDEEN-21 4), after a question that names them; one by one.
@@ -1585,7 +1588,8 @@ struct SessionControlView: View {
                         if SessionControlText.looksSecret(t) && !confirmSecret() { return }
                         composing = nil
                         drafts = SessionControlText.keepDraft("", for: s.session, in: drafts)
-                        if !t.isEmpty { Task { await store.send(s, text: t) } }
+                        // A refused message (too long, no inbox) comes back as the draft, so the text is not lost.
+                        if !t.isEmpty { Task { if !(await store.send(s, text: t)) { drafts = SessionControlText.keepDraft(t, for: s.session, in: drafts) } } }
                     }.keyboardShortcut(.defaultAction).disabled(!SessionControlText.canSend(text))
                 }
             }.padding(16).frame(width: 420)

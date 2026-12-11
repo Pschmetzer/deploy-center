@@ -184,7 +184,8 @@ control_resolve() {
 control_send() {
   local id="$1" kind="$2" text="$3" box
   [ -n "$text" ] || die_usage "The message is empty."
-  [ "${#text}" -le 2000 ] || die_usage "The message is longer than 2000 characters."
+  # Characters, not bytes: ${#text} counts bytes in the C locale the app starts bash in (an umlaut is two).
+  [ "$(jq -rn --arg t "$text" '$t | length')" -le 2000 ] || die_usage "The message is longer than 2000 characters."
   ( umask 077; mkdir -p "$CONTROL_DIR/inbox" ) || die "Cannot write $CONTROL_DIR/inbox"
   box="$CONTROL_DIR/inbox/$id.jsonl"
   ( umask 077; jq -cn --arg k "$kind" --arg t "$text" --argjson at "$(date +%s)" '{at: $at, from: "deploy-center", kind: $k, text: $t}' >> "$box" ) \
