@@ -9,7 +9,7 @@ Feste Grenzen für jede Idee: Nichts genehmigt je eine Berechtigungsabfrage, än
 
 1. Hänge-Schwelle je Befehl: ein `xcodebuild` oder `docker build` darf länger laufen als ein Test. Eingebaute Schwellen (z. B. `xcodebuild` 45 Min) und eigene in `<config>/control/stuck.json`, gesetzt mit `deploys control limit <wort> <min>`; `list --json` nennt je Sitzung `stuckAfterMin`. Beleg: heute gilt eine Schwelle (`DEPLOYS_CONTROL_STUCK_MIN`, 20 Min) für jeden Befehl, ein langer Build ist darum immer „stuck“. Status: PR.
 
-2. Wartezeit auf den Nutzer: `list --json` nennt `waitingS`, wie lange eine Sitzung im Zustand `waiting` schon auf eine Antwort wartet; die Textliste sagt „wartet seit 12 Min auf dich“. Beleg: heute steht dort nur „last step … ago“, auch wenn die Sitzung fertig ist und auf dich wartet. Status: offen.
+2. Wartezeit auf den Nutzer: `list --json` nennt `waitingS`, wie lange eine Sitzung im Zustand `waiting` schon auf eine Antwort wartet; die Textliste sagt „wartet seit 12 Min auf dich“. Beleg: heute steht dort nur „last step … ago“, auch wenn die Sitzung fertig ist und auf dich wartet. Status: PR.
 
 3. Wartet auf eine Freigabe: der Hook hört auf das Ereignis `Notification` von Claude Code und merkt sich, wenn eine Sitzung auf eine Berechtigungsfrage wartet (`asking: "permission"`); `list` zeigt „wartet auf deine Freigabe“. Deploy Center genehmigt nichts, es zeigt nur, wo jemand klicken muss. Beleg: heute rät der Grund „an approval nobody gave“ nur. Status: offen.
 

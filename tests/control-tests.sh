@@ -108,6 +108,11 @@ out="$(hook '{"session_id":"'"$sid"'","hook_event_name":"Stop","stop_hook_active
 expect "no block while a stop hook is active (no loop)" "$out" ""
 out="$(hook '{"session_id":"'"$sid"'","hook_event_name":"Stop","stop_hook_active":false}')"
 expect "a waiting note keeps the turn going" "$(jq -r .decision <<<"$out")" "block"
+expect "waiting: the session waits for you" "$("$D" control list --json | jq -r '.[0] | [.state, .waitingS] | map(tostring) | join(" ")')" "waiting 0"
+jq '.lastAt -= 720' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
+expect "waiting: waitingS counts from the end of its turn" "$("$D" control list --json | jq -r '.[0].waitingS')" "720"
+expect "waiting: the text list says so" "$("$D" control list | grep -c 'waits for you 12 min')" "1"
+expect "waiting: a working session has no waitingS" "$(hook '{"session_id":"'"$sid"'","hook_event_name":"UserPromptSubmit"}' >/dev/null; "$D" control list --json | jq -r '.[0].waitingS')" "null"
 expect "stop clears the bash call" "$(jq -r .bash "$hb")" "null"
 expect "folder kept when the input has none" "$(jq -r .cwd "$hb")" "/w/shop"
 
