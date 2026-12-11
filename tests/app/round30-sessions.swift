@@ -38,3 +38,12 @@ import Foundation
     expect("30-5 high", SessionControlText.usageHelp(controlSession20("a", extra: #","cpu":240"#)),
            base + L(" – over 100 % CPU means more than one core: about 3 now", " – über 100 % CPU heißt mehr als ein Kern: gerade etwa 3"))
 }
+
+@MainActor func suite_round30_running() {
+    // 6: folder and command per line, secrets masked; nil when none runs.
+    let a = controlSession("a", state: "working", bash: "npm test"), b = controlSession("b", state: "working")
+    let key = controlSession("k", state: "working", bash: "echo ghp_abcdefghijklmnopqrstuvwxyz0123")
+    expect("30-6 one", SessionControlText.runningText([a, b]) ?? "nil", "shop: npm test")
+    expect("30-6 masked", SessionControlText.runningText([key]) ?? "nil", "shop: echo [GITHUB TOKEN]")
+    expect("30-6 none", SessionControlText.runningText([b]) ?? "nil", "nil")
+}
