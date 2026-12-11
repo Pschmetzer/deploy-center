@@ -101,6 +101,11 @@ sed 's#^PUBLIC_ED_KEY="${SPARKLE_PUBLIC_KEY:-[^}]*}"#PUBLIC_ED_KEY="${SPARKLE_PU
 out="$(gate "$d")"; expect "gate: an empty public key fails" "$?" 1
 contains "gate: names the key" "$out" "PUBLIC_ED_KEY is not a 32-byte"
 
+# release.sh reads back what install.sh and self-update trust (it needs a Mac and gh, so only its text is checked here).
+expect "release.sh: reads checksums.txt back from the draft" "$(grep -c -- '--pattern checksums.txt' "$repo/release.sh")" 1
+expect "release.sh: compares it byte for byte" "$(grep -c 'cmp -s "$got_dir/checksums.txt" "$DIST/checksums.txt"' "$repo/release.sh")" 1
+expect "release.sh: fetches the CLI tarball and checksums.txt from their public URLs" "$(grep -c 'releases/download/$TAG/$(basename "$CLI")"\|releases/download/$TAG/checksums.txt"' "$repo/release.sh")" 2
+
 # --- bump.sh: VERSION, CHANGELOG.md and the home page move together ------------------------
 bump_repo() {
   local d; d="$(mktemp -d "$tmp/bump-XXXXXX")"

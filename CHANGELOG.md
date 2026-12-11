@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Releases: `check-release.py` refuses an appcast item Sparkle cannot install (no EdDSA signature, an http or wrong-version download URL, a length of 0, no minimum macOS, a version twice) and a `build.sh` without the Sparkle public key, an https feed or `SUVerifyUpdateBeforeExtraction`; `release.sh` also reads back `checksums.txt` and fetches the CLI tarball from its public URL before it says the release is done
 - `deploys rollback <project> --dry-run` says which deploy a rollback would go back to (its id, commit, age and whether it was live) and what is live now, and rolls nothing back; it is allowed in observer mode, `--json` for scripts. Vercel and Render name the exact deploy their rollback picks; other hosts show the last deploys
 - Main window: ⇧⌘C copies the names of the ticked projects, one per line (masked in demo mode); listed in ⌘/
 
