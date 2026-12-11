@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app: a Focus filter (System Settings → Focus → Deploy Center notifications) limits notifications to chosen projects, or to failures, while that Focus is on; a broken live site still gets through
 - Mac widgets: a new "Mac load" widget shows the load guard's level, free memory and disk, how warm the Mac runs, the heavy checks and whether the load brake is paused (until when); it only shows, a tap opens the app
 - `deploys rollback <project> --dry-run` says which deploy a rollback would go back to (its id, commit, age and whether it was live) and what is live now, and rolls nothing back; it is allowed in observer mode, `--json` for scripts. Vercel and Render name the exact deploy their rollback picks; other hosts show the last deploys
 - Main window: ⇧⌘C copies the names of the ticked projects, one per line (masked in demo mode); listed in ⌘/

@@ -57,6 +57,7 @@ MainActor.assumeIsolated {
     suite_round18_jump()
     suite_intents()
     suite_mac_intents()
+    suite_focus_filter()
     insightsAppTests(expect); insightsAppTests2(expect)
 }
 
