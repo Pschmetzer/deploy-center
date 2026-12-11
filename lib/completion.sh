@@ -14,6 +14,7 @@ completion_main() {
     # The words that follow a command (second place), one line per command: "<command>:<words>". The one place for
     # them: zsh, bash and fish read this table (a word listed three times drifts apart).
     subs_table="autodeploy:allow allowed revoke
+control:list count show send abort unsend log history clean watch alert limit
 settings:export import list
 guard:status schedule
 schedule:daily off status

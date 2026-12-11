@@ -29,9 +29,9 @@
 #   deploys control history [--last N] [--folder name]
 #                                                   the sessions that ended and were cleaned: folder, start, how long,
 #                                                   tool calls and prompts (the last N, default 20); read only
-#   deploys control watch [--every S] [--count N] [--stuck-min N] [--notify]
-#                                                   the list again every S seconds (default 5) until Ctrl-C, or N times;
-#                                                   --notify runs `alert` each round
+#   deploys control watch [--every S] [--count N] [--stuck-min N] [--stuck] [--waiting] [--folder name] [--notify]
+#                                                   the list again every S seconds (default 5) until Ctrl-C, or N times,
+#                                                   with the filters of list; --notify runs `alert` each round
 #   deploys control alert [--stuck-min N] [--asking-min N]
 #                                                   one desktop notification per stuck session, with its folder (the
 #                                                   usual way: macOS, DEPLOYS_NOTIFY_CMD); the same hang only once; none during
@@ -114,6 +114,7 @@ control_rows() {
     one="$(jq -c --argjson now "$now" --argjson alive "$alive" --argjson calls "$calls" --argjson min "$min" --argjson lim "$limits" \
       --arg inbox "$(b="$CONTROL_DIR/inbox/$(basename "$f" .json).jsonl"; if [ -f "$b" ]; then head -n 1 "$b" | jq -r '.at // 0' 2>/dev/null || echo 0; fi)" '
       . + {alive: $alive, calls: $calls, idleS: ($now - (.lastAt // $now)),
+           folder: (.cwd // "" | split("/") | map(select(. != "")) | last // ""),
            bashS: (if .bash then $now - .bash.since else null end), pending: ($inbox != ""),
            pendingS: (if $inbox == "" then null else ($inbox | tonumber? // 0) as $a | (if $a > 0 then $now - $a else null end) end)}
       # a Bash call whose command names a long build may run longer: the largest matching rule, else the default
@@ -435,8 +436,10 @@ x_control_main() {
           --every) every="${2:-}"; shift ;;
           --count) count="${2:-}"; shift ;;
           --stuck-min) pass+=(--stuck-min "${2:-}"); min="${2:-}"; shift ;;
+          --stuck|--waiting) pass+=("$1") ;;
+          --folder) pass+=(--folder "${2:-}"); shift ;;
           --notify) yes=1 ;;
-          *) die_usage "Usage: deploys control watch [--every S] [--count N] [--stuck-min N] [--notify]" ;;
+          *) die_usage "Usage: deploys control watch [--every S] [--count N] [--stuck-min N] [--stuck] [--waiting] [--folder name] [--notify]" ;;
         esac; shift
       done
       case "$every" in ''|*[!0-9]*) every=0 ;; esac
@@ -448,7 +451,7 @@ x_control_main() {
           if [ -t 1 ]; then clear 2>/dev/null || true; fi   # a pipe or file gets no control characters
           echo "$(date '+%H:%M:%S')  every ${every}s, Ctrl-C ends"
         fi
-        x_control_main list ${pass[@]+"${pass[@]}"}
+        x_control_main list ${pass[@]+"${pass[@]}"} || true   # --stuck/--waiting exit 1 when they find one: no reason to stop
         if [ "$yes" = 1 ]; then n="$(control_alert "$min" | grep -c .)"; [ "$n" = 0 ] || [ "${json:-0}" = 1 ] || echo "Notified about $n session(s)."; fi
         [ "$count" -gt 0 ] && [ "$round" -ge "$count" ] && break
         [ "${json:-0}" = 1 ] || echo

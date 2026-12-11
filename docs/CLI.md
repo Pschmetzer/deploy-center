@@ -195,7 +195,7 @@ deploys compare shop-staging shop-prod   # two projects side by side: branch, li
 deploys control list|send|abort|clean   # Claude Code sessions on this Mac (plugin option session_control): stuck ones, a message at their next step, end a hung test (--yes)
 deploys control list --json            # per session also waitingS: how long one that ended its turn waits for you (the list says "waits for you 12 min")
 deploys control list                   # a session that waits for your answer to a permission question is marked ? (asking in --json); Deploy Center never answers it
-deploys control watch [--every 5]      # the session list again every few seconds until Ctrl-C (--count N for scripts, --json: one array per round)
+deploys control watch [--every 5]      # the session list again every few seconds until Ctrl-C (--count N for scripts, --json: one array per round; --stuck, --waiting and --folder as in list)
 deploys control alert                  # one desktop notification per stuck session, with its folder; the same hang only once (watch --notify runs it each round; none in DEPLOYS_CONTROL_QUIET hours, e.g. 22-7)
 deploys control list                   # also CPU and memory per session (cpu, mb in --json): its Claude Code process and what runs under it, as in deploys local-sessions
 deploys control clean --days 1         # records of sessions that ended over a day ago; deploys nightly run does this too; each leaves a line for history

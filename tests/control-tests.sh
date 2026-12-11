@@ -49,6 +49,7 @@ expect "pid is the claude process" "$(jq -r .pid "$hb")" "$fake"
 [ "$(jq -r .pid "$hb")" = "$fake" ] || { echo "Stopping: the heartbeat names another process."; exit 1; }
 expect "bash call recorded, newline folded" "$(jq -r .bash.command "$hb")" "npx vitest run"
 expect "folder" "$(jq -r .cwd "$hb")" "/w/shop"
+expect "list --json: folder, the last part of cwd" "$("$D" control list --json | jq -r '.[0].folder')" "shop"
 
 j="$("$D" control list --json --stuck-min 0)"
 expect "listed as working" "$(jq -r '.[0].state' <<<"$j")" "working"
@@ -88,6 +89,8 @@ expect "watch: prints the list each round" "$(grep -c '^1 live' <<<"$w")" "2"
 expect "watch: a time line per round" "$(grep -c 'every 1s, Ctrl-C ends' <<<"$w")" "2"
 expect "watch --json: one JSON array per round" "$("$D" control watch --json --count 2 --every 1 | jq -s 'map(type) | join(",")' -r)" "array,array"
 expect "watch: a pipe gets no escape codes" "$(printf '%s' "$w" | grep -c $'\033')" "0"
+expect "watch: passes --folder and --stuck on to list" "$("$D" control watch --count 1 --every 1 --folder other --stuck | grep -c '^No stuck session in other.')" "1"
+expect "watch --stuck: goes on while a session hangs" "$("$D" control watch --json --count 2 --every 1 --stuck --stuck-min 0 | jq -s 'length')" "2"
 expect "watch: --every 0 is refused" "$("$D" control watch --every 0 >/dev/null 2>&1; echo $?)" "2"
 expect "watch: --every 00 is refused too" "$("$D" control watch --every 00 --count 1 >/dev/null 2>&1; echo $?)" "2"
 
