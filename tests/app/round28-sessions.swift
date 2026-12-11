@@ -31,3 +31,9 @@ import AppKit
     // 3: the process ID for the tooltip.
     expect("28-3 pid", SessionControlText.pidHelp(controlSession20("a")) ?? "nil", L("Process ID 1, as Activity Monitor shows it", "Prozess-ID 1, wie die Aktivitätsanzeige sie zeigt"))
 }
+
+@MainActor func suite_round28_terminal() {
+    // 4: Terminal opens in the folder only where the folder button shows (an existing absolute path).
+    expect("28-4 app", SessionControlText.terminalApp, "com.apple.Terminal")
+    expect("28-4 existing folder", SessionControlText.folderURL(controlSession20("a"), exists: { _ in true })?.path ?? "nil", "/w/shop")
+}

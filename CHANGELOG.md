@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: right-click the folder button to open the folder in Terminal.
 - Claude Code sessions window: the runtime's tooltip names the process ID.
 - Claude Code sessions window: the sent line says "picked up" once the session has read the message.
 - Claude Code sessions window: after a message, the row counts the steps the session has taken since.
