@@ -1,0 +1,31 @@
+#!/bin/bash
+# deploys settings (lib/x-settings.sh): export and import of the settings files, never a key.
+. "$(dirname "$0")/lib.sh"
+echo '{"budget":25}' > "$DEPLOYS_CONFIG/budget.json"
+echo '{"groups":{"a":["x","y"]}}' > "$DEPLOYS_CONFIG/groups.json"
+echo '{"token":"ghp_abcdefgh12345678"}' > "$DEPLOYS_CONFIG/prices.json"
+echo 'not json' > "$DEPLOYS_CONFIG/rules.json"
+echo 'https://hooks.slack.com/services/T000/B000/XXXX' > "$DEPLOYS_CONFIG/hook-urls"
+doc="$tmp/s.json"
+err="$(cli settings export --out "$doc" 2>&1)"
+expect "export holds the settings files" "$(jq -c '.files | keys' "$doc")" '["budget.json","groups.json","providers.json"]'
+has "a file with a key is left out and said so" "$err" "Left out prices.json"
+has "invalid JSON is left out" "$err" "Left out rules.json"
+case "$(cat "$doc")" in *ghp_*|*slack*) fail "no secret in the export" "found one" ;; *) ok "no secret in the export" ;; esac
+expect "the file is 0600" "$(stat -c %a "$doc" 2>/dev/null || stat -f %Lp "$doc")" "600"
+# import into a second config
+export DEPLOYS_CONFIG="$tmp/two"; mkdir -p "$DEPLOYS_CONFIG"; echo '{"budget":5}' > "$DEPLOYS_CONFIG/budget.json"
+out="$(cli settings import "$doc")"
+has "dry run says changed" "$out" "changed  budget.json"
+has "dry run says new" "$out" "new      groups.json"
+expect "dry run writes nothing" "$(cat "$DEPLOYS_CONFIG/budget.json")" '{"budget":5}'
+cli settings import "$doc" --yes >/dev/null
+expect "import replaces" "$(jq -c . "$DEPLOYS_CONFIG/budget.json")" '{"budget":25}'
+expect "the old file is kept" "$(cat "$DEPLOYS_CONFIG/budget.json.bak")" '{"budget":5}'
+has "a second import is the same" "$(cli settings import "$doc")" "same     budget.json"
+echo '{"deployCenterSettings":1,"files":{"../evil":{}}}' > "$tmp/bad.json"
+cli settings import "$tmp/bad.json" --yes >/dev/null 2>&1; expect "an unknown name is refused" "$?" "1"
+echo '{}' > "$tmp/no.json"; cli settings import "$tmp/no.json" >/dev/null 2>&1; expect "a foreign file is refused" "$?" "1"
+cli settings >/dev/null 2>&1; expect "no subcommand exits 2" "$?" "2"
+has "listed in more" "$(cli more)" "settings"
+exit "$fails"

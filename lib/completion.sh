@@ -58,6 +58,8 @@ export:--format --what --days --project --out
 streak:--days --project --json
 outages:--days --project --limit --csv --json
 quiet-days:--days --project --json
+slowbuilds:--days --recent --threshold --project --json
+settings:export import list --out --yes
 when:--days --by --json
 savings:--format --json
 rollback:
