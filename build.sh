@@ -102,7 +102,8 @@ build_slices() {  # build_slices <name> <swiftc args...>: build/<name>-<arch> fo
   done
   [ -z "$bad" ] || die "swiftc failed for $name:$bad (see above)"
 }
-build_slices DeployCenter -O -parse-as-library -swift-version 5 \
+# -module-name: the App Intents metadata (scripts/intents-metadata.sh) names the types by module.
+build_slices DeployCenter -O -parse-as-library -swift-version 5 -module-name DeployCenter \
   -F "$SPARKLE" -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
   app/*.swift shared/*.swift
 lipo -create "${slices[@]}" -output "$BUILD/Contents/MacOS/DeployCenter"
@@ -128,7 +129,18 @@ if [ "$widgets" = 1 ]; then
     widgets/*.swift shared/*.swift
   lipo -create "${slices[@]}" -output "$APPEX/Contents/MacOS/DeployCenterWidgets"
   rm -f "${slices[@]}"
+  # The widget settings (FilterIntent) need the App Intents metadata too.
+  mkdir -p "$APPEX/Contents/Resources"
+  scripts/intents-metadata.sh DeployCenterWidgets "$APPEX/Contents/Resources" app.deploycenter.mac.widgets "$MIN_OS" \
+    -application-extension -swift-version 5 widgets/*.swift shared/*.swift
 fi
+
+# Shortcuts, Spotlight and Siri see the app's App Intents (app/AppIntents.swift) only with this metadata.
+scripts/intents-metadata.sh DeployCenter "$BUILD/Contents/Resources" app.deploycenter.mac "$MIN_OS" \
+  -swift-version 5 -F "$SPARKLE" app/*.swift shared/*.swift
+# The German titles of the Shortcuts actions (LocalizedStringResource reads Localizable.strings).
+mkdir -p "$BUILD/Contents/Resources/de.lproj"
+cp app/Localizable/de.lproj/Localizable.strings "$BUILD/Contents/Resources/de.lproj/Localizable.strings"
 
 cp deploys "$BUILD/Contents/Resources/deploys"
 chmod +x "$BUILD/Contents/Resources/deploys"
