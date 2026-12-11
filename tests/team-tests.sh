@@ -301,7 +301,7 @@ expect "expiry: 0 hours is refused as a broken file" "$rc:$(echo "$out" | grep -
 cp "$tmp/overrides.keep" "$DEPLOYS_CONFIG/overrides.json"
 # The merge itself: a shared limit can be shortened on this Mac, not lengthened.
 merge_hours() {  # merge_hours <shared hours> <local hours>
-  ( CONFIG_DIR="$tmp/merge"; . lib/team.sh
+  ( export CONFIG_DIR="$tmp/merge"; . lib/team.sh
     jq -n --argjson files "[{\"repo\":\"acme/shop\",\"path\":\"deploy-center.json\",\"config\":{\"approvalsValidHours\":$1,\"projects\":{\"web\":{}}}}]" \
       --argjson repos '{}' --argjson ign '[]' --argjson win null --argjson ov "{\"approvalsValidHours\":$2}" --argjson extra '{}' \
       --arg ro "" --arg me "dev-one" --arg dir "$tmp" "$TEAM_MERGE" | jq -r '.projects.web.approvalsValidHours | "\(.value) \(.from)"' )
