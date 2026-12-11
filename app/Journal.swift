@@ -435,6 +435,8 @@ struct JournalView: View {
     @State private var noteText = ""
     @State private var entries: [JournalEntry] = []
     @State private var failed: [String: (failed: Int, total: Int)] = [:]
+    /// How often a project failed with the same cause, by entry id (JournalStats.recurrences).
+    @State private var repeats: [String: Int] = [:]
     @State private var search = ""
     @State private var kind: JournalEntry.Kind?
     @State private var limit = 200
@@ -555,6 +557,9 @@ struct JournalView: View {
             if let detail, !detail.isEmpty {
                 Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2).padding(.leading, 26)
             }
+            if let n = repeats[e.id], let t = JournalStats.recurrenceText(n) {
+                Text(t).font(.caption).foregroundStyle(Color.warningText).padding(.leading, 26)
+            }
             if let n = e.note {
                 Label(n, systemImage: "text.bubble").font(.caption).lineLimit(2).padding(.leading, 26)
             }
@@ -590,6 +595,7 @@ struct JournalView: View {
 
     private func reload() {
         entries = Journal.load(limit: limit); failed = Journal.failureTable(entries); names = Self.makeNames(entries)
+        repeats = JournalStats.recurrences(entries)
     }
 
     private func save() {

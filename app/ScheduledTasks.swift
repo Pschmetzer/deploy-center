@@ -544,6 +544,13 @@ struct TaskEditor: View {
                     Text(L("Once", "Einmalig")).tag("once"); Text(L("Hourly", "Stündlich")).tag("hourly")
                     Text(L("Daily", "Täglich")).tag("daily"); Text(L("Weekly", "Wöchentlich")).tag("weekly")
                 }
+                HStack {
+                    Button(L("Friday 16:00", "Freitag 16 Uhr")) { task.schedule = TaskPresets.fridayAfternoon(task.schedule) }.buttonStyle(.link)
+                    Toggle(L("Also after a failed deploy of this repo", "Auch nach einem fehlgeschlagenen Deploy dieses Repos"),
+                           isOn: Binding(get: { TaskTriggers.enabled().contains(task.id) }, set: { TaskTriggers.set(task.id, on: $0) }))
+                        .help(L("Sends the task when a deploy of this repo fails, at most once every 6 hours. The task opens pull requests; nothing is deployed.",
+                                "Schickt die Aufgabe, wenn ein Deploy dieses Repos fehlschlägt, höchstens alle 6 Stunden. Die Aufgabe öffnet Pull Requests; nichts wird deployt."))
+                }
                 switch task.schedule.kind {
                 case "once":
                     DatePicker(L("On", "Am"), selection: date, displayedComponents: .date)

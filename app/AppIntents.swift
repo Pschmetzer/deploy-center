@@ -209,7 +209,7 @@ struct DeployProjectIntent: AppIntent {
         }
         if let why = IntentText.deployRefusal(i, observer: s.observer) { throw IntentMessage(text: why) }
         // Cancelling here throws: nothing is handed on.
-        try await requestConfirmation(result: .result(dialog: IntentDialog(stringLiteral: IntentText.deployQuestion(i))),
+        try await requestConfirmation(result: .result(dialog: IntentDialog(stringLiteral: IntentText.deployQuestion(i) + (DeployAdvice.bestTimeLine(Journal.load(limit: .max)).map { "\n" + $0 } ?? ""))),
                                       confirmationActionName: .go)
         IntentStore.showWindow(s)
         await IntentStore.windowOpen()
