@@ -89,6 +89,13 @@ whose commits have waited longer than 24 hours, with the hours and the number of
 at most once an hour, and reminds of a project once: again only after it went live and then waits anew. Off by
 default. When `deploys changed` cannot be read, it says so and reminds of nothing that time.
 
+**A deploy that waits for approval.** When `deploys` refuses a production deploy for missing approvals (the
+two-person rule of [docs/TEAM.md](../../docs/TEAM.md)), the journal says so, and `watch.sh` posts it as event
+`approval`: "shop-web waits for approval", with "Approvals: 0 of 2", the commit, who tried, and the pull request to
+approve as the button. Each commit is asked for once a day, however often it is tried. A route with
+`"events": ["approval"]` sends these to the people who approve. Nothing is deployed by it; after the approval, a
+person starts the deploy.
+
 **The weekly digest.** `--digest` posts `deploys digest` instead: deploys and failures of the last days, the
 projects, the latest failures, who is on call and the savings, to the same targets and formats.
 

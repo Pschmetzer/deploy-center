@@ -194,6 +194,9 @@ e-mail) with the pull request as the button. Whoever opens it approves there wit
 the next `deploys deploy shop-web` counts it (within `approvalsValidHours`, if set). Without a pull request the
 button opens the commit, and the message names the label route. When the approvals are there, nothing is posted.
 
+A refused deploy asks by itself: it is written to the journal (as skipped, with the approvals it has and needs and
+the pull request), and `integrations/notify/watch.sh` posts it to the chat as event `approval`, once a day per commit.
+
 ### `--force`
 
 ```bash

@@ -197,6 +197,10 @@ das nächste `deploys deploy shop-web` zählt es (innerhalb von `approvalsValidH
 Request öffnet der Knopf den Commit, und die Nachricht nennt den Weg über das Label. Sind die Freigaben da, wird
 nichts geschickt.
 
+Ein abgelehnter Deploy fragt von selbst: er steht im Journal (als skipped, mit den Freigaben, die er hat und braucht,
+und dem Pull Request), und `integrations/notify/watch.sh` schickt ihn als Ereignis `approval` in den Chat, einmal am
+Tag je Commit.
+
 ### `--force`
 
 ```bash
