@@ -165,10 +165,10 @@ outages_print() {  # stdin is outages JSON
   j="$(cat)"
   echo "Outages of the last $(jq -r '"\(.days) day\(if .days == 1 then "" else "s" end)"' <<<"$j")$(jq -r 'if .project then " for " + .project else "" end' <<<"$j"), longest first (UTC)"
   if [ "$(jq .total <<<"$j")" = 0 ]; then echo "  No outages in the journal for this time."; return 0; fi
-  jq -r '.outages[] | [.name, .platform, .from, (.to // "-"), .seconds] | @tsv' <<<"$j" |
-    while IFS=$'\t' read -r name plat from to secs; do
+  jq -r '.outages[] | [.name, .platform, .from, (.to // "-"), .seconds, (if .claim then "claimed: " + .claim.note else "-" end)] | @tsv' <<<"$j" |
+    while IFS=$'\t' read -r name plat from to secs cl; do
       from="${from/T/ }"; to="${to/T/ }"
-      if [ "$to" = - ]; then echo "  $name ($plat): $(recovery_human "$secs"), OPEN since ${from:0:16}"
+      if [ "$to" = - ]; then echo "  $name ($plat): $(recovery_human "$secs"), OPEN since ${from:0:16}$([ "$cl" = - ] || echo " — $cl")"
       else echo "  $name ($plat): $(recovery_human "$secs"), ${from:0:16} to ${to:0:16}"; fi
     done
   jq -r 'if .total > .shown then "  (\(.shown) of \(.total) shown, raise --limit to see more)" else empty end' <<<"$j"
@@ -195,6 +195,8 @@ outages_main() {
   [ "$limit" -le 10000 ] || die "--limit: 10000 at most"
   jf="$(journal_file)"; now="$(date +%s)"
   if [ -s "$jf" ]; then out="$(outages_from "$now" "$days" "$project" "$limit" < "$jf")"; else out="$(outages_from "$now" "$days" "$project" "$limit" < /dev/null)"; fi
+  # An open outage someone works on (deploys claim, lib/x-claim.sh) carries the claim.
+  if declare -F claim_annotate >/dev/null; then out="$(claim_annotate <<<"$out")"; fi
   if [ "$csv" = 1 ]; then outages_csv <<<"$out"
   elif [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else outages_print <<<"$out"; fi
 }
@@ -303,4 +305,47 @@ changed_filter() {
     | if $s == "age" then sort_by(.oldestPendingAt // 9999999999999)
       elif $s == "commits" then sort_by(-(.pendingCommits // 0))
       elif $s == "name" then sort_by(.name | ascii_downcase) else . end'
+}
+
+# journal_backup_main [--dir <folder>] [--keep 30]: `deploys journal backup` — a copy of the journal in a folder
+# (config/backups by default; folder 0700, file 0600), checked first like `journal verify`. A broken chain is backed up
+# all the same (it is evidence), with "-broken" in the name, said, and the exit is 1. Nothing is written when the journal
+# is the same as the newest copy; the oldest copies over --keep go.
+journal_backup_main() {
+  local dir="$CONFIG_DIR/backups" keep=30 jf v broken last f n
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --dir) [ -n "${2:-}" ] || die_usage "--dir takes a folder"; dir="$2"; shift ;;
+      --keep) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--keep takes a number, 1 or more" ;; esac; keep="$2"; shift ;;
+      *) die_usage "Usage: deploys journal backup [--dir <folder>] [--keep 30]" ;;
+    esac
+    shift
+  done
+  jf="$(journal_file)"
+  [ -s "$jf" ] || { echo "No journal yet: nothing to back up."; return 0; }
+  v="$(json=1 "$SELF" journal verify --json 2>/dev/null)" || true   # exit 1 when broken: the JSON says how
+  broken="$(jq -r '.broken | length' <<<"${v:-null}" 2>/dev/null)"; [ -n "$broken" ] || broken="?"
+  ( umask 077; mkdir -p "$dir" ) || die "Could not make $dir"
+  last="$(journal_backup_files "$dir" | head -n 1)"
+  if [ -n "$last" ] && cmp -s "$jf" "$dir/$last"; then echo "The journal is the same as $last: no new copy."
+  else
+    f="$(date '+%Y-%m-%d-%H%M%S')"; n=1
+    while [ -e "$dir/journal-$f-$(printf '%02d' "$n").jsonl" ] || [ -e "$dir/journal-$f-$(printf '%02d' "$n")-broken.jsonl" ]; do n=$((n + 1)); done
+    f="journal-$f-$(printf '%02d' "$n")$([ "$broken" = 0 ] || echo -broken).jsonl"
+    ( umask 077; cp "$jf" "$dir/$f.tmp" ) && chmod 600 "$dir/$f.tmp" 2>/dev/null && mv "$dir/$f.tmp" "$dir/$f" || { rm -f "$dir/$f.tmp"; die "Could not write $dir/$f"; }
+    echo "Backed up the journal ($(wc -l < "$jf" | tr -d ' ') lines) to $dir/$f"
+  fi
+  journal_backup_files "$dir" | tail -n +"$((keep + 1))" | while IFS= read -r f; do rm -f "$dir/$f"; echo "Removed the old copy $f"; done
+  if [ "$broken" != 0 ]; then
+    echo "Warning: the chain of the journal is broken at $broken place(s) (deploys journal verify): the copy says so in its name." >&2
+    return 1
+  fi
+}
+# journal_backup_files <dir>: the copies, newest first (the names sort by time).
+journal_backup_files() {
+  local f
+  for f in "$1"/journal-*.jsonl; do
+    [ -f "$f" ] || continue; f="${f##*/}"
+    if [[ "$f" =~ ^journal-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}-[0-9]{2,}(-broken)?\.jsonl$ ]]; then echo "$f"; fi
+  done | sort -r
 }

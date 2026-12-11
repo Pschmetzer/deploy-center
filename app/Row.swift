@@ -19,6 +19,9 @@ struct Row: View {
     var queueText: String? = nil
     /// "Why is this waiting?" (WaitReason), only for a row that waits.
     var waitWhy: String? = nil
+    /// The error of a failed deploy from an earlier run (the journal), when the row shows a failure
+    /// but this run has no message of its own (`Row.earlierError`).
+    var earlierError: String? = nil
     /// Hover on a waiting row: who pushed, when, how many files (loaded when asked).
     var loadHover: (() async -> [String])? = nil
     /// "Link repo …" on a project the platform has no Git source for.
@@ -186,6 +189,11 @@ struct Row: View {
             Text(Self.firstLine(Demo.scrub(m, items: [item]))).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 .help(Demo.scrub(m, items: [item]))
         default:
+            if let e = earlierError {
+                let shown = LogTools.maskSecrets(Demo.scrub(e, items: [item]))
+                Text(Self.firstLine(shown)).font(.caption).foregroundStyle(Color.dangerText).lineLimit(1)
+                    .help(L("From an earlier run:\n", "Aus einem früheren Lauf:\n") + shown)
+            }
             if !item.deployable {
                 HStack(spacing: 6) {
                     Text(L("Cannot be deployed here (no Git source to build from)", "Hier nicht deploybar (keine Git-Quelle zum Bauen)"))
@@ -201,6 +209,23 @@ struct Row: View {
                 }
             }
         }
+    }
+
+    /// The error to show under a row whose newest deploy failed before this run (after a restart,
+    /// or a failure the script or autoship journaled): the newest ended deploy of the project, when
+    /// it failed, has a message and is not older than the deploy the row knows. Nil while a deploy
+    /// of this run runs or has its own message.
+    static func earlierError(_ i: Item, _ last: JournalEntry?) -> String? {
+        guard i.state == .idle, keyFigure(i) == .failed, let e = last, e.result == "failed",
+              let d = e.detail?.trimmingCharacters(in: .whitespacesAndNewlines), !d.isEmpty else { return nil }
+        // A failure older than the deploy the platform reports is about another deploy.
+        if let at = i.lastAt, e.at < at.addingTimeInterval(-60) { return nil }
+        return d
+    }
+
+    /// `earlierError` from the journal as it is now.
+    static func earlierError(_ i: Item) -> String? {
+        earlierError(i, Journal.lastEndedNow()["\(i.platform.rawValue)/\(i.name)"])
     }
 
     static func firstLine(_ s: String) -> String {
@@ -303,6 +328,9 @@ struct Row: View {
         case .failed(let m): parts.append(L("failed: ", "fehlgeschlagen: ") + Demo.scrub(m, items: [item]))
         case .skipped: parts.append(L("skipped", "übersprungen"))
         case .idle: break
+        }
+        if item.state == .idle, let e = earlierError {
+            parts.append(L("earlier error: ", "früherer Fehler: ") + Self.firstLine(LogTools.maskSecrets(Demo.scrub(e, items: [item]))))
         }
         if let autofix { parts.append(AgentChips.text(autofix)) }
         if let allowedUntil { parts.append(AgentChips.allowedText(allowedUntil)) }
