@@ -378,10 +378,10 @@ expect "cost_day: a day that cannot be read writes nothing (missing, not \$0)" \
 op_out="$tmp/openprs"; mkdir -p "$op_out"
 expect "open_prs_of: counts, drafts, bots" \
   "$(gh() { echo '[{"draft":true,"user":{"type":"User"}},{"draft":false,"user":{"type":"Bot"}},{"draft":false,"user":{"type":"User"}}]'; }
-     open_prs_of acme/web "$op_out"; jq -c . "$op_out/$(cache_name acme/web).json")" \
+     open_prs_of acme/web "$op_out"; git_merge "$op_out" "$OPENS_JQ" | jq -c '{key: "acme/web", value: .["acme/web"]}')" \
   '{"key":"acme/web","value":{"all":3,"partial":false,"drafts":1,"bots":1}}'
 expect "open_prs_of: 100 or more is marked partial" \
-  "$(gh() { jq -nc '[range(100) | {draft:false, user:{type:"User"}}]'; }; open_prs_of acme/big "$op_out"; jq -c '.value | [.all, .partial]' "$op_out/$(cache_name acme/big).json")" '[100,true]'
+  "$(gh() { jq -nc '[range(100) | {draft:false, user:{type:"User"}}]'; }; open_prs_of acme/big "$op_out"; git_merge "$op_out" "$OPENS_JQ" | jq -c '.["acme/big"] | [.all, .partial]')" '[100,true]'
 expect "open_prs_of: gh failing records no count (not 0 open)" \
   "$(gh() { return 1; }; open_prs_of acme/none "$op_out"; cat "$op_out/$(cache_name acme/none).json" 2>/dev/null | jq -s 'length')" "0"
 expect "default_branch_of: GitHub's default branch" \
@@ -431,6 +431,39 @@ ar ai_row '../x' >/dev/null 2>&1; expect "ai_row: a bad name stops" "$?" "1"
 expect "ai_project: the row and the commit details" "$(ar ai_project web | jq -c '[.row.id,.d.args]')" '["p1","me/web abc main"]'
 expect "ai_project: not found" "$(ar ai_project nore 2>&1 >/dev/null | grep -c 'nore not found')" "1"
 expect "ai_project: no repo" "$(ar ai_project bare 2>&1 >/dev/null | grep -c 'bare has no known repo')" "1"
+
+# --- ck_osv, ck_gitleaks, ck_semgrep: what a checker's exit code and output become ---
+# The checkers are stand-ins that print CK_OUT and exit CK_RC, and record how they were called.
+mkdir -p "$tmp/ckbin" "$tmp/ckrepo"
+for b in osv-scanner gitleaks semgrep; do
+  printf '#!/bin/bash\necho "$(basename "$0") $*" >> "$CK_ARGS"\nprintf %%s "$CK_OUT"\nexit "${CK_RC:-0}"\n' > "$tmp/ckbin/$b"
+  chmod +x "$tmp/ckbin/$b"
+done
+export CK_ARGS="$tmp/ckbin/args"
+ckr() { ( export PATH="$tmp/ckbin:$PATH" CK_OUT="$1" CK_RC="$2"; shift 2; "$@" "$tmp/ckrepo" ) | jq -c "${CKQ:-.}"; }
+osv1='{"results":[{"source":{"path":"'"$tmp"'/ckrepo/package-lock.json"},"packages":[{"package":{"name":"left-pad","version":"1.0.0","ecosystem":"npm"},"vulnerabilities":[{"id":"GHSA-0000-0000-0000"}]}]}]}'
+expect "ck_osv: exit 1 with findings is found, the path relative" "$(CKQ='[.status,.count,.items[0].file,.items[0].ids[0]]' ckr "$osv1" 1 ck_osv)" '["found",1,"package-lock.json","GHSA-0000-0000-0000"]'
+expect "ck_osv: exit 0 and no results is clean" "$(CKQ='[.status,.count]' ckr '{"results":[]}' 0 ck_osv)" '["clean",0]'
+expect "ck_osv: another exit code is an error" "$(CKQ='[.status,.error]' ckr '' 127 ck_osv)" '["error","osv-scanner exited 127"]'
+expect "ck_osv: output that is not JSON is an error" "$(CKQ='[.status,.error]' ckr 'Scanning…' 0 ck_osv)" '["error","osv-scanner: unreadable output"]'
+gl='[{"RuleID":"generic-api-key","File":"a.env","StartLine":3,"Commit":"abcdef0123","Secret":"REDACTED"},{"RuleID":"generic-api-key","File":"a.env","StartLine":3,"Commit":"abcdef0123","Secret":"REDACTED"}]'
+: > "$CK_ARGS"
+expect "ck_gitleaks: exit 2 is found, the same finding once, no secret field" "$(CKQ='[.status,.count,.items[0]]' ckr "$gl" 2 ck_gitleaks)" '["found",1,{"rule":"generic-api-key","file":"a.env","line":3,"commit":"abcdef0"}]'
+expect "ck_gitleaks: asked to redact" "$(grep -c -- '--redact' "$CK_ARGS")" "1"
+expect "ck_gitleaks: exit 0 with no output is clean" "$(CKQ='[.status,.count]' ckr '' 0 ck_gitleaks)" '["clean",0]'
+expect "ck_gitleaks: exit 1 is an error" "$(CKQ='[.status,.error]' ckr '' 1 ck_gitleaks)" '["error","gitleaks exited 1"]'
+expect "ck_gitleaks: output that is not JSON is an error" "$(CKQ='.error' ckr 'oops' 2 ck_gitleaks)" '"gitleaks: unreadable output"'
+sg='{"results":[{"check_id":"js.lang.eval","path":"app.js","start":{"line":9},"extra":{"severity":"ERROR","message":"eval"}},{"check_id":"generic.secrets.api-key","path":"cfg.js","start":{"line":2},"extra":{"severity":"WARNING","message":"key"}}]}'
+expect "ck_semgrep: code findings counted, secret rules apart" "$(CKQ='[.status,.count,.items[0].rule,.secrets]' ckr "$sg" 0 ck_semgrep)" '["found",1,"js.lang.eval",[{"rule":"generic.secrets.api-key","file":"cfg.js","line":2}]]'
+expect "ck_semgrep: no results is clean" "$(CKQ='[.status,.count,.secrets]' ckr '{"results":[]}' 0 ck_semgrep)" '["clean",0,[]]'
+expect "ck_semgrep: no JSON is an error with the exit code" "$(CKQ='[.status,.error]' ckr '' 2 ck_semgrep)" '["error","semgrep exited 2"]'
+# Not installed: "missing", and ck_tools says which are there.
+expect "ck_*: a checker that is not installed is missing" "$( (ck_has() { return 1; }; ck_osv x; ck_gitleaks x; ck_semgrep x) | jq -r .status | sort -u)" "missing"
+expect "ck_tools: which checkers are there" "$( (ck_has() { [ "$1" != gitleaks ]; }; ck_tools) )" '{"osv":true,"gitleaks":false,"semgrep":true}'
+
+# --- platform_of: only the provider, lookup's message when none has the name ---
+expect "platform_of: the provider of a name" "$( (lookup() { printf 'render\tsrv-1\n'; }; platform_of api) )" "render"
+expect "platform_of: an unknown name stops with lookup's code" "$( (lookup() { echo 'No project named "x"' >&2; return 1; }; platform_of x; echo "went on") 2>/dev/null; echo "rc=$?")" "rc=1"
 
 # --- guard: the notification and the record say why ---
 ad_platforms() { printf 'vercel\nrender\n'; }

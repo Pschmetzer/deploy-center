@@ -780,7 +780,7 @@ const tools = [
     name: "deploys_control_list",
     description:
       "The Claude Code sessions on this Mac as they report themselves through the deploy-center plugin (option session_control; deploys control list --json): " +
-      "per session id, folder (cwd), state (working, waiting = turn ended, ended, gone = process gone), lastAt, the Bash call that runs (bash.command, bashS seconds), " +
+      "per session id, folder (the last part of cwd), cwd, state (working, waiting = turn ended, ended, gone = process gone), lastAt, the Bash call that runs (bash.command, bashS seconds), " +
       "`calls` (its running Bash shells: pid, ageS, procs, command), `pending` (a message waits), `waitingS` (how long a session that ended its turn has waited for the human), `cpu` and `mb` (its processes), " +
       "and `stuck` with a `reason` (a Bash call over its `stuckAfterMin`, a per-command limit from deploys control limit, or no step for over stuckMin minutes, default 20). " +
       "A Bash call that runs long can also be an approval nobody gave: say so instead of guessing. Read-only. Empty when the option is off.",
@@ -789,6 +789,7 @@ const tools = [
       properties: {
         stuckMin: { type: "integer", minimum: 0, maximum: 1440, description: "Minutes after which a session counts as stuck (default 20)." },
         stuckOnly: { type: "boolean", description: "Only the sessions that are stuck now (a working session with stuck: true)." },
+        waitingOnly: { type: "boolean", description: "Only the sessions that wait for the human: their turn ended (waitingS) or a permission question is open (asking.kind permission). Never answer that question for them." },
       },
       additionalProperties: false,
     },
@@ -800,8 +801,10 @@ const tools = [
       // that other sessions wrote: masked and without control characters, like every JSON answer from outside.
       const rows = scrub(JSON.parse(out));
       // filtered here, not with --stuck: that exits 1 while a session hangs, which is no error for this tool
-      if (a?.stuckOnly !== true) return JSON.stringify(rows);
-      return JSON.stringify(Array.isArray(rows) ? rows.filter((s) => s && s.stuck === true && s.state === "working") : rows);
+      if (!Array.isArray(rows) || (a?.stuckOnly !== true && a?.waitingOnly !== true)) return JSON.stringify(rows);
+      const live = (s) => s && s.state !== "ended" && s.state !== "gone";
+      const waits = (s) => live(s) && (s.waitingS != null || (s.askingS != null && s.asking?.kind === "permission"));
+      return JSON.stringify(rows.filter((s) => (a.stuckOnly !== true || (s && s.stuck === true && s.state === "working")) && (a.waitingOnly !== true || waits(s))));
     },
   },
   {

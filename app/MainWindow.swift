@@ -1551,6 +1551,15 @@ struct ContentView: View {
                 Button(L("Copy the live commit of the highlighted row", "Live-Commit der hervorgehobenen Zeile kopieren")) { keySha() }
                     .keyboardShortcut("i", modifiers: [.command, .option])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Copy the repo address of the highlighted row", "Repo-Adresse der hervorgehobenen Zeile kopieren")) { keyRepoAddress() }
+                    .keyboardShortcut("a", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Pages to check after deploy for the highlighted row", "Seiten für die Prüfung nach dem Deploy der hervorgehobenen Zeile")) { keyPages() }
+                    .keyboardShortcut("t", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Monthly budget of the highlighted row", "Monatsbudget der hervorgehobenen Zeile")) { keyBudget() }
+                    .keyboardShortcut("b", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             }
             }
             }
@@ -1626,6 +1635,20 @@ struct ContentView: View {
         guard let sha = ListKeys.liveSha(i, demo: Demo.on) else { NSSound.beep(); return }
         Pasteboard.copy(sha)
         store.show(Store.Toast(text: ListKeys.shaToast(name: i.name, sha: sha), ok: true))
+    }
+    private func keyRepoAddress() {
+        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        guard let a = ListKeys.repoAddress(i, demo: Demo.on) else { NSSound.beep(); return }
+        Pasteboard.copy(a)
+        store.show(Store.Toast(text: ListKeys.addressToast(name: i.name), ok: true))
+    }
+    private func keyPages() {
+        guard let i = ListKeys.item(cursor, in: visible) else { NSSound.beep(); return }
+        pathText = store.healthPath(i); siteText = store.siteText(i); pathItem = i
+    }
+    private func keyBudget() {
+        guard let i = ListKeys.item(cursor, in: visible), ListKeys.canEditBudget(i) else { NSSound.beep(); return }
+        budgetText = ListKeys.budgetDraft(store.projectBudget(i)); budgetItem = i
     }
     private func keyOpen() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }
@@ -1862,7 +1885,7 @@ struct ContentView: View {
             }
             if item.platform == .vercel {
                 Button(L("Monthly budget …", "Monatsbudget …")) {
-                    budgetText = store.projectBudget(item).map { $0 == $0.rounded() ? String(format: "%.0f", $0) : String(format: "%.2f", $0) } ?? ""; budgetItem = item
+                    budgetText = ListKeys.budgetDraft(store.projectBudget(item)); budgetItem = item
                 }
             }
             Toggle(L("Critical: type the name to go live", "Kritisch: zum Live-Schalten Namen tippen"),
