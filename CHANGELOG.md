@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Status page (`integrations/statuspage`): each project shows its last 30 days as a bar, one block per day (green: a deploy went live, red: one failed, grey: none), with "2 of 30 days with a failed deploy" under it. `historyDays` sets the length (0 to 90, 0 leaves it out); `status.json` has it as `projects[].history`
+
 - `deploys timeline --cost` puts an estimated cost next to each deploy: a build whose length the journal has costs its minutes at your price (`deploys price`), else a Vercel deploy of this month gets this month's Vercel spend shared by its deploys, as `forecast` shares it. A sum ends the list; `--json` has `costUsd` per entry
 
 - `deploys owners set <project> <owner>` records who looks after a project (by name, `platform:name` or a prefix like `shop-*`, in `owners.json`); `deploys owners` lists every project with its owner, and `deploys digest --by-owner` gives each owner their own deploys and failures. The owners travel with `deploys settings export`
