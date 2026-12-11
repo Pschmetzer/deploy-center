@@ -1365,7 +1365,7 @@ struct SessionControlView: View {
         .sheet(item: $composing) { s in
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("Message to \(Demo.mask(s.folder))", "Nachricht an \(Demo.mask(s.folder))")).font(.headline)
-                if let c = SessionControlText.sheetContext(store.live.first { $0.session == s.session } ?? s) {
+                if let c = SessionControlText.sheetContext(store.live.first(where: { $0.session == s.session }) ?? s) {
                     Text(c).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
                 TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
