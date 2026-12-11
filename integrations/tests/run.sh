@@ -228,6 +228,7 @@ cat > "$tmp/bin/curl" <<SH
 # Records the config from stdin (the URL) and the body file, like curl -K - --data-binary @f.
 cat > "$tmp/curl.stdin"; printf '%s\n' "\$@" > "$tmp/curl.args"
 prev=""; for a in "\$@"; do case "\$a" in @*) cp "\${a#@}" "$tmp/curl.body" ;; esac; [ "\$prev" != -T ] || cp "\$a" "$tmp/curl.body"; prev="\$a"; done
+[ -z "\${FAKE_CURL_ERR:-}" ] || { echo "\$FAKE_CURL_ERR" >&2; exit 3; }
 SH
 chmod +x "$tmp/bin/deploys" "$tmp/bin/curl" "$tmp/bin/gh" "$tmp/bin/glab"
 export PATH="$tmp/bin:$PATH" DEPLOYS="$tmp/bin/deploys" DEPLOYS_CONFIG="$tmp/config"
@@ -347,7 +348,10 @@ echo '{"project":"app-web","status":"live","by":"<!channel>"}' > "$tmp/event-bad
 contains "notify event: a by that is no name is refused" "$(notify/notify.sh --dry-run --event "$tmp/event-bad.json" 2>&1)" 'event.by must be a name'
 mail() { DEPLOYS_NOTIFY_URL='smtps://u:pw-secret@smtp.example.test:465' DEPLOYS_NOTIFY_MAIL_FROM=deploys@example.test DEPLOYS_NOTIFY_MAIL_TO='one@example.test, two@example.test' "$@"; }
 expect "notify mail: smtps:// is e-mail" "$(mail notify/notify.sh --dry-run --event "$tmp/event-by.json" | head -1)" "format: email"
-contains "notify mail: the subject is the title, encoded" "$(mail notify/notify.sh --dry-run --event "$tmp/event-by.json" | tr -d '\r')" "Subject: =?UTF-8?B?$(printf 'app-web is Live' | base64)?="
+contains "notify mail: an ASCII subject is plain" "$(mail notify/notify.sh --dry-run --event "$tmp/event-by.json" | tr -d '\r')" "Subject: app-web is Live"
+echo '{"project":"app-web","status":"rolledback"}' > "$tmp/event-rb.json"
+expect "notify mail: an umlaut subject is encoded, each word under 75 characters" "$(mail env DEPLOYS_LANG=de notify/notify.sh --dry-run --event "$tmp/event-rb.json" | tr -d '\r' | sed -n '/^Subject:/,/^Date:/p' | sed '$d' | awk '{ if (length($NF) > 75) bad = 1 } END { print (bad ? "long" : "ok") ", " NR " lines" }')" "ok, 3 lines"
+contains "notify mail: the encoded words read back as the title" "$(mail env DEPLOYS_LANG=de notify/notify.sh --dry-run --event "$tmp/event-rb.json" | tr -d '\r' | sed -n '/^Subject:/,/^Date:/p' | sed '$d' | grep -o '?B?[^?]*' | cut -c4- | while read -r b; do printf '%s' "$b" | base64 -d; done)" "app-web ist Zurückgerollt"
 contains "notify mail: both recipients in To" "$(mail notify/notify.sh --dry-run --event "$tmp/event-by.json" | tr -d '\r')" 'To: one@example.test, two@example.test'
 contains "notify mail: the facts in the text" "$(mail notify/notify.sh --dry-run --event "$tmp/event-by.json" | tr -d '\r')" 'Started by: dev-one'
 expect "notify mail: CRLF line ends" "$(mail notify/notify.sh --dry-run --event "$tmp/event-by.json" | sed -n 2p | od -c | grep -c '\\r')" 1
@@ -360,6 +364,9 @@ mail notify/notify.sh --event "$tmp/event-by.json" >/dev/null
 contains "notify mail: URL, sender and recipients go to curl on stdin" "$(cat "$tmp/curl.stdin")" $'url = "smtps://u:pw-secret@smtp.example.test:465"\nmail-from = "deploys@example.test"\nmail-rcpt = "one@example.test"\nmail-rcpt = "two@example.test"'
 case "$(cat "$tmp/curl.args")" in *pw-secret*|*example.test*) fail "notify mail: nothing secret in curl's arguments" "found" ;; *) ok "notify mail: nothing secret in curl's arguments" ;; esac
 contains "notify mail: the message is uploaded" "$(tr -d '\r' < "$tmp/curl.body")" 'app-web is Live'
+out="$(mail env FAKE_CURL_ERR='curl: (3) URL rejected: Bad hostname smtps://u:pw-secret@[::1' notify/notify.sh --event "$tmp/event-by.json" 2>&1)"
+case "$out" in *pw-secret*) fail "notify mail: a curl error does not show the login" "$out" ;; *"[login hidden]@"*) ok "notify mail: a curl error does not show the login" ;; *) fail "notify mail: a curl error does not show the login" "$out" ;; esac
+contains "notify mail: curl is told not to glob the URL" "$(cat "$tmp/curl.args")" $'-g'
 mail env DEPLOYS_NOTIFY_URL='smtp://u:p@smtp.example.test:587' notify/notify.sh --event "$tmp/event-by.json" >/dev/null
 contains "notify mail: smtp:// must use STARTTLS" "$(cat "$tmp/curl.stdin")" 'ssl-reqd'
 mail env DEPLOYS_NOTIFY_URL='smtp://localhost:25' notify/notify.sh --event "$tmp/event-by.json" >/dev/null

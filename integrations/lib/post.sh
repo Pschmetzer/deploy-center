@@ -152,13 +152,16 @@ EOT
 }
 
 # The whole message (headers and text, CRLF line ends) in $WEBHOOK_BODY. The subject is the first line of the
-# text, encoded (RFC 2047) so an umlaut or a project name cannot break the header.
+# text (120 characters at most): plain when it is printable ASCII, else encoded (RFC 2047) in words of 11 characters,
+# each under the 75 an encoded word may have, so an umlaut cannot break the header.
 mail_message() {
   local text="$1" link="${2:-}" label="${3:-Open}" from to subj dom mid
   from="$(mail_addresses DEPLOYS_NOTIFY_MAIL_FROM "${DEPLOYS_NOTIFY_MAIL_FROM:-}" one)" || return 1
   to="$(mail_addresses DEPLOYS_NOTIFY_MAIL_TO "${DEPLOYS_NOTIFY_MAIL_TO:-}")" || return 1
   from="$(printf '%s' "$from" | head -n 1)"; dom="${from#*@}"
-  subj="$(printf '%s\n' "$text" | head -n 1 | cut -c1-120)"; [ -n "$subj" ] || subj="Deploy Center"
+  subj="$(jq -rn --arg t "$text" '($t | split("\n")[0] | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:120]) as $s
+    | (if $s == "" then "Deploy Center" else $s end)
+    | if test("^[\\x20-\\x7e]*$") then . else [range(0; length; 11) as $i | .[$i:$i + 11] | "=?UTF-8?B?\(@base64)?="] | join("\n ") end')"
   mid="$(date -u +%Y%m%d%H%M%S).$$.${RANDOM}@$dom"
   [ -z "$link" ] || text="$text
 
@@ -166,7 +169,7 @@ $label: $link"
   WEBHOOK_BODY="$(
     printf 'From: Deploy Center <%s>\n' "$from"
     printf 'To: %s\n' "$(printf '%s' "$to" | paste -sd, - | sed 's/,/, /g')"
-    printf 'Subject: =?UTF-8?B?%s?=\n' "$(printf '%s' "$subj" | base64 | tr -d '\n')"
+    printf 'Subject: %s\n' "$subj"
     printf 'Date: %s\n' "$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')"
     printf 'Message-ID: <%s>\n' "$mid"
     printf 'MIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nAuto-Submitted: auto-generated\n\n'
@@ -191,12 +194,20 @@ mail_send() {
   from="$(mail_addresses DEPLOYS_NOTIFY_MAIL_FROM "${DEPLOYS_NOTIFY_MAIL_FROM:-}" one)" || return 1
   to="$(mail_addresses DEPLOYS_NOTIFY_MAIL_TO "${DEPLOYS_NOTIFY_MAIL_TO:-}")" || return 1
   f="$(umask 077; mktemp)" || return 1
+  # Ctrl-C or a timeout kill must not leave the message in $TMPDIR (as in webhook_send); the caller's traps come back after.
+  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
+  WEBHOOK_TMP="$f"
+  trap 'rm -f "$WEBHOOK_TMP" "$WEBHOOK_TMP.err"; exit 130' INT
+  trap 'rm -f "$WEBHOOK_TMP" "$WEBHOOK_TMP.err"; exit 143' TERM
   printf '%s' "$WEBHOOK_BODY" > "$f"
   { printf 'url = "%s"\n' "$url"; [ -z "$tls" ] || printf '%s\n' "$tls"
     printf 'mail-from = "%s"\n' "$from"
     while IFS= read -r a; do [ -z "$a" ] || printf 'mail-rcpt = "%s"\n' "$a"; done <<<"$to"; } \
-    | curl -sS -K - --connect-timeout 10 --max-time 30 -T "$f" || rc=$?
-  rm -f "$f"
+    | curl -g -sS -K - --connect-timeout 10 --max-time 30 -T "$f" 2>"$f.err" || rc=$?
+  # -g: a [ or { in the URL is no curl range. And curl may name the URL in an error: what it says is shown without a login (user:password@) in it.
+  if [ -s "$f.err" ]; then sed -E 's#(smtps?://)[^@/[:space:]]*@#\1[login hidden]@#g' "$f.err" | head -n 3 >&2; fi
+  rm -f "$f" "$f.err"
+  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
   [ "$rc" = 0 ] || echo "E-mail not sent (curl exit $rc): check the SMTP URL, the login and the addresses" >&2
   return "$rc"
 }
@@ -361,7 +372,7 @@ $(printf 'header = "X-Deploy-Center-Key-Id: %s"' "$DEPLOYS_NOTIFY_KEY_ID")"
   # --fail-with-body (curl 7.76, macOS ships 8.x) keeps the answer text of an error; older curl only fails.
   if curl --help all 2>/dev/null </dev/null | grep -q -- '--fail-with-body'; then fail_opt=(--fail-with-body); fi
   { printf 'url = "%s"\n' "$url"; [ -z "$secret_header" ] || printf '%s\n' "$secret_header"; [ -z "$sig_headers" ] || printf '%s\n' "$sig_headers"; } \
-    | curl "${fail_opt[@]}" -sS -K - --connect-timeout 5 --max-time 20 --retry 3 \
+    | curl "${fail_opt[@]}" -g -sS -K - --connect-timeout 5 --max-time 20 --retry 3 \
         -X POST -H "Content-Type: $WEBHOOK_TYPE" ${extra[@]+"${extra[@]}"} --data-binary "@$f" -o "$f.resp" || rc=$?
   # Slack ("invalid_blocks"), Discord and Teams say what is wrong in the body: the first line, short, without anything that looks like a token.
   if [ "$rc" != 0 ] && [ -s "$f.resp" ]; then
