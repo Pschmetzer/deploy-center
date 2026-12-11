@@ -1497,6 +1497,7 @@ struct ContentView: View {
             let complete = store.costs?.buildsComplete == true
             // One timer for the whole list: "3 minutes ago" in every row moves on once a minute.
             TimelineView(.everyMinute) { _ in
+            ScrollViewReader { proxy in
             // The list's selection is a keyboard highlight (↑/↓), not the ticks: space ticks, return opens.
             List(selection: $cursor) {
                 ForEach(RepoGroup.groups(visible)) { g in
@@ -1516,6 +1517,11 @@ struct ContentView: View {
             .listStyle(.inset)
             .onKeyPress(.space) { keyTick() }
             .onKeyPress(.return) { keyOpen() }
+            .onKeyPress(keys: [.downArrow, .upArrow]) { press in
+                guard press.modifiers.contains(.option), press.modifiers.isDisjoint(with: [.command, .shift, .control]) else { return .ignored }
+                return keyJumpFailed(forward: press.key == .downArrow, proxy)
+            }
+            }
             }
         }
     }
@@ -1525,6 +1531,17 @@ struct ContentView: View {
     private func keyTick() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canTick(i) else { return .ignored }
         tick(i); return .handled
+    }
+    /// ⌥↓ / ⌥↑: the highlight jumps to the next / previous failed row shown (collapsed groups skipped).
+    private func keyJumpFailed(forward: Bool, _ proxy: ScrollViewProxy) -> KeyPress.Result {
+        let shown = RepoGroup.groups(visible).flatMap { g in
+            g.showsHeader && g.repo.map { collapsedRepos.contains($0) } == true ? [] : g.items
+        }
+        guard let key = FailedJump.target(from: cursor, in: shown, forward: forward),
+              let i = shown.first(where: { Store.key($0) == key }) else { return .ignored }
+        cursor = key
+        proxy.scrollTo(i.id)
+        return .handled
     }
     private func keyOpen() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }
