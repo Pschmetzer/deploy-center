@@ -295,6 +295,44 @@ expect "rules overrides: a wrong shape is ignored" "$(chk)" '"vercel/web:true,ve
 rm -f "$RULES"; unset -f rules_facts
 . ./lib/rules.sh
 
+# --- allow_covers, ad_lock, and the real ad_list_* (the guard tests below replace them) ---
+rm -f "$ALLOW_FILE"
+expect "allow: no file covers nothing" "$(allow_covers vercel web 1000 && echo yes || echo no)" "no"
+echo '{"vercel:web":2000,"render:*":1500,"vercel:old":900}' > "$ALLOW_FILE"
+expect "allow: the project's own allowance, still running" "$(allow_covers vercel web 1000 && echo yes || echo no)" "yes"
+expect "allow: a running allowance ends at its time" "$(allow_covers vercel web 2000 && echo yes || echo no)" "no"
+expect "allow: the platform wildcard covers every project of it" "$(allow_covers render api 1000 && echo yes || echo no)" "yes"
+expect "allow: one platform's wildcard is not another's" "$(allow_covers vercel api 1000 && echo yes || echo no)" "no"
+expect "allow: an expired allowance covers nothing" "$(allow_covers vercel old 1000 && echo yes || echo no)" "no"
+echo '{"*":1500}' > "$ALLOW_FILE"
+expect "allow: * covers everything" "$(allow_covers netlify site 1000 && echo yes || echo no)" "yes"
+echo '["vercel:web"]' > "$ALLOW_FILE"
+expect "allow: a file of the wrong shape covers nothing" "$(allow_covers vercel web 1000 && echo yes || echo no)" "no"
+echo 'not json' > "$ALLOW_FILE"
+expect "allow: a broken file covers nothing" "$(allow_covers vercel web 1000 && echo yes || echo no)" "no"
+expect "allow: a broken file lists nothing" "$(allow_list | jq -c .)" "[]"
+rm -f "$ALLOW_FILE"
+adl="$CONFIG_DIR/locks/autodeploy"; rm -rf "$adl"
+expect "ad_lock: taken" "$(ad_lock && [ -d "$adl" ] && echo held)" "held"
+expect "ad_lock: a fresh lock is waited for, never stolen (sleep is a stand-in)" \
+  "$(sleep() { :; }; ad_lock 2>&1; echo "rc=$?")" "$(printf 'Another auto-deploy change is running (lock %s)\nrc=1' "$adl")"
+touch -t 202001010000 "$adl"
+expect "ad_lock: a holder that died long ago is taken over" "$(ad_lock && [ -d "$adl" ] && echo held)" "held"
+ad_unlock
+expect "ad_unlock: gone" "$([ -e "$adl" ] && echo left || echo gone)" "gone"
+expect "ad_unlock: twice is no error" "$(ad_unlock; echo "rc=$?")" "rc=0"
+expect "ad_list_vercel: auto is on where a git link is" \
+  "$(vercel_projects() { echo '[{"name":"web","link":{"type":"github"}},{"name":"docs","link":null}]'; }; ad_list_vercel | jq -c '[.[] | [.name, .id, .auto]]')" \
+  '[["web","web",true],["docs","docs",false]]'
+expect "ad_list_render: auto is on unless the trigger is off" \
+  "$(render_services() { echo '[{"name":"api","id":"srv-1","autoDeployTrigger":"commit"},{"name":"jobs","id":"srv-2","autoDeployTrigger":"off"},{"name":"old","id":"srv-3","autoDeploy":"yes"}]'; }; ad_list_render | jq -c '[.[] | [.name, .id, .auto]]')" \
+  '[["api","srv-1",true],["jobs","srv-2",false],["old","srv-3",true]]'
+expect "ad_list_any: the contract list, id falls back to the name, auto only when true" \
+  "$(extra_json() { echo '[{"name":"a","id":"x-1","auto":true},{"name":"b","auto":"yes"}]'; }; ad_list_any extra | jq -c '[.[] | [.name, .id, .auto]]')" \
+  '[["a","x-1",true],["b","b",false]]'
+expect "ad_list: a provider without its own lister uses the contract list" \
+  "$(extra_json() { echo '[{"name":"a","auto":true}]'; }; ad_list extra | jq -c '[.[].auto]')" "[true]"
+
 # --- guard: the notification and the record say why ---
 ad_platforms() { printf 'vercel\nrender\n'; }
 ad_list_vercel() { echo "$VLIST"; }
