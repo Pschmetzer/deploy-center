@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: "Handed over" shows what Deploy Center handed a session (the last 20, newest first, masked); read only
+
 - Claude Code sessions window: "message waiting" says for how long, and "Withdraw …" takes back messages the session has not read yet (asks first; `deploys control unsend`)
 
 - Claude Code sessions window: a session with an open permission question says so ("Waits 3 min for your answer in its terminal"). Only shown: it is answered in the session's terminal, never by Deploy Center
