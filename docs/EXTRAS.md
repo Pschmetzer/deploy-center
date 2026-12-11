@@ -29,6 +29,17 @@ deploys trend web --days 14 --json
 ```
 
 Counted as [`deploys digest`](CLI.md) counts, in UTC. Only the journal is read; at most 20 projects, the busiest first.
+## handover: for the next person on duty
+
+```bash
+deploys handover                     # failing now, notes, counts, the deploy window and its next change
+deploys handover --hours 48 --json
+```
+
+`handover` asks no platform and no GitHub: it reads the journal and `window.json`. "Failing now" means the project's newest
+start or failure is a failure. Write a note with `deploys note <project> "text"` and it shows up in the handover. The next
+change of the window is looked for in the next 8 days, in the window's own clock (a change of summer time is not counted);
+the shared window of `deploy-center.json` and `deploys lock` are not part of it.
 
 ## Adding one
 
