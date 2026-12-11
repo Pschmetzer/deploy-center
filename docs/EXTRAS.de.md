@@ -50,6 +50,16 @@ deploys flaky --within 2h --min 1 --json
 Ein Fehlschlag, auf den binnen `--within` ein Start desselben Projekts folgt, zählt als schnelle Wiederholung. Nennen beide
 Journal-Zeilen ihren Commit und sind die Commits verschieden, ging eine Korrektur raus, und das ist keine Wiederholung; eine
 Wiederholung am selben Commit wird eigens gezählt. Ein Hinweis, dass Wiederholen half, kein Urteil.
+## besttime: wann Deploys am besten liefen
+
+```bash
+deploys besttime                     # die Zeitfenster (Wochentag und Stunde, UTC), die am besten liefen, die am häufigsten scheiterten, das nächste gute
+deploys besttime --next              # nur das: "Wed 11:00 (2026-12-16T11:00:00Z)"
+```
+
+Ein Zeitfenster braucht `--min` (5) Starts und Fehlschläge, um zu zählen. Das nächste gute Fenster wird in den nächsten 15 Tagen
+gesucht und überspringt die, die das Deploy-Fenster (`window.json`, in seiner eigenen Uhr gelesen) schließt; `deploys lock` und
+das gemeinsame Fenster aus `deploy-center.json` werden nicht gelesen. Ein Hinweis aus der eigenen Geschichte, keine Regel.
 
 ## Einen neuen hinzufügen
 
