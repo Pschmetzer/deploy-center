@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: a session with an open permission question says so ("Waits 3 min for your answer in its terminal"). Only shown: it is answered in the session's terminal, never by Deploy Center
+
 - Claude Code sessions window: a button copies all sessions as a short Markdown list (folder, state, what runs with secrets masked, the reason of stuck ones; no session IDs or paths)
 
 - `deploys disk`: the worktree and git-history checks moved from lib/disk.sh to lib/diskworktrees.sh, so lib/disk.sh is under its 800-line ceiling again (check-size failed after the old-worktrees change).

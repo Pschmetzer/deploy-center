@@ -31,6 +31,16 @@ struct ControlSession: Decodable, Equatable, Identifiable {
     let pending: Bool
     let reason: String?
     let stuck: Bool
+    /// What the session waits for, from its Notification hook: `permission` (a question in its terminal) or input.
+    /// Only shown; nothing here answers it (IDEEN-20).
+    struct Asking: Decodable, Equatable { let kind: String?; let since: Double? }
+    let asking: Asking?
+    let askingS: Double?
+    /// How long the oldest unread message waits; the Bash limit in minutes; CPU % and MB of the session and what runs under it.
+    let pendingS: Double?
+    let stuckAfterMin: Double?
+    let cpu: Double?
+    let mb: Double?
     var id: String { session }
     var folder: String { URL(fileURLWithPath: cwd).lastPathComponent.isEmpty ? cwd : URL(fileURLWithPath: cwd).lastPathComponent }
     var live: Bool { state != "ended" && state != "gone" }
@@ -131,6 +141,14 @@ enum SessionControlText {
     static var secretWarning: String {
         L("This looks like a key or password. Messages are stored as plain text and land in the session's transcript.",
           "Das sieht nach einem Schlüssel oder Passwort aus. Nachrichten werden als Text gespeichert und landen im Verlauf der Sitzung.")
+    }
+
+    /// "Waits 3 min for your answer in its terminal" (IDEEN-20 1): a permission question is open. Only shown;
+    /// the answer is given in the session's own terminal, never here.
+    static func askingHint(_ s: ControlSession) -> String? {
+        guard s.live, s.asking?.kind == "permission" else { return nil }
+        let t = span(max(0, Int(s.askingS ?? 0)))
+        return L("Waits \(t) for your answer in its terminal", "Wartet seit \(t) auf deine Antwort im Terminal")
     }
 
     /// "Waiting for you for 12 min" (IDEEN-19 4): a waiting session idle for 10 minutes or more. Only a hint;
@@ -470,7 +488,11 @@ struct SessionControlView: View {
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
-            if let w = SessionControlText.waitingHint(s) {
+            if let a = SessionControlText.askingHint(s) {
+                Label(a, systemImage: "questionmark.bubble").font(.caption).foregroundStyle(.purple)
+                    .help(L("A permission question is open. Answer it in the session's terminal; Deploy Center never answers it.",
+                            "Eine Berechtigungsfrage ist offen. Beantworte sie im Terminal der Sitzung; Deploy Center beantwortet sie nie."))
+            } else if let w = SessionControlText.waitingHint(s) {
                 Label(w, systemImage: "hourglass").font(.caption).foregroundStyle(.blue)
                     .help(L("The session finished its step and waits for a message from you", "Die Sitzung hat ihren Schritt beendet und wartet auf eine Nachricht von dir"))
             }
