@@ -176,7 +176,13 @@ j="$(DEPLOYS_NO_GITHUB=1 hook_json | jq -c '.[0]')"
 expect "json after a failure: failed, last good sha kept" "$(echo "$j" | jq -r '"\(.phase)|\(.lastState)|\(.lastSha)|\(.triggeredSha)"')" "failed|trigger failed (HTTP 500)|aaaa|aaaa"
 unlock; out="$(HOOKSTUB=down hook_deploy_json site 2>&1)"
 expect "no answer is a failed trigger" "$?:$(grep -c 'no answer' <<< "$out")" "1:1"
+expect "no answer: curl's own error is shown" "$(grep -c 'Could not resolve host' <<< "$out")" "1"
 expect "curl was asked once per trigger (never retried)" "$(grep -c '^curl' "$CALLS")" "3"
+# curl's errors go to a temp file of its own (mktemp), not to a name next to the output file that a
+# link planted in a shared /tmp could catch; and nothing is left behind.
+mkdir -p "$tmp/td"; unlock; ( export TMPDIR="$tmp/td"; HOOKSTUB=down hook_deploy_json site >/dev/null 2>&1 )
+expect "temp files: none left in TMPDIR after a failed trigger" "$(find "$tmp/td" -type f | wc -l | tr -d ' ')" "0"
+expect "temp files: no <name>.err next to the output file" "$(grep -c '"\$out.err"' providers/hook.sh)" "0"
 
 # --- headers from the environment ---
 hook_cli add ci "https://api.github.com/repos/me/app/actions/workflows/deploy.yml/dispatches" \

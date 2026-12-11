@@ -16,7 +16,7 @@
 # keeps the file it replaces as <name>.bak. Nothing is deployed. Sourced by deploys; uses CONFIG_DIR, af_mask, atomic_write, die.
 # x-command: settings | export, import and back up this Mac's settings (rules, window, budget, groups ...) without keys | deploys settings export [--out <file>] | import <file> [--yes] | list | backup [--keep 14] | backups | diff <file>
 
-SETTINGS_FILES="providers.json rules.json window.json budget.json prices.json groups.json ignored.json autoship.json overrides.json names.json tasks.json prepare.json guard.json nightly.json autofix-limits.json schedule.json project-locks.json team-budgets.json owners.json limits.json"
+SETTINGS_FILES="providers.json rules.json window.json budget.json prices.json groups.json ignored.json autoship.json overrides.json names.json tasks.json prepare.json guard.json nightly.json autofix-limits.json schedule.json project-locks.json team-budgets.json owners.json limits.json checklists.json"
 
 # 0 when nothing in the pretty-printed JSON on stdin would be masked. af_mask cuts a line over 4000 characters, which is
 # no secret: a long line is checked in overlapping windows (a key is far shorter than the 1000 characters they overlap).
@@ -80,9 +80,15 @@ settings_backup() {
   if [ -n "$last" ] && [ "$(jq -S .files "$dir/$last" 2>/dev/null)" = "$(jq -S .files "$new")" ]; then
     rm -f "$new"; echo "Nothing changed since $last: no new backup."
   else
-    # A number after the time keeps two backups of one second apart, and the names in the order they were made.
-    f="$(date '+%Y-%m-%d-%H%M%S')"; n=1
-    while [ -e "$dir/settings-$f-$(printf '%02d' "$n").json" ]; do n=$((n + 1)); done
+    # A number after the time keeps two backups of one second apart, and the names in the order they were made:
+    # one past the highest of that second, never a gap left by a backup already removed (it would sort as older).
+    f="$(date '+%Y-%m-%d-%H%M%S')"; n=0
+    for last in "$dir/settings-$f-"*.json; do
+      [ -f "$last" ] || continue; last="${last##*-}"; last="${last%.json}"
+      case "$last" in ''|*[!0-9]*) continue ;; esac
+      [ "$((10#$last))" -gt "$n" ] && n="$((10#$last))"
+    done
+    n=$((n + 1))
     f="settings-$f-$(printf '%02d' "$n").json"
     chmod 600 "$new" 2>/dev/null || true; mv "$new" "$dir/$f" || die "Could not write $dir/$f"
     echo "Backed up $(jq '.files | length' "$dir/$f") file(s) to $dir/$f"

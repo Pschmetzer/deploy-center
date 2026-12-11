@@ -34,3 +34,11 @@
 "Lists the idle apps, dev servers and Docker stacks that would free the Mac now, and quits or pauses them after you confirm. Paused processes resume by themselves." = "Zeigt die untätigen Apps, Dev-Server und Docker-Stacks, die den Mac jetzt entlasten würden, und beendet oder pausiert sie nach deiner Bestätigung. Pausierte Prozesse laufen von selbst weiter.";
 "Pause load brake" = "Lastbremse anhalten";
 "Load brake on" = "Lastbremse an";
+"Deploy Center notifications" = "Mitteilungen von Deploy Center";
+"While this Focus is on, only the notifications of the chosen projects come, or only failures. A broken live site always gets through." = "Solange dieser Fokus an ist, kommen nur die Mitteilungen der gewählten Projekte oder nur Fehler. Eine kaputte Live-Seite kommt immer durch.";
+"Only these projects" = "Nur diese Projekte";
+"Only failures" = "Nur Fehler";
+"Show the build log" = "Build-Log zeigen";
+"Opens the newest build log of a project in Deploy Center. Starts nothing." = "Öffnet das neueste Build-Log eines Projekts in Deploy Center. Startet nichts.";
+"Show the build log of ${project}" = "Build-Log von ${project} zeigen";
+"Build log" = "Build-Log";

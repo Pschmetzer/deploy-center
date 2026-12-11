@@ -138,7 +138,8 @@ deploys failing --json || echo "etwas scheitert"
 ```
 
 Kein Netz und kein Schlüssel: gelesen wird nur das Journal, die Antwort kommt in Millisekunden (Cron, Shell-Prompt).
-`deploys status` fragt dagegen die Plattformen.
+`deploys status` fragt dagegen die Plattformen. Jedes Projekt nennt seinen Besitzer ([`deploys owners`](CLI.de.md)), und am
+Ende steht, wer heute Bereitschaft hat (`deploys oncall`), wo das eingetragen ist.
 
 ## ack: jemand kümmert sich
 
@@ -159,6 +160,58 @@ deploys journal-check --limit 200 --json
 
 `deploys journal verify` prüft die Hash-Kette; das hier prüft, was die anderen Befehle lesen. Außer der Reihe heißt: mehr als
 5 Minuten älter als die Zeile davor (App und CLI schreiben gleichzeitig). Geändert wird nichts.
+
+## checklist und lint: eigene Punkte, eigene Dateien
+
+```bash
+deploys checklist add web "Migration als Probelauf"
+deploys checklist add '*' "Support vor einem Freitags-Deploy informieren"   # * = jedes Projekt
+deploys checklist web                                                     # die Punkte für web, dann die für alle
+deploys checklist remove web 1
+deploys lint                                                              # window, budget, slo, checklists, limits und der Rest: gültig, und die richtigen Felder?
+```
+
+Eine Checkliste ist eine Erinnerung: nichts wartet auf ein Häkchen, und kein Deploy-Befehl liest sie, sie hält also keinen Deploy
+auf und lässt keinen durch (dafür gibt es [Regeln und das Deploy-Fenster](SAFE-DEPLOY.de.md)). `add` und `remove` ändern
+`checklists.json` und sind im Beobachter-Modus verboten; ein Punkt, der wie ein Geheimnis aussieht, wird abgelehnt. `deploys lint`
+nennt Datei, Regel und Problem (`rule 2: "from" must be HH:MM`) und endet mit 1; `deploys doctor` prüft Werkzeuge und Zugänge,
+`lint` deine Dateien.
+## whatsnew: was ein Update gebracht hat
+
+```bash
+deploys whatsnew                       # der Abschnitt des Changelogs zur installierten Version
+deploys whatsnew --since 0.15.0        # jeder Abschnitt nach 0.15.0 bis zu dieser Version, der neueste zuerst
+deploys whatsnew 0.14.0 --json
+```
+
+Liest die CHANGELOG.md neben `deploys` (ein Checkout oder ein Release-Paket, das sie enthält), sonst die des Tags dieser Version
+auf GitHub. `self-update --check` sagt, ob es eine neuere Version gibt; dies sagt, was in einer steckt. Es ändert nichts.
+## changelog: Release-Notizen nach Art
+
+```bash
+deploys changelog web                  # Markdown: Breaking changes, Features, Fixes, Performance, Documentation, ...
+deploys changelog web --authors --format text
+deploys changelog web --json
+```
+
+Liest dieselben Commits wie `deploys notes web --json` (gemergt, aber nicht live) und sortiert sie nach dem Conventional-Commit-Präfix
+des Titels (`feat:`, `fix(scope):`, `docs:` …). Ein `!` hinter der Art oder „BREAKING CHANGE" im Titel stellt einen Commit unter „Breaking
+changes". Ein Titel ohne Präfix kommt unter „Other"; Commits von Abhängigkeits-Bots stehen für sich. Autoren fehlen, solange du sie nicht
+verlangst. Es wird nichts geschrieben oder deployt.
+## calendar: Sperrzeiten und geplante Läufe im Kalender
+
+```bash
+deploys calendar                       # die Sperrzeiten und geplanten Läufe der nächsten 30 Tage als .ics-Datei im Terminal
+deploys calendar --days 90 --out sperren.ics
+deploys calendar --freezes-only        # nur die Sperrzeiten
+```
+
+Ein Termin „Deploys closed“ je gesperrtem Zeitraum aus den „deny“-Regeln von `window.json` (der Grund, oder „closed by the
+deploy window“, ist sein Text). Die Zeiten sind die lokalen Zeiten des Fensters, mit seinem `tz` als Zeitzone des Kalenders.
+Die Läufe aus [`deploys agenda`](CLI.de.md) (täglicher Deploy, prepare, deploy-at, der nächtliche Check; höchstens die nächsten
+31 Tage) sind Termine von 15 Minuten, „Deploy Center: daily“ usw., in UTC; ein mit `schedule skip-next` ausgelassener Tag fehlt,
+und ein Lauf, den das Deploy-Fenster ablehnen würde, sagt es. [`deploys freeze import`](SAFE-DEPLOY.de.md) liest eine
+Kalenderdatei in die andere Richtung.
 
 ## Einen neuen hinzufügen
 

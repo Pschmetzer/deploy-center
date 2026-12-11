@@ -8,11 +8,6 @@ enum FailedJump {
     /// The key (`Store.key`) of the failed row after (or before) `key` among `rows`, wrapping at the ends.
     /// Starts at the top (or bottom) when nothing is highlighted; nil when no shown row failed.
     static func target(from key: String?, in rows: [Item], forward: Bool) -> String? {
-        let keys = rows.map { Store.key($0) }
-        let failed = rows.indices.filter { Row.keyFigure(rows[$0]) == .failed }
-        guard let first = failed.first, let last = failed.last else { return nil }
-        let at = key.flatMap { keys.firstIndex(of: $0) }
-        if forward { return keys[failed.first { $0 > (at ?? -1) } ?? first] }
-        return keys[failed.last { $0 < (at ?? keys.count) } ?? last]
+        ListKeys.jump(from: key, in: rows, forward: forward) { Row.keyFigure($0) == .failed }
     }
 }

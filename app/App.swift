@@ -23,6 +23,7 @@ struct SettingsView: View {
     @AppStorage("weeklySummary") private var weeklySummary = false
     @AppStorage(Speech.resultsKey) private var speakResults = false
     @AppStorage("quietFrom") private var quietFrom = 0
+    @AppStorage(FocusRule.defaultsKey) private var focusRuleData: Data?
     @AppStorage("quietTo") private var quietTo = 0
     @AppStorage("remindFailures") private var remindFailures = false
     @AppStorage("showMenuBar") private var showMenuBar = true
@@ -290,6 +291,11 @@ struct SettingsView: View {
             Text(SettingsText.quietHint(from: quietFrom, to: quietTo)).font(.caption).foregroundStyle(.secondary)
                 .onChange(of: quietTo) { Notify.rescheduleDigest() }
                 .onChange(of: quietFrom) { Notify.rescheduleDigest() }
+            // A Focus filter is set in System Settings → Focus; here it is only named (FocusFilter.swift).
+            if focusRuleData != nil, let rule = FocusRule.current() {
+                Label(L("Focus filter on: \(rule.summary)", "Fokusfilter an: \(rule.summary)"),
+                      systemImage: "moon.fill").font(.caption).foregroundStyle(.secondary)
+            }
             Toggle(L("Remind again after 30 minutes when a failure was not looked at", "Nach 30 Minuten noch einmal erinnern, wenn ein Fehler nicht angesehen wurde"),
                    isOn: $remindFailures)
             if notificationsDenied {
@@ -800,11 +806,13 @@ struct MenuBarContent: View {
                    plural(w.projects, "Projekt", "Projekte") + " · " + plural(w.prs, "PR", "PRs") + (w.projects == 1 ? " wartet" : " warten")))
             if let line = MenuBarSummary.text(waiting: w.projects, failed: failedRows.count) { Text(line).font(.caption).foregroundStyle(.secondary) }
             Divider()
-            ForEach(changed.prefix(12)) { i in
+            // ⌘1 – ⌘9 while the menu is open: the first nine show their project in the window (never a deploy).
+            ForEach(Array(changed.prefix(12).enumerated()), id: \.element.id) { n, i in
                 Button("\(Demo.mask(i.name))  –  \(Row.waitingText(i))") {
                     store.show(i)
                     openWindow(id: "main"); NSApp.activate(ignoringOtherApps: true)
                 }
+                .keyboardShortcut(MenuBarSummary.digit(n).map { KeyboardShortcut(KeyEquivalent($0), modifiers: .command) })
             }
             if changed.count > 12 {
                 // Opens the window with everything that waits, not only the first twelve.
@@ -836,10 +844,7 @@ struct MenuBarContent: View {
             Text(L("Auto-deploy is still on for \(auto) \(auto == 1 ? "project" : "projects") (costs build minutes)",
                    "Auto-Deploy ist noch an bei \(auto) \(auto == 1 ? "Projekt" : "Projekten") (kostet Build-Minuten)"))
         }
-        if store.fixingCount > 0 {
-            Text(L("Claude is fixing \(store.fixingCount) failed \(store.fixingCount == 1 ? "build" : "builds")",
-                   "Claude behebt \(store.fixingCount) \(store.fixingCount == 1 ? "fehlgeschlagenen Build" : "fehlgeschlagene Builds")"))
-        }
+        AutofixMenuSection(store: store)
         ForEach(store.providerIssues, id: \.self) { Text("⚠︎ " + $0) }
         if perfIndicator { PerfMenuSection() }
         if localSessionsIndicator { LocalSessionsMenuSection() }
@@ -881,6 +886,7 @@ struct MenuBarContent: View {
         }
         Button(store.loading.isEmpty ? L("Reload", "Neu laden") : L("Loading …", "Lädt …")) { Task { await store.autoRefresh() } }
             .disabled(!store.loading.isEmpty)
+            .keyboardShortcut("r")
         if let at = store.loadedAt.values.min() {
             Text(L("As of ", "Stand ") + uiTime(at)
                  + (store.fromCache.isEmpty ? "" : L(" (saved copy)", " (gespeicherte Kopie)")))

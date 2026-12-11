@@ -75,8 +75,20 @@ struct DeploySnapshot: Codable, Equatable {
         /// Deploys that ended today (the journal); the running ones are `building` of the snapshot.
         struct Deploys: Codable, Equatable { let live: Int; let failed: Int }
         struct PRs: Codable, Equatable { let mergedToday: Int; let conflicts: Int }
-        /// The load guard: "green", "yellow" or "red", and the free memory in whole GB.
-        struct Mac: Codable, Equatable { let level: String; let freeGB: Int? }
+        /// The load guard: "green", "yellow" or "red", and the free memory in whole GB. The rest is for the
+        /// "Mac load" widget; nil from older apps and whenever it is not known.
+        struct Mac: Codable, Equatable {
+            let level: String
+            let freeGB: Int?
+            var diskFreeGB: Int? = nil
+            /// The system's thermal state: "nominal", "fair", "serious" or "critical".
+            var thermal: String? = nil
+            /// Heavy checks running now and how many the guard lets run at once.
+            var checks: Int? = nil
+            var checksCap: Int? = nil
+            /// The load brake is paused by hand until then (`deploys perf brake pause`).
+            var brakeUntil: Date? = nil
+        }
         struct Item: Codable, Equatable, Identifiable {
             enum Kind: String, Codable { case failed, conflict, waiting, stopped, stuck, mac }
             let kind: Kind
@@ -183,6 +195,8 @@ struct DeploySnapshot: Codable, Equatable {
     static let widgetKind = "DeployCenterWaiting"
     /// The "Today" widget's kind: the app reloads only it when only the day's numbers changed.
     static let todayKind = "DeployCenterToday"
+    /// The "Mac load" widget's kind: reloaded with "Today", it reads the same part of the snapshot.
+    static let macKind = "DeployCenterMac"
     /// The App Group shared by the Mac app and its widget. It is set at build time
     /// (`DCAppGroup` in Info.plist) so no team id lives in the source.
     static var appGroup: String? {
@@ -242,7 +256,7 @@ struct DeploySnapshot: Codable, Equatable {
         ],
         today: Today(day: Calendar.current.startOfDay(for: Date()),
                      sessions: .init(running: 4, waiting: 2, done: 3, stopped: 1, cloudOpen: 5, cloudWaiting: 1, cloudStuck: 0),
-                     deploys: .init(live: 6, failed: 1), prs: .init(mergedToday: 7, conflicts: 1), mac: .init(level: "green", freeGB: 21),
+                     deploys: .init(live: 6, failed: 1), prs: .init(mergedToday: 7, conflicts: 1), mac: .init(level: "green", freeGB: 21, diskFreeGB: 180, thermal: "nominal", checks: 1, checksCap: 3),
                      attention: [
                         .init(kind: .failed, title: "Cedar-551", detail: "Render"),
                         .init(kind: .conflict, title: "Atlas-214#42", detail: "New pricing page"),

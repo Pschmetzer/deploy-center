@@ -75,14 +75,14 @@ chmod +x "$tmp/bin/curl"
 export CURL_ARGS="$tmp/curl-args"
 . ./lib/http.sh
 : > "$CURL_ARGS"
-( PATH="$tmp/bin:$PATH"; HTTP_AUTH="Authorization: Bearer k"; http_call T POST https://example.test/x '{"value":"s3cr3t-value"}' >/dev/null )
+( PATH="$tmp/bin:$PATH"; export HTTP_AUTH="Authorization: Bearer k"; http_call T POST https://example.test/x '{"value":"s3cr3t-value"}' >/dev/null )
 expect "http_call: the body is not on the command line" "$(grep -c 's3cr3t' "$CURL_ARGS")" "0"
 expect "http_call: it goes in as a file" "$(grep -c '^@' "$CURL_ARGS")" "1"
 expect "http_call: the file is removed afterwards" "$(grep '^@' "$CURL_ARGS" | head -n 1 | sed 's/^@//' | { read -r f; [ -e "$f" ] && echo left || echo gone; })" "gone"
 . ./providers/render.sh 2>/dev/null
 if declare -F render_call >/dev/null; then
   : > "$CURL_ARGS"
-  ( PATH="$tmp/bin:$PATH"; RENDER_API_KEY=rnd_test; render_call PUT /services/x/env-vars '[{"key":"A","value":"s3cr3t-value"}]' >/dev/null )
+  ( PATH="$tmp/bin:$PATH"; export RENDER_API_KEY=rnd_test; render_call PUT /services/x/env-vars '[{"key":"A","value":"s3cr3t-value"}]' >/dev/null )
   expect "render_call: the body is not on the command line" "$(grep -c 's3cr3t' "$CURL_ARGS")" "0"
 fi
 
