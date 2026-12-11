@@ -42,6 +42,19 @@ out="$(morning_from "$now" 24 '{}' '{"fires":[]}' null < /dev/null)"
 expect "morning: nothing at all, waiting not read" "$(morning_line <<<"$out")" "0 deployed, 0 failed, 0 PRs merged"
 expect "morning: the text says waiting was not read" "$(morning_text <<<"$out" | grep -c 'Still waiting: not read')" "1"
 
+# --- Claude Code sessions that need someone (deploys control) ---
+expect "morning: no session control, no sessions" "$(morning_sessions <<<'{}' | jq -c .sessions)" "null"
+sleep 300 & live=$!
+mkdir -p "$DEPLOYS_CONFIG/control/sessions"
+printf '{"session":"aaaa1111","cwd":"/w/shop","pid":%s,"startedAt":%s,"lastAt":%s,"state":"working","bash":{"command":"npm test","since":%s}}' "$live" "$((now - 7200))" "$((now - 3600))" "$((now - 3600))" > "$DEPLOYS_CONFIG/control/sessions/aaaa1111.json"
+printf '{"session":"bbbb2222","cwd":"/w/blog","pid":%s,"startedAt":%s,"lastAt":%s,"state":"waiting","waitingSince":%s}' "$live" "$((now - 7200))" "$((now - 600))" "$((now - 600))" > "$DEPLOYS_CONFIG/control/sessions/bbbb2222.json"
+out="$(morning_sessions <<<'{}')"
+expect "morning: the stuck session by folder, one waiting" "$(jq -c .sessions <<<"$out")" '{"stuck":["shop"],"waiting":1,"asking":0}'
+expect "morning: one line in the text" "$(morning_text <<<"$(morning_from "$now" 24 '{}' '{"fires":[]}' null < /dev/null | jq -c --argjson s "$(jq -c .sessions <<<"$out")" '. + {sessions: $s}')" | grep '^  Claude Code')" "  Claude Code: 1 stuck (shop), 1 waits for you"
+kill "$live" 2>/dev/null; wait "$live" 2>/dev/null
+expect "morning: nothing needs you, no line" "$(morning_sessions <<<'{}' | jq -c .sessions)" "null"
+rm -rf "$DEPLOYS_CONFIG/control"
+
 # --- the command: a file, the newest 30 kept, offline, a bad option ---
 mkdir -p "$DEPLOYS_CONFIG/morning"
 for i in $(seq 1 35); do : > "$DEPLOYS_CONFIG/morning/2020-01-$(printf '%02d' "$i").txt"; done
