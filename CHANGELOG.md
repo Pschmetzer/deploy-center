@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app: Shortcuts, Spotlight and Siri actions. "What waits to go live" and "Failed deploys" answer and give the number for an automation, "Status of a project" says whether it is live, waiting, deploying or failed, "Show a project" opens it in the window, and "Deploy a project" asks in Shortcuts first and then goes the window's usual way (deploy window, typed names, the time to undo). The build now writes the App Intents metadata, so the widget settings work on the Mac too.
 - `deploys settings diff <file>` shows field by field what importing an export or a backup would change here (a value that changes, comes or goes), not only which files; `--json` for scripts
 
 - `deploys journal backup` copies the journal into `config/backups` (the 30 newest are kept, `--keep`, `--dir`). The chain is checked first: a broken one is copied all the same with `-broken` in the name, said, and the command exits 1. Nothing is written when nothing changed
