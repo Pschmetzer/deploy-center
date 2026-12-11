@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: "Name …" gives a session your own name ("Login rework"), kept on this Mac only and hidden in demo mode
+
 - Claude Code sessions window: a star keeps a session on top, right under the stuck ones; remembered while it lives
 
 - Claude Code sessions window: a bell button mutes the notifications of one session (stuck, open question) until it ends
