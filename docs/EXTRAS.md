@@ -148,6 +148,16 @@ deploys failing --unacked                   # what fails and nobody has taken ye
 One line in the journal (result `ack`), like `deploys note`; a text that looks like a secret is refused. The next start or
 failure of the project ends the ack: a new failure needs a new one. Nothing is started.
 
+## journal-check: is the journal sound?
+
+```bash
+deploys journal-check                # every problem with its line number; exit 1 when there is one
+deploys journal-check --limit 200 --json
+```
+
+`deploys journal verify` checks the hash chain; this checks what the other commands read. Out of order means more than
+5 minutes older than the line before (the app and the CLI write at the same time). Nothing is changed.
+
 ## Adding one
 
 Put `lib/x-<name>.sh` next to `deploys`. It defines `x_<name>_main` (dashes in the name become underscores) and says what it

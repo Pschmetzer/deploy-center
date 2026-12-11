@@ -19,5 +19,5 @@ Status: **PR** = umgesetzt, **offen** = noch nicht gebaut.
 8. `deploys ack <p> "Grund"` – einen Fehlschlag quittieren (eine Zeile im Journal); `failing` und `handover` zeigen ihn als bekannt, `failing --unacked` lässt ihn weg. Beleg: „quittieren" nur als Eskalationskette in IDEEN-15; kein `ack`. Status: PR (`deploys ack`, `failing --unacked`).
 
 ## Das Journal selbst und Ziele
-9. `deploys journal-check` – das Journal auf sich selbst prüfen: unlesbare Zeilen, Zeiten in der Zukunft, unbekannte Ergebnisse, Zeilen außer der Reihe, doppelte Zeilen; Zeile und Grund, Exit 1. Beleg: `journal verify` prüft nur die Hash-Kette. Status: offen.
+9. `deploys journal-check` – das Journal auf sich selbst prüfen: unlesbare Zeilen, Zeiten in der Zukunft, unbekannte Ergebnisse, Zeilen außer der Reihe, doppelte Zeilen; Zeile und Grund, Exit 1. Beleg: `journal verify` prüft nur die Hash-Kette. Status: PR (`deploys journal-check`).
 10. `deploys slo --by-month` – die Erfolgsquote je Projekt für die letzten Monate nebeneinander, gegen das Ziel. Beleg: `slo` kennt einen Zeitraum, `journal report` einen Monat ohne Ziel. Status: offen.
