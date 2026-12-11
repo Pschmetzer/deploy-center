@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys disk map` lives in lib/diskmap.sh now (moved unchanged out of lib/disk.sh, which had reached its 800-line ceiling).
 - Disk: "Where is the space?" opens with figures at once: the perf agent refreshes the map once a day in the background, at the lowest priority and not while the Mac is busy (red)
 - Claude Code sessions window: "Status?" asks a session for its status with one click (not while a message still waits unread)
 
