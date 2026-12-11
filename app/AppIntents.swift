@@ -184,6 +184,8 @@ struct DeployCenterShortcuts: AppShortcutsProvider {
                     shortTitle: "Project status", systemImageName: "info.circle")
         AppShortcut(intent: OpenProjectIntent(), phrases: ["Show \(\.$project) in \(.applicationName)"],
                     shortTitle: "Show project", systemImageName: "macwindow")
+        AppShortcut(intent: ShowLogIntent(), phrases: ["Show the build log of \(\.$project) in \(.applicationName)"],
+                    shortTitle: "Build log", systemImageName: "text.alignleft")
         AppShortcut(intent: DeployProjectIntent(), phrases: ["Deploy \(\.$project) with \(.applicationName)"],
                     shortTitle: "Deploy project", systemImageName: "paperplane")
         // The Mac itself (MacIntents.swift).
