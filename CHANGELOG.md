@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: "Just ended" can copy the commands to resume all of them at once.
 - Claude Code sessions window: sort "Most steps first".
 - Claude Code sessions window: tool:bash in the search finds sessions whose last step was that tool.
 - Claude Code sessions window: the search also knows is:asking (a permission question open) and is:quiet.
