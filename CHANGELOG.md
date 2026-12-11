@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys disk clear docker-volumes`: the plan lists only what `docker volume prune -f` removes (unused anonymous volumes, each with its size); named volumes were counted although they stay, so the category promised space it never freed
 - Disk map: "Move to the Trash …" and the kind "your files" only for folders inside ~/Downloads, ~/Desktop, ~/Movies, ~/Pictures and ~/Music, no longer for a project such as ~/code/MusicPlayer
 - Claude Code sessions window: "End calls" ends only the calls its question listed (`deploys control abort --pid`); a command the session started while the question was open keeps running
 - `deploys prs check auto` only lists what it would set up; `--yes` sets the checks and adds the rule on GitHub (before, it changed every active repo, your organisations' included, at once). `deploys prs check <owner/name> off` also removes that rule, so pull requests can merge again

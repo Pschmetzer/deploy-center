@@ -30,10 +30,12 @@ echo "docker \$*" >> "$calls"
 case "\$1" in
   info) exit 0 ;;
   system) [ "\$2" = df ] || exit 1
+    if [ "\$3" = -v ]; then echo '{"Volumes":[{"Name":"vol-a","Size":"100MB","Links":0},{"Name":"named-db","Size":"156MB","Links":0}]}'; exit 0; fi
     echo '{"Reclaimable":"1GB (50%)","Size":"2GB","Type":"Images"}'
     echo '{"Reclaimable":"256MB","Size":"512MB","Type":"Local Volumes"}'
     echo '{"Reclaimable":"1.5GB","Size":"1.5GB","Type":"Build Cache"}' ;;
-  volume) [ "\$2" = ls ] && printf 'vol-a\nvol-b\n' ;;
+  volume) [ "\$2" = ls ] || exit 0
+    case "\$*" in *com.docker.volume.anonymous*) printf 'vol-a\n' ;; *) printf 'vol-a\nnamed-db\n' ;; esac ;;
 esac
 EOF
 chmod +x "$tmp/bin/"*
@@ -504,7 +506,8 @@ printf '#!/bin/bash\necho "xcrun $*" >> "%s"\n' "$calls" > "$tmp/bin/xcrun"
 # Docker volumes: only by click, the plan says the data is lost, the run is `docker volume prune -f`.
 : > "$calls"
 plan="$(json=1 cli disk clear docker-volumes --json)"
-expect "docker-volumes: plan" "$(echo "$plan" | jq -c '{deleted, count, kb}')" '{"deleted":false,"count":2,"kb":262144}'
+# The plan is what prune removes: the anonymous volume and its own size, not the named one (prune keeps it).
+expect "docker-volumes: plan" "$(echo "$plan" | jq -c '{deleted, count, kb}')" '{"deleted":false,"count":1,"kb":102400}'
 expect "docker-volumes: the plan warns of data loss" "$(cli disk clear docker-volumes | grep -c 'cannot be undone')" 1
 expect "docker-volumes: no prune without --yes" "$(grep -c 'prune' "$calls")" 0
 cli disk free --yes >/dev/null 2>&1

@@ -46,7 +46,7 @@ disk_sim_old_runtimes() {
 disk_clear_more_what() {
   case "$1" in
     sim-runtimes) echo "simulator runtimes that are not the newest of their platform (xcrun simctl runtime delete); Xcode downloads one again when you need it" ;;
-    docker-volumes) echo "docker volume prune -f: Docker volumes that no container uses, with the data in them (databases too); this cannot be undone. Volumes of containers, also stopped ones, stay" ;;
+    docker-volumes) echo "docker volume prune -f: anonymous Docker volumes that no container uses, with the data in them (databases too); this cannot be undone. Volumes of containers, also stopped ones, and named volumes stay (Docker 23 and later)" ;;
     *) ! declare -F disk_apps_what >/dev/null || disk_apps_what "$1" ;;
   esac
 }
@@ -54,11 +54,16 @@ disk_clear_more_list() {
   case "$1" in
     sim-runtimes) disk_sim_old_runtimes ;;
     docker-volumes) disk_docker_up || return 0
-      # The size is Docker's own: what `system df` calls reclaimable in volumes (on the first line, the rest 0).
-      local d="${DEPLOYS_DOCKER_BIN:-docker}" kb
-      kb="$(perl -e 'alarm shift; exec @ARGV' 60 "$d" system df --format '{{json .}}' 2>/dev/null | jq -r 'select(.Type == "Local Volumes") | .Reclaimable // "0B"' 2>/dev/null | head -n 1)"
-      kb="$(disk_unit_kb "${kb:-0B}")"
-      perl -e 'alarm shift; exec @ARGV' 60 "$d" volume ls -q --filter dangling=true 2>/dev/null | awk -v kb="${kb:-0}" 'NF { printf "%s\t%s\t%s\n", $1, (NR == 1 ? kb : 0), $1 }' ;;
+      # What `volume prune -f` removes (Docker 23 and later): unused anonymous volumes, named ones stay. Each with its
+      # size from `system df -v` (0 when Docker does not say); the reclaimable total there counts named ones too.
+      local d="${DEPLOYS_DOCKER_BIN:-docker}" sizes v s
+      sizes="$(perl -e 'alarm shift; exec @ARGV' 60 "$d" system df -v --format '{{json .}}' 2>/dev/null | jq -r '.Volumes[]? | "\(.Name)\t\(.Size // "0B")"' 2>/dev/null || true)"
+      perl -e 'alarm shift; exec @ARGV' 60 "$d" volume ls -q --filter dangling=true --filter label=com.docker.volume.anonymous 2>/dev/null \
+        | while IFS= read -r v; do
+            [ -n "$v" ] || continue
+            s="$(printf '%s\n' "$sizes" | awk -F'\t' -v n="$v" '$1 == n { print $2; exit }')"
+            printf '%s\t%s\t%s\n' "$v" "$(disk_unit_kb "${s:-0B}")" "$v"
+          done ;;
     *) ! declare -F disk_apps_list >/dev/null || disk_apps_list "$1" ;;
   esac
 }
