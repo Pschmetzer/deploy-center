@@ -190,6 +190,7 @@ prscheck_run() {  # <dry> <report json>: every repo with a local check and waiti
   jq -e '.settings.localCheck | length > 0' <<<"$2" >/dev/null 2>&1 || return 0
   if [ -z "$1" ] && ! jq -e '.settings.autoMerge' <<<"$2" >/dev/null; then return 0; fi
   for repo in $(jq -r '[.prs[] | select(.state == "queued") | .repo] | unique | .[]' <<<"$2"); do
+    touch "$CONFIG_DIR/locks/prs" 2>/dev/null || true  # a long pass keeps its lock: lock_clear_stale goes by age
     prscheck_repo "$1" "$repo" "$2"
   done
 }
