@@ -54,3 +54,9 @@ import AppKit
     expect("21-5 waits for an answer", SessionControlText.windowTitle([controlSession20(extra: #","asking":{"kind":"permission","since":1}"#)]),
            base + " – " + L("1 waits for your answer", "1 wartet auf deine Antwort"))
 }
+
+@MainActor func suite_round21_interval() {
+    // 6: faster while the window is open.
+    expect("21-6 window open", SessionControlText.interval(windowOpen: true), 5)
+    expect("21-6 window closed", SessionControlText.interval(windowOpen: false), 20)
+}

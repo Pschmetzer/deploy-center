@@ -241,6 +241,9 @@ enum SessionControlText {
         return L("Claude Code: \(l.count) live", "Claude Code: \(l.count) aktiv")
     }
 
+    /// Seconds between two reads (IDEEN-21 6): every 5 while the window is open, every 20 otherwise.
+    static func interval(windowOpen: Bool) -> UInt64 { windowOpen ? 5 : 20 }
+
     /// The window title (IDEEN-21 5): "Claude Code sessions – 1 stuck", or how many wait for an answer; plain otherwise.
     static func windowTitle(_ live: [ControlSession]) -> String {
         let base = L("Claude Code sessions", "Claude-Code-Sitzungen")
@@ -314,19 +317,23 @@ final class SessionControlStore: ObservableObject {
     /// The last message sent to each session in this run of the app (IDEEN-19 6); only in memory.
     @Published private(set) var lastSent: [String: (text: String, at: Date)] = [:]
     private var task: Task<Void, Never>?
+    /// True while the sessions window is on screen: then the list is read every 5 seconds (IDEEN-21 6).
+    var windowOpen = false
 
     /// Live sessions from the last answer that worked; none while reading fails (the window shows them grey).
     var live: [ControlSession] { failed == nil ? SessionControlText.live(sessions) : [] }
     var lastLive: [ControlSession] { SessionControlText.live(sessions) }
     var stuckCount: Int { live.filter(\.stuck).count }
 
-    /// One `deploys control list --json` every 20 seconds while the Claude Code line is switched on.
+    /// One `deploys control list --json` every 20 seconds while the Claude Code line is switched on (every 5 while
+    /// the window is open).
     func start() {
         guard task == nil else { return }
         task = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
-                try? await Task.sleep(nanoseconds: 20_000_000_000)
+                let secs = SessionControlText.interval(windowOpen: self?.windowOpen ?? false)
+                try? await Task.sleep(nanoseconds: secs * 1_000_000_000)
             }
         }
     }
@@ -487,7 +494,7 @@ struct SessionControlView: View {
                 }
                 Button { Task { await store.refresh() } } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless).keyboardShortcut("r")
-                    .help(L("Read the sessions now (⌘R); otherwise every 20 seconds", "Sitzungen jetzt lesen (⌘R); sonst alle 20 Sekunden"))
+                    .help(L("Read the sessions now (⌘R); otherwise every 5 seconds while this window is open", "Sitzungen jetzt lesen (⌘R); sonst alle 5 Sekunden, solange dieses Fenster offen ist"))
                     .accessibilityLabel(L("Reload", "Neu laden"))
                 if store.live.count > 1 {
                     Picker(L("Sort", "Sortieren"), selection: $sortOrder) {
@@ -556,6 +563,8 @@ struct SessionControlView: View {
         .padding(16).frame(minWidth: 520, minHeight: 320)
         .navigationTitle(SessionControlText.windowTitle(store.live))
         .task { await store.refresh() }
+        .onAppear { store.windowOpen = true }
+        .onDisappear { store.windowOpen = false }
         .sheet(isPresented: $composingAll) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("Message to all waiting sessions", "Nachricht an alle wartenden Sitzungen")).font(.headline)
