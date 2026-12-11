@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Main list: ⌥⌘D opens the dashboard of the highlighted row at its host.
 - Main list: ⌥⌘X turns "Critical" on or off for the highlighted row.
 - Claude Code sessions window: "Unpin all …" unpins every pinned session after a question.
 - `deploys changed` and `status` start fewer processes per repo: the parallel GitHub readers name their files and keys without a subshell (forks for 200 projects: 6170 → 4820)

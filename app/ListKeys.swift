@@ -1,5 +1,5 @@
 // Deploy Center — The main list by keyboard (IDEEN-17 11): ↑/↓ move the highlighted row (the list's
-// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits, ⌥⌘I copies its live commit, ⌥⌘A its repo address, ⌥⌘T opens its pages to check after deploy, ⌥⌘B its monthly budget, ⌥⌘X turns Critical on or off; ⌥↓/⌥↑ jump
+// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits, ⌥⌘I copies its live commit, ⌥⌘A its repo address, ⌥⌘T opens its pages to check after deploy, ⌥⌘B its monthly budget, ⌥⌘X turns Critical on or off, ⌥⌘D opens its dashboard; ⌥↓/⌥↑ jump
 // between failed rows (FailedJump.swift), ⇧⌥↓/⇧⌥↑ between waiting ones. Nothing here deploys.
 
 import Foundation
@@ -95,6 +95,14 @@ enum ListKeys {
     static func noteDraft(_ note: String?) -> String { note ?? "" }
 
     /// ⌥⌘P pins or unpins the highlighted row (IDEEN-22 9); the toast says which, as no menu shows it.
+    /// ⌥⌘D opens the dashboard of the highlighted row at its host (IDEEN-29 10), as in its menu: Render by its
+    /// address, Vercel through the script (which knows the team); nil when the address is not one SafeLink allows.
+    enum Dashboard: Equatable { case address(URL), vercel }
+    static func dashboard(_ i: Item) -> Dashboard? {
+        if let u = i.dashboardURL { return SafeLink.ok(u) ? .address(u) : nil }
+        return i.platform == .vercel ? .vercel : nil
+    }
+
     /// ⌥⌘X turns "Critical" of the highlighted row on or off (IDEEN-29 9), as the toggle in its menu: what the toast says.
     static func criticalToast(name: String, critical: Bool) -> String {
         critical ? L("\(name) is critical: type its name to go live", "\(name) ist kritisch: zum Live-Schalten Namen tippen")
