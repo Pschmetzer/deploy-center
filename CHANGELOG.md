@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Security: `deploys hook add` says which environment variables a hook's headers send and to which host; `deploys hook list` shows them under SENDS and `hook doctor` as `env`. A header never sends a Deploy Center setting (`$DEPLOYS_…`): `hook add` refuses it, and a hand-edited hooks.json cannot make a trigger send it
 - `deploys zones --at 18:00 [--date <day>]` shows one time of this machine in every team zone and whether the deploy window is open then
 - Claude Code sessions window: copy one session's row as a line of text for a chat (secrets masked).
 - Disk space: "Free space" also clears Xcode's test devices (`~/Library/Developer/XCTestDevices`) unless Xcode or xcodebuild runs; "Older simulator runtimes" (`deploys disk clear sim-runtimes`) deletes every simulator runtime but the newest per platform, after a question
