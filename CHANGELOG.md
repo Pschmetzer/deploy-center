@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- VS Code extension tests: the test of `activate` no longer races the removal of its temporary folder (it failed CI now and then with ENOTEMPTY)
+
 - `deploys snooze <project> 2d` leaves a project out of `changed` and `deploy-changed` for 30 minutes up to 30 days; it comes back by itself (`--undo` sooner, `--list` and `--json` show what is snoozed and until when)
 
 - CLI: `deploys slo --by-month` shows each project's share of deploys that worked per calendar month, side by side, marked where it is below the goal; exit 1 when one is below it in the running month

@@ -42,6 +42,9 @@ async function until(cond: () => boolean, ms = 3000): Promise<void> {
 }
 
 test("activate registers every command of package.json", () => {
+  // activate starts a refresh this test does not wait for: with no CLI to run, nothing writes into the temporary folder
+  // while afterEach removes it (that race failed CI with ENOTEMPTY)
+  vs.settings.cliPath = path.join(dir, "no-cli");
   const pkg = JSON.parse(readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"));
   const subs: { dispose(): void }[] = [];
   activate({ subscriptions: subs } as never);
