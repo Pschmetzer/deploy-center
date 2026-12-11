@@ -9,4 +9,8 @@ import AppKit
     expect("23-9 https", ListKeys.siteURL(linked("https://shop.example.com"))?.absoluteString ?? "nil", "https://shop.example.com")
     expect("23-9 not a web page", ListKeys.siteURL(linked("file:///etc/hosts"))?.absoluteString ?? "nil", "nil")
     expect("23-9 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘O" }.count, 1)
+
+    // 10: ⌥⌘S copies the summary; the toast names the row.
+    expect("23-10 toast", ListKeys.summaryToast(name: "shop"), L("Summary of shop copied", "Zusammenfassung von shop kopiert"))
+    expect("23-10 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘S" }.count, 1)
 }
