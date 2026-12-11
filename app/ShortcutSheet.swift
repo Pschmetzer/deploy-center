@@ -46,7 +46,7 @@ enum ShortcutCatalog {
                 .init(keys: "⌥⌘O", title: L("Open the site of the highlighted row", "Seite der hervorgehobenen Zeile öffnen")),
                 .init(keys: "⌥⌘S", title: L("Copy the summary of the highlighted row", "Zusammenfassung der hervorgehobenen Zeile kopieren")),
                 .init(keys: "⌥⌘G", title: L("Open the repo of the highlighted row", "Repo der hervorgehobenen Zeile öffnen")),
-                .init(keys: "⌥⌘K", title: L("Check the site of the highlighted row now", "Seite der hervorgehobenen Zeile jetzt prüfen")),
+                .init(keys: "⇧⌥⌘K", title: L("Check the site of the highlighted row now", "Seite der hervorgehobenen Zeile jetzt prüfen")),
                 .init(keys: "⌥⌘C", title: L("Copy the site address of the highlighted row", "Seiten-Adresse der hervorgehobenen Zeile kopieren")),
                 .init(keys: "⌥⌘E", title: L("Open the highlighted row in its own window", "Hervorgehobene Zeile in eigenem Fenster öffnen")),
                 .init(keys: "⌥⌘U", title: L("Show the waiting commits of the highlighted row", "Wartende Commits der hervorgehobenen Zeile zeigen")),
@@ -55,7 +55,7 @@ enum ShortcutCatalog {
                 .init(keys: "⌥⌘T", title: L("Pages to check after deploy for the highlighted row", "Seiten für die Prüfung nach dem Deploy der hervorgehobenen Zeile")),
                 .init(keys: "⌥⌘B", title: L("Monthly budget of the highlighted row (Vercel)", "Monatsbudget der hervorgehobenen Zeile (Vercel)")),
                 .init(keys: "⌥⌘X", title: L("Turn Critical on or off for the highlighted row", "Kritisch der hervorgehobenen Zeile ein- oder ausschalten")),
-                .init(keys: "⌥⌘D", title: L("Open the dashboard of the highlighted row", "Dashboard der hervorgehobenen Zeile öffnen")),
+                .init(keys: "⇧⌥⌘D", title: L("Open the dashboard of the highlighted row", "Dashboard der hervorgehobenen Zeile öffnen")),
                 .init(keys: "⌘/", title: L("This list", "Diese Liste")),
             ]),
             ShortcutGroup(name: L("Build log and details", "Build-Log und Details"), entries: [

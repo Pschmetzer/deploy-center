@@ -1537,7 +1537,7 @@ struct ContentView: View {
                     .keyboardShortcut("g", modifiers: [.command, .option])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
                 Button(L("Check the site of the highlighted row now", "Seite der hervorgehobenen Zeile jetzt prüfen")) { keyCheck() }
-                    .keyboardShortcut("k", modifiers: [.command, .option])
+                    .keyboardShortcut("k", modifiers: [.command, .option, .shift])   // ⌥⌘K is the palette's global hot key
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
                 Button(L("Copy the site address of the highlighted row", "Seiten-Adresse der hervorgehobenen Zeile kopieren")) { keyAddress() }
                     .keyboardShortcut("c", modifiers: [.command, .option])
@@ -1564,7 +1564,7 @@ struct ContentView: View {
                     .keyboardShortcut("x", modifiers: [.command, .option])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
                 Button(L("Open the dashboard of the highlighted row", "Dashboard der hervorgehobenen Zeile öffnen")) { keyDashboard() }
-                    .keyboardShortcut("d", modifiers: [.command, .option])
+                    .keyboardShortcut("d", modifiers: [.command, .option, .shift])   // ⌥⌘D is the system's Dock hiding
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             }
             }

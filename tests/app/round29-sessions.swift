@@ -78,5 +78,8 @@ import Foundation
     // 10: Render by its address, Vercel through the script.
     expect("29-10 render", ListKeys.dashboard(item(.render)) == .address(URL(string: "https://dashboard.render.com/web/srv-1")!), true)
     expect("29-10 vercel", ListKeys.dashboard(item(.vercel)) == .vercel, true)
-    expect("29-10 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘D" }.count, 1)
+    expect("29-10 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⇧⌥⌘D" }.count, 1)
+    // Keys the system or the palette's global hot key take before the window sees them are never listed as the app's.
+    let taken: Set<String> = ["⌥⌘D", "⌥⌘K", "⌥⌘H", "⌥⌘M", "⌥⌘W", "⌥⌘Esc"]
+    expect("29-10 no system or global key in the shortcut list", ShortcutCatalog.groups.flatMap(\.entries).filter { taken.contains($0.keys) }.map(\.keys), [String]())
 }
