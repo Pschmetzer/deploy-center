@@ -196,6 +196,19 @@ expect "and removed" "$([ -f "$box" ] && echo left || echo gone)" "gone"
 expect "unknown session" "$("$D" control send nosuchthing hi 2>&1 >/dev/null | grep -c 'No session')" "1"
 expect "bad session word" "$("$D" control send 'a;b' hi >/dev/null 2>&1; echo $?)" "2"
 
+# show: one session, everything (read only)
+hook '{"session_id":"'"$sid"'","hook_event_name":"Stop","stop_hook_active":true}' >/dev/null
+sh="$("$D" control show shop --json)"
+expect "show: the session by its folder" "$(jq -r '.session + " " + .state' <<<"$sh")" "$sid waiting"
+expect "show: the last handover" "$(jq -r '.lastHandover.event' <<<"$sh")" "$(tail -n 1 "$DEPLOYS_CONFIG/control/delivered-$sid.log" | cut -f2)"
+"$D" control send "$sid" "eins" >/dev/null; "$D" control send "$sid" "zwei" >/dev/null
+st="$("$D" control show "$sid")"
+expect "show: unread messages" "$(grep -c '^  unread     2 message' <<<"$st")" "1"
+expect "show: the folder in the first line" "$(head -n 1 <<<"$st")" "$sid  shop  (/w/shop)"
+expect "show: waiting for you" "$(grep -c '^  waiting    for you' <<<"$st")" "1"
+"$D" control unsend "$sid" >/dev/null
+expect "show: extra words are refused" "$("$D" control show "$sid" more >/dev/null 2>&1; echo $?)" "2"
+
 # log: what was handed over, when and at which step (read only)
 lg="$("$D" control log "$sid" --json)"
 expect "log: every delivery is listed" "$(jq -r '.delivered | length' <<<"$lg")" "$(wc -l < "$DEPLOYS_CONFIG/control/delivered-$sid.log" | tr -d ' ')"

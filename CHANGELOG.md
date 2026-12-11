@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys control show <session>`: everything about one Claude Code session in one place (state, steps, Bash calls with pid and age, its limit, unread messages, the last handover); read only
 - `deploys control list --waiting`: only the sessions that wait for you (turn ended or a permission question open); exit 1 while one does, for scripts
 - `deploys control count [--json]`: only the numbers of the Claude Code sessions ("2 live · 1 stuck · 1 waiting"), for a status bar, tmux or a widget
 - Main window: ⌥⌘E opens the highlighted row in its own window.

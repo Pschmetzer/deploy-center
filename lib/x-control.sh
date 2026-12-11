@@ -15,6 +15,9 @@
 #                                                   when one does; --folder: one folder
 #   deploys control count [--stuck-min N]          only the numbers (live, working, waiting, asking, stuck, pending) as
 #                                                   one short line or JSON: for a status bar, tmux or a widget
+#   deploys control show <session>                  everything about one session: folder, state and since when, steps,
+#                                                   the Bash calls with pid and age, its limit, unread messages, the last
+#                                                   handover; read only
 #   deploys control send <session> <text…> [--stop] a message to one session, handed over at its next step; --stop asks
 #                                                   it to stop and report instead of going on
 #   deploys control abort <session> [--yes] [--min-age S] [--note text]
@@ -39,7 +42,7 @@
 # it. Nothing here approves anything for a session, changes its permissions or runs text from a message: a message is
 # plain text the session reads; ending a call is a signal to its processes, only with --yes.
 # Sourced by deploys; uses die, die_usage, json, CONFIG_DIR.
-# x-command: control | watch the Claude Code sessions on this Mac, send them a message, end a hung test | deploys control list|count|watch|alert|send|abort|clean|limit [--json]
+# x-command: control | watch the Claude Code sessions on this Mac, send them a message, end a hung test | deploys control list|count|show|watch|alert|send|abort|clean|limit [--json]
 
 CONTROL_DIR="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/control"
 
@@ -269,6 +272,29 @@ x_control_main() {
       jq -r '["\(.live) live"] + ([["stuck", .stuck], ["asking", .asking], ["waiting", .waiting], ["unread", .pending]]
         | map(select(.[1] > 0) | "\(.[1]) \(.[0])")) | join(" · ")' <<<"$row"
       ;;
+    show)
+      id="$(control_resolve "${1:-}")"; shift || true
+      [ "$#" -eq 0 ] || die_usage "Usage: deploys control show <session> [--json]"
+      text="$CONTROL_DIR/inbox/$id.jsonl"; n=0; [ -f "$text" ] && n="$(grep -c . "$text" || true)"
+      calls="$CONTROL_DIR/delivered-$id.log"
+      row="$(control_rows | jq -c --arg s "$id" --argjson n "${n:-0}" --arg last "$(if [ -f "$calls" ]; then tail -n 1 "$calls"; fi)" --argjson now "$(date +%s)" '
+        .[] | select(.session == $s) | . + {unread: $n, runS: ($now - (.startedAt // $now)),
+          lastHandover: ($last | if . == "" then null else split("\t") | {at: (.[0] | tonumber? // null), event: (.[1] // ""), text: (.[2:] | join(" "))} end)}')"
+      [ -n "$row" ] || die "No session \"$id\". List: deploys control list"
+      if [ "${json:-0}" = 1 ]; then printf '%s\n' "$row"; return 0; fi
+      jq -r 'def m: . / 60 | floor | tostring + " min";
+        "\(.session)  \(.cwd | split("/") | map(select(. != "")) | last // "?")  (\(.cwd))",
+        "  state      \(.state)\(if .stuck then " (stuck)" else "" end), started \(.runS | m) ago, last step \(.idleS | m) ago (\(.lastEvent // "?")\(if .lastTool then ", " + .lastTool else "" end))",
+        "  steps      \(.tools // 0) tool calls\(if .prompts then ", \(.prompts) prompts" else "" end)",
+        (if .cpu != null then "  load       \(.cpu)% CPU, \(.mb) MB" else empty end),
+        (if .bash then "  Bash       runs \(.bashS | m) (limit \(.stuckAfterMin)): \(.bash.command[0:100])" else empty end),
+        (.calls[]? | "  call       pid \(.pid)  \(.ageS | m)  \(.procs) processes  \(.command[0:80])"),
+        (if .askingS != null and .asking.kind == "permission" then "  asking     a permission question for \(.askingS | m) (answer it in the session)" else empty end),
+        (if .waitingS != null then "  waiting    for you \(.waitingS | m)" else empty end),
+        (if .stuck then "  reason     \(.reason)" else empty end),
+        (if .unread > 0 then "  unread     \(.unread) message(s)\(if .pendingS != null then ", the first for \(.pendingS | m)" else "" end)" else empty end),
+        (if .lastHandover then "  handed     \(if .lastHandover.at then (.lastHandover.at | strflocaltime("%Y-%m-%d %H:%M")) else "?" end)  \(.lastHandover.event)  \(.lastHandover.text[0:90])" else "  handed     nothing yet" end)' <<<"$row"
+      ;;
     send)
       id="$(control_resolve "${1:-}")"; shift || true
       while [ "$#" -gt 0 ]; do case "$1" in --stop) stop=1 ;; *) text="${text:+$text }$1" ;; esac; shift; done
@@ -401,6 +427,6 @@ x_control_main() {
       elif [ "$n" = --unset ]; then echo "\"$text\": back to $(control_limits | jq -r --arg k "$text" --arg d "${DEPLOYS_CONTROL_STUCK_MIN:-20}" '.[$k] // ($d | tonumber)') min."
       else echo "\"$text\": a Bash call with it counts as stuck after $n min."; fi
       ;;
-    *) die_usage "Usage: deploys control list|count|send|abort|clean|limit (deploys more control)" ;;
+    *) die_usage "Usage: deploys control list|count|show|send|abort|clean|limit (deploys more control)" ;;
   esac
 }
