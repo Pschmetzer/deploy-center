@@ -1204,6 +1204,10 @@ skips=$((skips + $(grep -c '^skip' <<<"$ops_out")))
 if r15_out="$(tests/r15.sh 2>&1)"; then ok "r15: $(grep -c '^ok' <<<"$r15_out") checks (deploy gate, config edits, perf gate)"
 else fail "r15: deploy gate, perf gate" "$(grep '^FAIL' <<<"$r15_out" | head -8)"; fi
 
+# --- notify/watch.sh: the journal to chat and e-mail, routes, quiet hours, bursts (tests/notify-watch.sh) ---
+if nw_out="$(tests/notify-watch.sh 2>&1)"; then ok "notify watch: $(grep -c '^ok' <<<"$nw_out") checks (routes, quiet hours, bursts)"
+else fail "notify watch: routes, quiet hours, bursts" "$(grep '^FAIL' <<<"$nw_out" | head -8)"; fi
+
 echo
 if [ "$skips" -gt 0 ] && [ "${REQUIRE_ALL:-0}" = 1 ]; then
   echo "$skips skipped, and REQUIRE_ALL=1 counts a skip as a failure."; fails=$((fails + skips))

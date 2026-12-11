@@ -39,6 +39,38 @@ back." Nothing is rolled back or deployed by posting it. A failed event sets ntf
 event (a name that is no project name, an unknown status, a link that is not https) is refused with a message.
 `DEPLOYS_LANG=de` for German. `--dry-run` prints the body instead of posting.
 
+## Each deploy as it ends: `watch.sh`
+
+`notify.sh --event` posts one deploy you describe. `watch.sh` finds them itself: run it every few minutes and it
+posts each deploy that ended since its last run, from the journal the Mac app and `deploys` write (`live`, `failed`,
+`rollback`; `DEPLOYS_JOURNAL` names another file). The first run only remembers where the journal ends, so turning it
+on never sends the past; a line older than a day is never sent. It deploys nothing.
+
+```bash
+integrations/notify/watch.sh             # posts what is new (launchd or cron, every 5 minutes)
+integrations/notify/watch.sh --dry-run   # what it would post; remembers nothing
+```
+
+Three or more deploys in one run (a burst) come as one list instead of three messages (`DEPLOYS_NOTIFY_BURST`, 2 or
+more). Without a routes file every message goes to the targets above (`DEPLOYS_NOTIFY_URL`, `_URLS`, `_URL_FILE`).
+
+**Routes and quiet hours.** `~/.config/deploys/notify-routes.json` (or `DEPLOYS_NOTIFY_ROUTES`) says which projects
+and events go where. It names environment *variables* that hold the URLs, never a URL, so the file holds no secret:
+
+```json
+{"routes": [
+   {"to": "OPS_CHAT_URL", "projects": ["api", "web-*"], "events": ["failed", "rolledback"]},
+   {"to": "TEAM_MAIL_URL", "format": "email"},
+   {"to": "DEPLOYS_NOTIFY_URL"}],
+ "quiet": {"from": "22:00", "to": "07:00", "except": ["failed"]}}
+```
+
+Every route that matches gets the message. `projects` are names, `*` matches any text (left out: all); `events` are
+`live`, `failed`, `rolledback` (left out: all); `format` picks one of the formats below for that route. In the quiet
+hours (the clock of `DEPLOYS_NOTIFY_TZ`, else `DEPLOYS_TZ`, else UTC) a message whose event is not in `except` waits
+and comes after they end, grouped like a burst. A route may have its own `"quiet"`, or `"quiet": null` for none.
+A bad file is refused with the reason, before anything is posted.
+
 **More than one target.** `DEPLOYS_NOTIFY_URLS` takes several URLs separated by commas (Slack and ntfy at
 once); one that fails does not stop the others, and the exit code is 1 if any failed.
 **Keep the URL out of a plist or crontab.** `DEPLOYS_NOTIFY_URL_FILE` names a file (`chmod 600`) whose first

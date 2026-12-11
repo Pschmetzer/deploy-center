@@ -1,0 +1,116 @@
+#!/bin/bash
+# notify/watch.sh: the journal since the last run, routed per project and event, quiet hours, bursts.
+# A stand-in curl records what would be posted; nothing leaves the machine. Made-up projects only.
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+fails=0
+ok()   { echo "ok   $1"; }
+fail() { echo "FAIL $1: $2"; fails=$((fails+1)); }
+expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
+contains() { case "$2" in *"$3"*) ok "$1" ;; *) fail "$1" "[$3] not in [$2]" ;; esac; }
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/bin"
+cat > "$tmp/bin/curl" <<SH
+#!/bin/bash
+# One line per post: the URL from the config on stdin, then the body. (The --help probe of post.sh is no post.)
+case "\$*" in *--help*) exit 0 ;; esac
+url="\$(sed -n 's/^url = "\(.*\)"$/\1/p')"
+prev=""; for a in "\$@"; do case "\$a" in @*) body="\$(cat "\${a#@}")" ;; esac; prev="\$a"; done
+printf '%s %s\n' "\$url" "\$body" >> "$tmp/posts"
+SH
+chmod +x "$tmp/bin/curl"
+export PATH="$tmp/bin:$PATH" DEPLOYS_CONFIG="$tmp/cfg" DEPLOYS_TZ=UTC
+unset DEPLOYS_NOTIFY_URL DEPLOYS_NOTIFY_URLS DEPLOYS_NOTIFY_URL_FILE DEPLOYS_NOTIFY_FORMAT DEPLOYS_NOTIFY_TZ DEPLOYS_NOTIFY_ROUTES DEPLOYS_LANG DEPLOYS_NOTIFY_LINK
+j="$tmp/journal.jsonl"
+w() { notify/watch.sh --journal "$j" "$@"; }
+add() { printf '%s\n' "$@" >> "$j"; }
+posts() { cat "$tmp/posts" 2>/dev/null; }
+# 2026-12-11 10:00 UTC
+t0=1796983200
+
+add '{"at":"2026-12-11T09:00:00Z","platform":"Vercel","name":"site-one","result":"live","seconds":80}'
+export DEPLOYS_NOTIFY_URL=https://hooks.example.test/T/main
+expect "first run: remembers, posts nothing" "$(w --now $t0)" "Watching the journal from now on; nothing posted the first time."
+expect "first run: no post" "$(posts | wc -l | tr -d ' ')" 0
+expect "nothing new: no post" "$(w --now $t0; posts | wc -l | tr -d ' ')" 0
+
+add '{"at":"2026-12-11T10:01:00Z","platform":"Vercel","name":"site-one","result":"failed","seconds":30,"sha":"abcdef1234","by":"dev-one"}'
+w --now $t0 >/dev/null
+expect "a failure: one post" "$(posts | wc -l | tr -d ' ')" 1
+contains "a failure: Slack blocks with who started it" "$(posts | cut -d' ' -f2- | jq -r '.blocks[1].fields[-1].text')" 'dev-one'
+contains "a failure: the commit" "$(posts | cut -d' ' -f2- | jq -r '.blocks[1].fields | map(.text) | join(" ")')" 'abcdef1'
+: > "$tmp/posts"
+expect "the same line is not posted twice" "$(w --now $t0 >/dev/null; posts | wc -l | tr -d ' ')" 0
+
+# Same second, a new line: still new.
+add '{"at":"2026-12-11T10:01:00Z","platform":"Netlify","name":"api-two","result":"rollback"}'
+w --now $t0 >/dev/null
+contains "a second line in the same second is new" "$(posts)" 'api-two is Rolled back'
+: > "$tmp/posts"
+
+# The CLI's own chores are not deploys.
+add '{"at":"2026-12-11T10:02:00Z","platform":"cli","name":"disk","result":"live"}' '{"at":"2026-12-11T10:02:00Z","platform":"Vercel","name":"site-one","result":"preview"}'
+expect "disk lines and previews are not posted" "$(w --now $t0 >/dev/null; posts | wc -l | tr -d ' ')" 0
+
+# A burst: three at once become one list.
+add '{"at":"2026-12-11T10:03:00Z","platform":"Vercel","name":"a-one","result":"live","seconds":61}' \
+    '{"at":"2026-12-11T10:03:01Z","platform":"Vercel","name":"b-two","result":"live"}' \
+    '{"at":"2026-12-11T10:03:02Z","platform":"Render","name":"c-three","result":"failed"}'
+w --now $t0 >/dev/null
+expect "a burst is one post" "$(posts | wc -l | tr -d ' ')" 1
+expect "a burst: the list" "$(posts | cut -d' ' -f2- | jq -r .text)" $'Deploy Center: 3 deploys\n- a-one is live (1 min 01 s)\n- b-two is live\n- c-three failed'
+: > "$tmp/posts"
+add '{"at":"2026-12-11T10:04:00Z","platform":"Vercel","name":"a-one","result":"live"}' '{"at":"2026-12-11T10:04:01Z","platform":"Vercel","name":"b-two","result":"live"}'
+expect "DEPLOYS_NOTIFY_BURST=2 groups two" "$(DEPLOYS_NOTIFY_BURST=2 w --now $t0 >/dev/null; posts | cut -d' ' -f2- | jq -r .text | head -1)" "Deploy Center: 2 deploys"
+: > "$tmp/posts"
+expect "a bad DEPLOYS_NOTIFY_BURST is refused" "$(DEPLOYS_NOTIFY_BURST=1 w --now $t0 2>&1 >/dev/null)" "DEPLOYS_NOTIFY_BURST must be a number of 2 or more"
+
+# Routes: per project and per event, to URLs named by variables.
+cat > "$tmp/routes.json" <<'JSON'
+{"routes": [
+  {"to": "OPS_URL", "projects": ["api-*"], "events": ["failed", "rolledback"]},
+  {"to": "ALL_URL", "format": "plain"}],
+ "quiet": {"from": "22:00", "to": "07:00", "except": ["failed"]}}
+JSON
+export OPS_URL=https://ops.example.test/hook ALL_URL=https://all.example.test/hook
+add '{"at":"2026-12-11T10:05:00Z","platform":"Vercel","name":"api-two","result":"failed"}' '{"at":"2026-12-11T10:05:01Z","platform":"Vercel","name":"site-one","result":"live"}'
+w --now $t0 --routes "$tmp/routes.json" >/dev/null
+expect "routes: the failure goes to both, the live one only to all" "$(posts | cut -d' ' -f1 | sort | uniq -c | awk '{print $2"="$1}' | tr '\n' ' ')" "https://all.example.test/hook=2 https://ops.example.test/hook=1 "
+expect "routes: a route's own format" "$(posts | grep '^https://all' | head -1 | cut -d' ' -f2- | jq -c keys)" '["text"]'
+case "$(posts)" in *main*) fail "routes: the default URL is not used when routes are set" "posted" ;; *) ok "routes: the default URL is not used when routes are set" ;; esac
+: > "$tmp/posts"
+
+# Quiet hours: 23:00 UTC. A live deploy waits; a failure comes (except).
+night=$((t0 + 13 * 3600))
+add '{"at":"2026-12-11T22:59:00Z","platform":"Vercel","name":"site-one","result":"live"}' '{"at":"2026-12-11T22:59:30Z","platform":"Vercel","name":"api-two","result":"failed"}'
+out="$(w --now $night --routes "$tmp/routes.json")"
+contains "quiet: says what waits" "$out" "Quiet hours: 1 message(s) wait until they end."
+expect "quiet: only the failure, to both" "$(posts | cut -d' ' -f1 | sort | tr '\n' ' ')" "https://all.example.test/hook https://ops.example.test/hook "
+: > "$tmp/posts"
+expect "quiet: still quiet at 06:00" "$(w --now $((t0 + 20 * 3600)) --routes "$tmp/routes.json" >/dev/null; posts | wc -l | tr -d ' ')" 0
+w --now $((t0 + 21 * 3600 + 60)) --routes "$tmp/routes.json" >/dev/null
+contains "quiet: after 07:00 what waited comes" "$(posts)" 'site-one is Live'
+expect "quiet: and only once" "$(: > "$tmp/posts"; w --now $((t0 + 22 * 3600)) --routes "$tmp/routes.json" >/dev/null; posts | wc -l | tr -d ' ')" 0
+
+# German.
+add '{"at":"2026-12-12T08:00:00Z","platform":"Vercel","name":"site-one","result":"live"}' '{"at":"2026-12-12T08:00:01Z","platform":"Vercel","name":"b-two","result":"failed"}' '{"at":"2026-12-12T08:00:02Z","platform":"Vercel","name":"a-one","result":"rollback"}'
+expect "German list" "$(DEPLOYS_LANG=de w --now $((t0 + 22 * 3600)) --dry-run | sed -n 3p | jq -r .text)" $'Deploy Center: 3 Deploys\n- site-one ist live\n- b-two fehlgeschlagen\n- a-one zurückgerollt'
+contains "dry run: says the route" "$(w --now $((t0 + 22 * 3600)) --dry-run | head -1)" "route: default"
+expect "dry run: remembers nothing" "$(w --now $((t0 + 22 * 3600)) --dry-run | head -1)" "route: default"
+: > "$tmp/posts"
+
+# Lines older than a day (the Mac was off): not posted.
+add '{"at":"2026-12-01T08:00:00Z","platform":"Vercel","name":"old-one","result":"failed"}'
+w --now $((t0 + 22 * 3600)) >/dev/null
+case "$(posts)" in *old-one*) fail "a line older than a day is not posted" "posted" ;; *) ok "a line older than a day is not posted" ;; esac
+
+# Bad routes files say why.
+bad() { printf '%s' "$1" > "$tmp/bad.json"; w --now $t0 --routes "$tmp/bad.json" 2>&1 >/dev/null; }
+contains "routes: no routes" "$(bad '{}')" 'needs "routes"'
+contains "routes: a URL in to is refused" "$(bad '{"routes":[{"to":"https://hooks.example.test/x"}]}')" 'must name an environment variable'
+contains "routes: an unknown event" "$(bad '{"routes":[{"to":"A","events":["done"]}]}')" '"events" may hold'
+contains "routes: a bad quiet time" "$(bad '{"routes":[{"to":"A"}],"quiet":{"from":"25:00","to":"07:00"}}')" '"quiet" needs'
+contains "routes: a route without its variable says so" "$(add '{"at":"2026-12-12T09:00:00Z","platform":"Vercel","name":"site-one","result":"failed"}'; printf '%s' '{"routes":[{"to":"UNSET_URL_X"}]}' > "$tmp/r2.json"; w --now $((t0 + 23 * 3600)) --routes "$tmp/r2.json" 2>&1 >/dev/null)" 'Route UNSET_URL_X: no URL'
+case "$(cat "$tmp/cfg/notify-watch.json")" in *example.test*) fail "the state file holds no URL" "found" ;; *) ok "the state file holds no URL" ;; esac
+
+[ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
