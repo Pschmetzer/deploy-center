@@ -29,7 +29,7 @@ patterns=(
   '(srv|crn|usr|tea)-[a-z0-9]{16,}'             # Render IDs
 )
 # Placeholders that may appear in docs and examples.
-allowed='/Users/(YOURNAME|you|me|name)\b'
+allowed='/Users/(YOURNAME|you|me|name|Shared)\b'   # Shared: the system's shared folder, not a person
 
 # Tokens and keys. Tests carry made-up ones on purpose (to check the masking), so test folders are
 # left out of these; everywhere else a token is never right.
