@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys rollback <project> --dry-run` says which deploy a rollback would go back to (its id, commit, age and whether it was live) and what is live now, and rolls nothing back; it is allowed in observer mode, `--json` for scripts. Vercel and Render name the exact deploy their rollback picks; other hosts show the last deploys
 - Main window: ⇧⌘C copies the names of the ticked projects, one per line (masked in demo mode); listed in ⌘/
 
 - Main window: with rows ticked, the footer shows how long their builds usually take ("usual build: 2–4 min"), and for how many projects no time is known yet
