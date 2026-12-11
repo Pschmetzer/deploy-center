@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: "Hide" clears the "Just ended" lines until another session ends.
 - Claude Code sessions window: the message sheet shows what the session is doing right now.
 - Claude Code sessions window: an "Only pinned" switch.
 - Claude Code sessions window: right-click the transcript button to copy the transcript's path (not in demo mode).

@@ -199,6 +199,10 @@ enum SessionControlText {
         return Array(all.filter { !$0.live && ($0.lastAt.map { t - $0 <= 600 && t - $0 >= -60 } ?? false) }
             .sorted { ($0.lastAt ?? 0) > ($1.lastAt ?? 0) }.prefix(5))
     }
+    /// The "Just ended" lines without those hidden by the person (IDEEN-27 7); one that ends later shows again.
+    static func unhiddenEnded(_ ended: [ControlSession], hidden: Set<String>) -> [ControlSession] {
+        ended.filter { !hidden.contains($0.session) }
+    }
     /// "shop · ended 3 min ago" or "shop · gone 3 min ago (its process no longer runs)".
     static func endedLine(_ s: ControlSession, now: Date) -> String {
         let ago = span(max(0, Int(now.timeIntervalSince1970 - (s.lastAt ?? now.timeIntervalSince1970))))
@@ -1062,6 +1066,8 @@ struct SessionControlView: View {
     @AppStorage(SessionControlText.endedNotifyKey) private var endedNotify = false
     /// Only the sessions of one origin (IDEEN-25 4); "" for all. Not remembered: the origins change.
     @State private var originFilter = ""
+    /// The "Just ended" sessions the person hid (IDEEN-27 7); only while the window is open.
+    @State private var hiddenEnded: Set<String> = []
     /// Only the pinned sessions (IDEEN-27 5); remembered.
     @AppStorage("sessionControlOnlyPinned") private var onlyPinnedOn = false
     /// The waiting sessions right under the stuck ones (IDEEN-25 8); remembered.
@@ -1257,10 +1263,15 @@ struct SessionControlView: View {
                     .help(L("The sessions and everything that runs under them, added up", "Die Sitzungen und alles, was unter ihnen läuft, zusammengezählt"))
             }
             if store.failed == nil {
-                let ended = SessionControlText.recentlyEnded(store.sessions, now: Date())
+                let ended = SessionControlText.unhiddenEnded(SessionControlText.recentlyEnded(store.sessions, now: Date()), hidden: hiddenEnded)
                 if !ended.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(L("Just ended", "Gerade beendet")).font(.caption.weight(.semibold))
+                        HStack {
+                            Text(L("Just ended", "Gerade beendet")).font(.caption.weight(.semibold))
+                            Button(L("Hide", "Ausblenden")) { hiddenEnded.formUnion(ended.map(\.session)) }
+                                .buttonStyle(.link).controlSize(.small)
+                                .help(L("Hide these until another session ends", "Diese ausblenden, bis eine weitere Sitzung endet"))
+                        }
                         ForEach(ended) { e in
                             Text(SessionControlText.endedLine(e, now: Date())).font(.caption)
                                 // Right-click: the command that resumes it (IDEEN-27 3); only copied.
