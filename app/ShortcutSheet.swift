@@ -80,18 +80,35 @@ enum ShortcutCatalog {
             ]),
         ]
     }
+
+    /// The groups whose entries match every word of `query` in their title or keys (IDEEN-27 10); groups left
+    /// empty are dropped. An empty query keeps all.
+    static func filtered(_ groups: [ShortcutGroup], _ query: String) -> [ShortcutGroup] {
+        let words = query.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !words.isEmpty else { return groups }
+        return groups.compactMap { g in
+            let hit = g.entries.filter { e in words.allSatisfy { (e.title + " " + e.keys).lowercased().contains($0) } }
+            return hit.isEmpty ? nil : ShortcutGroup(name: g.name, entries: hit)
+        }
+    }
 }
 
 /// ⌘/: a sheet that lists the shortcuts, grouped per window.
 struct ShortcutSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(L("Keyboard shortcuts", "Tastenkürzel")).font(.title3.bold())
+            TextField(L("Search, e.g. log or ⌥⌘", "Suchen, z. B. Log oder ⌥⌘"), text: $query).textFieldStyle(.roundedBorder)
+            let shown = ShortcutCatalog.filtered(ShortcutCatalog.groups, query)
+            if shown.isEmpty {
+                Text(L("No shortcut matches.", "Kein Tastenkürzel passt.")).foregroundStyle(.secondary)
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    ForEach(ShortcutCatalog.groups) { g in
+                    ForEach(shown) { g in
                         VStack(alignment: .leading, spacing: 6) {
                             Text(g.name).font(.headline).accessibilityAddTraits(.isHeader)
                             ForEach(g.entries) { e in
