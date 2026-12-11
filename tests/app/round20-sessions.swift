@@ -82,3 +82,10 @@ func controlSession20(_ id: String = "cccc3333", state: String = "working", bash
     expect("20-6 no step", SessionControlText.reasonText("no step for 22 min"), L("no step for 22 min", "seit 22 min kein Schritt"))
     expect("20-6 unknown stays", SessionControlText.reasonText("something new"), "something new")
 }
+
+@MainActor func suite_round20_limits() {
+    // 7: the limits by command word, sorted by name.
+    let l = try! JSONDecoder().decode([String: Double].self, from: Data(#"{"xcodebuild":45,"docker build":30,"Gradle":30}"#.utf8))
+    expect("20-7 lines", SessionControlText.limitLines(l), ["docker build · 30 min", "Gradle · 30 min", "xcodebuild · 45 min"])
+    expect("20-7 none", SessionControlText.limitLines([:]).count, 0)
+}

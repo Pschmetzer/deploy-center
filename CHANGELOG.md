@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: a timer button shows the stuck limits by command word ("xcodebuild · 45 min") and how to change them; read only
+
 - Claude Code sessions window: the reasons why a session counts as stuck are shown in German too (in the row, the notification and the copied report)
 
 - Claude Code sessions window: each session shows its CPU and memory with what runs under it ("CPU 140 % · 2.1 GB"), orange from 200 % CPU or 4 GB
