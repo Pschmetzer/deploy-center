@@ -495,5 +495,38 @@ expect "docker-volumes: never by disk free" "$(grep -c 'volume prune' "$calls")"
 cli disk clear docker-volumes --yes >/dev/null 2>&1
 expect "docker-volumes: docker volume prune -f" "$(grep -c '^docker volume prune -f$' "$calls")" 1
 
+# dedupe: identical files in node_modules and worktrees become APFS clones (macOS only).
+D="$tmp/dd"; mkdir -p "$D/a/node_modules/x" "$D/b/node_modules/x" "$D/c/.claude/worktrees/w/lib" "$D/a/src"
+printf '{"roots":["%s"]}' "$D" > "$DEPLOYS_CONFIG/clean.json"
+head -c 200000 /dev/urandom > "$D/a/node_modules/x/big.js"
+cp "$D/a/node_modules/x/big.js" "$D/b/node_modules/x/big.js"; cp "$D/a/node_modules/x/big.js" "$D/c/.claude/worktrees/w/lib/big.js"
+cp "$D/a/node_modules/x/big.js" "$D/a/src/big.js"                       # outside node_modules and worktrees: stays
+head -c 1000 /dev/urandom > "$D/a/node_modules/x/small.js"; cp "$D/a/node_modules/x/small.js" "$D/b/node_modules/x/small.js"   # under 64 KB
+head -c 100000 /dev/urandom > "$D/a/node_modules/x/linked.js"; ln "$D/a/node_modules/x/linked.js" "$D/b/node_modules/x/linked.js"   # hard link
+chmod 600 "$D/b/node_modules/x/big.js"; touch -t 202001020304 "$D/b/node_modules/x/big.js"
+if [ "$(uname -s)" = Darwin ]; then
+  head -c 150000 /dev/urandom > "$D/a/node_modules/x/cloned.js"; cp -c "$D/a/node_modules/x/cloned.js" "$D/b/node_modules/x/cloned.js"   # shares already
+  plan="$(json=1 cli disk clear dedupe --json)"
+  expect "dedupe: plan counts the two extra copies" "$(echo "$plan" | jq -c '{deleted, count, supported}')" '{"deleted":false,"count":2,"supported":true}'
+  expect "dedupe: plan reports the KB saved" "$(echo "$plan" | jq '.kb >= 390')" true
+  ino="$(ls -i "$D/b/node_modules/x/big.js" | awk '{print $1}')"
+  expect "dedupe: the plan changes nothing" "$(ls -i "$D/b/node_modules/x/big.js" | awk '{print $1}')" "$ino"
+  res="$(json=1 cli disk clear dedupe --yes --json)"
+  expect "dedupe: result" "$(echo "$res" | jq -c '{deleted, ok, count}')" '{"deleted":true,"ok":true,"count":2}'
+  expect "dedupe: same content" "$(cmp -s "$D/a/node_modules/x/big.js" "$D/b/node_modules/x/big.js" && cmp -s "$D/a/node_modules/x/big.js" "$D/c/.claude/worktrees/w/lib/big.js" && echo same)" same
+  expect "dedupe: the file was replaced" "$([ "$(ls -i "$D/b/node_modules/x/big.js" | awk '{print $1}')" != "$ino" ] && echo yes)" yes
+  expect "dedupe: mode and mtime kept" "$(stat -f '%Lp %Sm' -t '%Y%m%d%H%M' "$D/b/node_modules/x/big.js")" "600 202001020304"
+  expect "dedupe: a hard link stays a hard link" "$(stat -f '%l' "$D/a/node_modules/x/linked.js")" 2
+  expect "dedupe: no temp file left" "$(find "$D" -name '.dc-dedupe.*' | wc -l | tr -d ' ')" 0
+  expect "dedupe: nothing left to share" "$(json=1 cli disk clear dedupe --refresh --json | jq .count)" 0
+else
+  plan="$(json=1 cli disk clear dedupe --json)"
+  expect "dedupe: not on this system" "$(echo "$plan" | jq -c '{supported, count}')" '{"supported":false,"count":0}'
+  cli disk clear dedupe --yes >/dev/null 2>&1
+  expect "dedupe: --yes changes nothing here" "$(cli disk clear dedupe --yes | grep -c 'needs APFS clones') $(find "$D" -name '.dc-dedupe.*' | wc -l | tr -d ' ')" "1 0"
+  # The search itself works anywhere: the plan of a pretended Mac finds the two copies (cp -c is never run).
+  expect "dedupe: the search finds the copies" "$(DEPLOYS_DISK_DEDUPE_OS=Darwin json=1 cli disk clear dedupe --refresh --json | jq -c '{count, kb}')" '{"count":2,"kb":392}'
+fi
+
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"
