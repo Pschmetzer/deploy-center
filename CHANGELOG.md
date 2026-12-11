@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the message sheets count characters from 1500 on and turn Send off above 2000, which the CLI refuses.
 - Main window: ⌥⌘S copies the summary of the highlighted row.
 - Main window: ⌥⌘O opens the site of the highlighted row.
 - Claude Code sessions window: "Use the last message" puts the message last sent to a session back into the field.

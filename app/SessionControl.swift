@@ -126,6 +126,19 @@ enum SessionControlText {
          L("Stop the long-running command and say why it took so long.", "Beende den lang laufenden Befehl und sag, warum er so lange gebraucht hat.")]
     }
 
+    /// The most a message may hold: `deploys control send` refuses more (IDEEN-24 1). Counted as the shell counts
+    /// characters, by Unicode scalar, on the text as it is sent (trimmed).
+    static let maxMessage = 2000
+    static func messageLength(_ text: String) -> Int { text.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count }
+    /// "1834 / 2000" from 1500 characters on; nil below.
+    static func lengthNote(_ text: String) -> String? {
+        let n = messageLength(text)
+        guard n >= 1500 else { return nil }
+        return n > maxMessage ? L("\(n) / \(maxMessage) – too long to send", "\(n) / \(maxMessage) – zu lang zum Senden") : "\(n) / \(maxMessage)"
+    }
+    /// Send is on for a text that is not empty and not too long.
+    static func canSend(_ text: String) -> Bool { (1...maxMessage).contains(messageLength(text)) }
+
     /// "Use the last message" in the message sheet (IDEEN-23 8): the last text sent to this session, unless the field
     /// already holds it. Only fills the field; it is sent with Send.
     static func againText(last: String?, current: String) -> String? {
@@ -952,6 +965,10 @@ struct SessionControlView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("Message to all waiting sessions", "Nachricht an alle wartenden Sitzungen")).font(.headline)
                 TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
+                if let n = SessionControlText.lengthNote(text) {
+                    Text(n).font(.caption.monospacedDigit())
+                        .foregroundStyle(SessionControlText.canSend(text) ? Color.secondary : Color.red)
+                }
                 Menu(L("Templates", "Vorlagen")) {
                     ForEach(SessionControlText.allTemplates(custom: customTemplates), id: \.self) { t in Button(t) { text = t } }
                 }
@@ -969,7 +986,7 @@ struct SessionControlView: View {
                         composingAll = false
                         let targets = SessionControlText.waitingTargets(store.live)
                         if !t.isEmpty { Task { await store.sendAll(targets, text: t) } }
-                    }.keyboardShortcut(.defaultAction).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }.keyboardShortcut(.defaultAction).disabled(!SessionControlText.canSend(text))
                 }
             }.padding(16).frame(width: 420)
         }
@@ -977,6 +994,10 @@ struct SessionControlView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("Message to \(Demo.mask(s.folder))", "Nachricht an \(Demo.mask(s.folder))")).font(.headline)
                 TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
+                if let n = SessionControlText.lengthNote(text) {
+                    Text(n).font(.caption.monospacedDigit())
+                        .foregroundStyle(SessionControlText.canSend(text) ? Color.secondary : Color.red)
+                }
                 Menu(L("Templates", "Vorlagen")) {
                     ForEach(SessionControlText.allTemplates(custom: customTemplates), id: \.self) { t in Button(t) { text = t } }
                 }
@@ -1015,7 +1036,7 @@ struct SessionControlView: View {
                         composing = nil
                         drafts = SessionControlText.keepDraft("", for: s.session, in: drafts)
                         if !t.isEmpty { Task { await store.send(s, text: t) } }
-                    }.keyboardShortcut(.defaultAction).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }.keyboardShortcut(.defaultAction).disabled(!SessionControlText.canSend(text))
                 }
             }.padding(16).frame(width: 420)
             .task {
