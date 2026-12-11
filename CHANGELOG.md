@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys doctor --text` also checks the settings files as `deploys lint` does: a broken `window.json` is a `FIX` line (and `--strict` exits 1)
 - Claude Code sessions window: under the list, the CPU and memory of all sessions added up ("All sessions: CPU 320 % · 6.2 GB")
 
 - Free-space forecast: the header's disk pill shows a small trend arrow and its tooltip says when the disk is full at the rate of the last 7 days; the Free Disk Space window shows the free space of the last 30 days as a line; the perf agent notifies (at most once a day) when the disk is full in fewer than 7 days
