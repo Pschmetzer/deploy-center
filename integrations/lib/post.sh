@@ -227,34 +227,40 @@ webhook_event_body() {
     def pad: tostring | if length < 2 then "0" + . else . end;
     def dur: floor as $s | if $s >= 3600 then "\($s / 3600 | floor) h \(($s % 3600) / 60 | floor | pad)"
       elif $s >= 60 then "\($s / 60 | floor) min \($s % 60 | pad) s" else "\($s) s" end;
-    (if $lang == "de" then {live:"Live", failed:"Fehlgeschlagen", building:"Baut", rolledback:"Zurückgerollt",
+    (if $lang == "de" then {live:"Live", failed:"Fehlgeschlagen", building:"Baut", rolledback:"Zurückgerollt", waiting:"Wartet",
+        waits:"wartet", waitfor:"Wartet seit", hours:"%s h", commits:"Commits",
         project:"Projekt", status:"Status", duration:"Dauer", commit:"Commit", platform:"Plattform", by:"Gestartet von",
         row:"In Folge", rowv:"%s Fehlschläge", usual:"Sonst", slower:"langsamer",
         is:"ist", hint:"Rollback nur nach Prüfung: deploys history %s, dann deploys rollback %s --yes. Diese Nachricht rollt nichts zurück."}
-     else {live:"Live", failed:"Failed", building:"Building", rolledback:"Rolled back",
+     else {live:"Live", failed:"Failed", building:"Building", rolledback:"Rolled back", waiting:"Waiting",
+        waits:"is waiting", waitfor:"Waiting for", hours:"%s h", commits:"Commits",
         project:"Project", status:"Status", duration:"Duration", commit:"Commit", platform:"Platform", by:"Started by",
         row:"In a row", rowv:"%s failures", usual:"Usually", slower:"slower",
         is:"is", hint:"Roll back only after checking: deploys history %s, then deploys rollback %s --yes. This message rolls nothing back."} end) as $t
     | if type != "object" then error("the event must be a JSON object") else . end
     | if (.project | type) != "string" or (.project | test("^[A-Za-z0-9._:-]{1,100}$") | not) then error("event.project must be a project name") else . end
-    | if ([.status] | inside(["live", "failed", "building", "rolledback"]) | not) then error("event.status must be live, failed, building or rolledback") else . end
+    | if ([.status] | inside(["live", "failed", "building", "rolledback", "waiting"]) | not) then error("event.status must be live, failed, building, rolledback or waiting") else . end
     | if .duration != null and ((.duration | type) != "number" or .duration < 0) then error("event.duration must be seconds (a number)") else . end
     | if .commit != null and ((.commit | type) != "string" or (.commit | test("^[0-9a-fA-F]{4,40}$") | not)) then error("event.commit must be a commit id") else . end
     | if .platform != null and ((.platform | type) != "string" or (.platform | test("^[a-z0-9]{1,30}$") | not)) then error("event.platform must be a platform id like vercel") else . end
     | if .by != null and ((.by | type) != "string" or (.by | test("^[A-Za-z0-9][A-Za-z0-9._@ +-]{0,63}$") | not)) then error("event.by must be a name or login (letters, digits, . _ @ + - and spaces)") else . end
     | if .failedInARow != null and ((.failedInARow | type) != "number" or .failedInARow < 1) then error("event.failedInARow must be a count") else . end
+    | if .waitingHours != null and ((.waitingHours | type) != "number" or .waitingHours < 0) then error("event.waitingHours must be a number") else . end
+    | if .pendingCommits != null and ((.pendingCommits | type) != "number" or .pendingCommits < 0) then error("event.pendingCommits must be a number") else . end
     | if .usualDuration != null and ((.usualDuration | type) != "number" or .usualDuration < 0) then error("event.usualDuration must be seconds (a number)") else . end
     | (.url // $u) as $link
     | (if $link == null or $link == "" then ""
        elif ($link | test("^https://[^ \"\\\\<>]+$")) or ($link | test("^http://(localhost|127\\.0\\.0\\.1)([:/][^ \"\\\\<>]*)?$")) then $link
        else error("event.url must be an https:// address") end) as $url
-    | {project, status, title: "\(.project) \($t.is) \($t[.status])",
-       color: ({live: 3066993, failed: 15158332, building: 15844367, rolledback: 9807270}[.status]),
+    | {project, status, title: (if .status == "waiting" then "\(.project) \($t.waits)" else "\(.project) \($t.is) \($t[.status])" end),
+       color: ({live: 3066993, failed: 15158332, building: 15844367, rolledback: 9807270, waiting: 3447003}[.status]),
        fields: ([[$t.project, .project], [$t.status, $t[.status]]]
          + (if .platform then [[$t.platform, .platform]] else [] end)
          + (if .duration != null then [[$t.duration, (.duration | dur)]] else [] end)
          + (if .commit then [[$t.commit, .commit[0:7]]] else [] end)
          + (if .by then [[$t.by, .by]] else [] end)
+         + (if .waitingHours != null then (.waitingHours | floor | tostring) as $h | [[$t.waitfor, ($t.hours | sub("%s"; $h))]] else [] end)
+         + (if .pendingCommits != null then [[$t.commits, (.pendingCommits | floor | tostring)]] else [] end)
          + (if .failedInARow then (.failedInARow | floor | tostring) as $n | [[$t.row, ($t.rowv | sub("%s"; $n))]] else [] end)
          + (if .usualDuration != null then [[$t.usual, (.usualDuration | dur) + (if .duration != null and .usualDuration > 0
              then " (+\(((.duration / .usualDuration - 1) * 100) | round) %, \($t.slower))" else "" end)]] else [] end)),
@@ -281,7 +287,7 @@ webhook_event_body() {
              WEBHOOK_BODY="$(jq -c --arg l "$label" '{type:"message", attachments:[{contentType:"application/vnd.microsoft.card.adaptive", contentUrl:null, content:({
                "$schema":"http://adaptivecards.io/schemas/adaptive-card.json", type:"AdaptiveCard", version:"1.4",
                body: ([{type:"TextBlock", text:.title, weight:"Bolder", size:"Medium", wrap:true,
-                         color:({live:"Good", failed:"Attention", building:"Warning", rolledback:"Default"}[.status])},
+                         color:({live:"Good", failed:"Attention", building:"Warning", rolledback:"Default", waiting:"Accent"}[.status])},
                        {type:"FactSet", facts:(.fields | map({title:.[0], value:.[1]}))}]
                       + (if .hint != "" then [{type:"TextBlock", text:.hint, isSubtle:true, wrap:true, size:"Small"}] else [] end))}
                + (if .url != "" then {actions:[{type:"Action.OpenUrl", title:$l, url:.url}]} else {} end))}]}' <<<"$norm")" ;;

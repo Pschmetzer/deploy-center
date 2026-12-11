@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `integrations/notify/watch.sh`: `DEPLOYS_NOTIFY_REMIND_HOURS=24` reminds once of each project whose commits have waited longer than 24 hours (event `waiting`, routable, held in quiet hours).
 - `integrations/notify/watch.sh` knows two more events: `failed-twice` (a project failed again; the message says how many in a row) and `slower` (a build more than 40 % over its usual time, as `deploys slowbuilds` sees it). Routes and quiet-hours exceptions can pick them.
 - `integrations/notify/watch.sh` posts each deploy that ended since its last run (from the journal) to Slack, Teams, Discord, Telegram, ntfy or e-mail: routed per project and per event (`notify-routes.json` names variables, never URLs), held back in quiet hours and sent together after them, a burst of 3 or more as one list.
 - Notifications by e-mail: `integrations/notify` sends over SMTP (`smtps://` or `smtp://` with STARTTLS, the login only on curl's stdin) to `DEPLOYS_NOTIFY_MAIL_TO`. A deploy event can name who started it (`"by"`), shown as "Started by" in Slack, Teams, Discord, ntfy, Telegram and e-mail.

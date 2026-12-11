@@ -81,6 +81,11 @@ A bad file is refused with the reason, before anything is posted.
 A route with `"events": ["failed-twice", "slower"]` sends only those, for example to the person on call; in `except`
 they come through the quiet hours.
 
+**A reminder of what waits.** `DEPLOYS_NOTIFY_REMIND_HOURS=24` sends one message (event `waiting`) for each project
+whose commits have waited longer than 24 hours, with the hours and the number of commits. It asks `deploys changed`
+at most once an hour, and reminds of a project once: again only after it went live and then waits anew. Off by
+default. When `deploys changed` cannot be read, it says so and reminds of nothing that time.
+
 **More than one target.** `DEPLOYS_NOTIFY_URLS` takes several URLs separated by commas (Slack and ntfy at
 once); one that fails does not stop the others, and the exit code is 1 if any failed.
 **Keep the URL out of a plist or crontab.** `DEPLOYS_NOTIFY_URL_FILE` names a file (`chmod 600`) whose first

@@ -18,13 +18,13 @@
 #      {"to": "DEPLOYS_NOTIFY_URL"}],
 #    "quiet": {"from": "22:00", "to": "07:00", "except": ["failed"]}}
 # Every route that matches gets the message. projects: names, `*` matches any text (default: all). events: live,
-# failed, rolledback, failed-twice, slower (default: all). A route may have its own "quiet" (null: never quiet).
+# failed, rolledback, failed-twice, slower, waiting (default: all). A route may have its own "quiet" (null: never quiet).
 # Quiet hours: what is not in "except" waits and comes as one message after the quiet hours. The clock is
 # DEPLOYS_NOTIFY_TZ, else DEPLOYS_TZ, else UTC.
 # A burst: DEPLOYS_NOTIFY_BURST (default 3) or more messages for one target in one run become one list.
 # Two more events a route can pick: failed-twice (a project failed again, the message says how often in a row) and
 # slower (a build more than DEPLOYS_NOTIFY_SLOWER percent, default 40, over its usual time, as `deploys slowbuilds`
-# sees it; 0 turns it off).
+# sees it; 0 turns it off). And waiting: DEPLOYS_NOTIFY_REMIND_HOURS=24 reminds once of commits waiting longer.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=../lib/post.sh
@@ -63,7 +63,7 @@ lang="${DEPLOYS_LANG:-en}"; case "$lang" in en|de) ;; *) echo "DEPLOYS_LANG must
 if [ -n "$routes_file" ]; then
   [ -f "$routes_file" ] || { echo "Routes file not found: $routes_file" >&2; exit 1; }
   routes="$(jq -c '
-    def kind: . == "live" or . == "failed" or . == "rolledback" or . == "failed-twice" or . == "slower";
+    def kind: . == "live" or . == "failed" or . == "rolledback" or . == "failed-twice" or . == "slower" or . == "waiting";
     def hhmm: type == "string" and test("^([01][0-9]|2[0-3]):[0-5][0-9]$");
     def quietok: . == null or (type == "object" and (.from | hhmm) and (.to | hhmm)
       and ((.except // []) | type == "array" and all(.[]; kind)));
@@ -74,7 +74,7 @@ if [ -n "$routes_file" ]; then
     | .routes | to_entries | map(.key as $i | .value
       | if type != "object" or ((.to // "") | test("^[A-Z][A-Z0-9_]{0,63}$") | not) then error("route \($i + 1): \"to\" must name an environment variable, like OPS_CHAT_URL")
         elif ((.projects // []) | type != "array" or any(.[]; type != "string" or (test("^[A-Za-z0-9._:*-]{1,100}$") | not))) then error("route \($i + 1): \"projects\" must be a list of names (* for any text)")
-        elif ((.events // []) | type != "array" or any(.[]; kind | not)) then error("route \($i + 1): \"events\" may hold live, failed, rolledback, failed-twice, slower")
+        elif ((.events // []) | type != "array" or any(.[]; kind | not)) then error("route \($i + 1): \"events\" may hold live, failed, rolledback, failed-twice, slower, waiting")
         elif (.format != null and ((.format | type) != "string" or (.format | test("^[a-z]{1,20}$") | not))) then error("route \($i + 1): \"format\" must be a format name like slack")
         elif (has("quiet") and (.quiet | quietok | not)) then error("route \($i + 1): \"quiet\" needs \"from\" and \"to\" as HH:MM")
         else {id:"r\($i + 1)", to, format:(.format // ""), projects:(.projects // []), events:(.events // []),
@@ -159,6 +159,32 @@ if [ -f "$slowlib" ] && [ "$slow_pct" != 0 ]; then
   done < <(jq -r '.events[] | if .status == "live" and .duration then "\(.project)|\(.t)" else "-|0" end' <<<"$found")
 fi
 
+# A reminder, once, for each project whose commits have waited longer than DEPLOYS_NOTIFY_REMIND_HOURS (event waiting;
+# off by default). It asks `deploys changed` at most once an hour; a project is reminded again only after it went live
+# and waits anew.
+remind_h="${DEPLOYS_NOTIFY_REMIND_HOURS:-0}"
+case "$remind_h" in ''|*[!0-9]*) echo "DEPLOYS_NOTIFY_REMIND_HOURS must be a number of hours (0: off)" >&2; exit 1 ;; esac
+reminded="$(jq -c '.reminded // {}' <<<"$old")"; remind_at="$(jq -c '.remindCheckedAt // 0' <<<"$old")"
+if [ "$remind_h" -gt 0 ] && [ $((now - remind_at)) -ge 3600 ]; then
+  DEPLOYS="${DEPLOYS:-deploys}"
+  # shellcheck source=../lib/projects.sh
+  . "$here/../lib/projects.sh"
+  if waiting="$(changed_projects 2>/dev/null)"; then
+    r="$(jq -c --argjson now "$now" --argjson h "$remind_h" --argjson rem "$reminded" '
+      [.[] | select((.name | type) == "string" and (.name | test("^[A-Za-z0-9._:-]{1,100}$")) and (.oldestPendingAt | type) == "number")
+        | select($now - .oldestPendingAt >= $h * 3600) | . + {key:"\(.platform // ""):\(.name)"}] as $long
+      | {reminded:($long | map({key, value:.oldestPendingAt}) | from_entries),
+         events:[$long[] | select($rem[.key] != .oldestPendingAt)
+           | {project:.name, status:"waiting", t:$now, alerts:[], waitingHours:((($now - .oldestPendingAt) / 3600) | floor)}
+             + (if (.pendingCommits | type) == "number" then {pendingCommits} else {} end)
+             + (if (.platform | type) == "string" and (.platform | test("^[a-z0-9]{1,30}$")) then {platform} else {} end)]}' <<<"$waiting")"
+    reminded="$(jq -c .reminded <<<"$r")"; remind_at="$now"
+    found="$(jq -c --argjson e "$(jq -c .events <<<"$r")" '.events += $e' <<<"$found")"
+  else
+    echo "Could not read what waits (deploys changed); no reminder this time." >&2
+  fi
+fi
+
 # Each event with the routes it goes to, and whether it waits for the quiet hours to end. An event matches a
 # route's "events" by its status or by an alert (failed-twice, slower).
 plan="$(TZ="$tz" jq -c --argjson old "$old" --argjson routes "$routes" --argjson now "$now" '
@@ -177,14 +203,16 @@ plan="$(TZ="$tz" jq -c --argjson old "$old" --argjson routes "$routes" --argjson
         | . + {hold:(inquiet($r.quiet) and (any(($r.quiet.except // [])[]; . as $k | $x | kinds | index($k)) | not))})
   | {send:map(select(.hold | not) | del(.hold, .wasHeld)), held:map(select(.hold) | del(.hold, .wasHeld)),
      lastAt:$found.lastAt, seen:$found.seen}' <<<"$found")"
+plan="$(jq -c --argjson rem "$reminded" --argjson at "$remind_at" '. + {reminded:$rem, remindCheckedAt:$at}' <<<"$plan")"
 
 title() {  # title <event json>: the one line of a list
   jq -r --arg lang "$lang" '
     def pad: tostring | if length < 2 then "0" + . else . end;
     def dur: floor as $s | if $s >= 60 then "\($s / 60 | floor) min \($s % 60 | pad) s" else "\($s) s" end;
-    (if $lang == "de" then {live:"ist live", failed:"fehlgeschlagen", rolledback:"zurückgerollt"}
-     else {live:"is live", failed:"failed", rolledback:"rolled back"} end) as $w
-    | "\(.project) \($w[.status])" + (if .duration then " (\(.duration | dur))" else "" end)
+    (if $lang == "de" then {live:"ist live", failed:"fehlgeschlagen", rolledback:"zurückgerollt", waiting:"wartet seit"}
+     else {live:"is live", failed:"failed", rolledback:"rolled back", waiting:"has waited for"} end) as $w
+    | "\(.project) \($w[.status])" + (if .status == "waiting" then " \(.waitingHours) h" + (if .pendingCommits then
+        (if $lang == "de" then " (\(.pendingCommits) Commits)" else " (\(.pendingCommits) commits)" end) else "" end) else "" end) + (if .duration then " (\(.duration | dur))" else "" end)
       + (if .commit then ", \(.commit[0:7])" else "" end) + (if .by then ", \(.by)" else "" end)
       + (if .failedInARow then (if $lang == "de" then " – \(.failedInARow) Mal in Folge" else " – \(.failedInARow) times in a row" end) else "" end)
       + (if .usualDuration then (if $lang == "de" then " – langsamer, sonst \(.usualDuration | dur)" else " – slower, usually \(.usualDuration | dur)" end) else "" end)' <<<"$1"
@@ -226,5 +254,5 @@ done < <(jq -r '.[] | [.id, .to, .format] | join("|")' <<<"$routes")
 
 held_n="$(jq '.held | length' <<<"$plan")"
 [ "$held_n" = 0 ] || echo "Quiet hours: $held_n message(s) wait until they end."
-[ "$dry" = 1 ] || { jq -c '{lastAt, seen, held}' <<<"$plan" > "$state.$$" && mv "$state.$$" "$state"; }
+[ "$dry" = 1 ] || { jq -c '{lastAt, seen, held, reminded, remindCheckedAt}' <<<"$plan" > "$state.$$" && mv "$state.$$" "$state"; }
 exit "$rc"

@@ -146,4 +146,43 @@ contains "routes by alert: the slower one waits" "$out" 'Quiet hours: 1 message(
 contains "the list names the streak" "$(add '{"at":"2026-12-11T09:52:00Z","platform":"Vercel","name":"api-y","result":"failed"}' '{"at":"2026-12-11T09:52:01Z","platform":"Vercel","name":"a1","result":"live"}' '{"at":"2026-12-11T09:52:02Z","platform":"Vercel","name":"a2","result":"live"}'; w --now $t0 --dry-run | sed -n 3p | jq -r .text)" 'api-y failed – 4 times in a row'
 contains "routes: an unknown alert is refused" "$(bad '{"routes":[{"to":"A","events":["slow"]}]}')" 'failed-twice, slower'
 
+# A reminder, once, of what waits longer than N hours (a stand-in deploys answers `changed --json`).
+export DEPLOYS_CONFIG="$tmp/cfg3"; j="$tmp/j3.jsonl"; : > "$j"; : > "$tmp/posts"
+cat > "$tmp/bin/fake-deploys" <<SH
+#!/bin/bash
+[ "\$*" = "changed --json" ] || exit 2
+echo "\$((\$(date +%s) - 0))" >> "$tmp/changed-calls"
+cat "$tmp/changed.json"
+SH
+chmod +x "$tmp/bin/fake-deploys"
+export DEPLOYS="$tmp/bin/fake-deploys"
+printf '[{"name":"shop-x","platform":"vercel","oldestPendingAt":%s,"pendingCommits":4},{"name":"new-one","platform":"vercel","oldestPendingAt":%s,"pendingCommits":1}]' $((t0 - 30 * 3600)) $((t0 - 3600)) > "$tmp/changed.json"
+w --now $t0 >/dev/null
+expect "remind: off by default, deploys is not asked" "$(DEPLOYS_NOTIFY_REMIND_HOURS=0 w --now $t0 >/dev/null; [ -f "$tmp/changed-calls" ] && echo asked || echo not)" not
+DEPLOYS_NOTIFY_REMIND_HOURS=24 w --now $t0 >/dev/null
+expect "remind: one post, for what waits longer than 24 h" "$(posts | wc -l | tr -d ' ')" 1
+contains "remind: the title" "$(posts | cut -d' ' -f2- | jq -r '.blocks[0].text.text')" 'shop-x is waiting'
+expect "remind: hours and commits as facts" "$(posts | cut -d' ' -f2- | jq -r '.blocks[1].fields[-2:] | map(.text | gsub("\n"; " ")) | join("|")')" '*Waiting for* 30 h|*Commits* 4'
+case "$(posts)" in *new-one*) fail "remind: what waits 1 h is not reminded" "posted" ;; *) ok "remind: what waits 1 h is not reminded" ;; esac
+: > "$tmp/posts"
+DEPLOYS_NOTIFY_REMIND_HOURS=24 w --now $((t0 + 600)) >/dev/null
+expect "remind: deploys is asked at most once an hour" "$(wc -l < "$tmp/changed-calls" | tr -d ' ')" 1
+DEPLOYS_NOTIFY_REMIND_HOURS=24 w --now $((t0 + 3700)) >/dev/null
+expect "remind: once only, an hour later nothing again" "$(posts | wc -l | tr -d ' ')" 0
+# shop-x went live, then waits anew: reminded again once it is old enough.
+printf '[{"name":"shop-x","platform":"vercel","oldestPendingAt":%s,"pendingCommits":2}]' $((t0 + 4000)) > "$tmp/changed.json"
+DEPLOYS_NOTIFY_REMIND_HOURS=24 w --now $((t0 + 8000)) >/dev/null
+DEPLOYS_NOTIFY_REMIND_HOURS=24 w --now $((t0 + 4000 + 25 * 3600)) >/dev/null
+expect "remind: a new wait is reminded again" "$(posts | cut -d' ' -f2- | jq -r '.blocks[1].fields[-1].text')" $'*Commits*\n2'
+: > "$tmp/posts"
+printf '%s' '[{"name":"shop-x","platform":"vercel","oldestPendingAt":1,"pendingCommits":9}]' > "$tmp/changed.json"
+expect "remind: German" "$(DEPLOYS_LANG=de DEPLOYS_NOTIFY_REMIND_HOURS=24 w --now $((t0 + 40 * 3600)) --dry-run | sed -n 3p | jq -r '.blocks[0].text.text')" 'shop-x wartet'
+contains "remind: a bad value is refused" "$(DEPLOYS_NOTIFY_REMIND_HOURS=1d w --now $t0 2>&1)" 'DEPLOYS_NOTIFY_REMIND_HOURS must be'
+cat > "$tmp/bin/fake-deploys" <<'SH'
+#!/bin/bash
+exit 1
+SH
+contains "remind: a deploys that fails is said, not taken as nothing waits" "$(DEPLOYS_NOTIFY_REMIND_HOURS=24 w --now $((t0 + 50 * 3600)) 2>&1)" 'Could not read what waits'
+unset DEPLOYS
+
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
