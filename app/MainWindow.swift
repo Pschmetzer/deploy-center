@@ -1529,6 +1529,9 @@ struct ContentView: View {
                 Button(L("Open the site of the highlighted row", "Seite der hervorgehobenen Zeile öffnen")) { keySite() }
                     .keyboardShortcut("o", modifiers: [.command, .option])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Copy the summary of the highlighted row", "Zusammenfassung der hervorgehobenen Zeile kopieren")) { keySummary() }
+                    .keyboardShortcut("s", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             }
             }
             }
@@ -1571,6 +1574,11 @@ struct ContentView: View {
     private func keySite() {
         guard let i = ListKeys.item(cursor, in: visible) else { return }
         if let u = ListKeys.siteURL(i) { SafeLink.open(u) } else { NSSound.beep() }
+    }
+    private func keySummary() {
+        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        Pasteboard.copy(DeployConfirm.line(i, platform: true))
+        store.show(Store.Toast(text: ListKeys.summaryToast(name: Demo.mask(i.name)), ok: true))
     }
     private func keyOpen() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }
