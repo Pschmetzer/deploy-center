@@ -13,6 +13,15 @@ deploys more heatmap        # the usage of one
 deploys more --json         # for scripts
 ```
 
+## heatmap: the journal as a calendar
+
+```bash
+deploys heatmap                      # 12 weeks, Monday on top: · none, ░ few, ▒ some, ▓ many, █ most, ! a failure that day
+deploys heatmap --weeks 26 --project web --json
+```
+
+Counted as [`deploys digest`](CLI.md) counts, in UTC. Only the journal is read.
+
 ## Adding one
 
 Put `lib/x-<name>.sh` next to `deploys`. It defines `x_<name>_main` (dashes in the name become underscores) and says what it

@@ -13,6 +13,15 @@ deploys more heatmap        # die Anwendung eines Befehls
 deploys more --json         # für Skripte
 ```
 
+## heatmap: das Journal als Kalender
+
+```bash
+deploys heatmap                      # 12 Wochen, Montag oben: · keine, ░ wenige, ▒ einige, ▓ viele, █ am meisten, ! ein Fehlschlag an dem Tag
+deploys heatmap --weeks 26 --project web --json
+```
+
+Gezählt wie bei [`deploys digest`](CLI.md), in UTC. Gelesen wird nur das Journal.
+
 ## Einen neuen hinzufügen
 
 `lib/x-<name>.sh` neben `deploys` legen. Die Datei definiert `x_<name>_main` (Bindestriche im Namen werden zu Unterstrichen)

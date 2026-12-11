@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: `deploys heatmap` shows the last weeks of the journal as a calendar in the terminal, one block per day (darker = more deploys, `!` = a day with a failure); `--weeks`, `--project`, `--json`
 - CI: the weekly run lists its five slowest steps in the run summary (`scripts/ci-step-times.py`)
 - A deploy that takes twice its usual time, or has not reached its build after ten minutes, shows "Stuck? Log" next to its state, also while it is still starting
 - CI: a pull request that changes only docs, the website or Markdown skips the two macOS jobs (`scripts/ci-mac-needed.sh`); a new `ci-ok` job always runs and is red when any needed job failed

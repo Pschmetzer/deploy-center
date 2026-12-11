@@ -7,7 +7,7 @@ Nichts davon startet einen Build, Deploy oder Rollback; wer etwas schreibt, schr
 Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde, **App** = braucht Swift (nur auf dem Mac prüfbar).
 
 ## Journal lesen, anders gezeigt
-1. `deploys heatmap` – Kalender-Heatmap der letzten Wochen im Terminal (ein Block je Tag, Dunkelheit = Zahl der Deploys, rot markiert = Tag mit Fehlschlag). Beleg: `digest`, `weeks`, `when` zählen, zeigen aber keine Tage; „heatmap" steht nur als App-Zeitleiste in IDEEN-4/6. Status: PR.
+1. `deploys heatmap` – Kalender-Heatmap der letzten Wochen im Terminal (ein Block je Tag, Dunkelheit = Zahl der Deploys, rot markiert = Tag mit Fehlschlag). Beleg: `digest`, `weeks`, `when` zählen, zeigen aber keine Tage; „heatmap" steht nur als App-Zeitleiste in IDEEN-4/6. Status: PR (`deploys heatmap`; der erste Stand lag nur auf einem Zweig).
 2. `deploys trend <p>` – eine Zeile Sparkline (`▁▂▅█`) je Projekt: Deploys je Tag, darunter Fehlschläge. Beleg: kein `spark`, `trend` in `deploys`, `docs/CLI.md`. Status: PR.
 3. `deploys handover` – Schichtübergabe als Text: offene Fehlschläge (kein späteres „live"), Notizen der letzten 24 h, geschlossenes Fenster, nächste Sperre. Beleg: `timeline`, `digest` zeigen Verlauf, nicht „was ist noch offen"; „handover" 0 Treffer in `deploys`. Status: PR.
 4. `deploys flaky` – Projekte, deren Build scheitert und kurz danach ohne neuen Anlass klappt (Wiederholung hilft). Beleg: `recovery` misst Dauer, nennt aber keine Wackler; „flak" nur in Test-Kontexten von IDEEN-11. Status: PR.
