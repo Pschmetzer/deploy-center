@@ -11,28 +11,25 @@ final class Store: ObservableObject {
     @Published var items: [Platform: [Item]] = [.vercel: [], .render: []] {
         didSet {
             waitingCache = [:]; allItemsCache = Platform.allCases.flatMap { items[$0] ?? [] }
-            // A platform's rows were unloaded (provider turned off): keep its last ticks now, the empty list is never saved.
-            for p in Platform.allCases where (items[p] ?? []).isEmpty && !(oldValue[p] ?? []).isEmpty {
-                SelectionMemory.save(p, rows: oldValue[p] ?? [])
-            }
+            // Rows unloaded (provider off): keep the last ticks now, an empty list is never saved.
+            for p in Platform.allCases where (items[p] ?? []).isEmpty { SelectionMemory.save(p, rows: oldValue[p] ?? []) }
             scheduleSelectionSave()
         }
     }
     /// `allItems`, rebuilt once per change of `items` instead of on every read.
     private var allItemsCache: [Item] = []
     private var selectionSaveTask: Task<Void, Never>?
-    /// The ticks are written once the rows stop changing: a loop over rows used to write them per row.
     /// Writes the ticks at once (the app is quitting); the pause would never end.
     func flushSelectionSave() {
         selectionSaveTask?.cancel(); selectionSaveTask = nil
         for p in Platform.allCases { SelectionMemory.save(p, rows: items[p] ?? []) }
     }
+    /// The ticks are written once the rows stop changing, not per row.
     private func scheduleSelectionSave() {
         selectionSaveTask?.cancel()
         selectionSaveTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 400_000_000)
-            guard !Task.isCancelled, let self else { return }
-            for p in Platform.allCases { SelectionMemory.save(p, rows: self.items[p] ?? []) }
+            if !Task.isCancelled { self?.flushSelectionSave() }
         }
     }
     /// `waiting(for:)` per set of platforms, until the rows or the hidden marks change: the window
