@@ -6,6 +6,8 @@ Jeder Deploy, jedes Rollback und jeder Abbruch, den Deploy Center startet, steht
 
 Wo es liegt: in der Journal-Datei der App (unter Linux im Konfigurationsordner); `DEPLOYS_JOURNAL` zeigt der CLI eine andere Datei.
 
+Zeilen, die `deploys` schreibt, sagen auch, wer den Befehl ausgeführt hat (`by`, siehe [TEAM.de.md](TEAM.de.md#wer-was-deployt-hat)).
+
 ## Prüfen
 
 ```bash

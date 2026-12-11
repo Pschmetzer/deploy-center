@@ -419,6 +419,7 @@ case "$(DEPLOYS_PUSHOVER_TOKEN=apptok123 DEPLOYS_PUSHOVER_USER=usr456 DEPLOYS_NO
   *apptok123*|*usr456*) fail "notify: a dry run never prints the Pushover keys" "printed" ;; *) ok "notify: a dry run never prints the Pushover keys" ;; esac
 DEPLOYS_PUSHOVER_TOKEN=apptok123 DEPLOYS_PUSHOVER_USER=usr456 DEPLOYS_NOTIFY_URL=https://api.pushover.net/1/messages.json notify/notify.sh >/dev/null
 expect "notify: the sent Pushover body has the keys" "$(jq -c '[.token, .user]' "$tmp/curl.body")" '["apptok123","usr456"]'
+expect "notify: the Pushover keys are no arguments of jq (ps would show them)" "$(grep -c -- '--arg [a-z]* "\${DEPLOYS_PUSHOVER' lib/post.sh)" 0
 expect "notify: Pushover by host" "$(DEPLOYS_PUSHOVER_TOKEN=a DEPLOYS_PUSHOVER_USER=b DEPLOYS_NOTIFY_URL=https://api.pushover.net/1/messages.json notify/notify.sh --dry-run | head -1)" "format: pushover"
 DEPLOYS_NOTIFY_PRIORITY=high DEPLOYS_NOTIFY_TAGS=rocket,warning DEPLOYS_NOTIFY_TOKEN=tk_secret123 DEPLOYS_NOTIFY_URL='https://ntfy.sh/topic' notify/notify.sh >/dev/null
 contains "notify: ntfy priority and tags" "$(cat "$tmp/curl.args")" $'Priority: high\n-H\nTags: rocket,warning'
@@ -1206,6 +1207,10 @@ skips=$((skips + $(grep -c '^skip' <<<"$ops_out")))
 # --- round 15: the deploy gate and perf gate against the ways around them (tests/r15.sh) ---
 if r15_out="$(tests/r15.sh 2>&1)"; then ok "r15: $(grep -c '^ok' <<<"$r15_out") checks (deploy gate, config edits, perf gate)"
 else fail "r15: deploy gate, perf gate" "$(grep '^FAIL' <<<"$r15_out" | head -8)"; fi
+
+# --- notify/watch.sh: the journal to chat and e-mail, routes, quiet hours, bursts (tests/notify-watch.sh) ---
+if nw_out="$(tests/notify-watch.sh 2>&1)"; then ok "notify watch: $(grep -c '^ok' <<<"$nw_out") checks (routes, quiet hours, bursts)"
+else fail "notify watch: routes, quiet hours, bursts" "$(grep '^FAIL' <<<"$nw_out" | head -8)"; fi
 
 echo
 if [ "$skips" -gt 0 ] && [ "${REQUIRE_ALL:-0}" = 1 ]; then
