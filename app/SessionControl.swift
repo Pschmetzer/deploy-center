@@ -417,11 +417,12 @@ enum SessionControlText {
 
     /// The search over the sessions (IDEEN-19 2): every word must appear in the folder as shown, the state,
     /// the last tool or the running command (masked); case is ignored. An empty search keeps all.
-    static func matches(_ s: ControlSession, _ query: String) -> Bool {
+    /// `label` is the session's own name (IDEEN-25 1), found too; nil in demo mode, as the row hides it there.
+    static func matches(_ s: ControlSession, _ query: String, label: String? = nil) -> Bool {
         let words = query.lowercased().split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else { return true }
         let hay = [Demo.mask(s.folder), s.state, state(s), s.lastTool ?? "", s.reason ?? "", s.reason.map(reasonText) ?? "",
-                   s.bash.map { LogTools.maskSecrets($0.command) } ?? ""]
+                   s.bash.map { LogTools.maskSecrets($0.command) } ?? "", label ?? ""]
             + s.calls.map { LogTools.maskSecrets($0.command) }
         let text = hay.joined(separator: "\n").lowercased()
         return words.allSatisfy { text.contains($0) }
@@ -934,7 +935,7 @@ struct SessionControlView: View {
                 }
             }
             if store.live.count > 1 || !search.isEmpty {
-                TextField(L("Search folder, state or command", "Ordner, Zustand oder Befehl suchen"), text: $search)
+                TextField(L("Search folder, name, state or command", "Ordner, Name, Zustand oder Befehl suchen"), text: $search)
                     .textFieldStyle(.roundedBorder).focused($searchFocused)
                     .background(Button("") { searchFocused = true }.keyboardShortcut("f").hidden())
                     .help(L("⌘F; every word must appear", "⌘F; jedes Wort muss vorkommen"))
@@ -959,7 +960,7 @@ struct SessionControlView: View {
                     VStack(spacing: 8) {
                         let ordered = SessionControlText.pinnedFirst(SessionControlText.ordered(store.live, by: sortOrder), pinned: store.pinned)
                         let found = SessionControlText.onlyWaiting(SessionControlText.shown(ordered, onlyStuck: onlyStuck), onlyWaitingOn)
-                            .filter { SessionControlText.matches($0, search) }
+                            .filter { SessionControlText.matches($0, search, label: SessionControlText.label($0, labels: store.labels, demo: Demo.on)) }
                         let quiet = SessionControlText.hidingQuiet(found, hideQuiet, pinned: store.pinned)
                         let shown = quiet.shown
                         ForEach(shown) { row($0) }
