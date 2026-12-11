@@ -689,6 +689,8 @@ struct AutoDeployAllowance: Decodable, Equatable {
     static func expiry<Key: CodingKey>(_ c: KeyedDecodingContainer<Key>, _ key: Key) throws -> Date {
         if let n = try? c.decode(Double.self, forKey: key) { return Date(timeIntervalSince1970: n > 1e12 ? n / 1000 : n) }
         let s = try c.decode(String.self, forKey: key)
+        // A number written as text ("1767225600" or "1767225600000") is a number.
+        if let n = Double(s.trimmingCharacters(in: .whitespaces)) { return Date(timeIntervalSince1970: n > 1e12 ? n / 1000 : n) }
         guard let d = isoPlain.date(from: s) ?? isoFraction.date(from: s) else {
             throw DecodingError.dataCorruptedError(forKey: key, in: c, debugDescription: "not a date: \(s)")
         }

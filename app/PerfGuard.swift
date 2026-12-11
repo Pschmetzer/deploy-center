@@ -31,6 +31,22 @@ struct PerfStatus: Decodable, Equatable {
     var pressure: Pressure? = nil
     var limits: Limits? = nil
     var disk: Disk? = nil
+
+    /// Tolerant: the agent and the script may differ in version; a missing part is a neutral value, not "no status".
+    init(from d: Decoder) throws {
+        let l = Lax(d)
+        guard let t = l.num("time") else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "perf status without time")) }
+        time = Int(t); level = l.str("level") ?? "green"; reasons = l.list("reasons"); admit = l.bool("admit") ?? true
+        load = l.obj("load") ?? Load(one: 0, cores: 1, perCore: 0)
+        swap = l.obj("swap") ?? Swap(usedMB: 0, freeMB: nil, swapoutMBPerMin: nil)
+        checks = l.obj("checks") ?? Checks(running: 0, cap: 0)
+        claudeSessions = l.num("claudeSessions").map { Int($0) } ?? 0; groups = l.list("groups")
+        memoryTight = l.bool("memoryTight"); memory = l.obj("memory"); pressure = l.obj("pressure"); limits = l.obj("limits"); disk = l.obj("disk")
+    }
+    init(time: Int, level: String, reasons: [String], admit: Bool, load: Load, swap: Swap, checks: Checks, claudeSessions: Int, groups: [Group]) {
+        self.time = time; self.level = level; self.reasons = reasons; self.admit = admit; self.load = load; self.swap = swap
+        self.checks = checks; self.claudeSessions = claudeSessions; self.groups = groups
+    }
 }
 
 /// A Docker stack from `deploys perf docker --json` (lib/perfdocker.sh).
@@ -137,13 +153,23 @@ final class PerfMonitor: ObservableObject {
         let f = Self.agentFile
         if let a = try? FileManager.default.attributesOfItem(atPath: f.path), let m = a[.modificationDate] as? Date,
            Date().timeIntervalSince(m) < 180, let d = try? Data(contentsOf: f),
-           let s = try? JSONDecoder().decode(PerfStatus.self, from: d) {
+           let s = decodeAgentFile(d) {
             if s != status { status = s }
             return
         }
         guard Date().timeIntervalSince(lastRun) >= 60 else { return }
         lastRun = Date()
         if let s = try? await Tool.json(["perf", "status", "--json"], as: PerfStatus.self, timeout: 30), s != status { status = s }
+    }
+
+    private var loggedDecodeError = false
+    /// The agent's file; a decoding error is written to the log once, not every 30 seconds.
+    private func decodeAgentFile(_ d: Data) -> PerfStatus? {
+        do { return try JSONDecoder().decode(PerfStatus.self, from: d) }
+        catch {
+            if !loggedDecodeError { loggedDecodeError = true; Log.write("perf status.json unreadable: \(error)") }
+            return nil
+        }
     }
 
     func refreshThermal() {
