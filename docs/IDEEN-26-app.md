@@ -13,7 +13,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 5. Vorlage zum laufenden Befehl: im Nachrichtenfenster „Frag nach dem Befehl“ setzt „Was macht `npm test` gerade, und wie lange dauert es noch?“ ins Feld (maskiert). Status: PR (`SessionControlText.commandQuestion`; nur solange ein Befehl läuft).
 6. Ungelesene Nachrichten zählen: oben „2 Nachrichten noch ungelesen“, wenn Sitzungen Nachrichten noch nicht abgeholt haben. Status: PR (`SessionControlText.unreadNote`; zählt Sitzungen, nicht einzelne Nachrichten, da der Herzschlag nur „wartet eine“ meldet).
 7. „Allen wartenden schreiben“: das Fenster nennt die Empfänger unter dem Feld, bevor man sendet. Status: PR (`SessionControlText.targetsLine`; höchstens sechs Namen, die Rückfrage vor dem Senden nennt alle).
-8. Esc leert die Suche im Sitzungsfenster. Status: offen.
+8. Esc leert die Suche im Sitzungsfenster. Status: PR (`EscapeClear.applies` wie im Hauptfenster; steht in der Liste der Tastenkürzel).
 
 ## Hauptfenster
 

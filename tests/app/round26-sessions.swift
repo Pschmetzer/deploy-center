@@ -15,7 +15,7 @@ import AppKit
     // 2: the sessions window has its own group in the shortcut list.
     let g = ShortcutCatalog.groups.first { $0.name == L("Claude Code sessions", "Claude-Code-Sitzungen") }
     expect("26-2 group", g != nil, true)
-    expect("26-2 keys", g?.entries.map(\.keys) ?? [], ["⌘F", "⌘R", "⌘J"])
+    expect("26-2 keys", g?.entries.map(\.keys) ?? [], ["⌘F", "⌘R", "⌘J", "esc"])
 }
 
 @MainActor func suite_round26_stopall() {
@@ -58,4 +58,12 @@ import AppKit
     expect("26-7 two", SessionControlText.targetsLine(one), L("To: shop, shop", "An: shop, shop"))
     let many = (1...8).map { controlSession("w\($0)", state: "waiting") }
     expect("26-7 cut", SessionControlText.targetsLine(many).hasSuffix(" …"), true)
+}
+
+@MainActor func suite_round26_escape() {
+    // 8: Esc empties a search that holds something; the key is listed for the sessions window.
+    expect("26-8 search set", EscapeClear.applies(search: "shop", onlyChanged: false), true)
+    expect("26-8 nothing to clear", EscapeClear.applies(search: " ", onlyChanged: false), false)
+    let g = ShortcutCatalog.groups.first { $0.name == L("Claude Code sessions", "Claude-Code-Sitzungen") }
+    expect("26-8 listed", g?.entries.contains { $0.keys == "esc" } ?? false, true)
 }
