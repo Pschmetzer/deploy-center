@@ -88,7 +88,7 @@ printf '#!/bin/bash\nexit 0\n' > "$tmp/bin/sleep"
 chmod +x "$tmp/bin"/*
 export PATH="$tmp/bin:$PATH"
 calls() { grep -c -- "$1" "$CALLS" 2>/dev/null || true; }
-reset() { : > "$CALLS"; rm -f "$FAKE_STATE"/*; }
+reset() { : > "$CALLS"; rm -f "${FAKE_STATE:?}"/*; }
 last_body() { local f; f="$(grep -o 'BODY\[body-[0-9]*\.json\]' "$CALLS" | tail -n 1 | tr -d '[]' | sed 's/^BODY//')"; cat "$FAKE_STATE/$f"; }
 
 # shellcheck source=../../providers/digitalocean.sh

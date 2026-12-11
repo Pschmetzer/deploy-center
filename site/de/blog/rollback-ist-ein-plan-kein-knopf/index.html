@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ein Rollback ist ein Plan, kein Knopf · Deploy Center</title>
+<meta name="description" content="Der Rollback-Knopf ist schnell, beantwortet aber keine der schweren Fragen: zurück worauf, wer entscheidet, was ist mit der Datenbank. Ein kurzer Plan mit den Befehlen.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/blog/rollback-ist-ein-plan-kein-knopf/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/blog/rollback-is-a-plan-not-a-button/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/blog/rollback-ist-ein-plan-kein-knopf/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/blog/rollback-is-a-plan-not-a-button/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-11">
+<meta property="article:published_time" content="2026-12-11">
+<meta property="og:title" content="Ein Rollback ist ein Plan, kein Knopf · Deploy Center">
+<meta property="og:description" content="Der Rollback-Knopf ist schnell, beantwortet aber keine der schweren Fragen: zurück worauf, wer entscheidet, was ist mit der Datenbank. Ein kurzer Plan mit den Befehlen.">
+<meta property="og:url" content="https://deploycenter.app/de/blog/rollback-ist-ein-plan-kein-knopf/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Ein Rollback ist ein Plan, kein Knopf · Deploy Center">
+<meta name="twitter:description" content="Der Rollback-Knopf ist schnell, beantwortet aber keine der schweren Fragen: zurück worauf, wer entscheidet, was ist mit der Datenbank. Ein kurzer Plan mit den Befehlen.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="alternate" type="application/atom+xml" title="Deploy Center blog" href="/de/blog/feed.xml">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Ein Rollback ist ein Plan, kein Knopf",
+  "description": "Der Rollback-Knopf ist schnell, beantwortet aber keine der schweren Fragen: zurück worauf, wer entscheidet, was ist mit der Datenbank. Ein kurzer Plan mit den Befehlen.",
+  "url": "https://deploycenter.app/de/blog/rollback-ist-ein-plan-kein-knopf/",
+  "mainEntityOfPage": "https://deploycenter.app/de/blog/rollback-ist-ein-plan-kein-knopf/",
+  "datePublished": "2026-12-11",
+  "dateModified": "2026-12-11",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Macht ein Rollback eine Datenbank-Migration rückgängig?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Plane die Migration so, dass sie auch mit dem alten Build läuft, oder behandle sie getrennt."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Blockieren Deploy-Fenster einen Rollback?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Rollbacks, Previews und verify laufen auch in einem geschlossenen Fenster."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Kann ein Agent zurückrollen?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nur wenn du es erlaubst. Der MCP-Server listet ein Rollback-Werkzeug nur, wenn er mit DEPLOYS_MCP_ALLOW_DEPLOY=1 gestartet wurde, und er fragt dich vor jedem."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Blog",
+    "item": "https://deploycenter.app/de/blog/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Ein Rollback ist ein Plan",
+    "item": "https://deploycenter.app/de/blog/rollback-ist-ein-plan-kein-knopf/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/blog/">Blog</a></p>
+<h1>Ein Rollback ist ein Plan, kein Knopf</h1>
+<p class="answer">Der Rollback eines Anbieters zeigt Production auf einen Build, der schon existiert, und ist deshalb schnell. Er macht keine Migration und keine Umgebungsänderung rückgängig und sagt dir nicht, auf welchen Deploy du zurückgehst. Schreibe diese Antworten auf, bevor du sie brauchst.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-11">11. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="langnote"><a href="/blog/rollback-is-a-plan-not-a-button/" hreflang="en" lang="en">English version</a></p>
+
+<h2 id="what">Was ein Rollback tut und was nicht</h2>
+<p>Er baut nichts neu und dauert deshalb Sekunden. Datenbank-Migrationen und geänderte Umgebungsvariablen lässt er, wie sie sind. Bei Render mit Auto-Deploy an deployt der nächste Push wieder und ersetzt den Rollback; bei Vercel prüfe nach einem Rollback das Dashboard, denn Production-Domains brauchen eventuell eine Promotion, bevor neue Deployments wieder zugewiesen werden.</p>
+<h2 id="which">Wisse, wohin du zurückgehst</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys history web 5
+deploys risk web
+deploys diff web</code></pre>
+<p><code>history</code> zeigt die letzten Deploys mit Zeit, Zustand, Commit und Quelle: Lies es vor einem Rollback, nicht währenddessen. <code>risk</code> gibt Grün, Gelb oder Rot für das, was wartet (Migrationen, Lockfiles, Konfiguration, Größe), und <code>diff</code> zeigt Commits und Dateien zwischen dem, was live ist, und dem Branch.</p>
+<h2 id="who">Entscheide, wer, und wann es von selbst geschieht</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys verify web --path /health</code></pre>
+<p><code>verify</code> fragt die Seite nach einem Deploy. Die Prüfung scheitert nur, wenn alle drei Antworten 5xx sind oder ausbleiben; dann zählt es 10 Sekunden herunter und rollt zurück, außer du drückst Strg-C oder gabst <code>--no-rollback</code> an. Exit 0 ist gesund, 1 zurückgerollt, 2 gescheitert und nicht zurückgerollt, 3 nichts geprüft. Entscheide, welche Projekte von selbst zurückrollen und bei welchen erst ein Mensch gefragt wird.</p>
+<h2 id="after">Danach</h2>
+<p>Prüfe die Seite, nicht das Dashboard: die Startseite, einen Pfad, der die Datenbank berührt, und deine Health-Route. Schreibe dann eine Zeile ins Journal mit <code>deploys note web "zurückgerollt, Migration 42 noch angewendet"</code>, damit die nächste Person sie in <code>timeline</code> sieht.</p>
+
+<h2 id="faq">Fragen</h2>
+  <details><summary>Macht ein Rollback eine Datenbank-Migration rückgängig?</summary><p>Nein. Plane die Migration so, dass sie auch mit dem alten Build läuft, oder behandle sie getrennt.</p></details>
+  <details><summary>Blockieren Deploy-Fenster einen Rollback?</summary><p>Nein. Rollbacks, Previews und verify laufen auch in einem geschlossenen Fenster.</p></details>
+  <details><summary>Kann ein Agent zurückrollen?</summary><p>Nur wenn du es erlaubst. Der MCP-Server listet ein Rollback-Werkzeug nur, wenn er mit <code>DEPLOYS_MCP_ALLOW_DEPLOY=1</code> gestartet wurde, und er fragt dich vor jedem.</p></details>
+
+<div class="ctabox">
+  <h2>Du nutzt Vercel oder Render?</h2>
+  <p>Deploy Center schaltet Auto-Deploy bei Vercel und Render mit einem Klick ab, Netlify und andere Hosts sind optional, und es deployt, was sich geändert hat, wenn du es entscheidest. Kostenlos und Open Source für macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für den Mac laden</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  </div>
+</div>
+
+<p class="reference"><b>Nachschlagen:</b> <a href="/docs/safe-deploy/" lang="en">Safe deploys</a></p>
+
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/automatischer-rollback-nach-deploy/">Automatisch zurückrollen, wenn ein Deploy die Seite kaputt macht</a></li>
+  <li><a href="/guides/roll-back-vercel-render-deployment/" lang="en">Roll back a bad deploy on Vercel or Render</a></li>
+  <li><a href="/de/blog/freitags-freeze-ist-eine-einstellung/">Ein Freitags-Freeze sollte eine Einstellung sein, keine Regel</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site" lang="en"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html" lang="de">Impressum</a></li>
+      <li><a href="/datenschutz.html" lang="de">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

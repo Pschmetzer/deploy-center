@@ -59,7 +59,7 @@ printf '#!/bin/bash\n[ -n "${SLEEP_STARTS:-}" ] && touch "$FAKE_STATE/started"\n
 chmod +x "$tmp/bin"/*
 export PATH="$tmp/bin:$PATH"
 calls() { grep -c -- "$1" "$CALLS" 2>/dev/null || true; }
-reset() { : > "$CALLS"; rm -f "$FAKE_STATE"/*; rm -f "$DEPLOYS_CONFIG/coolify-off.json"; }
+reset() { : > "$CALLS"; rm -f "${FAKE_STATE:?}"/*; rm -f "$DEPLOYS_CONFIG/coolify-off.json"; }
 
 # shellcheck source=../../providers/coolify.sh
 . ./providers/coolify.sh
