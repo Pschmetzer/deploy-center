@@ -3,6 +3,14 @@
 ## Unreleased
 
 - `deploys group add` prints the order as "Group stack: api -> web" again, instead of "Group stack: -> api -> web"
+- Claude Code sessions window: "Hide" clears the "Just ended" lines until another session ends.
+- Claude Code sessions window: the message sheet shows what the session is doing right now.
+- Claude Code sessions window: an "Only pinned" switch.
+- Claude Code sessions window: right-click the transcript button to copy the transcript's path (not in demo mode).
+- Claude Code sessions window: right-click a line under "Just ended" to copy the command that resumes that session.
+- Claude Code sessions window: sort by name, the own name or else the folder.
+- `deploys disk clear dedupe`: byte-identical files of 64 KB and more in node_modules folders and Claude worktrees under the clean roots become APFS clones of one copy (macOS); programs see the same files, the blocks are shared. The plan (`--json`) says how many files and how many GB. In Free Disk Space: "Share copies …", with confirmation
+- Claude Code sessions window: an optional reminder when a session has waited 15 minutes for a message.
 - `deploys morning` names the Claude Code sessions that need someone: "Claude Code: 1 stuck (shop), 1 waits for you" (`sessions` in `--json`); no line when none does
 - Main window: ⌥⌘I copies the live commit (SHA) of the highlighted row.
 - Faster start of every `deploys` command (about half the time: 11 process starts instead of 56 before the first line of work); the app calls it many times a minute. `scripts/bench.sh` now also times the start alone and `list --json`

@@ -150,6 +150,10 @@ enum SessionControlText {
     /// Send is on for a text that is not empty and not too long.
     static func canSend(_ text: String) -> Bool { (1...maxMessage).contains(messageLength(text)) }
 
+    /// What the session does now, for the top of its message sheet (IDEEN-27 6): an open question first, then the
+    /// running command (masked), then the last step. Nil when nothing is known.
+    static func sheetContext(_ s: ControlSession) -> String? { askingHint(s) ?? bash(s) ?? lastStep(s) }
+
     /// A question about the running command (IDEEN-26 5): "What is `npm test` doing, and how long will it take?",
     /// the command masked and cut at 80 characters. Nil while no command runs.
     static func commandQuestion(_ s: ControlSession) -> String? {
@@ -194,6 +198,10 @@ enum SessionControlText {
         let t = now.timeIntervalSince1970
         return Array(all.filter { !$0.live && ($0.lastAt.map { t - $0 <= 600 && t - $0 >= -60 } ?? false) }
             .sorted { ($0.lastAt ?? 0) > ($1.lastAt ?? 0) }.prefix(5))
+    }
+    /// The "Just ended" lines without those hidden by the person (IDEEN-27 7); one that ends later shows again.
+    static func unhiddenEnded(_ ended: [ControlSession], hidden: Set<String>) -> [ControlSession] {
+        ended.filter { !hidden.contains($0.session) }
     }
     /// "shop · ended 3 min ago" or "shop · gone 3 min ago (its process no longer runs)".
     static func endedLine(_ s: ControlSession, now: Date) -> String {
@@ -457,9 +465,18 @@ enum SessionControlText {
             return a != b ? a < b : ($0.folder.lowercased(), $0.session) < ($1.folder.lowercased(), $1.session)
         }
     }
-    /// The list in the order the picker names: "idle", "load", "new", or the usual one.
-    static func ordered(_ live: [ControlSession], by order: String) -> [ControlSession] {
+    /// "By name" (IDEEN-27 2): the stuck ones stay on top, then by the own name, else the folder, case ignored.
+    static func byName(_ live: [ControlSession], labels: [String: String], demo: Bool) -> [ControlSession] {
+        let name = { (s: ControlSession) in (label(s, labels: labels, demo: demo) ?? s.folder).lowercased() }
+        return live.sorted {
+            let a = ($0.stuck ? 0 : 1, name($0), $0.session), b = ($1.stuck ? 0 : 1, name($1), $1.session)
+            return a < b
+        }
+    }
+    /// The list in the order the picker names: "idle", "load", "new", "name" (with `labels`), or the usual one.
+    static func ordered(_ live: [ControlSession], by order: String, labels: [String: String] = [:], demo: Bool = false) -> [ControlSession] {
         switch order {
+        case "name": return byName(live, labels: labels, demo: demo)
         case "idle": return byIdle(live)
         case "load": return byLoad(live)
         case "new": return byStart(live)
@@ -495,6 +512,12 @@ enum SessionControlText {
     /// "Only waiting (n)" (IDEEN-22 5): the live sessions in the state waiting, the ones a message to all reaches.
     static func onlyWaiting(_ list: [ControlSession], _ on: Bool) -> [ControlSession] { on ? list.filter { $0.state == "waiting" && !$0.stuck } : list }
     static func onlyWaitingTitle(_ n: Int) -> String { L("Only waiting (\(n))", "Nur wartende (\(n))") }
+    /// Only the pinned sessions (IDEEN-27 5); with none pinned among them the list stays whole.
+    static func onlyPinned(_ list: [ControlSession], _ on: Bool, pinned: Set<String>) -> [ControlSession] {
+        let hit = list.filter { pinned.contains($0.session) }
+        return on && !hit.isEmpty ? hit : list
+    }
+    static func onlyPinnedTitle(_ n: Int) -> String { L("Only pinned (\(n))", "Nur angeheftete (\(n))") }
     static func onlyStuckTitle(_ n: Int) -> String { L("Only stuck (\(n))", "Nur hängende (\(n))") }
 
     /// "Could not read the sessions: … · as of 3 min ago (10:02)"
@@ -514,6 +537,12 @@ enum SessionControlText {
     static func copyablePath(_ s: ControlSession, demo: Bool) -> String? {
         guard !demo, s.cwd.hasPrefix("/") else { return nil }
         return s.cwd
+    }
+
+    /// The transcript path to copy (IDEEN-27 4): an absolute path, not in demo mode (it holds the real folder names).
+    static func copyableTranscript(_ s: ControlSession, demo: Bool) -> String? {
+        guard !demo, let t = s.transcript, t.hasPrefix("/") else { return nil }
+        return t
     }
 
     /// The transcript file for the Finder (IDEEN-22 8): an absolute path that exists, nil otherwise.
@@ -704,6 +733,18 @@ enum SessionControlText {
     }
     static let endedNotifyKey = "sessionControlEndedNotify"
 
+    /// Sessions waiting 15 minutes or more for a message (IDEEN-27 1), not stuck, no question open, not muted, and not
+    /// announced for this wait yet (one key per session and its last event); and the keys to keep. `seen` nil is the
+    /// first look: nothing is announced.
+    static func newlyLongWaiting(_ all: [ControlSession], seen: Set<String>?, muted: Set<String>) -> (announce: [ControlSession], keep: Set<String>) {
+        let waits = all.filter { $0.live && !$0.stuck && $0.state == "waiting" && $0.asking == nil && ($0.idleS ?? 0) >= 900 }
+        let key = { (s: ControlSession) in "\(s.session):\(Int(s.lastAt ?? 0))" }
+        let keep = Set(waits.map(key))
+        guard let seen else { return ([], keep) }
+        return (waits.filter { !seen.contains(key($0)) && !muted.contains($0.session) }, keep)
+    }
+    static let longWaitNotifyKey = "sessionControlLongWaitNotify"
+
     /// The keys to announce now, and the keys to remember (only what is still stuck, so the memory stays small).
     static func newlyStuck(_ all: [ControlSession], seen: Set<String>) -> (announce: [ControlSession], keep: Set<String>) {
         let stuck = all.filter { $0.live && $0.stuck }
@@ -805,6 +846,7 @@ final class SessionControlStore: ObservableObject {
             if s != sessions { sessions = s }
             failed = nil; loaded = true; loadedAt = Date()
             tellEnded(s, muted: muted)
+            tellLongWaiting(s, muted: muted)
             let keep = SessionControlText.pruneMuted(muted, live: SessionControlText.live(s))
             if keep != muted { muted = keep; UserDefaults.standard.set(Array(keep), forKey: "sessionControlMuted") }
             let ids = Set(SessionControlText.live(s).map(\.session))
@@ -850,6 +892,22 @@ final class SessionControlStore: ObservableObject {
                           L("\(Demo.mask(x.folder)): a permission question is open. Answer it in its terminal.",
                             "\(Demo.mask(x.folder)): eine Berechtigungsfrage ist offen. Beantworte sie in ihrem Terminal."),
                           id: "control-asking-" + x.session)
+        }
+    }
+
+    /// The waits already announced (IDEEN-27 1); nil until the first look.
+    private var waitSeen: Set<String>?
+    /// "shop has waited 15 min for you": once per wait, only when switched on (off at first).
+    private func tellLongWaiting(_ s: [ControlSession], muted: Set<String>) {
+        let r = SessionControlText.newlyLongWaiting(s, seen: waitSeen, muted: muted)
+        waitSeen = r.keep
+        let d = UserDefaults.standard
+        guard d.bool(forKey: SessionControlText.longWaitNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true,
+              !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
+        for x in r.announce {
+            Notify.remind(L("A Claude Code session waits for you", "Eine Claude-Code-Sitzung wartet auf dich"),
+                          L("\(Demo.mask(x.folder)) has waited 15 minutes for a message.", "\(Demo.mask(x.folder)) wartet seit 15 Minuten auf eine Nachricht."),
+                          id: "control-wait-" + x.session)
         }
     }
 
@@ -1002,10 +1060,16 @@ struct SessionControlView: View {
     @State private var drafts: [String: String] = [:]
     /// Notifications paused until this time (IDEEN-24 6); 0: not paused.
     @AppStorage(SessionControlText.pauseKey) private var pausedUntil: Double = 0
+    /// A reminder for a session waiting 15 minutes (IDEEN-27 1); off at first.
+    @AppStorage(SessionControlText.longWaitNotifyKey) private var longWaitNotify = false
     /// A notification when a session ends (IDEEN-23 3); off at first.
     @AppStorage(SessionControlText.endedNotifyKey) private var endedNotify = false
     /// Only the sessions of one origin (IDEEN-25 4); "" for all. Not remembered: the origins change.
     @State private var originFilter = ""
+    /// The "Just ended" sessions the person hid (IDEEN-27 7); only while the window is open.
+    @State private var hiddenEnded: Set<String> = []
+    /// Only the pinned sessions (IDEEN-27 5); remembered.
+    @AppStorage("sessionControlOnlyPinned") private var onlyPinnedOn = false
     /// The waiting sessions right under the stuck ones (IDEEN-25 8); remembered.
     @AppStorage("sessionControlWaitingFirst") private var waitingFirstOn = false
     /// Hide the quiet sessions (IDEEN-23 5); remembered.
@@ -1081,6 +1145,11 @@ struct SessionControlView: View {
                     .help(L("Send a test notification, to see whether macOS shows those of the sessions",
                             "Eine Test-Mitteilung senden, um zu sehen, ob macOS die der Sitzungen zeigt"))
                     .accessibilityLabel(L("Test notification", "Test-Mitteilung"))
+                Toggle(isOn: $longWaitNotify) { Image(systemName: "hourglass") }
+                    .toggleStyle(.button).controlSize(.small)
+                    .help(L("A reminder when a session has waited 15 minutes for a message (once per wait, not for muted ones)",
+                            "Eine Erinnerung, wenn eine Sitzung seit 15 Minuten auf eine Nachricht wartet (einmal je Warten, nicht für stumm geschaltete)"))
+                    .accessibilityLabel(L("Remind me of waiting sessions", "An wartende Sitzungen erinnern"))
                 Toggle(isOn: $endedNotify) { Image(systemName: "flag.checkered") }
                     .toggleStyle(.button).controlSize(.small)
                     .help(L("A notification when a session ends (not for muted ones)", "Eine Mitteilung, wenn eine Sitzung endet (nicht für stumm geschaltete)"))
@@ -1091,6 +1160,7 @@ struct SessionControlView: View {
                         Text(L("Longest idle first", "Am längsten still zuerst")).tag("idle")
                         Text(L("Most load first", "Höchste Last zuerst")).tag("load")
                         Text(L("Newest first", "Neueste zuerst")).tag("new")
+                        Text(L("By name", "Nach Name")).tag("name")
                     }
                     .labelsHidden().fixedSize().controlSize(.small)
                     .help(L("The order of the sessions; the stuck ones stay on top", "Reihenfolge der Sitzungen; hängende bleiben oben"))
@@ -1111,6 +1181,12 @@ struct SessionControlView: View {
                         }
                         .labelsHidden().fixedSize().controlSize(.small)
                         .help(L("Only the sessions from one place: the terminal, an editor or the desktop app", "Nur die Sitzungen von einem Ort: Terminal, Editor oder Desktop-App"))
+                    }
+                    let pinnedLive = store.live.filter { store.pinned.contains($0.session) }.count
+                    if pinnedLive > 0 {
+                        Toggle(SessionControlText.onlyPinnedTitle(pinnedLive), isOn: $onlyPinnedOn)
+                            .toggleStyle(.button).controlSize(.small)
+                            .help(L("Show only the pinned sessions", "Nur die angehefteten Sitzungen zeigen"))
                     }
                     Toggle(L("Waiting first", "Wartende zuerst"), isOn: $waitingFirstOn)
                         .toggleStyle(.button).controlSize(.small)
@@ -1147,8 +1223,8 @@ struct SessionControlView: View {
             } else {
                 ScrollView {
                     VStack(spacing: 8) {
-                        let ordered = SessionControlText.waitingFirst(SessionControlText.pinnedFirst(SessionControlText.ordered(store.live, by: sortOrder), pinned: store.pinned), waitingFirstOn)
-                        let found = SessionControlText.byOrigin(SessionControlText.onlyWaiting(SessionControlText.shown(ordered, onlyStuck: onlyStuck), onlyWaitingOn), originFilter)
+                        let ordered = SessionControlText.waitingFirst(SessionControlText.pinnedFirst(SessionControlText.ordered(store.live, by: sortOrder, labels: store.labels, demo: Demo.on), pinned: store.pinned), waitingFirstOn)
+                        let found = SessionControlText.onlyPinned(SessionControlText.byOrigin(SessionControlText.onlyWaiting(SessionControlText.shown(ordered, onlyStuck: onlyStuck), onlyWaitingOn), originFilter), onlyPinnedOn, pinned: store.pinned)
                             .filter { SessionControlText.matches($0, search, label: SessionControlText.label($0, labels: store.labels, demo: Demo.on)) }
                         let quiet = SessionControlText.hidingQuiet(found, hideQuiet, pinned: store.pinned)
                         let shown = quiet.shown
@@ -1187,11 +1263,24 @@ struct SessionControlView: View {
                     .help(L("The sessions and everything that runs under them, added up", "Die Sitzungen und alles, was unter ihnen läuft, zusammengezählt"))
             }
             if store.failed == nil {
-                let ended = SessionControlText.recentlyEnded(store.sessions, now: Date())
+                let ended = SessionControlText.unhiddenEnded(SessionControlText.recentlyEnded(store.sessions, now: Date()), hidden: hiddenEnded)
                 if !ended.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(L("Just ended", "Gerade beendet")).font(.caption.weight(.semibold))
-                        ForEach(ended) { Text(SessionControlText.endedLine($0, now: Date())).font(.caption) }
+                        HStack {
+                            Text(L("Just ended", "Gerade beendet")).font(.caption.weight(.semibold))
+                            Button(L("Hide", "Ausblenden")) { hiddenEnded.formUnion(ended.map(\.session)) }
+                                .buttonStyle(.link).controlSize(.small)
+                                .help(L("Hide these until another session ends", "Diese ausblenden, bis eine weitere Sitzung endet"))
+                        }
+                        ForEach(ended) { e in
+                            Text(SessionControlText.endedLine(e, now: Date())).font(.caption)
+                                // Right-click: the command that resumes it (IDEEN-27 3); only copied.
+                                .contextMenu {
+                                    if let c = SessionControlText.resumeCommand(e) {
+                                        Button(L("Copy the command to resume it", "Befehl zum Fortsetzen kopieren")) { Pasteboard.copy(c) }
+                                    }
+                                }
+                        }
                     }
                     .foregroundStyle(.secondary).opacity(0.7)
                 }
@@ -1287,6 +1376,9 @@ struct SessionControlView: View {
         .sheet(item: $composing) { s in
             VStack(alignment: .leading, spacing: 10) {
                 Text(L("Message to \(Demo.mask(s.folder))", "Nachricht an \(Demo.mask(s.folder))")).font(.headline)
+                if let c = SessionControlText.sheetContext(store.live.first(where: { $0.session == s.session }) ?? s) {
+                    Text(c).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
                 TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
                 if let n = SessionControlText.lengthNote(text) {
                     Text(n).font(.caption.monospacedDigit())
@@ -1505,7 +1597,13 @@ struct SessionControlView: View {
                 }
                 if let t = SessionControlText.transcriptURL(s) {
                     Button { NSWorkspace.shared.activateFileViewerSelecting([t]) } label: { Image(systemName: "doc.text") }
-                        .help(L("Show the session's transcript file in the Finder", "Die Verlaufsdatei der Sitzung im Finder zeigen"))
+                        .help(L("Show the session's transcript file in the Finder; right-click to copy its path",
+                                "Die Verlaufsdatei der Sitzung im Finder zeigen; Rechtsklick kopiert den Pfad"))
+                        .contextMenu {
+                            if let p = SessionControlText.copyableTranscript(s, demo: Demo.on) {
+                                Button(L("Copy the path", "Pfad kopieren")) { Pasteboard.copy(p) }
+                            }
+                        }
                         .accessibilityLabel(L("Show the transcript in Finder", "Verlauf im Finder zeigen"))
                 }
                 Button { Pasteboard.copy(SessionControlText.rowText(s)) } label: { Image(systemName: "doc.on.doc") }
