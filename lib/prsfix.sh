@@ -108,6 +108,9 @@ prs_resolve() {  # prs_resolve <row json>
   prs_git -C "$cache" fetch -q --no-tags origin "+refs/heads/$base:refs/remotes/origin/$base" "+refs/heads/$head:refs/remotes/origin/$head" </dev/null >/dev/null 2>&1 \
     || { PRS_D="could not fetch $base and $head"; return; }
   if [ "$(git -C "$cache" rev-parse "refs/remotes/origin/$head" 2>/dev/null)" != "$oid" ]; then PRS_R=moved; PRS_D="the branch moved since GitHub was read"; return; fi
+  # A stopped run leaves its folder behind: those older than 6 hours go first (and their worktree entries).
+  find "${TMPDIR:-/tmp}" -mindepth 1 -maxdepth 1 -type d -name 'deploys-prs.*' -mmin +360 -exec rm -rf {} + 2>/dev/null || true
+  git -C "$cache" worktree prune 2>/dev/null || true
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/deploys-prs.XXXXXX")"; wt="$tmp/wt"
   git -C "$cache" worktree add -q --detach "$wt" "refs/remotes/origin/$head" </dev/null >/dev/null 2>&1 || { rm -rf "$tmp"; PRS_D="could not check out $head"; return; }
   local ident=()
@@ -222,6 +225,9 @@ prs_run() {  # prs_run <dry: 1 or "">
       prs_event merge "$row" merged "merged into $(jq -r .base <<<"$row") ($m)"
     else prs_event merge "$row" failed "gh pr merge: $(printf '%s' "$why" | head -1 | cut -c1-160)"; fi
   done 3< <(jq -c '.prs[] | select(.state == "ready")' <<<"$report")
+
+  # Repos without CI: checked on this Mac, then merged (lib/prscheck.sh).
+  if declare -F prscheck_run >/dev/null; then PRS_BUSY="$busy" prscheck_run "$dry" "$report"; fi
 
   prs_put "$( [ -n "$first" ] && echo '.firstRunPending = false |' ) .lastRun = .run | del(.run)"
   jq -r '.lastRun | "  done: \([.actions[] | select(.result != "would")] | length) actions, \([.actions[] | select(.result == "would")] | length) would be done, \(.skips | length) skipped",
