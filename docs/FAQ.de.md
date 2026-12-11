@@ -122,3 +122,15 @@ Nein. Der Team-Modus hält ein Team einheitlich, erzwingt aber nichts: Wer ein V
 
 ## Mein geplanter GitHub-Workflow hat ohne Fehler aufgehört.
 GitHub schaltet einen `schedule:`-Workflow ab, wenn das Repo 60 Tage lang keine Aktivität hatte, und ein privates Repo, das nur das tägliche Deploy enthält, ist genau das. Schau ab und zu in den Actions-Tab und lass den Workflow melden, wenn ein Lauf fehlschlägt ([examples/README.md](../examples/README.md), englisch).
+
+## Wie deploye ich nur, was CI bestanden hat?
+`deploys deploy-changed --when-green --yes` deployt den Commit, dessen Checks bestanden haben. Auf ausstehende Checks wird gewartet (bis `--wait`, Standard 30 Minuten), rote werden übersprungen und die fehlgeschlagenen Checks genannt, und ein Commit ganz ohne Checks geht durch. In der App zeigt ein rotes CI „CI is red“, hält einen Deploy aber nicht zurück. Siehe [SAFE-DEPLOY.md](SAFE-DEPLOY.md).
+
+## Wie sehe ich, was Auto-Deploy kosten würde, bevor ich es abschalte?
+`deploys simulate` schätzt einen Monat Auto-Deploy neben einem Deploy pro Tag, aus den Pushes auf GitHub und dem durchschnittlichen Build jedes Projekts; `deploys ledger` zeigt, was das Abschalten bisher gespart hat. Jede Zahl ist eine Schätzung und sagt das. Siehe [ERSPARNIS.md](ERSPARNIS.md).
+
+## Kann ein KI-Agent für mich deployen?
+Nur wenn du es erlaubst. Der MCP-Server liest standardmäßig nur; die Werkzeuge für Deploy und Rollback gibt es nur, wenn er mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` gestartet wird, und selbst dann fragt er dich vor jedem. Deny-Regeln in den Einstellungen von Claude Code können sie ganz verbieten. Siehe [CLAUDE-CODE.de.md](CLAUDE-CODE.de.md).
+
+## Stoppt das Abschalten von Auto-Deploy auch Preview-Builds?
+Nicht immer, und es hängt vom Anbieter ab. Bei Netlify und Cloudflare Pages stoppt der Schalter auch Previews, wenn du sie nicht mit einer Regel behältst; bei Render sind Pull-Request-Previews eine eigene Einstellung; bei Vercel entscheidet ein Ignored Build Step pro Branch. Siehe [die Anbieter-Tabelle](providers/README.md).

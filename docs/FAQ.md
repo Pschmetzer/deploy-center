@@ -120,3 +120,15 @@ No. Team mode keeps a team consistent but enforces nothing: anyone with a Vercel
 
 ## My scheduled GitHub workflow stopped without an error.
 GitHub switches a `schedule:` workflow off when the repo has had no activity for 60 days, and a private repo that only holds the daily deploy is exactly that. Look at the Actions tab now and then, and let the workflow tell you when a run fails ([examples/README.md](../examples/README.md)).
+
+## How do I deploy only what passed CI?
+`deploys deploy-changed --when-green --yes` deploys the commit whose checks passed. Pending checks are waited for (up to `--wait`, default 30 minutes), red ones are skipped with the failed checks named, and a commit with no checks at all goes. In the app a red CI shows "CI is red" but does not hold a deploy back. See [SAFE-DEPLOY.md](SAFE-DEPLOY.md).
+
+## How do I see what auto-deploy would cost before I turn it off?
+`deploys simulate` estimates a month of auto-deploy next to deploying once a day, from the pushes on GitHub and each project's average build; `deploys ledger` shows what turning it off has saved. Every number is an estimate and says so. See [SAVINGS.md](SAVINGS.md).
+
+## Can an AI agent deploy for me?
+Only if you allow it. The MCP server is read-only by default; the deploy and rollback tools exist only when it is started with `DEPLOYS_MCP_ALLOW_DEPLOY=1`, and even then it asks you before each one. Deny rules in Claude Code's settings can refuse them outright. See [CLAUDE-CODE.md](CLAUDE-CODE.md).
+
+## Does turning off auto-deploy also stop preview builds?
+Not always, and it differs per host. On Netlify and Cloudflare Pages the switch stops previews too unless you keep them with a rule; on Render, pull request previews are a separate setting; on Vercel an Ignored Build Step decides per branch. See [the host table](providers/README.md).
