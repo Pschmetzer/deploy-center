@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Disk: "Where is the space?" shows what grew since the last scan: "+3.2 GB" next to each folder that grew, and a list of the 10 that grew most (`deploys disk map` keeps the previous map and adds `deltaKB` per folder)
+
 - `deploys doctor --text` also checks the settings files as `deploys lint` does: a broken `window.json` is a `FIX` line (and `--strict` exits 1)
 - Claude Code sessions window: under the list, the CPU and memory of all sessions added up ("All sessions: CPU 320 % · 6.2 GB")
 
