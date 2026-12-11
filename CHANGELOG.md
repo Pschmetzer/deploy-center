@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- MCP: `deploys_handover(hours?)`, a read-only tool over `deploys handover --json`: what still fails, the notes, the counts and the deploy window for the next person on duty
+
 - VS Code extension tests: the test of `activate` no longer races the removal of its temporary folder (it failed CI now and then with ENOTEMPTY)
 
 - `deploys perf brake pause 30m` pauses the load brake for a while (at most 24 hours; `deploys perf brake on` switches it back on): heavy commands start at once, from the Claude Code hook and `perf gate`. In Shortcuts: "Pause the load brake", "Switch the load brake on", and "Relieve the Mac", which lists the idle apps, dev servers and Docker stacks that would help and quits or pauses them only after you confirm.

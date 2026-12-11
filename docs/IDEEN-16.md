@@ -61,5 +61,5 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde, **
 34. Spickzettel-Fenster der Tastenkürzel (⌘/). Status: App.
 
 ## Zusammenspiel mit Claude Code
-35. `deploys handover --json` als schreibgeschütztes MCP-Werkzeug. Status: offen.
+35. `deploys handover --json` als schreibgeschütztes MCP-Werkzeug. Status: PR (`deploys_handover`).
 36. Der Ship-Skill liest `checklist` und nennt offene Punkte, bevor er `--yes` vorschlägt. Status: offen.
