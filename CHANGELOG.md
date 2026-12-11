@@ -3,6 +3,9 @@
 ## Unreleased
 
 - `deploys morning` names the Claude Code sessions that need someone: "Claude Code: 1 stuck (shop), 1 waits for you" (`sessions` in `--json`); no line when none does
+- Main window: ⌥⌘I copies the live commit (SHA) of the highlighted row.
+- Faster start of every `deploys` command (about half the time: 11 process starts instead of 56 before the first line of work); the app calls it many times a minute. `scripts/bench.sh` now also times the start alone and `list --json`
+- Main window: ⌥⌘U shows the waiting commits of the highlighted row on its git host.
 - MCP server: `deploys_control_log` (did a message reach a Claude Code session?) and `deploys_control_history` (the sessions that ended), both read-only and masked
 - Claude Code sessions window: Esc in the search field empties it.
 - Claude Code sessions window: the "Message all waiting" sheet names who gets the message.
