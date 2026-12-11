@@ -3,6 +3,11 @@
 ## Unreleased
 
 - Claude Code sessions window: the state of a row says in its tooltip what happened last.
+- `deploys doctor --text` checks session control once a Claude Code session has reported: when the newest heartbeat came, a note when none came for 7 days (option `session_control` off?), and a FIX when others can read its files
+- `deploys control alert` (and `watch --notify`) also tells once when a permission question has been open for over 10 min (`--asking-min N`); it is answered in the session, never by Deploy Center
+- `deploys control alert` and `watch --notify` keep quiet in the hours of `DEPLOYS_CONTROL_QUIET` (e.g. `22-7`); a hang that lasts is told once they are over
+- `deploys control history`: the Claude Code sessions that ended, with folder, start, how long they ran, tool calls and prompts. `deploys control clean` (also nightly) keeps one line per session it removes (the last 500)
+- `deploys control show <session>`: everything about one Claude Code session in one place (state, steps, Bash calls with pid and age, its limit, unread messages, the last handover); read only
 - `deploys control list --waiting`: only the sessions that wait for you (turn ended or a permission question open); exit 1 while one does, for scripts
 - `deploys control count [--json]`: only the numbers of the Claude Code sessions ("2 live · 1 stuck · 1 waiting"), for a status bar, tmux or a widget
 - Main window: ⌥⌘E opens the highlighted row in its own window.
