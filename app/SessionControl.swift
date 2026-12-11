@@ -207,6 +207,15 @@ enum SessionControlText {
         if let m = s.mb { parts.append(PerfText.gb(Int(m.rounded()))) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
+    /// "All sessions: CPU 320 % · 6.2 GB" under the list (IDEEN-22 7), from two sessions with figures on.
+    static func totals(_ live: [ControlSession]) -> String? {
+        let withCPU = live.compactMap(\.cpu), withMB = live.compactMap(\.mb)
+        guard max(withCPU.count, withMB.count) >= 2 else { return nil }
+        var parts: [String] = []
+        if !withCPU.isEmpty { parts.append("CPU \(Int(withCPU.reduce(0, +).rounded())) %") }
+        if !withMB.isEmpty { parts.append(PerfText.gb(Int(withMB.reduce(0, +).rounded()))) }
+        return L("All sessions: ", "Alle Sitzungen: ") + parts.joined(separator: " · ")
+    }
     /// An outlier worth a look: two cores or more busy, or 4 GB or more.
     static func heavy(_ s: ControlSession) -> Bool { (s.cpu ?? 0) >= 200 || (s.mb ?? 0) >= 4096 }
 
@@ -729,6 +738,10 @@ struct SessionControlView: View {
                         }
                     }
                 }
+            }
+            if store.failed == nil, let t = SessionControlText.totals(store.live) {
+                Text(t).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .help(L("The sessions and everything that runs under them, added up", "Die Sitzungen und alles, was unter ihnen läuft, zusammengezählt"))
             }
             if store.failed == nil {
                 let ended = SessionControlText.recentlyEnded(store.sessions, now: Date())

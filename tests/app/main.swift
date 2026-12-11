@@ -43,6 +43,7 @@ MainActor.assumeIsolated {
     suite_round22_origin()
     suite_round22_waiting()
     suite_round22_status()
+    suite_round22_totals()
     suite_round21_sessions()
     suite_round21_runtime()
     suite_round21_folder()

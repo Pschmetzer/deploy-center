@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: under the list, the CPU and memory of all sessions added up ("All sessions: CPU 320 % · 6.2 GB")
+
 - Claude Code sessions window: "Status?" asks a session for its status with one click (not while a message still waits unread)
 
 - Claude Code sessions window: an "Only waiting (n)" switch next to "Only stuck" shows the sessions that wait for a message; one of the two at a time
