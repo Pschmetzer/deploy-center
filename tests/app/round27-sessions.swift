@@ -64,3 +64,9 @@ import AppKit
     expect("27-7 hidden", SessionControlText.unhiddenEnded([a, b], hidden: ["a"]).map(\.session), ["b"])
     expect("27-7 none hidden", SessionControlText.unhiddenEnded([a, b], hidden: []).count, 2)
 }
+
+@MainActor func suite_round27_folderhelp() {
+    // 8: the whole path as tooltip; only the folder in demo mode.
+    expect("27-8 path", SessionControlText.folderHelp(controlSession20("a"), demo: false), "/w/shop")
+    expect("27-8 demo", SessionControlText.folderHelp(controlSession20("a"), demo: true).contains("/"), false)
+}

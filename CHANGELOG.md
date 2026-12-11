@@ -3,6 +3,16 @@
 ## Unreleased
 
 - `deploys prs check auto` sets up the local check for every repo you pushed to in the last 30 days (command read from package.json, Package.swift, a Makefile or Python tests; nothing to run means merged when clean) and requires `deploy-center/verify` on its default branch where GitHub allows it. A pull request the check fails is fixed by Claude on this Mac with a new commit on its branch and checked again; nothing is ever closed or force-pushed.
+- Session control counts failed tool calls per session (`failures`); `deploys control show` and `history` name them
+- `deploys control alert --waiting-min N` (or `DEPLOYS_CONTROL_WAITING_MIN`): tells once when a Claude Code session finished its turn over N minutes ago and waits for you; off unless set
+- MCP `deploys_control_list` takes `waitingOnly`: only the sessions that wait for the human (turn ended or a permission question open)
+- `deploys control watch` takes the filters of `list`: `--stuck`, `--waiting`, `--folder <name>`
+- Keyboard shortcuts (⌘/): a search field filters the list.
+- `deploys control list --json` names each session's `folder` (the last part of its path)
+- Tab completion offers the subcommands of `deploys control` (list, count, show, send, abort, unsend, log, history, clean, watch, alert, limit)
+- Main window: ⌥⌘A copies the repo address of the highlighted row.
+- `deploys group add` prints the order as "Group stack: api -> web" again, instead of "Group stack: -> api -> web"
+- Claude Code sessions window: a long folder name is cut in the middle; its tooltip shows the whole path.
 - Claude Code sessions window: "Hide" clears the "Just ended" lines until another session ends.
 - Claude Code sessions window: the message sheet shows what the session is doing right now.
 - Claude Code sessions window: an "Only pinned" switch.
