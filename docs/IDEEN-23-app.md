@@ -13,7 +13,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 5. Alte Sitzungen ausblenden: Schalter „ruhige ausblenden“ für Sitzungen, die seit über zwei Stunden nichts getan haben und nicht warten. Status: PR (`SessionControlText.isQuiet`, `hidingQuiet`; angeheftete bleiben, eine Zeile nennt die Zahl der ausgeblendeten).
 6. Befehl zum Fortsetzen kopieren: `cd '<Ordner>' && claude --resume <ID>`, sicher in Anführungszeichen, für ein Terminal auf diesem Mac. Status: PR (`SessionControlText.resumeCommand`; Rechtsklick auf den ID-Knopf; nur kopiert, nie ausgeführt).
 7. Zeile als Text kopieren: Ordner, Zustand, laufender Befehl (Geheimnisse maskiert), Wartezeit – für einen Chat. Status: PR (`SessionControlText.rowText`; Knopf mit zwei Blättern je Zeile).
-8. „Nochmal senden“: das Nachrichtenfenster bietet die zuletzt an diese Sitzung geschickte Nachricht als Text an; abgeschickt wird erst mit „Senden“. Status: offen.
+8. „Nochmal senden“: das Nachrichtenfenster bietet die zuletzt an diese Sitzung geschickte Nachricht als Text an; abgeschickt wird erst mit „Senden“. Status: PR (`SessionControlText.againText`; Knopf „Letzte Nachricht übernehmen“, nur solange die App läuft).
 
 ## Hauptfenster
 

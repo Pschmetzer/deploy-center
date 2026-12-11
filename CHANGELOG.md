@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: "Use the last message" puts the message last sent to a session back into the field.
 - Claude Code sessions window: copy one session's row as a line of text for a chat (secrets masked).
 - Claude Code sessions window: right-click the session ID button to copy the command that resumes the session in its folder.
 - Claude Code sessions window: "Hide quiet" hides sessions that did nothing for over two hours and wait for nothing.

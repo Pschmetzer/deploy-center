@@ -126,6 +126,13 @@ enum SessionControlText {
          L("Stop the long-running command and say why it took so long.", "Beende den lang laufenden Befehl und sag, warum er so lange gebraucht hat.")]
     }
 
+    /// "Use the last message" in the message sheet (IDEEN-23 8): the last text sent to this session, unless the field
+    /// already holds it. Only fills the field; it is sent with Send.
+    static func againText(last: String?, current: String) -> String? {
+        guard let last, !last.isEmpty, last != current else { return nil }
+        return last
+    }
+
     /// The drafts after a message sheet closes (IDEEN-23 2): a cancelled text is kept for that session, an empty or
     /// sent one (`text` "") removes it. Only in memory, never written to disk: a draft may hold what should not be kept.
     static func keepDraft(_ text: String, for id: String, in drafts: [String: String]) -> [String: String] {
@@ -976,6 +983,12 @@ struct SessionControlView: View {
                 .fixedSize()
                 ownTemplates
                 .help(L("Puts a ready text into the field; it is sent only with Send", "Setzt einen fertigen Text ins Feld; gesendet wird erst mit Senden"))
+                if let again = SessionControlText.againText(last: store.lastSent[s.session]?.text, current: text) {
+                    Button(L("Use the last message", "Letzte Nachricht übernehmen")) { text = again }
+                        .controlSize(.small)
+                        .help(L("Puts the message last sent to this session into the field; it is sent only with Send",
+                                "Setzt die zuletzt an diese Sitzung gesendete Nachricht ins Feld; gesendet wird erst mit Senden"))
+                }
                 if let r = recent, !r.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L("Already handed over", "Schon übergeben")).font(.caption.weight(.semibold))
