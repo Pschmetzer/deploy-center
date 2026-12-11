@@ -238,6 +238,14 @@ enum SessionControlText {
         return parts.joined(separator: " · ")
     }
 
+    /// The whole sent line: the note, then "picked up" and the steps since, where known.
+    static func sentLine(_ text: String, at: Date, now: Date, pending: Bool, toolsAtSend: Double?, tools: Double?) -> String {
+        ([sentNote(text, at: at, now: now)] + [pickedUp(pending: pending), stepsSince(atSend: toolsAtSend, now: tools)].compactMap { $0 })
+            .joined(separator: " · ")
+    }
+    /// "picked up" after the sent line (IDEEN-28 2), once no message waits unread any more; nil while one waits.
+    static func pickedUp(pending: Bool) -> String? { pending ? nil : L("picked up", "abgeholt") }
+
     /// "since then 12 steps" after the sent line (IDEEN-28 1); nil without counts or before a step.
     static func stepsSince(atSend: Double?, now: Double?) -> String? {
         guard let a = atSend, let n = now, n > a else { return nil }
@@ -706,6 +714,12 @@ enum SessionControlText {
     static func isNew(_ s: ControlSession, now: Date) -> Bool {
         guard s.live, let start = s.startedAt, start > 0 else { return false }
         return now.timeIntervalSince1970 - start < 300
+    }
+
+    /// The tooltip on the runtime (IDEEN-28 3): the process ID, to find it in Activity Monitor; nil without one.
+    static func pidHelp(_ s: ControlSession) -> String? {
+        guard let p = s.pid, p > 0 else { return nil }
+        return L("Process ID \(p), as Activity Monitor shows it", "Prozess-ID \(p), wie die Aktivitätsanzeige sie zeigt")
     }
 
     /// The pace (IDEEN-25 2): "12 steps/h", once the session has run 30 minutes and made 10 steps; nil before.
@@ -1527,6 +1541,7 @@ struct SessionControlView: View {
                 }
                 if let r = SessionControlText.runtime(s, now: Date()) {
                     Text(r + (SessionControlText.pace(s, now: Date()).map { " · " + $0 } ?? "")).font(.caption).foregroundStyle(.tertiary)
+                        .help(SessionControlText.pidHelp(s) ?? "")
                 }
                 if let n = SessionControlText.sameFolder(store.live)[s.cwd] {
                     Label(SessionControlText.sameFolderText(n), systemImage: "square.on.square").font(.caption).foregroundStyle(.orange)
@@ -1560,8 +1575,8 @@ struct SessionControlView: View {
             if s.stuck, let r = s.reason { Text(SessionControlText.reasonText(r)).font(.caption).foregroundStyle(.orange) }
             if let sent = store.lastSent[s.session] {
                 TimelineView(.periodic(from: .now, by: 30)) { ctx in
-                    Text(SessionControlText.sentNote(sent.text, at: sent.at, now: ctx.date)
-                         + (SessionControlText.stepsSince(atSend: store.sentTools[s.session], now: s.tools).map { " · " + $0 } ?? ""))
+                    Text(SessionControlText.sentLine(sent.text, at: sent.at, now: ctx.date, pending: s.pending,
+                                                     toolsAtSend: store.sentTools[s.session], tools: s.tools))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }

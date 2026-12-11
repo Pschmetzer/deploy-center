@@ -20,3 +20,17 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde.
 8. `control history --summary`: je Ordner Zahl der Sitzungen, Laufzeit gesamt, Werkzeugaufrufe und Fehlschläge. Beleg: „wie viel Claude-Zeit ging diese Woche in den shop?“ braucht heute jq. Status: PR.
 
 Verworfen: „eine Nachricht an alle wartenden Sitzungen“ in der CLI – eine Sitzung, deren Zug beendet ist, ruft keinen Hook auf, bis jemand in ihr tippt; die Nachricht käme erst dann an.
+
+## Offen für die App (braucht die macOS-CI)
+
+Diese Ideen setzen auf den CLI-Teilen der Runden 22 und 23 auf; sie bleiben offen, bis sie mit Swift und der macOS-CI gebaut und geprüft werden können.
+
+9. Widget-Zeile „hängende Sessions“: die Zahlen aus `deploys control count --json` (stuck, asking, waiting) als eine Zeile im Mac-Widget. Status: offen.
+
+10. Das Sitzungsfenster nimmt `folder` aus `list --json`, statt den Pfad selbst zu schneiden, und zeigt `failures` („6 fehlgeschlagen“) in der Zeile. Status: offen.
+
+11. Ein Knopf „Verlauf“ im Sitzungsfenster zeigt `deploys control history --summary` (je Ordner Sitzungen, Zeit, Werkzeugaufrufe). Status: offen.
+
+12. Ruhezeiten (`DEPLOYS_CONTROL_QUIET`) auch für die Mitteilungen der App, eingestellt in ihren Einstellungen. Status: offen.
+
+Damit ist die CLI-Seite der Sitzungssteuerung für diese Runde ausgeschöpft: weitere Ideen dort wären Varianten des schon Gebauten.
