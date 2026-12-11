@@ -568,6 +568,12 @@ enum SessionControlText {
         return t + (n == 1 ? L(" · 1 step", " · 1 Schritt") : L(" · \(n) steps", " · \(n) Schritte"))
     }
 
+    /// "new" for the first five minutes after the start (IDEEN-25 3); a start a little in the future (clocks) counts too.
+    static func isNew(_ s: ControlSession, now: Date) -> Bool {
+        guard s.live, let start = s.startedAt, start > 0 else { return false }
+        return now.timeIntervalSince1970 - start < 300
+    }
+
     /// The pace (IDEEN-25 2): "12 steps/h", once the session has run 30 minutes and made 10 steps; nil before.
     static func pace(_ s: ControlSession, now: Date) -> String? {
         guard let start = s.startedAt, start > 0, let n = s.tools, n >= 10 else { return nil }
@@ -1208,6 +1214,12 @@ struct SessionControlView: View {
                     Text(o).font(.caption2).padding(.horizontal, 4).padding(.vertical, 1)
                         .background(Capsule().fill(Color.secondary.opacity(0.15)))
                         .help(L("Where this session runs", "Wo diese Sitzung läuft"))
+                }
+                if SessionControlText.isNew(s, now: Date()) {
+                    Text(L("new", "neu")).font(.caption2.weight(.semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 4).padding(.vertical, 1)
+                        .background(Capsule().fill(Color.accentColor))
+                        .help(L("Started less than five minutes ago", "Vor weniger als fünf Minuten gestartet"))
                 }
                 if let r = SessionControlText.runtime(s, now: Date()) {
                     Text(r + (SessionControlText.pace(s, now: Date()).map { " · " + $0 } ?? "")).font(.caption).foregroundStyle(.tertiary)

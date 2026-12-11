@@ -19,3 +19,11 @@ import AppKit
     let few = controlSession20("b", extra: #","startedAt":1000,"tools":4"#)
     expect("25-2 too few steps", SessionControlText.pace(few, now: Date(timeIntervalSince1970: 1000 + 7200)) ?? "nil", "nil")
 }
+
+@MainActor func suite_round25_new() {
+    // 3: new for five minutes after the start.
+    let s = controlSession20("a", extra: #","startedAt":1000"#)
+    expect("25-3 new", SessionControlText.isNew(s, now: Date(timeIntervalSince1970: 1000 + 120)), true)
+    expect("25-3 not any more", SessionControlText.isNew(s, now: Date(timeIntervalSince1970: 1000 + 300)), false)
+    expect("25-3 no start", SessionControlText.isNew(controlSession20("b"), now: Date()), false)
+}
