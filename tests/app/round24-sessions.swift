@@ -51,3 +51,14 @@ import AppKit
            L("Handed over to shop:", "An shop übergeben:") + "\n10:02 · send · Run the tests.")
     expect("24-5 nothing", SessionControlText.handedCopy(folder: "shop", lines: []), "")
 }
+
+@MainActor func suite_round24_pause() {
+    // 6: paused until a time in the future; 0 or a past time is not paused.
+    let now = Date(timeIntervalSince1970: 100_000)
+    expect("24-6 paused", SessionControlText.isPaused(until: 103_600, now: now), true)
+    expect("24-6 not set", SessionControlText.isPaused(until: 0, now: now), false)
+    expect("24-6 over", SessionControlText.isPaused(until: 99_000, now: now), false)
+    let t = uiTime(Date(timeIntervalSince1970: 103_600))
+    expect("24-6 text", SessionControlText.pauseText(until: 103_600, now: now) ?? "nil", L("Notifications paused until \(t)", "Mitteilungen pausiert bis \(t)"))
+    expect("24-6 no text when not paused", SessionControlText.pauseText(until: 0, now: now) ?? "nil", "nil")
+}
