@@ -126,6 +126,8 @@ final class PerfMonitor: ObservableObject {
         guard task == nil else { return }
         task = Task { [weak self] in
             while !Task.isCancelled {
+                // Screens off: nobody looks; the agent keeps its own watch. Else the beat follows PollPace (battery, load, heat).
+                if await MainActor.run(body: { PollPace.screensAsleep }) { try? await Task.sleep(nanoseconds: 30_000_000_000); continue }
                 await self?.refresh()
                 self?.refreshThermal()
                 await self?.refreshDocker()
@@ -136,7 +138,8 @@ final class PerfMonitor: ObservableObject {
                 let fresh = s.map { Date().timeIntervalSince1970 - Double($0.time) < 180 } ?? false
                 await AppQuitter.shared.tick(level: fresh ? (s?.level ?? "unknown") : "unknown", memoryTight: fresh && (s?.memoryTight ?? false))
                 await ReliefCenter.shared.tick()  // "Relieve the Mac": suggestions and resuming (ReliefView.swift)
-                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                let f = await MainActor.run { PollPace.now }
+                try? await Task.sleep(nanoseconds: UInt64(30 * f) * 1_000_000_000)
             }
         }
     }

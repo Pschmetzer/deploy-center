@@ -19,6 +19,7 @@ final class Store: ObservableObject {
     /// `allItems`, rebuilt once per change of `items` instead of on every read.
     private var allItemsCache: [Item] = []
     private var selectionSaveTask: Task<Void, Never>?
+    var snapshotTask: Task<Void, Never>?
     /// Writes the ticks at once (the app is quitting); the pause would never end.
     func flushSelectionSave() {
         selectionSaveTask?.cancel(); selectionSaveTask = nil
@@ -81,7 +82,7 @@ final class Store: ObservableObject {
     @Published var costs: Costs?
     @Published var triggers: [Trigger] = []
     /// The platforms `deploys providers --json` reports (Vercel and Render without it), see Providers.swift.
-    @Published var providers: [ProviderInfo] = ProviderInfo.builtIn
+    @Published var providers: [ProviderInfo] = ProviderInfo.withOff(ProviderInfo.builtIn, off: Set(UserDefaults.standard.stringArray(forKey: "disabledProviders") ?? []))
     @Published var providersFromScript = false
 
     /// Costs and stray build triggers load after the lists; neither blocks deploying.
@@ -331,6 +332,14 @@ final class Store: ObservableObject {
         enabledProviders.compactMap { p in p.statusURL.map { (p.label, $0) } }
             + ProviderInfo.watchedGitHosts(repos: allItems.map(\.repo)).compactMap { g in URL(string: g.page).map { (g.label, $0) } }
     }
+    /// The status pages: their own cache, asked again with If-None-Match (a page that did not change answers with a few bytes).
+    nonisolated private static let statusSession: URLSession = {
+        let c = URLSessionConfiguration.default
+        c.urlCache = URLCache(memoryCapacity: 512 * 1024, diskCapacity: 0)
+        c.requestCachePolicy = .reloadRevalidatingCacheData
+        c.httpAdditionalHeaders = ["Accept": "application/json"]
+        return URLSession(configuration: c)
+    }()
     func checkProviders() async {
         let feeds = enabledProviders.compactMap { p in p.statusFeed.map { (p.label, $0.absoluteString) } }
             + ProviderInfo.watchedGitHosts(repos: allItems.map(\.repo)).map { ($0.label, $0.feed) }
@@ -339,7 +348,7 @@ final class Store: ObservableObject {
             for (k, feed) in feeds.enumerated() {
                 group.addTask {
                     guard let url = URL(string: feed.1),
-                          let (data, _) = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 10)),
+                          let (data, _) = try? await Self.statusSession.data(for: URLRequest(url: url, cachePolicy: .reloadRevalidatingCacheData, timeoutInterval: 10)),
                           let st = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["status"] as? [String: Any],
                           let indicator = st["indicator"] as? String else { return (k, nil, true) }
                     // Planned maintenance is no outage.
@@ -1241,6 +1250,7 @@ final class Store: ObservableObject {
         rowNames["\(p.cli)/\(id)"] = items[p]![i].name
         let was = items[p]![i].state
         items[p]![i].state = s
+        if was.isActive != s.isActive { scheduleSnapshot() }
         holdAwake()
         let runKey = "\(p.cli)/\(id)"
         if byPerson { endedByCancel.insert(runKey) } else if !s.isActive || s == .queued { endedByCancel.remove(runKey) }
