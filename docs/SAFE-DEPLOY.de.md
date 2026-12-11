@@ -149,6 +149,9 @@ deploys window --json   # {"denied":true,"reason":"fri 15:00–24:00",…}
 
 `deploys window` beendet sich mit 1, solange das Fenster geschlossen ist. Mit `--json` immer mit 0.
 
+Für ein Team in mehreren Zeitzonen zeigt `deploys zones --zones Europe/Berlin,America/New_York` die Sperrzeiten der
+nächsten 7 Tage in jeder Zone nebeneinander (die Liste kann in `zones.json` als `{"zones": [...]}` stehen).
+
 **In der App** fragt Deployen in der Bestätigung zuerst nach, wenn das Fenster geschlossen ist: „Das Deploy-Fenster
 ist zu“. Klicke auf **Trotzdem deployen …**, und nenne dann den Grund, der in den Deploy-Verlauf kommt.
 **Einstellungen → Deploy → Deploy-Fenster** bearbeitet dieselbe `window.json`: eine Zeit hinzufügen (Tage, von, bis,

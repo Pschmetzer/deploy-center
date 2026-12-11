@@ -1,0 +1,31 @@
+#!/bin/bash
+# deploys claim (lib/x-claim.sh): "I am on it" for a failure; runs out by itself; outages show it.
+. "$(dirname "$0")/lib.sh"
+export DEPLOYS_NOW=1800000000
+has "nobody yet" "$(cli claim)" "Nobody has claimed"
+has "claim" "$(cli claim shop "looking at the build")" "shop is claimed until"
+expect "stored for 4 h" "$(jq -c '.shop | [.note, .until - .at]' "$DEPLOYS_CONFIG/claims.json")" '["looking at the build",14400]'
+expect "list --json" "$(cli claim list --json | jq -c 'map(.project)')" '["shop"]'
+out="$(cli claim shop "rolling back" --for 1h 2>&1)"
+has "a second claim says it replaces the first" "$out" "was claimed already (looking at the build)"
+expect "and replaces it" "$(jq -r .shop.note "$DEPLOYS_CONFIG/claims.json")" "rolling back"
+# outages show the claim next to an open outage
+now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+printf '{"at":"%s","platform":"Vercel","name":"shop","result":"failed","detail":"build"}\n{"at":"%s","platform":"Vercel","name":"blog","result":"failed","detail":"build"}\n' "$now" "$now" > "$DEPLOYS_JOURNAL"
+export DEPLOYS_NOW="$(date +%s)"
+cli claim shop "on it" >/dev/null
+has "outages: the claim" "$(cli outages)" "OPEN since"
+has "outages: the note" "$(cli outages)" "claimed: on it"
+expect "outages --json" "$(cli outages --json | jq -c '[.outages[] | {name, c:(.claim.note // null)}] | sort_by(.name)')" '[{"name":"blog","c":null},{"name":"shop","c":"on it"}]'
+# it runs out by itself
+export DEPLOYS_NOW="$((DEPLOYS_NOW + 14401))"
+has "after 4 h nobody has it" "$(cli claim)" "Nobody has claimed"
+case "$(cli outages)" in *claimed*) fail "outages: a claim that ran out is not shown" "shown" ;; *) ok "outages: a claim that ran out is not shown" ;; esac
+cli claim blog "x" >/dev/null
+has "done" "$(cli claim --done blog)" "blog is free again"
+cli claim --done blog >/dev/null 2>&1; expect "done twice: exit 1" "$?" "1"
+cli claim blog >/dev/null 2>&1; expect "no note: exit 2" "$?" "2"
+cli claim blog x --for 2d >/dev/null 2>&1; expect "over 24 h: exit 2" "$?" "2"
+cli claim "../x" note >/dev/null 2>&1; expect "a path is no project: exit 2" "$?" "2"
+has "listed in more" "$(cli more)" "claim"
+exit "$fails"

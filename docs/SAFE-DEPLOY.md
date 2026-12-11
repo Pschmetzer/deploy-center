@@ -147,6 +147,9 @@ deploys window --json   # {"denied":true,"reason":"fri 15:00–24:00",…}
 
 `deploys window` exits 1 while the window is closed. With `--json` it always exits 0.
 
+For a team in several time zones, `deploys zones --zones Europe/Berlin,America/New_York` lists the closed times of
+the next 7 days in each zone side by side (the list can live in `zones.json` as `{"zones": [...]}`).
+
 **In the app**, Deploy in the confirmation asks first if the window is closed: "The deploy window
 is closed". Click **Deploy anyway…**, then give the reason, which goes to the deploy history.
 **Settings → Deploy → Deploy window** edits the same `window.json`: add a time (days, from, to,
