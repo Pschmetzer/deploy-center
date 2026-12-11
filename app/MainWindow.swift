@@ -1551,6 +1551,9 @@ struct ContentView: View {
                 Button(L("Copy the live commit of the highlighted row", "Live-Commit der hervorgehobenen Zeile kopieren")) { keySha() }
                     .keyboardShortcut("i", modifiers: [.command, .option])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Copy the repo address of the highlighted row", "Repo-Adresse der hervorgehobenen Zeile kopieren")) { keyRepoAddress() }
+                    .keyboardShortcut("a", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             }
             }
             }
@@ -1626,6 +1629,12 @@ struct ContentView: View {
         guard let sha = ListKeys.liveSha(i, demo: Demo.on) else { NSSound.beep(); return }
         Pasteboard.copy(sha)
         store.show(Store.Toast(text: ListKeys.shaToast(name: i.name, sha: sha), ok: true))
+    }
+    private func keyRepoAddress() {
+        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        guard let a = ListKeys.repoAddress(i, demo: Demo.on) else { NSSound.beep(); return }
+        Pasteboard.copy(a)
+        store.show(Store.Toast(text: ListKeys.addressToast(name: i.name), ok: true))
     }
     private func keyOpen() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }
