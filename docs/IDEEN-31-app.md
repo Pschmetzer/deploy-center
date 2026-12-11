@@ -18,4 +18,4 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 ## Hauptfenster
 
 9. ⌥⌘J kopiert die Notiz der hervorgehobenen Zeile. Status: PR (`ListKeys.noteCopy`; ohne Notiz und im Demo-Modus ein Piepton).
-10. ⌥⌘Y kopiert den Namen der hervorgehobenen Zeile, z. B. für `deploys` im Terminal (im Demo-Modus maskiert). Status: offen.
+10. ⌥⌘Y kopiert den Namen der hervorgehobenen Zeile, z. B. für `deploys` im Terminal (im Demo-Modus maskiert). Status: PR (`ListKeys.nameCopy`, `nameToast`).
