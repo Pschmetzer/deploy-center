@@ -88,6 +88,14 @@ enum LocalSessionsText {
         return r.joined(separator: ", ")
     }
 
+    /// Busy right now (more than 20 % CPU and not idle): ending it throws away running work.
+    static func isWorking(_ c: LocalClaudeSession) -> Bool { c.cpu > 20 && !c.idle }
+
+    static func workingWarning(_ c: LocalClaudeSession) -> String {
+        L("This session is working right now (\(Int(c.cpu)) % CPU). Ending it loses what it is doing.",
+          "Diese Sitzung arbeitet gerade (\(Int(c.cpu)) % CPU). Beenden verliert, was sie gerade tut.")
+    }
+
     static func name(_ c: LocalClaudeSession) -> String {
         Demo.mask(c.title.isEmpty ? c.folder : c.title)
     }
@@ -146,7 +154,9 @@ final class LocalSessionsMonitor: ObservableObject {
         let a = NSAlert()
         a.messageText = L("End the session “\(LocalSessionsText.name(c))”?", "Sitzung „\(LocalSessionsText.name(c))“ beenden?")
         let why = LocalSessionsText.reason(c), cap = why.prefix(1).uppercased() + why.dropFirst()
-        a.informativeText = L("\(cap). Its transcript file stays; the Claude app may show the session as stopped. Work it has not saved is lost.",
+        let working = LocalSessionsText.isWorking(c)
+        if working { a.alertStyle = .critical }
+        a.informativeText = (working ? LocalSessionsText.workingWarning(c) + "\n\n" : "") + L("\(cap). Its transcript file stays; the Claude app may show the session as stopped. Work it has not saved is lost.",
                               "\(cap). Die Transkript-Datei bleibt; die Claude-App zeigt die Sitzung evtl. als gestoppt. Nicht gesicherte Arbeit geht verloren.")
         // The safe answer is the default (Return); ending is the second button.
         a.addButton(withTitle: L("Keep running", "Weiterlaufen lassen"))
@@ -183,7 +193,7 @@ struct LocalSessionsMenuSection: View {
                     ForEach(s.bursts, id: \.pids) { b in Text(burstLine(b)) }
                     if !list.isEmpty { Divider() }
                     ForEach(list.prefix(15)) { c in
-                        Button(L("End ", "Beenden: ") + LocalSessionsText.line(c) + " …") { Task { await mon.close(c) } }
+                        Button((LocalSessionsText.isWorking(c) ? "🔴 " : "") + L("End ", "Beenden: ") + LocalSessionsText.line(c) + " …") { Task { await mon.close(c) } }
                     }
                     Divider()
                     Text(L("Asks first. Nothing is ended without your click.", "Fragt vorher. Ohne deinen Klick wird nichts beendet."))
