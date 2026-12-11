@@ -15,7 +15,7 @@ Feste Grenzen für jede Idee: Nichts genehmigt je eine Berechtigungsabfrage, än
 
 ## Sehen, ohne nachzufragen
 
-4. `deploys control watch [--every S]`: druckt die Liste alle paar Sekunden neu (Standard 5 s), bis Strg-C; `--count N` für Skripte und Tests. Status: offen.
+4. `deploys control watch [--every S]`: druckt die Liste alle paar Sekunden neu (Standard 5 s), bis Strg-C; `--count N` für Skripte und Tests. Status: PR.
 
 5. Mitteilung, wenn eine Sitzung hängt: `deploys control alert` schickt je hängender Sitzung einmal eine Mitteilung mit dem Ordnernamen („shop: ein Bash-Aufruf läuft seit 25 Min“), über den gewohnten Weg (`af_notify`, `DEPLOYS_NOTIFY_CMD`). Dieselbe Hänge-Episode meldet es nur einmal; `watch --notify` ruft es bei jedem Durchlauf. Status: offen.
 
