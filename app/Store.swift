@@ -65,11 +65,6 @@ final class Store: ObservableObject {
         return WaitReason.text(.init(keyMissing: keyOK == false, observer: observer, freezeClosed: f?.closed == true, freezeReason: f?.reason,
                                      queue: queueText(i), holdRule: WaitReason.holdRule(project: i.id, platform: i.platform, in: rulesConfig)))
     }
-    /// The newest ended deploy of each project from the journal ("platform/name"), for the error of a
-    /// failure from an earlier run under its row (IDEEN-17 3). Read at start and after each new entry.
-    @Published private(set) var lastEnded: [String: JournalEntry] = [:]
-    func reloadLastEnded() { lastEnded = Journal.lastEnded(Journal.load(limit: 500)) }
-    func earlierError(_ i: Item) -> String? { Row.earlierError(i, lastEnded["\(i.platform.rawValue)/\(i.name)"]) }
     /// An observer by a shared list (deploy-center.json), as Settings > Team last read it.
     @Published var teamObserver = false
     /// Observer mode: the window shows no deploy buttons, and the script would refuse anyway.
@@ -674,11 +669,6 @@ final class Store: ObservableObject {
             UserDefaults.standard.set(true, forKey: "migratedCacheV2")
         }
         Journal.migrate()
-        reloadLastEnded()
-        // A new line from this app may be a failure or its fix; the script's lines are read at the next start.
-        NotificationCenter.default.addObserver(forName: Journal.didAppend, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reloadLastEnded() }
-        }
         // The Cancel of the rollback countdown (see countDownToRollback).
         NotifyRouter.shared.install()
         NotifyRouter.shared.onCancel = { [weak self] id in self?.cancelRollback(String(id.dropFirst(Store.rollbackPrefix.count))) }

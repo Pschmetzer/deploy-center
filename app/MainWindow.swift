@@ -1583,7 +1583,7 @@ struct ContentView: View {
             showLog: store.provider(item.platform)?.caps.logs == false ? nil : { logItem = item },
             onCancel: { store.cancel(item) },
             onRetry: item.deployable && !store.observer ? { deployOne(item) } : nil,
-            usualMinutes: store.usualMinutes(item), queueText: store.queueText(item), waitWhy: store.waitReason(item), earlierError: store.earlierError(item), loadHover: item.repo != nil && item.hasNewCommits ? { await WaitingHover.load(item) } : nil,
+            usualMinutes: store.usualMinutes(item), queueText: store.queueText(item), waitWhy: store.waitReason(item), earlierError: Row.earlierError(item), loadHover: item.repo != nil && item.hasNewCommits ? { await WaitingHover.load(item) } : nil,
             onLinkRepo: !item.deployable && item.repo == nil && !store.observer ? { linkRepoText = ""; linkRepoError = nil; linkRepoItem = item } : nil, search: SearchQuery(appliedSearch).text,
             autofix: fix, allowedUntil: store.allowance(item)?.expiresAt,
             autofixBusy: store.autofixBusy(item),

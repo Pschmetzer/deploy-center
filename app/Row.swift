@@ -223,6 +223,11 @@ struct Row: View {
         return d
     }
 
+    /// `earlierError` from the journal as it is now.
+    static func earlierError(_ i: Item) -> String? {
+        earlierError(i, Journal.lastEndedNow()["\(i.platform.rawValue)/\(i.name)"])
+    }
+
     static func firstLine(_ s: String) -> String {
         String(s.split(whereSeparator: \.isNewline).first ?? Substring(s)).trimmingCharacters(in: .whitespaces)
     }
