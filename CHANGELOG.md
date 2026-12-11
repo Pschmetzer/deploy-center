@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Netlify reads its sites' deploys `DEPLOYS_PARALLEL` at a time like the other platforms (it was always 8); Amplify, Coolify and DigitalOcean work out that limit once per read instead of once per app
 - The app's Claude Code session lines (local every minute, desktop every 5 minutes) and the deploy-freeze footer also ask less often on battery in the background and while the Mac is overloaded, like the main refresh
 - Main list: ⌥⌘D opens the dashboard of the highlighted row at its host.
 - Main list: ⌥⌘X turns "Critical" on or off for the highlighted row.
