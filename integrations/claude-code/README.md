@@ -123,7 +123,10 @@ Option `session_control` (off by default) turns on two things. The first is a he
 writes a small JSON file to `~/.config/deploys/control/sessions/` with its folder, its state, the last
 step and, while a Bash call runs, its command and start time. Nothing leaves the Mac, and the hook starts
 nothing. `deploys control list` reads these files and marks a session stuck when one Bash call runs
-for 20 minutes or more, or no step came for 20 minutes. The second is the inbox: a message from
+for 20 minutes or more (longer for builds: `deploys control limit`), or no step came for 20 minutes. When
+Claude Code tells you that a session waits for your answer to a permission question (the Notification hook),
+the heartbeat notes it and the list marks the session `?`: it is not stuck, it waits for you, and Deploy
+Center never answers for you. The second is the inbox: a message from
 `deploys control send <session> <text>` reaches the session as context after its next tool call or
 prompt. With `--stop`, the next tool call is denied with the message as the reason, so the session stops
 and reports. When a session is about to end its turn, the message makes it go on once, never twice in a row.

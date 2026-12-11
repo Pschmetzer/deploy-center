@@ -1,0 +1,158 @@
+# shellcheck shell=bash
+# lib/x-deploy-at.sh — `deploys deploy-at <project> <18:00|YYYY-MM-DD HH:MM> --yes`: one production deploy, once, later.
+#
+# The consent is the --yes given now, and it covers exactly what was seen now: this project, the commit at the head of its
+# branch at this moment, and a start between the time and the grace after it (30m by default, --grace up to 6h). When the
+# time comes, a job (launchd every 5 minutes; without launchd a cron line to add) runs `deploys deploy-at tick`, which:
+#   - takes the plan off the list first, so it can never start twice,
+#   - skips it when the time plus the grace is over (a Mac that wakes at 09:00 does not deploy what was meant for 18:00),
+#   - skips it when the branch has a different head by then (nobody agreed to that commit),
+#   - else runs `deploys deploy <project>`, which still keeps a closed deploy window, a freeze and the budget.
+# Every skip goes to the journal. Without --yes nothing is planned: the plan is shown. Plans are at most 7 days ahead.
+#
+#   deploys deploy-at <project> <time> [--grace 30m] [--any-commit] [--yes]
+#   deploys deploy-at [list] [--json] | cancel <project> | tick
+#
+# Sourced by deploys; uses CONFIG_DIR, SELF, resolve, PLAT, PID, PNAME, duration_s, require_write, job_on, job_off,
+# journal_add, file_lock, file_unlock, atomic_write, die, die_usage, json.
+# x-command: deploy-at | one production deploy at a later time, agreed to now with --yes for the commit seen now | deploys deploy-at <project> <18:00|YYYY-MM-DD HH:MM> [--grace 30m] [--any-commit] [--yes] | list | cancel <project>
+
+DEPLOY_AT_LABEL="app.deploycenter.deploy-at"
+deployat_file() { echo "$CONFIG_DIR/deploy-at.json"; }
+deployat_now() { if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi; }
+deployat_fmt() { date -r "$1" '+%Y-%m-%d %H:%M' 2>/dev/null || date -d "@$1" '+%Y-%m-%d %H:%M' 2>/dev/null || echo "$1"; }
+deployat_load() { local f; f="$(deployat_file)"; jq -c 'if type == "array" then . else [] end' "$f" 2>/dev/null || echo '[]'; }
+
+# deployat_epoch <"YYYY-MM-DD HH:MM">: epoch seconds, local time (BSD date -j, GNU date -d; the seconds are given: BSD takes them from the clock otherwise).
+deployat_epoch() {
+  date -j -f '%Y-%m-%d %H:%M:%S' "$1:00" '+%s' 2>/dev/null || date -d "$1:00" '+%s' 2>/dev/null
+}
+
+# deployat_parse <time> <now>: epoch of 18:00 (today, or tomorrow when 18:00 is over) or of 2026-12-24 18:00.
+deployat_parse() {
+  local t="$1" now="$2" day e
+  t="${t/T/ }"
+  if [[ "$t" =~ ^([0-2][0-9]):([0-5][0-9])$ ]]; then
+    [ "$((10#${BASH_REMATCH[1]}))" -le 23 ] || return 1
+    day="$(date -r "$now" '+%Y-%m-%d' 2>/dev/null || date -d "@$now" '+%Y-%m-%d')" || return 1
+    e="$(deployat_epoch "$day $t")" || return 1
+    [ "$e" -gt "$now" ] || e="$(deployat_epoch "$(date -r "$((now + 86400))" '+%Y-%m-%d' 2>/dev/null || date -d "@$((now + 86400))" '+%Y-%m-%d') $t")" || return 1
+  elif [[ "$t" =~ ^[0-9]{4}-[01][0-9]-[0-3][0-9]\ [0-2][0-9]:[0-5][0-9]$ ]]; then
+    e="$(deployat_epoch "$t")" || return 1
+  else return 1; fi
+  [ -n "$e" ] && echo "$e"
+}
+
+# deployat_row <project>: {platform, name, headSha} of one project from its provider.
+deployat_row() {
+  local p j
+  resolve "$1"; p="$PNAME"
+  j="$(DEPLOYS_ONLY="$p" DEPLOYS_ONLY_ID="$PID" "$SELF" "$PLAT" json 2>/dev/null | jq -c --arg p "$p" --arg id "$PID" --arg pl "$PLAT" \
+    '[.[] | select(.id == $id or .name == $p)][0] // empty | {platform:$pl, name, headSha:(.headSha // null)}')"
+  [ -n "$j" ] || die "$p not found"
+  printf '%s' "$j"
+}
+
+# deployat_edit <jq filter> [args...]: changes the list under a lock.
+deployat_edit() {
+  local f l="" rc=0 filter="$1"; shift; f="$(deployat_file)"
+  file_lock "$f" && l=1
+  { deployat_load | jq -c "$@" "$filter" | atomic_write "$f"; } || rc=1
+  [ -z "$l" ] || file_unlock "$f"
+  return "$rc"
+}
+
+deployat_list() {
+  local l; l="$(deployat_load)"
+  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$l"; return 0; fi
+  if [ "$(jq length <<<"$l")" = 0 ]; then echo "No deploy is planned."; return 0; fi
+  jq -r '.[] | "\(.at)\t\(.platform):\(.name)\t\(.sha // "")\t\(.grace)"' <<<"$l" | while IFS=$'\t' read -r at n s g; do
+    printf '  %s  %-28s %s (starts until %s min after)\n' "$(deployat_fmt "$at")" "$n" "${s:+at ${s:0:7}}${s:-any commit}" "$((g / 60))"
+  done
+}
+
+deployat_plan() {
+  local p="" when="" grace=1800 anyc=0 yes=0 now at row sha
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --yes) yes=1 ;;
+      --any-commit) anyc=1 ;;
+      --grace) grace="$(duration_s "${2:-}")" || die_usage "--grace takes a time like 30m or 2h"; shift ;;
+      -*) die_usage "Unknown option $1. Usage: deploys deploy-at <project> <18:00|YYYY-MM-DD HH:MM> [--grace 30m] [--any-commit] [--yes]" ;;
+      *) if [ -z "$p" ]; then p="$1"; elif [ -z "$when" ]; then when="$1"; else die_usage "Usage: deploys deploy-at <project> <time> [--yes] (a date and a time go in quotes: \"2026-12-24 18:00\")"; fi ;;
+    esac
+    shift
+  done
+  [ -n "$p" ] && [ -n "$when" ] || die_usage "Usage: deploys deploy-at <project> <18:00|YYYY-MM-DD HH:MM> [--grace 30m] [--any-commit] [--yes]"
+  [ "$grace" -ge 300 ] && [ "$grace" -le 21600 ] || die_usage "--grace is 5m at least and 6h at most"
+  now="$(deployat_now)"
+  at="$(deployat_parse "$when" "$now")" || die_usage "\"$when\" is no time. Use 18:00 or \"2026-12-24 18:00\" (local time)."
+  [ "$at" -gt "$now" ] || die "$(deployat_fmt "$at") is over; plan a time to come"
+  [ "$at" -le $((now + 7 * 86400)) ] || die "Plan at most 7 days ahead (the consent should be fresh). For every day: deploys schedule daily"
+  row="$(deployat_row "$p")" || exit $?
+  sha="$(jq -r '.headSha // empty' <<<"$row")"
+  [ "$anyc" = 0 ] || sha=""
+  [ "$anyc" = 1 ] || [ -n "$sha" ] || die "The branch head of $p is not known, so there is no commit to agree to. With --any-commit whatever is the head then goes out."
+  if [ "$yes" = 0 ]; then
+    echo "Would deploy $(jq -r '"\(.platform):\(.name)"' <<<"$row") at $(deployat_fmt "$at") (until $((grace / 60)) min later), $(if [ -n "$sha" ]; then echo "only if the branch is still at ${sha:0:7}"; else echo "whatever commit is the head then"; fi)."
+    echo "Nothing was planned. To agree: deploys deploy-at $p \"$(deployat_fmt "$at")\"$([ "$anyc" = 0 ] || echo " --any-commit") --yes"
+    return 0
+  fi
+  require_write "deploy-at $p"
+  deployat_edit '[.[] | select(.platform != $r.platform or .name != $r.name)] + [$r + {at:$at, sha:(if $s == "" then null else $s end), grace:$g, agreedAt:$now}] | sort_by(.at)' \
+    --argjson r "$row" --argjson at "$at" --arg s "$sha" --argjson g "$grace" --argjson now "$now" || die "Could not write $(deployat_file)"
+  echo "Planned: $(jq -r '"\(.platform):\(.name)"' <<<"$row") deploys at $(deployat_fmt "$at")$([ -n "$sha" ] && echo " if the branch is still at ${sha:0:7}"). Cancel: deploys deploy-at cancel $p"
+  # launchd checks every 5 minutes; without it (Linux, a server) job_on prints the cron line that does the same.
+  if command -v launchctl >/dev/null 2>&1; then job_on "$DEPLOY_AT_LABEL" 300 DeployCenter-deploy-at deploy-at tick >/dev/null 2>&1 || echo "The job could not be installed: run deploys deploy-at tick yourself."
+  else job_on "$DEPLOY_AT_LABEL" 300 DeployCenter-deploy-at deploy-at tick; fi
+}
+
+deployat_tick() {
+  local now due e n pl sha grace at row head rc=0
+  now="$(deployat_now)"
+  due="$(deployat_load | jq -c --argjson now "$now" '[.[] | select(.at <= $now)]')"
+  if [ "$(jq length <<<"$due")" != 0 ]; then
+    # Off the list before anything starts: a plan runs once, also when this run is cut off.
+    deployat_edit '[.[] | select(.at > $now)]' --argjson now "$now" || die "Could not write $(deployat_file)"
+  fi
+  while IFS= read -r e; do
+    [ -n "$e" ] || continue
+    n="$(jq -r .name <<<"$e")"; pl="$(jq -r .platform <<<"$e")"; sha="$(jq -r '.sha // empty' <<<"$e")"
+    grace="$(jq -r .grace <<<"$e")"; at="$(jq -r .at <<<"$e")"
+    if [ "$now" -gt $((at + grace)) ]; then
+      echo "Skipped $pl:$n: planned for $(deployat_fmt "$at"), and the $((grace / 60)) minutes after it are over."
+      journal_add "$pl" "$n" skipped "deploy-at: not started, the time ($(deployat_fmt "$at")) was missed" 2>/dev/null || true
+      continue
+    fi
+    if [ -n "$sha" ]; then
+      row="$(deployat_row "$pl:$n" 2>/dev/null)" || row=""
+      head="$(jq -r '.headSha // empty' <<<"${row:-null}" 2>/dev/null)"
+      if [ "$head" != "$sha" ]; then
+        echo "Skipped $pl:$n: the branch is at ${head:-an unknown commit} now, not at ${sha:0:7} as agreed."
+        journal_add "$pl" "$n" skipped "deploy-at: not started, the branch moved from ${sha:0:7} to ${head:0:7}" 2>/dev/null || true
+        continue
+      fi
+    fi
+    echo "Deploying $pl:$n (planned for $(deployat_fmt "$at"))"
+    "$SELF" deploy "$pl:$n" || { rc=1; journal_add "$pl" "$n" failed "deploy-at: the start was refused or failed" 2>/dev/null || true; }
+  done < <(jq -c '.[]' <<<"$due")
+  if [ "$(deployat_load | jq length)" = 0 ]; then job_off "$DEPLOY_AT_LABEL" >/dev/null 2>&1 || true; fi
+  return "$rc"
+}
+
+x_deploy_at_main() {
+  case "${1:-}" in
+    ""|list|--list) deployat_list ;;
+    tick) deployat_tick ;;
+    cancel)
+      [ -n "${2:-}" ] || die_usage "Usage: deploys deploy-at cancel <project>"
+      local c="$2" before after
+      before="$(deployat_load | jq length)"
+      deployat_edit '[.[] | select(.name != $c and "\(.platform):\(.name)" != $c)]' --arg c "$c" || die "Could not write $(deployat_file)"
+      after="$(deployat_load | jq length)"
+      [ "$before" != "$after" ] || die "No deploy of \"$c\" is planned (deploys deploy-at list)"
+      [ "$after" != 0 ] || job_off "$DEPLOY_AT_LABEL" >/dev/null 2>&1 || true
+      echo "Cancelled: $c is no longer planned." ;;
+    *) deployat_plan "$@" ;;
+  esac
+}

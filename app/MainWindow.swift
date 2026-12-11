@@ -409,19 +409,50 @@ struct ContentView: View {
     /// How the list is sorted, remembered. "waiting" is the usual order.
     @AppStorage("sortOrder") private var sortOrder = "waiting"
 
+    @ViewBuilder private var sortChoices: some View {
+        Text(L("Waiting first", "Wartende zuerst")).tag("waiting")
+        Text(L("Failed first", "Fehler zuerst")).tag("failed")
+        Text(L("Last deployed", "Zuletzt deployt")).tag("recent")
+        Text(L("Build costs (Vercel)", "Build-Kosten (Vercel)")).tag("cost")
+        Text(L("Name", "Name")).tag("name")
+    }
+
     private var sortMenu: some View {
         Picker(selection: $sortOrder) {
-            Text(L("Waiting first", "Wartende zuerst")).tag("waiting")
-            Text(L("Failed first", "Fehler zuerst")).tag("failed")
-            Text(L("Last deployed", "Zuletzt deployt")).tag("recent")
-            Text(L("Build costs (Vercel)", "Build-Kosten (Vercel)")).tag("cost")
-            Text(L("Name", "Name")).tag("name")
+            sortChoices
         } label: {
             Image(systemName: "arrow.up.arrow.down")
         }
         .pickerStyle(.menu).fixedSize()
         .help(L("Sort the list (pinned stay on top)", "Liste sortieren (Angeheftete bleiben oben)"))
         .accessibilityLabel(L("Sort", "Sortieren"))
+    }
+
+    private var changedCount: Int { scopes.map { Self.changedShown(store, $0) }.reduce(0, +) }
+
+    private var changedToggle: some View {
+        Toggle(isOn: Binding(get: { onlyChanged }, set: { onlyChanged = $0 })) {
+            Text(HeaderFold.changedOnlyTitle(changedCount))
+        }
+        .toggleStyle(.button)
+        .fixedSize()
+        .help(L("Only projects with a merged commit that is not live yet",
+                "Nur Projekte mit einem gemergten Commit, der noch nicht live ist"))
+    }
+
+    /// The header's tools as one menu, for a narrow window.
+    private var foldedTools: some View {
+        Menu {
+            Toggle(HeaderFold.changedOnlyTitle(changedCount), isOn: Binding(get: { onlyChanged }, set: { onlyChanged = $0 }))
+            Picker(L("Sort", "Sortieren"), selection: $sortOrder) { sortChoices }
+            Menu(L("Saved searches", "Gespeicherte Suchen")) { savedSearchItems }
+        } label: {
+            Image(systemName: onlyChanged ? "ellipsis.circle.fill" : "ellipsis.circle")
+        }
+        .menuStyle(.borderlessButton).fixedSize()
+        .help(HeaderFold.moreHelp(onlyChanged: onlyChanged))
+        .accessibilityLabel(L("More", "Mehr"))
+        .accessibilityValue(onlyChanged ? L("changed only is on", "nur mit Änderungen ist an") : "")
     }
 
     /// The note dialog's text; a note that looks like a token says so, as notes are kept in plain text.
@@ -460,6 +491,7 @@ struct ContentView: View {
             if !allItems.isEmpty {
                 QuickFilterBar(search: $search, items: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) },
                                platforms: providers.compactMap(\.platform).map(\.cli))
+                ActiveFilterChips(search: $search, onlyChanged: Binding(get: { onlyChanged }, set: { onlyChanged = $0 }))
             }
             SavingsEntry(store: store)
             content
@@ -796,17 +828,12 @@ struct ContentView: View {
                     .help(L("Rows that match the search, of all rows", "Zeilen, die zur Suche passen, von allen Zeilen"))
                     .accessibilityLabel(L("\(visible.count) of \(total) match", "\(visible.count) von \(total) passen"))
             }
-            savedSearchMenu
-
-            Toggle(isOn: Binding(get: { onlyChanged }, set: { onlyChanged = $0 })) {
-                Text(L("Changed only", "Nur mit Änderungen") + " (\(scopes.map { Self.changedShown(store, $0) }.reduce(0, +)))")
+            // In a narrow window the three fold into one "More" menu instead of being cut off.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { savedSearchMenu; changedToggle; sortMenu }
+                foldedTools
             }
-            .toggleStyle(.button)
-            .fixedSize()
-            .help(L("Only projects with a merged commit that is not live yet",
-                    "Nur Projekte mit einem gemergten Commit, der noch nicht live ist"))
-
-            sortMenu
+            .layoutPriority(2)
 
             let busy = scopes.contains { store.loading.contains($0) }
             Button { reloadNow() } label: {
@@ -1291,7 +1318,7 @@ struct ContentView: View {
         let head: String = L("\(p.rawValue) could not be loaded", "\(p.rawValue) konnte nicht geladen werden")
         let when: String = " (" + uiTime(at) + ")"
         guard let shown = store.loadedAt[p] else { return head + when }
-        let tail: String = L(" – showing the list from ", " – zu sehen ist der Stand von ") + uiTime(shown)
+        let tail: String = L(" – showing the list ", " – zu sehen ist der ") + StaleList.asOf(shown, now: Date())
         return head + when + tail
     }
 
@@ -1319,8 +1346,11 @@ struct ContentView: View {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(loadFailedTitle(p, at: f.at))
-                        .font(.callout.weight(.medium))
+                    // "as of 12 min ago" moves on with the clock.
+                    TimelineView(.everyMinute) { _ in
+                        Text(loadFailedTitle(p, at: f.at))
+                            .font(.callout.weight(.medium))
+                    }
                     if let nice = Self.friendlyError(f.message, p.rawValue) {
                         Text(nice).font(.caption).foregroundStyle(.secondary)
                     }
@@ -1328,7 +1358,10 @@ struct ContentView: View {
                 }
                 Spacer()
                 if store.loading.contains(p) { ProgressView().controlSize(.small) }
-                else { Button(L("Try again", "Nochmal versuchen")) { Task { await store.load(p) } } }
+                else {
+                    Button(L("Reload", "Neu laden")) { Task { await store.load(p) } }
+                        .help(L("Load the list of \(p.rawValue) again; until then the rows are grey", "Die Liste von \(p.rawValue) neu laden; bis dahin sind die Zeilen grau"))
+                }
             }
             .padding(.horizontal, 12).padding(.vertical, 8).background(ground(.orange, 0.08))
         }
@@ -1464,7 +1497,9 @@ struct ContentView: View {
             let complete = store.costs?.buildsComplete == true
             // One timer for the whole list: "3 minutes ago" in every row moves on once a minute.
             TimelineView(.everyMinute) { _ in
-            List {
+            ScrollViewReader { proxy in
+            // The list's selection is a keyboard highlight (↑/↓), not the ticks: space ticks, return opens.
+            List(selection: $cursor) {
                 ForEach(RepoGroup.groups(visible)) { g in
                     if g.showsHeader, let repo = g.repo {
                         Section {
@@ -1480,34 +1515,67 @@ struct ContentView: View {
                 }
             }
             .listStyle(.inset)
+            .onKeyPress(.space) { keyTick() }
+            .onKeyPress(.return) { keyOpen() }
+            .onKeyPress(keys: [.downArrow, .upArrow]) { press in
+                guard press.modifiers.contains(.option), press.modifiers.isDisjoint(with: [.command, .shift, .control]) else { return .ignored }
+                return keyJumpFailed(forward: press.key == .downArrow, proxy)
+            }
+            }
             }
         }
+    }
+
+    /// The row the keyboard highlight is on (`Store.key`).
+    @State private var cursor: String?
+    private func keyTick() -> KeyPress.Result {
+        guard let i = ListKeys.item(cursor, in: visible), ListKeys.canTick(i) else { return .ignored }
+        tick(i); return .handled
+    }
+    /// ⌥↓ / ⌥↑: the highlight jumps to the next / previous failed row shown (collapsed groups skipped).
+    private func keyJumpFailed(forward: Bool, _ proxy: ScrollViewProxy) -> KeyPress.Result {
+        let shown = RepoGroup.groups(visible).flatMap { g in
+            g.showsHeader && g.repo.map { collapsedRepos.contains($0) } == true ? [] : g.items
+        }
+        guard let key = FailedJump.target(from: cursor, in: shown, forward: forward),
+              let i = shown.first(where: { Store.key($0) == key }) else { return .ignored }
+        cursor = key
+        proxy.scrollTo(i.id)
+        return .handled
+    }
+    private func keyOpen() -> KeyPress.Result {
+        guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }
+        detailItem = i; return .handled
     }
 
     /// Searches kept by the person (one per line), e.g. `is:failed host:render`. Only text; nothing runs.
     @AppStorage("savedSearches") private var savedSearchesRaw = ""
     private var savedSearches: [String] { SavedSearches.parse(savedSearchesRaw) }
 
-    private var savedSearchMenu: some View {
-        Menu {
-            let current = search.trimmingCharacters(in: .whitespaces)
-            if !current.isEmpty && !savedSearches.contains(current) {
-                Button(L("Save this search", "Diese Suche speichern")) { savedSearchesRaw = SavedSearches.adding(current, to: savedSearchesRaw) }
-            }
-            ForEach(savedSearches, id: \.self) { q in
-                Button(q) { search = q }
-            }
-            if !savedSearches.isEmpty {
-                Divider()
-                Menu(L("Remove a saved search", "Gespeicherte Suche entfernen")) {
-                    ForEach(savedSearches, id: \.self) { q in
-                        Button(q, role: .destructive) { savedSearchesRaw = SavedSearches.removing(q, from: savedSearchesRaw) }
-                    }
+    @ViewBuilder private var savedSearchItems: some View {
+        let current = search.trimmingCharacters(in: .whitespaces)
+        if !current.isEmpty && !savedSearches.contains(current) {
+            Button(L("Save this search", "Diese Suche speichern")) { savedSearchesRaw = SavedSearches.adding(current, to: savedSearchesRaw) }
+        }
+        ForEach(savedSearches, id: \.self) { q in
+            Button(q) { search = q }
+        }
+        if !savedSearches.isEmpty {
+            Divider()
+            Menu(L("Remove a saved search", "Gespeicherte Suche entfernen")) {
+                ForEach(savedSearches, id: \.self) { q in
+                    Button(q, role: .destructive) { savedSearchesRaw = SavedSearches.removing(q, from: savedSearchesRaw) }
                 }
             }
-            if current.isEmpty && savedSearches.isEmpty {
-                Text(L("Type a search (e.g. is:failed host:render), then save it here", "Suche eintippen (z. B. is:failed host:render) und hier speichern"))
-            }
+        }
+        if current.isEmpty && savedSearches.isEmpty {
+            Text(L("Type a search (e.g. is:failed host:render), then save it here", "Suche eintippen (z. B. is:failed host:render) und hier speichern"))
+        }
+    }
+
+    private var savedSearchMenu: some View {
+        Menu {
+            savedSearchItems
         } label: {
             Image(systemName: "bookmark")
         }
@@ -1583,7 +1651,8 @@ struct ContentView: View {
             showLog: store.provider(item.platform)?.caps.logs == false ? nil : { logItem = item },
             onCancel: { store.cancel(item) },
             onRetry: item.deployable && !store.observer ? { deployOne(item) } : nil,
-            usualMinutes: store.usualMinutes(item), queueText: store.queueText(item), waitWhy: store.waitReason(item), loadHover: item.repo != nil && item.hasNewCommits ? { await WaitingHover.load(item) } : nil,
+            usualMinutes: store.usualMinutes(item), queueText: store.queueText(item), waitWhy: store.waitReason(item), blocker: item.state == .queued ? store.blocker(item) : nil,
+            onShowBlocker: { if let b = store.blocker(item) { store.show(b) } }, earlierError: Row.earlierError(item), loadHover: item.repo != nil && item.hasNewCommits ? { await WaitingHover.load(item) } : nil,
             onLinkRepo: !item.deployable && item.repo == nil && !store.observer ? { linkRepoText = ""; linkRepoError = nil; linkRepoItem = item } : nil, search: SearchQuery(appliedSearch).text,
             autofix: fix, autofixFire: fix == nil ? nil : store.autofixFire(item), allowedUntil: store.allowance(item)?.expiresAt,
             autofixBusy: store.autofixBusy(item),
@@ -1597,6 +1666,9 @@ struct ContentView: View {
             // A merged fix waits for a click: the row stands out until it is live.
             .listRowBackground(isMerged(fix) ? ground(Color.good, 0.12) : nil)
             .contextMenu { rowMenu(item) }
+            // From a list that could not be loaded again: grey (no colour, the text keeps its contrast).
+            .saturation(StaleList.greyed(item.platform, failed: Set(store.lastLoadError.keys), loadedAt: store.loadedAt) ? 0 : 1)
+            .tag(Store.key(item))
     }
 
     /// Deploy, Log, Open site; the rest under More.
@@ -1743,6 +1815,20 @@ struct ContentView: View {
                             : L("\(count) selected", "\(count) ausgewählt"))
                 .foregroundStyle(.secondary)
                 .help(L("Shift-click ticks everything between the last tick and this one", "Mit ⇧-Klick wird alles zwischen dem letzten Haken und diesem angehakt"))
+            // Ticks out of sight go along with a deploy: say so, with a way back to them.
+            let hiddenTicks = HiddenTicks.count(selected: selectedAll, visible: visible)
+            if hiddenTicks > 0 {
+                Button(HiddenTicks.text(hiddenTicks) + L(" · Show", " · Zeigen")) { search = ""; onlyChanged = false }
+                    .buttonStyle(.link).font(.caption)
+                    .help(L("They are deployed too. Clears the search and \"Changed only\" so they show.",
+                            "Sie werden mit deployt. Leert die Suche und „Nur mit Änderungen“, damit sie zu sehen sind."))
+            }
+            // How long these builds usually take, before the button is pressed (IDEEN-19 9).
+            if count > 0, let usual = TickedBuild.text(selectedAll.map { store.usualMinutes($0) }) {
+                Text(usual).font(.caption).foregroundStyle(.secondary)
+                    .help(L("The usual build time of each ticked project, from the builds this Mac has seen",
+                            "Übliche Build-Zeit je angehaktem Projekt, aus den Builds, die dieser Mac gesehen hat"))
+            }
             FreezeNote(reply: $store.freezeReply)
             // What these builds cost, before the button is pressed (an average build of the week each).
             let cost = Store.selectionCost(perBuild: selectedAll.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil })
@@ -1789,6 +1875,12 @@ struct ContentView: View {
             // ⌥⌘F: only failed projects, i.e. the search operator `is:failed` on or off.
             Button(L("Show failed only", "Nur Fehlgeschlagene zeigen")) { search = SearchQuery.toggledFailed(search) }
                 .keyboardShortcut("f", modifiers: [.command, .option])
+                .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+            // ⇧⌘C: the names of the ticked projects to the clipboard (IDEEN-19 10).
+            Button(L("Copy the ticked names", "Angehakte Namen kopieren")) {
+                if let t = TickedNames.text(selectedAll) { Pasteboard.copy(t) }
+            }
+                .keyboardShortcut("c", modifiers: [.command, .shift])
                 .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
         }
     }

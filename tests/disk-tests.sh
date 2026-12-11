@@ -187,7 +187,7 @@ expect "yarn 2+: project cache stays" "$([ -f "$tmp/proj/.yarn/cache/blob" ] && 
 
 # An automatic run that is not due any more: lock released, last-free not written.
 rm -f "$DEPLOYS_CONFIG/disk/last-free"; echo '{"auto":false}' > "$DEPLOYS_CONFIG/disk.json"; : > "$calls"
-cli disk free --yes --auto >/dev/null 2>&1
+rm -f "$DEPLOYS_CONFIG/disk/last-free"; cli disk free --yes --auto >/dev/null 2>&1
 expect "auto not due: lock released" "$([ -d "$DEPLOYS_CONFIG/disk/lock" ] || echo free)" free
 expect "auto not due: last-free not written, no step" "$([ -f "$DEPLOYS_CONFIG/disk/last-free" ] && echo written || echo none) $(grep -c '^npm' "$calls")" "none 0"
 rm -f "$DEPLOYS_CONFIG/disk.json"
@@ -290,6 +290,67 @@ expect "map: .git with kind git" "$(echo "$out" | jq -r --arg p "$M/proj/.git" '
 expect "map: small folder left out" "$(echo "$out" | jq -r --arg p "$M/small" '[.nodes[] | select(.path == $p)] | length')" 0
 expect "map: root counted once" "$(echo "$out" | jq -r '.measuredKB >= 1300000')" true
 expect "map: cached second time" "$(DEPLOYS_DISK_MAP_ROOTS="$M" json=1 cli disk map --json | jq -r .cached)" true
+
+# git-repack: a repository with the same objects in 25 packs is packed once; its commits stay.
+G="$tmp/code/bloat"; mkdir -p "$G"; git -C "$G" init -q -b main
+dd if=/dev/urandom of="$G/blob.bin" bs=1024 count=512 2>/dev/null
+git -C "$G" add blob.bin; git -C "$G" -c user.email=t@t -c user.name=t commit -q -m blob
+git -C "$G" repack -a -d -q; pk="$(ls "$G/.git/objects/pack/"*.pack)"
+for i in $(seq 10 34); do h="$(printf '%040d' "$i")"; cp "$pk" "$G/.git/objects/pack/pack-$h.pack"; cp "${pk%.pack}.idx" "$G/.git/objects/pack/pack-$h.idx"; done
+expect "git: many packs before" "$([ "$(ls "$G/.git/objects/pack/"*.pack | wc -l)" -ge 20 ] && echo yes)" yes
+out="$(DEPLOYS_GIT_BLOAT_MIN_KB=100 json=1 cli disk clear git-repack --json)"
+expect "git-repack plan finds the repo" "$(echo "$out" | jq -r .count)" 1
+DEPLOYS_GIT_BLOAT_MIN_KB=100 cli disk clear git-repack --yes >/dev/null 2>&1
+expect "git-repack: one pack left" "$(ls "$G/.git/objects/pack/"*.pack | wc -l | tr -d ' ')" 1
+expect "git-repack: commit stays" "$(git -C "$G" log --oneline | wc -l | tr -d ' ')" 1
+
+# Old Claude worktrees: unused ones go, with their changes and .env backed up; held or recent ones stay.
+O="$tmp/code/oldproj"; mkdir -p "$O"; git -C "$O" init -q -b main
+printf '.env\nnode_modules/\n' > "$O/.gitignore"; echo a > "$O/a.txt"; git -C "$O" add -A; git -C "$O" -c user.email=t@t -c user.name=t commit -q -m init
+export DEPLOYS_CLAUDE_SESSIONS_DIR="$tmp/sessions"; mkdir -p "$DEPLOYS_CLAUDE_SESSIONS_DIR/x"
+old_wt() { git -C "$O" worktree add -q -b "o-$1" "$O/.claude/worktrees/$1" 2>/dev/null; }
+age_wt() { find "$O/.claude/worktrees/$1" -mindepth 1 -maxdepth 1 -exec touch -h -t 202001010000 {} +; touch -t 202001010000 "$O/.git/worktrees/$1/HEAD" "$O/.git/worktrees/$1/logs/HEAD"; }
+for w in clean dirty held recent big; do old_wt "$w"; done
+echo change >> "$O/.claude/worktrees/dirty/a.txt"; echo SECRET=1 > "$O/.claude/worktrees/dirty/.env"
+mkdir -p "$O/.claude/worktrees/dirty/pfad mit ü"; echo X=2 > "$O/.claude/worktrees/dirty/pfad mit ü/.env"; ln -s /nonexistent "$O/.claude/worktrees/dirty/.env.link"
+fill "$O/.claude/worktrees/big/video" 210000
+printf '{"cwd":"%s","isArchived":false}' "$(cd "$O" && pwd -P)/.claude/worktrees/held" > "$DEPLOYS_CLAUDE_SESSIONS_DIR/x/local_1.json"
+for w in clean dirty held recent big; do age_wt "$w"; done
+RP="$HOME/.claude/projects/$(printf '%s' "$(cd "$O" && pwd -P)/.claude/worktrees/recent" | sed 's/[^A-Za-z0-9]/-/g')"; mkdir -p "$RP"; echo '{}' > "$RP/s.jsonl"
+cli disk transcript-days 7 >/dev/null
+list="$(cli disk old-worktrees)"
+expect "old: clean one listed to go" "$(echo "$list" | grep -c '^go-clean .*worktrees/clean$')" 1
+expect "old: held by an open session" "$(echo "$list" | grep -c '^keep .*session .*worktrees/held$')" 1
+expect "old: recent transcript keeps it" "$(echo "$list" | grep -c '^keep .*recent .*worktrees/recent$')" 1
+expect "old: big untracked keeps it" "$(echo "$list" | grep -c '^keep .*big-untracked .*worktrees/big$')" 1
+cli disk free --yes >/dev/null 2>&1
+expect "old clean worktree removed" "$([ -d "$O/.claude/worktrees/clean" ] && echo kept || echo gone)" gone
+expect "old dirty worktree removed" "$([ -d "$O/.claude/worktrees/dirty" ] && echo kept || echo gone)" gone
+expect "dirty change kept in a backup ref" "$(git -C "$O" show "refs/deploy-center/backup/oldproj-dirty:a.txt" 2>/dev/null | tail -n 1)" change
+expect ".env backed up" "$(cat "$DEPLOYS_CONFIG/disk/backup/oldproj-dirty/.env" 2>/dev/null)" SECRET=1
+expect ".env in a path with ü and spaces backed up" "$(cat "$DEPLOYS_CONFIG/disk/backup/oldproj-dirty/pfad mit ü/.env" 2>/dev/null)" X=2
+expect "held worktree stays" "$([ -d "$O/.claude/worktrees/held" ] && echo kept)" kept
+expect "branches stay" "$(git -C "$O" rev-parse -q --verify o-dirty >/dev/null && echo kept)" kept
+
+# Unused named worktrees (next to the project) go only by click, with the same backups.
+git -C "$O" worktree add -q -b o-side "$tmp/code/oldproj-side" 2>/dev/null
+echo side >> "$tmp/code/oldproj-side/a.txt"
+find "$tmp/code/oldproj-side" -mindepth 1 -maxdepth 1 -exec touch -h -t 202001010000 {} +; touch -t 202001010000 "$O/.git/worktrees/oldproj-side/HEAD" "$O/.git/worktrees/oldproj-side/logs/HEAD"
+cli disk free --yes >/dev/null 2>&1
+expect "named worktree stays with the button" "$([ -d "$tmp/code/oldproj-side" ] && echo kept)" kept
+expect "named worktree listed" "$(json=1 cli disk clear worktrees-idle --json | jq -r .count)" 1
+cli disk clear worktrees-idle --yes >/dev/null 2>&1
+expect "named worktree removed by click" "$([ -d "$tmp/code/oldproj-side" ] && echo kept || echo gone)" gone
+expect "named change backed up" "$(git -C "$O" show "refs/deploy-center/backup/oldproj-oldproj-side:a.txt" 2>/dev/null | tail -n 1)" side
+
+# auto-all: the automatic run also retires old worktrees, once a day even with room.
+expect "auto-all off by default" "$(cli disk auto-all)" off
+cli disk auto-all on >/dev/null
+expect "auto-all on" "$(cli disk auto-all)" on
+git -C "$O" worktree add -q -b o-auto "$O/.claude/worktrees/auto" 2>/dev/null; age_wt auto
+rm -f "$DEPLOYS_CONFIG/disk/last-free"; cli disk free --yes --auto >/dev/null 2>&1
+expect "auto-all: old worktree retired by the automatic run" "$([ -d "$O/.claude/worktrees/auto" ] && echo kept || echo gone)" gone
+cli disk auto-all off >/dev/null
 
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"

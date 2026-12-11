@@ -136,6 +136,17 @@
           }
         ]
       }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/session-beacon.sh\"",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }

@@ -23,6 +23,7 @@ struct SettingsView: View {
     @AppStorage("weeklySummary") private var weeklySummary = false
     @AppStorage(Speech.resultsKey) private var speakResults = false
     @AppStorage("quietFrom") private var quietFrom = 0
+    @AppStorage(FocusRule.defaultsKey) private var focusRuleData: Data?
     @AppStorage("quietTo") private var quietTo = 0
     @AppStorage("remindFailures") private var remindFailures = false
     @AppStorage("showMenuBar") private var showMenuBar = true
@@ -290,6 +291,11 @@ struct SettingsView: View {
             Text(SettingsText.quietHint(from: quietFrom, to: quietTo)).font(.caption).foregroundStyle(.secondary)
                 .onChange(of: quietTo) { Notify.rescheduleDigest() }
                 .onChange(of: quietFrom) { Notify.rescheduleDigest() }
+            // A Focus filter is set in System Settings → Focus; here it is only named (FocusFilter.swift).
+            if focusRuleData != nil, let rule = FocusRule.current() {
+                Label(L("Focus filter on: \(rule.summary)", "Fokusfilter an: \(rule.summary)"),
+                      systemImage: "moon.fill").font(.caption).foregroundStyle(.secondary)
+            }
             Toggle(L("Remind again after 30 minutes when a failure was not looked at", "Nach 30 Minuten noch einmal erinnern, wenn ein Fehler nicht angesehen wurde"),
                    isOn: $remindFailures)
             if notificationsDenied {
@@ -737,7 +743,7 @@ struct DeployCenterApp: App {
                 .accessibilityLabel("Deploy Center")
                 .accessibilityValue(active ? L("deploying", "deployt gerade")
                     : failed ? L("a deploy failed", "ein Deploy ist fehlgeschlagen")
-                    : MenuBarSummary.text(waiting: n, failed: store.allItems.filter { Row.keyFigure($0) == .failed && !store.isHidden($0) }.count) ?? L("everything is live", "alles ist live"))
+                    : MenuBarSummary.text(waiting: n, failed: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).count) ?? L("everything is live", "alles ist live"))
             if n > 0 { Text("\(n)") }
         }
     }
