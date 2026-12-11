@@ -690,8 +690,13 @@ final class Store: ObservableObject {
             if action == NotifyRouter.logAction { self.pendingLog = key } else if !self.observer { self.pendingRollback = key }
         }
         // Back in the app: the failures were seen, their second reminders go.
-        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+        // The window comes to the front: lists older than a couple of minutes are read at once, not at the next round.
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { Notify.dropEscalations(); Notify.clearDeliveredSuccesses() }
+            Task { @MainActor in
+                guard let self, Self.frontRefreshDue(since: self.lastAutoRefresh) else { return }
+                await self.autoRefresh()
+            }
         }
         // After sleep the lists can be hours old, and the daily reminder may be overdue.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -735,7 +740,8 @@ final class Store: ObservableObject {
                 try? await Task.sleep(for: .seconds(60), tolerance: .seconds(15))
                 // Screens asleep: nobody looks; one round when they wake (below). Low Power Mode or a
                 // low GitHub budget: less often (effectiveRefreshMinutes).
-                guard !screensAsleep, Self.refreshDue(since: last, minutes: effectiveRefreshMinutes) else { continue }
+                // A refresh in between (the window came to the front, the Mac woke) counts as a round too.
+                guard !screensAsleep, Self.refreshDue(since: max(last, lastAutoRefresh), minutes: effectiveRefreshMinutes) else { continue }
                 last = Date()
                 await autoRefresh()
                 await PhoneLinkModel.shared.pushIfStale()
@@ -745,14 +751,7 @@ final class Store: ObservableObject {
     }
     private var lastAutoRefresh = Date()
 
-    /// The interval, doubled in Low Power Mode and while less than a tenth of GitHub's hourly
-    /// budget is left (each refresh costs GitHub calls).
-    var effectiveRefreshMinutes: Int {
-        var m = refreshMinutes
-        if ProcessInfo.processInfo.isLowPowerModeEnabled { m *= 2 }
-        if let b = githubBudget, b.limit > 0, Double(b.remaining) < Double(b.limit) * 0.1 { m *= 2 }
-        return m
-    }
+    // effectiveRefreshMinutes, refreshMinutes(base:…) and frontRefreshDue: PollPace.swift.
     nonisolated static func refreshDue(since last: Date, minutes: Int, now: Date = Date()) -> Bool {
         now.timeIntervalSince(last) >= Double(minutes) * 60
     }
