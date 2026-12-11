@@ -35,3 +35,12 @@ import AppKit
     expect("26-4 one", SessionControlText.mutedNote(["a"], live: [a, b]) ?? "nil", L("1 session muted", "1 Sitzung stumm geschaltet"))
     expect("26-4 none", SessionControlText.mutedNote(["gone"], live: [a]) ?? "nil", "nil")
 }
+
+@MainActor func suite_round26_askcommand() {
+    // 5: a question naming the running command, masked; none without one.
+    expect("26-5 question", SessionControlText.commandQuestion(controlSession20("a", bash: "npm test")) ?? "nil",
+           L("What is `npm test` doing, and how long will it take?", "Was macht `npm test` gerade, und wie lange dauert es noch?"))
+    let secret = SessionControlText.commandQuestion(controlSession20("s", bash: "curl -H 'Authorization: Bearer abc.def-123456' x")) ?? ""
+    expect("26-5 masked", secret.contains("abc.def-123456"), false)
+    expect("26-5 none", SessionControlText.commandQuestion(controlSession20("n")) ?? "nil", "nil")
+}
