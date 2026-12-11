@@ -7,7 +7,7 @@ func suite_mac_intents() {
            .hasPrefix(L("The load brake is on", "Die Lastbremse ist an")), true)
     expect("mac intents: brake paused says the minutes", MacIntentText.brake(BrakeState(paused: true, minutesLeft: 42)).contains("42"), true)
     let decoded = try? JSONDecoder().decode(BrakeState.self, from: Data(#"{"paused":true,"until":1765440000,"minutesLeft":30}"#.utf8))
-    expect("mac intents: decodes deploys perf brake --json", decoded, BrakeState(paused: true, minutesLeft: 30))
+    expect("mac intents: decodes deploys perf brake --json", decoded == BrakeState(paused: true, minutesLeft: 30), true)
 
     // Brake.run calls `deploys perf brake <args> --json`; a failing script becomes the action's message.
     let seen = Box<[String]>()
