@@ -40,6 +40,16 @@ deploys handover --hours 48 --json
 Start oder Fehlschlag des Projekts ist ein Fehlschlag. Eine Notiz mit `deploys note <Projekt> "Text"` erscheint in der Übergabe.
 Die nächste Änderung des Fensters wird in den nächsten 8 Tagen gesucht, in der Uhr des Fensters (eine Umstellung auf Sommerzeit
 zählt nicht); das gemeinsame Fenster aus `deploy-center.json` und `deploys lock` gehören nicht dazu.
+## flaky: Wiederholen hat geholfen
+
+```bash
+deploys flaky                        # Projekte mit 2 oder mehr Fehlschlägen, die binnen 30 Minuten wieder klappten (letzte 30 Tage)
+deploys flaky --within 2h --min 1 --json
+```
+
+Ein Fehlschlag, auf den binnen `--within` ein Start desselben Projekts folgt, zählt als schnelle Wiederholung. Nennen beide
+Journal-Zeilen ihren Commit und sind die Commits verschieden, ging eine Korrektur raus, und das ist keine Wiederholung; eine
+Wiederholung am selben Commit wird eigens gezählt. Ein Hinweis, dass Wiederholen half, kein Urteil.
 
 ## Einen neuen hinzufügen
 

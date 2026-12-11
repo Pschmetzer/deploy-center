@@ -40,6 +40,16 @@ deploys handover --hours 48 --json
 start or failure is a failure. Write a note with `deploys note <project> "text"` and it shows up in the handover. The next
 change of the window is looked for in the next 8 days, in the window's own clock (a change of summer time is not counted);
 the shared window of `deploy-center.json` and `deploys lock` are not part of it.
+## flaky: a retry helped
+
+```bash
+deploys flaky                        # projects with 2 or more failures that passed again within 30 minutes (last 30 days)
+deploys flaky --within 2h --min 1 --json
+```
+
+A failure followed by a start of the same project within `--within` counts as a quick retry. When both journal lines name
+their commit and the commits differ, a fix went out, and that is no retry; a retry at the same commit is counted apart. A hint
+that a retry helped, not a verdict.
 
 ## Adding one
 
