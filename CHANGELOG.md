@@ -3,6 +3,8 @@
 ## Unreleased
 
 - MCP server: `deploys_control_log` (did a message reach a Claude Code session?) and `deploys_control_history` (the sessions that ended), both read-only and masked
+- Claude Code sessions window: the top line says how many sessions have not read their message yet.
+- Claude Code sessions window: "Ask about the command" puts a question about the running command into the message field.
 - Claude Code sessions window: a line counts the muted sessions, with a link to turn them all back on.
 - Claude Code sessions window: "Ask all stuck to stop …" asks every stuck session to stop and report, after a question that names them.
 - Keyboard shortcuts (⌘/): the sessions window's keys have their own group.
