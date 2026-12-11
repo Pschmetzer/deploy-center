@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys limit <project> 3/h` (or `10/d`): at most that many production starts of a project per hour or day. Over it, `deploy`, `deploy-changed --yes` and autoship refuse the project like a lock until older starts drop out, or until `--force "why"`; the journal says why. `deploys limit` lists every limit with the starts counted now, `limit <project> off` removes one. Brakes a loop of deploys from a script or a hook
+
 - CLI: `deploys heatmap` shows the last weeks of the journal as a calendar in the terminal, one block per day (darker = more deploys, `!` = a day with a failure); `--weeks`, `--project`, `--json`
 - CLI: `deploys trend [<project>]` draws one sparkline per project from the journal (deploys a day for 30 days, `!` under each day with a failure); `--days`, `--json`
 - CLI: `deploys handover` writes the shift handover from the journal: what still fails, the notes of the last 24 hours, the counts, and whether the deploy window is closed and when it closes or opens next; `--hours`, `--json`
