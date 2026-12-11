@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys clean --worktrees` (and the disk clean-up step that runs it) copies a merged worktree's `.env` and other ignored files to the backup folder before removing it; `git worktree remove` deleted them. `deploys snooze --until` stores exactly the time given (it could be a second later)
 - `deploys disk clear docker-volumes` prunes only anonymous volumes, as its plan lists, also where an older Docker API would prune named ones; `deploys deploy-at` ticks that cannot get the list's lock start nothing (the next tick does); `deploys prs check off` reads every page of rules and says when the GitHub rule may stay; a worktree's backup folder is reserved before copying, so two clean-ups at once never mix their `.env` files
 - Session control: "Abort test …" shows only when a call runs over 60 s; a message that could not be sent comes back as the draft next to a newer one instead of replacing it
 - `deploys ack`: an ack is for the failing platform only; `deploys ack netlify/web` no longer marks a failing Vercel project of the same name as acknowledged
