@@ -54,6 +54,8 @@ enum ShortcutCatalog {
             ]),
             ShortcutGroup(name: L("Everywhere", "Überall"), entries: [
                 .init(keys: "⌘O", title: L("Open Deploy Center (menu bar)", "Deploy Center öffnen (Menüleiste)")),
+                .init(keys: "⌘1 – ⌘9", title: L("Show a waiting project (menu bar, menu open)", "Wartendes Projekt zeigen (Menüleiste, Menü offen)")),
+                .init(keys: "⌘R", title: L("Reload (menu bar, menu open)", "Neu laden (Menüleiste, Menü offen)")),
                 .init(keys: "⇧⌘D", title: L("Demo mode", "Demo-Modus")),
                 .init(keys: "⌘,", title: L("Settings", "Einstellungen")),
                 .init(keys: "⌘Q", title: L("Quit", "Beenden")),

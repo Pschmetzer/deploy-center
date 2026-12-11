@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Menu bar: while the menu is open, ⌘1 – ⌘9 show the first nine waiting projects in the window and ⌘R reloads; both listed in ⌘/
 - `deploys settings backup`: several backups in one second no longer reuse the number of one already removed, so the newest backup is never taken for an older one and removed by `--keep`
 - Shortcuts on the Mac: "Show the build log" opens the newest build log of a project in the app (or says why there is none); it starts nothing
 - `deploys failing` names the owner of each failing project (`deploys owners`) and who is on call today (`deploys oncall`); `--json` has `owner` and `onCall`

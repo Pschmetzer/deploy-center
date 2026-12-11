@@ -20,4 +20,9 @@ enum MenuBarSummary {
         items.filter { isFailed($0) && !$0.state.isActive && !hidden($0) }
             .sorted { ($0.lastAt ?? .distantPast) > ($1.lastAt ?? .distantPast) }
     }
+
+    /// ⌘1 – ⌘9 for the first nine waiting projects of the menu (they show the project in the window); nil after.
+    static func digit(_ index: Int) -> Character? {
+        (0..<9).contains(index) ? Character(String(index + 1)) : nil
+    }
 }
