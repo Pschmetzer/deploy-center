@@ -242,6 +242,18 @@ seconds a shared deploy\-center.json is cached (default 600)
 .B DEPLOYS_LOCKS
 the file of deploys lock (default project\-locks.json in the config folder)
 .TP
+.B DEPLOYS_DISK_MAP_ROOTS
+folders (:\-separated) the disk map scans instead of the home folder and the system
+.TP
+.B DEPLOYS_DISK_MAP_TIMEOUT
+seconds the disk map may scan (default 1800)
+.TP
+.B DEPLOYS_DEPS_DAYS
+days a dependency folder (node_modules, .next …) must be untouched before deploys disk offers it (default 14)
+.TP
+.B DEPLOYS_WT_IDLE_DAYS
+days without a Claude Code transcript before deploys disk offers a worktree (default 2)
+.TP
 .B DEPLOYS_CONTROL_STUCK_MIN
 minutes after which deploys control list calls a session stuck (default 20)
 .TP
