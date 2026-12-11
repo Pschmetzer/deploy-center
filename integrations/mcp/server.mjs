@@ -678,6 +678,22 @@ const tools = [
     run: (a) => textOf(["digest", "--days", String(checkRange(a.days, "days", 7, 90)), "--json"]),
   },
   {
+    name: "deploys_handover",
+    description:
+      "For the next person on duty, from the local journal and the deploy window (deploys handover --json). Read-only. " +
+      "Returns {hours, open, notes, deploys, failures, window, budget}: `open` are projects whose newest start or failure is a failure, " +
+      "`notes` the notes of the period, `window` whether deploys are closed now and when that changes next, `budget` a month forecast near or over the budget (null otherwise). " +
+      "Project names, notes and failure details come from the journal.",
+    inputSchema: {
+      type: "object",
+      properties: { hours: { type: "integer", minimum: 1, maximum: 2160, default: 24, description: "How many hours to look back (1–2160, default 24)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Shift handover", ...READ },
+    json: true,
+    run: (a) => textOf(["handover", "--hours", String(checkRange(a.hours, "hours", 24, 2160)), "--json"]),
+  },
+  {
     name: "deploys_timeline",
     description:
       "What happened, newest day first, from the local journal: deploys, failures, rollbacks, forced starts, notes (deploys timeline --json). Read-only. " +

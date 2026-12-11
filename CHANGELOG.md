@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- MCP: `deploys_handover(hours?)`, a read-only tool over `deploys handover --json`: what still fails, the notes, the counts and the deploy window for the next person on duty
+
 - Claude Code sessions window: sessions that ended or vanished in the last 10 minutes are listed faintly under "Just ended", so a session that drops out is explained
 
 - Claude Code sessions window: a button copies all sessions as a short Markdown list (folder, state, what runs with secrets masked, the reason of stuck ones; no session IDs or paths)
