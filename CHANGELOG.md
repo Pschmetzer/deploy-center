@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: "Hide quiet" hides sessions that did nothing for over two hours and wait for nothing.
 - Claude Code sessions window: sort by load, the session with the most CPU first.
 - Claude Code sessions window: an optional notification when a session ends (off at first, never for muted sessions).
 - Claude Code sessions window: a cancelled message is kept as a draft for that session while the app runs.
