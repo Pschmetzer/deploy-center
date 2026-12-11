@@ -81,6 +81,15 @@ deploys overdue --factor 5 --min 6 --json
 Der übliche Abstand ist der Median der Zeit zwischen den Deploys eines Projekts in den letzten `--days` (180). Ein Projekt braucht
 `--min` (4) Deploys, um einen Takt zu haben. `deploys idle` fragt andersherum: kein Deploy seit einer festen Zahl von Tagen. Exit 1,
 wenn eines überfällig ist.
+## buildtimes: wie lange Builds dauern
+
+```bash
+deploys buildtimes                   # je Projekt: Builds, p50, p90, längster (letzte 30 Tage)
+deploys buildtimes --days 90 --project web --json
+```
+
+Aus den `seconds` der „live"-Zeilen des Journals, die die App schreibt. Die Perzentile sind Rangwerte (nearest rank).
+`deploys slowbuilds` warnt, wenn die neuesten Builds langsamer wurden; das hier ist die schlichte Tabelle.
 
 ## Einen neuen hinzufügen
 
