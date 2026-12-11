@@ -12,6 +12,7 @@ import AppKit
     expect("merged", f(#"{"at":1,"project":"app","status":"fired","prNumber":4,"mergedSha":"abc"}"#).outcome() == .merged(4), true)
     expect("live", f(#"{"at":1,"project":"app","status":"fired","prNumber":4,"mergedSha":"abc","redeployedSha":"abc"}"#).outcome() == .live, true)
     expect("green again without PR", f(#"{"at":1,"project":"app","status":"fired","done":true}"#).outcome() == .greenAgain, true)
+    expect("done but red now is not green", f(#"{"at":1,"project":"app","status":"fired","done":true}"#).outcome(failedNow: true) == .endedStillRed, true)
     expect("rate limit", f(#"{"at":1,"project":"app","status":"ratelimited"}"#).outcome() == .rateLimited, true)
 
     let w = f(#"{"at":1,"project":"app","status":"fired","sha":"9f942f0ef518","reason":"error TS2322: bad type"}"#)

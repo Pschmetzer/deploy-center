@@ -20,14 +20,17 @@ extension AutofixReport.Fire {
         case live
         /// Green again without a fix PR (another push fixed it, or the session pushed directly).
         case greenAgain
+        /// The script stopped watching it (the build was not red for a moment), but it is red now.
+        case endedStillRed
     }
 
-    func outcome(now: Date = Date()) -> Outcome {
+    func outcome(now: Date = Date(), failedNow: Bool? = nil) -> Outcome {
         if redeployedSha != nil { return .live }
         if mergedSha != nil || prState == "merged" { return .merged(prNumber) }
         if prState == "open", let n = prNumber { return .prOpen(n) }
         if prState == "closed" { return .prClosed(prNumber) }
-        if done { return .greenAgain }
+        // "done" only means the script saw the build not failed once; a red build now is not "green again".
+        if done { return failedNow == true ? .endedStillRed : .greenAgain }
         switch status {
         case "pending": return .starting
         case "ratelimited": return .rateLimited
@@ -48,9 +51,9 @@ extension AutofixReport.Fire {
     }
 
     /// One short line: what happened and what is next.
-    func progressText(now: Date = Date()) -> String {
+    func progressText(now: Date = Date(), failedNow: Bool? = nil) -> String {
         let a = age(now: now)
-        switch outcome(now: now) {
+        switch outcome(now: now, failedNow: failedNow) {
         case .starting: return L("Handing over to Claude …", "Übergabe an Claude …")
         case .rateLimited: return L("Waiting for the rate limit", "Wartet auf das Rate-Limit")
         case .startFailed: return L("Claude could not start", "Claude konnte nicht starten")
@@ -64,12 +67,13 @@ extension AutofixReport.Fire {
                                     + L(" · deploy it", " · jetzt deployen")
         case .live: return L("Fix is live ✓", "Fix ist live ✓")
         case .greenAgain: return L("Build green again ✓ (no fix PR)", "Build wieder grün ✓ (ohne Fix-PR)")
+        case .endedStillRed: return L("Ended without a PR · build still red", "Beendet ohne PR · Build weiter rot")
         }
     }
 
     /// The four steps, ticked as far as they got, then the error and the commit: the tooltip and the detail view.
-    func detailLines(now: Date = Date()) -> [String] {
-        let o = outcome(now: now)
+    func detailLines(now: Date = Date(), failedNow: Bool? = nil) -> [String] {
+        let o = outcome(now: now, failedNow: failedNow)
         let hasPR: Bool, merged: Bool, live: Bool
         switch o {
         case .prOpen, .prClosed(.some): hasPR = true; merged = false; live = false
@@ -84,9 +88,9 @@ extension AutofixReport.Fire {
             "\(mark(hasPR)) " + (prNumber.map { L("2. Fix PR #\($0)", "2. Fix-PR #\($0)") } ?? L("2. Fix PR (none yet)", "2. Fix-PR (noch keiner)")),
             "\(mark(merged)) " + L("3. Merged", "3. Gemergt"),
             "\(mark(live || o == .greenAgain)) " + L("4. Live / green again", "4. Live / wieder grün"),
-            "→ " + progressText(now: now),
+            "→ " + progressText(now: now, failedNow: failedNow),
         ]
-        if let e = error, !e.isEmpty { lines.append(L("Error: ", "Fehler: ") + String(e.prefix(160))) }
+        if let e = error, !e.isEmpty { lines.append(L("Build log: ", "Build-Log: ") + String(e.prefix(160))) }
         if let s = sha, !s.isEmpty { lines.append(L("Commit: ", "Commit: ") + String(s.prefix(7))) }
         return lines
     }
@@ -123,11 +127,12 @@ struct AutofixMenuSection: View {
         if let r = store.autofix {
             let recent = r.recent()
             if !recent.isEmpty {
-                Menu(L("Autofix: \(Self.headline(recent))", "Autofix: \(Self.headline(recent))")) {
+                Menu(L("Autofix: \(Self.headline(recent) { Self.failedNow($0, store) })", "Autofix: \(Self.headline(recent) { Self.failedNow($0, store) })")) {
                     ForEach(recent) { f in
-                        let line = Demo.mask(f.project) + " — " + f.progressText()
+                        let red = Self.failedNow(f, store)
+                        let line = Demo.mask(f.project) + " — " + f.progressText(failedNow: red)
                         if let u = f.link {
-                            Button(line) { SafeLink.open(u) }.help(f.detailLines().joined(separator: "\n"))
+                            Button(line) { SafeLink.open(u) }.help(f.detailLines(failedNow: red).joined(separator: "\n"))
                         } else {
                             Text(line)
                         }
@@ -142,11 +147,16 @@ struct AutofixMenuSection: View {
         }
     }
 
+    /// Is the fire's project red right now? nil when the row is not known.
+    static func failedNow(_ f: AutofixReport.Fire, _ store: Store) -> Bool? {
+        store.allItems.first { $0.name == f.project && $0.platform.cli == (f.platform?.lowercased() ?? $0.platform.cli) }?.lastFailed
+    }
+
     /// "1 working · 1 PR open · 2 done" for the menu's title.
-    static func headline(_ fires: [AutofixReport.Fire], now: Date = Date()) -> String {
+    static func headline(_ fires: [AutofixReport.Fire], now: Date = Date(), failedNow: (AutofixReport.Fire) -> Bool? = { _ in nil }) -> String {
         var working = 0, open = 0, merged = 0, settled = 0, stuck = 0
         for f in fires {
-            switch f.outcome(now: now) {
+            switch f.outcome(now: now, failedNow: failedNow(f)) {
             case .starting, .working: working += 1
             case .prOpen: open += 1
             case .merged: merged += 1
