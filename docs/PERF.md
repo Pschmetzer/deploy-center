@@ -53,6 +53,11 @@ commands pass at once without starting anything. A heavy one waits through `depl
 when the Mac stays red the command is not started, and Claude is told to wait or use a cloud session.
 `DEPLOYS_PERF_GATE=0` turns it off for one session.
 
+`deploys perf brake pause 30m` pauses the load brake for a while (1 hour without a time, 24 hours at most): heavy
+commands then start at once, from the hook and from `perf gate`. It switches itself back on when the time is over;
+`deploys perf brake on` does it now and `deploys perf brake` shows the state. Shortcuts has the same ("Pause the load
+brake").
+
 ```bash
 deploys perf hook    # prints the entry for ~/.claude/settings.json; nothing is changed
 ```

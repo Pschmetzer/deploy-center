@@ -10,10 +10,12 @@ LOCKS_FILE="${DEPLOYS_LOCKS:-$CONFIG_DIR/project-locks.json}"
 # lock_name <project or platform:project>: the bare project name.
 lock_name() { local n="$1"; if [ "${n#*:}" != "$n" ] && is_provider "${n%%:*}"; then n="${n#*:}"; fi; printf '%s' "$n"; }
 
-# lock_denied <project>: the lock's text when that project is locked, nothing otherwise.
+# lock_denied <project>: the lock's text when that project is locked, nothing otherwise. A project over its own limit of
+# starts (deploys limit, lib/x-limit.sh) is closed the same way, so every path that asks for a lock asks for the limit too.
 lock_denied() {
-  [ -s "$LOCKS_FILE" ] || return 0
-  jq -r --arg n "$(lock_name "$1")" 'if type == "object" and (.[$n] | type) == "object" then "\($n) is locked: \(.[$n].reason // "no reason")" + (if .[$n].at then " (since \(.[$n].at[0:10]))" else "" end) + ". Open it with: deploys unlock \($n)" else empty end' "$LOCKS_FILE" 2>/dev/null || true
+  if [ ! -s "$LOCKS_FILE" ]; then ! declare -F limit_denied >/dev/null || limit_denied "$1"; return 0; fi
+  jq -r --arg n "$(lock_name "$1")" 'if type == "object" and (.[$n] | type) == "object" then "\($n) is locked: \(.[$n].reason // "no reason")" + (if .[$n].at then " (since \(.[$n].at[0:10]))" else "" end) + ". Open it with: deploys unlock \($n)" else empty end' "$LOCKS_FILE" 2>/dev/null | grep . || { ! declare -F limit_denied >/dev/null || limit_denied "$1"; }
+  return 0
 }
 
 locks_main() {  # locks_main lock|unlock [args...]

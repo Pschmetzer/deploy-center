@@ -204,4 +204,15 @@ echo "garbage" > "$(ng_history_file)"
 expect "history: a damaged file reads as empty" "$(ng_history | jq length)" "0"
 expect "history: with none, says so" "$(nightly_main history 2>&1 | grep -c 'No nightly run yet')" "1"
 
+# Session control: the nightly run removes the records of sessions that ended over a day ago, and only those.
+cd_=$DEPLOYS_CONFIG/control; mkdir -p "$cd_/sessions" "$cd_/inbox"
+old=$(( $(date +%s) - 3 * 86400 ))
+printf '{"session":"old1","state":"ended","lastAt":%s,"pid":0,"cwd":"/w/a"}' "$old" > "$cd_/sessions/old1.json"
+printf '{"at":1,"kind":"note","text":"x"}\n' > "$cd_/inbox/old1.jsonl"
+printf '{"session":"new1","state":"ended","lastAt":%s,"pid":0,"cwd":"/w/b"}' "$(date +%s)" > "$cd_/sessions/new1.json"
+out="$(nightly_run 2>&1)"
+expect "control clean: an old ended session goes" "$([ -e "$cd_/sessions/old1.json" ] || [ -e "$cd_/inbox/old1.jsonl" ] && echo left || echo gone)" "gone"
+expect "control clean: one that ended today stays" "$([ -e "$cd_/sessions/new1.json" ] && echo kept)" "kept"
+expect "control clean: the run says so" "$(grep -c '^nightly: control: Removed 1 ended session' <<<"$out")" "1"
+
 [ "$fails" = 0 ] && echo "nightly: all passed" || { echo "nightly: $fails failed"; exit 1; }

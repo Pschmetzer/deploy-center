@@ -1,0 +1,198 @@
+// Deploy Center — Shortcuts, Spotlight and Siri on the Mac (App Intents). Reading is free; a deploy asks in
+// Shortcuts first and then goes the window's usual way (deploy window, typed names, the undo time), so nothing
+// starts without a click. The texts come from IntentText.swift; the German titles from
+// app/Localizable/de.lproj/Localizable.strings. build.sh writes the metadata (scripts/intents-metadata.sh).
+
+import AppIntents
+import AppKit
+
+/// An answer the action shows as its error: Shortcuts stops there, an automation does not go on.
+struct IntentMessage: Error, CustomLocalizedStringResourceConvertible {
+    let text: String
+    var localizedStringResource: LocalizedStringResource { LocalizedStringResource(stringLiteral: text) }
+}
+
+extension Store {
+    /// The app's one store (set in boot), for the Shortcuts actions, which run outside any view.
+    static weak var current: Store?
+}
+
+@MainActor enum IntentStore {
+    /// The app's store once every platform it reads has been read (a saved copy or a failed read counts), so no
+    /// answer is given from half the list. "Reads" is Store.canLoad, the rule of Store.start: connected and not
+    /// switched off in Settings. The app may have been started by the action itself: this waits up to 20 s.
+    static func ready(timeout: Double = 20) async throws -> Store {
+        let end = Date().addingTimeInterval(timeout)
+        var nothing = false
+        while true {
+            if let s = Store.current, s.doctor != nil {
+                let read = Platform.allCases.filter { s.canLoad($0) }
+                // Empty may only mean the list of platforms is not loaded yet: said at the end, not at once.
+                nothing = read.isEmpty
+                if !read.isEmpty, read.allSatisfy({ s.listState($0) != .notLoaded || s.lastLoadError[$0] != nil }) { return s }
+            }
+            if Date() > end {
+                throw IntentMessage(text: nothing
+                    ? L("Nothing is connected yet: open Deploy Center and connect an account.",
+                        "Noch nichts verbunden: Öffne Deploy Center und verbinde ein Konto.")
+                    : L("Deploy Center has not read all your projects yet. Try again in a moment.",
+                        "Deploy Center hat noch nicht alle Projekte gelesen. Versuche es gleich noch einmal."))
+            }
+            try await Task.sleep(nanoseconds: 300_000_000)
+        }
+    }
+
+    /// The main window in front; it opens when it was closed.
+    static func showWindow(_ s: Store) {
+        NSApp.activate(ignoringOtherApps: true)
+        if let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true && $0.canBecomeMain }) { w.makeKeyAndOrderFront(nil) }
+        else { s.windowRequest += 1 }
+    }
+
+    /// Waits (up to 3 s) until the main window is there, so what is handed to it is not set before it listens.
+    static func windowOpen() async {
+        for _ in 0..<15 {
+            if NSApp.windows.contains(where: { $0.identifier?.rawValue.hasPrefix("main") == true && $0.isVisible }) { break }
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        }
+        try? await Task.sleep(nanoseconds: 300_000_000)
+    }
+}
+
+// MARK: - Projects as Shortcuts knows them
+
+struct ProjectEntity: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Project"
+    static let defaultQuery = ProjectQuery()
+    /// Store.key: "vercel/name" or "render/srv-…".
+    var id: String
+    var name: String
+    var platform: String
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)", subtitle: "\(platform)") }
+
+    @MainActor init(_ i: Item) { id = Store.key(i); name = Demo.mask(i.name); platform = i.platform.rawValue }
+}
+
+struct ProjectQuery: EntityStringQuery {
+    @MainActor private func rows(_ text: String = "") async -> [ProjectEntity] {
+        guard let s = try? await IntentStore.ready(timeout: 10) else { return [] }
+        return IntentText.matching(text, in: s.allItems, hidden: { s.isHidden($0) }).map(ProjectEntity.init)
+    }
+    func entities(for identifiers: [String]) async throws -> [ProjectEntity] { await rows().filter { identifiers.contains($0.id) } }
+    func entities(matching string: String) async throws -> [ProjectEntity] { await rows(string) }
+    func suggestedEntities() async throws -> [ProjectEntity] { await rows() }
+}
+
+// MARK: - Reading
+
+struct WaitingIntent: AppIntent {
+    static let title: LocalizedStringResource = "What waits to go live"
+    static let description = IntentDescription("The projects with merged changes that are not live yet. Gives the number of projects.")
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
+        let s = try await IntentStore.ready()
+        let rows = s.allItems.filter { s.isWaiting($0) }.sorted { ($0.pendingCommits ?? 0) > ($1.pendingCommits ?? 0) }
+        return .result(value: rows.count, dialog: IntentDialog(stringLiteral: IntentText.waiting(rows)))
+    }
+}
+
+struct FailedIntent: AppIntent {
+    static let title: LocalizedStringResource = "Failed deploys"
+    static let description = IntentDescription("The projects whose newest deploy failed. Gives the number of projects.")
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
+        let s = try await IntentStore.ready()
+        // Item.failed: the rule of the widget and the menu bar, a deploy that failed here included.
+        let rows = s.allItems.filter { $0.failed && !$0.state.isActive && !s.isHidden($0) }
+            .sorted { ($0.lastAt ?? .distantPast) > ($1.lastAt ?? .distantPast) }
+        let text = rows.isEmpty ? L("No deploy failed.", "Kein Deploy ist fehlgeschlagen.")
+            : rows.prefix(IntentText.maxNames).map(IntentText.status).joined(separator: " ")
+              + (rows.count > IntentText.maxNames ? L(" And \(rows.count - IntentText.maxNames) more.", " Und \(rows.count - IntentText.maxNames) weitere.") : "")
+        return .result(value: rows.count, dialog: IntentDialog(stringLiteral: text))
+    }
+}
+
+struct ProjectStatusIntent: AppIntent {
+    static let title: LocalizedStringResource = "Status of a project"
+    static let description = IntentDescription("Whether a project is live, waiting, deploying or failed.")
+    @Parameter(title: "Project") var project: ProjectEntity
+    static var parameterSummary: some ParameterSummary { Summary("Status of \(\.$project)") }
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        let s = try await IntentStore.ready()
+        guard let i = s.item(key: project.id) else {
+            throw IntentMessage(text: L("\(project.name) is not in Deploy Center's list any more.", "\(project.name) ist nicht mehr in der Liste von Deploy Center."))
+        }
+        let text = IntentText.status(i)
+        return .result(value: text, dialog: IntentDialog(stringLiteral: text))
+    }
+}
+
+// MARK: - Showing and deploying
+
+struct OpenProjectIntent: AppIntent {
+    static let title: LocalizedStringResource = "Show a project"
+    static let description = IntentDescription("Shows a project in Deploy Center's window. Starts nothing.")
+    static let openAppWhenRun = true
+    @Parameter(title: "Project") var project: ProjectEntity
+    static var parameterSummary: some ParameterSummary { Summary("Show \(\.$project)") }
+
+    @MainActor func perform() async throws -> some IntentResult {
+        let s = try await IntentStore.ready()
+        guard let i = s.item(key: project.id) else { return .result() }
+        IntentStore.showWindow(s)
+        await IntentStore.windowOpen()
+        s.show(i)
+        return .result()
+    }
+}
+
+/// Asks in Shortcuts, then hands the project to the window like the palette does (Store.pendingDeploy): the deploy
+/// window is checked, a typed name is asked where Settings want one, and the undo time runs before the build.
+struct DeployProjectIntent: AppIntent {
+    static let title: LocalizedStringResource = "Deploy a project"
+    static let description = IntentDescription("Asks first, then deploys one project to production the way the window does: deploy window, typed names and the time to undo still apply.")
+    static let openAppWhenRun = true
+    @Parameter(title: "Project") var project: ProjectEntity
+    static var parameterSummary: some ParameterSummary { Summary("Deploy \(\.$project)") }
+
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        let s = try await IntentStore.ready()
+        guard let i = s.item(key: project.id) else {
+            throw IntentMessage(text: L("\(project.name) is not in Deploy Center's list any more.", "\(project.name) ist nicht mehr in der Liste von Deploy Center."))
+        }
+        if let why = IntentText.deployRefusal(i, observer: s.observer) { throw IntentMessage(text: why) }
+        // Cancelling here throws: nothing is handed on.
+        try await requestConfirmation(result: .result(dialog: IntentDialog(stringLiteral: IntentText.deployQuestion(i))),
+                                      confirmationActionName: .go)
+        IntentStore.showWindow(s)
+        await IntentStore.windowOpen()
+        s.pendingDeploy = i
+        return .result(dialog: IntentDialog(stringLiteral: L("Handed to Deploy Center: \(Demo.mask(i.name)) starts after the usual checks.",
+                                                             "An Deploy Center übergeben: \(Demo.mask(i.name)) startet nach den üblichen Prüfungen.")))
+    }
+}
+
+// MARK: - Shortcuts and Spotlight
+
+struct DeployCenterShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: WaitingIntent(), phrases: ["What waits to go live in \(.applicationName)", "What is waiting in \(.applicationName)"],
+                    shortTitle: "What waits", systemImageName: "tray.full")
+        AppShortcut(intent: FailedIntent(), phrases: ["What failed in \(.applicationName)", "Failed deploys in \(.applicationName)"],
+                    shortTitle: "Failed deploys", systemImageName: "xmark.octagon")
+        AppShortcut(intent: ProjectStatusIntent(), phrases: ["Status of \(\.$project) in \(.applicationName)", "\(.applicationName) status"],
+                    shortTitle: "Project status", systemImageName: "info.circle")
+        AppShortcut(intent: OpenProjectIntent(), phrases: ["Show \(\.$project) in \(.applicationName)"],
+                    shortTitle: "Show project", systemImageName: "macwindow")
+        AppShortcut(intent: DeployProjectIntent(), phrases: ["Deploy \(\.$project) with \(.applicationName)"],
+                    shortTitle: "Deploy project", systemImageName: "paperplane")
+        // The Mac itself (MacIntents.swift).
+        AppShortcut(intent: PauseBrakeIntent(), phrases: ["Pause the load brake in \(.applicationName)"],
+                    shortTitle: "Pause load brake", systemImageName: "pause.circle")
+        AppShortcut(intent: ResumeBrakeIntent(), phrases: ["Switch the load brake on in \(.applicationName)"],
+                    shortTitle: "Load brake on", systemImageName: "gauge.with.dots.needle.67percent")
+        AppShortcut(intent: RelieveMacIntent(), phrases: ["Relieve the Mac with \(.applicationName)"],
+                    shortTitle: "Relieve the Mac", systemImageName: "wind")
+    }
+}
