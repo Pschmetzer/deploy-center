@@ -13,27 +13,33 @@
 
 SETTINGS_FILES="providers.json rules.json window.json budget.json prices.json groups.json ignored.json autoship.json overrides.json names.json tasks.json prepare.json guard.json nightly.json autofix-limits.json schedule.json project-locks.json"
 
-settings_ok_name() { case " $SETTINGS_FILES " in *" $1 "*) return 0 ;; esac; return 1; }
+# 0 when nothing in the pretty-printed JSON on stdin would be masked. af_mask cuts a line over 4000 characters, which is
+# no secret: a long line is checked in overlapping windows (a key is far shorter than the 1000 characters they overlap).
+settings_clean() {
+  local txt; txt="$(awk '{ n = length($0); if (n <= 3500) print; else for (i = 1; i <= n; i += 2000) print substr($0, i, 3000) }')"
+  [ "$(printf '%s\n' "$txt" | af_mask 2>/dev/null)" = "$txt" ]
+}
 
-settings_export_doc() {  # the document on stdout; skipped files on stderr
-  local f doc='{}' txt
+settings_export_doc() {  # the document on stdout; skipped files on stderr; no content ever on a command line
+  local f d; d="$(mktemp -d)" || return 1
   for f in $SETTINGS_FILES; do
     [ -s "$CONFIG_DIR/$f" ] || continue
-    jq -e . "$CONFIG_DIR/$f" >/dev/null 2>&1 || { echo "Left out $f: it is not valid JSON" >&2; continue; }
-    txt="$(cat "$CONFIG_DIR/$f")"
-    if [ "$(printf '%s\n' "$txt" | af_mask 2>/dev/null)" != "$txt" ]; then echo "Left out $f: it holds something that looks like a key" >&2; continue; fi
-    doc="$(jq -c --arg f "$f" --slurpfile c "$CONFIG_DIR/$f" '. + {($f): $c[0]}' <<<"$doc")"
+    # decoded once: the check and the export see the same text (an escaped \u0067hp_... is decoded before it is looked at)
+    jq -S . "$CONFIG_DIR/$f" > "$d/$f" 2>/dev/null || { echo "Left out $f: it is not valid JSON" >&2; rm -f "$d/$f"; continue; }
+    if ! settings_clean < "$d/$f"; then echo "Left out $f: it holds something that looks like a key" >&2; rm -f "$d/$f"; fi
   done
-  jq -n --argjson files "$doc" '{deployCenterSettings:1, files:$files}'
+  if ls "$d"/*.json >/dev/null 2>&1; then
+    jq -n '{deployCenterSettings:1, files:(reduce inputs as $x ({}; . + {(input_filename | sub(".*/"; "")): $x}))}' "$d"/*.json
+  else jq -n '{deployCenterSettings:1, files:{}}'; fi
+  rm -rf "$d"
 }
 
 settings_import() {  # settings_import <file> <yes>
-  local src="$1" yes="$2" f n=0 new=0 chg=0 same=0 cur
+  local src="$1" yes="$2" f bad n=0 new=0 chg=0 same=0 cur
   [ -f "$src" ] || die "No such file: $src"
   jq -e '.deployCenterSettings == 1 and (.files | type == "object")' "$src" >/dev/null 2>&1 || die "$src is not a Deploy Center settings file (deploys settings export)"
-  while IFS= read -r f; do
-    settings_ok_name "$f" || die "$src holds \"$f\", which is not a setting that travels. Nothing was changed."
-  done < <(jq -r '.files | keys[]' "$src")
+  bad="$(jq -r --arg ok "$SETTINGS_FILES" '($ok | split(" ")) as $a | .files | keys[] | select(. as $k | ($a | map(. == $k) | any) | not) | @json' "$src")"
+  [ -z "$bad" ] || die "$src holds a name that is not a setting that travels: $(printf '%s' "$bad" | head -n 1). Nothing was changed."
   while IFS= read -r f; do
     n=$((n+1)); cur=""
     [ -s "$CONFIG_DIR/$f" ] && cur="$(jq -S . "$CONFIG_DIR/$f" 2>/dev/null || true)"

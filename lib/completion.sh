@@ -7,13 +7,14 @@ completion_main() {
     # Per provider: the verbs every provider has, plus its own commands (<p>_cli_<verb>).
     # The commands are read from the case labels of this script, every alternative of a label line (the same source as the typo hint), so a new
     # command is completed the day it exists; the providers and the flags are added.
-    cmds="$( { grep -E '^  "[a-z][a-z -]*"\*?(\|"[a-z][a-z -]*"\*?)*\)' "$SELF" 2>/dev/null | sed 's/).*//' | tr '|' '\n' | sed -n 's/^ *"\([a-z][a-z-]*\)[ "].*/\1/p'; printf '%s\n' "${PROVIDERS[@]}" completion --help --version; } | sort -u | paste -sd' ' -)"
+    cmds="$( { grep -E '^  "[a-z][a-z -]*"\*?(\|"[a-z][a-z -]*"\*?)*\)' "$SELF" 2>/dev/null | sed 's/).*//' | tr '|' '\n' | sed -n 's/^ *"\([a-z][a-z-]*\)[ "].*/\1/p'; printf '%s\n' "${PROVIDERS[@]}" completion --help --version; if declare -F more_rows >/dev/null; then more_rows | cut -f1; fi; } | sort -u | paste -sd' ' -)"
     # The case labels cannot be read when this script is not a readable file (a pipe, a different layout): then the
     # built-in list is what is completed, so a completion is never empty.
     [ "$(printf '%s\n' $cmds | wc -l | tr -d ' ')" -ge 30 ] || cmds="$cmds $(printf '%s ' list deploy deploy-changed rollback status cancel logs watch verify risk history diff notes open details doctor config guard freeze digest journal idle certs creds secrets plan rules team scan check autofix autodeploy autoship schedule readonly price budget hooks hook ignore metrics explain simulate triggers where window providers ai gitlab completion | tr ' ' '\n' | sort -u | paste -sd' ' -)"
     # The words that follow a command (second place), one line per command: "<command>:<words>". The one place for
     # them: zsh, bash and fish read this table (a word listed three times drifts apart).
     subs_table="autodeploy:allow allowed revoke
+settings:export import list
 guard:status schedule
 schedule:daily off status
 morning:schedule
@@ -59,7 +60,7 @@ streak:--days --project --json
 outages:--days --project --limit --csv --json
 quiet-days:--days --project --json
 slowbuilds:--days --recent --threshold --project --json
-settings:export import list --out --yes
+settings:--out --yes
 when:--days --by --json
 savings:--format --json
 rollback:

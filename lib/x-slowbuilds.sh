@@ -16,11 +16,11 @@ slowbuilds_from() {  # slowbuilds_from <now> <days> <recent> <threshold> <projec
       | select($project == "" or .name == $project)
       | {name:(.name // "" | tostring), platform:(.platform // "" | tostring), t:$t, s:.seconds}]
     | group_by([.platform, .name]) | map(sort_by(.t))
-    | map(. as $g | ($g | length) as $n
-        | ($g[($n - $recent):] | map(.s)) as $r | ($g[0:($n - $recent)] | map(.s)) as $b
+    | map(. as $g | ($g | length) as $n | ([$n - $recent, 0] | max) as $k
+        | ($g[$k:] | map(.s)) as $r | ($g[0:$k] | map(.s)) as $b
         | {project:$g[0].name, platform:$g[0].platform, recentBuilds:($r | length), baselineBuilds:($b | length),
            recentSeconds:($r | med), usualSeconds:($b | med)}
-        | if .baselineBuilds >= 4 and .recentBuilds >= 2 and .usualSeconds > 0
+        | if .baselineBuilds >= 4 and .recentBuilds >= 1 and .usualSeconds > 0
           then . + {percent:(((.recentSeconds / .usualSeconds - 1) * 100) | round), slower:(.recentSeconds > .usualSeconds * (1 + $thr / 100))}
           else . + {percent:null, slower:false} end)
     | sort_by(-(.percent // -1000), .project) as $rows
