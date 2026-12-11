@@ -30,9 +30,10 @@ deploys morning schedule on [08:00] | off | status [--json]   # the same every m
 deploys tasks [list|blocks|add|remove|enable|disable|run|tick|schedule|save|routine|set-token|accounts|repos|prompt|status]   # your own prompts sent to a Claude Code routine for chosen repos, once, hourly, daily or weekly (~/.config/deploys/tasks.json), to the routine of the Claude account signed in now; nothing goes out without --yes or `deploys tasks schedule on`. DEPLOYS_TASKS_TOKEN, DEPLOYS_TASKS_PER_DAY (30), DEPLOYS_TASKS_PER_TASK (24), DEPLOYS_TASKS_LATE (360 minutes), DEPLOYS_TASKS_ACCOUNT and DEPLOYS_TASKS_CLOCK (tests) ([TASKS.md](TASKS.md))
 deploys digest [--days 7] [--json] [--no-savings]   # the last week from the journal: deploys, failures, rollbacks, busiest day, projects, and the saving of `ledger` (an estimate; --no-savings skips it, it needs the network)
 deploys oncall set team-web [--from 2026-12-14]   # who is on call from that day; `oncall rota a,b,c [--weeks 8]` one week each from this Monday; `oncall` / `oncall list` [--json]; the digest names who is on call
+deploys oncall swap 2026-12-24 sam       # one day with someone else, the rota stays (`swap 2026-12-24 --undo`); oncall, list, the digest and failing name it on that day
 deploys digest --by-owner [--days 7] [--json]   # the same per owner of owners.json: deploys, failures and projects of each, "no owner" last
 deploys owners set shop team-web        # who looks after a project (free text; a name, platform:name, or a prefix like shop-*); `deploys owners` lists every project seen with its owner, `owners remove <p>`
-deploys preview <project> [--json]       # what a production deploy would do: commits, files, risk, rule, deploy window, budget, verdict. Starts nothing
+deploys preview <project> [--json]       # what a production deploy would do: commits, files, risk, rule, deploy window, budget, your checklist points, verdict. Starts nothing
 deploys timeline [--days 3] [--project <name>] [--limit 50] [--json]   # what happened, newest day first: deploys, failures, rollbacks, forced starts (from the journal, UTC; reads only)
 deploys timeline --cost                 # with an estimated cost per deploy: a build with its length in the journal at your price of a minute (deploys price), else this month's Vercel spend shared by its deploys (the share of `forecast`); a sum at the end
 deploys recovery [--days 30] [--project <name>] [--json]   # how long a failure lasted until the next deploy of that project; an outage without a later deploy is "open"
@@ -128,7 +129,7 @@ deploys freeze                          # the closed times of window.json, numbe
 deploys freeze add fri 15:00            # close Fridays from 15:00 (<days>: fri, fri,sat, mon-fri, weekend, weekdays, daily; <to> is 24:00 unless given)
 deploys freeze add sat,sun 0 --reason "weekend"   # a reason is shown in the refusal
 deploys lock api "migration running"    # close one project for starts until it is unlocked (a start then needs --force "why"; the journal says so)
-deploys limit api 3/h                   # at most 3 production starts of api per hour (10/d per day); over it a start needs --force "why" like a lock; `limit` lists them with the starts counted now, `limit api off` removes it
+deploys limit api 3/h                   # at most 3 production starts of api per hour (10/d per day); over it a start needs --force "why" like a lock; `limit` lists them with the starts counted now, `limit api off` removes it; `limit '*' 20/d` caps all projects together
 deploys unlock api                      # open it again; `deploys lock` (or `lock list --json`) shows what is locked
 deploys freeze import holidays.ics [--dry-run]   # closed dates from a calendar file (all-day events close their days; repeating events are skipped)
 deploys freeze remove 2 | clear         # take away rule 2 (the numbers `freeze` shows), or every rule
@@ -246,6 +247,7 @@ deploys schedule daily 09:00 [--when-green] [--by-rules]   # deploy-changed --ye
 deploys schedule daily 03:00 --when-green --skip-failed --between 03:00-05:00   # a nightly batch: what failed at the same commit waits, and a run launchd starts late (the Mac slept) starts nothing
 deploys schedule daily 09:00 --weekdays   # Monday to Friday only
 deploys schedule skip-next [--days 3]   # the next run (or the next 3) of the daily deploy starts nothing, the job stays on (a holiday); `schedule status` names the days, `schedule skip-clear` undoes it
+deploys schedule skip 2026-12-24 2026-12-31   # fixed days (holidays) start nothing, the job stays on; `--undo` takes a day back, `schedule skip-clear` all
 deploys agenda [--days 7] [--json]      # everything planned, soonest first: the daily deploy (with skipped days), prepare, deploy-at, the nightly check; a run that would deploy while the deploy window is closed is marked CLOSED with the rule
 deploys deploy-at shop 18:00 --yes        # one production deploy later today (or "2026-12-24 18:00", at most 7 days ahead): the --yes now agrees to the commit at the head now; a moved branch or a missed time (--grace 30m) starts nothing; list, cancel <p>, --any-commit
 deploys autoship on | off | status          # deploy by itself when every waiting commit matches your patterns (autoship.json; off by default)

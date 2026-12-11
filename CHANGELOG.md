@@ -3,6 +3,15 @@
 ## Unreleased
 
 - Menu bar: while the menu is open, ⌘1 – ⌘9 show the first nine waiting projects in the window and ⌘R reloads; both listed in ⌘/
+- MCP: `deploys_rollback_preview` takes the target from `deploys rollback <p> --dry-run --json` where the host can name it (the deploy its rollback would really pick); `targetFrom` and `exact` say so, an older CLI keeps the guess from the history
+- Claude Code sessions window: the message sheet shows the last three texts already handed to that session
+- `deploys preview <project>` and `deploys deploy <project> --dry-run` list the points of your `deploys checklist` for that project (a reminder; nothing waits for them); `--json` has them as `checklist`
+- Main window: ⇧⌘A unticks all projects ("Clear the selection" in the menu); listed in ⌘/
+
+- `deploys limit '*' 20/d` caps the production starts of all projects together; a start is refused when its own limit or this one is used up (with `--force "why"` as before)
+- `deploys schedule skip 2026-12-24 2026-12-31` leaves fixed days (holidays) out of the daily deploy, not only the next runs; `--undo` takes a day back, `schedule status` and `agenda` show them
+- Security: a Netlify build hook URL (anyone with it can start a build) no longer shows in the process list: `deploys netlify deploy` hands it to curl on stdin, and the stored hooks reach `jq` from a file instead of an argument. A Cloudflare token from the environment with a quote or line break is refused like the other keys, and a deploy hook's curl errors go to a private temp file
+- `deploys oncall swap <date> <name>` puts someone else on call for one day without rewriting the rota (`--undo` takes it back); `oncall`, `oncall list`, the digest and `failing` name the swap on its day
 - `deploys settings backup`: several backups in one second no longer reuse the number of one already removed, so the newest backup is never taken for an older one and removed by `--keep`
 - Shortcuts on the Mac: "Show the build log" opens the newest build log of a project in the app (or says why there is none); it starts nothing
 - `deploys failing` names the owner of each failing project (`deploys owners`) and who is on call today (`deploys oncall`); `--json` has `owner` and `onCall`
