@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys control list`: the first line also counts sessions that ended their turn and wait for you ("1 waits for you"), apart from those waiting for a permission answer
 - Claude Code sessions window: the "Handed over" sheet can copy its lines.
 - Menu bar: under the Claude Code summary, up to three sessions that hang or wait, by folder.
 - Disk: in "Where is the space?" a folder gets the cleanup that fits it: worktrees, caches, Docker and Git history a "Clean up …" button (the matching `disk clear` category, after a question), transcripts and the scan mirror the "Free space …" plan, folders inside Downloads, Desktop, Movies, Pictures or Music "Move to the Trash …" (after a question; nothing is deleted). System folders get no button
