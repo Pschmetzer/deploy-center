@@ -5,9 +5,11 @@
 - Main list: ⌥⌘D opens the dashboard of the highlighted row at its host.
 - Main list: ⌥⌘X turns "Critical" on or off for the highlighted row.
 - Claude Code sessions window: "Unpin all …" unpins every pinned session after a question.
+- `deploys changed` and `status` start fewer processes per repo: the parallel GitHub readers name their files and keys without a subshell (forks for 200 projects: 6170 → 4820)
 - Claude Code sessions window: with a search, "3 of 8" next to the field says how many sessions it finds.
 - Claude Code sessions window: "Just ended" names the last step before a session ended.
 - Claude Code sessions window: the totals under the list also add up the steps of all sessions.
+- `man deploys` lists `deploys report` again and names `DEPLOYS_DISK_DUPES_TIMEOUT` and `DEPLOYS_CONTROL_QUIET`.
 - Claude Code sessions window: "Just ended" can copy the commands to resume all of them at once.
 - Claude Code sessions window: sort "Most steps first".
 - Claude Code sessions window: tool:bash in the search finds sessions whose last step was that tool.

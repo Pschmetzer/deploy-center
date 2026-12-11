@@ -9,7 +9,7 @@
 gh_etag() {
   local d="${DEPLOYS_ETAG_DIR:-}" f et="" out st code l tag="" body="" rc=0
   if [ -z "$d" ] || [ ! -d "$d" ]; then gh api "$1"; return; fi
-  f="$d/$(cache_name "$1")"
+  cache_name_v f "$1"; f="$d/$f"
   if [ -s "$f.body" ] && [ -s "$f.etag" ]; then IFS= read -r et < "$f.etag" || true; fi
   # The raw answer and gh's stderr in files of their own, overwritten next time: no mktemp and no rm (each a
   # process). with_heads asks for each path once, so no two readers share them.
