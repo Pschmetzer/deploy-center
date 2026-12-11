@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Large files & apps: `deploys disk large` lists the biggest files under the home folder (kind, folder, last opened) and `deploys disk apps` every app with its size, last use, "unused 90 days", "installed twice" and its caches outside the bundle; nothing is deleted. In Free Disk Space: a new section with the tabs "Large files" and "Apps", thumbnails and app icons, filters by kind and folder, size bars, "Show in Finder" and "Move to Trash …" with a question (to the Trash, never deleted for good; an app bundle is never changed). The perf agent refreshes both once a day at the lowest priority
 - `deploys desktop-sessions` lists finished, idle Claude desktop sessions of every account (done, or no pull request and no process; idle 4 h by default, `--idle-hours N`; never running, waiting, pinned or with an open pull request). `deploys desktop-sessions close [--yes]`, the MCP tools `deploys_desktop_sessions` (read-only) and `deploys_desktop_close` (the server asks the human) and a menu entry end their processes after a confirmation. Nothing is archived and the app's files are not touched; no timer ([docs/LOCAL-SESSIONS.md](docs/LOCAL-SESSIONS.md)).
 
 - Notifications by e-mail: `integrations/notify` sends over SMTP (`smtps://` or `smtp://` with STARTTLS, the login only on curl's stdin) to `DEPLOYS_NOTIFY_MAIL_TO`. A deploy event can name who started it (`"by"`), shown as "Started by" in Slack, Teams, Discord, ntfy, Telegram and e-mail.
