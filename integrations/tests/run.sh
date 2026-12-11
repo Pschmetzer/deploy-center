@@ -140,6 +140,9 @@ case "\$*" in
   "explain "*) echo "explain: \$2" ;;
   "diff "*) echo "diff: \$2" ;;
   "history "*) echo "history \$2 \$3" ;;
+  "rollback vercel:app-web --dry-run --json") [ -n "\${FAKE_ROLLBACK_DRY:-}" ] || exit 2
+    echo '{"project":"app-web","platform":"Vercel","known":true,"started":false,"target":{"id":"dpl_older","sha":"aaaa111ffff","createdAt":1,"wasLive":true,"liveId":"dpl_now","ageSeconds":9}}' ;;
+  "rollback vercel:site --dry-run --json") echo '{"project":"site","platform":"Vercel","known":false,"started":false,"target":null}' ;;
   "logs secret-app "*) cat "$tmp/secret.log" ;;
   # The secret fixture all maskers share (the iPhone app, VS Code and Raycast read the same file).
   "logs shared-app "*) cat "$here/../ios/Tests/fixtures/mask-in.txt" ;;

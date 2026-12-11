@@ -287,10 +287,19 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   check("ci: repo and ref go to the CLI, no --wait", !ci.error && /ci acme\/web main --json/.test(callLog()) && !/--wait/.test(callLog()) && ci.structured?.state === "green", ci.text);
   check("ci: a repo that is not owner/name is refused", (await s.call("deploys_ci", { repo: "--help" })).error === true && (await s.call("deploys_ci", { repo: "a/b", ref: "-x" })).error === true);
   const rp = await s.call("deploys_rollback_preview", { project: "app-web" });
-  check("rollback preview: current, target and nothing rolled back", !rp.error && rp.structured?.current?.commit === "cccc333" && rp.structured?.target?.commit === "aaaa111" && /Nothing was rolled back/.test(rp.structured?.note) && !/rollback app-web/.test(callLog()), rp.text);
+  check("rollback preview: current, target and nothing rolled back", !rp.error && rp.structured?.current?.commit === "cccc333" && rp.structured?.target?.commit === "aaaa111" && rp.structured?.targetFrom === "history" && /Nothing was rolled back/.test(rp.structured?.note) && !/rollback (vercel:)?app-web( --json)?$/m.test(callLog()), rp.text);
   const rp2 = await s.call("deploys_rollback_preview", { project: "site" });
   check("rollback preview: no earlier live deploy gives a null target", !rp2.error && rp2.structured?.target === null, rp2.text);
   const rp3 = await s.call("deploys_rollback_preview", { project: "a;b" });
+  {
+    // A CLI with rollback --dry-run names the exact target (the host's own choice).
+    const s2 = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "", FAKE_ROLLBACK_DRY: "1" });
+    await s2.init();
+    const rx = await s2.call("deploys_rollback_preview", { project: "app-web" });
+    check("rollback preview: the target from rollback --dry-run", !rx.error && rx.structured?.targetFrom === "rollback --dry-run" && rx.structured?.exact?.id === "dpl_older" && rx.structured?.target?.commit === "aaaa111", rx.text);
+    check("rollback preview: only the dry run was asked", /rollback vercel:app-web --dry-run --json/.test(callLog()) && !/rollback vercel:app-web( --json)?$/m.test(callLog()));
+    s2.stop();
+  }
   check("rollback preview: a bad name is refused", rp3.error === true, rp3.text);
 }
 r = await s.call("deploys_journal_report", { month: "2026-13; rm" });

@@ -230,6 +230,19 @@ enum SessionControlText {
         }
     }
 
+    /// Pinned sessions come right after the stuck ones (IDEEN-22 2); the order inside each part stays.
+    static func pinnedFirst(_ list: [ControlSession], pinned: Set<String>) -> [ControlSession] {
+        let stuck = list.filter(\.stuck), rest = list.filter { !$0.stuck }
+        return stuck + rest.filter { pinned.contains($0.session) } + rest.filter { !pinned.contains($0.session) }
+    }
+
+    /// Muted sessions (IDEEN-22 1): what is announced leaves them out, and only live ones stay muted.
+    static func unmuted(_ announce: [ControlSession], muted: Set<String>) -> [ControlSession] { announce.filter { !muted.contains($0.session) } }
+    static func pruneMuted(_ muted: Set<String>, live: [ControlSession]) -> Set<String> { muted.intersection(live.map(\.session)) }
+
+    /// The last `n` handovers for the message sheet, newest first (IDEEN-21 8), so one knows what it already got.
+    static func recentHanded(_ log: ControlLog, n: Int = 3) -> [String] { Array(deliveredLines(log).prefix(n)) }
+
     /// "message waiting 3 min" (IDEEN-20 2), from the age of the oldest unread message; nil when none waits.
     static func pendingText(_ s: ControlSession) -> String? {
         guard s.pending else { return nil }
@@ -400,6 +413,18 @@ final class SessionControlStore: ObservableObject {
     /// The last message sent to each session in this run of the app (IDEEN-19 6); only in memory.
     @Published private(set) var lastSent: [String: (text: String, at: Date)] = [:]
     private var task: Task<Void, Never>?
+    /// Sessions whose notifications are off until they end (IDEEN-22 1); kept in the preferences.
+    @Published private(set) var muted: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "sessionControlMuted") ?? [])
+    /// Sessions kept on top (IDEEN-22 2); kept in the preferences while they live.
+    @Published private(set) var pinned: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "sessionControlPinned") ?? [])
+    func togglePin(_ s: ControlSession) {
+        if pinned.remove(s.session) == nil { pinned.insert(s.session) }
+        UserDefaults.standard.set(Array(pinned), forKey: "sessionControlPinned")
+    }
+    func toggleMute(_ s: ControlSession) {
+        if muted.remove(s.session) == nil { muted.insert(s.session) }
+        UserDefaults.standard.set(Array(muted), forKey: "sessionControlMuted")
+    }
     /// True while the sessions window is on screen: then the list is read every 5 seconds (IDEEN-21 6).
     var windowOpen = false
 
@@ -427,6 +452,10 @@ final class SessionControlStore: ObservableObject {
             let s = try await Tool.json(["control", "list", "--json"], as: [ControlSession].self, timeout: 30)
             if s != sessions { sessions = s }
             failed = nil; loaded = true; loadedAt = Date()
+            let keep = SessionControlText.pruneMuted(muted, live: SessionControlText.live(s))
+            if keep != muted { muted = keep; UserDefaults.standard.set(Array(keep), forKey: "sessionControlMuted") }
+            let pins = SessionControlText.pruneMuted(pinned, live: SessionControlText.live(s))
+            if pins != pinned { pinned = pins; UserDefaults.standard.set(Array(pins), forKey: "sessionControlPinned") }
             tell(s)
             tellAsking(s)
         } catch {
@@ -442,7 +471,7 @@ final class SessionControlStore: ObservableObject {
         let r = SessionControlText.newlyStuck(s, seen: Set(d.stringArray(forKey: seenKey) ?? []))
         d.set(Array(r.keep), forKey: seenKey)
         guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true else { return }
-        for x in r.announce {
+        for x in SessionControlText.unmuted(r.announce, muted: muted) {
             Notify.remind(L("A Claude Code session hangs", "Eine Claude-Code-Sitzung hängt"),
                           "\(Demo.mask(x.folder)): \(x.reason.map(SessionControlText.reasonText) ?? SessionControlText.state(x))",
                           id: "control-stuck-" + SessionControlText.stuckKey(x))
@@ -457,7 +486,7 @@ final class SessionControlStore: ObservableObject {
         let r = SessionControlText.newlyAsking(s, seen: Set(d.stringArray(forKey: key) ?? []))
         d.set(Array(r.keep), forKey: key)
         guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true else { return }
-        for x in r.announce {
+        for x in SessionControlText.unmuted(r.announce, muted: muted) {
             Notify.remind(L("A Claude Code session waits for your answer", "Eine Claude-Code-Sitzung wartet auf deine Antwort"),
                           L("\(Demo.mask(x.folder)): a permission question is open. Answer it in its terminal.",
                             "\(Demo.mask(x.folder)): eine Berechtigungsfrage ist offen. Beantworte sie in ihrem Terminal."),
@@ -558,6 +587,8 @@ struct SessionControlView: View {
     @State private var logFor: ControlSession?
     @State private var logLines: [String]?
     @State private var logError: String?
+    /// The last handovers shown in the message sheet (IDEEN-21 8); nil while they are read.
+    @State private var recent: [String]?
     /// The limits popover (IDEEN-20 7): its lines once read, or the error.
     @State private var showLimits = false
     @State private var limitLines: [String]?
@@ -642,7 +673,7 @@ struct SessionControlView: View {
             } else {
                 ScrollView {
                     VStack(spacing: 8) {
-                        let shown = SessionControlText.shown(sortOrder == "idle" ? SessionControlText.byIdle(store.live) : store.live, onlyStuck: onlyStuck).filter { SessionControlText.matches($0, search) }
+                        let shown = SessionControlText.shown(SessionControlText.pinnedFirst(sortOrder == "idle" ? SessionControlText.byIdle(store.live) : store.live, pinned: store.pinned), onlyStuck: onlyStuck).filter { SessionControlText.matches($0, search) }
                         ForEach(shown) { row($0) }
                         if shown.isEmpty && !search.isEmpty {
                             Text(L("No session matches the search.", "Keine Sitzung passt zur Suche.")).foregroundStyle(.secondary)
@@ -739,6 +770,15 @@ struct SessionControlView: View {
                 }
                 .fixedSize()
                 .help(L("Puts a ready text into the field; it is sent only with Send", "Setzt einen fertigen Text ins Feld; gesendet wird erst mit Senden"))
+                if let r = recent, !r.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L("Already handed over", "Schon übergeben")).font(.caption.weight(.semibold))
+                        ForEach(Array(r.enumerated()), id: \.offset) { _, l in
+                            Text(l).font(.system(.caption2, design: .monospaced)).lineLimit(1).truncationMode(.tail)
+                        }
+                    }
+                    .foregroundStyle(.secondary)
+                }
                 if SessionControlText.looksSecret(text) {
                     HStack(alignment: .top) {
                         Label(SessionControlText.secretWarning, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
@@ -756,6 +796,10 @@ struct SessionControlView: View {
                     }.keyboardShortcut(.defaultAction).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }.padding(16).frame(width: 420)
+            .task {
+                recent = nil
+                if case .success(let l) = await store.log(s) { recent = SessionControlText.recentHanded(l) }
+            }
         }
     }
 
@@ -797,6 +841,11 @@ struct SessionControlView: View {
     private func row(_ s: ControlSession) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
+                Button { store.togglePin(s) } label: { Image(systemName: store.pinned.contains(s.session) ? "star.fill" : "star") }
+                    .buttonStyle(.borderless).foregroundStyle(store.pinned.contains(s.session) ? Color.yellow : Color.secondary)
+                    .help(store.pinned.contains(s.session) ? L("Pinned: stays on top; click to unpin", "Angeheftet: bleibt oben; klicken löst sie")
+                                                           : L("Keep this session on top", "Diese Sitzung oben halten"))
+                    .accessibilityLabel(store.pinned.contains(s.session) ? L("Unpin", "Lösen") : L("Pin", "Anheften"))
                 Text(Demo.mask(s.folder)).font(.headline)
                 Text(SessionControlText.state(s)).font(.caption).foregroundStyle(.secondary)
                 if let r = SessionControlText.runtime(s, now: Date()) { Text(r).font(.caption).foregroundStyle(.tertiary) }
@@ -865,6 +914,11 @@ struct SessionControlView: View {
                         .help(L("Copy the running command (secrets masked)", "Den laufenden Befehl kopieren (Geheimnisse maskiert)"))
                         .accessibilityLabel(L("Copy the command", "Befehl kopieren"))
                 }
+                Button { store.toggleMute(s) } label: { Image(systemName: store.muted.contains(s.session) ? "bell.slash.fill" : "bell") }
+                    .help(store.muted.contains(s.session) ? L("Notifications of this session are off until it ends; click to turn them on",
+                                                              "Mitteilungen dieser Sitzung sind aus, bis sie endet; klicken schaltet sie ein")
+                                                          : L("Turn off the notifications of this session until it ends", "Mitteilungen dieser Sitzung ausschalten, bis sie endet"))
+                    .accessibilityLabel(store.muted.contains(s.session) ? L("Unmute", "Stummschaltung aufheben") : L("Mute", "Stumm schalten"))
                 Button { Pasteboard.copy(s.session) } label: { Image(systemName: "number") }
                     .help(L("Copy the session ID (for claude --resume)", "Sitzungs-ID kopieren (für claude --resume)"))
                     .accessibilityLabel(L("Copy the session ID", "Sitzungs-ID kopieren"))

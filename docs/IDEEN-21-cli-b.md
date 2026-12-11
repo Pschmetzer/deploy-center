@@ -22,6 +22,8 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde.
 
 ## Sicherheit vor dem Deploy
 
+6. `deploy --dry-run` und `preview` zeigen die Punkte der `checklist`. Beleg: nur der Ship-Skill liest die Checkliste; wer im Terminal deployt, sieht sie nicht. Status: offen.
+7. Das MCP-Werkzeug `deploys_rollback_preview` nimmt das Ziel aus `rollback --dry-run --json`, wo es das gibt. Beleg: `server.mjs` rät das Ziel aus `history` („der nächste, der live war“), der echte Rollback von Vercel überspringt aber einen Redeploy desselben Commits. Status: PR.
 6. `deploy --dry-run` und `preview` zeigen die Punkte der `checklist`. Beleg: nur der Ship-Skill liest die Checkliste; wer im Terminal deployt, sieht sie nicht. Status: PR.
 7. Das MCP-Werkzeug `deploys_rollback_preview` nimmt das Ziel aus `rollback --dry-run --json`, wo es das gibt. Beleg: `server.mjs` rät das Ziel aus `history` („der nächste, der live war“), der echte Rollback von Vercel überspringt aber einen Redeploy desselben Commits. Status: offen.
 
