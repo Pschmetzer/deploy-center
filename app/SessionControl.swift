@@ -284,9 +284,14 @@ enum SessionControlText {
     }
 
     /// The running Bash commands of all live sessions (IDEEN-30 6): "shop: npm test", secrets masked, folders
-    /// masked in demo mode; nil when none runs one.
+    /// masked in demo mode; nil when none runs one. The measured calls count first, as the hook's `bash` is
+    /// cleared once a command goes to the background; `bash` is added when no call has the same command.
     static func runningText(_ live: [ControlSession]) -> String? {
-        let lines = live.filter(\.live).compactMap { s in s.bash.map { Demo.mask(s.folder) + ": " + LogTools.maskSecrets($0.command) } }
+        let lines = live.filter(\.live).flatMap { s -> [String] in
+            var commands = s.calls.map(\.command)
+            if let b = s.bash?.command, !commands.contains(b) { commands.append(b) }
+            return commands.map { Demo.mask(s.folder) + ": " + LogTools.maskSecrets($0) }
+        }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
     /// The name a notification uses (IDEEN-30 7): the own name where one is set, else the folder; in demo mode
