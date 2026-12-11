@@ -30,6 +30,7 @@ deploys morning schedule on [08:00] | off | status [--json]   # the same every m
 deploys tasks [list|blocks|add|remove|enable|disable|run|tick|schedule|save|routine|set-token|accounts|repos|prompt|status]   # your own prompts sent to a Claude Code routine for chosen repos, once, hourly, daily or weekly (~/.config/deploys/tasks.json), to the routine of the Claude account signed in now; nothing goes out without --yes or `deploys tasks schedule on`. DEPLOYS_TASKS_TOKEN, DEPLOYS_TASKS_PER_DAY (30), DEPLOYS_TASKS_PER_TASK (24), DEPLOYS_TASKS_LATE (360 minutes), DEPLOYS_TASKS_ACCOUNT and DEPLOYS_TASKS_CLOCK (tests) ([TASKS.md](TASKS.md))
 deploys digest [--days 7] [--json] [--no-savings]   # the last week from the journal: deploys, failures, rollbacks, busiest day, projects, and the saving of `ledger` (an estimate; --no-savings skips it, it needs the network)
 deploys oncall set team-web [--from 2026-12-14]   # who is on call from that day; `oncall rota a,b,c [--weeks 8]` one week each from this Monday; `oncall` / `oncall list` [--json]; the digest names who is on call
+deploys oncall swap 2026-12-24 sam       # one day with someone else, the rota stays (`swap 2026-12-24 --undo`); oncall, list, the digest and failing name it on that day
 deploys digest --by-owner [--days 7] [--json]   # the same per owner of owners.json: deploys, failures and projects of each, "no owner" last
 deploys owners set shop team-web        # who looks after a project (free text; a name, platform:name, or a prefix like shop-*); `deploys owners` lists every project seen with its owner, `owners remove <p>`
 deploys preview <project> [--json]       # what a production deploy would do: commits, files, risk, rule, deploy window, budget, verdict. Starts nothing
@@ -43,7 +44,7 @@ deploys prs [--json] | run --yes [--dry-run] | schedule on|off | set <key> <valu
 deploys outages [--days 30] [--project <name>] [--limit 20] [--csv] [--json]   # every outage (first failure until the next deploy of that project) with start, end and length, longest first; an open one lasts until now (from the journal; reads only)
 deploys heatmap [--weeks 12] [--project <name>] [--json]   # the last weeks as a calendar, one block per day, Monday on top: darker = more deploys, ! = a failure that day (UTC, from the journal; reads only)
 deploys trend [<project>] [--days 30] [--json]   # one sparkline per project (▁▂▃▄▅▆▇█): deploys a day, oldest first, ! under each day with a failure (UTC, from the journal; reads only)
-deploys handover [--hours 24] [--json]   # for the next person on duty: projects whose newest start or failure is a failure, the notes of the period, the counts, and the deploy window (closed now? when does it close or open next?); with a budget set, a line when the month's forecast is near or over it (one read of Vercel's billing; --no-budget leaves it out, and then it asks no platform)
+deploys handover [--hours 24] [--json]   # for the next person on duty: projects whose newest start or failure is a failure, the notes of the period, the counts, and the deploy window (closed now? when does it close or open next?); the projects held back now (locked, snoozed, closed by their limit); with a budget set, a line when the month's forecast is near or over it (one read of Vercel's billing; --no-budget leaves it out, and then it asks no platform)
 deploys flaky [--days 30] [--within 30m] [--min 2] [--json]   # projects whose build fails and a start soon after works (a retry helped, no new commit in between): a flaky test, a slow registry (from the journal; reads only)
 deploys besttime [--days 90] [--min 5] [--next] [--json]   # the weekday and hour (UTC) when your deploys went best and worst; --next: the next good slot that the deploy window (window.json) leaves open (from the journal; reads only)
 deploys slo [--days 30] [--goal 95] [--project <name>] [--json]   # each project's share of deploys that worked against a goal (slo.json, or --goal); exit 1 when one is below it, for cron and CI (from the journal)
@@ -386,6 +387,8 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_DISK_MAP_TIMEOUT` | seconds the disk map may scan (default 1800) |
 | `DEPLOYS_DEPS_DAYS` | days a dependency folder (node_modules, .next …) must be untouched before `deploys disk` offers it (default 14) |
 | `DEPLOYS_WT_IDLE_DAYS` | days without a Claude Code transcript before `deploys disk` offers a worktree (default 2) |
+| `DEPLOYS_CLAUDE_SESSIONS_DIR` | where the Claude desktop app keeps its sessions; `deploys disk` keeps the worktrees of open ones (default `~/Library/Application Support/Claude/claude-code-sessions`) |
+| `DEPLOYS_GIT_BLOAT_MIN_KB` | how many KB a repo's packs must exceed twice its objects before `deploys disk` offers to repack it (default 1048576, 1 GB) |
 | `DEPLOYS_CONTROL_STUCK_MIN` | minutes after which `deploys control list` calls a session stuck (default 20; a command with its own rule in `deploys control limit` gets that) |
 | `DEPLOYS_WATCH_EVERY` | seconds between the redraws of `status --watch` (default 10) |
 | `DEPLOYS_CHECK_TIMEOUT` | seconds a `check` may run (default 900) |
@@ -408,6 +411,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_GITLAB_CURL` | `1` uses curl for GitLab even when `glab` is installed |
 | `DEPLOYS_VERCEL_NO_KEYCHAIN` | any value: the Vercel token of the keychain is not put in the CLI's environment |
 | `DEPLOYS_VERCEL_ANY_SHA` | `1` lets `vercel deploy --sha` take a commit that is not on the project's branch |
+| `DEPLOYS_CHANGELOG_URL` | where the `whatsnew` extra reads the changelog when there is no CHANGELOG.md next to `deploys` (default: the one of this version's tag on GitHub) |
 | `DEPLOYS_UPDATE_BASE` | where `self-update --check` looks for releases (another folder or mirror) |
 | `DEPLOYS_PERF_GATE` | `0` turns the Claude Code performance hook off |
 | `DEPLOYS_PERF_KILL_AFTER` | seconds between TERM and KILL when `perf clean` or `perf reap` stop a process (default 10) |
