@@ -39,3 +39,11 @@ import AppKit
     expect("22-4 empty", o(""), "nil")
     expect("22-4 none", SessionControlText.origin(controlSession20()) ?? "nil", "nil")
 }
+
+@MainActor func suite_round22_waiting() {
+    // 5: only the waiting sessions (not stuck ones).
+    let list = [controlSession20("a", state: "waiting"), controlSession20("b", state: "working"), controlSession("c", state: "waiting", stuck: true)]
+    expect("22-5 only waiting", SessionControlText.onlyWaiting(list, true).map(\.session), ["a"])
+    expect("22-5 off keeps all", SessionControlText.onlyWaiting(list, false).count, 3)
+    expect("22-5 title", SessionControlText.onlyWaitingTitle(2), L("Only waiting (2)", "Nur wartende (2)"))
+}

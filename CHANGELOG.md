@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: an "Only waiting (n)" switch next to "Only stuck" shows the sessions that wait for a message; one of the two at a time
+
 - Claude Code sessions window: a small badge says where a session runs ("CLI", "VS Code", "Desktop", "SDK")
 
 - Claude Code sessions window: "Name …" gives a session your own name ("Login rework"), kept on this Mac only and hidden in demo mode
