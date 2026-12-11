@@ -44,6 +44,8 @@ struct ControlSession: Decodable, Equatable, Identifiable {
     /// When the session started and how many tool steps it took (IDEEN-21 2).
     let startedAt: Double?
     let tools: Double?
+    /// Where the session runs (`CLAUDE_CODE_ENTRYPOINT`: cli, claude-vscode, claude-desktop, sdk-…), IDEEN-22 4.
+    let entrypoint: String?
     var id: String { session }
     var folder: String { URL(fileURLWithPath: cwd).lastPathComponent.isEmpty ? cwd : URL(fileURLWithPath: cwd).lastPathComponent }
     var live: Bool { state != "ended" && state != "gone" }
@@ -230,6 +232,17 @@ enum SessionControlText {
         }
     }
 
+    /// A short badge for where the session runs (IDEEN-22 4): "CLI", "VS Code", "Desktop", "SDK"; nil when unknown.
+    static func origin(_ s: ControlSession) -> String? {
+        guard let e = s.entrypoint?.lowercased(), !e.isEmpty else { return nil }
+        if e.contains("vscode") { return "VS Code" }
+        if e.contains("desktop") { return "Desktop" }
+        if e.contains("jetbrains") { return "JetBrains" }
+        if e.hasPrefix("sdk") { return "SDK" }
+        if e == "cli" { return "CLI" }
+        return String(e.prefix(12))
+    }
+
     /// The person's own name for a session (IDEEN-22 3): only on this Mac, cut at 40 characters, never in demo mode.
     static func label(_ s: ControlSession, labels: [String: String], demo: Bool) -> String? {
         guard !demo, let l = labels[s.session]?.trimmingCharacters(in: .whitespacesAndNewlines), !l.isEmpty else { return nil }
@@ -290,6 +303,9 @@ enum SessionControlText {
         let text = hay.joined(separator: "\n").lowercased()
         return words.allSatisfy { text.contains($0) }
     }
+    /// "Only waiting (n)" (IDEEN-22 5): the live sessions in the state waiting, the ones a message to all reaches.
+    static func onlyWaiting(_ list: [ControlSession], _ on: Bool) -> [ControlSession] { on ? list.filter { $0.state == "waiting" && !$0.stuck } : list }
+    static func onlyWaitingTitle(_ n: Int) -> String { L("Only waiting (\(n))", "Nur wartende (\(n))") }
     static func onlyStuckTitle(_ n: Int) -> String { L("Only stuck (\(n))", "Nur hängende (\(n))") }
 
     /// "Could not read the sessions: … · as of 3 min ago (10:02)"
@@ -617,6 +633,8 @@ struct SessionControlView: View {
     @State private var composingAll = false
     /// Only the sessions that hang (IDEEN-18 5); remembered.
     @AppStorage("sessionControlOnlyStuck") private var onlyStuck = false
+    /// Only the waiting sessions (IDEEN-22 5); one of the two switches at a time.
+    @AppStorage("sessionControlOnlyWaiting") private var onlyWaitingOn = false
     /// "folder" (the usual order) or "idle": longest idle first (IDEEN-19 3); remembered.
     @AppStorage("sessionControlSort") private var sortOrder = "folder"
     /// The search over folder, state and command (IDEEN-19 2); ⌘F puts the cursor in it.
@@ -664,9 +682,13 @@ struct SessionControlView: View {
                     .help(L("The order of the sessions; the stuck ones stay on top", "Reihenfolge der Sitzungen; hängende bleiben oben"))
                 }
                 if !store.live.isEmpty {
-                    Toggle(SessionControlText.onlyStuckTitle(store.stuckCount), isOn: $onlyStuck)
+                    Toggle(SessionControlText.onlyStuckTitle(store.stuckCount), isOn: Binding(get: { onlyStuck }, set: { onlyStuck = $0; if $0 { onlyWaitingOn = false } }))
                         .toggleStyle(.button).controlSize(.small)
                         .help(L("Show only the sessions that hang", "Nur die Sitzungen zeigen, die hängen"))
+                    Toggle(SessionControlText.onlyWaitingTitle(SessionControlText.onlyWaiting(store.live, true).count),
+                           isOn: Binding(get: { onlyWaitingOn }, set: { onlyWaitingOn = $0; if $0 { onlyStuck = false } }))
+                        .toggleStyle(.button).controlSize(.small)
+                        .help(L("Show only the sessions that wait for a message", "Nur die Sitzungen zeigen, die auf eine Nachricht warten"))
                 }
             }
             if store.live.count > 1 || !search.isEmpty {
@@ -693,7 +715,9 @@ struct SessionControlView: View {
             } else {
                 ScrollView {
                     VStack(spacing: 8) {
-                        let shown = SessionControlText.shown(SessionControlText.pinnedFirst(sortOrder == "idle" ? SessionControlText.byIdle(store.live) : store.live, pinned: store.pinned), onlyStuck: onlyStuck).filter { SessionControlText.matches($0, search) }
+                        let ordered = SessionControlText.pinnedFirst(sortOrder == "idle" ? SessionControlText.byIdle(store.live) : store.live, pinned: store.pinned)
+                        let shown = SessionControlText.onlyWaiting(SessionControlText.shown(ordered, onlyStuck: onlyStuck), onlyWaitingOn)
+                            .filter { SessionControlText.matches($0, search) }
                         ForEach(shown) { row($0) }
                         if shown.isEmpty && !search.isEmpty {
                             Text(L("No session matches the search.", "Keine Sitzung passt zur Suche.")).foregroundStyle(.secondary)
@@ -878,6 +902,11 @@ struct SessionControlView: View {
                     Text(l).font(.headline.weight(.regular)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Text(SessionControlText.state(s)).font(.caption).foregroundStyle(.secondary)
+                if let o = SessionControlText.origin(s) {
+                    Text(o).font(.caption2).padding(.horizontal, 4).padding(.vertical, 1)
+                        .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                        .help(L("Where this session runs", "Wo diese Sitzung läuft"))
+                }
                 if let r = SessionControlText.runtime(s, now: Date()) { Text(r).font(.caption).foregroundStyle(.tertiary) }
                 if let n = SessionControlText.sameFolder(store.live)[s.cwd] {
                     Label(SessionControlText.sameFolderText(n), systemImage: "square.on.square").font(.caption).foregroundStyle(.orange)
