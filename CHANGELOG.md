@@ -3,6 +3,9 @@
 ## Unreleased
 
 - Security: a GitLab, DigitalOcean or Coolify token with a quote, backslash or line break in it (a paste mistake, or a doctored value) is refused before it goes into curl's config, where it could have added a directive. Only GitLab's `GITLAB_TOKEN` and DigitalOcean and Coolify on their own (without `deploys`) did not check it
+- Claude Code sessions window: right-click the folder button to copy the session's path (not in demo mode).
+- `deploys report --week|--month [--json|--csv]`: deploys, failures, build minutes, the slowest builds and the money saved by auto-deploy off, against the period before.
+- `deploys rollback`, `deploys render status` and a deploy of a Render service name that does not exist say "No Render service named …" and stop, instead of asking Render for an empty id and reporting "No earlier live deploy to roll back to"
 - Claude Code sessions window: a quiet hint when a session has run for eight hours or more.
 - Claude Code sessions window: pause the sessions' notifications for an hour; the window shows until when.
 - Claude Code sessions window: the "Handed over" sheet can copy its lines.

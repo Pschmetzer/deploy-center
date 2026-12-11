@@ -449,6 +449,12 @@ enum SessionControlText {
         return URL(fileURLWithPath: s.cwd, isDirectory: true)
     }
 
+    /// The folder path to copy (IDEEN-24 8): the absolute path, not in demo mode (it would show the real one).
+    static func copyablePath(_ s: ControlSession, demo: Bool) -> String? {
+        guard !demo, s.cwd.hasPrefix("/") else { return nil }
+        return s.cwd
+    }
+
     /// The transcript file for the Finder (IDEEN-22 8): an absolute path that exists, nil otherwise.
     static func transcriptURL(_ s: ControlSession, exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> URL? {
         guard let t = s.transcript, t.hasPrefix("/"), exists(t) else { return nil }
@@ -1267,7 +1273,13 @@ struct SessionControlView: View {
                 Spacer()
                 if let u = SessionControlText.folderURL(s) {
                     Button { NSWorkspace.shared.activateFileViewerSelecting([u]) } label: { Image(systemName: "folder") }
-                        .help(L("Show the session's folder in the Finder", "Den Ordner der Sitzung im Finder zeigen"))
+                        .help(L("Show the session's folder in the Finder; right-click to copy its path",
+                                "Den Ordner der Sitzung im Finder zeigen; Rechtsklick kopiert den Pfad"))
+                        .contextMenu {
+                            if let p = SessionControlText.copyablePath(s, demo: Demo.on) {
+                                Button(L("Copy the path", "Pfad kopieren")) { Pasteboard.copy(p) }
+                            }
+                        }
                         .accessibilityLabel(L("Show in Finder", "Im Finder zeigen"))
                 }
                 if let t = SessionControlText.transcriptURL(s) {
