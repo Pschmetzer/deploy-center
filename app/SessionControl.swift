@@ -273,6 +273,12 @@ enum SessionControlText {
         if !withMB.isEmpty { parts.append(PerfText.gb(Int(withMB.reduce(0, +).rounded()))) }
         return L("All sessions: ", "Alle Sitzungen: ") + parts.joined(separator: " · ")
     }
+    /// The question before all own names go (IDEEN-25 6).
+    static func clearLabelsQuestion(_ n: Int) -> String {
+        n == 1 ? L("Remove the one own name?", "Den einen eigenen Namen entfernen?")
+               : L("Remove all \(n) own names?", "Alle \(n) eigenen Namen entfernen?")
+    }
+
     /// All sessions together hold over 8 GB (IDEEN-25 5): the totals line turns orange and says so.
     static func memoryHeavy(_ live: [ControlSession]) -> Bool { live.compactMap(\.mb).reduce(0, +) > 8192 }
     static var memoryWarning: String { L("together over 8 GB – a session you no longer need frees memory", "zusammen über 8 GB – eine Sitzung, die du nicht mehr brauchst, gibt Speicher frei") }
@@ -662,6 +668,20 @@ final class SessionControlStore: ObservableObject {
         labels[s.session] = t.isEmpty ? nil : t
         UserDefaults.standard.set(labels, forKey: "sessionControlLabels")
     }
+    /// Removes every own name (IDEEN-25 6), after a question that says how many. Only on this Mac; the sessions
+    /// are not touched.
+    func clearLabels() {
+        guard !labels.isEmpty else { return }
+        let a = NSAlert()
+        a.messageText = SessionControlText.clearLabelsQuestion(labels.count)
+        a.informativeText = L("Only the names on this Mac go; the sessions go on as they are.", "Nur die Namen auf diesem Mac gehen; die Sitzungen laufen weiter wie sie sind.")
+        a.addButton(withTitle: L("Keep them", "Behalten"))
+        a.addButton(withTitle: L("Remove", "Entfernen"))
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertSecondButtonReturn else { return }
+        labels = [:]
+        UserDefaults.standard.set(labels, forKey: "sessionControlLabels")
+    }
     func toggleMute(_ s: ControlSession) {
         if muted.remove(s.session) == nil { muted.insert(s.session) }
         UserDefaults.standard.set(Array(muted), forKey: "sessionControlMuted")
@@ -1015,6 +1035,11 @@ struct SessionControlView: View {
                         }
                     }
                 }
+            }
+            if store.labels.count >= 2 && !Demo.on {
+                Button(L("Remove all names …", "Alle Namen entfernen …")) { store.clearLabels() }
+                    .controlSize(.small).buttonStyle(.link)
+                    .help(L("The own names of the sessions, on this Mac only; asks first", "Die eigenen Namen der Sitzungen, nur auf diesem Mac; fragt vorher"))
             }
             if store.failed == nil, let t = SessionControlText.totals(store.live) {
                 let warn = SessionControlText.memoryHeavy(store.live)

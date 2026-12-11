@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: "Remove all names …" clears the own session names after a question.
 - Claude Code sessions window: the totals line turns orange when all sessions together hold over 8 GB.
 - Mac app: Help → Try with sample projects … shows made-up projects beside a four-step guide (connect a host, find projects, auto-deploy off, what "waiting" means); ticking and deploying them is simulated in that window and never reaches an account.
 - Mac app: a "?" in the toolbar of the main window, the report, the sessions windows, Free Disk Space and Repo Upkeep says in two lines what the panel is for and links to its docs page (German where there is one).

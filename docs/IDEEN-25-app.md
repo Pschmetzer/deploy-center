@@ -11,7 +11,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 3. Neue Sitzung: ein kleines Kennzeichen „neu“ in den ersten fünf Minuten nach dem Start. Status: PR (`SessionControlText.isNew`).
 4. Filter nach Herkunft (CLI, VS Code, Desktop …), sobald Sitzungen aus mehr als einer Herkunft laufen. Status: PR (`SessionControlText.origins`, `byOrigin`; nicht gemerkt, da die Herkünfte wechseln).
 5. Speicherwarnung in der Summe: über 8 GB zusammen färbt sich die Zeile und sagt es. Status: PR (`SessionControlText.memoryHeavy`).
-6. Namen aufräumen: „Alle Namen entfernen“ im Menü des Fensters, mit Rückfrage. Status: offen.
+6. Namen aufräumen: „Alle Namen entfernen“ im Menü des Fensters, mit Rückfrage. Status: PR (`SessionControlText.clearLabelsQuestion`; das Fenster hat kein eigenes Menü, darum ein Link unter der Liste ab zwei Namen, nicht im Demo-Modus).
 7. Mitteilungsprobe: ein Knopf schickt eine Test-Mitteilung, damit man sieht, ob macOS sie zeigt. Status: offen.
 8. Wartende zuerst: wer auf eine Nachricht wartet, steht in der Reihenfolge direkt unter den hängenden (Schalter). Status: offen.
 
