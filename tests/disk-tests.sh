@@ -479,9 +479,12 @@ J
 printf '#!/bin/bash\necho "xcrun $*" >> "%s"\n[ "$*" = "simctl runtime list -j" ] && cat "%s"\nexit 0\n' "$calls" "$tmp/runtimes.json" > "$tmp/bin/xcrun"
 cli disk free --yes >/dev/null 2>&1
 expect "simulators: test devices deleted" "$(grep -c '^xcrun simctl --set testing delete all$' "$calls")" 1
-printf '#!/bin/bash\necho "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test"\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"; : > "$calls"
+# xcodebuild early in a long list: a piped grep -q would stop reading and ps would die of SIGPIPE (pipefail).
+printf '#!/bin/bash\necho "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test"\necho /Applications/Xcode.app/Contents/MacOS/Xcode\nseq 1 300000\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"; : > "$calls"
+fill "$HOME/Library/Developer/Xcode/DerivedData/Busy-x" 400; touch -t 202001010000 "$HOME/Library/Developer/Xcode/DerivedData/Busy-x"
 cli disk free --yes >/dev/null 2>&1
 expect "simulators: not while xcodebuild runs" "$(grep -c 'set testing' "$calls") $(grep -c '^xcrun simctl delete unavailable$' "$calls")" "0 1"
+expect "DerivedData: left alone while Xcode runs" "$([ -d "$HOME/Library/Developer/Xcode/DerivedData/Busy-x" ] && echo kept || echo gone)" kept
 plan="$(json=1 cli disk clear sim-runtimes --json)"
 expect "sim-runtimes: plan lists the older iOS ones" "$(echo "$plan" | jq -r '[.items[].id] | sort | join(",")') $(echo "$plan" | jq .kb)" "A1,A3 9437184"
 expect "sim-runtimes: plan deletes nothing" "$(grep -c 'runtime delete' "$calls")" 0

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Free Disk Space: the check for a running Xcode or xcodebuild could miss it on a Mac with many processes, so test simulators, simulator runtimes and DerivedData could be deleted during a build
 - Free Disk Space: finished and merged worktrees keep their `.env` and other ignored files in the backup folder before they go (the automatic run deleted them); a worktree whose backup copy fails stays, and a backup never replaces an earlier one of the same name
 - `deploys disk clear archive-projects` keeps projects with submodules, and projects with commits pushed only to a remote other than the one it records (origin, else the first): restoring them would have lost those commits
 - `deploys disk clear hf-old`: deletes revisions in the Hugging Face hub cache that no ref points to, with the blobs only they use; the current revision of each model stays. The plan (`--json`) lists the models and GB. In Free Disk Space: "Old model revisions (Hugging Face)", with confirmation

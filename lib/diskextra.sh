@@ -11,7 +11,9 @@
 DISK_CLEAR_MORE="sim-runtimes docker-volumes"
 
 # Whether Xcode or xcodebuild runs: then simulators and their runtimes are left alone.
-disk_xcode_busy() { ps -axo args= 2>/dev/null | grep -Eq '(^|/)xcodebuild( |$)|/Xcode\.app/Contents/MacOS/Xcode( |$)'; }
+# Read whole before grep: under pipefail `ps | grep -q` fails with SIGPIPE when grep stops at an early match while ps
+# still writes, and a running Xcode would read as not running.
+disk_xcode_busy() { local p; p="$(ps -axo args= 2>/dev/null)" || true; grep -Eq '(^|/)xcodebuild( |$)|/Xcode\.app/Contents/MacOS/Xcode( |$)' <<<"$p"; }
 
 disk_docker_up() { local d="${DEPLOYS_DOCKER_BIN:-docker}"; command -v "$d" >/dev/null 2>&1 && perl -e 'alarm shift; exec @ARGV' 15 "$d" info >/dev/null 2>&1; }
 
