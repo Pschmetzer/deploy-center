@@ -44,6 +44,7 @@ MainActor.assumeIsolated {
     suite_round23_quiet()
     suite_round23_resume()
     suite_round23_rowtext()
+    suite_round23_again()
     suite_round22_sessions()
     suite_round22_pin()
     suite_round22_label()
