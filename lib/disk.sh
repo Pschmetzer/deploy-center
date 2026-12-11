@@ -3,6 +3,7 @@
 #
 #   deploys disk [--refresh] [--json]          a report per category (cached for 6 hours; --refresh measures again)
 #   deploys disk free [--yes] [--json]         what can go; without --yes nothing is deleted
+#   deploys disk clear <category> [--yes]      one category left to you: docker, caches, pip, bun, trash
 #   deploys disk schedule on|off|status [--min-free 100] [--yes]   the perf agent runs `disk free --yes` when less is free
 #
 # Measuring: every category at once in the background, each `du` with a time limit (DEPLOYS_DISK_TIMEOUT, 120 s), at
@@ -12,9 +13,10 @@
 #   deploys clean --yes --docker (build folders of old worktrees, Docker's build cache older than 3 days, dangling
 #   images), npm cache clean --force, pnpm store prune, yarn cache clean, brew cleanup -s, Xcode DerivedData older
 #   than 7 days (not while Xcode runs), xcrun simctl delete unavailable, entries in this user's TMPDIR older than
-#   3 days that no running process uses (lsof).
-# Never, only shown: the Trash, Docker volumes and containers, ~/.claude/projects (Claude Code's own setting
-# cleanupPeriodDays keeps them shorter), the Claude app's own folders, ~/.cache (huggingface never), bun and pip
+#   3 days that no running process uses (lsof), node_modules/.next/.turbo/__pycache__ of projects under the clean
+#   roots unchanged for 14 days, merged unchanged worktrees, Claude Code transcripts older than cleanupPeriodDays (14).
+# Never, only shown: the Trash, Docker volumes and containers, newer Claude Code transcripts and memory, the Claude
+# app's own folders, ~/.cache (huggingface never), bun and pip
 # caches, /Applications and /Library.
 #
 # disk.json in the config folder (optional): {"auto":true,"minFreeGB":100,"everyHours":6}
@@ -46,8 +48,8 @@ disk_label() {
 disk_hint() {
   case "$1" in
     bun) echo "bun pm cache rm" ;; pip) echo "pip cache purge" ;; caches) echo "app caches; quit the app and delete its folder if you must" ;;
-    trash) echo "empty it in Finder" ;; claude-projects) echo "Claude Code keeps 30 days; set cleanupPeriodDays in ~/.claude/settings.json for fewer" ;;
-    claude-app) echo "the Claude app's own state; it cleans it itself" ;; huggingface) echo "downloaded models (Whisper); they would be downloaded again" ;;
+    trash) echo "empty it in Finder" ;; claude-projects) echo "transcripts older than $(disk_transcript_days) days go with the button (cleanupPeriodDays in ~/.claude/settings.json sets the days); memory stays" ;;
+    claude-app) echo "the Claude app's own state; delete old sessions in the app to free their folders" ;; huggingface) echo "downloaded models (Whisper); they would be downloaded again" ;;
     docker) echo "build cache and dangling images go; volumes and containers stay" ;; xcode) echo "folders older than 7 days" ;;
     simulators) echo "only simulators of runtimes that are gone" ;;
     tmp) echo "entries older than 3 days that no process uses" ;; dotcache) echo "other tools' caches; delete one you no longer use" ;;
@@ -230,12 +232,105 @@ disk_print() {  # the text report from JSON on stdin
     "Measured: \(.measuredKB | gb). `deploys disk free` frees up to about \(.autoKB | gb) of it (only what comes back by itself)."'
 }
 
+# Claude Code transcripts older than this many days go with the button: cleanupPeriodDays when set, else 14.
+disk_transcript_days() {
+  local d=""
+  [ ! -f "$HOME/.claude/settings.json" ] || d="$(jq -r '.cleanupPeriodDays // empty' "$HOME/.claude/settings.json" 2>/dev/null || true)"
+  [[ "$d" =~ ^[0-9]+$ ]] && [ "$d" -gt 0 ] || d=14
+  echo "$d"
+}
+
+# Old Claude Code transcripts: <project>/<session>.jsonl not written for that many days, and the session's own folder
+# next to it. Never memory/ or anything else in a project folder.
+disk_transcripts_old() {
+  local root="$HOME/.claude/projects" days f
+  [ -d "$root" ] || return 0
+  days="$(disk_transcript_days)"
+  find "$root" -mindepth 2 -maxdepth 2 -type f -name '*.jsonl' -mtime "+$days" 2>/dev/null | while IFS= read -r f; do
+    printf '%s\n' "$f"
+    [ -d "${f%.jsonl}" ] && [ ! -L "${f%.jsonl}" ] && [ "${f%.jsonl}" != "${f%/*}/memory" ] && printf '%s\n' "${f%.jsonl}"
+  done
+  return 0
+}
+
+# Dependencies and build output in main checkouts under the clean roots (clean.json, two levels deep) where nothing
+# changed for DEPLOYS_DEPS_DAYS (14) days: node_modules, .next, .turbo, __pycache__ – only when git ignores them and
+# tracks nothing in them. They come back with npm install or the next build. Worktrees are `deploys clean`'s.
+disk_deps_old() {
+  declare -F clean_cfg >/dev/null && declare -F clean_recent >/dev/null || return 0
+  local days="${DEPLOYS_DEPS_DAYS:-14}" r repo
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue; r="${r/#\~/$HOME}"
+    [ -d "$r" ] || continue
+    for repo in "$r"/*/ "$r"/*/*/; do
+      repo="${repo%/}"
+      [ -d "$repo/.git" ] || continue
+      case "$repo" in */.claude/worktrees/*) continue ;; esac
+      clean_recent "$repo" "$days" && continue
+      # Up to four levels down (monorepos: apps/web/node_modules), never into .git or .claude (worktrees).
+      find "$repo" -maxdepth 4 \( -name .git -o -name .claude \) -prune -o -type d \( -name node_modules -o -name .next -o -name .turbo -o -name __pycache__ \) -prune -print 2>/dev/null |
+        while IFS= read -r d; do
+          [ ! -L "$d" ] || continue
+          git -C "$repo" check-ignore -q "${d#"$repo"/}" 2>/dev/null || continue
+          [ -z "$(git -C "$repo" ls-files -- "${d#"$repo"/}" 2>/dev/null | head -n 1)" ] || continue
+          printf '%s\n' "$d"
+        done
+    done
+  done < <(clean_cfg '.roots[]?')
+  return 0
+}
+
+# Finished Claude worktrees (<repo>/.claude/worktrees/*) under the clean roots: the PR of its branch is merged on
+# GitHub with exactly this HEAD (or HEAD is in origin/main), no uncommitted or untracked change, not locked, no
+# process works in it, and no Claude Code transcript of it was written for DEPLOYS_WT_IDLE_DAYS (2) days. Only the
+# worktree folder goes (git worktree remove); the branch and its commits stay. When gh fails for a repo, all of its
+# worktrees stay. Prints "<path>\t<repo>" per worktree.
+disk_done_worktrees() {  # disk_done_worktrees [named]: named = merged worktrees outside .claude/worktrees (by click)
+  local scope="${1:-claude}"
+  declare -F clean_cfg >/dev/null || return 0
+  command -v gh >/dev/null 2>&1 || return 0
+  local idle="${DEPLOYS_WT_IDLE_DAYS:-2}" cwds r repo merged main wt head br locked esc rr
+  cwds="$(lsof -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | sort -u)"
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
+    for repo in "$r"/*/ "$r"/*/*/; do
+      repo="${repo%/}"
+      [ -d "$repo/.git" ] || continue
+      [ "$scope" = named ] || [ -d "$repo/.claude/worktrees" ] || continue
+      [ "$(git -C "$repo" worktree list 2>/dev/null | wc -l)" -gt 1 ] || continue
+      merged="$(cd "$repo" && gh pr list --state merged --limit 1000 --json headRefName,headRefOid -q '.[] | .headRefName + "\t" + .headRefOid' 2>/dev/null)" || continue
+      main="$(git -C "$repo" rev-parse -q --verify origin/main 2>/dev/null || git -C "$repo" rev-parse -q --verify origin/master 2>/dev/null || true)"
+      rr="$(cd "$repo" && pwd -P)"   # git names worktrees by their real path (/private/var, not /var)
+      git -C "$repo" worktree list --porcelain 2>/dev/null | awk '
+        /^worktree /{p=substr($0,10); b=""; l=0} /^branch /{b=substr($0,19)} /^locked/{l=1}
+        /^$/{ if (p!="") print p "\t" b "\t" l; p="" } END{ if (p!="") print p "\t" b "\t" l }' |
+      while IFS=$'\t' read -r wt br locked; do
+        [ "$wt" != "$repo" ] && [ "$wt" != "$rr" ] || continue
+        case "$wt" in "$repo"/.claude/worktrees/?*|"$rr"/.claude/worktrees/?*) [ "$scope" = claude ] || continue ;; *) [ "$scope" = named ] || continue ;; esac
+        [ -d "$wt" ] && [ ! -L "$wt" ] && [ "$locked" = 0 ] && [ -n "$br" ] || continue
+        head="$(git -C "$wt" rev-parse -q --verify HEAD 2>/dev/null)" || continue
+        if ! printf '%s\n' "$merged" | grep -qxF "$br"$'\t'"$head"; then
+          [ -n "$main" ] && git -C "$repo" merge-base --is-ancestor "$head" "$main" 2>/dev/null || continue
+        fi
+        [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ] || continue
+        printf '%s\n' "$cwds" | grep -q "^$wt\(/\|$\)" && continue
+        esc="$HOME/.claude/projects/$(printf '%s' "$wt" | sed 's/[^A-Za-z0-9]/-/g')"
+        [ -d "$esc" ] && [ -n "$(find "$esc" -maxdepth 1 -name '*.jsonl' -mtime "-$idle" -print -quit 2>/dev/null)" ] && continue
+        printf '%s\t%s\n' "$wt" "$repo"
+      done
+    done
+  done < <(clean_cfg '.roots[]?')
+  return 0
+}
+
+disk_sum_kb() { tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
+
 # The steps of `disk free`: "<id>\t<estimate kb>\t<what>" for each tool that is there.
 disk_steps() {  # disk_steps <report json>
   local rep="$1"
   disk_k() { jq -r --arg i "$1" '[.categories[] | select(.id == $i) | .kb][0] // 0' <<<"$rep"; }
   local dk; dk="$(jq -r '[.categories[] | select(.id == "docker") | .parts[] | select(.name == "Build Cache") | .reclaimableKB][0] // 0' <<<"$rep")"
-  printf 'clean\t%s\t%s\n' "$(( $(disk_k worktrees) + dk ))" "deploys clean --yes --docker (build folders of old worktrees, Docker build cache > 3 days, dangling images)"
+  printf 'clean\t%s\t%s\n' "$(( $(disk_k worktrees) + dk ))" "deploys clean --yes --docker --worktrees (build folders of old worktrees, merged unchanged worktrees, Docker build cache > 3 days, dangling images)"
   command -v npm >/dev/null 2>&1 && printf 'npm\t%s\t%s\n' "$(disk_k npm)" "npm cache clean --force"
   command -v pnpm >/dev/null 2>&1 && printf 'pnpm\t%s\t%s\n' "$(disk_k pnpm)" "pnpm store prune (up to)"
   command -v yarn >/dev/null 2>&1 && printf 'yarn\t%s\t%s\n' "$(disk_k yarn)" "yarn cache clean"
@@ -250,6 +345,14 @@ disk_steps() {  # disk_steps <report json>
     printf 'tmp\t0\t%s\n' "temporary files: lsof failed, so they are left alone"
   elif [ -n "$tmpold" ]; then printf 'tmp\t%s\t%s\n' "$(printf '%s\n' "$tmpold" | tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}')" "temporary files older than 3 days, not in use ($(printf '%s\n' "$tmpold" | wc -l | tr -d ' ') entries)"
   fi
+  local deps tr
+  deps="$(disk_deps_old)"
+  [ -z "$deps" ] || printf 'deps\t%s\t%s\n' "$(printf '%s\n' "$deps" | disk_sum_kb)" "node_modules and build output of projects unchanged for ${DEPLOYS_DEPS_DAYS:-14} days ($(printf '%s\n' "$deps" | wc -l | tr -d ' ') folders; npm install brings them back)"
+  local wts
+  wts="$(disk_done_worktrees)"
+  [ -z "$wts" ] || printf 'worktrees-done\t%s\t%s\n' "$(printf '%s\n' "$wts" | cut -f1 | disk_sum_kb)" "finished Claude worktrees: PR merged on GitHub, no changes, not in use ($(printf '%s\n' "$wts" | wc -l | tr -d ' ') folders; branches stay)"
+  tr="$(disk_transcripts_old)"
+  [ -z "$tr" ] || printf 'transcripts\t%s\t%s\n' "$(printf '%s\n' "$tr" | disk_sum_kb)" "Claude Code transcripts older than $(disk_transcript_days) days ($(printf '%s\n' "$tr" | grep -c '\.jsonl$' | tr -d ' ') sessions; they can no longer be resumed)"
   command -v xcrun >/dev/null 2>&1 && printf 'simulators\t0\t%s\n' "xcrun simctl delete unavailable"
   return 0
 }
@@ -257,7 +360,7 @@ disk_steps() {  # disk_steps <report json>
 disk_run_step() {  # disk_run_step <id>
   case "$1" in
     clean)
-      if declare -F clean_main >/dev/null && [ -n "$(clean_cfg '.roots[]?' 2>/dev/null)" ]; then (json=0 clean_main --yes --docker)
+      if declare -F clean_main >/dev/null && [ -n "$(clean_cfg '.roots[]?' 2>/dev/null)" ]; then (json=0 clean_main --yes --docker --worktrees)
       elif declare -F clean_docker >/dev/null; then clean_docker; fi ;;
     npm) npm cache clean --force ;;
     pnpm) pnpm store prune ;;
@@ -290,6 +393,18 @@ disk_run_step() {  # disk_run_step <id>
       if declare -F perf_xcode_up >/dev/null && perf_xcode_up; then echo "Xcode runs: DerivedData left alone."; return 0; fi
       find "$HOME/Library/Developer/Xcode/DerivedData" -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec rm -rf -- {} + ;;
     simulators) xcrun simctl delete unavailable ;;
+    worktrees-done)
+      local l wt repo rc=0; l="$(disk_done_worktrees)"
+      if [ -n "$l" ]; then while IFS=$'\t' read -r wt repo; do
+        git -C "$repo" worktree remove --force "$wt" || rc=1
+        git -C "$repo" worktree prune 2>/dev/null || true
+      done <<<"$l"; fi
+      return "$rc" ;;
+    deps|transcripts)
+      local list e rc=0
+      if [ "$1" = deps ]; then list="$(disk_deps_old)"; else list="$(disk_transcripts_old)"; fi
+      if [ -n "$list" ]; then while IFS= read -r e; do [ -n "$e" ] && { rm -rf -- "$e" || rc=1; }; done <<<"$list"; fi
+      return "$rc" ;;
     tmp) local old; old="$(disk_tmp_old)" || return 1
          local rc=0
          if [ -n "$old" ]; then while IFS= read -r e; do rm -rf -- "$e" || rc=1; done <<<"$old"; fi
@@ -301,6 +416,8 @@ disk_free_main() {
   local yes=0 auto=0 a rep steps
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --auto) auto=1 ;; --json) ;; *) die "Usage: deploys disk free [--yes] [--json]" ;; esac; done
   rep="$(disk_report 0)"; steps="$(disk_steps "$rep")"
+  # The automatic run (perf agent) leaves transcripts and project dependencies alone: only a click deletes those.
+  [ "$auto" != 1 ] || steps="$(printf '%s\n' "$steps" | grep -vE '^(deps|transcripts)'$'\t' || true)"
   local keep; keep="$(jq -c '[.categories[] | select(.action != "auto") | {id, label, kb, action, hint}]' <<<"$rep")"
   if [ "$yes" != 1 ]; then
     if [ "${json:-0}" = 1 ]; then
@@ -433,10 +550,88 @@ disk_tick() {
   return 0
 }
 
+# `deploys disk clear <category> [--yes] [--json]`: one category the button leaves to you, on its own click.
+#   docker   every unused image and the whole build cache (containers and volumes stay)
+#   caches   ~/Library/Caches, except folders of apps that run and Apple's own
+#   pip|bun  their download caches          trash   the Trash (for good)
+DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged"
+disk_clear_what() {
+  case "$1" in
+    docker) echo "every unused Docker image and the whole build cache; containers and volumes stay" ;;
+    caches) echo "app caches in ~/Library/Caches, except those of running apps and Apple's; apps rebuild them" ;;
+    pip) echo "pip cache purge" ;; bun) echo "bun pm cache rm" ;;
+    trash) echo "everything in the Trash, for good" ;;
+    worktrees-merged) echo "worktree folders next to your projects whose PR is merged on GitHub, without changes and not in use; branches stay" ;;
+  esac
+}
+disk_caches_list() {
+  local running e n
+  running="$(lsappinfo list 2>/dev/null | sed -n 's/.*bundleID="\([^"]*\)".*/\1/p' | sort -u)"
+  for e in "$HOME/Library/Caches"/* "$HOME/Library/Caches"/.[!.]*; do
+    [ -e "$e" ] && [ ! -L "$e" ] || continue
+    n="${e##*/}"
+    case "$n" in com.apple.*|CloudKit|FamilyCircle|GeoServices|*Spotlight*) continue ;; esac
+    printf '%s\n' "$running" | grep -qxF "$n" && continue
+    printf '%s\n' "$e"
+  done
+  return 0
+}
+disk_clear_run() {
+  case "$1" in
+    docker)
+      local d="${DEPLOYS_DOCKER_BIN:-docker}"
+      command -v "$d" >/dev/null 2>&1 && "$d" info >/dev/null 2>&1 || { echo "Docker does not run: start Docker Desktop first." >&2; return 1; }
+      "$d" image prune -a -f && "$d" builder prune -a -f ;;
+    caches) local l e rc=0; l="$(disk_caches_list)"
+      if [ -n "$l" ]; then while IFS= read -r e; do rm -rf -- "$e" 2>/dev/null || rc=1; done <<<"$l"; fi
+      return 0 ;;
+    worktrees-merged)
+      local l wt repo rc=0; l="$(disk_done_worktrees named)"
+      if [ -n "$l" ]; then while IFS=$'\t' read -r wt repo; do
+        git -C "$repo" worktree remove --force "$wt" || rc=1
+        git -C "$repo" worktree prune 2>/dev/null || true
+      done <<<"$l"; fi
+      return "$rc" ;;
+    pip) if command -v pip3 >/dev/null 2>&1; then pip3 cache purge; else pip cache purge; fi ;;
+    bun) bun pm cache rm ;;
+    trash) find "$HOME/.Trash" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null \
+             || osascript -e 'tell application "Finder" to empty trash' >/dev/null 2>&1 ;;
+  esac
+}
+disk_clear_main() {
+  local id="" yes=0 a rep kb before after freed
+  for a in "$@"; do case "$a" in --yes) yes=1 ;; --json) ;; -*) die "Usage: deploys disk clear <$(echo "$DISK_CLEAR_IDS" | tr ' ' '|')> [--yes] [--json]" ;; *) id="$a" ;; esac; done
+  case " $DISK_CLEAR_IDS " in *" $id "*) [ -n "$id" ] ;; *) false ;; esac || die "Usage: deploys disk clear <$(echo "$DISK_CLEAR_IDS" | tr ' ' '|')> [--yes] [--json]"
+  rep="$(disk_report 0)"
+  local n=""
+  if [ "$id" = worktrees-merged ]; then
+    local l; l="$(disk_done_worktrees named)"
+    n="$(printf '%s' "$l" | grep -c . || true)"
+    kb="$([ -z "$l" ] && echo 0 || printf '%s\n' "$l" | cut -f1 | disk_sum_kb)"
+  else
+    kb="$(jq -r --arg i "$id" '[.categories[] | select(.id == $i) | .kb][0] // 0' <<<"$rep")"
+  fi
+  if [ "$yes" != 1 ]; then
+    if [ "${json:-0}" = 1 ]; then jq -nc --arg i "$id" --argjson k "$kb" --arg n "$n" --arg w "$(disk_clear_what "$id")" '{deleted:false, id:$i, kb:$k, count:($n | tonumber? // null), what:$w}'
+    else echo "Would delete about $(disk_gb "$kb") GB: $(disk_clear_what "$id"). Nothing was deleted; add --yes."; fi
+    return 0
+  fi
+  mkdir -p "$DISK_DIR"
+  before="$(disk_free_kb)"
+  local ok=true; disk_clear_run "$id" </dev/null >> "$DISK_DIR/free.log" 2>&1 || ok=false
+  after="$(disk_free_kb)"; freed=$(( ${after:-0} - ${before:-0} )); [ "$freed" -ge 0 ] || freed=0
+  rm -f "$DISK_DIR/report.json"
+  journal_add cli disk live "Cleared $id: $(disk_gb "$freed") GB" 2>/dev/null || true
+  if [ "${json:-0}" = 1 ]; then jq -nc --arg i "$id" --argjson ok "$ok" --argjson f "$freed" --argjson a "$after" '{deleted:true, id:$i, ok:$ok, freedKB:$f, freeKB:$a, failed:(if $ok then 0 else 1 end), steps:[]}'
+  else echo "$id: $([ "$ok" = true ] && echo "done" || echo "failed (log: $DISK_DIR/free.log)"), $(disk_gb "$freed") GB freed, $(disk_gb "$after") GB free now."; fi
+  [ "$ok" = true ]
+}
+
 disk_main() {
   local refresh=0 a
   case "${1:-}" in
     free) shift; disk_free_main "$@"; return ;;
+    clear) shift; disk_clear_main "$@"; return ;;
     schedule) shift; disk_schedule "$@"; return ;;
     tick) disk_tick; return ;;
   esac

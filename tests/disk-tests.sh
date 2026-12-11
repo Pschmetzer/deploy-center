@@ -226,5 +226,50 @@ rm -f "$DEPLOYS_CONFIG/disk/last-free" "$DEPLOYS_CONFIG/disk/last-check"; : > "$
 cli disk tick; sleep 1
 expect "tick when off: nothing" "$(grep -c '^npm' "$calls")" 0
 
+# Old Claude Code transcripts go with --yes; new ones and memory stay.
+P="$HOME/.claude/projects/-x-proj"; mkdir -p "$P/memory" "$P/old-sess" "$P/new-sess"
+echo '{}' > "$P/old-sess.jsonl"; echo '{}' > "$P/new-sess.jsonl"; echo note > "$P/memory/MEMORY.md"; echo x > "$P/old-sess/t.txt"
+touch -t 202001010000 "$P/old-sess.jsonl" "$P/memory/MEMORY.md"
+out="$(json=1 cli disk free --json)"
+expect "plan lists old transcripts" "$(echo "$out" | jq -r '[.steps[] | select(.id == "transcripts")] | length')" 1
+cli disk free --yes >/dev/null 2>&1
+expect "old transcript deleted" "$([ -e "$P/old-sess.jsonl" ] || [ -e "$P/old-sess" ] && echo kept || echo gone)" gone
+expect "new transcript stays" "$([ -e "$P/new-sess.jsonl" ] && [ -d "$P/new-sess" ] && echo kept)" kept
+expect "memory stays" "$([ -e "$P/memory/MEMORY.md" ] && echo kept)" kept
+
+# disk clear: nothing without --yes; with --yes only that category.
+printf '#!/bin/bash\necho "pip3 $*" >> "%s"\n' "$calls" > "$tmp/bin/pip3"; chmod +x "$tmp/bin/pip3"
+: > "$calls"
+cli disk clear docker >/dev/null
+expect "clear without --yes: no prune" "$(grep -c 'prune' "$calls")" 0
+cli disk clear docker --yes >/dev/null 2>&1
+expect "clear docker: all unused images" "$(grep -c '^docker image prune -a -f$' "$calls")" 1
+expect "clear docker: no volume prune" "$(grep -c 'volume' "$calls")" 0
+cli disk clear pip --yes >/dev/null 2>&1
+expect "clear pip" "$(grep -c '^pip3 cache purge$' "$calls")" 1
+mkdir -p "$HOME/.Trash/old" "$HOME/Library/Caches/some.app" "$HOME/Library/Caches/com.apple.x"
+cli disk clear trash --yes >/dev/null 2>&1
+expect "clear trash empties it" "$(find "$HOME/.Trash" -mindepth 1 | wc -l | tr -d ' ')" 0
+cli disk clear caches --yes >/dev/null 2>&1
+expect "clear caches: app cache gone" "$([ -e "$HOME/Library/Caches/some.app" ] && echo kept || echo gone)" gone
+expect "clear caches: Apple's stays" "$([ -e "$HOME/Library/Caches/com.apple.x" ] && echo kept)" kept
+expect "clear unknown: refused" "$(cli disk clear volumes --yes >/dev/null 2>&1 && echo ran || echo refused)" refused
+
+# Finished Claude worktrees: only merged (same commit), clean ones go; branches stay.
+R="$tmp/code/proj"; mkdir -p "$R"; git -C "$R" init -q -b main; git -C "$R" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
+for b in a b c; do git -C "$R" worktree add -q -b "br-$b" "$R/.claude/worktrees/$b" 2>/dev/null; git -C "$R/.claude/worktrees/$b" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "$b"; done
+echo dirty > "$R/.claude/worktrees/b/file.txt"
+git -C "$R/.claude/worktrees/b" add file.txt; git -C "$R/.claude/worktrees/b" -c user.email=t@t -c user.name=t commit -q -m b2; echo more >> "$R/.claude/worktrees/b/file.txt"
+oa="$(git -C "$R/.claude/worktrees/a" rev-parse HEAD)"; ob="$(git -C "$R/.claude/worktrees/b" rev-parse HEAD)"
+printf '#!/bin/bash\nprintf "br-a\\t%s\\nbr-b\\t%s\\nbr-c\\tdeadbeef\\n"\n' "$oa" "$ob" > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"
+printf '{"roots":["%s"]}' "$tmp/code" > "$DEPLOYS_CONFIG/clean.json"
+out="$(json=1 cli disk free --json)"
+expect "plan lists finished worktrees" "$(echo "$out" | jq -r '[.steps[] | select(.id == "worktrees-done")] | length')" 1
+cli disk free --yes >/dev/null 2>&1
+expect "merged clean worktree removed" "$([ -d "$R/.claude/worktrees/a" ] && echo kept || echo gone)" gone
+expect "dirty worktree stays" "$([ -d "$R/.claude/worktrees/b" ] && echo kept)" kept
+expect "other commit than the PR stays" "$([ -d "$R/.claude/worktrees/c" ] && echo kept)" kept
+expect "branch stays" "$(git -C "$R" rev-parse -q --verify br-a >/dev/null && echo kept)" kept
+
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"

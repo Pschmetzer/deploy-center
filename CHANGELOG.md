@@ -8,6 +8,11 @@
 - MCP server: `deploys_control_list`, `deploys_control_send` and `deploys_control_abort` (abort asks you to confirm first)
 - Claude Code plugin: `/deploy-center:deploys-sessions` and the `session-watch` agent look for stuck sessions and end a hung call only after your yes
 - Mac app: a session control panel lists stuck sessions and sends a message, stops a session or ends a hung test
+- `deploys disk free` removes finished Claude worktrees (`.claude/worktrees/*` whose PR is merged on GitHub with exactly that commit, no changes, not in use, no transcript for 2 days); branches stay. `deploys disk clear <docker|caches|pip|bun|trash|worktrees-merged>` deletes one category on its own, with a button per row in the Free Disk Space window.
+
+- The main window's header shows the free disk space (checked every minute, orange below 40 GB, red below 15 GB) with a "Free space" button that shows the plan and asks first. The Free Disk Space window starts with what the button frees and groups the rest by who decides.
+- `deploys disk free` also deletes Claude Code transcripts older than `cleanupPeriodDays` (14 by default; memory stays), node_modules/.next/.turbo/__pycache__ of projects under the clean roots unchanged for 14 days, and merged, unchanged worktrees. The automatic run leaves transcripts and project dependencies alone.
+
 - `deploys compare <A> <B>` puts two projects side by side (platform, branch, live commit, state, age) and marks what differs; read only, `--json` for scripts
 - CLI: `deploys settings export` and `import` move rules, deploy window, budget, groups and the other settings to another Mac in one file, without keys or webhook URLs; import shows what changes first and writes only with `--yes`
 - CLI: `deploys slowbuilds` warns when a project's newest builds are more than 40% slower than its usual build time (a new dependency, a lost cache), from the journal; exit 1 for scripts
