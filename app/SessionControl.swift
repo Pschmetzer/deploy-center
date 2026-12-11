@@ -298,6 +298,16 @@ enum SessionControlText {
         }
     }
 
+    /// Notifications of the sessions paused until a time (IDEEN-24 6); 0 or a past time means not paused. The
+    /// bookkeeping goes on meanwhile, so nothing from the pause is announced afterwards.
+    static let pauseKey = "sessionControlPausedUntil"
+    static func isPaused(until: Double, now: Date) -> Bool { until > now.timeIntervalSince1970 }
+    static func pauseText(until: Double, now: Date) -> String? {
+        guard isPaused(until: until, now: now) else { return nil }
+        let t = uiTime(Date(timeIntervalSince1970: until))
+        return L("Notifications paused until \(t)", "Mitteilungen pausiert bis \(t)")
+    }
+
     /// The "Handed over" lines for the clipboard (IDEEN-24 5): a heading with the folder, then the lines as shown
     /// (already masked). Empty when there is nothing to copy.
     static func handedCopy(folder: String, lines: [String]) -> String {
@@ -551,6 +561,15 @@ enum SessionControlText {
         return t + (n == 1 ? L(" · 1 step", " · 1 Schritt") : L(" · \(n) steps", " · \(n) Schritte"))
     }
 
+    /// A quiet hint after eight hours (IDEEN-24 7): a long session carries a long context, and a fresh start is often
+    /// quicker. Only a hint; nothing is ended. Nil before eight hours or without a start time.
+    static func longHint(_ s: ControlSession, now: Date) -> String? {
+        guard s.live, let start = s.startedAt, start > 0 else { return nil }
+        let run = Int(now.timeIntervalSince1970 - start)
+        guard run >= 8 * 3600 else { return nil }
+        return L("Running for \(span(run)) – maybe time to start afresh", "Läuft seit \(span(run)) – vielleicht neu beginnen")
+    }
+
     /// Permission questions open for 5 minutes or more that were not announced yet (IDEEN-21 1), and the keys to
     /// remember: one per session and question (its start), so a new question later is news again.
     static func newlyAsking(_ all: [ControlSession], seen: Set<String>) -> (announce: [ControlSession], keep: Set<String>) {
@@ -664,7 +683,8 @@ final class SessionControlStore: ObservableObject {
         let first = d.object(forKey: seenKey) == nil
         let r = SessionControlText.newlyStuck(s, seen: Set(d.stringArray(forKey: seenKey) ?? []))
         d.set(Array(r.keep), forKey: seenKey)
-        guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true else { return }
+        guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true,
+              !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
         for x in SessionControlText.unmuted(r.announce, muted: muted) {
             Notify.remind(L("A Claude Code session hangs", "Eine Claude-Code-Sitzung hängt"),
                           "\(Demo.mask(x.folder)): \(x.reason.map(SessionControlText.reasonText) ?? SessionControlText.state(x))",
@@ -679,7 +699,8 @@ final class SessionControlStore: ObservableObject {
         let first = d.object(forKey: key) == nil
         let r = SessionControlText.newlyAsking(s, seen: Set(d.stringArray(forKey: key) ?? []))
         d.set(Array(r.keep), forKey: key)
-        guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true else { return }
+        guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true,
+              !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
         for x in SessionControlText.unmuted(r.announce, muted: muted) {
             Notify.remind(L("A Claude Code session waits for your answer", "Eine Claude-Code-Sitzung wartet auf deine Antwort"),
                           L("\(Demo.mask(x.folder)): a permission question is open. Answer it in its terminal.",
@@ -695,7 +716,8 @@ final class SessionControlStore: ObservableObject {
         let r = SessionControlText.newlyEnded(s, seen: liveSeen, muted: muted)
         liveSeen = r.keep
         let d = UserDefaults.standard
-        guard d.bool(forKey: SessionControlText.endedNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true else { return }
+        guard d.bool(forKey: SessionControlText.endedNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true,
+              !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
         for x in r.announce {
             Notify.remind(L("A Claude Code session has ended", "Eine Claude-Code-Sitzung ist beendet"),
                           L("\(Demo.mask(x.folder)) is done.", "\(Demo.mask(x.folder)) ist fertig."),
@@ -815,6 +837,8 @@ struct SessionControlView: View {
     @AppStorage("sessionControlSort") private var sortOrder = "folder"
     /// Cancelled messages by session ID (IDEEN-23 2), found again when the sheet opens; only while the app runs.
     @State private var drafts: [String: String] = [:]
+    /// Notifications paused until this time (IDEEN-24 6); 0: not paused.
+    @AppStorage(SessionControlText.pauseKey) private var pausedUntil: Double = 0
     /// A notification when a session ends (IDEEN-23 3); off at first.
     @AppStorage(SessionControlText.endedNotifyKey) private var endedNotify = false
     /// Hide the quiet sessions (IDEEN-23 5); remembered.
@@ -863,6 +887,18 @@ struct SessionControlView: View {
                     .buttonStyle(.borderless).keyboardShortcut("r")
                     .help(L("Read the sessions now (⌘R); otherwise every 5 seconds while this window is open", "Sitzungen jetzt lesen (⌘R); sonst alle 5 Sekunden, solange dieses Fenster offen ist"))
                     .accessibilityLabel(L("Reload", "Neu laden"))
+                TimelineView(.periodic(from: .now, by: 30)) { ctx in
+                    if let p = SessionControlText.pauseText(until: pausedUntil, now: ctx.date) {
+                        Button { pausedUntil = 0 } label: { Label(p, systemImage: "bell.slash") }
+                            .controlSize(.small)
+                            .help(L("Click to turn the notifications of the sessions back on", "Klicken schaltet die Mitteilungen der Sitzungen wieder ein"))
+                    } else {
+                        Button { pausedUntil = ctx.date.timeIntervalSince1970 + 3600 } label: { Image(systemName: "bell.slash") }
+                            .controlSize(.small)
+                            .help(L("Pause the notifications of the sessions for an hour", "Mitteilungen der Sitzungen eine Stunde pausieren"))
+                            .accessibilityLabel(L("Pause notifications for an hour", "Mitteilungen eine Stunde pausieren"))
+                    }
+                }
                 Toggle(isOn: $endedNotify) { Image(systemName: "flag.checkered") }
                     .toggleStyle(.button).controlSize(.small)
                     .help(L("A notification when a session ends (not for muted ones)", "Eine Mitteilung, wenn eine Sitzung endet (nicht für stumm geschaltete)"))
@@ -1193,6 +1229,11 @@ struct SessionControlView: View {
                     Text(SessionControlText.sentNote(sent.text, at: sent.at, now: ctx.date))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
+            }
+            if let h = SessionControlText.longHint(s, now: Date()) {
+                Label(h, systemImage: "clock.arrow.circlepath").font(.caption).foregroundStyle(.secondary)
+                    .help(L("A long session carries a long context; a new one is often quicker. Nothing is ended here.",
+                            "Eine lange Sitzung trägt viel Kontext; eine neue ist oft schneller. Hier wird nichts beendet."))
             }
             if drafts[s.session] != nil {
                 Label(L("An unsent draft waits in Message …", "Ein ungesendeter Entwurf liegt in Nachricht …"), systemImage: "pencil")

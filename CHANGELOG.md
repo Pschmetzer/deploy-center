@@ -3,6 +3,8 @@
 ## Unreleased
 
 - `deploys rollback`, `deploys render status` and a deploy of a Render service name that does not exist say "No Render service named …" and stop, instead of asking Render for an empty id and reporting "No earlier live deploy to roll back to"
+- Claude Code sessions window: a quiet hint when a session has run for eight hours or more.
+- Claude Code sessions window: pause the sessions' notifications for an hour; the window shows until when.
 - Claude Code sessions window: the "Handed over" sheet can copy its lines.
 - Menu bar: under the Claude Code summary, up to three sessions that hang or wait, by folder.
 - Disk: in "Where is the space?" a folder gets the cleanup that fits it: worktrees, caches, Docker and Git history a "Clean up …" button (the matching `disk clear` category, after a question), transcripts and the scan mirror the "Free space …" plan, folders inside Downloads, Desktop, Movies, Pictures or Music "Move to the Trash …" (after a question; nothing is deleted). System folders get no button
