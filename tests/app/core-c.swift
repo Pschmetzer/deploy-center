@@ -2,7 +2,17 @@
 
 import AppKit
 
+private func tests_expect(_ name: String, _ got: Any, _ want: Any) { expect(name, got, want) }
+
+/// Optional(x) prints as "Optional(x)": unwrapped first, so a got of String? equals a want of String.
+private func unwrapped(_ x: Any) -> Any {
+    let m = Mirror(reflecting: x)
+    guard m.displayStyle == .optional else { return x }
+    return m.children.first.map { unwrapped($0.value) } ?? "nil"
+}
+
 @MainActor func suite_core_c() {
+    func expect(_ name: String, _ got: Any, _ want: Any) { tests_expect(name, unwrapped(got), unwrapped(want)) }
     // PRs: ordered memory keeps the newest 600, grouping from three notes, first run silent (memory only)
     let old = (0..<598).map { "k\($0)" }
     let mem = PRsNews.remember(old, ["a", "b", "c", "a"])
@@ -29,7 +39,7 @@ import AppKit
     // Lax / lossy decoding
     let v = try? JSONDecoder().decode(VercelProject.self, from: Data(#"{"name":"demo","lastAt":"1700000000"}"#.utf8))
     expect("vercel project: only the name is a must", v?.name, "demo")
-    expect("vercel project: a number as text counts", v?.lastAt, 1_700_000_000)
+    expect("vercel project: a number as text counts", v?.lastAt, 1_700_000_000.0)
     expect("vercel project: missing auto is false", v?.auto, false)
     expect("vercel project: no name is dropped", (try? JSONDecoder().decode(VercelProject.self, from: Data(#"{"auto":true}"#.utf8))) == nil, true)
     let lossy = try? decodeLossy(VercelProject.self, from: Data(#"[{"name":"a"},{"auto":1},{"name":"b"}]"#.utf8), label: "test json")
@@ -91,7 +101,7 @@ import AppKit
     expect("freeze: opens at the end of the rule", fr?.opensAt(now: Date(), calendar: .current), "23:59")
     expect("pattern: render no open port", ErrorPatterns.match("==> No open ports detected on 0.0.0.0")?.id, "render-port")
     expect("pattern: missing build script", ErrorPatterns.match("npm error Missing script: \"build\"")?.id, "missing-script")
-    expect("token age: reset forgets the host", TokenAge.reset(["render": 1, "render.off": 2, "vercel": 3], id: "render"), ["vercel": 3])
-    expect("keys: quotes refused", Accounts.cleanKey("a'b"), nil)
+    expect("token age: reset forgets the host", TokenAge.reset(["render": 1, "render.off": 2, "vercel": 3], id: "render"), ["vercel": 3.0])
+    expect("keys: quotes refused", Accounts.cleanKey("a'b") == nil, true)
     expect("providers: switched off at launch", ProviderInfo.withOff(ProviderInfo.builtIn, off: ["render"]).first { $0.id == "render" }?.enabled, false)
 }

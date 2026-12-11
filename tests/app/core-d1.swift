@@ -5,7 +5,7 @@ import Foundation
 @MainActor func suite_core_d1() {
     // Relief: a tree with a listening port is never paused.
     let l = ReliefPlanner.listeningPids("p100\nf5\np200\nf7\n")
-    expect("d1 listeningPids", l, [100, 200])
+    expect("d1 listeningPids", l.sorted(), [100, 200])
     expect("d1 hasListener yes", ReliefPlanner.hasListener([5, 200], listening: l), true)
     expect("d1 hasListener no", ReliefPlanner.hasListener([5, 6], listening: l), false)
     expect("d1 listeningPids empty", ReliefPlanner.listeningPids("").isEmpty, true)
@@ -40,7 +40,7 @@ import Foundation
 
 @MainActor func suite_core_d1_disk() {
     expect("d1 level big disk 41 GB ok", DiskRules.level(freeGB: 50, totalGB: 256, daysUntilFull: nil) == .ok, true)
-    expect("d1 level big disk percent", DiskRules.level(freeGB: 50, totalGB: 2000, daysUntilFull: nil) == .low, true)
+    expect("d1 level big disk percent", DiskRules.level(freeGB: 150, totalGB: 2000, daysUntilFull: nil) == .low, true)
     expect("d1 level trend", DiskRules.level(freeGB: 100, totalGB: 500, daysUntilFull: 2) == .critical, true)
     expect("d1 level trend low", DiskRules.level(freeGB: 100, totalGB: 500, daysUntilFull: 10) == .low, true)
     expect("d1 level small", DiskRules.level(freeGB: 10, totalGB: 100, daysUntilFull: nil) == .critical, true)

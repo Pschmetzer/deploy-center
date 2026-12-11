@@ -73,7 +73,7 @@ import AppKit
     expect("a technical failure is not silent", OwnerCheck.silent(.biometryNotAvailable), false)
 
     // Decoding: one broken entry does not take the list with it.
-    let mixed = Data(#"[{"name":"ok","auto":false,"deployable":true},{"name":"broken"}]"#.utf8)
+    let mixed = Data(#"[{"name":"ok","auto":false,"deployable":true},{"auto":true}]"#.utf8)
     expect("lossy list keeps the good entry", ((try? decodeLossy(VercelProject.self, from: mixed, label: "test")) ?? []).map(\.name), ["ok"])
     let doc = try? JSONDecoder().decode(Doctor.self, from: Data(#"{"jq":true,"renderKey":true}"#.utf8))
     expect("doctor with missing fields", "\(doc?.jq ?? false) \(doc?.vercelLoggedIn ?? true) \(doc?.renderKey ?? false)", "true false true")
