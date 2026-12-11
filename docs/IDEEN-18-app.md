@@ -15,5 +15,5 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 8. „Aktualisiert vor 20 s“ und ein Knopf „Neu laden“ im Fenster (heute nur alle 20 s von selbst). Umgesetzt (`SessionControlText.updatedText`, ⌘R). Status: PR.
 
 ## Hauptfenster
-9. Fußzeile: „2 angehakte Zeilen sind ausgefiltert“ mit Knopf „Zeigen“, damit ein Deploy keine Zeilen mitnimmt, die man gerade nicht sieht. Status: offen.
+9. Fußzeile: „2 angehakte Zeilen sind ausgefiltert“ mit Knopf „Zeigen“, damit ein Deploy keine Zeilen mitnimmt, die man gerade nicht sieht. Umgesetzt (`HiddenTicks`); „Zeigen“ leert Suche und „Nur mit Änderungen“. Status: PR.
 10. Tastatur: ⌥↓ / ⌥↑ springt zur nächsten / vorigen fehlgeschlagenen Zeile (baut auf Runde 17, Idee 11). Status: offen.
