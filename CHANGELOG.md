@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys control show` finds a session whose record was cleaned in the history and shows that line
 - Session control counts failed tool calls per session (`failures`); `deploys control show` and `history` name them
 - `deploys control alert --waiting-min N` (or `DEPLOYS_CONTROL_WAITING_MIN`): tells once when a Claude Code session finished its turn over N minutes ago and waits for you; off unless set
 - MCP `deploys_control_list` takes `waitingOnly`: only the sessions that wait for the human (turn ended or a permission question open)
