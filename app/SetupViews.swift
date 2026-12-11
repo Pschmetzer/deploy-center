@@ -114,10 +114,11 @@ struct NothingConnectedView: View {
                     Button(L("Connect \(p.rawValue)", "\(p.rawValue) verbinden")) { connect(p) }
                         .buttonStyle(.borderedProminent)
                         .accessibilityLabel(L("Set up \(p.rawValue)", "\(p.rawValue) einrichten"))
+                    // Not the last one: with every platform off the window would have nothing to show.
                     Button(L("Don't use \(p.rawValue)", "\(p.rawValue) nicht verwenden")) {
                         Task { _ = await store.setProvider(p.cli, on: false) }
                     }
-                    .buttonStyle(.link)
+                    .buttonStyle(.link).disabled(platforms.count < 2)
                     .help(L("Switches this platform off in Deploy Center. You can switch it on again in Settings.",
                             "Schaltet diese Plattform in Deploy Center aus. Du kannst sie in den Einstellungen wieder einschalten."))
                 }
@@ -155,7 +156,7 @@ struct EmptyAccountView: View {
                 }
             }
             HStack {
-                Button(L("Check team / scope", "Team / Scope prüfen")) { store.openSettings(.team) }
+                Button(L("Check team / scope", "Team / Scope prüfen")) { store.openSettings(.platforms) }
                 Button(L("Sample projects", "Beispielprojekte")) { openWindow(id: "sample") }
             }
         }

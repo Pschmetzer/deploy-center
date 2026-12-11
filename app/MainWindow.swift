@@ -337,6 +337,7 @@ struct ContentView: View {
     /// The window title's second line walks all rows, so it is kept in state and rebuilt a moment after the store
     /// changed (see the `onReceive` below), not on every run of the body.
     @State private var subtitleCache = ""
+    @State private var subtitleTask: Task<Void, Never>?
 
     private var waitingSubtitle: String {
         let n = store.waiting.projects
@@ -559,9 +560,15 @@ struct ContentView: View {
         // delegate, so it stays current with the window closed.
         .navigationSubtitle(subtitleCache)
         .onAppear { subtitleCache = waitingSubtitle }
-        .onReceive(store.objectWillChange.debounce(for: .milliseconds(300), scheduler: RunLoop.main)) { _ in
-            let t = waitingSubtitle
-            if t != subtitleCache { subtitleCache = t }
+        // The wait lives in state, not in the subscription: a publisher rebuilt on every body run would lose it.
+        .onReceive(store.objectWillChange) { _ in
+            subtitleTask?.cancel()
+            subtitleTask = Task {
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                guard !Task.isCancelled else { return }
+                let t = waitingSubtitle
+                if t != subtitleCache { subtitleCache = t }
+            }
         }
         // Not while a sheet is open: there ⌘F belongs to the build log's find bar.
         .focusedSceneValue(\.windowActions, logItem != nil || detailItem != nil || showJournal || showCosts || showShortcuts ? nil
@@ -616,7 +623,7 @@ struct ContentView: View {
         .sheet(isPresented: $showFirstStart) { FirstStartView(store: store) }
         .whatsNewSheet()
         .onAppear { checkFirstStartOnce() }
-        .onChange(of: autoOnTotal + (firstStartDone ? 0 : 1_000_000)) { _, _ in
+        .onChange(of: autoOnTotal + (firstStartDone ? 0 : 1_000_000) + (nothingConnected ? 1 : 0)) { _, _ in
             if FirstStart.due(done: firstStartDone, autoOn: autoOnTotal, nothingConnected: nothingConnected), !Demo.on { showFirstStart = true }
         }
         .sheet(isPresented: $showCosts) {
@@ -1456,6 +1463,12 @@ struct ContentView: View {
                 Text(why).font(.callout)
                 Spacer()
                 Button(L("Set up", "Einrichten")) { select(.provider(p.cli)) }
+                    .accessibilityLabel(L("Set up \(p.rawValue)", "\(p.rawValue) einrichten"))
+                if providers.count > 1 {
+                    Button(L("Don't use", "Nicht verwenden")) { Task { _ = await store.setProvider(p.cli, on: false) } }
+                        .buttonStyle(.link)
+                        .accessibilityLabel(L("Don't use \(p.rawValue)", "\(p.rawValue) nicht verwenden"))
+                }
             }
             .padding(.horizontal, 12).padding(.vertical, 6).background(ground(.secondary, 0.08))
         }

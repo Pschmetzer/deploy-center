@@ -17,7 +17,7 @@ enum Tips {
         Entry(text: L("⌘K opens the command palette.", "⌘K öffnet die Befehlspalette."), action: .palette),
         Entry(text: L("Right-click a row: pin it, add a note, or set pages to check after a deploy.", "Rechtsklick auf eine Zeile: anheften, Notiz, oder Seiten für die Prüfung nach dem Deploy.")),
         Entry(text: L("Mark a project critical: going live then asks for its name.", "Ein Projekt als kritisch markieren: der Live-Gang fragt dann nach dem Namen.")),
-        Entry(text: L("The simulator shows what auto-deploy would cost.", "Der Simulator zeigt, was Auto-Deploy kosten würde."), action: .sample),
+        Entry(text: L("The simulator shows what auto-deploy would cost.", "Der Simulator zeigt, was Auto-Deploy kosten würde.")),
         Entry(text: L("⌘Y opens the deploy history; Figures shows when deploys fail.", "⌘Y öffnet den Deploy-Verlauf; Zahlen zeigt, wann Deploys fehlschlagen."), action: .journal),
         Entry(text: L("A preview deploy builds without touching production.", "Ein Vorschau-Deploy baut, ohne Live anzufassen.")),
         Entry(text: L("Settings → Deploy: wait a few seconds before a build starts, to cancel in time.", "Einstellungen → Deploy: ein paar Sekunden warten, bevor ein Build startet, um rechtzeitig abzubrechen.")),

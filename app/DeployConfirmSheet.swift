@@ -50,7 +50,7 @@ struct DeployConfirmSheet: View {
                 }
             }
             ScrollView {
-                Text(note + DeployConfirm.message(kept, platforms: platforms) + DeployConfirm.headNote(items) + DeployConfirm.freshnessNote(items) + DeployConfirm.unchangedNote(items) + costNote + marks)
+                Text(note + DeployConfirm.message(kept, platforms: platforms) + DeployConfirm.headNote(kept) + DeployConfirm.freshnessNote(kept) + DeployConfirm.unchangedNote(kept) + costNote + marks)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

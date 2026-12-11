@@ -58,7 +58,7 @@ struct FirstStartView: View {
         .frame(minWidth: 620, idealWidth: 680, minHeight: 480, idealHeight: 560)
         // Esc or the close button counts as seen too: the guide does not come back on its own.
         .onAppear { if !started { started = true; if nothingConnected { step = 0 } } }
-        .onDisappear { done = true }
+        .onDisappear { if !(step == 0 && nothingConnected) { done = true } }   // closing the connect-only step keeps the rest of the guide for later
         .onChange(of: step) { _, n in
             AccessibilityNotification.Announcement(L("Step \(n) of 3", "Schritt \(n) von 3")).post()
         }
