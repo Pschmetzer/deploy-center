@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys changed`, `status` and the app's refresh cost less: the branch heads are read with the ETag of the last answer, so a branch nobody pushed to comes back as "304 Not Modified", which GitHub does not count against the hourly budget (kept in `~/.config/deploys/etag`, cleared after a week unused); the GitHub answers of a refresh are counted with one `jq` per kind instead of one per repo (468 → 168 `jq` starts for 200 projects)
 - Session control counts failed tool calls per session (`failures`); `deploys control show` and `history` name them
 - `deploys control alert --waiting-min N` (or `DEPLOYS_CONTROL_WAITING_MIN`): tells once when a Claude Code session finished its turn over N minutes ago and waits for you; off unless set
 - MCP `deploys_control_list` takes `waitingOnly`: only the sessions that wait for the human (turn ended or a permission question open)
