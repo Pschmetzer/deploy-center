@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys agenda --zones [<a,b>]` shows each planned time in other time zones too (without names: the ones of `zones.json`)
 - Claude Code sessions window: right-click the session ID button to copy the command that resumes the session in its folder.
 - `deploys snooze <project> --until 2026-12-14T07:30` snoozes until a fixed local time instead of for a length
 - `deploys disk schedule status` also says whether the daily cleanup (`deploys disk auto-all`) is on and when it last ran
