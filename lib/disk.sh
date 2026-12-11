@@ -4,6 +4,8 @@
 #   deploys disk [--refresh] [--json]          a report per category (cached for 6 hours; --refresh measures again)
 #   deploys disk free [--yes] [--json]         what can go; without --yes nothing is deleted
 #   deploys disk clear <category> [--yes]      one category left to you: docker, caches, pip, bun, trash
+#   deploys disk map [--refresh] [--json]      where all the space goes: every folder of 0.5 GB and more, with its kind
+#   deploys disk transcript-days [<n>]         after how many days Claude Code transcripts go (default 14)
 #   deploys disk schedule on|off|status [--min-free 100] [--yes]   the perf agent runs `disk free --yes` when less is free
 #
 # Measuring: every category at once in the background, each `du` with a time limit (DEPLOYS_DISK_TIMEOUT, 120 s), at
@@ -232,9 +234,12 @@ disk_print() {  # the text report from JSON on stdin
     "Measured: \(.measuredKB | gb). `deploys disk free` frees up to about \(.autoKB | gb) of it (only what comes back by itself)."'
 }
 
-# Claude Code transcripts older than this many days go with the button: cleanupPeriodDays when set, else 14.
+# Claude Code transcripts older than this many days go with the button: "transcriptDays" in disk.json
+# (`deploys disk transcript-days <n>`), else cleanupPeriodDays, else 14.
 disk_transcript_days() {
   local d=""
+  d="$(disk_cfg .transcriptDays)"
+  if [[ "$d" =~ ^[0-9]+$ ]] && [ "$d" -gt 0 ]; then echo "$d"; return 0; fi
   [ ! -f "$HOME/.claude/settings.json" ] || d="$(jq -r '.cleanupPeriodDays // empty' "$HOME/.claude/settings.json" 2>/dev/null || true)"
   [[ "$d" =~ ^[0-9]+$ ]] && [ "$d" -gt 0 ] || d=14
   echo "$d"
@@ -627,11 +632,107 @@ disk_clear_main() {
   [ "$ok" = true ]
 }
 
+# `deploys disk map [--refresh] [--json]`: where ALL the space goes, for the window "Where is the space?".
+# One du pass (-x: no mounted volumes, three levels deep, lowest priority) over the home folder and the system
+# folders, every folder of at least 0.5 GB with a kind that says what it is; the APFS Data volume next to what
+# was measured, so the rest can be explained (snapshots, other users, swap); simulator runtimes and files of
+# 2 GB and more. Cached for 6 hours. Roots: DEPLOYS_DISK_MAP_ROOTS (tests), else the home folder and the system.
+disk_map_kind() {  # disk_map_kind <path>: a short kind for a folder, from generic path rules
+  case "$1" in
+    */.git|*/.git/objects|*/.git/objects/pack) echo git ;;
+    */node_modules|*/.next|*/.turbo|*/.venv|*/venv|*/__pycache__|*/target|*/.build|*/dist) echo deps ;;
+    */.claude/worktrees|*/.claude/worktrees/*) echo worktrees ;;
+    */.claude/projects) echo transcripts ;;
+    */Application\ Support/Claude/vm_bundles*) echo claude-vm ;;
+    */Application\ Support/Claude/scratch-workspaces*) echo claude-sessions ;;
+    */Application\ Support/Claude) echo claude-app ;;
+    */Containers/com.docker.docker*) echo docker ;;
+    */Library/Caches|*/Library/Caches/*|*/.cache|*/.npm|*/Library/pnpm) echo caches ;;
+    */Containers/net.whatsapp*|*/Group\ Containers/*whatsapp*|*/Group\ Containers/*Telegram*) echo chat-media ;;
+    *.fcpbundle|*.photoslibrary|*.lrcat*|*/Lightroom) echo media-library ;;
+    */Developer/CoreSimulator*|*/Developer/XCTestDevices|*/Developer/Xcode*) echo simulators ;;
+    */.config/deploys/scan*) echo deploys-scan ;;
+    */huggingface*|*/models|*/lora*|*/checkpoints) echo models ;;
+    /Applications|/Applications/*) echo apps ;;
+    /private/var/run/com.apple.security.cryptexd*|/private/var/vm*|/private/var/db*|/System*|/Library/Apple*) echo system ;;
+    /private/var/folders*) echo temp ;;
+    /opt/homebrew*|/usr/local*) echo homebrew ;;
+    /Library|/Library/*) echo system-library ;;
+    */Movies*|*/Desktop*|*/Downloads*|*/Pictures*|*/Music*) echo your-files ;;
+    *) echo "" ;;
+  esac
+}
+
+disk_map_measure() {
+  local roots=() r t="${DEPLOYS_DISK_MAP_TIMEOUT:-1800}" nodes
+  if [ -n "${DEPLOYS_DISK_MAP_ROOTS:-}" ]; then IFS=: read -r -a roots <<<"$DEPLOYS_DISK_MAP_ROOTS"
+  else
+    roots=("$HOME" /Applications /Library /opt/homebrew /usr/local /private/var)
+    for r in /Users/*; do [ "$r" = "$HOME" ] || [ "$r" = /Users/Shared ] || [ ! -d "$r" ] || roots+=("$r"); done
+  fi
+  nodes="$(for r in "${roots[@]}"; do
+      [ -d "$r" ] || continue
+      perl -e 'alarm shift; exec @ARGV' "$t" nice -n 19 du -x -k -d 3 "$r" 2>/dev/null |
+        awk -F'\t' -v root="$r" '$1 >= 524288 || $2 == root { print $1 "\t" $2 }'
+    done | while IFS=$'\t' read -r kb p; do printf '%s\t%s\t%s\n' "$kb" "$p" "$(disk_map_kind "$p")"; done)"
+  local big runtimes snaps vols
+  big="$(find "$HOME" -xdev -type f -size +2G 2>/dev/null | head -100 | while IFS= read -r f; do
+      printf '%s\t%s\t%s\n' "$(du -k "$f" 2>/dev/null | cut -f1)" "$(stat -f %a "$f" 2>/dev/null)" "$f"; done)"
+  runtimes="$(xcrun simctl runtime list -j 2>/dev/null | jq -c '[.[]? | {name:(.platformIdentifier // "" | split(".") | last) + " " + (.version // ""), kb:((.sizeBytes // 0) / 1024 | floor), id:.identifier}]' 2>/dev/null || echo '[]')"
+  [ -n "$runtimes" ] || runtimes='[]'
+  snaps="$(tmutil listlocalsnapshots / 2>/dev/null | grep -c '^com\.apple' || true)"
+  vols="$(diskutil apfs list -plist 2>/dev/null | plutil -convert json -o - - 2>/dev/null | jq -c '
+      [.Containers[]? | select(any(.Volumes[]?; (.Roles // []) | index("Data"))) | .Volumes[]? |
+       {name:.Name, role:((.Roles // [])[0] // ""), kb:((.CapacityInUse // 0) / 1024 | floor)}]' 2>/dev/null || echo '[]')"
+  [ -n "$vols" ] || vols='[]'
+  local df_line; df_line="$(df -k "$HOME" 2>/dev/null | awk 'NR==2{print $2+0, $4+0}')"
+  jq -n --argjson time "$(disk_now)" --arg nodes "$nodes" --arg big "$big" --argjson rt "$runtimes" --argjson snaps "${snaps:-0}" \
+     --argjson vols "$vols" --arg df "$df_line" --arg home "$HOME" --arg roots "$(printf '%s\n' "${roots[@]}")" '
+    ($df | split(" ") | map(tonumber? // 0)) as $d |
+    ($roots | split("\n") | map(select(length > 0))) as $rs |
+    ($nodes | split("\n") | map(select(length > 0) | split("\t") | {kb:(.[0] | tonumber), path:.[1], kind:(.[2] // "")})) as $n |
+    {time:$time, diskKB:($d[0] // 0), freeKB:($d[1] // 0), volumes:$vols,
+     dataKB:([$vols[] | select(.role == "Data") | .kb] | add // 0),
+     snapshots:$snaps, runtimes:$rt,
+     measuredKB:([$n[] | select(.path as $p | $rs | index($p)) | .kb] | add // 0),
+     nodes:($n | sort_by(-.kb)),
+     bigFiles:($big | split("\n") | map(select(length > 0) | split("\t") | {kb:(.[0] | tonumber? // 0), atime:(.[1] | tonumber? // 0), path:.[2]}) | sort_by(-.kb))}
+    | .restKB = ([.dataKB - .measuredKB, 0] | max)'
+}
+
+disk_map() {  # disk_map [refresh 0|1]
+  local f="$DISK_DIR/map.json" age
+  mkdir -p "$DISK_DIR"
+  if [ "${1:-0}" != 1 ] && [ -f "$f" ]; then
+    age=$(( $(disk_now) - $(jq -r '.time // 0' "$f" 2>/dev/null || echo 0) ))
+    if [ "$age" -lt 21600 ]; then jq -c --argjson a "$age" --argjson f "$(disk_free_kb)" '. + {cached:true, ageSec:$a, freeKB:$f}' "$f"; return 0; fi
+  fi
+  disk_map_measure > "$f.$$" && mv -f "$f.$$" "$f"
+  jq -c '. + {cached:false, ageSec:0}' "$f"
+}
+
+disk_map_print() {
+  jq -r --arg home "$HOME" '
+    def gb: . / 1048576 * 10 | round / 10 | tostring + " GB";
+    "Data volume: \(.dataKB | gb) used, measured \(.measuredKB | gb), rest \(.restKB | gb) (system data, \(.snapshots) local snapshots, other users, swap)",
+    (.nodes[] | "  \(.kb | gb | (" " * (9 - length)) + .)  \(.path | sub("^" + $home; "~"))\(if .kind != "" then "  [" + .kind + "]" else "" end)"),
+    (if (.runtimes | length) > 0 then "Simulator runtimes:", (.runtimes[] | "  \(.kb | gb)  \(.name)") else empty end),
+    (if (.bigFiles | length) > 0 then "Files of 2 GB and more:", (.bigFiles[] | "  \(.kb | gb)  \(.path | sub("^" + $home; "~"))") else empty end)'
+}
+
 disk_main() {
   local refresh=0 a
   case "${1:-}" in
     free) shift; disk_free_main "$@"; return ;;
     clear) shift; disk_clear_main "$@"; return ;;
+    map) shift; local rf=0 x; for x in "$@"; do case "$x" in --refresh) rf=1 ;; --json) ;; *) die "Usage: deploys disk map [--refresh] [--json]" ;; esac; done
+         if [ "${json:-0}" = 1 ]; then disk_map "$rf"; else disk_map "$rf" | disk_map_print; fi; return ;;
+    transcript-days)
+      if [ -z "${2:-}" ]; then disk_transcript_days; return 0; fi
+      [[ "$2" =~ ^[0-9]+$ ]] && [ "$2" -ge 1 ] && [ "$2" -le 365 ] || die "Usage: deploys disk transcript-days <1-365>"
+      mkdir -p "$CONFIG_DIR"; [ -f "$CONFIG_DIR/disk.json" ] || echo '{}' > "$CONFIG_DIR/disk.json"
+      jq --argjson d "$2" '.transcriptDays = $d' "$CONFIG_DIR/disk.json" > "$CONFIG_DIR/disk.json.new" && mv -f "$CONFIG_DIR/disk.json.new" "$CONFIG_DIR/disk.json"
+      echo "Claude Code transcripts older than $2 days now go with disk free."; return 0 ;;
     schedule) shift; disk_schedule "$@"; return ;;
     tick) disk_tick; return ;;
   esac

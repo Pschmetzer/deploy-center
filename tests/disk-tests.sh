@@ -271,5 +271,25 @@ expect "dirty worktree stays" "$([ -d "$R/.claude/worktrees/b" ] && echo kept)" 
 expect "other commit than the PR stays" "$([ -d "$R/.claude/worktrees/c" ] && echo kept)" kept
 expect "branch stays" "$(git -C "$R" rev-parse -q --verify br-a >/dev/null && echo kept)" kept
 
+# transcript-days: a 5-day-old transcript goes with 3 days, stays with 14.
+P2="$HOME/.claude/projects/-x-days"; mkdir -p "$P2"; echo '{}' > "$P2/s5.jsonl"; touch -t "$(date -v-5d +%Y%m%d%H%M)" "$P2/s5.jsonl"
+expect "transcript-days default" "$(cli disk transcript-days)" 14
+cli disk free --yes >/dev/null 2>&1
+expect "5 days old stays with 14" "$([ -e "$P2/s5.jsonl" ] && echo kept)" kept
+cli disk transcript-days 3 >/dev/null
+expect "transcript-days set" "$(cli disk transcript-days)" 3
+cli disk free --yes >/dev/null 2>&1
+expect "5 days old goes with 3" "$([ -e "$P2/s5.jsonl" ] && echo kept || echo gone)" gone
+expect "transcript-days 0 refused" "$(cli disk transcript-days 0 >/dev/null 2>&1 && echo ran || echo refused)" refused
+
+# disk map: folders of 0.5 GB and more under the given roots, with their kind.
+M="$tmp/maproot"; fill "$M/proj/node_modules" 600000; fill "$M/proj/.git/objects" 700000; fill "$M/small" 100
+out="$(DEPLOYS_DISK_MAP_ROOTS="$M" json=1 cli disk map --refresh --json)"
+expect "map: node_modules with kind deps" "$(echo "$out" | jq -r --arg p "$M/proj/node_modules" '.nodes[] | select(.path == $p) | .kind')" deps
+expect "map: .git with kind git" "$(echo "$out" | jq -r --arg p "$M/proj/.git" '.nodes[] | select(.path == $p) | .kind')" git
+expect "map: small folder left out" "$(echo "$out" | jq -r --arg p "$M/small" '[.nodes[] | select(.path == $p)] | length')" 0
+expect "map: root counted once" "$(echo "$out" | jq -r '.measuredKB >= 1300000')" true
+expect "map: cached second time" "$(DEPLOYS_DISK_MAP_ROOTS="$M" json=1 cli disk map --json | jq -r .cached)" true
+
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"

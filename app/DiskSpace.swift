@@ -84,7 +84,7 @@ enum DiskText {
     static func rule(_ c: DiskReport.Category) -> String {
         switch c.id {
         case "trash": return L("Empty it in Finder", "Im Finder leeren")
-        case "claude-projects": return L("Older than 14 days: the button (cleanupPeriodDays sets the days); memory stays", "Älter als 14 Tage: räumt der Knopf (cleanupPeriodDays legt die Tage fest); Memory bleibt")
+        case "claude-projects": return L("Older than the days set above: the button; memory stays", "Älter als oben eingestellt: räumt der Knopf; Memory bleibt")
         case "worktrees-merged": return L("PR merged on GitHub, no changes, not in use; branches stay", "PR auf GitHub gemergt, keine Änderungen, nicht in Benutzung; Branches bleiben")
         case "claude-app": return L("Sessions' folders: delete old sessions in the Claude app", "Ordner der Sessions: alte Sessions in der Claude-App löschen")
         case "huggingface", "applications", "library": return L("Stays", "Bleibt")
@@ -109,9 +109,25 @@ final class DiskModel: ObservableObject {
     @Published var freeing = false
     @Published var preparing = false
     @Published var clearing: String?
+    /// When each running step started, to show how long it runs; the last duration per step is kept as an estimate.
+    @Published var started: [String: Date] = [:]
+    private func begin(_ op: String) { started[op] = Date() }
+    private func end(_ op: String) {
+        if let t = started.removeValue(forKey: op) { UserDefaults.standard.set(Date().timeIntervalSince(t), forKey: "diskDuration." + op) }
+    }
+    static func lastDuration(_ op: String) -> TimeInterval? {
+        let d = UserDefaults.standard.double(forKey: "diskDuration." + op); return d > 0 ? d : nil
+    }
     /// Merged worktrees next to the projects (`disk clear worktrees-merged`), checked against GitHub; slow, so on its own.
     @Published var merged: DiskReport.Category?
     @Published var checkingMerged = false
+    /// After how many days Claude Code transcripts go with the button (`deploys disk transcript-days`).
+    @Published var transcriptDays = UserDefaults.standard.integer(forKey: "diskTranscriptDays") == 0 ? 14 : UserDefaults.standard.integer(forKey: "diskTranscriptDays")
+    func setTranscriptDays(_ d: Int) async {
+        transcriptDays = d; UserDefaults.standard.set(d, forKey: "diskTranscriptDays")
+        do { _ = try await Tool.run(["disk", "transcript-days", String(d)], timeout: 30) } catch { self.error = error.localizedDescription }
+        await load(refresh: false)
+    }
     @Published var error: String?
     @Published var done: String?
     private var timer: Timer?
@@ -146,7 +162,7 @@ final class DiskModel: ObservableObject {
     }
 
     func load(refresh: Bool) async {
-        measuring = true; error = nil; defer { measuring = false }
+        measuring = true; error = nil; begin("measure"); defer { measuring = false; end("measure") }
         do { report = try JSONDecoder().decode(DiskReport.self, from: try await Tool.run(["disk", "--json"] + (refresh ? ["--refresh"] : []), timeout: 600)) }
         catch { self.error = "\(error.localizedDescription)" }
         poll()
@@ -154,7 +170,7 @@ final class DiskModel: ObservableObject {
 
     /// The plan for the confirmation; true when there is one to show.
     func prepare() async -> Bool {
-        preparing = true; error = nil; done = nil; defer { preparing = false }
+        preparing = true; error = nil; done = nil; begin("prepare"); defer { preparing = false; end("prepare") }
         do {
             plan = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "free", "--json"], timeout: 600))
             return true
@@ -164,7 +180,7 @@ final class DiskModel: ObservableObject {
     struct ClearPlan: Decodable { let kb: Int; let count: Int? }
     func loadMerged() async {
         guard !checkingMerged else { return }
-        checkingMerged = true; defer { checkingMerged = false }
+        checkingMerged = true; begin("merged"); defer { checkingMerged = false; end("merged") }
         if let p = try? JSONDecoder().decode(ClearPlan.self, from: try await Tool.run(["disk", "clear", "worktrees-merged", "--json"], timeout: 900)) {
             merged = DiskReport.Category(id: "worktrees-merged", kb: p.kb, action: "manual", timedOut: nil, stale: nil, freeableKB: nil, parts: nil)
         }
@@ -172,20 +188,20 @@ final class DiskModel: ObservableObject {
 
     /// One category on its own: `deploys disk clear <id> --yes`.
     func clear(_ id: String) async {
-        clearing = id; error = nil; done = nil
+        clearing = id; error = nil; done = nil; begin("clear-" + id)
         do {
             let r = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "clear", id, "--yes", "--json"], timeout: 3600))
             let gb = DiskText.gb(r.freedKB ?? 0)
             done = DiskText.name(id) + ": " + L("\(gb) freed", "\(gb) freigegeben") + ((r.failed ?? 0) > 0 ? L(" (not everything could be removed)", " (nicht alles ließ sich entfernen)") : "")
         } catch { self.error = DiskText.name(id) + ": " + error.localizedDescription }
-        clearing = nil
+        clearing = nil; end("clear-" + id)
         poll()
         if id == "worktrees-merged" { merged = nil; await loadMerged() }
         await load(refresh: false)
     }
 
     func free() async {
-        freeing = true; error = nil; done = nil
+        freeing = true; error = nil; done = nil; begin("free")
         do {
             let r = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "free", "--yes", "--json"], timeout: 3600))
             let gb = DiskText.gb(r.freedKB ?? 0)
@@ -193,9 +209,41 @@ final class DiskModel: ObservableObject {
             Notify.post(L("Disk space freed", "Speicher freigegeben"),
                         L("\(gb) freed, \(DiskText.gb(r.freeKB ?? 0)) free now.", "\(gb) freigegeben, jetzt \(DiskText.gb(r.freeKB ?? 0)) frei."))
         } catch { self.error = L("Freeing failed: ", "Freigeben fehlgeschlagen: ") + error.localizedDescription }
-        freeing = false
+        freeing = false; end("free")
         poll()
         await load(refresh: false)
+    }
+}
+
+/// "Running for 0:42 · last time about 3 min": how long a step runs, against how long it took last time.
+struct DiskElapsed: View {
+    @ObservedObject var disk = DiskModel.shared
+    let op: String
+    var short = false
+
+    static func clock(_ t: TimeInterval) -> String { let s = max(0, Int(t)); return String(format: "%d:%02d", s / 60, s % 60) }
+    static func about(_ t: TimeInterval) -> String {
+        t < 60 ? L("under a minute", "unter einer Minute") : L("about \(Int((t / 60).rounded())) min", "etwa \(Int((t / 60).rounded())) Min.")
+    }
+
+    var body: some View {
+        if let since = disk.started[op] {
+            TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                let run = ctx.date.timeIntervalSince(since)
+                let last = DiskModel.lastDuration(op)
+                HStack(spacing: 4) {
+                    Image(systemName: "clock")
+                    Text(Self.clock(run)).monospacedDigit()
+                    if !short, let l = last {
+                        Text("· " + (run < l ? L("last time \(Self.about(l)), still about \(Self.about(l - run))", "letztes Mal \(Self.about(l)), noch \(Self.about(l - run))")
+                                             : L("took \(Self.about(l)) last time", "dauerte letztes Mal \(Self.about(l))")))
+                    } else if !short {
+                        Text(L("· no estimate yet (first run)", "· noch keine Schätzung (erster Lauf)"))
+                    }
+                }
+                .font(.caption).foregroundStyle(.secondary)
+            }
+        }
     }
 }
 
@@ -207,8 +255,8 @@ struct DiskFreeConfirm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(L("Free disk space?", "Platz freigeben?")).font(.title3.bold())
-            Text(L("What comes back on the next install or build, plus Claude Code transcripts older than 14 days (those sessions can no longer be resumed). The Trash, Docker volumes, Claude memory and your code stay.",
-                   "Was beim nächsten Installieren oder Bauen wiederkommt, dazu Claude-Code-Verläufe älter als 14 Tage (diese Sessions lassen sich nicht mehr fortsetzen). Papierkorb, Docker-Volumes, Claude-Memory und dein Code bleiben."))
+            Text(L("What comes back on the next install or build, plus Claude Code transcripts older than \(disk.transcriptDays) days (those sessions can no longer be resumed). The Trash, Docker volumes, Claude memory and your code stay.",
+                   "Was beim nächsten Installieren oder Bauen wiederkommt, dazu Claude-Code-Verläufe älter als \(disk.transcriptDays) Tage (diese Sessions lassen sich nicht mehr fortsetzen). Papierkorb, Docker-Volumes, Claude-Memory und dein Code bleiben."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             ForEach(disk.plan?.steps ?? []) { s in
                 HStack { Text(DiskText.name(s.id)); Text(s.what ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1); Spacer(); Text(DiskText.gb(s.kb ?? 0)).monospacedDigit() }
@@ -250,6 +298,7 @@ struct DiskPill: View {
             if disk.freeing {
                 ProgressView().controlSize(.small)
                 Text(L("Freeing …", "Wird freigegeben …")).foregroundStyle(.secondary)
+                DiskElapsed(op: "free", short: true)
             } else {
                 Button {
                     Task { if await disk.prepare() { confirming = true } }
@@ -260,6 +309,7 @@ struct DiskPill: View {
                 .tint(disk.level == .ok ? .accentColor : disk.color)
                 .controlSize(.small)
                 .disabled(disk.preparing)
+                if disk.preparing { DiskElapsed(op: "prepare", short: true) }
             }
         }
         .font(.callout)
@@ -304,7 +354,12 @@ struct DiskSpaceSection: View {
                     } else {
                         Text(L("Measuring what can go …", "Wird gemessen, was weg kann …")).font(.headline)
                     }
-                    Text(L("Plus finished Claude worktrees (PR merged on GitHub, no changes, not in use), node_modules of idle projects and Claude transcripts older than 14 days. Shows the list and asks first.", "Dazu fertige Claude-Worktrees (PR auf GitHub gemergt, keine Änderungen, nicht in Benutzung), node_modules ruhender Projekte und Claude-Verläufe älter als 14 Tage. Zeigt die Liste und fragt vorher."))
+                    Picker(L("Delete Claude transcripts after", "Claude-Verläufe löschen nach"), selection: Binding(get: { disk.transcriptDays }, set: { d in Task { await disk.setTranscriptDays(d) } })) {
+                        ForEach([3, 7, 14, 30], id: \.self) { d in Text(L("\(d) days", "\(d) Tagen")).tag(d) }
+                    }
+                    .pickerStyle(.menu).fixedSize().font(.caption)
+                    if disk.freeing { DiskElapsed(op: "free") } else if disk.preparing { DiskElapsed(op: "prepare") }
+                    Text(L("Plus finished Claude worktrees (PR merged on GitHub, no changes, not in use), node_modules of idle projects and Claude transcripts older than \(disk.transcriptDays) days. Shows the list and asks first.", "Dazu fertige Claude-Worktrees (PR auf GitHub gemergt, keine Änderungen, nicht in Benutzung), node_modules ruhender Projekte und Claude-Verläufe älter als \(disk.transcriptDays) Tage. Zeigt die Liste und fragt vorher."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -323,7 +378,10 @@ struct DiskSpaceSection: View {
                 group(L("Freed by the button", "Räumt der Knopf"), "arrow.3.trianglepath", cats(r, ["auto"]))
                 group(L("You decide", "Entscheidest du"), "hand.raised", (disk.merged.map { [$0] } ?? []) + cats(r, Set(r.categories.map(\.action)).subtracting(["auto", "never"])))
                 if disk.checkingMerged {
-                    ProgressView(L("Checking worktrees against GitHub …", "Worktrees werden mit GitHub abgeglichen …")).controlSize(.small)
+                    HStack {
+                        ProgressView(L("Checking worktrees against GitHub …", "Worktrees werden mit GitHub abgeglichen …")).controlSize(.small)
+                        DiskElapsed(op: "merged")
+                    }
                 }
                 group(L("Stays", "Bleibt"), "lock", cats(r, ["never"]))
                 if let u = r.unassignedKB, u > r.usedKB / 10 {
@@ -336,7 +394,10 @@ struct DiskSpaceSection: View {
                     Text(L("Measured \(age / 60) min ago", "Vor \(age / 60) Min. gemessen")).font(.caption).foregroundStyle(.secondary)
                 }
             } else if disk.measuring {
-                ProgressView(L("Measuring … (up to 2 minutes)", "Wird gemessen … (bis zu 2 Minuten)"))
+                VStack(alignment: .leading, spacing: 4) {
+                    ProgressView(L("Measuring … (up to 2 minutes)", "Wird gemessen … (bis zu 2 Minuten)"))
+                    DiskElapsed(op: "measure")
+                }
             }
             Button(L("Measure again", "Neu messen")) { Task { await disk.load(refresh: true) } }.disabled(disk.measuring || disk.freeing)
         }
@@ -370,7 +431,8 @@ struct DiskSpaceSection: View {
                             .help((c.timedOut ?? false) ? L("Time ran out while measuring: an older or partial number", "Beim Messen lief die Zeit ab: eine ältere oder unvollständige Zahl") : "")
                         if DiskText.clearable.contains(c.id) && c.kb > 0 {
                             if disk.clearing == c.id {
-                                ProgressView().controlSize(.small).frame(width: 110)
+                                HStack(spacing: 4) { ProgressView().controlSize(.small); DiskElapsed(op: "clear-" + c.id, short: true) }
+                                    .frame(width: 110, alignment: .trailing)
                             } else {
                                 Button(c.id == "docker" ? L("Delete all unused …", "Alles Ungenutzte …") : L("Delete …", "Löschen …"), role: .destructive) { toClear = c }
                                     .controlSize(.small).frame(width: 110, alignment: .trailing)
