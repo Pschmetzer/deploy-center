@@ -160,6 +160,10 @@ jq '.asking.since -= 1500' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
 j="$("$D" control list --json)"
 expect "asking: past the limit an approved call may hang, stuck again" "$(jq -r '.[0] | [.stuck, (.reason | test("permission question for 25 min"))] | map(tostring) | join(" ")' <<<"$j")" "true true"
 jq '.asking.since += 1500' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
+expect "--waiting: a permission question counts too" "$("$D" control list --json --waiting | jq -r '.[0].asking.kind')" "permission"
+expect "--waiting: none while it works" "$(hook '{"session_id":"'"$sid"'","hook_event_name":"PostToolUse","tool_name":"Read"}' >/dev/null; jq '.asking = null' "$hb" > "$hb.t" && mv "$hb.t" "$hb"; "$D" control list --waiting; echo "rc=$?")" "$(printf 'No session waits for you.\nrc=0')"
+jq '.asking = {kind: "permission", since: (now | floor)}' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
+expect "count: a permission question is asking, not waiting" "$("$D" control count --json | jq -c '[.asking, .waiting, .working]')" "[1,0,1]"
 expect "asking: the text list says so" "$("$D" control list | grep -c -e 'waits for your answer to a permission question' -e '1 wait for your answer' -e '^  ? ')" "2"
 hook '{"session_id":"'"$sid"'","hook_event_name":"PostToolUse","tool_name":"Bash"}' >/dev/null
 expect "asking: cleared by the next step" "$(jq -r .asking "$hb")" "null"
@@ -174,6 +178,11 @@ expect "waiting: waitingS counts from the end of its turn" "$("$D" control list 
 hook '{"session_id":"'"$sid"'","hook_event_name":"Notification","notification_type":"idle_prompt","message":"Claude is waiting for your input"}'
 expect "waiting: a reminder later does not restart it" "$("$D" control list --json | jq -r '.[0] | [.state, (.waitingS >= 720)] | map(tostring) | join(" ")')" "waiting true"
 expect "waiting: the text list says so" "$("$D" control list | grep -c 'waits for you 12 min')" "1"
+expect "--waiting: the one whose turn ended, exit 1" "$("$D" control list --json --waiting | jq length; echo "rc=${PIPESTATUS[0]}")" "$(printf '1\nrc=1')"
+expect "--waiting: with --folder of another folder, none" "$("$D" control list --waiting --folder other; echo "rc=$?")" "$(printf 'No session waits for you in other.\nrc=0')"
+expect "count: the numbers as JSON" "$("$D" control count --json | jq -c '[.live, .working, .waiting, .asking, .stuck]')" "[1,0,1,0,0]"
+expect "count: one short line, zeros left out" "$("$D" control count)" "1 live · 1 waiting"
+expect "count: a bad option is refused" "$("$D" control count --nope >/dev/null 2>&1; echo $?)" "2"
 expect "waiting: the summary counts it apart from permission questions" "$("$D" control list | head -n 1)" "1 live, 0 stuck, 1 waits for you"
 expect "waiting: a working session has no waitingS" "$(hook '{"session_id":"'"$sid"'","hook_event_name":"UserPromptSubmit"}' >/dev/null; "$D" control list --json | jq -r '.[0].waitingS')" "null"
 expect "stop clears the bash call" "$(jq -r .bash "$hb")" "null"
@@ -186,6 +195,19 @@ expect "and removed" "$([ -f "$box" ] && echo left || echo gone)" "gone"
 
 expect "unknown session" "$("$D" control send nosuchthing hi 2>&1 >/dev/null | grep -c 'No session')" "1"
 expect "bad session word" "$("$D" control send 'a;b' hi >/dev/null 2>&1; echo $?)" "2"
+
+# show: one session, everything (read only)
+hook '{"session_id":"'"$sid"'","hook_event_name":"Stop","stop_hook_active":true}' >/dev/null
+sh="$("$D" control show shop --json)"
+expect "show: the session by its folder" "$(jq -r '.session + " " + .state' <<<"$sh")" "$sid waiting"
+expect "show: the last handover" "$(jq -r '.lastHandover.event' <<<"$sh")" "$(tail -n 1 "$DEPLOYS_CONFIG/control/delivered-$sid.log" | cut -f2)"
+"$D" control send "$sid" "eins" >/dev/null; "$D" control send "$sid" "zwei" >/dev/null
+st="$("$D" control show "$sid")"
+expect "show: unread messages" "$(grep -c '^  unread     2 message' <<<"$st")" "1"
+expect "show: the folder in the first line" "$(head -n 1 <<<"$st")" "$sid  shop  (/w/shop)"
+expect "show: waiting for you" "$(grep -c '^  waiting    for you' <<<"$st")" "1"
+"$D" control unsend "$sid" >/dev/null
+expect "show: extra words are refused" "$("$D" control show "$sid" more >/dev/null 2>&1; echo $?)" "2"
 
 # log: what was handed over, when and at which step (read only)
 lg="$("$D" control log "$sid" --json)"
@@ -203,5 +225,19 @@ hook '{"session_id":"'"$sid"'","hook_event_name":"SessionEnd"}'
 expect "ended" "$("$D" control list --json | jq -r '.[0].state')" "ended"
 expect "cpu and mb: null when the session is gone" "$("$D" control list --json | jq -c '.[0] | [.cpu, .mb]')" "[null,null]"
 expect "clean removes ended" "$("$D" control clean --days 0 --json | jq -r .removed)" "1"
+
+# history: clean leaves one line per session it removes
+h="$("$D" control history --json)"
+expect "history: the cleaned session is remembered" "$(jq -r '.[0] | .session + " " + .cwd + " " + .how' <<<"$h")" "$sid /w/shop ended"
+expect "history: tool calls and prompts are counted" "$(jq -r '.[0] | [(.tools > 0), (.prompts >= 1)] | map(tostring) | join(" ")' <<<"$h")" "true true"
+expect "history: only for the user" "$(stat -c %a "$DEPLOYS_CONFIG/control/history.jsonl" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/control/history.jsonl")" "600"
+expect "history: text, one line" "$("$D" control history | grep -c 'abcd1234  shop ')" "1"
+expect "history: --folder of another folder" "$("$D" control history --folder other | grep -c '^No ended session in other')" "1"
+expect "history: --last 0 is refused" "$("$D" control history --last 0 >/dev/null 2>&1; echo $?)" "2"
+for i in $(seq 1 505); do echo '{"session":"old'"$i"'","cwd":"/w/old","tools":1}'; done >> "$DEPLOYS_CONFIG/control/history.jsonl"
+printf '{"session":"gone1234","cwd":"/w/old","pid":1,"startedAt":1,"lastAt":2,"state":"working"}' > "$DEPLOYS_CONFIG/control/sessions/gone1234.json"
+"$D" control clean --days 0 >/dev/null
+expect "history: kept to the last 500 lines" "$(wc -l < "$DEPLOYS_CONFIG/control/history.jsonl" | tr -d ' ')" "500"
+expect "history: a session that went without SessionEnd" "$("$D" control history --last 1 --json | jq -r '.[0].how')" "gone"
 
 echo; [ "$fails" = 0 ] && echo "All control tests passed." || { echo "$fails failed."; exit 1; }

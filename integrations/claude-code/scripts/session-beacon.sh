@@ -83,6 +83,7 @@ if jq -n --arg sid "$sid" --arg cwd "$cwd" --arg tp "$tpath" --argjson pid "${pi
               elif ($ev | test("^(PreToolUse|PostToolUse|PostToolUseFailure|UserPromptSubmit|SessionEnd)$")) then null
               else $o.asking end),
      tools: (($o.tools // 0) + (if $ev == "PreToolUse" then 1 else 0 end)),
+     prompts: (($o.prompts // 0) + (if $ev == "UserPromptSubmit" then 1 else 0 end)),
      bash: (if $ev == "PreToolUse" and $bc != "" then {command: $bc, since: $bs}
             elif ($ev | test("^(PostToolUse|PostToolUseFailure|Stop|SessionEnd|UserPromptSubmit)$")) then null
             else $o.bash end)}' > "$tmp" 2>/dev/null; then
