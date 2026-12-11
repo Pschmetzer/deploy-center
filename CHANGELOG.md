@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: right-click the session ID button to copy the command that resumes the session in its folder.
 - Claude Code sessions window: "Hide quiet" hides sessions that did nothing for over two hours and wait for nothing.
 - Claude Code sessions window: sort by load, the session with the most CPU first.
 - Claude Code sessions window: an optional notification when a session ends (off at first, never for muted sessions).
