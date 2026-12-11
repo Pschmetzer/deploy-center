@@ -48,7 +48,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde, **
 25. `deploys owners` – Besitzer je Projekt (`owners.json`) und `digest --by-owner`. Beleg: „owner" betrifft nur den Eigentümer-Check der App. Status: PR (`deploys owners`, `digest --by-owner`).
 24. Kosten-Warnung je Team (Vercel-Team): eigene Obergrenze je Team neben dem gemeinsamen Budget. Beleg: `budget` ist ein Betrag für alles. Status: PR (`deploys team-budget`).
 25. `deploys owners` – Besitzer je Projekt (`owners.json`) und `digest --by-owner`. Beleg: „owner" betrifft nur den Eigentümer-Check der App. Status: offen.
-26. Kosten je Deploy im `timeline` mitführen (Schätzung aus `forecast`). Status: offen.
+26. Kosten je Deploy im `timeline` mitführen (Schätzung aus `forecast`). Status: PR (`deploys timeline --cost`).
 27. Budget-Brücke: Warnung im `handover`, wenn `forecast` „near" sagt. Status: offen.
 
 ## Mac-App (nur auf dem Mac prüfbar)
