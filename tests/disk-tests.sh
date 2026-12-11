@@ -307,6 +307,18 @@ t1="$(jq -r .time "$D/map.json")"; rm -f "$D/last-check"
 DEPLOYS_DISK_MAP_ROOTS="$M" cli disk tick; sleep 2
 expect "tick: fresh map left alone" "$(jq -r .time "$D/map.json")" "$t1"
 
+# Growth: the previous map stays; each node gets deltaKB against it, new nodes null.
+dd if=/dev/zero of="$M/proj/node_modules/more" bs=1024 count=200000 2>/dev/null; fill "$M/new/big" 600000
+out="$(DEPLOYS_DISK_MAP_ROOTS="$M" json=1 cli disk map --refresh --json)"
+expect "growth: previous map kept" "$(jq -r .time "$D/map.prev.json")" "$t1"
+expect "growth: prevTime" "$(echo "$out" | jq -r .prevTime)" "$t1"
+expect "growth: node_modules grew" "$(echo "$out" | jq -r --arg p "$M/proj/node_modules" '.nodes[] | select(.path == $p) | .deltaKB >= 190000 and .deltaKB <= 210000')" true
+expect "growth: .git unchanged" "$(echo "$out" | jq -r --arg p "$M/proj/.git" '.nodes[] | select(.path == $p) | .deltaKB | fabs < 1000')" true
+expect "growth: new folder has no delta" "$(echo "$out" | jq -r --arg p "$M/new" '.nodes[] | select(.path == $p) | .deltaKB')" null
+expect "growth: cached map keeps deltaKB" "$(DEPLOYS_DISK_MAP_ROOTS="$M" json=1 cli disk map --json | jq -r --arg p "$M/proj/node_modules" '.cached and (.nodes[] | select(.path == $p) | .deltaKB > 0)')" true
+expect "growth: printed list" "$(DEPLOYS_DISK_MAP_ROOTS="$M" cli disk map | grep -A3 '^Grew since the last scan:' | grep -c 'node_modules')" 1
+rm -rf "$M/new"
+
 # git-repack: a repository with the same objects in 25 packs is packed once; its commits stay.
 G="$tmp/code/bloat"; mkdir -p "$G"; git -C "$G" init -q -b main
 dd if=/dev/urandom of="$G/blob.bin" bs=1024 count=512 2>/dev/null
