@@ -134,7 +134,8 @@ prs_resolve() {  # prs_resolve <row json>
         if [ -f "$wt/$f" ] && grep -qE '^(<<<<<<<|>>>>>>>)( |$)' "$wt/$f"; then bad="$bad $f"; else git -C "$wt" add -A -- "$f" 2>/dev/null || bad="$bad $f"; fi
       done <<<"$files"
       git -C "$wt" add -A 2>/dev/null || true
-      if [ -n "$bad" ]; then PRS_D="conflict markers left in$bad"
+      if [ -z "$report" ]; then PRS_D="Claude gave no answer (not signed in? run: claude auth login; or a timeout)"
+      elif [ -n "$bad" ]; then PRS_D="conflict markers left in$bad"
       elif [ -n "$(git -C "$wt" diff --name-only --diff-filter=U 2>/dev/null)" ]; then PRS_D="files are still unmerged"
       elif ! printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$'; then
         PRS_D="Claude did not report passing checks: $(printf '%s\n' "$report" | grep -E '^RESULT:' | tail -1 | cut -c1-160)"
