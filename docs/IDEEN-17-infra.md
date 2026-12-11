@@ -9,6 +9,8 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde.
 3. Prüfung, dass jeder Schritt in `ci.yml`, der `tests/*.sh` ruft, in `tests/suites.txt` steht und umgekehrt. Status: PR (`tests/welle10-tests.sh`: jede `*-tests.sh` steht in `ci.yml` und `suites.txt`; beide nennen nur vorhandene Dateien). Nicht geprüft: ein Eintrag in `suites.txt`, der nicht `*-tests.sh` heißt.
 
 ## Schneller und stabiler
+4. Pfadfilter: reine Änderungen an `docs/`, `site/` überspringen den macOS-Job, ohne dass ein Pflicht-Check fehlt (ein Sammel-Job, der immer läuft). Status: offen.
+5. Zeiten je Schritt im Job-Summary (Top 5 der langsamsten Suites) für die Wochenläufe. Status: PR (`scripts/ci-step-times.py`, Job `step-times` im Wochenlauf).
 4. Pfadfilter: reine Änderungen an `docs/`, `site/` überspringen den macOS-Job, ohne dass ein Pflicht-Check fehlt (ein Sammel-Job, der immer läuft). Status: PR (`scripts/ci-mac-needed.sh`, Jobs `changes` und `ci-ok` in `ci.yml`).
 5. Zeiten je Schritt im Job-Summary (Top 5 der langsamsten Suites) für die Wochenläufe. Status: offen.
 6. `scripts/flaky-check.sh` mit Verlauf der letzten Wochen im Summary. Status: offen.

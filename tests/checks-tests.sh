@@ -123,6 +123,17 @@ cwl --remove >/dev/null
 expect "clean-worktrees: --remove takes only the stale one" "$(ls "$cw/repo/.claude/worktrees" | tr '\n' ' ')" "dirty unpushed "
 expect "clean-worktrees: its merged branch goes with it" "$(git -C "$cw/repo" branch --list wt-old | wc -l | tr -d ' ')" 0
 
+# --- scripts/ci-step-times.py: the slowest steps of a run, from the run's job list ---
+st="$(python3 -I scripts/ci-step-times.py tests/fixtures/ci/jobs.json)"
+expect "ci-step-times: five rows" "$(echo "$st" | grep -c '^| [a-z]')" 5
+expect "ci-step-times: the slowest first" "$(echo "$st" | grep '^| [a-z]' | head -1)" "| test | Script tests | 11m 26s | success |"
+expect "ci-step-times: a skipped step is left out" "$(echo "$st" | grep -c 'Upload')" 0
+expect "ci-step-times: a step still running is left out" "$(echo "$st" | grep -c 'Still running')" 0
+expect "ci-step-times: a pipe in a step name does not break the table" "$(echo "$st" | grep -c 'Build / universal')" 1
+expect "ci-step-times: --top 2" "$(python3 -I scripts/ci-step-times.py tests/fixtures/ci/jobs.json --top 2 | grep -c '^| [a-z]')" 2
+expect "ci-step-times: no jobs, no table" "$(echo '{"jobs": []}' > "$tmp/nojobs.json"; python3 -I scripts/ci-step-times.py "$tmp/nojobs.json" | tail -1)" "No finished steps."
+expect "ci-step-times: a missing file is exit 2" "$(python3 -I scripts/ci-step-times.py "$tmp/none.json" 2>/dev/null; echo $?)" 2
+expect "ci.yml: step-times runs on the weekly run only" "$(sed -n '/^  step-times:/,/^  [a-z]/p' .github/workflows/ci.yml | grep -c "if: always() && github.event_name == 'schedule'")" 1
 # --- scripts/ci-mac-needed.sh: a docs-only pull request skips the macOS jobs, anything else runs them ---
 mac() { printf '%b' "$1" | bash scripts/ci-mac-needed.sh; }
 expect "ci-mac-needed: docs and Markdown only skip macOS" "$(mac 'docs/CLI.md\ndocs/providers/vercel.md\nREADME.md\n')" false
@@ -138,7 +149,7 @@ expect "ci-mac-needed: Markdown in a code folder needs macOS" "$(mac 'integratio
 ci="$(cat .github/workflows/ci.yml)"
 expect "ci.yml: the macOS jobs depend on the path check" "$(echo "$ci" | grep -c "if: needs.changes.outputs.mac == 'true'")" 2
 expect "ci.yml: ci-ok runs always" "$(echo "$ci" | sed -n '/^  ci-ok:/,$p' | grep -c '^    if: always()')" 1
-jobs="$(echo "$ci" | sed -n "/^jobs:/,\$p" | sed -n 's/^  \([a-z-]*\):$/\1/p' | grep -v -x -e ci-ok -e flaky -e external-links | sort)"
+jobs="$(echo "$ci" | sed -n "/^jobs:/,\$p" | sed -n 's/^  \([a-z-]*\):$/\1/p' | grep -v -x -e ci-ok -e flaky -e external-links -e step-times | sort)"
 needed="$(echo "$ci" | sed -n '/^  ci-ok:/,$p' | sed -n 's/^    needs: \[\(.*\)\]/\1/p' | tr -d ' ' | tr ',' '\n' | sort)"
 expect "ci.yml: ci-ok waits for every job (not the weekly-only ones)" "$needed" "$jobs"
 
