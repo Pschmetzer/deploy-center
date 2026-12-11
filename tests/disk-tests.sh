@@ -292,6 +292,8 @@ expect "5 days old goes with 3" "$([ -e "$P2/s5.jsonl" ] && echo kept || echo go
 expect "transcript-days 0 refused" "$(cli disk transcript-days 0 >/dev/null 2>&1 && echo ran || echo refused)" refused
 
 # disk map: folders of 0.5 GB and more under the given roots, with their kind.
+expect "map kind: a folder in ~/Downloads is your files" "$(bash -c '. lib/diskmap.sh; disk_map_kind "$HOME/Downloads/old"')" your-files
+expect "map kind: a project named MusicPlayer is not" "$(bash -c '. lib/diskmap.sh; disk_map_kind "$HOME/code/MusicPlayer"')" ""
 M="$tmp/maproot"; fill "$M/proj/node_modules" 600000; fill "$M/proj/.git/objects" 700000; fill "$M/small" 100
 out="$(DEPLOYS_DISK_MAP_ROOTS="$M" json=1 cli disk map --refresh --json)"
 expect "map: node_modules with kind deps" "$(echo "$out" | jq -r --arg p "$M/proj/node_modules" '.nodes[] | select(.path == $p) | .kind')" deps
