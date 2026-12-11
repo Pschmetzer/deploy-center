@@ -254,8 +254,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: The flaky history of the last weeks (one line per weekly run, in the cache)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.flaky-history.tsv
+          key: flaky-history-${{ github.run_id }}
+          restore-keys: flaky-history-
       - name: Run the quick suites twice and compare
-        run: bash scripts/flaky-check.sh --quick | tee -a "$GITHUB_STEP_SUMMARY"
+        # through tee, so a flaky run still saves its line to the cache; the table of the last 8 runs goes to the summary
+        run: bash scripts/flaky-check.sh --quick --history ~/.flaky-history.tsv | tee -a "$GITHUB_STEP_SUMMARY"
 
   linux-cli:
     # The CLI on Linux (GNU date/stat/sed, bash 5), as README, Docker image and Action promise.
