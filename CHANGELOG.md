@@ -3,6 +3,27 @@
 ## Unreleased
 
 - Examples: the workflow examples of the GitHub Action, the digest and the approval flow use a release tag of the action (`@v0.16.0`, moved by each release) instead of `@main`, as SECURITY.md asks; `scripts/check-workflows.py` now holds every example workflow to the same rules as the repo's own (pinned actions, no `pull_request_target`, no `${{ }}` in `run:`)
+- install.sh: refuses a tarball that holds a link or a special file (only files and folders are unpacked); asks for sudo when `<prefix>/lib` is not writable even though `lib/deploys` is (the update stopped halfway); `--uninstall` names every scheduled job that still runs deploys (`app.deploycenter.*`, `com.deploycenter.*`) and a crontab line, not only guard and autofix
+- `deploys handover` names who is on call now and who is next from which day, and the open claims; `--json` has `onCall` and `claims`
+- Claude Code sessions window: a cancelled message is kept as a draft for that session while the app runs.
+- `deploys morning` names who is on call today (a swap counted) and the open claims with their notes; `--json` has them as `onCall` and `claims`
+- Claude Code sessions window: own message templates, one per line, under the fixed ones (kept on this Mac only).
+- `deploys disk map` lives in lib/diskmap.sh now (moved unchanged out of lib/disk.sh, which had reached its 800-line ceiling).
+- Security: the GitHub Action refuses `deploy: true` under every event anyone can start (issues, comments, reviews, discussions, fork, watch), not only `pull_request_target`, `workflow_run` and `issue_comment`. Webhooks refuse an `http://` URL with a user name in it (`http://localhost:x@other.example/` went to `other.example`). MCP `deploys_control_list` masks keys in other sessions' command lines. The Claude Code plugin also asks before a command removes or edits `readonly`, `providers.json` or `mcp-starts.json`, and before `rm` at the start of a command
+- Main window: ⌥⌘N opens the note of the highlighted row.
+- Main window: ⌥⌘P pins or unpins the highlighted row; a short message says which.
+- Disk space: `deploys disk dupes` and a "Duplicate files" list under "Where is the space?" find big files (500 MB and more) that are there more than once; each extra copy can go to the Trash after a question
+- Claude Code sessions window: a button shows the session's transcript file in the Finder, when it exists (it is not read)
+
+- `deploys self-update --check` names `deploys whatsnew --since <your version>` when an update is out, and `--json` has it as `whatsnew`
+- `deploys doctor --text` also checks the settings files as `deploys lint` does: a broken `window.json` is a `FIX` line (and `--strict` exits 1)
+- Claude Code sessions window: under the list, the CPU and memory of all sessions added up ("All sessions: CPU 320 % · 6.2 GB")
+
+- Free-space forecast: the header's disk pill shows a small trend arrow and its tooltip says when the disk is full at the rate of the last 7 days; the Free Disk Space window shows the free space of the last 30 days as a line; the perf agent notifies (at most once a day) when the disk is full in fewer than 7 days
+
+- Disk: "Where is the space?" opens with figures at once: the perf agent refreshes the map once a day in the background, at the lowest priority and not while the Mac is busy (red)
+- Claude Code sessions window: "Status?" asks a session for its status with one click (not while a message still waits unread)
+
 - Install: `deploys doctor` works on a machine without jq (it ended silently with exit 127) and names the install command for this system (brew, apt-get, dnf, pacman, apk, zypper) instead of always `brew install`. `deploys self-update --check` prints the command that updates the copy that runs: install.sh with the same `--prefix`, the Mac app for its own copy, Podman as well as Docker. The Homebrew formula installs the pre-push hook, so `deploys hooks install` works after `brew install`
 - Claude Code sessions window: an "Only waiting (n)" switch next to "Only stuck" shows the sessions that wait for a message; one of the two at a time
 

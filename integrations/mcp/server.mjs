@@ -690,8 +690,8 @@ const tools = [
     name: "deploys_handover",
     description:
       "For the next person on duty, from the local journal and the deploy window (deploys handover --json). Read-only. " +
-      "Returns {hours, open, notes, deploys, failures, window, held, budget}: `open` are projects whose newest start or failure is a failure, " +
-      "`notes` the notes of the period, `window` whether deploys are closed now and when that changes next, `held` the projects locked, snoozed or closed by their limit now, `budget` a month forecast near or over the budget (null otherwise). " +
+      "Returns {hours, open, notes, deploys, failures, window, held, budget, onCall, claims}: `open` are projects whose newest start or failure is a failure, " +
+      "`notes` the notes of the period, `window` whether deploys are closed now and when that changes next, `held` the projects locked, snoozed or closed by their limit now, `budget` a month forecast near or over the budget (null otherwise), `onCall` who is on call now and next ({now, next: {name, from}}, null without a rota), `claims` the open claims {name, note, until}. " +
       "Project names, notes and failure details come from the journal.",
     inputSchema: {
       type: "object",
@@ -796,9 +796,11 @@ const tools = [
     json: true,
     run: async (a) => {
       const out = await textOf(["control", "list", "--json", ...(Number.isInteger(a?.stuckMin) ? ["--stuck-min", String(a.stuckMin)] : [])]);
-      if (a?.stuckOnly !== true) return out;
+      // The rows hold other sessions' running command lines (a key in `curl -H ...`, FOO_SECRET=... npm test) and text
+      // that other sessions wrote: masked and without control characters, like every JSON answer from outside.
+      const rows = scrub(JSON.parse(out));
       // filtered here, not with --stuck: that exits 1 while a session hangs, which is no error for this tool
-      const rows = JSON.parse(out);
+      if (a?.stuckOnly !== true) return JSON.stringify(rows);
       return JSON.stringify(Array.isArray(rows) ? rows.filter((s) => s && s.stuck === true && s.state === "working") : rows);
     },
   },

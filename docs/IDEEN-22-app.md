@@ -11,11 +11,11 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 3. Eigener Name je Sitzung („Umbau Login“), nur auf diesem Mac, im Demo-Modus ausgeblendet. Status: PR (`SessionControlText.label`).
 4. Woher die Sitzung kommt: kleines Kennzeichen „CLI“, „VS Code“, „Desktop“ aus `entrypoint` im Herzschlag. Status: PR (`SessionControlText.origin`).
 5. Schalter „nur wartende“ neben „nur hängende“, passend zu „Allen wartenden schreiben“. Status: PR (`SessionControlText.onlyWaiting`; immer nur einer der beiden Schalter an).
-6. Knopf „Stand?“ je Sitzung: schickt mit einem Klick die Vorlage „Wie ist der Stand? Antworte in drei Zeilen.“ Status: offen.
-7. Summe unter der Liste: „Alle Sitzungen: CPU 320 % · 6,2 GB“, damit die Last aller Sitzungen zusammen sichtbar ist. Status: offen.
-8. Verlauf im Finder zeigen: die Transkript-Datei der Sitzung (`transcript` im Herzschlag) im Finder markieren, wenn es sie gibt. Status: offen.
+6. Knopf „Stand?“ je Sitzung: schickt mit einem Klick die Vorlage „Wie ist der Stand? Antworte in drei Zeilen.“ Status: PR (`SessionControlText.statusQuestion`, `canAskStatus`; aus, solange eine Nachricht ungelesen wartet).
+7. Summe unter der Liste: „Alle Sitzungen: CPU 320 % · 6,2 GB“, damit die Last aller Sitzungen zusammen sichtbar ist. Status: PR (`SessionControlText.totals`, ab zwei Sitzungen mit Werten).
+8. Verlauf im Finder zeigen: die Transkript-Datei der Sitzung (`transcript` im Herzschlag) im Finder markieren, wenn es sie gibt. Status: PR (`SessionControlText.transcriptURL`).
 
 ## Hauptfenster
 
-9. ⌥⌘P heftet die hervorgehobene Zeile an oder löst sie (wie „Anheften“ im Kontextmenü). Status: offen.
-10. ⌥⌘N öffnet die Notiz der hervorgehobenen Zeile. Status: offen.
+9. ⌥⌘P heftet die hervorgehobene Zeile an oder löst sie (wie „Anheften“ im Kontextmenü). Status: PR (`ListKeys.pinToast`; eine Meldung sagt, ob angeheftet oder gelöst).
+10. ⌥⌘N öffnet die Notiz der hervorgehobenen Zeile. Status: PR (`ListKeys.noteDraft`; dasselbe Fenster wie „Notiz hinzufügen …“ im Kontextmenü).
