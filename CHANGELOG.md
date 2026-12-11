@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: a bell button mutes the notifications of one session (stuck, open question) until it ends
+
 - Menu bar: while the menu is open, ⌘1 – ⌘9 show the first nine waiting projects in the window and ⌘R reloads; both listed in ⌘/
 - MCP: `deploys_rollback_preview` takes the target from `deploys rollback <p> --dry-run --json` where the host can name it (the deploy its rollback would really pick); `targetFrom` and `exact` say so, an older CLI keeps the guess from the history
 - Claude Code sessions window: the message sheet shows the last three texts already handed to that session
