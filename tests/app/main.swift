@@ -115,6 +115,7 @@ MainActor.assumeIsolated {
     suite_whats_new()
     suite_period_report()
     suite_panel_help()
+    suite_sample_tour()
     insightsAppTests(expect); insightsAppTests2(expect)
 }
 

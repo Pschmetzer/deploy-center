@@ -691,6 +691,7 @@ struct DeployCenterApp: App {
             DiskCleanCommand()
             RepoCareCommand()
             ReportCommand()
+            SampleTourCommand()
             // Edit → Find (⌘F): the build log's find bar. In the main window ⌘F still goes to the search.
             TextEditingCommands()
             // View menu: demo mode without opening Settings (⌥⌘D is the system's Dock shortcut).
@@ -725,6 +726,8 @@ struct DeployCenterApp: App {
         Window(L("Repo Upkeep", "Repo-Pflege"), id: "repos") { RepoCareView().panelHelp(.repos) }
         // The weekly and monthly report: deploys, failures, build minutes, savings; CSV and PDF (app/Report.swift).
         Window(L("Report", "Bericht"), id: "report") { ReportView().panelHelp(.report) }
+        // Made-up projects and a four-step guide, for trying the app without an account; it never deploys (app/SampleTour.swift).
+        Window(L("Sample Projects", "Beispielprojekte"), id: "sample") { SampleTourView(store: store) }
         Settings { SettingsView(store: store) }
         MenuBarExtra(isInserted: $showMenuBar) {
             MenuBarContent(store: store)
