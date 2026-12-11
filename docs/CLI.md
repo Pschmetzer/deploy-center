@@ -387,6 +387,8 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_DISK_MAP_TIMEOUT` | seconds the disk map may scan (default 1800) |
 | `DEPLOYS_DEPS_DAYS` | days a dependency folder (node_modules, .next …) must be untouched before `deploys disk` offers it (default 14) |
 | `DEPLOYS_WT_IDLE_DAYS` | days without a Claude Code transcript before `deploys disk` offers a worktree (default 2) |
+| `DEPLOYS_CLAUDE_SESSIONS_DIR` | where the Claude desktop app keeps its sessions; `deploys disk` keeps the worktrees of open ones (default `~/Library/Application Support/Claude/claude-code-sessions`) |
+| `DEPLOYS_GIT_BLOAT_MIN_KB` | how many KB a repo's packs must exceed twice its objects before `deploys disk` offers to repack it (default 1048576, 1 GB) |
 | `DEPLOYS_CONTROL_STUCK_MIN` | minutes after which `deploys control list` calls a session stuck (default 20; a command with its own rule in `deploys control limit` gets that) |
 | `DEPLOYS_WATCH_EVERY` | seconds between the redraws of `status --watch` (default 10) |
 | `DEPLOYS_CHECK_TIMEOUT` | seconds a `check` may run (default 900) |
