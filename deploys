@@ -154,6 +154,7 @@
 #   deploys ledger [--json]                   estimate: builds skipped and money saved since auto-deploy was off
 #   deploys price [set <vercel|render> <usd> | unset <p>]   your price of one build minute (prices.json)
 #   deploys budget [set <usd a month> [--strict] | off]     deploy-changed --yes stops before going over it
+#   deploys team-budget set <team> <usd> | off <team> | [--json]   a monthly limit per Vercel team, forecast and warning
 #
 #   deploys tasks [list|add|run|schedule …]   your prompts sent to a Claude routine for chosen repos on a schedule
 #   deploys more [--json]                     the extra commands (lib/x-*.sh): what each does and its usage
