@@ -13,14 +13,31 @@
 #                                                   (default 60: a hung test, a watcher, a prompt nobody answers) and tell
 #                                                   the session why; without --yes it only shows what would end
 #   deploys control clean [--days N]                remove heartbeats of sessions that ended over N days ago (default 1)
+#   deploys control limit [<word> <min>|<word> --unset]
+#                                                   how long a Bash call whose command contains <word> may run before it
+#                                                   counts as stuck (built in: xcodebuild 45, docker build 30, ...);
+#                                                   without arguments the rules in force
 #
 # <session> is a session id, the start of one (at least 4 characters), or a folder name when only one session works in
 # it. Nothing here approves anything for a session, changes its permissions or runs text from a message: a message is
 # plain text the session reads; ending a call is a signal to its processes, only with --yes.
 # Sourced by deploys; uses die, die_usage, json, CONFIG_DIR.
-# x-command: control | watch the Claude Code sessions on this Mac, send them a message, end a hung test | deploys control list|send|abort|clean [--json]
+# x-command: control | watch the Claude Code sessions on this Mac, send them a message, end a hung test | deploys control list|send|abort|clean|limit [--json]
 
 CONTROL_DIR="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/control"
+
+# The built-in stuck thresholds by command word (minutes): builds that take long on purpose. <config>/control/stuck.json
+# ({"<word>": <min>}) adds rules and overrides these; `deploys control limit` writes it.
+CONTROL_STUCK_BUILTIN='{"xcodebuild":45,"docker build":30,"docker compose build":30,"swift build":30,"cargo build":30,"gradle":30,"pod install":20,"brew install":20}'
+
+# control_limits: the rules in force as one JSON object {word: minutes}.
+control_limits() {
+  local f="$CONTROL_DIR/stuck.json" own='{}'
+  if [ -s "$f" ] && jq -e 'type == "object"' "$f" >/dev/null 2>&1; then
+    own="$(jq -c 'with_entries(select((.value | type) == "number" and .value >= 0))' "$f")"
+  fi
+  jq -nc --argjson b "$CONTROL_STUCK_BUILTIN" --argjson o "$own" '$b + $o'
+}
 
 # control_ps: "pid<TAB>ppid<TAB>elapsed seconds<TAB>args" for every process of this user.
 control_ps() {
@@ -55,8 +72,9 @@ control_calls() {
 
 # control_rows [<stuck minutes>]: JSON of all heartbeats, newest first, with alive, ageS, bashS, calls, stuck, reason.
 control_rows() {
-  local min="${1:-${DEPLOYS_CONTROL_STUCK_MIN:-20}}" now rows f pid alive calls out="" one
+  local min="${1:-${DEPLOYS_CONTROL_STUCK_MIN:-20}}" now rows f pid alive calls out="" one limits
   now="$(date +%s)"
+  limits="$(control_limits)"
   [ -d "$CONTROL_DIR/sessions" ] || { echo '[]'; return 0; }
   rows="$(control_ps)"
   for f in "$CONTROL_DIR"/sessions/*.json; do
@@ -66,15 +84,18 @@ control_rows() {
     if [ "${pid:-0}" -gt 1 ] 2>/dev/null && printf '%s\n' "$rows" | awk -F'\t' -v p="$pid" '$1 == p { f = 1 } END { exit !f }'; then
       alive=true; calls="$(control_calls "$pid" "$rows")"
     fi
-    one="$(jq -c --argjson now "$now" --argjson alive "$alive" --argjson calls "$calls" --argjson min "$min" \
+    one="$(jq -c --argjson now "$now" --argjson alive "$alive" --argjson calls "$calls" --argjson min "$min" --argjson lim "$limits" \
       --arg inbox "$([ -f "$CONTROL_DIR/inbox/$(basename "$f" .json).jsonl" ] && echo 1)" '
       . + {alive: $alive, calls: $calls, idleS: ($now - (.lastAt // $now)),
            bashS: (if .bash then $now - .bash.since else null end), pending: ($inbox == "1")}
+      # a Bash call whose command names a long build may run longer: the largest matching rule, else the default
+      | .stuckAfterMin = ((.bash.command // "") as $c
+          | ([$lim | to_entries[] | select(.key as $k | $c | contains($k)) | .value] | max) // $min)
       | .state = (if .state == "ended" then "ended" elif ($alive | not) then "gone" else .state end)
       | .reason = (
           if .state != "working" then null
-          elif .bashS != null and .bashS >= $min * 60 then
-            "a Bash call runs for \(.bashS / 60 | floor) min (a hung test, a watcher, or an approval nobody gave)"
+          elif .bashS != null and .bashS >= .stuckAfterMin * 60 then
+            "a Bash call runs for \(.bashS / 60 | floor) min, its limit is \(.stuckAfterMin) (a hung test, a watcher, or an approval nobody gave)"
           elif .bashS == null and .idleS >= $min * 60 then "no step for \(.idleS / 60 | floor) min"
           else null end)
       | .stuck = (.reason != null)' "$f" 2>/dev/null)" || continue
@@ -197,6 +218,30 @@ x_control_main() {
       done
       if [ "${json:-0}" = 1 ]; then jq -cn --argjson n "$n" '{removed: $n}'; else echo "Removed $n ended session(s)."; fi
       ;;
-    *) die_usage "Usage: deploys control list|send|abort|clean (deploys more control)" ;;
+    limit|limits)
+      if [ "$#" -eq 0 ]; then
+        if [ "${json:-0}" = 1 ]; then control_limits; return 0; fi
+        echo "A Bash call counts as stuck after ${DEPLOYS_CONTROL_STUCK_MIN:-20} min, or after these when its command contains the word:"
+        control_limits | jq -r --argjson b "$CONTROL_STUCK_BUILTIN" 'to_entries | sort_by(.key)[]
+          | "  \(.key)\(" " * ([24 - (.key | length), 1] | max))\(.value) min\(if ($b[.key] // null) == .value then "  (built in)" else "" end)"'
+        return 0
+      fi
+      text="${1:-}"; n="${2:-}"
+      case "$text" in ""|*[!A-Za-z0-9\ ._/-]*) die_usage "Name a command word: letters, digits, space, . _ / - (e.g. xcodebuild, \"docker build\")." ;; esac
+      [ "${#text}" -ge 2 ] && [ "${#text}" -le 40 ] || die_usage "The command word takes 2 to 40 characters."
+      ( umask 077; mkdir -p "$CONTROL_DIR" ) || die "Cannot write $CONTROL_DIR"
+      row='{}'; [ -s "$CONTROL_DIR/stuck.json" ] && jq -e 'type == "object"' "$CONTROL_DIR/stuck.json" >/dev/null 2>&1 && row="$(cat "$CONTROL_DIR/stuck.json")"
+      case "$n" in
+        --unset) row="$(jq -c --arg k "$text" 'del(.[$k])' <<<"$row")" ;;
+        ''|*[!0-9]*) die_usage "Usage: deploys control limit <word> <minutes> | <word> --unset" ;;
+        *) [ "$n" -ge 1 ] && [ "$n" -le 1440 ] || die_usage "Minutes from 1 to 1440."
+           row="$(jq -c --arg k "$text" --argjson v "$n" '.[$k] = $v' <<<"$row")" ;;
+      esac
+      printf '%s\n' "$row" > "$CONTROL_DIR/stuck.json.$$" && mv -f "$CONTROL_DIR/stuck.json.$$" "$CONTROL_DIR/stuck.json" || die "Cannot write $CONTROL_DIR/stuck.json"
+      if [ "${json:-0}" = 1 ]; then control_limits
+      elif [ "$n" = --unset ]; then echo "\"$text\": back to $(control_limits | jq -r --arg k "$text" --arg d "${DEPLOYS_CONTROL_STUCK_MIN:-20}" '.[$k] // ($d | tonumber)') min."
+      else echo "\"$text\": a Bash call with it counts as stuck after $n min."; fi
+      ;;
+    *) die_usage "Usage: deploys control list|send|abort|clean|limit (deploys more control)" ;;
   esac
 }
