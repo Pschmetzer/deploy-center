@@ -1,0 +1,129 @@
+#!/bin/bash
+# Tests for the local check of `deploys prs` (lib/prscheck.sh): repos without CI, checked on this Mac, then merged.
+# No network: a stand-in `gh` answers the search with made-up pull requests of acme/app (their CI "failed", as when
+# GitHub Actions does not run) and logs merges; git runs against a bare repo in a temp folder.
+# Run: tests/prscheck-tests.sh
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+exec </dev/null
+fails=0
+ok()   { echo "ok   $1"; }
+fail() { echo "FAIL $1: $2"; fails=$((fails+1)); }
+expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
+
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=1 DEPLOYS_NOTIFY=0
+export DEPLOYS_JOURNAL="$tmp/journal.jsonl" DEPLOYS_PRS_REMOTE="$tmp/remotes" DEPLOYS_PRS_BRAKE=""
+export DEPLOYS_LOCAL_SESSIONS_DIR="$tmp/sessions" DEPLOYS_LAUNCH_DIR="$tmp/launch" DEPLOYS_PRSCHECK_STATUS_LOG="$tmp/status.log"
+export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.com
+export GIT_CONFIG_NOSYSTEM=1
+mkdir -p "$HOME" "$DEPLOYS_CONFIG" "$tmp/bin" "$tmp/sessions" "$tmp/remotes/acme"
+printf '{"enabled":[]}' > "$DEPLOYS_CONFIG/providers.json"
+
+G() { git "$@"; }
+G init -q --bare -b main "$tmp/remotes/acme/app.git"
+seed="$tmp/seed"; G init -q -b main "$seed"
+printf 'base\n' > "$seed/a.txt"; G -C "$seed" add -A; G -C "$seed" commit -qm base
+G -C "$seed" remote add origin "$tmp/remotes/acme/app.git"; G -C "$seed" push -q origin main
+br() { G -C "$seed" checkout -q -b "$1" main; printf 'x\n' > "$seed/$2"; G -C "$seed" add -A; G -C "$seed" commit -qm "$1"
+       G -C "$seed" push -q origin "$1"; G -C "$seed" checkout -q main; }
+br feat/one one.txt; br feat/bad broken.txt; br feat/three three.txt
+oid() { G -C "$tmp/remotes/acme/app.git" rev-parse "refs/heads/$1"; }
+
+node() {  # node <n> <branch>: mergeable, but the CI rollup failed (no Actions)
+  jq -nc --argjson n "$1" --arg b "$2" --arg oid "$(oid "$2")" \
+    '{number: $n, title: "PR \($n)", url: "https://github.com/acme/app/pull/\($n)", isDraft: false, mergeable: "MERGEABLE",
+      mergeStateStatus: "UNSTABLE", reviewDecision: null, baseRefName: "main", headRefName: $b, headRefOid: $oid,
+      isCrossRepository: false, updatedAt: "2026-01-01T00:00:00Z",
+      repository: {nameWithOwner: "acme/app", mergeCommitAllowed: true, squashMergeAllowed: true, rebaseMergeAllowed: false},
+      commits: {nodes: [{commit: {statusCheckRollup: {state: "FAILURE"}}}]}}'
+}
+answer() { for a in "$@"; do node "${a%%:*}" "${a#*:}"; done | jq -sc '{data: {viewer: {login: "octo"}, search: {issueCount: length, nodes: .}}}' > "$tmp/answer.json"; }
+answer 1:feat/one 2:feat/bad 3:feat/three
+
+cat > "$tmp/bin/gh" <<SH
+#!/bin/bash
+echo "\$*" >> "$tmp/gh.log"
+case "\$*" in
+  *"api graphql"*) cat "$tmp/answer.json" ;;
+  *"pr merge"*) exit 0 ;;
+  "auth git-credential"*) exit 0 ;;
+  *) exit 1 ;;
+esac
+SH
+printf '#!/bin/sh\nexit 1\n' > "$tmp/bin/claude"
+chmod +x "$tmp/bin/"*
+export PATH="$tmp/bin:$PATH"
+cli() { bash ./deploys "$@"; }
+merged() { grep -c "pr merge $1 " "$tmp/gh.log"; }
+
+expect "without a local check: red CI is red" "$(cli prs --json | jq -r '.prs[0].state')" red
+cli prs set autoMerge on >/dev/null
+out="$(cli prs check acme/app 'test ! -e broken.txt' --batch 3)"
+expect "check on: said" "$(grep -c 'checked on this Mac' <<<"$out")" 1
+j="$(cli prs --json)"
+expect "with a local check: queued, CI ignored" "$(jq -r '[.prs[].state] | unique | join(",")' <<<"$j")" queued
+expect "summary counts queued" "$(jq '.summary.queued' <<<"$j")" 3
+
+out="$(cli prs run --dry-run)"
+expect "dry run: would check" "$(grep -c 'would check acme/app: #1, #2, #3' <<<"$out")" 1
+expect "dry run: nothing merged" "$(grep -c 'pr merge' "$tmp/gh.log")" 0
+
+# Pass 1: all three fail together (#2 is broken), the first half (#1) passes and is merged.
+out="$(cli prs run --yes)"
+expect "pass 1: #1 merged" "$(merged 1)" 1
+expect "pass 1: #2 not merged" "$(merged 2)" 0
+expect "pass 1: success status on #1" "$(grep -c "^$(oid feat/one) success" "$tmp/status.log")" 1
+expect "merge only with the checked head" "$(grep -c "pr merge 1 --repo acme/app --merge --match-head-commit $(oid feat/one)" "$tmp/gh.log")" 1
+
+# Pass 2: #1 is gone; #2 and #3 fail together, #2 alone fails, the base passes: #2 is blamed.
+answer 2:feat/bad 3:feat/three
+out="$(cli prs run --yes)"
+expect "pass 2: failure status on #2" "$(grep -c "^$(oid feat/bad) failure" "$tmp/status.log")" 1
+expect "pass 2: #2 not merged" "$(merged 2)" 0
+
+# Pass 3: #2 failed at this commit and is left out; #3 passes alone and is merged.
+out="$(cli prs run --yes)"
+expect "pass 3: #3 merged" "$(merged 3)" 1
+expect "pass 3: #2 still not merged" "$(merged 2)" 0
+
+# A base that fails by itself blames nobody.
+printf 'x\n' > "$seed/broken.txt"; G -C "$seed" add -A; G -C "$seed" commit -qm "main breaks"; G -C "$seed" push -q origin main
+br feat/four four.txt
+answer 4:feat/four
+out="$(cli prs run --yes)"
+expect "red base: nothing merged" "$(merged 4)" 0
+expect "red base: no failure status on the pull request" "$(grep -c "^$(oid feat/four) failure" "$tmp/status.log")" 0
+expect "red base: said" "$(grep -c 'check acme/app: main itself fails' <<<"$out")" 1
+
+# A red base: the pull request that fixes it is merged, even when it is not the first.
+br feat/five five.txt
+G -C "$seed" checkout -q -b feat/fix main; G -C "$seed" rm -q broken.txt; G -C "$seed" commit -qm fix; G -C "$seed" push -q origin feat/fix; G -C "$seed" checkout -q main
+answer 4:feat/four 5:feat/five 6:feat/fix
+out="$(cli prs run --yes)"
+expect "red base: the batch with the fix passes and is merged" "$(merged 4)$(merged 5)$(merged 6)" 111
+G -C "$seed" merge -q feat/fix; G -C "$seed" push -q origin main
+# Alone in the queue behind one that still fails: the fix is found.
+br feat/eight eight.txt
+G -C "$seed" checkout -q -b feat/bad2 main; printf 'y\n' > "$seed/broken.txt"; G -C "$seed" add -A; G -C "$seed" commit -qm bad2; G -C "$seed" push -q origin feat/bad2; G -C "$seed" checkout -q main
+printf 'x\n' > "$seed/broken.txt"; G -C "$seed" add -A; G -C "$seed" commit -qm "main breaks again"; G -C "$seed" push -q origin main
+G -C "$seed" checkout -q -b feat/fix2 main; G -C "$seed" rm -q broken.txt; G -C "$seed" commit -qm fix2; G -C "$seed" push -q origin feat/fix2; G -C "$seed" checkout -q main
+answer 7:feat/bad2 9:feat/fix2
+out="$(cli prs run --yes)"
+expect "red base: the fix behind a broken one is merged" "$(merged 9)" 1
+expect "red base: the broken one is not" "$(merged 7)" 0
+G -C "$seed" merge -q feat/fix2; G -C "$seed" push -q origin main
+br feat/ten ten.txt
+answer 10:feat/ten
+
+# The brake holds the run.
+out="$(DEPLOYS_PRS_BRAKE="swap 90%" cli prs run --yes)"
+expect "brake: nothing merged" "$(merged 10)" 0
+out="$(cli prs run --yes)"
+expect "after the brake: merged" "$(merged 10)" 1
+
+cli prs check acme/app off >/dev/null
+expect "check off" "$(cli prs --json | jq -r '.prs[0].state')" red
+
+[ "$fails" = 0 ] && echo "prscheck-tests: all ok" || echo "prscheck-tests: $fails failed"
+[ "$fails" = 0 ]

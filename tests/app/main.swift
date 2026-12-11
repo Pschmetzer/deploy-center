@@ -8,6 +8,7 @@ MainActor.assumeIsolated {
     suite_build_logs_claude()
     suite_safe_deploys_providers()
     suite_autofix_savings()
+    suite_autofix_progress()
     suite_palette_settings()
     suite_mac_logic()
     suite_queue_phone_link()
