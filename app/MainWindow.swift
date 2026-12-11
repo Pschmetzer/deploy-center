@@ -1554,6 +1554,9 @@ struct ContentView: View {
                 Button(L("Copy the repo address of the highlighted row", "Repo-Adresse der hervorgehobenen Zeile kopieren")) { keyRepoAddress() }
                     .keyboardShortcut("a", modifiers: [.command, .option])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Pages to check after deploy for the highlighted row", "Seiten für die Prüfung nach dem Deploy der hervorgehobenen Zeile")) { keyPages() }
+                    .keyboardShortcut("t", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             }
             }
             }
@@ -1635,6 +1638,10 @@ struct ContentView: View {
         guard let a = ListKeys.repoAddress(i, demo: Demo.on) else { NSSound.beep(); return }
         Pasteboard.copy(a)
         store.show(Store.Toast(text: ListKeys.addressToast(name: i.name), ok: true))
+    }
+    private func keyPages() {
+        guard let i = ListKeys.item(cursor, in: visible) else { NSSound.beep(); return }
+        pathText = store.healthPath(i); siteText = store.siteText(i); pathItem = i
     }
     private func keyOpen() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }

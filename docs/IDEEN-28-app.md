@@ -17,5 +17,5 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 
 ## Hauptfenster
 
-9. ⌥⌘T öffnet „Seiten für die Prüfung nach dem Deploy …“ der hervorgehobenen Zeile. Status: offen.
+9. ⌥⌘T öffnet „Seiten für die Prüfung nach dem Deploy …“ der hervorgehobenen Zeile. Status: PR (wie der Eintrag im Menü der Zeile; ändert nur die gespeicherten Seiten).
 10. ⌥⌘B öffnet das Monatsbudget der hervorgehobenen Zeile (nur Vercel). Status: offen.
