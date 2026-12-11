@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys disk schedule status` also says whether the daily cleanup (`deploys disk auto-all`) is on and when it last ran
 - `deploys lint` checks the fields of `limits.json`, `oncall.json`, `snoozed.json`, `deploy-at.json` and `owners.json`, not only their JSON
 - Claude Code sessions window: "Hide quiet" hides sessions that did nothing for over two hours and wait for nothing.
 - Examples: the workflow examples of the GitHub Action, the digest and the approval flow use a release tag of the action (`@v0.16.0`, moved by each release) instead of `@main`, as SECURITY.md asks; `scripts/check-workflows.py` now holds every example workflow to the same rules as the repo's own (pinned actions, no `pull_request_target`, no `${{ }}` in `run:`)
