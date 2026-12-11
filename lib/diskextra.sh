@@ -82,7 +82,7 @@ disk_clear_more_run() {
 disk_clear_more() {
   local id="" yes=0 a l n kb before after freed ok=true
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --json) ;; -*) die "Usage: deploys disk clear <id> [--yes] [--json]" ;; *) id="$a" ;; esac; done
-  case " $DISK_CLEAR_MORE ${DISK_CLEAR_APPS:-} " in *" $id "*) [ -n "$id" ] ;; *) false ;; esac || die "Usage: deploys disk clear <id> [--yes] [--json]"
+  case " $DISK_CLEAR_MORE $(! declare -F disk_apps_ids >/dev/null || disk_apps_ids) " in *" $id "*) [ -n "$id" ] ;; *) false ;; esac || die "Usage: deploys disk clear <id> [--yes] [--json]"
   l="$(disk_clear_more_list "$id")"
   n="$(printf '%s' "$l" | grep -c . || true)"
   kb="$(printf '%s\n' "$l" | awk -F'\t' '{s+=$2} END{print s+0}')"
