@@ -309,7 +309,7 @@ d="$(su_rel 99.0.0)"; printf 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 out="$(DEPLOYS_UPDATE_BASE="$d" su --check)"; rc=$?
 expect "self-update --check: two CLI tarballs in checksums.txt is an error" "$rc" 1
 # The update command fits the copy that runs: install.sh into the same prefix, brew, the app, a container.
-how() { ( SELF=/x; selfupdate_in_container() { [ -n "${IN_CT:-}" ]; }; selfupdate_how "$1" ); }
+how() { ( selfupdate_in_container() { [ -n "${IN_CT:-}" ]; }; selfupdate_how "$1" ); }
 # shellcheck source=../lib/selfupdate.sh
 . "$repo/lib/selfupdate.sh"
 expect "update command: ~/.local needs no prefix" "$(HOME=/home/u how /home/u/.local/lib/deploys)" "curl -fsSL https://deploycenter.app/install.sh | sh"
