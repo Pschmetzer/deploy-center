@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys disk clear archive-projects`: main checkouts under the clean roots untouched for 60 days, with every commit pushed, no stash, no worktree and nothing uncommitted, are deleted after a fetch and a second check; ignored files outside build output (`.env`, local databases) are kept in `<config>/disk/backup/<name>/`, the remote in `<config>/disk/archived.json`. `deploys disk restore [<name>]` lists them or clones one back with its kept files. Never automatic; in Free Disk Space: "Archive …", with confirmation
 - `deploys disk clear compress`: transparent APFS compression for projects under the clean roots untouched for 30 days (macOS; `afsctool -c` when installed, else `ditto --hfsCompression`). The files stay usable; git packs, compressed media and archives and open files are left alone. The plan estimates the savings from a sample. In Free Disk Space: "Compress …", with confirmation
 - `deploys control history --summary`: per folder the number of Claude Code sessions, their time, tool calls and failed ones
 - `deploys control show` finds a session whose record was cleaned in the history and shows that line
