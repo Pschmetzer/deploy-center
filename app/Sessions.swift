@@ -77,12 +77,21 @@ enum SessionsNews {
     func start() {
         guard timer == nil else { return }
         Task { await refresh() }
-        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in Task { @MainActor in await SessionsWatch.shared.refresh() } }
+        // Every minute, less often on battery in the background or under load (PollPace); the window asks at once.
+        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
+            Task { @MainActor in
+                let w = SessionsWatch.shared
+                guard PollPace.due(last: w.lastPoll, every: 60, factor: PollPace.now) else { return }
+                await w.refresh()
+            }
+        }
     }
+    private var lastPoll: Date?
 
     func refresh() async {
         guard !loading else { return }
         loading = true; defer { loading = false }
+        lastPoll = Date()
         do {
             let r = try await Tool.json(["sessions", "--json"], as: SessionsReport.self, timeout: 45)
             report = r; error = nil; checkedAt = Date()

@@ -89,6 +89,8 @@ expect "watch: prints the list each round" "$(grep -c '^1 live' <<<"$w")" "2"
 expect "watch: a time line per round" "$(grep -c 'every 1s, Ctrl-C ends' <<<"$w")" "2"
 expect "watch --json: one JSON array per round" "$("$D" control watch --json --count 2 --every 1 | jq -s 'map(type) | join(",")' -r)" "array,array"
 expect "watch: a pipe gets no escape codes" "$(printf '%s' "$w" | grep -c $'\033')" "0"
+expect "watch: passes --folder and --stuck on to list" "$("$D" control watch --count 1 --every 1 --folder other --stuck | grep -c '^No stuck session in other.')" "1"
+expect "watch --stuck: goes on while a session hangs" "$("$D" control watch --json --count 2 --every 1 --stuck --stuck-min 0 | jq -s 'length')" "2"
 expect "watch: --every 0 is refused" "$("$D" control watch --every 0 >/dev/null 2>&1; echo $?)" "2"
 expect "watch: --every 00 is refused too" "$("$D" control watch --every 00 --count 1 >/dev/null 2>&1; echo $?)" "2"
 
@@ -193,6 +195,13 @@ jq '.lastAt -= 720 | .waitingSince -= 720' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
 expect "waiting: waitingS counts from the end of its turn" "$("$D" control list --json | jq -r '.[0].waitingS | . >= 720 and . < 760')" "true"
 hook '{"session_id":"'"$sid"'","hook_event_name":"Notification","notification_type":"idle_prompt","message":"Claude is waiting for your input"}'
 expect "waiting: a reminder later does not restart it" "$("$D" control list --json | jq -r '.[0] | [.state, (.waitingS >= 720)] | map(tostring) | join(" ")')" "waiting true"
+export DEPLOYS_NOTIFY_CMD="cat >> '$tmp/notified'"
+expect "alert: a finished session is not told unless asked for" "$("$D" control alert --json | jq -c .notified)" "[]"
+expect "alert --waiting-min: told once" "$("$D" control alert --waiting-min 10 --json | jq -r '.notified[0]')" "shop: done, waits for you for 12 min"
+expect "alert --waiting-min: the same turn only once" "$(DEPLOYS_CONTROL_WAITING_MIN=10 "$D" control alert --json | jq -c .notified)" "[]"
+expect "alert --waiting-min: not before its minutes" "$(rm -f "$DEPLOYS_CONFIG/control/alerted.json"; "$D" control alert --waiting-min 30 --json | jq -c .notified)" "[]"
+expect "alert --waiting-min: takes minutes" "$("$D" control alert --waiting-min x >/dev/null 2>&1; echo $?)" "2"
+unset DEPLOYS_NOTIFY_CMD
 expect "waiting: the text list says so" "$("$D" control list | grep -c 'waits for you 12 min')" "1"
 expect "--waiting: the one whose turn ended, exit 1" "$("$D" control list --json --waiting | jq length; echo "rc=${PIPESTATUS[0]}")" "$(printf '1\nrc=1')"
 expect "--waiting: with --folder of another folder, none" "$("$D" control list --waiting --folder other; echo "rc=$?")" "$(printf 'No session waits for you in other.\nrc=0')"
@@ -230,6 +239,7 @@ expect "show: the session by its folder" "$(jq -r '.session + " " + .state' <<<"
 expect "show: the last handover" "$(jq -r '.lastHandover.event' <<<"$sh")" "$(tail -n 1 "$DEPLOYS_CONFIG/control/delivered-$sid.log" | cut -f2)"
 "$D" control send "$sid" "eins" >/dev/null; "$D" control send "$sid" "zwei" >/dev/null
 st="$("$D" control show "$sid")"
+expect "show: failed tool calls are counted" "$(jq -r '.failures' "$hb"):$(grep -c 'tool calls (1 failed)' <<<"$st")" "1:1"
 expect "show: unread messages" "$(grep -c '^  unread     2 message' <<<"$st")" "1"
 expect "show: the folder in the first line" "$(head -n 1 <<<"$st")" "$sid  shop  (/w/shop)"
 expect "show: waiting for you" "$(grep -c '^  waiting    for you' <<<"$st")" "1"
@@ -256,15 +266,22 @@ expect "clean removes ended" "$("$D" control clean --days 0 --json | jq -r .remo
 # history: clean leaves one line per session it removes
 h="$("$D" control history --json)"
 expect "history: the cleaned session is remembered" "$(jq -r '.[0] | .session + " " + .cwd + " " + .how' <<<"$h")" "$sid /w/shop ended"
+expect "show: a cleaned session from the history" "$("$D" control show abcd1234 | tail -n 1)" "  (from the history: its record was cleaned)"
+expect "show --json: a cleaned session is marked" "$("$D" control show "$sid" --json | jq -r '.cleaned')" "true"
+expect "show: an unknown session still says so" "$("$D" control show nosuchthing 2>&1 >/dev/null | grep -c 'No session')" "1"
+expect "history: failed tool calls too" "$(jq -r '.[0].failures' <<<"$h")" "1"
 expect "history: tool calls and prompts are counted" "$(jq -r '.[0] | [(.tools > 0), (.prompts >= 1)] | map(tostring) | join(" ")' <<<"$h")" "true true"
 expect "history: only for the user" "$(stat -c %a "$DEPLOYS_CONFIG/control/history.jsonl" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/control/history.jsonl")" "600"
 expect "history: text, one line" "$("$D" control history | grep -c 'abcd1234  shop ')" "1"
 expect "history: --folder of another folder" "$("$D" control history --folder other | grep -c '^No ended session in other')" "1"
 expect "history: --last 0 is refused" "$("$D" control history --last 0 >/dev/null 2>&1; echo $?)" "2"
+expect "history --summary: per folder" "$("$D" control history --summary --json | jq -c 'map([.folder, .sessions, (.tools > 0)])')" '[["shop",1,true]]'
+expect "history --summary: text" "$("$D" control history --summary --folder shop | tail -n 1 | cut -c1-29)" "  shop            1 session, "
 for i in $(seq 1 505); do echo '{"session":"old'"$i"'","cwd":"/w/old","tools":1}'; done >> "$DEPLOYS_CONFIG/control/history.jsonl"
 printf '{"session":"gone1234","cwd":"/w/old","pid":1,"startedAt":1,"lastAt":2,"state":"working"}' > "$DEPLOYS_CONFIG/control/sessions/gone1234.json"
 "$D" control clean --days 0 >/dev/null
 expect "history: kept to the last 500 lines" "$(wc -l < "$DEPLOYS_CONFIG/control/history.jsonl" | tr -d ' ')" "500"
+expect "history --summary: the most time first" "$("$D" control history --summary --last 500 --json | jq -c 'map(.folder)')" '["old"]'
 expect "history: a session that went without SessionEnd" "$("$D" control history --last 1 --json | jq -r '.[0].how')" "gone"
 
 echo; [ "$fails" = 0 ] && echo "All control tests passed." || { echo "$fails failed."; exit 1; }
