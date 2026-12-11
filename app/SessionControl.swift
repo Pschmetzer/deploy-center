@@ -65,6 +65,14 @@ enum SessionControlText {
         return "Bash \(span(s.bashS ?? 0)): " + LogTools.maskSecrets(c)
     }
 
+    /// "last step 3 min ago: Edit", while no Bash call runs (that line says more); nil without a time.
+    static func lastStep(_ s: ControlSession) -> String? {
+        guard s.bash == nil, let idle = s.idleS else { return nil }
+        let base = L("last step \(span(max(0, idle))) ago", "letzter Schritt vor \(span(max(0, idle)))")
+        guard let t = s.lastTool, !t.isEmpty else { return base }
+        return base + ": " + t
+    }
+
     static func summary(_ all: [ControlSession]) -> String {
         let l = live(all), stuck = l.filter(\.stuck).count
         if stuck > 0 { return L("Claude Code: \(l.count) live, \(stuck) stuck", "Claude Code: \(l.count) aktiv, \(stuck) hängen") }
@@ -221,6 +229,7 @@ struct SessionControlView: View {
                 Spacer()
             }
             if let b = SessionControlText.bash(s) { Text(b).font(.system(.caption, design: .monospaced)).lineLimit(2) }
+            else if let l = SessionControlText.lastStep(s) { Text(l).font(.caption).foregroundStyle(.secondary) }
             if s.stuck, let r = s.reason { Text(r).font(.caption).foregroundStyle(.orange) }
             HStack {
                 Button(L("Message …", "Nachricht …")) { text = ""; composing = s }
