@@ -208,6 +208,16 @@ fresh
   expect "290: a GitHub error is an error, not an empty list" "$(team_approvals acme/shop eeee555 dev-one | jq -r '.error')" "gh: Not Found (HTTP 404)"
   out="$(team_gate render api acme/shop main eeee555 2>&1)"; rc=$?
   expect "290: team_gate says GitHub could not be read" "$rc:$(echo "$out" | grep -c 'could not be read to check them'):$(echo "$out" | grep -c 'Found none')" "1:1:0"
+  # A freeze is checked again with the name the platform answered (a Render srv- id finds no project
+  # before), also when no approval is needed (docs needs 0).
+  cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/overrides.gate"
+  jq -c '. + {projects:((.projects // {}) + {docs:{freeze:{from:"2026-11-09", to:"2026-11-11", reason:"Audit"}}})}' "$tmp/overrides.gate" > "$DEPLOYS_CONFIG/overrides.json"
+  rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+  out="$(team_gate render docs acme/shop main 2>&1)"; rc=$?
+  expect "freeze: team_gate refuses with 0 approvals needed" "$rc:$(echo "$out" | grep -c 'No deploys of docs now: the shared deploy freeze "Audit"')" "1:1"
+  out="$(forced=1 force_reason="hotfix" team_gate render docs acme/shop main 2>&1)"; rc=$?
+  expect "freeze: team_gate lets a forced start through and journals it" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/journal.jsonl" | jq -r '"\(.result) \(.name)"')" "0:forced docs"
+  cp "$tmp/overrides.gate" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
   [ "$fails" = 0 ] || exit 1
 ) || fails=$((fails + 1))
 
@@ -228,6 +238,75 @@ expect "approved: started" "$rc:$(echo "$out" | grep -c 'Vercel: web started')" 
 has "approved: it says by whom" "$out" "approved by dev-two (review on PR #12)"
 expect "the approved commit is the one deployed (pinned)" "$(grep 'vercel POST' "$CALLS")" "vercel POST sha=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa ref=main target=production"
 expect "an approved deploy is journaled" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.project) \(.by) \(.approvals[0].user)"')" "approved web dev-one dev-two"
+
+# team ask: what a deploy still needs, for the team chat. Starts nothing; the ask is journaled.
+fresh; : > "$CALLS"
+out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" team ask web 2>&1)"; rc=$?
+expect "team ask: not yet approved, says what counts" "$rc:$(echo "$out" | head -n 1)" "0:web at bbbb222 (acme/shop main): 0 of 1 approval(s)."
+has "team ask: the PR to approve" "$out" "Approve: an approving review on PR #13"
+expect "team ask: nothing was deployed" "$(grep -c 'vercel POST' "$CALLS")" "0"
+expect "team ask: journaled as asked" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.project) \(.by) \(.sha[0:7])"')" "asked web dev-one bbbb222"
+j="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --json 2>/dev/null)"
+expect "team ask --json: approved, with who and the button's link" "$(jq -c '[.ready, .need, [.have[].user], (.approveUrl | test("/pull/12$"))]' <<< "$j")" '[true,1,["dev-two"],true]'
+expect "team ask: a project needing none says so" "$("${D[@]}" team ask docs 2>&1)" "docs needs no approval."
+out="$("${D[@]}" team ask nope 2>&1)"; rc=$?
+expect "team ask: an unknown project is refused" "$rc:$(echo "$out" | grep -c 'not in the team config')" "1:1"
+
+# A shared freeze: every Mac that reads the file refuses, even an approved commit; this Mac can add one, not lift one.
+cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/overrides.keep"
+jq -c '. + {freeze:[{from:"2026-11-09", to:"2026-11-11", reason:"Release week"}]}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+cfg="$("${D[@]}" config --json)"
+expect "freeze: from overrides.json, with its source" "$(q '.projects.web.freeze.value | map("\(.reason) \(.source)") | join("|")')" "Release week overrides.json"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "freeze: an approved deploy is refused inside it" "$rc:$(echo "$out" | grep -c 'No deploys of web now: the shared deploy freeze "Release week" (until 2026-11-11')" "1:1"
+expect "freeze: nothing was sent to Vercel" "$(grep -c 'vercel POST' "$CALLS")" "0"
+jq -c '. + {freeze:[{from:"2026-11-11", to:"2026-11-12", reason:"Later"}]}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "freeze: outside it the deploy starts" "$rc:$(grep -c 'vercel POST' "$CALLS")" "0:1"
+jq -c '. + {projects:(.projects + {web:(.projects.web + {freeze:{from:"2026-11-10 09:00", to:"2026-11-10 11:00"}})})}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "freeze: one project, by the hour (10:00 inside 09:00-11:00)" "$rc:$(echo "$out" | grep -c 'shared deploy freeze (until 2026-11-10 11:00')" "1:1"
+jq -c '. + {projects:(.projects + {web:(.projects.web + {freeze:{from:"2026-11-10 08:00", to:"2026-11-10 10:00"}})})}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "freeze: its last minute is included (10:00 with to 10:00)" "$rc:$(grep -c 'vercel POST' "$CALLS")" "1:0"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --force "release fix" 2>&1)"; rc=$?
+expect "freeze: --force with a reason goes through" "$rc:$(grep -c 'vercel POST' "$CALLS")" "0:1"
+cp "$tmp/overrides.keep" "$DEPLOYS_CONFIG/overrides.json"
+# Approvals that expire: approvalsValidHours. The review of aaaa111 was given 2026-11-01 10:00, the clock says 2026-11-10 10:00.
+expect "an approved deploy journals when each approval was given" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '.approvals[0].at')" "2026-11-01T10:00:00Z"
+cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/overrides.keep"
+jq -c '. + {approvalsValidHours:24}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "expiry: an approval older than approvalsValidHours does not count" "$rc:$(grep -c 'vercel POST' "$CALLS")" "1:0"
+has "expiry: it says which expired and how old" "$out" "Expired (approvals count for 24 h): dev-two (review on PR #12, 216 h ago). Ask again."
+jq -c '. + {approvalsValidHours:300}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "expiry: within the hours it counts" "$rc:$(grep -c 'vercel POST' "$CALLS")" "0:1"
+expect "expiry: the journal says for how long approvals count" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -c '[.validHours, (.expired | length)]')" "[300,0]"
+jq -c '. + {approvalsValidHours:24}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --force "release needs it" 2>&1)"; rc=$?
+expect "expiry: --force journals the expired approvals" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -c '[.kind, .expired[0].user, .expired[0].ageHours]')" '0:["forced","dev-two",216]'
+jq -c '. + {approvalsValidHours:0}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "expiry: 0 hours is refused as a broken file" "$rc:$(echo "$out" | grep -c 'it must be a whole number of hours')" "1:1"
+cp "$tmp/overrides.keep" "$DEPLOYS_CONFIG/overrides.json"
+# The merge itself: a shared limit can be shortened on this Mac, not lengthened.
+merge_hours() {  # merge_hours <shared hours> <local hours>
+  ( CONFIG_DIR="$tmp/merge"; . lib/team.sh
+    jq -n --argjson files "[{\"repo\":\"acme/shop\",\"path\":\"deploy-center.json\",\"config\":{\"approvalsValidHours\":$1,\"projects\":{\"web\":{}}}}]" \
+      --argjson repos '{}' --argjson ign '[]' --argjson win null --argjson ov "{\"approvalsValidHours\":$2}" --argjson extra '{}' \
+      --arg ro "" --arg me "dev-one" --arg dir "$tmp" "$TEAM_MERGE" | jq -r '.projects.web.approvalsValidHours | "\(.value) \(.from)"' )
+}
+expect "expiry: this Mac can shorten the shared hours" "$(merge_hours 48 12)" "12 overrides.json"
+expect "expiry: this Mac cannot lengthen them" "$(merge_hours 48 500)" "48 acme/shop:deploy-center.json"
 
 fresh
 out="$(GH_HEAD=cccc333cccc333cccc333cccc333cccc333cccc "${D[@]}" deploy web 2>&1)"; rc=$?

@@ -93,7 +93,7 @@ deploys <p> set-key                     # Schlüssel im Schlüsselbund speichern
 
 ```bash
 deploys config [--json] [--refresh]     # die gültige Konfiguration und woher jeder Wert kommt
-deploys team add|remove owner/repo | list | refresh | journal
+deploys team add|remove owner/repo | list | refresh | journal | ask <project>
 deploys readonly [on|off]               # Beobachter-Modus: jeder ändernde Befehl wird abgelehnt
 ```
 

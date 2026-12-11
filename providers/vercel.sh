@@ -589,10 +589,12 @@ vercel_history() {
   vercel_call "/v6/deployments?app=$1&limit=$2" | jq -r "$VERCEL_META"'.deployments[]
     | [(.created/1000 | strftime("%Y-%m-%d %H:%M")), (.target // "preview"), .state,
        (((.meta // {} | vsha) // "")[0:7]), (.source // ""),
-       (if .ready and .buildingAt then "\(((.ready - .buildingAt)/1000) | floor)s" else "" end)]
+       (if .ready and .buildingAt then "\(((.ready - .buildingAt)/1000) | floor)s" else "" end),
+       # Who started it: the Vercel user, else the commit author GitHub names (a push deploys as its author).
+       ((.creator.username // .meta.githubCommitAuthorLogin // "") | tostring | gsub("[^A-Za-z0-9._@+-]"; ""))]
     # "-" for an empty field: BSD column merges empty fields and would shift the row.
     | map(if . == "" or . == null then "-" else . end) | @tsv' \
-    | (printf 'WHEN (UTC)\tTARGET\tSTATE\tCOMMIT\tSOURCE\tBUILD\n'; cat) | table
+    | (printf 'WHEN (UTC)\tTARGET\tSTATE\tCOMMIT\tSOURCE\tBUILD\tBY\n'; cat) | table
 }
 
 # Usage lines for the verbs that take more than a project.

@@ -41,14 +41,31 @@ your editor checks the file as you type.
 
 | Key | What it does |
 |---|---|
-| `approvals`, `health`, `window` at the top | Defaults for every project that deploys from this repo |
-| `projects.<name>` | One Vercel project or Render service: `platform`, `repo` (default: this repo), `branch`, `health`, `window`, `approvals`, `ignored` |
+| `approvals`, `health`, `window`, `freeze` at the top | Defaults for every project that deploys from this repo |
+| `projects.<name>` | One Vercel project or Render service: `platform`, `repo` (default: this repo), `branch`, `health`, `window`, `freeze`, `approvals`, `ignored` |
 | `ignored` | Left out of `deploys changed` and `deploy-changed` |
 | `groups.<name>` | Projects deployed together, in order. `deploys deploy shop` starts `shop-web` once `shop-api` is live |
 | `observers` | GitHub logins that may look but not deploy |
 
 `health` and `window` are stored and shown here. The safe-deploy checks use them (health check
 after a deploy, deploy windows). This file only says what they are.
+
+### A shared freeze
+
+`freeze` closes deploys for a span of days on every Mac that reads the file, whatever the window says:
+
+```json
+"freeze": [
+  { "from": "2026-12-20", "to": "2027-01-06", "reason": "Holidays", "tz": "Europe/Berlin" },
+  { "from": "2026-11-27 15:00", "to": "2026-11-27 23:00", "reason": "Launch" }
+]
+```
+
+`from` and `to` are both included: a date means the whole day, a date with `HH:MM` that minute, in `tz` (default UTC).
+At the top it holds for every project of the repo, under `projects.<name>` for one. Freezes add up: one in
+`overrides.json` on your Mac closes more, and nothing lifts one from the shared file. Inside a freeze, `deploys
+deploy`, `deploy-changed`, scheduled deploys and the app refuse with the reason and the end; `--force "why"` goes
+through and is journaled, like a closed window.
 
 ### Which repos are read
 
@@ -158,6 +175,25 @@ The same check runs wherever production deploys start: `deploys deploy`, `deploy
 `vercel deploy`, `render deploy` and the app's buttons. The app shows the end of the message;
 the whole message is in its log (Settings → Help → Open the error log).
 
+### Approvals that expire
+
+`"approvalsValidHours": 24` (at the top or per project) makes an approval count for 24 hours after it was given:
+the review's time, or when its person added the label. An older one is named in the refusal ("Expired (approvals
+count for 24 h): dev-two (review on PR #12, 30 h ago). Ask again.") and does not count. `overrides.json` on your Mac
+can shorten the hours, never lengthen them. The team journal keeps when each approval was given, how long they
+counted, and which had expired. An approval without a time (an older GitHub answer) still counts.
+
+### Asking for an approval from the chat
+
+`deploys team ask shop-web` says what a production deploy of `shop-web` still needs: the commit at its branch head,
+how many approvals it has and needs (expired ones named), and the pull request to approve. It starts nothing; the
+ask is written to the team journal (`asked`). `--json` gives the same as JSON.
+
+`integrations/notify/notify.sh --ask shop-web` posts it to the team chat (Slack, Teams, Discord, Telegram, ntfy or
+e-mail) with the pull request as the button. Whoever opens it approves there with a review, as GitHub knows them;
+the next `deploys deploy shop-web` counts it (within `approvalsValidHours`, if set). Without a pull request the
+button opens the commit, and the message names the label route. When the approvals are there, nothing is posted.
+
 ### `--force`
 
 ```bash
@@ -178,6 +214,16 @@ deploys deploy shop
 This starts the members of `groups.shop` in order. Each one waits until the one before is live
 (`deploys watch`). A failure stops the rest. Every member goes through the observer and approval
 checks on its own.
+
+## Who deployed what
+
+Every line `deploys` writes to the journal names who ran it, in `by`: `DEPLOYS_BY` when it is set (a CI job sets
+the GitHub actor there), else your GitHub login as `gh` gave it last (from the cache, no network), else the account
+on this Mac. `deploys timeline` shows it ("– by dev-one"), and `integrations/notify/watch.sh` puts it into the
+message as "Started by".
+
+`deploys history <project>` has a BY column where the platform says who started a deploy: Vercel (the user, or the
+commit author GitHub names for a push) and Netlify (the committer).
 
 ## Files
 
