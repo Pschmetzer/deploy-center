@@ -1374,8 +1374,11 @@ journal_add() {  # journal_add <platform> <name> <result> <detail>
   if [ -n "$det" ] && declare -F af_mask >/dev/null; then
     det="$(printf '%s' "$det" | af_mask 2>/dev/null)" || det="[detail not stored: it could not be masked]"
   fi
-  jq -nc --arg p "$p" --arg n "$2" --arg r "$3" --arg d "$det" --arg h "$prev" \
-    '{at:(now | floor | todate), platform:$p, name:$n, result:$r, seconds:null, detail:$d, prevHash:(if $h == "" then null else $h end)}' >> "$f" 2>/dev/null \
+  # Who ran it (lib/team.sh: DEPLOYS_BY, the GitHub login, the account), for "who deployed what".
+  local by=""; if declare -F journal_by >/dev/null; then by="$(journal_by)"; fi
+  jq -nc --arg p "$p" --arg n "$2" --arg r "$3" --arg d "$det" --arg h "$prev" --arg by "$by" \
+    '{at:(now | floor | todate), platform:$p, name:$n, result:$r, seconds:null, detail:$d}
+     + (if $by == "" then {} else {by:$by} end) + {prevHash:(if $h == "" then null else $h end)}' >> "$f" 2>/dev/null \
     || echo "Warning: could not write the history ($f): the disk may be full or the file read-only; this action is not in it" >&2
   [ -z "$locked" ] || file_unlock "$f"
 }
