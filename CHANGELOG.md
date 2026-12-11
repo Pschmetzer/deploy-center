@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: dir:<text> in the search looks only at the folder name.
 - Claude Code sessions window: is:named in the search finds sessions with an own name.
 - Main list: ⌥⌘D opens the dashboard of the highlighted row at its host.
 - Main list: ⌥⌘X turns "Critical" on or off for the highlighted row.

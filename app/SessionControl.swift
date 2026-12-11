@@ -596,6 +596,11 @@ enum SessionControlText {
         case "is:quiet": return { isQuiet($0) }
         default:
             // `tool:bash` (IDEEN-29 2): the last step was this tool; case is ignored, an empty name matches nothing.
+            // `dir:shop` (IDEEN-30 2): only the folder as shown (masked in demo mode), a part is enough.
+            if w.hasPrefix("dir:") {
+                let part = String(w.dropFirst(4))
+                return { !part.isEmpty && Demo.mask($0.folder).lowercased().contains(part) }
+            }
             guard w.hasPrefix("tool:") else { return nil }
             let name = String(w.dropFirst(5))
             return { !name.isEmpty && ($0.lastTool ?? "").lowercased() == name }
@@ -1344,8 +1349,8 @@ struct SessionControlView: View {
                         .background(Button("") { searchFocused = true }.keyboardShortcut("f").hidden())
                         // Esc empties the search (IDEEN-26 8), as in the main window's list.
                         .onExitCommand { if EscapeClear.applies(search: search, onlyChanged: false) { search = "" } }
-                        .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking and is:quiet test the state, is:named an own name; tool:bash the last step",
-                                "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking und is:quiet prüfen den Zustand, is:named einen eigenen Namen; tool:bash den letzten Schritt"))
+                        .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking and is:quiet test the state, is:named an own name; tool:bash the last step, dir:shop only the folder",
+                                "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking und is:quiet prüfen den Zustand, is:named einen eigenen Namen; tool:bash den letzten Schritt, dir:shop nur den Ordner"))
                     if let n = SessionControlText.searchCount(store.live, search, labels: store.labels, demo: Demo.on) {
                         Text(n).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                             .help(L("Sessions the search finds, of all running ones", "Sitzungen, die die Suche findet, von allen laufenden"))
