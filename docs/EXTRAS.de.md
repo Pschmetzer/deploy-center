@@ -176,7 +176,8 @@ Eine Checkliste ist eine Erinnerung: nichts wartet auf ein Häkchen, und kein De
 auf und lässt keinen durch (dafür gibt es [Regeln und das Deploy-Fenster](SAFE-DEPLOY.de.md)). `add` und `remove` ändern
 `checklists.json` und sind im Beobachter-Modus verboten; ein Punkt, der wie ein Geheimnis aussieht, wird abgelehnt. `deploys lint`
 nennt Datei, Regel und Problem (`rule 2: "from" must be HH:MM`) und endet mit 1; `deploys doctor` prüft Werkzeuge und Zugänge,
-`lint` deine Dateien.
+`lint` deine Dateien. Die Felder werden geprüft in window, budget, slo, checklists, limits (`max`, `per`), oncall (Daten, Namen,
+Tausch), snoozed, deploy-at und owners; die übrigen Dateien nur auf gültiges JSON.
 ## whatsnew: was ein Update gebracht hat
 
 ```bash

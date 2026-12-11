@@ -9,13 +9,13 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde.
 
 1. `morning` nennt, wer heute Bereitschaft hat (mit Tausch), und die offenen `claim`s mit Notiz. Beleg: `morning` liest Journal, PRs und Autofix; wer morgens liest, sucht die Bereitschaft in `oncall`. Status: PR.
 2. `handover` nennt, wer jetzt Bereitschaft hat und wer als Nächstes ab wann, und die offenen `claim`s. Beleg: `handover` ist für die nächste Person gedacht, nennt sie aber nicht. Status: PR.
-3. `deploys oncall at <YYYY-MM-DD>` – wer an einem Tag Bereitschaft hat, Tausch eingerechnet; `--json`. Beleg: `oncall list` zeigt Einträge ab einem Tag; wer einen bestimmten Tag wissen will, rechnet selbst. Status: offen.
+3. `deploys oncall at <YYYY-MM-DD>` – wer an einem Tag Bereitschaft hat, Tausch eingerechnet; `--json`. Beleg: `oncall list` zeigt Einträge ab einem Tag; wer einen bestimmten Tag wissen will, rechnet selbst. Status: PR.
 
 ## Sicherungen
 
-4. `doctor --text` nennt das Alter der neuesten Journal-Sicherung: `ok` bis 14 Tage, sonst `FIX … -> deploys journal backup`; ohne Journal keine Zeile. Beleg: `journal backup` gibt es, aber nichts erinnert daran. Status: offen.
-5. `tips` kennt `journal backup` und `journal restore`: ein Tipp, wenn es ein Journal, aber keine Sicherung gibt. Beleg: `tips` nennt nur Befehle, die Einstellungsdateien hinterlassen. Status: offen.
-6. `lint` prüft die Felder von `limits.json` (`n/h`, `n/d`), `oncall.json` (Datum, Name, Tausch), `snoozed.json` (Zeitpunkt), `deploy-at.json` und `owners.json`, nicht nur die JSON-Syntax. Beleg: `lint` prüft diese Dateien heute nur auf gültiges JSON. Status: offen.
+4. `doctor --text` nennt das Alter der neuesten Journal-Sicherung: `ok` bis 14 Tage, sonst `FIX … -> deploys journal backup`; ohne Journal keine Zeile. Beleg: `journal backup` gibt es, aber nichts erinnert daran. Status: PR.
+5. `tips` kennt `journal backup` und `journal restore`: ein Tipp, wenn es ein Journal, aber keine Sicherung gibt. Beleg: `tips` nennt nur Befehle, die Einstellungsdateien hinterlassen. Status: PR.
+6. `lint` prüft die Felder von `limits.json` (`n/h`, `n/d`), `oncall.json` (Datum, Name, Tausch), `snoozed.json` (Zeitpunkt), `deploy-at.json` und `owners.json`, nicht nur die JSON-Syntax. Beleg: `lint` prüft diese Dateien heute nur auf gültiges JSON. Status: PR.
 
 ## Zeiten
 
