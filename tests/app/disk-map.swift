@@ -2,7 +2,7 @@
 import AppKit
 
 func suite_disk_map() {
-    let h = "/Users/someone"
+    let h = "/Users/you"
     expect("map: a folder in Downloads", DiskMapText.trashable(h + "/Downloads/old-videos", home: h), true)
     expect("map: Downloads itself", DiskMapText.trashable(h + "/Downloads", home: h), false)
     expect("map: a project named like a standard folder", DiskMapText.trashable(h + "/code/MusicPlayer", home: h), false)
