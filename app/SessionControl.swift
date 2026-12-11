@@ -168,6 +168,11 @@ enum SessionControlText {
           "Das sieht nach einem Schlüssel oder Passwort aus. Nachrichten werden als Text gespeichert und landen im Verlauf der Sitzung.")
     }
 
+    /// The stuck limits by command word (`deploys control limit --json`), by name: "xcodebuild · 45 min" (IDEEN-20 7).
+    static func limitLines(_ limits: [String: Double]) -> [String] {
+        limits.sorted { $0.key.lowercased() < $1.key.lowercased() }.map { "\($0.key) · \(Int($0.value)) min" }
+    }
+
     /// The stuck reasons `deploys control list` gives (in English) in the app's language (IDEEN-20 6).
     /// An unknown text stays as it came.
     static func reasonText(_ r: String) -> String {
@@ -486,6 +491,12 @@ final class SessionControlStore: ObservableObject {
                                                                     "\(Demo.mask(s.folder)) soll anhalten und berichten."))
     }
 
+    /// The stuck limits in force (IDEEN-20 7); only reads.
+    func limits() async -> Result<[String: Double], Error> {
+        do { return .success(try await Tool.json(["control", "limit", "--json"], as: [String: Double].self, timeout: 30)) }
+        catch { return .failure(error) }
+    }
+
     /// What was handed to the session, the last 20 (IDEEN-20 3); only reads.
     func log(_ s: ControlSession) async -> Result<ControlLog, Error> {
         do { return .success(try await Tool.json(["control", "log", s.session, "--last", "20", "--json"], as: ControlLog.self, timeout: 30)) }
@@ -539,6 +550,10 @@ struct SessionControlView: View {
     @State private var logFor: ControlSession?
     @State private var logLines: [String]?
     @State private var logError: String?
+    /// The limits popover (IDEEN-20 7): its lines once read, or the error.
+    @State private var showLimits = false
+    @State private var limitLines: [String]?
+    @State private var limitsError: String?
     /// The sheet for one message to all waiting sessions (IDEEN-21 4).
     @State private var composingAll = false
     /// Only the sessions that hang (IDEEN-18 5); remembered.
@@ -567,6 +582,11 @@ struct SessionControlView: View {
                                 "Alle Sitzungen als kurze Markdown-Liste kopieren (Befehle maskiert, ohne Sitzungs-IDs)"))
                         .accessibilityLabel(L("Copy report", "Bericht kopieren"))
                 }
+                Button { limitLines = nil; limitsError = nil; showLimits = true } label: { Image(systemName: "timer") }
+                    .buttonStyle(.borderless)
+                    .help(L("How long a Bash call may run before the session counts as stuck", "Wie lange ein Bash-Aufruf laufen darf, bevor die Sitzung als hängend gilt"))
+                    .accessibilityLabel(L("Stuck limits", "Grenzen fürs Hängen"))
+                    .popover(isPresented: $showLimits) { limitsPopover }
                 if SessionControlText.waitingTargets(store.live).count >= 2 {
                     Button(L("Message all waiting …", "Allen wartenden schreiben …")) { text = ""; composingAll = true }
                         .controlSize(.small)
@@ -728,6 +748,31 @@ struct SessionControlView: View {
                     }.keyboardShortcut(.defaultAction).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }.padding(16).frame(width: 420)
+        }
+    }
+
+    private var limitsPopover: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(L("Stuck limits", "Grenzen fürs Hängen")).font(.headline)
+            if let e = limitsError {
+                Text(e).foregroundStyle(.secondary)
+            } else if let lines = limitLines {
+                ForEach(lines, id: \.self) { Text($0).font(.system(.caption, design: .monospaced)) }
+                Text(L("A call whose command contains the word may run this long; any other the default (20 min unless set otherwise).",
+                       "Ein Aufruf, dessen Befehl das Wort enthält, darf so lange laufen; jeder andere die Vorgabe (20 min, wenn nicht anders gesetzt)."))
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(L("Change it in Terminal: deploys control limit <word> <minutes>", "Ändern im Terminal: deploys control limit <Wort> <Minuten>"))
+                    .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            } else {
+                ProgressView().controlSize(.small)
+            }
+        }
+        .padding(12).frame(width: 340)
+        .task {
+            switch await store.limits() {
+            case .success(let l): limitLines = SessionControlText.limitLines(l)
+            case .failure(let e): limitsError = LogTools.maskSecrets(e.localizedDescription)
+            }
         }
     }
 
