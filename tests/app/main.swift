@@ -38,6 +38,7 @@ MainActor.assumeIsolated {
     suite_round18_main()
     suite_round17_queuecache()
     suite_round27_wait()
+    suite_round27_name()
     suite_round26_event()
     suite_round26_keys()
     suite_round26_stopall()

@@ -457,9 +457,18 @@ enum SessionControlText {
             return a != b ? a < b : ($0.folder.lowercased(), $0.session) < ($1.folder.lowercased(), $1.session)
         }
     }
-    /// The list in the order the picker names: "idle", "load", "new", or the usual one.
-    static func ordered(_ live: [ControlSession], by order: String) -> [ControlSession] {
+    /// "By name" (IDEEN-27 2): the stuck ones stay on top, then by the own name, else the folder, case ignored.
+    static func byName(_ live: [ControlSession], labels: [String: String], demo: Bool) -> [ControlSession] {
+        let name = { (s: ControlSession) in (label(s, labels: labels, demo: demo) ?? s.folder).lowercased() }
+        return live.sorted {
+            let a = ($0.stuck ? 0 : 1, name($0), $0.session), b = ($1.stuck ? 0 : 1, name($1), $1.session)
+            return a < b
+        }
+    }
+    /// The list in the order the picker names: "idle", "load", "new", "name" (with `labels`), or the usual one.
+    static func ordered(_ live: [ControlSession], by order: String, labels: [String: String] = [:], demo: Bool = false) -> [ControlSession] {
         switch order {
+        case "name": return byName(live, labels: labels, demo: demo)
         case "idle": return byIdle(live)
         case "load": return byLoad(live)
         case "new": return byStart(live)
@@ -1127,6 +1136,7 @@ struct SessionControlView: View {
                         Text(L("Longest idle first", "Am längsten still zuerst")).tag("idle")
                         Text(L("Most load first", "Höchste Last zuerst")).tag("load")
                         Text(L("Newest first", "Neueste zuerst")).tag("new")
+                        Text(L("By name", "Nach Name")).tag("name")
                     }
                     .labelsHidden().fixedSize().controlSize(.small)
                     .help(L("The order of the sessions; the stuck ones stay on top", "Reihenfolge der Sitzungen; hängende bleiben oben"))
@@ -1183,7 +1193,7 @@ struct SessionControlView: View {
             } else {
                 ScrollView {
                     VStack(spacing: 8) {
-                        let ordered = SessionControlText.waitingFirst(SessionControlText.pinnedFirst(SessionControlText.ordered(store.live, by: sortOrder), pinned: store.pinned), waitingFirstOn)
+                        let ordered = SessionControlText.waitingFirst(SessionControlText.pinnedFirst(SessionControlText.ordered(store.live, by: sortOrder, labels: store.labels, demo: Demo.on), pinned: store.pinned), waitingFirstOn)
                         let found = SessionControlText.byOrigin(SessionControlText.onlyWaiting(SessionControlText.shown(ordered, onlyStuck: onlyStuck), onlyWaitingOn), originFilter)
                             .filter { SessionControlText.matches($0, search, label: SessionControlText.label($0, labels: store.labels, demo: Demo.on)) }
                         let quiet = SessionControlText.hidingQuiet(found, hideQuiet, pinned: store.pinned)
