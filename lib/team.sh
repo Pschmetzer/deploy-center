@@ -352,6 +352,16 @@ team_gate() {
   if [ "$(jq -r '.readonly.value' <<< "$eff")" = true ]; then
     die "Observer mode ($(jq -r '.readonly.from' <<< "$eff")): $me may look, not deploy. Deploying $p is refused."
   fi
+  # The freeze and the window once more, with the name and repo the platform answered: freeze_check
+  # saw the name as typed (a Render srv- id finds no project), and a repo known only now was not read.
+  local shut; shut="$(TEAM_EFF_CACHE="$eff" team_window_denied "$p")"
+  if [ -n "$shut" ]; then
+    if [ "${forced:-}" != 1 ] && [ -z "${DEPLOYS_FORCE_REASON:-}" ]; then die "No deploys of $p now: $shut. To deploy anyway: --force \"why\""; fi
+    # Forced: journaled here when freeze_check did not see it (it journals what it saw itself).
+    if [[ "${frozen:-}" != *"$shut"* ]] && declare -F journal_add >/dev/null; then
+      journal_add "$plat" "$p" forced "Deployed in the window \"$p: $shut\": ${DEPLOYS_FORCE_REASON:-${force_reason:-}}"
+    fi
+  fi
   need="$(jq -r --arg p "$p" '.projects[$p].approvals.value // 0' <<< "$eff")"
   local from; from="$(jq -r --arg p "$p" '.projects[$p].approvals.from' <<< "$eff")"
   # Only a whole number counts. "two", true or 1.5 must not read as "no approval needed": the rule
