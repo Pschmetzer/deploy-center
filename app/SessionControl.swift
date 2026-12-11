@@ -199,6 +199,11 @@ enum SessionControlText {
         return Array(all.filter { !$0.live && ($0.lastAt.map { t - $0 <= 600 && t - $0 >= -60 } ?? false) }
             .sorted { ($0.lastAt ?? 0) > ($1.lastAt ?? 0) }.prefix(5))
     }
+    /// " · ran 2 h" after an ended line (IDEEN-28 7): from its start to its last event; nil without both.
+    static func ranFor(_ s: ControlSession) -> String? {
+        guard let start = s.startedAt, start > 0, let end = s.lastAt, end > start else { return nil }
+        return L(" · ran \(span(Int(end - start)))", " · lief \(span(Int(end - start)))")
+    }
     /// The "Just ended" lines without those hidden by the person (IDEEN-27 7); one that ends later shows again.
     static func unhiddenEnded(_ ended: [ControlSession], hidden: Set<String>) -> [ControlSession] {
         ended.filter { !hidden.contains($0.session) }
@@ -251,6 +256,11 @@ enum SessionControlText {
         guard let a = atSend, let n = now, n > a else { return nil }
         let d = Int(n - a)
         return d == 1 ? L("since then 1 step", "seitdem 1 Schritt") : L("since then \(d) steps", "seitdem \(d) Schritte")
+    }
+
+    /// The rows of all stuck sessions as text for a chat (IDEEN-28 8), one per line; empty when none is stuck.
+    static func stuckText(_ live: [ControlSession]) -> String {
+        live.filter { $0.live && $0.stuck }.map(rowText).joined(separator: "\n")
     }
 
     /// "Sent 2 min ago: What is the status?" under the row (IDEEN-19 6): one line, masked, cut at 60 characters.
@@ -1151,6 +1161,12 @@ struct SessionControlView: View {
                     .help(L("How long a Bash call may run before the session counts as stuck", "Wie lange ein Bash-Aufruf laufen darf, bevor die Sitzung als hängend gilt"))
                     .accessibilityLabel(L("Stuck limits", "Grenzen fürs Hängen"))
                     .popover(isPresented: $showLimits) { limitsPopover }
+                if store.stuckCount > 0 {
+                    Button(L("Copy stuck", "Hängende kopieren")) { Pasteboard.copy(SessionControlText.stuckText(store.live)) }
+                        .controlSize(.small)
+                        .help(L("Copy the rows of the stuck sessions as text for a chat (secrets masked)",
+                                "Die Zeilen der hängenden Sitzungen als Text für einen Chat kopieren (Geheimnisse maskiert)"))
+                }
                 if SessionControlText.stopAllQuestion(store.live) != nil {
                     Button(L("Ask all stuck to stop …", "Alle hängenden stoppen lassen …")) { Task { await store.stopAll() } }
                         .controlSize(.small)
@@ -1318,7 +1334,7 @@ struct SessionControlView: View {
                                 .help(L("Hide these until another session ends", "Diese ausblenden, bis eine weitere Sitzung endet"))
                         }
                         ForEach(ended) { e in
-                            Text(SessionControlText.endedLine(e, now: Date())).font(.caption)
+                            Text(SessionControlText.endedLine(e, now: Date()) + (SessionControlText.ranFor(e) ?? "")).font(.caption)
                                 // Right-click: the command that resumes it (IDEEN-27 3); only copied.
                                 .contextMenu {
                                     if let c = SessionControlText.resumeCommand(e) {

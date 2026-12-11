@@ -56,3 +56,36 @@ import AppKit
     expect("28-6 is:working with a word", [stuck, waits, works].filter { SessionControlText.matches($0, "is:working shop") }.map(\.session), ["k"])
     expect("28-6 unknown token is text", SessionControlText.matches(works, "is:gone"), false)
 }
+
+@MainActor func suite_round28_ran() {
+    // 7: how long an ended session ran.
+    let json = #"{"session":"e","cwd":"/w/shop","pid":1,"state":"ended","lastAt":8200,"lastEvent":"SessionEnd","lastTool":null,"bash":null,"alive":false,"calls":[],"idleS":null,"bashS":null,"pending":false,"reason":null,"stuck":false,"startedAt":1000}"#
+    let e = try! JSONDecoder().decode(ControlSession.self, from: Data(json.utf8))
+    expect("28-7 ran", SessionControlText.ranFor(e) ?? "nil", L(" · ran 2 h", " · lief 2 h"))
+    expect("28-7 no start", SessionControlText.ranFor(controlSession20("a", state: "ended")) ?? "nil", "nil")
+}
+
+@MainActor func suite_round28_copystuck() {
+    // 8: the stuck rows, one per line.
+    let a = controlSession("a", state: "working", stuck: true), b = controlSession("b", state: "working", stuck: true)
+    let c = controlSession("c", state: "working")
+    expect("28-8 two lines", SessionControlText.stuckText([a, c, b]).components(separatedBy: "\n").count, 2)
+    expect("28-8 same as the row", SessionControlText.stuckText([a]), SessionControlText.rowText(a))
+    expect("28-8 none", SessionControlText.stuckText([c]), "")
+}
+
+@MainActor func suite_round28_pageskey() {
+    // 9: ⌥⌘T is in the shortcut sheet once, in the main list.
+    expect("28-9 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘T" }.count, 1)
+    expect("28-9 in the main list", ShortcutCatalog.groups.first?.entries.contains { $0.keys == "⌥⌘T" } ?? false, true)
+}
+
+@MainActor func suite_round28_budgetkey() {
+    // 10: Vercel only; the draft as the sheet shows it.
+    expect("28-10 vercel", ListKeys.canEditBudget(item(.vercel)), true)
+    expect("28-10 not render", ListKeys.canEditBudget(item(.render)), false)
+    expect("28-10 whole", ListKeys.budgetDraft(20), "20")
+    expect("28-10 cents", ListKeys.budgetDraft(12.5), "12.50")
+    expect("28-10 none", ListKeys.budgetDraft(nil), "")
+    expect("28-10 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘B" }.count, 1)
+}
