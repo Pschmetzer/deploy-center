@@ -121,11 +121,9 @@ control_end_tree() {
   pids="$(printf '%s\n' "$rows" | awk -F'\t' -v r="$root" '{ kids[$2] = kids[$2] " " $1 }
     function walk(p,   k, m, i) { print p; m = split(kids[p], k, " "); for (i = 1; i <= m; i++) walk(k[i]) }
     END { walk(r) }')"
-  # shellcheck disable=SC2086
-  kill -TERM $pids 2>/dev/null || true
+  printf '%s\n' "$pids" | xargs kill -TERM 2>/dev/null || true
   sleep 3
-  # shellcheck disable=SC2086
-  kill -KILL $pids 2>/dev/null || true
+  printf '%s\n' "$pids" | xargs kill -KILL 2>/dev/null || true
 }
 
 x_control_main() {
