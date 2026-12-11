@@ -151,7 +151,9 @@ struct SampleTourView: View {
     private func row(_ p: SampleProject) -> some View {
         HStack(spacing: 10) {
             Toggle("", isOn: Binding(get: { ticked.contains(p.id) },
-                                     set: { if $0 { ticked.insert(p.id) } else { ticked.remove(p.id) } }))
+                                     set: { on in
+                                         if on { _ = ticked.insert(p.id) } else { _ = ticked.remove(p.id) }
+                                     }))
                 .labelsHidden().disabled(!SampleTour.waits(p) || running)
                 .accessibilityLabel(L("Tick \(p.name)", "\(p.name) anhaken"))
             VStack(alignment: .leading, spacing: 2) {
