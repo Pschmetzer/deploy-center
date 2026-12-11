@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys schedule skip 2026-12-24 2026-12-31` leaves fixed days (holidays) out of the daily deploy, not only the next runs; `--undo` takes a day back, `schedule status` and `agenda` show them
 - Security: a Netlify build hook URL (anyone with it can start a build) no longer shows in the process list: `deploys netlify deploy` hands it to curl on stdin, and the stored hooks reach `jq` from a file instead of an argument. A Cloudflare token from the environment with a quote or line break is refused like the other keys, and a deploy hook's curl errors go to a private temp file
 - `deploys oncall swap <date> <name>` puts someone else on call for one day without rewriting the rota (`--undo` takes it back); `oncall`, `oncall list`, the digest and `failing` name the swap on its day
 - `deploys settings backup`: several backups in one second no longer reuse the number of one already removed, so the newest backup is never taken for an older one and removed by `--keep`
