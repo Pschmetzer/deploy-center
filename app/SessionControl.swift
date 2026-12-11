@@ -258,6 +258,11 @@ enum SessionControlText {
         return d == 1 ? L("since then 1 step", "seitdem 1 Schritt") : L("since then \(d) steps", "seitdem \(d) Schritte")
     }
 
+    /// The rows of all stuck sessions as text for a chat (IDEEN-28 8), one per line; empty when none is stuck.
+    static func stuckText(_ live: [ControlSession]) -> String {
+        live.filter { $0.live && $0.stuck }.map(rowText).joined(separator: "\n")
+    }
+
     /// "Sent 2 min ago: What is the status?" under the row (IDEEN-19 6): one line, masked, cut at 60 characters.
     static func sentNote(_ text: String, at: Date, now: Date) -> String {
         let one = LogTools.maskSecrets(text.replacingOccurrences(of: "\n", with: " "))
@@ -1156,6 +1161,12 @@ struct SessionControlView: View {
                     .help(L("How long a Bash call may run before the session counts as stuck", "Wie lange ein Bash-Aufruf laufen darf, bevor die Sitzung als hängend gilt"))
                     .accessibilityLabel(L("Stuck limits", "Grenzen fürs Hängen"))
                     .popover(isPresented: $showLimits) { limitsPopover }
+                if store.stuckCount > 0 {
+                    Button(L("Copy stuck", "Hängende kopieren")) { Pasteboard.copy(SessionControlText.stuckText(store.live)) }
+                        .controlSize(.small)
+                        .help(L("Copy the rows of the stuck sessions as text for a chat (secrets masked)",
+                                "Die Zeilen der hängenden Sitzungen als Text für einen Chat kopieren (Geheimnisse maskiert)"))
+                }
                 if SessionControlText.stopAllQuestion(store.live) != nil {
                     Button(L("Ask all stuck to stop …", "Alle hängenden stoppen lassen …")) { Task { await store.stopAll() } }
                         .controlSize(.small)
