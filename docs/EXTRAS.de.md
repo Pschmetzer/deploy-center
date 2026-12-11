@@ -71,6 +71,16 @@ deploys slo off
 
 `slo` zählt wie `deploys digest`: Starts gegen Starts plus Fehlschläge. Ein Projekt ohne beides im Zeitraum wird nicht bewertet.
 `set` und `off` werden im Beobachter-Modus abgelehnt.
+## overdue: aus dem eigenen Takt
+
+```bash
+deploys overdue                      # jedes Projekt gegen seinen eigenen Takt: überfällig nach dem Dreifachen des üblichen Abstands
+deploys overdue --factor 5 --min 6 --json
+```
+
+Der übliche Abstand ist der Median der Zeit zwischen den Deploys eines Projekts in den letzten `--days` (180). Ein Projekt braucht
+`--min` (4) Deploys, um einen Takt zu haben. `deploys idle` fragt andersherum: kein Deploy seit einer festen Zahl von Tagen. Exit 1,
+wenn eines überfällig ist.
 
 ## Einen neuen hinzufügen
 

@@ -71,6 +71,15 @@ deploys slo off
 
 `slo` counts like `deploys digest`: starts against starts plus failures. A project with neither in the period is not rated.
 `set` and `off` are refused in observer mode.
+## overdue: off its own pace
+
+```bash
+deploys overdue                      # each project against its own pace: overdue after 3x its usual gap
+deploys overdue --factor 5 --min 6 --json
+```
+
+The usual gap is the median time between a project's deploys in the last `--days` (180). A project needs `--min` (4) deploys
+to have a pace. `deploys idle` asks the other way round: no deploy for a fixed number of days. Exit 1 when one is overdue.
 
 ## Adding one
 

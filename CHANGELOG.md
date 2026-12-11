@@ -8,6 +8,7 @@
 - CLI: `deploys flaky` names projects whose build fails and passes again within 30 minutes without a new commit (a retry helped: a flaky test, a slow registry), from the journal; `--within`, `--min`, `--json`
 - CLI: `deploys besttime` names the weekday and hour when your deploys went best and worst, from the journal, and with `--next` the next good slot that the deploy window leaves open
 - CLI: `deploys slo` checks each project against a goal for how many deploys work (`deploys slo set 95`, or `--goal` for one run) and exits 1 when one is below it, for cron and CI; from the journal
+- CLI: `deploys overdue` names projects that usually deploy at a steady pace and now have not for more than three times their usual gap, from the journal; exit 1 for scripts
 - CI: the weekly run lists its five slowest steps in the run summary (`scripts/ci-step-times.py`)
 - A deploy that takes twice its usual time, or has not reached its build after ten minutes, shows "Stuck? Log" next to its state, also while it is still starting
 - CI: a pull request that changes only docs, the website or Markdown skips the two macOS jobs (`scripts/ci-mac-needed.sh`); a new `ci-ok` job always runs and is red when any needed job failed
