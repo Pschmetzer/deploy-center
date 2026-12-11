@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: "Hide quiet" hides sessions that did nothing for over two hours and wait for nothing.
 - Examples: the workflow examples of the GitHub Action, the digest and the approval flow use a release tag of the action (`@v0.16.0`, moved by each release) instead of `@main`, as SECURITY.md asks; `scripts/check-workflows.py` now holds every example workflow to the same rules as the repo's own (pinned actions, no `pull_request_target`, no `${{ }}` in `run:`)
 - `deploys tips` suggests `deploys journal backup` (and `journal restore`) once there is a journal and no copy of it
 - Claude Code sessions window: sort by load, the session with the most CPU first.

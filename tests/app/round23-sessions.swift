@@ -47,3 +47,21 @@ import AppKit
     expect("23-4 picker: load", SessionControlText.ordered([low, high], by: "load").map(\.session), ["high", "low"])
     expect("23-4 picker: usual order kept", SessionControlText.ordered([low, high], by: "folder").map(\.session), ["low", "high"])
 }
+
+@MainActor func suite_round23_quiet() {
+    // 5: quiet = over two hours without a step and nothing waits on the person; pinned ones stay.
+    let old = controlSession("old", state: "working", idleS: 9000)
+    let fresh = controlSession("fresh", state: "working", idleS: 600)
+    let waits = controlSession("waits", state: "waiting", idleS: 9000)
+    let hangs = controlSession("hangs", state: "working", idleS: 9000, stuck: true)
+    expect("23-5 old is quiet", SessionControlText.isQuiet(old), true)
+    expect("23-5 fresh is not", SessionControlText.isQuiet(fresh), false)
+    expect("23-5 waiting is not", SessionControlText.isQuiet(waits), false)
+    expect("23-5 stuck is not", SessionControlText.isQuiet(hangs), false)
+    let r = SessionControlText.hidingQuiet([old, fresh, waits], true, pinned: [])
+    expect("23-5 hidden", r.shown.map(\.session), ["fresh", "waits"])
+    expect("23-5 hidden count", r.hidden, 1)
+    expect("23-5 pinned stays", SessionControlText.hidingQuiet([old, fresh], true, pinned: ["old"]).hidden, 0)
+    expect("23-5 off", SessionControlText.hidingQuiet([old, fresh], false, pinned: []).shown.count, 2)
+    expect("23-5 text", SessionControlText.quietHidden(2), L("2 quiet sessions hidden (nothing done for over 2 h)", "2 ruhige Sitzungen ausgeblendet (seit über 2 h nichts getan)"))
+}
