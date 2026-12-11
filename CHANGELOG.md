@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys handover` names who is on call now and who is next from which day, and the open claims; `--json` has `onCall` and `claims`
 - `deploys morning` names who is on call today (a swap counted) and the open claims with their notes; `--json` has them as `onCall` and `claims`
 - `deploys self-update --check` names `deploys whatsnew --since <your version>` when an update is out, and `--json` has it as `whatsnew`
 - `deploys doctor --text` also checks the settings files as `deploys lint` does: a broken `window.json` is a `FIX` line (and `--strict` exits 1)
