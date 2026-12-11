@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Autofix says where each hand-over stands instead of only "Claude is fixing it": how long it has run, the build error, the commit and four steps (handed over, PR, merged, live). The menu bar lists every hand-over of the last 24 hours with its result, including fixes that went live or builds that turned green again, and opens its PR or session.
 - "Where is the space?" in the Free Disk Space window, and `deploys disk map`: every folder of 0.5 GB and more on the Mac with what it is (git history, dependencies, worktrees, Claude, Docker, caches, chat media, models, system) and what can be done, the APFS Data volume against what was found, simulator runtimes and files of 2 GB and more.
 
 - Free Disk Space shows how long measuring, checking and freeing run, and how long they took last time. After how many days Claude Code transcripts go is a setting (3, 7, 14 or 30 days; `deploys disk transcript-days <n>`).

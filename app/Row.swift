@@ -28,6 +28,7 @@ struct Row: View {
     @State private var hoverTask: Task<Void, Never>?
     var search = ""
     var autofix: RowAutofix? = nil
+    var autofixFire: AutofixReport.Fire? = nil
     var allowedUntil: Date? = nil
     var autofixBusy = false
     var onAutofix: (() -> Void)? = nil
@@ -108,7 +109,7 @@ struct Row: View {
                 // One figure per row; the rest is in the tooltip and for VoiceOver.
                 HStack(spacing: 6) {
                     keyFigure
-                    AgentChips(autofix: autofix, allowedUntil: allowedUntil, busy: autofixBusy, onFix: onAutofix, onDeployMerged: onDeployMerged,
+                    AgentChips(autofix: autofix, allowedUntil: allowedUntil, fire: autofixFire, busy: autofixBusy, onFix: onAutofix, onDeployMerged: onDeployMerged,
                                onDismiss: onDismissAutofix)
                     // A list read only in part: a quiet mark, the reason in its tooltip.
                     let gaps = Self.gapTexts(item)
@@ -506,6 +507,8 @@ struct Row: View {
 struct AgentChips: View {
     let autofix: RowAutofix?
     let allowedUntil: Date?
+    /// The hand-over behind the chip: how long, which error, which steps are done.
+    var fire: AutofixReport.Fire? = nil
     var busy = false
     var onFix: (() -> Void)? = nil
     /// A merged fix: the chip ticks the row and asks to put it live (the PR is in the row's menu).
@@ -515,7 +518,7 @@ struct AgentChips: View {
 
     static func text(_ a: RowAutofix) -> String {
         switch a {
-        case .fixing: return L("Claude is fixing it", "Claude behebt gerade")
+        case .fixing: return L("Claude is fixing it · no PR yet", "Claude behebt gerade · noch kein PR")
         case .waiting(.rateLimit): return L("Autofix waits for the rate limit", "Autofix wartet auf das Rate-Limit")
         case .waiting(.starting): return L("Handing over to Claude …", "Übergabe an Claude …")
         case .waiting(.unclear): return L("Hand-over not confirmed", "Übergabe nicht bestätigt")
@@ -581,6 +584,19 @@ struct AgentChips: View {
         }
     }
 
+    /// The chip's words: with the hand-over known, "for 12 min" instead of a bare "fixing".
+    private func label(_ a: RowAutofix) -> String {
+        if case .fixing = a, let fire { return fire.progressText() }
+        return Self.text(a)
+    }
+    /// Steps, error and commit; else the short reason.
+    private func tip(_ a: RowAutofix, link: URL? = nil) -> String {
+        var lines = fire?.detailLines() ?? []
+        if lines.isEmpty, let h = Self.help(a) { lines.append(h) }
+        if let link { lines.append(L("Click: ", "Klick: ") + link.absoluteString) }
+        return lines.joined(separator: "\n")
+    }
+
     @ViewBuilder private func chip(_ a: RowAutofix) -> some View {
         let (icon, colour): (String, Color) = {
             switch a {
@@ -594,16 +610,16 @@ struct AgentChips: View {
             }
         }()
         if case .merged = a, let onDeployMerged {
-            Button(action: onDeployMerged) { Label(Self.text(a), systemImage: icon) }
+            Button(action: onDeployMerged) { Label(label(a), systemImage: icon) }
                 .buttonStyle(.link).font(.caption2.weight(.semibold)).foregroundStyle(colour)
                 .help(L("Tick it and put the fix live", "Anhaken und den Fix live schalten"))
         } else if let u = Self.link(a), !Demo.on {
-            Button { SafeLink.open(u) } label: { Label(Self.text(a), systemImage: icon) }
+            Button { SafeLink.open(u) } label: { Label(label(a), systemImage: icon) }
                 .buttonStyle(.link).font(.caption2.weight(.semibold)).foregroundStyle(colour)
-                .help(u.absoluteString)
+                .help(tip(a, link: u))
         } else {
-            Label(Self.text(a), systemImage: icon).font(.caption2.weight(.semibold)).foregroundStyle(colour)
-                .help(Self.help(a) ?? "")
+            Label(label(a), systemImage: icon).font(.caption2.weight(.semibold)).foregroundStyle(colour)
+                .help(tip(a))
         }
         if let onDismiss {
             Button(action: onDismiss) { Image(systemName: "xmark.circle.fill").hitArea() }
