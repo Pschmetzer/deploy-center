@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: sort by load, the session with the most CPU first.
 - Claude Code sessions window: an optional notification when a session ends (off at first, never for muted sessions).
 - Claude Code sessions window: a cancelled message is kept as a draft for that session while the app runs.
 - Claude Code sessions window: own message templates, one per line, under the fixed ones (kept on this Mac only).

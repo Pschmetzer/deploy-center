@@ -35,3 +35,15 @@ import AppKit
     expect("23-3 muted not announced", SessionControlText.newlyEnded([b, c], seen: ["b", "c"], muted: ["c"]).announce.map(\.session), ["b"])
     expect("23-3 not seen live, not announced", SessionControlText.newlyEnded([b], seen: ["a"], muted: []).announce.count, 0)
 }
+
+@MainActor func suite_round23_load() {
+    // 4: most CPU first, the stuck ones on top, sessions without figures last.
+    let low = controlSession20("low", extra: #","cpu":12.5,"mb":300"#)
+    let high = controlSession20("high", extra: #","cpu":180,"mb":900"#)
+    let none = controlSession20("none")
+    let tie = controlSession20("tie", extra: #","cpu":12.5,"mb":800"#)
+    let stuck = controlSession("s", state: "working", stuck: true)
+    expect("23-4 by load", SessionControlText.byLoad([none, low, stuck, high, tie]).map(\.session), ["s", "high", "tie", "low", "none"])
+    expect("23-4 picker: load", SessionControlText.ordered([low, high], by: "load").map(\.session), ["high", "low"])
+    expect("23-4 picker: usual order kept", SessionControlText.ordered([low, high], by: "folder").map(\.session), ["low", "high"])
+}
