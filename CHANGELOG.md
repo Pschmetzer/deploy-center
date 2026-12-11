@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Main list: ⌥⌘L copies the error of the highlighted row's failed deploy.
 - Main list: ⌥⌘V copies the waiting commits of the highlighted row.
 - Claude Code sessions window: is:pinned and is:muted in the search.
 - Claude Code sessions: notifications name a session by its own name when it has one.
