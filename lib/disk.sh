@@ -571,7 +571,7 @@ disk_map_bg() {
 #   docker   every unused image and the whole build cache (containers and volumes stay)
 #   caches   ~/Library/Caches, except folders of apps that run and Apple's own
 #   pip|bun  their download caches          trash   the Trash (for good)
-DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-repack sim-runtimes"
+DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-repack sim-runtimes docker-volumes"
 disk_clear_what() {
   case "$1" in
     docker) echo "every unused Docker image and the whole build cache; containers and volumes stay" ;;
@@ -669,7 +669,7 @@ disk_main() {
   local refresh=0 a
   case "${1:-}" in
     free) shift; disk_free_main "$@"; return ;;
-    clear) shift; case " $* " in *" sim-runtimes "*) disk_clear_more "$@" ;; *) disk_clear_main "$@" ;; esac; return ;;
+    clear) shift; case " $* " in *" sim-runtimes "*|*" docker-volumes "*) disk_clear_more "$@" ;; *) disk_clear_main "$@" ;; esac; return ;;
     dupes) shift; disk_dupes_main "$@"; return ;;
     old-worktrees) local x sc=claude; for x in "${@:2}"; do case "$x" in --json) ;; --named) sc=named ;; *) die "Usage: deploys disk old-worktrees [--named] [--json]" ;; esac; done
       if [ "${json:-0}" = 1 ]; then disk_old_worktrees "$sc" | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {status:.[0], reason:.[1], path:.[2], repo:.[3]})'

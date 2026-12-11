@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Disk space: "Unused Docker volumes" (`deploys disk clear docker-volumes`) runs `docker volume prune -f` after a question that says their data is lost; never automatic
 - Disk: "Where is the space?" shows what grew since the last scan: "+3.2 GB" next to each folder that grew, and a list of the 10 that grew most (`deploys disk map` keeps the previous map and adds `deltaKB` per folder)
 
 - Main window: ⌥⌘S copies the summary of the highlighted row.

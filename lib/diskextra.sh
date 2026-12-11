@@ -3,13 +3,17 @@
 # simulator parts of `disk free`.
 #
 #   deploys disk clear sim-runtimes [--yes] [--json]   simulator runtimes that are not the newest of their platform
+#   deploys disk clear docker-volumes [--yes] [--json] docker volume prune -f: volumes no container uses (their data
+#                                                      is lost); never automatic
 #
 # Sourced by deploys; uses die, journal_add, DISK_DIR, disk_free_kb, disk_gb (lib/disk.sh).
 
-DISK_CLEAR_MORE="sim-runtimes"
+DISK_CLEAR_MORE="sim-runtimes docker-volumes"
 
 # Whether Xcode or xcodebuild runs: then simulators and their runtimes are left alone.
 disk_xcode_busy() { ps -axo args= 2>/dev/null | grep -Eq '(^|/)xcodebuild( |$)|/Xcode\.app/Contents/MacOS/Xcode( |$)'; }
+
+disk_docker_up() { local d="${DEPLOYS_DOCKER_BIN:-docker}"; command -v "$d" >/dev/null 2>&1 && perl -e 'alarm shift; exec @ARGV' 15 "$d" info >/dev/null 2>&1; }
 
 disk_sim_test_dir() { printf '%s' "$HOME/Library/Developer/XCTestDevices"; }
 disk_sim_test_kb() { local d; d="$(disk_sim_test_dir)"; if [ -d "$d" ]; then du -sk "$d" 2>/dev/null | awk '{print $1+0}'; else echo 0; fi; }
@@ -40,11 +44,18 @@ disk_sim_old_runtimes() {
 disk_clear_more_what() {
   case "$1" in
     sim-runtimes) echo "simulator runtimes that are not the newest of their platform (xcrun simctl runtime delete); Xcode downloads one again when you need it" ;;
+    docker-volumes) echo "docker volume prune -f: Docker volumes that no container uses, with the data in them (databases too); this cannot be undone. Volumes of containers, also stopped ones, stay" ;;
   esac
 }
 disk_clear_more_list() {
   case "$1" in
     sim-runtimes) disk_sim_old_runtimes ;;
+    docker-volumes) disk_docker_up || return 0
+      # The size is Docker's own: what `system df` calls reclaimable in volumes (on the first line, the rest 0).
+      local d="${DEPLOYS_DOCKER_BIN:-docker}" kb
+      kb="$(perl -e 'alarm shift; exec @ARGV' 60 "$d" system df --format '{{json .}}' 2>/dev/null | jq -r 'select(.Type == "Local Volumes") | .Reclaimable // "0B"' 2>/dev/null | head -n 1)"
+      kb="$(disk_unit_kb "${kb:-0B}")"
+      perl -e 'alarm shift; exec @ARGV' 60 "$d" volume ls -q --filter dangling=true 2>/dev/null | awk -v kb="${kb:-0}" 'NF { printf "%s\t%s\t%s\n", $1, (NR == 1 ? kb : 0), $1 }' ;;
   esac
 }
 disk_clear_more_run() {
@@ -58,6 +69,9 @@ disk_clear_more_run() {
         xcrun simctl runtime delete "$rid" || rc=1
       done <<<"$l"; fi
       return "$rc" ;;
+    docker-volumes)
+      disk_docker_up || { echo "Docker does not run: start Docker Desktop first." >&2; return 1; }
+      "${DEPLOYS_DOCKER_BIN:-docker}" volume prune -f ;;
   esac
 }
 
