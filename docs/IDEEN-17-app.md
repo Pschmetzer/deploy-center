@@ -15,4 +15,4 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 9. Große Projektlisten: `queueText` und `waitReason` je Zeile nur neu rechnen, wenn sich die Schlange ändert (Cache je Schlangenstand). Status: offen.
 10. VoiceOver: die Wartezeit der Schlange in `spoken` vorlesen (sie steht jetzt im Text). Status: PR (folgt aus 1).
 11. Tastatur: Pfeil hoch/runter springt zwischen Zeilen, Leertaste hakt an, Return öffnet die Details. Status: offen.
-12. Fehlerzustand der Liste: bei „konnte nicht laden“ den letzten Stand grau zeigen mit „Stand von vor 12 Min“ und Knopf „Neu laden“. Status: offen.
+12. Fehlerzustand der Liste: bei „konnte nicht laden“ den letzten Stand grau zeigen mit „Stand von vor 12 Min“ und Knopf „Neu laden“. Das Banner nannte nur die Uhrzeit; jetzt `StaleList` (graue Zeilen, Alter, „Neu laden“). Status: PR.

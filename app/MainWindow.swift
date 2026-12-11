@@ -1291,7 +1291,7 @@ struct ContentView: View {
         let head: String = L("\(p.rawValue) could not be loaded", "\(p.rawValue) konnte nicht geladen werden")
         let when: String = " (" + uiTime(at) + ")"
         guard let shown = store.loadedAt[p] else { return head + when }
-        let tail: String = L(" – showing the list from ", " – zu sehen ist der Stand von ") + uiTime(shown)
+        let tail: String = L(" – showing the list ", " – zu sehen ist der ") + StaleList.asOf(shown, now: Date())
         return head + when + tail
     }
 
@@ -1319,8 +1319,11 @@ struct ContentView: View {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(loadFailedTitle(p, at: f.at))
-                        .font(.callout.weight(.medium))
+                    // "as of 12 min ago" moves on with the clock.
+                    TimelineView(.everyMinute) { _ in
+                        Text(loadFailedTitle(p, at: f.at))
+                            .font(.callout.weight(.medium))
+                    }
                     if let nice = Self.friendlyError(f.message, p.rawValue) {
                         Text(nice).font(.caption).foregroundStyle(.secondary)
                     }
@@ -1328,7 +1331,10 @@ struct ContentView: View {
                 }
                 Spacer()
                 if store.loading.contains(p) { ProgressView().controlSize(.small) }
-                else { Button(L("Try again", "Nochmal versuchen")) { Task { await store.load(p) } } }
+                else {
+                    Button(L("Reload", "Neu laden")) { Task { await store.load(p) } }
+                        .help(L("Load the list of \(p.rawValue) again; until then the rows are grey", "Die Liste von \(p.rawValue) neu laden; bis dahin sind die Zeilen grau"))
+                }
             }
             .padding(.horizontal, 12).padding(.vertical, 8).background(ground(.orange, 0.08))
         }
@@ -1597,6 +1603,8 @@ struct ContentView: View {
             // A merged fix waits for a click: the row stands out until it is live.
             .listRowBackground(isMerged(fix) ? ground(Color.good, 0.12) : nil)
             .contextMenu { rowMenu(item) }
+            // From a list that could not be loaded again: grey (no colour, the text keeps its contrast).
+            .saturation(StaleList.greyed(item.platform, failed: Set(store.lastLoadError.keys), loadedAt: store.loadedAt) ? 0 : 1)
     }
 
     /// Deploy, Log, Open site; the rest under More.
