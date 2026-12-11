@@ -104,6 +104,14 @@ enum SessionControlText {
 
     /// The list as the window shows it: all live sessions, or only the stuck ones.
     static func shown(_ live: [ControlSession], onlyStuck: Bool) -> [ControlSession] { onlyStuck ? live.filter(\.stuck) : live }
+    /// True when a message looks like it holds a key or password (IDEEN-19 5): the masking would change it.
+    /// A message is stored as plain text in the session's queue and read into its transcript.
+    static func looksSecret(_ text: String) -> Bool { LogTools.maskSecrets(text) != text }
+    static var secretWarning: String {
+        L("This looks like a key or password. Messages are stored as plain text and land in the session's transcript.",
+          "Das sieht nach einem Schlüssel oder Passwort aus. Nachrichten werden als Text gespeichert und landen im Verlauf der Sitzung.")
+    }
+
     /// "Waiting for you for 12 min" (IDEEN-19 4): a waiting session idle for 10 minutes or more. Only a hint;
     /// nothing is answered for the person. Nil for stuck sessions (their reason says more).
     static func waitingHint(_ s: ControlSession) -> String? {
@@ -371,17 +379,34 @@ struct SessionControlView: View {
                 }
                 .fixedSize()
                 .help(L("Puts a ready text into the field; it is sent only with Send", "Setzt einen fertigen Text ins Feld; gesendet wird erst mit Senden"))
+                if SessionControlText.looksSecret(text) {
+                    HStack(alignment: .top) {
+                        Label(SessionControlText.secretWarning, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                        Button(L("Mask it", "Maskieren")) { text = LogTools.maskSecrets(text) }.controlSize(.small)
+                    }
+                }
                 HStack {
                     Spacer()
                     Button(L("Cancel", "Abbrechen")) { composing = nil }.keyboardShortcut(.cancelAction)
                     Button(L("Send", "Senden")) {
                         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if SessionControlText.looksSecret(t) && !confirmSecret() { return }
                         composing = nil
                         if !t.isEmpty { Task { await store.send(s, text: t) } }
                     }.keyboardShortcut(.defaultAction).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }.padding(16).frame(width: 420)
         }
+    }
+
+    /// Asks once more before a message that looks like a key is sent (IDEEN-19 5).
+    private func confirmSecret() -> Bool {
+        let a = NSAlert()
+        a.messageText = L("Send a message that looks like a key?", "Nachricht senden, die nach einem Schlüssel aussieht?")
+        a.informativeText = SessionControlText.secretWarning
+        a.addButton(withTitle: L("Edit", "Bearbeiten"))
+        a.addButton(withTitle: L("Send anyway", "Trotzdem senden"))
+        return a.runModal() == .alertSecondButtonReturn
     }
 
     private func row(_ s: ControlSession) -> some View {

@@ -40,3 +40,10 @@ import AppKit
     expect("19-4 stuck", SessionControlText.waitingHint(controlSession(idleS: 900, stuck: true)), nil as String?)
     expect("19-4 no time", SessionControlText.waitingHint(controlSession(idleS: nil)), nil as String?)
 }
+
+@MainActor func suite_round19_secret() {
+    // 5: a message that looks like a key is flagged; a plain one is not.
+    expect("19-5 bearer flagged", SessionControlText.looksSecret("use Authorization: Bearer abc.def-123456 for it"), true)
+    expect("19-5 plain text", SessionControlText.looksSecret("Run the tests and report the result."), false)
+    expect("19-5 no template is flagged", SessionControlText.templates.contains { SessionControlText.looksSecret($0) }, false)
+}
