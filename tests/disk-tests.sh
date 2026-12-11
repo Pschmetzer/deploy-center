@@ -590,7 +590,7 @@ fi
 # archive-projects: idle checkouts whose every commit is pushed go, with .env kept; restore brings one back.
 A="$tmp/aa"; mkdir -p "$A/remotes" "$A/code"
 printf '{"roots":["%s"]}' "$A/code" > "$DEPLOYS_CONFIG/clean.json"
-for p in ok unpushed stash dirty wt fresh noremote; do
+for p in ok unpushed stash dirty wt fresh noremote sub fork; do
   git init -q --bare "$A/remotes/$p.git"
   git -C "$A/code" clone -q "$A/remotes/$p.git" "$p" 2>/dev/null
   printf '.env\nnode_modules/\n' > "$A/code/$p/.gitignore"; echo "x" > "$A/code/$p/app.js"
@@ -603,13 +603,18 @@ echo z >> "$A/code/stash/app.js"; git -C "$A/code/stash" stash -q
 echo z >> "$A/code/dirty/app.js"
 git -C "$A/code/wt" worktree add -q "$A/wt-other" -b other 2>/dev/null
 git -C "$A/code/noremote" remote remove origin
-for p in ok unpushed stash dirty wt noremote; do find "$A/code/$p" -exec touch -t 202001020304 {} +; done
+# A submodule keeps its commits in .git/modules; a commit pushed only to a second remote is not on the recorded one.
+git -C "$A/code/sub" -c protocol.file.allow=always submodule add -q "$A/remotes/ok.git" lib 2>/dev/null
+git -C "$A/code/sub" -c user.email=t@t -c user.name=t commit -q -m sub; git -C "$A/code/sub" push -q origin HEAD 2>/dev/null
+git init -q --bare "$A/remotes/fork-2.git"; git -C "$A/code/fork" remote add mine "$A/remotes/fork-2.git"
+git -C "$A/code/fork" -c user.email=t@t -c user.name=t commit -q --allow-empty -m mine; git -C "$A/code/fork" push -q mine HEAD:refs/heads/x 2>/dev/null
+for p in ok unpushed stash dirty wt noremote sub fork; do find "$A/code/$p" -exec touch -t 202001020304 {} +; done
 plan="$(json=1 cli disk clear archive-projects --json)"
 expect "archive: only the pushed, clean, idle project" "$(echo "$plan" | jq -c '[.items[].path | split("/") | last]')" '["ok"]'
 expect "archive: the plan deletes nothing" "$([ -d "$A/code/ok" ] && echo kept)" kept
 res="$(json=1 cli disk clear archive-projects --yes --json)"
 expect "archive: result" "$(echo "$res" | jq -c '{deleted, ok, count}')" '{"deleted":true,"ok":true,"count":1}'
-expect "archive: the folder is gone, the others stay" "$([ -d "$A/code/ok" ] && echo kept || echo gone) $(ls "$A/code" | tr '\n' ' ')" "gone dirty fresh noremote stash unpushed wt "
+expect "archive: the folder is gone, the others stay" "$([ -d "$A/code/ok" ] && echo kept || echo gone) $(ls "$A/code" | tr '\n' ' ')" "gone dirty fork fresh noremote stash sub unpushed wt "
 expect "archive: .env kept, node_modules not" "$(cat "$DEPLOYS_CONFIG/disk/backup/ok/.env") $([ -e "$DEPLOYS_CONFIG/disk/backup/ok/node_modules" ] && echo nm || echo no-nm)" "SECRET=made-up no-nm"
 expect "archive: the remote is recorded" "$(jq -r '.[0] | .name + " " + .remote' "$DEPLOYS_CONFIG/disk/archived.json")" "ok $A/remotes/ok.git"
 expect "restore: the list" "$(cli disk restore | head -n 1 | awk '{print $1}')" ok
