@@ -357,7 +357,7 @@ final class Store: ObservableObject {
 
     @Published var autofix: AutofixReport? { didSet { fireIndex = Dictionary(grouping: autofix?.fires ?? [], by: \.project) } }
     /// Fires by project name, so a redraw does not scan every fire for every row.
-    private var fireIndex: [String: [AutofixReport.Fire]] = [:]
+    private(set) var fireIndex: [String: [AutofixReport.Fire]] = [:]
     @Published var allowances: [AutoDeployAllowance] = []
     /// Rows being handed to Claude right now (`Store.key`), for disabling the button.
     @Published var autofixRunning: Set<String> = []
@@ -473,13 +473,6 @@ final class Store: ObservableObject {
         if case .success(let r)? = await a { autofix = r; preselectMergedFixes() }
         // A failure keeps the last allowances: their badge warns about costs.
         if case .success(let r)? = await g, r.allowances != allowances { allowances = r.allowances }
-    }
-
-    func autofixState(_ i: Item) -> RowAutofix? {
-        guard autofix != nil else { return nil }
-        let newest = (fireIndex[i.name] ?? []).filter { ($0.platform?.lowercased() ?? i.platform.cli) == i.platform.cli }.max { $0.at < $1.at }
-        if let f = newest, dismissedFires.contains(Self.fireKey(i, f)) { return nil }
-        return RowAutofix.of(i, newest)
     }
 
     /// Hand-overs the person waved away ("No fix PR" read and done with), kept on this Mac.

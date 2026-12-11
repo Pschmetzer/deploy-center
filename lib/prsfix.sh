@@ -223,6 +223,9 @@ prs_run() {  # prs_run <dry: 1 or "">
     else prs_event merge "$row" failed "gh pr merge: $(printf '%s' "$why" | head -1 | cut -c1-160)"; fi
   done 3< <(jq -c '.prs[] | select(.state == "ready")' <<<"$report")
 
+  # Repos without CI: checked on this Mac, then merged (lib/prscheck.sh).
+  if declare -F prscheck_run >/dev/null; then PRS_BUSY="$busy" prscheck_run "$dry" "$report"; fi
+
   prs_put "$( [ -n "$first" ] && echo '.firstRunPending = false |' ) .lastRun = .run | del(.run)"
   jq -r '.lastRun | "  done: \([.actions[] | select(.result != "would")] | length) actions, \([.actions[] | select(.result == "would")] | length) would be done, \(.skips | length) skipped",
     (.skips[] | "  skipped \(.repo)#\(.pr): \(.why)")' <<<"$PRS_RUN_STATE"
