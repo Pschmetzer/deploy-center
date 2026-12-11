@@ -3,6 +3,7 @@
 
 import Foundation
 
+@MainActor
 enum ListKeys {
     /// The row the highlight is on, among the rows shown; nil when it is gone (filtered away).
     static func item(_ key: String?, in visible: [Item]) -> Item? {
