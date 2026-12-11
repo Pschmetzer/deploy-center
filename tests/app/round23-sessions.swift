@@ -77,3 +77,21 @@ import AppKit
     expect("23-6 odd ID", SessionControlText.resumeCommand(at("ab;rm", "/w/shop")) ?? "nil", "nil")
     expect("23-6 no folder", SessionControlText.resumeCommand(at("ab-12", "")) ?? "nil", "nil")
 }
+
+@MainActor func suite_round23_rowtext() {
+    // 7: one row as a line for a chat; the command masked.
+    expect("23-7 running", SessionControlText.rowText(controlSession20("a", bash: "npm test")),
+           L("shop · working · Bash 4 min: npm test", "shop · arbeitet · Bash 4 min: npm test"))
+    expect("23-7 waiting", SessionControlText.rowText(controlSession("w", state: "waiting", idleS: 900)),
+           L("shop · waiting · last step 15 min ago · Waiting for you for 15 min", "shop · wartet · letzter Schritt vor 15 min · Wartet seit 15 min auf dich"))
+    let secret = SessionControlText.rowText(controlSession20("s", bash: "curl -H 'Authorization: Bearer abc.def-123456' x"))
+    expect("23-7 secret masked", secret.contains("abc.def-123456"), false)
+    expect("23-7 one line", SessionControlText.rowText(controlSession20("n", bash: "a\\nb")).contains("\n"), false)
+}
+
+@MainActor func suite_round23_again() {
+    // 8: the last message, offered only when the field does not hold it already.
+    expect("23-8 offered", SessionControlText.againText(last: "Run the tests.", current: "") ?? "nil", "Run the tests.")
+    expect("23-8 already there", SessionControlText.againText(last: "Run the tests.", current: "Run the tests.") ?? "nil", "nil")
+    expect("23-8 nothing sent", SessionControlText.againText(last: nil, current: "") ?? "nil", "nil")
+}

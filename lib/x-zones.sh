@@ -3,12 +3,13 @@
 # the time zones of the team, so "Friday from 15:00" reads right in New York and in Tokyo too.
 #
 #   deploys zones [--zones Europe/Berlin,America/New_York] [--days 7] [--json]
+#   deploys zones --at 18:00 [--date 2026-12-14] [--zones ...] [--json]   one time of this machine in every zone, window open?
 #
 # The zones come from --zones, else from zones.json ({"zones": ["Europe/Berlin", ...]}, at most 6), else this machine's
 # zone and UTC. The window is read in its own "tz" (or this machine's zone), as `deploys window` reads it; a rule over
 # midnight belongs to the day it starts. Read only. Sourced by deploys; uses WINDOW, CONFIG_DIR, now_parts, table, die,
 # die_usage, json.
-# x-command: zones | the closed times of the deploy window for the next days in several time zones side by side | deploys zones [--zones <a,b,c>] [--days 7] [--json]
+# x-command: zones | the closed times of the deploy window for the next days in several time zones side by side | deploys zones [--zones <a,b,c>] [--days 7] [--json] | --at <HH:MM> [--date <YYYY-MM-DD>]
 
 zones_valid() {  # zones_valid <name>: a zone name that cannot point at another file, and known here when the list is there
   [[ "$1" =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ ]] || return 1
@@ -60,13 +61,41 @@ zones_cell() {
   else printf '%s - %s %s' "$a" "${b%% *}" "${b##* }"; fi
 }
 
+# zones_at <here tz> <HH:MM> <YYYY-MM-DD or empty: today> <zone>...: one moment of this machine's clock in every zone, and
+# whether the deploy window is open then (IDEEN-23-cli-b #9). Read only.
+zones_at() {
+  local here="$1" at="$2" on="$3" e z rows="" why="" conf=false
+  shift 3
+  [ -n "$on" ] || { on="$(now_parts "$here")"; on="${on##* }"; }
+  e="$(zones_epoch "$here" "$on" "$at")" || die_usage "\"$on $at\" is no time here"
+  [ "$(zones_day "$here" "$e" '%Y-%m-%d %H:%M')" = "$on $at" ] || die_usage "\"$on $at\" is no time here (no such day, or skipped by a clock change)"
+  for z in "$@"; do rows="$rows$z"$'\t'"$(zones_day "$z" "$e" '%a %Y-%m-%d %H:%M')"$'\n'; done
+  if [ -f "$WINDOW" ]; then
+    conf=true
+    if declare -F agenda_window >/dev/null; then why="$(agenda_window "$e" | head -n 1)"; fi
+  fi
+  if [ "${json:-0}" = 1 ]; then
+    printf '%s' "$rows" | jq -cRn --argjson e "$e" --arg h "$here" --arg l "$on $at" --argjson c "$conf" --arg w "$why" \
+      '{at:$e, here:{zone:$h, local:$l}, zones:([inputs | select(length > 0) | split("\t") | {key:.[0], value:.[1]}] | from_entries),
+        window:{configured:$c, closed:($w != ""), reason:(if $w == "" then null else $w end)}}'
+    return 0
+  fi
+  echo "$on $at here ($here):"
+  printf '%s' "$rows" | while IFS=$'\t' read -r z s; do printf '  %-24s %s\n' "$z" "$s"; done
+  if [ "$conf" = false ]; then echo "  Deploy window: none set (deploys are allowed at any time)"
+  elif [ -n "$why" ]; then echo "  Deploy window: CLOSED then ($why)"
+  else echo "  Deploy window: open then"; fi
+}
+
 x_zones_main() {
-  local zl="" days=7 wtz="" z="" rows="" first="" local_tz="" s="" e="" r="" cells="" hdr="" list=()
+  local zl="" days=7 wtz="" z="" rows="" first="" local_tz="" s="" e="" r="" cells="" hdr="" list=() at="" on=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
+      --at) [[ "${2:-}" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || die_usage "--at takes a time: HH:MM"; at="$2"; shift ;;
+      --date) [[ "${2:-}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die_usage "--date takes YYYY-MM-DD"; on="$2"; shift ;;
       --zones) [ -n "${2:-}" ] || die_usage "--zones takes names like Europe/Berlin,America/New_York"; zl="$2"; shift ;;
       --days) case "${2:-}" in ''|*[!0-9]*) die_usage "--days takes a number, 1 to 31" ;; esac; days="$2"; shift ;;
-      *) die_usage "Usage: deploys zones [--zones <a,b,c>] [--days 7] [--json]" ;;
+      *) die_usage "Usage: deploys zones [--zones <a,b,c>] [--days 7] [--json] | --at <HH:MM> [--date <YYYY-MM-DD>]" ;;
     esac
     shift
   done
@@ -79,6 +108,8 @@ x_zones_main() {
   IFS=',' read -r -a list <<<"$zl"
   [ "${#list[@]}" -le 6 ] || die_usage "At most 6 time zones side by side"
   for z in "${list[@]}"; do zones_valid "$z" || die_usage "\"$z\" is no time zone known here (like Europe/Berlin)"; done
+  [ -z "$on" ] || [ -n "$at" ] || die_usage "--date goes with --at <HH:MM>"
+  if [ -n "$at" ]; then zones_at "$local_tz" "$at" "$on" "${list[@]}"; return; fi
   if [ ! -f "$WINDOW" ]; then
     if [ "${json:-0}" = 1 ]; then jq -nc --arg z "$zl" '{configured:false, zones:($z | split(",")), closed:[]}'; else echo "No deploy window set ($WINDOW). Deploys are allowed at any time."; fi
     return 0

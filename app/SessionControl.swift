@@ -126,6 +126,13 @@ enum SessionControlText {
          L("Stop the long-running command and say why it took so long.", "Beende den lang laufenden Befehl und sag, warum er so lange gebraucht hat.")]
     }
 
+    /// "Use the last message" in the message sheet (IDEEN-23 8): the last text sent to this session, unless the field
+    /// already holds it. Only fills the field; it is sent with Send.
+    static func againText(last: String?, current: String) -> String? {
+        guard let last, !last.isEmpty, last != current else { return nil }
+        return last
+    }
+
     /// The drafts after a message sheet closes (IDEEN-23 2): a cancelled text is kept for that session, an empty or
     /// sent one (`text` "") removes it. Only in memory, never written to disk: a draft may hold what should not be kept.
     static func keepDraft(_ text: String, for id: String, in drafts: [String: String]) -> [String: String] {
@@ -173,6 +180,21 @@ enum SessionControlText {
             return l
         }
         return ([L("Claude Code sessions", "Claude-Code-Sitzungen") + " (" + counts(live) + ")"] + lines).joined(separator: "\n")
+    }
+
+    /// One row as a line for a chat (IDEEN-23 7): folder, state, the running command or last step, what it waits
+    /// for, and why it hangs. Secrets are masked before the command is cut; folder names masked in demo mode.
+    static func rowText(_ s: ControlSession) -> String {
+        var parts = [Demo.mask(s.folder), s.stuck ? L("stuck", "hängt") : state(s)]
+        if let b = s.bash {
+            let c = LogTools.maskSecrets(b.command.replacingOccurrences(of: "\n", with: " "))
+            parts.append("Bash \(span(s.bashS ?? 0)): " + (c.count > 200 ? String(c.prefix(200)) + "…" : c))
+        } else if let l = lastStep(s) {
+            parts.append(l)
+        }
+        if let w = askingHint(s) ?? waitingHint(s) { parts.append(w) }
+        if s.stuck, let r = s.reason, !r.isEmpty { parts.append(LogTools.maskSecrets(reasonText(r))) }
+        return parts.joined(separator: " · ")
     }
 
     /// "Sent 2 min ago: What is the status?" under the row (IDEEN-19 6): one line, masked, cut at 60 characters.
@@ -961,6 +983,12 @@ struct SessionControlView: View {
                 .fixedSize()
                 ownTemplates
                 .help(L("Puts a ready text into the field; it is sent only with Send", "Setzt einen fertigen Text ins Feld; gesendet wird erst mit Senden"))
+                if let again = SessionControlText.againText(last: store.lastSent[s.session]?.text, current: text) {
+                    Button(L("Use the last message", "Letzte Nachricht übernehmen")) { text = again }
+                        .controlSize(.small)
+                        .help(L("Puts the message last sent to this session into the field; it is sent only with Send",
+                                "Setzt die zuletzt an diese Sitzung gesendete Nachricht ins Feld; gesendet wird erst mit Senden"))
+                }
                 if let r = recent, !r.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L("Already handed over", "Schon übergeben")).font(.caption.weight(.semibold))
@@ -1139,6 +1167,9 @@ struct SessionControlView: View {
                         .help(L("Show the session's transcript file in the Finder", "Die Verlaufsdatei der Sitzung im Finder zeigen"))
                         .accessibilityLabel(L("Show the transcript in Finder", "Verlauf im Finder zeigen"))
                 }
+                Button { Pasteboard.copy(SessionControlText.rowText(s)) } label: { Image(systemName: "doc.on.doc") }
+                    .help(L("Copy this row as text for a chat (secrets masked)", "Diese Zeile als Text für einen Chat kopieren (Geheimnisse maskiert)"))
+                    .accessibilityLabel(L("Copy the row", "Zeile kopieren"))
                 if let c = SessionControlText.copyableCommand(s) {
                     Button { Pasteboard.copy(c) } label: { Image(systemName: "terminal") }
                         .help(L("Copy the running command (secrets masked)", "Den laufenden Befehl kopieren (Geheimnisse maskiert)"))

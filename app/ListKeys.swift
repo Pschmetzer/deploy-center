@@ -1,5 +1,5 @@
 // Deploy Center — The main list by keyboard (IDEEN-17 11): ↑/↓ move the highlighted row (the list's
-// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note; ⌥↓/⌥↑ jump
+// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary; ⌥↓/⌥↑ jump
 // between failed rows (FailedJump.swift), ⇧⌥↓/⇧⌥↑ between waiting ones. Nothing here deploys.
 
 import Foundation
@@ -20,6 +20,17 @@ enum ListKeys {
 
     /// ⌘L opens the build log where the row's menu offers it: the platform can show logs (`logs` false: it cannot).
     static func canShowLog(logs: Bool?) -> Bool { logs != false }
+
+    /// ⌥⌘O opens the site of the highlighted row (IDEEN-23 9), as "Open site" in its menu: only a link SafeLink allows.
+    static func siteURL(_ i: Item) -> URL? {
+        guard let l = i.link, let u = URL(string: l), SafeLink.ok(u) else { return nil }
+        return u
+    }
+
+    /// ⌥⌘S copies the summary of the highlighted row (IDEEN-23 10), as "Copy summary" in its menu; the toast says so.
+    static func summaryToast(name: String) -> String {
+        L("Summary of \(name) copied", "Zusammenfassung von \(name) kopiert")
+    }
 
     /// ⌥⌘N opens the note of the highlighted row (IDEEN-22 10): the text to start from, empty for a row without one.
     static func noteDraft(_ note: String?) -> String { note ?? "" }
