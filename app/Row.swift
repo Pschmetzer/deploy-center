@@ -440,7 +440,10 @@ struct Row: View {
                 cancelButton
             }
         case .starting:
-            HStack(spacing: 6) { ProgressView().controlSize(.small); Text(L("starting", "startet")).font(.caption) }
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small); Text(L("starting", "startet")).font(.caption)
+                StuckHint(state: item.state, startedAt: item.startedAt, usualMinutes: usualMinutes, showLog: showLog)
+            }
         case .running(let s):
             HStack(spacing: 6) {
                 ProgressView().controlSize(.small)
@@ -458,6 +461,7 @@ struct Row: View {
                             .accessibilityLabel(L("\(s), running for \(plural(secs / 60, "minute", "minutes"))", "\(s), läuft seit \(plural(secs / 60, "Minute", "Minuten"))"))
                     }
                 } else { Text(s).font(.caption) }
+                StuckHint(state: item.state, startedAt: item.startedAt, usualMinutes: usualMinutes, showLog: showLog)
                 cancelButton
             }
         case .done(let url):
@@ -495,6 +499,62 @@ struct Row: View {
                 if let onRetry {
                     Button(action: onRetry) { Image(systemName: "arrow.clockwise").hitArea() }
                         .buttonStyle(.borderless).help(L("Try again", "Nochmal versuchen")).accessibilityLabel(L("Try again", "Nochmal versuchen"))
+                }
+            }
+        }
+    }
+}
+
+/// "Is the deploy stuck?" with the build log, once a deploy takes twice its usual time, also in the
+/// phase before the build (IDEEN-17 4). Own view: it redraws every 15 seconds, the row does not.
+struct StuckHint: View {
+    let state: RunState
+    let startedAt: Date?
+    let usualMinutes: Int?
+    let showLog: (() -> Void)?
+
+    /// Without a usual time a deploy that has not reached its build after this long is suspect.
+    static let preBuildLimit: TimeInterval = 600
+
+    /// Before the build: starting, queued or initializing on the platform.
+    static func preBuild(_ state: RunState) -> Bool {
+        switch state {
+        case .starting: return true
+        case .running(let s):
+            let pre: Set<String> = ["queued", "created", "initializing", DeployState.running("queued").lowercased(),
+                                    L("started", "gestartet").lowercased()]
+            return pre.contains(s.lowercased())
+        default: return false
+        }
+    }
+
+    /// Twice the usual build time has passed (any phase), or, with no usual time, ten minutes before the build.
+    static func maybeStuck(_ state: RunState, startedAt: Date?, usualMinutes: Int?, now: Date) -> Bool {
+        guard let startedAt else { return false }
+        switch state { case .starting, .running: break; default: return false }
+        let limit: TimeInterval
+        if let u = usualMinutes { limit = TimeInterval(120 * max(1, u)) }
+        else if preBuild(state) { limit = preBuildLimit }
+        else { return false }
+        return now.timeIntervalSince(startedAt) > limit
+    }
+
+    static var help: String {
+        L("This deploy takes twice as long as usual (or has not reached its build for ten minutes). The build log shows where it stands; Cancel stops it.",
+          "Dieser Deploy dauert doppelt so lange wie üblich (oder hat seit zehn Minuten nicht mit dem Bauen begonnen). Das Build-Log zeigt, wo er steht; Abbrechen beendet ihn.")
+    }
+
+    var body: some View {
+        if startedAt != nil {
+            TimelineView(.periodic(from: .now, by: 15)) { ctx in
+                if Self.maybeStuck(state, startedAt: startedAt, usualMinutes: usualMinutes, now: ctx.date) {
+                    if let showLog {
+                        Button(L("Stuck? Log", "Hängt es? Log"), action: showLog)
+                            .buttonStyle(.link).font(.caption).help(Self.help)
+                            .accessibilityLabel(L("The deploy may be stuck: show the build log", "Der Deploy hängt vielleicht: Build-Log zeigen"))
+                    } else {
+                        Text(L("Stuck?", "Hängt es?")).font(.caption).foregroundStyle(Color.warningText).help(Self.help)
+                    }
                 }
             }
         }
