@@ -11,3 +11,13 @@ import AppKit
     expect("19-9 none known", TickedBuild.text([nil, nil]), nil as String?)
     expect("19-9 nothing ticked", TickedBuild.text([]), nil as String?)
 }
+
+@MainActor func suite_round19_names() {
+    // 10: the ticked names, one per line, each once.
+    let a = Item(id: "web", name: "web", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
+    let b = Item(id: "srv-1", name: "api", detail: "", platform: .render, deployable: true, auto: false, note: nil, link: nil)
+    expect("19-10 names", TickedNames.text([a, b]), "web\napi")
+    expect("19-10 each once", TickedNames.text([a, a]), "web")
+    expect("19-10 none", TickedNames.text([]), nil as String?)
+    expect("19-10 shortcut listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⇧⌘C" }.count, 1)
+}
