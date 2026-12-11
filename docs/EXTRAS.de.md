@@ -119,6 +119,16 @@ deploys bursts --days 30 --factor 4 --json
 
 Der übliche Tag ist der Median der Tage, an denen deployt wurde. [`deploys heatmap`](CLI.md) zeigt jeden Tag; das hier nennt die Ausreißer.
 
+## pairs: was zusammen rausgeht
+
+```bash
+deploys pairs                        # Paare, die 3-mal oder öfter in derselben Runde deployt wurden (Abstände höchstens 10 Minuten)
+deploys pairs --within 1h --min 2 --json
+```
+
+„Zusammen" ist der Anteil der Runden des selteneren Projekts, in denen auch das andere dabei war. Ein Paar, das immer zusammen
+rausgeht, ist ein Kandidat für [`deploys group`](TEAM.md), das in fester Reihenfolge deployt und beim ersten Fehlschlag anhält.
+
 ## Einen neuen hinzufügen
 
 `lib/x-<name>.sh` neben `deploys` legen. Die Datei definiert `x_<name>_main` (Bindestriche im Namen werden zu Unterstrichen)

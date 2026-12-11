@@ -118,6 +118,16 @@ deploys bursts --days 30 --factor 4 --json
 
 The usual day is the median of the days that had a deploy. [`deploys heatmap`](CLI.md) shows every day; this names the outliers.
 
+## pairs: what goes out together
+
+```bash
+deploys pairs                        # pairs deployed in the same round 3 times or more (gaps of 10 minutes at most)
+deploys pairs --within 1h --min 2 --json
+```
+
+"Together" is the share of the rounds of the rarer project that had the other one too. A pair that always goes out together
+is a candidate for [`deploys group`](TEAM.md), which deploys in a fixed order and stops at the first failure.
+
 ## Adding one
 
 Put `lib/x-<name>.sh` next to `deploys`. It defines `x_<name>_main` (dashes in the name become underscores) and says what it
