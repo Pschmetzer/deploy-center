@@ -71,3 +71,9 @@ import AppKit
            L("Running for 9 h – maybe time to start afresh", "Läuft seit 9 h – vielleicht neu beginnen"))
     expect("24-7 no start", SessionControlText.longHint(controlSession20("b"), now: Date()) ?? "nil", "nil")
 }
+
+@MainActor func suite_round24_path() {
+    // 8: the folder path, never in demo mode.
+    expect("24-8 path", SessionControlText.copyablePath(controlSession20("a"), demo: false) ?? "nil", "/w/shop")
+    expect("24-8 demo", SessionControlText.copyablePath(controlSession20("a"), demo: true) ?? "nil", "nil")
+}
