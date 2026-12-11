@@ -4,6 +4,7 @@
 
 - CLI: `deploys settings export` and `import` move rules, deploy window, budget, groups and the other settings to another Mac in one file, without keys or webhook URLs; import shows what changes first and writes only with `--yes`
 - CLI: `deploys slowbuilds` warns when a project's newest builds are more than 40% slower than its usual build time (a new dependency, a lost cache), from the journal; exit 1 for scripts
+- Mac app: ticking, clearing and selecting rows writes the list once, and the remembered ticks are saved after a short pause instead of on every row, so large lists stay responsive
 - Mac app: the performance panel shows the CPU temperature (hottest die sensor, Apple silicon), coloured by macOS's thermal state, so you can see whether cooling helps. A "Cooling pad on" switch and a comparison (median temperature, fan speed and warm minutes with and without the pad at similar load, from perf/thermal.jsonl) show whether a cooling pad makes a difference
 - Team file: a repo GitHub answers 404 for (private, no access, wrong name) is shown as unreadable instead of "no shared file", so approvals and observers no longer drop out silently
 - Docker image: carries the standard OCI labels (source, license, version, revision), so GitHub links the package to the repository
