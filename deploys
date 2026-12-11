@@ -474,7 +474,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh"; fi
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix schedule morning autoship disk; do
+for _l in risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscheck schedule morning autoship disk; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -1996,6 +1996,8 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
       af_notify "Autofix: the fix for $p failed to build too. Not trying again; over to you."
       [ -z "$oname" ] || out="$AF_BUSY"; continue
     fi
+    # One session per project at a time: while the last hand-over of this project still works (no PR, under 90 min), a newer failure waits.
+    if [ -z "$again" ] && [ "$(echo "$st" | jq --arg p "$p" --arg pl "$plat" --argjson t "$now" '[.fires[] | select(.project == $p and .platform == $pl and .status == "fired" and (.done | not) and .prState == null and .mergedSha == null and .at > ($t - 5400))] | length')" != 0 ]; then echo "autofix: a Claude session still works on the last failure of $p; this one waits."; [ -z "$oname" ] || out="$AF_BUSY"; continue; fi
     proj_count="$(echo "$st" | jq --arg p "$p" --argjson t "$now" '[.fires[] | select(.project == $p and (.status == "fired" or .status == "failed") and .at > ($t - 86400))] | length')"
     if [ "$AUTOFIX_PER_PROJECT" -gt 0 ] && [ "$proj_count" -ge "$AUTOFIX_PER_PROJECT" ]; then echo "autofix: $p already had $proj_count fixes today; skipped."; [ -z "$oname" ] || out="$AF_CAP"; continue; fi
     if [ "$AUTOFIX_PER_DAY" -gt 0 ] && [ "$day_count" -ge "$AUTOFIX_PER_DAY" ]; then echo "autofix: the daily cap ($AUTOFIX_PER_DAY) is reached."; [ -z "$oname" ] || out="$AF_CAP"; break; fi
