@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys calendar [--days 30] [--out <file>]` writes the closed times of the deploy window and the planned runs of `deploys agenda` as an .ics calendar, to subscribe to or import; `--freezes-only` for the closed times alone
+
 - Main window: ⇧⌥↓ / ⇧⌥↑ moves the keyboard highlight to the next / previous row that waits to go live, and ⌘L opens the build log of the highlighted row; both listed in ⌘/
 - Mac app: a Focus filter (System Settings → Focus → Deploy Center notifications) limits notifications to chosen projects, or to failures, while that Focus is on; a broken live site still gets through
 - Claude Code sessions window: "message waiting" says for how long, and "Withdraw …" takes back messages the session has not read yet (asks first; `deploys control unsend`)
