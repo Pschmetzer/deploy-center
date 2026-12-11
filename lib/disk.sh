@@ -16,7 +16,7 @@
 # `disk free --yes` only touches what comes back on the next build or install:
 #   deploys clean --yes --docker (build folders of old worktrees, Docker's build cache older than 3 days, dangling
 #   images), npm cache clean --force, pnpm store prune, yarn cache clean, brew cleanup -s, Xcode DerivedData older
-#   than 7 days (not while Xcode runs), xcrun simctl delete unavailable, entries in this user's TMPDIR older than
+#   than 7 days (not while Xcode runs), xcrun simctl delete unavailable and test devices, entries in this user's TMPDIR older than
 #   3 days that no running process uses (lsof), node_modules/.next/.turbo/__pycache__ of projects under the clean
 #   roots unchanged for 14 days, merged unchanged worktrees, Claude Code transcripts older than cleanupPeriodDays (14).
 # Never, only shown: the Trash, Docker volumes and containers, newer Claude Code transcripts and memory, the Claude
@@ -353,7 +353,7 @@ disk_steps() {  # disk_steps <report json>
   [ -z "$wts" ] || printf 'worktrees-done\t%s\t%s\n' "$(printf '%s\n' "$wts" | cut -f1 | disk_sum_kb)" "finished Claude worktrees: PR merged on GitHub, no changes, not in use ($(printf '%s\n' "$wts" | wc -l | tr -d ' ') folders; branches stay)"
   tr="$(disk_transcripts_old)"
   [ -z "$tr" ] || printf 'transcripts\t%s\t%s\n' "$(printf '%s\n' "$tr" | disk_sum_kb)" "Claude Code transcripts older than $(disk_transcript_days) days ($(printf '%s\n' "$tr" | grep -c '\.jsonl$' | tr -d ' ') sessions; they can no longer be resumed)"
-  command -v xcrun >/dev/null 2>&1 && printf 'simulators\t0\t%s\n' "xcrun simctl delete unavailable"
+  command -v xcrun >/dev/null 2>&1 && printf 'simulators\t%s\t%s\n' "$(disk_sim_test_kb)" "xcrun simctl delete unavailable; test devices in XCTestDevices (not while Xcode or xcodebuild runs)"
   return 0
 }
 
@@ -392,7 +392,7 @@ disk_run_step() {  # disk_run_step <id>
     xcode)
       if declare -F perf_xcode_up >/dev/null && perf_xcode_up; then echo "Xcode runs: DerivedData left alone."; return 0; fi
       find "$HOME/Library/Developer/Xcode/DerivedData" -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec rm -rf -- {} + ;;
-    simulators) xcrun simctl delete unavailable ;;
+    simulators) disk_sim_free ;;
     worktrees-done)
       local l wt repo rc=0; l="$(disk_done_worktrees)"
       if [ -n "$l" ]; then while IFS=$'\t' read -r wt repo; do
@@ -571,7 +571,7 @@ disk_map_bg() {
 #   docker   every unused image and the whole build cache (containers and volumes stay)
 #   caches   ~/Library/Caches, except folders of apps that run and Apple's own
 #   pip|bun  their download caches          trash   the Trash (for good)
-DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-repack"
+DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-repack sim-runtimes docker-volumes"
 disk_clear_what() {
   case "$1" in
     docker) echo "every unused Docker image and the whole build cache; containers and volumes stay" ;;
@@ -669,7 +669,7 @@ disk_main() {
   local refresh=0 a
   case "${1:-}" in
     free) shift; disk_free_main "$@"; return ;;
-    clear) shift; disk_clear_main "$@"; return ;;
+    clear) shift; case " $* " in *" sim-runtimes "*|*" docker-volumes "*) disk_clear_more "$@" ;; *) disk_clear_main "$@" ;; esac; return ;;
     dupes) shift; disk_dupes_main "$@"; return ;;
     old-worktrees) local x sc=claude; for x in "${@:2}"; do case "$x" in --json) ;; --named) sc=named ;; *) die "Usage: deploys disk old-worktrees [--named] [--json]" ;; esac; done
       if [ "${json:-0}" = 1 ]; then disk_old_worktrees "$sc" | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {status:.[0], reason:.[1], path:.[2], repo:.[3]})'

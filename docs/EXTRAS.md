@@ -139,7 +139,8 @@ deploys failing --json || echo "something fails"
 
 No network and no key: only the journal is read, so it answers in milliseconds (a cron job, a shell prompt). `deploys status`
 asks the platforms instead. Each failing project names its owner ([`deploys owners`](CLI.md)) and the list ends with who is
-on call today (`deploys oncall`), where those are set.
+on call today (`deploys oncall`), where those are set. A project someone has claimed (`deploys claim`) shows the note and
+until when, so nobody starts on the same work twice.
 
 ## ack: someone looks at it
 
