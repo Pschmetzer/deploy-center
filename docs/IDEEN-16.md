@@ -32,7 +32,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde, **
 13. `deploys snooze <p> 2d` – ein Projekt für Stunden oder Tage aus „changed" nehmen, es kommt allein zurück. Beleg: `ignore` hat kein Ablaufdatum. Status: PR (`deploys snooze`).
 14. `deploys deploy-at <p> 18:00` – ein einmaliger, geplanter Deploy mit gespeichertem `--yes`. Beleg: `schedule daily` ist täglich. Status: offen (Einwilligung muss eigens gedacht werden).
 15. Wartungsfenster-Planer: aus `besttime` und `window.json` das nächste freie Fenster nennen (`besttime --next`). Status: PR (Teil von 5).
-16. Zeitzonen-Tabelle für das Team: Sperrzeit in drei Zeitzonen nebeneinander. Beleg: das Fenster hat eine Zeitzone, keine Anzeige in mehreren. Status: offen.
+16. Zeitzonen-Tabelle für das Team: Sperrzeit in drei Zeitzonen nebeneinander. Beleg: das Fenster hat eine Zeitzone, keine Anzeige in mehreren. Status: PR (`deploys zones`).
 
 ## Einstellungen und Betrieb
 17. `deploys backup` / `deploys restore` – alle Einstellungsdateien des Konfigurationsordners (ohne Schlüssel, ohne Journal) als eine Datei sichern und zurückspielen; `restore` zeigt zuerst, was sich ändert, und schreibt nur mit `--yes`. Beleg: `export` kennt nur Journal und Kosten; „backup" 0 Treffer. Status: PR.
