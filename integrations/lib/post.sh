@@ -172,7 +172,8 @@ $label: $link"
     printf 'MIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nAuto-Submitted: auto-generated\n\n'
     printf '%s\n' "$text"
   )"
-  WEBHOOK_BODY="$(printf '%s\n' "$WEBHOOK_BODY" | sed 's/$/\r/')"
+  # CRLF line ends, as SMTP wants them (awk: BSD sed on macOS reads \r in a replacement as a plain r).
+  WEBHOOK_BODY="$(printf '%s\n' "$WEBHOOK_BODY" | awk '{ printf "%s\r\n", $0 }')"
 }
 
 # Sends $WEBHOOK_BODY (a whole message from mail_message) over SMTP. smtps:// is TLS from the start;
