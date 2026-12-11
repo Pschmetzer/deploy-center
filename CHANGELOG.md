@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Main window: Esc in the list clears the search and "Changed only" when one of them is set; listed in ⌘/
+
 - Main window: "Copy the list as Markdown" in the More menu copies the rows shown with name, platform and key figure (masked in demo mode)
 
 - Menu: when exactly one Claude Code session hangs, the menu line names its folder ("Claude Code: 3 live, shop hangs")

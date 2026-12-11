@@ -17,3 +17,11 @@ enum ListKeys {
     /// Return opens the details only where the row has them (a linked repo).
     static func canOpen(_ i: Item) -> Bool { i.repo != nil }
 }
+
+/// Esc in the main list (IDEEN-20 10): clears the search and "Changed only" when one of them is set; otherwise Esc
+/// is left alone (a sheet or the system may want it).
+enum EscapeClear {
+    static func applies(search: String, onlyChanged: Bool) -> Bool {
+        onlyChanged || !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+}
