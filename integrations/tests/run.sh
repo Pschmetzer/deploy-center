@@ -385,6 +385,7 @@ expect "notify digest: --days and --no-savings reach deploys digest" "$(notify/n
 expect "notify digest: a bad --days is refused" "$(notify/notify.sh --dry-run --digest --days x 2>&1)" "--days takes a number of days, 1 or more"
 expect "notify digest: a quiet week posts nothing with --quiet-when-empty" "$(FAKE_DIGEST_ENTRIES=0 notify/notify.sh --dry-run --digest --quiet-when-empty)" "Nothing in the journal for these days; nothing posted."
 contains "notify digest: a week with lines still posts" "$(notify/notify.sh --dry-run --digest --quiet-when-empty)" "3 deploys"
+expect "notify digest: with --event it is refused, nothing posted" "$(echo '{}' > "$tmp/ev.json"; : > "$tmp/curl.body"; DEPLOYS_NOTIFY_URL=https://hooks.example.test/T/secret notify/notify.sh --digest --event "$tmp/ev.json" 2>&1; echo "rc=$?:$(wc -c < "$tmp/curl.body" | tr -d ' ')")" $'--digest reads the journal: no --event and no list file with it\nrc=1:0'
 expect "notify digest: a CLI that fails posts nothing, exit 1" "$(FAKE_DIGEST_FAIL=1 notify/notify.sh --dry-run --digest >/dev/null 2>&1; echo $?)" 1
 expect "notify digest: Discord by host" "$(DEPLOYS_NOTIFY_URL=https://discord.com/api/webhooks/1/x notify/notify.sh --dry-run --digest | sed -n 2p | jq -r '.content | split("\n")[0]')" "Deploy Center: Digest of the last 7 days (2026-11-03 to 2026-11-10)"
 : > "$tmp/curl.body"

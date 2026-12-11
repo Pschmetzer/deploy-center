@@ -67,6 +67,10 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+# --digest reads the journal: refused with an event or a list before anything is posted.
+if [ "$digest" = 1 ] && { [ -n "$event" ] || [ -n "$from" ]; }; then
+  echo "--digest reads the journal: no --event and no list file with it" >&2; exit 1
+fi
 # The link becomes a button and an "Open:" line: https only (http only to this machine), no javascript: and no quotes or spaces.
 case "$link" in
   ""|https://*|http://localhost|http://localhost[:/]*|http://127.0.0.1|http://127.0.0.1[:/]*) ;;
@@ -100,7 +104,6 @@ fi
 # The digest of the journal (`deploys digest`), as it prints it. A CLI that cannot answer posts nothing (exit 1),
 # so a broken setup never looks like a quiet week.
 if [ "$digest" = 1 ]; then
-  [ -z "$event" ] && [ -z "$from" ] || { echo "--digest reads the journal: no --event and no list file with it" >&2; exit 1; }
   if [ "$quiet" = 1 ]; then
     entries="$("$DEPLOYS" digest --days "$days" --no-savings --json </dev/null 2>/dev/null | jq -r '.entries // empty' 2>/dev/null)" \
       || entries=""
