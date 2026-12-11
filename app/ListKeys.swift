@@ -1,5 +1,5 @@
 // Deploy Center — The main list by keyboard (IDEEN-17 11): ↑/↓ move the highlighted row (the list's
-// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary; ⌥↓/⌥↑ jump
+// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo; ⌥↓/⌥↑ jump
 // between failed rows (FailedJump.swift), ⇧⌥↓/⇧⌥↑ between waiting ones. Nothing here deploys.
 
 import Foundation
@@ -24,6 +24,13 @@ enum ListKeys {
     /// ⌥⌘O opens the site of the highlighted row (IDEEN-23 9), as "Open site" in its menu: only a link SafeLink allows.
     static func siteURL(_ i: Item) -> URL? {
         guard let l = i.link, let u = URL(string: l), SafeLink.ok(u) else { return nil }
+        return u
+    }
+
+    /// ⌥⌘G opens the repo of the highlighted row on its git host (IDEEN-24 9), as "Open the repo" in its menu:
+    /// not in demo mode (the menu hides it there too), and only an address SafeLink allows.
+    static func repoURL(_ i: Item, demo: Bool) -> URL? {
+        guard !demo, let repo = i.repo, let u = URL(string: GitHost.web(repo)), SafeLink.ok(u) else { return nil }
         return u
     }
 

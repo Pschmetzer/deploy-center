@@ -11,11 +11,11 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 3. „Nächste wartende“ (⌘J): öffnet das Nachrichtenfenster der Sitzung, die am längsten auf eine Nachricht wartet. Gesendet wird erst mit „Senden“. Status: PR (`SessionControlText.longestWaiting`; ein gespeicherter Entwurf steht schon im Feld).
 4. Menüleiste: unter der Zusammenfassung bis zu drei hängende oder wartende Sitzungen mit Ordnernamen; ein Klick öffnet das Fenster. Status: PR (`SessionControlText.menuLines`; hängende zuerst, dann die am längsten wartenden).
 5. „Übergeben“-Blatt: Knopf „Kopieren“ für die gezeigten Zeilen (schon maskiert). Status: PR (`SessionControlText.handedCopy`; mit einer Überschrift, die den Ordner nennt).
-6. Mitteilungen für eine Stunde pausieren: ein Knopf, der alle Mitteilungen der Sitzungen bis zu einer Uhrzeit anhält und sie nennt. Status: offen.
-7. Lange Sitzung: nach acht Stunden Laufzeit ein leiser Hinweis „läuft seit 9 h – vielleicht neu beginnen“. Status: offen.
-8. Ordnerpfad kopieren: Rechtsklick auf den Ordner-Knopf; im Demo-Modus aus. Status: offen.
+6. Mitteilungen für eine Stunde pausieren: ein Knopf, der alle Mitteilungen der Sitzungen bis zu einer Uhrzeit anhält und sie nennt. Status: PR (`SessionControlText.isPaused`, `pauseText`; ein Klick auf die Uhrzeit schaltet sie wieder ein; was in der Pause geschah, wird danach nicht nachgemeldet).
+7. Lange Sitzung: nach acht Stunden Laufzeit ein leiser Hinweis „läuft seit 9 h – vielleicht neu beginnen“. Status: PR (`SessionControlText.longHint`; nur ein Hinweis, nichts wird beendet).
+8. Ordnerpfad kopieren: Rechtsklick auf den Ordner-Knopf; im Demo-Modus aus. Status: PR (`SessionControlText.copyablePath`).
 
 ## Hauptfenster
 
-9. ⌥⌘G öffnet das Repo der hervorgehobenen Zeile bei seinem Git-Host (wie „Repo öffnen“ im Menü). Status: offen.
+9. ⌥⌘G öffnet das Repo der hervorgehobenen Zeile bei seinem Git-Host (wie „Repo öffnen“ im Menü). Status: PR (`ListKeys.repoURL`; im Demo-Modus aus wie im Menü, sonst ein Ton).
 10. ⌥⌘K prüft die Seite der hervorgehobenen Zeile jetzt (eine Anfrage, nichts wird deployt). Status: offen.

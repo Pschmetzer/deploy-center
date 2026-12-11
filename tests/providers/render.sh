@@ -85,5 +85,71 @@ out="$(lib "render_call() { echo '$full100'; }; render_services 2>&1 >/dev/null 
 expect "services: a host that repeats a page stops at 100 pages" "$out" 1
 expect "meta says runtimeLogs" "$(lib 'render_meta' | jq .runtimeLogs)" true
 
+# --- cancel, rollback, status, off, list, forget-key: render_call is a stand-in that logs method, path and body ---
+# Nothing reaches Render: the answers are made-up deploys (dep-new live now, dep-old live before, one failed between).
+cat > "$tmp/rstub.sh" <<'SH'
+render_call() {
+  echo "call $1 $2 ${3:-}" >> "$CALLS"
+  case "$1 $2" in
+    "GET /services?limit=100") sed '$d' "$FIXTURES/render/GET_v1_services_limit_100.json" ;;
+    "GET /services/srv-a/deploys?limit=20") cat "$RDEPLOYS" ;;
+    "POST /services/srv-a/rollback") echo '{"id":"dep-rb","status":"created"}' ;;
+    "POST /services/srv-a/deploys/dep-new/cancel") echo '{"id":"dep-new","status":"canceled"}' ;;
+    "GET /services/srv-a/deploys/dep-new") echo '{"id":"dep-new","status":"build_in_progress"}' ;;
+    "PATCH /services/srv-a") echo '{}' ;;
+    *) echo "no stand-in for $1 $2" >&2; return 1 ;;
+  esac
+}
+SH
+export RDEPLOYS="$tmp/deploys20.json"
+cat > "$RDEPLOYS" <<'JSON'
+[{"deploy":{"id":"dep-new","status":"live","commit":{"id":"ccc3333"},"createdAt":"2026-03-03T10:00:00Z","finishedAt":"2026-03-03T10:02:00.5Z"}},
+ {"deploy":{"id":"dep-fail","status":"build_failed","commit":{"id":"bbb2222"},"createdAt":"2026-03-02T10:00:00Z"}},
+ {"deploy":{"id":"dep-same","status":"deactivated","commit":{"id":"ccc3333"},"createdAt":"2026-03-01T12:00:00Z"}},
+ {"deploy":{"id":"dep-old","status":"deactivated","commit":{"id":"aaa1111"},"createdAt":"2026-03-01T10:00:00Z","finishedAt":"2026-03-01T10:03:00Z"}}]
+JSON
+rlib() { lib ". '$tmp/rstub.sh'; $1"; }
+rm -f "$tmp/config/render-names.json"
+out="$(rlib 'render_rollback_target web')"
+expect "rollback target: the newest earlier live deploy of another commit (not a failed one, not the same commit)" \
+  "$(echo "$out" | jq -c '[.id, .sha, .wasLive, .liveId]')" '["dep-old","aaa1111",true,"dep-new"]'
+expect "rollback target: its time in epoch seconds (finishedAt first)" "$(echo "$out" | jq .createdAt)" "$(jq -n '"2026-03-01T10:03:00Z" | fromdateiso8601')"
+expect "rollback target: only reads" "$(grep -c '^call \(POST\|PATCH\|PUT\|DELETE\)' "$CALLS")" 0
+out="$(rlib 'render_rollback web')"
+expect "rollback: goes back to that deploy" "$(grep -c '^call POST /services/srv-a/rollback {"deployId":"dep-old"}$' "$CALLS")" 1
+expect "rollback: answers id, service and state" "$(echo "$out" | jq -c .)" '{"id":"dep-rb","serviceId":"srv-a","state":"created"}'
+echo '[{"deploy":{"id":"dep-new","status":"live","commit":{"id":"ccc3333"}}},{"deploy":{"id":"dep-same","status":"deactivated","commit":{"id":"ccc3333"}}}]' > "$RDEPLOYS"
+out="$(rlib '(render_rollback web); echo rc=$?')"
+expect "rollback: nothing earlier of another commit is an error, nothing is posted" \
+  "$(grep -c 'No earlier live deploy' "$tmp/err"):$(grep -c '^call POST' "$CALLS"):$(echo "$out" | tail -n 1)" "1:0:rc=1"
+out="$(rlib '(render_rollback nope); echo rc=$?')"
+expect "rollback: an unknown service says so and asks nothing else" \
+  "$(grep -c 'No Render service named "nope"' "$tmp/err"):$(grep -c 'deploys?limit=20\|^call POST' "$CALLS"):$(echo "$out" | tail -n 1)" "1:0:rc=1"
+expect "rollback target: an unknown service too" "$(rlib '(render_rollback_target nope); echo rc=$?' | tail -n 1):$(grep -c 'deploys?limit=20' "$CALLS")" "rc=1:0"
+expect "deploy: an unknown service starts nothing and says why" "$(rlib '(render_deploy_json nope); echo rc=$?' | tail -n 1):$(grep -c 'No Render service named "nope"' "$tmp/err"):$(grep -c '^call \(POST\|GET /services/ \)' "$CALLS")" "rc=1:1:0"
+expect "status: an unknown service too" "$(rlib '(render_cli_status nope dep-new); echo rc=$?' | tail -n 1):$(grep -c '/deploys/' "$CALLS")" "rc=1:0"
+out="$(rlib 'render_cancel srv-a dep-new')"
+expect "cancel: posts to the deploy, says its state" "$(grep -c '^call POST /services/srv-a/deploys/dep-new/cancel {}$' "$CALLS"):$(echo "$out" | jq -c .)" '1:{"id":"dep-new","state":"canceled"}'
+expect "cancel: a deploy id is needed" "$(rlib '(render_cancel srv-a) && echo rc=0 || echo failed' | tail -n 1):$(grep -c '^call' "$CALLS")" "failed:0"
+out="$(rlib 'render_cli_status web dep-new')"
+expect "status: id and state of one deploy, by service name" "$(echo "$out" | jq -c .)" '{"id":"dep-new","state":"build_in_progress"}'
+rm -f "$tmp/config/render-off.json"
+out="$(rlib 'render_off_one srv-a web')"
+expect "off: turns auto-deploy off" "$(grep -c '^call PATCH /services/srv-a {"autoDeployTrigger":"off"}$' "$CALLS"):$out" "1:Render: web no longer deploys on push"
+t1="$(jq '."srv-a"' "$tmp/config/render-off.json")"
+expect "off: remembers when, in a private file" "$([ "$t1" -gt 1700000000 ] && echo yes):$(stat -c %a "$tmp/config/render-off.json" 2>/dev/null || stat -f %Lp "$tmp/config/render-off.json")" "yes:600"
+echo '{"srv-a":1000}' > "$tmp/config/render-off.json"; rlib 'render_off_one srv-a web' >/dev/null
+expect "off: a second time keeps the first time" "$(jq '."srv-a"' "$tmp/config/render-off.json")" "1000"
+out="$(lib 'render_cli_list')"
+expect "list: a table of the services" "$(head -n 1 <<<"$out" | tr -s ' ')" "NAME TYPE AUTO-DEPLOY STATE"
+expect "list: auto-deploy as Render says it" "$(grep '^web ' <<<"$out" | tr -s ' ')" "web web_service off active"
+# forget-key: `security` is a stand-in that only logs; the key in the environment is left alone and named.
+printf '#!/bin/bash\necho "security $*" >> "$CALLS"\n[ "$5" = deploy-center-render ]\n' > "$tmp/bin/security"
+out="$(lib 'render_cli_forget_key')"
+expect "forget-key: both keychain names are asked" "$(grep -c '^security delete-generic-password -a .* -s \(deploy-center-render\|render-api-key\)$' "$CALLS")" 2
+expect "forget-key: says it was removed, and that the variable is still set" "$(echo "$out" | tr '\n' '|')" "Render key removed from the keychain.|RENDER_API_KEY is still set in the environment.|"
+printf '#!/bin/bash\necho "security $*" >> "$CALLS"\nexit 44\n' > "$tmp/bin/security"
+expect "forget-key: nothing in the keychain" "$(RENDER_API_KEY='' lib 'render_cli_forget_key')" "No Render key was in the keychain."
+
 echo
 [ "$fails" = 0 ] && echo "All Render tests passed." || { echo "$fails Render test(s) failed."; exit 1; }
