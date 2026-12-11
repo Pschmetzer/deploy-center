@@ -22,7 +22,6 @@ disk_hf_old_paths() {
   if [ -d "$repo/refs" ]; then
     keep="$(find "$repo/refs" -type f 2>/dev/null | while IFS= read -r r; do tr -d ' \n\r' < "$r"; echo; done | grep -E '^[0-9a-f]{7,64}$' | sort -u)"
   fi
-  # shellcheck disable=SC2012  # names are commit hashes
   [ -n "$keep" ] || keep="$(ls -t "$repo/snapshots" 2>/dev/null | head -n 1)"
   [ -n "$keep" ] || return 0
   # The blobs the kept snapshots link to (snapshots/<rev>/<file> -> ../../blobs/<hash>).
