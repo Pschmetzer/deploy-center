@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the window title says how many sessions hang or wait for your answer ("Claude Code sessions – 1 stuck"), also in the Window menu
+
 - Claude Code sessions window: "Message all waiting …" sends one message to every waiting session, after a question that names them (from two waiting sessions on)
 
 - Claude Code sessions window: when two or more sessions work in the same folder, each says so ("2 sessions in this folder")

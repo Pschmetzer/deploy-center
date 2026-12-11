@@ -45,3 +45,12 @@ import AppKit
     expect("21-4 title counts", q.title, L("Send this message to 2 waiting sessions?", "Diese Nachricht an 2 wartende Sitzungen senden?"))
     expect("21-4 names each folder", q.info.components(separatedBy: "\n").filter { $0 == "• shop" }.count, 2)
 }
+
+@MainActor func suite_round21_title() {
+    // 5: the window title names what needs a look.
+    let base = L("Claude Code sessions", "Claude-Code-Sitzungen")
+    expect("21-5 plain", SessionControlText.windowTitle([controlSession20()]), base)
+    expect("21-5 one stuck", SessionControlText.windowTitle([controlSession("a", state: "working", stuck: true)]), base + " – " + L("1 stuck", "1 hängt"))
+    expect("21-5 waits for an answer", SessionControlText.windowTitle([controlSession20(extra: #","asking":{"kind":"permission","since":1}"#)]),
+           base + " – " + L("1 waits for your answer", "1 wartet auf deine Antwort"))
+}

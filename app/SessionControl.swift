@@ -241,6 +241,17 @@ enum SessionControlText {
         return L("Claude Code: \(l.count) live", "Claude Code: \(l.count) aktiv")
     }
 
+    /// The window title (IDEEN-21 5): "Claude Code sessions – 1 stuck", or how many wait for an answer; plain otherwise.
+    static func windowTitle(_ live: [ControlSession]) -> String {
+        let base = L("Claude Code sessions", "Claude-Code-Sitzungen")
+        let stuck = live.filter(\.stuck).count
+        if stuck > 0 { return base + " – " + (stuck == 1 ? L("1 stuck", "1 hängt") : L("\(stuck) stuck", "\(stuck) hängen")) }
+        let asking = live.filter { $0.asking?.kind == "permission" }.count
+        if asking > 0 { return base + " – " + (asking == 1 ? L("1 waits for your answer", "1 wartet auf deine Antwort")
+                                                            : L("\(asking) wait for your answer", "\(asking) warten auf deine Antwort")) }
+        return base
+    }
+
     /// The sessions a message to "all waiting" goes to (IDEEN-21 4): live and in the state waiting.
     static func waitingTargets(_ live: [ControlSession]) -> [ControlSession] { live.filter { $0.live && $0.state == "waiting" } }
     /// The question before it is sent, naming every folder.
@@ -543,6 +554,7 @@ struct SessionControlView: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(16).frame(minWidth: 520, minHeight: 320)
+        .navigationTitle(SessionControlText.windowTitle(store.live))
         .task { await store.refresh() }
         .sheet(isPresented: $composingAll) {
             VStack(alignment: .leading, spacing: 10) {
