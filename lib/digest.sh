@@ -2,6 +2,7 @@
 # lib/digest.sh — `deploys digest`: the last days (a week by default) from the journal, as a few lines or JSON.
 #
 #   deploys digest [--days 7] [--json | --format markdown] [--no-savings]
+#   deploys digest --by-owner [--days 7] [--json]     the same journal per owner of owners.json (lib/x-owners.sh)
 #
 # Counts: "deploys" are the lines with the result live, and the starts the terminal journaled as "other"
 # ("Started from the terminal ...", "Started by deploy-changed ..."); failures are "failed"; rollbacks,
@@ -45,6 +46,7 @@ digest_print() {
   jq -r '
     def plural($n; $w): "\($n) \($w)\(if $n == 1 then "" else "s" end)";
     "Digest of the last \(plural(.days; "day")) (\(.since[0:10]) to \(.until[0:10]))",
+    (if .onCall then "  On call: \(.onCall)" else empty end),
     (if .entries == 0 then "  Nothing in the journal for this time."
      else
        "  \(plural(.deploys; "deploy")), \(.failures) failed\(if .failureRate != null then " (\(.failureRate)%)" else "" end), \(.rollbacks) rolled back, \(.forced) forced",
@@ -63,6 +65,7 @@ digest_markdown() {
     def cell: tostring | gsub("[|]"; "\\|") | gsub("[\r\n]"; " ");
     "## Deploys of the last \(.days) day\(if .days == 1 then "" else "s" end) (\(.since[0:10]) to \(.until[0:10]))",
     "",
+    (if .onCall then "On call: **\(.onCall | cell)**", "" else empty end),
     (if .entries == 0 then "Nothing in the journal for this time."
      else
        "- Deploys: **\(.deploys)**, failed: **\(.failures)**\(if .failureRate != null then " (\(.failureRate)%)" else "" end)",
@@ -76,17 +79,24 @@ digest_markdown() {
 }
 
 digest_main() {
-  local days=7 savings=1 jf now out sv="null" fmt=""
+  local days=7 savings=1 jf now out sv="null" fmt="" byowner=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --no-savings) savings=0 ;;
+      --by-owner) byowner=1 ;;
       --format) fmt="${2:-}"; shift; case "$fmt" in markdown|text|json) ;; *) die "--format is markdown, text or json" ;; esac ;;
-      *) die "Unknown option $1. Usage: deploys digest [--days 7] [--json | --format markdown] [--no-savings]" ;;
+      *) die "Unknown option $1. Usage: deploys digest [--days 7] [--json | --format markdown] [--no-savings] [--by-owner]" ;;
     esac
     shift
   done
   [ "$days" -le 3650 ] || die "--days: 3650 at most"
+  if [ "$byowner" = 1 ]; then
+    declare -F owners_digest >/dev/null || die "--by-owner needs lib/x-owners.sh next to deploys."
+    [ -z "$fmt" ] || [ "$fmt" = json ] || die "--by-owner is text or --json"
+    [ "$fmt" != json ] || json=1
+    owners_digest "$days"; return $?
+  fi
   jf="$(journal_file)"; now="$(date +%s)"
   if [ -s "$jf" ]; then out="$(digest_from "$now" "$days" < "$jf")"; else out="$(digest_from "$now" "$days" < /dev/null)"; fi
   if [ "$savings" = 1 ]; then
@@ -94,6 +104,8 @@ digest_main() {
     sv="$(digest_savings "$("$SELF" ledger --json 2>/dev/null || echo null)")"
   fi
   out="$(jq -c --argjson s "${sv:-null}" --argjson a "$([ "$savings" = 1 ] && echo true || echo false)" '. + {savings:$s, savingsAsked:$a}' <<<"$out")"
+  # Who is on call now (lib/x-oncall.sh), when someone is.
+  if declare -F oncall_now_name >/dev/null; then out="$(jq -c --arg o "$(oncall_now_name 2>/dev/null)" '. + {onCall:(if $o == "" then null else $o end)}' <<<"$out")"; fi
   [ "$fmt" != json ] || json=1
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"
   elif [ "$fmt" = markdown ]; then digest_markdown <<<"$out"
