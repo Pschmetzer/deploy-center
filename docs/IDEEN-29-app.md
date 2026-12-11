@@ -9,7 +9,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 1. Suchwörter `is:asking` (Berechtigungsfrage offen) und `is:quiet` (seit über zwei Stunden still) in der Suche des Sitzungsfensters. Status: PR (`SessionControlText.isToken`; im Tooltip der Suche genannt).
 2. Suchwort `tool:<Name>`: findet Sitzungen, deren letzter Schritt dieses Werkzeug war (`tool:bash`, `tool:edit`), ohne Groß/Klein. Status: PR (`SessionControlText.isToken`; der ganze Name muss passen).
 3. Sortieren „Nach Schritten“: die Sitzung mit den meisten Schritten (`tools`) zuerst. Status: PR (`SessionControlText.bySteps`; hängende bleiben oben).
-4. „Gerade beendet“: „Befehle zum Fortsetzen kopieren“ kopiert für alle gezeigten beendeten Sitzungen den Befehl, je Zeile einen (im Demo-Modus aus). Status: offen.
+4. „Gerade beendet“: „Befehle zum Fortsetzen kopieren“ kopiert für alle gezeigten beendeten Sitzungen den Befehl, je Zeile einen (im Demo-Modus aus). Status: PR (`SessionControlText.resumeAll`; nur kopiert).
 5. Summe unter der Liste nennt auch die Schritte aller Sitzungen zusammen: „… · 340 Schritte“. Status: offen.
 6. „Gerade beendet“ nennt den letzten Schritt vor dem Ende („zuletzt Bash“), damit man sieht, ob sie mitten in etwas aufhörte. Status: offen.
 7. Bei gesetzter Suche steht neben dem Feld „3 von 8“, damit klar ist, dass Zeilen ausgeblendet sind. Status: offen.

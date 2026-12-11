@@ -680,6 +680,12 @@ enum SessionControlText {
         return "cd '" + s.cwd.replacingOccurrences(of: "'", with: #"'\''"#) + "' && claude --resume " + s.session
     }
 
+    /// The commands that resume all shown "Just ended" sessions (IDEEN-29 4), one per line; nil when none has one.
+    static func resumeAll(_ ended: [ControlSession]) -> String? {
+        let lines = ended.compactMap(resumeCommand)
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+
     /// Seconds between two reads (IDEEN-21 6): every 5 while the window is open, every 20 otherwise.
     static func interval(windowOpen: Bool) -> UInt64 { windowOpen ? 5 : 20 }
 
@@ -1348,6 +1354,12 @@ struct SessionControlView: View {
                             Button(L("Hide", "Ausblenden")) { hiddenEnded.formUnion(ended.map(\.session)) }
                                 .buttonStyle(.link).controlSize(.small)
                                 .help(L("Hide these until another session ends", "Diese ausblenden, bis eine weitere Sitzung endet"))
+                            if !Demo.on, let all = SessionControlText.resumeAll(ended) {
+                                Button(L("Copy the commands to resume", "Befehle zum Fortsetzen kopieren")) { Pasteboard.copy(all) }
+                                    .buttonStyle(.link).controlSize(.small)
+                                    .help(L("One line per session: cd into its folder and claude --resume; only copied, nothing runs",
+                                            "Eine Zeile je Sitzung: in ihren Ordner wechseln und claude --resume; nur kopiert, nichts läuft"))
+                            }
                         }
                         ForEach(ended) { e in
                             Text(SessionControlText.endedLine(e, now: Date()) + (SessionControlText.ranFor(e) ?? "")).font(.caption)
