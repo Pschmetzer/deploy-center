@@ -640,6 +640,14 @@ res="$(json=1 cli disk clear media-caches --yes --json)"
 expect "media-caches: result" "$(echo "$res" | jq -c '{deleted, ok}')" '{"deleted":true,"ok":true}'
 expect "media-caches: caches gone, media and catalog stay" "$([ ! -e "$M/Old.fcpbundle/Event 1/Render Files" ] && [ ! -e "$M/Old.fcpbundle/Event 1/Transcoded Media/Proxy Media" ] && [ -d "$M/Old.fcpbundle/Event 1/Original Media" ] && [ ! -e "$L/Cat Previews.lrdata" ] && [ ! -e "$L/Cat Smart Previews.lrdata" ] && [ -f "$L/Cat.lrcat" ] && echo yes)" yes
 expect "media-caches: recent, open, hidden and ~/Library ones stay" "$([ -d "$M/New.fcpbundle/Event/Render Files" ] && [ -d "$L/Open Previews.lrdata" ] && [ -d "$HOME/Library/Old2.fcpbundle/Event/Render Files" ] && [ -d "$HOME/.hidden/Old3.fcpbundle/Event/Render Files" ] && echo yes)" yes
+# A cache path with a newline is left alone: a list line must never turn into another folder to delete.
+fill "$M/Nl.fcpbundle/Event"$'\n'"X/Render Files" 64; fill "$M/Nl.fcpbundle/Event/keep" 8
+find "$M/Nl.fcpbundle" -exec touch -t 202001010000 {} +
+cli disk clear media-caches --yes >/dev/null 2>&1
+expect "media-caches: a path with a newline is left alone" "$([ -f "$M/Nl.fcpbundle/Event/keep/blob" ] && [ -d "$M/Nl.fcpbundle/Event"$'\n'"X/Render Files" ] && echo kept)" kept
+# A bad DEPLOYS_MEDIA_DAYS does not switch the age check off.
+fill "$M/Fresh.fcpbundle/Event/Render Files" 64
+expect "media-caches: a bad DEPLOYS_MEDIA_DAYS counts as 30" "$(DEPLOYS_MEDIA_DAYS=x json=1 cli disk clear media-caches --json | jq -r '[.items[].name] | join(",")')" ""
 rm -f "${tmp:?}/bin/pgrep"
 
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
