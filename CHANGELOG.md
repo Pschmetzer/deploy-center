@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys deploy-at <project> 18:00 --yes` plans one production deploy for later (at most 7 days ahead). The `--yes` given now agrees to the commit at the head of the branch now: when the branch has moved by then, or the time and its grace (`--grace 30m`) are over because the Mac slept, nothing starts and the journal says why. A closed deploy window and a freeze still hold. `deploy-at list` and `deploy-at cancel <project>`
+
 - The filters that are on (quick filters, platform, repo, search words, "Changed only") show as chips with an "×" under the quick filters, with "Clear all filters", so an active filter is easy to see in a small window
 - A queued frontend that waits for the backend of its repo has a "Show <backend> first" link that jumps to the backend's row
 - `deploys snooze <project> 2d` leaves a project out of `changed` and `deploy-changed` for 30 minutes up to 30 days; it comes back by itself (`--undo` sooner, `--list` and `--json` show what is snoozed and until when)
