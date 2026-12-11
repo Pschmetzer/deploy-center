@@ -673,6 +673,11 @@ struct SimulatorView: View {
             }
             .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             Divider().gridCellUnsizedAxes(.horizontal)
+            if s.projects.isEmpty {
+                Text(L("No pushes in this time, so nothing to compare. Pick a longer time, or check that GitHub (gh) is logged in.",
+                       "Keine Pushes in dieser Zeit, also nichts zu vergleichen. Wähle eine längere Zeit oder prüfe, ob GitHub (gh) angemeldet ist."))
+                    .foregroundStyle(.secondary)
+            }
             ForEach(s.projects) { r in
                 GridRow {
                     VStack(alignment: .leading, spacing: 1) {
