@@ -668,7 +668,8 @@ disk_map_measure() {
   if [ -n "${DEPLOYS_DISK_MAP_ROOTS:-}" ]; then IFS=: read -r -a roots <<<"$DEPLOYS_DISK_MAP_ROOTS"
   else
     roots=("$HOME" /Applications /Library /opt/homebrew /usr/local /private/var)
-    for r in /Users/*; do [ "$r" = "$HOME" ] || [ "$r" = /Users/Shared ] || [ ! -d "$r" ] || roots+=("$r"); done
+    # The other home folders next to this one (Shared aside).
+    for r in "$(dirname "$HOME")"/*; do [ "$r" = "$HOME" ] || [ "${r##*/}" = Shared ] || [ ! -d "$r" ] || roots+=("$r"); done
   fi
   nodes="$(for r in "${roots[@]}"; do
       [ -d "$r" ] || continue
