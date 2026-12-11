@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys agenda` lists everything planned for the next days in one list: the daily deploy (with the days `skip-next` leaves out), the morning prepare job, one-off deploys (`deploy-at`) and the nightly check. A run that would deploy while the deploy window is closed is marked with the rule, before it is refused. `--days`, `--json`
+
 - `deploys schedule skip-next [--days 3]` leaves out the next run (or runs) of the daily deploy without turning it off, for a holiday: the job's run on such a day starts nothing and says so in its log and the journal. `schedule status` names the skipped days, `schedule skip-clear` undoes it; a run by hand is never skipped
 
 - "Where is the space?" in the Free Disk Space window, and `deploys disk map`: every folder of 0.5 GB and more on the Mac with what it is (git history, dependencies, worktrees, Claude, Docker, caches, chat media, models, system) and what can be done, the APFS Data volume against what was found, simulator runtimes and files of 2 GB and more.

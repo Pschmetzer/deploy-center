@@ -6,7 +6,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde.
 
 ## Planung
 1. `deploys schedule skip-next` – den nächsten Lauf des täglichen Deploys (oder die nächsten N Tage, `--days 3`) auslassen, ohne `schedule daily` abzuschalten und neu einzurichten; `schedule status` nennt die ausgelassenen Tage. Beleg: `schedule` kennt nur `daily`, `off`, `status`; ein Feiertag heißt heute „aus und wieder an“. Status: PR.
-2. `deploys agenda [--days 7]` – alles Geplante in einer Liste: täglicher Deploy, `deploy-at`, `prepare`, `nightly`, mit dem Hinweis, wenn eine Zeit in ein geschlossenes Deploy-Fenster fällt. Beleg: jede Planung hat ihr eigenes `status`, keine gemeinsame Sicht. Status: offen.
+2. `deploys agenda [--days 7]` – alles Geplante in einer Liste: täglicher Deploy, `deploy-at`, `prepare`, `nightly`, mit dem Hinweis, wenn eine Zeit in ein geschlossenes Deploy-Fenster fällt. Beleg: jede Planung hat ihr eigenes `status`, keine gemeinsame Sicht. Status: PR.
 3. `deploys window test "fri 16:00"` – ob das Deploy-Fenster zu einer bestimmten Zeit offen wäre und welche Regel greift (für Planung und zum Prüfen einer neuen `window.json`). Beleg: `window` antwortet nur für „jetzt“. Status: offen.
 
 ## Team
