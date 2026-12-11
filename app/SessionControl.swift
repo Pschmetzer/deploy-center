@@ -467,6 +467,16 @@ enum SessionControlText {
         return L("Claude Code: \(l.count) live", "Claude Code: \(l.count) aktiv")
     }
 
+    /// The menu bar lines under the summary (IDEEN-24 4): up to three sessions that need the person, the stuck ones
+    /// first, then the waiting ones, longest idle first. "shop – hangs", "docs – waits 12 min".
+    static func menuLines(_ all: [ControlSession]) -> [String] {
+        let l = live(all)
+        let stuck = l.filter(\.stuck).map { Demo.mask($0.folder) + " – " + L("hangs", "hängt") }
+        let waiting = l.filter { !$0.stuck && $0.state == "waiting" }.sorted { ($0.idleS ?? 0) > ($1.idleS ?? 0) }
+            .map { Demo.mask($0.folder) + " – " + L("waits \(span(max(0, $0.idleS ?? 0)))", "wartet seit \(span(max(0, $0.idleS ?? 0)))") }
+        return Array((stuck + waiting).prefix(3))
+    }
+
     /// One notification per session and reason: a different reason later is news again. The numbers are left
     /// out: the reason says "runs for 25 min", and the next minute must not announce the same hang again.
     static func stuckKey(_ s: ControlSession) -> String {
@@ -1246,6 +1256,9 @@ struct SessionControlMenuSection: View {
     var body: some View {
         if !store.live.isEmpty {
             Button(SessionControlText.summary(store.sessions) + " …") { openWindow(id: "control"); NSApp.activate(ignoringOtherApps: true) }
+            ForEach(SessionControlText.menuLines(store.sessions), id: \.self) { line in
+                Button("   " + line) { openWindow(id: "control"); NSApp.activate(ignoringOtherApps: true) }
+            }
         }
     }
 }
