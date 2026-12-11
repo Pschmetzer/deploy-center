@@ -528,6 +528,15 @@ enum SessionControlText {
             return a < b
         }
     }
+    /// "Longest running first" (IDEEN-30 3), the opposite of "Newest first": the stuck ones stay on top, then by
+    /// `startedAt` ascending (none last), then by folder.
+    static func byAge(_ live: [ControlSession]) -> [ControlSession] {
+        live.sorted {
+            let a = ($0.stuck ? 0 : 1, $0.startedAt == nil ? 1 : 0, $0.startedAt ?? 0)
+            let b = ($1.stuck ? 0 : 1, $1.startedAt == nil ? 1 : 0, $1.startedAt ?? 0)
+            return a != b ? a < b : ($0.folder.lowercased(), $0.session) < ($1.folder.lowercased(), $1.session)
+        }
+    }
     /// "Most steps first" (IDEEN-29 3): the stuck ones stay on top, then by `tools` (none last), then by folder.
     static func bySteps(_ live: [ControlSession]) -> [ControlSession] {
         live.sorted {
@@ -535,7 +544,7 @@ enum SessionControlText {
             return a != b ? a < b : ($0.folder.lowercased(), $0.session) < ($1.folder.lowercased(), $1.session)
         }
     }
-    /// The list in the order the picker names: "idle", "load", "new", "name" (with `labels`), "steps", or the usual one.
+    /// The list in the order the picker names: "idle", "load", "new", "name" (with `labels`), "steps", "old", or the usual one.
     static func ordered(_ live: [ControlSession], by order: String, labels: [String: String] = [:], demo: Bool = false) -> [ControlSession] {
         switch order {
         case "name": return byName(live, labels: labels, demo: demo)
@@ -543,6 +552,7 @@ enum SessionControlText {
         case "load": return byLoad(live)
         case "new": return byStart(live)
         case "steps": return bySteps(live)
+        case "old": return byAge(live)
         default: return live
         }
     }
@@ -1306,6 +1316,7 @@ struct SessionControlView: View {
                         Text(L("Newest first", "Neueste zuerst")).tag("new")
                         Text(L("By name", "Nach Name")).tag("name")
                         Text(L("Most steps first", "Nach Schritten")).tag("steps")
+                        Text(L("Longest running first", "Am längsten laufend")).tag("old")
                     }
                     .labelsHidden().fixedSize().controlSize(.small)
                     .help(L("The order of the sessions; the stuck ones stay on top", "Reihenfolge der Sitzungen; hängende bleiben oben"))
