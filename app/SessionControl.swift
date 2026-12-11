@@ -525,6 +525,12 @@ enum SessionControlText {
         return s.cwd
     }
 
+    /// The transcript path to copy (IDEEN-27 4): an absolute path, not in demo mode (it holds the real folder names).
+    static func copyableTranscript(_ s: ControlSession, demo: Bool) -> String? {
+        guard !demo, let t = s.transcript, t.hasPrefix("/") else { return nil }
+        return t
+    }
+
     /// The transcript file for the Finder (IDEEN-22 8): an absolute path that exists, nil otherwise.
     static func transcriptURL(_ s: ControlSession, exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> URL? {
         guard let t = s.transcript, t.hasPrefix("/"), exists(t) else { return nil }
@@ -1559,7 +1565,13 @@ struct SessionControlView: View {
                 }
                 if let t = SessionControlText.transcriptURL(s) {
                     Button { NSWorkspace.shared.activateFileViewerSelecting([t]) } label: { Image(systemName: "doc.text") }
-                        .help(L("Show the session's transcript file in the Finder", "Die Verlaufsdatei der Sitzung im Finder zeigen"))
+                        .help(L("Show the session's transcript file in the Finder; right-click to copy its path",
+                                "Die Verlaufsdatei der Sitzung im Finder zeigen; Rechtsklick kopiert den Pfad"))
+                        .contextMenu {
+                            if let p = SessionControlText.copyableTranscript(s, demo: Demo.on) {
+                                Button(L("Copy the path", "Pfad kopieren")) { Pasteboard.copy(p) }
+                            }
+                        }
                         .accessibilityLabel(L("Show the transcript in Finder", "Verlauf im Finder zeigen"))
                 }
                 Button { Pasteboard.copy(SessionControlText.rowText(s)) } label: { Image(systemName: "doc.on.doc") }

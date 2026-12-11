@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: right-click the transcript button to copy the transcript's path (not in demo mode).
 - Claude Code sessions window: right-click a line under "Just ended" to copy the command that resumes that session.
 - Claude Code sessions window: sort by name, the own name or else the folder.
 - `deploys disk clear dedupe`: byte-identical files of 64 KB and more in node_modules folders and Claude worktrees under the clean roots become APFS clones of one copy (macOS); programs see the same files, the blocks are shared. The plan (`--json`) says how many files and how many GB. In Free Disk Space: "Share copies …", with confirmation
