@@ -10,6 +10,11 @@ import AppKit
     bad.lastAt = Date(); bad.lastState = "ERROR"
     var ok = bad; ok = Item(id: "o", name: "o", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
     expect("menu bar: failed rows", MenuBarSummary.failed([bad, ok], hidden: { _ in false }).map(\.id), ["f"])
+    // A first deploy that failed (no production deploy yet) counts; a project never deployed does not.
+    var first = Item(id: "n", name: "n", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
+    first.latestState = "ERROR"
+    expect("menu bar: a failed first deploy counts", MenuBarSummary.failed([first, ok], hidden: { _ in false }).map(\.id), ["n"])
+    expect("menu bar: never deployed is not failed", MenuBarSummary.isFailed(ok), false)
     expect("menu bar: a hidden one is left out", MenuBarSummary.failed([bad], hidden: { _ in true }).isEmpty, true)
     expect("claude hint: shown when wanted", ClaudeNudge.visible(wanted: true, dismissed: false), true)
     expect("claude hint: never after the X", ClaudeNudge.visible(wanted: true, dismissed: true), false)
