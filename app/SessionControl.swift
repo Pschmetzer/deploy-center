@@ -104,6 +104,13 @@ enum SessionControlText {
 
     /// The list as the window shows it: all live sessions, or only the stuck ones.
     static func shown(_ live: [ControlSession], onlyStuck: Bool) -> [ControlSession] { onlyStuck ? live.filter(\.stuck) : live }
+    /// "Waiting for you for 12 min" (IDEEN-19 4): a waiting session idle for 10 minutes or more. Only a hint;
+    /// nothing is answered for the person. Nil for stuck sessions (their reason says more).
+    static func waitingHint(_ s: ControlSession) -> String? {
+        guard s.state == "waiting", !s.stuck, let idle = s.idleS, idle >= 600 else { return nil }
+        return L("Waiting for you for \(span(idle))", "Wartet seit \(span(idle)) auf dich")
+    }
+
     /// "Longest idle first" (IDEEN-19 3): the stuck ones stay on top, then by `idleS` (none last), then by folder.
     static func byIdle(_ live: [ControlSession]) -> [ControlSession] {
         live.sorted {
@@ -398,6 +405,10 @@ struct SessionControlView: View {
                 .font(.caption)
             }
             if s.stuck, let r = s.reason { Text(r).font(.caption).foregroundStyle(.orange) }
+            if let w = SessionControlText.waitingHint(s) {
+                Label(w, systemImage: "hourglass").font(.caption).foregroundStyle(.blue)
+                    .help(L("The session finished its step and waits for a message from you", "Die Sitzung hat ihren Schritt beendet und wartet auf eine Nachricht von dir"))
+            }
             HStack {
                 Button(L("Message …", "Nachricht …")) { text = ""; composing = s }
                 Button(L("Ask to stop …", "Stoppen lassen …")) { Task { await store.stop(s) } }

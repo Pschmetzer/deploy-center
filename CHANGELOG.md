@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: a session that has waited for a message for 10 minutes or more says so ("Waiting for you for 12 min")
+
 - Claude Code sessions window: a sort choice "Longest idle first" next to "By folder" (the stuck sessions stay on top); remembered
 
 - Claude Code sessions window: a search field (⌘F) over folder, state and running command; every word must appear
