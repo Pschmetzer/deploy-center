@@ -37,3 +37,10 @@ import Foundation
     expect("31-4 named", r[1].hasPrefix("- **shop** \"Login rework\" · "), true)
     expect("31-4 demo", SessionControlText.report([a], labels: ["a": "Login rework"], demo: true).contains("Login rework"), false)
 }
+
+@MainActor func suite_round31_endedpath() {
+    // 5: an ended session's folder path, as for a running one; not in demo mode.
+    let e = controlSession("e", state: "ended")
+    expect("31-5 path", SessionControlText.copyablePath(e, demo: false) ?? "nil", "/w/shop")
+    expect("31-5 demo", SessionControlText.copyablePath(e, demo: true) ?? "nil", "nil")
+}
