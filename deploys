@@ -2901,7 +2901,8 @@ args_has() {  # args_has "<flag> <flag>…" <args…>
   local want=" $1 " a skip=""; shift
   for a in "$@"; do
     if [ -n "$skip" ]; then skip=""; continue; fi
-    case "$a" in --question|--force|--path|--expect|--note|--reason) skip=1; continue ;; esac
+    # The value of an option is not a flag: `deploy web --timeout -n` waits "-n", it is no dry run.
+    case "$a" in --question|--force|--path|--expect|--note|--reason|--timeout|--sha) skip=1; continue ;; esac
     case "$want" in *" $a "*) return 0 ;; esac
   done
   return 1
@@ -3088,7 +3089,9 @@ case "${1:-} ${2:-}" in
     while [ $# -gt 0 ]; do
       case "$1" in
         --preview) pv=1;; --wait) wait_=1;; --dry-run|-n) dry=1;;
-        --timeout) [ $# -ge 2 ] || die "--timeout takes a time like 30m: deploys deploy <project> --wait --timeout 30m"; wto="$2"; shift ;;
+        --timeout) [ $# -ge 2 ] || die "--timeout takes a time like 30m: deploys deploy <project> --wait --timeout 30m"
+          case "$2" in -*) die "--timeout takes a time like 30m, not \"$2\": deploys deploy <project> --wait --timeout 30m";; esac
+          wto="$2"; shift ;;
         --sha) [ -n "${2:-}" ] || die "Usage: deploys deploy <project> --sha <commit>"; sha="$2"; shift
           case "$sha" in *[!0-9a-fA-F]*|"") die "--sha takes a commit id (7 to 40 hex digits), not \"$sha\"";; esac
           [ "${#sha}" -ge 7 ] && [ "${#sha}" -le 40 ] || die "--sha takes a commit id (7 to 40 hex digits), not \"$sha\"";;

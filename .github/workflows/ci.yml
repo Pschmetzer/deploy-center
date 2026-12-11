@@ -308,6 +308,27 @@ jobs:
         # through tee, so a flaky run still saves its line to the cache; the table of the last 8 runs goes to the summary
         run: bash scripts/flaky-check.sh --quick --history ~/.flaky-history.tsv | tee -a "$GITHUB_STEP_SUMMARY"
 
+  coverage:
+    # The weekly run (or by hand): which lines of deploys, lib/ and providers/ the quick suites run, and the functions
+    # no test reaches, in the run's summary (scripts/coverage.sh). The trace makes the suites several times slower, so
+    # never on a pull request; it reports only and is not part of ci-ok.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tools
+        timeout-minutes: 5
+        run: command -v column >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q bsdextrautils; }
+      - name: The quick suites with a trace, then the table
+        timeout-minutes: 110
+        env:
+          COVERAGE_FUNCTIONS: "1"
+        run: scripts/coverage.sh --quick
+
   step-times:
     # The weekly run only: the five slowest steps of this run across the test jobs, in the run's summary
     # (scripts/ci-step-times.py), so a suite that grows slow shows up week by week. Reads the run's own job list.

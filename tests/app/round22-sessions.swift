@@ -1,0 +1,30 @@
+// App tests: round 22 (app), the Claude Code sessions window (docs/IDEEN-22-app.md). Called from tests/app/main.swift.
+// `controlSession20(...)` comes from round20-sessions.swift.
+
+import AppKit
+
+@MainActor func suite_round22_sessions() {
+    // 1: muted sessions are left out of the notifications, and stay muted only while they live.
+    let a = controlSession20("a"), b = controlSession20("b")
+    expect("22-1 muted left out", SessionControlText.unmuted([a, b], muted: ["a"]).map(\.session), ["b"])
+    expect("22-1 nothing muted", SessionControlText.unmuted([a, b], muted: []).count, 2)
+    expect("22-1 ended sessions are forgotten", SessionControlText.pruneMuted(["a", "gone"], live: [a, b]).sorted(), ["a"])
+}
+
+@MainActor func suite_round22_pin() {
+    // 2: pinned sessions right after the stuck ones; the order inside each part stays.
+    let s = controlSession("s", state: "working", stuck: true)
+    let list = [s, controlSession20("a"), controlSession20("b"), controlSession20("c")]
+    expect("22-2 pinned after stuck", SessionControlText.pinnedFirst(list, pinned: ["c"]).map(\.session), ["s", "c", "a", "b"])
+    expect("22-2 nothing pinned", SessionControlText.pinnedFirst(list, pinned: []).map(\.session), ["s", "a", "b", "c"])
+    expect("22-2 a stuck pinned one stays with the stuck", SessionControlText.pinnedFirst(list, pinned: ["s", "b"]).map(\.session), ["s", "b", "a", "c"])
+}
+
+@MainActor func suite_round22_label() {
+    // 3: the own name of a session; never in demo mode.
+    let a = controlSession20("a")
+    expect("22-3 label", SessionControlText.label(a, labels: ["a": " Login rework "], demo: false) ?? "nil", "Login rework")
+    expect("22-3 hidden in demo mode", SessionControlText.label(a, labels: ["a": "Login rework"], demo: true) ?? "nil", "nil")
+    expect("22-3 none", SessionControlText.label(a, labels: [:], demo: false) ?? "nil", "nil")
+    expect("22-3 cut", SessionControlText.label(a, labels: ["a": String(repeating: "x", count: 50)], demo: false)?.count ?? 0, 41)
+}
