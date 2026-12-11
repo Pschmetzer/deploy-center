@@ -79,3 +79,13 @@ import AppKit
     expect("28-9 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘T" }.count, 1)
     expect("28-9 in the main list", ShortcutCatalog.groups.first?.entries.contains { $0.keys == "⌥⌘T" } ?? false, true)
 }
+
+@MainActor func suite_round28_budgetkey() {
+    // 10: Vercel only; the draft as the sheet shows it.
+    expect("28-10 vercel", ListKeys.canEditBudget(item(.vercel)), true)
+    expect("28-10 not render", ListKeys.canEditBudget(item(.render)), false)
+    expect("28-10 whole", ListKeys.budgetDraft(20), "20")
+    expect("28-10 cents", ListKeys.budgetDraft(12.5), "12.50")
+    expect("28-10 none", ListKeys.budgetDraft(nil), "")
+    expect("28-10 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘B" }.count, 1)
+}

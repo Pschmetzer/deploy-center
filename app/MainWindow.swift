@@ -1557,6 +1557,9 @@ struct ContentView: View {
                 Button(L("Pages to check after deploy for the highlighted row", "Seiten für die Prüfung nach dem Deploy der hervorgehobenen Zeile")) { keyPages() }
                     .keyboardShortcut("t", modifiers: [.command, .option])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Monthly budget of the highlighted row", "Monatsbudget der hervorgehobenen Zeile")) { keyBudget() }
+                    .keyboardShortcut("b", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             }
             }
             }
@@ -1642,6 +1645,10 @@ struct ContentView: View {
     private func keyPages() {
         guard let i = ListKeys.item(cursor, in: visible) else { NSSound.beep(); return }
         pathText = store.healthPath(i); siteText = store.siteText(i); pathItem = i
+    }
+    private func keyBudget() {
+        guard let i = ListKeys.item(cursor, in: visible), ListKeys.canEditBudget(i) else { NSSound.beep(); return }
+        budgetText = ListKeys.budgetDraft(store.projectBudget(i)); budgetItem = i
     }
     private func keyOpen() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }
@@ -1878,7 +1885,7 @@ struct ContentView: View {
             }
             if item.platform == .vercel {
                 Button(L("Monthly budget …", "Monatsbudget …")) {
-                    budgetText = store.projectBudget(item).map { $0 == $0.rounded() ? String(format: "%.0f", $0) : String(format: "%.2f", $0) } ?? ""; budgetItem = item
+                    budgetText = ListKeys.budgetDraft(store.projectBudget(item)); budgetItem = item
                 }
             }
             Toggle(L("Critical: type the name to go live", "Kritisch: zum Live-Schalten Namen tippen"),
