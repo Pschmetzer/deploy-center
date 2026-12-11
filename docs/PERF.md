@@ -188,6 +188,15 @@ folders and the blobs only they link to. A model that is in use keeps working; a
 downloads it again. A folder with a download in progress (`*.incomplete`) is left alone. The plan lists the models and
 GB. Only by click or `--yes`.
 
+`deploys disk clear media-caches [--yes] [--json]` searches the home folder (one file system, not `~/Library`, not
+hidden folders or `node_modules`, `DEPLOYS_MEDIA_DEPTH` 6 levels deep, `DEPLOYS_MEDIA_TIMEOUT` 120 seconds) for Final
+Cut Pro libraries (`*.fcpbundle`) and Lightroom catalogs (`*.lrcat`). Of a library where nothing changed for
+`DEPLOYS_MEDIA_DAYS` (30) days it deletes the `Render Files` and `Transcoded Media/Proxy Media` folders; of a catalog
+unchanged that long and not open (no `.lrcat.lock`) the `<name> Previews.lrdata` and `<name> Smart Previews.lrdata`
+next to it. Nothing while Final Cut Pro or Lightroom runs (`pgrep`). The app makes them again when the library or
+catalog is opened, which can take time; proxies and smart previews only while the original media is reachable. Only
+by click or `--yes`.
+
 ## Shedding load under memory pressure
 
 ```bash

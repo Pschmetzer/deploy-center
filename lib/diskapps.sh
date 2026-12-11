@@ -3,11 +3,15 @@
 #
 #   deploys disk clear hf-old [--yes] [--json]   Hugging Face hub cache: snapshot revisions and blobs that no ref in refs/
 #                                                points to. The current revision of each model stays.
+#   deploys disk clear media-caches [--yes] [--json]   render and preview caches the media apps make again: Render Files
+#                                                and Transcoded Media/Proxy Media in Final Cut Pro libraries, Previews and
+#                                                Smart Previews next to Lightroom catalogs. Only of libraries and catalogs
+#                                                not changed for 30 days, never while the app runs.
 #
 # The ids run through disk_clear_more (lib/diskextra.sh): disk_apps_list / disk_apps_run / disk_apps_what.
 # Sourced by deploys.
 
-disk_apps_ids() { echo "hf-old"; }  # the ids disk_clear_more (lib/diskextra.sh) takes from here
+disk_apps_ids() { echo "hf-old media-caches"; }  # the ids disk_clear_more (lib/diskextra.sh) takes from here
 
 disk_hf_hub() { printf '%s' "${HF_HUB_CACHE:-${HF_HOME:-$HOME/.cache/huggingface}/hub}"; }
 
@@ -61,13 +65,66 @@ disk_hf_old_list() {
   done
 }
 
+# Whether a media app runs: fcp (Final Cut Pro) or lr (Lightroom Classic / Lightroom).
+disk_media_app_runs() {
+  case "$1" in
+    fcp) pgrep -f 'Final Cut Pro\.app/' >/dev/null 2>&1 ;;
+    lr) pgrep -f 'Lightroom[^/]*\.app/' >/dev/null 2>&1 ;;
+    *) return 1 ;;
+  esac
+}
+
+# The cache folders of one library or catalog, one per line, when it may be cleared: not changed for
+# DEPLOYS_MEDIA_DAYS (30) days and its app does not run.
+disk_media_paths() {  # disk_media_paths <library.fcpbundle | catalog.lrcat>
+  local f="$1" days="${DEPLOYS_MEDIA_DAYS:-30}" d
+  case "$f" in
+    *.fcpbundle)
+      [ -d "$f" ] && [ ! -L "$f" ] || return 0
+      ! disk_media_app_runs fcp || return 0
+      [ -z "$(find "$f" -mtime "-$days" -print -quit 2>/dev/null)" ] || return 0
+      find "$f" -mindepth 2 -maxdepth 3 -type d \( -name 'Render Files' -o -path '*/Transcoded Media/Proxy Media' \) -prune -print 2>/dev/null ;;
+    *.lrcat)
+      [ -f "$f" ] || return 0
+      ! disk_media_app_runs lr || return 0
+      [ ! -e "$f.lock" ] && [ ! -e "$f-wal" ] || return 0
+      [ -z "$(find "$f" -mtime "-$days" -print 2>/dev/null)" ] || return 0
+      for d in "${f%.lrcat} Previews.lrdata" "${f%.lrcat} Smart Previews.lrdata"; do
+        [ -d "$d" ] && [ ! -L "$d" ] && printf '%s\n' "$d"
+      done ;;
+  esac
+  return 0
+}
+
+# Final Cut Pro libraries and Lightroom catalogs under the home folder: one file system (-xdev), not ~/Library, not
+# hidden folders, not node_modules, at most DEPLOYS_MEDIA_DEPTH (6) levels deep, within 120 seconds.
+disk_media_find() {
+  perl -e 'alarm shift; exec @ARGV' "${DEPLOYS_MEDIA_TIMEOUT:-120}" find "$HOME" -xdev -maxdepth "${DEPLOYS_MEDIA_DEPTH:-6}" \
+    \( -path "$HOME/Library" -o -name '.?*' -o -name node_modules \) -prune -o \
+    \( -name '*.fcpbundle' -type d -prune -print \) -o \( -name '*.lrcat' -type f -print \) 2>/dev/null
+  return 0
+}
+
+# "<library or catalog>\t<kb>\t<name (app)>" for each with caches that may go.
+disk_media_list() {
+  local f p kb app
+  disk_media_find | while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    p="$(disk_media_paths "$f")"; [ -n "$p" ] || continue
+    kb="$(printf '%s\n' "$p" | tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}')"
+    case "$f" in *.fcpbundle) app="Final Cut Pro" ;; *) app="Lightroom" ;; esac
+    printf '%s\t%s\t%s (%s)\n' "$f" "$kb" "${f##*/}" "$app"
+  done
+}
+
 disk_apps_what() {
   case "$1" in
     hf-old) echo "old revisions of Hugging Face models and datasets that no ref points to; the current revision of each stays, so a model in use keeps working" ;;
+    media-caches) echo "render files and proxies of Final Cut Pro libraries and previews of Lightroom catalogs not changed for ${DEPLOYS_MEDIA_DAYS:-30} days; the app makes them again, which can take time (proxies and smart previews only while the original media is there)" ;;
   esac
 }
 disk_apps_list() {
-  case "$1" in hf-old) disk_hf_old_list ;; esac
+  case "$1" in hf-old) disk_hf_old_list ;; media-caches) disk_media_list ;; esac
 }
 disk_apps_run() {
   local l repo p rc=0 hub
@@ -77,6 +134,15 @@ disk_apps_run() {
       if [ -n "$l" ]; then while IFS=$'\t' read -r repo _ _; do
         [ -n "$repo" ] || continue
         p="$(disk_hf_old_paths "$hub/$repo")"
+        [ -z "$p" ] || while IFS= read -r p; do rm -rf -- "$p" || rc=1; done <<<"$p"
+      done <<<"$l"; fi
+      return "$rc" ;;
+    media-caches)
+      if disk_media_app_runs fcp || disk_media_app_runs lr; then echo "Final Cut Pro or Lightroom runs: their libraries and catalogs are skipped."; fi
+      l="$(disk_media_list)"
+      if [ -n "$l" ]; then while IFS=$'\t' read -r repo _ _; do
+        [ -n "$repo" ] || continue
+        p="$(disk_media_paths "$repo")"
         [ -z "$p" ] || while IFS= read -r p; do rm -rf -- "$p" || rc=1; done <<<"$p"
       done <<<"$l"; fi
       return "$rc" ;;

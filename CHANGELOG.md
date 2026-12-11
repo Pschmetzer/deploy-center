@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys disk clear media-caches`: render files and proxy media of Final Cut Pro libraries and the previews of Lightroom catalogs that were not changed for 30 days, never while the app runs; the app makes them again. In Free Disk Space: "Render files and previews", with confirmation
 - `deploys disk clear hf-old`: deletes revisions in the Hugging Face hub cache that no ref points to, with the blobs only they use; the current revision of each model stays. The plan (`--json`) lists the models and GB. In Free Disk Space: "Old model revisions (Hugging Face)", with confirmation
 - Claude Code sessions window: is:named in the search finds sessions with an own name.
 - The app's Claude Code session lines (local every minute, desktop every 5 minutes) and the deploy-freeze footer also ask less often on battery in the background and while the Mac is overloaded, like the main refresh
