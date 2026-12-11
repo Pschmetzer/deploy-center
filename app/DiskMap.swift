@@ -145,7 +145,7 @@ struct DiskMapSection: View {
                 ForEach(m.runtimes) { r in
                     HStack { Text(r.name); Spacer(); Text(DiskText.gb(r.kb)).monospacedDigit() }.padding(.leading, 24)
                 }
-                Text(L("Old ones can go in Xcode: Settings > Components.", "Alte lassen sich in Xcode löschen: Einstellungen > Components."))
+                Text(L("All but the newest per platform go with \"Older simulator runtimes\" above.", "Alle bis auf die neueste je Plattform räumt „Ältere Simulator-Runtimes“ oben."))
                     .font(.caption).foregroundStyle(.secondary).padding(.leading, 24)
             }
         }
