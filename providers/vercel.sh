@@ -492,8 +492,10 @@ vercel_cancel() {
 }
 
 # Production back to the previous ready production deployment.
-vercel_rollback() {
-  local p="${1:?project}" cur prev pid proj list err
+# vercel_rollback_target <project>: the deployment a rollback would go back to, as JSON {id, sha, createdAt (epoch s),
+# wasLive, liveId, projectId}; reads only. vercel_rollback uses it, so `deploys rollback <p> --dry-run` names the same one.
+vercel_rollback_target() {
+  local p="${1:?project}" cur proj list t
   # "Before" means before the deployment that is live now, which after an earlier rollback or a
   # promotion is not always the newest one. One read of the project gives that and its id.
   proj="$(vercel_call "/v9/projects/$p")" || die "Could not read the Vercel project $p"
@@ -504,14 +506,23 @@ vercel_rollback() {
   # told from here, and guessing from the newest one would roll back relative to the wrong base.
   echo "$list" | jq -e --arg cur "$cur" '(.deployments // []) | map(.uid) | index($cur) != null' >/dev/null 2>&1 \
     || die "Vercel: the live deployment of $p is not among its 20 newest ready production deployments; nothing was rolled back"
-  prev="$(echo "$list" | jq -r --arg cur "$cur" "$VERCEL_META"'.deployments as $d | (($d | map(.uid) | index($cur)) // 0) as $i
+  t="$(echo "$list" | jq -c --arg cur "$cur" --arg pid "$(echo "$proj" | jq -r '.id // empty' 2>/dev/null)" "$VERCEL_META"'.deployments as $d | (($d | map(.uid) | index($cur)) // 0) as $i
         | ($d[$i].meta // {} | vsha) as $sha
         # An older deploy of the same commit (a redeploy) would change nothing: skip to a different one.
         | ($d | to_entries | map(select(.key > $i) | .value)
-           | map(select($sha == null or ((.meta // {} | vsha) // "") != $sha)) | .[0].uid // empty)')"
-  [ -n "$prev" ] || die "No earlier production deployment of $p to roll back to"
+           | map(select($sha == null or ((.meta // {} | vsha) // "") != $sha)) | .[0]) as $t
+        | if $t == null then empty else {id:$t.uid, sha:($t.meta // {} | vsha), createdAt:((($t.createdAt // $t.created // 0) / 1000) | floor),
+            wasLive:($t.isRollbackCandidate // null), liveId:$cur, projectId:$pid} end')"
+  [ -n "$t" ] || die "No earlier production deployment of $p to roll back to"
+  echo "$t"
+}
+
+vercel_rollback() {
+  local p="${1:?project}" t prev pid err
+  t="$(vercel_rollback_target "$p")" || exit 1
+  prev="$(jq -r .id <<<"$t")"
   # The project's id, not its name: Vercel answers 404 to a name on these endpoints.
-  pid="$(echo "$proj" | jq -r '.id // empty' 2>/dev/null)"
+  pid="$(jq -r '.projectId // empty' <<<"$t")"
   err="$(vercel_call "/v1/projects/${pid:-$p}/rollback/$prev" --method POST 2>&1 >/dev/null)" || die "Vercel: rollback of $p failed${err:+ ($err)}"
   echo "{\"id\":\"$prev\",\"state\":\"READY\"}"
 }

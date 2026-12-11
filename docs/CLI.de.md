@@ -119,6 +119,7 @@ deploys schedule daily 03:00 --when-green --skip-failed --between 03:00-05:00   
 deploys hooks install [<repo>]          # vor jedem Push: welche Builds er starten würde (ein Git-Hook, nicht hooks.d)
 deploys logs mein-projekt --follow      # Build-Log laufend lesen (DEPLOYS_FOLLOW_EVERY Sekunden)
 deploys rollback mein-projekt | cancel mein-projekt   # zurück auf den Deploy davor, oder einen laufenden Build stoppen
+deploys rollback mein-projekt --dry-run   # auf welchen Deploy es zurückginge (ID, Commit, Alter, ob er live war) und was jetzt live ist; nichts geht zurück, auch im Beobachter-Modus (--json)
 deploys metrics --out datei.prom        # wartende Commits, Alter, Fehler als Prometheus-Text (Grafana)
 eval "$(deploys completion zsh)"        # Tab-Vervollständigung (auch bash; fish: deploys completion fish | source)
 ```

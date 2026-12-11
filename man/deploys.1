@@ -35,7 +35,7 @@ No key is ever printed.
   deploys deploy <p>|<group> [\-\-preview] [\-\-sha <c>] [\-\-wait [\-\-timeout 30m]] [\-\-dry\-run] [\-\-force "reason"]
                                             deploy one project, or a group in its order (docs/TEAM.md);
                                             \-\-dry\-run says what would start and starts nothing
-  deploys rollback <p> [<id>]               production back to the deploy before, on whichever platform it is on
+  deploys rollback <p> [<id>] [\-\-dry\-run]   production back to the deploy before, on whichever platform it is on (\-\-dry\-run: which one, starts nothing)
   deploys cancel <p> [<id>]                 stop a build that is running, on whichever platform it is on
   deploys journal verify [\-\-json]           check the chain of the journal (each line holds the hash of the one before)
   deploys journal export [\-\-since D] [\-\-project <p>]   the journal as CSV

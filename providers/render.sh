@@ -344,11 +344,23 @@ render_cancel() {
 }
 
 # Back to the deploy that was live before the current one.
+# render_rollback_target <service>: the deploy a rollback would go back to, as JSON {id, sha, createdAt (epoch s),
+# wasLive, liveId}; reads only. render_rollback uses it, so `deploys rollback <p> --dry-run` names the same one.
+render_rollback_target() {
+  local id t
+  id="$(render_id_of "${1:?service}")"
+  t="$(render_call GET "/services/$id/deploys?limit=20" | jq -c '[.[].deploy | select(.status=="live")][0] as $live | ($live.commit.id // "") as $cur
+      | [.[].deploy | select(.status=="deactivated" and ((.commit.id // "") != $cur))][0] as $t
+      | if $t == null then empty else {id:$t.id, sha:($t.commit.id // null), createdAt:((($t.finishedAt // $t.createdAt // "") | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null)),
+          wasLive:true, liveId:($live.id // null)} end')"
+  [ -n "$t" ] || die "No earlier live deploy to roll back to"
+  echo "$t"
+}
+
 render_rollback() {
   local id prev
   id="$(render_id_of "${1:?service}")"
-  prev="$(render_call GET "/services/$id/deploys?limit=20" | jq -r '([.[].deploy | select(.status=="live")][0].commit.id // "") as $cur
-      | [.[].deploy | select(.status=="deactivated" and ((.commit.id // "") != $cur))][0].id // empty')"
+  prev="$(render_rollback_target "$1" | jq -r .id)" || exit 1
   [ -n "$prev" ] || die "No earlier live deploy to roll back to"
   render_call POST "/services/$id/rollback" "{\"deployId\":\"$prev\"}" | jq --arg s "$id" '{id, serviceId:$s, state:.status}'
 }

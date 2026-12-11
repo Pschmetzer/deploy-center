@@ -29,7 +29,7 @@
 #   deploys deploy <p>|<group> [--preview] [--sha <c>] [--wait [--timeout 30m]] [--dry-run] [--force "reason"]
 #                                             deploy one project, or a group in its order (docs/TEAM.md);
 #                                             --dry-run says what would start and starts nothing
-#   deploys rollback <p> [<id>]               production back to the deploy before, on whichever platform it is on
+#   deploys rollback <p> [<id>] [--dry-run]   production back to the deploy before, on whichever platform it is on (--dry-run: which one, starts nothing)
 #   deploys cancel <p> [<id>]                 stop a build that is running, on whichever platform it is on
 #   deploys journal verify [--json]           check the chain of the journal (each line holds the hash of the one before)
 #   deploys journal export [--since D] [--project <p>]   the journal as CSV
@@ -2936,7 +2936,7 @@ case "${1:-} ${2:-}" in
   "ci "*)          usage_if_short $# 2 "ci <owner/repo> [<sha or branch>] [--wait 30m] [--json]" ;;
   "details "*)     usage_if_short $# 2 "details <owner/repo> [<live sha>] [<branch>]" ;;
   "deploy "*)      usage_if_short $# 2 "deploy <project>|<group> [--preview] [--sha <commit>] [--wait] [--dry-run] [--force \"reason\"]" ;;
-  "rollback "*)    usage_if_short $# 2 "rollback <project> [<deploy>]" ;;
+  "rollback "*)    usage_if_short $# 2 "rollback <project> [<deploy>] [--dry-run]" ;;
   "cancel "*)      usage_if_short $# 2 "cancel <project> [<deploy>]" ;;
   "vercel map")    usage_if_short $# 4 "vercel map <project> <owner/repo> [branch]" ;;
 esac
@@ -2946,7 +2946,7 @@ esac
 case "${1:-} ${2:-}" in
   # deploy --dry-run only reads: it says what would start.
   "deploy "*) args_has "--dry-run -n" "${@:2}" || require_write "$1 $2" ;;
-  "rollback "*|"cancel "*) require_write "$1 $2" ;;
+  "rollback "*|"cancel "*) { [ "$1" = rollback ] && args_has --dry-run "${@:3}"; } || require_write "$1 $2" ;;
   "vercel map"|"vercel autodeploy-off"|"vercel deploy"|"vercel deploy-json"|"vercel cancel"|"vercel rollback"\
   |"render autodeploy-off"|"render deploy"|"render deploy-json"|"render cancel"|"render rollback"|"hook deploy" \
   |"autodeploy allow"|"autodeploy revoke")
@@ -3292,6 +3292,7 @@ case "${1:-} ${2:-}" in
     verb="$1"; name="$2"; r="$(lookup "$name")" || exit 1
     plat="${r%%$'\t'*}"; pid="${r#*$'\t'}"
     need_cap "$plat" "$verb" "$verb $name"
+    if [ "$verb" = rollback ] && args_has --dry-run "${@:3}"; then rollback_dry "$plat" "$pid" "$name" "$(printf '%s\n' "${@:3}" | grep -v '^-' | head -n 1 || true)"; exit $?; fi
     exec "$SELF" "$plat" "$verb" "$pid" "${@:3}" ;;
 
   "config export"*|"config import"*)
