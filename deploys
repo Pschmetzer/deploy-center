@@ -23,6 +23,7 @@
 #   deploys schedule daily [HH:MM] [--weekdays] [--when-green] [--skip-failed] [--between 03:00-05:00] [--by-rules] [--strict] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] | off | status [--json] | skip-next [--days N] | skip-clear
 #                                             deploy-changed --yes once a day (launchd; else the cron line)
 #   deploys agenda [--days 7] [--json]        everything planned for the next days, marked where the deploy window would refuse it
+#   deploys deploy-at <p> <18:00> [--yes]    one deploy later, agreed to now for the commit seen now (list, cancel <p>)
 #   deploys rules check [--json]              which rule of rules.json matches which waiting project, and why not
 #   deploys preview <p> [--json]              what a production deploy of <p> would do (commits, files, risk, rule, window, budget); starts nothing
 #   deploys deploy <p>|<group> [--preview] [--sha <c>] [--wait [--timeout 30m]] [--dry-run] [--force "reason"]

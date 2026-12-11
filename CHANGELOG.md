@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys deploy-at <project> 18:00 --yes` plans one production deploy for later (at most 7 days ahead). The `--yes` given now agrees to the commit at the head of the branch now: when the branch has moved by then, or the time and its grace (`--grace 30m`) are over because the Mac slept, nothing starts and the journal says why. A closed deploy window and a freeze still hold. `deploy-at list` and `deploy-at cancel <project>`
+
 - CLI: `deploys heatmap` shows the last weeks of the journal as a calendar in the terminal, one block per day (darker = more deploys, `!` = a day with a failure); `--weeks`, `--project`, `--json`
 - CLI: `deploys trend [<project>]` draws one sparkline per project from the journal (deploys a day for 30 days, `!` under each day with a failure); `--days`, `--json`
 - CLI: `deploys handover` writes the shift handover from the journal: what still fails, the notes of the last 24 hours, the counts, and whether the deploy window is closed and when it closes or opens next; `--hours`, `--json`
