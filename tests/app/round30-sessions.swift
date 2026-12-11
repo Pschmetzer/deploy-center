@@ -55,3 +55,12 @@ import Foundation
     expect("30-7 folder", SessionControlText.notifyName(a, labels: [:], demo: false), "shop")
     expect("30-7 demo", SessionControlText.notifyName(a, labels: ["a": "Login rework"], demo: true) == "Login rework", false)
 }
+
+@MainActor func suite_round30_pinnedmuted() {
+    // 8: is:pinned and is:muted, from what the list passes; also counted next to the search.
+    let a = controlSession("a"), b = controlSession("b")
+    expect("30-8 pinned", SessionControlText.matches(a, "is:pinned", pinned: true), true)
+    expect("30-8 not pinned", SessionControlText.matches(a, "is:pinned"), false)
+    expect("30-8 muted", SessionControlText.matches(a, "is:muted", muted: true), true)
+    expect("30-8 count", SessionControlText.searchCount([a, b], "is:pinned", labels: [:], demo: false, pinned: ["b"]) ?? "nil", L("1 of 2", "1 von 2"))
+}

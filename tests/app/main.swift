@@ -65,6 +65,7 @@ MainActor.assumeIsolated {
     suite_round30_cpuhelp()
     suite_round30_running()
     suite_round30_notifyname()
+    suite_round30_pinnedmuted()
     suite_round27_wait()
     suite_round27_name()
     suite_round27_endedresume()

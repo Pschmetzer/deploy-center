@@ -591,7 +591,8 @@ enum SessionControlText {
     /// The search over the sessions (IDEEN-19 2): every word must appear in the folder as shown, the state,
     /// the last tool or the running command (masked); case is ignored. An empty search keeps all.
     /// `label` is the session's own name (IDEEN-25 1), found too; nil in demo mode, as the row hides it there.
-    static func matches(_ s: ControlSession, _ query: String, label: String? = nil) -> Bool {
+    /// `pinned` and `muted` say whether this session is pinned or muted here, for `is:pinned` and `is:muted`.
+    static func matches(_ s: ControlSession, _ query: String, label: String? = nil, pinned: Bool = false, muted: Bool = false) -> Bool {
         let words = query.lowercased().split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else { return true }
         let hay = [Demo.mask(s.folder), s.state, state(s), s.lastTool ?? "", s.reason ?? "", s.reason.map(reasonText) ?? "",
@@ -600,22 +601,27 @@ enum SessionControlText {
         let text = hay.joined(separator: "\n").lowercased()
         return words.allSatisfy { w in
             if let t = isToken(String(w)) { return t(s) }
-            if let f = ownToken(String(w), label: label) { return f }
+            if let f = ownToken(String(w), label: label, pinned: pinned, muted: muted) { return f }
             return text.contains(w)
         }
     }
     /// Search words that test what is kept on this Mac, not the session (IDEEN-30 1): `is:named` has an own name
-    /// (none in demo mode, as the row hides them). nil for any other word.
-    static func ownToken(_ w: String, label: String?) -> Bool? {
+    /// (none in demo mode, as the row hides them); `is:pinned` and `is:muted` since IDEEN-30 8. nil for any other word.
+    static func ownToken(_ w: String, label: String?, pinned: Bool = false, muted: Bool = false) -> Bool? {
         switch w {
         case "is:named": return label != nil
+        case "is:pinned": return pinned
+        case "is:muted": return muted
         default: return nil
         }
     }
     /// "3 of 8" next to the search (IDEEN-29 7): how many live sessions the search finds; nil without a search.
-    static func searchCount(_ live: [ControlSession], _ query: String, labels: [String: String], demo: Bool) -> String? {
+    static func searchCount(_ live: [ControlSession], _ query: String, labels: [String: String], demo: Bool,
+                            pinned: Set<String> = [], muted: Set<String> = []) -> String? {
         guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
-        let n = live.filter { matches($0, query, label: label($0, labels: labels, demo: demo)) }.count
+        let n = live.filter {
+            matches($0, query, label: label($0, labels: labels, demo: demo), pinned: pinned.contains($0.session), muted: muted.contains($0.session))
+        }.count
         return L("\(n) of \(live.count)", "\(n) von \(live.count)")
     }
     /// `is:stuck`, `is:waiting`, `is:working` in the search (IDEEN-28 6): a test of the state, not of the text;
@@ -1393,9 +1399,9 @@ struct SessionControlView: View {
                         .background(Button("") { searchFocused = true }.keyboardShortcut("f").hidden())
                         // Esc empties the search (IDEEN-26 8), as in the main window's list.
                         .onExitCommand { if EscapeClear.applies(search: search, onlyChanged: false) { search = "" } }
-                        .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking and is:quiet test the state, is:named an own name; tool:bash the last step, dir:shop only the folder",
-                                "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking und is:quiet prüfen den Zustand, is:named einen eigenen Namen; tool:bash den letzten Schritt, dir:shop nur den Ordner"))
-                    if let n = SessionControlText.searchCount(store.live, search, labels: store.labels, demo: Demo.on) {
+                        .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking and is:quiet test the state, is:named, is:pinned and is:muted what is kept here; tool:bash the last step, dir:shop only the folder",
+                                "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking und is:quiet prüfen den Zustand, is:named, is:pinned und is:muted das hier Gemerkte; tool:bash den letzten Schritt, dir:shop nur den Ordner"))
+                    if let n = SessionControlText.searchCount(store.live, search, labels: store.labels, demo: Demo.on, pinned: store.pinned, muted: store.muted) {
                         Text(n).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                             .help(L("Sessions the search finds, of all running ones", "Sitzungen, die die Suche findet, von allen laufenden"))
                     }
@@ -1421,7 +1427,10 @@ struct SessionControlView: View {
                     VStack(spacing: 8) {
                         let ordered = SessionControlText.waitingFirst(SessionControlText.pinnedFirst(SessionControlText.ordered(store.live, by: sortOrder, labels: store.labels, demo: Demo.on), pinned: store.pinned), waitingFirstOn)
                         let found = SessionControlText.onlyPinned(SessionControlText.byOrigin(SessionControlText.onlyWaiting(SessionControlText.shown(ordered, onlyStuck: onlyStuck), onlyWaitingOn), originFilter), onlyPinnedOn, pinned: store.pinned)
-                            .filter { SessionControlText.matches($0, search, label: SessionControlText.label($0, labels: store.labels, demo: Demo.on)) }
+                            .filter {
+                                SessionControlText.matches($0, search, label: SessionControlText.label($0, labels: store.labels, demo: Demo.on),
+                                                           pinned: store.pinned.contains($0.session), muted: store.muted.contains($0.session))
+                            }
                         let quiet = SessionControlText.hidingQuiet(found, hideQuiet, pinned: store.pinned)
                         let shown = quiet.shown
                         ForEach(shown) { row($0) }
