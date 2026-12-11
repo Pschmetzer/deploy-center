@@ -150,10 +150,10 @@ download() {
   fetch "$sums_url" "$tmp/checksums.txt" \
     || die "could not download $sums_url. ${version:+Is v$version a release with the CLI (0.8.0 or newer)? }See https://github.com/$REPO/releases"
 
-  lines="$(grep -E '^[0-9a-f]{64}  deploys-cli-[0-9]+\.[0-9]+\.[0-9]+\.tar\.gz$' "$tmp/checksums.txt" || true)"
-  [ -n "$lines" ] || die "checksums.txt names no deploys-cli tarball"
-  [ "$(printf '%s\n' "$lines" | grep -c .)" = 1 ] || die "checksums.txt names more than one deploys-cli tarball; refusing to guess which one is meant"
-  line="$lines"
+  cs_lines="$(grep -E '^[0-9a-f]{64}  deploys-cli-[0-9]+\.[0-9]+\.[0-9]+\.tar\.gz$' "$tmp/checksums.txt" || true)"
+  [ -n "$cs_lines" ] || die "checksums.txt names no deploys-cli tarball"
+  [ "$(printf '%s\n' "$cs_lines" | grep -c .)" = 1 ] || die "checksums.txt names more than one deploys-cli tarball; refusing to guess which one is meant"
+  line="$cs_lines"
   want="${line%% *}"
   file="${line##* }"
   got_version="${file#deploys-cli-}"; got_version="${got_version%.tar.gz}"
