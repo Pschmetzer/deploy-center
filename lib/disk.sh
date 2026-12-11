@@ -330,6 +330,7 @@ disk_scratch_list() {
   open_out="${DEPLOYS_DISK_LSOF-$(lsof -Fn -u "$(id -u)" 2>/dev/null | sed -n 's/^n//p')}"
   while IFS= read -r pat; do
     [ -n "$pat" ] || continue
+    # shellcheck disable=SC2088  # a literal ~/ in disk.json, expanded here
     case "$pat" in "~/"*) pat="$HOME/${pat#\~/}" ;; esac
     for d in $pat; do
       [ -d "$d" ] && [ ! -L "$d" ] || continue
