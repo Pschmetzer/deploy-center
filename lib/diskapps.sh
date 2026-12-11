@@ -100,20 +100,21 @@ disk_media_days() {
 # The cache folders of one library or catalog, one per line, when it may be cleared: not changed for
 # DEPLOYS_MEDIA_DAYS (30) days and its app does not run.
 disk_media_paths() {  # disk_media_paths <library.fcpbundle | catalog.lrcat>
-  local f="$1" days d nl=$'\n'
+  local f="$1" days d r nl=$'\n'
   days="$(disk_media_days)"
   case "$f" in
     *.fcpbundle)
       [ -d "$f" ] && [ ! -L "$f" ] || return 0
       ! disk_media_app_runs fcp || return 0
-      [ -z "$(find "$f" -mtime "-$days" -print -quit 2>/dev/null)" ] || return 0
+      # A failed age check (an unreadable folder) leaves the library alone: only a clean "nothing recent" counts.
+      r="$(find "$f" -mtime "-$days" -print -quit 2>/dev/null)" && [ -z "$r" ] || return 0
       find "$f" -mindepth 1 -maxdepth 3 \( -path "*$nl*" -o -path "*	*" \) -prune -o -mindepth 2 -type d \
         \( -name 'Render Files' -o -path '*/Transcoded Media/Proxy Media' \) -prune -print 2>/dev/null ;;
     *.lrcat)
       [ -f "$f" ] || return 0
       ! disk_media_app_runs lr || return 0
       [ ! -e "$f.lock" ] && [ ! -e "$f-wal" ] || return 0
-      [ -z "$(find "$f" -mtime "-$days" -print 2>/dev/null)" ] || return 0
+      r="$(find "$f" -mtime "-$days" -print 2>/dev/null)" && [ -z "$r" ] || return 0
       for d in "${f%.lrcat} Previews.lrdata" "${f%.lrcat} Smart Previews.lrdata"; do
         [ -d "$d" ] && [ ! -L "$d" ] && printf '%s\n' "$d"
       done ;;
