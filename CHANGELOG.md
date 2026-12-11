@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- install.sh: refuses a tarball that holds a link or a special file (only files and folders are unpacked); asks for sudo when `<prefix>/lib` is not writable even though `lib/deploys` is (the update stopped halfway); `--uninstall` names every scheduled job that still runs deploys (`app.deploycenter.*`, `com.deploycenter.*`) and a crontab line, not only guard and autofix
 - Claude Code: `/deploy-center:deploys-ship` lists the open points of `deploys checklist <project>` before it asks to deploy; they do not stop the deploy, the yes is the answer
 
 - Main window: each saved search shows how many rows it would show now ("is:failed host:render (3)")
