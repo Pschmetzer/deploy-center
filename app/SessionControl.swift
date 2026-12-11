@@ -41,6 +41,9 @@ struct ControlSession: Decodable, Equatable, Identifiable {
     let stuckAfterMin: Double?
     let cpu: Double?
     let mb: Double?
+    /// When the session started and how many tool steps it took (IDEEN-21 2).
+    let startedAt: Double?
+    let tools: Double?
     var id: String { session }
     var folder: String { URL(fileURLWithPath: cwd).lastPathComponent.isEmpty ? cwd : URL(fileURLWithPath: cwd).lastPathComponent }
     var live: Bool { state != "ended" && state != "gone" }
@@ -307,6 +310,59 @@ enum SessionControlText {
         return L("Claude Code: \(l.count) live", "Claude Code: \(l.count) aktiv")
     }
 
+    /// The running Bash command for the clipboard (IDEEN-21 7): whole, but with secrets masked; nil without a call.
+    static func copyableCommand(_ s: ControlSession) -> String? {
+        guard let c = s.bash?.command, !c.isEmpty else { return nil }
+        return LogTools.maskSecrets(c)
+    }
+
+    /// Seconds between two reads (IDEEN-21 6): every 5 while the window is open, every 20 otherwise.
+    static func interval(windowOpen: Bool) -> UInt64 { windowOpen ? 5 : 20 }
+
+    /// The window title (IDEEN-21 5): "Claude Code sessions – 1 stuck", or how many wait for an answer; plain otherwise.
+    static func windowTitle(_ live: [ControlSession]) -> String {
+        let base = L("Claude Code sessions", "Claude-Code-Sitzungen")
+        let stuck = live.filter(\.stuck).count
+        if stuck > 0 { return base + " – " + (stuck == 1 ? L("1 stuck", "1 hängt") : L("\(stuck) stuck", "\(stuck) hängen")) }
+        let asking = live.filter { $0.asking?.kind == "permission" }.count
+        if asking > 0 { return base + " – " + (asking == 1 ? L("1 waits for your answer", "1 wartet auf deine Antwort")
+                                                            : L("\(asking) wait for your answer", "\(asking) warten auf deine Antwort")) }
+        return base
+    }
+
+    /// The sessions a message to "all waiting" goes to (IDEEN-21 4): live and in the state waiting.
+    static func waitingTargets(_ live: [ControlSession]) -> [ControlSession] { live.filter { $0.live && $0.state == "waiting" } }
+    /// The question before it is sent, naming every folder.
+    static func allQuestion(_ targets: [ControlSession]) -> (title: String, info: String) {
+        let names = targets.map { "• " + Demo.mask($0.folder) }.joined(separator: "\n")
+        return (L("Send this message to \(targets.count) waiting sessions?", "Diese Nachricht an \(targets.count) wartende Sitzungen senden?"),
+                L("Each reads it at its next step:\n\(names)", "Jede liest sie beim nächsten Schritt:\n\(names)"))
+    }
+
+    /// How many live sessions work in each folder (by full path), only where two or more do (IDEEN-21 3).
+    static func sameFolder(_ live: [ControlSession]) -> [String: Int] {
+        Dictionary(grouping: live, by: \.cwd).mapValues(\.count).filter { $0.value >= 2 }
+    }
+    static func sameFolderText(_ n: Int) -> String {
+        L("\(n) sessions in this folder", "\(n) Sitzungen in diesem Ordner")
+    }
+
+    /// "running 2 h · 34 steps" (IDEEN-21 2); nil without a start time.
+    static func runtime(_ s: ControlSession, now: Date) -> String? {
+        guard let start = s.startedAt, start > 0 else { return nil }
+        let t = L("running \(span(max(0, Int(now.timeIntervalSince1970 - start))))", "läuft seit \(span(max(0, Int(now.timeIntervalSince1970 - start))))")
+        guard let n = s.tools.map({ Int($0) }), n > 0 else { return t }
+        return t + (n == 1 ? L(" · 1 step", " · 1 Schritt") : L(" · \(n) steps", " · \(n) Schritte"))
+    }
+
+    /// Permission questions open for 5 minutes or more that were not announced yet (IDEEN-21 1), and the keys to
+    /// remember: one per session and question (its start), so a new question later is news again.
+    static func newlyAsking(_ all: [ControlSession], seen: Set<String>) -> (announce: [ControlSession], keep: Set<String>) {
+        let open = all.filter { $0.live && $0.asking?.kind == "permission" && ($0.askingS ?? 0) >= 300 }
+        let key = { (s: ControlSession) in "\(s.session):\(Int(s.asking?.since ?? 0))" }
+        return (open.filter { !seen.contains(key($0)) }, Set(open.map(key)))
+    }
+
     /// One notification per session and reason: a different reason later is news again.
     static func stuckKey(_ s: ControlSession) -> String { "\(s.session):\(s.reason ?? "")" }
 
@@ -336,19 +392,23 @@ final class SessionControlStore: ObservableObject {
     /// The last message sent to each session in this run of the app (IDEEN-19 6); only in memory.
     @Published private(set) var lastSent: [String: (text: String, at: Date)] = [:]
     private var task: Task<Void, Never>?
+    /// True while the sessions window is on screen: then the list is read every 5 seconds (IDEEN-21 6).
+    var windowOpen = false
 
     /// Live sessions from the last answer that worked; none while reading fails (the window shows them grey).
     var live: [ControlSession] { failed == nil ? SessionControlText.live(sessions) : [] }
     var lastLive: [ControlSession] { SessionControlText.live(sessions) }
     var stuckCount: Int { live.filter(\.stuck).count }
 
-    /// One `deploys control list --json` every 20 seconds while the Claude Code line is switched on.
+    /// One `deploys control list --json` every 20 seconds while the Claude Code line is switched on (every 5 while
+    /// the window is open).
     func start() {
         guard task == nil else { return }
         task = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
-                try? await Task.sleep(nanoseconds: 20_000_000_000)
+                let secs = SessionControlText.interval(windowOpen: self?.windowOpen ?? false)
+                try? await Task.sleep(nanoseconds: secs * 1_000_000_000)
             }
         }
     }
@@ -360,6 +420,7 @@ final class SessionControlStore: ObservableObject {
             if s != sessions { sessions = s }
             failed = nil; loaded = true; loadedAt = Date()
             tell(s)
+            tellAsking(s)
         } catch {
             // The last list stays, grey, with its age (IDEEN-18 6); it is no longer counted or announced.
             failed = LogTools.maskSecrets(error.localizedDescription); loaded = true
@@ -380,10 +441,41 @@ final class SessionControlStore: ObservableObject {
         }
     }
 
+    /// A permission question open for 5 minutes: one notification that says where to answer (IDEEN-21 1). Never
+    /// answered from here. The first look is the silent baseline, as for stuck sessions.
+    private func tellAsking(_ s: [ControlSession]) {
+        let d = UserDefaults.standard, key = "sessionControlAskingSeen"
+        let first = d.object(forKey: key) == nil
+        let r = SessionControlText.newlyAsking(s, seen: Set(d.stringArray(forKey: key) ?? []))
+        d.set(Array(r.keep), forKey: key)
+        guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true else { return }
+        for x in r.announce {
+            Notify.remind(L("A Claude Code session waits for your answer", "Eine Claude-Code-Sitzung wartet auf deine Antwort"),
+                          L("\(Demo.mask(x.folder)): a permission question is open. Answer it in its terminal.",
+                            "\(Demo.mask(x.folder)): eine Berechtigungsfrage ist offen. Beantworte sie in ihrem Terminal."),
+                          id: "control-asking-" + x.session)
+        }
+    }
+
     func send(_ s: ControlSession, text: String) async {
         let ok = await act(["control", "send", s.session, text], done: L("Message sent to \(Demo.mask(s.folder)); it arrives at the next step.",
                                                                "Nachricht an \(Demo.mask(s.folder)) gesendet; sie kommt beim nächsten Schritt an."))
         if ok { lastSent[s.session] = (text, Date()) }
+    }
+
+    /// One message to every waiting session (IDEEN-21 4), after a question that names them; one by one.
+    func sendAll(_ targets: [ControlSession], text: String) async {
+        guard !targets.isEmpty else { return }
+        let q = SessionControlText.allQuestion(targets)
+        let a = NSAlert()
+        a.messageText = q.title; a.informativeText = q.info
+        a.addButton(withTitle: L("Cancel", "Abbrechen"))
+        a.addButton(withTitle: L("Send to all", "An alle senden"))
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertSecondButtonReturn else { return }
+        for s in targets { await send(s, text: text) }
+        message = L("Message sent to \(targets.count) sessions; each reads it at its next step.",
+                    "Nachricht an \(targets.count) Sitzungen gesendet; jede liest sie beim nächsten Schritt.")
     }
 
     /// Asks first: the session stops what it is doing at its next step (IDEEN-18 3).
@@ -462,6 +554,8 @@ struct SessionControlView: View {
     @State private var showLimits = false
     @State private var limitLines: [String]?
     @State private var limitsError: String?
+    /// The sheet for one message to all waiting sessions (IDEEN-21 4).
+    @State private var composingAll = false
     /// Only the sessions that hang (IDEEN-18 5); remembered.
     @AppStorage("sessionControlOnlyStuck") private var onlyStuck = false
     /// "folder" (the usual order) or "idle": longest idle first (IDEEN-19 3); remembered.
@@ -493,9 +587,14 @@ struct SessionControlView: View {
                     .help(L("How long a Bash call may run before the session counts as stuck", "Wie lange ein Bash-Aufruf laufen darf, bevor die Sitzung als hängend gilt"))
                     .accessibilityLabel(L("Stuck limits", "Grenzen fürs Hängen"))
                     .popover(isPresented: $showLimits) { limitsPopover }
+                if SessionControlText.waitingTargets(store.live).count >= 2 {
+                    Button(L("Message all waiting …", "Allen wartenden schreiben …")) { text = ""; composingAll = true }
+                        .controlSize(.small)
+                        .help(L("One message to every waiting session; asks first and names them", "Eine Nachricht an jede wartende Sitzung; fragt vorher und nennt sie"))
+                }
                 Button { Task { await store.refresh() } } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless).keyboardShortcut("r")
-                    .help(L("Read the sessions now (⌘R); otherwise every 20 seconds", "Sitzungen jetzt lesen (⌘R); sonst alle 20 Sekunden"))
+                    .help(L("Read the sessions now (⌘R); otherwise every 5 seconds while this window is open", "Sitzungen jetzt lesen (⌘R); sonst alle 5 Sekunden, solange dieses Fenster offen ist"))
                     .accessibilityLabel(L("Reload", "Neu laden"))
                 if store.live.count > 1 {
                     Picker(L("Sort", "Sortieren"), selection: $sortOrder) {
@@ -562,6 +661,7 @@ struct SessionControlView: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(16).frame(minWidth: 520, minHeight: 320)
+        .navigationTitle(SessionControlText.windowTitle(store.live))
         .task { await store.refresh() }
         .sheet(item: $logFor) { s in
             VStack(alignment: .leading, spacing: 10) {
@@ -595,6 +695,32 @@ struct SessionControlView: View {
                 case .failure(let e): logError = LogTools.maskSecrets(e.localizedDescription)
                 }
             }
+        }
+        .onAppear { store.windowOpen = true }
+        .onDisappear { store.windowOpen = false }
+        .sheet(isPresented: $composingAll) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L("Message to all waiting sessions", "Nachricht an alle wartenden Sitzungen")).font(.headline)
+                TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(3...8).textFieldStyle(.roundedBorder)
+                Menu(L("Templates", "Vorlagen")) {
+                    ForEach(SessionControlText.templates, id: \.self) { t in Button(t) { text = t } }
+                }
+                .fixedSize()
+                if SessionControlText.looksSecret(text) {
+                    Label(SessionControlText.secretWarning, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+                }
+                HStack {
+                    Spacer()
+                    Button(L("Cancel", "Abbrechen")) { composingAll = false }.keyboardShortcut(.cancelAction)
+                    Button(L("Send …", "Senden …")) {
+                        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if SessionControlText.looksSecret(t) && !confirmSecret() { return }
+                        composingAll = false
+                        let targets = SessionControlText.waitingTargets(store.live)
+                        if !t.isEmpty { Task { await store.sendAll(targets, text: t) } }
+                    }.keyboardShortcut(.defaultAction).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }.padding(16).frame(width: 420)
         }
         .sheet(item: $composing) { s in
             VStack(alignment: .leading, spacing: 10) {
@@ -665,6 +791,12 @@ struct SessionControlView: View {
             HStack {
                 Text(Demo.mask(s.folder)).font(.headline)
                 Text(SessionControlText.state(s)).font(.caption).foregroundStyle(.secondary)
+                if let r = SessionControlText.runtime(s, now: Date()) { Text(r).font(.caption).foregroundStyle(.tertiary) }
+                if let n = SessionControlText.sameFolder(store.live)[s.cwd] {
+                    Label(SessionControlText.sameFolderText(n), systemImage: "square.on.square").font(.caption).foregroundStyle(.orange)
+                        .help(L("Several sessions change the same folder; they can get in each other's way",
+                                "Mehrere Sitzungen ändern denselben Ordner; sie können sich in die Quere kommen"))
+                }
                 if let p = SessionControlText.pendingText(s) { Text(p).font(.caption).foregroundStyle(.blue) }
                 Spacer()
                 if let u = SessionControlText.usage(s) {
@@ -719,6 +851,11 @@ struct SessionControlView: View {
                     Button { NSWorkspace.shared.activateFileViewerSelecting([u]) } label: { Image(systemName: "folder") }
                         .help(L("Show the session's folder in the Finder", "Den Ordner der Sitzung im Finder zeigen"))
                         .accessibilityLabel(L("Show in Finder", "Im Finder zeigen"))
+                }
+                if let c = SessionControlText.copyableCommand(s) {
+                    Button { Pasteboard.copy(c) } label: { Image(systemName: "terminal") }
+                        .help(L("Copy the running command (secrets masked)", "Den laufenden Befehl kopieren (Geheimnisse maskiert)"))
+                        .accessibilityLabel(L("Copy the command", "Befehl kopieren"))
                 }
                 Button { Pasteboard.copy(s.session) } label: { Image(systemName: "number") }
                     .help(L("Copy the session ID (for claude --resume)", "Sitzungs-ID kopieren (für claude --resume)"))
