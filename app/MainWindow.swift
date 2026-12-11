@@ -1539,6 +1539,9 @@ struct ContentView: View {
                 Button(L("Check the site of the highlighted row now", "Seite der hervorgehobenen Zeile jetzt prüfen")) { keyCheck() }
                     .keyboardShortcut("k", modifiers: [.command, .option])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Copy the site address of the highlighted row", "Seiten-Adresse der hervorgehobenen Zeile kopieren")) { keyAddress() }
+                    .keyboardShortcut("c", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             }
             }
             }
@@ -1594,6 +1597,12 @@ struct ContentView: View {
     private func keyCheck() {
         guard let i = ListKeys.item(cursor, in: visible) else { return }
         if ListKeys.canCheckSite(i) { Task { await store.checkSiteNow(i) } } else { NSSound.beep() }
+    }
+    private func keyAddress() {
+        guard let i = ListKeys.item(cursor, in: visible) else { return }
+        guard let a = ListKeys.siteAddress(i, demo: Demo.on) else { NSSound.beep(); return }
+        Pasteboard.copy(a)
+        store.show(Store.Toast(text: ListKeys.addressToast(name: i.name), ok: true))
     }
     private func keyOpen() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }

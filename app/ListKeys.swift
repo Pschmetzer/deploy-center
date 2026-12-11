@@ -1,5 +1,5 @@
 // Deploy Center — The main list by keyboard (IDEEN-17 11): ↑/↓ move the highlighted row (the list's
-// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site; ⌥↓/⌥↑ jump
+// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site, ⌥⌘C copies its address; ⌥↓/⌥↑ jump
 // between failed rows (FailedJump.swift), ⇧⌥↓/⇧⌥↑ between waiting ones. Nothing here deploys.
 
 import Foundation
@@ -40,6 +40,14 @@ enum ListKeys {
         guard let l = i.link, let u = URL(string: l) else { return false }
         return ["http", "https"].contains(u.scheme?.lowercased() ?? "")
     }
+
+    /// ⌥⌘C copies the site address of the highlighted row (IDEEN-25 9), as "Copy the site address" under More:
+    /// not in demo mode, where the menu hides it too.
+    static func siteAddress(_ i: Item, demo: Bool) -> String? {
+        guard !demo, let l = i.link, !l.isEmpty else { return nil }
+        return l
+    }
+    static func addressToast(name: String) -> String { L("Address of \(name) copied", "Adresse von \(name) kopiert") }
 
     /// ⌥⌘S copies the summary of the highlighted row (IDEEN-23 10), as "Copy summary" in its menu; the toast says so.
     static func summaryToast(name: String) -> String {
