@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redeploy a Deno Deploy project as production · Deploy Center</title>
+<meta name="description" content="Redeploy the newest Deno Deploy deployment as production with deploys deno deploy: org token, org id, status, refused flags. Tested with fixtures.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/deno-deploy-redeploy-as-production-from-the-terminal/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/deno-deploy-redeploy-as-production-from-the-terminal/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/deno-deploy-als-production-im-terminal-neu-deployen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/deno-deploy-redeploy-as-production-from-the-terminal/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-11">
+<meta property="article:published_time" content="2026-12-11">
+<meta property="og:title" content="Redeploy a Deno Deploy project as production · Deploy Center">
+<meta property="og:description" content="Redeploy the newest Deno Deploy deployment as production with deploys deno deploy: org token, org id, status, refused flags. Tested with fixtures.">
+<meta property="og:url" content="https://deploycenter.app/guides/deno-deploy-redeploy-as-production-from-the-terminal/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Redeploy a Deno Deploy project as production · Deploy Center">
+<meta name="twitter:description" content="Redeploy the newest Deno Deploy deployment as production with deploys deno deploy: org token, org id, status, refused flags. Tested with fixtures.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Redeploy a Deno Deploy project as production",
+  "description": "Redeploy the newest Deno Deploy deployment as production with deploys deno deploy: org token, org id, status, refused flags. Tested with fixtures.",
+  "url": "https://deploycenter.app/guides/deno-deploy-redeploy-as-production-from-the-terminal/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/deno-deploy-redeploy-as-production-from-the-terminal/",
+  "datePublished": "2026-12-11",
+  "dateModified": "2026-12-11",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Can it deploy a specific commit?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. --sha is refused. It redeploys the newest deployment as production."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Which organization does it use?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "The one in DENO_DEPLOY_ORG or in ~/.config/deploys/deno.json."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Has this been tested on a real account?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It was written from the API reference and tested with fixtures, so field names may need a small fix."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Redeploy on Deno Deploy",
+    "item": "https://deploycenter.app/guides/deno-deploy-redeploy-as-production-from-the-terminal/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Redeploy a Deno Deploy project as production",
+  "description": "Redeploy the newest Deno Deploy deployment as production with deploys deno deploy: org token, org id, status, refused flags. Tested with fixtures.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Turn it on and store the token",
+    "url": "https://deploycenter.app/guides/deno-deploy-redeploy-as-production-from-the-terminal/#turn-on"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Set the organization",
+    "url": "https://deploycenter.app/guides/deno-deploy-redeploy-as-production-from-the-terminal/#org"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Push-deploys stay as they are",
+    "url": "https://deploycenter.app/guides/deno-deploy-redeploy-as-production-from-the-terminal/#push"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Redeploy as production",
+    "url": "https://deploycenter.app/guides/deno-deploy-redeploy-as-production-from-the-terminal/#deploy"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Follow the new deployment",
+    "url": "https://deploycenter.app/guides/deno-deploy-redeploy-as-production-from-the-terminal/#follow"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Redeploy a Deno Deploy project as production</h1>
+<p class="answer">Deploy Center redeploys the newest deployment of a Deno Deploy project as production. It never builds another commit and never uploads code. This provider was written from the API reference and tested with fixtures, not checked against a live account.</p>
+<p class="meta">Last updated <time datetime="2026-12-11">11 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/deno-deploy-als-production-im-terminal-neu-deployen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="turn-on">1. Turn it on and store the token</h2>
+<p>You need an organization access token from the Deno Deploy dashboard that can read projects and deployments and redeploy, plus the id of that organization (the UUID in the dashboard address).</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys providers enable deno
+pbpaste | deploys deno set-key</code></pre><p>The token is tried against the API first and saved in the keychain (<code>deploy-center-deno</code>) only if Deno Deploy takes it. <code>DENO_DEPLOY_TOKEN</code> in the environment wins over the keychain. The token goes to curl on stdin, never as an argument.</p>
+<h2 id="org">2. Set the organization</h2>
+<p>Either in the environment, or in <code>~/.config/deploys/deno.json</code> as <code>{&quot;org&quot;:&quot;&lt;id&gt;&quot;}</code>:</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">export DENO_DEPLOY_ORG=&lt;organization id&gt;
+deploys deno list</code></pre><p>The list shows the projects of that one organization with their newest deployment. A project's &quot;last change&quot; is the creation time of its newest deployment.</p>
+<h2 id="push">3. Push-deploys stay as they are</h2>
+<p>Turning them off is not available from here. The Git integration is changed in the dashboard; <code>deploys deno autodeploy-off</code> says so and sends nothing.</p>
+<h2 id="deploy">4. Redeploy as production</h2>
+<p>This redeploys the newest deployment of the project as production.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys deno deploy &lt;project&gt; --yes</code></pre>
+<h2 id="follow">5. Follow the new deployment</h2>
+<p>The deploy id is the new deployment.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys deno status &lt;project&gt; &lt;deployment id&gt;
+deploys deno latest &lt;project&gt;
+deploys deno url &lt;project&gt; --dashboard</code></pre><p><code>pending</code> counts as building, <code>success</code> as ready, <code>failed</code> as failed.</p>
+<h2 id="errors">Error patterns</h2>
+<div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
+  <thead><tr><th scope="col">Symptom</th><th scope="col">Cause</th><th scope="col">What to do</th></tr></thead>
+  <tbody>
+    <tr><th scope="row"><code>--sha</code>, <code>--preview</code> or <code>--no-cache</code> is refused</th><td>A redeploy uses the newest deployment</td><td>Run without the flag</td></tr>
+    <tr><th scope="row">Cancel, rollback or logs is refused before anything is sent</th><td>The provider does not offer them</td><td>Use the Deno Deploy dashboard</td></tr>
+    <tr><th scope="row"><code>autodeploy-off</code> only prints a message</th><td>The Git integration lives in the dashboard</td><td>Change it there</td></tr>
+    <tr><th scope="row">A field name is wrong on first use</th><td>Written from the API reference, tested with fixtures only</td><td>Run <code>deploys deno doctor</code> and report it</td></tr>
+    <tr><th scope="row">Doctor shows <code>expiresAt</code> and <code>rateLimit</code> as <code>null</code></th><td>The provider does not read them</td><td>Nothing to do</td></tr>
+  </tbody>
+</table></div>
+<h2 id="undo">Undo</h2>
+<p>Nothing was changed on Deno Deploy except a redeploy. Revoke the token in the dashboard or remove the keychain item <code>deploy-center-deno</code>, then run <code>deploys providers disable deno</code>.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Can it deploy a specific commit?</summary><p>No. <code>--sha</code> is refused. It redeploys the newest deployment as production.</p></details>
+  <details><summary>Which organization does it use?</summary><p>The one in <code>DENO_DEPLOY_ORG</code> or in <code>~/.config/deploys/deno.json</code>.</p></details>
+  <details><summary>Has this been tested on a real account?</summary><p>No. It was written from the API reference and tested with fixtures, so field names may need a small fix.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/deno-deploy/">Deno Deploy in Deploy Center</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/docs/deno-deploy/">Deno Deploy in Deploy Center</a></li>
+  <li><a href="/docs/hosts/">Supported hosts</a></li>
+  <li><a href="/guides/check-your-setup-deploys-doctor/">Check your setup with deploys doctor</a></li>
+  <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/datenschutz.html">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>
