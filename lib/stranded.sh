@@ -71,11 +71,10 @@ stranded_agent_cwds() {  # exit 1 when claude is there but its answer is not a l
 
 STRANDED_PICK='select(type == "object" and (.cwd | type) == "string")
   | {cwd, archived: (.isArchived == true), title: (.title // "" | tostring), at: (.lastActivityAt // 0)}'
-STRANDED_READ="$(cat <<'SH'
+IFS= read -r -d '' STRANDED_READ <<'SH' || true  # read, not $(cat): no process at every start
 [ $# -gt 0 ] || exit 0
 jq -c "$F" "$@" 2>/dev/null || for f in "$@"; do jq -c "$F" "$f" 2>/dev/null; done
 SH
-)"
 # The desktop sessions by folder, archived ones too: JSON {cwd: {archived, title}} (the newest per folder wins).
 stranded_sessions() {
   local base="${DEPLOYS_DESKTOP_SESSIONS_BASE:-$HOME/Library/Application Support/Claude/claude-code-sessions}"

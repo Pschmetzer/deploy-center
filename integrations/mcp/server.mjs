@@ -805,6 +805,47 @@ const tools = [
     },
   },
   {
+    name: "deploys_control_log",
+    description:
+      "What Deploy Center handed ONE Claude Code session on this Mac, when and at which step (deploys control log --json): `delivered` [{at, event, text}], " +
+      "oldest first. Use it to check that a message from deploys_control_send arrived. Read-only; the text is masked.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        session: { type: "string", pattern: "^[A-Za-z0-9._/][A-Za-z0-9._/-]{3,199}$", description: "Session id (or its first characters, or its folder name) from deploys_control_list." },
+        last: { type: "integer", minimum: 1, maximum: 200, description: "Only the last N handovers (default 20)." },
+      },
+      required: ["session"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Session control: what a session was handed", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => {
+      const out = await textOf(["control", "log", checkSession(a.session), "--last", String(Number.isInteger(a.last) ? a.last : 20), "--json"]);
+      return JSON.stringify(scrub(JSON.parse(out)));
+    },
+  },
+  {
+    name: "deploys_control_history",
+    description:
+      "The Claude Code sessions on this Mac that ended and were cleaned up (deploys control history --json): per session id, folder (cwd), startedAt, endedAt, " +
+      "runS, tools (tool calls), prompts, how (ended, or gone without a goodbye). Oldest first. Read-only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        last: { type: "integer", minimum: 1, maximum: 500, description: "Only the last N sessions (default 20)." },
+        folder: { type: "string", pattern: "^[A-Za-z0-9._][A-Za-z0-9._ -]{0,99}$", description: "Only the sessions of one folder (its last part, e.g. shop)." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Session control: ended sessions", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => {
+      const out = await textOf(["control", "history", "--last", String(Number.isInteger(a?.last) ? a.last : 20), ...(typeof a?.folder === "string" ? ["--folder", a.folder] : []), "--json"]);
+      return JSON.stringify(scrub(JSON.parse(out)));
+    },
+  },
+  {
     name: "deploys_repos",
     description:
       "The local checkouts of the projects on this Mac and how they stand against origin (deploys repos last --json): per repo branch, default branch, " +

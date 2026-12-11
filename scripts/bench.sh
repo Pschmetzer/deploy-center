@@ -7,6 +7,7 @@
 #   BENCH_MAX_MS=8000 bash scripts/bench.sh   exit 1 when one run is slower than that (for a local check)
 #   bash scripts/bench.sh --compare "status --json"   one command, e.g. to try a change
 #
+# `--version` is the start-up alone: every command pays it (the app starts deploys many times a minute).
 # Nothing here touches a real account: the config is a temp folder, the provider is made up (`fake`).
 set -uo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
@@ -90,7 +91,7 @@ if [ -n "$only" ]; then
   run "$only" "${words[@]}"; worst="$BENCH_LAST_MS"
 else
   echo "bench: $n projects, fake platform and fake gh"
-  for cmd in "fake json" "status --no-github --json" "status --json" "changed --json"; do
+  for cmd in "--version" "fake json" "list --json" "status --no-github --json" "status --json" "changed --json"; do
     read -r -a words <<<"$cmd"
     run "$cmd" "${words[@]}"; [ "$BENCH_LAST_MS" -le "$worst" ] || worst="$BENCH_LAST_MS"
   done
