@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `deploys checklist [<project>]`: your own points to look at before deploying a project (`checklist add <project|*> "text"`, `remove`), a reminder that holds nothing back; `--json` for the app and the Ship skill
+- `deploys lint` checks the settings files of the config folder (window, budget, slo, checklists, limits and the rest) for syntax and the fields each expects, with the rule and the problem; exit 1 on a problem
+
 - Claude Code sessions window: a button copies all sessions as a short Markdown list (folder, state, what runs with secrets masked, the reason of stuck ones; no session IDs or paths)
 
 - `deploys disk`: the worktree and git-history checks moved from lib/disk.sh to lib/diskworktrees.sh, so lib/disk.sh is under its 800-line ceiling again (check-size failed after the old-worktrees change).
