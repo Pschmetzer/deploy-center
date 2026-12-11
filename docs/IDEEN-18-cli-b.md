@@ -19,5 +19,5 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde.
 8. `deploys settings diff <file>` – Feld für Feld, was sich gegenüber einer Sicherung oder einem Export geändert hat (nicht nur „changed“ je Datei). Beleg: `settings import` ohne `--yes` nennt nur Dateinamen. Status: PR.
 
 ## Sicherheit
-9. `deploys limit <p> 3/h` – höchstens N Produktions-Deploys je Stunde oder Tag für ein Projekt; darüber verweigert `deploy` ohne `--force "why"`, das Journal sagt warum. Beleg: `lock` sperrt ganz, `budget` zählt Geld, nichts bremst eine Schleife aus Deploys. Status: offen.
+9. `deploys limit <p> 3/h` – höchstens N Produktions-Deploys je Stunde oder Tag für ein Projekt; darüber verweigert `deploy` ohne `--force "why"`, das Journal sagt warum. Beleg: `lock` sperrt ganz, `budget` zählt Geld, nichts bremst eine Schleife aus Deploys. Status: PR.
 10. `deploys rollback <p> --dry-run` – welcher Deploy das Ziel wäre: seine ID, sein Commit, sein Alter und ob er damals live war, bevor irgendetwas zurückgeht. Beleg: `rollback` hat kein `--dry-run`; `deploy` hat eins. Status: offen.
