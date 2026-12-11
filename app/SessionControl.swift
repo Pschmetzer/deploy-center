@@ -565,7 +565,19 @@ enum SessionControlText {
                    s.bash.map { LogTools.maskSecrets($0.command) } ?? "", label ?? ""]
             + s.calls.map { LogTools.maskSecrets($0.command) }
         let text = hay.joined(separator: "\n").lowercased()
-        return words.allSatisfy { w in isToken(String(w)).map { $0(s) } ?? text.contains(w) }
+        return words.allSatisfy { w in
+            if let t = isToken(String(w)) { return t(s) }
+            if let f = ownToken(String(w), label: label) { return f }
+            return text.contains(w)
+        }
+    }
+    /// Search words that test what is kept on this Mac, not the session (IDEEN-30 1): `is:named` has an own name
+    /// (none in demo mode, as the row hides them). nil for any other word.
+    static func ownToken(_ w: String, label: String?) -> Bool? {
+        switch w {
+        case "is:named": return label != nil
+        default: return nil
+        }
     }
     /// "3 of 8" next to the search (IDEEN-29 7): how many live sessions the search finds; nil without a search.
     static func searchCount(_ live: [ControlSession], _ query: String, labels: [String: String], demo: Bool) -> String? {
@@ -1332,8 +1344,8 @@ struct SessionControlView: View {
                         .background(Button("") { searchFocused = true }.keyboardShortcut("f").hidden())
                         // Esc empties the search (IDEEN-26 8), as in the main window's list.
                         .onExitCommand { if EscapeClear.applies(search: search, onlyChanged: false) { search = "" } }
-                        .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking and is:quiet test the state; tool:bash the last step",
-                                "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking und is:quiet prüfen den Zustand; tool:bash den letzten Schritt"))
+                        .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking and is:quiet test the state, is:named an own name; tool:bash the last step",
+                                "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking und is:quiet prüfen den Zustand, is:named einen eigenen Namen; tool:bash den letzten Schritt"))
                     if let n = SessionControlText.searchCount(store.live, search, labels: store.labels, demo: Demo.on) {
                         Text(n).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                             .help(L("Sessions the search finds, of all running ones", "Sitzungen, die die Suche findet, von allen laufenden"))
