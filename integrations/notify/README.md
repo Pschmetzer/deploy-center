@@ -27,8 +27,10 @@ pings) or a Microsoft Teams Adaptive Card (facts and an `Action.OpenUrl` button)
 same facts as text. The event is JSON, `project` and `status` are required:
 
 ```json
-{"project": "web", "status": "failed", "platform": "vercel", "duration": 125, "commit": "abc1234", "url": "https://status.example.com/web"}
+{"project": "web", "status": "failed", "platform": "vercel", "duration": 125, "commit": "abc1234", "by": "dev-one", "url": "https://status.example.com/web"}
 ```
+
+`by` (optional) is who started the deploy, a login or a name; it shows as "Started by" in every format.
 
 `status` is `live`, `failed`, `building` or `rolledback`; `duration` is in seconds ("2 min 05 s"); `url` (https
 only) or `--link` becomes the button. A `live` or `failed` message carries a rollback hint: the commands to look
@@ -36,6 +38,82 @@ at first (`deploys history web`, then `deploys rollback web --yes`) and the line
 back." Nothing is rolled back or deployed by posting it. A failed event sets ntfy's priority to high. A bad
 event (a name that is no project name, an unknown status, a link that is not https) is refused with a message.
 `DEPLOYS_LANG=de` for German. `--dry-run` prints the body instead of posting.
+
+## Each deploy as it ends: `watch.sh`
+
+`notify.sh --event` posts one deploy you describe. `watch.sh` finds them itself: run it every few minutes and it
+posts each deploy that ended since its last run, from the journal the Mac app and `deploys` write (`live`, `failed`,
+`rollback`; `DEPLOYS_JOURNAL` names another file). The first run only remembers where the journal ends, so turning it
+on never sends the past; a line older than a day is never sent. It deploys nothing.
+
+```bash
+integrations/notify/watch.sh             # posts what is new (launchd or cron, every 5 minutes)
+integrations/notify/watch.sh --dry-run   # what it would post; remembers nothing
+```
+
+Three or more deploys in one run (a burst) come as one list instead of three messages (`DEPLOYS_NOTIFY_BURST`, 2 or
+more). Without a routes file every message goes to the targets above (`DEPLOYS_NOTIFY_URL`, `_URLS`, `_URL_FILE`).
+
+**Routes and quiet hours.** `~/.config/deploys/notify-routes.json` (or `DEPLOYS_NOTIFY_ROUTES`) says which projects
+and events go where. It names environment *variables* that hold the URLs, never a URL, so the file holds no secret:
+
+```json
+{"routes": [
+   {"to": "OPS_CHAT_URL", "projects": ["api", "web-*"], "events": ["failed", "rolledback"]},
+   {"to": "TEAM_MAIL_URL", "format": "email"},
+   {"to": "DEPLOYS_NOTIFY_URL"}],
+ "quiet": {"from": "22:00", "to": "07:00", "except": ["failed"]}}
+```
+
+Every route that matches gets the message. `projects` are names, `*` matches any text (left out: all); `events` are
+`live`, `failed`, `rolledback` (left out: all); `format` picks one of the formats below for that route. In the quiet
+hours (the clock of `DEPLOYS_NOTIFY_TZ`, else `DEPLOYS_TZ`, else UTC) a message whose event is not in `except` waits
+and comes after they end, grouped like a burst. A route may have its own `"quiet"`, or `"quiet": null` for none.
+A bad file is refused with the reason, before anything is posted.
+A message that reached none of its route's targets (a hook down, a route's variable not set) is kept and tried
+again at each run, for up to a day; one that reached some targets is not sent to them again. Messages held for a
+route that was changed or removed are dropped, and the run says how many, rather than sent to another route.
+
+**Failed twice, and much slower.** Two more events a route can pick, beside `live`, `failed` and `rolledback`:
+
+- `failed-twice`: a project failed again after a failure. The message has the fact "In a row: 3 failures".
+- `slower`: a build took more than `DEPLOYS_NOTIFY_SLOWER` percent (default 40; `0` is off) longer than usual, the
+  same test as `deploys slowbuilds` (the median of the older timed builds of the last 30 days, at least 4 of them).
+  The message has the fact "Usually: 1 min 40 s (+100 %, slower)".
+
+A route with `"events": ["failed-twice", "slower"]` sends only those, for example to the person on call; in `except`
+they come through the quiet hours.
+
+**A reminder of what waits.** `DEPLOYS_NOTIFY_REMIND_HOURS=24` sends one message (event `waiting`) for each project
+whose commits have waited longer than 24 hours, with the hours and the number of commits. It asks `deploys changed`
+at most once an hour, and reminds of a project once: again only after it went live and then waits anew. Off by
+default. When `deploys changed` cannot be read, it says so and reminds of nothing that time.
+
+**A deploy that waits for approval.** When `deploys` refuses a production deploy for missing approvals (the
+two-person rule of [docs/TEAM.md](../../docs/TEAM.md)), the journal says so, and `watch.sh` posts it as event
+`approval`: "shop-web waits for approval", with "Approvals: 0 of 2", the commit, who tried, and the pull request to
+approve as the button. Each commit is asked for once a day, however often it is tried. A route with
+`"events": ["approval"]` sends these to the people who approve. Nothing is deployed by it; after the approval, a
+person starts the deploy.
+
+**The weekly digest.** `--digest` posts `deploys digest` instead: deploys and failures of the last days, the
+projects, the latest failures, who is on call and the savings, to the same targets and formats.
+
+```bash
+integrations/notify/notify.sh --digest                       # the last 7 days, every Monday by cron or launchd
+integrations/notify/notify.sh --digest --days 1 --no-savings # a daily one, without asking GitHub and the hosts
+integrations/notify/notify.sh --digest --quiet-when-empty    # nothing for a week without a journal line
+```
+
+When `deploys digest` cannot answer, nothing is posted and the exit code is 1.
+
+**Asking for an approval.** `--ask <project>` posts what a production deploy still needs (`deploys team ask`, see
+[docs/TEAM.md](../../docs/TEAM.md)): the commit, how many approvals it has and needs, who asks, and the pull request
+to approve as the button. Nothing is posted when the approvals are there; nothing is ever deployed by it.
+
+```bash
+integrations/notify/notify.sh --ask shop-web
+```
 
 **More than one target.** `DEPLOYS_NOTIFY_URLS` takes several URLs separated by commas (Slack and ntfy at
 once); one that fails does not stop the others, and the exit code is 1 if any failed.
@@ -57,13 +135,26 @@ The format is guessed from the host. To choose it yourself, set `DEPLOYS_NOTIFY_
 | `matrix` | (set `DEPLOYS_NOTIFY_FORMAT=matrix`) | `{"text": …, "username": …}` for a [matrix-hookshot](https://github.com/matrix-org/matrix-hookshot) generic webhook |
 | `custom` | never guessed: set `DEPLOYS_NOTIFY_FORMAT=custom` | Your own body for PagerDuty, Opsgenie, Zulip, a Lambda: `DEPLOYS_NOTIFY_TEMPLATE` is a jq program whose input is `{text, url, label}` and whose output is the JSON body, e.g. `{summary: .text}`. |
 | `pushover` | api.pushover.net | JSON with your keys from `DEPLOYS_PUSHOVER_TOKEN` (the app) and `DEPLOYS_PUSHOVER_USER`. URL: `https://api.pushover.net/1/messages.json` |
+| `email` | an `smtps://` or `smtp://` URL | A plain-text e-mail, see below. |
 | `slack` | anything else | `{"text": …}`, with Block Kit blocks when there is a link. Slack and most compatible hooks. |
 | `plain` | never guessed: set `DEPLOYS_NOTIFY_FORMAT=plain` | `{"text": …}` and nothing else, no blocks: for a self-hosted Mattermost, Rocket.Chat or Zulip-style hook that dislikes Slack's blocks. |
 
 ntfy also takes `DEPLOYS_NOTIFY_PRIORITY` (`1`–`5`, or `min`, `low`, `default`, `high`, `urgent`),
 `DEPLOYS_NOTIFY_TAGS` (`rocket,warning`) and `DEPLOYS_NOTIFY_TOKEN`, an access token for a protected
-topic; the token goes to curl on stdin like the URL. For e-mail, use ntfy's or Pushover's e-mail
-forwarding: the script sends no mail itself.
+topic; the token goes to curl on stdin like the URL.
+
+**E-mail.** Give an SMTP URL with the login in it, and the addresses:
+
+```bash
+export DEPLOYS_NOTIFY_URL='smtps://user:password@smtp.example.com:465'   # a secret, like a webhook URL
+export DEPLOYS_NOTIFY_MAIL_FROM='deploys@example.com'
+export DEPLOYS_NOTIFY_MAIL_TO='dev-one@example.com, dev-two@example.com'
+```
+
+`smtps://` is TLS from the start; `smtp://` (port 587) must switch to TLS with STARTTLS or nothing is sent,
+except to a relay on this machine (`smtp://localhost`). The URL, the sender and the recipients go to curl on
+stdin, never on its command line. The subject is the first line of the message. Addresses are plain
+(`name@example.com`, no display names), at most 20 recipients. Percent-encode a `@` or `:` in the password.
 
 The URL goes to curl on stdin, so it never appears in the process list. It must be `https://` (`http://` only for localhost).
 curl gives up after 20 seconds and retries a 429 or 5xx three times; a text over Discord's or
