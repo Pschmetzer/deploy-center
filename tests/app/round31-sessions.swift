@@ -44,3 +44,10 @@ import Foundation
     expect("31-5 path", SessionControlText.copyablePath(e, demo: false) ?? "nil", "/w/shop")
     expect("31-5 demo", SessionControlText.copyablePath(e, demo: true) ?? "nil", "nil")
 }
+
+@MainActor func suite_round31_muteall() {
+    // 6: running, not muted ones; the question says how many.
+    let a = controlSession("a"), b = controlSession("b"), e = controlSession("e", state: "ended")
+    expect("31-6 count", SessionControlText.unmutedCount([a, b, e], muted: ["a"]), 1)
+    expect("31-6 question", SessionControlText.muteAllQuestion(2), L("Mute all 2 running sessions?", "Alle 2 laufenden Sitzungen stumm schalten?"))
+}

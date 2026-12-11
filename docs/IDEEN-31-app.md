@@ -11,7 +11,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 3. „Als Vorlage merken“ im Nachrichtenfenster: der Text kommt unter die eigenen Vorlagen (einmal, nicht wenn er wie ein Schlüssel aussieht). Status: PR (`SessionControlText.addingTemplate`; im Vorlagen-Menü, nur einzeilige Texte).
 4. Der kopierte Bericht nennt die eigenen Namen der Sitzungen (im Demo-Modus nicht). Status: PR (`SessionControlText.report`; der Name steht in Anführungszeichen hinter dem Ordner).
 5. „Gerade beendet“: Rechtsklick kopiert auch den Ordnerpfad (im Demo-Modus aus). Status: PR (`SessionControlText.copyablePath`, wie bei laufenden Zeilen).
-6. „Alle stumm schalten …“: alle laufenden Sitzungen stumm, mit Rückfrage; das Gegenstück zu „Alle wieder einschalten“. Status: offen.
+6. „Alle stumm schalten …“: alle laufenden Sitzungen stumm, mit Rückfrage; das Gegenstück zu „Alle wieder einschalten“. Status: PR (`SessionControlText.unmutedCount`, `muteAllQuestion`; ab zwei nicht stummen).
 7. „Alle Ordner kopieren“: die Pfade der laufenden Sitzungen, je Zeile einer, ohne doppelte (im Demo-Modus aus). Status: offen.
 8. Suchwort `is:long`: Sitzungen, die seit über acht Stunden laufen (wie der Hinweis „vielleicht neu beginnen“). Status: offen.
 
