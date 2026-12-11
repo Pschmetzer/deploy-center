@@ -46,7 +46,33 @@ jobs:
       - name: Every scripts/*.sh sets -e or -u
         run: python3 -I scripts/check-script-flags.py
 
+  changes:
+    # Does a pull request touch more than docs/, site/ and Markdown (scripts/ci-mac-needed.sh)? If not, the two macOS
+    # jobs are skipped; the Linux jobs (lint, CLI, links, site checks) always run. A push to main, the weekly run and
+    # a run by hand always run everything. `ci-ok` at the end is the one check that is always there.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mac: ${{ steps.paths.outputs.mac }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Which parts changed
+        id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          mac=true
+          # a pull request is checked out as a merge commit: its first parent is the base branch
+          if [ "$EVENT" = pull_request ]; then mac="$(git diff --name-only HEAD^1 HEAD | scripts/ci-mac-needed.sh)"; fi
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
+          echo "macOS jobs needed: $mac"
+
   test:
+    needs: changes
+    if: needs.changes.outputs.mac == 'true'
     runs-on: macos-15
     # shellcheck and the script tests alone take 20-25 minutes on a slow runner; 30 cut the integration step off.
     timeout-minutes: 45
@@ -214,6 +240,8 @@ jobs:
           retention-days: 7
 
   ios:
+    needs: changes
+    if: needs.changes.outputs.mac == 'true'
     # The iPhone app and its widgets, built for the simulator without signing. Catches a change in
     # shared/ (PhoneLink, DeploySnapshot) that breaks the iOS build. Nothing is uploaded.
     runs-on: macos-26 # the iOS 26 SDK (BGContinuedProcessingTask in KeepAlive.swift)
@@ -579,3 +607,19 @@ jobs:
         run: python3 scripts/build-docs.py
       - name: Ask every external link
         run: python3 scripts/check-links.py --external site
+
+  ci-ok:
+    # The one check that is always there, whatever was skipped: green when every job below passed or was skipped on
+    # purpose (the macOS jobs on a docs-only pull request), red when one failed or was cancelled.
+    needs: [changes, lint, test, ios, linux-cli, integrations, docker, cli-install, vscode, raycast, docs, public-commits, changelog]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All needed jobs passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          bad="$(echo "$RESULTS" | jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key): \(.value.result)"')"
+          if [ -n "$bad" ]; then echo "$bad"; exit 1; fi
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
