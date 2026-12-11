@@ -4,6 +4,10 @@
 
 - Settings: the idle hours after which finished Claude sessions may be ended (1 to 48, default 4) are a stepper; it writes `idleHours` in `desktop-sessions.json`, which the CLI, the MCP server and the menu read.
 
+- Pushover: the app token and user key no longer appear among jq's process arguments when a message is sent.
+- `integrations/notify/watch.sh`: `DEPLOYS_NOTIFY_REMIND_HOURS=24` reminds once of each project whose commits have waited longer than 24 hours (event `waiting`, routable, held in quiet hours).
+- `integrations/notify/watch.sh` knows two more events: `failed-twice` (a project failed again; the message says how many in a row) and `slower` (a build more than 40 % over its usual time, as `deploys slowbuilds` sees it). Routes and quiet-hours exceptions can pick them.
+- `integrations/notify/watch.sh` posts each deploy that ended since its last run (from the journal) to Slack, Teams, Discord, Telegram, ntfy or e-mail: routed per project and per event (`notify-routes.json` names variables, never URLs), held back in quiet hours and sent together after them, a burst of 3 or more as one list.
 - `deploys desktop-sessions` lists finished, idle Claude desktop sessions of every account (done, or no pull request and no process; idle 4 h by default, `--idle-hours N`; never running, waiting, pinned or with an open pull request). `deploys desktop-sessions close [--yes]`, the MCP tools `deploys_desktop_sessions` (read-only) and `deploys_desktop_close` (the server asks the human) and a menu entry end their processes after a confirmation. Nothing is archived and the app's files are not touched; no timer ([docs/LOCAL-SESSIONS.md](docs/LOCAL-SESSIONS.md)).
 
 - Notifications by e-mail: `integrations/notify` sends over SMTP (`smtps://` or `smtp://` with STARTTLS, the login only on curl's stdin) to `DEPLOYS_NOTIFY_MAIL_TO`. A deploy event can name who started it (`"by"`), shown as "Started by" in Slack, Teams, Discord, ntfy, Telegram and e-mail.

@@ -211,6 +211,9 @@ expect "schedule on without --yes changes nothing" "$(cli disk schedule on >/dev
 cli disk schedule on --min-free 100 --yes >/dev/null
 expect "disk.json" "$(jq -c '{auto, minFreeGB}' "$DEPLOYS_CONFIG/disk.json")" '{"auto":true,"minFreeGB":100}'
 expect "status on" "$(cli disk schedule status | head -n 1 | cut -d: -f1)" on
+# The ticks below may start the daily map in the background: over an empty folder, not this machine's disk, whose
+# scan (a CI runner's tool caches) could end late and land on top of the map checks further down.
+mkdir -p "$tmp/noroots"; export DEPLOYS_DISK_MAP_ROOTS="$tmp/noroots"
 # The disk of this machine has less than a huge minimum free: the tick must run free (in the background).
 jq '.minFreeGB = 999999' "$DEPLOYS_CONFIG/disk.json" > "$tmp/d.json" && mv "$tmp/d.json" "$DEPLOYS_CONFIG/disk.json"
 rm -f "$DEPLOYS_CONFIG/disk/last-free" "$DEPLOYS_CONFIG/disk/last-check"; : > "$calls"
@@ -283,6 +286,9 @@ cli disk free --yes >/dev/null 2>&1
 expect "5 days old goes with 3" "$([ -e "$P2/s5.jsonl" ] && echo kept || echo gone)" gone
 expect "transcript-days 0 refused" "$(cli disk transcript-days 0 >/dev/null 2>&1 && echo ran || echo refused)" refused
 
+unset DEPLOYS_DISK_MAP_ROOTS
+# A map a tick started in the background has ended before the map checks start.
+for _ in $(seq 1 30); do [ -f "$DEPLOYS_CONFIG/disk/map.pid" ] || break; sleep 1; done
 # disk map: folders of 0.5 GB and more under the given roots, with their kind.
 M="$tmp/maproot"; fill "$M/proj/node_modules" 600000; fill "$M/proj/.git/objects" 700000; fill "$M/small" 100
 out="$(DEPLOYS_DISK_MAP_ROOTS="$M" json=1 cli disk map --refresh --json)"
