@@ -47,6 +47,7 @@ echo "\$*" >> "$tmp/gh.log"
 case "\$*" in
   *"api graphql"*) cat "$tmp/answer.json" ;;
   *"pr merge"*) exit 0 ;;
+  *"pr create"*) echo "https://github.com/acme/app/pull/99" ;;
   "auth git-credential"*) exit 0 ;;
   *) exit 1 ;;
 esac
@@ -158,6 +159,18 @@ expect "red: never closed" "$(grep -c '^close' "$tmp/status.log")" 0
 answer 11:feat/red2
 out="$(cli prs run --yes)"
 expect "red: after the fix, checked again and merged" "$(merged 11)" 1
+
+# A red base that no waiting pull request fixes: Claude fixes the base on its own branch and a pull request is opened.
+printf 'x\n' > "$seed/broken.txt"; G -C "$seed" add -A; G -C "$seed" commit -qm "main breaks for good"; G -C "$seed" push -q origin main
+br feat/twelve twelve.txt
+answer 12:feat/twelve
+out="$(cli prs run --yes)"
+expect "base fix: said" "$(grep -c 'Claude fixes main itself' <<<"$out")" 1
+expect "base fix: a branch with the fix" "$(G -C "$tmp/remotes/acme/app.git" for-each-ref --format=x 'refs/heads/deploy-center/fix-main-*' | wc -l | tr -d ' ')" 1
+expect "base fix: a pull request opened" "$(grep -c 'pr create --repo acme/app --base main --head deploy-center/fix-main-' "$tmp/gh.log")" 1
+expect "base fix: #12 not blamed" "$(grep -c "^$(oid feat/twelve) failure" "$tmp/status.log")" 0
+out="$(cli prs run --yes)"
+expect "base fix: once per base commit" "$(grep -c 'pr create' "$tmp/gh.log")" 1
 
 cli prs check acme/app off >/dev/null
 expect "check off" "$(cli prs --json | jq -r '.prs[0].state')" red

@@ -147,16 +147,26 @@ prscheck_repo() {  # <dry> <repo> <report json>
     if ! prscheck_exec "$dir" "$cfg"; then
       echo "  check $repo: $base itself fails the check: $(prscheck_why "$dir")"
       # A red base: the pull request that makes it green again is the one to merge, wherever it is in the queue.
-      i=1
-      while [ "$i" -lt "$n" ]; do
-        row="$(jq -c ".[$i]" <<<"$rows")"
+      # Deploy Center's own fix first; each pull request is tried alone once per base commit, a few per pass,
+      # so seventy waiting ones do not cost seventy checks every pass.
+      local cand tried left="${PRSCHECK_BASE_TRIES:-3}"
+      tried="$(jq -c --arg r "$repo" --arg b "$base_sha" '((.redBase // {})[$r] // {}) | if .sha == $b then (.tried // []) else [] end' <<<"$PRS_RUN_STATE")"
+      tried="$(jq -c --argjson p "$(jq '.[0].pr' <<<"$rows")" 'if index($p) then . else . + [$p] end' <<<"$tried")"   # just failed alone
+      cand="$(jq -c --argjson t "$tried" '[.[] | select(.pr as $p | $t | index($p) | not)] | sort_by(if (.head | startswith("deploy-center/fix-")) then 0 else 1 end)' <<<"$rows")"
+      i=0
+      while [ "$i" -lt "$(jq length <<<"$cand")" ] && [ "$left" -gt 0 ]; do
+        row="$(jq -c ".[$i]" <<<"$cand")"; left=$((left - 1))
+        tried="$(jq -c --argjson p "$(jq .pr <<<"$row")" '. + [$p]' <<<"$tried")"
+        prs_put --arg r "$repo" --arg b "$base_sha" --argjson t "$tried" '.redBase = ((.redBase // {}) + {($r): {sha: $b, tried: $t}})'
         if [ "$(prscheck_tree "$dir" "$base" "[$row]" 1)" = 1 ] && prscheck_exec "$dir" "$cfg"; then
           rows="[$row]"; passed=1; echo "  check $repo: #$(jq -r .pr <<<"$row") makes $base pass again"; break
         fi
         i=$((i + 1))
       done
       if [ "$passed" -eq 0 ]; then
-        prs_skip "$(jq -c '.[0]' <<<"$rows")" "$base itself fails the check and no waiting pull request fixes it; no pull request is blamed"
+        prs_skip "$(jq -c '.[0]' <<<"$rows")" "$base itself fails the check and no waiting pull request fixes it yet; no pull request is blamed"
+        prscheck_tree "$dir" "$base" "[]" 0 >/dev/null; prscheck_exec "$dir" "$cfg" || true   # the base's own log
+        prscheck_basefix "$repo" "$base" "$base_sha" "$dir" "$cfg"
         return 0
       fi
     else
@@ -304,6 +314,33 @@ prscheck_red() {  # <repo> <row json> <dir with the failed run's log> <cfg>
   else prs_event fix "$row" failed "Claude did not fix it: $(printf '%s\n' "$report" | grep -E '^RESULT:' | tail -1 | cut -c1-120)"; fi
   git -C "$dir" worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
 }
+# A red base that no waiting pull request fixes: Claude fixes the base itself on a new branch, and Deploy Center opens
+# the pull request, which the next pass tries first. Once per base commit, at most PRSCHECK_FIXES a day per repo.
+prscheck_basefix() {  # <repo> <base> <base sha> <dir with the base's failed log> <cfg>
+  local repo="$1" base="$2" sha="$3" dir="$4" cfg="$5" day wt report branch url
+  if jq -e --arg r "$repo" --arg s "$sha" '((.basefix // {})[$r] // []) | any(.sha == $s)' <<<"$PRS_RUN_STATE" >/dev/null; then return 0; fi
+  day="$(jq -r --arg r "$repo" --argjson now "$(prs_now)" '[((.basefix // {})[$r] // [])[] | select(.at > $now - 86400)] | length' <<<"$PRS_RUN_STATE")"
+  [ "$day" -lt "$PRSCHECK_FIXES" ] || { echo "  check $repo: $base fixed $day times today without success; tried again tomorrow"; return 0; }
+  prs_put --arg r "$repo" --arg s "$sha" --argjson now "$(prs_now)" \
+    '.basefix = ((.basefix // {}) + {($r): ((((.basefix // {})[$r] // []) + [{at: $now, sha: $s}]) | .[-20:])})'
+  [ -n "$(sc_claude_bin 2>/dev/null)" ] || return 0
+  branch="deploy-center/fix-$base-${sha:0:7}"; wt="$dir.fix"; rm -rf "$wt"
+  git -C "$dir" worktree prune >/dev/null 2>&1
+  git -C "$dir" worktree add -q --detach "$wt" "$sha" </dev/null >/dev/null 2>&1 || { echo "  check $repo: could not check out $base for a fix"; return 0; }
+  echo "  check $repo: Claude fixes $base itself"
+  report="$(SCAN_TIMEOUT="${PRS_TIMEOUT:-1800}" sc_claude "$wt" "$(prscheck_prompt "$branch" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log")")" </dev/null 2>/dev/null)" || report=""
+  if printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
+    git -C "$wt" add -A && git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
+      commit -qm "fix: $base fails the local check of Deploy Center ($(prscheck_why "$dir" | cut -c1-60))" </dev/null >/dev/null 2>&1
+    if prs_git -C "$wt" push -q origin "HEAD:refs/heads/$branch" </dev/null >/dev/null 2>&1 \
+       && url="$(gh pr create --repo "$repo" --base "$base" --head "$branch" --title "fix: $base passes the local check again" \
+            --body "$base failed the check of Deploy Center on ${sha:0:7} and no waiting pull request fixed it. Claude made this fix; Deploy Center checks it first and merges it, then the queue moves again." </dev/null 2>&1)"; then
+      echo "  check $repo: opened $(printf '%s' "$url" | tail -1)"
+    else echo "  check $repo: the fix for $base could not be pushed or opened"; fi
+  else echo "  check $repo: Claude did not fix $base: $(printf '%s\n' "$report" | grep -E '^RESULT:' | tail -1 | cut -c1-120)"; fi
+  git -C "$dir" worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
+}
+
 prscheck_prompt() {  # <branch> <check command> <log tail>
   cat <<PROMPT
 You are in a git worktree of the pull request branch "$1". The check that must pass before it is merged failed:

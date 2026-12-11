@@ -50,7 +50,7 @@ prs_scheduled() { [ -f "$(job_plist "$PRS_LABEL")" ] && launchctl print "gui/$(i
 
 prs_query() {
   cat <<'GRAPHQL'
-query($q:String!){viewer{login} search(type:ISSUE,query:$q,first:100){issueCount nodes{... on PullRequest{
+query($q:String!,$after:String){viewer{login} search(type:ISSUE,query:$q,first:100,after:$after){issueCount pageInfo{hasNextPage endCursor} nodes{... on PullRequest{
  number title url isDraft mergeable mergeStateStatus reviewDecision baseRefName headRefName headRefOid isCrossRepository updatedAt
  repository{nameWithOwner mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}
  commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}}
@@ -59,10 +59,19 @@ GRAPHQL
 
 # The raw answer of GitHub, or {"error": "…"}.
 prs_fetch() {
-  local out
-  if out="$(gh api graphql -f query="$(prs_query)" -f q="is:pr is:open author:@me archived:false sort:updated-desc" 2>&1)" \
-     && jq -e '.data.search' >/dev/null 2>&1 <<<"$out"; then
-    jq -c '.data' <<<"$out"
+  # Pages of 100, up to PRS_PAGES (5): more than 100 open pull requests are all seen.
+  local out page all="" after="" i=0
+  while [ "$i" -lt "${PRS_PAGES:-5}" ]; do
+    if page="$(gh api graphql -f query="$(prs_query)" -f q="is:pr is:open author:@me archived:false sort:updated-desc" ${after:+-f after="$after"} 2>&1)" \
+       && jq -e '.data.search' >/dev/null 2>&1 <<<"$page"; then
+      if [ -z "$all" ]; then all="$(jq -c '.data' <<<"$page")"
+      else all="$(jq -c --argjson p "$(jq -c '.data.search.nodes' <<<"$page")" '.search.nodes += $p' <<<"$all")"; fi
+      jq -e '.data.search.pageInfo.hasNextPage == true' >/dev/null 2>&1 <<<"$page" || break
+      after="$(jq -r '.data.search.pageInfo.endCursor' <<<"$page")"; i=$((i + 1))
+    else out="$page"; all=""; break; fi
+  done
+  if [ -n "$all" ]; then
+    printf '%s\n' "$all"
   else
     jq -cn --arg e "$(printf '%s' "$out" | head -c 300)" '{error: (if $e == "" then "no answer from gh" else $e end)}'
   fi
