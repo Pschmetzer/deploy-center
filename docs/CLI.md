@@ -37,6 +37,8 @@ deploys sessions add|remove <owner/name> | repos | set prefix|wait|idle|hours <v
 deploys prs [--json] | run --yes [--dry-run] | schedule on|off | set <key> <value>   # your open PRs in every repo: resolve conflicts, merge green ones (docs/PRS.md)
 deploys outages [--days 30] [--project <name>] [--limit 20] [--csv] [--json]   # every outage (first failure until the next deploy of that project) with start, end and length, longest first; an open one lasts until now (from the journal; reads only)
 deploys quiet-days [--days 30] [--project <name>] [--json]   # days (UTC) without a deploy and without a failure, from the journal; reads only
+deploys slowbuilds [--days 30] [--recent 3] [--threshold 40] [--project <name>] [--json]   # projects whose newest builds are more than 40% slower than their usual build time (median of the older ones); exit 1 when one is (from the journal; reads only)
+deploys settings export [--out <file>] | import <file> [--yes] | list   # this Mac's settings (rules, window, budget, groups, prices ...) as one JSON file for another Mac; never keys or webhook URLs; import shows what changes and writes only with --yes, keeping <name>.bak
 deploys weeks [--days 7] [--project <name> | --by-project] [--json]   # the last --days days against the same number before: deploys, failure rate, typical recovery, open failures (from the journal; reads only)
 deploys export [--format csv|json] [--what journal|costs|all] [--days 30] [--project <name>] [--out <file>]   # journal and Vercel costs with a fixed schema (below); secrets in details masked, files 0600
 deploys clean [--root <dir>] [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]   # free disk space in old git worktrees: ignored build output, with --worktrees merged worktrees without changes, with --docker Docker's old build cache and dangling images (a report without --yes)
@@ -73,7 +75,7 @@ deploys list                            # every project on every provider that i
 ```
 
 `freeze` writes only the `deny` list of `window.json` (its `tz` and other keys stay) and starts nothing; it is allowed in observer mode, since it only closes times. A `window.json` that cannot be read is never overwritten.
-`--json` is on every command that lists something: `list`, `idle`, `certs`, `creds`, `plan`, `history`, `providers`, `window`, `freeze`, `digest`, `timeline`, `recovery`, `outages`, `quiet-days`, `when`, `health`, `weeks`, `export --format json`, `streak`, `doctor --fix`, `ignore --list`, `team list`, `scan list` and `autofix list`.
+`--json` is on every command that lists something: `list`, `idle`, `certs`, `creds`, `plan`, `history`, `providers`, `window`, `freeze`, `digest`, `timeline`, `recovery`, `outages`, `quiet-days`, `slowbuilds`, `when`, `health`, `weeks`, `export --format json`, `streak`, `doctor --fix`, `ignore --list`, `team list`, `scan list` and `autofix list`.
 
 ## Safe deploys ([SAFE-DEPLOY.md](SAFE-DEPLOY.md))
 
