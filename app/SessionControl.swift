@@ -46,6 +46,8 @@ struct ControlSession: Decodable, Equatable, Identifiable {
     let tools: Double?
     /// Where the session runs (`CLAUDE_CODE_ENTRYPOINT`: cli, claude-vscode, claude-desktop, sdk-…), IDEEN-22 4.
     let entrypoint: String?
+    /// The session's transcript file (IDEEN-22 8); only shown in the Finder, never read here.
+    let transcript: String?
     var id: String { session }
     var folder: String { URL(fileURLWithPath: cwd).lastPathComponent.isEmpty ? cwd : URL(fileURLWithPath: cwd).lastPathComponent }
     var live: Bool { state != "ended" && state != "gone" }
@@ -333,6 +335,12 @@ enum SessionControlText {
     static func folderURL(_ s: ControlSession, exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> URL? {
         guard s.cwd.hasPrefix("/"), exists(s.cwd) else { return nil }
         return URL(fileURLWithPath: s.cwd, isDirectory: true)
+    }
+
+    /// The transcript file for the Finder (IDEEN-22 8): an absolute path that exists, nil otherwise.
+    static func transcriptURL(_ s: ControlSession, exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }) -> URL? {
+        guard let t = s.transcript, t.hasPrefix("/"), exists(t) else { return nil }
+        return URL(fileURLWithPath: t)
     }
 
     /// "updated 20 s ago" (IDEEN-18 8).
@@ -989,6 +997,11 @@ struct SessionControlView: View {
                     Button { NSWorkspace.shared.activateFileViewerSelecting([u]) } label: { Image(systemName: "folder") }
                         .help(L("Show the session's folder in the Finder", "Den Ordner der Sitzung im Finder zeigen"))
                         .accessibilityLabel(L("Show in Finder", "Im Finder zeigen"))
+                }
+                if let t = SessionControlText.transcriptURL(s) {
+                    Button { NSWorkspace.shared.activateFileViewerSelecting([t]) } label: { Image(systemName: "doc.text") }
+                        .help(L("Show the session's transcript file in the Finder", "Die Verlaufsdatei der Sitzung im Finder zeigen"))
+                        .accessibilityLabel(L("Show the transcript in Finder", "Verlauf im Finder zeigen"))
                 }
                 if let c = SessionControlText.copyableCommand(s) {
                     Button { Pasteboard.copy(c) } label: { Image(systemName: "terminal") }
