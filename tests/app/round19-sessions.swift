@@ -74,7 +74,7 @@ import AppKit
     // 8: ended or gone in the last 10 minutes (the helper's lastAt is 1), live ones never.
     let ended = controlSession("e", state: "ended"), gone = controlSession("g", state: "gone"), live = controlSession("l")
     let soon = Date(timeIntervalSince1970: 1 + 180), later = Date(timeIntervalSince1970: 1 + 601)
-    expect("19-8 ended and gone, not live", Set(SessionControlText.recentlyEnded([ended, gone, live], now: soon).map(\.session)), Set(["e", "g"]))
+    expect("19-8 ended and gone, not live", SessionControlText.recentlyEnded([ended, gone, live], now: soon).map(\.session).sorted(), ["e", "g"])
     expect("19-8 older than 10 min", SessionControlText.recentlyEnded([ended], now: later).count, 0)
     expect("19-8 ended line", SessionControlText.endedLine(ended, now: soon), "shop · " + L("ended 3 min ago", "beendet vor 3 min"))
     expect("19-8 gone line", SessionControlText.endedLine(gone, now: soon),
