@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys handover` names the projects held back now: locked (`deploys lock`), snoozed (`deploys snooze`, with its end) and closed by their own `deploys limit`; `--json` has them as `held`
+
 - Main window: Esc in the list clears the search and "Changed only" when one of them is set; listed in ⌘/
 
 - Main window: "Copy the list as Markdown" in the More menu copies the rows shown with name, platform and key figure (masked in demo mode)
