@@ -226,4 +226,18 @@ expect "ended" "$("$D" control list --json | jq -r '.[0].state')" "ended"
 expect "cpu and mb: null when the session is gone" "$("$D" control list --json | jq -c '.[0] | [.cpu, .mb]')" "[null,null]"
 expect "clean removes ended" "$("$D" control clean --days 0 --json | jq -r .removed)" "1"
 
+# history: clean leaves one line per session it removes
+h="$("$D" control history --json)"
+expect "history: the cleaned session is remembered" "$(jq -r '.[0] | .session + " " + .cwd + " " + .how' <<<"$h")" "$sid /w/shop ended"
+expect "history: tool calls and prompts are counted" "$(jq -r '.[0] | [(.tools > 0), (.prompts >= 1)] | map(tostring) | join(" ")' <<<"$h")" "true true"
+expect "history: only for the user" "$(stat -c %a "$DEPLOYS_CONFIG/control/history.jsonl" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/control/history.jsonl")" "600"
+expect "history: text, one line" "$("$D" control history | grep -c 'abcd1234  shop ')" "1"
+expect "history: --folder of another folder" "$("$D" control history --folder other | grep -c '^No ended session in other')" "1"
+expect "history: --last 0 is refused" "$("$D" control history --last 0 >/dev/null 2>&1; echo $?)" "2"
+for i in $(seq 1 505); do echo '{"session":"old'"$i"'","cwd":"/w/old","tools":1}'; done >> "$DEPLOYS_CONFIG/control/history.jsonl"
+printf '{"session":"gone1234","cwd":"/w/old","pid":1,"startedAt":1,"lastAt":2,"state":"working"}' > "$DEPLOYS_CONFIG/control/sessions/gone1234.json"
+"$D" control clean --days 0 >/dev/null
+expect "history: kept to the last 500 lines" "$(wc -l < "$DEPLOYS_CONFIG/control/history.jsonl" | tr -d ' ')" "500"
+expect "history: a session that went without SessionEnd" "$("$D" control history --last 1 --json | jq -r '.[0].how')" "gone"
+
 echo; [ "$fails" = 0 ] && echo "All control tests passed." || { echo "$fails failed."; exit 1; }
