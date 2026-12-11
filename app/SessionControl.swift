@@ -361,6 +361,8 @@ enum SessionControlText {
         if let m = s.mb { parts.append(PerfText.gb(Int(m.rounded()))) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
+    /// How the totals line starts (IDEEN-32 9): how many sessions it adds up, "4 sessions: ".
+    static func totalsPrefix(_ n: Int) -> String { L("\(n) sessions: ", "\(n) Sitzungen: ") }
     /// "All sessions: CPU 320 % · 6.2 GB" under the list (IDEEN-22 7), from two sessions with figures on.
     static func totals(_ live: [ControlSession]) -> String? {
         let withCPU = live.compactMap(\.cpu), withMB = live.compactMap(\.mb)
@@ -374,7 +376,7 @@ enum SessionControlText {
             let n = Int(steps.reduce(0, +).rounded())
             parts.append(n == 1 ? L("1 step", "1 Schritt") : L("\(n) steps", "\(n) Schritte"))
         }
-        return L("All sessions: ", "Alle Sitzungen: ") + parts.joined(separator: " · ")
+        return totalsPrefix(live.count) + parts.joined(separator: " · ")
     }
     /// What the test notification (IDEEN-25 7) reports: handed to macOS, or held back here (and why it might be).
     static func testResult(_ handed: Bool) -> String {
