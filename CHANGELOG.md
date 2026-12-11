@@ -5,11 +5,15 @@
 - Claude Code sessions window: the search also knows is:asking (a permission question open) and is:quiet.
 - Main list: ⌥⌘B opens the monthly budget of the highlighted Vercel row.
 - Main list: ⌥⌘T opens "Pages to check after deploy" for the highlighted row.
+- `deploys disk clear archive-projects`: main checkouts under the clean roots untouched for 60 days, with every commit pushed, no stash, no worktree and nothing uncommitted, are deleted after a fetch and a second check; ignored files outside build output (`.env`, local databases) are kept in `<config>/disk/backup/<name>/`, the remote in `<config>/disk/archived.json`. `deploys disk restore [<name>]` lists them or clones one back with its kept files. Never automatic; in Free Disk Space: "Archive …", with confirmation
 - Claude Code sessions window: "Copy stuck" copies the rows of all stuck sessions as text.
 - Claude Code sessions window: a line under "Just ended" says how long that session ran.
 - Claude Code sessions window: the search understands is:stuck, is:waiting and is:working.
+- The app reloads less often on battery while it is in the background and while the Mac is overloaded (the load brake is red), at most four times the interval in Settings; the cloud sessions (every minute) and pull requests (every 5 minutes) are asked less often the same way; bringing the window to the front reloads lists older than two minutes at once
+- `deploys changed`, `status` and the app's refresh cost less: the branch heads are read with the ETag of the last answer, so a branch nobody pushed to comes back as "304 Not Modified", which GitHub does not count against the hourly budget (kept in `~/.config/deploys/etag`, cleared after a week unused); the GitHub answers of a refresh are counted with one `jq` per kind instead of one per repo (468 → 168 `jq` starts for 200 projects)
 - Claude Code sessions window: a thin bar under a running command shows how close it is to the stuck limit.
 - Claude Code sessions window: right-click the folder button to open the folder in Terminal.
+- `deploys prs check auto` sets up the local check for every repo you pushed to in the last 30 days (command read from package.json, Package.swift, a Makefile or Python tests; nothing to run means merged when clean) and requires `deploy-center/verify` on its default branch where GitHub allows it. A pull request the check fails is fixed by Claude on this Mac with a new commit on its branch and checked again; nothing is ever closed or force-pushed.
 - Claude Code sessions window: the runtime's tooltip names the process ID.
 - Claude Code sessions window: the sent line says "picked up" once the session has read the message.
 - Claude Code sessions window: after a message, the row counts the steps the session has taken since.
