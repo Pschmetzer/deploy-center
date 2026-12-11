@@ -55,6 +55,10 @@ fi
 tz="${DEPLOYS_NOTIFY_TZ:-${DEPLOYS_TZ:-UTC}}"
 tz_ok=1; [[ "$tz" =~ ^[A-Za-z0-9/_+-]+$ ]] || tz_ok=0; case "$tz" in *..*|/*) tz_ok=0 ;; esac
 [ "$tz_ok" = 1 ] || { echo "DEPLOYS_NOTIFY_TZ / DEPLOYS_TZ must be a zone name like Europe/Berlin" >&2; exit 1; }
+# A zone the system does not know would read the clock as UTC and hold messages at the wrong hours, without a word.
+if [ "$tz" != UTC ] && [ -d /usr/share/zoneinfo ] && [ ! -f "/usr/share/zoneinfo/$tz" ]; then
+  echo "Unknown time zone $tz (DEPLOYS_NOTIFY_TZ / DEPLOYS_TZ); a name like Europe/Berlin" >&2; exit 1
+fi
 burst="${DEPLOYS_NOTIFY_BURST:-3}"
 case "$burst" in ''|*[!0-9]*|0|1) echo "DEPLOYS_NOTIFY_BURST must be a number of 2 or more" >&2; exit 1 ;; esac
 lang="${DEPLOYS_LANG:-en}"; case "$lang" in en|de) ;; *) echo "DEPLOYS_LANG must be en or de" >&2; exit 1 ;; esac
@@ -77,7 +81,7 @@ if [ -n "$routes_file" ]; then
         elif ((.events // []) | type != "array" or any(.[]; kind | not)) then error("route \($i + 1): \"events\" may hold live, failed, rolledback, failed-twice, slower, waiting")
         elif (.format != null and ((.format | type) != "string" or (.format | test("^[a-z]{1,20}$") | not))) then error("route \($i + 1): \"format\" must be a format name like slack")
         elif (has("quiet") and (.quiet | quietok | not)) then error("route \($i + 1): \"quiet\" needs \"from\" and \"to\" as HH:MM")
-        else {id:"r\($i + 1)", to, format:(.format // ""), projects:(.projects // []), events:(.events // []),
+        else {id:({to, format:(.format // ""), projects:(.projects // []), events:(.events // [])} | tojson), n:($i + 1), to, format:(.format // ""), projects:(.projects // []), events:(.events // []),
               quiet:(if has("quiet") then .quiet else $q end)} end)' "$routes_file" 2>&1)" \
     || { echo "Routes file $routes_file: $(printf '%s' "$routes" | sed -n 's/^jq: error (at [^)]*): //p' | head -n 1)" >&2; exit 1; }
 else
@@ -92,34 +96,42 @@ route_urls() {  # route_urls <variable name or empty>
 
 mkdir -p "$(dirname "$state")"
 lock="$state.lock"
+# The lock holds the pid of its run. It is taken over only when that run is gone (or, with no pid in it, after
+# 10 minutes), never because a long run is slow; and a run removes only its own lock.
 if ! mkdir "$lock" 2>/dev/null; then
-  # A lock older than 10 minutes is from a run that died.
-  if [ -n "$(find "$lock" -maxdepth 0 -mmin +10 2>/dev/null)" ]; then rmdir "$lock" 2>/dev/null || true; mkdir "$lock" 2>/dev/null || exit 0
+  owner="$(cat "$lock/pid" 2>/dev/null || true)"
+  case "$owner" in ''|*[!0-9]*) owner="" ;; esac
+  if { [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; } || { [ -z "$owner" ] && [ -n "$(find "$lock" -maxdepth 0 -mmin +10 2>/dev/null)" ]; }; then
+    rm -rf "$lock"; mkdir "$lock" 2>/dev/null || exit 0
   else echo "Another run is posting; nothing done." >&2; exit 0; fi
 fi
-trap 'rmdir "$lock" 2>/dev/null || true' EXIT
+echo "$$" > "$lock/pid"
+trap '[ "$(cat "$lock/pid" 2>/dev/null)" != "$$" ] || rm -rf "$lock"' EXIT
 
 lines='[]'
 [ ! -s "$journal" ] || lines="$(tail -n 3000 "$journal" | jq -cRs '[split("\n")[] | select(length > 0) | . as $raw
   | (try fromjson catch null) | select(type == "object" and (.at | type) == "string")
-  | {raw:$raw, at, t:(.at | try fromdateiso8601 catch null)} + . | select(.t != null)]')"
+  | {raw:$raw, at, t:(.at | try fromdateiso8601 catch null)} + . | select(.t != null)] | to_entries | map(.value + {i:.key})')"
 old='{}'; [ ! -s "$state" ] || old="$(jq -c 'if type == "object" then . else {} end' "$state" 2>/dev/null || echo '{}')"
 
 if [ "$(jq -r 'has("lastAt")' <<<"$old")" != true ]; then
-  [ "$dry" = 1 ] || jq -c '{lastAt:(map(.t) | max // 0), seen:((map(.t) | max) as $m | map(select(.t == $m) | .raw)), held:[]}' <<<"$lines" > "$state"
+  [ "$dry" = 1 ] || jq -c '{lastAt:(map(.t) | max // 0), seen:((map(.t) | max // 0) as $m | map(select(.t > $m - 600) | .raw)), held:[]}' <<<"$lines" > "$state"
   echo "Watching the journal from now on; nothing posted the first time."
   exit 0
 fi
 
-# What is new, as events. A failure after a failure carries how many came in a row (event failed-twice).
+# What is new, as events. The app stamps a line before it is written, so a line can come in a little after a later
+# one: the last 10 minutes are looked at again, and the lines of them already seen are skipped by their text.
+# A failure after a failure carries how many came in a row (event failed-twice).
 found="$(jq -c --argjson old "$old" --argjson now "$now" '
   def plat: ascii_downcase | gsub("[^a-z0-9]"; "") | .[0:30];
   . as $all
   | ($old.lastAt // 0) as $last
-  | map(select(.t > $last or (.t == $last and ((.raw as $r | $old.seen // [] | index($r)) == null)))) as $new
+  | ($old.seen // []) as $seen
+  | map(select(.t > $last - 600 and (.raw as $r | $seen | index([$r])) == null)) as $new
   | ([$last] + ($new | map(.t)) | max) as $mark
   | {lastAt:$mark,
-     seen:(($old.seen // []) as $s | (if $mark == $last then $s else [] end) + ($new | map(select(.t == $mark) | .raw)) | unique),
+     seen:([$all[] | select(.t > $mark - 600) | .raw] | unique),
      events:[$new[] | select(.t >= $now - 86400)
       | {live:"live", failed:"failed", rollback:"rolledback", rolledback:"rolledback"}[.result // ""] as $s
       # "cli" lines are chores of the CLI (disk, clean), not deploys.
@@ -134,7 +146,7 @@ found="$(jq -c --argjson old "$old" --argjson now "$now" '
       | if $s != "failed" then . else
           # The results of this project up to this line, newest last; the failures at the end are the streak.
           ([$all[] | select(.name == $line.name and ((.platform // "") | tostring | plat) == (($line.platform // "") | tostring | plat)
-              and .t <= $line.t and (.result == "live" or .result == "failed"))] | map(.result) | reverse
+              and .i <= $line.i and (.result == "live" or .result == "failed"))] | map(.result) | reverse
            | (map(. == "failed") | index(false) // length)) as $n
           | if $n >= 2 then . + {failedInARow:$n, alerts:["failed-twice"]} else . end end]}' <<<"$lines")"
 
@@ -147,16 +159,18 @@ if [ -f "$slowlib" ] && [ "$slow_pct" != 0 ]; then
   # shellcheck source=../../lib/x-slowbuilds.sh
   . "$slowlib"
   i=0
-  while IFS='|' read -r name t; do
+  while IFS='|' read -r name t plat; do
     [ "$name" != - ] || { i=$((i + 1)); continue; }
-    r="$(jq -r --arg n "$name" --argjson t "$t" '.[] | select(.name == $n and .t <= $t) | .raw' <<<"$lines" \
+    # Only this platform's builds: a project of the same name elsewhere has its own usual time.
+    r="$(jq -r --arg n "$name" --argjson t "$t" --arg p "$plat" '.[] | select(.name == $n and .t <= $t
+        and ((.platform // "") | tostring | ascii_downcase | gsub("[^a-z0-9]"; "") | .[0:30]) == $p) | .raw' <<<"$lines" \
       | slowbuilds_from "$t" 30 1 "$slow_pct" "$name" 2>/dev/null \
       | jq -c '[.projects[] | select(.slower)][0] // empty' 2>/dev/null)" || r=""
     if [ -n "$r" ]; then
       found="$(jq -c --argjson i "$i" --argjson r "$r" '.events[$i] += {usualDuration:($r.usualSeconds | floor), slowerPercent:$r.percent} | .events[$i].alerts += ["slower"]' <<<"$found")"
     fi
     i=$((i + 1))
-  done < <(jq -r '.events[] | if .status == "live" and .duration then "\(.project)|\(.t)" else "-|0" end' <<<"$found")
+  done < <(jq -r '.events[] | if .status == "live" and .duration then "\(.project)|\(.t)|\(.platform // "")" else "-|0|" end' <<<"$found")
 fi
 
 # A reminder, once, for each project whose commits have waited longer than DEPLOYS_NOTIFY_REMIND_HOURS (event waiting;
@@ -170,10 +184,13 @@ if [ "$remind_h" -gt 0 ] && [ $((now - remind_at)) -ge 3600 ]; then
   # shellcheck source=../lib/projects.sh
   . "$here/../lib/projects.sh"
   if waiting="$(changed_projects 2>/dev/null)"; then
+    # A project listed without its oldest waiting commit (the GitHub budget was low) keeps its record: only a project
+    # that no longer waits at all has gone live, and only then is it reminded again later.
     r="$(jq -c --argjson now "$now" --argjson h "$remind_h" --argjson rem "$reminded" '
-      [.[] | select((.name | type) == "string" and (.name | test("^[A-Za-z0-9._:-]{1,100}$")) and (.oldestPendingAt | type) == "number")
-        | select($now - .oldestPendingAt >= $h * 3600) | . + {key:"\(.platform // ""):\(.name)"}] as $long
-      | {reminded:($long | map({key, value:.oldestPendingAt}) | from_entries),
+      [.[] | select((.name | type) == "string" and (.name | test("^[A-Za-z0-9._:-]{1,100}$"))) | . + {key:"\(.platform // ""):\(.name)"}] as $all
+      | [$all[] | select((.oldestPendingAt | type) == "number" and $now - .oldestPendingAt >= $h * 3600)] as $long
+      | {reminded:(($long | map({key, value:.oldestPendingAt}) | from_entries)
+           + ([$all[] | select((.oldestPendingAt | type) != "number" and $rem[.key] != null) | {key, value:$rem[.key]}] | from_entries)),
          events:[$long[] | select($rem[.key] != .oldestPendingAt)
            | {project:.name, status:"waiting", t:$now, alerts:[], waitingHours:((($now - .oldestPendingAt) / 3600) | floor)}
              + (if (.pendingCommits | type) == "number" then {pendingCommits} else {} end)
@@ -181,7 +198,8 @@ if [ "$remind_h" -gt 0 ] && [ $((now - remind_at)) -ge 3600 ]; then
     reminded="$(jq -c .reminded <<<"$r")"; remind_at="$now"
     found="$(jq -c --argjson e "$(jq -c .events <<<"$r")" '.events += $e' <<<"$found")"
   else
-    echo "Could not read what waits (deploys changed); no reminder this time." >&2
+    # Asked again in an hour, not at every run.
+    remind_at="$now"; echo "Could not read what waits (deploys changed); no reminder this time." >&2
   fi
 fi
 
@@ -195,14 +213,18 @@ plan="$(TZ="$tz" jq -c --argjson old "$old" --argjson routes "$routes" --argjson
       | if $f == $t then false elif $f < $t then ($m >= $f and $m < $t) else ($m >= $f or $m < $t) end end;
   def kinds: [.status] + (.alerts // []);
   . as $found
-  | [(($old.held // [])[] | . + {wasHeld:true}), ($found.events[] as $e | $routes[]
+  # Held (or not yet delivered) messages: none older than a day, and only for a route that is still there; a
+  # changed or removed route does not pass its messages on to another (they are counted as dropped).
+  | [($old.held // [])[] | select((.t // 0) >= $now - 86400)] as $kept
+  | ($kept | map(select(.route as $r | $routes | any(.id == $r) | not)) | length) as $dropped
+  | [($kept[] | select(.route as $r | $routes | any(.id == $r)) | . + {wasHeld:true}), ($found.events[] as $e | $routes[]
         | select((.projects | length) == 0 or (.projects | any(. as $p | $e.project | test($p | glob))))
         | select((.events | length) == 0 or any(.events[]; . as $k | $e | kinds | index($k)))
         | $e + {route:.id})]
   | map(. as $x | ($routes[] | select(.id == $x.route)) as $r
         | . + {hold:(inquiet($r.quiet) and (any(($r.quiet.except // [])[]; . as $k | $x | kinds | index($k)) | not))})
   | {send:map(select(.hold | not) | del(.hold, .wasHeld)), held:map(select(.hold) | del(.hold, .wasHeld)),
-     lastAt:$found.lastAt, seen:$found.seen}' <<<"$found")"
+     dropped:$dropped, lastAt:$found.lastAt, seen:$found.seen}' <<<"$found")"
 plan="$(jq -c --argjson rem "$reminded" --argjson at "$remind_at" '. + {reminded:$rem, remindCheckedAt:$at}' <<<"$plan")"
 
 title() {  # title <event json>: the one line of a list
@@ -224,17 +246,23 @@ post_one() {  # posts $WEBHOOK_BODY to $url as $format (or prints it in a dry ru
   echo "Posted ($format, route ${rto:-default})."
 }
 
-rc=0
+# A message that reached none of its route's targets is kept (with the held ones) and tried again at the next
+# run, for up to a day; one that reached some of them is not sent again to those.
+rc=0; retry='[]'
+keep() { retry="$(jq -c --argjson e "$1" '. + $e' <<<"$retry")"; }
 while IFS='|' read -r rid rto rformat; do
-  batch="$(jq -c --arg r "$rid" '[.send[] | select(.route == $r) | del(.route, .t, .alerts)]' <<<"$plan")"
-  n="$(jq length <<<"$batch")"; [ "$n" -gt 0 ] || continue
-  urls="$(route_urls "$rto")" || { rc=1; continue; }
+  full="$(jq -c --arg r "$rid" '[.send[] | select((.route | @base64) == $r)]' <<<"$plan")"
+  n="$(jq length <<<"$full")"; [ "$n" -gt 0 ] || continue
+  batch="$(jq -c 'map(del(.route, .t, .alerts))' <<<"$full")"
+  urls="$(route_urls "$rto")" || { rc=1; keep "$full"; continue; }
   if [ -z "$urls" ]; then
-    [ "$dry" = 1 ] && urls="(no url)" || { echo "Route ${rto:-default}: no URL (set ${rto:-DEPLOYS_NOTIFY_URL}); $n message(s) not posted" >&2; rc=1; continue; }
+    [ "$dry" = 1 ] && urls="(no url)" || { echo "Route ${rto:-default}: no URL (set ${rto:-DEPLOYS_NOTIFY_URL}); $n message(s) kept for the next run" >&2; rc=1; keep "$full"; continue; }
   fi
   # A failure among them: ntfy priority high, unless set.
   prio="${DEPLOYS_NOTIFY_PRIORITY:-}"; tags="${DEPLOYS_NOTIFY_TAGS:-}"
   if [ "$(jq 'any(.[]; .status == "failed")' <<<"$batch")" = true ]; then prio="${prio:-high}"; tags="${tags:-rotating_light}"; fi
+  # ok[k]: message k reached at least one target (in a burst, the one list counts for all).
+  ok=""; k=0; while [ "$k" -lt "$n" ]; do ok="${ok}0"; k=$((k + 1)); done
   while IFS= read -r url; do
     [ -n "$url" ] || continue
     if [ -n "$rformat" ]; then format="$rformat"; else format="$(webhook_format "$url")"; fi
@@ -243,16 +271,24 @@ while IFS='|' read -r rid rto rformat; do
       if [ "$lang" = de ]; then text="Deploy Center: $n Deploys"; else text="Deploy Center: $n deploys"; fi
       while IFS= read -r ev; do text="$text
 - $(title "$ev")"; done < <(jq -c '.[]' <<<"$batch")
-      if webhook_body "$format" "$text" "${DEPLOYS_NOTIFY_LINK:-}" "Open"; then post_one || rc=1; else rc=1; fi
+      if webhook_body "$format" "$text" "${DEPLOYS_NOTIFY_LINK:-}" "Open" && post_one; then ok="${ok//0/1}"; else rc=1; fi
     else
+      k=0
       while IFS= read -r ev; do
-        if webhook_event_body "$format" "$ev" "${DEPLOYS_NOTIFY_LINK:-}" "Open"; then post_one || rc=1; else rc=1; fi
+        if webhook_event_body "$format" "$ev" "${DEPLOYS_NOTIFY_LINK:-}" "Open" && post_one; then ok="${ok:0:k}1${ok:k+1}"; else rc=1; fi
+        k=$((k + 1))
       done < <(jq -c '.[]' <<<"$batch")
     fi
   done <<<"$urls"
-done < <(jq -r '.[] | [.id, .to, .format] | join("|")' <<<"$routes")
+  [ "$dry" = 1 ] || keep "$(jq -c --arg ok "$ok" '[to_entries[] | select($ok[.key:.key + 1] == "0") | .value]' <<<"$full")"
+done < <(jq -r '.[] | [(.id | @base64), .to, .format] | join("|")' <<<"$routes")
 
+retry_n="$(jq length <<<"$retry")"
+[ "$retry_n" = 0 ] || echo "Not delivered: $retry_n message(s); tried again at the next run (for up to a day)." >&2
+dropped="$(jq '.dropped' <<<"$plan")"
+[ "$dropped" = 0 ] || echo "$dropped held message(s) dropped: their route was changed or removed." >&2
 held_n="$(jq '.held | length' <<<"$plan")"
 [ "$held_n" = 0 ] || echo "Quiet hours: $held_n message(s) wait until they end."
+plan="$(jq -c --argjson r "$retry" '.held += $r' <<<"$plan")"
 [ "$dry" = 1 ] || { jq -c '{lastAt, seen, held, reminded, remindCheckedAt}' <<<"$plan" > "$state.$$" && mv "$state.$$" "$state"; }
 exit "$rc"

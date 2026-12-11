@@ -262,7 +262,7 @@ webhook_event_body() {
          + (if .waitingHours != null then (.waitingHours | floor | tostring) as $h | [[$t.waitfor, ($t.hours | sub("%s"; $h))]] else [] end)
          + (if .pendingCommits != null then [[$t.commits, (.pendingCommits | floor | tostring)]] else [] end)
          + (if .failedInARow then (.failedInARow | floor | tostring) as $n | [[$t.row, ($t.rowv | sub("%s"; $n))]] else [] end)
-         + (if .usualDuration != null then [[$t.usual, (.usualDuration | dur) + (if .duration != null and .usualDuration > 0
+         + (if .usualDuration != null then [[$t.usual, (.usualDuration | dur) + (if .duration != null and .usualDuration > 0 and .duration > .usualDuration
              then " (+\(((.duration / .usualDuration - 1) * 100) | round) %, \($t.slower))" else "" end)]] else [] end)),
        hint: (if .status == "live" or .status == "failed" then ($t.hint | sub("%s"; $ev) | sub("%s"; $ev)) else "" end),
        url: $url}' --arg ev "$(jq -r '.project // empty' <<<"$ev" 2>/dev/null)" <<<"$ev" 2>&1)" \
@@ -326,7 +326,9 @@ webhook_send() {
   trap 'rm -f "$WEBHOOK_TMP" "$WEBHOOK_TMP.resp"; exit 130' INT
   trap 'rm -f "$WEBHOOK_TMP" "$WEBHOOK_TMP.resp"; exit 143' TERM
   if [ "$format" = pushover ]; then
-    jq -c --arg k "${DEPLOYS_PUSHOVER_TOKEN:-}" --arg us "${DEPLOYS_PUSHOVER_USER:-}" '{token:$k, user:$us} + .' <<<"$WEBHOOK_BODY" > "$f"
+    # The keys from the environment inside jq, never as its arguments (ps would show them).
+    DEPLOYS_PUSHOVER_TOKEN="${DEPLOYS_PUSHOVER_TOKEN:-}" DEPLOYS_PUSHOVER_USER="${DEPLOYS_PUSHOVER_USER:-}" \
+      jq -c '{token:env.DEPLOYS_PUSHOVER_TOKEN, user:env.DEPLOYS_PUSHOVER_USER} + .' <<<"$WEBHOOK_BODY" > "$f"
   else printf '%s' "$WEBHOOK_BODY" > "$f"; fi
   local secret_header=""
   if [ "$format" = ntfy ]; then

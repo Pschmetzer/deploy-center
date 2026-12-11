@@ -15,6 +15,7 @@ cat > "$tmp/bin/curl" <<SH
 # One line per post: the URL from the config on stdin, then the body. (The --help probe of post.sh is no post.)
 case "\$*" in *--help*) exit 0 ;; esac
 url="\$(sed -n 's/^url = "\(.*\)"$/\1/p')"
+case "\$url" in *"\${FAKE_DOWN:-none}"*) echo "curl: (7) Failed to connect" >&2; exit 7 ;; esac
 prev=""; for a in "\$@"; do case "\$a" in @*) body="\$(cat "\${a#@}")" ;; esac; prev="\$a"; done
 printf '%s %s\n' "\$url" "\$body" >> "$tmp/posts"
 SH
@@ -184,5 +185,61 @@ exit 1
 SH
 contains "remind: a deploys that fails is said, not taken as nothing waits" "$(DEPLOYS_NOTIFY_REMIND_HOURS=24 w --now $((t0 + 50 * 3600)) 2>&1)" 'Could not read what waits'
 unset DEPLOYS
+
+# Not delivered: kept and tried again at the next run, for up to a day; a run that delivers it does so once.
+export DEPLOYS_CONFIG="$tmp/cfg4"; j="$tmp/j4.jsonl"; : > "$j"; : > "$tmp/posts"
+add '{"at":"2026-12-11T09:00:00Z","platform":"Vercel","name":"site-one","result":"live"}'
+w --now $t0 >/dev/null
+add '{"at":"2026-12-11T09:59:00Z","platform":"Vercel","name":"site-one","result":"failed"}'
+contains "a post that fails is kept for the next run" "$(FAKE_DOWN=hooks.example.test w --now $t0 2>&1 >/dev/null)" 'Not delivered: 1 message(s)'
+expect "and nothing was posted" "$(posts | wc -l | tr -d ' ')" 0
+w --now $((t0 + 300)) >/dev/null
+expect "the next run posts it" "$(posts | wc -l | tr -d ' ')" 1
+expect "once" "$(w --now $((t0 + 600)) >/dev/null; posts | wc -l | tr -d ' ')" 1
+: > "$tmp/posts"
+add '{"at":"2026-12-11T10:05:00Z","platform":"Vercel","name":"site-one","result":"failed"}'
+FAKE_DOWN=hooks.example.test w --now $((t0 + 600)) >/dev/null 2>&1
+expect "a message not delivered for more than a day is given up" "$(w --now $((t0 + 2 * 86400)) >/dev/null; posts | wc -l | tr -d ' ')" 0
+
+# A line written a little late (the app stamps a line before it is written) is still posted.
+add '{"at":"2026-12-11T10:20:00Z","platform":"Vercel","name":"site-one","result":"live"}'
+w --now $((t0 + 1500)) >/dev/null; : > "$tmp/posts"
+add '{"at":"2026-12-11T10:18:00Z","platform":"Netlify","name":"api-late","result":"live"}'
+w --now $((t0 + 1500)) >/dev/null
+contains "a line stamped before the last one seen is posted" "$(posts)" 'api-late'
+expect "and only once" "$(: > "$tmp/posts"; w --now $((t0 + 1500)) >/dev/null; posts | wc -l | tr -d ' ')" 0
+
+# Two failures in the same second: the first is not "twice in a row".
+add '{"at":"2026-12-11T10:30:00Z","platform":"Vercel","name":"same-s","result":"live"}'
+w --now $((t0 + 1900)) >/dev/null; : > "$tmp/posts"
+add '{"at":"2026-12-11T10:31:00Z","platform":"Vercel","name":"same-s","result":"failed"}' '{"at":"2026-12-11T10:31:00Z","platform":"Vercel","name":"same-s","result":"failed"}'
+w --now $((t0 + 1900)) >/dev/null
+expect "a streak ends at its own line, not at the same second" "$(posts | grep -c 'In a row')" 1
+
+# The lock: a run that is gone does not block; a running one does.
+mkdir "$tmp/cfg4/notify-watch.json.lock"; echo 999999 > "$tmp/cfg4/notify-watch.json.lock/pid"
+case "$(w --now $((t0 + 2000)) 2>&1)" in *"Another run"*) fail "the lock of a run that is gone is taken over" "blocked" ;; *) ok "the lock of a run that is gone is taken over" ;; esac
+expect "and released" "$([ -d "$tmp/cfg4/notify-watch.json.lock" ] && echo kept || echo gone)" gone
+( sleep 5 & echo $! > "$tmp/livepid"; wait ) & sleep 0.3
+mkdir "$tmp/cfg4/notify-watch.json.lock"; cat "$tmp/livepid" > "$tmp/cfg4/notify-watch.json.lock/pid"
+contains "a running one's lock is kept" "$(w --now $((t0 + 2000)) 2>&1)" 'Another run is posting'
+expect "and not removed by the run it stopped" "$([ -d "$tmp/cfg4/notify-watch.json.lock" ] && echo kept || echo gone)" kept
+kill "$(cat "$tmp/livepid")" 2>/dev/null; rm -rf "$tmp/cfg4/notify-watch.json.lock"
+
+# A time zone the system does not know is refused (it would read the clock as UTC).
+if [ -d /usr/share/zoneinfo ]; then contains "an unknown time zone is refused" "$(DEPLOYS_TZ=Europe/Berln w --now $t0 2>&1)" 'Unknown time zone'; fi
+
+# Routes keep their identity: held messages of a removed route are not passed to another.
+printf '%s' '{"routes":[{"to":"Q_URL","projects":["quiet-*"]}],"quiet":{"from":"00:00","to":"23:59"}}' > "$tmp/r5.json"
+add '{"at":"2026-12-11T10:40:00Z","platform":"Vercel","name":"quiet-a","result":"live"}'
+Q_URL=https://q.example.test/h w --now $((t0 + 2500)) --routes "$tmp/r5.json" >/dev/null
+printf '%s' '{"routes":[{"to":"OTHER_URL"}]}' > "$tmp/r6.json"; : > "$tmp/posts"
+contains "a removed route's held messages are dropped, and said" "$(OTHER_URL=https://other.example.test/h w --now $((t0 + 2600)) --routes "$tmp/r6.json" 2>&1)" '1 held message(s) dropped'
+expect "not sent to another route" "$(posts | wc -l | tr -d ' ')" 0
+
+# A build faster than usual says no "slower" (the event can carry both times).
+. lib/post.sh
+webhook_event_body slack '{"project":"fast-x","status":"live","duration":50,"usualDuration":100}' "" Open
+case "$WEBHOOK_BODY" in *slower*|*"+-"*) fail "a faster build is not called slower" "$WEBHOOK_BODY" ;; *) ok "a faster build is not called slower" ;; esac
 
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

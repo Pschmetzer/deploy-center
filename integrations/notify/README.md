@@ -70,6 +70,9 @@ Every route that matches gets the message. `projects` are names, `*` matches any
 hours (the clock of `DEPLOYS_NOTIFY_TZ`, else `DEPLOYS_TZ`, else UTC) a message whose event is not in `except` waits
 and comes after they end, grouped like a burst. A route may have its own `"quiet"`, or `"quiet": null` for none.
 A bad file is refused with the reason, before anything is posted.
+A message that reached none of its route's targets (a hook down, a route's variable not set) is kept and tried
+again at each run, for up to a day; one that reached some targets is not sent to them again. Messages held for a
+route that was changed or removed are dropped, and the run says how many, rather than sent to another route.
 
 **Failed twice, and much slower.** Two more events a route can pick, beside `live`, `failed` and `rolledback`:
 
