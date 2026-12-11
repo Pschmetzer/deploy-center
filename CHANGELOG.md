@@ -10,8 +10,18 @@
 - Claude Code sessions window: the runtime's tooltip names the process ID.
 - Claude Code sessions window: the sent line says "picked up" once the session has read the message.
 - Claude Code sessions window: after a message, the row counts the steps the session has taken since.
+- `deploys disk clear compress`: transparent APFS compression for projects under the clean roots untouched for 30 days (macOS; `afsctool -c` when installed, else `ditto --hfsCompression`). The files stay usable; git packs, compressed media and archives and open files are left alone. The plan estimates the savings from a sample. In Free Disk Space: "Compress …", with confirmation
+- `deploys control history --summary`: per folder the number of Claude Code sessions, their time, tool calls and failed ones
+- `deploys control show` finds a session whose record was cleaned in the history and shows that line
+- Session control counts failed tool calls per session (`failures`); `deploys control show` and `history` name them
+- `deploys control alert --waiting-min N` (or `DEPLOYS_CONTROL_WAITING_MIN`): tells once when a Claude Code session finished its turn over N minutes ago and waits for you; off unless set
+- MCP `deploys_control_list` takes `waitingOnly`: only the sessions that wait for the human (turn ended or a permission question open)
+- `deploys control watch` takes the filters of `list`: `--stuck`, `--waiting`, `--folder <name>`
 - Keyboard shortcuts (⌘/): a search field filters the list.
+- `deploys control list --json` names each session's `folder` (the last part of its path)
+- Tab completion offers the subcommands of `deploys control` (list, count, show, send, abort, unsend, log, history, clean, watch, alert, limit)
 - Main window: ⌥⌘A copies the repo address of the highlighted row.
+- `deploys group add` prints the order as "Group stack: api -> web" again, instead of "Group stack: -> api -> web"
 - Claude Code sessions window: a long folder name is cut in the middle; its tooltip shows the whole path.
 - Claude Code sessions window: "Hide" clears the "Just ended" lines until another session ends.
 - Claude Code sessions window: the message sheet shows what the session is doing right now.
