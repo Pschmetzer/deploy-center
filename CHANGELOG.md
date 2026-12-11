@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: the reminder for a session that has waited 15 minutes now comes; Claude Code's own idle reminder after a minute had hidden every wait
 - Free Disk Space: turning "clean up automatically" (auto-all) off also turns off the automatic run it had turned on; one turned on by hand (`deploys disk schedule on`) stays
 - Vercel and Render showed as off and the window stayed empty when no providers file existed (macOS bash). Fixed.
 - `deploys deploy-at`: two ticks at once (launchd and one run by hand) no longer both start the plan; a host that can deploy a given commit gets the agreed one; `deploy-at list` shows the short commit and, for `--any-commit`, the right grace time

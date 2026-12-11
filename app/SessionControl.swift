@@ -48,6 +48,9 @@ struct ControlSession: Decodable, Equatable, Identifiable {
     let entrypoint: String?
     /// The session's transcript file (IDEEN-22 8); only shown in the Finder, never read here.
     let transcript: String?
+    /// Since its turn ended (the Stop hook) and for how long: an idle reminder (Notification) does not move it.
+    let waitingSince: Double?
+    let waitingS: Double?
     var id: String { session }
     var folder: String { URL(fileURLWithPath: cwd).lastPathComponent.isEmpty ? cwd : URL(fileURLWithPath: cwd).lastPathComponent }
     var live: Bool { state != "ended" && state != "gone" }
@@ -850,11 +853,16 @@ enum SessionControlText {
     static let endedNotifyKey = "sessionControlEndedNotify"
 
     /// Sessions waiting 15 minutes or more for a message (IDEEN-27 1), not stuck, no question open, not muted, and not
-    /// announced for this wait yet (one key per session and its last event); and the keys to keep. `seen` nil is the
+    /// announced for this wait yet (one key per session and the end of its turn); and the keys to keep. `seen` nil is the
     /// first look: nothing is announced.
     static func newlyLongWaiting(_ all: [ControlSession], seen: Set<String>?, muted: Set<String>) -> (announce: [ControlSession], keep: Set<String>) {
-        let waits = all.filter { $0.live && !$0.stuck && $0.state == "waiting" && $0.asking == nil && ($0.idleS ?? 0) >= 900 }
-        let key = { (s: ControlSession) in "\(s.session):\(Int(s.lastAt ?? 0))" }
+        // Claude Code's idle reminder after a minute sets asking (kind input) and lastAt; only a permission question
+        // counts as asked, and the wait is measured from the end of the turn, as `deploys control alert` does.
+        let waits = all.filter {
+            $0.live && !$0.stuck && $0.state == "waiting" && $0.asking?.kind != "permission"
+                && ($0.waitingS ?? Double($0.idleS ?? 0)) >= 900
+        }
+        let key = { (s: ControlSession) in "\(s.session):\(Int(s.waitingSince ?? s.lastAt ?? 0))" }
         let keep = Set(waits.map(key))
         guard let seen else { return ([], keep) }
         return (waits.filter { !seen.contains(key($0)) && !muted.contains($0.session) }, keep)
