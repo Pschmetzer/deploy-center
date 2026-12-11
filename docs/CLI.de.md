@@ -64,6 +64,7 @@ deploys risk mein-projekt               # grün/gelb/rot für das, was wartet
 deploys ci owner/repo [<ref>] [--wait 30m]   # das CI-Urteil eines Commits
 deploys window                          # ist das Deploy-Fenster (window.json) jetzt offen?
 deploys zones --zones Europe/Berlin,America/New_York,Asia/Tokyo   # die Sperrzeiten des Deploy-Fensters der nächsten 7 Tage (--days) je Zeitzone nebeneinander; die Zonen des Teams können in zones.json {"zones":[...]} stehen (--json)
+deploys zones --at 18:00 [--date 2026-12-14]   # eine Uhrzeit dieses Rechners in jeder Zone, und ob das Deploy-Fenster dann offen ist (--json)
 deploys window test "fri 16:00"         # wäre es dann offen (der nächste Freitag; auch "16:00" heute oder "2026-12-24 16:00") und welche Regel schließt es; Exit 1, wenn zu, --json
 deploys freeze                          # die gesperrten Zeiten aus window.json, nummeriert, und ob Deploys jetzt gesperrt sind (auch --json)
 deploys freeze add fri 15:00            # freitags ab 15 Uhr sperren (<Tage>: fri, fri,sat, mon-fri, weekend, weekdays, daily; <bis> ist 24:00, wenn es fehlt)
@@ -116,6 +117,7 @@ deploys schedule daily 09:00 [--when-green] [--by-rules]   # deploy-changed --ye
 deploys schedule skip-next [--days 3]   # der nächste Lauf (oder die nächsten 3) des täglichen Deploys startet nichts, der Job bleibt an (ein Feiertag); `schedule status` nennt die Tage, `schedule skip-clear` nimmt es zurück
 deploys schedule skip 2026-12-24 2026-12-31   # feste Tage (Feiertage) starten nichts, der Job bleibt an; `--undo` nimmt einen Tag zurück, `schedule skip-clear` alle
 deploys agenda [--days 7] [--json]      # alles Geplante, das Nächste zuerst: täglicher Deploy (mit ausgelassenen Tagen), prepare, deploy-at, der nächtliche Check; ein Lauf, der bei geschlossenem Deploy-Fenster deployen würde, ist mit der Regel als CLOSED markiert
+deploys agenda --zones [America/New_York,Asia/Tokyo]   # jede Zeit auch in diesen Zonen (ohne Namen: die aus zones.json); --json: zones
 deploys deploy-at shop 18:00 --yes        # ein Deploy später (oder "2026-12-24 18:00", höchstens 7 Tage voraus): das --yes von jetzt gilt für den Commit von jetzt; ein verschobener Branch oder eine verpasste Zeit (--grace 30m) startet nichts; list, cancel <p>, --any-commit
 deploys autoship on | off | status          # selbst deployen, wenn jeder wartende Commit auf deine Muster passt (autoship.json; standardmäßig aus)
 deploys autoship run --dry-run              # jetzt einmal prüfen: was würde starten, warum wartet der Rest (run --yes deployt)

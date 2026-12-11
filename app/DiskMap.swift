@@ -2,7 +2,12 @@ import SwiftUI
 
 /// `deploys disk map --json`: every folder of 0.5 GB and more, with what it is, against the APFS Data volume.
 struct DiskMap: Decodable {
-    struct Node: Decodable, Identifiable { let kb: Int; let path: String; let kind: String; var id: String { path } }
+    struct Node: Decodable, Identifiable {
+        let kb: Int; let path: String; let kind: String
+        /// Against the previous scan; nil when the folder was not in it.
+        let deltaKB: Int?
+        var id: String { path }
+    }
     struct Runtime: Decodable, Identifiable { let name: String; let kb: Int; let id: String? }
     struct BigFile: Decodable, Identifiable { let kb: Int; let atime: Int; let path: String; var id: String { path } }
     struct Volume: Decodable { let name: String; let role: String; let kb: Int }
@@ -14,10 +19,25 @@ struct DiskMap: Decodable {
     let snapshots: Int
     let volumes: [Volume]
     let runtimes: [Runtime]
-    let nodes: [Node]
+    var nodes: [Node]
     let bigFiles: [BigFile]
     let cached: Bool?
     let ageSec: Int?
+    /// When the previous scan ran (nil: this is the first one).
+    let prevTime: Int?
+
+    /// Growth worth showing: 0.1 GB and more.
+    static let grewKB = 104_858
+
+    /// The folders that grew most, without a parent whose growth is almost all in one listed child.
+    var grown: [Node] {
+        let g = nodes.filter { ($0.deltaKB ?? 0) >= Self.grewKB }
+        return g.filter { n in
+            !g.contains { c in c.path.hasPrefix(n.path + "/") && Double(c.deltaKB ?? 0) >= 0.9 * Double(n.deltaKB ?? 0) }
+        }
+        .sorted { ($0.deltaKB ?? 0) > ($1.deltaKB ?? 0) }
+        .prefix(10).map { $0 }
+    }
 }
 
 enum DiskMapText {
@@ -49,6 +69,27 @@ enum DiskMapText {
         }
     }
 
+    /// "+3.2 GB"
+    static func plus(_ kb: Int) -> String { "+" + DiskText.gb(kb) }
+
+    /// What a row of the tree can do about its folder.
+    enum Action: Equatable { case clear(String), plan, trash }
+    static func action(_ n: DiskMap.Node) -> Action? {
+        switch n.kind {
+        case "worktrees": return .clear("worktrees-idle")
+        case "caches": return .clear("caches")
+        case "docker": return .clear("docker")
+        case "git": return .clear("git-repack")
+        case "deploys-scan", "transcripts": return .plan
+        case "your-files":
+            // Only folders inside the standard ones (Downloads, Movies …), never those folders themselves.
+            let h = NSHomeDirectory()
+            guard n.path.hasPrefix(h + "/"), n.path.dropFirst(h.count + 1).contains("/") else { return nil }
+            return .trash
+        default: return nil
+        }
+    }
+
     static func short(_ p: String) -> String {
         let h = NSHomeDirectory()
         return p.hasPrefix(h) ? "~" + p.dropFirst(h.count) : p
@@ -63,6 +104,16 @@ final class DiskMapModel: ObservableObject {
     @Published var scanning = false
     @Published var error: String?
 
+    /// Moves a folder to the Trash (never deletes it) and takes it and what lies inside it off the map.
+    func recycle(_ n: DiskMap.Node) async {
+        do {
+            _ = try await NSWorkspace.shared.recycle([URL(fileURLWithPath: n.path)])
+            map?.nodes.removeAll { $0.path == n.path || $0.path.hasPrefix(n.path + "/") }
+            DiskModel.shared.done = L("Moved to the Trash: ", "In den Papierkorb gelegt: ") + DiskMapText.short(n.path)
+            DiskModel.shared.poll()
+        } catch { self.error = error.localizedDescription }
+    }
+
     func load(refresh: Bool) async {
         guard !scanning else { return }
         scanning = true; error = nil
@@ -76,6 +127,10 @@ final class DiskMapModel: ObservableObject {
 
 struct DiskMapSection: View {
     @ObservedObject var model = DiskMapModel.shared
+    @ObservedObject var disk = DiskModel.shared
+    @State private var toClear: String?
+    @State private var toTrash: DiskMap.Node?
+    @State private var confirmingPlan = false
     @State private var expanded: Set<String> = []
     @State private var showAll = false
 
@@ -100,10 +155,26 @@ struct DiskMapSection: View {
                    "Jeder Ordner ab 0,5 GB auf diesem Mac, mit Erklärung. Läuft im Hintergrund mit niedrigster Priorität (oft 15–30 Minuten)."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let e = model.error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
+            if let e = disk.error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
+            if let d = disk.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
             if let m = model.map { content(m) }
             DiskDupesView()
         }
         .task { if model.map == nil { await model.load(refresh: false) } }
+        .sheet(isPresented: $confirmingPlan) { DiskFreeConfirm(shown: $confirmingPlan) }
+        .alert(toClear.map { L("Delete \(DiskText.name($0))?", "\(DiskText.name($0)) löschen?") } ?? "",
+               isPresented: Binding(get: { toClear != nil }, set: { if !$0 { toClear = nil } }), presenting: toClear) { id in
+            Button(L("Delete", "Löschen"), role: .destructive) { Task { await disk.clear(id) } }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        } message: { id in Text(DiskText.clearWhat(id)) }
+        .alert(L("Move to the Trash?", "In den Papierkorb legen?"),
+               isPresented: Binding(get: { toTrash != nil }, set: { if !$0 { toTrash = nil } }), presenting: toTrash) { n in
+            Button(L("Move to the Trash", "In den Papierkorb legen"), role: .destructive) { Task { await model.recycle(n) } }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        } message: { n in
+            Text(L("“\(DiskMapText.short(n.path))” (\(DiskText.gb(n.kb))) goes to the Trash. Nothing is deleted: the space comes back only when you empty the Trash, and until then you can put it back.",
+                   "„\(DiskMapText.short(n.path))“ (\(DiskText.gb(n.kb))) kommt in den Papierkorb. Gelöscht wird nichts: Der Platz wird erst frei, wenn du den Papierkorb leerst, bis dahin lässt es sich zurücklegen."))
+        }
     }
 
     @ViewBuilder private func content(_ m: DiskMap) -> some View {
@@ -139,13 +210,31 @@ struct DiskMapSection: View {
             ForEach(roots) { n in tree(n, m.nodes, top, 0) }
         }
 
+        if let pt = m.prevTime, !m.grown.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(L("Grew since the last scan", "Gewachsen seit dem letzten Scan"), systemImage: "arrow.up.right").font(.headline)
+                Text(L("Compared with the scan of ", "Verglichen mit dem Scan von ") + Date(timeIntervalSince1970: TimeInterval(pt)).formatted(date: .abbreviated, time: .shortened))
+                    .font(.caption).foregroundStyle(.secondary).padding(.leading, 24)
+                ForEach(m.grown) { n in
+                    HStack {
+                        Text(DiskMapText.short(n.path)).lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        Text(DiskMapText.plus(n.deltaKB ?? 0)).monospacedDigit().foregroundStyle(Color.warningText)
+                        Text(DiskText.gb(n.kb)).monospacedDigit().frame(width: 70, alignment: .trailing)
+                        reveal(n.path)
+                    }
+                    .padding(.leading, 24)
+                }
+            }
+        }
+
         if !m.runtimes.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Label(L("Simulator runtimes", "Simulator-Runtimes"), systemImage: "iphone").font(.headline)
                 ForEach(m.runtimes) { r in
                     HStack { Text(r.name); Spacer(); Text(DiskText.gb(r.kb)).monospacedDigit() }.padding(.leading, 24)
                 }
-                Text(L("Old ones can go in Xcode: Settings > Components.", "Alte lassen sich in Xcode löschen: Einstellungen > Components."))
+                Text(L("All but the newest per platform go with \"Older simulator runtimes\" above.", "Alle bis auf die neueste je Plattform räumt „Ältere Simulator-Runtimes“ oben."))
                     .font(.caption).foregroundStyle(.secondary).padding(.leading, 24)
             }
         }
@@ -179,6 +268,31 @@ struct DiskMapSection: View {
             .help(L("Show in Finder", "Im Finder zeigen"))
     }
 
+    /// The cleanup that fits the folder's kind: a `disk clear` category, the plan of the button, or the Trash.
+    @ViewBuilder private func actionButton(_ n: DiskMap.Node) -> some View {
+        switch DiskMapText.action(n) {
+        case .clear(let id)?:
+            if disk.clearing == id {
+                ProgressView().controlSize(.small).frame(width: 130, alignment: .trailing)
+            } else {
+                Button(L("Clean up …", "Aufräumen …")) { toClear = id }
+                    .controlSize(.small).frame(width: 130, alignment: .trailing)
+                    .disabled(disk.clearing != nil || disk.freeing)
+                    .help(DiskText.clearWhat(id))
+            }
+        case .plan?:
+            Button(L("Free space …", "Platz freigeben …")) { Task { if await disk.prepare() { confirmingPlan = true } } }
+                .controlSize(.small).frame(width: 130, alignment: .trailing)
+                .disabled(disk.freeing || disk.preparing)
+                .help(L("Shows what the button frees, old ones of these included, and asks first.", "Zeigt, was der Knopf freigibt, alte davon eingeschlossen, und fragt vorher."))
+        case .trash?:
+            Button(L("Move to the Trash …", "In den Papierkorb …")) { toTrash = n }
+                .controlSize(.small).frame(width: 130, alignment: .trailing)
+        case nil:
+            Color.clear.frame(width: 130, height: 1)
+        }
+    }
+
     private func tree(_ n: DiskMap.Node, _ nodes: [DiskMap.Node], _ top: Int, _ depth: Int) -> AnyView {
         let kids = children(of: n.path, in: nodes)
         let open = expanded.contains(n.path)
@@ -205,8 +319,13 @@ struct DiskMapSection: View {
                         .frame(width: max(2, g.size.width * CGFloat(n.kb) / CGFloat(max(top, 1))))
                 }
                 .frame(width: 80, height: 6)
+                if let d = n.deltaKB, d >= DiskMap.grewKB {
+                    Text(DiskMapText.plus(d)).font(.caption).monospacedDigit().foregroundStyle(Color.warningText)
+                        .help(L("Grew since the last scan", "Gewachsen seit dem letzten Scan"))
+                }
                 Text(DiskText.gb(n.kb)).monospacedDigit().frame(width: 70, alignment: .trailing)
                 reveal(n.path)
+                actionButton(n)
             }
             .padding(.leading, CGFloat(depth) * 18)
             if open { ForEach(kids) { k in tree(k, nodes, top, depth + 1) } }
