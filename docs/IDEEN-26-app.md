@@ -9,7 +9,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 1. Das letzte Ereignis in Worten: der Zustand einer Zeile erklärt im Tooltip, was zuletzt geschah („hat ihren Schritt beendet“, „verdichtet ihren Kontext“). Status: PR (`SessionControlText.eventText`; ein unbekanntes Ereignis steht mit seinem Namen da).
 2. Die Tastenkürzel des Sitzungsfensters (⌘F, ⌘R, ⌘J) stehen in der Liste der Tastenkürzel (⌘/). Status: PR (eigene Gruppe in `ShortcutCatalog`).
 3. „Alle hängenden stoppen lassen …“: bittet jede hängende Sitzung, anzuhalten und zu berichten, nach einer Frage, die sie nennt. Nichts wird mit Gewalt beendet. Status: PR (`SessionControlText.stopAllQuestion`; ab zwei hängenden, eine hängt schon an ihrem eigenen Knopf).
-4. Stumm geschaltete zählen: eine Zeile „2 stumm geschaltet“ mit „Alle wieder einschalten“. Status: offen.
+4. Stumm geschaltete zählen: eine Zeile „2 stumm geschaltet“ mit „Alle wieder einschalten“. Status: PR (`SessionControlText.mutedNote`; zählt nur laufende Sitzungen).
 5. Vorlage zum laufenden Befehl: im Nachrichtenfenster „Frag nach dem Befehl“ setzt „Was macht `npm test` gerade, und wie lange dauert es noch?“ ins Feld (maskiert). Status: offen.
 6. Ungelesene Nachrichten zählen: oben „2 Nachrichten noch ungelesen“, wenn Sitzungen Nachrichten noch nicht abgeholt haben. Status: offen.
 7. „Allen wartenden schreiben“: das Fenster nennt die Empfänger unter dem Feld, bevor man sendet. Status: offen.

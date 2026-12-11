@@ -292,6 +292,13 @@ enum SessionControlText {
                    "Keine Test-Mitteilung: Ruhezeiten, ein Fokus-Filter oder die Mitteilungs-Einstellung der App halten sie zurück.")
     }
 
+    /// "2 muted" under the list (IDEEN-26 4), counting only live sessions; nil for none.
+    static func mutedNote(_ muted: Set<String>, live: [ControlSession]) -> String? {
+        let n = live.filter { muted.contains($0.session) }.count
+        guard n > 0 else { return nil }
+        return n == 1 ? L("1 session muted", "1 Sitzung stumm geschaltet") : L("\(n) sessions muted", "\(n) Sitzungen stumm geschaltet")
+    }
+
     /// The question before all own names go (IDEEN-25 6).
     static func clearLabelsQuestion(_ n: Int) -> String {
         n == 1 ? L("Remove the one own name?", "Den einen eigenen Namen entfernen?")
@@ -724,6 +731,11 @@ final class SessionControlStore: ObservableObject {
                       L("This is how a session that hangs or waits is announced.", "So wird eine Sitzung gemeldet, die hängt oder wartet."),
                       id: "control-test") { [weak self] ok in self?.message = SessionControlText.testResult(ok) }
     }
+    /// Turns the notifications of every muted session back on (IDEEN-26 4).
+    func unmuteAll() {
+        muted = []
+        UserDefaults.standard.set([String](), forKey: "sessionControlMuted")
+    }
     /// Removes every own name (IDEEN-25 6), after a question that says how many. Only on this Mac; the sessions
     /// are not touched.
     func clearLabels() {
@@ -1125,6 +1137,13 @@ struct SessionControlView: View {
                             Text(L("No session hangs.", "Keine Sitzung hängt.")).foregroundStyle(.secondary)
                         }
                     }
+                }
+            }
+            if store.failed == nil, let m = SessionControlText.mutedNote(store.muted, live: store.live) {
+                HStack {
+                    Label(m, systemImage: "bell.slash").font(.caption).foregroundStyle(.secondary)
+                    Button(L("Turn all back on", "Alle wieder einschalten")) { store.unmuteAll() }
+                        .controlSize(.small).buttonStyle(.link)
                 }
             }
             if store.labels.count >= 2 && !Demo.on {

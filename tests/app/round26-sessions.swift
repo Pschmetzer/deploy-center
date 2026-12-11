@@ -27,3 +27,11 @@ import AppKit
     expect("26-3 names both", q?.info.components(separatedBy: "• shop").count ?? 0, 3)
     expect("26-3 one stuck: none", SessionControlText.stopAllQuestion([a, busy]) == nil, true)
 }
+
+@MainActor func suite_round26_muted() {
+    // 4: muted live sessions counted; ended ones not.
+    let a = controlSession20("a"), b = controlSession20("b")
+    expect("26-4 two", SessionControlText.mutedNote(["a", "b", "gone"], live: [a, b]) ?? "nil", L("2 sessions muted", "2 Sitzungen stumm geschaltet"))
+    expect("26-4 one", SessionControlText.mutedNote(["a"], live: [a, b]) ?? "nil", L("1 session muted", "1 Sitzung stumm geschaltet"))
+    expect("26-4 none", SessionControlText.mutedNote(["gone"], live: [a]) ?? "nil", "nil")
+}
