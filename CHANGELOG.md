@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys settings backup` keeps dated copies of the settings (the same export, without keys) in `config/backups`, only when something changed, and removes the oldest over `--keep 14`. `settings backups` lists them, `settings import <file>` brings one back, and `settings backup schedule on` makes one every day
+
 - `deploys claim <project> "note"` says "I am on it" for a failed deploy, so nobody else starts on the same failure. A claim runs out by itself (4 h by default, `--for`), `claim --done` lets it go sooner, and `deploys outages` shows the note next to an open outage
 
 - `deploys oncall` says who is on call: `oncall set <name> [--from <date>]`, or a rota with `oncall rota a,b,c` (one week each), `oncall list` for what comes next. The digest (text, Markdown and JSON) names who is on call

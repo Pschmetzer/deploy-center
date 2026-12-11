@@ -5,11 +5,15 @@
 #   deploys settings export [--out <file>]       one JSON document (stdout without --out; the file is 0600)
 #   deploys settings import <file> [--yes]       without --yes: says which files would be new, changed or the same
 #   deploys settings list                        the files that travel
+#   deploys settings backup [--dir <d>] [--keep 14]   the export as a dated file in a folder (config/backups by default);
+#                                                the oldest over --keep go; nothing is written when nothing changed
+#   deploys settings backups [--dir <d>] [--json]     the backups, newest first (back with: settings import <file>)
+#   deploys settings backup schedule on [HH:MM] | off   once a day (launchd, or the cron line)
 #
 # Only the files named in SETTINGS_FILES travel, never keys, tokens, webhook URLs, the journal or caches. A file whose text
 # holds something the secret mask would change is left out and said so. Import accepts only those names, only valid JSON, and
 # keeps the file it replaces as <name>.bak. Nothing is deployed. Sourced by deploys; uses CONFIG_DIR, af_mask, atomic_write, die.
-# x-command: settings | export and import this Mac's settings (rules, window, budget, groups ...) without keys | deploys settings export [--out <file>] | import <file> [--yes] | list
+# x-command: settings | export, import and back up this Mac's settings (rules, window, budget, groups ...) without keys | deploys settings export [--out <file>] | import <file> [--yes] | list | backup [--keep 14] | backups
 
 SETTINGS_FILES="providers.json rules.json window.json budget.json prices.json groups.json ignored.json autoship.json overrides.json names.json tasks.json prepare.json guard.json nightly.json autofix-limits.json schedule.json project-locks.json"
 
@@ -63,6 +67,36 @@ settings_import() {  # settings_import <file> <yes>
   if [ "$yes" = 1 ]; then echo "Imported. A replaced file is kept as <name>.bak."; elif [ $((new+chg)) -gt 0 ]; then echo "Nothing written. To import: deploys settings import $src --yes"; fi
 }
 
+SETTINGS_BACKUP_LABEL="app.deploycenter.settings-backup"
+
+# settings_backup <dir> <keep>: one dated export in <dir> (0700, files 0600) unless it equals the newest; then the oldest over keep go.
+settings_backup() {
+  local dir="$1" keep="$2" f new last n
+  ( umask 077; mkdir -p "$dir" ) || die "Could not make $dir"
+  new="$(mktemp "$dir/.new.XXXXXX")" || die "Could not write in $dir"
+  ( umask 077; settings_export_doc > "$new" ) || { rm -f "$new"; die "Could not export the settings"; }
+  last="$(settings_backup_files "$dir" | head -n 1)"
+  if [ -n "$last" ] && [ "$(jq -S .files "$dir/$last" 2>/dev/null)" = "$(jq -S .files "$new")" ]; then
+    rm -f "$new"; echo "Nothing changed since $last: no new backup."
+  else
+    # A number after the time keeps two backups of one second apart, and the names in the order they were made.
+    f="$(date '+%Y-%m-%d-%H%M%S')"; n=1
+    while [ -e "$dir/settings-$f-$(printf '%02d' "$n").json" ]; do n=$((n + 1)); done
+    f="settings-$f-$(printf '%02d' "$n").json"
+    chmod 600 "$new" 2>/dev/null || true; mv "$new" "$dir/$f" || die "Could not write $dir/$f"
+    echo "Backed up $(jq '.files | length' "$dir/$f") file(s) to $dir/$f"
+  fi
+  settings_backup_files "$dir" | tail -n +"$((keep + 1))" | while IFS= read -r f; do rm -f "$dir/$f"; echo "Removed the old backup $f"; done
+}
+# settings_backup_files <dir>: the backup file names, newest first (the names sort by time).
+settings_backup_files() {
+  local f
+  for f in "$1"/settings-*.json; do
+    [ -f "$f" ] || continue; f="${f##*/}"
+    if [[ "$f" =~ ^settings-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6}-[0-9]{2,}\.json$ ]]; then echo "$f"; fi
+  done | sort -r
+}
+
 x_settings_main() {
   local sub="${1:-}" out="" src="" yes=0
   [ "$#" -gt 0 ] && shift
@@ -87,6 +121,38 @@ x_settings_main() {
       [ -n "$src" ] || die_usage "Usage: deploys settings import <file> [--yes]"
       [ "$yes" = 0 ] || require_write "settings import"
       settings_import "$src" "$yes" ;;
-    *) die_usage "Usage: deploys settings export [--out <file>] | import <file> [--yes] | list" ;;
+    backup|backups)
+      local dir="$CONFIG_DIR/backups" keep=14 at="03:30"
+      if [ "$sub" = backup ] && [ "${1:-}" = schedule ]; then
+        case "${2:-}" in
+          on) [ -z "${3:-}" ] || at="$3"
+              [[ "$at" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || die_usage "Usage: deploys settings backup schedule on [HH:MM]"
+              require_write "settings backup schedule on"
+              job_on "$SETTINGS_BACKUP_LABEL" "@$at" DeployCenter-settings-backup settings backup
+              command -v launchctl >/dev/null 2>&1 && echo "The settings are backed up every day at $at (log: ~/Library/Logs/DeployCenter-settings-backup.log)." ;;
+          off) job_off "$SETTINGS_BACKUP_LABEL"; echo "The settings are no longer backed up by themselves." ;;
+          *) die_usage "Usage: deploys settings backup schedule on [HH:MM] | off" ;;
+        esac
+        return 0
+      fi
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          --dir) [ -n "${2:-}" ] || die_usage "--dir takes a folder"; dir="$2"; shift ;;
+          --keep) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--keep takes a number, 1 or more" ;; esac; keep="$2"; shift ;;
+          *) die_usage "Usage: deploys settings backup [--dir <folder>] [--keep 14] | backups [--dir <folder>] [--json]" ;;
+        esac
+        shift
+      done
+      if [ "$sub" = backup ]; then
+        command -v perl >/dev/null 2>&1 || die "perl is missing, so secrets cannot be masked; nothing is backed up"
+        settings_backup "$dir" "$keep"
+      elif [ "${json:-0}" = 1 ]; then
+        settings_backup_files "$dir" | while IFS= read -r f; do jq -c --arg f "$dir/$f" '{file:$f, files:(.files | keys)}' "$dir/$f" 2>/dev/null; done | jq -sc .
+      else
+        [ -n "$(settings_backup_files "$dir")" ] || { echo "No backup in $dir (deploys settings backup)."; return 0; }
+        settings_backup_files "$dir" | while IFS= read -r f; do echo "  $f  $(jq '.files | length' "$dir/$f" 2>/dev/null || echo '?') file(s)"; done
+        echo "Back to one: deploys settings import $dir/<file> (shows the changes; --yes writes)"
+      fi ;;
+    *) die_usage "Usage: deploys settings export [--out <file>] | import <file> [--yes] | list | backup [--keep 14] | backups" ;;
   esac
 }
