@@ -183,6 +183,17 @@ count for 24 h): dev-two (review on PR #12, 30 h ago). Ask again.") and does not
 can shorten the hours, never lengthen them. The team journal keeps when each approval was given, how long they
 counted, and which had expired. An approval without a time (an older GitHub answer) still counts.
 
+### Asking for an approval from the chat
+
+`deploys team ask shop-web` says what a production deploy of `shop-web` still needs: the commit at its branch head,
+how many approvals it has and needs (expired ones named), and the pull request to approve. It starts nothing; the
+ask is written to the team journal (`asked`). `--json` gives the same as JSON.
+
+`integrations/notify/notify.sh --ask shop-web` posts it to the team chat (Slack, Teams, Discord, Telegram, ntfy or
+e-mail) with the pull request as the button. Whoever opens it approves there with a review, as GitHub knows them;
+the next `deploys deploy shop-web` counts it (within `approvalsValidHours`, if set). Without a pull request the
+button opens the commit, and the message names the label route. When the approvals are there, nothing is posted.
+
 ### `--force`
 
 ```bash

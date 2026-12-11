@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Team: ask for an approval from the chat. `deploys team ask <project>` says what a production deploy still needs (commit, approvals had and needed, the pull request to approve) and journals the ask; `integrations/notify/notify.sh --ask <project>` posts it to Slack, Teams, Discord, Telegram, ntfy or e-mail with the pull request as the button. Nothing is deployed by either.
 - Pushover: the app token and user key no longer appear among jq's process arguments when a message is sent.
 - `integrations/notify/watch.sh`: `DEPLOYS_NOTIFY_REMIND_HOURS=24` reminds once of each project whose commits have waited longer than 24 hours (event `waiting`, routable, held in quiet hours).
 - `integrations/notify/watch.sh` knows two more events: `failed-twice` (a project failed again; the message says how many in a row) and `slower` (a build more than 40 % over its usual time, as `deploys slowbuilds` sees it). Routes and quiet-hours exceptions can pick them.

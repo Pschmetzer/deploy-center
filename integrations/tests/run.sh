@@ -101,6 +101,10 @@ case "\$*" in
     '2026-11-04T09:00:00Z,render,api,forced,"Deployed in the window ""freeze"": VERCEL_TOKEN=s3cr3t-value hotfix"' \
     "2026-11-05T09:00:00Z,vercel,app-web,rollback,\"'=SUM(1) rolled back\"" ;;
   "journal verify --json") echo '{"lines":4,"linked":3,"unlinked":0,"broken":[]}' ;;
+  "team ask web --json") echo '{"project":"web","platform":"vercel","repo":"acme/shop","branch":"main","sha":"bbbb222bbbb222bbbb222bbbb222bbbb222bbbb","by":"dev-one","need":1,"have":[],"prs":[{"number":13,"url":"https://github.com/acme/shop/pull/13"}],"approveUrl":"https://github.com/acme/shop/pull/13","ready":false}' ;;
+  "team ask solo --json") echo '{"project":"solo","platform":"render","repo":"acme/shop","branch":"main","sha":"cccc333cccc333cccc333cccc333cccc333cccc","by":"dev-one","need":2,"have":[{"user":"dev-two"}],"prs":[],"approveUrl":null,"ready":false}' ;;
+  "team ask docs --json") echo '{"project":"docs","need":1,"have":[{"user":"dev-two"}],"ready":true}' ;;
+  "team ask odd --json") echo '{"project":"odd","platform":"vercel","repo":"acme/shop","branch":"main","sha":"bbbb222bbbb222bbbb222bbbb222bbbb222bbbb","by":"dev-one","need":1,"have":[],"prs":[{"number":1,"url":"javascript:alert(1)"}],"approveUrl":"javascript:alert(1)","ready":false}' ;;
   "digest --days "*" --no-savings --json") echo "{\"entries\":\${FAKE_DIGEST_ENTRIES:-3}}" ;;
   "history vercel:app-web 5 --json") echo '[{"when":"now","state":"BUILDING","commit":"cccc333","at":3},{"when":"b","state":"ERROR","commit":"bbbb222","at":2},{"when":"a","state":"READY","commit":"aaaa111","at":1}]' ;;
   "history vercel:site 5 --json") echo '[{"when":"now","state":"READY","commit":"dddd444","at":2}]' ;;
@@ -385,7 +389,17 @@ expect "notify digest: --days and --no-savings reach deploys digest" "$(notify/n
 expect "notify digest: a bad --days is refused" "$(notify/notify.sh --dry-run --digest --days x 2>&1)" "--days takes a number of days, 1 or more"
 expect "notify digest: a quiet week posts nothing with --quiet-when-empty" "$(FAKE_DIGEST_ENTRIES=0 notify/notify.sh --dry-run --digest --quiet-when-empty)" "Nothing in the journal for these days; nothing posted."
 contains "notify digest: a week with lines still posts" "$(notify/notify.sh --dry-run --digest --quiet-when-empty)" "3 deploys"
-expect "notify digest: with --event it is refused, nothing posted" "$(echo '{}' > "$tmp/ev.json"; : > "$tmp/curl.body"; DEPLOYS_NOTIFY_URL=https://hooks.example.test/T/secret notify/notify.sh --digest --event "$tmp/ev.json" 2>&1; echo "rc=$?:$(wc -c < "$tmp/curl.body" | tr -d ' ')")" $'--digest reads the journal: no --event and no list file with it\nrc=1:0'
+expect "notify digest: with --event it is refused, nothing posted" "$(echo '{}' > "$tmp/ev.json"; : > "$tmp/curl.body"; DEPLOYS_NOTIFY_URL=https://hooks.example.test/T/secret notify/notify.sh --digest --event "$tmp/ev.json" 2>&1; echo "rc=$?:$(wc -c < "$tmp/curl.body" | tr -d ' ')")" $'--digest reads the journal: no --event, --ask or list file with it\nrc=1:0'
+# Asking the team to approve: the pull request is the button; nothing deploys.
+out="$(notify/notify.sh --dry-run --ask web | sed -n 2p)"
+expect "notify ask: the text names the commit, the count and who asks" "$(jq -r '.text | split("\n")[0]' <<<"$out")" "Deploy Center: approval wanted for web (vercel), commit bbbb222 on acme/shop main. 0 of 1 approval(s), asked by dev-one."
+expect "notify ask: the button is the pull request" "$(jq -r '[.blocks[] | .elements? // [] | .[] | select(.type == "button") | "\(.text.text) \(.url)"][0]' <<<"$out")" "Approve https://github.com/acme/shop/pull/13"
+contains "notify ask: says a person deploys" "$(jq -r .text <<<"$out")" "A person deploys it afterwards, not this message."
+expect "notify ask: without a PR, the commit page and the label route" "$(notify/notify.sh --dry-run --ask solo | sed -n 2p | jq -r '[(.text | test("label deploy-approved-by:your-login on an open issue that names cccc333cccc3")), ([.blocks[] | .elements? // [] | .[] | .url // empty][0])] | map(tostring) | join(" ")')" "true https://github.com/acme/shop/commit/cccc333cccc333cccc333cccc333cccc333cccc"
+expect "notify ask: approved already, nothing posted" "$(notify/notify.sh --dry-run --ask docs)" "docs needs no more approvals (dev-two); nothing posted."
+expect "notify ask: a link that is no GitHub pull request is not used" "$(notify/notify.sh --dry-run --ask odd | grep -c javascript)" 0
+contains "notify ask: German" "$(DEPLOYS_LANG=de notify/notify.sh --dry-run --ask web | sed -n 2p | jq -r .text)" "Freigabe gesucht für web"
+expect "notify ask: an unknown project posts nothing, exit 1" "$(notify/notify.sh --dry-run --ask nope >/dev/null 2>&1; echo $?)" 1
 expect "notify digest: a CLI that fails posts nothing, exit 1" "$(FAKE_DIGEST_FAIL=1 notify/notify.sh --dry-run --digest >/dev/null 2>&1; echo $?)" 1
 expect "notify digest: Discord by host" "$(DEPLOYS_NOTIFY_URL=https://discord.com/api/webhooks/1/x notify/notify.sh --dry-run --digest | sed -n 2p | jq -r '.content | split("\n")[0]')" "Deploy Center: Digest of the last 7 days (2026-11-03 to 2026-11-10)"
 : > "$tmp/curl.body"
