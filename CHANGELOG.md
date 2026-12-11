@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys disk clear dedupe`: byte-identical files of 64 KB and more in node_modules folders and Claude worktrees under the clean roots become APFS clones of one copy (macOS); programs see the same files, the blocks are shared. The plan (`--json`) says how many files and how many GB. In Free Disk Space: "Share copies …", with confirmation
 - `deploys control alert` (and `watch --notify`) also tells once when a permission question has been open for over 10 min (`--asking-min N`); it is answered in the session, never by Deploy Center
 - `deploys control alert` and `watch --notify` keep quiet in the hours of `DEPLOYS_CONTROL_QUIET` (e.g. `22-7`); a hang that lasts is told once they are over
 - `deploys control history`: the Claude Code sessions that ended, with folder, start, how long they ran, tool calls and prompts. `deploys control clean` (also nightly) keeps one line per session it removes (the last 500)
