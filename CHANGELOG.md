@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys disk clear compress`: transparent APFS compression for projects under the clean roots untouched for 30 days (macOS; `afsctool -c` when installed, else `ditto --hfsCompression`). The files stay usable; git packs, compressed media and archives and open files are left alone. The plan estimates the savings from a sample. In Free Disk Space: "Compress …", with confirmation
 - Main window: ⌥⌘A copies the repo address of the highlighted row.
 - `deploys group add` prints the order as "Group stack: api -> web" again, instead of "Group stack: -> api -> web"
 - Claude Code sessions window: a long folder name is cut in the middle; its tooltip shows the whole path.
