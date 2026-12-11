@@ -48,6 +48,7 @@
 #   deploys notes <project> [--json]          the same as release notes (Markdown; --json: author as a field)
 #   deploys open <project> [--dashboard] [--print]   the site, or its page at the platform (--print: only the address)
 #   deploys ignore <p> [--undo] | --list      leave a project out of changed and deploy-changed
+#   deploys snooze <p> <2d|6h|30m> | --undo   the same for a while; it comes back by itself (--list)
 #   deploys certs [--days 14] [--json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
 #   deploys domains [--warn 30] [--json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside --warn
 #   deploys forecast [--warn 80] [--json]     the month's build cost so far and where it ends (estimate), against `budget`; exit 1 when over
@@ -1070,7 +1071,7 @@ changed_json() {
   local ign="$CONFIG_DIR/ignored.json" ignl=""; [ -f "$ign" ] || echo '[]' 2>/dev/null > "$ign" || true
   # With team mode: what the shared files leave out too, unless this Mac counts it again.
   if team_on; then ignl="$(team_ignored 2>/dev/null)" || ignl=""; fi
-  [ -n "$ignl" ] || ignl="$(jq -c . "$ign" 2>/dev/null || echo '[]')"
+  [ -n "$ignl" ] || ignl="$(jq -c . "$ign" 2>/dev/null || echo '[]')"; ! declare -F snooze_names >/dev/null || ignl="$(snooze_names "$ignl")"  # + deploys snooze
   all="$(echo "$all" | jq --argjson ign "$ignl" 'map(select(((.name as $n | $ign | index($n)) or ("\(.platform):\(.name)" as $q | $ign | index($q))) | not))')"
   unknown="$(echo "$all" | jq -r "$UNKNOWN_RULE"' | .[] | "\(.platform) \(.name): \(.fetchError // (if .headError then "branch head unknown: \(.headError)" elif ((.repo // "") | split("/") | length) > 2 then "branch head unknown (is glab installed and logged in, or GITLAB_TOKEN set?)" else "branch head unknown (is gh installed and logged in?)" end))"')"
   if [ -n "$unknown" ]; then

@@ -24,7 +24,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde, **
 ## Planen und Kalender
 11. `deploys calendar` – Sperrzeiten und geplante Läufe (`freeze`, `window.json`, `schedule`, `prepare`) als `.ics`-Datei für die nächsten 30 Tage, zum Abonnieren im Kalender. Beleg: `freeze status` zeigt nur „jetzt"; kein `ics` im CLI. Status: PR.
 12. `deploys checklist <p>` – eine Checkliste je Projekt vor dem Deploy („Migration geprüft?", „Statusseite informiert?") in `checklists.json`; `--json` für die App; hält nichts zurück, zeigt nur. Beleg: `preview` nennt Risiko und Regeln, keine eigenen Punkte; „checklist" 0 Treffer. Status: PR.
-13. `deploys snooze <p> 2d` – ein Projekt für Stunden oder Tage aus „changed" nehmen, es kommt allein zurück. Beleg: `ignore` hat kein Ablaufdatum. Status: offen (braucht Eingriff in `deploys`).
+13. `deploys snooze <p> 2d` – ein Projekt für Stunden oder Tage aus „changed" nehmen, es kommt allein zurück. Beleg: `ignore` hat kein Ablaufdatum. Status: PR (`deploys snooze`).
 14. `deploys deploy-at <p> 18:00` – ein einmaliger, geplanter Deploy mit gespeichertem `--yes`. Beleg: `schedule daily` ist täglich. Status: offen (Einwilligung muss eigens gedacht werden).
 15. Wartungsfenster-Planer: aus `besttime` und `window.json` das nächste freie Fenster nennen (`besttime --next`). Status: PR (Teil von 5).
 16. Zeitzonen-Tabelle für das Team: Sperrzeit in drei Zeitzonen nebeneinander. Beleg: das Fenster hat eine Zeitzone, keine Anzeige in mehreren. Status: offen.
