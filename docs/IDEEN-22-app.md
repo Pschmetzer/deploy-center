@@ -7,7 +7,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 ## Claude-Code-Sitzungen
 
 1. Sitzung stumm schalten: keine Mitteilungen mehr über Hängen oder offene Fragen dieser Sitzung, bis sie endet. Gemerkt je Sitzungs-ID, aufgeräumt, wenn sie nicht mehr da ist. Status: PR (`SessionControlText.unmuted`, `pruneMuted`).
-2. Sitzung anheften: ein Stern hält sie oben (unter den hängenden), gemerkt je Sitzungs-ID. Status: offen.
+2. Sitzung anheften: ein Stern hält sie oben (unter den hängenden), gemerkt je Sitzungs-ID. Status: PR (`SessionControlText.pinnedFirst`).
 3. Eigener Name je Sitzung („Umbau Login“), nur auf diesem Mac, im Demo-Modus ausgeblendet. Status: offen.
 4. Woher die Sitzung kommt: kleines Kennzeichen „CLI“, „VS Code“, „Desktop“ aus `entrypoint` im Herzschlag. Status: offen.
 5. Schalter „nur wartende“ neben „nur hängende“, passend zu „Allen wartenden schreiben“. Status: offen.

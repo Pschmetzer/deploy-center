@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Claude Code sessions window: a star keeps a session on top, right under the stuck ones; remembered while it lives
+
 - Claude Code sessions window: a bell button mutes the notifications of one session (stuck, open question) until it ends
 
 - Menu bar: while the menu is open, ⌘1 – ⌘9 show the first nine waiting projects in the window and ⌘R reloads; both listed in ⌘/
