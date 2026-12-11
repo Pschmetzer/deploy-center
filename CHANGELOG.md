@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys agenda --zones [<a,b>]` shows each planned time in other time zones too (without names: the ones of `zones.json`)
 - `deploys snooze <project> --until 2026-12-14T07:30` snoozes until a fixed local time instead of for a length
 - `deploys lint` checks the fields of `limits.json`, `oncall.json`, `snoozed.json`, `deploy-at.json` and `owners.json`, not only their JSON
 - `deploys tips` suggests `deploys journal backup` (and `journal restore`) once there is a journal and no copy of it
