@@ -58,3 +58,11 @@ import Foundation
     expect("29-7 own name", SessionControlText.searchCount([a, b], "login", labels: ["b": "Login rework"], demo: false) ?? "nil", L("1 of 2", "1 von 2"))
     expect("29-7 no search", SessionControlText.searchCount([a, b], "  ", labels: [:], demo: false) ?? "nil", "nil")
 }
+
+@MainActor func suite_round29_unpin() {
+    // 8: only running pinned sessions count; the question says how many.
+    let a = controlSession("a"), b = controlSession("b"), e = controlSession("e", state: "ended")
+    expect("29-8 count", SessionControlText.pinnedCount([a, b], pinned: ["a", "gone", "e"]), 1)
+    expect("29-8 ended not counted", SessionControlText.pinnedCount([a, b, e].filter(\.live), pinned: ["a", "b", "e"]), 2)
+    expect("29-8 question", SessionControlText.unpinAllQuestion(3), L("Unpin all 3 pinned sessions?", "Alle 3 angehefteten Sitzungen lösen?"))
+}

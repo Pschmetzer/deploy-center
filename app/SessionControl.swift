@@ -362,6 +362,16 @@ enum SessionControlText {
                : L("Remove all \(n) own names?", "Alle \(n) eigenen Namen entfernen?")
     }
 
+    /// Pinned sessions that still run (IDEEN-29 8): the button to unpin all shows from two on.
+    static func pinnedCount(_ live: [ControlSession], pinned: Set<String>) -> Int {
+        live.filter { pinned.contains($0.session) }.count
+    }
+    /// The question before all pins go (IDEEN-29 8).
+    static func unpinAllQuestion(_ n: Int) -> String {
+        n == 1 ? L("Unpin the one pinned session?", "Die eine angeheftete Sitzung lösen?")
+               : L("Unpin all \(n) pinned sessions?", "Alle \(n) angehefteten Sitzungen lösen?")
+    }
+
     /// All sessions together hold over 8 GB (IDEEN-25 5): the totals line turns orange and says so.
     static func memoryHeavy(_ live: [ControlSession]) -> Bool { live.compactMap(\.mb).reduce(0, +) > 8192 }
     static var memoryWarning: String { L("together over 8 GB – a session you no longer need frees memory", "zusammen über 8 GB – eine Sitzung, die du nicht mehr brauchst, gibt Speicher frei") }
@@ -910,6 +920,21 @@ final class SessionControlStore: ObservableObject {
         labels = [:]
         UserDefaults.standard.set(labels, forKey: "sessionControlLabels")
     }
+    /// Unpins every session (IDEEN-29 8), after a question that says how many still run pinned. Only the order
+    /// on this Mac changes; the sessions are not touched.
+    func unpinAll() {
+        let n = SessionControlText.pinnedCount(live, pinned: pinned)
+        guard n > 0 else { return }
+        let a = NSAlert()
+        a.messageText = SessionControlText.unpinAllQuestion(n)
+        a.informativeText = L("Only the order on this Mac changes; the sessions go on as they are.", "Nur die Reihenfolge auf diesem Mac ändert sich; die Sitzungen laufen weiter wie sie sind.")
+        a.addButton(withTitle: L("Keep them", "Behalten"))
+        a.addButton(withTitle: L("Unpin", "Lösen"))
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertSecondButtonReturn else { return }
+        pinned = []
+        UserDefaults.standard.set([String](), forKey: "sessionControlPinned")
+    }
     func toggleMute(_ s: ControlSession) {
         if muted.remove(s.session) == nil { muted.insert(s.session) }
         UserDefaults.standard.set(Array(muted), forKey: "sessionControlMuted")
@@ -1365,6 +1390,11 @@ struct SessionControlView: View {
                 Button(L("Remove all names …", "Alle Namen entfernen …")) { store.clearLabels() }
                     .controlSize(.small).buttonStyle(.link)
                     .help(L("The own names of the sessions, on this Mac only; asks first", "Die eigenen Namen der Sitzungen, nur auf diesem Mac; fragt vorher"))
+            }
+            if SessionControlText.pinnedCount(store.live, pinned: store.pinned) >= 2 {
+                Button(L("Unpin all …", "Alle lösen …")) { store.unpinAll() }
+                    .controlSize(.small).buttonStyle(.link)
+                    .help(L("Unpin all pinned sessions, on this Mac only; asks first", "Alle angehefteten Sitzungen lösen, nur auf diesem Mac; fragt vorher"))
             }
             if store.failed == nil, let t = SessionControlText.totals(store.live) {
                 let warn = SessionControlText.memoryHeavy(store.live)
