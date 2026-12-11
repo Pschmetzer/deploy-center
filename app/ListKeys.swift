@@ -1,5 +1,5 @@
 // Deploy Center — The main list by keyboard (IDEEN-17 11): ↑/↓ move the highlighted row (the list's
-// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it; ⌥↓/⌥↑ jump
+// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note; ⌥↓/⌥↑ jump
 // between failed rows (FailedJump.swift), ⇧⌥↓/⇧⌥↑ between waiting ones. Nothing here deploys.
 
 import Foundation
@@ -20,6 +20,9 @@ enum ListKeys {
 
     /// ⌘L opens the build log where the row's menu offers it: the platform can show logs (`logs` false: it cannot).
     static func canShowLog(logs: Bool?) -> Bool { logs != false }
+
+    /// ⌥⌘N opens the note of the highlighted row (IDEEN-22 10): the text to start from, empty for a row without one.
+    static func noteDraft(_ note: String?) -> String { note ?? "" }
 
     /// ⌥⌘P pins or unpins the highlighted row (IDEEN-22 9); the toast says which, as no menu shows it.
     static func pinToast(name: String, pinned: Bool) -> String {

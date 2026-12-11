@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Main window: ⌥⌘N opens the note of the highlighted row.
 - Main window: ⌥⌘P pins or unpins the highlighted row; a short message says which.
 - Claude Code sessions window: a button shows the session's transcript file in the Finder, when it exists (it is not read)
 
