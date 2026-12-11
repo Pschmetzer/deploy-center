@@ -133,3 +133,15 @@ A file at the root of a repo (or `.deploy-center.json`) that gives every teammat
 
 ## Deploy group
 Projects deployed together, in order: `deploys deploy <group>` starts each one once the one before is live (backend before frontend). Defined under `groups` in `deploy-center.json`; with `checks` it runs each member's health checks and with `stopOnFail` stops the rest after a failure.
+
+## CI gate (`--when-green`)
+A check before a deploy: only the commit whose CI checks passed goes live. Pending checks are waited for, red ones are skipped, and no checks at all counts as go. See [SAFE-DEPLOY.md](SAFE-DEPLOY.md).
+
+## Risk light
+A green, yellow or red dot for what waits to deploy: migrations, lockfiles, config and size of the diff. `deploys risk <project>` prints it.
+
+## Deploy journal
+The local record of every deploy, failure, rollback, forced start and note on your Mac, kept as a hash chain. `deploys digest`, `timeline`, `weeks` and `journal report` read it. See [JOURNAL.md](JOURNAL.md).
+
+## Estimate (≈)
+Every cost and saving Deploy Center shows is an estimate and carries a "≈". The JSON output names how it was made (`method`). See [SAVINGS.md](SAVINGS.md).
