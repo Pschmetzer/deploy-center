@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app: after an update, a "What's new" sheet shows the changelog of the versions it brought (from the copy inside the app, nothing is fetched); Help → What's new opens it any time.
 - Claude Code sessions window: filter by origin (CLI, VS Code, Desktop …) when sessions run from more than one.
 - Claude Code sessions window: a "new" badge for the first five minutes of a session.
 - Claude Code sessions window: the runtime line adds the pace, steps per hour.

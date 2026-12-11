@@ -112,6 +112,7 @@ MainActor.assumeIsolated {
     suite_focus_filter()
     suite_list_keys()
     suite_log_intent()
+    suite_whats_new()
     insightsAppTests(expect); insightsAppTests2(expect)
 }
 

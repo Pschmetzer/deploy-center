@@ -701,7 +701,7 @@ struct DeployCenterApp: App {
             }
             CommandGroup(replacing: .help) {
                 Button(L("Deploy Center on GitHub", "Deploy Center auf GitHub")) { open("https://github.com/\(Updater.repo)#readme") }
-                Button(L("What's new", "Was ist neu")) { open("https://github.com/\(Updater.repo)/releases") }
+                Button(L("What's new", "Was ist neu")) { NotificationCenter.default.post(name: WhatsNew.show, object: nil) }
                 Button(L("Report a problem …", "Problem melden …")) { open("https://github.com/\(Updater.repo)/issues/new/choose") }
                 Divider()
                 Button(L("Open the error log", "Fehlerprotokoll öffnen")) {
