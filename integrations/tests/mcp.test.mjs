@@ -2,7 +2,7 @@
 // A plain JSON-RPC client over stdio talks to the server; the server runs the stand-in
 // `deploys` from run.sh (DEPLOYS_BIN), which logs each call to $FAKE_MCP_CALLS. No network.
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -66,6 +66,8 @@ function start(env = {}, { elicit = null } = {}) {
       return { error: r.isError === true, text: r.content.map((c) => c.text).join("\n"), structured: r.structuredContent };
     },
     stop() { child.kill(); },
+    raw(msg) { child.stdin.write(JSON.stringify(msg) + "\n"); },
+    nextId() { return next; },
     end() { child.stdin.end(); return new Promise((res) => child.on("exit", res)); },
     tools: async () => (await request("tools/list")).result.tools,
   };
@@ -353,6 +355,14 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   const dg = await s.call("deploys_digest", { days: 14 });
   check("digest: days go to the CLI, as JSON", !dg.error && /digest --days 14 --json/.test(callLog()) && dg.structured?.deploys === 7, dg.text);
   check("digest: days out of range are refused", (await s.call("deploys_digest", { days: 400 })).error === true);
+  // Secrets inside JSON: an escaped value (API_KEY=\"…\"), a value under a key that names a secret, zero-width characters.
+  for (const [tool, args] of [["deploys_preview", { project: "leaky" }], ["deploys_streak", { project: "leaky" }]]) {
+    const lk = await s.call(tool, args);
+    check(`${tool}: no secret from JSON comes back`, !lk.error && !/abc123secret|plainvalue123|otherplain456/.test(lk.text) && !/\u200b/.test(lk.text), lk.text);
+    let body = lk.structured;
+    if (tool === "deploys_preview") { try { body = JSON.parse(inner(lk.text) ?? "null"); } catch { body = null; } }
+    check(`${tool}: the JSON stays whole, harmless keys keep their values`, body?.tokenSource === "keychain" && body?.keyEnv?.[0] === "VERCEL_TOKEN" && body?.apiToken === "[masked]", lk.text);
+  }
   const ho = await s.call("deploys_handover", { hours: 12 });
   check("handover: hours go to the CLI, as JSON", !ho.error && /handover --hours 12 --json/.test(callLog()) && ho.structured?.open?.[0]?.project === "vercel/app-web", ho.text);
   check("handover: hours out of range are refused", (await s.call("deploys_handover", { hours: 0 })).error === true && (await s.call("deploys_handover", { hours: 5000 })).error === true);
@@ -716,6 +726,22 @@ s.stop();
   s.stop();
 }
 
+// A journal larger than the server reads: the newest part is searched, and the answer says older entries were left out.
+{
+  s = start({ FAKE_BIG_JOURNAL: "1" });
+  await s.init();
+  const jb = await s.call("deploys_journal_search", { result: "failed" });
+  let b = null;
+  try { b = JSON.parse(inner(jb.text) ?? "null"); } catch { /* below */ }
+  check("journal search: a large journal still finds the newest entry", !jb.error && b?.entries?.[0]?.name === "app-web" && b?.entries?.[0]?.detail === "newest failure", jb.text.slice(0, 400));
+  check("journal search: says older entries were left out", b?.olderLeftOut === true, jb.text.slice(0, 400));
+  const all = await s.call("deploys_journal_search", { limit: 200 });
+  let ab = null;
+  try { ab = JSON.parse(inner(all.text) ?? "null"); } catch { /* below */ }
+  check("journal search: no half record from the cut", ab?.entries?.every((e) => /^20[0-9]{2}-/.test(e.at) && e.platform === "vercel"), all.text.slice(0, 400));
+  s.stop();
+}
+
 // simulate and ledger get their own, longer timeout.
 s = start({ DEPLOYS_MCP_TIMEOUT: "1", FAKE_SLEEP_ALL: "2" });
 await s.init();
@@ -876,6 +902,57 @@ await s.init();
 r = await s.call("deploys_deploy", { project: "app-web" });
 check("DEPLOYS_MCP_CONFIRM=client trusts the client's approval", !r.error && JSON.parse(r.text).id === "dpl_1" && s.asked.length === 0, r.text);
 s.stop();
+
+// Preview-only: cancel stops only a build this server started itself.
+{
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "preview" }, { elicit: yes });
+  await s.init();
+  writeFileSync(calls, "");
+  r = await s.call("deploys_cancel", { project: "app-web", id: "dpl_1" });
+  check("preview-only: cancel of a build this server did not start is refused", r.error && /stops only builds it started itself/.test(r.text) && !/^cancel /m.test(callLog()), r.text);
+  r = await s.call("deploys_deploy", { project: "app-web", preview: true });
+  const c = await s.call("deploys_cancel", { project: "app-web", id: "dpl_1" });
+  check("preview-only: cancel of its own preview build works", !r.error && !c.error && /^cancel vercel:app-web dpl_1$/m.test(callLog()), r.text + c.text);
+  s.stop();
+}
+// The client cancels the call while the human is asked: a yes that comes later starts nothing.
+{
+  const late = (p) => new Promise((res) => setTimeout(() => res(yes(p)), 700));
+  const cdir = mkdtempSync(join(tmpdir(), "mcp-cancel-"));
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_MAX_PER_HOUR: "5", DEPLOYS_CONFIG: cdir }, { elicit: late });
+  await s.init();
+  writeFileSync(calls, "");
+  const id = s.nextId();
+  s.call("deploys_deploy", { project: "app-web" }).catch(() => {});
+  while (!s.asked.length) await new Promise((res) => setTimeout(res, 20));
+  s.raw({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: id, reason: "test" } });
+  await new Promise((res) => setTimeout(res, 1500));
+  let starts = [];
+  try { starts = JSON.parse(readFileSync(join(cdir, "mcp-starts.json"), "utf8")); } catch { /* none written */ }
+  check("a call canceled while the human is asked starts nothing", !/deploy-json/.test(callLog()) && starts.length === 0, callLog() + JSON.stringify(starts));
+  s.stop();
+  rmSync(cdir, { recursive: true, force: true });
+}
+// The start log is locked by another server (a fresh lock): refused, the hourly cap is not skipped.
+{
+  const dir = mkdtempSync(join(tmpdir(), "mcp-lock-"));
+  mkdirSync(join(dir, "mcp-starts.json.lock"));
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_MAX_PER_HOUR: "5", DEPLOYS_CONFIG: dir }, { elicit: yes });
+  await s.init();
+  writeFileSync(calls, "");
+  r = await s.call("deploys_deploy", { project: "app-web" });
+  check("a locked start log refuses the start instead of skipping the hourly cap", r.error && /is locked/.test(r.text) && !/deploy-json/.test(callLog()), r.text);
+  s.stop();
+  // A stale lock (older than 10 s) is taken over.
+  const old = new Date(Date.now() - 60_000);
+  utimesSync(join(dir, "mcp-starts.json.lock"), old, old);
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_MAX_PER_HOUR: "5", DEPLOYS_CONFIG: dir }, { elicit: yes });
+  await s.init();
+  r = await s.call("deploys_deploy", { project: "app-web" });
+  check("a stale lock is taken over", !r.error && JSON.parse(readFileSync(join(dir, "mcp-starts.json"), "utf8")).length === 1, r.text);
+  s.stop();
+  rmSync(dir, { recursive: true, force: true });
+}
 
 // The hourly cap survives a restart of the server: a second process sees the first one's starts.
 {
@@ -1050,6 +1127,11 @@ for (const [args, why] of [[{ session: "--all", text: "x" }, "a session that loo
 }
 r = await s.call("deploys_control_abort", { session: "--yes" });
 check("control abort: a session that looks like an option is refused", r.error === true && callLog() === "", r.text + callLog());
+r = await s.call("deploys_control_send", { session: "s1-abcd", text: "please \u202estop" });
+check("control send: invisible or direction characters are refused", r.error === true && /invisible/.test(r.text) && callLog() === "", r.text + callLog());
+rmSync(join(dirname(calls), "grow.n"), { force: true });
+r = await s.call("deploys_control_abort", { session: "s1-abcd" });
+check("control abort: the listed command is one line and masked", !r.error && !/\u202e|abcdef123/.test(s.asked.at(-1)?.message ?? "") && /npm test/.test(s.asked.at(-1)?.message ?? "") && /--yes --json/.test(callLog()), (s.asked.at(-1)?.message ?? "") + r.text);
 r = await s.call("deploys_desktop_close", {});
 check("desktop close: the human confirms first, the running one is named", ctlAnswer.action === "accept" && /Done one/.test(s.asked.at(-1)?.message ?? "") && !/Gone one/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
 check("desktop close: ended after the yes, with --yes", !r.error && /desktop-sessions close --idle-hours 4 --yes/.test(callLog()), r.text + callLog());
@@ -1057,6 +1139,20 @@ writeFileSync(calls, "");
 ctlAnswer = { action: "decline" };
 r = await s.call("deploys_desktop_close", {});
 check("desktop close: declined, nothing ended", r.error && !/desktop-sessions close/.test(callLog()), r.text + callLog());
+s.stop();
+// A call or session that qualifies only after the human was asked is not ended under that yes.
+s = start({ DEPLOYS_MCP_SESSION_CONTROL: "1", FAKE_GROW: "1" }, { elicit: () => ({ action: "accept", content: { confirm: true } }) });
+await s.init();
+writeFileSync(calls, "");
+rmSync(join(dirname(calls), "grow.n"), { force: true });
+r = await s.call("deploys_control_abort", { session: "s1-abcd" });
+check("control abort: a list that grew while the human was asked is refused", r.error && /differs from the one confirmed/.test(r.text) && !/--yes/.test(callLog()), r.text + callLog());
+writeFileSync(join(dirname(calls), "grow.n"), "1"); // the first look (desktop-sessions --json) does not count
+r = await s.call("deploys_desktop_close", {});
+check("desktop close: a list that grew while the human was asked is refused", r.error && /differs from the one confirmed/.test(r.text) && !/desktop-sessions close/.test(callLog()), r.text + callLog());
+s.stop();
+s = start({ DEPLOYS_MCP_SESSION_CONTROL: "1" }, { elicit: () => ctlAnswer });
+await s.init();
 ctlAnswer = { action: "accept", content: { confirm: true } };
 writeFileSync(calls, "");
 r = await s.call("deploys_desktop_archive", { ids: ["local_aaaa0001", "local_x;rm"] });

@@ -1,12 +1,14 @@
 # Alfred
 
 A Script Filter for [Alfred](https://www.alfredapp.com) (Powerpack): type a keyword, see which
-projects are building, failed or waiting, from `deploys status --json`. It deploys nothing.
+projects are building, failed or waiting: building and failed from `deploys status --json --no-github`,
+waiting from `deploys changed --json`, so ignored and snoozed projects do not count as waiting. It deploys nothing.
 
 | Key | What happens |
 |---|---|
 | ↵ | The project in Deploy Center (`deploycenter://select?project=…`) |
 | ⌘↵ | Its site (`deploys open`) |
+| ⌥↵ | A failed build: copies the first error of its build log (`deploys logs`, keys masked by the CLI) as a prompt for Claude Code, Cursor or a chat |
 
 Building comes first, then failed, then waiting, then the rest. Typing filters by name.
 
@@ -54,6 +56,10 @@ with its own keyword and an **Open URL** action with `{query}` for ↵ (the cost
 4. Add **Actions → Run Script** (`/bin/bash`, input as argv):
    `"/path/to/deploy-center/integrations/alfred/deploys-open.sh" "$1"`, and connect it with the
    ⌘ modifier.
+5. For ⌥↵: add **Actions → Run Script** (`/bin/bash`, input as argv) with
+   `"/path/to/deploy-center/integrations/alfred/deploys-error.sh" "$1"`, connect it with the ⌥ modifier,
+   and connect its output to **Outputs → Copy to Clipboard** with `{query}`. It takes the same excerpt as
+   `deploys ai`: from 10 lines before the first error line, 80 lines at most.
 
 The scripts find `deploys` in the Deploy Center app, then on `PATH` (Homebrew's folders are
 added), or in `DEPLOYS` if you set it in the workflow's environment variables. A deploy stays in

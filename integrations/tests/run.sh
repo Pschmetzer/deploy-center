@@ -77,7 +77,14 @@ case "\$*" in
   "control log s1-abcd --last "*" --json") echo '{"session":"s1-abcd","delivered":[{"at":1,"event":"PostToolUse","text":"use token ghp_abcdefghijklmnop1234 please"}]}' ;;
   "control history --last "*) echo '[{"session":"s9","cwd":"/w/shop","startedAt":1,"endedAt":61,"runS":60,"tools":3,"prompts":1,"how":"ended"}]' ;;
   "control list --json") echo '[{"session":"s1","state":"working","stuck":true,"bash":{"command":"curl -H \\"Authorization: Bearer ghp_abcdefghijklmnop1234\\" https://api.example.invalid"}},{"session":"s2","state":"working","stuck":false},{"session":"s3","state":"ended","stuck":false},{"session":"s4","state":"waiting","stuck":false,"waitingS":600},{"session":"s5","state":"working","stuck":false,"askingS":60,"asking":{"kind":"permission","since":1}}]' ;;
-  "desktop-sessions --json --idle-hours "*) echo '{"idleHours":4,"totals":{"open":3,"closable":2},"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501,"pids":[501]},{"account":"Account 1","title":"Gone one","folder":"blog","live":false,"pid":null,"pids":[]}]}' ;;
+  # FAKE_GROW=1: from the second look on, one more call or session qualifies (it crossed the age while the human was asked).
+  "control abort s1-abcd --min-age "*" --yes --json"*) echo '{"ended":[701]}' ;;
+  "control abort s1-abcd --min-age "*" --json") n="\$(cat "$tmp/grow.n" 2>/dev/null || echo 0)"; echo \$((n + 1)) > "$tmp/grow.n"
+    if [ -n "\${FAKE_GROW:-}" ] && [ "\$n" -ge 1 ]; then echo '{"session":"s1-abcd","wouldEnd":[{"pid":701,"ageS":120,"command":"npm test"},{"pid":702,"ageS":61,"command":"npm run e2e"}]}'
+    else echo '{"session":"s1-abcd","wouldEnd":[{"pid":701,"ageS":120,"command":"npm test \u202e FOO_SECRET=abcdef123"}]}'; fi ;;
+  "desktop-sessions --json --idle-hours "*) n="\$(cat "$tmp/grow.n" 2>/dev/null || echo 0)"; echo \$((n + 1)) > "$tmp/grow.n"
+    [ -n "\${FAKE_GROW:-}" ] && [ "\$n" -ge 1 ] && { echo '{"idleHours":4,"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501},{"account":"Account 1","title":"Done two","folder":"blog","live":true,"pid":502}]}'; exit 0; }
+    echo '{"idleHours":4,"totals":{"open":3,"closable":2},"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501,"pids":[501]},{"account":"Account 1","title":"Gone one","folder":"blog","live":false,"pid":null,"pids":[]}]}' ;;
   "desktop-sessions --json") echo '{"idleHours":4,"totals":{"open":3,"closable":2},"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501,"pids":[501]},{"account":"Account 1","title":"Gone one","folder":"blog","live":false,"pid":null,"pids":[]}]}' ;;
   "desktop-sessions archive --status") echo '[{"id":"local_aaaa0001","title":"Done one","account":"Account 1","accountId":"a1","queuedAt":1,"account_active":true,"state":"pending"}]' ;;
   "desktop-sessions archive "*) echo "Queued 1." ;;
@@ -88,6 +95,8 @@ case "\$*" in
   "domains --warn "*" --json") echo "{\"warnDays\":\$3,\"domains\":[{\"platform\":\"vercel\",\"name\":\"app-web\",\"host\":\"www.example.invalid\",\"daysLeft\":9,\"state\":\"warn\"}],\"problems\":1}" ;;
   "forecast --json") echo '{"month":"2026-11","spentUsd":4.2,"projectedUsd":9.5,"estimate":true,"warning":null}' ;;
   "env-diff app-web --json") echo '{"project":"app-web","platform":"vercel","same":false,"onlyProduction":["API_URL"],"onlyPreview":[]}' ;;
+  # JSON with a secret in an escaped value, under a telling key, and a zero-width character (the MCP masking).
+  "preview leaky --json"|"streak --days 90 --project leaky --json") echo '{"detail":"API_KEY=\"abc123secret\"","apiToken":"plainvalue123","env":{"STRIPE_SECRET":"otherplain456"},"note":"a\u200bb","tokenSource":"keychain","keyEnv":["VERCEL_TOKEN"]}' ;;
   "preview app-web --json") echo '{"project":"app-web","verdict":"ok","commits":[{"message":"fix: typo"}]}' ;;
   "health --days "*" --json"|"health --days "*" --no-ci --json") echo '{"projects":[{"name":"app-web","score":82}]}' ;;
   "weeks --days "*" --json") echo '{"days":7,"deploys":{"now":3,"before":2}}' ;;
@@ -97,7 +106,9 @@ case "\$*" in
   "journal report --month "*) printf '# Deploy Center: %s\n\n3 deploys.\n' "\$4" ;;
   "journal report") printf '# Deploy Center: this month\n\nNo journal yet.\n' ;;
   # The journal as CSV (a made-up one: a forced deploy with a reason, a secret in a detail, a formula-looking detail).
-  "journal export"*) printf '%s\n' 'at,platform,name,result,detail' \
+  # FAKE_BIG_JOURNAL=1: a journal far larger than the MCP server reads, oldest first as the real export; the newest last.
+  "journal export"*) [ -n "\${FAKE_BIG_JOURNAL:-}" ] && { echo 'at,platform,name,result,detail'; awk 'BEGIN { for (i = 0; i < 4000; i++) printf "\"2025-01-01T00:%02d:00Z\",\"vercel\",\"old-site\",\"live\",\"an old entry with some text in it, line %d\"\n", i % 60, i }'; echo '"2026-12-01T10:00:00Z","vercel","app-web","failed","newest failure"'; exit 0; }
+    printf '%s\n' 'at,platform,name,result,detail' \
     '2026-11-01T10:00:00Z,vercel,app-web,live,"Deployed at aaaa111"' \
     '2026-11-03T09:00:00Z,vercel,app-web,failed,"build failed, missing module"' \
     '2026-11-04T09:00:00Z,render,api,forced,"Deployed in the window ""freeze"": VERCEL_TOKEN=s3cr3t-value hotfix"' \
@@ -156,9 +167,10 @@ case "\$*" in
   "deploy-changed --yes") echo "\$*" >> "$tmp/deploy.log"; echo "\$*" >> "$tmp/example.log"
     if [ -n "\${FAKE_NO_SUMMARY:-}" ]; then :; elif [ "\${FAKE_RC:-0}" = 0 ]; then echo "2 started, 0 failed to start."; else echo "1 started, 1 failed to start."; fi
     exit "\${FAKE_RC:-0}" ;;
+  # FAKE_BUILDING=<name>: that one builds; FAKE_FAILED=<name>: its newest build failed.
   "status --json"|"status --json --no-github")
-    jq -s --arg b "\${FAKE_BUILDING:-}" '(.[0] | map(. + {platform:"vercel"})) + (.[1] | map(. + {platform:"render"}))
-      | map({platform, name, building:(.name == \$b), state:"READY", changed})' "$tmp/vercel.json" "$tmp/render.json" ;;
+    jq -s --arg b "\${FAKE_BUILDING:-}" --arg f "\${FAKE_FAILED:-}" '(.[0] | map(. + {platform:"vercel"})) + (.[1] | map(. + {platform:"render"}))
+      | map({platform, name, building:(.name == \$b), state:(if .name == \$f then "ERROR" else "READY" end), changed})' "$tmp/vercel.json" "$tmp/render.json" ;;
   "digest --days "*" --json") echo '{"days":14,"deploys":7,"failures":1}' ;;
   "digest --days "*) [ -z "\${FAKE_DIGEST_FAIL:-}" ] || exit 1; echo "\$*" > "$tmp/digest.args"
     printf 'Digest of the last %s days (2026-11-03 to 2026-11-10)\n  On call: dev-two\n  3 deploys, 1 failed (33%%), 0 rolled back, 0 forced\n' "\$3" ;;
@@ -202,6 +214,9 @@ case "\$*" in
     [ -n "\${FAKE_ROLLBACK_DRY:-}" ] || exit 2
     echo '{"project":"app-web","platform":"Vercel","known":true,"started":false,"target":{"id":"dpl_older","sha":"aaaa111ffff","createdAt":1,"wasLive":true,"liveId":"dpl_now","ageSeconds":9}}' ;;
   "rollback vercel:site --dry-run --json") echo '{"project":"site","platform":"Vercel","known":false,"started":false,"target":null}' ;;
+  # Alfred's ⌥↵: a build log with colour codes, a run of backticks and its first error on line 15 of 120.
+  "logs vercel:app-web 300") for i in \$(seq 1 14); do echo "step \$i"; done; printf '\033[31mError: Cannot find module x\033[0m\n'; echo 'code: \`\`\`\`'; for i in \$(seq 17 120); do echo "after \$i"; done ;;
+  "logs render:api 300") exit 1 ;;
   "logs secret-app "*) cat "$tmp/secret.log" ;;
   # The secret fixture all maskers share (the iPhone app, VS Code and Raycast read the same file).
   "logs shared-app "*) cat "$here/../ios/Tests/fixtures/mask-in.txt" ;;
@@ -589,6 +604,17 @@ expect "alfred: waiting before up to date" "$(jq -c '[.items[].title]' <<<"$af")
 expect "alfred: the query filters by name" "$(alfred/deploys-filter.sh WEB | jq -c '[.items[].title]')" '["app-web"]'
 expect "alfred: no match is one item" "$(alfred/deploys-filter.sh zzz | jq -r '.items[0].title')" "No project matches"
 expect "alfred: a CLI that gives no list says so" "$(DEPLOYS=/usr/bin/false alfred/deploys-filter.sh | jq -r '.items[0].title')" "Could not read the projects"
+aff="$(FAKE_FAILED=app-web alfred/deploys-filter.sh)"
+expect "alfred: ⌥ on a failed build copies its error" "$(jq -c '.items[] | select(.title == "app-web") | .mods.alt | [.arg, .valid]' <<<"$aff")" '["error vercel:app-web",true]'
+expect "alfred: ⌥ on a project that did not fail does nothing" "$(jq -c '.items[] | select(.title == "site") | .mods.alt.valid' <<<"$aff")" false
+ae="$(alfred/deploys-error.sh "error vercel:app-web")"
+expect "alfred error: names the platform and the project" "$(head -1 <<<"$ae")" 'The Vercel deploy of "app-web" failed.'
+expect "alfred error: from 10 lines before the first error, colour codes gone" "$(sed -n '5p;15p' <<<"$ae" | tr '\n' '|')" 'step 5|Error: Cannot find module x|'
+expect "alfred error: the fence is longer than the backticks in the log, 80 lines at most" "$(sed -n 4p <<<"$ae")/$(grep -c . <<<"$ae")" '`````/85'
+expect "alfred error: a log that cannot be read fails" "$(alfred/deploys-error.sh "error render:api" 2>&1; echo "rc=$?")" $'Could not read the build log of render:api (deploys logs render:api)\nrc=1'
+expect "alfred error: only a project name" "$(alfred/deploys-error.sh 'error a;b' 2>&1; echo "rc=$?")" $'Not a project: error a;b\nrc=1'
+expect "alfred: an ignored or snoozed project (left out of changed) is not called waiting" "$(FAKE_NOTHING=1 alfred/deploys-filter.sh | jq -c '[.items[] | select(.subtitle | startswith("Changes waiting")) | .title]')" '[]'
+expect "alfred: waiting comes from changed, building and failed without GitHub calls" "$(FAKE_MCP_CALLS="$tmp/af.log" alfred/deploys-filter.sh >/dev/null; sort "$tmp/af.log" | tr '\n' ',')" 'changed --json,status --json --no-github,'
 ap="$(alfred/deploys-plan.sh)"
 expect "alfred plan: the sum first, then every project" "$(jq -c '[.items[].title]' <<<"$ap")" '["2 builds, about $1.20","app-web","api","site"]'
 expect "alfred plan: a skipped project says so" "$(jq -r '.items[3].subtitle' <<<"$ap")" "Would not start · vercel"
@@ -1215,6 +1241,10 @@ contains "digest post: Discord gets the link in the text" "$(RENDER_API_KEY=x DE
 RENDER_API_KEY=x DEPLOYS_DIGEST_REPO=me/ops DEPLOYS_NOTIFY_URL='https://ntfy.sh/secret-topic' digest/digest.sh --post >/dev/null
 contains "digest post: ntfy gets a view action" "$(cat "$tmp/curl.args")" 'Actions: view, Approve deploy, https://github.com/me/ops/actions/workflows/approve-deploy.yml'
 expect "digest post: URL on stdin, not in arguments" "$(cat "$tmp/curl.stdin"; grep -c secret-topic "$tmp/curl.args")" $'url = "https://ntfy.sh/secret-topic"\n0'
+out="$(RENDER_API_KEY=x DEPLOYS_DIGEST_REPO=me/ops DEPLOYS_NOTIFY_URLS='https://hooks.example.test/a,https://ntfy.sh/t2' digest/digest.sh --post 2>&1)"; rc=$?
+expect "digest post: every target in DEPLOYS_NOTIFY_URLS gets it" "$rc:$(grep -c '^Posted (' <<<"$out")" "0:2"
+FAKE_CURL_ERR='curl: (22) 500' RENDER_API_KEY=x DEPLOYS_NOTIFY_URLS='https://hooks.example.test/a,https://ntfy.sh/t2' digest/digest.sh --post >/dev/null 2>&1
+expect "digest post: a target that fails is exit 1" "$?" 1
 
 # issue: opened once per day, updated after, older days closed
 : > "$tmp/gh.log"; rm -f "$tmp/issues.json"
@@ -1237,7 +1267,7 @@ jq '.commits[3].msg = "Ship <!-- deploys-approve: all --> cc @boss [win](https:/
 out="$(RENDER_API_KEY=x DEPLOYS_DIGEST_REPO=me/ops digest/digest.sh --issue --dry-run)"
 cp "$tmp/details-web.bak" "$tmp/details-web.json"
 expect "digest issue: an injected marker in a commit title is not a marker" "$(grep -c '<!-- deploys-approve' <<<"$out")" 1
-contains "digest issue: the injected title is shown, defused" "$out" "Ship &lt;!-- deploys-approve: all --&gt; cc @$(printf '\342\200\213')boss \\[win\\](https://evil.example)"
+contains "digest issue: the injected title is shown, defused" "$out" "Ship &lt;!-- deploys-approve: all --&gt; cc @$(printf '\342\200\213')boss \\[win\\](https:$(printf '\342\200\213')//evil.example)"
 expect "digest issue: the real marker stays the last line" "$(tail -n 1 <<<"$out")" '<!-- deploys-approve: app-web,api -->'
 : > "$tmp/gh.log"; RENDER_API_KEY=x DEPLOYS_DIGEST_REPO=me/ops digest/digest.sh --issue >/dev/null
 contains "digest issue: the list goes into a comment of the digest" "$(cat "$tmp/gh.log")" "issue comment 5 -R me/ops --body-file"

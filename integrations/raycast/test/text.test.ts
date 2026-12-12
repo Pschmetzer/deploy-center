@@ -21,6 +21,7 @@ import {
   rollbackPreview,
   usdText,
   idleText,
+  commitsSum,
   commitsText,
   isFailedState,
   lastLines,
@@ -280,4 +281,10 @@ test("deploy preview: the question's lines, from an answer that started nothing"
   assert.deepEqual(deployPreviewLines(parseDeployPreview('{"verdict":"ok","startedNothing":true}')), []);
   assert.equal(parseDeployPreview('{"verdict":"ok","startedNothing":false}'), null);
   assert.equal(parseDeployPreview("Error: Unknown command preview"), null);
+});
+
+test("commitsSum: a floor gets a plus", () => {
+  assert.equal(commitsSum(1, false), "1 commit");
+  assert.equal(commitsSum(12, true), "12+ commits");
+  assert.equal(commitsSum(0, true), "0+ commits");
 });
