@@ -13,6 +13,7 @@ Mac
 Opus
 Render
 USD
+EUR
 Vercel
 \($0 == $0.rounded() ? String(Int($0)) : String($0)) h
 github.com/\(Updater.repo)
