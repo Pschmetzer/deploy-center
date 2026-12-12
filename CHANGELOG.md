@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Env check before a deploy (off by default; `deploys env-diff warn on`, or the switch in Settings): `deploys preview`, `deploys plan` and the project in the app name each project whose production and preview variable NAMES differ (Vercel; never a value). Names are kept 15 minutes, so a plan asks each project once.
 - Claude sessions: `deploys desktop-sessions wake on` (or the switch in Settings; off by default) hands a stopped session (usage limit, API error, cut off) one "weiter" through the session control inbox once its limit has reset or 30 minutes passed. A session you stopped yourself is never woken.
 - Evening report (off by default): `deploys evening` gives the figures of the day (PRs merged per owner, went live, failed, fixed by autofix, still open) as a notification and a saved report; `deploys evening schedule on 20:00` or Settings → Deploy runs it every evening at the time you pick, and the app shows the latest one there.
 - PRs: `deploys prs set cloudResolve on` (switch in Settings > Pull requests, off by default) hands conflicts this Mac cannot resolve (git stops without conflicts, conflict markers left, Claude at its limit) to a Claude routine that merges the base, resolves and pushes; the next pass merges. Set up with `deploys prs cloud routine|set-token|prompt`.

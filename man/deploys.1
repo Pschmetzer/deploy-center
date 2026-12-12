@@ -59,7 +59,7 @@ No key is ever printed.
   deploys certs [\-\-days 14] [\-\-json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
   deploys domains [\-\-warn 30] [\-\-json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside \-\-warn
   deploys forecast [\-\-warn 80] [\-\-json]     the month's build cost so far and where it ends (estimate), against `budget`; exit 1 when over
-  deploys env\-diff <p> [\-\-json]             variable NAMES in production but not in preview and the other way (never values); exit 1 when they differ
+  deploys env\-diff <p> [\-\-json] [\-\-cached] | warn on|off   variable NAMES in production but not in preview and the other way (never values); exit 1 when they differ; warn on: preview and plan name such projects
   deploys perf status|gate|brake|clean|shed|finished|mcp|consumers|stop|wake  how full the Mac is, hold heavy commands, Docker stop/wake (docs/PERF.md)
   deploys group list|add <name> <p>...|remove <name>|run <name> [\-\-yes]   your own ordered groups; run waits for each member, stops at the first failure, starts only with \-\-yes or "y"
   deploys prepare on [HH:MM] [\-\-when\-green] [\-\-no\-freeze] [\-\-yes] | off | status | show | run   a morning job that gets a deploy ready; it starts only with \-\-yes stored
@@ -454,6 +454,9 @@ where Claude Code keeps its project folders (default ~/.claude/projects)
 .TP
 .B DEPLOYS_AUTOFIX_PER_DAY, DEPLOYS_AUTOFIX_PER_PROJECT
 autofix caps per 24 h (default 6 and 2; 0 = no cap); also ~/.config/deploys/autofix\-limits.json with perDay and perProject, the variables win
+.TP
+.B DEPLOYS_ENVDIFF_TTL
+how long env\-diff \-\-cached, preview and plan keep the variable names of a project, in seconds (default 900)
 .TP
 .B DEPLOYS_CLAUDE_BIN
 the claude CLI that deploys desktop\-sessions asks for the signed\-in account (default: found on PATH)

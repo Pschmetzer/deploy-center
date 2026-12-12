@@ -19,6 +19,7 @@ settings:export import list
 guard:status schedule
 schedule:daily off status
 morning:schedule
+env-diff:warn
 evening:schedule last
 autoship:on off status run
 hooks:install uninstall status
@@ -39,7 +40,7 @@ domains:--warn --json
 forecast:--warn --json
 prepare:on off status show run --weekdays --when-green --no-freeze --yes --only --exclude --platform --max --json
 group:list add remove run --yes --preview --json
-env-diff:--json
+env-diff:--json --cached
 secrets:--stdin --json
 plan:--when-green --skip-failed --since --json
 list:--platform --auto --manual --format --json
