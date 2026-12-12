@@ -54,7 +54,9 @@ fill "$HOME/.Trash" 256
 fill "$HOME/Library/Application Support/Claude/vm_bundles" 300
 fill "$HOME/Library/Developer/Xcode/DerivedData/Old-abc" 400
 fill "$HOME/Library/Developer/Xcode/DerivedData/New-def" 400
-touch -t 202001010000 "$HOME/Library/Developer/Xcode/DerivedData/Old-abc"
+touch -t 202001010000 "$HOME/Library/Developer/Xcode/DerivedData/Old-abc/blob" "$HOME/Library/Developer/Xcode/DerivedData/Old-abc"
+# Built into today, the folder's own time old: it stays.
+fill "$HOME/Library/Developer/Xcode/DerivedData/Built-ghi" 8; touch -t 202001010000 "$HOME/Library/Developer/Xcode/DerivedData/Built-ghi"
 # Temp: old and unused (goes), old but open in a process (stays), old with a fresh file inside (stays), new (stays),
 # Apple's own (stays).
 for d in old busy fresh new com.apple.x; do fill "$TMPDIR/$d" 64; done
@@ -133,6 +135,7 @@ expect "docker dangling images" "$(grep -c '^docker image prune -f$' "$calls")" 
 expect "never volumes, containers or system prune" "$(grep -cE 'volume|container|system prune|-a( |$)|--all' "$calls")" 0
 expect "old DerivedData gone" "$([ -d "$HOME/Library/Developer/Xcode/DerivedData/Old-abc" ] || echo gone)" gone
 expect "new DerivedData stays" "$([ -d "$HOME/Library/Developer/Xcode/DerivedData/New-def" ] && echo yes)" yes
+expect "DerivedData built into today stays" "$([ -d "$HOME/Library/Developer/Xcode/DerivedData/Built-ghi" ] && echo yes)" yes
 expect "old unused temp entry gone" "$([ -d "$TMPDIR/old" ] || echo gone)" gone
 expect "temp entries in use, fresh, new or Apple's stay" "$(ls "$TMPDIR" | sort | tr '\n' ' ')" "busy com.apple.x fresh new "
 expect "Trash untouched" "$([ -f "$HOME/.Trash/blob" ] && echo yes)" yes
@@ -500,7 +503,7 @@ cli disk free --yes >/dev/null 2>&1
 expect "simulators: test devices deleted" "$(grep -c '^xcrun simctl --set testing delete all$' "$calls")" 1
 # xcodebuild early in a long list: a piped grep -q would stop reading and ps would die of SIGPIPE (pipefail).
 printf '#!/bin/bash\necho "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test"\necho /Applications/Xcode.app/Contents/MacOS/Xcode\nseq 1 300000\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"; : > "$calls"
-fill "$HOME/Library/Developer/Xcode/DerivedData/Busy-x" 400; touch -t 202001010000 "$HOME/Library/Developer/Xcode/DerivedData/Busy-x"
+fill "$HOME/Library/Developer/Xcode/DerivedData/Busy-x" 400; touch -t 202001010000 "$HOME/Library/Developer/Xcode/DerivedData/Busy-x/blob" "$HOME/Library/Developer/Xcode/DerivedData/Busy-x"
 cli disk free --yes >/dev/null 2>&1
 expect "simulators: not while xcodebuild runs" "$(grep -c 'set testing' "$calls") $(grep -c '^xcrun simctl delete unavailable$' "$calls")" "0 1"
 expect "DerivedData: left alone while Xcode runs" "$([ -d "$HOME/Library/Developer/Xcode/DerivedData/Busy-x" ] && echo kept || echo gone)" kept
