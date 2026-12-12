@@ -125,8 +125,14 @@ prscheck_tree() {  # <dir> <base> <rows json array> <k>
   echo "$i"
 }
 
-prscheck_lockhash() {  # <dir>: of its lockfiles
-  (cd "$1" && cat package-lock.json pnpm-lock.yaml yarn.lock bun.lock */package-lock.json */pnpm-lock.yaml */yarn.lock 2>/dev/null | shasum | cut -c1-12)
+# Of what an install depends on: the lockfiles, and what each package.json (workspaces too) asks for - a repo without
+# a lockfile would otherwise keep its old node_modules.
+prscheck_lockhash() {  # <dir>
+  (cd "$1" && { cat package-lock.json pnpm-lock.yaml yarn.lock bun.lock */package-lock.json */pnpm-lock.yaml */yarn.lock 2>/dev/null
+    for f in package.json */package.json */*/package.json; do
+      case "$f" in node_modules/*|*/node_modules/*) continue ;; esac
+      if [ -f "$f" ]; then jq -cS '{dependencies, devDependencies, peerDependencies, optionalDependencies, overrides, resolutions, workspaces, pnpm}' "$f" 2>/dev/null; fi
+    done; } | shasum | cut -c1-12)
 }
 
 # Runs the check in the clone; 0 when it passed. The output is kept in <dir>.log.
@@ -235,8 +241,9 @@ prscheck_group() {  # <dry> <repo> <base> <its waiting pull requests, oldest fir
   prs_put '.running = null'
   passed="$PRSCHECK_PASSED"; c="$PRSCHECK_CULPRIT"
   if [ "$PRSCHECK_GOT" -eq 0 ]; then prs_skip "$(jq -c '.[0]' <<<"$rows")" "could not merge it onto $base here (moved or conflict)"; return 0; fi
-  if [ "$c" -eq 0 ]; then
-    # The first fails alone: is it the base that fails?
+  # The first fails alone: is it the base that fails? Not asked again for a base that passed at this commit.
+  local green; green="$base_sha $(prscheck_cfgid "$cfg")"
+  if [ "$c" -eq 0 ] && ! jq -e --arg k "$repo@$base" --arg v "$green" '(.greenBase // {})[$k] == $v' <<<"$PRS_RUN_STATE" >/dev/null; then
     cp "$dir.log" "$dir.faillog" 2>/dev/null
     prscheck_tree "$dir" "$base" "[]" 0 >/dev/null
     if ! prscheck_exec "$dir" "$cfg"; then
@@ -246,7 +253,17 @@ prscheck_group() {  # <dry> <repo> <base> <its waiting pull requests, oldest fir
       prscheck_redbase "" "$repo" "$base" "$base_sha" "$all" "$cfg" "$dir"
       return 0
     fi
+    prs_put --arg k "$repo@$base" --arg v "$green" '.greenBase = ((.greenBase // {}) + {($k): $v}) | .greenBase |= (to_entries | .[-200:] | from_entries)'
     mv -f "$dir.faillog" "$dir.log" 2>/dev/null
+  fi
+  # A red result is confirmed once before a pull request is blamed: a flaky test would else mark it failed and start a
+  # fix for nothing.
+  if [ "$c" -ge 0 ] && [ "$(prscheck_tree "$dir" "$base" "$rows" "$((c + 1))")" = "$((c + 1))" ]; then
+    cp "$dir.log" "$dir.faillog" 2>/dev/null
+    if prscheck_exec "$dir" "$cfg"; then
+      echo "  check $repo: #$(jq -r ".[$c].pr" <<<"$rows") passed on a second run (a flaky check)"
+      passed=$((c + 1)); c=-1; rm -f "$dir.faillog"
+    else mv -f "$dir.faillog" "$dir.log" 2>/dev/null; fi
   fi
   local fixable=1
   [ "$passed" -eq 0 ] || prscheck_merge "$repo" "$base" "$base_sha" "$(jq -c --argjson n "$passed" '.[0:$n]' <<<"$rows")" || fixable=""

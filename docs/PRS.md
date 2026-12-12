@@ -72,7 +72,7 @@ newest base in a clone kept in `~/.config/deploys/prscheck/` (`node_modules` and
 only when a lockfile changed) and runs the command once: one build for the whole group. When it passes, each gets the
 commit status `deploy-center/verify` = success and is merged, in that order, as long as the base has not moved. When it
 fails, the group is bisected to the first pull request that turns it red, in about log2(n) more builds (six for 50),
-not one build each. Those before it are merged; that one gets `failure` and stays open, and a new push is a new try.
+not one build each. A red result is run once more (a flaky test blames nobody). Those before it are merged; that one gets `failure` and stays open, and a new push is a new try.
 Passing alone is not enough: a pull request that merges without a conflict can still break the build together with
 the others, and checking them together on the newest base is what catches it.
 
