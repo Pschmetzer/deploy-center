@@ -305,7 +305,8 @@ digitalocean_json() {
          lastAt:($new.created_at | t), lastState:($new.phase // null),
          lastSha:(($live | sha_of) // ($new | sha_of)),
          lastMsg:($live.cause // $new.cause // null),
-         fetchError:(._d.fetchError // null), phase:($new.phase // null | phase)} ]
+         fetchError:(._d.fetchError // null), phase:($new.phase // null | phase),
+         latestId:($new.id // null), latestSha:($new | sha_of)} ]
     | sort_by((.name // "") | ascii_downcase)'
 }
 
@@ -395,6 +396,7 @@ digitalocean_deploy_json() {
 digitalocean_status_json() {
   local app="${1:-}" d="${2:-}" id out
   [ -n "$d" ] || die "DigitalOcean: status needs the app and the deployment id"
+  case "$d" in *[!A-Za-z0-9_-]*) die "DigitalOcean: \"$d\" is not a deployment id" ;; esac
   id="$(digitalocean_id_fast "$app")" || die "DigitalOcean app $app not found"
   out="$(digitalocean_call GET "/v2/apps/$id/deployments/$d")" || die "DigitalOcean: could not read deployment $d"
   echo "$out" | jq --arg app "$id" "$DIGITALOCEAN_JQ"'.deployment | deploy_out(null; $app)'
@@ -409,16 +411,37 @@ digitalocean_latest_json() {
 
 # The contract (watch, deploy --wait): deployId<TAB>phase<TAB>state, "none" when there is none.
 # The JSON stays in digitalocean_status_json/_latest_json, and `deploys digitalocean status|latest` prints it.
-DIGITALOCEAN_TSV='if . == null then "none\t\t?" else "\(.id // "none")\t\(.phase // "")\t\(.state // .status // .phase // "?")" end'
+DIGITALOCEAN_TSV='if . == null then "none\t\tnone" else "\(.id // "none")\t\(.phase // "")\t\(.state // .status // .phase // "?")" end'
 digitalocean_status() { local j; j="$(digitalocean_status_json "$@")" || return 1; printf '%s\n' "${j:-null}" | jq -r "$DIGITALOCEAN_TSV"; }
 digitalocean_latest() { local j; j="$(digitalocean_latest_json "$@")" || return 1; printf '%s\n' "${j:-null}" | jq -r "$DIGITALOCEAN_TSV"; }
 digitalocean_cli_status() { digitalocean_status_json "$@"; }
 digitalocean_cli_latest() { digitalocean_latest_json "$@"; }
 
+# digitalocean_history <app> [n]: the last n deployments as a table for `deploys history`. STATE is
+# App Platform's own phase; COMMIT the first component's source commit (or the one the cause names);
+# TOOK from created to updated once the deployment is over. One page: App Platform gives up to 200.
+digitalocean_history() {
+  local n="${2:-20}" id
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  id="$(digitalocean_id_fast "$1")" || die "DigitalOcean app $1 not found"
+  digitalocean_call GET "/v2/apps/$id/deployments?page=1&per_page=$n" | jq -r "$DIGITALOCEAN_JQ"'
+    def when: t | if . then strftime("%Y-%m-%d %H:%M") else null end;
+    def sha: first((.services, .static_sites, .workers, .jobs, .functions)[]? | .source_commit_hash // empty)
+      // .cause_details.git_push.commit_sha // ((.cause // "") | try capture("commit (?<c>[0-9a-f]{7,40})").c catch null);
+    def took: if (.phase | phase) as $p | ($p == "ready" or $p == "failed" or $p == "canceled")
+      then (.created_at | t) as $x | (.updated_at | t) as $y | if $x and $y then "\($y - $x)s" else "" end else "" end;
+    (.deployments // [])[] | [(.created_at | when), (.phase // "?"), ((sha // "") | tostring | .[0:7]),
+       ((.cause_details.type // (if .cause == "manual" then "MANUAL" else "" end)) | tostring | ascii_downcase), took]
+    | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\n'; cat) | table
+}
+
 # digitalocean_cancel <app> <deployment-id>
 digitalocean_cancel() {
   local app="${1:-}" d="${2:-}" id
   [ -n "$d" ] || die "DigitalOcean: cancel needs the app and the deployment id"
+  case "$d" in *[!A-Za-z0-9_-]*) die "DigitalOcean: \"$d\" is not a deployment id" ;; esac
   id="$(digitalocean_id_of "$app")" || die "DigitalOcean app $app not found"
   digitalocean_call POST "/v2/apps/$id/deployments/$d/cancel" >/dev/null || die "DigitalOcean: could not cancel $d"
   jq -nc --arg d "$d" '{id:$d, state:"CANCELED", phase:"canceled", message:"DigitalOcean: deployment \($d) canceled"}'
@@ -484,6 +507,7 @@ digitalocean_logs() {
     *[!0-9]*) d="$1"; shift ;;
     *) n="$1"; shift ;;
   esac; done
+  case "$d$only" in *[!A-Za-z0-9_-]*) die "DigitalOcean: \"$d$only\" is not a deployment id or component name" ;; esac
   id="$(digitalocean_id_of "$app")" || die "DigitalOcean app $app not found"
   if [ -n "$d" ]; then
     dep="$(digitalocean_call GET "/v2/apps/$id/deployments/$d")" || die "DigitalOcean: could not read deployment $d"

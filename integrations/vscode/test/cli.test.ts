@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
-import { APP_CLI, candidates, cancelArgs, canCancel, canPreview, canRollback, capsOf, KNOWN_CAPS, parseCaps, setCaps, helpHasRollbackDry, parseRollbackDry, rollbackDryArgs, childEnv, deployArgs, deployFailure, errorLine, findCli, loadProjects, makeRunner, parseDeploy, projectArgs, urlIn } from "../src/cli";
+import { APP_CLI, candidates, cancelArgs, canCancel, canPreview, canRollback, capsOf, KNOWN_CAPS, parseCaps, setCaps, helpHasRollbackDry, parseDeployPreview, parseRollbackDry, rollbackDryArgs, childEnv, deployArgs, deployFailure, errorLine, findCli, loadProjects, makeRunner, parseDeploy, projectArgs, urlIn } from "../src/cli";
 import { summarize } from "../src/model";
 import { scopeProjects } from "../src/repo";
 
@@ -74,13 +74,17 @@ test("a timeout also stops what the CLI started (its process group)", async () =
   const dir = mkdtempSync(path.join(tmpdir(), "dc-"));
   try {
     const pidfile = path.join(dir, "pid");
-    const r = await runner({ DEPLOYS_FAKE_SLEEP: "20.32", DEPLOYS_FAKE_PIDFILE: pidfile })(["changed", "--json"], 500);
+    // 2 s: with every test file running at once, bash can take longer than half a second to start the sleep.
+    const r = await runner({ DEPLOYS_FAKE_SLEEP: "20.32", DEPLOYS_FAKE_PIDFILE: pidfile })(["changed", "--json"], 2000);
     assert.equal(r.timedOut, true);
     const pid = Number(readFileSync(pidfile, "utf8").trim());
     assert.ok(pid > 0, "the child wrote its pid");
+    // A killed process whose parent is gone can stay a zombie where nothing reaps it (a container without an init):
+    // it is not running, so it counts as gone.
+    const zombie = () => { try { return /^\d+ \(.*\) Z/.test(readFileSync(`/proc/${pid}/stat`, "utf8")); } catch { return false; } };
     let alive = true;
-    for (let i = 0; i < 20 && alive; i++) {
-      try { process.kill(pid, 0); await new Promise((res) => setTimeout(res, 100)); } catch { alive = false; }
+    for (let i = 0; i < 30 && alive; i++) {
+      try { process.kill(pid, 0); if (zombie()) alive = false; else await new Promise((res) => setTimeout(res, 100)); } catch { alive = false; }
     }
     assert.equal(alive, false, "the sleep behind the CLI is gone");
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -203,4 +207,12 @@ test("parseRollbackDry: only an answer that says nothing started", () => {
   assert.equal(parseRollbackDry('{"known":true,"started":true,"target":{"id":"d1"}}'), null);
   assert.equal(parseRollbackDry("[]"), null);
   assert.equal(parseRollbackDry('{"known":true,"started":false,"target":null}')?.known, false);
+});
+
+test("parseDeployPreview: only an answer that started nothing; junk fields are dropped", () => {
+  const pv = parseDeployPreview('{"verdict":"ok","startedNothing":true,"commits":{"count":2},"risk":{"level":"yellow","reasons":["a",3,""]},"freeze":{"denied":false},"rule":{"name":"r"},"budget":null,"checklist":["x",null]}');
+  assert.deepEqual(pv, { verdict: "ok", commits: 2, risk: { level: "yellow", reasons: ["a"] }, freeze: { denied: false, reason: null }, rule: null, budget: null, checklist: ["x"] });
+  assert.equal(parseDeployPreview('{"verdict":"ok"}'), null);
+  assert.equal(parseDeployPreview('{"verdict":"ok","startedNothing":false}'), null);
+  assert.equal(parseDeployPreview("Error"), null);
 });

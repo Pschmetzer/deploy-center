@@ -6,14 +6,122 @@
 
 - Disk: Claude Code transcripts that `disk free` removes (also in the daily automatic run) are packed into the backup folder first and kept for 7 days; if that fails they stay.
 
+- Disk: "full in about N days" no longer disappears after a cleanup (jumps of more than 2 GB are left out of the trend); the warning uses the language chosen in the app.
+
+- Disk: Xcode DerivedData goes only when nothing inside it changed for 7 days (before, a project built daily could count as old), not while xcodebuild or swift build runs, and "can be freed" counts only those folders.
 - Disk: the delete steps of `disk free` and `disk clear caches` share one check (inside the expected folder, no link, not the home folder); a file name with a newline can no longer make them delete another path, temp entries are looked at again right before they go, and `clear caches` reports what it could not delete.
 
+- Autoship: with `maxPerDay` 0, `autoship status` and `autoship on` say that nothing is deployed.
+- Automatic rescue: its lock belongs to the running process, so a long run is not taken over after an hour and a killed one does not block the next.
+- Tasks: a send that could not connect at all is tried again (and does not count toward the daily cap); a send that was cut off is shown as unclear; a routine id in `tasks-routines` is checked before it goes into the address.
+- Team: a GitLab repo in the remembered list is no longer reported as an error in the app; `deploys team refresh` says why its file is not read.
+- Notify: PagerDuty (`DEPLOYS_PAGERDUTY_KEY`): a failed deploy opens an incident for its project, the next live one resolves it.
+- GitHub Action: `notify-url` tells a chat (Slack, Discord, Teams, ntfy ...) which deploys started, went live or failed.
+- pre-push hook: `integrations/hooks/install.sh` installs it without losing the hook a repo already has (kept as `pre-push.local`, run first; its "no" still stops the push), `--uninstall` puts the old one back; with husky or lefthook (`core.hooksPath`) it says which line to add instead.
+- Amplify and Coolify: `deploys rollback <name> --dry-run` names the build or deployment whose commit a rollback goes back to, and starts nothing.
+- Netlify and Cloudflare Pages: `deploys rollback <name> --dry-run` names the deploy a rollback would go back to (id, commit, age, the live one) instead of listing the last deploys; the rollback itself picks the same one.
+- Docker cron image: a `notify` job posts the daily summary (or `--digest`, `--ask`) from the container on a schedule, e.g. `daily 08:00 notify --quiet-when-empty`; it posts a message and never deploys.
+- MCP server: with deploys allowed, its instructions tell the assistant to check `deploys_freeze` and `deploys_secrets` before a deploy and to tell you what they found.
+- Notify, digest and watch post to Signal (through a signal-cli-rest-api server) and Bark (iOS push, with a time-sensitive level for urgent messages).
+- `deploys rollback <name> --dry-run` names the exact release, deployment or version a rollback goes back to on Heroku, Railway and Firebase Hosting too (before: only Vercel and Render; the others showed the last deploys).
+- VS Code: **Snooze a Waiting Project** leaves a project out of "waiting" for 6 hours to a week (`deploys snooze`), with Undo.
+- Claude Code plugin: `/deploy-center:deploys-incident <project>` (a live site has problems: on call, last deploys, runtime log, outages, one way out) and `/deploy-center:deploys-weekly` (the week in deploys), both read-only.
+- Heroku, Fly.io, Deno Deploy, Firebase Hosting and GitHub Pages read their apps, projects or sites four at a time in a list (`DEPLOYS_PARALLEL`), not one after another.
+- MCP server: a call whose client sent a `progressToken` reports every 10 s that it still runs (`notifications/progress`), so slow calls are not given up on (`DEPLOYS_MCP_PROGRESS_MS`).
+- CLI: `--wait-for-window` no longer waits past its limit, `logs --follow` says when lines may be missing, and an empty field in a table no longer shifts the columns after it.
+- Raycast: **Snooze…** (⌘⇧Z in Waiting Deploys and Search Projects) leaves a waiting project out for 6 hours to a week with `deploys snooze`; Undo in the toast.
+- MCP server: a `deploys` run that has exited is done even while a helper it left running holds its output; it no longer ends as a timeout ("may have started" for a deploy).
+- Alfred: ⌃↵ on a waiting project copies its release notes (`deploys-notes.sh`, from `deploys notes`).
+- Providers: every list row with a state names its newest deploy (`latestId`, and `latestSha` where the host says): Netlify, Cloudflare Pages, AWS Amplify, Coolify, DigitalOcean and Firebase Hosting had none, and Vercel only when its newest-build list could be read.
+- Raycast: new **Certificates** command, the TLS certificate of every project's address with the days it has left (`deploys domains --json`), expired and renew-soon first. Read-only.
+- Raycast: **Show Waiting Changes** (⌘⇧W in Waiting Deploys and Search Projects) shows why a project counts as changed and the commits and files that are not live yet, read-only.
+- VS Code: **Show Waiting Changes** opens, for a waiting project, why it counts as changed and the commits and files that are not live yet (`deploys explain` and `deploys diff`), read-only.
+- Railway: a list cut after 20 pages of projects (over 1000) says so on stderr instead of ending without a word.
+- Heroku and Firebase Hosting: `url` and the address after a Heroku restart read the one app or site instead of every page of the list (one call instead of up to 20).
+- CLI: `deploys` without a command prints a short overview and exits 2 (before: all of the help, exit 1), `--help` goes through `$PAGER` on a terminal, and `ai set-key`, `autofix set-token` and `gitlab set-token` ask with a prompt.
+- Docs: the hosts overview says which hosts have `deploys history`; docs/PROVIDERS.md names every provider on `http_call` and the history table's columns.
+- `deploys history <service>` works for Railway: the last deployments with time, state, commit and, where Railway names it, the reason; `--json` too.
+- Providers: a deploy id that could leave its API path (`../x`) is refused before any call in `cancel`, `status` and `logs`; `deploys <p> status|latest` on the newer hosts end with an error instead of an empty answer; every "no deploy" line is `none<TAB><TAB>none`; Railway's `url` no longer builds a broken address; Northflank names projects it could not read; Koyeb no longer shows a deployment id as the commit.
+- Raycast: Deploy Project and Rollback Preview read the project list without GitHub calls (quicker, no GitHub rate limit).
+- Raycast: Deploy Status no longer marks ignored or snoozed projects as "changes waiting" and loads without asking GitHub.
+- Notify watch: a lock left by a crash or a reboot no longer stops every later run when its pid was reused (taken over after `DEPLOYS_NOTIFY_LOCK_MINUTES`, default 60); two runs can no longer both take over a dead lock; the state file is always written whole.
+- `deploys config import`: each import keeps a dated backup (`<name>.bak.<UTC time>`), all files are written before any is replaced, and a file refused for a key names the line.
+- Speed mode for a backlog of pull requests (`deploys speed on|off|status`, off by default; a bolt switch in the main window's header with merges per minute, deploys and load): rounds without a pause, one worker per repo with its own lock, as many as CPU cores, no caps; after a round that merged, `deploy-changed --yes --skip-failed` and autofix without caps (each can be switched off). It waits while memory or swap is tight or the load is above 90 %. `deploys speed auto on --threshold N` turns it on by itself at a backlog and off again below half.
+- Observer mode also refuses what opens a closed time again: `freeze clear` and `remove`, `unlock`, `limit <project> off`.
+
+- Providers: a deploy id that could leave its API path (`../x`, `a/b?c`) is refused before any call in `cancel`, `status` and `logs` of every host (`deploys cancel <name> <id>` checked only the name); `deploys <p> status|latest` on Deno Deploy, Fly.io, Koyeb, Northflank, Heroku, Firebase, GitHub Pages and Railway end with an error instead of an empty answer; every "no deploy" status line is `none<TAB><TAB>none`; Railway's `url` names the service's page when it has no domain (it built a broken address) and fails for an unknown service; Northflank names the projects it could not read instead of leaving them out silently; Koyeb no longer shows a deployment id as the commit.
+- Alfred: ⌥↵ on a failed project copies the first error of its build log as a prompt for Claude Code, Cursor or a chat (`deploys-error.sh`; keys masked by `deploys logs`).
+- Digest: `--post` reaches every target in `DEPLOYS_NOTIFY_URLS` (before only the first) and exits 1 when one fails; an address in a commit or PR title (`https://…`, `www.…`) is no longer a clickable link in the issue or the message.
+- MCP server: `deploys_journal_search` reads the newest part of a large journal (it read the oldest); session control ends only what the human saw (a list that grew meanwhile is refused), refuses hidden characters in a message, and no longer fails on large session lists.
+- Raycast: **Search Projects** lists every project with its state and all its actions (deploy, stop a build, log, rollback preview, site, dashboard, notes); deploys, stops and rollbacks ask first.
+- Status page and badges: files are written whole (temp file, then one move), so a web server never serves half a page or badge and a run that fails keeps the old page; `badge/stats.sh --project` with a digest that has no project list no longer writes a green "0 %" badge.
+- MCP server: a deploy whose call the client cancels while the human is asked starts nothing, even after a late yes; with `DEPLOYS_MCP_ALLOW_DEPLOY=preview`, `deploys_cancel` stops only builds the server started; a busy start log refuses the start instead of skipping the hourly cap.
+- Raycast menu bar and Alfred filter: ignored and snoozed projects no longer count as waiting (they read `deploys changed`, as Waiting Deploys and VS Code do); Raycast says "12+ commits" when a count is unknown.
+- `deploys simulate` and `ledger` count the pushes of GitLab projects; `deploys team validate <file>` and `team doctor` show what is wrong in a `deploy-center.json`.
+
+- VS Code: **Show Recent Deploys** lists the last 7 days of the journal (this repo's projects when the folder matches one); an entry opens its project's actions.
+- MCP server: secrets inside JSON answers are masked value by value: an escaped value (`API_KEY=\"…\"`) no longer slips through, a value under a key that names a secret (`apiToken`, `STRIPE_SECRET`) is masked whole, and every JSON answer is cleaned once more (zero-width characters too).
+- Docker scheduler: a job like `deploys freeze --json clear` (or `add`) is refused when the schedule is read (it changed the deploy window before); `out=` files can be read by a web server (mode from umask, not 0600); the ping URL goes to curl on stdin, not its command line; the heartbeat is written whole, so the healthcheck never reads it empty.
+- MCP server: prompts `incident`, `weekly-review` and `morning-briefing` (all read-only), and the project argument of prompts and resource templates completes from `deploys list`.
+- `deploys local-sessions overlaps` names Claude sessions in different worktrees of one repo that changed the same files, before it becomes a merge conflict.
+- `deploys control alert --budget-min N` tells you once about each Claude Code session that runs longer than N minutes (it is only told, never ended).
+- Raycast: the deploy question shows what `deploys preview` knows (risk, a closed window, a hold rule, the budget, your checklist); a preference turns it off.
+- Automatic deploy every 15 minutes, half hour or hour (`deploys schedule every 30m [--skip-failed]`, `every off`), off by default; in the app under Settings > Deploy & guard: Off, every 15/30/60 minutes or daily at a time. The daily and the interval deploy replace each other; `schedule off` stops both.
+
+- `deploys jobs [--json]` lists every background job (auto-deploy, prepare, autoship, PRs, autofix, tasks, guard, nightly, morning, repos, rescue, clean, perf, disk, settings backup) with its state; `deploys jobs <name> on|off` switches one. The app shows the same list with a switch for each, and asks first before a job that can deploy or merge goes on.
+
+- Pull requests in the app: switches for "ignore checks", "merge in repos without checks" and "mark drafts ready", and the caps per pass, per day and merges per pass (0 = no limit).
+
+- Autofix: how often it runs (`deploys autofix schedule on 30m`, 10 minutes by default) and its caps (`deploys autofix limits perProject|perDay <n>`, 0 = no cap) can be set in the terminal and in the app, without editing autofix-limits.json.
+
+- `freeze add <date>` for one-off dates, `freeze remove --match "fri 15:00"`, and `window test` understands today, tomorrow and next <day>.
+- Nightly check: the state is saved after every repo, so a run that breaks off does not hand Claude the same findings again. A fix scan that fails is tried once more, and a check that did not run says why.
+- VS Code: the deploy question shows what `deploys preview` knows (risk, a closed window, a hold rule, the budget, your checklist); `deployCenter.previewBeforeDeploy` turns it off.
+- Digest approve workflow: approving by label deploys only the list the digest posted before the label was added (not a newer one posted while the run waited, or on a re-run); "all" is only accepted with Run workflow, and the digest lists a project named `all` as `platform:all`.
+- MCP server: five more read-only tools: `deploys_secrets` (keys or tokens in what waits to go live, masked; the ship-check prompt uses it), `deploys_shipped`, `deploys_merges`, `deploys_report` and `deploys_schedule`.
+- Autoship: two optional, stricter approvals in `autoship.json`: `authors` (GitHub logins) and `requireVerified` (signed commits). `autoship status` says what is checked. A commit message pattern alone can be written by anyone with push rights.
+- Alfred: the rollback preview no longer shows a preview, failed or running build as live or as the target, names the deploy Vercel and Render would really go back to (`rollback --dry-run`, only when the CLI knows it), and says the platform's refusal.
+- Notify: `notify.sh --test` sends one test message to every target and says ok or failed for each (format and host, never the URL); `deploys` is not called.
+- `deploys sessions`: busy repos show every session (all pages are read, not just 60 pull requests and 40 branches), a `wait`, `idle` or `hours` of 0 in the settings file falls back to the default, and a repo with more open-pull-request sessions than `bundleTo` gets a hint to bundle tasks.
+- Ending a Claude session (`local-sessions stop`, `desktop-sessions close`) says "Ended" only when its process is gone; one that ignores the request is killed after 5 s, after checking that the pid is still the same process. `--idle-hours 00` and `set idle-min 00` are refused (00 hours made every session ready to end).
+- Background jobs (PR pass, scheduled tasks, autoship, nightly check): the lock is held as long as its process lives. A long PR check is no longer taken over by the next pass, and a killed run no longer blocks the job forever.
+
+- The window's footer shows the Claude account that resolves conflicts and fixes pull requests: its e-mail, how much of its limit is used and when it resets, red when it is at its limit or signed out. A click shows every limit window with its reset time, "Check now", and "Sign in to another account …" (Terminal opens with `claude auth login`). A refresh button next to it checks now; the account itself is read again every 30 seconds. `deploys prs claude [--json] [--cached]` asks the same from the command line.
+- Docker compose example: the one-off `once` service runs locked down like `cron` (read-only, no capabilities, no new privileges); before, only `cron` was.
+- `deploys firebase previews <site>`: the preview channels of a Firebase Hosting site, newest first, with URL, state, release time, expiry and the pull request a `pr<n>-<branch>` channel belongs to (JSON, read only).
+- `deploys history <app>` works for AWS Amplify: the last jobs of the production branch (or `<appId>/<branch>`) with time, status, commit, job type, build time and branch; `--json` too.
+- Notify, digest and watch post to Gotify (with priority and a tap link), Webex, Feishu/Lark and DingTalk; a refusal that Feishu or DingTalk send with HTTP 200 counts as failed.
+- `deploys history <app>` works for Coolify: the last deployments, PR previews included, with time, status, commit, trigger (push, API, dashboard, rollback), environment and build time; `--json` too.
+- `deploys history <app>` works for DigitalOcean App Platform: the last deployments with time, phase, commit, trigger and build time; `--json` too.
+- Raycast: Rollback Preview no longer takes a preview or a failed build for the live deploy, shows the deploy Vercel and Render name themselves (`rollback --dry-run`, only when the CLI knows it), and can roll back after a confirmation; Deploy Status stops a running build after a confirmation.
+- MCP: `deploys_costs` gives Vercel's billed charges per day, month and project (`deploys costs`), read-only, next to the estimate of `deploys_cost`.
+- MCP: `deploys_journal_check` (the journal's lines checked), `deploys_tips` (hints on unused commands) and `deploys_team_budgets` (limit, spend and forecast per Vercel team), all read-only.
+- MCP: `deploys_morning` (what happened overnight, without a notification or a file) and `deploys_prs` (your open pull requests and what blocks each), both read-only.
+- `deploys repos`: `unpushed` lists branches that are only on this computer, `--only`/`--name` narrow a run, `repos.json` takes `depth` and `skip` patterns; the weekly cleanup runs in parallel; old merged pull requests are found; fetches never prompt.
+- MCP: five more read-only tools: `deploys_compare` (two projects side by side), `deploys_zones` (the deploy window in the team's time zones), `deploys_oncall`, `deploys_owners` and `deploys_limits`.
+- `scripts/check-docs.py` warns about a line under `## Unreleased` in CHANGELOG.md longer than 500 characters, so the release notes in the update dialog stay readable
+- MCP server: `deploys_insight(report, days?, project?)` gives agents the journal's analyses: failing, flaky, slow builds, build times, best time, overdue, outages, pairs, bursts, by platform, after hours, SLO, trend and heatmap. Read-only and offline.
+- Docs: the integrations overview in German (`integrations/README.de.md`, on the website under /de/docs/integrations/).
+- Docs: "Check a release before you open it" is in German too (`/de/docs/verify/`); `scripts/build-docs.py` now also builds the German twin of a page under `integrations/`.
+- Docs: the overview of the hosts and what each can do is in German too.
+- Docs: the GitHub Pages, Koyeb, Northflank and Deno Deploy pages are in German too, so every host page now has a German version (`/de/docs/github-pages/`, `/de/docs/koyeb/`, `/de/docs/northflank/`, `/de/docs/deno-deploy/`).
+- Docs: the Heroku and Firebase Hosting pages are in German too (`/de/docs/heroku/`, `/de/docs/firebase-hosting/`).
+- Docs: the Coolify and deploy-hook pages are in German too (`/de/docs/coolify/`, `/de/docs/deploy-hooks/`).
+- Docs: the AWS Amplify and DigitalOcean App Platform pages are in German too (`/de/docs/aws-amplify/`, `/de/docs/digitalocean/`).
+- Docs: the Fly.io and Railway host pages in German (`/de/docs/fly-io/`, `/de/docs/railway/`); the Railway page now says plainly that `rollback` goes to the newest deployment older than the live one
+- `deploys prs`: a base with linear history gets a squash; a pull request waiting for another required check is tried again after 15 minutes instead of 6 hours; "a review is required" and the last refused merge or red check show in the list.
+- Docs: the Netlify and Cloudflare Pages host pages in German (`/de/docs/netlify/`, `/de/docs/cloudflare-pages/`)
+- MCP server: at most three reading `deploys` runs at once (`DEPLOYS_MCP_MAX_PARALLEL`); an agent that calls ten tools together no longer starts ten CLIs with their `jq`, `gh` and `curl`. Deploys and rollbacks do not wait behind them.
+- Docs: the Vercel and Render host pages in German (`/de/docs/vercel/`, `/de/docs/render/`). The Render page named `deploys render status` and `cancel` with one id; both need the service id and the deploy id (`deploys cancel <service> <deploy id>` takes the name).
+- Vercel shim: two copies of it in `PATH`, or `VERCEL_REAL_BIN` pointing at it, no longer call each other forever; `help` and `--version` pass through without the keychain; a README and tests.
 - Claude Code plugin: the deploy gate also asks before Claude sets a write rule of the MCP server (`DEPLOYS_MCP_CONFIRM=client`, `DEPLOYS_MCP_ALLOW_DEPLOY`, the caps, the allowlists) or turns the gate off, in a command or in a settings or MCP file.
 - VS Code: rollback, preview and the commit pin follow `deploys providers --json` (a rollback now on every platform that has one, not only Vercel and Render); a running build can be stopped after a confirmation; the project menu opens the dashboard.
 - Tests: `tests/all.sh --changed` runs the example and repo-agreement suites when a file in `examples/` changed; before, it ran none.
+- The local PR check runs without the tokens and API keys of your shell, and git in its clone runs no hooks of the checked repo.
 - `deploys prs`: Claude's fix can now run the repo's check (the packages are cloned into its worktree, the check's own commands are allowed), and nothing is pushed until the check passes on this Mac too and no secret-like file is in it. An attempt counts only when Claude could run.
 
 - Docs: good first issues list only open tasks; SECURITY.md links the security model; CONTRIBUTING says how to test just your change.
+- `deploys control abort`: the KILL after 3 s only goes to processes that are still the same ones (a pid that was given to a new process in between is left alone); a stuck-session alert whose notification fails is told again instead of being marked as told.
 - The Telegram bot example keeps its token out of `bash -x` and writes its state file for the owner only.
 - What goes live: each start by `deploy` and `deploy-changed` writes the pull requests it takes live (number and title, from the live commit to the commit built) into the journal; `deploys shipped` lists them, `changed --json` carries the waiting ones as `pendingList`. In the app, a project's details fold out "These PRs go live with the next deploy" and "Live with deploy …", and the header says "today N PRs merged · M live".
 - `deploys merges [--days 14]`: pull requests merged a day per GitHub owner and deployed repo (GitHub's search, cached per day), and how many of them went out in a deploy.
@@ -29,8 +137,11 @@
 - Website: the CLI's version in the home page's structured data and in `llms.txt` said 0.16.0; both now say the current release, and `scripts/bump.sh` updates them with every bump.
 - Docs: the Amplify, DigitalOcean and Coolify pages no longer say their provider waits for the "providers as files" change; `deploys providers enable <host>` works for them today.
 - GitHub Action: `deploy: True` no longer deploys past the check for untrusted events, and a `dry-run`, `when-green`, `strict` or `by-rules` that is not `true`/`false` fails instead of being ignored.
+- CLI: a hanging `gh`, hook or notify command is ended with all its children (TERM, then KILL); a left-over history lock is taken over after 30 s; a token given as a project name is masked in the journal.
 - MCP server: four read-only planning tools: `deploys_window_test` (is the deploy window open at a given time), `deploys_agenda` (everything planned for the next days), `deploys_rules_check` (which rule matches which waiting project) and `deploys_locks` (the projects closed with `deploys lock`)
 - CONTRIBUTING.md has a Translations section: fixing a German text, adding a German docs page, and how to propose a third language with `scripts/export-strings.py`
+- `deploys freeze add 2026-12-24` closes a single date, `freeze remove --match "fri 15:00"` removes a rule without counting numbers, and `window test` understands "today", "tomorrow" and "next monday".
+
 - Docs: the Tasks page in German (`docs/TASKS.de.md`, on the website under /de/docs/tasks/).
 - Digest approvals: `DEPLOYS_DIGEST_BOT` works written with or without `[bot]`; before, a GitHub App's login matched either the comment check or the issue-body check, never both, so approving refused.
 - Docs: `DEPLOYS_DIGEST_BOT` (who writes the digest when it runs with its own token), `DEPLOYS_SESSION_CONTROL`, the status page's `DEPLOYS_NOTIFY_URL` and the digest's `DEPLOYS_NOTIFY_FORMAT` are now documented; `scripts/check-docs.py` checks that every setting an integration reads is named in its README.
@@ -59,7 +170,10 @@
 
 - Main window: a capsule "Claude: N done, ready to archive" in the top bar lists the finished Claude desktop sessions per account, with "Open in Claude", the archive hint and the button that ends their processes after your confirmation. "Archive …" per session and "Archive all finished" queue them (`deploys desktop-sessions archive <id…>|--finished|--status|--prompt`, MCP `deploys_desktop_archive`) and open a Claude draft with the prompt that archives them through the Claude app's own tool, which asks you; Deploy Center never touches the app's files.
 - Docs: the Alfred README named `deploys prices`, which does not exist; the rate is set with `deploys price set`.
+- `deploys verify`: the answer is kept on disk only for `--match` (at most 10 MB), `--cert-days` handles IPv6 addresses and gives up after 10 s, a 404 without `--path` is noted, and `--json` gives a `reason` when nothing was checked.
+
 - Releases: network calls of the release scripts time out instead of hanging; `CITATION.cff` names the current version again and `scripts/bump.sh` keeps it so.
+- Team and GitLab: unchanged team files cost no GitHub budget (ETag), a missing one two requests; the cache folder is private; repos that are not `owner/name` are named; a second GitLab host can have its own keychain token; `Retry-After` is honoured.
 - `deploys freeze add` refuses 24:00 as the start (such a rule never closed anything), does not add the same closed time twice, and no longer cuts a long reason in the middle of a character.
 
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).

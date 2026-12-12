@@ -34,9 +34,10 @@ before it matters; the check is for a container that stays up.
 ## Cron variant
 
 [`Dockerfile.cron`](Dockerfile.cron) is the CLI image plus a small scheduler ([`scheduler.sh`](scheduler.sh)) and the status
-page, badge and report scripts. It runs read-only jobs from `/config/jobs.conf` and **cannot deploy**: a job is one of
+page, badge, report and notify scripts. It runs read-only jobs from `/config/jobs.conf` and **cannot deploy**: a job is one of
 `deploys <changed|status|plan|list|digest|notes|history|risk|doctor|explain|ledger|simulate|metrics|costs|window|freeze>`,
-`statuspage`, `badges`, `badge-stats` or `report`. A line with `--yes`, or `deploys deploy`, `rollback` or anything else, is
+`statuspage`, `badges`, `badge-stats`, `report` or `notify` (posts the daily summary, `--digest` or `--ask` to
+`DEPLOYS_NOTIFY_URL`; a message, never a deploy). A line with `--yes`, or `deploys deploy`, `rollback` or anything else, is
 refused when the file is read, before any job runs.
 
 ```bash
@@ -79,7 +80,7 @@ minutes does not make the container "unhealthy".
 The scheduler writes a heartbeat (`/tmp/scheduler.heartbeat`) at every look, and the healthcheck says "unhealthy" when it is more
 than 5 minutes old. [`compose.example.yml`](compose.example.yml) runs it as a service with a read-only root file system, no
 capabilities, keys passed by name from your shell and the same healthcheck; its `once` service (`docker compose run --rm once`)
-runs every job once.
+runs every job once, locked down the same way (both take the `x-hardened` block).
 
 Tested here without Docker: the scheduler (clock, due times, refused jobs), the healthcheck and the compose file are run by
 `integrations/tests/ops.sh` against stand-ins. Not tested here: building the two images (CI builds only `Dockerfile`; there is

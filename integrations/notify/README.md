@@ -17,6 +17,7 @@ so a broken setup never looks like "nothing waiting".
 export DEPLOYS_NOTIFY_URL='https://hooks.slack.com/services/…'   # keep it secret
 integrations/notify/notify.sh
 integrations/notify/notify.sh --dry-run                          # print instead of posting
+integrations/notify/notify.sh --test                             # one test message per target: ok or failed
 integrations/notify/notify.sh list.json --dry-run                # options may stand before or after the list
 integrations/notify/notify.sh --link https://status.example.com  # a button (or a link line) to your status page
 ```
@@ -37,7 +38,7 @@ only) or `--link` becomes the button. A `live` or `failed` message carries a rol
 at first (`deploys history web`, then `deploys rollback web --yes`) and the line "This message rolls nothing
 back." Nothing is rolled back or deployed by posting it. A failed event sets ntfy's priority to high. A bad
 event (a name that is no project name, an unknown status, a link that is not https) is refused with a message.
-`DEPLOYS_LANG=de` for German. `--dry-run` prints the body instead of posting.
+`DEPLOYS_LANG=de` for German. `--dry-run` prints the body instead of posting. `--test` sends a short test message to every target (no `deploys` call) and says `ok` or `failed` for each, named by format and host only, never the URL.
 
 ## Each deploy as it ends: `watch.sh`
 
@@ -136,6 +137,13 @@ The format is guessed from the host. To choose it yourself, set `DEPLOYS_NOTIFY_
 | `custom` | never guessed: set `DEPLOYS_NOTIFY_FORMAT=custom` | Your own body for PagerDuty, Opsgenie, Zulip, a Lambda: `DEPLOYS_NOTIFY_TEMPLATE` is a jq program whose input is `{text, url, label}` and whose output is the JSON body, e.g. `{summary: .text}`. |
 | `pushover` | api.pushover.net | JSON with your keys from `DEPLOYS_PUSHOVER_TOKEN` (the app) and `DEPLOYS_PUSHOVER_USER`. URL: `https://api.pushover.net/1/messages.json` |
 | `email` | an `smtps://` or `smtp://` URL | A plain-text e-mail, see below. |
+| `gotify` | a URL ending in `/message?token=…` | `{"title", "message", "extras"}`; a tap opens the link. Self-hosted [Gotify](https://gotify.net): `https://gotify.example.com/message?token=<app token>`, or the URL without the token and the token in `DEPLOYS_NOTIFY_TOKEN` (sent as `X-Gotify-Key`, on stdin). `DEPLOYS_NOTIFY_PRIORITY` takes ntfy's names (`high` is 8) or `0`–`10`. |
+| `webex` | webexapis.com | `{"text": …}` for a Webex incoming webhook (`https://webexapis.com/v1/webhooks/incoming/<id>`). Plain text, so a name cannot add a mention or a link. |
+| `feishu` | open.feishu.cn, open.larksuite.com | A text message for a Feishu or Lark custom bot (`…/open-apis/bot/v2/hook/<id>`). They answer HTTP 200 even when they refuse (a missing keyword, a required signature): a `code` other than 0 counts as failed and is shown. Signature checking ("sign") is not supported: use a keyword or an IP list. |
+| `dingtalk` | oapi.dingtalk.com | A text message for a DingTalk custom robot (`…/robot/send?access_token=<token>`), nobody @-mentioned. An `errcode` other than 0 counts as failed. Signing ("加签") is not supported: use a keyword or an IP list. |
+| `signal` | a URL ending in `/v2/send` | A message through your own [signal-cli-rest-api](https://github.com/bbernhard/signal-cli-rest-api) server (`https://signal.example.com/v2/send`). `DEPLOYS_SIGNAL_NUMBER` is the account (`+491701234567`), `DEPLOYS_SIGNAL_RECIPIENTS` the numbers or `group.<id>` to send to, comma-separated. The numbers are added at sending, so `--dry-run` does not print them. In your own network over `http://`, list the host in `DEPLOYS_NOTIFY_ALLOW_HTTP_HOSTS`. |
+| `bark` | api.day.app | A push to the [Bark](https://github.com/Finb/Bark) iOS app: `https://api.day.app/<device key>` (the key is a secret: it goes to curl on stdin). A tap opens the link. `DEPLOYS_NOTIFY_PRIORITY` `high`/`urgent` is a time-sensitive push, `min`/`low` a passive one. Your own bark-server: set `DEPLOYS_NOTIFY_FORMAT=bark`. |
+| `pagerduty` | events.pagerduty.com | [PagerDuty Events API v2](https://developer.pagerduty.com/docs/events-api-v2/overview/): `https://events.pagerduty.com/v2/enqueue` (or `events.eu.pagerduty.com`) with the integration key in `DEPLOYS_PAGERDUTY_KEY` (added when sending, never printed by `--dry-run`). With `--event` and `watch.sh`, a failed deploy opens one incident per project (severity error) and the next live or rolled-back deploy resolves it; building, waiting and texts are separate info events: add an event rule in PagerDuty that suppresses severity info if they should not page anyone. |
 | `slack` | anything else | `{"text": …}`, with Block Kit blocks when there is a link. Slack and most compatible hooks. |
 | `plain` | never guessed: set `DEPLOYS_NOTIFY_FORMAT=plain` | `{"text": …}` and nothing else, no blocks: for a self-hosted Mattermost, Rocket.Chat or Zulip-style hook that dislikes Slack's blocks. |
 
@@ -172,6 +180,7 @@ All add-ons at a glance: [what is tested](../README.md#what-is-tested-and-what-i
 | Variable | Meaning |
 | --- | --- |
 | `DEPLOYS_NOTIFY_LINK` | the link of the "Open" button and line (same as `--link`): `https://` only, no quotes or spaces |
+| `DEPLOYS_NOTIFY_LOCK_MINUTES` | `watch.sh`: a lock older than this (default 60) is taken over even when its pid is alive (after a crash or reboot the pid can belong to another process) |
 | `DEPLOYS_NOTIFY_ALLOW_HTTP_HOSTS` | comma-separated host names that may be reached over `http://` (a ntfy or Matrix server in your own network); `localhost` always may |
 
 A rejected post prints the first line of the answer (Slack's `invalid_blocks`, a Discord JSON error), shortened and without anything that looks like a token. A zone name in `DEPLOYS_NOTIFY_TZ` that this machine does not know is refused instead of reading the clock as UTC. ntfy messages also carry a `Click` header: a tap opens the link.

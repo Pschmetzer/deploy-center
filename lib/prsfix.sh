@@ -16,6 +16,8 @@
 # load brake (deploys perf) says memory or swap is tight, it is skipped and the next one tries again.
 # Every push and merge goes into the journal. Nothing here deploys: auto-deploy stays as it is.
 
+# shellcheck source=lib/x-joblock.sh
+declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
 PRS_CACHE="${CONFIG_DIR:-$HOME/.config/deploys}/prs-cache"
 PRS_TIMEOUT="${DEPLOYS_PRS_TIMEOUT:-1800}"
 
@@ -81,29 +83,64 @@ prs_tried() {  # prs_tried <kind> <key> [retry after seconds]: an attempt that c
   jq -e --arg a "$1:$2" --argjson now "$(prs_now)" --argjson after "${3:-0}" \
     '(.attempts // {})[$a] as $x | $x != null and ($after == 0 or $x.result != "failed" or ($now - $x.at) < $after)' <<<"$PRS_RUN_STATE" >/dev/null
 }
-# prs_claude_down: true (and the reason in PRS_CLAUDE) when the Claude CLI does not answer: signed out or at its
-# usage limit. Asked once per pass and in this shell (not in $(...)), so a pass without Claude skips its resolves and
-# fixes instead of counting them as failed attempts. Whatever account the CLI is signed in to is used: after
-# `claude auth login` with another account the next pass goes on. A notification says so, at most every 6 hours.
+# The Claude account the CLI is signed in to, and its usage limits. Conflicts and fixes run with whichever account
+# that is: after `claude auth login` with another account the next pass goes on. The last probe is kept in
+# claude-account.json (its own file, so a running pass does not write over it): email, plan, ok, why, at, and
+# limit = the CLI's rate_limit_event (status, rateLimitType, resetsAt, unifiedWindows with utilization 0..1).
 PRS_CLAUDE=""
+prs_claude_file() { printf '%s' "$CONFIG_DIR/claude-account.json"; }
+# prs_claude_auth: {"email", "plan"} of the account signed in now (local, no network), or {}.
+prs_claude_auth() {
+  if [ -n "${PRS_CLAUDE_EMAIL+x}" ]; then jq -cn --arg e "$PRS_CLAUDE_EMAIL" 'if $e == "" then {} else {email: $e, plan: "max"} end'; return; fi
+  local a=""
+  [ -z "$(sc_claude_bin 2>/dev/null)" ] || a="$(perl -e 'alarm shift; exec @ARGV or die' 10 "$(sc_claude_bin)" auth status </dev/null 2>/dev/null \
+    | jq -c 'if .loggedIn == true then {email: (.email // ""), plan: (.planTier // .subscriptionType // "")} else {} end' 2>/dev/null | tail -1)" || a=""
+  case "$a" in "{"*) printf '%s\n' "$a" ;; *) echo '{}' ;; esac
+}
+prs_claude_email() { prs_claude_auth | jq -r '.email // ""'; }
+# prs_claude_probe: asks the CLI for one short answer, saves what it says about the account and its limits, sets
+# PRS_CLAUDE to "ok" or the reason it is not available.
+prs_claude_probe() {
+  local out auth why rec f
+  # The CLI ends with 1 when it is at its limit: not a failure here (set -e).
+  if [ -n "${PRS_CLAUDE_PROBE:-}" ]; then out="$($PRS_CLAUDE_PROBE 2>&1)" || true
+  else out="$(cd /tmp && perl -e 'alarm shift; exec @ARGV or die' 90 "$(sc_claude_bin)" -p "Reply with OK" --model haiku \
+    --strict-mcp-config --tools "" --no-session-persistence --output-format stream-json --verbose </dev/null 2>/dev/null)" || true; fi
+  auth="$(prs_claude_auth)"; f="$(prs_claude_file)"
+  rec="$(printf '%s\n' "$out" | jq -sc --argjson a "$auth" --argjson now "$(prs_now)" --slurpfile old <(cat "$f" 2>/dev/null || echo '{}') '
+    (map(select(type == "object" and has("result"))) | last) as $r
+    | (map(select(type == "object" and .type == "rate_limit_event")) | last | .rate_limit_info) as $l
+    | ($r != null and $r.is_error != true and ($r.result // "") != "") as $ok
+    | {email: ($a.email // ""), plan: ($a.plan // ""), ok: $ok, at: $now,
+       why: (if $ok then "" else (($r.result // "") | split("\n")[0] | .[0:160]) end),
+       limit: ($l // null), notified: ($old[0].notified // 0)}' 2>/dev/null)"
+  [ -n "$rec" ] || rec="$(jq -cn --argjson a "$auth" --argjson now "$(prs_now)" '{email: ($a.email // ""), plan: ($a.plan // ""), ok: false, at: $now, why: "", limit: null, notified: 0}')"
+  printf '%s\n' "$rec" > "$f.$$" && mv -f "$f.$$" "$f"
+  if [ "$(jq -r .ok <<<"$rec")" = true ]; then PRS_CLAUDE=ok
+  else why="$(jq -r '.why' <<<"$rec")"; PRS_CLAUDE="Claude is not available: ${why:-no answer (signed out?)}"; fi
+}
+# prs_claude_down: true (and the reason in PRS_CLAUDE) when the CLI does not answer: signed out or at its limit.
+# Asked once per pass and in this shell (not in $(...)), so a pass without Claude skips its resolves and fixes
+# instead of counting them as failed. A notification says so, at most every 6 hours.
 prs_claude_down() {
   if [ -z "$PRS_CLAUDE" ]; then
-    local out why now
-    if [ -n "${PRS_CLAUDE_PROBE:-}" ]; then out="$($PRS_CLAUDE_PROBE 2>&1)"
-    else out="$(cd /tmp && perl -e 'alarm shift; exec @ARGV or die' 90 "$(sc_claude_bin)" -p "Reply with OK" --model haiku \
-      --strict-mcp-config --tools "" --no-session-persistence --output-format json </dev/null 2>/dev/null)"; fi
-    if jq -e '.is_error != true and (.result // "") != ""' <<<"$out" >/dev/null 2>&1; then PRS_CLAUDE=ok
-    else
-      why="$(jq -r '.result // empty' <<<"$out" 2>/dev/null | head -1 | cut -c1-120)"
-      PRS_CLAUDE="Claude is not available: ${why:-no answer (signed out?)}"
-      now="$(prs_now)"
-      if ! jq -e --argjson now "$now" '(.claudeDownNotified // 0) > $now - 21600' <<<"$PRS_RUN_STATE" >/dev/null 2>&1; then
-        prs_put --argjson now "$now" '.claudeDownNotified = $now'
-        af_notify "Claude: ${why:-signed out}. Conflicts wait. Sign in to another account in Terminal: claude auth login / Claude im Limit: Konflikte warten. Im Terminal mit einem anderen Konto anmelden: claude auth login" >/dev/null
-      fi
+    prs_claude_probe
+    local f now; f="$(prs_claude_file)"; now="$(prs_now)"
+    if [ "$PRS_CLAUDE" != ok ] && ! jq -e --argjson now "$now" '(.notified // 0) > $now - 21600' "$f" >/dev/null 2>&1; then
+      jq -c --argjson now "$now" '.notified = $now' "$f" > "$f.$$" && mv -f "$f.$$" "$f"
+      af_notify "${PRS_CLAUDE}. Conflicts wait. Click your account in Deploy Center to sign in to another one. / Claude im Limit: Konflikte warten. In Deploy Center unten auf das Konto klicken und mit einem anderen anmelden." >/dev/null
     fi
   fi
   [ "$PRS_CLAUDE" != ok ]
+}
+# prs_claude_info: the account now, with the last probe's limits when it was the same account.
+prs_claude_info() {
+  local auth; auth="$(prs_claude_auth)"
+  jq -c --argjson a "$auth" -n --slurpfile f <(cat "$(prs_claude_file)" 2>/dev/null || echo '{}') '
+    ($f[0] // {}) as $p | ($a.email // "") as $e | ($e != "" and $p.email == $e) as $same
+    | {email: $e, plan: ($a.plan // ""), signedIn: ($e != ""), down: ($same and $p.ok == false),
+       why: (if $same then ($p.why // "") else "" end), checkedAt: (if $same then $p.at else null end),
+       limit: (if $same then $p.limit else null end)}'
 }
 prs_day_count() { jq --argjson now "$(prs_now)" '[.events[]? | select(.at >= $now - 86400 and (.kind == "resolve" or .kind == "update"))] | length' <<<"$PRS_RUN_STATE"; }
 
@@ -188,13 +225,31 @@ The check that has to pass before the merge: $run (run its parts one at a time, 
 
 prs_merge_method() { jq -r 'if (.methods | index("merge")) then "merge" elif (.methods | index("squash")) then "squash" else "" end' <<<"$1"; }
 
+# Merges the checked head of a pull request: prints the method used, or what gh said (1). A base that wants a linear
+# history refuses the merge commit; a squash is taken then, when the repo allows it.
+prs_gh_merge() {  # <row json> <repo>
+  local m out pr oid; m="$(prs_merge_method "$1")"; pr="$(jq -r .pr <<<"$1")"; oid="$(jq -r .headOid <<<"$1")"
+  if out="$(gh pr merge "$pr" --repo "$2" "--$m" --match-head-commit "$oid" </dev/null 2>&1)"; then echo "$m"; return 0; fi
+  case "$out" in
+    *[Ll]"inear history"*|*"erge commits are not allowed"*|*"must not contain merge commits"*)
+      if [ "$m" = merge ] && jq -e '.methods | index("squash")' >/dev/null <<<"$1"; then
+        if out="$(gh pr merge "$pr" --repo "$2" --squash --match-head-commit "$oid" </dev/null 2>&1)"; then echo squash; return 0; fi
+      fi ;;
+  esac
+  printf '%s' "$out"; return 1
+}
+
 prs_run() {  # prs_run <dry: 1 or "">
   local dry="$1" lock conf report brake busy row key repo pr why n=0 merges=0 day perRun perDay perMerge pushed="" bases="" first=""
   [ -n "$dry" ] || require_write "prs run"
-  mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/prs"
-  lock_clear_stale "$lock" 3600
-  mkdir "$lock" 2>/dev/null || { echo "deploys prs: a pass is running already."; return 0; }
-  trap_fn exit_rmdir "$lock"
+  # A worker of `deploys speed` (DEPLOYS_PRS_REPO=owner/name) takes one repo and that repo's lock; the speed round holds
+  # the global one, so a normal pass waits meanwhile. DEPLOYS_PRS_SPEED=1: no caps, several merges per base, a failed
+  # merge is tried again after two minutes (the next round) instead of six hours.
+  local only="${DEPLOYS_PRS_REPO:-}" speed="${DEPLOYS_PRS_SPEED:-}"
+  [ -z "$only" ] || [[ "$only" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "DEPLOYS_PRS_REPO is owner/name"
+  mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/prs${only:+.${only//\//__}}"
+  job_lock "$lock" || { echo "deploys prs: a pass is running already."; return 0; }
+  trap_fn job_unlock "$lock"
   conf="$(prs_conf)"; PRS_RUN_STATE="$(prs_state)"
   if [ -z "$dry" ] && jq -e '.firstRunPending == true' <<<"$PRS_RUN_STATE" >/dev/null; then dry=1; first=1; fi
   prs_put --argjson now "$(prs_now)" --argjson dry "$([ -n "$dry" ] && echo true || echo false)" \
@@ -208,13 +263,18 @@ prs_run() {  # prs_run <dry: 1 or "">
     prs_put --arg b "$brake" '.run.brake = $b | .lastRun = .run | del(.run)'
     echo "deploys prs: skipped, the Mac is busy ($brake). The next pass tries again."; return 0
   fi
-  report="$(prs_report)"
+  # The speed round read GitHub once for all its workers (DEPLOYS_PRS_REPORT); each worker takes its repo's rows.
+  if [ -n "$only" ] && [ -s "${DEPLOYS_PRS_REPORT:-}" ]; then report="$(jq -c --arg r "$only" '.prs |= map(select(.repo == $r)) | .conflicts |= map(select(.repo == $r))' "$DEPLOYS_PRS_REPORT")"
+  else report="$(prs_report)"
+    [ -z "$only" ] || report="$(jq -c --arg r "$only" '.prs |= map(select(.repo == $r)) | .conflicts |= map(select(.repo == $r))' <<<"$report")"
+  fi
   if jq -e '.errors | length > 0' <<<"$report" >/dev/null; then
     prs_put --arg e "$(jq -r '.errors[0].error' <<<"$report")" '.run.error = $e | .lastRun = .run | del(.run)'
     echo "deploys prs: GitHub was not read: $(jq -r '.errors[0].error' <<<"$report" | head -1)"; return 1
   fi
   busy="$(prs_busy)"
   perRun="$(jq -r .perRun <<<"$conf")"; perDay="$(jq -r .perDay <<<"$conf")"; perMerge="$(jq -r .mergesPerRun <<<"$conf")"
+  [ -z "$speed" ] || { perRun=0; perDay=0; perMerge=0; }
   echo "deploys prs$([ -n "$dry" ] && echo " (dry run$([ -n "$first" ] && echo ", the first pass after turning it on"))"): $(jq -r '"\(.summary.open) open, \(.summary.conflicts) with conflicts, \(.summary.behind) behind, \(.summary.ready) ready"' <<<"$report")"
 
   # Drafts, when readyDrafts is on: marked ready (not one a session on this Mac works on); the next pass takes them.
@@ -264,16 +324,16 @@ prs_run() {  # prs_run <dry: 1 or "">
     key="$(jq -r .key <<<"$row")"; repo="$(jq -r .repo <<<"$row")"; pr="$(jq -r .pr <<<"$row")"
     if [ -z "$dry" ] && ! jq -e '.autoMerge' <<<"$conf" >/dev/null; then prs_skip "$row" "autoMerge is off"; continue; fi
     case " $pushed " in *" $key "*) continue ;; esac
-    case " $bases " in *" $repo:$(jq -r .base <<<"$row") "*) prs_skip "$row" "another pull request was merged into $(jq -r .base <<<"$row") in this pass"; continue ;; esac
+    [ -n "$speed" ] || case " $bases " in *" $repo:$(jq -r .base <<<"$row") "*) prs_skip "$row" "another pull request was merged into $(jq -r .base <<<"$row") in this pass"; continue ;; esac
     if printf '%s\n' "$busy" | grep -qxF "$repo$(printf '\t')$(jq -r .head <<<"$row")"; then prs_skip "$row" "a Claude Code session on this Mac is working on this branch"; continue; fi
-    if prs_tried merge "$key" 21600; then prs_skip "$row" "tried once at this commit"; continue; fi
+    if prs_tried merge "$key" "$([ -n "$speed" ] && echo 120 || echo 21600)"; then prs_skip "$row" "tried once at this commit"; continue; fi
     if [ "$perMerge" -gt 0 ] && [ "$merges" -ge "$perMerge" ]; then prs_skip "$row" "cap of $perMerge merges per pass reached"; continue; fi
     local m; m="$(prs_merge_method "$row")"
     if [ -z "$m" ]; then prs_skip "$row" "the repo allows neither merge commits nor squash"; continue; fi
     merges=$((merges + 1)); bases="$bases $repo:$(jq -r .base <<<"$row")"
     if [ -n "$dry" ]; then prs_put --argjson r "$row" '.run.actions += [{kind: "merge", repo: $r.repo, pr: $r.pr, key: $r.key, result: "would", detail: ""}]'
       echo "  would merge $repo#$pr"; continue; fi
-    if why="$(gh pr merge "$pr" --repo "$repo" "--$m" --match-head-commit "$(jq -r .headOid <<<"$row")" </dev/null 2>&1)"; then
+    if why="$(prs_gh_merge "$row" "$repo")"; then m="$why"
       prs_event merge "$row" merged "merged into $(jq -r .base <<<"$row") ($m)"
     else prs_event merge "$row" failed "gh pr merge: $(printf '%s' "$why" | head -1 | cut -c1-160)"; fi
   done 3< <(jq -c '.prs[] | select(.state == "ready")' <<<"$report")

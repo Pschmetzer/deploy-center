@@ -17,15 +17,24 @@ import {
   sinceDate,
 } from "./insights";
 import {
+  Caps,
   DeploysErrorKind,
   HistoryEntry,
+  RollbackDry,
   IdleProject,
   PlanProject,
   PlanTotal,
   classify,
   clean,
   cliEnv,
+  helpHasRollbackDry,
   lastLines,
+  DeployPreview,
+  parseCaps,
+  parseDeployPreview,
+  parseRollbackDry,
+  DomainCert,
+  parseDomains,
 } from "./text";
 
 // Pure helpers (no Raycast API) live in ./text, so they can be tested with node --test.
@@ -60,6 +69,7 @@ export interface StatusProject {
   name: string;
   platform: Platform;
   projectRef: string;
+  repo?: string | null;
   building: boolean;
   state: string | null;
   changed: boolean;
@@ -258,6 +268,12 @@ function failure(args: string[], r: RunResult): DeploysError {
   return new DeploysError(classify(r.stderr), msg.replace(/^Error:\s*/gm, ""));
 }
 
+export interface WaitingChanges {
+  why: string | null;
+  diff: string | null;
+  diffError: string | null;
+}
+
 export interface JsonResult<T> {
   data: T;
   // Set when deploys answered but also said some of it could not be read (exit code 1 with a list).
@@ -326,6 +342,28 @@ export async function changed(): Promise<JsonResult<ChangedProject[]>> {
   return { ...r, data: withRefs<ChangedProject>(r.data, all) };
 }
 
+// For the menu bar: what waits (`deploys changed --json`, which leaves ignored and snoozed projects out, as Waiting
+// Deploys does) and what builds or failed (`deploys status --json --no-github`, no GitHub calls). `status --json` alone
+// would count an ignored or snoozed project with new commits as waiting. One of the two may fail: the other is kept,
+// with a warning; both failing is an error.
+export async function overview(): Promise<JsonResult<{ waiting: ChangedProject[]; all: StatusProject[] }>> {
+  const [c, s] = await Promise.allSettled([
+    runJson<Omit<ChangedProject, "projectRef">[]>(["changed", "--json"]),
+    runJson<Omit<StatusProject, "projectRef">[]>(["status", "--json", "--no-github"]),
+  ]);
+  if (c.status === "rejected" && s.status === "rejected") throw c.reason;
+  const allRaw = s.status === "fulfilled" && Array.isArray(s.value.data) ? s.value.data : [];
+  const waitRaw = c.status === "fulfilled" && Array.isArray(c.value.data) ? c.value.data : [];
+  const warnings = [
+    c.status === "rejected" ? `Waiting: ${(c.reason as Error)?.message ?? c.reason}` : c.value.warning,
+    s.status === "rejected" ? `Builds: ${(s.reason as Error)?.message ?? s.reason}` : s.value.warning,
+  ].filter(Boolean);
+  return {
+    data: { waiting: withRefs<ChangedProject>(waitRaw, allRaw), all: withRefs<StatusProject>(allRaw) },
+    ...(warnings.length ? { warning: warnings.join("\n") } : {}),
+  };
+}
+
 // The estimate for the next deploy (`deploys plan --json`). Starts nothing. null when it cannot
 // be worked out: the cost is an extra, never a reason to hide the list.
 export async function planCost(): Promise<PlanTotal | null> {
@@ -345,10 +383,10 @@ export async function planDetails(): Promise<JsonResult<{ total: PlanTotal | nul
   return { ...r, data: { total, projects: Array.isArray(r.data?.projects) ? r.data.projects : [] } };
 }
 
-// The newest deploys of one project, newest first (`deploys history <project> 5 --json`). Read-only:
-// it is what a rollback would go back to. The rollback itself is done in Deploy Center or the CLI.
+// The newest deploys of one project, newest first (`deploys history <project> 10 --json`). Read-only:
+// it is what a rollback would go back to (previews and failed builds in it are skipped for that).
 export async function history(projectRef: string): Promise<JsonResult<HistoryEntry[]>> {
-  const r = await runJson<HistoryEntry[]>(["history", projectRef, "5", "--json"]);
+  const r = await runJson<HistoryEntry[]>(["history", projectRef, "10", "--json"]);
   return { ...r, data: Array.isArray(r.data) ? r.data : [] };
 }
 
@@ -357,19 +395,34 @@ export async function idleProjects(): Promise<JsonResult<IdleProject[]>> {
   return runJson<IdleProject[]>(["idle", "--json"]);
 }
 
-export async function status(): Promise<JsonResult<StatusProject[]>> {
-  const r = await runJson<Omit<StatusProject, "projectRef">[]>(["status", "--json"]);
+// Every project with its state. `github: false` leaves out the GitHub calls (commits, pull requests): enough where
+// only names and platforms matter, and quicker.
+export async function status(opts: { github?: boolean } = {}): Promise<JsonResult<StatusProject[]>> {
+  const args = opts.github === false ? ["status", "--json", "--no-github"] : ["status", "--json"];
+  const r = await runJson<Omit<StatusProject, "projectRef">[]>(args);
   return { ...r, data: withRefs<StatusProject>(r.data) };
+}
+
+const NO_CAPS: Caps = { preview: false, rollback: false, cancel: false, sha: false };
+
+// What each platform can do (`deploys providers --json`: local files, no network), read once per command run.
+// A CLI that cannot say leaves every platform at "no": nothing is offered that might not work.
+let capsRead: Promise<Map<string, Caps>> | null = null;
+export function providerCaps(): Promise<Map<string, Caps>> {
+  capsRead ??= run(["providers", "--json"], TIMEOUT.quick).then(
+    (r) => parseCaps(r.stdout) ?? new Map(),
+    () => new Map(),
+  );
+  return capsRead;
+}
+
+export async function capsOf(platform: string): Promise<Caps> {
+  return (await providerCaps()).get(platform) ?? NO_CAPS;
 }
 
 // Whether the platform can deploy a given commit. Unknown counts as no.
 async function pinsCommit(platform: string): Promise<boolean> {
-  try {
-    const { data } = await runJson<{ id?: string; caps?: { sha?: boolean } }[]>(["providers", "--json"]);
-    return Array.isArray(data) && data.some((x) => x?.id === platform && x.caps?.sha === true);
-  } catch {
-    return false;
-  }
+  return (await capsOf(platform)).sha;
 }
 
 // `deploys <platform> deploy-json <name>`: the CLI's provider id as it is (vercel, netlify, …).
@@ -421,9 +474,87 @@ export async function deployChanged(
   return runJson<DeployChangedRow[]>(["deploy-changed", "--yes", "--json"], TIMEOUT.many);
 }
 
+// What a rollback or a stop answered: {id, state, phase} by the provider contract (docs/PROVIDERS.md).
+export interface ChangeResult {
+  id?: string;
+  state?: string;
+  phase?: string;
+}
+
+// Production back to the deploy before the live one: `deploys <platform> rollback <name>`. Only after the person
+// confirmed (ui.tsx asks); the CLI's window, observer mode and journal apply as in a terminal.
+export async function rollback(p: { name: string; platform: string }): Promise<ChangeResult> {
+  const { data } = await runJson<ChangeResult>([p.platform, "rollback", p.name], TIMEOUT.deploy);
+  return data && typeof data === "object" && !Array.isArray(data) ? data : {};
+}
+
+// Stops the build that is running: `deploys <platform> cancel <name>`. Only after the person confirmed.
+export async function cancelBuild(p: { name: string; platform: string }): Promise<ChangeResult> {
+  const { data } = await runJson<ChangeResult>([p.platform, "cancel", p.name], TIMEOUT.quick);
+  return data && typeof data === "object" && !Array.isArray(data) ? data : {};
+}
+
+// Leaves a project out of "waiting" for a while (`deploys snooze <ref> <6h|1d|…>`); it comes back by itself. Deploys
+// nothing. Returns the CLI's sentence ("… until 2026-12-13 09:00; back sooner: …").
+export function snooze(ref: string, duration: string): Promise<string> {
+  return runText(["snooze", ref, duration], TIMEOUT.quick);
+}
+
+// Counts a snoozed project as waiting again (`deploys snooze <ref> --undo`).
+export function unsnooze(ref: string): Promise<string> {
+  return runText(["snooze", ref, "--undo"], TIMEOUT.quick);
+}
+
+// Whether this CLI's help names `rollback --dry-run` (helpHasRollbackDry), read once per command run.
+let dryKnown: Promise<boolean> | null = null;
+function knowsRollbackDry(): Promise<boolean> {
+  dryKnown ??= run(["help"], TIMEOUT.quick).then(
+    (r) => helpHasRollbackDry(r.stdout),
+    () => false,
+  );
+  return dryKnown;
+}
+
+// The CLI's own answer to "which deploy would a rollback go back to" (`deploys rollback <ref> --dry-run --json`).
+// null with a CLI that does not know --dry-run (then the history's guess is all there is). Starts nothing.
+export async function rollbackDry(ref: string): Promise<RollbackDry | null> {
+  if (!(await knowsRollbackDry())) return null;
+  const args = ["rollback", ref, "--dry-run", "--json"];
+  const r = await run(args, TIMEOUT.read);
+  if (r.code !== 0) throw failure(args, r);
+  return parseRollbackDry(r.stdout);
+}
+
+// What a production deploy of one project would do (`deploys preview <ref> --json`): risk, window, rule, budget,
+// checklist. It starts nothing. null when it cannot be read in time (an older CLI has no preview).
+export async function deployPreview(ref: string): Promise<DeployPreview | null> {
+  try {
+    const r = await run(["preview", ref, "--json"], 30_000);
+    return r.code === 0 ? parseDeployPreview(r.stdout) : null;
+  } catch {
+    return null;
+  }
+}
+
 // The last lines of the newest build log (deploys logs). Raw: mask it before it leaves Raycast.
 export function buildLog(ref: string, lines = 200): Promise<string> {
   return runText(["logs", ref, String(lines)], TIMEOUT.read);
+}
+
+// What waits for one project: why it counts as changed (`deploys explain`) and the commits and files between what is
+// live and the branch (`deploys diff`). Reads only. One of the two may fail and the other is still shown; both failing
+// is an error.
+export async function waitingChanges(ref: string): Promise<WaitingChanges> {
+  const [why, diff] = await Promise.allSettled([
+    runText(["explain", ref], TIMEOUT.read),
+    runText(["diff", ref], TIMEOUT.read),
+  ]);
+  if (why.status === "rejected" && diff.status === "rejected") throw diff.reason;
+  return {
+    why: why.status === "fulfilled" ? why.value.trim() || null : null,
+    diff: diff.status === "fulfilled" ? diff.value : null,
+    diffError: diff.status === "rejected" ? ((diff.reason as Error)?.message ?? String(diff.reason)) : null,
+  };
 }
 
 export function releaseNotes(ref: string): Promise<string> {
@@ -448,6 +579,23 @@ async function readParsed<T>(args: string[], parse: (stdout: string) => T | null
   const v = r.code === 0 ? parse(r.stdout) : null;
   if (v === null) throw failure(args, r);
   return v;
+}
+
+// Every address of every project with the days its TLS certificate has left (`deploys domains --json`). The CLI exits 1
+// when one is inside the warning days or expired: that is an answer, not a failure. It asks each host in turn, so it
+// gets more time than a plain read. Only reads (a TLS handshake per address).
+export async function domainCerts(): Promise<JsonResult<{ warnDays: number; domains: DomainCert[] }>> {
+  const args = ["domains", "--json"];
+  const r = await run(args, 300_000);
+  let v: { warnDays: number; domains: DomainCert[] } | null = null;
+  try {
+    v = parseDomains(JSON.parse(r.stdout));
+  } catch {
+    v = null;
+  }
+  if (!v) throw failure(args, r);
+  const warning = r.stderr.trim() ? lastLines(r.stderr, 4).replace(/^Error:\s*/gm, "") : "";
+  return warning ? { data: v, warning, warningKind: classify(r.stderr) } : { data: v };
 }
 
 // This month's Vercel charges and the days and projects behind them (`deploys costs 31`: 31 days always

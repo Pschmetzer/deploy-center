@@ -281,7 +281,8 @@ coolify_json() {
          lastAt:($new.created_at | t), lastState:($new.status // null),
          lastSha:(($live.commit // null) | if . == "HEAD" then null else . end),
          lastMsg:(($live.commit_message // null) | if . then split("\n")[0] else null end),
-         fetchError:(._d.fetchError // null), phase:($new.status // null | phase)} ]
+         fetchError:(._d.fetchError // null), phase:($new.status // null | phase),
+         latestId:($new.deployment_uuid // null), latestSha:(($new.commit // null) | if . == "HEAD" then null else . end)} ]
     | sort_by((.name // "") | ascii_downcase)'
 }
 
@@ -430,6 +431,7 @@ coolify_deploy_json() {
 # coolify_status_json [<app>] <deployment-uuid>
 coolify_status_json() {
   local d="${2:-$1}" out base
+  case "$d" in ''|*[!A-Za-z0-9_-]*) die "Coolify: \"$d\" is not a deployment id" ;; esac
   base="$(coolify_base)" || die "Coolify: no instance configured"
   out="$(coolify_call GET "/deployments/$d")" || die "Coolify: could not read deployment $d"
   echo "$out" | jq --arg base "$base" "$COOLIFY_JQ"'deploy_out'
@@ -446,16 +448,37 @@ coolify_latest_json() {
 
 # The contract (watch, deploy --wait): deployId<TAB>phase<TAB>state, "none" when there is none.
 # The JSON stays in coolify_status_json/_latest_json, and `deploys coolify status|latest` prints it.
-COOLIFY_TSV='if . == null then "none\t\t?" else "\(.id // "none")\t\(.phase // "")\t\(.state // .status // .phase // "?")" end'
+COOLIFY_TSV='if . == null then "none\t\tnone" else "\(.id // "none")\t\(.phase // "")\t\(.state // .status // .phase // "?")" end'
 # A deploy asked for by id that comes back empty is an error, not "no deploy" (`watch` would stop at "none").
 coolify_status() { local j; j="$(coolify_status_json "$@")" || return 1; [ -n "$j" ] || { echo "Coolify: no answer for the deployment" >&2; return 1; }; printf '%s\n' "$j" | jq -r "$COOLIFY_TSV"; }
 coolify_latest() { local j; j="$(coolify_latest_json "$@")" || return 1; printf '%s\n' "${j:-null}" | jq -r "$COOLIFY_TSV"; }
 coolify_cli_status() { coolify_status_json "$@"; }
 coolify_cli_latest() { coolify_latest_json "$@"; }
 
+# coolify_history <app> [n]: the last n deployments, PR previews included, as a table for
+# `deploys history`. TRIGGER: rollback, webhook (a push), api, or manual (the dashboard);
+# ENV: production or pr-<n>; TOOK from created to updated once the deployment is over.
+coolify_history() {
+  local n="${2:-20}" id
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  id="$(coolify_id_of "$1")" || die "Coolify application $1 not found"
+  coolify_call GET "/deployments/applications/$id?skip=0&take=$n" | jq -r "$COOLIFY_JQ"'
+    def when: t | if . then strftime("%Y-%m-%d %H:%M") else null end;
+    def took: if (.status | phase) as $p | ($p == "ready" or $p == "failed" or $p == "canceled")
+      then (.created_at | t) as $x | (.updated_at | t) as $y | if $x and $y then "\($y - $x)s" else "" end else "" end;
+    (.deployments // [])[0:'"$n"'][] | [(.created_at | when), (.status // "?"),
+       ((.commit // "") | tostring | if . == "HEAD" then "" else .[0:7] end),
+       (if .rollback == true then "rollback" elif .is_webhook == true then "webhook" elif .is_api == true then "api" else "manual" end),
+       (if (.pull_request_id // 0) == 0 then "production" else "pr-\(.pull_request_id)" end), took]
+    | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tENV\tTOOK\n'; cat) | table
+}
+
 # coolify_cancel [<app>] <deployment-uuid>
 coolify_cancel() {
   local d="${2:-$1}"
+  case "$d" in ''|*[!A-Za-z0-9_-]*) die "Coolify: \"$d\" is not a deployment id" ;; esac
   coolify_call POST "/deployments/$d/cancel" >/dev/null || die "Coolify: could not cancel $d"
   jq -nc --arg d "$d" '{id:$d, state:"cancelled-by-user", phase:"canceled", message:"Coolify: deployment \($d) canceled"}'
 }
@@ -463,14 +486,26 @@ coolify_cancel() {
 # Back to the commit before the one that is live: the newest finished production deployment
 # older than the live one, with another commit. Coolify allows only such commits (or image tags
 # still on the server), and reuses the image when it is still there: then nothing is built.
-coolify_rollback() {
-  local id list target images local_img="" out
+# coolify_rollback_target <app>: the deployment whose commit a rollback goes back to (reads only), as
+# {id, sha, createdAt (epoch s), wasLive, liveId}: the newest finished deployment of another commit than the
+# live one. `deploys rollback --dry-run` shows it; coolify_rollback goes back to its commit.
+coolify_rollback_target() {
+  local id list t
   id="$(coolify_id_of "$1")" || die "Coolify application $1 not found"
   list="$(coolify_call GET "/deployments/applications/$id?take=50")" || die "Coolify: could not read the deployments of $1"
-  target="$(echo "$list" | jq -r "$COOLIFY_JQ"'[(.deployments // []) | prod | .[] | select(.status == "finished")] as $f
-    | ($f[0].commit // null) as $live
-    | [$f[1:][] | select(.rollback != true and .commit != $live and .commit != "HEAD" and (.commit // "") != "")][0].commit // empty')"
-  [ -n "$target" ] || die "Coolify: $1 has no earlier finished deployment of another commit to go back to"
+  t="$(echo "$list" | jq -c "$COOLIFY_JQ"'[(.deployments // []) | prod | .[] | select(.status == "finished")] as $f
+    | ($f[0] // {}) as $l | ($l.commit // null) as $live
+    | [$f[1:][] | select(.rollback != true and .commit != $live and .commit != "HEAD" and (.commit // "") != "")][0] // empty
+    | {id:(.deployment_uuid // null), sha:.commit, createdAt:(.created_at | t), wasLive:true, liveId:($l.deployment_uuid // null)}')"
+  [ -n "$t" ] || die "Coolify: $1 has no earlier finished deployment of another commit to go back to"
+  printf '%s\n' "$t"
+}
+
+coolify_rollback() {
+  local id target images local_img="" out
+  target="$(coolify_rollback_target "$1" | jq -r '.sha // empty')"
+  [ -n "$target" ] || exit 1
+  id="$(coolify_id_of "$1")" || die "Coolify application $1 not found"
   images="$(coolify_call GET "/applications/$id/rollback-images" 2>/dev/null)" || images=""
   [ -n "$images" ] && echo "$images" | jq -e --arg t "$target" '.images[]? | select(.tag == $t)' >/dev/null 2>&1 && local_img=1
   if ! out="$(coolify_call POST "/applications/$id/rollback" "$(jq -nc --arg c "$target" '{commit:$c}')" 2>&1)"; then
@@ -511,6 +546,7 @@ coolify_logs() {
     d="$(coolify_latest_json "$app" | jq -r '.id // empty')"
     [ -n "$d" ] || die "Coolify: $app has no deployments yet"
   fi
+  case "$d" in *[!A-Za-z0-9_-]*) die "Coolify: \"$d\" is not a deployment id" ;; esac
   out="$(coolify_call GET "/deployments/$d")" || die "Coolify: could not read deployment $d"
   echo "$out" | jq -e 'has("logs") and .logs != null' >/dev/null \
     || die "Coolify sent no build log for $d: give the token the read:sensitive permission"

@@ -22,6 +22,11 @@ TEAM_JOURNAL="$CONFIG_DIR/team-journal.jsonl"
 # The cache holds the file ({config}), "no file here" ({none}, after a 404 on both names), or a
 # file that is not a JSON object ({error}). A network error or a rate limit is not cached: the
 # old copy stays (and reads as stale), or a .err note says why there is none.
+# Asked with the ETag of the last answer (lib/ghcache.sh), so an unchanged file costs no API budget.
+team_get() {  # team_get <cache dir> <path>: like `gh api <path>`
+  if declare -F gh_etag >/dev/null && mkdir -p "$1/etag" 2>/dev/null; then DEPLOYS_ETAG_DIR="$1/etag" gh_etag "$2"
+  else gh api "$2"; fi
+}
 team_fetch_one() {
   local repo="$1" dir="$2" ttl="$3" only="${4:-}" f now age p out err raw
   f="$dir/$(printf '%s' "$repo" | sed 's#/#__#').json"; now="$(date +%s)"
@@ -33,7 +38,7 @@ team_fetch_one() {
   type -P gh >/dev/null 2>&1 || return 0
   err="$(mktemp)"
   for p in deploy-center.json .deploy-center.json; do
-    if out="$(gh api "repos/$repo/contents/$p" 2>"$err")"; then
+    if out="$(team_get "$dir" "repos/$repo/contents/$p" 2>"$err")"; then
       # Over 1 MB the contents API sends no "content" (encoding "none"): the file is asked again as raw text
       # (the raw media type goes up to 100 MB) and put in as base64, so the parse below stays the same.
       if [ "$(printf '%s' "$out" | jq -r '((.content // "") == "") and ((.size // 0) > 0)' 2>/dev/null)" = true ]; then
@@ -50,6 +55,12 @@ team_fetch_one() {
     fi
     grep -q 'HTTP 404' "$err" || break
     : > "$err"
+    # One listing of the root says whether the other name is there, and proves the repo can be read:
+    # two requests for a repo without the file instead of three.
+    if [ "$p" = deploy-center.json ] && out="$(team_get "$dir" "repos/$repo/contents" 2>/dev/null)" \
+       && printf '%s' "$out" | jq -e 'type == "array" and (any(.[]; .name == ".deploy-center.json") | not)' >/dev/null 2>&1; then
+      printf '{"repo":"%s","none":true,"fetchedAt":%s}\n' "$repo" "$now" > "$f"; rm -f "$f.err" "$err"; return 0
+    fi
   done
   if [ -s "$err" ]; then
     # Why there is no file, in words (the .err note is shown by `deploys team list`): a rate limit, no access, or a
@@ -66,45 +77,70 @@ team_fetch_one() {
   fi
   rm -f "$err"
 }
-par_fn team_fetch_one
+par_fn team_fetch_one team_get
 
 # The repos whose shared file counts here: every remembered Vercel repo, the repos added with
 # `deploys team add`, and any given as arguments (a Render service's repo, for one deploy).
-team_repo_list() {
+team_repo_named() {
   { jq -r '.[] | select(.org and .repo) | "\(.org)/\(.repo)"' "$REPOS" 2>/dev/null || true
     cat "$TEAM_REPOS" 2>/dev/null || true
     jq -r '.projects // {} | .[] | .repo // empty' "$TEAM_OVERRIDES" 2>/dev/null || true
     printf '%s\n' "$@"
-  } | { grep -E '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || true; } | { grep -Ev '(^|/)\.{1,2}(/|$)' || true; } | sort -u
+  } | { grep . || true; } | sort -u
+}
+# owner/name only, and never "." or ".." as a part: the name goes into an API path and a file name.
+TEAM_REPO_RE='^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
+team_repo_list() {
+  team_repo_named "$@" | { grep -E "$TEAM_REPO_RE" || true; } | { grep -Ev '(^|/)\.{1,2}(/|$)' || true; }
+}
+# The named repos whose shared file is not read (a GitLab path, a typo): a note, not an error, because a GitLab
+# repo is a normal thing to have. `team refresh` says it; the config's sources (the app) leave it out.
+team_repo_skipped() {
+  team_repo_named "$@" | awk -v re="$TEAM_REPO_RE" '$0 !~ re || /(^|\/)\.\.?(\/|$)/' \
+    | jq -Rc --argjson now "$(date +%s)" '{repo:., fetchedAt:$now, note:"not a GitHub owner/name: a shared file is read from GitHub only"}'
+}
+# Only this user may write the cache: what is in it sets approvals and observers.
+team_cache_dir() {
+  [ -d "$TEAM_CACHE" ] || (umask 077; mkdir -p "$TEAM_CACHE")
+  if [ -n "$(find "$TEAM_CACHE" -maxdepth 0 \( -perm -0020 -o -perm -0002 \) 2>/dev/null)" ]; then
+    echo "Warning: others could write $TEAM_CACHE (the cached team files); it is now yours only. Read them again: deploys team refresh" >&2
+  fi
+  chmod 700 "$TEAM_CACHE" 2>/dev/null || true
 }
 
 # The shared files of those repos, as a JSON array. DEPLOYS_NO_GITHUB (or no gh) reads the
 # cache only; DEPLOYS_TEAM_REFRESH=1 reads GitHub again whatever the cache's age.
 team_sources() {
   local only="" ttl="$TEAM_TTL" list r f
-  mkdir -p "$TEAM_CACHE"
+  team_cache_dir
   [ -z "${DEPLOYS_NO_GITHUB:-}" ] || only=1
   [ "${DEPLOYS_TEAM_REFRESH:-}" != 1 ] || ttl=0
   list="$(team_repo_list "$@")"
   if [ -n "$list" ]; then
     printf '%s\n' "$list" | tr '\n' '\000' | xargs_par -0 -r -P "$(parallel_limit 8)" -n 1 bash -c 'team_fetch_one "$4" "$1" "$2" "$3"' _ "$TEAM_CACHE" "$ttl" "$only" 2>/dev/null || true
   fi
-  while IFS= read -r r; do
-    [ -n "$r" ] || continue
-    f="$TEAM_CACHE/$(printf '%s' "$r" | sed 's#/#__#').json"
-    if [ -s "$f" ]; then cat "$f"; echo
-    elif [ -s "$f.err" ]; then jq -nc --arg r "$r" --rawfile e "$f.err" '{repo:$r, error:("could not read: " + ($e | rtrimstr("\n")))}'; fi
-  done <<< "$list" | jq -s --argjson now "$(date +%s)" --argjson ttl "$TEAM_TTL" \
+  {
+    while IFS= read -r r; do
+      [ -n "$r" ] || continue
+      f="$TEAM_CACHE/$(printf '%s' "$r" | sed 's#/#__#').json"
+      if [ -s "$f" ]; then cat "$f"; echo
+      elif [ -s "$f.err" ]; then jq -nc --arg r "$r" --rawfile e "$f.err" '{repo:$r, error:("could not read: " + ($e | rtrimstr("\n")))}'; fi
+    done <<< "$list"
+    team_repo_skipped "$@"
+  } | jq -s --argjson now "$(date +%s)" --argjson ttl "$TEAM_TTL" \
     'map(. + {stale:(((.fetchedAt // 0) + $ttl) < $now)})'
 }
 
 # The GitHub login of whoever runs this, kept for an hour. Empty when gh cannot tell.
 team_me() {
-  local f="$TEAM_CACHE/me"; mkdir -p "$TEAM_CACHE"
+  local f="$TEAM_CACHE/me"; team_cache_dir
   # Per gh login: after `gh auth switch` (which rewrites gh's hosts.yml) or with another GH_TOKEN,
   # the old name must not count. Without asking gh: a hash of the token variables (never the
   # token itself), and the age of hosts.yml.
-  local key hosts; key="$(printf '%s' "${GH_TOKEN:-}${GITHUB_TOKEN:-}" | shasum 2>/dev/null | cut -c1-12)" || key=""
+  # shasum (macOS), else sha256sum, else cksum (minimal Linux images): never one file for all logins.
+  local key hosts; key="$(printf '%s' "${GH_TOKEN:-}${GITHUB_TOKEN:-}" \
+    | { if command -v shasum >/dev/null 2>&1; then shasum; elif command -v sha256sum >/dev/null 2>&1; then sha256sum; else cksum; fi; } 2>/dev/null \
+    | tr -d ' ' | cut -c1-12)" || key=""
   [ -z "$key" ] || f="$TEAM_CACHE/me-$key"
   hosts="${GH_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/gh}/hosts.yml"
   if [ -s "$f" ] && [ $(( $(date +%s) - $(mtime "$f") )) -lt 3600 ] && ! [ "$hosts" -nt "$f" ]; then cat "$f"; return; fi
@@ -132,6 +168,84 @@ journal_by() {
   case "$b" in ''|[!A-Za-z0-9]*|*[!A-Za-z0-9._@+\ -]*) return 0 ;; esac
   [ "${#b}" -le 64 ] || return 0
   printf '%s' "$b"
+}
+
+# docs/deploy-center.schema.json, checked here (no schema library): one line per problem.
+TEAM_VALIDATE='
+def unknown($ok; $at): keys[] | select(. as $k | $ok | index([$k]) | not) | "\($at)\(.): unknown key";
+def int($min; $max; $at): if type == "number" and floor == . and . >= $min and . <= $max then empty else "\($at): must be a whole number from \($min) to \($max)" end;
+def path($at): if type == "string" and startswith("/") then empty else "\($at): must be a path that starts with /" end;
+def str($at): if type == "string" and . != "" then empty else "\($at): must be a text" end;
+def list($at; f): if type == "array" then .[] | f else "\($at): must be a list" end;
+def one_or_list: if type == "array" then .[] else . end;
+def time($at): if type == "string" and test("^([01][0-9]|2[0-3]):[0-5][0-9]$") then empty else "\($at): must be HH:MM" end;
+def window($at): one_or_list | if type != "object" then "\($at): must be an object or a list of objects" else
+    unknown(["days","from","to","tz","dates"]; "\($at)."),
+    (select(has("days")) | .days | list("\($at).days"; select(IN("mon","tue","wed","thu","fri","sat","sun") | not) | "\($at).days: \(.) is not mon, tue, wed, thu, fri, sat or sun")),
+    (select(has("from")) | .from | time("\($at).from")), (select(has("to")) | .to | time("\($at).to")) end;
+def freeze($at): one_or_list | if type != "object" then "\($at): must be an object or a list of objects" else
+    unknown(["from","to","reason","tz"]; "\($at)."),
+    (("from","to") as $k | .[$k] | select((type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}([ T]([01][0-9]|2[0-3]):[0-5][0-9])?$")) | not)
+      | "\($at).\($k): needed, as YYYY-MM-DD or YYYY-MM-DD HH:MM") end;
+def common($at):
+    (select(has("approvals")) | .approvals | int(0; 10; "\($at)approvals")),
+    (select(has("approvalsValidHours")) | .approvalsValidHours | int(1; 1000000; "\($at)approvalsValidHours")),
+    (select(has("health")) | .health | path("\($at)health")),
+    (select(has("window")) | .window | window("\($at)window")),
+    (select(has("freeze")) | .freeze | freeze("\($at)freeze"));
+if type != "object" then "the file must be a JSON object" else
+  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers"]; ""),
+  (select(has("version") and .version != 1) | "version: only 1 exists"),
+  common(""),
+  (select(has("projects")) | .projects | if type != "object" then "projects: must be an object" else to_entries[] | "projects.\(.key)." as $at | .value
+     | if type != "object" then "projects.\($at[9:-1]): must be an object" else
+       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsValidHours","ignored","checks"]; $at),
+       common($at),
+       (select(has("platform")) | select(.platform | IN("vercel","render") | not) | "\($at)platform: vercel or render"),
+       (select(has("repo")) | select((.repo | type == "string" and test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")) | not) | "\($at)repo: must be owner/name"),
+       (select(has("branch")) | .branch | str("\($at)branch")),
+       (select(has("ignored")) | select(.ignored | type != "boolean") | "\($at)ignored: true or false"),
+       (select(has("checks")) | .checks | list("\($at)checks"; if type == "string" then path("\($at)checks")
+          elif type == "object" then unknown(["path","expect"]; "\($at)checks."), (.path | path("\($at)checks.path")),
+            (select(has("expect")) | select((.expect | type == "string" and test("^([1-5][0-9][0-9]|[1-5]xx)$")) | not) | "\($at)checks.expect: a status like \"200\" or \"2xx\"")
+          else "\($at)checks: a path, or {path, expect}" end)) end end),
+  (select(has("ignored")) | .ignored | list("ignored"; str("ignored"))),
+  (select(has("groups")) | .groups | if type != "object" then "groups: must be an object" else to_entries[] | "groups.\(.key)" as $at | .value
+     | if type == "array" then .[] | str($at)
+       elif type == "object" then unknown(["order","checks","stopOnFail"]; "\($at)."), (.order | list("\($at).order"; str("\($at).order")))
+       else "\($at): a list of projects, or {order, checks, stopOnFail}" end end),
+  (select(has("observers")) | .observers | list("observers"; if type == "string" then empty
+     elif type == "object" and (.login | type) == "string" then unknown(["login","until"]; "observers.")
+     else "observers: a GitHub login, or {login, until}" end))
+end'
+
+# team_validate <file>: the problems of a deploy-center.json, before it is committed. Exit 1 when there are any.
+team_validate() {
+  local f="$1" out
+  [ -f "$f" ] || die "No file $f"
+  out="$(jq -r "$TEAM_VALIDATE" "$f" 2>&1)" || die "$f is not valid JSON: $(printf '%s' "$out" | head -n 1)"
+  if [ -z "$out" ]; then echo "$f: ok"; return 0; fi
+  printf '%s\n' "$out" | sed "s|^|$f: |"
+  return 1
+}
+
+# team_doctor: every remembered repo, asked anew: who you are, whether the file can be read and what is wrong in it.
+team_doctor() {
+  local me src r out bad=0
+  me="$(team_me)"
+  if [ -n "$me" ]; then echo "GitHub: signed in as $me"; else echo "GitHub: gh cannot tell who you are (gh auth login)"; bad=1; fi
+  src="$(DEPLOYS_TEAM_REFRESH=1 team_sources)"
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    if [ "$(jq -r 'has("config")' <<< "$r")" = true ]; then
+      out="$(jq -c .config <<< "$r" | jq -r "$TEAM_VALIDATE" 2>/dev/null)" || out="the file could not be checked"
+      if [ -z "$out" ]; then jq -r '"\(.repo): \(.path) ok"' <<< "$r"
+      else bad=1; printf '%s\n' "$out" | sed "s|^|$(jq -r '"\(.repo): \(.path): "' <<< "$r")|"; fi
+    # A name that is not read (a GitLab path) is no problem of the setup.
+    elif [ "$(jq -r '(.error // "") | . != "" and (startswith("not a GitHub owner/name") | not)' <<< "$r")" = true ]; then bad=1; jq -r '"\(.repo): \(.error)"' <<< "$r"
+    else jq -r '"\(.repo): \(.note // .error // "no deploy-center.json")"' <<< "$r"; fi
+  done < <(jq -c '.[]' <<< "$src")
+  return "$bad"
 }
 
 # The merge itself. Every value comes with where it came from: {value, from}.
@@ -198,7 +312,7 @@ def resolve($n):
                    (($ov.groups // {}) | to_entries[] | {k:.key, v:.value, from:"overrides.json"})) as $g
              ({}; .[$g.k] = {value:$g.v, from:$g.from})),
    projects:(reduce $names[] as $n ({}; .[$n] = resolve($n))),
-   sources:[$files[] | {repo, path:(.path // null), sha:(.sha // null), fetchedAt:(.fetchedAt // null),
+   sources:[$files[] | select(.note | not) | {repo, path:(.path // null), sha:(.sha // null), fetchedAt:(.fetchedAt // null),
                         found:(.config != null), stale, error:(.error // null)}],
    configDir:$dir}'
 

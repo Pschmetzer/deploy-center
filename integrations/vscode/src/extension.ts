@@ -3,8 +3,8 @@
 
 import { execFile } from "node:child_process";
 import * as vscode from "vscode";
-import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadHistory, loadCaps, loadMonthCost, loadRollbackDry, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, urlIn } from "./cli";
-import { costStatusText, costTooltip, Freeze, freezeStatusText, freezeTooltip, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText } from "./insights";
+import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadHistory, loadTimeline, loadCaps, loadMonthCost, loadRollbackDry, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
+import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, projectOf, timelineFor, timelineIcon, timelineWhen } from "./insights";
 import { count, setTranslator, t } from "./i18n";
 import { coalesce } from "./coalesce";
 import { aiPrompt, maskSecrets } from "./log";
@@ -33,6 +33,7 @@ function cfg() {
     timeoutMs: Math.max(10, c.get<number>("timeoutSeconds", 120)) * 1000,
     logLines: Math.max(20, Math.floor(c.get<number>("logLines", 200))),
     showCosts: c.get<boolean>("showCosts", true),
+    previewBeforeDeploy: c.get<boolean>("previewBeforeDeploy", true),
   };
 }
 
@@ -313,9 +314,11 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     const waiting = this.shown.filter((p) => p.waiting);
     if (this.matched && waiting.length) items.push({ label: count(waiting.length, "$(rocket) Deploy {0} waiting project of this repo…", "$(rocket) Deploy {0} waiting projects of this repo…"), id: "repo" });
     for (const p of this.shown) items.push({ label: p.name, description: describe(p), project: p });
+    items.push({ label: t("$(history) Recent deploys…"), description: t("the last 7 days, from the journal"), id: "recent" });
     items.push({ label: t("$(refresh) Refresh"), id: "refresh" });
     const pick = await vscode.window.showQuickPick(items, { title: "Deploy Center", placeHolder: this.shown.length ? t("Pick a project") : t("Nothing to show") });
     if (pick?.id === "repo") return this.deployRepo();
+    if (pick?.id === "recent") return this.recent();
     if (pick?.id === "refresh") return this.refresh();
     if (pick?.project) return this.projectMenu(pick.project);
   }
@@ -328,6 +331,8 @@ export class Controller implements vscode.TreeDataProvider<Project> {
       { label: t("$(output) Show log"), description: p.failed ? t("the newest build failed") : undefined, id: "log" },
       { label: t("$(markdown) Copy release notes"), id: "notes" },
     ];
+    if (p.waiting) items.push({ label: t("$(git-compare) Show waiting changes"), description: t("commits and files that are not live yet"), id: "changes" });
+    if (p.waiting) items.push({ label: t("$(clock) Snooze…"), description: t("leave it out of waiting for a while"), id: "snooze" });
     const preview: Item | null = canPreview(p) ? { label: t("$(eye) Deploy preview…"), description: t("production stays as it is"), id: "preview" } : null;
     if (p.waiting && preview) items.unshift(preview);
     if (p.failed) items.unshift({ label: t("$(copy) Copy for AI"), description: t("the first error block, ready to paste"), id: "ai" });
@@ -352,6 +357,8 @@ export class Controller implements vscode.TreeDataProvider<Project> {
       case "log": return this.showLog(p);
       case "ai": return this.copyForAi(p);
       case "notes": return this.copyNotes(p);
+      case "changes": return this.showChanges(p);
+      case "snooze": return this.snooze(p);
       case "preview": return this.deployPreview(p);
       case "rollback": return this.rollback(p);
       case "rollback-preview": return this.rollbackPreview(p);
@@ -378,9 +385,14 @@ export class Controller implements vscode.TreeDataProvider<Project> {
 
   private async deployOne(run: Runner, p: Project): Promise<void> {
     const what = p.waiting ? describe(p) : t("Nothing is known to be waiting; this deploys the newest commit again.");
+    // What the CLI says about this deploy (risk, window, rule, budget), read first; it starts nothing. Slow or unreadable: left out.
+    const pv = cfg().previewBeforeDeploy
+      ? await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t("Checking {0}…", p.name) },
+        () => loadDeployPreview(run, p, Math.min(cfg().timeoutMs, 30_000)).catch(() => null))
+      : null;
     const go = t("Deploy");
     const ok = await vscode.window.showWarningMessage(t("Deploy {0} to production on {1}?", p.name, platformLabel(p.platform)),
-      { modal: true, detail: what }, go);
+      { modal: true, detail: [what, ...deployPreviewLines(pv)].join("\n") }, go);
     if (ok !== go) return;
     const res = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t("Starting {0}…", p.name) }, () => this.startOne(run, p));
     this.output.appendLine(res.text);
@@ -478,6 +490,36 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     void vscode.window.showInformationMessage(costTooltip(this.monthCost).split("\n").join(" "));
   }
 
+  /**
+   * What happened in the last 7 days (deploys, failures, rollbacks, stops), newest first, for the projects of this
+   * window; with no project of this repo, every project's. The local journal only; picking an entry opens its project's actions.
+   */
+  async recent(): Promise<void> {
+    const run = this.need(); if (!run) return;
+    if (this.state === "loading") await this.refresh();
+    const all = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t("Reading the journal…") },
+      () => loadTimeline(run, 7, cfg().timeoutMs).catch(() => null));
+    if (!all) { void vscode.window.showErrorMessage(t("The journal could not be read (deploys timeline).")); return; }
+    const list = this.matched ? timelineFor(all, this.shown, platformLabel) : all;
+    if (!list.length) {
+      void vscode.window.showInformationMessage(this.matched ? t("Nothing happened to this repo's projects in the last 7 days.") : t("Nothing happened in the last 7 days."));
+      return;
+    }
+    type Item = vscode.QuickPickItem & { project?: Project };
+    const items: Item[] = list.slice(0, 100).map((e) => ({
+      label: `${timelineIcon(e.kind)} ${e.name}`,
+      description: `${e.kind} · ${timelineWhen(e.at)}`,
+      detail: e.detail || undefined,
+      project: projectOf(e, this.all, platformLabel),
+    }));
+    const pick = await vscode.window.showQuickPick(items, {
+      title: this.matched ? t("Recent deploys of this repo") : t("Recent deploys"),
+      placeHolder: t("{0} entries in the last 7 days; pick one for its project's actions", list.length),
+      matchOnDescription: true, matchOnDetail: true,
+    });
+    if (pick?.project) return this.projectMenu(pick.project);
+  }
+
   get pendingList(): PendingRow[] { return this.state === "ok" ? pendingRows(this.shown) : []; }
 
   /** Production back to the deploy before the current one: a live site changes, so asked first. */
@@ -523,6 +565,29 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     this.output.appendLine(text);
     void vscode.window.showInformationMessage(text);
     this.refreshLater(3_000);
+  }
+
+  /** Leaves a waiting project out of "waiting" (and of deploy-changed) for a while with `deploys snooze`; it comes back
+   *  by itself. Deploys nothing, so it does not ask first; the message that follows offers Undo. */
+  async snooze(p: Project): Promise<void> {
+    const run = this.need(); if (!run) return;
+    const choices = [
+      { label: t("6 hours"), d: "6h" }, { label: t("1 day"), d: "1d" }, { label: t("3 days"), d: "3d" }, { label: t("1 week"), d: "7d" },
+    ];
+    const pick = await vscode.window.showQuickPick(choices, { title: t("Snooze {0}: leave it out of waiting for…", p.name) });
+    if (!pick) return;
+    const r = await run(snoozeArgs(p, pick.d), 30_000);
+    if (r.code !== 0) { void vscode.window.showErrorMessage(`${p.name}: ${errorLine(r, "deploys snooze")}`); return; }
+    const until = snoozeUntil(r.stdout);
+    const text = until ? t("{0} is snoozed until {1}.", p.name, until) : t("{0} is snoozed.", p.name);
+    this.output.appendLine(`[${new Date().toLocaleTimeString()}] ${text}`);
+    void this.refresh();
+    const undo = t("Undo");
+    if (await vscode.window.showInformationMessage(text, undo) !== undo) return;
+    const u = await run(snoozeArgs(p, null), 30_000);
+    if (u.code !== 0) { void vscode.window.showErrorMessage(`${p.name}: ${errorLine(u, "deploys snooze --undo")}`); return; }
+    void vscode.window.showInformationMessage(t("{0} counts as waiting again.", p.name));
+    void this.refresh();
   }
 
   async deployRepo(): Promise<void> {
@@ -576,6 +641,24 @@ export class Controller implements vscode.TreeDataProvider<Project> {
       const b = await vscode.window.showWarningMessage(t("The newest build of {0} failed.", p.name), t("Copy for AI"));
       if (b) await this.copyForAi(p, log);
     }
+  }
+
+  /** What waits for one project: why it counts as changed (`deploys explain`) and the commits and files between what is
+   *  live and the branch (`deploys diff`), as a read-only document like the build log. Reads only. */
+  async showChanges(p: Project): Promise<void> {
+    const run = this.need(); if (!run) return;
+    const [why, diff] = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Window, title: t("Reading the changes of {0}…", p.name) },
+      () => Promise.all([run(projectArgs("explain", p), cfg().timeoutMs), run(projectArgs("diff", p), cfg().timeoutMs)]));
+    if (diff.code !== 0 && why.code !== 0) { void vscode.window.showErrorMessage(`${p.name}: ${errorLine(diff, "deploys diff")}`); return; }
+    const head = `── ${p.name} (${platformLabel(p.platform)}) · ${t("waiting changes")} · ${new Date().toLocaleTimeString()} ──\n`;
+    const whyLine = why.code === 0 && why.stdout.trim() ? `${t("Counted as changed?")} ${why.stdout.trim()}\n\n` : "";
+    const body = diff.code === 0 ? (diff.stdout.trim() || t("No commits between what is live and the branch.")) : errorLine(diff, "deploys diff");
+    const uri = vscode.Uri.from({ scheme: LOG_SCHEME, path: `/${p.platform}/${p.name}.changes` });
+    this.logs.set(uri.path, head + whyLine + body + "\n");
+    this.logChanged.fire(uri);
+    const doc = await vscode.workspace.openTextDocument(uri);
+    await vscode.window.showTextDocument(doc, { preview: true, preserveFocus: true });
   }
 
   async copyForAi(p: Project, log?: string): Promise<void> {
@@ -656,12 +739,15 @@ export function activate(context: vscode.ExtensionContext): void {
   reg("deployCenter.rollbackPreview", async (a) => { const p = await c.pick(a, canRollback); if (p) await c.rollbackPreview(p); });
   reg("deployCenter.cancelBuild", async (a) => { const p = await c.pick(a, (x) => x.building && canCancel(x)); if (p) await c.cancelBuild(p); });
   reg("deployCenter.showFreeze", () => c.showFreeze());
+  reg("deployCenter.recent", () => c.recent());
   reg("deployCenter.costs", () => c.showCosts());
   reg("deployCenter.rollback", async (a) => { const p = await c.pick(a, canRollback); if (p) await c.rollback(p); });
   reg("deployCenter.openSite", async (a) => { const p = await c.pick(a); if (p) await c.open(p, false); });
   reg("deployCenter.openDashboard", async (a) => { const p = await c.pick(a); if (p) await c.open(p, true); });
   reg("deployCenter.showLog", async (a) => { const p = await c.pick(a, (x) => x.failed || !c.shown.some((y) => y.failed)); if (p) await c.showLog(p); });
   reg("deployCenter.copyForAi", async (a) => { const p = await c.pick(a, (x) => x.failed || !c.shown.some((y) => y.failed)); if (p) await c.copyForAi(p); });
+  reg("deployCenter.showChanges", async (a) => { const p = await c.pick(a, (x) => x.waiting); if (p) await c.showChanges(p); });
+  reg("deployCenter.snooze", async (a) => { const p = await c.pick(a, (x) => x.waiting); if (p) await c.snooze(p); });
   reg("deployCenter.copyNotes", async (a) => { const p = await c.pick(a, (x) => x.waiting || !c.shown.some((y) => y.waiting)); if (p) await c.copyNotes(p); });
 
   const tree = vscode.window.createTreeView("deployCenter.projects", { treeDataProvider: c, showCollapseAll: false });

@@ -1,8 +1,8 @@
 // Tests for integrations/mcp/server.mjs, run from integrations/tests/run.sh.
 // A plain JSON-RPC client over stdio talks to the server; the server runs the stand-in
 // `deploys` from run.sh (DEPLOYS_BIN), which logs each call to $FAKE_MCP_CALLS. No network.
-import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,7 +41,7 @@ function start(env = {}, { elicit = null } = {}) {
           child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result }) + "\n"));
         continue;
       }
-      if (msg.method) continue; // other requests or notifications from the server
+      if (msg.method) { if (msg.method.startsWith("notifications/")) s.notes.push(msg); continue; } // other requests or notifications
       waiting.get(msg.id)?.(msg); waiting.delete(msg.id);
     }
   });
@@ -54,6 +54,7 @@ function start(env = {}, { elicit = null } = {}) {
   const s = {
     request,
     asked: [],
+    notes: [],
     async init() {
       const capabilities = elicit ? { elicitation: {} } : {};
       const r = await request("initialize", { protocolVersion: "2025-06-18", capabilities, clientInfo: { name: "test", version: "0" } });
@@ -66,13 +67,15 @@ function start(env = {}, { elicit = null } = {}) {
       return { error: r.isError === true, text: r.content.map((c) => c.text).join("\n"), structured: r.structuredContent };
     },
     stop() { child.kill(); },
+    raw(msg) { child.stdin.write(JSON.stringify(msg) + "\n"); },
+    nextId() { return next; },
     end() { child.stdin.end(); return new Promise((res) => child.on("exit", res)); },
     tools: async () => (await request("tools/list")).result.tools,
   };
   return s;
 }
 
-const READ = ["deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_notes", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_recovery", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_sessions", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_timeline", "deploys_weeks", "deploys_when", "deploys_window_test"];
+const READ = ["deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_compare", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_costs", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_insight", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_merges", "deploys_morning", "deploys_notes", "deploys_oncall", "deploys_owners", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_prs", "deploys_recovery", "deploys_report", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_schedule", "deploys_secrets", "deploys_sessions", "deploys_shipped", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_weeks", "deploys_when", "deploys_window_test", "deploys_zones"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -94,7 +97,7 @@ check("prompts and resources are offered", info?.capabilities?.prompts && info?.
   check("prompt ship-check is listed", pr.some((p) => p.name === "ship-check"), JSON.stringify(pr));
   const g = (await s.request("prompts/get", { name: "ship-check", arguments: { project: "app-web" } })).result;
   const gt = g?.messages?.[0]?.content?.text ?? "";
-  check("ship-check names the project, the tools, and deploys nothing", /app-web/.test(gt) && /deploys_plan/.test(gt) && /deploys_notes/.test(gt) && /Deploy nothing/.test(gt), gt);
+  check("ship-check names the project, the tools, and deploys nothing", /app-web/.test(gt) && /deploys_plan/.test(gt) && /deploys_notes/.test(gt) && /deploys_secrets/.test(gt) && /Deploy nothing/.test(gt), gt);
   const fx = (await s.request("prompts/get", { name: "fix-failed-build", arguments: { project: "app-web" } })).result?.messages?.[0]?.content?.text ?? "";
   check("fix-failed-build names the project, reads the log and changes nothing", /app-web/.test(fx) && /deploys_logs/.test(fx) && !/deploys_explain/.test(fx) && /Change nothing/.test(fx), fx);
   check("ship-check reads the freeze and CI too", /deploys_freeze/.test(gt) && /deploys_ci/.test(gt), gt);
@@ -111,6 +114,29 @@ check("prompts and resources are offered", info?.capabilities?.prompts && info?.
   check("rollback-check reads history and rolls back nothing", /deploys_history/.test(rb) && /Roll back nothing/.test(rb), rb);
   const noproj = await s.request("prompts/get", { name: "rollback-check", arguments: {} });
   check("rollback-check needs a project", !!noproj.error, JSON.stringify(noproj));
+  const inc = (await s.request("prompts/get", { name: "incident", arguments: { project: "app-web" } })).result?.messages?.[0]?.content?.text ?? "";
+  check("incident: on call, runtime log, outages, rollback preview, and changes nothing", /deploys_oncall/.test(inc) && /runtime=true/.test(inc) &&
+    /report outages and project app-web/.test(inc) && /deploys_rollback_preview for app-web/.test(inc) && /roll back nothing/.test(inc), inc);
+  check("incident needs a project", !!(await s.request("prompts/get", { name: "incident", arguments: {} })).error);
+  const wk = (await s.request("prompts/get", { name: "weekly-review" })).result?.messages?.[0]?.content?.text ?? "";
+  check("weekly-review: report, flaky, shipped, forecast, and changes nothing", /deploys_report with period week/.test(wk) && /report flaky/.test(wk) && /deploys_shipped/.test(wk) && /deploys_forecast/.test(wk) && /Change nothing/.test(wk), wk);
+  const mo = (await s.request("prompts/get", { name: "morning-briefing", arguments: {} })).result?.messages?.[0]?.content?.text ?? "";
+  check("morning-briefing: morning, freeze, agenda, changed, and changes nothing", /deploys_morning/.test(mo) && /deploys_freeze/.test(mo) && /deploys_agenda/.test(mo) && /deploys_changed/.test(mo) && /Change nothing/.test(mo), mo);
+  // Completion of the project argument: names of deploys list that start with (then contain) what was typed.
+  const comp = async (ref, name, value) => (await s.request("completion/complete", { ref, argument: { name, value } }));
+  check("completions are offered", !!info?.capabilities?.completions, JSON.stringify(info?.capabilities));
+  let c = (await comp({ type: "ref/prompt", name: "ship-check" }, "project", "app")).result?.completion;
+  check("completion: a prompt's project from deploys list", c?.values?.[0] === "app-web" && c.hasMore === false, JSON.stringify(c));
+  c = (await comp({ type: "ref/prompt", name: "incident" }, "project", "")).result?.completion;
+  check("completion: an empty value lists every project", ["app-web", "site"].every((n) => c?.values?.includes(n)), JSON.stringify(c));
+  c = (await comp({ type: "ref/prompt", name: "incident" }, "project", "ITE")).result?.completion;
+  check("completion: case-insensitive, contains", c?.values?.join() === "site", JSON.stringify(c));
+  c = (await comp({ type: "ref/resource", uri: "deploys://project/{name}/logs" }, "name", "si")).result?.completion;
+  check("completion: a resource template's name", c?.values?.join() === "site", JSON.stringify(c));
+  c = (await comp({ type: "ref/prompt", name: "weekly-review" }, "project", "a")).result?.completion;
+  check("completion: a prompt without project gets nothing", c?.values?.length === 0, JSON.stringify(c));
+  c = (await comp({ type: "ref/resource", uri: "deploys://elsewhere/{x}" }, "name", "a")).result?.completion;
+  check("completion: an unknown template gets nothing", c?.values?.length === 0, JSON.stringify(c));
   const bad = await s.request("prompts/get", { name: "ship-check", arguments: { project: "a;b" } });
   check("ship-check refuses a name that is not one", !!bad.error, JSON.stringify(bad));
   const rl = (await s.request("resources/list")).result?.resources ?? [];
@@ -297,11 +323,47 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   check("journal search: project and since go to the CLI", /journal export --since 2026-11-02 --project app-web/.test(callLog()), callLog().slice(-200));
   const jb = await s.call("deploys_journal_search", { since: "yesterday; rm" });
   check("journal search: a bad date is refused", jb.error === true, jb.text);
+  const co = await s.call("deploys_costs");
+  check("costs: Vercel's charges per day, 7 by default", !co.error && co.structured?.missingDays === 6 && /costs 7/.test(callLog()), co.text);
+  check("costs: a project name with a control character comes back clean", !co.text.includes("\u001b") && /shop-web \[2J/.test(co.text), co.text);
+  const co30 = await s.call("deploys_costs", { days: 30 });
+  check("costs: days goes to the CLI", !co30.error && /costs 30/.test(callLog()), co30.text);
+  for (const bad of [0, 91, "7"]) {
+    const r = await s.call("deploys_costs", { days: bad });
+    check(`costs: days ${JSON.stringify(bad)} is refused`, r.error, r.text);
+  }
   const jv = await s.call("deploys_journal_verify");
   check("journal verify: reads the chain through the CLI", !jv.error && /journal verify --json/.test(callLog()) && jv.structured?.linked === 3, jv.text);
+  const jc = await s.call("deploys_journal_check");
+  check("journal check: lists the problem, the exit is a warning", !jc.error && jc.structured?.problems === 1 && /exit 1/.test(jc.text), jc.text);
+  check("journal check: a token in a broken line is masked, no control characters", !/ghp_abcdefghijklmnop1234/.test(jc.text) && !/\u001b/.test(jc.text) && !jc.text.includes("\u001b"), jc.text);
+  const jc7 = await s.call("deploys_journal_check", { limit: 7 });
+  check("journal check: limit goes to the CLI", !jc7.error && jc7.structured?.problems === 0, jc7.text);
+  for (const bad of [0, 501, 2.5, "10"]) {
+    const r = await s.call("deploys_journal_check", { limit: bad });
+    check(`journal check: limit ${JSON.stringify(bad)} is refused`, r.error, r.text);
+  }
+  const tp = await s.call("deploys_tips");
+  check("tips: reads the hints as JSON", !tp.error && /tips --json/.test(callLog()) && /freeze add fri/.test(tp.text), tp.text);
+  const tb = await s.call("deploys_team_budgets");
+  check("team budgets: a forecast over the limit, the exit is a warning", !tb.error && /"over"/.test(tb.text) && /team-budget status --warn 80 --json/.test(callLog()) && /exit 1/.test(tb.text), tb.text);
+  const tb50 = await s.call("deploys_team_budgets", { warn: 50 });
+  check("team budgets: warn goes to the CLI", !tb50.error && /team-budget status --warn 50 --json/.test(callLog()), tb50.text);
+  for (const bad of [0, 101]) {
+    const r = await s.call("deploys_team_budgets", { warn: bad });
+    check(`team budgets: warn ${bad} is refused`, r.error, r.text);
+  }
   const dg = await s.call("deploys_digest", { days: 14 });
   check("digest: days go to the CLI, as JSON", !dg.error && /digest --days 14 --json/.test(callLog()) && dg.structured?.deploys === 7, dg.text);
   check("digest: days out of range are refused", (await s.call("deploys_digest", { days: 400 })).error === true);
+  // Secrets inside JSON: an escaped value (API_KEY=\"…\"), a value under a key that names a secret, zero-width characters.
+  for (const [tool, args] of [["deploys_preview", { project: "leaky" }], ["deploys_streak", { project: "leaky" }]]) {
+    const lk = await s.call(tool, args);
+    check(`${tool}: no secret from JSON comes back`, !lk.error && !/abc123secret|plainvalue123|otherplain456/.test(lk.text) && !/\u200b/.test(lk.text), lk.text);
+    let body = lk.structured;
+    if (tool === "deploys_preview") { try { body = JSON.parse(inner(lk.text) ?? "null"); } catch { body = null; } }
+    check(`${tool}: the JSON stays whole, harmless keys keep their values`, body?.tokenSource === "keychain" && body?.keyEnv?.[0] === "VERCEL_TOKEN" && body?.apiToken === "[masked]", lk.text);
+  }
   const ho = await s.call("deploys_handover", { hours: 12 });
   check("handover: hours go to the CLI, as JSON", !ho.error && /handover --hours 12 --json/.test(callLog()) && ho.structured?.open?.[0]?.project === "vercel/app-web", ho.text);
   check("handover: hours out of range are refused", (await s.call("deploys_handover", { hours: 0 })).error === true && (await s.call("deploys_handover", { hours: 5000 })).error === true);
@@ -312,6 +374,61 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   check("recovery: days go to the CLI, as JSON", !rc.error && /recovery --days 60 --json/.test(callLog()) && rc.structured?.open === 1, rc.text);
   const fz = await s.call("deploys_freeze");
   check("freeze: status through the CLI, nothing added", !fz.error && /freeze status --json/.test(callLog()) && fz.structured?.closedNow === false && !/freeze add|freeze clear/.test(callLog()), fz.text);
+  const mo = await s.call("deploys_morning", { hours: 12 });
+  check("morning: no notification, no file, hours passed", !mo.error && /morning --hours 12 --json --no-notify --no-file\n/.test(callLog()) && mo.structured?.hours === 12, mo.text);
+  check("morning: a commit text comes back without control characters", mo.structured?.deployed?.[0]?.msg === "fix [2J" && !/\u001b/.test(mo.text), mo.text);
+  const moOff = await s.call("deploys_morning", { offline: true });
+  check("morning: offline, default 24 hours", !moOff.error && /morning --hours 24 --json --no-notify --no-file --offline/.test(callLog()), moOff.text);
+  check("morning: more than 168 hours is refused", (await s.call("deploys_morning", { hours: 500 })).error === true);
+  const pr = await s.call("deploys_prs");
+  check("prs: the list, nothing run", !pr.error && /prs --json/.test(callLog()) && pr.structured?.summary?.conflicts === 1 && !/prs run/.test(callLog()), pr.text);
+
+  const cmp = await s.call("deploys_compare", { a: "app-web", b: "vercel:app-web-staging" });
+  check("compare: both names go to the CLI as two arguments", !cmp.error && /compare app-web vercel:app-web-staging --json/.test(callLog()) && cmp.structured?.result?.[1]?.differs === true, cmp.text);
+  check("compare: a name that looks like an option is refused", (await s.call("deploys_compare", { a: "--help", b: "x" })).error === true && !/compare --help/.test(callLog()));
+  // Keys in what waits: exit 1 with JSON is the answer, masked again and one line each; no JSON is an error.
+  let sec = await s.call("deploys_secrets", { project: "app-web" });
+  check("secrets: exit 1 with hits is an answer, not an error", !sec.error && sec.structured?.found === 2 && sec.structured?.hits?.length === 2 && /secrets app-web --json/.test(callLog()), sec.text);
+  check("secrets: a token in a hit is masked again, control characters go", !/ghp_abcdefghijklmnop1234/.test(sec.text) && !/\u001b/.test(sec.text) && !/\\u001b/.test(sec.text), sec.text);
+  check("secrets: the note says the human checks first", /human checks them/.test(sec.structured?.note ?? ""), sec.text);
+  sec = await s.call("deploys_secrets", { project: "site" });
+  check("secrets: nothing found is said", !sec.error && sec.structured?.found === 0 && /No added line/.test(sec.structured?.note ?? ""), sec.text);
+  sec = await s.call("deploys_secrets", { project: "api" });
+  check("secrets: a CLI error (exit 1, no JSON) is an error", sec.error && /no known repo/.test(sec.text), sec.text);
+  check("secrets: a name that looks like an option is refused", (await s.call("deploys_secrets", { project: "--stdin" })).error === true && !/secrets --stdin/.test(callLog()));
+  // Shipped, merges, report, schedule: the CLI arguments, the JSON as structuredContent.
+  const shp = await s.call("deploys_shipped", { project: "app-web", days: 30 });
+  check("shipped: project and days go to the CLI", !shp.error && /shipped app-web --days 30 --json/.test(callLog()) && shp.structured?.prs === 1, shp.text);
+  check("shipped: without a project, the default 7 days", !(await s.call("deploys_shipped")).error && /shipped --days 7 --json/.test(callLog()));
+  check("shipped: days over 366 is refused", (await s.call("deploys_shipped", { days: 400 })).error === true);
+  const mrg = await s.call("deploys_merges", { days: 3, owners: ["me", "acme-org"] });
+  check("merges: days and every owner go to the CLI", !mrg.error && /merges --days 3 --owner me --owner acme-org --json/.test(callLog()) && Array.isArray(mrg.structured?.rows), mrg.text);
+  check("merges: an owner that looks like an option or a path is refused", (await s.call("deploys_merges", { owners: ["--refresh"] })).error === true &&
+    (await s.call("deploys_merges", { owners: ["../x"] })).error === true && !/--owner --refresh/.test(callLog()));
+  check("merges: more than 90 days is refused", (await s.call("deploys_merges", { days: 91 })).error === true);
+  const rep = await s.call("deploys_report", { period: "month" });
+  check("report: month goes to the CLI as --month", !rep.error && /report --month --json/.test(callLog()) && rep.structured?.period === "month", rep.text);
+  check("report: week by default; another period is refused", (await s.call("deploys_report")).structured?.period === "week" && (await s.call("deploys_report", { period: "year" })).error === true);
+  const sch = await s.call("deploys_schedule");
+  check("schedule: status as JSON", !sch.error && /schedule status --json/.test(callLog()) && sch.structured?.at === "04:00" && sch.structured?.scheduled === true, sch.text);
+  const zn = await s.call("deploys_zones", { days: 3, zones: ["Europe/Berlin", "America/New_York"] });
+  check("zones: days and zones go to the CLI", !zn.error && /zones --days 3 --zones Europe\/Berlin,America\/New_York --json/.test(callLog()) && zn.structured?.configured === true, zn.text);
+  const znAt = await s.call("deploys_zones", { at: "18:00", date: "2026-12-14" });
+  check("zones: one time on a day", !znAt.error && /zones --at 18:00 --date 2026-12-14 --json/.test(callLog()) && znAt.structured?.window?.closed === true, znAt.text);
+  check("zones: a zone name with ../ is refused", (await s.call("deploys_zones", { zones: ["../etc/passwd"] })).error === true && !/passwd/.test(callLog()));
+  check("zones: date without at is refused", (await s.call("deploys_zones", { date: "2026-12-14" })).error === true);
+  const oc = await s.call("deploys_oncall");
+  check("oncall: today", !oc.error && /oncall --json/.test(callLog()) && oc.structured?.name === "team-web", oc.text);
+  const ocAt = await s.call("deploys_oncall", { date: "2026-12-24" });
+  check("oncall: a day, nobody set", !ocAt.error && /oncall at 2026-12-24 --json/.test(callLog()) && ocAt.structured?.swap === true && !/oncall (set|swap|rota|clear)/.test(callLog()), ocAt.text);
+  const ocList = await s.call("deploys_oncall", { list: true });
+  check("oncall: the list", !ocList.error && /oncall list --json/.test(callLog()) && ocList.structured?.result?.length === 2, ocList.text);
+  check("oncall: date and list together are refused", (await s.call("deploys_oncall", { date: "2026-12-24", list: true })).error === true);
+  const ow = await s.call("deploys_owners");
+  check("owners: the list, nothing set", !ow.error && /owners list --json/.test(callLog()) && ow.structured?.result?.[0]?.owner === "team-web [2J" && !/\u001b/.test(ow.text) && !/owners (set|remove)/.test(callLog()), ow.text);
+  const lim = await s.call("deploys_limits");
+  check("limits: the list with counts, nothing set", !lim.error && /limit list --json/.test(callLog()) && lim.structured?.result?.[0]?.max === 3, lim.text);
+
   const wt = await s.call("deploys_window_test", { when: "fri 16:00" });
   check("window_test: the time goes to the CLI as one argument", !wt.error && /window test fri 16:00 --json/.test(callLog()) && wt.structured?.denied === true, wt.text);
   const wtBad = await s.call("deploys_window_test", { when: "fri 16:00; rm -rf" });
@@ -550,6 +667,110 @@ r = await s.call("deploys_doctor");
 check("a CLI that does not answer times out", r.error && r.text.includes("did not finish") && Date.now() - t0 < 8000, r.text);
 s.stop();
 
+// The journal's analyses in one tool: the CLI arguments per report, defaults, project only where it is taken.
+{
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
+  await s.init();
+  const args = async (a) => { const x = await s.call("deploys_insight", a); return x.error ? `ERR ${x.text}` : x.structured?.args; };
+  check("insight: failing takes no days", (await args({ report: "failing" })) === "failing --json" && /no days/.test(await args({ report: "failing", days: 7 })));
+  check("insight: the default days per report", (await args({ report: "flaky" })) === "flaky --days 30 --json" && (await args({ report: "besttime" })) === "besttime --days 90 --json" &&
+    (await args({ report: "overdue" })) === "overdue --days 180 --json" && (await args({ report: "heatmap" })) === "heatmap --weeks 12 --json");
+  check("insight: days and project are passed", (await args({ report: "outages", days: 7, project: "app-web" })) === "outages --days 7 --project app-web --json" &&
+    (await args({ report: "trend", project: "app-web" })) === "trend app-web --days 30 --json" && (await args({ report: "heatmap", days: 10, project: "app-web" })) === "heatmap --weeks 2 --project app-web --json");
+  check("insight: project is refused where the CLI has none", /cannot be narrowed/.test(await args({ report: "flaky", project: "app-web" })));
+  check("insight: an unknown report or bad days is refused", /^ERR/.test(await args({ report: "quiet-days" })) && /^ERR/.test(await args({ report: "flaky", days: 0 })) && /^ERR/.test(await args({ report: "flaky", days: 400 })));
+  check("insight: a project that is no name is refused", /^ERR/.test(await args({ report: "slo", project: "--all" })));
+  s.stop();
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "", FAKE_FOUND: "1" });
+  await s.init();
+  let x = await s.call("deploys_insight", { report: "failing" });
+  check("insight: control characters from the journal do not come back", x.structured?.note === "pushed by someone [2J" && !/\u001b/.test(x.text), x.text);
+  check("insight: exit 1 of failing is its answer, not an error", !x.error && x.structured?.args === "failing --json" && !/\[exit/.test(x.text), x.text);
+  x = await s.call("deploys_insight", { report: "flaky" });
+  check("insight: exit 1 of another report is said", !x.error && /\[exit 1/.test(x.text), x.text);
+  s.stop();
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "", FAKE_INSIGHT_CUT: "1" });
+  await s.init();
+  x = await s.call("deploys_insight", { report: "flaky" });
+  check("insight: cut JSON is left out, nothing of it comes back", !x.error && /cut or not valid/.test(x.text) && !/hunter2-very-secret|ghp_abcdefghijklmnop1234/.test(x.text) && /\[exit 1/.test(x.text), x.text);
+  s.stop();
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "", FAKE_INSIGHT_TEXT: "1" });
+  await s.init();
+  x = await s.call("deploys_insight", { report: "flaky" });
+  check("insight: plain text instead of JSON is masked, the exit is said", !x.error && /journal unreadable/.test(x.text) && !/ghp_abcdefghijklmnop1234/.test(x.text) && /\[exit 2/.test(x.text), x.text);
+  s.stop();
+}
+
+// At most DEPLOYS_MCP_MAX_PARALLEL reading CLIs at once; the rest wait their turn, and all answer.
+{
+  s = start({ DEPLOYS_MCP_MAX_PARALLEL: "2", FAKE_SLEEP_ALL: "0.6" });
+  await s.init();
+  const t1 = Date.now();
+  const four = await Promise.all([1, 2, 3, 4].map(() => s.call("deploys_doctor")));
+  const took = Date.now() - t1;
+  check("four reads with DEPLOYS_MCP_MAX_PARALLEL=2 run two at a time, and all answer", four.every((x) => !x.error) && took >= 1150, `${took} ms ${JSON.stringify(four.map((x) => x.error))}`);
+  s.stop();
+  s = start({ FAKE_SLEEP_ALL: "0.6" });
+  await s.init();
+  const t2 = Date.now();
+  const three = await Promise.all([1, 2, 3].map(() => s.call("deploys_doctor")));
+  check("three reads run together by default", three.every((x) => !x.error) && Date.now() - t2 < 1150, `${Date.now() - t2} ms`);
+  s.stop();
+}
+
+// Completion: a name on two platforms is offered as platform:name.
+{
+  s = start({ FAKE_DUP: "1", FAKE_RENDER_KEY: "true" });
+  await s.init();
+  const c = (await s.request("completion/complete", { ref: { type: "ref/prompt", name: "rollback-check" }, argument: { name: "project", value: "app" } })).result?.completion;
+  check("completion: a name on two platforms comes as platform:name", c?.values?.includes("vercel:app-web") && c?.values?.includes("render:app-web") && !c?.values?.includes("app-web"), JSON.stringify(c));
+  s.stop();
+}
+
+// A journal larger than the server reads: the newest part is searched, and the answer says older entries were left out.
+{
+  s = start({ FAKE_BIG_JOURNAL: "1" });
+  await s.init();
+  const jb = await s.call("deploys_journal_search", { result: "failed" });
+  let b = null;
+  try { b = JSON.parse(inner(jb.text) ?? "null"); } catch { /* below */ }
+  check("journal search: a large journal still finds the newest entry", !jb.error && b?.entries?.[0]?.name === "app-web" && b?.entries?.[0]?.detail === "newest failure", jb.text.slice(0, 400));
+  check("journal search: says older entries were left out", b?.olderLeftOut === true, jb.text.slice(0, 400));
+  const all = await s.call("deploys_journal_search", { limit: 200 });
+  let ab = null;
+  try { ab = JSON.parse(inner(all.text) ?? "null"); } catch { /* below */ }
+  check("journal search: no half record from the cut", ab?.entries?.every((e) => /^20[0-9]{2}-/.test(e.at) && e.platform === "vercel"), all.text.slice(0, 400));
+  s.stop();
+}
+
+// A CLI that exited but left a child holding its stdout: the call ends with the exit code, not at the timeout.
+{
+  s = start({ FAKE_LEFTOVER: "1", DEPLOYS_MCP_TIMEOUT: "10" });
+  await s.init();
+  const t0 = Date.now();
+  const lo = await s.call("deploys_journal_verify");
+  check("a CLI that exited is done even while a child it left holds the output", !lo.error && lo.structured?.linked === 1 && Date.now() - t0 < 6000, `${Date.now() - t0} ms ${lo.text}`);
+  s.stop();
+  try { execFileSync("pkill", ["-f", "^sleep 20.34$"]); } catch { /* gone already */ }
+}
+
+// A slow call with a progressToken reports that it still runs; without one, nothing is sent.
+{
+  s = start({ FAKE_SLEEP_ALL: "1.3", DEPLOYS_MCP_PROGRESS_MS: "300" });
+  await s.init();
+  const pr = await s.request("tools/call", { name: "deploys_doctor", arguments: {}, _meta: { progressToken: "tok-1" } });
+  const ps = s.notes.filter((n) => n.method === "notifications/progress");
+  check("progress: a slow call with a token reports it still runs", !pr.result?.isError && ps.length >= 2 && ps.every((n) => n.params.progressToken === "tok-1") &&
+    ps.every((n, i) => i === 0 || n.params.progress > ps[i - 1].params.progress) && /deploys_doctor still running/.test(ps[0].params.message), JSON.stringify(ps));
+  const before = s.notes.length;
+  await new Promise((res) => setTimeout(res, 700));
+  check("progress: nothing more after the answer", s.notes.length === before, JSON.stringify(s.notes.slice(before)));
+  s.notes.length = 0;
+  await s.call("deploys_doctor");
+  check("progress: no token, no progress", !s.notes.some((n) => n.method === "notifications/progress"), JSON.stringify(s.notes));
+  s.stop();
+}
+
 // simulate and ledger get their own, longer timeout.
 s = start({ DEPLOYS_MCP_TIMEOUT: "1", FAKE_SLEEP_ALL: "2" });
 await s.init();
@@ -579,6 +800,7 @@ check("the flag adds deploy and rollback", all.some((t) => t.name === "deploys_d
 check("write tools say to ask the human first", all.filter((t) => /deploy$|rollback$/.test(t.name)).every((t) => /ask the human/i.test(t.description)));
 check("write tools are marked destructive", all.filter((t) => /deploy$|rollback$/.test(t.name)).every((t) => t.annotations?.destructiveHint === true));
 check("instructions say ask first", /ask the human first/.test(info2?.instructions ?? ""), info2?.instructions);
+check("instructions name the freeze and secrets checks before a deploy", /deploys_freeze/.test(info2?.instructions ?? "") && /deploys_secrets/.test(info2?.instructions ?? ""), info2?.instructions);
 
 writeFileSync(calls, "");
 r = await s.call("deploys_deploy", { project: "app-web" });
@@ -710,6 +932,57 @@ await s.init();
 r = await s.call("deploys_deploy", { project: "app-web" });
 check("DEPLOYS_MCP_CONFIRM=client trusts the client's approval", !r.error && JSON.parse(r.text).id === "dpl_1" && s.asked.length === 0, r.text);
 s.stop();
+
+// Preview-only: cancel stops only a build this server started itself.
+{
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "preview" }, { elicit: yes });
+  await s.init();
+  writeFileSync(calls, "");
+  r = await s.call("deploys_cancel", { project: "app-web", id: "dpl_1" });
+  check("preview-only: cancel of a build this server did not start is refused", r.error && /stops only builds it started itself/.test(r.text) && !/^cancel /m.test(callLog()), r.text);
+  r = await s.call("deploys_deploy", { project: "app-web", preview: true });
+  const c = await s.call("deploys_cancel", { project: "app-web", id: "dpl_1" });
+  check("preview-only: cancel of its own preview build works", !r.error && !c.error && /^cancel vercel:app-web dpl_1$/m.test(callLog()), r.text + c.text);
+  s.stop();
+}
+// The client cancels the call while the human is asked: a yes that comes later starts nothing.
+{
+  const late = (p) => new Promise((res) => setTimeout(() => res(yes(p)), 700));
+  const cdir = mkdtempSync(join(tmpdir(), "mcp-cancel-"));
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_MAX_PER_HOUR: "5", DEPLOYS_CONFIG: cdir }, { elicit: late });
+  await s.init();
+  writeFileSync(calls, "");
+  const id = s.nextId();
+  s.call("deploys_deploy", { project: "app-web" }).catch(() => {});
+  while (!s.asked.length) await new Promise((res) => setTimeout(res, 20));
+  s.raw({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: id, reason: "test" } });
+  await new Promise((res) => setTimeout(res, 1500));
+  let starts = [];
+  try { starts = JSON.parse(readFileSync(join(cdir, "mcp-starts.json"), "utf8")); } catch { /* none written */ }
+  check("a call canceled while the human is asked starts nothing", !/deploy-json/.test(callLog()) && starts.length === 0, callLog() + JSON.stringify(starts));
+  s.stop();
+  rmSync(cdir, { recursive: true, force: true });
+}
+// The start log is locked by another server (a fresh lock): refused, the hourly cap is not skipped.
+{
+  const dir = mkdtempSync(join(tmpdir(), "mcp-lock-"));
+  mkdirSync(join(dir, "mcp-starts.json.lock"));
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_MAX_PER_HOUR: "5", DEPLOYS_CONFIG: dir }, { elicit: yes });
+  await s.init();
+  writeFileSync(calls, "");
+  r = await s.call("deploys_deploy", { project: "app-web" });
+  check("a locked start log refuses the start instead of skipping the hourly cap", r.error && /is locked/.test(r.text) && !/deploy-json/.test(callLog()), r.text);
+  s.stop();
+  // A stale lock (older than 10 s) is taken over.
+  const old = new Date(Date.now() - 60_000);
+  utimesSync(join(dir, "mcp-starts.json.lock"), old, old);
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_MAX_PER_HOUR: "5", DEPLOYS_CONFIG: dir }, { elicit: yes });
+  await s.init();
+  r = await s.call("deploys_deploy", { project: "app-web" });
+  check("a stale lock is taken over", !r.error && JSON.parse(readFileSync(join(dir, "mcp-starts.json"), "utf8")).length === 1, r.text);
+  s.stop();
+  rmSync(dir, { recursive: true, force: true });
+}
 
 // The hourly cap survives a restart of the server: a second process sees the first one's starts.
 {
@@ -884,6 +1157,11 @@ for (const [args, why] of [[{ session: "--all", text: "x" }, "a session that loo
 }
 r = await s.call("deploys_control_abort", { session: "--yes" });
 check("control abort: a session that looks like an option is refused", r.error === true && callLog() === "", r.text + callLog());
+r = await s.call("deploys_control_send", { session: "s1-abcd", text: "please \u202estop" });
+check("control send: invisible or direction characters are refused", r.error === true && /invisible/.test(r.text) && callLog() === "", r.text + callLog());
+rmSync(join(dirname(calls), "grow.n"), { force: true });
+r = await s.call("deploys_control_abort", { session: "s1-abcd" });
+check("control abort: the listed command is one line and masked", !r.error && !/\u202e|abcdef123/.test(s.asked.at(-1)?.message ?? "") && /npm test/.test(s.asked.at(-1)?.message ?? "") && /--yes --json/.test(callLog()), (s.asked.at(-1)?.message ?? "") + r.text);
 r = await s.call("deploys_desktop_close", {});
 check("desktop close: the human confirms first, the running one is named", ctlAnswer.action === "accept" && /Done one/.test(s.asked.at(-1)?.message ?? "") && !/Gone one/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
 check("desktop close: ended after the yes, with --yes", !r.error && /desktop-sessions close --idle-hours 4 --yes/.test(callLog()), r.text + callLog());
@@ -891,6 +1169,20 @@ writeFileSync(calls, "");
 ctlAnswer = { action: "decline" };
 r = await s.call("deploys_desktop_close", {});
 check("desktop close: declined, nothing ended", r.error && !/desktop-sessions close/.test(callLog()), r.text + callLog());
+s.stop();
+// A call or session that qualifies only after the human was asked is not ended under that yes.
+s = start({ DEPLOYS_MCP_SESSION_CONTROL: "1", FAKE_GROW: "1" }, { elicit: () => ({ action: "accept", content: { confirm: true } }) });
+await s.init();
+writeFileSync(calls, "");
+rmSync(join(dirname(calls), "grow.n"), { force: true });
+r = await s.call("deploys_control_abort", { session: "s1-abcd" });
+check("control abort: a list that grew while the human was asked is refused", r.error && /differs from the one confirmed/.test(r.text) && !/--yes/.test(callLog()), r.text + callLog());
+writeFileSync(join(dirname(calls), "grow.n"), "1"); // the first look (desktop-sessions --json) does not count
+r = await s.call("deploys_desktop_close", {});
+check("desktop close: a list that grew while the human was asked is refused", r.error && /differs from the one confirmed/.test(r.text) && !/desktop-sessions close/.test(callLog()), r.text + callLog());
+s.stop();
+s = start({ DEPLOYS_MCP_SESSION_CONTROL: "1" }, { elicit: () => ctlAnswer });
+await s.init();
 ctlAnswer = { action: "accept", content: { confirm: true } };
 writeFileSync(calls, "");
 r = await s.call("deploys_desktop_archive", { ids: ["local_aaaa0001", "local_x;rm"] });

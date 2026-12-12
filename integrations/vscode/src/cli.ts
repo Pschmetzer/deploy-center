@@ -5,7 +5,7 @@ import { ChildProcess, spawn } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { Freeze, HistoryRow, MonthCost, OpenOutage, parseFreeze, parseHistory, parseMonthCost, parseOutages } from "./insights";
+import { Freeze, HistoryRow, MonthCost, OpenOutage, parseFreeze, parseHistory, parseMonthCost, parseOutages, parseTimeline, TimelineEntry } from "./insights";
 import { mergeProjects, parseArray, PlanTotal, Project } from "./model";
 import { t } from "./i18n";
 
@@ -222,6 +222,12 @@ export async function loadOutages(run: Runner, timeoutMs: number): Promise<OpenO
   return r.code === 0 ? parseOutages(r.stdout) : null;
 }
 
+/** `deploys timeline --days <n> --limit 200 --json`: what happened, newest first. Reads the local journal only. */
+export async function loadTimeline(run: Runner, days: number, timeoutMs: number): Promise<TimelineEntry[] | null> {
+  const r = await run(["timeline", "--days", String(days), "--limit", "200", "--json"], timeoutMs);
+  return r.code === 0 ? parseTimeline(r.stdout) : null;
+}
+
 /** `deploys history <project> 20 --json`: the newest deploys, for the rollback preview. Null when unreadable. */
 export async function loadHistory(run: Runner, p: { ref: string }, timeoutMs: number): Promise<HistoryRow[] | null> {
   const r = await run(["history", p.ref, "20", "--json"], timeoutMs);
@@ -280,6 +286,46 @@ export async function loadCaps(run: Runner, timeoutMs: number): Promise<Map<stri
 /** What the platform can do: the CLI's answer when it gave one, else the list above; an unknown platform can do none of it. */
 export function capsOf(platform: string): Caps {
   return reported?.get(platform) ?? KNOWN_CAPS[platform] ?? NONE;
+}
+
+/** What `deploys preview <p> --json` says about a production deploy of one project. It starts nothing. */
+export interface DeployPreview {
+  verdict: string;
+  commits: number | null;
+  risk: { level: string; reasons: string[] };
+  freeze: { denied: boolean; reason: string | null };
+  rule: { name: string; action: string } | null;
+  budget: { monthlyUsd: number | null; spentUsd: number | null; over: boolean } | null;
+  checklist: string[];
+}
+
+/** Null unless it is that answer and says it started nothing. */
+export function parseDeployPreview(stdout: string): DeployPreview | null {
+  let v: unknown;
+  try { v = JSON.parse(stdout.trim()); } catch { return null; }
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  if (o.startedNothing !== true || typeof o.verdict !== "string") return null;
+  const obj = (x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? x as Record<string, unknown> : null);
+  const str = (x: unknown) => (typeof x === "string" && x ? x : null);
+  const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+  const strs = (x: unknown) => (Array.isArray(x) ? x.filter((y): y is string => typeof y === "string" && y !== "") : []);
+  const risk = obj(o.risk), freeze = obj(o.freeze), rule = obj(o.rule), budget = obj(o.budget), commits = obj(o.commits);
+  return {
+    verdict: o.verdict,
+    commits: num(commits?.count),
+    risk: { level: str(risk?.level) ?? "unknown", reasons: strs(risk?.reasons).slice(0, 5) },
+    freeze: { denied: freeze?.denied === true, reason: str(freeze?.reason) },
+    rule: rule && str(rule.name) && str(rule.action) ? { name: str(rule.name) as string, action: str(rule.action) as string } : null,
+    budget: budget ? { monthlyUsd: num(budget.monthlyUsd), spentUsd: num(budget.spentUsd), over: budget.over === true } : null,
+    checklist: strs(o.checklist).slice(0, 8),
+  };
+}
+
+/** `deploys preview <ref> --json`: risk, rule, window and budget for the deploy question. Null when it cannot be read. */
+export async function loadDeployPreview(run: Runner, p: { ref: string }, timeoutMs: number): Promise<DeployPreview | null> {
+  const r = await run(["preview", p.ref, "--json"], timeoutMs);
+  return r.code === 0 ? parseDeployPreview(r.stdout) : null;
 }
 
 /** The arguments that start one deploy: `deploys <provider> deploy-json <name> [--preview]`. */
@@ -353,8 +399,18 @@ export function cancelArgs(p: { platform: string; name: string }): string[] {
 }
 
 /** logs, notes and open take the name, or platform:name when it is on two platforms. */
-export function projectArgs(verb: "logs" | "notes" | "open", p: { ref: string }, ...rest: string[]): string[] {
+export function projectArgs(verb: "logs" | "notes" | "open" | "diff" | "explain", p: { ref: string }, ...rest: string[]): string[] {
   return [verb, p.ref, ...rest];
+}
+
+/** `deploys snooze <ref> <6h|1d|…>` leaves a project out of "waiting" for a while; null undoes it (`--undo`). Deploys nothing. */
+export function snoozeArgs(p: { ref: string }, duration: string | null): string[] {
+  return ["snooze", p.ref, duration ?? "--undo"];
+}
+
+/** The local time from the CLI's sentence "… until 2026-12-13 09:00; back sooner: …", or null. */
+export function snoozeUntil(stdout: string): string | null {
+  return /until (\d{4}-\d{2}-\d{2} \d{2}:\d{2})/.exec(stdout)?.[1] ?? null;
 }
 
 /** What a started deploy says: {id, url?, state}. */

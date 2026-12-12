@@ -75,7 +75,17 @@ enum DesktopSessionsText {
         }
     }
 
-    static func open(_ s: DesktopSessionsSnapshot.Session) {
+    /// Claude opens only sessions of the account signed in now; for any other it does nothing at all. So for those
+    /// say which account to switch to instead of sending a link that is silently dropped.
+    @MainActor static func open(_ s: DesktopSessionsSnapshot.Session, in a: DesktopSessionsSnapshot.Account) {
+        guard a.active else {
+            let n = NSAlert()
+            n.messageText = L("Signed in to another account", "Anderes Konto angemeldet")
+            n.informativeText = L("“\(name(s))” belongs to \(Demo.mask(a.label)). Claude only opens sessions of the account that is signed in. Switch to that account in Claude (profile, bottom left), then click again.",
+                                  "„\(name(s))“ gehört zu \(Demo.mask(a.label)). Claude öffnet nur Sitzungen des angemeldeten Kontos. In Claude zu diesem Konto wechseln (Profil unten links), dann noch einmal klicken.")
+            NSApp.activate(ignoringOtherApps: true)
+            n.runModal(); return
+        }
         if let u = URL(string: s.openUrl), u.scheme == "claude" { NSWorkspace.shared.open(u) }
     }
 
@@ -284,7 +294,7 @@ struct DesktopSessionsMenuSection: View {
                     }
                     ForEach(a.sessions.filter { $0.state == "stopped" }.prefix(10)) { x in
                         Button(L("   Open in Claude: ", "   In Claude öffnen: ") + DesktopSessionsText.name(x) + " – " + DesktopSessionsText.reason(x)) {
-                            DesktopSessionsText.open(x)
+                            DesktopSessionsText.open(x, in: a)
                         }
                     }
                     Text(DesktopSessionsText.hint).font(.caption)

@@ -173,9 +173,10 @@ disk_measure_one() {  # disk_measure_one <id> <seconds> <dir>
         if [ "$to" = 0 ]; then kb=$(( kb - ${o% *} )); [ "$kb" -ge 0 ] || kb=0; else kb=0; fi
       fi ;;
   esac
-  jq -nc --arg id "$id" --argjson kb "${kb:-0}" --argjson to "${to:-0}" --argjson parts "$parts" \
+  local old=0; [ "$id" != xcode ] || old="$(disk_xcode_old_kb)"  # here: inside this category's time limit
+  jq -nc --arg id "$id" --argjson kb "${kb:-0}" --argjson to "${to:-0}" --argjson parts "$parts" --argjson old "${old:-0}" \
     --argjson paths "$(printf '%s\n' "${paths[@]+"${paths[@]}"}" | sed "s#^$HOME#~#" | jq -Rsc 'split("\n") | map(select(length > 0))')" \
-    '{id:$id, kb:$kb, timedOut:($to == 1), paths:$paths, parts:$parts}' > "$dir/$id.json.tmp" && mv -f "$dir/$id.json.tmp" "$dir/$id.json"
+    '{id:$id, kb:$kb, timedOut:($to == 1), paths:$paths, parts:$parts} + (if $id == "xcode" then {oldKB:$old} else {} end)' > "$dir/$id.json.tmp" && mv -f "$dir/$id.json.tmp" "$dir/$id.json"
 }
 
 # Measures every category at once; writes and prints the report.
@@ -216,7 +217,7 @@ disk_measure() {
     map(if .timedOut and ($prev[.id] != null) then .kb = $prev[.id] | .stale = true else . end) |
     map(.freeableKB = (if .action != "auto" then 0
       elif .id == "docker" then ([.parts[] | select(.name == "Build Cache" or .name == "Images") | .reclaimableKB] | add // 0)
-      elif .id == "simulators" or .id == "tmp" then 0 else .kb end)) |
+      elif .id == "xcode" then (.oldKB // 0) elif .id == "simulators" or .id == "tmp" then 0 else .kb end)) |
     ($df | split(" ") | map(tonumber? // 0)) as $d |
     {time:$time, diskKB:($d[0] // 0), usedKB:($d[1] // 0), freeKB:($d[2] // 0), measuredKB:(map(.kb) | add // 0),
      autoKB:(map(.freeableKB) | add // 0), categories:.} |
@@ -378,7 +379,7 @@ disk_steps() {  # disk_steps <report json>
   command -v brew >/dev/null 2>&1 && printf 'brew\t%s\t%s\n' "$(disk_k brew)" "brew cleanup -s"
   local dd="$HOME/Library/Developer/Xcode/DerivedData" old
   if [ -d "$dd" ]; then
-    old="$(find "$dd" -mindepth 1 -maxdepth 1 -type d -mtime +7 2>/dev/null)"
+    old="$(disk_xcode_old)"
     [ -z "$old" ] || printf 'xcode\t%s\t%s\n' "$(printf '%s\n' "$old" | tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}')" "Xcode DerivedData older than 7 days ($(printf '%s\n' "$old" | wc -l | tr -d ' ') folders)"
   fi
   local tmpold
@@ -445,8 +446,10 @@ disk_run_step() {  # disk_run_step <id>
        esac) ;;
     brew) brew cleanup -s ;;
     xcode)
-      if declare -F perf_xcode_up >/dev/null && perf_xcode_up; then echo "Xcode runs: DerivedData left alone."; return 0; fi
-      find "$HOME/Library/Developer/Xcode/DerivedData" -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec rm -rf -- {} + ;;
+      if disk_xcode_busy || { declare -F perf_xcode_up >/dev/null && perf_xcode_up; }; then echo "Xcode or a build runs: DerivedData left alone."; return 0; fi
+      local l e rc=0; l="$(disk_xcode_old)"
+      if [ -n "$l" ]; then while IFS= read -r e; do rm -rf -- "$e" || rc=1; done <<<"$l"; fi
+      return "$rc" ;;
     simulators) disk_sim_free ;;
     wt-deps) disk_wtdeps_run ;;
     worktrees-done)

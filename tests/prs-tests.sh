@@ -207,10 +207,20 @@ cli prs set perDay 8 >/dev/null
 
 # --- Claude not available (usage limit): resolves are skipped, not counted as failed ---
 rm -f "$DEPLOYS_CONFIG/prs-state.json"; answer
-PRS_CLAUDE_PROBE='echo {"is_error":true,"result":"You have hit your weekly limit"}' cli prs run --yes >/dev/null
+cat > "$tmp/probe-limit" <<'SH'
+#!/bin/sh
+echo '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":2000000000,"rateLimitType":"seven_day","unifiedWindows":{"seven_day":{"utilization":1,"resetsAt":2000000000,"status":"rejected"}}}}'
+echo '{"type":"result","is_error":true,"result":"You have hit your weekly limit"}'
+SH
+chmod +x "$tmp/probe-limit"
+PRS_CLAUDE_EMAIL=dev@example.com PRS_CLAUDE_PROBE="$tmp/probe-limit" cli prs run --yes >/dev/null
 state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
 expect "Claude down: skipped with the reason" "$(skip 8)" "Claude is not available: You have hit your weekly limit"
-expect "Claude down: notified once" "$(jq '.claudeDownNotified > 0' <<<"$state")" true
+expect "Claude down: notified once" "$(jq '.notified > 0' "$DEPLOYS_CONFIG/claude-account.json")" true
+expect "Claude down: the account in the report" "$(PRS_CLAUDE_EMAIL=dev@example.com cli prs --json | jq -c '.claude | [.email, .down, .why, .limit.unifiedWindows.seven_day.utilization, .limit.resetsAt]')" '["dev@example.com",true,"You have hit your weekly limit",1,2000000000]'
+expect "prs claude: the limit, asked now" "$(PRS_CLAUDE_EMAIL=dev@example.com PRS_CLAUDE_PROBE="$tmp/probe-limit" cli prs claude | grep -c 'seven_day: 100 % used')" 1
+expect "prs claude --cached: the account now, no Claude call" "$(PRS_CLAUDE_EMAIL=new@example.com PRS_CLAUDE_PROBE=false cli prs claude --cached --json | jq -c '[.email, .down]')" '["new@example.com",false]'
+expect "another account: not down" "$(PRS_CLAUDE_EMAIL=other@example.com cli prs --json | jq -c '.claude.down')" false
 expect "Claude down: no attempt counted" "$(jq '[.attempts // {} | keys[] | select(startswith("resolve:"))] | length' <<<"$state")" 0
 
 # --- the schedule: launchd every 5 minutes, the first pass only reports ---
@@ -225,6 +235,57 @@ expect "first pass: would merge" "$(grep -c 'would merge acme/web#2' <<<"$out")"
 expect "then the flag is gone" "$(jq '.firstRunPending' "$DEPLOYS_CONFIG/prs-state.json")" false
 cli prs schedule off >/dev/null
 expect "schedule off removes the job" "$([ -f "$tmp/launch/app.deploycenter.prs.plist" ] && echo there || echo gone)" gone
+
+
+# --- speed mode (lib/x-speed.sh): off by default, parallel workers per repo, no caps, several merges per base ---
+answer; rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json" "$DEPLOYS_CONFIG/speed.json" "$DEPLOYS_CONFIG/speed-state.json"; : > "$tmp/gh.log"
+export DEPLOYS_SPEED_CPUS=4 DEPLOYS_SPEED_LOAD=0.5 DEPLOYS_SPEED_IDLE=0
+expect "speed: off by default" "$(cli speed status --json | jq -c '[.on, .auto.enabled, .active, .deploy, .autofix, .workers]')" '[false,false,false,true,true,4]'
+expect "speed tick while off: nothing" "$(cli speed tick --once)" "speed: off"
+cli prs set autoMerge on >/dev/null; cli prs set perRun 1 >/dev/null; cli prs set mergesPerRun 1 >/dev/null
+cli speed set deploy off >/dev/null
+has_speed="$(cli speed on)"
+expect "speed on: the job" "$(grep -c '<string>speed</string><string>tick</string>' "$tmp/launch/app.deploycenter.speed.plist")" 1
+expect "speed on: starts at once" "$(grep -c '<key>RunAtLoad</key><true/>' "$tmp/launch/app.deploycenter.speed.plist")" 1
+expect "speed on: says so" "$(grep -c 'Speed mode is on' <<<"$has_speed")" 1
+out="$(cli speed tick --once)"
+expect "speed: both ready PRs merged in one round (no cap, several per base)" "$(grep -c 'pr merge' "$tmp/gh.log")" 2
+expect "speed: the worker is named in the output" "$(grep -c '^\[acme/web\]' <<<"$out" | awk '$1 > 0 {print "yes"}')" yes
+expect "speed: the events are in prs-state.json" "$(jq '[.events[] | select(.kind == "merge" and .result == "merged")] | length' "$DEPLOYS_CONFIG/prs-state.json")" 2
+expect "speed: one GraphQL read for the round" "$(grep -c 'author:@me' "$tmp/gh.log")" 1
+expect "speed: the per-repo lock is gone" "$(ls "$DEPLOYS_CONFIG/locks" 2>/dev/null | wc -l | tr -d ' ')" 0
+s="$(cli speed status --json)"
+expect "speed status: active, by hand, 2 merged" "$(jq -c '[.active, .reason, .lastRound.merged, .mergedLastHour]' <<<"$s")" '[true,"on by hand",2,2]'
+expect "speed status: merges per minute" "$(jq .mergesPerMinute <<<"$s")" 0.2
+expect "speed status: load" "$(jq -c .load <<<"$s")" '{"avg":0.5,"cpus":4,"percent":12}'
+out="$(DEPLOYS_SPEED_LOAD=3.8 cli speed tick --once)"
+expect "speed: waits above 90 % load" "$(grep -c 'waiting, the Mac is busy (load 3.8 on 4 cores' <<<"$out")" 1
+out="$(DEPLOYS_PRS_BRAKE="swap almost full" cli speed tick --once)"
+expect "speed: waits when swap is tight" "$(grep -c 'swap almost full' <<<"$out")" 1
+mkdir -p "$DEPLOYS_CONFIG/locks/prs"; echo "$$" > "$DEPLOYS_CONFIG/locks/prs/pid"
+expect "speed: a normal pass running: the tick waits" "$(cli speed tick --once | grep -c 'a pass of deploys prs is running')" 1
+rm -rf "$DEPLOYS_CONFIG/locks/prs"
+rm -f "$DEPLOYS_CONFIG/prs-state.json"; cli speed set deploy on >/dev/null
+out="$(cli speed tick --once)"
+expect "speed: after a round that merged, deploy-changed --yes runs" "$(grep -c '^\[deploy\]' <<<"$out" | awk '$1 > 0 {print "yes"}')" yes
+expect "speed: no autofix without a routine" "$(grep -c '^\[autofix\]' <<<"$out")" 0
+cli speed off >/dev/null
+expect "speed off: the job is gone" "$([ -f "$tmp/launch/app.deploycenter.speed.plist" ] && echo there || echo gone)" gone
+expect "speed off: not active" "$(cli speed status --json | jq -c '[.on, .active]')" '[false,false]'
+cli speed auto on --threshold 2 >/dev/null
+expect "auto on: the job is there" "$([ -f "$tmp/launch/app.deploycenter.speed.plist" ] && echo there || echo gone)" there
+rm -f "$DEPLOYS_CONFIG/prs-state.json"; : > "$tmp/gh.log"
+cli speed tick --once >/dev/null
+expect "auto: on by itself at the threshold, with the reason" "$(cli speed status --json | jq -r '.reason')" "auto: 8 pull requests to work on (threshold 2)"
+cli speed auto on --threshold 12 >/dev/null; cli speed tick --once >/dev/null
+expect "auto: stays on down to half the threshold" "$(cli speed status --json | jq -c '[.active, .reason]')" '[true,"auto: 8 pull requests left (off below 6)"]'
+cli speed auto on --threshold 100 >/dev/null
+expect "auto: below half the threshold it ends" "$(cli speed tick --once)" "speed: auto: 8 pull requests to work on, below the threshold 100"
+cli speed auto off >/dev/null
+expect "auto off: the job is gone" "$([ -f "$tmp/launch/app.deploycenter.speed.plist" ] && echo there || echo gone)" gone
+cli speed auto on --threshold 0 >/dev/null 2>&1; expect "auto: threshold 0 is refused" "$?" 2
+cli speed set workers 3 >/dev/null; expect "set workers" "$(cli speed status --json | jq .workers)" 3
+cli prs set autoMerge off >/dev/null; cli prs set perRun 2 >/dev/null; cli prs set mergesPerRun 10 >/dev/null
 
 [ "$fails" = 0 ] && echo "prs-tests: all ok" || echo "prs-tests: $fails failed"
 [ "$fails" = 0 ]

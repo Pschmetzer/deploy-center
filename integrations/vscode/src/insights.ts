@@ -249,3 +249,75 @@ export function rollbackDryText(name: string, platform: string, d: { known: bool
     ].filter(Boolean).join("\n"),
   };
 }
+
+/**
+ * The lines the deploy question adds from `deploys preview` (risk, what stops it, the rule, the budget, the checklist).
+ * Words from the CLI (reasons, checklist points) are shown as they are: they come from your own settings and repo checks.
+ */
+export function deployPreviewLines(pv: { verdict: string; risk: { level: string; reasons: string[] }; freeze: { denied: boolean; reason: string | null }; rule: { name: string; action: string } | null; budget: { monthlyUsd: number | null; spentUsd: number | null; over: boolean } | null; checklist: string[] } | null): string[] {
+  if (!pv) return [];
+  const out: string[] = [];
+  if (pv.freeze.denied) out.push(t("The deploy window is closed ({0}): the start will be refused.", pv.freeze.reason ?? t("closed time")));
+  if (pv.rule?.action === "hold") out.push(t("Rule \"{0}\" says hold.", pv.rule.name));
+  if (pv.budget?.over) out.push(t("Over the monthly budget: ${0} of ${1} spent.", pv.budget.spentUsd ?? "?", pv.budget.monthlyUsd ?? "?"));
+  const level = pv.risk.level;
+  if (level === "red" || level === "yellow" || level === "green") {
+    const word = level === "red" ? t("high") : level === "yellow" ? t("medium") : t("low");
+    out.push(t("Risk: {0}", word) + (pv.risk.reasons.length ? ` · ${pv.risk.reasons.join(" · ")}` : ""));
+  }
+  if (pv.checklist.length) out.push(t("Your checklist: {0}", pv.checklist.join(" · ")));
+  return out;
+}
+
+// ---- recent deploys (deploys timeline --json, the local journal) ----
+
+export interface TimelineEntry { at: string; platform: string; name: string; kind: string; detail: string }
+
+/** The entries of `deploys timeline --json`, newest first; null when it is not that answer. */
+export function parseTimeline(stdout: string): TimelineEntry[] | null {
+  let v: unknown;
+  try { v = JSON.parse(stdout.trim()); } catch { return null; }
+  const o = rec(v);
+  if (!o || !Array.isArray(o.entries)) return null;
+  const out: TimelineEntry[] = [];
+  for (const e of o.entries) {
+    const r = rec(e);
+    const at = r && str(r.at);
+    if (!r || !at) continue;
+    out.push({ at, platform: str(r.platform) ?? "", name: str(r.name) ?? "?", kind: str(r.kind) ?? "other", detail: plain(str(r.detail) ?? "") });
+  }
+  return out;
+}
+
+/** The journal names a platform by its id or its label ("vercel", "Vercel", "AWS Amplify"). */
+function samePlatform(journal: string, id: string, label: string): boolean {
+  const j = journal.toLowerCase();
+  return j === "" || j === id || j === label.toLowerCase();
+}
+
+/** Only the entries of the projects shown in this window (this repo's), unless every project is shown. */
+export function timelineFor(entries: TimelineEntry[], shown: { name: string; platform: string }[], label: (id: string) => string): TimelineEntry[] {
+  return entries.filter((e) => shown.some((p) => p.name === e.name && samePlatform(e.platform, p.platform, label(p.platform))));
+}
+
+/** The project an entry is about: the only one of that name, or the one on the entry's platform. */
+export function projectOf<P extends { name: string; platform: string }>(e: TimelineEntry, list: P[], label: (id: string) => string): P | undefined {
+  const named = list.filter((p) => p.name === e.name);
+  return named.length === 1 ? named[0] : named.find((p) => e.platform !== "" && samePlatform(e.platform, p.platform, label(p.platform)));
+}
+
+/** A codicon for a kind of entry: deploy, failed, rollback, cancelled, forced, note … */
+export function timelineIcon(kind: string): string {
+  if (/fail|error/i.test(kind)) return "$(error)";
+  if (/^rollback/i.test(kind)) return "$(history)";
+  if (/^cancel/i.test(kind)) return "$(debug-stop)";
+  if (/^forced/i.test(kind)) return "$(warning)";
+  if (kind === "deploy" || kind === "live") return "$(rocket)";
+  return "$(circle-small)";
+}
+
+/** "2026-11-19 10:30 UTC" from the journal's ISO time. */
+export function timelineWhen(at: string): string {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/.exec(at);
+  return m ? `${m[1]} ${m[2]} UTC` : at;
+}

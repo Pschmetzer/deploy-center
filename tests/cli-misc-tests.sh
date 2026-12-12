@@ -23,6 +23,14 @@ cli() {  # cli <args...>: stdout and stderr, the exit code on the last line
   printf '%s\n%s' "$out" "$rc"
 }
 
+# --- no command: a short overview; --help stays complete ---
+o="$(cli)"
+expect "no command: exit 2 (a wrong call)" "${o##*$'\n'}" 2
+has "no command: the overview points at --help" "$o" "All commands: deploys --help"
+[ "$(wc -l <<<"$o")" -lt 20 ] && ok "no command: short" || fail "no command: short" "$(wc -l <<<"$o") lines"
+h="$(PAGER=false cli --help)"
+has "--help without a terminal: not through the pager" "$h" "deploys doctor"
+
 # --- where ---
 w="$(RENDER_API_KEY=rnd_NOTAREALKEY0123456789 cli where)"
 has "where: version" "$w" "version      $(bash ./deploys --version)"
@@ -54,12 +62,51 @@ has "unknown command: points to help" "$u" "help"
 expect "--version: one line, a version number" "$(bash ./deploys --version | grep -cE '^[0-9]+\.[0-9]+\.[0-9]+$')" 1
 expect "--version matches VERSION" "$(bash ./deploys --version)" "$(tr -d '[:space:]' < VERSION)"
 
+# --- time limits, locks, journal ---
+lib() {  # lib <script>: run it with deploys sourced as a library
+  env PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/config" DEPLOYS_JOURNAL="$tmp/journal.jsonl" HOME="$tmp/home" NO_COLOR=1 bash -c ". ./deploys; $1" 2>&1
+}
+printf '#!/bin/bash\ntrap "" TERM\nsleep 30 &\necho $! > "%s"\nwait\nsleep 30\n' "$tmp/kid" > "$tmp/bin/deaf"; chmod +x "$tmp/bin/deaf"
+for call in "with_timeout 1 deaf" "DEPLOYS_CLI_TIMEOUT=1 cli_limit deaf"; do
+  rm -f "$tmp/kid"; s="$(date +%s)"; r="$(lib "rc=0; $call >/dev/null 2>&1 || rc=\$?; echo \$rc")"
+  expect "$call: exit 124" "$r" 124
+  [ "$(( $(date +%s) - s ))" -lt 10 ] && ok "$call: a program that ignores TERM does not hold it" || fail "$call" "took too long"
+  sleep 0.3; kill -0 "$(cat "$tmp/kid" 2>/dev/null)" 2>/dev/null && fail "$call: its child is gone" "still running" || ok "$call: its child is gone"
+done
+expect "with_timeout: the exit code of the command" "$(lib 'rc=0; with_timeout 5 bash -c "exit 7" || rc=$?; echo $rc')" 7
+
+j="$(lib 'journal_add cli ghp_NOTAREALTOKEN0123456789 note x; tail -n 1 "$DEPLOYS_JOURNAL"')"
+hasnt "journal: a token as a name is masked" "$j" NOTAREALTOKEN
+printf '{"at":"2026-01-01T00:00:00Z","name":"a"}\r\n' > "$tmp/journal.jsonl"
+lib 'journal_add cli web note hi' >/dev/null
+has "journal verify: CRLF lines keep the link" "$(DEPLOYS_JOURNAL="$tmp/journal.jsonl" lib 'env -u DEPLOYS_LIB bash ./deploys journal verify --json')" '"linked":1,"unlinked":0,"broken":[]'
+
+# mtime: GNU stat first, else BSD stat. lock_clear_stale gives back a lock a new holder made in between.
+printf '#!/bin/bash\n[ "$1" = -c ] && { echo 111; exit 0; }\necho 222\n' > "$tmp/bin/stat"; chmod +x "$tmp/bin/stat"
+expect "mtime: GNU stat" "$(lib 'mtime x')" 111
+printf '#!/bin/bash\n[ "$1" = -c ] && exit 1\necho 222\n' > "$tmp/bin/stat"
+expect "mtime: BSD stat" "$(lib 'mtime x')" 222
+rm -f "$tmp/bin/stat"
+: > "$tmp/a.lock"
+r="$(lib "mtime() { case \$1 in *.stale.*) echo 2 ;; *) echo 1 ;; esac; }; lock_clear_stale '$tmp/a.lock' 60; ls '$tmp' | grep -c 'a.lock'")"
+expect "lock_clear_stale: a lock made in between is given back" "$r" 1
+
 # --- help lists what the dispatcher knows (a command nobody can find is a command nobody uses) ---
 h="$(bash ./deploys help 2>&1)"
 for c in doctor changed deploy-changed plan deploy rollback cancel journal status watch logs history explain diff notes open ignore \
          certs creds idle list verify secrets risk ci window freeze digest timeline where triggers; do
   has "help: names $c" "$h" "deploys $c"
 done
+
+# --- tables, the followed log ---
+flib() { env PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 bash -c ". ./deploys; $1"; }
+t="$(flib "printf 'a\\t\\tc\\nxx\\tyy\\tzz\\n' | table")"
+row="$(sed -n 1p <<<"$t")"; two="$(sed -n 2p <<<"$t")"; row="${row%%c*}"; two="${two%%zz*}"
+expect "table: an empty field keeps its column" "${#row}" "${#two}"
+printf 'one\ntwo\n' > "$tmp/old"; printf 'seven\neight\n' > "$tmp/new"
+has "logs --follow: a gap is said" "$(flib "log_new_lines '$tmp/old' '$tmp/new' 2>&1")" "some lines may be missing"
+printf 'two\nthree\n' > "$tmp/new"
+expect "logs --follow: with an overlap only the new line" "$(flib "log_new_lines '$tmp/old' '$tmp/new' 2>&1")" "three"
 
 # --- vercel token from the keychain (instead of the refreshing CLI login) ---
 vt="$tmp/vt"; mkdir -p "$vt"
@@ -80,6 +127,33 @@ expect "vercel set-key: nothing reached the keychain" "$([ -f "$vt/saved" ] && e
 o="$(echo vcp_good | vcli vercel set-key)"
 has "vercel set-key: a good token is saved" "$o" "Saved."
 has "vercel set-key: under deploy-center-vercel" "$(cat "$vt/saved" 2>/dev/null)" "-s deploy-center-vercel -w vcp_good"
+
+# --- observer mode: every command is in one of two lists, and what writes is refused ---
+ro() { DEPLOYS_READONLY=1 env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_NO_GITHUB=1 bash ./deploys "$@" 2>&1; }
+refused=(
+  "deploy web" "rollback web" "cancel web" "deploy-changed --yes" "verify web" "freeze clear" "freeze remove 1"
+  "unlock web" "limit web off" "config import x.json --yes" "scan start" "check start" "nightly run" "autoship on" "autoship run --yes"
+  "autofix" "guard" "autodeploy allow web" "autodeploy revoke web" "vercel deploy web" "vercel map web o/r" "vercel autodeploy-off web"
+  "render deploy web" "render rollback web" "hook deploy web" "netlify on web" "speed on"
+)
+for c in "${refused[@]}"; do
+  # shellcheck disable=SC2086
+  has "observer: \"$c\" is refused" "$(ro $c)" "Observer mode"
+done
+hasnt "observer: freeze add only closes, so it is allowed" "$(ro freeze add fri 15:00)" "Observer mode"
+hasnt "observer: limit list only reads" "$(ro limit)" "Observer mode"
+# Every command of the dispatcher and of lib/x-*.sh is named here: a new one has to be sorted in. A command that changes
+# something on a platform or GitHub, or opens what was closed for starts, belongs in the guard (and in the list above).
+writes="autodeploy autofix autoship cancel check deploy deploy-at deploy-changed freeze guard limit nightly rollback scan unlock verify vercel render hook config jobs speed"
+reads="agenda ai after-hours ack badge besttime budget buildtimes bursts by-platform calendar certs changed changelog checklist ci claim clean compare control cost creds
+  costs desktop-sessions details diff digest disk doctor domains env-diff exit-codes explain export failing flaky forecast github-budget gitlab group handover health heatmap history hooks
+  idle ignore journal journal-check ledger lint list local-sessions lock logs merges metrics more morning note notes oncall open outages overdue owners pairs perf plan preview prepare
+  price prs quiet-days readonly recovery report repos risk rules schedule secrets sessions settings shipped simulate slo slowbuilds snooze status streak stranded tasks team
+  team-budget timeline tips trend triggers unignore update watch weeks whatsnew when where window worktree-deps zones completion providers self-update"
+names="$( { sed -n 's/^  "\([a-z][a-z-]*\)[ "*].*/\1/p' deploys; sed -n 's/^# x-command: \([a-z][a-z-]*\).*/\1/p' lib/x-*.sh; } | sort -u)"
+unsorted=""
+for c in $names; do case " $(echo $writes $reads) " in *" $c "*) ;; *) unsorted="$unsorted $c" ;; esac; done
+expect "observer: every command is sorted into writes or reads" "$unsorted" ""
 
 # A missing project name is a usage line, not bash's "unbound variable"
 for c in logs url latest has; do

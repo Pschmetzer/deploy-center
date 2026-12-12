@@ -91,6 +91,11 @@ for f in providers/*.sh; do
   expect "$p: json has every field" "$(echo "$out" | jq -c --argjson f "$FIELDS" '[.[] | . as $e | $f[] | . as $k | select($e | has($k) | not)] | unique' 2>&1)" "[]"
   expect "$p: phase is in the enum" "$(echo "$out" | jq -c --argjson ph "$PHASES" '[.[] | select(.phase != null and (.phase as $x | $ph | index($x) | not)) | .name]' 2>&1)" "[]"
   expect "$p: each phase is the expected one" "$(echo "$out" | jq -cS 'map({(.name): .phase}) | add' 2>&1)" "$(jq -cS . "tests/fixtures/$p/expect.json")"
+  # The newest attempt's id comes with every row that has a phase (the app and autofix read it); a hook has no ids.
+  [ "$p" = hook ] || expect "$p: a row with a phase has latestId" "$(echo "$out" | jq -c '[.[] | select(.phase != null and .latestId == null) | .name]')" "[]"
+  # Read one at a time or several at once (DEPLOYS_PARALLEL): the same list, no row lost or doubled.
+  expect "$p: json is the same read one at a time" "$(cli "$p" "$p" json | jq -cS 'map(del(.lastCheckedAt)) | sort_by(.id)' 2>&1 | cksum)" \
+    "$(DEPLOYS_PARALLEL=1 cli "$p" "$p" json | jq -cS 'map(del(.lastCheckedAt)) | sort_by(.id)' 2>&1 | cksum)"
   expect "$p: building follows the phase" "$(echo "$out" | jq -c '[.[] | select(.building != (.phase == "queued" or .phase == "building")) | .name]')" "[]"
   expect "$p: names are remembered with platform and id" \
     "$(jq -c --arg p "$p" '[.[] | select(.platform == $p)] | length' "$tmp/config-$p/names.json" 2>&1)" "$(echo "$out" | jq length)"
@@ -130,6 +135,20 @@ for f in providers/*.sh; do
     done
   fi
   expect "$p: _has gives the id" "$(lib "$p" "${p}_has $CONTRACT_NAME")" "$CONTRACT_ID"
+  # A deploy id goes into an API path (a POST for cancel): one that could climb out of it ("../x",
+  # "a/b?c") is refused before any call. `deploys cancel <name> <id>` checks only the name.
+  # Amplify passes the id to the aws CLI as one argument, never into a path; a hook has no API.
+  if [ "$p" != amplify ] && [ "$p" != hook ]; then
+    for v in cancel status cli_status; do
+      declare_v="$(lib "$p" "declare -F ${p}_$v >/dev/null && echo yes")"
+      [ "$declare_v" = yes ] || continue
+      [ "$p:$v" != vercel:cli_status ] || continue   # `deploys vercel status <deployment id>`: no project first
+      for bad in '../x' 'a/b?c'; do
+        : > "$CALLS"; lib "$p" "${p}_$v $CONTRACT_ID '$bad'" >/dev/null; frc=$?
+        expect "$p: _$v refuses the deploy id \"$bad\" without a call" "$([ "$frc" != 0 ] && echo fails || echo "rc 0"):$(grep -c . "$CALLS")" "fails:0"
+      done
+    done
+  fi
   for v in status latest; do
     if [ "$v" = status ]; then s="$(lib "$p" "${p}_status $CONTRACT_ID $CONTRACT_DEPLOY")"; else s="$(lib "$p" "${p}_latest $CONTRACT_ID")"; fi
     IFS=$'\t' read -r sid sph sraw <<<"$s"

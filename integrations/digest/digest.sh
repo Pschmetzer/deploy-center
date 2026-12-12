@@ -46,7 +46,7 @@ done
 repo="${DEPLOYS_DIGEST_REPO:-}"
 workflow="${DEPLOYS_DIGEST_WORKFLOW:-approve-deploy.yml}"
 urls="$(webhook_urls)" || exit 1
-url="$(printf '%s\n' "$urls" | head -n 1)"
+url="$(printf '%s\n' "$urls" | head -n 1)"   # only "is there one": --post goes to every target, as notify.sh does
 if [ -n "$repo" ]; then
   [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "DEPLOYS_DIGEST_REPO must be owner/repo" >&2; exit 1; }
   [[ "$workflow" =~ ^[A-Za-z0-9_.-]+\.ya?ml$ ]] || { echo "DEPLOYS_DIGEST_WORKFLOW must be a file name like approve-deploy.yml" >&2; exit 1; }
@@ -161,9 +161,10 @@ done
 
 digest="$(jq -s --arg date "$today" --arg title "$title" --argjson partial "$partial" '
   {date:$date, title:$title, partial:$partial, projects:.,
-   # A name on two platforms is listed as platform:name (approve-deploy.yml reads that form). A name
+   # A name on two platforms is listed as platform:name (approve-deploy.yml reads that form), so is a project
+   # named "all" (alone, "all" means everything waiting). A name
    # with other characters cannot be approved by name and is left out (said on stderr below).
-   names:(. as $all | map(.name as $n | (if (($all | map(select(.name == $n)) | length) > 1) and .platform then "\(.platform):\($n)" else $n end)
+   names:(. as $all | map(.name as $n | (if ((($all | map(select(.name == $n)) | length) > 1) or $n == "all") and .platform then "\(.platform):\($n)" else $n end)
             | select(test("^([a-z0-9]+:)?[A-Za-z0-9._-]+$")))
           | reduce .[] as $x ([]; if index($x) then . else . + [$x] end)),
    # Distinct pull requests (two projects of one repo share them), not one per project.
@@ -179,7 +180,9 @@ if [ "$json" = 1 ]; then echo "$digest"; [ -n "$out" ] && echo "$digest" > "$out
 # or load images (brackets and backticks are escaped, so ![](https://…) is plain text). At most 20
 # pull requests per project, the rest behind the compare link.
 markdown="$(jq -r '
-  def safe: tostring | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("@"; "@\u200b") | gsub("!\\["; "!\u200b[") | gsub("(?<c>[\\[\\]`])"; "\\\(.c)");
+  # A bare address would still become a link (GitHub links https://… and www.…): a zero-width space breaks it.
+  def safe: tostring | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("@"; "@\u200b") | gsub("!\\["; "!\u200b[") | gsub("(?<c>[\\[\\]`])"; "\\\(.c)")
+    | gsub("://"; ":\u200b//") | gsub("(?<w>[Ww][Ww][Ww])\\."; "\(.w)\u200b.");
   def kindtxt: if .kind == "agent" then "agent" + (if (.why | type) == "array" and (.why | length) > 0 then " (" + (.why | map(safe) | join(", ")) + ")" elif (.why | type) == "string" then " (\(.why | safe))" else "" end) else .kind end;
   "# \(.title)", "",
   (if (.projects | length) == 0 then "Nothing waiting: every project is on its newest commit."
@@ -275,7 +278,8 @@ if [ "$post" = 1 ]; then
   text="$(jq -r '
     # A PR title is written by whoever opened the PR: no @mentions, and no [text](url) or <url|text>
     # (a fake "Approve" link next to the real button in Discord, Teams, Matrix or Slack).
-    def safe: tostring | gsub("@"; "@\u200b") | gsub("\\["; "(") | gsub("\\]"; ")") | gsub("<"; "\u2039") | gsub(">"; "\u203a") | gsub("[\u0000-\u001f\u202a-\u202e\u2066-\u2069]"; " ");
+    def safe: tostring | gsub("@"; "@\u200b") | gsub("\\["; "(") | gsub("\\]"; ")") | gsub("<"; "\u2039") | gsub(">"; "\u203a") | gsub("[\u0000-\u001f\u202a-\u202e\u2066-\u2069]"; " ")
+      | gsub("://"; ":\u200b//") | gsub("(?<w>[Ww][Ww][Ww])\\."; "\(.w)\u200b.");
     "\(.title)",
     (if .partial then "(List incomplete: some projects could not be read.)" else empty end),
     (if (.prsUnread // 0) > 0 then "(\(.prsUnread) PR(s) could not be read: counted as human.)" else empty end),
@@ -292,13 +296,19 @@ Nothing deploys until a person approves${repo:+ (projects: $names_csv)}."
 Issue: $issue_url (label deploy-approved)"
     [ -n "$approve_url" ] && { link="$approve_url"; label="Approve deploy"; }
   fi
-  format="$(webhook_format "$url")"
-  webhook_body "$format" "$text" "$link" "$label"
-  if [ "$dry" = 1 ]; then printf 'format: %s\n%s\n' "$format" "$WEBHOOK_BODY"
-  else webhook_send "$url" "$format"; echo "Posted ($format)."; fi
+  # Every target (DEPLOYS_NOTIFY_URL, _URLS, _URL_FILE): one that fails does not stop the others; exit 1 at the end.
+  [ -n "$urls" ] || urls="(no url)"   # a dry run without a URL: one pass with the default format
+  while IFS= read -r u; do
+    [ -n "$u" ] || continue
+    format="$(webhook_format "$u")"
+    webhook_body "$format" "$text" "$link" "$label" || { post_rc=1; continue; }
+    if [ "$dry" = 1 ]; then printf 'format: %s\n%s\n' "$format" "$WEBHOOK_BODY"; continue; fi
+    if webhook_send "$u" "$format"; then echo "Posted ($format)."; else post_rc=1; fi
+  done <<<"$urls"
 fi
 
 [ "$post" = 1 ] || [ "$issue" = 1 ] || printf '%s\n%s\n' "$markdown" "${howto:+
 ## Approve
 
 $howto}"
+exit "${post_rc:-0}"
