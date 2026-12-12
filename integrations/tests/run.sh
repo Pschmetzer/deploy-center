@@ -781,7 +781,7 @@ if command -v ruby >/dev/null; then
   rm -f "$DEPLOYS_CONFIG/ignored.json"
   SCOPE=me/app run_step changed.sh; expect "action: scope: this repo's changes count" "$(grep '^count=' "$tmp/out")" "count=2"
   rm -f "$DEPLOYS_CONFIG/ignored.json"
-  expect "action: a deploy: typo warns" "$(: > "$tmp/out"; DEPLOY_IN=True GITHUB_OUTPUT="$tmp/out" GITHUB_STEP_SUMMARY="$tmp/sum" bash "$tmp/changed.sh" 2>&1 | grep -c '::warning::deploy: "True"')" "1"
+  expect "action: a deploy: typo warns" "$(: > "$tmp/out"; DEPLOY_IN=yes GITHUB_OUTPUT="$tmp/out" GITHUB_STEP_SUMMARY="$tmp/sum" bash "$tmp/changed.sh" 2>&1 | grep -c '::warning::deploy: "yes"')" "1"
   DEPLOY_IN=true EVENT_NAME=pull_request_target run_step changed.sh; expect "action: deploy: true under pull_request_target is refused" "$?" 1
   DEPLOY_IN=true EVENT_NAME=pull_request_target ALLOW_UNTRUSTED=true run_step changed.sh; expect "action: allow-untrusted-event allows it" "$?" 0
   for ev in issues issue_comment pull_request_review_comment discussion_comment watch; do
@@ -831,6 +831,7 @@ if command -v ruby >/dev/null; then
   MAX_COST=abc run_step changed.sh; expect "action max-cost: a limit that is no number is refused" "$?" 1
   # "True" reaches the deploy step (if: ignores case), so it must stop here; so must a switch that would be ignored.
   DEPLOY_IN=True run_step changed.sh; expect "action inputs: deploy: True is refused" "$?" 1
+  expect "action inputs: and no warning that claims it only reports" "$(DEPLOY_IN=True GITHUB_OUTPUT="$tmp/out" GITHUB_STEP_SUMMARY="$tmp/sum" bash "$tmp/changed.sh" 2>&1 | grep -c 'only reports')" "0"
   DEPLOY_IN=true DRY_RUN=yes run_step changed.sh; expect "action inputs: dry-run: yes is refused" "$?" 1
   DEPLOY_IN=true WHEN_GREEN=True run_step changed.sh; expect "action inputs: when-green: True is refused" "$?" 1
   DEPLOY_IN=true DRY_RUN=false WHEN_GREEN=true STRICT=false BY_RULES='' run_step changed.sh; expect "action inputs: true and false pass" "$?" 0

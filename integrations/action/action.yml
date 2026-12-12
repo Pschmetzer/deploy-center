@@ -15,7 +15,8 @@ inputs:
       "dry-run" writes the plan (what would be deployed) to the job summary and starts nothing.
       "setup" only sets up deploys for later steps of the job ($DEPLOYS, its config, the vercel CLI)
       and asks nothing.
-      Anything else only reports. Default: only report.
+      "True" or "TRUE" fails the step (write it in lower case). Anything else only reports.
+      Default: only report.
     required: false
     default: "false"
   only:
@@ -251,8 +252,8 @@ runs:
         BY_RULES: ${{ inputs.by-rules }}
       run: |
         set -euo pipefail
-        # A typo in deploy: ("True", "yes", "1") only reports; say so instead of looking like a success.
-        case "${DEPLOY_IN:-}" in true|false|dry-run|setup|"") ;; *) echo "::warning::deploy: \"${DEPLOY_IN:-}\" is not true, dry-run, setup or false: this run only reports and starts nothing." ;; esac
+        # A typo in deploy: ("yes", "1") only reports; say so instead of looking like a success. "True" fails below.
+        case "${DEPLOY_IN:-}" in [Tt][Rr][Uu][Ee]|false|dry-run|setup|"") ;; *) echo "::warning::deploy: \"${DEPLOY_IN:-}\" is not true, dry-run, setup or false: this run only reports and starts nothing." ;; esac
         # GitHub compares strings without case in `if:`, so "True" would reach the deploy step, but not the checks here.
         low="$(printf '%s' "${DEPLOY_IN:-}" | tr '[:upper:]' '[:lower:]')"
         if [ "$low" = true ] && [ "$DEPLOY_IN" != true ]; then echo "::error::deploy: write true in lower case, not \"$DEPLOY_IN\". Nothing was deployed."; exit 1; fi
