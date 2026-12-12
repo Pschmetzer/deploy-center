@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Autofix: `deploys autofix persist on` (switch in Settings > Claude > Autofix, off by default) hands a build over again when its Claude session opened no fix PR in 90 minutes, until it is green. The hand-over and the reason in the app carry the real error line (`error TS…`, `ESLint found too many warnings`), not the first `npm warn ERESOLVE`.
 - Tests: the team tests no longer write into the Mac's real deploy history (they failed there, and left made-up entries in it).
 - Website build: a table split by a blank line made `build-docs.py` run for ever; `check-docs.py` now warns about such rows and checks every shell example in the docs.
 - `timeline --platform render` keeps one platform, `timeline --tz Europe/Berlin` shows the times in that zone, and `--grep` no longer escapes letters such as ä.
