@@ -53,7 +53,7 @@ now=1799582400   # 2027-01-10 12:00 UTC
 sp() { SP_CURL_LOG="$tmp/curl.log" PATH="$tmp/bin:$PATH" STATUSPAGE_NOW="$1" STATUSPAGE_RETRY_WAIT=0 DEPLOYS_JOURNAL="$fx/journal.jsonl" statuspage/statuspage.sh --config "$fx/statuspage-ops.json" --out "$2" --no-notes >/dev/null; }
 : > "$tmp/curl.log"
 sp "$now" "$tmp/sp1"; expect "statuspage: runs with components and maintenance" "$?" 0
-expect "statuspage: the build folder is gone, only the page's files are left" "$(ls -A "$tmp/sp1" | grep -c '^\.statuspage\.')" 0
+expect "statuspage: the build folder is gone, only the page's files are left" "$(find "$tmp/sp1" -name '.statuspage.*' | wc -l | tr -d ' ')" 0
 st="$(cat "$tmp/sp1/status.json")"; page="$(cat "$tmp/sp1/index.html")"; atom="$(cat "$tmp/sp1/feed.xml")"; jf="$(cat "$tmp/sp1/feed.json")"
 expect "statuspage: status.json keeps schema 1" "$(jq -r .schema <<<"$st")" 1
 expect "statuspage: a project has its components, each checked alone" "$(jq -c '.projects[0].components | map([.name, .check.up])' <<<"$st")" '[["Pages",true],["Login",false]]'
@@ -181,7 +181,7 @@ DEPLOYS=/bin/false badge/stats.sh "$tmp/bs7" >/dev/null 2>&1; rc=$?
 jq 'del(.projects)' "$fx/digest-week.json" > "$tmp/d-noproj.json"
 bs "$tmp/bs8" --digest "$tmp/d-noproj.json" --list "$fx/list.json" --project api >/dev/null 2>&1; rc=$?
 expect "badge stats: a digest without projects is no project at all, grey" "$rc:$(jq -r .message "$tmp/bs8/failure-rate.json" 2>/dev/null)" "0:no deploys in 30 d"
-expect "badge stats: no temp file is left" "$(ls -A "$tmp/bs" | grep -c '\.tmp\.')" 0
+expect "badge stats: no temp file is left" "$(find "$tmp/bs" -name '*.tmp.*' | wc -l | tr -d ' ')" 0
 if command -v xmllint >/dev/null; then xmllint --noout "$tmp"/bs/*.svg && ok "badge stats: well-formed XML" || fail "badge stats: well-formed XML" xmllint; else skip "badge stats: XML check needs xmllint"; fi
 
 # ============ Docker: healthcheck, scheduler, compose, Dockerfiles ============
