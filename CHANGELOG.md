@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys repos sync` on a Mac no longer overwrites an ignored local file (a `.env`) that the new branch tracks when the repo has more than one ignored file.
 - `deploys tips` shows every open hint in turn on a Mac: after the second one it started over.
 - Mac app: the deploy history is no longer cut off. Lines past 500 move unchanged into `journal-archive-YYYY-MM.jsonl` beside the journal, so the hash chain can still be checked.
 - `deploys env-check <project>`: names the environment variables the waiting code reads that production does not have (names only, never values), exit 1 so it can gate a deploy (Vercel).
