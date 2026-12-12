@@ -314,8 +314,10 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
   left out and the answer is `{"projects": [...], "truncated": n, "total": N, "note": "..."}`.
 - **Masked text.** Logs, notes, diffs, history, risk and explain output pass through the same
   masker as `deploys` autofix (known token prefixes, `NAME=secret`, `Bearer x`, `user:password@`
-  in URLs, email addresses) before the agent sees them. A help, not a guarantee: a token with no
-  known shape still goes through.
+  in URLs, email addresses) before the agent sees them. JSON answers are masked value by value: a
+  string under a key that ends in a secret word (`apiToken`, `STRIPE_SECRET`, `password`, `dsn`) is
+  replaced whole, and every JSON answer is cleaned once more before it leaves the server. A help, not
+  a guarantee: a token with no known shape still goes through.
 - **Your logins.** The server uses the same Vercel CLI login, GitHub CLI login and Render key as
   `deploys` in your terminal. It adds none and prints none. The host's own model keys
   (`ANTHROPIC_*`, `OPENAI_*` and the like) are not passed on to `deploys`; provider keys (and their

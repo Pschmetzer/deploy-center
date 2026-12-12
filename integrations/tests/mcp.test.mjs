@@ -353,6 +353,14 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   const dg = await s.call("deploys_digest", { days: 14 });
   check("digest: days go to the CLI, as JSON", !dg.error && /digest --days 14 --json/.test(callLog()) && dg.structured?.deploys === 7, dg.text);
   check("digest: days out of range are refused", (await s.call("deploys_digest", { days: 400 })).error === true);
+  // Secrets inside JSON: an escaped value (API_KEY=\"…\"), a value under a key that names a secret, zero-width characters.
+  for (const [tool, args] of [["deploys_preview", { project: "leaky" }], ["deploys_streak", { project: "leaky" }]]) {
+    const lk = await s.call(tool, args);
+    check(`${tool}: no secret from JSON comes back`, !lk.error && !/abc123secret|plainvalue123|otherplain456/.test(lk.text) && !/\u200b/.test(lk.text), lk.text);
+    let body = lk.structured;
+    if (tool === "deploys_preview") { try { body = JSON.parse(inner(lk.text) ?? "null"); } catch { body = null; } }
+    check(`${tool}: the JSON stays whole, harmless keys keep their values`, body?.tokenSource === "keychain" && body?.keyEnv?.[0] === "VERCEL_TOKEN" && body?.apiToken === "[masked]", lk.text);
+  }
   const ho = await s.call("deploys_handover", { hours: 12 });
   check("handover: hours go to the CLI, as JSON", !ho.error && /handover --hours 12 --json/.test(callLog()) && ho.structured?.open?.[0]?.project === "vercel/app-web", ho.text);
   check("handover: hours out of range are refused", (await s.call("deploys_handover", { hours: 0 })).error === true && (await s.call("deploys_handover", { hours: 5000 })).error === true);
