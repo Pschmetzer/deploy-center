@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- VS Code: **Show Waiting Changes** opens, for a waiting project, why it counts as changed and the commits and files that are not live yet (`deploys explain` and `deploys diff`), read-only.
 - Raycast: Deploy Project and Rollback Preview read the project list without GitHub calls (quicker, no GitHub rate limit).
 - Raycast: Deploy Status no longer marks ignored or snoozed projects as "changes waiting" and loads without asking GitHub.
 - Notify watch: a lock left by a crash or a reboot no longer stops every later run when its pid was reused (taken over after `DEPLOYS_NOTIFY_LOCK_MINUTES`, default 60); two runs can no longer both take over a dead lock; the state file is always written whole.

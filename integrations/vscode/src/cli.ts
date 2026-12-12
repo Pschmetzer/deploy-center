@@ -399,7 +399,7 @@ export function cancelArgs(p: { platform: string; name: string }): string[] {
 }
 
 /** logs, notes and open take the name, or platform:name when it is on two platforms. */
-export function projectArgs(verb: "logs" | "notes" | "open", p: { ref: string }, ...rest: string[]): string[] {
+export function projectArgs(verb: "logs" | "notes" | "open" | "diff" | "explain", p: { ref: string }, ...rest: string[]): string[] {
   return [verb, p.ref, ...rest];
 }
 
