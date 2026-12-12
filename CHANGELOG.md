@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: the GitHub Pages, Koyeb, Northflank and Deno Deploy pages are in German too, so every host page now has a German version (`/de/docs/github-pages/`, `/de/docs/koyeb/`, `/de/docs/northflank/`, `/de/docs/deno-deploy/`).
 - Docs: the Heroku and Firebase Hosting pages are in German too (`/de/docs/heroku/`, `/de/docs/firebase-hosting/`).
 - Docs: the Coolify and deploy-hook pages are in German too (`/de/docs/coolify/`, `/de/docs/deploy-hooks/`).
 - Docs: the AWS Amplify and DigitalOcean App Platform pages are in German too (`/de/docs/aws-amplify/`, `/de/docs/digitalocean/`).
