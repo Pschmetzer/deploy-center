@@ -1487,11 +1487,41 @@ function withStartsLock(fn) {
   if (!have) throw new Error("start log is locked");
   try { return fn(); } finally { try { rmSync(lock, { recursive: true, force: true }); } catch {} }
 }
-function noteStart() {
-  if (!MAX_PER_HOUR) return;
+// The place under the hourly cap is taken under the lock before the start, not noted after it: two servers
+// (two clients) that both passed underCap() would otherwise both start. A start that started nothing gives it back.
+let lastStamp = 0;
+function reserveStart() {
+  if (!MAX_PER_HOUR) return null;
   try {
-    withStartsLock(() => writeFileSync(STARTS_FILE, JSON.stringify([...recentStarts(), Date.now()]), { mode: 0o600 }));
-  } catch { /* the in-process cap still holds */ }
+    return withStartsLock(() => {
+      const list = recentStarts();
+      if (list.length >= MAX_PER_HOUR) {
+        throw new ToolError(
+          `This machine started ${list.length} deploys or rollbacks through the MCP server in the last hour, the limit (DEPLOYS_MCP_MAX_PER_HOUR=${MAX_PER_HOUR}). ` +
+            "Nothing was started. Ask the human to deploy in Deploy Center.",
+        );
+      }
+      // A stamp of its own (never the same number twice in this process), so giving it back removes this one only.
+      const stamp = Math.max(Date.now(), lastStamp + 1);
+      lastStamp = stamp;
+      writeFileSync(STARTS_FILE, JSON.stringify([...list, stamp]), { mode: 0o600 });
+      return stamp;
+    });
+  } catch (e) {
+    if (e instanceof ToolError) throw e;
+    return null; // the file cannot be written: the in-process cap still holds
+  }
+}
+function releaseStart(stamp) {
+  if (stamp === null) return;
+  try {
+    withStartsLock(() => {
+      const list = recentStarts();
+      const i = list.indexOf(stamp);
+      if (i >= 0) list.splice(i, 1);
+      writeFileSync(STARTS_FILE, JSON.stringify(list), { mode: 0o600 });
+    });
+  } catch { /* counted once too often for an hour: the safe side */ }
 }
 // Projects whose start timed out: it may be running, so the next try reads the status first.
 const unsure = new Set();
@@ -1646,13 +1676,18 @@ async function recentDeploys(platform, name) {
 }
 
 async function startOne(args, platform, name) {
-  const r = await runDeploys(args, { timeoutMs: WRITE_TIMEOUT_MS });
+  const stamp = reserveStart();
+  let r;
+  try {
+    r = await runDeploys(args, { timeoutMs: WRITE_TIMEOUT_MS });
+  } catch (e) {
+    releaseStart(stamp);
+    throw e;
+  }
   if (r.timedOut) unsure.add(`${platform}:${name}`);
   // A start that did not time out and failed started nothing (the CLI says so); one that timed out may have.
-  if (r.timedOut || r.code === 0) {
-    started++;
-    noteStart();
-  }
+  if (r.timedOut || r.code === 0) started++;
+  else releaseStart(stamp);
   if (r.timedOut || r.code !== 0) throw new ToolError(describeFailure(args, r, WRITE_TIMEOUT_MS));
   try {
     return JSON.parse(r.stdout);

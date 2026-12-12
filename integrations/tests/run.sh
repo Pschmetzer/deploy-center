@@ -173,6 +173,7 @@ case "\$*" in
         'postgres://app:s3cr3t@db.example.test/app' 'Build ok · Umlaut ä'
     else seq 1 "\${3:-80}"; fi ;;
   "vercel deploy-json app-web"|"vercel deploy-json app-web --preview") [ -n "\${FAKE_DEPLOY_SLEEP:-}" ] && sleep "\$FAKE_DEPLOY_SLEEP"
+    [ -n "\${FAKE_DEPLOY_FAIL:-}" ] && { echo "Deploys are closed now (window.json)" >&2; exit 1; }
     echo '{"id":"dpl_1","url":"https://app-web-x.vercel.app","state":"QUEUED"}' ;;
   "vercel deploy-json app-web --sha "*) echo '{"id":"dpl_2","url":"https://app-web-y.vercel.app","state":"QUEUED"}' ;;
   "netlify deploy-json shop") echo '{"id":"nd-1","url":"https://shop.netlify.app","state":"new"}' ;;

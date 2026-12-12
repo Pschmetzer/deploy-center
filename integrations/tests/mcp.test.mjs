@@ -724,6 +724,34 @@ s.stop();
   rmSync(dir, { recursive: true, force: true });
 }
 
+// Two servers (two clients) against one start log: the place is taken before the start, so only one of
+// them starts, even when both passed the first check while the human was still being asked.
+{
+  const dir = mkdtempSync(join(tmpdir(), "mcp-cap3-"));
+  const env = { DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_MAX_PER_HOUR: "1", DEPLOYS_CONFIG: dir };
+  const slow = (p) => new Promise((res) => setTimeout(() => res(yes(p)), 600));
+  const a = start(env, { elicit: slow }), b = start(env, { elicit: slow });
+  await a.init(); await b.init();
+  const both = await Promise.all([a.call("deploys_deploy", { project: "app-web" }), b.call("deploys_deploy", { project: "app-web" })]);
+  check("two servers: the hourly cap lets one start through, not both", both.filter((x) => !x.error).length === 1 &&
+    both.filter((x) => x.error && /DEPLOYS_MCP_MAX_PER_HOUR/.test(x.text)).length === 1, JSON.stringify(both));
+  a.stop(); b.stop();
+  rmSync(dir, { recursive: true, force: true });
+  // A start that started nothing (the CLI refused it) gives its place back.
+  const dir4 = mkdtempSync(join(tmpdir(), "mcp-cap4-"));
+  const env4 = { DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_MAX_PER_HOUR: "1", DEPLOYS_CONFIG: dir4 };
+  s = start({ ...env4, FAKE_DEPLOY_FAIL: "1" }, { elicit: yes });
+  await s.init();
+  const refused = await s.call("deploys_deploy", { project: "app-web" });
+  s.stop();
+  s = start(env4, { elicit: yes });
+  await s.init();
+  r = await s.call("deploys_deploy", { project: "app-web" });
+  check("a start the CLI refused does not count against the hourly cap", refused.error && /closed/.test(refused.text) && !r.error, refused.text + " | " + r.text);
+  s.stop();
+  rmSync(dir4, { recursive: true, force: true });
+}
+
 // At most DEPLOYS_MCP_MAX_DEPLOYS per run, and one at a time.
 s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_MAX_DEPLOYS: "1" }, { elicit: yes });
 await s.init();
