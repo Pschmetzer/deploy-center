@@ -21,6 +21,8 @@
 - Team: a GitLab repo in the remembered list is no longer reported as an error in the app; `deploys team refresh` says why its file is not read.
 - Notify: PagerDuty (`DEPLOYS_PAGERDUTY_KEY`): a failed deploy opens an incident for its project, the next live one resolves it.
 - GitHub Action: `notify-url` tells a chat (Slack, Discord, Teams, ntfy ...) which deploys started, went live or failed.
+- `deploys speed focus on --yes` (in the app: "Clear the Mac for the speed mode"): the speed job quits the Claude app and the other Claude Code sessions (busy ones get 3 minutes to finish their turn), so the speed mode merges without the load brake; once the backlog is worked off, it opens them again. `focus off`, `focus status`, `focus apps <A,B>`.
+- `deploys autofix --only … --again` that is refused says when it will work ("in 24 min, from 17:43"); `deploys autofix list` shows local time instead of UTC.
 - pre-push hook: `integrations/hooks/install.sh` installs it without losing the hook a repo already has (kept as `pre-push.local`, run first; its "no" still stops the push), `--uninstall` puts the old one back; with husky or lefthook (`core.hooksPath`) it says which line to add instead.
 - Amplify and Coolify: `deploys rollback <name> --dry-run` names the build or deployment whose commit a rollback goes back to, and starts nothing.
 - Netlify and Cloudflare Pages: `deploys rollback <name> --dry-run` names the deploy a rollback would go back to (id, commit, age, the live one) instead of listing the last deploys; the rollback itself picks the same one.
