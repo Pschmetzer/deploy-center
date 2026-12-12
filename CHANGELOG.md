@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- MCP server: `deploys_doctor` also says which `deploys` the server runs (from `DEPLOYS_BIN`, the app or `PATH`) and its rules for writes: on, preview or off, confirmation, allowed projects and how many starts of the limits are used.
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
 
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.

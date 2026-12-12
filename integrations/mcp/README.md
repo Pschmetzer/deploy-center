@@ -143,7 +143,7 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_recovery(days?, project?)` | `deploys recovery --json` | How long failures lasted until the next deploy, and which are still open. Read-only. |
 | `deploys_guard_status()` | `deploys guard status --json` | Is the auto-deploy guard on, when did it last run, what did it turn off. Read-only. |
 | `deploys_allowed()` | `deploys autodeploy allowed --json` | Projects with a time-limited auto-deploy allowance right now. Read-only; revoking is not offered. |
-| `deploys_doctor` | `deploys doctor` | Tools and logins, as JSON. No key is printed. |
+| `deploys_doctor` | `deploys doctor` | Tools and logins, as JSON. No key is printed. Plus `mcpServer`: the `deploys` this server runs (`deploysFrom`: `DEPLOYS_BIN`, `app` or `PATH`), `writes` (`on`, `preview`, `off`), `confirm`, `allowProjects`, and the starts used against `maxDeploys` and `maxPerHour`. |
 | `deploys_providers` | `deploys providers --json` | The platforms `deploys` knows with what each can do: off, sha, cancel, rollback, logs, preview. Read it before suggesting a preview or a rollback on a platform. |
 | `deploys_simulate(days?)` | `deploys simulate --days <n> --json` | Estimate: what auto-deploy would cost per month (builds, minutes, USD) vs. deploying once a day. `days` 1–90, default 30. |
 | `deploys_ledger` | `deploys ledger --json` | Estimate: builds skipped and minutes and USD saved since auto-deploy was turned off. |
