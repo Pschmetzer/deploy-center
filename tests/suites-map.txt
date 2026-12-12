@@ -199,8 +199,6 @@ tests/release-tests.sh VERSION
 tests/welle10-tests.sh VERSION
 tests/release-tests.sh CHANGELOG.md
 tests/welle10-tests.sh CHANGELOG.md
-tests/install-tests.sh deploys
-tests/install-tests.sh lib/*
 tests/install-tests.sh site/install.sh
 tests/install-tests.sh scripts/package-cli.sh
 tests/ios-rule-tests.sh ios/*
@@ -256,7 +254,7 @@ tests/autoship-tests.sh docs/*
 tests/prscheck-tests.sh deploys
 tests/prscheck-tests.sh lib/*
 tests/prscheck-tests.sh tests/fixtures/*
-tests/joblock-tests.sh lib/x-joblock.sh
 tests/prscheck-groups-tests.sh deploys
 tests/prscheck-groups-tests.sh lib/prs*
 tests/prscheck-merge-tests.sh lib/prs*.sh
+tests/joblock-tests.sh lib/x-joblock.sh

@@ -131,6 +131,24 @@ deploys metrics --out datei.prom        # wartende Commits, Alter, Fehler als Pr
 eval "$(deploys completion zsh)"        # Tab-Vervollständigung (auch bash; fish: deploys completion fish | source)
 ```
 
+## Autoship: wer freigeben darf
+
+Ein Muster in `autoship.json` wie `Approved-by: release-bot` ist nur Text in der Commit-Nachricht: **jeder mit
+Push-Recht (oder der Autor eines Pull Requests) kann ihn schreiben**. Zwei optionale Felder sind strenger. Sie gelten
+für jeden wartenden Commit; ein falscher Wert deployt nichts, statt ignoriert zu werden.
+
+```json
+{"projects": ["vercel/site"], "patterns": ["^docs:"], "authors": ["octo-dev"], "requireVerified": true}
+```
+
+- `authors`: GitHub-Logins. GitHub ordnet den Login über die E-Mail des Commits zu, die jeder setzen kann; allein
+  schützt das also nur vor Versehen.
+- `requireVerified`: der Commit hat eine von GitHub geprüfte Signatur. Zusammen mit `authors` muss auch der Committer
+  in der Liste stehen (oder GitHubs `web-flow`, der Merge-Knopf). Ein Squash-Merge trägt den Login des PR-Autors: wer
+  in dessen Branch pushen kann, gehört dazu.
+
+`deploys autoship status` zeigt, was geprüft wird.
+
 ## Hooks rund um einen Start (`hooks.d`)
 
 Ausführbare Dateien `pre-deploy*` und `post-deploy*` in `~/.config/deploys/hooks.d` laufen vor und nach jedem Start aus dem Terminal (`DEPLOYS_PLATFORM`, `DEPLOYS_PROJECT`, `DEPLOYS_SHA`, danach `DEPLOYS_STATE`). Ein `pre-deploy`-Skript mit Exit-Code ungleich null stoppt diesen Start. Läuft es länger als `DEPLOYS_HOOK_TIMEOUT` Sekunden (Standard 300), wird es beendet. Dateien, die Gruppe oder andere beschreiben dürfen oder die einem anderen Konto gehören, laufen nie. Beispiele und Regeln: [CLI.md](CLI.md#hooks-scripts-around-a-start-hooksd). Nicht zu verwechseln mit `deploys hooks install` (ein Git-Hook im Repo).
