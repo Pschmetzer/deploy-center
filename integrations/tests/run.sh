@@ -153,6 +153,15 @@ case "\$*" in
   "timeline --days "*" --json") echo '{"days":3,"project":null,"total":2,"shown":2,"entries":[{"kind":"failed"},{"kind":"deploy"}]}' ;;
 "recovery --days "*" --json") echo '{"days":30,"open":1,"outages":[{"name":"api","open":true}]}' ;;
 "freeze status --json") echo '{"configured":false,"closedNow":false,"reason":null,"rules":[]}' ;;
+"compare "*" --json") [ "\$#" = 4 ] && echo '[{"field":"platform","a":"vercel","b":"vercel","differs":false},{"field":"live commit","a":"abc1234","b":"def5678","differs":true}]' ;;
+"zones --days "*" --json"|"zones --days "*" --zones "*" --json") echo '{"configured":true,"zones":["Europe/Berlin","UTC"],"closed":[{"reason":"Friday afternoon"}]}' ;;
+"zones --at "*) echo '{"at":1797098400,"here":{"zone":"UTC","local":"2026-12-12 18:00"},"zones":{"UTC":"Sat 2026-12-12 18:00"},"window":{"configured":true,"closed":true,"reason":"weekend"}}' ;;
+"oncall --json") echo '{"today":"2026-12-12","name":"team-web","since":"2026-12-07","swap":false,"instead":null}' ;;
+"oncall at "*" --json") echo '{"date":"'"\$3"'","name":"sam","since":null,"swap":true,"instead":"team-web"}' ;;
+"oncall list --json") echo '[{"from":"2026-12-07","name":"team-web","now":true},{"from":"2026-12-14","name":"team-api"}]' ;;
+"owners list --json") printf '%s\n' '[{"name":"app-web","owner":"team-web\u001b[2J"},{"name":"app-api","owner":"-"}]' ;;
+"limit list --json") echo '[{"project":"app-web","max":3,"per":"h","now":1}]' ;;
+
 "window test fri 16:00 --json") [ "\$#" = 4 ] && [ "\$3" = "fri 16:00" ] && echo '{"denied":true,"configured":true,"reason":"Friday afternoon","at":"2026-12-18 16:00","tz":null}' ;;
 "agenda --days "*" --json") echo '{"days":7,"runs":[{"kind":"daily","at":"2026-12-13 09:00","deploys":true,"closed":false}]}' ;;
 "rules check --json") echo '[{"rule":"docs only","index":0,"project":"app-web","matched":true,"action":"deploy","unmet":[]}]' ;;

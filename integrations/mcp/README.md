@@ -104,6 +104,12 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_idle(days?)` | `deploys idle --days <n> --json` | Projects with no deploy for N days (default 90): candidates to pause. Nothing is paused. |
 | `deploys_digest(days?)` | `deploys digest --days <n> --json` | The last N days (default 7) from the journal: deploys, failures and their rate, rollbacks, forced starts, busiest day, estimated saving. Read-only. |
 | `deploys_freeze()` | `deploys freeze status --json` | Are deploys closed now by the closed times of `window.json`, and which times are set. Read-only: no time is added or removed. |
+| `deploys_compare(a, b)` | `deploys compare <a> <b> --json` | Two projects side by side (staging and production): platform, branch, auto-deploy, live commit, state, age, and which rows differ. Read-only. |
+| `deploys_zones(days?, at?, date?, zones?)` | `deploys zones --json` | The deploy window's closed times for the next 1–31 days in up to 6 time zones side by side; with `at`, one time in every zone and whether the window is open. |
+| `deploys_oncall(date?, list?)` | `deploys oncall [at <date>\|list] --json` | Who is on call today, on a day, or the coming entries. Read-only: nobody is set or swapped. |
+| `deploys_owners()` | `deploys owners list --json` | Who looks after which project. Read-only. |
+| `deploys_limits()` | `deploys limit list --json` | The start limits per hour or day, with the starts counted now. Read-only: no limit is set. |
+
 | `deploys_window_test(when)` | `deploys window test "<when>" --json` | Would the deploy window be open at `"fri 16:00"`, `"16:00"` or `"2026-12-24 16:00"`, and which rule closes it. |
 | `deploys_agenda(days?)` | `deploys agenda --days N --json` | Everything planned for the next 1–31 days (daily deploy, prepare, deploy-at, nightly), marked where the window would refuse it. Read-only. |
 | `deploys_rules_check()` | `deploys rules check --json` | Which rule of `rules.json` matches which waiting project, and what is unmet. |

@@ -72,7 +72,7 @@ function start(env = {}, { elicit = null } = {}) {
   return s;
 }
 
-const READ = ["deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_insight", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_notes", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_recovery", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_sessions", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_timeline", "deploys_weeks", "deploys_when", "deploys_window_test"];
+const READ = ["deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_compare", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_insight", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_notes", "deploys_oncall", "deploys_owners", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_recovery", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_sessions", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_timeline", "deploys_weeks", "deploys_when", "deploys_window_test", "deploys_zones"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -312,6 +312,27 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   check("recovery: days go to the CLI, as JSON", !rc.error && /recovery --days 60 --json/.test(callLog()) && rc.structured?.open === 1, rc.text);
   const fz = await s.call("deploys_freeze");
   check("freeze: status through the CLI, nothing added", !fz.error && /freeze status --json/.test(callLog()) && fz.structured?.closedNow === false && !/freeze add|freeze clear/.test(callLog()), fz.text);
+  const cmp = await s.call("deploys_compare", { a: "app-web", b: "vercel:app-web-staging" });
+  check("compare: both names go to the CLI as two arguments", !cmp.error && /compare app-web vercel:app-web-staging --json/.test(callLog()) && cmp.structured?.result?.[1]?.differs === true, cmp.text);
+  check("compare: a name that looks like an option is refused", (await s.call("deploys_compare", { a: "--help", b: "x" })).error === true && !/compare --help/.test(callLog()));
+  const zn = await s.call("deploys_zones", { days: 3, zones: ["Europe/Berlin", "America/New_York"] });
+  check("zones: days and zones go to the CLI", !zn.error && /zones --days 3 --zones Europe\/Berlin,America\/New_York --json/.test(callLog()) && zn.structured?.configured === true, zn.text);
+  const znAt = await s.call("deploys_zones", { at: "18:00", date: "2026-12-14" });
+  check("zones: one time on a day", !znAt.error && /zones --at 18:00 --date 2026-12-14 --json/.test(callLog()) && znAt.structured?.window?.closed === true, znAt.text);
+  check("zones: a zone name with ../ is refused", (await s.call("deploys_zones", { zones: ["../etc/passwd"] })).error === true && !/passwd/.test(callLog()));
+  check("zones: date without at is refused", (await s.call("deploys_zones", { date: "2026-12-14" })).error === true);
+  const oc = await s.call("deploys_oncall");
+  check("oncall: today", !oc.error && /oncall --json/.test(callLog()) && oc.structured?.name === "team-web", oc.text);
+  const ocAt = await s.call("deploys_oncall", { date: "2026-12-24" });
+  check("oncall: a day, nobody set", !ocAt.error && /oncall at 2026-12-24 --json/.test(callLog()) && ocAt.structured?.swap === true && !/oncall (set|swap|rota|clear)/.test(callLog()), ocAt.text);
+  const ocList = await s.call("deploys_oncall", { list: true });
+  check("oncall: the list", !ocList.error && /oncall list --json/.test(callLog()) && ocList.structured?.result?.length === 2, ocList.text);
+  check("oncall: date and list together are refused", (await s.call("deploys_oncall", { date: "2026-12-24", list: true })).error === true);
+  const ow = await s.call("deploys_owners");
+  check("owners: the list, nothing set", !ow.error && /owners list --json/.test(callLog()) && ow.structured?.result?.[0]?.owner === "team-web [2J" && !/\u001b/.test(ow.text) && !/owners (set|remove)/.test(callLog()), ow.text);
+  const lim = await s.call("deploys_limits");
+  check("limits: the list with counts, nothing set", !lim.error && /limit list --json/.test(callLog()) && lim.structured?.result?.[0]?.max === 3, lim.text);
+
   const wt = await s.call("deploys_window_test", { when: "fri 16:00" });
   check("window_test: the time goes to the CLI as one argument", !wt.error && /window test fri 16:00 --json/.test(callLog()) && wt.structured?.denied === true, wt.text);
   const wtBad = await s.call("deploys_window_test", { when: "fri 16:00; rm -rf" });

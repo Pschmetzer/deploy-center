@@ -1161,6 +1161,115 @@ const tools = [
     json: true,
     run: () => textOf(["freeze", "status", "--json"]),
   },
+  // compare, zones, oncall, owners and limits answer with JSON that holds free text (commit messages, names, reasons):
+  // through jsonListOf, so every string is scrubbed and the exit note of a non-zero exit stays after the JSON.
+  {
+    name: "deploys_compare",
+    description:
+      "Two projects side by side, e.g. staging and production: platform, repo, branch, auto-deploy, live commit, its state and age, and the branch head " +
+      "(deploys compare <a> <b> --json). Read-only: nothing is started. Returns [{field, a, b, differs}].",
+    inputSchema: {
+      type: "object",
+      properties: { a: projectProp, b: projectProp },
+      required: ["a", "b"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Compare two projects", ...READ },
+    json: true,
+    run: (a) => jsonListOf(["compare", checkProject(a.a), checkProject(a.b), "--json"]),
+  },
+  {
+    name: "deploys_zones",
+    description:
+      "The closed times of the deploy window (window.json) for the next days, in the team's time zones side by side (deploys zones --json). " +
+      "With `at` (HH:MM, this machine's time, optionally on `date`), that one time in every zone and whether the window is open then. " +
+      "The zones come from `zones` or zones.json, else this machine's zone and UTC. Read-only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        days: { type: "integer", minimum: 1, maximum: 31, default: 7, description: "How many days ahead (1–31, default 7). Not with `at`." },
+        at: { type: "string", pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$", description: "One time, HH:MM, of this machine." },
+        date: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", description: "The day for `at`, YYYY-MM-DD (default today)." },
+        zones: {
+          type: "array",
+          items: { type: "string", pattern: "^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$" },
+          minItems: 1,
+          maxItems: 6,
+          description: "IANA zone names, e.g. [\"Europe/Berlin\", \"America/New_York\"] (at most 6).",
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Deploy window in time zones", ...READ },
+    json: true,
+    run: (a) => {
+      const args = ["zones"];
+      if (a.at !== undefined && a.at !== null) {
+        if (typeof a.at !== "string" || !/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(a.at)) throw new ToolError("at is a time, HH:MM.");
+        if (a.days !== undefined && a.days !== null) throw new ToolError("days does not go with at.");
+        args.push("--at", a.at);
+        if (a.date !== undefined && a.date !== null) {
+          if (typeof a.date !== "string" || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(a.date)) throw new ToolError("date looks like 2026-12-24.");
+          args.push("--date", a.date);
+        }
+      } else {
+        if (a.date !== undefined && a.date !== null) throw new ToolError("date goes with at.");
+        args.push("--days", String(checkRange(a.days, "days", 7, 31)));
+      }
+      if (a.zones !== undefined && a.zones !== null) {
+        const z = a.zones;
+        if (!Array.isArray(z) || z.length < 1 || z.length > 6 || !z.every((x) => typeof x === "string" && /^[A-Za-z0-9_+-]+(\/[A-Za-z0-9_+-]+)*$/.test(x)))
+          throw new ToolError("zones is a list of 1 to 6 zone names like Europe/Berlin.");
+        args.push("--zones", z.join(","));
+      }
+      args.push("--json");
+      return jsonListOf(args);
+    },
+  },
+  {
+    name: "deploys_oncall",
+    description:
+      "Who is on call (oncall.json, a swap counted): today, on `date`, or with list=true today's entry and the ones to come " +
+      "(deploys oncall [at <date>|list] --json). Read-only: nobody is set or swapped here. Name them when a deploy fails.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        date: { type: "string", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", description: "That day, YYYY-MM-DD, instead of today." },
+        list: { type: "boolean", description: "Today's entry and the ones to come." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "On call", ...READ },
+    json: true,
+    run: (a) => {
+      const hasDate = a.date !== undefined && a.date !== null;
+      if (hasDate && a.list === true) throw new ToolError("Give date or list, not both.");
+      if (a.list === true) return jsonListOf(["oncall", "list", "--json"]);
+      if (!hasDate) return jsonListOf(["oncall", "--json"]);
+      if (typeof a.date !== "string" || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(a.date)) throw new ToolError("date looks like 2026-12-24.");
+      return jsonListOf(["oncall", "at", a.date, "--json"]);
+    },
+  },
+  {
+    name: "deploys_owners",
+    description:
+      "Who looks after which project (owners.json): every project seen, with its owner or none (deploys owners list --json). " +
+      "Read-only: no owner is set or removed here. Use it to say whom a failure or a waiting deploy concerns.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Project owners", ...READ },
+    json: true,
+    run: () => jsonListOf(["owners", "list", "--json"]),
+  },
+  {
+    name: "deploys_limits",
+    description:
+      "The start limits set with deploys limit (at most n production starts per hour or day, per project or for all with \"*\"), " +
+      "each with the starts counted now (deploys limit list --json). Read-only: no limit is set or removed. Over a limit, a start needs a human's --force.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Start limits", ...READ },
+    json: true,
+    run: () => jsonListOf(["limit", "list", "--json"]),
+  },
   // The next four answer with JSON that holds free text (a rule's or a lock's reason): through jsonListOf, so every
   // string is scrubbed and the exit note of a non-zero exit stays after the JSON.
   {
