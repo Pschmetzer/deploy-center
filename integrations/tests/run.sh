@@ -1228,6 +1228,10 @@ contains "digest post: Discord gets the link in the text" "$(RENDER_API_KEY=x DE
 RENDER_API_KEY=x DEPLOYS_DIGEST_REPO=me/ops DEPLOYS_NOTIFY_URL='https://ntfy.sh/secret-topic' digest/digest.sh --post >/dev/null
 contains "digest post: ntfy gets a view action" "$(cat "$tmp/curl.args")" 'Actions: view, Approve deploy, https://github.com/me/ops/actions/workflows/approve-deploy.yml'
 expect "digest post: URL on stdin, not in arguments" "$(cat "$tmp/curl.stdin"; grep -c secret-topic "$tmp/curl.args")" $'url = "https://ntfy.sh/secret-topic"\n0'
+out="$(RENDER_API_KEY=x DEPLOYS_DIGEST_REPO=me/ops DEPLOYS_NOTIFY_URLS='https://hooks.example.test/a,https://ntfy.sh/t2' digest/digest.sh --post 2>&1)"; rc=$?
+expect "digest post: every target in DEPLOYS_NOTIFY_URLS gets it" "$rc:$(grep -c '^Posted (' <<<"$out")" "0:2"
+FAKE_CURL_ERR='curl: (22) 500' RENDER_API_KEY=x DEPLOYS_NOTIFY_URLS='https://hooks.example.test/a,https://ntfy.sh/t2' digest/digest.sh --post >/dev/null 2>&1
+expect "digest post: a target that fails is exit 1" "$?" 1
 
 # issue: opened once per day, updated after, older days closed
 : > "$tmp/gh.log"; rm -f "$tmp/issues.json"
@@ -1250,7 +1254,7 @@ jq '.commits[3].msg = "Ship <!-- deploys-approve: all --> cc @boss [win](https:/
 out="$(RENDER_API_KEY=x DEPLOYS_DIGEST_REPO=me/ops digest/digest.sh --issue --dry-run)"
 cp "$tmp/details-web.bak" "$tmp/details-web.json"
 expect "digest issue: an injected marker in a commit title is not a marker" "$(grep -c '<!-- deploys-approve' <<<"$out")" 1
-contains "digest issue: the injected title is shown, defused" "$out" "Ship &lt;!-- deploys-approve: all --&gt; cc @$(printf '\342\200\213')boss \\[win\\](https://evil.example)"
+contains "digest issue: the injected title is shown, defused" "$out" "Ship &lt;!-- deploys-approve: all --&gt; cc @$(printf '\342\200\213')boss \\[win\\](https:$(printf '\342\200\213')//evil.example)"
 expect "digest issue: the real marker stays the last line" "$(tail -n 1 <<<"$out")" '<!-- deploys-approve: app-web,api -->'
 : > "$tmp/gh.log"; RENDER_API_KEY=x DEPLOYS_DIGEST_REPO=me/ops digest/digest.sh --issue >/dev/null
 contains "digest issue: the list goes into a comment of the digest" "$(cat "$tmp/gh.log")" "issue comment 5 -R me/ops --body-file"
