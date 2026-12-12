@@ -21,6 +21,9 @@ import AppKit
     expect("23-2 others stay", kept["b"] ?? "nil", "other")
     expect("23-2 blank removes", SessionControlText.keepDraft("  \n", for: "a", in: kept)["a"] ?? "nil", "nil")
     expect("23-2 sent removes", SessionControlText.keepDraft("", for: "a", in: kept).count, 1)
+    // A refused send comes back as the draft; a newer draft written meanwhile is kept too, first.
+    expect("23-2 refused send restored", SessionControlText.restoreDraft("A", for: "a", in: [:])["a"] ?? "nil", "A")
+    expect("23-2 refused send after a newer draft", SessionControlText.restoreDraft("A", for: "a", in: ["a": "B"])["a"] ?? "nil", "B\n\nA")
 }
 
 @MainActor func suite_round23_ended() {
@@ -76,6 +79,7 @@ import AppKit
     expect("23-6 quote in the folder", SessionControlText.resumeCommand(at("ab-12", "/w/it's here")) ?? "nil", #"cd '/w/it'\''s here' && claude --resume ab-12"#)
     expect("23-6 odd ID", SessionControlText.resumeCommand(at("ab;rm", "/w/shop")) ?? "nil", "nil")
     expect("23-6 no folder", SessionControlText.resumeCommand(at("ab-12", "")) ?? "nil", "nil")
+    expect("23-6 nothing in demo mode", SessionControlText.resumeCommand(controlSession20("ab-12"), demo: true) ?? "nil", "nil")
 }
 
 @MainActor func suite_round23_rowtext() {

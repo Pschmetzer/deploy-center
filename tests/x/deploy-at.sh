@@ -26,7 +26,7 @@ has "nothing planned" "$(c deploy-at list)" "No deploy is planned."
 out="$(c deploy-at shop 18:00 --yes)"
 has "with --yes it is planned" "$out" "Planned: fake:shop deploys at 2027-01-04 18:00"
 expect "stored with the commit" "$(jq -c '.[0] | [.name, .at, .sha, .grace]' "$DEPLOYS_CONFIG/deploy-at.json")" '["shop",1799085600,"abc1234def",1800]'
-has "list" "$(c deploy-at list)" "fake:shop"
+has "list: the short commit only" "$(c deploy-at list)" "fake:shop                    at abc1234 (starts"
 expect "the job is written" "$(ls "$HOME/Library/LaunchAgents")" "app.deploycenter.deploy-at.plist"
 expect "list --json" "$(c deploy-at list --json | jq length)" "1"
 has "09:00 is over today, so tomorrow" "$(c deploy-at shop 09:00)" "2027-01-05 09:00"
@@ -46,6 +46,28 @@ c deploy-at tick >/dev/null
 expect "never twice" "$(grep -c 'deploy s1' "$FAKE_CALLS")" "1"
 expect "the list is empty" "$(jq length "$DEPLOYS_CONFIG/deploy-at.json")" "0"
 expect "and the job is gone" "$(ls "$HOME/Library/LaunchAgents" | wc -l | tr -d ' ')" "0"
+# a host that can deploy a given commit gets the agreed one, not what is pushed meanwhile
+sed -i.bak 's/"sha":false/"sha":true/' "$inst/providers/fake.sh"
+export DEPLOYS_NOW=1799056800
+c deploy-at shop 18:00 --yes >/dev/null
+export DEPLOYS_NOW=1799085700
+c deploy-at tick >/dev/null
+expect "pinned to the agreed commit" "$(tail -n 1 "$FAKE_CALLS")" "deploy s1 --sha abc1234def"
+mv "$inst/providers/fake.sh.bak" "$inst/providers/fake.sh"
+# two ticks at once start a plan once
+export DEPLOYS_NOW=1799056800
+c deploy-at shop 18:00 --yes >/dev/null
+export DEPLOYS_NOW=1799085700
+: > "$FAKE_CALLS"
+# a tick that cannot get the lock takes nothing (another tick may be starting the plan)
+: > "$DEPLOYS_CONFIG/deploy-at.json.lock"
+c deploy-at tick >/dev/null 2>&1
+expect "no lock: nothing started" "$(grep -c 'deploy s1' "$FAKE_CALLS")" "0"
+expect "no lock: the plan stays" "$(jq length "$DEPLOYS_CONFIG/deploy-at.json")" "1"
+rm -f "$DEPLOYS_CONFIG/deploy-at.json.lock"
+c deploy-at tick >/dev/null & c deploy-at tick >/dev/null & c deploy-at tick >/dev/null & wait
+expect "two ticks at once: one start" "$(grep -c 'deploy s1' "$FAKE_CALLS")" "1"
+echo "deploy s1 (earlier)" > "$FAKE_CALLS"
 # the branch moved: skipped and journaled
 export DEPLOYS_NOW=1799056800
 c deploy-at shop 18:00 --yes >/dev/null
@@ -58,6 +80,7 @@ has "the journal says so" "$(tail -n 1 "$DEPLOYS_JOURNAL")" "branch moved"
 export DEPLOYS_NOW=1799056800
 c deploy-at shop 18:00 --yes --any-commit >/dev/null
 expect "--any-commit stores no commit" "$(jq -c '.[0].sha' "$DEPLOYS_CONFIG/deploy-at.json")" "null"
+has "list: any commit, with its grace" "$(c deploy-at list)" "any commit (starts until 30 min after)"
 export DEPLOYS_NOW=1799096400
 has "too late is skipped" "$(c deploy-at tick)" "are over"
 expect "still no start" "$(grep -c 'deploy s1' "$FAKE_CALLS")" "1"

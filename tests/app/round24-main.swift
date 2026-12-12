@@ -14,5 +14,5 @@ import AppKit
     expect("24-10 https", ListKeys.canCheckSite(linked("https://shop.example.com")), true)
     expect("24-10 no link", ListKeys.canCheckSite(linked(nil)), false)
     expect("24-10 not the web", ListKeys.canCheckSite(linked("ftp://shop.example.com")), false)
-    expect("24-10 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘K" }.count, 1)
+    expect("24-10 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⇧⌥⌘K" }.count, 1)
 }

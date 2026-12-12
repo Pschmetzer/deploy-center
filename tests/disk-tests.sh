@@ -30,10 +30,12 @@ echo "docker \$*" >> "$calls"
 case "\$1" in
   info) exit 0 ;;
   system) [ "\$2" = df ] || exit 1
+    if [ "\$3" = -v ]; then echo '{"Volumes":[{"Name":"vol-a","Size":"100MB","Links":0},{"Name":"named-db","Size":"156MB","Links":0}]}'; exit 0; fi
     echo '{"Reclaimable":"1GB (50%)","Size":"2GB","Type":"Images"}'
     echo '{"Reclaimable":"256MB","Size":"512MB","Type":"Local Volumes"}'
     echo '{"Reclaimable":"1.5GB","Size":"1.5GB","Type":"Build Cache"}' ;;
-  volume) [ "\$2" = ls ] && printf 'vol-a\nvol-b\n' ;;
+  volume) [ "\$2" = ls ] || exit 0
+    case "\$*" in *com.docker.volume.anonymous*) printf 'vol-a\n' ;; *) printf 'vol-a\nnamed-db\n' ;; esac ;;
 esac
 EOF
 chmod +x "$tmp/bin/"*
@@ -261,11 +263,16 @@ expect "clear unknown: refused" "$(cli disk clear volumes --yes >/dev/null 2>&1 
 
 # Finished Claude worktrees: only merged (same commit), clean ones go; branches stay.
 R="$tmp/code/proj"; mkdir -p "$R"; git -C "$R" init -q -b main; git -C "$R" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
-for b in a b c; do git -C "$R" worktree add -q -b "br-$b" "$R/.claude/worktrees/$b" 2>/dev/null; git -C "$R/.claude/worktrees/$b" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "$b"; done
+for b in a b c d; do git -C "$R" worktree add -q -b "br-$b" "$R/.claude/worktrees/$b" 2>/dev/null; git -C "$R/.claude/worktrees/$b" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "$b"; done
+# Ignored files are not "changes": a finished worktree goes, but its .env is backed up first. When a copy fails (d:
+# the fake cp fails for a.env, the copy after it works), the worktree stays.
+printf '.env\n*.env\n' >> "$R/.git/info/exclude"; echo SECRET=done > "$R/.claude/worktrees/a/.env"
+echo x > "$R/.claude/worktrees/d/a.env"; echo y > "$R/.claude/worktrees/d/z.env"
+printf '#!/bin/bash\ncase "$*" in *a.env*) exit 1 ;; esac\nexec /bin/cp "$@"\n' > "$tmp/bin/cp"; chmod +x "$tmp/bin/cp"
 echo dirty > "$R/.claude/worktrees/b/file.txt"
 git -C "$R/.claude/worktrees/b" add file.txt; git -C "$R/.claude/worktrees/b" -c user.email=t@t -c user.name=t commit -q -m b2; echo more >> "$R/.claude/worktrees/b/file.txt"
-oa="$(git -C "$R/.claude/worktrees/a" rev-parse HEAD)"; ob="$(git -C "$R/.claude/worktrees/b" rev-parse HEAD)"
-printf '#!/bin/bash\nprintf "br-a\\t%s\\nbr-b\\t%s\\nbr-c\\tdeadbeef\\n"\n' "$oa" "$ob" > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"
+oa="$(git -C "$R/.claude/worktrees/a" rev-parse HEAD)"; ob="$(git -C "$R/.claude/worktrees/b" rev-parse HEAD)"; od="$(git -C "$R/.claude/worktrees/d" rev-parse HEAD)"
+printf '#!/bin/bash\nprintf "br-a\\t%s\\nbr-b\\t%s\\nbr-c\\tdeadbeef\\nbr-d\\t%s\\n"\n' "$oa" "$ob" "$od" > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"
 printf '{"roots":["%s"]}' "$tmp/code" > "$DEPLOYS_CONFIG/clean.json"
 out="$(json=1 cli disk free --json)"
 expect "plan lists finished worktrees" "$(echo "$out" | jq -r '[.steps[] | select(.id == "worktrees-done")] | length')" 1
@@ -274,6 +281,9 @@ expect "merged clean worktree removed" "$([ -d "$R/.claude/worktrees/a" ] && ech
 expect "dirty worktree stays" "$([ -d "$R/.claude/worktrees/b" ] && echo kept)" kept
 expect "other commit than the PR stays" "$([ -d "$R/.claude/worktrees/c" ] && echo kept)" kept
 expect "branch stays" "$(git -C "$R" rev-parse -q --verify br-a >/dev/null && echo kept)" kept
+expect "finished worktree: .env backed up" "$(cat "$DEPLOYS_CONFIG/disk/backup/proj-a/.env" 2>/dev/null)" SECRET=done
+expect "finished worktree: a failed backup keeps it" "$([ -d "$R/.claude/worktrees/d" ] && echo kept || echo gone)" kept
+rm -f "$tmp/bin/cp"
 
 # transcript-days: a 5-day-old transcript goes with 3 days, stays with 14.
 P2="$HOME/.claude/projects/-x-days"; mkdir -p "$P2"; echo '{}' > "$P2/s5.jsonl"; touch -t "$(date -v-5d +%Y%m%d%H%M 2>/dev/null || date -d "5 days ago" +%Y%m%d%H%M)" "$P2/s5.jsonl"
@@ -290,6 +300,8 @@ unset DEPLOYS_DISK_MAP_ROOTS
 # A map a tick started in the background has ended before the map checks start.
 for _ in $(seq 1 30); do [ -f "$DEPLOYS_CONFIG/disk/map.pid" ] || break; sleep 1; done
 # disk map: folders of 0.5 GB and more under the given roots, with their kind.
+expect "map kind: a folder in ~/Downloads is your files" "$(bash -c '. lib/diskmap.sh; disk_map_kind "$HOME/Downloads/old"')" your-files
+expect "map kind: a project named MusicPlayer is not" "$(bash -c '. lib/diskmap.sh; disk_map_kind "$HOME/code/MusicPlayer"')" ""
 M="$tmp/maproot"; fill "$M/proj/node_modules" 600000; fill "$M/proj/.git/objects" 700000; fill "$M/small" 100
 out="$(DEPLOYS_DISK_MAP_ROOTS="$M" json=1 cli disk map --refresh --json)"
 expect "map: node_modules with kind deps" "$(echo "$out" | jq -r --arg p "$M/proj/node_modules" '.nodes[] | select(.path == $p) | .kind')" deps
@@ -378,6 +390,8 @@ expect "named worktree listed" "$(json=1 cli disk clear worktrees-idle --json | 
 cli disk clear worktrees-idle --yes >/dev/null 2>&1
 expect "named worktree removed by click" "$([ -d "$tmp/code/oldproj-side" ] && echo kept || echo gone)" gone
 expect "named change backed up" "$(git -C "$O" show "refs/deploy-center/backup/oldproj-oldproj-side:a.txt" 2>/dev/null | tail -n 1)" side
+# The backup folder is reserved before anything is copied (two retirements never share it); with nothing to copy it goes again.
+expect "no empty backup folder left" "$([ -e "$DEPLOYS_CONFIG/disk/backup/oldproj-oldproj-side" ] && echo left || echo none)" none
 
 # auto-all: the automatic run also retires old worktrees, once a day even with room.
 expect "auto-all off by default" "$(cli disk auto-all)" off
@@ -387,6 +401,10 @@ git -C "$O" worktree add -q -b o-auto "$O/.claude/worktrees/auto" 2>/dev/null; a
 rm -f "$DEPLOYS_CONFIG/disk/last-free"; cli disk free --yes --auto >/dev/null 2>&1
 expect "auto-all: old worktree retired by the automatic run" "$([ -d "$O/.claude/worktrees/auto" ] && echo kept || echo gone)" gone
 cli disk auto-all off >/dev/null
+expect "auto-all off: the automatic run it turned on is off again" "$(cli disk schedule status | head -n 1)" off
+cli disk schedule on --yes >/dev/null; cli disk auto-all on >/dev/null; cli disk auto-all off >/dev/null
+expect "auto-all off: a schedule turned on by hand stays" "$(cli disk schedule status | head -n 1 | cut -c1-3)" "on:"
+cli disk schedule off >/dev/null
 
 # schedule status also says whether the daily run (autoAll) is on and when it last ran.
 expect "the automatic run is noted" "$([ -s "$DEPLOYS_CONFIG/disk/last-auto" ] && echo yes)" yes
@@ -479,9 +497,12 @@ J
 printf '#!/bin/bash\necho "xcrun $*" >> "%s"\n[ "$*" = "simctl runtime list -j" ] && cat "%s"\nexit 0\n' "$calls" "$tmp/runtimes.json" > "$tmp/bin/xcrun"
 cli disk free --yes >/dev/null 2>&1
 expect "simulators: test devices deleted" "$(grep -c '^xcrun simctl --set testing delete all$' "$calls")" 1
-printf '#!/bin/bash\necho "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test"\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"; : > "$calls"
+# xcodebuild early in a long list: a piped grep -q would stop reading and ps would die of SIGPIPE (pipefail).
+printf '#!/bin/bash\necho "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test"\necho /Applications/Xcode.app/Contents/MacOS/Xcode\nseq 1 300000\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"; : > "$calls"
+fill "$HOME/Library/Developer/Xcode/DerivedData/Busy-x" 400; touch -t 202001010000 "$HOME/Library/Developer/Xcode/DerivedData/Busy-x"
 cli disk free --yes >/dev/null 2>&1
 expect "simulators: not while xcodebuild runs" "$(grep -c 'set testing' "$calls") $(grep -c '^xcrun simctl delete unavailable$' "$calls")" "0 1"
+expect "DerivedData: left alone while Xcode runs" "$([ -d "$HOME/Library/Developer/Xcode/DerivedData/Busy-x" ] && echo kept || echo gone)" kept
 plan="$(json=1 cli disk clear sim-runtimes --json)"
 expect "sim-runtimes: plan lists the older iOS ones" "$(echo "$plan" | jq -r '[.items[].id] | sort | join(",")') $(echo "$plan" | jq .kb)" "A1,A3 9437184"
 expect "sim-runtimes: plan deletes nothing" "$(grep -c 'runtime delete' "$calls")" 0
@@ -495,13 +516,14 @@ printf '#!/bin/bash\necho "xcrun $*" >> "%s"\n' "$calls" > "$tmp/bin/xcrun"
 # Docker volumes: only by click, the plan says the data is lost, the run is `docker volume prune -f`.
 : > "$calls"
 plan="$(json=1 cli disk clear docker-volumes --json)"
-expect "docker-volumes: plan" "$(echo "$plan" | jq -c '{deleted, count, kb}')" '{"deleted":false,"count":2,"kb":262144}'
+# The plan is what prune removes: the anonymous volume and its own size, not the named one (prune keeps it).
+expect "docker-volumes: plan" "$(echo "$plan" | jq -c '{deleted, count, kb}')" '{"deleted":false,"count":1,"kb":102400}'
 expect "docker-volumes: the plan warns of data loss" "$(cli disk clear docker-volumes | grep -c 'cannot be undone')" 1
 expect "docker-volumes: no prune without --yes" "$(grep -c 'prune' "$calls")" 0
 cli disk free --yes >/dev/null 2>&1
 expect "docker-volumes: never by disk free" "$(grep -c 'volume prune' "$calls")" 0
 cli disk clear docker-volumes --yes >/dev/null 2>&1
-expect "docker-volumes: docker volume prune -f" "$(grep -c '^docker volume prune -f$' "$calls")" 1
+expect "docker-volumes: docker volume prune -f, anonymous ones only" "$(grep -c '^docker volume prune -f --filter label=com.docker.volume.anonymous$' "$calls")" 1
 
 # dedupe: identical files in node_modules and worktrees become APFS clones (macOS only).
 D="$tmp/dd"; mkdir -p "$D/a/node_modules/x" "$D/b/node_modules/x" "$D/c/.claude/worktrees/w/lib" "$D/a/src"
@@ -598,7 +620,7 @@ fi
 # archive-projects: idle checkouts whose every commit is pushed go, with .env kept; restore brings one back.
 A="$tmp/aa"; mkdir -p "$A/remotes" "$A/code"
 printf '{"roots":["%s"]}' "$A/code" > "$DEPLOYS_CONFIG/clean.json"
-for p in ok unpushed stash dirty wt fresh noremote; do
+for p in ok unpushed stash dirty wt fresh noremote sub fork; do
   git init -q --bare "$A/remotes/$p.git"
   git -C "$A/code" clone -q "$A/remotes/$p.git" "$p" 2>/dev/null
   printf '.env\nnode_modules/\n' > "$A/code/$p/.gitignore"; echo "x" > "$A/code/$p/app.js"
@@ -611,13 +633,18 @@ echo z >> "$A/code/stash/app.js"; git -C "$A/code/stash" stash -q
 echo z >> "$A/code/dirty/app.js"
 git -C "$A/code/wt" worktree add -q "$A/wt-other" -b other 2>/dev/null
 git -C "$A/code/noremote" remote remove origin
-for p in ok unpushed stash dirty wt noremote; do find "$A/code/$p" -exec touch -t 202001020304 {} +; done
+# A submodule keeps its commits in .git/modules; a commit pushed only to a second remote is not on the recorded one.
+git -C "$A/code/sub" -c protocol.file.allow=always submodule add -q "$A/remotes/ok.git" lib 2>/dev/null
+git -C "$A/code/sub" -c user.email=t@t -c user.name=t commit -q -m sub; git -C "$A/code/sub" push -q origin HEAD 2>/dev/null
+git init -q --bare "$A/remotes/fork-2.git"; git -C "$A/code/fork" remote add mine "$A/remotes/fork-2.git"
+git -C "$A/code/fork" -c user.email=t@t -c user.name=t commit -q --allow-empty -m mine; git -C "$A/code/fork" push -q mine HEAD:refs/heads/x 2>/dev/null
+for p in ok unpushed stash dirty wt noremote sub fork; do find "$A/code/$p" -exec touch -t 202001020304 {} +; done
 plan="$(json=1 cli disk clear archive-projects --json)"
 expect "archive: only the pushed, clean, idle project" "$(echo "$plan" | jq -c '[.items[].path | split("/") | last]')" '["ok"]'
 expect "archive: the plan deletes nothing" "$([ -d "$A/code/ok" ] && echo kept)" kept
 res="$(json=1 cli disk clear archive-projects --yes --json)"
 expect "archive: result" "$(echo "$res" | jq -c '{deleted, ok, count}')" '{"deleted":true,"ok":true,"count":1}'
-expect "archive: the folder is gone, the others stay" "$([ -d "$A/code/ok" ] && echo kept || echo gone) $(ls "$A/code" | tr '\n' ' ')" "gone dirty fresh noremote stash unpushed wt "
+expect "archive: the folder is gone, the others stay" "$([ -d "$A/code/ok" ] && echo kept || echo gone) $(ls "$A/code" | tr '\n' ' ')" "gone dirty fork fresh noremote stash sub unpushed wt "
 expect "archive: .env kept, node_modules not" "$(cat "$DEPLOYS_CONFIG/disk/backup/ok/.env") $([ -e "$DEPLOYS_CONFIG/disk/backup/ok/node_modules" ] && echo nm || echo no-nm)" "SECRET=made-up no-nm"
 expect "archive: the remote is recorded" "$(jq -r '.[0] | .name + " " + .remote' "$DEPLOYS_CONFIG/disk/archived.json")" "ok $A/remotes/ok.git"
 expect "restore: the list" "$(cli disk restore | head -n 1 | awk '{print $1}')" ok

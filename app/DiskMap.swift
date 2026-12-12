@@ -83,11 +83,18 @@ enum DiskMapText {
         case "deploys-scan", "transcripts": return .plan
         case "your-files":
             // Only folders inside the standard ones (Downloads, Movies …), never those folders themselves.
-            let h = NSHomeDirectory()
-            guard n.path.hasPrefix(h + "/"), n.path.dropFirst(h.count + 1).contains("/") else { return nil }
-            return .trash
+            return trashable(n.path, home: NSHomeDirectory()) ? .trash : nil
         default: return nil
         }
+    }
+
+    static let standardFolders: Set<String> = ["Downloads", "Desktop", "Movies", "Pictures", "Music"]
+    /// A folder inside ~/Downloads, ~/Desktop, ~/Movies, ~/Pictures or ~/Music, not one of them itself and not a
+    /// folder that only starts with such a name (~/code/MusicPlayer).
+    static func trashable(_ path: String, home: String) -> Bool {
+        guard path.hasPrefix(home + "/") else { return false }
+        let parts = path.dropFirst(home.count + 1).split(separator: "/")
+        return parts.count >= 2 && standardFolders.contains(String(parts[0]))
     }
 
     static func short(_ p: String) -> String {

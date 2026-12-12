@@ -12,6 +12,23 @@
 - Disk: idle folders with a delete recommendation, large files and apps, and cleanups for node_modules duplicates, Hugging Face revisions and old projects.
 - Claude Code sessions: more search filters, `deploys control` history and alerts, and lighter background polling on battery.
 
+- `deploys clean --worktrees` (and the disk clean-up step that runs it) copies a merged worktree's `.env` and other ignored files to the backup folder before removing it; `git worktree remove` deleted them. `deploys snooze --until` stores exactly the time given (it could be a second later)
+- `deploys disk clear docker-volumes` prunes only anonymous volumes, as its plan lists, also where an older Docker API would prune named ones; `deploys deploy-at` ticks that cannot get the list's lock start nothing (the next tick does); `deploys prs check off` reads every page of rules and says when the GitHub rule may stay; a worktree's backup folder is reserved before copying, so two clean-ups at once never mix their `.env` files
+- Session control: "Abort test …" shows only when a call runs over 60 s; a message that could not be sent comes back as the draft next to a newer one instead of replacing it
+- `deploys ack`: an ack is for the failing platform only; `deploys ack netlify/web` no longer marks a failing Vercel project of the same name as acknowledged
+- Relieve the Mac: pausing a process tree reads all start times with one `ps` in the background instead of one `ps` per process on the main thread, so the window no longer freezes for seconds on an overloaded Mac
+- Menu bar: two Claude Code sessions in the same folder each get their line (the menu dropped or mixed them up); in demo mode "Copy the command to resume it" copies no real folder
+- `deploys disk clear docker-volumes`: the plan lists only what `docker volume prune -f` removes (unused anonymous volumes, each with its size); named volumes were counted although they stay, so the category promised space it never freed
+- Disk map: "Move to the Trash …" and the kind "your files" only for folders inside ~/Downloads, ~/Desktop, ~/Movies, ~/Pictures and ~/Music, no longer for a project such as ~/code/MusicPlayer
+- Claude Code sessions window: "End calls" ends only the calls its question listed (`deploys control abort --pid`); a command the session started while the question was open keeps running
+- `deploys prs check auto` only lists what it would set up; `--yes` sets the checks and adds the rule on GitHub (before, it changed every active repo, your organisations' included, at once). `deploys prs check <owner/name> off` also removes that rule, so pull requests can merge again
+- Claude Code sessions window: the reminder for a session that has waited 15 minutes now comes; Claude Code's own idle reminder after a minute had hidden every wait
+- Free Disk Space: turning "clean up automatically" (auto-all) off also turns off the automatic run it had turned on; one turned on by hand (`deploys disk schedule on`) stays
+- `deploys deploy-at`: two ticks at once (launchd and one run by hand) no longer both start the plan; a host that can deploy a given commit gets the agreed one; `deploy-at list` shows the short commit and, for `--any-commit`, the right grace time
+- `deploys control send` counts the 2000-character limit in characters, also when the app starts it (an umlaut counted twice), and the message sheet keeps a refused message as the draft instead of losing it
+- Free Disk Space: the check for a running Xcode or xcodebuild could miss it on a Mac with many processes, so test simulators, simulator runtimes and DerivedData could be deleted during a build
+- Free Disk Space: finished and merged worktrees keep their `.env` and other ignored files in the backup folder before they go (the automatic run deleted them); a worktree whose backup copy fails stays, and a backup never replaces an earlier one of the same name
+- `deploys disk clear archive-projects` keeps projects with submodules, and projects with commits pushed only to a remote other than the one it records (origin, else the first): restoring them would have lost those commits
 - Idle folders, with a delete recommendation: `deploys disk idle [--days 14] [--json]` rates each folder one and two levels under the clean roots that nothing changed in for 14 days: red "keep" (a `DO-NOT-DELETE`/`NICHT-LOESCHEN`/`.keep-deploy-center` marker, a git repository with changes, a stash or unpushed commits, named in code or JSON of an active folder, or trained weights with no other copy), green "safe" (intermediate training checkpoints when the run has a final file, weights byte-identical elsewhere or in the Hugging Face cache, caches and build output, the data of a benchmark whose result is written in a small doc) or yellow "your call" (finished media in `out/`, measurement data, the rest), with the reasons and a plan of what goes and what stays. `deploys disk idle apply <folder> --yes` moves exactly that plan to the Trash (red refused, yellow only with `--include-yellow`). The Mac app shows the folders as cards under "Idle folders" with "Carry out recommendation" after a confirmation; the perf agent refreshes the list once a day at the lowest priority and never deletes anything itself.
 - Mac app, core and extras (audit round): PR watch keeps an ordered memory, never runs twice at once, groups three or more notices and asks (owner check and the list of PRs) before "resolve and merge" or the two automatic switches; lists decode tolerantly and say how many rows were dropped; a list that failed is asked again after ~25 s; offline rounds are skipped; follow-ups of deploys back off and name the reason; the site watch survives a restart; keys are cleaned and masked, keychain errors are named; Render error patterns; notices for new nightly findings, failed guard actions and allowances ending in 10 minutes; update waits show "Install anyway" after 30 minutes; disk, relief, sessions, scheduled tasks, costs, report, deep links, Shortcuts and cooling extras as listed in the pull request.
 
@@ -69,7 +86,7 @@
 - Claude Code sessions window: is:named in the search finds sessions with an own name.
 - Netlify reads its sites' deploys `DEPLOYS_PARALLEL` at a time like the other platforms (it was always 8); Amplify, Coolify and DigitalOcean work out that limit once per read instead of once per app
 - The app's Claude Code session lines (local every minute, desktop every 5 minutes) and the deploy-freeze footer also ask less often on battery in the background and while the Mac is overloaded, like the main refresh
-- Main list: ⌥⌘D opens the dashboard of the highlighted row at its host.
+- Main list: ⇧⌥⌘D opens the dashboard of the highlighted row at its host (⌥⌘D is the system's Dock hiding).
 - Main list: ⌥⌘X turns "Critical" on or off for the highlighted row.
 - Claude Code sessions window: "Unpin all …" unpins every pinned session after a question.
 - `deploys changed` and `status` start fewer processes per repo: the parallel GitHub readers name their files and keys without a subshell (forks for 200 projects: 6170 → 4820)
@@ -151,7 +168,7 @@
 - Claude Code sessions window: a "new" badge for the first five minutes of a session.
 - Claude Code sessions window: the runtime line adds the pace, steps per hour.
 - Claude Code sessions window: the search also finds a session's own name.
-- Main window: ⌥⌘K checks the site of the highlighted row now (one request; nothing is deployed).
+- Main window: ⇧⌥⌘K checks the site of the highlighted row now (one request; nothing is deployed). ⌥⌘K stays the command palette's global hot key.
 - `deploys control list`: the first line also counts sessions that ended their turn and wait for you ("1 waits for you"), apart from those waiting for a permission answer
 - Main window: ⌥⌘G opens the repo of the highlighted row on its git host.
 - Security: a GitLab, DigitalOcean or Coolify token with a quote, backslash or line break in it (a paste mistake, or a doctored value) is refused before it goes into curl's config, where it could have added a directive. Only GitLab's `GITLAB_TOKEN` and DigitalOcean and Coolify on their own (without `deploys`) did not check it
