@@ -333,14 +333,16 @@ rm -rf "$got_dir"
 # Only now public (a release that was public already stays so).
 gh release edit "$TAG" --repo "$REPO" --draft=false >/dev/null
 url="https://github.com/$REPO/releases/download/$TAG/$(basename "$ZIP")"
-got="$(curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 "$url" | shasum -a 256 | cut -d' ' -f1)"
+# A network that hangs must not hold the release for ever.
+CURL_LIMITS=(--connect-timeout 15 --max-time 300)
+got="$(curl -fsSL "${CURL_LIMITS[@]}" --retry 6 --retry-all-errors --retry-delay 5 "$url" | shasum -a 256 | cut -d' ' -f1)"
 [ "$got" = "$SHA" ] || die "the published zip has SHA-256 $got, expected $SHA ($url)"
 # The CLI as install.sh fetches it: the tarball and checksums.txt from their public URLs.
 url="https://github.com/$REPO/releases/download/$TAG/$(basename "$CLI")"
-got="$(curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 "$url" | shasum -a 256 | cut -d' ' -f1)"
+got="$(curl -fsSL "${CURL_LIMITS[@]}" --retry 6 --retry-all-errors --retry-delay 5 "$url" | shasum -a 256 | cut -d' ' -f1)"
 [ "$got" = "$CLI_SHA" ] || die "the published CLI tarball has SHA-256 $got, expected $CLI_SHA ($url)"
 url="https://github.com/$REPO/releases/download/$TAG/checksums.txt"
-curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 "$url" | cmp -s - "$DIST/checksums.txt" \
+curl -fsSL "${CURL_LIMITS[@]}" --retry 6 --retry-all-errors --retry-delay 5 "$url" | cmp -s - "$DIST/checksums.txt" \
   || die "the published checksums.txt differs from $DIST/checksums.txt ($url)"
 echo "Published: https://github.com/$REPO/releases/tag/$TAG"
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Releases: network calls of the release scripts time out instead of hanging; `CITATION.cff` names the current version again and `scripts/bump.sh` keeps it so.
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
 
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.
