@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys history <app>` works for Heroku: the last releases with time, status, commit, release number, kind (deploy, rollback, config, add-on) and which one is live; `--json` too. The release description is not shown (it can name config vars).
 - `deploys history <site>` works for Firebase Hosting: the last releases of the live channel with time, state, version and type (deploy, rollback); `--json` too.
 - MCP server: a second deploy or rollback while the human has not answered the first question yet is told "waiting for the human's answer to …" instead of "already in progress".
 - `deploys prs check`: a merge GitHub refuses (review required, a rule) is no longer built again every five minutes (a rule holds it at once, another error after the second try, for 6 h or until a new push); a branch that must be up to date first is updated; a status GitHub does not take is said and notified; the failure text names the real error line.
