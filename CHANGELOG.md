@@ -3,6 +3,9 @@
 ## Unreleased
 
 - MCP server: with deploys allowed, its instructions tell the assistant to check `deploys_freeze` and `deploys_secrets` before a deploy and to tell you what they found.
+- Notify, digest and watch post to Signal (through a signal-cli-rest-api server) and Bark (iOS push, with a time-sensitive level for urgent messages).
+- `deploys rollback <name> --dry-run` names the exact release, deployment or version a rollback goes back to on Heroku, Railway and Firebase Hosting too (before: only Vercel and Render; the others showed the last deploys).
+- VS Code: **Snooze a Waiting Project** leaves a project out of "waiting" for 6 hours to a week (`deploys snooze`), with Undo.
 - Claude Code plugin: `/deploy-center:deploys-incident <project>` (a live site has problems: on call, last deploys, runtime log, outages, one way out) and `/deploy-center:deploys-weekly` (the week in deploys), both read-only.
 - Heroku, Fly.io, Deno Deploy, Firebase Hosting and GitHub Pages read their apps, projects or sites four at a time in a list (`DEPLOYS_PARALLEL`), not one after another.
 - MCP server: a call whose client sent a `progressToken` reports every 10 s that it still runs (`notifications/progress`), so slow calls are not given up on (`DEPLOYS_MCP_PROGRESS_MS`).

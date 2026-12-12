@@ -182,5 +182,16 @@
   "Reading the changes of {0}…": "Die Änderungen von {0} werden gelesen …",
   "waiting changes": "wartende Änderungen",
   "Counted as changed?": "Als geändert gezählt?",
-  "No commits between what is live and the branch.": "Keine Commits zwischen dem, was live ist, und dem Branch."
+  "No commits between what is live and the branch.": "Keine Commits zwischen dem, was live ist, und dem Branch.",
+  "$(clock) Snooze…": "$(clock) Zurückstellen …",
+  "leave it out of waiting for a while": "eine Weile nicht als wartend zählen",
+  "6 hours": "6 Stunden",
+  "1 day": "1 Tag",
+  "3 days": "3 Tage",
+  "1 week": "1 Woche",
+  "Snooze {0}: leave it out of waiting for…": "{0} zurückstellen: nicht als wartend zählen für …",
+  "{0} is snoozed until {1}.": "{0} ist bis {1} zurückgestellt.",
+  "{0} is snoozed.": "{0} ist zurückgestellt.",
+  "Undo": "Rückgängig",
+  "{0} counts as waiting again.": "{0} zählt wieder als wartend."
 }
