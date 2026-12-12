@@ -101,9 +101,19 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_changed` | `deploys changed --json` | Projects with commits or PRs that are not live yet. |
 | `deploys_plan` | `deploys deploy-changed --json` (no `--yes`) | What a daily deploy would start: project, commit, commits waiting, risk. Starts nothing. No cost estimate (see `deploys_simulate`). |
 | `deploys_cost` | `deploys plan --json` | Estimate: what the next deploy would start, a price per project and the sum; window and budget. Starts nothing. |
+| `deploys_costs` | `deploys costs N` | Vercel's billed charges per day, per month and per project (`days` 1–90, default 7); a day that could not be read counts in `missingDays`, not as $0. Vercel only. Read-only. |
 | `deploys_idle(days?)` | `deploys idle --days <n> --json` | Projects with no deploy for N days (default 90): candidates to pause. Nothing is paused. |
 | `deploys_digest(days?)` | `deploys digest --days <n> --json` | The last N days (default 7) from the journal: deploys, failures and their rate, rollbacks, forced starts, busiest day, estimated saving. Read-only. |
 | `deploys_freeze()` | `deploys freeze status --json` | Are deploys closed now by the closed times of `window.json`, and which times are set. Read-only: no time is added or removed. |
+| `deploys_morning(hours?, offline?)` | `deploys morning --hours N --json --no-notify --no-file` | What happened in the last 1–168 hours: deployed, failed, merged, handed to Autofix, waiting, on call. No notification, no file. |
+| `deploys_prs()` | `deploys prs --json` | Your open pull requests in every repo and what blocks each. Read-only: nothing is resolved or merged. |
+
+| `deploys_compare(a, b)` | `deploys compare <a> <b> --json` | Two projects side by side (staging and production): platform, branch, auto-deploy, live commit, state, age, and which rows differ. Read-only. |
+| `deploys_zones(days?, at?, date?, zones?)` | `deploys zones --json` | The deploy window's closed times for the next 1–31 days in up to 6 time zones side by side; with `at`, one time in every zone and whether the window is open. |
+| `deploys_oncall(date?, list?)` | `deploys oncall [at <date>\|list] --json` | Who is on call today, on a day, or the coming entries. Read-only: nobody is set or swapped. |
+| `deploys_owners()` | `deploys owners list --json` | Who looks after which project. Read-only. |
+| `deploys_limits()` | `deploys limit list --json` | The start limits per hour or day, with the starts counted now. Read-only: no limit is set. |
+
 | `deploys_window_test(when)` | `deploys window test "<when>" --json` | Would the deploy window be open at `"fri 16:00"`, `"16:00"` or `"2026-12-24 16:00"`, and which rule closes it. |
 | `deploys_agenda(days?)` | `deploys agenda --days N --json` | Everything planned for the next 1–31 days (daily deploy, prepare, deploy-at, nightly), marked where the window would refuse it. Read-only. |
 | `deploys_rules_check()` | `deploys rules check --json` | Which rule of `rules.json` matches which waiting project, and what is unmet. |
@@ -130,10 +140,14 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_sessions(hours?, repo?)` | `deploys sessions [--hours n] [--repo o/n] --json` | Claude Code cloud sessions on GitHub: merged (a slot is free), waiting, stuck, with pull request and session links. Read-only. |
 | `deploys_weeks(days?, project?)` | `deploys weeks --days <n> --json` | The last N days against the N before: deploys, failure rate, rollbacks. Read-only. |
 | `deploys_streak(days?, project?)` | `deploys streak --days <n> --json` | Deploys in a row without a failure, now and longest. Read-only. |
+| `deploys_insight(report, days?, project?)` | `deploys <report> … --json` | One of the journal's analyses, offline: `failing`, `flaky`, `slowbuilds`, `buildtimes`, `besttime`, `overdue`, `outages`, `pairs`, `bursts`, `by-platform`, `after-hours`, `slo`, `trend`, `heatmap`. `days` (1–365) where the report has it; `project` for `buildtimes`, `outages`, `slo`, `trend`, `heatmap`. Exit 1 of `failing`, `overdue` and `slo` ("found something") is their answer, not an error. |
 | `deploys_when(days?, by?)` | `deploys when --days <n> --by weekday\|hour --json` | On which weekday or hour deploys failed more often (UTC). Read-only. |
 | `deploys_journal_report(month?)` | `deploys journal report [--month YYYY-MM]` | What happened in a month, as Markdown, from the local journal. |
 | `deploys_journal_search(project?, since?, result?, query?, limit?)` | `deploys journal export [--since D] [--project p]` | Search the local journal: newest first, filtered by project, date, result (`failed`, `rollback`, `forced` …) and text. Framed as untrusted data (a forced deploy's reason was typed by a person); secrets are masked. Read-only. |
 | `deploys_journal_verify()` | `deploys journal verify --json` | Is the journal's hash chain intact? `{lines, linked, unlinked, broken}`. Read-only. |
+| `deploys_journal_check(limit?)` | `deploys journal-check --limit N --json` | The journal's lines checked for broken lines, bad or future times, unknown results, order and doubles: `{lines, problems, byKind, list}`. Exit 1 on a problem comes back as a warning. Read-only. |
+| `deploys_tips()` | `deploys tips --json` | Hints on commands this Mac has never used: `[{name, command, text}]`. Suggestions for the human; nothing is set up. Read-only. |
+| `deploys_team_budgets(warn?)` | `deploys team-budget status --warn N --json` | The monthly limit per Vercel team, the spend so far and a forecast with `near`/`over`. Read-only: no limit is set. |
 | `deploys_rollback_preview(project)` | `deploys history <p> 5 --json`, `deploys rollback <p> --dry-run --json` | What a rollback would do: the current deploy and the one production would go back to (the host's own choice where it can name it, `targetFrom` says which). Rolls nothing back; the rollback stays a separate step the human confirms. |
 | `deploys_status(project?)` | `deploys status --json` | What is building, and the newest state of each project (failed ones too). With `project`: only that one, via `--no-github` (no GitHub calls), to follow a deploy. |
 | `deploys_list(platform?, query?, limit?)` | `deploys list --json` | Every project with its platform, repo, branch and auto-deploy flag. No GitHub calls. The filters narrow the list before it is cut to fit (`deploys_changed` and `deploys_status` take them too; `deploys_status` also `only_failed`). |

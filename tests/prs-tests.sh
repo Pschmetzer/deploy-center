@@ -207,10 +207,20 @@ cli prs set perDay 8 >/dev/null
 
 # --- Claude not available (usage limit): resolves are skipped, not counted as failed ---
 rm -f "$DEPLOYS_CONFIG/prs-state.json"; answer
-PRS_CLAUDE_PROBE='echo {"is_error":true,"result":"You have hit your weekly limit"}' cli prs run --yes >/dev/null
+cat > "$tmp/probe-limit" <<'SH'
+#!/bin/sh
+echo '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":2000000000,"rateLimitType":"seven_day","unifiedWindows":{"seven_day":{"utilization":1,"resetsAt":2000000000,"status":"rejected"}}}}'
+echo '{"type":"result","is_error":true,"result":"You have hit your weekly limit"}'
+SH
+chmod +x "$tmp/probe-limit"
+PRS_CLAUDE_EMAIL=dev@example.com PRS_CLAUDE_PROBE="$tmp/probe-limit" cli prs run --yes >/dev/null
 state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
 expect "Claude down: skipped with the reason" "$(skip 8)" "Claude is not available: You have hit your weekly limit"
-expect "Claude down: notified once" "$(jq '.claudeDownNotified > 0' <<<"$state")" true
+expect "Claude down: notified once" "$(jq '.notified > 0' "$DEPLOYS_CONFIG/claude-account.json")" true
+expect "Claude down: the account in the report" "$(PRS_CLAUDE_EMAIL=dev@example.com cli prs --json | jq -c '.claude | [.email, .down, .why, .limit.unifiedWindows.seven_day.utilization, .limit.resetsAt]')" '["dev@example.com",true,"You have hit your weekly limit",1,2000000000]'
+expect "prs claude: the limit, asked now" "$(PRS_CLAUDE_EMAIL=dev@example.com PRS_CLAUDE_PROBE="$tmp/probe-limit" cli prs claude | grep -c 'seven_day: 100 % used')" 1
+expect "prs claude --cached: the account now, no Claude call" "$(PRS_CLAUDE_EMAIL=new@example.com PRS_CLAUDE_PROBE=false cli prs claude --cached --json | jq -c '[.email, .down]')" '["new@example.com",false]'
+expect "another account: not down" "$(PRS_CLAUDE_EMAIL=other@example.com cli prs --json | jq -c '.claude.down')" false
 expect "Claude down: no attempt counted" "$(jq '[.attempts // {} | keys[] | select(startswith("resolve:"))] | length' <<<"$state")" 0
 
 # --- the schedule: launchd every 5 minutes, the first pass only reports ---

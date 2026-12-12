@@ -5,6 +5,7 @@
 - man/deploys.1 is what scripts/build-man.py writes from the help and docs/CLI.md
 - every providers/<x>.sh is named on the home page, in llms.txt, SECURITY.md, the plugin listing, the skills and (keychain item) UNINSTALL.md
 - no markdown file has two top-level "# " headings (a docs page becomes one <h1>)
+- warns (does not fail) about a line under "## Unreleased" in CHANGELOG.md longer than 500 characters
     python3 -I scripts/check-docs.py [repo-dir]   exits 1 and lists the problems
 """
 import glob
@@ -153,6 +154,20 @@ for readme in sorted(glob.glob(os.path.join(root, "integrations", "*", "README.m
         if n not in INTEGRATION_INTERNAL and n not in own and n not in docs_text:
             problems.append(f"{os.path.relpath(readme, root)}: does not name {n} (read in {rel}); document it, or add it to INTEGRATION_INTERNAL")
 
+# 8. release notes stay readable: they go into the update dialog and the GitHub release as they are
+LONG_ENTRY = 500
+warnings = []
+if os.path.exists(os.path.join(root, "CHANGELOG.md")):
+    unreleased = False
+    for n, line in enumerate(read("CHANGELOG.md").splitlines(), 1):
+        if line.startswith("## "):
+            unreleased = line.strip() == "## Unreleased"
+        elif unreleased and len(line) > LONG_ENTRY:
+            warnings.append(f"warning: CHANGELOG.md:{n}: {len(line)} characters under ## Unreleased "
+                            f"(keep an entry under {LONG_ENTRY}; details belong in the docs)")
+
+for line in warnings:
+    print(line)
 for line in problems:
     print(line)
 print(f"check-docs: {len(problems)} problems")
