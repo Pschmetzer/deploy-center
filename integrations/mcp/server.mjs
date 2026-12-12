@@ -24,6 +24,7 @@
 //   DEPLOYS_MCP_TIMEOUT         seconds per command (default 90)
 //   DEPLOYS_MCP_WRITE_TIMEOUT   seconds for a deploy or rollback to start (default 300)
 //   DEPLOYS_MCP_SLOW_TIMEOUT    seconds for simulate and ledger, which make many GitHub calls (default 300)
+//   DEPLOYS_MCP_PROGRESS_MS     with a progressToken: how often a running call reports it still runs (default 10000)
 //   DEPLOYS_MCP_MAX_OUTPUT      characters returned per call (default 20000)
 //   DEPLOYS_MCP_MAX_PARALLEL    reading `deploys` runs at once; more wait their turn (default 3)
 
@@ -57,6 +58,8 @@ const TIMEOUT_MS = posInt(process.env.DEPLOYS_MCP_TIMEOUT, 90) * 1000;
 const MAX_OUTPUT = posInt(process.env.DEPLOYS_MCP_MAX_OUTPUT, 20000);
 // simulate and ledger read pushes and builds of every project: often a minute or two.
 const SLOW_TIMEOUT_MS = posInt(process.env.DEPLOYS_MCP_SLOW_TIMEOUT, 300) * 1000;
+// How often a call with a progressToken reports that it still runs (milliseconds; default 10 s).
+const PROGRESS_MS = posInt(process.env.DEPLOYS_MCP_PROGRESS_MS, 10_000);
 // After one yes an agent must not deploy in a loop: a cap per server process, and an optional list.
 const MAX_DEPLOYS = posInt(process.env.DEPLOYS_MCP_MAX_DEPLOYS, 3);
 const ALLOW_PROJECTS = (process.env.DEPLOYS_MCP_ALLOW_PROJECTS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
@@ -2782,7 +2785,21 @@ server.setRequestHandler(CallToolRequestSchema, async (req, extra) => {
     return { isError: true, content: [{ type: "text", text: `Unknown tool ${req.params.name}.${why}` }] };
   }
   try {
-    const text = await callSignal.run(extra?.signal, () => tool.run(checkArgs(tool, req.params.arguments ?? {})));
+    // A client that sent a progressToken hears every PROGRESS_MS that the call still runs (merges, simulate, a deploy
+    // start or the human's answer can take minutes), so it need not give up on a call that is only slow.
+    const token = req.params._meta?.progressToken;
+    let ticks = 0;
+    const t0 = Date.now();
+    const beat = token === undefined || !extra?.sendNotification ? null : setInterval(() => {
+      ticks++;
+      extra.sendNotification({ method: "notifications/progress", params: { progressToken: token, progress: ticks, message: `${tool.name} still running (${Math.round((Date.now() - t0) / 1000)} s)` } }).catch(() => {});
+    }, PROGRESS_MS);
+    let text;
+    try {
+      text = await callSignal.run(extra?.signal, () => tool.run(checkArgs(tool, req.params.arguments ?? {})));
+    } finally {
+      if (beat) clearInterval(beat);
+    }
     // JSON answers also as structuredContent (an object, so arrays go under "result").
     if (tool.json) {
       try {

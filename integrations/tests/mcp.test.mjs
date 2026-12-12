@@ -41,7 +41,7 @@ function start(env = {}, { elicit = null } = {}) {
           child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result }) + "\n"));
         continue;
       }
-      if (msg.method) continue; // other requests or notifications from the server
+      if (msg.method) { if (msg.method.startsWith("notifications/")) s.notes.push(msg); continue; } // other requests or notifications
       waiting.get(msg.id)?.(msg); waiting.delete(msg.id);
     }
   });
@@ -54,6 +54,7 @@ function start(env = {}, { elicit = null } = {}) {
   const s = {
     request,
     asked: [],
+    notes: [],
     async init() {
       const capabilities = elicit ? { elicitation: {} } : {};
       const r = await request("initialize", { protocolVersion: "2025-06-18", capabilities, clientInfo: { name: "test", version: "0" } });
@@ -751,6 +752,23 @@ s.stop();
   check("a CLI that exited is done even while a child it left holds the output", !lo.error && lo.structured?.linked === 1 && Date.now() - t0 < 6000, `${Date.now() - t0} ms ${lo.text}`);
   s.stop();
   try { execFileSync("pkill", ["-f", "^sleep 20.34$"]); } catch { /* gone already */ }
+}
+
+// A slow call with a progressToken reports that it still runs; without one, nothing is sent.
+{
+  s = start({ FAKE_SLEEP_ALL: "1.3", DEPLOYS_MCP_PROGRESS_MS: "300" });
+  await s.init();
+  const pr = await s.request("tools/call", { name: "deploys_doctor", arguments: {}, _meta: { progressToken: "tok-1" } });
+  const ps = s.notes.filter((n) => n.method === "notifications/progress");
+  check("progress: a slow call with a token reports it still runs", !pr.result?.isError && ps.length >= 2 && ps.every((n) => n.params.progressToken === "tok-1") &&
+    ps.every((n, i) => i === 0 || n.params.progress > ps[i - 1].params.progress) && /deploys_doctor still running/.test(ps[0].params.message), JSON.stringify(ps));
+  const before = s.notes.length;
+  await new Promise((res) => setTimeout(res, 700));
+  check("progress: nothing more after the answer", s.notes.length === before, JSON.stringify(s.notes.slice(before)));
+  s.notes.length = 0;
+  await s.call("deploys_doctor");
+  check("progress: no token, no progress", !s.notes.some((n) => n.method === "notifications/progress"), JSON.stringify(s.notes));
+  s.stop();
 }
 
 // simulate and ledger get their own, longer timeout.
