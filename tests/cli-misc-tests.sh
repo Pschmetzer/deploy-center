@@ -138,7 +138,6 @@ refused=(
   "render deploy web" "render rollback web" "hook deploy web" "netlify on web" "speed on"
 )
 for c in "${refused[@]}"; do
-  # shellcheck disable=SC2086
   has "observer: \"$c\" is refused" "$(ro $c)" "Observer mode"
 done
 hasnt "observer: freeze add only closes, so it is allowed" "$(ro freeze add fri 15:00)" "Observer mode"
