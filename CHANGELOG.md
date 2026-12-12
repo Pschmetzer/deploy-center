@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Mac app: the deploy history is no longer cut off. Lines past 500 move unchanged into `journal-archive-YYYY-MM.jsonl` beside the journal, so the hash chain can still be checked.
+
 - Claude sessions: a switch (off by default; `deploys desktop-sessions warn on`, `deploys jobs warn-archive on`, or in Settings) sends one notification per Claude account whose "auto-archive after PR merge" is off, with the way to the setting; again only after it was on in between.
 - Tests: the team tests no longer write into the Mac's real deploy history (they failed there, and left made-up entries in it).
 - Website build: a table split by a blank line made `build-docs.py` run for ever; `check-docs.py` now warns about such rows and checks every shell example in the docs.

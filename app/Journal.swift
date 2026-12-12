@@ -165,11 +165,10 @@ enum Journal {
         let known = lines != nil && linesStamp == priorStamp
         let n = known ? lines! + 1 : countLines()
         lines = n; linesStamp = stamp()
-        // Kept small: past 500 lines (and a margin) the oldest go.
+        // Kept small: past 500 lines (and a margin) the oldest move to the archive beside it.
         if n > maxEntries + 50 {
-            let all = load(limit: .max)
-            rewrite(Array(all.suffix(maxEntries)))
-            lines = min(all.count, maxEntries); linesStamp = stamp()
+            if let left = trim(url, keep: maxEntries) { lines = left }
+            linesStamp = stamp()
         }
         DispatchQueue.main.async { NotificationCenter.default.post(name: didAppend, object: nil) }
     }
@@ -180,11 +179,45 @@ enum Journal {
         return data.reduce(0) { $1 == 10 ? $0 + 1 : $0 }
     }
 
-    private static func rewrite(_ list: [JournalEntry]) {
-        let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601
-        let text = list.compactMap { try? enc.encode($0) }.map { String(decoding: $0, as: UTF8.self) }.joined(separator: "\n") + "\n"
-        do { try PrivateFile.write(Data(text.utf8), to: url) }
-        catch { Log.write("journal: could not trim (\(error.localizedDescription))") }
+    /// "journal-archive-2026-11.jsonl" next to the journal: the month the lines were moved, so each
+    /// file holds one unbroken stretch and `deploys journal verify` can check it like the journal.
+    static func archiveURL(beside file: URL, now: Date) -> URL {
+        let c = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: now)
+        let name = String(format: "journal-archive-%04d-%02d.jsonl", c.year ?? 0, c.month ?? 0)
+        return file.deletingLastPathComponent().appendingPathComponent(name)
+    }
+
+    /// Moves all but the newest `keep` lines into the archive (the file lock is held). Lines move
+    /// byte for byte, so the hash chain stays. Nothing leaves the journal before it is in the archive.
+    /// Returns the lines left; nil when nothing could be moved (the journal is then left as it is).
+    @discardableResult
+    static func trim(_ file: URL, keep: Int, now: Date = Date()) -> Int? {
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        // Bytes, not a String: a line that is no valid UTF-8 moves unchanged too.
+        let all = data.split(separator: 10, omittingEmptySubsequences: true)
+        guard all.count > keep else { return all.count }
+        func joined(_ l: ArraySlice<Data.SubSequence>) -> Data { l.reduce(into: Data()) { $0.append(contentsOf: $1); $0.append(10) } }
+        do {
+            try appendPrivate(joined(all.dropLast(keep)), to: archiveURL(beside: file, now: now))
+            try PrivateFile.write(joined(all.suffix(keep)), to: file)
+        } catch {
+            Log.write("journal: could not archive (\(error.localizedDescription))")
+            return nil
+        }
+        return keep
+    }
+
+    /// Appends to a file only the person can read.
+    private static func appendPrivate(_ data: Data, to file: URL) throws {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: file.path) else {
+            guard fm.createFile(atPath: file.path, contents: data, attributes: [.posixPermissions: 0o600]) else { throw CocoaError(.fileWriteUnknown) }
+            return
+        }
+        let h = try FileHandle(forWritingTo: file)
+        defer { try? h.close() }
+        try h.seekToEnd(); try h.write(contentsOf: data)
+        try h.synchronize()
     }
 
     /// Sets (or with an empty text removes) the comment of one entry, by its id.
