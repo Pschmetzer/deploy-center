@@ -58,6 +58,23 @@ Rules that always hold:
   settings and MCP servers are ignored, and the environment variables of this Mac that are not needed are removed.
 - Merging is all it does. Auto-deploy stays as it is; a host that deploys on every merge to main will do so.
 
+## Several Claude accounts
+
+Deploy Center's own Claude calls (conflicts, fixes of a red pull request, the limit probe) run with the CLI's login. When
+one account reaches its weekly limit, save others and pick the one to use:
+
+```bash
+deploys prs claude accounts [--json]   # the saved accounts: name, email, plan, weekly use when known, which is in use
+deploys prs claude add work            # a new account folder; opens Terminal to sign in to it once (claude auth login)
+deploys prs claude use work            # Deploy Center uses it from now on; `use default` goes back to the CLI's own login
+deploys prs claude login work          # sign in to that folder again
+deploys prs claude remove work         # sign that folder out and delete it
+```
+
+Each account is its own CLI folder under `claude-profiles/` in the config folder, signed in once and kept; `deploys`
+sets `CLAUDE_CONFIG_DIR` to the one in use (`claude.json`, `active`). Nothing switches by itself: you pick. The Claude
+app keeps its own account. `DEPLOYS_KEEP_CLAUDE_CONFIG=1` leaves a `CLAUDE_CONFIG_DIR` you set yourself untouched.
+
 ## Conflicts this Mac cannot resolve: a Claude routine
 
 Some conflicts fail here: git stops without conflicts ("git merge failed without conflicts"), Claude leaves conflict
@@ -179,7 +196,7 @@ every one it left alone.
 | tried once at this commit | one conflict attempt per commit; a merge or an update is tried again after 6 hours | push a new commit, or resolve it yourself |
 | cap of … per pass, per day, merges per pass reached | the caps | the next pass, or `set perRun`, `perDay`, `mergesPerRun` |
 | the Mac is busy | memory or swap is tight | nothing: the next pass tries again |
-| Claude is not available | signed out or at the usage limit | `claude auth login` with another account |
+| Claude is not available | signed out or at the usage limit | `deploys prs claude use <name>` with another saved account, or `claude auth login` |
 | another pull request was merged into … in this pass | one merge per base and pass | the next pass |
 | a review is required | a rule on GitHub | approve it |
 | the repo allows neither merge commits nor squash | repository settings | allow one of the two |
