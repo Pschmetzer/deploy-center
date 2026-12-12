@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: `deploys outages` says what ends an outage: only the next deploy, not a rollback.
 - `timeline`, `outages`, `recovery`, `when`, `quiet-days`, `streak` and `export` skip journal lines older than the asked window before parsing them, so years of journal cost little time and memory; `timeline --cost` reads it once instead of three times.
 - Integrations: the status page says when a `url` points into this machine or a private network; a Raycast audit exception now needs its reason.
 - Docs: CLI.md says per disk category whether it is gone for good, in the Trash or can be restored; `disk auto-all on` lists everything it removes.

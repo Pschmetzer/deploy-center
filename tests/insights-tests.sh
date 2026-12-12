@@ -75,6 +75,9 @@ expect "recovery_human" "$(recovery_human 45) $(recovery_human 720) $(recovery_h
 out="$(recovery_print <<<"$r")"
 expect "recovery: the text names the open outage" "$(grep -c 'api (Render): 0 recovered, OPEN since' <<<"$out")" "1"
 
+expect "recovery: a rollback does not end an outage, the next deploy does" "$(recovery_from "$now" 30 "" <<<'{"at":"'"$(h 3)"'","name":"w","result":"failed"}
+{"at":"'"$(h 2)"'","name":"w","result":"rollback"}' | jq -c '{recovered, open}')" '{"recovered":0,"open":1}'
+
 # --- outages_from ---
 o="$(outages_from "$now" 30 "" 20 <<<"$journal")"
 expect "outages: two failures in a row are one outage, longest first, open one lasts until now" "$(jq -c '[.outages[] | {name, open}]' <<<"$o")" '[{"name":"api","open":true},{"name":"web","open":false}]'
