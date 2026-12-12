@@ -307,6 +307,9 @@ days a project must be untouched before deploys disk clear archive\-projects off
 .B DEPLOYS_ARCHIVE_MAX_KEEP_MB
 MB of ignored files (.env, local databases) archive\-projects copies aside before it removes a project; a project with more stays (default 200)
 .TP
+.B DEPLOYS_COPIES_DAYS
+days an extra clone or a folder of app copies must be untouched before repo\-copies or app\-copies offers it (default 14)
+.TP
 .B DEPLOYS_COMPRESS_DAYS
 days a project must be untouched before deploys disk clear compress compresses its files (default 30)
 .TP
