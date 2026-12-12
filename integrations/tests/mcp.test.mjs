@@ -2,7 +2,7 @@
 // A plain JSON-RPC client over stdio talks to the server; the server runs the stand-in
 // `deploys` from run.sh (DEPLOYS_BIN), which logs each call to $FAKE_MCP_CALLS. No network.
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -66,6 +66,8 @@ function start(env = {}, { elicit = null } = {}) {
       return { error: r.isError === true, text: r.content.map((c) => c.text).join("\n"), structured: r.structuredContent };
     },
     stop() { child.kill(); },
+    raw(msg) { child.stdin.write(JSON.stringify(msg) + "\n"); },
+    nextId() { return next; },
     end() { child.stdin.end(); return new Promise((res) => child.on("exit", res)); },
     tools: async () => (await request("tools/list")).result.tools,
   };
@@ -884,6 +886,57 @@ await s.init();
 r = await s.call("deploys_deploy", { project: "app-web" });
 check("DEPLOYS_MCP_CONFIRM=client trusts the client's approval", !r.error && JSON.parse(r.text).id === "dpl_1" && s.asked.length === 0, r.text);
 s.stop();
+
+// Preview-only: cancel stops only a build this server started itself.
+{
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "preview" }, { elicit: yes });
+  await s.init();
+  writeFileSync(calls, "");
+  r = await s.call("deploys_cancel", { project: "app-web", id: "dpl_1" });
+  check("preview-only: cancel of a build this server did not start is refused", r.error && /stops only builds it started itself/.test(r.text) && !/^cancel /m.test(callLog()), r.text);
+  r = await s.call("deploys_deploy", { project: "app-web", preview: true });
+  const c = await s.call("deploys_cancel", { project: "app-web", id: "dpl_1" });
+  check("preview-only: cancel of its own preview build works", !r.error && !c.error && /^cancel vercel:app-web dpl_1$/m.test(callLog()), r.text + c.text);
+  s.stop();
+}
+// The client cancels the call while the human is asked: a yes that comes later starts nothing.
+{
+  const late = (p) => new Promise((res) => setTimeout(() => res(yes(p)), 700));
+  const cdir = mkdtempSync(join(tmpdir(), "mcp-cancel-"));
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_MAX_PER_HOUR: "5", DEPLOYS_CONFIG: cdir }, { elicit: late });
+  await s.init();
+  writeFileSync(calls, "");
+  const id = s.nextId();
+  s.call("deploys_deploy", { project: "app-web" }).catch(() => {});
+  while (!s.asked.length) await new Promise((res) => setTimeout(res, 20));
+  s.raw({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: id, reason: "test" } });
+  await new Promise((res) => setTimeout(res, 1500));
+  let starts = [];
+  try { starts = JSON.parse(readFileSync(join(cdir, "mcp-starts.json"), "utf8")); } catch { /* none written */ }
+  check("a call canceled while the human is asked starts nothing", !/deploy-json/.test(callLog()) && starts.length === 0, callLog() + JSON.stringify(starts));
+  s.stop();
+  rmSync(cdir, { recursive: true, force: true });
+}
+// The start log is locked by another server (a fresh lock): refused, the hourly cap is not skipped.
+{
+  const dir = mkdtempSync(join(tmpdir(), "mcp-lock-"));
+  mkdirSync(join(dir, "mcp-starts.json.lock"));
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_MAX_PER_HOUR: "5", DEPLOYS_CONFIG: dir }, { elicit: yes });
+  await s.init();
+  writeFileSync(calls, "");
+  r = await s.call("deploys_deploy", { project: "app-web" });
+  check("a locked start log refuses the start instead of skipping the hourly cap", r.error && /is locked/.test(r.text) && !/deploy-json/.test(callLog()), r.text);
+  s.stop();
+  // A stale lock (older than 10 s) is taken over.
+  const old = new Date(Date.now() - 60_000);
+  utimesSync(join(dir, "mcp-starts.json.lock"), old, old);
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_MAX_PER_HOUR: "5", DEPLOYS_CONFIG: dir }, { elicit: yes });
+  await s.init();
+  r = await s.call("deploys_deploy", { project: "app-web" });
+  check("a stale lock is taken over", !r.error && JSON.parse(readFileSync(join(dir, "mcp-starts.json"), "utf8")).length === 1, r.text);
+  s.stop();
+  rmSync(dir, { recursive: true, force: true });
+}
 
 // The hourly cap survives a restart of the server: a second process sees the first one's starts.
 {

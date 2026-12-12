@@ -29,7 +29,7 @@
 
 import { spawn } from "node:child_process";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { accessSync, constants, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, constants, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join, sep } from "node:path";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
@@ -1969,6 +1969,7 @@ function recentStarts() {
   }
 }
 // Two servers (two clients) write this file: read and write happen under a lock (an atomic mkdir), so no start is lost.
+class StartsBusy extends Error {}
 function withStartsLock(fn) {
   const lock = `${STARTS_FILE}.lock`;
   mkdirSync(dirname(STARTS_FILE), { recursive: true, mode: 0o700 });
@@ -1976,12 +1977,20 @@ function withStartsLock(fn) {
   for (let i = 0; i < 100 && !have; i++) {
     try { mkdirSync(lock, { mode: 0o700 }); have = true; } catch (e) {
       if (e?.code !== "EEXIST") throw e;
-      // A lock left by a process that died: older than 10 s, taken over.
-      try { if (Date.now() - statSync(lock).mtimeMs > 10_000) rmSync(lock, { recursive: true, force: true }); } catch {}
+      // A lock left by a process that died: older than 10 s, taken over. Renamed first (one process wins the rename),
+      // then looked at again: a lock another process took meanwhile is fresh and is put back, not removed.
+      try {
+        if (Date.now() - statSync(lock).mtimeMs > 10_000) {
+          const old = `${lock}.stale-${process.pid}-${i}`;
+          renameSync(lock, old);
+          if (Date.now() - statSync(old).mtimeMs > 10_000) rmSync(old, { recursive: true, force: true });
+          else try { renameSync(old, lock); } catch { rmSync(old, { recursive: true, force: true }); }
+        }
+      } catch {}
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
     }
   }
-  if (!have) throw new Error("start log is locked");
+  if (!have) throw new StartsBusy("start log is locked");
   try { return fn(); } finally { try { rmSync(lock, { recursive: true, force: true }); } catch {} }
 }
 // The place under the hourly cap is taken under the lock before the start, not noted after it: two servers
@@ -2006,6 +2015,8 @@ function reserveStart() {
     });
   } catch (e) {
     if (e instanceof ToolError) throw e;
+    // Another server holds the lock for seconds: refused, so the hourly cap is never skipped by a busy lock.
+    if (e instanceof StartsBusy) throw new ToolError("Another deploys MCP server is starting something right now (its start log is locked). Nothing was started; try again in a moment.");
     return null; // the file cannot be written: the in-process cap still holds
   }
 }
@@ -2020,6 +2031,8 @@ function releaseStart(stamp) {
     });
   } catch { /* counted once too often for an hour: the safe side */ }
 }
+// Builds this process started (platform:name:id): in preview-only mode the only ones deploys_cancel may stop.
+const startedIds = new Set();
 // Projects whose start timed out: it may be running, so the next try reads the status first.
 const unsure = new Set();
 
@@ -2125,13 +2138,15 @@ async function confirmWithHuman(summary, tail = "This starts a real build or cha
           required: ["confirm"],
         },
       },
-      { timeout: 10 * 60 * 1000 },
+      { timeout: 10 * 60 * 1000, signal: callSignal.getStore() },
     );
   } catch (e) {
     throw new ToolError(`No answer from the human (${e?.message ?? e}). Nothing was started.`);
   } finally {
     asking = null;
   }
+  // The client canceled the call while the human was being asked: a late yes starts nothing.
+  if (callSignal.getStore()?.aborted) throw new ToolError("The call was canceled by the client while the human was asked. Nothing was started.");
   if (r?.action !== "accept" || r?.content?.confirm !== true) {
     throw new ToolError(
       `The human did not confirm (${r?.action === "accept" ? "not ticked" : r?.action ?? "no answer"}). Nothing was started. ` +
@@ -2377,6 +2392,7 @@ if (ALLOW_DEPLOY) {
           await confirmWithHuman(`Deploy ${platform}:${name} now: ${what}.${said}`);
           // <platform> deploy-json works for every platform; the CLI checks the deploy window and approvals.
           const d = await startOne([platform, "deploy-json", name, ...(preview ? ["--preview"] : []), ...(sha ? ["--sha", sha] : [])], platform, name);
+          if (typeof d.id === "string") startedIds.add(`${platform}:${name}:${d.id}`);
           return JSON.stringify(
             { project: name, platform, target: preview ? "preview" : "production", sha, id: d.id ?? null, url: d.url ?? null, state: d.state ?? null },
             null,
@@ -2432,6 +2448,10 @@ if (ALLOW_DEPLOY) {
           const { platform, name } = await platformOf(p);
           if ((await capsOf(platform))?.cancel === false) throw new ToolError(`${platform} cannot stop a build from here. Nothing was changed; stop it in the platform's dashboard.`);
           allowed(platform, name);
+          // Preview-only: a build this server started (a preview), never a production build someone else started.
+          if (PREVIEW_ONLY && !startedIds.has(`${platform}:${name}:${id}`)) {
+            throw new ToolError(`This server deploys previews only (DEPLOYS_MCP_ALLOW_DEPLOY=preview), so it stops only builds it started itself; ${id} is not one of them. Nothing was changed.`);
+          }
           await confirmWithHuman(`Stop the build ${id} of ${platform}:${name} now.`, "The build ends; what is live now stays live. Confirm?");
           // Not counted against the caps: stopping a build starts nothing.
           const args = ["cancel", `${platform}:${name}`, id];
