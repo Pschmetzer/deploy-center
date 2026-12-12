@@ -140,7 +140,7 @@ out="$(digitalocean_json)"; rc=$?
 expect "json: exit 0" "$rc" 0
 expect "json: both pages, sorted" "$(echo "$out" | jq -c 'map(.name)')" '["blog","image","Pinned","shop"]'
 expect "json: every contract field on every app" "$(echo "$out" | jq -c 'map(keys) | unique')" \
-  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","name","paused","phase","ref","repo","url"]]'
+  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","name","paused","phase","ref","repo","url"]]'
 expect "json: phases are contract phases" "$(echo "$out" | jq '[.[].phase] - ["queued","building","ready","failed","canceled",null] | length')" 0
 shop="$(echo "$out" | jq -c '.[] | select(.name=="shop")')"
 expect "json: shop auto, deployable" "$(echo "$shop" | jq -c '[.auto, .deployable, .paused]')" '[true,true,false]'
