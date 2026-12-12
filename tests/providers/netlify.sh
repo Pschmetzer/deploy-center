@@ -104,7 +104,7 @@ out="$(DEPLOYS_NO_GITHUB=1 netlify_json)"; rc=$?
 expect "json: exit 0" "$rc" 0
 expect "json: sorted names" "$(echo "$out" | jq -c 'map(.name)')" '["blog","Paused","shop","static"]'
 expect "json: every contract field on every site" "$(echo "$out" | jq -c 'map(keys) | unique')" \
-  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","name","paused","phase","ref","repo","url"]]'
+  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","name","paused","phase","ref","repo","url"]]'
 expect "json: phases are contract phases" "$(echo "$out" | jq '[.[].phase] - ["queued","building","ready","failed","canceled",null] | length')" 0
 shop="$(echo "$out" | jq -c '.[] | select(.name=="shop")')"
 expect "json: shop off and deployable" "$(echo "$shop" | jq -c '[.auto, .deployable, .paused]')" '[false,true,false]'
@@ -262,6 +262,9 @@ expect "has: gives the id" "$(netlify_has blog)" "site-blog"
 out="$(netlify_cancel shop d-shop-3)"
 expect "cancel: posted" "$(calls 'curl POST .*/deploys/d-shop-3/cancel')" 1
 has "cancel: said" "$out" "canceled"
+posts="$(calls 'curl POST')"
+expect "rollback target: the ready deploy before the live one" "$(netlify_rollback_target shop | jq -c '[.id, .sha, .createdAt, .wasLive, .liveId]')" '["d-shop-1","1111111",1793523600,true,"d-shop-2"]'
+expect "rollback target: reads only" "$(calls 'curl POST')" "$posts"
 out="$(netlify_rollback shop)"; rc=$?
 expect "rollback: exit 0" "$rc" 0
 expect "rollback: restores the ready deploy before the live one" "$(calls 'curl POST .*/sites/site-shop/deploys/d-shop-1/restore')" 1

@@ -14,8 +14,15 @@ branch you push: the production branch as production, any other branch as a prev
 builds only the branch it is set to. A project counts when its repo is the remote you push to.
 
 ```bash
-cp integrations/hooks/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push
+integrations/hooks/install.sh path/to/repo              # or run it inside the repo without a path
+integrations/hooks/install.sh path/to/repo --uninstall  # take it out, put the old hook back
 ```
+
+A `pre-push` hook the repo already has is not overwritten: it is kept as `pre-push.local` and runs first, with the
+same arguments and refs, and when it says no the push stops as before. A repo that runs its hooks from
+`core.hooksPath` (husky, lefthook, a shared folder) is left as it is: the script prints the one line to add to that
+tool's `pre-push` hook. By hand, without keeping an earlier hook:
+`cp integrations/hooks/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push`.
 
 | Setting | |
 |---|---|

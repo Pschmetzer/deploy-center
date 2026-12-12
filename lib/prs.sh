@@ -32,7 +32,8 @@
 #   blocked   anything else GitHub blocks (a review is required, a rule): left alone, with the reason
 
 PRS_FILE="${CONFIG_DIR:-$HOME/.config/deploys}/prs.json"
-PRS_STATE="${CONFIG_DIR:-$HOME/.config/deploys}/prs-state.json"
+# A worker of `deploys speed` (lib/x-speed.sh) keeps its own state file, so parallel workers never write the same one.
+PRS_STATE="${DEPLOYS_PRS_STATE_FILE:-${CONFIG_DIR:-$HOME/.config/deploys}/prs-state.json}"
 PRS_LABEL="app.deploycenter.prs"
 PRS_EVERY="${DEPLOYS_PRS_EVERY:-300}"
 

@@ -1,0 +1,267 @@
+# shellcheck shell=bash
+# lib/x-speed.sh — `deploys speed`: the speed mode for a backlog of pull requests. Off by default.
+#
+#   deploys speed on | off | status [--json]       on: rounds without a pause instead of a pass every 5 minutes
+#   deploys speed auto on [--threshold 50] | auto off   on by itself while at least that many PRs can be merged or brought up
+#                                                  to date, off again below half of it (off by default)
+#   deploys speed set deploy|autofix on|off        what follows each round (both on by default while speed is on)
+#   deploys speed set threshold <n>                the auto mode's threshold (50 by default)
+#   deploys speed set workers <n>                  parallel workers (0 = one per CPU core, the default)
+#   deploys speed tick                             one stretch of rounds (the launchd job app.deploycenter.speed runs it)
+#   deploys speed focus on [--yes] | off | status [--json] | apps <A,B>
+#                                                  make room: quit Claude (and its sessions) until the backlog is worked off,
+#                                                  then start it again (lib/speedfocus.sh)
+#
+# A round: GitHub is read once; every repo with work gets its own worker (`deploys prs run --yes` for that repo, its own
+# lock locks/prs.<owner>__<name> and its own state file), as many at once as there are workers. The round holds the global
+# lock locks/prs, so the normal 5-minute pass waits meanwhile. Workers have no caps and may merge several PRs per base.
+# After a round that merged something: `deploy-changed --yes --skip-failed` (set deploy off to leave going live to you),
+# and autofix without caps when a routine is set up (set autofix off to leave it). A round waits while memory or swap is
+# tight (the same brake as deploys prs) or the load is above 90 % of the cores; the Mac must never hang.
+# What `prs run` allows still holds: autoResolve and autoMerge (prs.json) decide what a worker may do at all.
+# Settings: speed.json, state: speed-state.json in the config folder. Sourced by deploys; uses CONFIG_DIR, SELF, job_on,
+# job_off, job_plist, prs_report, prs_brake, prs_conf, job_lock, job_unlock (lib/x-joblock.sh), af_routine, atomic_write, die, die_usage, json.
+# x-command: speed | the speed mode for a PR backlog: parallel merges without a pause, then deploy and autofix | deploys speed on|off|status [--json] | auto on [--threshold N]|auto off | set deploy|autofix on|off | set threshold|workers <n> | focus on [--yes]|off|status
+
+SPEED_LABEL="app.deploycenter.speed"
+speed_file() { echo "$CONFIG_DIR/speed.json"; }
+speed_state_file() { echo "$CONFIG_DIR/speed-state.json"; }
+# shellcheck source=lib/speedfocus.sh
+. "$(dirname "${BASH_SOURCE[0]}")/speedfocus.sh"
+speed_now() { if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_NOW:-}" ]; then echo "$DEPLOYS_NOW"; else date +%s; fi; }
+
+# speed_conf: the settings with their defaults (other keys, such as focus, are kept: speed_save writes the whole of it).
+speed_conf() {
+  { cat "$(speed_file)" 2>/dev/null || echo '{}'; } | jq -c '(if type == "object" then . else {} end) as $f
+    | $f + {on: ($f.on == true), since: ($f.since // null),
+       auto: {enabled: ($f.auto.enabled == true), threshold: ($f.auto.threshold | if type == "number" and . >= 1 then floor else 50 end)},
+       deploy: ($f.deploy != false), autofix: ($f.autofix != false),
+       workers: ($f.workers | if type == "number" and . >= 0 then floor else 0 end)}' 2>/dev/null \
+    || echo '{"on":false,"since":null,"auto":{"enabled":false,"threshold":50},"deploy":true,"autofix":true,"workers":0}'
+}
+speed_save() { jq . | atomic_write "$(speed_file)" || die "Could not write $(speed_file)"; }
+speed_state() { { [ -s "$(speed_state_file)" ] && jq -c 'if type == "object" then . else {} end' "$(speed_state_file)" 2>/dev/null; } || echo '{}'; }
+speed_put() { speed_state | jq -c "$@" | atomic_write "$(speed_state_file)" 2>/dev/null || true; }
+
+speed_cpus() {
+  local n="${DEPLOYS_SPEED_CPUS:-}"
+  [ -n "$n" ] || n="$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || nproc 2>/dev/null || echo 4)"
+  case "$n" in ''|*[!0-9]*|0) n=4 ;; esac
+  echo "$n"
+}
+# speed_load: the 1-minute load average (macOS: vm.loadavg "{ 1.2 1.4 1.6 }", Linux: /proc/loadavg).
+speed_load() {
+  if [ -n "${DEPLOYS_SPEED_LOAD:-}" ]; then echo "$DEPLOYS_SPEED_LOAD"; return 0; fi
+  local l; l="$(sysctl -n vm.loadavg 2>/dev/null | tr -d '{}' | awk '{print $1}')"
+  [ -n "$l" ] || l="$(awk '{print $1}' /proc/loadavg 2>/dev/null)"
+  echo "${l:-0}"
+}
+speed_workers() { local w; w="$(speed_conf | jq -r .workers)"; [ "$w" -gt 0 ] 2>/dev/null || w="$(speed_cpus)"; echo "$w"; }
+
+# speed_brake: why a round waits now, or nothing. Memory and swap as deploys prs; the load only above 90 % of the cores.
+speed_brake() {
+  local b; b="$(prs_brake 2>/dev/null || true)"
+  if [ -n "$b" ]; then printf '%s' "$b"; return 0; fi
+  awk -v l="$(speed_load)" -v c="$(speed_cpus)" 'BEGIN { if (l + 0 >= 0.9 * c) printf "load %.1f on %d cores (90 %% or more)", l, c }'
+}
+
+# speed_backlog <report>: the pull requests a round can work on (ready, behind, conflict, queued).
+speed_backlog() { jq '[.prs[]? | select(.state == "ready" or .state == "behind" or .state == "conflict" or .state == "queued")] | length' <<<"$1"; }
+
+# speed_decide <backlog>: "active<TAB>reason" by the settings and the last state (auto keeps it on down to half the threshold).
+speed_decide() {
+  local c; c="$(speed_conf)"
+  jq -r --argjson b "$1" --argjson st "$(speed_state)" '
+    if .on then "true\ton by hand"
+    elif .auto.enabled and ($b >= .auto.threshold) then "true\tauto: \($b) pull requests to work on (threshold \(.auto.threshold))"
+    elif .auto.enabled and ($st.active == true) and (($st.reason // "") | startswith("auto")) and ($b * 2 >= .auto.threshold) and $b > 0
+      then "true\tauto: \($b) pull requests left (off below \((.auto.threshold + 1) / 2 | floor))"
+    else "false\t" + (if .auto.enabled then "auto: \($b) pull requests to work on, below the threshold \(.auto.threshold)" else "off" end) end' <<<"$c"
+}
+
+# speed_job_sync: the launchd job is there while speed or its auto mode is on, and gone otherwise.
+speed_job_sync() {
+  if speed_conf | jq -e '.on or .auto.enabled' >/dev/null; then
+    JOB_RUN_AT_LOAD=1 job_on "$SPEED_LABEL" 300 DeployCenter-speed speed tick
+  else job_off "$SPEED_LABEL" >/dev/null; fi
+}
+
+# speed_worker <owner/name>: one repo's pass, with its own state file seeded with the attempts so far.
+speed_worker() {
+  local repo="$1" d sf
+  [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "speed worker: owner/name"
+  d="${DEPLOYS_SPEED_DIR:?}"; sf="$d/${repo//\//__}.json"
+  # Everything the passes remember (attempts, refused merges, red bases of prs check ...), without the events and the run:
+  # what the worker adds is then exactly its own.
+  jq -c 'del(.run, .lastRun, .running, .firstRunPending) | .events = []' "$CONFIG_DIR/prs-state.json" 2>/dev/null > "$sf" \
+    || echo '{"events":[]}' > "$sf"
+  DEPLOYS_PRS_REPO="$repo" DEPLOYS_PRS_STATE_FILE="$sf" DEPLOYS_PRS_SPEED=1 bash "$SELF" prs run --yes 2>&1 | sed "s#^#[$repo] #"
+}
+
+# speed_round: one round. Prints a summary line; returns 0 when it did something, 1 when there was nothing to do or it waited.
+speed_round() {
+  local now report backlog dec active reason brake d repos w merged=0 resolved=0 failed=0 f t0 st main
+  now="$(speed_now)"; t0=$SECONDS
+  report="$(prs_report)"
+  if jq -e '.errors | length > 0' <<<"$report" >/dev/null; then
+    speed_put --arg e "$(jq -r '.errors[0].error' <<<"$report" | head -1)" --argjson now "$now" '.at = $now | .error = $e | .outcome = "error"'
+    echo "speed: GitHub was not read: $(jq -r '.errors[0].error' <<<"$report" | head -1)"; return 1
+  fi
+  backlog="$(speed_backlog "$report")"
+  dec="$(speed_decide "$backlog")"; active="${dec%%$'\t'*}"; reason="${dec#*$'\t'}"
+  speed_put --argjson now "$now" --argjson a "$active" --arg r "$reason" --argjson b "$backlog" --argjson load "$(speed_load)" --argjson cpus "$(speed_cpus)" '
+    (if $a and (.active != true) then .since = $now elif ($a | not) then .since = null else . end)
+    | .active = $a | .reason = $r | .backlog = $b | .at = $now | .error = null | .load = {avg: $load, cpus: $cpus, percent: (($load / $cpus * 100) | floor)}'
+  if [ "$active" != true ]; then speed_put '.outcome = "inactive"'; echo "speed: $reason"; return 1; fi
+  brake="$(speed_brake)"
+  speed_put --arg b "$brake" '.brake = (if $b == "" then null else $b end) | .outcome = (if $b == "" then .outcome else "brake" end)'
+  if [ -n "$brake" ]; then echo "speed: waiting, the Mac is busy ($brake)"; return 1; fi
+  repos="$(jq -r '[.prs[]? | select(.state == "ready" or .state == "behind" or .state == "conflict" or .state == "queued" or .state == "draft") | .repo] | unique | .[]' <<<"$report")"
+  if [ -z "$repos" ]; then speed_put '.outcome = "nothing"'; echo "speed: nothing to merge or bring up to date"; return 1; fi
+  d="$(mktemp -d)"; printf '%s' "$report" > "$d/report.json"
+  w="$(speed_workers)"
+  echo "speed: $backlog pull requests in $(printf '%s\n' "$repos" | wc -l | tr -d ' ') repos, $w workers ($reason)"
+  printf '%s\n' "$repos" | DEPLOYS_SPEED_DIR="$d" DEPLOYS_PRS_REPORT="$d/report.json" xargs -P "$w" -n 1 bash "$SELF" speed worker
+  # The workers' attempts and events go into the one state file of deploys prs (the app and `deploys prs` read it).
+  main="$CONFIG_DIR/prs-state.json"
+  for f in "$d"/*__*.json; do
+    [ -f "$f" ] || continue
+    st="$(jq -c 'del(.run, .running, .firstRunPending) | .events = (.events // [])' "$f" 2>/dev/null)" || continue
+    merged=$((merged + $(jq '[.events[] | select(.kind == "merge" and .result == "merged")] | length' <<<"$st")))
+    resolved=$((resolved + $(jq '[.events[] | select((.kind == "resolve" or .kind == "update") and .result == "pushed")] | length' <<<"$st")))
+    failed=$((failed + $(jq '[.events[] | select(.result == "failed")] | length' <<<"$st")))
+    { cat "$main" 2>/dev/null || echo '{}'; } | jq -c --argjson w "$st" '(if type == "object" then . else {} end)
+      | reduce ($w | del(.events, .lastRun) | to_entries[]) as $e (.;
+          if (.[$e.key] | type) == "object" and ($e.value | type) == "object" then .[$e.key] += $e.value
+          elif ($e.value | type) == "number" and (.[$e.key] | type) == "number" then .[$e.key] = ([.[$e.key], $e.value] | max)
+          else .[$e.key] = $e.value end)
+      | .events = (((.events // []) + $w.events) | sort_by(.at) | .[-300:])' \
+      | atomic_write "$main" 2>/dev/null || true
+  done
+  rm -rf "$d"
+  speed_put --argjson now "$now" --argjson m "$merged" --argjson r "$resolved" --argjson fl "$failed" --argjson s "$((SECONDS - t0))" --argjson w "$w" '
+    .round = {at: $now, seconds: $s, merged: $m, resolved: $r, failed: $fl, workers: $w}
+    | .outcome = (if $m + $r > 0 then "worked" else "nothing" end)
+    | .merges = (((.merges // []) + [range(0; $m) | $now]) | map(select(. >= $now - 3600)))'
+  echo "speed: round done in $((SECONDS - t0)) s: $merged merged, $resolved brought up to date, $failed failed"
+  [ "$merged" -gt 0 ] && speed_after "$now"
+  [ $((merged + resolved)) -gt 0 ]
+}
+
+# speed_after <now>: what follows a round that merged something: live (deploy) and autofix, each when its setting is on.
+speed_after() {
+  local c out n; c="$(speed_conf)"
+  if jq -e .deploy <<<"$c" >/dev/null; then
+    speed_put --argjson now "$1" '.deploying = {at: $now}'
+    out="$(bash "$SELF" deploy-changed --yes --skip-failed 2>&1)"; printf '%s\n' "$out" | sed 's/^/[deploy] /'
+    n="$(printf '%s\n' "$out" | sed -n 's/^\([0-9][0-9]*\) started.*/\1/p' | tail -n 1)"
+    speed_put --argjson now "$1" --argjson n "${n:-0}" '.deploying = null | .deploys = (((.deploys // []) + [range(0; $n) | $now]) | map(select(. >= $now - 3600)))'
+  fi
+  if jq -e .autofix <<<"$c" >/dev/null && [ -n "$(af_routine 2>/dev/null)" ]; then
+    DEPLOYS_AUTOFIX_PER_DAY=0 DEPLOYS_AUTOFIX_PER_PROJECT=0 bash "$SELF" autofix 2>&1 | sed 's/^/[autofix] /'
+  fi
+}
+
+# speed_tick [--once]: rounds while speed is active, at most DEPLOYS_SPEED_MAX seconds (launchd starts the next stretch);
+# a round with nothing to do waits 30 s. It holds the global lock of deploys prs the whole time.
+speed_tick() {
+  local once="" lock t0=$SECONDS max="${DEPLOYS_SPEED_MAX:-3000}" rc
+  [ "${1:-}" != --once ] || once=1
+  speed_conf | jq -e '.on or .auto.enabled' >/dev/null || { echo "speed: off"; return 0; }
+  command -v gh >/dev/null 2>&1 || die "deploys speed needs the GitHub CLI (gh), logged in: gh auth login"
+  require_write "speed tick"
+  mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/prs"
+  job_lock "$lock" || { echo "speed: a pass of deploys prs is running; the next tick tries again."; return 0; }
+  trap_fn job_unlock "$lock"
+  while :; do
+    touch "$lock" 2>/dev/null || true
+    speed_focus_step               # focus on: close Claude first (lib/speedfocus.sh)
+    rc=0; speed_round || rc=$?
+    speed_focus_after              # focus: start it again once the backlog is worked off
+    [ -z "$once" ] || break
+    [ $((SECONDS - t0)) -lt "$max" ] || break
+    speed_conf | jq -e '.on or .auto.enabled' >/dev/null || break
+    # Auto mode below its threshold: this stretch ends; launchd asks again in 5 minutes.
+    [ "$(speed_state | jq -r '.active // false')" = true ] || break
+    [ "$rc" = 0 ] || sleep "${DEPLOYS_SPEED_IDLE:-30}"
+  done
+  return 0
+}
+
+# speed_status_json: settings, state and throughput for the app (merges per minute over the last 10 minutes).
+speed_status_json() {
+  local now sch=false; now="$(speed_now)"
+  [ -f "$(job_plist "$SPEED_LABEL")" ] && sch=true
+  jq -n --argjson c "$(speed_conf)" --argjson s "$(speed_state)" --argjson now "$now" --argjson sch "$sch" --argjson w "$(speed_workers)" '
+    $c + {scheduled: $sch, workers: $w, active: ($s.active == true), reason: ($s.reason // (if $c.on then "on by hand" else "off" end)),
+      activeSince: ($s.since // null), backlog: ($s.backlog // null), brake: ($s.brake // null), load: ($s.load // null),
+      mergesPerMinute: ((([$s.merges[]? | select(. >= $now - 600)] | length) / 10 * 10 | floor) / 10),
+      mergedLastHour: ([$s.merges[]? | select(. >= $now - 3600)] | length),
+      deploysLastHour: ([$s.deploys[]? | select(. >= $now - 3600)] | length),
+      deploying: ($s.deploying != null), lastRound: ($s.round // null), error: ($s.error // null),
+      focus: ($s.focus // {} | {active: (.wanted == true), phase: (.phase // null), since: (.since // null), waitingFor: (.waitingFor // null),
+              closed: [.closed[]? | if .kind == "app" then .name else "session \(.pid)" end], endedSessions: (.endedSessions // null),
+              last: (.last // null)})}'
+}
+
+x_speed_main() {
+  local c
+  case "${1:-status}" in
+    on)
+      require_write "speed on"
+      speed_conf | jq --argjson now "$(speed_now)" '.on = true | .since = $now' | speed_save
+      speed_job_sync
+      echo "Speed mode is on: pull requests are merged in parallel rounds without a pause ($(speed_workers) workers)$(speed_conf | jq -r 'if .deploy then ", then deploy-changed --yes --skip-failed" else "" end + if .autofix then ", then autofix without caps" else "" end'). Off: deploys speed off"
+      prs_conf | jq -e '.autoMerge or .autoResolve' >/dev/null || echo "Note: resolving and merging are off in deploys prs, so a round does nothing yet (deploys prs set autoMerge on)." ;;
+    off)
+      speed_conf | jq '.on = false | .since = null' | speed_save
+      speed_job_sync
+      speed_put '.active = false | .since = null | .reason = "off"'
+      ! sf_wanted || sf_restore "speed mode turned off"
+      echo "Speed mode is off$(speed_conf | jq -r 'if .auto.enabled then " (auto mode stays on: it turns on again at \(.auto.threshold) pull requests)" else "" end'). Nothing is deployed by it any more." ;;
+    auto)
+      case "${2:-}" in
+        on) local th=""; [ "${3:-}" != --threshold ] || th="${4:-}"
+            [ -z "$th" ] || [[ "$th" =~ ^[0-9]{1,5}$ && "$th" -ge 1 ]] || die_usage "deploys speed auto on [--threshold <pull requests, 1 or more>]"
+            require_write "speed auto"
+            speed_conf | jq --arg t "$th" '.auto.enabled = true | (if $t != "" then .auto.threshold = ($t | tonumber) else . end)' | speed_save
+            speed_job_sync
+            echo "Speed mode turns on by itself at $(speed_conf | jq -r .auto.threshold) pull requests to work on, and off again below half of that (checked every 5 minutes)." ;;
+        off) speed_conf | jq '.auto.enabled = false' | speed_save; speed_job_sync; echo "Speed mode no longer turns on by itself." ;;
+        *) die_usage "deploys speed auto on [--threshold N] | auto off" ;;
+      esac ;;
+    set)
+      case "${2:-}" in
+        deploy|autofix)
+          case "${3:-}" in on) c=true ;; off) c=false ;; *) die_usage "deploys speed set $2 on|off" ;; esac
+          speed_conf | jq --arg k "$2" --argjson v "$c" '.[$k] = $v' | speed_save
+          echo "speed: $2 after a round is $3." ;;
+        threshold)
+          [[ "${3:-}" =~ ^[0-9]{1,5}$ ]] && [ "$((10#$3))" -ge 1 ] || die_usage "deploys speed set threshold <pull requests, 1 or more>"
+          speed_conf | jq --argjson v "$((10#$3))" '.auto.threshold = $v' | speed_save
+          echo "speed: the auto mode's threshold is $((10#$3)) pull requests$(speed_conf | jq -r 'if .auto.enabled then "" else " (auto mode is off: deploys speed auto on)" end')." ;;
+        workers)
+          [[ "${3:-}" =~ ^[0-9]{1,3}$ ]] || die_usage "deploys speed set workers <n> (0 = one per CPU core)"
+          speed_conf | jq --argjson v "$((10#$3))" '.workers = $v' | speed_save
+          echo "speed: $(speed_workers) workers." ;;
+        *) die_usage "deploys speed set deploy|autofix on|off | set threshold <n> | set workers <n>" ;;
+      esac ;;
+    tick) shift; speed_tick "$@" ;;
+    focus) shift; speed_focus_main "$@" ;;
+    focus-step) speed_focus_step ;;      # the job's steps alone (tests/x/speed-focus.sh)
+    focus-after) speed_focus_after ;;
+    worker) speed_worker "${2:-}" ;;
+    status|--json)
+      if [ "${json:-0}" = 1 ] || [ "${1:-}" = --json ] || [ "${2:-}" = --json ]; then speed_status_json; return 0; fi
+      speed_status_json | jq -r '
+        "speed mode: \(if .active then "ACTIVE" else "off" end) (\(.reason))",
+        "  by hand: \(if .on then "on" else "off" end); auto: \(if .auto.enabled then "on at \(.auto.threshold) pull requests" else "off" end); workers: \(.workers)",
+        "  after a round: deploy \(if .deploy then "on" else "off" end), autofix \(if .autofix then "on" else "off" end)",
+        (if .backlog != null then "  backlog: \(.backlog) pull requests" else empty end),
+        "  throughput: \(.mergesPerMinute) merges/min, \(.mergedLastHour) merged and \(.deploysLastHour) deploys started in the last hour\(if .deploying then ", deploying now" else "" end)",
+        (if .load then "  load: \(.load.percent) % of \(.load.cpus) cores" else empty end),
+        (if .brake then "  waiting: \(.brake)" else empty end),
+        (if .focus.active then "  focus: Claude closed until the backlog is worked off (\(.focus.phase // "pending"))" else empty end)' ;;
+    *) die_usage "Usage: deploys speed on|off|status [--json] | auto on [--threshold N]|auto off | set deploy|autofix on|off | set threshold <n> | set workers <n> | focus on [--yes]|off|status [--json]|apps <A,B>" ;;
+  esac
+}
