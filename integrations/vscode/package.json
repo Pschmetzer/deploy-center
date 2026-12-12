@@ -81,6 +81,12 @@
         "icon": "$(history)"
       },
       {
+        "command": "deployCenter.cancelBuild",
+        "title": "%command.cancelBuild%",
+        "category": "Deploy Center",
+        "icon": "$(debug-stop)"
+      },
+      {
         "command": "deployCenter.openSite",
         "title": "%command.openSite%",
         "category": "Deploy Center",
@@ -189,6 +195,11 @@
       ],
       "view/item/context": [
         {
+          "command": "deployCenter.cancelBuild",
+          "when": "view == deployCenter.projects && viewItem =~ /can-cancel/",
+          "group": "inline"
+        },
+        {
           "command": "deployCenter.deployProject",
           "when": "view == deployCenter.projects && viewItem =~ /waiting/",
           "group": "inline"
@@ -252,6 +263,11 @@
           "command": "deployCenter.rollbackPreview",
           "when": "view == deployCenter.pending && viewItem =~ /can-rollback/",
           "group": "1_deploy@4"
+        },
+        {
+          "command": "deployCenter.cancelBuild",
+          "when": "view == deployCenter.projects && viewItem =~ /can-cancel/",
+          "group": "1_deploy@5"
         }
       ],
       "commandPalette": [
