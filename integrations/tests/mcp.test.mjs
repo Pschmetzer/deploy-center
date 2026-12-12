@@ -294,7 +294,7 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   const rck = await s.call("deploys_rules_check");
   check("rules_check: the matches come back", !rck.error && /rules check --json/.test(callLog()) && /docs only/.test(rck.text), rck.text);
   const lk = await s.call("deploys_locks");
-  check("locks: the list, nothing locked or unlocked", !lk.error && /lock list --json/.test(callLog()) && lk.structured?.["app-api"]?.reason === "migration running" && !/unlock|lock app/.test(callLog()), lk.text);
+  check("locks: the list, nothing locked or unlocked", !lk.error && /lock list --json/.test(callLog()) && lk.structured?.["app-api"]?.reason === "migration running [2J" && !/\u001b/.test(lk.text) && !/unlock|lock app/.test(callLog()), lk.text);
   const ci = await s.call("deploys_ci", { repo: "acme/web", ref: "main" });
   check("ci: repo and ref go to the CLI, no --wait", !ci.error && /ci acme\/web main --json/.test(callLog()) && !/--wait/.test(callLog()) && ci.structured?.state === "green", ci.text);
   check("ci: a repo that is not owner/name is refused", (await s.call("deploys_ci", { repo: "--help" })).error === true && (await s.call("deploys_ci", { repo: "a/b", ref: "-x" })).error === true);

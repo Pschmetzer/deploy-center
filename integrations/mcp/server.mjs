@@ -1003,6 +1003,8 @@ const tools = [
     json: true,
     run: () => textOf(["freeze", "status", "--json"]),
   },
+  // The next four answer with JSON that holds free text (a rule's or a lock's reason): through jsonListOf, so every
+  // string is scrubbed and the exit note of a non-zero exit stays after the JSON.
   {
     name: "deploys_window_test",
     description:
@@ -1020,7 +1022,7 @@ const tools = [
     run: (a) => {
       const when = String(a.when ?? "").trim();
       if (!/^(?:\d{4}-\d{2}-\d{2} |[A-Za-z]{3,9} )?\d{1,2}:\d{2}$/.test(when)) throw new ToolError("when is \"fri 16:00\", \"16:00\" or \"2026-12-24 16:00\".");
-      return textOf(["window", "test", when, "--json"]);
+      return jsonListOf(["window", "test", when, "--json"]);
     },
   },
   {
@@ -1035,7 +1037,7 @@ const tools = [
     },
     annotations: { title: "Agenda", ...READ },
     json: true,
-    run: (a) => textOf(["agenda", "--days", String(checkRange(a.days, "days", 7, 31)), "--json"]),
+    run: (a) => jsonListOf(["agenda", "--days", String(checkRange(a.days, "days", 7, 31)), "--json"]),
   },
   {
     name: "deploys_rules_check",
@@ -1045,7 +1047,7 @@ const tools = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Deploy rules", ...READ },
     json: true,
-    run: () => textOf(["rules", "check", "--json"]),
+    run: () => jsonListOf(["rules", "check", "--json"]),
   },
   {
     name: "deploys_locks",
@@ -1055,7 +1057,7 @@ const tools = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Project locks", ...READ },
     json: true,
-    run: () => textOf(["lock", "list", "--json"]),
+    run: () => jsonListOf(["lock", "list", "--json"]),
   },
   {
     name: "deploys_ci",
