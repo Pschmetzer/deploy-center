@@ -113,7 +113,7 @@
 #   deploys when [--days 90] [--by weekday|hour]   on which weekday or hour deploys fail more often (UTC)
 #   deploys health [--days 30] [--project <p>] [--no-ci]   0-100 per project from failures, recovery, age of the last deploy, CI
 #   deploys local-sessions [--json] | stop <pid> --yes | set <key> <n>   Claude Code sessions on this Mac; tasks started together, twins (docs/LOCAL-SESSIONS.md)
-#   deploys desktop-sessions [--json|close|nudge on|off|warn on|off]  Claude desktop sessions of every account: done but still open; close ends idle ones with --yes; nudge switch; warn: notify once when auto-archive is off in an account (docs/LOCAL-SESSIONS.md)
+#   deploys desktop-sessions [--json|close|nudge on|off|warn on|off|wake on|off|run]  Claude desktop sessions of every account: done but still open; close ends idle ones with --yes; nudge switch; warn: notify once when auto-archive is off in an account; wake on: a "weiter" for stopped sessions once the limit reset (docs/LOCAL-SESSIONS.md)
 #   deploys sessions [--hours 6] [--json] | add <owner/repo>   Claude cloud sessions on GitHub: merged, waiting, stuck
 #   deploys prs [--json] | run --yes | schedule on|off   your open PRs in every repo: resolve conflicts, merge (opt-in)
 #   deploys weeks [--days 7] [--project <p>|--by-project] the last days against the same number before: deploys, failure rate, recovery
@@ -464,7 +464,7 @@ if { [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != dumb ]; } || [ -n "$
 else RED=""; GREEN=""; BOLD=""; PLAIN=""; fi
 # The same for messages on stderr, which may go to a terminal while stdout goes to a file (or back).
 if { [ -t 2 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != dumb ]; } || [ -n "$COLOR_ON" ]; then ERED=$'\033[31m'; EPLAIN=$'\033[0m'; else ERED=""; EPLAIN=""; fi
-# shellcheck disable=SC2034  # kept for messages that want them
+# Kept for messages that want them.
 : "$GREEN$BOLD"
 
 # ---------- Team mode: observers, the shared config, approvals ----------
@@ -2013,7 +2013,6 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
   log_rotate DeployCenter-autofix
   # Whatever ends the run (set -e, a signal), the lock goes with it: else every run for 30 minutes
   # says "running already".
-  # shellcheck disable=SC2034  # read inside the trap command, at exit
   AF_RUN_LOCK="$lock"; trap_fn exit_rmdir "$AF_RUN_LOCK" 
   now="$(date +%s)"; trig="$(af_routine)"
   all="$(af_all)" || rc=1
