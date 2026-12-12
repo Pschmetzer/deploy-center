@@ -404,3 +404,9 @@ export function certDaysText(d: DomainCert): string {
   if (d.daysLeft === 0) return "expires today";
   return `${plural(d.daysLeft, "day")} left`;
 }
+
+// "app-web is left out of changed and deploy-changed until 2026-12-13 09:00; back sooner: …" → "until 2026-12-13 09:00".
+export function snoozeUntil(said: string): string | undefined {
+  const m = /until (\d{4}-\d{2}-\d{2} \d{2}:\d{2})/.exec(said);
+  return m ? `until ${m[1]}` : undefined;
+}
