@@ -32,6 +32,8 @@ services:
       - VERCEL_TOKEN
       - RENDER_API_KEY
       - GH_TOKEN
+      # Only for a `notify` job: where the summary goes (a secret, like the keys).
+      - DEPLOYS_NOTIFY_URL
       - TZ=UTC
     volumes:
       # config/: vercel-repos.json, jobs.conf, statuspage.json. The CLI keeps small state files there, so not read only.
