@@ -851,6 +851,7 @@ struct ContentView: View {
                     .accessibilityLabel(L("Demo mode is on: names are replaced by stand-ins", "Demo-Modus ist an: Namen sind durch Platzhalter ersetzt"))
             }
 
+            MergesHeadline(store: store)   // "today N PRs merged · M live" (Shipped.swift)
             TextField(L("Search", "Suchen"), text: $search,
                       prompt: Text(L("Search – e.g. is:failed host:render", "Suchen – z. B. is:failed host:render")))
                 .textFieldStyle(.roundedBorder)
