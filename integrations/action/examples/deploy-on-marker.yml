@@ -50,6 +50,10 @@ jobs:
           repos-json: ${{ vars.DEPLOYS_REPOS_JSON }}
           # Only projects that deploy from this repo are started (the default). "*" = every repo.
           # repo: ${{ github.repository }}
+          # Follow the builds for up to 20 minutes, then tell the team's chat what went live or failed
+          # (a secret with a Slack, Discord, Teams or ntfy webhook; a message that fails only warns).
+          # wait: 20m
+          # notify-url: ${{ secrets.DEPLOYS_NOTIFY_URL }}
 
       - name: Report
         env:
