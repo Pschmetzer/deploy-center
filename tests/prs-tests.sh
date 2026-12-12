@@ -251,6 +251,14 @@ expect "then the flag is gone" "$(jq '.firstRunPending' "$DEPLOYS_CONFIG/prs-sta
 cli prs schedule off >/dev/null
 expect "schedule off removes the job" "$([ -f "$tmp/launch/app.deploycenter.prs.plist" ] && echo there || echo gone)" gone
 
+# The risk light of each pull request: the rules of lib/risk.sh on its own files.
+answer
+jq -c '.data.search.nodes[0].files = {nodes: [{path: "db/migrations/001_add.sql", additions: 3, deletions: 0}]}
+  | .data.search.nodes[1].files = {nodes: [{path: "README.md", additions: 1, deletions: 0}]}' "$tmp/answer.json" > "$tmp/a2" && mv "$tmp/a2" "$tmp/answer.json"
+j="$(cli prs --json)"
+expect "risk: a migration is red" "$(jq -r '[.prs[] | select(.risk.level == "red")] | length' <<<"$j")" 1
+expect "risk: a text file is green" "$(jq -r '[.prs[] | select(.risk.level == "green")] | length' <<<"$j")" 1
+expect "risk: in the list" "$(cli prs | grep -c '\[red: database migrations: db/migrations/001_add.sql\]')" 1
 
 # --- speed mode (lib/x-speed.sh): off by default, parallel workers per repo, no caps, several merges per base ---
 answer; rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json" "$DEPLOYS_CONFIG/speed.json" "$DEPLOYS_CONFIG/speed-state.json"; : > "$tmp/gh.log"

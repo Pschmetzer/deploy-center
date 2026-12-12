@@ -24,7 +24,9 @@ deploys prs set perRun 2             # caps: resolves per pass, per day (perDay)
 
 One GraphQL search, `is:pr is:open author:@me`, covers every repository, so nothing has to be set up first. It reads
 every page; past GitHub's 1000 search results it splits the search by creation time until each part fits, so every
-open pull request is seen. The
+open pull request is seen. Each
+one gets the risk light of a deploy (migrations red; lockfiles, env files, build config and size yellow or red), from the
+files it changes alone: `risk` in `--json`, shown in the list when not green. The
 settings are in `~/.config/deploys/prs.json`, what the passes did in `prs-state.json` next to it and in the journal.
 
 ## What a pass does
