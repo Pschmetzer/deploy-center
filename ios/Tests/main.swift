@@ -270,6 +270,7 @@ let tdir = FileManager.default.temporaryDirectory.appendingPathComponent("dc-sna
 try? FileManager.default.createDirectory(at: tdir, withIntermediateDirectories: true)
 let tfile = tdir.appendingPathComponent("snap.json")
 check(DeploySnapshot.readOutcome(tfile).problem == .missing, "snapshot file: none yet is 'missing'")
+check(DeploySnapshot.readOutcome(nil).problem == .noContainer, "snapshot file: no App Group is not 'no file yet'")
 try? Data("not json".utf8).write(to: tfile)
 check(DeploySnapshot.readOutcome(tfile).problem == .unreadable, "snapshot file: garbage is 'unreadable'")
 try? Data(#"{"version":99,"at":"2026-01-01T00:00:00Z","somethingNew":{"x":1}}"#.utf8).write(to: tfile)
