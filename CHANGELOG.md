@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website: the CLI's version in the home page's structured data and in `llms.txt` said 0.16.0; both now say the current release, and `scripts/bump.sh` updates them with every bump.
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
 
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.

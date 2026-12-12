@@ -113,7 +113,8 @@ bump_repo() {
   cp "$repo/scripts/bump.sh" "$d/scripts/"
   echo "$1" > "$d/VERSION"
   printf '# Changelog\n\n## Unreleased\n\n- A change.\n\n## %s\n\n- Before.\n' "$1" > "$d/CHANGELOG.md"
-  printf '{"softwareVersion": "%s"}\n<p>Version %s · notes</p>\n' "$2" "$2" > "$d/site/index.html"
+  printf '[{"softwareVersion": "%s"}, {"softwareVersion": "%s"}]\n<p>Version %s · notes</p>\n' "$2" "$2" "$2" > "$d/site/index.html"
+  printf '# Deploy Center\n\n- Version: %s (macOS app and CLI).\n' "$2" > "$d/site/llms.txt"
   echo "$d"
 }
 d="$(bump_repo 1.2.0 1.2.0)"
@@ -123,6 +124,8 @@ contains "bump: CHANGELOG has the new section" "$(cat "$d/CHANGELOG.md")" $'## U
 contains "bump: CHANGELOG moves the entries under it" "$(cat "$d/CHANGELOG.md")" $'\n\n- A change.'
 contains "bump: home page line" "$(cat "$d/site/index.html")" "Version 1.2.1 ·"
 contains "bump: home page JSON-LD" "$(cat "$d/site/index.html")" '"softwareVersion": "1.2.1"'
+expect "bump: both JSON-LD entries (app and CLI) on one line" "$(grep -o '"softwareVersion": "1.2.1"' "$d/site/index.html" | wc -l | tr -d ' ')" 2
+contains "bump: llms.txt" "$(cat "$d/site/llms.txt")" "- Version: 1.2.1 (macOS"
 
 d="$(bump_repo 1.2.0 1.1.0)"
 out="$(bash "$d/scripts/bump.sh" minor 2>&1)"; expect "bump: a home page on another version stops it" "$?" 1

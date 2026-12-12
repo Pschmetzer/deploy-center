@@ -49,10 +49,15 @@ tmp="$(mktemp)"
 awk -v v="$new" -v d="$(date +%Y-%m-%d)" '!done && /^## Unreleased/ { print; print ""; print "## " v " - " d; done=1; next } { print }' CHANGELOG.md > "$tmp"
 mv "$tmp" CHANGELOG.md
 echo "$new" > VERSION
-# The site's home page names the version three times (the line under the download button, softwareVersion and downloadUrl in the JSON-LD; fileSize follows after ./release.sh --publish).
+# The site's home page names the version four times (the line under the download button; in the JSON-LD
+# softwareVersion of the app and of the CLI, on one line, hence the g, and downloadUrl; fileSize follows
+# after ./release.sh --publish). site/llms.txt names it once.
 if [ -f site/index.html ]; then
-  sed -i.bak -e "s/Version $cur_re ·/Version $new ·/" -e "s/\"softwareVersion\": \"$cur_re\"/\"softwareVersion\": \"$new\"/" -e "s#/download/v$cur_re/DeployCenter-$cur_re-#/download/v$new/DeployCenter-$new-#" site/index.html
+  sed -i.bak -e "s/Version $cur_re ·/Version $new ·/" -e "s/\"softwareVersion\": \"$cur_re\"/\"softwareVersion\": \"$new\"/g" -e "s#/download/v$cur_re/DeployCenter-$cur_re-#/download/v$new/DeployCenter-$new-#" site/index.html
   rm -f site/index.html.bak
+fi
+if [ -f site/llms.txt ]; then
+  sed -i.bak -e "s/^- Version: $cur_re /- Version: $new /" site/llms.txt && rm -f site/llms.txt.bak
 fi
 # Workflow examples pin the action to a release tag; they must follow every release, or users copy an old one.
 for ex in $(grep -rlE 'deploy-center/integrations/action@v[0-9]+\.[0-9]+\.[0-9]+' examples integrations/*/examples 2>/dev/null); do
