@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys history <project>` works for Deno Deploy: the last deployments with time, status, commit and branch; `--json` too.
 - `deploys history <project/service>` works for Northflank: the last builds with time, status, commit, build time and branch; `--json` too.
 - `deploys history <service>` works for Koyeb: the last deployments with time, status, commit and trigger where Koyeb names them, and run time; `--json` too.
 - `deploys history <site>` works for GitHub Pages: the last runs of the site's workflow with time, result, commit, event and run time; `--json` too.
