@@ -209,6 +209,22 @@ ghpages_latest() {
 }
 ghpages_cli_latest() { local s; s="$(ghpages_site "$1")" || die "GitHub Pages: \"$1\" is not one of your sites"; ghpages_runs "$s" 1 | jq '.[0] // null'; }
 
+# ghpages_history <site> [n]: the last n runs of the site's workflow on its branch, as a table for
+# `deploys history`. STATE is the run's conclusion (or status while it runs), TRIGGER its event,
+# TOOK from start to the last update once the run is completed.
+ghpages_history() {
+  local n="${2:-20}" site runs
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  site="$(ghpages_site "$1")" || die "GitHub Pages: \"$1\" is not one of your sites"
+  runs="$(ghpages_runs "$site" "$n")" || die "GitHub: could not read the runs of $1"
+  printf '%s' "$runs" | jq -r "$GHPAGES_JQ"'.[] | [(.created_at | t | if . then strftime("%Y-%m-%d %H:%M") else null end), state,
+      ((.head_sha // "") | .[0:7]), ((.event // "") | gsub("[^a-z_]"; "")),
+      (if .status == "completed" then ((.run_started_at // .created_at) | t) as $x | (.updated_at | t) as $y | if $x and $y then "\($y - $x)s" else "" end else "" end)]
+    | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\n'; cat) | table
+}
+
 ghpages_cancel() {
   local name="$1" d="${2:-}" site repo
   case "$d" in ''|*[!0-9]*) die "GitHub Pages: \"$d\" is not a run id" ;; esac
