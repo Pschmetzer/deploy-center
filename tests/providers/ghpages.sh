@@ -58,6 +58,14 @@ expect "status: a run id" "$(ghpages_status alpha $R)" "$(printf '%s\tready\tsuc
 expect "status: an odd id is refused before a call" "$(: > "$CALLS"; (ghpages_status alpha '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
 expect "latest: in progress is building" "$(ghpages_latest beta | cut -f2,3)" "$(printf 'building\tin_progress')"
 expect "latest: a site with no run is none" "$(ghpages_latest delta)" "$(printf 'none\t\t?')"
+# history: the runs of the workflow as a table
+h="$(table() { cat; }; ghpages_history alpha 5)"
+expect "history: header" "$(echo "$h" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK')"
+expect "history: newest run" "$(echo "$h" | sed -n 2p)" "$(printf '2026-03-02 10:00\tsuccess\t1a2b3c4\tworkflow_dispatch\t0s')"
+expect "history: a failed run" "$(echo "$h" | sed -n 3p | cut -f2,3)" "$(printf 'failure\t0f0f0f0')"
+expect "history: a running run has no TOOK" "$(table() { cat; }; ghpages_history beta 5 | sed -n 2p | cut -f2,5)" "$(printf 'in_progress\t-')"
+( ghpages_history alpha 0 ) >/dev/null 2>&1; expect "history: 0 is refused" "$?" 1
+( ghpages_history nope 5 ) >/dev/null 2>&1; expect "history: an unknown site is refused" "$?" 1
 expect "url" "$(ghpages_url alpha):$(ghpages_url delta)" "https://example.github.io/alpha/:https://example.github.io/delta/"
 expect "url --dashboard" "$(ghpages_url alpha --dashboard)" "https://github.com/example/alpha/actions/workflows/pages.yml"
 

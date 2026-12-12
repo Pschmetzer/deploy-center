@@ -67,8 +67,10 @@ jobs:
             # From the digest's own newest comment, and only if nobody edited it: the issue body
             # can be changed by anyone with write access, and the approver would not see it.
             comments="$(gh api "repos/$REPO/issues/$ISSUE/comments" --paginate)" || no "The issue's comments could not be read."
+            # DEPLOYS_DIGEST_BOT may be written with or without "[bot]" (a GitHub App comments as "name[bot]").
             list="$(printf '%s\n' "$comments" | jq -rs --arg bot "$DIGEST_BOT" '
-              add // [] | map(select(.user.login == $bot and (.body | test("<!-- deploys-approve: ")))) | last
+              ($bot | sub("\\[bot\\]$"; "")) as $b
+              | add // [] | map(select((.user.login == $b or .user.login == ($b + "[bot]")) and (.body | test("<!-- deploys-approve: ")))) | last
               | if . == null then "" elif .created_at != .updated_at then "EDITED" else (.body | capture("<!-- deploys-approve: (?<l>[^>]*) -->").l) end')"
             [ "$list" != EDITED ] || no "The digest's list was edited after it was posted. Nothing is deployed; run the digest again."
           else
@@ -99,8 +101,9 @@ jobs:
           editor="$(gh api graphql -F owner="$OWNER" -F name="$REPO" -F number="$NUMBER" \
             -f query='query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){editor{login}}}}' \
             --jq '.data.repository.issue.editor.login // ""')"
+          b="${BOT%\[bot\]}"   # with or without "[bot]", as for the comments
           case "$editor" in
-            ""|"$BOT"|"${BOT}[bot]") echo "The body is the digest's (last edited by: ${editor:-nobody})." ;;
+            ""|"$b"|"${b}[bot]") echo "The body is the digest's (last edited by: ${editor:-nobody})." ;;
             *) echo "::error::The issue body was edited by $editor after the digest wrote it. Run the digest again, then approve."; exit 1 ;;
           esac
 

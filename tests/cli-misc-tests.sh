@@ -35,6 +35,18 @@ expect "where: exit 0" "${w##*$'\n'}" 0
 w2="$(cli where)"
 has "where: without a key, none" "$w2" "render key   none"
 
+# --- global flags: a flag that is a text stays a text ---
+n="$(cli note web --json)"; has "note: --json alone is the text" "$n" "Noted for web: --json"
+expect "note: exit 0" "${n##*$'\n'}" 0
+has "note: --json after the text is still the flag" "$(cli note web hello --json)" '"note":"hello"'
+has "lock: a flag as the reason" "$(cli lock web --force)" "web is locked: --force"
+has "lock list: --json still counts" "$(cli lock list --json)" '"web"'
+f="$(cli deploy --force web)"
+expect "--force before the project: a wrong call" "${f##*$'\n'}" 2
+has "--force before the project: says where the word went" "$f" 'reason, here "web"'
+q="$(cli quiet-days --days 2 --json)"
+expect "quiet-days --json is JSON" "$(printf '%s' "${q%$'\n'*}" | jq -r .days 2>/dev/null)" 2
+
 # --- unknown command and options ---
 u="$(cli frobnicate)"
 expect "unknown command: exit 2 (a wrong call)" "${u##*$'\n'}" 2

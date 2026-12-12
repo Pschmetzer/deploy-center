@@ -1,5 +1,7 @@
 # Security
 
+The plain-language version of what the app reads, stores and sends, and where, is [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md).
+
 ## Report a problem
 
 Open a [private security advisory](https://github.com/Pschmetzer/deploy-center/security/advisories/new)
@@ -219,6 +221,9 @@ while deploys are running. A self-built (ad hoc signed) app is still checked aga
 
 - Project icons: the app follows icon links in the project's own page, which may point at another
   host or address. The request is a plain GET; the answer is only shown if it is an image.
+- The website is on GitHub Pages, which sets no response headers of our own. Its Content-Security-Policy is a
+  `<meta>` tag, where `frame-ancestors` has no effect, and there is no `X-Frame-Options`: other pages can frame it
+  (the cost calculator offers this on purpose). The site has no login and no form that sends data.
 - `notify.sh` and the GitHub Action write project names into messages, the job summary and
   `$GITHUB_OUTPUT`. Names come from your own Vercel and Render accounts.
 
