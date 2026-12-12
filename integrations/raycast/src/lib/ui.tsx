@@ -131,7 +131,7 @@ async function openWithToast(name: string, projectRef: string, dashboard: boolea
   }
 }
 
-async function copyNotes(name: string, projectRef: string) {
+export async function copyNotes(name: string, projectRef: string) {
   const toast = await showToast({ style: Toast.Style.Animated, title: `Reading release notes for ${name}` });
   try {
     const notes = await releaseNotes(projectRef);

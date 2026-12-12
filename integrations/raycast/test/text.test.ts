@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { ChangedProject } from "../src/lib/deploys";
-import { aiPrompt, firstErrorBlock, isErrorLine, maskSecrets } from "../src/lib/log";
+import { aiPrompt, changesMarkdown, firstErrorBlock, isErrorLine, maskSecrets } from "../src/lib/log";
 import {
   classify,
   cliEnv,
@@ -287,4 +287,26 @@ test("commitsSum: a floor gets a plus", () => {
   assert.equal(commitsSum(1, false), "1 commit");
   assert.equal(commitsSum(12, true), "12+ commits");
   assert.equal(commitsSum(0, true), "0+ commits");
+});
+
+test("changesMarkdown: why, then the diff in a fence; a failed diff is named", () => {
+  const md = changesMarkdown("app-web", {
+    why: "yes: live aaaa111, branch bbbb222, 2 commits, 1 PRs waiting",
+    diff: "bbbb222  Add `pricing` page  (dev-a)\n\n1 commits, 2 files, +4 -0\n",
+    diffError: null,
+  });
+  assert.match(md, /^## app-web · waiting changes/);
+  assert.match(md, /\*\*Counted as changed\?\*\* yes: live aaaa111/);
+  assert.match(md, /```\nbbbb222 {2}Add `pricing` page/);
+  assert.match(md, /\+4 -0\n```$/);
+  const empty = changesMarkdown("site", { why: null, diff: "", diffError: null });
+  assert.match(empty, /No commits between what is live and the branch\./);
+  const failed = changesMarkdown("api", {
+    why: "no: a build is running right now",
+    diff: null,
+    diffError: "api has no known repo",
+  });
+  assert.match(failed, /Could not read the commits\.\*\* api has no known repo/);
+  // Markdown in the CLI's sentence is shown as text.
+  assert.match(changesMarkdown("x", { why: "yes: *bold*", diff: null, diffError: null }), /yes: \\\*bold\\\*/);
 });
