@@ -216,7 +216,9 @@ disk_transcripts_retire() {
   [ ! -d "$dir" ] || find "$dir" -maxdepth 1 -type f -name 'transcripts-*.tar.gz' -mtime +6 -exec rm -f -- {} + 2>/dev/null
   l="$(disk_transcripts_old)"; [ -n "$l" ] || return 0
   mkdir -p "$dir" && chmod 700 "$dir" || { echo "transcripts kept: no backup folder"; return 1; }
-  f="$dir/transcripts-$(date +%Y%m%d-%H%M%S)-$$.tar.gz"
+  f="$dir/transcripts-$(date +%Y%m%d-%H%M%S)-$$"; e=1
+  while [ -e "$f-$e.tar.gz" ]; do e=$((e + 1)); done   # never over an earlier archive
+  f="$f-$e.tar.gz"
   # "./": project folders start with "-", which tar would read from the list as an option.
   (umask 077; while IFS= read -r e; do printf './%s\n' "${e#"$root"/}"; done <<<"$l" | tar -czf "$f" -C "$root" -T -) ||
     { rm -f -- "$f"; echo "transcripts kept: the backup failed"; return 1; }
