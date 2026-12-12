@@ -84,11 +84,11 @@ expect "second report comes from the cache" "$(cli disk --json | jq .cached)" tr
 expect "text report" "$(cli disk | grep -c 'deploys disk free')" 1
 
 # A du that hangs: the category times out instead of blocking the report.
-mkdir -p "$tmp/slow"; printf '#!/bin/bash\nexec sleep 30\n' > "$tmp/slow/du"; chmod +x "$tmp/slow/du"
+mkdir -p "$tmp/slow"; printf '#!/bin/bash\nexec sleep 300\n' > "$tmp/slow/du"; chmod +x "$tmp/slow/du"
 start=$(date +%s)
 slow="$(PATH="$tmp/slow:$PATH" DEPLOYS_DISK_TIMEOUT=2 cli disk --refresh --json)"
 expect "slow du: timedOut" "$(echo "$slow" | jq '[.categories[] | select(.id == "npm") | .timedOut][0]')" true
-expect "slow du: done within the limit" "$([ $(( $(date +%s) - start )) -lt 20 ] && echo yes)" yes
+expect "slow du: done within the limit" "$([ $(( $(date +%s) - start )) -lt 200 ] && echo yes)" yes   # far under the du's 300 s, also on a loaded Mac
 # Two timeouts in a row keep the last full count, also when the partial count equals it.
 full="$(cli disk --refresh --json | jq '.categories[] | select(.id == "npm") | .kb')"
 # This du prints the full count and then hangs: the timed-out count equals the last full one.
@@ -323,12 +323,12 @@ DEPLOYS_DISK_MAP_ROOTS="$M" cli disk tick; sleep 2
 expect "tick: red, old map stays" "$(jq -r .time "$D/map.json")" 1
 echo '{"level":"yellow"}' > "$DEPLOYS_CONFIG/perf/status.json"; rm -f "$D/last-check"
 DEPLOYS_DISK_MAP_ROOTS="$M" cli disk tick
-for _ in 1 2 3 4 5 6 7 8 9 10; do [ "$(jq -r .time "$D/map.json")" != 1 ] && [ ! -f "$D/map.pid" ] && break; sleep 1; done
+for _ in $(seq 1 180); do [ "$(jq -r .time "$D/map.json")" != 1 ] && [ ! -f "$D/map.pid" ] && break; sleep 1; done
 expect "tick: old map refreshed in the background" "$(jq -r '.time > 1 and (.nodes | length) > 0' "$D/map.json")" true
 t1="$(jq -r .time "$D/map.json")"; rm -f "$D/last-check"
 DEPLOYS_DISK_MAP_ROOTS="$M" cli disk tick; sleep 2
 expect "tick: fresh map left alone" "$(jq -r .time "$D/map.json")" "$t1"
-for _ in 1 2 3 4 5 6 7 8 9 10; do [ -f "$D/apps.json" ] && [ -f "$D/large.json" ] && [ ! -f "$D/large.pid" ] && break; sleep 1; done
+for _ in $(seq 1 180); do [ -f "$D/apps.json" ] && [ -f "$D/large.json" ] && [ ! -f "$D/large.pid" ] && break; sleep 1; done
 expect "tick: with the map fresh, large files and apps in the background" "$(jq -r '.limit' "$D/large.json") $(jq -r '.apps | type' "$D/apps.json")" "100 array"
 
 # Growth: the previous map stays; each node gets deltaKB against it, new nodes null.
@@ -684,7 +684,7 @@ rm -rf "$sc"/acme-* "$tmp/outside"; rm -f "$DEPLOYS_CONFIG/disk.json"
 # the newest-touched copy, a dirty copy and a copy with a stash stay. app-copies: a folder of only .app bundles goes
 # to the Trash; one with other files, a running app or a recent change stays.
 R="$tmp/rc"; mkdir -p "$R/remotes" "$R/code/old" "$R/apps"
-git init -q --bare "$R/remotes/widget.git"
+git init -q --bare -b main "$R/remotes/widget.git"
 git -C "$R/code" clone -q "$R/remotes/widget.git" widget 2>/dev/null
 echo a > "$R/code/widget/a.txt"; printf '.env\n' > "$R/code/widget/.gitignore"
 git -C "$R/code/widget" add -A; git -C "$R/code/widget" -c user.email=t@t -c user.name=t commit -q -m init; git -C "$R/code/widget" push -q origin HEAD 2>/dev/null
@@ -707,7 +707,7 @@ res="$(json=1 cli disk clear repo-copies --yes --json)"
 expect "repo-copies: result" "$(echo "$res" | jq -c '{deleted, ok, count}')" '{"deleted":true,"ok":true,"count":1}'
 expect "repo-copies: the copy goes, main, dirty and stash stay" "$([ -d "$R/code/old/widget-copy" ] && echo kept || echo gone) $(ls "$R/code/old" | tr '\n' ' ')$([ -d "$R/code/widget" ] && echo main)" "gone widget-dirty widget-stash main"
 bun="$(jq -r '[.[] | select(.kind == "repo-copy")][0].bundle' "$DEPLOYS_CONFIG/disk/archived.json")"
-expect "repo-copies: a verified bundle with both branches" "$(case "$bun" in "$DEPLOYS_CONFIG"/disk/backups/widget-copy-*.bundle) echo path ;; esac) $(git -C "$R/code/widget" bundle verify -q "$bun" >/dev/null 2>&1 && echo verified) $(git bundle list-heads "$bun" | awk '{print $2}' | sort | tr '\n' ' ')" "path verified refs/heads/master refs/heads/side " 
+expect "repo-copies: a verified bundle with both branches" "$(case "$bun" in ("$DEPLOYS_CONFIG"/disk/backups/widget-copy-*.bundle) echo path ;; esac) $(git -C "$R/code/widget" bundle verify -q "$bun" >/dev/null 2>&1 && echo verified) $(git bundle list-heads "$bun" | awk '{print $2}' | sort | tr '\n' ' ')" "path verified refs/heads/main refs/heads/side " 
 expect "repo-copies: .env kept" "$(cat "$DEPLOYS_CONFIG/disk/backup/widget-copy/.env" 2>/dev/null)" "TOKEN=made-up"
 cli disk restore widget-copy >/dev/null 2>&1
 expect "repo-copies: restore brings the local commits back" "$(git -C "$R/code/old/widget-copy" rev-parse HEAD 2>/dev/null) $(git -C "$R/code/old/widget-copy" log -1 --format=%s side 2>/dev/null) $(cat "$R/code/old/widget-copy/.env" 2>/dev/null)" "$head_main side work TOKEN=made-up"

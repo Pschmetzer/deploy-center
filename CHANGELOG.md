@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Disk: `deploys disk clear app-leftovers` finds the data of removed apps on macOS again (it found nothing), compressing a project no longer makes it count as just worked on, compression works with many open files (it found nothing then), and a hanging `du` on old DerivedData no longer holds up the whole report.
+
 - Tests: the team tests no longer write into the Mac's real deploy history (they failed there, and left made-up entries in it).
 - Website build: a table split by a blank line made `build-docs.py` run for ever; `check-docs.py` now warns about such rows and checks every shell example in the docs.
 - `timeline --platform render` keeps one platform, `timeline --tz Europe/Berlin` shows the times in that zone, and `--grep` no longer escapes letters such as ä.
