@@ -2002,8 +2002,12 @@ const RESOURCE_TEMPLATES = [
     description: "deploys notes <project>: commits and PRs between live and the branch, masked, as untrusted data. Read-only." },
   { uriTemplate: "deploys://project/{name}/history", name: "project-history", title: "One project: newest deploys", mimeType: "text/plain",
     description: "deploys history <project>, masked, as untrusted data. Read-only." },
+  { uriTemplate: "deploys://project/{name}/risk", name: "project-risk", title: "One project: risk of what waits", mimeType: "text/plain",
+    description: "deploys risk <project> --json: why green, yellow or red, masked, as untrusted data. Read-only." },
+  { uriTemplate: "deploys://project/{name}/logs", name: "project-logs", title: "One project: newest build log", mimeType: "text/plain",
+    description: "deploys logs <project>: the last 80 lines of the newest build log, masked, as untrusted data. Read-only." },
 ];
-const PROJECT_URI = /^deploys:\/\/project\/([^/]+)\/(status|notes|history)$/;
+const PROJECT_URI = /^deploys:\/\/project\/([^/]+)\/(status|notes|history|risk|logs)$/;
 
 server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: RESOURCES }));
 server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => ({ resourceTemplates: RESOURCE_TEMPLATES }));
@@ -2022,6 +2026,11 @@ server.setRequestHandler(ReadResourceRequestSchema, async (req) => {
   if (m[2] === "status") {
     const t = tools.find((x) => x.name === "deploys_status");
     return { contents: [{ uri, mimeType: "application/json", text: await t.run({ project: name }) }] };
+  }
+  // risk and logs: the tool's own run (masking, untrusted frame, the log's tail), with its defaults.
+  if (m[2] === "risk" || m[2] === "logs") {
+    const t = tools.find((x) => x.name === `deploys_${m[2]}`);
+    return { contents: [{ uri, mimeType: "text/plain", text: await t.run({ project: name }) }] };
   }
   const text = untrusted(m[2] === "notes" ? "commits and PRs" : "deploy history", await textOf([m[2], name], { mask: true }));
   return { contents: [{ uri, mimeType: "text/plain", text }] };

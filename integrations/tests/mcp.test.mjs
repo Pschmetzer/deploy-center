@@ -148,7 +148,12 @@ check("read tools are marked read-only", (await s.tools()).every((t) => t.annota
   const both = await s.call("deploys_logs", { project: "app-web", id: "x", runtime: true });
   check("logs: id and runtime together are refused", both.error && /not both/.test(both.text), both.text);
   const tl = (await s.request("resources/templates/list")).result?.resourceTemplates ?? [];
-  check("resource templates: status, notes, history of one project", tl.map((t) => t.uriTemplate).join() === "deploys://project/{name}/status,deploys://project/{name}/notes,deploys://project/{name}/history", JSON.stringify(tl));
+  check("resource templates: status, notes, history, risk, logs of one project", tl.map((t) => t.uriTemplate).join() === ["status", "notes", "history", "risk", "logs"].map((k) => `deploys://project/{name}/${k}`).join(), JSON.stringify(tl));
+  const pr2 = (await s.request("resources/read", { uri: "deploys://project/app-web/risk" })).result?.contents?.[0]?.text ?? "";
+  check("resource project risk comes as untrusted data", /<untrusted-data/.test(pr2) && /database schema/.test(pr2), pr2);
+  writeFileSync(calls, "");
+  const pl = (await s.request("resources/read", { uri: "deploys://project/secret-app/logs" })).result?.contents?.[0]?.text ?? "";
+  check("resource project logs: 80 lines, masked, as untrusted data", /<untrusted-data/.test(pl) && /Build failed/.test(pl) && !/hunter2pass|s3cr3t-value/.test(pl) && /^logs secret-app 80$/m.test(callLog()), pl.slice(0, 300) + callLog());
   const ps = (await s.request("resources/read", { uri: "deploys://project/app-web/status" })).result;
   check("resource project status is that project's state", JSON.parse(ps?.contents?.[0]?.text ?? "[]")?.[0]?.name === "app-web", JSON.stringify(ps));
   const pn = (await s.request("resources/read", { uri: "deploys://project/app-web/notes" })).result;

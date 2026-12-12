@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- MCP server: resource templates `deploys://project/{name}/risk` and `deploys://project/{name}/logs`, so clients that attach resources get a project's risk and newest build log without a tool call (masked, as untrusted data).
 - MCP server: `deploys_cost`, `deploys_simulate`, `deploys_ledger` and `deploys_providers` return their JSON as `structuredContent` with an `outputSchema`, like the other JSON tools.
 - MCP server: the `ship-check` prompt also reads the deploy freeze and the CI of each branch head; new prompt `post-deploy-check` (went it live, runtime errors since, roll back or not); `fix-failed-build` reads the build log instead of `deploys_explain`.
 - Docs: the `--json` sentence in docs/CLI.md was there eight times, each with one more command; now it is one line with all of them, and the German page lists the same.

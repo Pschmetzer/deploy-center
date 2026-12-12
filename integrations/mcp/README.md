@@ -173,6 +173,9 @@ every project, so they can take a minute or two, and have their own timeout
   roll back". Changes nothing.
 - Resources **`deploys://changed`** and **`deploys://status`**: the JSON of `deploys changed --json`
   and `deploys status --json`, for clients that attach resources without a tool call.
+- Resource templates **`deploys://project/{name}/status|notes|history|risk|logs`**: one project's
+  build state (JSON), release notes, newest deploys, risk and the last 80 lines of its newest build
+  log. All but `status` are masked and framed as untrusted data, as in the tools.
 
 Tools that answer plain JSON (among them changed, plan, status, list, cost, simulate, ledger,
 providers, deploy and rollback) also return it as `structuredContent` (an array under `result`) and
