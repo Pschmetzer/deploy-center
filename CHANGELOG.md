@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
+
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.
 
 - Disk: your own scratch folders (`"scratchDirs": ["~/.cache/myproj-*"]` in disk.json) go with the daily cleanup once unused for the set days; folders in use, a running Postgres, links and unpushed git work stay.
