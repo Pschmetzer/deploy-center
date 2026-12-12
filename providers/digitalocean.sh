@@ -305,7 +305,8 @@ digitalocean_json() {
          lastAt:($new.created_at | t), lastState:($new.phase // null),
          lastSha:(($live | sha_of) // ($new | sha_of)),
          lastMsg:($live.cause // $new.cause // null),
-         fetchError:(._d.fetchError // null), phase:($new.phase // null | phase)} ]
+         fetchError:(._d.fetchError // null), phase:($new.phase // null | phase),
+         latestId:($new.id // null), latestSha:($new | sha_of)} ]
     | sort_by((.name // "") | ascii_downcase)'
 }
 

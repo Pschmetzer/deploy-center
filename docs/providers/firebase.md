@@ -41,7 +41,7 @@ This releases the newest finished version of the site that is **newer than the l
 deploys firebase rollback <site> --yes
 ```
 
-This releases the version that was live before the current one. Rolling back twice goes back and forth between two versions.
+This releases the version that was live before the current one. Rolling back twice goes back and forth between two versions. `deploys rollback <site> --dry-run` names the version first and changes nothing.
 
 ## Other commands
 

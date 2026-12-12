@@ -33,6 +33,8 @@ j="$(firebase_json)"
 expect "json: phases from the version of the live release" "$(echo "$j" | jq -cS 'map({(.name): .phase}) | add')" '{"alpha":"ready","beta":"building","delta":null,"gamma":"failed"}'
 expect "json: url, dashboard, release type and the time of the release" "$(echo "$j" | jq -c '.[] | select(.name == "alpha") | [.url, .dashboardUrl, .releaseType, .lastAt, .lastMsg]')" '["https://alpha.web.app","https://console.firebase.google.com/project/fixture-project/hosting/sites/alpha","ROLLBACK",1772614800,"rollback"]'
 expect "json: a site that never released is neither failed nor changed" "$(echo "$j" | jq -c '.[] | select(.name == "delta") | [.phase, .lastAt, .fetchError]')" "[null,null,null]"
+: > "$CALLS"
+expect "url: the site's own address, one call" "$(firebase_url alpha):$(grep -c '^curl GET' "$CALLS"):$(grep -c 'sites/alpha$' "$CALLS")" "https://alpha.web.app:1:1"
 expect "has" "$(firebase_has alpha):$(firebase_has nope >/dev/null; echo $?):$(: > "$CALLS"; firebase_has 'a/b' >/dev/null; echo $?:"$(grep -c '^curl' "$CALLS")")" "alpha:1:1:0"
 
 # Without the project, nothing is called.
@@ -80,6 +82,10 @@ expect "history: the version's state" "$(echo "$h" | sed -n 2p | cut -f2)" FINAL
 expect "history: an odd site id sends nothing" "$?:$(grep -c '^curl' "$CALLS")" "1:0"
 
 # rollback: the version that was live before the live one (alpha was rolled back to aaa111 from bbb222)
+: > "$CALLS"
+: > "$CALLS"
+t="$(firebase_rollback_target alpha)"
+expect "rollback target: the older finished version, read only" "$(echo "$t" | jq -c '[.id, .wasLive, (.liveId != null), (.createdAt | type)]'):$(grep -c '^curl POST' "$CALLS")" '["bbb222",true,true,"number"]:0'
 : > "$CALLS"
 rb="$(firebase_rollback alpha)"
 expect "rollback: the release made and what it goes back to" "$(echo "$rb" | jq -c '[.id, .phase, .message]')" '["r-new-3","ready","Firebase: going back to version bbb222"]'

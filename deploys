@@ -145,7 +145,7 @@
 #   deploys guard status [--json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
 #
 #   deploys config [--json] [--refresh]       the effective config, and where each value came from
-#   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project>   shared repos; ask: what a deploy still needs
+#   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor   shared repos; ask: what a deploy still needs
 #   deploys team init <owner/repo>            print a deploy-center.json for that repo from this Mac's settings (writes nothing)
 #   deploys hooks install|uninstall|status [<repo>]  the pre-push check (integrations/hooks) in a repo,
 #                                             after a pre-push that is there already (core.hooksPath counts)
@@ -3332,43 +3332,9 @@ case "${1:-} ${2:-}" in
     exec "$SELF" "$plat" "$verb" "$pid" "${@:3}" ;;
 
   "config export"*|"config import"*)
-    # config export [<file>]: this Mac's settings (prices, rules, budget, window, providers, overrides, vercel repos) as one
-    # JSON file, to set up another Mac or keep a copy. No keys (they live in the keychain), no journal, no hook URLs, not
-    # the observer switch. config import <file> [--yes]: checks the file (every part must be JSON, and nothing that
-    # looks like a key or token), says what it would write, and writes it only with --yes.
-    cfg_parts="providers.json prices.json rules.json budget.json window.json overrides.json vercel-repos.json"
-    if [ "$2" = export ]; then
-      cx="{}"
-      for cf in $cfg_parts; do
-        [ -s "$CONFIG_DIR/$cf" ] || continue
-        cx="$(jq -c --arg k "$cf" --slurpfile v "$CONFIG_DIR/$cf" '.[$k] = $v[0]' <<<"$cx")" || die "$cf is not valid JSON; fix it first (deploys doctor)"
-      done
-      cx="$(jq -c '{kind:"deploys-config", version:1, files:.}' <<<"$cx")"
-      if [ -n "${3:-}" ]; then
-        ( umask 077; printf '%s\n' "$cx" | jq . > "$3" ) || die "Cannot write $3"
-        echo "Wrote $(jq '.files | length' <<<"$cx") settings files to $3 (no keys, no journal)."
-      else printf '%s\n' "$cx" | jq .; fi
-      exit 0
-    fi
-    cfile="${3:-}"; [ -n "$cfile" ] && [ -r "$cfile" ] || die_usage "Usage: deploys config import <file> [--yes]"
-    cdo=""; case "${4:-}" in --yes) cdo=1 ;; "") ;; *) die_usage "Usage: deploys config import <file> [--yes]" ;; esac
-    jq -e '.kind == "deploys-config" and .version == 1 and (.files | type == "object")' "$cfile" >/dev/null 2>&1 || die "$cfile is not a file made by deploys config export"
-    # A key or token that found its way in is refused: the masker of the logs is the judge.
-    if [ "$(af_mask < "$cfile" | cmp -s - "$cfile" && echo same)" != same ]; then die "$cfile holds something that looks like a key or token; remove it, keys belong in the keychain"; fi
-    for cf in $(jq -r '.files | keys[]' "$cfile"); do
-      case " $cfg_parts " in *" $cf "*) ;; *) die "$cfile names a file this command does not import: $cf" ;; esac
-    done
-    for cf in $(jq -r '.files | keys[]' "$cfile"); do
-      if [ -s "$CONFIG_DIR/$cf" ] && [ "$(jq -S . "$CONFIG_DIR/$cf" 2>/dev/null)" = "$(jq -S ".files[\"$cf\"]" "$cfile")" ]; then echo "  $cf: the same already"
-      elif [ -s "$CONFIG_DIR/$cf" ]; then echo "  $cf: would replace the one here (kept as $cf.bak)"
-      else echo "  $cf: new"; fi
-    done
-    if [ -z "$cdo" ]; then echo "Nothing written. Add --yes to write it."; exit 0; fi
-    for cf in $(jq -r '.files | keys[]' "$cfile"); do
-      [ ! -s "$CONFIG_DIR/$cf" ] || cp "$CONFIG_DIR/$cf" "$CONFIG_DIR/$cf.bak"
-      ( umask 077; jq ".files[\"$cf\"]" "$cfile" > "$CONFIG_DIR/$cf.tmp.$$" && mv -f "$CONFIG_DIR/$cf.tmp.$$" "$CONFIG_DIR/$cf" ) || die "Cannot write $CONFIG_DIR/$cf"
-    done
-    echo "Imported $(jq '.files | length' "$cfile") settings files." ;;
+    [ -f "$LIB_DIR/configio.sh" ] || die "config ${2:-} needs lib/configio.sh next to deploys."
+    # shellcheck source=lib/configio.sh
+    . "$LIB_DIR/configio.sh"; configio_main "$@" ;;
 
   "config "*)
     # config [--json] [--refresh]: every value in effect here, and where it came from.
@@ -3423,7 +3389,7 @@ case "${1:-} ${2:-}" in
         [ -z "$tl" ] || file_unlock "$TEAM_REPOS"
         rm -f "$TEAM_CACHE/$(printf '%s' "$r" | sed 's#/#__#').json"*; echo "$r removed" ;;
       list) if [ "$json" = 1 ]; then team_repo_list | jq -R -s -c 'split("\n") | map(select(. != ""))'; else team_repo_list; fi ;;
-      refresh) DEPLOYS_TEAM_REFRESH=1 team_sources | jq -r '.[] | "\(.repo): \(if .config then .path elif .error then .error else "no file" end)"' ;;
+      refresh) DEPLOYS_TEAM_REFRESH=1 team_sources | jq -r '.[] | "\(.repo): \(if .config then .path else .error // .note // "no file" end)"' ;;
       journal) if [ "$json" = 1 ]; then jq -s . "$TEAM_JOURNAL" 2>/dev/null || echo '[]'
                else jq -r '[(.at | strftime("%Y-%m-%d %H:%M")), .kind, .project, ((.sha // "")[0:7]), .by, ([.approvals[]?.user] | join(",") | if . == "" then "-" else . end), (.reason // "-")] | @tsv' "$TEAM_JOURNAL" 2>/dev/null \
                  | (printf 'WHEN (UTC)\tKIND\tPROJECT\tCOMMIT\tBY\tAPPROVED BY\tREASON\n'; cat) | table; fi ;;
@@ -3446,7 +3412,7 @@ case "${1:-} ${2:-}" in
                | select(($m | length) > 0 and ($m | all(. as $x | $names | index($x))))) | map_values(.value))}
           | if (.ignored | length) == 0 then del(.ignored) else . end
           | if (.groups | length) == 0 then del(.groups) else . end' ;;
-      ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | ask <project> | list | refresh | journal" ;;
+      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file>"; team_validate "$3" ;; doctor) team_doctor ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | ask <project> | list | refresh | journal | validate <file> | doctor" ;;
     esac ;;
 
   "hooks "*)

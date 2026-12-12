@@ -24,6 +24,7 @@
 //   DEPLOYS_MCP_TIMEOUT         seconds per command (default 90)
 //   DEPLOYS_MCP_WRITE_TIMEOUT   seconds for a deploy or rollback to start (default 300)
 //   DEPLOYS_MCP_SLOW_TIMEOUT    seconds for simulate and ledger, which make many GitHub calls (default 300)
+//   DEPLOYS_MCP_PROGRESS_MS     with a progressToken: how often a running call reports it still runs (default 10000)
 //   DEPLOYS_MCP_MAX_OUTPUT      characters returned per call (default 20000)
 //   DEPLOYS_MCP_MAX_PARALLEL    reading `deploys` runs at once; more wait their turn (default 3)
 
@@ -57,6 +58,8 @@ const TIMEOUT_MS = posInt(process.env.DEPLOYS_MCP_TIMEOUT, 90) * 1000;
 const MAX_OUTPUT = posInt(process.env.DEPLOYS_MCP_MAX_OUTPUT, 20000);
 // simulate and ledger read pushes and builds of every project: often a minute or two.
 const SLOW_TIMEOUT_MS = posInt(process.env.DEPLOYS_MCP_SLOW_TIMEOUT, 300) * 1000;
+// How often a call with a progressToken reports that it still runs (milliseconds; default 10 s).
+const PROGRESS_MS = posInt(process.env.DEPLOYS_MCP_PROGRESS_MS, 10_000);
 // After one yes an agent must not deploy in a loop: a cap per server process, and an optional list.
 const MAX_DEPLOYS = posInt(process.env.DEPLOYS_MCP_MAX_DEPLOYS, 3);
 const ALLOW_PROJECTS = (process.env.DEPLOYS_MCP_ALLOW_PROJECTS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
@@ -164,6 +167,8 @@ const callSignal = new AsyncLocalStorage();
 // would otherwise start ten CLIs, each with jq, gh and curl. The others wait their turn; the timeout starts with
 // the run. A deploy, rollback or cancel does not wait behind reads (queue: false); writes are one at a time anyway.
 const MAX_PARALLEL = posInt(process.env.DEPLOYS_MCP_MAX_PARALLEL, 3);
+// How long output may still arrive after `deploys` exited (from a child it waited for), before the pipes are let go.
+const EXIT_GRACE_MS = 1500;
 let active = 0;
 const waiters = [];
 function takeTurn(signal) {
@@ -246,6 +251,19 @@ function spawnDeploys(bin, args, timeoutMs, keep) {
     };
     child.on("error", (e) => { stderr += String(e.message); finish(127); });
     child.on("close", (code, signal) => finish(code ?? (signal ? 1 : 0)));
+    // `deploys` has exited, but a process it left behind (a helper of vercel or gh that keeps running) may still hold
+    // the pipes open, so "close" would wait until the timeout and a finished call would read as "did not finish"
+    // (for a deploy: "may have started"). After a short grace for the last output, the pipes are let go and the call
+    // ends with the exit code. The leftover is not killed here: it is not this call's to stop.
+    child.on("exit", (code, signal) => {
+      const t = setTimeout(() => {
+        if (done) return;
+        child.stdout.destroy();
+        child.stderr.destroy();
+        finish(code ?? (signal ? 1 : 0));
+      }, EXIT_GRACE_MS);
+      t.unref?.();
+    });
   });
 }
 
@@ -2521,6 +2539,7 @@ const server = new Server(
       "deploys_simulate and deploys_ledger estimate what auto-deploy costs and what turning it off saved; quote them as estimates (see their method field). " +
       (ALLOW_DEPLOY
         ? "deploys_deploy and deploys_rollback change live sites, deploys_cancel stops a build: always ask the human first, one project per call. " +
+          "Before a deploy, check deploys_freeze (closed times) and deploys_secrets (keys in the waiting commits) and tell the human what they found. " +
           "The server also asks the human itself before it starts anything."
         : "This server is read-only: it cannot deploy. Tell the human to deploy in Deploy Center or with `deploys`."),
   },
@@ -2767,7 +2786,21 @@ server.setRequestHandler(CallToolRequestSchema, async (req, extra) => {
     return { isError: true, content: [{ type: "text", text: `Unknown tool ${req.params.name}.${why}` }] };
   }
   try {
-    const text = await callSignal.run(extra?.signal, () => tool.run(checkArgs(tool, req.params.arguments ?? {})));
+    // A client that sent a progressToken hears every PROGRESS_MS that the call still runs (merges, simulate, a deploy
+    // start or the human's answer can take minutes), so it need not give up on a call that is only slow.
+    const token = req.params._meta?.progressToken;
+    let ticks = 0;
+    const t0 = Date.now();
+    const beat = token === undefined || !extra?.sendNotification ? null : setInterval(() => {
+      ticks++;
+      extra.sendNotification({ method: "notifications/progress", params: { progressToken: token, progress: ticks, message: `${tool.name} still running (${Math.round((Date.now() - t0) / 1000)} s)` } }).catch(() => {});
+    }, PROGRESS_MS);
+    let text;
+    try {
+      text = await callSignal.run(extra?.signal, () => tool.run(checkArgs(tool, req.params.arguments ?? {})));
+    } finally {
+      if (beat) clearInterval(beat);
+    }
     // JSON answers also as structuredContent (an object, so arrays go under "result").
     if (tool.json) {
       try {

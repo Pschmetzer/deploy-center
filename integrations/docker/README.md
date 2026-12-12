@@ -34,9 +34,10 @@ before it matters; the check is for a container that stays up.
 ## Cron variant
 
 [`Dockerfile.cron`](Dockerfile.cron) is the CLI image plus a small scheduler ([`scheduler.sh`](scheduler.sh)) and the status
-page, badge and report scripts. It runs read-only jobs from `/config/jobs.conf` and **cannot deploy**: a job is one of
+page, badge, report and notify scripts. It runs read-only jobs from `/config/jobs.conf` and **cannot deploy**: a job is one of
 `deploys <changed|status|plan|list|digest|notes|history|risk|doctor|explain|ledger|simulate|metrics|costs|window|freeze>`,
-`statuspage`, `badges`, `badge-stats` or `report`. A line with `--yes`, or `deploys deploy`, `rollback` or anything else, is
+`statuspage`, `badges`, `badge-stats`, `report` or `notify` (posts the daily summary, `--digest` or `--ask` to
+`DEPLOYS_NOTIFY_URL`; a message, never a deploy). A line with `--yes`, or `deploys deploy`, `rollback` or anything else, is
 refused when the file is read, before any job runs.
 
 ```bash

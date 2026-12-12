@@ -191,6 +191,8 @@ deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove
 ```bash
 deploys config [--json] [--refresh]     # the effective config, and where each value came from
 deploys team add|remove owner/repo | list | refresh | journal | ask <project>
+deploys team validate deploy-center.json    # unknown keys and wrong types, before you commit the file
+deploys team doctor                         # every shared repo: sign-in, file readable, what is wrong in it
 deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # see JOURNAL.md
 deploys journal backup [--keep 30] [--dir <folder>]   # a copy of the journal in config/backups (0600), checked first like verify: a broken chain is copied all the same, named "-broken" and said (exit 1); no copy when nothing changed; the oldest over --keep go
 deploys journal restore <file|name|latest> [--yes] [--allow-broken]   # a copy back in place: without --yes only what would change (lines, how many would be gone); the chain must hold; --yes backs up the journal now first
@@ -376,7 +378,7 @@ Global options, before or after the command: `--json` (the answer as JSON), `--q
 `deploys config export [<file>]` writes this Mac's settings (prices, rules, budget, window, providers, overrides, Vercel
 repos) as one JSON file, without keys, journal or hook URLs; `deploys config import <file> [--yes]` checks it (every part
 JSON, nothing that looks like a key or token), says what would change and writes it only with `--yes` (the old file stays
-as `<name>.bak`). `deploys digest`, `simulate` and `ledger` take `--format markdown`. `deploys metrics` also writes
+as `<name>.bak.<UTC time>`). `deploys digest`, `simulate` and `ledger` take `--format markdown`. `deploys metrics` also writes
 `deploycenter_up` (0 when a platform did not answer) and `deploycenter_scrape_timestamp_seconds`.
 
 `watch --json` prints one line at the end: `{project, id, phase, state, url}`; `phase` is `ready`, `failed`, `canceled`,

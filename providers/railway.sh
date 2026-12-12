@@ -109,6 +109,7 @@ railway_items() {
     more="$(printf '%s' "$d" | jq -r 'if .projects.pageInfo.hasNextPage == true then (.projects.pageInfo.endCursor // "") else "" end' 2>/dev/null)"
     [ -n "$more" ] && [ "$more" != "$after" ] || break
     after="$more"; n=$((n+1))
+    [ "$n" -lt 20 ] || echo "Railway: more than 1000 projects; the list stops here" >&2
   done
   printf '%s' "$all" | jq -c '
     [ (.projects.edges // [])[].node as $p
@@ -160,6 +161,26 @@ railway_deploys() {  # railway_deploys <id>
   railway_ids "$1" || { echo "Railway: \"$1\" is not a service id (<service id>:<environment id>)" >&2; return 1; }
   d="$(railway_gql "$RAILWAY_DEPLOYS_Q" "$(jq -nc --arg s "$RW_S" --arg e "$RW_E" '{s:$s, e:$e}')")" || return 1
   printf '%s' "$d" | jq -ce '.deployments.edges | map(.node) | select(type == "array")' || { echo "Railway answered without deployments" >&2; return 1; }
+}
+
+# railway_history <id> <n>: the newest deployments as a table for `deploys history` (at most 100).
+# Newest first, as Railway sends them. Railway names no trigger and no end time in a deployment, so
+# TRIGGER is meta.reason where it is set and TOOK stays "-".
+railway_history() {
+  local n="${2:-20}" d
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  railway_ids "${1:-}" || die "Railway: \"${1:-}\" is not a service id (<service id>:<environment id>)"
+  # The query of railway_deploys, asking for n instead of 20 (n is a number: checked above).
+  d="$(railway_gql "${RAILWAY_DEPLOYS_Q/first: 20/first: $n}" \
+    "$(jq -nc --arg s "$RW_S" --arg e "$RW_E" '{s:$s, e:$e}')")" || die "Railway: could not read the deployments of $1"
+  printf '%s' "$d" | jq -e '.deployments.edges | type == "array"' >/dev/null 2>&1 || die "Railway answered without deployments for $1"
+  printf '%s' "$d" | jq -r --argjson n "$n" "$RAILWAY_JQ"'.deployments.edges | map(.node) | .[:$n][]
+      | (.meta // {}) as $m
+      | [(.createdAt | t | if . then strftime("%Y-%m-%d %H:%M") else null end), (.status // "?"),
+         (($m.commitHash // "") | tostring | .[0:7]), (($m.reason // "") | tostring | ascii_downcase | gsub("[^a-z_]"; "")), "-"]
+      | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\n'; cat) | table
 }
 
 railway_deploy_json() {
@@ -233,13 +254,23 @@ railway_cancel() {
   jq -nc --arg d "$dep" '{id:$d, state:"canceled", phase:"canceled", message:"Railway: deployment \($d) canceled"}'
 }
 
-# The newest deployment after the live one that Railway still lets go back to.
+# railway_rollback_target <id>: the deployment a rollback goes back to (reads only), as
+# {id, sha, createdAt, wasLive, liveId}: the newest one after the live one that Railway still lets go back to.
+# A REMOVED one was live and replaced; for the others Railway does not say. railway_rollback uses it.
+railway_rollback_target() {
+  local d t
+  d="$(railway_deploys "${1:-}")" || die "Railway: could not read the deployments of ${1:-}"
+  t="$(printf '%s' "$d" | jq -c "$RAILWAY_JQ"'(map(.status) | index("SUCCESS")) as $live
+    | if $live == null then empty else .[$live] as $l | ([.[($live + 1):][] | select(.canRollback == true)][0] // empty)
+      | {id, sha:(.meta.commitHash // null), createdAt:(.createdAt | t), wasLive:(if .status == "REMOVED" then true else null end), liveId:($l.id // null)} end')"
+  [ -n "$t" ] || die "Railway: $1 has no earlier deployment to go back to"
+  printf '%s\n' "$t"
+}
+
 railway_rollback() {
-  local d target
-  d="$(railway_deploys "$1")" || die "Railway: could not read the deployments of $1"
-  target="$(printf '%s' "$d" | jq -r '(map(.status) | index("SUCCESS")) as $live
-    | if $live == null then empty else [.[($live + 1):][] | select(.canRollback == true)][0].id // empty end')"
-  [ -n "$target" ] || die "Railway: $1 has no earlier deployment to go back to"
+  local t target
+  t="$(railway_rollback_target "$1")" || exit 1
+  target="$(printf '%s' "$t" | jq -r .id)"
   # shellcheck disable=SC2016
   railway_gql 'mutation($d: String!) { deploymentRollback(id: $d) }' "$(jq -nc --arg d "$target" '{d:$d}')" \
     | jq -e '.deploymentRollback == true' >/dev/null 2>&1 || die "Railway did not roll $1 back"
