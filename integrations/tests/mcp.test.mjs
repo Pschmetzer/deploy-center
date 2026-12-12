@@ -71,7 +71,7 @@ function start(env = {}, { elicit = null } = {}) {
   return s;
 }
 
-const READ = ["deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_list", "deploys_local_sessions", "deploys_logs", "deploys_notes", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_recovery", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_sessions", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_timeline", "deploys_weeks", "deploys_when"];
+const READ = ["deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_notes", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_recovery", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_sessions", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_timeline", "deploys_weeks", "deploys_when", "deploys_window_test"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -283,6 +283,18 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   check("recovery: days go to the CLI, as JSON", !rc.error && /recovery --days 60 --json/.test(callLog()) && rc.structured?.open === 1, rc.text);
   const fz = await s.call("deploys_freeze");
   check("freeze: status through the CLI, nothing added", !fz.error && /freeze status --json/.test(callLog()) && fz.structured?.closedNow === false && !/freeze add|freeze clear/.test(callLog()), fz.text);
+  const wt = await s.call("deploys_window_test", { when: "fri 16:00" });
+  check("window_test: the time goes to the CLI as one argument", !wt.error && /window test fri 16:00 --json/.test(callLog()) && wt.structured?.denied === true, wt.text);
+  const wtBad = await s.call("deploys_window_test", { when: "fri 16:00; rm -rf" });
+  check("window_test: anything but a day and a time is refused before the CLI", wtBad.error && !/rm -rf/.test(callLog()), wtBad.text);
+  const ag = await s.call("deploys_agenda", { days: 3 });
+  check("agenda: --days goes through, runs come back structured", !ag.error && /agenda --days 3 --json/.test(callLog()) && Array.isArray(ag.structured?.runs), ag.text);
+  const agBad = await s.call("deploys_agenda", { days: 40 });
+  check("agenda: more than 31 days is refused", agBad.error, agBad.text);
+  const rck = await s.call("deploys_rules_check");
+  check("rules_check: the matches come back", !rck.error && /rules check --json/.test(callLog()) && /docs only/.test(rck.text), rck.text);
+  const lk = await s.call("deploys_locks");
+  check("locks: the list, nothing locked or unlocked", !lk.error && /lock list --json/.test(callLog()) && lk.structured?.["app-api"]?.reason === "migration running" && !/unlock|lock app/.test(callLog()), lk.text);
   const ci = await s.call("deploys_ci", { repo: "acme/web", ref: "main" });
   check("ci: repo and ref go to the CLI, no --wait", !ci.error && /ci acme\/web main --json/.test(callLog()) && !/--wait/.test(callLog()) && ci.structured?.state === "green", ci.text);
   check("ci: a repo that is not owner/name is refused", (await s.call("deploys_ci", { repo: "--help" })).error === true && (await s.call("deploys_ci", { repo: "a/b", ref: "-x" })).error === true);

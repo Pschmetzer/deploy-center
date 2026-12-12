@@ -1004,6 +1004,60 @@ const tools = [
     run: () => textOf(["freeze", "status", "--json"]),
   },
   {
+    name: "deploys_window_test",
+    description:
+      "Would the deploy window (window.json) be open at a given time, and which rule closes it (deploys window test <when> --json). Read-only. " +
+      "`when` is \"fri 16:00\" (the next Friday, today included), \"16:00\" (today) or \"2026-12-24 16:00\", read in the window's own time zone. " +
+      "Returns {configured, denied, reason, at, tz}. Use it before proposing a deploy time.",
+    inputSchema: {
+      type: "object",
+      properties: { when: { type: "string", maxLength: 40, description: "\"fri 16:00\", \"16:00\" or \"2026-12-24 16:00\"." } },
+      required: ["when"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Deploy window at a time", ...READ },
+    json: true,
+    run: (a) => {
+      const when = String(a.when ?? "").trim();
+      if (!/^(?:\d{4}-\d{2}-\d{2} |[A-Za-z]{3,9} )?\d{1,2}:\d{2}$/.test(when)) throw new ToolError("when is \"fri 16:00\", \"16:00\" or \"2026-12-24 16:00\".");
+      return textOf(["window", "test", when, "--json"]);
+    },
+  },
+  {
+    name: "deploys_agenda",
+    description:
+      "Everything planned for the next days, soonest first: the daily deploy, the morning prepare job, one-off deploys (deploy-at) and the nightly check, " +
+      "each marked where the deploy window would refuse it (deploys agenda --days N --json). Read-only: nothing is planned or removed here.",
+    inputSchema: {
+      type: "object",
+      properties: { days: { type: "integer", minimum: 1, maximum: 31, default: 7, description: "How many days ahead (1–31, default 7)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Agenda", ...READ },
+    json: true,
+    run: (a) => textOf(["agenda", "--days", String(checkRange(a.days, "days", 7, 31)), "--json"]),
+  },
+  {
+    name: "deploys_rules_check",
+    description:
+      "Which rule of rules.json (the \"when … then …\" rules for the daily deploy) matches which waiting project, and what is unmet where none does " +
+      "(deploys rules check --json). Read-only. Returns [{rule, index, project, matched, action, unmet}]; empty when there are no rules or nothing waits.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Deploy rules", ...READ },
+    json: true,
+    run: () => textOf(["rules", "check", "--json"]),
+  },
+  {
+    name: "deploys_locks",
+    description:
+      "The projects closed for starts with deploys lock, with reason, time and who (deploys lock list --json). Read-only: nothing is locked or unlocked here. " +
+      "Returns {\"<project>\": {reason, at, by}}. A locked project cannot be deployed until a human unlocks it.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Project locks", ...READ },
+    json: true,
+    run: () => textOf(["lock", "list", "--json"]),
+  },
+  {
     name: "deploys_ci",
     description:
       "The CI verdict of one commit or branch on GitHub: green, pending, red or none, and why (deploys ci <owner/repo> [ref] --json). Read-only; it does not wait. " +

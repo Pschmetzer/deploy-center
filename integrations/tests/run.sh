@@ -146,6 +146,10 @@ case "\$*" in
   "timeline --days "*" --json") echo '{"days":3,"project":null,"total":2,"shown":2,"entries":[{"kind":"failed"},{"kind":"deploy"}]}' ;;
 "recovery --days "*" --json") echo '{"days":30,"open":1,"outages":[{"name":"api","open":true}]}' ;;
 "freeze status --json") echo '{"configured":false,"closedNow":false,"reason":null,"rules":[]}' ;;
+"window test fri 16:00 --json") echo '{"denied":true,"configured":true,"reason":"Friday afternoon","at":"2026-12-18 16:00","tz":null}' ;;
+"agenda --days "*" --json") echo '{"days":7,"runs":[{"kind":"daily","at":"2026-12-13 09:00","deploys":true,"closed":false}]}' ;;
+"rules check --json") echo '[{"rule":"docs only","index":0,"project":"app-web","matched":true,"action":"deploy","unmet":[]}]' ;;
+"lock list --json") echo '{"app-api":{"reason":"migration running","at":"2026-12-12T08:00:00Z","by":"someone"}}' ;;
   "ci "*" --json") echo '{"repo":"'"\$2"'","ref":"'"\$3"'","state":"green","reason":"all checks passed"}' ;;
   "guard status --json") echo '{"on":true,"lastRun":"2026-01-01T00:00:00Z","turnedOff":[]}' ;;
   "autodeploy allowed --json") echo '[]' ;;
