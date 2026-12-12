@@ -3,6 +3,8 @@
 ## Unreleased
 
 - VS Code: the deploy question shows what `deploys preview` knows (risk, a closed window, a hold rule, the budget, your checklist); `deployCenter.previewBeforeDeploy` turns it off.
+- Digest approve workflow: approving by label deploys only the list the digest posted before the label was added (not a newer one posted while the run waited, or on a re-run); "all" is only accepted with Run workflow, and the digest lists a project named `all` as `platform:all`.
+- MCP server: five more read-only tools: `deploys_secrets` (keys or tokens in what waits to go live, masked; the ship-check prompt uses it), `deploys_shipped`, `deploys_merges`, `deploys_report` and `deploys_schedule`.
 - Autoship: two optional, stricter approvals in `autoship.json`: `authors` (GitHub logins) and `requireVerified` (signed commits). `autoship status` says what is checked. A commit message pattern alone can be written by anyone with push rights.
 - Alfred: the rollback preview no longer shows a preview, failed or running build as live or as the target, names the deploy Vercel and Render would really go back to (`rollback --dry-run`, only when the CLI knows it), and says the platform's refusal.
 - Notify: `notify.sh --test` sends one test message to every target and says ok or failed for each (format and host, never the URL); `deploys` is not called.
@@ -59,6 +61,7 @@
 - Website: the CLI's version in the home page's structured data and in `llms.txt` said 0.16.0; both now say the current release, and `scripts/bump.sh` updates them with every bump.
 - Docs: the Amplify, DigitalOcean and Coolify pages no longer say their provider waits for the "providers as files" change; `deploys providers enable <host>` works for them today.
 - GitHub Action: `deploy: True` no longer deploys past the check for untrusted events, and a `dry-run`, `when-green`, `strict` or `by-rules` that is not `true`/`false` fails instead of being ignored.
+- CLI: a hanging `gh`, hook or notify command is ended with all its children (TERM, then KILL); a left-over history lock is taken over after 30 s; a token given as a project name is masked in the journal.
 - MCP server: four read-only planning tools: `deploys_window_test` (is the deploy window open at a given time), `deploys_agenda` (everything planned for the next days), `deploys_rules_check` (which rule matches which waiting project) and `deploys_locks` (the projects closed with `deploys lock`)
 - CONTRIBUTING.md has a Translations section: fixing a German text, adding a German docs page, and how to propose a third language with `scripts/export-strings.py`
 - Docs: the Tasks page in German (`docs/TASKS.de.md`, on the website under /de/docs/tasks/).

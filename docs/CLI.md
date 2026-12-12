@@ -588,7 +588,7 @@ an override never adds a condition. `skip` lists rule names that do not apply to
 - `deploys autofix status --json`: `summary` `{handedOver, opened, merged, redeployed}`.
 - `deploys costs --json`: `missingDays`, `months`.
 - `deploys doctor`: `githubRateLimit` `{remaining, limit, resetAt}` (null without a GitHub login).
-- The journal: lines the CLI writes carry `prevHash`, the SHA-256 of the line before.
+- The journal: lines the CLI writes carry `prevHash`, the SHA-256 of the line before as it stands in the file, its newline included (a CR before the newline is part of the line, so a rewrite with other line endings shows as a change).
 - `deploys schedule status --json`: `{at, args, scheduled, pathMissing}`.
 - `deploys autofix --preview --only <platform> <project> --json`: `{project, platform, repo, deployId,
   sha, routine, prompt, payload, masked_log, class, reason}`. The routine id only, never its token;

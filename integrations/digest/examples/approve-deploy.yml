@@ -47,6 +47,9 @@ jobs:
           INPUT: ${{ inputs.projects }}
           TITLE: ${{ github.event.issue.title }}
           ISSUE: ${{ github.event.issue.number }}
+          # When the label was added (labelling updates the issue): a list the digest posts after that, while this run
+          # waited for the concurrency group or on a re-run, was never seen by the approver and does not count.
+          LABELED_AT: ${{ github.event.issue.updated_at }}
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           # The account the digest runs as (it posts the list as a comment). github.token in the
@@ -68,9 +71,10 @@ jobs:
             # can be changed by anyone with write access, and the approver would not see it.
             comments="$(gh api "repos/$REPO/issues/$ISSUE/comments" --paginate)" || no "The issue's comments could not be read."
             # DEPLOYS_DIGEST_BOT may be written with or without "[bot]" (a GitHub App comments as "name[bot]").
-            list="$(printf '%s\n' "$comments" | jq -rs --arg bot "$DIGEST_BOT" '
+            list="$(printf '%s\n' "$comments" | jq -rs --arg bot "$DIGEST_BOT" --arg at "${LABELED_AT:-}" '
               ($bot | sub("\\[bot\\]$"; "")) as $b
-              | add // [] | map(select((.user.login == $b or .user.login == ($b + "[bot]")) and (.body | test("<!-- deploys-approve: ")))) | last
+              | add // [] | map(select((.user.login == $b or .user.login == ($b + "[bot]")) and (.body | test("<!-- deploys-approve: "))
+                  and ($at == "" or .created_at <= $at))) | last
               | if . == null then "" elif .created_at != .updated_at then "EDITED" else (.body | capture("<!-- deploys-approve: (?<l>[^>]*) -->").l) end')"
             [ "$list" != EDITED ] || no "The digest's list was edited after it was posted. Nothing is deployed; run the digest again."
           else
@@ -78,6 +82,9 @@ jobs:
           fi
           list="$(printf '%s\n' "$list" | tr ', ' '\n' | sed '/^$/d' | sort -u)"
           [ -n "$list" ] || no "No projects named."
+          # "all" (everything waiting, also what starts waiting later) only by hand: from an issue it would be a project
+          # named all, which the digest lists as platform:all.
+          if [ "$list" = all ] && [ "$EVENT" != workflow_dispatch ]; then no "\"all\" can only be approved with Run workflow, not from the issue."; fi
           if [ "$list" = all ]; then echo "projects=*" >> "$GITHUB_OUTPUT"; echo "Approved by $ACTOR: everything waiting."; exit 0; fi
           ! grep -qvE '^([a-z0-9]+:)?[A-Za-z0-9._-]+$' <<<"$list" || no "Project names may hold letters, digits, . _ - only (platform:name for one platform)."
           echo "projects=$(printf '%s\n' "$list" | paste -sd, -)" >> "$GITHUB_OUTPUT"
