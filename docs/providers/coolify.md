@@ -83,8 +83,7 @@ Coolify has a real per-application switch for this, so nothing goes into your re
 
 ## Commands
 
-The names below assume the command layer from the providers-as-files PR (A1). In the
-provider they are `coolify_off`, `coolify_deploy_json` and so on.
+In the provider file they are `coolify_off`, `coolify_deploy_json` and so on.
 
 | Command | What it does |
 |---|---|

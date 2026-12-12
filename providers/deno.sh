@@ -95,11 +95,25 @@ deno_projects() {
   printf '%s' "$all"
 }
 
-deno_deployments() {  # deno_deployments <project id>: newest first
+deno_deployments() {  # deno_deployments <project id> [n]: newest first (20 unless n is given)
   local out
-  out="$(deno_call GET "/projects/$1/deployments?limit=20")" || return 1
+  out="$(deno_call GET "/projects/$1/deployments?limit=${2:-20}")" || return 1
   printf '%s' "$out" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Deno Deploy answered without a deployment list for $1" >&2; return 1; }
   printf '%s' "$out" | jq -c 'sort_by(.createdAt // "") | reverse'
+}
+
+# deno_history <project> [n]: the last n deployments as a table for `deploys history`. The commit
+# message is not printed.
+deno_history() {
+  local n="${2:-20}" dep
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  deno_valid "$1" || die "Deno Deploy: \"$1\" is not a project id"
+  dep="$(deno_deployments "$1" "$n")" || die "Deno Deploy: could not read the deployments of $1"
+  printf '%s' "$dep" | jq -r "$DENO_JQ"'.[] | [(.createdAt | t | if . then strftime("%Y-%m-%d %H:%M") else null end), (.status // "?"),
+      ((.relatedCommit.hash // "") | tostring | .[0:7]), ((.relatedCommit.branch // "") | tostring | gsub("[^A-Za-z0-9._/+-]"; ""))]
+    | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tBRANCH\n'; cat) | table
 }
 
 deno_has() {
