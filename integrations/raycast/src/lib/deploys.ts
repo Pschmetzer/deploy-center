@@ -333,6 +333,28 @@ export async function changed(): Promise<JsonResult<ChangedProject[]>> {
   return { ...r, data: withRefs<ChangedProject>(r.data, all) };
 }
 
+// For the menu bar: what waits (`deploys changed --json`, which leaves ignored and snoozed projects out, as Waiting
+// Deploys does) and what builds or failed (`deploys status --json --no-github`, no GitHub calls). `status --json` alone
+// would count an ignored or snoozed project with new commits as waiting. One of the two may fail: the other is kept,
+// with a warning; both failing is an error.
+export async function overview(): Promise<JsonResult<{ waiting: ChangedProject[]; all: StatusProject[] }>> {
+  const [c, s] = await Promise.allSettled([
+    runJson<Omit<ChangedProject, "projectRef">[]>(["changed", "--json"]),
+    runJson<Omit<StatusProject, "projectRef">[]>(["status", "--json", "--no-github"]),
+  ]);
+  if (c.status === "rejected" && s.status === "rejected") throw c.reason;
+  const allRaw = s.status === "fulfilled" && Array.isArray(s.value.data) ? s.value.data : [];
+  const waitRaw = c.status === "fulfilled" && Array.isArray(c.value.data) ? c.value.data : [];
+  const warnings = [
+    c.status === "rejected" ? `Waiting: ${(c.reason as Error)?.message ?? c.reason}` : c.value.warning,
+    s.status === "rejected" ? `Builds: ${(s.reason as Error)?.message ?? s.reason}` : s.value.warning,
+  ].filter(Boolean);
+  return {
+    data: { waiting: withRefs<ChangedProject>(waitRaw, allRaw), all: withRefs<StatusProject>(allRaw) },
+    ...(warnings.length ? { warning: warnings.join("\n") } : {}),
+  };
+}
+
 // The estimate for the next deploy (`deploys plan --json`). Starts nothing. null when it cannot
 // be worked out: the cost is an extra, never a reason to hide the list.
 export async function planCost(): Promise<PlanTotal | null> {

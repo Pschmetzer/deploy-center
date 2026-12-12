@@ -116,7 +116,7 @@ export default function DeployStatus() {
             icon={{ source: Icon.CheckCircle }}
             title={isLoading ? "Reading your projects …" : "Nothing building, nothing failed"}
             description={
-              isLoading ? "Asking Vercel, Render and GitHub." : `${all.length} projects, all quiet. Refresh with ⌘R.`
+              isLoading ? "Asking your hosts and GitHub." : `${all.length} projects, all quiet. Refresh with ⌘R.`
             }
             actions={
               <ActionPanel>
