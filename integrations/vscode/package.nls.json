@@ -30,5 +30,6 @@
   "view.pending": "Waiting Commits",
   "welcome.pending": "No commits are waiting, or the projects are still loading.",
   "config.showCosts.description": "Show this month's Vercel charges in the status bar (read from `deploys costs`, at most every 30 minutes).",
-  "command.cancelBuild": "Stop a Running Build"
+  "command.cancelBuild": "Stop a Running Build",
+  "config.previewBeforeDeploy.description": "Before the deploy question, read `deploys preview` (it starts nothing) and add its risk, a closed deploy window, a hold rule, the budget and your checklist to the question."
 }

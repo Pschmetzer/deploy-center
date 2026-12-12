@@ -74,12 +74,14 @@ there, so with `deployCenter.scope` set to `auto` it shows every project.
 | `deployCenter.timeoutSeconds` | `120` | How long one CLI call may take |
 | `deployCenter.logLines` | `200` | Lines of build log to show |
 | `deployCenter.showCosts` | `true` | The month's Vercel charges in the status bar |
+| `deployCenter.previewBeforeDeploy` | `true` | Read `deploys preview` before the deploy question and add its risk, a closed deploy window, a hold rule, the budget and your checklist to it |
 
 ## How it works
 
 Every few minutes it runs `deploys changed --json` (what waits, from GitHub) and
 `deploys status --json --no-github` (building and failed, no GitHub calls), with `execFile`,
-an argument list and a timeout, never a shell. A deploy is `deploys <platform> deploy-json <name>`,
+an argument list and a timeout, never a shell. Before the deploy question it reads `deploys preview <name> --json` (it starts nothing; at most 30 s, left out when it fails).
+A deploy is `deploys <platform> deploy-json <name>`,
 which takes the same one-minute start lock as the app, so a double click cannot start two builds.
 Logs, release notes and the site address come from `deploys logs`, `deploys notes` and `deploys open`;
 a rollback is `deploys <platform> rollback <name>` and stopping a build `deploys <platform> cancel <name>`, both only after a confirmation.

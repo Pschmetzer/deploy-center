@@ -32,6 +32,20 @@ code() {  # code <jq change of the facts> [config] [today] [tried]
 # --- the decision ---
 expect "decide: all approved, quiet, under the limit" "$(code .)" "deploy"
 expect "decide: deploy flag" "$(autoship_decide "$facts" "$cfg" 0 "" "$now" | jq -r .deploy)" "true"
+# --- authors and signatures: optional, strict when set ---
+who="$(jq -c '.authors = ["octo-dev","mira"]' <<<"$cfg")"
+signed="$(jq -c '.requireVerified = true' <<<"$cfg")"
+both="$(jq -c '.authors = ["octo-dev","mira"] | .requireVerified = true' <<<"$cfg")"
+by='.compare.commits |= map(. + {author:"Octo-Dev", committer:"octo-dev", verified:true})'
+expect "authors: listed (any case)" "$(code "$by" "$who")" "deploy"
+expect "authors: another login" "$(code "$by | .compare.commits[0].author = \"eve\"" "$who")" "unknown-author"
+expect "authors: no login at all" "$(code . "$who")" "unknown-author"
+expect "authors: empty list deploys nothing" "$(code "$by" "$(jq -c '.authors = []' <<<"$cfg")")" "unknown-author"
+expect "verified: all signed" "$(code "$by" "$signed")" "deploy"
+expect "verified: one unsigned" "$(code "$by | .compare.commits[1].verified = false" "$signed")" "unverified"
+expect "both: a listed author, signed by someone else" "$(code "$by | .compare.commits[0].committer = \"eve\"" "$both")" "unknown-author"
+expect "both: merged with GitHub's button" "$(code "$by | .compare.commits[0].committer = \"web-flow\"" "$both")" "deploy"
+
 expect "decide: nothing waits" "$(code '.changed = false')" "nothing-waits"
 expect "decide: a build is running" "$(code '.changed = false | .building = true')" "building"
 expect "decide: no patterns deploys nothing" "$(code . '{"patterns":[],"quietMinutes":0,"maxPerDay":3}')" "no-patterns"
@@ -59,6 +73,13 @@ echo '{"projects":["vercel/site","nope"],"patterns":["","  ",5,"^docs:"],"interv
 expect "config: cleaned and clamped" "$(autoship_config | jq -c '[.projects, .patterns, .intervalMinutes, .maxPerDay, .notify]')" '[["vercel/site"],["^docs:"],5,50,false]'
 echo '{"patterns":' > "$(autoship_file)"
 autoship_config >/dev/null; expect "config: invalid JSON fails" "$([ $? = 0 ] && echo read || echo failed)" "failed"
+
+echo '{"authors":"octo-dev","requireVerified":"true"}' > "$(autoship_file)"
+expect "config: authors and requireVerified fail closed" "$(autoship_config | jq -c '[.authors, .requireVerified]')" '[[],true]'
+echo '{"authors":["Octo-Dev","dependabot[bot]","not a login"],"requireVerified":false}' > "$(autoship_file)"
+expect "config: logins cleaned" "$(autoship_config | jq -c '[.authors, .requireVerified]')" '[["dependabot[bot]","octo-dev"],false]'
+echo '{}' > "$(autoship_file)"
+expect "config: without them nothing new is checked" "$(autoship_config | jq -c '[.authors, .requireVerified]')" '[null,false]'
 
 # --- a run, with a stand-in deploys and gh ---
 cat > "$tmp/fake" <<'F'
@@ -105,6 +126,16 @@ autoship_run --yes >/dev/null 2>&1
 expect "a locked project: nothing starts, nothing counted" "$(started):$(jq -r '[.runs[0].code, (.counts | length | tostring)] | join(" ")' "$(autoship_state_file)")" "0:blocked 0"
 rm -f "$DEPLOYS_CONFIG/project-locks.json"
 jq -c '.total_commits = 1' "$tmp/compare.json" > "$tmp/c" && mv "$tmp/c" "$tmp/compare.json"
+echo '{"projects":["vercel/site"],"patterns":["^docs:"],"authors":["mira"],"requireVerified":true}' > "$(autoship_file)"
+rm -f "$(autoship_state_file)"
+autoship_run --yes >/dev/null 2>&1
+expect "authors: a commit without a GitHub login starts nothing" "$(started):$(jq -r '.runs[0].code' "$(autoship_state_file)")" "0:unknown-author"
+jq -c '.commits[0] |= (.author = {login:"mira"} | .committer = {login:"web-flow"} | .commit.verification = {verified:true})' "$tmp/compare.json" > "$tmp/c" && mv "$tmp/c" "$tmp/compare.json"
+autoship_run --dry-run > "$tmp/dry" 2>&1
+expect "authors: GitHub's fields are read from the compare" "$(grep -c 'would DEPLOY' "$tmp/dry")" "1"
+expect "status: says what is checked" "$(autoship_status | grep -cE '^  (authors: mira|signed commits: required)$')" "2"
+echo '{"projects":["vercel/site"],"patterns":["^docs:"]}' > "$(autoship_file)"
+expect "status: says the message alone is not proof" "$(autoship_status | grep -c 'commit message only')" "1"
 echo '[]' > "$tmp/row.json"
 autoship_run --yes >/dev/null 2>&1; rc=$?
 expect "unknown project: error, nothing starts" "$rc:$(jq -r '.runs[0].code' "$(autoship_state_file)")" "1:error"

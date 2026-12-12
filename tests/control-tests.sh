@@ -297,4 +297,35 @@ expect "history: kept to the last 500 lines" "$(wc -l < "$DEPLOYS_CONFIG/control
 expect "history --summary: the most time first" "$("$D" control history --summary --last 500 --json | jq -c 'map(.folder)')" '["old"]'
 expect "history: a session that went without SessionEnd" "$("$D" control history --last 1 --json | jq -r '.[0].how')" "gone"
 
+# end_tree on a made-up process list (pids above any real one; kill and sleep are stand-ins, nothing is signalled): after
+# TERM, 1000002 went to a new process and 1000003 now runs something else; 1000001 and the orphaned 1000004 still live.
+cat > "$tmp/endtree.sh" <<'SH'
+. lib/x-control.sh
+sleep() { :; }
+kill() { echo "$1 $2" >> "$T/kills"; }
+control_ps() {
+  if [ ! -f "$T/seen" ]; then : > "$T/seen"
+    printf '1000001\t1\t50\tbash -c t\n1000002\t1000001\t40\tsleep 9\n1000003\t1000001\t40\tnode a\n1000004\t1000001\t40\tnode b\n'
+  else printf '1000001\t1\t50\tbash -c t\n1000002\t1\t0\tsleep 9\n1000003\t1\t40\tnode other\n1000004\t1\t40\tnode b\n'; fi
+}
+control_end_tree 1000001
+rm -f "$T/seen"
+control_end_tree 1999999
+SH
+T="$tmp" bash "$tmp/endtree.sh"
+expect "end_tree: TERM to the call and all under it" "$(grep -c '^-TERM 10' "$tmp/kills")" "4"
+expect "end_tree: KILL only to the same processes, never to a reused pid" "$(grep '^-KILL' "$tmp/kills" | cut -d' ' -f2 | tr '\n' ' ')" "1000001 1000004 "
+expect "end_tree: a pid that is gone gets no signal" "$(grep -c 1999999 "$tmp/kills")" "0"
+
+# alert: a notification that fails is not marked as told
+cat > "$tmp/alert.sh" <<'SH'
+. lib/x-control.sh
+control_rows() { echo '[{"session":"s1","cwd":"/w/shop","state":"working","stuck":true,"reason":"r","lastAt":1}]'; }
+af_notify() { return "$RC"; }
+control_alert
+SH
+expect "alert: a failed notification is not reported as told" "$(DEPLOYS_CONFIG="$tmp/al" RC=1 bash "$tmp/alert.sh")" ""
+expect "alert: a failed notification is tried again" "$(DEPLOYS_CONFIG="$tmp/al" RC=0 bash "$tmp/alert.sh")" "shop: r"
+expect "alert: and only once after it went out" "$(DEPLOYS_CONFIG="$tmp/al" RC=0 bash "$tmp/alert.sh")" ""
+
 echo; [ "$fails" = 0 ] && echo "All control tests passed." || { echo "$fails failed."; exit 1; }

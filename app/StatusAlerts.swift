@@ -6,6 +6,8 @@
 import Foundation
 
 enum StatusAlerts {
+    /// The switch of these notifications (on by default, as before it existed).
+    static let enabledKey = "statusAlerts"
     typealias Note = (id: String, title: String, body: String)
 
     /// New leaks (louder) and new findings per repo, once per run (`repo@time`). Nothing for the first baseline run.
@@ -82,6 +84,8 @@ enum StatusAlerts {
     func poll() async {
         last = Date()
         let d = UserDefaults.standard
+        // Settings > Deploy & guard > Background jobs: off, neither the guard nor the nightly check is asked.
+        guard d.object(forKey: StatusAlerts.enabledKey) as? Bool ?? true else { return }
         let first = d.object(forKey: key) == nil
         let old = d.stringArray(forKey: key) ?? []
         let seen = Set(old)

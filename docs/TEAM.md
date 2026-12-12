@@ -78,7 +78,7 @@ through and is journaled, like a closed window.
 
 Each file is read with `gh api repos/<repo>/contents/deploy-center.json` and kept for ten minutes
 in `~/.config/deploys/team-cache/`. If GitHub cannot be reached, the saved copy is used and
-marked as stale. Read again now with `deploys team refresh` or `deploys config --refresh` (or `DEPLOYS_TEAM_REFRESH=1` in any command); the cache age is `DEPLOYS_TEAM_TTL` seconds (default 600).
+marked as stale. Read again now with `deploys team refresh` or `deploys config --refresh` (or `DEPLOYS_TEAM_REFRESH=1` in any command); the cache age is `DEPLOYS_TEAM_TTL` seconds (default 600). Asking again about an unchanged file costs no GitHub budget (ETag). The folder is yours only (mode 700), because what is in it sets approvals and observers. A remembered name that is not a GitHub `owner/name` is listed with the reason, not dropped.
 
 ### Merge order
 

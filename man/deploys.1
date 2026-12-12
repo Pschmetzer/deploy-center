@@ -26,8 +26,8 @@ No key is ever printed.
     [\-\-skip\-failed]                         leave out what failed at the commit that would go out (a newer commit still goes)
     [\-\-between 03:00\-05:00]                 \-\-yes starts nothing outside these local times (a late launchd run after sleep)
   deploys plan [\-\-when\-green] [\-\-skip\-failed] [\-\-since 1d] [\-\-json]      what deploy\-changed \-\-yes would start, and an estimate of its cost
-  deploys schedule daily [HH:MM] [\-\-weekdays] [\-\-when\-green] [\-\-skip\-failed] [\-\-between 03:00\-05:00] [\-\-by\-rules] [\-\-strict] [\-\-only <p>] [\-\-exclude <p>] [\-\-platform <p>] [\-\-max <n>] | off | status [\-\-json] | skip\-next [\-\-days N] | skip <date>… | skip\-clear
-                                            deploy\-changed \-\-yes once a day (launchd; else the cron line)
+  deploys schedule daily [HH:MM] [\-\-weekdays] [\-\-when\-green] [\-\-skip\-failed] [\-\-between 03:00\-05:00] [\-\-by\-rules] [\-\-strict] [\-\-only <p>] [\-\-exclude <p>] [\-\-platform <p>] [\-\-max <n>] | every <15m|30m|1h> [\-\-skip\-failed] | every off | off | status [\-\-json] | skip\-next [\-\-days N] | skip <date>… | skip\-clear
+                                            deploy\-changed \-\-yes once a day or every 15 min to 24 h (launchd; else the cron line; off by default)
   deploys agenda [\-\-days 7] [\-\-json]        everything planned for the next days, marked where the deploy window would refuse it
   deploys deploy\-at <p> <18:00> [\-\-yes]    one deploy later, agreed to now for the commit seen now (list, cancel <p>)
   deploys rules check [\-\-json]              which rule of rules.json matches which waiting project, and why not
@@ -77,7 +77,7 @@ No key is ever printed.
   deploys zones [\-\-zones <a,b>] [\-\-days 7] the closed times of the window in several time zones side by side
   deploys window test "fri 16:00" [\-\-json]  would it be open then, and which rule closes it
   deploys freeze [status] [\-\-json]          the closed times of window.json and whether deploys are closed now
-  deploys freeze add <days> <from> [<to>] [\-\-reason "why"] | remove <n> | clear   e.g. freeze add fri 15:00
+  deploys freeze add <days|date> <from> [<to>] [\-\-reason "why"] | remove <n> | clear   e.g. freeze add fri 15:00
   deploys lock <p> "why" | lock [list] [\-\-json]   close one project for starts until it is unlocked (no time window)
   deploys limit <p> 3/h|10/d|off | limit [\-\-json] at most n production starts per hour or day; over it a start needs \-\-force
   deploys unlock <p>                        open a locked project again
@@ -160,7 +160,7 @@ No key is ever printed.
 
   deploys autofix [\-\-dry\-run] [\-\-only <platform> <p> [\-\-again]]   a failed build goes to a Claude Code routine, which opens a fix PR (never deploys)
   deploys autofix \-\-preview \-\-only <platform> <p> [\-\-json]   what a fire would send (masked log, prompt, routine id); sends nothing
-  deploys autofix set\-token | routine <id> | list | forget\-token | prompt | status | sync | schedule on|off
+  deploys autofix set\-token | routine <id> | list | forget\-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>]
   deploys scan start <owner/repo> [branch] [\-\-findings <check id>]   Claude Code on this Mac looks for bugs and opens one fix PR (never merges)
   deploys scan status [\-\-json] | list | log <id>   the newest scans, their PRs and reports
   deploys check start <owner/repo> [branch] OSV\-Scanner, gitleaks and Semgrep (free, local, read\-only)
@@ -183,6 +183,7 @@ No key is ever printed.
 
   deploys tasks [list|add|run|schedule …]   your prompts sent to a Claude routine for chosen repos on a schedule
   deploys more [\-\-json]                     the extra commands (lib/x\-*.sh): what each does and its usage
+  deploys jobs [\-\-json] | <name> on|off     every background job (auto\-deploy, PRs, autofix, guard ...) with its switch; all off by default
   deploys owners [list] | set <p> <owner> | remove <p>   who looks after which project (owners.json)
   deploys tips [\-\-all] [\-\-json]             one hint per call on a command this Mac has never used
   deploys worktree\-deps <worktree>|\-\-hook   a worktree gets the main checkout's node_modules as an APFS clone (same lockfile, macOS)
@@ -236,7 +237,7 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   coolify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on set\-url
   deno         list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   digitalocean list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on
-  firebase     list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
+  firebase     list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor previews
   fly          list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   ghpages      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor add remove
   heroku       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
@@ -343,6 +344,9 @@ minutes after which deploys control list calls a session stuck (default 20; a co
 .B DEPLOYS_PRSCHECK_FIXES
 how often a day deploys prs check tries to fix the same red pull request (default 3)
 .TP
+.B DEPLOYS_PRSCHECK_MERGE_RETRY
+seconds a pull request GitHub refused to merge waits before deploys prs check tries it again (default 21600)
+.TP
 .B DEPLOYS_WATCH_EVERY
 seconds between the redraws of status \-\-watch (default 10)
 .TP
@@ -447,6 +451,9 @@ autofix caps per 24 h (default 6 and 2; 0 = no cap); also ~/.config/deploys/auto
 .TP
 .B DEPLOYS_CLAUDE_BIN
 the claude CLI that deploys desktop\-sessions asks for the signed\-in account (default: found on PATH)
+.TP
+.B DEPLOYS_PRS_LOCK_MAX
+deploys prs: seconds after which the lock of a pass is taken over in any case (default 1800); a lock whose pass is gone is free at once
 .TP
 .B DEPLOYS_PRS_EVERY, DEPLOYS_PRS_TIMEOUT
 deploys prs: seconds between scheduled runs (default 300) and the most a conflict fix by Claude may take (default 1800); docs/PRS.md

@@ -20,8 +20,8 @@
 #     [--skip-failed]                         leave out what failed at the commit that would go out (a newer commit still goes)
 #     [--between 03:00-05:00]                 --yes starts nothing outside these local times (a late launchd run after sleep)
 #   deploys plan [--when-green] [--skip-failed] [--since 1d] [--json]      what deploy-changed --yes would start, and an estimate of its cost
-#   deploys schedule daily [HH:MM] [--weekdays] [--when-green] [--skip-failed] [--between 03:00-05:00] [--by-rules] [--strict] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] | off | status [--json] | skip-next [--days N] | skip <date>… | skip-clear
-#                                             deploy-changed --yes once a day (launchd; else the cron line)
+#   deploys schedule daily [HH:MM] [--weekdays] [--when-green] [--skip-failed] [--between 03:00-05:00] [--by-rules] [--strict] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] | every <15m|30m|1h> [--skip-failed] | every off | off | status [--json] | skip-next [--days N] | skip <date>… | skip-clear
+#                                             deploy-changed --yes once a day or every 15 min to 24 h (launchd; else the cron line; off by default)
 #   deploys agenda [--days 7] [--json]        everything planned for the next days, marked where the deploy window would refuse it
 #   deploys deploy-at <p> <18:00> [--yes]    one deploy later, agreed to now for the commit seen now (list, cancel <p>)
 #   deploys rules check [--json]              which rule of rules.json matches which waiting project, and why not
@@ -71,7 +71,7 @@
 #   deploys zones [--zones <a,b>] [--days 7] the closed times of the window in several time zones side by side
 #   deploys window test "fri 16:00" [--json]  would it be open then, and which rule closes it
 #   deploys freeze [status] [--json]          the closed times of window.json and whether deploys are closed now
-#   deploys freeze add <days> <from> [<to>] [--reason "why"] | remove <n> | clear   e.g. freeze add fri 15:00
+#   deploys freeze add <days|date> <from> [<to>] [--reason "why"] | remove <n> | clear   e.g. freeze add fri 15:00
 #   deploys lock <p> "why" | lock [list] [--json]   close one project for starts until it is unlocked (no time window)
 #   deploys limit <p> 3/h|10/d|off | limit [--json] at most n production starts per hour or day; over it a start needs --force
 #   deploys unlock <p>                        open a locked project again
@@ -154,7 +154,7 @@
 #
 #   deploys autofix [--dry-run] [--only <platform> <p> [--again]]   a failed build goes to a Claude Code routine, which opens a fix PR (never deploys)
 #   deploys autofix --preview --only <platform> <p> [--json]   what a fire would send (masked log, prompt, routine id); sends nothing
-#   deploys autofix set-token | routine <id> | list | forget-token | prompt | status | sync | schedule on|off
+#   deploys autofix set-token | routine <id> | list | forget-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>]
 #   deploys scan start <owner/repo> [branch] [--findings <check id>]   Claude Code on this Mac looks for bugs and opens one fix PR (never merges)
 #   deploys scan status [--json] | list | log <id>   the newest scans, their PRs and reports
 #   deploys check start <owner/repo> [branch] OSV-Scanner, gitleaks and Semgrep (free, local, read-only)
@@ -177,6 +177,7 @@
 #
 #   deploys tasks [list|add|run|schedule …]   your prompts sent to a Claude routine for chosen repos on a schedule
 #   deploys more [--json]                     the extra commands (lib/x-*.sh): what each does and its usage
+#   deploys jobs [--json] | <name> on|off     every background job (auto-deploy, PRs, autofix, guard ...) with its switch; all off by default
 #   deploys owners [list] | set <p> <owner> | remove <p>   who looks after which project (owners.json)
 #   deploys tips [--all] [--json]             one hint per call on a command this Mac has never used
 #   deploys worktree-deps <worktree>|--hook   a worktree gets the main checkout's node_modules as an APFS clone (same lockfile, macOS)
@@ -344,23 +345,30 @@ cache_name_v() { local _cn="${2//[\/@]/_}" _ck; case "$2" in *_*) _ck="$(printf 
 cache_name() { local _cv; cache_name_v _cv "$1"; printf '%s' "$_cv"; }
 par_fn cache_name cache_name_v
 
-# with_timeout <seconds> <command...>: a command that may hang ends after that long (0 = no
-# limit): perl's alarm survives the exec, so the program itself gets the signal. Without perl,
-# as it is. The gh, glab and vercel API calls have cli_limit below (it says so, and exits 124).
+# limit_run <seconds> <text> <cmd...>: perl runs it as a child. After that long the whole tree (the vercel CLI is node
+# starting a native program, a wrapper script has children) gets TERM, what is left two seconds later KILL; exit 124,
+# with <text> on stderr if there is one. A TERM or HUP to the waiting perl is passed on the same way.
+limit_run() {
+  perl -e 'my ($t, $say) = splice @ARGV, 0, 2; my $pid = fork(); die "fork: $!\n" unless defined $pid;
+    if ($pid == 0) { exec { $ARGV[0] } @ARGV; print STDERR "$ARGV[0]: $!\n"; exit 127; }
+    sub stop { my %kids; for (`ps -A -o pid= -o ppid= 2>/dev/null`) { my ($c, $p) = split; push @{$kids{$p}}, $c }
+      my @all = ($pid); for (my $i = 0; $i < @all; $i++) { push @all, @{$kids{$all[$i]} || []} }
+      kill "TERM", @all; for (1 .. 20) { waitpid($pid, 1); return unless grep { kill 0, $_ } @all; select(undef, undef, undef, 0.1) } kill "KILL", @all; }
+    $SIG{ALRM} = sub { print STDERR "$ARGV[0]: $say\n" if $say ne ""; stop(); exit 124 };
+    $SIG{TERM} = $SIG{HUP} = sub { stop(); exit 143 };
+    alarm $t; waitpid($pid, 0); exit($? & 127 ? 128 + ($? & 127) : $? >> 8);' "$@"
+}
+# with_timeout <seconds> <command...>: a command that may hang ends after that long (0 = no limit), with exit 124.
+# Without perl, timeout or gtimeout does it; else it runs as it is. The gh, glab and vercel API calls have cli_limit below.
 with_timeout() {  # with_timeout <seconds> <command...>
   local s="$1"; shift
   case "$s" in ''|*[!0-9]*) s=0 ;; esac
-  if [ "$s" -gt 0 ] && command -v perl >/dev/null 2>&1; then
-    # SIGALRM ends it with 142; timeout and cli_limit say 124. One number for the callers.
-    local rc=0; perl -e 'alarm shift @ARGV; exec { $ARGV[0] } @ARGV or exit 127' "$s" "$@" || rc=$?
-    [ "$rc" != 142 ] || rc=124
-    return "$rc"
-  # No perl: timeout (coreutils) or gtimeout (Homebrew's coreutils) does the same; then as it is.
+  if [ "$s" -gt 0 ] && command -v perl >/dev/null 2>&1; then limit_run "$s" "" "$@"
   elif [ "$s" -gt 0 ] && command -v timeout >/dev/null 2>&1; then timeout "$s" "$@"
   elif [ "$s" -gt 0 ] && command -v gtimeout >/dev/null 2>&1; then gtimeout "$s" "$@"
   else command "$@"; fi
 }
-par_fn with_timeout
+par_fn limit_run with_timeout
 days_ago() { date -u -v-"$1"d +%Y-%m-%d 2>/dev/null || date -u -d "$1 days ago" +%Y-%m-%d; }
 b64d() { base64 -D 2>/dev/null || base64 -d; }
 
@@ -404,15 +412,7 @@ table() {
 cli_limit() {  # cli_limit <program> <args...>
   local s="${DEPLOYS_CLI_TIMEOUT:-${DEPLOYS_TIMEOUT:-90}}"
   case "$s" in ''|*[!0-9]*|0) command "$@"; return ;; esac
-  if type -P perl >/dev/null 2>&1; then
-    perl -e 'my $t = shift; my $pid = fork(); die "fork: $!\n" unless defined $pid;
-      if ($pid == 0) { exec { $ARGV[0] } @ARGV; print STDERR "$ARGV[0]: $!\n"; exit 127; }
-      $SIG{ALRM} = sub {
-        # The whole tree: the vercel CLI is node starting a native program, which would live on (and keep a login waiting).
-        my %kids; for (`ps -A -o pid= -o ppid=`) { my ($c, $p) = split; push @{$kids{$p}}, $c }
-        my @all = ($pid); for (my $i = 0; $i < @all; $i++) { push @all, @{$kids{$all[$i]} || []} }
-        kill "TERM", @all; print STDERR "$ARGV[0]: no answer after ${t}s (DEPLOYS_CLI_TIMEOUT)\n"; exit 124; };
-      alarm $t; waitpid($pid, 0); exit($? & 127 ? 128 + ($? & 127) : $? >> 8);' "$s" "$@"
+  if type -P perl >/dev/null 2>&1; then limit_run "$s" "no answer after ${s}s (DEPLOYS_CLI_TIMEOUT)" "$@"
   elif type -P timeout >/dev/null 2>&1; then timeout "$s" "$@"
   elif type -P gtimeout >/dev/null 2>&1; then gtimeout "$s" "$@"
   else command "$@"; fi
@@ -529,7 +529,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh"; fi
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscheck schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscheck autofixcfg schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -1360,8 +1360,8 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
   p=""; if is_provider "$1"; then p="$(meta_str "$1" label 2>/dev/null)"; fi; [ -n "$p" ] || p="$1"
   mkdir -p "$(dirname "$f")" 2>/dev/null || { echo "Warning: could not write the history (no folder for $f); this action is not in it" >&2; return 0; }
   # The app shortens the file now and then: both take "<file>.lock" (a folder) for that moment.
-  # Waited for two seconds at most; a line is never lost to a stale lock.
-  local locked=""; file_lock "$f" 0 && locked=1
+  # Waited for five seconds; a lock left for 30 is taken over, and without the lock the line is still written (and said).
+  local locked=""; if file_lock "$f" 30; then locked=1; else echo "Warning: the history is locked by another run; written anyway (check: deploys journal verify)" >&2; fi
   # FEA-041: prevHash is the SHA-256 of the line before (as written), so a changed or removed
   # line shows; null for the first line or without shasum/sha256sum.
   local prev=""
@@ -1371,11 +1371,12 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
   # A last line cut off by a crash or a full disk has no newline: end it first, or this entry would be glued to it.
   if [ -s "$f" ] && [ -n "$(tail -c 1 "$f" 2>/dev/null | tr -d '\n')" ]; then printf '\n' >> "$f" 2>/dev/null || true; fi
   # A hand-typed reason ("--force ...") may hold a secret: masked when written, not only when read.
-  local det="$4" ex="${5:-}"; printf '%s' "$ex" | jq -e 'type == "object"' >/dev/null 2>&1 || ex='{}'
-  if [ -n "$det" ] && declare -F af_mask >/dev/null; then
-    det="$(printf '%s' "$det" | af_mask 2>/dev/null)" || det="[detail not stored: it could not be masked]"
+  local det="$4" name="$2" ex="${5:-}"; printf '%s' "$ex" | jq -e 'type == "object"' >/dev/null 2>&1 || ex='{}'
+  if declare -F af_mask >/dev/null; then   # the name too: a token given as a project name stays out of the journal
+    [ -z "$det" ] || det="$(printf '%s' "$det" | af_mask 2>/dev/null)" || det="[detail not stored: it could not be masked]"
+    name="$(printf '%s' "$name" | af_mask 2>/dev/null)" || name="[name not stored]"
   fi
-  jq -nc --arg p "$p" --arg n "$2" --arg r "$3" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" --argjson ex "$ex" \
+  jq -nc --arg p "$p" --arg n "$name" --arg r "$3" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" --argjson ex "$ex" \
     '{at:(now | floor | todate), platform:$p, name:$n, result:$r, seconds:null, detail:$d} + (if $by == "" then {} else {by:$by} end) + ($ex | del(.at, .platform, .name, .result, .detail, .by, .prevHash)) + {prevHash:(if $h == "" then null else $h end)}' >> "$f" 2>/dev/null \
     || echo "Warning: could not write the history ($f): the disk may be full or the file read-only; this action is not in it" >&2
   [ -z "$locked" ] || file_unlock "$f"
@@ -1915,7 +1916,7 @@ af_reload() {
   [ -f "$(af_plist)" ] && ! af_scheduled || return 0
   launchctl bootstrap "gui/$(id -u)" "$(af_plist)" >/dev/null 2>&1 && echo "autofix: the schedule was not loaded; loaded it again." || true
 }
-af_schedule_on() { job_on "$AUTOFIX_LABEL" 600 DeployCenter-autofix autofix; }
+af_schedule_on() { job_on "$AUTOFIX_LABEL" "$(( $(declare -F af_every_minutes >/dev/null && af_every_minutes || echo 10) * 60 ))" DeployCenter-autofix autofix; }
 af_schedule_off() { job_off "$AUTOFIX_LABEL"; }
 
 af_lock() {
@@ -4140,7 +4141,7 @@ case "${1:-} ${2:-}" in
     # The daily deploy: everything with changes. Without --yes it only shows what it would do.
     # Only what is known to have changes is started; what could not be read is named and left out.
     # --when-green: only commits whose CI passed; pending checks are waited for (--wait, default 30m).
-    log_rotate DeployCenter-daily; ! declare -F sched_skip_now >/dev/null || sched_skip_now "$@"   # the job's log rotates; a day of schedule skip-next ends here
+    log_rotate "DeployCenter-$([ "${XPC_SERVICE_NAME:-}" = app.deploycenter.every ] && echo every || echo daily)"; ! declare -F sched_skip_now >/dev/null || sched_skip_now "$@"   # the job's log rotates; a day of schedule skip-next ends here
     yes=""; green=""; maxw=1800; strict=""; byrules=""; dryc=""; only=(); excl=(); platf=""; maxn=0; wfw=""; skipf=""; betw=""
     shift
     while [ $# -gt 0 ]; do
@@ -4435,12 +4436,7 @@ case "${1:-} ${2:-}" in
     else r="$(af_routine)"; echo "${r:-none}"; fi ;;
   "autofix prompt")
     af_prompt ;;
-  "autofix schedule")
-    case "${3:-}" in
-      on) af_schedule_on; echo "Autofix runs every 10 minutes (log: ~/Library/Logs/DeployCenter-autofix.log)." ;;
-      off) af_schedule_off; echo "Autofix no longer runs by itself." ;;
-      *) if af_scheduled; then echo on; else echo off; fi ;;
-    esac ;;
+  "autofix schedule"|"autofix limits") declare -F af_cfg_limits >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; if [ "$2" = schedule ]; then af_cfg_schedule "${@:3}"; else af_cfg_limits "${@:3}"; fi ;;
   "autofix sync")
     # For the app: bring the fires up to date with their PRs (merged, closed, open) without firing,
     # so a row never says "fixing" for a PR that was merged hours ago. A run in progress does it already.
@@ -4458,8 +4454,8 @@ case "${1:-} ${2:-}" in
     # For the app: what is set up, and the newest hand-overs. Never the token itself.
     tok=false; [ -n "$(af_token)" ] && tok=true
     sch=false; af_scheduled && sch=true
-    af_state | jq --arg r "$(af_routine)" --argjson tok "$tok" --argjson sch "$sch" --arg miss "$(job_missing "$AUTOFIX_LABEL")" \
-      '{routine:(if $r == "" then null else $r end), token:$tok, scheduled:$sch, pathMissing:($miss | split(" ") | map(select(. != ""))),
+    af_state | jq --arg r "$(af_routine)" --argjson tok "$tok" --argjson sch "$sch" --arg miss "$(job_missing "$AUTOFIX_LABEL")" --argjson every "$(af_every_minutes 2>/dev/null || echo 10)" --argjson lim "$(af_limits_json 2>/dev/null || echo null)" \
+      '{routine:(if $r == "" then null else $r end), token:$tok, scheduled:$sch, everyMinutes:$every, limits:$lim, pathMissing:($miss | split(" ") | map(select(. != ""))),
         # FEA-018: how hand-overs ended, over all fires kept: a PR opened, merged, the fix deployed.
         summary:{handedOver:([.fires[] | select(.status == "fired")] | length),
                  opened:([.fires[] | select(.pr // .prNumber)] | length),
@@ -4522,7 +4518,7 @@ case "${1:-} ${2:-}" in
         --only) case "${2:-}" in vercel|render) ;; *) die "Usage: deploys autofix --only <vercel|render> <project>";; esac
                 [ -n "${3:-}" ] || die "Usage: deploys autofix --only <vercel|render> <project>"
                 oplat="$2"; oname="$3"; shift 2;;
-        *) die "Unknown option $1. Usage: deploys autofix [--dry-run] [--only <platform> <project> [--again]] | set-token | routine [<id>] | list | status | sync | prompt | schedule on|off";;
+        *) die "Unknown option $1. Usage: deploys autofix [--dry-run] [--only <platform> <project> [--again]] | set-token | routine [<id>] | list | status | sync | prompt | schedule on [10m|1h]|off | limits [perProject|perDay <n>]";;
       esac; shift
     done
     # --preview (with --only): the text a fire would send, masked; nothing is sent or noted.
