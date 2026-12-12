@@ -399,7 +399,7 @@ cat_all() { cat "$@" 2>/dev/null || true; }
 # Tab-separated lines as a table. `column` is optional (not in every Linux image): without it an
 # awk padding does the same, so a table never ends a command with 127 and no output.
 table() {
-  if command -v column >/dev/null 2>&1; then column -t -s $'\t'; return; fi
+  if command -v column >/dev/null 2>&1; then awk -F'\t' -v OFS='\t' '{ for (i = 1; i <= NF; i++) if ($i == "") $i = " " } 1' | column -t -s $'\t'; return; fi   # BSD column runs tabs together
   awk -F'\t' '{ n[NR] = NF; for (i = 1; i <= NF; i++) { c[NR, i] = $i; if (length($i) > w[i]) w[i] = length($i) } }
     END { for (r = 1; r <= NR; r++) { l = ""; for (i = 1; i <= n[r]; i++) l = l (i < n[r] ? sprintf("%-" w[i] "s  ", c[r, i]) : c[r, i]); print l } }'
 }
@@ -929,7 +929,7 @@ pending_of() {
   # The filter above left "bare" only for 1 to 10 commits without a number: no jq to find out.
   if grep -q '"bare":' "$f"; then
     bare="$(jq -r '.value.bare[]' "$f")"
-    n="$(printf '%s\n' $bare | xargs -P 4 -I{} gh api --cache 24h "repos/$repo/commits/{}/pulls" --jq '.[].number' 2>/dev/null \
+    n="$(printf '%s\n' "$bare" | xargs -P 4 -I{} gh api --cache 24h "repos/$repo/commits/{}/pulls" --jq '.[].number' 2>/dev/null \
       | jq -R -s -c 'split("\n") | map(select(length > 0))')" || n='[]'
     jq -c --argjson n "${n:-[]}" '.value.prs = ((.value.nums + $n) | unique | length) | del(.value.bare, .value.nums)' "$f" > "$f.t" && mv "$f.t" "$f"
   fi
@@ -1412,6 +1412,7 @@ log_new_lines() {  # log_new_lines <old file> <new file>
           for (j = 0; j < k; j++) if (a[i - j] != o[n - j]) { ok = 0; break }
           if (ok) idx = i
         }
+      if (!idx && m) print "… none of the lines shown before came again: some lines may be missing here" | "cat 1>&2"
       for (i = idx + 1; i <= m; i++) print a[i]
     }' "$1" "$2"
 }
@@ -4222,9 +4223,10 @@ case "${1:-} ${2:-}" in
     # still closed at the end, the refusal below is the same as without it. For cron and launchd.
     if [ -n "$wfw" ] && [ "$forced" != 1 ]; then
       ww=0
-      while [ "$(window_json | jq -r .denied)" = true ] && [ "$ww" -lt "$wfw" ]; do
-        [ "$json" = 1 ] || echo "The deploy window is closed ($(window_json | jq -r .reason)): looking again in 60s, $(( (wfw - ww) / 60 )) min left." >&2
-        sleep 60; ww=$((ww + 60))
+      while w="$(window_json)"; [ "$(jq -r .denied <<<"$w")" = true ] && [ "$ww" -lt "$wfw" ]; do
+        step=$((wfw - ww)); [ "$step" -lt 60 ] || step=60   # the last wait is only as long as what is left
+        [ "$json" = 1 ] || echo "The deploy window is closed ($(jq -r .reason <<<"$w")): looking again in ${step}s, $(( (wfw - ww) / 60 )) min left." >&2
+        sleep "$step"; ww=$((ww + step))
       done
     fi
     freeze_check
