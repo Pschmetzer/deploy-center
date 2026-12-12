@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sourced by notify and digest: one message to one webhook (Discord, Slack-style, ntfy, Telegram,
-# Microsoft Teams, Google Chat, Matrix hookshot, Pushover).
+# Microsoft Teams, Google Chat, Matrix hookshot, Pushover, Gotify, Webex, Feishu/Lark, DingTalk).
 #
 #   format="$(webhook_format "$url")"                 DEPLOYS_NOTIFY_FORMAT, or guessed from the host
 #   webhook_body "$format" "$text" [url] [label]      sets $WEBHOOK_BODY and $WEBHOOK_TYPE; with a
@@ -19,6 +19,12 @@
 # email:    an smtps:// (or smtp://, sent with STARTTLS) URL, with the login in it:
 #           smtps://user:password@smtp.example.com:465. DEPLOYS_NOTIFY_MAIL_FROM (one address) and
 #           DEPLOYS_NOTIFY_MAIL_TO (addresses, comma-separated). The URL goes to curl on stdin like a webhook's.
+# gotify:   https://gotify.example.com/message?token=<app token>, or the URL without it and the token in
+#           DEPLOYS_NOTIFY_TOKEN (sent as X-Gotify-Key on stdin). DEPLOYS_NOTIFY_PRIORITY as for ntfy, or 0-10.
+# webex:    a Webex incoming webhook, https://webexapis.com/v1/webhooks/incoming/<id>
+# feishu:   a Feishu or Lark custom bot, https://open.feishu.cn/open-apis/bot/v2/hook/<id> (or open.larksuite.com)
+# dingtalk: a DingTalk custom robot, https://oapi.dingtalk.com/robot/send?access_token=<token>
+#           Feishu and DingTalk answer HTTP 200 with an error code in the body: a code other than 0 is a failure.
 
 # The destination URLs, one per line: DEPLOYS_NOTIFY_URL, DEPLOYS_NOTIFY_URLS (comma-separated) and the
 # first line of DEPLOYS_NOTIFY_URL_FILE. The file keeps the URL (a secret) out of a plist or crontab; it
@@ -48,7 +54,10 @@ webhook_format() {
     *.webhook.office.com|*.logic.azure.com|*.powerplatform.com|*.powerautomate.com) echo teams ;;
     chat.googleapis.com) echo googlechat ;;
     api.pushover.net) echo pushover ;;
-    *) echo slack ;;
+    webexapis.com) echo webex ;;
+    open.feishu.cn|open.larksuite.com) echo feishu ;;
+    oapi.dingtalk.com) echo dingtalk ;;
+    *) case "$1" in https://*/message\?token=*|https://*/message\?*\&token=*) echo gotify ;; *) echo slack ;; esac ;;
   esac
 }
 
@@ -72,6 +81,10 @@ webhook_body() {
     matrix)   text="$(cut_text "$text" 15000)" ;;
     plain)    text="$(cut_text "$text" 15000)" ;;
     email)    text="$(cut_text "$text" 50000)" ;;
+    # Webex takes about 7400 bytes, DingTalk 20 000, Feishu about 30 KB, Gotify has no fixed limit.
+    webex)    text="$(cut_text "$text" 6000)" ;;
+    dingtalk) text="$(cut_text "$text" 15000)" ;;
+    feishu|gotify) text="$(cut_text "$text" 15000)" ;;
   esac
   case "$format" in
     discord)  WEBHOOK_TYPE="application/json"
@@ -115,6 +128,18 @@ webhook_body() {
               # The keys are added in webhook_send, so a dry run never prints them.
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" \
                 '{title:"Deploy Center", message:$t} + (if $u != "" then {url:$u, url_title:$l} else {} end)')" ;;
+    gotify)   WEBHOOK_TYPE="application/json"
+              # The link opens on a tap (client::notification); the priority is added in webhook_send.
+              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{title:"Deploy Center",
+                message:($t + (if $u != "" then "\n\($l): \($u)" else "" end)),
+                extras:({"client::display":{contentType:"text/plain"}} + (if $u != "" then {"client::notification":{click:{url:$u}}} else {} end))}')" ;;
+    webex)    WEBHOOK_TYPE="application/json"
+              # text, not markdown: a project name or commit title cannot add a link or a mention.
+              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{text:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}')" ;;
+    feishu)   WEBHOOK_TYPE="application/json"
+              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{msg_type:"text", content:{text:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}}')" ;;
+    dingtalk) WEBHOOK_TYPE="application/json"
+              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{msgtype:"text", text:{content:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}, at:{isAtAll:false}}')" ;;
     custom)   WEBHOOK_TYPE="application/json"
               # Your own body for PagerDuty, Opsgenie, Zulip, Mattermost attachments or a Lambda:
               # DEPLOYS_NOTIFY_TEMPLATE is a jq program. Its input is {text, url, label}; what it prints is the body.
@@ -125,7 +150,7 @@ webhook_body() {
               [ -n "$WEBHOOK_BODY" ] || { echo "DEPLOYS_NOTIFY_TEMPLATE printed nothing" >&2; return 1; } ;;
     email)    WEBHOOK_TYPE="message/rfc822"
               mail_message "$text" "$link" "$label" || return 1 ;;
-    *) echo "Unknown DEPLOYS_NOTIFY_FORMAT: $format (discord, slack, ntfy, telegram, teams, googlechat, matrix, pushover, plain, email, custom)" >&2; return 1 ;;
+    *) echo "Unknown DEPLOYS_NOTIFY_FORMAT: $format (discord, slack, ntfy, telegram, teams, googlechat, matrix, pushover, gotify, webex, feishu, dingtalk, plain, email, custom)" >&2; return 1 ;;
   esac
 }
 
@@ -335,8 +360,22 @@ webhook_send() {
     # The keys from the environment inside jq, never as its arguments (ps would show them).
     DEPLOYS_PUSHOVER_TOKEN="${DEPLOYS_PUSHOVER_TOKEN:-}" DEPLOYS_PUSHOVER_USER="${DEPLOYS_PUSHOVER_USER:-}" \
       jq -c '{token:env.DEPLOYS_PUSHOVER_TOKEN, user:env.DEPLOYS_PUSHOVER_USER} + .' <<<"$WEBHOOK_BODY" > "$f"
+  elif [ "$format" = gotify ]; then
+    # ntfy's names (and 1-5) on Gotify's scale of 0-10; 0-10 as they are. Unset: Gotify's default for the app.
+    local gp=""
+    case "${DEPLOYS_NOTIFY_PRIORITY:-}" in
+      "") ;; min) gp=1 ;; low) gp=3 ;; default) gp=5 ;; high) gp=8 ;; max|urgent) gp=10 ;;
+      [0-9]|10) gp="$DEPLOYS_NOTIFY_PRIORITY" ;;
+      *) rm -f "$f"; echo "DEPLOYS_NOTIFY_PRIORITY must be 0-10 or min, low, default, high, urgent for Gotify" >&2; return 1 ;;
+    esac
+    jq -c --arg p "$gp" 'if $p != "" then . + {priority:($p | tonumber)} else . end' <<<"$WEBHOOK_BODY" > "$f"
   else printf '%s' "$WEBHOOK_BODY" > "$f"; fi
   local secret_header=""
+  if [ "$format" = gotify ] && [ -n "${DEPLOYS_NOTIFY_TOKEN:-}" ]; then
+    case "$DEPLOYS_NOTIFY_TOKEN" in *[!A-Za-z0-9_.-]*) rm -f "$f"; echo "DEPLOYS_NOTIFY_TOKEN has characters a token cannot have" >&2; return 1 ;; esac
+    # On stdin with the URL, not as -H: the token stays out of the process list.
+    secret_header="$(printf 'header = "X-Gotify-Key: %s"\n' "$DEPLOYS_NOTIFY_TOKEN")"
+  fi
   if [ "$format" = ntfy ]; then
     extra=(-H "Title: Deploy Center")
     # The Actions header is "view, label, url" separated by , and ;: a , or ; in the label becomes a
@@ -397,6 +436,11 @@ $(printf 'header = "X-Deploy-Center-Key-Id: %s"' "$DEPLOYS_NOTIFY_KEY_ID")"
     | curl "${fail_opt[@]}" -g -sS -K - --connect-timeout 5 --max-time 20 --retry 3 \
         -X POST -H "Content-Type: $WEBHOOK_TYPE" ${extra[@]+"${extra[@]}"} --data-binary "@$f" -o "$f.resp" || rc=$?
   # Slack ("invalid_blocks"), Discord and Teams say what is wrong in the body: the first line, short, without anything that looks like a token.
+  # Feishu/Lark and DingTalk answer 200 even when they refuse (a wrong keyword, a signature that is required,
+  # a rate limit): {"code": 19024, "msg": …} or {"errcode": 310000, "errmsg": …}. Anything but 0 is a failure.
+  if [ "$rc" = 0 ] && { [ "$format" = feishu ] || [ "$format" = dingtalk ]; }; then
+    jq -e '((.code // .StatusCode // .errcode // 0) | tostring) == "0"' "$f.resp" >/dev/null 2>&1 || rc=22
+  fi
   if [ "$rc" != 0 ] && [ -s "$f.resp" ]; then
     echo "response: $(head -n 1 "$f.resp" | cut -c1-200 | sed -E 's/[A-Za-z0-9_-]{24,}/[masked]/g')" >&2
   fi
