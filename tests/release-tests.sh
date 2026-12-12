@@ -184,6 +184,17 @@ sed -i.bak 's/"@type": "WebPage"/"@type": "WebPage",/' "$site/index.html"
 out="$(python3 "$repo/scripts/check-site.py" "$site" 2>&1)"; expect "check-site: broken JSON-LD fails" "$?" 1
 contains "check-site: says so" "$out" "index.html: invalid JSON-LD"
 
+page index.html / '<a href="/docs/a/">a</a>'
+mkdir -p "$site/de" "$tmp/providers"; touch "$tmp/providers/one.sh"
+page de/index.html /de/ ''
+printf '(2 providers in all)\n' > "$site/llms.txt"
+printf '<urlset><url><loc>https://deploycenter.app/</loc></url><url><loc>https://deploycenter.app/docs/a/</loc></url><url><loc>https://deploycenter.app/de/</loc></url></urlset>\n' > "$site/sitemap.xml"
+out="$(python3 "$repo/scripts/check-site.py" "$site" 2>&1)"; expect "check-site: a German page without hreflang and a wrong provider count fail" "$?" 1
+contains "check-site: names the German page" "$out" 'de/index.html: no hreflang="en"'
+contains "check-site: names the provider count" "$out" "llms.txt: says 2 providers, providers/ has 1"
+rm -rf "$site/de" "$site/llms.txt" "$tmp/providers"
+printf '<urlset><url><loc>https://deploycenter.app/</loc></url><url><loc>https://deploycenter.app/docs/a/</loc></url></urlset>\n' > "$site/sitemap.xml"
+
 # --- check-public.sh: personal data in a tracked file is caught -----------------------------
 pub="$tmp/pub"; mkdir -p "$pub/scripts"
 cp "$repo/scripts/check-public.sh" "$pub/scripts/"

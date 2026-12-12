@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website: the 404 page suggests the closest address ("Did you mean …?"), and the CLI install box says how to read `install.sh` before running it.
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
 
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.

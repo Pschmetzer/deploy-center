@@ -7,6 +7,7 @@
 - every page has <html lang>, every <img> an alt (alt="" for decoration) and (a warning) a width and height,
   every indexable page one <h1>; no image in site/ is larger than MAX_IMAGE bytes
 - .well-known/security.txt, when there, has Contact and an Expires date still in the future
+- every indexable German page under de/ names its English version (hreflang), and llms.txt counts the providers right
     scripts/check-site.py [site]   exits 1 and lists the problems (default: site/ of this repo)
 """
 import base64, hashlib, html, importlib.util, json, os, re, sys
@@ -213,6 +214,21 @@ for p, pg in pages.items():
     if pg.alts and pg.meta.get("canonical") not in pg.alts.values():
         problems.append(f"{rel(p)}: hreflang list does not include the page itself")
 
+# A German page under de/ has an English counterpart: without hreflang="en" the pair is not linked at all, and the
+# check above (which only follows the alternates a page lists) cannot notice it.
+for p, pg in pages.items():
+    if rel(p).startswith("de" + os.sep) and not pg.meta.get("robots", "").startswith("noindex") and "en" not in pg.alts:
+        problems.append(f"{rel(p)}: no hreflang=\"en\" link to the English page")
+
+# llms.txt says how many providers there are; the number comes from providers/*.sh, not from memory
+PROVIDERS = os.path.join(os.path.dirname(ROOT), "providers")
+llms = os.path.join(ROOT, "llms.txt")
+if os.path.isdir(PROVIDERS) and os.path.isfile(llms):
+    have = len([f for f in os.listdir(PROVIDERS) if f.endswith(".sh")])
+    said = re.search(r"\((\d+) providers in all\)", open(llms, encoding="utf-8").read())
+    if said and int(said.group(1)) != have:
+        problems.append(f"llms.txt: says {said.group(1)} providers, providers/ has {have}")
+
 for d, _, files in os.walk(ROOT):
     for f in files:
         if f.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp")):
@@ -238,6 +254,9 @@ if os.path.isfile(security):
 
 for line in problems:
     print(line)
+# site/docs/ is built, not in git: without it every link to /docs/ is reported as broken
+if problems and ENFORCE_CSP and not os.path.isdir(os.path.join(ROOT, "docs")):
+    print("note: site/docs/ is not built; run python3 scripts/build-docs.py first")
 for line in warnings:
     print("warning: " + line)
 print(f"{len(pages)} pages, {sum(len(p.links) for p in pages.values())} links, {len(problems)} problems")
