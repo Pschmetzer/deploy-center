@@ -4,7 +4,11 @@ See which projects have commits waiting (Vercel, Render, Netlify, Cloudflare, AW
 
 [Deploy Center](https://github.com/Pschmetzer/deploy-center) turns off Git auto-deploy on Vercel and
 Render, so a push no longer starts a build. This extension is a front end for its `deploys` CLI:
-it reads what is waiting and starts a deploy only when you confirm one.
+it reads what is waiting and starts a deploy, a rollback or stops a build only when you confirm it.
+
+Which host can do what (roll back, stop a build, deploy the exact commit) comes from
+`deploys providers --json`, a local read. `--dry-run` is sent to `deploys rollback` only when the
+CLI's help names it: an older CLI passed it on to the host's real rollback.
 
 <!-- Screenshots: add 2000×1250 PNGs to metadata/ before submitting (see PUBLISHING.md). -->
 <!-- ![Waiting Deploys](metadata/deploy-center-1.png) -->
@@ -16,12 +20,12 @@ it reads what is waiting and starts a deploy only when you confirm one.
 | Command | What it shows | Actions |
 |---|---|---|
 | **Waiting Deploys** | Projects with commits or PRs not live yet, with the age of the oldest waiting commit (`deploys changed --json`). | Deploy (asks first), Open Site, Open Dashboard, Copy Release Notes, Show in Deploy Center |
-| **Deploy Status** | Projects building right now, and projects whose newest deploy failed (`deploys status --json`). | Copy Build Error and Show Log (failed ones), Open Site, Open Dashboard, Copy Release Notes, Show in Deploy Center |
+| **Deploy Status** | Projects building right now, and projects whose newest deploy failed (`deploys status --json`). | Stop Build (building ones, where the host can cancel; asks first), Copy Build Error and Show Log (failed ones), Open Site, Open Dashboard, Copy Release Notes, Show in Deploy Center |
 | **Deploy Center Menu Bar** | In the menu bar: how many projects wait, the icon red when a newest build failed. Reads `deploys status --json` every 10 minutes. | Click a failed project to copy its build error; open Waiting Deploys |
 | **Timeline** | What happened in the last 7 days, newest day first: deploys, failures, rollbacks, forced starts (`deploys timeline --json`). | Show in Deploy Center, Copy Line, Refresh. Only reads. |
 | **Idle Projects** | Projects with no deploy for 90 days or more, or never deployed (`deploys idle --json`): candidates to pause. | Copy Name, Refresh. Pausing is yours to do. |
 | **Deploy Costs** | What the next deploy would start and what it would cost, per project (`deploys plan --json`). An estimate (build minutes times a rate), not a bill. | Show in Deploy Center, Copy Name, Refresh. Nothing starts here. |
-| **Rollback Preview** | Pick a project: the deploy that is current and the one production would go back to (`deploys history <project> 5 --json`). | Show in Deploy Center. Nothing is rolled back here; a rollback is done in Deploy Center, which asks first. |
+| **Rollback Preview** | Pick a project on a host that can roll back: the deploy that is live and the one production would go back to. Vercel and Render name that deploy themselves (`deploys rollback <project> --dry-run --json`); otherwise it is a guess from `deploys history <project> 10 --json` (previews and failed builds skipped). | Roll Back Production (asks first, naming the deploy), Show in Deploy Center, Refresh |
 | **Costs** | What Vercel charged this month, by project (last 7 days, with the price of one build) and by day (`deploys costs 31`). | Copy Summary, Refresh. Only reads. |
 | **Search Journal** | The journal of the last 90 days (`deploys journal export`): every word you type must be in the project, platform, result or text. | Copy Line, Show in Deploy Center, Refresh. Only reads. |
 | **Guard Status** | Is the guard on, when it ran last and what it did, the running allowances, and whether deploys are closed now (deploy freeze, with its rules). | Refresh. Only reads; it never runs the guard. |
