@@ -93,6 +93,8 @@ Einstellungen > Claude > „Nächtliche Prüfung“ oder `deploys nightly schedu
 - Pausierte und ignorierte Projekte bleiben außen vor, ebenso ein Repo, das du auslässt (`deploys nightly skip <owner/repo>` oder „Auslassen“ in der App). Nur GitHub-Repos.
 - Build-, Typ- und Testfehler (tsc, ESLint, die Testsuite) gehören nicht zur nächtlichen Prüfung: Sie brauchen `npm install`, und das führt unbeaufsichtigt Code des Repos aus. Der Bug-Scan führt sie aus, wenn er etwas behebt.
 
+Der Stand wird nach jedem Repo gespeichert; ein abgebrochener Lauf gibt Claude also nicht noch einmal dieselben Funde, und was noch nicht gemeldet war, kommt mit der nächsten Meldung. Ein Fix-Scan, der fehlschlägt, wird in der nächsten Nacht noch einmal versucht.
+
 ### Wöchentliche Prüfung der Änderungen der Woche
 
 `deploys nightly review on [1-7]` (oder „Claude prüft die Änderungen der Woche“ in der App, standardmäßig aus) fügt dem nächtlichen Lauf einmal pro Woche eine Prüfung hinzu (standardmäßig Sonntag; 1 ist Montag). Für jedes Repo, dessen Branch sich seit der letzten Prüfung bewegt hat, bekommt Claude einen Bug-Scan mit dem Auftrag, `git diff <last reviewed commit>..HEAD` zu lesen und nur nach Bugs zu suchen, die diese Änderungen gebracht haben. Beim ersten Mal ist die Basis der letzte Commit, der älter als eine Woche ist.

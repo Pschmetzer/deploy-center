@@ -109,6 +109,11 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_prs()` | `deploys prs --json` | Your open pull requests in every repo and what blocks each. Read-only: nothing is resolved or merged. |
 
 | `deploys_compare(a, b)` | `deploys compare <a> <b> --json` | Two projects side by side (staging and production): platform, branch, auto-deploy, live commit, state, age, and which rows differ. Read-only. |
+| `deploys_secrets(project)` | `deploys secrets <project> --json` | Added lines in what waits to go live that look like a key or token: file and masked line, never the secret. Exit 1 (found) is an answer. Read-only. |
+| `deploys_shipped(project?, days?)` | `deploys shipped [<project>] --days N --json` | Which pull requests each deploy took live (1–366 days, default 7), from the journal. |
+| `deploys_merges(days?, owners?)` | `deploys merges --days N [--owner o]… --json` | Pull requests merged a day per owner and repo and how many went live (1–90 days, GitHub search, cached; the longer timeout). |
+| `deploys_report(period?)` | `deploys report --week\|--month --json` | The week or month from the journal: deploys, failures, build minutes, savings, slowest builds. |
+| `deploys_schedule()` | `deploys schedule status --json` | The daily deploy run: its time (null = off), options, launchd job, skipped days. Read-only; changing it stays with the human. |
 | `deploys_zones(days?, at?, date?, zones?)` | `deploys zones --json` | The deploy window's closed times for the next 1–31 days in up to 6 time zones side by side; with `at`, one time in every zone and whether the window is open. |
 | `deploys_oncall(date?, list?)` | `deploys oncall [at <date>\|list] --json` | Who is on call today, on a day, or the coming entries. Read-only: nobody is set or swapped. |
 | `deploys_owners()` | `deploys owners list --json` | Who looks after which project. Read-only. |
@@ -176,10 +181,10 @@ descriptions tell the agent to quote them as estimates. They read GitHub and the
 every project, so they can take a minute or two, and have their own timeout
 (`DEPLOYS_MCP_SLOW_TIMEOUT`, default 300 s).
 
-## Prompt and resources
+## Prompts, resources and completion
 
 - Prompt **`ship-check`** (optional argument `project`): asks the agent to call `deploys_freeze`,
-  `deploys_plan`, then `deploys_notes`, `deploys_risk` and `deploys_ci` per project, and to answer
+  `deploys_plan`, then `deploys_notes`, `deploys_risk`, `deploys_secrets` and `deploys_ci` per project, and to answer
   "ship now / check first / wait" in a few lines (never "ship now" while deploys are closed or CI is
   red). It deploys nothing. In Claude Code it shows up as `/mcp__deploys__ship-check`.
 - Prompt **`fix-failed-build`** (`project`): the first error of the newest build log and the smallest
@@ -189,6 +194,16 @@ every project, so they can take a minute or two, and have their own timeout
 - Prompt **`post-deploy-check`** (`project`): after a deploy, whether it went live (`deploys_status`,
   `deploys_history`) and whether the runtime log shows errors since; "live and fine / watch it /
   roll back". Changes nothing.
+- Prompt **`incident`** (`project`): a live site errors or is down: who is on call, build state,
+  newest deploys, the runtime log, earlier outages and, when a deploy is the likely cause, the
+  rollback target (`deploys_rollback_preview`). Ends with one way out; changes nothing.
+- Prompt **`weekly-review`**: the last 7 days from `deploys_report`, flaky and slow builds
+  (`deploys_insight`), the pull requests that went live, what waits and the cost forecast.
+- Prompt **`morning-briefing`**: overnight (`deploys_morning`), today's deploy window, what is
+  planned (`deploys_agenda`) and what waits.
+- **Completion**: the `project` argument of the prompts and the `{name}` of the resource templates
+  complete from `deploys list` (names that start with what was typed first, then those that contain
+  it; a name on two platforms as `platform:name`).
 - Resources **`deploys://changed`** and **`deploys://status`**: the JSON of `deploys changed --json`
   and `deploys status --json`, for clients that attach resources without a tool call.
 - Resource templates **`deploys://project/{name}/status|notes|history|risk|logs`**: one project's

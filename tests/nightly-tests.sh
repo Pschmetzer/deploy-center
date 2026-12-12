@@ -186,6 +186,34 @@ expect "review: after two failures it is left until the next week" "$(rv reviewP
 expect "review: settings in the status" "$(nightly_status | jq -c '[.review, .reviewDay]')" "[true,7]"
 expect "review: a bad weekday is refused" "$( (nightly_main review on 8) 2>&1 | grep -c Usage)" "1"
 
+# --- a run that breaks off: each repo is saved when it is done, and nothing found goes unnotified ---
+sc_edit '.checks = []'
+check_run() {
+  mkdir -p "$SCAN_DIR/checks"; echo "$FINDINGS" > "$SCAN_DIR/checks/$1.json"
+  sc_edit '.checks = ((.checks // []) | map(if .id == $i then . + {status:"done"} else . end))' --arg i "$1"
+}
+eval "$(declare -f ng_check | sed '1s/ng_check/ng_check_real/')"
+ng_check() { [ "$1" != acme/b ] || cp "$(ng_state_file)" "$tmp/mid.json"; ng_check_real "$@"; }
+ng_projects() { echo '[{"name":"a","platform":"vercel","repo":"acme/a"},{"name":"b","platform":"vercel","repo":"acme/b"}]'; }
+FINDINGS="$(echo "$FINDINGS" | jq -c '.semgrep.items += [{"rule":"js.mid","file":"m.js","line":1,"severity":"ERROR","message":"mid"}]')"
+nightly_run >/dev/null 2>&1
+expect "save: the first repo is stored before the second starts" "$(jq -r '[.repos["acme/a"].reported[] | select(contains("js.mid"))] | length' "$tmp/mid.json")" "1"
+expect "save: what is not notified yet is kept with it" "$(jq '.unsent.new > 0' "$tmp/mid.json")" "true"
+expect "save: a finished run keeps nothing back" "$(ng_state | jq 'has("unsent")')" "false"
+ng_state | jq '.unsent = {new:4, leaks:0, prs:0}' | ng_save
+out="$(nightly_run 2>&1)"
+expect "save: the next run notifies what a broken one found" "$(echo "$out" | grep -c '^Nightly check: 4 new finding(s)')" "1"
+# A scan that starts and fails keeps its findings for one more night.
+ng_set '.fix = true'; ng_projects() { echo '[{"name":"a","platform":"vercel","repo":"acme/a"}]'; }
+FINDINGS="$(echo "$FINDINGS" | jq -c '.semgrep.items += [{"rule":"js.again","file":"n.js","line":1,"severity":"ERROR","message":"again"}]')"
+n="$(grep -c 'js.again' "$SCANS")"
+SCAN_STATUS=failed nightly_run >/dev/null 2>&1; SCAN_STATUS=failed nightly_run >/dev/null 2>&1; SCAN_STATUS=failed nightly_run >/dev/null 2>&1
+expect "fix: a failed scan is tried twice, then left" "$(( $(grep -c 'js.again' "$SCANS") - n ))" "2"
+ng_set '.fix = false'
+check_run() { sc_edit '.checks = ((.checks // []) | map(if .id == $i then . + {status:"failed", error:"checkout failed"} else . end))' --arg i "$1"; }
+out="$(nightly_run 2>&1)"
+expect "check: a failed one says why" "$(echo "$out" | grep -c 'acme/a: the check did not run: checkout failed'):$(nightly_status | jq -r '.repos[] | select(.repo == "acme/a") | .note')" "1:checkout failed"
+
 # --- history: every run leaves one line, newest first, capped; an empty repo list is a run too ---
 rm -f "$(ng_history_file)"
 ng_projects() { echo '[]'; }
