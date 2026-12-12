@@ -208,6 +208,63 @@ enum NudgeSetting {
     }
 }
 
+/// The idle threshold for finished sessions: `idleHours` in ~/.config/deploys/desktop-sessions.json (default 4), the same
+/// file the CLI and the MCP server read. The other keys (labels, stoppedMin) are kept as they are.
+enum IdleHoursSetting {
+    static var url: URL {
+        let base = ProcessInfo.processInfo.environment["DEPLOYS_CONFIG"].map { URL(fileURLWithPath: $0) }
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/deploys")
+        return base.appendingPathComponent("desktop-sessions.json")
+    }
+    static func parse(_ o: [String: Any]?) -> Int {
+        // Shown as saved: the CLI accepts more than 48, so a larger value is not clamped for display (only new picks are 1...48).
+        let v = (o?["idleHours"] as? NSNumber)?.intValue ?? 4
+        return max(v, 1)
+    }
+    static var current: Int {
+        guard let d = try? Data(contentsOf: url) else { return 4 }
+        return parse(try? JSONSerialization.jsonObject(with: d) as? [String: Any])
+    }
+    /// Reads the file, sets idleHours, writes it back; an unreadable file is left alone (false).
+    @discardableResult static func save(_ hours: Int) -> Bool {
+        var o: [String: Any] = [:]
+        if FileManager.default.fileExists(atPath: url.path) {
+            guard let d = try? Data(contentsOf: url),
+                  let x = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return false }
+            o = x
+        }
+        o["idleHours"] = min(max(hours, 1), 48)
+        guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys]) else { return false }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        return (try? d.write(to: url, options: .atomic)) != nil
+    }
+}
+
+/// Settings: after how many idle hours a finished session may be ended. Nothing runs by itself.
+struct DesktopSessionsSettings: View {
+    @State private var hours = IdleHoursSetting.current
+    @State private var failed = false
+    var body: some View {
+        Section(L("Finished Claude sessions", "Fertige Claude-Sitzungen")) {
+            Stepper(value: Binding(get: { hours }, set: {
+                if IdleHoursSetting.save($0) {
+                    hours = $0; failed = false
+                    Task { await DesktopSessionsMonitor.shared.refresh() }
+                } else { failed = true }
+            }), in: 1...48) {
+                Text(L("Ending finished sessions after \(hours) h idle", "Fertige Sitzungen beenden nach \(hours) Std. Leerlauf"))
+            }
+            Text(L("Used by the menu, deploys desktop-sessions and Claude. Sessions are only ended after you confirm; nothing runs on a timer.",
+                   "Gilt für das Menü, deploys desktop-sessions und Claude. Sitzungen werden nur nach deiner Bestätigung beendet; nichts läuft automatisch."))
+                .font(.caption).foregroundStyle(.secondary)
+            if failed {
+                Text(L("Could not save the setting; the value stays as it was.", "Die Einstellung konnte nicht gespeichert werden; der Wert bleibt unverändert."))
+                    .font(.caption).foregroundStyle(.red)
+            }
+        }
+    }
+}
+
 /// The lines in the menu: one summary, and per account the done sessions with the archive hint.
 struct DesktopSessionsMenuSection: View {
     @ObservedObject var mon = DesktopSessionsMonitor.shared

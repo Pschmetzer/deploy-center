@@ -1639,14 +1639,15 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
       "Call deploys_desktop_sessions first and name the sessions to the human. The server asks the human itself and ends nothing without that yes.",
     inputSchema: {
       type: "object",
-      properties: { idleHours: { type: "integer", minimum: 1, maximum: 720, default: 4, description: "Inactivity threshold in hours." } },
+      properties: { idleHours: { type: "integer", minimum: 1, maximum: 720, description: "Inactivity threshold in hours; default is the saved setting (4 if none)." } },
       additionalProperties: false,
     },
     annotations: { title: "End finished Claude desktop sessions", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     json: true,
     run: async (a) => {
-      const h = String(Number.isInteger(a?.idleHours) ? a.idleHours : 4);
-      const dry = JSON.parse(await textOf(["desktop-sessions", "--json", "--idle-hours", h], { mask: true }));
+      const given = Number.isInteger(a?.idleHours) ? ["--idle-hours", String(a.idleHours)] : [];
+      const dry = JSON.parse(await textOf(["desktop-sessions", "--json", ...given], { mask: true }));
+      const h = String(dry.idleHours ?? (given[1] || 4));
       const live = (dry.candidates ?? []).filter((c) => c.live);
       if (!live.length) return JSON.stringify({ ended: 0, note: "No finished session with a running process has been idle that long. Nothing ended." });
       const list = live.slice(0, 20).map((c) => `${scrub(c.account)}: ${scrub(c.title || c.folder)}`).join("\n") + (live.length > 20 ? `\n… and ${live.length - 20} more` : "");

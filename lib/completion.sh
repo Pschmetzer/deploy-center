@@ -21,7 +21,7 @@ schedule:daily off status
 morning:schedule
 autoship:on off status run
 hooks:install uninstall status
-team:add remove list refresh journal init
+team:add remove list refresh journal init ask
 scan:start status list log
 check:start show
 autofix:set-token routine list forget-token prompt status sync schedule
