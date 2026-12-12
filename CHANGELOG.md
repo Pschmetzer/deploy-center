@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `timeline --platform render` keeps one platform, `timeline --tz Europe/Berlin` shows the times in that zone, and `--grep` no longer escapes letters such as ä.
 - `timeline`, `outages`, `recovery`, `when`, `quiet-days`, `streak` and `export` skip journal lines older than the asked window before parsing them, so years of journal cost little time and memory; `timeline --cost` reads it once instead of three times.
 - Notify: PagerDuty (`DEPLOYS_PAGERDUTY_KEY`): a failed deploy opens an incident for its project, the next live one resolves it.
 - GitHub Action: `notify-url` tells a chat (Slack, Discord, Teams, ntfy ...) which deploys started, went live or failed.

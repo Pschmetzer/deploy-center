@@ -52,6 +52,10 @@ expect "timeline: text is literal, so regex characters do not match" "$(timeline
 expect "timeline: text matches without regard to case beyond ASCII" "$(timeline_from "$now" 3 "" 50 "" 'änderung' <<<'{"at":"'"$(h 1)"'","name":"w","result":"failed","detail":"Änderung"}' | jq .total)" "1"
 expect "timeline: text is searched past the 160 characters shown" "$(timeline_from "$now" 3 "" 50 "" tailword <<<'{"at":"'"$(h 1)"'","name":"w","result":"failed","detail":"'"$(printf 'x%.0s' $(seq 200))"' tailword"}' | jq .total)" "1"
 expect "timeline: an empty journal" "$(timeline_from "$now" 3 "" 50 </dev/null | jq -c '{total, entries}')" '{"total":0,"entries":[]}'
+expect "timeline: --platform keeps one platform, whatever its case" "$(TIMELINE_PLATFORM=render timeline_from "$now" 3 "" 50 <<<"$journal" | jq -c '[.entries[].name]')" '["api"]'
+expect "timeline: an umlaut and a dot in the text stay literal" "$(timeline_from "$now" 3 "" 50 "" 'ä.' <<<'{"at":"'"$(h 1)"'","name":"w","result":"failed","detail":"Ä. und äx"}' | jq .total)" "1"
+expect "timeline: --tz moves the text's clock and names the zone" "$(timeline_from "$now" 3 "" 1 <<<'{"at":"2027-01-13T11:30:00Z","name":"w","result":"live"}' | timeline_print Europe/Berlin | grep -c -e '(Europe/Berlin)' -e '12:30')" "2"
+expect "timeline: a bad --tz is refused" "$(cli timeline --tz ../etc 2>&1 | grep -c 'time zone like')" "1"
 out="$(timeline_print <<<"$t")"
 expect "timeline: the text starts with its title" "$(head -n 1 <<<"$out")" "Timeline of the last 3 days (UTC)"
 expect "timeline: a failure is shouted, a day is a heading" "$(grep -c 'FAILED\|^  20' <<<"$out")" "6"

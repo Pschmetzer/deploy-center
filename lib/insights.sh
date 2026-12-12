@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # lib/insights.sh — three read-only views of the journal: `deploys timeline`, `deploys recovery`, `deploys when`.
 #
-#   deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--cost] [--json] what happened, newest day first
+#   deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--platform <p>] [--tz <zone>] [--cost] [--json] what happened, newest day first
 #   deploys recovery [--days 30] [--project <name>] [--json]               how long a failure lasted until the next deploy
 #   deploys outages [--days 30] [--project <name>] [--limit 20] [--csv] [--json]   every outage, longest first
 #   deploys quiet-days [--days 30] [--project <name>] [--json]   days without a deploy and without a failure
@@ -36,7 +36,8 @@ TIMELINE_JQ='
     [ $l[] | select($project == "" or ((.name // "") | tostring) == $project)
         | {at:.at, t:.t, platform:(.platform // "" | clean), name:(.name // "" | clean), kind:kind, detail:((.detail // "") | clean), by:(if (.by | type) == "string" then (.by | clean) else null end), full:((.detail // "" | tostring | gsub("[\\x00-\\x1f\\x7f]"; " "))), seconds:(.seconds | numbers? // null)}
         | select($want == "" or .kind == $want)
-        | select($text == "" or ((.name + " " + .full) | test(($text | gsub("(?<c>[^A-Za-z0-9 ])"; "\\" + .c)); "i")))
+        | select($platform == "" or (.platform | ascii_downcase) == ($platform | ascii_downcase))
+        | select($text == "" or ((.name + " " + .full) | test(($text | gsub("(?<c>[!-/:-@\\[-`{-~])"; "\\" + .c)); "i")))
         | del(.full) ]
       | sort_by(-.t) as $all
     | {days:$days, project:(if $project == "" then null else $project end), total:($all | length),
@@ -46,7 +47,7 @@ TIMELINE_JQ='
 # timeline_from <now> <days> <project> <limit> [kind] [text]: stdin is the journal; one JSON object, newest first.
 # kind keeps one kind (deploy, failed, rollback ...); text keeps entries whose name or detail contains it (not case-sensitive).
 timeline_from() {
-  insights_window "$1" "$2" | jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" --argjson limit "$4" --arg kind "${5:-}" --arg text "${6:-}" "$INSIGHTS_JQ$TIMELINE_JQ"'
+  insights_window "$1" "$2" | jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" --argjson limit "$4" --arg kind "${5:-}" --arg text "${6:-}" --arg platform "${TIMELINE_PLATFORM:-}" "$INSIGHTS_JQ$TIMELINE_JQ"'
     timeline(lines($now; $days); $days; $project; $limit; $kind; $text; false)'
 }
 
@@ -57,7 +58,7 @@ timeline_from() {
 timeline_cost_from() {
   local span="$2"
   [ "$span" -ge 40 ] || span=40   # the share of this month's spend counts this month's deploys, whatever --days says
-  insights_window "$1" "$span" | jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" --argjson limit "$4" --arg kind "$5" --arg text "$6" \
+  insights_window "$1" "$span" | jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" --argjson limit "$4" --arg kind "$5" --arg text "$6" --arg platform "${TIMELINE_PLATFORM:-}" \
     --argjson spent "$7" --arg vr "${8:-}" --arg rr "${9:-}" "$INSIGHTS_JQ$TIMELINE_JQ"'
     def r2: (. * 100 | round) / 100;
     . as $in
@@ -77,13 +78,14 @@ timeline_cost_from() {
     | . + {costUsd:([.entries[].costUsd | numbers] | add // 0 | r2), costPriced:([.entries[].costUsd | numbers] | length), costShareUsd:$share}'
 }
 
-timeline_print() {  # stdin is timeline JSON
-  jq -r '
+timeline_print() {  # timeline_print [zone]: stdin is timeline JSON; times in that zone, else UTC
+  TZ="${1:-UTC}" jq -r --arg zone "${1:-}" '
     def plural($n; $w): "\($n) \($w)\(if $n == 1 then "" else "s" end)";
-    "Timeline of the last \(plural(.days; "day"))\(if .project then " for " + .project else "" end) (UTC)",
+    def there: . as $at | if $zone == "" then . else (try (sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601 | strflocaltime("%Y-%m-%dT%H:%M:%S")) catch $at) end;
+    "Timeline of the last \(plural(.days; "day"))\(if .project then " for " + .project else "" end) (\(if $zone == "" then "UTC" else $zone end))",
     (if .total == 0 then "  Nothing in the journal for this time."
      else
-       (reduce .entries[] as $e ({day: "", out: []};
+       (reduce (.entries[] | .at |= there) as $e ({day: "", out: []};
           ($e.at[0:10]) as $d
           | .out += (if $d != .day then ["  \($d)"] else [] end)
               + ["    \($e.at[11:16])  \(if $e.kind == "deploy" then "deploy  " elif $e.kind == "failed" then "FAILED  " else ($e.kind + "          ")[0:8] end) \($e.name) (\($e.platform))\(if $e.costUsd != null then " ~$\($e.costUsd)" else "" end)\(if $e.detail != "" then ": " + $e.detail else "" end)\(if $e.by then " – by " + $e.by else "" end)"]
@@ -94,7 +96,7 @@ timeline_print() {  # stdin is timeline JSON
 }
 
 timeline_main() {
-  local days=3 project="" limit=50 jf now kind="" text="" cost=0
+  local days=3 project="" limit=50 jf now kind="" text="" cost=0 tz="" TIMELINE_PLATFORM=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
@@ -103,7 +105,12 @@ timeline_main() {
       --result) case "${2:-}" in ''|*[!a-z]*) die "--result takes a kind such as deploy, failed, rollback, forced or note" ;; *) kind="$2" ;; esac; shift ;;
       --grep) [ -n "${2:-}" ] || die "--grep takes a text"; text="$2"; shift ;;
       --cost) cost=1 ;;
-      *) die "Unknown option $1. Usage: deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--cost] [--json]" ;;
+      --platform) [ -n "${2:-}" ] || die "--platform takes a platform such as vercel or render"; TIMELINE_PLATFORM="$2"; shift ;;
+      --tz)
+        case "${2:-}" in ''|/*|*..*|*[!A-Za-z0-9_+/-]*) die "--tz takes a time zone like Europe/Berlin" ;; esac
+        if [ -d /usr/share/zoneinfo ] && [ ! -f "/usr/share/zoneinfo/$2" ]; then die "--tz: the time zone \"$2\" is not known on this machine"; fi
+        tz="$2"; shift ;;
+      *) die "Unknown option $1. Usage: deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--platform <p>] [--tz <zone>] [--cost] [--json]" ;;
     esac
     shift
   done
@@ -120,7 +127,7 @@ timeline_main() {
     if [ -f "$LIB_DIR/savings.sh" ]; then load_savings 2>/dev/null && { vr="$(sv_rate vercel)"; rr="$(sv_rate render)"; } || true; fi
     out="$(timeline_cost_from "$now" "$days" "$project" "$limit" "$kind" "$text" "$spent" "$vr" "$rr" < "$jf")" || die "Could not read the journal"
   else out="$(timeline_from "$now" "$days" "$project" "$limit" "$kind" "$text" < "$jf")"; fi
-  if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else timeline_print <<<"$out"; fi
+  if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else timeline_print "$tz" <<<"$out"; fi
 }
 
 # recovery_from <now> <days> <project>: how long each failure lasted until the next deploy of the same project.
