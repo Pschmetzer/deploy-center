@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-11">
+<meta property="article:modified_time" content="2026-12-12">
 <meta property="article:published_time" content="2026-11-20">
 <meta property="og:title" content="Deine Deploy-Warteschlange: gemergt, aber nicht live · Deploy Center">
 <meta property="og:description" content="Sieh, welche Commits und Pull Requests gemergt, aber nicht live sind, plane den nächsten Deploy, starte ihn bewusst und beobachte oder brich ihn ab.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/deploy-warteschlange/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/deploy-warteschlange/",
   "datePublished": "2026-11-20",
-  "dateModified": "2026-12-11",
+  "dateModified": "2026-12-12",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -150,7 +150,7 @@
 <p class="crumbs"><a href="/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Deine Deploy-Warteschlange: gemergt, aber nicht live</h1>
 <p class="answer">Bei abgeschaltetem Auto-Deploy ist deine Deploy-Warteschlange alles, was gemergt, aber nicht live ist. <code>deploys changed</code> listet sie je Projekt, <code>deploys plan</code> ergänzt eine Schätzung pro Build, und <code>deploys deploy-changed --yes</code> startet sie. Ohne <code>--yes</code> oder einen Klick startet nichts.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-11-20">20. November 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-12">12. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/deploy-queue/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="two">1. Zwei Warteschlangen, nicht eine</h2>
@@ -162,8 +162,10 @@
 <h2 id="see">2. Sieh, was wartet</h2>
 <pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys changed                 # Commits und PRs je Projekt, die gemergt und nicht live sind
 deploys explain web             # warum ein Projekt als geändert zählt oder nicht
-deploys diff web                # die Commits und Dateien zwischen live und Branch
-deploys notes web               # dasselbe als Release Notes (Markdown)</code></pre>
+deploys diff web                # die Commits und Dateien zwischen live und Branch, dazu der Vergleichslink auf GitHub
+deploys notes web               # dasselbe als Release Notes (Markdown)
+deploys waiting --out waiting.md   # alles, was gemergt und nicht live ist, als ein Markdown-Bericht, das riskanteste zuerst</code></pre>
+<p><code>deploys waiting</code> schreibt einen Bericht zum Einfügen in einen Chat oder ein Ticket: je Projekt die Commits, das Risiko und die Pull Requests. Ohne <code>--out</code> gibt es ihn aus.</p>
 <p><code>deploys plan</code> gibt dieselbe Liste mit einer Schätzung pro Build und der Summe aus. Es startet nichts:</p>
 <pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys plan --when-green --since 1d</code></pre>
 <h2 id="start">3. Starte sie bewusst</h2>

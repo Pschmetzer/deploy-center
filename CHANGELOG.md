@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website: the deploy queue guide names `deploys waiting`, the check-before-deploy guide names `deploys preview`, both in English and German; the sitemap no longer lists 12 German pages twice.
 - Docs: saved Claude accounts for pull request upkeep (`deploys prs claude accounts|add|use|login|remove`) are described in English and German.
 - Website: the guide to comparing production and preview variables explains `deploys env-check` and is now also in German (`/de/anleitungen/variablen-produktion-vorschau-vergleichen/`).
 - Website: the rollback guide is now also in German (`/de/anleitungen/deploy-zurueckrollen-vercel-render/`), and both name `deploys rollback <project> --dry-run`.

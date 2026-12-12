@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-11">
+<meta property="article:modified_time" content="2026-12-12">
 <meta property="article:published_time" content="2026-11-20">
 <meta property="og:title" content="Vor dem Deploy prüfen: Risiko, Diff, Secrets · Deploy Center">
 <meta property="og:description" content="Lies vor dem Deploy Diff, Risikobewertung und Secrets-Check dessen, was gemergt, aber nicht live ist: deploys risk, diff, notes und secrets.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/vor-dem-deploy-pruefen/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/vor-dem-deploy-pruefen/",
   "datePublished": "2026-11-20",
-  "dateModified": "2026-12-11",
+  "dateModified": "2026-12-12",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -150,12 +150,12 @@
 <p class="crumbs"><a href="/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Prüfen, was ein Deploy ausliefert: Risiko, Diff, Secrets</h1>
 <p class="answer">Führe vor einem Deploy <code>deploys risk &lt;project&gt;</code> für eine grüne, gelbe oder rote Bewertung des wartenden Diffs aus, <code>deploys secrets &lt;project&gt;</code>, um hinzugefügte Zeilen zu finden, die wie ein Schlüssel aussehen, und <code>deploys diff &lt;project&gt;</code>, um zu lesen, was sich ändert.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-11-20">20. November 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-12">12. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/check-before-you-deploy/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="diff">1. Lies, was sich ändert</h2>
 <pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys changed         # wartende Commits und PRs, je Projekt
-deploys diff web        # die Commits und Dateien zwischen live und Branch
+deploys diff web        # die Commits und Dateien zwischen live und Branch, dazu der Vergleichslink auf GitHub
 deploys notes web       # dasselbe als Release Notes (Markdown)</code></pre>
 <h2 id="risk">2. Die Risikobewertung</h2>
 <pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys risk web --json</code></pre>
@@ -178,7 +178,9 @@ git diff A..B | deploys secrets --stdin             # ein Diff, den du hineinlei
 <p>Es sieht nur die Zeilen an, die in dem, was live gehen soll, hinzugefügt wurden, mit denselben Mustern, die Logs maskieren (Schlüssel, Tokens, private Schlüssel). Es gibt Dateinamen und die maskierte Zeile aus, nie das Secret, und endet mit Exit 1, wenn es eines findet. Es braucht <code>perl</code>.</p>
 <div class="note"><p><b>Kein vollständiger Scanner.</b> <code>deploys secrets</code> ist ein schnelles Gate. Für gitleaks, OSV-Scanner und Semgrep auf einer frischen Kopie des Repositorys nimm <code>deploys check start owner/repo</code>, siehe <a href="/docs/scan/">die Scan-Docs</a> (englisch).</p></div>
 <h2 id="plan">4. Stelle die Prüfungen vor den Deploy</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys plan --when-green        # die Liste mit Schätzung je Build, nichts startet
+<p><code>deploys preview web</code> zeigt alles auf einer Seite für ein Projekt: die Commits und Dateien, das Risiko, die passende Regel, das Deploy-Fenster, das Budget, die Punkte deiner Checkliste und ein Urteil. Es startet nichts.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys preview web              # alles, was ein Produktions-Deploy von web täte, auf einen Blick
+deploys plan --when-green        # die Liste mit Schätzung je Build, nichts startet
 deploys risk web &amp;&amp; deploys secrets web &amp;&amp; deploys deploy web</code></pre>
 <p>Ein rotes Risiko ist eine Information, keine Sperre: Du liest die Gründe und entscheidest. Kombiniere es mit <a href="/de/anleitungen/nur-bei-gruenem-ci-deployen/">CI, das grün sein muss</a>, und <a href="/de/anleitungen/automatischer-rollback-nach-deploy/">einer Rollback-Prüfung</a>.</p>
 
