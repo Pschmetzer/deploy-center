@@ -12,6 +12,9 @@
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://deploycenter.app/guides/render-auto-deploy-off/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/render-auto-deploy-off/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/render-auto-deploy-abschalten/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/render-auto-deploy-off/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
@@ -148,6 +151,7 @@
 <h1>How to turn off auto-deploy on Render</h1>
 <p class="answer">In the Render dashboard, open the service, go to <b>Settings → Build &amp; Deploy</b> and set <b>Auto-Deploy</b> to <b>Off</b>. For Blueprints add <code>autoDeployTrigger: off</code> to each service in <code>render.yaml</code>, and over the API send <code>PATCH /v1/services/{id}</code> with <code>{"autoDeployTrigger":"off"}</code>.</p>
 <p class="meta">Last updated <time datetime="2026-12-11">11 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/render-auto-deploy-abschalten/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <p>The service stays connected to its repository either way. Pushes simply stop starting deploys, and you deploy with one click or one call.</p>
 
