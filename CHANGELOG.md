@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Disk: `disk clear … --yes`, `disk idle apply --yes` and `disk restore` hold the lock `disk free` holds, so two runs never work on the same folders; changes to disk.json no longer overwrite each other; free.log is rotated at 1 MB.
+
 - `freeze add <date>` for one-off dates, `freeze remove --match "fri 15:00"`, and `window test` understands today, tomorrow and next <day>.
 - Nightly check: the state is saved after every repo, so a run that breaks off does not hand Claude the same findings again. A fix scan that fails is tried once more, and a check that did not run says why.
 - VS Code: the deploy question shows what `deploys preview` knows (risk, a closed window, a hold rule, the budget, your checklist); `deployCenter.previewBeforeDeploy` turns it off.
