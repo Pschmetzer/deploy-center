@@ -300,7 +300,7 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   check("oncall: the list", !ocList.error && /oncall list --json/.test(callLog()) && ocList.structured?.result?.length === 2, ocList.text);
   check("oncall: date and list together are refused", (await s.call("deploys_oncall", { date: "2026-12-24", list: true })).error === true);
   const ow = await s.call("deploys_owners");
-  check("owners: the list, nothing set", !ow.error && /owners list --json/.test(callLog()) && ow.structured?.result?.[0]?.owner === "team-web" && !/owners (set|remove)/.test(callLog()), ow.text);
+  check("owners: the list, nothing set", !ow.error && /owners list --json/.test(callLog()) && ow.structured?.result?.[0]?.owner === "team-web [2J" && !/\u001b/.test(ow.text) && !/owners (set|remove)/.test(callLog()), ow.text);
   const lim = await s.call("deploys_limits");
   check("limits: the list with counts, nothing set", !lim.error && /limit list --json/.test(callLog()) && lim.structured?.result?.[0]?.max === 3, lim.text);
   const ci = await s.call("deploys_ci", { repo: "acme/web", ref: "main" });

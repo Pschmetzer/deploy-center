@@ -1003,6 +1003,8 @@ const tools = [
     json: true,
     run: () => textOf(["freeze", "status", "--json"]),
   },
+  // compare, zones, oncall, owners and limits answer with JSON that holds free text (commit messages, names, reasons):
+  // through jsonListOf, so every string is scrubbed and the exit note of a non-zero exit stays after the JSON.
   {
     name: "deploys_compare",
     description:
@@ -1016,7 +1018,7 @@ const tools = [
     },
     annotations: { title: "Compare two projects", ...READ },
     json: true,
-    run: (a) => textOf(["compare", checkProject(a.a), checkProject(a.b), "--json"]),
+    run: (a) => jsonListOf(["compare", checkProject(a.a), checkProject(a.b), "--json"]),
   },
   {
     name: "deploys_zones",
@@ -1063,7 +1065,7 @@ const tools = [
         args.push("--zones", z.join(","));
       }
       args.push("--json");
-      return textOf(args);
+      return jsonListOf(args);
     },
   },
   {
@@ -1084,10 +1086,10 @@ const tools = [
     run: (a) => {
       const hasDate = a.date !== undefined && a.date !== null;
       if (hasDate && a.list === true) throw new ToolError("Give date or list, not both.");
-      if (a.list === true) return textOf(["oncall", "list", "--json"]);
-      if (!hasDate) return textOf(["oncall", "--json"]);
+      if (a.list === true) return jsonListOf(["oncall", "list", "--json"]);
+      if (!hasDate) return jsonListOf(["oncall", "--json"]);
       if (typeof a.date !== "string" || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(a.date)) throw new ToolError("date looks like 2026-12-24.");
-      return textOf(["oncall", "at", a.date, "--json"]);
+      return jsonListOf(["oncall", "at", a.date, "--json"]);
     },
   },
   {
@@ -1098,7 +1100,7 @@ const tools = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Project owners", ...READ },
     json: true,
-    run: () => textOf(["owners", "list", "--json"]),
+    run: () => jsonListOf(["owners", "list", "--json"]),
   },
   {
     name: "deploys_limits",
@@ -1108,7 +1110,7 @@ const tools = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Start limits", ...READ },
     json: true,
-    run: () => textOf(["limit", "list", "--json"]),
+    run: () => jsonListOf(["limit", "list", "--json"]),
   },
   {
     name: "deploys_ci",
