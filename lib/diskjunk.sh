@@ -23,7 +23,11 @@
 
 DISK_JUNK_IDS="installers app-leftovers mail-downloads ios-leftovers xcode-archives logs"
 # Steps of the daily automatic run (autoAll): only what is safe without a look.
+<<<<<<< HEAD
+export DISK_JUNK_AUTO="installers mail-downloads logs"   # read by lib/disk.sh
+=======
 export DISK_JUNK_AUTO="installers mail-downloads logs"
+>>>>>>> origin/main
 
 disk_junk_is() { case " $DISK_JUNK_IDS " in *" ${1:-} "*) [ -n "${1:-}" ] ;; *) return 1 ;; esac; }
 # The ids that go to the Trash instead of being deleted: the space comes back when the Trash is emptied.
