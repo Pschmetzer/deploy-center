@@ -4,8 +4,6 @@
 
 - Speed mode for a backlog of pull requests (`deploys speed on|off|status`, off by default; a bolt switch in the main window's header with merges per minute, deploys and load): rounds without a pause, one worker per repo with its own lock, as many as CPU cores, no caps; after a round that merged, `deploy-changed --yes --skip-failed` and autofix without caps (each can be switched off). It waits while memory or swap is tight or the load is above 90 %. `deploys speed auto on --threshold N` turns it on by itself at a backlog and off again below half.
 
-
-
 - Providers: a deploy id that could leave its API path (`../x`, `a/b?c`) is refused before any call in `cancel`, `status` and `logs` of every host (`deploys cancel <name> <id>` checked only the name); `deploys <p> status|latest` on Deno Deploy, Fly.io, Koyeb, Northflank, Heroku, Firebase, GitHub Pages and Railway end with an error instead of an empty answer; every "no deploy" status line is `none<TAB><TAB>none`; Railway's `url` names the service's page when it has no domain (it built a broken address) and fails for an unknown service; Northflank names the projects it could not read instead of leaving them out silently; Koyeb no longer shows a deployment id as the commit.
 - Alfred: ⌥↵ on a failed project copies the first error of its build log as a prompt for Claude Code, Cursor or a chat (`deploys-error.sh`; keys masked by `deploys logs`).
 - Digest: `--post` reaches every target in `DEPLOYS_NOTIFY_URLS` (before only the first) and exits 1 when one fails; an address in a commit or PR title (`https://…`, `www.…`) is no longer a clickable link in the issue or the message.
