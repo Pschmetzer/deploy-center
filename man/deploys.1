@@ -462,9 +462,6 @@ set by deploys speed for its workers: one repo (owner/name, with its own lock), 
 .B DEPLOYS_SPEED_CPUS, DEPLOYS_SPEED_LOAD, DEPLOYS_SPEED_MAX, DEPLOYS_SPEED_IDLE, DEPLOYS_SPEED_DIR
 deploys speed: the number of cores and the load to assume (tests), the longest stretch of rounds one job start runs (default 3000 s), the wait after a round with nothing to do (default 30 s), and the workers' folder (set by the round)
 .TP
-.B DEPLOYS_PRS_LOCK_MAX
-deploys prs: seconds after which the lock of a pass is taken over in any case (default 1800); a lock whose pass is gone is free at once
-.TP
 .B DEPLOYS_PRS_EVERY, DEPLOYS_PRS_TIMEOUT
 deploys prs: seconds between scheduled runs (default 300) and the most a conflict fix by Claude may take (default 1800); docs/PRS.md
 .TP
