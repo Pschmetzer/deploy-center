@@ -109,7 +109,8 @@ Two more hooks, both read-only, both on by default and each with its own switch.
   `DEPLOYS_PERF_MAX_WAIT` (default 10m), `DEPLOYS_PERF_HEAVY_EXTRA` (an extended regular expression for more commands)
   and `~/.config/deploys/heavy.txt` (one expression per line).
 - [`scripts/after-failure.sh`](scripts/after-failure.sh) (PostToolUseFailure, and PostToolUse for a deploy whose
-  output says it failed) tells you and Claude, in one line, that the deploy failed and that
+  output has the CLI's own failure line, an `Error:` line or "build … failed", when `| tail` or `|| true` hid the exit
+  code; "0 errors" or a commit "fix error handling" in a good deploy's output is no failure) tells you and Claude, in one line, that the deploy failed and that
   `/deploy-center:deploys-diagnose <project>` reads the log. It calls nothing, and the note to Claude says: do not deploy
   again, do not roll back, do not change code unless you say so. Off with the option `failure_hint` or
   `DEPLOYS_FAILURE_HINT=off`.
@@ -119,7 +120,7 @@ A user who runs a deploy by hand in the terminal is not asked: the hooks see onl
 
 ## Session control
 
-Option `session_control` (off by default) turns on two things. The first is a heartbeat: each session
+Option `session_control` (off by default; `DEPLOYS_SESSION_CONTROL=1` in the environment does the same) turns on two things. The first is a heartbeat: each session
 writes a small JSON file to `~/.config/deploys/control/sessions/` with its folder, its state, the last
 step and, while a Bash call runs, its command and start time. Nothing leaves the Mac, and the hook starts
 nothing. `deploys control list` reads these files and marks a session stuck when one Bash call runs

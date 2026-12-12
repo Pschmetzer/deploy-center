@@ -57,6 +57,11 @@ Raycast starts commands with a short `PATH`. Homebrew's folders (`/opt/homebrew/
 `/usr/local/bin`) are always added, so `jq`, `gh` and `vercel` from Homebrew are found. If `vercel`
 lives somewhere else (for example a global npm folder), add that folder under **Extra PATH**.
 
+`deploys` gets only part of the Raycast's environment: the system basics, proxies, `DEPLOYS_*` and the
+keys of the hosts (`VERCEL_TOKEN`, `RENDER_API_KEY`, `FLY_API_TOKEN` … and their `<NAME>_CMD`). If a
+key command needs more (`op read` with `OP_SERVICE_ACCOUNT_TOKEN`, Vault's `VAULT_ADDR`), list those
+names in `DEPLOYS_PASS_ENV`, comma separated, in the environment the Raycast starts with.
+
 ## Errors
 
 - **Deploy Center's CLI was not found**: install the app, or set **Path to deploys**.
