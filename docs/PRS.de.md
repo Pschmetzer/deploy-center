@@ -1,5 +1,7 @@
 # Pull Requests pflegen
 
+Deutsche Kurzfassung. Vollständig und maßgeblich ist die englische Seite [PRS.md](PRS.md).
+
 Arbeiten viele Claude-Code-Sitzungen an denselben Repos, geraten ihre Pull Requests in Konflikt und bleiben liegen.
 `deploys prs` sieht sich jeden offenen Pull Request an, den du geschrieben hast, in jedem Repo: Bei einem Konflikt
 merged es die Basis in den Branch (mit Claude Code, wenn git es nicht allein schafft), lässt GitHub zurückliegende

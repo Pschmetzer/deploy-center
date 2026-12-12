@@ -136,7 +136,9 @@ or in CI.
 "GitHub Actions". It regenerates the page every day and on demand. It needs the same secrets as
 the [Action](../action/): `VERCEL_TOKEN`, `RENDER_API_KEY`, and the variables `DEPLOYS_VERCEL_TEAM` and
 `DEPLOYS_REPOS_JSON` (the content of `~/.config/deploys/vercel-repos.json`). For "Coming next"
-from private repos, add a `DEPLOYS_GH_TOKEN` that can read them. CI has no journal: to get the
+from private repos, add a `DEPLOYS_GH_TOKEN` that can read them. With a `DEPLOYS_NOTIFY_URL` secret (a
+Slack, Discord, ntfy or Telegram webhook, as for [notify](../notify/)) a run whose page could not be built
+says so in your chat the same day; the old page stays up meanwhile. CI has no journal: to get the
 timeline there, commit a copy as `status/journal.jsonl`. From the Mac you can also push the
 output to a `gh-pages` branch:
 
