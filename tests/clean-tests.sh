@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for `deploys clean` (lib/clean.sh). No network: a made-up repo with worktrees in a temp folder.
 # Run: tests/clean-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

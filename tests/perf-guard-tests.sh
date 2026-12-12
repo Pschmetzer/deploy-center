@@ -2,6 +2,7 @@
 # Tests for the performance guard (lib/perf.sh, lib/perfclean.sh, integrations/claude-code/hooks/perf-gate.sh).
 # Made-up outputs of sysctl, vm_stat, ps, lsof and launchctl in tests/fixtures/perf-guard (DEPLOYS_PERF_FIXTURE):
 # no real process is read or stopped, nothing is installed. Run: bash tests/perf-guard-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

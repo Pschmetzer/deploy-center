@@ -3,6 +3,7 @@
 # weekly/monthly report, the statistic badges, the Docker healthcheck and scheduler, and the Claude Code deploy hooks.
 # Stand-ins and fixtures (tests/fixtures/ops), no network, no real projects and nothing is deployed.
 # Run on its own (integrations/tests/ops.sh) or from integrations/tests/run.sh (--quiet).
+. "$(dirname "${BASH_SOURCE[0]}")/../../tests/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 here="$PWD"

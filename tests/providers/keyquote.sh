@@ -2,6 +2,7 @@
 # A key from the environment with a quote or a line break in it must not add directives to the curl
 # config that carries it (Heroku and Railway write their own config line). No network and no account:
 # curl is a stand-in that keeps the config it was given. Run: bash tests/providers/keyquote.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 exec </dev/null

@@ -117,6 +117,7 @@ deploys deploy-changed --skip-failed      # leave out a project whose newest bui
 deploys deploy-changed --between 03:00-05:00 --yes  # outside these local times --yes starts nothing and ends with exit 0
 deploys plan [--when-green] [--skip-failed] [--since 1d]  # the same list with an estimate per build and the sum (starts nothing); --since: only what changed in that time
 deploys status                          # what is building now, and what failed last
+deploys status --watch [--interval 10]  # redraw every 10 s (or --interval, or DEPLOYS_WATCH_EVERY); Ctrl-C ends it
 deploys watch my-project [--timeout 30m] [--interval 6s] [--quiet] [--json]  # follow the newest deploy until live or failed
 deploys watch a --and b --and c            # several at once (six at a time); Ctrl-C stops them all
 deploys logs my-project                 # the end of the newest build log, keys and tokens always masked
@@ -321,6 +322,7 @@ deploys speed focus on --yes             # clear the Mac: the speed job quits Cl
 deploys speed set deploy off             # after a round: no deploy (`set autofix off`: no autofix); `set threshold <n>`, `set workers <n>` (0 = one per core)
 deploys autofix schedule on 30m          # the autofix job every 30 minutes (5m to 24h; 10 minutes by default; kept in autofix-schedule.json)
 deploys autofix limits [--json] | limits perProject 3 | limits perDay 0   # the autofix caps per 24 h, written to autofix-limits.json (0 = no cap)
+deploys autofix persist on | off | status [--json]   # a build whose Claude session opened no fix PR in 90 minutes is handed over again on each run until it is green (autofix-persist.json; off by default)
 deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # before each push: which builds it would start (integrations/hooks); --hook pre-commit stops a commit that adds a key
 deploys hooks uninstall | status [<repo>]
 deploys self-update --check              # is a newer release out? (DEPLOYS_UPDATE_BASE: another release folder or mirror) prints the command to update and what changed since yours (the `whatsnew --since` extra) (`--json`: `command`, `whatsnew`), installs nothing

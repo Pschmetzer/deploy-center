@@ -1,6 +1,7 @@
 #!/bin/bash
 # Round 15 (docs/IDEEN-15.md block C): the Claude Code deploy gate and the perf gate against the ways around them.
 # Tables of commands: what the hook must ask about, and what it must leave alone. No network, no real projects.
+. "$(dirname "${BASH_SOURCE[0]}")/../../tests/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 fails=0

@@ -82,7 +82,7 @@ verify:--path --expect --follow --tries --every --need --max-time --match --head
 logs:--id --runtime --follow --json
 rollback:--yes --dry-run --to --json
 cancel:--yes --json
-status:--json --no-github --watch --platform
+status:--json --no-github --watch --interval --platform
 history:--json --days --limit
 risk:--json
 autodeploy-off:--yes --dry-run

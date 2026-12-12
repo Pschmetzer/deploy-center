@@ -4,6 +4,7 @@
 # from the enum, status/latest/deploy_json answer in shape, a missing capability is refused.
 # Then switching providers on and off. No network: PATH holds only stand-ins and /usr/bin:/bin.
 # Run: tests/providers/contract.sh (tests/script-tests.sh runs it too).
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 root="$PWD"

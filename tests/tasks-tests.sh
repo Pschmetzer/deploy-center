@@ -3,6 +3,7 @@
 # slots, the text that goes out, the routine per Claude account, the send through a fake curl (token never an
 # argument), needs-setup and its one notice a day, the caps, the schedule job. Fakes only: no network, no launchd,
 # no real HOME, no keychain. Run: tests/tasks-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

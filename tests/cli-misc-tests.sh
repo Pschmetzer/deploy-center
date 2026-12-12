@@ -2,6 +2,7 @@
 # Tests for small CLI commands that had none: `where`, an unknown command, --version, and `help` listing
 # every command the dispatcher knows. gh, vercel and security are stand-ins (no real login is read). No network.
 # Run: bash tests/cli-misc-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null
