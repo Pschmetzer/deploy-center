@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Autoship: with `maxPerDay` 0, `autoship status` and `autoship on` say that nothing is deployed.
 - Automatic rescue: its lock belongs to the running process, so a long run is not taken over after an hour and a killed one does not block the next.
 - Tasks: a send that could not connect at all is tried again (and does not count toward the daily cap); a send that was cut off is shown as unclear; a routine id in `tasks-routines` is checked before it goes into the address.
 - Team: a GitLab repo in the remembered list is no longer reported as an error in the app; `deploys team refresh` says why its file is not read.
