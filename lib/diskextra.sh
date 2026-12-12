@@ -28,7 +28,10 @@ disk_xcode_old() {
 disk_xcode_old_kb() {
   local l; l="$(disk_xcode_old)"
   [ -n "$l" ] || { echo 0; return 0; }
-  printf '%s\n' "$l" | tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}'
+  # With the category's time limit: a hanging du here held up the whole report.
+  local paths=() p r
+  while IFS= read -r p; do [ -n "$p" ] && paths+=("$p"); done <<<"$l"
+  r="$(disk_du "${DEPLOYS_DISK_TIMEOUT:-120}" "${paths[@]}")"; echo "${r% *}"
 }
 
 disk_docker_up() { local d="${DEPLOYS_DOCKER_BIN:-docker}"; command -v "$d" >/dev/null 2>&1 && perl -e 'alarm shift; exec @ARGV' 15 "$d" info >/dev/null 2>&1; }
