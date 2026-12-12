@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions: notifications name a session by its own name when it has one.
 - Claude Code sessions window: a button copies the running commands of all sessions (masked).
 - Claude Code sessions window: the CPU figure's tooltip explains that over 100 % means more than one core.
 - Claude Code sessions window: the "Just ended" heading counts the sessions under it.
