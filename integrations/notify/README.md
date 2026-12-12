@@ -177,6 +177,7 @@ All add-ons at a glance: [what is tested](../README.md#what-is-tested-and-what-i
 | Variable | Meaning |
 | --- | --- |
 | `DEPLOYS_NOTIFY_LINK` | the link of the "Open" button and line (same as `--link`): `https://` only, no quotes or spaces |
+| `DEPLOYS_NOTIFY_LOCK_MINUTES` | `watch.sh`: a lock older than this (default 60) is taken over even when its pid is alive (after a crash or reboot the pid can belong to another process) |
 | `DEPLOYS_NOTIFY_ALLOW_HTTP_HOSTS` | comma-separated host names that may be reached over `http://` (a ntfy or Matrix server in your own network); `localhost` always may |
 
 A rejected post prints the first line of the answer (Slack's `invalid_blocks`, a Discord JSON error), shortened and without anything that looks like a token. A zone name in `DEPLOYS_NOTIFY_TZ` that this machine does not know is refused instead of reading the clock as UTC. ntfy messages also carry a `Click` header: a tap opens the link.
