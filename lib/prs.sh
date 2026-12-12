@@ -7,6 +7,8 @@
 #   deploys prs set autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks on|off   (ignoreChecks: merge mergeable PRs even when checks are red or never run, e.g. Actions billing-locked)
 #   deploys prs set perRun|perDay|mergesPerRun <n>        caps (0 = no cap)
 #   deploys prs set readyDrafts on|off                    drafts are marked ready, then checked and merged like the rest
+#   deploys prs claude [--json] [--cached]                the Claude account (e-mail, plan) and its usage limits, asked now
+#                                                         (--cached: the account now, the limits of the last check)
 #   deploys prs allow|deny|unlist <owner/name>            limit it to some repos, or leave some out
 #   deploys prs check <owner/name> "<command>"|off        check on this Mac instead of CI, then merge (lib/prscheck.sh)
 #
@@ -157,13 +159,16 @@ prs_report() {  # the whole answer as JSON
   # "resolving": a pass holds the lock and names the pull request it works on.
   local running='null'
   [ -d "$CONFIG_DIR/locks/prs" ] && running="$(jq -c '.running // null' <<<"$state")"
+  # The Claude account: signed in now (read live, so a switch shows at once) and whether the last pass found it at its limit.
+  local claude; claude="$(prs_claude_info)"
   # The rows on stdin: thousands of them are too long for an argument (128 KB per argument on Linux, 1 MB in all on macOS).
   jq --argjson errors "$errors" --argjson conf "$conf" --argjson now "$now" \
-     --argjson st "$state" --arg user "$user" --argjson sched "$sched" --argjson running "$running" '
+     --argjson st "$state" --arg user "$user" --argjson sched "$sched" --argjson running "$running" --argjson claude "$claude" '
     . as $rows | def cnt($s): [$rows[] | select(.state == $s)] | length;
     ([$st.events[]? | select((.at // 0) >= $now - 86400)]) as $day
     | {at: ($now | todate), user: $user, settings: $conf, schedule: $sched, running: $running,
        firstRunPending: ($st.firstRunPending == true), errors: $errors,
+       claude: $claude,
        summary: {open: ($rows | length), conflicts: cnt("conflict"), unknown: cnt("unknown"), behind: cnt("behind"),
                  ready: cnt("ready"), queued: cnt("queued"), red: cnt("red"), pending: cnt("pending"), draft: cnt("draft"),
                  changes: cnt("changes"), blocked: cnt("blocked"), resolving: (if $running == null then 0 else 1 end),
@@ -177,6 +182,7 @@ prs_report() {  # the whole answer as JSON
 prs_print() {  # stdin: the JSON of prs_report
   jq -r '
     "Your open pull requests\(if .user != "" then " (" + .user + ")" else "" end): \(.summary.open)",
+    "  Claude: \(if .claude.signedIn then .claude.email + (if .claude.down then " – not available: " + .claude.why + " (another account: claude auth login)" else "" end) else "not signed in (claude auth login)" end)",
     "  \(.summary.conflicts) with conflicts, \(.summary.ready) ready, \(.summary.behind) behind, \(.summary.pending) checks running, \(.summary.red) red, \(.summary.unknown) not computed yet",
     "  today: \(.summary.mergedToday) merged, \(.summary.resolvedToday) brought up to date, \(.summary.failedToday) failed",
     "  automatic: resolve \(if .settings.autoResolve then "on" else "off" end), merge \(if .settings.autoMerge then "on" else "off" end), schedule \(if .schedule then "on" else "off" end)\(if .firstRunPending then " (the next pass only reports)" else "" end)",
@@ -202,6 +208,14 @@ prs_main() {
   local yes="" dry=""
   case "${1:-}" in
     set) prs_set "${2:-}" "${3:-}"; return ;;
+    claude)  # the Claude account and its limits, asked now
+      local cj="${json:-0}" cached="" a
+      for a in "${@:2}"; do case "$a" in --json) cj=1 ;; --cached) cached=1 ;; *) die_usage "deploys prs claude [--json] [--cached]" ;; esac; done
+      [ -n "$cached" ] || prs_claude_probe
+      prs_claude_info | if [ "$cj" = 1 ]; then cat; else jq -r '
+        if .signedIn then "Claude: \(.email) (\(.plan))\(if .down then " – not available: " + .why else "" end)" else "Claude: not signed in (claude auth login)" end,
+        (.limit.unifiedWindows // {} | to_entries[] | "  \(.key): \((.value.utilization // 0) * 100 | floor) % used, resets \(.value.resetsAt // 0 | todate)")'; fi
+      return ;;
     check) shift; declare -F prscheck_set >/dev/null || die "lib/prscheck.sh is not next to deploys."; prscheck_set "$@"; return ;;
     allow|deny|unlist)
       [[ "${2:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die_usage "deploys prs $1 <owner/name>"

@@ -154,6 +154,8 @@ jobs:
         run: bash tests/cli-r15-tests.sh
       - name: Insights tests (timeline, recovery, when)
         run: bash tests/insights-tests.sh
+      - name: Job lock tests
+        run: bash tests/joblock-tests.sh
       - name: Nightly check tests (new findings only, scan limit, leaks reported)
         run: bash tests/nightly-tests.sh
       - name: Bug hunt tests (regressions found by reading deploys and lib/)
