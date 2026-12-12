@@ -11,10 +11,12 @@ integrations (`integrations/`), an iPhone app (`ios/`) and the website (`site/`)
 - The CLI stays bash 3.2 compatible (macOS). No `declare -A`, `mapfile` or `${x,,}`.
 - Secrets never go on a command line, into a log or into the journal. Keys come from the keychain or the environment.
 - Add a line under `## Unreleased` in `CHANGELOG.md` for anything a user would notice. Do not bump the version; `scripts/bump.sh` does.
+- Run `scripts/precheck.sh` (about two minutes: lint, docs, man page, texts) before you open a pull request. Pull requests here are often merged before their CI has run, so what it catches would otherwise turn `main` red for everyone.
 
 ## Build and test
 
 ```bash
+scripts/precheck.sh                       # before a pull request: lint, docs, man page, texts
 bash tests/all.sh                         # every suite
 ./build.sh                                # the Mac app
 python3 scripts/build-docs.py             # site/docs/ from docs/*.md (not committed)
