@@ -86,6 +86,12 @@ prs_tried() {  # prs_tried <kind> <key> [retry after seconds]: an attempt that c
 # fixes instead of counting them as failed attempts. Whatever account the CLI is signed in to is used: after
 # `claude auth login` with another account the next pass goes on. A notification says so, at most every 6 hours.
 PRS_CLAUDE=""
+# prs_claude_email: the account the Claude CLI is signed in to now (local, no network), or nothing.
+prs_claude_email() {
+  if [ -n "${PRS_CLAUDE_EMAIL+x}" ]; then printf '%s' "$PRS_CLAUDE_EMAIL"; return; fi
+  [ -n "$(sc_claude_bin 2>/dev/null)" ] || return 0
+  perl -e 'alarm shift; exec @ARGV or die' 10 "$(sc_claude_bin)" auth status </dev/null 2>/dev/null | jq -r 'if .loggedIn == true then (.email // "") else "" end' 2>/dev/null || true
+}
 prs_claude_down() {
   if [ -z "$PRS_CLAUDE" ]; then
     local out why now
@@ -93,10 +99,12 @@ prs_claude_down() {
     else out="$(cd /tmp && perl -e 'alarm shift; exec @ARGV or die' 90 "$(sc_claude_bin)" -p "Reply with OK" --model haiku \
       --strict-mcp-config --tools "" --no-session-persistence --output-format json </dev/null 2>/dev/null)"; fi
     if jq -e '.is_error != true and (.result // "") != ""' <<<"$out" >/dev/null 2>&1; then PRS_CLAUDE=ok
+      prs_put --arg e "$(prs_claude_email)" --argjson now "$(prs_now)" '.claude = {email: $e, ok: true, why: "", at: $now}'
     else
       why="$(jq -r '.result // empty' <<<"$out" 2>/dev/null | head -1 | cut -c1-120)"
       PRS_CLAUDE="Claude is not available: ${why:-no answer (signed out?)}"
       now="$(prs_now)"
+      prs_put --arg e "$(prs_claude_email)" --arg w "${why:-no answer (signed out?)}" --argjson now "$now" '.claude = {email: $e, ok: false, why: $w, at: $now}'
       if ! jq -e --argjson now "$now" '(.claudeDownNotified // 0) > $now - 21600' <<<"$PRS_RUN_STATE" >/dev/null 2>&1; then
         prs_put --argjson now "$now" '.claudeDownNotified = $now'
         af_notify "Claude: ${why:-signed out}. Conflicts wait. Sign in to another account in Terminal: claude auth login / Claude im Limit: Konflikte warten. Im Terminal mit einem anderen Konto anmelden: claude auth login" >/dev/null

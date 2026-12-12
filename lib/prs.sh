@@ -120,12 +120,17 @@ prs_report() {  # the whole answer as JSON
   # "resolving": a pass holds the lock and names the pull request it works on.
   local running='null'
   [ -d "$CONFIG_DIR/locks/prs" ] && running="$(jq -c '.running // null' <<<"$state")"
+  # The Claude account: signed in now (read live, so a switch shows at once) and whether the last pass found it at its limit.
+  local cemail; cemail="$(prs_claude_email)"
   jq -n --argjson rows "$rows" --argjson errors "$errors" --argjson conf "$conf" --argjson now "$now" \
-     --argjson st "$state" --arg user "$user" --argjson sched "$sched" --argjson running "$running" '
+     --argjson st "$state" --arg user "$user" --argjson sched "$sched" --argjson running "$running" --arg cemail "$cemail" '
     def cnt($s): [$rows[] | select(.state == $s)] | length;
     ([$st.events[]? | select((.at // 0) >= $now - 86400)]) as $day
     | {at: ($now | todate), user: $user, settings: $conf, schedule: $sched, running: $running,
        firstRunPending: ($st.firstRunPending == true), errors: $errors,
+       claude: {email: $cemail, signedIn: ($cemail != ""),
+                down: ($cemail != "" and ($st.claude // {}).email == $cemail and ($st.claude // {}).ok == false),
+                why: (if ($st.claude // {}).email == $cemail then (($st.claude // {}).why // "") else "" end)},
        summary: {open: ($rows | length), conflicts: cnt("conflict"), unknown: cnt("unknown"), behind: cnt("behind"),
                  ready: cnt("ready"), queued: cnt("queued"), red: cnt("red"), pending: cnt("pending"), draft: cnt("draft"),
                  changes: cnt("changes"), blocked: cnt("blocked"), resolving: (if $running == null then 0 else 1 end),
@@ -139,6 +144,7 @@ prs_report() {  # the whole answer as JSON
 prs_print() {  # stdin: the JSON of prs_report
   jq -r '
     "Your open pull requests\(if .user != "" then " (" + .user + ")" else "" end): \(.summary.open)",
+    "  Claude: \(if .claude.signedIn then .claude.email + (if .claude.down then " – not available: " + .claude.why + " (another account: claude auth login)" else "" end) else "not signed in (claude auth login)" end)",
     "  \(.summary.conflicts) with conflicts, \(.summary.ready) ready, \(.summary.behind) behind, \(.summary.pending) checks running, \(.summary.red) red, \(.summary.unknown) not computed yet",
     "  today: \(.summary.mergedToday) merged, \(.summary.resolvedToday) brought up to date, \(.summary.failedToday) failed",
     "  automatic: resolve \(if .settings.autoResolve then "on" else "off" end), merge \(if .settings.autoMerge then "on" else "off" end), schedule \(if .schedule then "on" else "off" end)\(if .firstRunPending then " (the next pass only reports)" else "" end)",

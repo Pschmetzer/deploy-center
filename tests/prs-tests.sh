@@ -207,10 +207,12 @@ cli prs set perDay 8 >/dev/null
 
 # --- Claude not available (usage limit): resolves are skipped, not counted as failed ---
 rm -f "$DEPLOYS_CONFIG/prs-state.json"; answer
-PRS_CLAUDE_PROBE='echo {"is_error":true,"result":"You have hit your weekly limit"}' cli prs run --yes >/dev/null
+PRS_CLAUDE_EMAIL=dev@example.com PRS_CLAUDE_PROBE='echo {"is_error":true,"result":"You have hit your weekly limit"}' cli prs run --yes >/dev/null
 state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
 expect "Claude down: skipped with the reason" "$(skip 8)" "Claude is not available: You have hit your weekly limit"
 expect "Claude down: notified once" "$(jq '.claudeDownNotified > 0' <<<"$state")" true
+expect "Claude down: the account in the report" "$(PRS_CLAUDE_EMAIL=dev@example.com cli prs --json | jq -c '.claude')" '{"email":"dev@example.com","signedIn":true,"down":true,"why":"You have hit your weekly limit"}'
+expect "another account: not down" "$(PRS_CLAUDE_EMAIL=other@example.com cli prs --json | jq -c '.claude.down')" false
 expect "Claude down: no attempt counted" "$(jq '[.attempts // {} | keys[] | select(startswith("resolve:"))] | length' <<<"$state")" 0
 
 # --- the schedule: launchd every 5 minutes, the first pass only reports ---

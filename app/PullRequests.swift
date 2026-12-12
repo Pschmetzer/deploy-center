@@ -20,6 +20,9 @@ struct PRsReport: Decodable, Equatable {
         let at: Int?; let kind: String?; let repo: String?; let pr: Int?; let key: String?; let title: String?; let result: String?; let detail: String?
     }
     struct Failure: Decodable, Equatable { let error: String? }
+    /// The account the Claude CLI is signed in to (conflicts and fixes run with it) and whether it is at its limit.
+    struct Claude: Decodable, Equatable { let email: String?; let signedIn: Bool?; let down: Bool?; let why: String? }
+    let claude: Claude?
     let settings: Settings?; let schedule: Bool?; let summary: Summary?
     let conflicts: [Row]?; let events: [Event]?; let errors: [Failure]?
 }
@@ -157,5 +160,34 @@ struct PRsSettingsSection: View {
 
     private func bind(_ value: Bool?, _ key: String) -> Binding<Bool> {
         Binding(get: { value ?? false }, set: { on in Task { await watch.run(["set", key, on ? "on" : "off"]) } })
+    }
+}
+
+/// The Claude account in the window's footer, always in sight: the e-mail it is signed in to, red when it is at its
+/// limit or signed out. A click copies `claude auth login` to sign in to another account; the next pass uses it.
+struct ClaudeAccountChip: View {
+    @ObservedObject var watch = PRsWatch.shared
+    var body: some View {
+        if let c = watch.report?.claude {
+            let down = c.down == true || c.signedIn != true
+            let email = Demo.mask(c.email ?? "")
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString("claude auth login", forType: .string)
+            } label: {
+                Label(c.signedIn == true
+                      ? (c.down == true ? L("Claude: \(email) · at its limit", "Claude: \(email) · im Limit") : "Claude: \(email)")
+                      : L("Claude: not signed in", "Claude: nicht angemeldet"),
+                      systemImage: down ? "exclamationmark.circle.fill" : "person.crop.circle")
+                    .font(.caption)
+                    .foregroundStyle(down ? Color.red : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(down
+                  ? L("Conflicts and fixes wait: \(c.why ?? ""). Click to copy \"claude auth login\", run it in Terminal and sign in to another account; the next pass uses it.",
+                      "Konflikte und Reparaturen warten: \(c.why ?? ""). Klick kopiert „claude auth login“: im Terminal ausführen und mit einem anderen Konto anmelden; der nächste Durchlauf nimmt es.")
+                  : L("The Claude account that resolves conflicts and fixes pull requests. Click to copy \"claude auth login\" to switch accounts.",
+                      "Das Claude-Konto, das Konflikte löst und Pull Requests repariert. Klick kopiert „claude auth login“ zum Kontowechsel."))
+        }
     }
 }
