@@ -164,6 +164,8 @@ const callSignal = new AsyncLocalStorage();
 // would otherwise start ten CLIs, each with jq, gh and curl. The others wait their turn; the timeout starts with
 // the run. A deploy, rollback or cancel does not wait behind reads (queue: false); writes are one at a time anyway.
 const MAX_PARALLEL = posInt(process.env.DEPLOYS_MCP_MAX_PARALLEL, 3);
+// How long output may still arrive after `deploys` exited (from a child it waited for), before the pipes are let go.
+const EXIT_GRACE_MS = 1500;
 let active = 0;
 const waiters = [];
 function takeTurn(signal) {
@@ -246,6 +248,19 @@ function spawnDeploys(bin, args, timeoutMs, keep) {
     };
     child.on("error", (e) => { stderr += String(e.message); finish(127); });
     child.on("close", (code, signal) => finish(code ?? (signal ? 1 : 0)));
+    // `deploys` has exited, but a process it left behind (a helper of vercel or gh that keeps running) may still hold
+    // the pipes open, so "close" would wait until the timeout and a finished call would read as "did not finish"
+    // (for a deploy: "may have started"). After a short grace for the last output, the pipes are let go and the call
+    // ends with the exit code. The leftover is not killed here: it is not this call's to stop.
+    child.on("exit", (code, signal) => {
+      const t = setTimeout(() => {
+        if (done) return;
+        child.stdout.destroy();
+        child.stderr.destroy();
+        finish(code ?? (signal ? 1 : 0));
+      }, EXIT_GRACE_MS);
+      t.unref?.();
+    });
   });
 }
 
