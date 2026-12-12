@@ -71,6 +71,12 @@ struct ProviderInfo: Decodable, Identifiable, Equatable, Sendable {
     var platform: Platform? { Platform.allCases.first { $0.cli == id } }
 
     /// What an older script (without `deploys providers`) has: Vercel and Render, both on.
+    /// The list at launch with the platforms switched off in Settings already off: no tab, no cache read, no refresh
+    /// for them before the script's list arrives.
+    static func withOff(_ list: [ProviderInfo], off: Set<String>) -> [ProviderInfo] {
+        list.map { var p = $0; if off.contains(p.id) { p.enabled = false }; return p }
+    }
+
     static let builtIn: [ProviderInfo] = [
         ProviderInfo(id: "vercel", label: "Vercel", enabled: true,
                      caps: ProviderCaps(off: true, sha: true, cancel: true, rollback: true, logs: true, preview: true)),

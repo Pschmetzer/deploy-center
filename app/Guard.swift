@@ -90,6 +90,8 @@ struct GuardSettings: View {
 
             GuardAllowances(allowances: status?.allowances ?? [], busy: busy, expired: { Task { await reload(); await store.loadAgentStatus() } }) { a in
                 Task {
+                    // A name from an answer that starts with "-" would be read as an option by the script: not handed over.
+                    guard a.project == "*" || Store.safeArg(a.project) else { message = L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."); failed = true; return }
                     guard await OwnerCheck.confirm(L("revoke an auto-deploy allowance", "eine Auto-Deploy-Erlaubnis widerrufen")) else { return }
                     await run(["autodeploy", "revoke", a.platform, a.project == "*" ? "--all" : a.project], show: true)
                 }
@@ -97,6 +99,7 @@ struct GuardSettings: View {
 
             GuardAllowForm(store: store, busy: busy) { platform, project, hours in
                 Task {
+                    guard project == "--all" || Store.safeArg(project) else { message = L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."); failed = true; return }
                     guard await OwnerCheck.confirm(L("allow auto-deploy for \(hours) h", "Auto-Deploy für \(hours) h erlauben")) else { return }
                     await run(["autodeploy", "allow", platform, project, String(hours)], show: true)
                 }

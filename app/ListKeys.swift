@@ -1,5 +1,5 @@
 // Deploy Center — The main list by keyboard (IDEEN-17 11): ↑/↓ move the highlighted row (the list's
-// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⇧⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits, ⌥⌘I copies its live commit, ⌥⌘A its repo address, ⌥⌘T opens its pages to check after deploy, ⌥⌘B its monthly budget, ⌥⌘X turns Critical on or off, ⇧⌥⌘D opens its dashboard; ⌥↓/⌥↑ jump
+// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⇧⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits, ⌥⌘I copies its live commit, ⌥⌘A its repo address, ⌥⌘T opens its pages to check after deploy, ⌥⌘B its monthly budget, ⌥⌘X turns Critical on or off, ⇧⌥⌘D opens its dashboard, ⌥⌘V copies its waiting commits, ⌥⌘L the error of its failed deploy, ⌥⌘J its note, ⌥⌘Y its name; ⌥↓/⌥↑ jump
 // between failed rows (FailedJump.swift), ⇧⌥↓/⇧⌥↑ between waiting ones. Nothing here deploys.
 
 import Foundation
@@ -103,11 +103,37 @@ enum ListKeys {
         return i.platform == .vercel ? .vercel : nil
     }
 
+    /// ⌥⌘Y copies the name of the highlighted row (IDEEN-31 10), e.g. for `deploys` in a terminal; masked in demo mode.
+    static func nameCopy(_ i: Item, demo: Bool) -> String { demo ? Demo.mask(i.name) : i.name }
+    static func nameToast(_ name: String) -> String { L("Copied: \(name)", "Kopiert: \(name)") }
+
+    /// ⌥⌘J copies the note of the highlighted row (IDEEN-31 9): nil without one, and in demo mode, where a note may
+    /// name real things.
+    static func noteCopy(_ note: String?, demo: Bool) -> String? {
+        guard !demo, let n = note?.trimmingCharacters(in: .whitespacesAndNewlines), !n.isEmpty else { return nil }
+        return n
+    }
+
+    /// ⌥⌘L copies the error of the highlighted row's failed deploy (IDEEN-30 10), as "Copy the error" in its menu
+    /// (`Row.errorCopy`, secrets masked); nil when its last deploy did not fail here or left no message.
+    static func errorText(_ i: Item) -> String? {
+        guard case .failed(let m) = i.state, !m.isEmpty else { return nil }
+        return Row.errorCopy(i, m)
+    }
+
+    /// ⌥⌘V copies the waiting commits of the highlighted row (IDEEN-30 9), as "Copy the waiting commits" in its
+    /// menu (`Row.waitingCopy`): what the toast says.
+    static func commitsToast(name: String) -> String {
+        L("Waiting commits of \(name) copied", "Wartende Commits von \(name) kopiert")
+    }
+
     /// ⌥⌘X turns "Critical" of the highlighted row on or off (IDEEN-29 9), as the toggle in its menu: what the toast says.
     static func criticalToast(name: String, critical: Bool) -> String {
         critical ? L("\(name) is critical: type its name to go live", "\(name) ist kritisch: zum Live-Schalten Namen tippen")
                  : L("\(name) is no longer critical", "\(name) ist nicht mehr kritisch")
     }
+
+    /// ⌥⌘P pins or unpins the highlighted row (IDEEN-22 9); the toast says which, as no menu shows it.
     static func pinToast(name: String, pinned: Bool) -> String {
         pinned ? L("\(name) is pinned to the top", "\(name) ist oben angeheftet")
                : L("\(name) is no longer pinned", "\(name) ist nicht mehr angeheftet")

@@ -272,13 +272,14 @@ digitalocean_json() {
   # The app list has the active and the in-progress deployment, not a failed one: ask for the
   # newest, eight apps at a time (one after another took seconds for many apps), a file each.
   tmpd="$(mktemp -d)"
+  local lim; lim="$(parallel_limit 8)"   # once, not per app
   while IFS= read -r a; do
     [ -n "$a" ] || continue
     n=$((n + 1))
     ( digitalocean_app_last "$a" > "$tmpd/$n.json" ) &
     pids+=("$!")
     # Only these jobs are waited for (not others of the calling shell).
-    [ $((n % $(parallel_limit 8))) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
+    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
   done < <(echo "$apps" | jq -c '.[]')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}

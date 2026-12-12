@@ -256,6 +256,14 @@ enum ReliefPlanner {
         return out
     }
 
+    /// pids from `lsof -nP -iTCP -sTCP:LISTEN -Fp` (one `p<pid>` line each): processes that accept connections.
+    static func listeningPids(_ lsofF: String) -> Set<Int32> {
+        Set(lsofF.split(separator: "\n").compactMap { $0.hasPrefix("p") ? Int32($0.dropFirst()) : nil })
+    }
+
+    /// A tree that holds a listening port serves somebody: never paused.
+    static func hasListener(_ tree: [Int32], listening: Set<Int32>) -> Bool { tree.contains { listening.contains($0) } }
+
     static func treeCPU(_ root: Int32, _ procs: [ReliefProc]) -> Double {
         guard root > 0 else { return 0 }
         let t = Set(tree(root, procs))

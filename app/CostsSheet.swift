@@ -18,6 +18,11 @@ struct CostChartDescriptor: AXChartDescriptorRepresentable {
     }
 }
 
+extension Costs.Project {
+    /// The list id: platform and name (the costs are Vercel's today, so a name alone would clash the day another host brings the same one).
+    var rowID: String { "vercel/" + name }
+}
+
 struct CostsSheet: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     let costs: Costs
@@ -122,7 +127,7 @@ struct CostsSheet: View {
                         .help(L("Against the 7 days before", "Gegenüber den 7 Tagen davor"))
                 }
             }
-            Text(L("≈ ", "≈ ") + (average * Double(Self.daysInMonth(Self.today()))).formatted(.currency(code: "USD")) + L(" a month at this pace", " im Monat bei diesem Tempo"))
+            Text(L("≈ ", "≈ ") + (CostForecast.monthEstimate(costs.days, today: Self.today()) ?? average * Double(Self.daysInMonth(Self.today()))).formatted(.currency(code: "USD")) + L(" this month at this pace", " diesen Monat bei diesem Tempo"))
                 .font(.caption).foregroundStyle(.secondary)
                 .help(L("From the last 7 whole days; today is not over yet", "Aus den letzten 7 ganzen Tagen; heute ist noch nicht vorbei"))
             if let s = costs.saving(today: Self.today()) {
@@ -184,7 +189,7 @@ struct CostsSheet: View {
         if !top.isEmpty {
             VStack(alignment: .leading, spacing: 3) {
                 Text(L("By project, 7 days", "Nach Projekt, 7 Tage")).font(.caption).foregroundStyle(.secondary)
-                ForEach(Array(top), id: \.name) { p in
+                ForEach(Array(top), id: \.rowID) { p in
                     HStack {
                         if let b = budgets[BudgetKey.key(platform: "vercel", name: p.name)], let l = CostInsights.light(week: p.build, budget: b) {
                             Circle().fill(l == .green ? Color.good : (l == .yellow ? Color.orange : Color.red)).frame(width: 8, height: 8)

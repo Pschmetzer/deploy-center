@@ -112,10 +112,30 @@ final class DiskMapModel: ObservableObject {
     @Published var error: String?
 
     /// Moves a folder to the Trash (never deletes it) and takes it and what lies inside it off the map.
+    /// The last move to the Trash, to put it back from the banner: where it was, where it is, what left the map.
+    struct Undo { let original: URL; let trashed: URL; let removed: [DiskMap.Node] }
+    @Published var undo: Undo?
+
+    func undoRecycle() {
+        guard let u = undo else { return }
+        do {
+            try FileManager.default.moveItem(at: u.trashed, to: u.original)
+            map?.nodes.append(contentsOf: u.removed)
+            undo = nil
+            DiskModel.shared.done = L("Put back: ", "Zurückgelegt: ") + DiskMapText.short(u.original.path)
+            DiskModel.shared.poll()
+        } catch {
+            self.error = L("Could not put it back (it may be gone from the Trash): ", "Ließ sich nicht zurücklegen (evtl. nicht mehr im Papierkorb): ") + error.localizedDescription
+            undo = nil
+        }
+    }
+
     func recycle(_ n: DiskMap.Node) async {
         do {
-            _ = try await NSWorkspace.shared.recycle([URL(fileURLWithPath: n.path)])
+            let moved = try await NSWorkspace.shared.recycle([URL(fileURLWithPath: n.path)])
+            let removed = map?.nodes.filter { $0.path == n.path || $0.path.hasPrefix(n.path + "/") } ?? []
             map?.nodes.removeAll { $0.path == n.path || $0.path.hasPrefix(n.path + "/") }
+            if let t = moved.values.first { undo = Undo(original: URL(fileURLWithPath: n.path), trashed: t, removed: removed) }
             DiskModel.shared.done = L("Moved to the Trash: ", "In den Papierkorb gelegt: ") + DiskMapText.short(n.path)
             DiskModel.shared.poll()
         } catch { self.error = error.localizedDescription }
@@ -164,6 +184,14 @@ struct DiskMapSection: View {
             if let e = model.error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
             if let e = disk.error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
             if let d = disk.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+            if let u = model.undo {
+                HStack {
+                    Label(L("Moved to the Trash: ", "In den Papierkorb gelegt: ") + DiskMapText.short(u.original.path), systemImage: "trash")
+                    Button(L("Undo", "Rückgängig")) { model.undoRecycle() }
+                    Button { model.undo = nil } label: { Image(systemName: "xmark") }.buttonStyle(.borderless)
+                }
+                .font(.callout).padding(8).background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.12)))
+            }
             if let m = model.map { content(m) }
             DiskDupesView()
         }

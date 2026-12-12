@@ -653,6 +653,58 @@ expect "restore: cloned back with .env" "$(cat "$A/code/ok/app.js") $(cat "$A/co
 expect "restore: the record is gone" "$(jq length "$DEPLOYS_CONFIG/disk/archived.json")" 0
 expect "restore: an unknown name fails" "$(cli disk restore nope >/dev/null 2>&1 && echo ran || echo refused)" refused
 
+# disk idle: idle folders under the clean roots, rated with reasons and a plan; apply moves only the plan to the Trash.
+I="$tmp/idle"; IC="$I/code"; mkdir -p "$IC"
+printf '{"roots":["%s"]}' "$IC" > "$DEPLOYS_CONFIG/clean.json"
+rnd() { mkdir -p "$(dirname "$1")"; head -c "$2" /dev/urandom > "$1"; }
+# A training run with step checkpoints and its final file; one without a final; a model copy of the Hugging Face cache.
+for s in 000000500 000001000 000001500; do rnd "$IC/lora-alpha/demo_$s.safetensors" 1100000; done
+rnd "$IC/lora-alpha/demo.safetensors" 1100000; echo "lr: 1e-4" > "$IC/lora-alpha/config.yaml"
+for s in 000000500 000001000; do rnd "$IC/lora-beta/beta_$s.safetensors" 1100000; done
+rnd "$HOME/.cache/huggingface/hub/models--made-up--base/blobs/0a1b" 1300000
+mkdir -p "$IC/zoo/base-copy"; cp "$HOME/.cache/huggingface/hub/models--made-up--base/blobs/0a1b" "$IC/zoo/base-copy/base.safetensors"
+# A folder another, active project names; one with a marker; a finished benchmark; a render with its video.
+rnd "$IC/zoo/shared-weights/w.safetensors" 1100000
+mkdir -p "$IC/zoo/live-app"; echo 'W = "../shared-weights/w.safetensors"' > "$IC/zoo/live-app/train.py"
+rnd "$IC/keep-this/data.bin" 4096; echo "made-up" > "$IC/keep-this/NICHT-LOESCHEN.txt"
+mkdir -p "$IC/zoo/bench-sort"; echo "# Result: the made-up variant is 2x faster" > "$IC/zoo/bench-sort/ERGEBNIS.md"
+echo 'print("bench")' > "$IC/zoo/bench-sort/run.py"; rnd "$IC/zoo/bench-sort/samples/m1.npy" 300000; mkdir -p "$IC/zoo/bench-sort/venv/lib"; echo x > "$IC/zoo/bench-sort/venv/lib/a.py"
+rnd "$IC/clip-render/out/final.mp4" 400000; echo "notes" > "$IC/clip-render/README.md"
+# A checkout with a commit on no remote.
+git init -q "$IC/unpushed-tool"; echo x > "$IC/unpushed-tool/a.txt"
+git -C "$IC/unpushed-tool" add -A; git -C "$IC/unpushed-tool" -c user.email=t@t -c user.name=t commit -q -m local
+find "$IC" "$HOME/.cache/huggingface" -mindepth 1 -exec touch -t 202001020304 {} +
+touch "$IC/zoo/live-app/train.py"
+idle="$(DEPLOYS_IDLE_MIN_MB=0 json=1 cli disk idle --json --refresh)"
+rating() { echo "$idle" | jq -r --arg n "$1" '.folders[] | select(.name == $n) | .rating'; }
+expect "idle: the active folder is not listed" "$(echo "$idle" | jq -r '[.folders[].name] | index("live-app")')" null
+expect "idle: marker file keeps" "$(rating keep-this) $(echo "$idle" | jq -r '.folders[] | select(.name == "keep-this") | .reasons[0].code')" "red marker"
+expect "idle: checkpoints with a final file are safe" "$(rating lora-alpha)" green
+expect "idle: the checkpoints go, the final and the config stay" "$(echo "$idle" | jq -c '.folders[] | select(.name == "lora-alpha") | [([.goes[].path] | sort), ([.stays[].path] | sort)]')" \
+  '[["demo_000000500.safetensors","demo_000001000.safetensors","demo_000001500.safetensors"],["config.yaml","demo.safetensors"]]'
+expect "idle: without a final the last step stays" "$(echo "$idle" | jq -c '.folders[] | select(.name == "lora-beta") | [.rating, [.goes[].path], [.stays[].path]]')" \
+  '["green",["beta_000000500.safetensors"],["beta_000001000.safetensors"]]'
+expect "idle: weights identical to the Hugging Face cache are safe" "$(rating base-copy) $(echo "$idle" | jq -r '.folders[] | select(.name == "base-copy") | .reasons[0].code')" "green duplicates"
+expect "idle: a folder named by an active project keeps" "$(rating shared-weights) $(echo "$idle" | jq -r '.folders[] | select(.name == "shared-weights") | .reasons[0].arg | split("/") | last')" "red train.py"
+expect "idle: commits on no remote keep" "$(rating unpushed-tool) $(echo "$idle" | jq -r '.folders[] | select(.name == "unpushed-tool") | .reasons[0].code')" "red git-unpushed"
+expect "idle: a finished benchmark drops its data, keeps doc and script" "$(echo "$idle" | jq -c '.folders[] | select(.name == "bench-sort") | [.rating, ([.goes[].path] | sort), ([.stays[].path] | sort)]')" \
+  '["green",["samples","venv"],["ERGEBNIS.md","run.py"]]'
+expect "idle: a video output is your call" "$(rating clip-render)" yellow
+expect "idle: green total" "$(echo "$idle" | jq '.greenKB == ([.folders[] | select(.rating == "green") | .freesKB] | add) and .greenKB > 0')" true
+expect "idle: the text list" "$(DEPLOYS_IDLE_MIN_MB=0 cli disk idle | grep -c '^  \[')" 8
+# apply: red and yellow refused, without --yes nothing moves, with --yes exactly the plan goes to the Trash.
+expect "idle apply: red refused" "$(DEPLOYS_IDLE_MIN_MB=0 cli disk idle apply keep-this --yes >/dev/null 2>&1 && echo ran || echo refused)" refused
+expect "idle apply: yellow needs --include-yellow" "$(DEPLOYS_IDLE_MIN_MB=0 cli disk idle apply clip-render --yes 2>&1 | grep -c include-yellow)" 1
+DEPLOYS_IDLE_MIN_MB=0 cli disk idle apply lora-alpha >/dev/null 2>&1
+expect "idle apply: without --yes nothing moves" "$(ls "$IC/lora-alpha" | wc -l | tr -d ' ')" 5
+res="$(DEPLOYS_IDLE_MIN_MB=0 json=1 cli disk idle apply "$IC/lora-alpha" --yes --json)"
+expect "idle apply: result" "$(echo "$res" | jq -c '{moved, count, failed}')" '{"moved":true,"count":3,"failed":0}'
+expect "idle apply: only the planned paths left" "$(ls "$IC/lora-alpha" | tr '\n' ' ')" "config.yaml demo.safetensors "
+expect "idle apply: they are in the Trash" "$(ls "$HOME/.Trash" | grep -c '^demo_0')" 3
+expect "idle apply: the list drops the folder" "$(jq -r '[.folders[].name] | index("lora-alpha")' "$DEPLOYS_CONFIG/disk/idle.json")" null
+touch -t 202001020304 "$IC/zoo/bench-sort/run.py"; rnd "$IC/zoo/bench-sort/samples/m2.npy" 1000; touch -t 202001020304 "$IC/zoo/bench-sort/samples/m2.npy" "$IC/zoo/bench-sort/samples"
+rm -rf "$IC/zoo/bench-sort/venv"
+expect "idle apply: a changed plan is refused" "$(DEPLOYS_IDLE_MIN_MB=0 cli disk idle apply bench-sort --yes 2>&1 | grep -c 'changed since')" 1
 # `disk large` and `disk apps` (lib/disklarge.sh): a made-up home with big files in every folder group, things that
 # must be left out, and apps (one installed twice, one unused). Nothing may be deleted or changed.
 L="$tmp/large"; mkdir -p "$L"
