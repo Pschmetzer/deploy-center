@@ -18,8 +18,8 @@
 # lock locks/prs.<owner>__<name> and its own state file), as many at once as there are workers. The round holds the global
 # lock locks/prs, so the normal 5-minute pass waits meanwhile. Workers have no caps and may merge several PRs per base.
 # After a round that merged something: `deploy-changed --yes --skip-failed` (set deploy off to leave going live to you),
-# and autofix without caps when a routine is set up (set autofix off to leave it). A round waits while memory or swap is
-# tight (the same brake as deploys prs) or the load is above 90 % of the cores; the Mac must never hang.
+# and autofix without caps when a routine is set up (set autofix off to leave it). A round waits only while memory or swap is
+# tight (the same brake as deploys prs); CPU load never stops merging. The Mac must never hang.
 # What `prs run` allows still holds: autoResolve and autoMerge (prs.json) decide what a worker may do at all.
 # Settings: speed.json, state: speed-state.json in the config folder. Sourced by deploys; uses CONFIG_DIR, SELF, job_on,
 # job_off, job_plist, prs_report, prs_brake, prs_conf, job_lock, job_unlock (lib/x-joblock.sh), af_routine, atomic_write, die, die_usage, json.
@@ -60,12 +60,9 @@ speed_load() {
 }
 speed_workers() { local w; w="$(speed_conf | jq -r .workers)"; [ "$w" -gt 0 ] 2>/dev/null || w="$(speed_cpus)"; echo "$w"; }
 
-# speed_brake: why a round waits now, or nothing. Memory and swap as deploys prs; the load only above 90 % of the cores.
-speed_brake() {
-  local b; b="$(prs_brake 2>/dev/null || true)"
-  if [ -n "$b" ]; then printf '%s' "$b"; return 0; fi
-  awk -v l="$(speed_load)" -v c="$(speed_cpus)" 'BEGIN { if (l + 0 >= 0.9 * c) printf "load %.1f on %d cores (90 %% or more)", l, c }'
-}
+# speed_brake: why a round waits now, or nothing. Only memory and swap (as deploys prs): merging must never stop for CPU
+# load. A busy CPU only slows a round down; with the load guard on, it runs with fewer workers instead.
+speed_brake() { prs_brake 2>/dev/null || true; }
 
 # speed_backlog <report>: the pull requests a round can work on (ready, behind, conflict, queued).
 speed_backlog() { jq '[.prs[]? | select(.state == "ready" or .state == "behind" or .state == "conflict" or .state == "queued")] | length' <<<"$1"; }
