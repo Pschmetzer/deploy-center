@@ -149,6 +149,7 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_ledger` | `deploys ledger --json` | Estimate: builds skipped and minutes and USD saved since auto-deploy was turned off. |
 | `deploys_deploy(project, preview?, force?)` | `deploys <platform> deploy-json <p> [--preview]` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1` (or `preview`). Any platform `deploys` knows; the CLI checks the deploy window and approvals. Returns `id`, `url`, `state`. No preview on Render. A production deploy of a project with nothing waiting needs `force: true`. |
 | `deploys_rollback(project)` | `deploys <platform> rollback <p>` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1`. Production back to the deploy that was live before. |
+| `deploys_cancel(project, id)` | `deploys cancel <platform>:<p> <id>` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1` (or `preview`). Stops one build that is queued or building, by the `id` `deploys_deploy` returned; what is live stays live. Asks the human like a deploy; not counted against the limits (it starts nothing). Refused on a platform whose `caps.cancel` is false. |
 
 `deploys_simulate` and `deploys_ledger` answer "what does auto-deploy cost us?" and "what did
 turning it off save?". Their numbers are estimates from pushes on GitHub and each project's average
@@ -274,7 +275,7 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
 
 | Env | Default | |
 |---|---|---|
-| `DEPLOYS_MCP_ALLOW_DEPLOY` | off | `1` adds `deploys_deploy` and `deploys_rollback`. `preview` adds only `deploys_deploy`, for preview deploys. |
+| `DEPLOYS_MCP_ALLOW_DEPLOY` | off | `1` adds `deploys_deploy`, `deploys_rollback` and `deploys_cancel`. `preview` adds only `deploys_deploy`, for preview deploys, and `deploys_cancel`. |
 | `DEPLOYS_MCP_CONFIRM` | `ask` | `ask`: the server asks you (elicitation) and refuses clients that cannot ask. `client`: rely on the client's own approval (for Claude Desktop and other clients without elicitation). |
 | `DEPLOYS_MCP_ALLOW_REPOS` | the repos of `deploys_list` | `deploys_ci` and `deploys_sessions` answer only for repos of your own projects. Add more as `owner/name,owner/name`, or `*` for every repo the GitHub token sees. |
 | `DEPLOYS_CONFIG` | `~/.config/deploys` | Where the server keeps `mcp-starts.json` (the hourly start cap) and the CLI its settings. |

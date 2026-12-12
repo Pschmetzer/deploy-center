@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- MCP server: `deploys_cancel(project, id)` stops one queued or running build (the id `deploys_deploy` returned), after the human's yes, with `DEPLOYS_MCP_ALLOW_DEPLOY` on; what is live stays live.
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
 
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.
