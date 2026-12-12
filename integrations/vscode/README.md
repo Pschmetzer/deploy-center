@@ -50,6 +50,11 @@ The `deploys` CLI, which comes with the free Mac app. It is looked for in this o
 
 Without it, the status bar says `deploys not found` and offers the download and the setting.
 
+`deploys` gets only part of the editor's environment: the system basics, proxies, `DEPLOYS_*` and the
+keys of the hosts (`VERCEL_TOKEN`, `RENDER_API_KEY`, `FLY_API_TOKEN` … and their `<NAME>_CMD`). If a
+key command needs more (`op read` with `OP_SERVICE_ACCOUNT_TOKEN`, Vault's `VAULT_ADDR`), list those
+names in `DEPLOYS_PASS_ENV`, comma separated, in the environment the editor starts with.
+
 In a remote window (SSH, WSL, Dev Container) the extension runs on your own machine, where the app
 and your logins are (`extensionKind: ui`). It cannot read the remote folder's git remotes from
 there, so with `deployCenter.scope` set to `auto` it shows every project.

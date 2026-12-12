@@ -176,6 +176,10 @@ jobs:
         run: bash tests/prs-tests.sh
       - name: Local check of pull requests without CI (deploys prs check)
         run: bash tests/prscheck-tests.sh
+      - name: PR check refusal tests
+        run: bash tests/prscheck-merge-tests.sh
+      - name: Local check in large groups, per base (deploys prs check)
+        run: bash tests/prscheck-groups-tests.sh
       - name: Clean tests (deploys clean)
         run: bash tests/clean-tests.sh
       - name: Disk tests (deploys disk)
@@ -419,6 +423,8 @@ jobs:
         run: bash tests/prs-tests.sh
       - name: Local check of pull requests without CI (deploys prs check)
         run: bash tests/prscheck-tests.sh
+      - name: Local check in large groups, per base (deploys prs check)
+        run: bash tests/prscheck-groups-tests.sh
       - name: Clean tests (deploys clean)
         run: bash tests/clean-tests.sh
       - name: Disk tests (deploys disk)
@@ -635,12 +641,15 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: No personal data in commit messages
-        # bash: -eo pipefail, so a failing git log fails the step instead of checking nothing.
-        shell: bash
+      - name: No personal data in the commits
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-        run: git log --format=%B "$BASE..HEAD" | scripts/check-public.sh --stdin
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # A fork's author picks their own commit address: only our own branches are held to no-reply ones.
+          FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          if [ "$FORK" = true ]; then export DEPLOYS_SKIP_IDENTITY=1; fi
+          scripts/check-public.sh --commits "$BASE..$HEAD_SHA"
 
   changelog:
     # A change to the CLI, its providers and lib/, the integrations, the app, the iPhone app and widgets, the install script, the scripts or the docs should say so in CHANGELOG.md. A warning, not a failure:

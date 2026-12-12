@@ -245,5 +245,13 @@ expect "ci.yml: the weekly flaky job keeps its history in the cache" "$(sed -n '
 expect "CODEOWNERS: lib/ and site/install.sh" "$(grep -c '^/lib/ \|^/site/install.sh ' .github/CODEOWNERS)" "2"
 expect "examples pin the current release" "$(grep -h 'DEPLOYS_VERSION: "' examples/*.yml | grep -vc "\"$(cat VERSION)\"")" "0"
 
+# check-strings.py: a short German docs page has to link the English one near the top
+cs="$tmp/strings-root"; mkdir -p "$cs/scripts" "$cs/docs"; cp scripts/check-strings.py "$cs/scripts/"
+awk 'BEGIN { for (i = 0; i < 100; i++) print "a long English line" }' > "$cs/docs/X.md"
+printf '# X\n\nkurz\n' > "$cs/docs/X.de.md"
+python3 -I "$cs/scripts/check-strings.py" >/dev/null 2>&1; expect "strings: a short German page without the link fails" "$?" 1
+printf '# X\n\nKurzfassung, vollständig: [X.md](X.md).\n' > "$cs/docs/X.de.md"
+python3 -I "$cs/scripts/check-strings.py" >/dev/null 2>&1; expect "strings: with the link it passes" "$?" 0
+
 echo
 [ "$fails" -eq 0 ] && echo "All round-10 tests passed." || { echo "$fails failed."; exit 1; }
