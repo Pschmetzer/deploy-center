@@ -89,7 +89,7 @@ expect "rollback: a site with one release has nowhere to go" "$( (firebase_rollb
 expect "status: a release id" "$(firebase_status alpha r-live-2)" "$(printf 'r-live-2\tready\tFINALIZED')"
 expect "status: an odd id is refused before a call" "$(: > "$CALLS"; (firebase_status alpha '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
 expect "latest" "$(firebase_latest alpha)" "$(printf 'r-live-2\tready\tFINALIZED')"
-expect "latest: a site without a release is none" "$(firebase_latest delta)" "$(printf 'none\t\t?')"
+expect "latest: a site without a release is none" "$(firebase_latest delta)" "$(printf 'none\t\tnone')"
 expect "url and dashboard" "$(firebase_url alpha):$(firebase_url alpha --dashboard)" "https://alpha.web.app:https://console.firebase.google.com/project/fixture-project/hosting/sites/alpha"
 
 for f in "firebase_off alpha" "firebase_cancel alpha x" "firebase_logs alpha 10"; do
