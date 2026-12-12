@@ -84,6 +84,7 @@ deploys disk clear hf-old [--yes] [--json]   # Hugging Face hub cache: snapshot 
 deploys disk clear installers|app-leftovers|mail-downloads|ios-leftovers|xcode-archives|logs [--yes] [--json]   # old installers, data of removed apps (both to the Trash), Mail attachment copies, old device support and iOS updates, Xcode archives older than 90 days (to the Trash), logs older than 14 days (a plan without --yes; docs/PERF.md)
 deploys disk clear ios-backups [--json] | --yes --only <folder>   # iPhone and iPad backups with device and date; one at a time to the Trash
 deploys disk clear ai-models [--json]   # local AI models (Ollama, LM Studio, torch, Whisper, Hugging Face) with the command of each tool to remove one; shown only
+deploys disk clear media-caches [--yes] [--json]   # Render Files and Proxy Media in Final Cut Pro libraries, Previews and Smart Previews next to Lightroom catalogs, of those unchanged for 30 days (DEPLOYS_MEDIA_DAYS); never while the app runs; the app makes them again
 deploys disk clear docker-volumes [--yes] [--json]   # docker volume prune -f: volumes no container uses, with their data (a plan without --yes; never automatic)
 deploys disk schedule on|off|status [--min-free 100] [--yes]   # the perf agent runs `disk free --yes` when less than <GB> are free (docs/PERF.md)
 deploys disk history [--json]   # the free space the perf agent records once an hour (90 days kept), GB/day over the last 7 days and the days until full (null while space grows)
