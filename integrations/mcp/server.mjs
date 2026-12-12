@@ -777,6 +777,25 @@ const tools = [
     run: () => textOf(["local-sessions", "--json"], { mask: true }),
   },
   {
+    name: "deploys_desktop_sessions",
+    description:
+      "Finished, idle Claude desktop sessions across every Claude account on this Mac (deploys desktop-sessions --json): `candidates` per session with the account label, title, " +
+      "folder, pull requests, lastActivity (unix seconds), idleMin and pid (null when its process is already gone). A candidate is done (every pull request merged or closed) or has no pull request and no running process, " +
+      "has been idle for `idleHours` hours (default 4; pass idleHours to change it), and is never running, waiting on the human, pinned, or holding an open pull request. " +
+      "Also `totals` for all open sessions. Read-only. Ending the candidates' processes is deploys_desktop_close (the human confirms); archiving stays with the Claude app's sidebar.",
+    inputSchema: {
+      type: "object",
+      properties: { idleHours: { type: "integer", minimum: 1, maximum: 720, description: "Inactivity threshold in hours (default 4)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Finished Claude desktop sessions", ...READ },
+    json: true,
+    run: async (a) => {
+      const raw = JSON.parse(await textOf(["desktop-sessions", "--json", ...(Number.isInteger(a?.idleHours) ? ["--idle-hours", String(a.idleHours)] : [])], { mask: true }));
+      return JSON.stringify(scrub({ idleHours: raw.idleHours, totals: raw.totals, candidates: raw.candidates ?? [] }));
+    },
+  },
+  {
     name: "deploys_control_list",
     description:
       "The Claude Code sessions on this Mac as they report themselves through the deploy-center plugin (option session_control; deploys control list --json): " +
@@ -1609,6 +1628,30 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
         "The session reads this as your words. Send it?",
       );
       return textOf(["control", "send", a.session, ...(a.text ? [a.text] : []), ...(a.stop ? ["--stop"] : []), "--json"]);
+    },
+  },
+  {
+    name: "deploys_desktop_close",
+    description:
+      "End the processes of the finished, idle Claude desktop sessions that are still running, across every account on this Mac (deploys desktop-sessions close --yes). " +
+      "Same candidates as deploys_desktop_sessions (done or no pull request, idle for idleHours, default 4; never running, waiting, pinned or with an open pull request). " +
+      "This frees memory; it does not archive anything and does not touch the app's files (archiving stays with the Claude app). " +
+      "Call deploys_desktop_sessions first and name the sessions to the human. The server asks the human itself and ends nothing without that yes.",
+    inputSchema: {
+      type: "object",
+      properties: { idleHours: { type: "integer", minimum: 1, maximum: 720, default: 4, description: "Inactivity threshold in hours." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "End finished Claude desktop sessions", readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    json: true,
+    run: async (a) => {
+      const h = String(Number.isInteger(a?.idleHours) ? a.idleHours : 4);
+      const dry = JSON.parse(await textOf(["desktop-sessions", "--json", "--idle-hours", h], { mask: true }));
+      const live = (dry.candidates ?? []).filter((c) => c.live);
+      if (!live.length) return JSON.stringify({ ended: 0, note: "No finished session with a running process has been idle that long. Nothing ended." });
+      const list = live.slice(0, 20).map((c) => `${scrub(c.account)}: ${scrub(c.title || c.folder)}`).join("\n") + (live.length > 20 ? `\n… and ${live.length - 20} more` : "");
+      await confirmWithHuman(`End ${live.length} finished Claude desktop session(s), idle ${h} h or more:\n${list}`, "Only their processes end (frees memory); nothing is archived. Confirm?");
+      return textOf(["desktop-sessions", "close", "--idle-hours", h, "--yes"], { mask: true }).then((t) => JSON.stringify({ ended: live.length, output: scrub(t) }));
     },
   },
   {

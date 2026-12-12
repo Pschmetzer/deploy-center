@@ -7,8 +7,7 @@
 # The ids run through disk_clear_more (lib/diskextra.sh): disk_apps_list / disk_apps_run / disk_apps_what.
 # Sourced by deploys.
 
-# shellcheck disable=SC2034  # read by disk_clear_more (lib/diskextra.sh)
-DISK_CLEAR_APPS="hf-old"
+disk_apps_ids() { echo "hf-old"; }  # the ids disk_clear_more (lib/diskextra.sh) takes from here
 
 disk_hf_hub() { printf '%s' "${HF_HUB_CACHE:-${HF_HOME:-$HOME/.cache/huggingface}/hub}"; }
 
@@ -22,8 +21,12 @@ disk_hf_old_paths() {
   if [ -d "$repo/refs" ]; then
     keep="$(find "$repo/refs" -type f 2>/dev/null | while IFS= read -r r; do tr -d ' \n\r' < "$r"; echo; done | grep -E '^[0-9a-f]{7,64}$' | sort -u)"
   fi
-  # shellcheck disable=SC2012  # names are commit hashes
-  [ -n "$keep" ] || keep="$(ls -t "$repo/snapshots" 2>/dev/null | head -n 1)"
+  if [ -z "$keep" ]; then
+    for s in "$repo/snapshots"/*/; do
+      s="${s%/}"; [ -d "$s" ] || continue
+      if [ -z "$keep" ] || [ "$s" -nt "$repo/snapshots/$keep" ]; then keep="${s##*/}"; fi
+    done
+  fi
   [ -n "$keep" ] || return 0
   # The blobs the kept snapshots link to (snapshots/<rev>/<file> -> ../../blobs/<hash>).
   local used=""

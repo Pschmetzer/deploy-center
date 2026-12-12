@@ -10,7 +10,8 @@ import AppKit
 import SwiftUI
 
 struct DesktopSessionsSnapshot: Decodable, Equatable {
-    struct Totals: Decodable, Equatable { let accounts: Int; let open: Int; let done: Int; let waiting: Int; let running: Int; let stopped: Int; let accountsWithDone: Int }
+    struct Totals: Decodable, Equatable { let accounts: Int; let open: Int; let done: Int; let waiting: Int; let running: Int; let stopped: Int; let closable: Int?; let accountsWithDone: Int }
+    struct Candidate: Decodable, Equatable { let account: String; let title: String; let folder: String; let live: Bool; let pids: [Int] }
     struct PR: Decodable, Equatable { let state: String; let number: Int? }
     struct Session: Decodable, Equatable, Identifiable {
         let id: String
@@ -38,6 +39,8 @@ struct DesktopSessionsSnapshot: Decodable, Equatable {
     }
     let totals: Totals
     let accounts: [Account]
+    let idleHours: Int?
+    let candidates: [Candidate]?
 }
 
 enum DesktopSessionsText {
@@ -76,6 +79,9 @@ enum DesktopSessionsText {
         if let u = URL(string: s.openUrl), u.scheme == "claude" { NSWorkspace.shared.open(u) }
     }
 
+    /// Done or PR-less sessions idle for the threshold (default 4 h) that still have a process: what "End finished sessions" ends.
+    static func closable(_ s: DesktopSessionsSnapshot) -> [DesktopSessionsSnapshot.Candidate] { (s.candidates ?? []).filter { $0.live } }
+
     static let hint = L("Archiving is done by the Claude app: turn on “Auto-archive sessions when their pull request closes” (Settings → Claude Code) in this account.",
                         "Das Archivieren macht die Claude-App: in diesem Konto „Auto-archive sessions when their pull request closes“ einschalten (Einstellungen → Claude Code).")
 }
@@ -102,6 +108,26 @@ final class DesktopSessionsMonitor: ObservableObject {
                 try? await Task.sleep(nanoseconds: 300_000_000_000 * UInt64(f))
             }
         }
+    }
+
+    /// End the processes of the finished, idle sessions: only from a click, after the person said yes. It never writes the
+    /// app's session files and never archives; that stays with the Claude app.
+    func closeFinished() async {
+        guard let s = snapshot else { return }
+        let list = DesktopSessionsText.closable(s)
+        guard !list.isEmpty else { return }
+        let a = NSAlert()
+        a.messageText = L("End \(list.count) finished sessions?", "\(list.count) fertige Sitzungen beenden?")
+        a.informativeText = list.prefix(12).map { "• " + Demo.mask($0.title.isEmpty ? $0.folder : $0.title) + " (" + $0.account + ")" }.joined(separator: "\n")
+            + L("\n\nOnly the sessions' processes end (this frees memory). Archiving stays with the Claude app.",
+                "\n\nNur die Prozesse der Sitzungen werden beendet (das spart Arbeitsspeicher). Archivieren bleibt Sache der Claude-App.")
+        // The safe answer is the default (Return).
+        a.addButton(withTitle: L("Keep them", "Behalten"))
+        a.addButton(withTitle: L("End sessions", "Sitzungen beenden")).hasDestructiveAction = true
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertSecondButtonReturn else { return }
+        _ = try? await Tool.run(["desktop-sessions", "close", "--idle-hours", String(s.idleHours ?? 4), "--yes"], timeout: 60)
+        await refresh()
     }
 
     func refresh() async {
@@ -207,11 +233,15 @@ struct DesktopSessionsMenuSection: View {
                     Text(DesktopSessionsText.hint).font(.caption)
                 }
                 Divider()
+                let n = DesktopSessionsText.closable(s).count
+                Button(L("End finished sessions (\(n)) …", "Fertige Sitzungen beenden (\(n)) …")) {
+                    Task { await mon.closeFinished() }
+                }.disabled(n == 0)
                 Toggle(L("Keep idle sessions going automatically", "Untätige Sitzungen automatisch weiterlaufen lassen"), isOn: Binding(
                     get: { nudge },
                     set: { nudge = $0; NudgeSetting.enabled = $0 }))
                 Toggle(L("Notify when a session stopped (limit, error, cut off)", "Melden, wenn eine Sitzung stehen bleibt (Limit, Fehler, Abbruch)"), isOn: $stoppedNotify)
-                Text(L("Read-only: Deploy Center archives and resumes nothing.", "Nur lesend: Deploy Center archiviert nichts und setzt nichts fort."))
+                Text(L("Deploy Center ends a session's process only after you confirm; it archives and resumes nothing.", "Deploy Center beendet den Prozess einer Sitzung nur nach deiner Bestätigung; es archiviert und setzt nichts fort."))
             }
         }
     }

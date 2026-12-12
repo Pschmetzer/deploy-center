@@ -253,13 +253,14 @@ coolify_json() {
   # a time (one after another took seconds for many apps), a file each, read once at the end.
   _COOLIFY_KEY="$(coolify_key)" || die "Could not list Coolify applications"
   tmpd="$(mktemp -d)"
+  local lim; lim="$(parallel_limit 8)"   # once, not per app
   while IFS= read -r uuid; do
     [ -n "$uuid" ] || continue
     n=$((n + 1))
     ( coolify_app_full "$uuid" "$apps" > "$tmpd/$n.json" ) &
     pids+=("$!")
     # Only these jobs are waited for (not others of the calling shell).
-    [ $((n % $(parallel_limit 8))) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
+    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
   done < <(echo "$apps" | jq -r '.[].uuid')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
