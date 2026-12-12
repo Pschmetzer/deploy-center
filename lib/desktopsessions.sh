@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # lib/desktopsessions.sh — `deploys desktop-sessions [--json]`: the Code sessions of the Claude desktop app, for every
-# account signed in on this Mac, and which of them are done but still open (not archived). Read-only: it never writes,
-# archives or ends anything. Archiving is the Claude app's own job: "Auto-archive sessions when their pull request
+# account signed in on this Mac, and which of them are done but still open (not archived). It writes only its own
+# claude-accounts.json (what it saw of each account's auto-archive settings); it never archives or ends anything. Archiving is the Claude app's own job: "Auto-archive sessions when their pull request
 # closes" (Settings → Claude Code), once in each account. Bash 3.2.
 #
 # Sources (read-only, docs/LOCAL-SESSIONS.md):
@@ -278,6 +278,51 @@ dsess_judge() {  # dsess_judge <files> <live> <agents> <activeOrg> <conf> <now> 
        hint: (if ($accounts | any(.done > 0)) then "Turn on \"Auto-archive sessions when their pull request closes\" (Claude app, Settings → Claude Code) in every account that has done sessions." else null end)}'
 }
 
+# Claude accounts and their auto-archive settings. The desktop app keeps ccAutoArchiveOnPrClose and
+# ccAutoArchiveInactiveDays (claude_desktop_config.json, preferences) for the account signed in now only, so Deploy
+# Center remembers what it saw for each account in claude-accounts.json (config folder): the signed-in account is the
+# one whose session files changed last (within 30 min). Accounts come from the session folders and the per-account keys
+# of the desktop config, so one that was connected before stays listed. Read: these settings, Remote Control, keep awake,
+# scheduled tasks (signed-in account only) and the per-account bypass opt-in; nothing else.
+DSESS_ACCTS="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/claude-accounts.json"
+dsess_desktop_conf() {
+  if [ -n "${DEPLOYS_DESKTOP_SESSIONS_FIXTURE:-}" ]; then cat "$DEPLOYS_DESKTOP_SESSIONS_FIXTURE/desktop_config.json" 2>/dev/null || echo '{}'
+  else cat "$HOME/Library/Application Support/Claude/claude_desktop_config.json" 2>/dev/null || echo '{}'; fi
+}
+dsess_desktop_account() {  # the account folder with the newest session file, if it changed within 30 minutes
+  local base f; base="$(dsess_base)"; [ -d "$base" ] || return 0
+  f="$(find "$base" -mindepth 3 -maxdepth 3 -name 'local_*.json' -mmin -30 -print 2>/dev/null | while IFS= read -r x; do printf '%s\t%s\n' "$(mtime "$x" 2>/dev/null || echo 0)" "$x"; done | sort -rn | head -1 | cut -f2)"
+  [ -n "$f" ] || return 0
+  f="${f#"$base"/}"; echo "${f%%/*}"
+}
+dsess_accounts() {  # dsess_accounts <snapshot>: the snapshot with .claudeAccounts added; remembers what it saw
+  local snap="$1" conf acct now mem
+  conf="$(dsess_desktop_conf)"; acct="$(dsess_desktop_account)"; now="$(dsess_now)"
+  mem="$(cat "$DSESS_ACCTS" 2>/dev/null || echo '{}')"; jq -e 'type == "object"' >/dev/null 2>&1 <<<"$mem" || mem='{}'
+  mem="$(jq -c --argjson c "$conf" --argjson s "$snap" --arg a "$acct" --argjson now "$now" '
+    (([$s.accounts[]?.id] + ([$c.preferences // {} | to_entries[] | select(.key | endswith("ByAccount")) | .value | objects | keys[]]))
+      | map(select(type == "string" and test("^[0-9a-fA-F-]{8,}$"))) | unique) as $ids
+    | (.accounts // {}) as $old
+    | {accounts: (reduce $ids[] as $i ($old; .[$i] = ((.[$i] // {firstSeen: $now}) + {lastSeen: $now})))}
+    | if $a != "" and (.accounts[$a] != null) then
+        .accounts[$a].autoArchive = {onPrClose: ($c.preferences.ccAutoArchiveOnPrClose // false),
+                                     inactiveDays: ($c.preferences.ccAutoArchiveInactiveDays // 0), seenAt: $now}
+        | .accounts[$a].settings = {remoteControl: ($c.preferences.ccRemoteControlDefaultEnabled // false),
+                                    keepAwake: ($c.preferences.keepAwakeEnabled // false),
+                                    scheduledTasks: ($c.preferences.ccdScheduledTasksEnabled // false), seenAt: $now}
+      else . end
+    | reduce ($ids[]) as $i (.; .accounts[$i].bypassAllowed = ($c.preferences.bypassPermissionsOptInByAccount[$i] // null))' <<<"$mem" 2>/dev/null)" || mem='{"accounts":{}}'
+  [ -n "${DEPLOYS_READONLY:-}" ] || { mkdir -p "$(dirname "$DSESS_ACCTS")"; printf '%s\n' "$mem" > "$DSESS_ACCTS.tmp.$$" && mv "$DSESS_ACCTS.tmp.$$" "$DSESS_ACCTS"; }
+  jq -c --argjson m "$mem" --arg a "$acct" '
+    ([.accounts[]? | {key: .id, value: .label}] | from_entries) as $labels
+    | .claudeAccounts = [$m.accounts | to_entries[] | .key as $k | .value as $v
+        | {id: $k, short: ($k | gsub("[^0-9a-fA-F]"; "") | .[0:8]),
+           label: ($labels[$k] // "Account (\($k | gsub("[^0-9a-fA-F]"; "") | .[0:8]))"),
+           active: ($k == $a), lastSeen: $v.lastSeen, autoArchive: ($v.autoArchive // null),
+           settings: ($v.settings // null), bypassAllowed: ($v.bypassAllowed // null)}]
+      | .claudeAccounts |= sort_by(.label)' <<<"$snap"
+}
+
 dsess_snapshot() {
   local now files live agents org tails
   now="$(dsess_now)"
@@ -287,7 +332,7 @@ dsess_snapshot() {
   org="$(dsess_active_org)"
   tails="$(jq -r '.[] | select((.prs | length) == 0 or (.prs | any(.state == "OPEN"))) | .cli[]' <<<"$files" | dsess_tails)"
   [ -n "$tails" ] || tails='{}'
-  dsess_judge "$files" "$live" "$agents" "$org" "$(dsess_conf)" "$now" "$tails" "$(dsess_active_account)"
+  dsess_accounts "$(dsess_judge "$files" "$live" "$agents" "$org" "$(dsess_conf)" "$now" "$tails" "$(dsess_active_account)")"
 }
 
 dsess_print() {
@@ -306,6 +351,12 @@ dsess_print() {
       (.sessions[] | select(.state == "stopped") | "  stopped  \(name) — \(.folder) — \(.stopReason)\(if .stopNote then " (\(.stopNote))" else "" end) — open: \(.openUrl)"),
       (.sessions[] | select(.state == "idle" and (.idleHours // 0) >= $ih) | "  idle \(.idleHours | age)  \(name) — \(.folder) (no pull request)"),
       (if .done > 0 then "  Archiving is the Claude app'"'"'s job: turn on \"Auto-archive sessions when their pull request closes\" (Settings → Claude Code) in this account." else empty end)),
+    (if (.claudeAccounts // []) | length > 0 then "", "Settings per Claude account (Claude → Settings → Claude Code; known once the account was signed in):",
+      (.claudeAccounts[] | "  \(.label)\(if .active then "  (signed in now)" else "" end): " +
+        (if .autoArchive == null then "unknown (sign in to this account once in Claude)"
+         else "after PR merge \(if .autoArchive.onPrClose then "ON" else "OFF" end) · inactive \(if .autoArchive.inactiveDays > 0 then "\(.autoArchive.inactiveDays) d" else "never" end)" end)
+        + (if .settings then " · Remote Control \(if .settings.remoteControl then "on" else "off" end) · keep awake \(if .settings.keepAwake then "on" else "off" end) · scheduled tasks \(if .settings.scheduledTasks then "on" else "off" end)" else "" end)
+        + (if .bypassAllowed == null then "" else " · bypass mode \(if .bypassAllowed then "allowed" else "off" end)" end)) else empty end),
     (if .activeAmbiguous then "", "Note: the signed-in org appears in several accounts; \"signed in now\" may mark more than one." else empty end),
     (if .totals.closable > 0 then "", "Ready to end (idle \(.idleHours) h or more, done or no pull request, nothing asked): \(.totals.closable). deploys desktop-sessions close  (asks first)" else empty end),
     "",
