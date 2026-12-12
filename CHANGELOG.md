@@ -52,6 +52,7 @@
 - Docs: the Coolify and deploy-hook pages are in German too (`/de/docs/coolify/`, `/de/docs/deploy-hooks/`).
 - Docs: the AWS Amplify and DigitalOcean App Platform pages are in German too (`/de/docs/aws-amplify/`, `/de/docs/digitalocean/`).
 - Docs: the Fly.io and Railway host pages in German (`/de/docs/fly-io/`, `/de/docs/railway/`); the Railway page now says plainly that `rollback` goes to the newest deployment older than the live one
+- `deploys prs`: a clone or fetch that fails no longer uses up the one conflict attempt per commit, a refused push is tried twice, a failed branch update again after 6 hours, and a failed merge names git's error line.
 - `deploys prs check`: a red pull request is run a second time before it is blamed (flaky tests), a base that passed is not checked again at the same commit, and dependencies changed in a workspace package.json lead to a new install.
 - `deploys prs`: a base with linear history gets a squash; a pull request waiting for another required check is tried again after 15 minutes instead of 6 hours; "a review is required" and the last refused merge or red check show in the list.
 - Docs: the Netlify and Cloudflare Pages host pages in German (`/de/docs/netlify/`, `/de/docs/cloudflare-pages/`)

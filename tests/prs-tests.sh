@@ -86,7 +86,7 @@ echo "\$*" >> "$tmp/gh.log"
 case "\$*" in
   *"api graphql"*) [ -f "$tmp/gh-broken" ] && { echo "HTTP 502" >&2; exit 1; }; cat "$tmp/answer.json" ;;
   *"pr merge"*) exit 0 ;;
-  *"update-branch"*) exit 0 ;;
+  *"update-branch"*) [ -f "$tmp/update-broken" ] && exit 1; exit 0 ;;
   "auth git-credential"*) exit 0 ;;
   *) exit 1 ;;
 esac
@@ -222,6 +222,21 @@ expect "prs claude: the limit, asked now" "$(PRS_CLAUDE_EMAIL=dev@example.com PR
 expect "prs claude --cached: the account now, no Claude call" "$(PRS_CLAUDE_EMAIL=new@example.com PRS_CLAUDE_PROBE=false cli prs claude --cached --json | jq -c '[.email, .down]')" '["new@example.com",false]'
 expect "another account: not down" "$(PRS_CLAUDE_EMAIL=other@example.com cli prs --json | jq -c '.claude.down')" false
 expect "Claude down: no attempt counted" "$(jq '[.attempts // {} | keys[] | select(startswith("resolve:"))] | length' <<<"$state")" 0
+
+# --- failures of the network are no attempt; a failed update is tried again after 6 hours ---
+rm -f "$DEPLOYS_CONFIG/prs-state.json"; rm -rf "$DEPLOYS_CONFIG/prs-cache"
+node 1 feat/conflict CONFLICTING DIRTY SUCCESS | jq -sc '{data: {viewer: {login: "octo"}, search: {issueCount: 1, nodes: .}}}' > "$tmp/answer.json"
+DEPLOYS_PRS_REMOTE="$tmp/nowhere" cli prs run --yes >/dev/null
+state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
+expect "clone failed: said" "$(skip 1)" "could not clone acme/web"
+expect "clone failed: no attempt counted" "$(jq '.attempts // {} | length' <<<"$state")" 0
+rm -f "$DEPLOYS_CONFIG/prs-state.json"; : > "$tmp/update-broken"; : > "$tmp/gh.log"
+node 7 feat/behind MERGEABLE BEHIND SUCCESS | jq -sc '{data: {viewer: {login: "octo"}, search: {issueCount: 1, nodes: .}}}' > "$tmp/answer.json"
+DEPLOYS_NOW=1800000000 cli prs run --yes >/dev/null; DEPLOYS_NOW=1800000300 cli prs run --yes >/dev/null
+expect "update failed: not at once again" "$(grep -c update-branch "$tmp/gh.log")" 1
+DEPLOYS_NOW=1800021700 cli prs run --yes >/dev/null
+expect "update failed: again after 6 hours" "$(grep -c update-branch "$tmp/gh.log")" 2
+rm -f "$tmp/update-broken"; answer
 
 # --- the schedule: launchd every 5 minutes, the first pass only reports ---
 rm -f "$DEPLOYS_CONFIG/prs-state.json"; rm -f "$tmp/claude-mode"; answer; : > "$tmp/gh.log"
