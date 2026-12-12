@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.17.0 - 2026-12-12
+
+### Highlights
+
+- Finished Claude sessions: `deploys desktop-sessions` lists them across every account, `close` ends their processes after your yes (app menu, CLI, MCP), and the idle hours are a stepper in Settings.
+- Team: a shared deploy freeze, expiring approvals, `deploys team ask`, and the digest names who deployed what.
+- Notifications: e-mail over SMTP, deploy posts to Slack, Teams, Discord, Telegram and ntfy, reminders and more events in `watch.sh`.
+- Disk: idle folders with a delete recommendation, large files and apps, and cleanups for node_modules duplicates, Hugging Face revisions and old projects.
+- Claude Code sessions: more search filters, `deploys control` history and alerts, and lighter background polling on battery.
+
 - `deploys clean --worktrees` (and the disk clean-up step that runs it) copies a merged worktree's `.env` and other ignored files to the backup folder before removing it; `git worktree remove` deleted them. `deploys snooze --until` stores exactly the time given (it could be a second later)
 - `deploys disk clear docker-volumes` prunes only anonymous volumes, as its plan lists, also where an older Docker API would prune named ones; `deploys deploy-at` ticks that cannot get the list's lock start nothing (the next tick does); `deploys prs check off` reads every page of rules and says when the GitHub rule may stay; a worktree's backup folder is reserved before copying, so two clean-ups at once never mix their `.env` files
 - Session control: "Abort test …" shows only when a call runs over 60 s; a message that could not be sent comes back as the draft next to a newer one instead of replacing it
