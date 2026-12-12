@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Vercel shim: two copies of it in `PATH`, or `VERCEL_REAL_BIN` pointing at it, no longer call each other forever; `help` and `--version` pass through without the keychain; a README and tests.
 - Docs: good first issues list only open tasks; SECURITY.md links the security model; CONTRIBUTING says how to test just your change.
 - The Telegram bot example keeps its token out of `bash -x` and writes its state file for the owner only.
 - What goes live: each start by `deploy` and `deploy-changed` writes the pull requests it takes live (number and title, from the live commit to the commit built) into the journal; `deploys shipped` lists them, `changed --json` carries the waiting ones as `pendingList`. In the app, a project's details fold out "These PRs go live with the next deploy" and "Live with deploy …", and the header says "today N PRs merged · M live".

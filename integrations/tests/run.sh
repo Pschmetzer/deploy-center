@@ -1291,6 +1291,10 @@ else fail "r15: deploy gate, perf gate" "$(grep '^FAIL' <<<"$r15_out" | head -8)
 if nw_out="$(tests/notify-watch.sh 2>&1)"; then ok "notify watch: $(grep -c '^ok' <<<"$nw_out") checks (routes, quiet hours, bursts)"
 else fail "notify watch: routes, quiet hours, bursts" "$(grep '^FAIL' <<<"$nw_out" | head -8)"; fi
 
+# --- vercel-shim: which vercel it runs, the keychain token, no loop (tests/vercel-shim.sh) ---
+if vs_out="$(tests/vercel-shim.sh 2>&1)"; then ok "vercel shim: $(grep -c '^ok' <<<"$vs_out") checks (real CLI, keychain token, no loop)"
+else fail "vercel shim: real CLI, keychain token, no loop" "$(grep '^FAIL' <<<"$vs_out" | head -8)"; fi
+
 echo
 if [ "$skips" -gt 0 ] && [ "${REQUIRE_ALL:-0}" = 1 ]; then
   echo "$skips skipped, and REQUIRE_ALL=1 counts a skip as a failure."; fails=$((fails + skips))
