@@ -10,4 +10,5 @@
 - Every platform `deploys` knows, not only Vercel and Render; a name on two platforms is passed as `platform:name` to notes and open.
 - A timeout ends the CLI and everything it started. "Not logged in" only from the CLI's errors (an HTTP 401/403), never from a commit text.
 - **Costs**, **Search Journal** and **Guard Status**, and a **Costs Menu Bar** with this month's charges, the deploy freeze and the guard. They only read: nothing starts, rolls back or runs the guard from them.
+- The deploy question adds what `deploys preview` knows: risk, a closed deploy window, a hold rule, the budget and your checklist (preference **Show the deploy preview**).
 - Waiting Deploys and Deploy Status show the last list at once and read it again in the background.
