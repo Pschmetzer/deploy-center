@@ -203,6 +203,8 @@ for t in "One still open" "Asks you" "Busy" "Review ready" "Blocked" "Needs acti
 done
 expect "pid of the live candidate" "$(d --json --idle-hours 1 | jq -r '.candidates[] | select(.title == "Idle process") | .pid')" 504
 expect "--idle-hours needs a number" "$(d close --idle-hours x >/dev/null 2>&1; echo $?)" 2
+expect "--idle-hours 00 is refused (every session would be ready)" "$(d close --idle-hours 00 >/dev/null 2>&1; echo $?)" 2
+expect "--idle-hours 00 before the subcommand too" "$(d --idle-hours 00 >/dev/null 2>&1; echo $?)" 2
 b2="$(sum)"
 o="$(d close --idle-hours 1)"
 case "$o" in *"Would end 1 of"*"Add --yes"*) ok "close without --yes only lists" ;; *) fail "close without --yes only lists" "$o" ;; esac

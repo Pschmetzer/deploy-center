@@ -80,9 +80,15 @@ GITHOST_VERCEL_LINK_JQ='(if .type == "gitlab" then
   else null end)'
 
 # The GitLab token: GITLAB_TOKEN, else the keychain entry `deploys gitlab set-token` saved.
-# Empty when there is none. Never printed anywhere else.
+# Empty when there is none. Never printed anywhere else. Another host than GITLAB_HOST gets only
+# its own entry, deploy-center-gitlab:<host> (docs/GITLAB.md), never the main token.
 GITLAB_KEYCHAIN="deploy-center-gitlab"
-gitlab_token() {
+gitlab_token() {  # gitlab_token [host]
+  if [ -n "${1:-}" ] && [ "$1" != "$(gitlab_host)" ]; then
+    command -v security >/dev/null 2>&1 || return 0
+    security find-generic-password -a "${USER:-$(id -un)}" -s "$GITLAB_KEYCHAIN:$1" -w 2>/dev/null || true
+    return 0
+  fi
   if [ -n "${GITLAB_TOKEN:-}" ]; then printf '%s' "$GITLAB_TOKEN"; return 0; fi
   command -v security >/dev/null 2>&1 || return 0
   security find-generic-password -a "${USER:-$(id -un)}" -s "$GITLAB_KEYCHAIN" -w 2>/dev/null || true
@@ -136,32 +142,56 @@ gitlab_api() {
     [ "$rc" = 0 ] || return 1
     printf '%s\n' "$out"; return 0
   fi
-  [ "$host" = "$(gitlab_host)" ] && tok="$(gitlab_token)"
+  tok="$(gitlab_token "$host")"
   # The token goes into a line of curl's config: a quote, backslash or line break would add a directive.
   case "$tok" in *[\"\\]*|*[[:cntrl:]]*) echo "gitlab: the token has a character a token cannot have (quote, backslash or line break): set GITLAB_TOKEN again" >&2; return 1;; esac
   local cerr; cerr="$(umask 077; mktemp)"
+  local wait ra
   for try in 1 2 3; do
     # The token on stdin as a curl config line, so it never shows in the process list.
     out="$( { [ -z "$tok" ] || printf 'header = "PRIVATE-TOKEN: %s"\n' "$tok"; } \
-      | curl -sS --connect-timeout 10 --max-time 60 -H "Accept: application/json" -K - -w '\n%{http_code}' \
+      | curl -sS --connect-timeout 10 --max-time 60 -H "Accept: application/json" -D "$cerr.h" -K - -w '\n%{http_code}' \
         "https://$host/api/v4/$path" 2>"$cerr")" || out=$'\n000'
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
-    case "$code" in 429|5*|000) [ "$try" -lt 3 ] && { sleep $((try * 2)); continue; } ;; esac
+    case "$code" in 429|5*|000)
+      if [ "$try" -lt 3 ]; then
+        # A rate limit says how long to wait (Retry-After, in seconds); at most a minute is waited.
+        wait=$((try * 2)); ra=""
+        [ "$code" != 429 ] || ra="$(sed -n 's/^[Rr][Ee][Tt][Rr][Yy]-[Aa][Ff][Tt][Ee][Rr]:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$cerr.h" 2>/dev/null | head -n 1)"
+        if [ -n "$ra" ]; then [ "${#ra}" -le 4 ] || ra=60; wait=$((10#$ra)); [ "$wait" -le 60 ] || wait=60; fi
+        sleep "$wait"; continue
+      fi ;;
+    esac
     break
   done
   if [[ "$code" != 2* ]]; then
     # HTTP 000 has no body: curl's own line says why (certificate, DNS, timeout).
     [ -n "$out" ] || out="$(tail -n 1 "$cerr" 2>/dev/null | cut -c1-200)"
-    rm -f "$cerr"; echo "gitlab: HTTP $code: $(printf '%s' "$out" | head -c 300)" >&2; return 1
+    rm -f "$cerr" "$cerr.h"; echo "gitlab: HTTP $code: $(printf '%s' "$out" | head -c 300)" >&2
+    case "$code:$tok" in 401:|403:|404:)
+      [ "$host" = "$(gitlab_host)" ] || echo "gitlab: no token was sent to $host (the main token goes to $(gitlab_host) only): save one for it, see docs/GITLAB.md" >&2 ;;
+    esac
+    return 1
   fi
-  rm -f "$cerr"
+  rm -f "$cerr" "$cerr.h"
   printf '%s' "$out"
 }
 
-# A path or ref for a URL: group/name -> group%2Fname.
-gitlab_enc() { jq -rn --arg s "$1" '$s | @uri'; }
+# A path or ref for a URL: group/name -> group%2Fname. Byte by byte in the C locale, without a jq per call.
+gitlab_enc() {
+  local LC_ALL=C s="$1" out="" i c n h
+  for ((i = 0; i < ${#s}; i++)); do
+    c="${s:i:1}"
+    case "$c" in
+      [a-zA-Z0-9._~-]) out="$out$c" ;;
+      # bash 3.2 gives a byte above 127 as a negative number.
+      *) printf -v n '%d' "'$c"; printf -v h '%%%02X' $((n & 255)); out="$out$h" ;;
+    esac
+  done
+  printf '%s' "$out"
+}
 # "host project-id" of a slug.
-gitlab_project() { local host path; read -r host path < <(githost_split "$1"); printf '%s %s\n' "$host" "$(gitlab_enc "$path")"; }
+gitlab_project() { githost_split_v "$1"; printf '%s %s\n' "$GITHOST_HOST" "$(gitlab_enc "$GITHOST_PATH")"; }
 
 # jq helpers: GitLab dates carry fractions and an offset (2026-01-02T01:00:00.000+01:00), which
 # fromdateiso8601 does not read. Bots: GitLab marks few, so names decide (Renovate, Dependabot,
