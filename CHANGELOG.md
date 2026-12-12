@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The window's footer shows the Claude account that resolves conflicts and fixes pull requests: its e-mail, how much of its limit is used and when it resets, red when it is at its limit or signed out. A click shows every limit window with its reset time, "Check now", and "Sign in to another account …" (Terminal opens with `claude auth login`). `deploys prs claude [--json]` asks the same from the command line.
+- The window's footer shows the Claude account that resolves conflicts and fixes pull requests: its e-mail, how much of its limit is used and when it resets, red when it is at its limit or signed out. A click shows every limit window with its reset time, "Check now", and "Sign in to another account …" (Terminal opens with `claude auth login`). A refresh button next to it checks now; the account itself is read again every 30 seconds. `deploys prs claude [--json] [--cached]` asks the same from the command line.
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
 
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.

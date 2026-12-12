@@ -263,12 +263,49 @@ enum ClaudeLimitText {
     }
 }
 
+/// The account on its own, apart from the slow pull request report: `deploys prs claude --cached --json` every 30 s
+/// (local, no Claude call) so a sign-in to another account shows at once, and `deploys prs claude --json` (one short
+/// Claude call for the limits) when the refresh button is clicked.
+@MainActor final class ClaudeAccountWatch: ObservableObject {
+    static let shared = ClaudeAccountWatch()
+    @Published private(set) var info: PRsReport.Claude?
+    @Published private(set) var checking = false
+    private var timer: Timer?
+    func start() {
+        guard timer == nil else { return }
+        Task { await load(probe: false) }
+        timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in
+            Task { @MainActor in await ClaudeAccountWatch.shared.load(probe: false) }
+        }
+    }
+    func load(probe: Bool) async {
+        if probe { checking = true }
+        defer { if probe { checking = false } }
+        if let c = try? await Tool.json(["prs", "claude", "--json"] + (probe ? [] : ["--cached"]), as: PRsReport.Claude.self, timeout: probe ? 120 : 20) {
+            info = c
+        }
+    }
+}
+
 struct ClaudeAccountChip: View {
     @ObservedObject var watch = PRsWatch.shared
+    @ObservedObject var account = ClaudeAccountWatch.shared
     @State private var open = false
-    @State private var checking = false
     var body: some View {
-        if let c = watch.report?.claude {
+        HStack(spacing: 6) {
+            chip
+            Button { Task { await account.load(probe: true) } } label: {
+                if account.checking { ProgressView().controlSize(.mini) } else { Image(systemName: "arrow.clockwise") }
+            }
+            .buttonStyle(.borderless).font(.caption)
+            .disabled(account.checking)
+            .help(L("Check the Claude account and its limits now", "Claude-Konto und Limits jetzt prüfen"))
+        }
+        .onAppear { account.start() }
+    }
+
+    @ViewBuilder private var chip: some View {
+        if let c = account.info ?? watch.report?.claude {
             let down = c.down == true || c.signedIn != true
             Button { open = true } label: {
                 Label(ClaudeLimitText.line(c), systemImage: down ? "exclamationmark.circle.fill" : "person.crop.circle")
@@ -322,11 +359,10 @@ struct ClaudeAccountChip: View {
             HStack {
                 Button(L("Sign in to another account …", "Mit anderem Konto anmelden …")) { open = false; Self.signIn() }
                     .buttonStyle(.borderedProminent)
-                Button(checking ? L("Checking …", "Prüfe …") : L("Check now", "Jetzt prüfen")) {
-                    checking = true
-                    Task { _ = try? await Tool.run(["prs", "claude", "--json"], timeout: 120); await watch.refresh(); checking = false }
+                Button(account.checking ? L("Checking …", "Prüfe …") : L("Check now", "Jetzt prüfen")) {
+                    Task { await account.load(probe: true) }
                 }
-                .disabled(checking)
+                .disabled(account.checking)
             }
             Text(L("Terminal opens with claude auth login; pick the account in the browser. The next pass uses it.",
                    "Das Terminal öffnet sich mit claude auth login; im Browser das Konto wählen. Der nächste Durchlauf nimmt es."))
@@ -349,10 +385,10 @@ struct ClaudeAccountChip: View {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString("claude auth login", forType: .string)
         }
-        for wait in [60.0, 180.0] {
+        for wait in [45.0, 120.0] {
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
-                await PRsWatch.shared.refresh()
+                await ClaudeAccountWatch.shared.load(probe: true)
             }
         }
     }

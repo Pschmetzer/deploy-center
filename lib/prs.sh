@@ -7,7 +7,8 @@
 #   deploys prs set autoResolve|autoMerge|mergeWithoutChecks on|off
 #   deploys prs set perRun|perDay|mergesPerRun <n>        caps (0 = no cap)
 #   deploys prs set readyDrafts on|off                    drafts are marked ready, then checked and merged like the rest
-#   deploys prs claude [--json]                           the Claude account (e-mail, plan) and its usage limits, asked now
+#   deploys prs claude [--json] [--cached]                the Claude account (e-mail, plan) and its usage limits, asked now
+#                                                         (--cached: the account now, the limits of the last check)
 #   deploys prs allow|deny|unlist <owner/name>            limit it to some repos, or leave some out
 #   deploys prs check <owner/name> "<command>"|off        check on this Mac instead of CI, then merge (lib/prscheck.sh)
 #
@@ -170,7 +171,10 @@ prs_main() {
   case "${1:-}" in
     set) prs_set "${2:-}" "${3:-}"; return ;;
     claude)  # the Claude account and its limits, asked now
-      prs_claude_probe; prs_claude_info | if [ "${2:-}" = --json ] || [ "${json:-0}" = 1 ]; then cat; else jq -r '
+      local cj="${json:-0}" cached="" a
+      for a in "${@:2}"; do case "$a" in --json) cj=1 ;; --cached) cached=1 ;; *) die_usage "deploys prs claude [--json] [--cached]" ;; esac; done
+      [ -n "$cached" ] || prs_claude_probe
+      prs_claude_info | if [ "$cj" = 1 ]; then cat; else jq -r '
         if .signedIn then "Claude: \(.email) (\(.plan))\(if .down then " – not available: " + .why else "" end)" else "Claude: not signed in (claude auth login)" end,
         (.limit.unifiedWindows // {} | to_entries[] | "  \(.key): \((.value.utilization // 0) * 100 | floor) % used, resets \(.value.resetsAt // 0 | todate)")'; fi
       return ;;
