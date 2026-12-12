@@ -91,6 +91,36 @@ Git auto-deploy is off on this project's Vercel/Render. A push does not go live;
   and at most `DEPLOYS_MCP_MAX_DEPLOYS` (default 3) per run; see
   [integrations/mcp](../integrations/mcp/README.md#safety).
 
+## node_modules in new worktrees without an install
+
+`deploys worktree-deps <worktree>` gives a linked git worktree the main checkout's `node_modules` as an APFS clone
+(`cp -c -R`: instant, and no extra space until a file changes) instead of a fresh `npm install`. It does so only when
+every lockfile the worktree has (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lockb`) is byte for byte the
+main checkout's, the main checkout has `node_modules` and the worktree has none yet. It prints what it did. macOS
+only: elsewhere it says so and does nothing.
+
+As a `SessionStart` hook in `~/.claude/settings.json` (or the project's `.claude/settings.json`), so each new Claude
+worktree session starts with its dependencies. `--hook` reads the folder from the hook's JSON (`cwd`; in a worktree
+session `CLAUDE_PROJECT_DIR` is the main checkout, not the worktree), prints only when it cloned or failed, and never
+fails the session:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      { "matcher": "startup", "hooks": [ { "type": "command", "command": "deploys worktree-deps --hook" } ] }
+    ]
+  }
+}
+```
+
+A `WorktreeCreate` hook replaces Claude Code's own `git worktree add`: it must create the worktree itself and print
+its path as the last line (everything else to stderr). If you have one, call `deploys worktree-deps "$DIR" >&2` in it
+after `git worktree add`, before the `echo "$DIR"`. Without such a hook, the `SessionStart` hook above is enough.
+
+`deploys disk free` does the same for existing Claude worktrees: one whose `node_modules` is a real copy while its
+lockfiles equal the main checkout's gets the clone instead (not while a process works in that folder).
+
 ## How Autofix fits in
 
 There are two ways a failed build gets fixed, and they do not compete:

@@ -48,6 +48,8 @@ struct DiskFreeResult: Decodable {
     let freedKB: Int?
     let failed: Int?
     let steps: [Step]
+    /// KB moved to the Trash (installers, app leftovers, archives, backups): free only once the Trash is emptied.
+    let trashedKB: Int?
 }
 
 /// Pure rules around the disk: warning levels, plan age, log text, trash and Docker volume choices.
@@ -129,6 +131,7 @@ enum DiskText {
         case "clean": return L("Old worktrees and Docker build cache", "Alte Worktrees und Docker-Build-Cache")
         case "worktrees-done": return L("Finished Claude worktrees", "Fertige Claude-Worktrees")
         case "worktrees-old": return L("Unused Claude worktrees", "Ungenutzte Claude-Worktrees")
+        case "wt-deps": return L("node_modules of Claude worktrees as clones", "node_modules von Claude-Worktrees als Klone")
         case "own-temp": return L("Deploy Center's leftover temp folders", "Liegen gebliebene Temp-Ordner von Deploy Center")
         case "node-cache": return L("Node compile cache", "Compile-Cache von Node")
         case "scan-mirrors": return L("Old scan copies of repositories", "Alte Scan-Kopien von Repos")
@@ -137,6 +140,15 @@ enum DiskText {
         case "sim-runtimes": return L("Older simulator runtimes", "Ältere Simulator-Runtimes")
         case "docker-volumes": return L("Unused Docker volumes", "Ungenutzte Docker-Volumes")
         case "hf-old": return L("Old model revisions (Hugging Face)", "Alte Modell-Revisionen (Hugging Face)")
+        case "installers": return L("Old installers (.dmg, .pkg)", "Alte Installer (.dmg, .pkg)")
+        case "app-leftovers": return L("Leftovers of removed apps", "Reste gelöschter Apps")
+        case "mail-downloads": return L("Opened Mail attachments", "Geöffnete Mail-Anhänge")
+        case "ios-leftovers": return L("iOS device support and updates", "iOS-Gerätesupport und -Updates")
+        case "xcode-archives": return L("Old Xcode archives", "Alte Xcode-Archive")
+        case "ios-backups": return L("iPhone and iPad backups", "iPhone- und iPad-Backups")
+        case "logs": return L("Old logs and crash reports", "Alte Logs und Absturzberichte")
+        case "ai-models": return L("Local AI models", "Lokale KI-Modelle")
+        case "media-caches": return L("Render files and previews (Final Cut Pro, Lightroom)", "Render-Dateien und Vorschauen (Final Cut Pro, Lightroom)")
         case "dedupe": return L("Identical files in node_modules and worktrees", "Gleiche Dateien in node_modules und Worktrees")
         case "compress": return L("Projects untouched for 30 days (compress)", "Seit 30 Tagen unberührte Projekte (komprimieren)")
         case "archive-projects": return L("Projects untouched for 60 days, all pushed (archive)", "Seit 60 Tagen unberührte, ganz gepushte Projekte (archivieren)")
@@ -149,13 +161,18 @@ enum DiskText {
     }
 
     /// Categories with their own delete button (`deploys disk clear <id>`).
-    static let clearable: Set<String> = ["docker", "caches", "pip", "bun", "trash", "worktrees-merged", "worktrees-idle", "git-repack", "sim-runtimes", "docker-volumes", "dedupe", "compress", "archive-projects", "hf-old"]
+    static let clearable: Set<String> = ["docker", "caches", "pip", "bun", "trash", "worktrees-merged", "worktrees-idle", "git-repack", "sim-runtimes", "docker-volumes", "dedupe", "compress", "archive-projects", "hf-old", "installers", "app-leftovers", "mail-downloads", "ios-leftovers", "xcode-archives", "logs", "media-caches"]
+    /// Ids that are only listed (`deploys disk clear <id> --json`): a "Show …" button opens the list (DiskListSheet).
+    static let listed: Set<String> = ["ios-backups", "ai-models"]
+    /// Ids that move to the Trash instead of deleting.
+    static let toTrash: Set<String> = ["installers", "app-leftovers", "xcode-archives", "ios-backups"]
     /// Clear ids that change no file a program sees (they share or compress blocks): their button does not say "Delete".
     static let keepsFiles: Set<String> = ["dedupe", "compress"]
     static func clearButton(_ id: String) -> String {
         if id == "docker" { return L("Delete all unused …", "Alles Ungenutzte …") }
         if id == "compress" { return L("Compress …", "Komprimieren …") }
         if id == "archive-projects" { return L("Archive …", "Archivieren …") }
+        if toTrash.contains(id) { return L("To the Trash …", "In den Papierkorb …") }
         return keepsFiles.contains(id) ? L("Share copies …", "Kopien teilen …") : L("Delete …", "Löschen …")
     }
     static func clearTitle(_ id: String) -> String {
@@ -164,7 +181,8 @@ enum DiskText {
         return keepsFiles.contains(id) ? L("\(name(id)): share the copies?", "\(name(id)): Kopien teilen?") : L("Delete \(name(id))?", "\(name(id)) löschen?")
     }
     static func clearConfirm(_ id: String, _ kb: Int) -> String {
-        keepsFiles.contains(id) ? L("Save about \(gb(kb))", "Etwa \(gb(kb)) sparen") : L("Delete about \(gb(kb))", "Etwa \(gb(kb)) löschen")
+        if toTrash.contains(id) { return L("Move about \(gb(kb)) to the Trash", "Etwa \(gb(kb)) in den Papierkorb") }
+        return keepsFiles.contains(id) ? L("Save about \(gb(kb))", "Etwa \(gb(kb)) sparen") : L("Delete about \(gb(kb))", "Etwa \(gb(kb)) löschen")
     }
     static func clearWhat(_ id: String) -> String {
         switch id {
@@ -177,10 +195,17 @@ enum DiskText {
         case "git-repack": return L("Repositories whose packs hold the same objects many times are packed again, each object once (git repack -a -d). History, branches and your code stay; it can take several minutes. Copies that APFS shares count fully in the size, so the real gain can be smaller.", "Repos, deren Packs dieselben Objekte mehrfach enthalten, werden neu gepackt, jedes Objekt nur einmal (git repack -a -d). Historie, Branches und dein Code bleiben; das kann einige Minuten dauern. Kopien, die sich APFS teilt, zählen voll mit, der echte Gewinn kann kleiner sein.")
         case "docker-volumes": return L("Docker volumes that no container uses (docker volume prune -f), WITH THE DATA IN THEM: a database or uploads of a project whose containers were removed are gone for good. This cannot be undone. Volumes of existing containers, also stopped ones, stay. Recent Docker versions remove only anonymous volumes; named ones stay.", "Docker-Volumes, die kein Container nutzt (docker volume prune -f), MIT DEN DATEN DARIN: eine Datenbank oder Uploads eines Projekts, dessen Container entfernt wurden, sind endgültig weg. Das lässt sich nicht rückgängig machen. Volumes vorhandener Container, auch gestoppter, bleiben. Neuere Docker-Versionen entfernen nur anonyme Volumes; benannte bleiben.")
         case "dedupe": return L("Files that are byte for byte the same in several node_modules folders and Claude worktrees become APFS clones of one copy. Every file stays where it is, with its content, mode and date; programs notice nothing. Only the disk blocks are shared, until a copy is changed. Files under 64 KB, hard links and files that share blocks already are left alone. Can take several minutes.", "Dateien, die in mehreren node_modules-Ordnern und Claude-Worktrees Byte für Byte gleich sind, werden APFS-Klone einer Kopie. Jede Datei bleibt, wo sie ist, mit Inhalt, Rechten und Datum; Programme merken nichts. Nur die Blöcke auf der Platte werden geteilt, bis eine Kopie geändert wird. Dateien unter 64 KB, Hardlinks und Dateien, die schon Blöcke teilen, bleiben, wie sie sind. Kann einige Minuten dauern.")
+        case "media-caches": return L("Render files and proxy media in Final Cut Pro libraries, and the previews and smart previews next to Lightroom catalogs, of libraries and catalogs nobody changed for 30 days (by default; DEPLOYS_MEDIA_DAYS sets other days). Not while the app they belong to runs. Your footage, photos, edits and catalogs stay. The app makes these files again when you open the library or catalog, which can take a while (rendering, building previews). Proxies and smart previews can only be made again while the original media is there: if it sits on a disk that is not connected, keep them.", "Render-Dateien und Proxy-Medien in Final-Cut-Pro-Mediatheken sowie die Vorschauen und Smart-Vorschauen neben Lightroom-Katalogen, von Mediatheken und Katalogen, die 30 Tage niemand geändert hat (Standard; DEPLOYS_MEDIA_DAYS setzt andere Tage). Nicht, solange die App läuft, zu der sie gehören. Dein Material, deine Fotos, Schnitte und Kataloge bleiben. Die App erzeugt diese Dateien neu, wenn du die Mediathek oder den Katalog öffnest, das kann dauern (Rendern, Vorschauen aufbauen). Proxys und Smart-Vorschauen lassen sich nur neu erzeugen, solange die Originalmedien da sind: liegen sie auf einer Platte, die nicht angeschlossen ist, behalte sie.")
         case "hf-old": return L("Revisions of Hugging Face models and datasets in ~/.cache/huggingface/hub that no ref points to any more, with the files only they use. The current revision of each model stays, so a model in use keeps working; an older one is downloaded again if a program asks for it by its commit.", "Revisionen von Hugging-Face-Modellen und -Datensätzen in ~/.cache/huggingface/hub, auf die kein Ref mehr zeigt, mit den Dateien, die nur sie nutzen. Die aktuelle Revision jedes Modells bleibt, ein genutztes Modell funktioniert also weiter; eine ältere wird neu geladen, wenn ein Programm sie über ihren Commit anfordert.")
         case "archive-projects": return L("Project folders under your project folders that nobody touched for 60 days are deleted, but only when every commit of every branch and tag is on the remote and there is no stash, no worktree, no submodule and no uncommitted change; the remote is fetched and all of that checked again first. .env, local databases and other ignored files outside build output are copied to Deploy Center's backup folder, the remote address goes into archived.json. `deploys disk restore <name>` clones a project back and puts those files back. node_modules and build output come back with the next install or build.", "Projektordner in deinen Projektordnern, die 60 Tage niemand angefasst hat, werden gelöscht, aber nur, wenn jeder Commit jedes Branches und Tags auf dem Remote liegt und es keinen Stash, keinen Worktree, kein Submodul und keine offene Änderung gibt; vorher wird der Remote geholt und alles noch einmal geprüft. .env, lokale Datenbanken und andere ignorierte Dateien außerhalb der Build-Ausgabe werden in den Sicherungsordner von Deploy Center kopiert, die Remote-Adresse kommt in archived.json. `deploys disk restore <name>` klont ein Projekt zurück und legt diese Dateien wieder hinein. node_modules und Build-Ausgabe kommen mit der nächsten Installation oder dem nächsten Build wieder.")
         case "compress": return L("The files of projects under your project folders that nobody touched for 30 days get transparent APFS compression. They stay where they are and open as before; macOS unpacks them while reading. Left alone: git packs, media and archives that are compressed already, and files a program has open. The size shown is an estimate from a sample. Can take a long time.", "Die Dateien von Projekten in deinen Projektordnern, die 30 Tage niemand angefasst hat, werden transparent mit APFS komprimiert. Sie bleiben, wo sie sind, und öffnen sich wie vorher; macOS entpackt sie beim Lesen. Ausgelassen: Git-Packs, schon komprimierte Medien und Archive und Dateien, die ein Programm offen hat. Die angezeigte Größe ist aus einer Stichprobe geschätzt. Kann lange dauern.")
         case "sim-runtimes": return L("Simulator runtimes that are not the newest of their platform (iOS, watchOS …). The newest stays; Xcode downloads an older one again when a project needs it. Not while Xcode or xcodebuild runs.", "Simulator-Runtimes, die nicht die neueste ihrer Plattform sind (iOS, watchOS …). Die neueste bleibt; Xcode lädt eine ältere neu, wenn ein Projekt sie braucht. Nicht, solange Xcode oder xcodebuild läuft.")
+        case "installers": return L("Disk images and installers (.dmg, .pkg, .xip, .ipsw) in Downloads, Desktop and Documents, up to three folders deep, that are older than 14 days and not mounted. They go to the Trash: the space comes back when you empty it, until then you can put one back.", "Disk-Images und Installer (.dmg, .pkg, .xip, .ipsw) in Downloads, Schreibtisch und Dokumente, bis drei Ordner tief, älter als 14 Tage und nicht eingebunden. Sie kommen in den Papierkorb: Der Platz wird frei, wenn du ihn leerst, bis dahin lässt sich eins zurücklegen.")
+        case "app-leftovers": return L("Folders and settings in ~/Library (Application Support, Caches, Containers, Group Containers, Preferences, Saved Application State, HTTPStorages, WebKit) whose app is not installed any more: no app of the same maker is in the app folders or known to Spotlight. Only what nobody changed for 30 days and no program has open; Apple's never. An app on a disk that is not connected counts as removed. They go to the Trash, so you can put one back.", "Ordner und Einstellungen in ~/Library (Application Support, Caches, Containers, Group Containers, Preferences, Saved Application State, HTTPStorages, WebKit), deren App nicht mehr installiert ist: keine App desselben Herstellers in den Programmordnern oder in Spotlight. Nur, was 30 Tage niemand geändert hat und kein Programm offen hat; Apples nie. Eine App auf einer nicht angeschlossenen Platte zählt als gelöscht. Sie kommen in den Papierkorb, du kannst also eins zurücklegen.")
+        case "mail-downloads": return L("Copies Mail makes when you open an attachment, older than 30 days. The attachments stay in the mails; Mail copies one again when you open it.", "Kopien, die Mail beim Öffnen eines Anhangs anlegt, älter als 30 Tage. Die Anhänge bleiben in den Mails; Mail kopiert einen neu, wenn du ihn öffnest.")
+        case "ios-leftovers": return L("Xcode's device support folders except the newest of each platform (Xcode copies them again from a connected device; not while Xcode runs), and downloaded iOS updates (.ipsw) in ~/Library/iTunes, which Finder downloads again when needed.", "Gerätesupport-Ordner von Xcode außer dem neuesten je Plattform (Xcode kopiert sie von einem angeschlossenen Gerät neu; nicht, solange Xcode läuft), und geladene iOS-Updates (.ipsw) in ~/Library/iTunes, die der Finder bei Bedarf neu lädt.")
+        case "xcode-archives": return L("Xcode archives older than 90 days. They hold the symbols to read crash reports of those builds: keep the ones of versions still in the App Store. They go to the Trash.", "Xcode-Archive älter als 90 Tage. Sie enthalten die Symbole, um Absturzberichte dieser Builds zu lesen: behalte die von Versionen, die noch im App Store sind. Sie kommen in den Papierkorb.")
+        case "logs": return L("Log files and crash reports in ~/Library/Logs (DiagnosticReports too) older than 14 days. Programs write new ones; only the history goes.", "Logdateien und Absturzberichte in ~/Library/Logs (auch DiagnosticReports), älter als 14 Tage. Programme schreiben neue; nur der Verlauf geht.")
         case "worktrees-merged": return L("Worktree folders next to your projects whose PR is merged on GitHub with exactly this commit, without changes and not in use. Only the folder goes; branches and commits stay, .env and other ignored files are copied to the backup folder first.", "Worktree-Ordner neben deinen Projekten, deren PR auf GitHub mit genau diesem Stand gemergt ist, ohne Änderungen und nicht in Benutzung. Nur der Ordner geht; Branches und Commits bleiben, .env und andere ignorierte Dateien kommen vorher in den Sicherungsordner.")
         default: return ""
         }
@@ -194,6 +219,15 @@ enum DiskText {
         case "git-repack": return L("The same objects in many packs; compacting keeps all history", "Dieselben Objekte in vielen Packs; Verdichten behält die ganze Historie")
         case "sim-runtimes": return L("All but the newest per platform", "Alle bis auf die neueste je Plattform")
         case "hf-old": return L("Revisions no ref points to; the current one stays", "Revisionen, auf die kein Ref zeigt; die aktuelle bleibt")
+        case "installers": return L("Older than 14 days, not mounted; to the Trash", "Älter als 14 Tage, nicht eingebunden; in den Papierkorb")
+        case "app-leftovers": return L("App not installed, untouched 30 days; to the Trash", "App nicht installiert, 30 Tage unberührt; in den Papierkorb")
+        case "mail-downloads": return L("Older than 30 days; the mails keep the attachments", "Älter als 30 Tage; die Mails behalten die Anhänge")
+        case "ios-leftovers": return L("All but the newest per platform; updates download again", "Alle bis auf die neueste je Plattform; Updates kommen neu")
+        case "xcode-archives": return L("Older than 90 days; to the Trash", "Älter als 90 Tage; in den Papierkorb")
+        case "ios-backups": return L("Only shown; one at a time, after a question", "Nur angezeigt; einzeln, nach einer Rückfrage")
+        case "logs": return L("Older than 14 days", "Älter als 14 Tage")
+        case "ai-models": return L("Only shown; each tool removes its own models", "Nur angezeigt; jedes Tool entfernt seine Modelle selbst")
+        case "media-caches": return L("Of libraries and catalogs untouched for a while (30 days by default); the app makes them again", "Von Mediatheken und Katalogen, eine Weile unberührt (Standard 30 Tage); die App erzeugt sie neu")
         case "dedupe": return L("Same bytes become APFS clones; every file stays usable", "Gleiche Bytes werden APFS-Klone; jede Datei bleibt nutzbar")
         case "compress": return L("Transparent APFS compression; estimated, files stay usable", "Transparente APFS-Kompression; geschätzt, Dateien bleiben nutzbar")
         case "archive-projects": return L("Everything pushed; .env backed up; deploys disk restore brings one back", "Alles gepusht; .env gesichert; deploys disk restore holt eins zurück")
@@ -360,7 +394,7 @@ final class DiskModel: ObservableObject {
 
     private func runChecks() async {
         // Slow checks of their own: merged worktrees against GitHub, git packs against their objects.
-        for id in ["git-repack", "worktrees-merged", "worktrees-idle", "sim-runtimes", "docker-volumes", "dedupe", "compress", "archive-projects", "hf-old"] {
+        for id in ["git-repack", "worktrees-merged", "worktrees-idle", "sim-runtimes", "docker-volumes", "dedupe", "compress", "archive-projects", "hf-old", "installers", "app-leftovers", "mail-downloads", "ios-leftovers", "xcode-archives", "ios-backups", "logs", "ai-models", "media-caches"] {
             if Task.isCancelled { break }
             do {
                 let p = try JSONDecoder().decode(ClearPlan.self, from: try await Tool.run(["disk", "clear", id, "--json"], timeout: 900))
@@ -377,8 +411,9 @@ final class DiskModel: ObservableObject {
         do {
             let r = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "clear", id, "--yes", "--json"], timeout: 3600))
             let gb = DiskText.gb(r.freedKB ?? 0)
+            let moved = (r.trashedKB ?? 0) > 0 ? L(", \(DiskText.gb(r.trashedKB ?? 0)) in the Trash (empty it to get the space)", ", \(DiskText.gb(r.trashedKB ?? 0)) im Papierkorb (leeren, um den Platz zu bekommen)") : ""
             CleanupLog.record(id: id, kb: r.freedKB ?? 0)
-            done = DiskText.name(id) + ": " + L("\(gb) freed", "\(gb) freigegeben") + ((r.failed ?? 0) > 0 ? L(" (not everything could be removed)", " (nicht alles ließ sich entfernen)") : "")
+            done = DiskText.name(id) + ": " + L("\(gb) freed", "\(gb) freigegeben") + moved + ((r.failed ?? 0) > 0 ? L(" (not everything could be removed)", " (nicht alles ließ sich entfernen)") : "")
             lastLog = DiskRules.logText(r); if (r.freedKB ?? 0) > 0 { markCleanup() }
         } catch { self.error = DiskText.name(id) + ": " + error.localizedDescription }
         clearing = nil; end("clear-" + id)
@@ -602,6 +637,8 @@ struct DiskSpaceSection: View {
     @ObservedObject var disk = DiskModel.shared
     @State private var confirming = false
     @State private var toClear: DiskReport.Category?
+    /// The id whose list is open (DiskText.listed: backups, AI models).
+    @State private var listing: String?
     @State private var detail: DiskDetailSheet.Kind?
 
     private func cats(_ r: DiskReport, _ actions: Set<String>) -> [DiskReport.Category] {
@@ -642,7 +679,7 @@ struct DiskSpaceSection: View {
                     Toggle(L("Clean up automatically every day (with backups)", "Jeden Tag automatisch aufräumen (mit Sicherung)"),
                            isOn: Binding(get: { disk.autoAll }, set: { v in Task { await disk.setAutoAll(v) } }))
                         .toggleStyle(.checkbox).font(.caption)
-                        .help(L("The background agent then also deletes old Claude transcripts, unused worktrees and node_modules of idle projects, once a day and when space runs low.", "Der Hintergrund-Agent löscht dann auch alte Claude-Verläufe, ungenutzte Worktrees und node_modules ruhender Projekte, einmal am Tag und wenn der Platz knapp wird."))
+                        .help(L("The background agent then also deletes old Claude transcripts, unused worktrees, node_modules of idle projects, old logs and Mail attachment copies, and moves installers older than 14 days to the Trash, once a day and when space runs low.", "Der Hintergrund-Agent löscht dann auch alte Claude-Verläufe, ungenutzte Worktrees, node_modules ruhender Projekte, alte Logs und Kopien von Mail-Anhängen und legt Installer älter als 14 Tage in den Papierkorb, einmal am Tag und wenn der Platz knapp wird."))
                     if disk.freeing { DiskElapsed(op: "free") } else if disk.preparing { DiskElapsed(op: "prepare") }
                     Text(L("Plus Claude worktrees unused for \(disk.transcriptDays) days or merged (changes and .env are backed up first, open sessions keep theirs), node_modules of idle projects and Claude transcripts older than \(disk.transcriptDays) days. Shows the list and asks first.", "Dazu Claude-Worktrees, die \(disk.transcriptDays) Tage unbenutzt oder gemergt sind (Änderungen und .env werden vorher gesichert, offene Sessions behalten ihre), node_modules ruhender Projekte und Claude-Verläufe älter als \(disk.transcriptDays) Tage. Zeigt die Liste und fragt vorher."))
                         .font(.caption).foregroundStyle(.secondary)
@@ -703,6 +740,9 @@ struct DiskSpaceSection: View {
         .task { if disk.extras.isEmpty { await disk.loadMerged() } }
         .task { await disk.loadAutoAll() }
         .sheet(isPresented: $confirming) { DiskFreeConfirm(shown: $confirming) }
+        .sheet(isPresented: Binding(get: { listing != nil }, set: { if !$0 { listing = nil } })) {
+            if let id = listing { DiskListSheet(id: id, shown: Binding(get: { listing != nil }, set: { if !$0 { listing = nil } })) }
+        }
         .sheet(isPresented: Binding(get: { detail != nil }, set: { if !$0 { detail = nil } })) { DiskDetailSheet(kind: detail ?? .trash) }
         .alert(toClear.map { DiskText.clearTitle($0.id) } ?? "",
                isPresented: Binding(get: { toClear != nil }, set: { if !$0 { toClear = nil } }), presenting: toClear) { c in
@@ -741,6 +781,9 @@ struct DiskSpaceSection: View {
                                     .controlSize(.small).frame(width: 110, alignment: .trailing)
                                     .disabled(disk.clearing != nil || disk.freeing)
                             }
+                        } else if DiskText.listed.contains(c.id) && c.kb > 0 {
+                            Button(L("Show …", "Zeigen …")) { listing = c.id }
+                                .controlSize(.small).frame(width: 110, alignment: .trailing)
                         }
                     }
                     .padding(.leading, 24)

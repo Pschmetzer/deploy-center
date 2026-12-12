@@ -5,7 +5,9 @@
 #   deploys disk free [--yes] [--json]         what can go; without --yes nothing is deleted
 #   deploys disk clear <category> [--yes]      one category left to you: docker, caches, pip, bun, trash
 #   deploys disk clear dedupe [--yes]          identical files in node_modules and worktrees become APFS clones: lib/diskdedupe.sh
-#   deploys disk clear hf-old [--yes]          revisions in the Hugging Face cache that no ref needs: lib/diskapps.sh
+#   deploys disk clear hf-old|media-caches     old Hugging Face revisions, Final Cut Pro and Lightroom caches: lib/diskapps.sh
+#   deploys disk clear installers|app-leftovers|mail-downloads|ios-leftovers|xcode-archives|ios-backups|logs|ai-models
+#                                              installers, data of removed apps, Mail, iOS, logs, AI models: lib/diskjunk.sh
 #   deploys disk clear compress [--yes]        transparent APFS compression of projects idle for 30 days: lib/diskcompress.sh
 #   deploys disk clear archive-projects [--yes] | disk restore [<name>]   idle, fully pushed checkouts: lib/diskarchive.sh
 #   deploys disk map [--refresh] [--json]      where all the space goes: every folder of 0.5 GB and more, with its kind; dupes: lib/diskdupes.sh
@@ -400,6 +402,7 @@ disk_steps() {  # disk_steps <report json>
   tr="$(disk_transcripts_old)"
   [ -z "$tr" ] || printf 'transcripts\t%s\t%s\n' "$(printf '%s\n' "$tr" | disk_sum_kb)" "Claude Code transcripts older than $(disk_transcript_days) days ($(printf '%s\n' "$tr" | grep -c '\.jsonl$' | tr -d ' ') sessions; they can no longer be resumed)"
   command -v xcrun >/dev/null 2>&1 && printf 'simulators\t%s\t%s\n' "$(disk_sim_test_kb)" "xcrun simctl delete unavailable; test devices in XCTestDevices (not while Xcode or xcodebuild runs)"
+  ! declare -F disk_wtdeps_step >/dev/null || disk_wtdeps_step  # lib/diskapps.sh
   return 0
 }
 
@@ -439,6 +442,7 @@ disk_run_step() {  # disk_run_step <id>
       if declare -F perf_xcode_up >/dev/null && perf_xcode_up; then echo "Xcode runs: DerivedData left alone."; return 0; fi
       find "$HOME/Library/Developer/Xcode/DerivedData" -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec rm -rf -- {} + ;;
     simulators) disk_sim_free ;;
+    wt-deps) disk_wtdeps_run ;;
     worktrees-done)
       local l wt repo rc=0; l="$(disk_done_worktrees)"
       # Clean as git sees it, but .env and other ignored files go to the backup folder first, as for old worktrees.
@@ -457,6 +461,7 @@ disk_run_step() {  # disk_run_step <id>
       local l e rc=0; l="$(disk_scratch_list)"
       if [ -n "$l" ]; then while IFS= read -r e; do [ -z "$e" ] || rm -rf -- "$e" || rc=1; done <<<"$l"; fi
       return "$rc" ;;
+    installers|mail-downloads|logs) disk_junk_run "$1" ;;
     own-temp|node-cache|scan-mirrors)
       local l e rc=0; l="$(disk_own_list "$1")"
       if [ -n "$l" ]; then while IFS= read -r e; do
@@ -494,6 +499,10 @@ disk_free_main() {
       if declare -F disk_dedupe_main >/dev/null && [ $(( $(disk_now) - $(cat "$DISK_DIR/last-dedupe" 2>/dev/null || echo 0) )) -ge 604800 ]; then
         steps="$steps"$'\n'"$(printf 'dedupe\t0\t%s' "identical files in node_modules and worktrees as APFS clones (weekly)")"
       fi
+      # Old installers (to the Trash), Mail's old attachment copies and old logs (lib/diskjunk.sh).
+      local j jl; for j in ${DISK_JUNK_AUTO:-}; do
+        jl="$(disk_junk_list "$j")"; [ -z "$jl" ] || steps="$steps"$'\n'"$(printf '%s\t%s\t%s' "$j" "$(printf '%s\n' "$jl" | awk -F'\t' '{s+=$2} END{print s+0}')" "$(disk_junk_what "$j") (automatic)")"
+      done
     else
       steps="$(printf '%s\n' "$steps" | grep -vE '^(deps|transcripts|worktrees-old|scratch-dirs)'$'\t' || true)"
     fi
@@ -630,7 +639,7 @@ disk_map_bg() {
 #   docker   every unused image and the whole build cache (containers and volumes stay)
 #   caches   ~/Library/Caches, except folders of apps that run and Apple's own
 #   pip|bun  their download caches          trash   the Trash (for good)
-DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-repack sim-runtimes docker-volumes"
+DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-repack sim-runtimes docker-volumes installers app-leftovers mail-downloads ios-leftovers xcode-archives ios-backups logs ai-models"
 disk_clear_what() {
   case "$1" in
     docker) echo "every unused Docker image and the whole build cache; containers and volumes stay" ;;
@@ -689,6 +698,9 @@ disk_clear_run() {
 }
 disk_clear_main() {
   local id="" yes=0 a rep kb before after freed
+  # lib/diskjunk.sh: installers, app leftovers, Mail, iOS, logs (through disk_clear_more), backups and AI models.
+  case " $* " in *" ios-backups "*) disk_ios_backups_main "$@"; return ;; *" ai-models "*) disk_ai_models_main "$@"; return ;; esac
+  for a in "$@"; do case "$a" in -*) ;; *) if declare -F disk_junk_is >/dev/null && disk_junk_is "$a"; then disk_clear_more "$@"; return; fi ;; esac; done
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --json) ;; -*) die "Usage: deploys disk clear <$(echo "$DISK_CLEAR_IDS" | tr ' ' '|')> [--yes] [--json]" ;; *) id="$a" ;; esac; done
   case " $DISK_CLEAR_IDS " in *" $id "*) [ -n "$id" ] ;; *) false ;; esac || die "Usage: deploys disk clear <$(echo "$DISK_CLEAR_IDS" | tr ' ' '|')> [--yes] [--json]"
   rep="$(disk_report 0)"
@@ -728,7 +740,7 @@ disk_main() {
   local refresh=0 a
   case "${1:-}" in
     free) shift; disk_free_main "$@"; return ;;
-    clear) shift; case " $* " in *" sim-runtimes "*|*" docker-volumes "*|*" hf-old "*) disk_clear_more "$@" ;; *" dedupe "*) disk_dedupe_main "$@" ;; *" compress "*) disk_compress_main "$@" ;; *" archive-projects "*) disk_archive_main "$@" ;; *) disk_clear_main "$@" ;; esac; return ;;
+    clear) shift; case " $* " in *" sim-runtimes "*|*" docker-volumes "*|*" hf-old "*|*" media-caches "*) disk_clear_more "$@" ;; *" dedupe "*) disk_dedupe_main "$@" ;; *" compress "*) disk_compress_main "$@" ;; *" archive-projects "*) disk_archive_main "$@" ;; *) disk_clear_main "$@" ;; esac; return ;;
     dupes) shift; disk_dupes_main "$@"; return ;;
     idle) shift; declare -F disk_idle_main >/dev/null || die "lib/diskidle.sh is missing next to deploys."; disk_idle_main "$@"; return ;;
     large|apps|large-scan) declare -F disk_large_main >/dev/null || die "lib/disklarge.sh is missing next to deploys."
@@ -745,7 +757,7 @@ disk_main() {
         # On also turns on the automatic run below the free-space limit; off turns that off again only when on did it.
         on|off) mkdir -p "$CONFIG_DIR"; [ -f "$CONFIG_DIR/disk.json" ] || echo '{}' > "$CONFIG_DIR/disk.json"
           jq --argjson v "$([ "$2" = on ] && echo true || echo false)" '.autoAll = $v | if $v then (if .auto == true then . else .auto = true | .autoByAll = true end) else (if .autoByAll then .auto = false else . end) | del(.autoByAll) end' "$CONFIG_DIR/disk.json" > "$CONFIG_DIR/disk.json.new" && mv -f "$CONFIG_DIR/disk.json.new" "$CONFIG_DIR/disk.json"
-          [ "$2" = on ] && echo "On: once a day, and when space runs low, the perf agent also deletes old Claude transcripts, unused worktrees (changes and .env backed up) and node_modules of idle projects." || echo "Off: those go only by click."
+          [ "$2" = on ] && echo "On: once a day, and when space runs low, the perf agent also deletes old Claude transcripts, unused worktrees (changes and .env backed up), node_modules of idle projects, old logs and Mail attachment copies, and moves installers older than 14 days to the Trash." || echo "Off: those go only by click."
           return 0 ;;
         *) die "Usage: deploys disk auto-all [on|off]" ;;
       esac ;;

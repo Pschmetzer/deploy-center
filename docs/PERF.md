@@ -188,6 +188,41 @@ folders and the blobs only they link to. A model that is in use keeps working; a
 downloads it again. A folder with a download in progress (`*.incomplete`) is left alone. The plan lists the models and
 GB. Only by click or `--yes`.
 
+### Installers, app leftovers, Mail, iOS, logs, AI models
+
+Each of these shows its plan without `--yes` (`--json` lists the items with their KB) and changes nothing:
+
+| Command | What goes |
+| --- | --- |
+| `deploys disk clear installers` | `.dmg`, `.pkg`, `.xip` and `.ipsw` files in Downloads, Desktop and Documents (three folders deep) older than 14 days that `hdiutil info` does not show as mounted. **To the Trash.** |
+| `deploys disk clear app-leftovers` | Entries in `~/Library` (Application Support, Caches, Containers, Group Containers, Preferences, Saved Application State, HTTPStorages, WebKit) named after a bundle id whose maker (the first two parts, `com.example`) has no app in `/Applications`, `~/Applications`, `/System/Applications` (three levels deep), `/Volumes/*/Applications`, among the running apps or in Spotlight. Only what nobody changed for 30 days and no process has open (`lsof`). Never `com.apple.*`, Deploy Center's or Claude's, nor ids in `"leftoverKeep"` in `disk.json` (an id or a prefix). Nothing at all when no app is found or `lsof` fails. **To the Trash.** |
+| `deploys disk clear mail-downloads` | Entries in Mail's `Mail Downloads` folder older than 30 days: copies of opened attachments; the mails keep them. |
+| `deploys disk clear ios-leftovers` | Folders in `~/Library/Developer/Xcode/<platform> DeviceSupport` other than the newest (last used) of each platform (not while Xcode or xcodebuild runs), and `.ipsw` files in `~/Library/iTunes`. |
+| `deploys disk clear xcode-archives` | Archives in `~/Library/Developer/Xcode/Archives` older than 90 days. **To the Trash.** |
+| `deploys disk clear ios-backups` | Lists the backups in `~/Library/Application Support/MobileSync/Backup` with device, model and date. `--yes` alone is refused: `--yes --only <folder>` moves one to the Trash, not while a backup runs. |
+| `deploys disk clear logs` | Files in `~/Library/Logs` (DiagnosticReports too) older than 14 days. |
+| `deploys disk clear ai-models` | Only shown: Ollama models (`ollama rm <name>`), LM Studio models, `~/.cache/torch`, Whisper models in `~/.cache/whisper` and the Hugging Face hub cache (`huggingface-cli delete-cache`, or `disk clear hf-old`), each with how its own tool removes it. `--yes` is refused. |
+
+What goes to the Trash frees space only when the Trash is emptied (`deploys disk clear trash --yes`); the result says
+how much went there (`trashedKB`). With `deploys disk auto-all on` the daily automatic run also takes `installers`,
+`mail-downloads` and `logs`; the others go only by click or `--yes`. The app shows them under "You decide"; backups and
+AI models open a list ("Show …"), and each backup asks again before it goes.
+
+`disk free` also has a `wt-deps` step on macOS: a Claude worktree under the clean roots whose `node_modules` is a
+real copy (its big files take their own blocks) while its lockfiles equal the main checkout's gets the main
+checkout's `node_modules` as an APFS clone (`deploys worktree-deps`); not while a process has that folder as its own.
+
+`deploys disk clear media-caches [--yes] [--json]` searches the home folder (one file system, not `~/Library`, not
+hidden folders or `node_modules`, `DEPLOYS_MEDIA_DEPTH` 6 levels deep, `DEPLOYS_MEDIA_TIMEOUT` 120 seconds) for Final
+Cut Pro libraries (`*.fcpbundle`) and Lightroom catalogs (`*.lrcat`). Of a library where nothing changed for
+`DEPLOYS_MEDIA_DAYS` (30) days it deletes the `Render Files` and `Transcoded Media/Proxy Media` folders; of a catalog
+unchanged that long and not open (no `.lrcat.lock`) the `<name> Previews.lrdata` and `<name> Smart Previews.lrdata`
+next to it. A Final Cut Pro library is skipped while Final Cut Pro runs, a Lightroom catalog while Lightroom runs
+(`pgrep`); the other app's caches can still go. `DEPLOYS_MEDIA_DAYS` must be a whole number of 1 or more, else 30
+counts. Paths with a newline or tab are left alone. The app makes them again when the library or
+catalog is opened, which can take time; proxies and smart previews only while the original media is reachable. Only
+by click or `--yes`.
+
 ## Shedding load under memory pressure
 
 ```bash
