@@ -163,19 +163,23 @@ enum SpeedText {
 /// The switch in the main window's header: a bolt, orange while active, with the throughput next to it.
 struct SpeedBadge: View {
     @ObservedObject var watch = SpeedWatch.shared
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         let s = watch.status
         let active = s?.active == true
+        // A click opens the live window (SpeedLive.swift); the switch is in there, so a click never turns it off by accident.
         Button {
-            Task { await watch.run([s?.on == true ? "off" : "on"]) }
+            openWindow(id: "speed")
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: active ? "bolt.fill" : "bolt").accessibilityHidden(true)
                 if s?.focus?.active == true { Image(systemName: "moon.zzz.fill").accessibilityHidden(true) }
                 Text(L("Speed", "Speed")).font(.caption.weight(.semibold))
-                if active, let s { Text(SpeedText.line(s)).font(.caption.monospacedDigit()) }
+                if active, let s { Text("\(s.mergedLastHour ?? 0)/h · \(s.backlog ?? 0)").font(.caption.monospacedDigit()) }
             }
+            .lineLimit(1)
+            .fixedSize()
             .padding(.horizontal, 6).padding(.vertical, 2)
             .foregroundStyle(active ? Color.white : Color.secondary)
             .background(Capsule().fill(active ? Color.orange : Color.clear))
@@ -183,9 +187,10 @@ struct SpeedBadge: View {
         }
         .buttonStyle(.plain)
         .disabled(watch.busy)
-        .help(active ? SpeedText.why(s ?? SpeedStatus.off) + L("\nClick: speed mode off", "\nKlick: Speed-Modus aus")
-                     : L("Speed mode is off. Click: merge in parallel without a pause, then deploy (asks first).",
-                         "Speed-Modus ist aus. Klick: parallel ohne Pause mergen, dann deployen (fragt vorher)."))
+        .fixedSize()
+        .layoutPriority(2)
+        .help(active ? SpeedText.why(s ?? SpeedStatus.off) + L("\nMerged in the last hour · waiting. Click: live view", "\nGemergt in der letzten Stunde · wartend. Klick: Live-Ansicht")
+                     : L("Speed mode is off. Click: live view with its switch.", "Speed-Modus ist aus. Klick: Live-Ansicht mit Schalter."))
         .accessibilityLabel(L("Speed mode", "Speed-Modus"))
         .accessibilityValue(active ? (s.map(SpeedText.line) ?? "") : L("off", "aus"))
         .task { watch.start() }
@@ -219,8 +224,8 @@ struct SpeedSettings: View {
     var body: some View {
         let s = watch.status
         Section {
-            Text(L("Off by default. For a backlog of pull requests: merged in parallel rounds without a pause (one worker per CPU core, a lock per repo), then everything changed goes live and failed builds go to autofix. It waits while memory or swap is tight or the load is above 90 %.",
-                   "Standardmäßig aus. Für einen Rückstau an Pull Requests: in parallelen Runden ohne Pause gemergt (ein Worker pro CPU-Kern, eine Sperre pro Repo), danach geht alles Geänderte live und kaputte Builds gehen an Autofix. Er wartet, solange RAM oder Swap knapp sind oder die Last über 90 % liegt."))
+            Text(L("Off by default. For a backlog of pull requests: merged in parallel rounds without a pause (one worker per CPU core, a lock per repo), then everything changed goes live and failed builds go to autofix. It waits only while memory or swap is tight; CPU load never stops it.",
+                   "Standardmäßig aus. Für einen Rückstau an Pull Requests: in parallelen Runden ohne Pause gemergt (ein Worker pro CPU-Kern, eine Sperre pro Repo), danach geht alles Geänderte live und kaputte Builds gehen an Autofix. Er wartet nur, solange RAM oder Swap knapp sind; CPU-Last hält ihn nie an."))
                 .font(.caption).foregroundStyle(.secondary)
             Toggle(L("Speed mode", "Speed-Modus"), isOn: Binding(get: { s?.on ?? false }, set: { on in Task { await watch.run([on ? "on" : "off"]) } }))
             Toggle(L("Switch on by itself at a backlog", "Bei Rückstau selbst einschalten"), isOn: Binding(

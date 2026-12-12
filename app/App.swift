@@ -771,6 +771,8 @@ struct DeployCenterApp: App {
         // Claude Code sessions on this Mac: message, stop, end a hung test (app/SessionControl.swift).
         Window(L("Claude Code Sessions", "Claude-Code-Sitzungen"), id: "control") { SessionControlView().panelHelp(.localSessions) }
         // Free disk space: a report of old worktrees, deleted only after a click and a confirmation.
+        Window(L("Speed Mode Live", "Speed-Modus live"), id: "speed") { SpeedLiveView() }
+            .defaultSize(width: 760, height: 560)
         Window(L("Free Disk Space", "Speicher freigeben"), id: "clean") { DiskCleanView().panelHelp(.disk) }
         // Local checkouts against origin/main: fast-forward and back to main, never a checkout with changes (app/RepoCare.swift).
         Window(L("Repo Upkeep", "Repo-Pflege"), id: "repos") { RepoCareView().panelHelp(.repos) }

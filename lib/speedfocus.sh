@@ -27,6 +27,7 @@
 # shellcheck source=lib/localsessions.sh
 declare -F lsess_end >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/localsessions.sh"
 
+speed_fsay() { echo "speed focus: $*"; declare -F speed_jlog >/dev/null && speed_jlog focus "$*"; return 0; }
 speed_conf_raw() { { cat "$(speed_file)" 2>/dev/null || echo '{}'; } | jq -c 'if type == "object" then . else {} end' 2>/dev/null || echo '{}'; }
 sf_conf() { speed_conf_raw | jq -c '(.focus // {}) | {apps: (.apps | if type == "array" and length > 0 then map(tostring) else ["Claude"] end),
     cli: (.cli != false), graceSeconds: (.graceSeconds | if type == "number" and . >= 0 then floor else 180 end)}'; }
@@ -80,7 +81,7 @@ sf_plan() {
 
 # sf_close: run by the speed job. Waits for busy sessions (grace), quits the apps, ends the other sessions; records all.
 sf_close() {
-  local conf grace t0=$SECONDS busy plan a bid path exe name closed="[]" ended="[]" snap s pid start
+  local conf grace t0=$SECONDS busy plan a bid path exe name ended="[]" snap s pid start
   conf="$(sf_conf)"; grace="${DEPLOYS_SPEED_FOCUS_GRACE:-$(jq -r .graceSeconds <<<"$conf")}"
   sf_put --argjson now "$(speed_now)" '.phase = "closing" | .closingSince = $now'
   while :; do
@@ -92,13 +93,18 @@ sf_close() {
   done
   sf_wanted || return 0
   plan="$(sf_plan)"
-  echo "speed focus: closing $(jq -r '[.apps[] | select(.running == true) | .name] | join(", ") | if . == "" then "no apps" else . end' <<<"$plan"), $(jq -r '.sessions.desktop + .sessions.other' <<<"$plan") Claude Code sessions"
+  speed_fsay "closing $(jq -r '[.apps[] | select(.running == true) | .name] | join(", ") | if . == "" then "no apps" else . end' <<<"$plan"), $(jq -r '.sessions.desktop + .sessions.other' <<<"$plan") Claude Code sessions"
   while IFS= read -r a; do
     [ -n "$a" ] || continue
     bid="$(jq -r .bundleId <<<"$a")"; path="$(jq -r .path <<<"$a")"; exe="$(jq -r .exe <<<"$a")"; name="$(jq -r .name <<<"$a")"
-    if sf_quit "$bid" "$path" "$exe"; then closed="$(jq -c --argjson a "$a" '. + [$a | {kind: "app", name, bundleId, path, closed: true}]' <<<"$closed")"
-    else closed="$(jq -c --argjson a "$a" '. + [$a | {kind: "app", name, bundleId, path, closed: false}]' <<<"$closed")"; echo "speed focus: $name did not quit within a minute; left running."; fi
+    sf_wanted || break   # focus off meanwhile: close nothing more
+    # Each app goes into the state as soon as it is closed, so focus off halfway still opens it again.
+    if sf_quit "$bid" "$path" "$exe"; then sf_put --argjson a "$a" '.closed = ((.closed // []) + [$a | {kind: "app", name, bundleId, path, closed: true}])'
+    else sf_put --argjson a "$a" '.closed = ((.closed // []) + [$a | {kind: "app", name, bundleId, path, closed: false}])'
+         speed_fsay "$name did not quit within a minute; left running."; fi
+    sf_wanted || sf_reopen_late "$a"
   done < <(jq -c '.apps[] | select(.running == true)' <<<"$plan")
+  sf_wanted || return 0
   # What is left: Claude Code sessions outside the apps (a terminal), unless focus.cli is off.
   if jq -e .cli <<<"$conf" >/dev/null; then
     snap="$(lsess_snapshot 2>/dev/null)" || snap='{"sessions":[]}'
@@ -110,10 +116,13 @@ sf_close() {
       ended="$(jq -c --argjson s "$s" '. + [$s | {kind: "cli", pid, sessionId, cwd, title}]' <<<"$ended")"
     done < <(jq -c '.sessions[]?' <<<"$snap")
   fi
-  sf_put --argjson now "$(speed_now)" --argjson c "$closed" --argjson e "$ended" --argjson p "$plan" '
-    .phase = "closed" | .closedAt = $now | .closed = ((.closed // []) + $c + $e) | .idleRounds = 0 | del(.waitingFor)
+  sf_put --argjson now "$(speed_now)" --argjson e "$ended" --argjson p "$plan" '
+    .phase = "closed" | .closedAt = $now | .closed = ((.closed // []) + $e) | .idleRounds = 0 | del(.waitingFor)
     | .endedSessions = (($p.sessions.desktop // 0) + ($e | length))'
 }
+
+# sf_reopen_late <app json>: focus was turned off while this app was being closed: open it again right away.
+sf_reopen_late() { open -g -b "$(jq -r .bundleId <<<"$1")" >/dev/null 2>&1 || open -g "$(jq -r .path <<<"$1")" >/dev/null 2>&1 || true; }
 
 # sf_restore <reason>: opens again what was closed, gives speed back its earlier state, notes it. Safe to call anywhere.
 sf_restore() {
