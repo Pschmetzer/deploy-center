@@ -3,6 +3,29 @@
 ## Unreleased
 
 - MCP server: two servers at once (two clients) can no longer both pass `DEPLOYS_MCP_MAX_PER_HOUR`: a start takes its place in the hourly count under the lock before it runs, and a start the CLI refused gives it back.
+- MCP server: `deploys_doctor` also says which `deploys` the server runs (from `DEPLOYS_BIN`, the app or `PATH`) and its rules for writes: on, preview or off, confirmation, allowed projects and how many starts of the limits are used.
+- MCP server: resource templates `deploys://project/{name}/risk` and `deploys://project/{name}/logs`, so clients that attach resources get a project's risk and newest build log without a tool call (masked, as untrusted data).
+- MCP server: `deploys_cost`, `deploys_simulate`, `deploys_ledger` and `deploys_providers` return their JSON as `structuredContent` with an `outputSchema`, like the other JSON tools.
+- MCP server: the `ship-check` prompt also reads the deploy freeze and the CI of each branch head; new prompt `post-deploy-check` (went it live, runtime errors since, roll back or not); `fix-failed-build` reads the build log instead of `deploys_explain`.
+- Docs: the `--json` sentence in docs/CLI.md was there eight times, each with one more command; now it is one line with all of them, and the German page lists the same.
+- MCP server: `deploys_cancel(project, id)` stops one queued or running build (the id `deploys_deploy` returned), after the human's yes, with `DEPLOYS_MCP_ALLOW_DEPLOY` on; what is live stays live.
+- `deploys history <project>` works for Deno Deploy: the last deployments with time, status, commit and branch; `--json` too.
+- `deploys history <project/service>` works for Northflank: the last builds with time, status, commit, build time and branch; `--json` too.
+- `deploys history <service>` works for Koyeb: the last deployments with time, status, commit and trigger where Koyeb names them, and run time; `--json` too.
+- `deploys history <site>` works for GitHub Pages: the last runs of the site's workflow with time, result, commit, event and run time; `--json` too.
+- `deploys history <app>` works for Heroku: the last releases with time, status, commit, release number, kind (deploy, rollback, config, add-on) and which one is live; `--json` too. The release description is not shown (it can name config vars).
+- `deploys history <site>` works for Firebase Hosting: the last releases of the live channel with time, state, version and type (deploy, rollback); `--json` too.
+- MCP server: a second deploy or rollback while the human has not answered the first question yet is told "waiting for the human's answer to …" instead of "already in progress".
+- `deploys prs check`: a merge GitHub refuses (review required, a rule) is no longer built again every five minutes (a rule holds it at once, another error after the second try, for 6 h or until a new push); a branch that must be up to date first is updated; a status GitHub does not take is said and notified; the failure text names the real error line.
+
+- `deploys prs check`: one build for up to 50 pull requests by default (`--batch` up to 200; old settings with the former default 5 get 50), and a red group is bisected to the pull request that breaks it instead of checking them one by one. Each base branch is checked on its own, so a red feature branch no longer holds a repo's pull requests against main. A pull request opened after the base broke is tried as its fix in the next pass, and a base that stays red costs no new build. `deploys prs` reads every page in order of creation and, past GitHub's 1000 search results, splits the search by creation time so every open pull request is seen; a page that fails keeps the others.
+- MCP server, VS Code and Raycast: the keys of Fly.io, Heroku, Railway, Koyeb, Northflank, Deno Deploy, Firebase and GitHub Pages (and their `<NAME>_CMD`, and `GITHUB_TOKEN_CMD`) now reach `deploys`; before, a key set only in the environment was dropped. New `DEPLOYS_PASS_ENV` names more variables a key command needs (`OP_SERVICE_ACCOUNT_TOKEN` for `op read`, Vault); names that make bash or git run code are never passed.
+- `deploys history <project>` works for Cloudflare Pages: the last deployments (production and preview) with time, state, commit, trigger, environment, build time and branch; `--json` too.
+- Disk: the local check's clones borrow the git history of the scan's clone of the same repo (git alternates), so it is stored once; `deploys disk clear git-share` moves existing ones, with fsck before and after and the objects taken back on any failure. `disk clear dedupe` now also shares identical files in the check clones' node_modules.
+
+- Main window: a capsule "Claude: N done, ready to archive" in the top bar lists the finished Claude desktop sessions per account, with "Open in Claude", the archive hint and the button that ends their processes after your confirmation. "Archive …" per session and "Archive all finished" queue them (`deploys desktop-sessions archive <id…>|--finished|--status|--prompt`, MCP `deploys_desktop_archive`) and open a Claude draft with the prompt that archives them through the Claude app's own tool, which asks you; Deploy Center never touches the app's files.
+- Docs: the Alfred README named `deploys prices`, which does not exist; the rate is set with `deploys price set`.
+- Releases: network calls of the release scripts time out instead of hanging; `CITATION.cff` names the current version again and `scripts/bump.sh` keeps it so.
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
 
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.
