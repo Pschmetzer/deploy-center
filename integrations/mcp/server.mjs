@@ -1957,7 +1957,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
 server.setRequestHandler(CallToolRequestSchema, async (req, extra) => {
   const tool = tools.find((t) => t.name === req.params.name);
   if (!tool) {
-    const why = /^deploys_(deploy|rollback)$/.test(req.params.name)
+    const why = /^deploys_(deploy|rollback|cancel)$/.test(req.params.name)
       ? (PREVIEW_ONLY
         ? " This server deploys previews only (DEPLOYS_MCP_ALLOW_DEPLOY=preview): there is no rollback."
         : " Deploying is off: the server was started without DEPLOYS_MCP_ALLOW_DEPLOY=1.")

@@ -451,6 +451,8 @@ check("logs: a key cut off at the bottom is masked", !r.error && !r.text.include
 
 r = await s.call("deploys_deploy", { project: "app-web" });
 check("a write tool call is refused without the flag", r.error && r.text.includes("DEPLOYS_MCP_ALLOW_DEPLOY"), r.text);
+r = await s.call("deploys_cancel", { project: "app-web", id: "dpl_1" });
+check("cancel without the flag says deploying is off", r.error && r.text.includes("DEPLOYS_MCP_ALLOW_DEPLOY") && !/^cancel /m.test(callLog()), r.text);
 
 writeFileSync(calls, "");
 for (const bad of ["a b", "x;rm -rf /", "$(id)", "--all", "-x", "", "a/b", "../etc", "ä", "x".repeat(101)]) {
