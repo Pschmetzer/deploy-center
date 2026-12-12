@@ -2977,24 +2977,23 @@ esac
 # Observer mode: what changes something on Vercel, Render or GitHub is refused before it starts.
 # Reading, and this Mac's own settings (ignore, keys, team repos, readonly), stay allowed.
 case "${1:-} ${2:-}" in
-  # deploy --dry-run only reads: it says what would start.
+  # Opening a closed time again (freeze clear|remove, unlock, limit off) is a change too.
+  "freeze clear"|"freeze remove"|"freeze rm"|"unlock "*) require_write "$1 $2" ;;
+  "limit "*) [ "${3:-}" != off ] || require_write "$1 $2 off" ;;
   "deploy "*) args_has "--dry-run -n" "${@:2}" || require_write "$1 $2" ;;
   "rollback "*|"cancel "*) { [ "$1" = rollback ] && args_has --dry-run "${@:3}"; } || require_write "$1 $2" ;;
   "vercel map"|"vercel autodeploy-off"|"vercel deploy"|"vercel deploy-json"|"vercel cancel"|"vercel rollback"\
   |"render autodeploy-off"|"render deploy"|"render deploy-json"|"render cancel"|"render rollback"|"hook deploy" \
   |"autodeploy allow"|"autodeploy revoke")
     require_write "$1 $2" ;;
-  # --yes wherever it stands: `deploy-changed --when-green --yes` starts deploys as well.
-  "deploy-changed "*) ! args_has "--yes" "${@:2}" || require_write "deploy-changed --yes" ;;
-  # verify rolls production back when the check fails, unless --no-rollback.
-  "verify "*) args_has "--no-rollback" "${@:3}" || require_write "verify (it may roll back; add --no-rollback to only check)" ;;
+  "deploy-changed "*) ! args_has "--yes" "${@:2}" || require_write "deploy-changed --yes" ;;   # --yes wherever it stands
+  "verify "*) args_has "--no-rollback" "${@:3}" || require_write "verify (it may roll back; add --no-rollback to only check)" ;;   # a failed check rolls back
   # autofix hands failed builds to a routine that opens pull requests, and guard turns auto-deploy
   # off: both change something unless --dry-run (also after --only). Their settings and status only read.
   "config import"*) args_has "--yes" "${@:3}" && require_write "config import --yes" || true ;;
   "scan start"|"scan run") require_write "scan" ;;
   "check start"|"check run") require_write "check" ;;
-  # The nightly run checks repos and may open fix PRs; its settings and status only read.
-  "nightly run"|"nightly start"|"nightly ") require_write "nightly" ;;
+  "nightly run"|"nightly start"|"nightly ") require_write "nightly" ;;   # may open fix PRs; its settings only read
   "autoship on") require_write "autoship on" ;;
   "autoship run") ! args_has "--yes" "${@:3}" || args_has "--dry-run -n" "${@:3}" || require_write "autoship run --yes" ;;
   "autofix "|"autofix --"*|"guard "|"guard --"*)
