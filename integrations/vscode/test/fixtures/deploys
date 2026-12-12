@@ -44,6 +44,12 @@ JSON
   "rollback app-web --dry-run --json") echo '{"project":"app-web","platform":"Vercel","known":true,"started":false,"target":{"id":"dpl_old","sha":"aaaa1112222","createdAt":1763281800,"wasLive":true,"liveId":"dpl_live","ageSeconds":100}}' ;;
   "rollback nl --dry-run --json") echo '{"project":"nl","platform":"Netlify","target":null,"known":false,"started":false}' ;;
   "rollback api --dry-run --json") echo "Error: Render: api has no earlier deploy to go back to" >&2; exit 1 ;;
+  "preview app-web --json")
+    [ -n "${DEPLOYS_FAKE_PREVIEW_OLD:-}" ] && { echo "Error: Unknown command preview" >&2; exit 1; }
+    printf '{"project":"app-web","platform":"vercel","commits":{"count":4,"list":[]},"risk":{"level":"red","reasons":["a migration: db/001.sql","the lockfile changed"]},"rule":{"name":"weekend","action":"hold"},"freeze":{"denied":%s,"reason":"release freeze"},"budget":{"monthlyUsd":50,"spentUsd":61.5,"over":true},"blockers":[],"verdict":"blocked","checklist":["smoke test the checkout"],"startedNothing":true}\n' "${DEPLOYS_FAKE_FREEZE_CLOSED:-false}" ;;
+  "timeline --days 7 --limit 200 --json")
+    [ -n "${DEPLOYS_FAKE_TIMELINE_FAIL:-}" ] && { echo "Error: journal unreadable" >&2; exit 1; }
+    echo '{"days":7,"project":null,"total":4,"shown":4,"entries":[{"at":"2026-11-19T10:30:00Z","platform":"Vercel","name":"app-web","kind":"failed","detail":"Build failed"},{"at":"2026-11-19T09:00:00Z","platform":"render","name":"api","kind":"rollback","detail":"Rolled back (dpl_1)"},{"at":"2026-11-18T09:00:00Z","platform":"vercel","name":"blog","kind":"deploy","detail":"Started from the app"},{"at":"2026-11-17T08:00:00Z","platform":"vercel","name":"elsewhere","kind":"deploy","detail":""}]}' ;;
   "providers --json")
     [ -n "${DEPLOYS_FAKE_OLD_PROVIDERS:-}" ] && { echo "Error: unknown option --json" >&2; exit 1; }
     # caps as the CLI reports them; "hook" can do none of it, "netlify" rolls back and cancels

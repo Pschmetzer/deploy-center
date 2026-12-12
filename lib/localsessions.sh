@@ -3,6 +3,8 @@
 # idle time, CPU and RAM. The hint is to bundle tasks: more than bundleTo sessions started within burstMin minutes on
 # one repo, or the same task twice; two sessions in one folder and idle ones are flagged too. Read-only, except `deploys local-sessions stop <pid> --yes`, which
 # ends one session after a click or a typed --yes. Bash 3.2.
+# `deploys local-sessions overlaps [--json]`: sessions in different worktrees of one repo that changed the same files
+# (uncommitted, or committed since the default branch of origin): a merge conflict in the making. Read-only, on demand.
 #
 # Sources (read-only, docs/LOCAL-SESSIONS.md):
 #   ~/.claude/sessions/<pid>.json        one file per Claude Code process: sessionId, cwd, name (the title), status,
@@ -157,6 +159,36 @@ lsess_snapshot() {
   lsess_judge "$files" "$procs" "$act" "$(lsess_conf)" "$now"
 }
 
+# lsess_changed <dir>: the files this work tree changed, one per line (names relative to the repo's top).
+lsess_changed() {
+  local base
+  { GIT_OPTIONAL_LOCKS=0 git -C "$1" -c core.quotePath=false status --porcelain -z --no-renames --untracked-files=all 2>/dev/null | tr '\0' '\n' | cut -c4-
+    base="$(git -C "$1" merge-base HEAD origin/HEAD 2>/dev/null || git -C "$1" merge-base HEAD origin/main 2>/dev/null)"
+    [ -z "$base" ] || git -C "$1" -c core.quotePath=false diff --name-only --no-renames "$base" HEAD 2>/dev/null
+  } | sort -u
+}
+
+# [{repo, pids, folders, count, files (20 at most)}] for every two work trees of one repo that changed the same files.
+lsess_overlaps() {
+  local pid cwd top common rows=""
+  while IFS="$(printf '\t')" read -r pid cwd; do
+    [ -n "$cwd" ] || continue
+    top="$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null)" || continue
+    common="$(cd "$top" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P)" || continue
+    rows="$rows$(lsess_changed "$top" | jq -Rsc --argjson p "$pid" --arg top "$top" --arg c "$common" \
+      '{pid: $p, top: $top, common: $c, files: (split("\n") | map(select(length > 0)))}')"$'\n'
+  done < <(lsess_snapshot | jq -r '.sessions[] | [.pid, .cwd] | @tsv')
+  printf '%s' "$rows" | jq -sc '
+    def name: split("/") | map(select(. != "")) | last // "";
+    group_by(.common) | map(. as $repo
+      | (group_by(.top) | map({top: .[0].top, pids: map(.pid), files: .[0].files})) as $w
+      | range(0; $w | length) as $i | range($i + 1; $w | length) as $j
+      | ($w[$i].files - ($w[$i].files - $w[$j].files)) as $both
+      | select($both | length > 0)
+      | {repo: ($repo[0].common | sub("/\\.git$"; "")), pids: ($w[$i].pids + $w[$j].pids),
+         folders: [($w[$i].top | name), ($w[$j].top | name)], count: ($both | length), files: $both[:20]})'
+}
+
 lsess_print() {
   jq -r '
     def age: if . == null then "?" elif . < 60 then "\(.) min" elif . < 2880 then "\(. / 60 | floor) h" else "\(. / 1440 | floor) d" end;
@@ -178,8 +210,32 @@ lsess_print() {
     "Cloud: running count unknown; for a GitHub view of cloud sessions see deploys sessions."'
 }
 
-# deploys local-sessions stop <pid> --yes: SIGTERM to one session, after checking again that the pid is a live Claude Code
-# session of the list (not a reused pid). Without --yes it only says what it would do.
+# Ending a session's process (also used by desktop-sessions close). The only places that signal or probe it:
+lsess_signal() { kill "-$1" "$2" 2>/dev/null; }
+lsess_running() { kill -0 "$1" 2>/dev/null; }
+lsess_wait_gone() {  # lsess_wait_gone <pid> <half seconds>
+  local i=0
+  while lsess_running "$1"; do [ "$i" -lt "$2" ] || return 1; sleep 0.5; i=$((i + 1)); done
+}
+# lsess_end <pid> <check...>: TERM, up to 5 s to go; then KILL, only if <check> still says the pid is that session.
+# 0 the process is gone, 1 it still runs.
+lsess_end() {
+  local pid="$1"; shift
+  lsess_signal TERM "$pid" || ! lsess_running "$pid" || return 1
+  lsess_wait_gone "$pid" 10 && return 0
+  "$@" || { ! lsess_running "$pid"; return; }   # not surely the same process any more: no KILL
+  lsess_signal KILL "$pid"
+  lsess_wait_gone "$pid" 4
+}
+lsess_start() { lsess_procs "$1" "$(lsess_now)" | jq -r --arg p "$1" '.[$p].start // empty'; }
+# lsess_same_start <pid> <start>: the pid is still the process that began then (start is now minus ps elapsed: 2 s slack).
+lsess_same_start() {
+  local s; s="$(lsess_start "$1")"
+  [ -n "$s" ] && [ -n "$2" ] && [ $((s - $2)) -le 2 ] && [ $(($2 - s)) -le 2 ]
+}
+
+# deploys local-sessions stop <pid> --yes: ends one session (lsess_end), after checking again that the pid is a live Claude
+# Code session of the list (not a reused pid). Without --yes it only says what it would do.
 lsess_stop() {
   local yes=0 pid="" sid="" a snap s p started
   while [ $# -gt 0 ]; do
@@ -211,7 +267,7 @@ lsess_stop() {
     echo "Session $pid is gone or its pid was reused; nothing was ended." >&2; return 1
   fi
   [ -z "${DEPLOYS_LOCAL_SESSIONS_FIXTURE:-}" ] || { echo "Ended session $pid (fixture: nothing sent)."; return 0; }
-  kill -TERM "$pid" 2>/dev/null || { echo "Could not end session $pid." >&2; return 1; }
+  lsess_end "$pid" lsess_same_start "$pid" "$(jq -r .start <<<"$p")" || { echo "Could not end session $pid: its process still runs." >&2; return 1; }
   echo "Ended session $pid."
 }
 
@@ -220,7 +276,9 @@ lsess_set() {
   local k="${1:-}" v="${2:-}" key cur
   case "$k" in max-local) key=maxLocal ;; max-cloud) key=maxCloud ;; idle-min) key=idleMin ;; burst-min) key=burstMin ;; bundle-to) key=bundleTo ;;
     *) echo "Usage: deploys local-sessions set max-local|max-cloud|idle-min|burst-min|bundle-to <number>" >&2; return 2 ;; esac
-  case "$v" in ""|*[!0-9]*|0) echo "local-sessions set: $k needs a whole number of at least 1" >&2; return 2 ;; esac
+  case "$v" in ""|*[!0-9]*|???????*) v=0 ;; esac
+  v=$((10#$v))   # "010" is ten, "00" is not a number of at least 1
+  [ "$v" -ge 1 ] || { echo "local-sessions set: $k needs a whole number of at least 1 (six digits at most)" >&2; return 2; }
   mkdir -p "$(dirname "$LSESS_CONF")"
   cur='{}'; [ -f "$LSESS_CONF" ] && cur="$(jq -c 'if type == "object" then . else {} end' "$LSESS_CONF" 2>/dev/null || echo '{}')"
   if ! { jq --arg k "$key" --argjson v "$v" '.[$k] = $v' <<<"$cur" > "$LSESS_CONF.tmp" && mv "$LSESS_CONF.tmp" "$LSESS_CONF"; }; then
@@ -240,7 +298,13 @@ localsessions_main() {
     stop) lsess_stop ${rest[@]+"${rest[@]}"} ;;
     set) lsess_set ${rest[@]+"${rest[@]}"} ;;
     config) lsess_conf ;;
-    *) echo "Usage: deploys local-sessions [--json] | stop <pid> [--yes] | set max-local|max-cloud|idle-min|burst-min|bundle-to <n> | config" >&2; return 2 ;;
+    overlaps)
+      local o; o="$(lsess_overlaps)" || return 1
+      if [ "$json" = 1 ]; then echo "$o"; else
+        jq -r 'if length == 0 then "No two sessions changed the same files." else
+          .[] | "\(.folders | join(" and ")) (pids \(.pids | map(tostring) | join(", "))): \(.count) file(s) changed in both", (.files[] | "  \(.)") end' <<<"$o"
+      fi ;;
+    *) echo "Usage: deploys local-sessions [--json] | overlaps | stop <pid> [--yes] | set max-local|max-cloud|idle-min|burst-min|bundle-to <n> | config" >&2; return 2 ;;
   esac
 }
 

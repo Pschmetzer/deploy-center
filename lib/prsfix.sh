@@ -16,6 +16,8 @@
 # load brake (deploys perf) says memory or swap is tight, it is skipped and the next one tries again.
 # Every push and merge goes into the journal. Nothing here deploys: auto-deploy stays as it is.
 
+# shellcheck source=lib/x-joblock.sh
+declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
 PRS_CACHE="${CONFIG_DIR:-$HOME/.config/deploys}/prs-cache"
 PRS_TIMEOUT="${DEPLOYS_PRS_TIMEOUT:-1800}"
 
@@ -81,29 +83,64 @@ prs_tried() {  # prs_tried <kind> <key> [retry after seconds]: an attempt that c
   jq -e --arg a "$1:$2" --argjson now "$(prs_now)" --argjson after "${3:-0}" \
     '(.attempts // {})[$a] as $x | $x != null and ($after == 0 or $x.result != "failed" or ($now - $x.at) < $after)' <<<"$PRS_RUN_STATE" >/dev/null
 }
-# prs_claude_down: true (and the reason in PRS_CLAUDE) when the Claude CLI does not answer: signed out or at its
-# usage limit. Asked once per pass and in this shell (not in $(...)), so a pass without Claude skips its resolves and
-# fixes instead of counting them as failed attempts. Whatever account the CLI is signed in to is used: after
-# `claude auth login` with another account the next pass goes on. A notification says so, at most every 6 hours.
+# The Claude account the CLI is signed in to, and its usage limits. Conflicts and fixes run with whichever account
+# that is: after `claude auth login` with another account the next pass goes on. The last probe is kept in
+# claude-account.json (its own file, so a running pass does not write over it): email, plan, ok, why, at, and
+# limit = the CLI's rate_limit_event (status, rateLimitType, resetsAt, unifiedWindows with utilization 0..1).
 PRS_CLAUDE=""
+prs_claude_file() { printf '%s' "$CONFIG_DIR/claude-account.json"; }
+# prs_claude_auth: {"email", "plan"} of the account signed in now (local, no network), or {}.
+prs_claude_auth() {
+  if [ -n "${PRS_CLAUDE_EMAIL+x}" ]; then jq -cn --arg e "$PRS_CLAUDE_EMAIL" 'if $e == "" then {} else {email: $e, plan: "max"} end'; return; fi
+  local a=""
+  [ -z "$(sc_claude_bin 2>/dev/null)" ] || a="$(perl -e 'alarm shift; exec @ARGV or die' 10 "$(sc_claude_bin)" auth status </dev/null 2>/dev/null \
+    | jq -c 'if .loggedIn == true then {email: (.email // ""), plan: (.planTier // .subscriptionType // "")} else {} end' 2>/dev/null | tail -1)" || a=""
+  case "$a" in "{"*) printf '%s\n' "$a" ;; *) echo '{}' ;; esac
+}
+prs_claude_email() { prs_claude_auth | jq -r '.email // ""'; }
+# prs_claude_probe: asks the CLI for one short answer, saves what it says about the account and its limits, sets
+# PRS_CLAUDE to "ok" or the reason it is not available.
+prs_claude_probe() {
+  local out auth why rec f
+  # The CLI ends with 1 when it is at its limit: not a failure here (set -e).
+  if [ -n "${PRS_CLAUDE_PROBE:-}" ]; then out="$($PRS_CLAUDE_PROBE 2>&1)" || true
+  else out="$(cd /tmp && perl -e 'alarm shift; exec @ARGV or die' 90 "$(sc_claude_bin)" -p "Reply with OK" --model haiku \
+    --strict-mcp-config --tools "" --no-session-persistence --output-format stream-json --verbose </dev/null 2>/dev/null)" || true; fi
+  auth="$(prs_claude_auth)"; f="$(prs_claude_file)"
+  rec="$(printf '%s\n' "$out" | jq -sc --argjson a "$auth" --argjson now "$(prs_now)" --slurpfile old <(cat "$f" 2>/dev/null || echo '{}') '
+    (map(select(type == "object" and has("result"))) | last) as $r
+    | (map(select(type == "object" and .type == "rate_limit_event")) | last | .rate_limit_info) as $l
+    | ($r != null and $r.is_error != true and ($r.result // "") != "") as $ok
+    | {email: ($a.email // ""), plan: ($a.plan // ""), ok: $ok, at: $now,
+       why: (if $ok then "" else (($r.result // "") | split("\n")[0] | .[0:160]) end),
+       limit: ($l // null), notified: ($old[0].notified // 0)}' 2>/dev/null)"
+  [ -n "$rec" ] || rec="$(jq -cn --argjson a "$auth" --argjson now "$(prs_now)" '{email: ($a.email // ""), plan: ($a.plan // ""), ok: false, at: $now, why: "", limit: null, notified: 0}')"
+  printf '%s\n' "$rec" > "$f.$$" && mv -f "$f.$$" "$f"
+  if [ "$(jq -r .ok <<<"$rec")" = true ]; then PRS_CLAUDE=ok
+  else why="$(jq -r '.why' <<<"$rec")"; PRS_CLAUDE="Claude is not available: ${why:-no answer (signed out?)}"; fi
+}
+# prs_claude_down: true (and the reason in PRS_CLAUDE) when the CLI does not answer: signed out or at its limit.
+# Asked once per pass and in this shell (not in $(...)), so a pass without Claude skips its resolves and fixes
+# instead of counting them as failed. A notification says so, at most every 6 hours.
 prs_claude_down() {
   if [ -z "$PRS_CLAUDE" ]; then
-    local out why now
-    if [ -n "${PRS_CLAUDE_PROBE:-}" ]; then out="$($PRS_CLAUDE_PROBE 2>&1)"
-    else out="$(cd /tmp && perl -e 'alarm shift; exec @ARGV or die' 90 "$(sc_claude_bin)" -p "Reply with OK" --model haiku \
-      --strict-mcp-config --tools "" --no-session-persistence --output-format json </dev/null 2>/dev/null)"; fi
-    if jq -e '.is_error != true and (.result // "") != ""' <<<"$out" >/dev/null 2>&1; then PRS_CLAUDE=ok
-    else
-      why="$(jq -r '.result // empty' <<<"$out" 2>/dev/null | head -1 | cut -c1-120)"
-      PRS_CLAUDE="Claude is not available: ${why:-no answer (signed out?)}"
-      now="$(prs_now)"
-      if ! jq -e --argjson now "$now" '(.claudeDownNotified // 0) > $now - 21600' <<<"$PRS_RUN_STATE" >/dev/null 2>&1; then
-        prs_put --argjson now "$now" '.claudeDownNotified = $now'
-        af_notify "Claude: ${why:-signed out}. Conflicts wait. Sign in to another account in Terminal: claude auth login / Claude im Limit: Konflikte warten. Im Terminal mit einem anderen Konto anmelden: claude auth login" >/dev/null
-      fi
+    prs_claude_probe
+    local f now; f="$(prs_claude_file)"; now="$(prs_now)"
+    if [ "$PRS_CLAUDE" != ok ] && ! jq -e --argjson now "$now" '(.notified // 0) > $now - 21600' "$f" >/dev/null 2>&1; then
+      jq -c --argjson now "$now" '.notified = $now' "$f" > "$f.$$" && mv -f "$f.$$" "$f"
+      af_notify "${PRS_CLAUDE}. Conflicts wait. Click your account in Deploy Center to sign in to another one. / Claude im Limit: Konflikte warten. In Deploy Center unten auf das Konto klicken und mit einem anderen anmelden." >/dev/null
     fi
   fi
   [ "$PRS_CLAUDE" != ok ]
+}
+# prs_claude_info: the account now, with the last probe's limits when it was the same account.
+prs_claude_info() {
+  local auth; auth="$(prs_claude_auth)"
+  jq -c --argjson a "$auth" -n --slurpfile f <(cat "$(prs_claude_file)" 2>/dev/null || echo '{}') '
+    ($f[0] // {}) as $p | ($a.email // "") as $e | ($e != "" and $p.email == $e) as $same
+    | {email: $e, plan: ($a.plan // ""), signedIn: ($e != ""), down: ($same and $p.ok == false),
+       why: (if $same then ($p.why // "") else "" end), checkedAt: (if $same then $p.at else null end),
+       limit: (if $same then $p.limit else null end)}'
 }
 prs_day_count() { jq --argjson now "$(prs_now)" '[.events[]? | select(.at >= $now - 86400 and (.kind == "resolve" or .kind == "update"))] | length' <<<"$PRS_RUN_STATE"; }
 
@@ -188,26 +225,6 @@ The check that has to pass before the merge: $run (run its parts one at a time, 
 
 prs_merge_method() { jq -r 'if (.methods | index("merge")) then "merge" elif (.methods | index("squash")) then "squash" else "" end' <<<"$1"; }
 
-# The lock of a pass is a folder with its pid in it. A pass killed hard (kill -9, a crash, the Mac turned off) leaves it
-# behind, and every later pass would only say "a pass is running already". So it is free when its pid no longer lives,
-# when it holds no pid after a minute (killed between mkdir and the write), and after DEPLOYS_PRS_LOCK_MAX seconds in any
-# case (30 minutes; a pid can be reused).
-prs_lock_take() {  # prs_lock_take <dir>: 0 when this process holds it now
-  local lock="$1" pid="" m age why=""
-  if [ -d "$lock" ]; then
-    pid="$(cat "$lock/pid" 2>/dev/null || true)"; [[ "$pid" =~ ^[0-9]+$ ]] || pid=""
-    m="$(mtime "$lock" 2>/dev/null || echo 0)"; age=$(( $(date +%s) - m ))
-    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then why="its pass (pid $pid) is gone"
-    elif [ -z "$pid" ] && [ "$age" -ge 60 ]; then why="it holds no pid"
-    elif [ "$age" -ge "${DEPLOYS_PRS_LOCK_MAX:-1800}" ]; then why="it is $((age / 60)) minutes old"; fi
-    if [ -n "$why" ]; then
-      echo "deploys prs: the lock of an earlier pass was left behind ($why); taken over."
-      local t="$lock.stale.$$"; mv "$lock" "$t" 2>/dev/null && rm -rf "$t"
-    fi
-  fi
-  mkdir "$lock" 2>/dev/null || return 1
-  echo "$$" > "$lock/pid"
-}
 
 prs_run() {  # prs_run <dry: 1 or "">
   local dry="$1" lock conf report brake busy row key repo pr why n=0 merges=0 day perRun perDay perMerge pushed="" bases="" first=""
@@ -218,8 +235,8 @@ prs_run() {  # prs_run <dry: 1 or "">
   local only="${DEPLOYS_PRS_REPO:-}" speed="${DEPLOYS_PRS_SPEED:-}"
   [ -z "$only" ] || [[ "$only" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "DEPLOYS_PRS_REPO is owner/name"
   mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/prs${only:+.${only//\//__}}"
-  prs_lock_take "$lock" || { echo "deploys prs: a pass is running already (pid $(cat "$lock/pid" 2>/dev/null || echo "?"))."; return 0; }
-  trap_fn exit_rmrf "$lock"
+  job_lock "$lock" || { echo "deploys prs: a pass is running already."; return 0; }
+  trap_fn job_unlock "$lock"
   conf="$(prs_conf)"; PRS_RUN_STATE="$(prs_state)"
   if [ -z "$dry" ] && jq -e '.firstRunPending == true' <<<"$PRS_RUN_STATE" >/dev/null; then dry=1; first=1; fi
   prs_put --argjson now "$(prs_now)" --argjson dry "$([ -n "$dry" ] && echo true || echo false)" \

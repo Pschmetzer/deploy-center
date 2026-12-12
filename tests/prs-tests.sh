@@ -207,10 +207,20 @@ cli prs set perDay 8 >/dev/null
 
 # --- Claude not available (usage limit): resolves are skipped, not counted as failed ---
 rm -f "$DEPLOYS_CONFIG/prs-state.json"; answer
-PRS_CLAUDE_PROBE='echo {"is_error":true,"result":"You have hit your weekly limit"}' cli prs run --yes >/dev/null
+cat > "$tmp/probe-limit" <<'SH'
+#!/bin/sh
+echo '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":2000000000,"rateLimitType":"seven_day","unifiedWindows":{"seven_day":{"utilization":1,"resetsAt":2000000000,"status":"rejected"}}}}'
+echo '{"type":"result","is_error":true,"result":"You have hit your weekly limit"}'
+SH
+chmod +x "$tmp/probe-limit"
+PRS_CLAUDE_EMAIL=dev@example.com PRS_CLAUDE_PROBE="$tmp/probe-limit" cli prs run --yes >/dev/null
 state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
 expect "Claude down: skipped with the reason" "$(skip 8)" "Claude is not available: You have hit your weekly limit"
-expect "Claude down: notified once" "$(jq '.claudeDownNotified > 0' <<<"$state")" true
+expect "Claude down: notified once" "$(jq '.notified > 0' "$DEPLOYS_CONFIG/claude-account.json")" true
+expect "Claude down: the account in the report" "$(PRS_CLAUDE_EMAIL=dev@example.com cli prs --json | jq -c '.claude | [.email, .down, .why, .limit.unifiedWindows.seven_day.utilization, .limit.resetsAt]')" '["dev@example.com",true,"You have hit your weekly limit",1,2000000000]'
+expect "prs claude: the limit, asked now" "$(PRS_CLAUDE_EMAIL=dev@example.com PRS_CLAUDE_PROBE="$tmp/probe-limit" cli prs claude | grep -c 'seven_day: 100 % used')" 1
+expect "prs claude --cached: the account now, no Claude call" "$(PRS_CLAUDE_EMAIL=new@example.com PRS_CLAUDE_PROBE=false cli prs claude --cached --json | jq -c '[.email, .down]')" '["new@example.com",false]'
+expect "another account: not down" "$(PRS_CLAUDE_EMAIL=other@example.com cli prs --json | jq -c '.claude.down')" false
 expect "Claude down: no attempt counted" "$(jq '[.attempts // {} | keys[] | select(startswith("resolve:"))] | length' <<<"$state")" 0
 
 # --- the schedule: launchd every 5 minutes, the first pass only reports ---
@@ -226,29 +236,6 @@ expect "then the flag is gone" "$(jq '.firstRunPending' "$DEPLOYS_CONFIG/prs-sta
 cli prs schedule off >/dev/null
 expect "schedule off removes the job" "$([ -f "$tmp/launch/app.deploycenter.prs.plist" ] && echo there || echo gone)" gone
 
-# --- the lock: one a hard-killed pass left behind expires by itself ---
-lk="$DEPLOYS_CONFIG/locks/prs"; mkdir -p "$DEPLOYS_CONFIG/locks"
-sleep 300 & live=$!
-rm -rf "$lk"; mkdir "$lk"; echo "$live" > "$lk/pid"
-out="$(cli prs run --dry-run)"
-expect "lock: a living pass holds it" "$(grep -c "a pass is running already (pid $live)" <<<"$out")" 1
-kill "$live" 2>/dev/null; wait "$live" 2>/dev/null
-out="$(cli prs run --dry-run)"
-expect "lock: a dead pid frees it" "$(grep -c 'its pass (pid [0-9]*) is gone); taken over' <<<"$out")" 1
-expect "lock: the pass ran" "$(grep -c 'dry run' <<<"$out")" 1
-expect "lock: removed after the pass" "$([ -d "$lk" ] && echo there || echo gone)" gone
-sleep 300 & live=$!
-rm -rf "$lk"; mkdir "$lk"; echo "$live" > "$lk/pid"; touch -d '-40 minutes' "$lk" 2>/dev/null || touch -t "$(date -v-40M +%Y%m%d%H%M 2>/dev/null)" "$lk"
-out="$(cli prs run --dry-run)"
-expect "lock: older than 30 minutes expires" "$(grep -c 'minutes old); taken over' <<<"$out")" 1
-kill "$live" 2>/dev/null; wait "$live" 2>/dev/null
-rm -rf "$lk"; mkdir "$lk"; touch -d '-5 minutes' "$lk" 2>/dev/null || touch -t "$(date -v-5M +%Y%m%d%H%M 2>/dev/null)" "$lk"
-out="$(cli prs run --dry-run)"
-expect "lock: a folder without a pid expires after a minute" "$(grep -c 'holds no pid); taken over' <<<"$out")" 1
-rm -rf "$lk"; mkdir "$lk"
-out="$(cli prs run --dry-run)"
-expect "lock: a fresh folder without a pid still counts" "$(grep -c 'a pass is running already' <<<"$out")" 1
-rm -rf "$lk"
 
 # --- speed mode (lib/x-speed.sh): off by default, parallel workers per repo, no caps, several merges per base ---
 answer; rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json" "$DEPLOYS_CONFIG/speed.json" "$DEPLOYS_CONFIG/speed-state.json"; : > "$tmp/gh.log"

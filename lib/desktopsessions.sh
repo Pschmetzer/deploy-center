@@ -30,6 +30,9 @@
 # DEPLOYS_CLAUDE_PROJECTS points at made-up transcripts; DEPLOYS_DESKTOP_SESSIONS_NOW fixes the clock.
 
 DSESS_CONF="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/desktop-sessions.json"
+# close ends processes the way local-sessions stop does (lsess_end).
+# shellcheck source=lib/localsessions.sh
+declare -F lsess_end >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/localsessions.sh"
 
 dsess_now() { if [ -n "${DEPLOYS_DESKTOP_SESSIONS_NOW:-}" ]; then echo "$DEPLOYS_DESKTOP_SESSIONS_NOW"; else date +%s; fi; }
 dsess_base() { echo "${DEPLOYS_DESKTOP_SESSIONS_BASE:-$HOME/Library/Application Support/Claude/claude-code-sessions}"; }
@@ -51,6 +54,15 @@ dsess_nudge() {
       echo "Keep idle sessions going: ${v:-on}" ;;
     *) echo "Usage: deploys desktop-sessions nudge on|off|status" >&2; return 2 ;;
   esac
+}
+
+# --idle-hours N, at least 1: "00" would make every session ready to end at once.
+dsess_hours() {
+  local v="$1"
+  case "$v" in ""|*[!0-9]*|???????*) v=0 ;; esac
+  v=$((10#$v))
+  [ "$v" -ge 1 ] || { echo "--idle-hours needs a whole number of at least 1" >&2; return 2; }
+  DSESS_IDLE_OVERRIDE="$v"
 }
 
 # Labels per account: {"labels": {"<account folder id>": "Work"}} in ~/.config/deploys/desktop-sessions.json.
@@ -300,6 +312,9 @@ dsess_print() {
     "Listing is read-only. Archiving stays with the Claude app (sidebar); close only ends a session'"'"'s process."'
 }
 
+# dsess_same <pid> <session id> <start>: the pid is still that desktop session's live process.
+dsess_same() { dsess_live | jq -e --argjson p "$1" --arg h "$2" 'any(.[]; .pid == $p and .host == $h)' >/dev/null 2>&1 && lsess_same_start "$1" "$3"; }
+
 # deploys desktop-sessions close [--idle-hours N] [--yes]: ends the process of every candidate (done or no pull request,
 # idle at least N hours, not pinned, no open PR, nobody asked) that still runs. Without --yes it only lists. It never
 # touches the app's JSON and never archives: the sidebar stays the Claude app's job. A session whose process is already
@@ -309,7 +324,7 @@ dsess_close() {
   while [ $# -gt 0 ]; do
     case "$1" in
       --yes) yes=1 ;;
-      --idle-hours) case "${2:-}" in ""|*[!0-9]*|0) echo "--idle-hours needs a whole number of at least 1" >&2; return 2 ;; esac; DSESS_IDLE_OVERRIDE="$2"; shift ;;
+      --idle-hours) dsess_hours "${2:-}" || return 2; shift ;;
       *) echo "Usage: deploys desktop-sessions close [--idle-hours N] [--yes]" >&2; return 2 ;;
     esac
     shift
@@ -326,7 +341,7 @@ dsess_close() {
       echo "pid $pid is gone or belongs to another session now; skipped." >&2; failed=1; continue
     fi
     if [ -n "${DEPLOYS_DESKTOP_SESSIONS_FIXTURE:-}" ]; then echo "Ended pid $pid (fixture: nothing sent)."; out=$((out + 1)); continue; fi
-    if kill -TERM "$pid" 2>/dev/null; then echo "Ended pid $pid."; out=$((out + 1)); else echo "Could not end pid $pid." >&2; failed=1; fi
+    if lsess_end "$pid" dsess_same "$pid" "$sid" "$(lsess_start "$pid")"; then echo "Ended pid $pid."; out=$((out + 1)); else echo "Could not end pid $pid: it still runs." >&2; failed=1; fi
   done < <(jq -r '.candidates[] | select(.live) | .id as $i | .pids[] | "\(.) \($i)"' <<<"$snap")
   echo "Ended $out. Archiving stays with the Claude app (sidebar)."
   [ "$failed" = 0 ]
@@ -410,7 +425,7 @@ desktopsessions_main() {
   while [ $# -gt 0 ]; do
     case "$1" in
       --json) json=1 ;;
-      --idle-hours) case "${2:-}" in ""|*[!0-9]*|0) echo "--idle-hours needs a whole number of at least 1" >&2; return 2 ;; esac; DSESS_IDLE_OVERRIDE="$2"; shift ;;
+      --idle-hours) dsess_hours "${2:-}" || return 2; shift ;;
       *) rest+=("$1") ;;
     esac
     shift

@@ -1,7 +1,8 @@
 # Alfred
 
 A Script Filter for [Alfred](https://www.alfredapp.com) (Powerpack): type a keyword, see which
-projects are building, failed or waiting, from `deploys status --json`. It deploys nothing.
+projects are building, failed or waiting: building and failed from `deploys status --json --no-github`,
+waiting from `deploys changed --json`, so ignored and snoozed projects do not count as waiting. It deploys nothing.
 
 | Key | What happens |
 |---|---|
@@ -21,11 +22,15 @@ filter, with its own keyword.
 ## What a rollback would do
 
 A third Script Filter, `deploys-rollback.sh` (keyword `dcr`), previews a rollback. Type part of a
-name, press Tab to complete it ("web "), and the list shows the newest deploy ("Now"), the deploy
-production would go back to (the newest earlier one that went live), and the newest deploys, from
-`deploys history <project> 5 --json`. ↵ shows the project in Deploy Center. It rolls nothing back:
-a rollback is done in Deploy Center or the CLI, which asks first. Set it up like the first filter,
-with its own keyword.
+name, press Tab to complete it ("web "), and the list shows the production deploy that is live
+("Live now"), the deploy production would go back to, and the newest deploys (previews marked),
+from `deploys history <project> 20 --json`. Vercel and Render name the exact deploy their
+rollback picks (`deploys rollback <project> --dry-run --json`); for other hosts it is the newest
+earlier production deploy of another commit that went live, a guess. Previews and failed or
+running builds are never "live" or the target. `--dry-run` is sent only when `deploys help` names
+it: before 0.17.0 the CLI passed it on to the real rollback. ↵ shows the project in Deploy Center.
+It rolls nothing back: a rollback is done in Deploy Center, Raycast or the CLI, which ask first.
+Set it up like the first filter, with its own keyword.
 
 ## Costs, journal and guard
 

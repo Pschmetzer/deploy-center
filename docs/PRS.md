@@ -48,9 +48,8 @@ Rules that always hold:
 - A branch that a busy Claude Code session on this Mac has checked out is skipped, so the pass never races that
   session's pushes. The sessions come from `~/.claude/sessions/*.json` and `claude agents --json` (folder, branch, busy).
 - Pull requests from forks are skipped.
-- One pass at a time: the lock `locks/prs` in the config folder holds the pid of its pass. A lock left by a pass that
-  was killed hard is taken over when that pid is gone, when it holds no pid after a minute, and after 30 minutes in any
-  case (`DEPLOYS_PRS_LOCK_MAX`), so a crash no longer blocks every later pass.
+- One pass at a time: the lock `locks/prs` in the config folder holds the pid of its pass (lib/x-joblock.sh). A lock
+  left by a pass that was killed hard is free as soon as that pid is gone, so a crash no longer blocks every later pass.
 - When `deploys perf` says memory or swap is tight, the pass is skipped and the next one tries again.
 - Claude runs with the CLI's own login (`claude login`), not an API key, with `--restricted`: the repo's own Claude
   settings and MCP servers are ignored, and the environment variables of this Mac that are not needed are removed.
@@ -108,6 +107,10 @@ ruleset below where GitHub allows it; `deploys prs check <owner/name> off` remov
 A pull request the check fails is never closed and never force-pushed. Claude on this Mac merges the base into its
 branch, fixes what the check found and pushes a normal commit; the next pass checks it again. When that does not work
 it is tried again once the base or the branch moves, at most three times a day per pull request.
+
+The command runs the pull request's code, so it gets the environment Claude gets: no tokens or API keys of your shell
+(a test that needs one reads it from a file of its own). What the Mac's keychain gives any program stays reachable. Git
+in the kept clone runs no hooks of the repo.
 
 The statuses API is free. To keep sessions and people from merging around the check, require the status
 `deploy-center/verify` on the base branch (Settings > Rules > Rulesets, "Require status checks to pass", without

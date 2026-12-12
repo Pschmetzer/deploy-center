@@ -77,7 +77,7 @@ No key is ever printed.
   deploys zones [\-\-zones <a,b>] [\-\-days 7] the closed times of the window in several time zones side by side
   deploys window test "fri 16:00" [\-\-json]  would it be open then, and which rule closes it
   deploys freeze [status] [\-\-json]          the closed times of window.json and whether deploys are closed now
-  deploys freeze add <days> <from> [<to>] [\-\-reason "why"] | remove <n> | clear   e.g. freeze add fri 15:00
+  deploys freeze add <days|date> <from> [<to>] [\-\-reason "why"] | remove <n> | clear   e.g. freeze add fri 15:00
   deploys lock <p> "why" | lock [list] [\-\-json]   close one project for starts until it is unlocked (no time window)
   deploys limit <p> 3/h|10/d|off | limit [\-\-json] at most n production starts per hour or day; over it a start needs \-\-force
   deploys unlock <p>                        open a locked project again
@@ -93,7 +93,7 @@ No key is ever printed.
   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
   deploys clean [\-\-root <dir>] [\-\-worktrees] [\-\-yes] | clean schedule on|off   free disk space in old worktrees (a report without \-\-yes)
   deploys disk [\-\-refresh] | disk free [\-\-yes] | disk schedule on|off|status | disk large | disk apps | disk idle   where the disk space goes; free caches that come back (a report without \-\-yes); the biggest files and the apps; idle folders with a delete recommendation
-  deploys repos status|sync [\-\-yes]|last|schedule on|off|stranded|rescue <dir>|rescue \-\-auto|clean [\-\-yes]   checkouts on top of origin/main; rescue left\-behind work (docs/REPOS.md)
+  deploys repos status|sync [\-\-yes]|last|unpushed|schedule on|off|stranded|rescue <dir>|rescue \-\-auto|clean [\-\-yes]   checkouts on top of origin/main; rescue left\-behind work (docs/REPOS.md)
   deploys quiet\-days [\-\-days 30] [\-\-project <p>]   days (UTC) without a deploy and without a failure
   deploys journal\-check [\-\-limit 50]        the journal line by line: broken, future, unknown result, out of order, doubles
   deploys ack <p> "why"                     acknowledge a failure; failing and handover show it as known
@@ -347,6 +347,9 @@ deploys prs check: seconds a pull request GitHub refused to merge (a required re
 .TP
 .B DEPLOYS_PRSCHECK_FIXES
 how often a day deploys prs check tries to fix the same red pull request (default 3)
+.TP
+.B DEPLOYS_PRSCHECK_MERGE_RETRY
+seconds a pull request GitHub refused to merge waits before deploys prs check tries it again (default 21600)
 .TP
 .B DEPLOYS_WATCH_EVERY
 seconds between the redraws of status \-\-watch (default 10)

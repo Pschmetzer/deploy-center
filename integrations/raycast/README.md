@@ -21,7 +21,7 @@ CLI's help names it: an older CLI passed it on to the host's real rollback.
 |---|---|---|
 | **Waiting Deploys** | Projects with commits or PRs not live yet, with the age of the oldest waiting commit (`deploys changed --json`). | Deploy (asks first), Open Site, Open Dashboard, Copy Release Notes, Show in Deploy Center |
 | **Deploy Status** | Projects building right now, and projects whose newest deploy failed (`deploys status --json`). | Stop Build (building ones, where the host can cancel; asks first), Copy Build Error and Show Log (failed ones), Open Site, Open Dashboard, Copy Release Notes, Show in Deploy Center |
-| **Deploy Center Menu Bar** | In the menu bar: how many projects wait, the icon red when a newest build failed. Reads `deploys status --json` every 10 minutes. | Click a failed project to copy its build error; open Waiting Deploys |
+| **Deploy Center Menu Bar** | In the menu bar: how many projects wait, the icon red when a newest build failed. Every 10 minutes it reads `deploys changed --json` (what waits; ignored and snoozed projects left out, as in Waiting Deploys) and `deploys status --json --no-github` (building, failed). | Click a failed project to copy its build error; open Waiting Deploys |
 | **Timeline** | What happened in the last 7 days, newest day first: deploys, failures, rollbacks, forced starts (`deploys timeline --json`). | Show in Deploy Center, Copy Line, Refresh. Only reads. |
 | **Idle Projects** | Projects with no deploy for 90 days or more, or never deployed (`deploys idle --json`): candidates to pause. | Copy Name, Refresh. Pausing is yours to do. |
 | **Deploy Costs** | What the next deploy would start and what it would cost, per project (`deploys plan --json`). An estimate (build minutes times a rate), not a bill. | Show in Deploy Center, Copy Name, Refresh. Nothing starts here. |
@@ -32,6 +32,11 @@ CLI's help names it: an older CLI passed it on to the host's real rollback.
 | **Deploy Center Costs Menu Bar** | This month's charges (`$12.35`, a `+` when days could not be read) and a lock while deploys are closed; its menu has the freeze and the guard. Read every 30 minutes. | Open Costs, Search the Journal, Refresh. Only reads. |
 | **Deploy Project** | Type a project name after the command (`platform:name` when a name is on two platforms). | Deploy (asks first) |
 | **Deploy All Changed** | The same list as Waiting Deploys. Nothing starts until you press ↵ and confirm. | Deploy All (asks first, with every project named) |
+
+Before every deploy question the extension reads `deploys preview <project> --json` (it starts nothing; at most
+30 s, left out when it fails) and adds what it knows: the risk and its reasons, a closed deploy window (the
+start would be refused), a rule that says hold, an exceeded budget and your checklist. The preference
+**Deploy Question → Show the deploy preview** turns it off.
 
 The **Waiting Deploys** header also shows what the next deploy would cost ("next deploy ≈ $1.20"), read from `deploys plan --json` apart from the list. It is an estimate; when it cannot be worked out, the list simply shows no figure.
 

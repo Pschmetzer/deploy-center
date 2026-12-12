@@ -17,7 +17,7 @@
 # tight (the same brake as deploys prs) or the load is above 90 % of the cores; the Mac must never hang.
 # What `prs run` allows still holds: autoResolve and autoMerge (prs.json) decide what a worker may do at all.
 # Settings: speed.json, state: speed-state.json in the config folder. Sourced by deploys; uses CONFIG_DIR, SELF, job_on,
-# job_off, job_plist, prs_report, prs_brake, prs_lock_take, prs_conf, af_routine, atomic_write, die, die_usage, json.
+# job_off, job_plist, prs_report, prs_brake, prs_conf, job_lock, job_unlock (lib/x-joblock.sh), af_routine, atomic_write, die, die_usage, json.
 # x-command: speed | the speed mode for a PR backlog: parallel merges without a pause, then deploy and autofix | deploys speed on|off|status [--json] | auto on [--threshold N]|auto off | set deploy|autofix on|off | set threshold|workers <n>
 
 SPEED_LABEL="app.deploycenter.speed"
@@ -165,8 +165,8 @@ speed_tick() {
   command -v gh >/dev/null 2>&1 || die "deploys speed needs the GitHub CLI (gh), logged in: gh auth login"
   require_write "speed tick"
   mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/prs"
-  prs_lock_take "$lock" >/dev/null || { echo "speed: a pass of deploys prs is running; the next tick tries again."; return 0; }
-  trap_fn exit_rmrf "$lock"
+  job_lock "$lock" || { echo "speed: a pass of deploys prs is running; the next tick tries again."; return 0; }
+  trap_fn job_unlock "$lock"
   while :; do
     touch "$lock" 2>/dev/null || true
     rc=0; speed_round || rc=$?

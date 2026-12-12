@@ -65,6 +65,11 @@ export function commitsText(p: ChangedProject): string {
   return plural(p.pendingCommits, "commit") + (p.pendingPartial ? "+" : "");
 }
 
+/** "12 commits", or "12+ commits" when some project's count is not known (the sum is then a floor). */
+export function commitsSum(n: number, partial: boolean): string {
+  return partial ? `${n}+ commits` : plural(n, "commit");
+}
+
 export function prsText(p: ChangedProject): string | undefined {
   if (p.pendingPRs == null || p.pendingPRs === 0) return undefined;
   return plural(p.pendingPRs, "PR");
@@ -280,4 +285,64 @@ export function rollbackDryLine(d: RollbackDry): string {
 export function historyLine(d: HistoryEntry): string {
   const when = typeof d.at === "number" && d.at > 0 ? new Date(d.at * 1000).toLocaleString() : (d.when ?? "");
   return [(d.commit ?? "").slice(0, 7), d.state ?? "", when].filter(Boolean).join(" · ");
+}
+
+// ---- what `deploys preview <p> --json` says before a deploy (it starts nothing) ----
+
+export interface DeployPreview {
+  verdict: string;
+  risk: { level: string; reasons: string[] };
+  freeze: { denied: boolean; reason: string | null };
+  rule: { name: string; action: string } | null;
+  budget: { monthlyUsd: number | null; spentUsd: number | null; over: boolean } | null;
+  checklist: string[];
+}
+
+/** Null unless it is that answer and says it started nothing. */
+export function parseDeployPreview(stdout: string): DeployPreview | null {
+  let v: unknown;
+  try {
+    v = JSON.parse(stdout.trim());
+  } catch {
+    return null;
+  }
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  if (o.startedNothing !== true || typeof o.verdict !== "string") return null;
+  const obj = (x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : null);
+  const str = (x: unknown) => (typeof x === "string" && x ? x : null);
+  const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+  const strs = (x: unknown) =>
+    Array.isArray(x) ? x.filter((y): y is string => typeof y === "string" && y !== "") : [];
+  const risk = obj(o.risk);
+  const freeze = obj(o.freeze);
+  const rule = obj(o.rule);
+  const budget = obj(o.budget);
+  const ruleName = str(rule?.name);
+  const ruleAction = str(rule?.action);
+  return {
+    verdict: o.verdict,
+    risk: { level: str(risk?.level) ?? "unknown", reasons: strs(risk?.reasons).slice(0, 5) },
+    freeze: { denied: freeze?.denied === true, reason: str(freeze?.reason) },
+    rule: ruleName && ruleAction ? { name: ruleName, action: ruleAction } : null,
+    budget: budget
+      ? { monthlyUsd: num(budget.monthlyUsd), spentUsd: num(budget.spentUsd), over: budget.over === true }
+      : null,
+    checklist: strs(o.checklist).slice(0, 8),
+  };
+}
+
+/** The lines the deploy question adds: what would stop it, the risk with its reasons, the checklist. */
+export function deployPreviewLines(pv: DeployPreview | null): string[] {
+  if (!pv) return [];
+  const out: string[] = [];
+  if (pv.freeze.denied)
+    out.push(`The deploy window is closed (${pv.freeze.reason ?? "closed time"}): the start will be refused.`);
+  if (pv.rule?.action === "hold") out.push(`Rule "${pv.rule.name}" says hold.`);
+  if (pv.budget?.over)
+    out.push(`Over the monthly budget: ${usdText(pv.budget.spentUsd)} of ${usdText(pv.budget.monthlyUsd)} spent.`);
+  const word = { red: "high", yellow: "medium", green: "low" }[pv.risk.level];
+  if (word) out.push(`Risk: ${word}${pv.risk.reasons.length ? ` · ${pv.risk.reasons.join(" · ")}` : ""}`);
+  if (pv.checklist.length) out.push(`Your checklist: ${pv.checklist.join(" · ")}`);
+  return out;
 }
