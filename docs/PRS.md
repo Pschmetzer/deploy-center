@@ -86,7 +86,8 @@ runs on this Mac.
 `deploys speed on` (or the bolt in the main window's header) is for a backlog of hundreds of pull requests. It is off by
 default. While it is on, launchd runs rounds without a pause instead of one pass every 5 minutes: GitHub is read once, and
 every repo with work gets its own worker (`prs run` for that repo, with its own lock `locks/prs.<owner>__<name>`), as many
-at once as the Mac has CPU cores (`speed set workers <n>`). The round holds the global lock, so the normal pass waits.
+at once as the Mac has CPU cores (`speed set workers <n>`). A repo with many conflicts gets several workers that share its pull requests
+(`DEPLOYS_PRS_SHARD`). The round holds the global lock, so the normal pass waits.
 Workers have no caps and may merge several pull requests into the same base; a failed merge is tried again in the next
 round. What `prs set autoMerge|autoResolve` allows still decides what a worker may do at all.
 

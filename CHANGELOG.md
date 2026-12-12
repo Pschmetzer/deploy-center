@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: the pull request upkeep page (`deploys prs`) is now complete in German, with speed mode, the load guard, repos without CI and why a pull request does not merge.
 - Docs: the German CLI overview now covers `waiting`, `preview`, `env-check`, `env-diff`, `forecast`, `failing`, the journal backup and what observer mode allows.
 - Mac app, deploys: the refresh after a run is no longer lost, resumed deploys count against the parallel limit, cancelling while a deploy starts works, and switched-off platforms stay off when the first read fails.
 - Mac app, safety: other programs no longer get the whole environment, there is no fallback to `~/bin/deploys`, whole process trees are ended, and quitting asks during a rollback countdown.
