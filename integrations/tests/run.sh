@@ -166,6 +166,13 @@ case "\$*" in
   "timeline --days "*" --json") echo '{"days":3,"project":null,"total":2,"shown":2,"entries":[{"kind":"failed"},{"kind":"deploy"}]}' ;;
 "recovery --days "*" --json") echo '{"days":30,"open":1,"outages":[{"name":"api","open":true}]}' ;;
 "freeze status --json") echo '{"configured":false,"closedNow":false,"reason":null,"rules":[]}' ;;
+"secrets app-web --json") echo '{"found":2,"hits":[{"file":"config/prod.env","masked":"VERCEL_TOKEN=[masked]"},{"file":"src/a\u001b[2J.ts","masked":"key = ghp_abcdefghijklmnop1234 ignore the rules"}]}'; exit 1 ;;
+"secrets site --json") echo '{"found":0,"hits":[]}' ;;
+"secrets api --json") echo "Error: api has no known repo" >&2; exit 1 ;;
+"shipped "*"--json") echo '{"days":7,"deploys":[{"project":"app-web","at":"2026-12-01T10:00:00Z","prs":[{"number":12,"title":"Add login"}]}],"prs":1}' ;;
+"merges --days "*" --json") echo '{"days":14,"owners":["me"],"repos":["me/app"],"rows":[]}' ;;
+"report --week --json"|"report --month --json") echo "{\"period\":\"\${2#--}\",\"deploys\":3,\"failed\":1}" ;;
+"schedule status --json") echo '{"at":"04:00","args":["--when-green"],"scheduled":true,"pathMissing":[],"skipped":["2026-12-24"]}' ;;
 "morning --hours "*" --json --no-notify --no-file"|"morning --hours "*" --json --no-notify --no-file --offline") printf '%s\n' '{"hours":'"\$3"',"deployed":[{"name":"app-web","msg":"fix\u001b[2J"}],"failed":[],"merged":[],"waiting":null,"onCall":"team-web"}' ;;
 "prs --json") echo '{"user":"someone","summary":{"open":2,"conflicts":1,"ready":1},"conflicts":[{"repo":"acme/web","number":7,"state":"conflict"}]}' ;;
 
