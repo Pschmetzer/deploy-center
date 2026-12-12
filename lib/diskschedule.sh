@@ -19,11 +19,11 @@ disk_schedule() {
     on)
       [ "$yes" = 1 ] || { echo "disk schedule on lets the perf agent run \`deploys disk free --yes\` when less than $min GB are free (at most every 6 hours). Add --yes."; return 0; }
       mkdir -p "$CONFIG_DIR"; [ -f "$f" ] || echo '{}' > "$f"
-      jq --argjson m "$min" '.auto = true | .minFreeGB = $m' "$f" > "$f.new" && mv -f "$f.new" "$f"
+      jq --argjson m "$min" '.auto = true | .minFreeGB = $m | del(.autoByAll)' "$f" > "$f.new" && mv -f "$f.new" "$f"
       echo "On: when less than $min GB are free, the perf agent frees what comes back by itself (checked every 10 minutes, at most every 6 hours)."
       [ "$agent" = yes ] || echo "The perf agent is not installed, so nothing runs yet: deploys perf install --yes" ;;
     off)
-      [ ! -f "$f" ] || { jq '.auto = false' "$f" > "$f.new" && mv -f "$f.new" "$f"; }
+      [ ! -f "$f" ] || { jq '.auto = false | del(.autoByAll)' "$f" > "$f.new" && mv -f "$f.new" "$f"; }
       echo "Off: disk space is freed only by hand (deploys disk free --yes)." ;;
     status)
       if [ "$(disk_cfg .auto)" = true ]; then

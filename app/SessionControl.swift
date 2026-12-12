@@ -14,6 +14,25 @@ struct ControlCall: Decodable, Equatable {
     let command: String
 }
 
+/// Which ids (labels, pins) were missing from the live list, since when and in how many answers in a row.
+struct MissingTracker {
+    static let minAnswers = 2
+    static let minAge: TimeInterval = 24 * 3600
+    private var seen: [String: (since: Date, answers: Int)] = [:]
+
+    /// Feed one answer; returns the ids that were missing long enough to be dropped (and forgets them).
+    mutating func update(known: Set<String>, live: Set<String>, now: Date = Date()) -> Set<String> {
+        var drop: Set<String> = []
+        for id in known where !live.contains(id) {
+            let e = seen[id] ?? (now, 0)
+            seen[id] = (e.since, e.answers + 1)
+            if e.answers + 1 >= Self.minAnswers, now.timeIntervalSince(e.since) >= Self.minAge { drop.insert(id) }
+        }
+        for id in Array(seen.keys) where live.contains(id) || !known.contains(id) || drop.contains(id) { seen[id] = nil }
+        return drop
+    }
+}
+
 struct ControlSession: Decodable, Equatable, Identifiable {
     struct Bash: Decodable, Equatable { let command: String; let since: Double? }
     let session: String
@@ -48,6 +67,9 @@ struct ControlSession: Decodable, Equatable, Identifiable {
     let entrypoint: String?
     /// The session's transcript file (IDEEN-22 8); only shown in the Finder, never read here.
     let transcript: String?
+    /// Since its turn ended (the Stop hook) and for how long: an idle reminder (Notification) does not move it.
+    let waitingSince: Double?
+    let waitingS: Double?
     var id: String { session }
     var folder: String { URL(fileURLWithPath: cwd).lastPathComponent.isEmpty ? cwd : URL(fileURLWithPath: cwd).lastPathComponent }
     var live: Bool { state != "ended" && state != "gone" }
@@ -188,6 +210,15 @@ enum SessionControlText {
         return d
     }
 
+    /// A message `control send` refused comes back as the draft. When a newer draft was written meanwhile, both stay:
+    /// the newer one first, then the refused one.
+    static func restoreDraft(_ failed: String, for id: String, in drafts: [String: String]) -> [String: String] {
+        guard let now = drafts[id], !now.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, now != failed else {
+            return keepDraft(failed, for: id, in: drafts)
+        }
+        return keepDraft(now + "\n\n" + failed, for: id, in: drafts)
+    }
+
     /// The own templates with `text` added as a new line (IDEEN-31 3); nil when it cannot be one: empty, more than
     /// one line, looks like a secret, already a template, or ten own ones already.
     static func addingTemplate(_ text: String, custom: String) -> String? {
@@ -325,6 +356,17 @@ enum SessionControlText {
 
     /// True when a message looks like it holds a key or password (IDEEN-19 5): the masking would change it.
     /// A message is stored as plain text in the session's queue and read into its transcript.
+    /// "Sent to 3 of 4 sessions. Failed: shop (timeout)": the count, and each failure with its reason.
+    static func sendAllSummary(total: Int, failed: [(folder: String, reason: String)]) -> String {
+        let ok = total - failed.count
+        if failed.isEmpty {
+            return L("Message sent to \(total) sessions; each reads it at its next step.",
+                     "Nachricht an \(total) Sitzungen gesendet; jede liest sie beim nächsten Schritt.")
+        }
+        let list = failed.map { $0.reason.isEmpty ? $0.folder : "\($0.folder) (\($0.reason.prefix(80)))" }.joined(separator: ", ")
+        return L("Sent to \(ok) of \(total) sessions. Failed: \(list)", "An \(ok) von \(total) Sitzungen gesendet. Fehlgeschlagen: \(list)")
+    }
+
     static func looksSecret(_ text: String) -> Bool { LogTools.maskSecrets(text) != text }
     static var secretWarning: String {
         L("This looks like a key or password. Messages are stored as plain text and land in the session's transcript.",
@@ -839,11 +881,14 @@ enum SessionControlText {
 
     /// The menu bar lines under the summary (IDEEN-24 4): up to three sessions that need the person, the stuck ones
     /// first, then the waiting ones, longest idle first. "shop – hangs", "docs – waits 12 min".
-    static func menuLines(_ all: [ControlSession]) -> [String] {
+    static func menuLines(_ all: [ControlSession]) -> [String] { menuItems(all).map(\.text) }
+    /// The same lines with the session as their identity: two sessions in one folder read alike.
+    struct MenuItem: Equatable { let id: String; let text: String }
+    static func menuItems(_ all: [ControlSession]) -> [MenuItem] {
         let l = live(all)
-        let stuck = l.filter(\.stuck).map { Demo.mask($0.folder) + " – " + L("hangs", "hängt") }
+        let stuck = l.filter(\.stuck).map { MenuItem(id: $0.session, text: Demo.mask($0.folder) + " – " + L("hangs", "hängt")) }
         let waiting = l.filter { !$0.stuck && $0.state == "waiting" }.sorted { ($0.idleS ?? 0) > ($1.idleS ?? 0) }
-            .map { Demo.mask($0.folder) + " – " + L("waits \(span(max(0, $0.idleS ?? 0)))", "wartet seit \(span(max(0, $0.idleS ?? 0)))") }
+            .map { MenuItem(id: $0.session, text: Demo.mask($0.folder) + " – " + L("waits \(span(max(0, $0.idleS ?? 0)))", "wartet seit \(span(max(0, $0.idleS ?? 0)))")) }
         return Array((stuck + waiting).prefix(3))
     }
 
@@ -861,8 +906,10 @@ enum SessionControlText {
 
     /// The command to continue the session in a terminal on this Mac (IDEEN-23 6): `cd '<folder>' && claude --resume <id>`,
     /// the folder in single quotes (a quote inside is closed, escaped and reopened). Nil for an ID that is not plain
-    /// letters, digits and dashes, or an empty folder, so nothing odd ends up in a shell. Only copied, never run.
-    static func resumeCommand(_ s: ControlSession) -> String? {
+    /// letters, digits and dashes, or an empty folder, so nothing odd ends up in a shell, and in demo mode. Only copied, never run.
+    static func resumeCommand(_ s: ControlSession, demo: Bool = Demo.on) -> String? {
+        // Demo mode copies no real folder, as the other copy actions.
+        guard !demo else { return nil }
         let ok = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")
         guard !s.session.isEmpty, s.session.unicodeScalars.allSatisfy(ok.contains), !s.cwd.isEmpty else { return nil }
         return "cd '" + s.cwd.replacingOccurrences(of: "'", with: #"'\''"#) + "' && claude --resume " + s.session
@@ -870,7 +917,7 @@ enum SessionControlText {
 
     /// The commands that resume all shown "Just ended" sessions (IDEEN-29 4), one per line; nil when none has one.
     static func resumeAll(_ ended: [ControlSession]) -> String? {
-        let lines = ended.compactMap(resumeCommand)
+        let lines = ended.compactMap { resumeCommand($0) }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 
@@ -1004,11 +1051,16 @@ enum SessionControlText {
     static let memoryNotifyKey = "sessionControlMemoryNotify"
 
     /// Sessions waiting 15 minutes or more for a message (IDEEN-27 1), not stuck, no question open, not muted, and not
-    /// announced for this wait yet (one key per session and its last event); and the keys to keep. `seen` nil is the
+    /// announced for this wait yet (one key per session and the end of its turn); and the keys to keep. `seen` nil is the
     /// first look: nothing is announced.
     static func newlyLongWaiting(_ all: [ControlSession], seen: Set<String>?, muted: Set<String>) -> (announce: [ControlSession], keep: Set<String>) {
-        let waits = all.filter { $0.live && !$0.stuck && $0.state == "waiting" && $0.asking == nil && ($0.idleS ?? 0) >= 900 }
-        let key = { (s: ControlSession) in "\(s.session):\(Int(s.lastAt ?? 0))" }
+        // Claude Code's idle reminder after a minute sets asking (kind input) and lastAt; only a permission question
+        // counts as asked, and the wait is measured from the end of the turn, as `deploys control alert` does.
+        let waits = all.filter {
+            $0.live && !$0.stuck && $0.state == "waiting" && $0.asking?.kind != "permission"
+                && ($0.waitingS ?? Double($0.idleS ?? 0)) >= 900
+        }
+        let key = { (s: ControlSession) in "\(s.session):\(Int(s.waitingSince ?? s.lastAt ?? 0))" }
         let keep = Set(waits.map(key))
         guard let seen else { return ([], keep) }
         return (waits.filter { !seen.contains(key($0)) && !muted.contains($0.session) }, keep)
@@ -1021,8 +1073,15 @@ enum SessionControlText {
         return (stuck.filter { !seen.contains(stuckKey($0)) }, Set(stuck.map(stuckKey)))
     }
 
+    /// The calls "End calls" ends: those running 60 s or more (as `control abort` without --min-age), listed in its
+    /// question and then named with --pid, so a call that starts while the question is open is never ended.
+    static func abortCalls(_ s: ControlSession) -> [ControlCall] { s.calls.filter { $0.ageS >= 60 } }
+    static func abortArgs(_ s: ControlSession) -> [String] {
+        ["control", "abort", s.session] + abortCalls(s).flatMap { ["--pid", String($0.pid)] } + ["--yes"]
+    }
+
     static func abortList(_ s: ControlSession) -> String {
-        s.calls.map { "• " + span($0.ageS) + ": " + LogTools.maskSecrets(String($0.command.replacingOccurrences(of: "\n", with: " ").prefix(100))) }.joined(separator: "\n")
+        abortCalls(s).map { "• " + span($0.ageS) + ": " + LogTools.maskSecrets(String($0.command.replacingOccurrences(of: "\n", with: " ").prefix(100))) }.joined(separator: "\n")
     }
 }
 
@@ -1121,6 +1180,7 @@ final class SessionControlStore: ObservableObject {
         if muted.remove(s.session) == nil { muted.insert(s.session) }
         UserDefaults.standard.set(Array(muted), forKey: "sessionControlMuted")
     }
+    private var missing = MissingTracker()
     /// True while the sessions window is on screen: then the list is read every 5 seconds (IDEEN-21 6).
     var windowOpen = false
 
@@ -1154,11 +1214,12 @@ final class SessionControlStore: ObservableObject {
             let keep = SessionControlText.pruneMuted(muted, live: SessionControlText.live(s))
             if keep != muted { muted = keep; UserDefaults.standard.set(Array(keep), forKey: "sessionControlMuted") }
             let ids = Set(SessionControlText.live(s).map(\.session))
-            if labels.keys.contains(where: { !ids.contains($0) }) {
-                labels = labels.filter { ids.contains($0.key) }; UserDefaults.standard.set(labels, forKey: "sessionControlLabels")
+            // Labels and pins go only after the session was missing in two answers and for 24 h (one odd answer must not wipe them).
+            let gone = missing.update(known: Set(labels.keys).union(pinned), live: ids)
+            if !gone.isEmpty {
+                labels = labels.filter { !gone.contains($0.key) }; UserDefaults.standard.set(labels, forKey: "sessionControlLabels")
+                pinned = pinned.subtracting(gone); UserDefaults.standard.set(Array(pinned), forKey: "sessionControlPinned")
             }
-            let pins = SessionControlText.pruneMuted(pinned, live: SessionControlText.live(s))
-            if pins != pinned { pinned = pins; UserDefaults.standard.set(Array(pins), forKey: "sessionControlPinned") }
             tell(s)
             tellAsking(s)
         } catch {
@@ -1249,10 +1310,22 @@ final class SessionControlStore: ObservableObject {
         }
     }
 
-    func send(_ s: ControlSession, text: String) async {
+    static func confirmSecret() -> Bool {
+        let a = NSAlert()
+        a.messageText = L("Send a message that looks like a key?", "Nachricht senden, die nach einem Schlüssel aussieht?")
+        a.informativeText = SessionControlText.secretWarning
+        a.addButton(withTitle: L("Edit", "Bearbeiten"))
+        a.addButton(withTitle: L("Send anyway", "Trotzdem senden"))
+        return a.runModal() == .alertSecondButtonReturn
+    }
+
+    /// True when `control send` took it; the message sheet keeps the text as a draft otherwise.
+    @discardableResult
+    func send(_ s: ControlSession, text: String) async -> Bool {
         let ok = await act(["control", "send", s.session, text], done: L("Message sent to \(Demo.mask(s.folder)); it arrives at the next step.",
                                                                "Nachricht an \(Demo.mask(s.folder)) gesendet; sie kommt beim nächsten Schritt an."))
         if ok { lastSent[s.session] = (text, Date()); sentTools[s.session] = s.tools ?? 0 }
+        return ok
     }
 
     /// One message to every waiting session (IDEEN-21 4), after a question that names them; one by one.
@@ -1265,9 +1338,13 @@ final class SessionControlStore: ObservableObject {
         a.addButton(withTitle: L("Send to all", "An alle senden"))
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertSecondButtonReturn else { return }
-        for s in targets { await send(s, text: text) }
-        message = L("Message sent to \(targets.count) sessions; each reads it at its next step.",
-                    "Nachricht an \(targets.count) Sitzungen gesendet; jede liest sie beim nächsten Schritt.")
+        // Also here, not only in the callers: a key-like text never goes to many sessions unasked.
+        if SessionControlText.looksSecret(text) && !Self.confirmSecret() { return }
+        var failed: [(String, String)] = []
+        for s in targets {
+            if await !send(s, text: text) { failed.append((Demo.mask(s.folder), message ?? "")) }
+        }
+        message = SessionControlText.sendAllSummary(total: targets.count, failed: failed)
     }
 
     /// Asks every stuck session to stop and report (IDEEN-26 3), after one question that names them all.
@@ -1331,7 +1408,7 @@ final class SessionControlStore: ObservableObject {
 
     /// Ends the Bash calls running over 60 s: only after a click and a confirmation listing them.
     func abort(_ s: ControlSession) async {
-        guard !s.calls.isEmpty else { return }
+        guard !SessionControlText.abortCalls(s).isEmpty else { return }
         let a = NSAlert()
         a.messageText = L("End the running test of “\(Demo.mask(s.folder))”?", "Laufenden Test von „\(Demo.mask(s.folder))“ abbrechen?")
         a.informativeText = L("These Bash calls are ended (those running over 60 s) and the session is told why:\n\(SessionControlText.abortList(s))",
@@ -1340,7 +1417,7 @@ final class SessionControlStore: ObservableObject {
         a.addButton(withTitle: L("End calls", "Aufrufe beenden")).hasDestructiveAction = true
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertSecondButtonReturn else { return }
-        await act(["control", "abort", s.session, "--yes"], done: L("Calls of \(Demo.mask(s.folder)) ended.", "Aufrufe von \(Demo.mask(s.folder)) beendet."))
+        await act(SessionControlText.abortArgs(s), done: L("Calls of \(Demo.mask(s.folder)) ended.", "Aufrufe von \(Demo.mask(s.folder)) beendet."))
     }
 
     @discardableResult
@@ -1838,7 +1915,8 @@ struct SessionControlView: View {
                         if SessionControlText.looksSecret(t) && !confirmSecret() { return }
                         composing = nil
                         drafts = SessionControlText.keepDraft("", for: s.session, in: drafts)
-                        if !t.isEmpty { Task { await store.send(s, text: t) } }
+                        // A refused message (too long, no inbox) comes back as the draft, so the text is not lost.
+                        if !t.isEmpty { Task { if !(await store.send(s, text: t)) { drafts = SessionControlText.restoreDraft(t, for: s.session, in: drafts) } } }
                     }.keyboardShortcut(.defaultAction).disabled(!SessionControlText.canSend(text))
                 }
             }.padding(16).frame(width: 420)
@@ -1887,14 +1965,7 @@ struct SessionControlView: View {
         .font(.caption)
     }
 
-    private func confirmSecret() -> Bool {
-        let a = NSAlert()
-        a.messageText = L("Send a message that looks like a key?", "Nachricht senden, die nach einem Schlüssel aussieht?")
-        a.informativeText = SessionControlText.secretWarning
-        a.addButton(withTitle: L("Edit", "Bearbeiten"))
-        a.addButton(withTitle: L("Send anyway", "Trotzdem senden"))
-        return a.runModal() == .alertSecondButtonReturn
-    }
+    private func confirmSecret() -> Bool { SessionControlStore.confirmSecret() }
 
     private func row(_ s: ControlSession) -> some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -2011,7 +2082,7 @@ struct SessionControlView: View {
                     Button(L("Withdraw …", "Zurückziehen …")) { Task { await store.unsend(s) } }
                         .help(L("Take back the messages this session has not read yet", "Die Nachrichten zurücknehmen, die diese Sitzung noch nicht gelesen hat"))
                 }
-                if !s.calls.isEmpty { Button(L("Abort test …", "Test abbrechen …")) { Task { await store.abort(s) } } }
+                if !SessionControlText.abortCalls(s).isEmpty { Button(L("Abort test …", "Test abbrechen …")) { Task { await store.abort(s) } } }
                 Spacer()
                 if let u = SessionControlText.folderURL(s) {
                     Button { NSWorkspace.shared.activateFileViewerSelecting([u]) } label: { Image(systemName: "folder") }
@@ -2077,8 +2148,8 @@ struct SessionControlMenuSection: View {
     var body: some View {
         if !store.live.isEmpty {
             Button(SessionControlText.summary(store.sessions) + " …") { openWindow(id: "control"); NSApp.activate(ignoringOtherApps: true) }
-            ForEach(SessionControlText.menuLines(store.sessions), id: \.self) { line in
-                Button("   " + line) { openWindow(id: "control"); NSApp.activate(ignoringOtherApps: true) }
+            ForEach(SessionControlText.menuItems(store.sessions), id: \.id) { line in
+                Button("   " + line.text) { openWindow(id: "control"); NSApp.activate(ignoringOtherApps: true) }
             }
         }
     }

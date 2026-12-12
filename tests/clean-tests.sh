@@ -21,7 +21,7 @@ old() { find "$1" "$(git -C "$1" rev-parse --absolute-git-dir)" -maxdepth 3 -exe
 git init -q --bare -b main "$tmp/origin.git"
 git clone -q "$tmp/origin.git" "$tmp/root/shop" 2>/dev/null
 r="$tmp/root/shop"
-printf 'node_modules/\n.next/\n' > "$r/.gitignore"; echo a > "$r/a.txt"; mkdir -p "$r/build"; echo kept > "$r/build/tracked.txt"
+printf 'node_modules/\n.next/\n.env\n' > "$r/.gitignore"; echo a > "$r/a.txt"; mkdir -p "$r/build"; echo kept > "$r/build/tracked.txt"
 git -C "$r" add -A && git -C "$r" commit -qm init && git -C "$r" push -q origin main 2>/dev/null
 
 # merged: a branch whose change is in main (squash style: same content, other commit)
@@ -29,6 +29,7 @@ git -C "$r" worktree add -q -b merged "$tmp/root/shop-merged" main
 echo b > "$tmp/root/shop-merged/b.txt"; git -C "$tmp/root/shop-merged" add -A; git -C "$tmp/root/shop-merged" commit -qm b
 echo b > "$r/b.txt"; git -C "$r" add -A; git -C "$r" commit -qm "squash b"; git -C "$r" push -q origin main 2>/dev/null
 mkdir -p "$tmp/root/shop-merged/node_modules/x"; echo 1 > "$tmp/root/shop-merged/node_modules/x/i.js"
+echo SECRET=made-up > "$tmp/root/shop-merged/.env"   # ignored: git worktree remove would delete it
 # open: not merged, with node_modules and a tracked build/ folder
 git -C "$r" worktree add -q -b open "$tmp/root/shop-open" main
 echo c > "$tmp/root/shop-open/c.txt"; git -C "$tmp/root/shop-open" add -A; git -C "$tmp/root/shop-open" commit -qm c
@@ -65,6 +66,7 @@ expect "--worktrees: merged worktree is a candidate" "$(echo "$out" | jq -r '[.i
 
 cli clean --root "$tmp/root" --worktrees --yes >/dev/null 2>&1
 expect "merged worktree removed" "$([ -d "$tmp/root/shop-merged" ] && echo there || echo gone)" gone
+expect "merged worktree: its .env backed up first" "$(cat "$DEPLOYS_CONFIG/disk/backup/shop-shop-merged/.env" 2>/dev/null)" SECRET=made-up
 expect "its branch stays" "$(git -C "$r" rev-parse -q --verify refs/heads/merged >/dev/null && echo yes)" yes
 expect "open: node_modules gone" "$([ -d "$tmp/root/shop-open/node_modules" ] && echo there || echo gone)" gone
 expect "open: commits and files stay" "$(cat "$tmp/root/shop-open/c.txt")" c

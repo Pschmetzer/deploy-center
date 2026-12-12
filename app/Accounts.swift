@@ -13,6 +13,12 @@ protocol SecretStore {
 }
 
 struct KeychainSecrets: SecretStore {
+    /// The last keychain answer that was not success, in words (the code and what it usually means); nil after a success.
+    nonisolated(unsafe) static var lastFailure: String?
+    static func describe(_ s: OSStatus) -> String {
+        let text = (SecCopyErrorMessageString(s, nil) as String?) ?? "OSStatus \(s)"
+        return "\(text) (\(s))"
+    }
     private func query(_ service: String, _ account: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account,
          // Never in iCloud Keychain: a key of this Mac stays on this Mac.
@@ -27,10 +33,14 @@ struct KeychainSecrets: SecretStore {
     func write(_ secret: String, service: String, account: String) -> Bool {
         let data = Data(secret.utf8)
         let status = SecItemUpdate(query(service, account) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
-        if status == errSecSuccess { return true }
+        if status == errSecSuccess { Self.lastFailure = nil; return true }
         var q = query(service, account); q[kSecValueData as String] = data
         q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
+        let added = SecItemAdd(q as CFDictionary, nil)
+        if added == errSecSuccess { Self.lastFailure = nil; return true }
+        Self.lastFailure = Self.describe(added)
+        Log.write("keychain: could not save a key for \(service): \(Self.lastFailure ?? "")")
+        return false
     }
     func delete(service: String, account: String) { SecItemDelete(query(service, account) as CFDictionary) }
 }
@@ -90,9 +100,11 @@ enum Accounts {
         do {
             _ = try await Tool.run([host, "set-key"], stdin: key, timeout: 60)
             markActive(host: host, label: label, d)
+            // Another account is another login: the "in use for N days" count starts again for this host.
+            TokenAge.save(TokenAge.reset(TokenAge.load(), id: host))
             return nil
         } catch {
-            return error.localizedDescription.replacingOccurrences(of: key, with: "…")
+            return LogTools.maskSecrets(error.localizedDescription.replacingOccurrences(of: key, with: "…"))
         }
     }
 }
@@ -147,7 +159,10 @@ struct AccountsCard: View {
                             HStack {
                                 Button(L("Save account", "Konto speichern")) {
                                     if Accounts.add(host: h.id, label: label, key: key) { label = ""; key = ""; host = ""; message = nil }
-                                    else { message = L("Name or key not usable, or the name exists.", "Name oder Schlüssel unbrauchbar, oder der Name existiert schon.") }
+                                    else {
+                                        message = KeychainSecrets.lastFailure.map { L("The keychain refused the key: \($0)", "Der Schlüsselbund hat den Schlüssel abgelehnt: \($0)") }
+                                            ?? L("Name or key not usable, or the name exists.", "Name oder Schlüssel unbrauchbar, oder der Name existiert schon.")
+                                    }
                                     tick += 1
                                 }
                                 Button(L("Cancel", "Abbrechen")) { host = ""; label = ""; key = "" }

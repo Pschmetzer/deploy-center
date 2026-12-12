@@ -4,6 +4,7 @@ import AppKit
 
 MainActor.assumeIsolated {
     suite_rows()
+    suite_ui_setup()
     suite_logos_reload_rollback()
     suite_build_logs_claude()
     suite_safe_deploys_providers()
@@ -22,6 +23,7 @@ MainActor.assumeIsolated {
     suite_local_sessions()
     suite_session_control()
     suite_round15_features()
+suite_core_c()
     suite_round15_code()
     suite_round15_bugs2()
     suite_round15_tests()
@@ -35,6 +37,8 @@ MainActor.assumeIsolated {
     suite_today()
     suite_cooling()
     suite_relief()
+    suite_core_d1()
+    suite_core_d2()
     suite_round18_main()
     suite_round17_queuecache()
     suite_round28_steps()
@@ -192,6 +196,7 @@ MainActor.assumeIsolated {
     suite_period_report()
     suite_panel_help()
     suite_sample_tour()
+    suite_disk_map()
     insightsAppTests(expect); insightsAppTests2(expect)
 }
 

@@ -9,6 +9,15 @@ extension Store {
     /// Watches only the demo switch (KVO on its key), not every write to the defaults.
     private static var demoWatch: NSKeyValueObservation?
 
+    /// A deploy starting or ending: the widget follows within a second, not at the next reload of a list. Several changes in one second make one write.
+    func scheduleSnapshot() {
+        snapshotTask?.cancel()
+        snapshotTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { self?.writeSnapshot() }
+        }
+    }
+
     /// Called after every reload of a list and of the costs. Cheap: a few KB, only when something changed.
     func writeSnapshot() {
         guard let url = DeploySnapshot.groupURL else { return }
@@ -25,7 +34,7 @@ extension Store {
         let onlyToday = Self.lastSnapshot.map { var a = $0; a.today = snap.today; return a.sameContent(as: snap) } ?? false
         do {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try DeploySnapshot.encoder.encode(snap).write(to: url, options: .atomic)
+            try PrivateFile.write(try DeploySnapshot.encoder.encode(snap), to: url)
             Self.lastSnapshot = snap
             if onlyToday {
                 WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.todayKind)
@@ -49,7 +58,8 @@ extension Store {
             rows.append(.init(name: Demo.mask(i.name), platform: i.platform.rawValue, status: status,
                               commits: i.pendingCommits ?? 0, prs: i.pendingPRs ?? 0,
                               since: status == .waiting ? i.oldestPendingAt : (i.startedAt ?? i.lastAt),
-                              message: i.headMsg.map { Demo.scrub($0, items: allItems) }))
+                              // Neutral notifications: no commit text on the widget either (a screen share shows it).
+                              message: UserDefaults.standard.bool(forKey: "neutralNotifications") ? nil : i.headMsg.map { Demo.scrub($0, items: allItems) }))
         }
         let order: [DeploySnapshot.Project.Status: Int] = [.building: 0, .failed: 1, .waiting: 2]
         rows.sort { (a: DeploySnapshot.Project, b: DeploySnapshot.Project) -> Bool in

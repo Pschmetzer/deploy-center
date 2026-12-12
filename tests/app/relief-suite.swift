@@ -16,7 +16,8 @@ final class FakeReliefSignals: ReliefSignals {
         sent.append("\(sig == SIGSTOP ? "STOP" : (sig == SIGCONT ? "CONT" : "\(sig)")) \(pid)"); return true
     }
     func startTime(_ pid: Int32) -> UInt64? { starts[pid] }
-    func lstart(_ pid: Int32) -> String? { starts[pid].map { "Thu Dec 10 09:00:\($0 % 60) 2026" } }
+    var lstartCalls = 0
+    func lstart(_ pid: Int32) -> String? { lstartCalls += 1; return starts[pid].map { "Thu Dec 10 09:00:\($0 % 60) 2026" } }
 }
 
 @MainActor func suite_relief() {
@@ -129,6 +130,16 @@ final class FakeReliefSignals: ReliefSignals {
     expect("relief: paused children first, never pid 1", fake.sent, ["STOP 12", "STOP 11", "STOP 10"])
     expect("relief: deadline 30 min", (e?.deadline ?? 0) - t0.timeIntervalSince1970, 1800.0)
     expect("relief: the agent's fields are in the file", (try? String(contentsOf: file, encoding: .utf8)).map { $0.contains("\"lstart\"") && $0.contains("\"deadline\"") } ?? false, true)
+    // Start times read beforehand (one ps, off the main actor): no ps per pid.
+    let pre = FakeReliefSignals(); pre.starts = [50: 1, 51: 2]
+    var preLedger = PauseLedger(file: nil, sig: pre)
+    let pe = preLedger.pause(target: "50", kind: .background, name: "p", mb: 1, pids: [50, 51],
+                             lstarts: [50: "Thu Dec 10 09:00:01 2026", 51: "Thu Dec 10 09:00:02 2026"], now: t0)
+    expect("relief: given start times, no ps per pid", pre.lstartCalls, 0)
+    expect("relief: given start times are stored", pe?.procs.map(\.lstart) ?? [], ["Thu Dec 10 09:00:01 2026", "Thu Dec 10 09:00:02 2026"])
+    let parsed = SystemReliefSignals.parseLstarts("  50 Thu Dec 10  9:00:01 2026\n51 Thu Dec 10 09:00:02 2026\n")
+    expect("relief: ps -o pid=,lstart= parsed", parsed.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" },
+           ["50 Thu Dec 10 9:00:01 2026", "51 Thu Dec 10 09:00:02 2026"])
     expect("relief: the same target twice is not paused again", ledger.pause(target: "10", kind: .background, name: "x", mb: 1, pids: [10], now: t0) == nil, true)
     // a crash: a new ledger reads the file
     let reread = PauseLedger(file: file, sig: fake)

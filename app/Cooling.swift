@@ -33,15 +33,35 @@ enum CoolingLog {
         } else {
             try? (line + Data("\n".utf8)).write(to: f)
         }
-        if let text = try? String(contentsOf: f, encoding: .utf8) {
-            let lines = text.split(separator: "\n")
-            if lines.count > 12_000 {
-                let cut = s.t - 7 * 86_400
-                let keep = load(text: text).filter { $0.t >= cut }
-                let out = keep.compactMap { try? JSONEncoder().encode($0) }.map { String(decoding: $0, as: UTF8.self) }.joined(separator: "\n") + "\n"
-                try? out.write(to: f, atomically: true, encoding: .utf8)
-            }
+        // The line count is remembered, so a minute's append does not read the whole file (12 000 lines) every time.
+        let n = countedLines(f, added: line.count + 1)
+        if n > 12_000, let text = try? String(contentsOf: f, encoding: .utf8) {
+            let cut = s.t - 7 * 86_400
+            let keep = load(text: text).filter { $0.t >= cut }
+            let out = keep.compactMap { try? JSONEncoder().encode($0) }.map { String(decoding: $0, as: UTF8.self) }.joined(separator: "\n") + "\n"
+            try? out.write(to: f, atomically: true, encoding: .utf8)
+            counts[f.path] = (keep.count, fileSize(f))
         }
+    }
+
+    private static func fileSize(_ f: URL) -> Int {
+        ((try? FileManager.default.attributesOfItem(atPath: f.path))?[.size] as? NSNumber)?.intValue ?? 0
+    }
+
+    /// path -> (lines, file size) after our last append: when the size is not what we left, someone else changed the
+    /// file (trimmed, deleted) and the lines are counted again, once.
+    @MainActor private static var counts: [String: (lines: Int, size: Int)] = [:]
+
+    /// The lines in the file now, `added` bytes (one line) having just been appended.
+    @MainActor static func countedLines(_ f: URL, added: Int) -> Int {
+        let size = fileSize(f)
+        if let c = counts[f.path], c.size + added == size {
+            counts[f.path] = (c.lines + 1, size)
+            return c.lines + 1
+        }
+        let n: Int = (try? Data(contentsOf: f))?.reduce(0) { $1 == 10 ? $0 + 1 : $0 } ?? 0
+        counts[f.path] = (n, size)
+        return n
     }
 
     static func load(text: String) -> [CoolingSample] {
@@ -142,6 +162,7 @@ struct CoolingCard: View {
                     Text(CoolingCompare.summary(b)).font(.caption.monospacedDigit()).foregroundStyle(b.enough ? .primary : .secondary)
                 }
             }
+            CoolingChartRow()
             Text(L("Without → with pad, medians at similar load. Set the switch whenever you put the Mac on or off the pad; the first 10 minutes after switching are left out. A rough comparison: room temperature, charging and the lid change it too.",
                    "Ohne → mit Pad, Mediane bei ähnlicher Last. Stell den Schalter um, wann immer du den Mac aufs Pad stellst oder runternimmst; die ersten 10 Minuten danach zählen nicht. Ein grober Vergleich: Raumtemperatur, Laden und Deckel ändern ihn auch."))
                 .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
