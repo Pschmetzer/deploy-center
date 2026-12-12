@@ -23,7 +23,8 @@ deploys prs set perRun 2             # caps: resolves per pass, per day (perDay)
 ```
 
 One GraphQL search, `is:pr is:open author:@me`, covers every repository, so nothing has to be set up first. It reads
-every page; past GitHub's 1000 search results each repository is read on its own. The
+every page; past GitHub's 1000 search results it reads the newest 1000 too, and each repository found in either on
+its own (a repository whose open pull requests all sit between the oldest and the newest 1000 is not found). The
 settings are in `~/.config/deploys/prs.json`, what the passes did in `prs-state.json` next to it and in the journal.
 
 ## What a pass does

@@ -59,13 +59,14 @@ case "\$*" in
   *"api graphql"*)
     # Paged answers when $tmp/pages/ has them: page-<cursor>.json (page-.json is the first), per repo with repo:x/y.
     if [ -d "$tmp/pages" ]; then
-      after=""; repo=""
+      after=""; repo=""; desc=""
       for a in "\$@"; do case "\$a" in after=*) after="\${a#after=}" ;; q=*repo:*) repo="\${a##*repo:}"; repo="\${repo//\//_}" ;; esac; done
-      [ -f "$tmp/pages/fail-\$after" ] && { echo "HTTP 502" >&2; exit 1; }
-      cat "$tmp/pages/\${repo:+\$repo-}page-\$after.json"; exit 0
+      for a in "\$@"; do case "\$a" in q=*created-desc*) desc="desc-" ;; esac; done
+      [ -f "$tmp/pages/\${repo:+\$repo-}\${desc}fail-\$after" ] && { echo "HTTP 502" >&2; exit 1; }
+      cat "$tmp/pages/\${repo:+\$repo-}\${desc}page-\$after.json"; exit 0
     fi
     cat "$tmp/answer.json" ;;
-  *"pr merge"*) exit 0 ;;
+  *"pr merge"*) [ -f "$tmp/merge-fails" ] && { echo "merge refused" >&2; exit 1; }; exit 0 ;;
   *"pr create"*) echo "https://github.com/acme/big/pull/999" ;;
   "auth git-credential"*) exit 0 ;;
   *) exit 1 ;;
@@ -152,6 +153,41 @@ expect "fix: the new pull request, outside the batch, makes main pass and is mer
 expect "fix: one build for it" "$(runs)" 1
 expect "fix: the others not merged on the red base" "$(for i in 31 32 33 34; do merged "$i"; done | tr -d '\n')" 0000
 
+# --- Review fixes for a red base. main is fixed, then breaks again; #51 waits.
+G -C "$seed" merge -q fix-main; G -C "$seed" push -q origin main
+br v51 v51.txt
+printf 'x\n' > "$seed/broken.txt"; G -C "$seed" add -A; G -C "$seed" commit -qm "main breaks again"; G -C "$seed" push -q origin main
+red2="$(oid main)"
+answer 51:v51
+basefixed() { jq -r --arg s "$red2" '[(.basefix["acme/big"] // [])[] | select(.sha == $s)] | length' "$DEPLOYS_CONFIG/prs-state.json"; }
+# Claude signed out when main is found red: no base fix, and none counted.
+out="$(PRS_CLAUDE_PROBE='echo {}' cli prs run --yes)"
+expect "basefix: Claude down: main found red" "$(grep -c 'check acme/big: main itself fails' <<<"$out")" 1
+expect "basefix: Claude down: not counted as tried" "$(basefixed)" 0
+# Claude is back in the next pass: the fix is asked for, though main is known red and #51 was tried.
+: > "$tmp/runs"
+out="$(cli prs run --yes)"
+expect "basefix: asked for once Claude is back" "$(grep -c 'Claude fixes main itself' <<<"$out")$(basefixed)" 11
+expect "basefix: one build, for the base's log" "$(runs)" 1
+out="$(cli prs run --yes)"
+expect "basefix: not again at the same commit" "$(grep -c 'Claude fixes main itself' <<<"$out")" 0
+# Another check command: the red base found with the old one is checked again.
+cli prs check acme/big ": v2; echo run >> '$tmp/runs'; test ! -e broken.txt || { echo \"error: broken.txt is there\"; exit 1; }" --batch 2 >/dev/null
+: > "$tmp/runs"
+out="$(cli prs run --yes)"
+expect "config: a new command checks the red base again" "$(grep -c 'check acme/big: main itself fails' <<<"$out")" 1
+# A new push to #51 that fixes main: a new head, tried though #51 was tried; GitHub refuses the merge once.
+G -C "$seed" checkout -q v51; G -C "$seed" merge -q --no-edit main; G -C "$seed" rm -q broken.txt; G -C "$seed" commit -qm "v51 fixes main"
+G -C "$seed" push -q origin v51; G -C "$seed" checkout -q main
+answer 51:v51
+: > "$tmp/merge-fails"
+out="$(cli prs run --yes)"
+expect "new head: tried again and passes" "$(grep -c '#51 makes main pass again' <<<"$out")" 1
+expect "merge refused: still a candidate" "$(jq -r --arg k "acme/big#51:$(oid v51)" '.redBase["acme/big@main"].tried | index($k) == null' "$DEPLOYS_CONFIG/prs-state.json")" true
+rm -f "$tmp/merge-fails"
+out="$(cli prs run --yes)"
+expect "merge refused: merged in the next pass" "$(grep -c '#51 makes main pass again' <<<"$out")$(grep -c 'merge acme/big#51: merged' <<<"$out")" 11
+
 # --- 2. listing: past 100 (pages) and past GitHub's 1000 search results (per repo), each pull request once.
 mkdir -p "$tmp/pages"
 mk() {  # mk <file> <from> <to> <issueCount> <next cursor or ""> [<repo>]
@@ -174,6 +210,15 @@ mk page-.json 1 100 300 c1; mk page-c1.json 101 200 300 c2
 mk acme_big-page-.json 1 100 300 c1; mk acme_big-page-c1.json 101 200 300 c2
 j="$(PRS_PAGES=2 cli prs --json)"
 expect "list: capped search: read per repo" "$(grep -c 'repo:acme/big' "$tmp/gh.log")" 2
+# A repo whose pull requests are all newer than the oldest 1000 is found among the newest; a page of it that fails is said.
+rm -f "$tmp/pages/"*; : > "$tmp/gh.log"
+mk page-.json 1 100 300 c1; mk page-c1.json 101 200 300 c2
+mk desc-page-.json 900 950 300 "" acme/late
+mk acme_big-page-.json 1 100 300 c1; mk acme_big-page-c1.json 101 200 300 ""
+mk acme_late-page-.json 900 950 300 c1 acme/late; : > "$tmp/pages/acme_late-fail-c1"
+j="$(PRS_PAGES=2 cli prs --json)"
+expect "list: capped: a repo only among the newest is read" "$(grep -c 'repo:acme/late' "$tmp/gh.log")$(jq '[.prs[] | select(.repo == "acme/late")] | length' <<<"$j")" 251
+expect "list: capped: its failed page is said" "$(jq -r '.errors[0].error' <<<"$j" | grep -c 'acme/late: HTTP 502')" 1
 # A later page that fails: the pages read are kept and the error is said.
 rm -f "$tmp/pages/"*; : > "$tmp/gh.log"
 mk page-.json 1 100 250 c1; : > "$tmp/pages/fail-c1"

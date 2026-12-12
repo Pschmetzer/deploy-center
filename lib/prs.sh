@@ -79,18 +79,23 @@ prs_fetch_query() {  # <search query>
 }
 
 # The raw answer of GitHub, or {"error": "…"}. Pages of 100 (PRS_PAGES, 10), so far more than 100 open pull requests are
-# seen. GitHub's search stops at 1000 results; when there are more (or more than PRS_PAGES pages), each repo is read on
-# its own, so the cap is per repo, not for all repos together. Each pull request once (by url), recently updated first.
+# seen. GitHub's search stops at 1000 results; when there are more (or more than PRS_PAGES pages), the newest are read
+# too and each repo found in either is read on its own, so the cap is per repo, not for all repos together. Each pull request once (by url), recently updated first.
 prs_fetch() {
   local q="is:pr is:open author:@me archived:false sort:created-asc" all repo one
   all="$(prs_fetch_query "$q")"
   jq -e '.error' >/dev/null 2>&1 <<<"$all" && { printf '%s\n' "$all"; return 0; }
   if jq -e '(.search.issueCount // 0) > (.search.nodes | length)' >/dev/null 2>&1 <<<"$all" && ! jq -e '.pageError' >/dev/null <<<"$all"; then
+    # The oldest are read; the newest too (a repo whose pull requests are all newer is found there), then each repo.
+    one="$(prs_fetch_query "${q/sort:created-asc/sort:created-desc}")"
+    if jq -e '.error' >/dev/null 2>&1 <<<"$one"; then all="$(jq -c --arg e "$(jq -r .error <<<"$one")" '.pageError = $e' <<<"$all")"
+    else all="$(jq -c --argjson p "$(jq -c '.search.nodes' <<<"$one")" '.search.nodes += $p' <<<"$all")"; fi
     for repo in $(jq -r '[.search.nodes[]?.repository.nameWithOwner // empty] | unique | .[]' <<<"$all"); do
       [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || continue
       one="$(prs_fetch_query "$q repo:$repo")"
       if jq -e '.error' >/dev/null 2>&1 <<<"$one"; then all="$(jq -c --arg e "$repo: $(jq -r .error <<<"$one")" '.pageError = $e' <<<"$all")"; continue; fi
       all="$(jq -c --argjson p "$(jq -c '.search.nodes' <<<"$one")" '.search.nodes += $p' <<<"$all")"
+      if jq -e '.pageError' >/dev/null 2>&1 <<<"$one"; then all="$(jq -c --arg e "$repo: $(jq -r .pageError <<<"$one")" '.pageError = $e' <<<"$all")"; fi
     done
   fi
   jq -c '.search.nodes |= (reduce .[] as $n ({seen: {}, out: []};
