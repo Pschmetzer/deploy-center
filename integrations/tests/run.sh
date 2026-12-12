@@ -571,6 +571,24 @@ DEPLOYS_NOTIFY_PRIORITY=urgent DEPLOYS_NOTIFY_URL='https://api.day.app/devkey1' 
 expect "notify: Bark urgent is timeSensitive" "$(jq -r .level "$tmp/curl.body")" timeSensitive
 expect "notify: the Bark device key goes on stdin" "$(head -n 1 "$tmp/curl.stdin"):$(grep -c devkey1 "$tmp/curl.args")" 'url = "https://api.day.app/devkey1":0'
 DEPLOYS_NOTIFY_PRIORITY=loud DEPLOYS_NOTIFY_URL='https://api.day.app/devkey1' notify/notify.sh >/dev/null 2>&1; expect "notify: an unknown Bark priority is refused" "$?" 1
+# PagerDuty: one incident per project, opened by a failed deploy and resolved by the next live one; the key from the environment.
+expect "notify: PagerDuty by host" "$(webhook_format 'https://events.eu.pagerduty.com/v2/enqueue')" pagerduty
+pd() { DEPLOYS_PAGERDUTY_KEY="${PK-0123456789abcdef0123456789abcdef}" DEPLOYS_NOTIFY_URL='https://events.pagerduty.com/v2/enqueue' notify/notify.sh "$@"; }
+printf '%s' '{"project":"app-web","status":"failed","platform":"vercel","commit":"abc1234","url":"https://example.test/d/1"}' > "$tmp/pd-failed.json"
+printf '%s' '{"project":"app-web","status":"live"}' > "$tmp/pd-live.json"
+printf '%s' '{"project":"app-web","status":"building"}' > "$tmp/pd-building.json"
+pd --event "$tmp/pd-failed.json" >/dev/null
+expect "notify: PagerDuty failed opens an incident for the project" "$(jq -c '[.routing_key, .event_action, .dedup_key, .payload.severity, .payload.component, .payload.custom_details.Commit, .links[0].href]' "$tmp/curl.body")" '["0123456789abcdef0123456789abcdef","trigger","deploy-center/app-web","error","app-web","abc1234","https://example.test/d/1"]'
+pd --event "$tmp/pd-live.json" >/dev/null
+expect "notify: PagerDuty live resolves it" "$(jq -c '[.event_action, .dedup_key]' "$tmp/curl.body")" '["resolve","deploy-center/app-web"]'
+pd --event "$tmp/pd-building.json" >/dev/null
+expect "notify: PagerDuty building is info and touches no incident" "$(jq -c '[.event_action, .payload.severity, has("dedup_key")]' "$tmp/curl.body")" '["trigger","info",false]'
+pd >/dev/null
+expect "notify: a PagerDuty text is an info event with its first line as summary" "$(jq -c '[.event_action, .payload.severity, (.payload.summary | startswith("Deploy Center")), (.payload.summary | contains("\n"))]' "$tmp/curl.body")" '["trigger","info",true,false]'
+case "$(pd --dry-run --event "$tmp/pd-failed.json")" in *0123456789abcdef*) fail "notify: a PagerDuty dry run does not print the key" printed ;; *) ok "notify: a PagerDuty dry run does not print the key" ;; esac
+expect "notify: the PagerDuty key is not an argument" "$(grep -c 0123456789abcdef "$tmp/curl.args")" 0
+PK='' pd >/dev/null 2>&1; expect "notify: PagerDuty without its key is refused" "$?" 1
+PK='key with spaces' pd >/dev/null 2>&1; expect "notify: a PagerDuty key that is no key is refused" "$?" 1
 # --test: one message per target, named by format and host only; deploys is never called.
 out="$(DEPLOYS="$tmp/no-such-deploys" DEPLOYS_NOTIFY_URLS='https://hooks.slack.com/services/T0/B0/sekret1,https://ntfy.sh/topic' notify/notify.sh --test 2>&1)"; rc=$?
 expect "notify --test: every target ok, without deploys" "$rc:$out" $'0:target 1 (slack, hooks.slack.com): ok\ntarget 2 (ntfy, ntfy.sh): ok'
