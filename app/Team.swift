@@ -156,7 +156,7 @@ struct TeamSettings: View {
         } catch {
             if message == nil { message = L("Could not read the team config: ", "Team-Konfiguration nicht lesbar: ") + error.localizedDescription; failed = true; readError = true }
         }
-        if let c = config { store.teamObserver = c.readonly.value }
+        if let c = config { store.teamObserver = c.readonly.value; store.teamApprovals = Dictionary(c.guarded.map { ($0.name, $0.approvals) }, uniquingKeysWith: { a, _ in a }) }
     }
 
     private func run(_ args: [String], show: Bool = false) async {

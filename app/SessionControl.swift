@@ -14,6 +14,25 @@ struct ControlCall: Decodable, Equatable {
     let command: String
 }
 
+/// Which ids (labels, pins) were missing from the live list, since when and in how many answers in a row.
+struct MissingTracker {
+    static let minAnswers = 2
+    static let minAge: TimeInterval = 24 * 3600
+    private var seen: [String: (since: Date, answers: Int)] = [:]
+
+    /// Feed one answer; returns the ids that were missing long enough to be dropped (and forgets them).
+    mutating func update(known: Set<String>, live: Set<String>, now: Date = Date()) -> Set<String> {
+        var drop: Set<String> = []
+        for id in known where !live.contains(id) {
+            let e = seen[id] ?? (now, 0)
+            seen[id] = (e.since, e.answers + 1)
+            if e.answers + 1 >= Self.minAnswers, now.timeIntervalSince(e.since) >= Self.minAge { drop.insert(id) }
+        }
+        for id in Array(seen.keys) where live.contains(id) || !known.contains(id) || drop.contains(id) { seen[id] = nil }
+        return drop
+    }
+}
+
 struct ControlSession: Decodable, Equatable, Identifiable {
     struct Bash: Decodable, Equatable { let command: String; let since: Double? }
     let session: String
@@ -114,6 +133,16 @@ enum SessionControlText {
         return (L("Ask \(stuck.count) stuck sessions to stop?", "\(stuck.count) hängende Sitzungen stoppen lassen?"),
                 L("At its next step each stops its work and reports what it has done. Nothing is ended by force.\n\(names)",
                   "Beim nächsten Schritt hört jede mit der Arbeit auf und berichtet, was sie getan hat. Nichts wird gewaltsam beendet.\n\(names)"))
+    }
+
+    /// The line after "ask all to stop": how many were asked, and each one that was not, with its error, so the
+    /// right one can be tried again (review of IDEEN-26 3). The errors arrive masked; folders are masked here.
+    static func stopAllSummary(asked: Int, total: Int, failed: [(folder: String, error: String)]) -> String {
+        var line = L("\(asked) of \(total) sessions were asked to stop and report.", "\(asked) von \(total) Sitzungen sollen anhalten und berichten.")
+        for f in failed {
+            line += "\n" + L("Not asked: \(Demo.mask(f.folder)) – \(f.error)", "Nicht gefragt: \(Demo.mask(f.folder)) – \(f.error)")
+        }
+        return line
     }
 
     /// Each running call: "5 min · 3 processes · npm test" (IDEEN-18 2).
@@ -315,6 +344,17 @@ enum SessionControlText {
 
     /// True when a message looks like it holds a key or password (IDEEN-19 5): the masking would change it.
     /// A message is stored as plain text in the session's queue and read into its transcript.
+    /// "Sent to 3 of 4 sessions. Failed: shop (timeout)": the count, and each failure with its reason.
+    static func sendAllSummary(total: Int, failed: [(folder: String, reason: String)]) -> String {
+        let ok = total - failed.count
+        if failed.isEmpty {
+            return L("Message sent to \(total) sessions; each reads it at its next step.",
+                     "Nachricht an \(total) Sitzungen gesendet; jede liest sie beim nächsten Schritt.")
+        }
+        let list = failed.map { $0.reason.isEmpty ? $0.folder : "\($0.folder) (\($0.reason.prefix(80)))" }.joined(separator: ", ")
+        return L("Sent to \(ok) of \(total) sessions. Failed: \(list)", "An \(ok) von \(total) Sitzungen gesendet. Fehlgeschlagen: \(list)")
+    }
+
     static func looksSecret(_ text: String) -> Bool { LogTools.maskSecrets(text) != text }
     static var secretWarning: String {
         L("This looks like a key or password. Messages are stored as plain text and land in the session's transcript.",
@@ -928,6 +968,7 @@ enum SessionControlText {
         case "UserPromptSubmit": words = L("got a prompt", "hat eine Eingabe bekommen")
         case "PreToolUse": words = L("is about to use a tool", "setzt gleich ein Werkzeug ein")
         case "PostToolUse": words = L("used a tool", "hat ein Werkzeug benutzt")
+        case "PostToolUseFailure": words = L("a tool call failed", "ein Werkzeugaufruf ist fehlgeschlagen")
         case "Notification": words = L("asked for attention", "hat um Aufmerksamkeit gebeten")
         case "Stop": words = L("finished its step", "hat ihren Schritt beendet")
         case "SubagentStop": words = L("a helper agent finished", "ein Hilfsagent ist fertig")
@@ -1110,6 +1151,7 @@ final class SessionControlStore: ObservableObject {
         if muted.remove(s.session) == nil { muted.insert(s.session) }
         UserDefaults.standard.set(Array(muted), forKey: "sessionControlMuted")
     }
+    private var missing = MissingTracker()
     /// True while the sessions window is on screen: then the list is read every 5 seconds (IDEEN-21 6).
     var windowOpen = false
 
@@ -1143,11 +1185,12 @@ final class SessionControlStore: ObservableObject {
             let keep = SessionControlText.pruneMuted(muted, live: SessionControlText.live(s))
             if keep != muted { muted = keep; UserDefaults.standard.set(Array(keep), forKey: "sessionControlMuted") }
             let ids = Set(SessionControlText.live(s).map(\.session))
-            if labels.keys.contains(where: { !ids.contains($0) }) {
-                labels = labels.filter { ids.contains($0.key) }; UserDefaults.standard.set(labels, forKey: "sessionControlLabels")
+            // Labels and pins go only after the session was missing in two answers and for 24 h (one odd answer must not wipe them).
+            let gone = missing.update(known: Set(labels.keys).union(pinned), live: ids)
+            if !gone.isEmpty {
+                labels = labels.filter { !gone.contains($0.key) }; UserDefaults.standard.set(labels, forKey: "sessionControlLabels")
+                pinned = pinned.subtracting(gone); UserDefaults.standard.set(Array(pinned), forKey: "sessionControlPinned")
             }
-            let pins = SessionControlText.pruneMuted(pinned, live: SessionControlText.live(s))
-            if pins != pinned { pinned = pins; UserDefaults.standard.set(Array(pins), forKey: "sessionControlPinned") }
             tell(s)
             tellAsking(s)
         } catch {
@@ -1238,10 +1281,21 @@ final class SessionControlStore: ObservableObject {
         }
     }
 
-    func send(_ s: ControlSession, text: String) async {
+    static func confirmSecret() -> Bool {
+        let a = NSAlert()
+        a.messageText = L("Send a message that looks like a key?", "Nachricht senden, die nach einem Schlüssel aussieht?")
+        a.informativeText = SessionControlText.secretWarning
+        a.addButton(withTitle: L("Edit", "Bearbeiten"))
+        a.addButton(withTitle: L("Send anyway", "Trotzdem senden"))
+        return a.runModal() == .alertSecondButtonReturn
+    }
+
+    @discardableResult
+    func send(_ s: ControlSession, text: String) async -> Bool {
         let ok = await act(["control", "send", s.session, text], done: L("Message sent to \(Demo.mask(s.folder)); it arrives at the next step.",
                                                                "Nachricht an \(Demo.mask(s.folder)) gesendet; sie kommt beim nächsten Schritt an."))
         if ok { lastSent[s.session] = (text, Date()); sentTools[s.session] = s.tools ?? 0 }
+        return ok
     }
 
     /// One message to every waiting session (IDEEN-21 4), after a question that names them; one by one.
@@ -1254,9 +1308,13 @@ final class SessionControlStore: ObservableObject {
         a.addButton(withTitle: L("Send to all", "An alle senden"))
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertSecondButtonReturn else { return }
-        for s in targets { await send(s, text: text) }
-        message = L("Message sent to \(targets.count) sessions; each reads it at its next step.",
-                    "Nachricht an \(targets.count) Sitzungen gesendet; jede liest sie beim nächsten Schritt.")
+        // Also here, not only in the callers: a key-like text never goes to many sessions unasked.
+        if SessionControlText.looksSecret(text) && !Self.confirmSecret() { return }
+        var failed: [(String, String)] = []
+        for s in targets {
+            if await !send(s, text: text) { failed.append((Demo.mask(s.folder), message ?? "")) }
+        }
+        message = SessionControlText.sendAllSummary(total: targets.count, failed: failed)
     }
 
     /// Asks every stuck session to stop and report (IDEEN-26 3), after one question that names them all.
@@ -1270,12 +1328,12 @@ final class SessionControlStore: ObservableObject {
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertSecondButtonReturn else { return }
         var asked = 0
+        var failed: [(folder: String, error: String)] = []
         for s in targets {
             if await act(["control", "send", s.session, "--stop"], done: "") { asked += 1 }
+            else { failed.append((s.folder, message ?? "")) }
         }
-        if asked > 0 {
-            message = L("\(asked) of \(targets.count) sessions were asked to stop and report.", "\(asked) von \(targets.count) Sitzungen sollen anhalten und berichten.")
-        }
+        message = SessionControlText.stopAllSummary(asked: asked, total: targets.count, failed: failed)
     }
 
     /// Asks first: the session stops what it is doing at its next step (IDEEN-18 3).
@@ -1876,14 +1934,7 @@ struct SessionControlView: View {
         .font(.caption)
     }
 
-    private func confirmSecret() -> Bool {
-        let a = NSAlert()
-        a.messageText = L("Send a message that looks like a key?", "Nachricht senden, die nach einem Schlüssel aussieht?")
-        a.informativeText = SessionControlText.secretWarning
-        a.addButton(withTitle: L("Edit", "Bearbeiten"))
-        a.addButton(withTitle: L("Send anyway", "Trotzdem senden"))
-        return a.runModal() == .alertSecondButtonReturn
-    }
+    private func confirmSecret() -> Bool { SessionControlStore.confirmSecret() }
 
     private func row(_ s: ControlSession) -> some View {
         VStack(alignment: .leading, spacing: 4) {

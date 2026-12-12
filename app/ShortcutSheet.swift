@@ -68,7 +68,7 @@ enum ShortcutCatalog {
                 .init(keys: "esc", title: L("Close", "Schließen")),
             ]),
             ShortcutGroup(name: L("Claude Code sessions", "Claude-Code-Sitzungen"), entries: [
-                .init(keys: "⌘F", title: L("Search the sessions", "Sitzungen durchsuchen")),
+                .init(keys: "⌘F", title: L("Search the sessions (with two or more)", "Sitzungen durchsuchen (ab zwei)")),
                 .init(keys: "⌘R", title: L("Read the sessions now", "Sitzungen jetzt lesen")),
                 .init(keys: "⌘J", title: L("Message to the session that has waited longest", "Nachricht an die Sitzung, die am längsten wartet")),
                 .init(keys: "⌘]  /  ⌘[", title: L("Next or previous order", "Nächste oder vorige Sortierung")),

@@ -29,7 +29,7 @@ enum WeeklyCompare {
         let p = JournalStats.periods(list, days: 7, now: now)
         let a = Figures(p.recent), b = Figures(p.before)
         func pct(_ v: Double?) -> String { v.map { String(format: "%.0f %%", $0 * 100) } ?? "–" }
-        func dur(_ v: Double?) -> String { v.map { $0 >= 3600 ? String(format: "%.1f h", $0 / 3600) : "\(Int($0 / 60)) min" } ?? "–" }
+        func dur(_ v: Double?) -> String { v.map { Journal.duration($0) } ?? "–" }
         var out = [
             Row(title: L("Deploys", "Deploys"), now: "\(a.deploys)", before: "\(b.deploys)", arrow: arrow(now: Double(a.deploys), before: Double(b.deploys)), better: nil),
             Row(title: L("Failed", "Fehlgeschlagen"), now: "\(a.failed)", before: "\(b.failed)", arrow: arrow(now: Double(a.failed), before: Double(b.failed)),
@@ -53,7 +53,7 @@ enum WeeklyCompare {
     }
 
     static func markdown(_ rows: [Row]) -> String {
-        (["| | " + L("Last 7 days", "Letzte 7 Tage") + " | " + L("Week before", "Woche davor") + " |", "| --- | ---: | ---: |"]
+        (["| | " + L("Last 7 days", "Letzte 7 Tage") + " | " + L("The 7 days before", "Die 7 Tage davor") + " |", "| --- | ---: | ---: |"]
          + rows.map { "| \($0.title) | \($0.now) \($0.arrow) | \($0.before) |" }).joined(separator: "\n") + "\n"
     }
 }
@@ -65,7 +65,7 @@ struct WeeklyCompareCard: View {
         let rows = WeeklyCompare.rows(entries, costs: costs)
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(L("This week against the week before", "Diese Woche gegen die Woche davor")).font(.headline).accessibilityAddTraits(.isHeader)
+                Text(L("Last 7 days against the 7 before", "Letzte 7 Tage gegen die 7 davor")).font(.headline).accessibilityAddTraits(.isHeader)
                 Spacer()
                 CopyButton(title: L("Copy", "Kopieren")) { WeeklyCompare.markdown(rows) }
             }

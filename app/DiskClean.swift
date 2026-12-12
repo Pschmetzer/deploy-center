@@ -13,6 +13,53 @@ struct CleanReport: Decodable {
     let items: [Item]
 }
 
+/// Before a worktree goes: its .env files and the pointers git keeps for it are copied to a private folder, so
+/// "removed by mistake" is a copy away, not a loss. Build output is not backed up (it comes back with npm install).
+enum CleanBackup {
+    /// The worktree items of a report, each once.
+    static func worktrees(_ items: [CleanReport.Item]) -> [CleanReport.Item] {
+        var seen = Set<String>()
+        return items.filter { $0.kind == "worktree" && seen.insert($0.path).inserted }
+    }
+
+    /// Top-level `.env`, `.env.local`, … of a folder (not folders, not `.envrc`-style names).
+    static func envFiles(in names: [String]) -> [String] {
+        names.filter { $0 == ".env" || ($0.hasPrefix(".env.") && !$0.hasSuffix("/")) }.sorted()
+    }
+
+    /// A folder name for the backup of one worktree: "<repo>-<last folder>".
+    static func folderName(_ item: CleanReport.Item) -> String {
+        let clean = { (s: String) in String(s.map { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" || $0 == "." ? $0 : "_" }) }
+        return clean((item.repo as NSString).lastPathComponent) + "-" + clean((item.path as NSString).lastPathComponent)
+    }
+
+    /// Copies what is worth keeping; returns the backup folder and how many worktrees were saved. Nil when nothing to save.
+    static func save(_ items: [CleanReport.Item], now: Date = Date()) async -> (dir: URL, count: Int)? {
+        let wts = worktrees(items)
+        guard !wts.isEmpty else { return nil }
+        let fm = FileManager.default
+        let stamp = ISO8601DateFormatter().string(from: now).replacingOccurrences(of: ":", with: "-")
+        let root = AppDirs.support.appendingPathComponent("clean-backup/\(stamp)")
+        var n = 0
+        for w in wts {
+            let dir = root.appendingPathComponent(folderName(w))
+            let src = URL(fileURLWithPath: w.path)
+            var info = "path: \(w.path)\nrepo: \(w.repo)\nbranch: \(w.what)\n"
+            for (label, args) in [("head", ["rev-parse", "HEAD"]), ("gitdir", ["rev-parse", "--absolute-git-dir"])] {
+                let r = await Tool.exec("/usr/bin/git", ["-C", w.path] + args, timeout: 15)
+                info += "\(label): " + String(decoding: r.out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
+            }
+            if let d = try? Data(contentsOf: src.appendingPathComponent(".git")), let t = String(data: d, encoding: .utf8) { info += "dotgit: \(t)" }
+            guard (try? PrivateFile.write(Data(info.utf8), to: dir.appendingPathComponent("info.txt"))) != nil else { continue }
+            for f in envFiles(in: (try? fm.contentsOfDirectory(atPath: w.path)) ?? []) {
+                if let d = try? Data(contentsOf: src.appendingPathComponent(f)) { try? PrivateFile.write(d, to: dir.appendingPathComponent(f)) }
+            }
+            n += 1
+        }
+        return n > 0 ? (root, n) : nil
+    }
+}
+
 /// Window "Free Disk Space": a report first; nothing is deleted before the click and the confirmation.
 struct DiskCleanView: View {
     @State private var report: CleanReport?
@@ -21,6 +68,7 @@ struct DiskCleanView: View {
     @State private var worktrees = true
     @State private var confirming = false
     @State private var done: String?
+    @State private var checkedAt: Date?
 
     private static func gb(_ kb: Int) -> String { String(format: "%.1f GB", Double(kb) / 1_048_576) }
 
@@ -86,8 +134,9 @@ struct DiskCleanView: View {
             Button(L("Delete", "Löschen"), role: .destructive) { Task { await clean() } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: {
-            Text(L("\(Self.gb(report?.totalKB ?? 0)) in \(report?.items.count ?? 0) folders. Build output comes back with npm install; removed worktrees keep their branch.",
-                   "\(Self.gb(report?.totalKB ?? 0)) in \(report?.items.count ?? 0) Ordnern. Build-Reste kommen mit npm install zurück, entfernte Worktrees behalten ihren Branch."))
+            let when = checkedAt.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "?"
+            Text(L("Report from \(when): \(Self.gb(report?.totalKB ?? 0)) in \(report?.items.count ?? 0) folders. It is checked again before anything goes; \(CleanBackup.worktrees(report?.items ?? []).count) worktrees get their .env files saved first. Build output comes back with npm install; removed worktrees keep their branch.",
+                   "Bericht von \(when): \(Self.gb(report?.totalKB ?? 0)) in \(report?.items.count ?? 0) Ordnern. Er wird vor dem Löschen neu geprüft; \(CleanBackup.worktrees(report?.items ?? []).count) Worktrees bekommen vorher ihre .env-Dateien gesichert. Build-Reste kommen mit npm install zurück, entfernte Worktrees behalten ihren Branch."))
         }
     }
 
@@ -95,15 +144,24 @@ struct DiskCleanView: View {
 
     private func load() async {
         busy = true; error = nil; defer { busy = false }
-        do { report = try JSONDecoder().decode(CleanReport.self, from: try await Tool.run(args([]), timeout: 1800)) }
+        do { report = try JSONDecoder().decode(CleanReport.self, from: try await Tool.run(args([]), timeout: 1800)); checkedAt = Date() }
         catch { report = nil; self.error = "\(error.localizedDescription)" }
     }
 
     private func clean() async {
         busy = true; error = nil; defer { busy = false }
         do {
+            // Look again first: what was confirmed must still be what goes (a worktree may have got changes since).
+            let fresh = try JSONDecoder().decode(CleanReport.self, from: try await Tool.run(args([]), timeout: 1800))
+            if Set(fresh.items.map(\.path)) != Set(report?.items.map(\.path) ?? []) {
+                report = fresh; checkedAt = Date()
+                self.error = L("The list changed since you looked. Check it and press Delete again.", "Die Liste hat sich seit deinem Blick geändert. Prüfe sie und drücke noch einmal Löschen.")
+                return
+            }
+            let saved = await CleanBackup.save(fresh.items)
             let r = try JSONDecoder().decode(CleanReport.self, from: try await Tool.run(args(["--yes"]), timeout: 3600))
             done = L("Freed \(Self.gb(r.freedKB ?? 0))", "\(Self.gb(r.freedKB ?? 0)) freigegeben") + ((r.failed ?? 0) > 0 ? L(", \(r.failed!) not removed", ", \(r.failed!) nicht entfernt") : "")
+                + (saved.map { L(". .env files of \($0.count) worktrees saved in Application Support/clean-backup.", ". .env-Dateien von \($0.count) Worktrees gesichert in Application Support/clean-backup.") } ?? "")
         } catch { self.error = "\(error.localizedDescription)" }
         busy = false
         await load()

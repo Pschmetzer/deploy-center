@@ -14,6 +14,7 @@ expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=1 DEPLOYS_NOTIFY=0
 export DEPLOYS_JOURNAL="$tmp/journal.jsonl" DEPLOYS_PRS_REMOTE="$tmp/remotes" DEPLOYS_PRS_BRAKE=""
+export PRS_CLAUDE_PROBE='echo {"result":"OK"}'
 export DEPLOYS_LOCAL_SESSIONS_DIR="$tmp/sessions" DEPLOYS_LAUNCH_DIR="$tmp/launch" DEPLOYS_PRSCHECK_STATUS_LOG="$tmp/status.log"
 export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.com
 export GIT_CONFIG_NOSYSTEM=1
@@ -47,6 +48,7 @@ echo "\$*" >> "$tmp/gh.log"
 case "\$*" in
   *"api graphql"*) cat "$tmp/answer.json" ;;
   *"pr merge"*) exit 0 ;;
+  *"pr create"*) echo "https://github.com/acme/app/pull/99" ;;
   "auth git-credential"*) exit 0 ;;
   *) exit 1 ;;
 esac
@@ -131,13 +133,16 @@ d="$tmp/detect"; mkdir -p "$d"
 printf '{"scripts":{"build":"vite build","typecheck":"tsc -b","test":"vitest","dev":"vite"}}' > "$d/package.json"; : > "$d/package-lock.json"
 expect "detect: typecheck, test, build in order" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .run)" \
   "export npm_config_engine_strict=false; npm run typecheck && CI=1 npm run test && npm run build"
-expect "detect: npm ci with a lockfile" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .install)" "npm_config_engine_strict=false npm ci"
+expect "detect: npm ci with a lockfile" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .install)" "npm_config_engine_strict=false; npm ci"
 printf '{"scripts":{"test":"echo \\"Error: no test specified\\" && exit 1"}}' > "$d/package.json"
 expect "detect: the npm placeholder test is no check: merged when clean" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .run)" true
-rm -f "$d/package.json"
+rm -f "$d/package.json"; mkdir -p "$d/web"; printf '{"scripts":{"build":"vite build"}}' > "$d/web/package.json"
+expect "detect: a folder's package.json without one in the root" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .run)" \
+  "export npm_config_engine_strict=false; (cd web && npm run build)"
+rm -rf "$d/web"
 expect "detect: nothing to run: merged when clean" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .run)" true
 : > "$d/Package.swift"
-expect "detect: Swift" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .run)" "swift build && swift test"
+expect "detect: Swift" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .run)" "export npm_config_engine_strict=false; swift build && swift test"
 
 # A red pull request: Claude fixes it on its branch with a new commit; nothing is closed, the branch keeps its history.
 br feat/red2 broken.txt
@@ -155,6 +160,28 @@ expect "red: never closed" "$(grep -c '^close' "$tmp/status.log")" 0
 answer 11:feat/red2
 out="$(cli prs run --yes)"
 expect "red: after the fix, checked again and merged" "$(merged 11)" 1
+
+# A red base that no waiting pull request fixes: Claude fixes the base on its own branch and a pull request is opened.
+printf 'x\n' > "$seed/broken.txt"; G -C "$seed" add -A; G -C "$seed" commit -qm "main breaks for good"; G -C "$seed" push -q origin main
+br feat/twelve twelve.txt
+answer 12:feat/twelve
+out="$(cli prs run --yes)"
+expect "base fix: said" "$(grep -c 'Claude fixes main itself' <<<"$out")" 1
+expect "base fix: a branch with the fix" "$(G -C "$tmp/remotes/acme/app.git" for-each-ref --format=x 'refs/heads/deploy-center/fix-main-*' | wc -l | tr -d ' ')" 1
+expect "base fix: a pull request opened" "$(grep -c 'pr create --repo acme/app --base main --head deploy-center/fix-main-' "$tmp/gh.log")" 1
+expect "base fix: #12 not blamed" "$(grep -c "^$(oid feat/twelve) failure" "$tmp/status.log")" 0
+out="$(cli prs run --yes)"
+expect "base fix: once per base commit" "$(grep -c 'pr create' "$tmp/gh.log")" 1
+
+# Drafts, with readyDrafts on: marked ready.
+br feat/draft draft.txt
+node 13 feat/draft | jq -c '.isDraft = true' | jq -sc '{data: {viewer: {login: "octo"}, search: {issueCount: 1, nodes: .}}}' > "$tmp/answer.json"
+cli prs run --yes >/dev/null
+expect "draft: left alone by default" "$(grep -c 'pr ready 13' "$tmp/gh.log")" 0
+cli prs set readyDrafts on >/dev/null
+cli prs run --yes >/dev/null
+expect "draft: marked ready with readyDrafts on" "$(grep -c 'pr ready 13 --repo acme/app' "$tmp/gh.log")" 1
+answer 13:feat/draft
 
 cli prs check acme/app off >/dev/null
 expect "check off" "$(cli prs --json | jq -r '.prs[0].state')" red

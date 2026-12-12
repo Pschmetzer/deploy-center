@@ -24,6 +24,12 @@ enum QuietDigest {
         return Array((fresh + ["\(Int(now.timeIntervalSince1970))|" + text.replacingOccurrences(of: "\n", with: " ")]).suffix(200))
     }
 
+    /// On wake: the quiet hours ended while the Mac slept, so the scheduled note may never have come.
+    /// True when lines are held and it is no longer quiet; the note is then delivered at once.
+    static func catchUp(held: [String], quiet: QuietHours, now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        !held.isEmpty && quiet.from != quiet.to && !quiet.isQuiet(now, calendar: calendar)
+    }
+
     /// The note for the held lines: how many, and the first few. `neutral` (lock screen) says only the number.
     static func note(_ held: [String], neutral: Bool, shown: Int = 4) -> (title: String, body: String) {
         let texts = held.map { l in l.split(separator: "|", maxSplits: 1).dropFirst().first.map(String.init) ?? l }

@@ -6,6 +6,9 @@ import AppKit
 import IOKit.ps
 
 enum PollPace {
+    /// Set by Store while the screens are off: loops of their own (PRs, sessions, performance) rest then.
+    @MainActor static var screensAsleep = false
+
     /// 1, 2 or 4: each of the three doubles the wait, at most four times as long.
     nonisolated static func factor(lowPower: Bool, onBattery: Bool, background: Bool, overloaded: Bool) -> Int {
         var f = 1
@@ -17,8 +20,12 @@ enum PollPace {
 
     /// The factor for this Mac now.
     @MainActor static var now: Int {
-        factor(lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled, onBattery: onBattery, background: !NSApp.isActive, overloaded: overloaded)
+        let f = factor(lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled, onBattery: onBattery, background: !NSApp.isActive, overloaded: overloaded)
+        return thermalDoubles(ProcessInfo.processInfo.thermalState) ? min(f * 2, 4) : f
     }
+
+    /// The Mac is already hot (serious or critical): every poll of ours waits twice as long.
+    nonisolated static func thermalDoubles(_ s: ProcessInfo.ThermalState) -> Bool { s == .serious || s == .critical }
 
     /// For a timer that fires every `every` seconds: run this tick, or wait for a later one? The first tick always runs.
     nonisolated static func due(last: Date?, every: TimeInterval, factor: Int, now: Date = Date()) -> Bool {
