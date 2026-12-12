@@ -55,7 +55,7 @@ prs_scheduled() { [ -f "$(job_plist "$PRS_LABEL")" ] && launchctl print "gui/$(i
 prs_query() {
   cat <<'GRAPHQL'
 query($q:String!,$after:String){viewer{login} search(type:ISSUE,query:$q,first:100,after:$after){issueCount pageInfo{hasNextPage endCursor} nodes{... on PullRequest{
- number title url isDraft mergeable mergeStateStatus reviewDecision baseRefName headRefName headRefOid isCrossRepository updatedAt
+ number title url isDraft files(first:100){nodes{path additions deletions}} mergeable mergeStateStatus reviewDecision baseRefName headRefName headRefOid isCrossRepository updatedAt
  repository{nameWithOwner mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}
  commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}}
 GRAPHQL
@@ -136,7 +136,10 @@ prs_rows_jq() {
       elif .mergeStateStatus == "CLEAN" and ($ci == "SUCCESS" or ($ci == null and $c.mergeWithoutChecks)) then ["ready", "ready to merge"]
       elif .mergeStateStatus == "CLEAN" and $ci == null then ["blocked", "no checks ran (mergeWithoutChecks is off)"]
       else ["blocked", "GitHub says \(.mergeStateStatus | ascii_downcase)"] end) as $s
-   | {repo: $repo, pr: .number, title, url, draft: .isDraft, mergeable, mergeState: .mergeStateStatus,
+   # The risk rules of a deploy (lib/risk.sh), applied to what this pull request alone changes.
+   | (if .files == null then null
+      else {files: [.files.nodes[]? | {filename: .path, additions, deletions}]} | risk | if . == null then . else {level, reasons: [.reasons[].text]} end end) as $risk
+   | {risk: $risk, repo: $repo, pr: .number, title, url, draft: .isDraft, mergeable, mergeState: .mergeStateStatus,
       review: .reviewDecision, ci: $ci, base: .baseRefName, head: .headRefName, headOid: .headRefOid,
       cross: .isCrossRepository, updatedAt, state: $s[0], why: $s[1],
       key: "\($repo)#\(.number):\(.headRefOid)",
@@ -154,7 +157,7 @@ prs_report() {  # the whole answer as JSON
   else
     user="$(jq -r '.viewer.login // ""' <<<"$data")"
     errors="$(jq -c '[if .pageError then {error: "only part of the list was read: \(.pageError)"} else empty end]' <<<"$data")"
-    rows="$(jq -c --argjson c "$conf" "{data: ., conf: \$c} | $(prs_rows_jq)" <<<"$data")"
+    rows="$(jq -c --argjson c "$conf" "${RISK_DEF:-def risk: null;} {data: ., conf: \$c} | $(prs_rows_jq)" <<<"$data")"
     # What the last pass found at this commit, where it shows: the refused merge or the red check, not "waits".
     rows="$(jq -c --argjson ev "$(jq -c '[.events[]? | select(.kind == "merge" or .kind == "check") | {key, kind, result, detail}]' <<<"$state")" '
       (reduce $ev[] as $e ({}; .[$e.key] = $e)) as $last
@@ -195,7 +198,7 @@ prs_print() {  # stdin: the JSON of prs_report
     "  today: \(.summary.mergedToday) merged, \(.summary.resolvedToday) brought up to date, \(.summary.failedToday) failed",
     "  automatic: resolve \(if .settings.autoResolve then "on" else "off" end), merge \(if .settings.autoMerge then "on" else "off" end), schedule \(if .schedule then "on" else "off" end)\(if .firstRunPending then " (the next pass only reports)" else "" end)",
     (.errors[] | "  not read: \(.error | split("\n")[0])"),
-    (.prs[] | "  \(.state | ("        " + .)[-8:])  \(.repo)#\(.pr)  \(.title // "" | .[0:56])  – \(.why)")'
+    (.prs[] | "  \(.state | ("        " + .)[-8:])  \(.repo)#\(.pr)  \(.title // "" | .[0:56])  – \(.why)\(if (.risk.level // "green") != "green" then "  [\(.risk.level): \(.risk.reasons[0])]" else "" end)")'
 }
 
 prs_set() {  # prs_set <key> <value>
