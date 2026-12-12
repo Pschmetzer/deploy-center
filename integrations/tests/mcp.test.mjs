@@ -71,7 +71,7 @@ function start(env = {}, { elicit = null } = {}) {
   return s;
 }
 
-const READ = ["deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_list", "deploys_local_sessions", "deploys_logs", "deploys_notes", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_recovery", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_sessions", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_timeline", "deploys_weeks", "deploys_when"];
+const READ = ["deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_costs", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_list", "deploys_local_sessions", "deploys_logs", "deploys_notes", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_recovery", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_sessions", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_timeline", "deploys_weeks", "deploys_when"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -268,6 +268,15 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   check("journal search: project and since go to the CLI", /journal export --since 2026-11-02 --project app-web/.test(callLog()), callLog().slice(-200));
   const jb = await s.call("deploys_journal_search", { since: "yesterday; rm" });
   check("journal search: a bad date is refused", jb.error === true, jb.text);
+  const co = await s.call("deploys_costs");
+  check("costs: Vercel's charges per day, 7 by default", !co.error && co.structured?.missingDays === 6 && /costs 7/.test(callLog()), co.text);
+  check("costs: a project name with a control character comes back clean", !co.text.includes("\u001b") && /shop-web \[2J/.test(co.text), co.text);
+  const co30 = await s.call("deploys_costs", { days: 30 });
+  check("costs: days goes to the CLI", !co30.error && /costs 30/.test(callLog()), co30.text);
+  for (const bad of [0, 91, "7"]) {
+    const r = await s.call("deploys_costs", { days: bad });
+    check(`costs: days ${JSON.stringify(bad)} is refused`, r.error, r.text);
+  }
   const jv = await s.call("deploys_journal_verify");
   check("journal verify: reads the chain through the CLI", !jv.error && /journal verify --json/.test(callLog()) && jv.structured?.linked === 3, jv.text);
   const dg = await s.call("deploys_digest", { days: 14 });

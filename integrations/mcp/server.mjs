@@ -370,9 +370,9 @@ function scrub(v) {
 // For changed and status: the JSON list, compact, and never cut in the middle. When the whole
 // list does not fit, whole entries are left out from the end and the answer says how many:
 // {"projects":[…], "truncated": n, "total": N, "note": "…"}.
-async function jsonListOf(args, filter) {
-  const r = await runDeploys(args);
-  if (r.timedOut || (r.code !== 0 && !r.stdout.trim())) throw new ToolError(describeFailure(args, r));
+async function jsonListOf(args, filter, { timeoutMs = TIMEOUT_MS } = {}) {
+  const r = await runDeploys(args, { timeoutMs });
+  if (r.timedOut || (r.code !== 0 && !r.stdout.trim())) throw new ToolError(describeFailure(args, r, timeoutMs));
   let out;
   let list;
   try {
@@ -657,6 +657,22 @@ const tools = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Cost of the next deploy (estimate)", ...READ },
     run: () => textOf(["plan", "--json"], { timeoutMs: SLOW_TIMEOUT_MS }),
+  },
+  {
+    name: "deploys_costs",
+    description:
+      "What Vercel charged per day over the last days, the build share, per calendar month, and per project over the last 7 days (deploys costs N). " +
+      "Vercel only; the CLI refuses when Vercel is off. Read-only. Returns {currency, offDay, buildsComplete, days: [{day, total, build}], missingDays, months, projects: [{name, build, builds}]}. " +
+      "These are Vercel's billed amounts, unlike deploys_cost's estimate. A day that could not be read is left out and counted in `missingDays`, not shown as $0; " +
+      "`offDay` is the first day auto-deploy was turned off here, the line between before and since.",
+    inputSchema: {
+      type: "object",
+      properties: { days: { type: "integer", minimum: 1, maximum: 90, description: "How many days back (default 7)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Vercel charges per day", ...READ },
+    json: true,
+    run: (a) => jsonListOf(["costs", String(checkRange(a.days, "days", 7, 90))], null, { timeoutMs: SLOW_TIMEOUT_MS }),
   },
   {
     name: "deploys_idle",
