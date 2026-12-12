@@ -371,7 +371,9 @@ pathwithout() {  # pathwithout <dir> <program>...: a PATH folder with every prog
   done
 }
 pathwithout "$tmp/nojq" jq apt-get dnf pacman apk zypper brew
-printf '#!/bin/sh\necho Linux\n' > "$tmp/nojq/uname"; rm -f "$tmp/nojq/dnf"; printf '#!/bin/sh\nexit 0\n' > "$tmp/nojq/dnf"; chmod +x "$tmp/nojq/uname" "$tmp/nojq/dnf"
+# The folder holds links to the real programs: remove a link before writing a stand-in, or the write goes through it
+# into /usr/bin (as root it replaces the real uname; on macOS it fails and uname still says Darwin).
+rm -f "$tmp/nojq/uname" "$tmp/nojq/dnf"; printf '#!/bin/sh\necho Linux\n' > "$tmp/nojq/uname"; printf '#!/bin/sh\nexit 0\n' > "$tmp/nojq/dnf"; chmod +x "$tmp/nojq/uname" "$tmp/nojq/dnf"
 doc() { env -u DEPLOYS_LIB PATH="$tmp/nojq" HOME="$tmp/doc-home" DEPLOYS_CONFIG="$tmp/doc-cfg" bash "$repo/deploys" doctor "$@" 2>&1; }
 out="$(doc --text)"; rc=$?
 expect "doctor --text without jq: answers (exit 0)" "$rc" 0

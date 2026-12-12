@@ -86,7 +86,7 @@
 #   deploys streak [--days 90] [--project <p>]   deploys in a row without a failure, per project
 #   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
 #   deploys clean [--root <dir>] [--worktrees] [--yes] | clean schedule on|off   free disk space in old worktrees (a report without --yes)
-#   deploys disk [--refresh] | disk free [--yes] | disk schedule on|off|status   where the disk space goes; free caches that come back (a report without --yes)
+#   deploys disk [--refresh] | disk free [--yes] | disk schedule on|off|status | disk large | disk apps | disk idle   where the disk space goes; free caches that come back (a report without --yes); the biggest files and the apps; idle folders with a delete recommendation
 #   deploys repos status|sync [--yes]|last|schedule on|off|stranded|rescue <dir>|rescue --auto|clean [--yes]   checkouts on top of origin/main; rescue left-behind work (docs/REPOS.md)
 #   deploys quiet-days [--days 30] [--project <p>]   days (UTC) without a deploy and without a failure
 #   deploys journal-check [--limit 50]        the journal line by line: broken, future, unknown result, out of order, doubles
@@ -143,7 +143,7 @@
 #   deploys guard status [--json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
 #
 #   deploys config [--json] [--refresh]       the effective config, and where each value came from
-#   deploys team add|remove <owner/repo> | list | refresh | journal   repos whose deploy-center.json counts
+#   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project>   shared repos; ask: what a deploy still needs
 #   deploys team init <owner/repo>            print a deploy-center.json for that repo from this Mac's settings (writes nothing)
 #   deploys hooks install|uninstall|status [<repo>]  the pre-push check (integrations/hooks) in a repo,
 #                                             after a pre-push that is there already (core.hooksPath counts)
@@ -526,7 +526,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh"; fi
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscheck schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive; do
+for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscheck schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -1374,8 +1374,8 @@ journal_add() {  # journal_add <platform> <name> <result> <detail>
   if [ -n "$det" ] && declare -F af_mask >/dev/null; then
     det="$(printf '%s' "$det" | af_mask 2>/dev/null)" || det="[detail not stored: it could not be masked]"
   fi
-  jq -nc --arg p "$p" --arg n "$2" --arg r "$3" --arg d "$det" --arg h "$prev" \
-    '{at:(now | floor | todate), platform:$p, name:$n, result:$r, seconds:null, detail:$d, prevHash:(if $h == "" then null else $h end)}' >> "$f" 2>/dev/null \
+  jq -nc --arg p "$p" --arg n "$2" --arg r "$3" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" \
+    '{at:(now | floor | todate), platform:$p, name:$n, result:$r, seconds:null, detail:$d} + (if $by == "" then {} else {by:$by} end) + {prevHash:(if $h == "" then null else $h end)}' >> "$f" 2>/dev/null \
     || echo "Warning: could not write the history ($f): the disk may be full or the file read-only; this action is not in it" >&2
   [ -z "$locked" ] || file_unlock "$f"
 }
@@ -1417,7 +1417,7 @@ deploy_one() {  # deploy_one <platform> <name> [<sha>] [<id>]: the start as JSON
   # By its id when known (Render: srv-…): a name may hold characters an API path cannot (safe_arg refuses them).
   local id="${4:--}" out; [ "$id" != "-" ] || id="$2"
   hook_run pre-deploy "$1" "$2" "${3:-}" || { echo "A pre-deploy hook refused $2: nothing was started." >&2; return 1; }
-  out="$( "${1}_deploy_json" "$id" ${3:+--sha "$3"} )" || { journal_cli "$1" "$2" failed "deploy-changed: the start failed${3:+ (${3:0:7})}"; return 1; }
+  out="$( "${1}_deploy_json" "$id" ${3:+--sha "$3"} )" || { team_refused_take 2>/dev/null || journal_cli "$1" "$2" failed "deploy-changed: the start failed${3:+ (${3:0:7})}"; return 1; }
   journal_cli "$1" "$2" other "Started by deploy-changed from the terminal${3:+ at ${3:0:7}} ($(printf '%s' "$out" | jq -r '.id // "no id"' 2>/dev/null))"
   printf '%s\n' "$out"
   hook_run post-deploy "$1" "$2" "${3:-}" "$(printf '%s' "$out" | jq -r '.state // empty' 2>/dev/null)" || true
@@ -3164,7 +3164,7 @@ case "${1:-} ${2:-}" in
         continue
       fi
       hook_run pre-deploy "$plat" "${p#*:}" "$sha" || { echo "A pre-deploy hook refused ${p#*:}: nothing was started." >&2; group_stop "$p" "$count"; }
-      out="$(DEPLOYS_FORCE_REASON="$force" "${plat}_deploy_json" "$pid" ${pv:+--preview} ${sha:+--sha "$sha"})" || { journal_forced "$plat" "${p#*:}" failed; journal_cli "$plat" "${p#*:}" failed "deploy: the start failed${sha:+ (${sha:0:7})}"; group_stop "$p" "$count"; }
+      out="$(DEPLOYS_FORCE_REASON="$force" "${plat}_deploy_json" "$pid" ${pv:+--preview} ${sha:+--sha "$sha"})" || { journal_forced "$plat" "${p#*:}" failed; team_refused_take 2>/dev/null || journal_cli "$plat" "${p#*:}" failed "deploy: the start failed${sha:+ (${sha:0:7})}"; group_stop "$p" "$count"; }
       journal_cli "$plat" "${p#*:}" "$([ -n "$pv" ] && echo preview || echo other)" "Started from the terminal${sha:+ at ${sha:0:7}} ($(echo "$out" | jq -r '.id // "no id"' 2>/dev/null))"
       hook_run post-deploy "$plat" "${p#*:}" "$sha" "$(echo "$out" | jq -r '.state // empty' 2>/dev/null)" || true
       journal_forced "$plat" "${p#*:}"
@@ -3440,7 +3440,7 @@ case "${1:-} ${2:-}" in
                | select(($m | length) > 0 and ($m | all(. as $x | $names | index($x))))) | map_values(.value))}
           | if (.ignored | length) == 0 then del(.ignored) else . end
           | if (.groups | length) == 0 then del(.groups) else . end' ;;
-      *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | list | refresh | journal" ;;
+      ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | ask <project> | list | refresh | journal" ;;
     esac ;;
 
   "hooks "*)

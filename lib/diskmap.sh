@@ -35,7 +35,9 @@ disk_map_kind() {  # disk_map_kind <path>: a short kind for a folder, from gener
     /private/var/folders*) echo temp ;;
     /opt/homebrew*|/usr/local*) echo homebrew ;;
     /Library|/Library/*) echo system-library ;;
-    */Movies*|*/Desktop*|*/Downloads*|*/Pictures*|*/Music*) echo your-files ;;
+    # Only the standard folders in the home folder: ~/code/MusicPlayer is a project, not your files.
+    "$HOME"/Movies|"$HOME"/Movies/*|"$HOME"/Desktop|"$HOME"/Desktop/*|"$HOME"/Downloads|"$HOME"/Downloads/*) echo your-files ;;
+    "$HOME"/Pictures|"$HOME"/Pictures/*|"$HOME"/Music|"$HOME"/Music/*) echo your-files ;;
     *) echo "" ;;
   esac
 }

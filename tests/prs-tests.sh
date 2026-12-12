@@ -16,6 +16,7 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 realgit="$(command -v git)"
 export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=1 DEPLOYS_NOTIFY=0
 export DEPLOYS_JOURNAL="$tmp/journal.jsonl" DEPLOYS_PRS_REMOTE="$tmp/remotes" DEPLOYS_PRS_BRAKE=""
+export PRS_CLAUDE_PROBE='echo {"result":"OK"}'
 export DEPLOYS_LOCAL_SESSIONS_DIR="$tmp/sessions" DEPLOYS_LAUNCH_DIR="$tmp/launch"
 export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.com
 export GIT_CONFIG_NOSYSTEM=1
@@ -203,6 +204,14 @@ expect "Claude FAIL: the branch is unchanged" "$(oid feat/fail)" "$before"
 expect "Claude FAIL: in the journal" "$(jq -r 'select(.name == "acme/web#11") | .result' "$DEPLOYS_JOURNAL")" failed
 expect "cap per day" "$(skip 15)" "cap of 1 per day reached"
 cli prs set perDay 8 >/dev/null
+
+# --- Claude not available (usage limit): resolves are skipped, not counted as failed ---
+rm -f "$DEPLOYS_CONFIG/prs-state.json"; answer
+PRS_CLAUDE_PROBE='echo {"is_error":true,"result":"You have hit your weekly limit"}' cli prs run --yes >/dev/null
+state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
+expect "Claude down: skipped with the reason" "$(skip 8)" "Claude is not available: You have hit your weekly limit"
+expect "Claude down: notified once" "$(jq '.claudeDownNotified > 0' <<<"$state")" true
+expect "Claude down: no attempt counted" "$(jq '[.attempts // {} | keys[] | select(startswith("resolve:"))] | length' <<<"$state")" 0
 
 # --- the schedule: launchd every 5 minutes, the first pass only reports ---
 rm -f "$DEPLOYS_CONFIG/prs-state.json"; rm -f "$tmp/claude-mode"; answer; : > "$tmp/gh.log"

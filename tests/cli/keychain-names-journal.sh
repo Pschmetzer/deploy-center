@@ -18,6 +18,11 @@ expect "lookup: two of one name on one platform names the ids" \
 expect "remember_names: a deleted project goes" \
   "$( (CONFIG_DIR="$tmp/n3"; mkdir -p "$CONFIG_DIR"; echo '[{"name":"old"},{"name":"web"}]' | remember_names vercel
        echo '[{"name":"web"}]' | remember_names vercel; echo '[{"name":"api","id":"srv-1"}]' | remember_names render; paste -sd, "$CONFIG_DIR/names") )" "api,web"
+expect "remember_names: a broken names.json heals, unsafe names stay out of names" \
+  "$( (CONFIG_DIR="$tmp/n4"; mkdir -p "$CONFIG_DIR"; echo 'BROKEN[' > "$CONFIG_DIR/names.json"
+       jq -n '[{name:"ok-1"},{name:"$(x)"},{name:"a\nb"},{name:""},{name:"b c"}]' | remember_names vercel
+       echo 'not json' | remember_names render
+       printf '%s|' "$(jq length "$CONFIG_DIR/names.json")"; paste -sd, "$CONFIG_DIR/names") )" "5|b c,ok-1"
 
 # 278: the journal writes a provider's label, not its id.
 expect "journal: a provider's label" "$( (DEPLOYS_JOURNAL="$tmp/j.jsonl"; journal_add netlify shop other x; jq -r .platform "$tmp/j.jsonl") )" "Netlify"

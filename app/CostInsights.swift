@@ -54,7 +54,7 @@ enum CostInsights {
         let usd = FloatingPointFormatStyle<Double>.Currency(code: "USD").locale(uiLocale)
         var out = ["# " + L("Build costs", "Build-Kosten") + " — " + today, ""]
         out.append(L("Last 7 days: ", "Letzte 7 Tage: ") + c.week.formatted(usd))
-        out.append(L("≈ per month at this pace: ", "≈ pro Monat bei diesem Tempo: ") + monthly(week: c.week).formatted(usd))
+        out.append(L("≈ per month at this pace: ", "≈ pro Monat bei diesem Tempo: ") + (CostForecast.monthEstimate(c.days, today: today) ?? monthly(week: c.week)).formatted(usd))
         if budget > 0 { out.append(L("Monthly budget: ", "Monatsbudget: ") + budget.formatted(usd)) }
         out += ["", "| " + L("Project", "Projekt") + " | " + L("Builds", "Builds") + " | USD |", "| --- | ---: | ---: |"]
         for (i, p) in c.projects.filter({ $0.build > 0 }).sorted(by: { $0.build > $1.build }).enumerated() {

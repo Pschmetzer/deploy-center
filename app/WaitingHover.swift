@@ -25,11 +25,21 @@ enum WaitingHover {
     }
 
     /// The same read the details sheet makes (shared one-minute cache), only for a project with a repo and waiting commits.
-    @MainActor static func load(_ item: Item) async -> [String] {
+    /// Below this many GitHub requests left in the hour, hovering does not spend any: the details sheet and the counts need them.
+    static let budgetFloor = 500
+    /// A read that failed is not repeated for every pass of the pointer: five minutes of quiet per repo and commit.
+    @MainActor private static var failedUntil: [String: Date] = [:]
+
+    @MainActor static func load(_ item: Item, budgetRemaining: Int? = nil) async -> [String] {
         guard let repo = item.repo, item.hasNewCommits else { return [] }
         let ck = "\(repo)|\(item.lastSha ?? "")|\(item.ref ?? item.headSha ?? "main")"
         if let hit = DetailsCache.hit(ck) { return lines(hit, person: Demo.person) }
-        guard let d = try? await Tool.json(["details", repo, item.lastSha ?? "", item.ref ?? item.headSha ?? "main"], as: Details.self) else { return [] }
+        if let r = budgetRemaining, r < budgetFloor { return [] }
+        if let until = failedUntil[ck], until > Date() { return [] }
+        guard let d = try? await Tool.json(["details", repo, item.lastSha ?? "", item.ref ?? item.headSha ?? "main"], as: Details.self) else {
+            failedUntil[ck] = Date().addingTimeInterval(300)
+            return []
+        }
         DetailsCache.put(ck, d)
         return lines(d, person: Demo.person)
     }

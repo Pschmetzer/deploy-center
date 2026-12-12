@@ -61,6 +61,11 @@ prs_busy() {
 PRS_RUN_STATE=""   # the state while a pass runs: kept in memory, saved after each step
 prs_put() { PRS_RUN_STATE="$(jq -c "$@" <<<"$PRS_RUN_STATE")"; printf '%s' "$PRS_RUN_STATE" | prs_state_save; }
 # prs_event <kind> <row json> <result> <detail>: remembered (one attempt per key), told in the journal and on stdout.
+# Changelogs merge as a union: every branch adds its lines under "Unreleased", and keeping both is the resolution.
+# In the clone's own info/attributes, so no repo file changes; GitHub's merge of the result is then clean.
+prs_union_attrs() {  # <git dir>
+  mkdir -p "$1/info" 2>/dev/null && printf '%s\n' 'CHANGELOG* merge=union' 'CHANGES* merge=union' 'HISTORY* merge=union' > "$1/info/attributes" 2>/dev/null || true
+}
 prs_event() {
   local now; now="$(prs_now)"
   prs_put --arg k "$1" --argjson r "$2" --arg res "$3" --arg d "$4" --argjson now "$now" '
@@ -75,6 +80,30 @@ prs_skip() { prs_put --argjson r "$1" --arg w "$2" '.run.skips += [{repo: $r.rep
 prs_tried() {  # prs_tried <kind> <key> [retry after seconds]: an attempt that counts is there
   jq -e --arg a "$1:$2" --argjson now "$(prs_now)" --argjson after "${3:-0}" \
     '(.attempts // {})[$a] as $x | $x != null and ($after == 0 or $x.result != "failed" or ($now - $x.at) < $after)' <<<"$PRS_RUN_STATE" >/dev/null
+}
+# prs_claude_down: true (and the reason in PRS_CLAUDE) when the Claude CLI does not answer: signed out or at its
+# usage limit. Asked once per pass and in this shell (not in $(...)), so a pass without Claude skips its resolves and
+# fixes instead of counting them as failed attempts. Whatever account the CLI is signed in to is used: after
+# `claude auth login` with another account the next pass goes on. A notification says so, at most every 6 hours.
+PRS_CLAUDE=""
+prs_claude_down() {
+  if [ -z "$PRS_CLAUDE" ]; then
+    local out why now
+    if [ -n "${PRS_CLAUDE_PROBE:-}" ]; then out="$($PRS_CLAUDE_PROBE 2>&1)"
+    else out="$(cd /tmp && perl -e 'alarm shift; exec @ARGV or die' 90 "$(sc_claude_bin)" -p "Reply with OK" --model haiku \
+      --strict-mcp-config --tools "" --no-session-persistence --output-format json </dev/null 2>/dev/null)"; fi
+    if jq -e '.is_error != true and (.result // "") != ""' <<<"$out" >/dev/null 2>&1; then PRS_CLAUDE=ok
+    else
+      why="$(jq -r '.result // empty' <<<"$out" 2>/dev/null | head -1 | cut -c1-120)"
+      PRS_CLAUDE="Claude is not available: ${why:-no answer (signed out?)}"
+      now="$(prs_now)"
+      if ! jq -e --argjson now "$now" '(.claudeDownNotified // 0) > $now - 21600' <<<"$PRS_RUN_STATE" >/dev/null 2>&1; then
+        prs_put --argjson now "$now" '.claudeDownNotified = $now'
+        af_notify "Claude: ${why:-signed out}. Conflicts wait. Sign in to another account in Terminal: claude auth login / Claude im Limit: Konflikte warten. Im Terminal mit einem anderen Konto anmelden: claude auth login" >/dev/null
+      fi
+    fi
+  fi
+  [ "$PRS_CLAUDE" != ok ]
 }
 prs_day_count() { jq --argjson now "$(prs_now)" '[.events[]? | select(.at >= $now - 86400 and (.kind == "resolve" or .kind == "update"))] | length' <<<"$PRS_RUN_STATE"; }
 
@@ -113,6 +142,7 @@ prs_resolve() {  # prs_resolve <row json>
   git -C "$cache" worktree prune 2>/dev/null || true
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/deploys-prs.XXXXXX")"; wt="$tmp/wt"
   git -C "$cache" worktree add -q --detach "$wt" "refs/remotes/origin/$head" </dev/null >/dev/null 2>&1 || { rm -rf "$tmp"; PRS_D="could not check out $head"; return; }
+  prs_union_attrs "$cache"
   local ident=()
   [ -n "$(git -C "$wt" config user.email 2>/dev/null)" ] || ident=(-c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com")
   how="clean merge"
@@ -128,7 +158,8 @@ prs_resolve() {  # prs_resolve <row json>
         if [ -f "$wt/$f" ] && grep -qE '^(<<<<<<<|>>>>>>>)( |$)' "$wt/$f"; then bad="$bad $f"; else git -C "$wt" add -A -- "$f" 2>/dev/null || bad="$bad $f"; fi
       done <<<"$files"
       git -C "$wt" add -A 2>/dev/null || true
-      if [ -n "$bad" ]; then PRS_D="conflict markers left in$bad"
+      if [ -z "$report" ]; then PRS_D="Claude gave no answer (not signed in? run: claude auth login; or a timeout)"
+      elif [ -n "$bad" ]; then PRS_D="conflict markers left in$bad"
       elif [ -n "$(git -C "$wt" diff --name-only --diff-filter=U 2>/dev/null)" ]; then PRS_D="files are still unmerged"
       elif ! printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$'; then
         PRS_D="Claude did not report passing checks: $(printf '%s\n' "$report" | grep -E '^RESULT:' | tail -1 | cut -c1-160)"
@@ -176,8 +207,18 @@ prs_run() {  # prs_run <dry: 1 or "">
   perRun="$(jq -r .perRun <<<"$conf")"; perDay="$(jq -r .perDay <<<"$conf")"; perMerge="$(jq -r .mergesPerRun <<<"$conf")"
   echo "deploys prs$([ -n "$dry" ] && echo " (dry run$([ -n "$first" ] && echo ", the first pass after turning it on"))"): $(jq -r '"\(.summary.open) open, \(.summary.conflicts) with conflicts, \(.summary.behind) behind, \(.summary.ready) ready"' <<<"$report")"
 
+  # Drafts, when readyDrafts is on: marked ready (not one a session on this Mac works on); the next pass takes them.
+  if [ -z "$dry" ] && jq -e '.readyDrafts' <<<"$conf" >/dev/null; then
+    while IFS= read -r row <&3; do
+      printf '%s\n' "$busy" | grep -qxF "$(jq -r '"\(.repo)\t\(.head)"' <<<"$row")" && continue
+      gh pr ready "$(jq -r .pr <<<"$row")" --repo "$(jq -r .repo <<<"$row")" </dev/null >/dev/null 2>&1 \
+        && prs_event ready "$row" "done" "marked ready for review"
+    done 3< <(jq -c '.prs[] | select(.state == "draft")' <<<"$report")
+  fi
+
   # Conflicts and branches behind their base: brought up to date, within the caps.
   while IFS= read -r row <&3; do
+    touch "$lock" 2>/dev/null || true   # a long pass keeps its lock
     key="$(jq -r .key <<<"$row")"; repo="$(jq -r .repo <<<"$row")"; pr="$(jq -r .pr <<<"$row")"
     local kind=resolve; [ "$(jq -r .state <<<"$row")" = behind ] && kind=update
     if [ -z "$dry" ] && ! jq -e '.autoResolve' <<<"$conf" >/dev/null; then prs_skip "$row" "autoResolve is off"; continue; fi
@@ -197,6 +238,7 @@ prs_run() {  # prs_run <dry: 1 or "">
         prs_event update "$row" pushed "GitHub merged $(jq -r .base <<<"$row") into the branch"
       else prs_event update "$row" failed "GitHub did not update the branch"; fi
     else
+      if prs_claude_down; then prs_skip "$row" "$PRS_CLAUDE"; n=$((n - 1)); continue; fi
       prs_put --argjson r "$row" --argjson now "$(prs_now)" '.running = {key: $r.key, repo: $r.repo, pr: $r.pr, at: $now}'
       prs_resolve "$row"
       prs_put '.running = null'

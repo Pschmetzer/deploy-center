@@ -65,6 +65,7 @@ func paletteOrder(query: String, entries: [(id: String, texts: [String])], recen
 enum PaletteAction: String, CaseIterable {
     case deployChanged, reload, stopAll, journal, settings, costs, logSearch
     case selectChanged, clearSelection, toggleFilter, showAll, demoMode, failedOnly
+case connectPlatform, shortcuts, firstStart, sampleProjects
 }
 enum PaletteVerb: String, CaseIterable {
     case deploy, log, open, dashboard, rollback, notes, preview, pin, hide, show
@@ -134,6 +135,10 @@ enum PaletteCommands {
         for q in SavedSearches.parse(UserDefaults.standard.string(forKey: "savedSearches") ?? "") {
             out.append(PaletteCommand(id: "search." + q, title: L("Search: ", "Suche: ") + q, detail: nil, symbol: "bookmark", texts: [q, "search", "suche"], kind: .search(q)))
         }
+        add(.connectPlatform, "Connect a platform …", "Plattform verbinden …", "link.badge.plus")
+        add(.shortcuts, "Keyboard shortcuts", "Tastenkürzel", "keyboard")
+        add(.firstStart, "Show the first-start guide", "Erststart-Anleitung zeigen", "sparkles")
+        add(.sampleProjects, "Try with sample projects", "Mit Beispielprojekten ausprobieren", "shippingbox")
         add(.showAll, "Show all platforms", "Alle Plattformen zeigen", "square.grid.2x2")
         add(.demoMode, Demo.on ? "Turn off demo mode" : "Turn on demo mode", Demo.on ? "Demo-Modus ausschalten" : "Demo-Modus einschalten", "theatermasks")
 
@@ -270,6 +275,15 @@ struct CommandPalette: View {
                         // Not before the lines are read (the first frame): there is always something.
                         if shown.isEmpty && !commands.isEmpty {
                             Text(L("Nothing found", "Nichts gefunden")).foregroundStyle(.secondary).padding(.horizontal, 12).padding(.top, 12)
+                            // The text may be a word from a project name or a commit: hand it to the list's search.
+                            let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if !q.isEmpty {
+                                Button(L("Search the list for “\(q)”", "Liste nach „\(q)“ durchsuchen")) {
+                                    PaletteCenter.shared.searchRequest = (PaletteCenter.shared.searchRequest.n + 1, q)
+                                    dismiss()
+                                }
+                                .buttonStyle(.link).padding(.horizontal, 12).padding(.vertical, 4)
+                            }
                             let hidden = PaletteCommands.hiddenMatches(store, query)
                             if hidden > 0 {
                                 Button(L("\(plural(hidden, "hidden project matches", "hidden projects match")) – open Settings",
@@ -446,6 +460,9 @@ final class PaletteCenter: ObservableObject {
     /// Bumped by the palette's "Changed only (on/off)": the window flips its filter.
     @Published var filterToggles = 0
     @Published var failedToggles = 0
+    /// Window-level things the palette asks for ("connect", "shortcuts", "firstStart", "sample"); the counter makes repeats fire.
+    @Published var windowRequest: (n: Int, kind: String) = (0, "")
+    func ask(_ kind: String) { windowRequest = (windowRequest.n + 1, kind) }
     /// A saved search the palette asks the window to put into its search box (a counter makes equal texts fire again).
     @Published var searchRequest: (n: Int, text: String) = (0, "")
     /// Main windows on screen that can show the palette.
@@ -606,6 +623,10 @@ struct CommandPaletteHost: ViewModifier {
             case .toggleFilter: PaletteCenter.shared.filterToggles += 1
             case .failedOnly: PaletteCenter.shared.failedToggles += 1
             case .showAll: UserDefaults.standard.set(true, forKey: "showAll")
+            case .connectPlatform: PaletteCenter.shared.ask("connect")
+            case .shortcuts: PaletteCenter.shared.ask("shortcuts")
+            case .firstStart: PaletteCenter.shared.ask("firstStart")
+            case .sampleProjects: PaletteCenter.shared.ask("sample")
             case .demoMode:
                 let d = UserDefaults.standard
                 d.set(!d.bool(forKey: "demoMode"), forKey: "demoMode")

@@ -13,6 +13,17 @@ import AppKit
     expect("27-1 new wait announced", SessionControlText.newlyLongWaiting([long, short], seen: [], muted: []).announce.map(\.session), ["long"])
     expect("27-1 once per wait", SessionControlText.newlyLongWaiting([long], seen: first.keep, muted: []).announce.count, 0)
     expect("27-1 muted", SessionControlText.newlyLongWaiting([long], seen: [], muted: ["long"]).announce.count, 0)
+    // After a minute Claude Code's idle reminder sets asking (input) and lastAt: the wait still counts from the Stop.
+    func reminded(_ kind: String) -> ControlSession {
+        let json = """
+        {"session":"r","cwd":"/w/shop","pid":1,"state":"waiting","lastAt":2000,"lastEvent":"Notification","alive":true,"calls":[],
+         "idleS":30,"pending":false,"stuck":false,"asking":{"kind":"\(kind)","since":2000},"waitingSince":1000,"waitingS":1030}
+        """
+        return try! JSONDecoder().decode(ControlSession.self, from: Data(json.utf8))
+    }
+    expect("27-1 idle reminder still announced", SessionControlText.newlyLongWaiting([reminded("input")], seen: [], muted: []).announce.count, 1)
+    expect("27-1 one key per wait", SessionControlText.newlyLongWaiting([reminded("input")], seen: [], muted: []).keep, ["r:1000"])
+    expect("27-1 a permission question is not a wait", SessionControlText.newlyLongWaiting([reminded("permission")], seen: [], muted: []).announce.count, 0)
 }
 
 @MainActor func suite_round27_name() {

@@ -7,7 +7,7 @@
 #
 # The first run only remembers where the journal ends and posts nothing, so turning it on never sends the past.
 # What it reads: the journal of the Mac app and of `deploys` (DEPLOYS_JOURNAL, else the app's file), lines whose
-# result is live, failed or rollback. Where it posts: the routes file, else the targets of notify.sh
+# result is live, failed or rollback, and the deploys refused until someone approves them (event approval). Where it posts: the routes file, else the targets of notify.sh
 # (DEPLOYS_NOTIFY_URL, _URLS, _URL_FILE, every format notify.sh knows, e-mail too).
 #
 # Routes ($DEPLOYS_CONFIG/notify-routes.json, or DEPLOYS_NOTIFY_ROUTES): the file names environment VARIABLES that
@@ -18,7 +18,7 @@
 #      {"to": "DEPLOYS_NOTIFY_URL"}],
 #    "quiet": {"from": "22:00", "to": "07:00", "except": ["failed"]}}
 # Every route that matches gets the message. projects: names, `*` matches any text (default: all). events: live,
-# failed, rolledback, failed-twice, slower, waiting (default: all). A route may have its own "quiet" (null: never quiet).
+# failed, rolledback, failed-twice, slower, waiting, approval (default: all). A route may have its own "quiet" (null: never quiet).
 # Quiet hours: what is not in "except" waits and comes as one message after the quiet hours. The clock is
 # DEPLOYS_NOTIFY_TZ, else DEPLOYS_TZ, else UTC.
 # A burst: DEPLOYS_NOTIFY_BURST (default 3) or more messages for one target in one run become one list.
@@ -67,7 +67,7 @@ lang="${DEPLOYS_LANG:-en}"; case "$lang" in en|de) ;; *) echo "DEPLOYS_LANG must
 if [ -n "$routes_file" ]; then
   [ -f "$routes_file" ] || { echo "Routes file not found: $routes_file" >&2; exit 1; }
   routes="$(jq -c '
-    def kind: . == "live" or . == "failed" or . == "rolledback" or . == "failed-twice" or . == "slower" or . == "waiting";
+    def kind: . == "live" or . == "failed" or . == "rolledback" or . == "failed-twice" or . == "slower" or . == "waiting" or . == "approval";
     def hhmm: type == "string" and test("^([01][0-9]|2[0-3]):[0-5][0-9]$");
     def quietok: . == null or (type == "object" and (.from | hhmm) and (.to | hhmm)
       and ((.except // []) | type == "array" and all(.[]; kind)));
@@ -133,7 +133,11 @@ found="$(jq -c --argjson old "$old" --argjson now "$now" '
   | {lastAt:$mark,
      seen:([$all[] | select(.t > $mark - 600) | .raw] | unique),
      events:[$new[] | select(.t >= $now - 86400)
-      | {live:"live", failed:"failed", rollback:"rolledback", rolledback:"rolledback"}[.result // ""] as $s
+      # A production deploy refused for missing approvals (lib/team.sh writes it as skipped, with what it needs):
+      # event approval, with the pull request to approve as its link.
+      | (if .result == "skipped" then ((.detail // "") | tostring
+          | capture("^Waiting for approval: (?<h>[0-9]+) of (?<n>[0-9]+) for (?<c>[0-9a-f]{7,40})( \\((?<u>[^ ()]*)\\))?$")?) else null end) as $ap
+      | (if $ap then "approval" else {live:"live", failed:"failed", rollback:"rolledback", rolledback:"rolledback"}[.result // ""] end) as $s
       # "cli" lines are chores of the CLI (disk, clean), not deploys.
       | select($s != null and (.name | type) == "string" and .platform != "cli")
       | select(.name | test("^[A-Za-z0-9._:-]{1,100}$"))
@@ -143,12 +147,23 @@ found="$(jq -c --argjson old "$old" --argjson now "$now" '
         + (if (.seconds | type) == "number" and .seconds > 0 then {duration:(.seconds | floor)} else {} end)
         + (if (.sha | type) == "string" and (.sha | test("^[0-9a-fA-F]{4,40}$")) then {commit:.sha} else {} end)
         + (if (.by | type) == "string" then {by:.by} else {} end)
+        + (if $ap then {approvalsHave:($ap.h | tonumber), approvalsNeeded:($ap.n | tonumber), commit:$ap.c} + (if ($ap.u // "") | test("^https://github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/[0-9]+$") then {url:$ap.u} else {} end) else {} end)
       | if $s != "failed" then . else
           # The results of this project up to this line, newest last; the failures at the end are the streak.
           ([$all[] | select(.name == $line.name and ((.platform // "") | tostring | plat) == (($line.platform // "") | tostring | plat)
               and .i <= $line.i and (.result == "live" or .result == "failed"))] | map(.result) | reverse
            | (map(. == "failed") | index(false) // length)) as $n
           | if $n >= 2 then . + {failedInARow:$n, alerts:["failed-twice"]} else . end end]}' <<<"$lines")"
+
+# A refused deploy is asked for once a day per commit: trying again (or from two Macs) posts nothing new.
+asked="$(jq -c --argjson now "$now" '(.approvalSent // {}) | if type == "object" then with_entries(select((.value | type) == "number" and .value > $now - 86400)) else {} end' <<<"$old")"
+found="$(jq -c --argjson a "$asked" '
+  (reduce .events[] as $e ({out:[], a:$a};
+    if $e.status != "approval" then .out += [$e]
+    elif .a["\($e.project)@\($e.commit)"] then .
+    else .out += [$e] | .a["\($e.project)@\($e.commit)"] = $e.t end)) as $r
+  | .events = $r.out | .approvalSent = $r.a' <<<"$found")"
+asked="$(jq -c '.approvalSent' <<<"$found")"
 
 # A build much slower than usual (event slower): the same test as `deploys slowbuilds` (its slowbuilds_from:
 # the median of the older timed builds of the last 30 days, at least 4 of them), for the new build alone.
@@ -225,16 +240,17 @@ plan="$(TZ="$tz" jq -c --argjson old "$old" --argjson routes "$routes" --argjson
         | . + {hold:(inquiet($r.quiet) and (any(($r.quiet.except // [])[]; . as $k | $x | kinds | index($k)) | not))})
   | {send:map(select(.hold | not) | del(.hold, .wasHeld)), held:map(select(.hold) | del(.hold, .wasHeld)),
      dropped:$dropped, lastAt:$found.lastAt, seen:$found.seen}' <<<"$found")"
-plan="$(jq -c --argjson rem "$reminded" --argjson at "$remind_at" '. + {reminded:$rem, remindCheckedAt:$at}' <<<"$plan")"
+plan="$(jq -c --argjson rem "$reminded" --argjson at "$remind_at" --argjson sent "$asked" '. + {reminded:$rem, remindCheckedAt:$at, approvalSent:$sent}' <<<"$plan")"
 
 title() {  # title <event json>: the one line of a list
   jq -r --arg lang "$lang" '
     def pad: tostring | if length < 2 then "0" + . else . end;
     def dur: floor as $s | if $s >= 60 then "\($s / 60 | floor) min \($s % 60 | pad) s" else "\($s) s" end;
-    (if $lang == "de" then {live:"ist live", failed:"fehlgeschlagen", rolledback:"zurückgerollt", waiting:"wartet seit"}
-     else {live:"is live", failed:"failed", rolledback:"rolled back", waiting:"has waited for"} end) as $w
+    (if $lang == "de" then {live:"ist live", failed:"fehlgeschlagen", rolledback:"zurückgerollt", waiting:"wartet seit", approval:"wartet auf Freigabe"}
+     else {live:"is live", failed:"failed", rolledback:"rolled back", waiting:"has waited for", approval:"waits for approval"} end) as $w
     | "\(.project) \($w[.status])" + (if .status == "waiting" then " \(.waitingHours) h" + (if .pendingCommits then
         (if $lang == "de" then " (\(.pendingCommits) Commits)" else " (\(.pendingCommits) commits)" end) else "" end) else "" end) + (if .duration then " (\(.duration | dur))" else "" end)
+      + (if .approvalsNeeded then " (\(.approvalsHave) / \(.approvalsNeeded))" else "" end)
       + (if .commit then ", \(.commit[0:7])" else "" end) + (if .by then ", \(.by)" else "" end)
       + (if .failedInARow then (if $lang == "de" then " – \(.failedInARow) Mal in Folge" else " – \(.failedInARow) times in a row" end) else "" end)
       + (if .usualDuration then (if $lang == "de" then " – langsamer, sonst \(.usualDuration | dur)" else " – slower, usually \(.usualDuration | dur)" end) else "" end)' <<<"$1"
@@ -275,7 +291,8 @@ while IFS='|' read -r rid rto rformat; do
     else
       k=0
       while IFS= read -r ev; do
-        if webhook_event_body "$format" "$ev" "${DEPLOYS_NOTIFY_LINK:-}" "Open" && post_one; then ok="${ok:0:k}1${ok:k+1}"; else rc=1; fi
+        lbl=Open; [ "$(jq -r .status <<<"$ev")" != approval ] || { lbl=Approve; [ "$lang" != de ] || lbl=Freigeben; }
+        if webhook_event_body "$format" "$ev" "${DEPLOYS_NOTIFY_LINK:-}" "$lbl" && post_one; then ok="${ok:0:k}1${ok:k+1}"; else rc=1; fi
         k=$((k + 1))
       done < <(jq -c '.[]' <<<"$batch")
     fi
@@ -290,5 +307,5 @@ dropped="$(jq '.dropped' <<<"$plan")"
 held_n="$(jq '.held | length' <<<"$plan")"
 [ "$held_n" = 0 ] || echo "Quiet hours: $held_n message(s) wait until they end."
 plan="$(jq -c --argjson r "$retry" '.held += $r' <<<"$plan")"
-[ "$dry" = 1 ] || { jq -c '{lastAt, seen, held, reminded, remindCheckedAt}' <<<"$plan" > "$state.$$" && mv "$state.$$" "$state"; }
+[ "$dry" = 1 ] || { jq -c '{lastAt, seen, held, reminded, remindCheckedAt, approvalSent}' <<<"$plan" > "$state.$$" && mv "$state.$$" "$state"; }
 exit "$rc"
