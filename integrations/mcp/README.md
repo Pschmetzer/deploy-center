@@ -105,6 +105,19 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_idle(days?)` | `deploys idle --days <n> --json` | Projects with no deploy for N days (default 90): candidates to pause. Nothing is paused. |
 | `deploys_digest(days?)` | `deploys digest --days <n> --json` | The last N days (default 7) from the journal: deploys, failures and their rate, rollbacks, forced starts, busiest day, estimated saving. Read-only. |
 | `deploys_freeze()` | `deploys freeze status --json` | Are deploys closed now by the closed times of `window.json`, and which times are set. Read-only: no time is added or removed. |
+| `deploys_morning(hours?, offline?)` | `deploys morning --hours N --json --no-notify --no-file` | What happened in the last 1–168 hours: deployed, failed, merged, handed to Autofix, waiting, on call. No notification, no file. |
+| `deploys_prs()` | `deploys prs --json` | Your open pull requests in every repo and what blocks each. Read-only: nothing is resolved or merged. |
+
+| `deploys_compare(a, b)` | `deploys compare <a> <b> --json` | Two projects side by side (staging and production): platform, branch, auto-deploy, live commit, state, age, and which rows differ. Read-only. |
+| `deploys_zones(days?, at?, date?, zones?)` | `deploys zones --json` | The deploy window's closed times for the next 1–31 days in up to 6 time zones side by side; with `at`, one time in every zone and whether the window is open. |
+| `deploys_oncall(date?, list?)` | `deploys oncall [at <date>\|list] --json` | Who is on call today, on a day, or the coming entries. Read-only: nobody is set or swapped. |
+| `deploys_owners()` | `deploys owners list --json` | Who looks after which project. Read-only. |
+| `deploys_limits()` | `deploys limit list --json` | The start limits per hour or day, with the starts counted now. Read-only: no limit is set. |
+
+| `deploys_window_test(when)` | `deploys window test "<when>" --json` | Would the deploy window be open at `"fri 16:00"`, `"16:00"` or `"2026-12-24 16:00"`, and which rule closes it. |
+| `deploys_agenda(days?)` | `deploys agenda --days N --json` | Everything planned for the next 1–31 days (daily deploy, prepare, deploy-at, nightly), marked where the window would refuse it. Read-only. |
+| `deploys_rules_check()` | `deploys rules check --json` | Which rule of `rules.json` matches which waiting project, and what is unmet. |
+| `deploys_locks()` | `deploys lock list --json` | The projects closed with `deploys lock`, with reason, time and who. Read-only: nothing is locked or unlocked. |
 | `deploys_handover(hours?)` | `deploys handover --hours N --json` | For the next person on duty: what still fails, the notes, the counts, the deploy window and when it changes next, a budget near its end (1–2160 hours, default 24). Read-only. |
 | `deploys_ci(repo, ref?)` | `deploys ci <owner/repo> [ref] --json` | The CI verdict of a commit or branch: green, pending, red or none, and why. Does not wait. |
 | `deploys_certs(days?)` | `deploys certs --days <n> --json` | TLS certificate days left per project address; which run out within N days (default 14). |
@@ -127,10 +140,14 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_sessions(hours?, repo?)` | `deploys sessions [--hours n] [--repo o/n] --json` | Claude Code cloud sessions on GitHub: merged (a slot is free), waiting, stuck, with pull request and session links. Read-only. |
 | `deploys_weeks(days?, project?)` | `deploys weeks --days <n> --json` | The last N days against the N before: deploys, failure rate, rollbacks. Read-only. |
 | `deploys_streak(days?, project?)` | `deploys streak --days <n> --json` | Deploys in a row without a failure, now and longest. Read-only. |
+| `deploys_insight(report, days?, project?)` | `deploys <report> … --json` | One of the journal's analyses, offline: `failing`, `flaky`, `slowbuilds`, `buildtimes`, `besttime`, `overdue`, `outages`, `pairs`, `bursts`, `by-platform`, `after-hours`, `slo`, `trend`, `heatmap`. `days` (1–365) where the report has it; `project` for `buildtimes`, `outages`, `slo`, `trend`, `heatmap`. Exit 1 of `failing`, `overdue` and `slo` ("found something") is their answer, not an error. |
 | `deploys_when(days?, by?)` | `deploys when --days <n> --by weekday\|hour --json` | On which weekday or hour deploys failed more often (UTC). Read-only. |
 | `deploys_journal_report(month?)` | `deploys journal report [--month YYYY-MM]` | What happened in a month, as Markdown, from the local journal. |
 | `deploys_journal_search(project?, since?, result?, query?, limit?)` | `deploys journal export [--since D] [--project p]` | Search the local journal: newest first, filtered by project, date, result (`failed`, `rollback`, `forced` …) and text. Framed as untrusted data (a forced deploy's reason was typed by a person); secrets are masked. Read-only. |
 | `deploys_journal_verify()` | `deploys journal verify --json` | Is the journal's hash chain intact? `{lines, linked, unlinked, broken}`. Read-only. |
+| `deploys_journal_check(limit?)` | `deploys journal-check --limit N --json` | The journal's lines checked for broken lines, bad or future times, unknown results, order and doubles: `{lines, problems, byKind, list}`. Exit 1 on a problem comes back as a warning. Read-only. |
+| `deploys_tips()` | `deploys tips --json` | Hints on commands this Mac has never used: `[{name, command, text}]`. Suggestions for the human; nothing is set up. Read-only. |
+| `deploys_team_budgets(warn?)` | `deploys team-budget status --warn N --json` | The monthly limit per Vercel team, the spend so far and a forecast with `near`/`over`. Read-only: no limit is set. |
 | `deploys_rollback_preview(project)` | `deploys history <p> 5 --json`, `deploys rollback <p> --dry-run --json` | What a rollback would do: the current deploy and the one production would go back to (the host's own choice where it can name it, `targetFrom` says which). Rolls nothing back; the rollback stays a separate step the human confirms. |
 | `deploys_status(project?)` | `deploys status --json` | What is building, and the newest state of each project (failed ones too). With `project`: only that one, via `--no-github` (no GitHub calls), to follow a deploy. |
 | `deploys_list(platform?, query?, limit?)` | `deploys list --json` | Every project with its platform, repo, branch and auto-deploy flag. No GitHub calls. The filters narrow the list before it is cut to fit (`deploys_changed` and `deploys_status` take them too; `deploys_status` also `only_failed`). |
@@ -144,12 +161,13 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_recovery(days?, project?)` | `deploys recovery --json` | How long failures lasted until the next deploy, and which are still open. Read-only. |
 | `deploys_guard_status()` | `deploys guard status --json` | Is the auto-deploy guard on, when did it last run, what did it turn off. Read-only. |
 | `deploys_allowed()` | `deploys autodeploy allowed --json` | Projects with a time-limited auto-deploy allowance right now. Read-only; revoking is not offered. |
-| `deploys_doctor` | `deploys doctor` | Tools and logins, as JSON. No key is printed. |
+| `deploys_doctor` | `deploys doctor` | Tools and logins, as JSON. No key is printed. Plus `mcpServer`: the `deploys` this server runs (`deploysFrom`: `DEPLOYS_BIN`, `app` or `PATH`), `writes` (`on`, `preview`, `off`), `confirm`, `allowProjects`, and the starts used against `maxDeploys` and `maxPerHour`. |
 | `deploys_providers` | `deploys providers --json` | The platforms `deploys` knows with what each can do: off, sha, cancel, rollback, logs, preview. Read it before suggesting a preview or a rollback on a platform. |
 | `deploys_simulate(days?)` | `deploys simulate --days <n> --json` | Estimate: what auto-deploy would cost per month (builds, minutes, USD) vs. deploying once a day. `days` 1–90, default 30. |
 | `deploys_ledger` | `deploys ledger --json` | Estimate: builds skipped and minutes and USD saved since auto-deploy was turned off. |
 | `deploys_deploy(project, preview?, force?)` | `deploys <platform> deploy-json <p> [--preview]` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1` (or `preview`). Any platform `deploys` knows; the CLI checks the deploy window and approvals. Returns `id`, `url`, `state`. No preview on Render. A production deploy of a project with nothing waiting needs `force: true`. |
 | `deploys_rollback(project)` | `deploys <platform> rollback <p>` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1`. Production back to the deploy that was live before. |
+| `deploys_cancel(project, id)` | `deploys cancel <platform>:<p> <id>` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1` (or `preview`). Stops one build that is queued or building, by the `id` `deploys_deploy` returned; what is live stays live. Asks the human like a deploy; not counted against the limits (it starts nothing). Refused on a platform whose `caps.cancel` is false. |
 
 `deploys_simulate` and `deploys_ledger` answer "what does auto-deploy cost us?" and "what did
 turning it off save?". Their numbers are estimates from pushes on GitHub and each project's average
@@ -160,14 +178,27 @@ every project, so they can take a minute or two, and have their own timeout
 
 ## Prompt and resources
 
-- Prompt **`ship-check`** (optional argument `project`): asks the agent to call `deploys_plan`, then
-  `deploys_notes` and `deploys_risk` per project, and to answer "ship now / check first / wait" in a
-  few lines. It deploys nothing. In Claude Code it shows up as `/mcp__deploys__ship-check`.
+- Prompt **`ship-check`** (optional argument `project`): asks the agent to call `deploys_freeze`,
+  `deploys_plan`, then `deploys_notes`, `deploys_risk` and `deploys_ci` per project, and to answer
+  "ship now / check first / wait" in a few lines (never "ship now" while deploys are closed or CI is
+  red). It deploys nothing. In Claude Code it shows up as `/mcp__deploys__ship-check`.
+- Prompt **`fix-failed-build`** (`project`): the first error of the newest build log and the smallest
+  fix. Changes nothing.
+- Prompt **`rollback-check`** (`project`): roll back, wait or fix forward, from the newest deploys
+  and the build state. Rolls back nothing.
+- Prompt **`post-deploy-check`** (`project`): after a deploy, whether it went live (`deploys_status`,
+  `deploys_history`) and whether the runtime log shows errors since; "live and fine / watch it /
+  roll back". Changes nothing.
 - Resources **`deploys://changed`** and **`deploys://status`**: the JSON of `deploys changed --json`
   and `deploys status --json`, for clients that attach resources without a tool call.
+- Resource templates **`deploys://project/{name}/status|notes|history|risk|logs`**: one project's
+  build state (JSON), release notes, newest deploys, risk and the last 80 lines of its newest build
+  log. All but `status` are masked and framed as untrusted data, as in the tools.
 
-Tools that answer JSON (changed, plan, status, list, risk, deploy, rollback) also return it as
-`structuredContent` (an array under `result`), so a client need not parse text.
+Tools that answer plain JSON (among them changed, plan, status, list, cost, simulate, ledger,
+providers, deploy and rollback) also return it as `structuredContent` (an array under `result`) and
+list an `outputSchema`, so a client need not parse text. Tools whose text is framed as untrusted
+data (risk, preview, notes, logs) answer as text only.
 
 To find out which platform a name is on, deploy and rollback use `deploys list --json` when the
 CLI has it, and otherwise `deploys status --json --no-github`, which needs no GitHub calls. A name
@@ -193,7 +224,8 @@ on two platforms is refused until it is written `platform:name` (`vercel:web`).
 > **You:** yes
 >
 > **Agent** calls `deploys_deploy(project: "app-web")`. Your client shows the server's own
-> question, "Deploy app-web on Vercel now: production, 4 commits waiting?", and you tick yes.
+> question, "Deploy vercel:app-web now: production, 4 commits waiting, commit 3f2a9c1." (the
+> commit's text stands below it, marked as written by whoever pushed it), and you tick yes.
 >
 > Started: `dpl_…`, https://app-web-….vercel.app (QUEUED). I can check `deploys_status(project: "app-web")` in a minute.
 
@@ -230,7 +262,8 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
   { "permissions": { "ask": ["mcp__deploys__deploys_deploy", "mcp__deploys__deploys_rollback"] } }
   ```
 - **One at a time, a limit, and a list.** A second deploy or rollback while one is starting is
-  refused. One server process starts at most `DEPLOYS_MCP_MAX_DEPLOYS` deploys plus rollbacks
+  refused; while the human has not answered the server's question yet, the refusal says so (and
+  names the question) instead of "in progress". One server process starts at most `DEPLOYS_MCP_MAX_DEPLOYS` deploys plus rollbacks
   (default 3), so an agent cannot deploy in a loop after one yes; restart the server or deploy the
   rest in Deploy Center. With `DEPLOYS_MCP_ALLOW_PROJECTS=web,vercel:api` only those projects can
   be deployed or rolled back.
@@ -270,22 +303,26 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
   known shape still goes through.
 - **Your logins.** The server uses the same Vercel CLI login, GitHub CLI login and Render key as
   `deploys` in your terminal. It adds none and prints none. The host's own model keys
-  (`ANTHROPIC_*`, `OPENAI_*` and the like) are not passed on to `deploys`; provider keys are. The agent can read whatever those
+  (`ANTHROPIC_*`, `OPENAI_*` and the like) are not passed on to `deploys`; provider keys (and their
+  `<NAME>_CMD`) are, for every host. A key command that needs more, such as `op read` with a 1Password
+  service account, gets the names you list in `DEPLOYS_PASS_ENV` (see below). The agent can read whatever those
   commands print (commit messages, build logs).
 
 | Env | Default | |
 |---|---|---|
-| `DEPLOYS_MCP_ALLOW_DEPLOY` | off | `1` adds `deploys_deploy` and `deploys_rollback`. `preview` adds only `deploys_deploy`, for preview deploys. |
+| `DEPLOYS_MCP_ALLOW_DEPLOY` | off | `1` adds `deploys_deploy`, `deploys_rollback` and `deploys_cancel`. `preview` adds only `deploys_deploy`, for preview deploys, and `deploys_cancel`. |
 | `DEPLOYS_MCP_CONFIRM` | `ask` | `ask`: the server asks you (elicitation) and refuses clients that cannot ask. `client`: rely on the client's own approval (for Claude Desktop and other clients without elicitation). |
 | `DEPLOYS_MCP_ALLOW_REPOS` | the repos of `deploys_list` | `deploys_ci` and `deploys_sessions` answer only for repos of your own projects. Add more as `owner/name,owner/name`, or `*` for every repo the GitHub token sees. |
+| `DEPLOYS_PASS_ENV` | none | Comma list of more variables `deploys` gets as they are, for a key command (`RENDER_API_KEY_CMD='op read …'`): `OP_SERVICE_ACCOUNT_TOKEN`, `VAULT_ADDR,VAULT_TOKEN`, `SSH_AUTH_SOCK`, `PASSWORD_STORE_DIR`. Names that make bash or git run code (`BASH_ENV`, `LD_*`, `DYLD_*`, `GIT_ASKPASS`, `GIT_SSH_COMMAND` …) are never passed. VS Code and Raycast read the same. |
 | `DEPLOYS_CONFIG` | `~/.config/deploys` | Where the server keeps `mcp-starts.json` (the hourly start cap) and the CLI its settings. |
 | `DEPLOYS_MCP_WRITE_TIMEOUT` | `300` | Seconds for a deploy or rollback to start. |
 | `DEPLOYS_BIN` | search | The `deploys` to run. |
 | `DEPLOYS_MCP_TIMEOUT` | `90` | Seconds per command. |
 | `DEPLOYS_MCP_SLOW_TIMEOUT` | `300` | Seconds for `deploys_simulate` and `deploys_ledger`. |
 | `DEPLOYS_MCP_MAX_OUTPUT` | `20000` | Characters per answer. |
+| `DEPLOYS_MCP_MAX_PARALLEL` | `3` | Reading `deploys` runs at once. An agent that calls ten tools together waits for its turn instead of starting ten CLIs (each with `jq`, `gh`, `curl`); the timeout starts when a run starts. A deploy or rollback never waits behind reads. |
 | `DEPLOYS_MCP_MAX_DEPLOYS` | `3` | Deploys plus rollbacks one server process may start. |
-| `DEPLOYS_MCP_MAX_PER_HOUR` | `10` | The same across restarts of the server (a client that reconnects starts a new process): the last hour's starts are kept in `<config>/mcp-starts.json` (mode 0600). `0` turns it off. |
+| `DEPLOYS_MCP_MAX_PER_HOUR` | `10` | The same across restarts of the server (a client that reconnects starts a new process) and across servers running at once (two clients): the last hour's starts are kept in `<config>/mcp-starts.json` (mode 0600), and a start takes its place there under a lock before it runs. A start the CLI refused gives its place back. `0` turns it off. |
 | `DEPLOYS_MCP_ALLOW_PROJECTS` | any | Comma list (`web,vercel:api`): only these may be deployed or rolled back. |
 
 ## Tests
