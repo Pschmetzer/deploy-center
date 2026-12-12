@@ -226,13 +226,28 @@ printf 'every 5m sh -c "echo hi"\n' > "$tmp/bad5.conf"
 printf 'every 5s deploys changed\n' > "$tmp/bad6.conf"
 printf 'daily 25:00 deploys changed\n' > "$tmp/bad7.conf"
 printf 'every 5m deploys changed\nevery 5m deploys deploy x\n' > "$tmp/bad8.conf"
-for i in 1 2 3 4 5 6 7 8; do
+# The CLI drops --json wherever it stands: "freeze --json clear" is "freeze clear".
+printf 'every 1h deploys freeze --json clear\n' > "$tmp/bad9.conf"
+printf 'every 1h deploys freeze --json add daily 00:00\n' > "$tmp/bad10.conf"
+printf 'every 1h deploys freeze status clear\n' > "$tmp/bad11.conf"
+for i in 1 2 3 4 5 6 7 8 9 10 11; do
   : > "$tmp/calls.log"
   SCHEDULER_NOW="$t0" sch --jobs "$tmp/bad$i.conf" --ticks 1 >/dev/null 2>&1; rc=$?
   [ "$rc" = 1 ] && [ ! -s "$tmp/calls.log" ] && ok "scheduler: refuses $(tr '\n' '/' < "$tmp/bad$i.conf")" || fail "scheduler: refuses bad$i.conf" "rc=$rc calls=$(cat "$tmp/calls.log")"
 done
 printf 'every 5m deploys changed --json\n' > "$tmp/one.conf"
 : > "$tmp/calls.log"; sch --jobs "$tmp/one.conf" --once >/dev/null 2>&1; expect "scheduler: --once runs each job and exits" "$?|$(cat "$tmp/calls.log")" "0|changed --json"
+printf 'every 5m deploys freeze --json\nevery 5m deploys freeze status --json\nevery 5m deploys freeze list\n' > "$tmp/fr.conf"
+expect "scheduler: freeze, freeze status and freeze list stay allowed" "$(sch --jobs "$tmp/fr.conf" --check 2>&1 | wc -l | tr -d ' ')" 3
+# out=: the file gets the mode of a new file (umask), not mktemp's 0600, so a web server can read it.
+printf 'every 5m out=%s deploys changed --json\n' "$tmp/mode/changed.json" > "$tmp/mode.conf"
+(umask 022; sch --jobs "$tmp/mode.conf" --once >/dev/null 2>&1)
+expect "scheduler: out= is readable by others with umask 022" "$(ls -l "$tmp/mode/changed.json" | cut -c1-10)" "-rw-r--r--"
+# The ping URL holds a secret: on curl's stdin, never as an argument.
+mkdir -p "$tmp/pingbin"
+printf '#!/bin/bash\nprintf "%%s\\n" "$@" > "%s"\ncat > "%s"\n' "$tmp/ping.args" "$tmp/ping.stdin" > "$tmp/pingbin/curl"; chmod +x "$tmp/pingbin/curl"
+DEPLOYS="$tmp/bin/deploys" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/sched.hb" PATH="$tmp/pingbin:$tmp/bin:$PATH" DEPLOYS_PING_URL=https://hc.example.test/ping/pingsecret1 docker/scheduler.sh --jobs "$tmp/one.conf" --once >/dev/null 2>&1
+expect "scheduler: the ping URL goes on curl's stdin" "$(cat "$tmp/ping.stdin" 2>/dev/null):$(grep -c pingsecret1 "$tmp/ping.args" 2>/dev/null)" 'url = "https://hc.example.test/ping/pingsecret1":0'
 printf 'every 5m deploys doctor\n' > "$tmp/fail.conf"
 sch --jobs "$tmp/fail.conf" --once >/dev/null 2>&1; expect "scheduler: a failing job is exit 1 with --once (the stand-in exits 2)" "$?" 1
 expect "scheduler: the example schedule is valid" "$(DEPLOYS_INTEGRATIONS="$here" docker/scheduler.sh --jobs docker/jobs.example.conf --check >/dev/null 2>&1; echo $?)" 0
