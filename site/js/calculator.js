@@ -9,13 +9,15 @@
     said: function (save, now, after) { return 'Du würdest etwa ' + save + ' im Monat sparen. Mit Auto-Deploy ' + now + ', mit Deploy von Hand ' + after + '.'; },
     tweet: function (now, after) { return 'Auto-Deploy würde mich etwa ' + now + ' im Monat an Builds kosten. Von Hand deployen: ' + after + '. Berechnet mit Deploy Center'; },
     share: function (now, after) { return 'Auto-Deploy würde mich etwa ' + now + ' im Monat an Builds kosten. Von Hand deployen: ' + after + '.'; },
-    shareTitle: 'Vercel-Build-Kosten-Rechner', copy: 'Link kopieren', copied: 'Kopiert', failed: 'Kopieren fehlgeschlagen', valuetext: function (c) { return c.toFixed(2).replace('.', ',') + ' $'; }
+    shareTitle: 'Vercel-Build-Kosten-Rechner', copy: 'Link kopieren', copied: 'Kopiert', failed: 'Kopieren fehlgeschlagen', valuetext: function (c) { return c.toFixed(2).replace('.', ',') + ' $'; },
+    report: 'Sch\u00e4tzung der Build-Kosten im Monat', note: 'Sch\u00e4tzung, kein Angebot. Nachrechnen: ', cents: 'Cent', now: 'Mit Auto-Deploy ($)', after: 'Deploy von Hand ($)', save: 'Ersparnis ($)', sep: ';', file: 'build-kosten.csv', md: 'Bericht kopieren (Markdown)'
   } : {
     locale: 'en-US', unit: '',
     said: function (save, now, after) { return 'You would save about ' + save + ' a month. With auto-deploy ' + now + ', deploying by hand ' + after + '.'; },
     tweet: function (now, after) { return 'Auto-deploy would cost me about ' + now + '/month in builds. Deploying by hand: ' + after + '. Calculated with Deploy Center'; },
     share: function (now, after) { return 'Auto-deploy would cost me about ' + now + '/month in builds. Deploying by hand: ' + after + '.'; },
-    shareTitle: 'Vercel build cost calculator', copy: 'Copy link', copied: 'Copied', failed: 'Copy failed', valuetext: function (c) { return '$' + c.toFixed(2); }
+    shareTitle: 'Vercel build cost calculator', copy: 'Copy link', copied: 'Copied', failed: 'Copy failed', valuetext: function (c) { return '$' + c.toFixed(2); },
+    report: 'Estimated build costs a month', note: 'An estimate, not a quote. Recalculate: ', cents: 'cents', now: 'With auto-deploy ($)', after: 'Deploying by hand ($)', save: 'Saving ($)', sep: ',', file: 'build-cost-estimate.csv', md: 'Copy report (Markdown)'
   };
   var ids = ['p', 'u', 'c', 'd', 'w'];
   if (!$('p')) return;
@@ -106,6 +108,33 @@
       ['p', 'u', 'd'].forEach(function (id, i) { setValue(id, +v[i]); });
       moved = true; say();
     });
+  });
+
+  // the inputs (named by their own labels) and the three results, for a report or a spreadsheet
+  function rows() {
+    var r = calc();
+    var label = function (id) { return document.querySelector('label[for="' + id + '"]').textContent.trim(); };
+    var plain = function (v) { var s = String(Math.round(v * 100) / 100); return de ? s.replace('.', ',') : s; };
+    var out = ids.map(function (id) { return [label(id) + (id === 'c' ? ' (' + T.cents + ')' : ''), $(id).value]; });
+    if (bm && br && num(bm) && num(br)) out.push([label('bm'), plain(num(bm))], [label('br'), plain(num(br))]);
+    out.push([T.now, plain(r.now)], [T.after, plain(r.after)], [T.save, plain(r.save)]);
+    return out;
+  }
+  var mdb = $('mdbtn');
+  if (mdb) mdb.addEventListener('click', function () {
+    var text = '## ' + T.report + '\n\n| | |\n| --- | ---: |\n' +
+      rows().map(function (x) { return '| ' + x[0] + ' | ' + x[1] + ' |'; }).join('\n') + '\n\n' + T.note + link() + '\n';
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { mdb.textContent = T.copied; }, function () { mdb.textContent = T.failed; })
+      .then(function () { setTimeout(function () { mdb.textContent = T.md; }, 1800); });
+  });
+  var csvb = $('csvbtn');
+  if (csvb) csvb.addEventListener('click', function () {
+    var text = rows().map(function (x) { return '"' + x[0].replace(/"/g, '""') + '"' + T.sep + x[1]; }).join('\r\n') + '\r\n';
+    var url = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv;charset=utf-8' }));
+    var a = document.createElement('a');
+    a.href = url; a.download = T.file;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   });
 
   $('copylink').addEventListener('click', function () {

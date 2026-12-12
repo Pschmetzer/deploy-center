@@ -169,4 +169,64 @@ expect "journal by: no plain name, no by" "$(jq -c 'has("by")' "$tmp/journal.jso
 expect "cli streak --json" "$(cli streak --json | jq -c '[.projects[].name]')" "[]"
 expect "cli streak: an empty window says so" "$(cli streak | tail -n 1)" "  No deploys in the journal for this time."
 
+# --- shipped: the PRs a deploy takes live (lib/x-shipped.sh) ---
+cmp='{"ahead_by":5,"commits":[{"commit":{"message":"Add search (#31)\n\nbody"}},{"commit":{"message":"wip"}},
+  {"commit":{"message":"Merge pull request #33 from acme/fix-x\n\nFix the header"}},{"commit":{"message":"Search again (#31)"}}]}'
+expect "shippr: squash and merge commits, newest first, each once" "$(printf '%s' "$cmp" | jq -c "$SHIP_PR_DEF"' shippr')" \
+  '[{"n":33,"title":"Fix the header"},{"n":31,"title":"Search again"}]'
+expect "shippr: no PR named, no list" "$(jq -nc '{commits:[{commit:{message:"chore: x"}}]}' | jq -c "$SHIP_PR_DEF"' shippr')" "[]"
+expect "ship_note: count and numbers" "$(ship_note '{"prs":[{"n":3,"title":"a"},{"n":2,"title":"b"}],"prsPartial":true}')" " · 2+ PRs (#3, #2)"
+expect "ship_note: nothing without a list" "$(ship_note '')$(ship_note '{"prs":[]}')" ""
+jl="$tmp/shipj.jsonl"; : > "$jl"
+DEPLOYS_JOURNAL="$jl" journal_add vercel web other "Started" '{"repo":"acme/web","sha":"bbbb","prs":[{"n":3,"title":"Fix"}],"name":"evil"}'
+expect "journal_add: the extra lands in the line, the name is not overwritten" "$(jq -c '[.name, .repo, .sha, .prs[0].n, has("prevHash")]' "$jl")" '["web","acme/web","bbbb",3,true]'
+DEPLOYS_JOURNAL="$jl" journal_add vercel web other "Started" 'not json'
+expect "journal_add: a broken extra is left out" "$(tail -n 1 "$jl" | jq -c 'has("prs")')" "false"
+sj="$(cat <<J
+{"at":"$(h 2)","platform":"Vercel","name":"web","result":"other","repo":"acme/web","sha":"bbbb","prs":[{"n":3,"title":"Fix"},{"n":4,"title":"Add"}]}
+{"at":"$(h 1)","platform":"Vercel","name":"web","result":"failed","repo":"acme/web","prs":[{"n":9,"title":"No"}]}
+{"at":"$(h 30)","platform":"Render","name":"api","result":"live","repo":"acme/api","prs":[{"n":7,"title":"Old"}]}
+{"at":"$(iso $((now - 86400 * 9)))","platform":"Render","name":"api","result":"live","repo":"acme/api","prs":[{"n":1,"title":"Too old"}]}
+J
+)"
+expect "shipped_from: the last 7 days, newest first, failed starts left out" "$(shipped_from "$now" 7 "" <<<"$sj" | jq -c '[.prs, [.deploys[].name]]')" '[3,["web","api"]]'
+expect "shipped_from: one project" "$(shipped_from "$now" 7 api <<<"$sj" | jq -c '[.deploys[].prs[].n]')" "[7]"
+
+# --- merges: GitHub's search, one count per owner and repo a day, cached (lib/x-merges.sh) ---
+mkdir -p "$tmp/mbin"; cat > "$tmp/mbin/gh" <<'G'
+#!/bin/bash
+echo "$*" >> "$MERGES_LOG"
+case "$*" in
+  *"search/issues"*) [ -f "$MERGES_LIMIT" ] && { echo "gh: API rate limit exceeded (HTTP 403)" >&2; exit 1; } ;;
+esac
+case "$*" in
+  *"user:acme merged:"*) echo 40 ;;
+  *"user:octo-org merged:"*) echo 7 ;;
+  *"repo:acme/web merged:"*) echo 25 ;;
+  *"search/issues"*) echo 0 ;;
+  *) exit 1 ;;
+esac
+G
+chmod +x "$tmp/mbin/gh"
+echo '{"web":{"org":"acme","repo":"web","ref":"main"},"lab":{"org":"acme","repo":"lab","ref":"main","type":"gitlab"}}' > "$DEPLOYS_CONFIG/vercel-repos.json"
+mcli() { env -u DEPLOYS_LIB PATH="$tmp/mbin:$PATH" MERGES_LOG="$tmp/m.log" MERGES_LIMIT="$tmp/m.limit" DEPLOYS_MERGES_PAUSE=0 DEPLOYS_MERGES_NO_CHECKOUTS=1 \
+  DEPLOYS_NOW="$now" DEPLOYS_JOURNAL="$tmp/mj.jsonl" bash ./deploys "$@"; }
+printf '%s\n' "$sj" > "$tmp/mj.jsonl"; : > "$tmp/m.log"
+m="$(mcli merges --days 2 --owner octo-org --json)"
+expect "merges: owners from vercel-repos.json and --owner, GitLab left out" "$(jq -c '[.owners, .repos]' <<<"$m")" '[["acme","octo-org"],["acme/web"]]'
+expect "merges: today's total is the sum of the owners" "$(jq -c '.today | [.date, .total, .complete]' <<<"$m")" '["2027-01-13",47,true]'
+expect "merges: per repo, merged and live from the journal" "$(jq -c '.today.repos' <<<"$m")" '[{"repo":"acme/web","merged":25,"live":2}]'
+expect "merges: the query" "$(grep -c 'q=is:pr is:merged user:acme merged:2027-01-12' "$tmp/m.log")" "1"
+expect "merges: three calls a day" "$(grep -c search/issues "$tmp/m.log")" "6"
+mcli merges --days 2 --owner octo-org >/dev/null
+expect "merges: a second run within 15 minutes asks nothing" "$(grep -c search/issues "$tmp/m.log")" "6"
+expect "merges: the text" "$(mcli merges --days 1 --owner octo-org | sed -n 2p)" "  2027-01-13     47 merged     2 live   acme 40 · octo-org 7"
+: > "$tmp/m.log"; touch "$tmp/m.limit"
+m="$(mcli merges --days 3 --owner octo-org --json 2>"$tmp/m.err")"
+expect "merges: on the rate limit, it stops asking and says so" "$(jq -c '[.rateLimited, .rows[2].total, .rows[0].total]' <<<"$m"):$(grep -c search/issues "$tmp/m.log"):$(grep -c "search limit" "$tmp/m.err")" '[true,null,47]:1:1'
+rm -f "$tmp/m.limit"
+expect "merges: --days is checked" "$(mcli merges --days 0 2>&1 | head -c 40)" "Error: --days takes a number of days, 1 "
+rm -f "$DEPLOYS_CONFIG/vercel-repos.json"
+expect "merges: no owner known says how to name one" "$(mcli merges 2>&1 | grep -c -- '--owner <o>')" "1"
+
 echo; [ "$fails" = 0 ] && echo "All insights tests passed." || { echo "$fails failed."; exit 1; }

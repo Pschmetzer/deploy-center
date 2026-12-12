@@ -176,10 +176,10 @@ freeze_main() {
       days="$(freeze_days "$spec")" || die "\"$spec\" is no day: use mon..sun, a list (fri,sat), a range (mon-fri), weekend, weekdays or daily"
       f="$(freeze_time "$from")" || die "\"$from\" is no time: use 15, 15:00 or 9:30"
       t="24:00"; [ -z "$to" ] || t="$(freeze_time "$to")" || die "\"$to\" is no time: use 15, 15:00 or 9:30"
+      [ "$f" != "24:00" ] || die "24:00 is the end of a day: as <from> it would close nothing. Use 00:00 of the next day."
       [ "$f" != "$t" ] || die "from and to are the same time: that closes nothing (or everything). Leave <to> out to close until midnight."
-      reason="$(printf '%s' "$reason" | tr -d '\000-\037' | cut -c1-120)"
+      reason="$(printf '%s' "$reason" | tr -d '\000-\037' | jq -Rrs '.[0:120]')"   # whole characters in any locale, as import does
       freeze_write add "$days" "$f" "$t" "$reason"
-      echo "Closed: $(jq -r 'if length == 0 then "every day" else join(",") end' <<<"$days") $f-$t${reason:+ ($reason)}"
       freeze_main status ;;
     import)
       local ics="${1:-}" dry=0 tsv rules before
@@ -213,26 +213,46 @@ freeze_main() {
   esac
 }
 
-# freeze_write add <days json> <from> <to> <reason> | remove <n> | clear: window.json under a lock, all or nothing.
+# freeze_same_rule <window.json text> <days json> <from> <to>: the number of a rule that closes exactly those times
+# (whatever its reason), or nothing.
+freeze_same_rule() {
+  jq -r --argjson days "$2" --arg from "$3" --arg to "$4" '
+    [(.deny // []) | to_entries[] | select((.value | has("dates") | not) and ((.value.days // []) | sort) == ($days | sort)
+      and (.value.from // "00:00") == $from and (.value.to // "24:00") == $to) | .key + 1][0] // empty' <<<"$1" 2>/dev/null
+}
+
+# freeze_write add <days json> <from> <to> <reason> | remove <n> | clear | import <rules>: window.json under a lock.
+# The work runs in a subshell, so that the lock is given back on every way out, a die included.
 freeze_write() {
-  local op="$1" cur='{}' new locked=""
+  local locked="" rc=0
   file_lock "$WINDOW" && locked=1
+  ( freeze_write_locked "$@" ) || rc=$?
+  [ -z "$locked" ] || file_unlock "$WINDOW"
+  [ "$rc" = 0 ] || exit "$rc"
+}
+
+freeze_write_locked() {
+  local op="$1" cur='{}' new="" what="" n
   if [ -f "$WINDOW" ]; then
-    cur="$(jq -c . "$WINDOW" 2>/dev/null)" || { [ -z "$locked" ] || file_unlock "$WINDOW"; die "$WINDOW could not be read: not changed (see docs/SAFE-DEPLOY.md for the format)"; }
+    cur="$(jq -c . "$WINDOW" 2>/dev/null)" || die "$WINDOW could not be read: not changed (see docs/SAFE-DEPLOY.md for the format)"
   fi
   case "$op" in
-    # `|| new=""`: a jq error must reach the message below, not end the script under set -e.
-    add) new="$(freeze_add_json "$cur" "$2" "$3" "$4" "$5" 2>/dev/null)" || new="" ;;
+    add)
+      what="$(jq -r 'if length == 0 then "every day" else join(",") end' <<<"$2") $3-$4"
+      # A script that runs twice must not pile up rules and shift the numbers `remove` takes.
+      n="$(freeze_same_rule "$cur" "$2" "$3" "$4")" || n=""
+      if [ -n "$n" ]; then echo "Already closed: $what is rule $n. Nothing was added."; return 0; fi
+      # `|| new=""`: a jq error must reach the message below, not end the script under set -e.
+      new="$(freeze_add_json "$cur" "$2" "$3" "$4" "$5" 2>/dev/null)" || new="" ;;
     remove) new="$(freeze_remove_json "$cur" "$2" 2>/dev/null)" || new="" ;;
     clear) new="$(jq -c '.deny = []' <<<"$cur" 2>/dev/null)" || new="" ;;
     import) new="$(jq -c --argjson r "$2" '(if type == "object" then . else error("not an object") end) | .deny = ((.deny // []) + $r)' <<<"$cur" 2>/dev/null)" || new="" ;;
   esac
-  if [ -z "${new:-}" ]; then
-    [ -z "$locked" ] || file_unlock "$WINDOW"
+  if [ -z "$new" ]; then
     case "$op" in remove) die "There is no rule $2 (deploys freeze shows the numbers)" ;; *) die "$WINDOW is not a JSON object: not changed" ;; esac
   fi
-  jq . <<<"$new" | atomic_write "$WINDOW" || { [ -z "$locked" ] || file_unlock "$WINDOW"; die "Could not write $WINDOW"; }
-  [ -z "$locked" ] || file_unlock "$WINDOW"
+  jq . <<<"$new" | atomic_write "$WINDOW" || die "Could not write $WINDOW"
+  [ "$op" != add ] || echo "Closed: $what${5:+ ($5)}"
 }
 
 # window_test_main <when> [--json]: `deploys window test "fri 16:00"` — would the deploy window be open then, and which

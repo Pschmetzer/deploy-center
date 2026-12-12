@@ -57,6 +57,17 @@ jq -c '.versions |= map(select(.name | endswith("aaa111")))' <(head -n 1 tests/f
 expect "deploy: no newer version is refused, no POST" "$( (firebase_deploy_json alpha) 2>&1 | grep -c 'nothing to roll forward'):$(grep -c '^curl POST' "$CALLS")" "1:0"
 export FIXTURES="$PWD/tests/fixtures"
 
+# history: the releases of the live channel as a table
+: > "$CALLS"
+h="$(table() { cat; }; firebase_history alpha 10)"
+expect "history: header" "$(echo "$h" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tVERSION\tTRIGGER')"
+expect "history: n asked as pageSize" "$(grep -c 'releases?pageSize=10' "$CALLS")" 1
+expect "history: one row per release, newest first" "$(echo "$h" | sed 1d | cut -f1,3,4 | tr '\t\n' ' |')" "2026-03-04 09:00 aaa111 rollback|2026-03-03 09:00 bbb222 deploy|2026-03-01 09:00 aaa111 deploy|"
+expect "history: the version's state" "$(echo "$h" | sed -n 2p | cut -f2)" FINALIZED
+( firebase_history alpha 0 ) >/dev/null 2>&1; expect "history: 0 is refused" "$?" 1
+: > "$CALLS"; ( firebase_history 'a/b' 5 ) >/dev/null 2>&1
+expect "history: an odd site id sends nothing" "$?:$(grep -c '^curl' "$CALLS")" "1:0"
+
 # rollback: the version that was live before the live one (alpha was rolled back to aaa111 from bbb222)
 : > "$CALLS"
 rb="$(firebase_rollback alpha)"
