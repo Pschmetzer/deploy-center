@@ -214,7 +214,8 @@ prs_resolve() {  # prs_resolve <row json>
         prscheck_deps "$PRSCHECK_DIR/$slug" "$wt"
         report="$(prscheck_claude "$wt" "$(prs_prompt "$base" "$head" "$files")
 The check that has to pass before the merge: $run (run its parts one at a time, exactly as written)." "$run" </dev/null 2>/dev/null)" || report=""
-      else report="$(SCAN_TIMEOUT="$PRS_TIMEOUT" sc_claude "$wt" "$(prs_prompt "$base" "$head" "$files")" </dev/null 2>/dev/null)" || report=""; fi
+      else local pm; pm="$(prs_conf | jq -r '.model // ""')"
+        report="$(SCAN_MODEL="${pm:-$SCAN_MODEL}" SCAN_TIMEOUT="$PRS_TIMEOUT" sc_claude "$wt" "$(prs_prompt "$base" "$head" "$files")" </dev/null 2>/dev/null)" || report=""; fi
       bad=""
       while IFS= read -r f; do
         [ -n "$f" ] || continue
@@ -290,10 +291,16 @@ prs_run() {  # prs_run <dry: 1 or "">
   local offload="${DEPLOYS_PRS_OFFLOAD:-}"
   if [ -z "$only" ] && [ -z "$dry" ] && declare -F lg_check >/dev/null && [ "$(lg_check)" = throttled ]; then offload=1; fi
   # The speed round read GitHub once for all its workers (DEPLOYS_PRS_REPORT); each worker takes its repo's rows.
-  if [ -n "$only" ] && [ -s "${DEPLOYS_PRS_REPORT:-}" ]; then report="$(jq -c --arg r "$only" '.prs |= map(select(.repo == $r)) | .conflicts |= map(select(.repo == $r))' "$DEPLOYS_PRS_REPORT")"
-  else report="$(prs_report)"
-    [ -z "$only" ] || report="$(jq -c --arg r "$only" '.prs |= map(select(.repo == $r)) | .conflicts |= map(select(.repo == $r))' <<<"$report")"
-  fi
+  local full
+  if [ -n "$only" ] && [ -s "${DEPLOYS_PRS_REPORT:-}" ]; then full="$(cat "$DEPLOYS_PRS_REPORT")"; else full="$(prs_report)"; fi
+  # "last" (prs set last <regex>): those pull requests wait while anything else across all repos is still to do.
+  full="$(jq -c --arg re "$(prs_conf | jq -r '.last // ""')" '
+    if $re == "" or (.prs | type) != "array" then . else
+      def lastone: ((.title // "") | test($re; "i")) or ((.head // "") | test($re; "i"));
+      ([.prs[] | select((.state == "ready" or .state == "behind" or .state == "conflict" or .state == "queued") and (lastone | not))] | length) as $other
+      | if $other > 0 then .prs |= map(select(lastone | not)) else . end end' <<<"$full" 2>/dev/null || printf '%s' "$full")"
+  report="$full"
+  [ -z "$only" ] || report="$(jq -c --arg r "$only" '.prs |= map(select(.repo == $r)) | .conflicts |= map(select(.repo == $r))' <<<"$report")"
   # Shard k/n of a repo: its k-th share of the conflicts; the other rows (merges, updates) only in shard 0.
   if [ -n "$shard" ]; then
     report="$(jq -c --argjson k "${shard%/*}" --argjson n "${shard#*/}" '
