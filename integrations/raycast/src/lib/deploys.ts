@@ -33,6 +33,8 @@ import {
   parseCaps,
   parseDeployPreview,
   parseRollbackDry,
+  DomainCert,
+  parseDomains,
 } from "./text";
 
 // Pure helpers (no Raycast API) live in ./text, so they can be tested with node --test.
@@ -566,6 +568,23 @@ async function readParsed<T>(args: string[], parse: (stdout: string) => T | null
   const v = r.code === 0 ? parse(r.stdout) : null;
   if (v === null) throw failure(args, r);
   return v;
+}
+
+// Every address of every project with the days its TLS certificate has left (`deploys domains --json`). The CLI exits 1
+// when one is inside the warning days or expired: that is an answer, not a failure. It asks each host in turn, so it
+// gets more time than a plain read. Only reads (a TLS handshake per address).
+export async function domainCerts(): Promise<JsonResult<{ warnDays: number; domains: DomainCert[] }>> {
+  const args = ["domains", "--json"];
+  const r = await run(args, 300_000);
+  let v: { warnDays: number; domains: DomainCert[] } | null = null;
+  try {
+    v = parseDomains(JSON.parse(r.stdout));
+  } catch {
+    v = null;
+  }
+  if (!v) throw failure(args, r);
+  const warning = r.stderr.trim() ? lastLines(r.stderr, 4).replace(/^Error:\s*/gm, "") : "";
+  return warning ? { data: v, warning, warningKind: classify(r.stderr) } : { data: v };
 }
 
 // This month's Vercel charges and the days and projects behind them (`deploys costs 31`: 31 days always
