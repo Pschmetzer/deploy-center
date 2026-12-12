@@ -20,8 +20,8 @@
 #     [--skip-failed]                         leave out what failed at the commit that would go out (a newer commit still goes)
 #     [--between 03:00-05:00]                 --yes starts nothing outside these local times (a late launchd run after sleep)
 #   deploys plan [--when-green] [--skip-failed] [--since 1d] [--json]      what deploy-changed --yes would start, and an estimate of its cost
-#   deploys schedule daily [HH:MM] [--weekdays] [--when-green] [--skip-failed] [--between 03:00-05:00] [--by-rules] [--strict] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] | off | status [--json] | skip-next [--days N] | skip <date>… | skip-clear
-#                                             deploy-changed --yes once a day (launchd; else the cron line)
+#   deploys schedule daily [HH:MM] [--weekdays] [--when-green] [--skip-failed] [--between 03:00-05:00] [--by-rules] [--strict] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] | every <15m|30m|1h> [--skip-failed] | every off | off | status [--json] | skip-next [--days N] | skip <date>… | skip-clear
+#                                             deploy-changed --yes once a day or every 15 min to 24 h (launchd; else the cron line; off by default)
 #   deploys agenda [--days 7] [--json]        everything planned for the next days, marked where the deploy window would refuse it
 #   deploys deploy-at <p> <18:00> [--yes]    one deploy later, agreed to now for the commit seen now (list, cancel <p>)
 #   deploys rules check [--json]              which rule of rules.json matches which waiting project, and why not
@@ -87,7 +87,7 @@
 #   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
 #   deploys clean [--root <dir>] [--worktrees] [--yes] | clean schedule on|off   free disk space in old worktrees (a report without --yes)
 #   deploys disk [--refresh] | disk free [--yes] | disk schedule on|off|status | disk large | disk apps | disk idle   where the disk space goes; free caches that come back (a report without --yes); the biggest files and the apps; idle folders with a delete recommendation
-#   deploys repos status|sync [--yes]|last|schedule on|off|stranded|rescue <dir>|rescue --auto|clean [--yes]   checkouts on top of origin/main; rescue left-behind work (docs/REPOS.md)
+#   deploys repos status|sync [--yes]|last|unpushed|schedule on|off|stranded|rescue <dir>|rescue --auto|clean [--yes]   checkouts on top of origin/main; rescue left-behind work (docs/REPOS.md)
 #   deploys quiet-days [--days 30] [--project <p>]   days (UTC) without a deploy and without a failure
 #   deploys journal-check [--limit 50]        the journal line by line: broken, future, unknown result, out of order, doubles
 #   deploys ack <p> "why"                     acknowledge a failure; failing and handover show it as known
@@ -145,7 +145,7 @@
 #   deploys guard status [--json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
 #
 #   deploys config [--json] [--refresh]       the effective config, and where each value came from
-#   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project>   shared repos; ask: what a deploy still needs
+#   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor   shared repos; ask: what a deploy still needs
 #   deploys team init <owner/repo>            print a deploy-center.json for that repo from this Mac's settings (writes nothing)
 #   deploys hooks install|uninstall|status [<repo>]  the pre-push check (integrations/hooks) in a repo,
 #                                             after a pre-push that is there already (core.hooksPath counts)
@@ -154,7 +154,7 @@
 #
 #   deploys autofix [--dry-run] [--only <platform> <p> [--again]]   a failed build goes to a Claude Code routine, which opens a fix PR (never deploys)
 #   deploys autofix --preview --only <platform> <p> [--json]   what a fire would send (masked log, prompt, routine id); sends nothing
-#   deploys autofix set-token | routine <id> | list | forget-token | prompt | status | sync | schedule on|off
+#   deploys autofix set-token | routine <id> | list | forget-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>]
 #   deploys scan start <owner/repo> [branch] [--findings <check id>]   Claude Code on this Mac looks for bugs and opens one fix PR (never merges)
 #   deploys scan status [--json] | list | log <id>   the newest scans, their PRs and reports
 #   deploys check start <owner/repo> [branch] OSV-Scanner, gitleaks and Semgrep (free, local, read-only)
@@ -177,6 +177,8 @@
 #
 #   deploys tasks [list|add|run|schedule …]   your prompts sent to a Claude routine for chosen repos on a schedule
 #   deploys more [--json]                     the extra commands (lib/x-*.sh): what each does and its usage
+#   deploys jobs [--json] | <name> on|off     every background job (auto-deploy, PRs, autofix, guard ...) with its switch; all off by default
+#   deploys speed on|off|status [--json] | auto on [--threshold N]|auto off | set deploy|autofix on|off | set threshold|workers <n>   parallel PR rounds without a pause, then deploy and autofix (off by default)
 #   deploys owners [list] | set <p> <owner> | remove <p>   who looks after which project (owners.json)
 #   deploys tips [--all] [--json]             one hint per call on a command this Mac has never used
 #   deploys worktree-deps <worktree>|--hook   a worktree gets the main checkout's node_modules as an APFS clone (same lockfile, macOS)
@@ -528,7 +530,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh"; fi
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscheck schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscheck autofixcfg schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -1915,7 +1917,7 @@ af_reload() {
   [ -f "$(af_plist)" ] && ! af_scheduled || return 0
   launchctl bootstrap "gui/$(id -u)" "$(af_plist)" >/dev/null 2>&1 && echo "autofix: the schedule was not loaded; loaded it again." || true
 }
-af_schedule_on() { job_on "$AUTOFIX_LABEL" 600 DeployCenter-autofix autofix; }
+af_schedule_on() { job_on "$AUTOFIX_LABEL" "$(( $(declare -F af_every_minutes >/dev/null && af_every_minutes || echo 10) * 60 ))" DeployCenter-autofix autofix; }
 af_schedule_off() { job_off "$AUTOFIX_LABEL"; }
 
 af_lock() {
@@ -2034,7 +2036,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
          # same build once more. The caps and the open-PR check below still apply.
          if [ -n "$again" ] && [ "$prev" = fired ] && [ $(( now - pat )) -ge 5400 ]; then echo "autofix: handing $p over again (--again)."
          else
-           [ -z "$oname" ] || { echo "autofix: this failed build of $p was handed over already ($prev); not again.$([ "$prev" = fired ] && echo " After 90 minutes without a fix PR: --again")"; out="$AF_BUSY"; }
+           [ -z "$oname" ] || { echo "autofix: this failed build of $p was handed over already ($prev, $(af_clock "$pat")); not again.$(af_again_hint "$prev" "$pat" "$now" "$again")"; out="$AF_BUSY"; }
            continue
          fi ;;
     esac
@@ -2975,24 +2977,23 @@ esac
 # Observer mode: what changes something on Vercel, Render or GitHub is refused before it starts.
 # Reading, and this Mac's own settings (ignore, keys, team repos, readonly), stay allowed.
 case "${1:-} ${2:-}" in
-  # deploy --dry-run only reads: it says what would start.
+  # Opening a closed time again (freeze clear|remove, unlock, limit off) is a change too.
+  "freeze clear"|"freeze remove"|"freeze rm"|"unlock "*) require_write "$1 $2" ;;
+  "limit "*) [ "${3:-}" != off ] || require_write "$1 $2 off" ;;
   "deploy "*) args_has "--dry-run -n" "${@:2}" || require_write "$1 $2" ;;
   "rollback "*|"cancel "*) { [ "$1" = rollback ] && args_has --dry-run "${@:3}"; } || require_write "$1 $2" ;;
   "vercel map"|"vercel autodeploy-off"|"vercel deploy"|"vercel deploy-json"|"vercel cancel"|"vercel rollback"\
   |"render autodeploy-off"|"render deploy"|"render deploy-json"|"render cancel"|"render rollback"|"hook deploy" \
   |"autodeploy allow"|"autodeploy revoke")
     require_write "$1 $2" ;;
-  # --yes wherever it stands: `deploy-changed --when-green --yes` starts deploys as well.
-  "deploy-changed "*) ! args_has "--yes" "${@:2}" || require_write "deploy-changed --yes" ;;
-  # verify rolls production back when the check fails, unless --no-rollback.
-  "verify "*) args_has "--no-rollback" "${@:3}" || require_write "verify (it may roll back; add --no-rollback to only check)" ;;
+  "deploy-changed "*) ! args_has "--yes" "${@:2}" || require_write "deploy-changed --yes" ;;   # --yes wherever it stands
+  "verify "*) args_has "--no-rollback" "${@:3}" || require_write "verify (it may roll back; add --no-rollback to only check)" ;;   # a failed check rolls back
   # autofix hands failed builds to a routine that opens pull requests, and guard turns auto-deploy
   # off: both change something unless --dry-run (also after --only). Their settings and status only read.
   "config import"*) args_has "--yes" "${@:3}" && require_write "config import --yes" || true ;;
   "scan start"|"scan run") require_write "scan" ;;
   "check start"|"check run") require_write "check" ;;
-  # The nightly run checks repos and may open fix PRs; its settings and status only read.
-  "nightly run"|"nightly start"|"nightly ") require_write "nightly" ;;
+  "nightly run"|"nightly start"|"nightly ") require_write "nightly" ;;   # may open fix PRs; its settings only read
   "autoship on") require_write "autoship on" ;;
   "autoship run") ! args_has "--yes" "${@:3}" || args_has "--dry-run -n" "${@:3}" || require_write "autoship run --yes" ;;
   "autofix "|"autofix --"*|"guard "|"guard --"*)
@@ -3330,43 +3331,9 @@ case "${1:-} ${2:-}" in
     exec "$SELF" "$plat" "$verb" "$pid" "${@:3}" ;;
 
   "config export"*|"config import"*)
-    # config export [<file>]: this Mac's settings (prices, rules, budget, window, providers, overrides, vercel repos) as one
-    # JSON file, to set up another Mac or keep a copy. No keys (they live in the keychain), no journal, no hook URLs, not
-    # the observer switch. config import <file> [--yes]: checks the file (every part must be JSON, and nothing that
-    # looks like a key or token), says what it would write, and writes it only with --yes.
-    cfg_parts="providers.json prices.json rules.json budget.json window.json overrides.json vercel-repos.json"
-    if [ "$2" = export ]; then
-      cx="{}"
-      for cf in $cfg_parts; do
-        [ -s "$CONFIG_DIR/$cf" ] || continue
-        cx="$(jq -c --arg k "$cf" --slurpfile v "$CONFIG_DIR/$cf" '.[$k] = $v[0]' <<<"$cx")" || die "$cf is not valid JSON; fix it first (deploys doctor)"
-      done
-      cx="$(jq -c '{kind:"deploys-config", version:1, files:.}' <<<"$cx")"
-      if [ -n "${3:-}" ]; then
-        ( umask 077; printf '%s\n' "$cx" | jq . > "$3" ) || die "Cannot write $3"
-        echo "Wrote $(jq '.files | length' <<<"$cx") settings files to $3 (no keys, no journal)."
-      else printf '%s\n' "$cx" | jq .; fi
-      exit 0
-    fi
-    cfile="${3:-}"; [ -n "$cfile" ] && [ -r "$cfile" ] || die_usage "Usage: deploys config import <file> [--yes]"
-    cdo=""; case "${4:-}" in --yes) cdo=1 ;; "") ;; *) die_usage "Usage: deploys config import <file> [--yes]" ;; esac
-    jq -e '.kind == "deploys-config" and .version == 1 and (.files | type == "object")' "$cfile" >/dev/null 2>&1 || die "$cfile is not a file made by deploys config export"
-    # A key or token that found its way in is refused: the masker of the logs is the judge.
-    if [ "$(af_mask < "$cfile" | cmp -s - "$cfile" && echo same)" != same ]; then die "$cfile holds something that looks like a key or token; remove it, keys belong in the keychain"; fi
-    for cf in $(jq -r '.files | keys[]' "$cfile"); do
-      case " $cfg_parts " in *" $cf "*) ;; *) die "$cfile names a file this command does not import: $cf" ;; esac
-    done
-    for cf in $(jq -r '.files | keys[]' "$cfile"); do
-      if [ -s "$CONFIG_DIR/$cf" ] && [ "$(jq -S . "$CONFIG_DIR/$cf" 2>/dev/null)" = "$(jq -S ".files[\"$cf\"]" "$cfile")" ]; then echo "  $cf: the same already"
-      elif [ -s "$CONFIG_DIR/$cf" ]; then echo "  $cf: would replace the one here (kept as $cf.bak)"
-      else echo "  $cf: new"; fi
-    done
-    if [ -z "$cdo" ]; then echo "Nothing written. Add --yes to write it."; exit 0; fi
-    for cf in $(jq -r '.files | keys[]' "$cfile"); do
-      [ ! -s "$CONFIG_DIR/$cf" ] || cp "$CONFIG_DIR/$cf" "$CONFIG_DIR/$cf.bak"
-      ( umask 077; jq ".files[\"$cf\"]" "$cfile" > "$CONFIG_DIR/$cf.tmp.$$" && mv -f "$CONFIG_DIR/$cf.tmp.$$" "$CONFIG_DIR/$cf" ) || die "Cannot write $CONFIG_DIR/$cf"
-    done
-    echo "Imported $(jq '.files | length' "$cfile") settings files." ;;
+    [ -f "$LIB_DIR/configio.sh" ] || die "config ${2:-} needs lib/configio.sh next to deploys."
+    # shellcheck source=lib/configio.sh
+    . "$LIB_DIR/configio.sh"; configio_main "$@" ;;
 
   "config "*)
     # config [--json] [--refresh]: every value in effect here, and where it came from.
@@ -3421,7 +3388,7 @@ case "${1:-} ${2:-}" in
         [ -z "$tl" ] || file_unlock "$TEAM_REPOS"
         rm -f "$TEAM_CACHE/$(printf '%s' "$r" | sed 's#/#__#').json"*; echo "$r removed" ;;
       list) if [ "$json" = 1 ]; then team_repo_list | jq -R -s -c 'split("\n") | map(select(. != ""))'; else team_repo_list; fi ;;
-      refresh) DEPLOYS_TEAM_REFRESH=1 team_sources | jq -r '.[] | "\(.repo): \(if .config then .path elif .error then .error else "no file" end)"' ;;
+      refresh) DEPLOYS_TEAM_REFRESH=1 team_sources | jq -r '.[] | "\(.repo): \(if .config then .path else .error // .note // "no file" end)"' ;;
       journal) if [ "$json" = 1 ]; then jq -s . "$TEAM_JOURNAL" 2>/dev/null || echo '[]'
                else jq -r '[(.at | strftime("%Y-%m-%d %H:%M")), .kind, .project, ((.sha // "")[0:7]), .by, ([.approvals[]?.user] | join(",") | if . == "" then "-" else . end), (.reason // "-")] | @tsv' "$TEAM_JOURNAL" 2>/dev/null \
                  | (printf 'WHEN (UTC)\tKIND\tPROJECT\tCOMMIT\tBY\tAPPROVED BY\tREASON\n'; cat) | table; fi ;;
@@ -3444,7 +3411,7 @@ case "${1:-} ${2:-}" in
                | select(($m | length) > 0 and ($m | all(. as $x | $names | index($x))))) | map_values(.value))}
           | if (.ignored | length) == 0 then del(.ignored) else . end
           | if (.groups | length) == 0 then del(.groups) else . end' ;;
-      ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | ask <project> | list | refresh | journal" ;;
+      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file>"; team_validate "$3" ;; doctor) team_doctor ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | ask <project> | list | refresh | journal | validate <file> | doctor" ;;
     esac ;;
 
   "hooks "*)
@@ -4140,7 +4107,7 @@ case "${1:-} ${2:-}" in
     # The daily deploy: everything with changes. Without --yes it only shows what it would do.
     # Only what is known to have changes is started; what could not be read is named and left out.
     # --when-green: only commits whose CI passed; pending checks are waited for (--wait, default 30m).
-    log_rotate DeployCenter-daily; ! declare -F sched_skip_now >/dev/null || sched_skip_now "$@"   # the job's log rotates; a day of schedule skip-next ends here
+    log_rotate "DeployCenter-$([ "${XPC_SERVICE_NAME:-}" = app.deploycenter.every ] && echo every || echo daily)"; ! declare -F sched_skip_now >/dev/null || sched_skip_now "$@"   # the job's log rotates; a day of schedule skip-next ends here
     yes=""; green=""; maxw=1800; strict=""; byrules=""; dryc=""; only=(); excl=(); platf=""; maxn=0; wfw=""; skipf=""; betw=""
     shift
     while [ $# -gt 0 ]; do
@@ -4435,12 +4402,7 @@ case "${1:-} ${2:-}" in
     else r="$(af_routine)"; echo "${r:-none}"; fi ;;
   "autofix prompt")
     af_prompt ;;
-  "autofix schedule")
-    case "${3:-}" in
-      on) af_schedule_on; echo "Autofix runs every 10 minutes (log: ~/Library/Logs/DeployCenter-autofix.log)." ;;
-      off) af_schedule_off; echo "Autofix no longer runs by itself." ;;
-      *) if af_scheduled; then echo on; else echo off; fi ;;
-    esac ;;
+  "autofix schedule"|"autofix limits") declare -F af_cfg_limits >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; if [ "$2" = schedule ]; then af_cfg_schedule "${@:3}"; else af_cfg_limits "${@:3}"; fi ;;
   "autofix sync")
     # For the app: bring the fires up to date with their PRs (merged, closed, open) without firing,
     # so a row never says "fixing" for a PR that was merged hours ago. A run in progress does it already.
@@ -4458,8 +4420,8 @@ case "${1:-} ${2:-}" in
     # For the app: what is set up, and the newest hand-overs. Never the token itself.
     tok=false; [ -n "$(af_token)" ] && tok=true
     sch=false; af_scheduled && sch=true
-    af_state | jq --arg r "$(af_routine)" --argjson tok "$tok" --argjson sch "$sch" --arg miss "$(job_missing "$AUTOFIX_LABEL")" \
-      '{routine:(if $r == "" then null else $r end), token:$tok, scheduled:$sch, pathMissing:($miss | split(" ") | map(select(. != ""))),
+    af_state | jq --arg r "$(af_routine)" --argjson tok "$tok" --argjson sch "$sch" --arg miss "$(job_missing "$AUTOFIX_LABEL")" --argjson every "$(af_every_minutes 2>/dev/null || echo 10)" --argjson lim "$(af_limits_json 2>/dev/null || echo null)" \
+      '{routine:(if $r == "" then null else $r end), token:$tok, scheduled:$sch, everyMinutes:$every, limits:$lim, pathMissing:($miss | split(" ") | map(select(. != ""))),
         # FEA-018: how hand-overs ended, over all fires kept: a PR opened, merged, the fix deployed.
         summary:{handedOver:([.fires[] | select(.status == "fired")] | length),
                  opened:([.fires[] | select(.pr // .prNumber)] | length),
@@ -4470,7 +4432,7 @@ case "${1:-} ${2:-}" in
           prNumber:(.prNumber // .pr // null), prState:(.prState // (if .mergedSha then "merged" else null end)), prUrl:(.prUrl // null), done:(.done // false), class:(.class // null), reason:(.classReason // null)}))}' ;;
   "autofix list")
     if [ "$json" = 1 ]; then af_state | jq -c '[.fires[] | {at:(.at | todate), project, status, sha:(.sha // null), session:(.session // null), error:(.error // null), reason:(.reason // null), pr:(.pr // null), mergedSha:(.mergedSha // null), redeployedSha:(.redeployedSha // null)}]'; exit 0; fi
-    af_state | jq -r '.fires[] | [(.at | strftime("%Y-%m-%d %H:%M")), .project, .status, ((.sha // "")[0:7]), (.session // .error // .reason // ""), (if .mergedSha then "merged \(.mergedSha[0:7]) (PR #\(.pr)), deploy by hand" elif .redeployedSha then "redeployed \(.redeployedSha[0:7]) (PR #\(.pr))" else "" end)] | @tsv' \
+    af_state | jq -r '.fires[] | [(.at | strflocaltime("%Y-%m-%d %H:%M")), .project, .status, ((.sha // "")[0:7]), (.session // .error // .reason // ""), (if .mergedSha then "merged \(.mergedSha[0:7]) (PR #\(.pr)), deploy by hand" elif .redeployedSha then "redeployed \(.redeployedSha[0:7]) (PR #\(.pr))" else "" end)] | @tsv' \
       | (printf 'WHEN\tPROJECT\tSTATUS\tCOMMIT\tSESSION\tREDEPLOY\n'; cat) | table ;;
   "scan start")
     # scan start <owner/repo> [branch] [--findings <check id>]
@@ -4522,7 +4484,7 @@ case "${1:-} ${2:-}" in
         --only) case "${2:-}" in vercel|render) ;; *) die "Usage: deploys autofix --only <vercel|render> <project>";; esac
                 [ -n "${3:-}" ] || die "Usage: deploys autofix --only <vercel|render> <project>"
                 oplat="$2"; oname="$3"; shift 2;;
-        *) die "Unknown option $1. Usage: deploys autofix [--dry-run] [--only <platform> <project> [--again]] | set-token | routine [<id>] | list | status | sync | prompt | schedule on|off";;
+        *) die "Unknown option $1. Usage: deploys autofix [--dry-run] [--only <platform> <project> [--again]] | set-token | routine [<id>] | list | status | sync | prompt | schedule on [10m|1h]|off | limits [perProject|perDay <n>]";;
       esac; shift
     done
     # --preview (with --only): the text a fire would send, masked; nothing is sent or noted.

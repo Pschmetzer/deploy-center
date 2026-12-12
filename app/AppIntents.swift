@@ -237,10 +237,6 @@ struct DeployCenterShortcuts: AppShortcutsProvider {
                     shortTitle: "Deploy project", systemImageName: "paperplane")
         AppShortcut(intent: DiskFreeIntent(), phrases: ["Free disk space in \(.applicationName)"],
                     shortTitle: "Free space", systemImageName: "internaldrive")
-        AppShortcut(intent: CostsWeekIntent(), phrases: ["Costs this week in \(.applicationName)"],
-                    shortTitle: "Costs this week", systemImageName: "dollarsign.circle")
-        AppShortcut(intent: WeeklyReportPDFIntent(), phrases: ["Weekly report from \(.applicationName)"],
-                    shortTitle: "Weekly report", systemImageName: "doc.richtext")
         // The Mac itself (MacIntents.swift).
         AppShortcut(intent: PauseBrakeIntent(), phrases: ["Pause the load brake in \(.applicationName)"],
                     shortTitle: "Pause load brake", systemImageName: "pause.circle")

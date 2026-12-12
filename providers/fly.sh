@@ -104,14 +104,26 @@ fly_has() {
 }
 
 fly_json() {
-  local apps name ms rows="" row
+  local apps name ms rows="" row tmpd lim n=0 pids=()
   apps="$(fly_apps)" || die "Could not list Fly.io apps"
+  # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
+  tmpd="$(mktemp -d)"; lim=4
+  if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r name; do
     [ -n "$name" ] || continue
-    if ms="$(fly_machines "$name" 2>&1)"; then row="$(jq -nc --arg n "$name" --argjson ms "$ms" '{name:$n, ms:$ms}')"
-    else row="$(jq -nc --arg n "$name" --arg e "$ms" '{name:$n, ms:[], err:$e}')"; fi
-    rows="$rows$row"$'\n'
+    n=$((n + 1))
+    (
+      if ms="$(fly_machines "$name" 2>&1)"; then row="$(jq -nc --arg n "$name" --argjson ms "$ms" '{name:$n, ms:$ms}')"
+      else row="$(jq -nc --arg n "$name" --arg e "$ms" '{name:$n, ms:[], err:$e}')"; fi
+      printf '%s\n' "$row" > "$tmpd/$n"
+    ) &
+    pids+=("$!")
+    # Only these jobs are waited for (not others of the calling shell).
+    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
   done < <(printf '%s' "$apps" | jq -r '.apps[].name')
+  # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
+  wait ${pids[@]+"${pids[@]}"}
+  rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
   printf '%s' "$rows" | jq -s "$FLY_JQ"'
     map(. as $a | ($a.ms | live) as $m
       | ($m | sort_by(.updated_at // "") | last // {}) as $new
@@ -169,7 +181,7 @@ fly_deploy_json() {
 }
 
 # One TSV line from a machine: <id> <phase> <state>.
-fly_tsv() { jq -r "$FLY_JQ"'if . == null then "none\t\t?" else "\(.id)\t\(.state | phase)\t\(.state)" end'; }
+fly_tsv() { jq -r "$FLY_JQ"'if . == null then "none\t\tnone" else "\(.id)\t\(.state | phase)\t\(.state)" end'; }
 
 fly_status() {
   local app="$1" d="${2:-}" m
@@ -179,7 +191,11 @@ fly_status() {
   printf '%s' "$m" | jq -e 'type == "object" and has("id") and has("state")' >/dev/null 2>&1 || die "Fly.io answered without a machine for $d"
   printf '%s\n' "$m" | fly_tsv
 }
-fly_cli_status() { fly_call GET "/apps/$1/machines/$2"; }
+fly_cli_status() {
+  fly_valid "${1:-}" && [ -n "${2:-}" ] || die "Usage: status <app> <machine id>"
+  case "$2" in *[!A-Za-z0-9]*) die "Fly.io: odd machine id \"$2\"" ;; esac
+  fly_call GET "/apps/$1/machines/$2" || die "Fly.io: could not read machine $2"
+}
 
 fly_latest() {
   local ms
@@ -187,7 +203,10 @@ fly_latest() {
   ms="$(fly_machines "$1")" || die "Fly.io: could not read the machines of $1"
   printf '%s' "$ms" | jq -c "$FLY_JQ"'live | sort_by(.updated_at // "") | last // null' | fly_tsv
 }
-fly_cli_latest() { fly_machines "$1"; }
+fly_cli_latest() {
+  fly_valid "${1:-}" || die "Fly.io: \"${1:-}\" is not an app name"
+  fly_machines "$1" || die "Fly.io: could not read the machines of $1"
+}
 
 fly_url() {
   fly_valid "$1" || die "Fly.io: \"$1\" is not an app name"

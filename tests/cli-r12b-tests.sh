@@ -173,8 +173,7 @@ expect "completion: flags of a provider verb" "$(bcomp deploys vercel deploy web
 expect "completion: the path of the names file is quoted for the shell (%q)" "$(DEPLOYS_CONFIG="$tmp/conf ig" cli completion bash | grep -c 'conf\\ ig/names')" "1"
 
 # --- watch: with a fake platform (a function), in a subshell because it exits ---
-# shellcheck disable=SC2034  # read by watch_main
-resolve() { PLAT=fake; PID=x; PNAME=x; }
+resolve() { export PLAT=fake PID=x PNAME=x; }
 FAKE_MODE=ready
 fake_latest() { case "$FAKE_MODE" in
   ready) printf 'd1\tready\tready\n' ;; failed) printf 'd1\tfailed\tfailed\n' ;; canceled) printf 'd1\tcanceled\tcanceled\n' ;;
@@ -231,6 +230,14 @@ jq '.files["budget.json"].token = "ghp_abcdefgh1234567890abcdefgh1234567890"' "$
 expect "config import: a file with a key in it is refused" "$(cli config import "$tmp/cfg-key.json" --yes >/dev/null 2>"$tmp/ci.err"; echo $?; grep -c 'looks like a key' "$tmp/ci.err")" $'1\n1'
 jq '.files["../evil.json"] = {}' "$tmp/cfg.json" > "$tmp/cfg-evil.json"
 expect "config import: a file name outside the list is refused" "$(cli config import "$tmp/cfg-evil.json" --yes >/dev/null 2>&1; echo $?)" "1"
+expect "config import: the line of the key is named" "$(grep -c '(line [0-9]*)' "$tmp/ci.err")" "1"
+ciu() { cli config import "$1" --yes >/dev/null 2>&1; }
+jq -n '{kind:"deploys-config",version:1,files:{"budget.json":{monthlyUsd:60}}}' > "$tmp/cfg2.json"
+jq -n '{kind:"deploys-config",version:1,files:{"budget.json":{monthlyUsd:70}}}' > "$tmp/cfg3.json"
+ciu "$tmp/cfg2.json"; ciu "$tmp/cfg3.json"
+expect "config import: each import keeps its own backup" "$(cat "$DEPLOYS_CONFIG"/budget.json.bak.* | jq -r .monthlyUsd | sort | tr '\n' ' ')" "50 60 "
+jq -n '{kind:"deploys-config",version:1,files:{"budget.json prices.json":1}}' > "$tmp/cfg-space.json"
+expect "config import: a name with a space is one name" "$(cli config import "$tmp/cfg-space.json" --yes >/dev/null 2>&1; echo $?)" "1"
 
 # --- digest and savings as Markdown ---
 now="$(date +%s)"; at="$(date -u -d "@$((now - 3600))" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$((now - 3600))" +%Y-%m-%dT%H:%M:%SZ)"

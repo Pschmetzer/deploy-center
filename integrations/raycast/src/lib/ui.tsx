@@ -10,11 +10,13 @@ import {
   List,
   Toast,
   confirmAlert,
+  getPreferenceValues,
   open,
   openExtensionPreferences,
   showToast,
 } from "@raycast/api";
 import { aiPrompt } from "./log";
+import { deployPreviewLines, snoozeUntil } from "./text";
 import {
   DeploysError,
   DeploysErrorKind,
@@ -22,10 +24,13 @@ import {
   cancelBuild,
   deploy,
   deployCenterURL,
+  deployPreview,
   openProject,
   platformLabel,
   releaseNotes,
   rollback,
+  snooze,
+  unsnooze,
 } from "./deploys";
 
 export const INSTALL_URL = "https://github.com/Pschmetzer/deploy-center#readme";
@@ -128,7 +133,7 @@ async function openWithToast(name: string, projectRef: string, dashboard: boolea
   }
 }
 
-async function copyNotes(name: string, projectRef: string) {
+export async function copyNotes(name: string, projectRef: string) {
   const toast = await showToast({ style: Toast.Style.Animated, title: `Reading release notes for ${name}` });
   try {
     const notes = await releaseNotes(projectRef);
@@ -205,9 +210,21 @@ export async function confirmAndDeploy(
   detail: string,
   onDone?: () => void,
 ) {
+  // What the CLI knows about this deploy (risk, window, rule, budget, checklist), read first; it starts nothing.
+  let extra: string[] = [];
+  if (getPreferenceValues<{ previewBeforeDeploy?: boolean }>().previewBeforeDeploy !== false) {
+    const toast = await showToast({ style: Toast.Style.Animated, title: `Checking ${p.name}` });
+    extra = deployPreviewLines(await deployPreview(p.projectRef ?? p.name));
+    await toast.hide();
+  }
   const ok = await confirmAlert({
     title: `Deploy ${p.name}?`,
-    message: `${platformLabel(p.platform)} builds the newest commit to production.${detail ? `\n\n${detail}` : ""}`,
+    message:
+      `${platformLabel(p.platform)} builds the newest commit to production.` +
+      [detail, ...extra]
+        .filter(Boolean)
+        .map((l) => `\n\n${l}`)
+        .join(""),
     icon: { source: "extension-icon.png" },
     primaryAction: { title: "Deploy", style: Alert.ActionStyle.Destructive },
   });
@@ -319,4 +336,61 @@ export function ProjectActions(props: { name: string; projectRef?: string; onRef
       </ActionPanel.Section>
     </>
   );
+}
+
+const SNOOZE_FOR: { title: string; duration: string }[] = [
+  { title: "6 Hours", duration: "6h" },
+  { title: "1 Day", duration: "1d" },
+  { title: "3 Days", duration: "3d" },
+  { title: "1 Week", duration: "7d" },
+];
+
+// "Snooze…": leave a waiting project out of Waiting Deploys, the menu bar and Deploy All Changed for a while
+// (`deploys snooze`). It deploys nothing and is undone from the toast (or with `deploys snooze <p> --undo`).
+export function SnoozeAction(props: { name: string; projectRef: string; onDone: () => void }) {
+  return (
+    <ActionPanel.Submenu title="Snooze…" icon={Icon.Clock} shortcut={{ modifiers: ["cmd", "shift"], key: "z" }}>
+      {SNOOZE_FOR.map((s) => (
+        <Action
+          key={s.duration}
+          title={s.title}
+          onAction={() => snoozeWithToast(props.name, props.projectRef, s.duration, props.onDone)}
+        />
+      ))}
+    </ActionPanel.Submenu>
+  );
+}
+
+async function snoozeWithToast(name: string, projectRef: string, duration: string, onDone: () => void) {
+  const toast = await showToast({ style: Toast.Style.Animated, title: `Snoozing ${name}` });
+  try {
+    const said = await snooze(projectRef, duration);
+    toast.style = Toast.Style.Success;
+    toast.title = `${name} snoozed`;
+    toast.message = snoozeUntil(said);
+    toast.primaryAction = {
+      title: "Undo",
+      onAction: async (t) => {
+        try {
+          await unsnooze(projectRef);
+          t.style = Toast.Style.Success;
+          t.title = `${name} counts as waiting again`;
+          t.message = undefined;
+          t.primaryAction = undefined;
+        } catch (e) {
+          t.style = Toast.Style.Failure;
+          t.title = `${name} is still snoozed`;
+          t.message = errorMessage(e);
+        } finally {
+          onDone();
+        }
+      },
+    };
+  } catch (e) {
+    toast.style = Toast.Style.Failure;
+    toast.title = `${name} not snoozed`;
+    toast.message = errorMessage(e);
+  } finally {
+    onDone();
+  }
 }

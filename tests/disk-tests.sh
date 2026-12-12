@@ -667,7 +667,7 @@ git -C "$sc/acme-git" init -q && git -C "$sc/acme-git" -c user.email=t@t -c user
 touch "$sc/acme-git/dirty"
 find "$sc"/acme-old "$sc"/acme-busy "$sc"/acme-pg "$sc"/acme-git -exec touch -h -t 202001010000 {} + 2>/dev/null
 touch -h -t 202001010000 "$sc/acme-link"
-scr() { (CONFIG_DIR="$DEPLOYS_CONFIG"; DEPLOYS_DISK_PS="node $sc/acme-busy/run.js"; DEPLOYS_DISK_LSOF=""; . lib/disk.sh; disk_transcript_days() { echo 3; }; disk_scratch_list 2>/dev/null) | sed "s#^$(cd "$HOME" && pwd -P)/##" | sort | tr '\n' ' '; }
+scr() { (CONFIG_DIR="$DEPLOYS_CONFIG"; export DEPLOYS_DISK_PS="node $sc/acme-busy/run.js" DEPLOYS_DISK_LSOF=""; . lib/disk.sh; disk_transcript_days() { echo 3; }; disk_scratch_list 2>/dev/null) | sed "s#^$(cd "$HOME" && pwd -P)/##" | sort | tr '\n' ' '; }
 echo '{}' > "$DEPLOYS_CONFIG/disk.json"
 expect "scratch: nothing without scratchDirs" "$(scr)" ""
 echo '{"scratchDirs":["~/.cache/acme-*","'"$tmp"'/outside/*"]}' > "$DEPLOYS_CONFIG/disk.json"
@@ -739,7 +739,8 @@ mkdir -p "$HOME/Downloads/a/b/c" "$HOME/Desktop" "$HOME/Documents"
 for f in Downloads/old-tool.dmg Downloads/fresh.dmg Downloads/a/b/deep.pkg Downloads/a/b/c/too-deep.xip Desktop/mounted.dmg Documents/Phone.ipsw Downloads/notes.txt; do echo x > "$HOME/$f"; done
 old "$HOME/Downloads/old-tool.dmg" "$HOME/Downloads/a/b/deep.pkg" "$HOME/Downloads/a/b/c/too-deep.xip" "$HOME/Desktop/mounted.dmg" "$HOME/Documents/Phone.ipsw" "$HOME/Downloads/notes.txt"
 plan="$(json=1 cli disk clear installers --json)"
-expect "installers: plan" "$(echo "$plan" | jq -r '[.items[].name] | sort | join(",")')" "~/Documents/Phone.ipsw,~/Downloads/a/b/deep.pkg,~/Downloads/old-tool.dmg"
+tl='~'
+expect "installers: plan" "$(echo "$plan" | jq -r '[.items[].name] | sort | join(",")')" "$tl/Documents/Phone.ipsw,$tl/Downloads/a/b/deep.pkg,$tl/Downloads/old-tool.dmg"
 expect "installers: the plan moves nothing" "$([ -f "$HOME/Downloads/old-tool.dmg" ] && echo kept)" kept
 mkdir -p "$HOME/.Trash"; echo y > "$HOME/.Trash/old-tool.dmg"
 res="$(json=1 cli disk clear installers --yes --json)"
@@ -924,7 +925,7 @@ expect "idle apply: without --yes nothing moves" "$(ls "$IC/lora-alpha" | wc -l 
 res="$(DEPLOYS_IDLE_MIN_MB=0 json=1 cli disk idle apply "$IC/lora-alpha" --yes --json)"
 expect "idle apply: result" "$(echo "$res" | jq -c '{moved, count, failed}')" '{"moved":true,"count":3,"failed":0}'
 expect "idle apply: only the planned paths left" "$(ls "$IC/lora-alpha" | tr '\n' ' ')" "config.yaml demo.safetensors "
-expect "idle apply: they are in the Trash" "$(ls "$HOME/.Trash" | grep -c '^demo_0')" 3
+expect "idle apply: they are in the Trash" "$(ls "$HOME/.Trash" | awk '/^demo_0/{n++} END{print n+0}')" 3
 expect "idle apply: the list drops the folder" "$(jq -r '[.folders[].name] | index("lora-alpha")' "$DEPLOYS_CONFIG/disk/idle.json")" null
 touch -t 202001020304 "$IC/zoo/bench-sort/run.py"; rnd "$IC/zoo/bench-sort/samples/m2.npy" 1000; touch -t 202001020304 "$IC/zoo/bench-sort/samples/m2.npy" "$IC/zoo/bench-sort/samples"
 rm -rf "$IC/zoo/bench-sort/venv"
@@ -1070,14 +1071,14 @@ expect "git-share: the clone shrank" "$([ "$af" -lt "$b4" ] && echo smaller || e
 expect "git-share: fsck passes" "$(git -C "$DEPLOYS_CONFIG/prscheck/acme-app" fsck --connectivity-only >/dev/null 2>&1 && echo ok)" ok
 expect "git-share: a running check is left alone" "$([ -s "$DEPLOYS_CONFIG/prscheck/acme-busy/.git/objects/info/alternates" ] && echo shared || echo left)" left
 touch -t 202001010000 "$DEPLOYS_CONFIG/scan/repos/acme-app/.git/HEAD" "$DEPLOYS_CONFIG/scan/repos/acme-busy/.git/HEAD"; rm -f "$DEPLOYS_CONFIG"/scan/repos/*/.git/FETCH_HEAD
-mirrors="$((CONFIG_DIR="$DEPLOYS_CONFIG"; SCAN_DIR="$DEPLOYS_CONFIG/scan"; PRSCHECK_DIR="$DEPLOYS_CONFIG/prscheck"; . lib/disk.sh; . lib/diskgitshare.sh; disk_own_list scan-mirrors) | sed 's#.*/##' | tr '\n' ' ')"
+mirrors="$( (export CONFIG_DIR="$DEPLOYS_CONFIG" SCAN_DIR="$DEPLOYS_CONFIG/scan" PRSCHECK_DIR="$DEPLOYS_CONFIG/prscheck"; . lib/disk.sh; . lib/diskgitshare.sh; disk_own_list scan-mirrors) | sed 's#.*/##' | tr '\n' ' ')"
 expect "git-share: a lending scan clone is kept, the other may go" "$mirrors" "acme-busy "
 (PRSCHECK_DIR="$DEPLOYS_CONFIG/prscheck"; . lib/prscheck.sh 2>/dev/null; prscheck_alt_ok "$DEPLOYS_CONFIG/prscheck/acme-app") && r1=ok || r1=broken
 mv "$DEPLOYS_CONFIG/scan/repos/acme-app" "$tmp/gs/moved"
 (PRSCHECK_DIR="$DEPLOYS_CONFIG/prscheck"; . lib/prscheck.sh 2>/dev/null; prscheck_alt_ok "$DEPLOYS_CONFIG/prscheck/acme-app") && r2=ok || r2=broken
 expect "git-share: a missing lender is noticed (the clone is made again)" "$r1 $r2" "ok broken"
 mkdir -p "$DEPLOYS_CONFIG/prscheck/acme-app/node_modules/x"
-dd="$((CONFIG_DIR="$DEPLOYS_CONFIG"; PRSCHECK_DIR="$DEPLOYS_CONFIG/prscheck"; clean_cfg() { :; }; . lib/diskdedupe.sh; disk_dedupe_dirs) | sed 's#.*/prscheck/##' | tr '\n' ' ')"
+dd="$( (export CONFIG_DIR="$DEPLOYS_CONFIG" PRSCHECK_DIR="$DEPLOYS_CONFIG/prscheck"; clean_cfg() { :; }; . lib/diskdedupe.sh; disk_dedupe_dirs) | sed 's#.*/prscheck/##' | tr '\n' ' ')"
 expect "dedupe: the check clones' node_modules are looked at, not while a check runs" "$dd" "acme-app/node_modules "
 rm -rf "$gs" "$DEPLOYS_CONFIG/scan" "$DEPLOYS_CONFIG/prscheck"
 
