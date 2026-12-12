@@ -3,6 +3,19 @@
 ## Unreleased
 
 - Settings: the idle hours after which finished Claude sessions may be ended (1 to 48, default 4) are a stepper; it writes `idleHours` in `desktop-sessions.json`, which the CLI, the MCP server and the menu read.
+- Main list: ⌥⌘Y copies the name of the highlighted row.
+- Main list: ⌥⌘J copies the note of the highlighted row.
+- Claude Code sessions window: is:long in the search finds sessions running for over eight hours.
+- Claude Code sessions window: right-clicking "Copy report" copies the folder paths of all running sessions.
+- Claude Code sessions window: "Mute all …" mutes every running session after a question.
+- Claude Code sessions window: right-clicking a "Just ended" line can copy its folder path.
+- Claude Code sessions window: the copied report names the sessions' own names.
+- `deploys snooze <project> --until`: the end is stored exactly as given (it could be one second late)
+- Claude Code sessions window: the Templates menu can remember the typed message as an own template.
+- Claude Code sessions window: a message unread for over 10 minutes turns orange.
+- Claude Code sessions window: is:heavy and is:unread in the search.
+- Main list: ⌥⌘L copies the error of the highlighted row's failed deploy.
+- Main list: ⌥⌘V copies the waiting commits of the highlighted row.
 - Claude Code sessions window: is:pinned and is:muted in the search.
 - Claude Code sessions: notifications name a session by its own name when it has one.
 - Claude Code sessions window: a button copies the running commands of all sessions (masked).
@@ -26,7 +39,9 @@
 - Team: approvals can expire. `"approvalsValidHours": 24` in `deploy-center.json` counts a review or label for 24 hours after it was given; an older one is named in the refusal ("Ask again"). A Mac can shorten the hours, not lengthen them; the team journal keeps when each approval was given and which had expired.
 - Vercel and Render showed as off and the window stayed empty when no providers file existed (macOS bash). Fixed.
 - `deploys disk clear hf-old`: deletes revisions in the Hugging Face hub cache that no ref points to, with the blobs only they use; the current revision of each model stays. The plan (`--json`) lists the models and GB. In Free Disk Space: "Old model revisions (Hugging Face)", with confirmation
+- Reading a platform's list keeps the names for tab completion with 2 jq instead of 3 jq, grep, sort and 2 mktemp (about 40% quicker per read); a broken names.json is rebuilt on the next read instead of staying broken
 - Claude Code sessions window: is:named in the search finds sessions with an own name.
+- Netlify reads its sites' deploys `DEPLOYS_PARALLEL` at a time like the other platforms (it was always 8); Amplify, Coolify and DigitalOcean work out that limit once per read instead of once per app
 - The app's Claude Code session lines (local every minute, desktop every 5 minutes) and the deploy-freeze footer also ask less often on battery in the background and while the Mac is overloaded, like the main refresh
 - Main list: ⌥⌘D opens the dashboard of the highlighted row at its host.
 - Main list: ⌥⌘X turns "Critical" on or off for the highlighted row.

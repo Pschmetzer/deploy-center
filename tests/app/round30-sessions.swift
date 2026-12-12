@@ -64,3 +64,19 @@ import Foundation
     expect("30-8 muted", SessionControlText.matches(a, "is:muted", muted: true), true)
     expect("30-8 count", SessionControlText.searchCount([a, b], "is:pinned", labels: [:], demo: false, pinned: ["b"]) ?? "nil", L("1 of 2", "1 von 2"))
 }
+
+@MainActor func suite_round30_commitskey() {
+    // 9: the toast, and the key in the shortcut sheet once.
+    expect("30-9 toast", ListKeys.commitsToast(name: "shop"), L("Waiting commits of shop copied", "Wartende Commits von shop kopiert"))
+    expect("30-9 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘V" }.count, 1)
+}
+
+@MainActor func suite_round30_errorkey() {
+    // 10: only a failed deploy with a message; masked as in the menu.
+    var failed = item(.vercel); failed.state = .failed("Build failed with ghp_abcdefghijklmnopqrstuvwxyz0123")
+    expect("30-10 masked", ListKeys.errorText(failed) ?? "nil", "app: Build failed with [GITHUB TOKEN]")
+    var empty = item(.vercel); empty.state = .failed("")
+    expect("30-10 no message", ListKeys.errorText(empty) ?? "nil", "nil")
+    expect("30-10 not failed", ListKeys.errorText(item(.vercel)) ?? "nil", "nil")
+    expect("30-10 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘L" }.count, 1)
+}
