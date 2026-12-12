@@ -36,8 +36,9 @@ function start(env = {}, { elicit = null } = {}) {
       const msg = JSON.parse(line);
       if (msg.method === "elicitation/create") {
         s.asked.push(msg.params);
-        const result = elicit ? elicit(msg.params) : { action: "decline" };
-        child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result }) + "\n");
+        // An answer may be a promise: a human who takes a moment.
+        Promise.resolve(elicit ? elicit(msg.params) : { action: "decline" }).then((result) =>
+          child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result }) + "\n"));
         continue;
       }
       if (msg.method) continue; // other requests or notifications from the server
@@ -684,6 +685,18 @@ const both = await Promise.all([s.call("deploys_deploy", { project: "app-web" })
 check("two deploys at once: the second is refused", both.filter((x) => x.error && /already in progress/.test(x.text)).length === 1 &&
   both.filter((x) => !x.error).length === 1, JSON.stringify(both));
 s.stop();
+// While the human has not answered yet, a second call is told so, not "in progress".
+{
+  const slow = (p) => new Promise((res) => setTimeout(() => res(yes(p)), 800));
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_MAX_DEPLOYS: "5" }, { elicit: slow });
+  await s.init();
+  const first = s.call("deploys_deploy", { project: "app-web" });
+  while (!s.asked.length) await new Promise((res) => setTimeout(res, 20));
+  const second = await s.call("deploys_rollback", { project: "app-web" });
+  check("a call while the human has not answered says so", second.error && /waiting for the human's answer to "Deploy vercel:app-web/.test(second.text) && !/in progress/.test(second.text), second.text);
+  check("the first call goes on after the answer", !(await first).error);
+  s.stop();
+}
 
 // Preview-only.
 s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "preview" }, { elicit: yes });

@@ -229,7 +229,8 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
   { "permissions": { "ask": ["mcp__deploys__deploys_deploy", "mcp__deploys__deploys_rollback"] } }
   ```
 - **One at a time, a limit, and a list.** A second deploy or rollback while one is starting is
-  refused. One server process starts at most `DEPLOYS_MCP_MAX_DEPLOYS` deploys plus rollbacks
+  refused; while the human has not answered the server's question yet, the refusal says so (and
+  names the question) instead of "in progress". One server process starts at most `DEPLOYS_MCP_MAX_DEPLOYS` deploys plus rollbacks
   (default 3), so an agent cannot deploy in a loop after one yes; restart the server or deploy the
   rest in Deploy Center. With `DEPLOYS_MCP_ALLOW_PROJECTS=web,vercel:api` only those projects can
   be deployed or rolled back.
