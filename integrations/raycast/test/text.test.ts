@@ -10,7 +10,9 @@ import {
   classify,
   cliEnv,
   costText,
+  deployPreviewLines,
   helpHasRollbackDry,
+  parseDeployPreview,
   historyLine,
   parseCaps,
   parseRollbackDry,
@@ -253,4 +255,29 @@ test("parseRollbackDry: only an answer that says nothing started", () => {
   assert.equal(parseRollbackDry('{"known":true,"started":true,"target":{"id":"d"}}'), null);
   assert.equal(parseRollbackDry('{"known":false,"started":false,"target":null}')?.known, false);
   assert.equal(parseRollbackDry("not json"), null);
+});
+
+test("deploy preview: the question's lines, from an answer that started nothing", () => {
+  const pv = parseDeployPreview(
+    JSON.stringify({
+      verdict: "blocked",
+      startedNothing: true,
+      risk: { level: "red", reasons: ["a migration: db/001.sql", 7] },
+      freeze: { denied: true, reason: "release freeze" },
+      rule: { name: "weekend", action: "hold" },
+      budget: { monthlyUsd: 50, spentUsd: 61.5, over: true },
+      checklist: ["smoke test the checkout"],
+    }),
+  );
+  assert.deepEqual(deployPreviewLines(pv), [
+    "The deploy window is closed (release freeze): the start will be refused.",
+    'Rule "weekend" says hold.',
+    "Over the monthly budget: $61.50 of $50.00 spent.",
+    "Risk: high · a migration: db/001.sql",
+    "Your checklist: smoke test the checkout",
+  ]);
+  assert.deepEqual(deployPreviewLines(null), []);
+  assert.deepEqual(deployPreviewLines(parseDeployPreview('{"verdict":"ok","startedNothing":true}')), []);
+  assert.equal(parseDeployPreview('{"verdict":"ok","startedNothing":false}'), null);
+  assert.equal(parseDeployPreview("Error: Unknown command preview"), null);
 });

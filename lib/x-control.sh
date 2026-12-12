@@ -33,12 +33,13 @@
 #   deploys control watch [--every S] [--count N] [--stuck-min N] [--stuck] [--waiting] [--folder name] [--notify]
 #                                                   the list again every S seconds (default 5) until Ctrl-C, or N times,
 #                                                   with the filters of list; --notify runs `alert` each round
-#   deploys control alert [--stuck-min N] [--asking-min N] [--waiting-min N]
+#   deploys control alert [--stuck-min N] [--asking-min N] [--waiting-min N] [--budget-min N]
 #                                                   one desktop notification per stuck session, with its folder (the
 #                                                   usual way: macOS, DEPLOYS_NOTIFY_CMD); the same hang only once; none during
 #                                                   DEPLOYS_CONTROL_QUIET hours ("22-7"), told after them; also once per
 #                                                   permission question open over N min (default 10), never answered;
-#                                                   --waiting-min (or DEPLOYS_CONTROL_WAITING_MIN): once per finished turn
+#                                                   --waiting-min (or DEPLOYS_CONTROL_WAITING_MIN): once per finished turn;
+#                                                   --budget-min: once per session that runs longer than N min (only told)
 #   deploys control log <session> [--last N]       what Deploy Center handed that session, when and at which step
 #                                                   (the last N, default 20); read only
 #   deploys control unsend <session>                withdraw the messages that session has not read yet
@@ -194,21 +195,22 @@ control_send() {
   chmod 600 "$box" 2>/dev/null || true
 }
 
-# control_alert [<stuck minutes>] [<asking minutes>] [<waiting minutes>]: notify each stuck live session once per hang
+# control_alert [<stuck minutes>] [<asking minutes>] [<waiting minutes>] [<budget minutes>]: notify each stuck live session once per hang
 # (the session and the start of the hung call, or of its silence, is the key in <config>/control/alerted.json), each
 # permission question open longer than <asking minutes> (default 10) once per question: only told, never answered;
 # and, only when <waiting minutes> (or DEPLOYS_CONTROL_WAITING_MIN) is set, each session whose turn ended that long ago
-# once per turn. Prints what it told.
+# once per turn; with <budget minutes>, each session older than that once. Prints what it told.
 control_alert() {
   local rows seen ev msgs line key failed="" am="${2:-10}" wm="${3:-${DEPLOYS_CONTROL_WAITING_MIN:-}}" f="$CONTROL_DIR/alerted.json"
   case "$am" in ''|*[!0-9]*) am=10 ;; esac
   case "$wm" in ''|*[!0-9]*) wm=-1 ;; esac   # off unless set: a finished session is told only when asked for
+  local bm="${4:-}"; case "$bm" in ''|*[!0-9]*) bm=-1 ;; esac
   # quiet hours: nothing is told and nothing marked as told, so a hang that lasts is told once they are over
   control_quiet && return 0
   rows="$(control_rows "${1:-}")"
   seen='{}'; [ -s "$f" ] && jq -e 'type == "object"' "$f" >/dev/null 2>&1 && seen="$(cat "$f")"
   # what to tell now: [{key, value, title, msg}]; one that is over drops out of the file, so a new one is told again
-  ev="$(jq -c --argjson am "$am" --argjson wm "$wm" '[.[] | (.cwd | split("/") | map(select(. != "")) | last // "?") as $dir
+  ev="$(jq -c --argjson am "$am" --argjson wm "$wm" --argjson bm "$bm" --argjson now "$(date +%s)" '[.[] | (.cwd | split("/") | map(select(. != "")) | last // "?") as $dir
     | (select(.stuck and .state == "working")
        | {key: .session, value: "\(.session):\(.bash.since // ("idle" + ((.lastAt // 0) | tostring)))",
           title: "Claude Code session stuck in", msg: "\($dir): \(.reason)"}),
@@ -217,7 +219,10 @@ control_alert() {
           msg: "\($dir): a permission question is open for \(.askingS / 60 | floor) min (answer it in the session)"}),
       (select($wm >= 0 and .waitingS != null and (.askingS == null or .asking.kind != "permission") and .waitingS >= $wm * 60)
        | {key: "wait:\(.session)", value: "\(.session):wait\(.waitingSince // .lastAt // 0)", title: "Claude Code session done in",
-          msg: "\($dir): done, waits for you for \(.waitingS / 60 | floor) min"})]' <<<"$rows")"
+          msg: "\($dir): done, waits for you for \(.waitingS / 60 | floor) min"}),
+      (select($bm >= 0 and .startedAt != null and .state != "ended" and .state != "gone" and ($now - .startedAt) >= $bm * 60)
+       | {key: "budget:\(.session)", value: "\(.session):\(.startedAt)", title: "Claude Code session over its time budget in",
+          msg: "\($dir): runs for \(($now - .startedAt) / 60 | floor) min, the budget is \($bm)"})]' <<<"$rows")"
   msgs="$(jq -r --argjson seen "$seen" '.[] | select($seen[.key] != .value) | "\(.key)\t\(.title)\t\(.msg)"' <<<"$ev")"
   while IFS= read -r line; do
     [ -n "$line" ] || continue
@@ -514,17 +519,19 @@ x_control_main() {
       ;;
     alert)
       n=10
+      local budget=""
       while [ "$#" -gt 0 ]; do
         case "$1" in
           --stuck-min) min="${2:-}"; shift ;;
           --asking-min) n="${2:-}"; shift ;;
           --waiting-min) note="${2:-}"; case "$note" in ''|*[!0-9]*) die_usage "--waiting-min takes minutes." ;; esac; shift ;;
-          *) die_usage "Usage: deploys control alert [--stuck-min N] [--asking-min N] [--waiting-min N]" ;;
+          --budget-min) budget="${2:-}"; case "$budget" in ''|*[!0-9]*) die_usage "--budget-min takes minutes." ;; esac; shift ;;
+          *) die_usage "Usage: deploys control alert [--stuck-min N] [--asking-min N] [--waiting-min N] [--budget-min N]" ;;
         esac; shift
       done
       case "$min" in ''|*[!0-9]*) min="" ;; esac
       case "$n" in ''|*[!0-9]*) die_usage "--asking-min takes minutes." ;; esac
-      text="$(control_alert "$min" "$n" "$note")"
+      text="$(control_alert "$min" "$n" "$note" "$budget")"
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$text" | jq -Rsc --argjson q "$(control_quiet && echo true || echo false)" 'split("\n") | map(select(length > 0)) | {notified: ., quiet: $q}'
       elif control_quiet; then echo "Quiet hours ($DEPLOYS_CONTROL_QUIET): no notification now; a hang that lasts is told after them."
       elif [ -n "$text" ]; then printf 'Notified: %s\n' "$text"
