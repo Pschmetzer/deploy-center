@@ -93,7 +93,7 @@ In the provider file they are `coolify_off`, `coolify_deploy_json` and so on.
 | `deploys coolify deploy <app> [--sha <commit>]` | Queue a deploy, optionally of one commit |
 | `deploys coolify status <deployment>` | One deployment |
 | `deploys coolify cancel <deployment>` | Cancel a queued or running deployment |
-| `deploys coolify rollback <app>` | Back to the commit before the live one |
+| `deploys coolify rollback <app>` | Back to the commit before the live one; `deploys rollback <app> --dry-run` names that deployment first and starts nothing |
 | `deploys coolify logs <app> [lines] [--id <deployment>]` | Build log (needs `read:sensitive`) |
 | `deploys coolify logs <app> [lines] --runtime` | The running container's log |
 | `deploys coolify url <app> [--dashboard]` | The app's first domain, or its page in Coolify |

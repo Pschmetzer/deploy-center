@@ -30,6 +30,8 @@
 # DEPLOYS_STRANDED_NOW fixes the clock, DEPLOYS_STRANDED_NO_PERF=1 skips the load check, gh and claude are stubs on PATH
 # (DEPLOYS_STRANDED_NO_AGENTS=1 skips `claude agents`).
 
+# shellcheck source=lib/x-joblock.sh
+declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
 STRANDED_MAX_FILES="${DEPLOYS_STRANDED_MAX_FILES:-300}"
 STRANDED_MAX_KB="${DEPLOYS_STRANDED_MAX_KB:-5120}"
 STRANDED_RECENT_MIN="${DEPLOYS_STRANDED_RECENT_MIN:-60}"
@@ -316,16 +318,15 @@ stranded_auto() {
   idle="$(stranded_num "$(stranded_cfg .idleHours)" 24)"; pub="$(stranded_cfg .public)"
   mkdir -p "$CONFIG_DIR/locks"
   local lock="$CONFIG_DIR/locks/rescue.lock"
-  lock_clear_stale "$lock" 3600
-  if ! mkdir "$lock" 2>/dev/null; then echo "Another rescue run is going on." >&2; [ "${json:-0}" != 1 ] || echo '{"ranAt":null,"busy":true,"items":[]}'; return 0; fi
-  trap_add "rmdir '$lock' 2>/dev/null || true"
+  if ! job_lock "$lock"; then echo "Another rescue run is going on." >&2; [ "${json:-0}" != 1 ] || echo '{"ranAt":null,"busy":true,"items":[]}'; return 0; fi
+  trap_fn job_unlock "$lock"
   # The day's count: rescue-state.json {"day":"YYYY-MM-DD","count":n,"refused":{"<folder>":"<problems>"}}.
   local st="$CONFIG_DIR/rescue-state.json" day count refused
   day="$(date -u -r "$(stranded_now)" +%Y-%m-%d 2>/dev/null || date -u +%Y-%m-%d)"
   count="$( [ -f "$st" ] && jq -r --arg d "$day" 'if .day == $d then .count // 0 else 0 end' "$st" 2>/dev/null || echo 0)"
   refused="$( [ -f "$st" ] && jq -c '.refused // {}' "$st" 2>/dev/null || echo '{}')"; [ -n "$refused" ] || refused='{}'
   if ! STRANDED_AGENTS="$(stranded_agent_cwds)"; then
-    rmdir "$lock" 2>/dev/null || true; trap_pop
+    job_unlock "$lock"; trap_pop
     if [ "${json:-0}" = 1 ]; then echo '{"ranAt":null,"skipped":"claude agents --json gave no answer","items":[]}'
     else echo "Not now: claude agents --json gave no answer, so it is unclear which folders are in use."; fi
     return 0
@@ -333,7 +334,7 @@ stranded_auto() {
   export STRANDED_AGENTS
   local scan; scan="$(stranded_scan)"
   if [ -n "$(jq -r '.skipped // empty' <<<"$scan")" ]; then
-    rmdir "$lock" 2>/dev/null || true; trap_pop
+    job_unlock "$lock"; trap_pop
     if [ "${json:-0}" = 1 ]; then jq -c '{ranAt: null, skipped, items: []}' <<<"$scan"; else echo "Not now: $(jq -r .skipped <<<"$scan")."; fi
     return 0
   fi
@@ -380,7 +381,7 @@ stranded_auto() {
     journal_add cli repos live "Automatic rescue: $(jq -r '.summary | "\(.rescued) rescued, \(.refused) refused, \(.public) public (left), \(.capped) for later"' <<<"$res")" 2>/dev/null || true
   fi
   printf '%s\n' "$res" > "$CONFIG_DIR/rescue-last.json.tmp" && mv -f "$CONFIG_DIR/rescue-last.json.tmp" "$CONFIG_DIR/rescue-last.json"
-  rmdir "$lock" 2>/dev/null || true; trap_pop
+  job_unlock "$lock"; trap_pop
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$res"; return 0; fi
   jq -r '
     (.items[] | "  \(.state | . + (" " * ([12 - length, 0] | max)))  \(.name) [\(.branch // "-")]  \(.changed) files, \(.unpushed) unpushed, \(.class), idle \(.idleHours) h\(if .pr then "  " + .pr elif .note != "" then "  (" + .note + ")" else "" end)"),

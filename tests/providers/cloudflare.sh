@@ -266,6 +266,9 @@ expect "latest: newest, mapped" "$(cf latest site | jq -c '[.id, .phase]')" '["d
 expect "latest: production only (a newer preview must not pass for live)" "$(grep -c 'deployments?per_page=1&env=production' "$CALLS")" 1
 expect "status: one deployment" "$(cf status site d-q | jq -c '[.phase, .stage, .sha, .msg]')" '["building","build","cccc333","feat: new"]'
 routes "GET /pages/projects/site$ project-on.json" "GET /deployments\\?env=production deployments-prod.json" "POST /deployments/[^/]+/rollback$ rollback.json"
+expect "rollback target: the newest good one before live" "$(cloudflare_rollback_target site | jq -c '[.id, .wasLive, .liveId]')" '["d-old",true,"d-live"]'
+expect "rollback target: reads only" "$(grep -c 'POST' "$CALLS")" 0
+: > "$CALLS"
 out="$(cf rollback site)"
 expect "rollback: to the newest good one before live" "$(grep -o 'POST [^ ]*' "$CALLS" | sed 's|.*/deployments/||')" "d-old/rollback"
 expect "rollback: answer" "$(echo "$out" | jq -c '[.id, .state]')" '["d-old2","deploy/active"]'
