@@ -7,12 +7,14 @@ import { test } from "node:test";
 import type { ChangedProject } from "../src/lib/deploys";
 import { aiPrompt, changesMarkdown, firstErrorBlock, isErrorLine, maskSecrets } from "../src/lib/log";
 import {
+  certDaysText,
   classify,
   cliEnv,
   costText,
   deployPreviewLines,
   helpHasRollbackDry,
   parseDeployPreview,
+  parseDomains,
   historyLine,
   parseCaps,
   parseRollbackDry,
@@ -309,4 +311,39 @@ test("changesMarkdown: why, then the diff in a fence; a failed diff is named", (
   assert.match(failed, /Could not read the commits\.\*\* api has no known repo/);
   // Markdown in the CLI's sentence is shown as text.
   assert.match(changesMarkdown("x", { why: "yes: *bold*", diff: null, diffError: null }), /yes: \\\*bold\\\*/);
+});
+
+test("parseDomains: expired first, then renew soon by days, unknown, valid; malformed rows left out", () => {
+  const v = parseDomains({
+    warnDays: 30,
+    problems: 2,
+    domains: [
+      { platform: "vercel", name: "app-web", host: "app-web.vercel.app", kind: "platform", daysLeft: 80, state: "ok" },
+      { platform: "vercel", name: "app-web", host: "shop.example.test", kind: "custom", daysLeft: 12, state: "warn" },
+      { platform: "render", name: "api", host: "api.example.test", kind: "custom", daysLeft: null, state: "unknown" },
+      { platform: "render", name: "api", host: "old.example.test", kind: "custom", daysLeft: -3, state: "expired" },
+      { platform: "netlify", name: "docs", host: "docs.example.test", kind: "custom", daysLeft: 5 },
+      { platform: "netlify", name: "docs", daysLeft: 5 },
+      null,
+    ],
+  });
+  assert.ok(v);
+  assert.deepEqual(
+    v.domains.map((d) => `${d.host}:${d.state}`),
+    [
+      "old.example.test:expired",
+      "docs.example.test:warn",
+      "shop.example.test:warn",
+      "api.example.test:unknown",
+      "app-web.vercel.app:ok",
+    ],
+  );
+  assert.equal(v.domains.find((d) => d.host === "app-web.vercel.app")?.kind, "platform");
+  assert.equal(parseDomains({ nope: 1 }), null);
+  assert.equal(parseDomains(null), null);
+  assert.equal(certDaysText(v.domains[0]), "expired 3 days ago");
+  assert.equal(certDaysText(v.domains[1]), "5 days left");
+  assert.equal(certDaysText(v.domains[3]), "could not be read");
+  assert.equal(certDaysText({ ...v.domains[1], daysLeft: 1 }), "1 day left");
+  assert.equal(certDaysText({ ...v.domains[1], daysLeft: 0 }), "expires today");
 });
