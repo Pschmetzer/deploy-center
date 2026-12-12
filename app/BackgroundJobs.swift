@@ -22,6 +22,7 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
         case "deploy-daily": return L("Deploy changes once a day", "Änderungen einmal am Tag deployen")
         case "prepare": return L("Prepare a deploy every morning", "Jeden Morgen einen Deploy vorbereiten")
         case "autoship": return L("Autoship (deploy matching commits by itself)", "Autoship (passende Commits selbst deployen)")
+        case "speed": return L("Speed mode (parallel PR rounds, then deploy)", "Speed-Modus (parallele PR-Runden, dann deployen)")
         case "prs": return L("Pull requests: resolve and merge every 5 minutes", "Pull Requests: alle 5 Minuten lösen und mergen")
         case "autofix": return L("Autofix: hand failed builds to Claude", "Autofix: fehlgeschlagene Builds an Claude geben")
         case "tasks": return L("Scheduled Claude tasks", "Geplante Claude-Aufgaben")
@@ -209,7 +210,7 @@ struct BackgroundJobsSettings: View {
     @State private var busy = false
     @State private var message: String?
     /// Shown by the automatic deploy above (one picker for both).
-    private static let shownAbove: Set<String> = ["deploy-every", "deploy-daily"]
+    private static let shownAbove: Set<String> = ["deploy-every", "deploy-daily", "speed"]
 
     var body: some View {
         Section {

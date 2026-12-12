@@ -103,6 +103,12 @@ expect "logs: the end of the build log" "$(railway_logs "$ID" 2 | tr '\n' '|')" 
 expect "logs: lines must be a number" "$( (railway_logs "$ID" x) >/dev/null 2>&1; echo $?)" "1"
 expect "url" "$(railway_url "$ID")" "https://worker-production-3c4d.up.railway.app"
 has "url --dashboard" "$(railway_url "$ID" --dashboard)" "https://railway.com/project/5f1c2a9e-1111-4a3b-9c2d-0a1b2c3d4e5f/service/$W?environmentId=$E"
+api="$(echo "$j" | jq -r '.[] | select(.name == "api") | .id')"
+expect "url: a service without a domain gets its page at Railway, not a project path made of its ids" "$(railway_url "$api")" "$(echo "$j" | jq -r '.[] | select(.name == "api") | .dashboardUrl')"
+expect "url: an unknown service is an error, not an empty line" "$( (railway_url "$W:0000") >/dev/null 2>&1; echo $?)" "1"
+expect "url: an id that is not <service>:<env> never reaches the API" "$(: > "$CALLS"; (railway_url 'x y') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
+expect "status: an odd deployment id is refused before a call" "$(: > "$CALLS"; (railway_status "$ID" '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
+expect "cli status: a deployment that is not listed is an error, not an empty answer" "$( (railway_cli_status "$ID" dep-nope) >/dev/null 2>&1; echo $?)" "1"
 expect "off is refused" "$( (railway_off "$ID") 2>&1 | grep -c 'Railway cannot')" "1"
 
 # A GraphQL error comes with HTTP 200: it is an error here.

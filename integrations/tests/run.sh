@@ -167,9 +167,10 @@ case "\$*" in
   "deploy-changed --yes") echo "\$*" >> "$tmp/deploy.log"; echo "\$*" >> "$tmp/example.log"
     if [ -n "\${FAKE_NO_SUMMARY:-}" ]; then :; elif [ "\${FAKE_RC:-0}" = 0 ]; then echo "2 started, 0 failed to start."; else echo "1 started, 1 failed to start."; fi
     exit "\${FAKE_RC:-0}" ;;
+  # FAKE_BUILDING=<name>: that one builds; FAKE_FAILED=<name>: its newest build failed.
   "status --json"|"status --json --no-github")
-    jq -s --arg b "\${FAKE_BUILDING:-}" '(.[0] | map(. + {platform:"vercel"})) + (.[1] | map(. + {platform:"render"}))
-      | map({platform, name, building:(.name == \$b), state:"READY", changed})' "$tmp/vercel.json" "$tmp/render.json" ;;
+    jq -s --arg b "\${FAKE_BUILDING:-}" --arg f "\${FAKE_FAILED:-}" '(.[0] | map(. + {platform:"vercel"})) + (.[1] | map(. + {platform:"render"}))
+      | map({platform, name, building:(.name == \$b), state:(if .name == \$f then "ERROR" else "READY" end), changed})' "$tmp/vercel.json" "$tmp/render.json" ;;
   "digest --days "*" --json") echo '{"days":14,"deploys":7,"failures":1}' ;;
   "digest --days "*) [ -z "\${FAKE_DIGEST_FAIL:-}" ] || exit 1; echo "\$*" > "$tmp/digest.args"
     printf 'Digest of the last %s days (2026-11-03 to 2026-11-10)\n  On call: dev-two\n  3 deploys, 1 failed (33%%), 0 rolled back, 0 forced\n' "\$3" ;;
@@ -213,6 +214,9 @@ case "\$*" in
     [ -n "\${FAKE_ROLLBACK_DRY:-}" ] || exit 2
     echo '{"project":"app-web","platform":"Vercel","known":true,"started":false,"target":{"id":"dpl_older","sha":"aaaa111ffff","createdAt":1,"wasLive":true,"liveId":"dpl_now","ageSeconds":9}}' ;;
   "rollback vercel:site --dry-run --json") echo '{"project":"site","platform":"Vercel","known":false,"started":false,"target":null}' ;;
+  # Alfred's ⌥↵: a build log with colour codes, a run of backticks and its first error on line 15 of 120.
+  "logs vercel:app-web 300") for i in \$(seq 1 14); do echo "step \$i"; done; printf '\033[31mError: Cannot find module x\033[0m\n'; echo 'code: \`\`\`\`'; for i in \$(seq 17 120); do echo "after \$i"; done ;;
+  "logs render:api 300") exit 1 ;;
   "logs secret-app "*) cat "$tmp/secret.log" ;;
   # The secret fixture all maskers share (the iPhone app, VS Code and Raycast read the same file).
   "logs shared-app "*) cat "$here/../ios/Tests/fixtures/mask-in.txt" ;;
@@ -600,6 +604,15 @@ expect "alfred: waiting before up to date" "$(jq -c '[.items[].title]' <<<"$af")
 expect "alfred: the query filters by name" "$(alfred/deploys-filter.sh WEB | jq -c '[.items[].title]')" '["app-web"]'
 expect "alfred: no match is one item" "$(alfred/deploys-filter.sh zzz | jq -r '.items[0].title')" "No project matches"
 expect "alfred: a CLI that gives no list says so" "$(DEPLOYS=/usr/bin/false alfred/deploys-filter.sh | jq -r '.items[0].title')" "Could not read the projects"
+aff="$(FAKE_FAILED=app-web alfred/deploys-filter.sh)"
+expect "alfred: ⌥ on a failed build copies its error" "$(jq -c '.items[] | select(.title == "app-web") | .mods.alt | [.arg, .valid]' <<<"$aff")" '["error vercel:app-web",true]'
+expect "alfred: ⌥ on a project that did not fail does nothing" "$(jq -c '.items[] | select(.title == "site") | .mods.alt.valid' <<<"$aff")" false
+ae="$(alfred/deploys-error.sh "error vercel:app-web")"
+expect "alfred error: names the platform and the project" "$(head -1 <<<"$ae")" 'The Vercel deploy of "app-web" failed.'
+expect "alfred error: from 10 lines before the first error, colour codes gone" "$(sed -n '5p;15p' <<<"$ae" | tr '\n' '|')" 'step 5|Error: Cannot find module x|'
+expect "alfred error: the fence is longer than the backticks in the log, 80 lines at most" "$(sed -n 4p <<<"$ae")/$(grep -c . <<<"$ae")" '`````/85'
+expect "alfred error: a log that cannot be read fails" "$(alfred/deploys-error.sh "error render:api" 2>&1; echo "rc=$?")" $'Could not read the build log of render:api (deploys logs render:api)\nrc=1'
+expect "alfred error: only a project name" "$(alfred/deploys-error.sh 'error a;b' 2>&1; echo "rc=$?")" $'Not a project: error a;b\nrc=1'
 expect "alfred: an ignored or snoozed project (left out of changed) is not called waiting" "$(FAKE_NOTHING=1 alfred/deploys-filter.sh | jq -c '[.items[] | select(.subtitle | startswith("Changes waiting")) | .title]')" '[]'
 expect "alfred: waiting comes from changed, building and failed without GitHub calls" "$(FAKE_MCP_CALLS="$tmp/af.log" alfred/deploys-filter.sh >/dev/null; sort "$tmp/af.log" | tr '\n' ',')" 'changed --json,status --json --no-github,'
 ap="$(alfred/deploys-plan.sh)"

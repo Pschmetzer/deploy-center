@@ -169,7 +169,7 @@ fly_deploy_json() {
 }
 
 # One TSV line from a machine: <id> <phase> <state>.
-fly_tsv() { jq -r "$FLY_JQ"'if . == null then "none\t\t?" else "\(.id)\t\(.state | phase)\t\(.state)" end'; }
+fly_tsv() { jq -r "$FLY_JQ"'if . == null then "none\t\tnone" else "\(.id)\t\(.state | phase)\t\(.state)" end'; }
 
 fly_status() {
   local app="$1" d="${2:-}" m
@@ -179,7 +179,11 @@ fly_status() {
   printf '%s' "$m" | jq -e 'type == "object" and has("id") and has("state")' >/dev/null 2>&1 || die "Fly.io answered without a machine for $d"
   printf '%s\n' "$m" | fly_tsv
 }
-fly_cli_status() { fly_call GET "/apps/$1/machines/$2"; }
+fly_cli_status() {
+  fly_valid "${1:-}" && [ -n "${2:-}" ] || die "Usage: status <app> <machine id>"
+  case "$2" in *[!A-Za-z0-9]*) die "Fly.io: odd machine id \"$2\"" ;; esac
+  fly_call GET "/apps/$1/machines/$2" || die "Fly.io: could not read machine $2"
+}
 
 fly_latest() {
   local ms
@@ -187,7 +191,10 @@ fly_latest() {
   ms="$(fly_machines "$1")" || die "Fly.io: could not read the machines of $1"
   printf '%s' "$ms" | jq -c "$FLY_JQ"'live | sort_by(.updated_at // "") | last // null' | fly_tsv
 }
-fly_cli_latest() { fly_machines "$1"; }
+fly_cli_latest() {
+  fly_valid "${1:-}" || die "Fly.io: \"${1:-}\" is not an app name"
+  fly_machines "$1" || die "Fly.io: could not read the machines of $1"
+}
 
 fly_url() {
   fly_valid "$1" || die "Fly.io: \"$1\" is not an app name"

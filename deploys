@@ -178,6 +178,7 @@
 #   deploys tasks [list|add|run|schedule …]   your prompts sent to a Claude routine for chosen repos on a schedule
 #   deploys more [--json]                     the extra commands (lib/x-*.sh): what each does and its usage
 #   deploys jobs [--json] | <name> on|off     every background job (auto-deploy, PRs, autofix, guard ...) with its switch; all off by default
+#   deploys speed on|off|status [--json] | auto on [--threshold N]|auto off | set deploy|autofix on|off | set threshold|workers <n>   parallel PR rounds without a pause, then deploy and autofix (off by default)
 #   deploys owners [list] | set <p> <owner> | remove <p>   who looks after which project (owners.json)
 #   deploys tips [--all] [--json]             one hint per call on a command this Mac has never used
 #   deploys worktree-deps <worktree>|--hook   a worktree gets the main checkout's node_modules as an APFS clone (same lockfile, macOS)
