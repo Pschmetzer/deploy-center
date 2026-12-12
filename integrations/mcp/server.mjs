@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // deploys-mcp: an MCP server (stdio) that wraps the Deploy Center `deploys` CLI.
 //
-// Read-only tools always. deploys_deploy and deploys_rollback exist only with
+// Read-only tools always. deploys_deploy, deploys_rollback and deploys_cancel exist only with
 // DEPLOYS_MCP_ALLOW_DEPLOY=1, and each call acts on exactly one project. Before either one
 // runs, the server itself asks the human (MCP elicitation); a client that cannot ask is refused
 // unless DEPLOYS_MCP_CONFIRM=client. The model alone cannot say yes.
@@ -11,8 +11,8 @@
 // Env:
 //   DEPLOYS_BIN                 path to `deploys` (else the app bundle, else PATH: the same order
 //                               as the VS Code and Raycast add-ons and the Claude Code hook)
-//   DEPLOYS_MCP_ALLOW_DEPLOY    1 = also offer deploys_deploy and deploys_rollback;
-//                               preview = only deploys_deploy, and only preview deploys
+//   DEPLOYS_MCP_ALLOW_DEPLOY    1 = also offer deploys_deploy, deploys_rollback and deploys_cancel;
+//                               preview = only deploys_deploy (preview deploys only) and deploys_cancel
 //   DEPLOYS_MCP_ALLOW_PROJECTS  comma list: only these projects may be deployed or rolled back
 //                               (name or platform:name; default: any)
 //   DEPLOYS_MCP_CONFIRM         how a write is confirmed: "ask" (default: the server asks the human,
@@ -101,16 +101,30 @@ const FOR_CLI = new RegExp(
   "^(?:PATH|HOME|USER|LOGNAME|SHELL|TMPDIR|TERM|TZ|LANG|LANGUAGE|LC_[A-Z_]+|XDG_[A-Z_]+|" +
     "(?:HTTPS?|NO|ALL)_PROXY|(?:https?|no|all)_proxy|SSL_CERT_(?:FILE|DIR)|NODE_EXTRA_CA_CERTS|CURL_CA_BUNDLE|" +
     "DEPLOYS_[A-Z0-9_]+|VERCEL_[A-Z0-9_]+|RENDER_[A-Z0-9_]+|NETLIFY_[A-Z0-9_]+|CLOUDFLARE_[A-Z0-9_]+|CF_[A-Z0-9_]+|" +
-    "COOLIFY_[A-Z0-9_]+|DIGITALOCEAN_[A-Z0-9_]+|DO_[A-Z0-9_]+|AWS_[A-Z0-9_]+|GH_[A-Z0-9_]+|GITHUB_TOKEN|GITLAB_[A-Z0-9_]+|" +
+    "COOLIFY_[A-Z0-9_]+|DIGITALOCEAN_[A-Z0-9_]+|DO_[A-Z0-9_]+|AWS_[A-Z0-9_]+|GH_[A-Z0-9_]+|GITHUB_TOKEN(?:_CMD)?|GITLAB_[A-Z0-9_]+|" +
+    "FLY_[A-Z0-9_]+|HEROKU_[A-Z0-9_]+|RAILWAY_[A-Z0-9_]+|KOYEB_[A-Z0-9_]+|NORTHFLANK_[A-Z0-9_]+|DENO_DEPLOY_[A-Z0-9_]+|" +
+    "FIREBASE_[A-Z0-9_]+|GOOGLE_OAUTH_ACCESS_TOKEN(?:_CMD)?|GITHUB_PAGES_[A-Z0-9_]+|" +
     // Of git's own variables only the harmless ones: GIT_ASKPASS, GIT_SSH_COMMAND and GIT_EXEC_PATH run programs.
     "GIT_TERMINAL_PROMPT|GIT_SSL_CAINFO|GIT_SSL_CAPATH|GIT_CONFIG_NOSYSTEM)$",
 );
+// DEPLOYS_PASS_ENV=OP_SERVICE_ACCOUNT_TOKEN,VAULT_ADDR: more names passed on as they are, for what a <NAME>_CMD key
+// command needs (1Password's op, Vault, pass, an ssh agent). Never names that make bash or git run code.
+const NEVER_PASS = /^(?:BASH_ENV|ENV|SHELLOPTS|BASHOPTS|PS4|IFS|PROMPT_COMMAND|CDPATH|GLOBIGNORE|NODE_OPTIONS|LD_[A-Z_]*|DYLD_[A-Z_]*|BASH_FUNC_.*|GIT_ASKPASS|SSH_ASKPASS|GIT_SSH|GIT_SSH_COMMAND|GIT_EXEC_PATH|GIT_CONFIG_[A-Z_]*)$/;
+function passEnv(env) {
+  return new Set(
+    String(env.DEPLOYS_PASS_ENV ?? "")
+      .split(",")
+      .map((x) => x.trim())
+      .filter((x) => /^[A-Za-z_][A-Za-z0-9_]{0,99}$/.test(x) && !NEVER_PASS.test(x)),
+  );
+}
 // The stand-in `deploys` of the tests reads FAKE_* knobs; a real run never passes them on.
 const FOR_TESTS = /^FAKE_[A-Z0-9_]+$/;
 function childEnv(env = process.env) {
   const out = {};
   const testing = env.DEPLOYS_MCP_TEST === "1";
-  for (const [k, v] of Object.entries(env)) if (FOR_CLI.test(k) || (testing && FOR_TESTS.test(k))) out[k] = v;
+  const pass = passEnv(env);
+  for (const [k, v] of Object.entries(env)) if (FOR_CLI.test(k) || pass.has(k) || (testing && FOR_TESTS.test(k))) out[k] = v;
   out.NO_COLOR = "1";
   return out;
 }
@@ -782,7 +796,7 @@ const tools = [
       "Finished, idle Claude desktop sessions across every Claude account on this Mac (deploys desktop-sessions --json): `candidates` per session with the account label, title, " +
       "folder, pull requests, lastActivity (unix seconds), idleMin and pid (null when its process is already gone). A candidate is done (every pull request merged or closed) or has no pull request and no running process, " +
       "has been idle for `idleHours` hours (default 4; pass idleHours to change it), and is never running, waiting on the human, pinned, or holding an open pull request. " +
-      "Also `totals` for all open sessions. Read-only. Ending the candidates' processes is deploys_desktop_close (the human confirms); archiving stays with the Claude app's sidebar.",
+      "Also `totals` for all open sessions. Read-only. Ending the candidates' processes is deploys_desktop_close (the human confirms). `archiveQueue` lists the sessions queued for archiving (deploys_desktop_archive) with their state: pending, archived, gone or not-finished; accountSignedIn says whether the Claude app can archive it now.",
     inputSchema: {
       type: "object",
       properties: { idleHours: { type: "integer", minimum: 1, maximum: 720, description: "Inactivity threshold in hours (default 4)." } },
@@ -792,7 +806,10 @@ const tools = [
     json: true,
     run: async (a) => {
       const raw = JSON.parse(await textOf(["desktop-sessions", "--json", ...(Number.isInteger(a?.idleHours) ? ["--idle-hours", String(a.idleHours)] : [])], { mask: true }));
-      return JSON.stringify(scrub({ idleHours: raw.idleHours, totals: raw.totals, candidates: raw.candidates ?? [] }));
+      let archiveQueue = [];
+      try { archiveQueue = JSON.parse(await textOf(["desktop-sessions", "archive", "--status"], { mask: true })); } catch { /* no queue yet */ }
+      return JSON.stringify(scrub({ idleHours: raw.idleHours, totals: raw.totals, candidates: raw.candidates ?? [],
+        archiveQueue: archiveQueue.map((e) => ({ id: e.id, title: e.title, account: e.account, queuedAt: e.queuedAt, state: e.state, accountSignedIn: e.account_active })) }));
     },
   },
   {
@@ -1519,6 +1536,9 @@ async function canPreview(platform) {
 // The human says yes in the client, not the model: an MCP elicitation with one checkbox. A client
 // that cannot ask is refused, unless the server was started with DEPLOYS_MCP_CONFIRM=client (then
 // the client's own tool approval is the only yes).
+// The question the human has not answered yet (its first line), so a second write call is told it waits for
+// that answer, not that something runs.
+let asking = null;
 async function confirmWithHuman(summary, tail = "This starts a real build or changes a live site. Confirm?") {
   if (CONFIRM === "client") return;
   if (!server.getClientCapabilities()?.elicitation) {
@@ -1529,6 +1549,7 @@ async function confirmWithHuman(summary, tail = "This starts a real build or cha
     );
   }
   let r;
+  asking = oneLine(summary.split("\n")[0], 120);
   try {
     r = await server.elicitInput(
       {
@@ -1543,6 +1564,8 @@ async function confirmWithHuman(summary, tail = "This starts a real build or cha
     );
   } catch (e) {
     throw new ToolError(`No answer from the human (${e?.message ?? e}). Nothing was started.`);
+  } finally {
+    asking = null;
   }
   if (r?.action !== "accept" || r?.content?.confirm !== true) {
     throw new ToolError(
@@ -1554,6 +1577,12 @@ async function confirmWithHuman(summary, tail = "This starts a real build or cha
 
 // One write at a time: a second call while one runs is refused, not queued.
 async function oneAtATime(fn) {
+  if (writing && asking) {
+    throw new ToolError(
+      `Nothing runs yet: the server is waiting for the human's answer to "${asking}". Nothing was started for this call. ` +
+        "Wait until they answered that question, then try again if it is still wanted.",
+    );
+  }
   if (writing) throw new ToolError("A deploy or rollback is already in progress. One at a time: wait for it, then check deploys_status.");
   writing = true;
   try {
@@ -1653,6 +1682,31 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
       const list = live.slice(0, 20).map((c) => `${scrub(c.account)}: ${scrub(c.title || c.folder)}`).join("\n") + (live.length > 20 ? `\n… and ${live.length - 20} more` : "");
       await confirmWithHuman(`End ${live.length} finished Claude desktop session(s), idle ${h} h or more:\n${list}`, "Only their processes end (frees memory); nothing is archived. Confirm?");
       return textOf(["desktop-sessions", "close", "--idle-hours", h, "--yes"], { mask: true }).then((t) => JSON.stringify({ ended: live.length, output: scrub(t) }));
+    },
+  },
+  {
+    name: "deploys_desktop_archive",
+    description:
+      "Queue finished Claude desktop sessions for archiving (deploys desktop-sessions archive). It only writes the queue file; Deploy Center never touches the Claude app's files. " +
+      "The archiving itself happens inside the Claude app: a session runs the prompt of `deploys desktop-sessions archive --prompt` and calls the app's own archive tool, which the app confirms. " +
+      "Only finished, unpinned sessions with every pull request merged or closed are queued (never running, waiting, stopped or with an open one). Give `ids` (local_… session ids from deploys_desktop_sessions) " +
+      "or set `finished` to queue all. Only the signed-in account's sessions can be archived; others stay queued. The server asks the human itself.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ids: { type: "array", maxItems: 100, items: { type: "string", pattern: "^local_[0-9a-f-]+$" }, description: "Session ids to queue." },
+        finished: { type: "boolean", description: "Queue every finished session." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Queue finished Claude desktop sessions for archiving", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    json: true,
+    run: async (a) => {
+      const ids = Array.isArray(a?.ids) ? a.ids.filter((x) => typeof x === "string" && /^local_[0-9a-f-]+$/.test(x)) : [];
+      if (!ids.length && a?.finished !== true) return JSON.stringify({ queued: 0, note: "Give ids or finished: true." });
+      const what = a?.finished === true ? "every finished session" : `${ids.length} finished session(s)`;
+      await confirmWithHuman(`Queue ${what} for archiving?`, "Only the queue file changes; the Claude app archives them later, and asks you itself. Confirm?");
+      return textOf(["desktop-sessions", "archive", ...(a?.finished === true ? ["--finished"] : ids)], { mask: true }).then((t) => JSON.stringify({ output: scrub(t) }));
     },
   },
   {
@@ -1779,6 +1833,43 @@ if (ALLOW_DEPLOY) {
         });
       },
     },
+    {
+      name: "deploys_cancel",
+      description:
+        "Stop ONE build of a project that is still queued or building (deploys cancel <project> <id>), for example a deploy that was started by mistake " +
+        "or whose start timed out. id is the deploy id deploys_deploy returned. Production stays as it is; a build that already went live is not touched " +
+        "(use deploys_rollback for that). Ask the human first and call only after they said yes. The server then asks the human itself and stops nothing without that yes.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          project: projectProp,
+          id: { type: "string", pattern: ID_RE.source, maxLength: 128, description: "The deploy id, as deploys_deploy returned it (dpl_…, dep-…)." },
+        },
+        required: ["project", "id"],
+        additionalProperties: false,
+      },
+      annotations: { title: "Stop one running build", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+      json: true,
+      run: async (a) => {
+        const p = checkProject(a.project);
+        const id = checkId(a.id);
+        return oneAtATime(async () => {
+          const { platform, name } = await platformOf(p);
+          if ((await capsOf(platform))?.cancel === false) throw new ToolError(`${platform} cannot stop a build from here. Nothing was changed; stop it in the platform's dashboard.`);
+          allowed(platform, name);
+          await confirmWithHuman(`Stop the build ${id} of ${platform}:${name} now.`, "The build ends; what is live now stays live. Confirm?");
+          // Not counted against the caps: stopping a build starts nothing.
+          const args = ["cancel", `${platform}:${name}`, id];
+          const r = await runDeploys(args, { timeoutMs: WRITE_TIMEOUT_MS });
+          if (r.timedOut || r.code !== 0) throw new ToolError(describeFailure(args, r, WRITE_TIMEOUT_MS));
+          let d = {};
+          try { d = JSON.parse(r.stdout); } catch { /* a provider that prints a line for people */ }
+          // A start that timed out may be the one stopped now: the next deploy need not read the status first.
+          unsure.delete(`${platform}:${name}`);
+          return JSON.stringify({ project: name, platform, id, cancelled: true, state: d?.state ?? null, phase: d?.phase ?? null }, null, 2);
+        });
+      },
+    },
   );
 }
 
@@ -1798,7 +1889,7 @@ const server = new Server(
       "The prompt ship-check walks through plan, notes and risk. " +
       "deploys_simulate and deploys_ledger estimate what auto-deploy costs and what turning it off saved; quote them as estimates (see their method field). " +
       (ALLOW_DEPLOY
-        ? "deploys_deploy and deploys_rollback change live sites: always ask the human first, one project per call. " +
+        ? "deploys_deploy and deploys_rollback change live sites, deploys_cancel stops a build: always ask the human first, one project per call. " +
           "The server also asks the human itself before it starts anything."
         : "This server is read-only: it cannot deploy. Tell the human to deploy in Deploy Center or with `deploys`."),
   },
@@ -1920,7 +2011,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
 server.setRequestHandler(CallToolRequestSchema, async (req, extra) => {
   const tool = tools.find((t) => t.name === req.params.name);
   if (!tool) {
-    const why = /^deploys_(deploy|rollback)$/.test(req.params.name)
+    const why = /^deploys_(deploy|rollback|cancel)$/.test(req.params.name)
       ? (PREVIEW_ONLY
         ? " This server deploys previews only (DEPLOYS_MCP_ALLOW_DEPLOY=preview): there is no rollback."
         : " Deploying is off: the server was started without DEPLOYS_MCP_ALLOW_DEPLOY=1.")
