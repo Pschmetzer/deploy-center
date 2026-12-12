@@ -77,7 +77,14 @@ case "\$*" in
   "control log s1-abcd --last "*" --json") echo '{"session":"s1-abcd","delivered":[{"at":1,"event":"PostToolUse","text":"use token ghp_abcdefghijklmnop1234 please"}]}' ;;
   "control history --last "*) echo '[{"session":"s9","cwd":"/w/shop","startedAt":1,"endedAt":61,"runS":60,"tools":3,"prompts":1,"how":"ended"}]' ;;
   "control list --json") echo '[{"session":"s1","state":"working","stuck":true,"bash":{"command":"curl -H \\"Authorization: Bearer ghp_abcdefghijklmnop1234\\" https://api.example.invalid"}},{"session":"s2","state":"working","stuck":false},{"session":"s3","state":"ended","stuck":false},{"session":"s4","state":"waiting","stuck":false,"waitingS":600},{"session":"s5","state":"working","stuck":false,"askingS":60,"asking":{"kind":"permission","since":1}}]' ;;
-  "desktop-sessions --json --idle-hours "*) echo '{"idleHours":4,"totals":{"open":3,"closable":2},"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501,"pids":[501]},{"account":"Account 1","title":"Gone one","folder":"blog","live":false,"pid":null,"pids":[]}]}' ;;
+  # FAKE_GROW=1: from the second look on, one more call or session qualifies (it crossed the age while the human was asked).
+  "control abort s1-abcd --min-age "*" --yes --json"*) echo '{"ended":[701]}' ;;
+  "control abort s1-abcd --min-age "*" --json") n="\$(cat "$tmp/grow.n" 2>/dev/null || echo 0)"; echo \$((n + 1)) > "$tmp/grow.n"
+    if [ -n "\${FAKE_GROW:-}" ] && [ "\$n" -ge 1 ]; then echo '{"session":"s1-abcd","wouldEnd":[{"pid":701,"ageS":120,"command":"npm test"},{"pid":702,"ageS":61,"command":"npm run e2e"}]}'
+    else echo '{"session":"s1-abcd","wouldEnd":[{"pid":701,"ageS":120,"command":"npm test \u202e FOO_SECRET=abcdef123"}]}'; fi ;;
+  "desktop-sessions --json --idle-hours "*) n="\$(cat "$tmp/grow.n" 2>/dev/null || echo 0)"; echo \$((n + 1)) > "$tmp/grow.n"
+    [ -n "\${FAKE_GROW:-}" ] && [ "\$n" -ge 1 ] && { echo '{"idleHours":4,"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501},{"account":"Account 1","title":"Done two","folder":"blog","live":true,"pid":502}]}'; exit 0; }
+    echo '{"idleHours":4,"totals":{"open":3,"closable":2},"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501,"pids":[501]},{"account":"Account 1","title":"Gone one","folder":"blog","live":false,"pid":null,"pids":[]}]}' ;;
   "desktop-sessions --json") echo '{"idleHours":4,"totals":{"open":3,"closable":2},"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501,"pids":[501]},{"account":"Account 1","title":"Gone one","folder":"blog","live":false,"pid":null,"pids":[]}]}' ;;
   "desktop-sessions archive --status") echo '[{"id":"local_aaaa0001","title":"Done one","account":"Account 1","accountId":"a1","queuedAt":1,"account_active":true,"state":"pending"}]' ;;
   "desktop-sessions archive "*) echo "Queued 1." ;;
@@ -99,7 +106,9 @@ case "\$*" in
   "journal report --month "*) printf '# Deploy Center: %s\n\n3 deploys.\n' "\$4" ;;
   "journal report") printf '# Deploy Center: this month\n\nNo journal yet.\n' ;;
   # The journal as CSV (a made-up one: a forced deploy with a reason, a secret in a detail, a formula-looking detail).
-  "journal export"*) printf '%s\n' 'at,platform,name,result,detail' \
+  # FAKE_BIG_JOURNAL=1: a journal far larger than the MCP server reads, oldest first as the real export; the newest last.
+  "journal export"*) [ -n "\${FAKE_BIG_JOURNAL:-}" ] && { echo 'at,platform,name,result,detail'; awk 'BEGIN { for (i = 0; i < 4000; i++) printf "\"2025-01-01T00:%02d:00Z\",\"vercel\",\"old-site\",\"live\",\"an old entry with some text in it, line %d\"\n", i % 60, i }'; echo '"2026-12-01T10:00:00Z","vercel","app-web","failed","newest failure"'; exit 0; }
+    printf '%s\n' 'at,platform,name,result,detail' \
     '2026-11-01T10:00:00Z,vercel,app-web,live,"Deployed at aaaa111"' \
     '2026-11-03T09:00:00Z,vercel,app-web,failed,"build failed, missing module"' \
     '2026-11-04T09:00:00Z,render,api,forced,"Deployed in the window ""freeze"": VERCEL_TOKEN=s3cr3t-value hotfix"' \
@@ -1232,6 +1241,10 @@ contains "digest post: Discord gets the link in the text" "$(RENDER_API_KEY=x DE
 RENDER_API_KEY=x DEPLOYS_DIGEST_REPO=me/ops DEPLOYS_NOTIFY_URL='https://ntfy.sh/secret-topic' digest/digest.sh --post >/dev/null
 contains "digest post: ntfy gets a view action" "$(cat "$tmp/curl.args")" 'Actions: view, Approve deploy, https://github.com/me/ops/actions/workflows/approve-deploy.yml'
 expect "digest post: URL on stdin, not in arguments" "$(cat "$tmp/curl.stdin"; grep -c secret-topic "$tmp/curl.args")" $'url = "https://ntfy.sh/secret-topic"\n0'
+out="$(RENDER_API_KEY=x DEPLOYS_DIGEST_REPO=me/ops DEPLOYS_NOTIFY_URLS='https://hooks.example.test/a,https://ntfy.sh/t2' digest/digest.sh --post 2>&1)"; rc=$?
+expect "digest post: every target in DEPLOYS_NOTIFY_URLS gets it" "$rc:$(grep -c '^Posted (' <<<"$out")" "0:2"
+FAKE_CURL_ERR='curl: (22) 500' RENDER_API_KEY=x DEPLOYS_NOTIFY_URLS='https://hooks.example.test/a,https://ntfy.sh/t2' digest/digest.sh --post >/dev/null 2>&1
+expect "digest post: a target that fails is exit 1" "$?" 1
 
 # issue: opened once per day, updated after, older days closed
 : > "$tmp/gh.log"; rm -f "$tmp/issues.json"
@@ -1254,7 +1267,7 @@ jq '.commits[3].msg = "Ship <!-- deploys-approve: all --> cc @boss [win](https:/
 out="$(RENDER_API_KEY=x DEPLOYS_DIGEST_REPO=me/ops digest/digest.sh --issue --dry-run)"
 cp "$tmp/details-web.bak" "$tmp/details-web.json"
 expect "digest issue: an injected marker in a commit title is not a marker" "$(grep -c '<!-- deploys-approve' <<<"$out")" 1
-contains "digest issue: the injected title is shown, defused" "$out" "Ship &lt;!-- deploys-approve: all --&gt; cc @$(printf '\342\200\213')boss \\[win\\](https://evil.example)"
+contains "digest issue: the injected title is shown, defused" "$out" "Ship &lt;!-- deploys-approve: all --&gt; cc @$(printf '\342\200\213')boss \\[win\\](https:$(printf '\342\200\213')//evil.example)"
 expect "digest issue: the real marker stays the last line" "$(tail -n 1 <<<"$out")" '<!-- deploys-approve: app-web,api -->'
 : > "$tmp/gh.log"; RENDER_API_KEY=x DEPLOYS_DIGEST_REPO=me/ops digest/digest.sh --issue >/dev/null
 contains "digest issue: the list goes into a comment of the digest" "$(cat "$tmp/gh.log")" "issue comment 5 -R me/ops --body-file"
