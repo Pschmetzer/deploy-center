@@ -15,7 +15,7 @@
 
 # export_journal_json <now> <days> <project>: stdin is the journal; a JSON array of rows, details not yet masked.
 export_journal_json() {
-  jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" "$INSIGHTS_JQ"'
+  insights_window "$1" "$2" | jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" "$INSIGHTS_JQ"'
     lines($now; $days) | map(select($project == "" or ((.name // "") | tostring) == $project))
     | sort_by(.t) | map({at:(.at | tostring), platform:((.platform // "") | tostring | clean), name:((.name // "") | tostring | clean),
                          result:((.result // "") | tostring | clean), detail:((.detail // "") | clean)})'
