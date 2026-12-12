@@ -29,6 +29,7 @@ ready to paste back into the agent.
 | Deploy Center: Refresh | Read the projects again |
 | Deploy Center: Show Actions | The status bar's quick pick |
 | Deploy Center: Show Build Log / Copy Build Error for AI / Copy Release Notes / Open Site / Open Dashboard | For one project |
+| Deploy Center: Show Waiting Changes | For a project with something waiting: why it counts as changed and the commits and files that are not live yet (`deploys explain`, `deploys diff`), as a read-only document. Reads only |
 | Deploy Center: Deploy Preview | Where the platform has previews (Vercel, Cloudflare Pages, AWS Amplify): the newest commit at a preview address, after a confirmation; production stays |
 | Deploy Center: Preview a Rollback | Where the platform can roll back: what a rollback would go back to, from `deploys rollback <p> --dry-run --json` (Vercel and Render name the exact deploy), with an older CLI a guess from the deploy history. It changes nothing; its "Roll back…" button only opens the confirmation of Roll Back Production |
 | Deploy Center: Show Recent Deploys | The last 7 days from the journal (`deploys timeline --json`, a local file): deploys, failures, rollbacks, stops, newest first, only this repo's projects when the folder matches one. Pick an entry for its project's actions. Also the history button in the tree's title bar |

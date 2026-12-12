@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- VS Code: **Show Waiting Changes** opens, for a waiting project, why it counts as changed and the commits and files that are not live yet (`deploys explain` and `deploys diff`), read-only.
+- Railway: a list cut after 20 pages of projects (over 1000) says so on stderr instead of ending without a word.
+- Heroku and Firebase Hosting: `url` and the address after a Heroku restart read the one app or site instead of every page of the list (one call instead of up to 20).
+- Docs: the hosts overview says which hosts have `deploys history`; docs/PROVIDERS.md names every provider on `http_call` and the history table's columns.
+- `deploys history <service>` works for Railway: the last deployments with time, state, commit and, where Railway names it, the reason; `--json` too.
+- Providers: a deploy id that could leave its API path (`../x`) is refused before any call in `cancel`, `status` and `logs`; `deploys <p> status|latest` on the newer hosts end with an error instead of an empty answer; every "no deploy" line is `none<TAB><TAB>none`; Railway's `url` no longer builds a broken address; Northflank names projects it could not read; Koyeb no longer shows a deployment id as the commit.
 - Raycast: Deploy Project and Rollback Preview read the project list without GitHub calls (quicker, no GitHub rate limit).
 - Raycast: Deploy Status no longer marks ignored or snoozed projects as "changes waiting" and loads without asking GitHub.
 - Notify watch: a lock left by a crash or a reboot no longer stops every later run when its pid was reused (taken over after `DEPLOYS_NOTIFY_LOCK_MINUTES`, default 60); two runs can no longer both take over a dead lock; the state file is always written whole.

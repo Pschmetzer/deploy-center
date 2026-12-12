@@ -119,6 +119,26 @@ test("copy for AI: the first error block of the log", async () => {
   assert.doesNotMatch(vs.clipboardText.value, /\u001B\[/);
 });
 
+test("show waiting changes: why it counts and the commits, as a read-only document", async () => {
+  const c = await ready();
+  await c.showChanges(project(c, "app-web"));
+  const text = c.logProvider.provideTextDocumentContent(vs.Uri.from({ scheme: "deploy-center-log", path: "/vercel/app-web.changes" }) as never, null as never) as string;
+  assert.match(text, /app-web \(Vercel\) · waiting changes/);
+  assert.match(text, /Counted as changed\? yes: live aaaa111/);
+  assert.match(text, /Add the pricing page/);
+  assert.match(text, /2 commits, 3 files/);
+  assert.equal(said("showDoc").length, 1);
+  // Reads only: explain and diff, nothing that deploys.
+  assert.doesNotMatch(cliCalls(), /deploy-json|rollback/);
+});
+
+test("show waiting changes: both reads failing names the error and opens nothing", async () => {
+  const c = await ready();
+  await c.showChanges(project(c, "api"));
+  assert.match(said("error").join("\n"), /api: .*api not found/);
+  assert.equal(said("showDoc").length, 0);
+});
+
 test("no CLI: the status bar says so and the menu offers the way out", async () => {
   vs.settings.cliPath = path.join(dir, "nope");
   const c = await ready();
