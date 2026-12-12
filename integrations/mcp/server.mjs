@@ -412,6 +412,22 @@ async function textOf(args, { keep = "head", timeoutMs = TIMEOUT_MS, mask = fals
   return out;
 }
 
+// Runs and parses JSON that the server itself works with (control and desktop sessions). The raw stdout, not
+// textOf's text: a trim note or an exit note would break the JSON. Too large or not valid: a ToolError that echoes
+// none of it (a parse error quotes the input, which may hold an unmasked command line). Scrubbed.
+async function jsonOf(args) {
+  const r = await runDeploys(args);
+  if (r.timedOut || (r.code !== 0 && !r.stdout.trim())) throw new ToolError(describeFailure(args, r));
+  if (r.cut) throw new ToolError(`deploys ${args.join(" ")} printed more than this server reads; ask for less (DEPLOYS_MCP_MAX_OUTPUT).`);
+  try {
+    return scrub(JSON.parse(r.stdout));
+  } catch {
+    throw new ToolError(`deploys ${args.join(" ")} did not print valid JSON${r.code ? ` (exit ${r.code})` : ""}; nothing of it is shown. Run it in a terminal.`);
+  }
+}
+
+const HIDDEN_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/;
+
 // Every string of a JSON answer, masked and without control or direction characters: commit
 // messages and error texts in it were written by whoever pushed, and this answer is not framed
 // as untrusted data (it must stay plain JSON).
@@ -920,9 +936,9 @@ const tools = [
     annotations: { title: "Finished Claude desktop sessions", ...READ },
     json: true,
     run: async (a) => {
-      const raw = JSON.parse(await textOf(["desktop-sessions", "--json", ...(Number.isInteger(a?.idleHours) ? ["--idle-hours", String(a.idleHours)] : [])], { mask: true }));
+      const raw = await jsonOf(["desktop-sessions", "--json", ...(Number.isInteger(a?.idleHours) ? ["--idle-hours", String(a.idleHours)] : [])]);
       let archiveQueue = [];
-      try { archiveQueue = JSON.parse(await textOf(["desktop-sessions", "archive", "--status"], { mask: true })); } catch { /* no queue yet */ }
+      try { archiveQueue = await jsonOf(["desktop-sessions", "archive", "--status"]); } catch { /* no queue yet */ }
       return JSON.stringify(scrub({ idleHours: raw.idleHours, totals: raw.totals, candidates: raw.candidates ?? [],
         archiveQueue: archiveQueue.map((e) => ({ id: e.id, title: e.title, account: e.account, queuedAt: e.queuedAt, state: e.state, accountSignedIn: e.account_active })) }));
     },
@@ -947,10 +963,9 @@ const tools = [
     annotations: { title: "Session control: sessions on this Mac", ...READ, openWorldHint: false },
     json: true,
     run: async (a) => {
-      const out = await textOf(["control", "list", "--json", ...(Number.isInteger(a?.stuckMin) ? ["--stuck-min", String(a.stuckMin)] : [])]);
       // The rows hold other sessions' running command lines (a key in `curl -H ...`, FOO_SECRET=... npm test) and text
-      // that other sessions wrote: masked and without control characters, like every JSON answer from outside.
-      const rows = scrub(JSON.parse(out));
+      // that other sessions wrote: masked and without control characters (jsonOf scrubs), like every JSON answer from outside.
+      const rows = await jsonOf(["control", "list", "--json", ...(Number.isInteger(a?.stuckMin) ? ["--stuck-min", String(a.stuckMin)] : [])]);
       // filtered here, not with --stuck: that exits 1 while a session hangs, which is no error for this tool
       if (!Array.isArray(rows) || (a?.stuckOnly !== true && a?.waitingOnly !== true)) return JSON.stringify(rows);
       const live = (s) => s && s.state !== "ended" && s.state !== "gone";
@@ -975,8 +990,7 @@ const tools = [
     annotations: { title: "Session control: what a session was handed", ...READ, openWorldHint: false },
     json: true,
     run: async (a) => {
-      const out = await textOf(["control", "log", checkSession(a.session), "--last", String(Number.isInteger(a.last) ? a.last : 20), "--json"]);
-      return JSON.stringify(scrub(JSON.parse(out)));
+      return JSON.stringify(await jsonOf(["control", "log", checkSession(a.session), "--last", String(Number.isInteger(a.last) ? a.last : 20), "--json"]));
     },
   },
   {
@@ -995,8 +1009,7 @@ const tools = [
     annotations: { title: "Session control: ended sessions", ...READ, openWorldHint: false },
     json: true,
     run: async (a) => {
-      const out = await textOf(["control", "history", "--last", String(Number.isInteger(a?.last) ? a.last : 20), ...(typeof a?.folder === "string" ? ["--folder", a.folder] : []), "--json"]);
-      return JSON.stringify(scrub(JSON.parse(out)));
+      return JSON.stringify(await jsonOf(["control", "history", "--last", String(Number.isInteger(a?.last) ? a.last : 20), ...(typeof a?.folder === "string" ? ["--folder", a.folder] : []), "--json"]));
     },
   },
   {
@@ -1639,11 +1652,18 @@ const tools = [
       if (a.project !== undefined && !/^[A-Za-z0-9._][A-Za-z0-9._-]*$/.test(a.project)) throw new ToolError("project must be a project name without the platform.");
       if (a.result !== undefined && !/^[A-Za-z0-9_-]+$/.test(a.result)) throw new ToolError("result must be one word like failed.");
       const args = ["journal", "export", ...(a.since ? ["--since", a.since] : []), ...(a.project ? ["--project", a.project] : [])];
-      const r = await runDeploys(args);
+      // The export is oldest first: the newest part is kept (keep "tail"), so a large journal still answers
+      // "when did web last fail?". When the start was cut, the text starts at the first whole record ("<date>…).
+      const r = await runDeploys(args, { keep: "tail" });
       if (r.timedOut || (r.code !== 0 && !r.stdout.trim())) throw new ToolError(describeFailure(args, r));
       const offset = a.offset ?? 0;
+      let csv = r.stdout.replace(ANSI, "");
+      if (r.cut) {
+        const m = /(?:^|\n)(?="?[0-9]{4}-[0-9]{2}-[0-9]{2})/.exec(csv);
+        csv = `at,platform,name,result,detail\n${m ? csv.slice(m.index + (m[0] ? 1 : 0)) : ""}`;
+      }
       // Columns by the names of the header line (a new column in `journal export` must not shift the others); by position if the header is unknown.
-      const table = parseCsv(r.stdout.replace(ANSI, ""));
+      const table = parseCsv(csv);
       const head = (table[0] ?? []).map((h) => String(h).trim().toLowerCase());
       const col = (n, i) => (head.includes(n) ? head.indexOf(n) : i);
       const ci = { at: col("at", 0), platform: col("platform", 1), name: col("name", 2), result: col("result", 3), detail: col("detail", 4) };
@@ -1652,7 +1672,8 @@ const tools = [
       if (a.query) rows = rows.filter((e) => e.detail.toLowerCase().includes(a.query.toLowerCase()));
       rows.sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0));
       const entries = scrub(rows.slice(offset, offset + limit));
-      return untrusted("deploy journal", JSON.stringify({ entries, total: rows.length, shown: entries.length, offset }, null, 2));
+      const older = r.cut ? { olderLeftOut: true, note: "The journal is larger than this server reads: only its newest part was searched. Narrow with since or project for older entries." } : {};
+      return untrusted("deploy journal", JSON.stringify({ entries, total: rows.length, shown: entries.length, offset, ...older }, null, 2));
     },
   },
   {
@@ -2235,6 +2256,9 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
       checkSession(a.session);
       // A word starting with "-" would be read by deploys as an option ("--stop" turns a note into a stop).
       if (a.text && /^\s*-/.test(a.text)) throw new ToolError("text must not start with \"-\".");
+      // The human confirms what they see: invisible, direction or control characters could make it read differently
+      // from what is sent (newlines and tabs are fine).
+      if (typeof a.text === "string" && HIDDEN_CHARS.test(a.text)) throw new ToolError("text holds invisible, direction or control characters; send plain text.");
       // The session reads this as the human's own words, and the arguments come from the model (which may have read
       // them in a log or a page): the human sees the exact text and says yes in the client first.
       await confirmWithHuman(
@@ -2260,12 +2284,18 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
     json: true,
     run: async (a) => {
       const given = Number.isInteger(a?.idleHours) ? ["--idle-hours", String(a.idleHours)] : [];
-      const dry = JSON.parse(await textOf(["desktop-sessions", "--json", ...given], { mask: true }));
+      const dry = await jsonOf(["desktop-sessions", "--json", ...given]);
       const h = String(dry.idleHours ?? (given[1] || 4));
       const live = (dry.candidates ?? []).filter((c) => c.live);
+      const keyOf = (c) => String(c?.id ?? c?.sessionId ?? `${c?.account}|${c?.folder}|${c?.title}`);
       if (!live.length) return JSON.stringify({ ended: 0, note: "No finished session with a running process has been idle that long. Nothing ended." });
       const list = live.slice(0, 20).map((c) => `${scrub(c.account)}: ${scrub(c.title || c.folder)}`).join("\n") + (live.length > 20 ? `\n… and ${live.length - 20} more` : "");
       await confirmWithHuman(`End ${live.length} finished Claude desktop session(s), idle ${h} h or more:\n${list}`, "Only their processes end (frees memory); nothing is archived. Confirm?");
+      // The CLI selects again; the human said yes to the list shown. One that became idle meanwhile is not in it: refused.
+      const now = await jsonOf(["desktop-sessions", "--json", "--idle-hours", h]);
+      const shown = new Set(live.map(keyOf));
+      const extra = (now.candidates ?? []).filter((c) => c.live && !shown.has(keyOf(c)));
+      if (extra.length) throw new ToolError(`${extra.length} more session(s) became idle while the human was asked, so the list differs from the one confirmed. Nothing ended; call again to see the new list.`);
       return textOf(["desktop-sessions", "close", "--idle-hours", h, "--yes"], { mask: true }).then((t) => JSON.stringify({ ended: live.length, output: scrub(t) }));
     },
   },
@@ -2315,12 +2345,18 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
     run: async (a) => {
       checkSession(a.session);
       if (a.note && /^\s*-/.test(a.note)) throw new ToolError("note must not start with \"-\".");
+      if (typeof a.note === "string" && HIDDEN_CHARS.test(a.note)) throw new ToolError("note holds invisible, direction or control characters; send plain text.");
       const age = String(Number.isInteger(a.minAgeS) ? a.minAgeS : 60);
-      const dry = JSON.parse(await textOf(["control", "abort", a.session, "--min-age", age, "--json"]));
-      const calls = dry.wouldEnd ?? [];
+      const dry = await jsonOf(["control", "abort", a.session, "--min-age", age, "--json"]);
+      const calls = Array.isArray(dry.wouldEnd) ? dry.wouldEnd : [];
       if (!calls.length) return JSON.stringify({ session: dry.session, ended: [], note: "No Bash call of that session runs that long. Nothing ended." });
-      const list = calls.map((c) => `pid ${c.pid}, ${Math.floor(c.ageS / 60)} min: ${String(c.command).slice(0, 100)}`).join("\n");
-      await confirmWithHuman(`End ${calls.length} call(s) in session ${String(dry.session).slice(0, 8)}:\n${list}`, "Their processes are ended and the session is told why. Confirm?");
+      const list = calls.map((c) => `pid ${Number(c.pid) || "?"}, ${Math.floor((Number(c.ageS) || 0) / 60)} min: ${oneLine(c.command ?? "", 100)}`).join("\n");
+      await confirmWithHuman(`End ${calls.length} call(s) in session ${oneLine(dry.session ?? "", 8)}:\n${list}`, "Their processes are ended and the session is told why. Confirm?");
+      // The CLI selects again by age; the human said yes to these pids. A call that crossed the age meanwhile: refused.
+      const again = await jsonOf(["control", "abort", a.session, "--min-age", age, "--json"]);
+      const pids = new Set(calls.map((c) => String(c.pid)));
+      const extra = (Array.isArray(again.wouldEnd) ? again.wouldEnd : []).filter((c) => !pids.has(String(c.pid)));
+      if (extra.length) throw new ToolError(`${extra.length} more call(s) of that session crossed ${age} s while the human was asked, so the list differs from the one confirmed. Nothing ended; call again.`);
       return textOf(["control", "abort", a.session, "--min-age", age, "--yes", "--json", ...(a.note ? ["--note", a.note] : [])]);
     },
   },
