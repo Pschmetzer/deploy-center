@@ -1090,10 +1090,14 @@ final class Store: ObservableObject {
     /// The tab count, "Changed only", "select changed" and the summary all use this one rule.
     func isWaiting(_ i: Item) -> Bool { i.hasNewCommits && i.state == .idle && i.deployable && !isHidden(i) }
     var waiting: Waiting { waiting(for: Platform.allCases) }
+    /// Failed last deploys among the shown rows: title, chip, speech and repo header count alike.
+    func failedCount(_ platforms: [Platform] = Platform.allCases) -> Int {
+        platforms.flatMap { items[$0] ?? [] }.filter { !isHidden($0) && Row.keyFigure($0) == .failed }.count
+    }
     /// The summary as one sentence, for "Read the summary" (FEA-127).
     var spokenSummary: String {
         let all = Platform.allCases.flatMap { (items[$0] ?? []).filter { !isHidden($0) } }
-        return Speech.summary(waiting: waiting.projects, failed: all.filter { $0.lastFailed }.count, running: all.filter { $0.state.isActive }.count)
+        return Speech.summary(waiting: waiting.projects, failed: failedCount(), running: all.filter { $0.state.isActive }.count)
     }
     /// What waits on these platforms only (a tab), or on all of them.
     func waiting(for platforms: [Platform]) -> Waiting {
@@ -1114,7 +1118,7 @@ final class Store: ObservableObject {
         for i in all where isWaiting(i) {
             w.projects += 1
             if let r = i.repo {
-                let key = r + "#" + (i.ref ?? "main")   // no branch named: the default, as the row shows
+                let key = RepoGroup.key(r) + "#" + RepoGroup.branch(i.ref)
                 let o = perRepo[key] ?? (0, 0)
                 perRepo[key] = (max(o.commits, i.pendingCommits ?? 0), max(o.prs, i.pendingPRs ?? 0))
             } else {
@@ -1124,7 +1128,7 @@ final class Store: ObservableObject {
         for v in perRepo.values { w.commits += v.commits; w.prs += v.prs }
         // Open pull requests belong to a repo, and several projects can share one.
         var seen = Set<String>()
-        for i in all where !isHidden(i) { if let r = i.repo, let n = i.openPRs, seen.insert(r).inserted { w.openPRs += n } }
+        for i in all where !isHidden(i) { if let r = i.repo, let n = i.openPRs, seen.insert(RepoGroup.key(r)).inserted { w.openPRs += n } }
         return w
     }
 
