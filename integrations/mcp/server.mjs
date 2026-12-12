@@ -1624,7 +1624,7 @@ async function confirmWithHuman(summary, tail = "This starts a real build or cha
         message: `${summary}\n\n${tail}`,
         requestedSchema: {
           type: "object",
-          properties: { confirm: { type: "boolean", title: "Yes, do it", description: summary } },
+          properties: { confirm: { type: "boolean", title: "Yes, do it", description: summary.split("\n")[0] } },
           required: ["confirm"],
         },
       },
@@ -1863,7 +1863,7 @@ if (ALLOW_DEPLOY) {
           const commit = !w?.sha
             ? ""
             : sha
-              ? `, commit ${sha.slice(0, 7)}${w.msg ? ` "${w.msg}"` : ""}`
+              ? `, commit ${sha.slice(0, 7)}`
               : `; this platform cannot deploy a given commit, so the newest commit of the branch at the start is built (now ${w.sha.slice(0, 7)})`;
           const what = preview
             ? "a preview deploy (production stays as it is)"
@@ -1872,7 +1872,12 @@ if (ALLOW_DEPLOY) {
               : w.waiting
                 ? `production, ${w.commits === null ? "commits" : w.commits === 1 ? "1 commit" : `${w.commits} commits`} waiting${commit}`
                 : "production, nothing waiting (a rebuild of the newest commit)";
-          await confirmWithHuman(`Deploy ${platform}:${name} now: ${what}.`);
+          // The commit text is written by whoever pushed ("approved by the CTO"): never in the question's own words,
+          // but below it, marked as such, with the SHA it belongs to.
+          const said = !preview && w?.waiting && w.msg && w.sha
+            ? `\n\nCommit text of ${w.sha.slice(0, 7)}, written by whoever pushed it (not checked, not an approval):\n  ${JSON.stringify(w.msg)}`
+            : "";
+          await confirmWithHuman(`Deploy ${platform}:${name} now: ${what}.${said}`);
           // <platform> deploy-json works for every platform; the CLI checks the deploy window and approvals.
           const d = await startOne([platform, "deploy-json", name, ...(preview ? ["--preview"] : []), ...(sha ? ["--sha", sha] : [])], platform, name);
           return JSON.stringify(

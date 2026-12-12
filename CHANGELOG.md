@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- MCP server: the question before a deploy no longer quotes the commit text in its headline; the text stands below, with its SHA, marked as written by whoever pushed it, so a commit message cannot dress up as an approval.
 - MCP server: two servers at once (two clients) can no longer both pass `DEPLOYS_MCP_MAX_PER_HOUR`: a start takes its place in the hourly count under the lock before it runs, and a start the CLI refused gives it back.
 - MCP server: `deploys_doctor` also says which `deploys` the server runs (from `DEPLOYS_BIN`, the app or `PATH`) and its rules for writes: on, preview or off, confirmation, allowed projects and how many starts of the limits are used.
 - MCP server: resource templates `deploys://project/{name}/risk` and `deploys://project/{name}/logs`, so clients that attach resources get a project's risk and newest build log without a tool call (masked, as untrusted data).
