@@ -124,7 +124,8 @@ const FOR_CLI = new RegExp(
 );
 // DEPLOYS_PASS_ENV=OP_SERVICE_ACCOUNT_TOKEN,VAULT_ADDR: more names passed on as they are, for what a <NAME>_CMD key
 // command needs (1Password's op, Vault, pass, an ssh agent). Never names that make bash or git run code.
-const NEVER_PASS = /^(?:BASH_ENV|ENV|SHELLOPTS|BASHOPTS|PS4|IFS|PROMPT_COMMAND|CDPATH|GLOBIGNORE|NODE_OPTIONS|LD_[A-Z_]*|DYLD_[A-Z_]*|BASH_FUNC_.*|GIT_ASKPASS|SSH_ASKPASS|GIT_SSH|GIT_SSH_COMMAND|GIT_EXEC_PATH|GIT_CONFIG_[A-Z_]*)$/;
+const NEVER_PASS =
+  /^(?:BASH_ENV|ENV|SHELLOPTS|BASHOPTS|PS4|IFS|PROMPT_COMMAND|CDPATH|GLOBIGNORE|NODE_OPTIONS|LD_[A-Z_]*|DYLD_[A-Z_]*|BASH_FUNC_.*|GIT_ASKPASS|SSH_ASKPASS|GIT_SSH|GIT_SSH_COMMAND|GIT_EXEC_PATH|GIT_CONFIG_[A-Z_]*)$/;
 function passEnv(env: NodeJS.ProcessEnv): Set<string> {
   return new Set(
     String(env.DEPLOYS_PASS_ENV ?? "")

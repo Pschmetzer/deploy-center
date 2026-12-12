@@ -896,7 +896,7 @@ if command -v node >/dev/null; then
   envcheck="$(node -e '
     const fs = require("fs");
     const grab = (f, name) => {
-      const m = new RegExp("const " + name + " = (?:new RegExp\\(([\\s\\S]*?)\\);|(/.*/);)").exec(fs.readFileSync(f, "utf8"));
+      const m = new RegExp("const " + name + " =\\s*(?:new RegExp\\(([\\s\\S]*?)\\);|(/.*/);)").exec(fs.readFileSync(f, "utf8"));
       if (!m) return null;
       return m[1] ? eval(m[1].replace(/^\s*\/\/.*$/gm, "").replace(/,\s*$/, "")) : m[2];
     };
