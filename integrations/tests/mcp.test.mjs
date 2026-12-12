@@ -191,6 +191,14 @@ check("the CLI gets no model keys of the host, but provider keys", !r.error && !
 check("the CLI gets an allowlist: no npm token, no ssh agent of the host", !/NPM_TOKEN|SSH_AUTH_SOCK/.test(r.text) && /PATH/.test(r.text), r.text.slice(0, 300));
 check("git variables that run programs are not passed on", !/GIT_ASKPASS|GIT_SSH_COMMAND/.test(r.text), r.text.slice(0, 300));
 s.stop();
+// The keys of every host, and what DEPLOYS_PASS_ENV names for a key command (never what makes bash run code).
+s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "", FAKE_ENV_DUMP: "1", FLY_API_TOKEN: "f", RAILWAY_API_TOKEN_CMD: "op read x", OP_SERVICE_ACCOUNT_TOKEN: "ops", VAULT_ADDR: "https://vault.example.com", BASH_ENV: "/tmp/evil", OP_OTHER: "no", DEPLOYS_PASS_ENV: "OP_SERVICE_ACCOUNT_TOKEN, VAULT_ADDR,BASH_ENV,not-a-name" });
+await s.init();
+r = await s.call("deploys_doctor");
+check("the keys of the newer hosts reach the CLI", /FLY_API_TOKEN/.test(r.text) && /RAILWAY_API_TOKEN_CMD/.test(r.text), r.text.slice(0, 400));
+check("DEPLOYS_PASS_ENV passes the named variables on", /OP_SERVICE_ACCOUNT_TOKEN/.test(r.text) && /VAULT_ADDR/.test(r.text) && !/OP_OTHER/.test(r.text), r.text.slice(0, 400));
+check("DEPLOYS_PASS_ENV never passes BASH_ENV", !/BASH_ENV/.test(r.text), r.text.slice(0, 400));
+s.stop();
 s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
 await s.init();
 r = await s.call("deploys_doctor");
