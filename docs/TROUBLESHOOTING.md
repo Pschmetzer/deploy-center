@@ -266,8 +266,10 @@ A deploy hook has no status API, so a 2xx answer counts as ready. The URL is a s
 ### The agent says deploys are not allowed
 
 The MCP server is read-only by default. Deploying has to be turned on in the server's environment with
-`DEPLOYS_MCP_ALLOW_DEPLOY=1`, and then it still asks you before each deploy. See
-[integrations/mcp](../integrations/mcp/README.md).
+`DEPLOYS_MCP_ALLOW_DEPLOY=1`, and then it still asks you before each deploy. Ask the agent to call
+`deploys_doctor`: its `mcpServer` part says which `deploys` the server runs (and whether from `DEPLOYS_BIN`, the
+app or `PATH`), whether writes are `on`, `preview` or `off`, the allowed projects, and how much of
+`DEPLOYS_MCP_MAX_DEPLOYS` and `DEPLOYS_MCP_MAX_PER_HOUR` is used. See [integrations/mcp](../integrations/mcp/README.md).
 
 ### The MCP server or the Claude Code plugin cannot find `deploys`
 

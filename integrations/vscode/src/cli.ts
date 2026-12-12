@@ -68,14 +68,28 @@ const FOR_CLI = new RegExp(
   "^(?:PATH|HOME|USER|LOGNAME|SHELL|TMPDIR|TERM|TZ|LANG|LANGUAGE|LC_[A-Z_]+|XDG_[A-Z_]+|" +
     "(?:HTTPS?|NO|ALL)_PROXY|(?:https?|no|all)_proxy|SSL_CERT_(?:FILE|DIR)|NODE_EXTRA_CA_CERTS|CURL_CA_BUNDLE|" +
     "DEPLOYS_[A-Z0-9_]+|VERCEL_[A-Z0-9_]+|RENDER_[A-Z0-9_]+|NETLIFY_[A-Z0-9_]+|CLOUDFLARE_[A-Z0-9_]+|CF_[A-Z0-9_]+|" +
-    "COOLIFY_[A-Z0-9_]+|DIGITALOCEAN_[A-Z0-9_]+|DO_[A-Z0-9_]+|AWS_[A-Z0-9_]+|GH_[A-Z0-9_]+|GITHUB_TOKEN|GITLAB_[A-Z0-9_]+|" +
+    "COOLIFY_[A-Z0-9_]+|DIGITALOCEAN_[A-Z0-9_]+|DO_[A-Z0-9_]+|AWS_[A-Z0-9_]+|GH_[A-Z0-9_]+|GITHUB_TOKEN(?:_CMD)?|GITLAB_[A-Z0-9_]+|" +
+    "FLY_[A-Z0-9_]+|HEROKU_[A-Z0-9_]+|RAILWAY_[A-Z0-9_]+|KOYEB_[A-Z0-9_]+|NORTHFLANK_[A-Z0-9_]+|DENO_DEPLOY_[A-Z0-9_]+|" +
+    "FIREBASE_[A-Z0-9_]+|GOOGLE_OAUTH_ACCESS_TOKEN(?:_CMD)?|GITHUB_PAGES_[A-Z0-9_]+|" +
     "GIT_TERMINAL_PROMPT|GIT_SSL_CAINFO|GIT_SSL_CAPATH|GIT_CONFIG_NOSYSTEM)$",
 );
 
+// DEPLOYS_PASS_ENV=OP_SERVICE_ACCOUNT_TOKEN,VAULT_ADDR: more names passed on as they are, for what a <NAME>_CMD key
+// command needs (1Password's op, Vault, pass, an ssh agent). Never names that make bash or git run code.
+const NEVER_PASS = /^(?:BASH_ENV|ENV|SHELLOPTS|BASHOPTS|PS4|IFS|PROMPT_COMMAND|CDPATH|GLOBIGNORE|NODE_OPTIONS|LD_[A-Z_]*|DYLD_[A-Z_]*|BASH_FUNC_.*|GIT_ASKPASS|SSH_ASKPASS|GIT_SSH|GIT_SSH_COMMAND|GIT_EXEC_PATH|GIT_CONFIG_[A-Z_]*)$/;
+function passEnv(env: NodeJS.ProcessEnv): Set<string> {
+  return new Set(
+    String(env.DEPLOYS_PASS_ENV ?? "")
+      .split(",")
+      .map((x) => x.trim())
+      .filter((x) => /^[A-Za-z_][A-Za-z0-9_]{0,99}$/.test(x) && !NEVER_PASS.test(x)),
+  );
+}
 /** The environment for the CLI: the allowlisted variables, Homebrew's folders on PATH (for jq, gh, vercel), never a colour code. */
 export function childEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = {};
-  for (const [k, v] of Object.entries(env)) if (FOR_CLI.test(k)) out[k] = v;
+  const pass = passEnv(env);
+  for (const [k, v] of Object.entries(env)) if (FOR_CLI.test(k) || pass.has(k)) out[k] = v;
   const parts = (out.PATH ?? "").split(path.delimiter).filter(Boolean);
   for (const d of ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]) if (!parts.includes(d)) parts.push(d);
   return { ...out, PATH: parts.join(path.delimiter), NO_COLOR: "1" };
@@ -214,27 +228,128 @@ export async function loadHistory(run: Runner, p: { ref: string }, timeoutMs: nu
   return r.code === 0 ? parseHistory(r.stdout) : null;
 }
 
+/** What a platform can do from here, as `deploys providers --json` says it (caps). */
+export interface Caps { preview: boolean; rollback: boolean; cancel: boolean; sha: boolean }
+
+const NONE: Caps = { preview: false, rollback: false, cancel: false, sha: false };
+const caps4 = (preview: boolean, rollback: boolean, cancel: boolean, sha: boolean): Caps => ({ preview, rollback, cancel, sha });
+/** The caps of the providers that ship with deploys, for a CLI too old for `providers --json` (or while it is read). */
+export const KNOWN_CAPS: Readonly<Record<string, Caps>> = {
+  vercel: caps4(true, true, true, true),
+  render: caps4(false, true, true, true),
+  amplify: caps4(true, true, true, true),
+  cloudflare: caps4(true, true, false, false),
+  coolify: caps4(false, true, true, true),
+  digitalocean: caps4(false, true, true, false),
+  netlify: caps4(false, true, true, false),
+  railway: caps4(false, true, true, false),
+  heroku: caps4(false, true, false, false),
+  firebase: caps4(false, true, false, false),
+  ghpages: caps4(false, false, true, false),
+  northflank: caps4(false, false, false, true),
+};
+
+/** The caps the CLI reported, per provider id; null until read (then KNOWN_CAPS answers). */
+let reported: Map<string, Caps> | null = null;
+
+/** Sets (or with null, forgets) the caps read from the CLI. */
+export function setCaps(m: Map<string, Caps> | null): void { reported = m; }
+
+/** `deploys providers --json` read into caps per provider id; null when it is not that list. */
+export function parseCaps(stdout: string): Map<string, Caps> | null {
+  let v: unknown;
+  try { v = JSON.parse(stdout); } catch { return null; }
+  if (!Array.isArray(v)) return null;
+  const out = new Map<string, Caps>();
+  for (const row of v) {
+    if (!row || typeof row !== "object") continue;
+    const { id, caps } = row as { id?: unknown; caps?: unknown };
+    if (typeof id !== "string" || !caps || typeof caps !== "object") continue;
+    const c = caps as Record<string, unknown>;
+    out.set(id, { preview: c.preview === true, rollback: c.rollback === true, cancel: c.cancel === true, sha: c.sha === true });
+  }
+  return out.size ? out : null;
+}
+
+/** Reads `deploys providers --json` (local files, no network) and keeps the caps; null when it cannot be read. */
+export async function loadCaps(run: Runner, timeoutMs: number): Promise<Map<string, Caps> | null> {
+  const r = await run(["providers", "--json"], timeoutMs);
+  return parseCaps(r.stdout);
+}
+
+/** What the platform can do: the CLI's answer when it gave one, else the list above; an unknown platform can do none of it. */
+export function capsOf(platform: string): Caps {
+  return reported?.get(platform) ?? KNOWN_CAPS[platform] ?? NONE;
+}
+
 /** The arguments that start one deploy: `deploys <provider> deploy-json <name> [--preview]`. */
 export function deployArgs(p: { platform: string; name: string }, preview = false, sha?: string | null): string[] {
   // --sha: the commit the person saw in the question, not whatever was pushed since (hex only).
-  // Only where the platform can deploy a given commit (caps.sha: Vercel, Render, Coolify, Amplify).
-  const pins = ["vercel", "render", "coolify", "amplify"].includes(p.platform);
-  const pin = !preview && pins && sha && /^[0-9a-f]{7,40}$/i.test(sha) ? ["--sha", sha] : [];
+  // Only where the platform can deploy a given commit (caps.sha).
+  const pin = !preview && capsOf(p.platform).sha && sha && /^[0-9a-f]{7,40}$/i.test(sha) ? ["--sha", sha] : [];
   return [p.platform, "deploy-json", p.name, ...(preview ? ["--preview"] : []), ...pin];
 }
 
-/** Preview deploys: the platforms whose `providers --json` says caps.preview (Vercel, Cloudflare Pages, Amplify). */
+/** Preview deploys: the platforms whose caps say preview (Vercel, Cloudflare Pages, Amplify). */
 export function canPreview(p: { platform: string }): boolean {
-  return p.platform === "vercel" || p.platform === "cloudflare" || p.platform === "amplify";
+  return capsOf(p.platform).preview;
 }
 
-/** Rollback back to the deploy before the current one: Vercel and Render. */
+/** Production back to the deploy before the current one: the platforms whose caps say rollback. */
 export function canRollback(p: { platform: string }): boolean {
-  return p.platform === "vercel" || p.platform === "render";
+  return capsOf(p.platform).rollback;
+}
+
+/** Stopping a running build: the platforms whose caps say cancel. */
+export function canCancel(p: { platform: string }): boolean {
+  return capsOf(p.platform).cancel;
+}
+
+/**
+ * Whether this CLI knows `rollback <p> --dry-run` (0.17.0 and later), from its own help. An older one
+ * passed every argument on to the platform's rollback, so `--dry-run` there could really roll back:
+ * it is never sent to a CLI whose help does not name it.
+ */
+export function helpHasRollbackDry(help: string): boolean {
+  return /^\s*deploys rollback <p>[^\n]*--dry-run/m.test(help);
+}
+
+/** Reads `deploys help` (local, no network) for helpHasRollbackDry; false when it cannot be read. */
+export async function loadRollbackDry(run: Runner, timeoutMs: number): Promise<boolean> {
+  const r = await run(["help"], timeoutMs);
+  return helpHasRollbackDry(r.stdout);
+}
+
+/** What `deploys rollback <p> --dry-run --json` says: the deploy a rollback would go back to, when the platform names it. */
+export interface RollbackDry { known: boolean; id: string | null; sha: string | null; createdAt: number | null; wasLive: boolean | null; liveId: string | null }
+
+/** Null unless it is that answer and says nothing started. */
+export function parseRollbackDry(stdout: string): RollbackDry | null {
+  let v: unknown;
+  try { v = JSON.parse(stdout.trim()); } catch { return null; }
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  if (o.started !== false || typeof o.known !== "boolean") return null;
+  const tg = o.target && typeof o.target === "object" ? o.target as Record<string, unknown> : {};
+  const s = (x: unknown) => (typeof x === "string" && x ? x : null);
+  return {
+    known: o.known && s(tg.id) !== null, id: s(tg.id), sha: s(tg.sha),
+    createdAt: typeof tg.createdAt === "number" && Number.isFinite(tg.createdAt) ? tg.createdAt : null,
+    wasLive: typeof tg.wasLive === "boolean" ? tg.wasLive : null, liveId: s(tg.liveId),
+  };
+}
+
+/** The read-only rollback question: `deploys rollback <ref> --dry-run --json`. Only for a CLI with helpHasRollbackDry. */
+export function rollbackDryArgs(p: { ref: string }): string[] {
+  return ["rollback", p.ref, "--dry-run", "--json"];
 }
 
 export function rollbackArgs(p: { platform: string; name: string }): string[] {
   return [p.platform, "rollback", p.name];
+}
+
+export function cancelArgs(p: { platform: string; name: string }): string[] {
+  return [p.platform, "cancel", p.name];
 }
 
 /** logs, notes and open take the name, or platform:name when it is on two platforms. */

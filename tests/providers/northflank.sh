@@ -62,6 +62,15 @@ expect "status: a finished build is ready" "$(northflank_status demo/alpha bld-a
 expect "status: a pending build is queued" "$(northflank_status demo/alpha bld-alpha-4 | cut -f2)" "queued"
 expect "latest: the newest build" "$(northflank_latest demo/alpha | cut -f1)" "bld-alpha-3"
 expect "latest: none without builds" "$(northflank_latest demo/delta)" "$(printf 'none\t\tnone')"
+# history: the builds as a table
+h="$(table() { cat; }; northflank_history demo/alpha 3)"
+expect "history: header" "$(echo "$h" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTOOK\tBRANCH')"
+expect "history: a running build, no TOOK" "$(echo "$h" | sed -n 2p)" "$(printf '2026-03-03 09:00\tBUILDING\tbbbbbbb\t-\tmain')"
+expect "history: took to concluded, an offset time read as UTC" "$(echo "$h" | sed -n 3p | cut -f2-4)" "$(printf 'SUCCESS\taaaaaaa\t300s')"
+expect "history: no sha, a branch keeps safe characters" "$(echo "$h" | sed -n 4p | cut -f2-5)" "$(printf 'FAILURE\t-\t40s\tfeat/xy')"
+case "$h" in *change*) fail "history: no commit message" "$h" ;; *) ok "history: no commit message" ;; esac
+expect "history: an odd id is refused before a call" "$(: > "$CALLS"; (northflank_history 'demo' 3) >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
+( northflank_history demo/alpha -2 ) >/dev/null 2>&1; expect "history: a negative number is refused" "$?" 1
 expect "status: an odd id is refused before a call" "$(: > "$CALLS"; (northflank_status demo/alpha '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
 expect "url" "$(northflank_url demo/alpha)" "https://app.northflank.com/t/demo/services"
 expect "the token is not in any logged call" "$(grep -c 'nf_secret_token_123' "$CALLS")" "0"
