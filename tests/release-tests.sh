@@ -320,6 +320,12 @@ expect "suites: all.sh --only team picks one" "$(bash tests/all.sh --only team -
 
 # check-docs.py: every page in docs/README.md, README.md and README.de.md alike, one h1, and the man page is current.
 out="$(python3 -I scripts/check-docs.py 2>&1)"; expect "check-docs: the repo passes" "$?" 0
+cd_tmp="$(mktemp -d)"; mkdir -p "$cd_tmp/docs"
+printf '# Docs\n' > "$cd_tmp/docs/README.md"; printf '# R\n' > "$cd_tmp/README.md"; printf '# R\n' > "$cd_tmp/README.de.md"
+printf '# Changelog\n\n## Unreleased\n\n- short\n- %0600d\n\n## 1.0.0\n\n- %0600d\n' 0 0 > "$cd_tmp/CHANGELOG.md"
+out="$(python3 -I scripts/check-docs.py "$cd_tmp" 2>&1)"; expect "check-docs: a long Unreleased line only warns" "$?" 0
+expect "check-docs: warns about the long Unreleased line, not the released one" "$(printf '%s\n' "$out" | grep -c '^warning: CHANGELOG.md:6: ')/$(printf '%s\n' "$out" | grep -c '^warning:')" "1/1"
+rm -rf "$cd_tmp"
 
 # build-man.py: the date field is set, so mandoc has nothing to warn about.
 expect "man: .TH has a date" "$(sed -n 1p man/deploys.1 | grep -cE '^\.TH DEPLOYS 1 "[0-9]{4}-[0-9]{2}-[0-9]{2}" ')" 1
