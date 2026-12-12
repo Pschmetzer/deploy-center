@@ -459,13 +459,20 @@ now=$(( t0 + 8 * d ))
 expect "history: GB per day" "$(json=1 hist "$now" --json | jq -c .gbPerDay)" -2
 expect "history: days until full" "$(json=1 hist "$now" --json | jq -c .daysUntilFull)" 42
 expect "history: text says when full" "$(hist "$now" | grep -c 'Full in about 42 days')" 1
-# Growing free space: no days until full.
+# A big jump up is a cleanup: the trend stays.
 htick $(( now + d )) 419430400
-expect "history: growing gives null" "$(json=1 hist $(( now + d )) --json | jq -c .daysUntilFull)" null
+expect "history: a jump up keeps days until full" "$(json=1 hist $(( now + d )) --json | jq -c '.daysUntilFull > 0')" true
 # 90 days later the old points are gone.
 htick $(( t0 + 100 * d )) 50000000
 expect "history: 90 days kept" "$(jq -s "map(select(.time < $(( t0 + 10 * d )))) | length" "$H/disk/history.jsonl")" 0
 expect "history: too little data, no trend" "$(json=1 hist $(( t0 + 100 * d )) --json | jq -c '[.gbPerDay, .daysUntilFull, .freeKB]')" '[null,null,50000000]'
+# A cleanup in between (+20 GB) does not hide that the disk fills by 1 GB a day.
+J="$tmp/jump"; mkdir -p "$J/disk"; : > "$J/disk/history.jsonl"
+for i in 0 1 2 3 4 5 6; do kb=$(( (50 - i) * 1048576 )); [ "$i" -lt 5 ] || kb=$(( kb + 20 * 1048576 )); printf '{"time":%s,"freeKB":%s}\n' $(( 2000000 + i * 86400 )) "$kb" >> "$J/disk/history.jsonl"; done
+expect "history: a cleanup jump is left out of the trend" "$(DEPLOYS_CONFIG="$J" DEPLOYS_DISK_NOW=$(( 2000000 + 6 * 86400 )) cli disk history --json | jq -c '[.gbPerDay, .daysUntilFull]')" "[-0.8,77]"
+# Free space growing by 1 GB a day: no days until full.
+G="$tmp/grow"; mkdir -p "$G/disk"; for i in 0 1 2 3; do printf '{"time":%s,"freeKB":%s}\n' $(( 2000000 + i * 86400 )) $(( (50 + i) * 1048576 )); done > "$G/disk/history.jsonl"
+expect "history: growing gives null" "$(DEPLOYS_CONFIG="$G" DEPLOYS_DISK_NOW=$(( 2000000 + 3 * 86400 )) cli disk history --json | jq -c '[.gbPerDay, .daysUntilFull]')" "[1,null]"
 # Own leftovers: old deploys-prs temp folders, old Node compile cache entries, stale scan mirrors.
 mkdir -p "$TMPDIR/deploys-prs.old1/wt" "$TMPDIR/deploys-prs.new1" "$TMPDIR/node-compile-cache/v1" "$TMPDIR/node-compile-cache/v2"
 touch -t 202001010000 "$TMPDIR/deploys-prs.old1" "$TMPDIR/node-compile-cache/v1"
