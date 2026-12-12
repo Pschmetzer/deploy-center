@@ -372,8 +372,8 @@ state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
 expect "load guard RED: the round runs with a quarter of the workers" "$(grep -c '2 workers (on by hand; load guard: 2 of 8 workers' <<<"$out")" 1
 expect "load guard RED: merges go on" "$(grep -c 'pr merge' "$tmp/gh.log")" 2
 expect "load guard RED: no Claude on this Mac" "$(grep -c -- '-p' "$tmp/claude.log" 2>/dev/null || true)" 0
-expect "load guard RED: a conflict waits (no routine set up), no attempt counted" \
-  "$(jq -r '[.events[] | select(.kind == "resolve")] | length' <<<"$state"):$(grep -c 'waits: the Mac is overloaded' <<<"$out" | awk '$1 > 0 {print "yes"}')" "0:yes"
+expect "load guard RED: no routine set up, conflicts are still resolved here (never stall)" \
+  "$(jq -r '[.events[] | select(.kind == "resolve")] | length > 0' <<<"$state"):$(grep -c 'waits: the Mac is overloaded' <<<"$out")" "true:0"
 s="$(cli speed status --json)"
 expect "load guard: status says stepped back, with the reason" "$(jq -c '.loadGuard | [.on, .throttled, .level, .reasons[0]]' <<<"$s")" '[true,true,"red","load 138 is over 4 per core"]'
 expect "load guard: the text status says so" "$(cli speed status | grep -c 'load guard: STEPPED BACK')" 1
@@ -389,8 +389,8 @@ cli speed off >/dev/null
 # The normal pass: a throttled Mac sends conflicts to the routine and leaves local checks.
 rm -f "$DEPLOYS_CONFIG/prs-state.json" "$DEPLOYS_CONFIG/loadguard-state.json"; : > "$tmp/claude.log"; rm -rf "$DEPLOYS_CONFIG/locks"
 out="$(DEPLOYS_LOADGUARD_SNAPSHOT="$red" cli prs run --yes)"
-expect "load guard, normal pass: conflicts wait, checks wait, no Claude here" \
-  "$(grep -c 'waits: the Mac is overloaded' <<<"$out" | awk '$1 > 0 {print "yes"}'):$(grep -c 'local checks wait' <<<"$out"):$(grep -c -- '-p' "$tmp/claude.log" 2>/dev/null || true)" "yes:1:0"
+expect "load guard, normal pass: conflicts do not stall, checks wait" \
+  "$(grep -c 'waits: the Mac is overloaded' <<<"$out"):$(grep -c 'local checks wait' <<<"$out"):$(grep -c -- '-p' "$tmp/claude.log" 2>/dev/null || true)" "0:1:0"
 cli speed set loadguard off >/dev/null
 expect "load guard off: the state lets go" "$(jq -r .throttled "$DEPLOYS_CONFIG/loadguard-state.json")" false
 out="$(DEPLOYS_LOADGUARD_SNAPSHOT="$red" cli prs run --yes --dry-run)"

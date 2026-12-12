@@ -334,10 +334,10 @@ prs_run() {  # prs_run <dry: 1 or "">
       echo "  would $kind $repo#$pr"; continue; fi
     brake="$(prs_brake)"
     if [ -n "$brake" ]; then prs_skip "$row" "the Mac is busy ($brake)"; break; fi
-    if [ -n "$offload" ] && [ "$kind" = resolve ]; then
-      if prs_cloud_handover "$row" "the Mac is overloaded (load guard)"; then prs_skip "$row" "with the Claude routine (the Mac is overloaded)"
-      else prs_skip "$row" "waits: the Mac is overloaded (load guard)"; fi
-      n=$((n - 1)); continue
+    # Overloaded: a conflict goes to the Claude routine when one is set up; without one it is resolved here anyway (the
+    # round already runs with fewer workers, and tight memory stops it above), so the backlog never stalls.
+    if [ -n "$offload" ] && [ "$kind" = resolve ] && prs_cloud_handover "$row" "the Mac is overloaded (load guard)"; then
+      prs_skip "$row" "with the Claude routine (the Mac is overloaded)"; n=$((n - 1)); continue
     fi
     if [ "$kind" = update ]; then
       if gh api -X PUT "repos/$repo/pulls/$pr/update-branch" -f expected_head_sha="$(jq -r .headOid <<<"$row")" </dev/null >/dev/null 2>&1; then
