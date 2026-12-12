@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys sessions`: busy repos show every session (all pages are read, not just 60 pull requests and 40 branches), a `wait`, `idle` or `hours` of 0 in the settings file falls back to the default, and a repo with more open-pull-request sessions than `bundleTo` gets a hint to bundle tasks.
 - `deploys history <app>` works for Coolify: the last deployments, PR previews included, with time, status, commit, trigger (push, API, dashboard, rollback), environment and build time; `--json` too.
 - `deploys history <app>` works for DigitalOcean App Platform: the last deployments with time, phase, commit, trigger and build time; `--json` too.
 - Raycast: Rollback Preview no longer takes a preview or a failed build for the live deploy, shows the deploy Vercel and Render name themselves (`rollback --dry-run`, only when the CLI knows it), and can roll back after a confirmation; Deploy Status stops a running build after a confirmation.
