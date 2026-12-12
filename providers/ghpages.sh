@@ -93,7 +93,7 @@ GHPAGES_JQ='
     elif .conclusion == "cancelled" or .conclusion == "skipped" then "canceled"
     else "failed" end;
   def state: if . == null then "?" else (if .status == "completed" then (.conclusion // "completed") else .status end) end;
-  def line: if . == null then "none\t\t?" else "\(.id)\t\(phase // "")\t\(state)" end;
+  def line: if . == null then "none\t\tnone" else "\(.id)\t\(phase // "")\t\(state)" end;
 '
 
 # The newest runs of a site's workflow on its branch, newest first, as a JSON array.
@@ -199,7 +199,12 @@ ghpages_status() {
   printf '%s' "$r" | jq -e 'type == "object" and has("id") and has("status")' >/dev/null 2>&1 || die "GitHub answered without a run for $d"
   printf '%s\n' "$r" | jq -r "$GHPAGES_JQ"'line'
 }
-ghpages_cli_status() { local s; s="$(ghpages_site "$1")" || die "GitHub Pages: \"$1\" is not one of your sites"; ghpages_call GET "/repos/$(printf '%s' "$s" | jq -r .repo)/actions/runs/$2"; }
+ghpages_cli_status() {
+  local s
+  case "${2:-}" in ''|*[!0-9]*) die "Usage: status <owner/repo> <run id>" ;; esac
+  s="$(ghpages_site "${1:-}")" || die "GitHub Pages: \"${1:-}\" is not one of your sites"
+  ghpages_call GET "/repos/$(printf '%s' "$s" | jq -r .repo)/actions/runs/$2" || die "GitHub: could not read run $2"
+}
 
 ghpages_latest() {
   local site runs
@@ -207,7 +212,12 @@ ghpages_latest() {
   runs="$(ghpages_runs "$site" 5)" || die "GitHub: could not read the runs of $1"
   printf '%s' "$runs" | jq -r "$GHPAGES_JQ"'.[0] // null | line'
 }
-ghpages_cli_latest() { local s; s="$(ghpages_site "$1")" || die "GitHub Pages: \"$1\" is not one of your sites"; ghpages_runs "$s" 1 | jq '.[0] // null'; }
+ghpages_cli_latest() {
+  local s runs
+  s="$(ghpages_site "${1:-}")" || die "GitHub Pages: \"${1:-}\" is not one of your sites"
+  runs="$(ghpages_runs "$s" 1)" || die "GitHub: could not read the runs of $1"
+  printf '%s' "$runs" | jq '.[0] // null'
+}
 
 # ghpages_history <site> [n]: the last n runs of the site's workflow on its branch, as a table for
 # `deploys history`. STATE is the run's conclusion (or status while it runs), TRIGGER its event,

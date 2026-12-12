@@ -72,7 +72,7 @@ FIREBASE_JQ='
     else null end;
   def sid: (.name // "") | split("/") | last;
   def rid: (.name // "") | split("/") | last;
-  def line: if . == null then "none\t\t?" else "\(rid)\t\(.version.status | phase // "")\t\(.version.status // "?")" end;
+  def line: if . == null then "none\t\tnone" else "\(rid)\t\(.version.status | phase // "")\t\(.version.status // "?")" end;
 '
 
 firebase_meta() {
@@ -182,14 +182,21 @@ firebase_status() {
   printf '%s' "$r" | jq -e 'type == "object" and ((.name // "") != "")' >/dev/null 2>&1 || die "Firebase answered without a release for $d"
   printf '%s\n' "$r" | jq -r "$FIREBASE_JQ"'line'
 }
-firebase_cli_status() { firebase_call GET "/sites/$1/channels/live/releases/$2"; }
+firebase_cli_status() {
+  firebase_valid "${1:-}" && firebase_valid "${2:-}" || die "Usage: status <site> <release id>"
+  firebase_call GET "/sites/$1/channels/live/releases/$2" || die "Firebase: could not read release $2"
+}
 
 firebase_latest() {
   local rel
   rel="$(firebase_releases "$1" 1)" || die "Firebase: could not read the releases of $1"
   printf '%s' "$rel" | jq -r "$FIREBASE_JQ"'.[0] // null | line'
 }
-firebase_cli_latest() { firebase_releases "$1" 1 | jq '.[0] // null'; }
+firebase_cli_latest() {
+  local rel
+  rel="$(firebase_releases "${1:-}" 1)" || die "Firebase: could not read the releases of ${1:-}"
+  printf '%s' "$rel" | jq '.[0] // null'
+}
 
 # firebase_cli_previews <site>: the preview channels, newest release first:
 # [{id, pr, branch, url, phase, at, expiresAt}]. The GitHub action names a channel pr<n>-<branch>;

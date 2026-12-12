@@ -229,7 +229,12 @@ prs_merge_method() { jq -r 'if (.methods | index("merge")) then "merge" elif (.m
 prs_run() {  # prs_run <dry: 1 or "">
   local dry="$1" lock conf report brake busy row key repo pr why n=0 merges=0 day perRun perDay perMerge pushed="" bases="" first=""
   [ -n "$dry" ] || require_write "prs run"
-  mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/prs"
+  # A worker of `deploys speed` (DEPLOYS_PRS_REPO=owner/name) takes one repo and that repo's lock; the speed round holds
+  # the global one, so a normal pass waits meanwhile. DEPLOYS_PRS_SPEED=1: no caps, several merges per base, a failed
+  # merge is tried again after two minutes (the next round) instead of six hours.
+  local only="${DEPLOYS_PRS_REPO:-}" speed="${DEPLOYS_PRS_SPEED:-}"
+  [ -z "$only" ] || [[ "$only" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "DEPLOYS_PRS_REPO is owner/name"
+  mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/prs${only:+.${only//\//__}}"
   job_lock "$lock" || { echo "deploys prs: a pass is running already."; return 0; }
   trap_fn job_unlock "$lock"
   conf="$(prs_conf)"; PRS_RUN_STATE="$(prs_state)"
@@ -245,13 +250,18 @@ prs_run() {  # prs_run <dry: 1 or "">
     prs_put --arg b "$brake" '.run.brake = $b | .lastRun = .run | del(.run)'
     echo "deploys prs: skipped, the Mac is busy ($brake). The next pass tries again."; return 0
   fi
-  report="$(prs_report)"
+  # The speed round read GitHub once for all its workers (DEPLOYS_PRS_REPORT); each worker takes its repo's rows.
+  if [ -n "$only" ] && [ -s "${DEPLOYS_PRS_REPORT:-}" ]; then report="$(jq -c --arg r "$only" '.prs |= map(select(.repo == $r)) | .conflicts |= map(select(.repo == $r))' "$DEPLOYS_PRS_REPORT")"
+  else report="$(prs_report)"
+    [ -z "$only" ] || report="$(jq -c --arg r "$only" '.prs |= map(select(.repo == $r)) | .conflicts |= map(select(.repo == $r))' <<<"$report")"
+  fi
   if jq -e '.errors | length > 0' <<<"$report" >/dev/null; then
     prs_put --arg e "$(jq -r '.errors[0].error' <<<"$report")" '.run.error = $e | .lastRun = .run | del(.run)'
     echo "deploys prs: GitHub was not read: $(jq -r '.errors[0].error' <<<"$report" | head -1)"; return 1
   fi
   busy="$(prs_busy)"
   perRun="$(jq -r .perRun <<<"$conf")"; perDay="$(jq -r .perDay <<<"$conf")"; perMerge="$(jq -r .mergesPerRun <<<"$conf")"
+  [ -z "$speed" ] || { perRun=0; perDay=0; perMerge=0; }
   echo "deploys prs$([ -n "$dry" ] && echo " (dry run$([ -n "$first" ] && echo ", the first pass after turning it on"))"): $(jq -r '"\(.summary.open) open, \(.summary.conflicts) with conflicts, \(.summary.behind) behind, \(.summary.ready) ready"' <<<"$report")"
 
   # Drafts, when readyDrafts is on: marked ready (not one a session on this Mac works on); the next pass takes them.
@@ -301,9 +311,9 @@ prs_run() {  # prs_run <dry: 1 or "">
     key="$(jq -r .key <<<"$row")"; repo="$(jq -r .repo <<<"$row")"; pr="$(jq -r .pr <<<"$row")"
     if [ -z "$dry" ] && ! jq -e '.autoMerge' <<<"$conf" >/dev/null; then prs_skip "$row" "autoMerge is off"; continue; fi
     case " $pushed " in *" $key "*) continue ;; esac
-    case " $bases " in *" $repo:$(jq -r .base <<<"$row") "*) prs_skip "$row" "another pull request was merged into $(jq -r .base <<<"$row") in this pass"; continue ;; esac
+    [ -n "$speed" ] || case " $bases " in *" $repo:$(jq -r .base <<<"$row") "*) prs_skip "$row" "another pull request was merged into $(jq -r .base <<<"$row") in this pass"; continue ;; esac
     if printf '%s\n' "$busy" | grep -qxF "$repo$(printf '\t')$(jq -r .head <<<"$row")"; then prs_skip "$row" "a Claude Code session on this Mac is working on this branch"; continue; fi
-    if prs_tried merge "$key" 21600; then prs_skip "$row" "tried once at this commit"; continue; fi
+    if prs_tried merge "$key" "$([ -n "$speed" ] && echo 120 || echo 21600)"; then prs_skip "$row" "tried once at this commit"; continue; fi
     if [ "$perMerge" -gt 0 ] && [ "$merges" -ge "$perMerge" ]; then prs_skip "$row" "cap of $perMerge merges per pass reached"; continue; fi
     local m; m="$(prs_merge_method "$row")"
     if [ -z "$m" ]; then prs_skip "$row" "the repo allows neither merge commits nor squash"; continue; fi

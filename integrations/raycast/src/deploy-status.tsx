@@ -1,10 +1,10 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedPromise, usePromise } from "@raycast/utils";
 import { LogView } from "./lib/log-view";
-import { StatusProject, isFailedState, platformLabel, providerCaps, status } from "./lib/deploys";
+import { StatusProject, isFailedState, overview, platformLabel, providerCaps } from "./lib/deploys";
 import { ErrorView, ProjectActions, WarningItem, confirmAndCancel, copyBuildError, platformTag } from "./lib/ui";
 
-function StatusItem(props: { p: StatusProject; canCancel: boolean; onRefresh: () => void }) {
+function StatusItem(props: { p: StatusProject; waiting: boolean; canCancel: boolean; onRefresh: () => void }) {
   const { p } = props;
   const building = p.building;
   return (
@@ -19,7 +19,7 @@ function StatusItem(props: { p: StatusProject; canCancel: boolean; onRefresh: ()
       keywords={[p.platform]}
       accessories={[
         ...(p.state ? [{ tag: { value: p.state, color: building ? Color.Blue : Color.Red }, tooltip: "State" }] : []),
-        ...(p.changed ? [{ icon: Icon.Dot, text: "changes waiting" }] : []),
+        ...(props.waiting ? [{ icon: Icon.Dot, text: "changes waiting" }] : []),
         platformTag(p.platform),
       ]}
       actions={
@@ -55,13 +55,16 @@ function StatusItem(props: { p: StatusProject; canCancel: boolean; onRefresh: ()
 
 export default function DeployStatus() {
   // The last list shows at once and is read again in the background (a read can take a minute).
-  const { data, error, isLoading, revalidate } = useCachedPromise(status, [], {
+  // Building and failed from `status --json --no-github`; "changes waiting" from `changed --json`, which leaves ignored
+  // and snoozed projects out (overview reads both).
+  const { data, error, isLoading, revalidate } = useCachedPromise(overview, [], {
     keepPreviousData: true,
     onError: () => undefined,
   });
   // Which platforms can stop a build from here (`deploys providers --json`, a local read).
   const { data: caps } = usePromise(providerCaps, []);
-  const all = data?.data ?? [];
+  const all = data?.data.all ?? [];
+  const waiting = new Set((data?.data.waiting ?? []).map((w) => `${w.platform}/${w.name}`));
   const building = all.filter((p) => p.building);
   const failed = all.filter((p) => !p.building && isFailedState(p.state));
 
@@ -89,6 +92,7 @@ export default function DeployStatus() {
               <StatusItem
                 key={`${p.platform}/${p.name}`}
                 p={p}
+                waiting={waiting.has(`${p.platform}/${p.name}`)}
                 canCancel={caps?.get(p.platform)?.cancel === true}
                 onRefresh={revalidate}
               />
@@ -96,7 +100,13 @@ export default function DeployStatus() {
           </List.Section>
           <List.Section title="Failed" subtitle={failed.length ? String(failed.length) : undefined}>
             {failed.map((p) => (
-              <StatusItem key={`${p.platform}/${p.name}`} p={p} canCancel={false} onRefresh={revalidate} />
+              <StatusItem
+                key={`${p.platform}/${p.name}`}
+                p={p}
+                waiting={waiting.has(`${p.platform}/${p.name}`)}
+                canCancel={false}
+                onRefresh={revalidate}
+              />
             ))}
           </List.Section>
         </>

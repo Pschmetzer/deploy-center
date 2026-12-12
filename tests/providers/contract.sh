@@ -130,6 +130,20 @@ for f in providers/*.sh; do
     done
   fi
   expect "$p: _has gives the id" "$(lib "$p" "${p}_has $CONTRACT_NAME")" "$CONTRACT_ID"
+  # A deploy id goes into an API path (a POST for cancel): one that could climb out of it ("../x",
+  # "a/b?c") is refused before any call. `deploys cancel <name> <id>` checks only the name.
+  # Amplify passes the id to the aws CLI as one argument, never into a path; a hook has no API.
+  if [ "$p" != amplify ] && [ "$p" != hook ]; then
+    for v in cancel status cli_status; do
+      declare_v="$(lib "$p" "declare -F ${p}_$v >/dev/null && echo yes")"
+      [ "$declare_v" = yes ] || continue
+      [ "$p:$v" != vercel:cli_status ] || continue   # `deploys vercel status <deployment id>`: no project first
+      for bad in '../x' 'a/b?c'; do
+        : > "$CALLS"; lib "$p" "${p}_$v $CONTRACT_ID '$bad'" >/dev/null; frc=$?
+        expect "$p: _$v refuses the deploy id \"$bad\" without a call" "$([ "$frc" != 0 ] && echo fails || echo "rc 0"):$(grep -c . "$CALLS")" "fails:0"
+      done
+    done
+  fi
   for v in status latest; do
     if [ "$v" = status ]; then s="$(lib "$p" "${p}_status $CONTRACT_ID $CONTRACT_DEPLOY")"; else s="$(lib "$p" "${p}_latest $CONTRACT_ID")"; fi
     IFS=$'\t' read -r sid sph sraw <<<"$s"

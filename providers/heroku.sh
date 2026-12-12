@@ -206,7 +206,11 @@ heroku_status() {
   printf '%s' "$r" | jq -e 'type == "object" and has("id") and has("status")' >/dev/null 2>&1 || die "Heroku answered without a release for $d"
   heroku_line "$app" "$r"
 }
-heroku_cli_status() { heroku_call GET "/apps/$1/releases/$2"; }
+heroku_cli_status() {
+  heroku_valid "${1:-}" && [ -n "${2:-}" ] || die "Usage: status <app> <release id>"
+  case "$2" in *[!A-Za-z0-9-]*) die "Heroku: \"$2\" is not a release id" ;; esac
+  heroku_call GET "/apps/$1/releases/$2" || die "Heroku: could not read release $2"
+}
 
 heroku_latest() {
   local rel
@@ -216,7 +220,12 @@ heroku_latest() {
   [ -n "$rel" ] || { printf 'none\t\tnone\n'; return 0; }
   heroku_line "$1" "$rel"
 }
-heroku_cli_latest() { heroku_releases "$1" 1 | jq '.[0] // null'; }
+heroku_cli_latest() {
+  local rel
+  heroku_valid "${1:-}" || die "Heroku: \"${1:-}\" is not an app name"
+  rel="$(heroku_releases "$1" 1)" || die "Heroku: could not read the releases of $1"
+  printf '%s' "$rel" | jq '.[0] // null'
+}
 
 # heroku_deploy_json <app>: restart all dynos (the release that is live stays). The id is that release.
 heroku_deploy_json() {
