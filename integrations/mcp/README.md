@@ -230,7 +230,8 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
   { "permissions": { "ask": ["mcp__deploys__deploys_deploy", "mcp__deploys__deploys_rollback"] } }
   ```
 - **One at a time, a limit, and a list.** A second deploy or rollback while one is starting is
-  refused. One server process starts at most `DEPLOYS_MCP_MAX_DEPLOYS` deploys plus rollbacks
+  refused; while the human has not answered the server's question yet, the refusal says so (and
+  names the question) instead of "in progress". One server process starts at most `DEPLOYS_MCP_MAX_DEPLOYS` deploys plus rollbacks
   (default 3), so an agent cannot deploy in a loop after one yes; restart the server or deploy the
   rest in Deploy Center. With `DEPLOYS_MCP_ALLOW_PROJECTS=web,vercel:api` only those projects can
   be deployed or rolled back.
@@ -270,7 +271,9 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
   known shape still goes through.
 - **Your logins.** The server uses the same Vercel CLI login, GitHub CLI login and Render key as
   `deploys` in your terminal. It adds none and prints none. The host's own model keys
-  (`ANTHROPIC_*`, `OPENAI_*` and the like) are not passed on to `deploys`; provider keys are. The agent can read whatever those
+  (`ANTHROPIC_*`, `OPENAI_*` and the like) are not passed on to `deploys`; provider keys (and their
+  `<NAME>_CMD`) are, for every host. A key command that needs more, such as `op read` with a 1Password
+  service account, gets the names you list in `DEPLOYS_PASS_ENV` (see below). The agent can read whatever those
   commands print (commit messages, build logs).
 
 | Env | Default | |
@@ -278,6 +281,7 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
 | `DEPLOYS_MCP_ALLOW_DEPLOY` | off | `1` adds `deploys_deploy`, `deploys_rollback` and `deploys_cancel`. `preview` adds only `deploys_deploy`, for preview deploys, and `deploys_cancel`. |
 | `DEPLOYS_MCP_CONFIRM` | `ask` | `ask`: the server asks you (elicitation) and refuses clients that cannot ask. `client`: rely on the client's own approval (for Claude Desktop and other clients without elicitation). |
 | `DEPLOYS_MCP_ALLOW_REPOS` | the repos of `deploys_list` | `deploys_ci` and `deploys_sessions` answer only for repos of your own projects. Add more as `owner/name,owner/name`, or `*` for every repo the GitHub token sees. |
+| `DEPLOYS_PASS_ENV` | none | Comma list of more variables `deploys` gets as they are, for a key command (`RENDER_API_KEY_CMD='op read …'`): `OP_SERVICE_ACCOUNT_TOKEN`, `VAULT_ADDR,VAULT_TOKEN`, `SSH_AUTH_SOCK`, `PASSWORD_STORE_DIR`. Names that make bash or git run code (`BASH_ENV`, `LD_*`, `DYLD_*`, `GIT_ASKPASS`, `GIT_SSH_COMMAND` …) are never passed. VS Code and Raycast read the same. |
 | `DEPLOYS_CONFIG` | `~/.config/deploys` | Where the server keeps `mcp-starts.json` (the hourly start cap) and the CLI its settings. |
 | `DEPLOYS_MCP_WRITE_TIMEOUT` | `300` | Seconds for a deploy or rollback to start. |
 | `DEPLOYS_BIN` | search | The `deploys` to run. |
