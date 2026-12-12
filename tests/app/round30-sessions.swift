@@ -47,3 +47,36 @@ import Foundation
     expect("30-6 masked", SessionControlText.runningText([key]) ?? "nil", "shop: echo [GITHUB TOKEN]")
     expect("30-6 none", SessionControlText.runningText([b]) ?? "nil", "nil")
 }
+
+@MainActor func suite_round30_notifyname() {
+    // 7: the own name, else the folder; never the own name in demo mode.
+    let a = controlSession("a")
+    expect("30-7 own name", SessionControlText.notifyName(a, labels: ["a": "Login rework"], demo: false), "Login rework")
+    expect("30-7 folder", SessionControlText.notifyName(a, labels: [:], demo: false), "shop")
+    expect("30-7 demo", SessionControlText.notifyName(a, labels: ["a": "Login rework"], demo: true) == "Login rework", false)
+}
+
+@MainActor func suite_round30_pinnedmuted() {
+    // 8: is:pinned and is:muted, from what the list passes; also counted next to the search.
+    let a = controlSession("a"), b = controlSession("b")
+    expect("30-8 pinned", SessionControlText.matches(a, "is:pinned", pinned: true), true)
+    expect("30-8 not pinned", SessionControlText.matches(a, "is:pinned"), false)
+    expect("30-8 muted", SessionControlText.matches(a, "is:muted", muted: true), true)
+    expect("30-8 count", SessionControlText.searchCount([a, b], "is:pinned", labels: [:], demo: false, pinned: ["b"]) ?? "nil", L("1 of 2", "1 von 2"))
+}
+
+@MainActor func suite_round30_commitskey() {
+    // 9: the toast, and the key in the shortcut sheet once.
+    expect("30-9 toast", ListKeys.commitsToast(name: "shop"), L("Waiting commits of shop copied", "Wartende Commits von shop kopiert"))
+    expect("30-9 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘V" }.count, 1)
+}
+
+@MainActor func suite_round30_errorkey() {
+    // 10: only a failed deploy with a message; masked as in the menu.
+    var failed = item(.vercel); failed.state = .failed("Build failed with ghp_abcdefghijklmnopqrstuvwxyz0123")
+    expect("30-10 masked", ListKeys.errorText(failed) ?? "nil", "app: Build failed with [GITHUB TOKEN]")
+    var empty = item(.vercel); empty.state = .failed("")
+    expect("30-10 no message", ListKeys.errorText(empty) ?? "nil", "nil")
+    expect("30-10 not failed", ListKeys.errorText(item(.vercel)) ?? "nil", "nil")
+    expect("30-10 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘L" }.count, 1)
+}

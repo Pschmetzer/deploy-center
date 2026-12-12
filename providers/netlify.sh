@@ -314,13 +314,15 @@ netlify_json() {
   # The deploys of every site, eight at a time (one after another took seconds to minutes for
   # 40 sites), one file each, read once at the end.
   tmpd="$(mktemp -d)"
+  # DEPLOYS_PARALLEL counts here too (parallel_limit, lib/http.sh); 8 by default.
+  local lim=8; ! declare -F parallel_limit >/dev/null || lim="$(parallel_limit 8)"
   while IFS= read -r s; do
     [ -n "$s" ] || continue
     n=$((n + 1))
     ( netlify_site_deploys "$s" > "$tmpd/$n.json" ) &
     pids+=("$!")
     # Only these jobs are waited for (not others of the calling shell).
-    [ $((n % 8)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
+    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
   done < <(echo "$sites" | jq -c '.[]')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
