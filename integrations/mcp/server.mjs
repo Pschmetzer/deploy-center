@@ -2539,6 +2539,7 @@ const server = new Server(
       "deploys_simulate and deploys_ledger estimate what auto-deploy costs and what turning it off saved; quote them as estimates (see their method field). " +
       (ALLOW_DEPLOY
         ? "deploys_deploy and deploys_rollback change live sites, deploys_cancel stops a build: always ask the human first, one project per call. " +
+          "Before a deploy, check deploys_freeze (closed times) and deploys_secrets (keys in the waiting commits) and tell the human what they found. " +
           "The server also asks the human itself before it starts anything."
         : "This server is read-only: it cannot deploy. Tell the human to deploy in Deploy Center or with `deploys`."),
   },
