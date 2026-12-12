@@ -119,6 +119,48 @@ test("copy for AI: the first error block of the log", async () => {
   assert.doesNotMatch(vs.clipboardText.value, /\u001B\[/);
 });
 
+test("show waiting changes: why it counts and the commits, as a read-only document", async () => {
+  const c = await ready();
+  await c.showChanges(project(c, "app-web"));
+  const text = c.logProvider.provideTextDocumentContent(vs.Uri.from({ scheme: "deploy-center-log", path: "/vercel/app-web.changes" }) as never, null as never) as string;
+  assert.match(text, /app-web \(Vercel\) · waiting changes/);
+  assert.match(text, /Counted as changed\? yes: live aaaa111/);
+  assert.match(text, /Add the pricing page/);
+  assert.match(text, /2 commits, 3 files/);
+  assert.equal(said("showDoc").length, 1);
+  // Reads only: explain and diff, nothing that deploys.
+  assert.doesNotMatch(cliCalls(), /deploy-json|rollback/);
+});
+
+test("show waiting changes: both reads failing names the error and opens nothing", async () => {
+  const c = await ready();
+  await c.showChanges(project(c, "api"));
+  assert.match(said("error").join("\n"), /api: .*api not found/);
+  assert.equal(said("showDoc").length, 0);
+});
+
+test("snooze: the chosen time, the CLI's until, and Undo counts it again", async () => {
+  const c = await ready();
+  vs.answers.pick.push("1 day");
+  vs.answers.info.push("Undo");
+  await c.snooze(project(c, "app-web"));
+  assert.match(said("info").join("\n"), /app-web is snoozed until 2026-12-13 09:00\./);
+  assert.match(said("info").join("\n"), /app-web counts as waiting again\./);
+  const calls = cliCalls();
+  assert.match(calls, /snooze\napp-web\n1d\n/);
+  assert.match(calls, /snooze\napp-web\n--undo\n/);
+  assert.doesNotMatch(calls, /deploy-json|rollback/);
+});
+
+test("snooze: no time picked does nothing; a refusal is shown", async () => {
+  const c = await ready();
+  await c.snooze(project(c, "app-web"));
+  assert.doesNotMatch(cliCalls(), /snooze/);
+  vs.answers.pick.push("6 hours");
+  await c.snooze(project(c, "api"));
+  assert.match(said("error").join("\n"), /api: .*was seen yet/);
+});
+
 test("no CLI: the status bar says so and the menu offers the way out", async () => {
   vs.settings.cliPath = path.join(dir, "nope");
   const c = await ready();
@@ -429,4 +471,36 @@ test("with previewBeforeDeploy off, preview is not read", async () => {
   vs.answers.warning.push(undefined);
   await c.deploy(project(c, "app-web"));
   assert.doesNotMatch(cliCalls(), /^preview$/m);
+});
+
+// ---- recent deploys (the journal) ----
+
+test("recent deploys: every project's entries, newest first; picking one opens its actions; it only reads", async () => {
+  const c = await ready();
+  vs.answers.pick.push("app-web", undefined);
+  await c.recent();
+  assert.match(cliCalls(), /timeline\n--days\n7\n--limit\n200\n--json/);
+  const picks = vs.calls.filter((x) => x.kind === "pick");
+  assert.deepEqual(picks[0].args[0], ["$(error) app-web", "$(history) api", "$(rocket) blog", "$(rocket) elsewhere"]);
+  assert.match(String(picks[1].args[1].title), /^app-web \(Vercel\)$/);
+  assert.doesNotMatch(cliCalls(), /deploy-json|rollback|cancel/);
+});
+
+test("recent deploys: only this repo's projects when the folder matches one", async () => {
+  vs.workspace.workspaceFolders = [{ uri: { scheme: "file", fsPath: dir } }];
+  execFileSync("git", ["init", "-q", dir]);
+  execFileSync("git", ["-C", dir, "remote", "add", "origin", "git@github.com:me/blog.git"]);
+  const c = await ready();
+  vs.answers.pick.push(undefined);
+  await c.recent();
+  assert.deepEqual(vs.calls.find((x) => x.kind === "pick")!.args[0], ["$(rocket) blog"]);
+});
+
+test("recent deploys: an unreadable journal is said", async () => {
+  process.env.DEPLOYS_FAKE_TIMELINE_FAIL = "1";
+  try {
+    const c = await ready();
+    await c.recent();
+    assert.deepEqual(said("error"), ["The journal could not be read (deploys timeline)."]);
+  } finally { delete process.env.DEPLOYS_FAKE_TIMELINE_FAIL; }
 });

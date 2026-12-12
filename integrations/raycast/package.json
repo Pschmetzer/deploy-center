@@ -34,6 +34,13 @@
       "mode": "view"
     },
     {
+      "name": "projects",
+      "title": "Search Projects",
+      "subtitle": "Deploy Center",
+      "description": "Every project with its state and every action: deploy, stop a build, the log, a rollback preview, site and dashboard. Deploys, stops and rollbacks ask first.",
+      "mode": "view"
+    },
+    {
       "name": "timeline",
       "title": "Timeline",
       "subtitle": "Deploy Center",
@@ -45,6 +52,13 @@
       "title": "Idle Projects",
       "subtitle": "Deploy Center",
       "description": "Projects with no deploy for 90 days or more: candidates to pause. Only reads.",
+      "mode": "view"
+    },
+    {
+      "name": "certificates",
+      "title": "Certificates",
+      "subtitle": "Deploy Center",
+      "description": "The TLS certificate of every project's address with the days it has left; expired and soon-to-expire first. Only reads.",
       "mode": "view"
     },
     {

@@ -162,3 +162,67 @@ disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
 
 # Sum of du -sk over the paths on stdin, in KB (used by lib/disk.sh).
 disk_sum_kb() { tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
+
+# --- the one way the list steps of `disk free` and `disk clear caches` delete (lib/disk.sh) ----------------------------
+
+# Whether <path> may be deleted: absolute, not a link, not the home folder, and its folder, with links and .. resolved,
+# is <root> or inside it.
+disk_rm_guard() {  # disk_rm_guard <path> <root>
+  local p="$1" root dir home
+  case "$p" in /?*/?*) ;; *) return 1 ;; esac
+  case "$p/" in */../*|*/./*) return 1 ;; esac
+  [ ! -L "$p" ] || return 1
+  root="$(cd "$2" 2>/dev/null && pwd -P)" || return 1
+  dir="$(cd "${p%/*}" 2>/dev/null && pwd -P)" || return 1
+  case "$dir/" in "${root%/}"/*) ;; *) return 1 ;; esac
+  home="$(cd "$HOME" && pwd -P)"
+  [ "$dir/${p##*/}" != "$home" ]
+}
+
+# rm -rf for every path on stdin that passes disk_rm_guard and, when given, <check> <path>. Fails when one stayed
+# although it should have gone.
+disk_rm_list() {  # disk_rm_list <root> [<check>]
+  local e rc=0
+  while IFS= read -r e; do
+    [ -n "$e" ] || continue
+    [ -e "$e" ] || [ -L "$e" ] || continue
+    if ! disk_rm_guard "$e" "$1"; then echo "kept, not safe to delete: $e"; rc=1; continue; fi
+    if [ -n "${2:-}" ] && ! "$2" "$e"; then echo "kept, changed since the list was made: $e"; continue; fi
+    rm -rf -- "$e" || { echo "could not delete all of $e"; rc=1; }
+  done
+  return "$rc"
+}
+
+# A temp entry right before it goes: still this user's and still nothing in it changed for 3 days.
+disk_tmp_still() {
+  [ -n "$(find "$1" -maxdepth 0 -user "$(id -u)" -print 2>/dev/null)" ] && [ -z "$(find "$1" -mtime -3 -print -quit 2>/dev/null)" ]
+}
+
+# Deploy Center's own temp folders, with the git worktree record of a stopped run pruned.
+disk_own_temp_rm() {
+  local e gd rc=0
+  while IFS= read -r e; do
+    [ -n "$e" ] || continue
+    gd=""; [ ! -f "$e/wt/.git" ] || gd="$(sed -n 's/^gitdir: //p' "$e/wt/.git" 2>/dev/null)"
+    printf '%s\n' "$e" | disk_rm_list "${TMPDIR:-/tmp}" || rc=1
+    [ -z "$gd" ] || git -C "${gd%/worktrees/*}" worktree prune 2>/dev/null || true
+  done < <(disk_own_list own-temp)
+  return "$rc"
+}
+
+# Old Claude Code transcripts (disk_transcripts_old): packed into <config>/disk/backup/transcripts first, so a session
+# can be brought back for 7 days; archives older than that go with the next run. No archive, no deletion.
+disk_transcripts_retire() {
+  local root="$HOME/.claude/projects" dir="$DISK_DIR/backup/transcripts" l f e
+  [ ! -d "$dir" ] || find "$dir" -maxdepth 1 -type f -name 'transcripts-*.tar.gz' -mtime +6 -exec rm -f -- {} + 2>/dev/null
+  l="$(disk_transcripts_old)"; [ -n "$l" ] || return 0
+  mkdir -p "$dir" && chmod 700 "$dir" || { echo "transcripts kept: no backup folder"; return 1; }
+  f="$dir/transcripts-$(date +%Y%m%d-%H%M%S)-$$"; e=1
+  while [ -e "$f-$e.tar.gz" ]; do e=$((e + 1)); done   # never over an earlier archive
+  f="$f-$e.tar.gz"
+  # "./": project folders start with "-", which tar would read from the list as an option.
+  (umask 077; while IFS= read -r e; do printf './%s\n' "${e#"$root"/}"; done <<<"$l" | tar -czf "$f" -C "$root" -T -) ||
+    { rm -f -- "$f"; echo "transcripts kept: the backup failed"; return 1; }
+  echo "transcripts packed into $f (bring back: tar -xzf <that file> -C ~/.claude/projects)"
+  printf '%s\n' "$l" | disk_rm_list "$root"
+}

@@ -124,14 +124,26 @@ deno_has() {
 }
 
 deno_json() {
-  local ps name ds rows="" row
+  local ps name ds rows="" row tmpd lim n=0 pids=()
   ps="$(deno_projects)" || die "Could not list Deno Deploy projects"
+  # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
+  tmpd="$(mktemp -d)"; lim=4
+  if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r name; do
     [ -n "$name" ] || continue
-    if ds="$(deno_deployments "$name" 2>&1)"; then row="$(jq -nc --arg n "$name" --argjson ds "$ds" '{name:$n, ds:$ds}')"
-    else row="$(jq -nc --arg n "$name" --arg e "$ds" '{name:$n, ds:[], err:$e}')"; fi
-    rows="$rows$row"$'\n'
+    n=$((n + 1))
+    (
+      if ds="$(deno_deployments "$name" 2>&1)"; then row="$(jq -nc --arg n "$name" --argjson ds "$ds" '{name:$n, ds:$ds}')"
+      else row="$(jq -nc --arg n "$name" --arg e "$ds" '{name:$n, ds:[], err:$e}')"; fi
+      printf '%s\n' "$row" > "$tmpd/$n"
+    ) &
+    pids+=("$!")
+    # Only these jobs are waited for (not others of the calling shell).
+    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
   done < <(printf '%s' "$ps" | jq -r '.[].name')
+  # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
+  wait ${pids[@]+"${pids[@]}"}
+  rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
   printf '%s' "$rows" | jq -s "$DENO_JQ"'
     map(. as $p | ($p.ds | first // null) as $new
       | {name:$p.name, id:$p.name, auto:false, deployable:($p.ds | length > 0), paused:false,
@@ -188,7 +200,10 @@ deno_status() {
   printf '%s' "$m" | jq -e 'type == "object" and has("id") and has("status")' >/dev/null 2>&1 || die "Deno Deploy answered without a deployment for $d"
   printf '%s\n' "$m" | deno_tsv
 }
-deno_cli_status() { deno_call GET "/deployments/$2"; }
+deno_cli_status() {
+  deno_valid "${1:-}" && deno_valid_id "${2:-}" || die "Usage: status <project> <deployment id>"
+  deno_call GET "/deployments/$2" || die "Deno Deploy: could not read deployment $2"
+}
 
 deno_latest() {
   local ds
@@ -196,7 +211,10 @@ deno_latest() {
   ds="$(deno_deployments "$1")" || die "Deno Deploy: could not read the deployments of $1"
   printf '%s' "$ds" | jq -c '.[0] // null' | deno_tsv
 }
-deno_cli_latest() { deno_deployments "$1"; }
+deno_cli_latest() {
+  deno_valid "${1:-}" || die "Deno Deploy: \"${1:-}\" is not a project name"
+  deno_deployments "$1" || die "Deno Deploy: could not read the deployments of $1"
+}
 
 deno_url() {
   deno_valid "$1" || die "Deno Deploy: \"$1\" is not a project name"

@@ -151,7 +151,7 @@ No key is ever printed.
   deploys guard status [\-\-json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
 
   deploys config [\-\-json] [\-\-refresh]       the effective config, and where each value came from
-  deploys team add|remove <owner/repo> | list | refresh | journal | ask <project>   shared repos; ask: what a deploy still needs
+  deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor   shared repos; ask: what a deploy still needs
   deploys team init <owner/repo>            print a deploy\-center.json for that repo from this Mac's settings (writes nothing)
   deploys hooks install|uninstall|status [<repo>]  the pre\-push check (integrations/hooks) in a repo,
                                             after a pre\-push that is there already (core.hooksPath counts)
@@ -184,6 +184,7 @@ No key is ever printed.
   deploys tasks [list|add|run|schedule …]   your prompts sent to a Claude routine for chosen repos on a schedule
   deploys more [\-\-json]                     the extra commands (lib/x\-*.sh): what each does and its usage
   deploys jobs [\-\-json] | <name> on|off     every background job (auto\-deploy, PRs, autofix, guard ...) with its switch; all off by default
+  deploys speed on|off|status [\-\-json] | auto on [\-\-threshold N]|auto off | set deploy|autofix on|off | set threshold|workers <n>   parallel PR rounds without a pause, then deploy and autofix (off by default)
   deploys owners [list] | set <p> <owner> | remove <p>   who looks after which project (owners.json)
   deploys tips [\-\-all] [\-\-json]             one hint per call on a command this Mac has never used
   deploys worktree\-deps <worktree>|\-\-hook   a worktree gets the main checkout's node_modules as an APFS clone (same lockfile, macOS)
@@ -341,6 +342,9 @@ minutes after which deploys control alert (and watch \-\-notify) tells once that
 .B DEPLOYS_CONTROL_STUCK_MIN
 minutes after which deploys control list calls a session stuck (default 20; a command with its own rule in deploys control limit gets that)
 .TP
+.B DEPLOYS_PRSCHECK_MERGE_RETRY
+deploys prs check: seconds a pull request GitHub refused to merge (a required review, a rule, a merge queue) waits before it is built again, unless a new push comes (default 21600)
+.TP
 .B DEPLOYS_PRSCHECK_FIXES
 how often a day deploys prs check tries to fix the same red pull request (default 3)
 .TP
@@ -452,8 +456,11 @@ autofix caps per 24 h (default 6 and 2; 0 = no cap); also ~/.config/deploys/auto
 .B DEPLOYS_CLAUDE_BIN
 the claude CLI that deploys desktop\-sessions asks for the signed\-in account (default: found on PATH)
 .TP
-.B DEPLOYS_PRS_LOCK_MAX
-deploys prs: seconds after which the lock of a pass is taken over in any case (default 1800); a lock whose pass is gone is free at once
+.B DEPLOYS_PRS_REPO, DEPLOYS_PRS_REPORT, DEPLOYS_PRS_STATE_FILE, DEPLOYS_PRS_SPEED
+set by deploys speed for its workers: one repo (owner/name, with its own lock), the GitHub answer the round read, the worker's state file, and 1 for no caps and several merges per base
+.TP
+.B DEPLOYS_SPEED_CPUS, DEPLOYS_SPEED_LOAD, DEPLOYS_SPEED_MAX, DEPLOYS_SPEED_IDLE, DEPLOYS_SPEED_DIR
+deploys speed: the number of cores and the load to assume (tests), the longest stretch of rounds one job start runs (default 3000 s), the wait after a round with nothing to do (default 30 s), and the workers' folder (set by the round)
 .TP
 .B DEPLOYS_PRS_EVERY, DEPLOYS_PRS_TIMEOUT
 deploys prs: seconds between scheduled runs (default 300) and the most a conflict fix by Claude may take (default 1800); docs/PRS.md

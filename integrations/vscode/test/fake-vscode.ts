@@ -6,14 +6,14 @@ type Fn = (...a: any[]) => any;
 
 export const calls: { kind: string; args: any[] }[] = [];
 /** The next answers of the dialogs, in order: a button label, a quick-pick item's label prefix, or undefined. */
-export const answers: { warning: (string | undefined)[]; pick: (string | undefined)[] } = { warning: [], pick: [] };
+export const answers: { warning: (string | undefined)[]; pick: (string | undefined)[]; info: (string | undefined)[] } = { warning: [], pick: [], info: [] };
 export const settings: Record<string, unknown> = {};
 export const commandsRun: Record<string, Fn> = {};
 export const clipboardText = { value: "" };
 export const opened: string[] = [];
 
 export function reset(): void {
-  calls.length = 0; answers.warning = []; answers.pick = [];
+  calls.length = 0; answers.warning = []; answers.pick = []; answers.info = [];
   for (const k of Object.keys(settings)) delete settings[k];
   clipboardText.value = ""; opened.length = 0;
 }
@@ -56,7 +56,7 @@ export const window = {
   createOutputChannel(name: string) { const c = channel(name); window.channels.push(c); return c; },
   createStatusBarItem() { return { name: "", text: "", tooltip: undefined as unknown, command: "", backgroundColor: undefined as unknown, shown: false, show() { this.shown = true; }, hide() { this.shown = false; }, dispose() {} }; },
   createTreeView() { return { description: undefined as unknown, dispose() {} }; },
-  showInformationMessage: record("info"),
+  showInformationMessage(...args: any[]) { calls.push({ kind: "info", args }); return Promise.resolve(answers.info.shift()); },
   showErrorMessage: record("error"),
   showWarningMessage(...args: any[]) { calls.push({ kind: "warning", args }); return Promise.resolve(answers.warning.shift()); },
   showQuickPick(items: { label: string }[], opts: unknown) {
