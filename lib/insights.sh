@@ -11,7 +11,9 @@
 # live or a journaled start; "failed" is a failure. Times are UTC, as the journal writes them. Nothing here
 # starts, changes or sends anything; the journal is only read. Sourced by deploys; uses journal_file and die.
 
-# The part every view shares: parse the lines, keep those in the window, name the kind.
+# The part every view shares: parse the lines, keep those in the window, name the kind, and pair failures with the
+# deploy that ended them (outage_spans, on one project's lines in time order). Only a deploy ends an outage (a live
+# result or a journaled start); a rollback, a skipped project or a note leaves it open.
 INSIGHTS_JQ='
   def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
   def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
@@ -20,6 +22,11 @@ INSIGHTS_JQ='
   def lines($now; $days): ($now - $days * 86400) as $since
     | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts}
         | select(.t != null and .t >= $since and .t <= $now) ];
+  def outage_spans: reduce .[] as $e ({open: null, done: []};
+    if $e.result == "failed" then (if .open == null then .open = $e.t else . end)
+    elif ($e | started | not) then .
+    elif .open != null then .done += [{from: .open, to: $e.t}] | .open = null
+    else . end);
 '
 
 # timeline_from <now> <days> <project> <limit> [kind] [text]: stdin is the journal; one JSON object, newest first.
@@ -116,15 +123,11 @@ recovery_from() {
     | [ $l[] | select(started or .result == "failed") | select($project == "" or ((.name // "") | tostring) == $project) ]
     | group_by([(.platform // ""), (.name // "")])
     | map(sort_by(.t) as $s
-        | (reduce $s[] as $e ({open: null, done: []};
-            if $e.result == "failed" then (if .open == null then .open = $e.t else . end)
-            elif ($e | started | not) then .
-            elif .open != null then .done += [$e.t - .open] | .open = null
-            else . end)) as $r
+        | ($s | outage_spans) as $r
         | {name:($s[0].name // "" | clean), platform:($s[0].platform // "" | clean),
            recovered:($r.done | length), open:(if $r.open == null then 0 else 1 end),
            openSince:(if $r.open == null then null else ($r.open | todate) end),
-           medianSeconds:($r.done | median), longestSeconds:($r.done | max)})
+           medianSeconds:($r.done | map(.to - .from) | median), longestSeconds:($r.done | map(.to - .from) | max)})
     | map(select(.recovered + .open > 0)) | sort_by(-.open, -(.longestSeconds // 0), .name) as $p
     | ([$p[].medianSeconds | select(. != null)] | median) as $m
     | {days:$days, project:(if $project == "" then null else $project end),
@@ -180,11 +183,7 @@ outages_from() {
     | [ $l[] | select(started or .result == "failed") | select($project == "" or ((.name // "") | tostring) == $project) ]
     | group_by([(.platform // ""), (.name // "")])
     | map(sort_by(.t) as $s
-        | (reduce $s[] as $e ({open: null, done: []};
-            if $e.result == "failed" then (if .open == null then .open = $e.t else . end)
-            elif ($e | started | not) then .
-            elif .open != null then .done += [{from: .open, to: $e.t}] | .open = null
-            else . end)) as $r
+        | ($s | outage_spans) as $r
         | ($r.done + (if $r.open == null then [] else [{from: $r.open, to: null}] end))[]
         | {name:($s[0].name // "" | clean), platform:($s[0].platform // "" | clean),
            from:(.from | todate), to:(if .to == null then null else (.to | todate) end),
