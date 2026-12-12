@@ -148,6 +148,12 @@ case "\$*" in
   "timeline --days "*" --json") echo '{"days":3,"project":null,"total":2,"shown":2,"entries":[{"kind":"failed"},{"kind":"deploy"}]}' ;;
 "recovery --days "*" --json") echo '{"days":30,"open":1,"outages":[{"name":"api","open":true}]}' ;;
 "freeze status --json") echo '{"configured":false,"closedNow":false,"reason":null,"rules":[]}' ;;
+"window test fri 16:00 --json") [ "\$#" = 4 ] && [ "\$3" = "fri 16:00" ] && echo '{"denied":true,"configured":true,"reason":"Friday afternoon","at":"2026-12-18 16:00","tz":null}' ;;
+"agenda --days "*" --json") echo '{"days":7,"runs":[{"kind":"daily","at":"2026-12-13 09:00","deploys":true,"closed":false}]}' ;;
+"rules check --json") echo '[{"rule":"docs only","index":0,"project":"app-web","matched":true,"action":"deploy","unmet":[]}]' ;;
+"lock list --json") [ -n "\${FAKE_LOCK_CUT:-}" ] && { printf '%s' '{"app-api":{"reason":"rotate token ghp_abcdefghijklmnop1234 and password=\\"hunter2-very-secret\\" tonight'; exit 1; }
+  [ -n "\${FAKE_LOCK_TEXT:-}" ] && { echo "Error: lock file unreadable, token ghp_abcdefghijklmnop1234 in it"; exit 1; }
+  printf '%s\n' '{"app-api":{"reason":"migration running\u001b[2J","at":"2026-12-12T08:00:00Z","by":"someone"}}' ;;
   "ci "*" --json") echo '{"repo":"'"\$2"'","ref":"'"\$3"'","state":"green","reason":"all checks passed"}' ;;
   "guard status --json") echo '{"on":true,"lastRun":"2026-01-01T00:00:00Z","turnedOff":[]}' ;;
   "autodeploy allowed --json") echo '[]' ;;
@@ -834,6 +840,12 @@ if command -v ruby >/dev/null; then
   MAX_COST=1 run_step changed.sh; expect "action max-cost: an estimate above the limit fails" "$?" 1
   MAX_COST=5 run_step changed.sh; expect "action max-cost: an estimate below the limit passes" "$?" 0
   MAX_COST=abc run_step changed.sh; expect "action max-cost: a limit that is no number is refused" "$?" 1
+  # "True" reaches the deploy step (if: ignores case), so it must stop here; so must a switch that would be ignored.
+  DEPLOY_IN=True run_step changed.sh; expect "action inputs: deploy: True is refused" "$?" 1
+  DEPLOY_IN=true DRY_RUN=yes run_step changed.sh; expect "action inputs: dry-run: yes is refused" "$?" 1
+  DEPLOY_IN=true WHEN_GREEN=True run_step changed.sh; expect "action inputs: when-green: True is refused" "$?" 1
+  DEPLOY_IN=true DRY_RUN=false WHEN_GREEN=true STRICT=false BY_RULES='' run_step changed.sh; expect "action inputs: true and false pass" "$?" 0
+  DEPLOY_IN=yes DRY_RUN=yes run_step changed.sh; expect "action inputs: without deploy: true they only report" "$?" 0
   # dry-run: one switch that wins over deploy: true; only-changed: quiet when nothing waits.
   expect "action dry-run: the plan step also runs for deploy: true" "$(step plan if)" "(inputs.deploy == 'dry-run' || (inputs.dry-run == 'true' && inputs.deploy == 'true')) && steps.changed.outputs.count != '0'"
   expect "action dry-run: the deploy step never runs with dry-run: true" "$(step deploy if)" "inputs.deploy == 'true' && inputs.dry-run != 'true' && steps.changed.outputs.count != '0'"
