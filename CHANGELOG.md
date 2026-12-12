@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys prs` asks once per pass whether the Claude CLI answers. When it is signed out or at its usage limit, conflict resolves and fixes wait with that reason instead of counting as failed attempts, and a notification (at most every 6 hours) says to sign in to another account with `claude auth login`; the next pass uses whichever account the CLI is signed in to.
+- `deploys prs`: more than 100 open pull requests are all seen (pages of 100). Changelog conflicts are merged as a union (both sides kept), without Claude. A local check that hangs ends after 20 minutes with every process it started. `deploys prs set readyDrafts on` marks drafts ready so they are checked and merged too. A base that fails its local check and that no waiting pull request fixes gets a fix pull request from Claude, checked and merged first; each waiting one is tried alone once per base commit, three per pass.
 - Claude Code sessions window: "Ask all to stop" now lists each session it could not ask, with the error; the tooltip names a failed tool call in words; the shortcut list says search shows from two sessions.
 - Claude Code sessions window: the window title says when notifications are paused.
 - Claude Code sessions window: the totals under the list say how many sessions they add up.
