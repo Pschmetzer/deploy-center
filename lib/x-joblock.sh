@@ -1,0 +1,41 @@
+# shellcheck shell=bash
+# lib/x-joblock.sh — one run of a job at a time (the prs pass, scheduled tasks, autoship, the nightly check).
+# The lock is a folder with the holder's process id in it. It is free again when that process is gone, however long
+# the run took, so a long check is never taken over and a killed run never blocks the next one.
+#   job_lock <dir>     0 when this process holds it now, 1 when a running one does
+#   job_locked <dir>   0 when a running process holds it
+#   job_unlock <dir>   gives it back, only when it is this process's
+
+# A folder without a pid is one being made (or left by an older version): held for JOB_LOCK_NEW seconds. A lock not
+# touched for JOB_LOCK_MAX seconds goes even with a living pid: after a restart the number can be another program's.
+JOB_LOCK_NEW=60
+JOB_LOCK_MAX=86400
+job_lock_age() { local m; m="$(stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null)" || return 1; echo $(( $(date +%s) - m )); }
+job_locked() {  # job_locked <dir>
+  local pid age
+  [ -d "$1" ] || return 1
+  age="$(job_lock_age "$1")" || return 1
+  [ "$age" -lt "$JOB_LOCK_MAX" ] || return 1
+  pid="$(cat "$1/pid" 2>/dev/null || true)"
+  case "$pid" in ''|*[!0-9]*) [ "$age" -lt "$JOB_LOCK_NEW" ] ;; *) kill -0 "$pid" 2>/dev/null ;; esac
+}
+job_lock() {  # job_lock <dir>
+  local d="$1" old was
+  if ! mkdir "$d" 2>/dev/null; then
+    job_locked "$d" && return 1
+    # Moved away first: one of two processes that judged it stale wins. If what was moved is not what was judged
+    # (another process took the lock in between), it is given back.
+    was="$(cat "$d/pid" 2>/dev/null || true)"; old="$d.stale.$$"
+    mv "$d" "$old" 2>/dev/null || return 1
+    if [ "$(cat "$old/pid" 2>/dev/null || true)" != "$was" ]; then
+      [ -e "$d" ] || mv "$old" "$d" 2>/dev/null || true
+      rm -rf "$old"; return 1
+    fi
+    rm -rf "$old"; mkdir "$d" 2>/dev/null || return 1
+  fi
+  echo "$$" > "$d/pid"
+}
+job_unlock() {  # job_unlock <dir>
+  [ "$(cat "$1/pid" 2>/dev/null || true)" = "$$" ] || return 0
+  rm -f "$1/pid"; rmdir "$1" 2>/dev/null || true
+}

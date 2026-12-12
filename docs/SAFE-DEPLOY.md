@@ -63,7 +63,7 @@ deploys verify <project> [--path /health] [--rollback-after 10] [--no-rollback] 
 3. The check fails only when **all three** answers are 5xx or nothing at all (a timeout or no
    connection). A fresh Render service can answer 502 for a few seconds. Redirects are followed.
    Without `--path` a 4xx is not a failure: it usually means a protected page, and rolling back
-   would not fix that. With `--path` the address must exist: a 4xx there (a missing `/health`)
+   would not fix that (a 404 is noted, since the address may be wrong). With `--path` the address must exist: a 4xx there (a missing `/health`)
    counts as a failure too.
 4. On failure it counts down (`Rolling back web in 10 s – Ctrl-C to stop`), then runs
    `deploys vercel|render rollback`. Ctrl-C stops the rollback. `--no-rollback` only reports.

@@ -109,7 +109,7 @@ prscheck_clone() {  # <repo> <base>
 prscheck_tree() {  # <dir> <base> <rows json array> <k>
   local dir="$1" base="$2" rows="$3" k="$4" i=0 head oid
   git -C "$dir" merge --abort >/dev/null 2>&1 || true
-  git -C "$dir" checkout -q -f --detach "refs/remotes/origin/$base" </dev/null >/dev/null 2>&1 || { echo 0; return; }
+  prs_git -C "$dir" checkout -q -f --detach "refs/remotes/origin/$base" </dev/null >/dev/null 2>&1 || { echo 0; return; }
   git -C "$dir" clean -qfd >/dev/null 2>&1 || true   # untracked files go, ignored ones (node_modules, caches) stay
   while [ "$i" -lt "$k" ]; do
     head="$(jq -r ".[$i].head" <<<"$rows")"; oid="$(jq -r ".[$i].headOid" <<<"$rows")"
@@ -118,7 +118,7 @@ prscheck_tree() {  # <dir> <base> <rows json array> <k>
       prs_git -C "$dir" fetch -q --no-tags origin "+refs/heads/$head:refs/prscheck/$i" </dev/null >/dev/null 2>&1 || break
       [ "$(git -C "$dir" rev-parse "refs/prscheck/$i" 2>/dev/null)" = "$oid" ] || break   # moved since GitHub was read
     fi
-    git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$dir" \
+    prs_git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$dir" \
       merge -q --no-ff --no-edit "refs/prscheck/$i" </dev/null >/dev/null 2>&1 || { git -C "$dir" merge --abort >/dev/null 2>&1; break; }
     i=$((i + 1))
   done
@@ -144,10 +144,19 @@ prscheck_exec() {  # <dir> <cfg json>
     prscheck_timed "$dir" "$run"
   } > "$dir.log" 2>&1
 }
+# The code under check is a pull request's: it gets the environment Claude gets (sc_secret_env_names in deploys), so no
+# token or API key of this shell, plus the variables that only say where a toolchain is.
+prscheck_secret_env() {
+  declare -F sc_secret_env_names >/dev/null || return 0
+  sc_secret_env_names | grep -vE '^(CI|NVM_DIR|PNPM_HOME|BUN_INSTALL|VOLTA_HOME|JAVA_HOME|ANDROID_HOME|ANDROID_SDK_ROOT|DEVELOPER_DIR|GOPATH|CARGO_HOME|RUSTUP_HOME)$' || true
+  env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' | grep -E '^(ANTHROPIC_|CLAUDE_CODE_OAUTH)' || true
+}
 # A check that hangs (a test waiting on a server, a watcher) ends after PRSCHECK_TIMEOUT seconds (1200), with every
 # process it started: it runs in its own process group, and the whole group gets TERM, then KILL. Exit 124 then.
 prscheck_timed() {  # <dir> <command>
-  (cd "$1" && perl -e '
+  local cleanenv=() v
+  while IFS= read -r v; do [ -z "$v" ] || cleanenv+=(-u "$v"); done < <(prscheck_secret_env)
+  (cd "$1" && env ${cleanenv[@]+"${cleanenv[@]}"} perl -e '
     my ($s, $c) = @ARGV; my $pid = fork() // exit 127;
     if (!$pid) { setpgrp(0, 0); exec "/bin/bash", "-c", $c or exit 127; }
     local $SIG{ALRM} = sub { kill "TERM", -$pid; sleep 5; kill "KILL", -$pid; print "\n== timed out after ${s}s\n"; exit 124; };
@@ -446,7 +455,7 @@ $(gh repo list "$owner" --limit 300 --no-archived --json nameWithOwner,pushedAt 
       | jq -Rr --argjson have "$(prs_conf | jq -c '.localCheck | keys')" 'select(. as $r | $have | index($r) | not)'); do
     base="$(gh api "repos/$repo" --jq .default_branch </dev/null 2>/dev/null)" || { echo "  $repo: GitHub did not answer"; continue; }
     dir="$(prscheck_clone "$repo" "$base")" || { echo "  $repo: could not clone"; continue; }
-    git -C "$dir" checkout -q -f --detach "refs/remotes/origin/$base" </dev/null >/dev/null 2>&1
+    prs_git -C "$dir" checkout -q -f --detach "refs/remotes/origin/$base" </dev/null >/dev/null 2>&1
     if [ -n "$(ls "$dir/.github/workflows/"*.y*ml 2>/dev/null)" ] && [ "$(gh api "repos/$repo" --jq .private </dev/null 2>/dev/null)" = false ]; then
       echo "  $repo: public with its own CI (free there); merged when that is green"; continue
     fi
@@ -517,10 +526,10 @@ prscheck_red() {  # <repo> <row json> <dir with the failed run's log> <cfg> [<it
     '.prfix = ((.prfix // {}) + {($k): ((((.prfix // {})[$k] // []) + [{at: $now, head: $o, base: $b}]) | .[-20:])})'
   wt="$dir.fix"; rm -rf "$wt"
   git -C "$dir" worktree prune >/dev/null 2>&1
-  git -C "$dir" worktree add -q --detach "$wt" "refs/prscheck/$idx" </dev/null >/dev/null 2>&1 || { prs_event fix "$row" failed "could not check out $head"; return 0; }
+  prs_git -C "$dir" worktree add -q --detach "$wt" "refs/prscheck/$idx" </dev/null >/dev/null 2>&1 || { prs_event fix "$row" failed "could not check out $head"; return 0; }
   [ "$(git -C "$wt" rev-parse HEAD)" = "$oid" ] || { git -C "$dir" worktree remove --force "$wt" >/dev/null 2>&1; return 0; }
   # The base merged in first: the fix is made against what will be merged, and the branch is up to date after it.
-  if ! git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" merge -q --no-edit "$base_sha" </dev/null >/dev/null 2>&1; then
+  if ! prs_git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" merge -q --no-edit "$base_sha" </dev/null >/dev/null 2>&1; then
     # Without the base the fix would be made on a tree that is not the one that failed: left for the next pass.
     git -C "$wt" merge --abort >/dev/null 2>&1; git -C "$dir" worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
     prs_event fix "$row" failed "could not merge $(jq -r .base <<<"$row") into $head for the fix"; return 0
@@ -529,7 +538,7 @@ prscheck_red() {  # <repo> <row json> <dir with the failed run's log> <cfg> [<it
   local before why; before="$(git -C "$wt" rev-parse HEAD)"
   report="$(prscheck_claude "$wt" "$(prscheck_prompt "$head" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log")")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
   if printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
-    git -C "$wt" add -A && git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
+    prs_git -C "$wt" add -A && prs_git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
       commit -qm "fix: what the local check of Deploy Center found ($(prscheck_why "$dir" | cut -c1-60))" </dev/null >/dev/null 2>&1
     sha="$(git -C "$wt" rev-parse HEAD)"
     # A normal push: if someone pushed in the meantime it is refused, and nothing of theirs is lost.
@@ -552,13 +561,13 @@ prscheck_basefix() {  # <repo> <base> <base sha> <dir with the base's failed log
     '.basefix = ((.basefix // {}) + {($r): ((((.basefix // {})[$r] // []) + [{at: $now, sha: $s}]) | .[-20:])})'
   branch="deploy-center/fix-$base-${sha:0:7}"; wt="$dir.fix"; rm -rf "$wt"
   git -C "$dir" worktree prune >/dev/null 2>&1
-  git -C "$dir" worktree add -q --detach "$wt" "$sha" </dev/null >/dev/null 2>&1 || { echo "  check $repo: could not check out $base for a fix"; return 0; }
+  prs_git -C "$dir" worktree add -q --detach "$wt" "$sha" </dev/null >/dev/null 2>&1 || { echo "  check $repo: could not check out $base for a fix"; return 0; }
   echo "  check $repo: Claude fixes $base itself"
   prscheck_deps "$dir" "$wt"
   local why
   report="$(prscheck_claude "$wt" "$(prscheck_prompt "$branch" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log")")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
   if printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
-    git -C "$wt" add -A && git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
+    prs_git -C "$wt" add -A && prs_git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
       commit -qm "fix: $base fails the local check of Deploy Center ($(prscheck_why "$dir" | cut -c1-60))" </dev/null >/dev/null 2>&1
     if ! why="$(prscheck_verified "$wt" "$cfg" "$(git -C "$wt" diff --name-only --diff-filter=ACMR "$sha" HEAD)")"; then echo "  check $repo: the fix for $base is not pushed: $why"
     elif prs_git -C "$wt" push -q origin "HEAD:refs/heads/$branch" </dev/null >/dev/null 2>&1 \
