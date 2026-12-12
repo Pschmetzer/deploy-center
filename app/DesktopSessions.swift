@@ -54,8 +54,8 @@ enum DesktopSessionsText {
 
     static func account(_ a: DesktopSessionsSnapshot.Account) -> String {
         let me = a.active ? L(" (signed in)", " (angemeldet)") : ""
-        return L("\(a.label)\(me): \(a.done) done, \(a.waiting) waiting on you, \(a.stopped) stopped, \(a.open) open",
-                 "\(a.label)\(me): \(a.done) fertig, \(a.waiting) warten auf dich, \(a.stopped) stehen geblieben, \(a.open) offen")
+        return L("\(Demo.mask(a.label))\(me): \(a.done) done, \(a.waiting) waiting on you, \(a.stopped) stopped, \(a.open) open",
+                 "\(Demo.mask(a.label))\(me): \(a.done) fertig, \(a.waiting) warten auf dich, \(a.stopped) stehen geblieben, \(a.open) offen")
     }
 
     static func name(_ s: DesktopSessionsSnapshot.Session) -> String {
@@ -118,7 +118,7 @@ final class DesktopSessionsMonitor: ObservableObject {
         guard !list.isEmpty else { return }
         let a = NSAlert()
         a.messageText = L("End \(list.count) finished sessions?", "\(list.count) fertige Sitzungen beenden?")
-        a.informativeText = list.prefix(12).map { "• " + Demo.mask($0.title.isEmpty ? $0.folder : $0.title) + " (" + $0.account + ")" }.joined(separator: "\n")
+        a.informativeText = list.prefix(12).map { "• " + Demo.mask($0.title.isEmpty ? $0.folder : $0.title) + " (" + Demo.mask($0.account) + ")" }.joined(separator: "\n")
             + L("\n\nOnly the sessions' processes end (this frees memory). Archiving stays with the Claude app.",
                 "\n\nNur die Prozesse der Sitzungen werden beendet (das spart Arbeitsspeicher). Archivieren bleibt Sache der Claude-App.")
         // The safe answer is the default (Return).
@@ -298,7 +298,7 @@ struct DesktopSessionsMenuSection: View {
                     get: { nudge },
                     set: { nudge = $0; NudgeSetting.enabled = $0 }))
                 Toggle(L("Notify when a session stopped (limit, error, cut off)", "Melden, wenn eine Sitzung stehen bleibt (Limit, Fehler, Abbruch)"), isOn: $stoppedNotify)
-                Text(L("Deploy Center ends a session's process only after you confirm; it archives and resumes nothing.", "Deploy Center beendet den Prozess einer Sitzung nur nach deiner Bestätigung; es archiviert und setzt nichts fort."))
+                Text(L("Deploy Center ends a session's process only after you confirm and resumes nothing. Archiving: the Claude capsule in the main window queues it, Claude archives.", "Deploy Center beendet den Prozess einer Sitzung nur nach deiner Bestätigung und setzt nichts fort. Archivieren: die Claude-Kapsel im Hauptfenster merkt vor, Claude archiviert."))
             }
         }
     }

@@ -47,6 +47,12 @@ Renovate can keep the tag current. Give the job a `timeout-minutes`: with a wron
 | `comment-on-pr` | `false` | `true`: on a pull request, one comment with what waits, its highest risk and the plan (or what was started), updated on the next run instead of adding another. The job needs `pull-requests: write`; a comment that cannot be written warns and does not fail the run. Only names that look like project names go into it, in code spans. |
 | `vercel-cli-version` | `65.12.1` | Installed only when no `vercel` is on the runner, into the runner's temp folder (no global install), and kept in the Actions cache per version and runner type, so later runs skip the npm install. |
 
+**Do not set `deploy: true` under `pull_request_target` or another event that anyone can start: the job runs with your
+secrets.** The action refuses these events unless `allow-untrusted-event` is `true`.
+
+With `deploy: true`, write `true` and `false` in lower case. Any other value of `dry-run`, `when-green`, `strict` or
+`by-rules` (such as `yes` or `True`) fails the step, and nothing is deployed.
+
 | Output | |
 |---|---|
 | `count` | How many projects have changes. |

@@ -22,7 +22,9 @@ deploys prs deny acme/legacy         # never these
 deploys prs set perRun 2             # caps: resolves per pass, per day (perDay), merges per pass (mergesPerRun); 0 = no cap
 ```
 
-One GraphQL search, `is:pr is:open author:@me`, covers every repository, so nothing has to be set up first. The
+One GraphQL search, `is:pr is:open author:@me`, covers every repository, so nothing has to be set up first. It reads
+every page; past GitHub's 1000 search results it splits the search by creation time until each part fits, so every
+open pull request is seen. The
 settings are in `~/.config/deploys/prs.json`, what the passes did in `prs-state.json` next to it and in the journal.
 
 ## What a pass does
@@ -59,18 +61,26 @@ Rules that always hold:
 For a repo that runs no CI (GitHub Actions turned off to save money), this Mac does the check:
 
 ```bash
-deploys prs check acme/web "npm run typecheck && npm run build" --install "npm ci" --batch 5
+deploys prs check acme/web "npm run typecheck && npm run build" --install "npm ci"   # --batch <1-200>, default 50
 deploys prs check acme/web off
 ```
 
 Its pull requests are then `queued`, whatever their (missing or failed) checks say. A pass takes up to `--batch` of
-them, oldest first, merges them one after another onto the newest base in a clone kept in
-`~/.config/deploys/prscheck/` (`node_modules` and build caches stay, `--install` runs only when a lockfile changed)
-and runs the command once. When it passes, each gets the commit status `deploy-center/verify` = success and is
-merged, in that order, as long as the base has not moved. When it fails, the first half is tried, then its half,
-until a run passes or one pull request is left. That one gets `failure` and stays open; a new push is a new try. When
-the base alone already fails, no pull request is blamed. Pull requests checked together on the newest base are the
-point: two that pass alone but break each other never both reach the base.
+them (50 by default, at most 200), oldest first, per base branch: each base is its own group, so a feature branch that
+fails holds only the pull requests stacked on it, not those against `main`. It merges them one after another onto the
+newest base in a clone kept in `~/.config/deploys/prscheck/` (`node_modules` and build caches stay, `--install` runs
+only when a lockfile changed) and runs the command once: one build for the whole group. When it passes, each gets the
+commit status `deploy-center/verify` = success and is merged, in that order, as long as the base has not moved. When it
+fails, the group is bisected to the first pull request that turns it red, in about log2(n) more builds (six for 50),
+not one build each. Those before it are merged; that one gets `failure` and stays open, and a new push is a new try.
+Passing alone is not enough: a pull request that merges without a conflict can still break the build together with
+the others, and checking them together on the newest base is what catches it.
+
+When the base alone already fails, no pull request is blamed. Then each waiting pull request against it is tried alone
+as a fix, three per pass and once per base commit: Deploy Center's own fix first, then the newest, wherever it is in
+the queue, so one opened after the base broke is tried in the next pass. While the base stays red at the same commit,
+no group is built again. When none fixes the default branch, Claude makes a fix pull request for it (not for a
+feature branch, which is its author's to fix).
 
 `deploys prs check auto` lists what it would set up; `deploys prs check auto --yes` does it, for every repo pushed to
 in the last 30 days (yours, and your organisations' whoever pushed) or with your open pull requests (not drafts), reading the command from the repo: `package.json` scripts (typecheck, lint, test, build), `Package.swift`,
