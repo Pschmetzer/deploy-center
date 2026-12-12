@@ -79,6 +79,8 @@ case "\$*" in
   "control list --json") echo '[{"session":"s1","state":"working","stuck":true,"bash":{"command":"curl -H \\"Authorization: Bearer ghp_abcdefghijklmnop1234\\" https://api.example.invalid"}},{"session":"s2","state":"working","stuck":false},{"session":"s3","state":"ended","stuck":false},{"session":"s4","state":"waiting","stuck":false,"waitingS":600},{"session":"s5","state":"working","stuck":false,"askingS":60,"asking":{"kind":"permission","since":1}}]' ;;
   "desktop-sessions --json --idle-hours "*) echo '{"idleHours":4,"totals":{"open":3,"closable":2},"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501,"pids":[501]},{"account":"Account 1","title":"Gone one","folder":"blog","live":false,"pid":null,"pids":[]}]}' ;;
   "desktop-sessions --json") echo '{"idleHours":4,"totals":{"open":3,"closable":2},"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501,"pids":[501]},{"account":"Account 1","title":"Gone one","folder":"blog","live":false,"pid":null,"pids":[]}]}' ;;
+  "desktop-sessions archive --status") echo '[{"id":"local_aaaa0001","title":"Done one","account":"Account 1","accountId":"a1","queuedAt":1,"account_active":true,"state":"pending"}]' ;;
+  "desktop-sessions archive "*) echo "Queued 1." ;;
   "desktop-sessions close "*) echo "Ended pid 501." ;;
   "local-sessions --json") echo '{"level":"yellow","local":{"count":9,"max":30,"over":false},"cloud":{"count":null,"status":"unknown"},"bursts":[],"duplicates":[],"hint":null}' ;;
   "idle --days "*" --json") echo "[{\"platform\":\"render\",\"name\":\"old-api\",\"lastAt\":1,\"days\":\$3}]" ;;

@@ -796,7 +796,7 @@ const tools = [
       "Finished, idle Claude desktop sessions across every Claude account on this Mac (deploys desktop-sessions --json): `candidates` per session with the account label, title, " +
       "folder, pull requests, lastActivity (unix seconds), idleMin and pid (null when its process is already gone). A candidate is done (every pull request merged or closed) or has no pull request and no running process, " +
       "has been idle for `idleHours` hours (default 4; pass idleHours to change it), and is never running, waiting on the human, pinned, or holding an open pull request. " +
-      "Also `totals` for all open sessions. Read-only. Ending the candidates' processes is deploys_desktop_close (the human confirms); archiving stays with the Claude app's sidebar.",
+      "Also `totals` for all open sessions. Read-only. Ending the candidates' processes is deploys_desktop_close (the human confirms). `archiveQueue` lists the sessions queued for archiving (deploys_desktop_archive) with their state: pending, archived, gone or not-finished; accountSignedIn says whether the Claude app can archive it now.",
     inputSchema: {
       type: "object",
       properties: { idleHours: { type: "integer", minimum: 1, maximum: 720, description: "Inactivity threshold in hours (default 4)." } },
@@ -806,7 +806,10 @@ const tools = [
     json: true,
     run: async (a) => {
       const raw = JSON.parse(await textOf(["desktop-sessions", "--json", ...(Number.isInteger(a?.idleHours) ? ["--idle-hours", String(a.idleHours)] : [])], { mask: true }));
-      return JSON.stringify(scrub({ idleHours: raw.idleHours, totals: raw.totals, candidates: raw.candidates ?? [] }));
+      let archiveQueue = [];
+      try { archiveQueue = JSON.parse(await textOf(["desktop-sessions", "archive", "--status"], { mask: true })); } catch { /* no queue yet */ }
+      return JSON.stringify(scrub({ idleHours: raw.idleHours, totals: raw.totals, candidates: raw.candidates ?? [],
+        archiveQueue: archiveQueue.map((e) => ({ id: e.id, title: e.title, account: e.account, queuedAt: e.queuedAt, state: e.state, accountSignedIn: e.account_active })) }));
     },
   },
   {
@@ -1667,6 +1670,31 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
       const list = live.slice(0, 20).map((c) => `${scrub(c.account)}: ${scrub(c.title || c.folder)}`).join("\n") + (live.length > 20 ? `\n… and ${live.length - 20} more` : "");
       await confirmWithHuman(`End ${live.length} finished Claude desktop session(s), idle ${h} h or more:\n${list}`, "Only their processes end (frees memory); nothing is archived. Confirm?");
       return textOf(["desktop-sessions", "close", "--idle-hours", h, "--yes"], { mask: true }).then((t) => JSON.stringify({ ended: live.length, output: scrub(t) }));
+    },
+  },
+  {
+    name: "deploys_desktop_archive",
+    description:
+      "Queue finished Claude desktop sessions for archiving (deploys desktop-sessions archive). It only writes the queue file; Deploy Center never touches the Claude app's files. " +
+      "The archiving itself happens inside the Claude app: a session runs the prompt of `deploys desktop-sessions archive --prompt` and calls the app's own archive tool, which the app confirms. " +
+      "Only finished, unpinned sessions with every pull request merged or closed are queued (never running, waiting, stopped or with an open one). Give `ids` (local_… session ids from deploys_desktop_sessions) " +
+      "or set `finished` to queue all. Only the signed-in account's sessions can be archived; others stay queued. The server asks the human itself.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ids: { type: "array", maxItems: 100, items: { type: "string", pattern: "^local_[0-9a-f-]+$" }, description: "Session ids to queue." },
+        finished: { type: "boolean", description: "Queue every finished session." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Queue finished Claude desktop sessions for archiving", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    json: true,
+    run: async (a) => {
+      const ids = Array.isArray(a?.ids) ? a.ids.filter((x) => typeof x === "string" && /^local_[0-9a-f-]+$/.test(x)) : [];
+      if (!ids.length && a?.finished !== true) return JSON.stringify({ queued: 0, note: "Give ids or finished: true." });
+      const what = a?.finished === true ? "every finished session" : `${ids.length} finished session(s)`;
+      await confirmWithHuman(`Queue ${what} for archiving?`, "Only the queue file changes; the Claude app archives them later, and asks you itself. Confirm?");
+      return textOf(["desktop-sessions", "archive", ...(a?.finished === true ? ["--finished"] : ids)], { mask: true }).then((t) => JSON.stringify({ output: scrub(t) }));
     },
   },
   {

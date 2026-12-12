@@ -11,7 +11,7 @@
 # Sourced by deploys; uses die, journal_add, clean_cfg, DISK_DIR, disk_now, disk_free_kb, disk_gb (lib/disk.sh).
 
 disk_dedupe_os() { printf '%s' "${DEPLOYS_DISK_DEDUPE_OS:-$(uname -s)}"; }
-disk_dedupe_what() { echo "byte-identical files of 64 KB and more in node_modules and Claude worktrees become APFS clones of one copy; programs see the same files, only the blocks are shared"; }
+disk_dedupe_what() { echo "byte-identical files of 64 KB and more in node_modules (also of the local check's clones) and Claude worktrees become APFS clones of one copy; programs see the same files, only the blocks are shared"; }
 
 # The folders to look in: node_modules (the top one of each tree) and .claude/worktrees under the clean roots.
 disk_dedupe_dirs() {
@@ -21,6 +21,12 @@ disk_dedupe_dirs() {
     [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
     nice -n 19 find "$r" -xdev -name .git -prune -o -type d \( -name node_modules -o -path '*/.claude/worktrees' \) -prune -print 2>/dev/null
   done < <(clean_cfg '.roots[]?')
+  # The local check's kept clones (lib/prscheck.sh): their node_modules too, not while a check runs (its .lock).
+  local pd="${PRSCHECK_DIR:-${CONFIG_DIR:-$HOME/.config/deploys}/prscheck}" d
+  for d in "$pd"/*/node_modules; do
+    [ -d "$d" ] || continue; r="${d%/node_modules}"
+    [ ! -e "$r.lock" ] && printf '%s\n' "$d"
+  done
   return 0
 }
 
