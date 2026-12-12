@@ -13,7 +13,7 @@
 
 # streak_from <now> <days> <project>: stdin is the journal.
 streak_from() {
-  jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" "$INSIGHTS_JQ"'
+  insights_window "$1" "$2" | jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" "$INSIGHTS_JQ"'
     lines($now; $days) as $l
     | [ $l[] | select(started or .result == "failed") | select($project == "" or ((.name // "") | tostring) == $project) ]
     | group_by([(.platform // ""), (.name // "")])
