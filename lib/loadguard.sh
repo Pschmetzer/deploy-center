@@ -41,7 +41,7 @@ lg_check() {
   if [ -z "$snap" ] || ! jq -e '.level' >/dev/null 2>&1 <<<"$snap"; then [ "$was" = true ] && echo throttled || echo full; return 0; fi
   res="$(jq -c --argjson st "$st" --argjson now "$now" '
     (.level == "red" or .memoryTight == true) as $tight
-    | (.level == "green" and (.memoryTight != true)) as $room
+    | (.level != "red" and (.memoryTight != true)) as $room   # a busy (yellow) Mac with memory to spare is room enough
     | (if $tight then true
        elif ($st.throttled == true) and ($room | not) then true
        elif ($st.throttled == true) and ($now - ($st.since // 0)) < 300 then true

@@ -167,26 +167,31 @@ PROMPT
 }
 
 PRS_R="" PRS_D=""   # the result of prs_resolve: pushed|failed, or moved (no attempt: tried again in the next pass), and a detail
+prs_cache_lock() { declare -F sc_repo_lock >/dev/null && sc_repo_lock "prscache-$1" || true; }
+prs_cache_unlock() { declare -F sc_repo_unlock >/dev/null && sc_repo_unlock "prscache-$1" || true; }
 prs_resolve() {  # prs_resolve <row json>
   local repo base head oid slug cache tmp wt files f bad report sha how
   repo="$(jq -r .repo <<<"$1")"; base="$(jq -r .base <<<"$1")"; head="$(jq -r .head <<<"$1")"; oid="$(jq -r .headOid <<<"$1")"
   slug="$(sc_slug "$repo")"; cache="$PRS_CACHE/$slug.git"; PRS_R=failed; PRS_D=""
   mkdir -p "$PRS_CACHE"
+  # Shards of one repo share this clone: clone, fetch and worktree add/remove one at a time (git's own lock files).
+  prs_cache_lock "$repo"
   # A full clone: a partial one (blob:none) fetches file contents later by id, and GitHub refuses that for objects no
   # longer on a branch ("not our ref"), so the merge failed. Old partial clones are replaced.
   if [ -d "$cache" ] && [ "$(git -C "$cache" config --get remote.origin.promisor 2>/dev/null)" = true ]; then rm -rf "$cache"; fi
   if [ ! -d "$cache" ]; then
     prs_git clone -q --bare "$(prs_remote_url "$repo")" "$cache" </dev/null >/dev/null 2>&1 \
-      || { rm -rf "$cache"; PRS_R=moved; PRS_D="could not clone $repo"; return; }
+      || { rm -rf "$cache"; prs_cache_unlock "$repo"; PRS_R=moved; PRS_D="could not clone $repo"; return; }
   fi
   prs_git -C "$cache" fetch -q --no-tags origin "+refs/heads/$base:refs/remotes/origin/$base" "+refs/heads/$head:refs/remotes/origin/$head" </dev/null >/dev/null 2>&1 \
-    || { PRS_R=moved; PRS_D="could not fetch $base and $head"; return; }
-  if [ "$(git -C "$cache" rev-parse "refs/remotes/origin/$head" 2>/dev/null)" != "$oid" ]; then PRS_R=moved; PRS_D="the branch moved since GitHub was read"; return; fi
+    || { prs_cache_unlock "$repo"; PRS_R=moved; PRS_D="could not fetch $base and $head"; return; }
+  if [ "$(git -C "$cache" rev-parse "refs/remotes/origin/$head" 2>/dev/null)" != "$oid" ]; then prs_cache_unlock "$repo"; PRS_R=moved; PRS_D="the branch moved since GitHub was read"; return; fi
   # A stopped run leaves its folder behind: those older than 6 hours go first (and their worktree entries).
   find "${TMPDIR:-/tmp}" -mindepth 1 -maxdepth 1 -type d -name 'deploys-prs.*' -mmin +360 -exec rm -rf {} + 2>/dev/null || true
   git -C "$cache" worktree prune 2>/dev/null || true
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/deploys-prs.XXXXXX")"; wt="$tmp/wt"
-  git -C "$cache" worktree add -q --detach "$wt" "refs/remotes/origin/$head" </dev/null >/dev/null 2>&1 || { rm -rf "$tmp"; PRS_D="could not check out $head"; return; }
+  git -C "$cache" worktree add -q --detach "$wt" "refs/remotes/origin/$head" </dev/null >/dev/null 2>&1 || { rm -rf "$tmp"; prs_cache_unlock "$repo"; PRS_D="could not check out $head"; return; }
+  prs_cache_unlock "$repo"
   prs_union_attrs "$cache"
   local ident=()
   [ -n "$(git -C "$wt" config user.email 2>/dev/null)" ] || ident=(-c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com")
@@ -200,7 +205,7 @@ prs_resolve() {  # prs_resolve <row json>
     files="$(git -C "$wt" diff --name-only --diff-filter=U 2>/dev/null)"
     if [ -z "$files" ] && grep -qE 'not our ref|promisor|unable to read|missing (blob|tree)' <<<"$out"; then
       PRS_R=moved; PRS_D="the local clone was incomplete; cloned again next pass"
-      git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; rm -rf "$tmp" "$cache"; return
+      prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; prs_cache_unlock "$repo"; rm -rf "$tmp" "$cache"; return
     elif [ -z "$files" ]; then PRS_D="git merge failed without conflicts: $({ grep -m1 -E '^(error|fatal):' <<<"$out" || tail -1 <<<"$out"; } | cut -c1-120)"
     elif [ -z "$(sc_claude_bin)" ]; then PRS_D="conflicts in $(echo "$files" | wc -l | tr -d ' ') files and the Claude Code CLI is not installed"
     else
@@ -223,7 +228,7 @@ The check that has to pass before the merge: $run (run its parts one at a time, 
       elif [ -n "$cfg" ] && ! why="$(prscheck_verified "$wt" "$cfg" "$files")"; then PRS_D="not pushed: $why"
       else how="conflicts in $(echo "$files" | wc -l | tr -d ' ') files resolved by Claude"; fi
     fi
-    [ "$how" != "clean merge" ] || [ -z "$PRS_D" ] || { git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; rm -rf "$tmp"; return; }
+    [ "$how" != "clean merge" ] || [ -z "$PRS_D" ] || { prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; prs_cache_unlock "$repo"; rm -rf "$tmp"; return; }
   fi
   sha="$(git -C "$wt" rev-parse HEAD)"
   # A normal push: when someone pushed in the meantime it is refused, and the next pass tries the new head.
@@ -231,7 +236,7 @@ The check that has to pass before the merge: $run (run its parts one at a time, 
   if prs_git -C "$wt" push -q origin "HEAD:refs/heads/$head" </dev/null >/dev/null 2>&1 \
      || { sleep 10; prs_git -C "$wt" push -q origin "HEAD:refs/heads/$head" </dev/null >/dev/null 2>&1; }; then PRS_R=pushed; PRS_D="merged $base into $head ($how), pushed ${sha:0:7}"
   else PRS_D="the push was refused (the branch moved?)"; fi
-  git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1 || true; rm -rf "$tmp"
+  prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; prs_cache_unlock "$repo" || true; rm -rf "$tmp"
 }
 
 prs_merge_method() { jq -r 'if (.methods | index("merge")) then "merge" elif (.methods | index("squash")) then "squash" else "" end' <<<"$1"; }
@@ -256,14 +261,15 @@ prs_run() {  # prs_run <dry: 1 or "">
   # A worker of `deploys speed` (DEPLOYS_PRS_REPO=owner/name) takes one repo and that repo's lock; the speed round holds
   # the global one, so a normal pass waits meanwhile. DEPLOYS_PRS_SPEED=1: no caps, several merges per base, a failed
   # merge is tried again after two minutes (the next round) instead of six hours.
-  local only="${DEPLOYS_PRS_REPO:-}" speed="${DEPLOYS_PRS_SPEED:-}"
+  local only="${DEPLOYS_PRS_REPO:-}" speed="${DEPLOYS_PRS_SPEED:-}" shard="${DEPLOYS_PRS_SHARD:-}"
   [ -z "$only" ] || [[ "$only" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "DEPLOYS_PRS_REPO is owner/name"
+  [ -z "$shard" ] || { [ -n "$only" ] && [[ "$shard" =~ ^[0-9]+/[0-9]+$ ]]; } || die "DEPLOYS_PRS_SHARD is k/n, with DEPLOYS_PRS_REPO"
   # Speed mode on by hand: its parallel rounds do this pass; a slow sequential pass would only hold the lock they need.
   if [ -z "$dry" ] && [ -z "$speed" ] && [ -z "$only" ] && [ -z "${DEPLOYS_PRS_FORCE:-}" ] \
      && jq -e '.on == true' "$CONFIG_DIR/speed.json" >/dev/null 2>&1; then
     echo "deploys prs: speed mode is on, its rounds do this (DEPLOYS_PRS_FORCE=1 to run anyway)."; return 0
   fi
-  mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/prs${only:+.${only//\//__}}"
+  mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/prs${only:+.${only//\//__}}${shard:+.s${shard%/*}}"
   job_lock "$lock" || { echo "deploys prs: a pass is running already."; return 0; }
   trap_fn job_unlock "$lock"
   conf="$(prs_conf)"; PRS_RUN_STATE="$(prs_state)"
@@ -287,6 +293,12 @@ prs_run() {  # prs_run <dry: 1 or "">
   if [ -n "$only" ] && [ -s "${DEPLOYS_PRS_REPORT:-}" ]; then report="$(jq -c --arg r "$only" '.prs |= map(select(.repo == $r)) | .conflicts |= map(select(.repo == $r))' "$DEPLOYS_PRS_REPORT")"
   else report="$(prs_report)"
     [ -z "$only" ] || report="$(jq -c --arg r "$only" '.prs |= map(select(.repo == $r)) | .conflicts |= map(select(.repo == $r))' <<<"$report")"
+  fi
+  # Shard k/n of a repo: its k-th share of the conflicts; the other rows (merges, updates) only in shard 0.
+  if [ -n "$shard" ]; then
+    report="$(jq -c --argjson k "${shard%/*}" --argjson n "${shard#*/}" '
+      ([.prs[] | select(.state == "conflict") | .key]) as $c
+      | .prs |= map(select(if .state == "conflict" then (.key as $x | ($c | index($x)) % $n == $k) else $k == 0 end))' <<<"$report")"
   fi
   if jq -e '.errors | length > 0' <<<"$report" >/dev/null; then
     prs_put --arg e "$(jq -r '.errors[0].error' <<<"$report")" '.run.error = $e | .lastRun = .run | del(.run)'

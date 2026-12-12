@@ -353,6 +353,19 @@ cli speed auto off >/dev/null
 expect "auto off: the job is gone" "$([ -f "$tmp/launch/app.deploycenter.speed.plist" ] && echo there || echo gone)" gone
 cli speed auto on --threshold 0 >/dev/null 2>&1; expect "auto: threshold 0 is refused" "$?" 2
 cli speed set workers 3 >/dev/null; expect "set workers" "$(cli speed status --json | jq .workers)" 3
+# --- shards: up to n workers per repo for its conflicts (speed set shards), off (1) by default ---
+expect "shards: 1 by default" "$(cli speed status --json | jq -c '.shards // 1')" 1
+cli speed set shards 0 >/dev/null 2>&1; expect "shards: 0 is refused" "$?" 2
+answer; rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json" "$DEPLOYS_CONFIG/speed-state.json"; : > "$tmp/gh.log"; : > "$tmp/claude.log"
+cli speed on >/dev/null; cli speed set shards 3 >/dev/null
+out="$(cli speed tick --once)"
+expect "shards: a repo with several conflicts is split into jobs" "$(grep -oE '[0-9]+ jobs' <<<"$out" | grep -cvE '^1 jobs')" 1
+expect "shards: the workers say their shard" "$(grep -cE '^\[acme/web [0-9]+/[0-9]+\]' <<<"$out" | awk '$1 > 0 {print "yes"}')" yes
+st="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
+expect "shards: each conflict is tried once, not once per shard" \
+  "$(jq '[.events[] | select(.kind == "resolve") | .key] | (length == (unique | length))' <<<"$st")" true
+expect "shards: no clone errors" "$(grep -cE 'could not (fetch|check out|clone)' <<<"$out")" 0
+cli speed set shards 1 >/dev/null; cli speed off >/dev/null
 # --- the load guard (lib/loadguard.sh): off by default; RED: a quarter of the workers, conflicts and checks leave this Mac ---
 answer; rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json" "$DEPLOYS_CONFIG/speed-state.json" "$DEPLOYS_CONFIG/loadguard-state.json"
 : > "$tmp/gh.log"; : > "$tmp/claude.log"
