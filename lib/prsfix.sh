@@ -78,6 +78,9 @@ prs_event() {
     | .run.actions += [{kind: $k, repo: $r.repo, pr: $r.pr, key: $r.key, result: $res, detail: $d}]'
   local res="$3"; [ "$3" != merged ] && [ "$3" != pushed ] || res="${1}d"   # resolved, updated, merged
   journal_add github "$(jq -r '"\(.repo)#\(.pr)"' <<<"$2")" "$res" "$4" 2>/dev/null || true
+  if [ -n "${DEPLOYS_PRS_SPEED:-}" ] && declare -F speed_jlog >/dev/null; then
+    speed_jlog "$1" "$(jq -r '.title // "" | .[0:80]' <<<"$2")${4:+ – $4}" "$(jq -r .repo <<<"$2")" "$(jq -r .pr <<<"$2")" "$(jq -r '.url // ""' <<<"$2")" "$3"
+  fi
   echo "  $1 $(jq -r '"\(.repo)#\(.pr)"' <<<"$2"): $3${4:+ – $4}"
 }
 prs_skip() { prs_put --argjson r "$1" --arg w "$2" '.run.skips += [{repo: $r.repo, pr: $r.pr, key: $r.key, why: $w}]'; }

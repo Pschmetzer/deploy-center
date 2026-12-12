@@ -23,7 +23,7 @@
 # What `prs run` allows still holds: autoResolve and autoMerge (prs.json) decide what a worker may do at all.
 # Settings: speed.json, state: speed-state.json in the config folder. Sourced by deploys; uses CONFIG_DIR, SELF, job_on,
 # job_off, job_plist, prs_report, prs_brake, prs_conf, job_lock, job_unlock (lib/x-joblock.sh), af_routine, atomic_write, die, die_usage, json.
-# x-command: speed | the speed mode for a PR backlog: parallel merges without a pause, then deploy and autofix | deploys speed on|off|status [--json] | auto on [--threshold N]|auto off | set deploy|autofix|loadguard on|off | set threshold|workers <n> | focus on [--yes]|off|status
+# x-command: speed | the speed mode for a PR backlog: parallel merges without a pause, then deploy and autofix | deploys speed on|off|status [--json] | auto on [--threshold N]|auto off | set deploy|autofix|loadguard on|off | set threshold|workers <n> | focus on [--yes]|off|status | log [-n N] [--follow] [--json]
 
 SPEED_LABEL="app.deploycenter.speed"
 speed_file() { echo "$CONFIG_DIR/speed.json"; }
@@ -31,6 +31,30 @@ speed_state_file() { echo "$CONFIG_DIR/speed-state.json"; }
 # shellcheck source=lib/speedfocus.sh
 . "$(dirname "${BASH_SOURCE[0]}")/speedfocus.sh"
 speed_now() { if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_NOW:-}" ]; then echo "$DEPLOYS_NOW"; else date +%s; fi; }
+# The speed journal: one JSON line per event in speed-journal/<day>.jsonl (config folder), for the app's live panel and
+# `deploys speed log`. Kept 14 days. Short single-line appends, so parallel workers do not interleave.
+speed_jdir() { echo "$CONFIG_DIR/speed-journal"; }
+speed_jlog() {  # speed_jlog <kind> <text> [repo] [pr] [url] [result]
+  local d; d="$(speed_jdir)"; mkdir -p "$d" 2>/dev/null || return 0
+  jq -nc --argjson at "$(speed_now)" --arg k "$1" --arg t "${2:0:300}" --arg repo "${3:-}" --arg pr "${4:-}" --arg url "${5:-}" --arg res "${6:-}" \
+    '{at: $at, kind: $k, text: $t} + (if $repo != "" then {repo: $repo} else {} end) + (if $pr != "" then {pr: ($pr | tonumber? // $pr)} else {} end)
+     + (if $url != "" then {url: $url} else {} end) + (if $res != "" then {result: $res} else {} end)' \
+    >> "$d/$(date -r "$(speed_now)" +%F 2>/dev/null || date +%F).jsonl" 2>/dev/null || true
+}
+speed_say() { echo "speed: $*"; speed_jlog info "$*"; }
+speed_jprune() { find "$(speed_jdir)" -name '*.jsonl' -mtime +14 -delete 2>/dev/null || true; }
+# speed_log [-n N] [--follow] [--json] [--day YYYY-MM-DD]: the journal, oldest first.
+speed_log() {
+  local n=200 follow="" asjson="" day="" f
+  while [ $# -gt 0 ]; do case "$1" in -n) n="$2"; shift ;; --follow|-f) follow=1 ;; --json) asjson=1 ;; --day) day="$2"; shift ;;
+    *) die_usage "deploys speed log [-n N] [--follow] [--json] [--day YYYY-MM-DD]" ;; esac; shift; done
+  [[ "$n" =~ ^[0-9]+$ ]] || die_usage "deploys speed log -n <number>"
+  f="$(speed_jdir)/${day:-$(date +%F)}.jsonl"
+  [ -f "$f" ] || { echo "speed log: nothing yet for ${day:-today} ($f)"; return 0; }
+  local fmt='(.at | localtime | strftime("%H:%M:%S")) + "  " + (.kind | . + "        " | .[0:8]) + (if .repo then .repo + (if .pr then "#\(.pr)" else "" end) + "  " else "" end) + .text + (if .url then "  " + .url else "" end)'
+  if [ -n "$asjson" ]; then tail -n "$n" "$f"; else tail -n "$n" "$f" | jq -r "$fmt" 2>/dev/null; fi
+  [ -z "$follow" ] || tail -n 0 -F "$f" | jq --unbuffered -r "$fmt"
+}
 
 # speed_conf: the settings with their defaults (other keys, such as focus, are kept: speed_save writes the whole of it).
 speed_conf() {
@@ -104,27 +128,27 @@ speed_round() {
   report="$(prs_report)"
   if jq -e '.errors | length > 0' <<<"$report" >/dev/null; then
     speed_put --arg e "$(jq -r '.errors[0].error' <<<"$report" | head -1)" --argjson now "$now" '.at = $now | .error = $e | .outcome = "error"'
-    echo "speed: GitHub was not read: $(jq -r '.errors[0].error' <<<"$report" | head -1)"; return 1
+    speed_say "GitHub was not read: $(jq -r '.errors[0].error' <<<"$report" | head -1)"; return 1
   fi
   backlog="$(speed_backlog "$report")"
   dec="$(speed_decide "$backlog")"; active="${dec%%$'\t'*}"; reason="${dec#*$'\t'}"
   speed_put --argjson now "$now" --argjson a "$active" --arg r "$reason" --argjson b "$backlog" --argjson load "$(speed_load)" --argjson cpus "$(speed_cpus)" '
     (if $a and (.active != true) then .since = $now elif ($a | not) then .since = null else . end)
     | .active = $a | .reason = $r | .backlog = $b | .at = $now | .error = null | .load = {avg: $load, cpus: $cpus, percent: (($load / $cpus * 100) | floor)}'
-  if [ "$active" != true ]; then speed_put '.outcome = "inactive"'; echo "speed: $reason"; return 1; fi
+  if [ "$active" != true ]; then speed_put '.outcome = "inactive"'; speed_say "$reason"; return 1; fi
   # The load guard (lib/loadguard.sh): while perf says RED the round goes on with fewer workers and without the load
   # brake (what is left here is light); memory and swap still stop it.
   local lg=full; ! declare -F lg_check >/dev/null || lg="$(lg_check)"
   if [ "$lg" = throttled ]; then brake="$(prs_brake 2>/dev/null || true)"; else brake="$(speed_brake)"; fi
   speed_put --arg g "$lg" '.loadGuard = $g'
   speed_put --arg b "$brake" '.brake = (if $b == "" then null else $b end) | .outcome = (if $b == "" then .outcome else "brake" end)'
-  if [ -n "$brake" ]; then echo "speed: waiting, the Mac is busy ($brake)"; return 1; fi
+  if [ -n "$brake" ]; then speed_say "waiting, the Mac is busy ($brake)"; return 1; fi
   repos="$(jq -r '[.prs[]? | select(.state == "ready" or .state == "behind" or .state == "conflict" or .state == "queued" or .state == "draft") | .repo] | unique | .[]' <<<"$report")"
-  if [ -z "$repos" ]; then speed_put '.outcome = "nothing"'; echo "speed: nothing to merge or bring up to date"; return 1; fi
+  if [ -z "$repos" ]; then speed_put '.outcome = "nothing"'; speed_say "nothing to merge or bring up to date"; return 1; fi
   d="$(mktemp -d)"; printf '%s' "$report" > "$d/report.json"
   w="$(speed_workers)"
   local off=""; if [ "$lg" = throttled ]; then off=1; reason="$reason; load guard: $(lg_workers "$w") of $w workers, heavy work to the cloud or paused"; w="$(lg_workers "$w")"; fi
-  echo "speed: $backlog pull requests in $(printf '%s\n' "$repos" | wc -l | tr -d ' ') repos, $w workers ($reason)"
+  speed_say "$backlog pull requests in $(printf '%s\n' "$repos" | wc -l | tr -d ' ') repos, $w workers ($reason)"
   printf '%s\n' "$repos" | DEPLOYS_SPEED_DIR="$d" DEPLOYS_PRS_REPORT="$d/report.json" DEPLOYS_PRS_OFFLOAD="$off" xargs -P "$w" -n 1 bash "$SELF" speed worker
   # The workers' attempts and events go into the one state file of deploys prs (the app and `deploys prs` read it).
   main="$CONFIG_DIR/prs-state.json"
@@ -147,7 +171,7 @@ speed_round() {
     .round = {at: $now, seconds: $s, merged: $m, resolved: $r, failed: $fl, workers: $w}
     | .outcome = (if $m + $r > 0 then "worked" else "nothing" end)
     | .merges = (((.merges // []) + [range(0; $m) | $now]) | map(select(. >= $now - 3600)))'
-  echo "speed: round done in $((SECONDS - t0)) s: $merged merged, $resolved brought up to date, $failed failed"
+  speed_say "round done in $((SECONDS - t0)) s: $merged merged, $resolved brought up to date, $failed failed"
   [ "$merged" -gt 0 ] && speed_after "$now"
   [ $((merged + resolved)) -gt 0 ]
 }
@@ -158,11 +182,12 @@ speed_after() {
   if jq -e .deploy <<<"$c" >/dev/null; then
     speed_put --argjson now "$1" '.deploying = {at: $now}'
     out="$(bash "$SELF" deploy-changed --yes --skip-failed 2>&1)"; printf '%s\n' "$out" | sed 's/^/[deploy] /'
+    printf '%s\n' "$out" | grep -v '^[[:space:]]*$' | tail -n 20 | while IFS= read -r l; do speed_jlog deploy "$l"; done
     n="$(printf '%s\n' "$out" | sed -n 's/^\([0-9][0-9]*\) started.*/\1/p' | tail -n 1)"
     speed_put --argjson now "$1" --argjson n "${n:-0}" '.deploying = null | .deploys = (((.deploys // []) + [range(0; $n) | $now]) | map(select(. >= $now - 3600)))'
   fi
   if jq -e .autofix <<<"$c" >/dev/null && [ -n "$(af_routine 2>/dev/null)" ]; then
-    DEPLOYS_AUTOFIX_PER_DAY=0 DEPLOYS_AUTOFIX_PER_PROJECT=0 bash "$SELF" autofix 2>&1 | sed 's/^/[autofix] /'
+    DEPLOYS_AUTOFIX_PER_DAY=0 DEPLOYS_AUTOFIX_PER_PROJECT=0 bash "$SELF" autofix 2>&1 | while IFS= read -r l; do echo "[autofix] $l"; case "$l" in *[![:space:]]*) speed_jlog autofix "$l" ;; esac; done
   fi
 }
 
@@ -177,6 +202,7 @@ speed_tick() {
   mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/prs"
   job_lock "$lock" || { echo "speed: a pass of deploys prs is running; the next tick tries again."; return 0; }
   trap_fn job_unlock "$lock"
+  speed_jprune
   while :; do
     touch "$lock" 2>/dev/null || true
     speed_focus_step               # focus on: close Claude first (lib/speedfocus.sh)
@@ -256,6 +282,7 @@ x_speed_main() {
           echo "speed: $(speed_workers) workers." ;;
         *) die_usage "deploys speed set deploy|autofix|loadguard on|off | set threshold <n> | set workers <n>" ;;
       esac ;;
+    log) shift; speed_log "$@" ;;
     tick) shift; speed_tick "$@" ;;
     focus) shift; speed_focus_main "$@" ;;
     focus-step) speed_focus_step ;;      # the job's steps alone (tests/x/speed-focus.sh)
