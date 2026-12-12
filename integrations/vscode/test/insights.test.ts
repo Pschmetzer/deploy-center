@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { costStatusText, costTooltip, freezeStatusText, freezeTooltip, parseFreeze, outageStatusText, outageTooltip, parseHistory, parseOutages, parseMonthCost, pendingDetails, pendingLabel, pendingRows, pendingSummary, plain, rollbackPreview, rollbackPreviewText, ruleText } from "../src/insights";
+import { costStatusText, costTooltip, deployPreviewLines, freezeStatusText, freezeTooltip, parseFreeze, outageStatusText, outageTooltip, parseHistory, parseOutages, parseMonthCost, pendingDetails, pendingLabel, pendingRows, pendingSummary, plain, rollbackPreview, rollbackPreviewText, ruleText } from "../src/insights";
 import { mergeProjects } from "../src/model";
 
 const NOW = new Date("2026-11-20T10:00:00Z");
@@ -100,4 +100,12 @@ test("parseOutages: only the open ones, a text that is not the answer is refused
   assert.equal(outageStatusText([]), null);
   assert.match(outageTooltip(list ?? []), /api · 2026-11-19 08:00/);
   assert.equal(parseOutages("nope"), null);
+});
+
+test("deployPreviewLines: nothing for no preview; an unknown risk is left out", () => {
+  assert.deepEqual(deployPreviewLines(null), []);
+  const base = { verdict: "ok", risk: { level: "unknown", reasons: [] }, freeze: { denied: false, reason: null }, rule: null, budget: null, checklist: [] };
+  assert.deepEqual(deployPreviewLines(base), []);
+  assert.deepEqual(deployPreviewLines({ ...base, risk: { level: "green", reasons: [] }, rule: { name: "r", action: "deploy" } }), ["Risk: low"]);
+  assert.deepEqual(deployPreviewLines({ ...base, freeze: { denied: true, reason: null } }), ["The deploy window is closed (closed time): the start will be refused."]);
 });

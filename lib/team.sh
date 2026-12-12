@@ -22,6 +22,11 @@ TEAM_JOURNAL="$CONFIG_DIR/team-journal.jsonl"
 # The cache holds the file ({config}), "no file here" ({none}, after a 404 on both names), or a
 # file that is not a JSON object ({error}). A network error or a rate limit is not cached: the
 # old copy stays (and reads as stale), or a .err note says why there is none.
+# Asked with the ETag of the last answer (lib/ghcache.sh), so an unchanged file costs no API budget.
+team_get() {  # team_get <cache dir> <path>: like `gh api <path>`
+  if declare -F gh_etag >/dev/null && mkdir -p "$1/etag" 2>/dev/null; then DEPLOYS_ETAG_DIR="$1/etag" gh_etag "$2"
+  else gh api "$2"; fi
+}
 team_fetch_one() {
   local repo="$1" dir="$2" ttl="$3" only="${4:-}" f now age p out err raw
   f="$dir/$(printf '%s' "$repo" | sed 's#/#__#').json"; now="$(date +%s)"
@@ -33,7 +38,7 @@ team_fetch_one() {
   type -P gh >/dev/null 2>&1 || return 0
   err="$(mktemp)"
   for p in deploy-center.json .deploy-center.json; do
-    if out="$(gh api "repos/$repo/contents/$p" 2>"$err")"; then
+    if out="$(team_get "$dir" "repos/$repo/contents/$p" 2>"$err")"; then
       # Over 1 MB the contents API sends no "content" (encoding "none"): the file is asked again as raw text
       # (the raw media type goes up to 100 MB) and put in as base64, so the parse below stays the same.
       if [ "$(printf '%s' "$out" | jq -r '((.content // "") == "") and ((.size // 0) > 0)' 2>/dev/null)" = true ]; then
@@ -50,6 +55,12 @@ team_fetch_one() {
     fi
     grep -q 'HTTP 404' "$err" || break
     : > "$err"
+    # One listing of the root says whether the other name is there, and proves the repo can be read:
+    # two requests for a repo without the file instead of three.
+    if [ "$p" = deploy-center.json ] && out="$(team_get "$dir" "repos/$repo/contents" 2>/dev/null)" \
+       && printf '%s' "$out" | jq -e 'type == "array" and (any(.[]; .name == ".deploy-center.json") | not)' >/dev/null 2>&1; then
+      printf '{"repo":"%s","none":true,"fetchedAt":%s}\n' "$repo" "$now" > "$f"; rm -f "$f.err" "$err"; return 0
+    fi
   done
   if [ -s "$err" ]; then
     # Why there is no file, in words (the .err note is shown by `deploys team list`): a rate limit, no access, or a
@@ -66,45 +77,69 @@ team_fetch_one() {
   fi
   rm -f "$err"
 }
-par_fn team_fetch_one
+par_fn team_fetch_one team_get
 
 # The repos whose shared file counts here: every remembered Vercel repo, the repos added with
 # `deploys team add`, and any given as arguments (a Render service's repo, for one deploy).
-team_repo_list() {
+team_repo_named() {
   { jq -r '.[] | select(.org and .repo) | "\(.org)/\(.repo)"' "$REPOS" 2>/dev/null || true
     cat "$TEAM_REPOS" 2>/dev/null || true
     jq -r '.projects // {} | .[] | .repo // empty' "$TEAM_OVERRIDES" 2>/dev/null || true
     printf '%s\n' "$@"
-  } | { grep -E '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || true; } | { grep -Ev '(^|/)\.{1,2}(/|$)' || true; } | sort -u
+  } | { grep . || true; } | sort -u
+}
+# owner/name only, and never "." or ".." as a part: the name goes into an API path and a file name.
+TEAM_REPO_RE='^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
+team_repo_list() {
+  team_repo_named "$@" | { grep -E "$TEAM_REPO_RE" || true; } | { grep -Ev '(^|/)\.{1,2}(/|$)' || true; }
+}
+# The named repos whose shared file is not read (a GitLab path, a typo), as sources entries: said, not dropped.
+team_repo_skipped() {
+  team_repo_named "$@" | awk -v re="$TEAM_REPO_RE" '$0 !~ re || /(^|\/)\.\.?(\/|$)/' \
+    | jq -Rc --argjson now "$(date +%s)" '{repo:., fetchedAt:$now, error:"not a GitHub owner/name: a shared file is read from GitHub only"}'
+}
+# Only this user may write the cache: what is in it sets approvals and observers.
+team_cache_dir() {
+  [ -d "$TEAM_CACHE" ] || (umask 077; mkdir -p "$TEAM_CACHE")
+  if [ -n "$(find "$TEAM_CACHE" -maxdepth 0 \( -perm -0020 -o -perm -0002 \) 2>/dev/null)" ]; then
+    echo "Warning: others could write $TEAM_CACHE (the cached team files); it is now yours only. Read them again: deploys team refresh" >&2
+  fi
+  chmod 700 "$TEAM_CACHE" 2>/dev/null || true
 }
 
 # The shared files of those repos, as a JSON array. DEPLOYS_NO_GITHUB (or no gh) reads the
 # cache only; DEPLOYS_TEAM_REFRESH=1 reads GitHub again whatever the cache's age.
 team_sources() {
   local only="" ttl="$TEAM_TTL" list r f
-  mkdir -p "$TEAM_CACHE"
+  team_cache_dir
   [ -z "${DEPLOYS_NO_GITHUB:-}" ] || only=1
   [ "${DEPLOYS_TEAM_REFRESH:-}" != 1 ] || ttl=0
   list="$(team_repo_list "$@")"
   if [ -n "$list" ]; then
     printf '%s\n' "$list" | tr '\n' '\000' | xargs_par -0 -r -P "$(parallel_limit 8)" -n 1 bash -c 'team_fetch_one "$4" "$1" "$2" "$3"' _ "$TEAM_CACHE" "$ttl" "$only" 2>/dev/null || true
   fi
-  while IFS= read -r r; do
-    [ -n "$r" ] || continue
-    f="$TEAM_CACHE/$(printf '%s' "$r" | sed 's#/#__#').json"
-    if [ -s "$f" ]; then cat "$f"; echo
-    elif [ -s "$f.err" ]; then jq -nc --arg r "$r" --rawfile e "$f.err" '{repo:$r, error:("could not read: " + ($e | rtrimstr("\n")))}'; fi
-  done <<< "$list" | jq -s --argjson now "$(date +%s)" --argjson ttl "$TEAM_TTL" \
+  {
+    while IFS= read -r r; do
+      [ -n "$r" ] || continue
+      f="$TEAM_CACHE/$(printf '%s' "$r" | sed 's#/#__#').json"
+      if [ -s "$f" ]; then cat "$f"; echo
+      elif [ -s "$f.err" ]; then jq -nc --arg r "$r" --rawfile e "$f.err" '{repo:$r, error:("could not read: " + ($e | rtrimstr("\n")))}'; fi
+    done <<< "$list"
+    team_repo_skipped "$@"
+  } | jq -s --argjson now "$(date +%s)" --argjson ttl "$TEAM_TTL" \
     'map(. + {stale:(((.fetchedAt // 0) + $ttl) < $now)})'
 }
 
 # The GitHub login of whoever runs this, kept for an hour. Empty when gh cannot tell.
 team_me() {
-  local f="$TEAM_CACHE/me"; mkdir -p "$TEAM_CACHE"
+  local f="$TEAM_CACHE/me"; team_cache_dir
   # Per gh login: after `gh auth switch` (which rewrites gh's hosts.yml) or with another GH_TOKEN,
   # the old name must not count. Without asking gh: a hash of the token variables (never the
   # token itself), and the age of hosts.yml.
-  local key hosts; key="$(printf '%s' "${GH_TOKEN:-}${GITHUB_TOKEN:-}" | shasum 2>/dev/null | cut -c1-12)" || key=""
+  # shasum (macOS), else sha256sum, else cksum (minimal Linux images): never one file for all logins.
+  local key hosts; key="$(printf '%s' "${GH_TOKEN:-}${GITHUB_TOKEN:-}" \
+    | { if command -v shasum >/dev/null 2>&1; then shasum; elif command -v sha256sum >/dev/null 2>&1; then sha256sum; else cksum; fi; } 2>/dev/null \
+    | tr -d ' ' | cut -c1-12)" || key=""
   [ -z "$key" ] || f="$TEAM_CACHE/me-$key"
   hosts="${GH_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/gh}/hosts.yml"
   if [ -s "$f" ] && [ $(( $(date +%s) - $(mtime "$f") )) -lt 3600 ] && ! [ "$hosts" -nt "$f" ]; then cat "$f"; return; fi

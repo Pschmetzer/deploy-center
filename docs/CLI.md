@@ -291,6 +291,24 @@ eval "$(deploys completion zsh)"        # tab completion (also: bash; fish: depl
 deploys deploy --help                   # the help lines of one command
 ```
 
+## Autoship: who may approve
+
+A pattern in `autoship.json` such as `Approved-by: release-bot` is only text in a commit message: **anyone with push
+rights (or the author of a pull request) can write it**. Two optional fields make the approval stricter. Both apply to
+every waiting commit, and a wrong value deploys nothing instead of being ignored.
+
+```json
+{"projects": ["vercel/site"], "patterns": ["^docs:"], "authors": ["octo-dev"], "requireVerified": true}
+```
+
+- `authors`: GitHub logins. GitHub finds the login by the commit's email, which anyone can set, so on its own this
+  only guards against mistakes.
+- `requireVerified`: the commit has a signature GitHub verified. With `authors` as well, the committer must be listed
+  too (or be GitHub's `web-flow`, its merge button). A squash merge carries the pull request author's login, so whoever
+  can push to that author's branch is part of it.
+
+`deploys autoship status` says which of these are checked.
+
 ## Hooks: scripts around a start (`hooks.d`)
 
 Executable files named `pre-deploy*` or `post-deploy*` in `~/.config/deploys/hooks.d` (the config
@@ -576,7 +594,7 @@ an override never adds a condition. `skip` lists rule names that do not apply to
 - `deploys autofix status --json`: `summary` `{handedOver, opened, merged, redeployed}`.
 - `deploys costs --json`: `missingDays`, `months`.
 - `deploys doctor`: `githubRateLimit` `{remaining, limit, resetAt}` (null without a GitHub login).
-- The journal: lines the CLI writes carry `prevHash`, the SHA-256 of the line before.
+- The journal: lines the CLI writes carry `prevHash`, the SHA-256 of the line before as it stands in the file, its newline included (a CR before the newline is part of the line, so a rewrite with other line endings shows as a change).
 - `deploys schedule status --json`: `{at, args, scheduled, pathMissing}`.
 - `deploys autofix --preview --only <platform> <project> --json`: `{project, platform, repo, deployId,
   sha, routine, prompt, payload, masked_log, class, reason}`. The routine id only, never its token;
@@ -586,6 +604,7 @@ an override never adds a condition. `skip` lists rule names that do not apply to
 - `deploys triggers --json`: build entries carry `minutes` and `usd` (minutes × your price per minute
   from `deploys price`; `null` when either is unknown).
 - `deploys team add` takes `https://github.com/owner/repo(.git)` and `git@github.com:owner/repo.git` too.
+- `deploys verify <p> --json` when nothing was checked (exit 3, after the newest deploy was looked for): `{project, checked:false, reason}` with `reason` `watch-timeout`, `unreachable`, `not-live` or `no-address`.
 - `deploys verify <p> --json`: `checks` `[{url, codes, healthy}]`, one per check asked. `url` and
   `codes` stay those of the first failing check (else the first).
 

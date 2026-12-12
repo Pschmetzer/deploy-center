@@ -345,23 +345,30 @@ cache_name_v() { local _cn="${2//[\/@]/_}" _ck; case "$2" in *_*) _ck="$(printf 
 cache_name() { local _cv; cache_name_v _cv "$1"; printf '%s' "$_cv"; }
 par_fn cache_name cache_name_v
 
-# with_timeout <seconds> <command...>: a command that may hang ends after that long (0 = no
-# limit): perl's alarm survives the exec, so the program itself gets the signal. Without perl,
-# as it is. The gh, glab and vercel API calls have cli_limit below (it says so, and exits 124).
+# limit_run <seconds> <text> <cmd...>: perl runs it as a child. After that long the whole tree (the vercel CLI is node
+# starting a native program, a wrapper script has children) gets TERM, what is left two seconds later KILL; exit 124,
+# with <text> on stderr if there is one. A TERM or HUP to the waiting perl is passed on the same way.
+limit_run() {
+  perl -e 'my ($t, $say) = splice @ARGV, 0, 2; my $pid = fork(); die "fork: $!\n" unless defined $pid;
+    if ($pid == 0) { exec { $ARGV[0] } @ARGV; print STDERR "$ARGV[0]: $!\n"; exit 127; }
+    sub stop { my %kids; for (`ps -A -o pid= -o ppid= 2>/dev/null`) { my ($c, $p) = split; push @{$kids{$p}}, $c }
+      my @all = ($pid); for (my $i = 0; $i < @all; $i++) { push @all, @{$kids{$all[$i]} || []} }
+      kill "TERM", @all; for (1 .. 20) { waitpid($pid, 1); return unless grep { kill 0, $_ } @all; select(undef, undef, undef, 0.1) } kill "KILL", @all; }
+    $SIG{ALRM} = sub { print STDERR "$ARGV[0]: $say\n" if $say ne ""; stop(); exit 124 };
+    $SIG{TERM} = $SIG{HUP} = sub { stop(); exit 143 };
+    alarm $t; waitpid($pid, 0); exit($? & 127 ? 128 + ($? & 127) : $? >> 8);' "$@"
+}
+# with_timeout <seconds> <command...>: a command that may hang ends after that long (0 = no limit), with exit 124.
+# Without perl, timeout or gtimeout does it; else it runs as it is. The gh, glab and vercel API calls have cli_limit below.
 with_timeout() {  # with_timeout <seconds> <command...>
   local s="$1"; shift
   case "$s" in ''|*[!0-9]*) s=0 ;; esac
-  if [ "$s" -gt 0 ] && command -v perl >/dev/null 2>&1; then
-    # SIGALRM ends it with 142; timeout and cli_limit say 124. One number for the callers.
-    local rc=0; perl -e 'alarm shift @ARGV; exec { $ARGV[0] } @ARGV or exit 127' "$s" "$@" || rc=$?
-    [ "$rc" != 142 ] || rc=124
-    return "$rc"
-  # No perl: timeout (coreutils) or gtimeout (Homebrew's coreutils) does the same; then as it is.
+  if [ "$s" -gt 0 ] && command -v perl >/dev/null 2>&1; then limit_run "$s" "" "$@"
   elif [ "$s" -gt 0 ] && command -v timeout >/dev/null 2>&1; then timeout "$s" "$@"
   elif [ "$s" -gt 0 ] && command -v gtimeout >/dev/null 2>&1; then gtimeout "$s" "$@"
   else command "$@"; fi
 }
-par_fn with_timeout
+par_fn limit_run with_timeout
 days_ago() { date -u -v-"$1"d +%Y-%m-%d 2>/dev/null || date -u -d "$1 days ago" +%Y-%m-%d; }
 b64d() { base64 -D 2>/dev/null || base64 -d; }
 
@@ -405,15 +412,7 @@ table() {
 cli_limit() {  # cli_limit <program> <args...>
   local s="${DEPLOYS_CLI_TIMEOUT:-${DEPLOYS_TIMEOUT:-90}}"
   case "$s" in ''|*[!0-9]*|0) command "$@"; return ;; esac
-  if type -P perl >/dev/null 2>&1; then
-    perl -e 'my $t = shift; my $pid = fork(); die "fork: $!\n" unless defined $pid;
-      if ($pid == 0) { exec { $ARGV[0] } @ARGV; print STDERR "$ARGV[0]: $!\n"; exit 127; }
-      $SIG{ALRM} = sub {
-        # The whole tree: the vercel CLI is node starting a native program, which would live on (and keep a login waiting).
-        my %kids; for (`ps -A -o pid= -o ppid=`) { my ($c, $p) = split; push @{$kids{$p}}, $c }
-        my @all = ($pid); for (my $i = 0; $i < @all; $i++) { push @all, @{$kids{$all[$i]} || []} }
-        kill "TERM", @all; print STDERR "$ARGV[0]: no answer after ${t}s (DEPLOYS_CLI_TIMEOUT)\n"; exit 124; };
-      alarm $t; waitpid($pid, 0); exit($? & 127 ? 128 + ($? & 127) : $? >> 8);' "$s" "$@"
+  if type -P perl >/dev/null 2>&1; then limit_run "$s" "no answer after ${s}s (DEPLOYS_CLI_TIMEOUT)" "$@"
   elif type -P timeout >/dev/null 2>&1; then timeout "$s" "$@"
   elif type -P gtimeout >/dev/null 2>&1; then gtimeout "$s" "$@"
   else command "$@"; fi
@@ -1361,8 +1360,8 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
   p=""; if is_provider "$1"; then p="$(meta_str "$1" label 2>/dev/null)"; fi; [ -n "$p" ] || p="$1"
   mkdir -p "$(dirname "$f")" 2>/dev/null || { echo "Warning: could not write the history (no folder for $f); this action is not in it" >&2; return 0; }
   # The app shortens the file now and then: both take "<file>.lock" (a folder) for that moment.
-  # Waited for two seconds at most; a line is never lost to a stale lock.
-  local locked=""; file_lock "$f" 0 && locked=1
+  # Waited for five seconds; a lock left for 30 is taken over, and without the lock the line is still written (and said).
+  local locked=""; if file_lock "$f" 30; then locked=1; else echo "Warning: the history is locked by another run; written anyway (check: deploys journal verify)" >&2; fi
   # FEA-041: prevHash is the SHA-256 of the line before (as written), so a changed or removed
   # line shows; null for the first line or without shasum/sha256sum.
   local prev=""
@@ -1372,11 +1371,12 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
   # A last line cut off by a crash or a full disk has no newline: end it first, or this entry would be glued to it.
   if [ -s "$f" ] && [ -n "$(tail -c 1 "$f" 2>/dev/null | tr -d '\n')" ]; then printf '\n' >> "$f" 2>/dev/null || true; fi
   # A hand-typed reason ("--force ...") may hold a secret: masked when written, not only when read.
-  local det="$4" ex="${5:-}"; printf '%s' "$ex" | jq -e 'type == "object"' >/dev/null 2>&1 || ex='{}'
-  if [ -n "$det" ] && declare -F af_mask >/dev/null; then
-    det="$(printf '%s' "$det" | af_mask 2>/dev/null)" || det="[detail not stored: it could not be masked]"
+  local det="$4" name="$2" ex="${5:-}"; printf '%s' "$ex" | jq -e 'type == "object"' >/dev/null 2>&1 || ex='{}'
+  if declare -F af_mask >/dev/null; then   # the name too: a token given as a project name stays out of the journal
+    [ -z "$det" ] || det="$(printf '%s' "$det" | af_mask 2>/dev/null)" || det="[detail not stored: it could not be masked]"
+    name="$(printf '%s' "$name" | af_mask 2>/dev/null)" || name="[name not stored]"
   fi
-  jq -nc --arg p "$p" --arg n "$2" --arg r "$3" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" --argjson ex "$ex" \
+  jq -nc --arg p "$p" --arg n "$name" --arg r "$3" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" --argjson ex "$ex" \
     '{at:(now | floor | todate), platform:$p, name:$n, result:$r, seconds:null, detail:$d} + (if $by == "" then {} else {by:$by} end) + ($ex | del(.at, .platform, .name, .result, .detail, .by, .prevHash)) + {prevHash:(if $h == "" then null else $h end)}' >> "$f" 2>/dev/null \
     || echo "Warning: could not write the history ($f): the disk may be full or the file read-only; this action is not in it" >&2
   [ -z "$locked" ] || file_unlock "$f"
