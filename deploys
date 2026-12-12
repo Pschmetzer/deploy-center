@@ -145,7 +145,7 @@
 #   deploys guard status [--json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
 #
 #   deploys config [--json] [--refresh]       the effective config, and where each value came from
-#   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project>   shared repos; ask: what a deploy still needs
+#   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor   shared repos; ask: what a deploy still needs
 #   deploys team init <owner/repo>            print a deploy-center.json for that repo from this Mac's settings (writes nothing)
 #   deploys hooks install|uninstall|status [<repo>]  the pre-push check (integrations/hooks) in a repo,
 #                                             after a pre-push that is there already (core.hooksPath counts)
@@ -178,6 +178,7 @@
 #   deploys tasks [list|add|run|schedule …]   your prompts sent to a Claude routine for chosen repos on a schedule
 #   deploys more [--json]                     the extra commands (lib/x-*.sh): what each does and its usage
 #   deploys jobs [--json] | <name> on|off     every background job (auto-deploy, PRs, autofix, guard ...) with its switch; all off by default
+#   deploys speed on|off|status [--json] | auto on [--threshold N]|auto off | set deploy|autofix on|off | set threshold|workers <n>   parallel PR rounds without a pause, then deploy and autofix (off by default)
 #   deploys owners [list] | set <p> <owner> | remove <p>   who looks after which project (owners.json)
 #   deploys tips [--all] [--json]             one hint per call on a command this Mac has never used
 #   deploys worktree-deps <worktree>|--hook   a worktree gets the main checkout's node_modules as an APFS clone (same lockfile, macOS)
@@ -2035,7 +2036,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
          # same build once more. The caps and the open-PR check below still apply.
          if [ -n "$again" ] && [ "$prev" = fired ] && [ $(( now - pat )) -ge 5400 ]; then echo "autofix: handing $p over again (--again)."
          else
-           [ -z "$oname" ] || { echo "autofix: this failed build of $p was handed over already ($prev); not again.$([ "$prev" = fired ] && echo " After 90 minutes without a fix PR: --again")"; out="$AF_BUSY"; }
+           [ -z "$oname" ] || { echo "autofix: this failed build of $p was handed over already ($prev, $(af_clock "$pat")); not again.$(af_again_hint "$prev" "$pat" "$now" "$again")"; out="$AF_BUSY"; }
            continue
          fi ;;
     esac
@@ -2907,12 +2908,13 @@ provider_verbs() {
 }
 case "${1:-}" in
   -h|--help|help)
-    # `deploys help <command>` is `deploys <command> --help`.
-    if [ "${1:-}" = help ] && [ -n "${2:-}" ]; then exec "$SELF" "$2" --help; fi
-    sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//'
+    if [ "${1:-}" = help ] && [ -n "${2:-}" ]; then exec "$SELF" "$2" --help; fi   # `help <command>` is `<command> --help`
+    _pg="${PAGER:-less -FRX}"; { [ -t 1 ] && command -v "${_pg%% *}" >/dev/null 2>&1; } || _pg="cat"   # on a terminal, so the start stays
+    { sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//'
     # The providers that are on, with every command each one takes (their own ones too).
     echo "Provider commands (deploys <p> <command>; the providers that are on here):"
     for _p in $(enabled_providers 2>/dev/null); do printf '  %-13s%s\n' "$_p" "$(provider_verbs "$_p")"; done
+    } | $_pg
     exit 0 ;;
   -v|--version|version)
     if [ "$json" = 1 ]; then
@@ -2976,24 +2978,23 @@ esac
 # Observer mode: what changes something on Vercel, Render or GitHub is refused before it starts.
 # Reading, and this Mac's own settings (ignore, keys, team repos, readonly), stay allowed.
 case "${1:-} ${2:-}" in
-  # deploy --dry-run only reads: it says what would start.
+  # Opening a closed time again (freeze clear|remove, unlock, limit off) is a change too.
+  "freeze clear"|"freeze remove"|"freeze rm"|"unlock "*) require_write "$1 $2" ;;
+  "limit "*) [ "${3:-}" != off ] || require_write "$1 $2 off" ;;
   "deploy "*) args_has "--dry-run -n" "${@:2}" || require_write "$1 $2" ;;
   "rollback "*|"cancel "*) { [ "$1" = rollback ] && args_has --dry-run "${@:3}"; } || require_write "$1 $2" ;;
   "vercel map"|"vercel autodeploy-off"|"vercel deploy"|"vercel deploy-json"|"vercel cancel"|"vercel rollback"\
   |"render autodeploy-off"|"render deploy"|"render deploy-json"|"render cancel"|"render rollback"|"hook deploy" \
   |"autodeploy allow"|"autodeploy revoke")
     require_write "$1 $2" ;;
-  # --yes wherever it stands: `deploy-changed --when-green --yes` starts deploys as well.
-  "deploy-changed "*) ! args_has "--yes" "${@:2}" || require_write "deploy-changed --yes" ;;
-  # verify rolls production back when the check fails, unless --no-rollback.
-  "verify "*) args_has "--no-rollback" "${@:3}" || require_write "verify (it may roll back; add --no-rollback to only check)" ;;
+  "deploy-changed "*) ! args_has "--yes" "${@:2}" || require_write "deploy-changed --yes" ;;   # --yes wherever it stands
+  "verify "*) args_has "--no-rollback" "${@:3}" || require_write "verify (it may roll back; add --no-rollback to only check)" ;;   # a failed check rolls back
   # autofix hands failed builds to a routine that opens pull requests, and guard turns auto-deploy
   # off: both change something unless --dry-run (also after --only). Their settings and status only read.
   "config import"*) args_has "--yes" "${@:3}" && require_write "config import --yes" || true ;;
   "scan start"|"scan run") require_write "scan" ;;
   "check start"|"check run") require_write "check" ;;
-  # The nightly run checks repos and may open fix PRs; its settings and status only read.
-  "nightly run"|"nightly start"|"nightly ") require_write "nightly" ;;
+  "nightly run"|"nightly start"|"nightly ") require_write "nightly" ;;   # may open fix PRs; its settings only read
   "autoship on") require_write "autoship on" ;;
   "autoship run") ! args_has "--yes" "${@:3}" || args_has "--dry-run -n" "${@:3}" || require_write "autoship run --yes" ;;
   "autofix "|"autofix --"*|"guard "|"guard --"*)
@@ -3331,43 +3332,9 @@ case "${1:-} ${2:-}" in
     exec "$SELF" "$plat" "$verb" "$pid" "${@:3}" ;;
 
   "config export"*|"config import"*)
-    # config export [<file>]: this Mac's settings (prices, rules, budget, window, providers, overrides, vercel repos) as one
-    # JSON file, to set up another Mac or keep a copy. No keys (they live in the keychain), no journal, no hook URLs, not
-    # the observer switch. config import <file> [--yes]: checks the file (every part must be JSON, and nothing that
-    # looks like a key or token), says what it would write, and writes it only with --yes.
-    cfg_parts="providers.json prices.json rules.json budget.json window.json overrides.json vercel-repos.json"
-    if [ "$2" = export ]; then
-      cx="{}"
-      for cf in $cfg_parts; do
-        [ -s "$CONFIG_DIR/$cf" ] || continue
-        cx="$(jq -c --arg k "$cf" --slurpfile v "$CONFIG_DIR/$cf" '.[$k] = $v[0]' <<<"$cx")" || die "$cf is not valid JSON; fix it first (deploys doctor)"
-      done
-      cx="$(jq -c '{kind:"deploys-config", version:1, files:.}' <<<"$cx")"
-      if [ -n "${3:-}" ]; then
-        ( umask 077; printf '%s\n' "$cx" | jq . > "$3" ) || die "Cannot write $3"
-        echo "Wrote $(jq '.files | length' <<<"$cx") settings files to $3 (no keys, no journal)."
-      else printf '%s\n' "$cx" | jq .; fi
-      exit 0
-    fi
-    cfile="${3:-}"; [ -n "$cfile" ] && [ -r "$cfile" ] || die_usage "Usage: deploys config import <file> [--yes]"
-    cdo=""; case "${4:-}" in --yes) cdo=1 ;; "") ;; *) die_usage "Usage: deploys config import <file> [--yes]" ;; esac
-    jq -e '.kind == "deploys-config" and .version == 1 and (.files | type == "object")' "$cfile" >/dev/null 2>&1 || die "$cfile is not a file made by deploys config export"
-    # A key or token that found its way in is refused: the masker of the logs is the judge.
-    if [ "$(af_mask < "$cfile" | cmp -s - "$cfile" && echo same)" != same ]; then die "$cfile holds something that looks like a key or token; remove it, keys belong in the keychain"; fi
-    for cf in $(jq -r '.files | keys[]' "$cfile"); do
-      case " $cfg_parts " in *" $cf "*) ;; *) die "$cfile names a file this command does not import: $cf" ;; esac
-    done
-    for cf in $(jq -r '.files | keys[]' "$cfile"); do
-      if [ -s "$CONFIG_DIR/$cf" ] && [ "$(jq -S . "$CONFIG_DIR/$cf" 2>/dev/null)" = "$(jq -S ".files[\"$cf\"]" "$cfile")" ]; then echo "  $cf: the same already"
-      elif [ -s "$CONFIG_DIR/$cf" ]; then echo "  $cf: would replace the one here (kept as $cf.bak)"
-      else echo "  $cf: new"; fi
-    done
-    if [ -z "$cdo" ]; then echo "Nothing written. Add --yes to write it."; exit 0; fi
-    for cf in $(jq -r '.files | keys[]' "$cfile"); do
-      [ ! -s "$CONFIG_DIR/$cf" ] || cp "$CONFIG_DIR/$cf" "$CONFIG_DIR/$cf.bak"
-      ( umask 077; jq ".files[\"$cf\"]" "$cfile" > "$CONFIG_DIR/$cf.tmp.$$" && mv -f "$CONFIG_DIR/$cf.tmp.$$" "$CONFIG_DIR/$cf" ) || die "Cannot write $CONFIG_DIR/$cf"
-    done
-    echo "Imported $(jq '.files | length' "$cfile") settings files." ;;
+    [ -f "$LIB_DIR/configio.sh" ] || die "config ${2:-} needs lib/configio.sh next to deploys."
+    # shellcheck source=lib/configio.sh
+    . "$LIB_DIR/configio.sh"; configio_main "$@" ;;
 
   "config "*)
     # config [--json] [--refresh]: every value in effect here, and where it came from.
@@ -3422,7 +3389,7 @@ case "${1:-} ${2:-}" in
         [ -z "$tl" ] || file_unlock "$TEAM_REPOS"
         rm -f "$TEAM_CACHE/$(printf '%s' "$r" | sed 's#/#__#').json"*; echo "$r removed" ;;
       list) if [ "$json" = 1 ]; then team_repo_list | jq -R -s -c 'split("\n") | map(select(. != ""))'; else team_repo_list; fi ;;
-      refresh) DEPLOYS_TEAM_REFRESH=1 team_sources | jq -r '.[] | "\(.repo): \(if .config then .path elif .error then .error else "no file" end)"' ;;
+      refresh) DEPLOYS_TEAM_REFRESH=1 team_sources | jq -r '.[] | "\(.repo): \(if .config then .path else .error // .note // "no file" end)"' ;;
       journal) if [ "$json" = 1 ]; then jq -s . "$TEAM_JOURNAL" 2>/dev/null || echo '[]'
                else jq -r '[(.at | strftime("%Y-%m-%d %H:%M")), .kind, .project, ((.sha // "")[0:7]), .by, ([.approvals[]?.user] | join(",") | if . == "" then "-" else . end), (.reason // "-")] | @tsv' "$TEAM_JOURNAL" 2>/dev/null \
                  | (printf 'WHEN (UTC)\tKIND\tPROJECT\tCOMMIT\tBY\tAPPROVED BY\tREASON\n'; cat) | table; fi ;;
@@ -3445,7 +3412,7 @@ case "${1:-} ${2:-}" in
                | select(($m | length) > 0 and ($m | all(. as $x | $names | index($x))))) | map_values(.value))}
           | if (.ignored | length) == 0 then del(.ignored) else . end
           | if (.groups | length) == 0 then del(.groups) else . end' ;;
-      ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | ask <project> | list | refresh | journal" ;;
+      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file>"; team_validate "$3" ;; doctor) team_doctor ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | ask <project> | list | refresh | journal | validate <file> | doctor" ;;
     esac ;;
 
   "hooks "*)
@@ -4365,7 +4332,7 @@ case "${1:-} ${2:-}" in
 
   "ai set-key")
     # The user's own Anthropic API key (console.anthropic.com), from stdin, into the keychain.
-    if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
+    if [ -t 0 ]; then printf 'Anthropic API key: ' >&2; IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
     # A pasted key often brings a CR or spaces along; anything else that is no key character is refused
     # (it would go into the keychain command line below).
     key="$(printf '%s' "$key" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
@@ -4417,7 +4384,7 @@ case "${1:-} ${2:-}" in
     die "Usage: deploys ai explain|notes|ship|risk|slow <project> [--json] [--lang en|de|fr|…] | ask <project> --question \"…\" | set-key | forget-key | verify | model [<id>] | cap [<tokens>] | status" ;;
   "autofix set-token")
     # The routine's API token (claude.ai: routine > Trigger > API > Generate token), from stdin.
-    if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
+    if [ -t 0 ]; then printf 'Routine token: ' >&2; IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
     # A key copied with a CR (Windows) or spaces around it: trimmed; spaces, quotes or a backslash inside are refused.
     key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
     [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys autofix set-token"
@@ -4466,7 +4433,7 @@ case "${1:-} ${2:-}" in
           prNumber:(.prNumber // .pr // null), prState:(.prState // (if .mergedSha then "merged" else null end)), prUrl:(.prUrl // null), done:(.done // false), class:(.class // null), reason:(.classReason // null)}))}' ;;
   "autofix list")
     if [ "$json" = 1 ]; then af_state | jq -c '[.fires[] | {at:(.at | todate), project, status, sha:(.sha // null), session:(.session // null), error:(.error // null), reason:(.reason // null), pr:(.pr // null), mergedSha:(.mergedSha // null), redeployedSha:(.redeployedSha // null)}]'; exit 0; fi
-    af_state | jq -r '.fires[] | [(.at | strftime("%Y-%m-%d %H:%M")), .project, .status, ((.sha // "")[0:7]), (.session // .error // .reason // ""), (if .mergedSha then "merged \(.mergedSha[0:7]) (PR #\(.pr)), deploy by hand" elif .redeployedSha then "redeployed \(.redeployedSha[0:7]) (PR #\(.pr))" else "" end)] | @tsv' \
+    af_state | jq -r '.fires[] | [(.at | strflocaltime("%Y-%m-%d %H:%M")), .project, .status, ((.sha // "")[0:7]), (.session // .error // .reason // ""), (if .mergedSha then "merged \(.mergedSha[0:7]) (PR #\(.pr)), deploy by hand" elif .redeployedSha then "redeployed \(.redeployedSha[0:7]) (PR #\(.pr))" else "" end)] | @tsv' \
       | (printf 'WHEN\tPROJECT\tSTATUS\tCOMMIT\tSESSION\tREDEPLOY\n'; cat) | table ;;
   "scan start")
     # scan start <owner/repo> [branch] [--findings <check id>]
@@ -4689,7 +4656,7 @@ case "${1:-} ${2:-}" in
     declare -F gitlab_token >/dev/null || die "GitLab needs lib/githost.sh next to deploys"
     case "${2:-}" in
       set-token)
-        if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
+        if [ -t 0 ]; then printf 'GitLab token: ' >&2; IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
         # A token copied with a CR (Windows) or spaces around it: trimmed; spaces, quotes or a backslash inside are refused.
         key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
         [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys gitlab set-token"
@@ -4709,8 +4676,7 @@ case "${1:-} ${2:-}" in
   *)
     if is_provider "${1:-}"; then provider_cmd "$@"; exit $?; fi
     case "${1:-}" in ""|*[!a-z0-9-]*) ;; *) _x="x_${1//-/_}_main"; if declare -F "$_x" >/dev/null; then "$_x" "${@:2}"; exit $?; fi ;; esac
-    # A typo gets one line with the nearest commands, not the whole help. The commands are read
-    # from the case labels of this script, so the list cannot fall behind.
+    # A typo gets one line with the nearest commands (read from the case labels of this script), not the whole help.
     if [ -n "${1:-}" ]; then
       sug="$( { sed -n 's/^  "\([a-z][a-z-]*\)[ "].*/\1/p' "$SELF"; enabled_providers | tr ' ' '\n'; printf '%s\n' help version; } | sort -u \
         | awk -v w="$1" 'function lev(a, b,   i, j, la, lb, d, c) { la = length(a); lb = length(b)
@@ -4723,5 +4689,8 @@ case "${1:-} ${2:-}" in
         | sort -n | head -n 3 | cut -f2 | paste -sd, - | sed 's/,/, /g')"
       die "Unknown command \"$1\".${sug:+ Did you mean: $sug?} All commands: deploys --help"
     fi
+    # No command at all: the short overview, not all of the help. A wrong call, so exit 2.
+    # shellcheck source=lib/help.sh
+    if [ -f "$LIB_DIR/help.sh" ]; then . "$LIB_DIR/help.sh"; help_overview >&2; exit 2; fi
     sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

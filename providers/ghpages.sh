@@ -93,7 +93,7 @@ GHPAGES_JQ='
     elif .conclusion == "cancelled" or .conclusion == "skipped" then "canceled"
     else "failed" end;
   def state: if . == null then "?" else (if .status == "completed" then (.conclusion // "completed") else .status end) end;
-  def line: if . == null then "none\t\t?" else "\(.id)\t\(phase // "")\t\(state)" end;
+  def line: if . == null then "none\t\tnone" else "\(.id)\t\(phase // "")\t\(state)" end;
 '
 
 # The newest runs of a site's workflow on its branch, newest first, as a JSON array.
@@ -121,20 +121,32 @@ ghpages_has() {
 }
 
 ghpages_json() {
-  local sites s repo run pg rows="" row
+  local sites s repo run pg rows="" row tmpd lim n=0 pids=()
   sites="$(ghpages_sites)" || die "Could not read the GitHub Pages sites"
+  # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
+  tmpd="$(mktemp -d)"; lim=4
+  if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r s; do
     [ -n "$s" ] || continue
-    repo="$(printf '%s' "$s" | jq -r .repo)"
-    if run="$(ghpages_runs "$s" 5 2>&1)"; then
-      if pg="$(ghpages_call GET "/repos/$repo/pages" 2>&1)" && printf '%s' "$pg" | jq -e 'type == "object"' >/dev/null 2>&1; then :
-      else pg='null'; fi
-      row="$(jq -nc --argjson s "$s" --argjson r "$run" --argjson p "$pg" '{site:$s, runs:$r, pages:$p}')"
-    else
-      row="$(jq -nc --argjson s "$s" --arg e "$run" '{site:$s, runs:[], pages:null, err:$e}')"
-    fi
-    rows="$rows$row"$'\n'
+    n=$((n + 1))
+    (
+      repo="$(printf '%s' "$s" | jq -r .repo)"
+      if run="$(ghpages_runs "$s" 5 2>&1)"; then
+        if pg="$(ghpages_call GET "/repos/$repo/pages" 2>&1)" && printf '%s' "$pg" | jq -e 'type == "object"' >/dev/null 2>&1; then :
+        else pg='null'; fi
+        row="$(jq -nc --argjson s "$s" --argjson r "$run" --argjson p "$pg" '{site:$s, runs:$r, pages:$p}')"
+      else
+        row="$(jq -nc --argjson s "$s" --arg e "$run" '{site:$s, runs:[], pages:null, err:$e}')"
+      fi
+      printf '%s\n' "$row" > "$tmpd/$n"
+    ) &
+    pids+=("$!")
+    # Only these jobs are waited for (not others of the calling shell).
+    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
   done < <(printf '%s' "$sites" | jq -c '.[]')
+  # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
+  wait ${pids[@]+"${pids[@]}"}
+  rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
   printf '%s' "$rows" | jq -s "$GHPAGES_JQ"'
     map(. as $x | $x.site as $s | ($x.runs[0] // null) as $new
       | ([$x.runs[] | select(.conclusion == "success")][0] // {}) as $live
@@ -199,7 +211,12 @@ ghpages_status() {
   printf '%s' "$r" | jq -e 'type == "object" and has("id") and has("status")' >/dev/null 2>&1 || die "GitHub answered without a run for $d"
   printf '%s\n' "$r" | jq -r "$GHPAGES_JQ"'line'
 }
-ghpages_cli_status() { local s; s="$(ghpages_site "$1")" || die "GitHub Pages: \"$1\" is not one of your sites"; ghpages_call GET "/repos/$(printf '%s' "$s" | jq -r .repo)/actions/runs/$2"; }
+ghpages_cli_status() {
+  local s
+  case "${2:-}" in ''|*[!0-9]*) die "Usage: status <owner/repo> <run id>" ;; esac
+  s="$(ghpages_site "${1:-}")" || die "GitHub Pages: \"${1:-}\" is not one of your sites"
+  ghpages_call GET "/repos/$(printf '%s' "$s" | jq -r .repo)/actions/runs/$2" || die "GitHub: could not read run $2"
+}
 
 ghpages_latest() {
   local site runs
@@ -207,7 +224,12 @@ ghpages_latest() {
   runs="$(ghpages_runs "$site" 5)" || die "GitHub: could not read the runs of $1"
   printf '%s' "$runs" | jq -r "$GHPAGES_JQ"'.[0] // null | line'
 }
-ghpages_cli_latest() { local s; s="$(ghpages_site "$1")" || die "GitHub Pages: \"$1\" is not one of your sites"; ghpages_runs "$s" 1 | jq '.[0] // null'; }
+ghpages_cli_latest() {
+  local s runs
+  s="$(ghpages_site "${1:-}")" || die "GitHub Pages: \"${1:-}\" is not one of your sites"
+  runs="$(ghpages_runs "$s" 1)" || die "GitHub: could not read the runs of $1"
+  printf '%s' "$runs" | jq '.[0] // null'
+}
 
 # ghpages_history <site> [n]: the last n runs of the site's workflow on its branch, as a table for
 # `deploys history`. STATE is the run's conclusion (or status while it runs), TRIGGER its event,

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Snooze a Waiting Project**: 6 hours to a week out of "waiting" (`deploys snooze`), from the project menu, the tree's context menu or the command palette; the message offers Undo. Deploys nothing.
+- **Show Waiting Changes**: for a waiting project, why it counts as changed and the commits and files that are not live yet, in a read-only document (project menu, tree context menu, command palette). Reads only.
+- **Show Recent Deploys**: the last 7 days from the journal (deploys, failures, rollbacks, stops), only this repo's projects when the folder matches; pick one for its actions. In the status bar menu and the tree's title bar.
 - The deploy question says what `deploys preview` knows: the risk and its reasons, a closed deploy window (the start would be refused), a rule that says hold, an exceeded budget and your checklist. `deployCenter.previewBeforeDeploy` turns it off.
 - Preview, rollback and the commit pin follow what `deploys providers --json` says each platform can do, so a rollback works on every platform that has one (Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean, Coolify, Railway, Heroku, Firebase), not only Vercel and Render.
 - **Preview a Rollback** asks the CLI itself (`deploys rollback <p> --dry-run --json`, only when its help names the option), so it shows the deploy the rollback really picks.

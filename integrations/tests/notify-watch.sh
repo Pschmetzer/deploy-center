@@ -224,7 +224,13 @@ expect "and released" "$([ -d "$tmp/cfg4/notify-watch.json.lock" ] && echo kept 
 mkdir "$tmp/cfg4/notify-watch.json.lock"; cat "$tmp/livepid" > "$tmp/cfg4/notify-watch.json.lock/pid"
 contains "a running one's lock is kept" "$(w --now $((t0 + 2000)) 2>&1)" 'Another run is posting'
 expect "and not removed by the run it stopped" "$([ -d "$tmp/cfg4/notify-watch.json.lock" ] && echo kept || echo gone)" kept
+# After a crash the pid may belong to another live process: a lock older than an hour is taken over anyway.
+mkdir -p "$tmp/cfg4/notify-watch.json.lock"; cat "$tmp/livepid" > "$tmp/cfg4/notify-watch.json.lock/pid"
+touch -t 202001010000 "$tmp/cfg4/notify-watch.json.lock"
+case "$(w --now $((t0 + 2000)) 2>&1)" in *"Another run"*) fail "a lock older than an hour is taken over, even with a live pid" "blocked" ;; *) ok "a lock older than an hour is taken over, even with a live pid" ;; esac
+expect "no stale lock folder is left" "$(find "$tmp/cfg4" -maxdepth 1 -name '*.lock*' | wc -l | tr -d ' ')" 0
 kill "$(cat "$tmp/livepid")" 2>/dev/null; rm -rf "$tmp/cfg4/notify-watch.json.lock"
+expect "no state temp file is left" "$(find "$tmp/cfg4" -maxdepth 1 -name 'notify-watch.json.[0-9]*' | wc -l | tr -d ' ')" 0
 
 # A time zone the system does not know is refused (it would read the clock as UTC).
 if [ -d /usr/share/zoneinfo ]; then contains "an unknown time zone is refused" "$(DEPLOYS_TZ=Europe/Berln w --now $t0 2>&1)" 'Unknown time zone'; fi

@@ -32,7 +32,8 @@
 #   blocked   anything else GitHub blocks (a review is required, a rule): left alone, with the reason
 
 PRS_FILE="${CONFIG_DIR:-$HOME/.config/deploys}/prs.json"
-PRS_STATE="${CONFIG_DIR:-$HOME/.config/deploys}/prs-state.json"
+# A worker of `deploys speed` (lib/x-speed.sh) keeps its own state file, so parallel workers never write the same one.
+PRS_STATE="${DEPLOYS_PRS_STATE_FILE:-${CONFIG_DIR:-$HOME/.config/deploys}/prs-state.json}"
 PRS_LABEL="app.deploycenter.prs"
 PRS_EVERY="${DEPLOYS_PRS_EVERY:-300}"
 
@@ -127,6 +128,7 @@ prs_rows_jq() {
       elif .mergeable == "CONFLICTING" then ["conflict", "merge conflict with \(.baseRefName)"]
       elif .mergeable != "MERGEABLE" then ["unknown", "GitHub is still computing whether it merges"]
       elif .reviewDecision == "CHANGES_REQUESTED" then ["changes", "changes requested"]
+      elif .reviewDecision == "REVIEW_REQUIRED" and .mergeStateStatus == "BLOCKED" then ["blocked", "a review is required"]
       elif $c.localCheck[$repo] != null then ["queued", "waits for the local check on this Mac"]
       elif $c.ignoreChecks and (.mergeStateStatus == "CLEAN" or .mergeStateStatus == "UNSTABLE" or .mergeStateStatus == "HAS_HOOKS" or .mergeStateStatus == "BLOCKED") then ["ready", "ready to merge (checks ignored)"]
       elif $ci == "FAILURE" or $ci == "ERROR" then ["red", "checks failed"]
@@ -154,6 +156,13 @@ prs_report() {  # the whole answer as JSON
     user="$(jq -r '.viewer.login // ""' <<<"$data")"
     errors="$(jq -c '[if .pageError then {error: "only part of the list was read: \(.pageError)"} else empty end]' <<<"$data")"
     rows="$(jq -c --argjson c "$conf" "{data: ., conf: \$c} | $(prs_rows_jq)" <<<"$data")"
+    # What the last pass found at this commit, where it shows: the refused merge or the red check, not "waits".
+    rows="$(jq -c --argjson ev "$(jq -c '[.events[]? | select(.kind == "merge" or .kind == "check") | {key, kind, result, detail}]' <<<"$state")" '
+      (reduce $ev[] as $e ({}; .[$e.key] = $e)) as $last
+      | map($last[.key] as $e
+          | if (.state == "queued" or .state == "ready") and $e != null and $e.result == "failed"
+            then .why = (if $e.kind == "merge" then "merge refused: \($e.detail | ltrimstr("gh pr merge: "))" else "failed the local check: \($e.detail)" end)
+            else . end)' <<<"$rows")"
   fi
   prs_scheduled && sched=true
   # "resolving": a pass holds the lock and names the pull request it works on.

@@ -57,7 +57,7 @@ expect "has: name and owner/repo, no call" "$(: > "$CALLS"; ghpages_has alpha):$
 expect "status: a run id" "$(ghpages_status alpha $R)" "$(printf '%s\tready\tsuccess' "$R")"
 expect "status: an odd id is refused before a call" "$(: > "$CALLS"; (ghpages_status alpha '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
 expect "latest: in progress is building" "$(ghpages_latest beta | cut -f2,3)" "$(printf 'building\tin_progress')"
-expect "latest: a site with no run is none" "$(ghpages_latest delta)" "$(printf 'none\t\t?')"
+expect "latest: a site with no run is none" "$(ghpages_latest delta)" "$(printf 'none\t\tnone')"
 # history: the runs of the workflow as a table
 h="$(table() { cat; }; ghpages_history alpha 5)"
 expect "history: header" "$(echo "$h" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK')"

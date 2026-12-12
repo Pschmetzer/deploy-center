@@ -95,7 +95,7 @@ In der Anbieter-Datei heißen sie `coolify_off`, `coolify_deploy_json` und so we
 | `deploys coolify deploy <app> [--sha <commit>]` | Ein Deploy anstellen, wahlweise eines Commits |
 | `deploys coolify status <deployment>` | Ein Deployment |
 | `deploys coolify cancel <deployment>` | Ein wartendes oder laufendes Deployment abbrechen |
-| `deploys coolify rollback <app>` | Zurück auf den Commit vor dem live laufenden |
+| `deploys coolify rollback <app>` | Zurück auf den Commit vor dem live laufenden; `deploys rollback <app> --dry-run` nennt dieses Deployment vorher und startet nichts |
 | `deploys coolify logs <app> [lines] [--id <deployment>]` | Build-Log (braucht `read:sensitive`) |
 | `deploys coolify logs <app> [lines] --runtime` | Das Log des laufenden Containers |
 | `deploys coolify url <app> [--dashboard]` | Die erste Domain der App oder ihre Seite in Coolify |

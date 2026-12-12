@@ -65,6 +65,11 @@ export function commitsText(p: ChangedProject): string {
   return plural(p.pendingCommits, "commit") + (p.pendingPartial ? "+" : "");
 }
 
+/** "12 commits", or "12+ commits" when some project's count is not known (the sum is then a floor). */
+export function commitsSum(n: number, partial: boolean): string {
+  return partial ? `${n}+ commits` : plural(n, "commit");
+}
+
 export function prsText(p: ChangedProject): string | undefined {
   if (p.pendingPRs == null || p.pendingPRs === 0) return undefined;
   return plural(p.pendingPRs, "PR");
@@ -340,4 +345,68 @@ export function deployPreviewLines(pv: DeployPreview | null): string[] {
   if (word) out.push(`Risk: ${word}${pv.risk.reasons.length ? ` · ${pv.risk.reasons.join(" · ")}` : ""}`);
   if (pv.checklist.length) out.push(`Your checklist: ${pv.checklist.join(" · ")}`);
   return out;
+}
+
+// `deploys domains --json`: every address of every project with the days its TLS certificate has left.
+export type CertState = "expired" | "warn" | "unknown" | "ok";
+export interface DomainCert {
+  platform: string;
+  name: string;
+  host: string;
+  kind: "custom" | "platform";
+  daysLeft: number | null;
+  state: CertState;
+}
+const CERT_ORDER: CertState[] = ["expired", "warn", "unknown", "ok"];
+
+// The rows, the ones to act on first: expired, then renew soon (fewest days first), unknown, ok. Anything malformed
+// is left out; a state the CLI does not send is read from the days.
+export function parseDomains(v: unknown): { warnDays: number; domains: DomainCert[] } | null {
+  if (!v || typeof v !== "object" || !Array.isArray((v as { domains?: unknown }).domains)) return null;
+  const o = v as { warnDays?: unknown; domains: unknown[] };
+  const warnDays = typeof o.warnDays === "number" && o.warnDays > 0 ? o.warnDays : 30;
+  const domains: DomainCert[] = [];
+  for (const d of o.domains) {
+    if (!d || typeof d !== "object") continue;
+    const r = d as Record<string, unknown>;
+    if (typeof r.host !== "string" || !r.host || typeof r.name !== "string" || typeof r.platform !== "string") continue;
+    const daysLeft = typeof r.daysLeft === "number" && Number.isFinite(r.daysLeft) ? r.daysLeft : null;
+    const state: CertState = CERT_ORDER.includes(r.state as CertState)
+      ? (r.state as CertState)
+      : daysLeft === null
+        ? "unknown"
+        : daysLeft < 0
+          ? "expired"
+          : daysLeft < warnDays
+            ? "warn"
+            : "ok";
+    domains.push({
+      platform: r.platform,
+      name: r.name,
+      host: r.host,
+      kind: r.kind === "platform" ? "platform" : "custom",
+      daysLeft,
+      state,
+    });
+  }
+  domains.sort(
+    (a, b) =>
+      CERT_ORDER.indexOf(a.state) - CERT_ORDER.indexOf(b.state) ||
+      (a.daysLeft ?? Infinity) - (b.daysLeft ?? Infinity) ||
+      a.host.localeCompare(b.host),
+  );
+  return { warnDays, domains };
+}
+
+export function certDaysText(d: DomainCert): string {
+  if (d.daysLeft === null) return "could not be read";
+  if (d.daysLeft < 0) return `expired ${plural(-d.daysLeft, "day")} ago`;
+  if (d.daysLeft === 0) return "expires today";
+  return `${plural(d.daysLeft, "day")} left`;
+}
+
+// "app-web is left out of changed and deploy-changed until 2026-12-13 09:00; back sooner: …" → "until 2026-12-13 09:00".
+export function snoozeUntil(said: string): string | undefined {
+  const m = /until (\d{4}-\d{2}-\d{2} \d{2}:\d{2})/.exec(said);
+  return m ? `until ${m[1]}` : undefined;
 }

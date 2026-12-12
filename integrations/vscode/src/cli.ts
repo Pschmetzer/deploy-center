@@ -5,7 +5,7 @@ import { ChildProcess, spawn } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { Freeze, HistoryRow, MonthCost, OpenOutage, parseFreeze, parseHistory, parseMonthCost, parseOutages } from "./insights";
+import { Freeze, HistoryRow, MonthCost, OpenOutage, parseFreeze, parseHistory, parseMonthCost, parseOutages, parseTimeline, TimelineEntry } from "./insights";
 import { mergeProjects, parseArray, PlanTotal, Project } from "./model";
 import { t } from "./i18n";
 
@@ -222,6 +222,12 @@ export async function loadOutages(run: Runner, timeoutMs: number): Promise<OpenO
   return r.code === 0 ? parseOutages(r.stdout) : null;
 }
 
+/** `deploys timeline --days <n> --limit 200 --json`: what happened, newest first. Reads the local journal only. */
+export async function loadTimeline(run: Runner, days: number, timeoutMs: number): Promise<TimelineEntry[] | null> {
+  const r = await run(["timeline", "--days", String(days), "--limit", "200", "--json"], timeoutMs);
+  return r.code === 0 ? parseTimeline(r.stdout) : null;
+}
+
 /** `deploys history <project> 20 --json`: the newest deploys, for the rollback preview. Null when unreadable. */
 export async function loadHistory(run: Runner, p: { ref: string }, timeoutMs: number): Promise<HistoryRow[] | null> {
   const r = await run(["history", p.ref, "20", "--json"], timeoutMs);
@@ -393,8 +399,18 @@ export function cancelArgs(p: { platform: string; name: string }): string[] {
 }
 
 /** logs, notes and open take the name, or platform:name when it is on two platforms. */
-export function projectArgs(verb: "logs" | "notes" | "open", p: { ref: string }, ...rest: string[]): string[] {
+export function projectArgs(verb: "logs" | "notes" | "open" | "diff" | "explain", p: { ref: string }, ...rest: string[]): string[] {
   return [verb, p.ref, ...rest];
+}
+
+/** `deploys snooze <ref> <6h|1d|…>` leaves a project out of "waiting" for a while; null undoes it (`--undo`). Deploys nothing. */
+export function snoozeArgs(p: { ref: string }, duration: string | null): string[] {
+  return ["snooze", p.ref, duration ?? "--undo"];
+}
+
+/** The local time from the CLI's sentence "… until 2026-12-13 09:00; back sooner: …", or null. */
+export function snoozeUntil(stdout: string): string | null {
+  return /until (\d{4}-\d{2}-\d{2} \d{2}:\d{2})/.exec(stdout)?.[1] ?? null;
 }
 
 /** What a started deploy says: {id, url?, state}. */
