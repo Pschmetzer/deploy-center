@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: the integrations overview in German (`integrations/README.de.md`, on the website under /de/docs/integrations/).
 - Docs: "Check a release before you open it" is in German too (`/de/docs/verify/`); `scripts/build-docs.py` now also builds the German twin of a page under `integrations/`.
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
 
