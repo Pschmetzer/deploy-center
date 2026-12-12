@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys env-check <project>`: names the environment variables the waiting code reads that production does not have (names only, never values), exit 1 so it can gate a deploy (Vercel).
 - `deploys diff <project>` ends with the link to the same comparison on GitHub.
 - `deploys waiting [--out <file>]`: everything merged but not live as one Markdown report (commits, risk, pull requests per project), safe to paste into a chat or a pull request.
 
