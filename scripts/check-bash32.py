@@ -85,6 +85,9 @@ def scan(path):
 
 
 def main(argv):
+    if argv == ["--list"]:  # for check-bash32.sh, which parses the same files with /bin/bash
+        print("\n".join(os.path.relpath(p, ROOT) for p in default_files()))
+        return 0
     files = argv or default_files()
     bad = 0
     for p in files:

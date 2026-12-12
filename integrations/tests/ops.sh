@@ -236,6 +236,12 @@ printf 'every 5m deploys changed --json\n' > "$tmp/one.conf"
 printf 'every 5m deploys doctor\n' > "$tmp/fail.conf"
 sch --jobs "$tmp/fail.conf" --once >/dev/null 2>&1; expect "scheduler: a failing job is exit 1 with --once (the stand-in exits 2)" "$?" 1
 expect "scheduler: the example schedule is valid" "$(DEPLOYS_INTEGRATIONS="$here" docker/scheduler.sh --jobs docker/jobs.example.conf --check >/dev/null 2>&1; echo $?)" 0
+# docker stop: a TERM while the scheduler waits for its next look ends it at once, not after the tick.
+rm -f "$tmp/stop.hb"
+DEPLOYS="$tmp/bin/deploys" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/stop.hb" PATH="$tmp/bin:$PATH" docker/scheduler.sh --jobs "$tmp/one.conf" --tick 37 >"$tmp/stop.out" 2>&1 & sp=$!
+for _ in $(seq 1 100); do grep -q 'job 1 done' "$tmp/stop.out" 2>/dev/null && break; sleep 0.1; done
+sleep 1; began=$SECONDS; kill -TERM "$sp" 2>/dev/null; wait "$sp"; rc=$?
+[ "$rc" = 143 ] && [ $((SECONDS - began)) -lt 10 ] && ok "scheduler: TERM between looks stops it at once" || fail "scheduler: TERM between looks stops it at once" "exit $rc after $((SECONDS - began))s"
 # The files of the image.
 grep -q '^HEALTHCHECK' docker/Dockerfile && ok "docker: the image has a HEALTHCHECK" || fail "docker: the image has a HEALTHCHECK" missing
 grep -q '^HEALTHCHECK' docker/Dockerfile.cron && ok "docker: the cron image has a HEALTHCHECK" || fail "docker: the cron image has a HEALTHCHECK" missing
@@ -298,6 +304,14 @@ expect "hook after: it calls nothing" "$(wc -c < "$tmp/calls.log" | tr -d ' ')" 
 o="$(fl PostToolUse 'deploys deploy app-web' 'Deploy of app-web failed: build error')"
 expect "hook after: a PostToolUse whose output says failed counts" "$(jq -r .hookSpecificOutput.hookEventName <<<"$o")" PostToolUse
 expect "hook after: a PostToolUse that went well is silent" "$(fl PostToolUse 'deploys deploy app-web' 'app-web is live')" ""
+# Only the CLI's own failure lines count; the words elsewhere in a good deploy's output do not.
+for good in 'app-web is live (0 errors, 2 warnings)' 'cccc333 fix error handling in the login form' 'Built src/failed.ts' 'Retried after a refused connection; app-web is live'; do
+  expect "hook after: a good deploy saying \"$good\" is silent" "$(fl PostToolUse 'deploys deploy app-web --wait' "$good")" ""
+done
+for bad in 'Error: Deploys are closed now (window.json)' $'[app-web] \e[31mError:\e[0m Vercel: could not start' 'Build failed after 2m10s' 'deploy of app-web was canceled'; do
+  o="$(fl PostToolUse 'deploys deploy app-web --wait | tail -5' "$bad")"
+  expect "hook after: \"$(printf '%s' "$bad" | tr -d '\033')\" counts as a failure" "$(jq -r .hookSpecificOutput.hookEventName <<<"$o" 2>/dev/null)" PostToolUse
+done
 expect "hook after: a command that is no deploy is silent" "$(fl PostToolUseFailure 'npm run build')" ""
 expect "hook after: a dry run is silent" "$(fl PostToolUseFailure 'deploys deploy app-web --dry-run')" ""
 expect "hook after: a failed read is silent" "$(fl PostToolUseFailure 'deploys logs app-web')" ""

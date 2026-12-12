@@ -98,6 +98,8 @@
 #   deploys after-hours [--hours 08-18] [--tz <z>]   deploys outside working hours and at weekends; failure rate inside/outside
 #   deploys heatmap [--weeks 12] [--project <p>]   the last weeks as a calendar, one block per day (! = a failure)
 #   deploys trend [<p>] [--days 30]           deploys a day as a sparkline per project, failure days marked below
+#   deploys merges [--days 14] [--owner <o>] pull requests merged a day per GitHub owner and repo, and how many went live
+#   deploys shipped [<p>] [--days 7]          the pull requests each deploy took live (written to the journal by deploy and deploy-changed)
 #   deploys handover [--hours 24] [--no-budget]   for the next person on duty: still failing, notes, counts, when the window closes, a budget near its end
 #   deploys report [--week|--month] [--json|--csv]   the week or the month: deploys, failures, build minutes, savings (journal)
 #   deploys flaky [--days 30] [--within 30m] [--min 2]   projects whose builds fail and pass again within minutes
@@ -167,8 +169,8 @@
 #
 #   deploys costs [days]                      Vercel charges per day (Vercel only)
 #   deploys triggers                          builds nobody started from here, deploying workflows, Blueprints
-#   deploys simulate [--days 30] [--json]     estimate: what auto-deploy costs a month vs. once a day
-#   deploys ledger [--json]                   estimate: builds skipped and money saved since auto-deploy was off
+#   deploys simulate [--days 30] [--project NAME] [--platform P] [--json]  estimate: what auto-deploy costs a month vs. once a day
+#   deploys ledger [--project NAME] [--platform P] [--json]  estimate: builds skipped and money saved since auto-deploy was off
 #   deploys price [set <vercel|render> <usd> | unset <p>]   your price of one build minute (prices.json)
 #   deploys budget [set <usd a month> [--strict] | off]     deploy-changed --yes stops before going over it
 #   deploys team-budget set <team> <usd> | off <team> | [--json]   a monthly limit per Vercel team, forecast and warning
@@ -527,7 +529,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh"; fi
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscheck schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies; do
+for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscheck schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -911,10 +913,10 @@ pending_of() {
   fi
   rm -f "$f.err"
   # The risk of the diff comes from the same answer: no extra call.
-  echo "$cmp" | jq -c --arg k "$key" "$RISK_DEF"' risk as $risk |
+  echo "$cmp" | jq -c --arg k "$key" "$RISK_DEF${SHIP_PR_DEF:-def shippr: [];}"' risk as $risk |
       [.commits[] | {sha, n:(first(.commit.message | (capture("\\(#(?<n>[0-9]+)\\)") // capture("Merge pull request #(?<n>[0-9]+)")) | .n) // null)}] as $c
       | {key:$k, value:{commits:.ahead_by, status:(.status // null), behindBy:(.behind_by // null),
-          prs:([$c[] | .n // empty] | unique | length), nums:([$c[] | .n // empty] | unique),
+          prs:([$c[] | .n // empty] | unique | length), nums:([$c[] | .n // empty] | unique), list:(shippr | .[0:100]),
           # GitHub lists 250 commits at most; past that the PR count is a floor.
           partial:(.ahead_by > (.commits | length)),
           oldestAt:(.commits[0].commit.committer.date // null | if . then fromdateiso8601 else null end),
@@ -1051,7 +1053,7 @@ with_heads() {
   echo "$list" | jq --slurpfile p "$tmp/pend.json" --slurpfile o "$tmp/opens.json" 'map(
       (if .lastSha and .headSha and .lastSha == .headSha then {commits:0, prs:0} else ($p[0]["\(.repo)@\(.lastSha)@\(.ref)"] // {}) end) as $x
       | ($o[0][.repo // ""] // {}) as $op
-      | . + {pendingCommits:($x.commits // null), pendingPRs:($x.prs // null), pendingPartial:($x.partial // false),
+      | . + {pendingCommits:($x.commits // null), pendingPRs:($x.prs // null), pendingPartial:($x.partial // false), pendingList:($x.list // null),
              oldestPendingAt:($x.oldestAt // null), rewritten:($x.rewritten // false),
              # ahead, behind, diverged or identical: how the branch stands to what is live. Null when not compared.
              compareStatus:($x.status // null), behindBy:($x.behindBy // null),
@@ -1338,13 +1340,13 @@ journal_forced() {  # journal_forced <platform> <name> [failed]: "failed" when t
 
 # What a start, rollback or cancel from the terminal did: one entry (the app writes its own for
 # what it starts, DEPLOYS_CALLER=app; verify journals its rollback itself, DEPLOYS_NO_JOURNAL=1).
-journal_cli() {  # journal_cli <platform> <name> <result> <detail>
+journal_cli() {  # journal_cli <platform> <name> <result> <detail> [<extra JSON>]
   [ "${DEPLOYS_CALLER:-}" != app ] || return 0
   [ -z "${DEPLOYS_NO_JOURNAL:-}" ] || return 0
   # A start in a closed window or over the budget has its "forced" line already (journal_forced).
   [ -z "${budget_over:-}" ] || return 0
   [ -z "${frozen:-}" ] || return 0
-  journal_add "$1" "$2" "$3" "$4" 2>/dev/null || true
+  journal_add "$1" "$2" "$3" "$4" "${5:-}" 2>/dev/null || true
 }
 
 # The app's journal (Deploy history), so what the terminal did shows there too.
@@ -1353,7 +1355,7 @@ journal_file() {
   elif [ "$(uname)" = Darwin ]; then echo "$HOME/Library/Application Support/app.deploycenter.mac/journal.jsonl"
   else echo "$CONFIG_DIR/journal.jsonl"; fi
 }
-journal_add() {  # journal_add <platform> <name> <result> <detail>
+journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON object: repo, sha, prs (lib/x-shipped.sh)>]
   local f p; f="$(journal_file)"
   # The provider's own label (Netlify, Cloudflare Pages …), as the app writes it.
   p=""; if is_provider "$1"; then p="$(meta_str "$1" label 2>/dev/null)"; fi; [ -n "$p" ] || p="$1"
@@ -1370,12 +1372,12 @@ journal_add() {  # journal_add <platform> <name> <result> <detail>
   # A last line cut off by a crash or a full disk has no newline: end it first, or this entry would be glued to it.
   if [ -s "$f" ] && [ -n "$(tail -c 1 "$f" 2>/dev/null | tr -d '\n')" ]; then printf '\n' >> "$f" 2>/dev/null || true; fi
   # A hand-typed reason ("--force ...") may hold a secret: masked when written, not only when read.
-  local det="$4"
+  local det="$4" ex="${5:-}"; printf '%s' "$ex" | jq -e 'type == "object"' >/dev/null 2>&1 || ex='{}'
   if [ -n "$det" ] && declare -F af_mask >/dev/null; then
     det="$(printf '%s' "$det" | af_mask 2>/dev/null)" || det="[detail not stored: it could not be masked]"
   fi
-  jq -nc --arg p "$p" --arg n "$2" --arg r "$3" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" \
-    '{at:(now | floor | todate), platform:$p, name:$n, result:$r, seconds:null, detail:$d} + (if $by == "" then {} else {by:$by} end) + {prevHash:(if $h == "" then null else $h end)}' >> "$f" 2>/dev/null \
+  jq -nc --arg p "$p" --arg n "$2" --arg r "$3" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" --argjson ex "$ex" \
+    '{at:(now | floor | todate), platform:$p, name:$n, result:$r, seconds:null, detail:$d} + (if $by == "" then {} else {by:$by} end) + ($ex | del(.at, .platform, .name, .result, .detail, .by, .prevHash)) + {prevHash:(if $h == "" then null else $h end)}' >> "$f" 2>/dev/null \
     || echo "Warning: could not write the history ($f): the disk may be full or the file read-only; this action is not in it" >&2
   [ -z "$locked" ] || file_unlock "$f"
 }
@@ -1418,7 +1420,8 @@ deploy_one() {  # deploy_one <platform> <name> [<sha>] [<id>]: the start as JSON
   local id="${4:--}" out; [ "$id" != "-" ] || id="$2"
   hook_run pre-deploy "$1" "$2" "${3:-}" || { echo "A pre-deploy hook refused $2: nothing was started." >&2; return 1; }
   out="$( "${1}_deploy_json" "$id" ${3:+--sha "$3"} )" || { team_refused_take 2>/dev/null || journal_cli "$1" "$2" failed "deploy-changed: the start failed${3:+ (${3:0:7})}"; return 1; }
-  journal_cli "$1" "$2" other "Started by deploy-changed from the terminal${3:+ at ${3:0:7}} ($(printf '%s' "$out" | jq -r '.id // "no id"' 2>/dev/null))"
+  local ex=""; ! declare -F ship_for >/dev/null || [ "${DEPLOYS_CALLER:-}" = app ] || ex="$(ship_for "$1" "$2" "${3:-}" 2>/dev/null)"   # the PRs it takes live (lib/x-shipped.sh)
+  journal_cli "$1" "$2" other "Started by deploy-changed from the terminal${3:+ at ${3:0:7}} ($(printf '%s' "$out" | jq -r '.id // "no id"' 2>/dev/null))$(ship_note "$ex" 2>/dev/null)" "$(printf '%s' "$ex" | jq -c --arg d "$(printf '%s' "$out" | jq -r '.id // empty' 2>/dev/null)" '. + (if $d == "" then {} else {deployId:$d} end)' 2>/dev/null)"
   printf '%s\n' "$out"
   hook_run post-deploy "$1" "$2" "${3:-}" "$(printf '%s' "$out" | jq -r '.state // empty' 2>/dev/null)" || true
 }
@@ -3165,7 +3168,8 @@ case "${1:-} ${2:-}" in
       fi
       hook_run pre-deploy "$plat" "${p#*:}" "$sha" || { echo "A pre-deploy hook refused ${p#*:}: nothing was started." >&2; group_stop "$p" "$count"; }
       out="$(DEPLOYS_FORCE_REASON="$force" "${plat}_deploy_json" "$pid" ${pv:+--preview} ${sha:+--sha "$sha"})" || { journal_forced "$plat" "${p#*:}" failed; team_refused_take 2>/dev/null || journal_cli "$plat" "${p#*:}" failed "deploy: the start failed${sha:+ (${sha:0:7})}"; group_stop "$p" "$count"; }
-      journal_cli "$plat" "${p#*:}" "$([ -n "$pv" ] && echo preview || echo other)" "Started from the terminal${sha:+ at ${sha:0:7}} ($(echo "$out" | jq -r '.id // "no id"' 2>/dev/null))"
+      ex=""; [ -n "$pv" ] || ! declare -F ship_for >/dev/null || [ "${DEPLOYS_CALLER:-}" = app ] || ex="$(list="" ship_for "$plat" "${p#*:}" "$sha" 2>/dev/null)"
+      journal_cli "$plat" "${p#*:}" "$([ -n "$pv" ] && echo preview || echo other)" "Started from the terminal${sha:+ at ${sha:0:7}} ($(echo "$out" | jq -r '.id // "no id"' 2>/dev/null))$(ship_note "$ex" 2>/dev/null)" "$(printf '%s' "$ex" | jq -c --arg d "$(echo "$out" | jq -r '.id // empty' 2>/dev/null)" '. + (if $d == "" then {} else {deployId:$d} end)' 2>/dev/null)"
       hook_run post-deploy "$plat" "${p#*:}" "$sha" "$(echo "$out" | jq -r '.state // empty' 2>/dev/null)" || true
       journal_forced "$plat" "${p#*:}"
       did="$(echo "$out" | jq -r '.id // empty')"

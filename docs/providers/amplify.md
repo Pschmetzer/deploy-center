@@ -3,9 +3,7 @@
 Opt-in provider. `deploys` leaves Amplify alone until you choose an AWS profile for it (see Setup).
 Having AWS credentials on the Mac for other tools does not turn it on.
 
-> **Status:** written against the "providers as files" contract (A1). Until that change lands,
-> `deploys` does not route to it yet; run it directly with `bash providers/amplify.sh <command>`.
-> The examples below use the routed form, `deploys amplify <command>`.
+Turn it on with `deploys providers enable amplify`.
 
 ## What it saves you: build minutes
 
