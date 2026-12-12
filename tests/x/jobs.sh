@@ -8,7 +8,7 @@ c() { bash ./deploys "$@" 2>&1; }
 
 # --- jobs: the list, all off ---
 expect "jobs: every job is off at first" "$(c jobs --json | jq '[.[] | select(.enabled)] | length')" "0"
-expect "jobs: the auto-deploy jobs say they deploy" "$(c jobs --json | jq -c '[.[] | select(.deploys) | .name]')" '["deploy-every","deploy-daily","prepare","autoship"]'
+expect "jobs: the auto-deploy jobs say they deploy" "$(c jobs --json | jq -c '[.[] | select(.deploys) | .name]')" '["deploy-every","deploy-daily","prepare","autoship","speed"]'
 expect "jobs: prs merges" "$(c jobs --json | jq -r '.[] | select(.name == "prs") | .merges')" "true"
 has "jobs: the table" "$(c jobs)" "All are off until turned on"
 c jobs nope on >/dev/null; expect "jobs: an unknown job is refused" "$?" "1"

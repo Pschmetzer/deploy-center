@@ -122,6 +122,13 @@ heroku_apps() {
   return "$rc"
 }
 
+# heroku_web_url <app>: the app's address from GET /apps/<app> (one call, not the whole app list); empty when unknown.
+heroku_web_url() {
+  local a
+  a="$(heroku_call GET "/apps/$1")" || return 1
+  printf '%s' "$a" | jq -r 'if type == "object" then .web_url // empty else empty end' 2>/dev/null | sed 's#/*$##'
+}
+
 # The newest releases of an app, newest first.
 heroku_releases() {  # heroku_releases <app> [n]
   local out
@@ -246,8 +253,8 @@ heroku_deploy_json() {
   id="$(printf '%s' "$rel" | jq -r '([.[] | select(.current == true)][0] // .[0] // {}).id // empty')"
   [ -n "$id" ] || { rm -f "$lock"; die "Heroku: $app has no release yet; there is nothing to restart"; }
   heroku_call DELETE "/apps/$app/dynos" >/dev/null || { rm -f "$lock"; die "Heroku: could not restart the dynos of $app"; }
-  url="$(heroku_apps 2>/dev/null | jq -r --arg n "$app" '.[] | select(.name == $n) | .web_url // empty' | head -n 1)" || url=""
-  jq -nc --arg id "$id" --arg u "${url%/}" '{id:$id, url:(if $u == "" then null else $u end), state:"restarting", phase:"building"}'
+  url="$(heroku_web_url "$app" 2>/dev/null)" || url=""
+  jq -nc --arg id "$id" --arg u "$url" '{id:$id, url:(if $u == "" then null else $u end), state:"restarting", phase:"building"}'
 }
 
 # heroku_history <app> [n]: the last n releases as a table for `deploys history`. TRIGGER is read
@@ -301,8 +308,8 @@ heroku_url() {
   local u
   heroku_valid "$1" || die "Heroku: \"$1\" is not an app name"
   if [ "${2:-}" = --dashboard ]; then echo "https://dashboard.heroku.com/apps/$1"; return 0; fi
-  u="$(heroku_apps | jq -r --arg n "$1" '.[] | select(.name == $n) | .web_url // empty' | head -n 1)" || die "Heroku: could not read $1"
-  echo "${u:-https://$1.herokuapp.com}" | sed 's#/*$##'
+  u="$(heroku_web_url "$1")" || die "Heroku: could not read $1"
+  echo "${u:-https://$1.herokuapp.com}"
 }
 
 heroku_setup_hint() { echo "heroku authorizations:create -d deploy-center -e 31536000, then: pbpaste | deploys heroku set-key   (or set HEROKU_API_KEY)"; }

@@ -111,6 +111,23 @@ expect "status: an odd deployment id is refused before a call" "$(: > "$CALLS"; 
 expect "cli status: a deployment that is not listed is an error, not an empty answer" "$( (railway_cli_status "$ID" dep-nope) >/dev/null 2>&1; echo $?)" "1"
 expect "off is refused" "$( (railway_off "$ID") 2>&1 | grep -c 'Railway cannot')" "1"
 
+# history: the deployments as a table
+: > "$CALLS"
+h="$(table() { cat; }; railway_history "$ID" 5)"
+expect "history: header" "$(echo "$h" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK')"
+expect "history: one row per deployment" "$(echo "$h" | sed 1d | wc -l | tr -d ' ')" "3"
+expect "history: when, state, short commit" "$(echo "$h" | sed -n 2p | cut -f1-3)" "$(printf '2026-03-02 10:00\tSUCCESS\t2b3c4d5')"
+expect "history: n goes into the query" "$(bodies | jq -r 'select(.query | test("first: 5,")) | .variables.s' | head -n 1)" "$W"
+( railway_history "$ID" 0 ) >/dev/null 2>&1; expect "history: 0 is refused" "$?" 1
+expect "history: an odd id never reaches the API" "$(: > "$CALLS"; (railway_history 'x y' 5) >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
+
+# More than 20 pages of projects: the read stops there and says so (each page a new cursor).
+out="$( (railway_gql() { local c; c=$(( $(cat "$tmp/pages" 2>/dev/null || echo 0) + 1 )); echo "$c" > "$tmp/pages"
+          printf '{"projects":{"pageInfo":{"hasNextPage":true,"endCursor":"c%s"},"edges":[]}}' "$c"; }
+        railway_items >/dev/null) 2>&1 )"
+expect "list: at most 20 pages are read" "$(cat "$tmp/pages")" "20"
+has "list: the cut is named on stderr" "$out" "the list stops here"
+
 # A GraphQL error comes with HTTP 200: it is an error here.
 cp "$tmp/fx/railway/errors.json" "$tmp/fx/railway/POST_graphql_v2.json"
 msg="$( (railway_json) 2>&1 )"; rc=$?
