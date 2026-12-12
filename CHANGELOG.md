@@ -52,6 +52,7 @@
 - Docs: the Coolify and deploy-hook pages are in German too (`/de/docs/coolify/`, `/de/docs/deploy-hooks/`).
 - Docs: the AWS Amplify and DigitalOcean App Platform pages are in German too (`/de/docs/aws-amplify/`, `/de/docs/digitalocean/`).
 - Docs: the Fly.io and Railway host pages in German (`/de/docs/fly-io/`, `/de/docs/railway/`); the Railway page now says plainly that `rollback` goes to the newest deployment older than the live one
+- `deploys prs`: a base with linear history gets a squash; a pull request waiting for another required check is tried again after 15 minutes instead of 6 hours; "a review is required" and the last refused merge or red check show in the list.
 - Docs: the Netlify and Cloudflare Pages host pages in German (`/de/docs/netlify/`, `/de/docs/cloudflare-pages/`)
 - MCP server: at most three reading `deploys` runs at once (`DEPLOYS_MCP_MAX_PARALLEL`); an agent that calls ten tools together no longer starts ten CLIs with their `jq`, `gh` and `curl`. Deploys and rollbacks do not wait behind them.
 - Docs: the Vercel and Render host pages in German (`/de/docs/vercel/`, `/de/docs/render/`). The Render page named `deploys render status` and `cancel` with one id; both need the service id and the deploy id (`deploys cancel <service> <deploy id>` takes the name).
