@@ -25,7 +25,7 @@ if [ -z "$only" ] || [ "$only" = shellcheck ]; then
     # macOS runner and was killed for memory on Ubuntu. Alone, each file takes seconds.
     jobs="${SHELLCHECK_JOBS:-$( (getconf _NPROCESSORS_ONLN || sysctl -n hw.ncpu) 2>/dev/null || echo 2)}"
     printf '%s\0' deploys providers/*.sh build.sh release.sh scripts/*.sh tests/*.sh tests/lib/*.sh tests/providers/*.sh lib/*.sh \
-      integrations/*/*.sh integrations/lib/*.sh integrations/claude-code/scripts/*.sh integrations/hooks/pre-push integrations/tests/*.sh \
+      integrations/*/*.sh integrations/lib/*.sh integrations/claude-code/scripts/*.sh integrations/hooks/pre-push integrations/tests/*.sh .githooks/pre-push \
       | xargs -0 -n 1 -P "$jobs" shellcheck --severity=warning || bad=1
     run shellcheck --severity=style site/install.sh   # all severities: the install script runs on every POSIX shell
   fi

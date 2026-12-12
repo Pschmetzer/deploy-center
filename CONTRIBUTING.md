@@ -124,6 +124,26 @@ A new guide is a folder `site/guides/<slug>/index.html`. Add it by hand to `site
 related links of the guides on the same topic. A new docs page is one line in `PAGES` in
 `scripts/build-docs.py`.
 
+## Translations
+
+Deploy Center speaks English and German. Help with either needs no Swift:
+
+- **A German text in the app reads wrong:** search for the English text in `app/`, `shared/`,
+  `widgets/` or `ios/App/`; it sits next to the German one in `L("English", "Deutsch")`. Change the
+  German half. `python3 -I scripts/check-strings.py` checks that both halves are there.
+- **A docs page has no German version:** copy `docs/X.md` to `docs/X.de.md`, translate it and list it
+  in the German part of `docs/README.md`. `scripts/build-docs.py` publishes it under `/de/docs/`.
+  Keep commands, flags and file names as they are; translate only the prose.
+- **A third language:** the app has no place for one yet. Start with the word list:
+
+  ```bash
+  python3 -I scripts/export-strings.py --json > strings.json   # every pair: file, line, English, Deutsch
+  ```
+
+  Open a discussion in the Ideas category with the language and how many texts you would take on.
+  Adding the language is a change to the app (today `L(…)` takes two texts); it starts once
+  someone is ready to keep the translation current.
+
 ## Releases (maintainer)
 
 `release.sh` reads `DEVELOPER_ID` and `NOTARY_PROFILE` from the environment, or from `.release.env`

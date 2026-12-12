@@ -197,6 +197,47 @@ jobs="$(echo "$ci" | sed -n "/^jobs:/,\$p" | sed -n 's/^  \([a-z-]*\):$/\1/p' | 
 needed="$(echo "$ci" | sed -n '/^  ci-ok:/,$p' | sed -n 's/^    needs: \[\(.*\)\]/\1/p' | tr -d ' ' | tr ',' '\n' | sort)"
 expect "ci.yml: ci-ok waits for every job (not the weekly-only ones)" "$needed" "$jobs"
 
+# --- scripts/check-public.sh: commits, tags, history, another clone, and the pre-push hook ---
+# Made-up identities; the "personal" address is put together so this file holds none.
+bad_mail="someone@mail-provider.$(printf 'net')"
+pub="$tmp/pub"; mkdir -p "$pub/scripts" "$pub/.githooks"
+cp scripts/check-public.sh scripts/install-hooks.sh "$pub/scripts/"; cp .githooks/pre-push "$pub/.githooks/"
+printf 'zebraword\n' > "$tmp/words"
+pg() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$pub" -c user.name=t -c commit.gpgsign=false -c tag.gpgsign=false \
+  -c user.email="${MAIL:-1+t@users.noreply.github.com}" "$@"; }
+cp_run() { (cd "$pub" && DEPLOYS_PRIVATE_WORDS="$tmp/words" scripts/check-public.sh "$@" 2>&1); }
+rc() { cp_run "$@" >/dev/null; echo $?; }
+pg init -q; pg add -A; pg commit -qm init
+first="$(pg rev-parse HEAD)"
+expect "check-public: no-reply commits pass" "$(rc --commits HEAD)" 0
+expect "check-public: a clean history passes" "$(rc --history)" 0
+echo a > "$pub/a"; pg add a; MAIL="$bad_mail" pg commit -qm a
+expect "check-public: a personal commit address fails" "$(rc --commits "$first..HEAD")" 1
+expect "check-public: the address is not printed" "$(cp_run --commits "$first..HEAD" | grep -c "$bad_mail")" 0
+expect "check-public: a fork's address can be left alone" "$(DEPLOYS_SKIP_IDENTITY=1 rc --commits "$first..HEAD")" 0
+pg reset -q --hard "$first"
+echo "the zebraword" > "$pub/a"; pg add a; pg commit -qm add; pg rm -q a; pg commit -qm remove
+expect "check-public: the files are clean again" "$(rc)" 0
+expect "check-public: a private word added and removed is found in the commits" "$(rc --commits "$first..HEAD")" 1
+expect "check-public: and in the history" "$(rc --history)" 1
+pg reset -q --hard "$first"; pg reflog expire --expire=now --all
+MAIL="$bad_mail" pg tag -a v1 -m one
+expect "check-public: a tag with a personal address fails" "$(rc --tag v1)" 1
+pg tag -d v1 >/dev/null
+echo x > "$pub/NOTES-PRIVAT.md"; pg add NOTES-PRIVAT.md
+expect "check-public: a tracked *PRIVAT* file fails" "$(rc)" 1
+pg rm -qf NOTES-PRIVAT.md
+other="$tmp/tap"; mkdir "$other"; git -C "$other" init -q; echo "the zebraword" > "$other/f"; git -C "$other" add f
+expect "check-public: --dir checks another clone" "$(rc --dir "$other")" 1
+
+# The hook: a push of clean commits goes through, one with a personal address does not.
+git init -q --bare "$tmp/remote.git"; pg remote add origin "$tmp/remote.git"
+expect "install-hooks: sets core.hooksPath" "$( (cd "$pub" && GIT_CONFIG_GLOBAL=/dev/null scripts/install-hooks.sh >/dev/null); pg config core.hooksPath)" .githooks
+hook_push() { DEPLOYS_SKIP_PRECHECK=1 DEPLOYS_PRIVATE_WORDS="$tmp/words" pg push -q origin HEAD:main >/dev/null 2>&1; echo $?; }
+expect "pre-push: clean commits are pushed" "$(hook_push)" 0
+echo b > "$pub/b"; pg add b; MAIL="$bad_mail" pg commit -qm b
+expect "pre-push: a personal address is not pushed" "$([ "$(hook_push)" = 0 ] && echo pushed || echo stopped)" stopped
+
 echo
 if [ "$fails" -gt 0 ]; then echo "$fails failed"; exit 1; fi
 echo "All check-script tests passed."
