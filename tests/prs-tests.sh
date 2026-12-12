@@ -238,6 +238,50 @@ DEPLOYS_NOW=1800021700 cli prs run --yes >/dev/null
 expect "update failed: again after 6 hours" "$(grep -c update-branch "$tmp/gh.log")" 2
 rm -f "$tmp/update-broken"; answer
 
+# --- conflicts the Mac cannot resolve go to the Claude routine (lib/prscloud.sh); off by default ---
+rm -f "$DEPLOYS_CONFIG/prs-state.json"; echo fail > "$tmp/claude-mode"; : > "$tmp/curl.log"
+cat > "$tmp/bin/curl" <<SH
+#!/bin/bash
+echo "argv \$*" >> "$tmp/curl.log"; sed 's/^/stdin /' >> "$tmp/curl.log"
+for a in "\$@"; do case "\$a" in @*) jq -r .text "\${a#@}" >> "$tmp/curl.log" ;; esac; done
+printf '%s\n200' '{"claude_code_session_url":"https://claude.ai/code/session_c"}'
+SH
+chmod +x "$tmp/bin/curl"
+node 11 feat/fail CONFLICTING DIRTY SUCCESS | jq -sc '{data: {viewer: {login: "octo"}, search: {issueCount: length, nodes: .}}}' > "$tmp/answer.json"
+cfired() { grep -c '^argv ' "$tmp/curl.log" 2>/dev/null || true; }
+ckey="acme/web#11:$(oid feat/fail)"
+cli prs run --yes >/dev/null
+expect "cloud: off by default, nothing handed over" "$(cfired):$(cli prs cloud status --json | jq -c '[.on, .routine, .handedOver]')" '0:[false,null,0]'
+cli prs set cloudResolve on >/dev/null; cli prs cloud routine trig_conflicts1 >/dev/null
+out="$(cli prs run --yes)"
+expect "cloud: no token, nothing goes out (and it says so)" "$(cfired):$(grep -c 'no routine or token' <<<"$out")" "0:1"
+export DEPLOYS_PRS_ROUTINE_TOKEN=sk-ant-oat01-SECRET
+out="$(cli prs run --yes)"
+state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
+expect "cloud: the conflict that failed here goes to the routine" "$(cfired):$(jq -r --arg k "$ckey" '.cloud[$k] | "\(.status) \(.session) \(.tries)"' <<<"$state")" "1:fired https://claude.ai/code/session_c 1"
+expect "cloud: the skip says where it is" "$(skip 11)" "with the Claude routine"
+expect "cloud: the token is never in argv, it goes on stdin" "$(grep '^argv ' "$tmp/curl.log" | grep -c SECRET):$(grep -c '^stdin header = "Authorization: Bearer sk-ant-oat01-SECRET"' "$tmp/curl.log")" "0:1"
+expect "cloud: the routine id in the address" "$(grep -c 'routines/trig_conflicts1/fire' "$tmp/curl.log")" 1
+expect "cloud: the payload names the PR, its head and why it failed here" \
+  "$(grep -c "^pull request: 11$" "$tmp/curl.log"):$(grep -c "^head commit: $(oid feat/fail)$" "$tmp/curl.log"):$(grep -c '^why it failed on the Mac: conflict markers left in a.txt$' "$tmp/curl.log")" "1:1:1"
+expect "cloud: in the journal" "$(jq -r 'select(.name == "acme/web#11") | .result' "$DEPLOYS_JOURNAL" | tail -1)" handed
+cli prs run --yes >/dev/null
+expect "cloud: not again while the session works (under 90 minutes)" "$(cfired)" 1
+DEPLOYS_NOW=$(( $(date +%s) + 5500 )) cli prs run --yes >/dev/null
+expect "cloud: the head did not move in 90 minutes: handed over again" "$(cfired):$(jq -r --arg k "$ckey" '.cloud[$k].tries' "$DEPLOYS_CONFIG/prs-state.json")" "2:2"
+expect "cloud status --json" "$(cli prs cloud status --json | jq -c '[.on, .routine, .token, .handedOver, .recent[0].pr]')" '[true,"trig_conflicts1",true,1,11]'
+expect "cloud prompt: merge, never force or rebase, never touch the PR" "$(cli prs cloud prompt | grep -c 'never a rebase\|Never force-push\|Never open, close, merge')" 3
+# A fresh failure goes out in the same pass; with autoResolve off, conflicts go straight to the routine.
+rm -f "$DEPLOYS_CONFIG/prs-state.json"; : > "$tmp/curl.log"
+cli prs run --yes >/dev/null
+expect "cloud: a fresh failure is handed over in the same pass" "$(cfired):$(act resolve 11)" "1:"
+expect "cloud: ...after the local attempt failed" "$(jq -r '[.events[] | select(.kind == "resolve") | .result] | join(",")' "$DEPLOYS_CONFIG/prs-state.json")" failed
+rm -f "$DEPLOYS_CONFIG/prs-state.json"; : > "$tmp/curl.log"; : > "$tmp/claude.log"; cli prs set autoResolve off >/dev/null
+cli prs run --yes >/dev/null
+expect "cloud only (autoResolve off): straight to the routine, no Claude here" "$(cfired):$(grep -c -- '-p' "$tmp/claude.log" 2>/dev/null || true)" "1:0"
+cli prs set autoResolve on >/dev/null; cli prs set cloudResolve off >/dev/null; unset DEPLOYS_PRS_ROUTINE_TOKEN; rm -f "$tmp/bin/curl" "$tmp/claude-mode"
+rm -f "$DEPLOYS_CONFIG/prs-state.json"; answer
+
 # --- the schedule: launchd every 5 minutes, the first pass only reports ---
 rm -f "$DEPLOYS_CONFIG/prs-state.json"; rm -f "$tmp/claude-mode"; answer; : > "$tmp/gh.log"
 out="$(cli prs schedule on)"

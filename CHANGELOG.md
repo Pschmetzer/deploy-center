@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- PRs: `deploys prs set cloudResolve on` (switch in Settings > Pull requests, off by default) hands conflicts this Mac cannot resolve (git stops without conflicts, conflict markers left, Claude at its limit) to a Claude routine that merges the base, resolves and pushes; the next pass merges. Set up with `deploys prs cloud routine|set-token|prompt`.
 - Autofix: `deploys autofix persist on` (switch in Settings > Claude > Autofix, off by default) hands a build over again when its Claude session opened no fix PR in 90 minutes, until it is green. The hand-over and the reason in the app carry the real error line (`error TS…`, `ESLint found too many warnings`), not the first `npm warn ERESOLVE`.
 - Claude sessions: a switch (off by default; `deploys desktop-sessions warn on`, `deploys jobs warn-archive on`, or in Settings) sends one notification per Claude account whose "auto-archive after PR merge" is off, with the way to the setting; again only after it was on in between.
 - Tests: the team tests no longer write into the Mac's real deploy history (they failed there, and left made-up entries in it).
