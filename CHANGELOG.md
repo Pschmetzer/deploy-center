@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Evening report (off by default): `deploys evening` gives the figures of the day (PRs merged per owner, went live, failed, fixed by autofix, still open) as a notification and a saved report; `deploys evening schedule on 20:00` or Settings → Deploy runs it every evening at the time you pick, and the app shows the latest one there.
 - Claude sessions: a switch (off by default; `deploys desktop-sessions warn on`, `deploys jobs warn-archive on`, or in Settings) sends one notification per Claude account whose "auto-archive after PR merge" is off, with the way to the setting; again only after it was on in between.
 - Tests: the team tests no longer write into the Mac's real deploy history (they failed there, and left made-up entries in it).
 - Website build: a table split by a blank line made `build-docs.py` run for ever; `check-docs.py` now warns about such rows and checks every shell example in the docs.
