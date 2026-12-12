@@ -3,6 +3,9 @@
 ## Unreleased
 
 - Mac app: the deploy history is no longer cut off. Lines past 500 move unchanged into `journal-archive-YYYY-MM.jsonl` beside the journal, so the hash chain can still be checked.
+- `deploys env-check <project>`: names the environment variables the waiting code reads that production does not have (names only, never values), exit 1 so it can gate a deploy (Vercel).
+- `deploys diff <project>` ends with the link to the same comparison on GitHub.
+- `deploys waiting [--out <file>]`: everything merged but not live as one Markdown report (commits, risk, pull requests per project), safe to paste into a chat or a pull request.
 
 - Env check before a deploy (off by default; `deploys env-diff warn on`, or the switch in Settings): `deploys preview`, `deploys plan` and the project in the app name each project whose production and preview variable NAMES differ (Vercel; never a value). Names are kept 15 minutes, so a plan asks each project once.
 - Speed: `deploys speed set loadguard on` (switch under Speed mode, off by default) steps back while `deploys perf` says RED or memory gets tight: a quarter of the workers, conflicts to the Claude routine or paused, local checks paused; full power again once the Mac has room.
