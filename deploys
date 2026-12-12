@@ -615,22 +615,21 @@ done
 unset _p _ok
 
 is_provider() { local p; for p in "${PROVIDERS[@]}"; do [ "$p" = "${1:-}" ] && return 0; done; return 1; }
-# --json anywhere asks for the machine answer: `<p> list --json` is `<p> json`,
-# `<p> deploy x --json` is `<p> deploy-json x`. The old spellings keep working.
+# --json anywhere asks for the machine answer (`<p> list|deploy --json` is `<p> json|deploy-json`); old spellings keep working.
 json=0
 args=()
-# --force "reason" anywhere starts a deploy inside a closed deploy window; the reason goes to the journal.
-forced=0; force_reason=""
+forced=0; force_reason=""   # --force "reason" anywhere starts inside a closed deploy window; the reason goes to the journal
 while [ $# -gt 0 ]; do
+  if [ $# = 1 ] && [ "${#args[@]}" = 2 ] && [ "${args[1]}" != list ]; then case "${args[0]}" in note|ack|lock) args+=("$1"); break ;; esac; fi   # `note web "--json"`: the text
   case "$1" in
     # "--" ends the options: what follows is taken as it is (a name from an API, for one).
     --) shift; args+=("$@"); break ;;
     --json) json=1 ;;
+    --question|--path|--expect|--note|--reason|--timeout|--sha) args+=("$1"); [ $# -lt 2 ] || { shift; args+=("$1"); } ;;   # their value is never a flag
     --color=always|--color=never|--color=auto|--no-color) ;;   # read above, before the colours are set
     # The next word is the reason, unless it is an option: --force --wait must not take "--wait" as its reason.
     --force) forced=1; case "${2:-}" in ""|-*) ;; *) force_reason="$2"; shift ;; esac ;;
-    # --quiet: only the result (watch and the waiting of deploy print no progress); --debug: what is asked
-    # of the platforms (method, path, status, time; DEPLOYS_HTTP_TRACE) and what was decided, secrets masked.
+    # --quiet: only the result, no progress. --debug: each platform call (DEPLOYS_HTTP_TRACE) and decision, secrets masked.
     --quiet) export DEPLOYS_QUIET=1 ;;
     --debug) export DEPLOYS_DEBUG=1 DEPLOYS_HTTP_TRACE=1 ;;
     --force=*) forced=1; force_reason="${1#--force=}" ;;
@@ -2943,9 +2942,10 @@ fi
 # A missing name is a usage line, not bash's "line 425: 2: project".
 # An option where the project belongs (`watch --timeout 30m`) counts as missing too.
 ARGV=("$@")
-usage_if_short() {
-  [ "$1" -ge "$2" ] || die_usage "Usage: deploys $3"
-  case "${ARGV[$(($2 - 1))]:-}" in -*) die_usage "Usage: deploys $3" ;; esac
+usage_if_short() {  # `deploy --force web`: the word after --force is the reason, so say where it went
+  local hint="${force_reason:+ (--force takes the next word as its reason, here \"$force_reason\": put it after the project)}"
+  [ "$1" -ge "$2" ] || die_usage "Usage: deploys $3$hint"
+  case "${ARGV[$(($2 - 1))]:-}" in -*) die_usage "Usage: deploys $3$hint" ;; esac
 }
 case "${1:-} ${2:-}" in
   "watch "*)       usage_if_short $# 2 "watch <project>" ;;
