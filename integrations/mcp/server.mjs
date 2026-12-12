@@ -384,8 +384,15 @@ async function jsonListOf(args, filter) {
     list = undefined;
   }
   if (list === undefined) {
-    // Not parsed, so not scrubbed value by value: the raw text is masked and cleaned as a whole before it is cut.
-    out = `[deploys ${args.join(" ")} did not print complete JSON; this is its raw text and may be cut.]\n${trim(scrub(r.stdout.replace(ANSI, "")), { already: r.cut })}`;
+    const raw = r.stdout.replace(ANSI, "");
+    if (/^\s*[[{]/.test(raw)) {
+      // JSON that is cut or broken is left out: its values are JSON-escaped (password=\"…\"), which the
+      // masking of plain text cannot read reliably, so a secret in it could come through.
+      out = `[deploys ${args.join(" ")} printed JSON that is cut or not valid (${raw.length} characters). It is left out, because its values cannot be masked reliably. Ask for less, or run the command in a terminal.]`;
+    } else {
+      // Plain text (an error or a note instead of JSON): masked and cleaned as a whole before it is cut.
+      out = `[deploys ${args.join(" ")} did not print JSON; this is its text and may be cut.]\n${trim(scrub(raw), { already: r.cut })}`;
+    }
   } else {
     out = fitJson(list, args);
   }

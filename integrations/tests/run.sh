@@ -149,7 +149,8 @@ case "\$*" in
 "window test fri 16:00 --json") [ "\$#" = 4 ] && [ "\$3" = "fri 16:00" ] && echo '{"denied":true,"configured":true,"reason":"Friday afternoon","at":"2026-12-18 16:00","tz":null}' ;;
 "agenda --days "*" --json") echo '{"days":7,"runs":[{"kind":"daily","at":"2026-12-13 09:00","deploys":true,"closed":false}]}' ;;
 "rules check --json") echo '[{"rule":"docs only","index":0,"project":"app-web","matched":true,"action":"deploy","unmet":[]}]' ;;
-"lock list --json") [ -n "\${FAKE_LOCK_CUT:-}" ] && { printf '%s' '{"app-api":{"reason":"rotate token ghp_abcdefghijklmnop1234 tonight'; exit 1; }
+"lock list --json") [ -n "\${FAKE_LOCK_CUT:-}" ] && { printf '%s' '{"app-api":{"reason":"rotate token ghp_abcdefghijklmnop1234 and password=\\"hunter2-very-secret\\" tonight'; exit 1; }
+  [ -n "\${FAKE_LOCK_TEXT:-}" ] && { echo "Error: lock file unreadable, token ghp_abcdefghijklmnop1234 in it"; exit 1; }
   printf '%s\n' '{"app-api":{"reason":"migration running\u001b[2J","at":"2026-12-12T08:00:00Z","by":"someone"}}' ;;
   "ci "*" --json") echo '{"repo":"'"\$2"'","ref":"'"\$3"'","state":"green","reason":"all checks passed"}' ;;
   "guard status --json") echo '{"on":true,"lastRun":"2026-01-01T00:00:00Z","turnedOff":[]}' ;;
