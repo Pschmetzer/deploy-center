@@ -5,8 +5,9 @@
 - every indexable page has a title, description, canonical, og:title/og:url/og:image
 - every page in sitemap.xml exists, and every indexable page is in sitemap.xml
 - every page has <html lang>, every <img> an alt (alt="" for decoration) and (a warning) a width and height,
-  every indexable page one <h1>; no image in site/ is larger than MAX_IMAGE bytes
+  every indexable page one <h1>; no image in site/ is larger than MAX_IMAGE (webp: MAX_WEBP) bytes
 - .well-known/security.txt, when there, has Contact and an Expires date still in the future
+- every indexable German page under de/ names its English version (hreflang), and llms.txt counts the providers right
     scripts/check-site.py [site]   exits 1 and lists the problems (default: site/ of this repo)
 """
 import base64, hashlib, html, importlib.util, json, os, re, sys
@@ -16,7 +17,9 @@ from urllib.parse import urlsplit
 ROOT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site"))
 SITE = "https://deploycenter.app"
-MAX_IMAGE = 400 * 1024   # the largest today, img/app.png, is about 324 KB
+# The largest today: img/og.png about 140 KB, img/app-dark-1800.webp about 100 KB.
+MAX_IMAGE = 200 * 1024
+MAX_WEBP = 150 * 1024
 problems = []
 warnings = []   # printed, not failing (yet): img width/height, until impressum and datenschutz have them
 
@@ -213,12 +216,28 @@ for p, pg in pages.items():
     if pg.alts and pg.meta.get("canonical") not in pg.alts.values():
         problems.append(f"{rel(p)}: hreflang list does not include the page itself")
 
+# A German page under de/ has an English counterpart: without hreflang="en" the pair is not linked at all, and the
+# check above (which only follows the alternates a page lists) cannot notice it.
+for p, pg in pages.items():
+    if rel(p).startswith("de" + os.sep) and not pg.meta.get("robots", "").startswith("noindex") and "en" not in pg.alts:
+        problems.append(f"{rel(p)}: no hreflang=\"en\" link to the English page")
+
+# llms.txt says how many providers there are; the number comes from providers/*.sh, not from memory
+PROVIDERS = os.path.join(os.path.dirname(ROOT), "providers")
+llms = os.path.join(ROOT, "llms.txt")
+if os.path.isdir(PROVIDERS) and os.path.isfile(llms):
+    have = len([f for f in os.listdir(PROVIDERS) if f.endswith(".sh")])
+    said = re.search(r"\((\d+) providers in all\)", open(llms, encoding="utf-8").read())
+    if said and int(said.group(1)) != have:
+        problems.append(f"llms.txt: says {said.group(1)} providers, providers/ has {have}")
+
 for d, _, files in os.walk(ROOT):
     for f in files:
         if f.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp")):
             p = os.path.join(d, f)
-            if os.path.getsize(p) > MAX_IMAGE:
-                problems.append(f"{rel(p)}: {os.path.getsize(p) // 1024} KB, more than {MAX_IMAGE // 1024} KB")
+            limit = MAX_WEBP if f.lower().endswith(".webp") else MAX_IMAGE
+            if os.path.getsize(p) > limit:
+                problems.append(f"{rel(p)}: {os.path.getsize(p) // 1024} KB, more than {limit // 1024} KB")
 
 security = os.path.join(ROOT, ".well-known", "security.txt")
 if os.path.isfile(security):
@@ -238,6 +257,9 @@ if os.path.isfile(security):
 
 for line in problems:
     print(line)
+# site/docs/ is built, not in git: without it every link to /docs/ is reported as broken
+if problems and ENFORCE_CSP and not os.path.isdir(os.path.join(ROOT, "docs")):
+    print("note: site/docs/ is not built; run python3 scripts/build-docs.py first")
 for line in warnings:
     print("warning: " + line)
 print(f"{len(pages)} pages, {sum(len(p.links) for p in pages.values())} links, {len(problems)} problems")
