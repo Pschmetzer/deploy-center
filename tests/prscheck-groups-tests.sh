@@ -57,13 +57,20 @@ cat > "$tmp/bin/gh" <<SH
 echo "\$*" >> "$tmp/gh.log"
 case "\$*" in
   *"api graphql"*)
-    # Paged answers when $tmp/pages/ has them: page-<cursor>.json (page-.json is the first), per repo with repo:x/y.
-    if [ -d "$tmp/pages" ]; then
-      after=""; repo=""; desc=""
-      for a in "\$@"; do case "\$a" in after=*) after="\${a#after=}" ;; q=*repo:*) repo="\${a##*repo:}"; repo="\${repo//\//_}" ;; esac; done
-      for a in "\$@"; do case "\$a" in q=*created-desc*) desc="desc-" ;; esac; done
-      [ -f "$tmp/pages/\${repo:+\$repo-}\${desc}fail-\$after" ] && { echo "HTTP 502" >&2; exit 1; }
-      cat "$tmp/pages/\${repo:+\$repo-}\${desc}page-\$after.json"; exit 0
+    # A stand-in search over $tmp/all.json when it exists: created:a..b, sort, GitHub's 1000 cap, pages of 100 (cursor:
+    # the offset). A query that contains a line of $tmp/fail fails.
+    if [ -f "$tmp/all.json" ]; then
+      q=""; after=""
+      for a in "\$@"; do case "\$a" in q=*) q="\${a#q=}" ;; after=*) after="\${a#after=}" ;; esac; done
+      if [ -f "$tmp/fail" ] && printf '%s after=%s\n' "\$q" "\$after" | grep -qFf "$tmp/fail"; then echo "HTTP 502" >&2; exit 1; fi
+      jq -c --arg q "\$q" --arg after "\$after" '
+        (\$q | capture("created:(?<a>[^ ]+)[.][.](?<b>[^ ]+)") // {a: "", b: ""}) as \$r
+        | [.[] | select(\$r.a == "" or (.createdAt >= \$r.a and .createdAt <= \$r.b))] | sort_by(.createdAt)
+        | (if (\$q | test("created-desc")) then reverse else . end)
+        | length as \$c | .[0:1000] as \$h | (if \$after == "" then 0 else (\$after | tonumber) end) as \$o
+        | {data: {viewer: {login: "octo"}, search: {issueCount: \$c,
+            pageInfo: {hasNextPage: (\$o + 100 < (\$h | length)), endCursor: "\(\$o + 100)"}, nodes: \$h[\$o:\$o + 100]}}}' "$tmp/all.json"
+      exit 0
     fi
     cat "$tmp/answer.json" ;;
   *"pr merge"*) [ -f "$tmp/merge-fails" ] && { echo "merge refused" >&2; exit 1; }; exit 0 ;;
@@ -188,43 +195,40 @@ rm -f "$tmp/merge-fails"
 out="$(cli prs run --yes)"
 expect "merge refused: merged in the next pass" "$(grep -c '#51 makes main pass again' <<<"$out")$(grep -c 'merge acme/big#51: merged' <<<"$out")" 11
 
-# --- 2. listing: past 100 (pages) and past GitHub's 1000 search results (per repo), each pull request once.
-mkdir -p "$tmp/pages"
-mk() {  # mk <file> <from> <to> <issueCount> <next cursor or ""> [<repo>]
-  seq "$2" "$3" | jq -sc --argjson c "$4" --arg next "$5" --arg r "${6:-acme/big}" '{data: {viewer: {login: "octo"},
-    search: {issueCount: $c, pageInfo: {hasNextPage: ($next != ""), endCursor: $next},
-      nodes: [.[] | {number: ., title: "PR \(.)", url: "https://github.com/\($r)/pull/\(.)", isDraft: false, mergeable: "MERGEABLE",
-        mergeStateStatus: "CLEAN", reviewDecision: null, baseRefName: "main", headRefName: "b\(.)", headRefOid: "0",
-        isCrossRepository: false, updatedAt: "2026-01-01T00:00:00Z",
-        repository: {nameWithOwner: $r, mergeCommitAllowed: true, squashMergeAllowed: true, rebaseMergeAllowed: false},
-        commits: {nodes: [{commit: {statusCheckRollup: {state: "SUCCESS"}}}]}}]}}}' > "$tmp/pages/$1"
+# --- 2. listing: every open pull request, past 100 (pages) and past GitHub's 1000 search results (split by creation time).
+dataset() {  # dataset <repo> <from> <to> ...: pull requests <from>..<to> of <repo>, one minute apart, in that order
+  while [ "$#" -gt 0 ]; do seq "$2" "$3" | jq -c --arg r "$1" '{r: $r, n: .}'; shift 3; done | jq -sc '[.[] | {number: .n,
+    title: "PR \(.n)", url: "https://github.com/\(.r)/pull/\(.n)", isDraft: false, mergeable: "MERGEABLE", mergeStateStatus: "CLEAN",
+    reviewDecision: null, baseRefName: "main", headRefName: "b\(.n)", headRefOid: "0", isCrossRepository: false,
+    updatedAt: "2026-01-01T00:00:00Z", createdAt: (1767225600 + .n * 60 | todate),
+    repository: {nameWithOwner: .r, mergeCommitAllowed: true, squashMergeAllowed: true, rebaseMergeAllowed: false},
+    commits: {nodes: [{commit: {statusCheckRollup: {state: "SUCCESS"}}}]}}]' > "$tmp/all.json"
 }
-mk page-.json 1 100 250 c1; mk page-c1.json 101 200 250 c2; mk page-c2.json 200 250 250 ""
+dataset acme/big 1 250
 : > "$tmp/gh.log"; j="$(cli prs --json)"
 expect "list: 250 open pull requests, not 100" "$(jq '.summary.open' <<<"$j")" 250
-expect "list: one at a page edge is listed once" "$(jq '[.prs[] | select(.pr == 200)] | length' <<<"$j")" 1
-expect "list: sorted oldest first in the search, so new ones are not skipped" "$(grep -c 'sort:created-asc' "$tmp/gh.log")" 3
-# More than GitHub's search gives (here: two pages allowed): each repo read on its own.
-rm -f "$tmp/pages/"*
-mk page-.json 1 100 300 c1; mk page-c1.json 101 200 300 c2
-mk acme_big-page-.json 1 100 300 c1; mk acme_big-page-c1.json 101 200 300 c2
-j="$(PRS_PAGES=2 cli prs --json)"
-expect "list: capped search: read per repo" "$(grep -c 'repo:acme/big' "$tmp/gh.log")" 2
-# A repo whose pull requests are all newer than the oldest 1000 is found among the newest; a page of it that fails is said.
-rm -f "$tmp/pages/"*; : > "$tmp/gh.log"
-mk page-.json 1 100 300 c1; mk page-c1.json 101 200 300 c2
-mk desc-page-.json 900 950 300 "" acme/late
-mk acme_big-page-.json 1 100 300 c1; mk acme_big-page-c1.json 101 200 300 ""
-mk acme_late-page-.json 900 950 300 c1 acme/late; : > "$tmp/pages/acme_late-fail-c1"
-j="$(PRS_PAGES=2 cli prs --json)"
-expect "list: capped: a repo only among the newest is read" "$(grep -c 'repo:acme/late' "$tmp/gh.log")$(jq '[.prs[] | select(.repo == "acme/late")] | length' <<<"$j")" 251
-expect "list: capped: its failed page is said" "$(jq -r '.errors[0].error' <<<"$j" | grep -c 'acme/late: HTTP 502')" 1
+expect "list: three pages, oldest first, so new ones are not skipped" "$(grep -c 'sort:created-asc' "$tmp/gh.log")" 3
+# 2500 in three repos; the middle one has only pull requests that are neither among the oldest nor the newest 1000.
+dataset acme/old 1 1200 acme/mid 1201 1400 acme/late 1401 2500
+jq -c '. + [.[0]]' "$tmp/all.json" > "$tmp/all2.json" && mv "$tmp/all2.json" "$tmp/all.json"   # one listed twice
+: > "$tmp/gh.log"; j="$(cli prs --json)"
+expect "list: past 1000: every one" "$(jq '.summary.open' <<<"$j")" 2500
+expect "list: past 1000: the repo in the middle too" "$(jq '[.prs[] | select(.repo == "acme/mid")] | length' <<<"$j")" 200
+expect "list: each once" "$(jq '[.prs[] | .url] | unique | length' <<<"$j")" 2500
+expect "list: past 1000: no error" "$(jq '.errors | length' <<<"$j")" 0
+expect "list: past 1000: split by creation time" "$([ "$(grep -c 'created:2008-01-01T00:00:00Z' "$tmp/gh.log")" -ge 1 ] && echo yes)" yes
 # A later page that fails: the pages read are kept and the error is said.
-rm -f "$tmp/pages/"*; : > "$tmp/gh.log"
-mk page-.json 1 100 250 c1; : > "$tmp/pages/fail-c1"
+dataset acme/big 1 250
+printf 'after=100\n' > "$tmp/fail"
 j="$(cli prs --json)"
 expect "list: a failed page keeps the others" "$(jq '.summary.open' <<<"$j")" 100
 expect "list: and says so" "$(jq -r '.errors[0].error' <<<"$j" | grep -c 'only part of the list')" 1
+# A failed page in a part of a split search is said too.
+dataset acme/old 1 1200
+printf 'Z after=100\n' > "$tmp/fail"   # the second page of a part
+j="$(cli prs --json)"
+expect "list: a failed part is said" "$(jq -r '.errors[0].error' <<<"$j" | grep -c 'HTTP 502')" 1
+rm -f "$tmp/fail" "$tmp/all.json"
 
 [ "$fails" = 0 ] && echo "prscheck-groups-tests: all ok" || echo "prscheck-groups-tests: $fails failed"
 [ "$fails" = 0 ]

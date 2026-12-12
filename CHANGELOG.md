@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `deploys prs check`: one build for up to 50 pull requests by default (`--batch` up to 200; old settings with the former default 5 get 50), and a red group is bisected to the pull request that breaks it instead of checking them one by one. Each base branch is checked on its own, so a red feature branch no longer holds a repo's pull requests against main. A pull request opened after the base broke is tried as its fix in the next pass, and a base that stays red costs no new build. `deploys prs` reads every page in order of creation, and each repo on its own past GitHub's 1000 search results; a page that fails keeps the others.
+- `deploys prs check`: one build for up to 50 pull requests by default (`--batch` up to 200; old settings with the former default 5 get 50), and a red group is bisected to the pull request that breaks it instead of checking them one by one. Each base branch is checked on its own, so a red feature branch no longer holds a repo's pull requests against main. A pull request opened after the base broke is tried as its fix in the next pass, and a base that stays red costs no new build. `deploys prs` reads every page in order of creation and, past GitHub's 1000 search results, splits the search by creation time so every open pull request is seen; a page that fails keeps the others.
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
 
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.

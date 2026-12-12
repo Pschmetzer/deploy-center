@@ -11,7 +11,7 @@
 #   deploys prs check <owner/name> "<command>"|off        check on this Mac instead of CI, then merge (lib/prscheck.sh)
 #
 # One GraphQL search (is:pr is:open author:@me, every page) covers every repo, so nothing has to be configured to see
-# them; past GitHub's 1000 search results each repo is read on its own.
+# them; past GitHub's 1000 search results the search is split by creation time.
 # The settings live in prs.json in the config folder (never in a repo): {"autoResolve":false,"autoMerge":false,
 # "mergeWithoutChecks":false,"perRun":2,"perDay":8,"mergesPerRun":10,"allow":[],"deny":[]}. Both automatic parts are
 # off until you turn them on. What a pass did is in prs-state.json and in the journal. The pass itself (resolving with
@@ -62,13 +62,14 @@ GRAPHQL
 # One search, every page: prints {viewer, search: {issueCount, nodes}}, plus pageError when a later page failed (the pages
 # read so far are kept), or {"error": "…"} when the first failed. Oldest first (sort:created-asc), so a pull request
 # updated while the pages are read does not jump to a page already read, and a new one lands on the last page.
+prs_iso() { jq -rn --argjson t "$1" '$t | todate'; }   # epoch seconds -> 2026-01-01T00:00:00Z
 prs_fetch_query() {  # <search query>
   local page all="" after="" i=0 err=""
   while [ "$i" -lt "${PRS_PAGES:-10}" ]; do
     if page="$(gh api graphql -f query="$(prs_query)" -f q="$1" ${after:+-f after="$after"} 2>&1)" \
        && jq -e '.data.search' >/dev/null 2>&1 <<<"$page"; then
       if [ -z "$all" ]; then all="$(jq -c '.data' <<<"$page")"
-      else all="$(jq -c --argjson p "$(jq -c '.data.search.nodes' <<<"$page")" '.search.nodes += $p' <<<"$all")"; fi
+      else all="$(printf '%s\n%s\n' "$all" "$page" | jq -sc '.[0].search.nodes += .[1].data.search.nodes | .[0]')"; fi
       jq -e '.data.search.pageInfo.hasNextPage == true' >/dev/null 2>&1 <<<"$page" || break
       after="$(jq -r '.data.search.pageInfo.endCursor' <<<"$page")"; i=$((i + 1))
     else err="$(printf '%s' "$page" | head -c 300)"; [ -n "$err" ] || err="no answer from gh"; break; fi
@@ -79,24 +80,33 @@ prs_fetch_query() {  # <search query>
 }
 
 # The raw answer of GitHub, or {"error": "…"}. Pages of 100 (PRS_PAGES, 10), so far more than 100 open pull requests are
-# seen. GitHub's search stops at 1000 results; when there are more (or more than PRS_PAGES pages), the newest are read
-# too and each repo found in either is read on its own, so the cap is per repo, not for all repos together. Each pull request once (by url), recently updated first.
+# seen. GitHub's search stops at 1000 results: when there are more (or more than PRS_PAGES pages), the search is split by
+# creation time (created:a..b) and halved until each part fits, so every open pull request is reached. Each pull request
+# once (by url), recently updated first.
 prs_fetch() {
-  local q="is:pr is:open author:@me archived:false sort:created-asc" all repo one
+  local q="is:pr is:open author:@me archived:false sort:created-asc" all one parts r from to mid n=0 cap
   all="$(prs_fetch_query "$q")"
   jq -e '.error' >/dev/null 2>&1 <<<"$all" && { printf '%s\n' "$all"; return 0; }
+  cap=$(( ${PRS_PAGES:-10} * 100 )); [ "$cap" -le 1000 ] || cap=1000
   if jq -e '(.search.issueCount // 0) > (.search.nodes | length)' >/dev/null 2>&1 <<<"$all" && ! jq -e '.pageError' >/dev/null <<<"$all"; then
-    # The oldest are read; the newest too (a repo whose pull requests are all newer is found there), then each repo.
-    one="$(prs_fetch_query "${q/sort:created-asc/sort:created-desc}")"
-    if jq -e '.error' >/dev/null 2>&1 <<<"$one"; then all="$(jq -c --arg e "$(jq -r .error <<<"$one")" '.pageError = $e' <<<"$all")"
-    else all="$(jq -c --argjson p "$(jq -c '.search.nodes' <<<"$one")" '.search.nodes += $p' <<<"$all")"; fi
-    for repo in $(jq -r '[.search.nodes[]?.repository.nameWithOwner // empty] | unique | .[]' <<<"$all"); do
-      [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || continue
-      one="$(prs_fetch_query "$q repo:$repo")"
-      if jq -e '.error' >/dev/null 2>&1 <<<"$one"; then all="$(jq -c --arg e "$repo: $(jq -r .error <<<"$one")" '.pageError = $e' <<<"$all")"; continue; fi
-      all="$(jq -c --argjson p "$(jq -c '.search.nodes' <<<"$one")" '.search.nodes += $p' <<<"$all")"
-      if jq -e '.pageError' >/dev/null 2>&1 <<<"$one"; then all="$(jq -c --arg e "$repo: $(jq -r .pageError <<<"$one")" '.pageError = $e' <<<"$all")"; fi
+    # Parts as from..to in epoch seconds, oldest first; at most PRS_PARTS (64) searches, so a wrong count cannot loop.
+    parts="1199145600..$(( $(prs_now) + 86400 ))"
+    while [ -n "$parts" ] && [ "$n" -lt "${PRS_PARTS:-64}" ]; do
+      r="${parts%% *}"; [ "$parts" = "$r" ] && parts="" || parts="${parts#* }"; n=$((n + 1))
+      from="${r%..*}"; to="${r#*..}"
+      one="$(PRS_PAGES=1 prs_fetch_query "$q created:$(prs_iso "$from")..$(prs_iso "$to")")"
+      if jq -e '.error' >/dev/null 2>&1 <<<"$one"; then all="$(jq -c --arg e "$(jq -r .error <<<"$one")" '.pageError = $e' <<<"$all")"; continue; fi
+      if jq -e --argjson c "$cap" '(.search.issueCount // 0) > $c' >/dev/null <<<"$one" && [ $((to - from)) -gt 1 ]; then
+        mid=$(( (from + to) / 2 )); parts="$from..$mid $((mid + 1))..$to${parts:+ $parts}"; continue
+      fi
+      if jq -e '.search.pageInfo.hasNextPage == true' >/dev/null 2>&1 <<<"$one"; then
+        one="$(prs_fetch_query "$q created:$(prs_iso "$from")..$(prs_iso "$to")")"
+        if jq -e '.error' >/dev/null 2>&1 <<<"$one"; then all="$(jq -c --arg e "$(jq -r .error <<<"$one")" '.pageError = $e' <<<"$all")"; continue; fi
+      fi
+      all="$(printf '%s\n%s\n' "$all" "$one" | jq -sc '.[0].search.nodes += .[1].search.nodes | .[0]')"
+      if jq -e '.pageError' >/dev/null 2>&1 <<<"$one"; then all="$(jq -c --arg e "$(jq -r .pageError <<<"$one")" '.pageError = $e' <<<"$all")"; fi
     done
+    [ -z "$parts" ] || all="$(jq -c '.pageError = "more than PRS_PARTS searches were needed; the newest may be missing"' <<<"$all")"
   fi
   jq -c '.search.nodes |= (reduce .[] as $n ({seen: {}, out: []};
       ($n.url // "\($n.repository.nameWithOwner // "")#\($n.number // "")") as $k
@@ -146,9 +156,10 @@ prs_report() {  # the whole answer as JSON
   # "resolving": a pass holds the lock and names the pull request it works on.
   local running='null'
   [ -d "$CONFIG_DIR/locks/prs" ] && running="$(jq -c '.running // null' <<<"$state")"
-  jq -n --argjson rows "$rows" --argjson errors "$errors" --argjson conf "$conf" --argjson now "$now" \
+  # The rows on stdin: thousands of them are too long for an argument (128 KB per argument on Linux, 1 MB in all on macOS).
+  jq --argjson errors "$errors" --argjson conf "$conf" --argjson now "$now" \
      --argjson st "$state" --arg user "$user" --argjson sched "$sched" --argjson running "$running" '
-    def cnt($s): [$rows[] | select(.state == $s)] | length;
+    . as $rows | def cnt($s): [$rows[] | select(.state == $s)] | length;
     ([$st.events[]? | select((.at // 0) >= $now - 86400)]) as $day
     | {at: ($now | todate), user: $user, settings: $conf, schedule: $sched, running: $running,
        firstRunPending: ($st.firstRunPending == true), errors: $errors,
@@ -159,7 +170,7 @@ prs_report() {  # the whole answer as JSON
                  resolvedToday: ([$day[] | select((.kind == "resolve" or .kind == "update") and .result == "pushed")] | length),
                  failedToday: ([$day[] | select(.result == "failed")] | length)},
        conflicts: [$rows[] | select(.state == "conflict")],
-       prs: $rows, lastRun: ($st.lastRun // null), events: ($day | sort_by(-.at) | .[0:30])}'
+       prs: $rows, lastRun: ($st.lastRun // null), events: ($day | sort_by(-.at) | .[0:30])}' <<<"$rows"
 }
 
 prs_print() {  # stdin: the JSON of prs_report
