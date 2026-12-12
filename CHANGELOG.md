@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Docs: CLI.md says per disk category whether it is gone for good, in the Trash or can be restored; `disk auto-all on` lists everything it removes.
+
+- Disk: Claude Code transcripts that `disk free` removes (also in the daily automatic run) are packed into the backup folder first and kept for 7 days; if that fails they stay.
+
 - Disk: "full in about N days" no longer disappears after a cleanup (jumps of more than 2 GB are left out of the trend); the warning uses the language chosen in the app.
 
 - Disk: Xcode DerivedData goes only when nothing inside it changed for 7 days (before, a project built daily could count as old), not while xcodebuild or swift build runs, and "can be freed" counts only those folders.

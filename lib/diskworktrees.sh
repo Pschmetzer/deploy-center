@@ -208,3 +208,20 @@ disk_own_temp_rm() {
   done < <(disk_own_list own-temp)
   return "$rc"
 }
+
+# Old Claude Code transcripts (disk_transcripts_old): packed into <config>/disk/backup/transcripts first, so a session
+# can be brought back for 7 days; archives older than that go with the next run. No archive, no deletion.
+disk_transcripts_retire() {
+  local root="$HOME/.claude/projects" dir="$DISK_DIR/backup/transcripts" l f e
+  [ ! -d "$dir" ] || find "$dir" -maxdepth 1 -type f -name 'transcripts-*.tar.gz' -mtime +6 -exec rm -f -- {} + 2>/dev/null
+  l="$(disk_transcripts_old)"; [ -n "$l" ] || return 0
+  mkdir -p "$dir" && chmod 700 "$dir" || { echo "transcripts kept: no backup folder"; return 1; }
+  f="$dir/transcripts-$(date +%Y%m%d-%H%M%S)-$$"; e=1
+  while [ -e "$f-$e.tar.gz" ]; do e=$((e + 1)); done   # never over an earlier archive
+  f="$f-$e.tar.gz"
+  # "./": project folders start with "-", which tar would read from the list as an option.
+  (umask 077; while IFS= read -r e; do printf './%s\n' "${e#"$root"/}"; done <<<"$l" | tar -czf "$f" -C "$root" -T -) ||
+    { rm -f -- "$f"; echo "transcripts kept: the backup failed"; return 1; }
+  echo "transcripts packed into $f (bring back: tar -xzf <that file> -C ~/.claude/projects)"
+  printf '%s\n' "$l" | disk_rm_list "$root"
+}

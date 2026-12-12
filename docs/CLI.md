@@ -128,6 +128,29 @@ deploys list                            # every project on every provider that i
 `freeze` writes only the `deny` list of `window.json` (its `tz` and other keys stay) and starts nothing. In observer mode `freeze add` and `import` are allowed, since they only close times; `freeze clear` and `remove`, `unlock` and `limit <project> off` open one again and are refused. A `window.json` that cannot be read is never overwritten.
 `--json` is on every command that lists something: `list`, `idle`, `certs`, `creds`, `plan`, `history`, `providers`, `window`, `freeze`, `digest`, `timeline`, `recovery`, `outages`, `quiet-days`, `journal-check`, `failing`, `pairs`, `bursts`, `by-platform`, `after-hours`, `heatmap`, `trend`, `handover`, `flaky`, `besttime`, `slo`, `overdue`, `buildtimes`, `slowbuilds`, `when`, `health`, `weeks`, `export --format json`, `streak`, `doctor --fix`, `ignore --list`, `team list`, `scan list` and `autofix list`.
 
+## Disk: what is gone for good, what can come back
+
+`deploys disk free` and `disk clear <id>` delete nothing without `--yes`.
+
+| What (`id`) | What happens | How to get it back |
+| --- | --- | --- |
+| Package and build caches: `npm`, `pnpm`, `yarn`, `brew`, `pip`, `bun`, `caches`, `xcode`, `node-cache`, `hf-old`, `media-caches` | deleted | downloaded or built again |
+| Docker: `clean`, `docker` (images and build cache) | deleted | pulled or built again |
+| Docker volumes (`docker-volumes`, only by itself) | deleted with their data | not possible |
+| `simulators`, `sim-runtimes` | deleted | made or downloaded again in Xcode |
+| `tmp`, `own-temp`, `scan-mirrors`, `scratch-dirs` | deleted | not possible (scratch folders: only unused ones, never with unpushed git work) |
+| `node_modules` and build output of idle projects (`deps`) | deleted | `npm install`, next build |
+| Claude Code transcripts (`transcripts`) | packed, then deleted | 7 days: the archive in `disk/backup/transcripts` |
+| Old, idle, merged or finished worktrees | removed; branches stay | changes: `refs/deploy-center/backup/<name>`; ignored files such as `.env`: `disk/backup/<name>` |
+| `archive-projects`, `repo-copies` | folder deleted | `deploys disk restore <name>` (remote, kept files, bundle of local commits) |
+| `installers`, `app-leftovers`, `xcode-archives`, `ios-backups`, `app-copies`, `disk idle apply` | moved to the Trash | from the Trash |
+| `mail-downloads`, `ios-leftovers`, `logs` | deleted | Mail loads attachments again; the rest not |
+| `trash` | `~/.Trash` is emptied; if something in it cannot be removed, Finder empties the Trash (of all volumes) | not possible |
+| `dedupe`, `compress`, `git-repack`, `git-share`, `wt-deps` | same files, less space | nothing is lost |
+
+`disk/` is the folder in `~/.config/deploys`. Sizes come from `du`: files that APFS shares as clones count once each,
+so after `dedupe` a category can look as large as before while `df` shows more free space.
+
 ## Safe deploys ([SAFE-DEPLOY.md](SAFE-DEPLOY.md))
 
 ```bash

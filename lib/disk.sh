@@ -13,13 +13,14 @@
 #   deploys disk clear repo-copies|app-copies [--yes]   extra clones of a repo, folders of old app copies: lib/diskcopies.sh
 #   deploys disk map [--refresh] [--json]      where all the space goes: every folder of 0.5 GB and more, with its kind; dupes: lib/diskdupes.sh
 #   deploys disk idle [--days 14] [--json] | disk idle apply <folder> [--yes]   idle project folders, rated, with a plan: lib/diskidle.sh
-#   deploys disk auto-all [on|off]             the perf agent also clears old Claude things, daily (with backups)
+#   deploys disk auto-all [on|off]             the perf agent also clears old Claude things, daily
 #   deploys disk transcript-days [<n>]         after how many days Claude Code transcripts go (default 14)
 #   deploys disk history [--json]              the free space once an hour (90 days), GB/day over 7 days, days until full
 #   deploys disk schedule on|off|status [--min-free 100] [--yes]   the perf agent runs `disk free --yes` when less is free
 #
 # Measuring: every category at once in the background, each `du` with a time limit (DEPLOYS_DISK_TIMEOUT, 120 s), at
-# the lowest priority. A category that runs out of time is marked timedOut and counts what it measured so far.
+# the lowest priority. A category that runs out of time is marked timedOut; it counts the folders du finished (du
+# prints a folder's sum only at its end, so a category of one folder counts 0) or keeps the last full count.
 #
 # `disk free --yes` only touches what comes back on the next build or install:
 #   deploys clean --yes --docker (build folders of old worktrees, Docker's build cache older than 3 days, dangling
@@ -406,7 +407,7 @@ disk_steps() {  # disk_steps <report json>
   wts="$(disk_done_worktrees)"
   [ -z "$wts" ] || printf 'worktrees-done\t%s\t%s\n' "$(printf '%s\n' "$wts" | cut -f1 | disk_sum_kb)" "finished Claude worktrees: PR merged on GitHub, no changes, not in use ($(printf '%s\n' "$wts" | wc -l | tr -d ' ') folders; branches stay)"
   tr="$(disk_transcripts_old)"
-  [ -z "$tr" ] || printf 'transcripts\t%s\t%s\n' "$(printf '%s\n' "$tr" | disk_sum_kb)" "Claude Code transcripts older than $(disk_transcript_days) days ($(printf '%s\n' "$tr" | grep -c '\.jsonl$' | tr -d ' ') sessions; they can no longer be resumed)"
+  [ -z "$tr" ] || printf 'transcripts\t%s\t%s\n' "$(printf '%s\n' "$tr" | disk_sum_kb)" "Claude Code transcripts older than $(disk_transcript_days) days ($(printf '%s\n' "$tr" | grep -c '\.jsonl$' | tr -d ' ') sessions; packed into disk/backup/transcripts first and kept 7 days, then they can no longer be resumed)"
   command -v xcrun >/dev/null 2>&1 && printf 'simulators\t%s\t%s\n' "$(disk_sim_test_kb)" "xcrun simctl delete unavailable; test devices in XCTestDevices (not while Xcode or xcodebuild runs)"
   ! declare -F disk_wtdeps_step >/dev/null || disk_wtdeps_step  # lib/diskapps.sh
   return 0
@@ -472,7 +473,7 @@ disk_run_step() {  # disk_run_step <id>
     node-cache) disk_own_list node-cache | disk_rm_list "${TMPDIR:-/tmp}" ;;
     scan-mirrors) disk_own_list scan-mirrors | disk_rm_list "${SCAN_DIR:-${CONFIG_DIR:-$HOME/.config/deploys}/scan}/repos" ;;
     deps) disk_deps_old | disk_rm_list / ;;
-    transcripts) disk_transcripts_old | disk_rm_list "$HOME/.claude/projects" ;;
+    transcripts) disk_transcripts_retire ;;
     tmp) local old; old="$(disk_tmp_old)" || return 1
          printf '%s\n' "$old" | disk_rm_list "$(disk_tmpdir)" disk_tmp_still ;;
   esac
@@ -483,7 +484,8 @@ disk_free_main() {
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --auto) auto=1 ;; --json) ;; *) die "Usage: deploys disk free [--yes] [--json]" ;; esac; done
   rep="$(disk_report 0)"; steps="$(disk_steps "$rep")"
   # The automatic run (perf agent) leaves transcripts, project dependencies and old worktrees alone unless "autoAll"
-  # is on (`deploys disk auto-all on`); then it also retires unused worktrees next to the projects. All with backups.
+  # is on (`deploys disk auto-all on`); then it also retires unused worktrees next to the projects. Backed up first: worktree
+  # changes and ignored files, transcripts (7 days). Not backed up: node_modules and build output (install brings them back).
   if [ "$auto" = 1 ]; then
     if [ "$(disk_cfg .autoAll)" = true ]; then
       steps="$steps"$'\n'"$(printf 'worktrees-idle\t0\t%s' "unused worktrees next to the projects (automatic)")"
@@ -749,7 +751,7 @@ disk_main() {
         # On also turns on the automatic run below the free-space limit; off turns that off again only when on did it.
         on|off) mkdir -p "$CONFIG_DIR"; [ -f "$CONFIG_DIR/disk.json" ] || echo '{}' > "$CONFIG_DIR/disk.json"
           jq --argjson v "$([ "$2" = on ] && echo true || echo false)" '.autoAll = $v | if $v then (if .auto == true then . else .auto = true | .autoByAll = true end) else (if .autoByAll then .auto = false else . end) | del(.autoByAll) end' "$CONFIG_DIR/disk.json" > "$CONFIG_DIR/disk.json.new" && mv -f "$CONFIG_DIR/disk.json.new" "$CONFIG_DIR/disk.json"
-          [ "$2" = on ] && echo "On: once a day, and when space runs low, the perf agent also deletes old Claude transcripts, unused worktrees (changes and .env backed up), node_modules of idle projects, old logs and Mail attachment copies, and moves installers older than 14 days to the Trash." || echo "Off: those go only by click."
+          [ "$2" = on ] && echo "On: once a day, and when space runs low, the perf agent also deletes old Claude transcripts (kept packed for 7 days), unused and merged worktrees (changes and .env backed up), node_modules of idle projects, idle extra clones of a repo (bundle first), old logs and Mail attachment copies, and moves old app copies and installers older than 14 days to the Trash. What goes where: docs/CLI.md, Disk." || echo "Off: those go only by click."
           return 0 ;;
         *) die "Usage: deploys disk auto-all [on|off]" ;;
       esac ;;
