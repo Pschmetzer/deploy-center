@@ -121,6 +121,13 @@ expect "history: n goes into the query" "$(bodies | jq -r 'select(.query | test(
 ( railway_history "$ID" 0 ) >/dev/null 2>&1; expect "history: 0 is refused" "$?" 1
 expect "history: an odd id never reaches the API" "$(: > "$CALLS"; (railway_history 'x y' 5) >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
 
+# More than 20 pages of projects: the read stops there and says so (each page a new cursor).
+out="$( (railway_gql() { local c; c=$(( $(cat "$tmp/pages" 2>/dev/null || echo 0) + 1 )); echo "$c" > "$tmp/pages"
+          printf '{"projects":{"pageInfo":{"hasNextPage":true,"endCursor":"c%s"},"edges":[]}}' "$c"; }
+        railway_items >/dev/null) 2>&1 )"
+expect "list: at most 20 pages are read" "$(cat "$tmp/pages")" "20"
+has "list: the cut is named on stderr" "$out" "the list stops here"
+
 # A GraphQL error comes with HTTP 200: it is an error here.
 cp "$tmp/fx/railway/errors.json" "$tmp/fx/railway/POST_graphql_v2.json"
 msg="$( (railway_json) 2>&1 )"; rc=$?

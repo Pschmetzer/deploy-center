@@ -109,6 +109,7 @@ railway_items() {
     more="$(printf '%s' "$d" | jq -r 'if .projects.pageInfo.hasNextPage == true then (.projects.pageInfo.endCursor // "") else "" end' 2>/dev/null)"
     [ -n "$more" ] && [ "$more" != "$after" ] || break
     after="$more"; n=$((n+1))
+    [ "$n" -lt 20 ] || echo "Railway: more than 1000 projects; the list stops here" >&2
   done
   printf '%s' "$all" | jq -c '
     [ (.projects.edges // [])[].node as $p
