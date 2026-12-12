@@ -3,6 +3,11 @@
 ## Unreleased
 
 - `deploys simulate` and `ledger`: `--project` and `--platform` narrow the report; pushes and builds are reused for an hour (`DEPLOYS_SAVINGS_TTL`); the JSON names the billing window (`costBasisDays`); reading no longer creates `render-off.json`; Vercel project names are URL-encoded.
+- Website: the 404 page suggests the closest address ("Did you mean …?"), and the CLI install box says how to read `install.sh` before running it.
+- Rescue: more kinds of keys and tokens stop a rescue before anything is pushed (Stripe, Google, npm, GitLab, JWT, database addresses with a password, `..._TOKEN=` lines).
+
+- Docker cron image: `docker stop` now ends the scheduler at once between two looks. Before, it waited for the tick (30 s) and Docker killed the container after 10 s.
+- Website: the CLI's version in the home page's structured data and in `llms.txt` said 0.16.0; both now say the current release, and `scripts/bump.sh` updates them with every bump.
 - Docs: the Amplify, DigitalOcean and Coolify pages no longer say their provider waits for the "providers as files" change; `deploys providers enable <host>` works for them today.
 - GitHub Action: `deploy: True` no longer deploys past the check for untrusted events, and a `dry-run`, `when-green`, `strict` or `by-rules` that is not `true`/`false` fails instead of being ignored.
 - MCP server: four read-only planning tools: `deploys_window_test` (is the deploy window open at a given time), `deploys_agenda` (everything planned for the next days), `deploys_rules_check` (which rule matches which waiting project) and `deploys_locks` (the projects closed with `deploys lock`)

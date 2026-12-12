@@ -159,3 +159,31 @@
     else if (e.key === 'Escape') { close(); q.focus(); }
   });
 })();
+
+// 404 page: "Did you mean ...?" with the address in the sitemap that shares the most words with the one asked for.
+(function () {
+  var box = document.getElementById('did-you-mean');
+  if (!box) return;
+  var SECTIONS = ['docs', 'guides', 'blog', 'compare', 'anleitungen', 'vergleich', 'html', 'index'];
+  function words(path) {
+    return path.toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w.length > 2 && SECTIONS.indexOf(w) < 0; });
+  }
+  var asked = words(location.pathname);
+  if (!asked.length) return;
+  fetch('/sitemap.xml').then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (xml) {
+    var best = null, top = 0;
+    (xml.match(/<loc>[^<]+<\/loc>/g) || []).forEach(function (loc) {
+      var path = loc.slice(5, -6).replace(/^https?:\/\/[^/]+/, '');
+      var there = words(path);
+      var same = there.filter(function (w) { return asked.indexOf(w) >= 0; }).length;
+      // shared words against all words of both, so a short exact page wins over a long one
+      var score = same / (asked.length + there.length - same);
+      if (score > top) { top = score; best = path; }
+    });
+    if (!best || top < 0.34) return;
+    var a = box.querySelector('a');
+    a.href = best;
+    a.textContent = best;
+    box.hidden = false;
+  }).catch(function () { /* offline: the page works without the suggestion */ });
+})();
