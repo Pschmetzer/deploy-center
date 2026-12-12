@@ -14,16 +14,17 @@ echo '{"daily":{"at":"18:00","args":[],"weekdays":true}}' > "$DEPLOYS_CONFIG/sch
 cli schedule skip-clear >/dev/null
 has "18:00 is still to come: today, then Monday and Tuesday (weekdays)" "$(cli schedule skip-next --days 3)" "skips 2026-12-11, 2026-12-14, 2026-12-15."
 cli schedule skip-next --days 0 >/dev/null 2>&1; expect "--days 0: exit 1" "$?" "1"
+# env, not `XPC_SERVICE_NAME=x cli`: the bash 3.2 of a Mac hands on the value macOS set.
 # the run of the job on a skipped day starts nothing and says so
 out="$(DEPLOYS_LOG_ROTATE=1 cli deploy-changed --yes 2>&1)"; rc=$?
 has "the job's run on a skipped day stops" "$out" "skips today (2026-12-11)"
 expect "without an error" "$rc" "0"
 has "the journal says so" "$(tail -n 1 "$DEPLOYS_JOURNAL")" "skipped 2026-12-11"
-out="$(XPC_SERVICE_NAME=app.deploycenter.daily cli deploy-changed --yes 2>&1)"
+out="$(env XPC_SERVICE_NAME=app.deploycenter.daily bash ./deploys deploy-changed --yes 2>&1)"
 has "launchd's run too" "$out" "skips today"
 out="$(cli deploy-changed --yes 2>&1)"
 case "$out" in *"skips today"*) fail "a run by hand is not skipped" "$out" ;; *) ok "a run by hand is not skipped" ;; esac
-out="$(XPC_SERVICE_NAME=app.deploycenter.guard cli deploy-changed --yes 2>&1)"
+out="$(env XPC_SERVICE_NAME=app.deploycenter.guard bash ./deploys deploy-changed --yes 2>&1)"
 case "$out" in *"skips today"*) fail "another job is not skipped" "$out" ;; *) ok "another job is not skipped" ;; esac
 out="$(DEPLOYS_LOG_ROTATE=1 cli deploy-changed 2>&1)"
 case "$out" in *"skips today"*) fail "without --yes nothing is skipped (it starts nothing anyway)" "$out" ;; *) ok "without --yes nothing is skipped (it starts nothing anyway)" ;; esac
