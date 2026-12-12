@@ -669,6 +669,62 @@ expect "scratch: nothing without scratchDirs" "$(scr)" ""
 echo '{"scratchDirs":["~/.cache/acme-*","'"$tmp"'/outside/*"]}' > "$DEPLOYS_CONFIG/disk.json"
 expect "scratch: only the old idle folder" "$(scr)" ".cache/acme-old "
 rm -rf "$sc"/acme-* "$tmp/outside"; rm -f "$DEPLOYS_CONFIG/disk.json"
+# repo-copies: a second clone of the same origin goes once idle (local-only commits into a verified bundle first);
+# the newest-touched copy, a dirty copy and a copy with a stash stay. app-copies: a folder of only .app bundles goes
+# to the Trash; one with other files, a running app or a recent change stays.
+R="$tmp/rc"; mkdir -p "$R/remotes" "$R/code/old" "$R/apps"
+git init -q --bare "$R/remotes/widget.git"
+git -C "$R/code" clone -q "$R/remotes/widget.git" widget 2>/dev/null
+echo a > "$R/code/widget/a.txt"; printf '.env\n' > "$R/code/widget/.gitignore"
+git -C "$R/code/widget" add -A; git -C "$R/code/widget" -c user.email=t@t -c user.name=t commit -q -m init; git -C "$R/code/widget" push -q origin HEAD 2>/dev/null
+for c in widget-copy widget-dirty widget-stash; do git -C "$R/code/old" clone -q "$R/remotes/widget.git" "$c" 2>/dev/null; done
+git -C "$R/code/old/widget-copy" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "local merge"
+git -C "$R/code/old/widget-copy" checkout -q -b side; git -C "$R/code/old/widget-copy" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "side work"
+git -C "$R/code/old/widget-copy" checkout -q -
+echo "TOKEN=made-up" > "$R/code/old/widget-copy/.env"
+echo z >> "$R/code/old/widget-dirty/a.txt"
+echo z >> "$R/code/old/widget-stash/a.txt"; git -C "$R/code/old/widget-stash" stash -q
+for c in widget-copy widget-dirty widget-stash; do find "$R/code/old/$c" -exec touch -t 202001020304 {} +; done
+# The same folder twice through a linked root is no copy of itself.
+ln -s "$R/code" "$R/link"
+printf '{"roots":["%s","%s"]}' "$R/code" "$R/link" > "$DEPLOYS_CONFIG/clean.json"
+plan="$(json=1 cli disk clear repo-copies --json)"
+expect "repo-copies: only the clean idle copy, the newest stays" "$(echo "$plan" | jq -c '[.items[] | (.path | split("/") | last) + ">" + (.main | split("/") | last)]')" '["widget-copy>widget"]'
+expect "repo-copies: the plan deletes nothing" "$([ -d "$R/code/old/widget-copy" ] && echo kept)" kept
+head_main="$(git -C "$R/code/old/widget-copy" rev-parse HEAD)"
+res="$(json=1 cli disk clear repo-copies --yes --json)"
+expect "repo-copies: result" "$(echo "$res" | jq -c '{deleted, ok, count}')" '{"deleted":true,"ok":true,"count":1}'
+expect "repo-copies: the copy goes, main, dirty and stash stay" "$([ -d "$R/code/old/widget-copy" ] && echo kept || echo gone) $(ls "$R/code/old" | tr '\n' ' ')$([ -d "$R/code/widget" ] && echo main)" "gone widget-dirty widget-stash main"
+bun="$(jq -r '[.[] | select(.kind == "repo-copy")][0].bundle' "$DEPLOYS_CONFIG/disk/archived.json")"
+expect "repo-copies: a verified bundle with both branches" "$(case "$bun" in "$DEPLOYS_CONFIG"/disk/backups/widget-copy-*.bundle) echo path ;; esac) $(git -C "$R/code/widget" bundle verify -q "$bun" >/dev/null 2>&1 && echo verified) $(git bundle list-heads "$bun" | awk '{print $2}' | sort | tr '\n' ' ')" "path verified refs/heads/master refs/heads/side " 
+expect "repo-copies: .env kept" "$(cat "$DEPLOYS_CONFIG/disk/backup/widget-copy/.env" 2>/dev/null)" "TOKEN=made-up"
+cli disk restore widget-copy >/dev/null 2>&1
+expect "repo-copies: restore brings the local commits back" "$(git -C "$R/code/old/widget-copy" rev-parse HEAD 2>/dev/null) $(git -C "$R/code/old/widget-copy" log -1 --format=%s side 2>/dev/null) $(cat "$R/code/old/widget-copy/.env" 2>/dev/null)" "$head_main side work TOKEN=made-up"
+expect "repo-copies: the restored copy is new, so it stays" "$(json=1 cli disk clear repo-copies --json | jq .count)" 0
+rm -rf "$R/code/old/widget-copy"
+expect "repo-copies: bad flag refused" "$(cli disk clear repo-copies --nope >/dev/null 2>&1 && echo ran || echo refused)" refused
+
+mkdir -p "$R/code/OldBuilds/Gadget 1.0.app/Contents/MacOS" "$R/code/OldBuilds/Gadget 1.1.app/Contents/MacOS" "$R/code/mixed/Gadget.app/Contents" "$R/code/running/Tool.app/Contents/MacOS" "$R/code/fresh/Fresh.app/Contents"
+fill "$R/code/OldBuilds/Gadget 1.0.app/Contents/MacOS" 64; touch "$R/code/OldBuilds/.DS_Store"; echo notes > "$R/code/mixed/notes.txt"
+for d in OldBuilds mixed running; do find "$R/code/$d" -exec touch -t 202001020304 {} +; done
+printf '#!/bin/bash\necho "%s/code/running/Tool.app/Contents/MacOS/Tool -psn"\n' "$R" > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"
+plan="$(json=1 cli disk clear app-copies --json)"
+expect "app-copies: only the idle folder of apps" "$(echo "$plan" | jq -c '[.items[] | (.path | split("/") | last) + ":" + (.apps | join("|"))]')" '["OldBuilds:Gadget 1.0.app|Gadget 1.1.app"]'
+DEPLOYS_DISK_APPS="$R/code" json=1 cli disk clear app-copies --json | jq .count > "$tmp/n"
+expect "app-copies: never the Applications folder itself" "$(cat "$tmp/n")" 0
+res="$(json=1 cli disk clear app-copies --yes --json)"
+expect "app-copies: result" "$(echo "$res" | jq -c '{deleted, ok, count}')" '{"deleted":true,"ok":true,"count":1}'
+expect "app-copies: moved to the Trash, the others stay" "$([ -d "$HOME/.Trash/OldBuilds/Gadget 1.1.app" ] && echo trash) $(ls "$R/code" | tr '\n' ' ')" "trash fresh mixed old running widget "
+rm -f "$tmp/bin/ps"
+
+# The daily automatic run (autoAll on) takes both.
+git -C "$R/code/old" clone -q "$R/remotes/widget.git" widget-auto 2>/dev/null; find "$R/code/old/widget-auto" -exec touch -t 202001020304 {} +
+mkdir -p "$R/code/AutoApps/Old.app/Contents"; find "$R/code/AutoApps" -exec touch -t 202001020304 {} +
+cli disk auto-all on >/dev/null
+rm -f "$DEPLOYS_CONFIG/disk/last-free"; cli disk free --yes --auto >/dev/null 2>&1
+expect "auto-all: repo copy and app copies cleared" "$([ -d "$R/code/old/widget-auto" ] && echo kept || echo gone) $([ -d "$HOME/.Trash/AutoApps" ] && echo trash)" "gone trash"
+cli disk auto-all off >/dev/null
+
 # lib/diskjunk.sh: installers, app leftovers, Mail downloads, iOS leftovers, Xcode archives, iOS backups, logs, AI models.
 old() { find "$@" -exec touch -t 202001010000 {} +; }
 pl() { printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n'; while [ $# -gt 1 ]; do printf '\t<key>%s</key>\n\t<%s>%s</%s>\n' "$1" "${2%%:*}" "${2#*:}" "${2%%:*}"; shift 2; done; printf '</dict>\n</plist>\n'; }

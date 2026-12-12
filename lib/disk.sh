@@ -10,6 +10,7 @@
 #                                              installers, data of removed apps, Mail, iOS, logs, AI models: lib/diskjunk.sh
 #   deploys disk clear compress [--yes]        transparent APFS compression of projects idle for 30 days: lib/diskcompress.sh
 #   deploys disk clear archive-projects [--yes] | disk restore [<name>]   idle, fully pushed checkouts: lib/diskarchive.sh
+#   deploys disk clear repo-copies|app-copies [--yes]   extra clones of a repo, folders of old app copies: lib/diskcopies.sh
 #   deploys disk map [--refresh] [--json]      where all the space goes: every folder of 0.5 GB and more, with its kind; dupes: lib/diskdupes.sh
 #   deploys disk idle [--days 14] [--json] | disk idle apply <folder> [--yes]   idle project folders, rated, with a plan: lib/diskidle.sh
 #   deploys disk auto-all [on|off]             the perf agent also clears old Claude things, daily (with backups)
@@ -461,6 +462,7 @@ disk_run_step() {  # disk_run_step <id>
       local l e rc=0; l="$(disk_scratch_list)"
       if [ -n "$l" ]; then while IFS= read -r e; do [ -z "$e" ] || rm -rf -- "$e" || rc=1; done <<<"$l"; fi
       return "$rc" ;;
+    repo-copies|app-copies) mkdir -p "$DISK_DIR/backup"; disk_copies_run "$1" ;;
     installers|mail-downloads|logs) disk_junk_run "$1" ;;
     own-temp|node-cache|scan-mirrors)
       local l e rc=0; l="$(disk_own_list "$1")"
@@ -499,6 +501,7 @@ disk_free_main() {
       if declare -F disk_dedupe_main >/dev/null && [ $(( $(disk_now) - $(cat "$DISK_DIR/last-dedupe" 2>/dev/null || echo 0) )) -ge 604800 ]; then
         steps="$steps"$'\n'"$(printf 'dedupe\t0\t%s' "identical files in node_modules and worktrees as APFS clones (weekly)")"
       fi
+      steps="$steps"$'\n'"$(printf 'repo-copies\t0\tidle extra clones of a repo (bundle first)\napp-copies\t0\tidle folders of old app copies (to the Trash)')"
       # Old installers (to the Trash), Mail's old attachment copies and old logs (lib/diskjunk.sh).
       local j jl; for j in ${DISK_JUNK_AUTO:-}; do
         jl="$(disk_junk_list "$j")"; [ -z "$jl" ] || steps="$steps"$'\n'"$(printf '%s\t%s\t%s' "$j" "$(printf '%s\n' "$jl" | awk -F'\t' '{s+=$2} END{print s+0}')" "$(disk_junk_what "$j") (automatic)")"
@@ -639,7 +642,7 @@ disk_map_bg() {
 #   docker   every unused image and the whole build cache (containers and volumes stay)
 #   caches   ~/Library/Caches, except folders of apps that run and Apple's own
 #   pip|bun  their download caches          trash   the Trash (for good)
-DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-repack sim-runtimes docker-volumes installers app-leftovers mail-downloads ios-leftovers xcode-archives ios-backups logs ai-models"
+DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-repack sim-runtimes docker-volumes installers app-leftovers mail-downloads ios-leftovers xcode-archives ios-backups logs ai-models repo-copies app-copies"
 disk_clear_what() {
   case "$1" in
     docker) echo "every unused Docker image and the whole build cache; containers and volumes stay" ;;
@@ -740,7 +743,7 @@ disk_main() {
   local refresh=0 a
   case "${1:-}" in
     free) shift; disk_free_main "$@"; return ;;
-    clear) shift; case " $* " in *" sim-runtimes "*|*" docker-volumes "*|*" hf-old "*|*" media-caches "*) disk_clear_more "$@" ;; *" dedupe "*) disk_dedupe_main "$@" ;; *" compress "*) disk_compress_main "$@" ;; *" archive-projects "*) disk_archive_main "$@" ;; *) disk_clear_main "$@" ;; esac; return ;;
+    clear) shift; case " $* " in *" sim-runtimes "*|*" docker-volumes "*|*" hf-old "*|*" media-caches "*) disk_clear_more "$@" ;; *" dedupe "*) disk_dedupe_main "$@" ;; *" compress "*) disk_compress_main "$@" ;; *" archive-projects "*) disk_archive_main "$@" ;; *" repo-copies "*|*" app-copies "*) disk_copies_main "$@" ;; *) disk_clear_main "$@" ;; esac; return ;;
     dupes) shift; disk_dupes_main "$@"; return ;;
     idle) shift; declare -F disk_idle_main >/dev/null || die "lib/diskidle.sh is missing next to deploys."; disk_idle_main "$@"; return ;;
     large|apps|large-scan) declare -F disk_large_main >/dev/null || die "lib/disklarge.sh is missing next to deploys."
