@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Autoship: two optional, stricter approvals in `autoship.json`: `authors` (GitHub logins) and `requireVerified` (signed commits). `autoship status` says what is checked. A commit message pattern alone can be written by anyone with push rights.
 - Background jobs (PR pass, scheduled tasks, autoship, nightly check): the lock is held as long as its process lives. A long PR check is no longer taken over by the next pass, and a killed run no longer blocks the job forever.
 
 - The Telegram bot example keeps its token out of `bash -x` and writes its state file for the owner only.

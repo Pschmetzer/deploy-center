@@ -286,6 +286,24 @@ eval "$(deploys completion zsh)"        # tab completion (also: bash; fish: depl
 deploys deploy --help                   # the help lines of one command
 ```
 
+## Autoship: who may approve
+
+A pattern in `autoship.json` such as `Approved-by: release-bot` is only text in a commit message: **anyone with push
+rights (or the author of a pull request) can write it**. Two optional fields make the approval stricter. Both apply to
+every waiting commit, and a wrong value deploys nothing instead of being ignored.
+
+```json
+{"projects": ["vercel/site"], "patterns": ["^docs:"], "authors": ["octo-dev"], "requireVerified": true}
+```
+
+- `authors`: GitHub logins. GitHub finds the login by the commit's email, which anyone can set, so on its own this
+  only guards against mistakes.
+- `requireVerified`: the commit has a signature GitHub verified. With `authors` as well, the committer must be listed
+  too (or be GitHub's `web-flow`, its merge button). A squash merge carries the pull request author's login, so whoever
+  can push to that author's branch is part of it.
+
+`deploys autoship status` says which of these are checked.
+
 ## Hooks: scripts around a start (`hooks.d`)
 
 Executable files named `pre-deploy*` or `post-deploy*` in `~/.config/deploys/hooks.d` (the config
