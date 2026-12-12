@@ -284,9 +284,14 @@ enum SessionControlText {
     }
 
     /// The running Bash commands of all live sessions (IDEEN-30 6): "shop: npm test", secrets masked, folders
-    /// masked in demo mode; nil when none runs one.
+    /// masked in demo mode; nil when none runs one. The measured calls count first, as the hook's `bash` is
+    /// cleared once a command goes to the background; `bash` is added when no call has the same command.
     static func runningText(_ live: [ControlSession]) -> String? {
-        let lines = live.filter(\.live).compactMap { s in s.bash.map { Demo.mask(s.folder) + ": " + LogTools.maskSecrets($0.command) } }
+        let lines = live.filter(\.live).flatMap { s -> [String] in
+            var commands = s.calls.map(\.command)
+            if let b = s.bash?.command, !commands.contains(b) { commands.append(b) }
+            return commands.map { Demo.mask(s.folder) + ": " + LogTools.maskSecrets($0) }
+        }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
     /// The name a notification uses (IDEEN-30 7): the own name where one is set, else the folder; in demo mode
@@ -863,13 +868,15 @@ enum SessionControlText {
     static func interval(windowOpen: Bool) -> UInt64 { windowOpen ? 5 : 20 }
 
     /// The window title (IDEEN-21 5): "Claude Code sessions – 1 stuck", or how many wait for an answer; plain otherwise.
-    static func windowTitle(_ live: [ControlSession]) -> String {
+    /// `paused`: notifications are paused (IDEEN-32 10); said when nothing hangs and nothing asks.
+    static func windowTitle(_ live: [ControlSession], paused: Bool = false) -> String {
         let base = L("Claude Code sessions", "Claude-Code-Sitzungen")
         let stuck = live.filter(\.stuck).count
         if stuck > 0 { return base + " – " + (stuck == 1 ? L("1 stuck", "1 hängt") : L("\(stuck) stuck", "\(stuck) hängen")) }
         let asking = live.filter { $0.asking?.kind == "permission" }.count
         if asking > 0 { return base + " – " + (asking == 1 ? L("1 waits for your answer", "1 wartet auf deine Antwort")
                                                             : L("\(asking) wait for your answer", "\(asking) warten auf deine Antwort")) }
+        if paused { return base + " – " + L("notifications paused", "Mitteilungen pausiert") }
         return base
     }
 
@@ -1676,7 +1683,7 @@ struct SessionControlView: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(16).frame(minWidth: 520, minHeight: 320)
-        .navigationTitle(SessionControlText.windowTitle(store.live))
+        .navigationTitle(SessionControlText.windowTitle(store.live, paused: SessionControlText.isPaused(until: pausedUntil, now: Date())))
         .task { await store.refresh() }
         .alert(L("Name this session", "Diese Sitzung benennen"), isPresented: Binding(get: { labelFor != nil }, set: { if !$0 { labelFor = nil } })) {
             TextField(L("e.g. Login rework", "z. B. Umbau Login"), text: $labelText)
