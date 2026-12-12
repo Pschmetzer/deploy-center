@@ -39,6 +39,10 @@ struct Provider: TimelineProvider {
     }
 }
 
+/// The words of the widget gallery (names and descriptions), from one read of the snapshot: the configurations
+/// ask for them many times. A changed language shows there once the extension starts again.
+let galleryWords = Words(DeploySnapshot.read())
+
 private struct WordsKey: EnvironmentKey { static let defaultValue = Words(nil) }
 extension EnvironmentValues {
     var words: Words { get { self[WordsKey.self] } set { self[WordsKey.self] = newValue } }
@@ -201,6 +205,10 @@ struct ListView: View {
                 if snap.projects.isEmpty {
                     Spacer()
                     Text(w("Nothing waits.", "Nichts wartet.")).font(.callout).foregroundStyle(.secondary)
+                    // Old data (iPhone only, see isStale): the app reads the list again.
+                    if snap.isStale(at: date), let url = URL(string: "deploycenter://reload") {
+                        Link(destination: url) { Label(w("Check now", "Jetzt prüfen"), systemImage: "arrow.clockwise").font(.caption.weight(.semibold)) }
+                    }
                     Spacer()
                 } else {
                     ForEach(snap.projects.prefix(rows)) { p in Link(destination: link(p)) { ProjectRow(p: p) } }
@@ -263,6 +271,7 @@ struct NoSnapshotView: View {
             Spacer()
             Text(notConnected ? w("Connect Deploy Center to your accounts to fill this widget.", "Verbinde Deploy Center mit deinen Konten, um dieses Widget zu füllen.")
                  : problem == .appNewer ? w("Update Deploy Center: the app is newer than this widget.", "Aktualisiere Deploy Center: Die App ist neuer als dieses Widget.")
+                 : problem == .noContainer ? w("No App Group in this build, so no data. Build it with a signing identity.", "Diesem Build fehlt die App-Gruppe, daher keine Daten. Mit Signatur bauen.")
                  : problem == .unreadable ? w("The widget could not read its data. Open Deploy Center to write it again.", "Das Widget konnte seine Daten nicht lesen. Öffne Deploy Center, um sie neu zu schreiben.")
                               : w("Open Deploy Center once to fill this widget.", "Öffne Deploy Center einmal, um dieses Widget zu füllen."))
                 .font(.caption).foregroundStyle(.secondary)
@@ -349,8 +358,8 @@ struct DeployWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: DeploySnapshot.widgetKind, provider: Provider()) { DeployWidgetView(entry: $0) }
             .configurationDisplayName("Deploy Center")
-            .description(Words(DeploySnapshot.read())("Waiting pull requests, builds, failures and the saving.",
-                                                      "Wartende Pull Requests, Builds, Fehler und die Ersparnis."))
+            .description(galleryWords("Waiting pull requests, builds, failures and the saving.",
+                                      "Wartende Pull Requests, Builds, Fehler und die Ersparnis."))
             .supportedFamilies(Self.families)
     }
     static var families: [WidgetFamily] {
@@ -367,9 +376,9 @@ struct ProblemsWidget: Widget {
     static let kind = "DeployCenterProblems"
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: Self.kind, provider: Provider()) { ProblemsWidgetView(entry: $0) }
-            .configurationDisplayName(Words(DeploySnapshot.read())("Failed deploys", "Fehlgeschlagene Deploys"))
-            .description(Words(DeploySnapshot.read())("Only the projects whose deploy failed or still builds.",
-                                                      "Nur die Projekte, deren Deploy fehlschlug oder noch baut."))
+            .configurationDisplayName(galleryWords("Failed deploys", "Fehlgeschlagene Deploys"))
+            .description(galleryWords("Only the projects whose deploy failed or still builds.",
+                                      "Nur die Projekte, deren Deploy fehlschlug oder noch baut."))
             .supportedFamilies(Self.families)
     }
     static var families: [WidgetFamily] {
@@ -387,9 +396,9 @@ struct OutagesWidget: Widget {
     static let kind = "DeployCenterOutages"
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: Self.kind, provider: Provider()) { OutagesWidgetView(entry: $0) }
-            .configurationDisplayName(Words(DeploySnapshot.read())("Open outages", "Offene Ausfälle"))
-            .description(Words(DeploySnapshot.read())("Projects whose newest deploy failed, and since when.",
-                                                      "Projekte, deren neuester Deploy fehlschlug, und seit wann."))
+            .configurationDisplayName(galleryWords("Open outages", "Offene Ausfälle"))
+            .description(galleryWords("Projects whose newest deploy failed, and since when.",
+                                      "Projekte, deren neuester Deploy fehlschlug, und seit wann."))
             .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -550,9 +559,9 @@ struct NextDeployWidget: Widget {
     static let kind = "DeployCenterNext"
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: Self.kind, provider: Provider()) { NextDeployView(entry: $0) }
-            .configurationDisplayName(Words(DeploySnapshot.read())("Next scheduled deploy", "Nächster geplanter Deploy"))
-            .description(Words(DeploySnapshot.read())("Which project a schedule deploys next, and when.",
-                                                      "Welches Projekt ein Zeitplan als Nächstes deployt, und wann."))
+            .configurationDisplayName(galleryWords("Next scheduled deploy", "Nächster geplanter Deploy"))
+            .description(galleryWords("Which project a schedule deploys next, and when.",
+                                      "Welches Projekt ein Zeitplan als Nächstes deployt, und wann."))
             .supportedFamilies(Self.families)
     }
     static var families: [WidgetFamily] {
@@ -615,9 +624,9 @@ struct NextDeployContent: View {
 struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: DeploySnapshot.todayKind, provider: TodayProvider()) { TodayWidgetView(entry: $0) }
-            .configurationDisplayName(Words(DeploySnapshot.read())("Today", "Heute"))
-            .description(Words(DeploySnapshot.read())("Sessions, deploys, pull requests and the Mac's load today.",
-                                                      "Sessions, Deploys, Pull Requests und die Mac-Last von heute."))
+            .configurationDisplayName(galleryWords("Today", "Heute"))
+            .description(galleryWords("Sessions, deploys, pull requests and the Mac's load today.",
+                                      "Sessions, Deploys, Pull Requests und die Mac-Last von heute."))
             .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -899,8 +908,8 @@ struct FilteredWidget: Widget {
     static let kind = "DeployCenterFiltered"
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: Self.kind, intent: FilterIntent.self, provider: FilteredProvider()) { DeployWidgetView(entry: $0) }
-            .configurationDisplayName(Words(DeploySnapshot.read())("Deploy Center, filtered", "Deploy Center, gefiltert"))
-            .description(Words(DeploySnapshot.read())("One platform, or only failed deploys.", "Eine Plattform oder nur fehlgeschlagene Deploys."))
+            .configurationDisplayName(galleryWords("Deploy Center, filtered", "Deploy Center, gefiltert"))
+            .description(galleryWords("One platform, or only failed deploys.", "Eine Plattform oder nur fehlgeschlagene Deploys."))
             .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
