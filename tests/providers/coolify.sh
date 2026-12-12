@@ -259,6 +259,19 @@ expect "has: blog gives its uuid" "$(coolify_has blog)" app-blog
 coolify_has app-shop >/dev/null && ok "has: by uuid" || fail "has: by uuid" "not found"
 coolify_has nope >/dev/null && fail "has: nope" "found" || ok "has: unknown app"
 
+# --- history: the last deployments as a table (deploys history) ---
+reset
+out="$(table() { cat; }; coolify_history shop 4 2>&1)"
+expect "history: header" "$(echo "$out" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tENV\tTOOK')"
+expect "history: n asked as take" "$(calls 'app-shop?skip=0&take=4')" 1
+expect "history: a PR preview from a push" "$(echo "$out" | sed -n 2p)" "$(printf '2026-11-02 11:00\tfinished\t9999999\twebhook\tpr-7\t125s')"
+expect "history: running, HEAD is no commit, no TOOK" "$(echo "$out" | sed -n 3p | cut -f2-6)" "$(printf 'in_progress\t-\tapi\tproduction\t-')"
+expect "history: a failed rollback, an offset time read as UTC" "$(echo "$out" | sed -n 4p)" "$(printf '2026-11-01 10:00\tfailed\t2222222\trollback\tproduction\t30s')"
+expect "history: canceled from the dashboard" "$(echo "$out" | sed -n 5p | cut -f2,4,6)" "$(printf 'cancelled-by-user\tmanual\t9s')"
+( coolify_history shop abc ) >/dev/null 2>&1; expect "history: a non-number is refused" "$?" 1
+reset; ( table() { cat; }; coolify_history shop 250 >/dev/null 2>&1 )
+expect "history: more than 100 is asked as 100" "$(calls 'take=100')" 1
+
 # --- 401 / 403: a wrong token is an error with a reason, never an empty list ---
 reset
 out="$(FAKE_STATUS=401 coolify_json 2>&1)"; rc=$?

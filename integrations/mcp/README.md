@@ -101,6 +101,7 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_changed` | `deploys changed --json` | Projects with commits or PRs that are not live yet. |
 | `deploys_plan` | `deploys deploy-changed --json` (no `--yes`) | What a daily deploy would start: project, commit, commits waiting, risk. Starts nothing. No cost estimate (see `deploys_simulate`). |
 | `deploys_cost` | `deploys plan --json` | Estimate: what the next deploy would start, a price per project and the sum; window and budget. Starts nothing. |
+| `deploys_costs` | `deploys costs N` | Vercel's billed charges per day, per month and per project (`days` 1–90, default 7); a day that could not be read counts in `missingDays`, not as $0. Vercel only. Read-only. |
 | `deploys_idle(days?)` | `deploys idle --days <n> --json` | Projects with no deploy for N days (default 90): candidates to pause. Nothing is paused. |
 | `deploys_digest(days?)` | `deploys digest --days <n> --json` | The last N days (default 7) from the journal: deploys, failures and their rate, rollbacks, forced starts, busiest day, estimated saving. Read-only. |
 | `deploys_freeze()` | `deploys freeze status --json` | Are deploys closed now by the closed times of `window.json`, and which times are set. Read-only: no time is added or removed. |
@@ -144,6 +145,9 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_journal_report(month?)` | `deploys journal report [--month YYYY-MM]` | What happened in a month, as Markdown, from the local journal. |
 | `deploys_journal_search(project?, since?, result?, query?, limit?)` | `deploys journal export [--since D] [--project p]` | Search the local journal: newest first, filtered by project, date, result (`failed`, `rollback`, `forced` …) and text. Framed as untrusted data (a forced deploy's reason was typed by a person); secrets are masked. Read-only. |
 | `deploys_journal_verify()` | `deploys journal verify --json` | Is the journal's hash chain intact? `{lines, linked, unlinked, broken}`. Read-only. |
+| `deploys_journal_check(limit?)` | `deploys journal-check --limit N --json` | The journal's lines checked for broken lines, bad or future times, unknown results, order and doubles: `{lines, problems, byKind, list}`. Exit 1 on a problem comes back as a warning. Read-only. |
+| `deploys_tips()` | `deploys tips --json` | Hints on commands this Mac has never used: `[{name, command, text}]`. Suggestions for the human; nothing is set up. Read-only. |
+| `deploys_team_budgets(warn?)` | `deploys team-budget status --warn N --json` | The monthly limit per Vercel team, the spend so far and a forecast with `near`/`over`. Read-only: no limit is set. |
 | `deploys_rollback_preview(project)` | `deploys history <p> 5 --json`, `deploys rollback <p> --dry-run --json` | What a rollback would do: the current deploy and the one production would go back to (the host's own choice where it can name it, `targetFrom` says which). Rolls nothing back; the rollback stays a separate step the human confirms. |
 | `deploys_status(project?)` | `deploys status --json` | What is building, and the newest state of each project (failed ones too). With `project`: only that one, via `--no-github` (no GitHub calls), to follow a deploy. |
 | `deploys_list(platform?, query?, limit?)` | `deploys list --json` | Every project with its platform, repo, branch and auto-deploy flag. No GitHub calls. The filters narrow the list before it is cut to fit (`deploys_changed` and `deploys_status` take them too; `deploys_status` also `only_failed`). |
