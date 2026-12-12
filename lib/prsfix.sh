@@ -172,8 +172,11 @@ prs_resolve() {  # prs_resolve <row json>
   repo="$(jq -r .repo <<<"$1")"; base="$(jq -r .base <<<"$1")"; head="$(jq -r .head <<<"$1")"; oid="$(jq -r .headOid <<<"$1")"
   slug="$(sc_slug "$repo")"; cache="$PRS_CACHE/$slug.git"; PRS_R=failed; PRS_D=""
   mkdir -p "$PRS_CACHE"
+  # A full clone: a partial one (blob:none) fetches file contents later by id, and GitHub refuses that for objects no
+  # longer on a branch ("not our ref"), so the merge failed. Old partial clones are replaced.
+  if [ -d "$cache" ] && [ "$(git -C "$cache" config --get remote.origin.promisor 2>/dev/null)" = true ]; then rm -rf "$cache"; fi
   if [ ! -d "$cache" ]; then
-    prs_git clone -q --bare --filter=blob:none "$(prs_remote_url "$repo")" "$cache" </dev/null >/dev/null 2>&1 \
+    prs_git clone -q --bare "$(prs_remote_url "$repo")" "$cache" </dev/null >/dev/null 2>&1 \
       || { rm -rf "$cache"; PRS_R=moved; PRS_D="could not clone $repo"; return; }
   fi
   prs_git -C "$cache" fetch -q --no-tags origin "+refs/heads/$base:refs/remotes/origin/$base" "+refs/heads/$head:refs/remotes/origin/$head" </dev/null >/dev/null 2>&1 \
@@ -195,7 +198,10 @@ prs_resolve() {  # prs_resolve <row json>
   fi
   if ! out="$(prs_git ${ident[@]+"${ident[@]}"} -C "$wt" merge -q --no-ff --no-edit -m "Merge $base into $head (deploys prs)" "refs/remotes/origin/$base" </dev/null 2>&1)"; then
     files="$(git -C "$wt" diff --name-only --diff-filter=U 2>/dev/null)"
-    if [ -z "$files" ]; then PRS_D="git merge failed without conflicts: $({ grep -m1 -E '^(error|fatal):' <<<"$out" || tail -1 <<<"$out"; } | cut -c1-120)"
+    if [ -z "$files" ] && grep -qE 'not our ref|promisor|unable to read|missing (blob|tree)' <<<"$out"; then
+      PRS_R=moved; PRS_D="the local clone was incomplete; cloned again next pass"
+      git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; rm -rf "$tmp" "$cache"; return
+    elif [ -z "$files" ]; then PRS_D="git merge failed without conflicts: $({ grep -m1 -E '^(error|fatal):' <<<"$out" || tail -1 <<<"$out"; } | cut -c1-120)"
     elif [ -z "$(sc_claude_bin)" ]; then PRS_D="conflicts in $(echo "$files" | wc -l | tr -d ' ') files and the Claude Code CLI is not installed"
     else
       prs_put --argjson n "$(wc -l <<<"$files" | tr -d ' ')" 'if .running != null then .running.files = $n else . end'
