@@ -281,7 +281,8 @@ coolify_json() {
          lastAt:($new.created_at | t), lastState:($new.status // null),
          lastSha:(($live.commit // null) | if . == "HEAD" then null else . end),
          lastMsg:(($live.commit_message // null) | if . then split("\n")[0] else null end),
-         fetchError:(._d.fetchError // null), phase:($new.status // null | phase)} ]
+         fetchError:(._d.fetchError // null), phase:($new.status // null | phase),
+         latestId:($new.deployment_uuid // null), latestSha:(($new.commit // null) | if . == "HEAD" then null else . end)} ]
     | sort_by((.name // "") | ascii_downcase)'
 }
 
@@ -485,14 +486,26 @@ coolify_cancel() {
 # Back to the commit before the one that is live: the newest finished production deployment
 # older than the live one, with another commit. Coolify allows only such commits (or image tags
 # still on the server), and reuses the image when it is still there: then nothing is built.
-coolify_rollback() {
-  local id list target images local_img="" out
+# coolify_rollback_target <app>: the deployment whose commit a rollback goes back to (reads only), as
+# {id, sha, createdAt (epoch s), wasLive, liveId}: the newest finished deployment of another commit than the
+# live one. `deploys rollback --dry-run` shows it; coolify_rollback goes back to its commit.
+coolify_rollback_target() {
+  local id list t
   id="$(coolify_id_of "$1")" || die "Coolify application $1 not found"
   list="$(coolify_call GET "/deployments/applications/$id?take=50")" || die "Coolify: could not read the deployments of $1"
-  target="$(echo "$list" | jq -r "$COOLIFY_JQ"'[(.deployments // []) | prod | .[] | select(.status == "finished")] as $f
-    | ($f[0].commit // null) as $live
-    | [$f[1:][] | select(.rollback != true and .commit != $live and .commit != "HEAD" and (.commit // "") != "")][0].commit // empty')"
-  [ -n "$target" ] || die "Coolify: $1 has no earlier finished deployment of another commit to go back to"
+  t="$(echo "$list" | jq -c "$COOLIFY_JQ"'[(.deployments // []) | prod | .[] | select(.status == "finished")] as $f
+    | ($f[0] // {}) as $l | ($l.commit // null) as $live
+    | [$f[1:][] | select(.rollback != true and .commit != $live and .commit != "HEAD" and (.commit // "") != "")][0] // empty
+    | {id:(.deployment_uuid // null), sha:.commit, createdAt:(.created_at | t), wasLive:true, liveId:($l.deployment_uuid // null)}')"
+  [ -n "$t" ] || die "Coolify: $1 has no earlier finished deployment of another commit to go back to"
+  printf '%s\n' "$t"
+}
+
+coolify_rollback() {
+  local id target images local_img="" out
+  target="$(coolify_rollback_target "$1" | jq -r '.sha // empty')"
+  [ -n "$target" ] || exit 1
+  id="$(coolify_id_of "$1")" || die "Coolify application $1 not found"
   images="$(coolify_call GET "/applications/$id/rollback-images" 2>/dev/null)" || images=""
   [ -n "$images" ] && echo "$images" | jq -e --arg t "$target" '.images[]? | select(.tag == $t)' >/dev/null 2>&1 && local_img=1
   if ! out="$(coolify_call POST "/applications/$id/rollback" "$(jq -nc --arg c "$target" '{commit:$c}')" 2>&1)"; then

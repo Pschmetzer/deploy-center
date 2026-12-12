@@ -10,6 +10,8 @@
   "command.openDashboard": "Dashboard öffnen",
   "command.showLog": "Build-Log zeigen",
   "command.copyForAi": "Build-Fehler für KI kopieren",
+  "command.showChanges": "Wartende Änderungen zeigen",
+  "command.snooze": "Wartendes Projekt zurückstellen",
   "command.copyNotes": "Release Notes kopieren",
   "config.cliPath.markdownDescription": "Voller Pfad zum Befehl `deploys`. Leer: der in `/Applications/Deploy Center.app`, dann `~/Applications`, dann `PATH`.",
   "config.scope.description": "Welche Projekte Statusleiste und Baum zeigen.",

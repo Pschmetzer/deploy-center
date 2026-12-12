@@ -78,7 +78,7 @@ through and is journaled, like a closed window.
 
 Each file is read with `gh api repos/<repo>/contents/deploy-center.json` and kept for ten minutes
 in `~/.config/deploys/team-cache/`. If GitHub cannot be reached, the saved copy is used and
-marked as stale. Read again now with `deploys team refresh` or `deploys config --refresh` (or `DEPLOYS_TEAM_REFRESH=1` in any command); the cache age is `DEPLOYS_TEAM_TTL` seconds (default 600). Asking again about an unchanged file costs no GitHub budget (ETag). The folder is yours only (mode 700), because what is in it sets approvals and observers. A remembered name that is not a GitHub `owner/name` is listed with the reason, not dropped.
+marked as stale. Read again now with `deploys team refresh` or `deploys config --refresh` (or `DEPLOYS_TEAM_REFRESH=1` in any command); the cache age is `DEPLOYS_TEAM_TTL` seconds (default 600). Asking again about an unchanged file costs no GitHub budget (ETag). The folder is yours only (mode 700), because what is in it sets approvals and observers. `deploys team refresh` also names a remembered repo that is not a GitHub `owner/name` (a GitLab path), with the reason.
 
 `deploys team validate deploy-center.json` checks a file before you commit it (unknown keys, wrong types; no network). `deploys team doctor` reads every shared repo anew and says who you are, which files cannot be read and what is wrong in them. Both exit 1 when something is wrong.
 

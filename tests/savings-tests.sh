@@ -164,7 +164,7 @@ expect "CLI-041: without gh, each GitHub project says so (no stop for all)" \
 ); fails=$?
 
 (
-  SV_CACHE="$tmp/cache"; SV_TTL=600
+  export SV_CACHE="$tmp/cache" SV_TTL=600
   sv_projects() { echo '[{"platform":"vercel","name":"web","id":"web","repo":"me/web","ref":"main","auto":true,"offAt":null},
                          {"platform":"render","name":"svc","id":"srv-x","repo":"me/svc","ref":"main","auto":true,"offAt":null}]'; }
   sv_pushes() { echo "$1" >> "$tmp/pushes.log"; echo '{"basis":"pushes","list":[]}'; }
@@ -177,7 +177,7 @@ expect "CLI-041: without gh, each GitHub project says so (no stop for all)" \
   sv_facts simulate 7 >/dev/null
   expect "cache: another window is read anew" "$(grep -c . "$tmp/pushes.log")" "4"
   rm -rf "$SV_CACHE"; : > "$tmp/pushes.log"
-  one="$(SV_ONLY_PROJECT=svc; sv_facts simulate 30 | sv_simulate_from)"
+  one="$(export SV_ONLY_PROJECT=svc; sv_facts simulate 30 | sv_simulate_from)"
   expect "--project: only its pushes are read, only its row" "$(cat "$tmp/pushes.log"):$(echo "$one" | jq -c '[.projects[].name, .filter.project]')" 'me/svc:["svc","svc"]'
   expect "--project: an unknown name is said, not an empty report" "$( (savings_main simulate --project nope) 2>&1 | grep -c 'No project matches --project nope')" "1"
   expect "--platform: narrows the text report" "$(savings_main simulate --platform render | grep -c '(vercel)')" "0"

@@ -6,7 +6,8 @@
 #
 # ↵ shows the project in Deploy Center (deploycenter://select?project=…), ⌘↵ opens its site
 # (the arg is "open <platform>:<name>" for deploys-open.sh), ⌥↵ on a failed build copies its first error
-# (the arg is "error <platform>:<name>" for deploys-error.sh). Set up in Alfred: a Script Filter (bash,
+# (the arg is "error <platform>:<name>" for deploys-error.sh), ⌃↵ on a waiting project copies its release notes
+# (the arg is "notes <platform>:<name>" for deploys-notes.sh). Set up in Alfred: a Script Filter (bash,
 # "with input as argv") that runs this file with "$1", then an Open URL action for ↵ and a Run
 # Script action with deploys-open.sh for ⌘. See README.md.
 #
@@ -58,5 +59,8 @@ jq -c --arg q "$query" --argjson waiting "$waiting" '
       mods: {cmd: {arg: "open \(.platform):\(.name)", subtitle: "Open the site"},
              # ⌥↵ copies the first error of a failed build (deploys-error.sh), ready for Claude Code, Cursor or a chat.
              alt: (if failed then {arg: "error \(.platform):\(.name)", subtitle: "Copy the build error for Claude Code, Cursor or a chat", valid: true}
-                   else {subtitle: "Only a failed build has an error to copy", valid: false} end)}
+                   else {subtitle: "Only a failed build has an error to copy", valid: false} end),
+             # ⌃↵ copies the release notes of what waits (deploys-notes.sh).
+             ctrl: (if .changed then {arg: "notes \(.platform):\(.name)", subtitle: "Copy the release notes of what waits", valid: true}
+                    else {subtitle: "Nothing waits: no release notes to copy", valid: false} end)}
     }) end)}' <<<"$out"
