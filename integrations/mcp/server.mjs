@@ -25,6 +25,7 @@
 //   DEPLOYS_MCP_WRITE_TIMEOUT   seconds for a deploy or rollback to start (default 300)
 //   DEPLOYS_MCP_SLOW_TIMEOUT    seconds for simulate and ledger, which make many GitHub calls (default 300)
 //   DEPLOYS_MCP_MAX_OUTPUT      characters returned per call (default 20000)
+//   DEPLOYS_MCP_MAX_PARALLEL    reading `deploys` runs at once; more wait their turn (default 3)
 
 import { spawn } from "node:child_process";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -158,13 +159,49 @@ process.stdin.on("close", () => shutdown(0));
 // buffer), so a long build log still ends with the real error. `cut` counts what was dropped.
 // The client's cancellation of the call that runs (an AbortSignal per request) reaches every `deploys` it starts.
 const callSignal = new AsyncLocalStorage();
-function runDeploys(args, { timeoutMs = TIMEOUT_MS, keep = "head" } = {}) {
+
+// At most DEPLOYS_MCP_MAX_PARALLEL (default 3) reading `deploys` at once: an agent that calls ten tools together
+// would otherwise start ten CLIs, each with jq, gh and curl. The others wait their turn; the timeout starts with
+// the run. A deploy, rollback or cancel does not wait behind reads (queue: false); writes are one at a time anyway.
+const MAX_PARALLEL = posInt(process.env.DEPLOYS_MCP_MAX_PARALLEL, 3);
+let active = 0;
+const waiters = [];
+function takeTurn(signal) {
+  if (active < MAX_PARALLEL) {
+    active++;
+    return Promise.resolve(true);
+  }
+  return new Promise((resolve) => {
+    const w = { go: () => { signal?.removeEventListener("abort", gone); resolve(true); } };
+    // A call the client cancels while it waits leaves the line without ever starting.
+    const gone = () => { const i = waiters.indexOf(w); if (i >= 0) waiters.splice(i, 1); resolve(false); };
+    waiters.push(w);
+    if (signal?.aborted) gone(); else signal?.addEventListener("abort", gone, { once: true });
+  });
+}
+function endTurn() {
+  const next = waiters.shift();
+  if (next) next.go(); // the place passes on; active stays the same
+  else active--;
+}
+
+async function runDeploys(args, { timeoutMs = TIMEOUT_MS, keep = "head", queue = true } = {}) {
   const bin = findDeploys();
   if (!bin) {
     throw new ToolError(
       "The deploys CLI was not found. Set DEPLOYS_BIN, put deploys on PATH, or install Deploy Center in /Applications.",
     );
   }
+  if (!queue) return spawnDeploys(bin, args, timeoutMs, keep);
+  if (!(await takeTurn(callSignal.getStore()))) return { code: null, timedOut: true, aborted: true, stdout: "", stderr: "", cut: 0 };
+  try {
+    return await spawnDeploys(bin, args, timeoutMs, keep);
+  } finally {
+    endTurn();
+  }
+}
+
+function spawnDeploys(bin, args, timeoutMs, keep) {
   return new Promise((resolve) => {
     // An argument array, no shell. Its own process group, so a timeout also stops the vercel,
     // gh or curl it started, which would otherwise keep the pipes open.
@@ -1743,7 +1780,7 @@ async function startOne(args, platform, name) {
   const stamp = reserveStart();
   let r;
   try {
-    r = await runDeploys(args, { timeoutMs: WRITE_TIMEOUT_MS });
+    r = await runDeploys(args, { timeoutMs: WRITE_TIMEOUT_MS, queue: false });
   } catch (e) {
     releaseStart(stamp);
     throw e;
@@ -2002,7 +2039,7 @@ if (ALLOW_DEPLOY) {
           await confirmWithHuman(`Stop the build ${id} of ${platform}:${name} now.`, "The build ends; what is live now stays live. Confirm?");
           // Not counted against the caps: stopping a build starts nothing.
           const args = ["cancel", `${platform}:${name}`, id];
-          const r = await runDeploys(args, { timeoutMs: WRITE_TIMEOUT_MS });
+          const r = await runDeploys(args, { timeoutMs: WRITE_TIMEOUT_MS, queue: false });
           if (r.timedOut || r.code !== 0) throw new ToolError(describeFailure(args, r, WRITE_TIMEOUT_MS));
           let d = {};
           try { d = JSON.parse(r.stdout); } catch { /* a provider that prints a line for people */ }
