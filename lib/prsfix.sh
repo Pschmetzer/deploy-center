@@ -161,7 +161,7 @@ $3
 PROMPT
 }
 
-PRS_R="" PRS_D=""   # the result of prs_resolve: pushed|failed|moved and a detail
+PRS_R="" PRS_D=""   # the result of prs_resolve: pushed|failed, or moved (no attempt: tried again in the next pass), and a detail
 prs_resolve() {  # prs_resolve <row json>
   local repo base head oid slug cache tmp wt files f bad report sha how
   repo="$(jq -r .repo <<<"$1")"; base="$(jq -r .base <<<"$1")"; head="$(jq -r .head <<<"$1")"; oid="$(jq -r .headOid <<<"$1")"
@@ -169,10 +169,10 @@ prs_resolve() {  # prs_resolve <row json>
   mkdir -p "$PRS_CACHE"
   if [ ! -d "$cache" ]; then
     prs_git clone -q --bare --filter=blob:none "$(prs_remote_url "$repo")" "$cache" </dev/null >/dev/null 2>&1 \
-      || { rm -rf "$cache"; PRS_D="could not clone $repo"; return; }
+      || { rm -rf "$cache"; PRS_R=moved; PRS_D="could not clone $repo"; return; }
   fi
   prs_git -C "$cache" fetch -q --no-tags origin "+refs/heads/$base:refs/remotes/origin/$base" "+refs/heads/$head:refs/remotes/origin/$head" </dev/null >/dev/null 2>&1 \
-    || { PRS_D="could not fetch $base and $head"; return; }
+    || { PRS_R=moved; PRS_D="could not fetch $base and $head"; return; }
   if [ "$(git -C "$cache" rev-parse "refs/remotes/origin/$head" 2>/dev/null)" != "$oid" ]; then PRS_R=moved; PRS_D="the branch moved since GitHub was read"; return; fi
   # A stopped run leaves its folder behind: those older than 6 hours go first (and their worktree entries).
   find "${TMPDIR:-/tmp}" -mindepth 1 -maxdepth 1 -type d -name 'deploys-prs.*' -mmin +360 -exec rm -rf {} + 2>/dev/null || true
@@ -190,9 +190,10 @@ prs_resolve() {  # prs_resolve <row json>
   fi
   if ! out="$(prs_git ${ident[@]+"${ident[@]}"} -C "$wt" merge -q --no-ff --no-edit -m "Merge $base into $head (deploys prs)" "refs/remotes/origin/$base" </dev/null 2>&1)"; then
     files="$(git -C "$wt" diff --name-only --diff-filter=U 2>/dev/null)"
-    if [ -z "$files" ]; then PRS_D="git merge failed without conflicts: $(printf '%s' "$out" | tail -1 | cut -c1-120)"
+    if [ -z "$files" ]; then PRS_D="git merge failed without conflicts: $({ grep -m1 -E '^(error|fatal):' <<<"$out" || tail -1 <<<"$out"; } | cut -c1-120)"
     elif [ -z "$(sc_claude_bin)" ]; then PRS_D="conflicts in $(echo "$files" | wc -l | tr -d ' ') files and the Claude Code CLI is not installed"
     else
+      prs_put --argjson n "$(wc -l <<<"$files" | tr -d ' ')" 'if .running != null then .running.files = $n else . end'
       if [ -n "$cfg" ]; then
         prscheck_deps "$PRSCHECK_DIR/$slug" "$wt"
         report="$(prscheck_claude "$wt" "$(prs_prompt "$base" "$head" "$files")
@@ -218,7 +219,9 @@ The check that has to pass before the merge: $run (run its parts one at a time, 
   fi
   sha="$(git -C "$wt" rev-parse HEAD)"
   # A normal push: when someone pushed in the meantime it is refused, and the next pass tries the new head.
-  if prs_git -C "$wt" push -q origin "HEAD:refs/heads/$head" </dev/null >/dev/null 2>&1; then PRS_R=pushed; PRS_D="merged $base into $head ($how), pushed ${sha:0:7}"
+  # A second try after a moment: a resolve by Claude is not thrown away for one network error.
+  if prs_git -C "$wt" push -q origin "HEAD:refs/heads/$head" </dev/null >/dev/null 2>&1 \
+     || { sleep 10; prs_git -C "$wt" push -q origin "HEAD:refs/heads/$head" </dev/null >/dev/null 2>&1; }; then PRS_R=pushed; PRS_D="merged $base into $head ($how), pushed ${sha:0:7}"
   else PRS_D="the push was refused (the branch moved?)"; fi
   git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1 || true; rm -rf "$tmp"
 }
@@ -294,7 +297,9 @@ prs_run() {  # prs_run <dry: 1 or "">
     if [ -z "$dry" ] && ! jq -e '.autoResolve' <<<"$conf" >/dev/null; then prs_skip "$row" "autoResolve is off"; continue; fi
     if [ "$(jq -r .cross <<<"$row")" = true ]; then prs_skip "$row" "the branch is in a fork"; continue; fi
     if printf '%s\n' "$busy" | grep -qxF "$repo$(printf '\t')$(jq -r .head <<<"$row")"; then prs_skip "$row" "a Claude Code session on this Mac is working on this branch"; continue; fi
-    if prs_tried "$kind" "$key"; then prs_skip "$row" "tried once at this commit"; continue; fi
+    # An update costs nothing and fails for passing reasons: tried again after 6 hours.
+    local after=0; [ "$kind" = update ] && after=21600
+    if prs_tried "$kind" "$key" "$after"; then prs_skip "$row" "tried once at this commit"; continue; fi
     day="$(prs_day_count)"
     if [ "$perRun" -gt 0 ] && [ "$n" -ge "$perRun" ]; then prs_skip "$row" "cap of $perRun per pass reached"; continue; fi
     if [ "$perDay" -gt 0 ] && [ "$day" -ge "$perDay" ]; then prs_skip "$row" "cap of $perDay per day reached"; continue; fi

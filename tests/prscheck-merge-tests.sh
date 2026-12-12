@@ -118,10 +118,23 @@ jq -c '.data.search.nodes[0] += {reviewDecision: "REVIEW_REQUIRED", mergeStateSt
 expect "review required: blocked with the reason" "$(cli prs --json | jq -r '.prs[0] | "\(.state): \(.why)"')" "blocked: a review is required"
 mv "$tmp/bin/gh.was" "$tmp/bin/gh"
 
+# A check that fails once and passes the second time blames nobody.
+br feat/flaky flaky.txt; answer 7:feat/flaky
+cli prs check acme/app 'if test -e flaky.txt && ! test -e "$HOME/flaked"; then touch "$HOME/flaked"; exit 1; fi' >/dev/null
+out="$(cli prs run --yes)"
+expect "flaky check: said" "$(grep -c '#7 passed on a second run' <<<"$out")" 1
+expect "flaky check: no failure status, merge tried" "$(grep -c "^$(oid feat/flaky) failure" "$tmp/status.log"):$(grep -c 'pr merge 7 ' "$tmp/gh.log")" 0:1
+
 # Which line of the log names the failure.
 PRS_FILE=/dev/null CONFIG_DIR="$tmp/config" . lib/prscheck.sh
 printf '0 errors so far\nnpm warn error-prone package\n FAIL  tests/a.test.ts > adds\nnote: done\n' > "$tmp/x.log"
 expect "why: the FAIL line, not the noise" "$(prscheck_why "$tmp/x")" "FAIL  tests/a.test.ts > adds"
+
+# An install is due when a package.json asks for something new, not when a script is renamed.
+d="$tmp/hash"; mkdir -p "$d/packages/a"; printf '{"scripts":{"a":"x"},"dependencies":{"x":"1"}}' > "$d/packages/a/package.json"
+h1="$(prscheck_lockhash "$d")"; printf '{"scripts":{"b":"y"},"dependencies":{"x":"1"}}' > "$d/packages/a/package.json"
+h2="$(prscheck_lockhash "$d")"; printf '{"dependencies":{"x":"2"}}' > "$d/packages/a/package.json"
+expect "install hash: workspace dependencies only" "$([ "$h1" = "$h2" ] && [ "$h2" != "$(prscheck_lockhash "$d")" ] && echo yes)" yes
 
 # Claude's fix: its "RESULT: PASS" is not enough, the check is run again before the push.
 SCAN_TOOLS=(Read "Bash(npm test*)")

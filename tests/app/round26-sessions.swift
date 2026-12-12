@@ -15,7 +15,7 @@ import AppKit
     // 2: the sessions window has its own group in the shortcut list.
     let g = ShortcutCatalog.groups.first { $0.name == L("Claude Code sessions", "Claude-Code-Sitzungen") }
     expect("26-2 group", g != nil, true)
-    expect("26-2 keys", g?.entries.map(\.keys) ?? [], ["⌘F", "⌘R", "⌘J", "esc"])
+    expect("26-2 keys", g?.entries.map(\.keys) ?? [], ["⌘F", "⌘R", "⌘J", "⌘]  /  ⌘[", "esc"])
 }
 
 @MainActor func suite_round26_stopall() {

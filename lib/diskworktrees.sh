@@ -133,7 +133,7 @@ disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
   # A worktree of the same name retired earlier keeps its backup: the ref and the folder get a number.
   # The folder is made here (mkdir without -p fails when it is there), so two retirements at once never share a name.
   local b="$name" i=1
-  mkdir -p "$DISK_DIR/backup" || return 1
+  mkdir -p "$DISK_DIR/backup" && chmod 700 "$DISK_DIR/backup" || return 1
   while git -C "$repo" rev-parse -q --verify "refs/deploy-center/backup/$name" >/dev/null 2>&1 || ! mkdir "$DISK_DIR/backup/$name" 2>/dev/null; do
     i=$(( i + 1 )); name="$b-$i"
     [ "$i" -le 1000 ] || return 1
@@ -155,7 +155,8 @@ disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
   fi
   # A worktree without ignored files leaves no empty folder behind.
   rmdir "$DISK_DIR/backup/$name" 2>/dev/null || true
-  git -C "$repo" worktree remove --force "$wt" || return 1
+  # Without --force: git looks once more, and keeps a worktree with anything changed or new since the backup.
+  git -C "$repo" worktree remove "$wt" || return 1
   git -C "$repo" worktree prune 2>/dev/null || true
 }
 

@@ -517,7 +517,7 @@ disk_free_main() {
     fi
     return 0
   fi
-  mkdir -p "$DISK_DIR"
+  mkdir -p "$DISK_DIR"; disk_log_trim
   local before after failed results out="$DISK_DIR/free.$$" pid
   before="$(disk_free_kb)"
   # A subshell owns the lock from the moment it takes it: its EXIT trap writes last-free and releases it, also when it
@@ -730,16 +730,22 @@ disk_clear_main() {
   [ "$ok" = true ]
 }
 
+# `disk clear <id>`: each id to the file that knows it.
+disk_clear_any() {
+  case " $* " in *" sim-runtimes "*|*" docker-volumes "*|*" hf-old "*|*" media-caches "*) disk_clear_more "$@" ;; *" dedupe "*) disk_dedupe_main "$@" ;; *" git-share "*) disk_gitshare_main "$@" ;; *" compress "*) disk_compress_main "$@" ;; *" archive-projects "*) disk_archive_main "$@" ;; *" repo-copies "*|*" app-copies "*) disk_copies_main "$@" ;; *) disk_clear_main "$@" ;; esac
+}
+
 disk_main() {
   local refresh=0 a
   case "${1:-}" in
     free) shift; disk_free_main "$@"; return ;;
-    clear) shift; case " $* " in *" sim-runtimes "*|*" docker-volumes "*|*" hf-old "*|*" media-caches "*) disk_clear_more "$@" ;; *" dedupe "*) disk_dedupe_main "$@" ;; *" git-share "*) disk_gitshare_main "$@" ;; *" compress "*) disk_compress_main "$@" ;; *" archive-projects "*) disk_archive_main "$@" ;; *" repo-copies "*|*" app-copies "*) disk_copies_main "$@" ;; *) disk_clear_main "$@" ;; esac; return ;;
+    clear) shift; case " $* " in *" --yes "*) disk_locked disk_clear_any "$@" ;; *) disk_clear_any "$@" ;; esac; return ;;
     dupes) shift; disk_dupes_main "$@"; return ;;
-    idle) shift; declare -F disk_idle_main >/dev/null || die "lib/diskidle.sh is missing next to deploys."; disk_idle_main "$@"; return ;;
+    idle) shift; declare -F disk_idle_main >/dev/null || die "lib/diskidle.sh is missing next to deploys."
+      case "${1:-} $* " in "apply "*" --yes "*) disk_locked disk_idle_main "$@" ;; *) disk_idle_main "$@" ;; esac; return ;;
     large|apps|large-scan) declare -F disk_large_main >/dev/null || die "lib/disklarge.sh is missing next to deploys."
       case "$1" in large) shift; disk_large_main "$@" ;; apps) shift; disk_apps_main "$@" ;; *) disk_large_scan ;; esac; return ;;
-    restore) shift; disk_restore_main "$@"; return ;;
+    restore) shift; if [ -n "${1:-}" ] && [ "${1:-}" != --json ]; then disk_locked disk_restore_main "$@"; else disk_restore_main "$@"; fi; return ;;
     old-worktrees) local x sc=claude; for x in "${@:2}"; do case "$x" in --json) ;; --named) sc=named ;; *) die "Usage: deploys disk old-worktrees [--named] [--json]" ;; esac; done
       if [ "${json:-0}" = 1 ]; then disk_old_worktrees "$sc" | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {status:.[0], reason:.[1], path:.[2], repo:.[3]})'
       else disk_old_worktrees "$sc" | awk -F'\t' '{printf "%-9s %-14s %s\n", $1, $2, $3}'; fi; return ;;
@@ -749,8 +755,7 @@ disk_main() {
       case "${2:-}" in
         "") [ "$(disk_cfg .autoAll)" = true ] && echo on || echo off; return 0 ;;
         # On also turns on the automatic run below the free-space limit; off turns that off again only when on did it.
-        on|off) mkdir -p "$CONFIG_DIR"; [ -f "$CONFIG_DIR/disk.json" ] || echo '{}' > "$CONFIG_DIR/disk.json"
-          jq --argjson v "$([ "$2" = on ] && echo true || echo false)" '.autoAll = $v | if $v then (if .auto == true then . else .auto = true | .autoByAll = true end) else (if .autoByAll then .auto = false else . end) | del(.autoByAll) end' "$CONFIG_DIR/disk.json" > "$CONFIG_DIR/disk.json.new" && mv -f "$CONFIG_DIR/disk.json.new" "$CONFIG_DIR/disk.json"
+        on|off) disk_cfg_set --argjson v "$([ "$2" = on ] && echo true || echo false)" '.autoAll = $v | if $v then (if .auto == true then . else .auto = true | .autoByAll = true end) else (if .autoByAll then .auto = false else . end) | del(.autoByAll) end'
           [ "$2" = on ] && echo "On: once a day, and when space runs low, the perf agent also deletes old Claude transcripts (kept packed for 7 days), unused and merged worktrees (changes and .env backed up), node_modules of idle projects, idle extra clones of a repo (bundle first), old logs and Mail attachment copies, and moves old app copies and installers older than 14 days to the Trash. What goes where: docs/CLI.md, Disk." || echo "Off: those go only by click."
           return 0 ;;
         *) die "Usage: deploys disk auto-all [on|off]" ;;
@@ -758,8 +763,7 @@ disk_main() {
     transcript-days)
       if [ -z "${2:-}" ]; then disk_transcript_days; return 0; fi
       [[ "$2" =~ ^[0-9]+$ ]] && [ "$2" -ge 1 ] && [ "$2" -le 365 ] || die "Usage: deploys disk transcript-days <1-365>"
-      mkdir -p "$CONFIG_DIR"; [ -f "$CONFIG_DIR/disk.json" ] || echo '{}' > "$CONFIG_DIR/disk.json"
-      jq --argjson d "$2" '.transcriptDays = $d' "$CONFIG_DIR/disk.json" > "$CONFIG_DIR/disk.json.new" && mv -f "$CONFIG_DIR/disk.json.new" "$CONFIG_DIR/disk.json"
+      disk_cfg_set --argjson d "$2" '.transcriptDays = $d' || return 1
       echo "Claude Code transcripts older than $2 days now go with disk free."; return 0 ;;
     schedule) shift; disk_schedule "$@"; return ;;
     tick) disk_tick; return ;;

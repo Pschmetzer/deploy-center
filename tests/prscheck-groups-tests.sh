@@ -114,7 +114,7 @@ expect "bisect: #6 not merged" "$(merged 6)" 0
 expect "bisect: failure status on #6 only" "$(grep -c ' failure$' "$tmp/status.log")$(grep -c "^$(oid g6) failure" "$tmp/status.log")" 11
 expect "bisect: #7-#12 wait for the next pass" "$(for i in 7 8 9 10 11 12; do merged "$i"; done | tr -d '\n')" 000000
 # 12 fails, 6 fails, 3 passes, 4 passes, 5 passes: 5 builds (one by one it would be up to 12).
-expect "bisect: about log2(n) builds" "$(runs)" 5
+expect "bisect: about log2(n) builds, and one to confirm the red" "$(runs)" 6
 expect "bisect: the reason is the failing run's" "$(grep -c 'check acme/big#6: failed – .*broken' <<<"$out")" 1
 
 # A green group: one build.

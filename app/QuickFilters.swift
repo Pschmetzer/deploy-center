@@ -109,7 +109,8 @@ enum QuickFilter: CaseIterable {
     func count(in items: [Item]) -> Int {
         switch self {
         case .failed: return items.filter { Row.keyFigure($0) == .failed }.count
-        case .waiting: return items.filter { $0.hasNewCommits }.count
+        // Store.isWaiting's rule (the caller passes no hidden rows), so chip, tab and title agree.
+        case .waiting: return items.filter { $0.hasNewCommits && $0.state == .idle && $0.deployable }.count
         case .running: return items.filter { $0.state.isActive }.count
         }
     }
