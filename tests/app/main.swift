@@ -71,6 +71,7 @@ MainActor.assumeIsolated {
     suite_round31_tokens()
     suite_round31_stale()
     suite_round31_template()
+    suite_round31_report()
     suite_round27_wait()
     suite_round27_name()
     suite_round27_endedresume()
