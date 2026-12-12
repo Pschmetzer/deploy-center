@@ -331,6 +331,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
       { label: t("$(output) Show log"), description: p.failed ? t("the newest build failed") : undefined, id: "log" },
       { label: t("$(markdown) Copy release notes"), id: "notes" },
     ];
+    if (p.waiting) items.push({ label: t("$(git-compare) Show waiting changes"), description: t("commits and files that are not live yet"), id: "changes" });
     const preview: Item | null = canPreview(p) ? { label: t("$(eye) Deploy preview…"), description: t("production stays as it is"), id: "preview" } : null;
     if (p.waiting && preview) items.unshift(preview);
     if (p.failed) items.unshift({ label: t("$(copy) Copy for AI"), description: t("the first error block, ready to paste"), id: "ai" });
@@ -355,6 +356,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
       case "log": return this.showLog(p);
       case "ai": return this.copyForAi(p);
       case "notes": return this.copyNotes(p);
+      case "changes": return this.showChanges(p);
       case "preview": return this.deployPreview(p);
       case "rollback": return this.rollback(p);
       case "rollback-preview": return this.rollbackPreview(p);
@@ -616,6 +618,24 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     }
   }
 
+  /** What waits for one project: why it counts as changed (`deploys explain`) and the commits and files between what is
+   *  live and the branch (`deploys diff`), as a read-only document like the build log. Reads only. */
+  async showChanges(p: Project): Promise<void> {
+    const run = this.need(); if (!run) return;
+    const [why, diff] = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Window, title: t("Reading the changes of {0}…", p.name) },
+      () => Promise.all([run(projectArgs("explain", p), cfg().timeoutMs), run(projectArgs("diff", p), cfg().timeoutMs)]));
+    if (diff.code !== 0 && why.code !== 0) { void vscode.window.showErrorMessage(`${p.name}: ${errorLine(diff, "deploys diff")}`); return; }
+    const head = `── ${p.name} (${platformLabel(p.platform)}) · ${t("waiting changes")} · ${new Date().toLocaleTimeString()} ──\n`;
+    const whyLine = why.code === 0 && why.stdout.trim() ? `${t("Counted as changed?")} ${why.stdout.trim()}\n\n` : "";
+    const body = diff.code === 0 ? (diff.stdout.trim() || t("No commits between what is live and the branch.")) : errorLine(diff, "deploys diff");
+    const uri = vscode.Uri.from({ scheme: LOG_SCHEME, path: `/${p.platform}/${p.name}.changes` });
+    this.logs.set(uri.path, head + whyLine + body + "\n");
+    this.logChanged.fire(uri);
+    const doc = await vscode.workspace.openTextDocument(uri);
+    await vscode.window.showTextDocument(doc, { preview: true, preserveFocus: true });
+  }
+
   async copyForAi(p: Project, log?: string): Promise<void> {
     const run = this.need(); if (!run) return;
     const text = log ?? await this.readLog(run, p); if (text === null) return;
@@ -701,6 +721,7 @@ export function activate(context: vscode.ExtensionContext): void {
   reg("deployCenter.openDashboard", async (a) => { const p = await c.pick(a); if (p) await c.open(p, true); });
   reg("deployCenter.showLog", async (a) => { const p = await c.pick(a, (x) => x.failed || !c.shown.some((y) => y.failed)); if (p) await c.showLog(p); });
   reg("deployCenter.copyForAi", async (a) => { const p = await c.pick(a, (x) => x.failed || !c.shown.some((y) => y.failed)); if (p) await c.copyForAi(p); });
+  reg("deployCenter.showChanges", async (a) => { const p = await c.pick(a, (x) => x.waiting); if (p) await c.showChanges(p); });
   reg("deployCenter.copyNotes", async (a) => { const p = await c.pick(a, (x) => x.waiting || !c.shown.some((y) => y.waiting)); if (p) await c.copyNotes(p); });
 
   const tree = vscode.window.createTreeView("deployCenter.projects", { treeDataProvider: c, showCollapseAll: false });

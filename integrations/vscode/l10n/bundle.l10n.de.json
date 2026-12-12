@@ -176,5 +176,11 @@
   "Nothing happened in the last 7 days.": "In den letzten 7 Tagen ist nichts passiert.",
   "Recent deploys of this repo": "Letzte Deploys dieses Repos",
   "Recent deploys": "Letzte Deploys",
-  "{0} entries in the last 7 days; pick one for its project's actions": "{0} Einträge in den letzten 7 Tagen; wähle einen für die Aktionen seines Projekts"
+  "{0} entries in the last 7 days; pick one for its project's actions": "{0} Einträge in den letzten 7 Tagen; wähle einen für die Aktionen seines Projekts",
+  "$(git-compare) Show waiting changes": "$(git-compare) Wartende Änderungen zeigen",
+  "commits and files that are not live yet": "Commits und Dateien, die noch nicht live sind",
+  "Reading the changes of {0}…": "Die Änderungen von {0} werden gelesen …",
+  "waiting changes": "wartende Änderungen",
+  "Counted as changed?": "Als geändert gezählt?",
+  "No commits between what is live and the branch.": "Keine Commits zwischen dem, was live ist, und dem Branch."
 }
