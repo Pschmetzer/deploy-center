@@ -58,6 +58,10 @@ fi
 for ex in $(grep -rlE 'deploy-center/integrations/action@v[0-9]+\.[0-9]+\.[0-9]+' examples integrations/*/examples 2>/dev/null); do
   sed -i.bak -E "s#(deploy-center/integrations/action@v)[0-9]+\.[0-9]+\.[0-9]+#\1$new#" "$ex" && rm -f "$ex.bak"
 done
+# The same for the CLI version the examples install (DEPLOYS_VERSION: "x.y.z"); tests/welle10-tests.sh checks it.
+for ex in $(grep -rlE 'DEPLOYS_VERSION: "[0-9]+\.[0-9]+\.[0-9]+"' examples integrations/*/examples 2>/dev/null); do
+  sed -i.bak -E "s#(DEPLOYS_VERSION: \")[0-9]+\.[0-9]+\.[0-9]+\"#\1$new\"#" "$ex" && rm -f "$ex.bak"
+done
 # The MCP server and the Claude Code plugin ship inside the app, so they carry its version.
 # (The VS Code and Raycast extensions are published on their own, with their own changelogs.)
 set_json_version() {
