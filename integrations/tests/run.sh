@@ -559,7 +559,7 @@ contains "pre-push: a doctor that hangs lets the push go" "$out" "exit=0"
 git -C "$tmp/repo" config deploys.prepush.block true
 out="$(push "refs/heads/main $s1 refs/heads/main $z" git@github.com:me/site.git)"
 contains "pre-push: blocks only when configured" "$out" "exit=1"
-out="$(DEPLOYS=/nonexistent push "refs/heads/main $s1 refs/heads/main $z" git@github.com:me/site.git)"
+out="$(DEPLOYS="$tmp/no-such-deploys" push "refs/heads/main $s1 refs/heads/main $z" git@github.com:me/site.git)"
 expect "pre-push: no CLI, no check, push goes" "$out" "exit=0"
 git -C "$tmp/repo" config deploys.prepush.skip true
 out="$(push "refs/heads/main $s1 refs/heads/main $z" git@github.com:me/site.git)"
@@ -699,15 +699,15 @@ sp --config "$tmp/sp-bad.json" --out "$tmp/spb" --no-check >/dev/null 2>&1; expe
 echo '{"title":"x"}' > "$tmp/sp-empty.json"
 sp --config "$tmp/sp-empty.json" --out "$tmp/spe" >/dev/null 2>&1; expect "statuspage: no allowlist, no page" "$?" 1
 [ -e "$tmp/spe" ] && fail "statuspage: nothing written without an allowlist" "written" || ok "statuspage: nothing written without an allowlist"
-SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL=/nonexistent RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-auth.json" --out "$tmp/spn" --no-check >/dev/null
+SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL="$tmp/no-such-journal" RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-auth.json" --out "$tmp/spn" --no-check >/dev/null
 expect "statuspage: no journal, empty timeline" "$(jq '.timeline | length' "$tmp/spn/status.json")" 0
 # A newer CLI: notes with the author as a field (a " – " in a message stays), history as JSON
 # when there is no journal.
-FAKE_NEW_CLI=1 SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL=/nonexistent RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-auth.json" --out "$tmp/spj" --no-check >/dev/null
+FAKE_NEW_CLI=1 SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL="$tmp/no-such-journal" RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-auth.json" --out "$tmp/spj" --no-check >/dev/null
 expect "statuspage: notes --json keeps a dash in the message" "$(jq -c '.projects[0].next' "$tmp/spj/status.json")" '["Pay – now faster (#12) – Ana","Dependency update: Bump jq – dependabot[bot]"]'
 expect "statuspage: no journal, the history of the platform" "$(jq -c '[.timeline[] | .result]' "$tmp/spj/status.json")" '["failed","live"]'
 jq '. + {showAuthors: false}' "$tmp/sp-auth.json" > "$tmp/sp-noauth.json"
-FAKE_NEW_CLI=1 SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL=/nonexistent RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-noauth.json" --out "$tmp/spk" --no-check >/dev/null
+FAKE_NEW_CLI=1 SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL="$tmp/no-such-journal" RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-noauth.json" --out "$tmp/spk" --no-check >/dev/null
 expect "statuspage: notes --json without authors" "$(jq -c '.projects[0].next' "$tmp/spk/status.json")" '["Pay – now faster (#12)","Dependency update: Bump jq"]'
 # lang: the page, the feed and status.json in German; the stale warning is in the page, hidden until old.
 jq '. + {lang: "de", hideMessages: true, staleHours: 24}' "$tmp/sp.json" > "$tmp/sp-de.json"
@@ -1217,7 +1217,7 @@ if command -v ruby >/dev/null; then
   out="$(FAKE_MORE=1 keep vercel:twin)"; contains "keep: one platform of a name on two is refused" "$out" "rc=1"
   keep app-web '' >/dev/null; expect "keep: without a Render key only Vercel is listed" "$(jq -c . "$tmp/kc/ignored.json")" '["site"]'
   out="$(keep '*')"; expect "keep: all leaves nothing out" "$([ -f "$tmp/kc/ignored.json" ] && echo file || echo none)" none
-  expect "keep: a listing that fails stops the deploy" "$(FAKE_RC=0 DEPLOYS=/nonexistent keep app-web | tail -1)" "rc=127"
+  expect "keep: a listing that fails stops the deploy" "$(FAKE_RC=0 DEPLOYS="$tmp/no-such-deploys" keep app-web | tail -1)" "rc=127"
   # the result goes on the issue; the label comes off; a full deploy closes it
   report() { : > "$tmp/gh.log"; env EVENT="${EVENT:-issues}" GITHUB_STEP_SUMMARY="$tmp/rsum" REPO=me/ops ISSUE=5 RUN_URL=https://example.test/run REASON="${REASON:-}" NAMES="${NAMES:-}" STARTED="${STARTED-}" FAILED="${FAILED:-}" DEPLOYED="${DEPLOYED:-}" bash "$tmp/report.sh" >/dev/null 2>&1; cat "$tmp/gh.log"; }
   out="$(NAMES=app-web STARTED=1 FAILED=0 DEPLOYED=true report)"

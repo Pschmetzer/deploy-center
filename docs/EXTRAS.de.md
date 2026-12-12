@@ -29,6 +29,25 @@ deploys trend web --days 14 --json
 ```
 
 Gezählt wie bei [`deploys digest`](CLI.md), in UTC. Gelesen wird nur das Journal; höchstens 20 Projekte, die geschäftigsten zuerst.
+## merges: gemergte Pull Requests pro Tag, und wie viele live gingen
+
+```bash
+deploys merges                       # die letzten 14 Tage: gemergt je Owner, und live (in einem gestarteten Deploy)
+deploys merges --days 1 --json       # nur heute, für die Kopfzeile der App
+deploys merges --owner my-org        # einen Owner mitzählen, den kein Projekt nennt
+```
+
+Gezählt mit GitHubs Suche (`is:pr is:merged user:<owner> merged:<JJJJ-MM-TT>`, ihr `total_count`: genau, auch über die 1000 Treffer hinaus, die die Suche auflistet). Tage sind UTC. Owner und Repos kommen aus `vercel-repos.json`, `merges-repos.txt` (jedes Repo, aus dem ein Deploy kam), den lokalen Checkouts von `deploys repos`, `merges.json` (`{"owners":[…], "repos":["owner/repo"]}`) und `--owner`. Jeder Tag liegt in `merges-cache.json`; ein vergangener Tag ist fest, heute wird nach 15 Minuten neu gefragt. Die Suche erlaubt 30 Aufrufe pro Minute: zwischen den Aufrufen liegen zwei Sekunden, am Limit hört der Lauf auf und behält, was er gezählt hat.
+
+## shipped: welche Pull Requests jeder Deploy live brachte
+
+```bash
+deploys shipped                      # die Deploys der letzten 7 Tage mit ihren Pull Requests
+deploys shipped web --days 30 --json
+```
+
+Ein Start durch `deploy` oder `deploy-changed` schreibt die Pull Requests zwischen dem Live-Commit und dem gebauten Commit in seine Journal-Zeile (`repo`, `fromSha`, `sha`, `prs: [{n, title}]`). Sie kommen aus GitHubs Vergleich der beiden Commits: ein Squash-Merge nennt seinen PR als „Titel (#12)“, ein Merge-Commit als „Merge pull request #12“ mit dem Titel darunter; ein Rebase-Merge nennt keinen. `changed --json` listet die wartenden als `pendingList` (höchstens 100). Die App zeigt beides aufklappbar in den Details eines Projekts und „heute N PRs gemergt · M live“ in der Kopfzeile. `DEPLOYS_NO_SHIP=1` lässt die Liste weg.
+
 ## handover: für die nächste Schicht
 
 ```bash
