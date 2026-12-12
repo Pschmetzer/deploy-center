@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Integrations: the status page says when a `url` points into this machine or a private network; a Raycast audit exception now needs its reason.
 - Docker cron image: a `notify` job posts the daily summary (or `--digest`, `--ask`) from the container on a schedule, e.g. `daily 08:00 notify --quiet-when-empty`; it posts a message and never deploys.
 - MCP server: with deploys allowed, its instructions tell the assistant to check `deploys_freeze` and `deploys_secrets` before a deploy and to tell you what they found.
 - Notify, digest and watch post to Signal (through a signal-cli-rest-api server) and Bark (iOS push, with a time-sensitive level for urgent messages).
