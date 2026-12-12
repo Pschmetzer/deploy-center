@@ -115,6 +115,25 @@ team_me() {
   cat "$f" 2>/dev/null || true
 }
 
+# Who runs this, for the journal ("who deployed what"): DEPLOYS_BY (a CI job sets the actor), else the GitHub login
+# team_me keeps (read from its cache: no network while a line is written), else the account on this computer.
+# Prints nothing when that is no plain name.
+journal_by() {
+  local b="${DEPLOYS_BY:-}" f best=""
+  if [ -z "$b" ]; then
+    for f in "$TEAM_CACHE"/me "$TEAM_CACHE"/me-*; do
+      [ -s "$f" ] || continue
+      if [ -z "$best" ] || [ "$f" -nt "$best" ]; then best="$f"; fi
+    done
+    [ -z "$best" ] || b="$(head -n 1 "$best")"
+  fi
+  [ -n "$b" ] || b="${USER:-$(id -un 2>/dev/null)}"
+  # One line of letters, digits and . _ @ + - or a space, starting with a letter or digit, at most 64 characters.
+  case "$b" in ''|[!A-Za-z0-9]*|*[!A-Za-z0-9._@+\ -]*) return 0 ;; esac
+  [ "${#b}" -le 64 ] || return 0
+  printf '%s' "$b"
+}
+
 # The merge itself. Every value comes with where it came from: {value, from}.
 TEAM_MERGE='
 def cf: [$files[] | select(.config)];
@@ -125,23 +144,31 @@ def named($n): [cf[] | select(((.config.projects // {})[$n] != null) or ((.confi
 def fileof($n):
   (userrepo($n) // (named($n)[0] | if . then ((.config.projects // {})[$n].repo // .repo) else null end) // ($extra[$n].repo // null)) as $r
   | ([cf[] | select(.repo == $r)][0]) // named($n)[0] // null;
-def keep: with_entries(select(.key as $k | ["repo","branch","health","checks","window","approvals","ignored","platform"] | index($k)));
+def keep: with_entries(select(.key as $k | ["repo","branch","health","checks","window","approvals","ignored","platform","freeze","approvalsValidHours"] | index($k)));
 def layers($n): fileof($n) as $f | [
   ($extra[$n] // null | if . then {from:"platform", v:(keep | with_entries(select(.value != null)))} else empty end),
-  (if $f then {from:($f | src), v:($f.config | {window, approvals, health} | with_entries(select(.value != null)))} else empty end),
+  (if $f then {from:($f | src), v:($f.config | {window, approvals, approvalsValidHours, health, freeze} | with_entries(select(.value != null)))} else empty end),
   (if $f then {from:($f | src), v:(
       (if (($f.config.ignored // []) | index($n)) then {ignored:true} else {} end)
       + (if ($f.config.projects // {})[$n] then {repo:$f.repo} + ($f.config.projects[$n] | keep) else {} end))} else empty end),
   ($repos[$n] | if . != null and .repo then {from:"vercel-repos.json", v:({repo:"\(.org)/\(.repo)"} + (if .ref then {branch:.ref} else {} end))} else empty end),
   (if ($ign | index($n)) then {from:"ignored.json", v:{ignored:true}} else empty end),
   (if $win != null then {from:"window.json", v:{window:$win}} else empty end),
-  ($ov | {window, approvals, health} | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
+  ($ov | {window, approvals, approvalsValidHours, health, freeze} | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
   (($ov.projects // {})[$n] // null | if . then {from:"overrides.json", v:keep} else empty end)];
 def userfile: . as $f | ["vercel-repos.json","ignored.json","window.json","overrides.json"] | index($f);
 def resolve($n):
   reduce (layers($n)[]) as $l ({approvals:{value:0, from:"default"}, ignored:{value:false, from:"default"}};
     reduce ($l.v | to_entries[]) as $e (.;
-      if $e.key == "approvals" and ($l.from | userfile) then
+      # A freeze (a closed span of days) adds up from every layer: no file and no Mac can lift another one.
+      if $e.key == "freeze" then
+        .freeze = {value:((.freeze.value // []) + [($e.value | if type == "array" then .[] else . end) | select(type == "object") | . + {source:$l.from}]),
+                   from:(if .freeze then "\(.freeze.from), \($l.from)" else $l.from end)}
+      elif $e.key == "approvalsValidHours" and ($l.from | userfile) and .approvalsValidHours != null then
+        # This Mac can only shorten how long an approval counts, never lengthen it.
+        (if ((.approvalsValidHours.value | type) != "number") or (($e.value | type) == "number" and $e.value < .approvalsValidHours.value)
+         then .approvalsValidHours = {value:$e.value, from:$l.from} else . end)
+      elif $e.key == "approvals" and ($l.from | userfile) then
         # This Mac can only tighten it: a lower number here does not count (--force is for that).
         (if (($e.value // 0) > .approvals.value) then .approvals = {value:$e.value, from:$l.from} else . end)
       else .[$e.key] = {value:$e.value, from:$l.from} end));
@@ -291,7 +318,7 @@ team_approvals() {
       '[.[][]? | select(.user.login and ((.user.login | ascii_downcase) != ($me | ascii_downcase)) and (.state != "COMMENTED"))]
        | group_by(.user.login) | map(max_by(.submitted_at // "")) | map(select(.state == "APPROVED"))
        | map(select($head == "" or .commit_id == null or .commit_id == $head))
-       | $have + map({user:.user.login, via:"review on PR #\($n)", url:(.html_url // null)})' 2>/dev/null || echo "$have")"
+       | $have + map({user:.user.login, via:"review on PR #\($n)", url:(.html_url // null), at:(.submitted_at // null)})' 2>/dev/null || echo "$have")"
   done
   # Labels: on those PRs, and on open issues that name the commit.
   # An issue names the commit by at least 12 characters (7 collide too easily).
@@ -299,15 +326,16 @@ team_approvals() {
   issues="$(gh api --paginate "repos/$repo/issues?state=open&per_page=100" 2>/dev/null | jq -s -c --arg s "$short" \
     '[add // [] | .[] | select(((.title // "") + " " + (.body // "")) | contains($s)) | {number, url:.html_url, labels:[.labels[]?.name]}]' 2>/dev/null)" || issues='[]'
   [ -n "$issues" ] || issues='[]'
-  local item num lbl who by
+  local item num lbl who by at
   while IFS=$'\t' read -r num item lbl; do
     [ -n "$lbl" ] || continue
     who="${lbl#deploy-approved-by:}"
     [ "$(printf '%s' "$who" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "$me" | tr '[:upper:]' '[:lower:]')" ] || continue
     by="$(gh api --paginate "repos/$repo/issues/$num/events" 2>/dev/null \
-      | jq -s -r --arg l "$lbl" '[.[][]? | select(.event == "labeled" and .label.name == $l)] | last | .actor.login // empty' 2>/dev/null)"
+      | jq -s -r --arg l "$lbl" '[.[][]? | select(.event == "labeled" and .label.name == $l)] | last | "\(.actor.login // "")\t\(.created_at // "")"' 2>/dev/null)"
+    at="${by#*$'\t'}"; by="${by%%$'\t'*}"
     [ "$(printf '%s' "$by" | tr '[:upper:]' '[:lower:]')" = "$(printf '%s' "$who" | tr '[:upper:]' '[:lower:]')" ] || continue
-    have="$(jq -c --arg u "$who" --arg via "label on #$num" --arg url "$item" '. + [{user:$u, via:$via, url:$url}]' <<< "$have")"
+    have="$(jq -c --arg u "$who" --arg via "label on #$num" --arg url "$item" --arg at "$at" '. + [{user:$u, via:$via, url:$url, at:(if $at == "" then null else $at end)}]' <<< "$have")"
   done < <(jq -s -r 'add | unique_by(.number) | .[] | . as $i | .labels[] | select(startswith("deploy-approved-by:")) | "\($i.number)\t\($i.url)\t\(.)"' <(echo "$prs") <(echo "$issues"))
   # Only people who may push count, reviews and labels alike.
   local kept='[]' u
@@ -321,13 +349,85 @@ team_approvals() {
 # Whether <project> may go live, and with which commit. Prints the commit to deploy (pinned, so
 # what was approved is what goes live), or nothing when no approval is needed; stops with what
 # is missing otherwise. DEPLOYS_FORCE_REASON skips a missing approval and is journaled.
+# team_expire <effective> <project> <approvals>: with approvalsValidHours, the approvals older than that move
+# from .have to .expired (with ageHours); an approval without a time counts, as before.
+team_expire() {
+  local valid; valid="$(jq -r --arg p "$2" '.projects[$p].approvalsValidHours.value // empty' <<< "$1")"
+  [ -n "$valid" ] || { printf '%s\n' "$3"; return 0; }
+  case "$valid" in *[!0-9]*|0) die "\"approvalsValidHours\" for $2 is \"$valid\" ($(jq -r --arg p "$2" '.projects[$p].approvalsValidHours.from' <<< "$1")): it must be a whole number of hours (1 or more). Fix the file; until then $2 is not deployed." ;; esac
+  jq -c --argjson now "$(team_now)" --argjson h "$valid" '
+    def age: if (.at | type) == "string" then $now - (.at | sub("\\.[0-9]+"; "") | try fromdateiso8601 catch $now) else 0 end;
+    .validHours = $h | .expired = [.have[] | select(age > $h * 3600) | . + {ageHours:(age / 3600 | floor)}]
+    | .have = [.have[] | select(age <= $h * 3600)]' <<< "$3"
+}
+
+# team_ask <project> [json]: what a production deploy of <project> still needs, to send to the people who
+# can approve it (integrations/notify/notify.sh --ask posts it, with the pull request as the button).
+# The branch head is the commit asked about; the ask is written to the team journal. Starts nothing.
+team_ask() {
+  local p="$1" js="${2:-}" eff plat repo ref need sha me a
+  [ -n "$p" ] || die "Usage: deploys team ask <project> [--json]"
+  eff="$(team_effective)" || die "Could not work out the team config (see above)"
+  jq -e --arg p "$p" '.projects | has($p)' <<< "$eff" >/dev/null || die "$p is not in the team config (deploys config lists the projects)"
+  plat="$(jq -r --arg p "$p" '.projects[$p].platform.value // ""' <<< "$eff")"
+  repo="$(jq -r --arg p "$p" '.projects[$p].repo.value // ""' <<< "$eff")"
+  ref="$(jq -r --arg p "$p" '.projects[$p].branch.value // "main"' <<< "$eff")"
+  need="$(jq -r --arg p "$p" '.projects[$p].approvals.value // 0' <<< "$eff")"
+  case "$need" in ''|*[!0-9]*) die "\"approvals\" for $p is \"$need\": it must be a whole number (0, 1, 2 …)" ;; esac
+  if [ "$((10#$need))" -lt 1 ]; then
+    if [ -n "$js" ]; then jq -nc --arg p "$p" '{project:$p, need:0, ready:true}'; else echo "$p needs no approval."; fi
+    return 0
+  fi
+  type -P gh >/dev/null 2>&1 || die "Asking for approvals needs the gh CLI"
+  [ -n "$repo" ] || die "$p needs $need approval(s), but no GitHub repo is known for it"
+  me="$(jq -r '.me // ""' <<< "$eff")"; [ -n "$me" ] || die "gh cannot tell who you are. Run: gh auth login"
+  sha="$(gh api "repos/$repo/commits/$ref" --jq .sha 2>/dev/null | head -n 1)"
+  [ -n "$sha" ] || die "The head of $repo $ref could not be read"
+  a="$(team_approvals "$repo" "$sha" "$me")"
+  [ -z "$(jq -r '.error // empty' <<< "$a")" ] || die "GitHub could not be read to check the approvals of $p ($(jq -r .error <<< "$a"))"
+  a="$(team_expire "$eff" "$p" "$a")" || exit 1
+  a="$(jq -c --arg p "$p" --arg pl "$plat" --arg r "$repo" --arg b "$ref" --arg sha "$sha" --arg me "$me" --argjson need "$((10#$need))" '
+    {project:$p, platform:$pl, repo:$r, branch:$b, sha:$sha, by:$me, need:$need, have, prs:[.prs[] | {number, url}],
+     approveUrl:(.prs[0].url // null), ready:((.have | length) >= $need)} + (if .validHours then {validHours, expired} else {} end)' <<< "$a")"
+  team_journal "$(jq -c '{kind:"asked", project, platform, sha, by, need, approvals:.have}' <<< "$a")"
+  if [ -n "$js" ]; then printf '%s\n' "$a"; return 0; fi
+  jq -r '"\(.project) at \(.sha[0:7]) (\(.repo) \(.branch)): \(.have | length) of \(.need) approval(s)" + (if .ready then ", ready to deploy." else "." end),
+    (if (.have | length) > 0 then "  Approved by: " + ([.have[] | "\(.user) (\(.via))"] | join(", ")) else empty end),
+    (if ((.expired // []) | length) > 0 then "  Expired: " + ([.expired[] | .user] | join(", ")) + " (approvals count for \(.validHours) h)" else empty end),
+    (if .ready then empty else
+      (.prs[] | "  Approve: an approving review on PR #\(.number) \(.url)"),
+      "  Or the label deploy-approved-by:<login> on \(if (.prs | length) > 0 then "that PR, or " else "" end)an open issue in \(.repo) that names \(.sha[0:12]), added by that person.",
+      "  Your own reviews and labels do not count. To post this to the team chat: integrations/notify/notify.sh --ask \(.project)" end)' <<< "$a"
+}
+
+# team_refused_take: true (once) when team_gate of this run refused a deploy for missing approvals and journaled it
+# as skipped already; the caller then writes no "the start failed" line for it. $$ is this run's, in subshells too.
+team_refused_take() { [ -f "$CONFIG_DIR/team-refused.$$" ] && rm -f "$CONFIG_DIR/team-refused.$$"; }
+
 # team_gate <platform> <project> <owner/repo> <branch> [<sha>]
+# Now, in epoch seconds; DEPLOYS_NOW ("tue 10:00 2026-11-10") counts only with DEPLOYS_TESTING=1, as in now_parts.
+team_now() {
+  if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then
+    jq -rn --arg n "$DEPLOYS_NOW" '$n | split(" ") | "\(.[2])T\(.[1]):00Z" | fromdateiso8601'
+  else date +%s; fi
+}
+
 team_gate() {
   local plat="$1" p="$2" repo="$3" ref="$4" sha="${5:-}" eff need me a n
   eff="$(team_effective "$p=$repo@$ref@$plat")" || die "Could not work out the team config for $p, so its approvals are unknown (see above)"
   me="$(jq -r '.me // ""' <<< "$eff")"
   if [ "$(jq -r '.readonly.value' <<< "$eff")" = true ]; then
     die "Observer mode ($(jq -r '.readonly.from' <<< "$eff")): $me may look, not deploy. Deploying $p is refused."
+  fi
+  # The freeze and the window once more, with the name and repo the platform answered: freeze_check
+  # saw the name as typed (a Render srv- id finds no project), and a repo known only now was not read.
+  local shut; shut="$(TEAM_EFF_CACHE="$eff" team_window_denied "$p")"
+  if [ -n "$shut" ]; then
+    if [ "${forced:-}" != 1 ] && [ -z "${DEPLOYS_FORCE_REASON:-}" ]; then die "No deploys of $p now: $shut. To deploy anyway: --force \"why\""; fi
+    # Forced: journaled here when freeze_check did not see it (it journals what it saw itself).
+    if [[ "${frozen:-}" != *"$shut"* ]] && declare -F journal_add >/dev/null; then
+      journal_add "$plat" "$p" forced "Deployed in the window \"$p: $shut\": ${DEPLOYS_FORCE_REASON:-${force_reason:-}}"
+    fi
   fi
   need="$(jq -r --arg p "$p" '.projects[$p].approvals.value // 0' <<< "$eff")"
   local from; from="$(jq -r --arg p "$p" '.projects[$p].approvals.from' <<< "$eff")"
@@ -350,23 +450,34 @@ team_gate() {
   if [ -n "$gherr" ] && [ -z "${DEPLOYS_FORCE_REASON:-}" ]; then
     die "$p needs $need approval(s) ($from), but GitHub could not be read to check them ($gherr). Nothing was started. Try again, or deliberately: --force \"reason\""
   fi
+  # approvalsValidHours: an approval older than that no longer counts (an approval without a time counts, as before).
+  a="$(team_expire "$eff" "$p" "$a")" || exit 1
   n="$(jq '.have | length' <<< "$a")"
   if [ "$n" -ge "$need" ]; then
     team_journal "$(jq -c --arg p "$p" --arg pl "$plat" --arg sha "$sha" --arg me "$me" --argjson need "$need" \
-      '{kind:"approved", project:$p, platform:$pl, sha:$sha, by:$me, need:$need, approvals:.have}' <<< "$a")"
+      '{kind:"approved", project:$p, platform:$pl, sha:$sha, by:$me, need:$need, approvals:.have} + (if .validHours then {validHours, expired} else {} end)' <<< "$a")"
     echo "$p: approved by $(jq -r '[.have[] | "\(.user) (\(.via))"] | join(", ")' <<< "$a")" >&2
     echo "$sha"; return 0
   fi
   if [ -n "${DEPLOYS_FORCE_REASON:-}" ]; then
     team_journal "$(jq -c --arg p "$p" --arg pl "$plat" --arg sha "$sha" --arg me "$me" --argjson need "$need" --arg why "$DEPLOYS_FORCE_REASON" \
-      '{kind:"forced", project:$p, platform:$pl, sha:$sha, by:$me, need:$need, approvals:.have, reason:$why}' <<< "$a")"
+      '{kind:"forced", project:$p, platform:$pl, sha:$sha, by:$me, need:$need, approvals:.have, reason:$why} + (if .validHours then {validHours, expired} else {} end)' <<< "$a")"
     echo "$p: $n of $need approval(s); deploying anyway (--force: $DEPLOYS_FORCE_REASON). Written to $TEAM_JOURNAL" >&2
     echo "$sha"; return 0
+  fi
+  # Refused: in the journal as skipped, with what it needs, so the team's chat can ask for it
+  # (integrations/notify/watch.sh, event approval, with the pull request as its link).
+  if declare -F journal_add >/dev/null; then
+    journal_add "$plat" "$p" skipped "Waiting for approval: $n of $need for $sha$(jq -r '.prs[0].url // empty | " (" + . + ")"' <<< "$a")" 2>/dev/null || true
+    # The caller would journal the same refusal as a failed start: this tells it not to (team_refused_take).
+    find "$CONFIG_DIR" -maxdepth 1 -name 'team-refused.*' -mmin +60 -exec rm -f {} + 2>/dev/null || true
+    : > "$CONFIG_DIR/team-refused.$$" 2>/dev/null || true
   fi
   # The verdict comes last: the app shows the end of a message (the whole of it is in its log).
   {
     echo "Approvals for $p at ${sha:0:7} ($from):"
     if [ "$n" -gt 0 ]; then echo "  Found $n: $(jq -r '[.have[] | "\(.user) (\(.via))"] | join(", ")' <<< "$a")"; else echo "  Found none. Your own reviews and labels do not count."; fi
+    jq -r 'if ((.expired // []) | length) > 0 then "  Expired (approvals count for \(.validHours) h): " + ([.expired[] | "\(.user) (\(.via), \(.ageHours) h ago)"] | join(", ")) + ". Ask again." else empty end' <<< "$a"
     echo "  Any of these counts:"
     jq -r '.prs[] | "    - an approving review on PR #\(.number) (\(.url))"' <<< "$a"
     echo "    - the label deploy-approved-by:<their login> on $(jq -r 'if (.prs | length) > 0 then "that PR, or " else "" end' <<< "$a")an open issue in $repo that names ${sha:0:7}, added by that person"
@@ -392,15 +503,26 @@ TEAM_WINDOW_RULE='def hm: split(":") | (.[0] | tonumber) * 60 + ((.[1] // "0") |
   def says: "\((.days // ["every day"]) | join(", ")) \(.from // "00:00")–\(.to // "24:00")\(if .tz then " " + .tz else "" end)";
   (if type == "array" then . else [.] end) as $w
   | if any($w[]; open1) then {denied:false} else {denied:true, reason:"outside the shared deploy window (\($w | map(says) | join("; ")))"} end'
+# A shared freeze of deploy-center.json (docs/TEAM.md): closed from "from" to "to", both included, in "tz" (default UTC).
+# Each is a date (2026-12-20: the whole day) or a date and time (2026-12-20 15:00). Prints why it is closed now, or nothing.
+TEAM_FREEZE_RULE='def at($z): ($nows[$z] // $nows[""]) | "\(.date) \(.time)";
+  def start: (.from // "0000-01-01") | tostring | if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") then . + " 00:00" else sub("T"; " ") | .[0:16] end;
+  # Both ends included: "to" as a date is that whole day, with HH:MM that whole minute (the clock reads to the minute).
+  def stop: (.to // "9999-12-31") | tostring | if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") then . + " 24:00" else sub("T"; " ") | .[0:16] end;
+  [.[] | at(.tz // "UTC") as $n | select(start <= $n and $n <= stop)][0] // empty
+  | "the shared deploy freeze\(if .reason then " \"" + (.reason | tostring | gsub("[\\x00-\\x1f\"]"; " ") | .[0:80]) + "\"" else "" end) (until \(.to // "further notice")\(if .tz then " " + .tz else "" end), \(.source // "deploy-center.json"))"'
 TEAM_EFF_CACHE=""
 team_eff_once() { if [ -z "$TEAM_EFF_CACHE" ]; then TEAM_EFF_CACHE="$(team_effective 2>/dev/null)" || TEAM_EFF_CACHE='{}'; fi; echo "$TEAM_EFF_CACHE"; }
 # team_window_denied <name>: why the shared window of that project is closed now, or nothing.
 team_window_denied() {
   team_on || return 0
-  local n="${1#*:}" w now
+  local n="${1#*:}" w now fz
   is_provider "${1%%:*}" || n="$1"
   w="$(team_eff_once | jq -c --arg n "$n" '.projects[$n].window.value // null | if type == "object" and has("deny") then null else . end' 2>/dev/null)"
-  [ -n "$w" ] && [ "$w" != null ] || return 0
+  fz="$(team_eff_once | jq -c --arg n "$n" '.projects[$n].freeze.value // [] | if type == "array" then . else [] end' 2>/dev/null)" || fz='[]'
+  [ -n "$fz" ] || fz='[]'
+  { [ -n "$w" ] && [ "$w" != null ]; } || [ "$fz" != '[]' ] || return 0
+  [ -n "$w" ] || w=null
   # DEPLOYS_NOW counts only with DEPLOYS_TESTING=1, as in now_parts.
   local testnow=""; [ -z "${DEPLOYS_NOW:-}" ] || [ "${DEPLOYS_TESTING:-}" != 1 ] || testnow=1
   # Every window reads the clock in its own zone ("" = this machine's).
@@ -414,6 +536,12 @@ team_window_denied() {
     else now="$(TZ="$z" LC_ALL=C date '+%a %H:%M %Y-%m-%d' | tr '[:upper:]' '[:lower:]')"; fi
     nows="$(jq -c --arg z "$z" --arg d "${now%% *}" --arg t "$(echo "$now" | cut -d' ' -f2)" --arg dt "${now##* }" \
       '. + {($z): {day:$d, time:$t, date:$dt}}' <<<"$nows")"
-  done < <(echo "$w" | jq -r '(if type == "array" then . else [.] end)[] | (.tz // "")' | sort -u)
+  done < <({ echo "$w" | jq -r 'if . == null then empty else (if type == "array" then . else [.] end)[] | (.tz // "") end'
+              echo "$fz" | jq -r '.[] | (.tz // "UTC")'; } | sort -u)
+  # A freeze first: it closes whatever the window says.
+  local why
+  why="$(echo "$fz" | jq -r --argjson nows "$nows" "$TEAM_FREEZE_RULE" 2>/dev/null)" || why="the shared deploy freeze of $n could not be read"
+  if [ -n "$why" ]; then echo "$why"; return 0; fi
+  [ "$w" != null ] || return 0
   echo "$w" | jq -r --argjson nows "$nows" "$TEAM_WINDOW_RULE"' | if .denied then .reason else empty end' 2>/dev/null || echo "the shared deploy window of $n could not be read"
 }

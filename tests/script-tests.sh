@@ -368,7 +368,7 @@ expect "watch: Render service list not read per poll" "$(grep -c 'services?limit
 
 # history: empty fields show as "-", so the columns stay in place.
 fresh
-expect "history: one row, empty fields as -" "$(run "$O" "$E" history web; sed -n 2p "$O" | tr -s ' ')" $'0\n2026-01-01 00:00 production READY - - -'
+expect "history: one row, empty fields as -" "$(run "$O" "$E" history web; sed -n 2p "$O" | tr -s ' ')" $'0\n2026-01-01 00:00 production READY - - - -'
 # render json writes the Render names, so `ignore` knows them.
 run "$O" "$E" render json >/dev/null
 expect "render json: names remembered, ignore accepts a Render service" "$(run "$O" "$E" ignore api; run "$O" "$E" ignore --list; cat "$O")" $'0\n0\napi'

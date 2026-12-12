@@ -91,7 +91,7 @@ expect "an idle process is done" "$(st 'Idle process')" "done"
 expect "lower-case state is read" "$(st '')" "done"
 expect "deleted_ and broken files are skipped" "$(jq -r '[.accounts[].sessions[] | select(.title == "Not a local file")] | length' <<<"$j")" 0
 
-expect "totals" "$(jq -c '.totals' <<<"$j")" '{"accounts":3,"open":14,"done":5,"waiting":3,"running":2,"stopped":0,"accountsWithDone":3}'
+expect "totals" "$(jq -c '.totals' <<<"$j")" '{"accounts":3,"open":14,"done":5,"waiting":3,"running":2,"stopped":0,"closable":1,"accountsWithDone":3}'
 expect "per account" "$(jq -c '[.accounts[] | [.open, .done, .waiting, .running, .idle]]' <<<"$j")" '[[8,2,1,1,1],[5,2,2,1,0],[1,1,0,0,0]]'
 expect "idle hours" "$(jq -r '[.accounts[].sessions[] | select(.title == "No PR, idle") | .idleHours][0]' <<<"$j")" 30
 expect "fallback labels, sorted" "$(jq -c '[.accounts[].label]' <<<"$j")" '["Account 1 (11111111)","Account 2 (22222222)","Account 3 (33333333)"]'
@@ -116,7 +116,7 @@ expect "deploys desktop-sessions --json" "$(./deploys desktop-sessions --json | 
 ./deploys desktop-sessions nonsense >/dev/null 2>&1; expect "unknown subcommand" "$?" 2
 
 # no folder at all
-expect "no base folder" "$(DEPLOYS_DESKTOP_SESSIONS_BASE="$tmp/none" d --json | jq -c '.totals')" '{"accounts":0,"open":0,"done":0,"waiting":0,"running":0,"stopped":0,"accountsWithDone":0}'
+expect "no base folder" "$(DEPLOYS_DESKTOP_SESSIONS_BASE="$tmp/none" d --json | jq -c '.totals')" '{"accounts":0,"open":0,"done":0,"waiting":0,"running":0,"stopped":0,"closable":0,"accountsWithDone":0}'
 expect "no fixture answers" "$(rm -f "$tmp/fx/agents.json" "$tmp/fx/auth.json"; d --json | jq -c '[.accounts[].active]')" '[false,false,false]'
 
 # Stopped sessions: a fourth account with transcripts (DEPLOYS_CLAUDE_PROJECTS).
@@ -191,4 +191,22 @@ expect "nudge: on again" "$(jq -r .enabled "$DEPLOYS_CONFIG/nudge.json")" true
 d nudge maybe >/dev/null 2>&1; expect "nudge: bad value is a usage error" "$?" 2
 
 echo
+# --- close: candidates, threshold, confirmation (the fixture sends no signal: nothing real is ended) ---
+desk $A3 $O2 16 "{\"title\":\"Pinned done\",\"prs\":[$M],\"pinned\":true}"
+cand() { d --json "$@" | jq -r '[.candidates[].title] | sort | join(",")'; }
+expect "default threshold is 4 h" "$(d --json | jq -r '.idleHours')" 4
+expect "at 4 h: only the long idle one without a PR" "$(cand)" "No PR, idle"
+c1="$(cand --idle-hours 1)"
+case ",$c1," in *",Merged one,"*) case "$c1" in *"Idle process"*) ok "1 h: done sessions count" ;; *) fail "1 h: done sessions count" "$c1" ;; esac ;; *) fail "1 h: done sessions count" "$c1" ;; esac
+for t in "One still open" "Asks you" "Busy" "Review ready" "Blocked" "Needs action" "Waits live" "Pinned done" "Tool pending"; do
+  case ",$c1," in *",$t,"*) fail "never a candidate: $t" "$c1" ;; *) ok "never a candidate: $t" ;; esac
+done
+expect "pid of the live candidate" "$(d --json --idle-hours 1 | jq -r '.candidates[] | select(.title == "Idle process") | .pid')" 504
+expect "--idle-hours needs a number" "$(d close --idle-hours x >/dev/null 2>&1; echo $?)" 2
+b2="$(sum)"
+o="$(d close --idle-hours 1)"
+case "$o" in *"Would end 1 of"*"Add --yes"*) ok "close without --yes only lists" ;; *) fail "close without --yes only lists" "$o" ;; esac
+o="$(d close --idle-hours 1 --yes)"
+case "$o" in *"Ended pid 504"*"Archiving stays with the Claude app"*) ok "close --yes ends the live one only" ;; *) fail "close --yes ends the live one only" "$o" ;; esac
+expect "files untouched by close" "$(sum)" "$b2"
 [ "$fails" = 0 ] && echo "all desktop-sessions tests passed" || { echo "$fails failed"; exit 1; }

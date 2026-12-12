@@ -181,6 +181,13 @@ uses go **with their data** (a database of a project whose containers were remov
 existing containers, also stopped ones, stay; Docker 23 and newer removes only anonymous volumes. The size is what
 `docker system df` calls reclaimable. Only by click or `--yes`, never in `disk free` or the automatic run.
 
+`deploys disk clear hf-old [--yes] [--json]` looks into the Hugging Face hub cache (`$HF_HUB_CACHE`, else
+`${HF_HOME:-~/.cache/huggingface}/hub`). In each `models--*`, `datasets--*` and `spaces--*` folder it keeps every
+revision a file in `refs/` names (without any ref, the newest snapshot) and deletes the other `snapshots/<revision>`
+folders and the blobs only they link to. A model that is in use keeps working; a program that asks for an old commit
+downloads it again. A folder with a download in progress (`*.incomplete`) is left alone. The plan lists the models and
+GB. Only by click or `--yes`.
+
 ## Shedding load under memory pressure
 
 ```bash

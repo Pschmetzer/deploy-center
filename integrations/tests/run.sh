@@ -77,6 +77,9 @@ case "\$*" in
   "control log s1-abcd --last "*" --json") echo '{"session":"s1-abcd","delivered":[{"at":1,"event":"PostToolUse","text":"use token ghp_abcdefghijklmnop1234 please"}]}' ;;
   "control history --last "*) echo '[{"session":"s9","cwd":"/w/shop","startedAt":1,"endedAt":61,"runS":60,"tools":3,"prompts":1,"how":"ended"}]' ;;
   "control list --json") echo '[{"session":"s1","state":"working","stuck":true,"bash":{"command":"curl -H \\"Authorization: Bearer ghp_abcdefghijklmnop1234\\" https://api.example.invalid"}},{"session":"s2","state":"working","stuck":false},{"session":"s3","state":"ended","stuck":false},{"session":"s4","state":"waiting","stuck":false,"waitingS":600},{"session":"s5","state":"working","stuck":false,"askingS":60,"asking":{"kind":"permission","since":1}}]' ;;
+  "desktop-sessions --json --idle-hours "*) echo '{"idleHours":4,"totals":{"open":3,"closable":2},"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501,"pids":[501]},{"account":"Account 1","title":"Gone one","folder":"blog","live":false,"pid":null,"pids":[]}]}' ;;
+  "desktop-sessions --json") echo '{"idleHours":4,"totals":{"open":3,"closable":2},"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501,"pids":[501]},{"account":"Account 1","title":"Gone one","folder":"blog","live":false,"pid":null,"pids":[]}]}' ;;
+  "desktop-sessions close "*) echo "Ended pid 501." ;;
   "local-sessions --json") echo '{"level":"yellow","local":{"count":9,"max":30,"over":false},"cloud":{"count":null,"status":"unknown"},"bursts":[],"duplicates":[],"hint":null}' ;;
   "idle --days "*" --json") echo "[{\"platform\":\"render\",\"name\":\"old-api\",\"lastAt\":1,\"days\":\$3}]" ;;
   "certs --days "*" --json") echo "[{\"platform\":\"vercel\",\"name\":\"app-web\",\"host\":\"app-web.example.invalid\",\"daysLeft\":5,\"expiring\":true}]" ;;
@@ -98,6 +101,11 @@ case "\$*" in
     '2026-11-04T09:00:00Z,render,api,forced,"Deployed in the window ""freeze"": VERCEL_TOKEN=s3cr3t-value hotfix"' \
     "2026-11-05T09:00:00Z,vercel,app-web,rollback,\"'=SUM(1) rolled back\"" ;;
   "journal verify --json") echo '{"lines":4,"linked":3,"unlinked":0,"broken":[]}' ;;
+  "team ask web --json") echo '{"project":"web","platform":"vercel","repo":"acme/shop","branch":"main","sha":"bbbb222bbbb222bbbb222bbbb222bbbb222bbbb","by":"dev-one","need":1,"have":[],"prs":[{"number":13,"url":"https://github.com/acme/shop/pull/13"}],"approveUrl":"https://github.com/acme/shop/pull/13","ready":false}' ;;
+  "team ask solo --json") echo '{"project":"solo","platform":"render","repo":"acme/shop","branch":"main","sha":"cccc333cccc333cccc333cccc333cccc333cccc","by":"dev-one","need":2,"have":[{"user":"dev-two"}],"prs":[],"approveUrl":null,"ready":false}' ;;
+  "team ask docs --json") echo '{"project":"docs","need":1,"have":[{"user":"dev-two"}],"ready":true}' ;;
+  "team ask odd --json") echo '{"project":"odd","platform":"vercel","repo":"acme/shop","branch":"main","sha":"bbbb222bbbb222bbbb222bbbb222bbbb222bbbb","by":"dev-one","need":1,"have":[],"prs":[{"number":1,"url":"javascript:alert(1)"}],"approveUrl":"javascript:alert(1)","ready":false}' ;;
+  "digest --days "*" --no-savings --json") echo "{\"entries\":\${FAKE_DIGEST_ENTRIES:-3}}" ;;
   "history vercel:app-web 5 --json") echo '[{"when":"now","state":"BUILDING","commit":"cccc333","at":3},{"when":"b","state":"ERROR","commit":"bbbb222","at":2},{"when":"a","state":"READY","commit":"aaaa111","at":1}]' ;;
   "history vercel:site 5 --json") echo '[{"when":"now","state":"READY","commit":"dddd444","at":2}]' ;;
   "ledger --json") cat "$here/../tests/fixtures/savings/ledger-report.json" ;;
@@ -132,6 +140,8 @@ case "\$*" in
     jq -s --arg b "\${FAKE_BUILDING:-}" '(.[0] | map(. + {platform:"vercel"})) + (.[1] | map(. + {platform:"render"}))
       | map({platform, name, building:(.name == \$b), state:"READY", changed})' "$tmp/vercel.json" "$tmp/render.json" ;;
   "digest --days "*" --json") echo '{"days":14,"deploys":7,"failures":1}' ;;
+  "digest --days "*) [ -z "\${FAKE_DIGEST_FAIL:-}" ] || exit 1; echo "\$*" > "$tmp/digest.args"
+    printf 'Digest of the last %s days (2026-11-03 to 2026-11-10)\n  On call: dev-two\n  3 deploys, 1 failed (33%%), 0 rolled back, 0 forced\n' "\$3" ;;
   "handover --hours "*" --json") echo '{"hours":12,"open":[{"project":"vercel/app-web","failedAt":"2026-11-02T10:00:00Z","detail":"build"}],"notes":[],"deploys":3,"failures":1,"window":{"configured":false,"closed":false,"reason":null,"next":null},"budget":null}' ;;
   "timeline --days "*" --json") echo '{"days":3,"project":null,"total":2,"shown":2,"entries":[{"kind":"failed"},{"kind":"deploy"}]}' ;;
 "recovery --days "*" --json") echo '{"days":30,"open":1,"outages":[{"name":"api","open":true}]}' ;;
@@ -227,7 +237,8 @@ cat > "$tmp/bin/curl" <<SH
 #!/bin/bash
 # Records the config from stdin (the URL) and the body file, like curl -K - --data-binary @f.
 cat > "$tmp/curl.stdin"; printf '%s\n' "\$@" > "$tmp/curl.args"
-for a in "\$@"; do case "\$a" in @*) cp "\${a#@}" "$tmp/curl.body" ;; esac; done
+prev=""; for a in "\$@"; do case "\$a" in @*) cp "\${a#@}" "$tmp/curl.body" ;; esac; [ "\$prev" != -T ] || cp "\$a" "$tmp/curl.body"; prev="\$a"; done
+[ -z "\${FAKE_CURL_ERR:-}" ] || { echo "\$FAKE_CURL_ERR" >&2; exit 3; }
 SH
 chmod +x "$tmp/bin/deploys" "$tmp/bin/curl" "$tmp/bin/gh" "$tmp/bin/glab"
 export PATH="$tmp/bin:$PATH" DEPLOYS="$tmp/bin/deploys" DEPLOYS_CONFIG="$tmp/config"
@@ -339,6 +350,61 @@ expect "notify event: from stdin too" "$(notify/notify.sh --dry-run --event - < 
 : > "$tmp/curl.body"
 DEPLOYS_NOTIFY_URL=https://hooks.example.test/T/secret notify/notify.sh --event "$tmp/event.json" >/dev/null
 expect "notify event: posts the blocks" "$(jq -r '.blocks[0].text.text' "$tmp/curl.body")" "app-web is Failed"
+# Who started it, and e-mail over SMTP (a stand-in curl: nothing is sent).
+echo '{"project":"app-web","status":"live","by":"dev-one"}' > "$tmp/event-by.json"
+contains "notify event: who started it is a fact" "$(notify/notify.sh --dry-run --event "$tmp/event-by.json" | sed -n 2p | jq -r '.blocks[1].fields[-1].text')" $'*Started by*\ndev-one'
+contains "notify event: who started it, in German" "$(DEPLOYS_LANG=de notify/notify.sh --dry-run --event "$tmp/event-by.json" | sed -n 2p | jq -r '.blocks[1].fields[-1].text')" 'Gestartet von'
+echo '{"project":"app-web","status":"live","by":"<!channel>"}' > "$tmp/event-bad.json"
+contains "notify event: a by that is no name is refused" "$(notify/notify.sh --dry-run --event "$tmp/event-bad.json" 2>&1)" 'event.by must be a name'
+mail() { DEPLOYS_NOTIFY_URL='smtps://u:pw-secret@smtp.example.test:465' DEPLOYS_NOTIFY_MAIL_FROM=deploys@example.test DEPLOYS_NOTIFY_MAIL_TO='one@example.test, two@example.test' "$@"; }
+expect "notify mail: smtps:// is e-mail" "$(mail notify/notify.sh --dry-run --event "$tmp/event-by.json" | head -1)" "format: email"
+contains "notify mail: an ASCII subject is plain" "$(mail notify/notify.sh --dry-run --event "$tmp/event-by.json" | tr -d '\r')" "Subject: app-web is Live"
+echo '{"project":"app-web","status":"rolledback"}' > "$tmp/event-rb.json"
+expect "notify mail: an umlaut subject is encoded, each word under 75 characters" "$(mail env DEPLOYS_LANG=de notify/notify.sh --dry-run --event "$tmp/event-rb.json" | tr -d '\r' | sed -n '/^Subject:/,/^Date:/p' | sed '$d' | awk '{ if (length($NF) > 75) bad = 1 } END { print (bad ? "long" : "ok") ", " NR " lines" }')" "ok, 3 lines"
+contains "notify mail: the encoded words read back as the title" "$(mail env DEPLOYS_LANG=de notify/notify.sh --dry-run --event "$tmp/event-rb.json" | tr -d '\r' | sed -n '/^Subject:/,/^Date:/p' | sed '$d' | grep -o '?B?[^?]*' | cut -c4- | while read -r b; do printf '%s' "$b" | base64 -d; done)" "app-web ist Zurückgerollt"
+contains "notify mail: both recipients in To" "$(mail notify/notify.sh --dry-run --event "$tmp/event-by.json" | tr -d '\r')" 'To: one@example.test, two@example.test'
+contains "notify mail: the facts in the text" "$(mail notify/notify.sh --dry-run --event "$tmp/event-by.json" | tr -d '\r')" 'Started by: dev-one'
+expect "notify mail: CRLF line ends" "$(mail notify/notify.sh --dry-run --event "$tmp/event-by.json" | sed -n 2p | od -c | grep -c '\\r')" 1
+contains "notify mail: a header in the sender is refused" "$(mail env DEPLOYS_NOTIFY_MAIL_FROM=$'a@example.test\nBcc: x@example.test' notify/notify.sh --dry-run --event "$tmp/event-by.json" 2>&1)" 'control character'
+contains "notify mail: a name in the address is refused" "$(mail env DEPLOYS_NOTIFY_MAIL_TO='Boss <b@example.test>' notify/notify.sh --dry-run --event "$tmp/event-by.json" 2>&1)" 'not a plain e-mail address'
+contains "notify mail: no recipient is refused" "$(mail env DEPLOYS_NOTIFY_MAIL_TO= notify/notify.sh --dry-run --event "$tmp/event-by.json" 2>&1)" 'needs DEPLOYS_NOTIFY_MAIL_TO'
+contains "notify mail: one sender only" "$(mail env DEPLOYS_NOTIFY_MAIL_FROM=a@example.test,b@example.test notify/notify.sh --dry-run --event "$tmp/event-by.json" 2>&1)" 'takes one address'
+: > "$tmp/curl.body"; : > "$tmp/curl.stdin"
+mail notify/notify.sh --event "$tmp/event-by.json" >/dev/null
+contains "notify mail: URL, sender and recipients go to curl on stdin" "$(cat "$tmp/curl.stdin")" $'url = "smtps://u:pw-secret@smtp.example.test:465"\nmail-from = "deploys@example.test"\nmail-rcpt = "one@example.test"\nmail-rcpt = "two@example.test"'
+case "$(cat "$tmp/curl.args")" in *pw-secret*|*example.test*) fail "notify mail: nothing secret in curl's arguments" "found" ;; *) ok "notify mail: nothing secret in curl's arguments" ;; esac
+contains "notify mail: the message is uploaded" "$(tr -d '\r' < "$tmp/curl.body")" 'app-web is Live'
+out="$(mail env FAKE_CURL_ERR='curl: (3) URL rejected: Bad hostname smtps://u:pw-secret@[::1' notify/notify.sh --event "$tmp/event-by.json" 2>&1)"
+case "$out" in *pw-secret*) fail "notify mail: a curl error does not show the login" "$out" ;; *"[login hidden]@"*) ok "notify mail: a curl error does not show the login" ;; *) fail "notify mail: a curl error does not show the login" "$out" ;; esac
+contains "notify mail: curl is told not to glob the URL" "$(cat "$tmp/curl.args")" $'-g'
+mail env DEPLOYS_NOTIFY_URL='smtp://u:p@smtp.example.test:587' notify/notify.sh --event "$tmp/event-by.json" >/dev/null
+contains "notify mail: smtp:// must use STARTTLS" "$(cat "$tmp/curl.stdin")" 'ssl-reqd'
+mail env DEPLOYS_NOTIFY_URL='smtp://localhost:25' notify/notify.sh --event "$tmp/event-by.json" >/dev/null
+case "$(cat "$tmp/curl.stdin")" in *ssl-reqd*) fail "notify mail: a local relay may go without TLS" "ssl-reqd" ;; *) ok "notify mail: a local relay may go without TLS" ;; esac
+mail env DEPLOYS_NOTIFY_FORMAT=email DEPLOYS_NOTIFY_URL='https://smtp.example.test' notify/notify.sh --event "$tmp/event-by.json" >/dev/null 2>"$tmp/err"
+contains "notify mail: an https URL is no SMTP URL" "$(cat "$tmp/err")" 'must start with smtps://'
+# The journal digest, for a weekly post.
+expect "notify digest: the digest as the text" "$(notify/notify.sh --dry-run --digest | sed -n 2p | jq -r .text)" $'Deploy Center: Digest of the last 7 days (2026-11-03 to 2026-11-10)\nOn call: dev-two\n3 deploys, 1 failed (33%), 0 rolled back, 0 forced'
+expect "notify digest: --days and --no-savings reach deploys digest" "$(notify/notify.sh --dry-run --digest --days 30 --no-savings >/dev/null; cat "$tmp/digest.args")" "digest --days 30 --no-savings"
+expect "notify digest: a bad --days is refused" "$(notify/notify.sh --dry-run --digest --days x 2>&1)" "--days takes a number of days, 1 or more"
+expect "notify digest: a quiet week posts nothing with --quiet-when-empty" "$(FAKE_DIGEST_ENTRIES=0 notify/notify.sh --dry-run --digest --quiet-when-empty)" "Nothing in the journal for these days; nothing posted."
+contains "notify digest: a week with lines still posts" "$(notify/notify.sh --dry-run --digest --quiet-when-empty)" "3 deploys"
+expect "notify digest: with --event it is refused, nothing posted" "$(echo '{}' > "$tmp/ev.json"; : > "$tmp/curl.body"; DEPLOYS_NOTIFY_URL=https://hooks.example.test/T/secret notify/notify.sh --digest --event "$tmp/ev.json" 2>&1; echo "rc=$?:$(wc -c < "$tmp/curl.body" | tr -d ' ')")" $'--digest reads the journal: no --event, --ask or list file with it\nrc=1:0'
+# Asking the team to approve: the pull request is the button; nothing deploys.
+out="$(notify/notify.sh --dry-run --ask web | sed -n 2p)"
+expect "notify ask: the text names the commit, the count and who asks" "$(jq -r '.text | split("\n")[0]' <<<"$out")" "Deploy Center: approval wanted for web (vercel), commit bbbb222 on acme/shop main. 0 of 1 approval(s), asked by dev-one."
+expect "notify ask: the button is the pull request" "$(jq -r '[.blocks[] | .elements? // [] | .[] | select(.type == "button") | "\(.text.text) \(.url)"][0]' <<<"$out")" "Approve https://github.com/acme/shop/pull/13"
+contains "notify ask: says a person deploys" "$(jq -r .text <<<"$out")" "A person deploys it afterwards, not this message."
+expect "notify ask: without a PR, the commit page and the label route" "$(notify/notify.sh --dry-run --ask solo | sed -n 2p | jq -r '[(.text | test("label deploy-approved-by:your-login on an open issue that names cccc333cccc3")), ([.blocks[] | .elements? // [] | .[] | .url // empty][0])] | map(tostring) | join(" ")')" "true https://github.com/acme/shop/commit/cccc333cccc333cccc333cccc333cccc333cccc"
+expect "notify ask: approved already, nothing posted" "$(notify/notify.sh --dry-run --ask docs)" "docs needs no more approvals (dev-two); nothing posted."
+expect "notify ask: a link that is no GitHub pull request is not used" "$(notify/notify.sh --dry-run --ask odd | grep -c javascript)" 0
+contains "notify ask: German" "$(DEPLOYS_LANG=de notify/notify.sh --dry-run --ask web | sed -n 2p | jq -r .text)" "Freigabe gesucht für web"
+expect "notify ask: an unknown project posts nothing, exit 1" "$(notify/notify.sh --dry-run --ask nope >/dev/null 2>&1; echo $?)" 1
+expect "notify digest: a CLI that fails posts nothing, exit 1" "$(FAKE_DIGEST_FAIL=1 notify/notify.sh --dry-run --digest >/dev/null 2>&1; echo $?)" 1
+expect "notify digest: Discord by host" "$(DEPLOYS_NOTIFY_URL=https://discord.com/api/webhooks/1/x notify/notify.sh --dry-run --digest | sed -n 2p | jq -r '.content | split("\n")[0]')" "Deploy Center: Digest of the last 7 days (2026-11-03 to 2026-11-10)"
+: > "$tmp/curl.body"
+DEPLOYS_NOTIFY_URL=https://hooks.example.test/T/secret notify/notify.sh --digest >/dev/null
+contains "notify digest: posts it" "$(jq -r .text "$tmp/curl.body")" "On call: dev-two"
 expect "notify: DEPLOYS_NOTIFY_FORMAT=plain is {text} only" "$(RENDER_API_KEY=x DEPLOYS_NOTIFY_FORMAT=plain notify/notify.sh --dry-run --link https://status.example.test | sed -n 2p | jq -c 'keys')" '["text"]'
 expect "notify: Discord never pings" "$(DEPLOYS_NOTIFY_URL=https://discord.com/api/webhooks/1/x notify/notify.sh --dry-run | sed -n 2p | jq -c .allowed_mentions)" '{"parse":[]}'
 expect "notify: Discord by host" "$(DEPLOYS_NOTIFY_URL=https://discord.com/api/webhooks/1/x notify/notify.sh --dry-run | sed -n 2p | jq -r 'has("content")')" true
@@ -382,6 +448,7 @@ case "$(DEPLOYS_PUSHOVER_TOKEN=apptok123 DEPLOYS_PUSHOVER_USER=usr456 DEPLOYS_NO
   *apptok123*|*usr456*) fail "notify: a dry run never prints the Pushover keys" "printed" ;; *) ok "notify: a dry run never prints the Pushover keys" ;; esac
 DEPLOYS_PUSHOVER_TOKEN=apptok123 DEPLOYS_PUSHOVER_USER=usr456 DEPLOYS_NOTIFY_URL=https://api.pushover.net/1/messages.json notify/notify.sh >/dev/null
 expect "notify: the sent Pushover body has the keys" "$(jq -c '[.token, .user]' "$tmp/curl.body")" '["apptok123","usr456"]'
+expect "notify: the Pushover keys are no arguments of jq (ps would show them)" "$(grep -c -- '--arg [a-z]* "\${DEPLOYS_PUSHOVER' lib/post.sh)" 0
 expect "notify: Pushover by host" "$(DEPLOYS_PUSHOVER_TOKEN=a DEPLOYS_PUSHOVER_USER=b DEPLOYS_NOTIFY_URL=https://api.pushover.net/1/messages.json notify/notify.sh --dry-run | head -1)" "format: pushover"
 DEPLOYS_NOTIFY_PRIORITY=high DEPLOYS_NOTIFY_TAGS=rocket,warning DEPLOYS_NOTIFY_TOKEN=tk_secret123 DEPLOYS_NOTIFY_URL='https://ntfy.sh/topic' notify/notify.sh >/dev/null
 contains "notify: ntfy priority and tags" "$(cat "$tmp/curl.args")" $'Priority: high\n-H\nTags: rocket,warning'
@@ -1169,6 +1236,10 @@ skips=$((skips + $(grep -c '^skip' <<<"$ops_out")))
 # --- round 15: the deploy gate and perf gate against the ways around them (tests/r15.sh) ---
 if r15_out="$(tests/r15.sh 2>&1)"; then ok "r15: $(grep -c '^ok' <<<"$r15_out") checks (deploy gate, config edits, perf gate)"
 else fail "r15: deploy gate, perf gate" "$(grep '^FAIL' <<<"$r15_out" | head -8)"; fi
+
+# --- notify/watch.sh: the journal to chat and e-mail, routes, quiet hours, bursts (tests/notify-watch.sh) ---
+if nw_out="$(tests/notify-watch.sh 2>&1)"; then ok "notify watch: $(grep -c '^ok' <<<"$nw_out") checks (routes, quiet hours, bursts)"
+else fail "notify watch: routes, quiet hours, bursts" "$(grep '^FAIL' <<<"$nw_out" | head -8)"; fi
 
 echo
 if [ "$skips" -gt 0 ] && [ "${REQUIRE_ALL:-0}" = 1 ]; then
