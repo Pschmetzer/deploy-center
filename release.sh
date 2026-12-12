@@ -371,6 +371,8 @@ if [ -z "${TAP_DIR:-}" ]; then
 fi
 RELEASE_REPO="$REPO" scripts/homebrew-cask.sh --write "$tap" "$VERSION" "$SHA"
 RELEASE_REPO="$REPO" scripts/homebrew-formula.sh --write "$tap" "$VERSION" "$CLI_SHA"
+# The tap is public too: the same check for its files, before anything is proposed there.
+scripts/check-public.sh --dir "$tap" || echo "release.sh: the tap holds personal data (above); fix it before you push there" >&2
 branch="deploy-center-$VERSION"
 cat <<NEXT
 
