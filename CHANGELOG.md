@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Digest approvals: `DEPLOYS_DIGEST_BOT` works written with or without `[bot]`; before, a GitHub App's login matched either the comment check or the issue-body check, never both, so approving refused.
+- Docs: `DEPLOYS_DIGEST_BOT` (who writes the digest when it runs with its own token), `DEPLOYS_SESSION_CONTROL`, the status page's `DEPLOYS_NOTIFY_URL` and the digest's `DEPLOYS_NOTIFY_FORMAT` are now documented; `scripts/check-docs.py` checks that every setting an integration reads is named in its README.
 - Claude Code plugin: after a deploy that went well, output such as "0 errors" or a commit "fix error handling" no longer triggers the "deploy failed" hint; only the CLI's own `Error:` lines and "build … failed" count.
 - MCP server: the question before a deploy no longer quotes the commit text in its headline; the text stands below, with its SHA, marked as written by whoever pushed it, so a commit message cannot dress up as an approval.
 - MCP server: two servers at once (two clients) can no longer both pass `DEPLOYS_MCP_MAX_PER_HOUR`: a start takes its place in the hourly count under the lock before it runs, and a start the CLI refused gives it back.
