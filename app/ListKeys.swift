@@ -1,5 +1,5 @@
 // Deploy Center — The main list by keyboard (IDEEN-17 11): ↑/↓ move the highlighted row (the list's
-// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits, ⌥⌘I copies its live commit, ⌥⌘A its repo address, ⌥⌘T opens its pages to check after deploy, ⌥⌘B its monthly budget, ⌥⌘X turns Critical on or off, ⌥⌘D opens its dashboard, ⌥⌘V copies its waiting commits, ⌥⌘L the error of its failed deploy, ⌥⌘J its note; ⌥↓/⌥↑ jump
+// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits, ⌥⌘I copies its live commit, ⌥⌘A its repo address, ⌥⌘T opens its pages to check after deploy, ⌥⌘B its monthly budget, ⌥⌘X turns Critical on or off, ⌥⌘D opens its dashboard, ⌥⌘V copies its waiting commits, ⌥⌘L the error of its failed deploy, ⌥⌘J its note, ⌥⌘Y its name; ⌥↓/⌥↑ jump
 // between failed rows (FailedJump.swift), ⇧⌥↓/⇧⌥↑ between waiting ones. Nothing here deploys.
 
 import Foundation
@@ -101,6 +101,10 @@ enum ListKeys {
         if let u = i.dashboardURL { return SafeLink.ok(u) ? .address(u) : nil }
         return i.platform == .vercel ? .vercel : nil
     }
+
+    /// ⌥⌘Y copies the name of the highlighted row (IDEEN-31 10), e.g. for `deploys` in a terminal; masked in demo mode.
+    static func nameCopy(_ i: Item, demo: Bool) -> String { demo ? Demo.mask(i.name) : i.name }
+    static func nameToast(_ name: String) -> String { L("Copied: \(name)", "Kopiert: \(name)") }
 
     /// ⌥⌘J copies the note of the highlighted row (IDEEN-31 9): nil without one, and in demo mode, where a note may
     /// name real things.
