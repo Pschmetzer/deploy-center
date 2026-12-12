@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys local-sessions overlaps` names Claude sessions in different worktrees of one repo that changed the same files, before it becomes a merge conflict.
 - Background jobs (PR pass, scheduled tasks, autoship, nightly check): the lock is held as long as its process lives. A long PR check is no longer taken over by the next pass, and a killed run no longer blocks the job forever.
 
 - The window's footer shows the Claude account that resolves conflicts and fixes pull requests: its e-mail, how much of its limit is used and when it resets, red when it is at its limit or signed out. A click shows every limit window with its reset time, "Check now", and "Sign in to another account …" (Terminal opens with `claude auth login`). A refresh button next to it checks now; the account itself is read again every 30 seconds. `deploys prs claude [--json] [--cached]` asks the same from the command line.
