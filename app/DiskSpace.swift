@@ -156,6 +156,7 @@ enum DiskText {
         case "repo-copies": return L("Extra clones of a repository", "Zusätzliche Klone eines Repos")
         case "app-copies": return L("Folders of old app copies", "Ordner mit alten App-Kopien")
         case "deps": return L("node_modules of idle projects", "node_modules ruhender Projekte")
+        case "scratch-dirs": return L("Your old scratch folders", "Deine alten Arbeitsordner (Cache)")
         case "transcripts": return L("Old Claude Code transcripts", "Alte Claude-Code-Verläufe")
         default: return id
         }
