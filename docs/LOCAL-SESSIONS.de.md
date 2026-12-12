@@ -58,7 +58,16 @@ Request und keinen laufenden Prozess hat; nie laufend, wartend, angepinnt, mit o
 `deploys desktop-sessions close [--idle-hours N] [--yes]` beendet deren Prozess (spart RAM; ohne `--yes` nur Liste), im
 Menü „Fertige Sitzungen beenden“ (fragt erst), per MCP `deploys_desktop_sessions` (lesend) und `deploys_desktop_close`
 (der Server fragt selbst). Die Stundenschwelle lässt sich auch in den Einstellungen einstellen (1 bis 48 Stunden); sie liest und schreibt `idleHours` in `desktop-sessions.json`, CLI, MCP und Menü nutzen denselben Wert, die übrigen Schlüssel bleiben. Die App-Dateien werden nie angefasst und nichts wird archiviert: das Archivieren in der
-Seitenleiste bleibt Sache der Claude-App. Keine Automatik, kein Timer.
+Seitenleiste ist nicht Sache des Beendens. Keine Automatik, kein Timer.
+
+Archivieren (Warteschlange, dann die Claude-App): Deploy Center schreibt nicht in die Dateien der Claude-App. Die Kapsel
+„Claude: N fertig zum Archivieren“ im Hauptfenster (und `deploys desktop-sessions archive <local_id…>|--finished`, MCP
+`deploys_desktop_archive`) schreibt nur eine Warteschlange (`archive-queue.json` im Konfigurationsordner), nur für
+fertige Sitzungen (nie laufend, wartend, angepinnt, stehen geblieben oder mit offenem PR). `archive --prompt` gibt den
+Prompt aus (nur Ids, höchstens 20), der die vorgemerkten Sitzungen des angemeldeten Kontos mit dem eigenen Werkzeug der
+Claude-App archiviert; die Kapsel öffnet ihn als neuen Claude-Entwurf (`claude://code/new?q=…`), du sendest ihn ab, und
+Claude fragt dich vor dem Archivieren. Sitzungen eines nicht angemeldeten Kontos bleiben vorgemerkt. `archive --status`
+zeigt je Eintrag „pending“ oder „archived“. Rückgängig: Archiv-Liste in Claude → Wiederherstellen.
 
 Schalter „Untätige Sitzungen weiterlaufen lassen“: `deploys desktop-sessions nudge on|off|status` (und ein Schalter im
 Menü) schreibt `{"enabled": true|false}` nach `~/.config/deploys/nudge.json`, an, wenn die Datei fehlt. Deploy Center
