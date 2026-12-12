@@ -99,6 +99,7 @@ MainActor.assumeIsolated {
     suite_round26_event()
     suite_round26_keys()
     suite_round26_stopall()
+    suite_review744()
     suite_round26_muted()
     suite_round26_askcommand()
     suite_round26_unread()

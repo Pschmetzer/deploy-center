@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: "Ask all to stop" now lists each session it could not ask, with the error; the tooltip names a failed tool call in words; the shortcut list says search shows from two sessions.
 - Claude Code sessions window: the window title says when notifications are paused.
 - Claude Code sessions window: the totals under the list say how many sessions they add up.
 - Claude Code sessions window: ⌘] and ⌘[ pick the next or previous sort order.
