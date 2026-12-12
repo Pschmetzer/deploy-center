@@ -40,6 +40,7 @@ tests/control-tests.sh
 tests/stranded-tests.sh
 tests/prs-tests.sh
 tests/prscheck-tests.sh
+tests/prscheck-groups-tests.sh
 tests/clean-tests.sh
 tests/disk-tests.sh
 tests/x-tests.sh
@@ -49,3 +50,4 @@ tests/nightbatch-tests.sh
 tests/morning-tests.sh
 tests/autoship-tests.sh
 tests/tasks-tests.sh
+tests/prscheck-merge-tests.sh
