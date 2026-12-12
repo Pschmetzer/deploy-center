@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- MCP server: `deploys_doctor` also says which `deploys` the server runs (from `DEPLOYS_BIN`, the app or `PATH`) and its rules for writes: on, preview or off, confirmation, allowed projects and how many starts of the limits are used.
 - MCP server: resource templates `deploys://project/{name}/risk` and `deploys://project/{name}/logs`, so clients that attach resources get a project's risk and newest build log without a tool call (masked, as untrusted data).
 - MCP server: `deploys_cost`, `deploys_simulate`, `deploys_ledger` and `deploys_providers` return their JSON as `structuredContent` with an `outputSchema`, like the other JSON tools.
 - MCP server: the `ship-check` prompt also reads the deploy freeze and the CI of each branch head; new prompt `post-deploy-check` (went it live, runtime errors since, roll back or not); `fix-failed-build` reads the build log instead of `deploys_explain`.

@@ -219,6 +219,11 @@ s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
 await s.init();
 r = await s.call("deploys_doctor");
 check("doctor", !r.error && JSON.parse(r.text).renderKey === false, r.text);
+{
+  const me = JSON.parse(r.text).mcpServer ?? {};
+  check("doctor names the deploys this server runs and its rules", me.deploysFrom === "DEPLOYS_BIN" && typeof me.deploys === "string" && me.writes === "off" &&
+    me.confirm === "ask" && me.allowProjects === "any" && me.maxDeploys === 3 && me.startsThisProcess === 0, JSON.stringify(me));
+}
 const listed = await s.tools();
 for (const name of ["deploys_simulate", "deploys_ledger"]) {
   const t = listed.find((x) => x.name === name);
@@ -771,6 +776,11 @@ r = await s.call("deploys_deploy", { project: "shop", force: true });
 check("platform:name in the list counts", !r.error, r.text);
 r = await s.call("deploys_deploy", { project: "app-web" });
 check("DEPLOYS_MCP_MAX_DEPLOYS stops the next start", r.error && /limit/.test(r.text) && callLog().split("\n").filter((l) => l.includes("deploy-json")).length === 2, r.text);
+r = await s.call("deploys_doctor");
+{
+  const me = JSON.parse(r.text).mcpServer ?? {};
+  check("doctor shows the allow list and the starts used", me.writes === "on" && JSON.stringify(me.allowProjects) === '["app-web","netlify:shop"]' && me.startsThisProcess === 2 && me.maxDeploys === 2, JSON.stringify(me));
+}
 s.stop();
 
 s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_WRITE_TIMEOUT: "1", FAKE_DEPLOY_SLEEP: "20.7", FAKE_BUILDING: "app-web" }, { elicit: yes });

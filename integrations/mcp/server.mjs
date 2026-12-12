@@ -30,7 +30,7 @@ import { spawn } from "node:child_process";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { accessSync, constants, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, dirname, join, sep } from "node:path";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import {
@@ -607,6 +607,29 @@ async function platformOf(project) {
     if (r.code === 0) break; // a full list without it: it does not exist
   }
   throw new ToolError(`No project or service named "${name}"${want ? ` on ${want}` : ""} was found.`);
+}
+
+// What this server runs and allows, for deploys_doctor: the question behind "the deploy does not work".
+function serverPolicy() {
+  const bin = findDeploys();
+  const home = process.env.HOME || homedir();
+  const from = process.env.DEPLOYS_BIN ? "DEPLOYS_BIN" : !bin ? null : bin.includes(`${sep}Deploy Center.app${sep}`) ? "app" : "PATH";
+  const recent = recentStarts().length;
+  return {
+    version: VERSION,
+    deploys: bin ? (bin.startsWith(`${home}${sep}`) ? `~${bin.slice(home.length)}` : bin) : null,
+    deploysFrom: from,
+    writes: ALLOW_DEPLOY ? (PREVIEW_ONLY ? "preview" : "on") : "off",
+    writesHow: ALLOW_DEPLOY ? "DEPLOYS_MCP_ALLOW_DEPLOY" : "start the server with DEPLOYS_MCP_ALLOW_DEPLOY=1 (or preview) to deploy from here",
+    confirm: CONFIRM,
+    allowProjects: ALLOW_PROJECTS.length ? ALLOW_PROJECTS : "any",
+    startsThisProcess: started,
+    maxDeploys: MAX_DEPLOYS,
+    startsLastHour: MAX_PER_HOUR ? recent : null,
+    maxPerHour: MAX_PER_HOUR || "off",
+    writeInProgress: writing,
+    sessionControl: tools.some((t) => t.name === "deploys_control_send"),
+  };
 }
 
 // ---------- tools ----------
@@ -1347,10 +1370,21 @@ const tools = [
   },
   {
     name: "deploys_doctor",
-    description: "Check the tools and logins deploys needs: jq, vercel CLI, gh, a Render key (deploys doctor, JSON). Read-only. No key is printed.",
+    description:
+      "Check the tools and logins deploys needs: jq, vercel CLI, gh, a Render key (deploys doctor, JSON). Read-only. No key is printed. " +
+      "mcpServer says which deploys this server runs (path, found how) and its rules for writes (on, preview or off; confirmation; allowed projects; limits and how many are used). " +
+      "Read it first when a deploy through this server \"does not work\".",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Check setup", ...READ },
-    run: () => textOf(["doctor"]),
+    run: async () => {
+      const text = await textOf(["doctor"]);
+      const me = serverPolicy();
+      try {
+        const v = JSON.parse(text);
+        if (v && typeof v === "object" && !Array.isArray(v)) return JSON.stringify({ ...v, mcpServer: me }, null, 2);
+      } catch { /* the CLI's own words, then the server's */ }
+      return `${text}\n\nmcpServer: ${JSON.stringify(me, null, 2)}`;
+    },
   },
   {
     name: "deploys_providers",
