@@ -3,6 +3,7 @@
 # underscore, capitals in the host, a host that is not supported, no repo, a rebase merge without a PR number)
 # read with a fake gh must equal tests/fixtures/perf/list.golden.json, which was made by the code before the changes.
 # No network, no account. Run: bash tests/perf-tests.sh   (BLESS=1 writes the golden file from the code in this tree)
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 fails=0
@@ -47,7 +48,7 @@ case "$*" in
   *) exit 1 ;;
 esac
 GH
-sed -i 's#\*"/commits/rb"\*"/pulls"\*#*"/commits/rb1/pulls"*#' "$w/bin/gh"
+sed -i.bak 's#\*"/commits/rb"\*"/pulls"\*#*"/commits/rb1/pulls"*#' "$w/bin/gh"
 chmod +x "$w/bin/gh"
 golden=tests/fixtures/perf/list.golden.json
 got="$(PATH="$w/bin:$PATH" DEPLOYS_CONFIG="$w/cfg" DEPLOYS_DIR="$w/dd" HOME="$w" "$w/dd/deploys" fake json 2>"$w/err" | jq -S .)"

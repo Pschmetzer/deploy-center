@@ -4,6 +4,7 @@
 #
 # Self-contained until the A1 provider PR lands tests/lib/fake-curl.sh and
 # tests/providers/contract.sh; the contract checks below mirror that contract.
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 fails=0

@@ -16,7 +16,7 @@
 #   deploys deploy-changed [--yes]            deploy all of those (shows the list without --yes; --dry-run says so too)
 #     [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>]   narrow what it looks at
 #     [--by-rules]                            only what a "deploy" rule matches; "hold" rules always count
-#     [--when-green [--wait 30m] [--strict]]  only commits whose CI passed; waits for running checks
+#     [--when-green [--wait 30m] [--strict]] [--wait-for-window 3h]  only commits whose CI passed; waits for running checks, or for a closed window
 #     [--skip-failed]                         leave out what failed at the commit that would go out (a newer commit still goes)
 #     [--between 03:00-05:00]                 --yes starts nothing outside these local times (a late launchd run after sleep)
 #   deploys plan [--when-green] [--skip-failed] [--since 1d] [--json]      what deploy-changed --yes would start, and an estimate of its cost
@@ -36,7 +36,7 @@
 #   deploys journal report [--month YYYY-MM]  the month as Markdown: results and projects
 #   deploys journal backup [--keep 30] | restore <file|latest> [--yes]   a checked copy in config/backups (a broken chain: exit 1); back in place
 #   deploys metrics [--out <file>]            waiting commits, their age, failures: Prometheus text (a textfile for Grafana)
-#   deploys status [--watch] [--no-github]    what is building or failed (--no-github: no GitHub calls)
+#   deploys status [--watch] [--interval 10] [--no-github]    what is building or failed (--no-github: no GitHub calls)
 #   deploys watch <p> [<id>] [--preview] [--timeout 30m]   follow a deploy until it is live or failed
 #     [--and <p2>]...                         several at once, each line starting with its project
 #   deploys logs <project> [lines] [--id <d>] the end of the newest build log (or of deploy <d>), keys masked
@@ -64,6 +64,7 @@
 #   deploys verify <p> [--path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
 #     [--rollback-after 10] [--no-rollback] [--watch-timeout 30m]   count down, then roll back (Ctrl-C stops it)
 #     [--expect 200|2xx] [--follow]          only that status is healthy; follow up to 3 redirects
+#     [--tries 3] [--every 5] [--need 1] [--max-time 20] [--warmup 30s] [--retry-connrefused] [--match <text>] [--header 'Name: part'] [--cert-days n] [--url <address>]
 #   deploys secrets <project>|--stdin [--json]  added lines that look like a key or token (exit 1: a gate for scripts)
 #   deploys risk <project> [--json]           green/yellow/red for what waits: migrations, lockfiles, config, size
 #   deploys ci <owner/repo> [<ref>] [--wait 30m] [--exit-code]  the CI verdict of a commit: green, pending, red, none
@@ -76,6 +77,7 @@
 #   deploys limit <p> 3/h|10/d|off | limit [--json] at most n production starts per hour or day; over it a start needs --force
 #   deploys unlock <p>                        open a locked project again
 #   deploys morning [--hours 24] [--json] [--no-notify] [--offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting, on call, claims (a file and a notification)
+#   deploys evening [--hours N] [--json] [--offline] | last | schedule on [HH:MM]|off|status   the day: PRs merged per owner, live, failed, fixed by autofix, still open (a file and a notification)
 #   deploys autoship on|off|status | run [--dry-run] [--yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
 #   deploys digest [--days 7] [--json] [--no-savings] [--by-owner]   the last week from the journal: deploys, failures, savings
 #   deploys oncall [now|list] | set <name> [--from <date>] | rota <a,b,c>   who is on call (the digest names it)
@@ -110,7 +112,7 @@
 #   deploys when [--days 90] [--by weekday|hour]   on which weekday or hour deploys fail more often (UTC)
 #   deploys health [--days 30] [--project <p>] [--no-ci]   0-100 per project from failures, recovery, age of the last deploy, CI
 #   deploys local-sessions [--json] | stop <pid> --yes | set <key> <n>   Claude Code sessions on this Mac; tasks started together, twins (docs/LOCAL-SESSIONS.md)
-#   deploys desktop-sessions [--json|close|nudge on|off|warn on|off]  Claude desktop sessions of every account: done but still open; close ends idle ones with --yes; nudge switch; warn: notify once when auto-archive is off in an account (docs/LOCAL-SESSIONS.md)
+#   deploys desktop-sessions [--json|close|nudge on|off|warn on|off|wake on|off|run]  Claude desktop sessions of every account: done but still open; close ends idle ones with --yes; nudge switch; warn: notify once when auto-archive is off in an account; wake on: a "weiter" for stopped sessions once the limit reset (docs/LOCAL-SESSIONS.md)
 #   deploys sessions [--hours 6] [--json] | add <owner/repo>   Claude cloud sessions on GitHub: merged, waiting, stuck
 #   deploys prs [--json] | run --yes | schedule on|off   your open PRs in every repo: resolve conflicts, merge (opt-in)
 #   deploys weeks [--days 7] [--project <p>|--by-project] the last days against the same number before: deploys, failure rate, recovery
@@ -154,7 +156,7 @@
 #
 #   deploys autofix [--dry-run] [--only <platform> <p> [--again]]   a failed build goes to a Claude Code routine, which opens a fix PR (never deploys)
 #   deploys autofix --preview --only <platform> <p> [--json]   what a fire would send (masked log, prompt, routine id); sends nothing
-#   deploys autofix set-token | routine <id> | list | forget-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>]
+#   deploys autofix set-token | routine <id> | list | forget-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off
 #   deploys scan start <owner/repo> [branch] [--findings <check id>]   Claude Code on this Mac looks for bugs and opens one fix PR (never merges)
 #   deploys scan status [--json] | list | log <id>   the newest scans, their PRs and reports
 #   deploys check start <owner/repo> [branch] OSV-Scanner, gitleaks and Semgrep (free, local, read-only)
@@ -227,6 +229,15 @@ set -euo pipefail
 umask 077
 
 CONFIG_DIR="${DEPLOYS_CONFIG:-$HOME/.config/deploys}"
+# A test run (DEPLOYS_TESTING=1, tests/isolate.sh) never touches this account's real files; REAL_HOME is set only then.
+REAL_HOME=""
+if [ "${DEPLOYS_TESTING:-}" = 1 ]; then
+  REAL_HOME="$(eval "printf '%s' ~$(id -un)")"
+  [ "$CONFIG_DIR" != "$REAL_HOME/.config/deploys" ] || CONFIG_DIR="${TMPDIR:-/tmp}/deploys-test-config.$(id -u)"
+  case "${DEPLOYS_JOURNAL:-}" in "$REAL_HOME/Library/Application Support/app.deploycenter.mac/"*|"$REAL_HOME/.config/deploys/"*)
+    echo "Error: a test run must not write the real history ($DEPLOYS_JOURNAL)" >&2; exit 1 ;;
+  esac
+fi
 REPOS="$CONFIG_DIR/vercel-repos.json"
 # launchd and cron start without $USER; under set -u the keychain lookups would stop the script.
 USER="${USER:-$(id -un)}"
@@ -452,7 +463,7 @@ if { [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != dumb ]; } || [ -n "$
 else RED=""; GREEN=""; BOLD=""; PLAIN=""; fi
 # The same for messages on stderr, which may go to a terminal while stdout goes to a file (or back).
 if { [ -t 2 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != dumb ]; } || [ -n "$COLOR_ON" ]; then ERED=$'\033[31m'; EPLAIN=$'\033[0m'; else ERED=""; EPLAIN=""; fi
-# shellcheck disable=SC2034  # kept for messages that want them
+# Kept for messages that want them.
 : "$GREEN$BOLD"
 
 # ---------- Team mode: observers, the shared config, approvals ----------
@@ -530,7 +541,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh"; fi
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscheck autofixcfg schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prscheck autofixcfg schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -1352,6 +1363,7 @@ journal_cli() {  # journal_cli <platform> <name> <result> <detail> [<extra JSON>
 # The app's journal (Deploy history), so what the terminal did shows there too.
 journal_file() {
   if [ -n "${DEPLOYS_JOURNAL:-}" ]; then echo "$DEPLOYS_JOURNAL"
+  elif [ -n "$REAL_HOME" ] && [ "$HOME" = "$REAL_HOME" ]; then echo "$CONFIG_DIR/journal.jsonl"
   elif [ "$(uname)" = Darwin ]; then echo "$HOME/Library/Application Support/app.deploycenter.mac/journal.jsonl"
   else echo "$CONFIG_DIR/journal.jsonl"; fi
 }
@@ -1705,21 +1717,28 @@ af_fire_inner() {
 # The text one fire sends: the failure's facts and the end of its build log, masked (af_mask).
 # Used by the fire and by `autofix --preview`, so the preview is what would go out.
 af_payload() {  # af_payload <candidate row json>
-  local c="$1" p plat sha did
+  local c="$1" p plat sha did log err
   p="$(echo "$c" | jq -r .name)"; plat="$(echo "$c" | jq -r .platform)"
   did="$(echo "$c" | jq -r .latestId)"; sha="$(echo "$c" | jq -r '.latestSha // ""')"
-  printf 'project: %s\nplatform: %s\nrepo: %s\nbranch: %s\ncommit: %s\ndeploy: %s\nfix branch: claude/autofix-%s-%s\n\nBuild log (last lines, secrets masked where recognised):\n```\n' \
+  # Masked first: the error line is taken from what leaves this Mac, never from the raw log.
+  log="$(af_logs "$p" "$did" 2>/dev/null </dev/null | af_mask | tail -c 60000)" || return 1
+  err="$(printf '%s\n' "$log" | af_errline)"
+  printf 'project: %s\nplatform: %s\nrepo: %s\nbranch: %s\ncommit: %s\ndeploy: %s\nfix branch: claude/autofix-%s-%s\n' \
     "$p" "$plat" "$(echo "$c" | jq -r .repo)" "$(echo "$c" | jq -r '.ref // "main"')" "$sha" "$did" "$p" "${sha:0:7}"
-  af_logs "$p" "$did" 2>/dev/null </dev/null | af_mask | tail -c 60000
-  printf '\n```\n'
+  [ -z "$err" ] || printf 'error line: %s\n' "$err"
+  printf '\nBuild log (last lines, secrets masked where recognised):\n```\n%s\n```\n' "$log"
 }
 
 # FEA-017: the kind of a build failure, from a masked log on stdin: "<class>\t<the line that says so>".
 # env (a missing variable or secret), auth, quota, outage, dependency, code, else unknown. The
 # first four are not in the code (af_prompt step 3); a hint for people and the app, never a gate.
 af_classify() {
-  awk 'function hit(k) { if (!c[k]) { c[k] = 1; l[k] = substr($0, 1, 200) } }
+  local inp; inp="$(cat)"
+  printf '%s\n' "$inp" | AF_ERR="$(printf '%s\n' "$inp" | af_errline)" awk 'BEGIN { err = ENVIRON["AF_ERR"] }
+    function hit(k) { if (!c[k]) { c[k] = 1; l[k] = substr($0, 1, 200) } }
     { s = tolower($0)
+      # A warning names no cause (npm warn ERESOLVE comes before the error that failed the build).
+      if (s ~ /^[ \t]*(npm )?warn(ing)?[ :!]/ || s ~ /(^|[^a-z])npm warn /) next
       if (s ~ /(environment variable|env var|env\.[a-z_]+|secret).*(missing|not set|not defined|undefined|is required|not found)/ || s ~ /missing (required )?(environment|env|secret)/) hit("env")
       if (s ~ /(401 unauthorized|403 forbidden|unauthorized|authentication failed|invalid (api )?(token|key|credentials)|token (has )?expired|permission denied \(publickey\))/) hit("auth")
       if (s ~ /(quota|rate limit|too many requests|usage limit|limit exceeded|exceeded .*limit|enospc|no space left)/) hit("quota")
@@ -1727,8 +1746,9 @@ af_classify() {
       if (s ~ /(eresolve|could not resolve dependenc|no matching version|cannot find module|module not found|modulenotfounderror|peer dep|lockfile|integrity checksum)/) hit("dependency")
       if (s ~ /(error ts[0-9]+|syntaxerror|typeerror|referenceerror|type error:|failed to compile|eslint|tests? failed|assertionerror|compilation failed)/) hit("code") }
     END { n = split("env auth quota outage dependency code", o, " ")
-          for (i = 1; i <= n; i++) if (c[o[i]]) { gsub(/^[ \t]+|[ \t]+$/, "", l[o[i]]); printf "%s\t%s\n", o[i], l[o[i]]; exit }
-          printf "unknown\t\n" }'
+          # env, auth, quota and outage keep the line that says so; for the rest the error line (af_errline) is the reason.
+          for (i = 1; i <= n; i++) if (c[o[i]]) { gsub(/^[ \t]+|[ \t]+$/, "", l[o[i]]); printf "%s\t%s\n", o[i], (i > 4 && err != "" ? err : l[o[i]]); exit }
+          printf "unknown\t%s\n", err }'
 }
 
 # FEA-016: what a fire for this failure would send, without sending it or noting anything:
@@ -1992,7 +2012,6 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
   log_rotate DeployCenter-autofix
   # Whatever ends the run (set -e, a signal), the lock goes with it: else every run for 30 minutes
   # says "running already".
-  # shellcheck disable=SC2034  # read inside the trap command, at exit
   AF_RUN_LOCK="$lock"; trap_fn exit_rmdir "$AF_RUN_LOCK" 
   now="$(date +%s)"; trig="$(af_routine)"
   all="$(af_all)" || rc=1
@@ -2035,7 +2054,13 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
         fi ;;
       *) # --again (with --only): a session that ended without a fix PR may, 90 minutes on, get the
          # same build once more. The caps and the open-PR check below still apply.
+         # Persist (deploys autofix persist on): the same without --again, on every run, as often as it takes: a
+         # hand-over whose session opened no PR in 90 minutes goes out again while the build is still red.
+         # A PR that was opened (open, closed or merged) is never followed by another hand-over of the same build.
+         local pst; pst="$(echo "$st" | jq -r --arg d "$did" '[.fires[] | select(.deployId == $d)][0].prState // ""')"
          if [ -n "$again" ] && [ "$prev" = fired ] && [ $(( now - pat )) -ge 5400 ]; then echo "autofix: handing $p over again (--again)."
+         elif [ -z "$oname" ] && [ "$prev" = fired ] && [ -z "$pst" ] && [ $(( now - pat )) -ge 5400 ] && af_persist_on; then
+           echo "autofix: no fix PR for $p after $(( (now - pat) / 60 )) min; handing it over again (persist)."
          else
            [ -z "$oname" ] || { echo "autofix: this failed build of $p was handed over already ($prev, $(af_clock "$pat")); not again.$(af_again_hint "$prev" "$pat" "$now" "$again")"; out="$AF_BUSY"; }
            continue
@@ -2048,7 +2073,8 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
         '.fires += [{deployId:$d, project:$p, platform:$pl, at:$t, status:"unsupported", reason:"autofix works with GitHub repos only"}]')"
       [ -z "$oname" ] || out="$AF_NOT_FAILED"; continue
     fi
-    if [ -n "$sha" ] && [ "$(echo "$st" | jq --arg s "$sha" '[.fires[] | select(.mergedSha == $s or .redeployedSha == $s)] | length')" != 0 ]; then
+    # With persist on, a fix that fails to build is a new failure like any other: it goes out again, with its own log.
+    if [ -n "$sha" ] && ! af_persist_on && [ "$(echo "$st" | jq --arg s "$sha" '[.fires[] | select(.mergedSha == $s or .redeployedSha == $s)] | length')" != 0 ]; then
       st="$(echo "$st" | jq --arg d "$did" --arg p "$p" --arg pl "$plat" --argjson t "$now" '.fires += [{deployId:$d, project:$p, platform:$pl, at:$t, status:"skipped", reason:"the fix itself failed"}]')"
       af_notify "Autofix: the fix for $p failed to build too. Not trying again; over to you."
       [ -z "$oname" ] || out="$AF_BUSY"; continue
@@ -2068,10 +2094,12 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
     # FEA-017: what kind of failure it looks like, from the masked log (a hint for the app, not a gate).
     local cls; cls="$(sed -n '/^```$/,/^```$/p' "$text" | af_classify)"
     # Recorded before the call: the API has no idempotency, a crash must not fire twice.
-    st="$(echo "$st" | jq --arg d "$did" '.fires |= map(select(.deployId != $d))' \
+    # tries: how often this build went out (persist and --again count up); firstAt: the first hand-over.
+    st="$(echo "$st" | jq --arg d "$did" --argjson t "$now" '([.fires[] | select(.deployId == $d)][0]) as $o
+        | .fires |= map(select(.deployId != $d)) | .prev = {tries: (if $o.status == "fired" then ($o.tries // 1) + 1 else ($o.tries // 1) end), firstAt: ($o.firstAt // $o.at // $t)}' \
       | jq --arg d "$did" --arg p "$p" --arg pl "$plat" --arg r "$repo" --arg s "$sha" --argjson t "$now" \
         --arg k "${cls%%$'\t'*}" --arg why "${cls#*$'\t'}" \
-        '.fires += [{deployId:$d, project:$p, platform:$pl, repo:$r, sha:$s, at:$t, status:"pending", class:$k, classReason:(if $why == "" then null else $why end)}]')"
+        '.prev as $v | del(.prev) | .fires += [{deployId:$d, project:$p, platform:$pl, repo:$r, sha:$s, at:$t, status:"pending", class:$k, classReason:(if $why == "" then null else $why end), tries:$v.tries, firstAt:$v.firstAt}]')"
     echo "$st" | af_save
     resp="$(af_fire "$trig" "$text")"; rm -f "$text"; code="${resp%%$'\t'*}"; resp="${resp#*$'\t'}"
     case "$code" in
@@ -2999,7 +3027,7 @@ case "${1:-} ${2:-}" in
   "autoship on") require_write "autoship on" ;;
   "autoship run") ! args_has "--yes" "${@:3}" || args_has "--dry-run -n" "${@:3}" || require_write "autoship run --yes" ;;
   "autofix "|"autofix --"*|"guard "|"guard --"*)
-    args_has "--dry-run --preview" "${@:2}" || require_write "$1" ;;
+    args_has "--dry-run --preview -n" "${@:2}" || require_write "$1" ;;
 esac
 # FEA-110: "--dry-run" for turning auto-deploy on goes only to a provider that says it knows it
 # ("onDryRun": true in its meta). An older provider file ignores the flag and really turns it on,
@@ -3559,17 +3587,17 @@ case "${1:-} ${2:-}" in
     # status [--watch] [--no-github]
     # --no-github leaves GitHub out: what is building needs only the platforms. --watch asks
     # GitHub once, then every tenth round (about every 100 s), not every 10 s.
-    watch=0; nogh=""
-    for a in "${@:2}"; do case "$a" in --watch) watch=1;; --no-github) nogh=1;; *) die "Unknown option $a. Usage: deploys status [--watch] [--no-github] [--json]";; esac; done
+    watch=0; nogh=""; every="${DEPLOYS_WATCH_EVERY:-10}"; shift
+    while [ $# -gt 0 ]; do case "$1" in --watch) watch=1;; --no-github) nogh=1;; --interval) every="${2:-}"; case "$every" in *[!0-9]*) every="" ;; esac; case "$every" in *[1-9]*) ;; *) die "--interval takes seconds, 1 or more";; esac; shift;; *) die "Unknown option $1. Usage: deploys status [--watch] [--interval <s>] [--no-github] [--json]";; esac; shift; done
     if [ "$watch" = 1 ]; then
       # A screen that refreshes is for a person; for a program, ask status --json in a loop.
       [ "$json" = 0 ] || die "--watch draws a table for a person; for JSON, call deploys status --json again each time"
       round=0
       while :; do
         g="$nogh"; [ $((round % 10)) = 0 ] || g=1
+        out="$("$SELF" status ${g:+--no-github} 2>&1)" || true   # asked first, so the old table stays while it loads
         if [ -t 1 ]; then clear 2>/dev/null || true; fi   # a pipe or file gets no control characters
-        if [ -n "$g" ]; then "$SELF" status --no-github || true; else "$SELF" status || true; fi
-        round=$((round + 1)); sleep "${DEPLOYS_WATCH_EVERY:-10}"
+        printf '%s\n' "$out"; round=$((round + 1)); sleep "$every"
       done
     fi
     # What is building right now, on every platform, and what the newest attempt said.
@@ -4329,7 +4357,7 @@ case "${1:-} ${2:-}" in
   "guard "*)
     # guard [--dry-run]: auto-deploy off wherever it is on without a running allowance. For launchd.
     dry=""
-    for a in "${@:2}"; do case "$a" in --dry-run) dry=1;; *) die "Usage: deploys guard [--dry-run] | status [--json] | schedule on|off";; esac; done
+    for a in "${@:2}"; do case "$a" in --dry-run|-n) dry=1;; *) die "Usage: deploys guard [--dry-run] | status [--json] | schedule on|off";; esac; done
     guard_main "$dry" ;;
 
   "ai set-key")
@@ -4405,6 +4433,7 @@ case "${1:-} ${2:-}" in
     else r="$(af_routine)"; echo "${r:-none}"; fi ;;
   "autofix prompt")
     af_prompt ;;
+  "autofix persist") declare -F af_cfg_persist >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; af_cfg_persist "${@:3}" ;;
   "autofix schedule"|"autofix limits") declare -F af_cfg_limits >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; if [ "$2" = schedule ]; then af_cfg_schedule "${@:3}"; else af_cfg_limits "${@:3}"; fi ;;
   "autofix sync")
     # For the app: bring the fires up to date with their PRs (merged, closed, open) without firing,
@@ -4424,7 +4453,8 @@ case "${1:-} ${2:-}" in
     tok=false; [ -n "$(af_token)" ] && tok=true
     sch=false; af_scheduled && sch=true
     af_state | jq --arg r "$(af_routine)" --argjson tok "$tok" --argjson sch "$sch" --arg miss "$(job_missing "$AUTOFIX_LABEL")" --argjson every "$(af_every_minutes 2>/dev/null || echo 10)" --argjson lim "$(af_limits_json 2>/dev/null || echo null)" \
-      '{routine:(if $r == "" then null else $r end), token:$tok, scheduled:$sch, everyMinutes:$every, limits:$lim, pathMissing:($miss | split(" ") | map(select(. != ""))),
+      --argjson persist "$(af_persist_on 2>/dev/null && echo true || echo false)" \
+      '{routine:(if $r == "" then null else $r end), token:$tok, scheduled:$sch, everyMinutes:$every, limits:$lim, persist:$persist, pathMissing:($miss | split(" ") | map(select(. != ""))),
         # FEA-018: how hand-overs ended, over all fires kept: a PR opened, merged, the fix deployed.
         summary:{handedOver:([.fires[] | select(.status == "fired")] | length),
                  opened:([.fires[] | select(.pr // .prNumber)] | length),
@@ -4432,7 +4462,7 @@ case "${1:-} ${2:-}" in
                  redeployed:([.fires[] | select(.redeployedSha)] | length)},
         fires:(.fires | sort_by(-.at) | .[0:20] | map({at, project, platform, status, sha:(.sha // null),
           session:(.session // null), error:(.error // .reason // null), redeployedSha:(.redeployedSha // null), mergedSha:(.mergedSha // null), pr:(.pr // .prNumber // null),
-          prNumber:(.prNumber // .pr // null), prState:(.prState // (if .mergedSha then "merged" else null end)), prUrl:(.prUrl // null), done:(.done // false), class:(.class // null), reason:(.classReason // null)}))}' ;;
+          prNumber:(.prNumber // .pr // null), prState:(.prState // (if .mergedSha then "merged" else null end)), prUrl:(.prUrl // null), done:(.done // false), class:(.class // null), reason:(.classReason // null), tries:(.tries // 1)}))}' ;;
   "autofix list")
     if [ "$json" = 1 ]; then af_state | jq -c '[.fires[] | {at:(.at | todate), project, status, sha:(.sha // null), session:(.session // null), error:(.error // null), reason:(.reason // null), pr:(.pr // null), mergedSha:(.mergedSha // null), redeployedSha:(.redeployedSha // null)}]'; exit 0; fi
     af_state | jq -r '.fires[] | [(.at | strflocaltime("%Y-%m-%d %H:%M")), .project, .status, ((.sha // "")[0:7]), (.session // .error // .reason // ""), (if .mergedSha then "merged \(.mergedSha[0:7]) (PR #\(.pr)), deploy by hand" elif .redeployedSha then "redeployed \(.redeployedSha[0:7]) (PR #\(.pr))" else "" end)] | @tsv' \
@@ -4481,13 +4511,13 @@ case "${1:-} ${2:-}" in
     dry=""; oplat=""; oname=""; again=""; preview=""; shift
     while [ $# -gt 0 ]; do
       case "$1" in
-        --dry-run) dry=1;;
+        --dry-run|-n) dry=1;;
         --preview) preview=1;;
         --again) again=1;;
         --only) case "${2:-}" in vercel|render) ;; *) die "Usage: deploys autofix --only <vercel|render> <project>";; esac
                 [ -n "${3:-}" ] || die "Usage: deploys autofix --only <vercel|render> <project>"
                 oplat="$2"; oname="$3"; shift 2;;
-        *) die "Unknown option $1. Usage: deploys autofix [--dry-run] [--only <platform> <project> [--again]] | set-token | routine [<id>] | list | status | sync | prompt | schedule on [10m|1h]|off | limits [perProject|perDay <n>]";;
+        *) die "Unknown option $1. Usage: deploys autofix [--dry-run] [--only <platform> <project> [--again]] | set-token | routine [<id>] | list | status | sync | prompt | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off|status";;
       esac; shift
     done
     # --preview (with --only): the text a fire would send, masked; nothing is sent or noted.

@@ -9,6 +9,7 @@
 # Needs bash and jq only. When the `claude` CLI is installed, `claude plugin validate --strict`
 # runs as well (the authoritative check). Prints ok/FAIL lines; exits 1 on any failure.
 # Run on its own (integrations/tests/claude-code.sh) or from integrations/tests/run.sh.
+. "$(dirname "${BASH_SOURCE[0]}")/../../tests/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 fails=0

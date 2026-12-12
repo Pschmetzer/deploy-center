@@ -3,6 +3,7 @@
 # session files and claude answers in a temporary folder (DEPLOYS_DESKTOP_SESSIONS_BASE, DEPLOYS_LOCAL_SESSIONS_DIR,
 # DEPLOYS_DESKTOP_SESSIONS_FIXTURE), a fixed clock. claude is never called and nothing is written to the session files.
 # Run: bash tests/desktopsessions-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null
@@ -170,6 +171,42 @@ expect "stop key is the last entry" "$(jq -r '[.accounts[].sessions[] | select(.
 expect "open link" "$(jq -r '[.accounts[].sessions[] | select(.title == "Limit") | .openUrl][0]' <<<"$j")" "claude://claude.ai/epitaxy/local_dddddddd-0000-4000-8000-000000000020"
 expect "stopped per account" "$(jq -r '.accounts[] | select(.id == "'"$A4"'") | .stopped' <<<"$j")" 4
 case "$j" in *"Do the thing"*|*"All done."*) fail "no conversation text in the output" "found" ;; *) ok "no conversation text in the output" ;; esac
+
+# --- wake: stopped sessions get one "weiter" through the control inbox; never one the person stopped
+cid() { echo "cccccccc-0000-4000-8000-0000000002$1"; }
+wj="$(d wake run --json)"
+expect "wake: due now are the error and the cut-off ones" "$(jq -c '[.[] | select(.due) | .title] | sort' <<<"$wj")" '["Api error","Broken tail","Cut off"]'
+expect "wake: the limit waits for its reset (11am + 2 min)" "$(jq -r '.[] | select(.title == "Limit") | [.due, .dueAt] | @tsv' <<<"$wj")" "false	$((1800000000 + 3 * 3600 + 120))"
+case "$(jq -r '.[].title' <<<"$wj")" in *"User stopped"*) fail "wake: never one the person stopped" "$wj" ;; *) ok "wake: never one the person stopped" ;; esac
+o="$(d wake run)"
+case "$o" in *"Would wake 3 now"*"Add --yes"*) ok "wake run without --yes only lists" ;; *) fail "wake run without --yes only lists" "$o" ;; esac
+[ ! -d "$DEPLOYS_CONFIG/control/inbox" ] && ok "wake: nothing handed over without --yes" || fail "wake: nothing handed over without --yes" "inbox exists"
+bw="$(sum)"
+o="$(d wake run --yes)"
+case "$o" in *"Woke 3"*) ok "wake --yes wakes the three due" ;; *) fail "wake --yes wakes the three due" "$o" ;; esac
+expect "wake: one inbox message each, the word weiter" "$(cat "$DEPLOYS_CONFIG/control/inbox/$(cid 21).jsonl" "$DEPLOYS_CONFIG/control/inbox/$(cid 22).jsonl" "$DEPLOYS_CONFIG/control/inbox/$(cid 29).jsonl" | jq -r '.text[0:6]' | sort -u)" "weiter"
+expect "wake: the inbox is the user's own" "$(stat -c %a "$DEPLOYS_CONFIG/control/inbox/$(cid 21).jsonl" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/control/inbox/$(cid 21).jsonl")" 600
+[ ! -e "$DEPLOYS_CONFIG/control/inbox/$(cid 23).jsonl" ] && ok "wake: the user-stopped one got nothing" || fail "wake: the user-stopped one got nothing" "inbox file"
+expect "wake: the Claude app's files are untouched" "$(sum)" "$bw"
+expect "wake: once per stop point" "$(d wake run --yes)" "Woke 0 (\"weiter\" handed over at the session's next step)."
+expect "wake: after the reset the limit is due (and the fresh error by now)" "$(DEPLOYS_DESKTOP_SESSIONS_NOW=$((now + 3 * 3600 + 300)) d wake run --json | jq -c '[.[] | select(.due) | .title] | sort')" '["Fresh error","Limit"]'
+expect "wake: switch off by default" "$(d wake status)" "Wake stopped sessions: off"
+expect "wake: a wrong word is a usage error" "$(d wake maybe >/dev/null 2>&1; echo $?)" 2
+# the switch: a launchd job through deploys (a stand-in launchctl, a made-up LaunchAgents folder)
+mkdir -p "$tmp/lc" "$tmp/agents"; printf '#!/bin/bash\nexit 0\n' > "$tmp/lc/launchctl"; chmod +x "$tmp/lc/launchctl"
+wk() { PATH="$tmp/lc:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/agents" ./deploys desktop-sessions wake "$@"; }
+wk on >/dev/null 2>&1
+expect "wake on: the job runs wake run --yes" "$(grep -c '<string>wake</string>' "$tmp/agents/app.deploycenter.wake.plist" 2>/dev/null):$(grep -c '<string>--yes</string>' "$tmp/agents/app.deploycenter.wake.plist" 2>/dev/null)" "1:1"
+expect "wake status: on" "$(wk status 2>&1)" "Wake stopped sessions: on"
+wk off >/dev/null 2>&1
+expect "wake off: the job is gone" "$([ -e "$tmp/agents/app.deploycenter.wake.plist" ] && echo there || echo gone)" "gone"
+# the reset time from the note
+rs() { ( . lib/desktopsessions.sh; TZ=UTC dsess_reset_at "$1" "$2" ); }
+expect "reset: 3pm the same day" "$(rs 1800000000 'resets 3pm')" "$((1800000000 + 7 * 3600))"
+expect "reset: 7am is the next day" "$(rs 1800000000 'resets 7am')" "$((1800000000 + 23 * 3600))"
+expect "reset: 12:30am" "$(rs 1800000000 'resets 12:30am')" "$((1800000000 + 16 * 3600 + 1800))"
+expect "reset: in the note's zone" "$(rs 1800000000 'resets 10am (Europe/Berlin)')" "$((1800000000 + 1 * 3600))"
+expect "reset: no time, nothing" "$(rs 1800000000 'resets soon')" ""
 echo "{\"stoppedMin\":180}" > "$DEPLOYS_CONFIG/desktop-sessions.json"
 expect "stoppedMin from the config" "$(d --json | jq -r '.totals.stopped')" 0
 case "$(d)" in *"stopped  Limit"*) fail "text: stopped row" "shown above stoppedMin" ;; *) ok "text: stopped row hidden under stoppedMin" ;; esac

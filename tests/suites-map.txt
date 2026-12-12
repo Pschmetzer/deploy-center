@@ -255,6 +255,9 @@ tests/nightbatch-tests.sh docs/*
 tests/morning-tests.sh deploys
 tests/morning-tests.sh lib/*
 tests/morning-tests.sh docs/*
+tests/evening-tests.sh deploys
+tests/evening-tests.sh lib/x-evening.sh
+tests/evening-tests.sh lib/x-jobs.sh
 tests/tasks-tests.sh deploys
 tests/tasks-tests.sh lib/*
 tests/tasks-tests.sh docs/*

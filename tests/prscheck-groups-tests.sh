@@ -6,6 +6,7 @@
 #   4. a pull request opened after the base broke is tried as its fix in the next pass.
 # No network: a stand-in `gh` answers the search with made-up pull requests of acme/big; git runs against a bare repo.
 # Run: tests/prscheck-groups-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

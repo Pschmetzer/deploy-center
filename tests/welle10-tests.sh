@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for the round-10 fixes in `deploys`, lib/ and providers/: file modes, options, one risk list, token shapes,
 # paging, hooks, traps, escapes. No network, no real projects. Run: tests/welle10-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

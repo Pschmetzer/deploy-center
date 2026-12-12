@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for providers/deno.sh. No network and no account: curl, security and sleep are stand-ins
 # (tests/lib/fake-curl.sh answers from tests/fixtures/deno). Run: bash tests/providers/deno.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 exec </dev/null

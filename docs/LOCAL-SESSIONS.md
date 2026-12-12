@@ -158,6 +158,16 @@ stores `{"enabled": true|false}` in `~/.config/deploys/nudge.json`, on when the 
 keeps the switch and nudges nothing itself: whatever you use to send "keep going" to idle sessions (for example a
 scheduled task in the Claude app) reads the file first and does nothing while it is off.
 
+**Wake stopped sessions.** `deploys desktop-sessions wake on|off|status` (also `deploys jobs wake on`, and the row
+"Wake stopped Claude sessions after the limit resets" among the background jobs in Settings) installs a job that runs
+`deploys desktop-sessions wake run --yes` every 10 minutes; off until turned on. Each **stopped** session (below) gets
+one "weiter" through the session control inbox (`deploys control send`, the deploy-center plugin with
+`session_control` on hands it over at the session's next step): a usage limit once its reset time has passed (read from
+the "resets 3pm (Area/City)" note, plus 2 minutes; without a time, 5 hours after the stop), an API error or a cut-off
+turn after `wakeAfterMin` minutes (30, in `desktop-sessions.json`). A turn you stopped yourself ("[Request interrupted
+by user") is never stopped, so it is never woken. Each stop point is woken once (`wake-state.json`); a new stop after it
+ran again counts again. `wake run` without `--yes` lists what is due and when. Nothing of the Claude app is written.
+
 **Warn when auto-archive is off.** `deploys desktop-sessions warn on|off|status` (also `deploys jobs warn-archive on`,
 and the switch "Warn when auto-archive is off in a Claude account" among the background jobs in Settings) stores
 `warnAutoArchive` in `desktop-sessions.json`, off until turned on. While it is on, each look at the sessions (the

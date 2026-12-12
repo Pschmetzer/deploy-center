@@ -2,6 +2,7 @@
 # Tests for stopping the dev servers of finished work (lib/perffinished.sh). The made-up processes and sessions of
 # tests/fixtures/perf-shed plus a made-up branch state (branchpr); nothing real is read or stopped except a dummy
 # `sleep` this script starts itself. Run: bash tests/perf-finished-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

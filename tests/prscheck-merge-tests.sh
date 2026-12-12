@@ -2,6 +2,7 @@
 # Tests for what the local check does when GitHub says no: a refused merge is remembered, not built again every pass,
 # and a status that cannot be set is said.
 # Run: tests/prscheck-merge-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null
