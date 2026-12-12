@@ -87,13 +87,17 @@ disk_dedupe_cached() {  # disk_dedupe_cached <refresh 0|1>
   grep -v '^#' "$f" || true
 }
 
+# A file's inode, size and modification time (to the fraction of a second): equal means nobody wrote it in between.
+disk_file_sig() { perl -MTime::HiRes -e 'my @s = Time::HiRes::lstat($ARGV[0]) or exit 1; print "@s[1,7,9]"' "$1"; }
+
 # One file: clone the keeper next to it, give the clone the file's mode and mtime, swap. Never when they differ.
 disk_dedupe_one() {  # disk_dedupe_one <keeper> <file> <mode>
-  local k="$1" f="$2" tmp
+  local k="$1" f="$2" tmp sig
   [ -f "$k" ] && [ -f "$f" ] && [ ! -L "$f" ] || return 1
+  sig="$(disk_file_sig "$f")" || return 1
   cmp -s -- "$k" "$f" || { echo "changed since the plan, left alone: $f"; return 1; }
   tmp="$(dirname "$f")/.dc-dedupe.$$.$(basename "$f")"
-  if cp -c -- "$k" "$tmp" && chmod "$3" "$tmp" && touch -r "$f" "$tmp" && cmp -s -- "$tmp" "$f" && mv -f -- "$tmp" "$f"; then return 0; fi
+  if cp -c -- "$k" "$tmp" && chmod "$3" "$tmp" && touch -r "$f" "$tmp" && cmp -s -- "$tmp" "$f" && [ "$(disk_file_sig "$f")" = "$sig" ] && mv -f -- "$tmp" "$f"; then return 0; fi
   rm -f -- "$tmp"; echo "could not clone, left alone: $f"; return 1
 }
 
