@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Raycast: Deploy Status no longer marks ignored or snoozed projects as "changes waiting" and loads without asking GitHub.
 - Notify watch: a lock left by a crash or a reboot no longer stops every later run when its pid was reused (taken over after `DEPLOYS_NOTIFY_LOCK_MINUTES`, default 60); two runs can no longer both take over a dead lock; the state file is always written whole.
 - Speed mode for a backlog of pull requests (`deploys speed on|off|status`, off by default; a bolt switch in the main window's header with merges per minute, deploys and load): rounds without a pause, one worker per repo with its own lock, as many as CPU cores, no caps; after a round that merged, `deploy-changed --yes --skip-failed` and autofix without caps (each can be switched off). It waits while memory or swap is tight or the load is above 90 %. `deploys speed auto on --threshold N` turns it on by itself at a backlog and off again below half.
 
