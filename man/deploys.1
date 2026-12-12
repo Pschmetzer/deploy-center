@@ -84,6 +84,7 @@ No key is ever printed.
   deploys limit <p> 3/h|10/d|off | limit [\-\-json] at most n production starts per hour or day; over it a start needs \-\-force
   deploys unlock <p>                        open a locked project again
   deploys morning [\-\-hours 24] [\-\-json] [\-\-no\-notify] [\-\-offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting, on call, claims (a file and a notification)
+  deploys evening [\-\-hours N] [\-\-json] [\-\-offline] | last | schedule on [HH:MM]|off|status   the day: PRs merged per owner, live, failed, fixed by autofix, still open (a file and a notification)
   deploys autoship on|off|status | run [\-\-dry\-run] [\-\-yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
   deploys digest [\-\-days 7] [\-\-json] [\-\-no\-savings] [\-\-by\-owner]   the last week from the journal: deploys, failures, savings
   deploys oncall [now|list] | set <name> [\-\-from <date>] | rota <a,b,c>   who is on call (the digest names it)
@@ -118,7 +119,7 @@ No key is ever printed.
   deploys when [\-\-days 90] [\-\-by weekday|hour]   on which weekday or hour deploys fail more often (UTC)
   deploys health [\-\-days 30] [\-\-project <p>] [\-\-no\-ci]   0\-100 per project from failures, recovery, age of the last deploy, CI
   deploys local\-sessions [\-\-json] | stop <pid> \-\-yes | set <key> <n>   Claude Code sessions on this Mac; tasks started together, twins (docs/LOCAL\-SESSIONS.md)
-  deploys desktop\-sessions [\-\-json|close|nudge on|off|warn on|off]  Claude desktop sessions of every account: done but still open; close ends idle ones with \-\-yes; nudge switch; warn: notify once when auto\-archive is off in an account (docs/LOCAL\-SESSIONS.md)
+  deploys desktop\-sessions [\-\-json|close|nudge on|off|warn on|off|wake on|off|run]  Claude desktop sessions of every account: done but still open; close ends idle ones with \-\-yes; nudge switch; warn: notify once when auto\-archive is off in an account; wake on: a "weiter" for stopped sessions once the limit reset (docs/LOCAL\-SESSIONS.md)
   deploys sessions [\-\-hours 6] [\-\-json] | add <owner/repo>   Claude cloud sessions on GitHub: merged, waiting, stuck
   deploys prs [\-\-json] | run \-\-yes | schedule on|off   your open PRs in every repo: resolve conflicts, merge (opt\-in)
   deploys weeks [\-\-days 7] [\-\-project <p>|\-\-by\-project] the last days against the same number before: deploys, failure rate, recovery
