@@ -13,7 +13,7 @@ tmp="$(mktemp -d)"; tmp="$(cd "$tmp" && pwd -P)"; trap 'rm -rf "$tmp"' EXIT
 export HOME="$tmp/home" TMPDIR="$tmp/T" DEPLOYS_CONFIG="$tmp/config" NO_COLOR=1 DEPLOYS_TESTING=1
 export GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 mkdir -p "$HOME" "$TMPDIR" "$DEPLOYS_CONFIG"
-CONFIG_DIR="$DEPLOYS_CONFIG"
+export CONFIG_DIR="$DEPLOYS_CONFIG"   # read by the sourced libs
 . lib/disk.sh; . lib/diskworktrees.sh; . lib/diskarchive.sh; . lib/diskapps.sh; . lib/diskdedupe.sh
 there() { [ -e "$1" ] && echo kept || echo gone; }
 mode() { ls -ld "$1" | cut -c1-10; }
