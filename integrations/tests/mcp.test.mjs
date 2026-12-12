@@ -428,6 +428,17 @@ const led = fixture("ledger-report.json");
 check("ledger returns the report", rep.kind === "ledger" && rep.estimate === true && rep.method === led.method &&
   JSON.stringify(rep.projects) === JSON.stringify(led.projects), r.text.slice(0, 300));
 check("ledger runs ledger --json", callLog().trim() === "ledger --json", callLog());
+check("ledger returns structuredContent", r.structured?.kind === "ledger", JSON.stringify(r.structured ?? null).slice(0, 200));
+// The JSON answers of cost, simulate, ledger and providers come typed too, with an outputSchema.
+for (const name of ["deploys_cost", "deploys_simulate", "deploys_ledger", "deploys_providers"]) {
+  check(`${name} has an outputSchema`, listed.find((t) => t.name === name)?.outputSchema?.type === "object");
+}
+r = await s.call("deploys_cost");
+check("cost returns structuredContent", r.structured?.total?.builds === 2, JSON.stringify(r.structured ?? null).slice(0, 200));
+r = await s.call("deploys_simulate");
+check("simulate returns structuredContent", r.structured?.kind === "simulate", JSON.stringify(r.structured ?? null).slice(0, 200));
+r = await s.call("deploys_providers");
+check("providers returns structuredContent (the list under result)", Array.isArray(r.structured?.result) && r.structured.result[0]?.id === "vercel", JSON.stringify(r.structured ?? null).slice(0, 200));
 writeFileSync(calls, "");
 r = await s.call("deploys_ledger", { days: 7 });
 check("ledger refuses an argument it does not take", r.error && /does not take "days"/.test(r.text), r.text);

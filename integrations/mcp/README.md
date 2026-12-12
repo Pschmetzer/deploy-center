@@ -174,8 +174,10 @@ every project, so they can take a minute or two, and have their own timeout
 - Resources **`deploys://changed`** and **`deploys://status`**: the JSON of `deploys changed --json`
   and `deploys status --json`, for clients that attach resources without a tool call.
 
-Tools that answer JSON (changed, plan, status, list, risk, deploy, rollback) also return it as
-`structuredContent` (an array under `result`), so a client need not parse text.
+Tools that answer plain JSON (among them changed, plan, status, list, cost, simulate, ledger,
+providers, deploy and rollback) also return it as `structuredContent` (an array under `result`) and
+list an `outputSchema`, so a client need not parse text. Tools whose text is framed as untrusted
+data (risk, preview, notes, logs) answer as text only.
 
 To find out which platform a name is on, deploy and rollback use `deploys list --json` when the
 CLI has it, and otherwise `deploys status --json --no-github`, which needs no GitHub calls. A name

@@ -670,6 +670,7 @@ const tools = [
       "Use it to answer \"what would deploying now cost?\"; deploying stays a separate step that the human confirms.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Cost of the next deploy (estimate)", ...READ },
+    json: true,
     run: () => textOf(["plan", "--json"], { timeoutMs: SLOW_TIMEOUT_MS }),
   },
   {
@@ -1358,6 +1359,7 @@ const tools = [
       "(deploys providers --json). Read-only. Use it before suggesting a preview or a rollback on a platform.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Platforms and what they can do", ...READ },
+    json: true,
     run: () => textOf(["providers", "--json"]),
   },
   {
@@ -1394,6 +1396,7 @@ const tools = [
       additionalProperties: false,
     },
     annotations: { title: "Cost of auto-deploy (estimate)", ...READ },
+    json: true,
     run: (a) => textOf(["simulate", "--days", String(checkDays(a.days)), "--json"], { timeoutMs: SLOW_TIMEOUT_MS }),
   },
   {
@@ -1405,6 +1408,7 @@ const tools = [
       "It reads GitHub and the build history of every project, so it can take a minute or two.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Saved since auto-deploy off (estimate)", ...READ },
+    json: true,
     run: () => textOf(["ledger", "--json"], { timeoutMs: SLOW_TIMEOUT_MS }),
   },
 ];
