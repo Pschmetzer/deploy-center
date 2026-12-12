@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: the German CLI overview now covers `waiting`, `preview`, `env-check`, `env-diff`, `forecast`, `failing`, the journal backup and what observer mode allows.
 - Mac app, deploys: the refresh after a run is no longer lost, resumed deploys count against the parallel limit, cancelling while a deploy starts works, and switched-off platforms stay off when the first read fails.
 - Mac app, safety: other programs no longer get the whole environment, there is no fallback to `~/bin/deploys`, whole process trees are ended, and quitting asks during a rollback countdown.
 - Mac app, notifications, Shortcuts and guard: "Remind me in 1 h" on failures; cost, report and deploy shortcuts need an unlocked Mac; the guard warns when it stopped running; build error hints are more exact.
