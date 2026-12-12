@@ -535,7 +535,7 @@ disk_detach() {  # disk_detach <log> <deploys args>...
 
 # One run of the perf agent (every minute): every 10 minutes a look at the free space; below minFreeGB (and at most
 # every everyHours) `disk free --yes --auto` in the background. Once a day a fresh report for the app, at low priority,
-# and (on another tick) a fresh `disk map`, then a fresh `disk idle` list.
+# and (on another tick) a fresh `disk map`, then (on a later one) the large files and apps (lib/disklarge.sh) and the idle folders (lib/diskidle.sh).
 disk_tick() {
   local now last
   now="$(disk_now)"
@@ -552,6 +552,7 @@ disk_tick() {
     return 0
   fi
   if disk_map_due; then disk_map_bg; return 0; fi
+  if declare -F disk_large_due >/dev/null && disk_large_due; then disk_large_bg; return 0; fi  # lib/disklarge.sh: large files and apps, once a day
   ! declare -F disk_idle_due >/dev/null || ! disk_idle_due || disk_idle_bg  # lib/diskidle.sh: the list only, never a plan
   return 0
 }
@@ -678,6 +679,8 @@ disk_main() {
     clear) shift; case " $* " in *" sim-runtimes "*|*" docker-volumes "*|*" hf-old "*) disk_clear_more "$@" ;; *" dedupe "*) disk_dedupe_main "$@" ;; *" compress "*) disk_compress_main "$@" ;; *" archive-projects "*) disk_archive_main "$@" ;; *) disk_clear_main "$@" ;; esac; return ;;
     dupes) shift; disk_dupes_main "$@"; return ;;
     idle) shift; declare -F disk_idle_main >/dev/null || die "lib/diskidle.sh is missing next to deploys."; disk_idle_main "$@"; return ;;
+    large|apps|large-scan) declare -F disk_large_main >/dev/null || die "lib/disklarge.sh is missing next to deploys."
+      case "$1" in large) shift; disk_large_main "$@" ;; apps) shift; disk_apps_main "$@" ;; *) disk_large_scan ;; esac; return ;;
     restore) shift; disk_restore_main "$@"; return ;;
     old-worktrees) local x sc=claude; for x in "${@:2}"; do case "$x" in --json) ;; --named) sc=named ;; *) die "Usage: deploys disk old-worktrees [--named] [--json]" ;; esac; done
       if [ "${json:-0}" = 1 ]; then disk_old_worktrees "$sc" | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {status:.[0], reason:.[1], path:.[2], repo:.[3]})'

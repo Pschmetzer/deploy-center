@@ -9,3 +9,41 @@ import Foundation
     expect("30-1 named", [a, b].filter { SessionControlText.matches($0, "is:named", label: SessionControlText.label($0, labels: labels, demo: false)) }.map(\.session), ["a"])
     expect("30-1 demo", [a, b].filter { SessionControlText.matches($0, "is:named", label: SessionControlText.label($0, labels: labels, demo: true)) }.count, 0)
 }
+
+@MainActor func suite_round30_dir() {
+    // 2: dir: looks only at the folder (the helpers' sessions run in /w/shop).
+    let s = controlSession("a", state: "working", bash: "npm run shopify")
+    expect("30-2 folder part", SessionControlText.matches(s, "dir:sho"), true)
+    expect("30-2 not the command", SessionControlText.matches(s, "dir:shopify"), false)
+    expect("30-2 empty", SessionControlText.matches(s, "dir:"), false)
+}
+
+@MainActor func suite_round30_age() {
+    // 3: the oldest first, stuck on top, none last.
+    let old = controlSession20("o", extra: #","startedAt":100"#), young = controlSession20("y", extra: #","startedAt":900"#)
+    let none = controlSession20("n"), stuck = controlSession("s", state: "working", stuck: true)
+    expect("30-3 order", SessionControlText.ordered([young, none, stuck, old], by: "old").map(\.session), ["s", "o", "y", "n"])
+}
+
+@MainActor func suite_round30_endedtitle() {
+    // 4: the count from two on.
+    expect("30-4 one", SessionControlText.endedTitle(1), L("Just ended", "Gerade beendet"))
+    expect("30-4 three", SessionControlText.endedTitle(3), L("Just ended (3)", "Gerade beendet (3)"))
+}
+
+@MainActor func suite_round30_cpuhelp() {
+    // 5: the cores behind over 100 % CPU.
+    let base = L("The session and everything that runs under it", "Die Sitzung und alles, was unter ihr läuft")
+    expect("30-5 low", SessionControlText.usageHelp(controlSession20("a", extra: #","cpu":80"#)), base)
+    expect("30-5 high", SessionControlText.usageHelp(controlSession20("a", extra: #","cpu":240"#)),
+           base + L(" – over 100 % CPU means more than one core: about 3 now", " – über 100 % CPU heißt mehr als ein Kern: gerade etwa 3"))
+}
+
+@MainActor func suite_round30_running() {
+    // 6: folder and command per line, secrets masked; nil when none runs.
+    let a = controlSession("a", state: "working", bash: "npm test"), b = controlSession("b", state: "working")
+    let key = controlSession("k", state: "working", bash: "echo ghp_abcdefghijklmnopqrstuvwxyz0123")
+    expect("30-6 one", SessionControlText.runningText([a, b]) ?? "nil", "shop: npm test")
+    expect("30-6 masked", SessionControlText.runningText([key]) ?? "nil", "shop: echo [GITHUB TOKEN]")
+    expect("30-6 none", SessionControlText.runningText([b]) ?? "nil", "nil")
+}

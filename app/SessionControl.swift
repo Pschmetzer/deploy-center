@@ -204,6 +204,10 @@ enum SessionControlText {
         guard let start = s.startedAt, start > 0, let end = s.lastAt, end > start else { return nil }
         return L(" · ran \(span(Int(end - start)))", " · lief \(span(Int(end - start)))")
     }
+    /// The heading over the "Just ended" lines (IDEEN-30 4): with the count from two on.
+    static func endedTitle(_ n: Int) -> String {
+        n >= 2 ? L("Just ended (\(n))", "Gerade beendet (\(n))") : L("Just ended", "Gerade beendet")
+    }
     /// The last step before the session ended (IDEEN-29 6): " · last Bash", so one that stopped mid-way shows it.
     static func endedTool(_ s: ControlSession) -> String? {
         guard let t = s.lastTool, !t.isEmpty else { return nil }
@@ -267,6 +271,12 @@ enum SessionControlText {
         return d == 1 ? L("since then 1 step", "seitdem 1 Schritt") : L("since then \(d) steps", "seitdem \(d) Schritte")
     }
 
+    /// The running Bash commands of all live sessions (IDEEN-30 6): "shop: npm test", secrets masked, folders
+    /// masked in demo mode; nil when none runs one.
+    static func runningText(_ live: [ControlSession]) -> String? {
+        let lines = live.filter(\.live).compactMap { s in s.bash.map { Demo.mask(s.folder) + ": " + LogTools.maskSecrets($0.command) } }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
     /// The rows of all stuck sessions as text for a chat (IDEEN-28 8), one per line; empty when none is stuck.
     static func stuckText(_ live: [ControlSession]) -> String {
         live.filter { $0.live && $0.stuck }.map(rowText).joined(separator: "\n")
@@ -319,6 +329,14 @@ enum SessionControlText {
         return r
     }
 
+    /// The tooltip on the usage (IDEEN-30 5): over 100 % CPU means more than one core, and how many that is.
+    static func usageHelp(_ s: ControlSession) -> String {
+        let base = L("The session and everything that runs under it", "Die Sitzung und alles, was unter ihr läuft")
+        guard let c = s.cpu, c > 100 else { return base }
+        let cores = Int((c / 100).rounded(.up))
+        return base + L(" – over 100 % CPU means more than one core: about \(cores) now",
+                        " – über 100 % CPU heißt mehr als ein Kern: gerade etwa \(cores)")
+    }
     /// "CPU 140 % · 2.1 GB" for the session and what runs under it (IDEEN-20 5); nil when neither is known.
     static func usage(_ s: ControlSession) -> String? {
         var parts: [String] = []
@@ -528,6 +546,15 @@ enum SessionControlText {
             return a < b
         }
     }
+    /// "Longest running first" (IDEEN-30 3), the opposite of "Newest first": the stuck ones stay on top, then by
+    /// `startedAt` ascending (none last), then by folder.
+    static func byAge(_ live: [ControlSession]) -> [ControlSession] {
+        live.sorted {
+            let a = ($0.stuck ? 0 : 1, $0.startedAt == nil ? 1 : 0, $0.startedAt ?? 0)
+            let b = ($1.stuck ? 0 : 1, $1.startedAt == nil ? 1 : 0, $1.startedAt ?? 0)
+            return a != b ? a < b : ($0.folder.lowercased(), $0.session) < ($1.folder.lowercased(), $1.session)
+        }
+    }
     /// "Most steps first" (IDEEN-29 3): the stuck ones stay on top, then by `tools` (none last), then by folder.
     static func bySteps(_ live: [ControlSession]) -> [ControlSession] {
         live.sorted {
@@ -535,7 +562,7 @@ enum SessionControlText {
             return a != b ? a < b : ($0.folder.lowercased(), $0.session) < ($1.folder.lowercased(), $1.session)
         }
     }
-    /// The list in the order the picker names: "idle", "load", "new", "name" (with `labels`), "steps", or the usual one.
+    /// The list in the order the picker names: "idle", "load", "new", "name" (with `labels`), "steps", "old", or the usual one.
     static func ordered(_ live: [ControlSession], by order: String, labels: [String: String] = [:], demo: Bool = false) -> [ControlSession] {
         switch order {
         case "name": return byName(live, labels: labels, demo: demo)
@@ -543,6 +570,7 @@ enum SessionControlText {
         case "load": return byLoad(live)
         case "new": return byStart(live)
         case "steps": return bySteps(live)
+        case "old": return byAge(live)
         default: return live
         }
     }
@@ -596,6 +624,11 @@ enum SessionControlText {
         case "is:quiet": return { isQuiet($0) }
         default:
             // `tool:bash` (IDEEN-29 2): the last step was this tool; case is ignored, an empty name matches nothing.
+            // `dir:shop` (IDEEN-30 2): only the folder as shown (masked in demo mode), a part is enough.
+            if w.hasPrefix("dir:") {
+                let part = String(w.dropFirst(4))
+                return { !part.isEmpty && Demo.mask($0.folder).lowercased().contains(part) }
+            }
             guard w.hasPrefix("tool:") else { return nil }
             let name = String(w.dropFirst(5))
             return { !name.isEmpty && ($0.lastTool ?? "").lowercased() == name }
@@ -1235,6 +1268,13 @@ struct SessionControlView: View {
                                 "Alle Sitzungen als kurze Markdown-Liste kopieren (Befehle maskiert, ohne Sitzungs-IDs)"))
                         .accessibilityLabel(L("Copy report", "Bericht kopieren"))
                 }
+                if let cmds = SessionControlText.runningText(store.live) {
+                    Button { Pasteboard.copy(cmds) } label: { Image(systemName: "terminal") }
+                        .buttonStyle(.borderless)
+                        .help(L("Copy the running commands of all sessions, one per line with the folder (masked)",
+                                "Die laufenden Befehle aller Sitzungen kopieren, je Zeile mit dem Ordner (maskiert)"))
+                        .accessibilityLabel(L("Copy the running commands", "Laufende Befehle kopieren"))
+                }
                 Button { limitLines = nil; limitsError = nil; showLimits = true } label: { Image(systemName: "timer") }
                     .buttonStyle(.borderless)
                     .help(L("How long a Bash call may run before the session counts as stuck", "Wie lange ein Bash-Aufruf laufen darf, bevor die Sitzung als hängend gilt"))
@@ -1301,6 +1341,7 @@ struct SessionControlView: View {
                         Text(L("Newest first", "Neueste zuerst")).tag("new")
                         Text(L("By name", "Nach Name")).tag("name")
                         Text(L("Most steps first", "Nach Schritten")).tag("steps")
+                        Text(L("Longest running first", "Am längsten laufend")).tag("old")
                     }
                     .labelsHidden().fixedSize().controlSize(.small)
                     .help(L("The order of the sessions; the stuck ones stay on top", "Reihenfolge der Sitzungen; hängende bleiben oben"))
@@ -1344,8 +1385,8 @@ struct SessionControlView: View {
                         .background(Button("") { searchFocused = true }.keyboardShortcut("f").hidden())
                         // Esc empties the search (IDEEN-26 8), as in the main window's list.
                         .onExitCommand { if EscapeClear.applies(search: search, onlyChanged: false) { search = "" } }
-                        .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking and is:quiet test the state, is:named an own name; tool:bash the last step",
-                                "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking und is:quiet prüfen den Zustand, is:named einen eigenen Namen; tool:bash den letzten Schritt"))
+                        .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking and is:quiet test the state, is:named an own name; tool:bash the last step, dir:shop only the folder",
+                                "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking und is:quiet prüfen den Zustand, is:named einen eigenen Namen; tool:bash den letzten Schritt, dir:shop nur den Ordner"))
                     if let n = SessionControlText.searchCount(store.live, search, labels: store.labels, demo: Demo.on) {
                         Text(n).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                             .help(L("Sessions the search finds, of all running ones", "Sitzungen, die die Suche findet, von allen laufenden"))
@@ -1419,7 +1460,7 @@ struct SessionControlView: View {
                 if !ended.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
-                            Text(L("Just ended", "Gerade beendet")).font(.caption.weight(.semibold))
+                            Text(SessionControlText.endedTitle(ended.count)).font(.caption.weight(.semibold))
                             Button(L("Hide", "Ausblenden")) { hiddenEnded.formUnion(ended.map(\.session)) }
                                 .buttonStyle(.link).controlSize(.small)
                                 .help(L("Hide these until another session ends", "Diese ausblenden, bis eine weitere Sitzung endet"))
@@ -1683,7 +1724,7 @@ struct SessionControlView: View {
                 Spacer()
                 if let u = SessionControlText.usage(s) {
                     Text(u).font(.caption.monospacedDigit()).foregroundStyle(SessionControlText.heavy(s) ? Color.orange : Color.secondary)
-                        .help(L("The session and everything that runs under it", "Die Sitzung und alles, was unter ihr läuft"))
+                        .help(SessionControlText.usageHelp(s))
                 }
             }
             if let b = SessionControlText.bash(s) {
