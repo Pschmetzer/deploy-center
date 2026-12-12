@@ -145,6 +145,51 @@ disk_media_list() {
   done
 }
 
+# The `wt-deps` step of `disk free` (macOS): Claude worktrees under the clean roots whose node_modules is a real copy
+# while their lockfiles equal the main checkout's get the main checkout's node_modules as an APFS clone instead
+# (lib/x-worktree-deps.sh). Not a worktree a process has as its folder. "<worktree>\t<main>\t<kb>" per worktree.
+disk_wtdeps_list() {
+  declare -F clean_cfg >/dev/null && declare -F wtdeps_main_of >/dev/null || return 0
+  [ "$(wtdeps_os)" = Darwin ] || return 0
+  local r repo wt main cwds sz
+  cwds="$(lsof -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | sort -u || true)"
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
+    for repo in "$r"/*/ "$r"/*/*/; do
+      repo="${repo%/}"; [ -d "$repo/.claude/worktrees" ] && [ -d "$repo/node_modules" ] && [ ! -L "$repo/node_modules" ] || continue
+      for wt in "$repo"/.claude/worktrees/*/; do
+        wt="${wt%/}"; [ -d "$wt/node_modules" ] && [ ! -L "$wt/node_modules" ] && [ ! -L "$wt" ] || continue
+        main="$(wtdeps_main_of "$wt")"; [ -n "$main" ] && [ -d "$main/node_modules" ] || continue
+        wtdeps_locks_match "$wt" "$main" >/dev/null || continue
+        if printf '%s\n' "$cwds" | grep -q "^$wt\(/\|$\)"; then continue; fi
+        # A real copy: its big files take their own blocks (APFS private size; unknown counts as own).
+        sz="$(find "$wt/node_modules" -type f -size +64k 2>/dev/null | head -n 50 | disk_dedupe_stat 2>/dev/null |
+          awk -F'\t' '{ s += $1 / 1024; p += ($4 < 0 ? $1 / 1024 : $4) } END { if (s > 0 && p >= s / 2) print "copy" }')"
+        [ "$sz" = copy ] || continue
+        printf '%s\t%s\t%s\n' "$wt" "$main" "$(du -sk "$wt/node_modules" 2>/dev/null | awk '{print $1+0}')"
+      done
+    done
+  done < <(clean_cfg '.roots[]?')
+  return 0
+}
+disk_wtdeps_step() {
+  local l; l="$(disk_wtdeps_list)"; [ -n "$l" ] || return 0
+  printf 'wt-deps\t%s\t%s\n' "$(printf '%s\n' "$l" | awk -F'\t' '{s+=$3} END{print s+0}')" "node_modules of Claude worktrees become APFS clones of the main checkout's (same lockfile; $(printf '%s\n' "$l" | wc -l | tr -d ' ') worktrees)"
+}
+disk_wtdeps_run() {
+  local l wt main rc=0 old
+  l="$(disk_wtdeps_list)"; [ -n "$l" ] || return 0
+  while IFS=$'\t' read -r wt main _; do
+    [ -n "$wt" ] || continue
+    old="$wt/.node_modules.dc-old.$$"
+    # The copy moves aside, the clone comes in; when the clone fails the copy goes back.
+    mv "$wt/node_modules" "$old" || { rc=1; continue; }
+    if wtdeps_clone "$main" "$wt"; then rm -rf -- "$old"; echo "cloned node_modules into $wt"
+    else mv "$old" "$wt/node_modules"; echo "kept node_modules in $wt: the clone failed"; rc=1; fi
+  done <<<"$l"
+  return "$rc"
+}
+
 disk_apps_what() {
   case "$1" in
     hf-old) echo "old revisions of Hugging Face models and datasets that no ref points to; the current revision of each stays, so a model in use keeps working" ;;

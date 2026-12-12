@@ -949,5 +949,34 @@ expect "large-scan: not due within a day" "$(due $((N + 600)))" not
 expect "large-scan: due after a day" "$(due $((N + 90000)))" due
 rm -f "$tmp/bin/mdls"
 
+# worktree-deps: a worktree with the main checkout's lockfile gets its node_modules as an APFS clone (cp -c -R).
+W="$tmp/wd/app"; mkdir -p "$W/node_modules/pkg"; git init -q "$W"
+echo '{"lockfileVersion":3}' > "$W/package-lock.json"; printf 'node_modules/\n' > "$W/.gitignore"
+head -c 100000 /dev/urandom > "$W/node_modules/pkg/index.js"
+git -C "$W" add package-lock.json .gitignore && git -C "$W" -c user.email=t@t -c user.name=t commit -q -m init
+git -C "$W" worktree add -q -b wd-a "$W/.claude/worktrees/a" 2>/dev/null
+git -C "$W" worktree add -q -b wd-b "$W/.claude/worktrees/b" 2>/dev/null; echo '{"lockfileVersion":3,"x":1}' > "$W/.claude/worktrees/b/package-lock.json"
+if [ "$(uname -s)" != Darwin ]; then
+  expect "worktree-deps: says it needs macOS, does nothing" "$(cli worktree-deps "$W/.claude/worktrees/a" | grep -c 'need macOS') $([ -e "$W/.claude/worktrees/a/node_modules" ] && echo made || echo none)" "1 none"
+  printf '#!/bin/bash\necho "cp $*" >> "%s"\n[ "$1 $2" = "-c -R" ] && exec cp -R "$3" "$4"\nexit 1\n' "$calls" > "$tmp/bin/clonecp"; chmod +x "$tmp/bin/clonecp"
+  export DEPLOYS_WTDEPS_OS=Darwin DEPLOYS_WTDEPS_CP="$tmp/bin/clonecp"
+fi
+expect "worktree-deps: different lockfile, nothing done" "$(cli worktree-deps "$W/.claude/worktrees/b" | grep -c 'package-lock.json differs') $([ -e "$W/.claude/worktrees/b/node_modules" ] && echo made || echo none)" "1 none"
+expect "worktree-deps: main checkout itself, nothing done" "$(json=1 cli worktree-deps "$W" --json | jq -r .action)" skipped
+res="$(json=1 cli worktree-deps "$W/.claude/worktrees/a" --json)"
+expect "worktree-deps: cloned" "$(echo "$res" | jq -r .action) $(cmp -s "$W/node_modules/pkg/index.js" "$W/.claude/worktrees/a/node_modules/pkg/index.js" && echo same)" "cloned same"
+expect "worktree-deps: no temp folder left" "$(find "$W/.claude/worktrees/a" -maxdepth 1 -name '.node_modules.dc-*' | wc -l | tr -d ' ')" 0
+expect "worktree-deps: node_modules there already, nothing done" "$(cli worktree-deps "$W/.claude/worktrees/a" | grep -c 'there already')" 1
+expect "worktree-deps --hook: reads .cwd, quiet when skipped" "$(echo "{\"cwd\":\"$W/.claude/worktrees/b\"}" | cli worktree-deps --hook; echo "rc=$?")" "rc=0"
+# disk free: an existing worktree whose node_modules is a real copy gets the clone.
+rm -rf "$W/.claude/worktrees/a/node_modules"; cp -R "$W/node_modules" "$W/.claude/worktrees/a/node_modules"
+printf '{"roots":["%s"]}' "$tmp/wd" > "$DEPLOYS_CONFIG/clean.json"
+plan="$(json=1 cli disk free --json)"
+expect "disk free: wt-deps step for the worktree with the same lockfile" "$(echo "$plan" | jq -r '.steps[] | select(.id == "wt-deps") | .what' | grep -c '1 worktrees')" 1
+: > "$calls"; cli disk free --yes >/dev/null 2>&1
+expect "disk free: wt-deps ran" "$(cmp -s "$W/node_modules/pkg/index.js" "$W/.claude/worktrees/a/node_modules/pkg/index.js" && echo same) $(find "$W/.claude/worktrees/a" -maxdepth 1 -name '.node_modules.dc-*' | wc -l | tr -d ' ')" "same 0"
+[ "$(uname -s)" = Darwin ] || expect "disk free: wt-deps used cp -c -R" "$(grep -c '^cp -c -R .*/node_modules' "$calls")" 1
+unset DEPLOYS_WTDEPS_OS DEPLOYS_WTDEPS_CP
+
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"
