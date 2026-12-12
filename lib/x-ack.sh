@@ -23,6 +23,7 @@ x_ack_main() {
     *) die "$name fails on more than one platform; name one: $(jq -r 'map(.project) | join(", ")' <<<"$hit")" ;;
   esac
   name="$(jq -r '.[0].name' <<<"$hit")"
-  journal_add cli "$name" ack "$text"
+  # With its platform: an ack of vercel:shop is not one of a failing render:shop (an older ack, platform cli, is by name).
+  journal_add "$(jq -r '.[0].platform' <<<"$hit")" "$name" ack "$text"
   if [ "${json:-0}" = 1 ]; then jq -nc --arg n "$name" --arg t "$text" '{ok:true, name:$n, ack:$t}'; else echo "Acknowledged for $name: $text"; fi
 }
