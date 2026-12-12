@@ -103,6 +103,11 @@ case "\$*" in
     '2026-11-04T09:00:00Z,render,api,forced,"Deployed in the window ""freeze"": VERCEL_TOKEN=s3cr3t-value hotfix"' \
     "2026-11-05T09:00:00Z,vercel,app-web,rollback,\"'=SUM(1) rolled back\"" ;;
   "journal verify --json") echo '{"lines":4,"linked":3,"unlinked":0,"broken":[]}' ;;
+  "journal-check --limit 50 --json") echo '{"file":"/tmp/journal.jsonl","lines":3,"readable":2,"problems":1,"byKind":{"broken":1},"shown":1,"list":[{"line":2,"kind":"broken","text":"no JSON object: token ghp_abcdefghijklmnop1234 \u001b[2J"}]}'; exit 1 ;;
+  "journal-check --limit 7 --json") echo '{"file":"/tmp/journal.jsonl","lines":3,"readable":3,"problems":0,"shown":0,"list":[]}' ;;
+  "tips --json") echo '[{"name":"window","command":"deploys freeze add fri 15:00","text":"Close deploys on Friday afternoons."}]' ;;
+  "team-budget status --warn 80 --json") echo '{"month":"2026-12","teams":[{"team":"team_example","name":"Shop team","monthlyUsd":20,"spentUsd":18,"projectedUsd":46.5,"percent":233,"warning":"over"}]}'; exit 1 ;;
+  "team-budget status --warn 50 --json") echo '{"month":"2026-12","teams":[]}' ;;
   "team ask web --json") echo '{"project":"web","platform":"vercel","repo":"acme/shop","branch":"main","sha":"bbbb222bbbb222bbbb222bbbb222bbbb222bbbb","by":"dev-one","need":1,"have":[],"prs":[{"number":13,"url":"https://github.com/acme/shop/pull/13"}],"approveUrl":"https://github.com/acme/shop/pull/13","ready":false}' ;;
   "team ask solo --json") echo '{"project":"solo","platform":"render","repo":"acme/shop","branch":"main","sha":"cccc333cccc333cccc333cccc333cccc333cccc","by":"dev-one","need":2,"have":[{"user":"dev-two"}],"prs":[],"approveUrl":null,"ready":false}' ;;
   "team ask docs --json") echo '{"project":"docs","need":1,"have":[{"user":"dev-two"}],"ready":true}' ;;
@@ -111,6 +116,11 @@ case "\$*" in
   "history vercel:app-web 5 --json") echo '[{"when":"now","state":"BUILDING","commit":"cccc333","at":3},{"when":"b","state":"ERROR","commit":"bbbb222","at":2},{"when":"a","state":"READY","commit":"aaaa111","at":1}]' ;;
   "history vercel:site 5 --json") echo '[{"when":"now","state":"READY","commit":"dddd444","at":2}]' ;;
   "ledger --json") cat "$here/../tests/fixtures/savings/ledger-report.json" ;;
+  # The journal's analyses (deploys_insight): the arguments back as JSON; FAKE_FOUND=1 is "found something" (exit 1).
+  "failing --json"|"flaky --days "*|"slowbuilds --days "*|"buildtimes --days "*|"besttime --days "*|"overdue --days "*|"outages --days "*|"pairs --days "*|"bursts --days "*|"by-platform --days "*|"after-hours --days "*|"slo --days "*|"trend "*|"heatmap --weeks "*)
+    [ -n "\${FAKE_INSIGHT_CUT:-}" ] && { printf '%s' '[{"name":"app-web","note":"password=\\"hunter2-very-secret\\" ghp_abcdefghijklmnop1234'; exit 1; }
+    [ -n "\${FAKE_INSIGHT_TEXT:-}" ] && { echo "Error: journal unreadable near token ghp_abcdefghijklmnop1234"; exit 2; }
+    printf '{"args":"%s","note":"%s"}\n' "\$*" 'pushed by someone\u001b[2J'; [ -n "\${FAKE_FOUND:-}" ] && exit 1; exit 0 ;;
   "doctor") [ -n "\${FAKE_ENV_DUMP:-}" ] && { env | cut -d= -f1; exit 0; }
     [ -n "\${FAKE_DOCTOR_SLEEP:-}" ] && sleep "\$FAKE_DOCTOR_SLEEP"; echo "{\"renderKey\":\${FAKE_RENDER_KEY:-false}}" ;;
   "changed --json") [ -n "\${FAKE_NOTHING:-}" ] && { echo '[]'; exit 0; }
@@ -148,6 +158,18 @@ case "\$*" in
   "timeline --days "*" --json") echo '{"days":3,"project":null,"total":2,"shown":2,"entries":[{"kind":"failed"},{"kind":"deploy"}]}' ;;
 "recovery --days "*" --json") echo '{"days":30,"open":1,"outages":[{"name":"api","open":true}]}' ;;
 "freeze status --json") echo '{"configured":false,"closedNow":false,"reason":null,"rules":[]}' ;;
+"morning --hours "*" --json --no-notify --no-file"|"morning --hours "*" --json --no-notify --no-file --offline") printf '%s\n' '{"hours":'"\$3"',"deployed":[{"name":"app-web","msg":"fix\u001b[2J"}],"failed":[],"merged":[],"waiting":null,"onCall":"team-web"}' ;;
+"prs --json") echo '{"user":"someone","summary":{"open":2,"conflicts":1,"ready":1},"conflicts":[{"repo":"acme/web","number":7,"state":"conflict"}]}' ;;
+
+"compare "*" --json") [ "\$#" = 4 ] && echo '[{"field":"platform","a":"vercel","b":"vercel","differs":false},{"field":"live commit","a":"abc1234","b":"def5678","differs":true}]' ;;
+"zones --days "*" --json"|"zones --days "*" --zones "*" --json") echo '{"configured":true,"zones":["Europe/Berlin","UTC"],"closed":[{"reason":"Friday afternoon"}]}' ;;
+"zones --at "*) echo '{"at":1797098400,"here":{"zone":"UTC","local":"2026-12-12 18:00"},"zones":{"UTC":"Sat 2026-12-12 18:00"},"window":{"configured":true,"closed":true,"reason":"weekend"}}' ;;
+"oncall --json") echo '{"today":"2026-12-12","name":"team-web","since":"2026-12-07","swap":false,"instead":null}' ;;
+"oncall at "*" --json") echo '{"date":"'"\$3"'","name":"sam","since":null,"swap":true,"instead":"team-web"}' ;;
+"oncall list --json") echo '[{"from":"2026-12-07","name":"team-web","now":true},{"from":"2026-12-14","name":"team-api"}]' ;;
+"owners list --json") printf '%s\n' '[{"name":"app-web","owner":"team-web\u001b[2J"},{"name":"app-api","owner":"-"}]' ;;
+"limit list --json") echo '[{"project":"app-web","max":3,"per":"h","now":1}]' ;;
+
 "window test fri 16:00 --json") [ "\$#" = 4 ] && [ "\$3" = "fri 16:00" ] && echo '{"denied":true,"configured":true,"reason":"Friday afternoon","at":"2026-12-18 16:00","tz":null}' ;;
 "agenda --days "*" --json") echo '{"days":7,"runs":[{"kind":"daily","at":"2026-12-13 09:00","deploys":true,"closed":false}]}' ;;
 "rules check --json") echo '[{"rule":"docs only","index":0,"project":"app-web","matched":true,"action":"deploy","unmet":[]}]' ;;
@@ -917,7 +939,7 @@ if command -v node >/dev/null; then
       if (!m) return null;
       return m[1] ? eval(m[1].replace(/^\s*\/\/.*$/gm, "").replace(/,\s*$/, "")) : m[2];
     };
-    const files = process.argv.slice(1, 4), keys = process.argv.slice(4);
+    const files = process.argv.slice(1, 4), keys = process.argv.slice(4).join("\n").split(/\s+/).filter(Boolean);
     const bad = [];
     for (const name of ["FOR_CLI", "NEVER_PASS"]) {
       const all = files.map((f) => grab(f, name));
@@ -927,7 +949,7 @@ if command -v node >/dev/null; then
     const re = new RegExp(grab(files[0], "FOR_CLI"));
     for (const k of keys) for (const n of [k, k + "_CMD"]) if (!re.test(n)) bad.push(n + " is not passed on");
     console.log(bad.join("; ") || "same");
-  ' mcp/server.mjs vscode/src/cli.ts raycast/src/lib/text.ts $(cat ../providers/*.sh | grep -o '"keyEnv":\[[^]]*\]' | sed 's/^"keyEnv"://' | grep -o '[A-Z][A-Z0-9_]*' | sort -u))"
+  ' mcp/server.mjs vscode/src/cli.ts raycast/src/lib/text.ts "$(cat ../providers/*.sh | grep -o '"keyEnv":\[[^]]*\]' | sed 's/^"keyEnv"://' | grep -o '[A-Z][A-Z0-9_]*' | sort -u)")"
   expect "env allowlist: one copy in MCP, VS Code and Raycast, with every provider's key and key command" "$envcheck" same
 else
   skip "env allowlist: needs node"
@@ -1290,6 +1312,10 @@ else fail "r15: deploy gate, perf gate" "$(grep '^FAIL' <<<"$r15_out" | head -8)
 # --- notify/watch.sh: the journal to chat and e-mail, routes, quiet hours, bursts (tests/notify-watch.sh) ---
 if nw_out="$(tests/notify-watch.sh 2>&1)"; then ok "notify watch: $(grep -c '^ok' <<<"$nw_out") checks (routes, quiet hours, bursts)"
 else fail "notify watch: routes, quiet hours, bursts" "$(grep '^FAIL' <<<"$nw_out" | head -8)"; fi
+
+# --- vercel-shim: which vercel it runs, the keychain token, no loop (tests/vercel-shim.sh) ---
+if vs_out="$(tests/vercel-shim.sh 2>&1)"; then ok "vercel shim: $(grep -c '^ok' <<<"$vs_out") checks (real CLI, keychain token, no loop)"
+else fail "vercel shim: real CLI, keychain token, no loop" "$(grep '^FAIL' <<<"$vs_out" | head -8)"; fi
 
 echo
 if [ "$skips" -gt 0 ] && [ "${REQUIRE_ALL:-0}" = 1 ]; then
