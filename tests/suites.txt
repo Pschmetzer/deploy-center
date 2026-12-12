@@ -40,6 +40,7 @@ tests/control-tests.sh
 tests/stranded-tests.sh
 tests/prs-tests.sh
 tests/prscheck-tests.sh
+tests/prscheck-groups-tests.sh
 tests/clean-tests.sh
 tests/disk-tests.sh
 tests/x-tests.sh
