@@ -62,6 +62,7 @@ The integration tests need `npm ci` in `integrations/mcp` and `integrations/vsco
 CI (`.github/workflows/ci.yml`) runs these, and they must pass. The two checks for personal data and file sizes run on Ubuntu, shellcheck and the tests on macOS:
 
 ```bash
+scripts/precheck.sh                 # before a pull request (about two minutes): lint.sh and the docs, man page and text checks
 scripts/lint.sh                     # all lint steps at once: shellcheck, actionlint, check-public, check-size, plutil
 scripts/check-public.sh             # no personal data in tracked files
 scripts/check-size.sh               # line ceilings for deploys, lib/, providers/ and the Swift files
