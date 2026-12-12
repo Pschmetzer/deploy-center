@@ -10,10 +10,26 @@
 
 DISK_CLEAR_MORE="sim-runtimes docker-volumes"
 
-# Whether Xcode or xcodebuild runs: then simulators and their runtimes are left alone.
+# Whether Xcode, xcodebuild or swift build runs: then simulators, their runtimes and DerivedData are left alone.
 # Read whole before grep: under pipefail `ps | grep -q` fails with SIGPIPE when grep stops at an early match while ps
 # still writes, and a running Xcode would read as not running.
-disk_xcode_busy() { local p; p="$(ps -axo args= 2>/dev/null)" || true; grep -Eq '(^|/)xcodebuild( |$)|/Xcode\.app/Contents/MacOS/Xcode( |$)' <<<"$p"; }
+disk_xcode_busy() { local p; p="$(ps -axo args= 2>/dev/null)" || true; grep -Eq '(^|/)(xcodebuild|swift-build)( |$)|/Xcode\.app/Contents/MacOS/Xcode( |$)' <<<"$p"; }
+
+# DerivedData folders in which nothing changed for 7 days. The folder's own time is not enough: a build writes deep
+# inside it and leaves it as it is.
+disk_xcode_old() {
+  local dd="$HOME/Library/Developer/Xcode/DerivedData" d
+  [ -d "$dd" ] || return 0
+  find "$dd" -mindepth 1 -maxdepth 1 -type d -mtime +7 ! -name $'*\n*' 2>/dev/null | while IFS= read -r d; do
+    [ -n "$(find "$d" -mtime -7 -print -quit 2>/dev/null)" ] || printf '%s\n' "$d"
+  done
+  return 0
+}
+disk_xcode_old_kb() {
+  local l; l="$(disk_xcode_old)"
+  [ -n "$l" ] || { echo 0; return 0; }
+  printf '%s\n' "$l" | tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}'
+}
 
 disk_docker_up() { local d="${DEPLOYS_DOCKER_BIN:-docker}"; command -v "$d" >/dev/null 2>&1 && perl -e 'alarm shift; exec @ARGV' 15 "$d" info >/dev/null 2>&1; }
 

@@ -180,6 +180,8 @@ site_check() {  # site_check <what> <url>
     echo "Site check of $1 skipped: the ${budget}s budget for site checks is used up (STATUSPAGE_CHECK_BUDGET)." >&2
     echo null; return 0
   fi
+  # The config's own address is checked anyway (an intranet page is fine), but a slipped-in localhost should be seen.
+  public_url "$2" || echo "Site check of $1: its url points into this machine or a private network; checked anyway." >&2
   read -r code secs <<<"$(check_of "$2")"
   jq -n -c --arg code "$code" --arg s "$secs" '($code | tonumber? // 0) as $c
     | {up: (($c >= 200 and $c < 400) or $c == 401 or $c == 403), code: $c, ms: (($s | tonumber? // 0) * 1000 | round)}'

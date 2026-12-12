@@ -71,8 +71,7 @@ cfs="$tmp/cf.json"
   echo '{}' > "$cfs"
   # shellcheck source=../providers/cloudflare.sh
   . providers/cloudflare.sh 2>/dev/null
-  # shellcheck disable=SC2034  # read by cf_state_set
-  CLOUDFLARE_STATE="$cfs"
+  export CLOUDFLARE_STATE="$cfs"
   w() { local i; for i in $(seq 1 20); do cf_state_set '.[$k] = 1' --arg k "$1$i"; done; }
   w a & w b & wait
   jq 'length' "$cfs"
