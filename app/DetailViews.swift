@@ -9,15 +9,16 @@ import ServiceManagement
 // MARK: - Where a repo lives
 
 /// GitHub or GitLab, from the script's repo string (lib/githost.sh): GitHub repos are "owner/name",
-/// GitLab ones carry their host ("gitlab.com/group/name", or a self-managed host). A GitHub owner
-/// never holds a dot, so a dot in the first part means a host.
+/// GitLab ones carry their host ("gitlab.com/group/name", or a self-managed host, which may have
+/// no dot). A GitHub repo never has three parts, so three or more start with a host.
 enum GitHost: Equatable {
     case github
     case gitlab(host: String)
 
     init(repo: String?) {
         let parts = (repo ?? "").split(separator: "/")
-        if parts.count >= 3, parts[0].contains("."), parts[0].lowercased() != "github.com" {
+        // "https:" in front is a URL's scheme, not a host.
+        if parts.count >= 3, !parts[0].hasSuffix(":"), !["github.com", "www.github.com"].contains(parts[0].lowercased()) {
             self = .gitlab(host: String(parts[0]))
         } else { self = .github }
     }
@@ -29,7 +30,10 @@ enum GitHost: Equatable {
     /// The repo's web page.
     static func web(_ repo: String) -> String {
         switch GitHost(repo: repo) {
-        case .github: return "https://github.com/" + (repo.lowercased().hasPrefix("github.com/") ? String(repo.dropFirst(11)) : repo)
+        case .github:
+            var path = repo
+            for p in ["github.com/", "www.github.com/"] where path.lowercased().hasPrefix(p) { path.removeFirst(p.count) }
+            return "https://github.com/" + path
         case .gitlab: return "https://" + repo
         }
     }
@@ -39,7 +43,7 @@ enum GitHost: Equatable {
     }
     /// "#12" on GitHub, "!12" on GitLab, as each site writes it.
     static func prLabel(_ repo: String?, _ n: Int) -> String { GitHost(repo: repo) == .github ? "#\(n)" : "!\(n)" }
-    // The compare link (GitHub or GitLab) is `Item.compareURL`, one place for both hosts.
+    // The compare link is `Item.compareURL`, built on `web` above.
 }
 
 // MARK: - Build log
@@ -245,6 +249,8 @@ struct BuildLog: View {
         return e.details
     }
     static func when(_ key: String) -> Date? { entries[key]?.at }
+    /// However old: shown at once while the fresh answer is on its way.
+    static func stale(_ key: String) -> Details? { entries[key]?.details }
     static func put(_ key: String, _ d: Details) {
         if entries.count > 40 { entries = entries.filter { Date().timeIntervalSince($0.value.at) < 60 } }
         entries[key] = (Date(), d)
@@ -364,6 +370,8 @@ struct ProjectDetail: View {
     @State private var attempt = 0
     @State private var loadedAt: Date?
     @State private var reloadFailed: Date?
+    /// Set while an older cached answer is on screen and the fresh one is not there yet.
+    @State private var staleSince: Date?
     @State private var showAllCommits = false
     /// Waiting commits listed at first; the rest behind "Show … more".
     static let commitsShown = 30
@@ -404,7 +412,7 @@ struct ProjectDetail: View {
                 if item.state.isActive { ProgressView().controlSize(.small) }
                 Spacer()
                 // What one does from here, without closing the sheet first.
-                if let d = details, let newest = d.commits.first, deployCommit != nil, item.deployable, !item.state.isActive, newest.full != nil {
+                if staleSince == nil, let d = details, let newest = d.commits.first, deployCommit != nil, item.deployable, !item.state.isActive, newest.full != nil {
                     Button(L("Deploy …", "Deployen …")) { commitToDeploy = newest }
                         .help(L("Put the newest waiting commit live (asks first)", "Den neuesten wartenden Commit live schalten (fragt vorher)"))
                 }
@@ -459,6 +467,13 @@ struct ProjectDetail: View {
                         Spacer()
                     }
                     .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.vertical, 4)
+                } else if let staleSince {
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.mini)
+                        Text(L("As of \(uiTime(staleSince)) – updating …", "Stand von \(uiTime(staleSince)) – wird aktualisiert …"))
+                        Spacer()
+                    }
+                    .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.vertical, 4)
                 }
                 ScrollView { content(d).padding(16) }
             } else {
@@ -496,10 +511,11 @@ struct ProjectDetail: View {
                 // compare the wrong branch in a repo on "master" or "develop".
                 let ck = "\(repo)|\(item.lastSha ?? "")|\(item.ref ?? item.headSha ?? "main")"
                 // Opened again within a minute (a sheet closed and reopened): the same answer, no new GitHub requests.
-                if attempt == 0, let hit = DetailsCache.hit(ck) { details = hit; error = nil; loadedAt = DetailsCache.when(ck); reloadFailed = nil; return }
+                if attempt == 0, let hit = DetailsCache.hit(ck) { details = hit; error = nil; loadedAt = DetailsCache.when(ck); reloadFailed = nil; staleSince = nil; return }
+                if details == nil, let old = DetailsCache.stale(ck) { details = old; loadedAt = DetailsCache.when(ck); staleSince = loadedAt }
                 details = try await Tool.json(["details", repo, item.lastSha ?? "", item.ref ?? item.headSha ?? "main"], as: Details.self, timeout: 60)
                 if let d = details { DetailsCache.put(ck, d) }
-                error = nil; loadedAt = Date(); reloadFailed = nil
+                error = nil; loadedAt = Date(); reloadFailed = nil; staleSince = nil
             } catch {
                 if details == nil { self.error = error.localizedDescription } else { reloadFailed = loadedAt ?? Date() }
             }
@@ -670,7 +686,10 @@ struct ProjectDetail: View {
         if item.hasNewCommits, let r = item.risk, !r.reasons.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Circle().fill(r.isRed ? Color.red : (r.level == "yellow" ? Color.orange : Color.good)).frame(width: 9, height: 9)
+                    // A shape per level, so the colour is not the only sign.
+                    Image(systemName: r.isRed ? "exclamationmark.octagon.fill" : (r.level == "yellow" ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"))
+                        .foregroundStyle(r.isRed ? Color.red : (r.level == "yellow" ? Color.orange : Color.good))
+                        .accessibilityHidden(true)
                     Text(r.isRed ? L("Risk: high", "Risiko: hoch") : L("Risk: medium", "Risiko: mittel")).font(.headline)
                 }
                 ForEach(Array(r.reasons.enumerated()), id: \.offset) { _, reason in
@@ -700,6 +719,12 @@ struct ProjectDetail: View {
                 Text(L(plural(d.files, "file", "files") + ", +\(d.additions) −\(d.deletions) lines",
                        plural(d.files, "Datei", "Dateien") + ", +\(d.additions) −\(d.deletions) Zeilen"))
                     .font(.caption).foregroundStyle(.secondary)
+                let twins = Self.sharedWith(item, allItems)
+                if !twins.isEmpty {
+                    let names = twins.map(Demo.mask).joined(separator: ", ")
+                    Text(L("The same waiting commits as \(names)", "Dieselben wartenden Commits wie \(names)"))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 if !d.risky.isEmpty {
                     HStack(alignment: .top, spacing: 6) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
@@ -728,7 +753,7 @@ struct ProjectDetail: View {
                         Text([Demo.person(c.author), Row.ago(Date(timeIntervalSince1970: c.at))].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         // Not at the branch's newest commit: there it is a plain deploy of everything.
-                        if deployCommit != nil, item.deployable, let full = c.full, full != item.headSha {
+                        if staleSince == nil, deployCommit != nil, item.deployable, let full = c.full, full != item.headSha {
                             Button { commitToDeploy = c } label: { Image(systemName: "paperplane") }
                                 .buttonStyle(.borderless).accessibilityLabel(L("Deploy up to this commit", "Bis zu diesem Commit deployen")).help(L("Deploy up to this commit", "Bis zu diesem Commit deployen"))
                         }
@@ -753,6 +778,15 @@ struct ProjectDetail: View {
         }
     }
 
+    /// The other projects that wait for exactly these commits: same repo, branch and live commit.
+    static func sharedWith(_ item: Item, _ all: [Item]) -> [String] {
+        guard item.hasNewCommits, let key = RepoGroup.sharedKey(item) else { return [] }
+        return all.filter { o in
+            (o.platform != item.platform || o.id != item.id) && o.hasNewCommits && RepoGroup.sharedKey(o) == key
+                && Item.sameCommit(o.lastSha ?? "", item.lastSha ?? "")
+        }.map(\.name)
+    }
+
     /// GitHub's CI word for a pull request, in words a person reads.
     static func ciText(_ ci: String) -> String {
         switch ci {
@@ -765,7 +799,15 @@ struct ProjectDetail: View {
 
     private func openPRs(_ d: Details) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(L("Open pull requests (not merged)", "Offene Pull Requests (nicht gemergt)")).font(.headline)
+            let prList = live.repo.flatMap { URL(string: GitHost.web($0) + (GitHost(repo: $0) == .github ? "/pulls" : "/-/merge_requests")) }
+            HStack {
+                Text(L("Open pull requests (not merged)", "Offene Pull Requests (nicht gemergt)")).font(.headline)
+                Spacer()
+                // A list cut short: the whole one is a click away, without scrolling to its end.
+                if d.open.count > listLimit || live.openPRsPartial, !Demo.on, let u = prList {
+                    Button(L("All on \(GitHost(live).name)", "Alle auf \(GitHost(live).name)")) { SafeLink.open(u) }.buttonStyle(.link)
+                }
+            }
             if d.open.isEmpty {
                 Text(L("None", "Keine")).font(.callout).foregroundStyle(.secondary)
             }
@@ -786,7 +828,7 @@ struct ProjectDetail: View {
             }
             }
             if d.open.count > listLimit {
-                moreOnGitHub(d.open.count - listLimit, live.repo.flatMap { URL(string: GitHost.web($0) + (GitHost(repo: $0) == .github ? "/pulls" : "/-/merge_requests")) }, host: GitHost(live))
+                moreOnGitHub(d.open.count - listLimit, prList, host: GitHost(live))
             }
         }
     }

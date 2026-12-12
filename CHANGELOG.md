@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Mac app, search and menus: removing a filter keeps quoted phrases; the match total ignores hidden rows; picking a tab drops a conflicting `platform:`; "More" names the unread errors and has a Copy submenu.
+- Mac app, rows and details: a failed project still shows what waits; details open at once from the last answer; odd counts from a script no longer crash the app; self-managed GitLab hosts without a dot work.
+- Mac app, sessions and Claude: sessions are listed with the Claude Code line off; clearer stop and error texts; Node from version managers is found; config backups are removed after 7 days.
+
 - `deploys repos sync` on a Mac no longer overwrites an ignored local file (a `.env`) that the new branch tracks when the repo has more than one ignored file.
 - `deploys tips` shows every open hint in turn on a Mac: after the second one it started over.
 - Mac app: the deploy history is no longer cut off. Lines past 500 move unchanged into `journal-archive-YYYY-MM.jsonl` beside the journal, so the hash chain can still be checked.

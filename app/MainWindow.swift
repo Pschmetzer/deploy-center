@@ -272,7 +272,10 @@ struct ContentView: View {
     private func select(_ t: ProviderTab) {
         switch t {
         case .all: showAll = true
-        case .provider(let id): showAll = false; platformRaw = id
+        case .provider(let id):
+            showAll = false; platformRaw = id
+            // "host:render" on the Vercel tab would leave the list empty.
+            if let p = SearchQuery(search).platform, p != id { search = ActiveFilters.removing("platform", from: search) }
         }
     }
     private var tabBinding: Binding<ProviderTab> { Binding(get: { currentTab }, set: { select($0) }) }
@@ -369,10 +372,13 @@ struct ContentView: View {
     /// The platforms the list shows: the tab's, or every enabled one under "All".
     private var scopes: [Platform] { showsAll ? providers.compactMap(\.platform) : (platform.map { [$0] } ?? []) }
 
+    /// What the search can choose from: the tab's rows, without hidden ones, under "Changed only" if on.
+    private var listable: [Item] {
+        Self.listed(scopes.flatMap { store.items[$0] ?? [] }, onlyChanged: onlyChanged, hidden: { store.isHidden($0) })
+    }
+
     private var visible: [Item] {
-        var all = scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) }
-        // Not only idle rows: a row must not vanish from the list while it deploys.
-        if onlyChanged { all = all.filter { $0.hasNewCommits && $0.deployable } }
+        var all = listable
         if let key = exactKey {
             all = all.filter { Store.key($0) == key }
         } else if let exact = exactName {
@@ -440,7 +446,9 @@ struct ContentView: View {
 
     private var changedToggle: some View {
         Toggle(isOn: Binding(get: { onlyChanged }, set: { onlyChanged = $0 })) {
-            Text(HeaderFold.changedOnlyTitle(changedCount))
+            // On or off is seen by the symbol, not only by the button's ground.
+            Label(HeaderFold.changedOnlyTitle(changedCount), systemImage: onlyChanged ? "checkmark.circle.fill" : "circle")
+                .labelStyle(.titleAndIcon)
         }
         .toggleStyle(.button)
         .fixedSize()
@@ -868,7 +876,7 @@ struct ContentView: View {
             MergesHeadline(store: store)   // "today N PRs merged · M live" (Shipped.swift)
             SpeedBadge()   // the speed mode: its switch and throughput (Speed.swift)
             TextField(L("Search", "Suchen"), text: $search,
-                      prompt: Text(L("Search – e.g. is:failed host:render", "Suchen – z. B. is:failed host:render")))
+                      prompt: Text(L("Search – e.g. is:failed platform:render", "Suchen – z. B. is:failed platform:render")))
                 .textFieldStyle(.roundedBorder)
                 .frame(minWidth: 110)
                 .layoutPriority(1)
@@ -886,7 +894,7 @@ struct ContentView: View {
             }
 
             if !appliedSearch.isEmpty {
-                let total = scopes.reduce(0) { $0 + (store.items[$1]?.count ?? 0) }
+                let total = listable.count
                 Text("\(visible.count)/\(total)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     .help(L("Rows that match the search, of all rows", "Zeilen, die zur Suche passen, von allen Zeilen"))
                     .accessibilityLabel(L("\(visible.count) of \(total) match", "\(visible.count) von \(total) passen"))
@@ -897,6 +905,11 @@ struct ContentView: View {
                 foldedTools
             }
             .layoutPriority(2)
+
+            if scopes.contains(where: { store.fromCache.contains($0) }) {
+                Text(L("saved copy", "gespeicherte Kopie")).font(.caption).foregroundStyle(Color.warningText)
+                    .help(reloadStamps)
+            }
 
             let busy = scopes.contains { store.loading.contains($0) }
             Button { reloadNow() } label: {
@@ -1156,27 +1169,6 @@ struct ContentView: View {
         return v
     }
 
-    /// Where that trigger is switched off: the one place to look, in a few words.
-    static func triggerFix(_ k: String) -> String {
-        switch k {
-        case "workflow": return L("Where to switch off: the workflow file in .github/workflows (remove the push trigger).", "Wo abschalten: die Workflow-Datei in .github/workflows (den Push-Auslöser entfernen).")
-        case "vercel-build": return L("Where to switch off: the “Turn off auto-deploy” button above.", "Wo abschalten: der Knopf „Auto-Deploy ausschalten“ oben.")
-        case "render-build": return L("Where to switch off: the “Turn off auto-deploy” button above.", "Wo abschalten: der Knopf „Auto-Deploy ausschalten“ oben.")
-        case "render-blueprint": return L("Where to switch off: Render dashboard → Blueprint → Auto-sync off.", "Wo abschalten: Render-Dashboard → Blueprint → Auto-Sync aus.")
-        default: return L("Where to switch off: see the details of this trigger.", "Wo abschalten: siehe die Details dieses Auslösers.")
-        }
-    }
-
-    static func triggerName(_ k: String) -> String {
-        switch k {
-        case "workflow": return L("GitHub workflow deploys", "GitHub-Workflow deployt")
-        case "vercel-build": return L("Vercel build from Git", "Vercel-Build von Git")
-        case "render-build": return L("Render build from push", "Render-Build durch Push")
-        case "render-blueprint": return L("Render Blueprint auto-sync", "Render-Blueprint Auto-Sync")
-        default: return unknownCode(k, L("build trigger", "Build-Auslöser"))
-        }
-    }
-
     /// What the confirmation's Deploy does: inside a closed deploy window it asks first.
     private func startDeploy() {
         // Freeze what was confirmed: the ticks may change while the owner check or the window
@@ -1297,10 +1289,7 @@ struct ContentView: View {
             HStack(spacing: 8) {
                 if w.projects > 0 || elsewhere > 0 {
                     // The tab stays when it has changes of its own; else "All" shows where they are.
-                    Button {
-                        onlyChangedNow = true; search = ""
-                        if scopes.allSatisfy({ store.changedCount($0) == 0 }) { showAllNow = true }
-                    } label: {
+                    Button { showWaiting() } label: {
                         // The chevron says it is a button, like the costs on the right.
                         HStack(spacing: 4) {
                             Text(line).font(.callout.weight(.medium))
@@ -1341,6 +1330,17 @@ struct ContentView: View {
             .padding(.horizontal, 12).padding(.vertical, 7)
             .background(ground(.secondary, 0.06))
         }
+    }
+
+    /// The summary's click. It empties the search, so a search that was there can be had back.
+    private func showWaiting() {
+        let before = (search: search, changed: onlyChangedNow, all: showAllNow)
+        onlyChangedNow = true; search = ""
+        if scopes.allSatisfy({ store.changedCount($0) == 0 }) { showAllNow = true }
+        guard !before.search.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        store.show(Store.Toast(text: L("Search cleared", "Suche geleert"), ok: true, undoLabel: L("Undo", "Rückgängig"), undo: {
+            onlyChangedNow = before.changed; showAllNow = before.all; search = before.search
+        }))
     }
 
     /// The rest of what the old banner said, for the tooltip.
@@ -1633,6 +1633,8 @@ struct ContentView: View {
             // One lookup table per render instead of a search through all projects per row.
             let costRows = Dictionary((store.costs?.projects ?? []).map { ($0.name, $0) }, uniquingKeysWith: { a, _ in a })
             let complete = store.costs?.buildsComplete == true
+            let found = SearchQuery(appliedSearch).text
+            let failedLists = Set(store.lastLoadError.keys)
             // One timer for the whole list: "3 minutes ago" in every row moves on once a minute.
             TimelineView(.everyMinute) { _ in
             ScrollViewReader { proxy in
@@ -1643,13 +1645,13 @@ struct ContentView: View {
                         Section {
                             if !collapsedRepos.contains(repo) {
                                 let repeated = RepoGroup.repeated(g.items)
-                                ForEach(g.items) { item in row(item, costRows, complete, repeated: repeated.contains(Store.key(item))) }
+                                ForEach(g.items) { item in row(item, costRows, complete, found, failedLists, repeated: repeated.contains(Store.key(item))) }
                             }
                     } header: {
                             repoHeader(repo, g.items)
                         }
                     } else {
-                        ForEach(g.items) { item in row(item, costRows, complete) }
+                        ForEach(g.items) { item in row(item, costRows, complete, found, failedLists) }
                     }
                 }
             }
@@ -1659,7 +1661,8 @@ struct ContentView: View {
             .onKeyPress(.return) { keyOpen() }
             .onKeyPress(.escape) {
                 guard EscapeClear.applies(search: search, onlyChanged: onlyChanged) else { return .ignored }
-                search = ""; onlyChanged = false
+                // The search first; a second Esc turns "Changed only" off.
+                if search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { onlyChanged = false } else { search = "" }
                 return .handled
             }
             .onKeyPress(keys: [.downArrow, .upArrow]) { press in
@@ -1931,7 +1934,7 @@ struct ContentView: View {
             }
         }
         if current.isEmpty && savedSearches.isEmpty {
-            Text(L("Type a search (e.g. is:failed host:render), then save it here", "Suche eintippen (z. B. is:failed host:render) und hier speichern"))
+            Text(L("Type a search (e.g. is:failed platform:render), then save it here", "Suche eintippen (z. B. is:failed platform:render) und hier speichern"))
         }
     }
 
@@ -1988,6 +1991,9 @@ struct ContentView: View {
             if !Demo.on && !repo.contains(" ") {
                 Button(L("Show only this repo", "Nur dieses Repo zeigen")) { search = "repo:" + repo }
             }
+            if let first = items.first, let r = first.repo, !Demo.on, let u = URL(string: GitHost.web(r)) {
+                Button(L("Open the repo on \(GitHost(first).name)", "Repo auf \(GitHost(first).name) öffnen")) { SafeLink.open(u) }
+            }
             Button(collapsed ? L("Expand", "Aufklappen") : L("Collapse", "Zuklappen")) { toggleCollapsed(repo) }
         }
     }
@@ -2001,7 +2007,8 @@ struct ContentView: View {
         collapsedReposRaw = s.sorted().joined(separator: "\n")
     }
 
-    private func row(_ item: Item, _ costRows: [String: Costs.Project], _ complete: Bool, repeated: Bool = false) -> some View {
+    private func row(_ item: Item, _ costRows: [String: Costs.Project], _ complete: Bool, _ found: String,
+                     _ failedLists: Set<Platform>, repeated: Bool = false) -> some View {
         let c = item.platform == .vercel ? costRows[item.name] : nil
         // Worked out once per row; the row and its background both need it.
         let fix = store.autofixState(item)
@@ -2015,7 +2022,7 @@ struct ContentView: View {
             onRetry: item.deployable && !store.observer ? { deployOne(item) } : nil,
             usualMinutes: store.usualMinutes(item), queueText: store.queueText(item), waitWhy: store.waitReason(item), blocker: item.state == .queued ? store.blocker(item) : nil,
             onShowBlocker: { if let b = store.blocker(item) { store.show(b) } }, earlierError: Row.earlierError(item), loadHover: item.repo != nil && item.hasNewCommits ? { await WaitingHover.load(item, budgetRemaining: store.githubBudget?.remaining) } : nil,
-            onLinkRepo: !item.deployable && item.repo == nil && !store.observer ? { linkRepoText = ""; linkRepoError = nil; linkRepoItem = item } : nil, search: SearchQuery(appliedSearch).text,
+            onLinkRepo: !item.deployable && item.repo == nil && !store.observer ? { linkRepoText = ""; linkRepoError = nil; linkRepoItem = item } : nil, search: found,
             autofix: fix, autofixFire: fix == nil ? nil : store.autofixFire(item), allowedUntil: store.allowance(item)?.expiresAt,
             autofixBusy: store.autofixBusy(item),
             onAutofix: store.canFixWithClaude(item) ? { Task { await store.fixWithClaude(item) } } : nil,
@@ -2029,7 +2036,7 @@ struct ContentView: View {
             .listRowBackground(isMerged(fix) ? ground(Color.good, 0.12) : nil)
             .contextMenu { rowMenu(item) }
             // From a list that could not be loaded again: grey (no colour, the text keeps its contrast).
-            .saturation(StaleList.greyed(item.platform, failed: Set(store.lastLoadError.keys), loadedAt: store.loadedAt) ? 0 : 1)
+            .saturation(StaleList.greyed(item.platform, failed: failedLists, loadedAt: store.loadedAt) ? 0 : 1)
             .tag(Store.key(item))
     }
 
@@ -2174,6 +2181,7 @@ struct ContentView: View {
         let changedHere = scopes.map { Self.changedShown(store, $0) }.reduce(0, +)
         return HStack {
             Text(nothingConnected ? Connection.footerHint
+                 : count == 0 && store.observer ? L("Observer mode: nothing is deployed from here", "Beobachter-Modus: von hier wird nichts deployt")
                  : count == 0 ? L("Tick the projects that should go live", "Projekte anhaken, die live gehen sollen")
                             : L("\(count) ticked", "\(count) angehakt"))
                 .foregroundStyle(.secondary)
@@ -2211,6 +2219,7 @@ struct ContentView: View {
             Spacer()
             if scopes.contains(where: { p in (store.items[p] ?? []).contains { $0.state.isActive } }) {
                 Button(L("Stop all …", "Alles abbrechen …"), role: .destructive) { confirmingStop = true }
+                    .controlSize(.small).padding(.trailing, 8)   // apart from the buttons next to it
             }
             moreMenu(count: count, changedHere: changedHere)
             if store.observer {
@@ -2227,8 +2236,7 @@ struct ContentView: View {
                     } else { confirming = true }
                 } label: {
                     if startingDeploy { ProgressView().controlSize(.small) }
-                    Label(nothingConnected ? Connection.footerHint
-                          : count > 1 ? L("Go live: \(count)", "\(count) live schalten") : Wording.goLive,
+                    Label(count > 0 && !nothingConnected ? L("Go live: \(count)", "\(count) live schalten") : Wording.goLive,
                           systemImage: "paperplane.fill").padding(.horizontal, 6)
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large)
@@ -2274,7 +2282,7 @@ struct ContentView: View {
             if count > 0 {
                 Button(L("Clear the selection", "Auswahl leeren")) { scopes.forEach { store.clearSelection($0) } }
             }
-            Button(L("Preview deploy of the selection (not live)", "Vorschau-Deploy der Auswahl (nicht live)")) {
+            Button(Self.previewTitle(count: count, canPreview: !previewScopes.isEmpty)) {
                 previewScopes.forEach { store.deploySelected($0, preview: true) }
             }
             .disabled(previewScopes.isEmpty || store.observer)
@@ -2292,24 +2300,33 @@ struct ContentView: View {
                 }
             }
             let waitingRows = visible.filter { $0.hasNewCommits }
-            Button(L("Copy list of waiting projects", "Liste der wartenden Projekte kopieren")) {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(DeployConfirm.waitingList(waitingRows), forType: .string)
-                store.show(Store.Toast(text: L(plural(waitingRows.count, "project", "projects") + " copied", plural(waitingRows.count, "Projekt", "Projekte") + " kopiert"), ok: true))
+            let errorRows = visible.filter { ListKeys.errorText($0) != nil }
+            Menu(L("Copy", "Kopieren")) {
+                Button(L("Copy list of waiting projects", "Liste der wartenden Projekte kopieren")) {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(DeployConfirm.waitingList(waitingRows), forType: .string)
+                    store.show(Store.Toast(text: L(plural(waitingRows.count, "project", "projects") + " copied", plural(waitingRows.count, "Projekt", "Projekte") + " kopiert"), ok: true))
+                }
+                .disabled(waitingRows.isEmpty)
+                // The rows shown, as Markdown (IDEEN-20 9).
+                Button(L("Copy the list as Markdown", "Liste als Markdown kopieren")) {
+                    Pasteboard.copy(ListMarkdown.text(visible))
+                    store.show(Store.Toast(text: L(plural(visible.count, "row", "rows") + " copied", plural(visible.count, "Zeile", "Zeilen") + " kopiert"), ok: true))
+                }
+                .disabled(visible.isEmpty)
+                // Every error of the rows shown, for a ticket.
+                Button(L("Copy all errors", "Alle Fehler kopieren")) {
+                    Pasteboard.copy(Self.errorList(errorRows))
+                    store.show(Store.Toast(text: L(plural(errorRows.count, "error", "errors") + " copied", plural(errorRows.count, "Fehler", "Fehler") + " kopiert"), ok: true))
+                }
+                .disabled(errorRows.isEmpty)
             }
-            .disabled(waitingRows.isEmpty)
-            // The rows shown, as Markdown (IDEEN-20 9).
-            Button(L("Copy the list as Markdown", "Liste als Markdown kopieren")) {
-                Pasteboard.copy(ListMarkdown.text(visible))
-                store.show(Store.Toast(text: L(plural(visible.count, "row", "rows") + " copied", plural(visible.count, "Zeile", "Zeilen") + " kopiert"), ok: true))
-            }
-            .disabled(visible.isEmpty)
             Divider()
             Button(L("Deploy history …", "Deploy-Verlauf …")) { showJournal = true }
             Button(L("Latest messages …", "Letzte Meldungen …")) { showMessages = true }
                 .disabled(store.messages.isEmpty)
         } label: {
-            Text(L("More", "Mehr") + (store.unreadFailures > 0 ? " (\(store.unreadFailures))" : ""))
+            Text(Self.moreTitle(unread: store.unreadFailures))
                 .foregroundStyle(store.unreadFailures > 0 ? Color.dangerText : Color.primary)
         }
         .fixedSize()

@@ -135,13 +135,18 @@ enum ClaudeFiles {
 
     /// The newest `keep` backups of a file stay; older ones go. They hold the tokens of other MCP
     /// servers (their `env`), and each connect or allow click made one more.
-    static func pruneBackups(of real: String, keep: Int) {
+    static func pruneBackups(of real: String, keep: Int, maxAge: TimeInterval? = nil, now: Date = Date()) {
         let fm = FileManager.default
         let dir = (real as NSString).deletingLastPathComponent, prefix = (real as NSString).lastPathComponent + ".bak-"
         guard let names = try? fm.contentsOfDirectory(atPath: dir) else { return }
         // The stamp sorts by time; "-2" of the same second after the plain one.
         let baks = names.filter { $0.hasPrefix(prefix) }.sorted()
         for name in baks.dropLast(keep) { try? fm.removeItem(atPath: (dir as NSString).appendingPathComponent(name)) }
+        guard let maxAge else { return }
+        for name in baks.suffix(keep) {
+            let p = (dir as NSString).appendingPathComponent(name)
+            if let m = (try? fm.attributesOfItem(atPath: p))?[.modificationDate] as? Date, now.timeIntervalSince(m) > maxAge { try? fm.removeItem(atPath: p) }
+        }
     }
 
     /// A temp file `.<name>.<uuid>.tmp` of a write that was cut off holds the whole configuration with
@@ -165,14 +170,14 @@ enum ClaudeFiles {
     @discardableResult
     static func writeIfUnchanged(_ data: Data, to path: String, from original: Data?) throws -> String? {
         guard read(path) == original else { throw Changed() }
-        return try write(data, to: path)
+        return try write(data, to: path, expecting: .some(original))
     }
 
     /// Writes through a temp file in the same folder and a rename, so the file is never half
     /// written. A symlink is followed (the link stays), the mode is kept (600 for a new file), and
     /// an existing file is first copied to `<file>.bak-<time>`. Returns the backup's path.
     @discardableResult
-    static func write(_ data: Data, to path: String) throws -> String? {
+    static func write(_ data: Data, to path: String, expecting: Data?? = nil) throws -> String? {
         let fm = FileManager.default
         let real = (path as NSString).resolvingSymlinksInPath
         let dir = (real as NSString).deletingLastPathComponent
@@ -185,15 +190,22 @@ enum ClaudeFiles {
             var n = 1
             while fm.fileExists(atPath: bak) { n += 1; bak = real + ".bak-" + stamp() + "-\(n)" }
             try fm.copyItem(atPath: real, toPath: bak)
-            try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: bak)   // the backups hold other servers' tokens: never wider than 600
+            // The backups hold other servers' tokens: never wider than 600, and gone after a week (at the next write).
+            // The copy carries the config's own date, so it is dated now for that.
+            try fm.setAttributes([.posixPermissions: 0o600, .modificationDate: Date()], ofItemAtPath: bak)
             backup = bak
-            pruneBackups(of: real, keep: 3)
+            pruneBackups(of: real, keep: 3, maxAge: 7 * 86_400)
         } else {
             try fm.createDirectory(atPath: dir, withIntermediateDirectories: true)
         }
         let tmp = (dir as NSString).appendingPathComponent(".\((real as NSString).lastPathComponent).\(UUID().uuidString).tmp")
         guard fm.createFile(atPath: tmp, contents: data, attributes: [.posixPermissions: mode]) else {
             throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: tmp])
+        }
+        // Looked at once more right before the swap: the backup and temp file took a moment.
+        if let expected = expecting, read(path) != expected {
+            try? fm.removeItem(atPath: tmp)
+            throw Changed()
         }
         if rename(tmp, real) != 0 {
             let err = errno
@@ -241,8 +253,26 @@ enum ClaudeEnv {
     }
 
     static func node() async -> String? {
-        await find("node", overrideKey: "claudeNodePath",
-                   candidates: ["/opt/homebrew/bin/node", "/usr/local/bin/node", home + "/.volta/bin/node", home + "/.local/bin/node"])
+        if let p = await find("node", overrideKey: "claudeNodePath",
+                              candidates: ["/opt/homebrew/bin/node", "/usr/local/bin/node", home + "/.volta/bin/node", home + "/.local/bin/node"]) { return p }
+        // A version manager the login shell did not show in time (nvm, fnm, asdf, mise): its newest installed node.
+        guard override("claudeNodePath") == nil else { return nil }
+        return versionedNodes(home: home).first(where: isExec)
+    }
+
+    /// The `node` of every version a version manager installed below `home`, newest version first.
+    static func versionedNodes(home: String) -> [String] {
+        let places = [("/.nvm/versions/node", "bin/node"), ("/.local/share/fnm/node-versions", "installation/bin/node"),
+                      ("/Library/Application Support/fnm/node-versions", "installation/bin/node"),
+                      ("/.asdf/installs/nodejs", "bin/node"), ("/.local/share/mise/installs/node", "bin/node")]
+        var found: [(version: [Int], path: String)] = []
+        for (folder, tail) in places {
+            for name in (try? FileManager.default.contentsOfDirectory(atPath: home + folder)) ?? [] {
+                let version = name.drop { $0 == "v" }.split(separator: ".").map { Int($0) ?? 0 }
+                found.append((version, "\(home)\(folder)/\(name)/\(tail)"))
+            }
+        }
+        return found.sorted { $1.version.lexicographicallyPrecedes($0.version) }.map(\.path)
     }
 
     static func cli() async -> String? {
@@ -317,6 +347,9 @@ final class ClaudeLink: ObservableObject {
     @Published var desktopAllows = false
     @Published var code: Status = .notFound
     @Published var codeAllows = false
+    /// Connected, but the entry points to a place the app is no longer in.
+    @Published var desktopStale = false
+    @Published var codeStale = false
     @Published var cli: String?
     @Published var node: String?
     @Published var server: String?
@@ -364,16 +397,18 @@ final class ClaudeLink: ObservableObject {
         else if let e = dEntry { desktop = .connected; desktopAllows = ClaudeConfig.allowsDeploy(e) }
         else { desktop = .notConnected; desktopAllows = false }
         var stale: [String] = []
-        if desktop == .connected, let e = dEntry, ClaudeConfig.stale(e) { stale.append("Claude Desktop") }
+        desktopStale = desktop == .connected && dEntry.map { ClaudeConfig.stale($0) } ?? false
+        if desktopStale { stale.append("Claude Desktop") }
 
         let cData = await Task.detached { ClaudeFiles.read(ClaudeEnv.codeConfig) }.value
         let cEntry = ClaudeConfig.entry(cData)   // parsed once
         if let e = cEntry { code = .connected; codeAllows = ClaudeConfig.allowsDeploy(e) }
         else { code = cli == nil ? .notFound : .notConnected; codeAllows = false }
-        if code == .connected, let e = cEntry, ClaudeConfig.stale(e) { stale.append("Claude Code") }
+        codeStale = code == .connected && cEntry.map { ClaudeConfig.stale($0) } ?? false
+        if codeStale { stale.append("Claude Code") }
         if !stale.isEmpty {
-            say(L("Out of date: \(stale.joined(separator: ", ")) points to a place the app is no longer in. Connect again.",
-                  "Veraltet: \(stale.joined(separator: ", ")) zeigt auf einen Ort, an dem die App nicht mehr liegt. Neu verbinden."), failed: true)
+            say(L("Out of date: \(stale.joined(separator: ", ")) points to a place the app is no longer in. Press “Update path”.",
+                  "Veraltet: \(stale.joined(separator: ", ")) zeigt auf einen Ort, an dem die App nicht mehr liegt. „Pfad aktualisieren“ drücken."), failed: true)
         }
         // The switch shows what Claude's files say, not a preference that may be older (a reset,
         // or a connection made by the plugin or the CLI).
@@ -601,10 +636,19 @@ struct ClaudeSettings: View {
                 status(link.desktop)
                 switch link.desktop {
                 case .connected:
+                    if link.desktopStale {
+                        // The same allow state as before, only the paths are new.
+                        Button(L("Update path", "Pfad aktualisieren")) { Task { await link.connectDesktop(allowDeploy: link.desktopAllows) } }
+                            .disabled(link.busy || !link.canConnect)
+                    }
                     Button(L("Disconnect", "Trennen")) { Task { await link.disconnectDesktop() } }.disabled(link.busy)
                 case .notConnected:
                     Button(L("Connect", "Verbinden")) { Task { await link.connectDesktop(allowDeploy: allowDeploy) } }
                         .disabled(link.busy || !link.canConnect)
+                case .problem:
+                    Button(L("Show the file", "Datei zeigen")) {
+                        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: ClaudeEnv.desktopConfig)])
+                    }
                 default: EmptyView()
                 }
             }
@@ -637,6 +681,10 @@ struct ClaudeSettings: View {
                 status(link.code)
                 switch link.code {
                 case .connected:
+                    if link.codeStale {
+                        Button(L("Update path", "Pfad aktualisieren")) { Task { await link.connectCode(allowDeploy: link.codeAllows) } }
+                            .disabled(link.busy || link.cli == nil || !link.canConnect)
+                    }
                     Button(L("Disconnect", "Trennen")) { Task { await link.disconnectCode() } }.disabled(link.busy || link.cli == nil)
                 case .notConnected:
                     Button(L("Connect", "Verbinden")) { Task { await link.connectCode(allowDeploy: allowDeploy) } }

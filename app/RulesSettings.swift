@@ -72,8 +72,10 @@ struct RulesConfig: Equatable {
                 return L("Days, commits and PRs are 0 or more", "Tage, Commits und PRs sind 0 oder mehr")
             }
             // A rule that deploys with no condition at all would ship every push: auto-deploy again.
+            // A number with decimals set by hand is kept in `extraWhen` and still is a condition for the script.
+            let keptNumber = ["minAgeDays", "minCommits", "minPRs"].contains { r.extraWhen[$0] is NSNumber }
             if r.then == .deploy && !r.ciGreen && r.paths.isEmpty && r.labels.isEmpty && r.minAgeHours == nil
-                && r.minAgeDays == nil && r.minCommits == nil && r.minPRs == nil {
+                && r.minAgeDays == nil && r.minCommits == nil && r.minPRs == nil && !keptNumber {
                 return L("\"\(r.name)\" would deploy everything: give it a condition", "„\(r.name)“ würde alles deployen: gib ihr eine Bedingung")
             }
         }
@@ -143,6 +145,13 @@ struct RulesConfig: Equatable {
             try PrivateFile.write(try encoded(over: old), to: u)
             return nil
         } catch { return error.localizedDescription }
+    }
+
+    /// "2. Hold the shop": the place in the list, as the first matching rule decides.
+    static func numbered(_ r: Rule, in rules: [Rule]) -> String {
+        let name = r.name.isEmpty ? L("New rule", "Neue Regel") : r.name
+        guard rules.count > 1, let i = rules.firstIndex(where: { $0.id == r.id }) else { return name }
+        return "\(i + 1). \(name)"
     }
 
     /// "When CI is green and only docs/** changed: deploy it".
@@ -224,7 +233,7 @@ struct RulesSettings: View {
                 } label: {
                     Toggle(isOn: $r.enabled) {
                         VStack(alignment: .leading) {
-                            Text(r.name.isEmpty ? L("New rule", "Neue Regel") : r.name)
+                            Text(RulesConfig.numbered(r, in: config.rules))
                             Text(RulesConfig.summary(r)).font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -250,6 +259,9 @@ struct RulesSettings: View {
         } header: {
             Text(L("Rules", "Regeln"))
         } footer: {
+            Text(L("For each project the first rule that is on and matches decides; the ones below it are not looked at.",
+                   "Je Projekt entscheidet die erste eingeschaltete Regel, die passt; die darunter werden nicht mehr geprüft."))
+                .font(.caption).foregroundStyle(.secondary)
             Text(L("The deploys script applies these rules; a script that does not know them yet ignores the file. The app never deploys by a rule itself. A rule that deploys still follows the deploy window.",
                    "Das deploys-Skript wendet diese Regeln an; ein Skript, das sie noch nicht kennt, lässt die Datei liegen. Die App deployt nie selbst nach einer Regel. Eine Regel, die deployt, hält sich weiter an das Deploy-Fenster."))
                 .font(.caption).foregroundStyle(.secondary)

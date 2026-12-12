@@ -661,6 +661,8 @@ struct TaskEditor: View {
                 Picker(L("Model", "Modell"), selection: Binding(get: { task.model ?? "sonnet" }, set: { task.model = $0 })) {
                     Text(L("Sonnet (recommended)", "Sonnet (empfohlen)")).tag("sonnet"); Text("Haiku").tag("haiku"); Text("Opus").tag("opus")
                 }
+                Text(L("Haiku uses less and is enough for check and status tasks.", "Haiku verbraucht weniger und reicht für Prüf- und Statusaufgaben."))
+                    .font(.caption).foregroundStyle(.secondary)
                 Picker(L("Claude account", "Claude-Konto"), selection: Binding(get: { task.account ?? "" }, set: { task.account = $0.isEmpty ? nil : $0 })) {
                     Text(L("The one signed in at the time", "Das zur Zeit angemeldete")).tag("")
                     ForEach(accounts) { a in Text(a.title).tag(a.id) }
