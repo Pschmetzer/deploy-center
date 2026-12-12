@@ -80,6 +80,25 @@ struct DesktopSessionsPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let s = mon.snapshot {
+                if let accts = s.claudeAccounts, !accts.isEmpty {
+                    Text(L("Claude accounts: settings", "Claude-Konten: Einstellungen")).font(.headline)
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(accts) { a in
+                            HStack(spacing: 6) {
+                                Image(systemName: a.autoArchive == nil ? "questionmark.circle"
+                                      : (a.autoArchive!.onPrClose ? "checkmark.circle.fill" : "xmark.circle.fill"))
+                                    .foregroundStyle(a.autoArchive == nil ? Color.secondary : (a.autoArchive!.onPrClose ? Color.green : Color.red))
+                                Text(a.label + (a.active ? L("  (signed in now)", "  (jetzt angemeldet)") : "")).lineLimit(1)
+                                Spacer(minLength: 8)
+                                Text(DesktopSessionsBadgeText.autoArchive(a)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            }
+                        }
+                    }
+                    Text(L("The Claude app keeps this setting per account; Deploy Center learns it each time an account is signed in. Change it in Claude → Settings → Claude Code.",
+                           "Die Claude-App speichert die Einstellung je Konto; Deploy Center liest sie, sobald ein Konto angemeldet ist. Ändern: Claude → Einstellungen → Claude Code."))
+                        .font(.caption).foregroundStyle(.secondary)
+                    Divider()
+                }
                 Text(DesktopSessionsText.summary(s)).font(.headline)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
@@ -121,5 +140,21 @@ struct DesktopSessionsPanel: View {
             }
         }
         .padding(14)
+    }
+}
+
+extension DesktopSessionsBadgeText {
+    static func autoArchive(_ a: DesktopSessionsSnapshot.ClaudeAccount) -> String {
+        guard let x = a.autoArchive else { return L("unknown: sign in once", "unbekannt: einmal anmelden") }
+        let pr = x.onPrClose ? L("after PR merge: on", "nach PR-Merge: an") : L("after PR merge: off", "nach PR-Merge: aus")
+        let idle = x.inactiveDays > 0 ? L("inactive: \(x.inactiveDays) d", "inaktiv: \(x.inactiveDays) T") : L("inactive: never", "inaktiv: nie")
+        var parts = [pr, idle]
+        if let s = a.settings {
+            parts.append("Remote Control: " + (s.remoteControl ? L("on", "an") : L("off", "aus")))
+            parts.append(L("keep awake: ", "wach halten: ") + (s.keepAwake ? L("on", "an") : L("off", "aus")))
+            parts.append(L("scheduled tasks: ", "geplante Aufgaben: ") + (s.scheduledTasks ? L("on", "an") : L("off", "aus")))
+        }
+        if let b = a.bypassAllowed { parts.append(L("bypass mode: ", "Bypass-Modus: ") + (b ? L("allowed", "erlaubt") : L("off", "aus"))) }
+        return parts.joined(separator: " · ")
     }
 }
