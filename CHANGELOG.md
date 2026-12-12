@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `deploys firebase previews <site>`: the preview channels of a Firebase Hosting site, newest first, with URL, state, release time, expiry and the pull request a `pr<n>-<branch>` channel belongs to (JSON, read only).
+- MCP server, VS Code and Raycast: the keys of Fly.io, Heroku, Railway, Koyeb, Northflank, Deno Deploy, Firebase and GitHub Pages (and their `<NAME>_CMD`, and `GITHUB_TOKEN_CMD`) now reach `deploys`; before, a key set only in the environment was dropped. New `DEPLOYS_PASS_ENV` names more variables a key command needs (`OP_SERVICE_ACCOUNT_TOKEN` for `op read`, Vault); names that make bash or git run code are never passed.
 - `deploys history <project>` works for Cloudflare Pages: the last deployments (production and preview) with time, state, commit, trigger, environment, build time and branch; `--json` too.
 - Disk: the local check's clones borrow the git history of the scan's clone of the same repo (git alternates), so it is stored once; `deploys disk clear git-share` moves existing ones, with fsck before and after and the objects taken back on any failure. `disk clear dedupe` now also shares identical files in the check clones' node_modules.
 

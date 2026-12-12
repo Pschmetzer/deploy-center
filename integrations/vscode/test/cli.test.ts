@@ -123,6 +123,9 @@ test("logs come back with stdin closed and NO_COLOR set", async () => {
   const e = childEnv({ PATH: "/x", HOME: "/h", NPM_TOKEN: "t", OPENAI_API_KEY: "k", GIT_ASKPASS: "/bin/evil", GIT_SSH_COMMAND: "x", VERCEL_TOKEN: "v", DEPLOYS_CONFIG: "/c", RENDER_API_KEY: "r" });
   assert.deepEqual(Object.keys(e).sort(), ["DEPLOYS_CONFIG", "HOME", "NO_COLOR", "PATH", "RENDER_API_KEY", "VERCEL_TOKEN"]);
   assert.ok(childEnv({ PATH: "/x" }).PATH?.startsWith("/x:"));
+  // DEPLOYS_PASS_ENV adds names for a key command (op, Vault), never ones that make bash or git run code.
+  const p = childEnv({ PATH: "/x", FLY_API_TOKEN: "f", OP_SERVICE_ACCOUNT_TOKEN: "o", OP_OTHER: "n", BASH_ENV: "/e", GIT_ASKPASS: "/a", DEPLOYS_PASS_ENV: "OP_SERVICE_ACCOUNT_TOKEN, BASH_ENV,GIT_ASKPASS" });
+  assert.deepEqual(Object.keys(p).sort(), ["DEPLOYS_PASS_ENV", "FLY_API_TOKEN", "NO_COLOR", "OP_SERVICE_ACCOUNT_TOKEN", "PATH"]);
 });
 
 test("urlIn and errorLine", () => {

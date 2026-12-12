@@ -507,7 +507,7 @@ the aws CLI profile for Amplify
 how often a Netlify start looks for its new build (default 15)
 .TP
 .B <NAME>_CMD
-a command that prints a key, asked after the variable <NAME> and before the keychain (RENDER_API_KEY_CMD='op read op://vault/render/key'; 1Password, pass, Vault, a company tool). First line of its output, 20 s limit. For CI and for Macs where the keychain is off limits
+a command that prints a key, asked after the variable <NAME> and before the keychain (RENDER_API_KEY_CMD='op read op://vault/render/key'; 1Password, pass, Vault, a company tool). First line of its output, 20 s limit. For CI and for Macs where the keychain is off limits. Started from the MCP server, VS Code or Raycast, deploys gets only an allowlist of their environment: name what the command needs in DEPLOYS_PASS_ENV (OP_SERVICE_ACCOUNT_TOKEN, VAULT_ADDR,VAULT_TOKEN)
 .TP
 .B DEPLOYS_NOTIFY_CMD
 your own command for notifications (ntfy, a webhook through curl, notify\-send on Linux): the text is on its stdin and in DEPLOYS_MESSAGE, 20 s limit
