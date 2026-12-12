@@ -79,6 +79,8 @@ case "\$*" in
   "control list --json") echo '[{"session":"s1","state":"working","stuck":true,"bash":{"command":"curl -H \\"Authorization: Bearer ghp_abcdefghijklmnop1234\\" https://api.example.invalid"}},{"session":"s2","state":"working","stuck":false},{"session":"s3","state":"ended","stuck":false},{"session":"s4","state":"waiting","stuck":false,"waitingS":600},{"session":"s5","state":"working","stuck":false,"askingS":60,"asking":{"kind":"permission","since":1}}]' ;;
   "desktop-sessions --json --idle-hours "*) echo '{"idleHours":4,"totals":{"open":3,"closable":2},"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501,"pids":[501]},{"account":"Account 1","title":"Gone one","folder":"blog","live":false,"pid":null,"pids":[]}]}' ;;
   "desktop-sessions --json") echo '{"idleHours":4,"totals":{"open":3,"closable":2},"candidates":[{"account":"Account 1","title":"Done one","folder":"shop","live":true,"pid":501,"pids":[501]},{"account":"Account 1","title":"Gone one","folder":"blog","live":false,"pid":null,"pids":[]}]}' ;;
+  "desktop-sessions archive --status") echo '[{"id":"local_aaaa0001","title":"Done one","account":"Account 1","accountId":"a1","queuedAt":1,"account_active":true,"state":"pending"}]' ;;
+  "desktop-sessions archive "*) echo "Queued 1." ;;
   "desktop-sessions close "*) echo "Ended pid 501." ;;
   "local-sessions --json") echo '{"level":"yellow","local":{"count":9,"max":30,"over":false},"cloud":{"count":null,"status":"unknown"},"bursts":[],"duplicates":[],"hint":null}' ;;
   "idle --days "*" --json") echo "[{\"platform\":\"render\",\"name\":\"old-api\",\"lastAt\":1,\"days\":\$3}]" ;;
@@ -177,12 +179,15 @@ case "\$*" in
         'postgres://app:s3cr3t@db.example.test/app' 'Build ok · Umlaut ä'
     else seq 1 "\${3:-80}"; fi ;;
   "vercel deploy-json app-web"|"vercel deploy-json app-web --preview") [ -n "\${FAKE_DEPLOY_SLEEP:-}" ] && sleep "\$FAKE_DEPLOY_SLEEP"
+    [ -n "\${FAKE_DEPLOY_FAIL:-}" ] && { echo "Deploys are closed now (window.json)" >&2; exit 1; }
     echo '{"id":"dpl_1","url":"https://app-web-x.vercel.app","state":"QUEUED"}' ;;
   "vercel deploy-json app-web --sha "*) echo '{"id":"dpl_2","url":"https://app-web-y.vercel.app","state":"QUEUED"}' ;;
   "netlify deploy-json shop") echo '{"id":"nd-1","url":"https://shop.netlify.app","state":"new"}' ;;
   "netlify rollback shop") echo '{"id":"nd-0","state":"ready"}' ;;
   "render deploy-json api") echo '{"id":"dep-1","serviceId":"srv-1","state":"created"}' ;;
   "vercel rollback app-web") echo '{"id":"dpl_0","state":"READY"}' ;;
+  "cancel vercel:app-web dpl_1") echo '{"state":"CANCELED"}' ;;
+  "cancel vercel:app-web dpl_done") echo "Vercel: dpl_done is already READY, there is nothing to cancel" >&2; exit 1 ;;
   "render rollback api") echo '{"id":"dep-0","state":"live"}' ;;
   "details me/app aaaa111 main"|"details gitlab.com/grp/sub/app aaaa111 main") cat "$tmp/details-web.json" ;;
   "details gitlab.com/grp/sub/app bbbb222 main") cat "$tmp/details-api.json" ;;
@@ -896,6 +901,32 @@ fi
 rules() { sed -n '/^const errorPattern/,$p' "$1" | grep -v 'eslint-disable' | tr -d ' \n' | sed -e 's/,\]/]/g' -e 's/,)/)/g'; }
 [ "$(rules vscode/src/log.ts)" = "$(rules raycast/src/lib/log.ts)" ] && ok "raycast log.ts has the same error and masking rules as vscode" || fail "raycast log.ts has the same error and masking rules as vscode" "they differ"
 
+# --- the environment the CLI gets: MCP, VS Code and Raycast keep one allowlist (no shared package) ---
+# Each copy must be the same, and let through every key a provider names in keyEnv (and its <NAME>_CMD).
+if command -v node >/dev/null; then
+  envcheck="$(node -e '
+    const fs = require("fs");
+    const grab = (f, name) => {
+      const m = new RegExp("const " + name + " =\\s*(?:new RegExp\\(([\\s\\S]*?)\\);|(/.*/);)").exec(fs.readFileSync(f, "utf8"));
+      if (!m) return null;
+      return m[1] ? eval(m[1].replace(/^\s*\/\/.*$/gm, "").replace(/,\s*$/, "")) : m[2];
+    };
+    const files = process.argv.slice(1, 4), keys = process.argv.slice(4);
+    const bad = [];
+    for (const name of ["FOR_CLI", "NEVER_PASS"]) {
+      const all = files.map((f) => grab(f, name));
+      if (all.some((x) => x === null)) bad.push(name + " missing in " + files[all.indexOf(null)]);
+      else if (new Set(all).size !== 1) bad.push(name + " differs between " + files.join(", "));
+    }
+    const re = new RegExp(grab(files[0], "FOR_CLI"));
+    for (const k of keys) for (const n of [k, k + "_CMD"]) if (!re.test(n)) bad.push(n + " is not passed on");
+    console.log(bad.join("; ") || "same");
+  ' mcp/server.mjs vscode/src/cli.ts raycast/src/lib/text.ts $(cat ../providers/*.sh | grep -o '"keyEnv":\[[^]]*\]' | sed 's/^"keyEnv"://' | grep -o '[A-Z][A-Z0-9_]*' | sort -u))"
+  expect "env allowlist: one copy in MCP, VS Code and Raycast, with every provider's key and key command" "$envcheck" same
+else
+  skip "env allowlist: needs node"
+fi
+
 # --- VS Code extension: its own unit tests (node), when its dev dependencies are installed ---
 if command -v npm >/dev/null && [ -d vscode/node_modules ]; then
   (cd vscode && npm test --silent >"$tmp/vscode.log" 2>&1) && ok "vscode: unit tests" || { fail "vscode: unit tests" "see below"; cat "$tmp/vscode.log"; }
@@ -1137,7 +1168,7 @@ if command -v ruby >/dev/null; then
   wstep() { ruby -ryaml -e 'puts YAML.load_file(ARGV[0])["jobs"]["deploy"]["steps"].find { |s| s["id"] == ARGV[1] }[ARGV[2]]' digest/examples/approve-deploy.yml "$1" "${2:-run}"; }
   wstep approved > "$tmp/approved.sh"; wstep keep > "$tmp/keep.sh"; wstep report > "$tmp/report.sh"
   approve() { : > "$tmp/out"; env GITHUB_OUTPUT="$tmp/out" EVENT="${EVENT:-workflow_dispatch}" ACTOR="${ACTOR:-dev-one}" SENDER_TYPE="${SENDER_TYPE:-User}" \
-      APPROVERS="${APPROVERS-dev-one, Dev-Two}" INPUT="${INPUT:-}" ISSUE=5 REPO=me/ops DIGEST_BOT='github-actions[bot]' TITLE="${TITLE-Deploys waiting – $(date -u +%Y-%m-%d)}" bash "$tmp/approved.sh" >/dev/null 2>&1; echo "$?:$(grep '^projects=' "$tmp/out")"; }
+      APPROVERS="${APPROVERS-dev-one, Dev-Two}" INPUT="${INPUT:-}" ISSUE=5 REPO=me/ops DIGEST_BOT="${DIGEST_BOT-github-actions[bot]}" TITLE="${TITLE-Deploys waiting – $(date -u +%Y-%m-%d)}" bash "$tmp/approved.sh" >/dev/null 2>&1; echo "$?:$(grep '^projects=' "$tmp/out")"; }
   expect "approve: an approver's list" "$(INPUT='api, app-web' approve)" "0:projects=api,app-web"
   expect "approve: logins match without case" "$(ACTOR=dev-two INPUT=api approve)" "0:projects=api"
   expect "approve: all means everything waiting" "$(INPUT=all approve)" "0:projects=*"
@@ -1151,6 +1182,13 @@ if command -v ruby >/dev/null; then
   { echo '['; cmt 'github-actions[bot]' $'list\r\n<!-- deploys-approve: site -->'; echo ','; cmt 'github-actions[bot]' $'newer\n<!-- deploys-approve: app-web,api -->'
     echo ','; cmt dev-two '<!-- deploys-approve: all -->'; echo ']'; } > "$tmp/comments.json"
   expect "approve: the issue route reads the digest's newest comment" "$(EVENT=issues approve)" "0:projects=api,app-web"
+  expect "approve: DEPLOYS_DIGEST_BOT without [bot] still finds the app's comment" "$(DIGEST_BOT=github-actions EVENT=issues approve)" "0:projects=api,app-web"
+  expect "approve: DEPLOYS_DIGEST_BOT names whose comment counts" "$(DIGEST_BOT=dev-two EVENT=issues approve)" "0:projects=*"
+  # The body check: the digest's account may have edited it last, written with or without "[bot]".
+  wstep body > "$tmp/body.sh"; mkdir -p "$tmp/ghb"; printf '#!/bin/bash\nprintf "%%s\\n" "$FAKE_EDITOR"\n' > "$tmp/ghb/gh"; chmod +x "$tmp/ghb/gh"
+  body() { env PATH="$tmp/ghb:$PATH" FAKE_EDITOR="$1" BOT="$2" OWNER=me REPO=ops NUMBER=5 bash "$tmp/body.sh" >/dev/null 2>&1; echo $?; }
+  expect "approve body: the digest's own edit, any spelling of the bot" "$(body github-actions github-actions; body github-actions 'github-actions[bot]'; body 'my-app[bot]' my-app; body my-app 'my-app[bot]'; body '' x)" "$(printf '0\n0\n0\n0\n0')"
+  expect "approve body: someone else's edit is refused" "$(body dev-two github-actions; body 'evil[bot]' 'my-app[bot]')" "$(printf '1\n1')"
   expect "approve: an older day's issue is refused" "$(EVENT=issues TITLE='Deploys waiting – 2000-01-01' approve)" "1:"
   { echo '['; cmt 'github-actions[bot]' '<!-- deploys-approve: app-web -->' 2026-01-01T00:00:00Z 2026-01-01T00:05:00Z; echo ']'; } > "$tmp/comments.json"
   expect "approve: an edited list deploys nothing" "$(EVENT=issues approve)" "1:"
