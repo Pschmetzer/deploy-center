@@ -518,6 +518,16 @@ s.stop();
   x = await s.call("deploys_insight", { report: "flaky" });
   check("insight: exit 1 of another report is said", !x.error && /\[exit 1/.test(x.text), x.text);
   s.stop();
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "", FAKE_INSIGHT_CUT: "1" });
+  await s.init();
+  x = await s.call("deploys_insight", { report: "flaky" });
+  check("insight: cut JSON is left out, nothing of it comes back", !x.error && /cut or not valid/.test(x.text) && !/hunter2-very-secret|ghp_abcdefghijklmnop1234/.test(x.text) && /\[exit 1/.test(x.text), x.text);
+  s.stop();
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "", FAKE_INSIGHT_TEXT: "1" });
+  await s.init();
+  x = await s.call("deploys_insight", { report: "flaky" });
+  check("insight: plain text instead of JSON is masked, the exit is said", !x.error && /journal unreadable/.test(x.text) && !/ghp_abcdefghijklmnop1234/.test(x.text) && /\[exit 2/.test(x.text), x.text);
+  s.stop();
 }
 
 // simulate and ledger get their own, longer timeout.

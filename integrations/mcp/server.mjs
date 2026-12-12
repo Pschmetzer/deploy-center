@@ -1011,14 +1011,17 @@ const tools = [
       if (r.timedOut || (r.code !== 0 && !r.stdout.trim())) throw new ToolError(describeFailure(args, r));
       // failing, overdue and slo exit 1 when they found something: that is their answer, not an error.
       // Project names and commit texts in the journal were written by whoever pushed: every string scrubbed, like the
-      // other JSON tools; text that is not complete JSON is masked and marked.
+      // other JSON tools. JSON that is cut or broken is left out: its values are JSON-escaped (password=\"…\"),
+      // which the masking of plain text cannot read reliably. Plain text (an error) is masked and marked.
       let out;
       try {
         if (r.cut) throw new Error("cut");
         out = fitJson(scrub(JSON.parse(r.stdout)), args);
       } catch {
-        out = `[deploys ${args.join(" ")} did not print complete JSON; this is its raw text and may be cut.]\n` +
-          trim(maskSecrets(r.stdout.replace(ANSI, "")), { already: r.cut });
+        const raw = r.stdout.replace(ANSI, "");
+        out = /^\s*[[{]/.test(raw)
+          ? `[deploys ${args.join(" ")} printed JSON that is cut or not valid (${raw.length} characters). It is left out, because its values cannot be masked reliably. Ask for fewer days, or run the command in a terminal.]`
+          : `[deploys ${args.join(" ")} did not print JSON; this is its text and may be cut.]\n` + trim(scrub(raw), { already: r.cut });
       }
       if (r.code !== 0 && !(r.code === 1 && def.exit1)) out += exitNote(r);
       return out;

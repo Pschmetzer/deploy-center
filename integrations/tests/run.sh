@@ -111,6 +111,8 @@ case "\$*" in
   "ledger --json") cat "$here/../tests/fixtures/savings/ledger-report.json" ;;
   # The journal's analyses (deploys_insight): the arguments back as JSON; FAKE_FOUND=1 is "found something" (exit 1).
   "failing --json"|"flaky --days "*|"slowbuilds --days "*|"buildtimes --days "*|"besttime --days "*|"overdue --days "*|"outages --days "*|"pairs --days "*|"bursts --days "*|"by-platform --days "*|"after-hours --days "*|"slo --days "*|"trend "*|"heatmap --weeks "*)
+    [ -n "\${FAKE_INSIGHT_CUT:-}" ] && { printf '%s' '[{"name":"app-web","note":"password=\\"hunter2-very-secret\\" ghp_abcdefghijklmnop1234'; exit 1; }
+    [ -n "\${FAKE_INSIGHT_TEXT:-}" ] && { echo "Error: journal unreadable near token ghp_abcdefghijklmnop1234"; exit 2; }
     printf '{"args":"%s","note":"%s"}\n' "\$*" 'pushed by someone\u001b[2J'; [ -n "\${FAKE_FOUND:-}" ] && exit 1; exit 0 ;;
   "doctor") [ -n "\${FAKE_ENV_DUMP:-}" ] && { env | cut -d= -f1; exit 0; }
     [ -n "\${FAKE_DOCTOR_SLEEP:-}" ] && sleep "\$FAKE_DOCTOR_SLEEP"; echo "{\"renderKey\":\${FAKE_RENDER_KEY:-false}}" ;;
