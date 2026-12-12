@@ -400,6 +400,7 @@ expect "auto-all on" "$(cli disk auto-all)" on
 git -C "$O" worktree add -q -b o-auto "$O/.claude/worktrees/auto" 2>/dev/null; age_wt auto
 rm -f "$DEPLOYS_CONFIG/disk/last-free"; cli disk free --yes --auto >/dev/null 2>&1
 expect "auto-all: old worktree retired by the automatic run" "$([ -d "$O/.claude/worktrees/auto" ] && echo kept || echo gone)" gone
+expect "auto-all: the weekly dedupe ran and noted the time" "$([ -s "$DEPLOYS_CONFIG/disk/last-dedupe" ] && echo noted || echo none)" noted
 cli disk auto-all off >/dev/null
 expect "auto-all off: the automatic run it turned on is off again" "$(cli disk schedule status | head -n 1)" off
 cli disk schedule on --yes >/dev/null; cli disk auto-all on >/dev/null; cli disk auto-all off >/dev/null
@@ -653,6 +654,21 @@ expect "restore: cloned back with .env" "$(cat "$A/code/ok/app.js") $(cat "$A/co
 expect "restore: the record is gone" "$(jq length "$DEPLOYS_CONFIG/disk/archived.json")" 0
 expect "restore: an unknown name fails" "$(cli disk restore nope >/dev/null 2>&1 && echo ran || echo refused)" refused
 
+# scratchDirs: your own scratch folders go after transcriptDays, unless in use, a live Postgres, a link or git work.
+sc="$HOME/.cache"; mkdir -p "$sc/acme-old/sub" "$sc/acme-new" "$sc/acme-busy" "$sc/acme-pg/pgdata" "$sc/acme-git" "$tmp/outside/acme-out"
+for d in acme-old acme-busy acme-pg acme-git; do touch "$sc/$d/f"; done; touch "$sc/acme-new/f"
+echo "$$" > "$sc/acme-pg/pgdata/postmaster.pid"
+ln -s "$tmp/outside/acme-out" "$sc/acme-link"
+git -C "$sc/acme-git" init -q && git -C "$sc/acme-git" -c user.email=t@t -c user.name=t commit -q --allow-empty -m x
+touch "$sc/acme-git/dirty"
+find "$sc"/acme-old "$sc"/acme-busy "$sc"/acme-pg "$sc"/acme-git -exec touch -h -t 202001010000 {} + 2>/dev/null
+touch -h -t 202001010000 "$sc/acme-link"
+scr() { (CONFIG_DIR="$DEPLOYS_CONFIG"; DEPLOYS_DISK_PS="node $sc/acme-busy/run.js"; DEPLOYS_DISK_LSOF=""; . lib/disk.sh; disk_transcript_days() { echo 3; }; disk_scratch_list 2>/dev/null) | sed "s#^$(cd "$HOME" && pwd -P)/##" | sort | tr '\n' ' '; }
+echo '{}' > "$DEPLOYS_CONFIG/disk.json"
+expect "scratch: nothing without scratchDirs" "$(scr)" ""
+echo '{"scratchDirs":["~/.cache/acme-*","'"$tmp"'/outside/*"]}' > "$DEPLOYS_CONFIG/disk.json"
+expect "scratch: only the old idle folder" "$(scr)" ".cache/acme-old "
+rm -rf "$sc"/acme-* "$tmp/outside"; rm -f "$DEPLOYS_CONFIG/disk.json"
 # repo-copies: a second clone of the same origin goes once idle (local-only commits into a verified bundle first);
 # the newest-touched copy, a dirty copy and a copy with a stash stay. app-copies: a folder of only .app bundles goes
 # to the Trash; one with other files, a running app or a recent change stays.
