@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website: the guide to turning off Vercel auto-deploy is now also in German (`/de/anleitungen/vercel-auto-deploy-abschalten/`), linked both ways.
 - Docs: the German README links to the German pages (providers, glossary, good first issues) and no longer marks German pages as English.
 - Docs: the German Tasks page names the four prompt blocks as the German app shows them.
 - Docs: the pull request upkeep page (`deploys prs`) is now complete in German, with speed mode, the load guard, repos without CI and why a pull request does not merge.

@@ -12,6 +12,9 @@
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://deploycenter.app/guides/disable-vercel-auto-deploy/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/disable-vercel-auto-deploy/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/vercel-auto-deploy-abschalten/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/disable-vercel-auto-deploy/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
@@ -188,6 +191,7 @@
 <h1>How to disable Vercel auto-deploy</h1>
 <p class="answer">To stop Vercel from deploying on every push, disconnect the Git repository in Project → Settings → Git, set <code>git.deploymentEnabled</code> to <code>false</code> in <code>vercel.json</code>, or add an Ignored Build Step that cancels the builds you do not want. Disconnecting stops every Git build; the other two keep the repository connected and skip builds by rule.</p>
 <p class="meta">Last updated <time datetime="2026-12-11">11 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/vercel-auto-deploy-abschalten/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
   <thead><tr><th>Way</th><th>Stops</th><th>Keeps</th><th>Best for</th></tr></thead>
