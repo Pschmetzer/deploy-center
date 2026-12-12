@@ -91,7 +91,7 @@ enum JournalStats {
     /// price per build is unknown are left out.
     nonisolated static func costlyFailures(_ list: [JournalEntry], perBuild: (String) -> Double?) -> [(name: String, failed: Int, usd: Double)] {
         var n: [String: Int] = [:]
-        for e in list where e.kind == .failed && e.platform.lowercased() == "vercel" { n[e.name, default: 0] += 1 }
+        for e in list where e.kind == .failed && e.isVercel { n[e.name, default: 0] += 1 }
         return n.compactMap { name, c in perBuild(name).map { (name, c, Double(c) * $0) } }.sorted { $0.usd > $1.usd }
     }
 

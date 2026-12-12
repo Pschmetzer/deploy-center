@@ -17,7 +17,27 @@ struct NightlyReport: Decodable {
     let lastRun: Double?
     let failing: [String]?
     let repos: [Repo]
+    /// Tolerant: an older or newer script may leave a field out (then it is off / empty / 0), a broken repo line is skipped.
+    init(from d: Decoder) throws {
+        let l = Lax(d)
+        scheduled = l.bool("scheduled") ?? false; at = l.str("at") ?? "03:00"; fix = l.bool("fix") ?? false
+        skip = l.list("skip"); review = l.bool("review"); reviewDay = l.num("reviewDay").map { Int($0) }
+        maxScans = l.num("maxScans").map { Int($0) } ?? 0; pathMissing = l.list("pathMissing")
+        lastRun = l.num("lastRun"); failing = l.obj("failing"); repos = l.list("repos")
+    }
+    init(scheduled: Bool, at: String, fix: Bool, skip: [String], review: Bool?, reviewDay: Int?, maxScans: Int, pathMissing: [String], lastRun: Double?, failing: [String]?, repos: [Repo]) {
+        self.scheduled = scheduled; self.at = at; self.fix = fix; self.skip = skip; self.review = review; self.reviewDay = reviewDay
+        self.maxScans = maxScans; self.pathMissing = pathMissing; self.lastRun = lastRun; self.failing = failing; self.repos = repos
+    }
     struct Repo: Decodable, Identifiable {
+        init(from d: Decoder) throws {
+            let l = Lax(d)
+            guard let r = l.str("repo") else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "repo without name")) }
+            repo = r; at = l.num("at"); newFindings = l.num("newFindings").map { Int($0) } ?? 0; newLeaks = l.num("newLeaks").map { Int($0) } ?? 0
+            scanId = l.str("scanId"); scanStatus = l.str("scanStatus"); prUrl = l.str("prUrl"); code = l.str("code"); note = l.str("note")
+            known = l.num("known").map { Int($0) }; reviewedSha = l.str("reviewedSha"); reviewPending = l.bool("reviewPending")
+            reviewCode = l.str("reviewCode"); reviewNote = l.str("reviewNote"); reviewStatus = l.str("reviewStatus")
+        }
         let repo: String
         let at: Double?
         let newFindings: Int
@@ -137,7 +157,10 @@ struct NightlySettings: View {
                                     .accessibilityLabel(L("Open the pull request of \(Demo.on ? Demo.mask(r.repo) : r.repo)", "Pull Request von \(Demo.on ? Demo.mask(r.repo) : r.repo) öffnen"))
                             }
                             Button(status?.skip.contains(r.repo) == true ? L("Include", "Aufnehmen") : L("Skip", "Auslassen")) {
-                                Task { await run(["nightly", status?.skip.contains(r.repo) == true ? "unskip" : "skip", r.repo]) }
+                                Task {
+                                    guard Store.safeArg(r.repo) else { message = L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."); failed = true; return }
+                                    await run(["nightly", status?.skip.contains(r.repo) == true ? "unskip" : "skip", r.repo])
+                                }
                             }
                             .buttonStyle(.link).disabled(busy)
                             .accessibilityLabel((status?.skip.contains(r.repo) == true ? L("Include repo ", "Repo aufnehmen: ") : L("Skip repo ", "Repo auslassen: ")) + (Demo.on ? Demo.mask(r.repo) : r.repo))
