@@ -79,7 +79,7 @@ sie lesen nur und geben aus, was sie wieder einschalten würden, je eine Zeile, 
 (`autodeploy-on --all --dry-run`: `deploys` prüft das dritte Wort als Namen). Ihr `_meta` sagt
 `"onDryRun":true`; ein Aufrufer prüft das zuerst, denn ein älterer Provider ignoriert `--dry-run` und
 schaltet wirklich alles ein.
-`<p>_cli_previews <id>` (Vercel, Netlify, Cloudflare; optional) gibt `[{id, pr, branch, url, phase, at, …}]` aus: das neueste Preview-Deployment je Pull Request, oder je Branch, wo der Host keinen PR nennt. Es liest nur, und der Host sagt nicht, ob ein PR noch offen ist.
+`<p>_cli_previews <id>` (Vercel, Netlify, Cloudflare, Firebase-Vorschaukanäle; optional) gibt `[{id, pr, branch, url, phase, at, …}]` aus: das neueste Preview-Deployment je Pull Request, oder je Branch, wo der Host keinen PR nennt. Es liest nur, und der Host sagt nicht, ob ein PR noch offen ist.
 Plattform-Extras, die nicht zum Vertrag gehören, bleiben, wo sie sind: `vercel map`,
 `vercel team`, `costs`, `triggers`.
 
