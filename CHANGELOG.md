@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: the `--json` sentence in docs/CLI.md was there eight times, each with one more command; now it is one line with all of them, and the German page lists the same.
 - MCP server: `deploys_cancel(project, id)` stops one queued or running build (the id `deploys_deploy` returned), after the human's yes, with `DEPLOYS_MCP_ALLOW_DEPLOY` on; what is live stays live.
 - `deploys history <project>` works for Deno Deploy: the last deployments with time, status, commit and branch; `--json` too.
 - `deploys history <project/service>` works for Northflank: the last builds with time, status, commit, build time and branch; `--json` too.
