@@ -203,6 +203,22 @@ northflank_latest() {
 }
 northflank_cli_latest() { northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/builds?per_page=1"; }
 
+# northflank_history <project/service> [n]: the last n builds as a table for `deploys history`.
+# TOOK runs from created to concluded; the commit message is not printed.
+northflank_history() {
+  local n="${2:-20}" out
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  northflank_valid "${1:-}" || die "Northflank: \"${1:-}\" is not a service id (project/service)"
+  out="$(northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/builds?per_page=$n")" || die "Northflank: could not read the builds of $1"
+  printf '%s' "$out" | jq -e '(.data.builds | type) == "array"' >/dev/null 2>&1 || die "Northflank answered without a build list for $1"
+  printf '%s' "$out" | jq -r "$NORTHFLANK_JQ"'.data.builds[] | [(.createdAt | t | if . then strftime("%Y-%m-%d %H:%M") else null end), (.status // "?"),
+      ((.sha // "") | tostring | .[0:7]), ((.createdAt | t) as $x | (.concluded | t) as $y | if $x and $y then "\($y - $x)s" else "" end),
+      ((.branch // "") | tostring | gsub("[^A-Za-z0-9._/+-]"; ""))]
+    | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTOOK\tBRANCH\n'; cat) | table
+}
+
 northflank_url() {
   northflank_valid "${1:-}" || die "Northflank: \"${1:-}\" is not a service id (project/service)"
   echo "https://app.northflank.com/t/$(northflank_proj "$1")/services"

@@ -143,7 +143,7 @@ else fail "agent ship-reviewer: exists" "$agent"; fi
 # The wrapper in bin/: a DEPLOYS from the environment wins and gets the arguments; none found is exit 127.
 wrap="$plug/bin/deploys"
 if [ -x "$wrap" ]; then
-  wt="$(mktemp -d)"; printf '#!/bin/sh\necho "fake $*"\n' > "$wt/fake"; chmod +x "$wt/fake"
+  wt="$(mktemp -d)"; trap 'rm -rf "$wt"' EXIT; printf '#!/bin/sh\necho "fake $*"\n' > "$wt/fake"; chmod +x "$wt/fake"
   got="$(DEPLOYS="$wt/fake" "$wrap" changed --json)"
   [ "$got" = "fake changed --json" ] && ok "bin/deploys: runs \$DEPLOYS with the arguments" || fail "bin/deploys: runs \$DEPLOYS with the arguments" "$got"
   env -u DEPLOYS HOME="$wt" PATH="/usr/bin:/bin" "$wrap" status >/dev/null 2>&1; code=$?
