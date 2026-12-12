@@ -111,6 +111,29 @@ check("prompts and resources are offered", info?.capabilities?.prompts && info?.
   check("rollback-check reads history and rolls back nothing", /deploys_history/.test(rb) && /Roll back nothing/.test(rb), rb);
   const noproj = await s.request("prompts/get", { name: "rollback-check", arguments: {} });
   check("rollback-check needs a project", !!noproj.error, JSON.stringify(noproj));
+  const inc = (await s.request("prompts/get", { name: "incident", arguments: { project: "app-web" } })).result?.messages?.[0]?.content?.text ?? "";
+  check("incident: on call, runtime log, outages, rollback preview, and changes nothing", /deploys_oncall/.test(inc) && /runtime=true/.test(inc) &&
+    /report outages and project app-web/.test(inc) && /deploys_rollback_preview for app-web/.test(inc) && /roll back nothing/.test(inc), inc);
+  check("incident needs a project", !!(await s.request("prompts/get", { name: "incident", arguments: {} })).error);
+  const wk = (await s.request("prompts/get", { name: "weekly-review" })).result?.messages?.[0]?.content?.text ?? "";
+  check("weekly-review: report, flaky, shipped, forecast, and changes nothing", /deploys_report with period week/.test(wk) && /report flaky/.test(wk) && /deploys_shipped/.test(wk) && /deploys_forecast/.test(wk) && /Change nothing/.test(wk), wk);
+  const mo = (await s.request("prompts/get", { name: "morning-briefing", arguments: {} })).result?.messages?.[0]?.content?.text ?? "";
+  check("morning-briefing: morning, freeze, agenda, changed, and changes nothing", /deploys_morning/.test(mo) && /deploys_freeze/.test(mo) && /deploys_agenda/.test(mo) && /deploys_changed/.test(mo) && /Change nothing/.test(mo), mo);
+  // Completion of the project argument: names of deploys list that start with (then contain) what was typed.
+  const comp = async (ref, name, value) => (await s.request("completion/complete", { ref, argument: { name, value } }));
+  check("completions are offered", !!info?.capabilities?.completions, JSON.stringify(info?.capabilities));
+  let c = (await comp({ type: "ref/prompt", name: "ship-check" }, "project", "app")).result?.completion;
+  check("completion: a prompt's project from deploys list", c?.values?.[0] === "app-web" && c.hasMore === false, JSON.stringify(c));
+  c = (await comp({ type: "ref/prompt", name: "incident" }, "project", "")).result?.completion;
+  check("completion: an empty value lists every project", ["app-web", "site"].every((n) => c?.values?.includes(n)), JSON.stringify(c));
+  c = (await comp({ type: "ref/prompt", name: "incident" }, "project", "ITE")).result?.completion;
+  check("completion: case-insensitive, contains", c?.values?.join() === "site", JSON.stringify(c));
+  c = (await comp({ type: "ref/resource", uri: "deploys://project/{name}/logs" }, "name", "si")).result?.completion;
+  check("completion: a resource template's name", c?.values?.join() === "site", JSON.stringify(c));
+  c = (await comp({ type: "ref/prompt", name: "weekly-review" }, "project", "a")).result?.completion;
+  check("completion: a prompt without project gets nothing", c?.values?.length === 0, JSON.stringify(c));
+  c = (await comp({ type: "ref/resource", uri: "deploys://elsewhere/{x}" }, "name", "a")).result?.completion;
+  check("completion: an unknown template gets nothing", c?.values?.length === 0, JSON.stringify(c));
   const bad = await s.request("prompts/get", { name: "ship-check", arguments: { project: "a;b" } });
   check("ship-check refuses a name that is not one", !!bad.error, JSON.stringify(bad));
   const rl = (await s.request("resources/list")).result?.resources ?? [];
@@ -681,6 +704,15 @@ s.stop();
   const t2 = Date.now();
   const three = await Promise.all([1, 2, 3].map(() => s.call("deploys_doctor")));
   check("three reads run together by default", three.every((x) => !x.error) && Date.now() - t2 < 1150, `${Date.now() - t2} ms`);
+  s.stop();
+}
+
+// Completion: a name on two platforms is offered as platform:name.
+{
+  s = start({ FAKE_DUP: "1", FAKE_RENDER_KEY: "true" });
+  await s.init();
+  const c = (await s.request("completion/complete", { ref: { type: "ref/prompt", name: "rollback-check" }, argument: { name: "project", value: "app" } })).result?.completion;
+  check("completion: a name on two platforms comes as platform:name", c?.values?.includes("vercel:app-web") && c?.values?.includes("render:app-web") && !c?.values?.includes("app-web"), JSON.stringify(c));
   s.stop();
 }
 

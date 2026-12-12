@@ -181,10 +181,10 @@ descriptions tell the agent to quote them as estimates. They read GitHub and the
 every project, so they can take a minute or two, and have their own timeout
 (`DEPLOYS_MCP_SLOW_TIMEOUT`, default 300 s).
 
-## Prompt and resources
+## Prompts, resources and completion
 
 - Prompt **`ship-check`** (optional argument `project`): asks the agent to call `deploys_freeze`,
-  `deploys_plan`, then `deploys_notes`, `deploys_risk` and `deploys_ci` per project, and to answer
+  `deploys_plan`, then `deploys_notes`, `deploys_risk`, `deploys_secrets` and `deploys_ci` per project, and to answer
   "ship now / check first / wait" in a few lines (never "ship now" while deploys are closed or CI is
   red). It deploys nothing. In Claude Code it shows up as `/mcp__deploys__ship-check`.
 - Prompt **`fix-failed-build`** (`project`): the first error of the newest build log and the smallest
@@ -194,6 +194,16 @@ every project, so they can take a minute or two, and have their own timeout
 - Prompt **`post-deploy-check`** (`project`): after a deploy, whether it went live (`deploys_status`,
   `deploys_history`) and whether the runtime log shows errors since; "live and fine / watch it /
   roll back". Changes nothing.
+- Prompt **`incident`** (`project`): a live site errors or is down: who is on call, build state,
+  newest deploys, the runtime log, earlier outages and, when a deploy is the likely cause, the
+  rollback target (`deploys_rollback_preview`). Ends with one way out; changes nothing.
+- Prompt **`weekly-review`**: the last 7 days from `deploys_report`, flaky and slow builds
+  (`deploys_insight`), the pull requests that went live, what waits and the cost forecast.
+- Prompt **`morning-briefing`**: overnight (`deploys_morning`), today's deploy window, what is
+  planned (`deploys_agenda`) and what waits.
+- **Completion**: the `project` argument of the prompts and the `{name}` of the resource templates
+  complete from `deploys list` (names that start with what was typed first, then those that contain
+  it; a name on two platforms as `platform:name`).
 - Resources **`deploys://changed`** and **`deploys://status`**: the JSON of `deploys changed --json`
   and `deploys status --json`, for clients that attach resources without a tool call.
 - Resource templates **`deploys://project/{name}/status|notes|history|risk|logs`**: one project's

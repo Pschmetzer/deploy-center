@@ -157,5 +157,15 @@
   "{0} does not say ahead which deploy a rollback of {1} goes back to.": "{0} sagt nicht vorher, zu welchem Deploy ein Rollback von {1} zurückgeht.",
   "Its rollback picks the deploy before the live one. Nothing was changed.": "Sein Rollback wählt den Deploy vor dem, der live ist. Es wurde nichts geändert.",
   "That deploy was never live in production.": "Dieser Deploy war nie live in Production.",
-  "{0} names this deploy itself: it is the one its rollback picks. Nothing was changed.": "{0} nennt diesen Deploy selbst: Es ist der, den sein Rollback wählt. Es wurde nichts geändert."
+  "{0} names this deploy itself: it is the one its rollback picks. Nothing was changed.": "{0} nennt diesen Deploy selbst: Es ist der, den sein Rollback wählt. Es wurde nichts geändert.",
+  "Checking {0}…": "{0} wird geprüft …",
+  "The deploy window is closed ({0}): the start will be refused.": "Das Deploy-Fenster ist zu ({0}): Der Start wird abgelehnt.",
+  "closed time": "Sperrzeit",
+  "Rule \"{0}\" says hold.": "Regel „{0}“ sagt: warten.",
+  "Over the monthly budget: ${0} of ${1} spent.": "Über dem Monatsbudget: ${0} von ${1} ausgegeben.",
+  "high": "hoch",
+  "medium": "mittel",
+  "low": "niedrig",
+  "Risk: {0}": "Risiko: {0}",
+  "Your checklist: {0}": "Deine Checkliste: {0}"
 }

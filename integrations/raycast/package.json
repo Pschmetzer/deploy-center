@@ -137,6 +137,15 @@
       "type": "textfield",
       "required": false,
       "placeholder": "~/.npm-global/bin"
+    },
+    {
+      "name": "previewBeforeDeploy",
+      "title": "Deploy Question",
+      "label": "Show the deploy preview",
+      "description": "Before asking to deploy, read deploys preview (it starts nothing) and add the risk, a closed deploy window, a hold rule, the budget and your checklist to the question.",
+      "type": "checkbox",
+      "default": true,
+      "required": false
     }
   ],
   "dependencies": {

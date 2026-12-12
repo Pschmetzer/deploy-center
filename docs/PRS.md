@@ -48,6 +48,9 @@ Rules that always hold:
 - A branch that a busy Claude Code session on this Mac has checked out is skipped, so the pass never races that
   session's pushes. The sessions come from `~/.claude/sessions/*.json` and `claude agents --json` (folder, branch, busy).
 - Pull requests from forks are skipped.
+- One pass at a time: the lock `locks/prs` in the config folder holds the pid of its pass. A lock left by a pass that
+  was killed hard is taken over when that pid is gone, when it holds no pid after a minute, and after 30 minutes in any
+  case (`DEPLOYS_PRS_LOCK_MAX`), so a crash no longer blocks every later pass.
 - When `deploys perf` says memory or swap is tight, the pass is skipped and the next one tries again.
 - Claude runs with the CLI's own login (`claude login`), not an API key, with `--restricted`: the repo's own Claude
   settings and MCP servers are ignored, and the environment variables of this Mac that are not needed are removed.

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
-import { APP_CLI, candidates, cancelArgs, canCancel, canPreview, canRollback, capsOf, KNOWN_CAPS, parseCaps, setCaps, helpHasRollbackDry, parseRollbackDry, rollbackDryArgs, childEnv, deployArgs, deployFailure, errorLine, findCli, loadProjects, makeRunner, parseDeploy, projectArgs, urlIn } from "../src/cli";
+import { APP_CLI, candidates, cancelArgs, canCancel, canPreview, canRollback, capsOf, KNOWN_CAPS, parseCaps, setCaps, helpHasRollbackDry, parseDeployPreview, parseRollbackDry, rollbackDryArgs, childEnv, deployArgs, deployFailure, errorLine, findCli, loadProjects, makeRunner, parseDeploy, projectArgs, urlIn } from "../src/cli";
 import { summarize } from "../src/model";
 import { scopeProjects } from "../src/repo";
 
@@ -203,4 +203,12 @@ test("parseRollbackDry: only an answer that says nothing started", () => {
   assert.equal(parseRollbackDry('{"known":true,"started":true,"target":{"id":"d1"}}'), null);
   assert.equal(parseRollbackDry("[]"), null);
   assert.equal(parseRollbackDry('{"known":true,"started":false,"target":null}')?.known, false);
+});
+
+test("parseDeployPreview: only an answer that started nothing; junk fields are dropped", () => {
+  const pv = parseDeployPreview('{"verdict":"ok","startedNothing":true,"commits":{"count":2},"risk":{"level":"yellow","reasons":["a",3,""]},"freeze":{"denied":false},"rule":{"name":"r"},"budget":null,"checklist":["x",null]}');
+  assert.deepEqual(pv, { verdict: "ok", commits: 2, risk: { level: "yellow", reasons: ["a"] }, freeze: { denied: false, reason: null }, rule: null, budget: null, checklist: ["x"] });
+  assert.equal(parseDeployPreview('{"verdict":"ok"}'), null);
+  assert.equal(parseDeployPreview('{"verdict":"ok","startedNothing":false}'), null);
+  assert.equal(parseDeployPreview("Error"), null);
 });
