@@ -44,7 +44,7 @@ for jf in integrations/mcp/package.json integrations/claude-code/.claude-plugin/
 done
 cur_re="${cur//./\\.}"   # the dots of the old version are no wildcards in sed
 
-tmp="$(mktemp)"
+tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
 # The heading carries the date ("## 0.12.0 - 2027-01-05"); release.sh and the Sparkle notes accept it.
 awk -v v="$new" -v d="$(date +%Y-%m-%d)" '!done && /^## Unreleased/ { print; print ""; print "## " v " - " d; done=1; next } { print }' CHANGELOG.md > "$tmp"
 mv "$tmp" CHANGELOG.md
@@ -73,4 +73,7 @@ if [ -f integrations/mcp/package-lock.json ]; then
     && mv integrations/mcp/package-lock.json.new integrations/mcp/package-lock.json
 fi
 # server.mjs reads its version from package.json; nothing to set there.
+if [ -f CITATION.cff ]; then
+  sed -i.bak -e "s/^version: .*/version: \"$new\"/" -e "s/^date-released: .*/date-released: $(date +%Y-%m-%d)/" CITATION.cff && rm -f CITATION.cff.bak
+fi
 echo "VERSION $cur -> $new; CHANGELOG.md has \"## $new\" now, site/index.html, the MCP server and the Claude Code plugin too. Check: git diff"
