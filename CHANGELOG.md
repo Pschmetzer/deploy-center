@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- MCP server: `deploys_insight(report, days?, project?)` gives agents the journal's analyses: failing, flaky, slow builds, build times, best time, overdue, outages, pairs, bursts, by platform, after hours, SLO, trend and heatmap. Read-only and offline.
 - Docs: the integrations overview in German (`integrations/README.de.md`, on the website under /de/docs/integrations/).
 - Docs: "Check a release before you open it" is in German too (`/de/docs/verify/`); `scripts/build-docs.py` now also builds the German twin of a page under `integrations/`.
 - Docs: the overview of the hosts and what each can do is in German too.

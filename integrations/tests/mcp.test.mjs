@@ -72,7 +72,7 @@ function start(env = {}, { elicit = null } = {}) {
   return s;
 }
 
-const READ = ["deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_notes", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_recovery", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_sessions", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_timeline", "deploys_weeks", "deploys_when", "deploys_window_test"];
+const READ = ["deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_insight", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_notes", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_recovery", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_sessions", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_timeline", "deploys_weeks", "deploys_when", "deploys_window_test"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -549,6 +549,40 @@ const t0 = Date.now();
 r = await s.call("deploys_doctor");
 check("a CLI that does not answer times out", r.error && r.text.includes("did not finish") && Date.now() - t0 < 8000, r.text);
 s.stop();
+
+// The journal's analyses in one tool: the CLI arguments per report, defaults, project only where it is taken.
+{
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
+  await s.init();
+  const args = async (a) => { const x = await s.call("deploys_insight", a); return x.error ? `ERR ${x.text}` : x.structured?.args; };
+  check("insight: failing takes no days", (await args({ report: "failing" })) === "failing --json" && /no days/.test(await args({ report: "failing", days: 7 })));
+  check("insight: the default days per report", (await args({ report: "flaky" })) === "flaky --days 30 --json" && (await args({ report: "besttime" })) === "besttime --days 90 --json" &&
+    (await args({ report: "overdue" })) === "overdue --days 180 --json" && (await args({ report: "heatmap" })) === "heatmap --weeks 12 --json");
+  check("insight: days and project are passed", (await args({ report: "outages", days: 7, project: "app-web" })) === "outages --days 7 --project app-web --json" &&
+    (await args({ report: "trend", project: "app-web" })) === "trend app-web --days 30 --json" && (await args({ report: "heatmap", days: 10, project: "app-web" })) === "heatmap --weeks 2 --project app-web --json");
+  check("insight: project is refused where the CLI has none", /cannot be narrowed/.test(await args({ report: "flaky", project: "app-web" })));
+  check("insight: an unknown report or bad days is refused", /^ERR/.test(await args({ report: "quiet-days" })) && /^ERR/.test(await args({ report: "flaky", days: 0 })) && /^ERR/.test(await args({ report: "flaky", days: 400 })));
+  check("insight: a project that is no name is refused", /^ERR/.test(await args({ report: "slo", project: "--all" })));
+  s.stop();
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "", FAKE_FOUND: "1" });
+  await s.init();
+  let x = await s.call("deploys_insight", { report: "failing" });
+  check("insight: control characters from the journal do not come back", x.structured?.note === "pushed by someone [2J" && !/\u001b/.test(x.text), x.text);
+  check("insight: exit 1 of failing is its answer, not an error", !x.error && x.structured?.args === "failing --json" && !/\[exit/.test(x.text), x.text);
+  x = await s.call("deploys_insight", { report: "flaky" });
+  check("insight: exit 1 of another report is said", !x.error && /\[exit 1/.test(x.text), x.text);
+  s.stop();
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "", FAKE_INSIGHT_CUT: "1" });
+  await s.init();
+  x = await s.call("deploys_insight", { report: "flaky" });
+  check("insight: cut JSON is left out, nothing of it comes back", !x.error && /cut or not valid/.test(x.text) && !/hunter2-very-secret|ghp_abcdefghijklmnop1234/.test(x.text) && /\[exit 1/.test(x.text), x.text);
+  s.stop();
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "", FAKE_INSIGHT_TEXT: "1" });
+  await s.init();
+  x = await s.call("deploys_insight", { report: "flaky" });
+  check("insight: plain text instead of JSON is masked, the exit is said", !x.error && /journal unreadable/.test(x.text) && !/ghp_abcdefghijklmnop1234/.test(x.text) && /\[exit 2/.test(x.text), x.text);
+  s.stop();
+}
 
 // At most DEPLOYS_MCP_MAX_PARALLEL reading CLIs at once; the rest wait their turn, and all answer.
 {
