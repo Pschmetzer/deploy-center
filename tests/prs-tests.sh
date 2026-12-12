@@ -362,7 +362,8 @@ yellowmem='{"level":"yellow","memoryTight":true,"reasons":["swapping out 30 MB/m
 cli speed set workers 8 >/dev/null; cli speed on >/dev/null
 expect "load guard: off by default" "$(cli speed status --json | jq -c '.loadGuard | [.on, .throttled]')" '[false,false]'
 out="$(DEPLOYS_SPEED_LOAD=3.8 DEPLOYS_LOADGUARD_SNAPSHOT="$red" cli speed tick --once)"
-expect "load guard off: a RED Mac makes the round wait, as before" "$(grep -c 'waiting, the Mac is busy (load' <<<"$out")" 1
+expect "load guard off: a RED Mac does not stop merging" "$(grep -c 'waiting, the Mac is busy' <<<"$out")" 0
+rm -f "$DEPLOYS_CONFIG/prs-state.json" "$DEPLOYS_CONFIG/speed-state.json" "$DEPLOYS_CONFIG/loadguard-state.json"; : > "$tmp/gh.log"; : > "$tmp/claude.log"
 cli speed set loadguard on >/dev/null
 expect "jobs: loadguard counts as on" "$(cli jobs --json | jq -r '.[] | select(.name == "loadguard") | .enabled')" true
 now0="$(date +%s)"
