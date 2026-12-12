@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- MCP server: prompts `incident`, `weekly-review` and `morning-briefing` (all read-only), and the project argument of prompts and resource templates completes from `deploys list`.
 - `deploys local-sessions overlaps` names Claude sessions in different worktrees of one repo that changed the same files, before it becomes a merge conflict.
 - `deploys control alert --budget-min N` tells you once about each Claude Code session that runs longer than N minutes (it is only told, never ended).
 - Raycast: the deploy question shows what `deploys preview` knows (risk, a closed window, a hold rule, the budget, your checklist); a preference turns it off.
