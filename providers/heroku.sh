@@ -288,18 +288,29 @@ heroku_history() {
     | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tRELEASE\tTRIGGER\tLIVE\n'; cat) | table
 }
 
-# Back to the release before the one that is live: the next older one that succeeded and has code.
-# Heroku makes it a new release (a new version number).
-heroku_rollback() {
-  local app="$1" rel target out
+# heroku_rollback_target <app>: the release a rollback goes back to (reads only), as
+# {id, sha, createdAt, wasLive, liveId, version}: the next older release that succeeded and has code, after
+# the one that is live. heroku_rollback uses it, so `deploys rollback --dry-run` names the same one.
+heroku_rollback_target() {
+  local app="${1:-}" rel t
   heroku_valid "$app" || die "Heroku: \"$app\" is not an app name"
   rel="$(heroku_releases "$app" 20)" || die "Heroku: could not read the releases of $app"
-  target="$(printf '%s' "$rel" | jq -r '(map(.current == true) | index(true)) as $c
+  t="$(printf '%s' "$rel" | jq -c "$HEROKU_JQ"'(map(.current == true) | index(true)) as $c
     | ($c // ([.[] | .status == "succeeded"] | index(true))) as $live
-    | if $live == null then empty else [.[($live + 1):][] | select(.status == "succeeded" and .slug != null)][0] // empty | "\(.id) \(.version)" end')"
-  [ -n "$target" ] || die "Heroku: $app has no earlier release to go back to"
-  out="$(heroku_call POST "/apps/$app/releases" "$(jq -nc --arg r "${target%% *}" '{release:$r}')")" || die "Heroku: could not roll $app back"
-  printf '%s' "$out" | jq -c --arg a "$app" --arg v "${target#* }" "$HEROKU_JQ"'{id, state:(.status // "pending"), phase:((.status // "pending") | phase), version:.version,
+    | if $live == null then empty else .[$live] as $l | ([.[($live + 1):][] | select(.status == "succeeded" and .slug != null)][0] // empty)
+      | {id, sha:sha, createdAt:(.created_at | t), wasLive:true, liveId:($l.id // null), version} end')"
+  [ -n "$t" ] || die "Heroku: $app has no earlier release to go back to"
+  printf '%s\n' "$t"
+}
+
+# Back to the release before the one that is live (heroku_rollback_target). Heroku makes it a new release
+# (a new version number).
+heroku_rollback() {
+  local app="$1" target id v out
+  target="$(heroku_rollback_target "$app")" || exit 1
+  id="$(printf '%s' "$target" | jq -r .id)"; v="$(printf '%s' "$target" | jq -r '.version // "?"')"
+  out="$(heroku_call POST "/apps/$app/releases" "$(jq -nc --arg r "$id" '{release:$r}')")" || die "Heroku: could not roll $app back"
+  printf '%s' "$out" | jq -c --arg a "$app" --arg v "$v" "$HEROKU_JQ"'{id, state:(.status // "pending"), phase:((.status // "pending") | phase), version:.version,
     message:"Heroku: \($a) is going back to v\($v) (a new release)"}' 2>/dev/null || die "Heroku answered without a release for the rollback"
 }
 

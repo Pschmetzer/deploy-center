@@ -92,6 +92,11 @@ case "$h" in *DATABASE*) fail "history: no description" "$h" ;; *) ok "history: 
 
 # rollback: a new release from the next older one that succeeded and has code (v6 has none).
 : > "$CALLS"
+: > "$CALLS"
+t="$(heroku_rollback_target alpha)"
+expect "rollback target: v5, with its commit and the live release, read only" "$(echo "$t" | jq -c '[.version, .id, .wasLive, (.liveId != null), (.createdAt | type)]'):$(grep -c '^curl POST' "$CALLS")" '[5,"3f1b8d9a-0003-4a2e-8c3b-5d6e7f8a9b03",true,true,"number"]:0'
+expect "rollback target: none for an app with one release" "$( (heroku_rollback_target epsilon) >/dev/null 2>&1; echo $?)" "1"
+: > "$CALLS"
 rb="$(heroku_rollback alpha)"
 expect "rollback: names the new release" "$(echo "$rb" | jq -c '[.phase, .version, .message]')" '["building",8,"Heroku: alpha is going back to v5 (a new release)"]'
 expect "rollback: the body names v5's release" "$(grep '^body ' "$CALLS" | sed 's/^body //' | jq -r '.release')" "3f1b8d9a-0003-4a2e-8c3b-5d6e7f8a9b03"

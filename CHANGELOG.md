@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys rollback <name> --dry-run` names the exact release, deployment or version a rollback goes back to on Heroku, Railway and Firebase Hosting too (before: only Vercel and Render; the others showed the last deploys).
 - Heroku, Fly.io, Deno Deploy, Firebase Hosting and GitHub Pages read their apps, projects or sites four at a time in a list (`DEPLOYS_PARALLEL`), not one after another.
 - MCP server: a call whose client sent a `progressToken` reports every 10 s that it still runs (`notifications/progress`), so slow calls are not given up on (`DEPLOYS_MCP_PROGRESS_MS`).
 - Raycast: **Snooze…** (⌘⇧Z in Waiting Deploys and Search Projects) leaves a waiting project out for 6 hours to a week with `deploys snooze`; Undo in the toast.
