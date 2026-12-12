@@ -67,6 +67,7 @@ export interface StatusProject {
   name: string;
   platform: Platform;
   projectRef: string;
+  repo?: string | null;
   building: boolean;
   state: string | null;
   changed: boolean;
