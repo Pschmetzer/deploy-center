@@ -1050,5 +1050,32 @@ expect "disk free: wt-deps ran" "$(cmp -s "$W/node_modules/pkg/index.js" "$W/.cl
 [ "$(uname -s)" = Darwin ] || expect "disk free: wt-deps used cp -c -R" "$(grep -c '^cp -c -R .*/node_modules' "$calls")" 1
 unset DEPLOYS_WTDEPS_OS DEPLOYS_WTDEPS_CP
 
+# git-share: the local check's clones borrow the scan clone's objects; a borrowed scan clone survives scan-mirrors.
+gs="$tmp/gs"; mkdir -p "$gs/src"; git -C "$gs/src" init -q -b main
+for i in 1 2 3; do head -c 200000 /dev/urandom > "$gs/src/f$i"; git -C "$gs/src" add -A; git -C "$gs/src" -c user.email=t@t -c user.name=t commit -qm "c$i"; done
+mkdir -p "$DEPLOYS_CONFIG/scan/repos" "$DEPLOYS_CONFIG/prscheck"
+git clone -q --no-local "$gs/src" "$DEPLOYS_CONFIG/scan/repos/acme-app"
+git clone -q --no-local "$gs/src" "$DEPLOYS_CONFIG/prscheck/acme-app"
+git clone -q --no-local "$gs/src" "$DEPLOYS_CONFIG/prscheck/acme-busy"; git clone -q --no-local "$gs/src" "$DEPLOYS_CONFIG/scan/repos/acme-busy"; touch "$DEPLOYS_CONFIG/prscheck/acme-busy.lock"
+expect "git-share: the plan names one clone" "$(cli disk clear git-share --json | jq .count)" 1
+b4="$(du -sk "$DEPLOYS_CONFIG/prscheck/acme-app/.git/objects" | cut -f1)"
+cli disk clear git-share --yes >/dev/null 2>&1
+af="$(du -sk "$DEPLOYS_CONFIG/prscheck/acme-app/.git/objects" | cut -f1)"
+expect "git-share: the clone borrows" "$([ -s "$DEPLOYS_CONFIG/prscheck/acme-app/.git/objects/info/alternates" ] && echo yes)" yes
+expect "git-share: the clone shrank" "$([ "$af" -lt "$b4" ] && echo smaller || echo "$b4 -> $af")" smaller
+expect "git-share: fsck passes" "$(git -C "$DEPLOYS_CONFIG/prscheck/acme-app" fsck --connectivity-only >/dev/null 2>&1 && echo ok)" ok
+expect "git-share: a running check is left alone" "$([ -s "$DEPLOYS_CONFIG/prscheck/acme-busy/.git/objects/info/alternates" ] && echo shared || echo left)" left
+touch -t 202001010000 "$DEPLOYS_CONFIG/scan/repos/acme-app/.git/HEAD" "$DEPLOYS_CONFIG/scan/repos/acme-busy/.git/HEAD"; rm -f "$DEPLOYS_CONFIG"/scan/repos/*/.git/FETCH_HEAD
+mirrors="$((CONFIG_DIR="$DEPLOYS_CONFIG"; SCAN_DIR="$DEPLOYS_CONFIG/scan"; PRSCHECK_DIR="$DEPLOYS_CONFIG/prscheck"; . lib/disk.sh; . lib/diskgitshare.sh; disk_own_list scan-mirrors) | sed 's#.*/##' | tr '\n' ' ')"
+expect "git-share: a lending scan clone is kept, the other may go" "$mirrors" "acme-busy "
+(PRSCHECK_DIR="$DEPLOYS_CONFIG/prscheck"; . lib/prscheck.sh 2>/dev/null; prscheck_alt_ok "$DEPLOYS_CONFIG/prscheck/acme-app") && r1=ok || r1=broken
+mv "$DEPLOYS_CONFIG/scan/repos/acme-app" "$tmp/gs/moved"
+(PRSCHECK_DIR="$DEPLOYS_CONFIG/prscheck"; . lib/prscheck.sh 2>/dev/null; prscheck_alt_ok "$DEPLOYS_CONFIG/prscheck/acme-app") && r2=ok || r2=broken
+expect "git-share: a missing lender is noticed (the clone is made again)" "$r1 $r2" "ok broken"
+mkdir -p "$DEPLOYS_CONFIG/prscheck/acme-app/node_modules/x"
+dd="$((CONFIG_DIR="$DEPLOYS_CONFIG"; PRSCHECK_DIR="$DEPLOYS_CONFIG/prscheck"; clean_cfg() { :; }; . lib/diskdedupe.sh; disk_dedupe_dirs) | sed 's#.*/prscheck/##' | tr '\n' ' ')"
+expect "dedupe: the check clones' node_modules are looked at, not while a check runs" "$dd" "acme-app/node_modules "
+rm -rf "$gs" "$DEPLOYS_CONFIG/scan" "$DEPLOYS_CONFIG/prscheck"
+
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"

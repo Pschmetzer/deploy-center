@@ -241,6 +241,25 @@ heroku_deploy_json() {
   jq -nc --arg id "$id" --arg u "${url%/}" '{id:$id, url:(if $u == "" then null else $u end), state:"restarting", phase:"building"}'
 }
 
+# heroku_history <app> [n]: the last n releases as a table for `deploys history`. TRIGGER is read
+# from the description (deploy, rollback, config, addon, restart, other); the description itself
+# is not printed (it can name config vars). LIVE marks the current release.
+heroku_history() {
+  local n="${2:-20}" rel
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  rel="$(heroku_releases "$1" "$n")" || die "Heroku: could not read the releases of $1"
+  printf '%s' "$rel" | jq -r "$HEROKU_JQ"'.[] | (.description // "") as $d
+    | [(.created_at | t | if . then strftime("%Y-%m-%d %H:%M") else null end), (.status // "?"), ((sha // "") | .[0:7]),
+       (if .version then "v\(.version)" else "" end),
+       (if ($d | test("^Deploy ")) then "deploy" elif ($d | test("^Roll ?back"; "i")) then "rollback"
+        elif ($d | test("config var"; "i")) then "config" elif ($d | test("^(Attach|Detach|Update) "; "")) then "addon"
+        elif ($d | test("restart"; "i")) then "restart" else "other" end),
+       (if .current == true then "yes" else "" end)]
+    | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tRELEASE\tTRIGGER\tLIVE\n'; cat) | table
+}
+
 # Back to the release before the one that is live: the next older one that succeeded and has code.
 # Heroku makes it a new release (a new version number).
 heroku_rollback() {

@@ -49,12 +49,16 @@ every project not approved (`deploys ignore`), then runs the [Action](../action/
    `uses:` and `ref:` lines to a release tag or commit SHA.
 2. **Add secrets**: `VERCEL_TOKEN`, `RENDER_API_KEY` (leave out what you don't use) and
    `DEPLOYS_NOTIFY_URL` (your Slack, Discord, ntfy or Telegram webhook, as for
-   [notify](../notify/)). **Add variables**: `DEPLOYS_REPOS_JSON` (your
+   [notify](../notify/); the format comes from the URL, `DEPLOYS_NOTIFY_FORMAT` sets it for one the URL does
+   not tell). **Add variables**: `DEPLOYS_REPOS_JSON` (your
    `~/.config/deploys/vercel-repos.json`) and `DEPLOYS_VERCEL_TEAM` if you use a team.
 3. **Say who may approve**: the variable `DEPLOYS_APPROVERS`, GitHub logins separated by commas.
    Without it, nothing deploys. Don't list a login whose token an agent uses.
 4. **Say who counts as an agent** (optional): the variables `DEPLOYS_AGENT_AUTHORS` and
    `DEPLOYS_AGENT_LABELS`, see below. Labels the agents set on their pull requests help most.
+   If the digest runs with a token of its own (a bot account or app instead of `github-actions`), set the
+   variable `DEPLOYS_DIGEST_BOT` to that login (an app's with or without `[bot]`): the approval only trusts the issue body and the comments
+   written by that account.
 5. **Try it**: run *daily digest* by hand (Actions tab). You get the issue and the message.
    Approve with the label or the button. Locally, without posting:
    ```bash

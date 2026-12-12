@@ -150,6 +150,8 @@ struct WindowCommands: Commands {
 
 struct ContentView: View {
     @ObservedObject var store: Store
+    @ObservedObject private var sessionsMon = DesktopSessionsMonitor.shared   // the finished-sessions capsule keeps the bar
+    @AppStorage(LocalSessionsMonitor.key) private var sessionsOn = true
     @Environment(\.openWindow) private var openWindow
     // The tab and the filter are remembered between launches. The tab is a provider id ("vercel");
     // older versions kept "Vercel", which reads the same lowercased.
@@ -1278,7 +1280,7 @@ struct ContentView: View {
         let costs = scopes.contains(.vercel) && !nothingConnected ? store.costs : nil
         let saved = costs?.saved(today: CostsSheet.today())
         let line = waitingSummary(w, saved: saved, elsewhere: elsewhere, here: platform?.rawValue)
-        if w.projects > 0 || elsewhere > 0 || w.openPRs > 0 || costs != nil {
+        if w.projects > 0 || elsewhere > 0 || w.openPRs > 0 || costs != nil || (sessionsOn && (sessionsMon.snapshot?.totals.done ?? 0) > 0) {
             HStack(spacing: 8) {
                 if w.projects > 0 || elsewhere > 0 {
                     // The tab stays when it has changes of its own; else "All" shows where they are.
@@ -1304,6 +1306,7 @@ struct ContentView: View {
                 // The performance guard: how full this Mac is, with its panel (PerfGuard.swift).
                 // Free disk space with its button (DiskSpace.swift).
                 DiskPill()
+                DesktopSessionsPill()   // finished Claude sessions (DesktopSessionsBadge.swift)
                 PerfPill()
                 if let c = costs {
                     Button { showCosts = true } label: {
