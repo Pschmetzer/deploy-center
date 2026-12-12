@@ -6,6 +6,8 @@
 - a text of more than three words is not the same in both languages (a German text left out)
 
     python3 -I scripts/check-strings.py [file.swift …]    default: app/ shared/ widgets/ ios/App/
+Without file arguments it also checks the German docs pages: a docs/X.de.md under half the size of docs/X.md is a
+short version and has to link X.md in its first ten lines, so a reader knows there is more.
 Exits 1 and lists each problem. Standard library only.
 """
 import glob
@@ -61,11 +63,25 @@ def check_intents(problems):
             problems.append(f"app/Localizable/de.lproj/Localizable.strings: no German line for the Shortcuts text \"{w}\"")
 
 
+def check_short_docs(problems):
+    """A German page much shorter than its English one says so: it links the English page near the top."""
+    for path in sorted(glob.glob(os.path.join(ROOT, "docs", "*.de.md"))):
+        english = path[:-len(".de.md")] + ".md"
+        if not os.path.exists(english) or os.path.getsize(path) * 2 >= os.path.getsize(english):
+            continue
+        with open(path, encoding="utf-8") as f:
+            head = "".join(f.readlines()[:10])
+        name = os.path.basename(english)
+        if f"]({name})" not in head and f"](./{name})" not in head:
+            problems.append(f"{os.path.relpath(path, ROOT)}: under half the size of {name}: link {name} in the first 10 lines")
+
+
 files = sys.argv[1:] or sorted(sum((glob.glob(os.path.join(ROOT, d, "*.swift")) for d in ("app", "shared", "widgets", "ios/App")), []))
 problems = []
 pairs = sum(check(f, problems) for f in files)
 if not sys.argv[1:]:
     check_intents(problems)
+    check_short_docs(problems)
 for p in problems:
     print(p)
 print(f"{pairs} L(en, de) pairs in {len(files)} files, {len(problems)} problems")
