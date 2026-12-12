@@ -653,6 +653,50 @@ expect "restore: cloned back with .env" "$(cat "$A/code/ok/app.js") $(cat "$A/co
 expect "restore: the record is gone" "$(jq length "$DEPLOYS_CONFIG/disk/archived.json")" 0
 expect "restore: an unknown name fails" "$(cli disk restore nope >/dev/null 2>&1 && echo ran || echo refused)" refused
 
+# media-caches: render files, proxies and previews of libraries and catalogs unchanged for 30 days, not while the app runs.
+printf '#!/bin/bash\ncase "$*" in *Final*) [ -n "${FAKE_FCP_RUNS:-}" ] ;; *) exit 1 ;; esac\n' > "$tmp/bin/pgrep"; chmod +x "$tmp/bin/pgrep"
+M="$HOME/Movies"; L="$HOME/Pictures/Lightroom"
+fill "$M/Old.fcpbundle/Event 1/Render Files/High Quality Media" 200
+fill "$M/Old.fcpbundle/Event 1/Transcoded Media/Proxy Media" 100
+fill "$M/Old.fcpbundle/Event 1/Original Media" 50
+fill "$M/New.fcpbundle/Event/Render Files" 64
+fill "$HOME/Library/Old2.fcpbundle/Event/Render Files" 64     # inside ~/Library: not searched
+fill "$HOME/.hidden/Old3.fcpbundle/Event/Render Files" 64     # hidden folder: not searched
+fill "$L/Cat Previews.lrdata" 120; fill "$L/Cat Smart Previews.lrdata" 80; echo cat > "$L/Cat.lrcat"
+fill "$L/Open Previews.lrdata" 60; echo cat > "$L/Open.lrcat"; echo lock > "$L/Open.lrcat.lock"   # open in Lightroom
+find "$M/Old.fcpbundle" "$L" "$HOME/Library/Old2.fcpbundle" "$HOME/.hidden" -exec touch -t 202001010000 {} +
+plan="$(json=1 cli disk clear media-caches --json)"
+expect "media-caches: plan lists the old library and catalog" "$(echo "$plan" | jq -r '[.items[].name] | sort | join(",")')" "Cat.lrcat (Lightroom),Old.fcpbundle (Final Cut Pro)"
+expect "media-caches: plan sizes" "$(echo "$plan" | jq '[.items[] | select(.name | test("fcp")) | .kb][0] >= 300 and .kb >= 500')" true
+expect "media-caches: the plan says it takes time" "$(cli disk clear media-caches | grep -c 'makes them again')" 1
+expect "media-caches: nothing while Final Cut Pro runs" "$(FAKE_FCP_RUNS=1 json=1 cli disk clear media-caches --json | jq -r '[.items[].name] | join(",")')" "Cat.lrcat (Lightroom)"
+expect "media-caches: the plan deletes nothing" "$([ -d "$M/Old.fcpbundle/Event 1/Render Files" ] && [ -d "$L/Cat Previews.lrdata" ] && echo kept)" kept
+res="$(json=1 cli disk clear media-caches --yes --json)"
+expect "media-caches: result" "$(echo "$res" | jq -c '{deleted, ok}')" '{"deleted":true,"ok":true}'
+expect "media-caches: caches gone, media and catalog stay" "$([ ! -e "$M/Old.fcpbundle/Event 1/Render Files" ] && [ ! -e "$M/Old.fcpbundle/Event 1/Transcoded Media/Proxy Media" ] && [ -d "$M/Old.fcpbundle/Event 1/Original Media" ] && [ ! -e "$L/Cat Previews.lrdata" ] && [ ! -e "$L/Cat Smart Previews.lrdata" ] && [ -f "$L/Cat.lrcat" ] && echo yes)" yes
+expect "media-caches: recent, open, hidden and ~/Library ones stay" "$([ -d "$M/New.fcpbundle/Event/Render Files" ] && [ -d "$L/Open Previews.lrdata" ] && [ -d "$HOME/Library/Old2.fcpbundle/Event/Render Files" ] && [ -d "$HOME/.hidden/Old3.fcpbundle/Event/Render Files" ] && echo yes)" yes
+# A cache path with a newline is left alone: a list line must never turn into another folder to delete.
+fill "$M/Nl.fcpbundle/Event"$'\n'"X/Render Files" 64; fill "$M/Nl.fcpbundle/Event/keep" 8
+find "$M/Nl.fcpbundle" -exec touch -t 202001010000 {} +
+cli disk clear media-caches --yes >/dev/null 2>&1
+expect "media-caches: a path with a newline is left alone" "$([ -f "$M/Nl.fcpbundle/Event/keep/blob" ] && [ -d "$M/Nl.fcpbundle/Event"$'\n'"X/Render Files" ] && echo kept)" kept
+# A bad DEPLOYS_MEDIA_DAYS does not switch the age check off.
+fill "$M/Fresh.fcpbundle/Event/Render Files" 64
+expect "media-caches: a bad DEPLOYS_MEDIA_DAYS counts as 30" "$(DEPLOYS_MEDIA_DAYS=x json=1 cli disk clear media-caches --json | jq -r '[.items[].name] | join(",")')" ""
+# Five days old: -mtime -00 would match only the last day, so a bad value must not admit it.
+fill "$M/Week.fcpbundle/Event/Render Files" 64
+find "$M/Week.fcpbundle" -exec perl -e '$t = time - 5 * 86400; utime $t, $t, @ARGV' {} +
+for v in 0 00 000 -1 1x; do
+  expect "media-caches: DEPLOYS_MEDIA_DAYS=$v counts as 30" "$(DEPLOYS_MEDIA_DAYS=$v json=1 cli disk clear media-caches --json | jq -r '[.items[].name | select(test("Fresh|Week"))] | length')" 0
+done
+expect "media-caches: DEPLOYS_MEDIA_DAYS=0 says 30 in the plan" "$(DEPLOYS_MEDIA_DAYS=00 json=1 cli disk clear media-caches --json | jq -r .what | grep -c 'for 30 days')" 1
+if [ "$(id -u)" != 0 ]; then   # root reads every folder
+  fill "$M/Locked.fcpbundle/Event/Render Files" 64; mkdir -p "$M/Locked.fcpbundle/Private"
+  find "$M/Locked.fcpbundle" -exec touch -t 202001010000 {} +; chmod 000 "$M/Locked.fcpbundle/Private"
+  expect "media-caches: a library find cannot read fully is left alone" "$(json=1 cli disk clear media-caches --json | jq -r '[.items[].name | select(test("Locked"))] | length')" 0
+  chmod 755 "$M/Locked.fcpbundle/Private"
+fi
+rm -f "${tmp:?}/bin/pgrep"
 # disk idle: idle folders under the clean roots, rated with reasons and a plan; apply moves only the plan to the Trash.
 I="$tmp/idle"; IC="$I/code"; mkdir -p "$IC"
 printf '{"roots":["%s"]}' "$IC" > "$DEPLOYS_CONFIG/clean.json"

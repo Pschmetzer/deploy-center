@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys disk clear media-caches`: render files and proxy media of Final Cut Pro libraries and the previews of Lightroom catalogs that were not changed for 30 days, never while the app runs; the app makes them again. In Free Disk Space: "Render files and previews", with confirmation
 - Mac app, nothing connected: the window says "Nothing connected yet" with a button per platform (and "Don't use"), the tabs show a dash and a warning sign instead of 0, the footer says "Connect a platform first", and the savings and cost bars stay away. Setup screens re-check with a spinner and a result line, run `vercel login`, `brew install jq` and `xcode-select --install` in Terminal on one click, tell a wrong Render key from no network and a locked keychain, explain what connecting does, and have a "?" help. ⌘R re-checks the access when something is missing; 401/403 offer "Connect again". The first-start guide also starts with "Connect platforms".
 - Mac app, search and keys: the search field explains itself (prompt and "?"), `"a phrase"` in quotes, "Did you mean is:failed?" for typos, ↓ or Tab moves into the list. New row keys: ⌥⌘↩ deploy (asks first), ⌥⌘. cancel, ⌥⌘R retry, ⌥⌘H hide; a key that cannot act says so instead of beeping. The deploy question lists each project with "Remove", offers "Preview instead", copies the list and confirms with ⌘↩; the name and migration questions keep their button grey until the name is typed or the box ticked. "Go live" is the one phrase for putting a project live.
 ## 0.17.0 - 2026-12-12
