@@ -30,7 +30,7 @@ printf '{"deployCenterSettings":1,"files":{"rules.json window.json":{}}}' > "$tm
 cli settings import "$tmp/bad2.json" --yes >/dev/null 2>&1; expect "adjacent names are no name" "$?" "1"
 printf '{"deployCenterSettings":1,"files":{"window.json\\nbudget.json":{}}}' > "$tmp/bad3.json"
 cli settings import "$tmp/bad3.json" --yes >/dev/null 2>&1; expect "a key with a newline is refused" "$?" "1"
-expect "nothing was written by the refused imports" "$(ls "$DEPLOYS_CONFIG" | grep -c window)" "0"
+expect "nothing was written by the refused imports" "$(ls "$DEPLOYS_CONFIG" | awk '/window/{n++} END{print n+0}')" "0"
 # a long, secret-free prompt travels; an escaped key does not
 long="$(head -c 6000 /dev/zero | tr '\0' 'a')"
 jq -n --arg t "$long" '{tasks:[{text:$t}]}' > "$DEPLOYS_CONFIG/tasks.json"

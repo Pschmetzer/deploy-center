@@ -48,10 +48,30 @@ Rules that always hold:
 - A branch that a busy Claude Code session on this Mac has checked out is skipped, so the pass never races that
   session's pushes. The sessions come from `~/.claude/sessions/*.json` and `claude agents --json` (folder, branch, busy).
 - Pull requests from forks are skipped.
+- One pass at a time: the lock `locks/prs` in the config folder holds the pid of its pass (lib/x-joblock.sh). A lock
+  left by a pass that was killed hard is free as soon as that pid is gone, so a crash no longer blocks every later pass.
 - When `deploys perf` says memory or swap is tight, the pass is skipped and the next one tries again.
 - Claude runs with the CLI's own login (`claude login`), not an API key, with `--restricted`: the repo's own Claude
   settings and MCP servers are ignored, and the environment variables of this Mac that are not needed are removed.
 - Merging is all it does. Auto-deploy stays as it is; a host that deploys on every merge to main will do so.
+
+## Speed mode (a backlog)
+
+`deploys speed on` (or the bolt in the main window's header) is for a backlog of hundreds of pull requests. It is off by
+default. While it is on, launchd runs rounds without a pause instead of one pass every 5 minutes: GitHub is read once, and
+every repo with work gets its own worker (`prs run` for that repo, with its own lock `locks/prs.<owner>__<name>`), as many
+at once as the Mac has CPU cores (`speed set workers <n>`). The round holds the global lock, so the normal pass waits.
+Workers have no caps and may merge several pull requests into the same base; a failed merge is tried again in the next
+round. What `prs set autoMerge|autoResolve` allows still decides what a worker may do at all.
+
+After a round that merged something, `deploy-changed --yes --skip-failed` puts everything changed live (`speed set deploy
+off` leaves that to you) and autofix hands failed builds over without caps (`speed set autofix off`). A round waits while
+memory or swap is tight, or while the load is above 90 % of the cores, so the Mac does not hang.
+
+`deploys speed auto on --threshold 50` turns it on by itself when at least 50 pull requests can be merged or brought up to
+date, and off again below half of that; `deploys speed status` says why it is on and shows merges per minute, deploys and
+the load. `deploys speed off` removes the launchd job `app.deploycenter.speed` (a job of that name written by hand is
+replaced by `speed on` and removed by `speed off`).
 
 ## Repos without CI
 
@@ -87,6 +107,10 @@ ruleset below where GitHub allows it; `deploys prs check <owner/name> off` remov
 A pull request the check fails is never closed and never force-pushed. Claude on this Mac merges the base into its
 branch, fixes what the check found and pushes a normal commit; the next pass checks it again. When that does not work
 it is tried again once the base or the branch moves, at most three times a day per pull request.
+
+The command runs the pull request's code, so it gets the environment Claude gets: no tokens or API keys of your shell
+(a test that needs one reads it from a file of its own). What the Mac's keychain gives any program stays reachable. Git
+in the kept clone runs no hooks of the repo.
 
 The statuses API is free. To keep sessions and people from merging around the check, require the status
 `deploy-center/verify` on the base branch (Settings > Rules > Rulesets, "Require status checks to pass", without

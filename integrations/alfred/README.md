@@ -1,12 +1,15 @@
 # Alfred
 
 A Script Filter for [Alfred](https://www.alfredapp.com) (Powerpack): type a keyword, see which
-projects are building, failed or waiting, from `deploys status --json`. It deploys nothing.
+projects are building, failed or waiting: building and failed from `deploys status --json --no-github`,
+waiting from `deploys changed --json`, so ignored and snoozed projects do not count as waiting. It deploys nothing.
 
 | Key | What happens |
 |---|---|
 | ↵ | The project in Deploy Center (`deploycenter://select?project=…`) |
 | ⌘↵ | Its site (`deploys open`) |
+| ⌥↵ | A failed build: copies the first error of its build log (`deploys logs`, keys masked by the CLI) as a prompt for Claude Code, Cursor or a chat |
+| ⌃↵ | A waiting project: copies its release notes (`deploys notes`: what is merged but not live, as Markdown) |
 
 Building comes first, then failed, then waiting, then the rest. Typing filters by name.
 
@@ -21,11 +24,15 @@ filter, with its own keyword.
 ## What a rollback would do
 
 A third Script Filter, `deploys-rollback.sh` (keyword `dcr`), previews a rollback. Type part of a
-name, press Tab to complete it ("web "), and the list shows the newest deploy ("Now"), the deploy
-production would go back to (the newest earlier one that went live), and the newest deploys, from
-`deploys history <project> 5 --json`. ↵ shows the project in Deploy Center. It rolls nothing back:
-a rollback is done in Deploy Center or the CLI, which asks first. Set it up like the first filter,
-with its own keyword.
+name, press Tab to complete it ("web "), and the list shows the production deploy that is live
+("Live now"), the deploy production would go back to, and the newest deploys (previews marked),
+from `deploys history <project> 20 --json`. Vercel and Render name the exact deploy their
+rollback picks (`deploys rollback <project> --dry-run --json`); for other hosts it is the newest
+earlier production deploy of another commit that went live, a guess. Previews and failed or
+running builds are never "live" or the target. `--dry-run` is sent only when `deploys help` names
+it: before 0.17.0 the CLI passed it on to the real rollback. ↵ shows the project in Deploy Center.
+It rolls nothing back: a rollback is done in Deploy Center, Raycast or the CLI, which ask first.
+Set it up like the first filter, with its own keyword.
 
 ## Costs, journal and guard
 
@@ -50,6 +57,12 @@ with its own keyword and an **Open URL** action with `{query}` for ↵ (the cost
 4. Add **Actions → Run Script** (`/bin/bash`, input as argv):
    `"/path/to/deploy-center/integrations/alfred/deploys-open.sh" "$1"`, and connect it with the
    ⌘ modifier.
+5. For ⌥↵: add **Actions → Run Script** (`/bin/bash`, input as argv) with
+   `"/path/to/deploy-center/integrations/alfred/deploys-error.sh" "$1"`, connect it with the ⌥ modifier,
+   and connect its output to **Outputs → Copy to Clipboard** with `{query}`. It takes the same excerpt as
+   `deploys ai`: from 10 lines before the first error line, 80 lines at most.
+6. For ⌃↵: the same with `"/path/to/deploy-center/integrations/alfred/deploys-notes.sh" "$1"`, connected with the ⌃
+   modifier and to **Copy to Clipboard**. A notes read that fails copies nothing (not half the notes).
 
 The scripts find `deploys` in the Deploy Center app, then on `PATH` (Homebrew's folders are
 added), or in `DEPLOYS` if you set it in the workflow's environment variables. A deploy stays in

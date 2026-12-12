@@ -103,7 +103,7 @@ out="$(coolify_json 2>"$tmp/err")"; rc=$?
 expect "json: exit 0 (one app's deployments failing is not fatal)" "$rc" 0
 expect "json: sorted names" "$(echo "$out" | jq -c 'map(.name)')" '["api","blog","cache","shop"]'
 expect "json: every contract field on every app" "$(echo "$out" | jq -c 'map(keys) | unique')" \
-  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","name","paused","phase","ref","repo","url"]]'
+  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","name","paused","phase","ref","repo","url"]]'
 expect "json: phases are contract phases" "$(echo "$out" | jq '[.[].phase] - ["queued","building","ready","failed","canceled",null] | length')" 0
 shop="$(echo "$out" | jq -c '.[] | select(.name=="shop")')"
 expect "json: shop auto on, deployable" "$(echo "$shop" | jq -c '[.id, .auto, .deployable, .paused]')" '["app-shop",true,true,false]'
@@ -229,6 +229,10 @@ out="$(coolify_cancel blog dep-blog-4 2>&1)"; rc=$?
 expect "cancel finished: exit 1" "$rc" 1
 has "cancel finished: Coolify's reason" "$out" "Current status: finished"
 reset
+expect "rollback target: the finished deployment of the commit before the live one" \
+  "$(coolify_rollback_target shop | jq -c '[.id, .sha[0:7], .createdAt, .wasLive, .liveId]')" '["dep-shop-1","1111111",1793354400,true,"dep-shop-2"]'
+expect "rollback target: reads only" "$(calls 'curl POST')" 0
+reset
 out="$(coolify_rollback shop 2>&1)"; rc=$?
 expect "rollback: exit 0" "$rc" 0
 expect "rollback: to the commit before the live one" "$(grep -c 'curl POST .*/applications/app-shop/rollback .*DATA\[{"commit":"1111111111111111111111111111111111111111"}\]' "$CALLS")" 1
@@ -258,6 +262,19 @@ expect "url: image app without domain" "$(coolify_url cache)" ""
 expect "has: blog gives its uuid" "$(coolify_has blog)" app-blog
 coolify_has app-shop >/dev/null && ok "has: by uuid" || fail "has: by uuid" "not found"
 coolify_has nope >/dev/null && fail "has: nope" "found" || ok "has: unknown app"
+
+# --- history: the last deployments as a table (deploys history) ---
+reset
+out="$(table() { cat; }; coolify_history shop 4 2>&1)"
+expect "history: header" "$(echo "$out" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tENV\tTOOK')"
+expect "history: n asked as take" "$(calls 'app-shop?skip=0&take=4')" 1
+expect "history: a PR preview from a push" "$(echo "$out" | sed -n 2p)" "$(printf '2026-11-02 11:00\tfinished\t9999999\twebhook\tpr-7\t125s')"
+expect "history: running, HEAD is no commit, no TOOK" "$(echo "$out" | sed -n 3p | cut -f2-6)" "$(printf 'in_progress\t-\tapi\tproduction\t-')"
+expect "history: a failed rollback, an offset time read as UTC" "$(echo "$out" | sed -n 4p)" "$(printf '2026-11-01 10:00\tfailed\t2222222\trollback\tproduction\t30s')"
+expect "history: canceled from the dashboard" "$(echo "$out" | sed -n 5p | cut -f2,4,6)" "$(printf 'cancelled-by-user\tmanual\t9s')"
+( coolify_history shop abc ) >/dev/null 2>&1; expect "history: a non-number is refused" "$?" 1
+reset; ( table() { cat; }; coolify_history shop 250 >/dev/null 2>&1 )
+expect "history: more than 100 is asked as 100" "$(calls 'take=100')" 1
 
 # --- 401 / 403: a wrong token is an error with a reason, never an empty list ---
 reset

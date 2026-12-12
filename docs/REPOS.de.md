@@ -12,6 +12,8 @@ English: [REPOS.md](REPOS.md)
 ```bash
 deploys repos status            # fetch, dann Stand je Checkout und was ein sync täte; nichts ändert sich
 deploys repos sync --yes        # ausführen (ohne --yes: derselbe Bericht wie status)
+deploys repos status --only needs-hand   # nur einen Stand zeigen (auch --name <repo>: nur dieser Checkout)
+deploys repos unpushed          # lokale Branches, deren Commits auf keinem Remote und nicht gemergt sind
 deploys repos last --json       # das letzte Ergebnis, ohne git und Netz (App und MCP-Server lesen es)
 deploys repos schedule on       # alle 30 Minuten und beim Anmelden, mit niedriger Priorität (LaunchAgent)
 deploys repos schedule off
@@ -48,11 +50,12 @@ unter `.claude/worktrees` überlässt es der Claude-App. Den Speicher alter Work
 `repos.json` im Konfigurationsordner (optional):
 
 ```json
-{"roots": ["~/Code"], "repos": ["~/anderes/projekt"], "skip": ["ein-repo"]}
+{"roots": ["~/Code"], "repos": ["~/anderes/projekt"], "skip": ["ein-repo", "archiv-*"], "depth": 2}
 ```
 
 Ohne sie die `roots` aus `clean.json`, ohne die `~/Documents/Claude`. Ein Repo ist ein Ordner direkt unter einer
 Wurzel mit einem `.git`-Ordner; ein verknüpfter Worktree gehört zu seinem Haupt-Checkout.
+`"depth": 2` (bis 4) sucht auch eine Ordnerebene tiefer (`~/Code/org/repo`); `skip` nimmt Namen, Pfade und Muster.
 
 ## In der App und für Claude
 

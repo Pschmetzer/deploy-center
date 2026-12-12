@@ -82,6 +82,42 @@ sed -i.bak 's|GraphQL: At least 1 approving review is required (mergePullRequest
 cli prs run --yes >/dev/null; cli prs run --yes >/dev/null; cli prs run --yes >/dev/null
 expect "unknown error: tried twice, then held" "$(builds):$(grep -c 'pr merge 2 ' "$tmp/gh.log")" 2:2
 
+# The check runs without this shell's tokens, and git in the kept clone runs no hook (a husky hooksPath, say).
+br feat/env env.txt; answer 4:feat/env
+clone="$(echo "$DEPLOYS_CONFIG"/prscheck/*app)"
+printf '#!/bin/sh\ntouch "%s/hook-ran"\n' "$tmp" > "$clone/.git/hooks/post-checkout"; chmod +x "$clone/.git/hooks/post-checkout"
+cli prs check acme/app 'echo "token=${FAKE_API_TOKEN:-none} key=${ANTHROPIC_API_KEY:-none}" > "$HOME/env-seen"' >/dev/null
+FAKE_API_TOKEN=abc ANTHROPIC_API_KEY=abc cli prs run --yes >/dev/null
+expect "check env: no token, no API key" "$(cat "$HOME/env-seen" 2>/dev/null)" "token=none key=none"
+expect "clone: no hook runs" "$([ -e "$tmp/hook-ran" ] && echo ran || echo not)" not
+
+# Another required check still runs: held a quarter of an hour, not six.
+cp "$tmp/bin/gh" "$tmp/bin/gh.was"
+sed -i.bak 's|^  \*"pr merge"\*).*|  *"pr merge"*) echo "Required status check \\"preview\\" is expected." >\&2; exit 1 ;;|' "$tmp/bin/gh"
+br feat/pending pending.txt; answer 5:feat/pending
+cli prs check acme/app 'true' >/dev/null
+export DEPLOYS_NOW=1800000000
+cli prs run --yes >/dev/null
+out="$(cli prs run --yes)"
+expect "pending check: held 15 minutes" "$(grep -c 'skipped acme/app#5: not merged: .*in 15 min' <<<"$out")" 1
+expect "pending check: the list says why" "$(cli prs --json | jq -r '.prs[0].why' | grep -c '^merge refused: .*is expected')" 1
+export DEPLOYS_NOW=1800000960
+out="$(cli prs run --yes)"
+expect "pending check: tried again after that" "$(grep -c 'pr merge 5 ' "$tmp/gh.log")" 2
+unset DEPLOYS_NOW
+
+# A base that wants linear history: squash instead.
+sed -i.bak 's|^  \*"pr merge"\*).*|  *"pr merge"*"--squash"*) exit 0 ;;\
+  *"pr merge"*) echo "This branch requires a linear history" >\&2; exit 1 ;;|' "$tmp/bin/gh"
+br feat/linear linear.txt; answer 6:feat/linear
+out="$(cli prs run --yes)"
+expect "linear history: squashed" "$(grep -c 'merge acme/app#6: merged.*(squash)' <<<"$out")" 1
+
+# A required review is said as that, not as waiting for the check.
+jq -c '.data.search.nodes[0] += {reviewDecision: "REVIEW_REQUIRED", mergeStateStatus: "BLOCKED"}' "$tmp/answer.json" > "$tmp/a2" && mv "$tmp/a2" "$tmp/answer.json"
+expect "review required: blocked with the reason" "$(cli prs --json | jq -r '.prs[0] | "\(.state): \(.why)"')" "blocked: a review is required"
+mv "$tmp/bin/gh.was" "$tmp/bin/gh"
+
 # Which line of the log names the failure.
 PRS_FILE=/dev/null CONFIG_DIR="$tmp/config" . lib/prscheck.sh
 printf '0 errors so far\nnpm warn error-prone package\n FAIL  tests/a.test.ts > adds\nnote: done\n' > "$tmp/x.log"

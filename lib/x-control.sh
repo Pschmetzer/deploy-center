@@ -33,12 +33,13 @@
 #   deploys control watch [--every S] [--count N] [--stuck-min N] [--stuck] [--waiting] [--folder name] [--notify]
 #                                                   the list again every S seconds (default 5) until Ctrl-C, or N times,
 #                                                   with the filters of list; --notify runs `alert` each round
-#   deploys control alert [--stuck-min N] [--asking-min N] [--waiting-min N]
+#   deploys control alert [--stuck-min N] [--asking-min N] [--waiting-min N] [--budget-min N]
 #                                                   one desktop notification per stuck session, with its folder (the
 #                                                   usual way: macOS, DEPLOYS_NOTIFY_CMD); the same hang only once; none during
 #                                                   DEPLOYS_CONTROL_QUIET hours ("22-7"), told after them; also once per
 #                                                   permission question open over N min (default 10), never answered;
-#                                                   --waiting-min (or DEPLOYS_CONTROL_WAITING_MIN): once per finished turn
+#                                                   --waiting-min (or DEPLOYS_CONTROL_WAITING_MIN): once per finished turn;
+#                                                   --budget-min: once per working session started over N min ago (only told)
 #   deploys control log <session> [--last N]       what Deploy Center handed that session, when and at which step
 #                                                   (the last N, default 20); read only
 #   deploys control unsend <session>                withdraw the messages that session has not read yet
@@ -101,17 +102,18 @@ control_calls() {
 
 # control_rows [<stuck minutes>]: JSON of all heartbeats, newest first, with alive, ageS, bashS, calls, stuck, reason.
 control_rows() {
-  local min="${1:-${DEPLOYS_CONTROL_STUCK_MIN:-20}}" now rows f pid alive calls out="" one limits
+  local min="${1:-${DEPLOYS_CONTROL_STUCK_MIN:-20}}" now rows f pid alive calls out="" one limits running
   now="$(date +%s)"
   limits="$(control_limits)"
   [ -d "$CONTROL_DIR/sessions" ] || { echo '[]'; return 0; }
   rows="$(control_ps)"
+  running=" $(printf '%s\n' "$rows" | awk -F'\t' '{ printf "%s ", $1 }')"   # the live pids, read once
   for f in "$CONTROL_DIR"/sessions/*.json; do
     [ -f "$f" ] || continue
     pid="$(jq -r '.pid // 0' "$f" 2>/dev/null)" || continue
     alive=false; calls='[]'
-    if [ "${pid:-0}" -gt 1 ] 2>/dev/null && printf '%s\n' "$rows" | awk -F'\t' -v p="$pid" '$1 == p { f = 1 } END { exit !f }'; then
-      alive=true; calls="$(control_calls "$pid" "$rows")"
+    if [ "${pid:-0}" -gt 1 ] 2>/dev/null; then
+      case "$running" in *" $pid "*) alive=true; calls="$(control_calls "$pid" "$rows")" ;; esac
     fi
     one="$(jq -c --argjson now "$now" --argjson alive "$alive" --argjson calls "$calls" --argjson min "$min" --argjson lim "$limits" \
       --arg inbox "$(b="$CONTROL_DIR/inbox/$(basename "$f" .json).jsonl"; if [ -f "$b" ]; then head -n 1 "$b" | jq -r '.at // 0' 2>/dev/null || echo 0; fi)" '
@@ -193,21 +195,22 @@ control_send() {
   chmod 600 "$box" 2>/dev/null || true
 }
 
-# control_alert [<stuck minutes>] [<asking minutes>] [<waiting minutes>]: notify each stuck live session once per hang
+# control_alert [<stuck minutes>] [<asking minutes>] [<waiting minutes>] [<budget minutes>]: notify each stuck live session once per hang
 # (the session and the start of the hung call, or of its silence, is the key in <config>/control/alerted.json), each
 # permission question open longer than <asking minutes> (default 10) once per question: only told, never answered;
 # and, only when <waiting minutes> (or DEPLOYS_CONTROL_WAITING_MIN) is set, each session whose turn ended that long ago
-# once per turn. Prints what it told.
+# once per turn; with <budget minutes>, each session older than that once. Prints what it told.
 control_alert() {
-  local rows seen ev msgs line am="${2:-10}" wm="${3:-${DEPLOYS_CONTROL_WAITING_MIN:-}}" f="$CONTROL_DIR/alerted.json"
+  local rows seen ev msgs line key failed="" am="${2:-10}" wm="${3:-${DEPLOYS_CONTROL_WAITING_MIN:-}}" f="$CONTROL_DIR/alerted.json"
   case "$am" in ''|*[!0-9]*) am=10 ;; esac
   case "$wm" in ''|*[!0-9]*) wm=-1 ;; esac   # off unless set: a finished session is told only when asked for
+  local bm="${4:-}"; case "$bm" in ''|*[!0-9]*) bm=-1 ;; esac
   # quiet hours: nothing is told and nothing marked as told, so a hang that lasts is told once they are over
   control_quiet && return 0
   rows="$(control_rows "${1:-}")"
   seen='{}'; [ -s "$f" ] && jq -e 'type == "object"' "$f" >/dev/null 2>&1 && seen="$(cat "$f")"
   # what to tell now: [{key, value, title, msg}]; one that is over drops out of the file, so a new one is told again
-  ev="$(jq -c --argjson am "$am" --argjson wm "$wm" '[.[] | (.cwd | split("/") | map(select(. != "")) | last // "?") as $dir
+  ev="$(jq -c --argjson am "$am" --argjson wm "$wm" --argjson bm "$bm" --argjson now "$(date +%s)" '[.[] | (.cwd | split("/") | map(select(. != "")) | last // "?") as $dir
     | (select(.stuck and .state == "working")
        | {key: .session, value: "\(.session):\(.bash.since // ("idle" + ((.lastAt // 0) | tostring)))",
           title: "Claude Code session stuck in", msg: "\($dir): \(.reason)"}),
@@ -216,15 +219,20 @@ control_alert() {
           msg: "\($dir): a permission question is open for \(.askingS / 60 | floor) min (answer it in the session)"}),
       (select($wm >= 0 and .waitingS != null and (.askingS == null or .asking.kind != "permission") and .waitingS >= $wm * 60)
        | {key: "wait:\(.session)", value: "\(.session):wait\(.waitingSince // .lastAt // 0)", title: "Claude Code session done in",
-          msg: "\($dir): done, waits for you for \(.waitingS / 60 | floor) min"})]' <<<"$rows")"
-  msgs="$(jq -r --argjson seen "$seen" '.[] | select($seen[.key] != .value) | "\(.title)\t\(.msg)"' <<<"$ev")"
-  ( umask 077; mkdir -p "$CONTROL_DIR" && jq -c 'map({key, value}) | from_entries' <<<"$ev" > "$f.$$" && mv -f "$f.$$" "$f" ) 2>/dev/null || true
-  [ -n "$msgs" ] || return 0
+          msg: "\($dir): done, waits for you for \(.waitingS / 60 | floor) min"}),
+      (select($bm >= 0 and .startedAt != null and .state == "working" and ($now - .startedAt) >= $bm * 60)
+       | {key: "budget:\(.session)", value: "\(.session):\(.startedAt)", title: "Claude Code session over its time budget in",
+          msg: "\($dir): runs for \(($now - .startedAt) / 60 | floor) min, the budget is \($bm)"})]' <<<"$rows")"
+  msgs="$(jq -r --argjson seen "$seen" '.[] | select($seen[.key] != .value) | "\(.key)\t\(.title)\t\(.msg)"' <<<"$ev")"
   while IFS= read -r line; do
     [ -n "$line" ] || continue
-    af_notify "${line%%$'\t'*} ${line#*$'\t'}" >/dev/null
-    printf '%s\n' "${line#*$'\t'}"
+    key="${line%%$'\t'*}" line="${line#*$'\t'}"
+    if af_notify "${line%%$'\t'*} ${line#*$'\t'}" >/dev/null; then printf '%s\n' "${line#*$'\t'}"
+    else failed="$failed$key"$'\n'; fi
   done <<<"$msgs"
+  # marked as told only now: one whose notification failed (or a run that broke off) is told again next time
+  ( umask 077; mkdir -p "$CONTROL_DIR" && jq -c --arg failed "$failed" '($failed | split("\n")) as $no
+      | map(select(.key as $k | $no | index($k) | not)) | map({key, value}) | from_entries' <<<"$ev" > "$f.$$" && mv -f "$f.$$" "$f" ) 2>/dev/null || true
 }
 
 # control_remember <row>: one line for `history` before a record goes: the folder, when it ran, how long, how much.
@@ -274,16 +282,25 @@ control_doctor() {
   else printf 'ok   session control (the newest heartbeat %s min ago)\n' "$((n / 60))"; fi
 }
 
-# control_end_tree <pid>: TERM to the call and everything under it, KILL after 3 s for what is left.
+# control_end_tree <pid>: TERM to the call and everything under it, KILL after 3 s for what is left. A pid can be given
+# to another process in those 3 s, so KILL only goes to one that still is the same: same start time and command line.
+# (Not found again by walking the tree: once the shell is gone, its children that ignore TERM have another parent.)
 control_end_tree() {
-  local root="$1" pids rows
-  rows="$(control_ps)"
-  pids="$(printf '%s\n' "$rows" | awk -F'\t' -v r="$root" '{ kids[$2] = kids[$2] " " $1 }
+  local root="$1" pids before after t0 t1 p
+  t0="$(date +%s)"; before="$(control_ps)"
+  pids="$(printf '%s\n' "$before" | awk -F'\t' -v r="$root" '{ here[$1] = 1; kids[$2] = kids[$2] " " $1 }
     function walk(p,   k, m, i) { print p; m = split(kids[p], k, " "); for (i = 1; i <= m; i++) walk(k[i]) }
-    END { walk(r) }')"
-  printf '%s\n' "$pids" | xargs kill -TERM 2>/dev/null || true
+    END { if (r in here) walk(r) }')"
+  [ -n "$pids" ] || return 0
+  for p in $pids; do kill -TERM "$p" 2>/dev/null || true; done
   sleep 3
-  printf '%s\n' "$pids" | xargs kill -KILL 2>/dev/null || true
+  t1="$(date +%s)"; after="$(control_ps)"
+  for p in $(awk -F'\t' -v want=" $(printf '%s ' $pids)" -v t0="$t0" -v t1="$t1" '
+      FNR == NR { if (index(want, " " $1 " ")) { born[$1] = t0 - $3; args[$1] = $4 } next }
+      ($1 in born) && args[$1] == $4 { d = t1 - $3 - born[$1]; if (d >= -2 && d <= 2) print $1 }' \
+      <(printf '%s\n' "$before") <(printf '%s\n' "$after")); do
+    kill -KILL "$p" 2>/dev/null || true
+  done
 }
 
 x_control_main() {
@@ -502,17 +519,19 @@ x_control_main() {
       ;;
     alert)
       n=10
+      local budget=""
       while [ "$#" -gt 0 ]; do
         case "$1" in
           --stuck-min) min="${2:-}"; shift ;;
           --asking-min) n="${2:-}"; shift ;;
           --waiting-min) note="${2:-}"; case "$note" in ''|*[!0-9]*) die_usage "--waiting-min takes minutes." ;; esac; shift ;;
-          *) die_usage "Usage: deploys control alert [--stuck-min N] [--asking-min N] [--waiting-min N]" ;;
+          --budget-min) budget="${2:-}"; case "$budget" in ''|*[!0-9]*) die_usage "--budget-min takes minutes." ;; esac; shift ;;
+          *) die_usage "Usage: deploys control alert [--stuck-min N] [--asking-min N] [--waiting-min N] [--budget-min N]" ;;
         esac; shift
       done
       case "$min" in ''|*[!0-9]*) min="" ;; esac
       case "$n" in ''|*[!0-9]*) die_usage "--asking-min takes minutes." ;; esac
-      text="$(control_alert "$min" "$n" "$note")"
+      text="$(control_alert "$min" "$n" "$note" "$budget")"
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$text" | jq -Rsc --argjson q "$(control_quiet && echo true || echo false)" 'split("\n") | map(select(length > 0)) | {notified: ., quiet: $q}'
       elif control_quiet; then echo "Quiet hours ($DEPLOYS_CONTROL_QUIET): no notification now; a hang that lasts is told after them."
       elif [ -n "$text" ]; then printf 'Notified: %s\n' "$text"

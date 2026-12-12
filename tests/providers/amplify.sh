@@ -141,7 +141,7 @@ expect "json: runs" "$rc" 0
 expect "json: sorted by name" "$(echo "$out" | jq -c 'map(.name)')" '["blog","Shop","static"]'
 s="$(echo "$out" | jq -c '.[] | select(.name=="Shop")')"
 expect "json: contract fields" "$(echo "$s" | jq -c 'keys')" \
-  '["auto","dashboardUrl","deployable","domain","fetchError","fetchWarn","id","lastAt","lastMsg","lastSha","lastState","name","paused","phase","ref","repo","url"]'
+  '["auto","dashboardUrl","deployable","domain","fetchError","fetchWarn","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","name","paused","phase","ref","repo","url"]'
 expect "json: id is app/branch" "$(echo "$s" | jq -r .id)" "d1shop0001/main"
 expect "json: auto is enableAutoBuild" "$(echo "$s" | jq .auto)" true
 expect "json: custom domain of the branch" "$(echo "$s" | jq -r '.domain + " " + .url')" "www.example.com https://www.example.com"
@@ -259,7 +259,22 @@ routes "amplify list-apps . apps.json" "amplify list-branches d1shop0001 branche
 out="$(amp latest Shop 2>&1)"; rc=$?
 expect "latest: none is null (people)" "$rc:$out" "0:null"
 out="$(bash -c '. ./providers/amplify.sh; amplify_latest Shop' 2>&1)"; rc=$?
-expect "latest: none is the contract's none line" "$rc:$out" "0:none		?"
+expect "latest: none is the contract's none line" "$rc:$out" "0:none		none"
+
+# --- history: the last jobs as a table (deploys history) ---
+routes "${STD[@]}"
+out="$(table() { cat; }; amplify_history Shop 5 2>&1)"
+expect "history: header" "$(echo "$out" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\tBRANCH')"
+has "history: n asked as max-items" "$(grep list-jobs "$CALLS")" "--max-items 5"
+expect "history: running, an offset time read as UTC, no TOOK" "$(echo "$out" | sed -n 2p)" "$(printf '2026-01-02 04:04\tRUNNING\tcccc333\tweb_hook\t-\tmain')"
+expect "history: a finished job took end - start" "$(echo "$out" | sed -n 3p | cut -f2-5)" "$(printf 'SUCCEED\tbbbb222\trelease\t300s')"
+expect "history: no end time, no TOOK" "$(echo "$out" | sed -n 5p | cut -f2,5)" "$(printf 'FAILED\t-')"
+expect "history: one line per job plus the header" "$(echo "$out" | grep -c .)" 6
+routes "${STD[@]}"
+out="$(table() { cat; }; amplify_history d1shop0001/dev 2 2>&1)"
+expect "history: <appId>/<branch> reads that branch" "$(grep -c 'list-jobs --app-id d1shop0001 --branch-name dev' "$CALLS")" 1
+expect "history: at most n rows" "$(echo "$out" | grep -c .)" 3
+( amplify_history Shop -1 ) >/dev/null 2>&1; expect "history: a negative number is refused" "$?" 1
 
 # --- cancel ---
 routes "${STD[@]}" "amplify stop-job d1shop0001 stop-job.json"
@@ -274,6 +289,10 @@ amp cancel Shop 9 >/dev/null
 has "cancel: a given job" "$(grep stop-job "$CALLS")" "--job-id 9"
 
 # --- rollback ---
+routes "${STD[@]}"
+expect "rollback target: the newest good build of another commit than the live one" \
+  "$(bash -c 'set -euo pipefail; . providers/amplify.sh; amplify_rollback_target "$1"' _ Shop | jq -c '[.id, .sha, .createdAt, .wasLive, .liveId]')" '["8","aaaa111",1767085200,true,"11"]'
+expect "rollback target: starts nothing" "$(calls start-job)" 0
 rm -rf "$DEPLOYS_CONFIG/locks"
 routes "${STD[@]}" "amplify start-job d1shop0001 start-job-sha.json"
 out="$(amp rollback Shop 2>"$tmp/err")"; rc=$?

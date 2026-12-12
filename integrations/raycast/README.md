@@ -4,7 +4,11 @@ See which projects have commits waiting (Vercel, Render, Netlify, Cloudflare, AW
 
 [Deploy Center](https://github.com/Pschmetzer/deploy-center) turns off Git auto-deploy on Vercel and
 Render, so a push no longer starts a build. This extension is a front end for its `deploys` CLI:
-it reads what is waiting and starts a deploy only when you confirm one.
+it reads what is waiting and starts a deploy, a rollback or stops a build only when you confirm it.
+
+Which host can do what (roll back, stop a build, deploy the exact commit) comes from
+`deploys providers --json`, a local read. `--dry-run` is sent to `deploys rollback` only when the
+CLI's help names it: an older CLI passed it on to the host's real rollback.
 
 <!-- Screenshots: add 2000×1250 PNGs to metadata/ before submitting (see PUBLISHING.md). -->
 <!-- ![Waiting Deploys](metadata/deploy-center-1.png) -->
@@ -15,19 +19,26 @@ it reads what is waiting and starts a deploy only when you confirm one.
 
 | Command | What it shows | Actions |
 |---|---|---|
-| **Waiting Deploys** | Projects with commits or PRs not live yet, with the age of the oldest waiting commit (`deploys changed --json`). | Deploy (asks first), Open Site, Open Dashboard, Copy Release Notes, Show in Deploy Center |
-| **Deploy Status** | Projects building right now, and projects whose newest deploy failed (`deploys status --json`). | Copy Build Error and Show Log (failed ones), Open Site, Open Dashboard, Copy Release Notes, Show in Deploy Center |
-| **Deploy Center Menu Bar** | In the menu bar: how many projects wait, the icon red when a newest build failed. Reads `deploys status --json` every 10 minutes. | Click a failed project to copy its build error; open Waiting Deploys |
+| **Waiting Deploys** | Projects with commits or PRs not live yet, with the age of the oldest waiting commit (`deploys changed --json`). | Deploy (asks first), Show Waiting Changes (why it counts and the commits and files, from `deploys explain` and `deploys diff`; reads only), Snooze… (6 hours to 1 week, `deploys snooze`; Undo in the toast), Open Site, Open Dashboard, Copy Release Notes, Show in Deploy Center |
+| **Search Projects** | Every project on every platform that is on, failed first, then building, waiting and up to date, with its commits and PRs waiting (`deploys changed --json`, ignored and snoozed projects not counted) and its state (`deploys status --json --no-github`). | Deploy (asks first; for an up-to-date project "Deploy Again" comes last), Show Waiting Changes, Snooze…, Stop Build (asks first), Copy Build Error, Show Log, Preview Rollback (its rollback asks first), Open Site, Open Dashboard, Copy Release Notes, Show in Deploy Center |
+| **Deploy Status** | Projects building right now, and projects whose newest deploy failed (`deploys status --json --no-github`); "changes waiting" comes from `deploys changed --json`, so ignored and snoozed projects are not marked. | Stop Build (building ones, where the host can cancel; asks first), Copy Build Error and Show Log (failed ones), Open Site, Open Dashboard, Copy Release Notes, Show in Deploy Center |
+| **Deploy Center Menu Bar** | In the menu bar: how many projects wait, the icon red when a newest build failed. Every 10 minutes it reads `deploys changed --json` (what waits; ignored and snoozed projects left out, as in Waiting Deploys) and `deploys status --json --no-github` (building, failed). | Click a failed project to copy its build error; open Waiting Deploys |
 | **Timeline** | What happened in the last 7 days, newest day first: deploys, failures, rollbacks, forced starts (`deploys timeline --json`). | Show in Deploy Center, Copy Line, Refresh. Only reads. |
 | **Idle Projects** | Projects with no deploy for 90 days or more, or never deployed (`deploys idle --json`): candidates to pause. | Copy Name, Refresh. Pausing is yours to do. |
+| **Certificates** | The TLS certificate of every project's address, custom domains and the platform's own, with the days it has left (`deploys domains --json`): expired, renew soon (under 30 days), could not be read, valid. | Open Address, Copy Address, Refresh. Only reads. |
 | **Deploy Costs** | What the next deploy would start and what it would cost, per project (`deploys plan --json`). An estimate (build minutes times a rate), not a bill. | Show in Deploy Center, Copy Name, Refresh. Nothing starts here. |
-| **Rollback Preview** | Pick a project: the deploy that is current and the one production would go back to (`deploys history <project> 5 --json`). | Show in Deploy Center. Nothing is rolled back here; a rollback is done in Deploy Center, which asks first. |
+| **Rollback Preview** | Pick a project on a host that can roll back: the deploy that is live and the one production would go back to. Vercel and Render name that deploy themselves (`deploys rollback <project> --dry-run --json`); otherwise it is a guess from `deploys history <project> 10 --json` (previews and failed builds skipped). | Roll Back Production (asks first, naming the deploy), Show in Deploy Center, Refresh |
 | **Costs** | What Vercel charged this month, by project (last 7 days, with the price of one build) and by day (`deploys costs 31`). | Copy Summary, Refresh. Only reads. |
 | **Search Journal** | The journal of the last 90 days (`deploys journal export`): every word you type must be in the project, platform, result or text. | Copy Line, Show in Deploy Center, Refresh. Only reads. |
 | **Guard Status** | Is the guard on, when it ran last and what it did, the running allowances, and whether deploys are closed now (deploy freeze, with its rules). | Refresh. Only reads; it never runs the guard. |
 | **Deploy Center Costs Menu Bar** | This month's charges (`$12.35`, a `+` when days could not be read) and a lock while deploys are closed; its menu has the freeze and the guard. Read every 30 minutes. | Open Costs, Search the Journal, Refresh. Only reads. |
 | **Deploy Project** | Type a project name after the command (`platform:name` when a name is on two platforms). | Deploy (asks first) |
 | **Deploy All Changed** | The same list as Waiting Deploys. Nothing starts until you press ↵ and confirm. | Deploy All (asks first, with every project named) |
+
+Before every deploy question the extension reads `deploys preview <project> --json` (it starts nothing; at most
+30 s, left out when it fails) and adds what it knows: the risk and its reasons, a closed deploy window (the
+start would be refused), a rule that says hold, an exceeded budget and your checklist. The preference
+**Deploy Question → Show the deploy preview** turns it off.
 
 The **Waiting Deploys** header also shows what the next deploy would cost ("next deploy ≈ $1.20"), read from `deploys plan --json` apart from the list. It is an estimate; when it cannot be worked out, the list simply shows no figure.
 

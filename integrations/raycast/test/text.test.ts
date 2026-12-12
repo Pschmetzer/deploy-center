@@ -5,16 +5,27 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { ChangedProject } from "../src/lib/deploys";
+import { changesMarkdown } from "../src/lib/changes";
 import { aiPrompt, firstErrorBlock, isErrorLine, maskSecrets } from "../src/lib/log";
 import {
+  certDaysText,
   classify,
   cliEnv,
   costText,
+  deployPreviewLines,
+  helpHasRollbackDry,
+  parseDeployPreview,
+  parseDomains,
   historyLine,
+  parseCaps,
+  parseRollbackDry,
   planRowText,
+  rollbackDryLine,
+  snoozeUntil,
   rollbackPreview,
   usdText,
   idleText,
+  commitsSum,
   commitsText,
   isFailedState,
   lastLines,
@@ -186,9 +197,10 @@ test("planRowText: a price, or would not start", () => {
   assert.equal(planRowText({ name: "web", platform: "vercel", action: "held-by-rule" }), "would not start");
 });
 
-test("rollbackPreview: the target is the newest earlier deploy that went live", () => {
+test("rollbackPreview: live is the newest production deploy that went live; running and failed ones are neither", () => {
   const r = rollbackPreview([
-    { state: "BUILDING", commit: "cccc333" },
+    { state: "BUILDING", commit: "dddd444" },
+    { state: "READY", commit: "cccc333" },
     { state: "ERROR", commit: "bbbb222" },
     { state: "READY", commit: "aaaa111" },
   ]);
@@ -196,8 +208,23 @@ test("rollbackPreview: the target is the newest earlier deploy that went live", 
   assert.equal(r.target?.commit, "aaaa111");
 });
 
+test("rollbackPreview: previews are never live nor the target; an older deploy of the same commit is skipped", () => {
+  const r = rollbackPreview([
+    { state: "READY", commit: "pppp999", target: "preview" },
+    { state: "READY", commit: "cccc333", target: "production" },
+    { state: "READY", commit: "cccc333", target: "production" },
+    { state: "READY", commit: "qqqq888", target: "preview" },
+    { state: "READY", commit: "aaaa111", target: "production" },
+  ]);
+  assert.equal(r.current?.commit, "cccc333");
+  assert.equal(r.target?.commit, "aaaa111");
+  // Render's history has no target; a deploy replaced by a newer one ended "deactivated" and went live
+  assert.equal(rollbackPreview([{ state: "live" }, { state: "deactivated", commit: "x" }]).target?.commit, "x");
+});
+
 test("rollbackPreview: no earlier live deploy, or no history", () => {
   assert.equal(rollbackPreview([{ state: "READY" }]).target, null);
+  assert.equal(rollbackPreview([{ state: "ERROR" }, { state: "ERROR" }]).current, null);
   assert.deepEqual(rollbackPreview([]), { current: null, target: null });
   assert.deepEqual(rollbackPreview(undefined), { current: null, target: null });
 });
@@ -208,4 +235,127 @@ test("historyLine: 7 characters of the commit, the state, and the time", () => {
     "aaaa111 · READY · yesterday",
   );
   assert.equal(historyLine({ state: "ERROR" }), "ERROR");
+});
+
+test("parseCaps reads providers --json; junk is null", () => {
+  const m = parseCaps('[{"id":"x","caps":{"rollback":true,"cancel":"yes"}},{"id":7},null]');
+  assert.deepEqual(m?.get("x"), { preview: false, rollback: true, cancel: false, sha: false });
+  assert.equal(m?.size, 1);
+  for (const bad of ["", "{}", "[]", "nope"]) assert.equal(parseCaps(bad), null, bad);
+});
+
+test("rollback --dry-run is only for a CLI whose help names it", () => {
+  assert.equal(helpHasRollbackDry("  deploys rollback <p> [<id>] [--dry-run]   production back"), true);
+  assert.equal(helpHasRollbackDry("  deploys rollback <p> [<id>]   back\n  deploys deploy <p> [--dry-run]"), false);
+  assert.equal(helpHasRollbackDry(""), false);
+});
+
+test("parseRollbackDry: only an answer that says nothing started", () => {
+  const d = parseRollbackDry(
+    '{"known":true,"started":false,"target":{"id":"dpl_1","sha":"abcdef1234","createdAt":0,"wasLive":true,"liveId":"dpl_2"}}',
+  );
+  assert.deepEqual(d, { known: true, id: "dpl_1", sha: "abcdef1234", createdAt: 0, wasLive: true, liveId: "dpl_2" });
+  assert.match(rollbackDryLine(d!), /^abcdef1 · dpl_1 · /);
+  assert.equal(parseRollbackDry('{"known":true,"target":{"id":"d"}}'), null);
+  assert.equal(parseRollbackDry('{"known":true,"started":true,"target":{"id":"d"}}'), null);
+  assert.equal(parseRollbackDry('{"known":false,"started":false,"target":null}')?.known, false);
+  assert.equal(parseRollbackDry("not json"), null);
+});
+
+test("deploy preview: the question's lines, from an answer that started nothing", () => {
+  const pv = parseDeployPreview(
+    JSON.stringify({
+      verdict: "blocked",
+      startedNothing: true,
+      risk: { level: "red", reasons: ["a migration: db/001.sql", 7] },
+      freeze: { denied: true, reason: "release freeze" },
+      rule: { name: "weekend", action: "hold" },
+      budget: { monthlyUsd: 50, spentUsd: 61.5, over: true },
+      checklist: ["smoke test the checkout"],
+    }),
+  );
+  assert.deepEqual(deployPreviewLines(pv), [
+    "The deploy window is closed (release freeze): the start will be refused.",
+    'Rule "weekend" says hold.',
+    "Over the monthly budget: $61.50 of $50.00 spent.",
+    "Risk: high · a migration: db/001.sql",
+    "Your checklist: smoke test the checkout",
+  ]);
+  assert.deepEqual(deployPreviewLines(null), []);
+  assert.deepEqual(deployPreviewLines(parseDeployPreview('{"verdict":"ok","startedNothing":true}')), []);
+  assert.equal(parseDeployPreview('{"verdict":"ok","startedNothing":false}'), null);
+  assert.equal(parseDeployPreview("Error: Unknown command preview"), null);
+});
+
+test("commitsSum: a floor gets a plus", () => {
+  assert.equal(commitsSum(1, false), "1 commit");
+  assert.equal(commitsSum(12, true), "12+ commits");
+  assert.equal(commitsSum(0, true), "0+ commits");
+});
+
+test("changesMarkdown: why, then the diff in a fence; a failed diff is named", () => {
+  const md = changesMarkdown("app-web", {
+    why: "yes: live aaaa111, branch bbbb222, 2 commits, 1 PRs waiting",
+    diff: "bbbb222  Add `pricing` page  (dev-a)\n\n1 commits, 2 files, +4 -0\n",
+    diffError: null,
+  });
+  assert.match(md, /^## app-web · waiting changes/);
+  assert.match(md, /\*\*Counted as changed\?\*\* yes: live aaaa111/);
+  assert.match(md, /```\nbbbb222 {2}Add `pricing` page/);
+  assert.match(md, /\+4 -0\n```$/);
+  const empty = changesMarkdown("site", { why: null, diff: "", diffError: null });
+  assert.match(empty, /No commits between what is live and the branch\./);
+  const failed = changesMarkdown("api", {
+    why: "no: a build is running right now",
+    diff: null,
+    diffError: "api has no known repo",
+  });
+  assert.match(failed, /Could not read the commits\.\*\* api has no known repo/);
+  // Markdown in the CLI's sentence is shown as text.
+  assert.match(changesMarkdown("x", { why: "yes: *bold*", diff: null, diffError: null }), /yes: \\\*bold\\\*/);
+});
+
+test("parseDomains: expired first, then renew soon by days, unknown, valid; malformed rows left out", () => {
+  const v = parseDomains({
+    warnDays: 30,
+    problems: 2,
+    domains: [
+      { platform: "vercel", name: "app-web", host: "app-web.vercel.app", kind: "platform", daysLeft: 80, state: "ok" },
+      { platform: "vercel", name: "app-web", host: "shop.example.test", kind: "custom", daysLeft: 12, state: "warn" },
+      { platform: "render", name: "api", host: "api.example.test", kind: "custom", daysLeft: null, state: "unknown" },
+      { platform: "render", name: "api", host: "old.example.test", kind: "custom", daysLeft: -3, state: "expired" },
+      { platform: "netlify", name: "docs", host: "docs.example.test", kind: "custom", daysLeft: 5 },
+      { platform: "netlify", name: "docs", daysLeft: 5 },
+      null,
+    ],
+  });
+  assert.ok(v);
+  assert.deepEqual(
+    v.domains.map((d) => `${d.host}:${d.state}`),
+    [
+      "old.example.test:expired",
+      "docs.example.test:warn",
+      "shop.example.test:warn",
+      "api.example.test:unknown",
+      "app-web.vercel.app:ok",
+    ],
+  );
+  assert.equal(v.domains.find((d) => d.host === "app-web.vercel.app")?.kind, "platform");
+  assert.equal(parseDomains({ nope: 1 }), null);
+  assert.equal(parseDomains(null), null);
+  assert.equal(certDaysText(v.domains[0]), "expired 3 days ago");
+  assert.equal(certDaysText(v.domains[1]), "5 days left");
+  assert.equal(certDaysText(v.domains[3]), "could not be read");
+  assert.equal(certDaysText({ ...v.domains[1], daysLeft: 1 }), "1 day left");
+  assert.equal(certDaysText({ ...v.domains[1], daysLeft: 0 }), "expires today");
+});
+
+test("snoozeUntil: the time from the CLI's sentence, nothing when it says none", () => {
+  assert.equal(
+    snoozeUntil(
+      "vercel:app-web is left out of changed and deploy-changed until 2026-12-13 09:00; back sooner: deploys snooze vercel:app-web --undo",
+    ),
+    "until 2026-12-13 09:00",
+  );
+  assert.equal(snoozeUntil("snoozed"), undefined);
 });

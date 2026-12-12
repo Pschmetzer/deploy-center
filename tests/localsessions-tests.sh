@@ -145,6 +145,39 @@ o="$(s stop 102 --session aaaaaaaa-0000-4000-8000-000000000002 --yes)"; expect "
 s stop 102 --session aaaaaaaa-0000-4000-8000-000000000001 --yes >/dev/null 2>&1; expect "a pid that now belongs to another session is refused" "$?" "1"
 s stop 102 --session >/dev/null 2>&1; expect "--session without an id" "$?" "2"
 
+# --- overlaps: two work trees of a made-up repo changing the same file ---
+g() { git -c user.email=t@example.invalid -c user.name=t -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@" >/dev/null 2>&1; }
+g init "$tmp/repo"; echo a > "$tmp/repo/a"; echo b > "$tmp/repo/b"; g -C "$tmp/repo" add a b; g -C "$tmp/repo" commit -m one
+g -C "$tmp/repo" worktree add -b other "$tmp/other"
+echo x >> "$tmp/repo/a"; echo y >> "$tmp/other/a"; echo z >> "$tmp/other/b"
+mkdir -p "$tmp/ov/sessions" "$tmp/ov/fx"
+n=0; for d in "$tmp/repo" "$tmp/other"; do n=$((n + 1))
+  jq -n --argjson p $((900 + n)) --arg c "$d" '{pid: $p, sessionId: ("ov" + ($p | tostring)), cwd: $c}' > "$tmp/ov/sessions/$n.json"
+  printf '%s 1 0.0 1000 00:10 claude\n' $((900 + n)) >> "$tmp/ov/fx/ps"
+done
+o() { DEPLOYS_LOCAL_SESSIONS_DIR="$tmp/ov/sessions" DEPLOYS_LOCAL_SESSIONS_FIXTURE="$tmp/ov/fx" s overlaps "$@"; }
+expect "overlaps: the file both changed" "$(o --json | jq -c '.[0] | [.count, .files, (.pids | sort)]')" '[1,["a"],[901,902]]'
+expect "overlaps: text" "$(o | grep -c '1 file(s) changed in both')" "1"
+git -C "$tmp/other" checkout -q -- a
+expect "overlaps: none left" "$(o)" "No two sessions changed the same files."
+# --- ending a process: stand-ins only, nothing is signalled ---
+cat > "$tmp/end.sh" <<'SH'
+. lib/localsessions.sh
+sleep() { :; }
+lsess_signal() { sent="$sent $1"; case "$1 $DIES" in "TERM term"|"KILL kill") alive=0 ;; esac; }
+lsess_running() { [ "$alive" = 1 ]; }
+alive=1 sent=""
+if lsess_end 1999999 "$SAME"; then r=gone; else r=runs; fi
+echo "$r$sent"
+SH
+e() { DIES="$1" SAME="$2" bash "$tmp/end.sh"; }
+expect "end: TERM is enough" "$(e term true)" "gone TERM"
+expect "end: a process that ignores TERM gets KILL" "$(e kill true)" "gone TERM KILL"
+expect "end: one that stays is not reported as ended" "$(e never true)" "runs TERM KILL"
+expect "end: no KILL when the pid is not surely the same process" "$(e kill false)" "runs TERM"
+s set idle-min 010 >/dev/null; expect "set: a leading zero is a plain number" "$(s config | jq .idleMin)" "10"
+s set idle-min 00 >/dev/null 2>&1; expect "set: 00 is refused" "$?" "2"
+
 # --- through deploys ---
 expect "deploys local-sessions --json" "$(./deploys local-sessions --json | jq -r .local.count)" "10"
 

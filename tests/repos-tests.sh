@@ -137,6 +137,47 @@ if command -v launchctl >/dev/null 2>&1 && command -v plutil >/dev/null 2>&1; th
   else ok "schedule: skipped (no job file written here)"; fi
 fi
 
+# unpushed: branches with commits on no remote (read-only)
+out="$(cli repos unpushed --json)"
+expect "unpushed: the branch with work of its own" "$(echo "$out" | jq -r '.branches[] | select(.name=="open") | "\(.branch):\(.commits)"')" "wip:1"
+expect "unpushed: nothing for a repo that is all on origin" "$(echo "$out" | jq -r '[.branches[] | select(.name=="behind")] | length')" "0"
+expect "unpushed: text" "$(cli repos unpushed | tail -n 1 | grep -c 'only on this computer')" "1"
+
+# --only and --name narrow the report; a run over one repo is not "the last result"
+before="$(cli repos last --json)"
+expect "--name: that repo only" "$(cli repos status --no-fetch --name open --json | jq -r '[.repos[].name] | join(",")')" "open"
+expect "--name: the last result stays" "$(cli repos last --json)" "$before"
+expect "--name: unknown is an error" "$(cli repos status --name nope 2>&1 | grep -c 'No repo named nope')" "1"
+expect "--only needs-hand: only those that need you" "$(cli repos status --no-fetch --only needs-hand --json | jq '[.repos[] | select(.needsHand | not)] | length')" "0"
+expect "--only: an unknown state is refused" "$(cli repos status --only nonsense 2>&1 | grep -c -- '--only takes a state')" "1"
+
+# skip patterns and "depth"
+mkdir -p "$tmp/deep/org"; git clone -q "$tmp/origin.git" "$tmp/deep/org/nested" 2>/dev/null
+git clone -q "$tmp/origin.git" "$tmp/deep/archive-old" 2>/dev/null; git clone -q "$tmp/origin.git" "$tmp/deep/tab	name" 2>/dev/null
+printf '{"roots":["%s"],"depth":2,"skip":["archive-*"]}' "$tmp/deep" > "$DEPLOYS_CONFIG/repos.json"
+out="$(cli repos status --no-fetch --json)"
+expect "depth 2 finds the nested repo, the pattern skips the archive, a tab in a name stays in its field" \
+  "$(echo "$out" | jq -r '[.repos[] | "\(.name)=\(.state)"] | sort | join("|")')" "$(printf 'nested=current|tab\tname=current')"
+printf '{"roots":["%s"]}' "$tmp/root" > "$DEPLOYS_CONFIG/repos.json"
+
+# a merged pull request older than the newest 200 is asked for by its branch
+mkdir -p "$tmp/gh200"; cat > "$tmp/gh200/gh" <<'GH'
+#!/bin/bash
+case "$*" in
+  *"--head old-b"*) echo abc123 ;;
+  *"--head "*) ;;
+  *) for ((i = 0; i < 200; i++)); do printf 'b%s\tsha%s\n' "$i" "$i"; done ;;
+esac
+GH
+chmod +x "$tmp/gh200/gh"
+(
+  export PATH="$tmp/gh200:$PATH"; . ./lib/repos.sh; REPOS_PR_CACHE="$(mktemp -d)"
+  expect "merged: beyond the newest 200, by branch and commit" "$(repos_pr_merged "$tmp" old-b abc123 && echo yes)$(repos_pr_merged "$tmp" old-b other || echo no)" "yesno"
+  for i in $(seq 1 30); do repos_pr_merged "$tmp" "x$i" y; done
+  expect "merged: at most 20 such questions per repo" "$(grep -c . "$REPOS_PR_CACHE/asked")" "20"
+  rm -rf "$REPOS_PR_CACHE"; exit "$fails"
+); fails=$?
+
 [ -n "${KEEP:-}" ] && { cp -R "$tmp" "$KEEP"; }
 echo; [ "$fails" = 0 ] && echo "repos: all passed" || echo "repos: $fails failed"
 exit "$fails"

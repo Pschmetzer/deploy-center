@@ -72,14 +72,16 @@ test("a confirmed deploy starts it, then follows it to live", async () => {
 
 test("a second click while the first dialog is open opens no second one", async () => {
   const c = await ready();
-  let answer: (v: string | undefined) => void = () => {};
+  let answer: ((v: string | undefined) => void) | null = null;
   const orig = vs.window.showWarningMessage;
   vs.window.showWarningMessage = () => new Promise((r) => { answer = r; });
   try {
     const first = c.deploy(project(c, "app-web"));
+    // the dialog opens after `deploys preview` was read
+    await until(() => answer !== null);
     await c.deploy(project(c, "app-web"));
     assert.deepEqual(said("info"), ["app-web is being started already."]);
-    answer(undefined); await first;
+    answer!(undefined); await first;
   } finally { vs.window.showWarningMessage = orig; }
 });
 
@@ -115,6 +117,48 @@ test("copy for AI: the first error block of the log", async () => {
   await c.copyForAi(project(c, "worker"));
   assert.match(vs.clipboardText.value, /npm ERR! missing script: build/);
   assert.doesNotMatch(vs.clipboardText.value, /\u001B\[/);
+});
+
+test("show waiting changes: why it counts and the commits, as a read-only document", async () => {
+  const c = await ready();
+  await c.showChanges(project(c, "app-web"));
+  const text = c.logProvider.provideTextDocumentContent(vs.Uri.from({ scheme: "deploy-center-log", path: "/vercel/app-web.changes" }) as never, null as never) as string;
+  assert.match(text, /app-web \(Vercel\) · waiting changes/);
+  assert.match(text, /Counted as changed\? yes: live aaaa111/);
+  assert.match(text, /Add the pricing page/);
+  assert.match(text, /2 commits, 3 files/);
+  assert.equal(said("showDoc").length, 1);
+  // Reads only: explain and diff, nothing that deploys.
+  assert.doesNotMatch(cliCalls(), /deploy-json|rollback/);
+});
+
+test("show waiting changes: both reads failing names the error and opens nothing", async () => {
+  const c = await ready();
+  await c.showChanges(project(c, "api"));
+  assert.match(said("error").join("\n"), /api: .*api not found/);
+  assert.equal(said("showDoc").length, 0);
+});
+
+test("snooze: the chosen time, the CLI's until, and Undo counts it again", async () => {
+  const c = await ready();
+  vs.answers.pick.push("1 day");
+  vs.answers.info.push("Undo");
+  await c.snooze(project(c, "app-web"));
+  assert.match(said("info").join("\n"), /app-web is snoozed until 2026-12-13 09:00\./);
+  assert.match(said("info").join("\n"), /app-web counts as waiting again\./);
+  const calls = cliCalls();
+  assert.match(calls, /snooze\napp-web\n1d\n/);
+  assert.match(calls, /snooze\napp-web\n--undo\n/);
+  assert.doesNotMatch(calls, /deploy-json|rollback/);
+});
+
+test("snooze: no time picked does nothing; a refusal is shown", async () => {
+  const c = await ready();
+  await c.snooze(project(c, "app-web"));
+  assert.doesNotMatch(cliCalls(), /snooze/);
+  vs.answers.pick.push("6 hours");
+  await c.snooze(project(c, "api"));
+  assert.match(said("error").join("\n"), /api: .*was seen yet/);
 });
 
 test("no CLI: the status bar says so and the menu offers the way out", async () => {
@@ -389,4 +433,74 @@ test("rollback preview: a platform that cannot say ahead still offers the usual 
   assert.equal(err.args[0], "api: Render: api has no earlier deploy to go back to");
   assert.equal(err.args.length, 2);
   assert.doesNotMatch(cliCalls(), /render\nrollback|netlify\nrollback/);
+});
+
+// ---- the deploy question with what `deploys preview` says ----
+
+test("the deploy question adds risk, the window, a hold rule, the budget and the checklist; reading it starts nothing", async () => {
+  process.env.DEPLOYS_FAKE_FREEZE_CLOSED = "true";
+  try {
+    const c = await ready();
+    vs.answers.warning.push(undefined);
+    await c.deploy(project(c, "app-web"));
+    assert.match(cliCalls(), /preview\napp-web\n--json/);
+    const detail = String(vs.calls.find((x) => x.kind === "warning")!.args[1].detail);
+    assert.match(detail, /^4 commits/);
+    assert.match(detail, /The deploy window is closed \(release freeze\): the start will be refused\./);
+    assert.match(detail, /Rule "weekend" says hold\./);
+    assert.match(detail, /Over the monthly budget: \$61\.5 of \$50 spent\./);
+    assert.match(detail, /Risk: high · a migration: db\/001\.sql · the lockfile changed/);
+    assert.match(detail, /Your checklist: smoke test the checkout/);
+    assert.doesNotMatch(cliCalls(), /deploy-json/);
+  } finally { delete process.env.DEPLOYS_FAKE_FREEZE_CLOSED; }
+});
+
+test("a CLI without preview: the plain question", async () => {
+  process.env.DEPLOYS_FAKE_PREVIEW_OLD = "1";
+  try {
+    const c = await ready();
+    vs.answers.warning.push(undefined);
+    await c.deploy(project(c, "app-web"));
+    assert.doesNotMatch(String(vs.calls.find((x) => x.kind === "warning")!.args[1].detail), /Risk|\n/);
+  } finally { delete process.env.DEPLOYS_FAKE_PREVIEW_OLD; }
+});
+
+test("with previewBeforeDeploy off, preview is not read", async () => {
+  vs.settings.previewBeforeDeploy = false;
+  const c = await ready();
+  vs.answers.warning.push(undefined);
+  await c.deploy(project(c, "app-web"));
+  assert.doesNotMatch(cliCalls(), /^preview$/m);
+});
+
+// ---- recent deploys (the journal) ----
+
+test("recent deploys: every project's entries, newest first; picking one opens its actions; it only reads", async () => {
+  const c = await ready();
+  vs.answers.pick.push("app-web", undefined);
+  await c.recent();
+  assert.match(cliCalls(), /timeline\n--days\n7\n--limit\n200\n--json/);
+  const picks = vs.calls.filter((x) => x.kind === "pick");
+  assert.deepEqual(picks[0].args[0], ["$(error) app-web", "$(history) api", "$(rocket) blog", "$(rocket) elsewhere"]);
+  assert.match(String(picks[1].args[1].title), /^app-web \(Vercel\)$/);
+  assert.doesNotMatch(cliCalls(), /deploy-json|rollback|cancel/);
+});
+
+test("recent deploys: only this repo's projects when the folder matches one", async () => {
+  vs.workspace.workspaceFolders = [{ uri: { scheme: "file", fsPath: dir } }];
+  execFileSync("git", ["init", "-q", dir]);
+  execFileSync("git", ["-C", dir, "remote", "add", "origin", "git@github.com:me/blog.git"]);
+  const c = await ready();
+  vs.answers.pick.push(undefined);
+  await c.recent();
+  assert.deepEqual(vs.calls.find((x) => x.kind === "pick")!.args[0], ["$(rocket) blog"]);
+});
+
+test("recent deploys: an unreadable journal is said", async () => {
+  process.env.DEPLOYS_FAKE_TIMELINE_FAIL = "1";
+  try {
+    const c = await ready();
+    await c.recent();
+    assert.deepEqual(said("error"), ["The journal could not be read (deploys timeline)."]);
+  } finally { delete process.env.DEPLOYS_FAKE_TIMELINE_FAIL; }
 });

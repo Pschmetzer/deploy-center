@@ -184,18 +184,28 @@ verify_main() {
     [ "$need" -le "$tries" ] || die "--need $need is more than --tries $tries: no check could pass"
     # The check failed when this many answers are bad (with the defaults: all three).
     badlimit=$((tries - need + 1))
+    [ "$every" != 0 ] || [ "$tries" = 1 ] || echo "verify: --every 0 asks all $tries times with no pause, so they see the same moment" >&2
     case "$after" in ''|*[!0-9]*) die "--rollback-after takes seconds, a number";; esac
     after="$((10#$after))"   # 08 is eight: bash would read it as a bad octal number mid-countdown
     # "<p>:<name>" works too: the platform from it, the bare name for its API.
     # The platform's own id for its calls, the bare name for people and the journal.
     safe_arg "$p"; resolve "$p"; plat="$PLAT"; vid="$PID"; p="$PNAME"
     # A check while the build still runs would test what was live before.
+    # nothing_checked <reason> <message>: exit 3 as before; --json says which of the ways to "nothing checked" it was.
+    nothing_checked() {
+      [ "${json:-0}" != 1 ] || jq -nc --arg p "$p" --arg r "$1" '{project:$p, checked:false, reason:$r, healthy:null, rolledBack:false, cancelled:false}'
+      die "$2"
+    }
     wrc=0; "$SELF" watch "$plat:$p" --timeout "$wto" >&2 || wrc=$?
-    [ "$wrc" != 4 ] || die "The newest deploy of $p did not finish within $wto (--watch-timeout); nothing was checked"
-    [ "$wrc" = 0 ] || die "The newest deploy of $p is not live; nothing to check"
+    case "$wrc" in
+      0) ;;
+      4) nothing_checked watch-timeout "The newest deploy of $p did not finish within $wto (--watch-timeout); nothing was checked" ;;
+      3) nothing_checked unreachable "The newest deploy of $p could not be asked about; nothing was checked" ;;
+      *) nothing_checked not-live "The newest deploy of $p is not live; nothing to check" ;;
+    esac
     # A failed lookup is "no address known", with the hint below, not a silent stop.
     [ -n "$url" ] || url="$(site_url_of "$vid" "$plat")" || url=""
-    [ -n "$url" ] || die "No address known for $p (give one with --url)"
+    [ -n "$url" ] || nothing_checked no-address "No address known for $p (give one with --url)"
     # FEA-033: without --path, the project's `checks` in deploy-center.json (["/health",
     # {"path":"/api","expect":"2xx"}]) are each asked; one failing fails the check. HTTP only:
     # a shared file never names a command to run here.
@@ -226,9 +236,11 @@ verify_main() {
         c="$(curl -sS -o /dev/null -w '%{http_code}' --proto =http,https --proto-redir =https --connect-timeout 5 --max-time "$mtime" -A "DeployCenter (verify)" "$ctarget" 2>/dev/null)" || true
         case "${c:-000}" in 000|5*) sleep 2; w=$((w + 2)) ;; *) break ;; esac
       done
+      # The body is kept only for --match, and then no more than 10 MB of it: a huge answer must not fill the disk.
+      local keep=(-o /dev/null); [ -z "$vmatch" ] || keep=(--max-filesize 10485760 -o "$vd/$n.body")
       for ((i = 1; i <= tries; i++)); do
-        rc=0; why=""
-        c="$(curl -sS -o "$vd/$n.body" -D "$vd/$n.hdr" -w '%{http_code}' --proto =http,https --proto-redir =https ${cfollow[@]+"${cfollow[@]}"} ${rcargs[@]+"${rcargs[@]}"} --connect-timeout 10 --max-time "$mtime" -A "DeployCenter (verify)" "$ctarget" 2>"$vd/$n.err")" || rc=$?
+        rc=0; why=""; : > "$vd/$n.body"
+        c="$(curl -sS "${keep[@]}" -D "$vd/$n.hdr" -w '%{http_code}' --proto =http,https --proto-redir =https ${cfollow[@]+"${cfollow[@]}"} ${rcargs[@]+"${rcargs[@]}"} --connect-timeout 10 --max-time "$mtime" -A "DeployCenter (verify)" "$ctarget" 2>"$vd/$n.err")" || rc=$?
         [ -n "$c" ] || c=000
         # Why there was no answer, in words: not found, refused, timed out, a TLS problem.
         if [ "$c" = 000 ]; then case "$rc" in
@@ -240,7 +252,7 @@ verify_main() {
           case "$cexp" in *xx) [ "${c:0:1}" = "${cexp:0:1}" ] || bad=1 ;; *) [ "$c" = "$cexp" ] || bad=1 ;; esac
         else case "$c" in 000|5*) bad=1;; 4*) [ -z "$cpath" ] || bad=1;; esac; fi
         # --match <text>: the answer must hold it; --header 'Name: part': a header must have it.
-        if [ "$bad" = 0 ] && [ -n "$vmatch" ] && ! head -c 1048576 "$vd/$n.body" 2>/dev/null | grep -qF -- "$vmatch"; then bad=1; why="the answer does not contain \"$vmatch\""; fi
+        if [ "$bad" = 0 ] && [ -n "$vmatch" ] && ! head -c 1048576 "$vd/$n.body" 2>/dev/null | grep -qF -- "$vmatch"; then bad=1; why="the answer does not contain \"$vmatch\""; [ "$rc" != 63 ] || why="the answer is over 10 MB: --match could not read it"; fi
         if [ "$bad" = 0 ] && [ -n "$vheader" ]; then
           chdr="$(tr -d '\r' < "$vd/$n.hdr" 2>/dev/null | awk 'BEGIN { RS = ""; ORS = "\n" } { b = $0 } END { print b }')"
           printf '%s\n' "$chdr" | grep -iqF -- "${vheader%%:*}:" && printf '%s\n' "$chdr" | grep -i -- "^${vheader%%:*}:" | grep -iqF -- "$(printf '%s' "${vheader#*:}" | sed 's/^ *//')" \
@@ -250,12 +262,23 @@ verify_main() {
         echo "$(date +%H:%M:%S)  $c${why:+ ($why)}  $ctarget" >> "$log"
         [ "$i" = "$tries" ] || sleep "$every"
       done
+      # Without a path a 404 passes (only 5xx and no answer fail), but it often means the address is wrong.
+      case " $ccodes " in *" 404 "*) [ -n "$cpath$cexp" ] || echo "Note: $ctarget answers 404. That does not fail the check without --path, but the address may be wrong (--url, --path)." >> "$log" ;; esac
       # --cert-days N: the TLS certificate must be good for N more days (the check fails, it is not rolled back for it alone... it is a failed check).
       if [ -n "$certdays" ]; then
         case "$ctarget" in https://*)
           if command -v openssl >/dev/null 2>&1; then
-            local h="${ctarget#https://}"; h="${h%%/*}"; h="${h##*@}"; local port=443; case "$h" in *:*) port="${h##*:}"; h="${h%%:*}" ;; esac
-            if ! openssl s_client -connect "$h:$port" -servername "$h" </dev/null 2>/dev/null | openssl x509 -noout -checkend $((certdays * 86400)) >/dev/null 2>&1; then
+            local h="${ctarget#https://}"; h="${h%%[/?#]*}"; h="${h##*@}"; local port=443 at sni=()
+            # [::1] and [::1]:8443: an IPv6 address has colons of its own and stands in brackets.
+            case "$h" in
+              \[*\]:*) port="${h##*]:}"; h="${h#[}"; h="${h%%]*}" ;;
+              \[*\]) h="${h#[}"; h="${h%]}" ;;
+              *:*) port="${h##*:}"; h="${h%%:*}" ;;
+            esac
+            # A server name (SNI) is sent for names only, never for an address.
+            case "$h" in *:*) at="[$h]:$port" ;; *) at="$h:$port"; case "$h" in *[!0-9.]*) sni=(-servername "$h") ;; esac ;; esac
+            # At most 10 s: openssl has no timeout of its own and can hang on a half-open connection.
+            if ! with_timeout 10 openssl s_client -connect "$at" ${sni[@]+"${sni[@]}"} </dev/null 2>/dev/null | openssl x509 -noout -checkend $((certdays * 86400)) >/dev/null 2>&1; then
               cbad=$tries; whys="$whys${whys:+; }the certificate of $h ends within $certdays days (or could not be read)"
               echo "$(date +%H:%M:%S)  cert  $h: ends within $certdays days (or could not be read)" >> "$log"
             fi

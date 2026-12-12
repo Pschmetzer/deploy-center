@@ -3,6 +3,7 @@
 #
 #   deploys repos status [--no-fetch] [--json]   what each checkout is and what a sync would do (changes nothing)
 #   deploys repos sync [--yes] [--json]          without --yes the same report; with --yes it does it
+#   deploys repos unpushed [--json]              local branches whose commits are on no remote (changes nothing)
 #   deploys repos last [--json]                  the result of the last run (repos-last.json), no git, no network
 #   deploys repos schedule on|off|status         a LaunchAgent: `repos sync --yes` every 30 minutes and at login
 #   deploys repos clean [--yes] [--json]         merged worktrees and branches (the weekly cleanup, below); schedule on|off
@@ -26,7 +27,8 @@
 #
 # Which repos: repos.json in the config folder {"roots":["~/Code"],"repos":["~/x"],"skip":["name"]};
 # without it the roots of clean.json; without that ~/Documents/Claude. A repo is a folder directly under a
-# root with a .git folder (a linked worktree has a .git file and belongs to its main checkout).
+# root with a .git folder (a linked worktree has a .git file and belongs to its main checkout); "depth": 2 looks
+# one folder further down (~/Code/org/repo). "skip" takes names, paths and patterns ("archive-*").
 # The last result goes to repos-last.json (the app and the MCP server read it).
 # Sourced by deploys; uses die, journal_add, job_on, job_off, job_plist, lock_clear_stale and CONFIG_DIR.
 
@@ -38,19 +40,39 @@ repos_cfg() {  # repos_cfg <file> <jq path>
   jq -r "$2 // empty" "$CONFIG_DIR/$1" 2>/dev/null || true
 }
 
+repos_find() {  # repos_find <folder> <depth>: folders with a .git folder, not looked into further
+  local d
+  for d in "$1"/*/; do
+    d="${d%/}"
+    if [ -d "$d/.git" ]; then echo "$d"
+    elif [ "$2" -gt 1 ] && [ ! -e "$d/.git" ] && [ "${d##*/}" != node_modules ]; then repos_find "$d" $(($2 - 1)); fi
+  done
+}
+repos_skipped() {  # repos_skipped <repo path> <skip pattern>...: a name or path, or a pattern like archive-*
+  local d="$1" p b; shift
+  for p in "$@"; do
+    p="${p/#\~/$HOME}"
+    [ "${d##*/}" != "$p" ] && [ "$d" != "$p" ] || return 0
+    # ${x##pattern} leaves nothing when the pattern matches all of x (unquoted on purpose: it is a pattern).
+    b="${d##*/}"
+    [ -n "${b##$p}" ] && [ -n "${d##$p}" ] || return 0
+  done
+  return 1
+}
 repos_list() {  # one absolute repo path per line
-  local roots=() r d skip
+  local roots=() r d skip=() depth
   while IFS= read -r r; do [ -n "$r" ] && roots+=("${r/#\~/$HOME}"); done < <(repos_cfg repos.json '.roots[]?')
   if [ ${#roots[@]} -eq 0 ] && [ -z "$(repos_cfg repos.json '.repos[]?')" ]; then
     while IFS= read -r r; do [ -n "$r" ] && roots+=("${r/#\~/$HOME}"); done < <(repos_cfg clean.json '.roots[]?')
     [ ${#roots[@]} -gt 0 ] || roots=("$HOME/Documents/Claude")
   fi
-  skip=" $(repos_cfg repos.json '.skip[]?' | tr '\n' ' ') "
+  while IFS= read -r r; do [ -z "$r" ] || skip+=("$r"); done < <(repos_cfg repos.json '.skip[]?')
+  depth="$(repos_cfg repos.json '.depth')"; case "$depth" in [1-4]) ;; *) depth=1 ;; esac
   {
-    for r in "${roots[@]}"; do for d in "$r"/*/; do d="${d%/}"; [ -d "$d/.git" ] && echo "$d"; done; done
+    for r in "${roots[@]}"; do repos_find "$r" "$depth"; done
     repos_cfg repos.json '.repos[]?' | while IFS= read -r d; do d="${d/#\~/$HOME}"; [ -d "$d/.git" ] && echo "${d%/}"; done
   } | awk '!seen[$0]++' | while IFS= read -r d; do
-    case "$skip" in *" $(basename "$d") "*|*" $d "*) ;; *) echo "$d" ;; esac
+    repos_skipped "$d" ${skip[@]+"${skip[@]}"} || echo "$d"
   done
 }
 
@@ -87,7 +109,13 @@ repos_pr_merged() {  # repos_pr_merged <repo> <branch> <commit>
     (cd "$1" && GH_PROMPT_DISABLED=1 perl -e 'alarm 30; exec @ARGV' gh pr list --state merged --limit 200 \
       --json headRefName,headRefOid -q '.[] | "\(.headRefName)\t\(.headRefOid)"' > "$c/list" 2>/dev/null) || : > "$c/list"
   fi
-  grep -qxF "$2"$'\t'"$3" "$c/list"
+  grep -qxF "$2"$'\t'"$3" "$c/list" && return 0
+  # A full list means older merged pull requests are not in it: ask for this branch, 20 times per repo at most.
+  [ "$(grep -c . "$c/list")" -ge 200 ] || return 1
+  if [ -f "$c/asked" ] && [ "$(grep -c . "$c/asked")" -ge 20 ]; then return 1; fi
+  echo "$2" >> "$c/asked"
+  (cd "$1" && GH_PROMPT_DISABLED=1 perl -e 'alarm 30; exec @ARGV' gh pr list --state merged --head "$2" \
+    --json headRefOid -q '.[].headRefOid' 2>/dev/null) | grep -qxF "$3"
 }
 repos_merged() {  # repos_merged <repo> <base ref> <branch> <commit>
   repos_in_base "$1" "$2" "$4" || repos_pr_merged "$1" "$3" "$4"
@@ -130,14 +158,20 @@ repos_active() {  # repos_active <repo>
 
 # No --prune here: the remote-tracking ref of a branch deleted on origin is what shows that every commit of it
 # was pushed. repos_one prunes after a sync has decided (and not while a switch is still waiting).
+# A read from origin that never asks anybody for anything: no terminal prompt, no askpass window (also not one
+# set in core.askPass or by a credential manager), ssh in batch mode. It ends after <seconds>.
+repos_remote() {  # repos_remote <seconds> <repo> <git arguments>...
+  local t="$1" repo="$2"; shift 2
+  GIT_TERMINAL_PROMPT=0 GIT_ASKPASS="" SSH_ASKPASS="" GCM_INTERACTIVE=never \
+    GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes}" \
+    perl -e 'alarm shift; exec @ARGV' "$t" git -c core.askPass= -C "$repo" "$@" </dev/null
+}
 repos_fetch() {  # repos_fetch <repo>: git's message on stdout when it fails
-  GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes}" \
-    perl -e 'alarm 60; exec @ARGV' git -C "$1" fetch -q origin </dev/null 2>&1 >/dev/null
+  { repos_remote 60 "$1" fetch -q origin >/dev/null; } 2>&1
 }
 
 repos_gone() {  # repos_gone <repo> <refs/heads/name>: origin answered and does not have it
-  local ls; ls="$(GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes}" \
-    perl -e 'alarm 30; exec @ARGV' git -C "$1" ls-remote --heads origin "$2" </dev/null 2>/dev/null)" || return 1
+  local ls; ls="$(repos_remote 30 "$1" ls-remote --heads origin "$2" 2>/dev/null)" || return 1
   [ -z "$ls" ]
 }
 
@@ -147,12 +181,12 @@ repos_default() {  # repos_default <repo>: main, master or what origin/HEAD name
   for h in main master; do git -C "$1" rev-parse -q --verify "origin/$h" >/dev/null && { echo "$h"; return; }; done
 }
 
-# Out: TSV, one row per repo: name path branch default state action behind ahead note worktrees
+# Out: one row per repo, fields split by \037 (a tab or other odd character in a folder name stays in its field): name path branch default state action behind ahead note worktrees
 #   state  current | updated | switched | behind | merged | unmerged | diverged | detached | needs-hand | error | no-remote
 repos_one() {  # repos_one <repo> <apply 0|1> <fetch 0|1>
   local repo="$1" apply="$2" fetch="$3" name br def base up="" upgone=0 st="" act="" note="" behind=0 ahead=0 wtn=0 head lr lb
   name="$(basename "$repo")"; REPOS_PR_CACHE="$(mktemp -d)"
-  out() { rm -rf "$REPOS_PR_CACHE"; printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$repo" "${br:-}" "${def:-}" "$st" "$act" "$behind" "$ahead" "$(printf '%s' "$note" | tr '\t\n' '  ')" "$wtn"; }
+  out() { rm -rf "$REPOS_PR_CACHE"; printf '%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\n' "$name" "$repo" "${br:-}" "${def:-}" "$st" "$act" "$behind" "$ahead" "$(printf '%s' "$note" | tr '\037\n' '  ')" "$wtn"; }
   git -C "$repo" remote get-url origin >/dev/null 2>&1 || { st=no-remote; note="no remote origin"; out; return; }
   br="$(git -C "$repo" symbolic-ref -q --short HEAD 2>/dev/null || true)"
   local fetched=1 ferr=""
@@ -171,15 +205,15 @@ repos_one() {  # repos_one <repo> <apply 0|1> <fetch 0|1>
   lr="$(git -C "$repo" rev-list --left-right --count "$base...HEAD" 2>/dev/null || echo "0 0")"
   behind="$(printf '%s' "$lr" | awk '{print $1+0}')"; ahead="$(printf '%s' "$lr" | awk '{print $2+0}')"
 
-  local hands_off=0
+  local hands_off=0 pc="" clean=1
   if [ "$fetched" = 0 ]; then
     st=error; apply=0
   elif repos_busy "$repo"; then
     st=needs-hand; hands_off=1; note="${note:+$note; }a merge, rebase or cherry-pick is running"
   elif [ -n "$(git -C "$repo" diff --name-only --diff-filter=U 2>/dev/null | head -n 1)" ]; then
     st=needs-hand; hands_off=1; note="${note:+$note; }conflicts"
-  elif repos_dirty "$repo"; then
-    local pc nm nu; pc="$(git -C "$repo" status --porcelain 2>/dev/null || true)"
+  elif { pc="$(git -C "$repo" status --porcelain 2>/dev/null)" || clean=0; [ "$clean" = 0 ] || [ -n "$pc" ]; }; then
+    local nm nu
     nu="$(printf '%s\n' "$pc" | grep -c '^??' || true)"; nm="$(printf '%s\n' "$pc" | grep -v '^??' | grep -c . || true)"
     local ex; ex="$(printf '%s\n' "$pc" | sed -n 's/^?? //p' | head -n 3 | tr '\n' ' ' | sed 's/ $//')"
     st=needs-hand; note="${note:+$note; }uncommitted changes ($nm changed, $nu untracked$([ -z "$ex" ] || echo ": $ex"))"
@@ -262,7 +296,7 @@ repos_worktrees() {  # repos_worktrees <repo> <base ref> <apply>
 }
 
 repos_main() {
-  local cmd="${1:-status}" apply=0 fetch=1 yes=0
+  local cmd="${1:-status}" apply=0 fetch=1 yes=0 only="" want=""
   [ $# -eq 0 ] || shift
   case "$cmd" in
     schedule) repos_schedule "$@"; return ;;
@@ -270,18 +304,26 @@ repos_main() {
     stranded|rescue) declare -F stranded_main >/dev/null || die "deploys repos $cmd needs lib/stranded.sh"
       if [ "$cmd" = stranded ]; then stranded_main "$@"; return; fi
       case "${1:-} $* " in "schedule "*) shift; stranded_schedule "$@" ;; *" --auto "*) stranded_auto "$@" ;; *) stranded_rescue "$@" ;; esac; return ;;
+    unpushed) repos_unpushed "$@"; return ;;
     status|sync) ;;
     last)
       [ -f "$CONFIG_DIR/repos-last.json" ] || { [ "${json:-0}" = 1 ] && echo '{"ranAt":null,"repos":[]}' || echo "No run yet: deploys repos status"; return 0; }
       cat "$CONFIG_DIR/repos-last.json"; return 0 ;;
-    *) die "Usage: deploys repos status [--no-fetch] [--json] | repos sync [--yes] [--json] | repos last | repos schedule on|off|status | repos stranded [--json] | repos rescue <folder> [--yes] | repos rescue --auto [--yes] | repos rescue schedule on|off|status | repos clean [--yes] | repos clean schedule on|off|status" ;;
+    *) die "Usage: deploys repos status [--no-fetch] [--only <state>] [--name <repo>] [--json] | repos sync [--yes] [--json] | repos unpushed [--json] | repos last | repos schedule on|off|status | repos stranded [--json] | repos rescue <folder> [--yes] | repos rescue --auto [--yes] | repos rescue schedule on|off|status | repos clean [--yes] | repos clean schedule on|off|status" ;;
   esac
   while [ $# -gt 0 ]; do
     case "$1" in
       --yes) yes=1 ;; --no-fetch) fetch=0 ;; --json) json=1 ;;
+      --only) only="${2:-}"; shift
+        case "$only" in current|updated|switched|behind|merged|unmerged|diverged|detached|needs-hand|error|no-remote) ;;
+          *) die "--only takes a state: needs-hand, behind, merged, unmerged, current, updated, switched, diverged, detached, no-remote or error" ;; esac ;;
+      --name) want="${2:-}"; shift; [ -n "$want" ] || die "--name needs the folder name of a repo" ;;
       *) die "Unknown option $1 for deploys repos $cmd" ;;
     esac; shift
   done
+  if [ -n "$want" ] && ! repos_list | awk -v n="$want" '{ b = $0; sub(/.*\//, "", b) } b == n { f = 1 } END { exit !f }'; then
+    die "No repo named $want (deploys repos status lists them)"
+  fi
   [ "$cmd" = sync ] && [ "$yes" = 1 ] && apply=1
   mkdir -p "$CONFIG_DIR/locks"
   local lock="$CONFIG_DIR/locks/repos.lock"
@@ -300,6 +342,7 @@ repos_main() {
   # A few repos at a time (each its own row file, joined in order): fetches wait on the network, not the Mac.
   local rows r i=0 par="${DEPLOYS_REPOS_PARALLEL:-6}" parts; rows="$(mktemp)"; parts="$(mktemp -d)"
   while IFS= read -r r; do
+    [ -z "$want" ] || [ "${r##*/}" = "$want" ] || continue
     i=$((i+1)); printf '%s' "$r" > "$parts/$(printf '%05d' "$i").path"
     ( repos_one "$r" "$apply" "$fetch" > "$parts/$(printf '%05d' "$i")" ) &
     [ $((i % par)) -ne 0 ] || wait
@@ -310,12 +353,12 @@ repos_main() {
     [ -e "$f" ] || continue; p="$(cat "$f")"
     # A repo whose look failed half-way still gets its row instead of quietly dropping out of the report.
     if [ -s "${f%.path}" ]; then cat "${f%.path}"
-    else printf '%s\t%s\t\t\terror\t\t0\t0\tcould not be read (git failed)\t0\n' "$(basename "$p")" "$p"; fi
+    else printf '%s\037%s\037\037\037error\037\0370\0370\037could not be read (git failed)\0370\n' "$(basename "$p")" "$p"; fi
   done > "$rows"
   rm -rf "$parts"
   local res
   res="$(jq -Rn --argjson applied "$apply" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
-    [inputs | split("\t") | {name:.[0], path:.[1], branch:.[2], default:.[3], state:.[4], action:.[5],
+    [inputs | split("\u001f") | {name:.[0], path:.[1], branch:.[2], default:.[3], state:.[4], action:.[5],
       behind:(.[6]|tonumber), ahead:(.[7]|tonumber), note:.[8], worktrees:(.[9]|tonumber),
       needsHand:(.[4] as $s | ["needs-hand","diverged","error"] | index($s) != null)}] as $r |
     {ranAt:$at, applied:($applied==1), repos:$r,
@@ -323,7 +366,8 @@ repos_main() {
        needsHand:([$r[]|select(.needsHand)]|length), unmerged:([$r[]|select(.state=="unmerged")]|length),
        worktrees:([$r[].worktrees]|add // 0)}}' < "$rows")"
   rm -f "$rows"; rmdir "$lock" 2>/dev/null || true; trap_pop
-  printf '%s\n' "$res" > "$CONFIG_DIR/repos-last.json.tmp" && mv -f "$CONFIG_DIR/repos-last.json.tmp" "$CONFIG_DIR/repos-last.json"
+  # A run over one repo is not "the last result": the app and the MCP server read that file as all of them.
+  [ -n "$want" ] || { printf '%s\n' "$res" > "$CONFIG_DIR/repos-last.json.tmp" && mv -f "$CONFIG_DIR/repos-last.json.tmp" "$CONFIG_DIR/repos-last.json"; }
   if [ "$apply" = 1 ]; then
     local s; s="$(printf '%s' "$res" | jq -r '.summary | "\(.updated) updated, \(.worktrees) worktrees removed, \(.needsHand) need you"')"
     printf '%s' "$res" | jq -r '.repos[] | select(.state=="switched" or .state=="updated") | "\(.name): \(.action)"' | while IFS= read -r r; do
@@ -331,13 +375,41 @@ repos_main() {
     done
     journal_add cli repos live "Repo upkeep: $s" 2>/dev/null || true
   fi
-  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$res"; return 0; fi
-  printf '%s' "$res" | jq -r '
+  # --only narrows what is shown, after the whole run; "needs-hand" is everything counted as "need you".
+  local shown="$res"
+  [ -z "$only" ] || shown="$(printf '%s' "$res" | jq -c --arg s "$only" '.repos |= map(select(if $s == "needs-hand" then .needsHand else .state == $s end))')"
+  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$shown"; return 0; fi
+  printf '%s' "$shown" | jq -r '
     def icon: {current:"ok ", updated:"up ", switched:"up ", behind:"-> ", merged:"-> ", unmerged:".. ",
       detached:".. ", "no-remote":".. ", diverged:"!! ", "needs-hand":"!! ", error:"!! "}[.] // "   ";
     .repos[] | "\(.state|icon) \(.name)  [\(.branch // "-")]  \(.state)\(if .action != "" then "  " + .action else "" end)\(if .worktrees > 0 then "  worktrees: \(.worktrees)" else "" end)\(if .note != "" then "  (" + .note + ")" else "" end)"'
   printf '%s' "$res" | jq -r 'if .applied then .summary | "\(.repos) repos: \(.updated) updated, \(.worktrees) worktrees removed, \(.needsHand) need you."
     else .summary | "\(.repos) repos, \(.needsHand) need you. Nothing was changed. To do it: deploys repos sync --yes" end'
+}
+
+# Local branches with commits that are on no remote and not in origin's default branch: what a lost disk or
+# a careless `git branch -D` would take. Reads the checkouts only (no fetch), changes nothing.
+repos_unpushed() {
+  local a r def b h n res rows
+  for a in "$@"; do case "$a" in --json) json=1 ;; *) die "Usage: deploys repos unpushed [--json]" ;; esac; done
+  rows="$(mktemp)"
+  while IFS= read -r r; do
+    # Most repos have nothing: one look for the whole repo before one per branch.
+    [ -n "$(git -C "$r" rev-list -n 1 --branches --not --remotes 2>/dev/null)" ] || continue
+    def="$(repos_default "$r" || true)"
+    while IFS=$'\t' read -r b h; do
+      n="$(git -C "$r" rev-list --count "$h" --not --remotes 2>/dev/null || echo 0)"
+      [ "$n" != 0 ] || continue
+      [ -z "$def" ] || ! repos_in_base "$r" "origin/$def" "$h" || continue
+      jq -nc --arg name "${r##*/}" --arg path "$r" --arg branch "$b" --arg commit "$h" --argjson n "$n" \
+        '{name:$name, path:$path, branch:$branch, commits:$n, commit:$commit}' >> "$rows"
+    done < <(git -C "$r" for-each-ref --format='%(refname:short)%09%(objectname)' refs/heads/ 2>/dev/null)
+  done < <(repos_list)
+  res="$(jq -sc '{branches: .}' < "$rows")"; rm -f "$rows"
+  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$res"; return 0; fi
+  printf '%s' "$res" | jq -r 'if (.branches | length) == 0 then "Every local commit is on a remote."
+    else (.branches[] | "  \(.name)  [\(.branch)]  \(.commits) commits on no remote"),
+      "\(.branches | length) branches hold work that is only on this computer." end'
 }
 
 repos_schedule() {
@@ -348,7 +420,8 @@ repos_schedule() {
     off) job_off "$REPOS_LABEL"; echo "Repo upkeep schedule is off." ;;
     status)
       if [ -f "$(job_plist "$REPOS_LABEL")" ]; then echo "on (every 30 minutes and at login)"; else echo "off"; fi
-      [ ! -f "$CONFIG_DIR/repos-last.json" ] || jq -r '"last run \(.ranAt): \(.summary.repos) repos, \(.summary.needsHand) need you"' "$CONFIG_DIR/repos-last.json" 2>/dev/null || true ;;
+      [ ! -f "$CONFIG_DIR/repos-last.json" ] || jq -r '"last run \(.ranAt): \(.summary.repos) repos, \(.summary.needsHand) need you",
+        (.repos[] | select(.state == "error") | "  failed: \(.name): \(.note)")' "$CONFIG_DIR/repos-last.json" 2>/dev/null || true ;;
     *) die "Usage: deploys repos schedule on|off|status" ;;
   esac
 }
@@ -449,13 +522,21 @@ repos_clean() {
   mkdir "$lock" 2>/dev/null || { echo "A repos run is going on; try again in a minute." >&2; [ "${json:-0}" != 1 ] || echo '{"ranAt":null,"busy":true}'; return 0; }
   trap_add "rmdir '$lock' 2>/dev/null || true"
   local GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS
-  local live sess rows r; live="$(STRANDED_STRICT=1 stranded_live_cwds 2>/dev/null)" || {
+  local live sess rows r i=0 par="${DEPLOYS_REPOS_PARALLEL:-6}" parts f; live="$(STRANDED_STRICT=1 stranded_live_cwds 2>/dev/null)" || {
     rmdir "$lock" 2>/dev/null || true; trap_pop
     echo "Not now: claude agents --json gave no answer, so it is unclear which worktrees are in use." >&2
     [ "${json:-0}" != 1 ] || echo '{"ranAt":null,"skipped":"claude agents --json gave no answer"}'; return 0; }
   sess="$(stranded_sessions 2>/dev/null || echo '{}')"; [ -n "$sess" ] || sess='{}'
-  rows="$(mktemp)"
-  while IFS= read -r r; do repos_clean_one "$r" "$yes" "$live" "$sess" >> "$rows"; done < <(repos_list)
+  rows="$(mktemp)"; parts="$(mktemp -d)"
+  # A few repos at a time, as in sync: each its own file, joined in the list's order.
+  while IFS= read -r r; do
+    i=$((i+1))
+    ( repos_clean_one "$r" "$yes" "$live" "$sess" > "$parts/$(printf '%05d' "$i")" ) &
+    [ $((i % par)) -ne 0 ] || wait
+  done < <(repos_list)
+  wait
+  for f in "$parts"/*; do [ ! -e "$f" ] || cat "$f"; done > "$rows"
+  rm -rf "$parts"
   local res
   res="$(jq -sc --argjson applied "$yes" --argjson rescued "${rescued:-0}" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
     {ranAt: $at, applied: ($applied == 1), rescued: $rescued,

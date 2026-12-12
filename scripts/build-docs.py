@@ -455,10 +455,11 @@ def page_list():
 
 
 def german_pages(pages):
-    """A German twin for every docs page that has a docs/<NAME>.de.md: /de/docs/<slug>/. Pages without one stay English only."""
+    """A German twin for every docs page that has a <NAME>.de.md next to it (docs/, and integrations/ for VERIFY.md):
+    /de/docs/<slug>/. Pages without one stay English only."""
     out = []
     for p in pages:
-        if not p.source.startswith("docs/") or not p.source.endswith(".md") or p.source.endswith(".de.md"):
+        if not p.source.startswith(("docs/", "integrations/")) or not p.source.endswith(".md") or p.source.endswith(".de.md"):
             continue
         de = p.source[:-3] + ".de.md"
         if not os.path.isfile(os.path.join(ROOT, de)):

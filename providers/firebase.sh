@@ -72,7 +72,7 @@ FIREBASE_JQ='
     else null end;
   def sid: (.name // "") | split("/") | last;
   def rid: (.name // "") | split("/") | last;
-  def line: if . == null then "none\t\t?" else "\(rid)\t\(.version.status | phase // "")\t\(.version.status // "?")" end;
+  def line: if . == null then "none\t\tnone" else "\(rid)\t\(.version.status | phase // "")\t\(.version.status // "?")" end;
 '
 
 firebase_meta() {
@@ -115,15 +115,27 @@ firebase_has() {
 }
 
 firebase_json() {
-  local sites p s rel rows="" row
+  local sites p s rel rows="" row tmpd lim n=0 pids=()
   p="$(firebase_project)" || die "Firebase: no project"
   sites="$(firebase_sites)" || die "Could not list Firebase Hosting sites"
+  # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
+  tmpd="$(mktemp -d)"; lim=4
+  if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r s; do
     [ -n "$s" ] || continue
-    if rel="$(firebase_releases "$s" 5 2>&1)"; then row="$(jq -nc --arg s "$s" --argjson r "$rel" '{site:$s, rel:$r}')"
-    else row="$(jq -nc --arg s "$s" --arg e "$rel" '{site:$s, rel:[], err:$e}')"; fi
-    rows="$rows$row"$'\n'
+    n=$((n + 1))
+    (
+      if rel="$(firebase_releases "$s" 5 2>&1)"; then row="$(jq -nc --arg s "$s" --argjson r "$rel" '{site:$s, rel:$r}')"
+      else row="$(jq -nc --arg s "$s" --arg e "$rel" '{site:$s, rel:[], err:$e}')"; fi
+      printf '%s\n' "$row" > "$tmpd/$n"
+    ) &
+    pids+=("$!")
+    # Only these jobs are waited for (not others of the calling shell).
+    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
   done < <(printf '%s' "$sites" | jq -r "$FIREBASE_JQ"'(.sites // [])[] | sid')
+  # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
+  wait ${pids[@]+"${pids[@]}"}
+  rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
   jq -n --argjson sites "$sites" --arg p "$p" --slurpfile rows <(printf '%s' "$rows") "$FIREBASE_JQ"'
     ($rows | map({(.site): .}) | add // {}) as $by
     | [($sites.sites // [])[] | . as $s | ($s | sid) as $id | ($by[$id] // {rel:[]}) as $x | ($x.rel[0] // {}) as $new
@@ -134,7 +146,7 @@ firebase_json() {
          lastAt:(($new.releaseTime // $new.version.createTime) | t), lastState:($new.version.status // null),
          lastSha:null, lastMsg:($new.message // null),
          fetchError:($x.err // null), phase:(if $x.err then null else ($new.version.status | phase) end),
-         releaseType:($new.type // null)}]
+         releaseType:($new.type // null), latestId:($new | if .name then rid else null end)}]
     | sort_by(.name | ascii_downcase)'
 }
 
@@ -182,14 +194,45 @@ firebase_status() {
   printf '%s' "$r" | jq -e 'type == "object" and ((.name // "") != "")' >/dev/null 2>&1 || die "Firebase answered without a release for $d"
   printf '%s\n' "$r" | jq -r "$FIREBASE_JQ"'line'
 }
-firebase_cli_status() { firebase_call GET "/sites/$1/channels/live/releases/$2"; }
+firebase_cli_status() {
+  firebase_valid "${1:-}" && firebase_valid "${2:-}" || die "Usage: status <site> <release id>"
+  firebase_call GET "/sites/$1/channels/live/releases/$2" || die "Firebase: could not read release $2"
+}
 
 firebase_latest() {
   local rel
   rel="$(firebase_releases "$1" 1)" || die "Firebase: could not read the releases of $1"
   printf '%s' "$rel" | jq -r "$FIREBASE_JQ"'.[0] // null | line'
 }
-firebase_cli_latest() { firebase_releases "$1" 1 | jq '.[0] // null'; }
+firebase_cli_latest() {
+  local rel
+  rel="$(firebase_releases "${1:-}" 1)" || die "Firebase: could not read the releases of ${1:-}"
+  printf '%s' "$rel" | jq '.[0] // null'
+}
+
+# firebase_cli_previews <site>: the preview channels, newest release first:
+# [{id, pr, branch, url, phase, at, expiresAt}]. The GitHub action names a channel pr<n>-<branch>;
+# other channels keep pr and branch null. Only reads; the live channel is left out.
+firebase_cli_previews() {
+  local site="${1:-}" out pf tok="" n=0
+  firebase_valid "$site" || die "Usage: deploys firebase previews <site>"
+  pf="$(mktemp)"
+  while :; do
+    out="$(firebase_call GET "/sites/$site/channels?pageSize=100${tok:+&pageToken=$tok}")" || { rm -f "$pf"; exit 1; }
+    printf '%s' "$out" | jq -e '(.channels // []) | type == "array"' >/dev/null 2>&1 || { rm -f "$pf"; die "Firebase answered without a channel list for $site"; }
+    printf '%s\n' "$out" >> "$pf"
+    tok="$(printf '%s' "$out" | jq -r '.nextPageToken // ""')"
+    [ -n "$tok" ] || break
+    case "$tok" in *[!A-Za-z0-9._~-]*) rm -f "$pf"; die "Firebase sent a page token that cannot be used" ;; esac
+    n=$((n + 1)); [ "$n" -lt 5 ] || break
+  done
+  jq -s "$FIREBASE_JQ"'[.[].channels // [] | .[] | (.name // "" | split("/") | last) as $id | select($id != "live" and $id != "")
+    | ([$id | capture("^pr(?<n>[0-9]+)-(?<b>.+)$")][0] // null) as $m
+    | {id:$id, pr:($m.n // null | if . then tonumber else null end), branch:($m.b // null), url:(.url // null),
+       phase:(.release.version.status // null | phase), at:((.release.releaseTime // .updateTime // .createTime) | t),
+       expiresAt:(.expireTime | t)}] | sort_by(-(.at // 0))' "$pf"
+  rm -f "$pf"
+}
 
 # firebase_history <site> [n]: the last n releases of the live channel as a table for
 # `deploys history`. Firebase knows no commit: VERSION names the version a release put live,
@@ -206,22 +249,39 @@ firebase_history() {
 }
 
 # Back to the version that was live before: the next older release with another finished version.
-firebase_rollback() {
-  local site="$1" rel target out
+# firebase_rollback_target <site>: the version a rollback makes live again (reads only), as
+# {id, sha, createdAt, wasLive, liveId, version}: the next older release of the live channel with another
+# finished version. Every release of the live channel was live once. firebase_rollback uses it.
+firebase_rollback_target() {
+  local site="${1:-}" rel t
   rel="$(firebase_releases "$site" 10)" || die "Firebase: could not read the releases of $site"
-  target="$(printf '%s' "$rel" | jq -r '(.[0].version.name // "") as $live | [.[1:][] | select(.version.name != $live and .version.status == "FINALIZED")][0].version.name // empty')"
-  [ -n "$target" ] || die "Firebase: $site has no earlier version to go back to"
-  out="$(firebase_release "$site" "$target")" || die "Firebase did not roll $site back"
-  printf '%s' "$out" | jq -ce --arg t "${target##*/}" "$FIREBASE_JQ"'select(type == "object" and (.name // "") != "")
+  t="$(printf '%s' "$rel" | jq -c "$FIREBASE_JQ"'.[0] as $l | ($l.version.name // "") as $live
+    | [.[1:][] | select(.version.name != $live and .version.status == "FINALIZED")][0] // empty
+    | {id:(.version.name | split("/") | last), sha:null, createdAt:((.releaseTime // .version.createTime) | t), wasLive:true,
+       liveId:(($live | split("/") | last) | if . == "" then null else . end), version:.version.name}')"
+  [ -n "$t" ] || die "Firebase: $site has no earlier version to go back to"
+  printf '%s\n' "$t"
+}
+
+# Back to the version that was live before (firebase_rollback_target).
+firebase_rollback() {
+  local site="$1" target ver out
+  target="$(firebase_rollback_target "$site")" || exit 1
+  ver="$(printf '%s' "$target" | jq -r .version)"
+  out="$(firebase_release "$site" "$ver")" || die "Firebase did not roll $site back"
+  printf '%s' "$out" | jq -ce --arg t "${ver##*/}" "$FIREBASE_JQ"'select(type == "object" and (.name // "") != "")
     | {id:rid, state:(.version.status // "CLONING"), phase:((.version.status // "CLONING") | phase), message:"Firebase: going back to version \($t)"}' \
     || die "Firebase answered without a release for the rollback"
 }
 
 firebase_url() {
-  local u
+  local u p
   firebase_valid "$1" || die "Firebase: \"$1\" is not a site id"
   if [ "${2:-}" = --dashboard ]; then echo "https://console.firebase.google.com/project/$(firebase_project)/hosting/sites/$1"; return 0; fi
-  u="$(firebase_sites | jq -r --arg n "$1" "$FIREBASE_JQ"'(.sites // [])[] | select(sid == $n) | .defaultUrl // empty' | head -n 1)" || die "Firebase: could not read $1"
+  # The one site (GET /projects/<p>/sites/<site>), not every page of the site list.
+  p="$(firebase_project)" || die "Firebase: no project"
+  u="$(firebase_call GET "/projects/$p/sites/$1")" || die "Firebase: could not read $1"
+  u="$(printf '%s' "$u" | jq -r 'if type == "object" then .defaultUrl // empty else empty end' 2>/dev/null)" || u=""
   echo "${u:-https://$1.web.app}"
 }
 

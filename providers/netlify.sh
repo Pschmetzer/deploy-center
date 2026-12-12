@@ -345,7 +345,8 @@ netlify_json() {
          lastAt:(($new.published_at // $new.created_at) | t), lastState:($new.state // null),
          lastSha:($live.commit_ref // null),
          lastMsg:(($live.title // null) | if . then split("\n")[0] else null end),
-         fetchError:(._d.fetchError // null), phase:($new.state // null | phase)} ]
+         fetchError:(._d.fetchError // null), phase:($new.state // null | phase),
+         latestId:($new.id // null), latestSha:($new.commit_ref // null)} ]
     | sort_by((.name // "") | ascii_downcase)'
 }
 
@@ -470,6 +471,7 @@ netlify_deploy_json() {
 # netlify_status_json [<site>] <deploy-id>
 netlify_status_json() {
   local d="${2:-$1}" out
+  case "$d" in ''|*[!A-Za-z0-9_-]*) die "Netlify: \"$d\" is not a deploy id" ;; esac
   out="$(netlify_call GET "/deploys/$d")" || die "Netlify: could not read deploy $d"
   echo "$out" | jq "$NETLIFY_JQ"'deploy_out'
 }
@@ -504,7 +506,7 @@ netlify_latest_json() {
 }
 
 # The contract (watch, deploy --wait): deployId<TAB>phase<TAB>state, "none" when there is none.
-NETLIFY_TSV='if . == null then "none\t\t?" else "\(.id // "none")\t\(.phase // "")\t\(.state // "?")" end'
+NETLIFY_TSV='if . == null then "none\t\tnone" else "\(.id // "none")\t\(.phase // "")\t\(.state // "?")" end'
 # A failed or empty read fails here (a pipe would hide it and print nothing with exit 0).
 netlify_status() { local j; j="$(netlify_status_json "$@")" || return 1; [ -n "$j" ] || { echo "Netlify: no answer for the deploy" >&2; return 1; }; printf '%s\n' "$j" | jq -r "$NETLIFY_TSV"; }
 netlify_latest() { local j; j="$(netlify_latest_json "$@")" || return 1; [ -n "$j" ] || { echo "Netlify: no answer for the latest deploy" >&2; return 1; }; printf '%s\n' "$j" | jq -r "$NETLIFY_TSV"; }
@@ -541,24 +543,38 @@ netlify_history() {
 # netlify_cancel [<site>] <deploy-id>
 netlify_cancel() {
   local d="${2:-$1}"
+  case "$d" in ''|*[!A-Za-z0-9_-]*) die "Netlify: \"$d\" is not a deploy id" ;; esac
   netlify_call POST "/deploys/$d/cancel" >/dev/null || die "Netlify: could not cancel $d"
   jq -nc --arg d "$d" '{id:$d, state:"canceled", phase:"canceled", message:"Netlify: deploy \($d) canceled"}'
 }
 
 # Back to the ready production deploy before the one that is live. A restore publishes files
 # Netlify already has: no build, no credits.
-netlify_rollback() {
-  local id info live list prev
+# netlify_rollback_target <site>: the deploy a rollback restores (reads only), as
+# {id, sha, createdAt (epoch s), wasLive, liveId}. `deploys rollback --dry-run` shows it; netlify_rollback
+# restores the same one.
+netlify_rollback_target() {
+  local id info live list t
   id="$(netlify_id_of "$1")" || die "Netlify site $1 not found"
   info="$(netlify_call GET "/sites/$id")" || die "Netlify: could not read $1"
   live="$(echo "$info" | jq -r '.published_deploy.id // empty')"
   list="$(netlify_call GET "/sites/$id/deploys?production=true&state=ready&per_page=20")" || die "Netlify: could not read the deploys of $1"
   # The list is newest first. Only deploys older than the live one count: a newer ready one is
   # what an earlier rollback went back from.
-  prev="$(echo "$list" | jq -r --arg live "$live" '(map(.id) | index($live)) as $i
+  t="$(echo "$list" | jq -c --arg live "$live" "$NETLIFY_JQ"'(map(.id) | index($live)) as $i
     | (if $i == null then . else .[($i + 1):] end)
-    | [.[] | select(.state=="ready" and .id != $live)][0].id // empty')"
-  [ -n "$prev" ] || die "Netlify: $1 has no earlier ready production deploy to go back to"
+    | [.[] | select(.state=="ready" and .id != $live)][0] // empty
+    | {id, sha:(.commit_ref // null), createdAt:(.created_at | t), wasLive:true,
+       liveId:(if $live == "" then null else $live end)}')"
+  [ -n "$t" ] || die "Netlify: $1 has no earlier ready production deploy to go back to"
+  printf '%s\n' "$t"
+}
+
+netlify_rollback() {
+  local id prev
+  prev="$(netlify_rollback_target "$1" | jq -r .id)" || exit 1
+  [ -n "$prev" ] || exit 1
+  id="$(netlify_id_of "$1")" || die "Netlify site $1 not found"
   netlify_call POST "/sites/$id/deploys/$prev/restore" >/dev/null || die "Netlify: could not restore $prev"
   # A restore publishes files Netlify has: live at once, nothing builds.
   jq -nc --arg d "$prev" --arg s "$1" '{id:$d, state:"ready", phase:"ready", message:"Netlify: \($s) is back on deploy \($d)"}'

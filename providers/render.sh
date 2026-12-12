@@ -327,7 +327,10 @@ render_deploy_json() {
 render_status() {
   # Into a variable: an empty answer or a proxy's page must fail here, not print nothing and exit 0
   # (`watch` reads the first line only).
-  local j; j="$(render_call GET "/services/${1:?service id}/deploys/${2:?deploy id}")" || return 1
+  local j
+  case "${1:-}" in ''|*[!A-Za-z0-9_-]*) die "Render: \"${1:-}\" is not a service id" ;; esac
+  case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Render: \"${2:-}\" is not a deploy id" ;; esac
+  j="$(render_call GET "/services/$1/deploys/$2")" || return 1
   echo "$j" | jq -e 'type == "object" and .id' >/dev/null 2>&1 || { echo "Render: no deploy in the answer for ${2}" >&2; return 1; }
   echo "$j" | jq -r "$RENDER_PHASE"'"\(.id)\t\(.status | rphase // "")\t\(.status // "?")"'
 }
@@ -340,6 +343,8 @@ render_latest() {
 }
 
 render_cancel() {
+  case "${1:-}" in ''|*[!A-Za-z0-9_-]*) die "Render: \"${1:-}\" is not a service id" ;; esac
+  case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Render: \"${2:-}\" is not a deploy id" ;; esac
   render_call POST "/services/${1:?service id}/deploys/${2:?deploy id}/cancel" '{}' | jq '{id, state:.status}'
 }
 
@@ -471,7 +476,9 @@ render_cli_deploy() { render_deploy_json "$@" | jq -r '"Render: deploy started (
 
 # render status <service name or srv- id> <deploy id>
 render_cli_status() {
-  local id; id="$(render_id_of "${1:?Usage: deploys render status <service> <deploy id>}")" || exit 1
+  local id
+  case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Usage: deploys render status <service> <deploy id>" ;; esac
+  id="$(render_id_of "${1:?Usage: deploys render status <service> <deploy id>}")" || exit 1
   render_call GET "/services/$id/deploys/${2:?Usage: deploys render status <service> <deploy id>}" | jq '{id, state:.status}'
 }
 
