@@ -17,15 +17,20 @@ import {
   sinceDate,
 } from "./insights";
 import {
+  Caps,
   DeploysErrorKind,
   HistoryEntry,
+  RollbackDry,
   IdleProject,
   PlanProject,
   PlanTotal,
   classify,
   clean,
   cliEnv,
+  helpHasRollbackDry,
   lastLines,
+  parseCaps,
+  parseRollbackDry,
 } from "./text";
 
 // Pure helpers (no Raycast API) live in ./text, so they can be tested with node --test.
@@ -345,10 +350,10 @@ export async function planDetails(): Promise<JsonResult<{ total: PlanTotal | nul
   return { ...r, data: { total, projects: Array.isArray(r.data?.projects) ? r.data.projects : [] } };
 }
 
-// The newest deploys of one project, newest first (`deploys history <project> 5 --json`). Read-only:
-// it is what a rollback would go back to. The rollback itself is done in Deploy Center or the CLI.
+// The newest deploys of one project, newest first (`deploys history <project> 10 --json`). Read-only:
+// it is what a rollback would go back to (previews and failed builds in it are skipped for that).
 export async function history(projectRef: string): Promise<JsonResult<HistoryEntry[]>> {
-  const r = await runJson<HistoryEntry[]>(["history", projectRef, "5", "--json"]);
+  const r = await runJson<HistoryEntry[]>(["history", projectRef, "10", "--json"]);
   return { ...r, data: Array.isArray(r.data) ? r.data : [] };
 }
 
@@ -362,14 +367,26 @@ export async function status(): Promise<JsonResult<StatusProject[]>> {
   return { ...r, data: withRefs<StatusProject>(r.data) };
 }
 
+const NO_CAPS: Caps = { preview: false, rollback: false, cancel: false, sha: false };
+
+// What each platform can do (`deploys providers --json`: local files, no network), read once per command run.
+// A CLI that cannot say leaves every platform at "no": nothing is offered that might not work.
+let capsRead: Promise<Map<string, Caps>> | null = null;
+export function providerCaps(): Promise<Map<string, Caps>> {
+  capsRead ??= run(["providers", "--json"], TIMEOUT.quick).then(
+    (r) => parseCaps(r.stdout) ?? new Map(),
+    () => new Map(),
+  );
+  return capsRead;
+}
+
+export async function capsOf(platform: string): Promise<Caps> {
+  return (await providerCaps()).get(platform) ?? NO_CAPS;
+}
+
 // Whether the platform can deploy a given commit. Unknown counts as no.
 async function pinsCommit(platform: string): Promise<boolean> {
-  try {
-    const { data } = await runJson<{ id?: string; caps?: { sha?: boolean } }[]>(["providers", "--json"]);
-    return Array.isArray(data) && data.some((x) => x?.id === platform && x.caps?.sha === true);
-  } catch {
-    return false;
-  }
+  return (await capsOf(platform)).sha;
 }
 
 // `deploys <platform> deploy-json <name>`: the CLI's provider id as it is (vercel, netlify, …).
@@ -419,6 +436,46 @@ export async function deployChanged(
     );
   }
   return runJson<DeployChangedRow[]>(["deploy-changed", "--yes", "--json"], TIMEOUT.many);
+}
+
+// What a rollback or a stop answered: {id, state, phase} by the provider contract (docs/PROVIDERS.md).
+export interface ChangeResult {
+  id?: string;
+  state?: string;
+  phase?: string;
+}
+
+// Production back to the deploy before the live one: `deploys <platform> rollback <name>`. Only after the person
+// confirmed (ui.tsx asks); the CLI's window, observer mode and journal apply as in a terminal.
+export async function rollback(p: { name: string; platform: string }): Promise<ChangeResult> {
+  const { data } = await runJson<ChangeResult>([p.platform, "rollback", p.name], TIMEOUT.deploy);
+  return data && typeof data === "object" && !Array.isArray(data) ? data : {};
+}
+
+// Stops the build that is running: `deploys <platform> cancel <name>`. Only after the person confirmed.
+export async function cancelBuild(p: { name: string; platform: string }): Promise<ChangeResult> {
+  const { data } = await runJson<ChangeResult>([p.platform, "cancel", p.name], TIMEOUT.quick);
+  return data && typeof data === "object" && !Array.isArray(data) ? data : {};
+}
+
+// Whether this CLI's help names `rollback --dry-run` (helpHasRollbackDry), read once per command run.
+let dryKnown: Promise<boolean> | null = null;
+function knowsRollbackDry(): Promise<boolean> {
+  dryKnown ??= run(["help"], TIMEOUT.quick).then(
+    (r) => helpHasRollbackDry(r.stdout),
+    () => false,
+  );
+  return dryKnown;
+}
+
+// The CLI's own answer to "which deploy would a rollback go back to" (`deploys rollback <ref> --dry-run --json`).
+// null with a CLI that does not know --dry-run (then the history's guess is all there is). Starts nothing.
+export async function rollbackDry(ref: string): Promise<RollbackDry | null> {
+  if (!(await knowsRollbackDry())) return null;
+  const args = ["rollback", ref, "--dry-run", "--json"];
+  const r = await run(args, TIMEOUT.read);
+  if (r.code !== 0) throw failure(args, r);
+  return parseRollbackDry(r.stdout);
 }
 
 // The last lines of the newest build log (deploys logs). Raw: mask it before it leaves Raycast.

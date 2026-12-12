@@ -165,7 +165,7 @@ deploys <p> autodeploy-off <name>|--all # pushes stop building
 deploys <p> autodeploy-on <name>        # back on
 deploys <p> deploy <name> [--preview]   # start one deploy
 deploys <p> rollback <name>
-deploys <vercel|netlify|cloudflare> previews <project>   # newest preview per pull request, with its URL (JSON, read only)
+deploys <vercel|netlify|cloudflare|firebase> previews <project>   # newest preview per pull request (Firebase: per preview channel, with its expiry), with its URL (JSON, read only)
 deploys <p> set-key                     # store its key in the keychain (reads stdin)
 ```
 
