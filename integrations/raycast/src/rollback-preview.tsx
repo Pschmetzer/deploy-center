@@ -8,7 +8,7 @@ import { ErrorView, WarningItem, platformIcon, platformTag } from "./lib/ui";
 // The CLI's own answer where the platform names it (`deploys rollback <p> --dry-run --json`), otherwise a guess
 // from `deploys history`. Reading changes nothing; "Roll Back Production…" asks before it rolls anything back.
 export default function RollbackPreview() {
-  const { data, error, isLoading, revalidate } = useCachedPromise(status, [], {
+  const { data, error, isLoading, revalidate } = useCachedPromise(() => status({ github: false }), [], {
     keepPreviousData: true,
     onError: () => undefined,
   });

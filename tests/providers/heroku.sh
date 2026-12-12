@@ -71,6 +71,7 @@ export FIXTURES="$PWD/tests/fixtures"
 d="$(heroku_deploy_json alpha)"
 expect "deploy: the live release is the id" "$(echo "$d" | jq -c '[.id, .phase, .state]')" "[\"$R\",\"building\",\"restarting\"]"
 expect "deploy: one restart, a DELETE on the dynos" "$(grep -c '^curl DELETE .*/apps/alpha/dynos' "$CALLS"):$(grep -c '^curl POST' "$CALLS")" "1:0"
+expect "deploy: the address comes from the app itself, not the whole app list" "$(echo "$d" | jq -r .url):$(grep -c '^curl GET .*/apps$' "$CALLS")" "https://alpha-1a2b3c4d5e6f.herokuapp.com:0"
 for o in --sha --preview --no-cache; do
   : > "$CALLS"; msg="$( (heroku_deploy_json alpha $o x) 2>&1 )"
   has "deploy $o is refused" "$msg" "Heroku cannot"
@@ -100,7 +101,9 @@ expect "rollback: an app with one release has nowhere to go" "$( (heroku_rollbac
 expect "logs: the last two lines" "$(heroku_logs alpha 2 | tr '\n' '|')" "-----> Node.js app detected|-----> Build succeeded!|"
 expect "logs: lines must be a number" "$( (heroku_logs alpha x) >/dev/null 2>&1; echo $?)" "1"
 expect "logs: an app with no build says so" "$( (heroku_logs beta 5) 2>&1 | grep -c 'no build with a log')" "1"
+: > "$CALLS"
 expect "url" "$(heroku_url alpha)" "https://alpha-1a2b3c4d5e6f.herokuapp.com"
+expect "url: one call for the app, not the app list" "$(grep -c '^curl GET' "$CALLS"):$(grep -c '^curl GET .*/apps/alpha$' "$CALLS")" "1:1"
 expect "url --dashboard" "$(heroku_url alpha --dashboard)" "https://dashboard.heroku.com/apps/alpha"
 
 for f in "heroku_off alpha" "heroku_cancel alpha x"; do
