@@ -1,49 +1,8 @@
-import { Action, ActionPanel, Color, Detail, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedPromise, usePromise } from "@raycast/utils";
-import { StatusProject, buildLog, isFailedState, platformLabel, providerCaps, status } from "./lib/deploys";
-import { fence, maskSecrets } from "./lib/log";
-import {
-  ErrorView,
-  ProjectActions,
-  WarningItem,
-  confirmAndCancel,
-  copyBuildError,
-  errorMessage,
-  platformTag,
-} from "./lib/ui";
-
-// The newest build log, masked, in a Detail view (what VS Code's "Show log" opens).
-function LogView(props: { p: StatusProject }) {
-  const { p } = props;
-  const { data, error, isLoading } = usePromise(buildLog, [p.projectRef], { onError: () => undefined });
-  const log = data === undefined ? "" : maskSecrets(data);
-  const f = fence(log);
-  const markdown = error
-    ? `**Could not read the log of ${p.name}.**\n\n${errorMessage(error)}`
-    : isLoading
-      ? "Reading the build log …"
-      : `${f}\n${log || "(empty)"}\n${f}`;
-  return (
-    <Detail
-      isLoading={isLoading}
-      navigationTitle={`${p.name} · build log`}
-      markdown={markdown}
-      actions={
-        <ActionPanel>
-          {log ? (
-            <Action
-              title="Copy Build Error"
-              icon={Icon.Bug}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
-              onAction={() => copyBuildError(p)}
-            />
-          ) : null}
-          {log ? <Action.CopyToClipboard title="Copy Log" content={log} /> : null}
-        </ActionPanel>
-      }
-    />
-  );
-}
+import { LogView } from "./lib/log-view";
+import { StatusProject, isFailedState, platformLabel, providerCaps, status } from "./lib/deploys";
+import { ErrorView, ProjectActions, WarningItem, confirmAndCancel, copyBuildError, platformTag } from "./lib/ui";
 
 function StatusItem(props: { p: StatusProject; canCancel: boolean; onRefresh: () => void }) {
   const { p } = props;

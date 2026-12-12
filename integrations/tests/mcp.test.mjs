@@ -726,6 +726,22 @@ s.stop();
   s.stop();
 }
 
+// A journal larger than the server reads: the newest part is searched, and the answer says older entries were left out.
+{
+  s = start({ FAKE_BIG_JOURNAL: "1" });
+  await s.init();
+  const jb = await s.call("deploys_journal_search", { result: "failed" });
+  let b = null;
+  try { b = JSON.parse(inner(jb.text) ?? "null"); } catch { /* below */ }
+  check("journal search: a large journal still finds the newest entry", !jb.error && b?.entries?.[0]?.name === "app-web" && b?.entries?.[0]?.detail === "newest failure", jb.text.slice(0, 400));
+  check("journal search: says older entries were left out", b?.olderLeftOut === true, jb.text.slice(0, 400));
+  const all = await s.call("deploys_journal_search", { limit: 200 });
+  let ab = null;
+  try { ab = JSON.parse(inner(all.text) ?? "null"); } catch { /* below */ }
+  check("journal search: no half record from the cut", ab?.entries?.every((e) => /^20[0-9]{2}-/.test(e.at) && e.platform === "vercel"), all.text.slice(0, 400));
+  s.stop();
+}
+
 // simulate and ledger get their own, longer timeout.
 s = start({ DEPLOYS_MCP_TIMEOUT: "1", FAKE_SLEEP_ALL: "2" });
 await s.init();
@@ -1111,6 +1127,11 @@ for (const [args, why] of [[{ session: "--all", text: "x" }, "a session that loo
 }
 r = await s.call("deploys_control_abort", { session: "--yes" });
 check("control abort: a session that looks like an option is refused", r.error === true && callLog() === "", r.text + callLog());
+r = await s.call("deploys_control_send", { session: "s1-abcd", text: "please \u202estop" });
+check("control send: invisible or direction characters are refused", r.error === true && /invisible/.test(r.text) && callLog() === "", r.text + callLog());
+rmSync(join(dirname(calls), "grow.n"), { force: true });
+r = await s.call("deploys_control_abort", { session: "s1-abcd" });
+check("control abort: the listed command is one line and masked", !r.error && !/\u202e|abcdef123/.test(s.asked.at(-1)?.message ?? "") && /npm test/.test(s.asked.at(-1)?.message ?? "") && /--yes --json/.test(callLog()), (s.asked.at(-1)?.message ?? "") + r.text);
 r = await s.call("deploys_desktop_close", {});
 check("desktop close: the human confirms first, the running one is named", ctlAnswer.action === "accept" && /Done one/.test(s.asked.at(-1)?.message ?? "") && !/Gone one/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
 check("desktop close: ended after the yes, with --yes", !r.error && /desktop-sessions close --idle-hours 4 --yes/.test(callLog()), r.text + callLog());
@@ -1118,6 +1139,20 @@ writeFileSync(calls, "");
 ctlAnswer = { action: "decline" };
 r = await s.call("deploys_desktop_close", {});
 check("desktop close: declined, nothing ended", r.error && !/desktop-sessions close/.test(callLog()), r.text + callLog());
+s.stop();
+// A call or session that qualifies only after the human was asked is not ended under that yes.
+s = start({ DEPLOYS_MCP_SESSION_CONTROL: "1", FAKE_GROW: "1" }, { elicit: () => ({ action: "accept", content: { confirm: true } }) });
+await s.init();
+writeFileSync(calls, "");
+rmSync(join(dirname(calls), "grow.n"), { force: true });
+r = await s.call("deploys_control_abort", { session: "s1-abcd" });
+check("control abort: a list that grew while the human was asked is refused", r.error && /differs from the one confirmed/.test(r.text) && !/--yes/.test(callLog()), r.text + callLog());
+writeFileSync(join(dirname(calls), "grow.n"), "1"); // the first look (desktop-sessions --json) does not count
+r = await s.call("deploys_desktop_close", {});
+check("desktop close: a list that grew while the human was asked is refused", r.error && /differs from the one confirmed/.test(r.text) && !/desktop-sessions close/.test(callLog()), r.text + callLog());
+s.stop();
+s = start({ DEPLOYS_MCP_SESSION_CONTROL: "1" }, { elicit: () => ctlAnswer });
+await s.init();
 ctlAnswer = { action: "accept", content: { confirm: true } };
 writeFileSync(calls, "");
 r = await s.call("deploys_desktop_archive", { ids: ["local_aaaa0001", "local_x;rm"] });
