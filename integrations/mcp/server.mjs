@@ -1010,7 +1010,16 @@ const tools = [
       const r = await runDeploys([...args, "--json"]);
       if (r.timedOut || (r.code !== 0 && !r.stdout.trim())) throw new ToolError(describeFailure(args, r));
       // failing, overdue and slo exit 1 when they found something: that is their answer, not an error.
-      let out = trim(maskSecrets(r.stdout.replace(ANSI, "")), { already: r.cut });
+      // Project names and commit texts in the journal were written by whoever pushed: every string scrubbed, like the
+      // other JSON tools; text that is not complete JSON is masked and marked.
+      let out;
+      try {
+        if (r.cut) throw new Error("cut");
+        out = fitJson(scrub(JSON.parse(r.stdout)), args);
+      } catch {
+        out = `[deploys ${args.join(" ")} did not print complete JSON; this is its raw text and may be cut.]\n` +
+          trim(maskSecrets(r.stdout.replace(ANSI, "")), { already: r.cut });
+      }
       if (r.code !== 0 && !(r.code === 1 && def.exit1)) out += exitNote(r);
       return out;
     },

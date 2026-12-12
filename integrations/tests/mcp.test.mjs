@@ -513,6 +513,7 @@ s.stop();
   s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "", FAKE_FOUND: "1" });
   await s.init();
   let x = await s.call("deploys_insight", { report: "failing" });
+  check("insight: control characters from the journal do not come back", x.structured?.note === "pushed by someone [2J" && !/\u001b/.test(x.text), x.text);
   check("insight: exit 1 of failing is its answer, not an error", !x.error && x.structured?.args === "failing --json" && !/\[exit/.test(x.text), x.text);
   x = await s.call("deploys_insight", { report: "flaky" });
   check("insight: exit 1 of another report is said", !x.error && /\[exit 1/.test(x.text), x.text);
