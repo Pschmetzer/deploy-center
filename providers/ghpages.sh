@@ -121,20 +121,32 @@ ghpages_has() {
 }
 
 ghpages_json() {
-  local sites s repo run pg rows="" row
+  local sites s repo run pg rows="" row tmpd lim n=0 pids=()
   sites="$(ghpages_sites)" || die "Could not read the GitHub Pages sites"
+  # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
+  tmpd="$(mktemp -d)"; lim=4
+  if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r s; do
     [ -n "$s" ] || continue
-    repo="$(printf '%s' "$s" | jq -r .repo)"
-    if run="$(ghpages_runs "$s" 5 2>&1)"; then
-      if pg="$(ghpages_call GET "/repos/$repo/pages" 2>&1)" && printf '%s' "$pg" | jq -e 'type == "object"' >/dev/null 2>&1; then :
-      else pg='null'; fi
-      row="$(jq -nc --argjson s "$s" --argjson r "$run" --argjson p "$pg" '{site:$s, runs:$r, pages:$p}')"
-    else
-      row="$(jq -nc --argjson s "$s" --arg e "$run" '{site:$s, runs:[], pages:null, err:$e}')"
-    fi
-    rows="$rows$row"$'\n'
+    n=$((n + 1))
+    (
+      repo="$(printf '%s' "$s" | jq -r .repo)"
+      if run="$(ghpages_runs "$s" 5 2>&1)"; then
+        if pg="$(ghpages_call GET "/repos/$repo/pages" 2>&1)" && printf '%s' "$pg" | jq -e 'type == "object"' >/dev/null 2>&1; then :
+        else pg='null'; fi
+        row="$(jq -nc --argjson s "$s" --argjson r "$run" --argjson p "$pg" '{site:$s, runs:$r, pages:$p}')"
+      else
+        row="$(jq -nc --argjson s "$s" --arg e "$run" '{site:$s, runs:[], pages:null, err:$e}')"
+      fi
+      printf '%s\n' "$row" > "$tmpd/$n"
+    ) &
+    pids+=("$!")
+    # Only these jobs are waited for (not others of the calling shell).
+    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
   done < <(printf '%s' "$sites" | jq -c '.[]')
+  # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
+  wait ${pids[@]+"${pids[@]}"}
+  rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
   printf '%s' "$rows" | jq -s "$GHPAGES_JQ"'
     map(. as $x | $x.site as $s | ($x.runs[0] // null) as $new
       | ([$x.runs[] | select(.conclusion == "success")][0] // {}) as $live

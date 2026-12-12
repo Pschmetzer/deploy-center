@@ -269,7 +269,10 @@ The plain `names` file (one name per line) stays for tab completion and `deploys
 ## Functions run under xargs
 
 `bash -c` under `xargs -P` sees only exported functions. A provider that reads in parallel
-exports its worker: `export -f render_last_of`.
+exports its worker: `export -f render_last_of`. Simpler, and what Amplify, Heroku, Fly.io, Deno Deploy, Firebase
+Hosting and GitHub Pages do: a background subshell per item (it sees every function), `parallel_limit 4` of them at
+a time (`DEPLOYS_PARALLEL`), a file each, read once at the end. `contract.sh` checks that `DEPLOYS_PARALLEL=1` gives
+the same list.
 
 ## Tests
 
