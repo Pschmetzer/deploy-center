@@ -65,7 +65,7 @@ snooze_epoch() {
 }
 
 x_snooze_main() {
-  local p="" dur="" undo=0 secs until bare at=""
+  local p="" dur="" undo=0 secs until bare at="" now
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --list) ;;
@@ -82,11 +82,12 @@ x_snooze_main() {
     snooze_write "$p" "" || die "Could not write $(snooze_file)"
     echo "$p is counted again"; return 0
   fi
+  now="$(snooze_now)"
   if [ -n "$at" ]; then
     # --until <YYYY-MM-DD[THH:MM]>: a fixed end in local time instead of a length (IDEEN-23-cli-b #7)
     [ -z "$dur" ] || die_usage "Give a duration or --until, not both"
     until="$(snooze_epoch "$at")" || die_usage "\"$at\" is no time. Use YYYY-MM-DD (00:00) or YYYY-MM-DDTHH:MM, local time."
-    secs=$(( until - $(snooze_now) ))
+    secs=$(( until - now ))
   else
     [ -n "$dur" ] || die_usage "Usage: deploys snooze <project> <30m|6h|2d> | --until <YYYY-MM-DD[THH:MM]> (how long, or until when)"
     secs="$(duration_s "$dur")" || die_usage "\"$dur\" is no duration. Use 30m, 6h or 2d."
@@ -98,8 +99,8 @@ x_snooze_main() {
   if [ -s "$CONFIG_DIR/names" ] && ! grep -qxF -- "$bare" "$CONFIG_DIR/names"; then
     die "No project or service named \"$p\" was seen yet (deploys changed reads the names)"
   fi
-  # --until keeps its own time: until - now + a second now was a second late when the clock ticked in between.
-  [ -n "$at" ] || until=$(( $(snooze_now) + secs ))
+  # The clock read once: --until stores exactly that time, not a second later when the clock ticked in between.
+  until=$(( now + secs ))
   snooze_write "$p" "$until" || die "Could not write $(snooze_file)"
   echo "$p is left out of changed and deploy-changed until $(snooze_when "$until"); back sooner: deploys snooze $p --undo"
 }

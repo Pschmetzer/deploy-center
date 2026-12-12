@@ -195,6 +195,7 @@ suite_core_c()
     suite_period_report()
     suite_panel_help()
     suite_sample_tour()
+    suite_disk_map()
     insightsAppTests(expect); insightsAppTests2(expect)
 }
 

@@ -400,9 +400,9 @@ disk_run_step() {  # disk_run_step <id>
     simulators) disk_sim_free ;;
     worktrees-done)
       local l wt repo rc=0; l="$(disk_done_worktrees)"
+      # Clean as git sees it, but .env and other ignored files go to the backup folder first, as for old worktrees.
       if [ -n "$l" ]; then while IFS=$'\t' read -r wt repo; do
-        git -C "$repo" worktree remove --force "$wt" || rc=1
-        git -C "$repo" worktree prune 2>/dev/null || true
+        disk_retire_worktree "$wt" "$repo" || { echo "kept $wt: backup or removal failed"; rc=1; }
       done <<<"$l"; fi
       return "$rc" ;;
     worktrees-old)
@@ -613,9 +613,9 @@ disk_clear_run() {
       return 0 ;;
     worktrees-merged)
       local l wt repo rc=0; l="$(disk_done_worktrees named)"
+      # Clean as git sees it, but .env and other ignored files go to the backup folder first, as for old worktrees.
       if [ -n "$l" ]; then while IFS=$'\t' read -r wt repo; do
-        git -C "$repo" worktree remove --force "$wt" || rc=1
-        git -C "$repo" worktree prune 2>/dev/null || true
+        disk_retire_worktree "$wt" "$repo" || { echo "kept $wt: backup or removal failed"; rc=1; }
       done <<<"$l"; fi
       return "$rc" ;;
     worktrees-idle)
@@ -690,8 +690,9 @@ disk_main() {
     auto-all)
       case "${2:-}" in
         "") [ "$(disk_cfg .autoAll)" = true ] && echo on || echo off; return 0 ;;
+        # On also turns on the automatic run below the free-space limit; off turns that off again only when on did it.
         on|off) mkdir -p "$CONFIG_DIR"; [ -f "$CONFIG_DIR/disk.json" ] || echo '{}' > "$CONFIG_DIR/disk.json"
-          jq --argjson v "$([ "$2" = on ] && echo true || echo false)" '.autoAll = $v | if $v then .auto = true else . end' "$CONFIG_DIR/disk.json" > "$CONFIG_DIR/disk.json.new" && mv -f "$CONFIG_DIR/disk.json.new" "$CONFIG_DIR/disk.json"
+          jq --argjson v "$([ "$2" = on ] && echo true || echo false)" '.autoAll = $v | if $v then (if .auto == true then . else .auto = true | .autoByAll = true end) else (if .autoByAll then .auto = false else . end) | del(.autoByAll) end' "$CONFIG_DIR/disk.json" > "$CONFIG_DIR/disk.json.new" && mv -f "$CONFIG_DIR/disk.json.new" "$CONFIG_DIR/disk.json"
           [ "$2" = on ] && echo "On: once a day, and when space runs low, the perf agent also deletes old Claude transcripts, unused worktrees (changes and .env backed up) and node_modules of idle projects." || echo "Off: those go only by click."
           return 0 ;;
         *) die "Usage: deploys disk auto-all [on|off]" ;;
