@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Disk: "full in about N days" no longer disappears after a cleanup (jumps of more than 2 GB are left out of the trend); the warning uses the language chosen in the app.
+
 - Docker scheduler: a job like `deploys freeze --json clear` (or `add`) is refused when the schedule is read (it changed the deploy window before); `out=` files can be read by a web server (mode from umask, not 0600); the ping URL goes to curl on stdin, not its command line; the heartbeat is written whole, so the healthcheck never reads it empty.
 - MCP server: prompts `incident`, `weekly-review` and `morning-briefing` (all read-only), and the project argument of prompts and resource templates completes from `deploys list`.
 - `deploys local-sessions overlaps` names Claude sessions in different worktrees of one repo that changed the same files, before it becomes a merge conflict.

@@ -462,6 +462,10 @@ expect "history: growing gives null" "$(json=1 hist $(( now + d )) --json | jq -
 htick $(( t0 + 100 * d )) 50000000
 expect "history: 90 days kept" "$(jq -s "map(select(.time < $(( t0 + 10 * d )))) | length" "$H/disk/history.jsonl")" 0
 expect "history: too little data, no trend" "$(json=1 hist $(( t0 + 100 * d )) --json | jq -c '[.gbPerDay, .daysUntilFull, .freeKB]')" '[null,null,50000000]'
+# A cleanup in between (+20 GB) does not hide that the disk fills by 1 GB a day.
+J="$tmp/jump"; mkdir -p "$J/disk"; : > "$J/disk/history.jsonl"
+for i in 0 1 2 3 4 5 6; do kb=$(( (50 - i) * 1048576 )); [ "$i" -lt 5 ] || kb=$(( kb + 20 * 1048576 )); printf '{"time":%s,"freeKB":%s}\n' $(( 2000000 + i * 86400 )) "$kb" >> "$J/disk/history.jsonl"; done
+expect "history: a cleanup jump is left out of the trend" "$(DEPLOYS_CONFIG="$J" DEPLOYS_DISK_NOW=$(( 2000000 + 6 * 86400 )) cli disk history --json | jq -c '[.gbPerDay, .daysUntilFull]')" "[-0.8,77]"
 # Own leftovers: old deploys-prs temp folders, old Node compile cache entries, stale scan mirrors.
 mkdir -p "$TMPDIR/deploys-prs.old1/wt" "$TMPDIR/deploys-prs.new1" "$TMPDIR/node-compile-cache/v1" "$TMPDIR/node-compile-cache/v2"
 touch -t 202001010000 "$TMPDIR/deploys-prs.old1" "$TMPDIR/node-compile-cache/v1"
