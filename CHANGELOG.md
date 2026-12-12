@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Notify, digest and watch post to Gotify (with priority and a tap link), Webex, Feishu/Lark and DingTalk; a refusal that Feishu or DingTalk send with HTTP 200 counts as failed.
+- `deploys history <app>` works for Coolify: the last deployments, PR previews included, with time, status, commit, trigger (push, API, dashboard, rollback), environment and build time; `--json` too.
 - `deploys history <app>` works for DigitalOcean App Platform: the last deployments with time, phase, commit, trigger and build time; `--json` too.
 - Raycast: Rollback Preview no longer takes a preview or a failed build for the live deploy, shows the deploy Vercel and Render name themselves (`rollback --dry-run`, only when the CLI knows it), and can roll back after a confirmation; Deploy Status stops a running build after a confirmation.
 - MCP: `deploys_costs` gives Vercel's billed charges per day, month and project (`deploys costs`), read-only, next to the estimate of `deploys_cost`.
