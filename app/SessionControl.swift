@@ -271,6 +271,12 @@ enum SessionControlText {
         return d == 1 ? L("since then 1 step", "seitdem 1 Schritt") : L("since then \(d) steps", "seitdem \(d) Schritte")
     }
 
+    /// The running Bash commands of all live sessions (IDEEN-30 6): "shop: npm test", secrets masked, folders
+    /// masked in demo mode; nil when none runs one.
+    static func runningText(_ live: [ControlSession]) -> String? {
+        let lines = live.filter(\.live).compactMap { s in s.bash.map { Demo.mask(s.folder) + ": " + LogTools.maskSecrets($0.command) } }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
     /// The rows of all stuck sessions as text for a chat (IDEEN-28 8), one per line; empty when none is stuck.
     static func stuckText(_ live: [ControlSession]) -> String {
         live.filter { $0.live && $0.stuck }.map(rowText).joined(separator: "\n")
@@ -1261,6 +1267,13 @@ struct SessionControlView: View {
                         .help(L("Copy all sessions as a short Markdown list (commands masked, no session IDs)",
                                 "Alle Sitzungen als kurze Markdown-Liste kopieren (Befehle maskiert, ohne Sitzungs-IDs)"))
                         .accessibilityLabel(L("Copy report", "Bericht kopieren"))
+                }
+                if let cmds = SessionControlText.runningText(store.live) {
+                    Button { Pasteboard.copy(cmds) } label: { Image(systemName: "terminal") }
+                        .buttonStyle(.borderless)
+                        .help(L("Copy the running commands of all sessions, one per line with the folder (masked)",
+                                "Die laufenden Befehle aller Sitzungen kopieren, je Zeile mit dem Ordner (maskiert)"))
+                        .accessibilityLabel(L("Copy the running commands", "Laufende Befehle kopieren"))
                 }
                 Button { limitLines = nil; limitsError = nil; showLimits = true } label: { Image(systemName: "timer") }
                     .buttonStyle(.borderless)
