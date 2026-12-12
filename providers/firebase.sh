@@ -191,6 +191,20 @@ firebase_latest() {
 }
 firebase_cli_latest() { firebase_releases "$1" 1 | jq '.[0] // null'; }
 
+# firebase_history <site> [n]: the last n releases of the live channel as a table for
+# `deploys history`. Firebase knows no commit: VERSION names the version a release put live,
+# TRIGGER is the release type (deploy, rollback, site_disable).
+firebase_history() {
+  local n="${2:-20}" rel
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  rel="$(firebase_releases "$1" "$n")" || die "Firebase: could not read the releases of $1"
+  printf '%s' "$rel" | jq -r "$FIREBASE_JQ"'.[] | [((.releaseTime // .version.createTime) | t | if . then strftime("%Y-%m-%d %H:%M") else null end),
+      (.version.status // "?"), ((.version.name // "") | split("/") | last | .[0:12]), ((.type // "") | ascii_downcase)]
+    | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tVERSION\tTRIGGER\n'; cat) | table
+}
+
 # Back to the version that was live before: the next older release with another finished version.
 firebase_rollback() {
   local site="$1" rel target out

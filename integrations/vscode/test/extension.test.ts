@@ -246,8 +246,9 @@ test("the waiting-commits list: most commits first, as plain rows", async () => 
   assert.equal(blog.project.headMsg, "Fix <b>login</b> flow");
 });
 
-test("rollback preview reads the history, changes nothing, and only a click opens the usual question", async () => {
-  const c = await ready();
+test("rollback preview with an older CLI reads the history, never sends --dry-run, changes nothing", async () => {
+  process.env.DEPLOYS_FAKE_OLD_HELP = "1";
+  const c = await ready().finally(() => { delete process.env.DEPLOYS_FAKE_OLD_HELP; });
   await c.rollbackPreview(project(c, "app-web"));
   assert.match(cliCalls(), /history\napp-web\n20\n--json/);
   assert.doesNotMatch(cliCalls(), /rollback/);
@@ -268,9 +269,9 @@ test("rollback preview: the button goes on to the usual confirmation; declining 
 
 test("rollback preview for a project that cannot be rolled back says so", async () => {
   const c = await ready();
-  c.shown.push({ ...project(c, "blog"), platform: "netlify", name: "nl", ref: "nl" });
+  c.shown.push({ ...project(c, "blog"), platform: "hook", name: "hk", ref: "hk" });
   await c.rollbackPreview(c.shown[c.shown.length - 1]);
-  assert.match(said("info")[0], /cannot be rolled back from here/);
+  assert.match(said("info")[0], /hk cannot be rolled back from here: Deploy hook has no rollback in deploys/);
   assert.doesNotMatch(cliCalls(), /history/);
 });
 
@@ -287,4 +288,105 @@ test("show freeze: the rules in a dialog without buttons", async () => {
   const info = vs.calls.filter((x) => x.kind === "info").pop()!;
   assert.match(String(info.args[1].detail), /1\. fri 15:00–24:00 \(release freeze\)/);
   assert.equal(info.args.length, 2);
+});
+
+// ---- what each platform can do, from `deploys providers --json` ----
+
+test("the caps come from deploys providers: a rollback on Netlify, nothing on a deploy hook", async () => {
+  const c = await ready();
+  assert.match(cliCalls(), /providers\n--json/);
+  c.shown.push({ ...project(c, "blog"), platform: "netlify", name: "nl", ref: "nl" });
+  vs.answers.warning.push("Roll back");
+  await c.rollback(project(c, "nl"));
+  assert.match(cliCalls(), /netlify\nrollback\nnl/);
+  assert.deepEqual(said("info"), ["nl: rolled back to d_prev (ready)"]);
+  // read once per CLI, not at every refresh
+  await c.refresh();
+  assert.equal(cliCalls().split("\n").filter((l) => l === "providers").length, 1);
+});
+
+test("a provider the extension does not know gets what the CLI says it can do", async () => {
+  const c = await ready();
+  const item = c.getTreeItem({ ...project(c, "docs"), platform: "newhost" });
+  assert.match(String(item.contextValue), /can-preview/);
+  assert.match(String(item.contextValue), /can-rollback/);
+  assert.match(String(item.contextValue), /can-cancel/);
+});
+
+test("a CLI without providers --json: the built-in list answers", async () => {
+  process.env.DEPLOYS_FAKE_OLD_PROVIDERS = "1";
+  try {
+    const c = await ready();
+    assert.match(String(c.getTreeItem(project(c, "app-web")).contextValue), /can-preview can-rollback/);
+    assert.doesNotMatch(String(c.getTreeItem({ ...project(c, "docs"), platform: "newhost" }).contextValue), /can-/);
+  } finally { delete process.env.DEPLOYS_FAKE_OLD_PROVIDERS; }
+});
+
+test("stop build: only for a running build, asked first, then stopped", async () => {
+  const c = await ready();
+  const docs = project(c, "docs");
+  assert.match(String(c.getTreeItem(docs).contextValue), /can-cancel/);
+  assert.doesNotMatch(String(c.getTreeItem(project(c, "app-web")).contextValue), /can-cancel/);
+  vs.answers.warning.push(undefined);
+  await c.cancelBuild(docs);
+  assert.match(said("warning")[0], /Stop the build of docs on Vercel\?/);
+  assert.doesNotMatch(cliCalls(), /cancel/);
+  vs.answers.warning.push("Stop build");
+  await c.cancelBuild(docs);
+  assert.match(cliCalls(), /vercel\ncancel\ndocs/);
+  assert.deepEqual(said("info"), ["docs: the build was stopped."]);
+  await c.cancelBuild(project(c, "app-web"));
+  assert.equal(said("info")[1], "app-web is not building right now.");
+});
+
+test("stop build: the CLI's reason when it cannot", async () => {
+  process.env.DEPLOYS_FAKE_CANCEL_FAIL = "1";
+  try {
+    const c = await ready();
+    vs.answers.warning.push("Stop build");
+    await c.cancelBuild(project(c, "docs"));
+    assert.deepEqual(said("error"), ["docs: docs has no running build"]);
+  } finally { delete process.env.DEPLOYS_FAKE_CANCEL_FAIL; }
+});
+
+test("the menu of a building project offers to stop it first; every menu opens the dashboard", async () => {
+  const c = await ready();
+  vs.answers.pick.push(undefined);
+  await c.projectMenu(project(c, "docs"));
+  const labels = vs.calls.find((x) => x.kind === "pick")!.args[0] as string[];
+  assert.match(labels[0], /Stop build/);
+  assert.ok(labels.some((l) => l.includes("Open dashboard")));
+});
+
+test("a command with no project that fits says so instead of an empty list", async () => {
+  const c = await ready();
+  const p = await c.pick(undefined, () => false);
+  assert.equal(p, undefined);
+  assert.deepEqual(said("info"), ["No project fits this command right now."]);
+  assert.equal(vs.calls.filter((x) => x.kind === "pick").length, 0);
+});
+
+test("rollback preview asks the CLI itself (rollback --dry-run --json) when its help names it", async () => {
+  const c = await ready();
+  await c.rollbackPreview(project(c, "app-web"));
+  assert.match(cliCalls(), /rollback\napp-web\n--dry-run\n--json/);
+  assert.doesNotMatch(cliCalls(), /history|vercel\nrollback/);
+  const info = vs.calls.filter((x) => x.kind === "info")[0];
+  assert.equal(info.args[0], "Rolling back app-web would put aaaa111 live again.");
+  assert.match(String(info.args[1].detail), /Would go back to: dpl_old · 2025-11-16 08:30 UTC\nLive now: dpl_live\nVercel names this deploy itself/);
+  assert.equal(info.args[2], "Roll back…");
+});
+
+test("rollback preview: a platform that cannot say ahead still offers the usual question; an error is said", async () => {
+  const c = await ready();
+  c.shown.push({ ...project(c, "blog"), platform: "netlify", name: "nl", ref: "nl" });
+  await c.rollbackPreview(project(c, "nl"));
+  const info = vs.calls.filter((x) => x.kind === "info")[0];
+  assert.equal(info.args[0], "Netlify does not say ahead which deploy a rollback of nl goes back to.");
+  assert.equal(info.args[2], "Roll back…");
+  await c.rollbackPreview(project(c, "api"));
+  const err = vs.calls.filter((x) => x.kind === "info")[1];
+  assert.equal(err.args[0], "api: Render: api has no earlier deploy to go back to");
+  assert.equal(err.args.length, 2);
+  assert.doesNotMatch(cliCalls(), /render\nrollback|netlify\nrollback/);
 });

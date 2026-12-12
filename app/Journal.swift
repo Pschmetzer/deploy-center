@@ -20,6 +20,10 @@ struct JournalEntry: Codable, Identifiable {
     /// entries have neither; the history keeps working without them.
     var sha: String? = nil
     var deployId: String? = nil
+    /// The pull requests the deploy took live, and the repo and live commit they were counted from (Shipped.swift).
+    var prs: [ShippedPR]? = nil
+    var repo: String? = nil
+    var fromSha: String? = nil
     /// Vercel, however the platform was written (older entries kept "Vercel", the script writes "vercel").
     var isVercel: Bool { platform.lowercased() == "vercel" }
     init(at: Date = Date(), platform: String, name: String, result: String, seconds: Double?, detail: String?,
@@ -68,7 +72,7 @@ enum Journal {
         let m = LogTools.maskSecrets(d)
         guard m != d else { return e }
         var out = JournalEntry(at: e.at, platform: e.platform, name: e.name, result: e.result, seconds: e.seconds, detail: m, sha: e.sha, deployId: e.deployId)
-        out.note = e.note
+        out.note = e.note; out.prs = e.prs; out.repo = e.repo; out.fromSha = e.fromSha
         return out
     }
     /// Waits for entries still being written (tests, and before reading right after a write).
