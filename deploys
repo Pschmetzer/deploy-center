@@ -1397,7 +1397,6 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
   [ -z "$locked" ] || file_unlock "$f"
 }
 
-
 # The site of a project: its own domain first, then the platform address.
 site_url_of() {  # site_url_of <project> <platform>
   if [ "$2" = vercel ]; then
