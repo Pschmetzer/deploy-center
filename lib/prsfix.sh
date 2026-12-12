@@ -225,6 +225,7 @@ The check that has to pass before the merge: $run (run its parts one at a time, 
 
 prs_merge_method() { jq -r 'if (.methods | index("merge")) then "merge" elif (.methods | index("squash")) then "squash" else "" end' <<<"$1"; }
 
+
 prs_run() {  # prs_run <dry: 1 or "">
   local dry="$1" lock conf report brake busy row key repo pr why n=0 merges=0 day perRun perDay perMerge pushed="" bases="" first=""
   [ -n "$dry" ] || require_write "prs run"

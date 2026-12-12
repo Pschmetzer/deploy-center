@@ -91,6 +91,8 @@ Settings > Claude > "Nightly check", or `deploys nightly schedule on`, runs the 
 - Paused and ignored projects are left out, and so is a repo you skip (`deploys nightly skip <owner/repo>`, or "Skip" in the app). GitHub repos only.
 - Build, type and test errors (tsc, ESLint, the test suite) are not part of the nightly check: they need `npm install`, which runs code of the repo unattended. The bug scan runs them when it fixes something.
 
+The state is saved after every repo, so a run that breaks off does not give Claude the same findings again; what it had not notified yet goes into the next notification. A fix scan that fails is tried once more the next night.
+
 ### Weekly review of the week's changes
 
 `deploys nightly review on [1-7]` (or "Claude reviews the week's changes" in the app, off by default) adds a review to the nightly run once a week (default Sunday; 1 is Monday). For each repo whose branch moved since its last review, Claude gets a bug scan told to read `git diff <last reviewed commit>..HEAD` and look only for bugs those changes brought in. The first time, the base is the last commit older than a week.

@@ -1277,7 +1277,13 @@ if command -v ruby >/dev/null; then
     echo ','; cmt dev-two '<!-- deploys-approve: all -->'; echo ']'; } > "$tmp/comments.json"
   expect "approve: the issue route reads the digest's newest comment" "$(EVENT=issues approve)" "0:projects=api,app-web"
   expect "approve: DEPLOYS_DIGEST_BOT without [bot] still finds the app's comment" "$(DIGEST_BOT=github-actions EVENT=issues approve)" "0:projects=api,app-web"
-  expect "approve: DEPLOYS_DIGEST_BOT names whose comment counts" "$(DIGEST_BOT=dev-two EVENT=issues approve)" "0:projects=*"
+  expect "approve: all from the issue is refused (only by hand)" "$(DIGEST_BOT=dev-two EVENT=issues approve)" "1:"
+  { echo '['; cmt dev-two '<!-- deploys-approve: site -->'; echo ']'; } > "$tmp/comments.dev2.json"
+  expect "approve: DEPLOYS_DIGEST_BOT names whose comment counts" "$(cp "$tmp/comments.json" "$tmp/comments.keep"; cp "$tmp/comments.dev2.json" "$tmp/comments.json"; DIGEST_BOT=dev-two EVENT=issues approve; cp "$tmp/comments.keep" "$tmp/comments.json")" "0:projects=site"
+  # A list posted after the label was added (a queued run, a re-run) is not what the approver saw.
+  { echo '['; cmt 'github-actions[bot]' '<!-- deploys-approve: site -->' 2026-01-01T08:00:00Z 2026-01-01T08:00:00Z; echo ','
+    cmt 'github-actions[bot]' '<!-- deploys-approve: app-web,api,site -->' 2026-01-01T10:00:00Z 2026-01-01T10:00:00Z; echo ']'; } > "$tmp/comments.late.json"
+  expect "approve: a list posted after the label does not count" "$(cp "$tmp/comments.json" "$tmp/comments.keep"; cp "$tmp/comments.late.json" "$tmp/comments.json"; LABELED_AT=2026-01-01T09:00:00Z EVENT=issues approve; cp "$tmp/comments.keep" "$tmp/comments.json")" "0:projects=site"
   # The body check: the digest's account may have edited it last, written with or without "[bot]".
   wstep body > "$tmp/body.sh"; mkdir -p "$tmp/ghb"; printf '#!/bin/bash\nprintf "%%s\\n" "$FAKE_EDITOR"\n' > "$tmp/ghb/gh"; chmod +x "$tmp/ghb/gh"
   body() { env PATH="$tmp/ghb:$PATH" FAKE_EDITOR="$1" BOT="$2" OWNER=me REPO=ops NUMBER=5 bash "$tmp/body.sh" >/dev/null 2>&1; echo $?; }
