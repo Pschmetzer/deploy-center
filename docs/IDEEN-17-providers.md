@@ -17,6 +17,6 @@ Nichts davon startet einen Build, Deploy oder Rollback. Status: **PR** = umgeset
 7. Railway: Projektliste folgt `pageInfo` (50 je Seite, höchstens 20 Seiten); Dienste je Projekt noch ohne Schleife. Status: PR.
 8. Zusatzfähigkeit `preview` (`_cli_previews`) für Render, Koyeb, Northflank, Firebase (Kanäle).
 9. Zusatzfähigkeit `--no-cache` für Heroku (Build mit leerem Cache), Fly (`--no-cache` am Builder) und Railway.
-10. `_history` für Cloudflare, DigitalOcean, Coolify, Amplify (Deploy-Listen gegen Fixtures prüfen, siehe IDEEN-7).
+10. `_history` für Cloudflare, DigitalOcean, Coolify, Amplify (Deploy-Listen gegen Fixtures prüfen, siehe IDEEN-7). DigitalOcean: PR (`digitalocean_history`, eine Seite bis 100).
 11. Neue Anbieter: Azure Static Web Apps, Google Cloud Run (nur Redeploy der letzten Revision), Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh. Jeder als eigene Datei mit Fixtures.
 12. Doctor: `expiresAt` für Anbieter, deren Token ein Ablaufdatum nennt (Koyeb, Northflank), sobald die API es liefert.
