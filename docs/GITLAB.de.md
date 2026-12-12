@@ -46,6 +46,15 @@ Skript selbst und übernimmt von deiner Login-Shell nur den `PATH`; `GITLAB_HOST
 kommen dort also nicht an: Nimm in der App glab, dessen Login glab selbst speichert. `deploys` im Terminal liest die
 Variablen wie gewohnt aus deiner Shell.
 
+Ein zweites selbst gehostetes GitLab braucht ein eigenes Token. Ohne glab speicherst du es im Schlüsselbund unter
+dem Namen des Hosts (der Befehl fragt danach, so steht es nicht in der Shell-History); es geht nur an diesen Host:
+
+```bash
+security add-generic-password -a "$USER" -s deploy-center-gitlab:git.example.org -w
+```
+
+Nach einem `429` wartet die Anfrage so lange, wie GitLab sagt (`Retry-After`, höchstens eine Minute).
+
 Prüfe es:
 
 ```bash

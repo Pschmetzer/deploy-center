@@ -17,6 +17,7 @@ so a broken setup never looks like "nothing waiting".
 export DEPLOYS_NOTIFY_URL='https://hooks.slack.com/services/…'   # keep it secret
 integrations/notify/notify.sh
 integrations/notify/notify.sh --dry-run                          # print instead of posting
+integrations/notify/notify.sh --test                             # one test message per target: ok or failed
 integrations/notify/notify.sh list.json --dry-run                # options may stand before or after the list
 integrations/notify/notify.sh --link https://status.example.com  # a button (or a link line) to your status page
 ```
@@ -37,7 +38,7 @@ only) or `--link` becomes the button. A `live` or `failed` message carries a rol
 at first (`deploys history web`, then `deploys rollback web --yes`) and the line "This message rolls nothing
 back." Nothing is rolled back or deployed by posting it. A failed event sets ntfy's priority to high. A bad
 event (a name that is no project name, an unknown status, a link that is not https) is refused with a message.
-`DEPLOYS_LANG=de` for German. `--dry-run` prints the body instead of posting.
+`DEPLOYS_LANG=de` for German. `--dry-run` prints the body instead of posting. `--test` sends a short test message to every target (no `deploys` call) and says `ok` or `failed` for each, named by format and host only, never the URL.
 
 ## Each deploy as it ends: `watch.sh`
 

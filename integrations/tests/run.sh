@@ -118,6 +118,11 @@ case "\$*" in
   "digest --days "*" --no-savings --json") echo "{\"entries\":\${FAKE_DIGEST_ENTRIES:-3}}" ;;
   "history vercel:app-web 5 --json") echo '[{"when":"now","state":"BUILDING","commit":"cccc333","at":3},{"when":"b","state":"ERROR","commit":"bbbb222","at":2},{"when":"a","state":"READY","commit":"aaaa111","at":1}]' ;;
   "history vercel:site 5 --json") echo '[{"when":"now","state":"READY","commit":"dddd444","at":2}]' ;;
+  # Alfred's rollback preview: a preview, a running and a failed build above the live deploy, and an older deploy of the same commit.
+  "history vercel:app-web 20 --json") echo '[{"when":"p","state":"READY","commit":"pppp999","target":"preview","at":6},{"when":"now","state":"BUILDING","commit":"eeee555","target":"production","at":5},{"when":"c","state":"READY","commit":"cccc333","target":"production","at":4},{"when":"c0","state":"READY","commit":"cccc333","target":"production","at":3},{"when":"b","state":"ERROR","commit":"bbbb222","target":"production","at":2},{"when":"a","state":"READY","commit":"aaaa111","target":"production","at":1}]' ;;
+  "history vercel:site 20 --json") echo '[{"when":"now","state":"READY","commit":"dddd444","at":2}]' ;;
+  # FAKE_HELP_DRY=1: a CLI whose help names rollback --dry-run (0.17.0 and later); without it an older one.
+  "help") if [ -n "\${FAKE_HELP_DRY:-}" ]; then echo "  deploys rollback <p> [<id>] [--dry-run]   production back"; else echo "  deploys rollback <p> [<id>]   production back"; fi ;;
   "ledger --json") cat "$here/../tests/fixtures/savings/ledger-report.json" ;;
   # The journal's analyses (deploys_insight): the arguments back as JSON; FAKE_FOUND=1 is "found something" (exit 1).
   "failing --json"|"flaky --days "*|"slowbuilds --days "*|"buildtimes --days "*|"besttime --days "*|"overdue --days "*|"outages --days "*|"pairs --days "*|"bursts --days "*|"by-platform --days "*|"after-hours --days "*|"slo --days "*|"trend "*|"heatmap --weeks "*)
@@ -185,7 +190,9 @@ case "\$*" in
   "explain "*) echo "explain: \$2" ;;
   "diff "*) echo "diff: \$2" ;;
   "history "*) echo "history \$2 \$3" ;;
-  "rollback vercel:app-web --dry-run --json") [ -n "\${FAKE_ROLLBACK_DRY:-}" ] || exit 2
+  "rollback vercel:app-web --dry-run --json")
+    [ -n "\${FAKE_ROLLBACK_REFUSE:-}" ] && { echo "Error: Vercel: app-web has no earlier production deploy to go back to" >&2; exit 1; }
+    [ -n "\${FAKE_ROLLBACK_DRY:-}" ] || exit 2
     echo '{"project":"app-web","platform":"Vercel","known":true,"started":false,"target":{"id":"dpl_older","sha":"aaaa111ffff","createdAt":1,"wasLive":true,"liveId":"dpl_now","ageSeconds":9}}' ;;
   "rollback vercel:site --dry-run --json") echo '{"project":"site","platform":"Vercel","known":false,"started":false,"target":null}' ;;
   "logs secret-app "*) cat "$tmp/secret.log" ;;
@@ -522,6 +529,18 @@ contains "notify: the Feishu refusal is shown" "$out" "Key Words Not Found"
 FAKE_CURL_RESP='{"errcode":310000,"errmsg":"sign not match"}' DEPLOYS_NOTIFY_URL='https://oapi.dingtalk.com/robot/send?access_token=abc' notify/notify.sh >/dev/null 2>&1; expect "notify: a DingTalk refusal in a 200 fails" "$?" 1
 FAKE_CURL_RESP='{"errcode":0,"errmsg":"ok"}' DEPLOYS_NOTIFY_URL='https://oapi.dingtalk.com/robot/send?access_token=abc' notify/notify.sh >/dev/null 2>&1; expect "notify: DingTalk errcode 0 is sent" "$?" 0
 expect "notify event: Webex gets the facts as text" "$(DEPLOYS_NOTIFY_FORMAT=webex DEPLOYS_NOTIFY_URL=https://webexapis.com/v1/webhooks/incoming/abc notify/notify.sh --event "$tmp/event-by.json" --dry-run | sed -n 2p | jq -r '.text | split("\n")[0]')" "app-web is Live"
+# --test: one message per target, named by format and host only; deploys is never called.
+out="$(DEPLOYS="$tmp/no-such-deploys" DEPLOYS_NOTIFY_URLS='https://hooks.slack.com/services/T0/B0/sekret1,https://ntfy.sh/topic' notify/notify.sh --test 2>&1)"; rc=$?
+expect "notify --test: every target ok, without deploys" "$rc:$out" $'0:target 1 (slack, hooks.slack.com): ok\ntarget 2 (ntfy, ntfy.sh): ok'
+contains "notify --test: the message says it is a test" "$(cat "$tmp/curl.body")" "test message (notify.sh --test)"
+out="$(DEPLOYS_LANG=de DEPLOYS_NOTIFY_FORMAT=plain notify/notify.sh --test --dry-run)"
+contains "notify --test: German, and a dry run prints the body" "$out" "Testnachricht"
+out="$(FAKE_CURL_ERR='curl: (22) 404' DEPLOYS_NOTIFY_URL='https://u:pw@hooks.example.test/x/sekret2' notify/notify.sh --test 2>&1)"; rc=$?
+expect "notify --test: a failed target is exit 1" "$rc" 1
+contains "notify --test: names the failed target by host" "$out" "target 1 (slack, hooks.example.test): failed"
+case "$out" in *"sekret2"*) fail "notify --test: never prints the URL's secret part" "found" ;; *) ok "notify --test: never prints the URL's secret part" ;; esac
+case "$out" in *"pw@"*) fail "notify --test: never prints a login" "found" ;; *) ok "notify --test: never prints a login" ;; esac
+DEPLOYS_NOTIFY_URL=https://hooks.example.test/x notify/notify.sh --test --digest >/dev/null 2>&1; expect "notify --test: not with --digest" "$?" 1
 
 # --- examples/bot-only.sh: dependency-only projects held back, or kept alone ---
 expect "bot-only: a human commit anywhere is not bot-only" "$(../examples/bot-only.sh)" '{"botOnly":[],"other":["app-web","api"],"unknown":[]}'
@@ -569,11 +588,17 @@ expect "alfred plan: a skipped project says so" "$(jq -r '.items[3].subtitle' <<
 # Alfred rollback preview: a name and a space shows the current deploy and the one a rollback would restore. Read-only.
 : > "$tmp/ar.log"
 ar="$(FAKE_MCP_CALLS="$tmp/ar.log" alfred/deploys-rollback.sh "app-web ")"
-expect "alfred rollback: now, then where it would go back to, then the newest deploys" "$(jq -c '[.items[0].title, .items[1].title]' <<<"$ar")" '["Now: cccc333 · BUILDING · now","Would go back to: aaaa111 · READY · a"]'
-expect "alfred rollback: three deploys listed after the two lines" "$(jq '.items | length' <<<"$ar")" 5
+expect "alfred rollback: live is the newest production deploy that went live; the target another commit before it" "$(jq -c '[.items[0].title, .items[1].title]' <<<"$ar")" '["Live now: cccc333 · READY · c","Would go back to: aaaa111 · READY · a"]'
+expect "alfred rollback: every deploy listed after the two lines, a preview marked" "$(jq -c '[(.items | length), .items[2].subtitle]' <<<"$ar")" '[8,"Newest deploys · preview"]'
 expect "alfred rollback: ↵ shows the project in Deploy Center" "$(jq -r '.items[1].arg' <<<"$ar")" "deploycenter://select?project=vercel%3Aapp-web"
-case "$(cat "$tmp/ar.log")" in *rollback\ *) fail "alfred rollback: rolls nothing back" "$(cat "$tmp/ar.log")" ;; *) ok "alfred rollback: rolls nothing back" ;; esac
-expect "alfred rollback: a project with one deploy has no target" "$(alfred/deploys-rollback.sh "site " | jq -r '.items[1].title')" "No earlier deploy that went live in the newest five"
+case "$(cat "$tmp/ar.log")" in *rollback\ *) fail "alfred rollback: an older CLI never gets rollback --dry-run" "$(cat "$tmp/ar.log")" ;; *) ok "alfred rollback: an older CLI never gets rollback --dry-run" ;; esac
+: > "$tmp/ar3.log"; ard="$(FAKE_HELP_DRY=1 FAKE_ROLLBACK_DRY=1 FAKE_MCP_CALLS="$tmp/ar3.log" alfred/deploys-rollback.sh "app-web ")"
+expect "alfred rollback: the deploy the platform names, with the live id" "$(jq -c '[.items[0].title, .items[1].title, .items[1].subtitle]' <<<"$ard")" '["Live now: cccc333 · READY · c · dpl_now","Would go back to: aaaa111 · dpl_older","Named by the platform. Nothing is rolled back here; ↵ shows it in Deploy Center"]'
+expect "alfred rollback: only the dry run, no rollback" "$(grep -c '^rollback' "$tmp/ar3.log")/$(grep -c '^rollback vercel:app-web --dry-run --json$' "$tmp/ar3.log")" "1/1"
+expect "alfred rollback: a host that cannot name it keeps the guess" "$(FAKE_HELP_DRY=1 alfred/deploys-rollback.sh "site " | jq -r '.items[1].title')" "No earlier production deploy that went live"
+expect "alfred rollback: a dry run that fails without a word keeps the guess" "$(FAKE_HELP_DRY=1 alfred/deploys-rollback.sh "app-web " | jq -r '.items[1].title')" "Would go back to: aaaa111 · READY · a"
+expect "alfred rollback: the platform's refusal is said first, and no guess beside it" "$(FAKE_HELP_DRY=1 FAKE_ROLLBACK_REFUSE=1 alfred/deploys-rollback.sh "app-web " | jq -c '[.items[0].title, (.items | map(.title) | any(startswith("Would go back")))]')" '["The platform says: Vercel: app-web has no earlier production deploy to go back to",false]'
+expect "alfred rollback: a project with one deploy has no target" "$(alfred/deploys-rollback.sh "site " | jq -r '.items[1].title')" "No earlier production deploy that went live"
 expect "alfred rollback: a part of a name lists projects and completes with a space" "$(alfred/deploys-rollback.sh WEB | jq -c '[.items[].title, .items[].autocomplete]')" '["app-web","app-web "]'
 expect "alfred rollback: an unknown name is said" "$(alfred/deploys-rollback.sh "zzz " | jq -r '.items[0].title')" "No single project called zzz"
 expect "alfred rollback: a name that is no name is not passed to the CLI" "$(FAKE_MCP_CALLS="$tmp/ar2.log" alfred/deploys-rollback.sh 'a;b ' >/dev/null; grep -c history "$tmp/ar2.log" 2>/dev/null || true)" 0
