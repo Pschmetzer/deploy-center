@@ -12,7 +12,7 @@
 #
 # Commands:
 #   deploys doctor [--text [--strict]]        check tools and access (JSON; --text: one line each, with the fix, and the settings files as lint does; --strict: exit 1 on a FIX)
-#   deploys changed [--min-age 1d] [--sort age|commits|name] [--json]                  what has commits on GitHub that are not live
+#   deploys changed [--min-age 1d] [--sort age|commits|name] [--json]                  what has commits on GitHub that are not live  | waiting [--out <f>]: a Markdown report
 #   deploys deploy-changed [--yes]            deploy all of those (shows the list without --yes; --dry-run says so too)
 #     [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>]   narrow what it looks at
 #     [--by-rules]                            only what a "deploy" rule matches; "hold" rules always count
@@ -46,7 +46,6 @@
 #   deploys explain <project>                 why a project is (not) counted as changed
 #   deploys diff <project>                    commits and files between what is live and the branch
 #   deploys compare <A> <B> [--json]          two projects side by side: branch, live commit, state, age (read only)
-#   deploys waiting [--out <file>]            all that is merged but not live as one Markdown report (riskiest first)
 #   deploys notes <project> [--json]          the same as release notes (Markdown; --json: author as a field)
 #   deploys open <project> [--dashboard] [--print]   the site, or its page at the platform (--print: only the address)
 #   deploys ignore <p> [--undo] | --list      leave a project out of changed and deploy-changed
