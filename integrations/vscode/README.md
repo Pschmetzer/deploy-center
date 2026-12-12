@@ -29,10 +29,15 @@ ready to paste back into the agent.
 | Deploy Center: Refresh | Read the projects again |
 | Deploy Center: Show Actions | The status bar's quick pick |
 | Deploy Center: Show Build Log / Copy Build Error for AI / Copy Release Notes / Open Site / Open Dashboard | For one project |
-| Deploy Center: Deploy Preview | Vercel: the newest commit at a preview address, after a confirmation; production stays |
-| Deploy Center: Preview a Rollback | Vercel and Render: what a rollback would go back to, read from the deploy history. It changes nothing; its "Roll back…" button only opens the confirmation of Roll Back Production |
+| Deploy Center: Deploy Preview | Where the platform has previews (Vercel, Cloudflare Pages, AWS Amplify): the newest commit at a preview address, after a confirmation; production stays |
+| Deploy Center: Preview a Rollback | Where the platform can roll back: what a rollback would go back to, from `deploys rollback <p> --dry-run --json` (Vercel and Render name the exact deploy), with an older CLI a guess from the deploy history. It changes nothing; its "Roll back…" button only opens the confirmation of Roll Back Production |
 | Deploy Center: Show Deploy Freeze / Show This Month's Costs | The closed times and the month's charges, read now |
-| Deploy Center: Roll Back Production | Vercel and Render: production back to the deploy before, after a confirmation |
+| Deploy Center: Roll Back Production | Where the platform can roll back: production back to the deploy before, after a confirmation |
+| Deploy Center: Stop a Running Build | A project that is building, where the platform can cancel: stops that build after a confirmation; production stays. Also the ⏹ button on a building project in the tree |
+
+Which platform can do what (preview, rollback, stopping a build, deploying the exact commit) comes from
+`deploys providers --json`, read once (a local read, no network). With a CLI too old for it, a built-in
+list of the platforms that ship with Deploy Center answers.
 
 ## Languages
 
@@ -71,7 +76,8 @@ Every few minutes it runs `deploys changed --json` (what waits, from GitHub) and
 `deploys status --json --no-github` (building and failed, no GitHub calls), with `execFile`,
 an argument list and a timeout, never a shell. A deploy is `deploys <platform> deploy-json <name>`,
 which takes the same one-minute start lock as the app, so a double click cannot start two builds.
-Logs, release notes and the site address come from `deploys logs`, `deploys notes` and `deploys open`.
+Logs, release notes and the site address come from `deploys logs`, `deploys notes` and `deploys open`;
+a rollback is `deploys <platform> rollback <name>` and stopping a build `deploys <platform> cancel <name>`, both only after a confirmation.
 
 It does not read or send anything else. No telemetry.
 

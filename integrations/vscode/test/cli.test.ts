@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
-import { APP_CLI, candidates, canPreview, childEnv, deployArgs, deployFailure, errorLine, findCli, loadProjects, makeRunner, parseDeploy, projectArgs, urlIn } from "../src/cli";
+import { APP_CLI, candidates, cancelArgs, canCancel, canPreview, canRollback, capsOf, KNOWN_CAPS, parseCaps, setCaps, helpHasRollbackDry, parseRollbackDry, rollbackDryArgs, childEnv, deployArgs, deployFailure, errorLine, findCli, loadProjects, makeRunner, parseDeploy, projectArgs, urlIn } from "../src/cli";
 import { summarize } from "../src/model";
 import { scopeProjects } from "../src/repo";
 
@@ -161,4 +161,43 @@ test("a deploy start that timed out may have started: the text says so", async (
   assert.equal(r.timedOut, true);
   assert.match(deployFailure(r), /may have started anyway/);
   assert.equal(deployFailure({ code: 1, stdout: "", stderr: "Error: boom", timedOut: false }), "boom");
+});
+
+test("parseCaps reads providers --json; junk is null", () => {
+  const m = parseCaps('[{"id":"x","caps":{"rollback":true,"cancel":"yes"}},{"id":7},{"caps":{}},null]');
+  assert.deepEqual(m?.get("x"), { preview: false, rollback: true, cancel: false, sha: false });
+  assert.equal(m?.size, 1);
+  for (const bad of ["", "{}", "[]", "not json", '[{"id":"x"}]']) assert.equal(parseCaps(bad), null, bad);
+});
+
+test("caps: what the CLI said wins over the built-in list; an unknown platform can do nothing", () => {
+  try {
+    assert.equal(canRollback({ platform: "netlify" }), true);
+    assert.equal(canCancel({ platform: "cloudflare" }), false);
+    assert.equal(canRollback({ platform: "hook" }), false);
+    assert.deepEqual(capsOf("nope"), { preview: false, rollback: false, cancel: false, sha: false });
+    setCaps(new Map([["netlify", { preview: false, rollback: false, cancel: false, sha: true }]]));
+    assert.equal(canRollback({ platform: "netlify" }), false);
+    assert.deepEqual(deployArgs({ platform: "netlify", name: "s" }, false, "abcdef1"), ["netlify", "deploy-json", "s", "--sha", "abcdef1"]);
+    // a platform the CLI did not list falls back to the built-in list
+    assert.equal(canRollback({ platform: "render" }), true);
+  } finally { setCaps(null); }
+  assert.deepEqual(cancelArgs({ platform: "render", name: "api" }), ["render", "cancel", "api"]);
+  assert.ok(Object.keys(KNOWN_CAPS).length >= 10);
+});
+
+test("rollback --dry-run is only for a CLI whose help names it", () => {
+  assert.equal(helpHasRollbackDry("  deploys rollback <p> [<id>] [--dry-run]   production back"), true);
+  assert.equal(helpHasRollbackDry("  deploys rollback <p> [<id>]   production back\n  deploys deploy <p> [--dry-run]"), false);
+  assert.equal(helpHasRollbackDry(""), false);
+  assert.deepEqual(rollbackDryArgs({ ref: "vercel:web" }), ["rollback", "vercel:web", "--dry-run", "--json"]);
+});
+
+test("parseRollbackDry: only an answer that says nothing started", () => {
+  assert.deepEqual(parseRollbackDry('{"known":true,"started":false,"target":{"id":"d1","sha":"abc","createdAt":5,"wasLive":false,"liveId":"d2"}}'),
+    { known: true, id: "d1", sha: "abc", createdAt: 5, wasLive: false, liveId: "d2" });
+  assert.equal(parseRollbackDry('{"known":true,"target":{"id":"d1"}}'), null);
+  assert.equal(parseRollbackDry('{"known":true,"started":true,"target":{"id":"d1"}}'), null);
+  assert.equal(parseRollbackDry("[]"), null);
+  assert.equal(parseRollbackDry('{"known":true,"started":false,"target":null}')?.known, false);
 });

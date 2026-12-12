@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- VS Code: rollback, preview and the commit pin follow `deploys providers --json` (a rollback now on every platform that has one, not only Vercel and Render); a running build can be stopped after a confirmation; the project menu opens the dashboard.
 - `deploys history <project>` works for Cloudflare Pages: the last deployments (production and preview) with time, state, commit, trigger, environment, build time and branch; `--json` too.
 - Disk: the local check's clones borrow the git history of the scan's clone of the same repo (git alternates), so it is stored once; `deploys disk clear git-share` moves existing ones, with fsck before and after and the objects taken back on any failure. `disk clear dedupe` now also shares identical files in the check clones' node_modules.
 
