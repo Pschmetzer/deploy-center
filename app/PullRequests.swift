@@ -10,6 +10,8 @@ struct PRsReport: Decodable, Equatable {
     struct Settings: Decodable, Equatable {
         let autoResolve: Bool?; let autoMerge: Bool?; let perRun: Int?; let perDay: Int?
         var mergeWithoutChecks: Bool? = nil; var ignoreChecks: Bool? = nil; var readyDrafts: Bool? = nil; var mergesPerRun: Int? = nil
+        /// Conflicts this Mac cannot resolve go to a Claude Code routine (`deploys prs set cloudResolve`, newer scripts).
+        var cloudResolve: Bool? = nil
     }
     struct Summary: Decodable, Equatable {
         let open: Int?; let conflicts: Int?; let unknown: Int?; let ready: Int?; let red: Int?; let behind: Int?
@@ -150,7 +152,7 @@ enum PRsNews {
     /// Resolving, merging and the two automatic switches change other people's repos: owner check, and the list shown first.
     private func confirmed(_ args: [String]) async -> Bool {
         let isRun = args.first == "run"
-        let switchesOn = args.first == "set" && args.count >= 3 && ["autoMerge", "autoResolve", "mergeWithoutChecks", "ignoreChecks", "readyDrafts"].contains(args[1]) && args[2] == "on"
+        let switchesOn = args.first == "set" && args.count >= 3 && ["autoMerge", "autoResolve", "mergeWithoutChecks", "ignoreChecks", "readyDrafts", "cloudResolve"].contains(args[1]) && args[2] == "on"
         guard isRun || switchesOn else { return true }
         guard await OwnerCheck.confirm(isRun ? L("resolve and merge pull requests", "Pull Requests lösen und mergen")
                                              : L("let pull requests be handled automatically", "Pull Requests automatisch bearbeiten lassen")) else { return false }
@@ -205,6 +207,10 @@ struct PRsSettingsSection: View {
             Toggle(L("Resolve merge conflicts automatically", "Merge-Konflikte automatisch lösen"), isOn: bind(s?.autoResolve, "autoResolve"))
                 .help(L("Merges the base into the branch (Claude Code resolves what git cannot) and pushes only when the checks pass. Never a rebase or force push.",
                         "Merged die Basis in den Branch (Claude Code löst, was git nicht kann) und pusht nur, wenn die Checks grün sind. Nie Rebase oder Force-Push."))
+            Toggle(L("Hand conflicts this Mac cannot resolve to a Claude routine", "Konflikte, die dieser Mac nicht löst, an eine Claude-Routine geben"), isOn: bind(s?.cloudResolve, "cloudResolve"))
+                .help(L("When the merge here fails (git stops without conflicts, conflict markers are left, Claude has no answer or is at its limit), a Claude Code session in the cloud merges the base into the branch, resolves the conflicts and pushes. Never a rebase or force push; the next pass merges as usual.",
+                        "Scheitert der Merge hier (git bricht ohne Konflikte ab, Konfliktmarker bleiben, Claude antwortet nicht oder ist im Limit), mergt eine Claude-Code-Sitzung in der Cloud die Basis in den Branch, löst die Konflikte und pusht. Nie Rebase oder Force-Push; der nächste Durchlauf mergt wie gewohnt."))
+            if s?.cloudResolve == true { PRsCloudSetup(watch: watch) }
             Toggle(L("Merge green pull requests automatically", "Grüne Pull Requests automatisch mergen"), isOn: bind(s?.autoMerge, "autoMerge"))
                 .help(L("Only when not a draft, mergeable, the checks are green and no changes are requested. Never with --admin. Deploys nothing.",
                         "Nur wenn kein Entwurf, mergebar, Checks grün und keine Änderungen verlangt. Nie mit --admin. Deployt nichts."))
@@ -412,5 +418,64 @@ struct ClaudeAccountChip: View {
                 await ClaudeAccountWatch.shared.load(probe: true)
             }
         }
+    }
+}
+
+/// The conflict routine (`deploys prs cloud …`): its prompt to copy, its ID and its API token (into the keychain through
+/// the script's stdin), and how many pull requests went to it.
+struct PRsCloudSetup: View {
+    @ObservedObject var watch: PRsWatch
+    @State private var routineId = ""
+    @State private var token = ""
+    @State private var status: Status?
+    @State private var note: String?
+    struct Status: Decodable { let routine: String?; let token: Bool?; let handedOver: Int?; let lastDay: Int? }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(L("A routine of its own on claude.ai: attach the repos, paste the prompt, allow pushes to any branch, add an API trigger.",
+                   "Eine eigene Routine auf claude.ai: Repos anhängen, Prompt einfügen, Pushes auf alle Branches erlauben, API-Trigger anlegen."))
+                .font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Button(L("Copy prompt", "Prompt kopieren")) { Task { await copyPrompt() } }
+                Button(L("Open Claude routines", "Claude-Routinen öffnen")) { NSWorkspace.shared.open(URL(string: "https://claude.ai/code/routines")!) }
+            }
+            HStack {
+                TextField(L("Routine ID", "Routinen-ID"), text: $routineId, prompt: Text(status?.routine ?? "trig_…"))
+                Button(L("Save", "Speichern")) { Task { await call(["prs", "cloud", "routine", routineId.trimmingCharacters(in: .whitespaces)]) } }
+                    .disabled(!routineId.hasPrefix("trig_"))
+                if status?.routine != nil { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel(L("Set", "Gesetzt")) }
+            }
+            HStack {
+                SecureField(L("API token", "API-Token"), text: $token, prompt: Text("sk-ant-…"))
+                Button(L("Save", "Speichern")) { Task { await call(["prs", "cloud", "set-token"], stdin: token.trimmingCharacters(in: .whitespacesAndNewlines)); token = "" } }
+                    .disabled(!token.hasPrefix("sk-ant-"))
+                if status?.token == true { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel(L("Saved", "Gespeichert")) }
+            }
+            if let n = status?.handedOver, n > 0 {
+                Text(L("\(n) pull requests handed over, \(status?.lastDay ?? 0) in the last 24 h", "\(n) Pull Requests übergeben, \(status?.lastDay ?? 0) in den letzten 24 h"))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
+        }
+        .task { await reload() }
+    }
+
+    private func reload() async {
+        if let d = try? await Tool.run(["prs", "cloud", "status", "--json"], timeout: 20) { status = try? JSONDecoder().decode(Status.self, from: d) }
+    }
+    private func call(_ args: [String], stdin: String? = nil) async {
+        do {
+            let out = try await Tool.run(args, stdin: stdin, timeout: 20)
+            note = String(decoding: out, as: UTF8.self).split(separator: "\n").last.map(String.init)
+        } catch { note = (error as? ToolError)?.message ?? error.localizedDescription }
+        await reload()
+    }
+    private func copyPrompt() async {
+        guard let d = try? await Tool.run(["prs", "cloud", "prompt"], timeout: 10), let t = String(data: d, encoding: .utf8), !t.isEmpty else {
+            note = L("The prompt came back empty.", "Der Prompt kam leer zurück."); return
+        }
+        Pasteboard.copy(t)
+        note = L("Prompt copied. Paste it into the new routine.", "Prompt kopiert. Füge ihn in die neue Routine ein.")
     }
 }
