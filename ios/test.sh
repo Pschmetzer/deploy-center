@@ -10,6 +10,8 @@ if ! diff <(topics app/ErrorHelp.swift) <(topics ios/App/FailureHint.swift) >/de
   echo "FAIL ios/App/FailureHint.swift topics differ from app/ErrorHelp.swift"; exit 1
 fi
 echo "ok   FailureHint topics are ErrorHelp's"
+# Apple's required-reason APIs are all in the privacy manifest.
+python3 -I ios/Tests/check-privacy.py
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 swiftc -swift-version 5 -target "$(uname -m)-apple-macosx14.0" -o "$out/ios-tests" \

@@ -399,8 +399,18 @@ export function cancelArgs(p: { platform: string; name: string }): string[] {
 }
 
 /** logs, notes and open take the name, or platform:name when it is on two platforms. */
-export function projectArgs(verb: "logs" | "notes" | "open", p: { ref: string }, ...rest: string[]): string[] {
+export function projectArgs(verb: "logs" | "notes" | "open" | "diff" | "explain", p: { ref: string }, ...rest: string[]): string[] {
   return [verb, p.ref, ...rest];
+}
+
+/** `deploys snooze <ref> <6h|1d|…>` leaves a project out of "waiting" for a while; null undoes it (`--undo`). Deploys nothing. */
+export function snoozeArgs(p: { ref: string }, duration: string | null): string[] {
+  return ["snooze", p.ref, duration ?? "--undo"];
+}
+
+/** The local time from the CLI's sentence "… until 2026-12-13 09:00; back sooner: …", or null. */
+export function snoozeUntil(stdout: string): string | null {
+  return /until (\d{4}-\d{2}-\d{2} \d{2}:\d{2})/.exec(stdout)?.[1] ?? null;
 }
 
 /** What a started deploy says: {id, url?, state}. */
