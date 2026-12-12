@@ -3,8 +3,8 @@
 
 import { execFile } from "node:child_process";
 import * as vscode from "vscode";
-import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadHistory, loadCaps, loadMonthCost, loadRollbackDry, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, urlIn } from "./cli";
-import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText } from "./insights";
+import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadHistory, loadTimeline, loadCaps, loadMonthCost, loadRollbackDry, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, urlIn } from "./cli";
+import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, projectOf, timelineFor, timelineIcon, timelineWhen } from "./insights";
 import { count, setTranslator, t } from "./i18n";
 import { coalesce } from "./coalesce";
 import { aiPrompt, maskSecrets } from "./log";
@@ -314,9 +314,11 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     const waiting = this.shown.filter((p) => p.waiting);
     if (this.matched && waiting.length) items.push({ label: count(waiting.length, "$(rocket) Deploy {0} waiting project of this repo…", "$(rocket) Deploy {0} waiting projects of this repo…"), id: "repo" });
     for (const p of this.shown) items.push({ label: p.name, description: describe(p), project: p });
+    items.push({ label: t("$(history) Recent deploys…"), description: t("the last 7 days, from the journal"), id: "recent" });
     items.push({ label: t("$(refresh) Refresh"), id: "refresh" });
     const pick = await vscode.window.showQuickPick(items, { title: "Deploy Center", placeHolder: this.shown.length ? t("Pick a project") : t("Nothing to show") });
     if (pick?.id === "repo") return this.deployRepo();
+    if (pick?.id === "recent") return this.recent();
     if (pick?.id === "refresh") return this.refresh();
     if (pick?.project) return this.projectMenu(pick.project);
   }
@@ -482,6 +484,36 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     await this.loadExtras();
     if (!this.monthCost) { void vscode.window.showInformationMessage(t("The costs could not be read (Vercel's charges only; Vercel must be on).")); return; }
     void vscode.window.showInformationMessage(costTooltip(this.monthCost).split("\n").join(" "));
+  }
+
+  /**
+   * What happened in the last 7 days (deploys, failures, rollbacks, stops), newest first, for the projects of this
+   * window; with no project of this repo, every project's. The local journal only; picking an entry opens its project's actions.
+   */
+  async recent(): Promise<void> {
+    const run = this.need(); if (!run) return;
+    if (this.state === "loading") await this.refresh();
+    const all = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t("Reading the journal…") },
+      () => loadTimeline(run, 7, cfg().timeoutMs).catch(() => null));
+    if (!all) { void vscode.window.showErrorMessage(t("The journal could not be read (deploys timeline).")); return; }
+    const list = this.matched ? timelineFor(all, this.shown, platformLabel) : all;
+    if (!list.length) {
+      void vscode.window.showInformationMessage(this.matched ? t("Nothing happened to this repo's projects in the last 7 days.") : t("Nothing happened in the last 7 days."));
+      return;
+    }
+    type Item = vscode.QuickPickItem & { project?: Project };
+    const items: Item[] = list.slice(0, 100).map((e) => ({
+      label: `${timelineIcon(e.kind)} ${e.name}`,
+      description: `${e.kind} · ${timelineWhen(e.at)}`,
+      detail: e.detail || undefined,
+      project: projectOf(e, this.all, platformLabel),
+    }));
+    const pick = await vscode.window.showQuickPick(items, {
+      title: this.matched ? t("Recent deploys of this repo") : t("Recent deploys"),
+      placeHolder: t("{0} entries in the last 7 days; pick one for its project's actions", list.length),
+      matchOnDescription: true, matchOnDetail: true,
+    });
+    if (pick?.project) return this.projectMenu(pick.project);
   }
 
   get pendingList(): PendingRow[] { return this.state === "ok" ? pendingRows(this.shown) : []; }
@@ -662,6 +694,7 @@ export function activate(context: vscode.ExtensionContext): void {
   reg("deployCenter.rollbackPreview", async (a) => { const p = await c.pick(a, canRollback); if (p) await c.rollbackPreview(p); });
   reg("deployCenter.cancelBuild", async (a) => { const p = await c.pick(a, (x) => x.building && canCancel(x)); if (p) await c.cancelBuild(p); });
   reg("deployCenter.showFreeze", () => c.showFreeze());
+  reg("deployCenter.recent", () => c.recent());
   reg("deployCenter.costs", () => c.showCosts());
   reg("deployCenter.rollback", async (a) => { const p = await c.pick(a, canRollback); if (p) await c.rollback(p); });
   reg("deployCenter.openSite", async (a) => { const p = await c.pick(a); if (p) await c.open(p, false); });
