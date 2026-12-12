@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.17.0 - 2026-12-12
+
+### Highlights
+
+- Finished Claude sessions: `deploys desktop-sessions` lists them across every account, `close` ends their processes after your yes (app menu, CLI, MCP), and the idle hours are a stepper in Settings.
+- Team: a shared deploy freeze, expiring approvals, `deploys team ask`, and the digest names who deployed what.
+- Notifications: e-mail over SMTP, deploy posts to Slack, Teams, Discord, Telegram and ntfy, reminders and more events in `watch.sh`.
+- Disk: idle folders with a delete recommendation, large files and apps, and cleanups for node_modules duplicates, Hugging Face revisions and old projects.
+- Claude Code sessions: more search filters, `deploys control` history and alerts, and lighter background polling on battery.
+
 - Idle folders, with a delete recommendation: `deploys disk idle [--days 14] [--json]` rates each folder one and two levels under the clean roots that nothing changed in for 14 days: red "keep" (a `DO-NOT-DELETE`/`NICHT-LOESCHEN`/`.keep-deploy-center` marker, a git repository with changes, a stash or unpushed commits, named in code or JSON of an active folder, or trained weights with no other copy), green "safe" (intermediate training checkpoints when the run has a final file, weights byte-identical elsewhere or in the Hugging Face cache, caches and build output, the data of a benchmark whose result is written in a small doc) or yellow "your call" (finished media in `out/`, measurement data, the rest), with the reasons and a plan of what goes and what stays. `deploys disk idle apply <folder> --yes` moves exactly that plan to the Trash (red refused, yellow only with `--include-yellow`). The Mac app shows the folders as cards under "Idle folders" with "Carry out recommendation" after a confirmation; the perf agent refreshes the list once a day at the lowest priority and never deletes anything itself.
 - Mac app, core and extras (audit round): PR watch keeps an ordered memory, never runs twice at once, groups three or more notices and asks (owner check and the list of PRs) before "resolve and merge" or the two automatic switches; lists decode tolerantly and say how many rows were dropped; a list that failed is asked again after ~25 s; offline rounds are skipped; follow-ups of deploys back off and name the reason; the site watch survives a restart; keys are cleaned and masked, keychain errors are named; Render error patterns; notices for new nightly findings, failed guard actions and allowances ending in 10 minutes; update waits show "Install anyway" after 30 minutes; disk, relief, sessions, scheduled tasks, costs, report, deep links, Shortcuts and cooling extras as listed in the pull request.
 
