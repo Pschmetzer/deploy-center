@@ -398,7 +398,15 @@ async function jsonListOf(args, filter) {
     list = undefined;
   }
   if (list === undefined) {
-    out = `[deploys ${args.join(" ")} did not print complete JSON; this is its raw text and may be cut.]\n${trim(r.stdout, { already: r.cut })}`;
+    const raw = r.stdout.replace(ANSI, "");
+    if (/^\s*[[{]/.test(raw)) {
+      // JSON that is cut or broken is left out: its values are JSON-escaped (password=\"…\"), which the
+      // masking of plain text cannot read reliably, so a secret in it could come through.
+      out = `[deploys ${args.join(" ")} printed JSON that is cut or not valid (${raw.length} characters). It is left out, because its values cannot be masked reliably. Ask for less, or run the command in a terminal.]`;
+    } else {
+      // Plain text (an error or a note instead of JSON): masked and cleaned as a whole before it is cut.
+      out = `[deploys ${args.join(" ")} did not print JSON; this is its text and may be cut.]\n${trim(scrub(raw), { already: r.cut })}`;
+    }
   } else {
     out = fitJson(list, args);
   }
@@ -1043,6 +1051,62 @@ const tools = [
     annotations: { title: "Deploy freeze", ...READ },
     json: true,
     run: () => textOf(["freeze", "status", "--json"]),
+  },
+  // The next four answer with JSON that holds free text (a rule's or a lock's reason): through jsonListOf, so every
+  // string is scrubbed and the exit note of a non-zero exit stays after the JSON.
+  {
+    name: "deploys_window_test",
+    description:
+      "Would the deploy window (window.json) be open at a given time, and which rule closes it (deploys window test <when> --json). Read-only. " +
+      "`when` is \"fri 16:00\" (the next Friday, today included), \"16:00\" (today) or \"2026-12-24 16:00\", read in the window's own time zone. " +
+      "Returns {configured, denied, reason, at, tz}. Use it before proposing a deploy time.",
+    inputSchema: {
+      type: "object",
+      properties: { when: { type: "string", maxLength: 40, description: "\"fri 16:00\", \"16:00\" or \"2026-12-24 16:00\"." } },
+      required: ["when"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Deploy window at a time", ...READ },
+    json: true,
+    run: (a) => {
+      const when = String(a.when ?? "").trim();
+      if (!/^(?:\d{4}-\d{2}-\d{2} |[A-Za-z]{3,9} )?\d{1,2}:\d{2}$/.test(when)) throw new ToolError("when is \"fri 16:00\", \"16:00\" or \"2026-12-24 16:00\".");
+      return jsonListOf(["window", "test", when, "--json"]);
+    },
+  },
+  {
+    name: "deploys_agenda",
+    description:
+      "Everything planned for the next days, soonest first: the daily deploy, the morning prepare job, one-off deploys (deploy-at) and the nightly check, " +
+      "each marked where the deploy window would refuse it (deploys agenda --days N --json). Read-only: nothing is planned or removed here.",
+    inputSchema: {
+      type: "object",
+      properties: { days: { type: "integer", minimum: 1, maximum: 31, default: 7, description: "How many days ahead (1–31, default 7)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Agenda", ...READ },
+    json: true,
+    run: (a) => jsonListOf(["agenda", "--days", String(checkRange(a.days, "days", 7, 31)), "--json"]),
+  },
+  {
+    name: "deploys_rules_check",
+    description:
+      "Which rule of rules.json (the \"when … then …\" rules for the daily deploy) matches which waiting project, and what is unmet where none does " +
+      "(deploys rules check --json). Read-only. Returns [{rule, index, project, matched, action, unmet}]; empty when there are no rules or nothing waits.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Deploy rules", ...READ },
+    json: true,
+    run: () => jsonListOf(["rules", "check", "--json"]),
+  },
+  {
+    name: "deploys_locks",
+    description:
+      "The projects closed for starts with deploys lock, with reason, time and who (deploys lock list --json). Read-only: nothing is locked or unlocked here. " +
+      "Returns {\"<project>\": {reason, at, by}}. A locked project cannot be deployed until a human unlocks it.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Project locks", ...READ },
+    json: true,
+    run: () => jsonListOf(["lock", "list", "--json"]),
   },
   {
     name: "deploys_ci",

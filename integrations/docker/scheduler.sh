@@ -164,13 +164,14 @@ due() {  # due <index> <epoch> <hhmm> <weekday> <day>
 }
 
 # TERM or INT: the running job, the heartbeat ticker and a half-written output go; the exit status is the signal's (143, 130).
-cur_job="" cur_tmp="" hb_pid=""
+cur_job="" cur_tmp="" hb_pid="" nap=""
 # Children first: without `timeout` (which signals its group) a job's own child would live on.
 kill_tree() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$c"; done; kill -TERM "$1" 2>/dev/null || true; }
 cleanup() {
   [ -z "$cur_job" ] || { kill_tree "$cur_job"; wait "$cur_job" 2>/dev/null || true; }
   [ -z "$cur_tmp" ] || rm -f "$cur_tmp"
   [ -z "$hb_pid" ] || kill "$hb_pid" 2>/dev/null || true
+  [ -z "$nap" ] || kill "$nap" 2>/dev/null || true
 }
 trap 'cleanup; exit 143' TERM
 trap 'cleanup; exit 130' INT
@@ -201,5 +202,11 @@ while :; do
   done
   count=$((count + 1))
   [ "$ticks" = 0 ] || [ "$count" -lt "$ticks" ] || break
-  if [ -n "$virtual" ]; then virtual=$((virtual + ${SCHEDULER_STEP:-$tick})); else sleep "$tick"; fi
+  if [ -n "$virtual" ]; then virtual=$((virtual + ${SCHEDULER_STEP:-$tick})); else
+    # Waited for, not in the foreground: bash runs the TERM trap only after a foreground command ends, and a
+    # tick of 30 s is longer than the 10 s `docker stop` gives.
+    sleep "$tick" & nap=$!
+    wait "$nap" || true
+    nap=""
+  fi
 done

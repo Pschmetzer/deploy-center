@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Docs: good first issues list only open tasks; SECURITY.md links the security model; CONTRIBUTING says how to test just your change.
+- The Telegram bot example keeps its token out of `bash -x` and writes its state file for the owner only.
+- What goes live: each start by `deploy` and `deploy-changed` writes the pull requests it takes live (number and title, from the live commit to the commit built) into the journal; `deploys shipped` lists them, `changed --json` carries the waiting ones as `pendingList`. In the app, a project's details fold out "These PRs go live with the next deploy" and "Live with deploy …", and the header says "today N PRs merged · M live".
+- `deploys merges [--days 14]`: pull requests merged a day per GitHub owner and deployed repo (GitHub's search, cached per day), and how many of them went out in a deploy.
+
+- Docs: short German pages (pull requests, sessions, performance) say that they are short versions and link the full English page.
+- Website: the build cost calculator copies its inputs and results as a Markdown report or downloads them as CSV.
+- Contributing: `scripts/check-public.sh` also checks commit addresses, commits, tags and history; `scripts/install-hooks.sh` runs it before every push, `scripts/ci-local.sh` is the local merge gate.
+- `deploys simulate` and `ledger`: `--project` and `--platform` narrow the report; pushes and builds are reused for an hour (`DEPLOYS_SAVINGS_TTL`); the JSON names the billing window (`costBasisDays`); reading no longer creates `render-off.json`; Vercel project names are URL-encoded.
+- Website: the 404 page suggests the closest address ("Did you mean …?"), and the CLI install box says how to read `install.sh` before running it.
+- Rescue: more kinds of keys and tokens stop a rescue before anything is pushed (Stripe, Google, npm, GitLab, JWT, database addresses with a password, `..._TOKEN=` lines).
+
+- Docker cron image: `docker stop` now ends the scheduler at once between two looks. Before, it waited for the tick (30 s) and Docker killed the container after 10 s.
+- Website: the CLI's version in the home page's structured data and in `llms.txt` said 0.16.0; both now say the current release, and `scripts/bump.sh` updates them with every bump.
+- Docs: the Amplify, DigitalOcean and Coolify pages no longer say their provider waits for the "providers as files" change; `deploys providers enable <host>` works for them today.
+- GitHub Action: `deploy: True` no longer deploys past the check for untrusted events, and a `dry-run`, `when-green`, `strict` or `by-rules` that is not `true`/`false` fails instead of being ignored.
+- MCP server: four read-only planning tools: `deploys_window_test` (is the deploy window open at a given time), `deploys_agenda` (everything planned for the next days), `deploys_rules_check` (which rule matches which waiting project) and `deploys_locks` (the projects closed with `deploys lock`)
+- CONTRIBUTING.md has a Translations section: fixing a German text, adding a German docs page, and how to propose a third language with `scripts/export-strings.py`
 - Docs: the Tasks page in German (`docs/TASKS.de.md`, on the website under /de/docs/tasks/).
 - Digest approvals: `DEPLOYS_DIGEST_BOT` works written with or without `[bot]`; before, a GitHub App's login matched either the comment check or the issue-body check, never both, so approving refused.
 - Docs: `DEPLOYS_DIGEST_BOT` (who writes the digest when it runs with its own token), `DEPLOYS_SESSION_CONTROL`, the status page's `DEPLOYS_NOTIFY_URL` and the digest's `DEPLOYS_NOTIFY_FORMAT` are now documented; `scripts/check-docs.py` checks that every setting an integration reads is named in its README.

@@ -1256,6 +1256,7 @@ final class Store: ObservableObject {
         if case .starting = s { items[p]![i].startedAt = Date(); items[p]![i].deployId = nil }
         // Queued again: an older start time must not become this deploy's duration.
         if case .queued = s { items[p]![i].startedAt = nil }
+        var shipped: [ShippedPR]? = nil   // the waiting PRs this deploy took live, for the journal (Shipped.swift)
         if case .done = s, countsAsLive {
             // An older commit deployed on purpose (a chosen commit, "when CI is green") is what is
             // live; the branch head may still be waiting.
@@ -1267,7 +1268,7 @@ final class Store: ObservableObject {
             items[p]![i].latestState = items[p]![i].lastState; items[p]![i].latestSha = live
             items[p]![i].latestId = items[p]![i].deployId ?? items[p]![i].latestId
             if behind { items[p]![i].changed = true }
-            else { items[p]![i].changed = false; items[p]![i].pendingCommits = 0; items[p]![i].pendingPRs = 0 }
+            else { shipped = items[p]![i].pendingList; items[p]![i].changed = false; items[p]![i].pendingCommits = 0; items[p]![i].pendingPRs = 0; items[p]![i].pendingList = nil }
         }
         let name = items[p]![i].name, rowKey = Self.key(items[p]![i])
         // Only a deploy that really started has a duration; a row that never left the queue has none.
@@ -1281,7 +1282,7 @@ final class Store: ObservableObject {
             let why = countsAsLive ? forcedReasons.removeValue(forKey: Self.key(items[p]![i])) : nil
             Journal.append(JournalEntry(platform: p.rawValue, name: name, result: why == nil ? r : "forced", seconds: took,
                                         detail: why.map { L("Deployed inside the deploy window: ", "Im Deploy-Fenster deployt: ") + $0 },
-                                        sha: entrySha, deployId: entryId))
+                                        sha: entrySha, deployId: entryId).with(prs: shipped, repo: items[p]![i].repo))
         case .failed(let m):
             // The reason for forcing it inside the deploy window stays in the entry, though the deploy failed.
             let why = forcedReasons.removeValue(forKey: Self.key(items[p]![i]))
