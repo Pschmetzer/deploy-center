@@ -1363,7 +1363,9 @@ gh() { case "$*" in "repo clone"*) git clone -q "$sc/remote.git" "$4";; *) retur
 export DEPLOYS_SCAN_FOREGROUND=1
 sc_reset; out="$( ( PATH="$ck/bin:$PATH"; check_start me/web main ) 2>&1)"
 cid="$(echo "$out" | tail -n 1)"
-expect "check run: an id for the repo, printed last" "$(case "$cid" in check-*web-[0-9]*) echo ok;; *) echo "$cid";; esac)" "ok"
+# (a case inside $( ) inside quotes is a syntax error in bash 3.2, so the id is judged first)
+cid_ok="$cid"; case "$cid" in check-*web-[0-9]*) cid_ok=ok ;; esac
+expect "check run: an id for the repo, printed last" "$cid_ok" "ok"
 expect "check run: done, with the counts (semgrep secret rules count as secrets)" \
   "$(jq -c --arg i "$cid" '.checks[] | select(.id == $i) | [.status, .osv, .gitleaks, .semgrep, .tools.osv, .tools.gitleaks, .tools.semgrep]' "$SCAN_STATE")" \
   '["done",1,2,1,"found","found","found"]'

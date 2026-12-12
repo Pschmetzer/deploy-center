@@ -3,6 +3,8 @@
 ## Unreleased
 
 - MCP server: a second deploy or rollback while the human has not answered the first question yet is told "waiting for the human's answer to …" instead of "already in progress".
+- Docs: the Alfred README named `deploys prices`, which does not exist; the rate is set with `deploys price set`.
+- Releases: network calls of the release scripts time out instead of hanging; `CITATION.cff` names the current version again and `scripts/bump.sh` keeps it so.
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
 
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.
