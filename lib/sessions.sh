@@ -9,7 +9,8 @@
 # There is no public interface for the state of a cloud session, so GitHub is the signal: a cloud session pushes a
 # branch (claude/… by default) and opens a pull request, and its commits carry a "Claude-Session: <url>" trailer.
 # The commit dates are rewritten when it pushes, so the time a branch was last pushed says little; the authored
-# date of its first commit is when the work began. One GraphQL call per repo: the newest pull requests and branches.
+# date of its first commit is when the work began. GraphQL, one call per repo and 100 more per further call: the pull
+# requests updated within the window, and the branches (up to 10 calls).
 # States of a row:
 #   merged   the pull request was merged: the session is done, a slot is free
 #   closed   closed without a merge
@@ -18,37 +19,59 @@
 #   stuck    no change for `idle` minutes: an open pull request nobody touches, or a branch pushed without one
 #   pushed   a branch without a pull request, pushed less than `idle` minutes ago
 # Settings in sessions.json in the config folder (never in the repo): {"repos":[…],"prefix":"claude/","wait":3,
-# "idle":20,"hours":6}. Read only: nothing here pushes, merges or closes anything.
+# "idle":20,"hours":6} (wait, idle, hours: at least 1). "bundle" in the answer names repos where more sessions than
+# bundleTo (deploys local-sessions) have an open pull request. Read only: nothing here pushes, merges or closes anything.
 
 SESSIONS_FILE="${CONFIG_DIR:-$HOME/.config/deploys}/sessions.json"
 
 sessions_conf() {  # the settings with their defaults
-  { cat "$SESSIONS_FILE" 2>/dev/null || echo '{}'; } | jq -c '(if type == "object" then . else {} end)
-    | {repos: ([.repos[]? | strings] | unique), prefix: (.prefix // "claude/"), wait: (.wait // 3), idle: (.idle // 20), hours: (.hours // 6)}' 2>/dev/null \
+  { cat "$SESSIONS_FILE" 2>/dev/null || echo '{}'; } | jq -c 'def n($d): if type == "number" and . >= 1 then floor else $d end;
+    (if type == "object" then . else {} end)
+    | {repos: ([.repos[]? | strings] | unique), prefix: (.prefix // "claude/"), wait: (.wait | n(3)), idle: (.idle | n(20)), hours: (.hours | n(6))}' 2>/dev/null \
     || echo '{"repos":[],"prefix":"claude/","wait":3,"idle":20,"hours":6}'
 }
 sessions_save() { jq . | atomic_write "$SESSIONS_FILE"; }
 
 sessions_query() {
   cat <<'GRAPHQL'
-query($owner:String!,$name:String!,$refs:String!){repository(owner:$owner,name:$name){
+query($owner:String!,$name:String!,$refs:String!,$prs:Boolean!,$heads:Boolean!,$prAfter:String,$refAfter:String){repository(owner:$owner,name:$name){
  defaultBranchRef{name}
- pullRequests(first:60,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number title url state headRefName createdAt updatedAt mergedAt closedAt
+ pullRequests(first:100,after:$prAfter,orderBy:{field:UPDATED_AT,direction:DESC}) @include(if:$prs){pageInfo{hasNextPage endCursor} nodes{number title url state headRefName createdAt updatedAt mergedAt closedAt
   first:commits(first:1){nodes{commit{authoredDate}}} last:commits(last:1){nodes{commit{committedDate message}}}}}
- refs(refPrefix:$refs,first:40,orderBy:{field:TAG_COMMIT_DATE,direction:DESC}){nodes{name target{... on Commit{committedDate authoredDate message}}}}}}
+ refs(refPrefix:$refs,first:100,after:$refAfter,orderBy:{field:TAG_COMMIT_DATE,direction:DESC}) @include(if:$heads){pageInfo{hasNextPage endCursor} nodes{name target{... on Commit{committedDate authoredDate message}}}}}}
 GRAPHQL
 }
 
-# sessions_fetch <owner/name> <prefix>: the raw answer of GitHub for one repo, or {"error": "…"}.
+# sessions_fetch <owner/name> <prefix> <window start, epoch>: GitHub's answer for one repo, the pages joined, or
+# {"error": "…"}. Pull requests are read until one is older than the window; GitHub does not order branches by date, so
+# those are read to the end (10 calls at most).
 sessions_fetch() {
-  local out refs="refs/heads/$2"
+  local out err refs="refs/heads/$2" all='{}' prs=true heads=true prc="" refc="" page=0 next
   case "$refs" in */) ;; *) refs="refs/heads/" ;; esac   # GitHub takes only a prefix that ends with /
-  if out="$(gh api graphql -f query="$(sessions_query)" -f owner="${1%%/*}" -f name="${1#*/}" -f refs="$refs" 2>&1)" \
-     && jq -e '.data.repository' >/dev/null 2>&1 <<<"$out"; then
-    jq -c --arg refs "${refs#refs/heads/}" '.data.repository + {refsPrefix: $refs}' <<<"$out"
-  else
-    jq -cn --arg e "$(printf '%s' "$out" | head -c 300)" '{error: (if $e == "" then "no answer from gh" else $e end)}'
-  fi
+  while [ "$page" -lt 10 ] && { [ "$prs" = true ] || [ "$heads" = true ]; }; do
+    page=$((page + 1))
+    if ! { out="$(gh api graphql -f query="$(sessions_query)" -f owner="${1%%/*}" -f name="${1#*/}" -f refs="$refs" \
+             -F prs="$prs" -F heads="$heads" ${prc:+-f prAfter="$prc"} ${refc:+-f refAfter="$refc"} 2>&1)" \
+           && jq -e '.data.repository' >/dev/null 2>&1 <<<"$out"; }; then
+      err="$(printf '%s' "$out" | head -c 300)"
+      jq -cn --arg e "$err" '{error: (if $e == "" then "no answer from gh" else $e end)}'
+      return
+    fi
+    # both through stdin: hundreds of commit messages do not fit on a command line
+    all="$(printf '%s\n%s\n' "$all" "$out" | jq -sc '.[0] as $a | .[1].data.repository as $n
+      | {defaultBranchRef: ($n.defaultBranchRef // $a.defaultBranchRef),
+         pullRequests: {nodes: (($a.pullRequests.nodes // []) + ($n.pullRequests.nodes // []))},
+         refs: {nodes: (($a.refs.nodes // []) + ($n.refs.nodes // []))}}')"
+    next="$(jq -r --argjson from "$3" '.data.repository
+      | (.pullRequests | if .pageInfo.hasNextPage == true
+            and ((.nodes | last | .updatedAt // "" | sub("\\.[0-9]+Z$"; "Z") | (try fromdateiso8601 catch 0)) >= $from)
+          then .pageInfo.endCursor else "-" end),
+        (.refs | if .pageInfo.hasNextPage == true then .pageInfo.endCursor else "-" end)' <<<"$out")"
+    prc="${next%%$'\n'*}" refc="${next#*$'\n'}"
+    [ "$prc" != - ] || { prs=false; prc=""; }
+    [ "$refc" != - ] || { heads=false; refc=""; }
+  done
+  jq -c --arg refs "${refs#refs/heads/}" '. + {refsPrefix: $refs}' <<<"$all"
 }
 
 # jq: the rows of one repo. In: {repo, data, now, conf}. A pull request or branch outside the window is left out.
@@ -85,21 +108,26 @@ JQ
 }
 
 sessions_report() {  # sessions_report <hours or ""> <repo or "">: the whole answer as JSON
-  local conf now repos r data rows='[]' errors='[]'
+  local conf now repos r data from bundle=3 rows='[]' errors='[]'
   conf="$(sessions_conf)"; now="${DEPLOYS_NOW:-$(date +%s)}"
   [ -z "$1" ] || conf="$(jq -c --argjson h "$1" '.hours = $h' <<<"$conf")"
+  from=$((now - $(jq -r .hours <<<"$conf") * 3600))
+  ! declare -F lsess_conf >/dev/null || bundle="$(lsess_conf | jq -r .bundleTo)"
   if [ -n "$2" ]; then repos="$2"; else repos="$(jq -r '.repos[]' <<<"$conf")"; fi
   for r in $repos; do
-    data="$(sessions_fetch "$r" "$(jq -r .prefix <<<"$conf")")"
+    data="$(sessions_fetch "$r" "$(jq -r .prefix <<<"$conf")" "$from")"
     if jq -e '.error' >/dev/null <<<"$data"; then
       errors="$(jq -c --arg r "$r" --argjson d "$data" '. + [{repo: $r, error: $d.error}]' <<<"$errors")"; continue
     fi
-    rows="$(jq -c --argjson rows "$rows" --arg r "$r" --argjson now "$now" --argjson c "$conf" \
-      "\$rows + ({repo: \$r, data: ., now: \$now, conf: \$c} | $(sessions_jq))" <<<"$data")"
+    rows="$(printf '%s\n%s\n' "$rows" "$data" | jq -sc --arg r "$r" --argjson now "$now" --argjson c "$conf" \
+      ".[0] + (.[1] | {repo: \$r, data: ., now: \$now, conf: \$c} | $(sessions_jq))")"
   done
-  jq -n --argjson rows "$rows" --argjson errors "$errors" --argjson conf "$conf" --argjson now "$now" '
-    ($rows | sort_by(.ended // .pushed // .opened // "") | reverse) as $r
+  printf '%s\n' "$rows" | jq --argjson errors "$errors" --argjson conf "$conf" --argjson now "$now" --argjson bundle "$bundle" '
+    (sort_by(.ended // .pushed // .opened // "") | reverse) as $r
     | {at: ($now | todate), settings: ($conf | del(.repos)), repos: $conf.repos, errors: $errors,
+       bundle: ([$r[] | select(.pr != null and (.state == "open" or .state == "waiting" or .state == "stuck"))]
+         | group_by(.repo) | map({repo: .[0].repo, sessions: (map(.session // .branch) | unique | length), bundleTo: $bundle})
+         | map(select(.sessions > $bundle))),
        summary: {merged: ([$r[] | select(.state == "merged")] | length),
                  mergedLastHour: ([$r[] | select(.state == "merged" and ((.ended | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) >= $now - 3600))] | length),
                  open: ([$r[] | select(.state == "open" or .state == "pushed")] | length),
@@ -117,6 +145,7 @@ sessions_print() {  # stdin: the JSON of sessions_report
       "Cloud sessions of the last \(.settings.hours) h (\(.repos | join(", "))):",
       "  \(.summary.mergedLastHour) merged in the last hour, \(.summary.waiting) waiting, \(.summary.stuck) stuck, \(.summary.open) open",
       (.errors[] | "  \(.repo): not read (\(.error | split("\n")[0]))"),
+      (.bundle[]? | "  \(.repo): \(.sessions) sessions have open pull requests; bundle tasks into \(.bundleTo) at most"),
       (if (.sessions | length) == 0 then "  No session branch or pull request in this time." else empty end),
       (.sessions[] | "  \(.state | ("        " + .)[-7:])  \(.branch)\(if .pr then "  #\(.pr)" else "" end)  \(.minutes | ago)\(if .idleMinutes then ", quiet \(.idleMinutes) min" else "" end)  \(.title // "" | .[0:60])")
     end'
