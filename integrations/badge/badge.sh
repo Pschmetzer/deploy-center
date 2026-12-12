@@ -75,7 +75,8 @@ while IFS=$'\t' read -r name text colour platform; do
   file="$out/$stem.svg"
   # IDs per badge: several badges inlined in one HTML page must not share a gradient or clip.
   id="$(printf '%s' "$stem" | tr -c 'A-Za-z0-9_-' '_')"
-  cat > "$file" <<SVG
+  # Each file through a temp file and mv: a web server never serves half a badge.
+  cat > "$file.tmp.$$" <<SVG
 <svg xmlns="http://www.w3.org/2000/svg" width="$w" height="20" role="img" aria-label="$(esc "$name"): $left $(esc "$text")">
   <title>$(esc "$name"): $left $(esc "$text")</title>
   <linearGradient id="s-$id" x2="0" y2="100%"><stop offset="0" stop-color="#bbb" stop-opacity=".1"/><stop offset="1" stop-opacity=".1"/></linearGradient>
@@ -91,12 +92,13 @@ while IFS=$'\t' read -r name text colour platform; do
   </g>
 </svg>
 SVG
+  mv -f "$file.tmp.$$" "$file"
   # The same badge as a shields.io endpoint (schemaVersion 1): <stem>.json, for a dynamic README badge.
   # isError turns a failed build red in shields.io; cacheSeconds is its minimum (300) so a README badge
   # is not a day behind; labelColor matches the SVG's left half.
   iserr=false; [ "$colour" != "#c0392b" ] || iserr=true
   jq -n --arg l "$left" --arg m "$text" --arg c "${colour#\#}" --argjson e "$iserr" \
-    '{schemaVersion: 1, label: $l, message: $m, color: $c, labelColor: "555555", cacheSeconds: 300} + (if $e then {isError: true} else {} end)' > "$out/$stem.json"
+    '{schemaVersion: 1, label: $l, message: $m, color: $c, labelColor: "555555", cacheSeconds: 300} + (if $e then {isError: true} else {} end)' > "$out/$stem.json.tmp.$$" && mv -f "$out/$stem.json.tmp.$$" "$out/$stem.json"
   n=$((n + 1))
 done <<< "$lines"
 echo "$n badge(s) in $out/"

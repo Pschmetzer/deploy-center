@@ -54,8 +54,10 @@ mkdir -p "$out"
 
 # 1. Failure rate: of one project when asked, else of everything.
 read -r rate deploys failed <<<"$(jq -r --arg p "$project" '
-  (if $p == "" then {d: .deploys, f: .failures} else ([.projects[] | select(.name == $p)] | {d: (map(.deploys) | add // 0), f: (map(.failures) | add // 0)}) end) as $x
+  (if $p == "" then {d: .deploys, f: .failures} else ([(.projects // [])[] | select(.name == $p)] | {d: (map(.deploys) | add // 0), f: (map(.failures) | add // 0)}) end) as $x
   | "\(if $x.d + $x.f == 0 then "none" else ($x.f * 1000 / ($x.d + $x.f) | round / 10) end) \($x.d) \($x.f)"' <<<"$dg")"
+# A rate that is no number (jq failed) must not become 0 % and a green badge.
+case "$rate" in none|[0-9]*) ;; *) echo "Could not work out the failure rate; no badge written." >&2; exit 1 ;; esac
 if [ "$rate" = none ]; then text="no deploys in $days d"; colour="#6e6e6e"
 else
   text="$rate % ($failed of $((deploys + failed)), $days d)"

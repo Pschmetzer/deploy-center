@@ -4,6 +4,8 @@
 
 - Speed mode for a backlog of pull requests (`deploys speed on|off|status`, off by default; a bolt switch in the main window's header with merges per minute, deploys and load): rounds without a pause, one worker per repo with its own lock, as many as CPU cores, no caps; after a round that merged, `deploy-changed --yes --skip-failed` and autofix without caps (each can be switched off). It waits while memory or swap is tight or the load is above 90 %. `deploys speed auto on --threshold N` turns it on by itself at a backlog and off again below half.
 
+- Raycast: **Search Projects** lists every project with its state and all its actions (deploy, stop a build, log, rollback preview, site, dashboard, notes); deploys, stops and rollbacks ask first.
+- Status page and badges: files are written whole (temp file, then one move), so a web server never serves half a page or badge and a run that fails keeps the old page; `badge/stats.sh --project` with a digest that has no project list no longer writes a green "0 %" badge.
 - MCP server: a deploy whose call the client cancels while the human is asked starts nothing, even after a late yes; with `DEPLOYS_MCP_ALLOW_DEPLOY=preview`, `deploys_cancel` stops only builds the server started; a busy start log refuses the start instead of skipping the hourly cap.
 - Raycast menu bar and Alfred filter: ignored and snoozed projects no longer count as waiting (they read `deploys changed`, as Waiting Deploys and VS Code do); Raycast says "12+ commits" when a count is unknown.
 - VS Code: **Show Recent Deploys** lists the last 7 days of the journal (this repo's projects when the folder matches one); an entry opens its project's actions.
