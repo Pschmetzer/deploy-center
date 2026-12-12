@@ -65,12 +65,31 @@ prscheck_status() {  # <repo> <sha> <state> <text>
     </dev/null >/dev/null 2>&1
 }
 
+# The scan's clone of a repo when it can lend its objects: a full (not partial, not shallow) clone. Prints the folder.
+prscheck_share_src() {  # <repo>
+  local d; d="${SCAN_DIR:-${CONFIG_DIR:-$HOME/.config/deploys}/scan}/repos/$(sc_slug "$1")"
+  [ -d "$d/.git/objects" ] && [ ! -f "$d/.git/shallow" ] || return 1
+  [ -z "$(git -C "$d" config --get remote.origin.promisor 2>/dev/null)" ] && [ -z "$(git -C "$d" config --get remote.origin.partialclonefilter 2>/dev/null)" ] || return 1
+  printf '%s\n' "$d"
+}
+# Whether every folder a clone borrows objects from is still there.
+prscheck_alt_ok() {  # <dir>
+  local a="$1/.git/objects/info/alternates" l
+  [ -f "$a" ] || return 0
+  while IFS= read -r l; do [ -z "$l" ] || [ -d "$l" ] || return 1; done < "$a"
+  return 0
+}
+
 # The kept clone of a repo, on the newest base: prints its folder, or nothing when it could not be made.
 prscheck_clone() {  # <repo> <base>
-  local dir; dir="$PRSCHECK_DIR/$(sc_slug "$1")"; mkdir -p "$PRSCHECK_DIR"
+  local dir src ref=(); dir="$PRSCHECK_DIR/$(sc_slug "$1")"; mkdir -p "$PRSCHECK_DIR"
+  # A clone whose borrowed objects are gone (the scan's clone was deleted) cannot be repaired: clone it again.
+  if [ -d "$dir/.git" ] && ! prscheck_alt_ok "$dir"; then rm -rf "$dir"; fi
   if [ ! -d "$dir/.git" ]; then
     rm -rf "$dir"
-    prs_git clone -q --no-tags "$(prs_remote_url "$1")" "$dir" </dev/null >/dev/null 2>&1 || { rm -rf "$dir"; return 1; }
+    # The scan keeps a full clone of the same repo: borrow its objects (git alternates), so history is stored once.
+    src="$(prscheck_share_src "$1")" && ref=(--reference-if-able "$src")
+    prs_git clone -q --no-tags ${ref[@]+"${ref[@]}"} "$(prs_remote_url "$1")" "$dir" </dev/null >/dev/null 2>&1 || { rm -rf "$dir"; return 1; }
   fi
   prs_git -C "$dir" fetch -q --no-tags origin "+refs/heads/$2:refs/remotes/origin/$2" </dev/null >/dev/null 2>&1 || return 1
   prs_union_attrs "$dir/.git"

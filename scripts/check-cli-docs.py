@@ -73,7 +73,9 @@ INTERNAL = {"DEPLOYS_WTDEPS_CP", "DEPLOYS_WTDEPS_OS", "DEPLOYS_PRSCHECK_STATUS_L
             "DEPLOYS_PERF_FIXTURE", "DEPLOYS_PERF_NOW", "DEPLOYS_PERF_NORECORD", "DEPLOYS_PERF_KILL_AFTER", "DEPLOYS_PERF_DB_WAIT",
             "DEPLOYS_PERF_LABEL", "DEPLOYS_PERF_NOTIFY_CMD", "DEPLOYS_PERF_LIB", "DEPLOYS_PERF_MAX_WAIT", "DEPLOYS_PERF_GATE",
             # a test seam of deploys disk and a value handed to jq inside the Netlify provider, not settings
-            "DEPLOYS_DISK_FREE_KB", "DEPLOYS_NETLIFY_HOOK", "DEPLOYS_DISK_PS", "DEPLOYS_DISK_LSOF"}
+            "DEPLOYS_DISK_FREE_KB", "DEPLOYS_NETLIFY_HOOK",
+            # test seams of deploys disk: the process list and the open files a scan reads instead of ps and lsof
+            "DEPLOYS_DISK_PS", "DEPLOYS_DISK_LSOF"}
 def _read_all(paths):
     out = ""
     for pth in paths:

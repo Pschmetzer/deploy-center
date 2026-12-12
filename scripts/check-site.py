@@ -5,7 +5,7 @@
 - every indexable page has a title, description, canonical, og:title/og:url/og:image
 - every page in sitemap.xml exists, and every indexable page is in sitemap.xml
 - every page has <html lang>, every <img> an alt (alt="" for decoration) and (a warning) a width and height,
-  every indexable page one <h1>; no image in site/ is larger than MAX_IMAGE bytes
+  every indexable page one <h1>; no image in site/ is larger than MAX_IMAGE (webp: MAX_WEBP) bytes
 - .well-known/security.txt, when there, has Contact and an Expires date still in the future
     scripts/check-site.py [site]   exits 1 and lists the problems (default: site/ of this repo)
 """
@@ -16,7 +16,9 @@ from urllib.parse import urlsplit
 ROOT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site"))
 SITE = "https://deploycenter.app"
-MAX_IMAGE = 400 * 1024   # the largest today, img/app.png, is about 324 KB
+# The largest today: img/og.png about 140 KB, img/app-dark-1800.webp about 100 KB.
+MAX_IMAGE = 200 * 1024
+MAX_WEBP = 150 * 1024
 problems = []
 warnings = []   # printed, not failing (yet): img width/height, until impressum and datenschutz have them
 
@@ -217,8 +219,9 @@ for d, _, files in os.walk(ROOT):
     for f in files:
         if f.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp")):
             p = os.path.join(d, f)
-            if os.path.getsize(p) > MAX_IMAGE:
-                problems.append(f"{rel(p)}: {os.path.getsize(p) // 1024} KB, more than {MAX_IMAGE // 1024} KB")
+            limit = MAX_WEBP if f.lower().endswith(".webp") else MAX_IMAGE
+            if os.path.getsize(p) > limit:
+                problems.append(f"{rel(p)}: {os.path.getsize(p) // 1024} KB, more than {limit // 1024} KB")
 
 security = os.path.join(ROOT, ".well-known", "security.txt")
 if os.path.isfile(security):
