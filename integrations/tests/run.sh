@@ -529,6 +529,18 @@ contains "notify: the Feishu refusal is shown" "$out" "Key Words Not Found"
 FAKE_CURL_RESP='{"errcode":310000,"errmsg":"sign not match"}' DEPLOYS_NOTIFY_URL='https://oapi.dingtalk.com/robot/send?access_token=abc' notify/notify.sh >/dev/null 2>&1; expect "notify: a DingTalk refusal in a 200 fails" "$?" 1
 FAKE_CURL_RESP='{"errcode":0,"errmsg":"ok"}' DEPLOYS_NOTIFY_URL='https://oapi.dingtalk.com/robot/send?access_token=abc' notify/notify.sh >/dev/null 2>&1; expect "notify: DingTalk errcode 0 is sent" "$?" 0
 expect "notify event: Webex gets the facts as text" "$(DEPLOYS_NOTIFY_FORMAT=webex DEPLOYS_NOTIFY_URL=https://webexapis.com/v1/webhooks/incoming/abc notify/notify.sh --event "$tmp/event-by.json" --dry-run | sed -n 2p | jq -r '.text | split("\n")[0]')" "app-web is Live"
+# --test: one message per target, named by format and host only; deploys is never called.
+out="$(DEPLOYS="$tmp/no-such-deploys" DEPLOYS_NOTIFY_URLS='https://hooks.slack.com/services/T0/B0/sekret1,https://ntfy.sh/topic' notify/notify.sh --test 2>&1)"; rc=$?
+expect "notify --test: every target ok, without deploys" "$rc:$out" $'0:target 1 (slack, hooks.slack.com): ok\ntarget 2 (ntfy, ntfy.sh): ok'
+contains "notify --test: the message says it is a test" "$(cat "$tmp/curl.body")" "test message (notify.sh --test)"
+out="$(DEPLOYS_LANG=de DEPLOYS_NOTIFY_FORMAT=plain notify/notify.sh --test --dry-run)"
+contains "notify --test: German, and a dry run prints the body" "$out" "Testnachricht"
+out="$(FAKE_CURL_ERR='curl: (22) 404' DEPLOYS_NOTIFY_URL='https://u:pw@hooks.example.test/x/sekret2' notify/notify.sh --test 2>&1)"; rc=$?
+expect "notify --test: a failed target is exit 1" "$rc" 1
+contains "notify --test: names the failed target by host" "$out" "target 1 (slack, hooks.example.test): failed"
+case "$out" in *"sekret2"*) fail "notify --test: never prints the URL's secret part" "found" ;; *) ok "notify --test: never prints the URL's secret part" ;; esac
+case "$out" in *"pw@"*) fail "notify --test: never prints a login" "found" ;; *) ok "notify --test: never prints a login" ;; esac
+DEPLOYS_NOTIFY_URL=https://hooks.example.test/x notify/notify.sh --test --digest >/dev/null 2>&1; expect "notify --test: not with --digest" "$?" 1
 
 # --- examples/bot-only.sh: dependency-only projects held back, or kept alone ---
 expect "bot-only: a human commit anywhere is not bot-only" "$(../examples/bot-only.sh)" '{"botOnly":[],"other":["app-web","api"],"unknown":[]}'
