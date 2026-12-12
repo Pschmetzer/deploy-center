@@ -2,7 +2,8 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://deploycenter.app/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/guides/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://deploycenter.app/guides/disable-vercel-auto-deploy/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/disable-vercel-auto-deploy/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/vercel-auto-deploy-abschalten/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/guides/stop-vercel-building-every-push/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/guides/vercel-ignored-build-step/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/guides/render-auto-deploy-off/</loc><lastmod>2026-12-11</lastmod></url>
