@@ -72,6 +72,34 @@ expect "env-diff: a value is not in the text" "$(envdiff_print web <<<"$e" | gre
 expect "env-diff: same names" "$(envdiff_from <<<'[{"key":"A","targets":["production","preview"]}]' | jq .same)" "true"
 expect "env-diff: a single string target" "$(envdiff_from <<<'[{"key":"A","targets":"production"}]' | jq -c .production)" "1"
 
+# --- the check before a deploy: off by default, names only, cached ---
+fakeenv_env_names() { echo x >> "$tmp/envcalls"; echo "$ev"; }   # a made-up host whose answer carries a value
+expect "env check: off by default" "$(envdiff_warn_on && echo on || echo off)" "off"
+expect "env check: plan rows untouched while off" "$(echo '[{"platform":"fakeenv","name":"web","id":"p1"}]' | envdiff_rows | jq -c '.[0] | has("envDiff")')" "false"
+expect "env check: on" "$(envdiff_warn on)" "Before a deploy, name projects whose production and preview variable names differ: on"
+rows="$(echo '[{"platform":"fakeenv","name":"web","id":"p1"},{"platform":"hook","name":"h","id":"h1"},{"platform":"fakeenv","name":"x","id":null}]' | envdiff_rows)"
+expect "env check: the differing project is named" "$(jq -c '.[0].envDiff' <<<"$rows")" '{"onlyProduction":["API_KEY"],"onlyPreview":["DEBUG"]}'
+expect "env check: hook and a row without id stay null" "$(jq -c '[.[1].envDiff, .[2].envDiff]' <<<"$rows")" '[null,null]'
+echo '[{"platform":"fakeenv","name":"web","id":"p1"}]' | envdiff_rows >/dev/null
+expect "env check: the names are cached (one call)" "$(grep -c . "$tmp/envcalls")" "1"
+expect "env check: no value in the cache" "$(grep -c "$secret" "$DEPLOYS_CONFIG/env-diff-cache.json")" "0"
+expect "env check: the cache is the user's own" "$(stat -c %a "$DEPLOYS_CONFIG/env-diff-cache.json" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/env-diff-cache.json")" "600"
+DEPLOYS_ENVDIFF_TTL=0 envdiff_quick fakeenv p1 >/dev/null
+expect "env check: read again once old" "$(grep -c . "$tmp/envcalls")" "2"
+expect "env check: hook_env_names is not the env list" "$(envdiff_supported hook && echo yes || echo no)" "no"
+pj="$(preview_from "$proj" "$notes" "$green" '[]' "$open" null '[]' "$(envdiff_quick fakeenv p1)")"
+expect "preview: envDiff with the names" "$(jq -c '.envDiff.onlyProduction' <<<"$pj")" '["API_KEY"]'
+expect "preview: the verdict does not change" "$(jq -r .verdict <<<"$pj")" "ok"
+expect "preview: one line" "$(preview_print <<<"$pj" | grep -c '^  Env names: production and preview differ — only in production: API_KEY — only in preview: DEBUG')" "1"
+expect "preview: no line when the same" "$(preview_from "$proj" "$notes" "$green" '[]' "$open" null '[]' '{"same":true,"onlyProduction":[],"onlyPreview":[]}' | jq -c .envDiff)" "null"
+load_savings
+pl='{"projects":[{"platform":"vercel","name":"web","action":"would-deploy","usd":0.1,"envDiff":{"onlyProduction":["API_KEY"],"onlyPreview":[]}}],"total":{"builds":1,"usd":0.1,"unpriced":0},"method":"m"}'
+expect "plan: the line under the project" "$(plan_print <<<"$pl" | grep -c '^      env names: production and preview differ — only in production: API_KEY$')" "1"
+expect "plan: the summary line" "$(plan_print <<<"$pl" | grep -c '^Variable names differ between production and preview in 1 project')" "1"
+expect "env check: a wrong word" "$( (envdiff_warn maybe) >/dev/null 2>&1; echo $?)" "2"
+envdiff_warn off >/dev/null
+expect "env check: off again" "$(envdiff_warn status)" "Before a deploy, name projects whose production and preview variable names differ: off"
+
 # --- groups ---
 g="$(groups_add_json '{}' api api web)"
 expect "group: add keeps the order" "$(jq -c .api <<<"$g")" '["api","web"]'
@@ -211,6 +239,12 @@ expect "env-diff cmd: an answer that is not JSON is an error" "$(ed 'not json' w
 expect "env-diff cmd: no project is refused" "$(ed "$diffnames" | tail -n 1)" "rc=2"
 expect "env-diff cmd: two projects are refused" "$(ed "$diffnames" web api | grep -c 'Usage: deploys env-diff'):$(ed "$diffnames" web api | tail -n 1)" "1:rc=2"
 expect "env-diff cmd: an option is refused" "$(ed "$diffnames" web --all | grep -c 'Unknown option --all')" "1"
+rm -f "$DEPLOYS_CONFIG/env-diff-cache.json"
+expect "env-diff --cached: JSON with the switch state, exit 0" "$(json=1 ed "$diffnames" web --cached | sed '$d' | jq -c '[.warn, .exposed, .same, .onlyProduction]'):$(ed "$diffnames" web --cached | tail -n 1)" '[false,true,false,["API_KEY"]]:rc=0'
+expect "env-diff --cached: one line" "$(ed "$diffnames" web --cached | head -n 1)" "production and preview have different variable names: only in production: API_KEY; only in preview: DEBUG"
+rm -f "$DEPLOYS_CONFIG/env-diff-cache.json"
+expect "env-diff --cached: a failed read is no error" "$(json=1 ed fail web --cached | sed '$d' | jq -c .exposed):$(ed fail web --cached | tail -n 1)" "false:rc=0"
+expect "env-diff warn: the switch, not a project" "$(ed "$diffnames" warn status | head -n 1)" "Before a deploy, name projects whose production and preview variable names differ: off"
 
 # --- domains_print and domains_main (no network: all_json and cert_days_left are stand-ins) ---
 out="$(domains_from 30 <<<"$tsv" | domains_print)"

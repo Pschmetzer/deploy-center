@@ -20,6 +20,8 @@ deploys forecast [--warn 80] [--json]   # this month's build cost so far, projec
 deploys more [<command>] [--json]   # the extra commands that live in lib/x-*.sh, one line each; with a name, its usage ([EXTRAS.md](EXTRAS.md))
 deploys tips [--all] [--json]   # one hint per call on something this Mac has never used (read from the settings files and the journal); each hint comes once before any comes again
 deploys env-diff <project> [--json]    # variable NAMES that exist in production but not in preview and the other way round (Vercel; values are never read into output). Exit 1 when they differ; hosts without a preview/production split say so
+deploys env-diff <project> --cached [--json]   # the same from the names of the last 15 minutes (env-diff-cache.json, names only), always exit 0 (what the app reads)
+deploys env-diff warn on|off|status     # off by default: deploys preview and deploys plan (and the app on the project) name each project whose production and preview variable names differ, before a deploy; never a value, never a stop (also deploys jobs env-diff on)
 deploys group list | add <name> <p>... | remove <name> | run <name> [--preview] [--yes]   # your own ordered groups (groups.json in the config folder): `run` deploys one member after the other, waits until each is live and stops at the first failure. Without --yes it asks on a terminal and otherwise only shows the order. Team groups: `deploys deploy group:<name>`
 deploys prepare on [HH:MM] [--weekdays] [--when-green] [--no-freeze] [--yes] [--only <p>]... | off | status | show | run   # a conditional morning job: it checks its conditions (CI green, no closed deploy window), saves what would go live (`prepare show`) and starts NOTHING, unless --yes is stored in the entry; then it runs `deploy-changed --yes`. It never uses --force through a closed window
 deploys creds [--max-age 90] [--json]   # per platform: where its key comes from (environment, keychain, login), if it works, how old a keychain key is. Reads only; never shows a key.
@@ -288,6 +290,8 @@ deploys local-sessions stop <pid> --yes # end one session (its transcript file s
 deploys desktop-sessions [--json]       # the desktop app's Code sessions per account: done but not archived yet (LOCAL-SESSIONS.md)
 deploys desktop-sessions close [--idle-hours N] [--yes]   # ends the process of finished sessions idle for N hours (default 4); asks/--yes, archives nothing (LOCAL-SESSIONS.md)
 deploys desktop-sessions nudge on|off   # the switch for keeping idle sessions going, in nudge.json (LOCAL-SESSIONS.md)
+deploys desktop-sessions wake on|off|status   # every 10 minutes (launchd; off by default): stopped sessions (limit, API error, cut off; never one you stopped) get one "weiter" through the session control inbox once the limit reset or wakeAfterMin (30) passed (LOCAL-SESSIONS.md)
+deploys desktop-sessions wake run [--yes] [--json]   # what would be woken now and when; --yes hands it over (what the job runs)
 deploys desktop-sessions warn on|off|status   # one notification per Claude account whose auto-archive after a PR merge is off; again only after it was on in between (off by default; LOCAL-SESSIONS.md)
 deploys local-sessions set max-local 30 | bundle-to 3 | burst-min 10 | idle-min 60   # yellow count, what counts as started together, idle
 deploys ai explain|notes|ship my-project   # ask Claude with your own key, see CLAUDE-IN-APP.md
@@ -321,6 +325,7 @@ deploys speed on | off | status [--json]   # the speed mode for a PR backlog (of
 deploys speed auto on --threshold 50      # on by itself at 50 pull requests to merge or bring up to date, off again below half; `speed auto off`
 deploys speed focus on --yes             # clear the Mac: the speed job quits Claude (busy sessions get 3 min) and other Claude Code sessions, opens them again when the backlog is worked off; `focus off`, `focus status`, `focus apps <A,B>` ([PRS.md](PRS.md))
 deploys speed set deploy off             # after a round: no deploy (`set autofix off`: no autofix); `set threshold <n>`, `set workers <n>` (0 = one per core)
+deploys speed set loadguard on          # while `deploys perf` says RED or memory gets tight: a quarter of the speed workers, conflicts to the Claude routine (`prs set cloudResolve`) or paused, local checks paused; full power again with room (off by default; [PRS.md](PRS.md))
 deploys autofix schedule on 30m          # the autofix job every 30 minutes (5m to 24h; 10 minutes by default; kept in autofix-schedule.json)
 deploys autofix limits [--json] | limits perProject 3 | limits perDay 0   # the autofix caps per 24 h, written to autofix-limits.json (0 = no cap)
 deploys autofix persist on | off | status [--json]   # a build whose Claude session opened no fix PR in 90 minutes is handed over again on each run until it is green (autofix-persist.json; off by default)
@@ -532,8 +537,10 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_ROUTINE_TOKEN` | the token of a Claude routine, instead of the keychain (for CI; never put it on a command line) |
 | `DEPLOYS_CLAUDE_PROJECTS` | where Claude Code keeps its project folders (default `~/.claude/projects`) |
 | `DEPLOYS_AUTOFIX_PER_DAY`, `DEPLOYS_AUTOFIX_PER_PROJECT` | autofix caps per 24 h (default 6 and 2; `0` = no cap); also `~/.config/deploys/autofix-limits.json` with `perDay` and `perProject`, the variables win |
+| `DEPLOYS_ENVDIFF_TTL` | how long `env-diff --cached`, `preview` and `plan` keep the variable names of a project, in seconds (default 900) |
 | `DEPLOYS_CLAUDE_BIN` | the `claude` CLI that `deploys desktop-sessions` asks for the signed-in account (default: found on PATH) |
-| `DEPLOYS_PRS_REPO`, `DEPLOYS_PRS_REPORT`, `DEPLOYS_PRS_STATE_FILE`, `DEPLOYS_PRS_SPEED` | set by `deploys speed` for its workers: one repo (`owner/name`, with its own lock), the GitHub answer the round read, the worker's state file, and `1` for no caps and several merges per base |
+| `DEPLOYS_PRS_REPO`, `DEPLOYS_PRS_REPORT`, `DEPLOYS_PRS_STATE_FILE`, `DEPLOYS_PRS_SPEED`, `DEPLOYS_PRS_OFFLOAD` | set by `deploys speed` for its workers: one repo (`owner/name`, with its own lock), the GitHub answer the round read, the worker's state file, `1` for no caps and several merges per base, and `1` while the load guard has stepped back (conflicts to the routine or paused, local checks paused) |
+| `DEPLOYS_LOADGUARD_SNAPSHOT` | tests only (with `DEPLOYS_TESTING=1`): the `deploys perf` status JSON the load guard reads instead of the Mac |
 | `DEPLOYS_SPEED_FOCUS_APPS_DIR`, `DEPLOYS_SPEED_FOCUS_GRACE`, `DEPLOYS_SPEED_FOCUS_WAIT` | `deploys speed focus` (tests): where apps are looked up (default `/Applications` and `~/Applications`), the seconds busy sessions get (default 180) and the seconds an app gets to quit (default 60) |
 | `DEPLOYS_SPEED_CPUS`, `DEPLOYS_SPEED_LOAD`, `DEPLOYS_SPEED_MAX`, `DEPLOYS_SPEED_IDLE`, `DEPLOYS_SPEED_DIR` | `deploys speed`: the number of cores and the load to assume (tests), the longest stretch of rounds one job start runs (default 3000 s), the wait after a round with nothing to do (default 30 s), and the workers' folder (set by the round) |
 | `DEPLOYS_PRS_EVERY`, `DEPLOYS_PRS_TIMEOUT` | `deploys prs`: seconds between scheduled runs (default 300) and the most a conflict fix by Claude may take (default 1800); docs/PRS.md |

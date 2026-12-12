@@ -32,6 +32,9 @@ struct SpeedStatus: Decodable, Equatable {
         let closed: [String]?; let endedSessions: Int?; let last: Last?
     }
     var focus: Focus? = nil
+    /// The load guard (lib/loadguard.sh): steps back while `deploys perf` says RED (newer scripts).
+    struct LoadGuard: Decodable, Equatable { let on: Bool?; let throttled: Bool?; let since: Double?; let level: String?; let reasons: [String]? }
+    var loadGuard: LoadGuard? = nil
 }
 
 /// Pure: the short line next to the switch, e.g. "1.4 merges/min · 3 deploys/h · load 62 %".
@@ -51,6 +54,10 @@ enum SpeedText {
         var out = s.reason ?? ""
         if let b = s.backlog { out += L("\n\(b) pull requests to work on", "\n\(b) Pull Requests zu bearbeiten") }
         if let b = s.brake { out += L("\nWaiting: \(b)", "\nWartet: \(b)") }
+        if s.loadGuard?.throttled == true {
+            let r = (s.loadGuard?.reasons ?? []).joined(separator: "; ")
+            out += L("\nStepped back, the Mac is overloaded: \(r)", "\nZurückgeschaltet, der Mac ist überlastet: \(r)")
+        }
         if s.focus?.active == true { out += "\n" + focus(s) }
         return out
     }
@@ -232,6 +239,14 @@ struct SpeedSettings: View {
                 get: { s?.autofix ?? true }, set: { on in Task { await watch.run(["set", "autofix", on ? "on" : "off"]) } }))
             CapRow(title: L("Workers (0 = one per CPU core)", "Worker (0 = einer pro CPU-Kern)"), value: s?.workers, busy: watch.busy) { n in
                 Task { await watch.run(["set", "workers", String(n)]) }
+            }
+            Toggle(L("Step back when the Mac is overloaded", "Bei Überlast zurückschalten"), isOn: Binding(
+                get: { s?.loadGuard?.on ?? false }, set: { on in Task { await watch.run(["set", "loadguard", on ? "on" : "off"]) } }))
+                .help(L("While Performance says RED or memory gets tight: a quarter of the workers, conflicts go to the Claude routine (Pull requests) or wait, local checks wait. Full power again once the Mac has room.",
+                        "Solange Performance ROT meldet oder der Speicher knapp wird: ein Viertel der Worker, Konflikte gehen an die Claude-Routine (Pull Requests) oder warten, lokale Prüfungen warten. Volle Leistung, sobald der Mac wieder Luft hat."))
+            if s?.loadGuard?.throttled == true {
+                Text(L("Stepped back now: ", "Gerade zurückgeschaltet: ") + (s?.loadGuard?.reasons ?? []).joined(separator: "; "))
+                    .font(.caption).foregroundStyle(.orange)
             }
             Toggle(L("Clear the Mac for the speed mode", "Mac freiräumen für Speed-Modus"), isOn: Binding(
                 get: { s?.focus?.active ?? false }, set: { on in Task { await watch.focus(on) } }))
