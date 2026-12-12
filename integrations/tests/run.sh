@@ -103,6 +103,14 @@ case "\$*" in
     '2026-11-04T09:00:00Z,render,api,forced,"Deployed in the window ""freeze"": VERCEL_TOKEN=s3cr3t-value hotfix"' \
     "2026-11-05T09:00:00Z,vercel,app-web,rollback,\"'=SUM(1) rolled back\"" ;;
   "journal verify --json") echo '{"lines":4,"linked":3,"unlinked":0,"broken":[]}' ;;
+  "costs 7") echo '{"currency":"USD","offDay":"2026-11-02","buildsComplete":true,"days":[{"day":"2026-12-05","total":3.5,"build":2.25}],"missingDays":6,"months":[{"month":"2026-12","total":3.5,"build":2.25,"days":1}],"projects":[{"name":"shop-web\u001b[2J","build":2.25,"builds":9}]}' ;;
+  "costs 30") echo '{"currency":"USD","days":[],"missingDays":0,"months":[],"projects":[]}' ;;
+
+  "journal-check --limit 50 --json") echo '{"file":"/tmp/journal.jsonl","lines":3,"readable":2,"problems":1,"byKind":{"broken":1},"shown":1,"list":[{"line":2,"kind":"broken","text":"no JSON object: token ghp_abcdefghijklmnop1234 \u001b[2J"}]}'; exit 1 ;;
+  "journal-check --limit 7 --json") echo '{"file":"/tmp/journal.jsonl","lines":3,"readable":3,"problems":0,"shown":0,"list":[]}' ;;
+  "tips --json") echo '[{"name":"window","command":"deploys freeze add fri 15:00","text":"Close deploys on Friday afternoons."}]' ;;
+  "team-budget status --warn 80 --json") echo '{"month":"2026-12","teams":[{"team":"team_example","name":"Shop team","monthlyUsd":20,"spentUsd":18,"projectedUsd":46.5,"percent":233,"warning":"over"}]}'; exit 1 ;;
+  "team-budget status --warn 50 --json") echo '{"month":"2026-12","teams":[]}' ;;
   "team ask web --json") echo '{"project":"web","platform":"vercel","repo":"acme/shop","branch":"main","sha":"bbbb222bbbb222bbbb222bbbb222bbbb222bbbb","by":"dev-one","need":1,"have":[],"prs":[{"number":13,"url":"https://github.com/acme/shop/pull/13"}],"approveUrl":"https://github.com/acme/shop/pull/13","ready":false}' ;;
   "team ask solo --json") echo '{"project":"solo","platform":"render","repo":"acme/shop","branch":"main","sha":"cccc333cccc333cccc333cccc333cccc333cccc","by":"dev-one","need":2,"have":[{"user":"dev-two"}],"prs":[],"approveUrl":null,"ready":false}' ;;
   "team ask docs --json") echo '{"project":"docs","need":1,"have":[{"user":"dev-two"}],"ready":true}' ;;
@@ -110,7 +118,17 @@ case "\$*" in
   "digest --days "*" --no-savings --json") echo "{\"entries\":\${FAKE_DIGEST_ENTRIES:-3}}" ;;
   "history vercel:app-web 5 --json") echo '[{"when":"now","state":"BUILDING","commit":"cccc333","at":3},{"when":"b","state":"ERROR","commit":"bbbb222","at":2},{"when":"a","state":"READY","commit":"aaaa111","at":1}]' ;;
   "history vercel:site 5 --json") echo '[{"when":"now","state":"READY","commit":"dddd444","at":2}]' ;;
+  # Alfred's rollback preview: a preview, a running and a failed build above the live deploy, and an older deploy of the same commit.
+  "history vercel:app-web 20 --json") echo '[{"when":"p","state":"READY","commit":"pppp999","target":"preview","at":6},{"when":"now","state":"BUILDING","commit":"eeee555","target":"production","at":5},{"when":"c","state":"READY","commit":"cccc333","target":"production","at":4},{"when":"c0","state":"READY","commit":"cccc333","target":"production","at":3},{"when":"b","state":"ERROR","commit":"bbbb222","target":"production","at":2},{"when":"a","state":"READY","commit":"aaaa111","target":"production","at":1}]' ;;
+  "history vercel:site 20 --json") echo '[{"when":"now","state":"READY","commit":"dddd444","at":2}]' ;;
+  # FAKE_HELP_DRY=1: a CLI whose help names rollback --dry-run (0.17.0 and later); without it an older one.
+  "help") if [ -n "\${FAKE_HELP_DRY:-}" ]; then echo "  deploys rollback <p> [<id>] [--dry-run]   production back"; else echo "  deploys rollback <p> [<id>]   production back"; fi ;;
   "ledger --json") cat "$here/../tests/fixtures/savings/ledger-report.json" ;;
+  # The journal's analyses (deploys_insight): the arguments back as JSON; FAKE_FOUND=1 is "found something" (exit 1).
+  "failing --json"|"flaky --days "*|"slowbuilds --days "*|"buildtimes --days "*|"besttime --days "*|"overdue --days "*|"outages --days "*|"pairs --days "*|"bursts --days "*|"by-platform --days "*|"after-hours --days "*|"slo --days "*|"trend "*|"heatmap --weeks "*)
+    [ -n "\${FAKE_INSIGHT_CUT:-}" ] && { printf '%s' '[{"name":"app-web","note":"password=\\"hunter2-very-secret\\" ghp_abcdefghijklmnop1234'; exit 1; }
+    [ -n "\${FAKE_INSIGHT_TEXT:-}" ] && { echo "Error: journal unreadable near token ghp_abcdefghijklmnop1234"; exit 2; }
+    printf '{"args":"%s","note":"%s"}\n' "\$*" 'pushed by someone\u001b[2J'; [ -n "\${FAKE_FOUND:-}" ] && exit 1; exit 0 ;;
   "doctor") [ -n "\${FAKE_ENV_DUMP:-}" ] && { env | cut -d= -f1; exit 0; }
     [ -n "\${FAKE_DOCTOR_SLEEP:-}" ] && sleep "\$FAKE_DOCTOR_SLEEP"; echo "{\"renderKey\":\${FAKE_RENDER_KEY:-false}}" ;;
   "changed --json") [ -n "\${FAKE_NOTHING:-}" ] && { echo '[]'; exit 0; }
@@ -148,6 +166,18 @@ case "\$*" in
   "timeline --days "*" --json") echo '{"days":3,"project":null,"total":2,"shown":2,"entries":[{"kind":"failed"},{"kind":"deploy"}]}' ;;
 "recovery --days "*" --json") echo '{"days":30,"open":1,"outages":[{"name":"api","open":true}]}' ;;
 "freeze status --json") echo '{"configured":false,"closedNow":false,"reason":null,"rules":[]}' ;;
+"morning --hours "*" --json --no-notify --no-file"|"morning --hours "*" --json --no-notify --no-file --offline") printf '%s\n' '{"hours":'"\$3"',"deployed":[{"name":"app-web","msg":"fix\u001b[2J"}],"failed":[],"merged":[],"waiting":null,"onCall":"team-web"}' ;;
+"prs --json") echo '{"user":"someone","summary":{"open":2,"conflicts":1,"ready":1},"conflicts":[{"repo":"acme/web","number":7,"state":"conflict"}]}' ;;
+
+"compare "*" --json") [ "\$#" = 4 ] && echo '[{"field":"platform","a":"vercel","b":"vercel","differs":false},{"field":"live commit","a":"abc1234","b":"def5678","differs":true}]' ;;
+"zones --days "*" --json"|"zones --days "*" --zones "*" --json") echo '{"configured":true,"zones":["Europe/Berlin","UTC"],"closed":[{"reason":"Friday afternoon"}]}' ;;
+"zones --at "*) echo '{"at":1797098400,"here":{"zone":"UTC","local":"2026-12-12 18:00"},"zones":{"UTC":"Sat 2026-12-12 18:00"},"window":{"configured":true,"closed":true,"reason":"weekend"}}' ;;
+"oncall --json") echo '{"today":"2026-12-12","name":"team-web","since":"2026-12-07","swap":false,"instead":null}' ;;
+"oncall at "*" --json") echo '{"date":"'"\$3"'","name":"sam","since":null,"swap":true,"instead":"team-web"}' ;;
+"oncall list --json") echo '[{"from":"2026-12-07","name":"team-web","now":true},{"from":"2026-12-14","name":"team-api"}]' ;;
+"owners list --json") printf '%s\n' '[{"name":"app-web","owner":"team-web\u001b[2J"},{"name":"app-api","owner":"-"}]' ;;
+"limit list --json") echo '[{"project":"app-web","max":3,"per":"h","now":1}]' ;;
+
 "window test fri 16:00 --json") [ "\$#" = 4 ] && [ "\$3" = "fri 16:00" ] && echo '{"denied":true,"configured":true,"reason":"Friday afternoon","at":"2026-12-18 16:00","tz":null}' ;;
 "agenda --days "*" --json") echo '{"days":7,"runs":[{"kind":"daily","at":"2026-12-13 09:00","deploys":true,"closed":false}]}' ;;
 "rules check --json") echo '[{"rule":"docs only","index":0,"project":"app-web","matched":true,"action":"deploy","unmet":[]}]' ;;
@@ -160,7 +190,9 @@ case "\$*" in
   "explain "*) echo "explain: \$2" ;;
   "diff "*) echo "diff: \$2" ;;
   "history "*) echo "history \$2 \$3" ;;
-  "rollback vercel:app-web --dry-run --json") [ -n "\${FAKE_ROLLBACK_DRY:-}" ] || exit 2
+  "rollback vercel:app-web --dry-run --json")
+    [ -n "\${FAKE_ROLLBACK_REFUSE:-}" ] && { echo "Error: Vercel: app-web has no earlier production deploy to go back to" >&2; exit 1; }
+    [ -n "\${FAKE_ROLLBACK_DRY:-}" ] || exit 2
     echo '{"project":"app-web","platform":"Vercel","known":true,"started":false,"target":{"id":"dpl_older","sha":"aaaa111ffff","createdAt":1,"wasLive":true,"liveId":"dpl_now","ageSeconds":9}}' ;;
   "rollback vercel:site --dry-run --json") echo '{"project":"site","platform":"Vercel","known":false,"started":false,"target":null}' ;;
   "logs secret-app "*) cat "$tmp/secret.log" ;;
@@ -250,6 +282,8 @@ cat > "$tmp/bin/curl" <<SH
 cat > "$tmp/curl.stdin"; printf '%s\n' "\$@" > "$tmp/curl.args"
 prev=""; for a in "\$@"; do case "\$a" in @*) cp "\${a#@}" "$tmp/curl.body" ;; esac; [ "\$prev" != -T ] || cp "\$a" "$tmp/curl.body"; prev="\$a"; done
 [ -z "\${FAKE_CURL_ERR:-}" ] || { echo "\$FAKE_CURL_ERR" >&2; exit 3; }
+# FAKE_CURL_RESP: the answer's body, written to the -o file (Feishu and DingTalk say "refused" in a 200).
+if [ -n "\${FAKE_CURL_RESP:-}" ]; then prev=""; for a in "\$@"; do [ "\$prev" != -o ] || printf '%s' "\$FAKE_CURL_RESP" > "\$a"; prev="\$a"; done; fi
 SH
 chmod +x "$tmp/bin/deploys" "$tmp/bin/curl" "$tmp/bin/gh" "$tmp/bin/glab"
 export PATH="$tmp/bin:$PATH" DEPLOYS="$tmp/bin/deploys" DEPLOYS_CONFIG="$tmp/config"
@@ -466,6 +500,47 @@ contains "notify: ntfy priority and tags" "$(cat "$tmp/curl.args")" $'Priority: 
 expect "notify: the ntfy token goes on stdin, not in the arguments" "$(sed -n 2p "$tmp/curl.stdin"):$(grep -c tk_secret123 "$tmp/curl.args")" 'header = "Authorization: Bearer tk_secret123":0'
 DEPLOYS_NOTIFY_PRIORITY=loud DEPLOYS_NOTIFY_URL='https://ntfy.sh/topic' notify/notify.sh >/dev/null 2>&1; expect "notify: an unknown ntfy priority is refused" "$?" 1
 DEPLOYS_NOTIFY_TOKEN='a"b' DEPLOYS_NOTIFY_URL='https://ntfy.sh/topic' notify/notify.sh >/dev/null 2>&1; expect "notify: a token with quotes is refused" "$?" 1
+# Gotify, Webex, Feishu/Lark, DingTalk: guessed from the URL, their bodies, and a refusal inside a 200.
+expect "notify: Gotify by its message?token= URL" "$(webhook_format 'https://push.example.test/message?token=Atok')" gotify
+expect "notify: Gotify with another query first" "$(webhook_format 'https://push.example.test/message?x=1&token=Atok')" gotify
+expect "notify: Webex by host" "$(webhook_format 'https://webexapis.com/v1/webhooks/incoming/abc')" webex
+expect "notify: Feishu by host" "$(webhook_format 'https://open.feishu.cn/open-apis/bot/v2/hook/abc')" feishu
+expect "notify: Lark by host" "$(webhook_format 'https://open.larksuite.com/open-apis/bot/v2/hook/abc')" feishu
+expect "notify: DingTalk by host" "$(webhook_format 'https://oapi.dingtalk.com/robot/send?access_token=abc')" dingtalk
+expect "notify: a /message path without a token stays Slack-style" "$(webhook_format 'https://hooks.example.test/message')" slack
+webhook_body gotify "hi" "https://example.test/x" "Open"
+expect "post: Gotify message and click link" "$(jq -c '[.title, .message, .extras["client::notification"].click.url, .extras["client::display"].contentType]' <<<"$WEBHOOK_BODY")" '["Deploy Center","hi\nOpen: https://example.test/x","https://example.test/x","text/plain"]'
+webhook_body gotify "hi"; expect "post: Gotify without a link has no click" "$(jq -c '.extras | keys' <<<"$WEBHOOK_BODY")" '["client::display"]'
+webhook_body webex "hi <@all>" "https://example.test/x" "Open"; expect "post: Webex text, not markdown" "$(jq -c . <<<"$WEBHOOK_BODY")" '{"text":"hi <@all>\nOpen: https://example.test/x"}'
+webhook_body feishu "hi" "https://example.test/x" "Open"; expect "post: Feishu text message" "$(jq -c . <<<"$WEBHOOK_BODY")" '{"msg_type":"text","content":{"text":"hi\nOpen: https://example.test/x"}}'
+webhook_body dingtalk "hi"; expect "post: DingTalk text, nobody @-mentioned" "$(jq -c . <<<"$WEBHOOK_BODY")" '{"msgtype":"text","text":{"content":"hi"},"at":{"isAtAll":false}}'
+expect "post: Webex cuts a long text" "$(webhook_body webex "$(printf 'x%.0s' $(seq 1 7000))"; jq -r '.text | length < 6200' <<<"$WEBHOOK_BODY")" true
+DEPLOYS_NOTIFY_PRIORITY=high DEPLOYS_NOTIFY_URL='https://push.example.test/message?token=Atok' notify/notify.sh >/dev/null
+expect "notify: Gotify high is priority 8 in the sent body" "$(jq -c .priority "$tmp/curl.body")" 8
+expect "notify: the Gotify URL with its token goes on stdin" "$(head -n 1 "$tmp/curl.stdin"):$(grep -c Atok "$tmp/curl.args")" 'url = "https://push.example.test/message?token=Atok":0'  # secrets-ok: a stand-in curl, the test checks the token is NOT on its command line
+DEPLOYS_NOTIFY_PRIORITY=7 DEPLOYS_NOTIFY_TOKEN=gk_secret1 DEPLOYS_NOTIFY_FORMAT=gotify DEPLOYS_NOTIFY_URL='https://push.example.test/message' notify/notify.sh >/dev/null
+expect "notify: Gotify 0-10 as it is" "$(jq -c .priority "$tmp/curl.body")" 7
+expect "notify: the Gotify token goes on stdin as X-Gotify-Key" "$(sed -n 2p "$tmp/curl.stdin"):$(grep -c gk_secret1 "$tmp/curl.args")" 'header = "X-Gotify-Key: gk_secret1":0'
+DEPLOYS_NOTIFY_PRIORITY=loud DEPLOYS_NOTIFY_URL='https://push.example.test/message?token=Atok' notify/notify.sh >/dev/null 2>&1; expect "notify: an unknown Gotify priority is refused" "$?" 1
+FAKE_CURL_RESP='{"code":0,"msg":"success"}' DEPLOYS_NOTIFY_URL='https://open.feishu.cn/open-apis/bot/v2/hook/abc' notify/notify.sh >/dev/null 2>&1; expect "notify: Feishu code 0 is sent" "$?" 0
+out="$(FAKE_CURL_RESP='{"code":19024,"msg":"Key Words Not Found"}' DEPLOYS_NOTIFY_URL='https://open.feishu.cn/open-apis/bot/v2/hook/abc' notify/notify.sh 2>&1)"; rc=$?
+expect "notify: a Feishu refusal in a 200 fails" "$rc" 1
+contains "notify: the Feishu refusal is shown" "$out" "Key Words Not Found"
+FAKE_CURL_RESP='{"errcode":310000,"errmsg":"sign not match"}' DEPLOYS_NOTIFY_URL='https://oapi.dingtalk.com/robot/send?access_token=abc' notify/notify.sh >/dev/null 2>&1; expect "notify: a DingTalk refusal in a 200 fails" "$?" 1
+FAKE_CURL_RESP='{"errcode":0,"errmsg":"ok"}' DEPLOYS_NOTIFY_URL='https://oapi.dingtalk.com/robot/send?access_token=abc' notify/notify.sh >/dev/null 2>&1; expect "notify: DingTalk errcode 0 is sent" "$?" 0
+expect "notify event: Webex gets the facts as text" "$(DEPLOYS_NOTIFY_FORMAT=webex DEPLOYS_NOTIFY_URL=https://webexapis.com/v1/webhooks/incoming/abc notify/notify.sh --event "$tmp/event-by.json" --dry-run | sed -n 2p | jq -r '.text | split("\n")[0]')" "app-web is Live"
+# --test: one message per target, named by format and host only; deploys is never called.
+out="$(DEPLOYS="$tmp/no-such-deploys" DEPLOYS_NOTIFY_URLS='https://hooks.slack.com/services/T0/B0/sekret1,https://ntfy.sh/topic' notify/notify.sh --test 2>&1)"; rc=$?
+expect "notify --test: every target ok, without deploys" "$rc:$out" $'0:target 1 (slack, hooks.slack.com): ok\ntarget 2 (ntfy, ntfy.sh): ok'
+contains "notify --test: the message says it is a test" "$(cat "$tmp/curl.body")" "test message (notify.sh --test)"
+out="$(DEPLOYS_LANG=de DEPLOYS_NOTIFY_FORMAT=plain notify/notify.sh --test --dry-run)"
+contains "notify --test: German, and a dry run prints the body" "$out" "Testnachricht"
+out="$(FAKE_CURL_ERR='curl: (22) 404' DEPLOYS_NOTIFY_URL='https://u:pw@hooks.example.test/x/sekret2' notify/notify.sh --test 2>&1)"; rc=$?
+expect "notify --test: a failed target is exit 1" "$rc" 1
+contains "notify --test: names the failed target by host" "$out" "target 1 (slack, hooks.example.test): failed"
+case "$out" in *"sekret2"*) fail "notify --test: never prints the URL's secret part" "found" ;; *) ok "notify --test: never prints the URL's secret part" ;; esac
+case "$out" in *"pw@"*) fail "notify --test: never prints a login" "found" ;; *) ok "notify --test: never prints a login" ;; esac
+DEPLOYS_NOTIFY_URL=https://hooks.example.test/x notify/notify.sh --test --digest >/dev/null 2>&1; expect "notify --test: not with --digest" "$?" 1
 
 # --- examples/bot-only.sh: dependency-only projects held back, or kept alone ---
 expect "bot-only: a human commit anywhere is not bot-only" "$(../examples/bot-only.sh)" '{"botOnly":[],"other":["app-web","api"],"unknown":[]}'
@@ -513,11 +588,17 @@ expect "alfred plan: a skipped project says so" "$(jq -r '.items[3].subtitle' <<
 # Alfred rollback preview: a name and a space shows the current deploy and the one a rollback would restore. Read-only.
 : > "$tmp/ar.log"
 ar="$(FAKE_MCP_CALLS="$tmp/ar.log" alfred/deploys-rollback.sh "app-web ")"
-expect "alfred rollback: now, then where it would go back to, then the newest deploys" "$(jq -c '[.items[0].title, .items[1].title]' <<<"$ar")" '["Now: cccc333 · BUILDING · now","Would go back to: aaaa111 · READY · a"]'
-expect "alfred rollback: three deploys listed after the two lines" "$(jq '.items | length' <<<"$ar")" 5
+expect "alfred rollback: live is the newest production deploy that went live; the target another commit before it" "$(jq -c '[.items[0].title, .items[1].title]' <<<"$ar")" '["Live now: cccc333 · READY · c","Would go back to: aaaa111 · READY · a"]'
+expect "alfred rollback: every deploy listed after the two lines, a preview marked" "$(jq -c '[(.items | length), .items[2].subtitle]' <<<"$ar")" '[8,"Newest deploys · preview"]'
 expect "alfred rollback: ↵ shows the project in Deploy Center" "$(jq -r '.items[1].arg' <<<"$ar")" "deploycenter://select?project=vercel%3Aapp-web"
-case "$(cat "$tmp/ar.log")" in *rollback\ *) fail "alfred rollback: rolls nothing back" "$(cat "$tmp/ar.log")" ;; *) ok "alfred rollback: rolls nothing back" ;; esac
-expect "alfred rollback: a project with one deploy has no target" "$(alfred/deploys-rollback.sh "site " | jq -r '.items[1].title')" "No earlier deploy that went live in the newest five"
+case "$(cat "$tmp/ar.log")" in *rollback\ *) fail "alfred rollback: an older CLI never gets rollback --dry-run" "$(cat "$tmp/ar.log")" ;; *) ok "alfred rollback: an older CLI never gets rollback --dry-run" ;; esac
+: > "$tmp/ar3.log"; ard="$(FAKE_HELP_DRY=1 FAKE_ROLLBACK_DRY=1 FAKE_MCP_CALLS="$tmp/ar3.log" alfred/deploys-rollback.sh "app-web ")"
+expect "alfred rollback: the deploy the platform names, with the live id" "$(jq -c '[.items[0].title, .items[1].title, .items[1].subtitle]' <<<"$ard")" '["Live now: cccc333 · READY · c · dpl_now","Would go back to: aaaa111 · dpl_older","Named by the platform. Nothing is rolled back here; ↵ shows it in Deploy Center"]'
+expect "alfred rollback: only the dry run, no rollback" "$(grep -c '^rollback' "$tmp/ar3.log")/$(grep -c '^rollback vercel:app-web --dry-run --json$' "$tmp/ar3.log")" "1/1"
+expect "alfred rollback: a host that cannot name it keeps the guess" "$(FAKE_HELP_DRY=1 alfred/deploys-rollback.sh "site " | jq -r '.items[1].title')" "No earlier production deploy that went live"
+expect "alfred rollback: a dry run that fails without a word keeps the guess" "$(FAKE_HELP_DRY=1 alfred/deploys-rollback.sh "app-web " | jq -r '.items[1].title')" "Would go back to: aaaa111 · READY · a"
+expect "alfred rollback: the platform's refusal is said first, and no guess beside it" "$(FAKE_HELP_DRY=1 FAKE_ROLLBACK_REFUSE=1 alfred/deploys-rollback.sh "app-web " | jq -c '[.items[0].title, (.items | map(.title) | any(startswith("Would go back")))]')" '["The platform says: Vercel: app-web has no earlier production deploy to go back to",false]'
+expect "alfred rollback: a project with one deploy has no target" "$(alfred/deploys-rollback.sh "site " | jq -r '.items[1].title')" "No earlier production deploy that went live"
 expect "alfred rollback: a part of a name lists projects and completes with a space" "$(alfred/deploys-rollback.sh WEB | jq -c '[.items[].title, .items[].autocomplete]')" '["app-web","app-web "]'
 expect "alfred rollback: an unknown name is said" "$(alfred/deploys-rollback.sh "zzz " | jq -r '.items[0].title')" "No single project called zzz"
 expect "alfred rollback: a name that is no name is not passed to the CLI" "$(FAKE_MCP_CALLS="$tmp/ar2.log" alfred/deploys-rollback.sh 'a;b ' >/dev/null; grep -c history "$tmp/ar2.log" 2>/dev/null || true)" 0
@@ -559,7 +640,7 @@ contains "pre-push: a doctor that hangs lets the push go" "$out" "exit=0"
 git -C "$tmp/repo" config deploys.prepush.block true
 out="$(push "refs/heads/main $s1 refs/heads/main $z" git@github.com:me/site.git)"
 contains "pre-push: blocks only when configured" "$out" "exit=1"
-out="$(DEPLOYS=/nonexistent push "refs/heads/main $s1 refs/heads/main $z" git@github.com:me/site.git)"
+out="$(DEPLOYS="$tmp/no-such-deploys" push "refs/heads/main $s1 refs/heads/main $z" git@github.com:me/site.git)"
 expect "pre-push: no CLI, no check, push goes" "$out" "exit=0"
 git -C "$tmp/repo" config deploys.prepush.skip true
 out="$(push "refs/heads/main $s1 refs/heads/main $z" git@github.com:me/site.git)"
@@ -699,15 +780,15 @@ sp --config "$tmp/sp-bad.json" --out "$tmp/spb" --no-check >/dev/null 2>&1; expe
 echo '{"title":"x"}' > "$tmp/sp-empty.json"
 sp --config "$tmp/sp-empty.json" --out "$tmp/spe" >/dev/null 2>&1; expect "statuspage: no allowlist, no page" "$?" 1
 [ -e "$tmp/spe" ] && fail "statuspage: nothing written without an allowlist" "written" || ok "statuspage: nothing written without an allowlist"
-SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL=/nonexistent RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-auth.json" --out "$tmp/spn" --no-check >/dev/null
+SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL="$tmp/no-such-journal" RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-auth.json" --out "$tmp/spn" --no-check >/dev/null
 expect "statuspage: no journal, empty timeline" "$(jq '.timeline | length' "$tmp/spn/status.json")" 0
 # A newer CLI: notes with the author as a field (a " – " in a message stays), history as JSON
 # when there is no journal.
-FAKE_NEW_CLI=1 SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL=/nonexistent RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-auth.json" --out "$tmp/spj" --no-check >/dev/null
+FAKE_NEW_CLI=1 SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL="$tmp/no-such-journal" RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-auth.json" --out "$tmp/spj" --no-check >/dev/null
 expect "statuspage: notes --json keeps a dash in the message" "$(jq -c '.projects[0].next' "$tmp/spj/status.json")" '["Pay – now faster (#12) – Ana","Dependency update: Bump jq – dependabot[bot]"]'
 expect "statuspage: no journal, the history of the platform" "$(jq -c '[.timeline[] | .result]' "$tmp/spj/status.json")" '["failed","live"]'
 jq '. + {showAuthors: false}' "$tmp/sp-auth.json" > "$tmp/sp-noauth.json"
-FAKE_NEW_CLI=1 SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL=/nonexistent RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-noauth.json" --out "$tmp/spk" --no-check >/dev/null
+FAKE_NEW_CLI=1 SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL="$tmp/no-such-journal" RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-noauth.json" --out "$tmp/spk" --no-check >/dev/null
 expect "statuspage: notes --json without authors" "$(jq -c '.projects[0].next' "$tmp/spk/status.json")" '["Pay – now faster (#12)","Dependency update: Bump jq"]'
 # lang: the page, the feed and status.json in German; the stale warning is in the page, hidden until old.
 jq '. + {lang: "de", hideMessages: true, staleHours: 24}' "$tmp/sp.json" > "$tmp/sp-de.json"
@@ -917,7 +998,7 @@ if command -v node >/dev/null; then
       if (!m) return null;
       return m[1] ? eval(m[1].replace(/^\s*\/\/.*$/gm, "").replace(/,\s*$/, "")) : m[2];
     };
-    const files = process.argv.slice(1, 4), keys = process.argv.slice(4);
+    const files = process.argv.slice(1, 4), keys = process.argv.slice(4).join("\n").split(/\s+/).filter(Boolean);
     const bad = [];
     for (const name of ["FOR_CLI", "NEVER_PASS"]) {
       const all = files.map((f) => grab(f, name));
@@ -927,7 +1008,7 @@ if command -v node >/dev/null; then
     const re = new RegExp(grab(files[0], "FOR_CLI"));
     for (const k of keys) for (const n of [k, k + "_CMD"]) if (!re.test(n)) bad.push(n + " is not passed on");
     console.log(bad.join("; ") || "same");
-  ' mcp/server.mjs vscode/src/cli.ts raycast/src/lib/text.ts $(cat ../providers/*.sh | grep -o '"keyEnv":\[[^]]*\]' | sed 's/^"keyEnv"://' | grep -o '[A-Z][A-Z0-9_]*' | sort -u))"
+  ' mcp/server.mjs vscode/src/cli.ts raycast/src/lib/text.ts "$(cat ../providers/*.sh | grep -o '"keyEnv":\[[^]]*\]' | sed 's/^"keyEnv"://' | grep -o '[A-Z][A-Z0-9_]*' | sort -u)")"
   expect "env allowlist: one copy in MCP, VS Code and Raycast, with every provider's key and key command" "$envcheck" same
 else
   skip "env allowlist: needs node"
@@ -1217,7 +1298,7 @@ if command -v ruby >/dev/null; then
   out="$(FAKE_MORE=1 keep vercel:twin)"; contains "keep: one platform of a name on two is refused" "$out" "rc=1"
   keep app-web '' >/dev/null; expect "keep: without a Render key only Vercel is listed" "$(jq -c . "$tmp/kc/ignored.json")" '["site"]'
   out="$(keep '*')"; expect "keep: all leaves nothing out" "$([ -f "$tmp/kc/ignored.json" ] && echo file || echo none)" none
-  expect "keep: a listing that fails stops the deploy" "$(FAKE_RC=0 DEPLOYS=/nonexistent keep app-web | tail -1)" "rc=127"
+  expect "keep: a listing that fails stops the deploy" "$(FAKE_RC=0 DEPLOYS="$tmp/no-such-deploys" keep app-web | tail -1)" "rc=127"
   # the result goes on the issue; the label comes off; a full deploy closes it
   report() { : > "$tmp/gh.log"; env EVENT="${EVENT:-issues}" GITHUB_STEP_SUMMARY="$tmp/rsum" REPO=me/ops ISSUE=5 RUN_URL=https://example.test/run REASON="${REASON:-}" NAMES="${NAMES:-}" STARTED="${STARTED-}" FAILED="${FAILED:-}" DEPLOYED="${DEPLOYED:-}" bash "$tmp/report.sh" >/dev/null 2>&1; cat "$tmp/gh.log"; }
   out="$(NAMES=app-web STARTED=1 FAILED=0 DEPLOYED=true report)"
@@ -1290,6 +1371,10 @@ else fail "r15: deploy gate, perf gate" "$(grep '^FAIL' <<<"$r15_out" | head -8)
 # --- notify/watch.sh: the journal to chat and e-mail, routes, quiet hours, bursts (tests/notify-watch.sh) ---
 if nw_out="$(tests/notify-watch.sh 2>&1)"; then ok "notify watch: $(grep -c '^ok' <<<"$nw_out") checks (routes, quiet hours, bursts)"
 else fail "notify watch: routes, quiet hours, bursts" "$(grep '^FAIL' <<<"$nw_out" | head -8)"; fi
+
+# --- vercel-shim: which vercel it runs, the keychain token, no loop (tests/vercel-shim.sh) ---
+if vs_out="$(tests/vercel-shim.sh 2>&1)"; then ok "vercel shim: $(grep -c '^ok' <<<"$vs_out") checks (real CLI, keychain token, no loop)"
+else fail "vercel shim: real CLI, keychain token, no loop" "$(grep '^FAIL' <<<"$vs_out" | head -8)"; fi
 
 echo
 if [ "$skips" -gt 0 ] && [ "${REQUIRE_ALL:-0}" = 1 ]; then

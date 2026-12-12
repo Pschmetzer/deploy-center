@@ -236,6 +236,12 @@ printf 'every 5m deploys changed --json\n' > "$tmp/one.conf"
 printf 'every 5m deploys doctor\n' > "$tmp/fail.conf"
 sch --jobs "$tmp/fail.conf" --once >/dev/null 2>&1; expect "scheduler: a failing job is exit 1 with --once (the stand-in exits 2)" "$?" 1
 expect "scheduler: the example schedule is valid" "$(DEPLOYS_INTEGRATIONS="$here" docker/scheduler.sh --jobs docker/jobs.example.conf --check >/dev/null 2>&1; echo $?)" 0
+# docker stop: a TERM while the scheduler waits for its next look ends it at once, not after the tick.
+rm -f "$tmp/stop.hb"
+DEPLOYS="$tmp/bin/deploys" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/stop.hb" PATH="$tmp/bin:$PATH" docker/scheduler.sh --jobs "$tmp/one.conf" --tick 37 >"$tmp/stop.out" 2>&1 & sp=$!
+for _ in $(seq 1 100); do grep -q 'job 1 done' "$tmp/stop.out" 2>/dev/null && break; sleep 0.1; done
+sleep 1; began=$SECONDS; kill -TERM "$sp" 2>/dev/null; wait "$sp"; rc=$?
+[ "$rc" = 143 ] && [ $((SECONDS - began)) -lt 10 ] && ok "scheduler: TERM between looks stops it at once" || fail "scheduler: TERM between looks stops it at once" "exit $rc after $((SECONDS - began))s"
 # The files of the image.
 grep -q '^HEALTHCHECK' docker/Dockerfile && ok "docker: the image has a HEALTHCHECK" || fail "docker: the image has a HEALTHCHECK" missing
 grep -q '^HEALTHCHECK' docker/Dockerfile.cron && ok "docker: the cron image has a HEALTHCHECK" || fail "docker: the cron image has a HEALTHCHECK" missing
@@ -246,6 +252,13 @@ grep -q 'ENTRYPOINT \["deploys-scheduler"\]' docker/Dockerfile.cron && ok "docke
 expect "docker: the healthcheck calls no network tool" "$(grep -E '^[^#]*curl' docker/healthcheck.sh | grep -vc 'command -v')" 0
 expect "docker: the compose file passes keys by name, not by value" "$(grep -cE '^\s+- (VERCEL_TOKEN|RENDER_API_KEY|GH_TOKEN)$' docker/compose.example.yml)" 6
 expect "docker: no key has a value in the examples" "$(grep -ciE '(token|api_key)=[^ ]' docker/compose.example.yml docker/jobs.example.conf | awk -F: '{s+=$2} END {print s+0}')" 0
+# Every service, the one-off too, runs locked down: not root, read-only, no capabilities, no setuid.
+if command -v ruby >/dev/null; then
+  hard="$(ruby -ryaml -e 'd = YAML.respond_to?(:unsafe_load_file) ? YAML.load_file(ARGV[0], aliases: true) : YAML.load_file(ARGV[0])
+    puts d["services"].map { |n, s| ok = s["read_only"] == true && s["cap_drop"] == ["ALL"] && (s["security_opt"] || []).include?("no-new-privileges:true") && s["user"].to_s !~ /\A(0|root)?(:|\z)/ && !s["user"].to_s.empty?
+      "#{n}=#{ok}" }.join(" ")' docker/compose.example.yml 2>&1)"
+  expect "docker: every compose service is locked down (user, read_only, cap_drop, no-new-privileges)" "$hard" "cron=true once=true"
+else skip "docker: the compose hardening check needs ruby"; fi
 if command -v docker >/dev/null && docker compose version >/dev/null 2>&1; then
   mkdir -p "$tmp/cc" && cp docker/compose.example.yml "$tmp/cc/" && (cd "$tmp/cc" && docker compose -f compose.example.yml config -q 2>/dev/null) && ok "docker: the compose example is valid" || fail "docker: the compose example is valid" "docker compose config"
 elif [ "$(uname)" = Darwin ]; then echo "note: the compose check runs in the Linux job (the macOS runner has no Docker)"
