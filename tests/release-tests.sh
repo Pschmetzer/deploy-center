@@ -285,6 +285,11 @@ cp "$tmp/faq.md" "$docs/docs/FAQ.md"; printf '\nSee [up](../../outside.md).\n' >
 out="$(python3 "$docs/scripts/build-docs.py" 2>&1)"; rc=$?
 expect "build-docs: a link out of the repo fails" "$rc:$(grep -c 'points outside the repo' <<<"$out")" "1:1"
 cp "$tmp/faq.md" "$docs/docs/FAQ.md"
+# A "|" row without a header (a table split by a blank line) once made the build loop for ever.
+printf '\n| lost row |\n' >> "$docs/docs/FAQ.md"
+perl -e 'alarm 300; exec @ARGV' python3 "$docs/scripts/build-docs.py" >/dev/null 2>&1
+expect "build-docs: a table row without a header does not hang the build" "$?" 0
+cp "$tmp/faq.md" "$docs/docs/FAQ.md"
 # The hand-written sitemap URLs get their lastmod from git (here no git: today), not by hand.
 sed -i.bak 's#<loc>https://deploycenter.app/guides/</loc><lastmod>[^<]*#<loc>https://deploycenter.app/guides/</loc><lastmod>1999-01-01#' "$docs/site/sitemap.xml"
 python3 "$docs/scripts/build-docs.py" >/dev/null 2>&1
@@ -353,6 +358,10 @@ printf '# Docs\n' > "$cd_tmp/docs/README.md"; printf '# R\n' > "$cd_tmp/README.m
 printf '# Changelog\n\n## Unreleased\n\n- short\n- %0600d\n\n## 1.0.0\n\n- %0600d\n' 0 0 > "$cd_tmp/CHANGELOG.md"
 out="$(python3 -I scripts/check-docs.py "$cd_tmp" 2>&1)"; expect "check-docs: a long Unreleased line only warns" "$?" 0
 expect "check-docs: warns about the long Unreleased line, not the released one" "$(printf '%s\n' "$out" | grep -c '^warning: CHANGELOG.md:6: ')/$(printf '%s\n' "$out" | grep -c '^warning:')" "1/1"
+printf '# T\n\n```bash\nif then\n```\n\n```bash\ndeploys status <project>\n```\n\n| a |\n|---|\n| 1 |\n\n| 2 |\n' > "$cd_tmp/x.md"
+out="$(python3 -I scripts/check-docs.py "$cd_tmp" 2>&1)"
+expect "check-docs: a shell example that does not parse is named, a placeholder is fine" "$(printf '%s\n' "$out" | grep -c '^x.md:.*does not parse')" 1
+expect "check-docs: warns about a table row without a header" "$(printf '%s\n' "$out" | grep -c '^warning: x.md:15: ')" 1
 rm -rf "$cd_tmp"
 
 # build-man.py: the date field is set, so mandoc has nothing to warn about.

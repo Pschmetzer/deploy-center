@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website build: a table split by a blank line made `build-docs.py` run for ever; `check-docs.py` now warns about such rows and checks every shell example in the docs.
 - Tests: the CSV of `outages` and `export` defuses cells starting with `= + - @`, and `journal backup --keep` removes only its own copies.
 - Docs: `deploys outages` says what ends an outage: only the next deploy, not a rollback.
 - `timeline`, `outages`, `recovery`, `when`, `quiet-days`, `streak` and `export` skip journal lines older than the asked window before parsing them, so years of journal cost little time and memory; `timeline --cost` reads it once instead of three times.
