@@ -12,6 +12,9 @@
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://deploycenter.app/guides/netlify-stop-builds/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/netlify-stop-builds/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/netlify-builds-stoppen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/netlify-stop-builds/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
@@ -168,6 +171,7 @@
 <h1>How to stop Netlify building on every push</h1>
 <p class="answer">Netlify has two ways: turn on <b>Stop builds</b>, which stops every build including build hooks, or add an <code>ignore</code> command to <code>netlify.toml</code> that skips every build not started by a build hook. Stop builds is simplest if you deploy from your machine; the ignore command keeps Netlify building, but only when you call the hook.</p>
 <p class="meta">Last updated <time datetime="2026-12-11">11 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/netlify-builds-stoppen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
   <thead><tr><th scope="col">What</th><th>Stop builds</th><th><code>ignore</code> + build hook</th></tr></thead>
