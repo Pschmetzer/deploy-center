@@ -10,3 +10,9 @@ import Foundation
     expect("32-1 no number", SessionControlText.numberToken("steps>many", "steps>") == nil, true)
     expect("32-1 number", SessionControlText.numberToken("steps>12", "steps>") ?? -1, 12.0)
 }
+
+@MainActor func suite_round32_bash() {
+    // 2: a Bash call runs now.
+    let runs = controlSession("r", state: "working", bash: "npm test"), idle = controlSession("i", state: "working")
+    expect("32-2 is:bash", [runs, idle].filter { SessionControlText.matches($0, "is:bash") }.map(\.session), ["r"])
+}

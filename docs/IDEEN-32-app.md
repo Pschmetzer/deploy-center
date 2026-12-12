@@ -7,7 +7,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 ## Claude-Code-Sitzungen
 
 1. Suchwörter mit Zahl: `steps>50` (mehr als 50 Schritte) und `cpu>100` (mehr als 100 % CPU). Status: PR (`SessionControlText.numberToken`; ohne Zahl ist es gewöhnlicher Text).
-2. Suchwort `is:bash`: gerade läuft ein Bash-Aufruf. Status: offen.
+2. Suchwort `is:bash`: gerade läuft ein Bash-Aufruf. Status: PR (`SessionControlText.isToken`).
 3. Letzte Suchen: ein kleines Menü neben dem Suchfeld mit den letzten fünf Suchen (nur auf diesem Mac). Status: offen.
 4. Sortieren „Meister Speicher zuerst“ (`mb`), neben „Höchste Last zuerst“, das nach CPU geht. Status: offen.
 5. „Gerade beendet“: Rechtsklick „Nur diese ausblenden“ blendet eine einzelne Zeile aus. Status: offen.
