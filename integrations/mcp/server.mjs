@@ -30,7 +30,7 @@ import { spawn } from "node:child_process";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { accessSync, constants, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, dirname, join, sep } from "node:path";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import {
@@ -398,7 +398,15 @@ async function jsonListOf(args, filter) {
     list = undefined;
   }
   if (list === undefined) {
-    out = `[deploys ${args.join(" ")} did not print complete JSON; this is its raw text and may be cut.]\n${trim(r.stdout, { already: r.cut })}`;
+    const raw = r.stdout.replace(ANSI, "");
+    if (/^\s*[[{]/.test(raw)) {
+      // JSON that is cut or broken is left out: its values are JSON-escaped (password=\"…\"), which the
+      // masking of plain text cannot read reliably, so a secret in it could come through.
+      out = `[deploys ${args.join(" ")} printed JSON that is cut or not valid (${raw.length} characters). It is left out, because its values cannot be masked reliably. Ask for less, or run the command in a terminal.]`;
+    } else {
+      // Plain text (an error or a note instead of JSON): masked and cleaned as a whole before it is cut.
+      out = `[deploys ${args.join(" ")} did not print JSON; this is its text and may be cut.]\n${trim(scrub(raw), { already: r.cut })}`;
+    }
   } else {
     out = fitJson(list, args);
   }
@@ -607,6 +615,29 @@ async function platformOf(project) {
     if (r.code === 0) break; // a full list without it: it does not exist
   }
   throw new ToolError(`No project or service named "${name}"${want ? ` on ${want}` : ""} was found.`);
+}
+
+// What this server runs and allows, for deploys_doctor: the question behind "the deploy does not work".
+function serverPolicy() {
+  const bin = findDeploys();
+  const home = process.env.HOME || homedir();
+  const from = process.env.DEPLOYS_BIN ? "DEPLOYS_BIN" : !bin ? null : bin.includes(`${sep}Deploy Center.app${sep}`) ? "app" : "PATH";
+  const recent = recentStarts().length;
+  return {
+    version: VERSION,
+    deploys: bin ? (bin.startsWith(`${home}${sep}`) ? `~${bin.slice(home.length)}` : bin) : null,
+    deploysFrom: from,
+    writes: ALLOW_DEPLOY ? (PREVIEW_ONLY ? "preview" : "on") : "off",
+    writesHow: ALLOW_DEPLOY ? "DEPLOYS_MCP_ALLOW_DEPLOY" : "start the server with DEPLOYS_MCP_ALLOW_DEPLOY=1 (or preview) to deploy from here",
+    confirm: CONFIRM,
+    allowProjects: ALLOW_PROJECTS.length ? ALLOW_PROJECTS : "any",
+    startsThisProcess: started,
+    maxDeploys: MAX_DEPLOYS,
+    startsLastHour: MAX_PER_HOUR ? recent : null,
+    maxPerHour: MAX_PER_HOUR || "off",
+    writeInProgress: writing,
+    sessionControl: tools.some((t) => t.name === "deploys_control_send"),
+  };
 }
 
 // ---------- tools ----------
@@ -1021,6 +1052,62 @@ const tools = [
     json: true,
     run: () => textOf(["freeze", "status", "--json"]),
   },
+  // The next four answer with JSON that holds free text (a rule's or a lock's reason): through jsonListOf, so every
+  // string is scrubbed and the exit note of a non-zero exit stays after the JSON.
+  {
+    name: "deploys_window_test",
+    description:
+      "Would the deploy window (window.json) be open at a given time, and which rule closes it (deploys window test <when> --json). Read-only. " +
+      "`when` is \"fri 16:00\" (the next Friday, today included), \"16:00\" (today) or \"2026-12-24 16:00\", read in the window's own time zone. " +
+      "Returns {configured, denied, reason, at, tz}. Use it before proposing a deploy time.",
+    inputSchema: {
+      type: "object",
+      properties: { when: { type: "string", maxLength: 40, description: "\"fri 16:00\", \"16:00\" or \"2026-12-24 16:00\"." } },
+      required: ["when"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Deploy window at a time", ...READ },
+    json: true,
+    run: (a) => {
+      const when = String(a.when ?? "").trim();
+      if (!/^(?:\d{4}-\d{2}-\d{2} |[A-Za-z]{3,9} )?\d{1,2}:\d{2}$/.test(when)) throw new ToolError("when is \"fri 16:00\", \"16:00\" or \"2026-12-24 16:00\".");
+      return jsonListOf(["window", "test", when, "--json"]);
+    },
+  },
+  {
+    name: "deploys_agenda",
+    description:
+      "Everything planned for the next days, soonest first: the daily deploy, the morning prepare job, one-off deploys (deploy-at) and the nightly check, " +
+      "each marked where the deploy window would refuse it (deploys agenda --days N --json). Read-only: nothing is planned or removed here.",
+    inputSchema: {
+      type: "object",
+      properties: { days: { type: "integer", minimum: 1, maximum: 31, default: 7, description: "How many days ahead (1–31, default 7)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Agenda", ...READ },
+    json: true,
+    run: (a) => jsonListOf(["agenda", "--days", String(checkRange(a.days, "days", 7, 31)), "--json"]),
+  },
+  {
+    name: "deploys_rules_check",
+    description:
+      "Which rule of rules.json (the \"when … then …\" rules for the daily deploy) matches which waiting project, and what is unmet where none does " +
+      "(deploys rules check --json). Read-only. Returns [{rule, index, project, matched, action, unmet}]; empty when there are no rules or nothing waits.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Deploy rules", ...READ },
+    json: true,
+    run: () => jsonListOf(["rules", "check", "--json"]),
+  },
+  {
+    name: "deploys_locks",
+    description:
+      "The projects closed for starts with deploys lock, with reason, time and who (deploys lock list --json). Read-only: nothing is locked or unlocked here. " +
+      "Returns {\"<project>\": {reason, at, by}}. A locked project cannot be deployed until a human unlocks it.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Project locks", ...READ },
+    json: true,
+    run: () => jsonListOf(["lock", "list", "--json"]),
+  },
   {
     name: "deploys_ci",
     description:
@@ -1347,10 +1434,21 @@ const tools = [
   },
   {
     name: "deploys_doctor",
-    description: "Check the tools and logins deploys needs: jq, vercel CLI, gh, a Render key (deploys doctor, JSON). Read-only. No key is printed.",
+    description:
+      "Check the tools and logins deploys needs: jq, vercel CLI, gh, a Render key (deploys doctor, JSON). Read-only. No key is printed. " +
+      "mcpServer says which deploys this server runs (path, found how) and its rules for writes (on, preview or off; confirmation; allowed projects; limits and how many are used). " +
+      "Read it first when a deploy through this server \"does not work\".",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "Check setup", ...READ },
-    run: () => textOf(["doctor"]),
+    run: async () => {
+      const text = await textOf(["doctor"]);
+      const me = serverPolicy();
+      try {
+        const v = JSON.parse(text);
+        if (v && typeof v === "object" && !Array.isArray(v)) return JSON.stringify({ ...v, mcpServer: me }, null, 2);
+      } catch { /* the CLI's own words, then the server's */ }
+      return `${text}\n\nmcpServer: ${JSON.stringify(me, null, 2)}`;
+    },
   },
   {
     name: "deploys_providers",
@@ -1453,11 +1551,41 @@ function withStartsLock(fn) {
   if (!have) throw new Error("start log is locked");
   try { return fn(); } finally { try { rmSync(lock, { recursive: true, force: true }); } catch {} }
 }
-function noteStart() {
-  if (!MAX_PER_HOUR) return;
+// The place under the hourly cap is taken under the lock before the start, not noted after it: two servers
+// (two clients) that both passed underCap() would otherwise both start. A start that started nothing gives it back.
+let lastStamp = 0;
+function reserveStart() {
+  if (!MAX_PER_HOUR) return null;
   try {
-    withStartsLock(() => writeFileSync(STARTS_FILE, JSON.stringify([...recentStarts(), Date.now()]), { mode: 0o600 }));
-  } catch { /* the in-process cap still holds */ }
+    return withStartsLock(() => {
+      const list = recentStarts();
+      if (list.length >= MAX_PER_HOUR) {
+        throw new ToolError(
+          `This machine started ${list.length} deploys or rollbacks through the MCP server in the last hour, the limit (DEPLOYS_MCP_MAX_PER_HOUR=${MAX_PER_HOUR}). ` +
+            "Nothing was started. Ask the human to deploy in Deploy Center.",
+        );
+      }
+      // A stamp of its own (never the same number twice in this process), so giving it back removes this one only.
+      const stamp = Math.max(Date.now(), lastStamp + 1);
+      lastStamp = stamp;
+      writeFileSync(STARTS_FILE, JSON.stringify([...list, stamp]), { mode: 0o600 });
+      return stamp;
+    });
+  } catch (e) {
+    if (e instanceof ToolError) throw e;
+    return null; // the file cannot be written: the in-process cap still holds
+  }
+}
+function releaseStart(stamp) {
+  if (stamp === null) return;
+  try {
+    withStartsLock(() => {
+      const list = recentStarts();
+      const i = list.indexOf(stamp);
+      if (i >= 0) list.splice(i, 1);
+      writeFileSync(STARTS_FILE, JSON.stringify(list), { mode: 0o600 });
+    });
+  } catch { /* counted once too often for an hour: the safe side */ }
 }
 // Projects whose start timed out: it may be running, so the next try reads the status first.
 const unsure = new Set();
@@ -1560,7 +1688,7 @@ async function confirmWithHuman(summary, tail = "This starts a real build or cha
         message: `${summary}\n\n${tail}`,
         requestedSchema: {
           type: "object",
-          properties: { confirm: { type: "boolean", title: "Yes, do it", description: summary } },
+          properties: { confirm: { type: "boolean", title: "Yes, do it", description: summary.split("\n")[0] } },
           required: ["confirm"],
         },
       },
@@ -1612,13 +1740,18 @@ async function recentDeploys(platform, name) {
 }
 
 async function startOne(args, platform, name) {
-  const r = await runDeploys(args, { timeoutMs: WRITE_TIMEOUT_MS });
+  const stamp = reserveStart();
+  let r;
+  try {
+    r = await runDeploys(args, { timeoutMs: WRITE_TIMEOUT_MS });
+  } catch (e) {
+    releaseStart(stamp);
+    throw e;
+  }
   if (r.timedOut) unsure.add(`${platform}:${name}`);
   // A start that did not time out and failed started nothing (the CLI says so); one that timed out may have.
-  if (r.timedOut || r.code === 0) {
-    started++;
-    noteStart();
-  }
+  if (r.timedOut || r.code === 0) started++;
+  else releaseStart(stamp);
   if (r.timedOut || r.code !== 0) throw new ToolError(describeFailure(args, r, WRITE_TIMEOUT_MS));
   try {
     return JSON.parse(r.stdout);
@@ -1794,7 +1927,7 @@ if (ALLOW_DEPLOY) {
           const commit = !w?.sha
             ? ""
             : sha
-              ? `, commit ${sha.slice(0, 7)}${w.msg ? ` "${w.msg}"` : ""}`
+              ? `, commit ${sha.slice(0, 7)}`
               : `; this platform cannot deploy a given commit, so the newest commit of the branch at the start is built (now ${w.sha.slice(0, 7)})`;
           const what = preview
             ? "a preview deploy (production stays as it is)"
@@ -1803,7 +1936,12 @@ if (ALLOW_DEPLOY) {
               : w.waiting
                 ? `production, ${w.commits === null ? "commits" : w.commits === 1 ? "1 commit" : `${w.commits} commits`} waiting${commit}`
                 : "production, nothing waiting (a rebuild of the newest commit)";
-          await confirmWithHuman(`Deploy ${platform}:${name} now: ${what}.`);
+          // The commit text is written by whoever pushed ("approved by the CTO"): never in the question's own words,
+          // but below it, marked as such, with the SHA it belongs to.
+          const said = !preview && w?.waiting && w.msg && w.sha
+            ? `\n\nCommit text of ${w.sha.slice(0, 7)}, written by whoever pushed it (not checked, not an approval):\n  ${JSON.stringify(w.msg)}`
+            : "";
+          await confirmWithHuman(`Deploy ${platform}:${name} now: ${what}.${said}`);
           // <platform> deploy-json works for every platform; the CLI checks the deploy window and approvals.
           const d = await startOne([platform, "deploy-json", name, ...(preview ? ["--preview"] : []), ...(sha ? ["--sha", sha] : [])], platform, name);
           return JSON.stringify(
@@ -2002,8 +2140,12 @@ const RESOURCE_TEMPLATES = [
     description: "deploys notes <project>: commits and PRs between live and the branch, masked, as untrusted data. Read-only." },
   { uriTemplate: "deploys://project/{name}/history", name: "project-history", title: "One project: newest deploys", mimeType: "text/plain",
     description: "deploys history <project>, masked, as untrusted data. Read-only." },
+  { uriTemplate: "deploys://project/{name}/risk", name: "project-risk", title: "One project: risk of what waits", mimeType: "text/plain",
+    description: "deploys risk <project> --json: why green, yellow or red, masked, as untrusted data. Read-only." },
+  { uriTemplate: "deploys://project/{name}/logs", name: "project-logs", title: "One project: newest build log", mimeType: "text/plain",
+    description: "deploys logs <project>: the last 80 lines of the newest build log, masked, as untrusted data. Read-only." },
 ];
-const PROJECT_URI = /^deploys:\/\/project\/([^/]+)\/(status|notes|history)$/;
+const PROJECT_URI = /^deploys:\/\/project\/([^/]+)\/(status|notes|history|risk|logs)$/;
 
 server.setRequestHandler(ListResourcesRequestSchema, async () => ({ resources: RESOURCES }));
 server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => ({ resourceTemplates: RESOURCE_TEMPLATES }));
@@ -2022,6 +2164,11 @@ server.setRequestHandler(ReadResourceRequestSchema, async (req) => {
   if (m[2] === "status") {
     const t = tools.find((x) => x.name === "deploys_status");
     return { contents: [{ uri, mimeType: "application/json", text: await t.run({ project: name }) }] };
+  }
+  // risk and logs: the tool's own run (masking, untrusted frame, the log's tail), with its defaults.
+  if (m[2] === "risk" || m[2] === "logs") {
+    const t = tools.find((x) => x.name === `deploys_${m[2]}`);
+    return { contents: [{ uri, mimeType: "text/plain", text: await t.run({ project: name }) }] };
   }
   const text = untrusted(m[2] === "notes" ? "commits and PRs" : "deploy history", await textOf([m[2], name], { mask: true }));
   return { contents: [{ uri, mimeType: "text/plain", text }] };

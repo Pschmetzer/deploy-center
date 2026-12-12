@@ -148,6 +148,12 @@ case "\$*" in
   "timeline --days "*" --json") echo '{"days":3,"project":null,"total":2,"shown":2,"entries":[{"kind":"failed"},{"kind":"deploy"}]}' ;;
 "recovery --days "*" --json") echo '{"days":30,"open":1,"outages":[{"name":"api","open":true}]}' ;;
 "freeze status --json") echo '{"configured":false,"closedNow":false,"reason":null,"rules":[]}' ;;
+"window test fri 16:00 --json") [ "\$#" = 4 ] && [ "\$3" = "fri 16:00" ] && echo '{"denied":true,"configured":true,"reason":"Friday afternoon","at":"2026-12-18 16:00","tz":null}' ;;
+"agenda --days "*" --json") echo '{"days":7,"runs":[{"kind":"daily","at":"2026-12-13 09:00","deploys":true,"closed":false}]}' ;;
+"rules check --json") echo '[{"rule":"docs only","index":0,"project":"app-web","matched":true,"action":"deploy","unmet":[]}]' ;;
+"lock list --json") [ -n "\${FAKE_LOCK_CUT:-}" ] && { printf '%s' '{"app-api":{"reason":"rotate token ghp_abcdefghijklmnop1234 and password=\\"hunter2-very-secret\\" tonight'; exit 1; }
+  [ -n "\${FAKE_LOCK_TEXT:-}" ] && { echo "Error: lock file unreadable, token ghp_abcdefghijklmnop1234 in it"; exit 1; }
+  printf '%s\n' '{"app-api":{"reason":"migration running\u001b[2J","at":"2026-12-12T08:00:00Z","by":"someone"}}' ;;
   "ci "*" --json") echo '{"repo":"'"\$2"'","ref":"'"\$3"'","state":"green","reason":"all checks passed"}' ;;
   "guard status --json") echo '{"on":true,"lastRun":"2026-01-01T00:00:00Z","turnedOff":[]}' ;;
   "autodeploy allowed --json") echo '[]' ;;
@@ -173,6 +179,7 @@ case "\$*" in
         'postgres://app:s3cr3t@db.example.test/app' 'Build ok · Umlaut ä'
     else seq 1 "\${3:-80}"; fi ;;
   "vercel deploy-json app-web"|"vercel deploy-json app-web --preview") [ -n "\${FAKE_DEPLOY_SLEEP:-}" ] && sleep "\$FAKE_DEPLOY_SLEEP"
+    [ -n "\${FAKE_DEPLOY_FAIL:-}" ] && { echo "Deploys are closed now (window.json)" >&2; exit 1; }
     echo '{"id":"dpl_1","url":"https://app-web-x.vercel.app","state":"QUEUED"}' ;;
   "vercel deploy-json app-web --sha "*) echo '{"id":"dpl_2","url":"https://app-web-y.vercel.app","state":"QUEUED"}' ;;
   "netlify deploy-json shop") echo '{"id":"nd-1","url":"https://shop.netlify.app","state":"new"}' ;;
@@ -552,7 +559,7 @@ contains "pre-push: a doctor that hangs lets the push go" "$out" "exit=0"
 git -C "$tmp/repo" config deploys.prepush.block true
 out="$(push "refs/heads/main $s1 refs/heads/main $z" git@github.com:me/site.git)"
 contains "pre-push: blocks only when configured" "$out" "exit=1"
-out="$(DEPLOYS=/nonexistent push "refs/heads/main $s1 refs/heads/main $z" git@github.com:me/site.git)"
+out="$(DEPLOYS="$tmp/no-such-deploys" push "refs/heads/main $s1 refs/heads/main $z" git@github.com:me/site.git)"
 expect "pre-push: no CLI, no check, push goes" "$out" "exit=0"
 git -C "$tmp/repo" config deploys.prepush.skip true
 out="$(push "refs/heads/main $s1 refs/heads/main $z" git@github.com:me/site.git)"
@@ -692,15 +699,15 @@ sp --config "$tmp/sp-bad.json" --out "$tmp/spb" --no-check >/dev/null 2>&1; expe
 echo '{"title":"x"}' > "$tmp/sp-empty.json"
 sp --config "$tmp/sp-empty.json" --out "$tmp/spe" >/dev/null 2>&1; expect "statuspage: no allowlist, no page" "$?" 1
 [ -e "$tmp/spe" ] && fail "statuspage: nothing written without an allowlist" "written" || ok "statuspage: nothing written without an allowlist"
-SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL=/nonexistent RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-auth.json" --out "$tmp/spn" --no-check >/dev/null
+SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL="$tmp/no-such-journal" RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-auth.json" --out "$tmp/spn" --no-check >/dev/null
 expect "statuspage: no journal, empty timeline" "$(jq '.timeline | length' "$tmp/spn/status.json")" 0
 # A newer CLI: notes with the author as a field (a " – " in a message stays), history as JSON
 # when there is no journal.
-FAKE_NEW_CLI=1 SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL=/nonexistent RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-auth.json" --out "$tmp/spj" --no-check >/dev/null
+FAKE_NEW_CLI=1 SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL="$tmp/no-such-journal" RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-auth.json" --out "$tmp/spj" --no-check >/dev/null
 expect "statuspage: notes --json keeps a dash in the message" "$(jq -c '.projects[0].next' "$tmp/spj/status.json")" '["Pay – now faster (#12) – Ana","Dependency update: Bump jq – dependabot[bot]"]'
 expect "statuspage: no journal, the history of the platform" "$(jq -c '[.timeline[] | .result]' "$tmp/spj/status.json")" '["failed","live"]'
 jq '. + {showAuthors: false}' "$tmp/sp-auth.json" > "$tmp/sp-noauth.json"
-FAKE_NEW_CLI=1 SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL=/nonexistent RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-noauth.json" --out "$tmp/spk" --no-check >/dev/null
+FAKE_NEW_CLI=1 SP_CURL_LOG=/dev/null DEPLOYS_JOURNAL="$tmp/no-such-journal" RENDER_API_KEY=x statuspage/statuspage.sh --config "$tmp/sp-noauth.json" --out "$tmp/spk" --no-check >/dev/null
 expect "statuspage: notes --json without authors" "$(jq -c '.projects[0].next' "$tmp/spk/status.json")" '["Pay – now faster (#12)","Dependency update: Bump jq"]'
 # lang: the page, the feed and status.json in German; the stale warning is in the page, hidden until old.
 jq '. + {lang: "de", hideMessages: true, staleHours: 24}' "$tmp/sp.json" > "$tmp/sp-de.json"
@@ -833,6 +840,12 @@ if command -v ruby >/dev/null; then
   MAX_COST=1 run_step changed.sh; expect "action max-cost: an estimate above the limit fails" "$?" 1
   MAX_COST=5 run_step changed.sh; expect "action max-cost: an estimate below the limit passes" "$?" 0
   MAX_COST=abc run_step changed.sh; expect "action max-cost: a limit that is no number is refused" "$?" 1
+  # "True" reaches the deploy step (if: ignores case), so it must stop here; so must a switch that would be ignored.
+  DEPLOY_IN=True run_step changed.sh; expect "action inputs: deploy: True is refused" "$?" 1
+  DEPLOY_IN=true DRY_RUN=yes run_step changed.sh; expect "action inputs: dry-run: yes is refused" "$?" 1
+  DEPLOY_IN=true WHEN_GREEN=True run_step changed.sh; expect "action inputs: when-green: True is refused" "$?" 1
+  DEPLOY_IN=true DRY_RUN=false WHEN_GREEN=true STRICT=false BY_RULES='' run_step changed.sh; expect "action inputs: true and false pass" "$?" 0
+  DEPLOY_IN=yes DRY_RUN=yes run_step changed.sh; expect "action inputs: without deploy: true they only report" "$?" 0
   # dry-run: one switch that wins over deploy: true; only-changed: quiet when nothing waits.
   expect "action dry-run: the plan step also runs for deploy: true" "$(step plan if)" "(inputs.deploy == 'dry-run' || (inputs.dry-run == 'true' && inputs.deploy == 'true')) && steps.changed.outputs.count != '0'"
   expect "action dry-run: the deploy step never runs with dry-run: true" "$(step deploy if)" "inputs.deploy == 'true' && inputs.dry-run != 'true' && steps.changed.outputs.count != '0'"
@@ -1161,7 +1174,7 @@ if command -v ruby >/dev/null; then
   wstep() { ruby -ryaml -e 'puts YAML.load_file(ARGV[0])["jobs"]["deploy"]["steps"].find { |s| s["id"] == ARGV[1] }[ARGV[2]]' digest/examples/approve-deploy.yml "$1" "${2:-run}"; }
   wstep approved > "$tmp/approved.sh"; wstep keep > "$tmp/keep.sh"; wstep report > "$tmp/report.sh"
   approve() { : > "$tmp/out"; env GITHUB_OUTPUT="$tmp/out" EVENT="${EVENT:-workflow_dispatch}" ACTOR="${ACTOR:-dev-one}" SENDER_TYPE="${SENDER_TYPE:-User}" \
-      APPROVERS="${APPROVERS-dev-one, Dev-Two}" INPUT="${INPUT:-}" ISSUE=5 REPO=me/ops DIGEST_BOT='github-actions[bot]' TITLE="${TITLE-Deploys waiting – $(date -u +%Y-%m-%d)}" bash "$tmp/approved.sh" >/dev/null 2>&1; echo "$?:$(grep '^projects=' "$tmp/out")"; }
+      APPROVERS="${APPROVERS-dev-one, Dev-Two}" INPUT="${INPUT:-}" ISSUE=5 REPO=me/ops DIGEST_BOT="${DIGEST_BOT-github-actions[bot]}" TITLE="${TITLE-Deploys waiting – $(date -u +%Y-%m-%d)}" bash "$tmp/approved.sh" >/dev/null 2>&1; echo "$?:$(grep '^projects=' "$tmp/out")"; }
   expect "approve: an approver's list" "$(INPUT='api, app-web' approve)" "0:projects=api,app-web"
   expect "approve: logins match without case" "$(ACTOR=dev-two INPUT=api approve)" "0:projects=api"
   expect "approve: all means everything waiting" "$(INPUT=all approve)" "0:projects=*"
@@ -1175,6 +1188,13 @@ if command -v ruby >/dev/null; then
   { echo '['; cmt 'github-actions[bot]' $'list\r\n<!-- deploys-approve: site -->'; echo ','; cmt 'github-actions[bot]' $'newer\n<!-- deploys-approve: app-web,api -->'
     echo ','; cmt dev-two '<!-- deploys-approve: all -->'; echo ']'; } > "$tmp/comments.json"
   expect "approve: the issue route reads the digest's newest comment" "$(EVENT=issues approve)" "0:projects=api,app-web"
+  expect "approve: DEPLOYS_DIGEST_BOT without [bot] still finds the app's comment" "$(DIGEST_BOT=github-actions EVENT=issues approve)" "0:projects=api,app-web"
+  expect "approve: DEPLOYS_DIGEST_BOT names whose comment counts" "$(DIGEST_BOT=dev-two EVENT=issues approve)" "0:projects=*"
+  # The body check: the digest's account may have edited it last, written with or without "[bot]".
+  wstep body > "$tmp/body.sh"; mkdir -p "$tmp/ghb"; printf '#!/bin/bash\nprintf "%%s\\n" "$FAKE_EDITOR"\n' > "$tmp/ghb/gh"; chmod +x "$tmp/ghb/gh"
+  body() { env PATH="$tmp/ghb:$PATH" FAKE_EDITOR="$1" BOT="$2" OWNER=me REPO=ops NUMBER=5 bash "$tmp/body.sh" >/dev/null 2>&1; echo $?; }
+  expect "approve body: the digest's own edit, any spelling of the bot" "$(body github-actions github-actions; body github-actions 'github-actions[bot]'; body 'my-app[bot]' my-app; body my-app 'my-app[bot]'; body '' x)" "$(printf '0\n0\n0\n0\n0')"
+  expect "approve body: someone else's edit is refused" "$(body dev-two github-actions; body 'evil[bot]' 'my-app[bot]')" "$(printf '1\n1')"
   expect "approve: an older day's issue is refused" "$(EVENT=issues TITLE='Deploys waiting – 2000-01-01' approve)" "1:"
   { echo '['; cmt 'github-actions[bot]' '<!-- deploys-approve: app-web -->' 2026-01-01T00:00:00Z 2026-01-01T00:05:00Z; echo ']'; } > "$tmp/comments.json"
   expect "approve: an edited list deploys nothing" "$(EVENT=issues approve)" "1:"
@@ -1197,7 +1217,7 @@ if command -v ruby >/dev/null; then
   out="$(FAKE_MORE=1 keep vercel:twin)"; contains "keep: one platform of a name on two is refused" "$out" "rc=1"
   keep app-web '' >/dev/null; expect "keep: without a Render key only Vercel is listed" "$(jq -c . "$tmp/kc/ignored.json")" '["site"]'
   out="$(keep '*')"; expect "keep: all leaves nothing out" "$([ -f "$tmp/kc/ignored.json" ] && echo file || echo none)" none
-  expect "keep: a listing that fails stops the deploy" "$(FAKE_RC=0 DEPLOYS=/nonexistent keep app-web | tail -1)" "rc=127"
+  expect "keep: a listing that fails stops the deploy" "$(FAKE_RC=0 DEPLOYS="$tmp/no-such-deploys" keep app-web | tail -1)" "rc=127"
   # the result goes on the issue; the label comes off; a full deploy closes it
   report() { : > "$tmp/gh.log"; env EVENT="${EVENT:-issues}" GITHUB_STEP_SUMMARY="$tmp/rsum" REPO=me/ops ISSUE=5 RUN_URL=https://example.test/run REASON="${REASON:-}" NAMES="${NAMES:-}" STARTED="${STARTED-}" FAILED="${FAILED:-}" DEPLOYED="${DEPLOYED:-}" bash "$tmp/report.sh" >/dev/null 2>&1; cat "$tmp/gh.log"; }
   out="$(NAMES=app-web STARTED=1 FAILED=0 DEPLOYED=true report)"

@@ -72,7 +72,7 @@ function start(env = {}, { elicit = null } = {}) {
   return s;
 }
 
-const READ = ["deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_list", "deploys_local_sessions", "deploys_logs", "deploys_notes", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_recovery", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_sessions", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_timeline", "deploys_weeks", "deploys_when"];
+const READ = ["deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_notes", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_recovery", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_sessions", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_timeline", "deploys_weeks", "deploys_when", "deploys_window_test"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -148,7 +148,12 @@ check("read tools are marked read-only", (await s.tools()).every((t) => t.annota
   const both = await s.call("deploys_logs", { project: "app-web", id: "x", runtime: true });
   check("logs: id and runtime together are refused", both.error && /not both/.test(both.text), both.text);
   const tl = (await s.request("resources/templates/list")).result?.resourceTemplates ?? [];
-  check("resource templates: status, notes, history of one project", tl.map((t) => t.uriTemplate).join() === "deploys://project/{name}/status,deploys://project/{name}/notes,deploys://project/{name}/history", JSON.stringify(tl));
+  check("resource templates: status, notes, history, risk, logs of one project", tl.map((t) => t.uriTemplate).join() === ["status", "notes", "history", "risk", "logs"].map((k) => `deploys://project/{name}/${k}`).join(), JSON.stringify(tl));
+  const pr2 = (await s.request("resources/read", { uri: "deploys://project/app-web/risk" })).result?.contents?.[0]?.text ?? "";
+  check("resource project risk comes as untrusted data", /<untrusted-data/.test(pr2) && /database schema/.test(pr2), pr2);
+  writeFileSync(calls, "");
+  const pl = (await s.request("resources/read", { uri: "deploys://project/secret-app/logs" })).result?.contents?.[0]?.text ?? "";
+  check("resource project logs: 80 lines, masked, as untrusted data", /<untrusted-data/.test(pl) && /Build failed/.test(pl) && !/hunter2pass|s3cr3t-value/.test(pl) && /^logs secret-app 80$/m.test(callLog()), pl.slice(0, 300) + callLog());
   const ps = (await s.request("resources/read", { uri: "deploys://project/app-web/status" })).result;
   check("resource project status is that project's state", JSON.parse(ps?.contents?.[0]?.text ?? "[]")?.[0]?.name === "app-web", JSON.stringify(ps));
   const pn = (await s.request("resources/read", { uri: "deploys://project/app-web/notes" })).result;
@@ -214,6 +219,11 @@ s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
 await s.init();
 r = await s.call("deploys_doctor");
 check("doctor", !r.error && JSON.parse(r.text).renderKey === false, r.text);
+{
+  const me = JSON.parse(r.text).mcpServer ?? {};
+  check("doctor names the deploys this server runs and its rules", me.deploysFrom === "DEPLOYS_BIN" && typeof me.deploys === "string" && me.writes === "off" &&
+    me.confirm === "ask" && me.allowProjects === "any" && me.maxDeploys === 3 && me.startsThisProcess === 0, JSON.stringify(me));
+}
 const listed = await s.tools();
 for (const name of ["deploys_simulate", "deploys_ledger"]) {
   const t = listed.find((x) => x.name === name);
@@ -302,6 +312,18 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   check("recovery: days go to the CLI, as JSON", !rc.error && /recovery --days 60 --json/.test(callLog()) && rc.structured?.open === 1, rc.text);
   const fz = await s.call("deploys_freeze");
   check("freeze: status through the CLI, nothing added", !fz.error && /freeze status --json/.test(callLog()) && fz.structured?.closedNow === false && !/freeze add|freeze clear/.test(callLog()), fz.text);
+  const wt = await s.call("deploys_window_test", { when: "fri 16:00" });
+  check("window_test: the time goes to the CLI as one argument", !wt.error && /window test fri 16:00 --json/.test(callLog()) && wt.structured?.denied === true, wt.text);
+  const wtBad = await s.call("deploys_window_test", { when: "fri 16:00; rm -rf" });
+  check("window_test: anything but a day and a time is refused before the CLI", wtBad.error && !/rm -rf/.test(callLog()), wtBad.text);
+  const ag = await s.call("deploys_agenda", { days: 3 });
+  check("agenda: --days goes through, runs come back structured", !ag.error && /agenda --days 3 --json/.test(callLog()) && Array.isArray(ag.structured?.runs), ag.text);
+  const agBad = await s.call("deploys_agenda", { days: 40 });
+  check("agenda: more than 31 days is refused", agBad.error, agBad.text);
+  const rck = await s.call("deploys_rules_check");
+  check("rules_check: the matches come back", !rck.error && /rules check --json/.test(callLog()) && /docs only/.test(rck.text), rck.text);
+  const lk = await s.call("deploys_locks");
+  check("locks: the list, nothing locked or unlocked", !lk.error && /lock list --json/.test(callLog()) && lk.structured?.["app-api"]?.reason === "migration running [2J" && !/\u001b/.test(lk.text) && !/unlock|lock app/.test(callLog()), lk.text);
   const ci = await s.call("deploys_ci", { repo: "acme/web", ref: "main" });
   check("ci: repo and ref go to the CLI, no --wait", !ci.error && /ci acme\/web main --json/.test(callLog()) && !/--wait/.test(callLog()) && ci.structured?.state === "green", ci.text);
   check("ci: a repo that is not owner/name is refused", (await s.call("deploys_ci", { repo: "--help" })).error === true && (await s.call("deploys_ci", { repo: "a/b", ref: "-x" })).error === true);
@@ -626,7 +648,13 @@ r = await s.call("deploys_deploy", { project: "app-web" });
 d = r.error ? {} : JSON.parse(r.text);
 check("production deploys the confirmed commit", !r.error && d.sha === "cccc333333333333333333333333333333333333" &&
   callLog().includes("vercel deploy-json app-web --sha cccc333333333333333333333333333333333333"), r.text + " | " + callLog());
-check("the question names that commit and its first line", /commit cccc333 "Add the billing page"/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
+{
+  const q2 = s.asked.at(-1) ?? {};
+  const [head, ...rest] = String(q2.message ?? "").split("\n");
+  check("the question names that commit, without its text in the headline", /commit cccc333\.$/.test(head) && !/billing/.test(head), JSON.stringify(q2));
+  check("the commit text stands below, marked as written by whoever pushed", /Commit text of cccc333, written by whoever pushed it/.test(rest.join("\n")) && /"Add the billing page"/.test(rest.join("\n")), JSON.stringify(q2));
+  check("the checkbox describes only the headline", !/billing/.test(q2.requestedSchema?.properties?.confirm?.description ?? ""), JSON.stringify(q2.requestedSchema));
+}
 r = await s.call("deploys_deploy", { project: "app-web", preview: true });
 check("a preview is not pinned", !r.error && JSON.parse(r.text).sha === null && !/--preview --sha/.test(callLog()), r.text);
 s.stop();
@@ -714,6 +742,34 @@ s.stop();
   rmSync(dir, { recursive: true, force: true });
 }
 
+// Two servers (two clients) against one start log: the place is taken before the start, so only one of
+// them starts, even when both passed the first check while the human was still being asked.
+{
+  const dir = mkdtempSync(join(tmpdir(), "mcp-cap3-"));
+  const env = { DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_MAX_PER_HOUR: "1", DEPLOYS_CONFIG: dir };
+  const slow = (p) => new Promise((res) => setTimeout(() => res(yes(p)), 600));
+  const a = start(env, { elicit: slow }), b = start(env, { elicit: slow });
+  await a.init(); await b.init();
+  const both = await Promise.all([a.call("deploys_deploy", { project: "app-web" }), b.call("deploys_deploy", { project: "app-web" })]);
+  check("two servers: the hourly cap lets one start through, not both", both.filter((x) => !x.error).length === 1 &&
+    both.filter((x) => x.error && /DEPLOYS_MCP_MAX_PER_HOUR/.test(x.text)).length === 1, JSON.stringify(both));
+  a.stop(); b.stop();
+  rmSync(dir, { recursive: true, force: true });
+  // A start that started nothing (the CLI refused it) gives its place back.
+  const dir4 = mkdtempSync(join(tmpdir(), "mcp-cap4-"));
+  const env4 = { DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_MAX_PER_HOUR: "1", DEPLOYS_CONFIG: dir4 };
+  s = start({ ...env4, FAKE_DEPLOY_FAIL: "1" }, { elicit: yes });
+  await s.init();
+  const refused = await s.call("deploys_deploy", { project: "app-web" });
+  s.stop();
+  s = start(env4, { elicit: yes });
+  await s.init();
+  r = await s.call("deploys_deploy", { project: "app-web" });
+  check("a start the CLI refused does not count against the hourly cap", refused.error && /closed/.test(refused.text) && !r.error, refused.text + " | " + r.text);
+  s.stop();
+  rmSync(dir4, { recursive: true, force: true });
+}
+
 // At most DEPLOYS_MCP_MAX_DEPLOYS per run, and one at a time.
 s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_MAX_DEPLOYS: "1" }, { elicit: yes });
 await s.init();
@@ -766,6 +822,11 @@ r = await s.call("deploys_deploy", { project: "shop", force: true });
 check("platform:name in the list counts", !r.error, r.text);
 r = await s.call("deploys_deploy", { project: "app-web" });
 check("DEPLOYS_MCP_MAX_DEPLOYS stops the next start", r.error && /limit/.test(r.text) && callLog().split("\n").filter((l) => l.includes("deploy-json")).length === 2, r.text);
+r = await s.call("deploys_doctor");
+{
+  const me = JSON.parse(r.text).mcpServer ?? {};
+  check("doctor shows the allow list and the starts used", me.writes === "on" && JSON.stringify(me.allowProjects) === '["app-web","netlify:shop"]' && me.startsThisProcess === 2 && me.maxDeploys === 2, JSON.stringify(me));
+}
 s.stop();
 
 s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_WRITE_TIMEOUT: "1", FAKE_DEPLOY_SLEEP: "20.7", FAKE_BUILDING: "app-web" }, { elicit: yes });
@@ -854,6 +915,20 @@ r = await s.call("deploys_journal_search", { project: "--force" });
 check("journal search: a project like an option is refused", r.error === true && !/--force/.test(callLog()), r.text + callLog());
 r = await s.call("deploys_sessions", { repo: "-x/y" });
 check("sessions: a repo starting with - is refused", r.error === true && callLog() === "", r.text + callLog());
+s.stop();
+
+// JSON that is not complete is left out (its escaped values cannot be masked reliably); the exit note stays.
+s = start({ FAKE_LOCK_CUT: "1" });
+await s.init();
+r = await s.call("deploys_locks");
+check("locks: cut JSON is left out, the exit is said", !r.error && /cut or not valid/.test(r.text) && !/ghp_abcdefghijklmnop1234/.test(r.text) && !/hunter2-very-secret/.test(r.text) && /\[exit 1/.test(r.text), r.text);
+s.stop();
+
+// Plain text instead of JSON (an error) comes back masked, with the exit note.
+s = start({ FAKE_LOCK_TEXT: "1" });
+await s.init();
+r = await s.call("deploys_locks");
+check("locks: plain text instead of JSON is masked, the exit is said", !r.error && /did not print JSON/.test(r.text) && /lock file unreadable/.test(r.text) && !/ghp_abcdefghijklmnop1234/.test(r.text) && /\[exit 1/.test(r.text), r.text);
 s.stop();
 
 process.exit(fails ? 1 : 0);

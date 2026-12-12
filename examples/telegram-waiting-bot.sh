@@ -11,7 +11,9 @@
 # /waiting (what has commits that are not live), /failed (newest build failed), /help.
 # Runs where `deploys` and its logins are (your Mac, a small server). Long polling: no webhook,
 # no open port. The token goes to curl on stdin, never on the command line.
+set +x   # also under `bash -x`: a trace would print the token
 set -euo pipefail
+umask 077   # the state file and its folder are the owner's only
 DEPLOYS="${DEPLOYS:-deploys}"
 
 # The reply to one Telegram update, or nothing. Pure apart from the deploys call.
