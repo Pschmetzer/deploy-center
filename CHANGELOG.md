@@ -12,6 +12,7 @@
 
 - PRs: a lock left behind by a pass that was killed hard no longer blocks every later pass ("a pass is running already"): the lock holds the pass's pid and is taken over when that pid is gone, or after 30 minutes (`DEPLOYS_PRS_LOCK_MAX`).
 
+- `freeze add <date>` for one-off dates, `freeze remove --match "fri 15:00"`, and `window test` understands today, tomorrow and next <day>.
 - Nightly check: the state is saved after every repo, so a run that breaks off does not hand Claude the same findings again. A fix scan that fails is tried once more, and a check that did not run says why.
 - VS Code: the deploy question shows what `deploys preview` knows (risk, a closed window, a hold rule, the budget, your checklist); `deployCenter.previewBeforeDeploy` turns it off.
 - Digest approve workflow: approving by label deploys only the list the digest posted before the label was added (not a newer one posted while the run waited, or on a re-run); "all" is only accepted with Run workflow, and the digest lists a project named `all` as `platform:all`.
@@ -75,6 +76,8 @@
 - CLI: a hanging `gh`, hook or notify command is ended with all its children (TERM, then KILL); a left-over history lock is taken over after 30 s; a token given as a project name is masked in the journal.
 - MCP server: four read-only planning tools: `deploys_window_test` (is the deploy window open at a given time), `deploys_agenda` (everything planned for the next days), `deploys_rules_check` (which rule matches which waiting project) and `deploys_locks` (the projects closed with `deploys lock`)
 - CONTRIBUTING.md has a Translations section: fixing a German text, adding a German docs page, and how to propose a third language with `scripts/export-strings.py`
+- `deploys freeze add 2026-12-24` closes a single date, `freeze remove --match "fri 15:00"` removes a rule without counting numbers, and `window test` understands "today", "tomorrow" and "next monday".
+
 - Docs: the Tasks page in German (`docs/TASKS.de.md`, on the website under /de/docs/tasks/).
 - Digest approvals: `DEPLOYS_DIGEST_BOT` works written with or without `[bot]`; before, a GitHub App's login matched either the comment check or the issue-body check, never both, so approving refused.
 - Docs: `DEPLOYS_DIGEST_BOT` (who writes the digest when it runs with its own token), `DEPLOYS_SESSION_CONTROL`, the status page's `DEPLOYS_NOTIFY_URL` and the digest's `DEPLOYS_NOTIFY_FORMAT` are now documented; `scripts/check-docs.py` checks that every setting an integration reads is named in its README.
