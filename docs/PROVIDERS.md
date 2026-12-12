@@ -66,7 +66,8 @@ they exist). Where a capability is `false` in `_meta`, the function still exists
 Optional flag `--no-cache` on `<p>_deploy_json`: build without the host's cache (Render `clearCache`, Netlify `clear_cache=true` on the hook, DigitalOcean `force_build`, Coolify `force=true`). A host that cannot refuses it with `die` before sending anything; never ignore it silently.
 
 Optional: `<p>_where` (lines for `deploys where`), `<p>_history <id> <n>` (a table for
-`deploys history`), `<p>_usage <argc> <verb>` (usage lines for verbs with more arguments), and
+`deploys history`, header `WHEN (UTC)  STATE  COMMIT  TRIGGER  TOOK` and `-` for what the host does not say; every
+provider but Fly.io and the hook has one), `<p>_usage <argc> <verb>` (usage lines for verbs with more arguments), and
 `<p>_cli_<verb>` for a command people type whose output is not the contract's. For example,
 `vercel_cli_status` keeps the JSON that `deploys vercel status <id>` always printed, and
 `<p>_cli_status` / `<p>_cli_latest` do the same for Netlify, Cloudflare, Amplify, DigitalOcean
@@ -111,7 +112,8 @@ a stand-in behind `declare -F die >/dev/null || die() { … }`, so the one in `d
 A provider that talks to an HTTP API with a bearer key uses `http_call` from `lib/http.sh` when
 `deploys` has loaded it (`declare -F http_call`), with `HTTP_AUTH` and `HTTP_FIX` as locals,
 and its own curl code otherwise (the file run on its own). The key goes to curl on stdin either
-way. Today Coolify, DigitalOcean (calls without a body) and Cloudflare (JSON calls) do this.
+way. Today Coolify, DigitalOcean (calls without a body), Cloudflare (JSON calls), Fly.io, Deno Deploy, Koyeb,
+Northflank, Firebase Hosting and GitHub Pages do this; Heroku and Railway have their own curl code (below).
 They keep their own code where `http_call` would lose something:
 
 - a request body that may hold env values (DigitalOcean specs): `http_call` puts it in argv;
