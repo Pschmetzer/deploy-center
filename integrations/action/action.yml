@@ -123,6 +123,19 @@ inputs:
       the github-token. A comment that cannot be written warns and does not fail the run.
     required: false
     default: "false"
+  notify-url:
+    description: >-
+      A chat webhook (Slack, Discord, Teams, ntfy, Telegram ... as for integrations/notify), from a secret:
+      after deploy: true, one message per started project (live, failed or still building, with wait:)
+      and per failed start. Several, comma-separated. Empty: no message. A failed message only warns.
+    required: false
+    default: ""
+  notify-format:
+    description: >-
+      The webhook's format when it cannot be guessed from its address (slack, discord, teams, ntfy, plain, ...).
+      Empty: guessed.
+    required: false
+    default: ""
   vercel-cli-version:
     description: The vercel CLI version to install when none is on the runner.
     required: false
@@ -419,6 +432,8 @@ runs:
           echo "$out" | jq -r '.[] | "\(.platform)  \(.name)  \(.action)\(if .reason then ": \(.reason)" else "" end)\(if .url then " -> \(.url)" else "" end)"'
           # For the wait step: the deploy id of each start, for deploys watch.
           [ -z "${RUNNER_TEMP:-}" ] || echo "$out" | jq -c 'map(select(.action == "started"))' > "$RUNNER_TEMP/deploys-started.json"
+          # For the notify step: every record, the failed starts too.
+          [ -z "${RUNNER_TEMP:-}" ] || echo "$out" | jq -c . > "$RUNNER_TEMP/deploys-result.json"
           started="$(echo "$out" | jq '[.[] | select(.action == "started")] | length')"
           started_json="$(echo "$out" | jq -c '[.[] | select(.action == "started") | {platform, name, id: (.id // null), url: (.url // null)}]')"
           failed="$(echo "$out" | jq '[.[] | select(.action == "failed")] | length')"
@@ -472,6 +487,55 @@ runs:
         { echo "### Builds"; echo "$states" | jq -r 'to_entries[] | "- **\(.key)**: \(.value)"'; } >> "$GITHUB_STEP_SUMMARY"
         [ -z "$bad" ] || { echo "::error::build failed: $bad"; exit 1; }
         [ "$live" = true ] || echo "::warning::not every build was live in time: $(echo "$states" | jq -r 'to_entries | map(select(.value != "ready") | "\(.key) \(.value)") | join(", ")')"
+
+    - name: Tell the chat
+      id: notify
+      if: ${{ !cancelled() && inputs.notify-url != '' && (steps.deploy.outcome == 'success' || steps.deploy.outcome == 'failure') }}
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        NOTIFY_URL: ${{ inputs.notify-url }}
+        NOTIFY_FORMAT: ${{ inputs.notify-format }}
+        STATES: ${{ steps.wait.outputs.states }}
+        COMMIT: ${{ github.sha }}
+        ACTOR: ${{ github.actor }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        set -uo pipefail
+        # Never fails the job: the deploys have started (or not) whatever the chat says.
+        # The URLs are secrets: masked, and to curl on stdin (lib/post.sh), never in the log.
+        urls="$(printf '%s' "$NOTIFY_URL" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | sed '/^$/d')"
+        while IFS= read -r u; do [ -z "$u" ] || echo "::add-mask::$u"; done <<<"$urls"
+        # shellcheck source=/dev/null
+        . "$ACTION_PATH/../lib/post.sh" || { echo "::warning::notify-url: lib/post.sh not found, no message sent."; exit 0; }
+        f="${RUNNER_TEMP:-.}/deploys-result.json"
+        [ -n "${RUNNER_TEMP:-}" ] && [ -s "$f" ] || { echo "::warning::notify-url: no deploy result to tell."; exit 0; }
+        [ -z "${NOTIFY_FORMAT:-}" ] || export DEPLOYS_NOTIFY_FORMAT="$NOTIFY_FORMAT"
+        # One event per started or failed project (at most 20), as lib/post.sh knows them. The state after wait:
+        # ready is live, failed is failed, anything else (no wait, timeout, unknown) is still building.
+        st="${STATES:-}"; printf '%s' "$st" | jq -e 'type == "object"' >/dev/null 2>&1 || st='{}'
+        events="$(jq -c --argjson st "$st" --arg c "${COMMIT:-}" --arg by "${ACTOR:-}" '
+          [ .[] | select(.action == "started" or .action == "failed") | select((.name | type) == "string") ][0:20][]
+          | ($st[.name] // $st["\(.platform):\(.name)"] // "") as $s
+          | {project: .name,
+             status: (if .action == "failed" or $s == "failed" then "failed" elif $s == "ready" then "live" else "building" end)}
+            + (if ((.platform // "") | test("^[a-z0-9]{1,30}$")) then {platform} else {} end)
+            + (if ($c | test("^[0-9a-f]{7,40}$")) then {commit: $c} else {} end)
+            + (if ($by | test("^[A-Za-z0-9][A-Za-z0-9._@ +-]{0,63}$")) then {by: $by} else {} end)
+            + (if ((.url // "") | test("^https://[^ \"\\\\<>]+$")) then {url} else {} end)' "$f" 2>/dev/null)" \
+          || { echo "::warning::notify-url: the deploy result could not be read, no message sent."; exit 0; }
+        [ -n "$events" ] || { echo "Nothing started or failed: no message."; exit 0; }
+        sent=0; bad=0; n=0
+        while IFS= read -r u; do
+          [ -n "$u" ] || continue
+          n=$((n + 1)); fmt="$(webhook_format "$u")"
+          while IFS= read -r ev; do
+            if webhook_event_body "$fmt" "$ev" "${RUN_URL:-}" "Run" && webhook_send "$u" "$fmt" >/dev/null; then sent=$((sent + 1))
+            else bad=$((bad + 1)); echo "::warning::notify-url: target $n ($fmt): a message for $(jq -r .project <<<"$ev") was not sent."; fi
+          done <<<"$events"
+        done <<<"$urls"
+        echo "notify-url: $sent message(s) sent, $bad failed."
+        exit 0
 
     - name: Comment on the pull request
       id: comment
