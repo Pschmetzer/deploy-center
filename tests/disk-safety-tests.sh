@@ -15,7 +15,7 @@ export HOME="$tmp/home" TMPDIR="$tmp/T" DEPLOYS_CONFIG="$tmp/config" NO_COLOR=1 
 mkdir -p "$HOME/Library/Caches" "$TMPDIR" "$DEPLOYS_CONFIG" "$tmp/cwd" "$tmp/bin"
 printf '#!/bin/bash\necho p1\necho "n%s/held open/file.sock"\n' "$TMPDIR" > "$tmp/bin/lsof"; chmod +x "$tmp/bin/lsof"
 export PATH="$tmp/bin:$PATH"
-CONFIG_DIR="$DEPLOYS_CONFIG"
+export CONFIG_DIR="$DEPLOYS_CONFIG"
 . lib/disk.sh; . lib/diskworktrees.sh
 old() { find "$@" -exec touch -h -t 202001010000 {} + 2>/dev/null; }
 there() { [ -e "$1" ] && echo kept || echo gone; }
