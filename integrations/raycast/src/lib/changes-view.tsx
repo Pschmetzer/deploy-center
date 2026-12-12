@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Detail, Icon } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { waitingChanges } from "./deploys";
-import { changesMarkdown } from "./log";
+import { changesMarkdown } from "./changes";
 import { copyNotes, errorMessage } from "./ui";
 
 // "Show Waiting Changes": why a project counts as changed and the commits and files that are not live yet

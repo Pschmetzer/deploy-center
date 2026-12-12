@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { ChangedProject } from "../src/lib/deploys";
-import { aiPrompt, changesMarkdown, firstErrorBlock, isErrorLine, maskSecrets } from "../src/lib/log";
+import { changesMarkdown } from "../src/lib/changes";
+import { aiPrompt, firstErrorBlock, isErrorLine, maskSecrets } from "../src/lib/log";
 import {
   certDaysText,
   classify,
