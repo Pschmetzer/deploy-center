@@ -96,7 +96,17 @@ check("prompts and resources are offered", info?.capabilities?.prompts && info?.
   const gt = g?.messages?.[0]?.content?.text ?? "";
   check("ship-check names the project, the tools, and deploys nothing", /app-web/.test(gt) && /deploys_plan/.test(gt) && /deploys_notes/.test(gt) && /Deploy nothing/.test(gt), gt);
   const fx = (await s.request("prompts/get", { name: "fix-failed-build", arguments: { project: "app-web" } })).result?.messages?.[0]?.content?.text ?? "";
-  check("fix-failed-build names the project and changes nothing", /app-web/.test(fx) && /deploys_explain/.test(fx) && /Change nothing/.test(fx), fx);
+  check("fix-failed-build names the project, reads the log and changes nothing", /app-web/.test(fx) && /deploys_logs/.test(fx) && !/deploys_explain/.test(fx) && /Change nothing/.test(fx), fx);
+  check("ship-check reads the freeze and CI too", /deploys_freeze/.test(gt) && /deploys_ci/.test(gt), gt);
+  const pd = (await s.request("prompts/get", { name: "post-deploy-check", arguments: { project: "app-web" } })).result?.messages?.[0]?.content?.text ?? "";
+  check("post-deploy-check reads status, history and the runtime log, and changes nothing", /deploys_status for app-web/.test(pd) && /deploys_history/.test(pd) && /runtime=true/.test(pd) && /Change nothing/.test(pd), pd);
+  // Every prompt names only tools this server has.
+  const toolNames = new Set((await s.tools()).map((t) => t.name).concat(["deploys_rollback"]));
+  for (const p of pr) {
+    const txt = (await s.request("prompts/get", { name: p.name, arguments: { project: "app-web" } })).result?.messages?.[0]?.content?.text ?? "";
+    const unknown = (txt.match(/deploys_[a-z_]+/g) ?? []).filter((n) => !toolNames.has(n));
+    check(`prompt ${p.name} names only tools that exist`, unknown.length === 0, unknown.join(", "));
+  }
   const rb = (await s.request("prompts/get", { name: "rollback-check", arguments: { project: "app-web" } })).result?.messages?.[0]?.content?.text ?? "";
   check("rollback-check reads history and rolls back nothing", /deploys_history/.test(rb) && /Roll back nothing/.test(rb), rb);
   const noproj = await s.request("prompts/get", { name: "rollback-check", arguments: {} });
