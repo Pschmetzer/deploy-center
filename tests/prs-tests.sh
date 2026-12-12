@@ -236,5 +236,6 @@ expect "then the flag is gone" "$(jq '.firstRunPending' "$DEPLOYS_CONFIG/prs-sta
 cli prs schedule off >/dev/null
 expect "schedule off removes the job" "$([ -f "$tmp/launch/app.deploycenter.prs.plist" ] && echo there || echo gone)" gone
 
+
 [ "$fails" = 0 ] && echo "prs-tests: all ok" || echo "prs-tests: $fails failed"
 [ "$fails" = 0 ]

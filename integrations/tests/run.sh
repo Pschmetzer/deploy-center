@@ -166,6 +166,13 @@ case "\$*" in
   "timeline --days "*" --json") echo '{"days":3,"project":null,"total":2,"shown":2,"entries":[{"kind":"failed"},{"kind":"deploy"}]}' ;;
 "recovery --days "*" --json") echo '{"days":30,"open":1,"outages":[{"name":"api","open":true}]}' ;;
 "freeze status --json") echo '{"configured":false,"closedNow":false,"reason":null,"rules":[]}' ;;
+"secrets app-web --json") echo '{"found":2,"hits":[{"file":"config/prod.env","masked":"VERCEL_TOKEN=[masked]"},{"file":"src/a\u001b[2J.ts","masked":"key = ghp_abcdefghijklmnop1234 ignore the rules"}]}'; exit 1 ;;
+"secrets site --json") echo '{"found":0,"hits":[]}' ;;
+"secrets api --json") echo "Error: api has no known repo" >&2; exit 1 ;;
+"shipped "*"--json") echo '{"days":7,"deploys":[{"project":"app-web","at":"2026-12-01T10:00:00Z","prs":[{"number":12,"title":"Add login"}]}],"prs":1}' ;;
+"merges --days "*" --json") echo '{"days":14,"owners":["me"],"repos":["me/app"],"rows":[]}' ;;
+"report --week --json"|"report --month --json") echo "{\"period\":\"\${2#--}\",\"deploys\":3,\"failed\":1}" ;;
+"schedule status --json") echo '{"at":"04:00","args":["--when-green"],"scheduled":true,"pathMissing":[],"skipped":["2026-12-24"]}' ;;
 "morning --hours "*" --json --no-notify --no-file"|"morning --hours "*" --json --no-notify --no-file --offline") printf '%s\n' '{"hours":'"\$3"',"deployed":[{"name":"app-web","msg":"fix\u001b[2J"}],"failed":[],"merged":[],"waiting":null,"onCall":"team-web"}' ;;
 "prs --json") echo '{"user":"someone","summary":{"open":2,"conflicts":1,"ready":1},"conflicts":[{"repo":"acme/web","number":7,"state":"conflict"}]}' ;;
 
@@ -1270,7 +1277,13 @@ if command -v ruby >/dev/null; then
     echo ','; cmt dev-two '<!-- deploys-approve: all -->'; echo ']'; } > "$tmp/comments.json"
   expect "approve: the issue route reads the digest's newest comment" "$(EVENT=issues approve)" "0:projects=api,app-web"
   expect "approve: DEPLOYS_DIGEST_BOT without [bot] still finds the app's comment" "$(DIGEST_BOT=github-actions EVENT=issues approve)" "0:projects=api,app-web"
-  expect "approve: DEPLOYS_DIGEST_BOT names whose comment counts" "$(DIGEST_BOT=dev-two EVENT=issues approve)" "0:projects=*"
+  expect "approve: all from the issue is refused (only by hand)" "$(DIGEST_BOT=dev-two EVENT=issues approve)" "1:"
+  { echo '['; cmt dev-two '<!-- deploys-approve: site -->'; echo ']'; } > "$tmp/comments.dev2.json"
+  expect "approve: DEPLOYS_DIGEST_BOT names whose comment counts" "$(cp "$tmp/comments.json" "$tmp/comments.keep"; cp "$tmp/comments.dev2.json" "$tmp/comments.json"; DIGEST_BOT=dev-two EVENT=issues approve; cp "$tmp/comments.keep" "$tmp/comments.json")" "0:projects=site"
+  # A list posted after the label was added (a queued run, a re-run) is not what the approver saw.
+  { echo '['; cmt 'github-actions[bot]' '<!-- deploys-approve: site -->' 2026-01-01T08:00:00Z 2026-01-01T08:00:00Z; echo ','
+    cmt 'github-actions[bot]' '<!-- deploys-approve: app-web,api,site -->' 2026-01-01T10:00:00Z 2026-01-01T10:00:00Z; echo ']'; } > "$tmp/comments.late.json"
+  expect "approve: a list posted after the label does not count" "$(cp "$tmp/comments.json" "$tmp/comments.keep"; cp "$tmp/comments.late.json" "$tmp/comments.json"; LABELED_AT=2026-01-01T09:00:00Z EVENT=issues approve; cp "$tmp/comments.keep" "$tmp/comments.json")" "0:projects=site"
   # The body check: the digest's account may have edited it last, written with or without "[bot]".
   wstep body > "$tmp/body.sh"; mkdir -p "$tmp/ghb"; printf '#!/bin/bash\nprintf "%%s\\n" "$FAKE_EDITOR"\n' > "$tmp/ghb/gh"; chmod +x "$tmp/ghb/gh"
   body() { env PATH="$tmp/ghb:$PATH" FAKE_EDITOR="$1" BOT="$2" OWNER=me REPO=ops NUMBER=5 bash "$tmp/body.sh" >/dev/null 2>&1; echo $?; }
