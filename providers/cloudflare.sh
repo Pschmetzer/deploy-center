@@ -289,7 +289,8 @@ cloudflare_json() {
          lastSha:($live.deployment_trigger.metadata.commit_hash // null),
          lastMsg:($live.deployment_trigger.metadata.commit_message // null | if . then split("\n")[0] else null end),
          fetchError:null,
-         phase:(if $new then ($new | cf_phase) else null end)}]
+         phase:(if $new then ($new | cf_phase) else null end),
+         latestId:(($new // {}).id // null), latestSha:(($new // {}).deployment_trigger.metadata.commit_hash // null)}]
     | sort_by((.name // "") | ascii_downcase)'
 }
 

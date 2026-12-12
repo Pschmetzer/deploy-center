@@ -91,6 +91,8 @@ for f in providers/*.sh; do
   expect "$p: json has every field" "$(echo "$out" | jq -c --argjson f "$FIELDS" '[.[] | . as $e | $f[] | . as $k | select($e | has($k) | not)] | unique' 2>&1)" "[]"
   expect "$p: phase is in the enum" "$(echo "$out" | jq -c --argjson ph "$PHASES" '[.[] | select(.phase != null and (.phase as $x | $ph | index($x) | not)) | .name]' 2>&1)" "[]"
   expect "$p: each phase is the expected one" "$(echo "$out" | jq -cS 'map({(.name): .phase}) | add' 2>&1)" "$(jq -cS . "tests/fixtures/$p/expect.json")"
+  # The newest attempt's id comes with every row that has a phase (the app and autofix read it); a hook has no ids.
+  [ "$p" = hook ] || expect "$p: a row with a phase has latestId" "$(echo "$out" | jq -c '[.[] | select(.phase != null and .latestId == null) | .name]')" "[]"
   expect "$p: building follows the phase" "$(echo "$out" | jq -c '[.[] | select(.building != (.phase == "queued" or .phase == "building")) | .name]')" "[]"
   expect "$p: names are remembered with platform and id" \
     "$(jq -c --arg p "$p" '[.[] | select(.platform == $p)] | length' "$tmp/config-$p/names.json" 2>&1)" "$(echo "$out" | jq length)"
