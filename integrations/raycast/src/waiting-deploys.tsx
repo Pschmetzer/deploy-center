@@ -1,9 +1,10 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { changed, planCost, plural } from "./lib/deploys";
-import { costText } from "./lib/text";
+import { commitsSum, costText } from "./lib/text";
 import { changedItemProps, sortByAge, waitingSentence } from "./lib/changed";
-import { ErrorView, ProjectActions, WarningItem, confirmAndDeploy } from "./lib/ui";
+import { ChangesView } from "./lib/changes-view";
+import { ErrorView, ProjectActions, SnoozeAction, WarningItem, confirmAndDeploy } from "./lib/ui";
 
 export default function WaitingDeploys() {
   // The last list shows at once and is read again in the background (a read can take a minute).
@@ -17,6 +18,8 @@ export default function WaitingDeploys() {
   const cost = costText(plan);
   const list = sortByAge(data?.data ?? []);
   const commits = list.reduce((n, p) => n + (p.pendingCommits ?? 0), 0);
+  // A project whose count is not known makes the sum a floor: "12+ commits", not a number that looks exact.
+  const commitsPartial = list.some((p) => p.pendingCommits == null || p.pendingPartial);
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Filter projects with waiting commits">
@@ -27,7 +30,7 @@ export default function WaitingDeploys() {
           <List.EmptyView
             icon={{ source: Icon.CheckCircle }}
             title={isLoading ? "Reading your projects …" : "Nothing waiting"}
-            description={isLoading ? "Asking Vercel, Render and GitHub." : "Every project is on its newest commit."}
+            description={isLoading ? "Asking your hosts and GitHub." : "Every project is on its newest commit."}
             actions={
               <ActionPanel>
                 <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
@@ -39,7 +42,7 @@ export default function WaitingDeploys() {
             title="Waiting"
             subtitle={
               list.length
-                ? `${plural(list.length, "project")}, ${plural(commits, "commit")}${cost ? `, next deploy ${cost}` : ""}`
+                ? `${plural(list.length, "project")}, ${commitsSum(commits, commitsPartial)}${cost ? `, next deploy ${cost}` : ""}`
                 : undefined
             }
           >
@@ -54,6 +57,13 @@ export default function WaitingDeploys() {
                       icon={Icon.Upload}
                       onAction={() => confirmAndDeploy(p, waitingSentence(p), revalidate)}
                     />
+                    <Action.Push
+                      title="Show Waiting Changes"
+                      icon={Icon.List}
+                      shortcut={{ modifiers: ["cmd", "shift"], key: "w" }}
+                      target={<ChangesView name={p.name} projectRef={p.projectRef} />}
+                    />
+                    <SnoozeAction name={p.name} projectRef={p.projectRef} onDone={revalidate} />
                     <ProjectActions name={p.name} projectRef={p.projectRef} onRefresh={revalidate} />
                   </ActionPanel>
                 }

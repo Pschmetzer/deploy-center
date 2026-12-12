@@ -191,7 +191,8 @@ expect "scheduler: no stand-in job is left" "$(pgrep -f 'sleep 20.31' | wc -l | 
 printf 'every 5m deploys changed --json\n' > "$tmp/ping.conf"
 cat > "$tmp/bin/curl" <<'C'
 #!/bin/bash
-echo "curl $*" >> "$CALLS"
+# The ping URL comes on stdin (curl -K -), never as an argument: both are logged.
+echo "curl $* $(cat)" >> "$CALLS"
 C
 chmod +x "$tmp/bin/curl"
 printf '#!/bin/bash\nexit 0\n' > "$tmp/bin/deploys"

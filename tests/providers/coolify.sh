@@ -103,7 +103,7 @@ out="$(coolify_json 2>"$tmp/err")"; rc=$?
 expect "json: exit 0 (one app's deployments failing is not fatal)" "$rc" 0
 expect "json: sorted names" "$(echo "$out" | jq -c 'map(.name)')" '["api","blog","cache","shop"]'
 expect "json: every contract field on every app" "$(echo "$out" | jq -c 'map(keys) | unique')" \
-  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","name","paused","phase","ref","repo","url"]]'
+  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","name","paused","phase","ref","repo","url"]]'
 expect "json: phases are contract phases" "$(echo "$out" | jq '[.[].phase] - ["queued","building","ready","failed","canceled",null] | length')" 0
 shop="$(echo "$out" | jq -c '.[] | select(.name=="shop")')"
 expect "json: shop auto on, deployable" "$(echo "$shop" | jq -c '[.id, .auto, .deployable, .paused]')" '["app-shop",true,true,false]'
@@ -228,6 +228,10 @@ has "cancel: said" "$out" "canceled"
 out="$(coolify_cancel blog dep-blog-4 2>&1)"; rc=$?
 expect "cancel finished: exit 1" "$rc" 1
 has "cancel finished: Coolify's reason" "$out" "Current status: finished"
+reset
+expect "rollback target: the finished deployment of the commit before the live one" \
+  "$(coolify_rollback_target shop | jq -c '[.id, .sha[0:7], .createdAt, .wasLive, .liveId]')" '["dep-shop-1","1111111",1793354400,true,"dep-shop-2"]'
+expect "rollback target: reads only" "$(calls 'curl POST')" 0
 reset
 out="$(coolify_rollback shop 2>&1)"; rc=$?
 expect "rollback: exit 0" "$rc" 0

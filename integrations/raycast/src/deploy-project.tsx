@@ -20,7 +20,7 @@ export default async function DeployProject(props: LaunchProps<{ arguments: { pr
         hits.map((p) => p.platform),
       );
     // Not waiting: still deployable (the newest commit again), if the project exists.
-    const { data: all } = await status();
+    const { data: all } = await status({ github: false });
     const known = (all ?? []).filter((p) => p.name === name && (!plat || p.platform === plat));
     if (known.length > 1)
       return ambiguous(

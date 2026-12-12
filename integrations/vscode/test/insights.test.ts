@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { costStatusText, costTooltip, deployPreviewLines, freezeStatusText, freezeTooltip, parseFreeze, outageStatusText, outageTooltip, parseHistory, parseOutages, parseMonthCost, pendingDetails, pendingLabel, pendingRows, pendingSummary, plain, rollbackPreview, rollbackPreviewText, ruleText } from "../src/insights";
+import { costStatusText, costTooltip, deployPreviewLines, parseTimeline, projectOf, timelineFor, timelineIcon, timelineWhen, freezeStatusText, freezeTooltip, parseFreeze, outageStatusText, outageTooltip, parseHistory, parseOutages, parseMonthCost, pendingDetails, pendingLabel, pendingRows, pendingSummary, plain, rollbackPreview, rollbackPreviewText, ruleText } from "../src/insights";
 import { mergeProjects } from "../src/model";
 
 const NOW = new Date("2026-11-20T10:00:00Z");
@@ -108,4 +108,19 @@ test("deployPreviewLines: nothing for no preview; an unknown risk is left out", 
   assert.deepEqual(deployPreviewLines(base), []);
   assert.deepEqual(deployPreviewLines({ ...base, risk: { level: "green", reasons: [] }, rule: { name: "r", action: "deploy" } }), ["Risk: low"]);
   assert.deepEqual(deployPreviewLines({ ...base, freeze: { denied: true, reason: null } }), ["The deploy window is closed (closed time): the start will be refused."]);
+});
+
+test("timeline: parsed, filtered to the shown projects, the right twin, icons and times", () => {
+  const e = parseTimeline('{"entries":[{"at":"2026-11-19T10:30:00Z","platform":"AWS Amplify","name":"web","kind":"failed","detail":"x"},{"at":"2026-11-18T08:00:00Z","platform":"","name":"other","kind":"deploy"},{"name":"no-time"}]}')!;
+  assert.equal(e.length, 2);
+  const label = (id: string) => (id === "amplify" ? "AWS Amplify" : id);
+  const shown = [{ name: "web", platform: "vercel" }, { name: "web", platform: "amplify" }];
+  assert.deepEqual(timelineFor(e, shown, label).map((x) => x.name), ["web"]);
+  assert.equal(projectOf(e[0], shown, label)?.platform, "amplify");
+  assert.equal(projectOf(e[1], shown, label), undefined);
+  assert.equal(timelineIcon("failed"), "$(error)");
+  assert.equal(timelineIcon("rollback"), "$(history)");
+  assert.equal(timelineIcon("deploy"), "$(rocket)");
+  assert.equal(timelineWhen("2026-11-19T10:30:00Z"), "2026-11-19 10:30 UTC");
+  assert.equal(parseTimeline("[]"), null);
 });

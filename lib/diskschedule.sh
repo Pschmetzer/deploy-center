@@ -18,12 +18,11 @@ disk_schedule() {
   case "$sub" in
     on)
       [ "$yes" = 1 ] || { echo "disk schedule on lets the perf agent run \`deploys disk free --yes\` when less than $min GB are free (at most every 6 hours). Add --yes."; return 0; }
-      mkdir -p "$CONFIG_DIR"; [ -f "$f" ] || echo '{}' > "$f"
-      jq --argjson m "$min" '.auto = true | .minFreeGB = $m | del(.autoByAll)' "$f" > "$f.new" && mv -f "$f.new" "$f"
+      disk_cfg_set --argjson m "$min" '.auto = true | .minFreeGB = $m | del(.autoByAll)' || return 1
       echo "On: when less than $min GB are free, the perf agent frees what comes back by itself (checked every 10 minutes, at most every 6 hours)."
       [ "$agent" = yes ] || echo "The perf agent is not installed, so nothing runs yet: deploys perf install --yes" ;;
     off)
-      [ ! -f "$f" ] || { jq '.auto = false | del(.autoByAll)' "$f" > "$f.new" && mv -f "$f.new" "$f"; }
+      [ ! -f "$f" ] || disk_cfg_set '.auto = false | del(.autoByAll)' || return 1
       echo "Off: disk space is freed only by hand (deploys disk free --yes)." ;;
     status)
       if [ "$(disk_cfg .auto)" = true ]; then
@@ -35,4 +34,32 @@ disk_schedule() {
       else echo "daily run (auto-all): off (deploys disk auto-all on)$([ -z "$la" ] || echo ", last automatic run $la")"; fi ;;
     *) die "Usage: deploys disk schedule on|off|status [--min-free 100] [--yes]" ;;
   esac
+}
+
+# Rewrites disk.json with a jq filter, under a lock: a click in the app and a command at once would lose one change.
+disk_cfg_set() {  # disk_cfg_set <jq args>...
+  local f="$CONFIG_DIR/disk.json" rc=0
+  mkdir -p "$CONFIG_DIR" || return 1
+  ! declare -F file_lock >/dev/null || file_lock "$f" || true
+  [ -f "$f" ] || echo '{}' > "$f"
+  jq "$@" "$f" > "$f.new.$$" && mv -f "$f.new.$$" "$f" || { rc=1; rm -f "$f.new.$$"; }
+  ! declare -F file_unlock >/dev/null || file_unlock "$f"
+  return "$rc"
+}
+
+# Every disk command that deletes or moves holds the lock `disk free` holds, so two runs never work on the same folders.
+disk_locked() (  # disk_locked <function> <args>...
+  mkdir -p "$DISK_DIR"
+  mkdir "$DISK_DIR/lock" 2>/dev/null || { echo "Another disk command runs already (remove $DISK_DIR/lock if it does not)." >&2; exit 1; }
+  trap 'rmdir "$DISK_DIR/lock" 2>/dev/null' EXIT
+  trap 'exit 130' INT TERM HUP
+  ( "$@" )  # its own shell: a die or a trap inside never keeps the lock
+)
+
+# free.log over 1 MB is kept once as free.log.1; report files a stopped run left behind go after a day.
+disk_log_trim() {
+  local f="$DISK_DIR/free.log"
+  [ -z "$(find "$f" -maxdepth 0 -size +1024k 2>/dev/null)" ] || mv -f "$f" "$f.1"
+  find "$DISK_DIR" -maxdepth 1 -type f -name 'report.json.[0-9]*' -mtime +0 -exec rm -f -- {} + 2>/dev/null
+  return 0
 }
