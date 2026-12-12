@@ -226,6 +226,7 @@ deploys gitlab set-token                # a GitLab token into the keychain, read
 deploys costs [days]                    # Vercel charges per day (Vercel only)
 deploys simulate [--days 30]            # estimate: auto-deploy a month vs. once a day, see SAVINGS.md
 deploys ledger                          # estimate: builds and money saved since auto-deploy was off
+deploys ledger --project web            # one project only (simulate and ledger; also --platform vercel)
 deploys price set vercel 0.008          # your price of one build minute, where no billing says it (prices.json)
 deploys budget set 50 [--strict]        # deploy-changed --yes stops before going over $50 a month
 deploys team-budget set team_abc123 20 --name "Shop team"   # a monthly limit per Vercel team next to the shared budget; `deploys team-budget` shows each team's spend and forecast, warns near (--warn 80) and over it, exit 1 when over (a warning: it stops nothing)
@@ -476,6 +477,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_ANTHROPIC_API_KEY` | the key for `deploys ai`, before `ANTHROPIC_API_KEY` and the keychain |
 | `DEPLOYS_ANTHROPIC_API` | the base address of the Anthropic API for `deploys ai` (default `https://api.anthropic.com/v1`); it must be `https`, because it receives your key |
 | `DEPLOYS_VERCEL_USD_PER_MIN`, `DEPLOYS_RENDER_USD_PER_MIN` | build-minute prices for `simulate` and `ledger` |
+| `DEPLOYS_SAVINGS_TTL` | seconds `simulate` and `ledger` reuse the pushes and builds they read (default 3600, `0` reads again) |
 | `DEPLOYS_TIMEOUT` | the older name of `DEPLOYS_CLI_TIMEOUT`, used where that is not set |
 | `DEPLOYS_LOG_MAX_BYTES` | size past which a job log is renamed to `.1` (default 1 MB); runs from launchd rotate by themselves, others with `DEPLOYS_LOG_ROTATE=1` |
 | `DEPLOYS_CLI_TIMEOUT` | seconds a `gh api`, `glab api` or `vercel api` call may take (default 90; `0` no limit). The Vercel CLI asks `DEPLOYS_VERCEL_TIMEOUT` first (default 60), then this one |
