@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: the Vercel and Render host pages in German (`/de/docs/vercel/`, `/de/docs/render/`). The Render page named `deploys render status` and `cancel` with one id; both need the service id and the deploy id (`deploys cancel <service> <deploy id>` takes the name).
 - Vercel shim: two copies of it in `PATH`, or `VERCEL_REAL_BIN` pointing at it, no longer call each other forever; `help` and `--version` pass through without the keychain; a README and tests.
 - Claude Code plugin: the deploy gate also asks before Claude sets a write rule of the MCP server (`DEPLOYS_MCP_CONFIRM=client`, `DEPLOYS_MCP_ALLOW_DEPLOY`, the caps, the allowlists) or turns the gate off, in a command or in a settings or MCP file.
 - VS Code: rollback, preview and the commit pin follow `deploys providers --json` (a rollback now on every platform that has one, not only Vercel and Render); a running build can be stopped after a confirmation; the project menu opens the dashboard.
