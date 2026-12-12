@@ -709,6 +709,50 @@ rm -f "$DEPLOYS_CONFIG/disk/last-free"; cli disk free --yes --auto >/dev/null 2>
 expect "auto-all: repo copy and app copies cleared" "$([ -d "$R/code/old/widget-auto" ] && echo kept || echo gone) $([ -d "$HOME/.Trash/AutoApps" ] && echo trash)" "gone trash"
 cli disk auto-all off >/dev/null
 
+# media-caches: render files, proxies and previews of libraries and catalogs unchanged for 30 days, not while the app runs.
+printf '#!/bin/bash\ncase "$*" in *Final*) [ -n "${FAKE_FCP_RUNS:-}" ] ;; *) exit 1 ;; esac\n' > "$tmp/bin/pgrep"; chmod +x "$tmp/bin/pgrep"
+M="$HOME/Movies"; L="$HOME/Pictures/Lightroom"
+fill "$M/Old.fcpbundle/Event 1/Render Files/High Quality Media" 200
+fill "$M/Old.fcpbundle/Event 1/Transcoded Media/Proxy Media" 100
+fill "$M/Old.fcpbundle/Event 1/Original Media" 50
+fill "$M/New.fcpbundle/Event/Render Files" 64
+fill "$HOME/Library/Old2.fcpbundle/Event/Render Files" 64     # inside ~/Library: not searched
+fill "$HOME/.hidden/Old3.fcpbundle/Event/Render Files" 64     # hidden folder: not searched
+fill "$L/Cat Previews.lrdata" 120; fill "$L/Cat Smart Previews.lrdata" 80; echo cat > "$L/Cat.lrcat"
+fill "$L/Open Previews.lrdata" 60; echo cat > "$L/Open.lrcat"; echo lock > "$L/Open.lrcat.lock"   # open in Lightroom
+find "$M/Old.fcpbundle" "$L" "$HOME/Library/Old2.fcpbundle" "$HOME/.hidden" -exec touch -t 202001010000 {} +
+plan="$(json=1 cli disk clear media-caches --json)"
+expect "media-caches: plan lists the old library and catalog" "$(echo "$plan" | jq -r '[.items[].name] | sort | join(",")')" "Cat.lrcat (Lightroom),Old.fcpbundle (Final Cut Pro)"
+expect "media-caches: plan sizes" "$(echo "$plan" | jq '[.items[] | select(.name | test("fcp")) | .kb][0] >= 300 and .kb >= 500')" true
+expect "media-caches: the plan says it takes time" "$(cli disk clear media-caches | grep -c 'makes them again')" 1
+expect "media-caches: nothing while Final Cut Pro runs" "$(FAKE_FCP_RUNS=1 json=1 cli disk clear media-caches --json | jq -r '[.items[].name] | join(",")')" "Cat.lrcat (Lightroom)"
+expect "media-caches: the plan deletes nothing" "$([ -d "$M/Old.fcpbundle/Event 1/Render Files" ] && [ -d "$L/Cat Previews.lrdata" ] && echo kept)" kept
+res="$(json=1 cli disk clear media-caches --yes --json)"
+expect "media-caches: result" "$(echo "$res" | jq -c '{deleted, ok}')" '{"deleted":true,"ok":true}'
+expect "media-caches: caches gone, media and catalog stay" "$([ ! -e "$M/Old.fcpbundle/Event 1/Render Files" ] && [ ! -e "$M/Old.fcpbundle/Event 1/Transcoded Media/Proxy Media" ] && [ -d "$M/Old.fcpbundle/Event 1/Original Media" ] && [ ! -e "$L/Cat Previews.lrdata" ] && [ ! -e "$L/Cat Smart Previews.lrdata" ] && [ -f "$L/Cat.lrcat" ] && echo yes)" yes
+expect "media-caches: recent, open, hidden and ~/Library ones stay" "$([ -d "$M/New.fcpbundle/Event/Render Files" ] && [ -d "$L/Open Previews.lrdata" ] && [ -d "$HOME/Library/Old2.fcpbundle/Event/Render Files" ] && [ -d "$HOME/.hidden/Old3.fcpbundle/Event/Render Files" ] && echo yes)" yes
+# A cache path with a newline is left alone: a list line must never turn into another folder to delete.
+fill "$M/Nl.fcpbundle/Event"$'\n'"X/Render Files" 64; fill "$M/Nl.fcpbundle/Event/keep" 8
+find "$M/Nl.fcpbundle" -exec touch -t 202001010000 {} +
+cli disk clear media-caches --yes >/dev/null 2>&1
+expect "media-caches: a path with a newline is left alone" "$([ -f "$M/Nl.fcpbundle/Event/keep/blob" ] && [ -d "$M/Nl.fcpbundle/Event"$'\n'"X/Render Files" ] && echo kept)" kept
+# A bad DEPLOYS_MEDIA_DAYS does not switch the age check off.
+fill "$M/Fresh.fcpbundle/Event/Render Files" 64
+expect "media-caches: a bad DEPLOYS_MEDIA_DAYS counts as 30" "$(DEPLOYS_MEDIA_DAYS=x json=1 cli disk clear media-caches --json | jq -r '[.items[].name] | join(",")')" ""
+# Five days old: -mtime -00 would match only the last day, so a bad value must not admit it.
+fill "$M/Week.fcpbundle/Event/Render Files" 64
+find "$M/Week.fcpbundle" -exec perl -e '$t = time - 5 * 86400; utime $t, $t, @ARGV' {} +
+for v in 0 00 000 -1 1x; do
+  expect "media-caches: DEPLOYS_MEDIA_DAYS=$v counts as 30" "$(DEPLOYS_MEDIA_DAYS=$v json=1 cli disk clear media-caches --json | jq -r '[.items[].name | select(test("Fresh|Week"))] | length')" 0
+done
+expect "media-caches: DEPLOYS_MEDIA_DAYS=0 says 30 in the plan" "$(DEPLOYS_MEDIA_DAYS=00 json=1 cli disk clear media-caches --json | jq -r .what | grep -c 'for 30 days')" 1
+if [ "$(id -u)" != 0 ]; then   # root reads every folder
+  fill "$M/Locked.fcpbundle/Event/Render Files" 64; mkdir -p "$M/Locked.fcpbundle/Private"
+  find "$M/Locked.fcpbundle" -exec touch -t 202001010000 {} +; chmod 000 "$M/Locked.fcpbundle/Private"
+  expect "media-caches: a library find cannot read fully is left alone" "$(json=1 cli disk clear media-caches --json | jq -r '[.items[].name | select(test("Locked"))] | length')" 0
+  chmod 755 "$M/Locked.fcpbundle/Private"
+fi
+rm -f "${tmp:?}/bin/pgrep"
 # disk idle: idle folders under the clean roots, rated with reasons and a plan; apply moves only the plan to the Trash.
 I="$tmp/idle"; IC="$I/code"; mkdir -p "$IC"
 printf '{"roots":["%s"]}' "$IC" > "$DEPLOYS_CONFIG/clean.json"
@@ -856,6 +900,35 @@ due() { env DEPLOYS_DISK_NOW="$1" bash -c '. lib/disk.sh 2>/dev/null; . lib/disk
 expect "large-scan: not due within a day" "$(due $((N + 600)))" not
 expect "large-scan: due after a day" "$(due $((N + 90000)))" due
 rm -f "$tmp/bin/mdls"
+
+# worktree-deps: a worktree with the main checkout's lockfile gets its node_modules as an APFS clone (cp -c -R).
+W="$tmp/wd/app"; mkdir -p "$W/node_modules/pkg"; git init -q "$W"
+echo '{"lockfileVersion":3}' > "$W/package-lock.json"; printf 'node_modules/\n' > "$W/.gitignore"
+head -c 100000 /dev/urandom > "$W/node_modules/pkg/index.js"
+git -C "$W" add package-lock.json .gitignore && git -C "$W" -c user.email=t@t -c user.name=t commit -q -m init
+git -C "$W" worktree add -q -b wd-a "$W/.claude/worktrees/a" 2>/dev/null
+git -C "$W" worktree add -q -b wd-b "$W/.claude/worktrees/b" 2>/dev/null; echo '{"lockfileVersion":3,"x":1}' > "$W/.claude/worktrees/b/package-lock.json"
+if [ "$(uname -s)" != Darwin ]; then
+  expect "worktree-deps: says it needs macOS, does nothing" "$(cli worktree-deps "$W/.claude/worktrees/a" | grep -c 'need macOS') $([ -e "$W/.claude/worktrees/a/node_modules" ] && echo made || echo none)" "1 none"
+  printf '#!/bin/bash\necho "cp $*" >> "%s"\n[ "$1 $2" = "-c -R" ] && exec cp -R "$3" "$4"\nexit 1\n' "$calls" > "$tmp/bin/clonecp"; chmod +x "$tmp/bin/clonecp"
+  export DEPLOYS_WTDEPS_OS=Darwin DEPLOYS_WTDEPS_CP="$tmp/bin/clonecp"
+fi
+expect "worktree-deps: different lockfile, nothing done" "$(cli worktree-deps "$W/.claude/worktrees/b" | grep -c 'package-lock.json differs') $([ -e "$W/.claude/worktrees/b/node_modules" ] && echo made || echo none)" "1 none"
+expect "worktree-deps: main checkout itself, nothing done" "$(json=1 cli worktree-deps "$W" --json | jq -r .action)" skipped
+res="$(json=1 cli worktree-deps "$W/.claude/worktrees/a" --json)"
+expect "worktree-deps: cloned" "$(echo "$res" | jq -r .action) $(cmp -s "$W/node_modules/pkg/index.js" "$W/.claude/worktrees/a/node_modules/pkg/index.js" && echo same)" "cloned same"
+expect "worktree-deps: no temp folder left" "$(find "$W/.claude/worktrees/a" -maxdepth 1 -name '.node_modules.dc-*' | wc -l | tr -d ' ')" 0
+expect "worktree-deps: node_modules there already, nothing done" "$(cli worktree-deps "$W/.claude/worktrees/a" | grep -c 'there already')" 1
+expect "worktree-deps --hook: reads .cwd, quiet when skipped" "$(echo "{\"cwd\":\"$W/.claude/worktrees/b\"}" | cli worktree-deps --hook; echo "rc=$?")" "rc=0"
+# disk free: an existing worktree whose node_modules is a real copy gets the clone.
+rm -rf "$W/.claude/worktrees/a/node_modules"; cp -R "$W/node_modules" "$W/.claude/worktrees/a/node_modules"
+printf '{"roots":["%s"]}' "$tmp/wd" > "$DEPLOYS_CONFIG/clean.json"
+plan="$(json=1 cli disk free --json)"
+expect "disk free: wt-deps step for the worktree with the same lockfile" "$(echo "$plan" | jq -r '.steps[] | select(.id == "wt-deps") | .what' | grep -c '1 worktrees')" 1
+: > "$calls"; cli disk free --yes >/dev/null 2>&1
+expect "disk free: wt-deps ran" "$(cmp -s "$W/node_modules/pkg/index.js" "$W/.claude/worktrees/a/node_modules/pkg/index.js" && echo same) $(find "$W/.claude/worktrees/a" -maxdepth 1 -name '.node_modules.dc-*' | wc -l | tr -d ' ')" "same 0"
+[ "$(uname -s)" = Darwin ] || expect "disk free: wt-deps used cp -c -R" "$(grep -c '^cp -c -R .*/node_modules' "$calls")" 1
+unset DEPLOYS_WTDEPS_OS DEPLOYS_WTDEPS_CP
 
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"
