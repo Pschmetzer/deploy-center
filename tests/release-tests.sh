@@ -70,6 +70,20 @@ contains "gate: says it is missing" "$out" 'no "Version x.y.z ·" line'
 d="$(release_repo 1.2.0 1.2.0 1.1.0)"; echo '<rss><channel>' > "$d/site/appcast.xml"
 out="$(gate "$d")"; expect "gate: a broken appcast fails" "$?" 1
 
+# The pins Package.swift repeats, and the version in CITATION.cff.
+pins_repo() {  # pins_repo <macOS in Package.swift> <Sparkle in Package.swift> <version in CITATION.cff>
+  local d; d="$(release_repo 1.2.0 1.2.0 1.2.0 1.1.0)"
+  mkdir -p "$d/scripts"
+  printf 'SPARKLE_VERSION=2.0.0\n' > "$d/scripts/sparkle.sh"
+  printf 'platforms: [.macOS(.v%s)]\n.package(url: "https://example.com/Sparkle", exact: "%s")\n' "$1" "$2" > "$d/Package.swift"
+  printf 'version: "%s"\n' "$3" > "$d/CITATION.cff"
+  echo "$d"
+}
+d="$(pins_repo 15 1.9.0 1.1.0)"
+out="$(gate "$d")"; expect "gate: a stale Package.swift and CITATION.cff fail" "$?" 1
+contains "gate: names the Sparkle pin" "$out" "the Sparkle version is 1.9.0, scripts/sparkle.sh says 2.0.0"
+contains "gate: names the citation" "$out" "CITATION.cff: says version 1.1.0"
+
 # Each appcast item must be one Sparkle can install.
 item_case() {  # item_case <name> <sed expression on the appcast> <expected text>
   local d out; d="$(release_repo 1.2.0 1.2.0 1.2.0 1.1.0)"
@@ -113,7 +127,8 @@ bump_repo() {
   cp "$repo/scripts/bump.sh" "$d/scripts/"
   echo "$1" > "$d/VERSION"
   printf '# Changelog\n\n## Unreleased\n\n- A change.\n\n## %s\n\n- Before.\n' "$1" > "$d/CHANGELOG.md"
-  printf '{"softwareVersion": "%s"}\n<p>Version %s · notes</p>\n' "$2" "$2" > "$d/site/index.html"
+  printf '[{"softwareVersion": "%s"}, {"softwareVersion": "%s"}]\n<p>Version %s · notes</p>\n' "$2" "$2" "$2" > "$d/site/index.html"
+  printf '# Deploy Center\n\n- Version: %s (macOS app and CLI).\n' "$2" > "$d/site/llms.txt"
   echo "$d"
 }
 d="$(bump_repo 1.2.0 1.2.0)"
@@ -123,6 +138,8 @@ contains "bump: CHANGELOG has the new section" "$(cat "$d/CHANGELOG.md")" $'## U
 contains "bump: CHANGELOG moves the entries under it" "$(cat "$d/CHANGELOG.md")" $'\n\n- A change.'
 contains "bump: home page line" "$(cat "$d/site/index.html")" "Version 1.2.1 ·"
 contains "bump: home page JSON-LD" "$(cat "$d/site/index.html")" '"softwareVersion": "1.2.1"'
+expect "bump: both JSON-LD entries (app and CLI) on one line" "$(grep -o '"softwareVersion": "1.2.1"' "$d/site/index.html" | wc -l | tr -d ' ')" 2
+contains "bump: llms.txt" "$(cat "$d/site/llms.txt")" "- Version: 1.2.1 (macOS"
 
 d="$(bump_repo 1.2.0 1.1.0)"
 out="$(bash "$d/scripts/bump.sh" minor 2>&1)"; expect "bump: a home page on another version stops it" "$?" 1
@@ -183,6 +200,17 @@ page docs/a/index.html /docs/a/ ''
 sed -i.bak 's/"@type": "WebPage"/"@type": "WebPage",/' "$site/index.html"
 out="$(python3 "$repo/scripts/check-site.py" "$site" 2>&1)"; expect "check-site: broken JSON-LD fails" "$?" 1
 contains "check-site: says so" "$out" "index.html: invalid JSON-LD"
+
+page index.html / '<a href="/docs/a/">a</a>'
+mkdir -p "$site/de" "$tmp/providers"; touch "$tmp/providers/one.sh"
+page de/index.html /de/ ''
+printf '(2 providers in all)\n' > "$site/llms.txt"
+printf '<urlset><url><loc>https://deploycenter.app/</loc></url><url><loc>https://deploycenter.app/docs/a/</loc></url><url><loc>https://deploycenter.app/de/</loc></url></urlset>\n' > "$site/sitemap.xml"
+out="$(python3 "$repo/scripts/check-site.py" "$site" 2>&1)"; expect "check-site: a German page without hreflang and a wrong provider count fail" "$?" 1
+contains "check-site: names the German page" "$out" 'de/index.html: no hreflang="en"'
+contains "check-site: names the provider count" "$out" "llms.txt: says 2 providers, providers/ has 1"
+rm -rf "$site/de" "$site/llms.txt" "$tmp/providers"
+printf '<urlset><url><loc>https://deploycenter.app/</loc></url><url><loc>https://deploycenter.app/docs/a/</loc></url></urlset>\n' > "$site/sitemap.xml"
 
 # --- check-public.sh: personal data in a tracked file is caught -----------------------------
 pub="$tmp/pub"; mkdir -p "$pub/scripts"
@@ -320,6 +348,12 @@ expect "suites: all.sh --only team picks one" "$(bash tests/all.sh --only team -
 
 # check-docs.py: every page in docs/README.md, README.md and README.de.md alike, one h1, and the man page is current.
 out="$(python3 -I scripts/check-docs.py 2>&1)"; expect "check-docs: the repo passes" "$?" 0
+cd_tmp="$(mktemp -d)"; mkdir -p "$cd_tmp/docs"
+printf '# Docs\n' > "$cd_tmp/docs/README.md"; printf '# R\n' > "$cd_tmp/README.md"; printf '# R\n' > "$cd_tmp/README.de.md"
+printf '# Changelog\n\n## Unreleased\n\n- short\n- %0600d\n\n## 1.0.0\n\n- %0600d\n' 0 0 > "$cd_tmp/CHANGELOG.md"
+out="$(python3 -I scripts/check-docs.py "$cd_tmp" 2>&1)"; expect "check-docs: a long Unreleased line only warns" "$?" 0
+expect "check-docs: warns about the long Unreleased line, not the released one" "$(printf '%s\n' "$out" | grep -c '^warning: CHANGELOG.md:6: ')/$(printf '%s\n' "$out" | grep -c '^warning:')" "1/1"
+rm -rf "$cd_tmp"
 
 # build-man.py: the date field is set, so mandoc has nothing to warn about.
 expect "man: .TH has a date" "$(sed -n 1p man/deploys.1 | grep -cE '^\.TH DEPLOYS 1 "[0-9]{4}-[0-9]{2}-[0-9]{2}" ')" 1

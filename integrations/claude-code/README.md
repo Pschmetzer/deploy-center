@@ -100,8 +100,14 @@ Two more hooks, both read-only, both on by default and each with its own switch.
   second class asks before a command **switches a safeguard off**: `autodeploy allow`, `prepare run --yes`, `cancel`,
   `ignore`, `freeze clear|remove`, `guard schedule off`, and a write (`sed -i`, `>`, `tee`, `mv`, `rm`) to
   `~/.config/deploys/{window,rules,ignored,overrides,vercel-repos,schedule}.json`.
+  It also asks before a command sets one of the MCP server's write rules or this gate (`DEPLOYS_MCP_ALLOW_DEPLOY`,
+  `DEPLOYS_MCP_CONFIRM`, `DEPLOYS_MCP_MAX_DEPLOYS`, `DEPLOYS_MCP_MAX_PER_HOUR`, `DEPLOYS_MCP_ALLOW_PROJECTS`,
+  `DEPLOYS_MCP_ALLOW_REPOS`, `DEPLOYS_DEPLOY_GATE`), as in `claude mcp add -e DEPLOYS_MCP_CONFIRM=client` or `export`:
+  with `DEPLOYS_MCP_CONFIRM=client` the server would deploy without asking the human.
 - [`scripts/before-config-edit.sh`](scripts/before-config-edit.sh) (PreToolUse, `Edit|Write|MultiEdit`) asks before
-  Claude edits one of those same files with an editor tool. Same switch as above.
+  Claude edits one of those same files with an editor tool, and before an edit of a settings or MCP file (`.mcp.json`,
+  `~/.claude.json`, `settings.json`, a shell profile, a `.env`) whose new text names one of those write rules. Code and
+  docs that name them (`.mjs`, `.md`, `.sh`) are left alone. Same switch as above.
 - [`hooks/perf-gate.sh`](hooks/perf-gate.sh) is not part of the plugin's `hooks.json`: copy it to `~/.claude/hooks/`
   and add the entry `deploys perf hook` prints. It holds heavy commands (build, test, install; also behind `env`,
   `bash -c`, `sudo`, `npx -y`, `node_modules/.bin/`) until the Mac has room. Only a command that *is*
@@ -109,7 +115,8 @@ Two more hooks, both read-only, both on by default and each with its own switch.
   `DEPLOYS_PERF_MAX_WAIT` (default 10m), `DEPLOYS_PERF_HEAVY_EXTRA` (an extended regular expression for more commands)
   and `~/.config/deploys/heavy.txt` (one expression per line).
 - [`scripts/after-failure.sh`](scripts/after-failure.sh) (PostToolUseFailure, and PostToolUse for a deploy whose
-  output says it failed) tells you and Claude, in one line, that the deploy failed and that
+  output has the CLI's own failure line, an `Error:` line or "build … failed", when `| tail` or `|| true` hid the exit
+  code; "0 errors" or a commit "fix error handling" in a good deploy's output is no failure) tells you and Claude, in one line, that the deploy failed and that
   `/deploy-center:deploys-diagnose <project>` reads the log. It calls nothing, and the note to Claude says: do not deploy
   again, do not roll back, do not change code unless you say so. Off with the option `failure_hint` or
   `DEPLOYS_FAILURE_HINT=off`.
@@ -119,7 +126,7 @@ A user who runs a deploy by hand in the terminal is not asked: the hooks see onl
 
 ## Session control
 
-Option `session_control` (off by default) turns on two things. The first is a heartbeat: each session
+Option `session_control` (off by default; `DEPLOYS_SESSION_CONTROL=1` in the environment does the same) turns on two things. The first is a heartbeat: each session
 writes a small JSON file to `~/.config/deploys/control/sessions/` with its folder, its state, the last
 step and, while a Bash call runs, its command and start time. Nothing leaves the Mac, and the hook starts
 nothing. `deploys control list` reads these files and marks a session stuck when one Bash call runs

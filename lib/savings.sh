@@ -31,17 +31,27 @@ sv_rate() {  # sv_rate vercel|render
 }
 
 
+# The last answers of GitHub and the hosts, kept for an hour (DEPLOYS_SAVINGS_TTL seconds, 0 reads
+# everything again): the app asks often, and each project costs several calls.
+SV_CACHE="$CONFIG_DIR/savings-cache"
+SV_TTL="${DEPLOYS_SAVINGS_TTL:-3600}"
+case "$SV_TTL" in ''|*[!0-9]*) SV_TTL=3600 ;; esac
+# Days of Vercel billing the price of one build comes from, whatever --days says (costBasisDays).
+SV_COST_DAYS=7
+
 # The projects with their repo, branch and the moment auto-deploy was first turned off (or null).
 sv_projects() {
-  local roff="$CONFIG_DIR/render-off.json" list
-  [ -f "$roff" ] || echo '{}' > "$roff"
+  local roff="$CONFIG_DIR/render-off.json" off='{}' list
+  # Only read here: simulate and ledger write nothing into the config for it (observers, read-only folders).
+  [ ! -f "$roff" ] || off="$(jq -c 'if type == "object" then . else {} end' "$roff" 2>/dev/null)" || off='{}'
+  [ -n "$off" ] || off='{}'
   # Without GitHub: the heads and open PRs are not needed here, and cost many calls.
   list="$(DEPLOYS_NO_GITHUB=1 all_json 2>/dev/null)" || true
-  echo "${list:-[]}" | jq -c --slurpfile r "$REPOS" --slurpfile o "$roff" 'map({platform, name, id:(.id // .name),
+  echo "${list:-[]}" | jq -c --slurpfile r "$REPOS" --argjson o "$off" 'map({platform, name, id:(.id // .name),
       repo:(.repo // null), ref:(.ref // null), auto:(.auto // false),
       # render-off.json is for Render only; another provider counts only with an offAt of its own.
       offAt:(if .platform == "vercel" then ($r[0][.name].offAt // null)
-             elif .platform == "render" then ($o[0][.id // ""] // null) else (.offAt // null) end)})' 2>/dev/null || echo '[]'
+             elif .platform == "render" then ($o[.id // ""] // null) else (.offAt // null) end)})' 2>/dev/null || echo '[]'
 }
 
 # Pushes to <branch> since <epoch>, as {basis, list:[{at, sha}]}; {error} when GitHub cannot be read.
@@ -77,7 +87,7 @@ sv_pushes() {  # sv_pushes <owner/repo> <branch> <since epoch>
 sv_builds() {  # sv_builds <platform> <name> <id>
   if [ "$1" = vercel ]; then
     # Production only: a preview of the same commit is no proof the push was built for production.
-    vercel_call "/v6/deployments?app=$2&limit=100&target=production" 2>/dev/null | jq -c '[.deployments[]?] |
+    vercel_call "/v6/deployments?app=$(jq -rn --arg s "$2" '$s | @uri')&limit=100&target=production" 2>/dev/null | jq -c '[.deployments[]?] |
       {minutes:(map(select(.state == "READY" and .buildingAt and .ready) | (.ready - .buildingAt) / 60000) | .[0:20]),
        built:map({at:((.buildingAt // .created) / 1000 | floor), sha:(.meta | (.githubCommitSha // .gitlabCommitSha // .bitbucketCommitSha) // null)}),
        full:(length < 100), oldestAt:(map((.buildingAt // .created) / 1000 | floor) | min)}' 2>/dev/null \
@@ -100,38 +110,74 @@ sv_builds() {  # sv_builds <platform> <name> <id>
   fi
 }
 
-# Vercel billing per project (7 days); null without Vercel or when it cannot be read.
+# Vercel billing per project (SV_COST_DAYS days); null without Vercel or when it cannot be read.
 sv_costs() {
-  local c; c="$("${DEPLOYS_SELF:-${SELF:-$0}}" costs 7 2>/dev/null)" || c=""
+  local c; c="$("${DEPLOYS_SELF:-${SELF:-$0}}" costs "$SV_COST_DAYS" 2>/dev/null)" || c=""
   echo "$c" | jq -c '{buildsComplete, projects:[.projects[]? | {name, build, builds}]}' 2>/dev/null || echo null
 }
 
-# Everything the estimate needs, in one document. <mode> is simulate or ledger.
+# sv_cached <out file of the age> <key> <command...>: the command's JSON, from the cache while it is
+# younger than SV_TTL. An answer with .error is not kept.
+sv_cached() {
+  local age="$1" key="$2" f out; shift 2
+  if [ "$SV_TTL" = 0 ]; then "$@"; return; fi
+  key="$(printf '%s' "$key" | cksum)"; f="$SV_CACHE/${key// /-}.json"
+  if [ -s "$f" ] && [ $(( $(date +%s) - $(mtime "$f") )) -lt "$SV_TTL" ]; then mtime "$f" >> "$age"; cat "$f"; return 0; fi
+  out="$("$@")"
+  if [ -n "$out" ] && printf '%s' "$out" | jq -e 'type == "object" and (has("error") | not)' >/dev/null 2>&1 \
+     && mkdir -p "$SV_CACHE" 2>/dev/null; then
+    printf '%s\n' "$out" 2>/dev/null > "$f.$$.$key" && mv -f "$f.$$.$key" "$f" 2>/dev/null || rm -f "$f.$$.$key"
+  fi
+  printf '%s\n' "$out"
+}
+
+# Everything the estimate needs, in one document. <mode> is simulate or ledger. SV_ONLY_PROJECT and
+# SV_ONLY_PLATFORM narrow it (--project, --platform): the pushes of the others are not read; the
+# Vercel builds still are, because the team's price per build minute comes from all of them.
 sv_facts() {  # sv_facts <mode> <days>
-  local mode="$1" days="$2" now t projects costs=null n=0 i since
+  local mode="$1" days="$2" now t projects costs=null i=0 since p cached=""
+  local op="${SV_ONLY_PROJECT:-}" opl="${SV_ONLY_PLATFORM:-}"
   now="$(date +%s)"; t="$(mktemp -d)"
   projects="$(sv_projects)"
+  if [ -n "$op$opl" ]; then
+    projects="$(echo "$projects" | jq -c --arg n "$op" --arg pl "$opl" \
+      'map(. + {selected:(($n == "" or .name == $n) and ($pl == "" or .platform == $pl))})')"
+  fi
   if [ "$(echo "$projects" | jq 'any(.[]; .platform == "vercel")')" = true ]; then costs="$(sv_costs)"; fi
-  n="$(echo "$projects" | jq length)"
-  for ((i = 0; i < n; i++)); do
+  [ ! -d "$SV_CACHE" ] || find "$SV_CACHE" -type f -mmin +1440 -exec rm -f {} + 2>/dev/null || true
+  # The list on a descriptor of its own: gh or a host's client in a job must not eat it from stdin.
+  while IFS= read -r p <&3; do
     [ $((i % SV_MAX_JOBS)) = 0 ] && [ "$i" -gt 0 ] && wait
     (
-      p="$(echo "$projects" | jq -c ".[$i]")"
       # A separator that is not white space: an empty repo must stay an empty field.
-      IFS=$'\x1f' read -r plat name id repo ref off < <(echo "$p" \
-        | jq -r '[.platform, .name, .id, (.repo // ""), (.ref // ""), (.offAt // "" | tostring)] | join("\u001f")')
+      IFS=$'\x1f' read -r plat name id repo ref off sel < <(echo "$p" \
+        | jq -r '[.platform, .name, .id, (.repo // ""), (.ref // ""), (.offAt // "" | tostring), (.selected != false | tostring)] | join("\u001f")')
       if [ "$mode" = ledger ]; then since="$off"; else since=$((now - days * 86400)); fi
-      if [ "$mode" = ledger ] && [ -z "$since" ]; then pushes=null; builds=null
-      elif [ -z "$repo" ] || [ -z "$ref" ]; then pushes='{"error":"no GitHub repo and branch known"}'; builds=null
-      else pushes="$(sv_pushes "$repo" "$ref" "$since")"; builds="$(sv_builds "$plat" "$name" "$id")"; fi
-      echo "$p" | jq -c --argjson pu "$pushes" --argjson bu "$builds" '. + {pushes:$pu, builds:$bu}' > "$t/$i.json"
-    ) &
-  done
+      pushes=null; builds=null
+      if [ "$sel" = false ]; then
+        [ "$plat" != vercel ] || [ -z "$repo" ] || [ -z "$ref" ] \
+          || builds="$(sv_cached "$t/$i.age" "builds $plat $name $id" sv_builds "$plat" "$name" "$id")"
+      elif [ "$mode" = ledger ] && [ -z "$since" ]; then :
+      elif [ -z "$repo" ] || [ -z "$ref" ]; then pushes='{"error":"no GitHub repo and branch known"}'
+      else
+        # A window of days moves with the clock: the key names its length, not its start.
+        local span="$days"; [ "$mode" != ledger ] || span="since $since"
+        pushes="$(sv_cached "$t/$i.age" "pushes $repo $ref $span" sv_pushes "$repo" "$ref" "$since")"
+        builds="$(sv_cached "$t/$i.age" "builds $plat $name $id" sv_builds "$plat" "$name" "$id")"
+      fi
+      echo "$p" | jq -c --argjson pu "${pushes:-null}" --argjson bu "${builds:-null}" '. + {pushes:$pu, builds:$bu}' > "$t/$i.json"
+    ) 3<&- </dev/null &
+    i=$((i + 1))
+  done 3< <(echo "$projects" | jq -c '.[]')
   wait
+  cached="$(cat "$t"/*.age 2>/dev/null | sort -n | head -n 1)"
   cat_all "$t"/*.json | jq -sc --argjson now "$now" --argjson days "$days" --argjson costs "${costs:-null}" \
-    --arg vr "$(sv_rate vercel)" --arg rr "$(sv_rate render)" \
-    '{now:$now, days:$days, costs:$costs, projects:sort_by(.name | ascii_downcase),
-      rates:{vercelUsdPerMinute:($vr | tonumber? // null), renderUsdPerMinute:($rr | tonumber? // null)}}'
+    --arg vr "$(sv_rate vercel)" --arg rr "$(sv_rate render)" --argjson cd "$SV_COST_DAYS" --arg cached "$cached" \
+    --arg op "$op" --arg opl "$opl" \
+    '{now:$now, days:$days, costs:$costs, costBasisDays:(if $costs then $cd else null end),
+      cachedAt:($cached | tonumber? // null), projects:sort_by(.name | ascii_downcase),
+      rates:{vercelUsdPerMinute:($vr | tonumber? // null), renderUsdPerMinute:($rr | tonumber? // null)}}
+     + (if $op + $opl == "" then {} else {filter:{project:(if $op == "" then null else $op end), platform:(if $opl == "" then null else $opl end)}} end)'
   rm -rf "$t"
 }
 
@@ -166,7 +212,7 @@ def problem($p): if $p.pushes == null then null
 '
 
 SV_METHOD_SIM='Estimate. Pushes to the deploy branch in the window (GitHub activity; commits where pushes cannot be read, an upper bound) are each counted as one build. Each build is priced at the project'"'"'s average: minutes from its last finished builds (up to 20), dollars from Vercel billing per build over 7 days, else the team'"'"'s price per build minute, else DEPLOYS_VERCEL_USD_PER_MIN / DEPLOYS_RENDER_USD_PER_MIN. "Once a day" counts one build on each day that had a push. Per month = window scaled to 30 days.'
-SV_METHOD_LEDGER='Estimate. Since auto-deploy was turned off, every push to the deploy branch whose commit was never built counts as a skipped build (GitHub activity; commits where pushes cannot be read, an upper bound). Each skipped build is priced at the project'"'"'s average: minutes from its last finished builds (up to 20), dollars from Vercel billing per build over 7 days, else the team'"'"'s price per build minute, else DEPLOYS_VERCEL_USD_PER_MIN / DEPLOYS_RENDER_USD_PER_MIN.'
+SV_METHOD_LEDGER='Estimate. Since auto-deploy was turned off, every push to the deploy branch whose commit was never built counts as a skipped build (GitHub activity; commits where pushes cannot be read, an upper bound). Only production builds count as built. Each skipped build is priced at the project'"'"'s average: minutes from its last finished builds (up to 20), dollars from Vercel billing per build over 7 days, else the team'"'"'s price per build minute, else DEPLOYS_VERCEL_USD_PER_MIN / DEPLOYS_RENDER_USD_PER_MIN.'
 
 # The same in German, for the app's German texts (methodDe in the JSON).
 SV_METHOD_SIM_DE='Schätzung. Jeder Push auf den Deploy-Branch im Zeitraum (GitHub-Aktivität; wo Pushes nicht lesbar sind, Commits als Obergrenze) zählt als ein Build. Jeder Build kostet den Durchschnitt des Projekts: Minuten aus den letzten fertigen Builds (bis 20), Dollar aus der Vercel-Abrechnung je Build über 7 Tage, sonst der Minutenpreis des Teams, sonst der eingestellte Minutenpreis. „Einmal am Tag“ zählt einen Build an jedem Tag mit Push. Pro Monat = Zeitraum auf 30 Tage hochgerechnet.'
@@ -176,7 +222,7 @@ SV_METHOD_LEDGER_DE='Schätzung. Seit Auto-Deploy aus ist, zählt jeder Push auf
 sv_simulate_from() {  # stdin: facts
   jq -c --arg method "$SV_METHOD_SIM" --arg methodDe "$SV_METHOD_SIM_DE" "$SV_JQ_LIB"'
   . as $f | teamrate($f) as $team | ($f.now - $f.days * 86400) as $from | (30 / $f.days) as $k
-  | [ $f.projects[] | . as $p | problem($p) as $why | price($f; $p; $team) as $pr | mins($p) as $m
+  | [ $f.projects[] | select(.selected != false) | . as $p | problem($p) as $why | price($f; $p; $team) as $pr | mins($p) as $m
       | (($p.pushes.list // []) | map(select(.at >= $from))) as $pu
       | ($pu | map(.at | day) | unique | length) as $active
       | {platform, name, auto, unit:unit($p), basis:($p.pushes.basis // null), problem:$why,
@@ -199,14 +245,15 @@ sv_simulate_from() {  # stdin: facts
    teamUsdPerBuildMinute:($team | if . then (. * 1000 | round) / 1000 else null end),
    projects:$rows,
    total:{autoMonth:tot("autoMonth"), dailyMonth:tot("dailyMonth"), savingMonth:tot("savingMonth"),
-          usdComplete:([ $rows[] | select(.pushes > 0) | .usdPerBuild ] | all(. != null))}}'
+          usdComplete:([ $rows[] | select(.pushes > 0) | .usdPerBuild ] | all(. != null))}}
+  + ($f | {costBasisDays, cachedAt, filter} | with_entries(select(.value != null)))'
 }
 
 # What turning auto-deploy off saved: pushes that did not build, priced at the average build.
 sv_ledger_from() {  # stdin: facts
   jq -c --arg method "$SV_METHOD_LEDGER" --arg methodDe "$SV_METHOD_LEDGER_DE" "$SV_JQ_LIB"'
   . as $f | teamrate($f) as $team
-  | [ $f.projects[] | select(.offAt != null) | . as $p | price($f; $p; $team) as $pr | mins($p) as $m
+  | [ $f.projects[] | select(.offAt != null and .selected != false) | . as $p | price($f; $p; $team) as $pr | mins($p) as $m
       | (($p.pushes.list // []) | map(select(.at >= $p.offAt))) as $pu
       | (($p.builds.built // []) | map(select(.at >= $p.offAt))) as $bu
       | ($bu | map(.sha) | map(select(. != null))) as $shas
@@ -236,7 +283,8 @@ sv_ledger_from() {  # stdin: facts
    total:{skipped:sum("skipped"; null), pushes:sum("pushes"; null), builds:sum("builds"; null),
           usd:(sum("savedUsd"; null) | r2), builtUsd:(sum("builtUsd"; null) | r2),
           vercelMinutes:msum("vercel"), renderMinutes:msum("render"),
-          usdComplete:([ $rows[] | select(.skipped > 0) | .usdPerBuild ] | all(. != null))}}'
+          usdComplete:([ $rows[] | select(.skipped > 0) | .usdPerBuild ] | all(. != null))}}
+  + ($f | {costBasisDays, cachedAt, filter} | with_entries(select(.value != null)))'
 }
 
 # For a person at a terminal: the same numbers in a few lines.
@@ -274,14 +322,16 @@ sv_markdown() {  # stdin: simulate or ledger JSON
     end'
 }
 
-savings_main() {  # savings_main simulate|ledger [--days N] [--format markdown]
-  local mode="$1" days=30 out gotdays="" fmt=""
+savings_main() {  # savings_main simulate|ledger [--days N] [--project NAME] [--platform P] [--format markdown]
+  local mode="$1" days=30 out gotdays="" fmt="" SV_ONLY_PROJECT="" SV_ONLY_PLATFORM=""
   shift
   while [ $# -gt 0 ]; do
     case "$1" in
       --days) days="${2:-}"; gotdays=1; shift ;;
+      --project) SV_ONLY_PROJECT="${2:-}"; [ -n "$SV_ONLY_PROJECT" ] || die "--project needs a project name"; shift ;;
+      --platform) SV_ONLY_PLATFORM="${2:-}"; [ -n "$SV_ONLY_PLATFORM" ] || die "--platform needs a platform, e.g. vercel"; shift ;;
       --format) fmt="${2:-}"; shift; case "$fmt" in markdown|text|json) ;; *) die "--format is markdown, text or json" ;; esac ;;
-      *) die "Unknown option $1. Usage: deploys simulate [--days N] [--json | --format markdown] | deploys ledger [--json | --format markdown]" ;;
+      *) die "Unknown option $1. Usage: deploys simulate [--days N] [--project NAME] [--platform P] [--json | --format markdown] | deploys ledger [--project NAME] [--platform P] [--json | --format markdown]" ;;
     esac
     shift
   done
@@ -291,8 +341,12 @@ savings_main() {  # savings_main simulate|ledger [--days N] [--format markdown]
   # The ledger counts from the day auto-deploy went off; a --days there would be ignored in silence.
   [ "$mode" != ledger ] || [ -z "$gotdays" ] || die "--days is for simulate; the ledger counts from the day auto-deploy went off"
   # gh is asked for per GitHub project (sv_pushes): projects on GitLab alone need none.
-  if [ "$mode" = simulate ]; then out="$(sv_facts simulate "$days" | sv_simulate_from)"
-  else out="$(sv_facts ledger "$days" | sv_ledger_from)"; fi
+  local facts; facts="$(sv_facts "$mode" "$days")"
+  # A name nobody has would read as "nothing to save": said instead.
+  [ -z "$SV_ONLY_PROJECT$SV_ONLY_PLATFORM" ] || echo "$facts" | jq -e 'any(.projects[]; .selected != false)' >/dev/null \
+    || die "No project matches${SV_ONLY_PROJECT:+ --project $SV_ONLY_PROJECT}${SV_ONLY_PLATFORM:+ --platform $SV_ONLY_PLATFORM}"
+  if [ "$mode" = simulate ]; then out="$(echo "$facts" | sv_simulate_from)"
+  else out="$(echo "$facts" | sv_ledger_from)"; fi
   [ "$fmt" != json ] || json=1
   if [ "${json:-0}" = 1 ]; then echo "$out"
   elif [ "$fmt" = markdown ]; then echo "$out" | sv_markdown

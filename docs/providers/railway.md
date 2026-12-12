@@ -33,7 +33,7 @@ deploys railway deploy <service> --yes
 This is Railway's redeploy of the service's newest deployment (the same source, built again). The new deployment is looked up a few times (`DEPLOYS_RAILWAY_POLLS`, default 5, 2 s apart); if it is not listed yet the answer has no id and says so, and `deploys railway latest <service>` shows it later. `--sha`, `--preview` and `--no-cache` are refused.
 
 - `deploys railway cancel <service> <deployment id>` cancels a deployment that is queued or building.
-- `deploys railway rollback <service>` goes back to the newest deployment after the live one that Railway still allows (`canRollback`).
+- `deploys railway rollback <service>` goes back to the newest deployment older than the live one that Railway still allows (`canRollback`).
 - `deploys railway logs <service> 100 [deployment id]` prints the end of the build log.
 
 ## Other commands

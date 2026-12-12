@@ -6,8 +6,8 @@
 # It runs nothing: no `deploys` call, no network. It only reads the hook input and prints a note. It never deploys,
 # never retries, never changes code; the note says so to Claude. Silent (exit 0, no output) when the command is no
 # deploy, the deploy did not fail, `jq` is missing, or the hint is off (plugin option failure_hint, or
-# DEPLOYS_FAILURE_HINT=off). As a PostToolUse hook it looks for the word "failed" or "error" in the output, because
-# Claude Code runs PostToolUseFailure itself when the command exits with an error.
+# DEPLOYS_FAILURE_HINT=off). As a PostToolUse hook (a command whose exit code was hidden, by `| tail` or `|| true`) it
+# looks for the CLI's own failure lines only; Claude Code runs PostToolUseFailure itself when the command exits with an error.
 #
 # Input: the hook JSON on stdin (hook_event_name, tool_input.command, tool_response, error).
 
@@ -28,7 +28,11 @@ event="$(jq -r '.hook_event_name // empty' <<<"$input" 2>/dev/null)"
 if [ "$event" = PostToolUse ]; then
   [ "$(jq -r '.tool_response.interrupted // false' <<<"$input" 2>/dev/null)" = true ] && exit 0
   out="$(jq -r '[.tool_response.stdout // "", .tool_response.stderr // "", (.tool_response | if type == "string" then . else "" end)] | join("\n")' <<<"$input" 2>/dev/null)"
-  printf '%s' "$out" | grep -qiE 'fail|error|refused' || exit 0
+  # Only the CLI's own words for a failure: an "Error:" line (die, also behind a "[name] " prefix or a colour code),
+  # or "<build|deploy|rollback> [of <p>] failed|was canceled|was refused". A word anywhere ("0 errors", a commit
+  # "fix error handling", a file named failed.ts) is no failure.
+  printf '%s\n' "$out" | sed $'s/\x1b\\[[0-9;]*m//g' \
+    | grep -qiE '^(\[[^]]*\] )?error: |(^|[^a-z])(build|deploy|rollback)( of [^ ]+)? (failed|was canceled|was cancelled|was refused)([^a-z]|$)' || exit 0
 else
   # The user stopped it: not a failure to analyse.
   [ "$(jq -r '.is_interrupt // false' <<<"$input" 2>/dev/null)" = true ] && exit 0
