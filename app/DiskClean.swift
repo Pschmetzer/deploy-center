@@ -85,6 +85,8 @@ struct DiskCleanView: View {
             Divider()
             DiskMapSection()
             Divider()
+            DiskIdleSection()
+            Divider()
             DiskLargeSection()
             Divider()
             Text(L("Old worktrees", "Alte Worktrees")).font(.title3.bold())
