@@ -151,6 +151,23 @@ koyeb_latest() {
 }
 koyeb_cli_latest() { koyeb_call GET "/deployments?service_id=$1&limit=1"; }
 
+# koyeb_history <service id> [n]: the last n deployments as a table for `deploys history`. COMMIT
+# and TRIGGER come from metadata.trigger where Koyeb fills it (a git push); TOOK runs from created
+# to succeeded (or terminated).
+koyeb_history() {
+  local n="${2:-20}" out
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  koyeb_valid "$1" || die "Koyeb: \"$1\" is not a service id"
+  out="$(koyeb_call GET "/deployments?service_id=$1&limit=$n")" || die "Koyeb: could not read the deployments of $1"
+  printf '%s' "$out" | jq -e '.deployments | type == "array"' >/dev/null 2>&1 || die "Koyeb answered without a deployment list for $1"
+  printf '%s' "$out" | jq -r "$KOYEB_JQ"'.deployments[] | [(.created_at | t | if . then strftime("%Y-%m-%d %H:%M") else null end), (.status // "?"),
+      ((.metadata.trigger.git.sha // "") | tostring | .[0:7]), ((.metadata.trigger.type // "") | tostring | ascii_downcase | gsub("[^a-z_]"; "")),
+      ((.created_at | t) as $x | ((.succeeded_at // .terminated_at) | t) as $y | if $x and $y then "\($y - $x)s" else "" end)]
+    | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\n'; cat) | table
+}
+
 koyeb_url() {
   koyeb_valid "$1" || die "Koyeb: \"$1\" is not a service id"
   echo "https://app.koyeb.com/services/$1"

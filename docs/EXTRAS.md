@@ -29,6 +29,25 @@ deploys trend web --days 14 --json
 ```
 
 Counted as [`deploys digest`](CLI.md) counts, in UTC. Only the journal is read; at most 20 projects, the busiest first.
+## merges: pull requests merged a day, and how many went live
+
+```bash
+deploys merges                       # the last 14 days: merged per owner, and live (in a deploy that started)
+deploys merges --days 1 --json       # today only, for the app's header
+deploys merges --owner my-org        # count an owner that no project names
+```
+
+GitHub's search counts (`is:pr is:merged user:<owner> merged:<YYYY-MM-DD>`, its `total_count`: exact even past the 1000 items the search lists). Days are UTC. The owners and repos come from `vercel-repos.json`, `merges-repos.txt` (every repo a deploy came from), the local checkouts of `deploys repos`, `merges.json` (`{"owners":[…], "repos":["owner/repo"]}`) and `--owner`. A day is cached in `merges-cache.json`; a past day is final, today is asked again after 15 minutes. The search allows 30 calls a minute: calls are spaced two seconds apart, and on its limit the run stops and keeps what it counted.
+
+## shipped: which pull requests each deploy took live
+
+```bash
+deploys shipped                      # the deploys of the last 7 days with their pull requests
+deploys shipped web --days 30 --json
+```
+
+A start by `deploy` or `deploy-changed` writes the pull requests between the live commit and the commit it builds into its journal line (`repo`, `fromSha`, `sha`, `prs: [{n, title}]`). They come from GitHub's compare of the two commits: a squash merge names its PR as "Title (#12)", a merge commit as "Merge pull request #12" with the title below; a rebase merge names none. `changed --json` lists the waiting ones as `pendingList` (at most 100). The app shows both in a project's details, folded, and "today N PRs merged · M live" in the header. `DEPLOYS_NO_SHIP=1` leaves the list out.
+
 ## handover: for the next person on duty
 
 ```bash

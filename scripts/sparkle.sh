@@ -18,7 +18,7 @@ mkdir -p vendor
 if [ ! -f "$tarball" ] || [ "$(sha_of "$tarball")" != "$SPARKLE_SHA256" ]; then
   rm -rf "$tarball" "$dir"
   echo "Downloading Sparkle $SPARKLE_VERSION …" >&2
-  curl -fsSL --retry 3 -o "$tarball.part" "$url" || die "could not download $url"
+  curl -fsSL --connect-timeout 15 --max-time 300 --retry 3 -o "$tarball.part" "$url" || die "could not download $url"
   got="$(sha_of "$tarball.part")"
   [ "$got" = "$SPARKLE_SHA256" ] || { rm -f "$tarball.part"; die "Sparkle download has SHA-256 $got, expected $SPARKLE_SHA256"; }
   mv "$tarball.part" "$tarball"

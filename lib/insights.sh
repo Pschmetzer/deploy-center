@@ -255,7 +255,7 @@ quietdays_print() {  # stdin is quiet-days JSON
 }
 
 quietdays_main() {
-  local days=30 project="" json=0 jf now out
+  local days=30 project="" json="${json:-0}" jf now out   # deploys takes --json off the words
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;

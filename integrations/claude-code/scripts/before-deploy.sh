@@ -28,6 +28,14 @@ if printf '%s' "$cmd" | grep -Eq "$guarded" && printf '%s' "$cmd" | grep -Eq '(>
   jq -cn '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision: "ask",permissionDecisionReason:"Deploy Center: this changes the deploy window, rules or ignore list on disk, which can lift a freeze. Confirm only if the user asked for it."}}'
   exit 0
 fi
+# Setting one of the MCP server's write rules (DEPLOYS_MCP_CONFIRM=client, DEPLOYS_MCP_ALLOW_DEPLOY=1, a higher cap, a
+# wider allowlist) or switching this gate off, in a command, a `claude mcp add -e ...` or a JSON written by echo: the
+# server would then deploy without asking the human, so the human is asked here.
+mcp_rules='(^|[^A-Za-z0-9_${])(DEPLOYS_MCP_(ALLOW_DEPLOY|CONFIRM|MAX_DEPLOYS|MAX_PER_HOUR|ALLOW_PROJECTS|ALLOW_REPOS)|DEPLOYS_DEPLOY_GATE|CLAUDE_PLUGIN_OPTION_DEPLOY_GATE)[\\"'"'"']{0,2}[[:space:]]*[=:]'
+if printf '%s' "$cmd" | grep -Eq "$mcp_rules"; then
+  jq -cn '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision: "ask",permissionDecisionReason:"Deploy Center: this sets a write rule of the deploys MCP server or the deploy gate (who confirms a deploy, how many, which projects). Confirm only if the user asked for it."}}'
+  exit 0
+fi
 case "$cmd" in *deploys*) ;; *) exit 0 ;; esac
 # shellcheck source=deploys-call.sh
 . "$(dirname "$0")/deploys-call.sh"
