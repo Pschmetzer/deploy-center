@@ -69,6 +69,8 @@
 
 - Main window: a capsule "Claude: N done, ready to archive" in the top bar lists the finished Claude desktop sessions per account, with "Open in Claude", the archive hint and the button that ends their processes after your confirmation. "Archive …" per session and "Archive all finished" queue them (`deploys desktop-sessions archive <id…>|--finished|--status|--prompt`, MCP `deploys_desktop_archive`) and open a Claude draft with the prompt that archives them through the Claude app's own tool, which asks you; Deploy Center never touches the app's files.
 - Docs: the Alfred README named `deploys prices`, which does not exist; the rate is set with `deploys price set`.
+- `deploys verify`: the answer is kept on disk only for `--match` (at most 10 MB), `--cert-days` handles IPv6 addresses and gives up after 10 s, a 404 without `--path` is noted, and `--json` gives a `reason` when nothing was checked.
+
 - Releases: network calls of the release scripts time out instead of hanging; `CITATION.cff` names the current version again and `scripts/bump.sh` keeps it so.
 - `deploys freeze add` refuses 24:00 as the start (such a rule never closed anything), does not add the same closed time twice, and no longer cuts a long reason in the middle of a character.
 
