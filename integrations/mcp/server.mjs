@@ -24,12 +24,13 @@
 //   DEPLOYS_MCP_TIMEOUT         seconds per command (default 90)
 //   DEPLOYS_MCP_WRITE_TIMEOUT   seconds for a deploy or rollback to start (default 300)
 //   DEPLOYS_MCP_SLOW_TIMEOUT    seconds for simulate and ledger, which make many GitHub calls (default 300)
+//   DEPLOYS_MCP_PROGRESS_MS     with a progressToken: how often a running call reports it still runs (default 10000)
 //   DEPLOYS_MCP_MAX_OUTPUT      characters returned per call (default 20000)
 //   DEPLOYS_MCP_MAX_PARALLEL    reading `deploys` runs at once; more wait their turn (default 3)
 
 import { spawn } from "node:child_process";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { accessSync, constants, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, constants, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join, sep } from "node:path";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
@@ -57,6 +58,8 @@ const TIMEOUT_MS = posInt(process.env.DEPLOYS_MCP_TIMEOUT, 90) * 1000;
 const MAX_OUTPUT = posInt(process.env.DEPLOYS_MCP_MAX_OUTPUT, 20000);
 // simulate and ledger read pushes and builds of every project: often a minute or two.
 const SLOW_TIMEOUT_MS = posInt(process.env.DEPLOYS_MCP_SLOW_TIMEOUT, 300) * 1000;
+// How often a call with a progressToken reports that it still runs (milliseconds; default 10 s).
+const PROGRESS_MS = posInt(process.env.DEPLOYS_MCP_PROGRESS_MS, 10_000);
 // After one yes an agent must not deploy in a loop: a cap per server process, and an optional list.
 const MAX_DEPLOYS = posInt(process.env.DEPLOYS_MCP_MAX_DEPLOYS, 3);
 const ALLOW_PROJECTS = (process.env.DEPLOYS_MCP_ALLOW_PROJECTS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
@@ -164,6 +167,8 @@ const callSignal = new AsyncLocalStorage();
 // would otherwise start ten CLIs, each with jq, gh and curl. The others wait their turn; the timeout starts with
 // the run. A deploy, rollback or cancel does not wait behind reads (queue: false); writes are one at a time anyway.
 const MAX_PARALLEL = posInt(process.env.DEPLOYS_MCP_MAX_PARALLEL, 3);
+// How long output may still arrive after `deploys` exited (from a child it waited for), before the pipes are let go.
+const EXIT_GRACE_MS = 1500;
 let active = 0;
 const waiters = [];
 function takeTurn(signal) {
@@ -246,6 +251,19 @@ function spawnDeploys(bin, args, timeoutMs, keep) {
     };
     child.on("error", (e) => { stderr += String(e.message); finish(127); });
     child.on("close", (code, signal) => finish(code ?? (signal ? 1 : 0)));
+    // `deploys` has exited, but a process it left behind (a helper of vercel or gh that keeps running) may still hold
+    // the pipes open, so "close" would wait until the timeout and a finished call would read as "did not finish"
+    // (for a deploy: "may have started"). After a short grace for the last output, the pipes are let go and the call
+    // ends with the exit code. The leftover is not killed here: it is not this call's to stop.
+    child.on("exit", (code, signal) => {
+      const t = setTimeout(() => {
+        if (done) return;
+        child.stdout.destroy();
+        child.stderr.destroy();
+        finish(code ?? (signal ? 1 : 0));
+      }, EXIT_GRACE_MS);
+      t.unref?.();
+    });
   });
 }
 
@@ -284,9 +302,10 @@ const SECRET_RULES = [
   [/\b(?:sk-[A-Za-z0-9_-]{8,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|glpat-[A-Za-z0-9_-]{8,}|xox[abprs]-[A-Za-z0-9-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{12,}|AIza[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}|rnd_[A-Za-z0-9]{8,}|dop_v1_[A-Za-z0-9]{16,}|nfp_[A-Za-z0-9]{16,}|sbp_[A-Za-z0-9]{16,}|sb_secret_[A-Za-z0-9_-]{8,}|hf_[A-Za-z0-9]{20,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|re_[A-Za-z0-9]{20,}|sntrys_[A-Za-z0-9+/=_-]{20,}|[0-9]{1,9}\|[A-Za-z0-9]{40}|[0-9]{8,10}:[A-Za-z0-9_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]+)/g, "[masked]"],
   // Webhook URLs are secrets by themselves (Slack, Discord, Teams/Power Automate).
   [/https:\/\/(?:hooks\.slack\.com\/services|(?:discord|discordapp)\.com\/api\/webhooks)\/[A-Za-z0-9_\/.-]+/g, "[masked webhook]"],
-  // NAME=value, NAME: value, "name": "value", Authorization: Bearer x, for names that say secret.
+  // NAME=value, NAME: value, "name": "value", Authorization: Bearer x, for names that say secret. Inside JSON text a
+  // quoted value is escaped (API_KEY=\"abc\"): masked whole, not only its backslash.
   // The i flag on the whole rule: JS before Node 23 has no scoped (?i:…).
-  [/\b([A-Za-z0-9_.-]*?(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|[_-]key|accountkey|authorization|auth|credentials?|dsn)["']?\s*[:=]\s*)((?:bearer|basic|token|bot)\s+)?("[^"]*"|'[^']*'|[^\s"',;]+)/gi, "$1$2[masked]"],
+  [/\b([A-Za-z0-9_.-]*?(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|[_-]key|accountkey|authorization|auth|credentials?|dsn)["']?\s*[:=]\s*)((?:bearer|basic|token|bot)\s+)?(\\"(?:(?!\\").)*\\"|"[^"]*"|'[^']*'|(?:[^\s"',;\\]|\\(?!"))+)/gi, "$1$2[masked]"],
   // Bearer x without a name in front (curl -H "Bearer …"), as the app masks it.
   [/\b(bearer)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 [masked]"],
   // Whole cookies, and the signature and credential parts of a signed URL (S3, Azure SAS, GCS).
@@ -400,21 +419,47 @@ const exitNote = (r) => `\n\n[exit ${r.code}${r.stderr.trim() ? `: ${trim(maskSe
 async function textOf(args, { keep = "head", timeoutMs = TIMEOUT_MS, mask = false } = {}) {
   const r = await runDeploys(args, { timeoutMs, keep });
   if (r.timedOut || (r.code !== 0 && !r.stdout.trim())) throw new ToolError(describeFailure(args, r, timeoutMs));
-  const text = mask ? maskSecrets(r.stdout.replace(ANSI, "")) : r.stdout;
+  // JSON is masked value by value (scrub): masking it as text would miss escaped quotes and break the JSON.
+  let text = null;
+  if (mask && !r.cut && /^\s*[[{]/.test(r.stdout)) {
+    try { text = JSON.stringify(scrub(JSON.parse(r.stdout))); } catch { text = null; }
+  }
+  if (text === null) text = mask ? maskSecrets(r.stdout.replace(ANSI, "")) : r.stdout;
   let out = trim(text, { keep, already: r.cut });
   if (r.code !== 0) out += exitNote(r);
   return out;
 }
 
+// Runs and parses JSON that the server itself works with (control and desktop sessions). The raw stdout, not
+// textOf's text: a trim note or an exit note would break the JSON. Too large or not valid: a ToolError that echoes
+// none of it (a parse error quotes the input, which may hold an unmasked command line). Scrubbed.
+async function jsonOf(args) {
+  const r = await runDeploys(args);
+  if (r.timedOut || (r.code !== 0 && !r.stdout.trim())) throw new ToolError(describeFailure(args, r));
+  if (r.cut) throw new ToolError(`deploys ${args.join(" ")} printed more than this server reads; ask for less (DEPLOYS_MCP_MAX_OUTPUT).`);
+  try {
+    return scrub(JSON.parse(r.stdout));
+  } catch {
+    throw new ToolError(`deploys ${args.join(" ")} did not print valid JSON${r.code ? ` (exit ${r.code})` : ""}; nothing of it is shown. Run it in a terminal.`);
+  }
+}
+
+const HIDDEN_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/;
+
 // Every string of a JSON answer, masked and without control or direction characters: commit
 // messages and error texts in it were written by whoever pushed, and this answer is not framed
 // as untrusted data (it must stay plain JSON).
-function scrub(v) {
+// A key that names a secret (VERCEL_TOKEN, apiKey, password, sentryDsn, …): its string value is masked whole, whatever
+// it looks like. Only names that END in the secret word, so tokenSource or keyEnv keep their values.
+const SECRET_KEY = /(?:token|secret|passw(?:or)?d|pwd|api[_-]?key|access[_-]?key|private[_-]?key|[_-]key|credentials?|dsn|cookie|authorization)$/i;
+const SCRUB_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+function scrub(v, key = "") {
   if (typeof v === "string") {
-    return maskSecrets(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f‪-‮⁦-⁩]/g, " ");
+    if (v && key && SECRET_KEY.test(key) && !/^\[masked[^\]]*\]$/.test(v)) return "[masked]";
+    return maskSecrets(v).replace(SCRUB_CHARS, " ");
   }
-  if (Array.isArray(v)) return v.map(scrub);
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrub(x)]));
+  if (Array.isArray(v)) return v.map((x) => scrub(x, key));
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [maskSecrets(k).replace(SCRUB_CHARS, " "), scrub(x, k)]));
   return v;
 }
 
@@ -909,9 +954,9 @@ const tools = [
     annotations: { title: "Finished Claude desktop sessions", ...READ },
     json: true,
     run: async (a) => {
-      const raw = JSON.parse(await textOf(["desktop-sessions", "--json", ...(Number.isInteger(a?.idleHours) ? ["--idle-hours", String(a.idleHours)] : [])], { mask: true }));
+      const raw = await jsonOf(["desktop-sessions", "--json", ...(Number.isInteger(a?.idleHours) ? ["--idle-hours", String(a.idleHours)] : [])]);
       let archiveQueue = [];
-      try { archiveQueue = JSON.parse(await textOf(["desktop-sessions", "archive", "--status"], { mask: true })); } catch { /* no queue yet */ }
+      try { archiveQueue = await jsonOf(["desktop-sessions", "archive", "--status"]); } catch { /* no queue yet */ }
       return JSON.stringify(scrub({ idleHours: raw.idleHours, totals: raw.totals, candidates: raw.candidates ?? [],
         archiveQueue: archiveQueue.map((e) => ({ id: e.id, title: e.title, account: e.account, queuedAt: e.queuedAt, state: e.state, accountSignedIn: e.account_active })) }));
     },
@@ -936,10 +981,9 @@ const tools = [
     annotations: { title: "Session control: sessions on this Mac", ...READ, openWorldHint: false },
     json: true,
     run: async (a) => {
-      const out = await textOf(["control", "list", "--json", ...(Number.isInteger(a?.stuckMin) ? ["--stuck-min", String(a.stuckMin)] : [])]);
       // The rows hold other sessions' running command lines (a key in `curl -H ...`, FOO_SECRET=... npm test) and text
-      // that other sessions wrote: masked and without control characters, like every JSON answer from outside.
-      const rows = scrub(JSON.parse(out));
+      // that other sessions wrote: masked and without control characters (jsonOf scrubs), like every JSON answer from outside.
+      const rows = await jsonOf(["control", "list", "--json", ...(Number.isInteger(a?.stuckMin) ? ["--stuck-min", String(a.stuckMin)] : [])]);
       // filtered here, not with --stuck: that exits 1 while a session hangs, which is no error for this tool
       if (!Array.isArray(rows) || (a?.stuckOnly !== true && a?.waitingOnly !== true)) return JSON.stringify(rows);
       const live = (s) => s && s.state !== "ended" && s.state !== "gone";
@@ -964,8 +1008,7 @@ const tools = [
     annotations: { title: "Session control: what a session was handed", ...READ, openWorldHint: false },
     json: true,
     run: async (a) => {
-      const out = await textOf(["control", "log", checkSession(a.session), "--last", String(Number.isInteger(a.last) ? a.last : 20), "--json"]);
-      return JSON.stringify(scrub(JSON.parse(out)));
+      return JSON.stringify(await jsonOf(["control", "log", checkSession(a.session), "--last", String(Number.isInteger(a.last) ? a.last : 20), "--json"]));
     },
   },
   {
@@ -984,8 +1027,7 @@ const tools = [
     annotations: { title: "Session control: ended sessions", ...READ, openWorldHint: false },
     json: true,
     run: async (a) => {
-      const out = await textOf(["control", "history", "--last", String(Number.isInteger(a?.last) ? a.last : 20), ...(typeof a?.folder === "string" ? ["--folder", a.folder] : []), "--json"]);
-      return JSON.stringify(scrub(JSON.parse(out)));
+      return JSON.stringify(await jsonOf(["control", "history", "--last", String(Number.isInteger(a?.last) ? a.last : 20), ...(typeof a?.folder === "string" ? ["--folder", a.folder] : []), "--json"]));
     },
   },
   {
@@ -1628,11 +1670,18 @@ const tools = [
       if (a.project !== undefined && !/^[A-Za-z0-9._][A-Za-z0-9._-]*$/.test(a.project)) throw new ToolError("project must be a project name without the platform.");
       if (a.result !== undefined && !/^[A-Za-z0-9_-]+$/.test(a.result)) throw new ToolError("result must be one word like failed.");
       const args = ["journal", "export", ...(a.since ? ["--since", a.since] : []), ...(a.project ? ["--project", a.project] : [])];
-      const r = await runDeploys(args);
+      // The export is oldest first: the newest part is kept (keep "tail"), so a large journal still answers
+      // "when did web last fail?". When the start was cut, the text starts at the first whole record ("<date>…).
+      const r = await runDeploys(args, { keep: "tail" });
       if (r.timedOut || (r.code !== 0 && !r.stdout.trim())) throw new ToolError(describeFailure(args, r));
       const offset = a.offset ?? 0;
+      let csv = r.stdout.replace(ANSI, "");
+      if (r.cut) {
+        const m = /(?:^|\n)(?="?[0-9]{4}-[0-9]{2}-[0-9]{2})/.exec(csv);
+        csv = `at,platform,name,result,detail\n${m ? csv.slice(m.index + (m[0] ? 1 : 0)) : ""}`;
+      }
       // Columns by the names of the header line (a new column in `journal export` must not shift the others); by position if the header is unknown.
-      const table = parseCsv(r.stdout.replace(ANSI, ""));
+      const table = parseCsv(csv);
       const head = (table[0] ?? []).map((h) => String(h).trim().toLowerCase());
       const col = (n, i) => (head.includes(n) ? head.indexOf(n) : i);
       const ci = { at: col("at", 0), platform: col("platform", 1), name: col("name", 2), result: col("result", 3), detail: col("detail", 4) };
@@ -1641,7 +1690,8 @@ const tools = [
       if (a.query) rows = rows.filter((e) => e.detail.toLowerCase().includes(a.query.toLowerCase()));
       rows.sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0));
       const entries = scrub(rows.slice(offset, offset + limit));
-      return untrusted("deploy journal", JSON.stringify({ entries, total: rows.length, shown: entries.length, offset }, null, 2));
+      const older = r.cut ? { olderLeftOut: true, note: "The journal is larger than this server reads: only its newest part was searched. Narrow with since or project for older entries." } : {};
+      return untrusted("deploy journal", JSON.stringify({ entries, total: rows.length, shown: entries.length, offset, ...older }, null, 2));
     },
   },
   {
@@ -1958,6 +2008,7 @@ function recentStarts() {
   }
 }
 // Two servers (two clients) write this file: read and write happen under a lock (an atomic mkdir), so no start is lost.
+class StartsBusy extends Error {}
 function withStartsLock(fn) {
   const lock = `${STARTS_FILE}.lock`;
   mkdirSync(dirname(STARTS_FILE), { recursive: true, mode: 0o700 });
@@ -1965,12 +2016,20 @@ function withStartsLock(fn) {
   for (let i = 0; i < 100 && !have; i++) {
     try { mkdirSync(lock, { mode: 0o700 }); have = true; } catch (e) {
       if (e?.code !== "EEXIST") throw e;
-      // A lock left by a process that died: older than 10 s, taken over.
-      try { if (Date.now() - statSync(lock).mtimeMs > 10_000) rmSync(lock, { recursive: true, force: true }); } catch {}
+      // A lock left by a process that died: older than 10 s, taken over. Renamed first (one process wins the rename),
+      // then looked at again: a lock another process took meanwhile is fresh and is put back, not removed.
+      try {
+        if (Date.now() - statSync(lock).mtimeMs > 10_000) {
+          const old = `${lock}.stale-${process.pid}-${i}`;
+          renameSync(lock, old);
+          if (Date.now() - statSync(old).mtimeMs > 10_000) rmSync(old, { recursive: true, force: true });
+          else try { renameSync(old, lock); } catch { rmSync(old, { recursive: true, force: true }); }
+        }
+      } catch {}
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
     }
   }
-  if (!have) throw new Error("start log is locked");
+  if (!have) throw new StartsBusy("start log is locked");
   try { return fn(); } finally { try { rmSync(lock, { recursive: true, force: true }); } catch {} }
 }
 // The place under the hourly cap is taken under the lock before the start, not noted after it: two servers
@@ -1995,6 +2054,8 @@ function reserveStart() {
     });
   } catch (e) {
     if (e instanceof ToolError) throw e;
+    // Another server holds the lock for seconds: refused, so the hourly cap is never skipped by a busy lock.
+    if (e instanceof StartsBusy) throw new ToolError("Another deploys MCP server is starting something right now (its start log is locked). Nothing was started; try again in a moment.");
     return null; // the file cannot be written: the in-process cap still holds
   }
 }
@@ -2009,6 +2070,8 @@ function releaseStart(stamp) {
     });
   } catch { /* counted once too often for an hour: the safe side */ }
 }
+// Builds this process started (platform:name:id): in preview-only mode the only ones deploys_cancel may stop.
+const startedIds = new Set();
 // Projects whose start timed out: it may be running, so the next try reads the status first.
 const unsure = new Set();
 
@@ -2114,13 +2177,15 @@ async function confirmWithHuman(summary, tail = "This starts a real build or cha
           required: ["confirm"],
         },
       },
-      { timeout: 10 * 60 * 1000 },
+      { timeout: 10 * 60 * 1000, signal: callSignal.getStore() },
     );
   } catch (e) {
     throw new ToolError(`No answer from the human (${e?.message ?? e}). Nothing was started.`);
   } finally {
     asking = null;
   }
+  // The client canceled the call while the human was being asked: a late yes starts nothing.
+  if (callSignal.getStore()?.aborted) throw new ToolError("The call was canceled by the client while the human was asked. Nothing was started.");
   if (r?.action !== "accept" || r?.content?.confirm !== true) {
     throw new ToolError(
       `The human did not confirm (${r?.action === "accept" ? "not ticked" : r?.action ?? "no answer"}). Nothing was started. ` +
@@ -2178,7 +2243,7 @@ async function startOne(args, platform, name) {
   try {
     return JSON.parse(r.stdout);
   } catch {
-    throw new ToolError(`deploys ${args.join(" ")} did not print JSON: ${trim(r.stdout, { max: 1000 })}`);
+    throw new ToolError(`deploys ${args.join(" ")} did not print JSON: ${trim(maskSecrets(r.stdout), { max: 1000 })}`);
   }
 }
 
@@ -2209,6 +2274,9 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
       checkSession(a.session);
       // A word starting with "-" would be read by deploys as an option ("--stop" turns a note into a stop).
       if (a.text && /^\s*-/.test(a.text)) throw new ToolError("text must not start with \"-\".");
+      // The human confirms what they see: invisible, direction or control characters could make it read differently
+      // from what is sent (newlines and tabs are fine).
+      if (typeof a.text === "string" && HIDDEN_CHARS.test(a.text)) throw new ToolError("text holds invisible, direction or control characters; send plain text.");
       // The session reads this as the human's own words, and the arguments come from the model (which may have read
       // them in a log or a page): the human sees the exact text and says yes in the client first.
       await confirmWithHuman(
@@ -2234,12 +2302,18 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
     json: true,
     run: async (a) => {
       const given = Number.isInteger(a?.idleHours) ? ["--idle-hours", String(a.idleHours)] : [];
-      const dry = JSON.parse(await textOf(["desktop-sessions", "--json", ...given], { mask: true }));
+      const dry = await jsonOf(["desktop-sessions", "--json", ...given]);
       const h = String(dry.idleHours ?? (given[1] || 4));
       const live = (dry.candidates ?? []).filter((c) => c.live);
+      const keyOf = (c) => String(c?.id ?? c?.sessionId ?? `${c?.account}|${c?.folder}|${c?.title}`);
       if (!live.length) return JSON.stringify({ ended: 0, note: "No finished session with a running process has been idle that long. Nothing ended." });
       const list = live.slice(0, 20).map((c) => `${scrub(c.account)}: ${scrub(c.title || c.folder)}`).join("\n") + (live.length > 20 ? `\n… and ${live.length - 20} more` : "");
       await confirmWithHuman(`End ${live.length} finished Claude desktop session(s), idle ${h} h or more:\n${list}`, "Only their processes end (frees memory); nothing is archived. Confirm?");
+      // The CLI selects again; the human said yes to the list shown. One that became idle meanwhile is not in it: refused.
+      const now = await jsonOf(["desktop-sessions", "--json", "--idle-hours", h]);
+      const shown = new Set(live.map(keyOf));
+      const extra = (now.candidates ?? []).filter((c) => c.live && !shown.has(keyOf(c)));
+      if (extra.length) throw new ToolError(`${extra.length} more session(s) became idle while the human was asked, so the list differs from the one confirmed. Nothing ended; call again to see the new list.`);
       return textOf(["desktop-sessions", "close", "--idle-hours", h, "--yes"], { mask: true }).then((t) => JSON.stringify({ ended: live.length, output: scrub(t) }));
     },
   },
@@ -2289,12 +2363,18 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
     run: async (a) => {
       checkSession(a.session);
       if (a.note && /^\s*-/.test(a.note)) throw new ToolError("note must not start with \"-\".");
+      if (typeof a.note === "string" && HIDDEN_CHARS.test(a.note)) throw new ToolError("note holds invisible, direction or control characters; send plain text.");
       const age = String(Number.isInteger(a.minAgeS) ? a.minAgeS : 60);
-      const dry = JSON.parse(await textOf(["control", "abort", a.session, "--min-age", age, "--json"]));
-      const calls = dry.wouldEnd ?? [];
+      const dry = await jsonOf(["control", "abort", a.session, "--min-age", age, "--json"]);
+      const calls = Array.isArray(dry.wouldEnd) ? dry.wouldEnd : [];
       if (!calls.length) return JSON.stringify({ session: dry.session, ended: [], note: "No Bash call of that session runs that long. Nothing ended." });
-      const list = calls.map((c) => `pid ${c.pid}, ${Math.floor(c.ageS / 60)} min: ${String(c.command).slice(0, 100)}`).join("\n");
-      await confirmWithHuman(`End ${calls.length} call(s) in session ${String(dry.session).slice(0, 8)}:\n${list}`, "Their processes are ended and the session is told why. Confirm?");
+      const list = calls.map((c) => `pid ${Number(c.pid) || "?"}, ${Math.floor((Number(c.ageS) || 0) / 60)} min: ${oneLine(c.command ?? "", 100)}`).join("\n");
+      await confirmWithHuman(`End ${calls.length} call(s) in session ${oneLine(dry.session ?? "", 8)}:\n${list}`, "Their processes are ended and the session is told why. Confirm?");
+      // The CLI selects again by age; the human said yes to these pids. A call that crossed the age meanwhile: refused.
+      const again = await jsonOf(["control", "abort", a.session, "--min-age", age, "--json"]);
+      const pids = new Set(calls.map((c) => String(c.pid)));
+      const extra = (Array.isArray(again.wouldEnd) ? again.wouldEnd : []).filter((c) => !pids.has(String(c.pid)));
+      if (extra.length) throw new ToolError(`${extra.length} more call(s) of that session crossed ${age} s while the human was asked, so the list differs from the one confirmed. Nothing ended; call again.`);
       return textOf(["control", "abort", a.session, "--min-age", age, "--yes", "--json", ...(a.note ? ["--note", a.note] : [])]);
     },
   },
@@ -2366,6 +2446,7 @@ if (ALLOW_DEPLOY) {
           await confirmWithHuman(`Deploy ${platform}:${name} now: ${what}.${said}`);
           // <platform> deploy-json works for every platform; the CLI checks the deploy window and approvals.
           const d = await startOne([platform, "deploy-json", name, ...(preview ? ["--preview"] : []), ...(sha ? ["--sha", sha] : [])], platform, name);
+          if (typeof d.id === "string") startedIds.add(`${platform}:${name}:${d.id}`);
           return JSON.stringify(
             { project: name, platform, target: preview ? "preview" : "production", sha, id: d.id ?? null, url: d.url ?? null, state: d.state ?? null },
             null,
@@ -2421,6 +2502,10 @@ if (ALLOW_DEPLOY) {
           const { platform, name } = await platformOf(p);
           if ((await capsOf(platform))?.cancel === false) throw new ToolError(`${platform} cannot stop a build from here. Nothing was changed; stop it in the platform's dashboard.`);
           allowed(platform, name);
+          // Preview-only: a build this server started (a preview), never a production build someone else started.
+          if (PREVIEW_ONLY && !startedIds.has(`${platform}:${name}:${id}`)) {
+            throw new ToolError(`This server deploys previews only (DEPLOYS_MCP_ALLOW_DEPLOY=preview), so it stops only builds it started itself; ${id} is not one of them. Nothing was changed.`);
+          }
           await confirmWithHuman(`Stop the build ${id} of ${platform}:${name} now.`, "The build ends; what is live now stays live. Confirm?");
           // Not counted against the caps: stopping a build starts nothing.
           const args = ["cancel", `${platform}:${name}`, id];
@@ -2454,6 +2539,7 @@ const server = new Server(
       "deploys_simulate and deploys_ledger estimate what auto-deploy costs and what turning it off saved; quote them as estimates (see their method field). " +
       (ALLOW_DEPLOY
         ? "deploys_deploy and deploys_rollback change live sites, deploys_cancel stops a build: always ask the human first, one project per call. " +
+          "Before a deploy, check deploys_freeze (closed times) and deploys_secrets (keys in the waiting commits) and tell the human what they found. " +
           "The server also asks the human itself before it starts anything."
         : "This server is read-only: it cannot deploy. Tell the human to deploy in Deploy Center or with `deploys`."),
   },
@@ -2700,20 +2786,36 @@ server.setRequestHandler(CallToolRequestSchema, async (req, extra) => {
     return { isError: true, content: [{ type: "text", text: `Unknown tool ${req.params.name}.${why}` }] };
   }
   try {
-    const text = await callSignal.run(extra?.signal, () => tool.run(checkArgs(tool, req.params.arguments ?? {})));
+    // A client that sent a progressToken hears every PROGRESS_MS that the call still runs (merges, simulate, a deploy
+    // start or the human's answer can take minutes), so it need not give up on a call that is only slow.
+    const token = req.params._meta?.progressToken;
+    let ticks = 0;
+    const t0 = Date.now();
+    const beat = token === undefined || !extra?.sendNotification ? null : setInterval(() => {
+      ticks++;
+      extra.sendNotification({ method: "notifications/progress", params: { progressToken: token, progress: ticks, message: `${tool.name} still running (${Math.round((Date.now() - t0) / 1000)} s)` } }).catch(() => {});
+    }, PROGRESS_MS);
+    let text;
+    try {
+      text = await callSignal.run(extra?.signal, () => tool.run(checkArgs(tool, req.params.arguments ?? {})));
+    } finally {
+      if (beat) clearInterval(beat);
+    }
     // JSON answers also as structuredContent (an object, so arrays go under "result").
     if (tool.json) {
       try {
-        const v = JSON.parse(text);
-        return { content: [{ type: "text", text }], structuredContent: v && typeof v === "object" && !Array.isArray(v) ? v : { result: v } };
+        // Every JSON answer scrubbed once more here: journal notes, PR titles and session commands reach many tools.
+        const v = scrub(JSON.parse(text));
+        const clean = JSON.stringify(v, null, text.trim().includes("\n") ? 2 : 0);
+        return { content: [{ type: "text", text: clean }], structuredContent: v && typeof v === "object" && !Array.isArray(v) ? v : { result: v } };
       } catch {
         // The CLI exited 1 with a list (one project could not be read): the JSON is whole, the note follows it.
         const m = text.lastIndexOf("\n\n[exit ");
         if (m > 0) {
           try {
-            const v = JSON.parse(text.slice(0, m));
-            const warnings = [text.slice(m).trim()];
-            return { content: [{ type: "text", text }], structuredContent: v && typeof v === "object" && !Array.isArray(v) ? { ...v, warnings } : { result: v, warnings } };
+            const v = scrub(JSON.parse(text.slice(0, m)));
+            const warnings = [maskSecrets(text.slice(m).trim())];
+            return { content: [{ type: "text", text: `${JSON.stringify(v, null, text.slice(0, m).trim().includes("\n") ? 2 : 0)}\n\n${warnings[0]}` }], structuredContent: v && typeof v === "object" && !Array.isArray(v) ? { ...v, warnings } : { result: v, warnings } };
           } catch { /* not whole JSON either */ }
         }
         // A trimmed or partial answer: the text has it; the schema still wants an object.

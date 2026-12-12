@@ -69,12 +69,13 @@ disk_compress_plan() {
 
 # One file compressed in place; its mode and mtime stay. Never when the copy reads differently.
 disk_compress_one() {  # disk_compress_one <file>
-  local f="$1" tmp mode
+  local f="$1" tmp mode sig
   [ -f "$f" ] && [ ! -L "$f" ] || return 1
   if command -v afsctool >/dev/null 2>&1; then afsctool -c "$f"; return; fi
   mode="$(perl -e 'my @s = lstat($ARGV[0]) or exit 1; printf "%o", $s[2] & 07777' "$f")" || return 1
   tmp="$(dirname "$f")/.dc-compress.$$.$(basename "$f")"
-  if ditto --hfsCompression "$f" "$tmp" && chmod "$mode" "$tmp" && touch -r "$f" "$tmp" && cmp -s -- "$tmp" "$f" && mv -f -- "$tmp" "$f"; then return 0; fi
+  sig="$(disk_file_sig "$f")" || return 1
+  if ditto --hfsCompression "$f" "$tmp" && chmod "$mode" "$tmp" && touch -r "$f" "$tmp" && cmp -s -- "$tmp" "$f" && [ "$(disk_file_sig "$f")" = "$sig" ] && mv -f -- "$tmp" "$f"; then return 0; fi
   rm -f -- "$tmp"; echo "could not compress, left alone: $f"; return 1
 }
 

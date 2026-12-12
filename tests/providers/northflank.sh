@@ -37,6 +37,12 @@ expect "json: a service with no build has no phase" "$(northflank_json | jq -c '
 : > "$CALLS"; northflank_json >/dev/null
 expect "json: the second page was asked for with its cursor" "$(grep -c 'projects?per_page=100&cursor=c2' "$CALLS")" "1"
 expect "json: no build is read for an image service" "$(grep -c 'extra/services/epsilon/builds' "$CALLS")" "0"
+pg="$tmp/fx"; mkdir -p "$pg"; cp -R "$PWD/tests/fixtures/northflank" "$pg/northflank"
+printf '%s\n503\n' '{"error":{"message":"unavailable"}}' > "$pg/northflank/GET_v1_projects_extra_services_per_page_100.json"
+out="$(FIXTURES="$pg" northflank_json 2>"$tmp/nf.err")"
+expect "json: a project that cannot be read leaves the others in the list" "$(echo "$out" | jq -c 'map(.name) | index("alpha") != null and index("epsilon") == null')" "true"
+has "json: and the projects left out are named on stderr" "$(cat "$tmp/nf.err")" "could not read the services of extra (left out of the list)"
+expect "cli status: an odd build id is refused before a call" "$(: > "$CALLS"; (northflank_cli_status demo/alpha '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
 expect "json: one unreadable service is a fetchError on its row" "$(northflank_json | jq -c '[.[] | select(.name == "delta" or .name == "alpha")] | length')" "2"
 expect "has: a project/service id" "$(northflank_has demo/alpha)" "demo/alpha"
 expect "has: a bare name finds it" "$(northflank_has alpha)" "demo/alpha"

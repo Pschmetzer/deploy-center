@@ -23,6 +23,14 @@ cli() {  # cli <args...>: stdout and stderr, the exit code on the last line
   printf '%s\n%s' "$out" "$rc"
 }
 
+# --- no command: a short overview; --help stays complete ---
+o="$(cli)"
+expect "no command: exit 2 (a wrong call)" "${o##*$'\n'}" 2
+has "no command: the overview points at --help" "$o" "All commands: deploys --help"
+[ "$(wc -l <<<"$o")" -lt 20 ] && ok "no command: short" || fail "no command: short" "$(wc -l <<<"$o") lines"
+h="$(PAGER=false cli --help)"
+has "--help without a terminal: not through the pager" "$h" "deploys doctor"
+
 # --- where ---
 w="$(RENDER_API_KEY=rnd_NOTAREALKEY0123456789 cli where)"
 has "where: version" "$w" "version      $(bash ./deploys --version)"
@@ -90,6 +98,16 @@ for c in doctor changed deploy-changed plan deploy rollback cancel journal statu
   has "help: names $c" "$h" "deploys $c"
 done
 
+# --- tables, the followed log ---
+flib() { env PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 bash -c ". ./deploys; $1"; }
+t="$(flib "printf 'a\\t\\tc\\nxx\\tyy\\tzz\\n' | table")"
+row="$(sed -n 1p <<<"$t")"; two="$(sed -n 2p <<<"$t")"; row="${row%%c*}"; two="${two%%zz*}"
+expect "table: an empty field keeps its column" "${#row}" "${#two}"
+printf 'one\ntwo\n' > "$tmp/old"; printf 'seven\neight\n' > "$tmp/new"
+has "logs --follow: a gap is said" "$(flib "log_new_lines '$tmp/old' '$tmp/new' 2>&1")" "some lines may be missing"
+printf 'two\nthree\n' > "$tmp/new"
+expect "logs --follow: with an overlap only the new line" "$(flib "log_new_lines '$tmp/old' '$tmp/new' 2>&1")" "three"
+
 # --- vercel token from the keychain (instead of the refreshing CLI login) ---
 vt="$tmp/vt"; mkdir -p "$vt"
 printf '#!/bin/bash\necho "token=[${VERCEL_TOKEN:-}] $*" >> "%s/calls"\n[ "${VERCEL_TOKEN:-}" = vcp_good ] || [ -z "${VERCEL_TOKEN:-}" ] || exit 1\necho someone\n' "$vt" > "$vt/vercel"
@@ -110,6 +128,33 @@ o="$(echo vcp_good | vcli vercel set-key)"
 has "vercel set-key: a good token is saved" "$o" "Saved."
 has "vercel set-key: under deploy-center-vercel" "$(cat "$vt/saved" 2>/dev/null)" "-s deploy-center-vercel -w vcp_good"
 
+# --- observer mode: every command is in one of two lists, and what writes is refused ---
+ro() { DEPLOYS_READONLY=1 env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_NO_GITHUB=1 bash ./deploys "$@" 2>&1; }
+refused=(
+  "deploy web" "rollback web" "cancel web" "deploy-changed --yes" "verify web" "freeze clear" "freeze remove 1"
+  "unlock web" "limit web off" "config import x.json --yes" "scan start" "check start" "nightly run" "autoship on" "autoship run --yes"
+  "autofix" "guard" "autodeploy allow web" "autodeploy revoke web" "vercel deploy web" "vercel map web o/r" "vercel autodeploy-off web"
+  "render deploy web" "render rollback web" "hook deploy web" "netlify on web" "speed on"
+)
+for c in "${refused[@]}"; do
+  # shellcheck disable=SC2086
+  has "observer: \"$c\" is refused" "$(ro $c)" "Observer mode"
+done
+hasnt "observer: freeze add only closes, so it is allowed" "$(ro freeze add fri 15:00)" "Observer mode"
+hasnt "observer: limit list only reads" "$(ro limit)" "Observer mode"
+# Every command of the dispatcher and of lib/x-*.sh is named here: a new one has to be sorted in. A command that changes
+# something on a platform or GitHub, or opens what was closed for starts, belongs in the guard (and in the list above).
+writes="autodeploy autofix autoship cancel check deploy deploy-at deploy-changed freeze guard limit nightly rollback scan unlock verify vercel render hook config jobs speed"
+reads="agenda ai after-hours ack badge besttime budget buildtimes bursts by-platform calendar certs changed changelog checklist ci claim clean compare control cost creds
+  costs desktop-sessions details diff digest disk doctor domains env-diff exit-codes explain export failing flaky forecast github-budget gitlab group handover health heatmap history hooks
+  idle ignore journal journal-check ledger lint list local-sessions lock logs merges metrics more morning note notes oncall open outages overdue owners pairs perf plan preview prepare
+  price prs quiet-days readonly recovery report repos risk rules schedule secrets sessions settings shipped simulate slo slowbuilds snooze status streak stranded tasks team
+  team-budget timeline tips trend triggers unignore update watch weeks whatsnew when where window worktree-deps zones completion providers self-update"
+names="$( { sed -n 's/^  "\([a-z][a-z-]*\)[ "*].*/\1/p' deploys; sed -n 's/^# x-command: \([a-z][a-z-]*\).*/\1/p' lib/x-*.sh; } | sort -u)"
+unsorted=""
+for c in $names; do case " $(echo $writes $reads) " in *" $c "*) ;; *) unsorted="$unsorted $c" ;; esac; done
+expect "observer: every command is sorted into writes or reads" "$unsorted" ""
+
 # A missing project name is a usage line, not bash's "unbound variable"
 for c in logs url latest has; do
   o="$(cli vercel "$c")"
@@ -118,5 +163,31 @@ for c in logs url latest has; do
 done
 
 echo
+# --- every command with a required argument: without it, a usage line and exit 2 ---
+needs="$(sed -n '2,/^$/p' deploys | sed -n 's/^#   deploys \([a-z][a-z-]*\) <[^p>][^>]*>.*/\1/p; s/^#   deploys \([a-z][a-z-]*\) <p[^>]\{1,\}>.*/\1/p' | sort -u)"
+[ "$(wc -w <<<"$needs")" -ge 10 ] && ok "usage: the help names commands with a required argument" || fail "usage" "only: $needs"
+for c in $needs; do
+  o="$(cli "$c")"
+  case "${o##*$'\n'}:$o" in 2:"Error: Usage:"*) ok "usage: $c" ;; *) fail "usage: $c without an argument" "$o" ;; esac
+done
+
+# --- --json: what comes on stdout is JSON, errors go to stderr ---
+for c in doctor window freeze "lock list" ignore digest timeline recovery outages quiet-days when weeks streak failing pairs bursts by-platform \
+         after-hours buildtimes overdue slo besttime flaky trend heatmap limit snooze owners zones oncall cost ledger providers --version \
+         "journal verify" changed plan agenda rules "group list" tips team-budget claim; do
+  # shellcheck disable=SC2086
+  out="$(env -u DEPLOYS_LIB -u DEPLOYS_JOURNAL PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_NO_GITHUB=1 bash ./deploys $c --json 2>"$tmp/err")"; rc=$?
+  if [ -n "$out" ] && jq -e -s 'length == 1' <<<"$out" >/dev/null 2>&1; then ok "json: $c"
+  elif [ -z "$out" ] && [ "$rc" != 0 ] && [ -s "$tmp/err" ]; then ok "json: $c (an error, on stderr only)"
+  else fail "json: $c (exit $rc)" "$(head -c 200 <<<"$out")"; fi
+done
+
+# --- cache_name_v: different keys, different files; no name leaves the folder ---
+cn() { env DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" bash -c '. ./deploys; for k in "$@"; do cache_name_v v "$k"; printf "%s\n" "$v"; done' _ "$@"; }
+keys=("a_b/c@x" "a/b_c@x" "a/b/c_x" "a_b_c/x@y" "o/r@main" "o/r@main_x" "o/r_main@x" "../..@x" "a/..@.." "a/.@.")
+names="$(cn "${keys[@]}")"
+expect "cache_name: no two keys share a file" "$(sort -u <<<"$names" | grep -c .)" "${#keys[@]}"
+expect "cache_name: no name holds a slash or is a folder" "$(grep -cE '/|^\.\.?$' <<<"$names")" 0
+
 if [ "$fails" -gt 0 ]; then echo "$fails failed"; exit 1; fi
 echo "All misc CLI tests passed."

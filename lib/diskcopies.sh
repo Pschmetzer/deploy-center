@@ -118,7 +118,7 @@ disk_copies_repo_one() {  # disk_copies_repo_one <repo> <main copy>
   name="$(disk_archive_name "$r")"
   refs="$(git -C "$r" for-each-ref --format='%(refname)' refs/heads refs/deploy-center)"
   if [ -n "$refs" ] && [ -n "$(git -C "$r" rev-list $refs --not --remotes 2>/dev/null | head -n 1)" ]; then
-    mkdir -p "$DISK_DIR/backups" || return 1
+    mkdir -p "$DISK_DIR/backups" && chmod 700 "$DISK_DIR/backups" || return 1
     bundle="$DISK_DIR/backups/$name-$(date +%Y-%m-%d).bundle"
     # Only refs with commits of their own: git refuses a bundle ref whose commit the remotes exclude.
     refs="$(printf '%s\n' "$refs" | while IFS= read -r f; do [ -z "$(git -C "$r" rev-list -n 1 "$f" --not --remotes 2>/dev/null)" ] || printf '%s\n' "$f"; done)"
@@ -133,6 +133,7 @@ disk_copies_repo_one() {  # disk_copies_repo_one <repo> <main copy>
   keep="$(disk_archive_keep "$r")" || { rm -f "$bundle"; echo "kept $r: over 200 MB of ignored files to keep"; return 1; }
   dest="$DISK_DIR/backup/$name"
   if [ -n "$keep" ]; then disk_archive_save "$r" "$dest" "$keep" || { rm -f "$bundle"; echo "kept $r: the backup failed"; return 1; }; fi
+  disk_archive_gitlocal "$r" "$name" || { rm -f "$bundle"; echo "kept $r: its git config and hooks could not be backed up"; return 1; }
   br="$(git -C "$r" symbolic-ref -q --short HEAD 2>/dev/null || true)"; head="$(git -C "$r" rev-parse HEAD 2>/dev/null || true)"
   f="$(disk_archive_file)"; [ -f "$f" ] || echo '[]' > "$f"
   jq --arg n "$name" --arg p "$r" --arg u "$url" --arg b "$br" --arg h "$head" --argjson t "$(disk_now)" --arg k "$([ -n "$keep" ] && echo "$dest")" \

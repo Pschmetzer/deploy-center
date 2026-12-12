@@ -43,6 +43,9 @@ tests/prscheck-tests.sh
 tests/prscheck-groups-tests.sh
 tests/clean-tests.sh
 tests/disk-tests.sh
+tests/disk-hardening-tests.sh
+tests/disk-lock-tests.sh
+tests/disk-safety-tests.sh
 tests/x-tests.sh
 tests/repos-tests.sh
 tests/repos-cleanup-tests.sh
