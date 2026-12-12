@@ -2,6 +2,7 @@
 # Tests for `deploys evening` (lib/x-evening.sh): the day from the journal, prs-state.json, autofix.json and the two
 # optional reads (merges, prs), the saved report, `last`, the notification line and the schedule. Fakes only: no
 # network, no launchd, no real HOME. Run: tests/evening-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

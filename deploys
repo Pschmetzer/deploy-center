@@ -44,8 +44,9 @@
 #     [--follow]                              read it again every few seconds, print what is new, until the build ends
 #   deploys history <project> [n] [--json]    the last n deploys (default 10): when, state, commit, source
 #   deploys explain <project>                 why a project is (not) counted as changed
-#   deploys diff <project>                    commits and files between what is live and the branch
+#   deploys diff <project>                    commits and files between what is live and the branch, and the GitHub compare link
 #   deploys compare <A> <B> [--json]          two projects side by side: branch, live commit, state, age (read only)
+#   deploys waiting [--out <file>]            all that is merged but not live as one Markdown report (riskiest first)
 #   deploys notes <project> [--json]          the same as release notes (Markdown; --json: author as a field)
 #   deploys open <project> [--dashboard] [--print]   the site, or its page at the platform (--print: only the address)
 #   deploys ignore <p> [--undo] | --list      leave a project out of changed and deploy-changed
@@ -53,7 +54,8 @@
 #   deploys certs [--days 14] [--json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
 #   deploys domains [--warn 30] [--json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside --warn
 #   deploys forecast [--warn 80] [--json]     the month's build cost so far and where it ends (estimate), against `budget`; exit 1 when over
-#   deploys env-diff <p> [--json]             variable NAMES in production but not in preview and the other way (never values); exit 1 when they differ
+#   deploys env-diff <p> [--json] [--cached] | warn on|off   variable NAMES in production but not in preview and the other way (never values); exit 1 when they differ; warn on: preview and plan name such projects
+#   deploys env-check <p> [--json]            variables the waiting code reads that production lacks (names only; exit 1)
 #   deploys perf status|gate|brake|clean|shed|finished|mcp|consumers|stop|wake  how full the Mac is, hold heavy commands, Docker stop/wake (docs/PERF.md)
 #   deploys group list|add <name> <p>...|remove <name>|run <name> [--yes]   your own ordered groups; run waits for each member, stops at the first failure, starts only with --yes or "y"
 #   deploys prepare on [HH:MM] [--when-green] [--no-freeze] [--yes] | off | status | show | run   a morning job that gets a deploy ready; it starts only with --yes stored
@@ -541,7 +543,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh"; fi
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prscheck autofixcfg schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prscheck autofixcfg schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -1394,7 +1396,6 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
     || echo "Warning: could not write the history ($f): the disk may be full or the file read-only; this action is not in it" >&2
   [ -z "$locked" ] || file_unlock "$f"
 }
-
 
 # The site of a project: its own domain first, then the platform address.
 site_url_of() {  # site_url_of <project> <platform>
@@ -3745,7 +3746,7 @@ case "${1:-} ${2:-}" in
       echo "$d" | jq -r --arg p "$p" '"## \($p)", (.commits | map(select(.bot | not)) | .[] | "- \(.msg)\(if .pr then " (#\(.pr))" else "" end) – \(.author // "?")"),
         (if (.commits | map(select(.bot)) | length) > 0 then "", "Dependency updates:", (.commits | map(select(.bot)) | .[] | "- \(.msg) – \(.author // "?")") else empty end)'
     else
-      echo "$d" | jq -r '(.commits | .[] | "\(.sha)  \(.msg)  (\(.author // "?"))"), "", "\(.commits | length) commits, \(.files) files, +\(.additions) -\(.deletions)", (if (.risky | length) > 0 then "Check before shipping: " + (.risky | join(", ")) else empty end)'
+      echo "$d" | jq -r '(.commits | .[] | "\(.sha)  \(.msg)  (\(.author // "?"))"), "", "\(.commits | length) commits, \(.files) files, +\(.additions) -\(.deletions)", (if (.risky | length) > 0 then "Check before shipping: " + (.risky | join(", ")) else empty end)'; ! declare -F diff_link >/dev/null || diff_link "$repo" "$j"
     fi ;;
 
   "self-update"*)
@@ -4126,6 +4127,8 @@ case "${1:-} ${2:-}" in
       || echo "$list" | jq -c "$PREVIEW_ROWS")"
     rows="$(echo "$rows" | jq -c --argjson h "$held" --argjson fs "$failskip" '. + $h + $fs')"
     out="$(plan_from "$rows" "$(plan_facts "$rows")")"
+    # With the env-diff switch on, each project whose production and preview variable names differ says so (lib/envdiff.sh).
+    ! declare -F envdiff_rows >/dev/null || out="$(echo "$out" | jq -c --argjson p "$(echo "$out" | jq -c .projects | envdiff_rows)" '.projects = $p')"
     out="$(echo "$out" | jq -c --argjson w "$(window_json)" --argjson b "$(budget_json "$(echo "$out" | jq .total.usd)")" \
       '. + {window:{denied:($w.denied // false), reason:($w.reason // null)}, budget:$b}')"
     if [ "$json" = 1 ]; then echo "$out" | jq .

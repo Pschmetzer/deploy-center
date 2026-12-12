@@ -436,6 +436,7 @@ struct ProjectDetail: View {
             .padding(16)
             Divider()
             ShippedSection(item: item)   // which PRs the next deploy takes live, and which the last ones did
+            EnvDiffNote(item: item)   // production and preview variable names differ (switch off by default)
             if let error {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(scrub(error)).foregroundStyle(.secondary).textSelection(.enabled)
