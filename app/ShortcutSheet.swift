@@ -56,6 +56,10 @@ enum ShortcutCatalog {
                 .init(keys: "⌥⌘B", title: L("Monthly budget of the highlighted row (Vercel)", "Monatsbudget der hervorgehobenen Zeile (Vercel)")),
                 .init(keys: "⌥⌘X", title: L("Turn Critical on or off for the highlighted row", "Kritisch der hervorgehobenen Zeile ein- oder ausschalten")),
                 .init(keys: "⌥⌘D", title: L("Open the dashboard of the highlighted row", "Dashboard der hervorgehobenen Zeile öffnen")),
+                .init(keys: "⌥⌘V", title: L("Copy the waiting commits of the highlighted row", "Wartende Commits der hervorgehobenen Zeile kopieren")),
+                .init(keys: "⌥⌘L", title: L("Copy the error of the highlighted row", "Fehler der hervorgehobenen Zeile kopieren")),
+                .init(keys: "⌥⌘J", title: L("Copy the note of the highlighted row", "Notiz der hervorgehobenen Zeile kopieren")),
+                .init(keys: "⌥⌘Y", title: L("Copy the name of the highlighted row", "Namen der hervorgehobenen Zeile kopieren")),
                 .init(keys: "⌘/", title: L("This list", "Diese Liste")),
             ]),
             ShortcutGroup(name: L("Build log and details", "Build-Log und Details"), entries: [
@@ -67,6 +71,7 @@ enum ShortcutCatalog {
                 .init(keys: "⌘F", title: L("Search the sessions (with two or more)", "Sitzungen durchsuchen (ab zwei)")),
                 .init(keys: "⌘R", title: L("Read the sessions now", "Sitzungen jetzt lesen")),
                 .init(keys: "⌘J", title: L("Message to the session that has waited longest", "Nachricht an die Sitzung, die am längsten wartet")),
+                .init(keys: "⌘]  /  ⌘[", title: L("Next or previous order", "Nächste oder vorige Sortierung")),
                 .init(keys: "esc", title: L("Clear the search (in the search field)", "Suche leeren (im Suchfeld)")),
             ]),
             ShortcutGroup(name: L("Sheets and questions", "Blätter und Rückfragen"), entries: [

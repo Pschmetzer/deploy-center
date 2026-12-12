@@ -314,13 +314,15 @@ netlify_json() {
   # The deploys of every site, eight at a time (one after another took seconds to minutes for
   # 40 sites), one file each, read once at the end.
   tmpd="$(mktemp -d)"
+  # DEPLOYS_PARALLEL counts here too (parallel_limit, lib/http.sh); 8 by default.
+  local lim=8; ! declare -F parallel_limit >/dev/null || lim="$(parallel_limit 8)"
   while IFS= read -r s; do
     [ -n "$s" ] || continue
     n=$((n + 1))
     ( netlify_site_deploys "$s" > "$tmpd/$n.json" ) &
     pids+=("$!")
     # Only these jobs are waited for (not others of the calling shell).
-    [ $((n % 8)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
+    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
   done < <(echo "$sites" | jq -c '.[]')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
@@ -530,9 +532,10 @@ netlify_history() {
   local id; id="$(netlify_id_of "$1")" || return 1
   netlify_call GET "/sites/$id/deploys?per_page=$n" | jq -r 'def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end; def when: t | if . then strftime("%Y-%m-%d %H:%M") else null end; def took($a; $b): ($a | t) as $x | ($b | t) as $y | if $x and $y then "\($y - $x)s" else "" end;
     .[] | [(.created_at | when), (.state // "?"), ((.commit_ref // "")[0:7]), (.context // ""),
-       (if .published_at then took(.created_at; .published_at) else "" end)]
+       (if .published_at then took(.created_at; .published_at) else "" end),
+       ((.committer // "") | tostring | gsub("[^A-Za-z0-9._@+-]"; ""))]
     | map(if . == "" or . == null then "-" else . end) | @tsv' \
-    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\n'; cat) | table
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\tBY\n'; cat) | table
 }
 
 # netlify_cancel [<site>] <deploy-id>
