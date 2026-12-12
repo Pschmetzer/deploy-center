@@ -74,6 +74,7 @@ MainActor.assumeIsolated {
     suite_round31_report()
     suite_round31_endedpath()
     suite_round31_muteall()
+    suite_round31_folders()
     suite_round27_wait()
     suite_round27_name()
     suite_round27_endedresume()

@@ -706,6 +706,15 @@ enum SessionControlText {
         return URL(fileURLWithPath: s.cwd, isDirectory: true)
     }
 
+    /// The folder paths of all running sessions (IDEEN-31 7), one per line, each once, in list order; nil in demo
+    /// mode or when there is none.
+    static func folderPaths(_ live: [ControlSession], demo: Bool) -> String? {
+        var seen = Set<String>(), out: [String] = []
+        for s in live where s.live {
+            if let p = copyablePath(s, demo: demo), seen.insert(p).inserted { out.append(p) }
+        }
+        return out.isEmpty ? nil : out.joined(separator: "\n")
+    }
     /// The folder path to copy (IDEEN-24 8): the absolute path, not in demo mode (it would show the real one).
     static func copyablePath(_ s: ControlSession, demo: Bool) -> String? {
         guard !demo, s.cwd.hasPrefix("/") else { return nil }
@@ -1326,8 +1335,14 @@ struct SessionControlView: View {
                 if !store.live.isEmpty {
                     Button { Pasteboard.copy(SessionControlText.report(store.live, labels: store.labels, demo: Demo.on)) } label: { Image(systemName: "doc.on.clipboard") }
                         .buttonStyle(.borderless)
-                        .help(L("Copy all sessions as a short Markdown list (commands masked, no session IDs)",
-                                "Alle Sitzungen als kurze Markdown-Liste kopieren (Befehle maskiert, ohne Sitzungs-IDs)"))
+                        .help(L("Copy all sessions as a short Markdown list (commands masked, no session IDs); right-click for the folder paths",
+                                "Alle Sitzungen als kurze Markdown-Liste kopieren (Befehle maskiert, ohne Sitzungs-IDs); Rechtsklick für die Ordnerpfade"))
+                        // The folder paths of all running sessions (IDEEN-31 7); not in demo mode.
+                        .contextMenu {
+                            if let paths = SessionControlText.folderPaths(store.live, demo: Demo.on) {
+                                Button(L("Copy all folder paths", "Alle Ordnerpfade kopieren")) { Pasteboard.copy(paths) }
+                            }
+                        }
                         .accessibilityLabel(L("Copy report", "Bericht kopieren"))
                 }
                 if let cmds = SessionControlText.runningText(store.live) {

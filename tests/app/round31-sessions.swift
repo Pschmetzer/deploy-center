@@ -51,3 +51,11 @@ import Foundation
     expect("31-6 count", SessionControlText.unmutedCount([a, b, e], muted: ["a"]), 1)
     expect("31-6 question", SessionControlText.muteAllQuestion(2), L("Mute all 2 running sessions?", "Alle 2 laufenden Sitzungen stumm schalten?"))
 }
+
+@MainActor func suite_round31_folders() {
+    // 7: each path once, running ones only; nil in demo mode.
+    let a = controlSession("a"), b = controlSession("b"), e = controlSession("e", state: "ended")
+    expect("31-7 once", SessionControlText.folderPaths([a, b, e], demo: false) ?? "nil", "/w/shop")
+    expect("31-7 demo", SessionControlText.folderPaths([a], demo: true) ?? "nil", "nil")
+    expect("31-7 none", SessionControlText.folderPaths([e], demo: false) ?? "nil", "nil")
+}
