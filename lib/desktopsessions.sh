@@ -22,7 +22,8 @@
 # (~/.claude/projects/*/<cliSessionId>.jsonl, last 80 lines) ends in a usage limit, an API error or a turn that was cut
 # off (a tool result or prompt with no answer), idle for stoppedMin minutes (10). A turn the person stopped
 # ("[Request interrupted by user") never counts. There is no clean way to resume a desktop session from outside the app
-# (docs/LOCAL-SESSIONS.md), so a stopped session is only shown, with a link that opens it in the Claude app.
+# (docs/LOCAL-SESSIONS.md), so a stopped session is shown with a link that opens it in the Claude app; `wake` (off until
+# turned on) hands it a "weiter" through the session control inbox once its limit has reset (see below).
 #
 # Tests: DEPLOYS_DESKTOP_SESSIONS_BASE points at a made-up claude-code-sessions folder, DEPLOYS_LOCAL_SESSIONS_DIR at
 # made-up live files, DEPLOYS_DESKTOP_SESSIONS_FIXTURE=<dir> reads <dir>/auth.json, <dir>/agents.json and <dir>/alive
@@ -104,8 +105,9 @@ dsess_hours() {
 dsess_conf() {
   local f='{}'
   [ -f "$DSESS_CONF" ] && f="$(jq -c 'if type == "object" then . else {} end' "$DSESS_CONF" 2>/dev/null || echo '{}')"
-  jq -nc --argjson f "$f" --arg o "${DSESS_IDLE_OVERRIDE:-}" '{labels: {}, idleHours: 4, stoppedMin: 10, warnAutoArchive: false} + $f
+  jq -nc --argjson f "$f" --arg o "${DSESS_IDLE_OVERRIDE:-}" '{labels: {}, idleHours: 4, stoppedMin: 10, warnAutoArchive: false, wakeAfterMin: 30} + $f
     | .stoppedMin |= (if type == "number" and . >= 1 then floor else 10 end)
+    | .wakeAfterMin |= (if type == "number" and . >= 1 then floor else 30 end)
     | .warnAutoArchive |= (. == true)
     | .labels |= (if type == "object" then with_entries(select(.value | type == "string")) else {} end)
     | .idleHours |= (if type == "number" and . >= 1 then floor else 4 end)
@@ -258,7 +260,7 @@ dsess_judge() {  # dsess_judge <files> <live> <agents> <activeOrg> <conf> <now> 
         | ($s.awaiting or $s.needsAction or ($st | index("waiting") != null)) as $asks
         | (($s.prs | length) > 0 and ($s.prs | all(.state == "MERGED" or .state == "CLOSED"))) as $prsDone
         | (if $s.lastActivity then ([($now - $s.lastActivity) / 3600 | floor, 0] | max) else null end) as $idleH
-        | (($tails // {}) as $tails | [$s.cli[] as $x | $tails[$x] // empty] | max_by(.mtime) // null) as $t
+        | (($tails // {}) as $tails | [$s.cli[] as $x | $tails[$x] // empty | . + {cli: $x}] | max_by(.mtime) // null) as $t
         | ([$s.lastActivity // 0, ($t.mtime // 0)] | max) as $last
         | (if $last > 0 then ([($now - $last) / 60 | floor, 0] | max) else null end) as $idleM
         | (if $busy then "running"
@@ -282,6 +284,8 @@ dsess_judge() {  # dsess_judge <files> <live> <agents> <activeOrg> <conf> <now> 
                 stopReason: (if $stopped then $t.end else null end),
                 stopKey: (if $stopped then $t.key else null end),
                 stopNote: (if $stopped then $t.note else null end),
+                stopCli: (if $stopped then $t.cli else null end),
+                stopAt: (if $stopped then $t.mtime else null end),
                 userStopped: (($t.end // "") == "user-stopped"),
                 openUrl: "claude://claude.ai/epitaxy/\($s.id)"} ]
     | sort_by(-(.lastActivity // 0)) as $all
@@ -525,6 +529,117 @@ dsess_archive() {
   echo "Queued $added. The Claude app archives them when a session runs the prompt of: deploys desktop-sessions archive --prompt"
 }
 
+# --- Waking stopped sessions -------------------------------------------------------------------------------------------
+# A stopped session (usage limit, API error, a turn cut off; never one the person stopped) gets one "weiter" through
+# the session control inbox (`deploys control send`, lib/x-control.sh), which the deploy-center plugin hands to the
+# session at its next hook. Nothing of the Claude app is written. Due: a usage limit once its reset time has passed
+# (from the "resets 3pm (Area/City)" note; without one, 5 hours after the stop), an API error or a cut-off turn after
+# wakeAfterMin minutes (30, desktop-sessions.json). Each stop point (stopKey) is woken once (wake-state.json). The
+# switch is a launchd job (app.deploycenter.wake, every 10 minutes: `desktop-sessions wake run --yes`), off until on.
+DSESS_WAKE_LABEL="app.deploycenter.wake"
+DSESS_WAKE_STATE="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/wake-state.json"
+
+# dsess_hms <epoch> [zone]: "HH MM SS" of that moment in the zone (else the Mac's). date -r on macOS, -d on Linux.
+dsess_hms() {
+  if [ -n "${2:-}" ]; then TZ="$2" date -r "$1" "+%H %M %S" 2>/dev/null || TZ="$2" date -d "@$1" "+%H %M %S" 2>/dev/null
+  else date -r "$1" "+%H %M %S" 2>/dev/null || date -d "@$1" "+%H %M %S" 2>/dev/null; fi
+}
+
+# dsess_reset_at <stop epoch> <note>: the epoch the limit resets, from "resets 3pm", "resets 11:30am (Area/City)" or
+# "resets Dec 1 at 11am": the first such time of day after the stop, in the note's zone (else the Mac's). Empty when
+# the note names no time.
+dsess_reset_at() {
+  local at="$1" note="$2" h m ap tz="" mid
+  [[ "$note" =~ ([0-9]{1,2})(:([0-9]{2}))?[[:space:]]*([AaPp][Mm]) ]] || return 0
+  h=$((10#${BASH_REMATCH[1]})); m=$((10#${BASH_REMATCH[3]:-0})); ap="${BASH_REMATCH[4]}"
+  [ "$h" -ge 1 ] && [ "$h" -le 12 ] && [ "$m" -le 59 ] || return 0
+  case "$ap" in [Pp]*) [ "$h" = 12 ] || h=$((h + 12)) ;; *) [ "$h" != 12 ] || h=0 ;; esac
+  [[ "$note" =~ \(([A-Za-z_]+/[A-Za-z_/+-]+)\) ]] && tz="${BASH_REMATCH[1]}"
+  local hh mm ss
+  read -r hh mm ss <<<"$(dsess_hms "$at" "$tz")"
+  [ -n "$ss" ] || return 0
+  mid=$((at - 10#$hh * 3600 - 10#$mm * 60 - 10#$ss))
+  m=$((mid + h * 3600 + m * 60)); [ "$m" -gt "$at" ] || m=$((m + 86400))
+  echo "$m"
+}
+
+# dsess_wake_due <snapshot>: [{id, title, folder, account, cli, stopKey, reason, dueAt, due}] of the stopped sessions,
+# without those already woken at this stop point.
+dsess_wake_due() {
+  local snap="$1" now after rows line out="" id at note reason due state
+  now="$(dsess_now)"; after="$(dsess_conf | jq -r .wakeAfterMin)"
+  state='{}'; [ -s "$DSESS_WAKE_STATE" ] && state="$(jq -c 'if type == "object" then . else {} end' "$DSESS_WAKE_STATE" 2>/dev/null || echo '{}')"
+  rows="$(jq -c --argjson st "$state" '.accounts[] | .label as $a | .sessions[]
+      | select(.state == "stopped" and (.userStopped | not) and (.stopCli // "") != "" and (.stopKey // "") != "" and $st[.id] != .stopKey)
+      | {id, title, folder, account: $a, cli: .stopCli, stopKey, reason: .stopReason, note: (.stopNote // ""), at: (.stopAt // 0)}' <<<"$snap")"
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    at="$(jq -r .at <<<"$line")"; note="$(jq -r .note <<<"$line")"; reason="$(jq -r .reason <<<"$line")"
+    if [ "$reason" = limit ]; then due="$(dsess_reset_at "$at" "$note")"; [ -n "$due" ] && due=$((due + 120)) || due=$((at + 5 * 3600))
+    else due=$((at + after * 60)); fi
+    out="$out$(jq -c --argjson d "$due" --argjson now "$now" 'del(.note, .at) + {dueAt: $d, due: ($now >= $d)}' <<<"$line")"$'\n'
+  done <<<"$rows"
+  printf '%s' "$out" | jq -sc 'sort_by(.dueAt)'
+}
+
+# The words handed to a woken session: plain text, read by Claude at its next step.
+DSESS_WAKE_TEXT="weiter: continue the task where you stopped (Deploy Center: the usage limit has reset or the error is some time ago). If the task is finished, say so in one line and stop."
+
+dsess_wake_run() {
+  local yes=0 snap list n line id key cli sent=0
+  while [ $# -gt 0 ]; do case "$1" in --yes) yes=1 ;; *) echo "Usage: deploys desktop-sessions wake run [--yes] [--json]" >&2; return 2 ;; esac; shift; done
+  snap="$(dsess_snapshot)" || return 1
+  list="$(dsess_wake_due "$snap")"
+  if [ "$yes" != 1 ]; then
+    if [ "${json:-0}" = 1 ]; then echo "$list"; return 0; fi
+    n="$(jq length <<<"$list")"
+    [ "$n" -gt 0 ] || { echo "No stopped session to wake."; return 0; }
+    jq -r '.[] | "  \(if .due then "due now" else "at \(.dueAt | strflocaltime("%H:%M"))" end)  \(if .title == "" then .folder else .title end) — \(.account) — \(.reason)"' <<<"$list"
+    echo "Would wake $(jq '[.[] | select(.due)] | length' <<<"$list") now. Add --yes (the job does). A session you stopped yourself is never woken."
+    return 0
+  fi
+  if ! declare -F control_send >/dev/null; then
+    declare -F die >/dev/null || die() { echo "$*" >&2; exit 1; }
+    declare -F die_usage >/dev/null || die_usage() { echo "$*" >&2; exit 2; }
+    # shellcheck source=lib/x-control.sh
+    . "$(dirname "${BASH_SOURCE[0]}")/x-control.sh"
+  fi
+  while IFS=$'\t' read -r id key cli; do
+    [ -n "$id" ] || continue
+    case "$cli" in *[!0-9A-Za-z-]*) continue ;; esac
+    ( control_send "$cli" note "$DSESS_WAKE_TEXT" ) || { echo "Could not hand the message to $id." >&2; continue; }
+    sent=$((sent + 1))
+    mkdir -p "$(dirname "$DSESS_WAKE_STATE")"
+    jq -c --arg i "$id" --arg k "$key" '(if type == "object" then . else {} end) | .[$i] = $k' "$DSESS_WAKE_STATE" 2>/dev/null > "$DSESS_WAKE_STATE.tmp.$$" \
+      || jq -nc --arg i "$id" --arg k "$key" '{($i): $k}' > "$DSESS_WAKE_STATE.tmp.$$"
+    mv "$DSESS_WAKE_STATE.tmp.$$" "$DSESS_WAKE_STATE"
+    declare -F journal_add >/dev/null && journal_add cli desktop-sessions live "Woke stopped session $id" 2>/dev/null || true
+  done < <(jq -r '.[] | select(.due) | [.id, .stopKey, .cli] | @tsv' <<<"$list")
+  if [ "${json:-0}" = 1 ]; then jq -c --argjson n "$sent" '{woken: $n, due: map(select(.due)), later: map(select(.due | not))}' <<<"$list"
+  else echo "Woke $sent (\"weiter\" handed over at the session's next step)."; fi
+}
+
+dsess_wake() {
+  local sub="${1:-status}"; [ $# -eq 0 ] || shift
+  case "$sub" in
+    run) dsess_wake_run "$@" ;;
+    on)
+      declare -F job_on >/dev/null || { echo "Run it through deploys: deploys desktop-sessions wake on" >&2; return 2; }
+      require_write "desktop-sessions wake"
+      job_on "$DSESS_WAKE_LABEL" 600 DeployCenter-wake desktop-sessions wake run --yes
+      echo "Stopped sessions are woken every 10 minutes once their limit reset or the wait is over (wakeAfterMin: $(dsess_conf | jq -r .wakeAfterMin) min)." ;;
+    off)
+      declare -F job_off >/dev/null || { echo "Run it through deploys: deploys desktop-sessions wake off" >&2; return 2; }
+      job_off "$DSESS_WAKE_LABEL"; echo "Stopped sessions are no longer woken." ;;
+    status)
+      local on=false p="${DEPLOYS_LAUNCH_DIR:-$HOME/Library/LaunchAgents}/$DSESS_WAKE_LABEL.plist"
+      [ -f "$p" ] && { ! command -v launchctl >/dev/null 2>&1 || launchctl print "gui/$(id -u)/$DSESS_WAKE_LABEL" >/dev/null 2>&1; } && on=true
+      if [ "${json:-0}" = 1 ]; then dsess_conf | jq -c --argjson on "$on" '{enabled: $on, wakeAfterMin}'
+      else echo "Wake stopped sessions: $([ "$on" = true ] && echo on || echo off)"; fi ;;
+    *) echo "Usage: deploys desktop-sessions wake on|off|status | run [--yes]" >&2; return 2 ;;
+  esac
+}
+
 desktopsessions_main() {
   local sub="list" rest=(); json="${json:-0}"
   DSESS_IDLE_OVERRIDE="${DSESS_IDLE_OVERRIDE:-}"
@@ -544,9 +659,10 @@ desktopsessions_main() {
     config) dsess_conf ;;
     nudge) dsess_nudge "${rest[1]:-status}" ;;
     warn) dsess_warn "${rest[1]:-status}" ;;
+    wake) dsess_wake ${rest[@]+"${rest[@]:1}"} ;;
     close) dsess_close ${rest[@]+"${rest[@]:1}"} ;;
     archive) dsess_archive ${rest[@]+"${rest[@]:1}"} ;;
-    *) echo "Usage: deploys desktop-sessions [--json] [--idle-hours N] | close [--idle-hours N] [--yes] | archive <id…>|--finished|--status|--prompt | config | nudge on|off|status | warn on|off|status" >&2; return 2 ;;
+    *) echo "Usage: deploys desktop-sessions [--json] [--idle-hours N] | close [--idle-hours N] [--yes] | archive <id…>|--finished|--status|--prompt | config | nudge on|off|status | warn on|off|status | wake on|off|status|run [--yes]" >&2; return 2 ;;
   esac
 }
 
