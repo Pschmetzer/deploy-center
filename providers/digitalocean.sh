@@ -395,6 +395,7 @@ digitalocean_deploy_json() {
 digitalocean_status_json() {
   local app="${1:-}" d="${2:-}" id out
   [ -n "$d" ] || die "DigitalOcean: status needs the app and the deployment id"
+  case "$d" in *[!A-Za-z0-9_-]*) die "DigitalOcean: \"$d\" is not a deployment id" ;; esac
   id="$(digitalocean_id_fast "$app")" || die "DigitalOcean app $app not found"
   out="$(digitalocean_call GET "/v2/apps/$id/deployments/$d")" || die "DigitalOcean: could not read deployment $d"
   echo "$out" | jq --arg app "$id" "$DIGITALOCEAN_JQ"'.deployment | deploy_out(null; $app)'
@@ -409,7 +410,7 @@ digitalocean_latest_json() {
 
 # The contract (watch, deploy --wait): deployId<TAB>phase<TAB>state, "none" when there is none.
 # The JSON stays in digitalocean_status_json/_latest_json, and `deploys digitalocean status|latest` prints it.
-DIGITALOCEAN_TSV='if . == null then "none\t\t?" else "\(.id // "none")\t\(.phase // "")\t\(.state // .status // .phase // "?")" end'
+DIGITALOCEAN_TSV='if . == null then "none\t\tnone" else "\(.id // "none")\t\(.phase // "")\t\(.state // .status // .phase // "?")" end'
 digitalocean_status() { local j; j="$(digitalocean_status_json "$@")" || return 1; printf '%s\n' "${j:-null}" | jq -r "$DIGITALOCEAN_TSV"; }
 digitalocean_latest() { local j; j="$(digitalocean_latest_json "$@")" || return 1; printf '%s\n' "${j:-null}" | jq -r "$DIGITALOCEAN_TSV"; }
 digitalocean_cli_status() { digitalocean_status_json "$@"; }
@@ -439,6 +440,7 @@ digitalocean_history() {
 digitalocean_cancel() {
   local app="${1:-}" d="${2:-}" id
   [ -n "$d" ] || die "DigitalOcean: cancel needs the app and the deployment id"
+  case "$d" in *[!A-Za-z0-9_-]*) die "DigitalOcean: \"$d\" is not a deployment id" ;; esac
   id="$(digitalocean_id_of "$app")" || die "DigitalOcean app $app not found"
   digitalocean_call POST "/v2/apps/$id/deployments/$d/cancel" >/dev/null || die "DigitalOcean: could not cancel $d"
   jq -nc --arg d "$d" '{id:$d, state:"CANCELED", phase:"canceled", message:"DigitalOcean: deployment \($d) canceled"}'
@@ -504,6 +506,7 @@ digitalocean_logs() {
     *[!0-9]*) d="$1"; shift ;;
     *) n="$1"; shift ;;
   esac; done
+  case "$d$only" in *[!A-Za-z0-9_-]*) die "DigitalOcean: \"$d$only\" is not a deployment id or component name" ;; esac
   id="$(digitalocean_id_of "$app")" || die "DigitalOcean app $app not found"
   if [ -n "$d" ]; then
     dep="$(digitalocean_call GET "/v2/apps/$id/deployments/$d")" || die "DigitalOcean: could not read deployment $d"

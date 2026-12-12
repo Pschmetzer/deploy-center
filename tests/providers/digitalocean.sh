@@ -230,7 +230,7 @@ expect "status: needs the app" "$rc" 1
 expect "latest" "$(digitalocean_latest_json shop | jq -c '[.id, .phase]')" '["d-shop-3","building"]'
 expect "latest: the contract line" "$(digitalocean_latest shop | cut -f1,2)" "d-shop-3	building"
 expect "latest: none" "$(digitalocean_latest_json image)" null
-expect "latest: none, as the contract line" "$(digitalocean_latest image)" "none		?"
+expect "latest: none, as the contract line" "$(digitalocean_latest image)" "none		none"
 expect "has: gives the id" "$(digitalocean_has shop)" "app-shop"
 out="$(digitalocean_cancel shop d-shop-3)"
 expect "cancel: posted" "$(calls 'curl POST .*/v2/apps/app-shop/deployments/d-shop-3/cancel')" 1

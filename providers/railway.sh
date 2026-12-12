@@ -81,7 +81,7 @@ RAILWAY_JQ='
     elif test("^(REMOVED|REMOVING|SKIPPED)$") then "canceled"
     else null end;
   def host($d): ($d.staticUrl // null) | if . then sub("^https?://";"") else null end;
-  def dep_line: if . == null then "none\t\t?" else "\(.id)\t\(.status | phase // "")\t\(.status)" end;
+  def dep_line: if . == null then "none\t\tnone" else "\(.id)\t\(.status | phase // "")\t\(.status)" end;
 '
 
 railway_meta() {
@@ -198,20 +198,31 @@ railway_deploy_json() {
 
 railway_status() {
   local id="$1" dep="${2:-}" d line
-  [ -n "$dep" ] || die "Usage: status <service id> <deployment id>"
+  case "$dep" in ''|*[!A-Za-z0-9-]*) die "Usage: status <service id> <deployment id>" ;; esac
   d="$(railway_deploys "$id")" || die "Railway: could not read the deployments of $id"
   line="$(printf '%s' "$d" | jq -r --arg d "$dep" "$RAILWAY_JQ"'(map(select(.id == $d)) | .[0]) // null | dep_line')"
-  [ "$line" != "$(printf 'none\t\t?')" ] || die "Railway: deployment $dep is not among the newest of $id"
+  [ "$line" != "$(printf 'none\t\tnone')" ] || die "Railway: deployment $dep is not among the newest of $id"
   printf '%s\n' "$line"
 }
-railway_cli_status() { railway_deploys "$1" | jq --arg d "$2" '.[] | select(.id == $d)'; }
+railway_cli_status() {
+  local d one
+  case "${2:-}" in ''|*[!A-Za-z0-9-]*) die "Usage: status <service id> <deployment id>" ;; esac
+  d="$(railway_deploys "${1:-}")" || die "Railway: could not read the deployments of ${1:-}"
+  one="$(printf '%s' "$d" | jq --arg d "$2" '[.[] | select(.id == $d)][0] // empty')"
+  [ -n "$one" ] || die "Railway: deployment $2 is not among the newest of $1"
+  printf '%s\n' "$one"
+}
 
 railway_latest() {
   local d
   d="$(railway_deploys "$1")" || die "Railway: could not read the deployments of $1"
   printf '%s' "$d" | jq -r "$RAILWAY_JQ"'.[0] // null | dep_line'
 }
-railway_cli_latest() { railway_deploys "$1" | jq '.[0] // null'; }
+railway_cli_latest() {
+  local d
+  d="$(railway_deploys "${1:-}")" || die "Railway: could not read the deployments of ${1:-}"
+  printf '%s' "$d" | jq '.[0] // null'
+}
 
 railway_cancel() {
   local dep="${2:-}"
@@ -250,13 +261,18 @@ railway_logs() {
   printf '%s' "$out" | jq -r --argjson n "$((lines + 0))" '(.buildLogs // []) | map(.message // "") | .[-$n:] | .[]'
 }
 
+# The service's address, or its page at Railway (with --dashboard, or when it has no public domain).
 railway_url() {
-  local items
+  local items u
+  railway_ids "${1:-}" || die "Railway: \"${1:-}\" is not a service id (<service id>:<environment id>)"
   items="$(railway_items)" || die "Could not read Railway services"
-  printf '%s' "$items" | jq -r --arg i "$1" --arg dash "${2:-}" "$RAILWAY_JQ"'
-    map(select((.sid + ":" + .eid) == $i)) | .[0] // empty
-    | if $dash == "--dashboard" then "https://railway.com/project/" + .projectId + "/service/" + .sid + "?environmentId=" + .eid
-      else (host(.dep // {}) | if . then "https://" + . else "https://railway.com/project/" + $i end) end' | head -n 1
+  u="$(printf '%s' "$items" | jq -r --arg i "$1" --arg dash "${2:-}" "$RAILWAY_JQ"'
+    map(select((.sid + ":" + .eid) == $i)) | .[0] // empty | . as $x
+    | ("https://railway.com/project/" + $x.projectId + "/service/" + $x.sid + "?environmentId=" + $x.eid) as $page
+    | if $dash == "--dashboard" then $page
+      else (host($x.dep // {}) | if . then "https://" + . else $page end) end' | head -n 1)"
+  [ -n "$u" ] || die "Railway: no service $1"
+  printf '%s\n' "$u"
 }
 
 railway_setup_hint() { echo "pbpaste | deploys railway set-key   (an account or workspace token from railway.com/account/tokens, or set RAILWAY_API_TOKEN)"; }

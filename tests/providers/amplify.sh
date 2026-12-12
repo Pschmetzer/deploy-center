@@ -259,7 +259,7 @@ routes "amplify list-apps . apps.json" "amplify list-branches d1shop0001 branche
 out="$(amp latest Shop 2>&1)"; rc=$?
 expect "latest: none is null (people)" "$rc:$out" "0:null"
 out="$(bash -c '. ./providers/amplify.sh; amplify_latest Shop' 2>&1)"; rc=$?
-expect "latest: none is the contract's none line" "$rc:$out" "0:none		?"
+expect "latest: none is the contract's none line" "$rc:$out" "0:none		none"
 
 # --- history: the last jobs as a table (deploys history) ---
 routes "${STD[@]}"
