@@ -119,7 +119,7 @@ A user who runs a deploy by hand in the terminal is not asked: the hooks see onl
 
 ## Session control
 
-Option `session_control` (off by default) turns on two things. The first is a heartbeat: each session
+Option `session_control` (off by default; `DEPLOYS_SESSION_CONTROL=1` in the environment does the same) turns on two things. The first is a heartbeat: each session
 writes a small JSON file to `~/.config/deploys/control/sessions/` with its folder, its state, the last
 step and, while a Bash call runs, its command and start time. Nothing leaves the Mac, and the hook starts
 nothing. `deploys control list` reads these files and marks a session stuck when one Bash call runs
