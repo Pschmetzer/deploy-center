@@ -6,6 +6,7 @@
 #   deploys prs schedule on|off                           that pass every 5 minutes (launchd); the first one only reports
 #   deploys prs set autoResolve|autoMerge|mergeWithoutChecks on|off
 #   deploys prs set perRun|perDay|mergesPerRun <n>        caps (0 = no cap)
+#   deploys prs set readyDrafts on|off                    drafts are marked ready, then checked and merged like the rest
 #   deploys prs allow|deny|unlist <owner/name>            limit it to some repos, or leave some out
 #   deploys prs check <owner/name> "<command>"|off        check on this Mac instead of CI, then merge (lib/prscheck.sh)
 #
@@ -36,7 +37,7 @@ prs_conf() {  # the settings with their defaults; a number that is not one falls
   { cat "$PRS_FILE" 2>/dev/null || echo '{}'; } | jq -c '(if type == "object" then . else {} end) as $f
     | def n($k; $d): ($f[$k] | if type == "number" and . >= 0 then floor else $d end);
       def b($k): ($f[$k] == true);
-      {autoResolve: b("autoResolve"), autoMerge: b("autoMerge"), mergeWithoutChecks: b("mergeWithoutChecks"),
+      {autoResolve: b("autoResolve"), autoMerge: b("autoMerge"), mergeWithoutChecks: b("mergeWithoutChecks"), readyDrafts: b("readyDrafts"),
        perRun: n("perRun"; 2), perDay: n("perDay"; 8), mergesPerRun: n("mergesPerRun"; 10),
        allow: ([$f.allow[]? | strings] | unique), deny: ([$f.deny[]? | strings] | unique),
        localCheck: ($f.localCheck | if type == "object" then with_entries(select(.value | type == "object" and (.run | type == "string"))) else {} end)}' 2>/dev/null \
@@ -50,7 +51,7 @@ prs_scheduled() { [ -f "$(job_plist "$PRS_LABEL")" ] && launchctl print "gui/$(i
 
 prs_query() {
   cat <<'GRAPHQL'
-query($q:String!){viewer{login} search(type:ISSUE,query:$q,first:100){issueCount nodes{... on PullRequest{
+query($q:String!,$after:String){viewer{login} search(type:ISSUE,query:$q,first:100,after:$after){issueCount pageInfo{hasNextPage endCursor} nodes{... on PullRequest{
  number title url isDraft mergeable mergeStateStatus reviewDecision baseRefName headRefName headRefOid isCrossRepository updatedAt
  repository{nameWithOwner mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}
  commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}}
@@ -59,10 +60,19 @@ GRAPHQL
 
 # The raw answer of GitHub, or {"error": "…"}.
 prs_fetch() {
-  local out
-  if out="$(gh api graphql -f query="$(prs_query)" -f q="is:pr is:open author:@me archived:false sort:updated-desc" 2>&1)" \
-     && jq -e '.data.search' >/dev/null 2>&1 <<<"$out"; then
-    jq -c '.data' <<<"$out"
+  # Pages of 100, up to PRS_PAGES (10, GitHub search stops at 1000): more than 100 open pull requests are all seen.
+  local out page all="" after="" i=0
+  while [ "$i" -lt "${PRS_PAGES:-10}" ]; do
+    if page="$(gh api graphql -f query="$(prs_query)" -f q="is:pr is:open author:@me archived:false sort:updated-desc" ${after:+-f after="$after"} 2>&1)" \
+       && jq -e '.data.search' >/dev/null 2>&1 <<<"$page"; then
+      if [ -z "$all" ]; then all="$(jq -c '.data' <<<"$page")"
+      else all="$(jq -c --argjson p "$(jq -c '.data.search.nodes' <<<"$page")" '.search.nodes += $p' <<<"$all")"; fi
+      jq -e '.data.search.pageInfo.hasNextPage == true' >/dev/null 2>&1 <<<"$page" || break
+      after="$(jq -r '.data.search.pageInfo.endCursor' <<<"$page")"; i=$((i + 1))
+    else out="$page"; all=""; break; fi
+  done
+  if [ -n "$all" ]; then
+    printf '%s\n' "$all"
   else
     jq -cn --arg e "$(printf '%s' "$out" | head -c 300)" '{error: (if $e == "" then "no answer from gh" else $e end)}'
   fi
@@ -139,13 +149,13 @@ prs_print() {  # stdin: the JSON of prs_report
 prs_set() {  # prs_set <key> <value>
   local v
   case "$1" in
-    autoResolve|autoMerge|mergeWithoutChecks)
+    autoResolve|autoMerge|mergeWithoutChecks|readyDrafts)
       case "${2:-}" in on|true|1) v=true ;; off|false|0) v=false ;; *) die_usage "deploys prs set $1 on|off" ;; esac
       prs_conf | jq --arg k "$1" --argjson v "$v" '.[$k] = $v' | prs_save ;;
     perRun|perDay|mergesPerRun)
       [[ "${2:-}" =~ ^[0-9]{1,4}$ ]] || die_usage "deploys prs set $1 <number, 0-9999 (0 = no cap)>"
       prs_conf | jq --arg k "$1" --argjson v "$((10#$2))" '.[$k] = $v' | prs_save ;;
-    *) die_usage "deploys prs set autoResolve|autoMerge|mergeWithoutChecks on|off | perRun|perDay|mergesPerRun <n>" ;;
+    *) die_usage "deploys prs set autoResolve|autoMerge|mergeWithoutChecks|readyDrafts on|off | perRun|perDay|mergesPerRun <n>" ;;
   esac
   prs_conf | jq -r '"Resolve: \(if .autoResolve then "on" else "off" end), merge: \(if .autoMerge then "on" else "off" end), without checks: \(if .mergeWithoutChecks then "yes" else "no" end), caps: \(.perRun) per pass, \(.perDay) per day, \(.mergesPerRun) merges per pass"'
 }

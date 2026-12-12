@@ -43,6 +43,10 @@ import AppKit
     expect("24-4 stuck first", lines.first ?? "nil", L("shop – hangs", "shop – hängt"))
     expect("24-4 longest waiting next", lines.dropFirst().first ?? "nil", L("shop – waits 12 min", "shop – wartet seit 12 min"))
     expect("24-4 nothing to say", SessionControlText.menuLines([busy]).count, 0)
+    // Two sessions in one folder give the same text: the menu tells them apart by session.
+    let twin1 = controlSession("t1", state: "waiting", idleS: 300), twin2 = controlSession("t2", state: "waiting", idleS: 300)
+    expect("24-4 same text twice", Set(SessionControlText.menuLines([twin1, twin2])).count, 1)
+    expect("24-4 one identity each", Set(SessionControlText.menuItems([twin1, twin2]).map(\.id)).count, 2)
 }
 
 @MainActor func suite_round24_handed() {

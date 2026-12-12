@@ -44,9 +44,9 @@ handover_from() {
     | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t <= $now) ] as $all
     | ($all | map(select(.result == "ack"))) as $acks
     | ($all | map(select(started or .result == "failed")) | group_by(key)
-       | map(sort_by(.t) | last | select(.result == "failed") | (.name // "" | clean) as $n | .t as $ft
+       | map(sort_by(.t) | last | select(.result == "failed") | (.name // "" | clean) as $n | (.platform // "" | clean) as $pf | .t as $ft
            | {project: key, failedAt: .at, t: .t, detail: ((.detail // "") | clean),
-              ack: ([$acks[] | select((.name // "" | clean) == $n and .t >= $ft)] | sort_by(.t) | last
+              ack: ([$acks[] | select((.name // "" | clean) == $n and .t >= $ft and ((.platform // "cli" | clean | ascii_downcase) as $ap | $ap == "cli" or $ap == ($pf | ascii_downcase)))] | sort_by(.t) | last
                     | if . == null then null else {at: .at, text: ((.detail // "") | clean)} end)})
        | sort_by(-.t) | map(del(.t))) as $open
     | ($all | map(select(.t >= $since)) | sort_by(-.t)) as $l

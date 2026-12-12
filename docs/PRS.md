@@ -69,10 +69,10 @@ until a run passes or one pull request is left. That one gets `failure` and stay
 the base alone already fails, no pull request is blamed. Pull requests checked together on the newest base are the
 point: two that pass alone but break each other never both reach the base.
 
-`deploys prs check auto` sets this up for every repo you pushed to in the last 30 days (yours and your
-organisations'), reading the command from the repo: `package.json` scripts (typecheck, lint, test, build), `Package.swift`,
+`deploys prs check auto` lists what it would set up; `deploys prs check auto --yes` does it, for every repo pushed to
+in the last 30 days (yours, and your organisations' whoever pushed) or with your open pull requests (not drafts), reading the command from the repo: `package.json` scripts (typecheck, lint, test, build), `Package.swift`,
 a `Makefile` with `test`, or Python tests. A repo with nothing to run is merged once it merges cleanly. It also adds the
-ruleset below where GitHub allows it.
+ruleset below where GitHub allows it; `deploys prs check <owner/name> off` removes that ruleset again.
 
 A pull request the check fails is never closed and never force-pushed. Claude on this Mac merges the base into its
 branch, fixes what the check found and pushes a normal commit; the next pass checks it again. When that does not work

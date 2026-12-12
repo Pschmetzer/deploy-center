@@ -122,6 +122,8 @@ holding an open pull request, stopped (limit, error, cut off) or showing a tool 
   after checking again that the pid is still that session's process). Without `--yes` it only lists. The menu has
   "End finished sessions" and asks first.
 
+The threshold is also a stepper (1 to 48 hours) in Settings; it reads and writes `idleHours` in `desktop-sessions.json`, so the CLI, the MCP server and the menu use the same value and the other keys (`labels`, `stoppedMin`) stay.
+
 Ending only stops the process, which frees memory. It never writes the app's JSON and never sets `isArchived`:
 archiving in the sidebar stays with the Claude app. There is no timer, LaunchAgent or loop; nothing runs unless you
 (or a client you confirmed) ask.

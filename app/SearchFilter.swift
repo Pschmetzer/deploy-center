@@ -16,9 +16,29 @@ enum SearchFilter {
         if q.text.isEmpty { return true }
         // In demo mode only the stand-in counts: typing a real name must not find the project.
         if Demo.on { return Row.matches(Demo.mask(i.name), q.text) }
-        return Row.matches(i.name, q.text) || Row.matches(i.detail, q.text) || Row.matches(i.domain ?? "", q.text)
-            || Row.matches(note ?? "", q.text) || Row.matches(i.ref ?? "", q.text)
-            || Row.matches(i.headMsg ?? "", q.text) || Row.matches(i.lastMsg ?? "", q.text)
+        return folded(i, note: note).contains(Self.fold(q.text))
+    }
+
+    /// In demo mode `repo:` finds nothing on purpose (real repo names must not be searchable); say so, so an empty list is not a mystery.
+    static func demoRepoHint(_ q: SearchQuery) -> String? {
+        guard Demo.on, q.repo != nil else { return nil }
+        return L("Demo mode: repo: finds nothing, so real repo names stay hidden. Turn demo mode off (⇧⌘D) to search by repo.",
+                 "Demo-Modus: repo: findet nichts, damit echte Repo-Namen verborgen bleiben. Schalte den Demo-Modus aus (⇧⌘D), um nach Repos zu suchen.")
+    }
+
+    static func fold(_ s: String) -> String { s.folding(options: Row.matchOptions, locale: nil) }
+
+    /// The searchable text of a row, folded (case and accents) once and kept: a keystroke in the search box then
+    /// folds the typed word only, not seven fields of every row. Rebuilt when any of the texts changes.
+    private static var foldedCache: [String: (raw: String, folded: String)] = [:]
+    private static func folded(_ i: Item, note: String?) -> String {
+        let raw = [i.name, i.detail, i.domain ?? "", note ?? "", i.ref ?? "", i.headMsg ?? "", i.lastMsg ?? ""].joined(separator: "\u{1F}")
+        let key = Store.key(i)
+        if let hit = foldedCache[key], hit.raw == raw { return hit.folded }
+        let f = fold(raw)
+        if foldedCache.count > 5000 { foldedCache.removeAll() }
+        foldedCache[key] = (raw, f)
+        return f
     }
 
     /// How many of `items` a saved search would show.

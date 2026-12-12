@@ -18,4 +18,4 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 ## Hauptfenster
 
 9. ⌥⌘G öffnet das Repo der hervorgehobenen Zeile bei seinem Git-Host (wie „Repo öffnen“ im Menü). Status: PR (`ListKeys.repoURL`; im Demo-Modus aus wie im Menü, sonst ein Ton).
-10. ⌥⌘K prüft die Seite der hervorgehobenen Zeile jetzt (eine Anfrage, nichts wird deployt). Status: PR (`ListKeys.canCheckSite`; das Ergebnis kommt als Meldung wie im Menü).
+10. ⇧⌥⌘K (⌥⌘K ist der globale Hotkey der Befehlspalette) prüft die Seite der hervorgehobenen Zeile jetzt (eine Anfrage, nichts wird deployt). Status: PR (`ListKeys.canCheckSite`; das Ergebnis kommt als Meldung wie im Menü).

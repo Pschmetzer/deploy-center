@@ -16,7 +16,32 @@ struct ErrorPattern: Equatable {
 
 enum ErrorPatterns {
     /// The most specific first: the first pattern with a match in the text wins.
-    static var all: [ErrorPattern] {[
+    static let all: [ErrorPattern] = [
+        // Render
+        ErrorPattern(id: "render-port",
+                     needles: ["no open ports detected", "port scan timeout"],
+                     title: L("Render found no open port", "Render findet keinen offenen Port"),
+                     hint: L("A web service has to listen on 0.0.0.0 and on the port in the PORT variable. Start the server with that port and host, then deploy again.",
+                             "Ein Web-Service muss auf 0.0.0.0 und dem Port aus der Variable PORT lauschen. Den Server mit diesem Port und Host starten, dann neu deployen."),
+                     command: nil),
+        ErrorPattern(id: "render-health",
+                     needles: ["health check failed", "health check timed out", "failed health check"],
+                     title: L("The health check failed", "Der Health-Check ist fehlgeschlagen"),
+                     hint: L("The new version did not answer on the health check path in time. Check that the path exists and returns 200, and look at the start of the log for an error.",
+                             "Die neue Version hat auf dem Health-Check-Pfad nicht rechtzeitig geantwortet. Prüfen, ob der Pfad existiert und 200 liefert, und am Anfang des Logs nach einem Fehler schauen."),
+                     command: nil),
+        ErrorPattern(id: "render-exit",
+                     needles: ["exited with status 1", "exited with status 127", "exit status 1"],
+                     title: L("The start command exited", "Der Startbefehl hat sich beendet"),
+                     hint: L("The app stopped right after it started. The lines above this message say why; often a missing environment variable or a failed import.",
+                             "Die App hat sich gleich nach dem Start beendet. Die Zeilen darüber sagen warum; oft fehlt eine Umgebungsvariable oder ein Import schlägt fehl."),
+                     command: nil),
+        ErrorPattern(id: "missing-script",
+                     needles: ["missing script: \"build\"", "missing script: build", "missing script: \"start\"", "missing script: start"],
+                     title: L("package.json has no such script", "package.json hat dieses Skript nicht"),
+                     hint: L("The build or start command calls an npm script that does not exist. Add it under scripts in package.json, or change the command at the host.",
+                             "Der Build- oder Startbefehl ruft ein npm-Skript auf, das es nicht gibt. Unter scripts in package.json ergänzen oder den Befehl beim Host ändern."),
+                     command: nil),
         ErrorPattern(id: "lockfile",
                      needles: ["err_pnpm_outdated_lockfile", "lockfile is not up to date", "frozen-lockfile", "npm ci can only install", "package-lock.json and package.json are not in sync", "yarn.lock needs to be updated"],
                      title: L("The lockfile is out of date", "Die Lock-Datei ist veraltet"),
@@ -95,7 +120,7 @@ enum ErrorPatterns {
                      hint: L("The build could not reach a server by name: a typo in a URL, a private registry, or a short network failure. Check the name, then build again.",
                              "Der Build erreichte einen Server nicht per Name: ein Tippfehler in einer URL, eine private Registry oder ein kurzer Netzausfall. Den Namen prüfen, dann neu bauen."),
                      command: nil),
-    ]}
+    ]
 
     /// The first known pattern in a log or error text; nil when none matches.
     static func match(_ text: String) -> ErrorPattern? {

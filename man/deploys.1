@@ -1,4 +1,4 @@
-.TH DEPLOYS 1 "2026-11-28" "deploys 0.16.0" "Deploy Center"
+.TH DEPLOYS 1 "2026-12-12" "deploys 0.17.0" "Deploy Center"
 .SH NAME
 deploys \- turn off auto\-deploy on Vercel, Render and the other platforms in providers/ (deploys providers), then deploy by hand
 .SH SYNOPSIS
@@ -92,7 +92,7 @@ No key is ever printed.
   deploys streak [\-\-days 90] [\-\-project <p>]   deploys in a row without a failure, per project
   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
   deploys clean [\-\-root <dir>] [\-\-worktrees] [\-\-yes] | clean schedule on|off   free disk space in old worktrees (a report without \-\-yes)
-  deploys disk [\-\-refresh] | disk free [\-\-yes] | disk schedule on|off|status   where the disk space goes; free caches that come back (a report without \-\-yes)
+  deploys disk [\-\-refresh] | disk free [\-\-yes] | disk schedule on|off|status | disk large | disk apps | disk idle   where the disk space goes; free caches that come back (a report without \-\-yes); the biggest files and the apps; idle folders with a delete recommendation
   deploys repos status|sync [\-\-yes]|last|schedule on|off|stranded|rescue <dir>|rescue \-\-auto|clean [\-\-yes]   checkouts on top of origin/main; rescue left\-behind work (docs/REPOS.md)
   deploys quiet\-days [\-\-days 30] [\-\-project <p>]   days (UTC) without a deploy and without a failure
   deploys journal\-check [\-\-limit 50]        the journal line by line: broken, future, unknown result, out of order, doubles
@@ -149,7 +149,7 @@ No key is ever printed.
   deploys guard status [\-\-json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
 
   deploys config [\-\-json] [\-\-refresh]       the effective config, and where each value came from
-  deploys team add|remove <owner/repo> | list | refresh | journal   repos whose deploy\-center.json counts
+  deploys team add|remove <owner/repo> | list | refresh | journal | ask <project>   shared repos; ask: what a deploy still needs
   deploys team init <owner/repo>            print a deploy\-center.json for that repo from this Mac's settings (writes nothing)
   deploys hooks install|uninstall|status [<repo>]  the pre\-push check (integrations/hooks) in a repo,
                                             after a pre\-push that is there already (core.hooksPath counts)
@@ -279,6 +279,15 @@ seconds the disk map may scan (default 1800)
 .TP
 .B DEPLOYS_DISK_DUPES_TIMEOUT
 seconds deploys disk dupes may search for big files (default 1800)
+.TP
+.B DEPLOYS_IDLE_MIN_MB
+idle folders smaller than this are left out of deploys disk idle (default 100); idleDays in disk.json sets the default days (14)
+.TP
+.B DEPLOYS_DISK_LARGE_TIMEOUT
+seconds deploys disk large may search for big files (default 1800)
+.TP
+.B DEPLOYS_DISK_UNUSED_DAYS
+days without use before deploys disk apps calls an app unused (default 90)
 .TP
 .B DEPLOYS_DEPS_DAYS
 days a dependency folder (node_modules, .next …) must be untouched before deploys disk offers it (default 14)

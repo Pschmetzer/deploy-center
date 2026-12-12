@@ -59,7 +59,7 @@ import AppKit
 @MainActor func suite_round22_totals() {
     // 7: the sessions added up, from two with figures on.
     let a = controlSession20("a", extra: #","cpu":120.4,"mb":1024"#), b = controlSession20("b", extra: #","cpu":200,"mb":2048"#)
-    expect("22-7 totals", SessionControlText.totals([a, b]) ?? "nil", L("All sessions: ", "Alle Sitzungen: ") + "CPU 320 % · " + PerfText.gb(3072))
+    expect("22-7 totals", SessionControlText.totals([a, b]) ?? "nil", SessionControlText.totalsPrefix(2) + "CPU 320 % · " + PerfText.gb(3072))
     expect("22-7 one session: none", SessionControlText.totals([a]) ?? "nil", "nil")
     expect("22-7 no figures", SessionControlText.totals([controlSession20("a"), controlSession20("b")]) ?? "nil", "nil")
 }

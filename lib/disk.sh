@@ -9,6 +9,7 @@
 #   deploys disk clear compress [--yes]        transparent APFS compression of projects idle for 30 days: lib/diskcompress.sh
 #   deploys disk clear archive-projects [--yes] | disk restore [<name>]   idle, fully pushed checkouts: lib/diskarchive.sh
 #   deploys disk map [--refresh] [--json]      where all the space goes: every folder of 0.5 GB and more, with its kind; dupes: lib/diskdupes.sh
+#   deploys disk idle [--days 14] [--json] | disk idle apply <folder> [--yes]   idle project folders, rated, with a plan: lib/diskidle.sh
 #   deploys disk auto-all [on|off]             the perf agent also clears old Claude things, daily (with backups)
 #   deploys disk transcript-days [<n>]         after how many days Claude Code transcripts go (default 14)
 #   deploys disk history [--json]              the free space once an hour (90 days), GB/day over 7 days, days until full
@@ -440,9 +441,9 @@ disk_run_step() {  # disk_run_step <id>
     simulators) disk_sim_free ;;
     worktrees-done)
       local l wt repo rc=0; l="$(disk_done_worktrees)"
+      # Clean as git sees it, but .env and other ignored files go to the backup folder first, as for old worktrees.
       if [ -n "$l" ]; then while IFS=$'\t' read -r wt repo; do
-        git -C "$repo" worktree remove --force "$wt" || rc=1
-        git -C "$repo" worktree prune 2>/dev/null || true
+        disk_retire_worktree "$wt" "$repo" || { echo "kept $wt: backup or removal failed"; rc=1; }
       done <<<"$l"; fi
       return "$rc" ;;
     worktrees-old)
@@ -586,7 +587,7 @@ disk_detach() {  # disk_detach <log> <deploys args>...
 
 # One run of the perf agent (every minute): every 10 minutes a look at the free space; below minFreeGB (and at most
 # every everyHours) `disk free --yes --auto` in the background. Once a day a fresh report for the app, at low priority,
-# and (on another tick) a fresh `disk map`.
+# and (on another tick) a fresh `disk map`, then (on a later one) the large files and apps (lib/disklarge.sh) and the idle folders (lib/diskidle.sh).
 disk_tick() {
   local now last
   now="$(disk_now)"
@@ -602,7 +603,9 @@ disk_tick() {
     DEPLOYS_DISK_TIMEOUT="${DEPLOYS_DISK_TICK_TIMEOUT:-2400}" disk_detach /dev/null disk --refresh
     return 0
   fi
-  disk_map_due && disk_map_bg
+  if disk_map_due; then disk_map_bg; return 0; fi
+  if declare -F disk_large_due >/dev/null && disk_large_due; then disk_large_bg; return 0; fi  # lib/disklarge.sh: large files and apps, once a day
+  ! declare -F disk_idle_due >/dev/null || ! disk_idle_due || disk_idle_bg  # lib/diskidle.sh: the list only, never a plan
   return 0
 }
 
@@ -662,9 +665,9 @@ disk_clear_run() {
       return 0 ;;
     worktrees-merged)
       local l wt repo rc=0; l="$(disk_done_worktrees named)"
+      # Clean as git sees it, but .env and other ignored files go to the backup folder first, as for old worktrees.
       if [ -n "$l" ]; then while IFS=$'\t' read -r wt repo; do
-        git -C "$repo" worktree remove --force "$wt" || rc=1
-        git -C "$repo" worktree prune 2>/dev/null || true
+        disk_retire_worktree "$wt" "$repo" || { echo "kept $wt: backup or removal failed"; rc=1; }
       done <<<"$l"; fi
       return "$rc" ;;
     worktrees-idle)
@@ -727,6 +730,9 @@ disk_main() {
     free) shift; disk_free_main "$@"; return ;;
     clear) shift; case " $* " in *" sim-runtimes "*|*" docker-volumes "*|*" hf-old "*) disk_clear_more "$@" ;; *" dedupe "*) disk_dedupe_main "$@" ;; *" compress "*) disk_compress_main "$@" ;; *" archive-projects "*) disk_archive_main "$@" ;; *) disk_clear_main "$@" ;; esac; return ;;
     dupes) shift; disk_dupes_main "$@"; return ;;
+    idle) shift; declare -F disk_idle_main >/dev/null || die "lib/diskidle.sh is missing next to deploys."; disk_idle_main "$@"; return ;;
+    large|apps|large-scan) declare -F disk_large_main >/dev/null || die "lib/disklarge.sh is missing next to deploys."
+      case "$1" in large) shift; disk_large_main "$@" ;; apps) shift; disk_apps_main "$@" ;; *) disk_large_scan ;; esac; return ;;
     restore) shift; disk_restore_main "$@"; return ;;
     old-worktrees) local x sc=claude; for x in "${@:2}"; do case "$x" in --json) ;; --named) sc=named ;; *) die "Usage: deploys disk old-worktrees [--named] [--json]" ;; esac; done
       if [ "${json:-0}" = 1 ]; then disk_old_worktrees "$sc" | jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {status:.[0], reason:.[1], path:.[2], repo:.[3]})'
@@ -736,8 +742,9 @@ disk_main() {
     auto-all)
       case "${2:-}" in
         "") [ "$(disk_cfg .autoAll)" = true ] && echo on || echo off; return 0 ;;
+        # On also turns on the automatic run below the free-space limit; off turns that off again only when on did it.
         on|off) mkdir -p "$CONFIG_DIR"; [ -f "$CONFIG_DIR/disk.json" ] || echo '{}' > "$CONFIG_DIR/disk.json"
-          jq --argjson v "$([ "$2" = on ] && echo true || echo false)" '.autoAll = $v | if $v then .auto = true else . end' "$CONFIG_DIR/disk.json" > "$CONFIG_DIR/disk.json.new" && mv -f "$CONFIG_DIR/disk.json.new" "$CONFIG_DIR/disk.json"
+          jq --argjson v "$([ "$2" = on ] && echo true || echo false)" '.autoAll = $v | if $v then (if .auto == true then . else .auto = true | .autoByAll = true end) else (if .autoByAll then .auto = false else . end) | del(.autoByAll) end' "$CONFIG_DIR/disk.json" > "$CONFIG_DIR/disk.json.new" && mv -f "$CONFIG_DIR/disk.json.new" "$CONFIG_DIR/disk.json"
           [ "$2" = on ] && echo "On: once a day, and when space runs low, the perf agent also deletes old Claude transcripts, unused worktrees (changes and .env backed up) and node_modules of idle projects." || echo "Off: those go only by click."
           return 0 ;;
         *) die "Usage: deploys disk auto-all [on|off]" ;;

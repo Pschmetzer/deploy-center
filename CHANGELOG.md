@@ -7,19 +7,93 @@
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.
 
 - Disk: your own scratch folders (`"scratchDirs": ["~/.cache/myproj-*"]` in disk.json) go with the daily cleanup once unused for the set days; folders in use, a running Postgres, links and unpushed git work stay.
+- Mac app, nothing connected: the window says "Nothing connected yet" with a button per platform (and "Don't use"), the tabs show a dash and a warning sign instead of 0, the footer says "Connect a platform first", and the savings and cost bars stay away. Setup screens re-check with a spinner and a result line, run `vercel login`, `brew install jq` and `xcode-select --install` in Terminal on one click, tell a wrong Render key from no network and a locked keychain, explain what connecting does, and have a "?" help. ⌘R re-checks the access when something is missing; 401/403 offer "Connect again". The first-start guide also starts with "Connect platforms".
+- Mac app, search and keys: the search field explains itself (prompt and "?"), `"a phrase"` in quotes, "Did you mean is:failed?" for typos, ↓ or Tab moves into the list. New row keys: ⌥⌘↩ deploy (asks first), ⌥⌘. cancel, ⌥⌘R retry, ⌥⌘H hide; a key that cannot act says so instead of beeping. The deploy question lists each project with "Remove", offers "Preview instead", copies the list and confirms with ⌘↩; the name and migration questions keep their button grey until the name is typed or the box ticked. "Go live" is the one phrase for putting a project live.
+## 0.17.0 - 2026-12-12
+
+### Highlights
+
+- Finished Claude sessions: `deploys desktop-sessions` lists them across every account, `close` ends their processes after your yes (app menu, CLI, MCP), and the idle hours are a stepper in Settings.
+- Team: a shared deploy freeze, expiring approvals, `deploys team ask`, and the digest names who deployed what.
+- Notifications: e-mail over SMTP, deploy posts to Slack, Teams, Discord, Telegram and ntfy, reminders and more events in `watch.sh`.
+- Disk: idle folders with a delete recommendation, large files and apps, and cleanups for node_modules duplicates, Hugging Face revisions and old projects.
+- Claude Code sessions: more search filters, `deploys control` history and alerts, and lighter background polling on battery.
+
+- `deploys clean --worktrees` (and the disk clean-up step that runs it) copies a merged worktree's `.env` and other ignored files to the backup folder before removing it; `git worktree remove` deleted them. `deploys snooze --until` stores exactly the time given (it could be a second later)
+- `deploys disk clear docker-volumes` prunes only anonymous volumes, as its plan lists, also where an older Docker API would prune named ones; `deploys deploy-at` ticks that cannot get the list's lock start nothing (the next tick does); `deploys prs check off` reads every page of rules and says when the GitHub rule may stay; a worktree's backup folder is reserved before copying, so two clean-ups at once never mix their `.env` files
+- Session control: "Abort test …" shows only when a call runs over 60 s; a message that could not be sent comes back as the draft next to a newer one instead of replacing it
+- `deploys ack`: an ack is for the failing platform only; `deploys ack netlify/web` no longer marks a failing Vercel project of the same name as acknowledged
+- Relieve the Mac: pausing a process tree reads all start times with one `ps` in the background instead of one `ps` per process on the main thread, so the window no longer freezes for seconds on an overloaded Mac
+- Menu bar: two Claude Code sessions in the same folder each get their line (the menu dropped or mixed them up); in demo mode "Copy the command to resume it" copies no real folder
+- `deploys disk clear docker-volumes`: the plan lists only what `docker volume prune -f` removes (unused anonymous volumes, each with its size); named volumes were counted although they stay, so the category promised space it never freed
+- Disk map: "Move to the Trash …" and the kind "your files" only for folders inside ~/Downloads, ~/Desktop, ~/Movies, ~/Pictures and ~/Music, no longer for a project such as ~/code/MusicPlayer
+- Claude Code sessions window: "End calls" ends only the calls its question listed (`deploys control abort --pid`); a command the session started while the question was open keeps running
+- `deploys prs check auto` only lists what it would set up; `--yes` sets the checks and adds the rule on GitHub (before, it changed every active repo, your organisations' included, at once). `deploys prs check <owner/name> off` also removes that rule, so pull requests can merge again
+- Claude Code sessions window: the reminder for a session that has waited 15 minutes now comes; Claude Code's own idle reminder after a minute had hidden every wait
+- Free Disk Space: turning "clean up automatically" (auto-all) off also turns off the automatic run it had turned on; one turned on by hand (`deploys disk schedule on`) stays
+- `deploys deploy-at`: two ticks at once (launchd and one run by hand) no longer both start the plan; a host that can deploy a given commit gets the agreed one; `deploy-at list` shows the short commit and, for `--any-commit`, the right grace time
+- `deploys control send` counts the 2000-character limit in characters, also when the app starts it (an umlaut counted twice), and the message sheet keeps a refused message as the draft instead of losing it
+- Free Disk Space: the check for a running Xcode or xcodebuild could miss it on a Mac with many processes, so test simulators, simulator runtimes and DerivedData could be deleted during a build
+- Free Disk Space: finished and merged worktrees keep their `.env` and other ignored files in the backup folder before they go (the automatic run deleted them); a worktree whose backup copy fails stays, and a backup never replaces an earlier one of the same name
+- `deploys disk clear archive-projects` keeps projects with submodules, and projects with commits pushed only to a remote other than the one it records (origin, else the first): restoring them would have lost those commits
+- Idle folders, with a delete recommendation: `deploys disk idle [--days 14] [--json]` rates each folder one and two levels under the clean roots that nothing changed in for 14 days: red "keep" (a `DO-NOT-DELETE`/`NICHT-LOESCHEN`/`.keep-deploy-center` marker, a git repository with changes, a stash or unpushed commits, named in code or JSON of an active folder, or trained weights with no other copy), green "safe" (intermediate training checkpoints when the run has a final file, weights byte-identical elsewhere or in the Hugging Face cache, caches and build output, the data of a benchmark whose result is written in a small doc) or yellow "your call" (finished media in `out/`, measurement data, the rest), with the reasons and a plan of what goes and what stays. `deploys disk idle apply <folder> --yes` moves exactly that plan to the Trash (red refused, yellow only with `--include-yellow`). The Mac app shows the folders as cards under "Idle folders" with "Carry out recommendation" after a confirmation; the perf agent refreshes the list once a day at the lowest priority and never deletes anything itself.
+- Mac app, core and extras (audit round): PR watch keeps an ordered memory, never runs twice at once, groups three or more notices and asks (owner check and the list of PRs) before "resolve and merge" or the two automatic switches; lists decode tolerantly and say how many rows were dropped; a list that failed is asked again after ~25 s; offline rounds are skipped; follow-ups of deploys back off and name the reason; the site watch survives a restart; keys are cleaned and masked, keychain errors are named; Render error patterns; notices for new nightly findings, failed guard actions and allowances ending in 10 minutes; update waits show "Install anyway" after 30 minutes; disk, relief, sessions, scheduled tasks, costs, report, deep links, Shortcuts and cooling extras as listed in the pull request.
+
+- Settings: the idle hours after which finished Claude sessions may be ended (1 to 48, default 4) are a stepper; it writes `idleHours` in `desktop-sessions.json`, which the CLI, the MCP server and the menu read.
+- `deploys prs` asks once per pass whether the Claude CLI answers. When it is signed out or at its usage limit, conflict resolves and fixes wait with that reason instead of counting as failed attempts, and a notification (at most every 6 hours) says to sign in to another account with `claude auth login`; the next pass uses whichever account the CLI is signed in to.
+- `deploys prs`: more than 100 open pull requests are all seen (pages of 100). Changelog conflicts are merged as a union (both sides kept), without Claude. A local check that hangs ends after 20 minutes with every process it started. `deploys prs set readyDrafts on` marks drafts ready so they are checked and merged too. A base that fails its local check and that no waiting pull request fixes gets a fix pull request from Claude, checked and merged first; each waiting one is tried alone once per base commit, three per pass.
+- Claude Code sessions window: "Ask all to stop" now lists each session it could not ask, with the error; the tooltip names a failed tool call in words; the shortcut list says search shows from two sessions.
+- Claude Code sessions window: the window title says when notifications are paused.
+- Claude Code sessions window: the totals under the list say how many sessions they add up.
+- Claude Code sessions window: ⌘] and ⌘[ pick the next or previous sort order.
+- Claude Code sessions window: right-clicking the "Sent …" line copies the whole sent text.
+- Claude Code sessions: an optional notification when all sessions together go over 8 GB of memory.
+- Claude Code sessions window: right-clicking a "Just ended" line can hide only that one.
+- Claude Code sessions window: sort "Most memory first".
+- Claude Code sessions window: a menu next to the search offers the last five searches.
+- Claude Code sessions window: is:bash in the search finds sessions running a Bash call now.
+- Claude Code sessions window: steps>50 and cpu>100 in the search.
+- Main list: ⌥⌘Y copies the name of the highlighted row.
+- Main list: ⌥⌘J copies the note of the highlighted row.
+- Claude Code sessions window: is:long in the search finds sessions running for over eight hours.
+- Claude Code sessions window: right-clicking "Copy report" copies the folder paths of all running sessions.
+- Claude Code sessions window: "Mute all …" mutes every running session after a question.
+- Claude Code sessions window: right-clicking a "Just ended" line can copy its folder path.
+- Claude Code sessions window: the copied report names the sessions' own names.
+- `deploys snooze <project> --until`: the end is stored exactly as given (it could be one second late)
+- Claude Code sessions window: the Templates menu can remember the typed message as an own template.
+- Claude Code sessions window: a message unread for over 10 minutes turns orange.
+- Claude Code sessions window: is:heavy and is:unread in the search.
+- Main list: ⌥⌘L copies the error of the highlighted row's failed deploy.
+- Main list: ⌥⌘V copies the waiting commits of the highlighted row.
+- Claude Code sessions window: is:pinned and is:muted in the search.
+- Claude Code sessions: notifications name a session by its own name when it has one.
+- Claude Code sessions window: a button copies the running commands of all sessions (masked).
+- Claude Code sessions window: the CPU figure's tooltip explains that over 100 % means more than one core.
+- Claude Code sessions window: the "Just ended" heading counts the sessions under it.
+- Claude Code sessions window: sort "Longest running first".
+- Claude Code sessions window: dir:<text> in the search looks only at the folder name.
+- Large files & apps: `deploys disk large` lists the biggest files under the home folder (kind, folder, last opened) and `deploys disk apps` every app with its size, last use, "unused 90 days", "installed twice" and its caches outside the bundle; nothing is deleted. In Free Disk Space: a new section with the tabs "Large files" and "Apps", thumbnails and app icons, filters by kind and folder, size bars, "Show in Finder" and "Move to Trash …" with a question (to the Trash, never deleted for good; an app bundle is never changed). The perf agent refreshes both once a day at the lowest priority
+- A production deploy refused for missing approvals is written to the journal as skipped (with the approvals it has and needs, the commit and the pull request) instead of as a failed start, and `integrations/notify/watch.sh` posts it to the chat as the new event `approval` with the pull request as the button, once a day per commit. Routes can pick it (`"events": ["approval"]`).
+- `deploys digest` (and `notify.sh --digest`) says who started the deploys ("By: dev-one (5), dev-two (2, 1 failed)") and, from the team journal, how many were approved and by whom, how many were forced past their approvals, and how many approvals were asked for.
+- Team: ask for an approval from the chat. `deploys team ask <project>` says what a production deploy still needs (commit, approvals had and needed, the pull request to approve) and journals the ask; `integrations/notify/notify.sh --ask <project>` posts it to Slack, Teams, Discord, Telegram, ntfy or e-mail with the pull request as the button. Nothing is deployed by either.
 - Pushover: the app token and user key no longer appear among jq's process arguments when a message is sent.
 - `integrations/notify/watch.sh`: `DEPLOYS_NOTIFY_REMIND_HOURS=24` reminds once of each project whose commits have waited longer than 24 hours (event `waiting`, routable, held in quiet hours).
 - `integrations/notify/watch.sh` knows two more events: `failed-twice` (a project failed again; the message says how many in a row) and `slower` (a build more than 40 % over its usual time, as `deploys slowbuilds` sees it). Routes and quiet-hours exceptions can pick them.
 - `integrations/notify/watch.sh` posts each deploy that ended since its last run (from the journal) to Slack, Teams, Discord, Telegram, ntfy or e-mail: routed per project and per event (`notify-routes.json` names variables, never URLs), held back in quiet hours and sent together after them, a burst of 3 or more as one list.
 - `deploys desktop-sessions` lists finished, idle Claude desktop sessions of every account (done, or no pull request and no process; idle 4 h by default, `--idle-hours N`; never running, waiting, pinned or with an open pull request). `deploys desktop-sessions close [--yes]`, the MCP tools `deploys_desktop_sessions` (read-only) and `deploys_desktop_close` (the server asks the human) and a menu entry end their processes after a confirmation. Nothing is archived and the app's files are not touched; no timer ([docs/LOCAL-SESSIONS.md](docs/LOCAL-SESSIONS.md)).
-
 - Who deployed what: journal lines written by `deploys` name who ran it (`by`: `DEPLOYS_BY`, else the cached GitHub login, else the account); `deploys timeline` shows it, and `deploys history` has a BY column for Vercel and Netlify.
+- `integrations/notify/notify.sh --digest [--days 7]` posts the journal digest (`deploys digest`: deploys, failures, projects, latest failures, on call, savings) to Slack, Teams, Discord, Telegram, ntfy or e-mail, for a daily or weekly post.
 - Notifications by e-mail: `integrations/notify` sends over SMTP (`smtps://` or `smtp://` with STARTTLS, the login only on curl's stdin) to `DEPLOYS_NOTIFY_MAIL_TO`. A deploy event can name who started it (`"by"`), shown as "Started by" in Slack, Teams, Discord, ntfy, Telegram and e-mail.
+- Team: a shared deploy freeze in `deploy-center.json` (`"freeze": [{"from": "2026-12-20", "to": "2027-01-06", "reason": "Holidays"}]`, at the top or per project, dates or times, a zone): every Mac that reads the file refuses deploys inside it, `--force "why"` goes through and is journaled. Freezes add up; a Mac can add one, not lift one.
+- Team: approvals can expire. `"approvalsValidHours": 24` in `deploy-center.json` counts a review or label for 24 hours after it was given; an older one is named in the refusal ("Ask again"). A Mac can shorten the hours, not lengthen them; the team journal keeps when each approval was given and which had expired.
 - Vercel and Render showed as off and the window stayed empty when no providers file existed (macOS bash). Fixed.
 - `deploys disk clear hf-old`: deletes revisions in the Hugging Face hub cache that no ref points to, with the blobs only they use; the current revision of each model stays. The plan (`--json`) lists the models and GB. In Free Disk Space: "Old model revisions (Hugging Face)", with confirmation
+- Reading a platform's list keeps the names for tab completion with 2 jq instead of 3 jq, grep, sort and 2 mktemp (about 40% quicker per read); a broken names.json is rebuilt on the next read instead of staying broken
 - Claude Code sessions window: is:named in the search finds sessions with an own name.
+- Netlify reads its sites' deploys `DEPLOYS_PARALLEL` at a time like the other platforms (it was always 8); Amplify, Coolify and DigitalOcean work out that limit once per read instead of once per app
 - The app's Claude Code session lines (local every minute, desktop every 5 minutes) and the deploy-freeze footer also ask less often on battery in the background and while the Mac is overloaded, like the main refresh
-- Main list: ⌥⌘D opens the dashboard of the highlighted row at its host.
+- Main list: ⇧⌥⌘D opens the dashboard of the highlighted row at its host (⌥⌘D is the system's Dock hiding).
 - Main list: ⌥⌘X turns "Critical" on or off for the highlighted row.
 - Claude Code sessions window: "Unpin all …" unpins every pinned session after a question.
 - `deploys changed` and `status` start fewer processes per repo: the parallel GitHub readers name their files and keys without a subshell (forks for 200 projects: 6170 → 4820)
@@ -101,7 +175,7 @@
 - Claude Code sessions window: a "new" badge for the first five minutes of a session.
 - Claude Code sessions window: the runtime line adds the pace, steps per hour.
 - Claude Code sessions window: the search also finds a session's own name.
-- Main window: ⌥⌘K checks the site of the highlighted row now (one request; nothing is deployed).
+- Main window: ⇧⌥⌘K checks the site of the highlighted row now (one request; nothing is deployed). ⌥⌘K stays the command palette's global hot key.
 - `deploys control list`: the first line also counts sessions that ended their turn and wait for you ("1 waits for you"), apart from those waiting for a permission answer
 - Main window: ⌥⌘G opens the repo of the highlighted row on its git host.
 - Security: a GitLab, DigitalOcean or Coolify token with a quote, backslash or line break in it (a paste mistake, or a doctored value) is refused before it goes into curl's config, where it could have added a directive. Only GitLab's `GITLAB_TOKEN` and DigitalOcean and Coolify on their own (without `deploys`) did not check it

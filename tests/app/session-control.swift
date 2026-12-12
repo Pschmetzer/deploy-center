@@ -29,4 +29,9 @@ func suite_session_control() {
     expect("control: a different reason is news", SessionControlText.newlyStuck(other, seen: r1.keep).announce.map(\.session), ["aaaa1111"])
     expect("control: only what is still stuck is kept", SessionControlText.newlyStuck([all[1]], seen: r1.keep).keep.isEmpty, true)
     expect("control: abort list names the call", SessionControlText.abortList(all[0]), "• 5 min: npm test")
+    // "End calls" names the confirmed calls: a young one (started while the question was open) is not ended.
+    let two = try! JSONDecoder().decode([ControlSession].self, from: Data(json.replacingOccurrences(of:
+        #"[{"pid":9,"ageS":300,"procs":2,"command":"npm test"}]"#, with: #"[{"pid":9,"ageS":300,"procs":2,"command":"npm test"},{"pid":12,"ageS":20,"procs":1,"command":"npm run migrate"}]"#).utf8))
+    expect("control: abort list without the young call", SessionControlText.abortList(two[0]), "• 5 min: npm test")
+    expect("control: abort names the listed pids", SessionControlText.abortArgs(two[0]), ["control", "abort", "aaaa1111", "--pid", "9", "--yes"])
 }
