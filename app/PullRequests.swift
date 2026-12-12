@@ -396,6 +396,8 @@ struct ClaudeAccountChip: View {
                 Text(L("Not signed in: conflicts and fixes wait.", "Nicht angemeldet: Konflikte und Reparaturen warten.")).foregroundStyle(.red)
             }
             Divider()
+            ClaudeProfilesList()
+            Divider()
             HStack {
                 Button(L("Sign in to another account …", "Mit anderem Konto anmelden …")) { open = false; Self.signIn() }
                     .buttonStyle(.borderedProminent)
@@ -414,9 +416,10 @@ struct ClaudeAccountChip: View {
 
     /// Terminal opens a small script that runs `claude auth login` (the browser asks for the account). A .command file
     /// needs no Automation permission. Then the footer asks again, after one and after three minutes.
-    static func signIn() {
+    static func signIn(folder: String? = nil) {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("claude-sign-in.command")
-        let script = "#!/bin/zsh -l\necho 'Claude: sign in to another account / mit einem anderen Konto anmelden'\nclaude auth login\necho\necho 'Done. You can close this window. / Fertig. Fenster kann zu.'\n"
+        let env = folder.map { "export CLAUDE_CONFIG_DIR='" + $0.replacingOccurrences(of: "'", with: "'\\''") + "'\n" } ?? ""
+        let script = "#!/bin/zsh -l\n" + env + "echo 'Claude: sign in to another account / mit einem anderen Konto anmelden'\nclaude auth login\necho\necho 'Done. You can close this window. / Fertig. Fenster kann zu.'\n"
         do {
             try script.write(to: url, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
@@ -511,5 +514,97 @@ struct PRsLastField: View {
                 "Pull Requests, deren Titel oder Branch passt, kommen erst dran, wenn sonst nichts mehr zu mergen oder zu lösen ist. Leer: keine. Return speichert."))
         .onAppear { text = value }
         .onChange(of: value) { _, v in text = v }
+    }
+}
+
+
+/// Saved Claude accounts (`deploys prs claude accounts|add|use`): each signed in once and kept; one click switches the
+/// account Deploy Center uses for conflicts and fixes. The Claude app keeps its own account. Nothing switches by itself.
+struct ClaudeProfile: Decodable, Identifiable, Equatable {
+    struct Usage: Decodable, Equatable { let week: Double?; let resetsAt: Double? }
+    let name: String
+    let loggedIn: Bool?
+    let email: String?
+    let plan: String?
+    let active: Bool?
+    let usage: Usage?
+    var id: String { name }
+}
+
+struct ClaudeProfilesList: View {
+    @State private var profiles: [ClaudeProfile] = []
+    @State private var busy = false
+    @State private var newName = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(L("Saved accounts", "Gespeicherte Konten")).font(.subheadline.bold())
+            ForEach(profiles) { p in
+                HStack(spacing: 8) {
+                    Image(systemName: p.active == true ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(p.active == true ? Color.green : Color.secondary)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(p.name == "default" ? L("Standard (CLI login)", "Standard (CLI-Anmeldung)") : p.name).font(.callout)
+                        Text(p.loggedIn == true ? Demo.mask(p.email ?? "") : L("not signed in", "nicht angemeldet"))
+                            .font(.caption).foregroundStyle(p.loggedIn == true ? Color.secondary : Color.red)
+                    }
+                    Spacer()
+                    if let w = p.usage?.week {
+                        Text(L("week \(ClaudeLimitText.percent(w))", "Woche \(ClaudeLimitText.percent(w))"))
+                            .font(.caption.monospacedDigit()).foregroundStyle(w >= 0.9 ? Color.red : Color.secondary)
+                    }
+                    if p.loggedIn != true && p.name != "default" {
+                        Button(L("Sign in", "Anmelden")) { login(p.name) }.controlSize(.small)
+                    } else if p.active != true {
+                        Button(L("Use", "Verwenden")) { use(p.name) }.controlSize(.small).disabled(busy)
+                    }
+                }
+            }
+            HStack {
+                TextField(L("Name, e.g. account2", "Name, z. B. konto2"), text: $newName).textFieldStyle(.roundedBorder)
+                Button(L("Add account …", "Konto hinzufügen …")) { add() }
+                    .disabled(busy || newName.range(of: "^[A-Za-z0-9_-]{1,32}$", options: .regularExpression) == nil || newName == "default")
+            }
+            Text(L("Sign in once per account; it stays saved. One click on Use switches the account Deploy Center uses for conflicts and fixes (the Claude app keeps its own).",
+                   "Jedes Konto einmal anmelden, es bleibt gespeichert. Ein Klick auf Verwenden wechselt das Konto, mit dem Deploy Center Konflikte löst und repariert (die Claude-App behält ihr eigenes)."))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .task { await load() }
+    }
+
+    private func load() async {
+        if let p = try? await Tool.json(["prs", "claude", "accounts", "--json"], as: [ClaudeProfile].self, timeout: 60) { profiles = p }
+    }
+    private func use(_ name: String) {
+        busy = true
+        Task {
+            _ = try? await Tool.run(["prs", "claude", "use", name], timeout: 20)
+            await load(); busy = false
+            await ClaudeAccountWatch.shared.load(probe: true)
+        }
+    }
+    private func add() {
+        let name = newName; busy = true
+        Task {
+            if let out = try? await Tool.run(["prs", "claude", "add", name, "--no-open"], timeout: 20) {
+                let folder = String(decoding: out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+                if !folder.isEmpty { ClaudeAccountChip.signIn(folder: folder) }
+            }
+            newName = ""; busy = false
+            for wait in [60.0, 150.0] {
+                try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+                await load()
+            }
+        }
+    }
+    private func login(_ name: String) {
+        Task {
+            let dir = (ProcessInfo.processInfo.environment["DEPLOYS_CONFIG"].map { URL(fileURLWithPath: $0) }
+                       ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/deploys"))
+                .appendingPathComponent("claude-profiles").appendingPathComponent(name).path
+            ClaudeAccountChip.signIn(folder: dir)
+            try? await Task.sleep(nanoseconds: 90_000_000_000)
+            await load()
+        }
     }
 }

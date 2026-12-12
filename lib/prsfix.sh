@@ -121,6 +121,12 @@ prs_claude_probe() {
        limit: ($l // null), notified: ($old[0].notified // 0)}' 2>/dev/null)"
   [ -n "$rec" ] || rec="$(jq -cn --argjson a "$auth" --argjson now "$(prs_now)" '{email: ($a.email // ""), plan: ($a.plan // ""), ok: false, at: $now, why: "", limit: null, notified: 0}')"
   printf '%s\n' "$rec" > "$f.$$" && mv -f "$f.$$" "$f"
+  # Weekly use per account, for the list of saved accounts (lib/claudeprofiles.sh).
+  local u="$CONFIG_DIR/claude-usage.json"
+  { cat "$u" 2>/dev/null || echo '{}'; } | jq -c --argjson r "$rec" 'if ($r.email // "") == "" or $r.limit == null then . else
+      .[$r.email] = {week: ($r.limit.unifiedWindows.seven_day.utilization // $r.limit.utilization // null),
+                     resetsAt: ($r.limit.unifiedWindows.seven_day.resetsAt // $r.limit.resetsAt // null), at: $r.at} end' 2>/dev/null \
+    > "$u.$$" && mv -f "$u.$$" "$u" || rm -f "$u.$$"
   if [ "$(jq -r .ok <<<"$rec")" = true ]; then PRS_CLAUDE=ok
   else why="$(jq -r '.why' <<<"$rec")"; PRS_CLAUDE="Claude is not available: ${why:-no answer (signed out?)}"; fi
 }
