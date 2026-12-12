@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- MCP server: four read-only planning tools: `deploys_window_test` (is the deploy window open at a given time), `deploys_agenda` (everything planned for the next days), `deploys_rules_check` (which rule matches which waiting project) and `deploys_locks` (the projects closed with `deploys lock`)
 - CONTRIBUTING.md has a Translations section: fixing a German text, adding a German docs page, and how to propose a third language with `scripts/export-strings.py`
 - Docs: the Tasks page in German (`docs/TASKS.de.md`, on the website under /de/docs/tasks/).
 - Digest approvals: `DEPLOYS_DIGEST_BOT` works written with or without `[bot]`; before, a GitHub App's login matched either the comment check or the issue-body check, never both, so approving refused.
