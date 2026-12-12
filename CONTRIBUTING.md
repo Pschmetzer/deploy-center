@@ -138,6 +138,12 @@ The file is sourced, so whatever is in it runs as shell code: keep only these tw
 and make it yours alone with `chmod 600 .release.env`. It holds no secret itself (the notary
 password stays in the keychain profile), but the team id in it is personal: never commit it.
 
+First release on a new Mac, once: install the "Developer ID Application" certificate in the login
+keychain, `xcrun notarytool store-credentials deploy-center` (asks for the Apple ID, the team id and an
+app-specific password), bring the Sparkle private key over (`generate_keys --account deploy-center -f <file>`
+from `$(scripts/sparkle.sh)/bin`; a new key would not be trusted by installed copies), `gh auth login`,
+then `./release.sh --publish --dry-run`.
+
 
 1. `scripts/bump.sh patch|minor|major` (or a version) sets `VERSION`, moves the lines under
    `## Unreleased` in `CHANGELOG.md` to the new version and changes the version in
