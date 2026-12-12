@@ -47,7 +47,7 @@ disk_clear_more_what() {
   case "$1" in
     sim-runtimes) echo "simulator runtimes that are not the newest of their platform (xcrun simctl runtime delete); Xcode downloads one again when you need it" ;;
     docker-volumes) echo "docker volume prune -f: anonymous Docker volumes that no container uses, with the data in them (databases too); this cannot be undone. Volumes of containers, also stopped ones, and named volumes stay (Docker 23 and later)" ;;
-    *) ! declare -F disk_apps_what >/dev/null || disk_apps_what "$1" ;;
+    *) if declare -F disk_junk_is >/dev/null && disk_junk_is "$1"; then disk_junk_what "$1"; elif declare -F disk_apps_what >/dev/null; then disk_apps_what "$1"; fi ;;
   esac
 }
 disk_clear_more_list() {
@@ -64,7 +64,7 @@ disk_clear_more_list() {
             s="$(printf '%s\n' "$sizes" | awk -F'\t' -v n="$v" '$1 == n { print $2; exit }')"
             printf '%s\t%s\t%s\n' "$v" "$(disk_unit_kb "${s:-0B}")" "$v"
           done ;;
-    *) ! declare -F disk_apps_list >/dev/null || disk_apps_list "$1" ;;
+    *) if declare -F disk_junk_is >/dev/null && disk_junk_is "$1"; then disk_junk_list "$1"; elif declare -F disk_apps_list >/dev/null; then disk_apps_list "$1"; fi ;;
   esac
 }
 disk_clear_more_run() {
@@ -82,7 +82,7 @@ disk_clear_more_run() {
       disk_docker_up || { echo "Docker does not run: start Docker Desktop first." >&2; return 1; }
       # Only what the plan lists: anonymous volumes. An older API (DOCKER_API_VERSION) prunes named ones too otherwise.
       "${DEPLOYS_DOCKER_BIN:-docker}" volume prune -f --filter label=com.docker.volume.anonymous ;;
-    *) declare -F disk_apps_run >/dev/null && disk_apps_run "$1" ;;
+    *) if declare -F disk_junk_is >/dev/null && disk_junk_is "$1"; then disk_junk_run "$1"; else declare -F disk_apps_run >/dev/null && disk_apps_run "$1"; fi ;;
   esac
 }
 
@@ -90,7 +90,7 @@ disk_clear_more_run() {
 disk_clear_more() {
   local id="" yes=0 a l n kb before after freed ok=true
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --json) ;; -*) die "Usage: deploys disk clear <id> [--yes] [--json]" ;; *) id="$a" ;; esac; done
-  case " $DISK_CLEAR_MORE $(! declare -F disk_apps_ids >/dev/null || disk_apps_ids) " in *" $id "*) [ -n "$id" ] ;; *) false ;; esac || die "Usage: deploys disk clear <id> [--yes] [--json]"
+  case " $DISK_CLEAR_MORE ${DISK_JUNK_IDS:-} $(! declare -F disk_apps_ids >/dev/null || disk_apps_ids) " in *" $id "*) [ -n "$id" ] ;; *) false ;; esac || die "Usage: deploys disk clear <id> [--yes] [--json]"
   l="$(disk_clear_more_list "$id")"
   n="$(printf '%s' "$l" | grep -c . || true)"
   kb="$(printf '%s\n' "$l" | awk -F'\t' '{s+=$2} END{print s+0}')"
@@ -110,7 +110,10 @@ disk_clear_more() {
   after="$(disk_free_kb)"; freed=$(( ${after:-0} - ${before:-0} )); [ "$freed" -ge 0 ] || freed=0
   rm -f "$DISK_DIR/report.json"
   journal_add cli disk live "Cleared $id: $(disk_gb "$freed") GB" 2>/dev/null || true
-  if [ "${json:-0}" = 1 ]; then jq -nc --arg i "$id" --argjson ok "$ok" --argjson f "$freed" --argjson a "$after" '{deleted:true, id:$i, ok:$ok, freedKB:$f, freeKB:$a, failed:(if $ok then 0 else 1 end), steps:[]}'
-  else echo "$id: $([ "$ok" = true ] && echo "done" || echo "failed (log: $DISK_DIR/free.log)"), $(disk_gb "$freed") GB freed, $(disk_gb "$after") GB free now."; fi
+  # Ids that move to the Trash (lib/diskjunk.sh) free the space only when it is emptied: trashedKB says how much went.
+  local tk=0; if declare -F disk_junk_trashes >/dev/null && disk_junk_trashes "$id"; then tk="$kb"; fi
+  if [ "${json:-0}" = 1 ]; then jq -nc --arg i "$id" --argjson ok "$ok" --argjson f "$freed" --argjson a "$after" --argjson t "$tk" '{deleted:true, id:$i, ok:$ok, freedKB:$f, freeKB:$a, failed:(if $ok then 0 else 1 end), steps:[]} + (if $t > 0 then {trashedKB:$t} else {} end)'
+  else echo "$id: $([ "$ok" = true ] && echo "done" || echo "failed (log: $DISK_DIR/free.log)"), $(disk_gb "$freed") GB freed, $(disk_gb "$after") GB free now."
+    [ "$tk" = 0 ] || echo "About $(disk_gb "$tk") GB went to the Trash: empty it to get the space (deploys disk clear trash --yes)."; fi
   [ "$ok" = true ]
 }

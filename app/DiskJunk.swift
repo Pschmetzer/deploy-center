@@ -1,0 +1,115 @@
+import SwiftUI
+import AppKit
+
+/// The plan of a `deploys disk clear <id> --json` that is only listed (lib/diskjunk.sh): iPhone and iPad backups, local
+/// AI models. Nothing goes from here without a click and a question.
+struct DiskListPlan: Decodable {
+    struct Item: Decodable, Identifiable {
+        let id: String
+        let kb: Int
+        let name: String
+        let device: String?
+        let date: String?
+        let model: String?
+        let tool: String?
+        let remove: String?
+    }
+    let kb: Int
+    let items: [Item]
+}
+
+/// The list behind "Show …" in the disk section: backups with device and date, each moved to the Trash after a
+/// question of its own; AI models with the command of their tool to remove one (copied, never run).
+@MainActor
+struct DiskListSheet: View {
+    @ObservedObject var disk = DiskModel.shared
+    let id: String
+    @Binding var shown: Bool
+    @State private var plan: DiskListPlan?
+    @State private var error: String?
+    @State private var toTrash: DiskListPlan.Item?
+    @State private var working = false
+
+    private var isBackups: Bool { id == "ios-backups" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(DiskText.name(id)).font(.title3.bold())
+            Text(isBackups
+                 ? L("A backup is often the only copy of a device's data. Delete one only when the device is backed up elsewhere (iCloud) or gone. It goes to the Trash.",
+                     "Ein Backup ist oft die einzige Kopie der Daten eines Geräts. Lösche eins nur, wenn das Gerät anderswo gesichert ist (iCloud) oder nicht mehr da ist. Es kommt in den Papierkorb.")
+                 : L("Deploy Center does not delete models. Remove one with the command of its tool (copied with the button), or in the app.",
+                     "Deploy Center löscht keine Modelle. Entferne eins mit dem Befehl seines Tools (der Knopf kopiert ihn) oder in der App."))
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let e = error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
+            if let p = plan {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(p.items.sorted { $0.kb > $1.kb }) { i in row(i) }
+                    }
+                }
+                .frame(maxHeight: 360)
+                Divider()
+                HStack { Text(L("Together", "Zusammen")).bold(); Spacer(); Text(DiskText.gb(p.kb)).bold().monospacedDigit() }
+            } else if error == nil {
+                ProgressView().controlSize(.small)
+            }
+            HStack {
+                Spacer()
+                Button(L("Done", "Fertig")) { shown = false }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20).frame(width: 560)
+        .task { await load() }
+        .alert(L("Move this backup to the Trash?", "Dieses Backup in den Papierkorb legen?"),
+               isPresented: Binding(get: { toTrash != nil }, set: { if !$0 { toTrash = nil } }), presenting: toTrash) { i in
+            Button(L("Move \(DiskText.gb(i.kb)) to the Trash", "\(DiskText.gb(i.kb)) in den Papierkorb"), role: .destructive) { Task { await trash(i) } }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        } message: { i in
+            Text(L("\(i.name). Only if this device is backed up elsewhere or not used any more. Emptying the Trash deletes it for good.",
+                   "\(i.name). Nur, wenn dieses Gerät anderswo gesichert ist oder nicht mehr genutzt wird. Den Papierkorb zu leeren, löscht es endgültig."))
+        }
+    }
+
+    @ViewBuilder private func row(_ i: DiskListPlan.Item) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(isBackups ? (i.device.flatMap { $0.isEmpty ? nil : $0 } ?? L("Unknown device", "Unbekanntes Gerät")) : i.name)
+                Text(isBackups ? [i.model ?? "", i.date.map(Self.day) ?? ""].filter { !$0.isEmpty }.joined(separator: " · ") : (i.remove ?? ""))
+                    .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            }
+            Spacer()
+            Text(DiskText.gb(i.kb)).monospacedDigit()
+            if isBackups {
+                Button(L("To the Trash …", "In den Papierkorb …"), role: .destructive) { toTrash = i }
+                    .controlSize(.small).disabled(working)
+            } else if let cmd = i.remove, !cmd.isEmpty {
+                Button { Pasteboard.copy(cmd) } label: { Image(systemName: "doc.on.doc") }
+                    .buttonStyle(.borderless).help(L("Copy", "Kopieren"))
+            }
+        }
+    }
+
+    /// "2025-01-02T03:04:05Z" → the date in the user's format; anything else as it is.
+    static func day(_ s: String) -> String {
+        guard let d = ISO8601DateFormatter().date(from: s) else { return s }
+        return d.formatted(date: .abbreviated, time: .shortened)
+    }
+
+    private func load() async {
+        do { plan = try JSONDecoder().decode(DiskListPlan.self, from: try await Tool.run(["disk", "clear", id, "--json"], timeout: 600)) }
+        catch { self.error = error.localizedDescription }
+    }
+
+    private func trash(_ i: DiskListPlan.Item) async {
+        working = true; error = nil
+        do {
+            let r = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "clear", "ios-backups", "--yes", "--only", i.id, "--json"], timeout: 1800))
+            if (r.failed ?? 0) > 0 { error = L("The backup could not be moved to the Trash.", "Das Backup ließ sich nicht in den Papierkorb legen.") }
+        } catch { self.error = error.localizedDescription }
+        working = false
+        await load()
+        disk.extras["ios-backups"] = nil
+        await disk.loadMerged()
+    }
+}
