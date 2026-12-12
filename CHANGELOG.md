@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: sort "Longest running first".
 - Claude Code sessions window: dir:<text> in the search looks only at the folder name.
 - Large files & apps: `deploys disk large` lists the biggest files under the home folder (kind, folder, last opened) and `deploys disk apps` every app with its size, last use, "unused 90 days", "installed twice" and its caches outside the bundle; nothing is deleted. In Free Disk Space: a new section with the tabs "Large files" and "Apps", thumbnails and app icons, filters by kind and folder, size bars, "Show in Finder" and "Move to Trash …" with a question (to the Trash, never deleted for good; an app bundle is never changed). The perf agent refreshes both once a day at the lowest priority
 - A production deploy refused for missing approvals is written to the journal as skipped (with the approvals it has and needs, the commit and the pull request) instead of as a failed start, and `integrations/notify/watch.sh` posts it to the chat as the new event `approval` with the pull request as the button, once a day per commit. Routes can pick it (`"events": ["approval"]`).

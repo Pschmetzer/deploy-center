@@ -17,3 +17,10 @@ import Foundation
     expect("30-2 not the command", SessionControlText.matches(s, "dir:shopify"), false)
     expect("30-2 empty", SessionControlText.matches(s, "dir:"), false)
 }
+
+@MainActor func suite_round30_age() {
+    // 3: the oldest first, stuck on top, none last.
+    let old = controlSession20("o", extra: #","startedAt":100"#), young = controlSession20("y", extra: #","startedAt":900"#)
+    let none = controlSession20("n"), stuck = controlSession("s", state: "working", stuck: true)
+    expect("30-3 order", SessionControlText.ordered([young, none, stuck, old], by: "old").map(\.session), ["s", "o", "y", "n"])
+}

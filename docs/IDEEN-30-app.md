@@ -8,7 +8,7 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 
 1. Suchwort `is:named`: Sitzungen mit eigenem Namen (im Demo-Modus keine, wie die Zeile). Status: PR (`SessionControlText.ownToken`).
 2. Suchwort `dir:<Text>`: sucht nur im Ordnernamen, nicht im Befehl oder Zustand. Status: PR (`SessionControlText.isToken`; ein Teil des Namens genügt).
-3. Sortieren „Am längsten laufend“: die älteste Sitzung zuerst (`startedAt`), das Gegenstück zu „Neueste zuerst“. Status: offen.
+3. Sortieren „Am längsten laufend“: die älteste Sitzung zuerst (`startedAt`), das Gegenstück zu „Neueste zuerst“. Status: PR (`SessionControlText.byAge`; hängende bleiben oben).
 4. „Gerade beendet (3)“: die Überschrift zählt die gezeigten beendeten Sitzungen. Status: offen.
 5. Tooltip an „CPU 140 %“: über 100 % heißt, die Sitzung nutzt mehr als einen Kern. Status: offen.
 6. „Laufende Befehle kopieren“: die laufenden Bash-Befehle aller Sitzungen (maskiert), je Zeile Ordner und Befehl. Status: offen.
