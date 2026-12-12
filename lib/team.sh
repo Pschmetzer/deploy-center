@@ -240,8 +240,9 @@ team_doctor() {
       out="$(jq -c .config <<< "$r" | jq -r "$TEAM_VALIDATE" 2>/dev/null)" || out="the file could not be checked"
       if [ -z "$out" ]; then jq -r '"\(.repo): \(.path) ok"' <<< "$r"
       else bad=1; printf '%s\n' "$out" | sed "s|^|$(jq -r '"\(.repo): \(.path): "' <<< "$r")|"; fi
-    elif [ "$(jq -r 'has("error")' <<< "$r")" = true ]; then bad=1; jq -r '"\(.repo): \(.error)"' <<< "$r"
-    else jq -r '"\(.repo): \(.note // "no deploy-center.json")"' <<< "$r"; fi
+    # A name that is not read (a GitLab path) is no problem of the setup.
+    elif [ "$(jq -r '(.error // "") | . != "" and (startswith("not a GitHub owner/name") | not)' <<< "$r")" = true ]; then bad=1; jq -r '"\(.repo): \(.error)"' <<< "$r"
+    else jq -r '"\(.repo): \(.note // .error // "no deploy-center.json")"' <<< "$r"; fi
   done < <(jq -c '.[]' <<< "$src")
   return "$bad"
 }

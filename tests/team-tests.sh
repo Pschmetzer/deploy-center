@@ -470,7 +470,9 @@ out="$("${D[@]}" team refresh 2>&1)"
 has "a repo that is not owner/name is named, not dropped" "$out" "gitlab.com/gr/sub/app: not a GitHub owner/name"
 # --- a repo without the file: the root listing answers for the second name ---
 (
-  cat > "$tmp/bin/gh" <<'GH2'
+  # Its own folder: the shared stand-in stays for the tests after this one.
+  mkdir -p "$tmp/bin-bare"; export PATH="$tmp/bin-bare:$PATH"
+  cat > "$tmp/bin-bare/gh" <<'GH2'
 #!/bin/bash
 echo "gh $*" >> "$CALLS"
 for a in "$@"; do path="$a"; done
@@ -479,6 +481,7 @@ case "$path" in
   *) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
 esac
 GH2
+  chmod +x "$tmp/bin-bare/gh"
   export DEPLOYS_CONFIG="$tmp/bare"; mkdir -p "$DEPLOYS_CONFIG"; echo acme/bare > "$DEPLOYS_CONFIG/team-repos"
   : > "$CALLS"; o="$("${D[@]}" team refresh 2>&1)"
   expect "no file: two requests, and remembered as none" "$o:$(grep -c 'gh api' "$CALLS")" "acme/bare: no file:2"
