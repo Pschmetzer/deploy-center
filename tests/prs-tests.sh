@@ -210,6 +210,7 @@ rm -f "$DEPLOYS_CONFIG/prs-state.json"; answer
 PRS_CLAUDE_PROBE='echo {"is_error":true,"result":"You have hit your weekly limit"}' cli prs run --yes >/dev/null
 state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
 expect "Claude down: skipped with the reason" "$(skip 8)" "Claude is not available: You have hit your weekly limit"
+expect "Claude down: notified once" "$(jq '.claudeDownNotified > 0' <<<"$state")" true
 expect "Claude down: no attempt counted" "$(jq '[.attempts // {} | keys[] | select(startswith("resolve:"))] | length' <<<"$state")" 0
 
 # --- the schedule: launchd every 5 minutes, the first pass only reports ---

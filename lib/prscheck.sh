@@ -306,7 +306,7 @@ prscheck_red() {  # <repo> <row json> <dir with the failed run's log> <cfg>
   prs_put --arg k "$repo#$pr" --arg o "$oid" --arg b "$base_sha" --argjson now "$(prs_now)" \
     '.prfix = ((.prfix // {}) + {($k): ((((.prfix // {})[$k] // []) + [{at: $now, head: $o, base: $b}]) | .[-20:])})'
   if [ -z "$(sc_claude_bin 2>/dev/null)" ] || [ "$(jq -r .cross <<<"$row")" = true ]; then return 0; fi
-  local down; down="$(prs_claude_down)"; if [ -n "$down" ]; then prs_skip "$row" "$down"; return 0; fi
+  if prs_claude_down; then prs_skip "$row" "$PRS_CLAUDE"; return 0; fi
   wt="$dir.fix"; rm -rf "$wt"
   git -C "$dir" worktree prune >/dev/null 2>&1
   git -C "$dir" worktree add -q --detach "$wt" "refs/prscheck/0" </dev/null >/dev/null 2>&1 || { prs_event fix "$row" failed "could not check out $head"; return 0; }
@@ -332,7 +332,7 @@ prscheck_basefix() {  # <repo> <base> <base sha> <dir with the base's failed log
   if jq -e --arg r "$repo" --arg s "$sha" '((.basefix // {})[$r] // []) | any(.sha == $s)' <<<"$PRS_RUN_STATE" >/dev/null; then return 0; fi
   day="$(jq -r --arg r "$repo" --argjson now "$(prs_now)" '[((.basefix // {})[$r] // [])[] | select(.at > $now - 86400)] | length' <<<"$PRS_RUN_STATE")"
   [ "$day" -lt "$PRSCHECK_FIXES" ] || { echo "  check $repo: $base fixed $day times today without success; tried again tomorrow"; return 0; }
-  [ -z "$(sc_claude_bin 2>/dev/null)" ] || [ -z "$(prs_claude_down)" ] || { echo "  check $repo: $base is red; $(prs_claude_down)"; return 0; }
+  if [ -n "$(sc_claude_bin 2>/dev/null)" ] && prs_claude_down; then echo "  check $repo: $base is red; $PRS_CLAUDE"; return 0; fi
   prs_put --arg r "$repo" --arg s "$sha" --argjson now "$(prs_now)" \
     '.basefix = ((.basefix // {}) + {($r): ((((.basefix // {})[$r] // []) + [{at: $now, sha: $s}]) | .[-20:])})'
   [ -n "$(sc_claude_bin 2>/dev/null)" ] || return 0

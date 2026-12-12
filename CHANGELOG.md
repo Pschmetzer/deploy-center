@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `deploys prs` asks once per pass whether the Claude CLI answers. When it is signed out or at its usage limit, conflict resolves and fixes wait with that reason instead of counting as failed attempts.
+- `deploys prs` asks once per pass whether the Claude CLI answers. When it is signed out or at its usage limit, conflict resolves and fixes wait with that reason instead of counting as failed attempts, and a notification (at most every 6 hours) says to sign in to another account with `claude auth login`; the next pass uses whichever account the CLI is signed in to.
 - `deploys prs`: more than 100 open pull requests are all seen (pages of 100). Changelog conflicts are merged as a union (both sides kept), without Claude. A local check that hangs ends after 20 minutes with every process it started. `deploys prs set readyDrafts on` marks drafts ready so they are checked and merged too. A base that fails its local check and that no waiting pull request fixes gets a fix pull request from Claude, checked and merged first; each waiting one is tried alone once per base commit, three per pass.
 - A production deploy refused for missing approvals is written to the journal as skipped (with the approvals it has and needs, the commit and the pull request) instead of as a failed start, and `integrations/notify/watch.sh` posts it to the chat as the new event `approval` with the pull request as the button, once a day per commit. Routes can pick it (`"events": ["approval"]`).
 - `deploys digest` (and `notify.sh --digest`) says who started the deploys ("By: dev-one (5), dev-two (2, 1 failed)") and, from the team journal, how many were approved and by whom, how many were forced past their approvals, and how many approvals were asked for.

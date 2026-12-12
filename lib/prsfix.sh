@@ -81,19 +81,29 @@ prs_tried() {  # prs_tried <kind> <key> [retry after seconds]: an attempt that c
   jq -e --arg a "$1:$2" --argjson now "$(prs_now)" --argjson after "${3:-0}" \
     '(.attempts // {})[$a] as $x | $x != null and ($after == 0 or $x.result != "failed" or ($now - $x.at) < $after)' <<<"$PRS_RUN_STATE" >/dev/null
 }
-# prs_claude_down: empty when the Claude CLI answers; else why not (signed out, usage limit). Asked once per pass,
-# so a pass without Claude skips its resolves and fixes instead of counting them as failed attempts.
+# prs_claude_down: true (and the reason in PRS_CLAUDE) when the Claude CLI does not answer: signed out or at its
+# usage limit. Asked once per pass and in this shell (not in $(...)), so a pass without Claude skips its resolves and
+# fixes instead of counting them as failed attempts. Whatever account the CLI is signed in to is used: after
+# `claude auth login` with another account the next pass goes on. A notification says so, at most every 6 hours.
 PRS_CLAUDE=""
 prs_claude_down() {
   if [ -z "$PRS_CLAUDE" ]; then
-    local out
+    local out why now
     if [ -n "${PRS_CLAUDE_PROBE:-}" ]; then out="$($PRS_CLAUDE_PROBE 2>&1)"
     else out="$(cd /tmp && perl -e 'alarm shift; exec @ARGV or die' 90 "$(sc_claude_bin)" -p "Reply with OK" --model haiku \
       --strict-mcp-config --tools "" --no-session-persistence --output-format json </dev/null 2>/dev/null)"; fi
     if jq -e '.is_error != true and (.result // "") != ""' <<<"$out" >/dev/null 2>&1; then PRS_CLAUDE=ok
-    else PRS_CLAUDE="$(jq -r '.result // empty' <<<"$out" 2>/dev/null | head -1 | cut -c1-120)"; PRS_CLAUDE="Claude is not available: ${PRS_CLAUDE:-no answer (signed out? run: claude auth login)}"; fi
+    else
+      why="$(jq -r '.result // empty' <<<"$out" 2>/dev/null | head -1 | cut -c1-120)"
+      PRS_CLAUDE="Claude is not available: ${why:-no answer (signed out?)}"
+      now="$(prs_now)"
+      if ! jq -e --argjson now "$now" '(.claudeDownNotified // 0) > $now - 21600' <<<"$PRS_RUN_STATE" >/dev/null 2>&1; then
+        prs_put --argjson now "$now" '.claudeDownNotified = $now'
+        af_notify "Claude: ${why:-signed out}. Conflicts wait. Sign in to another account in Terminal: claude auth login / Claude im Limit: Konflikte warten. Im Terminal mit einem anderen Konto anmelden: claude auth login" >/dev/null
+      fi
+    fi
   fi
-  [ "$PRS_CLAUDE" = ok ] || printf '%s\n' "$PRS_CLAUDE"
+  [ "$PRS_CLAUDE" != ok ]
 }
 prs_day_count() { jq --argjson now "$(prs_now)" '[.events[]? | select(.at >= $now - 86400 and (.kind == "resolve" or .kind == "update"))] | length' <<<"$PRS_RUN_STATE"; }
 
@@ -228,8 +238,7 @@ prs_run() {  # prs_run <dry: 1 or "">
         prs_event update "$row" pushed "GitHub merged $(jq -r .base <<<"$row") into the branch"
       else prs_event update "$row" failed "GitHub did not update the branch"; fi
     else
-      down="$(prs_claude_down)"
-      if [ -n "$down" ]; then prs_skip "$row" "$down"; n=$((n - 1)); continue; fi
+      if prs_claude_down; then prs_skip "$row" "$PRS_CLAUDE"; n=$((n - 1)); continue; fi
       prs_put --argjson r "$row" --argjson now "$(prs_now)" '.running = {key: $r.key, repo: $r.repo, pr: $r.pr, at: $now}'
       prs_resolve "$row"
       prs_put '.running = null'
