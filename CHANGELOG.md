@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website: the 404 page suggests the closest address ("Did you mean …?"), and the CLI install box says how to read `install.sh` before running it.
 - Rescue: more kinds of keys and tokens stop a rescue before anything is pushed (Stripe, Google, npm, GitLab, JWT, database addresses with a password, `..._TOKEN=` lines).
 
 - Docker cron image: `docker stop` now ends the scheduler at once between two looks. Before, it waited for the tick (30 s) and Docker killed the container after 10 s.
