@@ -12,11 +12,14 @@
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://deploycenter.app/guides/env-diff-missing-variables-production-preview/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/env-diff-missing-variables-production-preview/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/variablen-produktion-vorschau-vergleichen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/env-diff-missing-variables-production-preview/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-11">
+<meta property="article:modified_time" content="2026-12-12">
 <meta property="article:published_time" content="2026-11-26">
 <meta property="og:title" content="Compare production and preview variables · Deploy Center">
 <meta property="og:description" content="Compare the environment variable names of production and preview on Vercel with deploys env-diff, without ever reading a value.">
@@ -47,7 +50,7 @@
   "url": "https://deploycenter.app/guides/env-diff-missing-variables-production-preview/",
   "mainEntityOfPage": "https://deploycenter.app/guides/env-diff-missing-variables-production-preview/",
   "datePublished": "2026-11-26",
-  "dateModified": "2026-12-11",
+  "dateModified": "2026-12-12",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -172,7 +175,8 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Compare production and preview variables</h1>
 <p class="answer">Run <code>deploys env-diff &lt;project&gt;</code>. It lists the variable <b>names</b> that exist in production but not in preview, and the other way round. Values are never read into the output, so the result is safe to paste into a ticket.</p>
-<p class="meta">Last updated <time datetime="2026-12-11">11 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-12">12 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/variablen-produktion-vorschau-vergleichen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <p>A preview build that fails with "undefined" or a missing key is often a variable that someone added for production only. Finding it in a dashboard means opening two lists side by side. <code>deploys env-diff</code> does the comparison and prints only names.</p>
 <h2 id="run">1. Compare</h2>
@@ -189,6 +193,13 @@ deploys env-diff example-web --json</code></pre>
 <h2 id="script">3. Use it in a check</h2>
 <p>The command exits with 1 when the names differ and 0 when they match, so a script can stop before a deploy:</p>
 <pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys env-diff example-web --json >/dev/null || echo "variables differ between production and preview"</code></pre>
+<h2 id="env-check">4. Before a deploy: what the waiting code reads</h2>
+<p><code>env-diff</code> compares two environments. <code>deploys env-check</code> asks a different question: does the code that is merged but not live yet read a variable that production does not have? It searches the lines added since the live commit for <code>process.env.X</code>, <code>import.meta.env.X</code>, <code>os.environ</code>, <code>os.getenv</code>, <code>Deno.env.get</code> and <code>ENV["X"]</code>, and compares those names with production's names.</p>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys env-check example-web &amp;&amp; deploys deploy example-web</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-text">Read by the waiting code of example-web, not set in production:
+  PAYMENTS_API_URL  (src/lib/payments.ts)
+Shared or build-time variables of the host may not be listed here.</code></pre>
+<p>It prints names and file names only, never a line of code, skips tests, docs and example files, and leaves out variables the host or the framework sets (<code>NODE_ENV</code>, <code>VERCEL_*</code> ...). Exit 1 when a name is missing, so it gates a deploy as above. It reads GitHub's compare of the live commit and the branch; GitLab repositories are not covered.</p>
 <div class="note"><p><b>Trade-offs.</b> Only Vercel exposes a production and preview split here. For other hosts the command says there is nothing to compare. It compares names, so it cannot tell that two values differ.</p></div>
 
 <h2 id="faq">Questions</h2>
