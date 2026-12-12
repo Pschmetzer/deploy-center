@@ -88,4 +88,8 @@ res="$(DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/hcfg" DEPLOY_BACKUP_DIR="$tmp/hbk" bas
 expect "hook_run: runs the backup and returns 0" "$(printf '%s\n' "$res" | grep -c 'rc=0')" 1
 expect "hook_run: the tar is there" "$(ls "$tmp"/hbk/deploys-*.tar 2>/dev/null | wc -l | tr -d ' ')" 1
 
+# The Telegram bot stops before any request here (no chats listed); a trace must not have printed the token.
+trace="$(TELEGRAM_BOT_TOKEN=1:SECRETTOKEN DEPLOYS_BOT_CHATS='' bash -x examples/telegram-waiting-bot.sh 2>&1)"
+expect "telegram bot: bash -x does not print the token" "$(printf '%s\n' "$trace" | grep -c SECRETTOKEN)" 0
+
 [ "$fails" = 0 ] && { echo "all example tests passed"; exit 0; } || { echo "$fails failed"; exit 1; }

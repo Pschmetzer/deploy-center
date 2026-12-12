@@ -6,10 +6,6 @@ DigitalOcean App Platform is off by default. Turn it on with:
 deploys providers enable digitalocean
 ```
 
-> `deploys providers enable` comes with the provider-files change ("deploys: providers as
-> files", A1). Until that is merged, `providers/digitalocean.sh` can be sourced and tested on
-> its own: `bash tests/providers/digitalocean.sh`.
-
 ## Why it is worth it
 
 App Platform builds and deploys an app every time you push to the branch it watches. Each
@@ -128,9 +124,6 @@ archive yet: Deploy Center says so and links the deployment in the dashboard. Us
    This reads the saved spec and puts back only the `deploy_on_push` flags, matched by
    component. Everything else you changed since (env, sizes, domains) stays as it is now.
    Without a saved spec, turn it on per component in the app's Settings in the dashboard.
-
-   `autodeploy-on` is `digitalocean_on` in the provider. The command name comes with the
-   provider-files change (A1).
 2. Optionally delete `~/.config/deploys/do-specs/<app-id>.json`.
 3. To remove the token: `security delete-generic-password -s deploy-center-digitalocean`.
 4. `deploys providers disable digitalocean` hides DigitalOcean again.
