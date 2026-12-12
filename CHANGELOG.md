@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- MCP server: `deploys_journal_search` reads the newest part of a large journal (it read the oldest); session control ends only what the human saw (a list that grew meanwhile is refused), refuses hidden characters in a message, and no longer fails on large session lists.
 - Raycast: **Search Projects** lists every project with its state and all its actions (deploy, stop a build, log, rollback preview, site, dashboard, notes); deploys, stops and rollbacks ask first.
 - Status page and badges: files are written whole (temp file, then one move), so a web server never serves half a page or badge and a run that fails keeps the old page; `badge/stats.sh --project` with a digest that has no project list no longer writes a green "0 %" badge.
 - MCP server: a deploy whose call the client cancels while the human is asked starts nothing, even after a late yes; with `DEPLOYS_MCP_ALLOW_DEPLOY=preview`, `deploys_cancel` stops only builds the server started; a busy start log refuses the start instead of skipping the hourly cap.
