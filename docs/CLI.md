@@ -232,7 +232,7 @@ deploys readonly [on|off]               # observer mode: every command that chan
 
 ```bash
 deploys explain my-project              # why a project is (not) counted as changed
-deploys diff my-project                 # commits and files between what is live and the branch
+deploys diff my-project                 # commits and files between what is live and the branch, and the GitHub compare link
 deploys compare shop-staging shop-prod   # two projects side by side: branch, live commit, state, age; differing rows marked (read only, --json)
 deploys waiting [--out waiting.md]      # everything merged but not live as one Markdown report to paste: commits, risk and pull requests per project
 deploys control list|send|abort|clean   # Claude Code sessions on this Mac (plugin option session_control): stuck ones, a message at their next step, end a hung test (--yes)

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys diff <project>` ends with the link to the same comparison on GitHub.
 - `deploys waiting [--out <file>]`: everything merged but not live as one Markdown report (commits, risk, pull requests per project), safe to paste into a chat or a pull request.
 
 - Env check before a deploy (off by default; `deploys env-diff warn on`, or the switch in Settings): `deploys preview`, `deploys plan` and the project in the app name each project whose production and preview variable NAMES differ (Vercel; never a value). Names are kept 15 minutes, so a plan asks each project once.
