@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: the Coolify and deploy-hook pages are in German too (`/de/docs/coolify/`, `/de/docs/deploy-hooks/`).
 - Docs: the AWS Amplify and DigitalOcean App Platform pages are in German too (`/de/docs/aws-amplify/`, `/de/docs/digitalocean/`).
 - Docs: the Fly.io and Railway host pages in German (`/de/docs/fly-io/`, `/de/docs/railway/`); the Railway page now says plainly that `rollback` goes to the newest deployment older than the live one
 - Docs: the Netlify and Cloudflare Pages host pages in German (`/de/docs/netlify/`, `/de/docs/cloudflare-pages/`)
