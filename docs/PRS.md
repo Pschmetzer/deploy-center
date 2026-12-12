@@ -101,6 +101,44 @@ The statuses API is free. To keep sessions and people from merging around the ch
 `deploy-center/verify` on the base branch (Settings > Rules > Rulesets, "Require status checks to pass", without
 "up to date"). It needs `set autoMerge on` and the schedule, and it pauses with the load brake like the rest.
 
+## Why does my pull request not merge?
+
+`deploys prs` shows the state of each one, and `deploys prs run --yes` ends with a "skipped" line and the reason for
+every one it left alone.
+
+| It says | Why | What to do |
+| --- | --- | --- |
+| autoResolve is off, autoMerge is off | that part is not turned on | `deploys prs set autoResolve on`, `set autoMerge on` |
+| the branch is in a fork | pull requests from forks are never touched | merge it on GitHub |
+| a Claude Code session on this Mac is working on this branch | a push would race the session | wait until it is idle |
+| tried once at this commit | one conflict attempt per commit; a merge or an update is tried again after 6 hours | push a new commit, or resolve it yourself |
+| cap of … per pass, per day, merges per pass reached | the caps | the next pass, or `set perRun`, `perDay`, `mergesPerRun` |
+| the Mac is busy | memory or swap is tight | nothing: the next pass tries again |
+| Claude is not available | signed out or at the usage limit | `claude auth login` with another account |
+| another pull request was merged into … in this pass | one merge per base and pass | the next pass |
+| a review is required | a rule on GitHub | approve it |
+| the repo allows neither merge commits nor squash | repository settings | allow one of the two |
+| red: checks failed | CI failed, also a `deploy-center/verify` failure left from before `check off` | push a new commit |
+| not merged: gh pr merge: … | GitHub refused the merge | fix what it names (rule, merge queue); tried again after a new push or the time it names |
+| does not merge onto … here | a conflict GitHub has not reported yet | the next pass resolves it |
+| … moved during the check | the base changed while the check ran | the next pass |
+| failed the check | the check is red with this pull request | read `~/.config/deploys/prscheck/<repo>.log`; Claude tries a fix |
+| fixed … times today without success | the fix limit | fix it yourself, or wait until tomorrow |
+| already tried at this commit on this base | a fix was tried for exactly this state | push, or wait for the base to move |
+| … itself fails the check | the base is red, no pull request is blamed | merge a fix; Claude makes one for the default branch |
+| GitHub rejects a direct push to the base | the ruleset "Deploy Center check" has no bypass | open a pull request, or `deploys prs check <owner/name> off` |
+
+## How long things wait
+
+| What | How long |
+| --- | --- |
+| A scheduled pass | every 5 minutes |
+| A conflict attempt | once per commit of the branch; a failed clone or fetch does not count |
+| A failed merge or branch update (no local check) | 6 hours |
+| A refused merge after the local check | 6 hours (`DEPLOYS_PRSCHECK_MERGE_RETRY`); 15 minutes while another required check runs |
+| Claude's fixes of a red pull request or base | 3 a day (`DEPLOYS_PRSCHECK_FIXES`), one per commit and base |
+| Caps | `perRun` 2 and `perDay` 8 conflict attempts and updates, `mergesPerRun` 10 |
+
 ## In the app
 
 The menu shows one line such as "PRs: 2 conflicts, 1 resolving, 3 merged today" and a "Resolve and merge now" item.
