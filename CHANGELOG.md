@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: the hosts overview says which hosts have `deploys history`; docs/PROVIDERS.md names every provider on `http_call` and the history table's columns.
 - `deploys history <service>` works for Railway: the last deployments with time, state, commit and, where Railway names it, the reason; `--json` too.
 - Providers: a deploy id that could leave its API path (`../x`) is refused before any call in `cancel`, `status` and `logs`; `deploys <p> status|latest` on the newer hosts end with an error instead of an empty answer; every "no deploy" line is `none<TAB><TAB>none`; Railway's `url` no longer builds a broken address; Northflank names projects it could not read; Koyeb no longer shows a deployment id as the commit.
 - Raycast: Deploy Project and Rollback Preview read the project list without GitHub calls (quicker, no GitHub rate limit).
