@@ -332,6 +332,78 @@ dsess_close() {
   [ "$failed" = 0 ]
 }
 
+# --- The archive queue -----------------------------------------------------------------------------------------------
+# Deploy Center never touches the Claude app's files. `archive` only writes a queue (archive-queue.json in the config
+# folder); the archiving itself is done inside the Claude app by a session that calls its own tool
+# (mcp__ccd_session_mgmt__archive_session), which the app confirms. `archive --prompt` is that session's prompt.
+dsess_queue_file() { echo "${DEPLOYS_CONFIG:-$HOME/.config/deploys}/archive-queue.json"; }
+dsess_queue_read() { local f; f="$(dsess_queue_file)"; if [ -f "$f" ]; then jq -c 'if type == "object" and (.queue | type) == "array" then .queue else [] end' "$f" 2>/dev/null || echo '[]'; else echo '[]'; fi; }
+dsess_queue_write() {  # stdin: the queue as a JSON array
+  local f tmp; f="$(dsess_queue_file)"; mkdir -p "$(dirname "$f")"; tmp="$f.tmp.$$"
+  jq '{queue: .}' > "$tmp" && mv "$tmp" "$f"
+}
+# The queue with the state of each entry: pending, archived (the session's own file says isArchived), gone (no file), and
+# whether its account is the signed-in one (only that account's sessions can be archived from the running Claude app).
+dsess_archive_status() {  # dsess_archive_status <snapshot>
+  local q base ids='[]' archived='[]' id f
+  q="$(dsess_queue_read)"; base="$(dsess_base)"
+  while IFS= read -r id; do
+    [ -n "$id" ] || continue
+    f="$(find "$base" -mindepth 3 -maxdepth 3 -type f -name "$id.json" 2>/dev/null | head -1)"
+    if [ -z "$f" ]; then ids="$(jq -c --arg i "$id" '. + [$i]' <<<"$ids")"
+    elif jq -e '.isArchived == true' "$f" >/dev/null 2>&1; then archived="$(jq -c --arg i "$id" '. + [$i]' <<<"$archived")"; fi
+  done < <(jq -r '.[].id' <<<"$q")
+  jq -nc --argjson q "$q" --argjson snap "$1" --argjson gone "$ids" --argjson arch "$archived" '
+    [$snap.accounts[] | {key: .id, value: .active}] | from_entries as $act
+    | [$snap.accounts[].sessions[] | select(.state == "done") | .id] as $done
+    | [$q[] | . as $e
+        | $e + {account_active: ($act[$e.accountId] // false),
+                state: (if ($arch | index($e.id)) != null then "archived" elif ($gone | index($e.id)) != null then "gone"
+                        elif ($done | index($e.id)) != null then "pending" else "not-finished" end)}]'
+}
+dsess_archive() {
+  local snap ids=() all=0 mode=queue id n added=0 q st now
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --finished) all=1 ;;
+      --status) mode=status ;;
+      --prompt) mode=prompt ;;
+      local_*) case "${1#local_}" in *[!0-9a-f-]*|"") echo "not a session id: $1" >&2; return 2 ;; esac; ids+=("$1") ;;
+      *) echo "Usage: deploys desktop-sessions archive <local_id…>|--finished | --status | --prompt" >&2; return 2 ;;
+    esac
+    shift
+  done
+  snap="$(dsess_snapshot)" || return 1
+  q="$(dsess_queue_read)"; now="$(dsess_now)"
+  case "$mode" in
+    status) dsess_archive_status "$snap"; return 0 ;;
+    prompt)
+      st="$(dsess_archive_status "$snap")"
+      n="$(jq '[.[] | select(.state == "pending" and .account_active)] | .[0:20] | length' <<<"$st")"
+      [ "$n" -gt 0 ] || { echo "Nothing queued for the signed-in account." >&2; return 1; }
+      printf '%s\n' "Archive these Claude Code sessions of this account, one at a time, with mcp__ccd_session_mgmt__archive_session (session_id = the id; reason = \"finished: pull requests merged or closed\"). Skip any that is running, waiting for me, pinned or has an open pull request, and say why. Do nothing else. Afterwards archive this session with session_id \"self\"." \
+        "Session ids:" "$(jq -r '[.[] | select(.state == "pending" and .account_active)] | .[0:20][] | "- " + .id' <<<"$st")"
+      return 0 ;;
+  esac
+  # queue: the finished ones only (done: every pull request merged or closed; never running, waiting, pinned, stopped or with an open one)
+  local want
+  if [ "$all" = 1 ]; then want="$(jq -r '[.accounts[].sessions[] | select(.state == "done" and (.pinned | not))] | .[].id' <<<"$snap")"
+  else want="$(printf '%s\n' ${ids[@]+"${ids[@]}"})"; fi
+  while IFS= read -r id; do
+    [ -n "$id" ] || continue
+    if ! jq -e --arg i "$id" 'any(.accounts[].sessions[]; .id == $i and .state == "done" and (.pinned | not))' <<<"$snap" >/dev/null; then
+      echo "Not queued: $id is not a finished, unpinned session." >&2; continue
+    fi
+    jq -e --arg i "$id" 'any(.[]; .id == $i)' <<<"$q" >/dev/null && continue
+    q="$(jq -c --arg i "$id" --argjson now "$now" --argjson snap "$snap" '
+        . + [($snap.accounts[] | . as $a | .sessions[] | select(.id == $i) | {id: $i, title: .title, account: $a.label, accountId: $a.id, queuedAt: $now})]' <<<"$q")"
+    added=$((added + 1))
+    declare -F journal_add >/dev/null && journal_add cli desktop-sessions live "Queued session $id for archiving" 2>/dev/null || true
+  done <<<"$want"
+  printf '%s\n' "$q" | dsess_queue_write
+  echo "Queued $added. The Claude app archives them when a session runs the prompt of: deploys desktop-sessions archive --prompt"
+}
+
 desktopsessions_main() {
   local sub="list" rest=(); json="${json:-0}"
   DSESS_IDLE_OVERRIDE="${DSESS_IDLE_OVERRIDE:-}"
@@ -351,7 +423,8 @@ desktopsessions_main() {
     config) dsess_conf ;;
     nudge) dsess_nudge "${rest[1]:-status}" ;;
     close) dsess_close ${rest[@]+"${rest[@]:1}"} ;;
-    *) echo "Usage: deploys desktop-sessions [--json] [--idle-hours N] | close [--idle-hours N] [--yes] | config | nudge on|off|status" >&2; return 2 ;;
+    archive) dsess_archive ${rest[@]+"${rest[@]:1}"} ;;
+    *) echo "Usage: deploys desktop-sessions [--json] [--idle-hours N] | close [--idle-hours N] [--yes] | archive <id…>|--finished|--status|--prompt | config | nudge on|off|status" >&2; return 2 ;;
   esac
 }
 

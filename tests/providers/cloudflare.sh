@@ -279,6 +279,25 @@ expect "url: the dashboard" "$(cf url site --dashboard)" "https://dash.cloudflar
 out="$(cf cancel site 2>&1)"; rc=$?
 expect "cancel: not offered" "$rc" 1
 
+# --- history: the last deployments as a table (deploys history) ---
+routes "GET /deployments\\?page=1&per_page= history-p1.json" "GET /deployments\\?page=2&per_page= history-p2.json"
+out="$(table() { cat; }; cloudflare_history site 3 2>&1)"
+expect "history: header" "$(echo "$out" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tENV\tTOOK\tBRANCH')"
+expect "history: n rows asked as per_page" "$(grep -c 'deployments?page=1&per_page=3' "$CALLS")" 1
+expect "history: a running build has no TOOK" "$(echo "$out" | sed -n 2p)" "$(printf '2026-03-02 10:00\tbuilding\taaaa111\tgithub:push\tproduction\t-\tmain')"
+expect "history: ready, took from created to ended" "$(echo "$out" | sed -n 3p | cut -f2,6)" "$(printf 'ready\t90s')"
+expect "history: an offset time is read as UTC" "$(echo "$out" | sed -n 4p | cut -f1,2,6)" "$(printf '2026-03-01 07:00\tfailed\t45s')"
+expect "history: a branch keeps only safe characters" "$(echo "$out" | sed -n 4p | cut -f7)" "feat/xrm"
+routes "GET /deployments\\?page=1&per_page= history-p1.json" "GET /deployments\\?page=2&per_page= history-p2.json"
+out="$(table() { cat; }; cloudflare_history site 30 2>&1)"
+expect "history: more than 25 takes the next page" "$(grep -c 'deployments?page=2&per_page=25' "$CALLS")" 1
+expect "history: the short page ends it (26 rows plus the header)" "$(echo "$out" | grep -c .)" 27
+expect "history: a missing trigger field is -" "$(echo "$out" | tail -n 1 | cut -f3,7)" "$(printf 'ffff999\t-')"
+( cloudflare_history site 'x&y' ) >/dev/null 2>&1; expect "history: a non-number is refused" "$?" 1
+routes "GET /deployments\\?page=[0-9]+&per_page= history-p1.json"
+( table() { cat; }; cloudflare_history site 999 >/dev/null 2>&1 )
+expect "history: at most four pages" "$(grep -c 'deployments?page=' "$CALLS")" 4
+
 # --- set-key ---
 routes "GET /user/tokens/verify token-active.json"
 out="$(echo "good-token" | CLOUDFLARE_API_TOKEN='' cf set-key)"; rc=$?
