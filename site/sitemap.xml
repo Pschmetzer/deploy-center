@@ -30,8 +30,8 @@
   <url><loc>https://deploycenter.app/blog/ai-coding-agents-build-bill/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/guides/save-build-minutes/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/build-minuten-sparen/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://deploycenter.app/guides/deploy-queue/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/deploy-warteschlange/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/deploy-queue/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/deploy-warteschlange/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/guides/automatic-rollback-after-deploy/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/automatischer-rollback-nach-deploy/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/guides/skip-preview-builds-for-bots-netlify-cloudflare-render/</loc><lastmod>2026-12-11</lastmod></url>
@@ -48,8 +48,8 @@
   <url><loc>https://deploycenter.app/de/anleitungen/nur-bei-gruenem-ci-deployen/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/guides/scheduled-daily-deploy/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/taeglicher-deploy-nach-zeitplan/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://deploycenter.app/guides/check-before-you-deploy/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/vor-dem-deploy-pruefen/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://deploycenter.app/guides/check-before-you-deploy/</loc><lastmod>2026-12-12</lastmod></url>
+  <url><loc>https://deploycenter.app/de/anleitungen/vor-dem-deploy-pruefen/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://deploycenter.app/compare/stop-push-builds-compared/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/de/vergleich/push-builds-stoppen-vergleich/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/compare/ways-to-deploy-on-demand/</loc><lastmod>2026-12-11</lastmod></url>
@@ -68,18 +68,6 @@
   <url><loc>https://deploycenter.app/compare/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/de/vergleich/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/de/blog/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/build-minuten-sparen/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/deploy-warteschlange/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/automatischer-rollback-nach-deploy/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/preview-builds-fuer-bots-vermeiden/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/monorepo-unveraenderte-builds-ueberspringen/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/deploy-freeze-freitag/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/deploy-statusseite-einrichten/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/build-kosten-senken-netlify-render-cloudflare/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/nur-bei-gruenem-ci-deployen/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/taeglicher-deploy-nach-zeitplan/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/vor-dem-deploy-pruefen/</loc><lastmod>2026-12-11</lastmod></url>
-  <url><loc>https://deploycenter.app/de/anleitungen/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/guides/deploy-timeline/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/de/anleitungen/deploy-zeitleiste/</loc><lastmod>2026-12-11</lastmod></url>
   <url><loc>https://deploycenter.app/guides/how-long-do-failed-deploys-last/</loc><lastmod>2026-12-11</lastmod></url>

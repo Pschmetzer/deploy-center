@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-11">
+<meta property="article:modified_time" content="2026-12-12">
 <meta property="article:published_time" content="2026-11-20">
 <meta property="og:title" content="Check what a deploy would ship: risk, diff and secrets · Deploy Center">
 <meta property="og:description" content="Before you deploy, read the diff, the risk score and a secrets check of what is merged but not live: deploys risk, diff, notes and secrets, with the rules they use.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/check-before-you-deploy/",
   "mainEntityOfPage": "https://deploycenter.app/guides/check-before-you-deploy/",
   "datePublished": "2026-11-20",
-  "dateModified": "2026-12-11",
+  "dateModified": "2026-12-12",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -182,12 +182,12 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Check what a deploy would ship: risk, diff and secrets</h1>
 <p class="answer">Before a deploy, run <code>deploys risk &lt;project&gt;</code> for a green, yellow or red score of the waiting diff, <code>deploys secrets &lt;project&gt;</code> to find added lines that look like a key, and <code>deploys diff &lt;project&gt;</code> to read what changes.</p>
-<p class="meta">Last updated <time datetime="2026-12-11">11 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-12">12 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/vor-dem-deploy-pruefen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="diff">1. Read what changes</h2>
 <pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys changed         # commits and PRs waiting, per project
-deploys diff web        # the commits and files between what is live and the branch
+deploys diff web        # the commits and files between what is live and the branch, and the GitHub compare link
 deploys notes web       # the same as release notes (Markdown)</code></pre>
 <h2 id="risk">2. The risk score</h2>
 <pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys risk web --json</code></pre>
@@ -210,7 +210,9 @@ git diff A..B | deploys secrets --stdin             # a diff you pipe in</code><
 <p>It looks only at the lines that were added in what waits to go live, with the same patterns that mask logs (keys, tokens, private keys). It prints file names and the masked line, never the secret, and exits 1 when it finds one. It needs <code>perl</code>.</p>
 <div class="note"><p><b>Not a full scanner.</b> <code>deploys secrets</code> is a quick gate. For gitleaks, OSV-Scanner and Semgrep on a fresh copy of the repository, use <code>deploys check start owner/repo</code>, see <a href="/docs/scan/">the scan docs</a>.</p></div>
 <h2 id="plan">4. Put the checks in front of the deploy</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys plan --when-green        # the list with an estimate per build, nothing starts
+<p><code>deploys preview web</code> puts it on one page for one project: the commits and files, the risk, the rule that matches, the deploy window, the budget, your checklist points and a verdict. It starts nothing.</p>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys preview web              # everything a production deploy of web would do, in one view
+deploys plan --when-green        # the list with an estimate per build, nothing starts
 deploys risk web &amp;&amp; deploys secrets web &amp;&amp; deploys deploy web</code></pre>
 <p>A red risk is information, not a block: you read the reasons and decide. Combine it with <a href="/guides/deploy-only-when-ci-is-green/">CI that must be green</a> and <a href="/guides/automatic-rollback-after-deploy/">a rollback check</a>.</p>
 
