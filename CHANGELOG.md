@@ -3,6 +3,12 @@
 ## Unreleased
 
 - Tasks: a send that could not connect at all is tried again (and does not count toward the daily cap); a send that was cut off is shown as unclear; a routine id in `tasks-routines` is checked before it goes into the address.
+- Raycast: **Search Projects** lists every project with its state and all its actions (deploy, stop a build, log, rollback preview, site, dashboard, notes); deploys, stops and rollbacks ask first.
+- Status page and badges: files are written whole (temp file, then one move), so a web server never serves half a page or badge and a run that fails keeps the old page; `badge/stats.sh --project` with a digest that has no project list no longer writes a green "0 %" badge.
+- MCP server: a deploy whose call the client cancels while the human is asked starts nothing, even after a late yes; with `DEPLOYS_MCP_ALLOW_DEPLOY=preview`, `deploys_cancel` stops only builds the server started; a busy start log refuses the start instead of skipping the hourly cap.
+- Raycast menu bar and Alfred filter: ignored and snoozed projects no longer count as waiting (they read `deploys changed`, as Waiting Deploys and VS Code do); Raycast says "12+ commits" when a count is unknown.
+- VS Code: **Show Recent Deploys** lists the last 7 days of the journal (this repo's projects when the folder matches one); an entry opens its project's actions.
+- MCP server: secrets inside JSON answers are masked value by value: an escaped value (`API_KEY=\"…\"`) no longer slips through, a value under a key that names a secret (`apiToken`, `STRIPE_SECRET`) is masked whole, and every JSON answer is cleaned once more (zero-width characters too).
 - Docker scheduler: a job like `deploys freeze --json clear` (or `add`) is refused when the schedule is read (it changed the deploy window before); `out=` files can be read by a web server (mode from umask, not 0600); the ping URL goes to curl on stdin, not its command line; the heartbeat is written whole, so the healthcheck never reads it empty.
 - MCP server: prompts `incident`, `weekly-review` and `morning-briefing` (all read-only), and the project argument of prompts and resource templates completes from `deploys list`.
 - `deploys local-sessions overlaps` names Claude sessions in different worktrees of one repo that changed the same files, before it becomes a merge conflict.

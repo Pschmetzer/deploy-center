@@ -65,6 +65,11 @@ export function commitsText(p: ChangedProject): string {
   return plural(p.pendingCommits, "commit") + (p.pendingPartial ? "+" : "");
 }
 
+/** "12 commits", or "12+ commits" when some project's count is not known (the sum is then a floor). */
+export function commitsSum(n: number, partial: boolean): string {
+  return partial ? `${n}+ commits` : plural(n, "commit");
+}
+
 export function prsText(p: ChangedProject): string | undefined {
   if (p.pendingPRs == null || p.pendingPRs === 0) return undefined;
   return plural(p.pendingPRs, "PR");

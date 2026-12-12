@@ -74,13 +74,17 @@ test("a timeout also stops what the CLI started (its process group)", async () =
   const dir = mkdtempSync(path.join(tmpdir(), "dc-"));
   try {
     const pidfile = path.join(dir, "pid");
-    const r = await runner({ DEPLOYS_FAKE_SLEEP: "20.32", DEPLOYS_FAKE_PIDFILE: pidfile })(["changed", "--json"], 500);
+    // 2 s: with every test file running at once, bash can take longer than half a second to start the sleep.
+    const r = await runner({ DEPLOYS_FAKE_SLEEP: "20.32", DEPLOYS_FAKE_PIDFILE: pidfile })(["changed", "--json"], 2000);
     assert.equal(r.timedOut, true);
     const pid = Number(readFileSync(pidfile, "utf8").trim());
     assert.ok(pid > 0, "the child wrote its pid");
+    // A killed process whose parent is gone can stay a zombie where nothing reaps it (a container without an init):
+    // it is not running, so it counts as gone.
+    const zombie = () => { try { return /^\d+ \(.*\) Z/.test(readFileSync(`/proc/${pid}/stat`, "utf8")); } catch { return false; } };
     let alive = true;
-    for (let i = 0; i < 20 && alive; i++) {
-      try { process.kill(pid, 0); await new Promise((res) => setTimeout(res, 100)); } catch { alive = false; }
+    for (let i = 0; i < 30 && alive; i++) {
+      try { process.kill(pid, 0); if (zombie()) alive = false; else await new Promise((res) => setTimeout(res, 100)); } catch { alive = false; }
     }
     assert.equal(alive, false, "the sleep behind the CLI is gone");
   } finally { rmSync(dir, { recursive: true, force: true }); }

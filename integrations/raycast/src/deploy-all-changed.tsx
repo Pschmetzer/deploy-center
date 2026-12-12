@@ -108,7 +108,7 @@ export default function DeployAllChanged() {
           <List.EmptyView
             icon={{ source: Icon.CheckCircle }}
             title={isLoading ? "Reading your projects …" : "Nothing waiting"}
-            description={isLoading ? "Asking Vercel, Render and GitHub." : "Nothing to deploy: every project is live."}
+            description={isLoading ? "Asking your hosts and GitHub." : "Nothing to deploy: every project is live."}
             actions={
               <ActionPanel>
                 <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />

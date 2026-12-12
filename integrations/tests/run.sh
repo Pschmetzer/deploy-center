@@ -88,6 +88,8 @@ case "\$*" in
   "domains --warn "*" --json") echo "{\"warnDays\":\$3,\"domains\":[{\"platform\":\"vercel\",\"name\":\"app-web\",\"host\":\"www.example.invalid\",\"daysLeft\":9,\"state\":\"warn\"}],\"problems\":1}" ;;
   "forecast --json") echo '{"month":"2026-11","spentUsd":4.2,"projectedUsd":9.5,"estimate":true,"warning":null}' ;;
   "env-diff app-web --json") echo '{"project":"app-web","platform":"vercel","same":false,"onlyProduction":["API_URL"],"onlyPreview":[]}' ;;
+  # JSON with a secret in an escaped value, under a telling key, and a zero-width character (the MCP masking).
+  "preview leaky --json"|"streak --days 90 --project leaky --json") echo '{"detail":"API_KEY=\"abc123secret\"","apiToken":"plainvalue123","env":{"STRIPE_SECRET":"otherplain456"},"note":"a\u200bb","tokenSource":"keychain","keyEnv":["VERCEL_TOKEN"]}' ;;
   "preview app-web --json") echo '{"project":"app-web","verdict":"ok","commits":[{"message":"fix: typo"}]}' ;;
   "health --days "*" --json"|"health --days "*" --no-ci --json") echo '{"projects":[{"name":"app-web","score":82}]}' ;;
   "weeks --days "*" --json") echo '{"days":7,"deploys":{"now":3,"before":2}}' ;;
@@ -589,6 +591,8 @@ expect "alfred: waiting before up to date" "$(jq -c '[.items[].title]' <<<"$af")
 expect "alfred: the query filters by name" "$(alfred/deploys-filter.sh WEB | jq -c '[.items[].title]')" '["app-web"]'
 expect "alfred: no match is one item" "$(alfred/deploys-filter.sh zzz | jq -r '.items[0].title')" "No project matches"
 expect "alfred: a CLI that gives no list says so" "$(DEPLOYS=/usr/bin/false alfred/deploys-filter.sh | jq -r '.items[0].title')" "Could not read the projects"
+expect "alfred: an ignored or snoozed project (left out of changed) is not called waiting" "$(FAKE_NOTHING=1 alfred/deploys-filter.sh | jq -c '[.items[] | select(.subtitle | startswith("Changes waiting")) | .title]')" '[]'
+expect "alfred: waiting comes from changed, building and failed without GitHub calls" "$(FAKE_MCP_CALLS="$tmp/af.log" alfred/deploys-filter.sh >/dev/null; sort "$tmp/af.log" | tr '\n' ',')" 'changed --json,status --json --no-github,'
 ap="$(alfred/deploys-plan.sh)"
 expect "alfred plan: the sum first, then every project" "$(jq -c '[.items[].title]' <<<"$ap")" '["2 builds, about $1.20","app-web","api","site"]'
 expect "alfred plan: a skipped project says so" "$(jq -r '.items[3].subtitle' <<<"$ap")" "Would not start · vercel"

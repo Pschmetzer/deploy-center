@@ -29,7 +29,7 @@
 
 import { spawn } from "node:child_process";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { accessSync, constants, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, constants, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join, sep } from "node:path";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
@@ -284,9 +284,10 @@ const SECRET_RULES = [
   [/\b(?:sk-[A-Za-z0-9_-]{8,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|glpat-[A-Za-z0-9_-]{8,}|xox[abprs]-[A-Za-z0-9-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{12,}|AIza[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}|rnd_[A-Za-z0-9]{8,}|dop_v1_[A-Za-z0-9]{16,}|nfp_[A-Za-z0-9]{16,}|sbp_[A-Za-z0-9]{16,}|sb_secret_[A-Za-z0-9_-]{8,}|hf_[A-Za-z0-9]{20,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|re_[A-Za-z0-9]{20,}|sntrys_[A-Za-z0-9+/=_-]{20,}|[0-9]{1,9}\|[A-Za-z0-9]{40}|[0-9]{8,10}:[A-Za-z0-9_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]+)/g, "[masked]"],
   // Webhook URLs are secrets by themselves (Slack, Discord, Teams/Power Automate).
   [/https:\/\/(?:hooks\.slack\.com\/services|(?:discord|discordapp)\.com\/api\/webhooks)\/[A-Za-z0-9_\/.-]+/g, "[masked webhook]"],
-  // NAME=value, NAME: value, "name": "value", Authorization: Bearer x, for names that say secret.
+  // NAME=value, NAME: value, "name": "value", Authorization: Bearer x, for names that say secret. Inside JSON text a
+  // quoted value is escaped (API_KEY=\"abc\"): masked whole, not only its backslash.
   // The i flag on the whole rule: JS before Node 23 has no scoped (?i:…).
-  [/\b([A-Za-z0-9_.-]*?(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|[_-]key|accountkey|authorization|auth|credentials?|dsn)["']?\s*[:=]\s*)((?:bearer|basic|token|bot)\s+)?("[^"]*"|'[^']*'|[^\s"',;]+)/gi, "$1$2[masked]"],
+  [/\b([A-Za-z0-9_.-]*?(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|[_-]key|accountkey|authorization|auth|credentials?|dsn)["']?\s*[:=]\s*)((?:bearer|basic|token|bot)\s+)?(\\"(?:(?!\\").)*\\"|"[^"]*"|'[^']*'|(?:[^\s"',;\\]|\\(?!"))+)/gi, "$1$2[masked]"],
   // Bearer x without a name in front (curl -H "Bearer …"), as the app masks it.
   [/\b(bearer)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 [masked]"],
   // Whole cookies, and the signature and credential parts of a signed URL (S3, Azure SAS, GCS).
@@ -400,7 +401,12 @@ const exitNote = (r) => `\n\n[exit ${r.code}${r.stderr.trim() ? `: ${trim(maskSe
 async function textOf(args, { keep = "head", timeoutMs = TIMEOUT_MS, mask = false } = {}) {
   const r = await runDeploys(args, { timeoutMs, keep });
   if (r.timedOut || (r.code !== 0 && !r.stdout.trim())) throw new ToolError(describeFailure(args, r, timeoutMs));
-  const text = mask ? maskSecrets(r.stdout.replace(ANSI, "")) : r.stdout;
+  // JSON is masked value by value (scrub): masking it as text would miss escaped quotes and break the JSON.
+  let text = null;
+  if (mask && !r.cut && /^\s*[[{]/.test(r.stdout)) {
+    try { text = JSON.stringify(scrub(JSON.parse(r.stdout))); } catch { text = null; }
+  }
+  if (text === null) text = mask ? maskSecrets(r.stdout.replace(ANSI, "")) : r.stdout;
   let out = trim(text, { keep, already: r.cut });
   if (r.code !== 0) out += exitNote(r);
   return out;
@@ -409,12 +415,17 @@ async function textOf(args, { keep = "head", timeoutMs = TIMEOUT_MS, mask = fals
 // Every string of a JSON answer, masked and without control or direction characters: commit
 // messages and error texts in it were written by whoever pushed, and this answer is not framed
 // as untrusted data (it must stay plain JSON).
-function scrub(v) {
+// A key that names a secret (VERCEL_TOKEN, apiKey, password, sentryDsn, …): its string value is masked whole, whatever
+// it looks like. Only names that END in the secret word, so tokenSource or keyEnv keep their values.
+const SECRET_KEY = /(?:token|secret|passw(?:or)?d|pwd|api[_-]?key|access[_-]?key|private[_-]?key|[_-]key|credentials?|dsn|cookie|authorization)$/i;
+const SCRUB_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+function scrub(v, key = "") {
   if (typeof v === "string") {
-    return maskSecrets(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f‪-‮⁦-⁩]/g, " ");
+    if (v && key && SECRET_KEY.test(key) && !/^\[masked[^\]]*\]$/.test(v)) return "[masked]";
+    return maskSecrets(v).replace(SCRUB_CHARS, " ");
   }
-  if (Array.isArray(v)) return v.map(scrub);
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrub(x)]));
+  if (Array.isArray(v)) return v.map((x) => scrub(x, key));
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [maskSecrets(k).replace(SCRUB_CHARS, " "), scrub(x, k)]));
   return v;
 }
 
@@ -1958,6 +1969,7 @@ function recentStarts() {
   }
 }
 // Two servers (two clients) write this file: read and write happen under a lock (an atomic mkdir), so no start is lost.
+class StartsBusy extends Error {}
 function withStartsLock(fn) {
   const lock = `${STARTS_FILE}.lock`;
   mkdirSync(dirname(STARTS_FILE), { recursive: true, mode: 0o700 });
@@ -1965,12 +1977,20 @@ function withStartsLock(fn) {
   for (let i = 0; i < 100 && !have; i++) {
     try { mkdirSync(lock, { mode: 0o700 }); have = true; } catch (e) {
       if (e?.code !== "EEXIST") throw e;
-      // A lock left by a process that died: older than 10 s, taken over.
-      try { if (Date.now() - statSync(lock).mtimeMs > 10_000) rmSync(lock, { recursive: true, force: true }); } catch {}
+      // A lock left by a process that died: older than 10 s, taken over. Renamed first (one process wins the rename),
+      // then looked at again: a lock another process took meanwhile is fresh and is put back, not removed.
+      try {
+        if (Date.now() - statSync(lock).mtimeMs > 10_000) {
+          const old = `${lock}.stale-${process.pid}-${i}`;
+          renameSync(lock, old);
+          if (Date.now() - statSync(old).mtimeMs > 10_000) rmSync(old, { recursive: true, force: true });
+          else try { renameSync(old, lock); } catch { rmSync(old, { recursive: true, force: true }); }
+        }
+      } catch {}
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
     }
   }
-  if (!have) throw new Error("start log is locked");
+  if (!have) throw new StartsBusy("start log is locked");
   try { return fn(); } finally { try { rmSync(lock, { recursive: true, force: true }); } catch {} }
 }
 // The place under the hourly cap is taken under the lock before the start, not noted after it: two servers
@@ -1995,6 +2015,8 @@ function reserveStart() {
     });
   } catch (e) {
     if (e instanceof ToolError) throw e;
+    // Another server holds the lock for seconds: refused, so the hourly cap is never skipped by a busy lock.
+    if (e instanceof StartsBusy) throw new ToolError("Another deploys MCP server is starting something right now (its start log is locked). Nothing was started; try again in a moment.");
     return null; // the file cannot be written: the in-process cap still holds
   }
 }
@@ -2009,6 +2031,8 @@ function releaseStart(stamp) {
     });
   } catch { /* counted once too often for an hour: the safe side */ }
 }
+// Builds this process started (platform:name:id): in preview-only mode the only ones deploys_cancel may stop.
+const startedIds = new Set();
 // Projects whose start timed out: it may be running, so the next try reads the status first.
 const unsure = new Set();
 
@@ -2114,13 +2138,15 @@ async function confirmWithHuman(summary, tail = "This starts a real build or cha
           required: ["confirm"],
         },
       },
-      { timeout: 10 * 60 * 1000 },
+      { timeout: 10 * 60 * 1000, signal: callSignal.getStore() },
     );
   } catch (e) {
     throw new ToolError(`No answer from the human (${e?.message ?? e}). Nothing was started.`);
   } finally {
     asking = null;
   }
+  // The client canceled the call while the human was being asked: a late yes starts nothing.
+  if (callSignal.getStore()?.aborted) throw new ToolError("The call was canceled by the client while the human was asked. Nothing was started.");
   if (r?.action !== "accept" || r?.content?.confirm !== true) {
     throw new ToolError(
       `The human did not confirm (${r?.action === "accept" ? "not ticked" : r?.action ?? "no answer"}). Nothing was started. ` +
@@ -2178,7 +2204,7 @@ async function startOne(args, platform, name) {
   try {
     return JSON.parse(r.stdout);
   } catch {
-    throw new ToolError(`deploys ${args.join(" ")} did not print JSON: ${trim(r.stdout, { max: 1000 })}`);
+    throw new ToolError(`deploys ${args.join(" ")} did not print JSON: ${trim(maskSecrets(r.stdout), { max: 1000 })}`);
   }
 }
 
@@ -2366,6 +2392,7 @@ if (ALLOW_DEPLOY) {
           await confirmWithHuman(`Deploy ${platform}:${name} now: ${what}.${said}`);
           // <platform> deploy-json works for every platform; the CLI checks the deploy window and approvals.
           const d = await startOne([platform, "deploy-json", name, ...(preview ? ["--preview"] : []), ...(sha ? ["--sha", sha] : [])], platform, name);
+          if (typeof d.id === "string") startedIds.add(`${platform}:${name}:${d.id}`);
           return JSON.stringify(
             { project: name, platform, target: preview ? "preview" : "production", sha, id: d.id ?? null, url: d.url ?? null, state: d.state ?? null },
             null,
@@ -2421,6 +2448,10 @@ if (ALLOW_DEPLOY) {
           const { platform, name } = await platformOf(p);
           if ((await capsOf(platform))?.cancel === false) throw new ToolError(`${platform} cannot stop a build from here. Nothing was changed; stop it in the platform's dashboard.`);
           allowed(platform, name);
+          // Preview-only: a build this server started (a preview), never a production build someone else started.
+          if (PREVIEW_ONLY && !startedIds.has(`${platform}:${name}:${id}`)) {
+            throw new ToolError(`This server deploys previews only (DEPLOYS_MCP_ALLOW_DEPLOY=preview), so it stops only builds it started itself; ${id} is not one of them. Nothing was changed.`);
+          }
           await confirmWithHuman(`Stop the build ${id} of ${platform}:${name} now.`, "The build ends; what is live now stays live. Confirm?");
           // Not counted against the caps: stopping a build starts nothing.
           const args = ["cancel", `${platform}:${name}`, id];
@@ -2704,16 +2735,18 @@ server.setRequestHandler(CallToolRequestSchema, async (req, extra) => {
     // JSON answers also as structuredContent (an object, so arrays go under "result").
     if (tool.json) {
       try {
-        const v = JSON.parse(text);
-        return { content: [{ type: "text", text }], structuredContent: v && typeof v === "object" && !Array.isArray(v) ? v : { result: v } };
+        // Every JSON answer scrubbed once more here: journal notes, PR titles and session commands reach many tools.
+        const v = scrub(JSON.parse(text));
+        const clean = JSON.stringify(v, null, text.trim().includes("\n") ? 2 : 0);
+        return { content: [{ type: "text", text: clean }], structuredContent: v && typeof v === "object" && !Array.isArray(v) ? v : { result: v } };
       } catch {
         // The CLI exited 1 with a list (one project could not be read): the JSON is whole, the note follows it.
         const m = text.lastIndexOf("\n\n[exit ");
         if (m > 0) {
           try {
-            const v = JSON.parse(text.slice(0, m));
-            const warnings = [text.slice(m).trim()];
-            return { content: [{ type: "text", text }], structuredContent: v && typeof v === "object" && !Array.isArray(v) ? { ...v, warnings } : { result: v, warnings } };
+            const v = scrub(JSON.parse(text.slice(0, m)));
+            const warnings = [maskSecrets(text.slice(m).trim())];
+            return { content: [{ type: "text", text: `${JSON.stringify(v, null, text.slice(0, m).trim().includes("\n") ? 2 : 0)}\n\n${warnings[0]}` }], structuredContent: v && typeof v === "object" && !Array.isArray(v) ? { ...v, warnings } : { result: v, warnings } };
           } catch { /* not whole JSON either */ }
         }
         // A trimmed or partial answer: the text has it; the schema still wants an object.
