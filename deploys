@@ -2908,12 +2908,13 @@ provider_verbs() {
 }
 case "${1:-}" in
   -h|--help|help)
-    # `deploys help <command>` is `deploys <command> --help`.
-    if [ "${1:-}" = help ] && [ -n "${2:-}" ]; then exec "$SELF" "$2" --help; fi
-    sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//'
+    if [ "${1:-}" = help ] && [ -n "${2:-}" ]; then exec "$SELF" "$2" --help; fi   # `help <command>` is `<command> --help`
+    _pg="${PAGER:-less -FRX}"; { [ -t 1 ] && command -v "${_pg%% *}" >/dev/null 2>&1; } || _pg="cat"   # on a terminal, so the start stays
+    { sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//'
     # The providers that are on, with every command each one takes (their own ones too).
     echo "Provider commands (deploys <p> <command>; the providers that are on here):"
     for _p in $(enabled_providers 2>/dev/null); do printf '  %-13s%s\n' "$_p" "$(provider_verbs "$_p")"; done
+    } | $_pg
     exit 0 ;;
   -v|--version|version)
     if [ "$json" = 1 ]; then
@@ -4331,7 +4332,7 @@ case "${1:-} ${2:-}" in
 
   "ai set-key")
     # The user's own Anthropic API key (console.anthropic.com), from stdin, into the keychain.
-    if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
+    if [ -t 0 ]; then printf 'Anthropic API key: ' >&2; IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
     # A pasted key often brings a CR or spaces along; anything else that is no key character is refused
     # (it would go into the keychain command line below).
     key="$(printf '%s' "$key" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
@@ -4383,7 +4384,7 @@ case "${1:-} ${2:-}" in
     die "Usage: deploys ai explain|notes|ship|risk|slow <project> [--json] [--lang en|de|fr|…] | ask <project> --question \"…\" | set-key | forget-key | verify | model [<id>] | cap [<tokens>] | status" ;;
   "autofix set-token")
     # The routine's API token (claude.ai: routine > Trigger > API > Generate token), from stdin.
-    if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
+    if [ -t 0 ]; then printf 'Routine token: ' >&2; IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
     # A key copied with a CR (Windows) or spaces around it: trimmed; spaces, quotes or a backslash inside are refused.
     key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
     [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys autofix set-token"
@@ -4655,7 +4656,7 @@ case "${1:-} ${2:-}" in
     declare -F gitlab_token >/dev/null || die "GitLab needs lib/githost.sh next to deploys"
     case "${2:-}" in
       set-token)
-        if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
+        if [ -t 0 ]; then printf 'GitLab token: ' >&2; IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
         # A token copied with a CR (Windows) or spaces around it: trimmed; spaces, quotes or a backslash inside are refused.
         key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
         [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys gitlab set-token"
@@ -4675,8 +4676,7 @@ case "${1:-} ${2:-}" in
   *)
     if is_provider "${1:-}"; then provider_cmd "$@"; exit $?; fi
     case "${1:-}" in ""|*[!a-z0-9-]*) ;; *) _x="x_${1//-/_}_main"; if declare -F "$_x" >/dev/null; then "$_x" "${@:2}"; exit $?; fi ;; esac
-    # A typo gets one line with the nearest commands, not the whole help. The commands are read
-    # from the case labels of this script, so the list cannot fall behind.
+    # A typo gets one line with the nearest commands (read from the case labels of this script), not the whole help.
     if [ -n "${1:-}" ]; then
       sug="$( { sed -n 's/^  "\([a-z][a-z-]*\)[ "].*/\1/p' "$SELF"; enabled_providers | tr ' ' '\n'; printf '%s\n' help version; } | sort -u \
         | awk -v w="$1" 'function lev(a, b,   i, j, la, lb, d, c) { la = length(a); lb = length(b)
@@ -4689,5 +4689,8 @@ case "${1:-} ${2:-}" in
         | sort -n | head -n 3 | cut -f2 | paste -sd, - | sed 's/,/, /g')"
       die "Unknown command \"$1\".${sug:+ Did you mean: $sug?} All commands: deploys --help"
     fi
+    # No command at all: the short overview, not all of the help. A wrong call, so exit 2.
+    # shellcheck source=lib/help.sh
+    if [ -f "$LIB_DIR/help.sh" ]; then . "$LIB_DIR/help.sh"; help_overview >&2; exit 2; fi
     sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

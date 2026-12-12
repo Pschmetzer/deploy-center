@@ -23,6 +23,14 @@ cli() {  # cli <args...>: stdout and stderr, the exit code on the last line
   printf '%s\n%s' "$out" "$rc"
 }
 
+# --- no command: a short overview; --help stays complete ---
+o="$(cli)"
+expect "no command: exit 2 (a wrong call)" "${o##*$'\n'}" 2
+has "no command: the overview points at --help" "$o" "All commands: deploys --help"
+[ "$(wc -l <<<"$o")" -lt 20 ] && ok "no command: short" || fail "no command: short" "$(wc -l <<<"$o") lines"
+h="$(PAGER=false cli --help)"
+has "--help without a terminal: not through the pager" "$h" "deploys doctor"
+
 # --- where ---
 w="$(RENDER_API_KEY=rnd_NOTAREALKEY0123456789 cli where)"
 has "where: version" "$w" "version      $(bash ./deploys --version)"
