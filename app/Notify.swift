@@ -40,10 +40,13 @@ enum Notify {
     }
     /// One authorization request at a time: two alarms at once would ask twice.
     private static var authorization: Task<Bool, Never>?
+    /// A yes is remembered for a minute: a run of many deploys asks the system once, not once each.
+    private static var authorizedUntil = Date.distantPast
     private static func authorized() async -> Bool {
+        if Date() < authorizedUntil { return true }
         let center = UNUserNotificationCenter.current()
         switch await center.notificationSettings().authorizationStatus {
-        case .authorized, .provisional: return true
+        case .authorized, .provisional: authorizedUntil = Date().addingTimeInterval(60); return true
         case .notDetermined:
             if let t = authorization { return await t.value }
             let t = Task { (try? await center.requestAuthorization(options: [.alert, .sound])) == true }
@@ -58,16 +61,18 @@ enum Notify {
     /// the notification has "Show log" (and with `rollBack`, a live site that is broken, "Roll back …"),
     /// which open the window there; nothing runs by itself.
     /// `autoOn` with `key`: auto-deploy came back on; the notification offers "Turn off".
+    /// With the window in front nothing is posted and no second reminder is made: the person sees the failure.
     static func post(_ title: String, _ body: String, project: String? = nil, key: String? = nil, failed: Bool = false, rollBack: Bool = false, autoOn: Bool = false, silent: Bool = false) {
         let d = UserDefaults.standard
-        guard available, !windowInFront, d.object(forKey: "notifications") as? Bool ?? true else { return }
-        // A Focus filter (FocusFilter.swift): only the chosen projects, or only failures; a broken live site gets through.
-        if let rule = FocusRule.current(d), !rule.allows(key: key, failed: failed, urgent: rollBack) { return }
+        guard available, !windowInFront, allowed(key: key, failed: failed, urgent: rollBack, d) else { return }
         // Quiet hours (Settings → Notifications): only failures still come.
         let inQuiet = QuietHours.current(d).isQuiet()
         if !failed, inQuiet {
             // Kept, and delivered as one note when the quiet hours end (the same id replaces the earlier note).
-            let held = QuietDigest.adding(title + (body.isEmpty ? "" : ": " + body), to: d.stringArray(forKey: QuietDigest.key) ?? [])
+            // With "neutral notifications" on, no project name is written to the settings either.
+            let line = d.bool(forKey: "neutralNotifications") ? L("An update", "Eine Meldung")
+                : title + (body.isEmpty ? "" : ": " + body)
+            let held = QuietDigest.adding(line, to: d.stringArray(forKey: QuietDigest.key) ?? [])
             d.set(held, forKey: QuietDigest.key)
             let n = QuietDigest.note(held, neutral: d.bool(forKey: "neutralNotifications"))
             add(n.title, n.body, id: QuietDigest.id, after: QuietDigest.seconds(until: d.integer(forKey: "quietTo")))
@@ -85,10 +90,7 @@ enum Notify {
         // A failure nobody looked at comes back once, 30 minutes later (Settings), unless the app was opened.
         if failed, let key, d.bool(forKey: "remindFailures") {
             // The repeat does not wake anyone in quiet hours: it waits for them to end.
-            let due = Date().addingTimeInterval(30 * 60)
-            let q = (from: d.integer(forKey: "quietFrom"), to: d.integer(forKey: "quietTo"))
-            let wait = quiet(hour: Calendar.current.component(.hour, from: due), from: q.from, to: q.to)
-                ? max(30 * 60, QuietDigest.seconds(until: q.to)) : 30 * 60
+            let wait = repeatWait(30 * 60, from: d.integer(forKey: "quietFrom"), to: d.integer(forKey: "quietTo"))
             add(L("Still failing: ", "Immer noch fehlgeschlagen: ") + title, body, id: escalationPrefix + key,
                 category: category, project: project, key: key, after: wait)
         }
@@ -98,12 +100,21 @@ enum Notify {
         guard NSApp.isActive, let w = NSApp.keyWindow else { return false }
         return w.isVisible && !w.isMiniaturized
     }
-    /// Whether a `post` that is not a failure would show now (the window in the background, the
-    /// switch on, outside quiet hours).
+    /// The switch and the Focus filter (FocusFilter.swift: only the chosen projects, or only failures;
+    /// a broken live site gets through). `post` and `wouldShow` share it, so they cannot disagree.
+    static func allowed(key: String?, failed: Bool, urgent: Bool = false, _ d: UserDefaults = .standard, now: Date = Date()) -> Bool {
+        guard d.object(forKey: "notifications") as? Bool ?? true else { return false }
+        return FocusRule.current(d, now: now)?.allows(key: key, failed: failed, urgent: urgent) ?? true
+    }
+    /// Whether a `post` that is not a failure and not about one project would show now (the window in
+    /// the background, the switch and the Focus filter allow it, outside quiet hours).
     static var wouldShow: Bool {
-        let d = UserDefaults.standard
-        return available && !windowInFront && d.object(forKey: "notifications") as? Bool ?? true
-            && !QuietHours.current(d).isQuiet()
+        available && !windowInFront && allowed(key: nil, failed: false) && !QuietHours.current().isQuiet()
+    }
+    /// How long a repeat waits: `delay`, or until the quiet hours end when it would fall into them.
+    nonisolated static func repeatWait(_ delay: TimeInterval, from: Int, to: Int, now: Date = Date(), calendar: Calendar = .current) -> TimeInterval {
+        guard quiet(hour: calendar.component(.hour, from: now.addingTimeInterval(delay)), from: from, to: to) else { return delay }
+        return max(delay, QuietDigest.seconds(until: to, now: now, calendar: calendar))
     }
     /// The quiet hours changed: a held digest is scheduled again for the new end, or dropped when quiet hours went off.
     static func rescheduleDigest() {
@@ -125,7 +136,7 @@ enum Notify {
         add(n.title, n.body, id: QuietDigest.id, after: 1)
         d.removeObject(forKey: QuietDigest.key)
     }
-    static let escalationPrefix = "again|"
+    nonisolated static let escalationPrefix = "again|"
     static let failNotePrefix = "failed|"
     static let soundsKey = "resultSounds"
     /// The second reminders that wait: gone once the person is back in the app, or the project ran again.
@@ -156,8 +167,12 @@ enum Notify {
     static func countdown(_ title: String, _ body: String, id: String) {
         add(title, body, id: id, category: NotifyRouter.rollbackCategory)
     }
+    /// Ids taken back since their last `add`: `add` waits for the permission first, so a countdown
+    /// cancelled at once would otherwise still be delivered after its removal.
+    private static var withdrawn: Set<String> = []
     static func remove(_ id: String) {
         guard available else { return }
+        withdrawn.insert(id)
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [id])
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [id])
     }
@@ -166,9 +181,10 @@ enum Notify {
                             key: String? = nil, after: TimeInterval? = nil, silent: Bool = false,
                             then: (@MainActor (Bool) -> Void)? = nil) {
         guard available else { then?(false); return }
+        withdrawn.remove(id)
         Task {
             let center = UNUserNotificationCenter.current()
-            guard await authorized() else { then?(false); return }
+            guard await authorized(), !withdrawn.contains(id) else { then?(false); return }
             let c = UNMutableNotificationContent()
             c.title = title; c.body = body
             // A deploy's end with the result sounds on already rang once.
@@ -187,8 +203,12 @@ enum Notify {
                 if let project { c.summaryArgument = project }
             }
             let trigger = after.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
-            do { try await center.add(UNNotificationRequest(identifier: id, content: c, trigger: trigger)); then?(true) }
-            catch {
+            do {
+                try await center.add(UNNotificationRequest(identifier: id, content: c, trigger: trigger))
+                // Taken back while the system was still adding it.
+                if withdrawn.contains(id) { remove(id); then?(false); return }
+                then?(true)
+            } catch {
                 // Nothing may go missing without a trace: the system refuses past 64 pending requests or when the permission was withdrawn.
                 Log.write("notification not delivered (\(id)): \(error.localizedDescription)")
                 then?(false)
@@ -214,12 +234,32 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
     static let rollbackAction = "ask-rollback"
     static let autoOnCategory = "auto-on-again"
     static let autoOffAction = "auto-off"
+    /// "Remind me in 1 h" of a failure: handled here, the app is not opened.
+    static let snoozeAction = "snooze"
     /// "Show log" / "Roll back …" of a failure, with the project's key: the window opens there.
-    var onAction: (@MainActor (_ action: String, _ key: String) -> Void)?
+    var onAction: (@MainActor (_ action: String, _ key: String) -> Void)? { didSet { replay() } }
     /// Gets the notification's id when Cancel is clicked.
-    var onCancel: (@MainActor (String) -> Void)?
+    var onCancel: (@MainActor (String) -> Void)? { didSet { replay() } }
     /// A click on the notification itself, with the project it names (if any).
-    var onOpen: (@MainActor (String?) -> Void)?
+    var onOpen: (@MainActor (String?) -> Void)? { didSet { replay() } }
+
+    /// A click that came before its handler was set waits here.
+    enum Tap: Equatable { case cancel(String), action(String, String), open(String?) }
+    @MainActor private var waiting: [Tap] = []
+    @MainActor func route(_ tap: Tap) {
+        switch tap {
+        case .cancel(let id): if let f = onCancel { f(id) } else { waiting.append(tap) }
+        case .action(let a, let key): if let f = onAction { f(a, key) } else { waiting.append(tap) }
+        case .open(let project): if let f = onOpen { f(project) } else { waiting.append(tap) }
+        }
+    }
+    /// Hands the waiting clicks on; one still without a handler waits again.
+    @MainActor func flush() {
+        let taps = waiting
+        waiting = []
+        for t in taps { route(t) }
+    }
+    private func replay() { Task { @MainActor in self.flush() } }
 
     func install() {
         let center = UNUserNotificationCenter.current()
@@ -227,11 +267,12 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
         let log = UNNotificationAction(identifier: Self.logAction, title: L("Show log", "Log zeigen"), options: [.foreground])
         let back = UNNotificationAction(identifier: Self.rollbackAction, title: L("Roll back …", "Zurückrollen …"), options: [.foreground])
         let off = UNNotificationAction(identifier: Self.autoOffAction, title: L("Turn off", "Ausschalten"), options: [])
+        let later = UNNotificationAction(identifier: Self.snoozeAction, title: L("Remind me in 1 h", "In 1 h erinnern"), options: [])
         center.setNotificationCategories([UNNotificationCategory(identifier: Self.rollbackCategory, actions: [cancel],
                                                                  intentIdentifiers: [], options: []),
-                                          UNNotificationCategory(identifier: Self.failedCategory, actions: [log],
+                                          UNNotificationCategory(identifier: Self.failedCategory, actions: [log, later],
                                                                  intentIdentifiers: [], options: []),
-                                          UNNotificationCategory(identifier: Self.brokenCategory, actions: [log, back],
+                                          UNNotificationCategory(identifier: Self.brokenCategory, actions: [log, back, later],
                                                                  intentIdentifiers: [], options: []),
                                           UNNotificationCategory(identifier: Self.autoOnCategory, actions: [off],
                                                                  intentIdentifiers: [], options: [])])
@@ -245,14 +286,21 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let id = response.notification.request.identifier
         let info = response.notification.request.content.userInfo
-        if response.actionIdentifier == Self.cancelAction { Task { @MainActor in self.onCancel?(id) } }
+        if response.actionIdentifier == Self.cancelAction { Task { @MainActor in self.route(.cancel(id)) } }
+        else if response.actionIdentifier == Self.snoozeAction, let key = info["key"] as? String {
+            // The same note again under the reminder's id, so opening the app or a new run of the project drops it.
+            let d = UserDefaults.standard
+            let wait = Notify.repeatWait(3600, from: d.integer(forKey: "quietFrom"), to: d.integer(forKey: "quietTo"))
+            center.add(UNNotificationRequest(identifier: Notify.escalationPrefix + key, content: response.notification.request.content,
+                                             trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)), withCompletionHandler: nil)
+        }
         else if [Self.logAction, Self.rollbackAction, Self.autoOffAction].contains(response.actionIdentifier), let key = info["key"] as? String {
             let a = response.actionIdentifier
-            Task { @MainActor in self.onAction?(a, key) }
+            Task { @MainActor in self.route(.action(a, key)) }
         }
         else if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
             let project = response.notification.request.content.userInfo["project"] as? String
-            Task { @MainActor in self.onOpen?(project) }
+            Task { @MainActor in self.route(.open(project)) }
         }
         completionHandler()
     }

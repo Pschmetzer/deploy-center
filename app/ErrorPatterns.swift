@@ -30,12 +30,6 @@ enum ErrorPatterns {
                      hint: L("The new version did not answer on the health check path in time. Check that the path exists and returns 200, and look at the start of the log for an error.",
                              "Die neue Version hat auf dem Health-Check-Pfad nicht rechtzeitig geantwortet. Prüfen, ob der Pfad existiert und 200 liefert, und am Anfang des Logs nach einem Fehler schauen."),
                      command: nil),
-        ErrorPattern(id: "render-exit",
-                     needles: ["exited with status 1", "exited with status 127", "exit status 1"],
-                     title: L("The start command exited", "Der Startbefehl hat sich beendet"),
-                     hint: L("The app stopped right after it started. The lines above this message say why; often a missing environment variable or a failed import.",
-                             "Die App hat sich gleich nach dem Start beendet. Die Zeilen darüber sagen warum; oft fehlt eine Umgebungsvariable oder ein Import schlägt fehl."),
-                     command: nil),
         ErrorPattern(id: "missing-script",
                      needles: ["missing script: \"build\"", "missing script: build", "missing script: \"start\"", "missing script: start"],
                      title: L("package.json has no such script", "package.json hat dieses Skript nicht"),
@@ -48,8 +42,14 @@ enum ErrorPatterns {
                      hint: L("package.json and the lockfile disagree. Install locally, commit the lockfile and build again.",
                              "package.json und die Lock-Datei passen nicht zusammen. Lokal installieren, die Lock-Datei committen, dann neu bauen."),
                      command: "npm install   # or: pnpm install / yarn install"),
+        ErrorPattern(id: "peer-deps",
+                     needles: ["eresolve unable to resolve dependency tree", "eresolve could not resolve"],
+                     title: L("npm cannot resolve the dependencies", "npm kann die Abhängigkeiten nicht auflösen"),
+                     hint: L("Two packages want versions of the same dependency that do not fit. Update the one that lags behind, or accept the conflict with legacy peer dependencies.",
+                             "Zwei Pakete wollen Versionen derselben Abhängigkeit, die nicht zusammenpassen. Das hinterherhinkende aktualisieren oder den Konflikt mit Legacy-Peer-Dependencies hinnehmen."),
+                     command: "npm install --legacy-peer-deps"),
         ErrorPattern(id: "memory",
-                     needles: ["heap out of memory", "javascript heap", "killed: 9", "exit code 137", "out of memory", "oom"],
+                     needles: ["heap out of memory", "javascript heap", "killed: 9", "exit code 137", "exited with status 137", "exit status 137", "out of memory", "oom"],
                      title: L("The build ran out of memory", "Dem Build ging der Speicher aus"),
                      hint: L("Raise Node's memory for the build, or split the build into smaller steps.",
                              "Den Speicher von Node für den Build erhöhen oder den Build in kleinere Schritte teilen."),
@@ -120,7 +120,31 @@ enum ErrorPatterns {
                      hint: L("The build could not reach a server by name: a typo in a URL, a private registry, or a short network failure. Check the name, then build again.",
                              "Der Build erreichte einen Server nicht per Name: ein Tippfehler in einer URL, eine private Registry oder ein kurzer Netzausfall. Den Namen prüfen, dann neu bauen."),
                      command: nil),
+        ErrorPattern(id: "output-dir",
+                     needles: ["no output directory named"],
+                     title: L("The output folder is missing", "Der Ausgabeordner fehlt"),
+                     hint: L("The build finished but did not write the folder the host expects. Set the Output Directory in the project's settings to where the build writes.",
+                             "Der Build lief durch, hat aber den erwarteten Ordner nicht geschrieben. In den Projekteinstellungen das Output Directory auf den Ordner setzen, in den der Build schreibt."),
+                     command: nil),
+        ErrorPattern(id: "function-size",
+                     needles: ["unzipped maximum size", "exceeds 250 mb"],
+                     title: L("A function is too large", "Eine Funktion ist zu groß"),
+                     hint: L("A serverless function with its files is over the host's size limit. Leave large files and packages out of it.",
+                             "Eine Serverless-Funktion liegt mit ihren Dateien über der Größengrenze des Hosts. Große Dateien und Pakete herauslassen."),
+                     command: nil),
+        ErrorPattern(id: "command-not-found",
+                     needles: ["command not found"],
+                     title: L("A command is missing", "Ein Befehl fehlt"),
+                     hint: L("The build calls a program that is not installed on the build machine. Add its package to package.json, or change the build or start command.",
+                             "Der Build ruft ein Programm auf, das auf der Build-Maschine nicht installiert ist. Das Paket in package.json ergänzen oder den Build- bzw. Startbefehl ändern."),
+                     command: nil),
         // Last: any more specific cause above wins over "the command failed".
+        ErrorPattern(id: "render-exit",
+                     needles: ["exited with status 1", "exited with status 127", "exit status 1"],
+                     title: L("The start command exited", "Der Startbefehl hat sich beendet"),
+                     hint: L("The app stopped right after it started. The lines above this message say why; often a missing environment variable or a failed import.",
+                             "Die App hat sich gleich nach dem Start beendet. Die Zeilen darüber sagen warum; oft fehlt eine Umgebungsvariable oder ein Import schlägt fehl."),
+                     command: nil),
         ErrorPattern(id: "build-exit",
                      needles: ["exited with 1"],
                      title: L("The build command failed", "Der Build-Befehl ist fehlgeschlagen"),
@@ -129,14 +153,32 @@ enum ErrorPatterns {
                      command: nil),
     ]
 
+    /// Phrases that count only as a whole word: "oom" is not inside "room", "status 1" not inside "status 137".
+    static let wholeWords: Set<String> = ["oom", "env var", "e401", "e403", "enospc",
+                                          "exited with status 1", "exited with status 127", "exit status 1", "exited with 1"]
+    /// "The command failed": says nothing beside a more specific cause.
+    private static let generic: Set<String> = ["render-exit", "build-exit"]
+    /// Only for Render's logs.
+    private static let renderOnly: Set<String> = ["render-port", "render-health", "render-exit"]
+
     /// The first known pattern in a log or error text; nil when none matches.
-    static func match(_ text: String) -> ErrorPattern? {
+    static func match(_ text: String, platform: String? = nil) -> ErrorPattern? {
+        matches(text, platform: platform, limit: 1).first
+    }
+
+    /// Up to `limit` causes in one text, the most specific first. `platform` ("vercel", "render"):
+    /// leaves out what belongs to another host; nil checks every pattern.
+    static func matches(_ text: String, platform: String? = nil, limit: Int = 2) -> [ErrorPattern] {
         let t = text.lowercased()
-        guard !t.isEmpty else { return nil }
-        return all.first { p in p.needles.contains { needle in
-            // "oom" and "env var" are short: only as a word, not inside "room" or "environment".
-            needle.count <= 7 ? wordMatch(t, needle) : t.contains(needle)
-        } }
+        var found: [ErrorPattern] = []
+        guard !t.isEmpty else { return found }
+        for p in all {
+            if found.count >= limit { break }
+            if let platform, platform != "render", renderOnly.contains(p.id) { continue }
+            if !found.isEmpty, generic.contains(p.id) { continue }
+            if p.needles.contains(where: { wholeWords.contains($0) ? wordMatch(t, $0) : t.contains($0) }) { found.append(p) }
+        }
+        return found
     }
 
     private static func wordMatch(_ text: String, _ word: String) -> Bool {
@@ -144,7 +186,7 @@ enum ErrorPatterns {
         while let r = text.range(of: word, range: from..<text.endIndex) {
             let before = r.lowerBound == text.startIndex ? " " : text[text.index(before: r.lowerBound)]
             let after = r.upperBound == text.endIndex ? " " : text[r.upperBound]
-            if !before.isLetter && !after.isLetter { return true }
+            if !before.isLetter && !before.isNumber && !after.isLetter && !after.isNumber { return true }
             from = r.upperBound
         }
         return false
@@ -176,7 +218,7 @@ enum ErrorPatterns {
 }
 
 /// The causes of failed builds seen in logs on this Mac, so failures can be grouped across projects.
-/// Kept 14 days; a project that builds again fine is dropped by `forget`.
+/// Kept 14 days. `forget` drops a project sooner; the app does not call it yet.
 enum FailureCauses {
     static let key = "failureCauses"
     static let keepDays = 14.0
@@ -214,32 +256,50 @@ enum FailureCauses {
     }
 }
 
-/// Under a failed build's log: what the known pattern means, the fix and a copy button.
+/// Under a failed build's log: what the known patterns mean, the fix and a copy button.
 struct ErrorHintCard: View {
     let log: String
     let project: String
+    /// The last log looked at: `body` runs often, and a log can be megabytes.
+    @MainActor private static var seen: (project: String, log: String, hits: [ErrorPattern])?
+
+    @MainActor private var hits: [ErrorPattern] {
+        if let s = Self.seen, s.project == project, s.log == log { return s.hits }
+        let platform = project.contains("/") ? project.split(separator: "/").first.map(String.init) : nil
+        let hits = ErrorPatterns.matches(log, platform: platform)
+        Self.seen = (project, log, hits)
+        return hits
+    }
+
     var body: some View {
-        if let p = ErrorPatterns.match(log) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Image(systemName: "lightbulb.fill").foregroundStyle(Color.warningText).accessibilityHidden(true)
-                    Text(p.title).font(.callout.weight(.semibold))
-                }
-                Text(p.hint).font(.callout).foregroundStyle(.secondary)
-                if let c = p.command {
-                    HStack {
-                        Text(c).font(.caption.monospaced()).textSelection(.enabled).lineLimit(2)
-                        Spacer()
-                        CopyButton(title: L("Copy", "Kopieren")) { c }
-                    }
-                }
+        let found = hits
+        if let first = found.first {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(found, id: \.id) { p in hint(p) }
             }
             .padding(10)
             .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.1)))
             .padding(.horizontal, 12).padding(.vertical, 6)
-            .accessibilityElement(children: .combine)
-            .onAppear { FailureCauses.record(project: project, cause: p.id) }
+            .onAppear { FailureCauses.record(project: project, cause: first.id) }
         }
+    }
+
+    private func hint(_ p: ErrorPattern) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "lightbulb.fill").foregroundStyle(Color.warningText).accessibilityHidden(true)
+                Text(p.title).font(.callout.weight(.semibold))
+            }
+            Text(p.hint).font(.callout).foregroundStyle(.secondary)
+            if let c = p.command {
+                HStack {
+                    Text(c).font(.caption.monospaced()).textSelection(.enabled).lineLimit(2)
+                    Spacer()
+                    CopyButton(title: L("Copy", "Kopieren")) { c }
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

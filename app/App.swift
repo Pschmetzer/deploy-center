@@ -151,8 +151,9 @@ struct SettingsView: View {
     private func readSystemState() async {
         let st = await UNUserNotificationCenter.current().notificationSettings()
         notificationsDenied = notifications && st.authorizationStatus == .denied
-        openAtLogin = SMAppService.mainApp.status == .enabled || SMAppService.mainApp.status == .requiresApproval
-        loginNeedsApproval = SMAppService.mainApp.status == .requiresApproval
+        let login = SMAppService.mainApp.status
+        openAtLogin = login == .enabled || login == .requiresApproval
+        loginNeedsApproval = login == .requiresApproval
     }
 
     private func reset(_ t: SettingsTab) {
@@ -249,7 +250,7 @@ struct SettingsView: View {
                     Button(L("Restart now", "Jetzt neu starten")) {
                         // relaunchApp asks itself; the quit check must not ask a second time.
                         AppDelegate.confirmed = true
-                        relaunchApp(running: store.allItems.filter { $0.state.isActive }.count)
+                        relaunchApp(running: store.allItems.filter { $0.state.isActive }.count, rollbacks: store.rollbackCountdowns.count)
                         AppDelegate.confirmed = false
                     }
                 }
@@ -430,7 +431,8 @@ struct SettingsView: View {
                         }
                     }
                 }
-                Button(L("Show all", "Alle zeigen")) { store.hidden.sorted().forEach { store.unhide($0) } }
+                // One write and one change, not one per project.
+                Button(L("Show all", "Alle zeigen")) { store.hidden = []; UserDefaults.standard.set([String](), forKey: "hidden") }
             }
         }
         Section(L("Marks", "Markierungen")) {
@@ -544,7 +546,9 @@ struct SettingsView: View {
             "last load error: " + (failures.isEmpty ? "none" : failures.joined(separator: "; ")),
             "jobs missing tools: " + (jobs.isEmpty ? "none" : jobs.joined(separator: ", ")),
         ]
-        return base + "\n" + extra.joined(separator: "\n")
+        // Never the group's id: it holds the team id.
+        let widgets = DeploySnapshot.appGroup == nil ? "no app group" : DeploySnapshot.groupURL == nil ? "no container" : "ok"
+        return base + "\n" + (extra + ["widgets: " + widgets]).joined(separator: "\n")
     }
 
     // MARK: Help
@@ -596,7 +600,8 @@ struct SettingsView: View {
         }
         return m
     }
-    @objc private func dockReload() { Task { await store?.autoRefresh() } }
+    /// Like ⌘R in the window: the lists, then the costs and triggers when they are due.
+    @objc private func dockReload() { Task { await store?.autoRefresh(); await store?.loadExtrasIfDue() } }
     @objc private func dockDeployAll() {
         guard let s = store else { return }
         NSApp.activate(ignoringOtherApps: true)
@@ -608,13 +613,23 @@ struct SettingsView: View {
     /// Nothing the person paused in "Relieve the Mac" stays frozen after Deploy Center (ReliefView.swift).
     func applicationWillTerminate(_ notification: Notification) { ReliefCenter.shared.resumeAll() }
 
-    func applicationDidFinishLaunching(_ notification: Notification) { SessionsWatch.shared.start(); DesktopSessionsMonitor.shared.start(); PRsWatch.shared.start(); StatusAlertsWatch.shared.start(); StrandedMonitor.shared.start() }
+    // Before the launch ends, so the click on a notification that started the app is not lost.
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        if Notify.available { NotifyRouter.shared.install() }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // The login shell's PATH takes seconds: read on a thread of its own, not on one of the async pool.
+        Thread.detachNewThread { _ = Tool.searchPath }
+        SessionsWatch.shared.start(); DesktopSessionsMonitor.shared.start(); PRsWatch.shared.start(); StatusAlertsWatch.shared.start(); StrandedMonitor.shared.start()
+    }
 
     func attach(_ s: Store) {
         guard store !== s else { return }
         store = s
         // After the change, not before it (objectWillChange fires first).
-        badge = s.objectWillChange.receive(on: RunLoop.main).sink { [weak s] _ in
+        // At most four times a second: every published change fires, and each count walks all rows.
+        badge = s.objectWillChange.receive(on: RunLoop.main).throttle(for: .milliseconds(250), scheduler: RunLoop.main, latest: true).sink { [weak s] _ in
             guard let s else { return }
             let n = s.waiting.projects
             let label = n > 0 ? "\(n)" : nil
@@ -625,12 +640,16 @@ struct SettingsView: View {
     private var running: Int { store.map { $0.allItems.filter { $0.state.isActive }.count } ?? 0 }
 
     /// Asks while deploys run; true when it may go on.
-    func confirmLeaving(restart: Bool = false) -> Bool { confirmQuit(running: running, restart: restart) }
+    /// Queued rows count as running (their state is active); a rollback still counting down is asked about too.
+    func confirmLeaving(restart: Bool = false) -> Bool { confirmQuit(running: running, rollbacks: store?.rollbackCountdowns.count ?? 0, restart: restart) }
+
+    /// What is still held in memory or on a write queue goes to disk before the app ends.
+    private func flushAll() { store?.flushSelectionSave(); Store.flushMessages(); Journal.flush(); Log.flush() }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if Self.confirmed { store?.flushSelectionSave(); Store.flushMessages(); return .terminateNow }
+        if Self.confirmed { flushAll(); return .terminateNow }
         guard confirmLeaving() else { return .terminateCancel }
-        store?.flushSelectionSave(); Store.flushMessages()
+        flushAll()
         return .terminateNow
     }
 }

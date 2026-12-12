@@ -1,0 +1,295 @@
+// Deploy Center — After going live: does the site answer, its certificate and text, and the watch for a while.
+// The stored state (siteTexts, lastCodes, responseTimes, watches) is in Store.swift.
+
+import SwiftUI
+import Network
+
+extension Store {
+    /// The site's certificate after going live (FEA-085): a word when it ends within two weeks,
+    /// once a day per project. Platforms renew their own certificates; a custom one may not be.
+    private func checkCertificate(_ item: Item, _ url: URL) async {
+        guard url.scheme == "https", let end = await CertificateProbe.expiry(url) else { return }
+        guard let days = Self.certificateWarning(expires: end) else { return }
+        let d = UserDefaults.standard, k = "certWarned." + Self.key(item), today = localDay()
+        guard d.string(forKey: k) != today else { return }
+        d.set(today, forKey: k)
+        say(days <= 0 ? L("\(item.name): the certificate has expired", "\(item.name): das Zertifikat ist abgelaufen")
+                      : L("\(item.name): the certificate ends in \(days) \(days == 1 ? "day" : "days")", "\(item.name): das Zertifikat endet in \(days) \(days == 1 ? "Tag" : "Tagen")"),
+            (url.host ?? "") + " – " + uiDate(end), ok: false)
+    }
+    /// Days left when they are 14 or fewer (0 or less: expired); nil otherwise.
+    nonisolated static func certificateWarning(expires: Date, now: Date = Date()) -> Int? {
+        let days = Int((expires.timeIntervalSince(now) / 86_400).rounded(.down))
+        return days <= 14 ? days : nil
+    }
+
+    func siteText(_ i: Item) -> String { siteTexts[Self.key(i)] ?? "" }
+    func setSiteText(_ i: Item, _ text: String) {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        siteTexts[Self.key(i)] = t.isEmpty ? nil : t
+        UserDefaults.standard.set(siteTexts, forKey: "siteTexts")
+    }
+    /// Case and runs of spaces aside, as a person reads the page.
+    nonisolated static func pageHas(_ body: String, _ text: String) -> Bool {
+        func fold(_ s: String) -> String { s.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased() }
+        let t = fold(text)
+        return t.isEmpty || fold(body).contains(t)
+    }
+    /// The page's first 512 KB as text, nil when nothing answered.
+    nonisolated private static func pageText(_ url: URL) async -> String? {
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        req.setValue("DeployCenter (post-deploy check)", forHTTPHeaderField: "User-Agent")
+        guard let (bytes, _) = try? await probeSession.bytes(for: req, delegate: PublicRedirectDelegate()) else { return nil }
+        defer { bytes.task.cancel() }
+        var data = Data()
+        var chunk = [UInt8](); chunk.reserveCapacity(4096)
+        let limit = 512 * 1024
+        do {
+            for try await b in bytes {
+                chunk.append(b)
+                if chunk.count >= 4096 { data.append(contentsOf: chunk); chunk.removeAll(keepingCapacity: true) }
+                if data.count + chunk.count >= limit { break }
+            }
+        } catch { return nil }
+        data.append(contentsOf: chunk)
+        return String(decoding: data.prefix(limit), as: UTF8.self)
+    }
+    /// "/health", with a leading slash; spaces and other characters a URL cannot hold are encoded,
+    /// so the check after going live is not silently skipped.
+    nonisolated static func cleanPath(_ path: String) -> String? {
+        let t = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return nil }
+        let slashed = t.hasPrefix("/") ? t : "/" + t
+        // "/health?check=1": the query is not part of the path and must not become %3F.
+        let parts = slashed.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        func enc(_ s: String, _ allowed: CharacterSet) -> String { s.removingPercentEncoding.flatMap { $0.addingPercentEncoding(withAllowedCharacters: allowed) } ?? s }
+        let path = enc(parts[0], .urlPathAllowed)
+        guard parts.count > 1 else { return path }
+        return path + "?" + enc(parts[1], .urlQueryAllowed)
+    }
+
+    /// What the check after going live makes of an answer.
+    enum SiteVerdict: Equatable {
+        case fine            // it answers (2xx/3xx), or answers but is protected or rate-limited
+        case broken          // 5xx, or no answer while the network works: may roll back
+        case unreachable     // no answer and this Mac seems offline: warn only, never roll back
+        case odd             // another 4xx (a wrong path, say): warn only
+    }
+    /// `networkUp` is the answer of a second, well-known address when the site gave none.
+    nonisolated static func siteVerdict(code: Int?, networkUp: Bool) -> SiteVerdict {
+        guard let c = code else { return networkUp ? .broken : .unreachable }
+        // 401/403: protected (Deployment Protection, a login). 429: bot protection or a rate limit.
+        if c < 400 || c == 401 || c == 403 || c == 429 { return .fine }
+        return c >= 500 ? .broken : .odd
+    }
+
+    /// A page that answered below 400 and now says 401/403: a wrong env variable or a WAF rule after the deploy.
+    nonisolated static func accessLost(before: Int?, now: Int) -> Bool {
+        guard let b = before, b < 400 else { return false }
+        return now == 401 || now == 403
+    }
+    private func noteAccessChange(_ item: Item, _ code: Int, url: URL) {
+        let k = Self.key(item), seen = k + "|" + url.absoluteString   // per address: a new check path is no change
+        defer { lastCodes[seen] = code }
+        guard Self.accessLost(before: lastCodes[seen], now: code) else { return }
+        say(L("\(item.name) now answers \(code)", "\(item.name) antwortet jetzt mit \(code)"),
+            L("It answered fine before. Check the environment variables and any firewall or protection rule.",
+              "Vorher antwortete die Seite normal. Umgebungsvariablen und Firewall- oder Schutzregeln prüfen."), ok: false,
+            project: item.name, key: k)
+    }
+
+    /// No cache: the check must see what the site says now, not a stored answer.
+    nonisolated private static let probeSession: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.requestCachePolicy = .reloadIgnoringLocalCacheData; c.urlCache = nil
+        return URLSession(configuration: c)
+    }()
+
+    /// The HTTP status of an address, nil when nothing answered.
+    nonisolated private static func probe(_ url: URL, timeout: TimeInterval) async -> Int? {
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
+        req.setValue("DeployCenter (post-deploy check)", forHTTPHeaderField: "User-Agent")
+        // Only the status is needed: stop reading once the headers are in.
+        guard let (bytes, resp) = try? await probeSession.bytes(for: req, delegate: PublicRedirectDelegate()) else { return nil }
+        bytes.task.cancel()
+        return (resp as? HTTPURLResponse)?.statusCode
+    }
+
+    /// "Check the site now" from a row's menu: one request, the answer in a note. Looks only: it never rolls back.
+    func checkSiteNow(_ item: Item) async {
+        guard let link = item.link, let url = URL(string: link), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
+        let t0 = Date()
+        let code = await Self.probe(url, timeout: 20)
+        let ms = Int(Date().timeIntervalSince(t0) * 1000)
+        let name = Demo.mask(item.name)
+        let fine = code != nil && Self.siteVerdict(code: code, networkUp: true) == .fine
+        show(Toast(text: code.map { fine ? L("\(name) answers \($0) in \(ms) ms", "\(name) antwortet mit \($0) in \(ms) ms")
+                                         : L("\(name) answers \($0)", "\(name) antwortet mit \($0)") }
+                         ?? L("\(name) does not answer", "\(name) antwortet nicht"), ok: fine))
+    }
+
+    /// After going live: every address in turn; the first is timed and watched.
+    func checkSite(_ item: Item, _ links: [String], mayRollBack: Bool) async {
+        var first: URL?
+        for link in links {
+            guard let url = URL(string: link) else { continue }
+            // Every address is asked, also after one failed: its warning is its own.
+            guard await checkSite(item, link, url, mayRollBack: mayRollBack, timed: first == nil) else { continue }
+            if first == nil { first = url }
+        }
+        guard let url = first else { return }
+        watch(item, url, mayRollBack: mayRollBack)
+        await checkCertificate(item, url)
+        // The text is a person's words on the front page, not in /health's JSON.
+        let want = siteText(item)
+        guard !want.isEmpty, let page = item.link.flatMap(URL.init(string:)),
+              let body = await Self.pageText(page), !Self.pageHas(body, want) else { return }
+        say(L("\(item.name) is live, but the page lacks its text", "\(item.name) ist live, aber der Seite fehlt ihr Text"),
+            L("Not found: ", "Nicht gefunden: ") + "\u{201C}\(want)\u{201D} – " + page.absoluteString, ok: false,
+            project: item.name, key: Self.key(item), rollBack: true)
+    }
+
+    /// One address: does it answer? A deploy can be "ready" and the page still broken. False when it
+    /// warned or rolls back.
+    private func checkSite(_ item: Item, _ link: String, _ url: URL, mayRollBack: Bool, timed: Bool) async -> Bool {
+        let name = item.name
+        var code: Int?
+        // A fresh Render service can answer 502/503 for a few seconds: ask up to three times.
+        for attempt in 0..<3 {
+            let t0 = Date()
+            code = await Self.probe(url, timeout: 20)
+            if Self.siteVerdict(code: code, networkUp: true) == .fine {
+                // Every address keeps its own last status; only the first is timed and watched.
+                if let c = code { noteAccessChange(item, c, url: url) }
+                if timed { noteResponseTime(item, Date().timeIntervalSince(t0)); SiteLog.note(Self.key(item), up: true) }
+                return true
+            }
+            // A 4xx is an answer (a wrong path, say): asking again will not change it.
+            if Self.siteVerdict(code: code, networkUp: true) == .odd { break }
+            if attempt < 2 { try? await Task.sleep(nanoseconds: 6_000_000_000) }
+        }
+        // No answer at all: is it the site, or this Mac (offline, DNS, a VPN switching)? A second,
+        // well-known address decides; production is never rolled back for the Mac's own network.
+        var networkUp = true
+        if code == nil { networkUp = await Self.networkUp() }
+        let verdict = Self.siteVerdict(code: code, networkUp: networkUp)
+        if verdict == .fine { return true }
+        if verdict == .broken { SiteLog.note(Self.key(item), up: false) }
+        // A 404 may only be a wrong path, so it is not rolled back.
+        if verdict == .broken, mayRollBack, rollsBack(item) { countDownToRollback(item, link, code); return false }
+        if verdict == .unreachable {
+            say(L("\(name) is live, but this Mac cannot reach it", "\(name) ist live, aber dieser Mac erreicht die Seite nicht"),
+                L("The network seems down here; nothing was rolled back. ", "Hier scheint das Netz weg; es wurde nichts zurückgerollt. ") + link, ok: false)
+            return false
+        }
+        say(L("\(name) is live, but the site answers \(code.map(String.init) ?? "nothing")",
+              "\(name) ist live, aber die Seite antwortet mit \(code.map(String.init) ?? "nichts")"), link, ok: false,
+            project: name, key: Self.key(item), rollBack: verdict == .broken)   // a 404 may be a wrong path: no rollback offer
+        return false
+    }
+
+    // MARK: After the first check: the answer time against the last deploy's, and a watch for a while
+
+    private func noteResponseTime(_ item: Item, _ t: TimeInterval) {
+        let k = Self.key(item)
+        // The median of the last five: one cold start right after a deploy is not "slower".
+        let before = Self.median(responseTimes[k] ?? [])
+        responseTimes[k] = Array(((responseTimes[k] ?? []) + [t]).suffix(5))
+        if let b = before, Self.slower(before: b, after: t) {
+            say(L("\(item.name) answers slower since this deploy", "\(item.name) antwortet seit diesem Deploy langsamer"),
+                L("\(Int(b * 1000)) ms before, \(Int(t * 1000)) ms now", "vorher \(Int(b * 1000)) ms, jetzt \(Int(t * 1000)) ms"), ok: false)
+        }
+    }
+    nonisolated static func median(_ v: [TimeInterval]) -> TimeInterval? {
+        guard !v.isEmpty else { return nil }
+        let s = v.sorted(); return s.count % 2 == 1 ? s[s.count / 2] : (s[s.count / 2 - 1] + s[s.count / 2]) / 2
+    }
+    /// Twice as slow and at least half a second more: worth a word, not every jitter.
+    nonisolated static func slower(before: TimeInterval, after: TimeInterval) -> Bool { after > before * 2 && after - before > 0.5 }
+
+    /// Settings → Deploy: ask the site again every minute for this long after it went live (0 = once).
+    static var watchMinutes: Int { UserDefaults.standard.integer(forKey: "watchMinutes") }
+    /// Two failed answers in a row count, one alone may be a blip.
+    nonisolated static func watchFails(_ verdicts: [SiteVerdict]) -> Bool {
+        verdicts.count >= 2 && verdicts.suffix(2).allSatisfy { $0 == .broken }
+    }
+    private func watch(_ item: Item, _ url: URL, mayRollBack: Bool, until resumeUntil: Date? = nil) {
+        let minutes = Self.watchMinutes, key = Self.key(item)
+        guard minutes > 0 else { return }
+        watches[key]?.cancel()
+        let deadline = resumeUntil ?? Date().addingTimeInterval(Double(minutes) * 60)
+        // The end time is kept, so a restart of the app picks the watch up again (resumeWatches), without an automatic rollback.
+        storeWatch(key, url: url, until: deadline)
+        watches[key] = Task { [weak self] in
+            var seen: [SiteVerdict] = []
+            // Wall-clock deadline: a Mac that slept or a slow probe does not stretch the watch.
+            while Date() < deadline {
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                guard !Task.isCancelled, let self else { return }
+                // A new deploy of the row is checked on its own.
+                if self.itemNow(item)?.state.isActive == true { self.endWatch(key); return }
+                let code = await Self.probe(url, timeout: 20)
+                let up = code != nil ? true : await Self.networkUp()
+                let v = Self.siteVerdict(code: code, networkUp: up)
+                if let c = code { self.noteAccessChange(item, c, url: url) }
+                seen.append(v)
+                if v == .fine || v == .broken { SiteLog.note(key, up: v == .fine) }
+                guard Self.watchFails(seen) else { continue }
+                self.endWatch(key)
+                if mayRollBack, self.rollsBack(item) { self.countDownToRollback(item, url.absoluteString, code); return }
+                self.say(L("\(item.name) stopped answering after the deploy", "\(item.name) antwortet nach dem Deploy nicht mehr richtig"),
+                         url.absoluteString + " → " + (code.map(String.init) ?? L("no answer", "keine Antwort")), ok: false,
+                         project: item.name, key: Self.key(item), rollBack: true)
+                return
+            }
+            self?.endWatch(key)
+        }
+    }
+    private static let watchStateKey = "watchState"
+    private func storeWatch(_ key: String, url: URL, until: Date) {
+        var d = (UserDefaults.standard.dictionary(forKey: Self.watchStateKey) as? [String: [String: Double]]) ?? [:]
+        d = d.filter { $0.value["until"] ?? 0 > Date().timeIntervalSince1970 }   // done ones go
+        UserDefaults.standard.set(d.merging([key: ["until": until.timeIntervalSince1970]]) { _, n in n }, forKey: Self.watchStateKey)
+        UserDefaults.standard.set((UserDefaults.standard.dictionary(forKey: Self.watchStateKey + "URL") ?? [:]).merging([key: url.absoluteString]) { _, n in n }, forKey: Self.watchStateKey + "URL")
+    }
+    private func endWatch(_ key: String) {
+        watches[key] = nil
+        var d = (UserDefaults.standard.dictionary(forKey: Self.watchStateKey) as? [String: [String: Double]]) ?? [:]
+        d[key] = nil; UserDefaults.standard.set(d, forKey: Self.watchStateKey)
+        // The address goes with it, else that table only grows.
+        var urls = (UserDefaults.standard.dictionary(forKey: Self.watchStateKey + "URL") as? [String: String]) ?? [:]
+        urls[key] = nil; UserDefaults.standard.set(urls, forKey: Self.watchStateKey + "URL")
+    }
+    /// After a start: watches that were running when the app ended go on until their end time. Never with an automatic rollback.
+    func resumeWatches() {
+        let d = (UserDefaults.standard.dictionary(forKey: Self.watchStateKey) as? [String: [String: Double]]) ?? [:]
+        let urls = (UserDefaults.standard.dictionary(forKey: Self.watchStateKey + "URL") as? [String: String]) ?? [:]
+        for (key, v) in d {
+            guard watches[key] == nil, let t = v["until"], t > Date().timeIntervalSince1970, let u = urls[key].flatMap(URL.init(string:)), let item = item(key: key), Self.watchMinutes > 0 else { continue }
+            watch(item, u, mayRollBack: false, until: Date(timeIntervalSince1970: t))
+        }
+    }
+    /// Is this Mac online? Asked of the system itself (no third-party server sees the address): a
+    /// path monitor's first answer. When it gives none within two seconds, the Mac counts as online.
+    nonisolated private static func networkUp() async -> Bool {
+        await withCheckedContinuation { cont in
+            let monitor = NWPathMonitor()
+            let once = OnceFlag()
+            monitor.pathUpdateHandler = { path in
+                guard once.claim() else { return }
+                monitor.cancel()
+                cont.resume(returning: path.status == .satisfied)
+            }
+            monitor.start(queue: DispatchQueue.global())
+            DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
+                guard once.claim() else { return }
+                monitor.cancel()
+                cont.resume(returning: true)
+            }
+        }
+    }
+    private final class OnceFlag: @unchecked Sendable {
+        private let lock = NSLock(); private var done = false
+        func claim() -> Bool { lock.lock(); defer { lock.unlock() }; if done { return false }; done = true; return true }
+    }
+}
