@@ -94,14 +94,34 @@ deploys <p> set-key                     # Schlüssel im Schlüsselbund speichern
 ```bash
 deploys config [--json] [--refresh]     # die gültige Konfiguration und woher jeder Wert kommt
 deploys team add|remove owner/repo | list | refresh | journal | ask <project>
-deploys readonly [on|off]               # Beobachter-Modus: jeder ändernde Befehl wird abgelehnt
+deploys readonly [on|off]               # Beobachter-Modus: jeder ändernde Befehl wird abgelehnt (auch DEPLOYS_READONLY=1)
+deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # siehe JOURNAL.de.md
+deploys journal backup [--keep 30]      # eine geprüfte Kopie des Journals in config/backups (0600); eine gebrochene Kette wird trotzdem kopiert, „-broken“ genannt und gemeldet (Exit 1)
+deploys journal restore latest [--yes]  # eine Kopie zurück an ihren Platz: ohne --yes nur, was sich ändern würde; mit --yes wird das Journal vorher gesichert
 ```
+
+Im Beobachter-Modus bleiben alle lesenden Befehle erlaubt (`changed`, `status`, `diff`, `waiting`, `preview`, `rollback --dry-run` …); was bei Vercel, Render oder GitHub etwas ändert (`deploy`, `deploy-changed --yes`, `rollback`, `cancel`, `verify` ohne `--no-rollback`, Autofix, Scan …), wird vor dem Start mit einer Meldung abgelehnt. Die eigenen Einstellungen dieses Macs (`ignore`, Schlüssel, Team-Repos, `readonly`) bleiben erlaubt, ebenso `freeze add`, weil es nur Zeiten sperrt; `freeze clear`, `unlock` und `limit <p> off` öffnen etwas und werden abgelehnt.
 
 ## Mehr
 
 ```bash
 deploys explain mein-projekt            # warum ein Projekt (nicht) als geändert zählt
-deploys diff mein-projekt               # Commits und Dateien zwischen live und Branch
+deploys diff mein-projekt               # Commits und Dateien zwischen live und Branch, dazu der Vergleichslink auf GitHub
+deploys waiting [--out waiting.md]      # alles, was gemergt und nicht live ist, als ein Markdown-Bericht zum Einfügen: Commits, Risiko und Pull Requests je Projekt, das riskanteste zuerst
+deploys preview mein-projekt [--json]   # was ein Produktions-Deploy tun würde: Commits, Dateien, Risiko, Regel, Deploy-Fenster, Budget, deine Checkliste, Urteil; startet nichts
+deploys shipped [mein-projekt] [--days 7]   # die Pull Requests, die jeder Deploy live gebracht hat (deploy und deploy-changed schreiben sie ins Journal; nur lesend)
+deploys env-diff mein-projekt [--json]  # Variablen-NAMEN, die es in Produktion, aber nicht in der Vorschau gibt, und umgekehrt (Vercel; nie Werte); Exit 1, wenn sie sich unterscheiden
+deploys env-diff warn on|off|status     # aus, bis du es einschaltest: preview und plan nennen vor einem Deploy jedes Projekt, dessen Namen sich unterscheiden; nie ein Wert, nie ein Stopp
+deploys env-check mein-projekt [--json] # Namen, die der wartende Code liest (process.env.X, os.environ …) und die Produktion nicht hat; nur Namen, Exit 1 als Tor (Vercel)
+deploys forecast [--warn 80] [--json]   # die Build-Kosten des Monats bis jetzt und wo sie enden (Schätzung) gegen `budget`; Exit 1 darüber
+deploys domains [--warn 30] [--json]    # eigene Domains und Plattform-Adressen mit den Tagen, die ihr TLS-Zertifikat noch hat; Exit 1 innerhalb von --warn
+deploys failing [--unacked] [--json]    # die Projekte, die gerade scheitern, aus dem Journal, ohne Netz; Exit 1, wenn eines scheitert (für Cron und den Shell-Prompt)
+deploys ack mein-projekt "schaue mir die Lockfile an"   # einen Fehlschlag bestätigen (eine Journal-Zeile); failing und handover zeigen ihn als bekannt
+deploys timeline [--days 3] [--project <name>] [--cost]   # was geschah, der neueste Tag zuerst: Deploys, Fehler, Rollbacks, erzwungene Starts (aus dem Journal; nur lesend)
+deploys handover [--hours 24]           # für die nächste Bereitschaft: was noch scheitert, Notizen, Zahlen, wann das Fenster schließt, ein Budget nahe am Ende
+deploys health [--days 30] [--no-ci]    # 0–100 je Projekt aus Fehlern, Erholung, Alter des letzten Deploys und CI, das schlechteste zuerst
+deploys group add web api shop | run web [--yes]   # eigene Gruppen in fester Reihenfolge: run wartet auf jedes Mitglied und stoppt beim ersten Fehler; startet nur mit --yes oder „y“
+deploys lock api "Migration läuft"      # ein Projekt für Starts sperren, bis `deploys unlock api` es öffnet (ein Start braucht dann --force "warum")
 deploys compare shop-staging shop-prod   # zwei Projekte nebeneinander: Branch, Live-Commit, Status, Alter; Unterschiede markiert (nur lesend, --json)
 deploys notes mein-projekt              # dasselbe als Release-Notes (Markdown)
 deploys history mein-projekt [n]        # die letzten n Deploys
