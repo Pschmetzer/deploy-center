@@ -289,7 +289,8 @@ cloudflare_json() {
          lastSha:($live.deployment_trigger.metadata.commit_hash // null),
          lastMsg:($live.deployment_trigger.metadata.commit_message // null | if . then split("\n")[0] else null end),
          fetchError:null,
-         phase:(if $new then ($new | cf_phase) else null end)}]
+         phase:(if $new then ($new | cf_phase) else null end),
+         latestId:(($new // {}).id // null), latestSha:(($new // {}).deployment_trigger.metadata.commit_hash // null)}]
     | sort_by((.name // "") | ascii_downcase)'
 }
 
@@ -477,13 +478,24 @@ cloudflare_history() {
 cloudflare_cancel() { die "Cloudflare Pages cannot cancel a deployment from here: it has no documented way. Stop it in the dashboard: $(cloudflare_url "$1" --dashboard)"; }
 
 # cloudflare_rollback <project> [<id>]: production back to <id>, or to the newest good one before live.
+# cloudflare_rollback_target <project>: the deployment a rollback goes back to (reads only), as
+# {id, sha, createdAt (epoch s), wasLive, liveId}: the newest good production deployment before the live
+# one. `deploys rollback --dry-run` shows it; cloudflare_rollback picks the same one.
+cloudflare_rollback_target() {
+  local p="$1" live t
+  live="$(cf_call GET "$(cf_proj "$p")" | jq -r '.canonical_deployment.id // empty')" || exit 1
+  t="$(cf_call GET "$(cf_proj "$p")/deployments?env=production&per_page=25" | jq -c --arg live "$live" "$CF_PHASE"'
+    [.[] | select(.id != $live and cf_phase == "ready")] | .[0] // empty
+    | cf_dep | {id, sha, createdAt, wasLive:true, liveId:(if $live == "" then null else $live end)}')" || exit 1
+  [ -n "$t" ] || die "Cloudflare: no earlier good production deployment of $p to go back to"
+  printf '%s\n' "$t"
+}
+
 cloudflare_rollback() {
-  local p="$1" id="${2:-}" live
+  local p="$1" id="${2:-}"
   if [ -z "$id" ]; then
-    live="$(cf_call GET "$(cf_proj "$p")" | jq -r '.canonical_deployment.id // empty')" || exit 1
-    id="$(cf_call GET "$(cf_proj "$p")/deployments?env=production&per_page=25" | jq -r --arg live "$live" "$CF_PHASE"'
-      [.[] | select(.id != $live and cf_phase == "ready")] | .[0].id // empty')" || exit 1
-    [ -n "$id" ] || die "Cloudflare: no earlier good production deployment of $p to go back to"
+    id="$(cloudflare_rollback_target "$p" | jq -r .id)" || exit 1
+    [ -n "$id" ] || exit 1
   fi
   cf_call POST "$(cf_proj "$p")/deployments/$id/rollback" | jq "$CF_PHASE"' cf_dep | {id, url, state:cf_raw, phase}'
 }

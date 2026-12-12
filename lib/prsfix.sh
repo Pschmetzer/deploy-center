@@ -225,6 +225,19 @@ The check that has to pass before the merge: $run (run its parts one at a time, 
 
 prs_merge_method() { jq -r 'if (.methods | index("merge")) then "merge" elif (.methods | index("squash")) then "squash" else "" end' <<<"$1"; }
 
+# Merges the checked head of a pull request: prints the method used, or what gh said (1). A base that wants a linear
+# history refuses the merge commit; a squash is taken then, when the repo allows it.
+prs_gh_merge() {  # <row json> <repo>
+  local m out pr oid; m="$(prs_merge_method "$1")"; pr="$(jq -r .pr <<<"$1")"; oid="$(jq -r .headOid <<<"$1")"
+  if out="$(gh pr merge "$pr" --repo "$2" "--$m" --match-head-commit "$oid" </dev/null 2>&1)"; then echo "$m"; return 0; fi
+  case "$out" in
+    *[Ll]"inear history"*|*"erge commits are not allowed"*|*"must not contain merge commits"*)
+      if [ "$m" = merge ] && jq -e '.methods | index("squash")' >/dev/null <<<"$1"; then
+        if out="$(gh pr merge "$pr" --repo "$2" --squash --match-head-commit "$oid" </dev/null 2>&1)"; then echo squash; return 0; fi
+      fi ;;
+  esac
+  printf '%s' "$out"; return 1
+}
 
 prs_run() {  # prs_run <dry: 1 or "">
   local dry="$1" lock conf report brake busy row key repo pr why n=0 merges=0 day perRun perDay perMerge pushed="" bases="" first=""
@@ -320,7 +333,7 @@ prs_run() {  # prs_run <dry: 1 or "">
     merges=$((merges + 1)); bases="$bases $repo:$(jq -r .base <<<"$row")"
     if [ -n "$dry" ]; then prs_put --argjson r "$row" '.run.actions += [{kind: "merge", repo: $r.repo, pr: $r.pr, key: $r.key, result: "would", detail: ""}]'
       echo "  would merge $repo#$pr"; continue; fi
-    if why="$(gh pr merge "$pr" --repo "$repo" "--$m" --match-head-commit "$(jq -r .headOid <<<"$row")" </dev/null 2>&1)"; then
+    if why="$(prs_gh_merge "$row" "$repo")"; then m="$why"
       prs_event merge "$row" merged "merged into $(jq -r .base <<<"$row") ($m)"
     else prs_event merge "$row" failed "gh pr merge: $(printf '%s' "$why" | head -1 | cut -c1-160)"; fi
   done 3< <(jq -c '.prs[] | select(.state == "ready")' <<<"$report")

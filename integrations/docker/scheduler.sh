@@ -24,6 +24,8 @@
 #                                         doctor explain ledger simulate metrics costs window freeze (listing only)
 #   statuspage --config /config/statuspage.json --out /data/status       integrations/statuspage/statuspage.sh
 #   badges /data/badges        badge-stats /data/badges        report --out /data/reports
+#   notify --quiet-when-empty             integrations/notify/notify.sh: posts the daily summary (or --digest, --ask)
+#                                         to DEPLOYS_NOTIFY_URL; it posts a message and never deploys
 #
 # Words are split at spaces: no quotes, pipes or redirects. A job that takes longer than DEPLOYS_JOB_TIMEOUT seconds
 # (default 600, needs `timeout`) is stopped. A failed job is logged and tried again at its next time.
@@ -102,7 +104,9 @@ while IFS= read -r line || [ -n "$line" ]; do
           *) bad "deploys freeze $w: only freeze, freeze status or freeze --json are allowed here"; continue 2 ;; esac; done
       fi ;;
     statuspage|badges|badge-stats|report) ;;
-    *) bad "unknown job \"$1\" (deploys, statuspage, badges, badge-stats or report)"; continue ;;
+    # notify posts a message (summary, digest, approval ask, test): nothing it does can start a build.
+    notify) for w in "$@"; do case "$w" in -) bad "notify -: stdin is empty here, give a file"; continue 2 ;; esac; done ;;
+    *) bad "unknown job \"$1\" (deploys, statuspage, badges, badge-stats, report or notify)"; continue ;;
   esac
   kinds[n]="$kind"; specs[n]="$spec"; outs[n]="$out"; cmds[n]="$*"; lasts[n]=0
   n=$((n + 1))
@@ -128,6 +132,7 @@ run_job() {  # run_job <index>
     badges) words=("$integ/badge/badge.sh" "${words[@]:1}") ;;
     badge-stats) words=("$integ/badge/stats.sh" "${words[@]:1}") ;;
     report) words=("$integ/digest/report.sh" "${words[@]:1}") ;;
+    notify) words=("$integ/notify/notify.sh" "${words[@]:1}") ;;
   esac
   case "$lim" in ''|*[!0-9]*) lim=600 ;; esac
   if command -v timeout >/dev/null 2>&1; then words=(timeout "$lim" "${words[@]}"); fi

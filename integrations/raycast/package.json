@@ -55,6 +55,13 @@
       "mode": "view"
     },
     {
+      "name": "certificates",
+      "title": "Certificates",
+      "subtitle": "Deploy Center",
+      "description": "The TLS certificate of every project's address with the days it has left; expired and soon-to-expire first. Only reads.",
+      "mode": "view"
+    },
+    {
       "name": "deploy-costs",
       "title": "Deploy Costs",
       "subtitle": "Deploy Center",

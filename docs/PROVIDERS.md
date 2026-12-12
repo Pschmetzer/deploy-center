@@ -57,7 +57,7 @@ they exist). Where a capability is `false` in `_meta`, the function still exists
 | `<p>_latest <id> [--preview]` | The same line for the newest deploy (production, or any target with `--preview`); `none<TAB><TAB>none` when there is none (not an error: `watch` says "no deploy"). |
 | `<p>_cancel <id> <deployId>` | Cancel; print `{id, state, phase}` (a `message` for people may come along). A `deployId` that goes into an API path is checked first (letters, digits, `-`, `_`): `deploys cancel <name> <id>` checks only the name, and `../x` must never reach a POST. `contract.sh` tries `../x` and `a/b?c` on `_cancel`, `_status` and `_cli_status`. |
 | `<p>_rollback <id>` | Production back to the deploy that was live before; print `{id, state}` (and `phase`, `message`). The app reads it from `deploys <p> rollback <id>`, so no `_cli_rollback` with prose. |
-| `<p>_rollback_target <id>` | Optional, reads only: the deploy `_rollback` would go back to, `{id, sha, createdAt (epoch seconds), wasLive, liveId}`; `deploys rollback <p> --dry-run` shows it. Let `_rollback` call it, so the two never pick different deploys. Without it the dry run shows the last deploys instead. Vercel and Render have it. |
+| `<p>_rollback_target <id>` | Optional, reads only: the deploy `_rollback` would go back to, `{id, sha, createdAt (epoch seconds), wasLive, liveId}`; `deploys rollback <p> --dry-run` shows it. Let `_rollback` call it, so the two never pick different deploys. Without it the dry run shows the last deploys instead. Vercel, Render, Netlify, Cloudflare Pages, Amplify, Coolify, Heroku, Railway and Firebase Hosting have it (Amplify and Coolify rebuild or redeploy that deploy's commit). |
 | `<p>_logs <id> <lines> [deployId]` | The end of a build log, plain text. All three positional: `deploys logs` passes an empty `deployId` for the newest. A provider whose `_meta` says `"runtimeLogs":true` (Render, Coolify) takes `--runtime` in the third place for the running app's own log instead. |
 | `<p>_url <id> [--dashboard]` | The site's address, or the project's page at the platform. |
 | `<p>_set_key` | Read a key from stdin, try it, save it in the keychain as `deploy-center-<p>`. |
@@ -66,7 +66,8 @@ they exist). Where a capability is `false` in `_meta`, the function still exists
 Optional flag `--no-cache` on `<p>_deploy_json`: build without the host's cache (Render `clearCache`, Netlify `clear_cache=true` on the hook, DigitalOcean `force_build`, Coolify `force=true`). A host that cannot refuses it with `die` before sending anything; never ignore it silently.
 
 Optional: `<p>_where` (lines for `deploys where`), `<p>_history <id> <n>` (a table for
-`deploys history`), `<p>_usage <argc> <verb>` (usage lines for verbs with more arguments), and
+`deploys history`, header `WHEN (UTC)  STATE  COMMIT  TRIGGER  TOOK` and `-` for what the host does not say; every
+provider but Fly.io and the hook has one), `<p>_usage <argc> <verb>` (usage lines for verbs with more arguments), and
 `<p>_cli_<verb>` for a command people type whose output is not the contract's. For example,
 `vercel_cli_status` keeps the JSON that `deploys vercel status <id>` always printed, and
 `<p>_cli_status` / `<p>_cli_latest` do the same for Netlify, Cloudflare, Amplify, DigitalOcean
@@ -111,7 +112,8 @@ a stand-in behind `declare -F die >/dev/null || die() { … }`, so the one in `d
 A provider that talks to an HTTP API with a bearer key uses `http_call` from `lib/http.sh` when
 `deploys` has loaded it (`declare -F http_call`), with `HTTP_AUTH` and `HTTP_FIX` as locals,
 and its own curl code otherwise (the file run on its own). The key goes to curl on stdin either
-way. Today Coolify, DigitalOcean (calls without a body) and Cloudflare (JSON calls) do this.
+way. Today Coolify, DigitalOcean (calls without a body), Cloudflare (JSON calls), Fly.io, Deno Deploy, Koyeb,
+Northflank, Firebase Hosting and GitHub Pages do this; Heroku and Railway have their own curl code (below).
 They keep their own code where `http_call` would lose something:
 
 - a request body that may hold env values (DigitalOcean specs): `http_call` puts it in argv;
@@ -170,7 +172,10 @@ lastSha, lastMsg, fetchError, phase}`. Every key is present; unknown values are 
   word for the newest attempt, kept raw for display.
 - `fetchError`: why the live deploy could not be read. A project with one is never counted as
   changed and never as up to date.
-- `phase`: see below. Extra fields (`latestState`, `latestId`, `latestSha`, `type`) are welcome.
+- `phase`: see below. Extra fields (`latestState`, `latestSha`, `type`) are welcome.
+- `latestId`: the id of the newest attempt (what `_status` and `_logs` take), `latestSha` its commit where the host
+  says. A row with a `phase` has a `latestId` (`contract.sh` checks it; the hook has no ids): the app and autofix
+  read them.
 - `fetchWarn` (optional): something that could not be read but does not make the row wrong
   enough for `fetchError`, for example Amplify's custom domains (the address shown may be the
   default one). The app shows it quietly at the row.
@@ -264,7 +269,10 @@ The plain `names` file (one name per line) stays for tab completion and `deploys
 ## Functions run under xargs
 
 `bash -c` under `xargs -P` sees only exported functions. A provider that reads in parallel
-exports its worker: `export -f render_last_of`.
+exports its worker: `export -f render_last_of`. Simpler, and what Amplify, Heroku, Fly.io, Deno Deploy, Firebase
+Hosting and GitHub Pages do: a background subshell per item (it sees every function), `parallel_limit 4` of them at
+a time (`DEPLOYS_PARALLEL`), a file each, read once at the end. `contract.sh` checks that `DEPLOYS_PARALLEL=1` gives
+the same list.
 
 ## Tests
 

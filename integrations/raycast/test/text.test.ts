@@ -5,19 +5,23 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { ChangedProject } from "../src/lib/deploys";
+import { changesMarkdown } from "../src/lib/changes";
 import { aiPrompt, firstErrorBlock, isErrorLine, maskSecrets } from "../src/lib/log";
 import {
+  certDaysText,
   classify,
   cliEnv,
   costText,
   deployPreviewLines,
   helpHasRollbackDry,
   parseDeployPreview,
+  parseDomains,
   historyLine,
   parseCaps,
   parseRollbackDry,
   planRowText,
   rollbackDryLine,
+  snoozeUntil,
   rollbackPreview,
   usdText,
   idleText,
@@ -287,4 +291,71 @@ test("commitsSum: a floor gets a plus", () => {
   assert.equal(commitsSum(1, false), "1 commit");
   assert.equal(commitsSum(12, true), "12+ commits");
   assert.equal(commitsSum(0, true), "0+ commits");
+});
+
+test("changesMarkdown: why, then the diff in a fence; a failed diff is named", () => {
+  const md = changesMarkdown("app-web", {
+    why: "yes: live aaaa111, branch bbbb222, 2 commits, 1 PRs waiting",
+    diff: "bbbb222  Add `pricing` page  (dev-a)\n\n1 commits, 2 files, +4 -0\n",
+    diffError: null,
+  });
+  assert.match(md, /^## app-web · waiting changes/);
+  assert.match(md, /\*\*Counted as changed\?\*\* yes: live aaaa111/);
+  assert.match(md, /```\nbbbb222 {2}Add `pricing` page/);
+  assert.match(md, /\+4 -0\n```$/);
+  const empty = changesMarkdown("site", { why: null, diff: "", diffError: null });
+  assert.match(empty, /No commits between what is live and the branch\./);
+  const failed = changesMarkdown("api", {
+    why: "no: a build is running right now",
+    diff: null,
+    diffError: "api has no known repo",
+  });
+  assert.match(failed, /Could not read the commits\.\*\* api has no known repo/);
+  // Markdown in the CLI's sentence is shown as text.
+  assert.match(changesMarkdown("x", { why: "yes: *bold*", diff: null, diffError: null }), /yes: \\\*bold\\\*/);
+});
+
+test("parseDomains: expired first, then renew soon by days, unknown, valid; malformed rows left out", () => {
+  const v = parseDomains({
+    warnDays: 30,
+    problems: 2,
+    domains: [
+      { platform: "vercel", name: "app-web", host: "app-web.vercel.app", kind: "platform", daysLeft: 80, state: "ok" },
+      { platform: "vercel", name: "app-web", host: "shop.example.test", kind: "custom", daysLeft: 12, state: "warn" },
+      { platform: "render", name: "api", host: "api.example.test", kind: "custom", daysLeft: null, state: "unknown" },
+      { platform: "render", name: "api", host: "old.example.test", kind: "custom", daysLeft: -3, state: "expired" },
+      { platform: "netlify", name: "docs", host: "docs.example.test", kind: "custom", daysLeft: 5 },
+      { platform: "netlify", name: "docs", daysLeft: 5 },
+      null,
+    ],
+  });
+  assert.ok(v);
+  assert.deepEqual(
+    v.domains.map((d) => `${d.host}:${d.state}`),
+    [
+      "old.example.test:expired",
+      "docs.example.test:warn",
+      "shop.example.test:warn",
+      "api.example.test:unknown",
+      "app-web.vercel.app:ok",
+    ],
+  );
+  assert.equal(v.domains.find((d) => d.host === "app-web.vercel.app")?.kind, "platform");
+  assert.equal(parseDomains({ nope: 1 }), null);
+  assert.equal(parseDomains(null), null);
+  assert.equal(certDaysText(v.domains[0]), "expired 3 days ago");
+  assert.equal(certDaysText(v.domains[1]), "5 days left");
+  assert.equal(certDaysText(v.domains[3]), "could not be read");
+  assert.equal(certDaysText({ ...v.domains[1], daysLeft: 1 }), "1 day left");
+  assert.equal(certDaysText({ ...v.domains[1], daysLeft: 0 }), "expires today");
+});
+
+test("snoozeUntil: the time from the CLI's sentence, nothing when it says none", () => {
+  assert.equal(
+    snoozeUntil(
+      "vercel:app-web is left out of changed and deploy-changed until 2026-12-13 09:00; back sooner: deploys snooze vercel:app-web --undo",
+    ),
+    "until 2026-12-13 09:00",
+  );
+  assert.equal(snoozeUntil("snoozed"), undefined);
 });

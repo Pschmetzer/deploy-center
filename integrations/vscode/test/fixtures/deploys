@@ -50,6 +50,12 @@ JSON
   "timeline --days 7 --limit 200 --json")
     [ -n "${DEPLOYS_FAKE_TIMELINE_FAIL:-}" ] && { echo "Error: journal unreadable" >&2; exit 1; }
     echo '{"days":7,"project":null,"total":4,"shown":4,"entries":[{"at":"2026-11-19T10:30:00Z","platform":"Vercel","name":"app-web","kind":"failed","detail":"Build failed"},{"at":"2026-11-19T09:00:00Z","platform":"render","name":"api","kind":"rollback","detail":"Rolled back (dpl_1)"},{"at":"2026-11-18T09:00:00Z","platform":"vercel","name":"blog","kind":"deploy","detail":"Started from the app"},{"at":"2026-11-17T08:00:00Z","platform":"vercel","name":"elsewhere","kind":"deploy","detail":""}]}' ;;
+  "snooze app-web 1d") echo "app-web is left out of changed and deploy-changed until 2026-12-13 09:00; back sooner: deploys snooze app-web --undo" ;;
+  "snooze app-web --undo") echo "app-web is counted again" ;;
+  "snooze api 6h") echo "Error: No project or service named \"api\" was seen yet (deploys changed reads the names)" >&2; exit 1 ;;
+  "explain app-web") echo "yes: live aaaa111, branch bbbb222, 2 commits, 1 PRs waiting" ;;
+  "diff app-web") printf 'bbbb222  Add the pricing page  (dev-a)\ncccc333  Fix the footer  (dev-b)\n\n2 commits, 3 files, +40 -2\n' ;;
+  "explain api"|"diff api") echo "Error: api not found" >&2; exit 1 ;;
   "providers --json")
     [ -n "${DEPLOYS_FAKE_OLD_PROVIDERS:-}" ] && { echo "Error: unknown option --json" >&2; exit 1; }
     # caps as the CLI reports them; "hook" can do none of it, "netlify" rolls back and cancels
