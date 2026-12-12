@@ -1003,6 +1003,37 @@ const tools = [
     json: true,
     run: () => textOf(["freeze", "status", "--json"]),
   },
+  // morning and prs answer with JSON that holds commit and PR titles written by others: through jsonListOf, so every
+  // string is scrubbed and the exit note of a non-zero exit stays after the JSON.
+  {
+    name: "deploys_morning",
+    description:
+      "What happened in the last hours (default 24): deployed, failed, pull requests merged by deploys prs, failures handed to Autofix, " +
+      "what still waits, who is on call, open claims (deploys morning --json --no-notify --no-file). Read-only: no notification is sent and no file is written. " +
+      "offline=true leaves out the waiting list and asks no platform. Use it for a morning summary or a handover.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        hours: { type: "integer", minimum: 1, maximum: 168, default: 24, description: "How many hours back (1–168, default 24)." },
+        offline: { type: "boolean", description: "Only what this Mac already has (journal, saved state); no call to a platform." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Overnight summary", ...READ },
+    json: true,
+    run: (a) =>
+      jsonListOf(["morning", "--hours", String(checkRange(a.hours, "hours", 24, 168)), "--json", "--no-notify", "--no-file", ...(a.offline === true ? ["--offline"] : [])]),
+  },
+  {
+    name: "deploys_prs",
+    description:
+      "Your open pull requests in every repository, each with what blocks it (conflict, behind, red, pending, draft, changes requested, ready), " +
+      "and what the scheduled pass did today (deploys prs --json). Read-only: nothing is resolved, updated or merged here; that is `deploys prs run --yes`, a human's call.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Your open pull requests", ...READ },
+    json: true,
+    run: () => jsonListOf(["prs", "--json"]),
+  },
   {
     name: "deploys_ci",
     description:
