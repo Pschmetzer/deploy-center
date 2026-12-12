@@ -39,7 +39,7 @@ disk_junk_idle() { [ -z "$(find "$1" -mtime "-$2" -print -quit 2>/dev/null)" ]; 
 
 # Moves a file or folder into ~/.Trash under a name that is free there. The space comes back when the Trash is emptied.
 disk_to_trash() {
-  local p="$1" t="$HOME/.Trash" b n i=2
+  local p="$1" t="${DEPLOYS_TRASH_DIR:-$HOME/.Trash}" b n i=2
   [ -e "$p" ] || [ -L "$p" ] || return 0
   mkdir -p "$t" || return 1
   b="${p##*/}"; n="$b"
