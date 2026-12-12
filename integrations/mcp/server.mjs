@@ -1524,6 +1524,48 @@ const tools = [
     run: () => textOf(["journal", "verify", "--json"]),
   },
   {
+    name: "deploys_journal_check",
+    description:
+      "The deploy journal checked line by line for what the other commands read (deploys journal-check --limit N --json): broken lines, empty lines, missing fields, " +
+      "times that are no ISO time or lie in the future, results no writer uses, lines out of order, lines written twice. Read-only: the journal is not changed. " +
+      "Returns {file, lines, readable, oldest, newest, problems, byKind, shown, list: [{line, kind, text}]}; the CLI exits 1 when there is a problem, which comes back as a warning. " +
+      "deploys_journal_verify checks the hash chain; this checks the content.",
+    inputSchema: {
+      type: "object",
+      properties: { limit: { type: "integer", minimum: 1, maximum: 500, description: "Most problems to list (default 50); `problems` counts them all." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Check the journal's lines", ...READ },
+    json: true,
+    run: (a) => jsonListOf(["journal-check", "--limit", String(checkRange(a.limit, "limit", 50, 500)), "--json"]),
+  },
+  {
+    name: "deploys_tips",
+    description:
+      "Hints on commands this Mac has never used, read from the settings files and the journal (deploys tips --json). Read-only: nothing is set up, and the turn of " +
+      "`deploys tips` is not moved. Returns [{name, command, text}]. The commands in it are suggestions for the human; some of them change settings or start deploys and need their consent.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Unused commands", ...READ },
+    json: true,
+    run: () => jsonListOf(["tips", "--json"]),
+  },
+  {
+    name: "deploys_team_budgets",
+    description:
+      "The monthly limit per Vercel team, this month's build spend of each team and a forecast to the end of the month (deploys team-budget status --warn N --json). " +
+      "Read-only: no limit is set or removed, and nothing is stopped. Returns {month, teams: [{team, name, monthlyUsd, spentUsd, why, projectedUsd, percent, warning}]}; " +
+      "warning is \"near\", \"over\" or null, and spentUsd is null with a `why` when the billing could not be read. The CLI exits 1 when a forecast is over its limit, which comes back as a warning. " +
+      "The forecast is an estimate; the shared budget of `deploys budget` is not part of it.",
+    inputSchema: {
+      type: "object",
+      properties: { warn: { type: "integer", minimum: 1, maximum: 100, description: "Percent of the limit from which a forecast is \"near\" (default 80)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Budgets per Vercel team", ...READ },
+    json: true,
+    run: (a) => jsonListOf(["team-budget", "status", "--warn", String(checkRange(a.warn, "warn", 80, 100)), "--json"]),
+  },
+  {
     name: "deploys_rollback_preview",
     description:
       "What a rollback of one project would do, without doing it: the newest deploys, current first, and the one production would go back to. " +
