@@ -638,7 +638,7 @@ disk_clear_what() {
     docker) echo "every unused Docker image and the whole build cache; containers and volumes stay" ;;
     caches) echo "app caches in ~/Library/Caches, except those of running apps and Apple's; apps rebuild them" ;;
     pip) echo "pip cache purge" ;; bun) echo "bun pm cache rm" ;;
-    trash) echo "everything in ~/.Trash, for good (not the Trash of other volumes)" ;;
+    trash) echo "everything in the Trash, for good" ;;
     worktrees-idle) echo "worktree folders next to your projects unused for the set days and not held by an open session; changes and .env are backed up first, branches stay" ;;
     git-repack) echo "packs the same git objects only once (git repack -a -d) in repositories whose packs repeat them; history and branches stay. Packs that APFS shares as copies count fully here, so the real gain can be smaller" ;;
     worktrees-merged) echo "worktree folders next to your projects whose PR is merged on GitHub, without changes and not in use; branches stay" ;;

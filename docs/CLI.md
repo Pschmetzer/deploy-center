@@ -143,7 +143,7 @@ deploys list                            # every project on every provider that i
 | `archive-projects`, `repo-copies` | folder deleted | `deploys disk restore <name>` (remote, kept files, bundle of local commits) |
 | `installers`, `app-leftovers`, `xcode-archives`, `ios-backups`, `app-copies`, `disk idle apply` | moved to the Trash | from the Trash |
 | `mail-downloads`, `ios-leftovers`, `logs` | deleted | Mail loads attachments again; the rest not |
-| `trash` | `~/.Trash` is emptied (not the Trash of other volumes) | not possible |
+| `trash` | `~/.Trash` is emptied; if something in it cannot be removed, Finder empties the Trash (of all volumes) | not possible |
 | `dedupe`, `compress`, `git-repack`, `git-share`, `wt-deps` | same files, less space | nothing is lost |
 
 `disk/` is the folder in `~/.config/deploys`. Sizes come from `du`: files that APFS shares as clones count once each,
