@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: steps>50 and cpu>100 in the search.
 - Main list: ⌥⌘Y copies the name of the highlighted row.
 - Main list: ⌥⌘J copies the note of the highlighted row.
 - Claude Code sessions window: is:long in the search finds sessions running for over eight hours.
