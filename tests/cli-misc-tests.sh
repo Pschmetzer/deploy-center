@@ -118,5 +118,31 @@ for c in logs url latest has; do
 done
 
 echo
+# --- every command with a required argument: without it, a usage line and exit 2 ---
+needs="$(sed -n '2,/^$/p' deploys | sed -n 's/^#   deploys \([a-z][a-z-]*\) <[^p>][^>]*>.*/\1/p; s/^#   deploys \([a-z][a-z-]*\) <p[^>]\{1,\}>.*/\1/p' | sort -u)"
+[ "$(wc -w <<<"$needs")" -ge 10 ] && ok "usage: the help names commands with a required argument" || fail "usage" "only: $needs"
+for c in $needs; do
+  o="$(cli "$c")"
+  case "${o##*$'\n'}:$o" in 2:"Error: Usage:"*) ok "usage: $c" ;; *) fail "usage: $c without an argument" "$o" ;; esac
+done
+
+# --- --json: what comes on stdout is JSON, errors go to stderr ---
+for c in doctor window freeze "lock list" ignore digest timeline recovery outages quiet-days when weeks streak failing pairs bursts by-platform \
+         after-hours buildtimes overdue slo besttime flaky trend heatmap limit snooze owners zones oncall cost ledger providers --version \
+         "journal verify" changed plan agenda rules "group list" tips team-budget claim; do
+  # shellcheck disable=SC2086
+  out="$(env -u DEPLOYS_LIB -u DEPLOYS_JOURNAL PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_NO_GITHUB=1 bash ./deploys $c --json 2>"$tmp/err")"; rc=$?
+  if [ -n "$out" ] && jq -e -s 'length == 1' <<<"$out" >/dev/null 2>&1; then ok "json: $c"
+  elif [ -z "$out" ] && [ "$rc" != 0 ] && [ -s "$tmp/err" ]; then ok "json: $c (an error, on stderr only)"
+  else fail "json: $c (exit $rc)" "$(head -c 200 <<<"$out")"; fi
+done
+
+# --- cache_name_v: different keys, different files; no name leaves the folder ---
+cn() { env DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" bash -c '. ./deploys; for k in "$@"; do cache_name_v v "$k"; printf "%s\n" "$v"; done' _ "$@"; }
+keys=("a_b/c@x" "a/b_c@x" "a/b/c_x" "a_b_c/x@y" "o/r@main" "o/r@main_x" "o/r_main@x" "../..@x" "a/..@.." "a/.@.")
+names="$(cn "${keys[@]}")"
+expect "cache_name: no two keys share a file" "$(sort -u <<<"$names" | grep -c .)" "${#keys[@]}"
+expect "cache_name: no name holds a slash or is a folder" "$(grep -cE '/|^\.\.?$' <<<"$names")" 0
+
 if [ "$fails" -gt 0 ]; then echo "$fails failed"; exit 1; fi
 echo "All misc CLI tests passed."
