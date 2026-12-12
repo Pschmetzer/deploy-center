@@ -3746,6 +3746,8 @@ case "${1:-} ${2:-}" in
         (if (.commits | map(select(.bot)) | length) > 0 then "", "Dependency updates:", (.commits | map(select(.bot)) | .[] | "- \(.msg) – \(.author // "?")") else empty end)'
     else
       echo "$d" | jq -r '(.commits | .[] | "\(.sha)  \(.msg)  (\(.author // "?"))"), "", "\(.commits | length) commits, \(.files) files, +\(.additions) -\(.deletions)", (if (.risky | length) > 0 then "Check before shipping: " + (.risky | join(", ")) else empty end)'
+      sh="$(echo "$j" | jq -r '.lastSha // empty')"; rf="$(echo "$j" | jq -r '.ref // empty')"
+      [ -z "$sh" ] || [ -z "$rf" ] || [ "$(githost_of "$repo")" != github ] || echo "In the browser: https://github.com/$repo/compare/$sh...$rf"
     fi ;;
 
   "self-update"*)
