@@ -444,6 +444,29 @@ cloudflare_cli_previews() {
       url:(.url // null), phase:cf_phase, at:(.created_on | cf_t)}] | group_by(.branch // .id) | map(max_by(.at // 0)) | sort_by(-(.at // 0))'
 }
 
+# cloudflare_history <project> [n]: the last n deployments (production and preview) as a table
+# for `deploys history`. The API pages by 25, so n above 25 takes up to four pages.
+cloudflare_history() {
+  local n="${2:-20}" page=1 all="[]" out per
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  per=25; [ "$n" -ge "$per" ] || per="$n"
+  while :; do
+    out="$(cf_call GET "$(cf_proj "${1:?project}")/deployments?page=$page&per_page=$per")" || exit 1
+    all="$(jq -c -s '.[0] + .[1]' <(printf '%s' "$all") <(printf '%s' "$out"))"
+    # A short page is the last; four pages are enough for 100.
+    [ "$(printf '%s' "$out" | jq 'length')" -ge "$per" ] && [ "$(printf '%s' "$all" | jq 'length')" -lt "$n" ] && [ "$page" -lt 4 ] || break
+    page=$((page + 1))
+  done
+  printf '%s' "$all" | jq -r --argjson n "$n" "$CF_PHASE"'def when: cf_t | if . then strftime("%Y-%m-%d %H:%M") else null end;
+    def took: (.created_on | cf_t) as $x | (.latest_stage.ended_on | cf_t) as $y | if $x and $y and cf_phase != "building" and cf_phase != "queued" then "\($y - $x)s" else "" end;
+    .[0:$n][] | [(.created_on | when), cf_phase, ((.deployment_trigger.metadata.commit_hash // "")[0:7]),
+       ((.deployment_trigger.type // "") | tostring), (.environment // ""), took,
+       ((.deployment_trigger.metadata.branch // "") | tostring | gsub("[^A-Za-z0-9._/+-]"; ""))]
+    | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tENV\tTOOK\tBRANCH\n'; cat) | table
+}
+
 cloudflare_cancel() { die "Cloudflare Pages cannot cancel a deployment from here: it has no documented way. Stop it in the dashboard: $(cloudflare_url "$1" --dashboard)"; }
 
 # cloudflare_rollback <project> [<id>]: production back to <id>, or to the newest good one before live.
