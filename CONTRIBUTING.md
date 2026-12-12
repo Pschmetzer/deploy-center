@@ -59,6 +59,13 @@ bash tests/all.sh --changed  # only the suites whose sources changed against ori
 
 The integration tests need `npm ci` in `integrations/mcp` and `integrations/vscode` first.
 
+**Only your change:** `scripts/precheck.sh`, then `bash tests/all.sh --changed` (or `--only <name>`). Pull requests
+here are often merged before CI has run, so run these yourself. On a busy Mac run one check after the other, not in
+parallel ([docs/PERF.md](docs/PERF.md) holds heavy commands back). A test that passes only sometimes:
+`scripts/flaky-check.sh --runs 3 --only <name>` runs it several times and lists the lines that differ.
+`scripts/coverage.sh` needs bash 4.1 or newer: on a Mac `brew install bash`, then `bash scripts/coverage.sh` with
+the Homebrew bash before `/bin` in `PATH`.
+
 CI (`.github/workflows/ci.yml`) runs these, and they must pass. The two checks for personal data and file sizes run on Ubuntu, shellcheck and the tests on macOS:
 
 ```bash
