@@ -463,7 +463,7 @@ if { [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != dumb ]; } || [ -n "$
 else RED=""; GREEN=""; BOLD=""; PLAIN=""; fi
 # The same for messages on stderr, which may go to a terminal while stdout goes to a file (or back).
 if { [ -t 2 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-}" != dumb ]; } || [ -n "$COLOR_ON" ]; then ERED=$'\033[31m'; EPLAIN=$'\033[0m'; else ERED=""; EPLAIN=""; fi
-# shellcheck disable=SC2034  # kept for messages that want them
+# Kept for messages that want them.
 : "$GREEN$BOLD"
 
 # ---------- Team mode: observers, the shared config, approvals ----------
@@ -2012,7 +2012,6 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
   log_rotate DeployCenter-autofix
   # Whatever ends the run (set -e, a signal), the lock goes with it: else every run for 30 minutes
   # says "running already".
-  # shellcheck disable=SC2034  # read inside the trap command, at exit
   AF_RUN_LOCK="$lock"; trap_fn exit_rmdir "$AF_RUN_LOCK" 
   now="$(date +%s)"; trig="$(af_routine)"
   all="$(af_all)" || rc=1

@@ -291,7 +291,6 @@ disk_idle_rate() {  # disk_idle_rate <folder> <index file> <refs file>
 }
 
 # The English line of a reason (the app has its own, in English and German).
-# shellcheck disable=SC2034
 DISK_IDLE_JQ_TEXT='def gb: if . < 104858 then (. / 1024 | round | tostring) + " MB" else . / 1048576 * 10 | round / 10 | tostring + " GB" end;
 def disk_idle_text: if .code == "marker" then "marker file \(.arg)"
   elif .code == "git-changes" then "git repository \(.arg) has uncommitted changes"
