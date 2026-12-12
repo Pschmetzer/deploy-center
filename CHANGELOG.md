@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys rollback <name> --dry-run` names the exact release, deployment or version a rollback goes back to on Heroku, Railway and Firebase Hosting too (before: only Vercel and Render; the others showed the last deploys).
 - VS Code: **Snooze a Waiting Project** leaves a project out of "waiting" for 6 hours to a week (`deploys snooze`), with Undo.
 - Claude Code plugin: `/deploy-center:deploys-incident <project>` (a live site has problems: on call, last deploys, runtime log, outages, one way out) and `/deploy-center:deploys-weekly` (the week in deploys), both read-only.
 - Heroku, Fly.io, Deno Deploy, Firebase Hosting and GitHub Pages read their apps, projects or sites four at a time in a list (`DEPLOYS_PARALLEL`), not one after another.
