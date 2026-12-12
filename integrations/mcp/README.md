@@ -104,6 +104,10 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_idle(days?)` | `deploys idle --days <n> --json` | Projects with no deploy for N days (default 90): candidates to pause. Nothing is paused. |
 | `deploys_digest(days?)` | `deploys digest --days <n> --json` | The last N days (default 7) from the journal: deploys, failures and their rate, rollbacks, forced starts, busiest day, estimated saving. Read-only. |
 | `deploys_freeze()` | `deploys freeze status --json` | Are deploys closed now by the closed times of `window.json`, and which times are set. Read-only: no time is added or removed. |
+| `deploys_window_test(when)` | `deploys window test "<when>" --json` | Would the deploy window be open at `"fri 16:00"`, `"16:00"` or `"2026-12-24 16:00"`, and which rule closes it. |
+| `deploys_agenda(days?)` | `deploys agenda --days N --json` | Everything planned for the next 1–31 days (daily deploy, prepare, deploy-at, nightly), marked where the window would refuse it. Read-only. |
+| `deploys_rules_check()` | `deploys rules check --json` | Which rule of `rules.json` matches which waiting project, and what is unmet. |
+| `deploys_locks()` | `deploys lock list --json` | The projects closed with `deploys lock`, with reason, time and who. Read-only: nothing is locked or unlocked. |
 | `deploys_handover(hours?)` | `deploys handover --hours N --json` | For the next person on duty: what still fails, the notes, the counts, the deploy window and when it changes next, a budget near its end (1–2160 hours, default 24). Read-only. |
 | `deploys_ci(repo, ref?)` | `deploys ci <owner/repo> [ref] --json` | The CI verdict of a commit or branch: green, pending, red or none, and why. Does not wait. |
 | `deploys_certs(days?)` | `deploys certs --days <n> --json` | TLS certificate days left per project address; which run out within N days (default 14). |
@@ -206,7 +210,8 @@ on two platforms is refused until it is written `platform:name` (`vercel:web`).
 > **You:** yes
 >
 > **Agent** calls `deploys_deploy(project: "app-web")`. Your client shows the server's own
-> question, "Deploy app-web on Vercel now: production, 4 commits waiting?", and you tick yes.
+> question, "Deploy vercel:app-web now: production, 4 commits waiting, commit 3f2a9c1." (the
+> commit's text stands below it, marked as written by whoever pushed it), and you tick yes.
 >
 > Started: `dpl_…`, https://app-web-….vercel.app (QUEUED). I can check `deploys_status(project: "app-web")` in a minute.
 
