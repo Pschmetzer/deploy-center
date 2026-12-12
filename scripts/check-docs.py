@@ -131,6 +131,28 @@ for path in sorted(glob.glob(os.path.join(root, "providers", "*.sh"))):
         if os.path.exists(os.path.join(root, rel)) and "deploy-center-" + pid not in read(rel) and pid not in ("render",):
             problems.append(f"{rel}: no keychain item deploy-center-{pid}")
 
+# 7. every setting an integration reads is named in its README (or a docs page): DEPLOYS_*, STATUSPAGE_*, ...
+INTEGRATION_INTERNAL = {  # set by the integration itself, or only for its tests
+    "BADGE_NOW", "DEPLOYS_REPORT_NOW", "DEPLOYS_DIGEST_MAX_BODY", "DEPLOYS_MCP_TEST", "DEPLOYS_WAIT_S", "DIGEST_BOT", "DIGEST_TZ",
+}
+SKIP_DIRS = {"node_modules", "out", ".test-out", "test", "tests", "dist"}
+docs_text = "\n".join(read(os.path.relpath(f, root)) for f in glob.glob(os.path.join(root, "docs", "*.md")))
+for readme in sorted(glob.glob(os.path.join(root, "integrations", "*", "README.md"))):
+    d = os.path.dirname(readme)
+    own = read(os.path.relpath(readme, root))
+    names = {}
+    for dirpath, dirnames, files in os.walk(d):
+        dirnames[:] = [x for x in dirnames if x not in SKIP_DIRS]
+        for f in files:
+            if not (f.endswith((".sh", ".mjs", ".ts", ".js", ".yml", ".yaml")) or f.startswith("Dockerfile")):
+                continue
+            rel = os.path.relpath(os.path.join(dirpath, f), root)
+            for n in re.findall(r"\b((?:DEPLOYS|STATUSPAGE|BADGE|DIGEST)_[A-Z0-9_]*[A-Z0-9])\b", read(rel)):
+                names.setdefault(n, rel)
+    for n, rel in sorted(names.items()):
+        if n not in INTEGRATION_INTERNAL and n not in own and n not in docs_text:
+            problems.append(f"{os.path.relpath(readme, root)}: does not name {n} (read in {rel}); document it, or add it to INTEGRATION_INTERNAL")
+
 for line in problems:
     print(line)
 print(f"check-docs: {len(problems)} problems")
