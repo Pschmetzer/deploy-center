@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- MCP server: a call whose client sent a `progressToken` reports every 10 s that it still runs (`notifications/progress`), so slow calls are not given up on (`DEPLOYS_MCP_PROGRESS_MS`).
 - MCP server: a `deploys` run that has exited is done even while a helper it left running holds its output; it no longer ends as a timeout ("may have started" for a deploy).
 - Alfred: ⌃↵ on a waiting project copies its release notes (`deploys-notes.sh`, from `deploys notes`).
 - Providers: every list row with a state names its newest deploy (`latestId`, and `latestSha` where the host says): Netlify, Cloudflare Pages, AWS Amplify, Coolify, DigitalOcean and Firebase Hosting had none, and Vercel only when its newest-build list could be read.
