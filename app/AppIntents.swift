@@ -237,12 +237,11 @@ struct DeployCenterShortcuts: AppShortcutsProvider {
                     shortTitle: "Deploy project", systemImageName: "paperplane")
         AppShortcut(intent: DiskFreeIntent(), phrases: ["Free disk space in \(.applicationName)"],
                     shortTitle: "Free space", systemImageName: "internaldrive")
-        AppShortcut(intent: CostsWeekIntent(), phrases: ["Costs this week in \(.applicationName)"],
-                    shortTitle: "Costs this week", systemImageName: "dollarsign.circle")
-        // The Mac itself (MacIntents.swift). macOS allows ten App Shortcuts: the weekly report and switching the
-        // brake on again stay intents in the Shortcuts app, without a phrase.
+        // The Mac itself (MacIntents.swift).
         AppShortcut(intent: PauseBrakeIntent(), phrases: ["Pause the load brake in \(.applicationName)"],
                     shortTitle: "Pause load brake", systemImageName: "pause.circle")
+        AppShortcut(intent: ResumeBrakeIntent(), phrases: ["Switch the load brake on in \(.applicationName)"],
+                    shortTitle: "Load brake on", systemImageName: "gauge.with.dots.needle.67percent")
         AppShortcut(intent: RelieveMacIntent(), phrases: ["Relieve the Mac with \(.applicationName)"],
                     shortTitle: "Relieve the Mac", systemImageName: "wind")
     }
