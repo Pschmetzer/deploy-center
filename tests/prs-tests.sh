@@ -353,6 +353,48 @@ cli speed auto off >/dev/null
 expect "auto off: the job is gone" "$([ -f "$tmp/launch/app.deploycenter.speed.plist" ] && echo there || echo gone)" gone
 cli speed auto on --threshold 0 >/dev/null 2>&1; expect "auto: threshold 0 is refused" "$?" 2
 cli speed set workers 3 >/dev/null; expect "set workers" "$(cli speed status --json | jq .workers)" 3
+# --- the load guard (lib/loadguard.sh): off by default; RED: a quarter of the workers, conflicts and checks leave this Mac ---
+answer; rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json" "$DEPLOYS_CONFIG/speed-state.json" "$DEPLOYS_CONFIG/loadguard-state.json"
+: > "$tmp/gh.log"; : > "$tmp/claude.log"
+red='{"level":"red","memoryTight":false,"reasons":["load 138 is over 4 per core"],"load":{"perCore":9.86,"cores":14}}'
+green='{"level":"green","memoryTight":false,"reasons":[],"load":{"perCore":0.4,"cores":14}}'
+yellowmem='{"level":"yellow","memoryTight":true,"reasons":["swapping out 30 MB/min"],"load":{"perCore":0.8,"cores":14}}'
+cli speed set workers 8 >/dev/null; cli speed on >/dev/null
+expect "load guard: off by default" "$(cli speed status --json | jq -c '.loadGuard | [.on, .throttled]')" '[false,false]'
+out="$(DEPLOYS_SPEED_LOAD=3.8 DEPLOYS_LOADGUARD_SNAPSHOT="$red" cli speed tick --once)"
+expect "load guard off: a RED Mac makes the round wait, as before" "$(grep -c 'waiting, the Mac is busy (load' <<<"$out")" 1
+cli speed set loadguard on >/dev/null
+expect "jobs: loadguard counts as on" "$(cli jobs --json | jq -r '.[] | select(.name == "loadguard") | .enabled')" true
+now0="$(date +%s)"
+out="$(DEPLOYS_NOW="$now0" DEPLOYS_SPEED_LOAD=3.8 DEPLOYS_LOADGUARD_SNAPSHOT="$red" cli speed tick --once)"
+state="$(cat "$DEPLOYS_CONFIG/prs-state.json")"
+expect "load guard RED: the round runs with a quarter of the workers" "$(grep -c '2 workers (on by hand; load guard: 2 of 8 workers' <<<"$out")" 1
+expect "load guard RED: merges go on" "$(grep -c 'pr merge' "$tmp/gh.log")" 2
+expect "load guard RED: no Claude on this Mac" "$(grep -c -- '-p' "$tmp/claude.log" 2>/dev/null || true)" 0
+expect "load guard RED: a conflict waits (no routine set up), no attempt counted" \
+  "$(jq -r '[.events[] | select(.kind == "resolve")] | length' <<<"$state"):$(grep -c 'waits: the Mac is overloaded' <<<"$out" | awk '$1 > 0 {print "yes"}')" "0:yes"
+s="$(cli speed status --json)"
+expect "load guard: status says stepped back, with the reason" "$(jq -c '.loadGuard | [.on, .throttled, .level, .reasons[0]]' <<<"$s")" '[true,true,"red","load 138 is over 4 per core"]'
+expect "load guard: the text status says so" "$(cli speed status | grep -c 'load guard: STEPPED BACK')" 1
+DEPLOYS_NOW=$((now0 + 60)) DEPLOYS_LOADGUARD_SNAPSHOT="$green" cli speed tick --once >/dev/null
+expect "load guard: not back within 5 minutes" "$(jq -r .throttled "$DEPLOYS_CONFIG/loadguard-state.json")" true
+DEPLOYS_NOW=$((now0 + 400)) DEPLOYS_LOADGUARD_SNAPSHOT="$yellowmem" cli speed tick --once >/dev/null
+expect "load guard: memory getting tight keeps it back" "$(jq -r .throttled "$DEPLOYS_CONFIG/loadguard-state.json")" true
+out="$(DEPLOYS_NOW=$((now0 + 500)) DEPLOYS_LOADGUARD_SNAPSHOT="$green" cli speed tick --once)"
+expect "load guard: GREEN with room: full power again" "$(jq -r .throttled "$DEPLOYS_CONFIG/loadguard-state.json"):$(grep -c 'load guard' <<<"$out")" "false:0"
+DEPLOYS_NOW=$((now0 + 600)) DEPLOYS_LOADGUARD_SNAPSHOT="$yellowmem" cli speed tick --once >/dev/null
+expect "load guard: memory getting tight steps back before it runs out" "$(jq -r .throttled "$DEPLOYS_CONFIG/loadguard-state.json")" true
+cli speed off >/dev/null
+# The normal pass: a throttled Mac sends conflicts to the routine and leaves local checks.
+rm -f "$DEPLOYS_CONFIG/prs-state.json" "$DEPLOYS_CONFIG/loadguard-state.json"; : > "$tmp/claude.log"; rm -rf "$DEPLOYS_CONFIG/locks"
+out="$(DEPLOYS_LOADGUARD_SNAPSHOT="$red" cli prs run --yes)"
+expect "load guard, normal pass: conflicts wait, checks wait, no Claude here" \
+  "$(grep -c 'waits: the Mac is overloaded' <<<"$out" | awk '$1 > 0 {print "yes"}'):$(grep -c 'local checks wait' <<<"$out"):$(grep -c -- '-p' "$tmp/claude.log" 2>/dev/null || true)" "yes:1:0"
+cli speed set loadguard off >/dev/null
+expect "load guard off: the state lets go" "$(jq -r .throttled "$DEPLOYS_CONFIG/loadguard-state.json")" false
+out="$(DEPLOYS_LOADGUARD_SNAPSHOT="$red" cli prs run --yes --dry-run)"
+expect "load guard off: conflicts are not held back" "$(grep -c 'overloaded' <<<"$out")" 0
+
 cli prs set autoMerge off >/dev/null; cli prs set perRun 2 >/dev/null; cli prs set mergesPerRun 10 >/dev/null
 
 [ "$fails" = 0 ] && echo "prs-tests: all ok" || echo "prs-tests: $fails failed"
