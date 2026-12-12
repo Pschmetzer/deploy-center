@@ -3,6 +3,10 @@
 ## Unreleased
 
 - Raycast: Deploy Status no longer marks ignored or snoozed projects as "changes waiting" and loads without asking GitHub.
+- Notify watch: a lock left by a crash or a reboot no longer stops every later run when its pid was reused (taken over after `DEPLOYS_NOTIFY_LOCK_MINUTES`, default 60); two runs can no longer both take over a dead lock; the state file is always written whole.
+- Speed mode for a backlog of pull requests (`deploys speed on|off|status`, off by default; a bolt switch in the main window's header with merges per minute, deploys and load): rounds without a pause, one worker per repo with its own lock, as many as CPU cores, no caps; after a round that merged, `deploy-changed --yes --skip-failed` and autofix without caps (each can be switched off). It waits while memory or swap is tight or the load is above 90 %. `deploys speed auto on --threshold N` turns it on by itself at a backlog and off again below half.
+
+- Providers: a deploy id that could leave its API path (`../x`, `a/b?c`) is refused before any call in `cancel`, `status` and `logs` of every host (`deploys cancel <name> <id>` checked only the name); `deploys <p> status|latest` on Deno Deploy, Fly.io, Koyeb, Northflank, Heroku, Firebase, GitHub Pages and Railway end with an error instead of an empty answer; every "no deploy" status line is `none<TAB><TAB>none`; Railway's `url` names the service's page when it has no domain (it built a broken address) and fails for an unknown service; Northflank names the projects it could not read instead of leaving them out silently; Koyeb no longer shows a deployment id as the commit.
 - Alfred: ⌥↵ on a failed project copies the first error of its build log as a prompt for Claude Code, Cursor or a chat (`deploys-error.sh`; keys masked by `deploys logs`).
 - Digest: `--post` reaches every target in `DEPLOYS_NOTIFY_URLS` (before only the first) and exits 1 when one fails; an address in a commit or PR title (`https://…`, `www.…`) is no longer a clickable link in the issue or the message.
 - MCP server: `deploys_journal_search` reads the newest part of a large journal (it read the oldest); session control ends only what the human saw (a list that grew meanwhile is refused), refuses hidden characters in a message, and no longer fails on large session lists.
@@ -24,8 +28,6 @@
 - Pull requests in the app: switches for "ignore checks", "merge in repos without checks" and "mark drafts ready", and the caps per pass, per day and merges per pass (0 = no limit).
 
 - Autofix: how often it runs (`deploys autofix schedule on 30m`, 10 minutes by default) and its caps (`deploys autofix limits perProject|perDay <n>`, 0 = no cap) can be set in the terminal and in the app, without editing autofix-limits.json.
-
-- PRs: a lock left behind by a pass that was killed hard no longer blocks every later pass ("a pass is running already"): the lock holds the pass's pid and is taken over when that pid is gone, or after 30 minutes (`DEPLOYS_PRS_LOCK_MAX`).
 
 - `freeze add <date>` for one-off dates, `freeze remove --match "fri 15:00"`, and `window test` understands today, tomorrow and next <day>.
 - Nightly check: the state is saved after every repo, so a run that breaks off does not hand Claude the same findings again. A fix scan that fails is tried once more, and a check that did not run says why.
