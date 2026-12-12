@@ -5,7 +5,7 @@ als zehn Sitzungen starten, wo eine bis drei Sitzungen sie nacheinander abarbeit
 doppelt. `deploys local-sessions` zählt die Sitzungen auf diesem Mac, findet zusammen gestartete Aufgaben auf einem Repo,
 markiert doppelte und untätige und listet die überzähligen zum Schließen. Sie beendet nie selbst eine Sitzung.
 
-Englisch, mit allen Details: [SESSIONS.md](LOCAL-SESSIONS.md)
+Deutsche Kurzfassung. Englisch, mit allen Details: [LOCAL-SESSIONS.md](LOCAL-SESSIONS.md)
 
 ## Im Terminal
 

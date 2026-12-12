@@ -28,6 +28,10 @@ Every number is an estimate and shows "≈". The JSON says how it was made (`met
 
 **ledger**: from the day auto-deploy was turned off (per project), every push whose commit was never built counts as a skipped build. Projects whose auto-deploy was never turned off here are left out.
 
+**One project or platform**: `--project NAME` and `--platform vercel` (both commands) show only those; the pushes of the others are not read.
+
+**Fresh or from the cache**: pushes and builds are kept for an hour, so a repeated run (the app asks often) costs GitHub nothing. `DEPLOYS_SAVINGS_TTL=0` reads everything again.
+
 ## Examples
 
 ```bash
@@ -58,7 +62,7 @@ deploys ledger --json | jq '.total.usd'
 
 ## JSON
 
-Both: `estimate` (always `true`), `kind` (`simulate` or `ledger`), `currency` (`USD`), `generatedAt`, `method`, `projects`, `total`.
+Both: `estimate` (always `true`), `kind` (`simulate` or `ledger`), `currency` (`USD`), `generatedAt`, `method`, `projects`, `total`. Only when they apply: `costBasisDays` (the days of Vercel billing the price of a build comes from, 7, whatever `--days` says), `cachedAt` (the oldest answer reused from the cache) and `filter`.
 
 Per project, both:
 

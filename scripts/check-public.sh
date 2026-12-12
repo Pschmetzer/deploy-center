@@ -1,22 +1,34 @@
 #!/usr/bin/env bash
 # This repo is public. Fails when a tracked file holds something personal: a home folder path,
 # an Apple Team ID in a signing identity, Vercel team/project IDs, Render service IDs or keys,
-# a token or private key, an email address, or a word from your private list.
+# a token or private key, an email address, a word from your private list, or a file named *PRIVAT*.
 #   scripts/check-public.sh            checks all tracked files (CI runs this)
-#   git log --format=%B A..B | scripts/check-public.sh --stdin    checks text on stdin (commit messages)
+#   git log --format=%B A..B | scripts/check-public.sh --stdin    checks text on stdin
+#   scripts/check-public.sh --commits <git rev-list arguments>    checks these commits: author and committer
+#                                      address (no-reply only), message, private words and tokens in what they add
+#   scripts/check-public.sh --tag <tag>    checks an annotated tag (tagger address, message)
+#   scripts/check-public.sh --history  addresses, private words and tokens in every commit and tag (slow;
+#                                      run it after you add a private word)
+#   scripts/check-public.sh --dir <clone> [...]    the same for another git clone (the Homebrew tap)
 # Private words: one per line in ${DEPLOYS_PRIVATE_WORDS:-~/.config/deploys/private-words} (never in
 # the repo): your own project names, domains, people. Matched case-insensitively, as plain text.
 # Empty lines and lines starting with # are ignored. CI has no such file; locally it catches what
 # follows no pattern.
 set -euo pipefail
+usage() { echo "Usage: scripts/check-public.sh [--dir <clone>] [--stdin | --history | --tag <tag> | --commits <rev-list args>]" >&2; exit 2; }
+mode=tree dir="" tag="" revs=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --stdin) mode=stdin ;;
+    --history) mode=history ;;
+    --tag) [ $# -ge 2 ] || usage; mode=tag; tag="$2"; shift ;;
+    --commits) [ $# -ge 2 ] || usage; mode=commits; shift; revs=("$@"); break ;;
+    --dir) [ $# -ge 2 ] || usage; dir="$(cd "$2" && pwd)" || exit 2; shift ;;
+    *) usage ;;
+  esac
+  shift
+done
 cd "$(dirname "$0")/.."
-
-stdin=0
-case "${1:-}" in
-  --stdin) stdin=1 ;;
-  "") ;;
-  *) echo "Usage: scripts/check-public.sh [--stdin]" >&2; exit 2 ;;
-esac
 
 patterns=(
   '/Users/[A-Za-z0-9._-]+'                      # macOS home folders
@@ -56,10 +68,11 @@ email_ok='git@|@([A-Za-z0-9-]+\.)*(example|invalid|test|localhost)\b|noreply|no-
 email_files='^site/(impressum|datenschutz)\.html$'
 
 words_file="${DEPLOYS_PRIVATE_WORDS:-$HOME/.config/deploys/private-words}"
-words=""
+words="" t=""
+trap 'rm -f ${words:+"$words"} ${t:+"$t"}' EXIT
 if [ -f "$words_file" ]; then
   # Without empty and comment lines: an empty pattern for grep -F matches every line.
-  words="$(mktemp)"; trap 'rm -f "$words"' EXIT
+  words="$(mktemp)"
   sed -e 's/^[[:space:]]*//; s/[[:space:]]*$//' "$words_file" | grep -vE '^(#|$)' > "$words" || true
   [ -s "$words" ] || { rm -f "$words"; words=""; }
 fi
@@ -93,15 +106,93 @@ check() {
   return 0
 }
 
-if [ "$stdin" = 1 ]; then
-  t="$(mktemp)"; cat > "$t"
-  check stdin "$t"; rm -f "$t"
-  if [ "$found" = 1 ]; then echo "check-public.sh: personal data in the text on stdin (above)." >&2; exit 1; fi
-  echo "No personal data found in the text."
+# mask_re is read from this repo's deploys (above); what is checked may be another clone.
+if [ -n "$dir" ]; then cd "$dir"; fi
+
+# Commit addresses end up public and stay in the history: only no-reply ones. The address is never printed.
+id_ok='@users\.noreply\.github\.com$|^noreply@(anthropic|github)\.com$'
+identity() {  # identity <what> <role> <address>
+  [ -n "${DEPLOYS_SKIP_IDENTITY:-}" ] && return 0
+  grep -qE "$id_ok" <<<"$3" || { echo "$1: the $2 address is not a no-reply address"; found=1; }
+}
+
+# What a commit adds: its names and new lines (removed lines are left out).
+added() { git show --no-color --format='%an%n%cn' "$1" | grep -v '^-' || true; }
+# The same without test folders (they carry made-up tokens) and this script.
+added_code() {
+  git show --no-color --format= "$1" -- . ':(exclude)tests' ':(exclude)*/tests/*' ':(exclude)*/Tests/*' \
+    ':(exclude)*/test/*' ':(exclude)scripts/check-public.sh' | grep '^+' || true
+}
+token_args=()
+for p in "${tokens[@]}"; do token_args+=(-e "$p"); done
+
+# check_added <commit>: private words, tokens and private files in what it brings.
+check_added() {
+  local short="${1:0:10}" f
+  if [ -n "$words" ] && added "$1" | grep -iF -f "$words" >/dev/null; then
+    echo "commit $short: a word from your private list in what it adds"; found=1
+  fi
+  if added_code "$1" | grep -E "${token_args[@]}" >/dev/null; then echo "commit $short: a token or private key in what it adds"; found=1; fi
+  while IFS= read -r f; do
+    case "${f##*/}" in *PRIVAT*) echo "commit $short: adds $f (its name says PRIVAT)"; found=1 ;; esac
+  done < <(git show --format= --name-only --diff-filter=AR "$1")
+}
+
+check_tag() {  # check_tag <tag or tag object>: only an annotated tag has an address and a message
+  local body
+  [ "$(git cat-file -t "$1")" = tag ] || return 0
+  body="$(git cat-file -p "$1")"
+  identity "tag $1" tagger "$(sed -n 's/^tagger .*<\(.*\)>.*/\1/p' <<<"$body" | head -n 1)"
+  t="$(mktemp)"; sed -e '1,/^$/d' <<<"$body" > "$t"; check "tag $1" "$t"; rm -f "$t"
+}
+
+finish() {  # finish <what was checked>
+  if [ "$found" = 1 ]; then echo "check-public.sh: personal data in $1 (above)." >&2; exit 1; fi
+  echo "No personal data found in $1."
   exit 0
-fi
+}
+
+case "$mode" in
+  stdin)
+    t="$(mktemp)"; cat > "$t"
+    check stdin "$t"
+    finish "the text on stdin" ;;
+  tag)
+    check_tag "$tag"
+    finish "the tag" ;;
+  commits)
+    list="$(git rev-list "${revs[@]}")" || { echo "check-public.sh: git rev-list failed" >&2; exit 2; }
+    for c in $list; do
+      identity "commit ${c:0:10}" author "$(git show -s --format=%ae "$c")"
+      identity "commit ${c:0:10}" committer "$(git show -s --format=%ce "$c")"
+      t="$(mktemp)"; git show -s --format=%B "$c" > "$t"; check "commit ${c:0:10} message" "$t"; rm -f "$t"
+      check_added "$c"
+    done
+    finish "these commits" ;;
+  history)
+    while read -r c ae ce; do
+      identity "commit $c" author "$ae"
+      identity "commit $c" committer "$ce"
+    done < <(git log --all --abbrev=10 --format='%h %ae %ce')
+    # One pass over everything first; commit by commit only when something is in there.
+    hit=0
+    if [ -n "$words" ] && git log --all --no-color -p --format='%an%n%cn%n%B' | grep -iF -f "$words" >/dev/null; then hit=1; fi
+    if git log --all --no-color -p --format= -- . ':(exclude)tests' ':(exclude)*/tests/*' ':(exclude)*/Tests/*' \
+         ':(exclude)*/test/*' ':(exclude)scripts/check-public.sh' | grep -E "${token_args[@]}" >/dev/null; then hit=1; fi
+    if [ "$hit" = 1 ]; then
+      for c in $(git rev-list --all); do
+        check_added "$c"
+        if [ -n "$words" ] && git show -s --format=%B "$c" | grep -iF -f "$words" >/dev/null; then
+          echo "commit ${c:0:10}: a word from your private list in its message"; found=1
+        fi
+      done
+    fi
+    for c in $(git for-each-ref --format='%(refname:short)' refs/tags); do check_tag "$c"; done
+    finish "the history" ;;
+esac
 
 while IFS= read -r -d '' file; do
+  case "${file##*/}" in *PRIVAT*) echo "$file: a private file is tracked (its name says PRIVAT)"; found=1 ;; esac
   [ "$file" = scripts/check-public.sh ] && continue
   case "$file" in *.png|*.jpg|*.icns|*.ico|*.gif|*.webp) continue ;; esac
   [ -f "$file" ] || continue
