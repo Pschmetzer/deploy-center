@@ -21,7 +21,15 @@ struct PRsReport: Decodable, Equatable {
     }
     struct Failure: Decodable, Equatable { let error: String? }
     /// The account the Claude CLI is signed in to (conflicts and fixes run with it) and whether it is at its limit.
-    struct Claude: Decodable, Equatable { let email: String?; let signedIn: Bool?; let down: Bool?; let why: String? }
+    struct Claude: Decodable, Equatable {
+        struct Window: Decodable, Equatable { let utilization: Double?; let resetsAt: Double?; let status: String? }
+        struct Limit: Decodable, Equatable {
+            let status: String?; let resetsAt: Double?; let rateLimitType: String?; let overageStatus: String?
+            let unifiedWindows: [String: Window]?
+        }
+        let email: String?; let plan: String?; let signedIn: Bool?; let down: Bool?; let why: String?
+        let checkedAt: Double?; let limit: Limit?
+    }
     let claude: Claude?
     let settings: Settings?; let schedule: Bool?; let summary: Summary?
     let conflicts: [Row]?; let events: [Event]?; let errors: [Failure]?
@@ -213,31 +221,139 @@ struct PRsSettingsSection: View {
     }
 }
 
-/// The Claude account in the window's footer, always in sight: the e-mail it is signed in to, red when it is at its
-/// limit or signed out. A click copies `claude auth login` to sign in to another account; the next pass uses it.
+/// The Claude account in the window's footer, always in sight: the e-mail it is signed in to, how much of its limit is
+/// used and when it resets; red when it is at its limit or signed out. A click opens the details with a button to sign
+/// in to another account (the next pass uses it).
+enum ClaudeLimitText {
+    static func window(_ key: String) -> String {
+        switch key {
+        case "five_hour": return L("5 hours", "5 Stunden")
+        case "seven_day": return L("Week", "Woche")
+        case "seven_day_opus": return L("Week (Opus)", "Woche (Opus)")
+        case "seven_day_sonnet": return L("Week (Sonnet)", "Woche (Sonnet)")
+        default: return key.replacingOccurrences(of: "_", with: " ")
+        }
+    }
+    static func when(_ t: Double?) -> String {
+        guard let t, t > 0 else { return "" }
+        let f = DateFormatter(); f.locale = Locale.current; f.setLocalizedDateFormatFromTemplate("EEE d MMM HH:mm")
+        return f.string(from: Date(timeIntervalSince1970: t))
+    }
+    static func percent(_ u: Double?) -> String { "\(Int(((u ?? 0) * 100).rounded())) %" }
+    static func plan(_ p: String?) -> String {
+        switch p ?? "" {
+        case "max_20x": return "Max 20×"
+        case "max_5x": return "Max 5×"
+        case "": return ""
+        default: return (p ?? "").replacingOccurrences(of: "_", with: " ").capitalized
+        }
+    }
+    /// The short footer line: "Claude: a@b.c · Week 100 % · resets Tue 15 Dec 11:00".
+    static func line(_ c: PRsReport.Claude) -> String {
+        guard c.signedIn == true else { return L("Claude: not signed in", "Claude: nicht angemeldet") }
+        var parts = ["Claude: " + Demo.mask(c.email ?? "")]
+        if let w = c.limit?.unifiedWindows?.max(by: { ($0.value.utilization ?? 0) < ($1.value.utilization ?? 0) }) {
+            parts.append(window(w.key) + " " + percent(w.value.utilization))
+        }
+        if c.down == true {
+            parts.append(L("at its limit", "im Limit"))
+            if let r = c.limit?.resetsAt { parts.append(L("back \(when(r))", "wieder ab \(when(r))")) }
+        }
+        return parts.joined(separator: " · ")
+    }
+}
+
 struct ClaudeAccountChip: View {
     @ObservedObject var watch = PRsWatch.shared
+    @State private var open = false
+    @State private var checking = false
     var body: some View {
         if let c = watch.report?.claude {
             let down = c.down == true || c.signedIn != true
-            let email = Demo.mask(c.email ?? "")
-            Button {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString("claude auth login", forType: .string)
-            } label: {
-                Label(c.signedIn == true
-                      ? (c.down == true ? L("Claude: \(email) · at its limit", "Claude: \(email) · im Limit") : "Claude: \(email)")
-                      : L("Claude: not signed in", "Claude: nicht angemeldet"),
-                      systemImage: down ? "exclamationmark.circle.fill" : "person.crop.circle")
+            Button { open = true } label: {
+                Label(ClaudeLimitText.line(c), systemImage: down ? "exclamationmark.circle.fill" : "person.crop.circle")
                     .font(.caption)
                     .foregroundStyle(down ? Color.red : Color.secondary)
             }
             .buttonStyle(.plain)
-            .help(down
-                  ? L("Conflicts and fixes wait: \(c.why ?? ""). Click to copy \"claude auth login\", run it in Terminal and sign in to another account; the next pass uses it.",
-                      "Konflikte und Reparaturen warten: \(c.why ?? ""). Klick kopiert „claude auth login“: im Terminal ausführen und mit einem anderen Konto anmelden; der nächste Durchlauf nimmt es.")
-                  : L("The Claude account that resolves conflicts and fixes pull requests. Click to copy \"claude auth login\" to switch accounts.",
-                      "Das Claude-Konto, das Konflikte löst und Pull Requests repariert. Klick kopiert „claude auth login“ zum Kontowechsel."))
+            .help(L("The Claude account that resolves conflicts and fixes pull requests. Click for its limits and to switch accounts.",
+                    "Das Claude-Konto, das Konflikte löst und Pull Requests repariert. Klick: Limits und Konto wechseln."))
+            .popover(isPresented: $open, arrowEdge: .top) { details(c) }
+        }
+    }
+
+    @ViewBuilder private func details(_ c: PRsReport.Claude) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L("Claude account", "Claude-Konto")).font(.headline)
+            if c.signedIn == true {
+                LabeledContent(L("E-mail", "E-Mail"), value: Demo.mask(c.email ?? ""))
+                if !ClaudeLimitText.plan(c.plan).isEmpty { LabeledContent(L("Plan", "Tarif"), value: ClaudeLimitText.plan(c.plan)) }
+                LabeledContent(L("Status", "Status"), value: c.down == true ? L("At its limit: conflicts and fixes wait", "Im Limit: Konflikte und Reparaturen warten")
+                                                                           : L("Available", "Verfügbar"))
+                    .foregroundStyle(c.down == true ? Color.red : Color.primary)
+                if let ws = c.limit?.unifiedWindows, !ws.isEmpty {
+                    Divider()
+                    ForEach(ws.keys.sorted(), id: \.self) { k in
+                        let w = ws[k]!
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(ClaudeLimitText.window(k)).bold()
+                                Spacer()
+                                Text(L("\(ClaudeLimitText.percent(w.utilization)) used", "\(ClaudeLimitText.percent(w.utilization)) verbraucht"))
+                            }
+                            ProgressView(value: min(1, max(0, w.utilization ?? 0)))
+                                .tint((w.utilization ?? 0) >= 1 ? .red : ((w.utilization ?? 0) >= 0.8 ? .orange : .accentColor))
+                            if let r = w.resetsAt, r > 0 {
+                                Text(L("Resets \(ClaudeLimitText.when(r))", "Wird zurückgesetzt: \(ClaudeLimitText.when(r))")).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                } else {
+                    Text(L("No limit reported yet: Claude reports it once usage gets close to a limit.",
+                           "Noch kein Limit gemeldet: Claude meldet es, sobald die Nutzung in die Nähe eines Limits kommt."))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if let why = c.why, !why.isEmpty { Text(why).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
+                if let t = c.checkedAt { Text(L("Checked \(ClaudeLimitText.when(t))", "Geprüft: \(ClaudeLimitText.when(t))")).font(.caption2).foregroundStyle(.tertiary) }
+            } else {
+                Text(L("Not signed in: conflicts and fixes wait.", "Nicht angemeldet: Konflikte und Reparaturen warten.")).foregroundStyle(.red)
+            }
+            Divider()
+            HStack {
+                Button(L("Sign in to another account …", "Mit anderem Konto anmelden …")) { open = false; Self.signIn() }
+                    .buttonStyle(.borderedProminent)
+                Button(checking ? L("Checking …", "Prüfe …") : L("Check now", "Jetzt prüfen")) {
+                    checking = true
+                    Task { _ = try? await Tool.run(["prs", "claude", "--json"], timeout: 120); await watch.refresh(); checking = false }
+                }
+                .disabled(checking)
+            }
+            Text(L("Terminal opens with claude auth login; pick the account in the browser. The next pass uses it.",
+                   "Das Terminal öffnet sich mit claude auth login; im Browser das Konto wählen. Der nächste Durchlauf nimmt es."))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .frame(width: 360)
+    }
+
+    /// Terminal opens a small script that runs `claude auth login` (the browser asks for the account). A .command file
+    /// needs no Automation permission. Then the footer asks again, after one and after three minutes.
+    static func signIn() {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("claude-sign-in.command")
+        let script = "#!/bin/zsh -l\necho 'Claude: sign in to another account / mit einem anderen Konto anmelden'\nclaude auth login\necho\necho 'Done. You can close this window. / Fertig. Fenster kann zu.'\n"
+        do {
+            try script.write(to: url, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
+            NSWorkspace.shared.open(url)
+        } catch {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString("claude auth login", forType: .string)
+        }
+        for wait in [60.0, 180.0] {
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+                await PRsWatch.shared.refresh()
+            }
         }
     }
 }

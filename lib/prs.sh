@@ -7,6 +7,7 @@
 #   deploys prs set autoResolve|autoMerge|mergeWithoutChecks on|off
 #   deploys prs set perRun|perDay|mergesPerRun <n>        caps (0 = no cap)
 #   deploys prs set readyDrafts on|off                    drafts are marked ready, then checked and merged like the rest
+#   deploys prs claude [--json]                           the Claude account (e-mail, plan) and its usage limits, asked now
 #   deploys prs allow|deny|unlist <owner/name>            limit it to some repos, or leave some out
 #   deploys prs check <owner/name> "<command>"|off        check on this Mac instead of CI, then merge (lib/prscheck.sh)
 #
@@ -121,16 +122,14 @@ prs_report() {  # the whole answer as JSON
   local running='null'
   [ -d "$CONFIG_DIR/locks/prs" ] && running="$(jq -c '.running // null' <<<"$state")"
   # The Claude account: signed in now (read live, so a switch shows at once) and whether the last pass found it at its limit.
-  local cemail; cemail="$(prs_claude_email)"
+  local claude; claude="$(prs_claude_info)"
   jq -n --argjson rows "$rows" --argjson errors "$errors" --argjson conf "$conf" --argjson now "$now" \
-     --argjson st "$state" --arg user "$user" --argjson sched "$sched" --argjson running "$running" --arg cemail "$cemail" '
+     --argjson st "$state" --arg user "$user" --argjson sched "$sched" --argjson running "$running" --argjson claude "$claude" '
     def cnt($s): [$rows[] | select(.state == $s)] | length;
     ([$st.events[]? | select((.at // 0) >= $now - 86400)]) as $day
     | {at: ($now | todate), user: $user, settings: $conf, schedule: $sched, running: $running,
        firstRunPending: ($st.firstRunPending == true), errors: $errors,
-       claude: {email: $cemail, signedIn: ($cemail != ""),
-                down: ($cemail != "" and ($st.claude // {}).email == $cemail and ($st.claude // {}).ok == false),
-                why: (if ($st.claude // {}).email == $cemail then (($st.claude // {}).why // "") else "" end)},
+       claude: $claude,
        summary: {open: ($rows | length), conflicts: cnt("conflict"), unknown: cnt("unknown"), behind: cnt("behind"),
                  ready: cnt("ready"), queued: cnt("queued"), red: cnt("red"), pending: cnt("pending"), draft: cnt("draft"),
                  changes: cnt("changes"), blocked: cnt("blocked"), resolving: (if $running == null then 0 else 1 end),
@@ -170,6 +169,11 @@ prs_main() {
   local yes="" dry=""
   case "${1:-}" in
     set) prs_set "${2:-}" "${3:-}"; return ;;
+    claude)  # the Claude account and its limits, asked now
+      prs_claude_probe; prs_claude_info | if [ "${2:-}" = --json ] || [ "${json:-0}" = 1 ]; then cat; else jq -r '
+        if .signedIn then "Claude: \(.email) (\(.plan))\(if .down then " – not available: " + .why else "" end)" else "Claude: not signed in (claude auth login)" end,
+        (.limit.unifiedWindows // {} | to_entries[] | "  \(.key): \((.value.utilization // 0) * 100 | floor) % used, resets \(.value.resetsAt // 0 | todate)")'; fi
+      return ;;
     check) shift; declare -F prscheck_set >/dev/null || die "lib/prscheck.sh is not next to deploys."; prscheck_set "$@"; return ;;
     allow|deny|unlist)
       [[ "${2:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die_usage "deploys prs $1 <owner/name>"
