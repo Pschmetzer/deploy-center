@@ -448,6 +448,7 @@ expect "cache: a folder others could write is made private" "$(stat -c %a "$DEPL
 echo "gitlab.com/gr/sub/app" >> "$DEPLOYS_CONFIG/team-repos"
 out="$("${D[@]}" team refresh 2>&1)"
 has "a repo that is not owner/name is named, not dropped" "$out" "gitlab.com/gr/sub/app: not a GitHub owner/name"
+expect "and it is no error in the config's sources (the app shows every error)" "$("${D[@]}" config --json 2>/dev/null | jq '[.sources[] | select(.repo == "gitlab.com/gr/sub/app")] | length')" "0"
 # --- a repo without the file: the root listing answers for the second name ---
 (
   cat > "$tmp/bin/gh" <<'GH2'
