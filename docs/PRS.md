@@ -20,6 +20,7 @@ deploys prs schedule off
 deploys prs allow acme/web           # only these repos (empty: all of them)
 deploys prs deny acme/legacy         # never these
 deploys prs set perRun 2             # caps: resolves per pass, per day (perDay), merges per pass (mergesPerRun); 0 = no cap
+deploys prs set cloudResolve on      # what fails here goes to a Claude routine (off by default; see below)
 ```
 
 One GraphQL search, `is:pr is:open author:@me`, covers every repository, so nothing has to be set up first. It reads
@@ -56,6 +57,29 @@ Rules that always hold:
 - Claude runs with the CLI's own login (`claude login`), not an API key, with `--restricted`: the repo's own Claude
   settings and MCP servers are ignored, and the environment variables of this Mac that are not needed are removed.
 - Merging is all it does. Auto-deploy stays as it is; a host that deploys on every merge to main will do so.
+
+## Conflicts this Mac cannot resolve: a Claude routine
+
+Some conflicts fail here: git stops without conflicts ("git merge failed without conflicts"), Claude leaves conflict
+markers, gives no answer, is at its limit, or the checks fail. `deploys prs set cloudResolve on` (off by default; in the
+app: Settings > Pull requests, "Hand conflicts this Mac cannot resolve to a Claude routine") hands such a pull request to
+a Claude Code routine in the cloud, the same kind autofix uses but with a prompt of its own:
+
+```bash
+deploys prs cloud prompt               # the routine's prompt: paste it into a new routine on claude.ai
+pbpaste | deploys prs cloud set-token  # its API trigger token, into the keychain (DEPLOYS_PRS_ROUTINE_TOKEN wins)
+deploys prs cloud routine trig_XXXX    # its id
+deploys prs set cloudResolve on
+deploys prs cloud status [--json]      # what is set up, the newest hand-overs
+```
+
+The routine needs the repos attached and pushes to any branch allowed (not only `claude/`). It gets the repo, number,
+base, head branch and head commit and why it failed here, merges the base into the branch (a merge, never a rebase),
+resolves the conflicts, runs the fast checks and pushes with a normal push. It never opens, closes or merges a pull
+request; the next pass sees the new head and merges it as usual. Pull requests that failed before the switch was on are
+handed over too. One hand-over per `repo#pr:headOid`; when the head has not moved after 90 minutes it goes out again, as
+often as it takes (no cap). With `cloudResolve` on and `autoResolve` off, conflicts go straight to the routine and nothing
+runs on this Mac.
 
 ## Speed mode (a backlog)
 

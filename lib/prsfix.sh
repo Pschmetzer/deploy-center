@@ -19,6 +19,8 @@
 # shellcheck source=lib/x-joblock.sh
 declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
 PRS_CACHE="${CONFIG_DIR:-$HOME/.config/deploys}/prs-cache"
+# Without lib/prscloud.sh (sourced after this file) nothing goes to the cloud.
+declare -F prs_cloud_handover >/dev/null || prs_cloud_handover() { return 1; }
 PRS_TIMEOUT="${DEPLOYS_PRS_TIMEOUT:-1800}"
 
 # Seams: the address of a repo (only tests point it elsewhere), git with the gh login, the load brake.
@@ -257,7 +259,7 @@ prs_run() {  # prs_run <dry: 1 or "">
   if [ -z "$dry" ] && jq -e '.firstRunPending == true' <<<"$PRS_RUN_STATE" >/dev/null; then dry=1; first=1; fi
   prs_put --argjson now "$(prs_now)" --argjson dry "$([ -n "$dry" ] && echo true || echo false)" \
     '.run = {at: $now, dry: $dry, brake: null, actions: [], skips: []} | .running = null'
-  if [ -z "$dry" ] && ! jq -e '.autoResolve or .autoMerge' <<<"$conf" >/dev/null; then
+  if [ -z "$dry" ] && ! jq -e '.autoResolve or .autoMerge or .cloudResolve' <<<"$conf" >/dev/null; then
     prs_put '.lastRun = (.run + {off: true}) | del(.run)'
     echo "deploys prs: resolving and merging are off (deploys prs set autoResolve on, deploys prs set autoMerge on)."; return 0
   fi
@@ -294,12 +296,24 @@ prs_run() {  # prs_run <dry: 1 or "">
     touch "$lock" 2>/dev/null || true   # a long pass keeps its lock
     key="$(jq -r .key <<<"$row")"; repo="$(jq -r .repo <<<"$row")"; pr="$(jq -r .pr <<<"$row")"
     local kind=resolve; [ "$(jq -r .state <<<"$row")" = behind ] && kind=update
-    if [ -z "$dry" ] && ! jq -e '.autoResolve' <<<"$conf" >/dev/null; then prs_skip "$row" "autoResolve is off"; continue; fi
     if [ "$(jq -r .cross <<<"$row")" = true ]; then prs_skip "$row" "the branch is in a fork"; continue; fi
     if printf '%s\n' "$busy" | grep -qxF "$repo$(printf '\t')$(jq -r .head <<<"$row")"; then prs_skip "$row" "a Claude Code session on this Mac is working on this branch"; continue; fi
+    # cloudResolve without autoResolve: conflicts go straight to the Claude routine (lib/prscloud.sh), nothing runs here.
+    if [ -z "$dry" ] && ! jq -e '.autoResolve' <<<"$conf" >/dev/null; then
+      if [ "$kind" = resolve ] && prs_cloud_handover "$row" "resolving on the Mac is off (autoResolve)"; then prs_skip "$row" "with the Claude routine"; continue; fi
+      prs_skip "$row" "autoResolve is off"; continue
+    fi
     # An update costs nothing and fails for passing reasons: tried again after 6 hours.
     local after=0; [ "$kind" = update ] && after=21600
-    if prs_tried "$kind" "$key" "$after"; then prs_skip "$row" "tried once at this commit"; continue; fi
+    if prs_tried "$kind" "$key" "$after"; then
+      # A conflict that failed here goes to the Claude routine when cloudResolve is on (and again after 90 minutes while
+      # the head has not moved); the ~hundred that failed before it was on are handed over the same way.
+      if [ "$kind" = resolve ] && [ "$(jq -r --arg a "resolve:$key" '(.attempts // {})[$a].result // ""' <<<"$PRS_RUN_STATE")" = failed ] \
+         && prs_cloud_handover "$row" "$(jq -r --arg k "$key" '[.events[]? | select(.kind == "resolve" and .key == $k)][-1].detail // "resolving on the Mac failed"' <<<"$PRS_RUN_STATE")" "$dry"; then
+        prs_skip "$row" "with the Claude routine"; continue
+      fi
+      prs_skip "$row" "tried once at this commit"; continue
+    fi
     day="$(prs_day_count)"
     if [ "$perRun" -gt 0 ] && [ "$n" -ge "$perRun" ]; then prs_skip "$row" "cap of $perRun per pass reached"; continue; fi
     if [ "$perDay" -gt 0 ] && [ "$day" -ge "$perDay" ]; then prs_skip "$row" "cap of $perDay per day reached"; continue; fi
@@ -313,13 +327,17 @@ prs_run() {  # prs_run <dry: 1 or "">
         prs_event update "$row" pushed "GitHub merged $(jq -r .base <<<"$row") into the branch"
       else prs_event update "$row" failed "GitHub did not update the branch"; fi
     else
-      if prs_claude_down; then prs_skip "$row" "$PRS_CLAUDE"; n=$((n - 1)); continue; fi
+      if prs_claude_down; then
+        if prs_cloud_handover "$row" "$PRS_CLAUDE"; then prs_skip "$row" "with the Claude routine"; else prs_skip "$row" "$PRS_CLAUDE"; fi
+        n=$((n - 1)); continue
+      fi
       prs_put --argjson r "$row" --argjson now "$(prs_now)" '.running = {key: $r.key, repo: $r.repo, pr: $r.pr, at: $now}'
       prs_resolve "$row"
       prs_put '.running = null'
       # A branch that moved is not an attempt: the next pass reads the new head.
       if [ "$PRS_R" = moved ]; then prs_skip "$row" "$PRS_D"; n=$((n - 1)); continue; fi
       prs_event resolve "$row" "$PRS_R" "$PRS_D"
+      [ "$PRS_R" != failed ] || prs_cloud_handover "$row" "$PRS_D" || true
     fi
     pushed="$pushed $key"
   done 3< <(jq -c '.prs[] | select(.state == "conflict" or .state == "behind")' <<<"$report")

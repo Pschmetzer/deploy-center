@@ -7,6 +7,8 @@
 #   deploys prs set autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks on|off   (ignoreChecks: merge mergeable PRs even when checks are red or never run, e.g. Actions billing-locked)
 #   deploys prs set perRun|perDay|mergesPerRun <n>        caps (0 = no cap)
 #   deploys prs set readyDrafts on|off                    drafts are marked ready, then checked and merged like the rest
+#   deploys prs set cloudResolve on|off                   conflicts this Mac cannot resolve go to a Claude routine (lib/prscloud.sh)
+#   deploys prs cloud routine <trig_id> | set-token | prompt | status [--json]   that routine (off by default)
 #   deploys prs claude [--json] [--cached]                the Claude account (e-mail, plan) and its usage limits, asked now
 #                                                         (--cached: the account now, the limits of the last check)
 #   deploys prs allow|deny|unlist <owner/name>            limit it to some repos, or leave some out
@@ -42,6 +44,7 @@ prs_conf() {  # the settings with their defaults; a number that is not one falls
     | def n($k; $d): ($f[$k] | if type == "number" and . >= 0 then floor else $d end);
       def b($k): ($f[$k] == true);
       {autoResolve: b("autoResolve"), autoMerge: b("autoMerge"), mergeWithoutChecks: b("mergeWithoutChecks"), ignoreChecks: b("ignoreChecks"), readyDrafts: b("readyDrafts"),
+       cloudResolve: b("cloudResolve"),
        perRun: n("perRun"; 2), perDay: n("perDay"; 8), mergesPerRun: n("mergesPerRun"; 10),
        allow: ([$f.allow[]? | strings] | unique), deny: ([$f.deny[]? | strings] | unique),
        localCheck: ($f.localCheck | if type == "object" then with_entries(select(.value | type == "object" and (.run | type == "string"))) else {} end)}' 2>/dev/null \
@@ -205,15 +208,15 @@ prs_print() {  # stdin: the JSON of prs_report
 prs_set() {  # prs_set <key> <value>
   local v
   case "$1" in
-    autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks|readyDrafts)
+    autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks|readyDrafts|cloudResolve)
       case "${2:-}" in on|true|1) v=true ;; off|false|0) v=false ;; *) die_usage "deploys prs set $1 on|off" ;; esac
       prs_conf | jq --arg k "$1" --argjson v "$v" '.[$k] = $v' | prs_save ;;
     perRun|perDay|mergesPerRun)
       [[ "${2:-}" =~ ^[0-9]{1,4}$ ]] || die_usage "deploys prs set $1 <number, 0-9999 (0 = no cap)>"
       prs_conf | jq --arg k "$1" --argjson v "$((10#$2))" '.[$k] = $v' | prs_save ;;
-    *) die_usage "deploys prs set autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks|readyDrafts on|off | perRun|perDay|mergesPerRun <n>" ;;
+    *) die_usage "deploys prs set autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks|readyDrafts|cloudResolve on|off | perRun|perDay|mergesPerRun <n>" ;;
   esac
-  prs_conf | jq -r '"Resolve: \(if .autoResolve then "on" else "off" end), merge: \(if .autoMerge then "on" else "off" end), without checks: \(if .mergeWithoutChecks then "yes" else "no" end), caps: \(.perRun) per pass, \(.perDay) per day, \(.mergesPerRun) merges per pass"'
+  prs_conf | jq -r '"Resolve: \(if .autoResolve then "on" else "off" end)\(if .cloudResolve then " (what fails here goes to the Claude routine)" else "" end), merge: \(if .autoMerge then "on" else "off" end), without checks: \(if .mergeWithoutChecks then "yes" else "no" end), caps: \(.perRun) per pass, \(.perDay) per day, \(.mergesPerRun) merges per pass"'
 }
 
 prs_main() {
@@ -228,6 +231,7 @@ prs_main() {
         if .signedIn then "Claude: \(.email) (\(.plan))\(if .down then " – not available: " + .why else "" end)" else "Claude: not signed in (claude auth login)" end,
         (.limit.unifiedWindows // {} | to_entries[] | "  \(.key): \((.value.utilization // 0) * 100 | floor) % used, resets \(.value.resetsAt // 0 | todate)")'; fi
       return ;;
+    cloud) shift; declare -F prs_cloud_main >/dev/null || die "lib/prscloud.sh is not next to deploys."; prs_cloud_main "$@"; return ;;
     check) shift; declare -F prscheck_set >/dev/null || die "lib/prscheck.sh is not next to deploys."; prscheck_set "$@"; return ;;
     allow|deny|unlist)
       [[ "${2:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die_usage "deploys prs $1 <owner/name>"
@@ -259,7 +263,7 @@ prs_main() {
       declare -F prs_run >/dev/null || die "lib/prsfix.sh is not next to deploys."
       prs_run "$dry"; return ;;
     "") ;;
-    *) die_usage "Usage: deploys prs [--json] | run --yes [--dry-run] | schedule on|off | set <key> <value> | allow|deny|unlist <owner/name>" ;;
+    *) die_usage "Usage: deploys prs [--json] | run --yes [--dry-run] | schedule on|off | set <key> <value> | cloud routine|set-token|prompt|status | allow|deny|unlist <owner/name>" ;;
   esac
   command -v gh >/dev/null 2>&1 || die "deploys prs needs the GitHub CLI (gh), logged in: gh auth login"
   if [ "${json:-0}" = 1 ]; then prs_report; else prs_report | prs_print; fi
