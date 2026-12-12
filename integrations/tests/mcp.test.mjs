@@ -71,7 +71,7 @@ function start(env = {}, { elicit = null } = {}) {
   return s;
 }
 
-const READ = ["deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_creds", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_list", "deploys_local_sessions", "deploys_logs", "deploys_notes", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_recovery", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_sessions", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_timeline", "deploys_weeks", "deploys_when"];
+const READ = ["deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_list", "deploys_local_sessions", "deploys_logs", "deploys_notes", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_recovery", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_sessions", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_timeline", "deploys_weeks", "deploys_when"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -352,6 +352,12 @@ check("repos: read-only, the last result", !r.error && callLog().trim() === "rep
 writeFileSync(calls, "");
 r = await s.call("deploys_local_sessions");
 check("local sessions: read-only, the count and cloud unknown", !r.error && callLog().trim() === "local-sessions --json" && /"count":9/.test(r.text) && /"unknown"/.test(r.text), r.text + callLog());
+writeFileSync(calls, "");
+r = await s.call("deploys_desktop_sessions");
+check("desktop sessions: read-only, candidates only", !r.error && callLog().trim() === "desktop-sessions --json" && JSON.parse(r.text).candidates.length === 2, r.text + callLog());
+writeFileSync(calls, "");
+r = await s.call("deploys_desktop_sessions", { idleHours: 6 });
+check("desktop sessions: the threshold is passed on", !r.error && callLog().trim() === "desktop-sessions --json --idle-hours 6", r.text + callLog());
 writeFileSync(calls, "");
 r = await s.call("deploys_control_list", { stuckOnly: true });
 check("control list: stuckOnly keeps only the stuck session, read with list --json", !r.error && callLog().trim() === "control list --json" && JSON.parse(r.text).map((x) => x.session).join() === "s1", r.text + callLog());
@@ -760,6 +766,13 @@ for (const [args, why] of [[{ session: "--all", text: "x" }, "a session that loo
 }
 r = await s.call("deploys_control_abort", { session: "--yes" });
 check("control abort: a session that looks like an option is refused", r.error === true && callLog() === "", r.text + callLog());
+r = await s.call("deploys_desktop_close", {});
+check("desktop close: the human confirms first, the running one is named", ctlAnswer.action === "accept" && /Done one/.test(s.asked.at(-1)?.message ?? "") && !/Gone one/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
+check("desktop close: ended after the yes, with --yes", !r.error && /desktop-sessions close --idle-hours 4 --yes/.test(callLog()), r.text + callLog());
+writeFileSync(calls, "");
+ctlAnswer = { action: "decline" };
+r = await s.call("deploys_desktop_close", {});
+check("desktop close: declined, nothing ended", r.error && !/desktop-sessions close/.test(callLog()), r.text + callLog());
 s.stop();
 s = start({});
 await s.init();

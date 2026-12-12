@@ -242,13 +242,14 @@ amplify_json() {
   # Three aws calls per app, each starting Python (about a second): four apps at a time, a file
   # each, read once at the end (one after another, ten apps took half a minute).
   tmpd="$(mktemp -d)"
+  local lim; lim="$(DEPLOYS_PARALLEL="${DEPLOYS_AMPLIFY_PARALLEL:-${DEPLOYS_PARALLEL:-}}" parallel_limit 4)"   # once, not per app
   while IFS= read -r app; do
     [ -n "$app" ] || continue
     n=$((n + 1))
     ( amp_project "$app" > "$tmpd/$n.json" ) &
     pids+=("$!")
     # Only these jobs are waited for (not others of the calling shell).
-    [ $((n % $(DEPLOYS_PARALLEL="${DEPLOYS_AMPLIFY_PARALLEL:-${DEPLOYS_PARALLEL:-}}" parallel_limit 4))) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
+    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
   done < <(echo "$apps" | jq -c '.[]')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
