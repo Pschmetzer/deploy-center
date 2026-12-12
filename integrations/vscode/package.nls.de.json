@@ -29,5 +29,6 @@
   "command.costs": "Kosten des Monats anzeigen",
   "view.pending": "Wartende Commits",
   "welcome.pending": "Es warten keine Commits, oder die Projekte werden noch geladen.",
-  "config.showCosts.description": "Zeigt die Vercel-Kosten des Monats in der Statusleiste (aus `deploys costs`, höchstens alle 30 Minuten)."
+  "config.showCosts.description": "Zeigt die Vercel-Kosten des Monats in der Statusleiste (aus `deploys costs`, höchstens alle 30 Minuten).",
+  "command.cancelBuild": "Laufenden Build abbrechen"
 }
