@@ -441,5 +441,29 @@ expect "FEA-052: team remove takes the same address" "$(grep -c '^acme/web$' "$D
 cp "$tmp/team-repos.keep" "$DEPLOYS_CONFIG/team-repos"
 # ===== end CLI track =====
 
+# --- the cache folder, and names that are not read ---
+chmod 777 "$DEPLOYS_CONFIG/team-cache"
+out="$("${D[@]}" team refresh 2>&1)"
+expect "cache: a folder others could write is made private" "$(stat -c %a "$DEPLOYS_CONFIG/team-cache" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/team-cache")" "700"
+echo "gitlab.com/gr/sub/app" >> "$DEPLOYS_CONFIG/team-repos"
+out="$("${D[@]}" team refresh 2>&1)"
+has "a repo that is not owner/name is named, not dropped" "$out" "gitlab.com/gr/sub/app: not a GitHub owner/name"
+# --- a repo without the file: the root listing answers for the second name ---
+(
+  cat > "$tmp/bin/gh" <<'GH2'
+#!/bin/bash
+echo "gh $*" >> "$CALLS"
+for a in "$@"; do path="$a"; done
+case "$path" in
+  repos/acme/bare/contents) echo '[{"name":"README.md"}]' ;;
+  *) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+esac
+GH2
+  export DEPLOYS_CONFIG="$tmp/bare"; mkdir -p "$DEPLOYS_CONFIG"; echo acme/bare > "$DEPLOYS_CONFIG/team-repos"
+  : > "$CALLS"; o="$("${D[@]}" team refresh 2>&1)"
+  expect "no file: two requests, and remembered as none" "$o:$(grep -c 'gh api' "$CALLS")" "acme/bare: no file:2"
+  exit "$fails"
+); fails=$?
+
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }
