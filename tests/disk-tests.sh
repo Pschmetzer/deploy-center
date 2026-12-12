@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for `deploys disk` (lib/disk.sh). No network, no real tool: a made-up home and fakes on PATH that log calls.
 # Run: tests/disk-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for `deploys health`, `deploys weeks` and `deploys export` (lib/health.sh, lib/export.sh). No network, no real
 # projects: the journal is made up in a temp folder. Run: tests/health-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

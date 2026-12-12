@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for `deploys morning` (lib/morning.sh): the night from the journal, prs-state.json and autofix.json, the
 # file, the notification line and the schedule. Fakes only: no network, no launchd, no real HOME. Run: tests/morning-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

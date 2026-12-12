@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for the nightly batch options of deploy-changed: --skip-failed and --between (and their pass-through
 # in plan and schedule daily). Fakes only: no network, no launchd, no real HOME. Run: tests/nightbatch-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

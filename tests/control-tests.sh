@@ -2,6 +2,7 @@
 # Tests for `deploys control` (lib/x-control.sh) and the plugin hook integrations/claude-code/scripts/session-beacon.sh.
 # A stand-in `claude` (a shell script of that name) runs the hook the way Claude Code would and starts a hung "test"
 # (bash -c 'sleep 600; true'). No network, no real Claude Code. Run: tests/control-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

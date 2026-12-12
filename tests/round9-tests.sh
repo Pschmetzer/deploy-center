@@ -1,5 +1,6 @@
 #!/bin/bash
 # Tests for the round-9 CLI changes: journal export (CSV) and journal report (Markdown). No network.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

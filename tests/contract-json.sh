@@ -4,6 +4,7 @@
 # A temporary config folder with known state; stand-ins for security, launchctl, gh and the
 # provider CLIs, so nothing reads the real keychain, launchd or the network.
 #   tests/contract-json.sh <dir>
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out="${1:?usage: tests/contract-json.sh <dir>}"

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Round 15 (docs/IDEEN-15.md, blocks B and C): CLI fixes. Locale, shared team window, exit codes, masking,
 # hook hosts. No network, no real projects.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

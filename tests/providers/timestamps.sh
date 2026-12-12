@@ -2,6 +2,7 @@
 # Timestamps in the providers' jq code: Z with or without fractions, a numeric offset, and a value
 # that is no date at all. An odd one is null for that row; it must not end the whole list.
 # No network. Run: bash tests/providers/timestamps.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 fails=0

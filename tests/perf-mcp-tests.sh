@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for the MCP server report (lib/perfmcp.sh): made-up processes (tests/fixtures/perf-mcp/mcpps), made-up
 # transcripts and a made-up ~/.claude.json. Nothing real is read; nothing is changed. Run: bash tests/perf-mcp-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null
