@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Disk: Xcode DerivedData goes only when nothing inside it changed for 7 days (before, a project built daily could count as old), not while xcodebuild or swift build runs, and "can be freed" counts only those folders.
 - Disk: the delete steps of `disk free` and `disk clear caches` share one check (inside the expected folder, no link, not the home folder); a file name with a newline can no longer make them delete another path, temp entries are looked at again right before they go, and `clear caches` reports what it could not delete.
 
 - Autoship: with `maxPerDay` 0, `autoship status` and `autoship on` say that nothing is deployed.
