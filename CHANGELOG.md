@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `deploys control alert --budget-min N` tells you once about each Claude Code session that runs longer than N minutes (it is only told, never ended).
+- Raycast: the deploy question shows what `deploys preview` knows (risk, a closed window, a hold rule, the budget, your checklist); a preference turns it off.
 - Automatic deploy every 15 minutes, half hour or hour (`deploys schedule every 30m [--skip-failed]`, `every off`), off by default; in the app under Settings > Deploy & guard: Off, every 15/30/60 minutes or daily at a time. The daily and the interval deploy replace each other; `schedule off` stops both.
 
 - `deploys jobs [--json]` lists every background job (auto-deploy, prepare, autoship, PRs, autofix, tasks, guard, nightly, morning, repos, rescue, clean, perf, disk, settings backup) with its state; `deploys jobs <name> on|off` switches one. The app shows the same list with a switch for each, and asks first before a job that can deploy or merge goes on.
