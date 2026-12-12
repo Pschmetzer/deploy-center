@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Main window: a capsule "Claude: N done, ready to archive" in the top bar lists the finished Claude desktop sessions per account, with "Open in Claude", the archive hint and the button that ends their processes after your confirmation. Nothing is archived by Deploy Center.
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
 
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.

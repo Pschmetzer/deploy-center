@@ -1303,6 +1303,7 @@ struct ContentView: View {
                 // The performance guard: how full this Mac is, with its panel (PerfGuard.swift).
                 // Free disk space with its button (DiskSpace.swift).
                 DiskPill()
+                DesktopSessionsPill()   // finished Claude sessions (DesktopSessionsBadge.swift)
                 PerfPill()
                 if let c = costs {
                     Button { showCosts = true } label: {
