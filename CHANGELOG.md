@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- GitHub Action: `deploy: True` no longer deploys past the check for untrusted events, and a `dry-run`, `when-green`, `strict` or `by-rules` that is not `true`/`false` fails instead of being ignored.
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
 
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.
