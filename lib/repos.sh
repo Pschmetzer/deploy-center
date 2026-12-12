@@ -144,8 +144,9 @@ repos_clobbers() {  # repos_clobbers <repo> <target ref>
   [ -n "$ign" ] || return 1
   # --directory names an ignored folder once ("node_modules/"): a tracked path inside it counts too.
   local ch; ch="$(git -C "$1" diff --name-only --diff-filter=AMRC HEAD "$2" 2>/dev/null || true)"
-  awk -v list="$ign" '
-    BEGIN { n = split(list, l, "\n") }
+  # Through the environment: the awk of a Mac refuses a newline in `-v`, so two ignored files meant "nothing".
+  REPOS_IGNORED="$ign" awk '
+    BEGIN { n = split(ENVIRON["REPOS_IGNORED"], l, "\n") }
     { for (i = 1; i <= n; i++) if ($0 == l[i] || (substr(l[i], length(l[i])) == "/" && index($0, l[i]) == 1)) { f = 1; exit } }
     END { exit !f }' <<< "$ch"
 }
