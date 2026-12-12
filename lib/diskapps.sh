@@ -172,13 +172,39 @@ disk_wtdeps_list() {
   done < <(clean_cfg '.roots[]?')
   return 0
 }
+# A run that was stopped between moving node_modules aside and the clone leaves the worktree without it:
+# "<moved aside>\t<worktree>" for each of those (not while the run that moved it still works).
+disk_wtdeps_leftovers() {
+  declare -F clean_cfg >/dev/null || return 0
+  local r old wt
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
+    for old in "$r"/*/.claude/worktrees/*/.node_modules.dc-old.* "$r"/*/*/.claude/worktrees/*/.node_modules.dc-old.*; do
+      [ -d "$old" ] && [ ! -L "$old" ] || continue
+      wt="${old%/*}"
+      [ ! -e "$wt/node_modules" ] && [ ! -L "$wt/node_modules" ] || continue
+      ! kill -0 "${old##*.}" 2>/dev/null || continue
+      printf '%s\t%s\n' "$old" "$wt"
+    done
+  done < <(clean_cfg '.roots[]?')
+  return 0
+}
 disk_wtdeps_step() {
-  local l; l="$(disk_wtdeps_list)"; [ -n "$l" ] || return 0
+  local l; l="$(disk_wtdeps_list)"
+  if [ -z "$l" ]; then
+    [ -z "$(disk_wtdeps_leftovers)" ] || printf 'wt-deps\t0\t%s\n' "node_modules a stopped run had moved aside go back into their worktrees"
+    return 0
+  fi
   printf 'wt-deps\t%s\t%s\n' "$(printf '%s\n' "$l" | awk -F'\t' '{s+=$3} END{print s+0}')" "node_modules of Claude worktrees become APFS clones of the main checkout's (same lockfile; $(printf '%s\n' "$l" | wc -l | tr -d ' ') worktrees)"
 }
 disk_wtdeps_run() {
   local l wt main rc=0 old
-  l="$(disk_wtdeps_list)"; [ -n "$l" ] || return 0
+  l="$(disk_wtdeps_leftovers)"
+  if [ -n "$l" ]; then while IFS=$'\t' read -r old wt; do
+    [ ! -e "$wt/node_modules" ] || continue
+    if mv "$old" "$wt/node_modules"; then echo "put node_modules back into $wt"; else rc=1; fi
+  done <<<"$l"; fi
+  l="$(disk_wtdeps_list)"; [ -n "$l" ] || return "$rc"
   while IFS=$'\t' read -r wt main _; do
     [ -n "$wt" ] || continue
     old="$wt/.node_modules.dc-old.$$"

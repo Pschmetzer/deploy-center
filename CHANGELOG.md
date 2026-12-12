@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Disk: before a checkout is deleted its git config, info and own hooks are kept in disk/git-local; backup folders are readable by you only; a worktree with anything new since its backup stays; node_modules a stopped run had moved aside come back; dedupe and compress leave a file that was written in between.
+
 - Disk: `disk clear … --yes`, `disk idle apply --yes` and `disk restore` hold the lock `disk free` holds, so two runs never work on the same folders; changes to disk.json no longer overwrite each other; free.log is rotated at 1 MB.
 - Tests: the CSV of `outages` and `export` defuses cells starting with `= + - @`, and `journal backup --keep` removes only its own copies.
 - Docs: `deploys outages` says what ends an outage: only the next deploy, not a rollback.
