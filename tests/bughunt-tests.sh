@@ -1,6 +1,7 @@
 #!/bin/bash
 # Regression tests for bugs found by reading deploys and lib/*.sh: one block per bug, written to fail first.
 # No network, no real projects.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 export PATH="$PWD/tests/stubs:$PATH"   # never the real vercel: it opens a login page

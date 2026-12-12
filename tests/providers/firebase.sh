@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for providers/firebase.sh. No network and no account: curl, security and sleep are
 # stand-ins (tests/lib/fake-curl.sh answers from tests/fixtures/firebase). Run: bash tests/providers/firebase.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 # The security stand-in reads stdin: never wait on a terminal.

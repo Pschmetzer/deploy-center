@@ -3,6 +3,7 @@
 # Tests for the rules in `deploys` that decide what has changes and what waits.
 # No network: `gh` is a stand-in that answers from the cases below. Run: tests/script-tests.sh
 set -uo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 cd "$(dirname "$0")/.." || exit 1
 # Stubs read stdin (the security stand-in does): never wait on a terminal or a pipe.
 exec </dev/null

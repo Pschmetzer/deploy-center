@@ -3,6 +3,7 @@
 # session files and claude answers in a temporary folder (DEPLOYS_DESKTOP_SESSIONS_BASE, DEPLOYS_LOCAL_SESSIONS_DIR,
 # DEPLOYS_DESKTOP_SESSIONS_FIXTURE), a fixed clock. claude is never called and nothing is written to the session files.
 # Run: bash tests/desktopsessions-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

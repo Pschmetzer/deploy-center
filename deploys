@@ -227,6 +227,15 @@ set -euo pipefail
 umask 077
 
 CONFIG_DIR="${DEPLOYS_CONFIG:-$HOME/.config/deploys}"
+# A test run (DEPLOYS_TESTING=1, tests/isolate.sh) never touches this account's real files; REAL_HOME is set only then.
+REAL_HOME=""
+if [ "${DEPLOYS_TESTING:-}" = 1 ]; then
+  REAL_HOME="$(eval "printf '%s' ~$(id -un)")"
+  [ "$CONFIG_DIR" != "$REAL_HOME/.config/deploys" ] || CONFIG_DIR="${TMPDIR:-/tmp}/deploys-test-config.$(id -u)"
+  case "${DEPLOYS_JOURNAL:-}" in "$REAL_HOME/Library/Application Support/app.deploycenter.mac/"*|"$REAL_HOME/.config/deploys/"*)
+    echo "Error: a test run must not write the real history ($DEPLOYS_JOURNAL)" >&2; exit 1 ;;
+  esac
+fi
 REPOS="$CONFIG_DIR/vercel-repos.json"
 # launchd and cron start without $USER; under set -u the keychain lookups would stop the script.
 USER="${USER:-$(id -un)}"
@@ -1352,6 +1361,7 @@ journal_cli() {  # journal_cli <platform> <name> <result> <detail> [<extra JSON>
 # The app's journal (Deploy history), so what the terminal did shows there too.
 journal_file() {
   if [ -n "${DEPLOYS_JOURNAL:-}" ]; then echo "$DEPLOYS_JOURNAL"
+  elif [ -n "$REAL_HOME" ] && [ "$HOME" = "$REAL_HOME" ]; then echo "$CONFIG_DIR/journal.jsonl"
   elif [ "$(uname)" = Darwin ]; then echo "$HOME/Library/Application Support/app.deploycenter.mac/journal.jsonl"
   else echo "$CONFIG_DIR/journal.jsonl"; fi
 }

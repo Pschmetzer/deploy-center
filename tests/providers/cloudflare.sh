@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for providers/cloudflare.sh. No network: curl, security and sleep are stand-ins.
 # Run: bash tests/providers/cloudflare.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 fails=0

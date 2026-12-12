@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for providers/amplify.sh. No network: aws, curl, security and sleep are stand-ins.
 # Run: bash tests/providers/amplify.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 fails=0

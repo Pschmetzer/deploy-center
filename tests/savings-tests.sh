@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for `deploys simulate` and `deploys ledger` (lib/savings.sh). No network: the facts are
 # fixtures in tests/fixtures/savings, and gh, Vercel and Render are stand-ins. Run: tests/savings-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 fails=0

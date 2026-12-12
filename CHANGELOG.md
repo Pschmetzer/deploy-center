@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Tests can no longer touch the real deploy history or config: every suite runs with `DEPLOYS_TESTING=1`, under which `deploys` keeps both away from your own files.
 - Tests: the team tests no longer write into the Mac's real deploy history (they failed there, and left made-up entries in it).
 - Website build: a table split by a blank line made `build-docs.py` run for ever; `check-docs.py` now warns about such rows and checks every shell example in the docs.
 - `timeline --platform render` keeps one platform, `timeline --tz Europe/Berlin` shows the times in that zone, and `--grep` no longer escapes letters such as ä.

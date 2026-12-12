@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for the round-12 CLI fixes: lock files, time limits, log following, hooks.d, the risk rules,
 # the window zone, GitLab hosts, doctor, version and small helpers. No network, no real projects.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 export PATH="$PWD/tests/stubs:$PATH"   # never the real vercel: it opens a login page

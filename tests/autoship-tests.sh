@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for `deploys autoship` (lib/autoship.sh): the decision, the config, a run with a stand-in deploys and gh,
 # and the launchd job. Fakes only: no network, no launchd, no real HOME. Run: tests/autoship-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

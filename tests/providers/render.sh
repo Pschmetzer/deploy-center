@@ -2,6 +2,7 @@
 # Tests for providers/render.sh beyond the shared contract: a 429 waits as long as Render's
 # Retry-After says (at most 30 s), a name is looked up once a minute, not on every command.
 # No network: curl is tests/lib/fake-curl.sh behind a wrapper. Run: bash tests/providers/render.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 fails=0

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Fast tests for the round-8 changes in `deploys`: the masker, and small commands that need no network.
 # No network, no real projects. Run: tests/round8-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null
