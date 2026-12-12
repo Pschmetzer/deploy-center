@@ -453,6 +453,26 @@ coolify_latest() { local j; j="$(coolify_latest_json "$@")" || return 1; printf 
 coolify_cli_status() { coolify_status_json "$@"; }
 coolify_cli_latest() { coolify_latest_json "$@"; }
 
+# coolify_history <app> [n]: the last n deployments, PR previews included, as a table for
+# `deploys history`. TRIGGER: rollback, webhook (a push), api, or manual (the dashboard);
+# ENV: production or pr-<n>; TOOK from created to updated once the deployment is over.
+coolify_history() {
+  local n="${2:-20}" id
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  id="$(coolify_id_of "$1")" || die "Coolify application $1 not found"
+  coolify_call GET "/deployments/applications/$id?skip=0&take=$n" | jq -r "$COOLIFY_JQ"'
+    def when: t | if . then strftime("%Y-%m-%d %H:%M") else null end;
+    def took: if (.status | phase) as $p | ($p == "ready" or $p == "failed" or $p == "canceled")
+      then (.created_at | t) as $x | (.updated_at | t) as $y | if $x and $y then "\($y - $x)s" else "" end else "" end;
+    (.deployments // [])[0:'"$n"'][] | [(.created_at | when), (.status // "?"),
+       ((.commit // "") | tostring | if . == "HEAD" then "" else .[0:7] end),
+       (if .rollback == true then "rollback" elif .is_webhook == true then "webhook" elif .is_api == true then "api" else "manual" end),
+       (if (.pull_request_id // 0) == 0 then "production" else "pr-\(.pull_request_id)" end), took]
+    | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tENV\tTOOK\n'; cat) | table
+}
+
 # coolify_cancel [<app>] <deployment-uuid>
 coolify_cancel() {
   local d="${2:-$1}"

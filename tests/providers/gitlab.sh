@@ -55,6 +55,35 @@ took=$(( $(date +%s) - start ))
 expect "a hung glab ends (three tries of 1 s)" "$rc:$(grep -c '^glab ' "$CALLS"):$([ "$took" -lt 10 ] && echo fast)" "1:3:fast"
 expect "and says so" "$(grep -c 'no answer from glab' "$tmp/err")" "1"
 
+# --- gitlab_enc: without jq, byte by byte ---
+expect "enc: slashes, spaces, plus, percent and UTF-8" "$(gitlab_enc 'gr/sub/a b+c%d~e.f_g-ü')" "gr%2Fsub%2Fa%20b%2Bc%25d~e.f_g-%C3%BC"
+expect "project: host and encoded path" "$(gitlab_project git@gitlab.com:gr/sub/app.git)" "gitlab.com gr%2Fsub%2Fapp"
+
+# --- the curl way: Retry-After, and a token per host ---
+cat > "$tmp/bin/curl" <<'CURL'
+#!/bin/bash
+hdr=""; url=""; cfg="$(cat)"
+while [ $# -gt 0 ]; do case "$1" in -D) hdr="$2"; shift ;; https://*) url="$1" ;; esac; shift; done
+echo "curl $url ${cfg:-no-token}" >> "$CALLS"
+if [ -n "${CRA:-}" ] && [ ! -f "$GSTATE" ]; then : > "$GSTATE"; printf 'HTTP/2 429\r\nRetry-After: %s\r\n' "$CRA" > "$hdr"; printf 'slow down\n429'; exit 0; fi
+if [ -z "$cfg" ]; then printf 'denied\n401'; else printf '{"id":1}\n200'; fi
+CURL
+cat > "$tmp/bin/security" <<'SEC'
+#!/bin/bash
+case "$*" in *"-s deploy-center-gitlab:git.example.com "*) echo tok-own ;; *) exit 44 ;; esac
+SEC
+chmod +x "$tmp/bin/curl" "$tmp/bin/security"
+curl_api() { DEPLOYS_GITLAB_CURL=1 GITLAB_TOKEN=tok-main gitlab_api "$@"; }
+reset; CRA=7 curl_api gitlab.com user >/dev/null 2>&1
+expect "curl: Retry-After of a 429 is waited" "$(grep -c '^sleep 7$' "$CALLS")" "1"
+reset; CRA=900 curl_api gitlab.com user >/dev/null 2>&1
+expect "curl: at most 60 s" "$(grep -c '^sleep 60$' "$CALLS")" "1"
+reset; curl_api git.example.com user >/dev/null 2>&1
+expect "curl: another host gets its own keychain token, never the main one" "$(grep -c 'tok-own' "$CALLS"):$(grep -c 'tok-main' "$CALLS")" "1:0"
+reset; curl_api other.example.com user >/dev/null 2>"$tmp/err"
+expect "curl: without one, the 401 says that no token was sent" "$(grep -c 'no token was sent to other.example.com' "$tmp/err")" "1"
+rm -f "$tmp/bin/curl" "$tmp/bin/security"
+
 # --- PRV-078: a 404 is "rewritten" only when the branch itself can be read ---
 reset; rm -f "$tmp/out"/*
 gitlab_pending_of gitlab.com/me/app dead main "$tmp/out"

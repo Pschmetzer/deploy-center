@@ -50,4 +50,5 @@ tests/nightbatch-tests.sh
 tests/morning-tests.sh
 tests/autoship-tests.sh
 tests/tasks-tests.sh
+tests/joblock-tests.sh
 tests/prscheck-merge-tests.sh

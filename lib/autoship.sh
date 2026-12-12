@@ -14,6 +14,8 @@
 # autoship-state.json keeps the count of the day, the commit last started per project and the last runs.
 # Sourced by deploys; uses job_on, job_off, job_plist, job_missing, af_notify, atomic_write, require_write,
 # githost_of, need_cap, is_provider, safe_name, log_rotate, SELF, die, die_usage and json from there.
+# shellcheck source=lib/x-joblock.sh
+declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
 AUTOSHIP_LABEL="app.deploycenter.autoship"
 AUTOSHIP_RUNS=50
 
@@ -168,7 +170,7 @@ autoship_one() {
 }
 
 autoship_run() {  # autoship_run [--dry-run] [--yes]
-  local dry=0 yes=0 cfg key rc=0 lock pid
+  local dry=0 yes=0 cfg key rc=0 lock
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --dry-run|-n) dry=1 ;;
@@ -186,17 +188,12 @@ autoship_run() {  # autoship_run [--dry-run] [--yes]
   if [ "$(jq -r .notify <<<"$cfg")" = false ]; then export DEPLOYS_NOTIFY=0 DEPLOYS_NOTIFY_CMD=""; fi
   mkdir -p "$CONFIG_DIR"
   lock="$CONFIG_DIR/autoship.lock"
-  if [ "$dry" = 0 ] && ! mkdir "$lock" 2>/dev/null; then
-    pid="$(cat "$lock/pid" 2>/dev/null || true)"
-    if [ -z "$pid" ] || kill -0 "$pid" 2>/dev/null; then echo "Another autoship run is going on; nothing was done."; return 0; fi
-    rm -rf "$lock"; mkdir "$lock" 2>/dev/null || return 0
-  fi
-  [ "$dry" = 1 ] || echo "$$" > "$lock/pid"
+  if [ "$dry" = 0 ] && ! job_lock "$lock"; then echo "Another autoship run is going on; nothing was done."; return 0; fi
   # One project must not stop the others.
   while IFS= read -r key; do
     ( autoship_one "$cfg" "$key" "$dry" ) </dev/null || rc=1
   done < <(jq -r '.projects[]' <<<"$cfg")
-  [ "$dry" = 1 ] || rm -rf "$lock"
+  [ "$dry" = 1 ] || job_unlock "$lock"
   return "$rc"
 }
 
