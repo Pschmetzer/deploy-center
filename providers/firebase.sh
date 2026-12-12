@@ -249,10 +249,13 @@ firebase_rollback() {
 }
 
 firebase_url() {
-  local u
+  local u p
   firebase_valid "$1" || die "Firebase: \"$1\" is not a site id"
   if [ "${2:-}" = --dashboard ]; then echo "https://console.firebase.google.com/project/$(firebase_project)/hosting/sites/$1"; return 0; fi
-  u="$(firebase_sites | jq -r --arg n "$1" "$FIREBASE_JQ"'(.sites // [])[] | select(sid == $n) | .defaultUrl // empty' | head -n 1)" || die "Firebase: could not read $1"
+  # The one site (GET /projects/<p>/sites/<site>), not every page of the site list.
+  p="$(firebase_project)" || die "Firebase: no project"
+  u="$(firebase_call GET "/projects/$p/sites/$1")" || die "Firebase: could not read $1"
+  u="$(printf '%s' "$u" | jq -r 'if type == "object" then .defaultUrl // empty else empty end' 2>/dev/null)" || u=""
   echo "${u:-https://$1.web.app}"
 }
 
