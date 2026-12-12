@@ -543,7 +543,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh"; fi
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prscheck autofixcfg schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prscheck claudeprofiles autofixcfg schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -2128,6 +2128,16 @@ SCAN_STATE="$CONFIG_DIR/scan.json"
 SCAN_DIR="${DEPLOYS_SCAN_DIR:-$CONFIG_DIR/scan}"
 SCAN_PER_DAY="${DEPLOYS_SCAN_PER_DAY:-4}"          # scans per account per 24 h
 SCAN_MODEL="${DEPLOYS_SCAN_MODEL:-sonnet}"
+# Saved Claude accounts (deploys prs claude accounts|add|use): each its own CLI folder, signed in once. The one in use
+# is exported here, so every Claude call of Deploy Center (conflicts, fixes, the limit probe) runs with it.
+CLAUDE_PROFILES_DIR="$CONFIG_DIR/claude-profiles"
+if [ -z "${DEPLOYS_KEEP_CLAUDE_CONFIG:-}" ]; then
+  _dc_profile="$(jq -r '.active // ""' "$CONFIG_DIR/claude.json" 2>/dev/null || true)"
+  if [ -n "$_dc_profile" ] && [ "$_dc_profile" != default ] && [ -d "$CLAUDE_PROFILES_DIR/$_dc_profile" ]; then
+    export CLAUDE_CONFIG_DIR="$CLAUDE_PROFILES_DIR/$_dc_profile"
+  fi
+  unset _dc_profile
+fi
 SCAN_MAX_FIXES="${DEPLOYS_SCAN_MAX_FIXES:-5}"
 # What Claude may run besides reading and editing: builds, tests, linters, read-only git.
 SCAN_TOOLS=(Read Grep Glob Edit Write MultiEdit TodoWrite
