@@ -42,6 +42,17 @@ extension Store {
         }
     }
 
+    /// " As of 10:42." when the oldest list an answer comes from is older than a front window would accept; else empty.
+    static func asOf(_ read: [Date], now: Date = Date(), calendar: Calendar = .current) -> String {
+        guard let oldest = read.min(), now.timeIntervalSince(oldest) > Timing.frontRefreshAfter else { return "" }
+        // A saved copy from another day names the day too.
+        let when = uiDate(oldest, date: calendar.isDate(oldest, inSameDayAs: now) ? .omitted : .abbreviated, time: .shortened)
+        return L(" As of \(when).", " Stand \(when).")
+    }
+    static func asOf(_ s: Store, _ platforms: [Platform] = Platform.allCases) -> String {
+        asOf(platforms.filter { s.canLoad($0) }.compactMap { s.loadedAt[$0] })
+    }
+
     /// The main window in front; it opens when it was closed.
     static func showWindow(_ s: Store) {
         NSApp.activate(ignoringOtherApps: true)
@@ -75,7 +86,9 @@ struct ProjectEntity: AppEntity {
 
 struct ProjectQuery: EntityStringQuery {
     @MainActor private func rows(_ text: String = "") async -> [ProjectEntity] {
-        guard let s = try? await IntentStore.ready(timeout: 10) else { return [] }
+        // A cold app that has not read every platform yet offers what it has (a saved copy), not an empty picker.
+        let ready = try? await IntentStore.ready(timeout: 10)
+        guard let s = ready ?? Store.current else { return [] }
         return IntentText.matching(text, in: s.allItems, hidden: { s.isHidden($0) }).map(ProjectEntity.init)
     }
     func entities(for identifiers: [String]) async throws -> [ProjectEntity] { await rows().filter { identifiers.contains($0.id) } }
@@ -92,7 +105,7 @@ struct WaitingIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
         let s = try await IntentStore.ready()
         let rows = s.allItems.filter { s.isWaiting($0) }.sorted { ($0.pendingCommits ?? 0) > ($1.pendingCommits ?? 0) }
-        return .result(value: rows.count, dialog: IntentDialog(stringLiteral: IntentText.waiting(rows)))
+        return .result(value: rows.count, dialog: IntentDialog(stringLiteral: IntentText.waiting(rows) + IntentStore.asOf(s)))
     }
 }
 
@@ -107,7 +120,7 @@ struct FailedIntent: AppIntent {
         let text = rows.isEmpty ? L("No deploy failed.", "Kein Deploy ist fehlgeschlagen.")
             : rows.prefix(IntentText.maxNames).map(IntentText.status).joined(separator: " ")
               + (rows.count > IntentText.maxNames ? L(" And \(rows.count - IntentText.maxNames) more.", " Und \(rows.count - IntentText.maxNames) weitere.") : "")
-        return .result(value: rows.count, dialog: IntentDialog(stringLiteral: text))
+        return .result(value: rows.count, dialog: IntentDialog(stringLiteral: text + IntentStore.asOf(s)))
     }
 }
 
@@ -123,7 +136,7 @@ struct ProjectStatusIntent: AppIntent {
             throw IntentMessage(text: L("\(project.name) is not in Deploy Center's list any more.", "\(project.name) ist nicht mehr in der Liste von Deploy Center."))
         }
         let text = IntentText.status(i)
-        return .result(value: text, dialog: IntentDialog(stringLiteral: text))
+        return .result(value: text, dialog: IntentDialog(stringLiteral: text + IntentStore.asOf(s, [i.platform])))
     }
 }
 
@@ -147,6 +160,8 @@ struct DiskFreeIntent: AppIntent {
 struct CostsWeekIntent: AppIntent {
     static let title: LocalizedStringResource = "Costs this week"
     static let description = IntentDescription("The build costs of the last 7 days and what the month comes to at this pace. Gives the week's costs in dollars.")
+    /// Not for a locked Mac.
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Double> & ProvidesDialog {
         let s = try await IntentStore.ready()
@@ -164,10 +179,18 @@ struct CostsWeekIntent: AppIntent {
 struct WeeklyReportPDFIntent: AppIntent {
     static let title: LocalizedStringResource = "Weekly report as PDF"
     static let description = IntentDescription("Makes the report of the last 7 days as a PDF file. Sends or saves nothing by itself.")
+    /// The report names projects and costs: not for a locked Mac.
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @MainActor func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
+        // Only asks when the owner check is switched on in Settings.
+        guard await OwnerCheck.confirm(L("make the weekly report", "den Wochenbericht erstellen")) else {
+            throw IntentMessage(text: L("Not confirmed: no report was made.", "Nicht bestätigt: Es wurde kein Bericht erstellt."))
+        }
         let ledger = SavingsModel.shared.ledger
-        let report = PeriodReport.make(Journal.load(limit: .max), days: 7, ledger: ledger)
+        // A long history is read off the main thread; only the PDF is drawn on it.
+        let entries = await Task.detached(priority: .userInitiated) { Journal.load(limit: .max) }.value
+        let report = PeriodReport.make(entries, days: 7, ledger: ledger)
         guard let data = ReportPDF.make(report) else { throw IntentMessage(text: L("The PDF could not be made.", "Das PDF ließ sich nicht erstellen.")) }
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
         return .result(value: IntentFile(data: data, filename: "deploy-report-week-\(f.string(from: Date())).pdf", type: .pdf))
@@ -199,6 +222,7 @@ struct DeployProjectIntent: AppIntent {
     static let title: LocalizedStringResource = "Deploy a project"
     static let description = IntentDescription("Asks first, then deploys one project to production the way the window does: deploy window, typed names and the time to undo still apply.")
     static let openAppWhenRun = true
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     @Parameter(title: "Project") var project: ProjectEntity
     static var parameterSummary: some ParameterSummary { Summary("Deploy \(\.$project)") }
 
@@ -208,8 +232,9 @@ struct DeployProjectIntent: AppIntent {
             throw IntentMessage(text: L("\(project.name) is not in Deploy Center's list any more.", "\(project.name) ist nicht mehr in der Liste von Deploy Center."))
         }
         if let why = IntentText.deployRefusal(i, observer: s.observer) { throw IntentMessage(text: why) }
+        let advice = await Task.detached(priority: .userInitiated) { DeployAdvice.bestTimeLine(Journal.load(limit: .max)) }.value
         // Cancelling here throws: nothing is handed on.
-        try await requestConfirmation(result: .result(dialog: IntentDialog(stringLiteral: IntentText.deployQuestion(i) + (DeployAdvice.bestTimeLine(Journal.load(limit: .max)).map { "\n" + $0 } ?? ""))),
+        try await requestConfirmation(result: .result(dialog: IntentDialog(stringLiteral: IntentText.deployQuestion(i) + (advice.map { "\n" + $0 } ?? ""))),
                                       confirmationActionName: .go)
         IntentStore.showWindow(s)
         await IntentStore.windowOpen()

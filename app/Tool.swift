@@ -50,13 +50,20 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 
 /// Asks before quitting (or restarting) while deploys run; true when the app may go. No question
 /// when nothing runs. The menu bar's Quit and `relaunchApp` share it.
-@MainActor func confirmQuit(running: Int, restart: Bool = false) -> Bool {
-    guard running > 0 else { return true }
+@MainActor func confirmQuit(running: Int, rollbacks: Int = 0, restart: Bool = false) -> Bool {
+    guard running > 0 || rollbacks > 0 else { return true }
     NSApp.activate(ignoringOtherApps: true)
     let a = NSAlert()
-    a.messageText = L("\(running) \(running == 1 ? "deploy is" : "deploys are") still running", "\(running) \(running == 1 ? "Deploy läuft" : "Deploys laufen") noch")
-    a.informativeText = L("Builds that already started go on at Vercel or Render, but Deploy Center stops following them and queued ones do not start.",
-                          "Gestartete Builds laufen bei Vercel oder Render weiter, aber Deploy Center verfolgt sie nicht mehr, und wartende starten nicht.")
+    if running > 0 {
+        a.messageText = L("\(running) \(running == 1 ? "deploy is" : "deploys are") still running", "\(running) \(running == 1 ? "Deploy läuft" : "Deploys laufen") noch")
+        var text = L("Builds that already started go on at Vercel or Render, but Deploy Center stops following them and queued ones do not start.",
+                     "Gestartete Builds laufen bei Vercel oder Render weiter, aber Deploy Center verfolgt sie nicht mehr, und wartende starten nicht.")
+        if rollbacks > 0 { text += " " + L("A rollback that is counting down does not start.", "Ein Rollback im Countdown startet nicht.") }
+        a.informativeText = text
+    } else {
+        a.messageText = L("A rollback is about to start", "Gleich startet ein Rollback")
+        a.informativeText = L("If Deploy Center closes now, the rollback does not start.", "Wird Deploy Center jetzt beendet, startet das Rollback nicht.")
+    }
     a.addButton(withTitle: L("Keep running", "Weiterlaufen lassen"))
     a.addButton(withTitle: restart ? L("Restart anyway", "Trotzdem neu starten") : L("Quit anyway", "Trotzdem beenden"))
     return a.runModal() == .alertSecondButtonReturn
@@ -64,14 +71,22 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 
 /// Quits after asking when deploys run, and opens the app again. No `open -n`: if the quit is
 /// cancelled, `open` only brings the running copy forward, so there are never two.
-@MainActor func relaunchApp(running deploys: Int) {
-    guard confirmQuit(running: deploys, restart: true) else { return }
+@MainActor func relaunchApp(running deploys: Int, rollbacks: Int = 0) {
+    guard confirmQuit(running: deploys, rollbacks: rollbacks, restart: true) else { return }
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/bin/sh")
     // Waits until this copy is gone (at most 10 s), then opens the bundle again.
     p.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null && [ $((i+=1)) -le 50 ]; do sleep 0.2; done; /usr/bin/open \"$2\"",
                    "relaunch", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath]
-    do { try p.run() } catch { Log.write("relaunch: \(error.localizedDescription)"); return }
+    do { try p.run() } catch {
+        // The person already said yes: say why nothing happens.
+        Log.write("relaunch: \(error.localizedDescription)")
+        let a = NSAlert()
+        a.messageText = L("Deploy Center could not restart", "Deploy Center konnte nicht neu starten")
+        a.informativeText = error.localizedDescription
+        a.runModal()
+        return
+    }
     NSApp.terminate(nil)
 }
 
@@ -83,12 +98,14 @@ enum Tool {
         if let t = testScript { return t }
         if let testPath { return testPath }
         if let bundled = Bundle.main.path(forResource: "deploys", ofType: nil) { return bundled }
+        // An app bundle that lost its script fails with "no such file" rather than running whatever lies in ~/bin.
+        if Bundle.main.bundleIdentifier != nil { return Bundle.main.bundlePath + "/Contents/Resources/deploys" }
         noteFallback()
         return NSHomeDirectory() + "/bin/deploys"
     }
     /// Tests only: a stand-in script instead of the real one, so nothing reaches an account.
     nonisolated(unsafe) static var testPath: String?
-    /// A build without the script inside (tests, a bare `swiftc`) uses ~/bin/deploys, which may be
+    /// A binary without a bundle (tests, a bare `swiftc`) uses ~/bin/deploys, which may be
     /// another version with other JSON. Said once in the log, with that script's version.
     private static let fallbackNoted: Void = {
         // Only the fact: asking that script for its version here could hang every call.
@@ -105,11 +122,18 @@ enum Tool {
         let d = UserDefaults.standard
         // A saved PATH with a folder that is gone (nvm, fnm or volta moved to another node) is read anew.
         if let saved = d.string(forKey: "searchPath"), Date().timeIntervalSince1970 - d.double(forKey: "searchPathAt") < 86400,
-           pathFoldersExist(saved) { return saved }
-        let (result, complete) = computeSearchPath()
+           pathFoldersExist(saved) { return deduped(saved) }
+        let (found, complete) = computeSearchPath()
+        let result = deduped(found)
         if complete { d.set(result, forKey: "searchPath"); d.set(Date().timeIntervalSince1970, forKey: "searchPathAt") }
         return result
     }()
+
+    /// Each folder of a PATH once, in the order of its first appearance (empty entries go).
+    static func deduped(_ path: String) -> String {
+        var seen = Set<Substring>()
+        return path.split(separator: ":").filter { seen.insert($0).inserted }.joined(separator: ":")
+    }
 
     /// Every node-manager folder of a PATH (nvm, fnm, volta: they move with each node version)
     /// still exists. Fixed places such as ~/.local/bin may be missing for good and are not checked.
@@ -160,9 +184,6 @@ enum Tool {
         return (shell.isEmpty ? fixed : fixed + ":" + shell, !timedOut)
     }
 
-    /// Runs off the main thread. A GUI app does not get the shell's PATH, and `vercel` needs node.
-    /// stdout and stderr are read at the same time (reading one to the end first can deadlock
-    /// once the other fills its pipe), and a command that hangs is ended after `timeout` seconds.
     /// Tests only: answers every script call instead of the script, so the queue, following and
     /// cancelling can be run without a network or an account. Never set in the app.
     nonisolated(unsafe) static var testRunner: (@Sendable ([String]) async throws -> Data)?
@@ -170,6 +191,9 @@ enum Tool {
     /// stdin and cancelling. Never set in the app.
     nonisolated(unsafe) static var testScript: String?
 
+    /// Runs off the main thread. A GUI app does not get the shell's PATH, and `vercel` needs node.
+    /// stdout and stderr are read at the same time (reading one to the end first can deadlock
+    /// once the other fills its pipe), and a command that hangs is ended after `timeout` seconds.
     static func run(_ args: [String], stdin: String? = nil, timeout: Double = 120) async throws -> Data {
         if let fake = testRunner { return try await fake(args) }
         // A cancelled Swift task ends the process too, instead of letting it run to its timeout.
@@ -200,7 +224,28 @@ enum Tool {
         let deliver: (Result<Data, Error>) -> Void
         init(_ deliver: @escaping (Result<Data, Error>) -> Void) { self.deliver = deliver }
         /// True for the one caller that may answer.
-        func claim() -> Bool { lock.lock(); defer { lock.unlock() }; if answered { return false }; answered = true; return true }
+        func claim() -> Bool { lock.lock(); defer { lock.unlock() }; if answered { return false }; answered = true; timer?.cancel(); timer = nil; return true }
+        /// The timeout; cancelled once the answer is given, so it does not hold the process until then.
+        private var timer: DispatchSourceTimer?
+        func after(_ seconds: Double, _ work: @escaping @Sendable () -> Void) {
+            let t = DispatchSource.makeTimerSource(queue: .global())
+            t.schedule(deadline: .now() + seconds)
+            t.setEventHandler(handler: work)
+            t.resume()
+            lock.lock(); if answered { t.cancel() } else { timer = t }; lock.unlock()
+        }
+        /// One chunk of stdout or stderr (an empty one: that pipe ended), never past `maxOutput`
+        /// together. True once, for the chunk that goes over.
+        func take(_ d: Data, error: Bool) -> Bool {
+            lock.lock(); defer { lock.unlock() }
+            if d.isEmpty { openPipes -= 1; return false }
+            let room = Swift.max(0, Tool.maxOutput - out.count - err.count)
+            let part = d.count > room ? d.prefix(room) : d
+            if error { err.append(part) } else { out.append(part) }
+            guard d.count > room, !capped else { return false }
+            capped = true
+            return true
+        }
     }
 
     /// What one command may print before it is ended (stdout and stderr together).
@@ -216,6 +261,10 @@ enum Tool {
         "COOLIFY_", "HEROKU_", "KOYEB_", "NORTHFLANK_", "FIREBASE_", "DENO_", "GITLAB_", "GITHUB_PAGES_", "GOOGLE_OAUTH_"]
     nonisolated static func childEnvironment(_ env: [String: String]) -> [String: String] {
         env.filter { k, _ in envNames.contains(k) || envPrefixes.contains { k.hasPrefix($0) } }
+    }
+    /// For `exec` without its own environment: the same filter, plus Docker's variables (which daemon to ask).
+    nonisolated static func execEnvironment(_ env: [String: String]) -> [String: String] {
+        childEnvironment(env).merging(env.filter { $0.key.hasPrefix("DOCKER_") }) { a, _ in a }
     }
 
     private static func runProcess(_ args: [String], stdin: String?, timeout: Double, running: Running) async throws -> Data {
@@ -268,25 +317,14 @@ enum Tool {
                 // The whole text is in the log; a toast or a row gets the end, where the cause usually is.
                 c.deliver(.failure(ToolError(message: shorten(CLIText.shown(text)), exitCode: p.terminationStatus)))
             }
-            out.fileHandleForReading.readabilityHandler = { h in
+            let read: @Sendable (FileHandle, Bool) -> Void = { h, isError in
                 let d = h.availableData
-                c.lock.lock(); if d.isEmpty { c.openPipes -= 1 } else { c.out.append(d) }
                 // A command with endless output must not fill the memory until the timeout: end it.
-                let over = !c.capped && c.out.count + c.err.count > maxOutput
-                if over { c.capped = true }
-                c.lock.unlock()
-                if over, p.isRunning { killTree(p.processIdentifier) }
+                if c.take(d, error: isError), p.isRunning { killTree(p.processIdentifier) }
                 if d.isEmpty { h.readabilityHandler = nil; finish(false) }
             }
-            err.fileHandleForReading.readabilityHandler = { h in
-                let d = h.availableData
-                c.lock.lock(); if d.isEmpty { c.openPipes -= 1 } else { c.err.append(d) }
-                let over = !c.capped && c.out.count + c.err.count > maxOutput
-                if over { c.capped = true }
-                c.lock.unlock()
-                if over, p.isRunning { killTree(p.processIdentifier) }
-                if d.isEmpty { h.readabilityHandler = nil; finish(false) }
-            }
+            out.fileHandleForReading.readabilityHandler = { read($0, false) }
+            err.fileHandleForReading.readabilityHandler = { read($0, true) }
             p.terminationHandler = { _ in
                 running.finished()
                 c.lock.lock(); c.exited = true; c.lock.unlock()
@@ -322,7 +360,7 @@ enum Tool {
             }
             // Ending bash alone is not enough: `vercel`, node or curl under it keep the pipes open.
             // Whatever still holds them three seconds later, the caller gets its answer.
-            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
+            c.after(timeout) {
                 c.lock.lock()
                 guard !c.answered else { c.lock.unlock(); return }
                 c.timedOut = true
@@ -337,13 +375,14 @@ enum Tool {
     /// After `timeout` the whole process tree is ended and the answer goes with what was read;
     /// a child that outlives the program and keeps the pipe open is not waited for either.
     /// `status` is nil when it could not start or ran out of time.
+    /// Without `env`, the program gets the filtered environment (see `execEnvironment`), not the app's own.
     static func exec(_ exe: String, _ args: [String], env: [String: String]? = nil, cwd: URL? = nil,
                      mergeStderr: Bool = false, timeout: Double = 30) async -> (status: Int32?, out: Data) {
         await withCheckedContinuation { cont in
             let p = Process()
             p.executableURL = URL(fileURLWithPath: exe)
             p.arguments = args
-            if let env { p.environment = env }
+            p.environment = env ?? execEnvironment(ProcessInfo.processInfo.environment)
             if let cwd { p.currentDirectoryURL = cwd }
             let pipe = Pipe()
             p.standardOutput = pipe
@@ -373,7 +412,7 @@ enum Tool {
                 pipe.fileHandleForReading.readabilityHandler = nil
                 _ = c.claim(); cont.resume(returning: (nil, Data())); return
             }
-            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
+            c.after(timeout) {
                 c.lock.lock(); let open = !c.answered; if open { c.timedOut = true }; c.lock.unlock()
                 guard open else { return }
                 if p.isRunning { killTree(p.processIdentifier) }
@@ -385,18 +424,27 @@ enum Tool {
     /// A process and everything it started: the children first collected, then all asked to end,
     /// and after two seconds whatever is left is killed.
     static func killTree(_ root: pid_t) {
-        var all: [pid_t] = [], next = [root]
-        while let pid = next.popLast(), all.count < 256 {
-            all.append(pid)
-            next += children(of: pid)
-        }
+        let all = tree(of: root)
         // The start time of each, so the SIGKILL two seconds later cannot reach a process that
         // got the same id in between.
         let started = all.map { startTime($0) }
         for pid in all { kill(pid, SIGTERM) }
         DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
-            for (pid, t) in zip(all, started) where kill(pid, 0) == 0 && t != nil && startTime(pid) == t { kill(pid, SIGKILL) }
+            // What a survivor started since the SIGTERM goes with it.
+            for (pid, t) in zip(all, started) where kill(pid, 0) == 0 && t != nil && startTime(pid) == t {
+                for each in tree(of: pid) { kill(each, SIGKILL) }
+            }
         }
+    }
+
+    /// A process and its descendants (at most 4096, so a fork bomb cannot keep this busy).
+    private static func tree(of root: pid_t) -> [pid_t] {
+        var all: [pid_t] = [], next = [root]
+        while let pid = next.popLast(), all.count < 4096 {
+            all.append(pid)
+            next += children(of: pid)
+        }
+        return all
     }
 
     /// When a process started (seconds and microseconds), nil when it is gone.
@@ -408,7 +456,10 @@ enum Tool {
     }
 
     private static func children(of pid: pid_t) -> [pid_t] {
-        var buf = [pid_t](repeating: 0, count: 256)
+        // Asked first how much room the answer needs, with some to spare for processes started meanwhile.
+        let need = proc_listpids(UInt32(PROC_PPID_ONLY), UInt32(pid), nil, 0)
+        guard need > 0 else { return [] }
+        var buf = [pid_t](repeating: 0, count: Int(need) / MemoryLayout<pid_t>.size + 32)
         let bytes = buf.withUnsafeMutableBytes {
             proc_listpids(UInt32(PROC_PPID_ONLY), UInt32(pid), $0.baseAddress, Int32($0.count))
         }
@@ -494,9 +545,12 @@ enum Log {
     /// From any thread; the file is readable by this user only. Past 1 MB the older half goes,
     /// cut at a line, so no character is split.
     static func write(_ line: String) {
-        // Further lines of a message are indented, so each entry still starts with its time.
-        let text = "\(Date().formatted(.iso8601))  \(LogTools.maskSecrets(line).replacingOccurrences(of: "\n", with: "\n    "))\n"
-        queue.async { append(text) }
+        // The time of the call; formatting and masking happen on the log's queue, not on the caller's thread.
+        let at = Date()
+        queue.async {
+            // Further lines of a message are indented, so each entry still starts with its time.
+            append("\(at.formatted(.iso8601))  \(LogTools.maskSecrets(line).replacingOccurrences(of: "\n", with: "\n    "))\n")
+        }
     }
     /// Waits until everything written so far is in the file (tests, before reading it).
     static func flush() { queue.sync {} }

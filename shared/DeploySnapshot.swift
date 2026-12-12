@@ -30,6 +30,8 @@ struct DeploySnapshot: Codable, Equatable {
         let prs: Int
         let building: Int
         let failed: Int
+        /// Commits of the waiting projects. Nil from older apps; last and optional so those still decode.
+        var commits: Int? = nil
     }
 
     static let version = 1
@@ -94,7 +96,9 @@ struct DeploySnapshot: Codable, Equatable {
             let kind: Kind
             let title: String         // already masked when the Mac app was in demo mode
             let detail: String
-            var id: String { kind.rawValue + "/" + title + "/" + detail }
+            /// Set by `sorted` for a second entry with the same texts, so the ids stay apart in a list.
+            var seq: Int? = nil
+            var id: String { kind.rawValue + "/" + title + "/" + detail + (seq.map { "#\($0)" } ?? "") }
         }
         /// The start of the day the numbers belong to: on another day the widget shows them as unknown.
         let day: Date
@@ -111,10 +115,19 @@ struct DeploySnapshot: Codable, Equatable {
         /// Most urgent first: failed deploys, a red Mac, conflicts, sessions that wait on you, stopped, stuck.
         static func sorted(_ items: [Item]) -> [Item] {
             let order: [Item.Kind: Int] = [.failed: 0, .mac: 1, .conflict: 2, .waiting: 3, .stopped: 4, .stuck: 5]
-            return Array(items.enumerated().sorted { a, b in
+            let ordered = items.enumerated().sorted { a, b in
                 let oa = order[a.element.kind] ?? 9, ob = order[b.element.kind] ?? 9
                 return oa != ob ? oa < ob : a.offset < b.offset
-            }.map(\.element).prefix(maxItems))
+            }.map(\.element)
+            var seen: [String: Int] = [:]
+            return ordered.prefix(maxItems).map { item in
+                var i = item
+                i.seq = nil
+                let key = i.id, n = seen[key, default: 0]
+                seen[key] = n + 1
+                if n > 0 { i.seq = n }
+                return i
+            }
         }
         /// These numbers, only when they are of the day `date` falls in.
         func current(at date: Date, calendar: Calendar = .current) -> Today? {
@@ -162,7 +175,8 @@ struct DeploySnapshot: Codable, Equatable {
             let mine = rows.filter { $0.platform == p }
             return PlatformCount(platform: p, waiting: mine.filter { $0.status == .waiting }.count,
                                  prs: mine.filter { $0.status == .waiting }.map(\.prs).reduce(0, +),
-                                 building: mine.filter { $0.status == .building }.count, failed: mine.filter { $0.status == .failed }.count)
+                                 building: mine.filter { $0.status == .building }.count, failed: mine.filter { $0.status == .failed }.count,
+                                 commits: mine.filter { $0.status == .waiting }.map(\.commits).reduce(0, +))
         }
     }
 
@@ -177,7 +191,7 @@ struct DeploySnapshot: Codable, Equatable {
             s.waitingPRs = c?.prs ?? projects.filter { $0.platform == platform && $0.status == .waiting }.map(\.prs).reduce(0, +)
             s.building = c?.building ?? projects.filter { $0.platform == platform && $0.status == .building }.count
             s.failed = c?.failed ?? projects.filter { $0.platform == platform && $0.status == .failed }.count
-            s.waitingCommits = projects.filter { $0.platform == platform && $0.status == .waiting }.map(\.commits).reduce(0, +)
+            s.waitingCommits = c?.commits ?? projects.filter { $0.platform == platform && $0.status == .waiting }.map(\.commits).reduce(0, +)
         }
         if onlyFailed { s.waitingProjects = 0; s.waitingPRs = 0; s.waitingCommits = 0; s.building = 0 }
         return s
@@ -235,13 +249,20 @@ struct DeploySnapshot: Codable, Equatable {
         return (nil, .unreadable)
     }
 
-    /// How much the Smart Stack should raise the widget: 10 for a failed deploy, 6 for a build that runs longer
-    /// than 15 minutes, 3 for a project that has waited over a day, else nil.
+    /// How much the Smart Stack should raise the widget: 10 for a failed deploy (4 once all failures are over
+    /// a day old), 6 for a build that runs longer than 15 minutes, 3 for a project that has waited over a day,
+    /// the highest of these, else nil.
     func relevanceScore(at now: Date) -> Float? {
-        if failed > 0 { return 10 }
-        if projects.contains(where: { $0.status == .building && ($0.since.map { now.timeIntervalSince($0) > 15 * 60 } ?? false) }) { return 6 }
-        if projects.contains(where: { $0.status == .waiting && ($0.since.map { now.timeIntervalSince($0) > 24 * 3600 } ?? false) }) { return 3 }
-        return nil
+        var scores: [Float] = []
+        if failed > 0 {
+            // No row or no time: taken as fresh.
+            let rows = projects.filter { $0.status == .failed }
+            let fresh = rows.isEmpty || rows.contains { r in r.since.map { now.timeIntervalSince($0) < 24 * 3600 } ?? true }
+            scores.append(fresh ? 10 : 4)
+        }
+        if projects.contains(where: { $0.status == .building && ($0.since.map { now.timeIntervalSince($0) > 15 * 60 } ?? false) }) { scores.append(6) }
+        if projects.contains(where: { $0.status == .waiting && ($0.since.map { now.timeIntervalSince($0) > 24 * 3600 } ?? false) }) { scores.append(3) }
+        return scores.max()
     }
 
     /// Made-up numbers for the widget gallery, the simulator and screenshots.

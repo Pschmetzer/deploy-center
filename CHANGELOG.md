@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Mac app, deploys: the refresh after a run is no longer lost, resumed deploys count against the parallel limit, cancelling while a deploy starts works, and switched-off platforms stay off when the first read fails.
+- Mac app, safety: other programs no longer get the whole environment, there is no fallback to `~/bin/deploys`, whole process trees are ended, and quitting asks during a rollback countdown.
+- Mac app, notifications, Shortcuts and guard: "Remind me in 1 h" on failures; cost, report and deploy shortcuts need an unlocked Mac; the guard warns when it stopped running; build error hints are more exact.
+
 - Mac app, search and menus: removing a filter keeps quoted phrases; the match total ignores hidden rows; picking a tab drops a conflicting `platform:`; "More" names the unread errors and has a Copy submenu.
 - Mac app, rows and details: a failed project still shows what waits; details open at once from the last answer; odd counts from a script no longer crash the app; self-managed GitLab hosts without a dot work.
 - Mac app, sessions and Claude: sessions are listed with the Claude Code line off; clearer stop and error texts; Node from version managers is found; config backups are removed after 7 days.

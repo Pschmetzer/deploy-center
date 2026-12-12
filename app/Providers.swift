@@ -283,9 +283,14 @@ extension Costs {
         return Baseline(offDay: off, perDay: before.map(\.build).reduce(0, +) / Double(before.count), days: before.count)
     }
 
+    private static let utcDays: Calendar = {
+        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }()
+
     /// Calendar days from one "2026-11-03" to another; nil for a malformed day.
     static func daysBetween(_ a: String, _ b: String) -> Int? {
-        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        let cal = utcDays
         func d(_ s: String) -> Date? {
             let p = s.split(separator: "-").compactMap { Int($0) }
             guard p.count == 3 else { return nil }
@@ -347,17 +352,17 @@ extension Store {
     /// command: then it is Vercel and Render, as before.
     func loadProviders() async {
         let data = try? await Tool.run(["providers", "--json"], timeout: 20)
-        // A slow or failed answer after a good one keeps that list: falling back to Vercel and
-        // Render would switch a platform the person turned off back on.
-        if data == nil, providersFromScript { return }
         let r = ProviderInfo.parse(data)
         // A hiccup (timeout, error) after a good read keeps that list: falling back to the
         // built-in one would switch platforms the person turned off back on.
         if !r.fromScript, providersFromScript { return }
         ProviderInfo.remember(r.list)
-        // Remembered for the next start, so the saved lists of a switched-off platform are not shown first.
-        UserDefaults.standard.set(r.list.filter { !$0.enabled }.map(\.id), forKey: "disabledProviders")
-        if providers != r.list { providers = r.list }
+        // Remembered for the next start, so the saved lists of a switched-off platform are not shown
+        // first. A failed first read neither overwrites that nor switches them back on.
+        let off = Set(UserDefaults.standard.stringArray(forKey: "disabledProviders") ?? [])
+        let list = r.fromScript ? r.list : ProviderInfo.withOff(r.list, off: off)
+        if r.fromScript { UserDefaults.standard.set(list.filter { !$0.enabled }.map(\.id).sorted(), forKey: "disabledProviders") }
+        if providers != list { providers = list }
         providersFromScript = r.fromScript
         // A platform switched off keeps no rows: it would still count as waiting.
         for p in Platform.allCases where !isEnabled(p) && !(items[p] ?? []).isEmpty { items[p] = [] }
@@ -370,7 +375,7 @@ extension Store {
         await loadProviders()
         // Read again with the checks of a start, so a missing login shows its setup screen.
         if on, let p = Platform.allCases.first(where: { $0.cli == id }) {
-            if let d = try? await Tool.json(["doctor"], as: Doctor.self, timeout: 60) { doctor = d; doctorError = nil }
+            await refreshDoctor(timeout: 60)
             if canLoad(p) { await load(p) }
         }
         return nil

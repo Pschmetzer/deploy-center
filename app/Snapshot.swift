@@ -48,31 +48,42 @@ extension Store {
 
     func makeSnapshot() -> DeploySnapshot {
         let w = waiting
-        var rows: [DeploySnapshot.Project] = []
-        for i in allItems where i.deployable && !isHidden(i) {
+        let all = allItems
+        // Each row without its message: only the ten shown get one (scrubbing it walks every item).
+        var found: [(row: DeploySnapshot.Project, message: String?)] = []
+        for i in all where i.deployable && !isHidden(i) {
             let status: DeploySnapshot.Project.Status
             if i.building || i.state.isActive { status = .building }
             else if i.failed { status = .failed }
             else if i.hasNewCommits && i.state == .idle { status = .waiting }
             else { continue }
-            rows.append(.init(name: Demo.mask(i.name), platform: i.platform.rawValue, status: status,
-                              commits: i.pendingCommits ?? 0, prs: i.pendingPRs ?? 0,
-                              since: status == .waiting ? i.oldestPendingAt : (i.startedAt ?? i.lastAt),
-                              // Neutral notifications: no commit text on the widget either (a screen share shows it).
-                              message: UserDefaults.standard.bool(forKey: "neutralNotifications") ? nil : i.headMsg.map { Demo.scrub($0, items: allItems) }))
+            let row = DeploySnapshot.Project(name: Demo.mask(i.name), platform: i.platform.rawValue, status: status,
+                                             commits: i.pendingCommits ?? 0, prs: i.pendingPRs ?? 0,
+                                             since: status == .waiting ? i.oldestPendingAt : (i.startedAt ?? i.lastAt),
+                                             message: nil)
+            found.append((row, i.headMsg))
         }
         let order: [DeploySnapshot.Project.Status: Int] = [.building: 0, .failed: 1, .waiting: 2]
-        rows.sort { (a: DeploySnapshot.Project, b: DeploySnapshot.Project) -> Bool in
+        found.sort { x, y in
+            let a = x.row, b = y.row
             let oa: Int = order[a.status] ?? 3, ob: Int = order[b.status] ?? 3
             if oa != ob { return oa < ob }
             if a.prs != b.prs { return a.prs > b.prs }
             if a.commits != b.commits { return a.commits > b.commits }
             return a.name < b.name
         }
+        let rows = found.map { $0.row }
+        // Neutral notifications: no commit text on the widget either (a screen share shows it).
+        let neutral = UserDefaults.standard.bool(forKey: "neutralNotifications")
+        let shown: [DeploySnapshot.Project] = found.prefix(10).map { f in
+            let r = f.row
+            return DeploySnapshot.Project(name: r.name, platform: r.platform, status: r.status, commits: r.commits, prs: r.prs, since: r.since,
+                                          message: neutral ? nil : f.message.map { Demo.scrub($0, items: all) })
+        }
         return DeploySnapshot(at: Date(), demo: Demo.on, waitingProjects: w.projects, waitingCommits: w.commits,
                               waitingPRs: w.prs, building: rows.filter { $0.status == .building }.count,
                               failed: rows.filter { $0.status == .failed }.count, byPlatform: Self.counts(rows), saving: snapshotSaving,
-                              projects: Array(rows.prefix(10)), language: isGerman ? "de" : "en",
+                              projects: shown, language: isGerman ? "de" : "en",
                               nextScheduled: Self.nextScheduled(german: isGerman),
                               today: makeToday(failed: rows.filter { $0.status == .failed }))
     }
@@ -92,12 +103,7 @@ extension Store {
 
     /// Per platform, sorted by name; platforms with nothing to say are left out.
     nonisolated static func counts(_ rows: [DeploySnapshot.Project]) -> [DeploySnapshot.PlatformCount] {
-        Set(rows.map(\.platform)).sorted().map { p in
-            let mine = rows.filter { $0.platform == p }
-            return .init(platform: p, waiting: mine.filter { $0.status == .waiting }.count,
-                         prs: mine.filter { $0.status == .waiting }.map(\.prs).reduce(0, +),
-                         building: mine.filter { $0.status == .building }.count, failed: mine.filter { $0.status == .failed }.count)
-        }
+        DeploySnapshot.platformCounts(rows)
     }
 
     /// The app's own sum (Costs.saving, with the kept baseline and the same day), so the widget
