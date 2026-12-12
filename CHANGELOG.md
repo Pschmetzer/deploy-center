@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: right-clicking a "Just ended" line can copy its folder path.
 - Claude Code sessions window: the copied report names the sessions' own names.
 - `deploys snooze <project> --until`: the end is stored exactly as given (it could be one second late)
 - Claude Code sessions window: the Templates menu can remember the typed message as an own template.

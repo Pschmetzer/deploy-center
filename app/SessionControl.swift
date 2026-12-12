@@ -1518,6 +1518,10 @@ struct SessionControlView: View {
                                     if let c = SessionControlText.resumeCommand(e) {
                                         Button(L("Copy the command to resume it", "Befehl zum Fortsetzen kopieren")) { Pasteboard.copy(c) }
                                     }
+                                    // And its folder path (IDEEN-31 5), as on a running row; not in demo mode.
+                                    if let p = SessionControlText.copyablePath(e, demo: Demo.on) {
+                                        Button(L("Copy the folder path", "Ordnerpfad kopieren")) { Pasteboard.copy(p) }
+                                    }
                                 }
                         }
                     }
