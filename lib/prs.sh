@@ -4,13 +4,14 @@
 #   deploys prs [--json]                                  the open pull requests you wrote, with what blocks each one
 #   deploys prs run --yes [--dry-run]                     one pass: resolve conflicts, bring branches up to date, merge
 #   deploys prs schedule on|off                           that pass every 5 minutes (launchd); the first one only reports
-#   deploys prs set autoResolve|autoMerge|mergeWithoutChecks on|off
+#   deploys prs set autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks on|off   (ignoreChecks: merge mergeable PRs even when checks are red or never run, e.g. Actions billing-locked)
 #   deploys prs set perRun|perDay|mergesPerRun <n>        caps (0 = no cap)
 #   deploys prs set readyDrafts on|off                    drafts are marked ready, then checked and merged like the rest
 #   deploys prs allow|deny|unlist <owner/name>            limit it to some repos, or leave some out
 #   deploys prs check <owner/name> "<command>"|off        check on this Mac instead of CI, then merge (lib/prscheck.sh)
 #
-# One GraphQL search (is:pr is:open author:@me) covers every repo, so nothing has to be configured to see them.
+# One GraphQL search (is:pr is:open author:@me, every page) covers every repo, so nothing has to be configured to see
+# them; past GitHub's 1000 search results the search is split by creation time.
 # The settings live in prs.json in the config folder (never in a repo): {"autoResolve":false,"autoMerge":false,
 # "mergeWithoutChecks":false,"perRun":2,"perDay":8,"mergesPerRun":10,"allow":[],"deny":[]}. Both automatic parts are
 # off until you turn them on. What a pass did is in prs-state.json and in the journal. The pass itself (resolving with
@@ -37,7 +38,7 @@ prs_conf() {  # the settings with their defaults; a number that is not one falls
   { cat "$PRS_FILE" 2>/dev/null || echo '{}'; } | jq -c '(if type == "object" then . else {} end) as $f
     | def n($k; $d): ($f[$k] | if type == "number" and . >= 0 then floor else $d end);
       def b($k): ($f[$k] == true);
-      {autoResolve: b("autoResolve"), autoMerge: b("autoMerge"), mergeWithoutChecks: b("mergeWithoutChecks"), readyDrafts: b("readyDrafts"),
+      {autoResolve: b("autoResolve"), autoMerge: b("autoMerge"), mergeWithoutChecks: b("mergeWithoutChecks"), ignoreChecks: b("ignoreChecks"), readyDrafts: b("readyDrafts"),
        perRun: n("perRun"; 2), perDay: n("perDay"; 8), mergesPerRun: n("mergesPerRun"; 10),
        allow: ([$f.allow[]? | strings] | unique), deny: ([$f.deny[]? | strings] | unique),
        localCheck: ($f.localCheck | if type == "object" then with_entries(select(.value | type == "object" and (.run | type == "string"))) else {} end)}' 2>/dev/null \
@@ -58,24 +59,58 @@ query($q:String!,$after:String){viewer{login} search(type:ISSUE,query:$q,first:1
 GRAPHQL
 }
 
-# The raw answer of GitHub, or {"error": "…"}.
-prs_fetch() {
-  # Pages of 100, up to PRS_PAGES (10, GitHub search stops at 1000): more than 100 open pull requests are all seen.
-  local out page all="" after="" i=0
+# One search, every page: prints {viewer, search: {issueCount, nodes}}, plus pageError when a later page failed (the pages
+# read so far are kept), or {"error": "…"} when the first failed. Oldest first (sort:created-asc), so a pull request
+# updated while the pages are read does not jump to a page already read, and a new one lands on the last page.
+prs_iso() { jq -rn --argjson t "$1" '$t | todate'; }   # epoch seconds -> 2026-01-01T00:00:00Z
+prs_fetch_query() {  # <search query>
+  local page all="" after="" i=0 err=""
   while [ "$i" -lt "${PRS_PAGES:-10}" ]; do
-    if page="$(gh api graphql -f query="$(prs_query)" -f q="is:pr is:open author:@me archived:false sort:updated-desc" ${after:+-f after="$after"} 2>&1)" \
+    if page="$(gh api graphql -f query="$(prs_query)" -f q="$1" ${after:+-f after="$after"} 2>&1)" \
        && jq -e '.data.search' >/dev/null 2>&1 <<<"$page"; then
       if [ -z "$all" ]; then all="$(jq -c '.data' <<<"$page")"
-      else all="$(jq -c --argjson p "$(jq -c '.data.search.nodes' <<<"$page")" '.search.nodes += $p' <<<"$all")"; fi
+      else all="$(printf '%s\n%s\n' "$all" "$page" | jq -sc '.[0].search.nodes += .[1].data.search.nodes | .[0]')"; fi
       jq -e '.data.search.pageInfo.hasNextPage == true' >/dev/null 2>&1 <<<"$page" || break
       after="$(jq -r '.data.search.pageInfo.endCursor' <<<"$page")"; i=$((i + 1))
-    else out="$page"; all=""; break; fi
+    else err="$(printf '%s' "$page" | head -c 300)"; [ -n "$err" ] || err="no answer from gh"; break; fi
   done
-  if [ -n "$all" ]; then
-    printf '%s\n' "$all"
-  else
-    jq -cn --arg e "$(printf '%s' "$out" | head -c 300)" '{error: (if $e == "" then "no answer from gh" else $e end)}'
+  if [ -z "$all" ]; then jq -cn --arg e "${err:-no answer from gh}" '{error: $e}'
+  elif [ -n "$err" ]; then jq -c --arg e "$err" '.pageError = $e' <<<"$all"
+  else printf '%s\n' "$all"; fi
+}
+
+# The raw answer of GitHub, or {"error": "…"}. Pages of 100 (PRS_PAGES, 10), so far more than 100 open pull requests are
+# seen. GitHub's search stops at 1000 results: when there are more (or more than PRS_PAGES pages), the search is split by
+# creation time (created:a..b) and halved until each part fits, so every open pull request is reached. Each pull request
+# once (by url), recently updated first.
+prs_fetch() {
+  local q="is:pr is:open author:@me archived:false sort:created-asc" all one parts r from to mid n=0 cap
+  all="$(prs_fetch_query "$q")"
+  jq -e '.error' >/dev/null 2>&1 <<<"$all" && { printf '%s\n' "$all"; return 0; }
+  cap=$(( ${PRS_PAGES:-10} * 100 )); [ "$cap" -le 1000 ] || cap=1000
+  if jq -e '(.search.issueCount // 0) > (.search.nodes | length)' >/dev/null 2>&1 <<<"$all" && ! jq -e '.pageError' >/dev/null <<<"$all"; then
+    # Parts as from..to in epoch seconds, oldest first; at most PRS_PARTS (64) searches, so a wrong count cannot loop.
+    parts="1199145600..$(( $(prs_now) + 86400 ))"
+    while [ -n "$parts" ] && [ "$n" -lt "${PRS_PARTS:-64}" ]; do
+      r="${parts%% *}"; [ "$parts" = "$r" ] && parts="" || parts="${parts#* }"; n=$((n + 1))
+      from="${r%..*}"; to="${r#*..}"
+      one="$(PRS_PAGES=1 prs_fetch_query "$q created:$(prs_iso "$from")..$(prs_iso "$to")")"
+      if jq -e '.error' >/dev/null 2>&1 <<<"$one"; then all="$(jq -c --arg e "$(jq -r .error <<<"$one")" '.pageError = $e' <<<"$all")"; continue; fi
+      if jq -e --argjson c "$cap" '(.search.issueCount // 0) > $c' >/dev/null <<<"$one" && [ $((to - from)) -gt 1 ]; then
+        mid=$(( (from + to) / 2 )); parts="$from..$mid $((mid + 1))..$to${parts:+ $parts}"; continue
+      fi
+      if jq -e '.search.pageInfo.hasNextPage == true' >/dev/null 2>&1 <<<"$one"; then
+        one="$(prs_fetch_query "$q created:$(prs_iso "$from")..$(prs_iso "$to")")"
+        if jq -e '.error' >/dev/null 2>&1 <<<"$one"; then all="$(jq -c --arg e "$(jq -r .error <<<"$one")" '.pageError = $e' <<<"$all")"; continue; fi
+      fi
+      all="$(printf '%s\n%s\n' "$all" "$one" | jq -sc '.[0].search.nodes += .[1].search.nodes | .[0]')"
+      if jq -e '.pageError' >/dev/null 2>&1 <<<"$one"; then all="$(jq -c --arg e "$(jq -r .pageError <<<"$one")" '.pageError = $e' <<<"$all")"; fi
+    done
+    [ -z "$parts" ] || all="$(jq -c '.pageError = "more than PRS_PARTS searches were needed; the newest may be missing"' <<<"$all")"
   fi
+  jq -c '.search.nodes |= (reduce .[] as $n ({seen: {}, out: []};
+      ($n.url // "\($n.repository.nameWithOwner // "")#\($n.number // "")") as $k
+      | if .seen[$k] then . else .seen[$k] = true | .out += [$n] end) | .out | group_by(.updatedAt // "") | reverse | add // [])' <<<"$all"
 }
 
 # jq: the rows. In: {data, conf}. A repo outside allow (when allow is set) or in deny is left out.
@@ -91,6 +126,7 @@ prs_rows_jq() {
       elif .mergeable != "MERGEABLE" then ["unknown", "GitHub is still computing whether it merges"]
       elif .reviewDecision == "CHANGES_REQUESTED" then ["changes", "changes requested"]
       elif $c.localCheck[$repo] != null then ["queued", "waits for the local check on this Mac"]
+      elif $c.ignoreChecks and (.mergeStateStatus == "CLEAN" or .mergeStateStatus == "UNSTABLE" or .mergeStateStatus == "HAS_HOOKS" or .mergeStateStatus == "BLOCKED") then ["ready", "ready to merge (checks ignored)"]
       elif $ci == "FAILURE" or $ci == "ERROR" then ["red", "checks failed"]
       elif $ci == "PENDING" or $ci == "EXPECTED" then ["pending", "checks are running"]
       elif .mergeStateStatus == "BEHIND" then ["behind", "\(.baseRefName) moved on; the branch needs it"]
@@ -114,15 +150,17 @@ prs_report() {  # the whole answer as JSON
   if jq -e '.error' >/dev/null <<<"$data"; then errors="$(jq -c '[{error: .error}]' <<<"$data")"
   else
     user="$(jq -r '.viewer.login // ""' <<<"$data")"
+    errors="$(jq -c '[if .pageError then {error: "only part of the list was read: \(.pageError)"} else empty end]' <<<"$data")"
     rows="$(jq -c --argjson c "$conf" "{data: ., conf: \$c} | $(prs_rows_jq)" <<<"$data")"
   fi
   prs_scheduled && sched=true
   # "resolving": a pass holds the lock and names the pull request it works on.
   local running='null'
   [ -d "$CONFIG_DIR/locks/prs" ] && running="$(jq -c '.running // null' <<<"$state")"
-  jq -n --argjson rows "$rows" --argjson errors "$errors" --argjson conf "$conf" --argjson now "$now" \
+  # The rows on stdin: thousands of them are too long for an argument (128 KB per argument on Linux, 1 MB in all on macOS).
+  jq --argjson errors "$errors" --argjson conf "$conf" --argjson now "$now" \
      --argjson st "$state" --arg user "$user" --argjson sched "$sched" --argjson running "$running" '
-    def cnt($s): [$rows[] | select(.state == $s)] | length;
+    . as $rows | def cnt($s): [$rows[] | select(.state == $s)] | length;
     ([$st.events[]? | select((.at // 0) >= $now - 86400)]) as $day
     | {at: ($now | todate), user: $user, settings: $conf, schedule: $sched, running: $running,
        firstRunPending: ($st.firstRunPending == true), errors: $errors,
@@ -133,7 +171,7 @@ prs_report() {  # the whole answer as JSON
                  resolvedToday: ([$day[] | select((.kind == "resolve" or .kind == "update") and .result == "pushed")] | length),
                  failedToday: ([$day[] | select(.result == "failed")] | length)},
        conflicts: [$rows[] | select(.state == "conflict")],
-       prs: $rows, lastRun: ($st.lastRun // null), events: ($day | sort_by(-.at) | .[0:30])}'
+       prs: $rows, lastRun: ($st.lastRun // null), events: ($day | sort_by(-.at) | .[0:30])}' <<<"$rows"
 }
 
 prs_print() {  # stdin: the JSON of prs_report
@@ -149,13 +187,13 @@ prs_print() {  # stdin: the JSON of prs_report
 prs_set() {  # prs_set <key> <value>
   local v
   case "$1" in
-    autoResolve|autoMerge|mergeWithoutChecks|readyDrafts)
+    autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks|readyDrafts)
       case "${2:-}" in on|true|1) v=true ;; off|false|0) v=false ;; *) die_usage "deploys prs set $1 on|off" ;; esac
       prs_conf | jq --arg k "$1" --argjson v "$v" '.[$k] = $v' | prs_save ;;
     perRun|perDay|mergesPerRun)
       [[ "${2:-}" =~ ^[0-9]{1,4}$ ]] || die_usage "deploys prs set $1 <number, 0-9999 (0 = no cap)>"
       prs_conf | jq --arg k "$1" --argjson v "$((10#$2))" '.[$k] = $v' | prs_save ;;
-    *) die_usage "deploys prs set autoResolve|autoMerge|mergeWithoutChecks|readyDrafts on|off | perRun|perDay|mergesPerRun <n>" ;;
+    *) die_usage "deploys prs set autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks|readyDrafts on|off | perRun|perDay|mergesPerRun <n>" ;;
   esac
   prs_conf | jq -r '"Resolve: \(if .autoResolve then "on" else "off" end), merge: \(if .autoMerge then "on" else "off" end), without checks: \(if .mergeWithoutChecks then "yes" else "no" end), caps: \(.perRun) per pass, \(.perDay) per day, \(.mergesPerRun) merges per pass"'
 }

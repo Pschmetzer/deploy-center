@@ -28,7 +28,9 @@ expect "a Vercel price per minute without minutes: the share" "$(jq -r '.entries
 # the plain timeline is unchanged
 expect "without --cost: no cost fields" "$( (. lib/insights.sh; timeline_from "$now" 14 "" 50 <<<"$journal") | jq -c '[.entries[0] | has("costUsd"), has("seconds")]')" '[false,false]'
 # the command: no Vercel here, a price for Render
-printf '%s\n' "$journal" | sed "s/2027-01-0[89]/$(date -u +%Y-%m-%d)/" > "$DEPLOYS_JOURNAL"
+# yesterday, not today: the journal lines are at 08:00 to 10:00, which lie ahead of now when this runs earlier in the day (UTC)
+yday="$(date -u -d "@$(( $(date +%s) - 86400 ))" +%Y-%m-%d 2>/dev/null || date -u -r "$(( $(date +%s) - 86400 ))" +%Y-%m-%d)"
+printf '%s\n' "$journal" | sed "s/2027-01-0[89]/$yday/" > "$DEPLOYS_JOURNAL"
 out="$(DEPLOYS_RENDER_USD_PER_MIN=0.5 cli timeline --days 3 --cost)"
 has "text: the price of a build" "$out" "api (Render) ~\$1"
 has "text: the footer" "$out" "Cost: about \$1.5"

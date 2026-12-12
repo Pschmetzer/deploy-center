@@ -125,8 +125,20 @@ holding an open pull request, stopped (limit, error, cut off) or showing a tool 
 The threshold is also a stepper (1 to 48 hours) in Settings; it reads and writes `idleHours` in `desktop-sessions.json`, so the CLI, the MCP server and the menu use the same value and the other keys (`labels`, `stoppedMin`) stay.
 
 Ending only stops the process, which frees memory. It never writes the app's JSON and never sets `isArchived`:
-archiving in the sidebar stays with the Claude app. There is no timer, LaunchAgent or loop; nothing runs unless you
+archiving is not done by ending. There is no timer, LaunchAgent or loop; nothing runs unless you
 (or a client you confirmed) ask.
+
+#### Archiving (a queue, then the Claude app)
+
+Deploy Center does not write the Claude app's files. The capsule "Claude: N done, ready to archive" in the main window
+(and `deploys desktop-sessions archive <local_id…>|--finished`, MCP `deploys_desktop_archive`) only writes a queue,
+`archive-queue.json` in the config folder, and only for finished sessions (all pull requests merged or closed; never
+running, waiting, pinned, stopped or with an open pull request). `deploys desktop-sessions archive --prompt` prints the
+prompt (ids only, at most 20) that archives the queued sessions of the signed-in account with the Claude app's own
+tool; the capsule opens it as a new Claude draft (`claude://code/new?q=…`), you send it, and Claude asks you before it
+archives. Sessions of an account that is not signed in stay queued. `archive --status` shows each entry as pending or
+archived (read from the session's own file, read-only). Undo: Claude's Archived list → Restore. Deploy Center has no
+timer for any of this.
 
 Where it reads: `~/Library/Application Support/Claude/claude-code-sessions/<account>/<org>/local_*.json`, one file
 per desktop session (title, folder, branch, pull requests, last activity, archived or not). Only `local_*.json` is
