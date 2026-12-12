@@ -266,6 +266,12 @@ function failure(args: string[], r: RunResult): DeploysError {
   return new DeploysError(classify(r.stderr), msg.replace(/^Error:\s*/gm, ""));
 }
 
+export interface WaitingChanges {
+  why: string | null;
+  diff: string | null;
+  diffError: string | null;
+}
+
 export interface JsonResult<T> {
   data: T;
   // Set when deploys answered but also said some of it could not be read (exit code 1 with a list).
@@ -520,6 +526,22 @@ export async function deployPreview(ref: string): Promise<DeployPreview | null> 
 // The last lines of the newest build log (deploys logs). Raw: mask it before it leaves Raycast.
 export function buildLog(ref: string, lines = 200): Promise<string> {
   return runText(["logs", ref, String(lines)], TIMEOUT.read);
+}
+
+// What waits for one project: why it counts as changed (`deploys explain`) and the commits and files between what is
+// live and the branch (`deploys diff`). Reads only. One of the two may fail and the other is still shown; both failing
+// is an error.
+export async function waitingChanges(ref: string): Promise<WaitingChanges> {
+  const [why, diff] = await Promise.allSettled([
+    runText(["explain", ref], TIMEOUT.read),
+    runText(["diff", ref], TIMEOUT.read),
+  ]);
+  if (why.status === "rejected" && diff.status === "rejected") throw diff.reason;
+  return {
+    why: why.status === "fulfilled" ? why.value.trim() || null : null,
+    diff: diff.status === "fulfilled" ? diff.value : null,
+    diffError: diff.status === "rejected" ? ((diff.reason as Error)?.message ?? String(diff.reason)) : null,
+  };
 }
 
 export function releaseNotes(ref: string): Promise<string> {

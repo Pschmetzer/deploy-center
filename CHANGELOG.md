@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Raycast: **Show Waiting Changes** (⌘⇧W in Waiting Deploys and Search Projects) shows why a project counts as changed and the commits and files that are not live yet, read-only.
 - VS Code: **Show Waiting Changes** opens, for a waiting project, why it counts as changed and the commits and files that are not live yet (`deploys explain` and `deploys diff`), read-only.
 - Railway: a list cut after 20 pages of projects (over 1000) says so on stderr instead of ending without a word.
 - Heroku and Firebase Hosting: `url` and the address after a Heroku restart read the one app or site instead of every page of the list (one call instead of up to 20).
