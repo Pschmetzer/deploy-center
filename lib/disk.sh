@@ -170,9 +170,10 @@ disk_measure_one() {  # disk_measure_one <id> <seconds> <dir>
         if [ "$to" = 0 ]; then kb=$(( kb - ${o% *} )); [ "$kb" -ge 0 ] || kb=0; else kb=0; fi
       fi ;;
   esac
-  jq -nc --arg id "$id" --argjson kb "${kb:-0}" --argjson to "${to:-0}" --argjson parts "$parts" \
+  local old=0; [ "$id" != xcode ] || old="$(disk_xcode_old_kb)"  # here: inside this category's time limit
+  jq -nc --arg id "$id" --argjson kb "${kb:-0}" --argjson to "${to:-0}" --argjson parts "$parts" --argjson old "${old:-0}" \
     --argjson paths "$(printf '%s\n' "${paths[@]+"${paths[@]}"}" | sed "s#^$HOME#~#" | jq -Rsc 'split("\n") | map(select(length > 0))')" \
-    '{id:$id, kb:$kb, timedOut:($to == 1), paths:$paths, parts:$parts}' > "$dir/$id.json.tmp" && mv -f "$dir/$id.json.tmp" "$dir/$id.json"
+    '{id:$id, kb:$kb, timedOut:($to == 1), paths:$paths, parts:$parts} + (if $id == "xcode" then {oldKB:$old} else {} end)' > "$dir/$id.json.tmp" && mv -f "$dir/$id.json.tmp" "$dir/$id.json"
 }
 
 # Measures every category at once; writes and prints the report.
@@ -209,11 +210,11 @@ disk_measure() {
   mkdir -p "$DISK_DIR"
   # A category that ran out of time keeps the number of the last report that had one (marked stale).
   local prev='{}'; [ ! -f "$DISK_DIR/report.json" ] || prev="$(jq -c '[.categories[]? | select((.timedOut | not) or .stale) | {key:.id, value:.kb}] | from_entries' "$DISK_DIR/report.json" 2>/dev/null || echo '{}')"
-  printf '%s' "$cats" | jq -sc --argjson time "$(disk_now)" --arg df "$df_line" --argjson prev "$prev" --argjson xo "$(disk_xcode_old_kb)" '
+  printf '%s' "$cats" | jq -sc --argjson time "$(disk_now)" --arg df "$df_line" --argjson prev "$prev" '
     map(if .timedOut and ($prev[.id] != null) then .kb = $prev[.id] | .stale = true else . end) |
     map(.freeableKB = (if .action != "auto" then 0
       elif .id == "docker" then ([.parts[] | select(.name == "Build Cache" or .name == "Images") | .reclaimableKB] | add // 0)
-      elif .id == "xcode" then $xo elif .id == "simulators" or .id == "tmp" then 0 else .kb end)) |
+      elif .id == "xcode" then (.oldKB // 0) elif .id == "simulators" or .id == "tmp" then 0 else .kb end)) |
     ($df | split(" ") | map(tonumber? // 0)) as $d |
     {time:$time, diskKB:($d[0] // 0), usedKB:($d[1] // 0), freeKB:($d[2] // 0), measuredKB:(map(.kb) | add // 0),
      autoKB:(map(.freeableKB) | add // 0), categories:.} |

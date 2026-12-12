@@ -78,6 +78,7 @@ expect "docker parts parsed" "$(echo "$out" | jq -r '.categories[] | select(.id 
 expect "docker freeable is build cache + images, not volumes" "$(echo "$out" | jq '.categories[] | select(.id == "docker") | .freeableKB')" "$((1048576 + 1572864))"
 expect "huggingface stays" "$(echo "$out" | jq -r '.categories[] | select(.id == "huggingface") | .action')" never
 expect "transcripts: by you, hint names cleanupPeriodDays" "$(echo "$out" | jq -r '.categories[] | select(.id == "claude-projects") | .action + " " + (.hint | test("cleanupPeriodDays") | tostring)')" "manual true"
+expect "xcode: only folders unchanged for 7 days count as freeable" "$(echo "$out" | jq -r '.categories[] | select(.id == "xcode") | (.freeableKB >= 400 and .freeableKB < .kb)')" true
 expect "first report is not cached" "$(echo "$out" | jq .cached)" false
 expect "second report comes from the cache" "$(cli disk --json | jq .cached)" true
 expect "text report" "$(cli disk | grep -c 'deploys disk free')" 1
