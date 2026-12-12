@@ -59,3 +59,10 @@ import Foundation
     expect("31-7 demo", SessionControlText.folderPaths([a], demo: true) ?? "nil", "nil")
     expect("31-7 none", SessionControlText.folderPaths([e], demo: false) ?? "nil", "nil")
 }
+
+@MainActor func suite_round31_long() {
+    // 8: over eight hours since the start.
+    let now = Int(Date().timeIntervalSince1970)
+    let long = controlSession20("l", extra: ",\"startedAt\":\(now - 9 * 3600)"), short = controlSession20("s", extra: ",\"startedAt\":\(now - 600)")
+    expect("31-8 is:long", [long, short, controlSession20("n")].filter { SessionControlText.matches($0, "is:long") }.map(\.session), ["l"])
+}
