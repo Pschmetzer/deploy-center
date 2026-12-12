@@ -177,6 +177,7 @@
 #   deploys more [--json]                     the extra commands (lib/x-*.sh): what each does and its usage
 #   deploys owners [list] | set <p> <owner> | remove <p>   who looks after which project (owners.json)
 #   deploys tips [--all] [--json]             one hint per call on a command this Mac has never used
+#   deploys worktree-deps <worktree>|--hook   a worktree gets the main checkout's node_modules as an APFS clone (same lockfile, macOS)
 #   deploys control list|send|abort|clean   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
 #   deploys slowbuilds [--days 30] [--threshold 40]   projects whose newest builds are much slower than usual (journal)
 #   deploys report [--week|--month] [--json|--csv]   the week or the month: deploys, failures, build minutes, savings (journal)
@@ -983,7 +984,6 @@ CHANGED_RULE='map(. + {building: (.phase == "queued" or .phase == "building")})
   # The branch is behind what is live (live came from newer commits): deploying it would go back.
   and (.compareStatus != "behind")
   and (if .lastSha and .headSha then .lastSha != .headSha else (.headAt // 0) > (.lastAt // 0) end))})'
-
 
 # Projects without a git repo to compare with: a service built from an image, or a repo on a host
 # deploys cannot read (Bitbucket). noRepo says why; null for every other project. Such a project
