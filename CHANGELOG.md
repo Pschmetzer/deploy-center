@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `deploys prs`: Claude's fix can now run the repo's check (the packages are cloned into its worktree, the check's own commands are allowed), and nothing is pushed until the check passes on this Mac too and no secret-like file is in it. An attempt counts only when Claude could run.
+
 - `deploys prs check`: a merge GitHub refuses (review required, a rule) is no longer built again every five minutes (a rule holds it at once, another error after the second try, for 6 h or until a new push); a branch that must be up to date first is updated; a status GitHub does not take is said and notified; the failure text names the real error line.
 
 - `deploys prs check`: one build for up to 50 pull requests by default (`--batch` up to 200; old settings with the former default 5 get 50), and a red group is bisected to the pull request that breaks it instead of checking them one by one. Each base branch is checked on its own, so a red feature branch no longer holds a repo's pull requests against main. A pull request opened after the base broke is tried as its fix in the next pass, and a base that stays red costs no new build. `deploys prs` reads every page in order of creation and, past GitHub's 1000 search results, splits the search by creation time so every open pull request is seen; a page that fails keeps the others.
