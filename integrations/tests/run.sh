@@ -153,6 +153,9 @@ case "\$*" in
   "timeline --days "*" --json") echo '{"days":3,"project":null,"total":2,"shown":2,"entries":[{"kind":"failed"},{"kind":"deploy"}]}' ;;
 "recovery --days "*" --json") echo '{"days":30,"open":1,"outages":[{"name":"api","open":true}]}' ;;
 "freeze status --json") echo '{"configured":false,"closedNow":false,"reason":null,"rules":[]}' ;;
+"morning --hours "*" --json --no-notify --no-file"|"morning --hours "*" --json --no-notify --no-file --offline") printf '%s\n' '{"hours":'"\$3"',"deployed":[{"name":"app-web","msg":"fix\u001b[2J"}],"failed":[],"merged":[],"waiting":null,"onCall":"team-web"}' ;;
+"prs --json") echo '{"user":"someone","summary":{"open":2,"conflicts":1,"ready":1},"conflicts":[{"repo":"acme/web","number":7,"state":"conflict"}]}' ;;
+
 "compare "*" --json") [ "\$#" = 4 ] && echo '[{"field":"platform","a":"vercel","b":"vercel","differs":false},{"field":"live commit","a":"abc1234","b":"def5678","differs":true}]' ;;
 "zones --days "*" --json"|"zones --days "*" --zones "*" --json") echo '{"configured":true,"zones":["Europe/Berlin","UTC"],"closed":[{"reason":"Friday afternoon"}]}' ;;
 "zones --at "*) echo '{"at":1797098400,"here":{"zone":"UTC","local":"2026-12-12 18:00"},"zones":{"UTC":"Sat 2026-12-12 18:00"},"window":{"configured":true,"closed":true,"reason":"weekend"}}' ;;

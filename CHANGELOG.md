@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- MCP: `deploys_morning` (what happened overnight, without a notification or a file) and `deploys_prs` (your open pull requests and what blocks each), both read-only.
 - MCP: five more read-only tools: `deploys_compare` (two projects side by side), `deploys_zones` (the deploy window in the team's time zones), `deploys_oncall`, `deploys_owners` and `deploys_limits`.
 - `scripts/check-docs.py` warns about a line under `## Unreleased` in CHANGELOG.md longer than 500 characters, so the release notes in the update dialog stay readable
 - MCP server: `deploys_insight(report, days?, project?)` gives agents the journal's analyses: failing, flaky, slow builds, build times, best time, overdue, outages, pairs, bursts, by platform, after hours, SLO, trend and heatmap. Read-only and offline.
