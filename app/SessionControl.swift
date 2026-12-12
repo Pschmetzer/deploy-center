@@ -127,12 +127,31 @@ enum SessionControlText {
                   "Beim nächsten Schritt hört die Sitzung mit der Arbeit auf und berichtet, was sie getan hat. Nichts wird gewaltsam beendet.\nGerade: \(doing)"))
     }
 
+    /// The line after "Ask to stop". A waiting session takes no step, so it does not read the stop yet; say so.
+    static func stopDone(_ s: ControlSession) -> String {
+        let name = Demo.mask(s.folder)
+        guard s.state == "waiting" else { return L("\(name) was asked to stop and report.", "\(name) soll anhalten und berichten.") }
+        return L("\(name) is waiting for input: the stop is queued, but it is only read once the session goes on (answer it in its terminal).",
+                 "\(name) wartet auf eine Eingabe: Der Stopp ist vorgemerkt, wird aber erst gelesen, wenn die Sitzung weitermacht (in ihrem Terminal antworten).")
+    }
+
+    /// What to do when the list cannot be read; `deploys doctor` names what is missing.
+    static func failedHint(_ error: String) -> String {
+        let e = error.lowercased()
+        if e.contains("jq") && (e.contains("not found") || e.contains("required") || e.contains("install")) {
+            return L("jq is missing: install it (brew install jq), then press Reload.", "jq fehlt: installieren (brew install jq), dann Neu laden.")
+        }
+        return L("Run “deploys doctor” in a terminal; it names what is missing. Then press Reload.",
+                 "„deploys doctor“ im Terminal ausführen; das nennt, was fehlt. Dann Neu laden.")
+    }
+
     /// The question before every stuck session is asked to stop (IDEEN-26 3), naming each. Nil for fewer than two
     /// (one has its own button).
     static func stopAllQuestion(_ live: [ControlSession]) -> (title: String, info: String)? {
         let stuck = live.filter { $0.live && $0.stuck }
         guard stuck.count >= 2 else { return nil }
-        let names = stuck.map { "• " + Demo.mask($0.folder) }.joined(separator: "\n")
+        // With what each one does now, so one that is in the middle of a change is seen before the click.
+        let names = stuck.map { "• " + Demo.mask($0.folder) + " – " + (bash($0) ?? lastStep($0) ?? state($0)) }.joined(separator: "\n")
         return (L("Ask \(stuck.count) stuck sessions to stop?", "\(stuck.count) hängende Sitzungen stoppen lassen?"),
                 L("At its next step each stops its work and reports what it has done. Nothing is ended by force.\n\(names)",
                   "Beim nächsten Schritt hört jede mit der Arbeit auf und berichtet, was sie getan hat. Nichts wird gewaltsam beendet.\n\(names)"))
@@ -1203,14 +1222,18 @@ final class SessionControlStore: ObservableObject {
     }
 
     func refresh() async {
-        guard UserDefaults.standard.object(forKey: LocalSessionsMonitor.key) as? Bool ?? true else { return }
+        // With the Claude Code line off, only the open window reads (it was empty for good otherwise), and nothing is announced.
+        let lineOn = UserDefaults.standard.object(forKey: LocalSessionsMonitor.key) as? Bool ?? true
+        guard lineOn || windowOpen else { return }
         do {
             let s = try await Tool.json(["control", "list", "--json"], as: [ControlSession].self, timeout: 30)
             if s != sessions { sessions = s }
             failed = nil; loaded = true; loadedAt = Date()
-            tellEnded(s, muted: muted)
-            tellLongWaiting(s, muted: muted)
-            tellMemory(SessionControlText.live(s))
+            if lineOn {
+                tellEnded(s, muted: muted)
+                tellLongWaiting(s, muted: muted)
+                tellMemory(SessionControlText.live(s))
+            }
             let keep = SessionControlText.pruneMuted(muted, live: SessionControlText.live(s))
             if keep != muted { muted = keep; UserDefaults.standard.set(Array(keep), forKey: "sessionControlMuted") }
             let ids = Set(SessionControlText.live(s).map(\.session))
@@ -1220,8 +1243,10 @@ final class SessionControlStore: ObservableObject {
                 labels = labels.filter { !gone.contains($0.key) }; UserDefaults.standard.set(labels, forKey: "sessionControlLabels")
                 pinned = pinned.subtracting(gone); UserDefaults.standard.set(Array(pinned), forKey: "sessionControlPinned")
             }
-            tell(s)
-            tellAsking(s)
+            if lineOn {
+                tell(s)
+                tellAsking(s)
+            }
         } catch {
             // The last list stays, grey, with its age (IDEEN-18 6); it is no longer counted or announced.
             failed = LogTools.maskSecrets(error.localizedDescription); loaded = true
@@ -1321,9 +1346,9 @@ final class SessionControlStore: ObservableObject {
 
     /// True when `control send` took it; the message sheet keeps the text as a draft otherwise.
     @discardableResult
-    func send(_ s: ControlSession, text: String) async -> Bool {
+    func send(_ s: ControlSession, text: String, reread: Bool = true) async -> Bool {
         let ok = await act(["control", "send", s.session, text], done: L("Message sent to \(Demo.mask(s.folder)); it arrives at the next step.",
-                                                               "Nachricht an \(Demo.mask(s.folder)) gesendet; sie kommt beim nächsten Schritt an."))
+                                                               "Nachricht an \(Demo.mask(s.folder)) gesendet; sie kommt beim nächsten Schritt an."), reread: reread)
         if ok { lastSent[s.session] = (text, Date()); sentTools[s.session] = s.tools ?? 0 }
         return ok
     }
@@ -1342,9 +1367,11 @@ final class SessionControlStore: ObservableObject {
         if SessionControlText.looksSecret(text) && !Self.confirmSecret() { return }
         var failed: [(String, String)] = []
         for s in targets {
-            if await !send(s, text: text) { failed.append((Demo.mask(s.folder), message ?? "")) }
+            if await !send(s, text: text, reread: false) { failed.append((Demo.mask(s.folder), message ?? "")) }
         }
         message = SessionControlText.sendAllSummary(total: targets.count, failed: failed)
+        // One read for the whole round, not one after each session.
+        await refresh()
     }
 
     /// Asks every stuck session to stop and report (IDEEN-26 3), after one question that names them all.
@@ -1360,10 +1387,11 @@ final class SessionControlStore: ObservableObject {
         var asked = 0
         var failed: [(folder: String, error: String)] = []
         for s in targets {
-            if await act(["control", "send", s.session, "--stop"], done: "") { asked += 1 }
+            if await act(["control", "send", s.session, "--stop"], done: "", reread: false) { asked += 1 }
             else { failed.append((s.folder, message ?? "")) }
         }
         message = SessionControlText.stopAllSummary(asked: asked, total: targets.count, failed: failed)
+        await refresh()
     }
 
     /// Asks first: the session stops what it is doing at its next step (IDEEN-18 3).
@@ -1375,8 +1403,7 @@ final class SessionControlStore: ObservableObject {
         a.addButton(withTitle: L("Ask to stop", "Stoppen lassen")).hasDestructiveAction = true
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertSecondButtonReturn else { return }
-        await act(["control", "send", s.session, "--stop"], done: L("\(Demo.mask(s.folder)) was asked to stop and report.",
-                                                                    "\(Demo.mask(s.folder)) soll anhalten und berichten."))
+        await act(["control", "send", s.session, "--stop"], done: SessionControlText.stopDone(s))
     }
 
     /// The stuck limits in force (IDEEN-20 7); only reads.
@@ -1421,11 +1448,11 @@ final class SessionControlStore: ObservableObject {
     }
 
     @discardableResult
-    private func act(_ args: [String], done: String) async -> Bool {
+    private func act(_ args: [String], done: String, reread: Bool = true) async -> Bool {
         var ok = false
         do { _ = try await Tool.run(args, timeout: 30); message = done; ok = true }
         catch { message = LogTools.maskSecrets(error.localizedDescription) }
-        await refresh()
+        if reread { await refresh() }
         return ok
     }
 }
@@ -1660,7 +1687,10 @@ struct SessionControlView: View {
             }
             if let e = store.failed {
                 HStack(alignment: .top) {
-                    Text(SessionControlText.failedNote(e, loadedAt: store.loadedAt, now: Date())).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(SessionControlText.failedNote(e, loadedAt: store.loadedAt, now: Date())).foregroundStyle(.secondary)
+                        Text(SessionControlText.failedHint(e)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    }
                     Spacer()
                     Button(L("Reload", "Neu laden")) { Task { await store.refresh() } }
                 }
@@ -1772,7 +1802,7 @@ struct SessionControlView: View {
         }
         .padding(16).frame(minWidth: 520, minHeight: 320)
         .navigationTitle(SessionControlText.windowTitle(store.live, paused: SessionControlText.isPaused(until: pausedUntil, now: Date())))
-        .task { await store.refresh() }
+        .task { store.windowOpen = true; store.start(); await store.refresh() }
         .alert(L("Name this session", "Diese Sitzung benennen"), isPresented: Binding(get: { labelFor != nil }, set: { if !$0 { labelFor = nil } })) {
             TextField(L("e.g. Login rework", "z. B. Umbau Login"), text: $labelText)
             Button(L("Cancel", "Abbrechen"), role: .cancel) { labelFor = nil }

@@ -29,7 +29,28 @@ struct AutoshipConfig: Equatable {
         for p in patterns where (try? NSRegularExpression(pattern: p)) == nil {
             return L("Not a valid regular expression: \(p)", "Kein gültiger regulärer Ausdruck: \(p)")
         }
+        // The script tests with jq, which does not know the inline flag w.
+        for p in patterns where Self.hasWordFlag(p) {
+            return L("The deploys script does not know the flag (?w): \(p)", "Das deploys-Skript kennt das Flag (?w) nicht: \(p)")
+        }
         return nil
+    }
+
+    /// Valid here and for jq, but read differently there: \h, \R and \N{…} stand for themselves in the script.
+    var warning: String? {
+        for p in patterns {
+            // Escaped backslashes are taken out first, so "\\h" does not count.
+            let plain = p.replacingOccurrences(of: "\\\\", with: "")
+            for escape in ["\\h"] where plain.contains(escape) {
+                return L("The deploys script reads \(escape) as a plain letter: \(p)", "Das deploys-Skript liest \(escape) als gewöhnlichen Buchstaben: \(p)")
+            }
+        }
+        return nil
+    }
+
+    private static func hasWordFlag(_ p: String) -> Bool {
+        p.replacingOccurrences(of: "\\\\", with: "").replacingOccurrences(of: "\\(", with: "")
+            .range(of: #"\(\?[imsx-]*w"#, options: .regularExpression) != nil
     }
 
     /// True when `new` can deploy something `old` could not: saving that while autoship is on asks for the owner check.
@@ -194,6 +215,7 @@ struct AutoshipSettings: View {
 
             if let p = config.problem { ErrorText(p) }
             else if let saveError { ErrorText(saveError) }
+            if config.problem == nil, let w = config.warning { Text(w).font(.caption).foregroundStyle(Color.warningText) }
             HStack {
                 Button(L("Save", "Sichern")) { Task { await save() } }.disabled(!dirty || config.problem != nil || busy)
                 Button(L("Revert", "Zurücksetzen")) { config = saved; patternText = saved.patterns.joined(separator: "\n"); saveError = nil }.disabled(!dirty)

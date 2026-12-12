@@ -124,15 +124,15 @@ struct VercelProject: Decodable {
         lastSha = l.str("lastSha")
         headSha = l.str("headSha")
         changed = l.bool("changed")
-        pendingCommits = l.num("pendingCommits").map { Int($0) }
-        pendingPRs = l.num("pendingPRs").map { Int($0) }; pendingList = l.obj("pendingList")
-        openPRs = l.num("openPRs").map { Int($0) }
+        pendingCommits = Item.int(l.num("pendingCommits"))
+        pendingPRs = Item.int(l.num("pendingPRs")); pendingList = l.obj("pendingList")
+        openPRs = Item.int(l.num("openPRs"))
         building = l.bool("building")
         pendingPartial = l.bool("pendingPartial")
         oldestPendingAt = l.num("oldestPendingAt")
         rewritten = l.bool("rewritten")
-        openDrafts = l.num("openDrafts").map { Int($0) }
-        openBots = l.num("openBots").map { Int($0) }
+        openDrafts = Item.int(l.num("openDrafts"))
+        openBots = Item.int(l.num("openBots"))
         lastMsg = l.str("lastMsg")
         risk = l.obj("risk")
         latestState = l.str("latestState")
@@ -182,15 +182,15 @@ struct RenderService: Decodable {
         lastSha = l.str("lastSha")
         headSha = l.str("headSha")
         changed = l.bool("changed")
-        pendingCommits = l.num("pendingCommits").map { Int($0) }
-        pendingPRs = l.num("pendingPRs").map { Int($0) }; pendingList = l.obj("pendingList")
-        openPRs = l.num("openPRs").map { Int($0) }
+        pendingCommits = Item.int(l.num("pendingCommits"))
+        pendingPRs = Item.int(l.num("pendingPRs")); pendingList = l.obj("pendingList")
+        openPRs = Item.int(l.num("openPRs"))
         building = l.bool("building")
         pendingPartial = l.bool("pendingPartial")
         oldestPendingAt = l.num("oldestPendingAt")
         rewritten = l.bool("rewritten")
-        openDrafts = l.num("openDrafts").map { Int($0) }
-        openBots = l.num("openBots").map { Int($0) }
+        openDrafts = Item.int(l.num("openDrafts"))
+        openBots = Item.int(l.num("openBots"))
         lastMsg = l.str("lastMsg")
         risk = l.obj("risk")
         latestId = l.str("latestId")
@@ -370,12 +370,21 @@ struct Item: Identifiable {
         // Neither a branch nor a head commit known: no link rather than a guess at "main".
         guard let branch = ref ?? headSha else { return nil }
         let safe = branch.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "#?"))) ?? branch
-        // A GitHub repo is "owner/name"; any other host comes with it ("gitlab.com/group/name").
-        let first = repo.split(separator: "/").first.map(String.init) ?? ""
-        guard first.contains(".") else { return URL(string: "https://github.com/\(repo)/compare/\(live)...\(safe)") }
-        if first == "github.com" { return URL(string: "https://\(repo)/compare/\(live)...\(safe)") }
-        // GitLab (gitlab.com or a self-hosted one); the script only reads those two kinds of host.
-        return URL(string: "https://\(repo)/-/compare/\(live)...\(safe)")
+        // Which host, and how it spells a compare page: the same rule as every other repo link.
+        let path = GitHost(repo: repo) == .github ? "/compare/" : "/-/compare/"
+        return URL(string: GitHost.web(repo) + path + "\(live)...\(safe)")
+    }
+
+    /// A count from the script. Nil for NaN, infinity or an absurd number: `Int(_:)` would trap on those.
+    nonisolated static func int(_ d: Double?) -> Int? {
+        guard let d, d.isFinite, abs(d) < 1e12 else { return nil }
+        return Int(d)
+    }
+
+    /// A platform's deploy state that means it failed ("error", "build_failed", "update_failed" …).
+    nonisolated static func isFailureState(_ raw: String?) -> Bool {
+        let s = (raw ?? "").lowercased()
+        return s.contains("fail") || s == "error"
     }
 
     /// The service's page on Render; Vercel's address needs the team's slug, which the list does not carry.
@@ -412,7 +421,7 @@ func localDay(_ d: Date = Date(), timeZone: TimeZone = .current) -> String {
 }
 
 /// Seconds since 1970; a value past 1e12 is milliseconds (some platforms answer in those).
-func date(_ secs: Double?) -> Date? { secs.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0 > 1e12 ? $0 / 1000 : $0) : nil } }
+func date(_ secs: Double?) -> Date? { secs.flatMap { $0 > 0 && $0 < 1e15 ? Date(timeIntervalSince1970: $0 > 1e12 ? $0 / 1000 : $0) : nil } }
 
 // MARK: - Autofix and auto-deploy allowances, as the rows show them
 
@@ -420,8 +429,7 @@ extension Item {
     /// Any failure the platform reports for the newest deploy: a build failure (`lastFailed`) or one
     /// at runtime (Render update_failed, pre_deploy_failed). For explaining, not for autofix.
     var anyFailure: Bool {
-        if lastFailed { return true }
-        return ["error", "build_failed", "update_failed", "pre_deploy_failed"].contains((lastState ?? "").lowercased())
+        lastFailed || Item.isFailureState(lastState)
     }
 
     /// The newest build failed: what autofix would hand to Claude. The same rule as the script's

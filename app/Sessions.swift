@@ -192,7 +192,13 @@ struct SessionsView: View {
                        "Branches \(r.settings.prefix.isEmpty ? "(alle)" : r.settings.prefix) · wartet nach \(r.settings.wait) Min. · hängt nach \(r.settings.idle) Min. · deploys sessions set …"))
                     .font(.caption).foregroundStyle(.secondary)
             }
+            Text(Self.windowNote(hours: r.settings.hours)).font(.caption).foregroundStyle(.secondary)
         }
+    }
+
+    /// What the list leaves out: everything older than the time window.
+    static func windowNote(hours: Int) -> String {
+        L("Shown: the last \(hours) h; older sessions are hidden.", "Gezeigt: die letzten \(hours) Std.; ältere Sitzungen sind ausgeblendet.")
     }
 
     private var valid: Bool { newRepo.range(of: "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", options: .regularExpression) != nil }

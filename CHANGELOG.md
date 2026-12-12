@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Mac app, search and menus: removing a filter keeps quoted phrases; the match total ignores hidden rows; picking a tab drops a conflicting `platform:`; "More" names the unread errors and has a Copy submenu.
+- Mac app, rows and details: a failed project still shows what waits; details open at once from the last answer; odd counts from a script no longer crash the app; self-managed GitLab hosts without a dot work.
+- Mac app, sessions and Claude: sessions are listed with the Claude Code line off; clearer stop and error texts; Node from version managers is found; config backups are removed after 7 days.
+
 - Notify: PagerDuty (`DEPLOYS_PAGERDUTY_KEY`): a failed deploy opens an incident for its project, the next live one resolves it.
 - GitHub Action: `notify-url` tells a chat (Slack, Discord, Teams, ntfy ...) which deploys started, went live or failed.
 - pre-push hook: `integrations/hooks/install.sh` installs it without losing the hook a repo already has (kept as `pre-push.local`, run first; its "no" still stops the push), `--uninstall` puts the old one back; with husky or lefthook (`core.hooksPath`) it says which line to add instead.

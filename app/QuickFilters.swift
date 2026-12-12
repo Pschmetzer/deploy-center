@@ -116,6 +116,54 @@ enum QuickFilter: CaseIterable {
     }
 }
 
+extension ContentView {
+    /// Where that trigger is switched off: the one place to look, in a few words.
+    static func triggerFix(_ k: String) -> String {
+        switch k {
+        case "workflow": return L("Where to switch off: the workflow file in .github/workflows (remove the push trigger).", "Wo abschalten: die Workflow-Datei in .github/workflows (den Push-Auslöser entfernen).")
+        case "vercel-build": return L("Where to switch off: the “Turn off auto-deploy” button above.", "Wo abschalten: der Knopf „Auto-Deploy ausschalten“ oben.")
+        case "render-build": return L("Where to switch off: the “Turn off auto-deploy” button above.", "Wo abschalten: der Knopf „Auto-Deploy ausschalten“ oben.")
+        case "render-blueprint": return L("Where to switch off: Render dashboard → Blueprint → Auto-sync off.", "Wo abschalten: Render-Dashboard → Blueprint → Auto-Sync aus.")
+        default: return L("Where to switch off: see the details of this trigger.", "Wo abschalten: siehe die Details dieses Auslösers.")
+        }
+    }
+
+    static func triggerName(_ k: String) -> String {
+        switch k {
+        case "workflow": return L("GitHub workflow deploys", "GitHub-Workflow deployt")
+        case "vercel-build": return L("Vercel build from Git", "Vercel-Build von Git")
+        case "render-build": return L("Render build from push", "Render-Build durch Push")
+        case "render-blueprint": return L("Render Blueprint auto-sync", "Render-Blueprint Auto-Sync")
+        default: return unknownCode(k, L("build trigger", "Build-Auslöser"))
+        }
+    }
+
+    /// The rows the search chooses from. Not only idle ones under "Changed only": a row must not
+    /// vanish from the list while it deploys.
+    static func listed(_ items: [Item], onlyChanged: Bool, hidden: (Item) -> Bool) -> [Item] {
+        items.filter { !hidden($0) && (!onlyChanged || ($0.hasNewCommits && $0.deployable)) }
+    }
+
+    /// "More", and how many failures are unread, in words.
+    static func moreTitle(unread: Int) -> String {
+        let more = L("More", "Mehr")
+        guard unread > 0 else { return more }
+        return more + " · " + (unread == 1 ? L("1 error", "1 Fehler") : L("\(unread) errors", "\(unread) Fehler"))
+    }
+
+    /// The preview entry says why it is off.
+    static func previewTitle(count: Int, canPreview: Bool) -> String {
+        let base = L("Preview deploy of the selection (not live)", "Vorschau-Deploy der Auswahl (nicht live)")
+        if count == 0 { return base + L(" – nothing ticked", " – nichts angehakt") }
+        return canPreview ? base : base + L(" – the platform has no preview", " – die Plattform hat keine Vorschau")
+    }
+
+    /// One entry per failed row; `ListKeys.errorText` names the project and masks secrets and demo names.
+    static func errorList(_ items: [Item]) -> String {
+        items.compactMap { i in ListKeys.errorText(i).map { "- \(i.platform.rawValue) · " + $0 } }.joined(separator: "\n")
+    }
+}
+
 extension SearchQuery {
     static func has(_ raw: String, _ token: String) -> Bool {
         raw.split(whereSeparator: { $0.isWhitespace }).contains { $0.lowercased() == token }
@@ -165,16 +213,20 @@ enum ActiveFilters {
 
     /// The search text without one filter. `changed` is no part of it and leaves it as it is.
     static func removing(_ id: String, from raw: String) -> String {
-        let words = raw.split(whereSeparator: { $0.isWhitespace }).map(String.init)
-        let kept = words.filter { w in
-            let one = SearchQuery(w)
+        guard id != "changed" else { return raw }
+        // The search's own tokens, so a quoted phrase stays whole and is never read as an operator.
+        let tokens = SearchQuery.tokens(String(raw.map { $0.isWhitespace ? " " : $0 }))
+        let kept: [String] = tokens.compactMap { t in
+            if t.quoted { return id == "text" ? nil : "\"" + t.text + "\"" }
+            let one = SearchQuery(t.text)
+            let stays: Bool
             switch id {
-            case "platform": return one.platform == nil
-            case "repo": return one.repo == nil
-            case "text": return one.text.isEmpty   // operators stay, words go
-            case "changed": return true
-            default: return w.lowercased() != id
+            case "platform": stays = one.platform == nil
+            case "repo": stays = one.repo == nil
+            case "text": stays = one.text.isEmpty   // operators stay, words go
+            default: stays = t.text.lowercased() != id
             }
+            return stays ? t.text : nil
         }
         return kept.joined(separator: " ")
     }
@@ -192,6 +244,9 @@ struct ActiveFilterChips: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     Text(L("Filters:", "Filter:")).font(.caption).foregroundStyle(.secondary)
+                    // First, so it is where the eye starts and never scrolled out of a narrow window.
+                    Button(L("Clear all filters", "Alle Filter löschen")) { search = ""; onlyChanged = false }
+                        .buttonStyle(.link).font(.caption)
                     ForEach(list, id: \.id) { f in
                         Button {
                             if f.id == "changed" { onlyChanged = false } else { search = ActiveFilters.removing(f.id, from: search) }
@@ -207,10 +262,6 @@ struct ActiveFilterChips: View {
                         .buttonStyle(.plain)
                         .help(L("Remove this filter", "Diesen Filter entfernen"))
                         .accessibilityLabel(L("Remove filter \(f.title)", "Filter \(f.title) entfernen"))
-                    }
-                    if list.count > 1 {
-                        Button(L("Clear all filters", "Alle Filter löschen")) { search = ""; onlyChanged = false }
-                            .buttonStyle(.link).font(.caption)
                     }
                 }
                 .padding(.horizontal, 12)
@@ -263,6 +314,8 @@ struct QuickFilterBar: View {
             .overlay(Capsule().strokeBorder(on ? Color.accentColor : Color.clear, lineWidth: 1))
         }
         .buttonStyle(.plain)
+        // Nothing behind it: dimmed, but still a button, so a filter that is on can go off.
+        .opacity(count == 0 && !on ? 0.5 : 1)
         .help(help)
         .accessibilityLabel(title + (count.map { $0 > 0 ? ", \($0)" : "" } ?? ""))
         // One of the two, not both: "selected" and "on" said the same thing twice.

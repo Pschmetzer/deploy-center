@@ -106,6 +106,12 @@ enum PaletteCommands {
         UserDefaults.standard.set(Array(([id] + recent.filter { $0 != id }).prefix(8)), forKey: recentKey)
     }
 
+    /// " (Vercel 5, Render 2)" when what waits is spread: "deploy all" reaches past the tab on screen.
+    static func waitingSplit(_ store: Store) -> String {
+        let per = Platform.allCases.map { (name: $0.rawValue, n: store.waiting(for: [$0]).projects) }.filter { $0.n > 0 }
+        return per.count > 1 ? " (" + per.map { "\($0.name) \($0.n)" }.joined(separator: ", ") + ")" : ""
+    }
+
     static func all(_ store: Store) -> [PaletteCommand] {
         var out: [PaletteCommand] = []
         func add(_ a: PaletteAction, _ en: String, _ de: String, _ symbol: String, detail: String? = nil) {
@@ -115,14 +121,15 @@ enum PaletteCommands {
         // Observer mode (Settings → Team): like the window, nothing that deploys or rolls back.
         let looksOnly = store.observer
         if !looksOnly { add(.deployChanged, "Deploy all changed …", "Alles mit Änderungen deployen …", "paperplane.fill",
-            detail: w.projects > 0 ? L("\(w.projects) waiting", "\(w.projects) warten") : L("nothing waits", "nichts wartet")) }
+            detail: w.projects > 0 ? L("\(w.projects) waiting", "\(w.projects) warten") + waitingSplit(store) : L("nothing waits", "nichts wartet")) }
         add(.reload, "Reload", "Neu laden", "arrow.clockwise")
         let active = store.allItems.filter { $0.state.isActive }.count
         if active > 0 { add(.stopAll, "Stop all …", "Alles abbrechen …", "stop.circle", detail: L("\(active) running", "\(active) laufen")) }
         add(.journal, "Open journal (deploy history)", "Journal öffnen (Deploy-Verlauf)", "clock.arrow.circlepath")
         add(.settings, "Settings", "Einstellungen", "gear")
         add(.costs, "Costs", "Kosten", "dollarsign.circle")
-        if store.allItems.contains(where: { $0.failed }) {
+        // The list's own count of failures, so it is not offered while the list shows none.
+        if store.failedCount() > 0 {
             add(.logSearch, "Search the logs of failed projects", "Logs fehlgeschlagener Projekte durchsuchen", "text.magnifyingglass")
         }
         if !looksOnly && w.projects > 0 { add(.selectChanged, "Tick all changed", "Alle mit Änderungen anhaken", "checkmark.circle") }

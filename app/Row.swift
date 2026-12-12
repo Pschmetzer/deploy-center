@@ -111,7 +111,7 @@ struct Row: View {
                    Self.matches(item.detail, search) {
                     Text(highlighted(item.detail)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
-                if let note { Label(note, systemImage: "note.text").font(.caption.italic()).foregroundStyle(.secondary) }
+                if let note { Label(note, systemImage: "note.text").font(.caption.italic()).foregroundStyle(.secondary).lineLimit(2).help(note) }
                 // One figure per row; the rest is in the tooltip and for VoiceOver.
                 HStack(spacing: 6) {
                     keyFigure
@@ -120,7 +120,8 @@ struct Row: View {
                     // A list read only in part: a quiet mark, the reason in its tooltip.
                     let gaps = Self.gapTexts(item)
                     if !gaps.isEmpty {
-                        Image(systemName: "info.circle").font(.caption2).foregroundStyle(.secondary)
+                        // Not the circled "i": that one opens the details.
+                        Image(systemName: "exclamationmark.circle").font(.caption2).foregroundStyle(.secondary)
                             .help(gaps.joined(separator: "\n"))
                             .accessibilityLabel(gaps.joined(separator: ". "))
                     }
@@ -130,7 +131,7 @@ struct Row: View {
                 }
                 .help(moreText)
                 if let w = waitWhy, item.hasNewCommits, item.state == .idle {
-                    Text(w).font(.caption).foregroundStyle(.secondary).lineLimit(1).help(w)
+                    Label(w, systemImage: "pause.circle").font(.caption).foregroundStyle(.secondary).lineLimit(1).help(w)
                 }
                 reasonLine
             }
@@ -140,8 +141,8 @@ struct Row: View {
             if let note = item.note, item.state == .idle {
                 // From the platform, not one's own note (that one is italic, under the name): it says so.
                 Text(item.platform.rawValue + ": " + note)
-                    .font(.caption)
-                    .help(L("Reported by \(item.platform.rawValue)", "Meldung von \(item.platform.rawValue)"))
+                    .font(.caption).lineLimit(1)
+                    .help(L("Reported by \(item.platform.rawValue)", "Meldung von \(item.platform.rawValue)") + ": " + note)
                     .padding(.horizontal, 7).padding(.vertical, 2)
                     .background(Capsule().fill(item.auto ? Color.orange.opacity(0.2) : Color.secondary.opacity(0.15)))
             }
@@ -152,8 +153,8 @@ struct Row: View {
                     .help(L("Details: waiting commits, files, CI, open PRs", "Details: wartende Commits, Dateien, CI, offene PRs"))
                     .accessibilityLabel(L("Details for \(Demo.mask(item.name))", "Details zu \(Demo.mask(item.name))"))
             } else {
-                Image(systemName: "info.circle").foregroundStyle(.tertiary)
-                    .help(L("No details: no GitHub or GitLab repo is linked to this project", "Keine Details: mit diesem Projekt ist kein GitHub- oder GitLab-Repo verknüpft"))
+                // No repo, no details: a greyed symbol read as a fault. It keeps its room, so rows line up.
+                Image(systemName: "info.circle").hitArea().hidden()
                     .accessibilityHidden(true)
             }
         }
@@ -187,7 +188,7 @@ struct Row: View {
     @ViewBuilder private var reasonLine: some View {
         switch item.state {
         case .failed(let m) where !m.isEmpty:
-            Text(Self.errorLine(LogTools.maskSecrets(Demo.scrub(m, items: [item])))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(1)
+            Text(Self.errorLine(LogTools.maskSecrets(Demo.scrub(m, items: [item])))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2)
                 .help(LogTools.maskSecrets(Demo.scrub(m, items: [item])))
         case .skipped(let m) where !m.isEmpty:
             Text(Self.firstLine(Demo.scrub(m, items: [item]))).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -195,7 +196,7 @@ struct Row: View {
         default:
             if let e = earlierError {
                 let shown = LogTools.maskSecrets(Demo.scrub(e, items: [item]))
-                Text(Self.errorLine(shown)).font(.caption).foregroundStyle(Color.dangerText).lineLimit(1)
+                Text(Self.errorLine(shown)).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2)
                     .help(L("From an earlier run:\n", "Aus einem früheren Lauf:\n") + shown)
             }
             if !item.deployable {
@@ -222,8 +223,9 @@ struct Row: View {
     static func earlierError(_ i: Item, _ last: JournalEntry?) -> String? {
         guard i.state == .idle, keyFigure(i) == .failed, let e = last, e.result == "failed",
               let d = e.detail?.trimmingCharacters(in: .whitespacesAndNewlines), !d.isEmpty else { return nil }
-        // A failure older than the deploy the platform reports is about another deploy.
-        if let at = i.lastAt, e.at < at.addingTimeInterval(-60) { return nil }
+        // A failure older than the deploy the platform reports is about another deploy. Five
+        // minutes of slack: the journal has this Mac's clock, `lastAt` the platform's.
+        if let at = i.lastAt, e.at < at.addingTimeInterval(-300) { return nil }
         return d
     }
 
@@ -287,14 +289,34 @@ struct Row: View {
             HStack(spacing: 4) {
                 Label(Self.waitingText(item), systemImage: "arrow.up.circle.fill")
                     .font(.caption.weight(.semibold)).foregroundStyle(Color.infoText)
+                // A backlog of a week or more should not look like this morning's merge.
+                if let days = Self.waitingDays(item) {
+                    Text(L("for \(days) days", "seit \(days) Tagen")).font(.caption).foregroundStyle(Color.warningText)
+                }
                 if let copy = Self.waitingCopy(item) {
                     CopyButton(title: L("Copy the waiting commits", "Wartende Commits kopieren"), systemImage: "doc.on.doc") { copy }
                         .buttonStyle(.borderless)
                 }
             }
-        case .failed, .lastDeploy, .never:
+        case .failed:
+            // An old failure does not take the waiting changes off the screen.
+            HStack(spacing: 6) {
+                lastDeploy
+                if item.hasNewCommits {
+                    Text(sharedChanges ? Self.sharedText : Self.waitingText(item))
+                        .font(.caption.weight(.semibold)).foregroundStyle(Color.infoText).lineLimit(1)
+                }
+            }
+        case .lastDeploy, .never:
             lastDeploy
         }
+    }
+
+    /// Whole days the oldest waiting commit has waited, from a week on; else nil.
+    static func waitingDays(_ i: Item, now: Date = Date()) -> Int? {
+        guard i.hasNewCommits, let since = i.oldestPendingAt else { return nil }
+        let days = now.timeIntervalSince(since) / 86400
+        return days >= 7 && days < 100_000 ? Int(days) : nil
     }
 
     /// Everything the row no longer shows as text: source, last deploy, newest commit, costs, open PRs.
@@ -426,7 +448,7 @@ struct Row: View {
         if ["ready", "live", "succeeded"].contains(s) { return .ok }
         // A cancelled deploy is no failure: grey, and both spellings (Vercel "canceled", others "cancelled").
         if s == "canceled" || s == "cancelled" { return .cancelled }
-        if s.contains("fail") || s == "error" { return .failed }
+        if Item.isFailureState(s) { return .failed }
         return .other
     }
 
@@ -673,7 +695,7 @@ struct AgentChips: View {
         if let autofix { chip(autofix) }
         if let allowedUntil {
             Label(Self.allowedText(allowedUntil), systemImage: "bolt.badge.clock")
-                .font(.caption2.weight(.semibold)).foregroundStyle(Color.warningText)
+                .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText)
                 .help(L("A temporary allowance: pushes deploy by themselves until then, then auto-deploy goes off again",
                         "Vorübergehend erlaubt: Pushes deployen bis dahin von selbst, danach ist Auto-Deploy wieder aus"))
         }
@@ -684,7 +706,7 @@ struct AgentChips: View {
                     Text(L("Fix with Claude", "Mit Claude beheben"))
                 }
             }
-            .buttonStyle(.link).font(.caption2.weight(.semibold)).disabled(busy)
+            .buttonStyle(.link).font(.caption.weight(.semibold)).disabled(busy)
             .help(L("Hand this failed build to your Claude Code routine now; it opens a fix PR",
                     "Diesen fehlgeschlagenen Build jetzt an deine Claude-Code-Routine übergeben; sie öffnet einen Fix-PR"))
         }
@@ -692,15 +714,22 @@ struct AgentChips: View {
 
     /// The chip's words: with the hand-over known, "for 12 min" instead of a bare "fixing".
     private func label(_ a: RowAutofix) -> String {
-        if case .fixing = a, let fire { return fire.progressText() }
+        if let fire {
+            switch a {
+            case .fixing: return fire.progressText()
+            // With the age; "see the session" only when there is one to see.
+            case .noPR(let u): return u == nil ? L("No PR after \(fire.age())", "Nach \(fire.age()) kein PR") : fire.progressText()
+            default: break
+            }
+        }
         return Self.text(a)
     }
-    /// Steps, error and commit; else the short reason.
+    /// Steps, error and commit; else the short reason. In demo mode not the hand-over's error: it names the project.
     private func tip(_ a: RowAutofix, link: URL? = nil) -> String {
-        var lines = fire?.detailLines() ?? []
+        var lines: [String] = Demo.on ? [] : fire?.detailLines() ?? []
         if lines.isEmpty, let h = Self.help(a) { lines.append(h) }
         if let link { lines.append(L("Click: ", "Klick: ") + link.absoluteString) }
-        return lines.joined(separator: "\n")
+        return LogTools.maskSecrets(lines.joined(separator: "\n"))
     }
 
     @ViewBuilder private func chip(_ a: RowAutofix) -> some View {
@@ -717,20 +746,25 @@ struct AgentChips: View {
         }()
         if case .merged = a, let onDeployMerged {
             Button(action: onDeployMerged) { Label(label(a), systemImage: icon) }
-                .buttonStyle(.link).font(.caption2.weight(.semibold)).foregroundStyle(colour)
+                .buttonStyle(.link).font(.caption.weight(.semibold)).foregroundStyle(colour)
                 .help(L("Tick it and put the fix live", "Anhaken und den Fix live schalten"))
         } else if let u = Self.link(a), !Demo.on {
             Button { SafeLink.open(u) } label: { Label(label(a), systemImage: icon) }
-                .buttonStyle(.link).font(.caption2.weight(.semibold)).foregroundStyle(colour)
+                .buttonStyle(.link).font(.caption.weight(.semibold)).foregroundStyle(colour)
                 .help(tip(a, link: u))
+        } else if case .unsupported = a {
+            // It would sit on every such row for good: the symbol, the words in the tooltip.
+            Image(systemName: icon).font(.caption).foregroundStyle(colour)
+                .help([label(a), tip(a)].filter { !$0.isEmpty }.joined(separator: "\n"))
+                .accessibilityLabel(label(a))
         } else {
-            Label(label(a), systemImage: icon).font(.caption2.weight(.semibold)).foregroundStyle(colour)
+            Label(label(a), systemImage: icon).font(.caption.weight(.semibold)).foregroundStyle(colour)
                 .help(tip(a))
         }
         if let onDismiss {
             // A word, not a bare ×: it says what happens to the note.
             Button(L("Dismiss", "Verwerfen"), action: onDismiss)
-                .buttonStyle(.link).font(.caption2)
+                .buttonStyle(.link).font(.caption)
                 .help(L("Dismiss until the next hand-over", "Ausblenden bis zur nächsten Übergabe"))
         }
     }
