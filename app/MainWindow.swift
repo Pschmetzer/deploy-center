@@ -1572,6 +1572,9 @@ struct ContentView: View {
                 Button(L("Copy the error of the highlighted row", "Fehler der hervorgehobenen Zeile kopieren")) { keyCopyError() }
                     .keyboardShortcut("l", modifiers: [.command, .option])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Copy the note of the highlighted row", "Notiz der hervorgehobenen Zeile kopieren")) { keyCopyNote() }
+                    .keyboardShortcut("j", modifiers: [.command, .option])
+                    .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
             }
             }
             }
@@ -1687,6 +1690,11 @@ struct ContentView: View {
         guard let i = ListKeys.item(cursor, in: visible), let text = ListKeys.errorText(i) else { NSSound.beep(); return }
         Pasteboard.copy(text)
         store.show(Store.Toast(text: L("Error copied", "Fehler kopiert"), ok: true))
+    }
+    private func keyCopyNote() {
+        guard let i = ListKeys.item(cursor, in: visible), let n = ListKeys.noteCopy(store.note(i), demo: Demo.on) else { NSSound.beep(); return }
+        Pasteboard.copy(n)
+        store.show(Store.Toast(text: L("Note copied", "Notiz kopiert"), ok: true))
     }
     private func keyOpen() -> KeyPress.Result {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canOpen(i) else { return .ignored }

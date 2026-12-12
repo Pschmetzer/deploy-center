@@ -1,5 +1,5 @@
 // Deploy Center — The main list by keyboard (IDEEN-17 11): ↑/↓ move the highlighted row (the list's
-// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits, ⌥⌘I copies its live commit, ⌥⌘A its repo address, ⌥⌘T opens its pages to check after deploy, ⌥⌘B its monthly budget, ⌥⌘X turns Critical on or off, ⌥⌘D opens its dashboard, ⌥⌘V copies its waiting commits, ⌥⌘L the error of its failed deploy; ⌥↓/⌥↑ jump
+// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits, ⌥⌘I copies its live commit, ⌥⌘A its repo address, ⌥⌘T opens its pages to check after deploy, ⌥⌘B its monthly budget, ⌥⌘X turns Critical on or off, ⌥⌘D opens its dashboard, ⌥⌘V copies its waiting commits, ⌥⌘L the error of its failed deploy, ⌥⌘J its note; ⌥↓/⌥↑ jump
 // between failed rows (FailedJump.swift), ⇧⌥↓/⇧⌥↑ between waiting ones. Nothing here deploys.
 
 import Foundation
@@ -94,13 +94,19 @@ enum ListKeys {
     /// ⌥⌘N opens the note of the highlighted row (IDEEN-22 10): the text to start from, empty for a row without one.
     static func noteDraft(_ note: String?) -> String { note ?? "" }
 
-    /// ⌥⌘P pins or unpins the highlighted row (IDEEN-22 9); the toast says which, as no menu shows it.
     /// ⌥⌘D opens the dashboard of the highlighted row at its host (IDEEN-29 10), as in its menu: Render by its
     /// address, Vercel through the script (which knows the team); nil when the address is not one SafeLink allows.
     enum Dashboard: Equatable { case address(URL), vercel }
     static func dashboard(_ i: Item) -> Dashboard? {
         if let u = i.dashboardURL { return SafeLink.ok(u) ? .address(u) : nil }
         return i.platform == .vercel ? .vercel : nil
+    }
+
+    /// ⌥⌘J copies the note of the highlighted row (IDEEN-31 9): nil without one, and in demo mode, where a note may
+    /// name real things.
+    static func noteCopy(_ note: String?, demo: Bool) -> String? {
+        guard !demo, let n = note?.trimmingCharacters(in: .whitespacesAndNewlines), !n.isEmpty else { return nil }
+        return n
     }
 
     /// ⌥⌘L copies the error of the highlighted row's failed deploy (IDEEN-30 10), as "Copy the error" in its menu
@@ -121,6 +127,8 @@ enum ListKeys {
         critical ? L("\(name) is critical: type its name to go live", "\(name) ist kritisch: zum Live-Schalten Namen tippen")
                  : L("\(name) is no longer critical", "\(name) ist nicht mehr kritisch")
     }
+
+    /// ⌥⌘P pins or unpins the highlighted row (IDEEN-22 9); the toast says which, as no menu shows it.
     static func pinToast(name: String, pinned: Bool) -> String {
         pinned ? L("\(name) is pinned to the top", "\(name) ist oben angeheftet")
                : L("\(name) is no longer pinned", "\(name) ist nicht mehr angeheftet")

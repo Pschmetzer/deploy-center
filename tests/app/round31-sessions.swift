@@ -66,3 +66,11 @@ import Foundation
     let long = controlSession20("l", extra: ",\"startedAt\":\(now - 9 * 3600)"), short = controlSession20("s", extra: ",\"startedAt\":\(now - 600)")
     expect("31-8 is:long", [long, short, controlSession20("n")].filter { SessionControlText.matches($0, "is:long") }.map(\.session), ["l"])
 }
+
+@MainActor func suite_round31_notekey() {
+    // 9: the note, trimmed; none without one or in demo mode.
+    expect("31-9 note", ListKeys.noteCopy(" Wait for the launch \n", demo: false) ?? "nil", "Wait for the launch")
+    expect("31-9 none", ListKeys.noteCopy(nil, demo: false) ?? "nil", "nil")
+    expect("31-9 demo", ListKeys.noteCopy("x", demo: true) ?? "nil", "nil")
+    expect("31-9 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘J" }.count, 1)
+}
