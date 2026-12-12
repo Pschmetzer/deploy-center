@@ -43,7 +43,7 @@ expect "every: 1h" "$(c schedule every status --json | jq -c '[.minutes, .args]'
 has "daily replaces it again" "$(c schedule daily 09:00)" "The interval deploy is off; the daily one replaces it."
 expect "every: off after daily" "$(c schedule every status)" "off"
 c schedule every 15m >/dev/null; c schedule off >/dev/null
-expect "schedule off: both are off" "$(ls "$tmp/agents" | grep -c 'daily\|every')" "0"
+expect "schedule off: both are off" "$(ls "$tmp/agents" | awk '/daily|every/{n++} END{print n+0}')" "0"
 expect "schedule off: every status" "$(c schedule status --json | jq -c '[.every.minutes, .at]')" '[null,null]'
 
 # --- autofix: interval and caps without editing a file ---
