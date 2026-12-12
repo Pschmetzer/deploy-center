@@ -615,7 +615,16 @@ expect "bot-only --only: every other project is left out" "$(jq -c . "$tmp/bo/ig
 mv "$tmp/details-api.keep" "$tmp/details-api.json"
 expect "bot-only: an unknown option is refused" "$(../examples/bot-only.sh --all >/dev/null 2>&1; echo $?)" 1
 
+# --- raycast/audit-gate.sh: an allowed advisory needs its reason (npm is a stand-in) ---
+mkdir -p "$tmp/ag/bin"; cp raycast/audit-gate.sh "$tmp/ag/"
+printf '#!/bin/sh\necho "{}"\n' > "$tmp/ag/bin/npm"; chmod +x "$tmp/ag/bin/npm"
+ag() { PATH="$tmp/ag/bin:$PATH" bash "$tmp/ag/audit-gate.sh" >/dev/null 2>&1; echo $?; }
+cp raycast/audit-allow.txt "$tmp/ag/"; expect "audit gate: the repo's allow list has its reasons" "$(ag)" 0
+printf 'GHSA-aaaa-bbbb-cccc\n' > "$tmp/ag/audit-allow.txt"; expect "audit gate: an id without a reason fails" "$(ag)" 1
+printf '# GHSA-aaaa-bbbb-cccc  no patch yet\nGHSA-aaaa-bbbb-cccc\n' > "$tmp/ag/audit-allow.txt"; expect "audit gate: an id with a reason passes" "$(ag)" 0
+
 # --- examples/telegram-waiting-bot.sh: only listed chats, read-only answers ---
+case "$(TELEGRAM_BOT_TOKEN=1:SECRETTOKEN bash -x ../examples/telegram-waiting-bot.sh 2>&1)" in *SECRETTOKEN*) fail "telegram: bash -x does not print the token" printed ;; *) ok "telegram: bash -x does not print the token" ;; esac  # secrets-ok (test with a fake token)
 tg() { DEPLOYS_BOT_CHATS="${CHATS-42, -100}" ../examples/telegram-waiting-bot.sh --reply "$(jq -nc --argjson c "$1" --arg t "$2" '{update_id:1, message:{chat:{id:$c}, text:$t}}')"; }
 expect "telegram bot: /waiting lists what waits" "$(tg 42 /waiting)" $'Waiting to go live (2):\n• app-web (vercel): 4 commit(s)\n• api (render): changes'
 expect "telegram bot: /waiting@bot works in groups" "$(tg -100 /waiting@deploys_bot | head -1)" "Waiting to go live (2):"
@@ -834,6 +843,9 @@ expect "statuspage: the others stay in the timeline" "$(jq -r '[.timeline[].name
 expect "statuspage: a site that is down says what is down (card)" "$(grep -c 'Site not reachable' "$tmp/spr/index.html")" 1
 expect "statuspage: the feed entry of an outage has a subject and a verb" "$(grep -c 'app-web is not reachable' "$tmp/spr/feed.xml")" 2
 case "$(grep -o 'urn:deploy-center:check:[^<]*' "$tmp/spr/feed.xml" | head -1)" in *[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]*) fail "statuspage: the id of an ongoing outage has no date" "has a number" ;; *) ok "statuspage: the id of an ongoing outage has no date" ;; esac
+jq '.projects[1].url = "http://localhost:3000/"' "$tmp/sp.json" > "$tmp/sp-local.json"
+contains "statuspage: a url into this machine is said" "$(sp --config "$tmp/sp-local.json" --out "$tmp/spl" 2>&1 >/dev/null)" "Site check of api: its url points into this machine"
+case "$(sp --config "$tmp/sp.json" --out "$tmp/spl" 2>&1 >/dev/null)" in *"points into"*) fail "statuspage: a public url is not warned about" warned ;; *) ok "statuspage: a public url is not warned about" ;; esac
 STATUSPAGE_CHECK_BUDGET=0 sp --config "$tmp/sp.json" --out "$tmp/spb" >/dev/null 2>&1
 expect "statuspage: an used-up check budget leaves sites unchecked" "$(jq -c '[.projects[].check]' "$tmp/spb/status.json")" '[null,null,null]'
 contains "statuspage: feed links the page" "$feed" '<link rel="self" href="https://status.example.test/feed.xml"/>'

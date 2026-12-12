@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Integrations: the status page says when a `url` points into this machine or a private network; a Raycast audit exception now needs its reason.
 - Docs: CLI.md says per disk category whether it is gone for good, in the Trash or can be restored; `disk auto-all on` lists everything it removes.
 
 - Disk: Claude Code transcripts that `disk free` removes (also in the daily automatic run) are packed into the backup folder first and kept for 7 days; if that fails they stay.
