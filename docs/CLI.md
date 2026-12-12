@@ -95,6 +95,8 @@ deploys disk schedule on|off|status [--min-free 100] [--yes]   # the perf agent 
 deploys disk history [--json]   # the free space the perf agent records once an hour (90 days kept), GB/day over the last 7 days and the days until full (null while space grows)
 deploys repos status [--no-fetch] [--json]   # local checkouts against origin/main: what a sync would do (changes nothing; docs/REPOS.md)
 deploys repos sync [--yes] [--json]           # fast-forward clean checkouts, back to main from merged branches; never one with changes
+deploys repos unpushed [--json]               # local branches whose commits are on no remote (changes nothing)
+deploys repos status --only needs-hand        # one state only; --name <repo> for one checkout
 deploys repos last [--json] | repos schedule on|off|status   # the last result; every 30 minutes and at login
 deploys streak [--days 90] [--project <name>] [--json]   # deploys in a row without a failure per project: now and longest (from the journal; reads only)
 deploys note <project> "text"           # one line in the journal (result `note`, 200 characters); it shows in `timeline`. A text that looks like a secret is refused. Touches no platform.

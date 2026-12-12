@@ -39,6 +39,7 @@
 - MCP: `deploys_costs` gives Vercel's billed charges per day, month and project (`deploys costs`), read-only, next to the estimate of `deploys_cost`.
 - MCP: `deploys_journal_check` (the journal's lines checked), `deploys_tips` (hints on unused commands) and `deploys_team_budgets` (limit, spend and forecast per Vercel team), all read-only.
 - MCP: `deploys_morning` (what happened overnight, without a notification or a file) and `deploys_prs` (your open pull requests and what blocks each), both read-only.
+- `deploys repos`: `unpushed` lists branches that are only on this computer, `--only`/`--name` narrow a run, `repos.json` takes `depth` and `skip` patterns; the weekly cleanup runs in parallel; old merged pull requests are found; fetches never prompt.
 - MCP: five more read-only tools: `deploys_compare` (two projects side by side), `deploys_zones` (the deploy window in the team's time zones), `deploys_oncall`, `deploys_owners` and `deploys_limits`.
 - `scripts/check-docs.py` warns about a line under `## Unreleased` in CHANGELOG.md longer than 500 characters, so the release notes in the update dialog stay readable
 - MCP server: `deploys_insight(report, days?, project?)` gives agents the journal's analyses: failing, flaky, slow builds, build times, best time, overdue, outages, pairs, bursts, by platform, after hours, SLO, trend and heatmap. Read-only and offline.
