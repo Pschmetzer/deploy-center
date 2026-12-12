@@ -3,6 +3,7 @@
 # Both run here through the same cases (tests/fixtures/changed-rule/cases.json); ios/App/Clients.swift
 # (and LogMask.swift, which it uses) is compiled along on macOS so a change there that breaks without UIKit shows. A case marked
 # "known": "ios: ..." is a difference the iPhone app still has; it is reported, not failed.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cases=tests/fixtures/changed-rule/cases.json

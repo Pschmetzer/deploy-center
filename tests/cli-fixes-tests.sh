@@ -2,6 +2,7 @@
 # Tests for the CLI fixes of round 10 (docs: journal of terminal starts, launchd env, --when-green grace,
 # no body in `ps`, observer guard for `check start`, --help in free text). No network, no launchd,
 # no real HOME. Run: tests/cli-fixes-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

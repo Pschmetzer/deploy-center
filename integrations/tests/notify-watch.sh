@@ -1,6 +1,7 @@
 #!/bin/bash
 # notify/watch.sh: the journal since the last run, routed per project and event, quiet hours, bursts.
 # A stand-in curl records what would be posted; nothing leaves the machine. Made-up projects only.
+. "$(dirname "${BASH_SOURCE[0]}")/../../tests/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 fails=0

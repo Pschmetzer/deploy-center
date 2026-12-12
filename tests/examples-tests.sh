@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for examples/: the ready-made config files and hooks (examples/config/validate.sh), the presets in
 # examples/presets/ and the new hooks. A throwaway config folder; no network, no account, nothing is started.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Runs every tests/x/*.sh: one file per extra command (lib/x-<name>.sh). A new extra command adds its test file
 # there and changes neither ci.yml nor tests/suites.txt. Run: tests/x-tests.sh [name]
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

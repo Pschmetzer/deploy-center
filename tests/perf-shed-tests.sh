@@ -2,6 +2,7 @@
 # Tests for load shedding (lib/perfshed.sh) and the sharper gate (lib/perf.sh). Made-up outputs of ps, lsof, sysctl
 # and launchctl and made-up desktop sessions in tests/fixtures/perf-shed: no real process is read or stopped except a
 # dummy `sleep` this script starts itself. Run: bash tests/perf-shed-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

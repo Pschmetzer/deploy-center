@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Tests can no longer touch the real deploy history or config: every suite runs with `DEPLOYS_TESTING=1`, under which `deploys` keeps both away from your own files.
 - Autofix: `deploys autofix persist on` (switch in Settings > Claude > Autofix, off by default) hands a build over again when its Claude session opened no fix PR in 90 minutes, until it is green. The hand-over and the reason in the app carry the real error line (`error TS…`, `ESLint found too many warnings`), not the first `npm warn ERESOLVE`.
 - Claude sessions: a switch (off by default; `deploys desktop-sessions warn on`, `deploys jobs warn-archive on`, or in Settings) sends one notification per Claude account whose "auto-archive after PR merge" is off, with the way to the setting; again only after it was on in between.
 - Tests: the team tests no longer write into the Mac's real deploy history (they failed there, and left made-up entries in it).

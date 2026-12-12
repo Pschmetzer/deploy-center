@@ -2,6 +2,7 @@
 # Tests for the session counter (lib/localsessions.sh): made-up session files, transcripts and a ps output in a temporary
 # folder (DEPLOYS_LOCAL_SESSIONS_FIXTURE, DEPLOYS_LOCAL_SESSIONS_DIR, DEPLOYS_CLAUDE_PROJECTS), a fixed clock. No real process is
 # read or ended. Run: bash tests/localsessions-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

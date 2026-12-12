@@ -4,6 +4,7 @@
 # stand-in `claude` resolves conflict markers (or fails on purpose), and `git` is a shim that logs every call and then
 # runs the real git against bare repos in a temp folder, so a merge, a conflict and a push really happen.
 # Run: tests/prs-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

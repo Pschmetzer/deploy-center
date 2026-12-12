@@ -4,6 +4,7 @@
 # again on a passing failure and writes never, a hung CLI ends, the team is never dropped.
 # No network: vercel is tests/lib/fake-vercel.sh behind a wrapper. Run: bash tests/providers/vercel.sh
 # Run it under /bin/bash too: macOS's bash 3.2 is where `${x:-{\}}` keeps its backslash.
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 root="$PWD"
