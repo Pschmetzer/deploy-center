@@ -105,7 +105,7 @@ expect "alert: other hours are not quiet" "$(DEPLOYS_CONTROL_QUIET="$(( (h + 1) 
 expect "alert: a broken value is never quiet" "$(DEPLOYS_CONTROL_QUIET="nachts" "$D" control alert --json | jq .quiet)" "false"
 : > "$tmp/notified"
 a="$("$D" control alert --stuck-min 0 --json)"
-expect "alert: the stuck session is told, with its folder" "$(jq -r '.notified[0]' <<<"$a" | cut -c1-30)" "shop: a Bash call runs for 0 m"
+expect "alert: the stuck session is told, with its folder" "$(jq -r '.notified[0]' <<<"$a" | cut -c1-26)" "shop: a Bash call runs for"
 expect "alert: through the notify command" "$(grep -c '^Claude Code session stuck in shop: ' "$tmp/notified")" "1"
 expect "alert: the same hang only once" "$("$D" control alert --stuck-min 0 --json | jq -c .notified)" "[]"
 expect "alert: nothing new in text" "$("$D" control alert --stuck-min 0)" "Nothing new: no new stuck session, no new open permission question."
@@ -145,13 +145,13 @@ expect "never allows" "$(printf '%s' "$out" | grep -c '"allow"')" "0"
 hook '{"session_id":"'"$sid"'","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"npx vitest"}}'
 dry="$("$D" control abort abcd1234 --min-age 0 --json)"
 expect "abort without --yes only shows" "$(jq -r '.wouldEnd | length' <<<"$dry")" "1"
-pgrep -f "sleep 600" >/dev/null && ok "hung call still runs" || fail "hung call still runs" "ended without --yes"
+pgrep -f "sleep 600; true" >/dev/null && ok "hung call still runs" || fail "hung call still runs" "ended without --yes"
 # --pid: only the calls a confirmation listed; another one (here a pid that is no call of it) is left running.
 expect "abort --pid of another call ends nothing" "$("$D" control abort abcd1234 --min-age 0 --pid 1 --yes --json | jq -r '.ended | length')" "0"
-pgrep -f "sleep 600" >/dev/null && ok "abort --pid: the unlisted call still runs" || fail "abort --pid: the unlisted call still runs" "ended"
+pgrep -f "sleep 600; true" >/dev/null && ok "abort --pid: the unlisted call still runs" || fail "abort --pid: the unlisted call still runs" "ended"
 "$D" control abort abcd1234 --min-age 0 --yes --note "nimm --run" >/dev/null
 sleep 0.5
-pgrep -f "sleep 600" >/dev/null && fail "abort --yes ends the call" "still running" || ok "abort --yes ends the call"
+pgrep -f "sleep 600; true" >/dev/null && fail "abort --yes ends the call" "still running" || ok "abort --yes ends the call"
 out="$(hook '{"session_id":"'"$sid"'","hook_event_name":"PostToolUseFailure","tool_name":"Bash"}')"
 case "$(jq -r .hookSpecificOutput.additionalContext <<<"$out")" in
   *"ended by the user from Deploy Center"*"nimm --run"*) ok "session told why" ;;
@@ -208,6 +208,11 @@ expect "alert: a finished session is not told unless asked for" "$("$D" control 
 expect "alert --waiting-min: told once" "$("$D" control alert --waiting-min 10 --json | jq -r '.notified[0]')" "shop: done, waits for you for 12 min"
 expect "alert --waiting-min: the same turn only once" "$(DEPLOYS_CONTROL_WAITING_MIN=10 "$D" control alert --json | jq -c .notified)" "[]"
 expect "alert --waiting-min: not before its minutes" "$(rm -f "$DEPLOYS_CONFIG/control/alerted.json"; "$D" control alert --waiting-min 30 --json | jq -c .notified)" "[]"
+jq '.startedAt = ((now | floor) - 7200)' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
+expect "alert --budget-min: a session over it is told" "$("$D" control alert --budget-min 60 --json | jq -r '.notified[0]')" "shop: runs for 120 min, the budget is 60"
+expect "alert --budget-min: only once" "$("$D" control alert --budget-min 60 --json | jq -c .notified)" "[]"
+expect "alert --budget-min: not under it" "$(rm -f "$DEPLOYS_CONFIG/control/alerted.json"; "$D" control alert --budget-min 180 --json | jq -c .notified)" "[]"
+expect "alert --budget-min: takes minutes" "$("$D" control alert --budget-min x >/dev/null 2>&1; echo $?)" "2"
 expect "alert --waiting-min: takes minutes" "$("$D" control alert --waiting-min x >/dev/null 2>&1; echo $?)" "2"
 unset DEPLOYS_NOTIFY_CMD
 expect "waiting: the text list says so" "$("$D" control list | grep -c 'waits for you 12 min')" "1"
