@@ -229,6 +229,10 @@ out="$(coolify_cancel blog dep-blog-4 2>&1)"; rc=$?
 expect "cancel finished: exit 1" "$rc" 1
 has "cancel finished: Coolify's reason" "$out" "Current status: finished"
 reset
+expect "rollback target: the finished deployment of the commit before the live one" \
+  "$(coolify_rollback_target shop | jq -c '[.id, .sha[0:7], .createdAt, .wasLive, .liveId]')" '["dep-shop-1","1111111",1793354400,true,"dep-shop-2"]'
+expect "rollback target: reads only" "$(calls 'curl POST')" 0
+reset
 out="$(coolify_rollback shop 2>&1)"; rc=$?
 expect "rollback: exit 0" "$rc" 0
 expect "rollback: to the commit before the live one" "$(grep -c 'curl POST .*/applications/app-shop/rollback .*DATA\[{"commit":"1111111111111111111111111111111111111111"}\]' "$CALLS")" 1
