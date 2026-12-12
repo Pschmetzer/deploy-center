@@ -44,6 +44,8 @@ deploys sessions add|remove <owner/name> | repos | set prefix|wait|idle|hours <v
 deploys prs [--json] | run --yes [--dry-run] | schedule on|off | set <key> <value>   # your open PRs in every repo: resolve conflicts, merge green ones (docs/PRS.md)
 deploys outages [--days 30] [--project <name>] [--limit 20] [--csv] [--json]   # every outage (first failure until the next deploy of that project) with start, end and length, longest first; an open one lasts until now (from the journal; reads only)
 deploys heatmap [--weeks 12] [--project <name>] [--json]   # the last weeks as a calendar, one block per day, Monday on top: darker = more deploys, ! = a failure that day (UTC, from the journal; reads only)
+deploys merges [--days 14] [--owner <o>]... [--refresh] [--json]   # pull requests merged a day (UTC) per GitHub owner and per deployed repo, and how many went out in a deploy (GitHub's search: total_count of `is:pr is:merged user:<owner> merged:<day>`; owners from vercel-repos.json, merges-repos.txt, the local checkouts, merges.json and --owner; each day cached in merges-cache.json)
+deploys shipped [<project>] [--days 7] [--json]   # the pull requests each deploy took live: `deploy` and `deploy-changed` write them (number and title, between the live commit and the commit built) into the journal line of the start; `changed --json` lists the waiting ones as pendingList (reads only)
 deploys trend [<project>] [--days 30] [--json]   # one sparkline per project (▁▂▃▄▅▆▇█): deploys a day, oldest first, ! under each day with a failure (UTC, from the journal; reads only)
 deploys handover [--hours 24] [--json]   # for the next person on duty: projects whose newest start or failure is a failure, the notes of the period, the counts, and the deploy window (closed now? when does it close or open next?); the projects held back now (locked, snoozed, closed by their limit); with a budget set, a line when the month's forecast is near or over it (one read of Vercel's billing; --no-budget leaves it out, and then it asks no platform)
 deploys flaky [--days 30] [--within 30m] [--min 2] [--json]   # projects whose build fails and a start soon after works (a retry helped, no new commit in between): a flaky test, a slow registry (from the journal; reads only)
@@ -404,6 +406,8 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_DIR` | where `providers/` (and, without one next to the script, `lib/`) are |
 | `DEPLOYS_READONLY` | observer mode: any value but `0`, `false`, `no`, `off` turns it on |
 | `DEPLOYS_NO_GITHUB` | ask no git host (as `status --no-github`) |
+| `DEPLOYS_NO_SHIP` | `1`: a start writes no pull request list into the journal (`deploys shipped`) |
+| `DEPLOYS_MERGES_TTL`, `DEPLOYS_MERGES_PAUSE`, `DEPLOYS_MERGES_NO_CHECKOUTS` | `deploys merges`: seconds before today's count is asked again (900), seconds between two searches (2), `1` to leave the local checkouts out of the owners |
 | `DEPLOYS_JOURNAL` | the deploy journal file (default: the app's, on Linux in the config folder) |
 | `DEPLOYS_NOTIFY` | `0`: no macOS notifications from autofix and guard |
 | `DEPLOYS_TEAM_TTL` | seconds a shared `deploy-center.json` is cached (default 600) |
