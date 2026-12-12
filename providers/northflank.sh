@@ -88,17 +88,19 @@ northflank_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null
 
 # Every project's services as one array: [{project, ...service}].
 northflank_services() {
-  local projects ids p svcs all="[]" err=""
+  local projects ids p svcs all="[]" err="" bad=""
   projects="$(northflank_pages "/projects" projects)" || return 1
   ids="$(printf '%s' "$projects" | jq -r '.[].id | strings')"
   for p in $ids; do
     northflank_slug "$p" || continue
     if svcs="$(northflank_pages "/projects/$p/services" services 2>&1)"; then
       all="$(printf '%s' "$svcs" | jq -c --argjson a "$all" --arg p "$p" '$a + map(. + {project:$p})')"
-    else err="$svcs"; fi
+    else err="$svcs"; bad="${bad:+$bad, }$p"; fi
   done
-  # A project that could not be read is an error, not a silent hole in the list.
+  # A project that could not be read is never a silent hole in the list: with nothing read it is
+  # the error, otherwise the list comes with a warning that names the projects left out.
   [ -z "$err" ] || [ "$all" != "[]" ] || { echo "$err" >&2; return 1; }
+  [ -z "$bad" ] || echo "Northflank: could not read the services of $bad (left out of the list): $err" >&2
   printf '%s' "$all"
 }
 
@@ -193,7 +195,10 @@ northflank_status() {
   printf '%s' "$m" | jq -e '.data | type == "object" and has("id") and has("status")' >/dev/null 2>&1 || die "Northflank answered without a build for $d"
   printf '%s\n' "$m" | jq -c '.data' | northflank_tsv
 }
-northflank_cli_status() { northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/builds/$2"; }
+northflank_cli_status() {
+  northflank_valid "${1:-}" && northflank_slug "${2:-}" || die "Usage: status <project/service> <build id>"
+  northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/builds/$2" || die "Northflank: could not read build $2"
+}
 
 northflank_latest() {
   northflank_valid "${1:-}" || die "Northflank: \"${1:-}\" is not a service id (project/service)"
@@ -201,7 +206,10 @@ northflank_latest() {
   b="$(northflank_newest_build "$1")" || die "Northflank: could not read the builds of $1"
   printf '%s\n' "$b" | northflank_tsv
 }
-northflank_cli_latest() { northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/builds?per_page=1"; }
+northflank_cli_latest() {
+  northflank_valid "${1:-}" || die "Northflank: \"${1:-}\" is not a service id (project/service)"
+  northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/builds?per_page=1" || die "Northflank: could not read the builds of $1"
+}
 
 # northflank_history <project/service> [n]: the last n builds as a table for `deploys history`.
 # TOOK runs from created to concluded; the commit message is not printed.

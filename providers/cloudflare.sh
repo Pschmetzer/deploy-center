@@ -183,7 +183,13 @@ cloudflare_account() {
        die "Several Cloudflare accounts. Choose one: deploys cloudflare account <id> (or set CLOUDFLARE_ACCOUNT_ID)" ;;
   esac
 }
-cf_proj() { local a; a="$(cloudflare_account)" || exit 1; printf '/accounts/%s/pages/projects%s' "$a" "${1:+/$1}"; }
+# A project name goes into the path: letters, digits, dashes and underscores only, so "../x" never reaches the API.
+cf_proj() {
+  local a
+  case "${1:-}" in *[!A-Za-z0-9_-]*) die "Cloudflare: \"$1\" is not a project name" ;; esac
+  a="$(cloudflare_account)" || exit 1
+  printf '/accounts/%s/pages/projects%s' "$a" "${1:+/$1}"
+}
 
 # ---------- mapping ----------
 
@@ -425,12 +431,13 @@ cloudflare_latest_json() {
 # cloudflare_status_json <project> [<id>]: one deployment (the newest without an id).
 cloudflare_status_json() {
   [ -n "${2:-}" ] || { cloudflare_latest_json "$1"; return; }
+  case "$2" in *[!A-Za-z0-9-]*) die "Cloudflare: \"$2\" is not a deployment id" ;; esac
   cf_call GET "$(cf_proj "$1")/deployments/$2" | jq "$CF_PHASE"' cf_dep'
 }
 
 # The contract (watch, deploy --wait): deployId<TAB>phase<TAB>state, "none" when there is none.
 # The JSON stays in cloudflare_status_json/_latest_json, and `deploys cloudflare status|latest` prints it.
-CLOUDFLARE_TSV='if . == null then "none\t\t?" else "\(.id // "none")\t\(.phase // "")\t\(.state // (if .stage and .status then "\(.stage)/\(.status)" else null end) // .status // .phase // "?")" end'
+CLOUDFLARE_TSV='if . == null then "none\t\tnone" else "\(.id // "none")\t\(.phase // "")\t\(.state // (if .stage and .status then "\(.stage)/\(.status)" else null end) // .status // .phase // "?")" end'
 cloudflare_status() { local j; j="$(cloudflare_status_json "$@")" || return 1; printf '%s\n' "${j:-null}" | jq -r "$CLOUDFLARE_TSV"; }
 cloudflare_latest() { local j env="&env=production"; [ "${2:-}" = --preview ] && env=""; j="$(cf_call GET "$(cf_proj "$1")/deployments?per_page=1$env")" || return 1; j="$(echo "$j" | jq -c "$CF_PHASE"' .[0] // null | if . then cf_dep else null end')" || return 1; printf '%s\n' "${j:-null}" | jq -r "$CLOUDFLARE_TSV"; }
 cloudflare_cli_status() { cloudflare_status_json "$@"; }
@@ -486,6 +493,7 @@ cloudflare_logs() {
   local p="$1" n="${2:-60}" id="${3:-}"
   [ -n "$id" ] || id="$(cloudflare_latest_json "$p" | jq -r '.id // empty')" || exit 1
   [ -n "$id" ] || die "Cloudflare: $p has no deployments"
+  case "$id" in *[!A-Za-z0-9-]*) die "Cloudflare: \"$id\" is not a deployment id" ;; esac
   cf_call GET "$(cf_proj "$p")/deployments/$id/history/logs" | jq -r '.data[]? | "\(.ts // "")  \(.line // "")"' | tail -n "$n"
 }
 
@@ -626,13 +634,3 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   set -euo pipefail
   cloudflare_cmd "$@"
 fi
-
-# ---------- the contract's status lines (docs/PROVIDERS.md) ----------
-# `deploys watch`, `deploy --wait` and group deploys read one line: deployId<TAB>phase<TAB>state,
-# and "none" as the id when there is no deploy. The JSON above stays for people:
-# `deploys cloudflare status|latest` prints it (cloudflare_cli_status, cloudflare_cli_latest).
-CLOUDFLARE_TSV='if . == null then "none\t\t?" else "\(.id // "none")\t\(.phase // "")\t\(.state // .status // .phase // "?")" end'
-cloudflare_status() { local j; j="$(cloudflare_status_json "$@")" || return 1; printf '%s\n' "${j:-null}" | jq -r "$CLOUDFLARE_TSV"; }
-cloudflare_latest() { local j; j="$(cloudflare_latest_json "$@")" || return 1; printf '%s\n' "${j:-null}" | jq -r "$CLOUDFLARE_TSV"; }
-cloudflare_cli_status() { cloudflare_status_json "$@"; }
-cloudflare_cli_latest() { cloudflare_latest_json "$@"; }
