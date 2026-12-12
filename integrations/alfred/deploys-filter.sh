@@ -1,11 +1,13 @@
 #!/bin/bash
 # deploys-filter.sh — an Alfred Script Filter: what is waiting, building or failed, from
-# `deploys status --json`. Read-only: it deploys nothing.
+# `deploys status --json --no-github` and `deploys changed --json`. Read-only: it deploys nothing.
 #
 #   integrations/alfred/deploys-filter.sh [query]
 #
 # ↵ shows the project in Deploy Center (deploycenter://select?project=…), ⌘↵ opens its site
-# (the arg is "open <platform>:<name>" for deploys-open.sh). Set up in Alfred: a Script Filter (bash,
+# (the arg is "open <platform>:<name>" for deploys-open.sh), ⌥↵ on a failed build copies its first error
+# (the arg is "error <platform>:<name>" for deploys-error.sh), ⌃↵ on a waiting project copies its release notes
+# (the arg is "notes <platform>:<name>" for deploys-notes.sh). Set up in Alfred: a Script Filter (bash,
 # "with input as argv") that runs this file with "$1", then an Open URL action for ↵ and a Run
 # Script action with deploys-open.sh for ⌘. See README.md.
 #
@@ -23,15 +25,23 @@ if [ -z "$bin" ]; then
 fi
 say() { jq -nc --arg t "$1" --arg s "$2" '{items:[{title:$t, subtitle:$s, valid:false}]}'; exit 0; }
 command -v jq >/dev/null 2>&1 || { printf '{"items":[{"title":"jq is missing","subtitle":"brew install jq","valid":false}]}\n'; exit 0; }
-[ -n "$bin" ] && command -v "$bin" >/dev/null 2>&1 || say "deploys not found" "Install Deploy Center, or set DEPLOYS in the workflow's environment"
+if [ -z "$bin" ] || ! command -v "$bin" >/dev/null 2>&1; then
+  say "deploys not found" "Install Deploy Center, or set DEPLOYS in the workflow's environment"
+fi
 
-# `status --json` exits 1 when some project could not be read; the list it printed still counts.
-out="$("$bin" status --json </dev/null 2>/dev/null)"
+# Building and failed from `status --json --no-github` (no GitHub calls); what waits from `changed --json`, which leaves
+# ignored and snoozed projects out (status --json alone counts them as changed). Either exits 1 when some project could
+# not be read; the list it printed still counts. Without a waiting list, nothing is called waiting.
+out="$("$bin" status --json --no-github </dev/null 2>/dev/null)"
 jq -e 'type == "array"' >/dev/null 2>&1 <<<"$out" || say "Could not read the projects" "Run deploys status in a terminal to see why"
+waiting="$("$bin" changed --json </dev/null 2>/dev/null)"
+jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || waiting='[]'
+waiting="$(jq -c '[.[] | select(type == "object") | "\(.platform)/\(.name)"]' <<<"$waiting")"
 
-jq -c --arg q "$query" '
+jq -c --arg q "$query" --argjson waiting "$waiting" '
   def failed: (.state // "") | test("error|fail"; "i");
   map(select($q == "" or (.name | ascii_downcase | contains($q))))
+  | map(.changed = ("\(.platform)/\(.name)" as $k | $waiting | index($k) != null))
   | map(. + {rank: (if .building then 0 elif failed then 1 elif .changed then 2 else 3 end)})
   | sort_by(.rank, .name)
   | (any(.[]; .building)) as $busy
@@ -46,5 +56,11 @@ jq -c --arg q "$query" '
       subtitle: ((if .building then "Building" elif failed then "Newest deploy failed (\(.state))" elif .changed then "Changes waiting" else "Up to date" end) + " · \(.platform)"),
       arg: "deploycenter://select?project=\("\(.platform):\(.name)" | @uri)",
       autocomplete: .name,
-      mods: {cmd: {arg: "open \(.platform):\(.name)", subtitle: "Open the site"}}
+      mods: {cmd: {arg: "open \(.platform):\(.name)", subtitle: "Open the site"},
+             # ⌥↵ copies the first error of a failed build (deploys-error.sh), ready for Claude Code, Cursor or a chat.
+             alt: (if failed then {arg: "error \(.platform):\(.name)", subtitle: "Copy the build error for Claude Code, Cursor or a chat", valid: true}
+                   else {subtitle: "Only a failed build has an error to copy", valid: false} end),
+             # ⌃↵ copies the release notes of what waits (deploys-notes.sh).
+             ctrl: (if .changed then {arg: "notes \(.platform):\(.name)", subtitle: "Copy the release notes of what waits", valid: true}
+                    else {subtitle: "Nothing waits: no release notes to copy", valid: false} end)}
     }) end)}' <<<"$out"

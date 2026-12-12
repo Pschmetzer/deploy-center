@@ -23,13 +23,17 @@ disk_history_record() {
   return 0
 }
 
-# The history as JSON: the points, GB/day over the last 7 days (a least-squares line; negative while the disk fills)
+# The history as JSON: the points, GB/day over the last 7 days (a least-squares line without the jumps of cleanups;
+# negative while the disk fills)
 # and the days until full at that rate (null while the free space grows or stays, or with too little data).
 disk_history_json() {
   local f; f="$(disk_history_file)"
   { cat "$f" 2>/dev/null || true; } | jq -sc --argjson now "$(disk_now)" '
     map(select(type == "object" and (.time | type) == "number" and (.freeKB | type) == "number")) | sort_by(.time) as $p |
-    ($p | map(select(.time >= $now - 7 * 86400))) as $w |
+    # A jump up of more than 2 GB from one point to the next is a cleanup: taken out, so the trend stays the filling.
+    ($p | map(select(.time >= $now - 7 * 86400)) | reduce .[] as $q ({up:0, last:null, out:[]};
+       (if .last != null and $q.freeKB - .last > 2097152 then .up += $q.freeKB - .last else . end)
+       | .last = $q.freeKB | .out += [{time:$q.time, freeKB:($q.freeKB - .up)}]) | .out) as $w |
     (if ($w | length) >= 2 and (($w[-1].time - $w[0].time) >= 6 * 3600) then
        ($w | length) as $n | ($w | map(.time) | add / $n) as $mt | ($w | map(.freeKB) | add / $n) as $mk |
        ($w | map((.time - $mt) * (.freeKB - $mk)) | add) / ($w | map((.time - $mt) * (.time - $mt)) | add)
@@ -57,8 +61,10 @@ disk_history_main() {
     end'
 }
 
-disk_de() {  # whether texts go in German: the locale, else the Mac's first language
+disk_de() {  # whether texts go in German: the locale, else the app's own language, else the Mac's
   case "${LC_ALL:-${LANG:-}}" in de*) return 0 ;; en*|C|C.*|POSIX) return 1 ;; esac
+  # The app's choice (its settings, app/Tool.swift): the first entry of AppleLanguages, only there when chosen.
+  case "$(defaults read app.deploycenter.mac AppleLanguages 2>/dev/null | tr -d ' ",()\n' || true)" in de*) return 0 ;; en*) return 1 ;; esac
   case "$(defaults read -g AppleLocale 2>/dev/null || true)" in de*) return 0 ;; esac
   return 1
 }

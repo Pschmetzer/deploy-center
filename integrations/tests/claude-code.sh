@@ -159,6 +159,9 @@ grep -qi 'never deploy without an explicit OK' "$plug/skills/deploy-center/SKILL
 # --- optional MCP config (not loaded by the plugin) ---
 check "mcp example: mcpServers.deploys runs the server in the app bundle, deploys off" jq -e '.mcpServers.deploys
   | .command=="node" and (.args[0]|endswith("Deploy Center.app/Contents/Resources/mcp/server.mjs")) and (.args[0]|test("/path/to")|not) and .env.DEPLOYS_MCP_ALLOW_DEPLOY=="0"' "$plug/mcp/deploys.mcp.json"
+unknown=""
+for v in $(jq -r '.mcpServers.deploys.env | keys[]' "$plug/mcp/deploys.mcp.json"); do grep -q "env\.$v\b" integrations/mcp/server.mjs || unknown="$unknown $v"; done
+[ -z "$unknown" ] && ok "mcp example: the server reads every variable it sets" || fail "mcp example: the server reads every variable it sets" "$unknown"
 # The same file build.sh copies into the bundle.
 grep -q 'Resources/mcp' build.sh && grep -q 'integrations/mcp/server.mjs' build.sh \
   && ok "mcp example: build.sh ships server.mjs to Resources/mcp" || fail "mcp example: build.sh ships server.mjs to Resources/mcp" "path changed"

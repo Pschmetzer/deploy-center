@@ -9,9 +9,9 @@ import WidgetKit
 struct MacLoadWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: DeploySnapshot.macKind, provider: MacLoadProvider()) { MacLoadWidgetView(entry: $0) }
-            .configurationDisplayName(Words(DeploySnapshot.read())("Mac load", "Mac-Last"))
-            .description(Words(DeploySnapshot.read())("Free memory and disk, heat, heavy checks and the load brake.",
-                                                      "Freier Speicher und Platz, Wärme, schwere Checks und die Lastbremse."))
+            .configurationDisplayName(galleryWords("Mac load", "Mac-Last"))
+            .description(galleryWords("Free memory and disk, heat, heavy checks and the load brake.",
+                                      "Freier Speicher und Platz, Wärme, schwere Checks und die Lastbremse."))
             .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -87,6 +87,8 @@ struct MacLoadContent: View {
     let date: Date
     let family: WidgetFamily
     @Environment(\.words) private var w
+    /// The big number of the small size grows with Dynamic Type, like the one of the other widgets.
+    @ScaledMetric(relativeTo: .largeTitle) private var bigSize: CGFloat = 36
     private var t: MacLoadText { MacLoadText(w: w) }
 
     var body: some View {
@@ -123,7 +125,7 @@ struct MacLoadContent: View {
         let m = mac
         Spacer(minLength: 0)
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(num(m?.freeGB)).font(.system(size: 36, weight: .bold, design: .rounded)).monospacedDigit()
+            Text(num(m?.freeGB)).font(.system(size: bigSize, weight: .bold, design: .rounded)).monospacedDigit()
                 .foregroundStyle(t.levelColor(m?.level)).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.6)
             Text(w("GB free", "GB frei")).font(.caption.weight(.medium)).lineLimit(1)
         }

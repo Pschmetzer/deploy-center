@@ -10,6 +10,8 @@
   "command.openDashboard": "Dashboard öffnen",
   "command.showLog": "Build-Log zeigen",
   "command.copyForAi": "Build-Fehler für KI kopieren",
+  "command.showChanges": "Wartende Änderungen zeigen",
+  "command.snooze": "Wartendes Projekt zurückstellen",
   "command.copyNotes": "Release Notes kopieren",
   "config.cliPath.markdownDescription": "Voller Pfad zum Befehl `deploys`. Leer: der in `/Applications/Deploy Center.app`, dann `~/Applications`, dann `PATH`.",
   "config.scope.description": "Welche Projekte Statusleiste und Baum zeigen.",
@@ -31,5 +33,6 @@
   "welcome.pending": "Es warten keine Commits, oder die Projekte werden noch geladen.",
   "config.showCosts.description": "Zeigt die Vercel-Kosten des Monats in der Statusleiste (aus `deploys costs`, höchstens alle 30 Minuten).",
   "command.cancelBuild": "Laufenden Build abbrechen",
-  "config.previewBeforeDeploy.description": "Liest vor der Deploy-Frage `deploys preview` (startet nichts) und ergänzt die Frage um Risiko, ein geschlossenes Deploy-Fenster, eine Hold-Regel, das Budget und deine Checkliste."
+  "config.previewBeforeDeploy.description": "Liest vor der Deploy-Frage `deploys preview` (startet nichts) und ergänzt die Frage um Risiko, ein geschlossenes Deploy-Fenster, eine Hold-Regel, das Budget und deine Checkliste.",
+  "command.recent": "Letzte Deploys zeigen"
 }

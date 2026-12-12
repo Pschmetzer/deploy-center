@@ -49,7 +49,7 @@ for o in --sha --preview --no-cache; do
 done
 expect "status: a started machine is ready" "$(fly_status alpha e2865e1a3b0c08 | cut -f2,3)" "$(printf 'ready\tstarted')"
 expect "latest: the newest machine of the app" "$(fly_latest alpha | cut -f1)" "d8d4e1f6a7b219"
-expect "latest: an app without machines is none" "$(fly_latest delta)" "$(printf 'none\t\t?')"
+expect "latest: an app without machines is none" "$(fly_latest delta)" "$(printf 'none\t\tnone')"
 expect "status: an odd id is refused before a call" "$(: > "$CALLS"; (fly_status alpha '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
 expect "url" "$(fly_url alpha)" "https://alpha.fly.dev"
 
