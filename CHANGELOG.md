@@ -3,6 +3,8 @@
 ## Unreleased
 
 - MCP server, VS Code and Raycast: the keys of Fly.io, Heroku, Railway, Koyeb, Northflank, Deno Deploy, Firebase and GitHub Pages (and their `<NAME>_CMD`, and `GITHUB_TOKEN_CMD`) now reach `deploys`; before, a key set only in the environment was dropped. New `DEPLOYS_PASS_ENV` names more variables a key command needs (`OP_SERVICE_ACCOUNT_TOKEN` for `op read`, Vault); names that make bash or git run code are never passed.
+- Docs: the Alfred README named `deploys prices`, which does not exist; the rate is set with `deploys price set`.
+- Releases: network calls of the release scripts time out instead of hanging; `CITATION.cff` names the current version again and `scripts/bump.sh` keeps it so.
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
 
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.
