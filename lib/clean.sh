@@ -142,7 +142,13 @@ clean_main() {
       if [ "$kind" = build ]; then
         clean_rm "$p" "$x" && done_kb=$((done_kb + kb2)) || failed=$((failed+1))
       else
-        git -C "$rp" worktree remove "$p" 2>/dev/null && done_kb=$((done_kb + kb2)) || failed=$((failed+1))
+        # .env and other ignored files go to the backup folder first (git worktree remove deletes them); a worktree whose
+        # backup fails stays.
+        if declare -F disk_retire_worktree >/dev/null; then
+          disk_retire_worktree "$p" "$rp" >/dev/null 2>&1 && done_kb=$((done_kb + kb2)) || failed=$((failed+1))
+        else
+          git -C "$rp" worktree remove "$p" 2>/dev/null && done_kb=$((done_kb + kb2)) || failed=$((failed+1))
+        fi
       fi
     done < "$items"
     for r in "${roots[@]}"; do for repo in "$r"/*/; do [ -d "$repo/.git" ] && git -C "$repo" worktree prune 2>/dev/null; done; done

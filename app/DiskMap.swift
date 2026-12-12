@@ -58,7 +58,11 @@ enum DiskMapText {
         case "media-library": return (L("Media library", "Medien-Bibliothek"), L("Render and proxy files can be deleted in the app.", "Render- und Proxy-Dateien lassen sich in der App löschen."))
         case "simulators": return (L("Simulators and Xcode", "Simulatoren und Xcode"), L("Old devices and runtimes can go (see below).", "Alte Geräte und Runtimes dürfen weg (siehe unten)."))
         case "deploys-scan": return (L("Deploy Center scan mirror", "Scan-Kopien von Deploy Center"), L("Copies of repositories for the scan; they are fetched again.", "Kopien der Repos für den Scan; werden neu geholt."))
-        case "models": return (L("AI models", "KI-Modelle"), L("Downloaded again when needed; check for copies.", "Werden bei Bedarf neu geladen; auf Kopien prüfen."))
+        case "models": return (L("AI models", "KI-Modelle"), L("Downloaded again when needed; check for copies. The disk section lists them with the command to remove one (Local AI models).", "Werden bei Bedarf neu geladen; auf Kopien prüfen. Der Speicher-Bereich listet sie mit dem Befehl zum Entfernen (Lokale KI-Modelle)."))
+        case "ios-leftovers": return (L("iOS device support", "iOS-Gerätesupport"), L("Xcode copies it again from a device; all but the newest can go.", "Xcode kopiert ihn vom Gerät neu; alle bis auf den neuesten dürfen weg."))
+        case "ios-backups": return (L("iPhone and iPad backups", "iPhone- und iPad-Backups"), L("Often the only copy: the disk section lists them by device and date.", "Oft die einzige Kopie: Der Speicher-Bereich listet sie nach Gerät und Datum."))
+        case "mail-downloads": return (L("Opened Mail attachments", "Geöffnete Mail-Anhänge"), L("Copies; the mails keep the attachments.", "Kopien; die Mails behalten die Anhänge."))
+        case "logs": return (L("Logs and crash reports", "Logs und Absturzberichte"), L("Old ones can go; programs write new ones.", "Alte dürfen weg; Programme schreiben neue."))
         case "apps": return (L("Apps", "Programme"), L("Uninstall apps you no longer use.", "Nicht mehr genutzte Programme deinstallieren."))
         case "system": return (L("System (not deletable)", "System (nicht löschbar)"), L("macOS manages it: mounted system images, swap.", "macOS verwaltet das: eingebundene System-Images, Swap."))
         case "system-library": return (L("System library", "System-Library"), "")
@@ -80,14 +84,24 @@ enum DiskMapText {
         case "caches": return .clear("caches")
         case "docker": return .clear("docker")
         case "git": return .clear("git-repack")
+        case "ios-leftovers": return .clear("ios-leftovers")
+        case "mail-downloads": return .clear("mail-downloads")
+        case "logs": return .clear("logs")
         case "deploys-scan", "transcripts": return .plan
         case "your-files":
             // Only folders inside the standard ones (Downloads, Movies …), never those folders themselves.
-            let h = NSHomeDirectory()
-            guard n.path.hasPrefix(h + "/"), n.path.dropFirst(h.count + 1).contains("/") else { return nil }
-            return .trash
+            return trashable(n.path, home: NSHomeDirectory()) ? .trash : nil
         default: return nil
         }
+    }
+
+    static let standardFolders: Set<String> = ["Downloads", "Desktop", "Movies", "Pictures", "Music"]
+    /// A folder inside ~/Downloads, ~/Desktop, ~/Movies, ~/Pictures or ~/Music, not one of them itself and not a
+    /// folder that only starts with such a name (~/code/MusicPlayer).
+    static func trashable(_ path: String, home: String) -> Bool {
+        guard path.hasPrefix(home + "/") else { return false }
+        let parts = path.dropFirst(home.count + 1).split(separator: "/")
+        return parts.count >= 2 && standardFolders.contains(String(parts[0]))
     }
 
     static func short(_ p: String) -> String {

@@ -4,6 +4,7 @@ import AppKit
 
 MainActor.assumeIsolated {
     suite_rows()
+    suite_ui_setup()
     suite_logos_reload_rollback()
     suite_build_logs_claude()
     suite_safe_deploys_providers()
@@ -195,6 +196,7 @@ suite_core_c()
     suite_period_report()
     suite_panel_help()
     suite_sample_tour()
+    suite_disk_map()
     insightsAppTests(expect); insightsAppTests2(expect)
 }
 

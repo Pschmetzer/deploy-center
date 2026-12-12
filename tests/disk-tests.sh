@@ -30,10 +30,12 @@ echo "docker \$*" >> "$calls"
 case "\$1" in
   info) exit 0 ;;
   system) [ "\$2" = df ] || exit 1
+    if [ "\$3" = -v ]; then echo '{"Volumes":[{"Name":"vol-a","Size":"100MB","Links":0},{"Name":"named-db","Size":"156MB","Links":0}]}'; exit 0; fi
     echo '{"Reclaimable":"1GB (50%)","Size":"2GB","Type":"Images"}'
     echo '{"Reclaimable":"256MB","Size":"512MB","Type":"Local Volumes"}'
     echo '{"Reclaimable":"1.5GB","Size":"1.5GB","Type":"Build Cache"}' ;;
-  volume) [ "\$2" = ls ] && printf 'vol-a\nvol-b\n' ;;
+  volume) [ "\$2" = ls ] || exit 0
+    case "\$*" in *com.docker.volume.anonymous*) printf 'vol-a\n' ;; *) printf 'vol-a\nnamed-db\n' ;; esac ;;
 esac
 EOF
 chmod +x "$tmp/bin/"*
@@ -261,11 +263,16 @@ expect "clear unknown: refused" "$(cli disk clear volumes --yes >/dev/null 2>&1 
 
 # Finished Claude worktrees: only merged (same commit), clean ones go; branches stay.
 R="$tmp/code/proj"; mkdir -p "$R"; git -C "$R" init -q -b main; git -C "$R" -c user.email=t@t -c user.name=t commit -q --allow-empty -m init
-for b in a b c; do git -C "$R" worktree add -q -b "br-$b" "$R/.claude/worktrees/$b" 2>/dev/null; git -C "$R/.claude/worktrees/$b" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "$b"; done
+for b in a b c d; do git -C "$R" worktree add -q -b "br-$b" "$R/.claude/worktrees/$b" 2>/dev/null; git -C "$R/.claude/worktrees/$b" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "$b"; done
+# Ignored files are not "changes": a finished worktree goes, but its .env is backed up first. When a copy fails (d:
+# the fake cp fails for a.env, the copy after it works), the worktree stays.
+printf '.env\n*.env\n' >> "$R/.git/info/exclude"; echo SECRET=done > "$R/.claude/worktrees/a/.env"
+echo x > "$R/.claude/worktrees/d/a.env"; echo y > "$R/.claude/worktrees/d/z.env"
+printf '#!/bin/bash\ncase "$*" in *a.env*) exit 1 ;; esac\nexec /bin/cp "$@"\n' > "$tmp/bin/cp"; chmod +x "$tmp/bin/cp"
 echo dirty > "$R/.claude/worktrees/b/file.txt"
 git -C "$R/.claude/worktrees/b" add file.txt; git -C "$R/.claude/worktrees/b" -c user.email=t@t -c user.name=t commit -q -m b2; echo more >> "$R/.claude/worktrees/b/file.txt"
-oa="$(git -C "$R/.claude/worktrees/a" rev-parse HEAD)"; ob="$(git -C "$R/.claude/worktrees/b" rev-parse HEAD)"
-printf '#!/bin/bash\nprintf "br-a\\t%s\\nbr-b\\t%s\\nbr-c\\tdeadbeef\\n"\n' "$oa" "$ob" > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"
+oa="$(git -C "$R/.claude/worktrees/a" rev-parse HEAD)"; ob="$(git -C "$R/.claude/worktrees/b" rev-parse HEAD)"; od="$(git -C "$R/.claude/worktrees/d" rev-parse HEAD)"
+printf '#!/bin/bash\nprintf "br-a\\t%s\\nbr-b\\t%s\\nbr-c\\tdeadbeef\\nbr-d\\t%s\\n"\n' "$oa" "$ob" "$od" > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"
 printf '{"roots":["%s"]}' "$tmp/code" > "$DEPLOYS_CONFIG/clean.json"
 out="$(json=1 cli disk free --json)"
 expect "plan lists finished worktrees" "$(echo "$out" | jq -r '[.steps[] | select(.id == "worktrees-done")] | length')" 1
@@ -274,6 +281,9 @@ expect "merged clean worktree removed" "$([ -d "$R/.claude/worktrees/a" ] && ech
 expect "dirty worktree stays" "$([ -d "$R/.claude/worktrees/b" ] && echo kept)" kept
 expect "other commit than the PR stays" "$([ -d "$R/.claude/worktrees/c" ] && echo kept)" kept
 expect "branch stays" "$(git -C "$R" rev-parse -q --verify br-a >/dev/null && echo kept)" kept
+expect "finished worktree: .env backed up" "$(cat "$DEPLOYS_CONFIG/disk/backup/proj-a/.env" 2>/dev/null)" SECRET=done
+expect "finished worktree: a failed backup keeps it" "$([ -d "$R/.claude/worktrees/d" ] && echo kept || echo gone)" kept
+rm -f "$tmp/bin/cp"
 
 # transcript-days: a 5-day-old transcript goes with 3 days, stays with 14.
 P2="$HOME/.claude/projects/-x-days"; mkdir -p "$P2"; echo '{}' > "$P2/s5.jsonl"; touch -t "$(date -v-5d +%Y%m%d%H%M 2>/dev/null || date -d "5 days ago" +%Y%m%d%H%M)" "$P2/s5.jsonl"
@@ -290,6 +300,8 @@ unset DEPLOYS_DISK_MAP_ROOTS
 # A map a tick started in the background has ended before the map checks start.
 for _ in $(seq 1 30); do [ -f "$DEPLOYS_CONFIG/disk/map.pid" ] || break; sleep 1; done
 # disk map: folders of 0.5 GB and more under the given roots, with their kind.
+expect "map kind: a folder in ~/Downloads is your files" "$(bash -c '. lib/diskmap.sh; disk_map_kind "$HOME/Downloads/old"')" your-files
+expect "map kind: a project named MusicPlayer is not" "$(bash -c '. lib/diskmap.sh; disk_map_kind "$HOME/code/MusicPlayer"')" ""
 M="$tmp/maproot"; fill "$M/proj/node_modules" 600000; fill "$M/proj/.git/objects" 700000; fill "$M/small" 100
 out="$(DEPLOYS_DISK_MAP_ROOTS="$M" json=1 cli disk map --refresh --json)"
 expect "map: node_modules with kind deps" "$(echo "$out" | jq -r --arg p "$M/proj/node_modules" '.nodes[] | select(.path == $p) | .kind')" deps
@@ -378,6 +390,8 @@ expect "named worktree listed" "$(json=1 cli disk clear worktrees-idle --json | 
 cli disk clear worktrees-idle --yes >/dev/null 2>&1
 expect "named worktree removed by click" "$([ -d "$tmp/code/oldproj-side" ] && echo kept || echo gone)" gone
 expect "named change backed up" "$(git -C "$O" show "refs/deploy-center/backup/oldproj-oldproj-side:a.txt" 2>/dev/null | tail -n 1)" side
+# The backup folder is reserved before anything is copied (two retirements never share it); with nothing to copy it goes again.
+expect "no empty backup folder left" "$([ -e "$DEPLOYS_CONFIG/disk/backup/oldproj-oldproj-side" ] && echo left || echo none)" none
 
 # auto-all: the automatic run also retires old worktrees, once a day even with room.
 expect "auto-all off by default" "$(cli disk auto-all)" off
@@ -386,7 +400,12 @@ expect "auto-all on" "$(cli disk auto-all)" on
 git -C "$O" worktree add -q -b o-auto "$O/.claude/worktrees/auto" 2>/dev/null; age_wt auto
 rm -f "$DEPLOYS_CONFIG/disk/last-free"; cli disk free --yes --auto >/dev/null 2>&1
 expect "auto-all: old worktree retired by the automatic run" "$([ -d "$O/.claude/worktrees/auto" ] && echo kept || echo gone)" gone
+expect "auto-all: the weekly dedupe ran and noted the time" "$([ -s "$DEPLOYS_CONFIG/disk/last-dedupe" ] && echo noted || echo none)" noted
 cli disk auto-all off >/dev/null
+expect "auto-all off: the automatic run it turned on is off again" "$(cli disk schedule status | head -n 1)" off
+cli disk schedule on --yes >/dev/null; cli disk auto-all on >/dev/null; cli disk auto-all off >/dev/null
+expect "auto-all off: a schedule turned on by hand stays" "$(cli disk schedule status | head -n 1 | cut -c1-3)" "on:"
+cli disk schedule off >/dev/null
 
 # schedule status also says whether the daily run (autoAll) is on and when it last ran.
 expect "the automatic run is noted" "$([ -s "$DEPLOYS_CONFIG/disk/last-auto" ] && echo yes)" yes
@@ -479,9 +498,12 @@ J
 printf '#!/bin/bash\necho "xcrun $*" >> "%s"\n[ "$*" = "simctl runtime list -j" ] && cat "%s"\nexit 0\n' "$calls" "$tmp/runtimes.json" > "$tmp/bin/xcrun"
 cli disk free --yes >/dev/null 2>&1
 expect "simulators: test devices deleted" "$(grep -c '^xcrun simctl --set testing delete all$' "$calls")" 1
-printf '#!/bin/bash\necho "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test"\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"; : > "$calls"
+# xcodebuild early in a long list: a piped grep -q would stop reading and ps would die of SIGPIPE (pipefail).
+printf '#!/bin/bash\necho "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild test"\necho /Applications/Xcode.app/Contents/MacOS/Xcode\nseq 1 300000\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"; : > "$calls"
+fill "$HOME/Library/Developer/Xcode/DerivedData/Busy-x" 400; touch -t 202001010000 "$HOME/Library/Developer/Xcode/DerivedData/Busy-x"
 cli disk free --yes >/dev/null 2>&1
 expect "simulators: not while xcodebuild runs" "$(grep -c 'set testing' "$calls") $(grep -c '^xcrun simctl delete unavailable$' "$calls")" "0 1"
+expect "DerivedData: left alone while Xcode runs" "$([ -d "$HOME/Library/Developer/Xcode/DerivedData/Busy-x" ] && echo kept || echo gone)" kept
 plan="$(json=1 cli disk clear sim-runtimes --json)"
 expect "sim-runtimes: plan lists the older iOS ones" "$(echo "$plan" | jq -r '[.items[].id] | sort | join(",")') $(echo "$plan" | jq .kb)" "A1,A3 9437184"
 expect "sim-runtimes: plan deletes nothing" "$(grep -c 'runtime delete' "$calls")" 0
@@ -495,13 +517,14 @@ printf '#!/bin/bash\necho "xcrun $*" >> "%s"\n' "$calls" > "$tmp/bin/xcrun"
 # Docker volumes: only by click, the plan says the data is lost, the run is `docker volume prune -f`.
 : > "$calls"
 plan="$(json=1 cli disk clear docker-volumes --json)"
-expect "docker-volumes: plan" "$(echo "$plan" | jq -c '{deleted, count, kb}')" '{"deleted":false,"count":2,"kb":262144}'
+# The plan is what prune removes: the anonymous volume and its own size, not the named one (prune keeps it).
+expect "docker-volumes: plan" "$(echo "$plan" | jq -c '{deleted, count, kb}')" '{"deleted":false,"count":1,"kb":102400}'
 expect "docker-volumes: the plan warns of data loss" "$(cli disk clear docker-volumes | grep -c 'cannot be undone')" 1
 expect "docker-volumes: no prune without --yes" "$(grep -c 'prune' "$calls")" 0
 cli disk free --yes >/dev/null 2>&1
 expect "docker-volumes: never by disk free" "$(grep -c 'volume prune' "$calls")" 0
 cli disk clear docker-volumes --yes >/dev/null 2>&1
-expect "docker-volumes: docker volume prune -f" "$(grep -c '^docker volume prune -f$' "$calls")" 1
+expect "docker-volumes: docker volume prune -f, anonymous ones only" "$(grep -c '^docker volume prune -f --filter label=com.docker.volume.anonymous$' "$calls")" 1
 
 # dedupe: identical files in node_modules and worktrees become APFS clones (macOS only).
 D="$tmp/dd"; mkdir -p "$D/a/node_modules/x" "$D/b/node_modules/x" "$D/c/.claude/worktrees/w/lib" "$D/a/src"
@@ -598,7 +621,7 @@ fi
 # archive-projects: idle checkouts whose every commit is pushed go, with .env kept; restore brings one back.
 A="$tmp/aa"; mkdir -p "$A/remotes" "$A/code"
 printf '{"roots":["%s"]}' "$A/code" > "$DEPLOYS_CONFIG/clean.json"
-for p in ok unpushed stash dirty wt fresh noremote; do
+for p in ok unpushed stash dirty wt fresh noremote sub fork; do
   git init -q --bare "$A/remotes/$p.git"
   git -C "$A/code" clone -q "$A/remotes/$p.git" "$p" 2>/dev/null
   printf '.env\nnode_modules/\n' > "$A/code/$p/.gitignore"; echo "x" > "$A/code/$p/app.js"
@@ -611,13 +634,18 @@ echo z >> "$A/code/stash/app.js"; git -C "$A/code/stash" stash -q
 echo z >> "$A/code/dirty/app.js"
 git -C "$A/code/wt" worktree add -q "$A/wt-other" -b other 2>/dev/null
 git -C "$A/code/noremote" remote remove origin
-for p in ok unpushed stash dirty wt noremote; do find "$A/code/$p" -exec touch -t 202001020304 {} +; done
+# A submodule keeps its commits in .git/modules; a commit pushed only to a second remote is not on the recorded one.
+git -C "$A/code/sub" -c protocol.file.allow=always submodule add -q "$A/remotes/ok.git" lib 2>/dev/null
+git -C "$A/code/sub" -c user.email=t@t -c user.name=t commit -q -m sub; git -C "$A/code/sub" push -q origin HEAD 2>/dev/null
+git init -q --bare "$A/remotes/fork-2.git"; git -C "$A/code/fork" remote add mine "$A/remotes/fork-2.git"
+git -C "$A/code/fork" -c user.email=t@t -c user.name=t commit -q --allow-empty -m mine; git -C "$A/code/fork" push -q mine HEAD:refs/heads/x 2>/dev/null
+for p in ok unpushed stash dirty wt noremote sub fork; do find "$A/code/$p" -exec touch -t 202001020304 {} +; done
 plan="$(json=1 cli disk clear archive-projects --json)"
 expect "archive: only the pushed, clean, idle project" "$(echo "$plan" | jq -c '[.items[].path | split("/") | last]')" '["ok"]'
 expect "archive: the plan deletes nothing" "$([ -d "$A/code/ok" ] && echo kept)" kept
 res="$(json=1 cli disk clear archive-projects --yes --json)"
 expect "archive: result" "$(echo "$res" | jq -c '{deleted, ok, count}')" '{"deleted":true,"ok":true,"count":1}'
-expect "archive: the folder is gone, the others stay" "$([ -d "$A/code/ok" ] && echo kept || echo gone) $(ls "$A/code" | tr '\n' ' ')" "gone dirty fresh noremote stash unpushed wt "
+expect "archive: the folder is gone, the others stay" "$([ -d "$A/code/ok" ] && echo kept || echo gone) $(ls "$A/code" | tr '\n' ' ')" "gone dirty fork fresh noremote stash sub unpushed wt "
 expect "archive: .env kept, node_modules not" "$(cat "$DEPLOYS_CONFIG/disk/backup/ok/.env") $([ -e "$DEPLOYS_CONFIG/disk/backup/ok/node_modules" ] && echo nm || echo no-nm)" "SECRET=made-up no-nm"
 expect "archive: the remote is recorded" "$(jq -r '.[0] | .name + " " + .remote' "$DEPLOYS_CONFIG/disk/archived.json")" "ok $A/remotes/ok.git"
 expect "restore: the list" "$(cli disk restore | head -n 1 | awk '{print $1}')" ok
@@ -626,6 +654,225 @@ expect "restore: cloned back with .env" "$(cat "$A/code/ok/app.js") $(cat "$A/co
 expect "restore: the record is gone" "$(jq length "$DEPLOYS_CONFIG/disk/archived.json")" 0
 expect "restore: an unknown name fails" "$(cli disk restore nope >/dev/null 2>&1 && echo ran || echo refused)" refused
 
+# scratchDirs: your own scratch folders go after transcriptDays, unless in use, a live Postgres, a link or git work.
+sc="$HOME/.cache"; mkdir -p "$sc/acme-old/sub" "$sc/acme-new" "$sc/acme-busy" "$sc/acme-pg/pgdata" "$sc/acme-git" "$tmp/outside/acme-out"
+for d in acme-old acme-busy acme-pg acme-git; do touch "$sc/$d/f"; done; touch "$sc/acme-new/f"
+echo "$$" > "$sc/acme-pg/pgdata/postmaster.pid"
+ln -s "$tmp/outside/acme-out" "$sc/acme-link"
+git -C "$sc/acme-git" init -q && git -C "$sc/acme-git" -c user.email=t@t -c user.name=t commit -q --allow-empty -m x
+touch "$sc/acme-git/dirty"
+find "$sc"/acme-old "$sc"/acme-busy "$sc"/acme-pg "$sc"/acme-git -exec touch -h -t 202001010000 {} + 2>/dev/null
+touch -h -t 202001010000 "$sc/acme-link"
+scr() { (CONFIG_DIR="$DEPLOYS_CONFIG"; DEPLOYS_DISK_PS="node $sc/acme-busy/run.js"; DEPLOYS_DISK_LSOF=""; . lib/disk.sh; disk_transcript_days() { echo 3; }; disk_scratch_list 2>/dev/null) | sed "s#^$(cd "$HOME" && pwd -P)/##" | sort | tr '\n' ' '; }
+echo '{}' > "$DEPLOYS_CONFIG/disk.json"
+expect "scratch: nothing without scratchDirs" "$(scr)" ""
+echo '{"scratchDirs":["~/.cache/acme-*","'"$tmp"'/outside/*"]}' > "$DEPLOYS_CONFIG/disk.json"
+expect "scratch: only the old idle folder" "$(scr)" ".cache/acme-old "
+rm -rf "$sc"/acme-* "$tmp/outside"; rm -f "$DEPLOYS_CONFIG/disk.json"
+# repo-copies: a second clone of the same origin goes once idle (local-only commits into a verified bundle first);
+# the newest-touched copy, a dirty copy and a copy with a stash stay. app-copies: a folder of only .app bundles goes
+# to the Trash; one with other files, a running app or a recent change stays.
+R="$tmp/rc"; mkdir -p "$R/remotes" "$R/code/old" "$R/apps"
+git init -q --bare "$R/remotes/widget.git"
+git -C "$R/code" clone -q "$R/remotes/widget.git" widget 2>/dev/null
+echo a > "$R/code/widget/a.txt"; printf '.env\n' > "$R/code/widget/.gitignore"
+git -C "$R/code/widget" add -A; git -C "$R/code/widget" -c user.email=t@t -c user.name=t commit -q -m init; git -C "$R/code/widget" push -q origin HEAD 2>/dev/null
+for c in widget-copy widget-dirty widget-stash; do git -C "$R/code/old" clone -q "$R/remotes/widget.git" "$c" 2>/dev/null; done
+git -C "$R/code/old/widget-copy" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "local merge"
+git -C "$R/code/old/widget-copy" checkout -q -b side; git -C "$R/code/old/widget-copy" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "side work"
+git -C "$R/code/old/widget-copy" checkout -q -
+echo "TOKEN=made-up" > "$R/code/old/widget-copy/.env"
+echo z >> "$R/code/old/widget-dirty/a.txt"
+echo z >> "$R/code/old/widget-stash/a.txt"; git -C "$R/code/old/widget-stash" stash -q
+for c in widget-copy widget-dirty widget-stash; do find "$R/code/old/$c" -exec touch -t 202001020304 {} +; done
+# The same folder twice through a linked root is no copy of itself.
+ln -s "$R/code" "$R/link"
+printf '{"roots":["%s","%s"]}' "$R/code" "$R/link" > "$DEPLOYS_CONFIG/clean.json"
+plan="$(json=1 cli disk clear repo-copies --json)"
+expect "repo-copies: only the clean idle copy, the newest stays" "$(echo "$plan" | jq -c '[.items[] | (.path | split("/") | last) + ">" + (.main | split("/") | last)]')" '["widget-copy>widget"]'
+expect "repo-copies: the plan deletes nothing" "$([ -d "$R/code/old/widget-copy" ] && echo kept)" kept
+head_main="$(git -C "$R/code/old/widget-copy" rev-parse HEAD)"
+res="$(json=1 cli disk clear repo-copies --yes --json)"
+expect "repo-copies: result" "$(echo "$res" | jq -c '{deleted, ok, count}')" '{"deleted":true,"ok":true,"count":1}'
+expect "repo-copies: the copy goes, main, dirty and stash stay" "$([ -d "$R/code/old/widget-copy" ] && echo kept || echo gone) $(ls "$R/code/old" | tr '\n' ' ')$([ -d "$R/code/widget" ] && echo main)" "gone widget-dirty widget-stash main"
+bun="$(jq -r '[.[] | select(.kind == "repo-copy")][0].bundle' "$DEPLOYS_CONFIG/disk/archived.json")"
+expect "repo-copies: a verified bundle with both branches" "$(case "$bun" in "$DEPLOYS_CONFIG"/disk/backups/widget-copy-*.bundle) echo path ;; esac) $(git -C "$R/code/widget" bundle verify -q "$bun" >/dev/null 2>&1 && echo verified) $(git bundle list-heads "$bun" | awk '{print $2}' | sort | tr '\n' ' ')" "path verified refs/heads/master refs/heads/side " 
+expect "repo-copies: .env kept" "$(cat "$DEPLOYS_CONFIG/disk/backup/widget-copy/.env" 2>/dev/null)" "TOKEN=made-up"
+cli disk restore widget-copy >/dev/null 2>&1
+expect "repo-copies: restore brings the local commits back" "$(git -C "$R/code/old/widget-copy" rev-parse HEAD 2>/dev/null) $(git -C "$R/code/old/widget-copy" log -1 --format=%s side 2>/dev/null) $(cat "$R/code/old/widget-copy/.env" 2>/dev/null)" "$head_main side work TOKEN=made-up"
+expect "repo-copies: the restored copy is new, so it stays" "$(json=1 cli disk clear repo-copies --json | jq .count)" 0
+rm -rf "$R/code/old/widget-copy"
+expect "repo-copies: bad flag refused" "$(cli disk clear repo-copies --nope >/dev/null 2>&1 && echo ran || echo refused)" refused
+
+mkdir -p "$R/code/OldBuilds/Gadget 1.0.app/Contents/MacOS" "$R/code/OldBuilds/Gadget 1.1.app/Contents/MacOS" "$R/code/mixed/Gadget.app/Contents" "$R/code/running/Tool.app/Contents/MacOS" "$R/code/fresh/Fresh.app/Contents"
+fill "$R/code/OldBuilds/Gadget 1.0.app/Contents/MacOS" 64; touch "$R/code/OldBuilds/.DS_Store"; echo notes > "$R/code/mixed/notes.txt"
+for d in OldBuilds mixed running; do find "$R/code/$d" -exec touch -t 202001020304 {} +; done
+printf '#!/bin/bash\necho "%s/code/running/Tool.app/Contents/MacOS/Tool -psn"\n' "$R" > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"
+plan="$(json=1 cli disk clear app-copies --json)"
+expect "app-copies: only the idle folder of apps" "$(echo "$plan" | jq -c '[.items[] | (.path | split("/") | last) + ":" + (.apps | join("|"))]')" '["OldBuilds:Gadget 1.0.app|Gadget 1.1.app"]'
+DEPLOYS_DISK_APPS="$R/code" json=1 cli disk clear app-copies --json | jq .count > "$tmp/n"
+expect "app-copies: never the Applications folder itself" "$(cat "$tmp/n")" 0
+res="$(json=1 cli disk clear app-copies --yes --json)"
+expect "app-copies: result" "$(echo "$res" | jq -c '{deleted, ok, count}')" '{"deleted":true,"ok":true,"count":1}'
+expect "app-copies: moved to the Trash, the others stay" "$([ -d "$HOME/.Trash/OldBuilds/Gadget 1.1.app" ] && echo trash) $(ls "$R/code" | tr '\n' ' ')" "trash fresh mixed old running widget "
+rm -f "$tmp/bin/ps"
+
+# The daily automatic run (autoAll on) takes both.
+git -C "$R/code/old" clone -q "$R/remotes/widget.git" widget-auto 2>/dev/null; find "$R/code/old/widget-auto" -exec touch -t 202001020304 {} +
+mkdir -p "$R/code/AutoApps/Old.app/Contents"; find "$R/code/AutoApps" -exec touch -t 202001020304 {} +
+cli disk auto-all on >/dev/null
+rm -f "$DEPLOYS_CONFIG/disk/last-free"; cli disk free --yes --auto >/dev/null 2>&1
+expect "auto-all: repo copy and app copies cleared" "$([ -d "$R/code/old/widget-auto" ] && echo kept || echo gone) $([ -d "$HOME/.Trash/AutoApps" ] && echo trash)" "gone trash"
+cli disk auto-all off >/dev/null
+
+# lib/diskjunk.sh: installers, app leftovers, Mail downloads, iOS leftovers, Xcode archives, iOS backups, logs, AI models.
+old() { find "$@" -exec touch -t 202001010000 {} +; }
+pl() { printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n'; while [ $# -gt 1 ]; do printf '\t<key>%s</key>\n\t<%s>%s</%s>\n' "$1" "${2%%:*}" "${2#*:}" "${2%%:*}"; shift 2; done; printf '</dict>\n</plist>\n'; }
+printf '#!/bin/bash\n[ "$1" = info ] && printf "image-path      : %%s\\n" "%s/Desktop/mounted.dmg"\nexit 0\n' "$HOME" > "$tmp/bin/hdiutil"; chmod +x "$tmp/bin/hdiutil"
+
+# installers: older than 14 days, at most 3 levels deep, not mounted; they go to the Trash.
+mkdir -p "$HOME/Downloads/a/b/c" "$HOME/Desktop" "$HOME/Documents"
+for f in Downloads/old-tool.dmg Downloads/fresh.dmg Downloads/a/b/deep.pkg Downloads/a/b/c/too-deep.xip Desktop/mounted.dmg Documents/Phone.ipsw Downloads/notes.txt; do echo x > "$HOME/$f"; done
+old "$HOME/Downloads/old-tool.dmg" "$HOME/Downloads/a/b/deep.pkg" "$HOME/Downloads/a/b/c/too-deep.xip" "$HOME/Desktop/mounted.dmg" "$HOME/Documents/Phone.ipsw" "$HOME/Downloads/notes.txt"
+plan="$(json=1 cli disk clear installers --json)"
+expect "installers: plan" "$(echo "$plan" | jq -r '[.items[].name] | sort | join(",")')" "~/Documents/Phone.ipsw,~/Downloads/a/b/deep.pkg,~/Downloads/old-tool.dmg"
+expect "installers: the plan moves nothing" "$([ -f "$HOME/Downloads/old-tool.dmg" ] && echo kept)" kept
+mkdir -p "$HOME/.Trash"; echo y > "$HOME/.Trash/old-tool.dmg"
+res="$(json=1 cli disk clear installers --yes --json)"
+expect "installers: result" "$(echo "$res" | jq -c '{deleted, ok, t:(.trashedKB > 0)}')" '{"deleted":true,"ok":true,"t":true}'
+expect "installers: in the Trash, a name taken there gets a number" "$([ -f "$HOME/.Trash/old-tool.dmg 2" ] && [ "$(cat "$HOME/.Trash/old-tool.dmg")" = y ] && [ -f "$HOME/.Trash/deep.pkg" ] && [ -f "$HOME/.Trash/Phone.ipsw" ] && [ ! -e "$HOME/Downloads/old-tool.dmg" ] && echo yes)" yes
+expect "installers: fresh, mounted, too deep and other files stay" "$([ -f "$HOME/Downloads/fresh.dmg" ] && [ -f "$HOME/Desktop/mounted.dmg" ] && [ -f "$HOME/Downloads/a/b/c/too-deep.xip" ] && [ -f "$HOME/Downloads/notes.txt" ] && echo yes)" yes
+expect "installers: the text says to empty the Trash" "$(echo x > "$HOME/Documents/Again.dmg"; old "$HOME/Documents/Again.dmg"; cli disk clear installers --yes | grep -c 'empty it')" 1
+
+# app-leftovers: ids of apps that are not installed, untouched for 30 days, not in use, not Apple's, not kept.
+export DEPLOYS_APP_ROOTS="$tmp/Apps"
+mkdir -p "$tmp/Apps/Utilities/Kept.app/Contents"; pl CFBundleIdentifier string:com.acme.Kept > "$tmp/Apps/Utilities/Kept.app/Contents/Info.plist"
+LB="$HOME/Library"
+fill "$LB/Application Support/com.gone.app" 64; fill "$LB/Application Support/com.acme.kept.helper" 8; fill "$LB/Application Support/com.apple.thing" 8
+fill "$LB/Application Support/Some Name" 8; fill "$LB/Caches/com.gone.busy" 8; fill "$LB/Containers/com.spotlit.app" 8
+fill "$LB/Application Support/com.gone.keepme" 8; fill "$LB/Group Containers/ABCDE12345.com.gone.group" 8
+fill "$LB/Saved Application State/com.gone.app.savedState" 8
+fill "$LB/Group Containers/group.is.workflow.shortcuts" 8; fill "$LB/Group Containers/systemgroup.com.apple.x" 8
+mkdir -p "$LB/Preferences"; echo p > "$LB/Preferences/com.gone.app.plist"; echo p > "$LB/Preferences/com.acme.Kept.plist"
+old "$LB/Application Support" "$LB/Caches/com.gone.busy" "$LB/Containers" "$LB/Group Containers" "$LB/Preferences" "$LB/Saved Application State"
+fill "$LB/WebKit/com.gone.fresh" 8
+printf '#!/bin/bash\necho p1\necho "n%s/Library/Caches/com.gone.busy/blob"\n' "$HOME" > "$tmp/bin/lsof"
+printf '#!/bin/bash\ncase "$*" in *com.spotlit*) echo /Volumes/Other/Spot.app ;; esac\n' > "$tmp/bin/mdfind"; chmod +x "$tmp/bin/lsof" "$tmp/bin/mdfind"
+jq '.leftoverKeep = ["com.gone.keepme"]' "$DEPLOYS_CONFIG/disk.json" > "$tmp/dj" 2>/dev/null || echo '{"leftoverKeep":["com.gone.keepme"]}' > "$tmp/dj"; mv "$tmp/dj" "$DEPLOYS_CONFIG/disk.json"
+plan="$(json=1 cli disk clear app-leftovers --json)"
+expect "app-leftovers: plan" "$(echo "$plan" | jq -r '[.items[].name] | sort | join(",")')" "Application Support/com.gone.app,Group Containers/ABCDE12345.com.gone.group,Preferences/com.gone.app.plist,Saved Application State/com.gone.app.savedState"
+expect "app-leftovers: no app found, nothing offered" "$(DEPLOYS_APP_ROOTS="$tmp/none" json=1 cli disk clear app-leftovers --json | jq .count)" 0
+cli disk clear app-leftovers --yes >/dev/null 2>&1
+expect "app-leftovers: in the Trash" "$([ -d "$HOME/.Trash/com.gone.app" ] && [ -f "$HOME/.Trash/com.gone.app.plist" ] && [ ! -e "$LB/Application Support/com.gone.app" ] && echo yes)" yes
+expect "app-leftovers: the rest stays" "$(for p in "Application Support/com.acme.kept.helper" "Application Support/com.apple.thing" "Application Support/Some Name" "Caches/com.gone.busy" "Containers/com.spotlit.app" "Application Support/com.gone.keepme" "WebKit/com.gone.fresh" Preferences/com.acme.Kept.plist "Group Containers/group.is.workflow.shortcuts" "Group Containers/systemgroup.com.apple.x"; do [ -e "$LB/$p" ] || echo "gone: $p"; done)" ""
+unset DEPLOYS_APP_ROOTS; rm -f "$tmp/bin/mdfind"
+
+# mail-downloads: entries older than 30 days.
+MD="$LB/Containers/com.apple.mail/Data/Library/Mail Downloads"
+fill "$MD/OLD-1" 32; fill "$MD/NEW-2" 32; old "$MD/OLD-1"
+expect "mail-downloads: plan" "$(json=1 cli disk clear mail-downloads --json | jq -r '[.items[].name] | join(",")')" "Mail Downloads/OLD-1"
+cli disk clear mail-downloads --yes >/dev/null 2>&1
+expect "mail-downloads: old gone, new stays" "$([ ! -e "$MD/OLD-1" ] && [ -d "$MD/NEW-2" ] && echo yes)" yes
+
+# logs: files older than 14 days, per entry of ~/Library/Logs.
+fill "$LB/Logs/SomeApp" 16; echo n > "$LB/Logs/SomeApp/new.log"; mkdir -p "$LB/Logs/DiagnosticReports"; echo c > "$LB/Logs/DiagnosticReports/Tool-2020.ips"
+old "$LB/Logs/SomeApp/blob" "$LB/Logs/DiagnosticReports/Tool-2020.ips"
+expect "logs: plan" "$(json=1 cli disk clear logs --json | jq -r '[.items[].name] | sort | join(",")')" "Logs/DiagnosticReports (1 files),Logs/SomeApp (1 files)"
+cli disk clear logs --yes >/dev/null 2>&1
+expect "logs: old files gone, new stays" "$([ ! -e "$LB/Logs/SomeApp/blob" ] && [ ! -e "$LB/Logs/DiagnosticReports/Tool-2020.ips" ] && [ -f "$LB/Logs/SomeApp/new.log" ] && echo yes)" yes
+
+# ios-leftovers: device support but the newest per platform, downloaded updates; xcode-archives older than 90 days.
+X="$LB/Developer/Xcode"
+fill "$X/iOS DeviceSupport/16.0 (20A1)" 32; fill "$X/iOS DeviceSupport/17.0 (21A1)" 32; fill "$X/watchOS DeviceSupport/10.0" 32
+old "$X/iOS DeviceSupport/16.0 (20A1)"
+mkdir -p "$LB/iTunes/iPhone Software Updates"; echo u > "$LB/iTunes/iPhone Software Updates/Phone_1.0_Restore.ipsw"
+expect "ios-leftovers: plan" "$(json=1 cli disk clear ios-leftovers --json | jq -r '[.items[].name] | sort | join(",")')" "iOS DeviceSupport/16.0 (20A1),~/Library/iTunes/iPhone Software Updates/Phone_1.0_Restore.ipsw"
+printf '#!/bin/bash\necho "/Applications/Xcode.app/Contents/MacOS/Xcode"\n' > "$tmp/bin/ps"; chmod +x "$tmp/bin/ps"
+cli disk clear ios-leftovers --yes >/dev/null 2>&1
+expect "ios-leftovers: device support stays while Xcode runs, the update goes" "$([ -d "$X/iOS DeviceSupport/16.0 (20A1)" ] && [ ! -e "$LB/iTunes/iPhone Software Updates/Phone_1.0_Restore.ipsw" ] && echo yes)" yes
+rm -f "$tmp/bin/ps"; cli disk clear ios-leftovers --yes >/dev/null 2>&1
+expect "ios-leftovers: the older device support goes, the newest stay" "$([ ! -e "$X/iOS DeviceSupport/16.0 (20A1)" ] && [ -d "$X/iOS DeviceSupport/17.0 (21A1)" ] && [ -d "$X/watchOS DeviceSupport/10.0" ] && echo yes)" yes
+fill "$X/Archives/2020-01-01/App 1.xcarchive" 16; fill "$X/Archives/2026-01-01/App 2.xcarchive" 16; old "$X/Archives/2020-01-01/App 1.xcarchive"
+expect "xcode-archives: plan" "$(json=1 cli disk clear xcode-archives --json | jq -r '[.items[].name] | join(",")')" "2020-01-01/App 1.xcarchive"
+cli disk clear xcode-archives --yes >/dev/null 2>&1
+expect "xcode-archives: old one in the Trash, new stays" "$([ -d "$HOME/.Trash/App 1.xcarchive" ] && [ -d "$X/Archives/2026-01-01/App 2.xcarchive" ] && echo yes)" yes
+
+# ios-backups: listed with device and date; only one at a time, with --only, to the Trash.
+BK="$LB/Application Support/MobileSync/Backup"
+fill "$BK/0000-AAAA" 64; pl "Device Name" "string:Test Phone" "Last Backup Date" "date:2025-01-02T03:04:05Z" "Product Name" "string:iPhone" > "$BK/0000-AAAA/Info.plist"
+fill "$BK/0000-BBBB" 32
+plan="$(json=1 cli disk clear ios-backups --json)"
+expect "ios-backups: plan" "$(echo "$plan" | jq -r '[.items[] | "\(.id)=\(.name)"] | join(",")')" "0000-AAAA=Test Phone, 2025-01-02T03:04:05Z,0000-BBBB=unknown device, date unknown"
+expect "ios-backups: --yes alone is refused" "$(cli disk clear ios-backups --yes >/dev/null 2>&1 && echo ran || echo refused)" refused
+expect "ios-backups: an unknown or odd folder is refused" "$(cli disk clear ios-backups --yes --only ../0000-AAAA >/dev/null 2>&1 && echo ran || echo refused) $(cli disk clear ios-backups --yes --only nope >/dev/null 2>&1 && echo ran || echo refused)" "refused refused"
+res="$(json=1 cli disk clear ios-backups --yes --only 0000-AAAA --json)"
+expect "ios-backups: one goes to the Trash" "$(echo "$res" | jq -c '{ok, t:(.trashedKB > 0)}') $([ -d "$HOME/.Trash/0000-AAAA" ] && [ -d "$BK/0000-BBBB" ] && echo yes)" '{"ok":true,"t":true} yes'
+
+# ai-models: shown only, with each tool's command.
+mkdir -p "$HOME/.ollama/models/manifests/registry.ollama.ai/library/tiny"
+echo '{"config":{"size":1024},"layers":[{"size":2097152},{"size":1024}]}' > "$HOME/.ollama/models/manifests/registry.ollama.ai/library/tiny/latest"
+fill "$HOME/.cache/whisper" 16; mv "$HOME/.cache/whisper/blob" "$HOME/.cache/whisper/base.pt"
+plan="$(json=1 cli disk clear ai-models --json)"
+expect "ai-models: ollama model with its command" "$(echo "$plan" | jq -r '.items[] | select(.tool == "Ollama") | "\(.name) \(.kb) \(.remove)"')" "Ollama tiny:latest 2050 ollama rm tiny:latest"
+expect "ai-models: whisper and Hugging Face listed" "$(echo "$plan" | jq -r '[.items[].tool] | map(select(. == "Whisper" or . == "Hugging Face")) | sort | join(",")')" "Hugging Face,Whisper"
+expect "map: kinds for models, device support, backups, Mail and logs" "$(bash -c '. lib/diskmap.sh; for p in "$@"; do disk_map_kind "$p"; done' _ /u/.ollama/models /u/.cache/whisper "/u/Library/Developer/Xcode/iOS DeviceSupport" "/u/Library/Application Support/MobileSync/Backup" "/u/Library/Containers/com.apple.mail/Data/Library/Mail Downloads" /u/Library/Logs | tr '\n' ' ')" "models models ios-leftovers ios-backups mail-downloads logs "
+expect "ai-models: --yes is refused" "$(cli disk clear ai-models --yes >/dev/null 2>&1 && echo ran || echo refused)" refused
+
+# The daily automatic run takes installers, Mail downloads and logs only when autoAll is on.
+echo x > "$HOME/Downloads/auto.dmg"; old "$HOME/Downloads/auto.dmg"
+jq '.autoAll = false | .auto = true' "$DEPLOYS_CONFIG/disk.json" > "$tmp/dj" && mv "$tmp/dj" "$DEPLOYS_CONFIG/disk.json"
+expect "auto: without autoAll no installers" "$(json=1 cli disk free --auto --json | jq '[.steps[].id] | index("installers")')" null
+jq '.autoAll = true' "$DEPLOYS_CONFIG/disk.json" > "$tmp/dj" && mv "$tmp/dj" "$DEPLOYS_CONFIG/disk.json"
+expect "auto: with autoAll installers are a step" "$(json=1 cli disk free --auto --json | jq -r '[.steps[].id] | map(select(. == "installers" or . == "logs" or . == "mail-downloads")) | join(",")')" installers
+expect "auto: a manual disk free leaves them out" "$(json=1 cli disk free --json | jq '[.steps[].id] | index("installers")')" null
+DEPLOYS_DISK_NOW=$(( $(date +%s) + 9999999 )) cli disk free --yes --auto >/dev/null 2>&1
+expect "auto: the run moves the old installer to the Trash" "$([ -f "$HOME/.Trash/auto.dmg" ] && [ ! -e "$HOME/Downloads/auto.dmg" ] && echo yes)" yes
+rm -f "$tmp/bin/hdiutil"
+printf '#!/bin/bash\necho p1\necho "n%s/busy/sock.log"\n' "$TMPDIR" > "$tmp/bin/lsof"; chmod +x "$tmp/bin/lsof"
+# media-caches: render files, proxies and previews of libraries and catalogs unchanged for 30 days, not while the app runs.
+printf '#!/bin/bash\ncase "$*" in *Final*) [ -n "${FAKE_FCP_RUNS:-}" ] ;; *) exit 1 ;; esac\n' > "$tmp/bin/pgrep"; chmod +x "$tmp/bin/pgrep"
+M="$HOME/Movies"; L="$HOME/Pictures/Lightroom"
+fill "$M/Old.fcpbundle/Event 1/Render Files/High Quality Media" 200
+fill "$M/Old.fcpbundle/Event 1/Transcoded Media/Proxy Media" 100
+fill "$M/Old.fcpbundle/Event 1/Original Media" 50
+fill "$M/New.fcpbundle/Event/Render Files" 64
+fill "$HOME/Library/Old2.fcpbundle/Event/Render Files" 64     # inside ~/Library: not searched
+fill "$HOME/.hidden/Old3.fcpbundle/Event/Render Files" 64     # hidden folder: not searched
+fill "$L/Cat Previews.lrdata" 120; fill "$L/Cat Smart Previews.lrdata" 80; echo cat > "$L/Cat.lrcat"
+fill "$L/Open Previews.lrdata" 60; echo cat > "$L/Open.lrcat"; echo lock > "$L/Open.lrcat.lock"   # open in Lightroom
+find "$M/Old.fcpbundle" "$L" "$HOME/Library/Old2.fcpbundle" "$HOME/.hidden" -exec touch -t 202001010000 {} +
+plan="$(json=1 cli disk clear media-caches --json)"
+expect "media-caches: plan lists the old library and catalog" "$(echo "$plan" | jq -r '[.items[].name] | sort | join(",")')" "Cat.lrcat (Lightroom),Old.fcpbundle (Final Cut Pro)"
+expect "media-caches: plan sizes" "$(echo "$plan" | jq '[.items[] | select(.name | test("fcp")) | .kb][0] >= 300 and .kb >= 500')" true
+expect "media-caches: the plan says it takes time" "$(cli disk clear media-caches | grep -c 'makes them again')" 1
+expect "media-caches: nothing while Final Cut Pro runs" "$(FAKE_FCP_RUNS=1 json=1 cli disk clear media-caches --json | jq -r '[.items[].name] | join(",")')" "Cat.lrcat (Lightroom)"
+expect "media-caches: the plan deletes nothing" "$([ -d "$M/Old.fcpbundle/Event 1/Render Files" ] && [ -d "$L/Cat Previews.lrdata" ] && echo kept)" kept
+res="$(json=1 cli disk clear media-caches --yes --json)"
+expect "media-caches: result" "$(echo "$res" | jq -c '{deleted, ok}')" '{"deleted":true,"ok":true}'
+expect "media-caches: caches gone, media and catalog stay" "$([ ! -e "$M/Old.fcpbundle/Event 1/Render Files" ] && [ ! -e "$M/Old.fcpbundle/Event 1/Transcoded Media/Proxy Media" ] && [ -d "$M/Old.fcpbundle/Event 1/Original Media" ] && [ ! -e "$L/Cat Previews.lrdata" ] && [ ! -e "$L/Cat Smart Previews.lrdata" ] && [ -f "$L/Cat.lrcat" ] && echo yes)" yes
+expect "media-caches: recent, open, hidden and ~/Library ones stay" "$([ -d "$M/New.fcpbundle/Event/Render Files" ] && [ -d "$L/Open Previews.lrdata" ] && [ -d "$HOME/Library/Old2.fcpbundle/Event/Render Files" ] && [ -d "$HOME/.hidden/Old3.fcpbundle/Event/Render Files" ] && echo yes)" yes
+# A cache path with a newline is left alone: a list line must never turn into another folder to delete.
+fill "$M/Nl.fcpbundle/Event"$'\n'"X/Render Files" 64; fill "$M/Nl.fcpbundle/Event/keep" 8
+find "$M/Nl.fcpbundle" -exec touch -t 202001010000 {} +
+cli disk clear media-caches --yes >/dev/null 2>&1
+expect "media-caches: a path with a newline is left alone" "$([ -f "$M/Nl.fcpbundle/Event/keep/blob" ] && [ -d "$M/Nl.fcpbundle/Event"$'\n'"X/Render Files" ] && echo kept)" kept
+# A bad DEPLOYS_MEDIA_DAYS does not switch the age check off.
+fill "$M/Fresh.fcpbundle/Event/Render Files" 64
+expect "media-caches: a bad DEPLOYS_MEDIA_DAYS counts as 30" "$(DEPLOYS_MEDIA_DAYS=x json=1 cli disk clear media-caches --json | jq -r '[.items[].name] | join(",")')" ""
+# Five days old: -mtime -00 would match only the last day, so a bad value must not admit it.
+fill "$M/Week.fcpbundle/Event/Render Files" 64
+find "$M/Week.fcpbundle" -exec perl -e '$t = time - 5 * 86400; utime $t, $t, @ARGV' {} +
+for v in 0 00 000 -1 1x; do
+  expect "media-caches: DEPLOYS_MEDIA_DAYS=$v counts as 30" "$(DEPLOYS_MEDIA_DAYS=$v json=1 cli disk clear media-caches --json | jq -r '[.items[].name | select(test("Fresh|Week"))] | length')" 0
+done
+expect "media-caches: DEPLOYS_MEDIA_DAYS=0 says 30 in the plan" "$(DEPLOYS_MEDIA_DAYS=00 json=1 cli disk clear media-caches --json | jq -r .what | grep -c 'for 30 days')" 1
+if [ "$(id -u)" != 0 ]; then   # root reads every folder
+  fill "$M/Locked.fcpbundle/Event/Render Files" 64; mkdir -p "$M/Locked.fcpbundle/Private"
+  find "$M/Locked.fcpbundle" -exec touch -t 202001010000 {} +; chmod 000 "$M/Locked.fcpbundle/Private"
+  expect "media-caches: a library find cannot read fully is left alone" "$(json=1 cli disk clear media-caches --json | jq -r '[.items[].name | select(test("Locked"))] | length')" 0
+  chmod 755 "$M/Locked.fcpbundle/Private"
+fi
+rm -f "${tmp:?}/bin/pgrep"
 # disk idle: idle folders under the clean roots, rated with reasons and a plan; apply moves only the plan to the Trash.
 I="$tmp/idle"; IC="$I/code"; mkdir -p "$IC"
 printf '{"roots":["%s"]}' "$IC" > "$DEPLOYS_CONFIG/clean.json"
@@ -773,6 +1020,35 @@ due() { env DEPLOYS_DISK_NOW="$1" bash -c '. lib/disk.sh 2>/dev/null; . lib/disk
 expect "large-scan: not due within a day" "$(due $((N + 600)))" not
 expect "large-scan: due after a day" "$(due $((N + 90000)))" due
 rm -f "$tmp/bin/mdls"
+
+# worktree-deps: a worktree with the main checkout's lockfile gets its node_modules as an APFS clone (cp -c -R).
+W="$tmp/wd/app"; mkdir -p "$W/node_modules/pkg"; git init -q "$W"
+echo '{"lockfileVersion":3}' > "$W/package-lock.json"; printf 'node_modules/\n' > "$W/.gitignore"
+head -c 100000 /dev/urandom > "$W/node_modules/pkg/index.js"
+git -C "$W" add package-lock.json .gitignore && git -C "$W" -c user.email=t@t -c user.name=t commit -q -m init
+git -C "$W" worktree add -q -b wd-a "$W/.claude/worktrees/a" 2>/dev/null
+git -C "$W" worktree add -q -b wd-b "$W/.claude/worktrees/b" 2>/dev/null; echo '{"lockfileVersion":3,"x":1}' > "$W/.claude/worktrees/b/package-lock.json"
+if [ "$(uname -s)" != Darwin ]; then
+  expect "worktree-deps: says it needs macOS, does nothing" "$(cli worktree-deps "$W/.claude/worktrees/a" | grep -c 'need macOS') $([ -e "$W/.claude/worktrees/a/node_modules" ] && echo made || echo none)" "1 none"
+  printf '#!/bin/bash\necho "cp $*" >> "%s"\n[ "$1 $2" = "-c -R" ] && exec cp -R "$3" "$4"\nexit 1\n' "$calls" > "$tmp/bin/clonecp"; chmod +x "$tmp/bin/clonecp"
+  export DEPLOYS_WTDEPS_OS=Darwin DEPLOYS_WTDEPS_CP="$tmp/bin/clonecp"
+fi
+expect "worktree-deps: different lockfile, nothing done" "$(cli worktree-deps "$W/.claude/worktrees/b" | grep -c 'package-lock.json differs') $([ -e "$W/.claude/worktrees/b/node_modules" ] && echo made || echo none)" "1 none"
+expect "worktree-deps: main checkout itself, nothing done" "$(json=1 cli worktree-deps "$W" --json | jq -r .action)" skipped
+res="$(json=1 cli worktree-deps "$W/.claude/worktrees/a" --json)"
+expect "worktree-deps: cloned" "$(echo "$res" | jq -r .action) $(cmp -s "$W/node_modules/pkg/index.js" "$W/.claude/worktrees/a/node_modules/pkg/index.js" && echo same)" "cloned same"
+expect "worktree-deps: no temp folder left" "$(find "$W/.claude/worktrees/a" -maxdepth 1 -name '.node_modules.dc-*' | wc -l | tr -d ' ')" 0
+expect "worktree-deps: node_modules there already, nothing done" "$(cli worktree-deps "$W/.claude/worktrees/a" | grep -c 'there already')" 1
+expect "worktree-deps --hook: reads .cwd, quiet when skipped" "$(echo "{\"cwd\":\"$W/.claude/worktrees/b\"}" | cli worktree-deps --hook; echo "rc=$?")" "rc=0"
+# disk free: an existing worktree whose node_modules is a real copy gets the clone.
+rm -rf "$W/.claude/worktrees/a/node_modules"; cp -R "$W/node_modules" "$W/.claude/worktrees/a/node_modules"
+printf '{"roots":["%s"]}' "$tmp/wd" > "$DEPLOYS_CONFIG/clean.json"
+plan="$(json=1 cli disk free --json)"
+expect "disk free: wt-deps step for the worktree with the same lockfile" "$(echo "$plan" | jq -r '.steps[] | select(.id == "wt-deps") | .what' | grep -c '1 worktrees')" 1
+: > "$calls"; cli disk free --yes >/dev/null 2>&1
+expect "disk free: wt-deps ran" "$(cmp -s "$W/node_modules/pkg/index.js" "$W/.claude/worktrees/a/node_modules/pkg/index.js" && echo same) $(find "$W/.claude/worktrees/a" -maxdepth 1 -name '.node_modules.dc-*' | wc -l | tr -d ' ')" "same 0"
+[ "$(uname -s)" = Darwin ] || expect "disk free: wt-deps used cp -c -R" "$(grep -c '^cp -c -R .*/node_modules' "$calls")" 1
+unset DEPLOYS_WTDEPS_OS DEPLOYS_WTDEPS_CP
 
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"

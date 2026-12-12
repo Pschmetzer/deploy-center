@@ -5,7 +5,7 @@ import SwiftUI
 import AppKit
 
 enum HelpTopic: String, CaseIterable, Identifiable {
-    case projects, report, cloudSessions, localSessions, disk, repos
+    case projects, report, cloudSessions, localSessions, disk, repos, setup
 
     var id: String { rawValue }
 
@@ -17,6 +17,7 @@ enum HelpTopic: String, CaseIterable, Identifiable {
         case .localSessions: return L("Claude Code Sessions", "Claude-Code-Sitzungen")
         case .disk: return L("Free Disk Space", "Speicher freigeben")
         case .repos: return L("Repo Upkeep", "Repo-Pflege")
+        case .setup: return L("Connect a platform", "Plattform verbinden")
         }
     }
 
@@ -38,6 +39,9 @@ enum HelpTopic: String, CaseIterable, Identifiable {
         case .disk:
             return L("Where the disk space goes: caches, old worktrees and build output that come back by themselves.\nNothing is deleted before you click and confirm; code with changes is never touched.",
                      "Wohin der Speicher geht: Caches, alte Worktrees und Build-Reste, die von selbst wiederkommen.\nNichts wird gelöscht, bevor du klickst und bestätigst; Code mit Änderungen bleibt immer.")
+        case .setup:
+            return L("Vercel needs one login in Terminal (`vercel login`), Render an API key from its dashboard. The key stays in your macOS keychain.\nDeploy Center only reads until you click and confirm; sample projects let you try it without any account.",
+                     "Vercel braucht eine Anmeldung im Terminal (`vercel login`), Render einen API-Key aus seinem Dashboard. Der Key bleibt im macOS-Schlüsselbund.\nDeploy Center liest nur, bis du klickst und bestätigst; mit den Beispielprojekten probierst du es ohne Konto aus.")
         case .repos:
             return L("Keeps your local checkouts on top of origin/main: a clean main is fast-forwarded, a merged branch goes back to main.\nChanges, conflicts and branches with work of their own are left to you.",
                      "Hält deine lokalen Checkouts auf dem Stand von origin/main: ein sauberer main wird vorgespult, ein gemergter Branch geht zurück auf main.\nÄnderungen, Konflikte und Branches mit eigener Arbeit bleiben dir überlassen.")
@@ -53,6 +57,7 @@ enum HelpTopic: String, CaseIterable, Identifiable {
         case .localSessions: return ("local-sessions", true)
         case .disk: return ("perf", true)
         case .repos: return ("repos", true)
+        case .setup: return ("first-start", true)
         }
     }
 
@@ -88,5 +93,40 @@ extension View {
     /// A "?" with the panel's help in the window's toolbar.
     func panelHelp(_ topic: HelpTopic) -> some View {
         toolbar { ToolbarItem(placement: .automatic) { HelpButton(topic: topic) } }
+    }
+}
+
+/// A "?" next to the search field: the words it understands, with examples to click.
+struct SearchHelpButton: View {
+    @State private var shown = false
+    static var lines: [(String, String)] {
+        [("is:failed", L("failed projects", "fehlgeschlagene Projekte")),
+         ("is:waiting", L("projects with changes waiting", "Projekte mit wartenden Änderungen")),
+         ("is:running", L("deploys that are running", "laufende Deploys")),
+         ("host:render", L("one platform (also platform:vercel)", "eine Plattform (auch platform:vercel)")),
+         ("repo:name", L("part of the repo name", "Teil des Repo-Namens")),
+         ("\"my app\"", L("a phrase with spaces", "eine Wortgruppe mit Leerzeichen"))]
+    }
+    var body: some View {
+        Button { shown.toggle() } label: { Image(systemName: "questionmark.circle") }
+            .buttonStyle(.borderless)
+            .help(L("What can I search for?", "Wonach kann ich suchen?"))
+            .accessibilityLabel(L("Search help", "Suchhilfe"))
+            .popover(isPresented: $shown, arrowEdge: .bottom) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L("Search words", "Suchwörter")).font(.headline)
+                    ForEach(Self.lines, id: \.0) { l in
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(l.0).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+                            Text(l.1).foregroundStyle(.secondary)
+                        }
+                    }
+                    Text(L("Combine them: is:failed host:render api. Plain words search names, notes, commits and branches.",
+                           "Kombinierbar: is:failed host:render api. Gewöhnliche Wörter suchen in Namen, Notizen, Commits und Branches."))
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Link(L("More in the docs", "Mehr in der Anleitung"), destination: URL(string: "https://deploycenter.app/\(isGerman ? "de/" : "")docs/search/")!)
+                }
+                .padding(14).frame(width: 360)
+            }
     }
 }

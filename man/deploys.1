@@ -1,4 +1,4 @@
-.TH DEPLOYS 1 "2026-11-28" "deploys 0.16.0" "Deploy Center"
+.TH DEPLOYS 1 "2026-12-12" "deploys 0.17.0" "Deploy Center"
 .SH NAME
 deploys \- turn off auto\-deploy on Vercel, Render and the other platforms in providers/ (deploys providers), then deploy by hand
 .SH SYNOPSIS
@@ -92,7 +92,7 @@ No key is ever printed.
   deploys streak [\-\-days 90] [\-\-project <p>]   deploys in a row without a failure, per project
   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
   deploys clean [\-\-root <dir>] [\-\-worktrees] [\-\-yes] | clean schedule on|off   free disk space in old worktrees (a report without \-\-yes)
-  deploys disk [\-\-refresh] | disk free [\-\-yes] | disk schedule on|off|status | disk large | disk apps   where the disk space goes; free caches that come back (a report without \-\-yes); the biggest files and the apps
+  deploys disk [\-\-refresh] | disk free [\-\-yes] | disk schedule on|off|status | disk large | disk apps | disk idle   where the disk space goes; free caches that come back (a report without \-\-yes); the biggest files and the apps; idle folders with a delete recommendation
   deploys repos status|sync [\-\-yes]|last|schedule on|off|stranded|rescue <dir>|rescue \-\-auto|clean [\-\-yes]   checkouts on top of origin/main; rescue left\-behind work (docs/REPOS.md)
   deploys quiet\-days [\-\-days 30] [\-\-project <p>]   days (UTC) without a deploy and without a failure
   deploys journal\-check [\-\-limit 50]        the journal line by line: broken, future, unknown result, out of order, doubles
@@ -183,6 +183,7 @@ No key is ever printed.
   deploys more [\-\-json]                     the extra commands (lib/x\-*.sh): what each does and its usage
   deploys owners [list] | set <p> <owner> | remove <p>   who looks after which project (owners.json)
   deploys tips [\-\-all] [\-\-json]             one hint per call on a command this Mac has never used
+  deploys worktree\-deps <worktree>|\-\-hook   a worktree gets the main checkout's node_modules as an APFS clone (same lockfile, macOS)
   deploys control list|send|abort|clean   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
   deploys slowbuilds [\-\-days 30] [\-\-threshold 40]   projects whose newest builds are much slower than usual (journal)
   deploys report [\-\-week|\-\-month] [\-\-json|\-\-csv]   the week or the month: deploys, failures, build minutes, savings (journal)
@@ -274,11 +275,20 @@ the file of deploys lock (default project\-locks.json in the config folder)
 .B DEPLOYS_DISK_MAP_ROOTS
 folders (:\-separated) the disk map scans instead of the home folder and the system
 .TP
+.B DEPLOYS_TRASH_DIR
+the Trash folder deploys disk moves files into (default ~/.Trash)
+.TP
+.B DEPLOYS_APP_ROOTS
+folders (:\-separated) where deploys disk clear app\-leftovers looks for installed apps (default /Applications, ~/Applications, /System/Applications and its Utilities)
+.TP
 .B DEPLOYS_DISK_MAP_TIMEOUT
 seconds the disk map may scan (default 1800)
 .TP
 .B DEPLOYS_DISK_DUPES_TIMEOUT
 seconds deploys disk dupes may search for big files (default 1800)
+.TP
+.B DEPLOYS_IDLE_MIN_MB
+idle folders smaller than this are left out of deploys disk idle (default 100); idleDays in disk.json sets the default days (14)
 .TP
 .B DEPLOYS_DISK_LARGE_TIMEOUT
 seconds deploys disk large may search for big files (default 1800)
@@ -303,6 +313,12 @@ days a project must be untouched before deploys disk clear archive\-projects off
 .TP
 .B DEPLOYS_ARCHIVE_MAX_KEEP_MB
 MB of ignored files (.env, local databases) archive\-projects copies aside before it removes a project; a project with more stays (default 200)
+.TP
+.B DEPLOYS_COPIES_DAYS
+days an extra clone or a folder of app copies must be untouched before repo\-copies or app\-copies offers it (default 14)
+.TP
+.B DEPLOYS_TRASH_DIR
+the Trash folder that deploys disk idle apply and deploys disk clear app\-copies move folders to (default ~/.Trash; tests point it at a made\-up folder)
 .TP
 .B DEPLOYS_COMPRESS_DAYS
 days a project must be untouched before deploys disk clear compress compresses its files (default 30)

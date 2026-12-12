@@ -15,6 +15,22 @@ struct SystemReliefSignals: ReliefSignals {
         let s = out.split(whereSeparator: { $0 == " " || $0 == "\n" }).joined(separator: " ")
         return s.isEmpty ? nil : s
     }
+
+    /// `ps -o pid=,lstart=` for all of them in one call: a pause of a tree of 30 must not run 30 `ps` on the main
+    /// actor (the Mac is overloaded whenever this is offered). Same format as `lstart(_:)`.
+    static func lstarts(_ pids: [Int32]) -> [Int32: String] {
+        guard !pids.isEmpty else { return [:] }
+        return parseLstarts(ReliefCenter.run("/bin/ps", ["-o", "pid=,lstart=", "-p", pids.map(String.init).joined(separator: ",")]))
+    }
+    static func parseLstarts(_ text: String) -> [Int32: String] {
+        var out: [Int32: String] = [:]
+        for line in text.split(separator: "\n") {
+            let w = line.split(separator: " ")
+            guard w.count > 1, let pid = Int32(w[0]) else { continue }
+            out[pid] = w.dropFirst().joined(separator: " ")
+        }
+        return out
+    }
 }
 
 @MainActor
@@ -106,16 +122,17 @@ final class ReliefCenter: ObservableObject {
             // A fresh look right before the signal: still there, still without a terminal.
             let text = await Self.psText()
             let now = ReliefPlanner.parsePS(text)
-            // A session only while it still waits for you.
+            let tree = ReliefPlanner.tree(pid, now)
+            let ls = await Task.detached { SystemReliefSignals.lstarts(tree) }.value
+            // A session only while it still waits for you: read after the last await, so nothing changes before the signal.
             let waiting = s.kind != .session || (LocalSessionsMonitor.shared.snapshot?.sessions.first { $0.pid == Int(pid) }?.idle ?? false)
             guard waiting, let root = now.first(where: { $0.pid == pid }), root.detached else {
                 message = L("\(Demo.mask(s.name)) changed meanwhile; not paused", "\(Demo.mask(s.name)) hat sich geändert; nicht pausiert"); break
             }
-            let tree = ReliefPlanner.tree(pid, now)
             if ReliefPlanner.hasListener(tree, listening: ReliefPlanner.listeningPids(await Self.listeningText())) {
                 message = L("\(Demo.mask(s.name)) listens on a port; not paused", "\(Demo.mask(s.name)) lauscht auf einem Port; nicht pausiert"); break
             }
-            ok = ledger.pause(target: s.target, kind: s.kind, name: s.name, mb: s.mb, pids: tree) != nil
+            ok = ledger.pause(target: s.target, kind: s.kind, name: s.name, mb: s.mb, pids: tree, lstarts: ls) != nil
             message = ok ? L("Paused \(Demo.mask(s.name)); resumes by itself within 30 min", "\(Demo.mask(s.name)) pausiert; läuft spätestens in 30 min von selbst weiter")
                          : L("Could not pause \(Demo.mask(s.name))", "\(Demo.mask(s.name)) ließ sich nicht pausieren")
             paused = ledger.entries

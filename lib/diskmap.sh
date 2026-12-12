@@ -21,6 +21,11 @@ disk_map_kind() {  # disk_map_kind <path>: a short kind for a folder, from gener
     */Library/Caches|*/Library/Caches/*|*/.npm|*/Library/pnpm) echo caches ;;
     */Containers/net.whatsapp*|*/Group\ Containers/*whatsapp*|*/Group\ Containers/*Telegram*) echo chat-media ;;
     *.fcpbundle|*.photoslibrary|*.lrcat*|*/Lightroom) echo media-library ;;
+    */Developer/Xcode/*DeviceSupport*) echo ios-leftovers ;;
+    */Application\ Support/MobileSync/Backup*) echo ios-backups ;;
+    */Mail\ Downloads*) echo mail-downloads ;;
+    */Library/Logs|*/Library/Logs/*) echo logs ;;
+    */.ollama*|*/.lmstudio*|*/.cache/lm-studio*|*/.cache/torch*|*/.cache/whisper*) echo models ;;
     */Developer/CoreSimulator*|*/Developer/XCTestDevices|*/Developer/Xcode*) echo simulators ;;
     */.config/deploys/scan*) echo deploys-scan ;;
     */.cache/huggingface*|*/huggingface*|*/models|*/lora*|*/checkpoints) echo models ;;
@@ -30,7 +35,9 @@ disk_map_kind() {  # disk_map_kind <path>: a short kind for a folder, from gener
     /private/var/folders*) echo temp ;;
     /opt/homebrew*|/usr/local*) echo homebrew ;;
     /Library|/Library/*) echo system-library ;;
-    */Movies*|*/Desktop*|*/Downloads*|*/Pictures*|*/Music*) echo your-files ;;
+    # Only the standard folders in the home folder: ~/code/MusicPlayer is a project, not your files.
+    "$HOME"/Movies|"$HOME"/Movies/*|"$HOME"/Desktop|"$HOME"/Desktop/*|"$HOME"/Downloads|"$HOME"/Downloads/*) echo your-files ;;
+    "$HOME"/Pictures|"$HOME"/Pictures/*|"$HOME"/Music|"$HOME"/Music/*) echo your-files ;;
     *) echo "" ;;
   esac
 }

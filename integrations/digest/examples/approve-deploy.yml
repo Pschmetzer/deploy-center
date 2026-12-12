@@ -106,7 +106,7 @@ jobs:
 
       # Pin to a release tag or a full commit SHA, not a branch. This first run only sets up
       # deploys (and the vercel CLI) for the next step; it asks nothing.
-      - uses: Pschmetzer/deploy-center/integrations/action@v0.16.0   # a release tag (scripts/bump.sh moves it) or a full commit SHA, never @main
+      - uses: Pschmetzer/deploy-center/integrations/action@v0.17.0   # a release tag (scripts/bump.sh moves it) or a full commit SHA, never @main
         id: list
         with:
           deploy: setup
@@ -147,7 +147,7 @@ jobs:
           [ -z "$missing" ] || echo "::warning::Not found, so not deployed: $missing"
           echo "Deploying only: $(jq -nr --argjson all "$all" --argjson want "$want" '$want - ($want - $all) | join(", ")')"
 
-      - uses: Pschmetzer/deploy-center/integrations/action@v0.16.0   # a release tag (scripts/bump.sh moves it) or a full commit SHA, never @main
+      - uses: Pschmetzer/deploy-center/integrations/action@v0.17.0   # a release tag (scripts/bump.sh moves it) or a full commit SHA, never @main
         id: dc
         with:
           deploy: true

@@ -128,7 +128,7 @@ perfdocker_record() {  # remember a stopped stack for wake
 perf_sims() {
   perf_src simctl xcrun simctl list devices booted -j | jq -c '[.devices // {} | to_entries[] | .value[] | select(.state == "Booted") | {udid, name}]' 2>/dev/null || echo '[]'
 }
-perf_xcode_up() { perf_src ps ps -axo args= | grep -Eq '/(Xcode|Simulator)\.app/Contents/MacOS/(Xcode|Simulator)( |$)'; }
+perf_xcode_up() { local p; p="$(perf_src ps ps -axo args=)" || true; grep -Eq '/(Xcode|Simulator)\.app/Contents/MacOS/(Xcode|Simulator)( |$)' <<<"$p"; }  # whole, not piped: see disk_xcode_busy
 
 # Caches that grow: sizes in MB, measured at most once a day (nice, 60 s cap), read from perf/caches.json otherwise.
 perf_caches() {

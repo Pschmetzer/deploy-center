@@ -1,0 +1,366 @@
+# shellcheck shell=bash
+# lib/diskjunk.sh — `deploys disk clear` ids for leftovers of installers, uninstalled apps, Mail, iOS devices and logs,
+# and a list of local AI models. Each one shows its plan without --yes and changes nothing.
+#
+#   deploys disk clear installers [--yes] [--json]      .dmg .pkg .xip .ipsw in Downloads, Desktop and Documents (3 levels
+#                                                       deep), older than 14 days and not mounted: to the Trash
+#   deploys disk clear app-leftovers [--yes] [--json]   folders and settings in ~/Library of apps that are not installed
+#                                                       any more, untouched for 30 days, not in use: to the Trash
+#   deploys disk clear mail-downloads [--yes] [--json]  Mail's copies of opened attachments older than 30 days (the
+#                                                       attachments stay in the mailbox)
+#   deploys disk clear ios-leftovers [--yes] [--json]   Xcode's device support files other than the newest per platform
+#                                                       (not while Xcode runs), downloaded iOS updates in ~/Library/iTunes
+#   deploys disk clear xcode-archives [--yes] [--json]  Xcode archives older than 90 days: to the Trash
+#   deploys disk clear ios-backups [--json]             iPhone and iPad backups with device and date; only one at a time
+#                       [--yes --only <folder>]         goes, to the Trash
+#   deploys disk clear logs [--yes] [--json]            files in ~/Library/Logs (DiagnosticReports too) older than 14 days
+#   deploys disk clear ai-models [--json]               local AI models (Ollama, LM Studio, torch, Whisper, Hugging Face),
+#                                                       shown only, each with the command of its own tool to remove one
+#
+# installers, mail-downloads and logs also run in the daily automatic run when autoAll is on (lib/disk.sh).
+# The ids run through disk_clear_more (lib/diskextra.sh): disk_junk_list / disk_junk_run / disk_junk_what; ios-backups
+# and ai-models have their own. Sourced by deploys.
+
+DISK_JUNK_IDS="installers app-leftovers mail-downloads ios-leftovers xcode-archives logs"
+# Steps of the daily automatic run (autoAll): only what is safe without a look.
+DISK_JUNK_AUTO="installers mail-downloads logs"
+
+disk_junk_is() { case " $DISK_JUNK_IDS " in *" ${1:-} "*) [ -n "${1:-}" ] ;; *) return 1 ;; esac; }
+# The ids that go to the Trash instead of being deleted: the space comes back when the Trash is emptied.
+disk_junk_trashes() { case "${1:-}" in installers|app-leftovers|xcode-archives|ios-backups) return 0 ;; *) return 1 ;; esac; }
+
+# A path that fits a tab-separated line (no tab, no newline); others are left alone.
+disk_junk_ok() { case "$1" in *$'\n'*|*$'\t'*) return 1 ;; *) return 0 ;; esac; }
+disk_junk_short() { case "$1" in "$HOME"/*) printf '~%s' "${1#"$HOME"}" ;; *) printf '%s' "$1" ;; esac; }
+disk_junk_kb() { du -sk "$1" 2>/dev/null | awk '{s+=$1} END{print s+0}'; }
+disk_junk_line() { printf '%s\t%s\t%s\n' "$1" "$(disk_junk_kb "$1")" "${2:-$(disk_junk_short "$1")}"; }
+# Whether nothing in a file or folder changed for <days> days.
+disk_junk_idle() { [ -z "$(find "$1" -mtime "-$2" -print -quit 2>/dev/null)" ]; }
+
+# Moves a file or folder into ~/.Trash under a name that is free there. The space comes back when the Trash is emptied.
+disk_to_trash() {
+  local p="$1" t="${DEPLOYS_TRASH_DIR:-$HOME/.Trash}" b n i=2
+  [ -e "$p" ] || [ -L "$p" ] || return 0
+  mkdir -p "$t" || return 1
+  b="${p##*/}"; n="$b"
+  while [ -e "$t/$n" ] || [ -L "$t/$n" ]; do n="$b $i"; i=$((i + 1)); done
+  mv -- "$p" "$t/$n"
+}
+
+# A value of a plist: plutil where there is one, else read from XML (<string> or <date>).
+disk_junk_plist() {  # disk_junk_plist <plist> <key>
+  local v
+  if command -v plutil >/dev/null 2>&1 && v="$(plutil -extract "$2" raw -o - "$1" 2>/dev/null)"; then printf '%s\n' "$v"; return 0; fi
+  awk -v k="<key>$2</key>" '
+    function val(s) { if (match(s, /<(string|date)>[^<]*</)) { s = substr(s, RSTART, RLENGTH - 1); sub(/^<(string|date)>/, "", s); print s; return 1 } return 0 }
+    f { val($0); exit }
+    index($0, k) { f = 1; if (val(substr($0, index($0, k) + length(k)))) exit }' "$1" 2>/dev/null |
+    sed -e 's/&lt;/</g' -e 's/&gt;/>/g' -e "s/&apos;/'/g" -e 's/&quot;/"/g' -e 's/&amp;/\&/g'
+}
+
+# The paths every process of this user has open, one per line (lsof). Fails when lsof fails.
+disk_junk_open_files() { lsof -nP -u "$(id -u)" -Fn 2>/dev/null | sed -n 's/^n//p'; }
+# Whether a path or anything in it is in the list on stdin.
+disk_junk_in_use() { DISK_P="$1" awk 'BEGIN { p = ENVIRON["DISK_P"] } $0 == p || index($0, p "/") == 1 { f = 1; exit } END { exit !f }'; }
+
+# --- installers -----------------------------------------------------------------------------------------------------
+
+disk_installers_list() {
+  local mounted d f
+  mounted="$(hdiutil info 2>/dev/null | sed -n 's/^image-path[[:space:]]*:[[:space:]]*//p')"
+  for d in "$HOME/Downloads" "$HOME/Desktop" "$HOME/Documents"; do
+    [ -d "$d" ] && [ ! -L "$d" ] || continue
+    while IFS= read -r -d '' f; do
+      disk_junk_ok "$f" || continue
+      if [ -n "$mounted" ] && printf '%s\n' "$mounted" | grep -qxF "$f"; then continue; fi
+      disk_junk_line "$f"
+    done < <(find "$d" -mindepth 1 -maxdepth 3 -type f \( -iname '*.dmg' -o -iname '*.pkg' -o -iname '*.xip' -o -iname '*.ipsw' \) -mtime +14 -print0 2>/dev/null)
+  done
+  return 0
+}
+
+# --- app-leftovers --------------------------------------------------------------------------------------------------
+
+# Bundle ids of the installed apps (lowercase): .app bundles 3 levels deep in the app folders (DEPLOYS_APP_ROOTS,
+# ":"-separated) and the apps that run now.
+disk_installed_ids() {
+  local roots=() r a
+  IFS=: read -r -a roots <<<"${DEPLOYS_APP_ROOTS:-/Applications:$HOME/Applications:/System/Applications:/System/Applications/Utilities}"
+  {
+    for r in "${roots[@]}" /Volumes/*/Applications; do
+      [ -d "$r" ] || continue
+      while IFS= read -r -d '' a; do
+        [ -f "$a/Contents/Info.plist" ] && disk_junk_plist "$a/Contents/Info.plist" CFBundleIdentifier
+      done < <(find "$r" -maxdepth 3 -type d -name '*.app' -prune -print0 2>/dev/null)
+    done
+    lsappinfo list 2>/dev/null | sed -n 's/.*bundleID="\([^"]*\)".*/\1/p'
+  } | tr '[:upper:]' '[:lower:]' | grep -v '^$' | sort -u
+}
+
+# The places apps keep their data, and the bundle id an entry there stands for: "<path>\t<id>".
+disk_leftover_candidates() {
+  local L="$HOME/Library" e n dir re='^[A-Za-z0-9-]+\.[A-Za-z0-9-]+\.[A-Za-z0-9._-]+$' team='^[A-Z0-9]{10}\.(.+)$'
+  for e in "$L/Application Support"/* "$L/Caches"/* "$L/Containers"/* "$L/Group Containers"/* "$L/Preferences"/*.plist \
+           "$L/Saved Application State"/*.savedState "$L/HTTPStorages"/* "$L/WebKit"/*; do
+    [ -e "$e" ] && [ ! -L "$e" ] || continue
+    disk_junk_ok "$e" || continue
+    n="${e##*/}"; dir="${e%/*}"; dir="${dir##*/}"
+    n="${n%.plist}"; n="${n%.savedState}"; n="${n%.binarycookies}"
+    if [ "$dir" = "Group Containers" ]; then
+      case "$n" in systemgroup.*) continue ;; esac
+      n="${n#group.}"
+      if [[ "$n" =~ $team ]]; then n="${BASH_REMATCH[1]}"; fi
+    fi
+    [[ "$n" =~ $re ]] || continue
+    printf '%s\t%s\n' "$e" "$n"
+  done
+}
+
+# The ids never offered: Apple's (also Shortcuts' is.workflow and systemgroup.*), Deploy Center's and Claude's, and
+# disk.json's "leftoverKeep" (an id or a prefix).
+disk_leftover_keep() {
+  printf '%s\n' com.apple apple systemgroup is.workflow app.deploycenter com.anthropic
+  disk_cfg '.leftoverKeep[]?' 2>/dev/null
+}
+
+# "<path>\t<kb>\t<where>/<name>" for data of apps that are not installed: no installed app shares the id's first two
+# parts (the vendor), Spotlight knows no app of that vendor, nothing changed for 30 days, no process has a file open.
+disk_leftovers_list() {
+  local inst cand keep open v vendors e id e2
+  inst="$(disk_installed_ids)"
+  # Without any app found something is wrong (no access, another layout): then nothing is offered.
+  [ -n "$inst" ] || return 0
+  open="$(disk_junk_open_files)" || { echo "lsof failed: app leftovers left alone." >&2; return 0; }
+  keep="$(disk_leftover_keep | tr '[:upper:]' '[:lower:]' | grep -v '^$')"
+  cand="$(disk_leftover_candidates | awk -F'\t' -v inst="$inst" -v keep="$keep" '
+    function vendor(s,   p) { split(s, p, "."); return p[1] "." p[2] }
+    BEGIN { n = split(inst, a, "\n"); for (i = 1; i <= n; i++) if (a[i] != "") v[vendor(a[i])] = 1
+            m = split(keep, k, "\n") }
+    { id = tolower($2)
+      for (i = 1; i <= m; i++) if (k[i] != "" && (id == k[i] || index(id, k[i] ".") == 1)) next
+      if (vendor(id) in v) next
+      print $1 "\t" id "\t" vendor(id) }')"
+  [ -n "$cand" ] || return 0
+  # Apps outside the app folders: Spotlight, once per vendor.
+  vendors=""
+  if command -v mdfind >/dev/null 2>&1; then
+    for v in $(printf '%s\n' "$cand" | cut -f3 | sort -u); do
+      [ -z "$(perl -e 'alarm shift; exec @ARGV' 20 mdfind "kMDItemCFBundleIdentifier == \"$v.*\"c" 2>/dev/null | head -n 1)" ] || vendors="$vendors$v
+"
+    done
+  fi
+  while IFS=$'\t' read -r e id v; do
+    [ -n "$e" ] || continue
+    [ -z "$vendors" ] || ! printf '%s' "$vendors" | grep -qxF "$v" || continue
+    disk_junk_idle "$e" 30 || continue
+    ! printf '%s\n' "$open" | disk_junk_in_use "$e" || continue
+    e2="${e#"$HOME/Library/"}"
+    disk_junk_line "$e" "$e2"
+  done <<<"$cand"
+}
+
+# --- mail-downloads, logs -------------------------------------------------------------------------------------------
+
+disk_mail_dir() { printf '%s' "$HOME/Library/Containers/com.apple.mail/Data/Library/Mail Downloads"; }
+disk_mail_list() {
+  local d e; d="$(disk_mail_dir)"
+  [ -d "$d" ] && [ ! -L "$d" ] || return 0
+  while IFS= read -r -d '' e; do
+    disk_junk_ok "$e" && disk_junk_idle "$e" 30 || continue
+    disk_junk_line "$e" "Mail Downloads/${e##*/}"
+  done < <(find "$d" -mindepth 1 -maxdepth 1 -mtime +30 -print0 2>/dev/null)
+}
+
+disk_logs_dir() { printf '%s' "$HOME/Library/Logs"; }
+# One line per entry of ~/Library/Logs that holds files older than 14 days: "<entry>\t<kb of those>\t<name> (<n> files)".
+disk_logs_list() {
+  local d e n kb; d="$(disk_logs_dir)"
+  [ -d "$d" ] && [ ! -L "$d" ] || return 0
+  for e in "$d"/* "$d"/.[!.]*; do
+    [ -e "$e" ] && [ ! -L "$e" ] || continue
+    disk_junk_ok "$e" || continue
+    n="$(find "$e" -type f -mtime +14 2>/dev/null | grep -c . || true)"
+    [ "${n:-0}" -gt 0 ] || continue
+    kb="$(find "$e" -type f -mtime +14 -print0 2>/dev/null | xargs -0 du -k 2>/dev/null | awk '{s+=$1} END{print s+0}')"
+    printf '%s\t%s\t%s\n' "$e" "$kb" "Logs/${e##*/}$([ -d "$e" ] && echo " ($n files)")"
+  done
+}
+
+# --- ios-leftovers, xcode-archives ----------------------------------------------------------------------------------
+
+# Device support folders of Xcode other than the newest (last used) of each platform.
+disk_devsupport_old() {
+  local base d new
+  for base in "$HOME/Library/Developer/Xcode/"{iOS,watchOS,tvOS,visionOS}" DeviceSupport"; do
+    [ -d "$base" ] || continue
+    new=""
+    for d in "$base"/*/; do d="${d%/}"; [ -d "$d" ] || continue; if [ -z "$new" ] || [ "$d" -nt "$new" ]; then new="$d"; fi; done
+    for d in "$base"/*/; do
+      d="${d%/}"; [ -d "$d" ] && [ ! -L "$d" ] && [ "$d" != "$new" ] || continue
+      disk_junk_ok "$d" && disk_junk_line "$d" "${base##*/}/${d##*/}"
+    done
+  done
+}
+disk_ipsw_list() {
+  local d="$HOME/Library/iTunes" f
+  [ -d "$d" ] || return 0
+  while IFS= read -r -d '' f; do disk_junk_ok "$f" && disk_junk_line "$f"; done < <(find "$d" -type f -iname '*.ipsw' -print0 2>/dev/null)
+}
+disk_archives_list() {
+  local d="$HOME/Library/Developer/Xcode/Archives" a
+  [ -d "$d" ] || return 0
+  while IFS= read -r -d '' a; do
+    disk_junk_ok "$a" && disk_junk_idle "$a" 90 || continue
+    disk_junk_line "$a" "$(basename "$(dirname "$a")")/${a##*/}"
+  done < <(find "$d" -mindepth 2 -maxdepth 2 -name '*.xcarchive' -mtime +90 -print0 2>/dev/null)
+}
+
+# --- through disk_clear_more ----------------------------------------------------------------------------------------
+
+disk_junk_what() {
+  case "$1" in
+    installers) echo "installers (.dmg, .pkg, .xip, .ipsw) in Downloads, Desktop and Documents older than 14 days and not mounted; they go to the Trash" ;;
+    app-leftovers) echo "data and settings in ~/Library of apps that are not installed any more, untouched for 30 days and not in use (Apple's never); they go to the Trash" ;;
+    mail-downloads) echo "Mail's copies of attachments you opened, older than 30 days; the attachments stay in the mails" ;;
+    ios-leftovers) echo "Xcode's device support files other than the newest of each platform (Xcode copies them again from a device) and downloaded iOS updates (.ipsw)" ;;
+    xcode-archives) echo "Xcode archives older than 90 days, with the symbols for their crash reports; they go to the Trash" ;;
+    logs) echo "log files and crash reports in ~/Library/Logs older than 14 days" ;;
+  esac
+}
+disk_junk_list() {
+  case "$1" in
+    installers) disk_installers_list ;;
+    app-leftovers) disk_leftovers_list ;;
+    mail-downloads) disk_mail_list ;;
+    ios-leftovers) disk_devsupport_old; disk_ipsw_list ;;
+    xcode-archives) disk_archives_list ;;
+    logs) disk_logs_list ;;
+  esac
+}
+disk_junk_run() {
+  local l p rc=0
+  if [ "$1" = ios-leftovers ] && declare -F disk_xcode_busy >/dev/null && disk_xcode_busy; then
+    echo "Xcode or xcodebuild runs: device support left alone."
+    l="$(disk_ipsw_list)"
+  else l="$(disk_junk_list "$1")"; fi
+  [ -n "$l" ] || return 0
+  while IFS=$'\t' read -r p _ _; do
+    [ -n "$p" ] && { [ -e "$p" ] || [ -L "$p" ]; } || continue
+    case "$p" in "$HOME"/?*) ;; *) echo "not in the home folder, left alone: $p"; rc=1; continue ;; esac
+    case "$1" in
+      installers|app-leftovers|xcode-archives) disk_to_trash "$p" || { echo "could not move to the Trash: $p"; rc=1; } ;;
+      logs) if [ -d "$p" ]; then find "$p" -type f -mtime +14 -delete 2>/dev/null || rc=1
+            else rm -f -- "$p" || rc=1; fi ;;
+      *) rm -rf -- "$p" || rc=1 ;;
+    esac
+  done <<<"$l"
+  return "$rc"
+}
+
+# --- ios-backups ----------------------------------------------------------------------------------------------------
+
+disk_backup_dir() { printf '%s' "$HOME/Library/Application Support/MobileSync/Backup"; }
+# "<folder>\t<kb>\t<device>\t<date>\t<model>" per backup (the folder name is the device's id).
+disk_backups_list() {
+  local b d i n t m; b="$(disk_backup_dir)"
+  [ -d "$b" ] || return 0
+  for d in "$b"/*/; do
+    d="${d%/}"; [ -d "$d" ] && [ ! -L "$d" ] || continue
+    disk_junk_ok "$d" || continue
+    i="$d/Info.plist"; n=""; t=""; m=""
+    if [ -f "$i" ]; then
+      n="$(disk_junk_plist "$i" "Device Name" | head -n 1 | tr '\t' ' ')"
+      t="$(disk_junk_plist "$i" "Last Backup Date" | head -n 1 | tr '\t' ' ')"
+      m="$(disk_junk_plist "$i" "Product Name" | head -n 1 | tr '\t' ' ')"
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\n' "${d##*/}" "$(disk_junk_kb "$d")" "$n" "$t" "$m"
+  done
+}
+disk_backups_busy() { ps -axo args= 2>/dev/null | grep -Eq '(^|/)AppleMobileBackup( |$)'; }
+
+disk_ios_backups_main() {
+  local yes=0 only="" a l kb n p
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --yes) yes=1 ;; --json|ios-backups) ;;
+      --only) only="${2:-}"; shift ;;
+      *) die "Usage: deploys disk clear ios-backups [--json] | --yes --only <folder>" ;;
+    esac; shift
+  done
+  l="$(disk_backups_list)"
+  if [ "$yes" != 1 ]; then
+    n="$(printf '%s' "$l" | grep -c . || true)"; kb="$(printf '%s\n' "$l" | awk -F'\t' '{s+=$2} END{print s+0}')"
+    if [ "${json:-0}" = 1 ]; then
+      jq -nc --argjson k "$kb" --argjson n "${n:-0}" --arg l "$l" --arg w "iPhone and iPad backups in Finder's backup folder; only one at a time goes, to the Trash" \
+        '{deleted:false, id:"ios-backups", kb:$k, count:$n, what:$w, items:($l | split("\n") | map(select(length > 0) | split("\t") |
+          {id:.[0], kb:(.[1] | tonumber? // 0), device:(.[2] // ""), date:(.[3] // ""), model:(.[4] // ""),
+           name:((if (.[2] // "") != "" then .[2] else "unknown device" end) + ", " + (if (.[3] // "") != "" then .[3] else "date unknown" end))}))}'
+    else
+      echo "iPhone and iPad backups: $(disk_gb "$kb") GB. Nothing was deleted; one goes with --yes --only <folder>."
+      [ -z "$l" ] || printf '%s\n' "$l" | awk -F'\t' '{printf "  %7.1f GB  %s, %s  (%s)\n", $2/1048576, ($3 != "" ? $3 : "unknown device"), ($4 != "" ? $4 : "date unknown"), $1}'
+    fi
+    return 0
+  fi
+  [ -n "$only" ] || die "Backups go only one at a time: deploys disk clear ios-backups --yes --only <folder> (deploys disk clear ios-backups lists them)."
+  case "$only" in */*|.*|*[[:cntrl:]]*) die "No such backup: $only" ;; esac
+  printf '%s\n' "$l" | cut -f1 | grep -qxF "$only" || die "No such backup: $only"
+  if disk_backups_busy; then die "A backup runs right now: try again when it is done."; fi
+  p="$(disk_backup_dir)/$only"; kb="$(disk_junk_kb "$p")"
+  mkdir -p "$DISK_DIR"
+  local ok=true; disk_to_trash "$p" >> "$DISK_DIR/free.log" 2>&1 || ok=false
+  journal_add cli disk live "Moved an iOS backup to the Trash: $(disk_gb "$kb") GB" 2>/dev/null || true
+  if [ "${json:-0}" = 1 ]; then jq -nc --argjson ok "$ok" --argjson k "$kb" --argjson a "$(disk_free_kb)" '{deleted:true, id:"ios-backups", ok:$ok, freedKB:0, trashedKB:$k, freeKB:$a, failed:(if $ok then 0 else 1 end), steps:[]}'
+  elif [ "$ok" = true ]; then echo "Moved the backup ($(disk_gb "$kb") GB) to the Trash. Empty the Trash to get the space."
+  else echo "The backup could not be moved to the Trash (log: $DISK_DIR/free.log)."; fi
+  [ "$ok" = true ]
+}
+
+# --- ai-models ------------------------------------------------------------------------------------------------------
+
+# "<path>\t<kb>\t<tool>\t<name>\t<how to remove>" per model or cache folder.
+disk_ai_models_list() {
+  local m f rel name kb d hub
+  m="${OLLAMA_MODELS:-$HOME/.ollama/models}"
+  if [ -d "$m/manifests" ]; then
+    while IFS= read -r -d '' f; do
+      disk_junk_ok "$f" || continue
+      rel="${f#"$m/manifests/"}"   # <registry>/<namespace>/<model>/<tag>
+      name="${rel%/*}"; name="${name#registry.ollama.ai/}"; name="${name#library/}:${rel##*/}"
+      kb="$(jq -r '([.layers[]?.size, .config.size?] | map(numbers) | add // 0) / 1024 | floor' "$f" 2>/dev/null || echo 0)"
+      printf '%s\t%s\t%s\t%s\t%s\n' "$f" "${kb:-0}" Ollama "$name" "ollama rm $name"
+    done < <(find "$m/manifests" -type f -print0 2>/dev/null)
+  fi
+  for d in "$HOME/.lmstudio/models" "$HOME/.cache/lm-studio/models"; do
+    [ -d "$d" ] || continue
+    for f in "$d"/*/*/; do
+      f="${f%/}"; [ -d "$f" ] && disk_junk_ok "$f" || continue
+      printf '%s\t%s\t%s\t%s\t%s\n' "$f" "$(disk_junk_kb "$f")" "LM Studio" "${f#"$d/"}" "LM Studio: My Models, the model's … menu, Delete"
+    done
+  done
+  d="$HOME/.cache/torch"
+  [ ! -d "$d" ] || printf '%s\t%s\t%s\t%s\t%s\n' "$d" "$(disk_junk_kb "$d")" PyTorch "torch hub cache" "delete a file in ~/.cache/torch/hub/checkpoints you no longer use; torch downloads it again when needed"
+  if [ -d "$HOME/.cache/whisper" ]; then
+    for f in "$HOME/.cache/whisper"/*.pt; do
+      [ -f "$f" ] && disk_junk_ok "$f" || continue
+      printf '%s\t%s\t%s\t%s\t%s\n' "$f" "$(disk_junk_kb "$f")" Whisper "${f##*/}" "rm '$(disk_junk_short "$f")'; whisper downloads it again when that model is used"
+    done
+  fi
+  hub="$(declare -F disk_hf_hub >/dev/null && disk_hf_hub || printf '%s' "$HOME/.cache/huggingface/hub")"
+  [ ! -d "$hub" ] || printf '%s\t%s\t%s\t%s\t%s\n' "$hub" "$(disk_junk_kb "$hub")" "Hugging Face" "hub cache" "huggingface-cli delete-cache; old revisions only: deploys disk clear hf-old"
+  return 0
+}
+
+disk_ai_models_main() {
+  local a l kb n
+  for a in "$@"; do case "$a" in ai-models|--json) ;; --yes) die "AI models are only shown: remove one with its own tool (deploys disk clear ai-models lists the commands)." ;; *) die "Usage: deploys disk clear ai-models [--json]" ;; esac; done
+  l="$(disk_ai_models_list)"
+  n="$(printf '%s' "$l" | grep -c . || true)"; kb="$(printf '%s\n' "$l" | awk -F'\t' '{s+=$2} END{print s+0}')"
+  if [ "${json:-0}" = 1 ]; then
+    jq -nc --argjson k "$kb" --argjson n "${n:-0}" --arg l "$l" \
+      '{deleted:false, id:"ai-models", kb:$k, count:$n, what:"local AI models, only shown: each tool removes its own", items:($l | split("\n") | map(select(length > 0) | split("\t") |
+        {id:.[0], kb:(.[1] | tonumber? // 0), tool:.[2], name:(.[2] + " " + .[3]), remove:.[4]}))}'
+  else
+    echo "Local AI models: $(disk_gb "$kb") GB. Only shown; each tool removes its own:"
+    [ -z "$l" ] || printf '%s\n' "$l" | sort -t$'\t' -k2,2nr | awk -F'\t' '{printf "  %7.1f GB  %s %s  – %s\n", $2/1048576, $3, $4, $5}'
+  fi
+}
