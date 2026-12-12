@@ -10,11 +10,13 @@ import {
   List,
   Toast,
   confirmAlert,
+  getPreferenceValues,
   open,
   openExtensionPreferences,
   showToast,
 } from "@raycast/api";
 import { aiPrompt } from "./log";
+import { deployPreviewLines } from "./text";
 import {
   DeploysError,
   DeploysErrorKind,
@@ -22,6 +24,7 @@ import {
   cancelBuild,
   deploy,
   deployCenterURL,
+  deployPreview,
   openProject,
   platformLabel,
   releaseNotes,
@@ -205,9 +208,21 @@ export async function confirmAndDeploy(
   detail: string,
   onDone?: () => void,
 ) {
+  // What the CLI knows about this deploy (risk, window, rule, budget, checklist), read first; it starts nothing.
+  let extra: string[] = [];
+  if (getPreferenceValues<{ previewBeforeDeploy?: boolean }>().previewBeforeDeploy !== false) {
+    const toast = await showToast({ style: Toast.Style.Animated, title: `Checking ${p.name}` });
+    extra = deployPreviewLines(await deployPreview(p.projectRef ?? p.name));
+    await toast.hide();
+  }
   const ok = await confirmAlert({
     title: `Deploy ${p.name}?`,
-    message: `${platformLabel(p.platform)} builds the newest commit to production.${detail ? `\n\n${detail}` : ""}`,
+    message:
+      `${platformLabel(p.platform)} builds the newest commit to production.` +
+      [detail, ...extra]
+        .filter(Boolean)
+        .map((l) => `\n\n${l}`)
+        .join(""),
     icon: { source: "extension-icon.png" },
     primaryAction: { title: "Deploy", style: Alert.ActionStyle.Destructive },
   });

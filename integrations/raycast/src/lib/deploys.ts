@@ -29,7 +29,9 @@ import {
   cliEnv,
   helpHasRollbackDry,
   lastLines,
+  DeployPreview,
   parseCaps,
+  parseDeployPreview,
   parseRollbackDry,
 } from "./text";
 
@@ -476,6 +478,17 @@ export async function rollbackDry(ref: string): Promise<RollbackDry | null> {
   const r = await run(args, TIMEOUT.read);
   if (r.code !== 0) throw failure(args, r);
   return parseRollbackDry(r.stdout);
+}
+
+// What a production deploy of one project would do (`deploys preview <ref> --json`): risk, window, rule, budget,
+// checklist. It starts nothing. null when it cannot be read in time (an older CLI has no preview).
+export async function deployPreview(ref: string): Promise<DeployPreview | null> {
+  try {
+    const r = await run(["preview", ref, "--json"], 30_000);
+    return r.code === 0 ? parseDeployPreview(r.stdout) : null;
+  } catch {
+    return null;
+  }
 }
 
 // The last lines of the newest build log (deploys logs). Raw: mask it before it leaves Raycast.
