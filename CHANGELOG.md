@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Disk: the local check's clones borrow the git history of the scan's clone of the same repo (git alternates), so it is stored once; `deploys disk clear git-share` moves existing ones, with fsck before and after and the objects taken back on any failure. `disk clear dedupe` now also shares identical files in the check clones' node_modules.
+
 - Main window: a capsule "Claude: N done, ready to archive" in the top bar lists the finished Claude desktop sessions per account, with "Open in Claude", the archive hint and the button that ends their processes after your confirmation. "Archive …" per session and "Archive all finished" queue them (`deploys desktop-sessions archive <id…>|--finished|--status|--prompt`, MCP `deploys_desktop_archive`) and open a Claude draft with the prompt that archives them through the Claude app's own tool, which asks you; Deploy Center never touches the app's files.
 - Docs: the Alfred README named `deploys prices`, which does not exist; the rate is set with `deploys price set`.
 - Releases: network calls of the release scripts time out instead of hanging; `CITATION.cff` names the current version again and `scripts/bump.sh` keeps it so.
