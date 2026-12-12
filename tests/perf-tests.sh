@@ -48,7 +48,7 @@ case "$*" in
   *) exit 1 ;;
 esac
 GH
-sed -i 's#\*"/commits/rb"\*"/pulls"\*#*"/commits/rb1/pulls"*#' "$w/bin/gh"
+sed -i.bak 's#\*"/commits/rb"\*"/pulls"\*#*"/commits/rb1/pulls"*#' "$w/bin/gh"
 chmod +x "$w/bin/gh"
 golden=tests/fixtures/perf/list.golden.json
 got="$(PATH="$w/bin:$PATH" DEPLOYS_CONFIG="$w/cfg" DEPLOYS_DIR="$w/dd" HOME="$w" "$w/dd/deploys" fake json 2>"$w/err" | jq -S .)"
