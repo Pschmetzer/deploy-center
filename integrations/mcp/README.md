@@ -192,7 +192,8 @@ on two platforms is refused until it is written `platform:name` (`vercel:web`).
 > **You:** yes
 >
 > **Agent** calls `deploys_deploy(project: "app-web")`. Your client shows the server's own
-> question, "Deploy app-web on Vercel now: production, 4 commits waiting?", and you tick yes.
+> question, "Deploy vercel:app-web now: production, 4 commits waiting, commit 3f2a9c1." (the
+> commit's text stands below it, marked as written by whoever pushed it), and you tick yes.
 >
 > Started: `dpl_…`, https://app-web-….vercel.app (QUEUED). I can check `deploys_status(project: "app-web")` in a minute.
 

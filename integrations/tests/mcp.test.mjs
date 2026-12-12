@@ -583,7 +583,13 @@ r = await s.call("deploys_deploy", { project: "app-web" });
 d = r.error ? {} : JSON.parse(r.text);
 check("production deploys the confirmed commit", !r.error && d.sha === "cccc333333333333333333333333333333333333" &&
   callLog().includes("vercel deploy-json app-web --sha cccc333333333333333333333333333333333333"), r.text + " | " + callLog());
-check("the question names that commit and its first line", /commit cccc333 "Add the billing page"/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
+{
+  const q2 = s.asked.at(-1) ?? {};
+  const [head, ...rest] = String(q2.message ?? "").split("\n");
+  check("the question names that commit, without its text in the headline", /commit cccc333\.$/.test(head) && !/billing/.test(head), JSON.stringify(q2));
+  check("the commit text stands below, marked as written by whoever pushed", /Commit text of cccc333, written by whoever pushed it/.test(rest.join("\n")) && /"Add the billing page"/.test(rest.join("\n")), JSON.stringify(q2));
+  check("the checkbox describes only the headline", !/billing/.test(q2.requestedSchema?.properties?.confirm?.description ?? ""), JSON.stringify(q2.requestedSchema));
+}
 r = await s.call("deploys_deploy", { project: "app-web", preview: true });
 check("a preview is not pinned", !r.error && JSON.parse(r.text).sha === null && !/--preview --sha/.test(callLog()), r.text);
 s.stop();
