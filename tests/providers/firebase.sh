@@ -83,6 +83,10 @@ expect "history: an odd site id sends nothing" "$?:$(grep -c '^curl' "$CALLS")" 
 
 # rollback: the version that was live before the live one (alpha was rolled back to aaa111 from bbb222)
 : > "$CALLS"
+: > "$CALLS"
+t="$(firebase_rollback_target alpha)"
+expect "rollback target: the older finished version, read only" "$(echo "$t" | jq -c '[.id, .wasLive, (.liveId != null), (.createdAt | type)]'):$(grep -c '^curl POST' "$CALLS")" '["bbb222",true,true,"number"]:0'
+: > "$CALLS"
 rb="$(firebase_rollback alpha)"
 expect "rollback: the release made and what it goes back to" "$(echo "$rb" | jq -c '[.id, .phase, .message]')" '["r-new-3","ready","Firebase: going back to version bbb222"]'
 expect "rollback: aimed at the version before the live one" "$(grep '^curl POST' "$CALLS" | sed 's/.*versionName=//')" "sites/alpha/versions/bbb222"

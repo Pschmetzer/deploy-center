@@ -254,13 +254,23 @@ railway_cancel() {
   jq -nc --arg d "$dep" '{id:$d, state:"canceled", phase:"canceled", message:"Railway: deployment \($d) canceled"}'
 }
 
-# The newest deployment after the live one that Railway still lets go back to.
+# railway_rollback_target <id>: the deployment a rollback goes back to (reads only), as
+# {id, sha, createdAt, wasLive, liveId}: the newest one after the live one that Railway still lets go back to.
+# A REMOVED one was live and replaced; for the others Railway does not say. railway_rollback uses it.
+railway_rollback_target() {
+  local d t
+  d="$(railway_deploys "${1:-}")" || die "Railway: could not read the deployments of ${1:-}"
+  t="$(printf '%s' "$d" | jq -c "$RAILWAY_JQ"'(map(.status) | index("SUCCESS")) as $live
+    | if $live == null then empty else .[$live] as $l | ([.[($live + 1):][] | select(.canRollback == true)][0] // empty)
+      | {id, sha:(.meta.commitHash // null), createdAt:(.createdAt | t), wasLive:(if .status == "REMOVED" then true else null end), liveId:($l.id // null)} end')"
+  [ -n "$t" ] || die "Railway: $1 has no earlier deployment to go back to"
+  printf '%s\n' "$t"
+}
+
 railway_rollback() {
-  local d target
-  d="$(railway_deploys "$1")" || die "Railway: could not read the deployments of $1"
-  target="$(printf '%s' "$d" | jq -r '(map(.status) | index("SUCCESS")) as $live
-    | if $live == null then empty else [.[($live + 1):][] | select(.canRollback == true)][0].id // empty end')"
-  [ -n "$target" ] || die "Railway: $1 has no earlier deployment to go back to"
+  local t target
+  t="$(railway_rollback_target "$1")" || exit 1
+  target="$(printf '%s' "$t" | jq -r .id)"
   # shellcheck disable=SC2016
   railway_gql 'mutation($d: String!) { deploymentRollback(id: $d) }' "$(jq -nc --arg d "$target" '{d:$d}')" \
     | jq -e '.deploymentRollback == true' >/dev/null 2>&1 || die "Railway did not roll $1 back"
