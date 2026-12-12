@@ -125,8 +125,14 @@ prscheck_tree() {  # <dir> <base> <rows json array> <k>
   echo "$i"
 }
 
-prscheck_lockhash() {  # <dir>: of its lockfiles
-  (cd "$1" && cat package-lock.json pnpm-lock.yaml yarn.lock bun.lock */package-lock.json */pnpm-lock.yaml */yarn.lock 2>/dev/null | shasum | cut -c1-12)
+# Of what an install depends on: the lockfiles, and what each package.json (workspaces too) asks for - a repo without
+# a lockfile would otherwise keep its old node_modules.
+prscheck_lockhash() {  # <dir>
+  (cd "$1" && { cat package-lock.json pnpm-lock.yaml yarn.lock bun.lock */package-lock.json */pnpm-lock.yaml */yarn.lock 2>/dev/null
+    for f in package.json */package.json */*/package.json; do
+      case "$f" in node_modules/*|*/node_modules/*) continue ;; esac
+      if [ -f "$f" ]; then jq -cS '{dependencies, devDependencies, peerDependencies, optionalDependencies, overrides, resolutions, workspaces, pnpm}' "$f" 2>/dev/null; fi
+    done; } | shasum | cut -c1-12)
 }
 
 # Runs the check in the clone; 0 when it passed. The output is kept in <dir>.log.
@@ -192,9 +198,10 @@ prscheck_repo() {  # <dry> <repo> <report json>: each base on its own, the base 
   # for a new push, or PRSCHECK_MERGE_RETRY seconds.
   local held row
   held="$(jq -c --argjson r "$(jq -c '.refused // {}' <<<"$PRS_RUN_STATE")" --argjson now "$(prs_now)" --argjson after "$PRSCHECK_MERGE_RETRY" '
-    [.[] | . as $p | $r[$p.key] as $x | select($x != null and $x.n >= 2 and ($now - $x.at) < $after) | $p + {whyHeld: $x.why}]' <<<"$all")"
+    [.[] | . as $p | $r[$p.key] as $x | select($x != null and $x.n >= 2 and ($now - $x.at) < $after)
+     | $p + {whyHeld: $x.why, retryMin: ((($x.at + $after - $now) / 60) | ceil)}]' <<<"$all")"
   while IFS= read -r row; do
-    [ -z "$row" ] || prs_skip "$row" "not merged: $(jq -r .whyHeld <<<"$row") (tried again after a new push or $((PRSCHECK_MERGE_RETRY / 3600)) h)"
+    [ -z "$row" ] || prs_skip "$row" "not merged: $(jq -r .whyHeld <<<"$row") (tried again after a new push or in $(jq -r .retryMin <<<"$row") min)"
   done < <(jq -c '.[]' <<<"$held")
   all="$(jq -c --argjson h "$(jq -c '[.[].key]' <<<"$held")" '[.[] | select(.key as $k | $h | index($k) | not)]' <<<"$all")"
   # A red base (a feature branch a stacked pull request points at) holds only its own pull requests, not the repo.
@@ -234,8 +241,9 @@ prscheck_group() {  # <dry> <repo> <base> <its waiting pull requests, oldest fir
   prs_put '.running = null'
   passed="$PRSCHECK_PASSED"; c="$PRSCHECK_CULPRIT"
   if [ "$PRSCHECK_GOT" -eq 0 ]; then prs_skip "$(jq -c '.[0]' <<<"$rows")" "could not merge it onto $base here (moved or conflict)"; return 0; fi
-  if [ "$c" -eq 0 ]; then
-    # The first fails alone: is it the base that fails?
+  # The first fails alone: is it the base that fails? Not asked again for a base that passed at this commit.
+  local green; green="$base_sha $(prscheck_cfgid "$cfg")"
+  if [ "$c" -eq 0 ] && ! jq -e --arg k "$repo@$base" --arg v "$green" '(.greenBase // {})[$k] == $v' <<<"$PRS_RUN_STATE" >/dev/null; then
     cp "$dir.log" "$dir.faillog" 2>/dev/null
     prscheck_tree "$dir" "$base" "[]" 0 >/dev/null
     if ! prscheck_exec "$dir" "$cfg"; then
@@ -245,7 +253,17 @@ prscheck_group() {  # <dry> <repo> <base> <its waiting pull requests, oldest fir
       prscheck_redbase "" "$repo" "$base" "$base_sha" "$all" "$cfg" "$dir"
       return 0
     fi
+    prs_put --arg k "$repo@$base" --arg v "$green" '.greenBase = ((.greenBase // {}) + {($k): $v}) | .greenBase |= (to_entries | .[-200:] | from_entries)'
     mv -f "$dir.faillog" "$dir.log" 2>/dev/null
+  fi
+  # A red result is confirmed once before a pull request is blamed: a flaky test would else mark it failed and start a
+  # fix for nothing.
+  if [ "$c" -ge 0 ] && [ "$(prscheck_tree "$dir" "$base" "$rows" "$((c + 1))")" = "$((c + 1))" ]; then
+    cp "$dir.log" "$dir.faillog" 2>/dev/null
+    if prscheck_exec "$dir" "$cfg"; then
+      echo "  check $repo: #$(jq -r ".[$c].pr" <<<"$rows") passed on a second run (a flaky check)"
+      passed=$((c + 1)); c=-1; rm -f "$dir.faillog"
+    else mv -f "$dir.faillog" "$dir.log" 2>/dev/null; fi
   fi
   local fixable=1
   [ "$passed" -eq 0 ] || prscheck_merge "$repo" "$base" "$base_sha" "$(jq -c --argjson n "$passed" '.[0:$n]' <<<"$rows")" || fixable=""
@@ -299,7 +317,7 @@ prscheck_merge() {  # <repo> <base> <base sha> <rows json array>
     prscheck_status "$repo" "$oid" success "Checked on $base with $((passed - 1)) others"
     prs_event check "$row" passed "checked with $((passed - 1)) others on ${base_sha:0:7}"
     m="$(prs_merge_method "$row")"; [ -n "$m" ] || { prs_skip "$row" "the repo allows neither merge commits nor squash"; return 1; }
-    if why="$(gh pr merge "$(jq -r .pr <<<"$row")" --repo "$repo" "--$m" --match-head-commit "$oid" </dev/null 2>&1)"; then
+    if why="$(prs_gh_merge "$row" "$repo")"; then m="$why"
       prs_event merge "$row" merged "merged into $base after the local check ($m)"
     else prscheck_refused "$repo" "$base" "$row" "$why"; return 1; fi
     i=$((i + 1))
@@ -307,7 +325,8 @@ prscheck_merge() {  # <repo> <base> <base sha> <rows json array>
 }
 
 # A merge GitHub refused. A base that moved in that second, or a branch that has to be up to date first, is not a
-# refusal: the next pass checks it again (after updating the branch). A rule that stays (a review, a merge queue)
+# refusal: the next pass checks it again (after updating the branch). Another required check that still runs holds it
+# for 15 minutes only. A rule that stays (a review, a merge queue)
 # holds it at once; anything else gets one more try, then holds it too.
 prscheck_refused() {  # <repo> <base> <row json> <what gh said>
   local why n=1; why="gh pr merge: $(printf '%s' "$4" | head -1 | cut -c1-160)"
@@ -318,8 +337,12 @@ prscheck_refused() {  # <repo> <base> <row json> <what gh said>
         prs_event update "$3" pushed "$2 had to be in the branch first; GitHub merged it in, checked again in the next pass"; return 0
       fi ;;
   esac
-  case "$4" in *[Rr]eview*|*[Rr]ule*|*[Pp]rotected*|*"merge queue"*|*"ot allowed"*|*[Pp]ermission*) n=2 ;; esac
-  prs_put --arg k "$(jq -r .key <<<"$3")" --arg w "$why" --argjson n "$n" --argjson now "$(prs_now)" \
+  local at; at="$(prs_now)"
+  case "$4" in
+    *"is expected"*|*"are expected"*|*"is pending"*|*"is in progress"*) n=2; at=$((at - PRSCHECK_MERGE_RETRY + 900)) ;;
+    *) case "$4" in *[Rr]eview*|*[Rr]ule*|*[Pp]rotected*|*"merge queue"*|*"ot allowed"*|*[Pp]ermission*) n=2 ;; esac ;;
+  esac
+  prs_put --arg k "$(jq -r .key <<<"$3")" --arg w "$why" --argjson n "$n" --argjson now "$at" \
     '.refused = ((.refused // {}) + {($k): {n: (((.refused // {})[$k].n // 0) + $n), at: $now, why: $w}}) | .refused |= (to_entries | .[-500:] | from_entries)'
   prs_event merge "$3" failed "$why"
 }

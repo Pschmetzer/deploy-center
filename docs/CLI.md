@@ -42,7 +42,7 @@ deploys health [--days 30] [--project <name>] [--no-ci] [--json]   # 0-100 per p
 deploys sessions [--hours 6] [--repo <owner/name>] [--json]   # Claude Code cloud sessions on GitHub: merged (a slot is free), closed, open, waiting (pull request open for `wait` min), stuck (no change for `idle` min), pushed (branch without pull request); reads only
 deploys sessions add|remove <owner/name> | repos | set prefix|wait|idle|hours <value>   # the watched repos and settings, in sessions.json in the config folder (prefix claude/, wait 3, idle 20, hours 6)
 deploys prs [--json] | run --yes [--dry-run] | schedule on|off | set <key> <value>   # your open PRs in every repo: resolve conflicts, merge green ones (docs/PRS.md)
-deploys outages [--days 30] [--project <name>] [--limit 20] [--csv] [--json]   # every outage (first failure until the next deploy of that project) with start, end and length, longest first; an open one lasts until now (from the journal; reads only)
+deploys outages [--days 30] [--project <name>] [--limit 20] [--csv] [--json]   # every outage (first failure until the next deploy of that project) with start, end and length, longest first; an open one lasts until now; only a deploy ends an outage, a rollback does not (from the journal; reads only)
 deploys heatmap [--weeks 12] [--project <name>] [--json]   # the last weeks as a calendar, one block per day, Monday on top: darker = more deploys, ! = a failure that day (UTC, from the journal; reads only)
 deploys merges [--days 14] [--owner <o>]... [--refresh] [--json]   # pull requests merged a day (UTC) per GitHub owner and per deployed repo, and how many went out in a deploy (GitHub's search: total_count of `is:pr is:merged user:<owner> merged:<day>`; owners from vercel-repos.json, merges-repos.txt, the local checkouts, merges.json and --owner; each day cached in merges-cache.json)
 deploys shipped [<project>] [--days 7] [--json]   # the pull requests each deploy took live: `deploy` and `deploy-changed` write them (number and title, between the live commit and the commit built) into the journal line of the start; `changed --json` lists the waiting ones as pendingList (reads only)
@@ -125,8 +125,31 @@ deploys snooze my-project --until 2026-12-14T07:30   # the same until a fixed lo
 deploys list                            # every project on every provider that is on
 ```
 
-`freeze` writes only the `deny` list of `window.json` (its `tz` and other keys stay) and starts nothing; it is allowed in observer mode, since it only closes times. A `window.json` that cannot be read is never overwritten.
+`freeze` writes only the `deny` list of `window.json` (its `tz` and other keys stay) and starts nothing. In observer mode `freeze add` and `import` are allowed, since they only close times; `freeze clear` and `remove`, `unlock` and `limit <project> off` open one again and are refused. A `window.json` that cannot be read is never overwritten.
 `--json` is on every command that lists something: `list`, `idle`, `certs`, `creds`, `plan`, `history`, `providers`, `window`, `freeze`, `digest`, `timeline`, `recovery`, `outages`, `quiet-days`, `journal-check`, `failing`, `pairs`, `bursts`, `by-platform`, `after-hours`, `heatmap`, `trend`, `handover`, `flaky`, `besttime`, `slo`, `overdue`, `buildtimes`, `slowbuilds`, `when`, `health`, `weeks`, `export --format json`, `streak`, `doctor --fix`, `ignore --list`, `team list`, `scan list` and `autofix list`.
+
+## Disk: what is gone for good, what can come back
+
+`deploys disk free` and `disk clear <id>` delete nothing without `--yes`.
+
+| What (`id`) | What happens | How to get it back |
+| --- | --- | --- |
+| Package and build caches: `npm`, `pnpm`, `yarn`, `brew`, `pip`, `bun`, `caches`, `xcode`, `node-cache`, `hf-old`, `media-caches` | deleted | downloaded or built again |
+| Docker: `clean`, `docker` (images and build cache) | deleted | pulled or built again |
+| Docker volumes (`docker-volumes`, only by itself) | deleted with their data | not possible |
+| `simulators`, `sim-runtimes` | deleted | made or downloaded again in Xcode |
+| `tmp`, `own-temp`, `scan-mirrors`, `scratch-dirs` | deleted | not possible (scratch folders: only unused ones, never with unpushed git work) |
+| `node_modules` and build output of idle projects (`deps`) | deleted | `npm install`, next build |
+| Claude Code transcripts (`transcripts`) | packed, then deleted | 7 days: the archive in `disk/backup/transcripts` |
+| Old, idle, merged or finished worktrees | removed; branches stay | changes: `refs/deploy-center/backup/<name>`; ignored files such as `.env`: `disk/backup/<name>` |
+| `archive-projects`, `repo-copies` | folder deleted | `deploys disk restore <name>` (remote, kept files, bundle of local commits) |
+| `installers`, `app-leftovers`, `xcode-archives`, `ios-backups`, `app-copies`, `disk idle apply` | moved to the Trash | from the Trash |
+| `mail-downloads`, `ios-leftovers`, `logs` | deleted | Mail loads attachments again; the rest not |
+| `trash` | `~/.Trash` is emptied; if something in it cannot be removed, Finder empties the Trash (of all volumes) | not possible |
+| `dedupe`, `compress`, `git-repack`, `git-share`, `wt-deps` | same files, less space | nothing is lost |
+
+`disk/` is the folder in `~/.config/deploys`. Sizes come from `du`: files that APFS shares as clones count once each,
+so after `dedupe` a category can look as large as before while `df` shows more free space.
 
 ## Safe deploys ([SAFE-DEPLOY.md](SAFE-DEPLOY.md))
 
@@ -191,6 +214,8 @@ deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove
 ```bash
 deploys config [--json] [--refresh]     # the effective config, and where each value came from
 deploys team add|remove owner/repo | list | refresh | journal | ask <project>
+deploys team validate deploy-center.json    # unknown keys and wrong types, before you commit the file
+deploys team doctor                         # every shared repo: sign-in, file readable, what is wrong in it
 deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # see JOURNAL.md
 deploys journal backup [--keep 30] [--dir <folder>]   # a copy of the journal in config/backups (0600), checked first like verify: a broken chain is copied all the same, named "-broken" and said (exit 1); no copy when nothing changed; the oldest over --keep go
 deploys journal restore <file|name|latest> [--yes] [--allow-broken]   # a copy back in place: without --yes only what would change (lines, how many would be gone); the chain must hold; --yes backs up the journal now first
@@ -376,7 +401,7 @@ Global options, before or after the command: `--json` (the answer as JSON), `--q
 `deploys config export [<file>]` writes this Mac's settings (prices, rules, budget, window, providers, overrides, Vercel
 repos) as one JSON file, without keys, journal or hook URLs; `deploys config import <file> [--yes]` checks it (every part
 JSON, nothing that looks like a key or token), says what would change and writes it only with `--yes` (the old file stays
-as `<name>.bak`). `deploys digest`, `simulate` and `ledger` take `--format markdown`. `deploys metrics` also writes
+as `<name>.bak.<UTC time>`). `deploys digest`, `simulate` and `ledger` take `--format markdown`. `deploys metrics` also writes
 `deploycenter_up` (0 when a platform did not answer) and `deploycenter_scrape_timestamp_seconds`.
 
 `watch --json` prints one line at the end: `{project, id, phase, state, url}`; `phase` is `ready`, `failed`, `canceled`,

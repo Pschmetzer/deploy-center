@@ -571,6 +571,24 @@ DEPLOYS_NOTIFY_PRIORITY=urgent DEPLOYS_NOTIFY_URL='https://api.day.app/devkey1' 
 expect "notify: Bark urgent is timeSensitive" "$(jq -r .level "$tmp/curl.body")" timeSensitive
 expect "notify: the Bark device key goes on stdin" "$(head -n 1 "$tmp/curl.stdin"):$(grep -c devkey1 "$tmp/curl.args")" 'url = "https://api.day.app/devkey1":0'
 DEPLOYS_NOTIFY_PRIORITY=loud DEPLOYS_NOTIFY_URL='https://api.day.app/devkey1' notify/notify.sh >/dev/null 2>&1; expect "notify: an unknown Bark priority is refused" "$?" 1
+# PagerDuty: one incident per project, opened by a failed deploy and resolved by the next live one; the key from the environment.
+expect "notify: PagerDuty by host" "$(webhook_format 'https://events.eu.pagerduty.com/v2/enqueue')" pagerduty
+pd() { DEPLOYS_PAGERDUTY_KEY="${PK-0123456789abcdef0123456789abcdef}" DEPLOYS_NOTIFY_URL='https://events.pagerduty.com/v2/enqueue' notify/notify.sh "$@"; }
+printf '%s' '{"project":"app-web","status":"failed","platform":"vercel","commit":"abc1234","url":"https://example.test/d/1"}' > "$tmp/pd-failed.json"
+printf '%s' '{"project":"app-web","status":"live"}' > "$tmp/pd-live.json"
+printf '%s' '{"project":"app-web","status":"building"}' > "$tmp/pd-building.json"
+pd --event "$tmp/pd-failed.json" >/dev/null
+expect "notify: PagerDuty failed opens an incident for the project" "$(jq -c '[.routing_key, .event_action, .dedup_key, .payload.severity, .payload.component, .payload.custom_details.Commit, .links[0].href]' "$tmp/curl.body")" '["0123456789abcdef0123456789abcdef","trigger","deploy-center/app-web","error","app-web","abc1234","https://example.test/d/1"]'
+pd --event "$tmp/pd-live.json" >/dev/null
+expect "notify: PagerDuty live resolves it" "$(jq -c '[.event_action, .dedup_key]' "$tmp/curl.body")" '["resolve","deploy-center/app-web"]'
+pd --event "$tmp/pd-building.json" >/dev/null
+expect "notify: PagerDuty building is info and touches no incident" "$(jq -c '[.event_action, .payload.severity, has("dedup_key")]' "$tmp/curl.body")" '["trigger","info",false]'
+pd >/dev/null
+expect "notify: a PagerDuty text is an info event with its first line as summary" "$(jq -c '[.event_action, .payload.severity, (.payload.summary | startswith("Deploy Center")), (.payload.summary | contains("\n"))]' "$tmp/curl.body")" '["trigger","info",true,false]'
+case "$(pd --dry-run --event "$tmp/pd-failed.json")" in *0123456789abcdef*) fail "notify: a PagerDuty dry run does not print the key" printed ;; *) ok "notify: a PagerDuty dry run does not print the key" ;; esac
+expect "notify: the PagerDuty key is not an argument" "$(grep -c 0123456789abcdef "$tmp/curl.args")" 0
+PK='' pd >/dev/null 2>&1; expect "notify: PagerDuty without its key is refused" "$?" 1
+PK='key with spaces' pd >/dev/null 2>&1; expect "notify: a PagerDuty key that is no key is refused" "$?" 1
 # --test: one message per target, named by format and host only; deploys is never called.
 out="$(DEPLOYS="$tmp/no-such-deploys" DEPLOYS_NOTIFY_URLS='https://hooks.slack.com/services/T0/B0/sekret1,https://ntfy.sh/topic' notify/notify.sh --test 2>&1)"; rc=$?
 expect "notify --test: every target ok, without deploys" "$rc:$out" $'0:target 1 (slack, hooks.slack.com): ok\ntarget 2 (ntfy, ntfy.sh): ok'
@@ -597,7 +615,16 @@ expect "bot-only --only: every other project is left out" "$(jq -c . "$tmp/bo/ig
 mv "$tmp/details-api.keep" "$tmp/details-api.json"
 expect "bot-only: an unknown option is refused" "$(../examples/bot-only.sh --all >/dev/null 2>&1; echo $?)" 1
 
+# --- raycast/audit-gate.sh: an allowed advisory needs its reason (npm is a stand-in) ---
+mkdir -p "$tmp/ag/bin"; cp raycast/audit-gate.sh "$tmp/ag/"
+printf '#!/bin/sh\necho "{}"\n' > "$tmp/ag/bin/npm"; chmod +x "$tmp/ag/bin/npm"
+ag() { PATH="$tmp/ag/bin:$PATH" bash "$tmp/ag/audit-gate.sh" >/dev/null 2>&1; echo $?; }
+cp raycast/audit-allow.txt "$tmp/ag/"; expect "audit gate: the repo's allow list has its reasons" "$(ag)" 0
+printf 'GHSA-aaaa-bbbb-cccc\n' > "$tmp/ag/audit-allow.txt"; expect "audit gate: an id without a reason fails" "$(ag)" 1
+printf '# GHSA-aaaa-bbbb-cccc  no patch yet\nGHSA-aaaa-bbbb-cccc\n' > "$tmp/ag/audit-allow.txt"; expect "audit gate: an id with a reason passes" "$(ag)" 0
+
 # --- examples/telegram-waiting-bot.sh: only listed chats, read-only answers ---
+case "$(TELEGRAM_BOT_TOKEN=1:SECRETTOKEN bash -x ../examples/telegram-waiting-bot.sh 2>&1)" in *SECRETTOKEN*) fail "telegram: bash -x does not print the token" printed ;; *) ok "telegram: bash -x does not print the token" ;; esac  # secrets-ok (test with a fake token)
 tg() { DEPLOYS_BOT_CHATS="${CHATS-42, -100}" ../examples/telegram-waiting-bot.sh --reply "$(jq -nc --argjson c "$1" --arg t "$2" '{update_id:1, message:{chat:{id:$c}, text:$t}}')"; }
 expect "telegram bot: /waiting lists what waits" "$(tg 42 /waiting)" $'Waiting to go live (2):\n• app-web (vercel): 4 commit(s)\n• api (render): changes'
 expect "telegram bot: /waiting@bot works in groups" "$(tg -100 /waiting@deploys_bot | head -1)" "Waiting to go live (2):"
@@ -816,6 +843,9 @@ expect "statuspage: the others stay in the timeline" "$(jq -r '[.timeline[].name
 expect "statuspage: a site that is down says what is down (card)" "$(grep -c 'Site not reachable' "$tmp/spr/index.html")" 1
 expect "statuspage: the feed entry of an outage has a subject and a verb" "$(grep -c 'app-web is not reachable' "$tmp/spr/feed.xml")" 2
 case "$(grep -o 'urn:deploy-center:check:[^<]*' "$tmp/spr/feed.xml" | head -1)" in *[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]*) fail "statuspage: the id of an ongoing outage has no date" "has a number" ;; *) ok "statuspage: the id of an ongoing outage has no date" ;; esac
+jq '.projects[1].url = "http://localhost:3000/"' "$tmp/sp.json" > "$tmp/sp-local.json"
+contains "statuspage: a url into this machine is said" "$(sp --config "$tmp/sp-local.json" --out "$tmp/spl" 2>&1 >/dev/null)" "Site check of api: its url points into this machine"
+case "$(sp --config "$tmp/sp.json" --out "$tmp/spl" 2>&1 >/dev/null)" in *"points into"*) fail "statuspage: a public url is not warned about" warned ;; *) ok "statuspage: a public url is not warned about" ;; esac
 STATUSPAGE_CHECK_BUDGET=0 sp --config "$tmp/sp.json" --out "$tmp/spb" >/dev/null 2>&1
 expect "statuspage: an used-up check budget leaves sites unchecked" "$(jq -c '[.projects[].check]' "$tmp/spb/status.json")" '[null,null,null]'
 contains "statuspage: feed links the page" "$feed" '<link rel="self" href="https://status.example.test/feed.xml"/>'

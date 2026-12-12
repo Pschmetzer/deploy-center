@@ -22,6 +22,7 @@ cat > "$tmp/bin/curl" <<'CURL'
 echo "argv $*" >> "$CALLS"; sed 's/^/stdin /' >> "$CALLS"
 case "${CODE:-200}" in
   200) printf '%s\n200' '{"type":"routine_fire","claude_code_session_url":"https://claude.ai/code/session_x"}' ;;
+  offline) echo "curl: (6) Could not resolve host" >&2; printf '\n000'; exit 6 ;;
   *) printf '%s\n%s' '{"error":{"type":"x"}}' "$CODE" ;;
 esac
 CURL
@@ -154,6 +155,16 @@ DEPLOYS_TASKS_CLOCK="2026-11-30 01:50 1" d tick --yes >/dev/null 2>&1
 expect "tick: an error is noted and not retried in that slot" "$rc:$(calls):$(st '.fires[0].status')" "1:2:failed"
 expect "tick: a failed send is not a failed deploy for the morning report" \
   "$(morning_from "$(date +%s)" 24 '{}' '{"fires":[]}' null < "$DEPLOYS_JOURNAL" | jq -c '[(.failed | length), (.deployed | length)]')" "[0,0]"
+reset; : > "$tmp/notices"
+CODE=offline DEPLOYS_TASKS_PER_DAY=1 DEPLOYS_TASKS_CLOCK="2026-11-30 01:40 1" d tick --yes >/dev/null 2>&1
+CODE=offline DEPLOYS_TASKS_PER_DAY=1 DEPLOYS_TASKS_CLOCK="2026-11-30 01:50 1" d tick --yes >/dev/null 2>&1
+expect "tick: no connection does not use up the cap and is tried again" "$(calls):$(st '[.fires[] | select(.retry)] | length')" "4:2"
+expect "tick: notified once per slot" "$(grep -c 'no connection' "$tmp/notices")" "2"
+DEPLOYS_TASKS_CLOCK="2026-11-30 02:00 1" d tick --yes >/dev/null 2>&1
+expect "tick: sent once the connection is back" "$(st '[.fires[].status] | unique | join(",")')" "fired"
+jq '.fires[-1] |= (.status = "pending" | .at = 1)' "$DEPLOYS_CONFIG/tasks-state.json" > "$tmp/s" && cp "$tmp/s" "$DEPLOYS_CONFIG/tasks-state.json"
+expect "list: an old pending send is called unclear" "$(d list 2>/dev/null | grep -c 'unclear, sent or not')" "1"
+expect "fire: a routine id that is none goes nowhere" "$(tasks_fire '../../x' /dev/null | cut -f1)" "000"
 reset
 DEPLOYS_TASKS_ACCOUNT=nobody-0000 DEPLOYS_TASKS_CLOCK="2026-11-30 01:40 1" d tick --yes >/dev/null 2>&1
 DEPLOYS_TASKS_ACCOUNT=nobody-0000 DEPLOYS_TASKS_CLOCK="2026-11-30 01:50 1" d tick --yes >/dev/null 2>&1
