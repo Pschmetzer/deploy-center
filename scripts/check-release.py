@@ -16,6 +16,7 @@
   64 bytes in base64) and a minimumSystemVersion; sparkle:version and shortVersionString agree; no version twice.
 - build.sh writes the Sparkle keys into Info.plist: SUPublicEDKey (32 bytes in base64), an https SUFeedURL
   and SUVerifyUpdateBeforeExtraction true (the signature is checked before the zip is unpacked).
+- Package.swift names the macOS and Sparkle versions of build.sh and scripts/sparkle.sh; CITATION.cff names VERSION.
 Exits 1 and lists each mismatch. Standard library only, no network.
 """
 import os
@@ -120,6 +121,23 @@ if os.path.exists(os.path.join(root, "build.sh")):
             problems.append(f"build.sh: Info.plist does not set {k} to {want}")
     if "<key>SUVerifyUpdateBeforeExtraction</key><true/>" not in bsh:
         problems.append("build.sh: Info.plist does not set SUVerifyUpdateBeforeExtraction to true")
+
+# Package.swift (for Xcode) repeats two pins of the real build: the oldest macOS and the Sparkle version.
+if os.path.exists(os.path.join(root, "Package.swift")):
+    pkg = read("Package.swift")
+    for src, pat, pkg_pat, what in (
+            ("build.sh", r'^MIN_OS="(\d+)', r"\.macOS\(\.v(\d+)\)", "the oldest macOS"),
+            ("scripts/sparkle.sh", r"^SPARKLE_VERSION=([0-9.]+)", r'Sparkle",\s*exact:\s*"([0-9.]+)"', "the Sparkle version")):
+        if not os.path.exists(os.path.join(root, src)):
+            continue
+        a, b = re.search(pat, read(src), re.M), re.search(pkg_pat, pkg)
+        if not a or not b or a.group(1) != b.group(1):
+            problems.append(f"Package.swift: {what} is {b.group(1) if b else 'missing'}, {src} says {a.group(1) if a else 'nothing'}")
+
+if os.path.exists(os.path.join(root, "CITATION.cff")):
+    cited = re.search(r'^version:\s*"?([0-9.]+)"?\s*$', read("CITATION.cff"), re.M)
+    if not cited or cited.group(1) != version:
+        problems.append(f"CITATION.cff: says version {cited.group(1) if cited else 'nothing'}, VERSION is {version} (scripts/bump.sh sets it)")
 
 items = []
 sizes = {}
