@@ -1,6 +1,6 @@
 #!/bin/bash
 # deploys-filter.sh — an Alfred Script Filter: what is waiting, building or failed, from
-# `deploys status --json`. Read-only: it deploys nothing.
+# `deploys status --json --no-github` and `deploys changed --json`. Read-only: it deploys nothing.
 #
 #   integrations/alfred/deploys-filter.sh [query]
 #
@@ -23,15 +23,23 @@ if [ -z "$bin" ]; then
 fi
 say() { jq -nc --arg t "$1" --arg s "$2" '{items:[{title:$t, subtitle:$s, valid:false}]}'; exit 0; }
 command -v jq >/dev/null 2>&1 || { printf '{"items":[{"title":"jq is missing","subtitle":"brew install jq","valid":false}]}\n'; exit 0; }
-[ -n "$bin" ] && command -v "$bin" >/dev/null 2>&1 || say "deploys not found" "Install Deploy Center, or set DEPLOYS in the workflow's environment"
+if [ -z "$bin" ] || ! command -v "$bin" >/dev/null 2>&1; then
+  say "deploys not found" "Install Deploy Center, or set DEPLOYS in the workflow's environment"
+fi
 
-# `status --json` exits 1 when some project could not be read; the list it printed still counts.
-out="$("$bin" status --json </dev/null 2>/dev/null)"
+# Building and failed from `status --json --no-github` (no GitHub calls); what waits from `changed --json`, which leaves
+# ignored and snoozed projects out (status --json alone counts them as changed). Either exits 1 when some project could
+# not be read; the list it printed still counts. Without a waiting list, nothing is called waiting.
+out="$("$bin" status --json --no-github </dev/null 2>/dev/null)"
 jq -e 'type == "array"' >/dev/null 2>&1 <<<"$out" || say "Could not read the projects" "Run deploys status in a terminal to see why"
+waiting="$("$bin" changed --json </dev/null 2>/dev/null)"
+jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || waiting='[]'
+waiting="$(jq -c '[.[] | select(type == "object") | "\(.platform)/\(.name)"]' <<<"$waiting")"
 
-jq -c --arg q "$query" '
+jq -c --arg q "$query" --argjson waiting "$waiting" '
   def failed: (.state // "") | test("error|fail"; "i");
   map(select($q == "" or (.name | ascii_downcase | contains($q))))
+  | map(.changed = ("\(.platform)/\(.name)" as $k | $waiting | index($k) != null))
   | map(. + {rank: (if .building then 0 elif failed then 1 elif .changed then 2 else 3 end)})
   | sort_by(.rank, .name)
   | (any(.[]; .building)) as $busy
