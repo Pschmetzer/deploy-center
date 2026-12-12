@@ -10,7 +10,7 @@ Deploy Center (dieser Mac, alle 10 Minuten)
                  └─ Claude-Code-Routine (Cloud): arbeitet in diesem Repo, öffnet ein paar PRs
 ```
 
-- **Bausteine** sind Prompts mit Namen und Text. Vier sind dabei: *Ideas & improvements* (bis zu 1000 Korrekturen und Verbesserungen, sonst kreative Funktionen), *Fix bugs*, *Fix UI/UX* und *Tests & docs*. Du kannst sie ändern, löschen oder eigene hinzufügen.
+- **Bausteine** sind Prompts mit Namen und Text. Vier sind dabei: *Ideen & Verbesserungen* (bis zu 1000 Korrekturen und Verbesserungen, sonst kreative Funktionen), *Bugs fixen*, *UI/UX fixen* und *Tests & Doku* (so heißen sie, wenn der Mac Deutsch spricht; sonst *Ideas & improvements*, *Fix bugs*, *Fix UI/UX* und *Tests & docs*). Du kannst sie ändern, löschen oder eigene hinzufügen.
 - **Eine Aufgabe** ist ein Repo, ein oder mehrere Bausteine, ein Zeitplan, ein Modell (Sonnet, empfohlen und voreingestellt; Haiku oder Opus, wenn du willst) und ein Schalter.
 - **Zeitpläne**: *once* (Datum und Uhrzeit), *hourly* (eine Minute nach der vollen Stunde, an den gewählten Wochentagen), *daily* (Uhrzeit und Wochentage), *weekly* (Uhrzeit und ein Wochentag). Die Zeiten sind die Ortszeit dieses Macs.
 - **Jede Sendung bringt die Regeln mit**: nur in diesem Repo arbeiten, umsetzen statt auflisten, vorher `gh pr list` und `origin/main` prüfen, die Arbeit in wenigen PRs bündeln, nie deployen, nie force-pushen, keine Geheimnisse.
