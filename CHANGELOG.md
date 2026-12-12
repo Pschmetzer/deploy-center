@@ -3,6 +3,11 @@
 ## Unreleased
 
 - `deploys simulate` and `ledger`: `--project` and `--platform` narrow the report; pushes and builds are reused for an hour (`DEPLOYS_SAVINGS_TTL`); the JSON names the billing window (`costBasisDays`); reading no longer creates `render-off.json`; Vercel project names are URL-encoded.
+- Docs: the Tasks page in German (`docs/TASKS.de.md`, on the website under /de/docs/tasks/).
+- Digest approvals: `DEPLOYS_DIGEST_BOT` works written with or without `[bot]`; before, a GitHub App's login matched either the comment check or the issue-body check, never both, so approving refused.
+- Docs: `DEPLOYS_DIGEST_BOT` (who writes the digest when it runs with its own token), `DEPLOYS_SESSION_CONTROL`, the status page's `DEPLOYS_NOTIFY_URL` and the digest's `DEPLOYS_NOTIFY_FORMAT` are now documented; `scripts/check-docs.py` checks that every setting an integration reads is named in its README.
+- Claude Code plugin: after a deploy that went well, output such as "0 errors" or a commit "fix error handling" no longer triggers the "deploy failed" hint; only the CLI's own `Error:` lines and "build … failed" count.
+- MCP server: the question before a deploy no longer quotes the commit text in its headline; the text stands below, with its SHA, marked as written by whoever pushed it, so a commit message cannot dress up as an approval.
 - MCP server: two servers at once (two clients) can no longer both pass `DEPLOYS_MCP_MAX_PER_HOUR`: a start takes its place in the hourly count under the lock before it runs, and a start the CLI refused gives it back.
 - MCP server: `deploys_doctor` also says which `deploys` the server runs (from `DEPLOYS_BIN`, the app or `PATH`) and its rules for writes: on, preview or off, confirmation, allowed projects and how many starts of the limits are used.
 - MCP server: resource templates `deploys://project/{name}/risk` and `deploys://project/{name}/logs`, so clients that attach resources get a project's risk and newest build log without a tool call (masked, as untrusted data).
