@@ -60,7 +60,7 @@ enum ShortcutCatalog {
                 .init(keys: "⌥⌘↩", title: L("Deploy the highlighted row (asks first)", "Hervorgehobene Zeile deployen (fragt vorher)")),
                 .init(keys: "⌥⌘.", title: L("Cancel the deploy of the highlighted row", "Deploy der hervorgehobenen Zeile abbrechen")),
                 .init(keys: "⌥⌘R", title: L("Build the highlighted row again if it failed (asks first)", "Hervorgehobene Zeile nochmal bauen, wenn sie fehlschlug (fragt vorher)")),
-                .init(keys: "⌥⌘H", title: L("Hide the highlighted row", "Hervorgehobene Zeile ausblenden")),
+                .init(keys: "⌃⌘H", title: L("Hide the highlighted row", "Hervorgehobene Zeile ausblenden")),
                 .init(keys: "⌥⌘V", title: L("Copy the waiting commits of the highlighted row", "Wartende Commits der hervorgehobenen Zeile kopieren")),
                 .init(keys: "⌥⌘L", title: L("Copy the error of the highlighted row", "Fehler der hervorgehobenen Zeile kopieren")),
                 .init(keys: "⌥⌘J", title: L("Copy the note of the highlighted row", "Notiz der hervorgehobenen Zeile kopieren")),

@@ -198,11 +198,29 @@ struct RepoGroup: Identifiable {
     /// A header for one row would only repeat the row.
     var showsHeader: Bool { repo != nil && items.count > 1 }
 
+    /// One spelling per repo: hosts differ in case, a `github.com/` prefix or a `.git` suffix.
+    static func key(_ repo: String) -> String {
+        var r = repo.lowercased()
+        for p in ["https://", "http://", "git@github.com:", "github.com/"] where r.hasPrefix(p) { r.removeFirst(p.count) }
+        while r.hasSuffix("/") { r.removeLast() }
+        if r.hasSuffix(".git") { r.removeLast(4) }
+        return r
+    }
+
+    /// The branch whose commits a row waits for: no branch named is the default, as the row shows.
+    static func branch(_ ref: String?) -> String {
+        guard let ref, !ref.isEmpty else { return "main" }
+        return ref.hasPrefix("refs/heads/") ? String(ref.dropFirst(11)) : ref
+    }
+
+    /// Repo and branch: rows with the same one share their waiting commits and PRs.
+    static func sharedKey(_ i: Item) -> String? { i.repo.map { key($0) + "#" + branch(i.ref) } }
+
     /// Moves every row of a repo up to the first row of that repo, keeping the order otherwise.
     static func cluster(_ rows: [Item]) -> [Item] {
         var order: [String] = [], byKey: [String: [Item]] = [:]
         for (n, i) in rows.enumerated() {
-            let k = i.repo.map { "repo:" + $0 } ?? "row:\(n)"
+            let k = i.repo.map { "repo:" + key($0) } ?? "row:\(n)"
             if byKey[k] == nil { order.append(k) }
             byKey[k, default: []].append(i)
         }
@@ -210,22 +228,32 @@ struct RepoGroup: Identifiable {
     }
 
     /// Next rows of the same repo, one group each; rows without a repo stand alone.
+    /// A repo that a sort spreads over several places gets no header: its count would not match.
     static func groups(_ rows: [Item]) -> [RepoGroup] {
-        var out: [RepoGroup] = []
-        var current: [Item] = []
-        var seen: [String: Int] = [:]
-        func close() {
-            guard let first = current.first else { return }
+        var runs: [[Item]] = []
+        for i in rows {
+            if let last = runs.last?.last, let r = i.repo, let l = last.repo, key(r) == key(l) { runs[runs.count - 1].append(i) }
+            else { runs.append([i]) }
+        }
+        var count: [String: Int] = [:]
+        for run in runs { if let r = run[0].repo { count[key(r), default: 0] += 1 } }
+        return runs.map { run in
+            let first = run[0]
             // A repo's group keeps its id when another row of it sorts to the top: SwiftUI keeps its state.
             var id = "\(first.platform.cli)/\(first.id)"
-            if let r = first.repo, current.count > 1 { let n = seen[r, default: 0]; seen[r] = n + 1; id = "repo|\(r)|\(n)" }
-            out.append(RepoGroup(id: id, repo: first.repo, items: current))
-            current = []
+            let split = first.repo.map { count[key($0), default: 0] > 1 } ?? false
+            if let r = first.repo, run.count > 1, !split { id = "repo|\(key(r))" }
+            return RepoGroup(id: id, repo: split ? nil : first.repo, items: run)
         }
-        for i in rows {
-            if let last = current.last, let r = i.repo, r == last.repo { current.append(i) } else { close(); current = [i] }
+    }
+
+    /// The rows of a group whose counts an earlier row of the same repo and branch already shows.
+    @MainActor static func repeated(_ rows: [Item]) -> Set<String> {
+        var seen: Set<String> = [], out: Set<String> = []
+        for i in rows where i.hasNewCommits {
+            guard let k = sharedKey(i) else { continue }
+            if !seen.insert(k).inserted { out.insert(Store.key(i)) }
         }
-        close()
         return out
     }
 }
@@ -310,6 +338,10 @@ extension Store {
     var enabledProviders: [ProviderInfo] { ProviderInfo.enabled(providers) }
     func isEnabled(_ p: Platform) -> Bool { enabledProviders.contains { $0.id == p.cli } }
     func provider(_ p: Platform) -> ProviderInfo? { providers.first { $0.id == p.cli } }
+    /// Failed last deploys among the shown rows: title, chip, speech and repo header count alike.
+    func failedCount(_ platforms: [Platform] = Platform.allCases) -> Int {
+        platforms.flatMap { items[$0] ?? [] }.filter { !isHidden($0) && Row.keyFigure($0) == .failed }.count
+    }
 
     /// Asks the script which providers exist and which are on. An older script has no such
     /// command: then it is Vercel and Render, as before.

@@ -3,6 +3,10 @@
 ## Unreleased
 
 - Website build: a table split by a blank line made `build-docs.py` run for ever; `check-docs.py` now warns about such rows and checks every shell example in the docs.
+- `timeline --platform render` keeps one platform, `timeline --tz Europe/Berlin` shows the times in that zone, and `--grep` no longer escapes letters such as ä.
+- Disk: before a checkout is deleted its git config, info and own hooks are kept in disk/git-local; backup folders are readable by you only; a worktree with anything new since its backup stays; node_modules a stopped run had moved aside come back; dedupe and compress leave a file that was written in between.
+
+- Disk: `disk clear … --yes`, `disk idle apply --yes` and `disk restore` hold the lock `disk free` holds, so two runs never work on the same folders; changes to disk.json no longer overwrite each other; free.log is rotated at 1 MB.
 - Tests: the CSV of `outages` and `export` defuses cells starting with `= + - @`, and `journal backup --keep` removes only its own copies.
 - Docs: `deploys outages` says what ends an outage: only the next deploy, not a rollback.
 - `timeline`, `outages`, `recovery`, `when`, `quiet-days`, `streak` and `export` skip journal lines older than the asked window before parsing them, so years of journal cost little time and memory; `timeline --cost` reads it once instead of three times.
@@ -22,6 +26,8 @@
 - Team: a GitLab repo in the remembered list is no longer reported as an error in the app; `deploys team refresh` says why its file is not read.
 - Notify: PagerDuty (`DEPLOYS_PAGERDUTY_KEY`): a failed deploy opens an incident for its project, the next live one resolves it.
 - GitHub Action: `notify-url` tells a chat (Slack, Discord, Teams, ntfy ...) which deploys started, went live or failed.
+- `deploys speed focus on --yes` (in the app: "Clear the Mac for the speed mode"): the speed job quits the Claude app and the other Claude Code sessions (busy ones get 3 minutes to finish their turn), so the speed mode merges without the load brake; once the backlog is worked off, it opens them again. `focus off`, `focus status`, `focus apps <A,B>`.
+- `deploys autofix --only … --again` that is refused says when it will work ("in 24 min, from 17:43"); `deploys autofix list` shows local time instead of UTC.
 - pre-push hook: `integrations/hooks/install.sh` installs it without losing the hook a repo already has (kept as `pre-push.local`, run first; its "no" still stops the push), `--uninstall` puts the old one back; with husky or lefthook (`core.hooksPath`) it says which line to add instead.
 - Amplify and Coolify: `deploys rollback <name> --dry-run` names the build or deployment whose commit a rollback goes back to, and starts nothing.
 - Netlify and Cloudflare Pages: `deploys rollback <name> --dry-run` names the deploy a rollback would go back to (id, commit, age, the live one) instead of listing the last deploys; the rollback itself picks the same one.
@@ -116,6 +122,10 @@
 - Docs: the Coolify and deploy-hook pages are in German too (`/de/docs/coolify/`, `/de/docs/deploy-hooks/`).
 - Docs: the AWS Amplify and DigitalOcean App Platform pages are in German too (`/de/docs/aws-amplify/`, `/de/docs/digitalocean/`).
 - Docs: the Fly.io and Railway host pages in German (`/de/docs/fly-io/`, `/de/docs/railway/`); the Railway page now says plainly that `rollback` goes to the newest deployment older than the live one
+- Docs: "Why does my pull request not merge?" and how long each wait lasts (docs/PRS.md).
+- `deploys prs`: each pull request has a risk light (`risk` in `--json`, marked in the list when yellow or red): migrations, dependencies, config, env files and size, by the same rules as a deploy.
+- `deploys prs`: a clone or fetch that fails no longer uses up the one conflict attempt per commit, a refused push is tried twice, a failed branch update again after 6 hours, and a failed merge names git's error line.
+- `deploys prs check`: a red pull request is run a second time before it is blamed (flaky tests), a base that passed is not checked again at the same commit, and dependencies changed in a workspace package.json lead to a new install.
 - `deploys prs`: a base with linear history gets a squash; a pull request waiting for another required check is tried again after 15 minutes instead of 6 hours; "a review is required" and the last refused merge or red check show in the list.
 - Docs: the Netlify and Cloudflare Pages host pages in German (`/de/docs/netlify/`, `/de/docs/cloudflare-pages/`)
 - MCP server: at most three reading `deploys` runs at once (`DEPLOYS_MCP_MAX_PARALLEL`); an agent that calls ten tools together no longer starts ten CLIs with their `jq`, `gh` and `curl`. Deploys and rollbacks do not wait behind them.
@@ -182,6 +192,7 @@
 - Releases: network calls of the release scripts time out instead of hanging; `CITATION.cff` names the current version again and `scripts/bump.sh` keeps it so.
 - Team and GitLab: unchanged team files cost no GitHub budget (ETag), a missing one two requests; the cache folder is private; repos that are not `owner/name` are named; a second GitLab host can have its own keychain token; `Retry-After` is honoured.
 - `deploys freeze add` refuses 24:00 as the start (such a rule never closed anything), does not add the same closed time twice, and no longer cuts a long reason in the middle of a character.
+- Mac app: repo groups no longer split into several headers; the failed and waiting counts in title, chips and tabs agree; tab numbers say "waiting"; shared commit and PR numbers are shown once per repo and branch; a risky change and a known build error are named in the row. Hiding the highlighted row is now ⌃⌘H (⌥⌘H is macOS "Hide Others").
 
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
 - CLI: a flag word given as a text stays a text (`deploys note web "--json"`, `ai ask web --question "--debug"`), `deploy --force web` says that the project name was read as the reason, and `deploys quiet-days --json` prints JSON again.

@@ -25,7 +25,7 @@ private func unwrapped(_ x: Any) -> Any {
     let g = PRsNews.grouped(three)
     expect("prs group: three become one", g.count, 1)
     expect("prs group: it covers all ids", g[0].ids.count, 3)
-    let report = PRsReport(settings: nil, schedule: nil, summary: nil,
+    let report = PRsReport(claude: nil, settings: nil, schedule: nil, summary: nil,
                            conflicts: [PRsReport.Row(repo: "o/r", pr: 1, title: "x", url: nil, state: nil, why: nil, key: nil)], events: nil, errors: nil)
     expect("prs news: seen conflict is not repeated", PRsNews.notes(report, seen: ["conflict:o/r#1"]).count, 0)
     expect("prs news: a new conflict is told", PRsNews.notes(report, seen: []).count, 1)

@@ -74,11 +74,29 @@ disk_archive_name() {  # disk_archive_name <repo>
   printf '%s' "$n"
 }
 
-# Copy the kept entries (disk_archive_keep) of a checkout to <dest>; on a failure nothing of <dest> stays.
+# Copy the kept entries (disk_archive_keep) of a checkout to <dest>, a new folder for its owner only; on a failure
+# nothing of it stays. A folder that is there already is another backup: it is never written into or removed.
 disk_archive_save() {  # disk_archive_save <repo> <dest> <entries>
   local r="$1" dest="$2" keep="$3"
-  mkdir -p "$dest" || return 1
+  mkdir -p "${dest%/*}" && chmod 700 "${dest%/*}" && mkdir "$dest" || return 1
+  chmod 700 "$dest" || return 1
   (cd "$r" && printf '%s\n' "$keep" | while IFS= read -r f; do mkdir -p "$dest/$(dirname "$f")" && cp -pPR "$f" "$dest/$f" || exit 1; done) || { rm -rf "$dest"; return 1; }
+}
+
+# What a new clone does not bring back: the repository's config, info/ (exclude, sparse-checkout) and own hooks, into
+# <config>/disk/git-local/<name>-<time>/. `disk restore` does not put them back (a hook would run by itself).
+disk_archive_gitlocal() {  # disk_archive_gitlocal <repo> <name>
+  local g="$1/.git" d h
+  d="$DISK_DIR/git-local/$2-$(disk_now)"
+  mkdir -p "$DISK_DIR/git-local" && chmod 700 "$DISK_DIR/git-local" && mkdir "$d" && chmod 700 "$d" || return 1
+  cp -p "$g/config" "$d/" || return 1
+  [ ! -d "$g/info" ] || cp -pR "$g/info" "$d/" || return 1
+  for h in "$g/hooks"/*; do
+    case "$h" in *.sample) continue ;; esac
+    [ -e "$h" ] || continue
+    mkdir -p "$d/hooks" && cp -pPR "$h" "$d/hooks/" || return 1
+  done
+  echo "git config, info and hooks of $1 are in $d"
 }
 
 # One project: fetch, check again, keep the ignored files, record it, delete the folder.
@@ -96,6 +114,7 @@ disk_archive_one() {  # disk_archive_one <repo> <remote url>
   keep="$(disk_archive_keep "$r")" || { echo "kept $r: over 200 MB of ignored files to keep"; return 1; }
   name="$(disk_archive_name "$r")"; dest="$DISK_DIR/backup/$name"
   if [ -n "$keep" ]; then disk_archive_save "$r" "$dest" "$keep" || { echo "kept $r: the backup failed"; return 1; }; fi
+  disk_archive_gitlocal "$r" "$name" || { echo "kept $r: its git config and hooks could not be backed up"; return 1; }
   br="$(git -C "$r" symbolic-ref -q --short HEAD 2>/dev/null || true)"; head="$(git -C "$r" rev-parse HEAD 2>/dev/null || true)"
   f="$(disk_archive_file)"; [ -f "$f" ] || echo '[]' > "$f"
   jq --arg n "$name" --arg p "$r" --arg u "$url" --arg b "$br" --arg h "$head" --argjson t "$(disk_now)" --arg k "$([ -n "$keep" ] && echo "$dest")" \

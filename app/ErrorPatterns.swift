@@ -120,6 +120,13 @@ enum ErrorPatterns {
                      hint: L("The build could not reach a server by name: a typo in a URL, a private registry, or a short network failure. Check the name, then build again.",
                              "Der Build erreichte einen Server nicht per Name: ein Tippfehler in einer URL, eine private Registry oder ein kurzer Netzausfall. Den Namen prüfen, dann neu bauen."),
                      command: nil),
+        // Last: any more specific cause above wins over "the command failed".
+        ErrorPattern(id: "build-exit",
+                     needles: ["exited with 1"],
+                     title: L("The build command failed", "Der Build-Befehl ist fehlgeschlagen"),
+                     hint: L("The build command ended with an error. The lines above this message in the log say why.",
+                             "Der Build-Befehl ist mit einem Fehler beendet worden. Die Zeilen darüber im Log sagen warum."),
+                     command: nil),
     ]
 
     /// The first known pattern in a log or error text; nil when none matches.
