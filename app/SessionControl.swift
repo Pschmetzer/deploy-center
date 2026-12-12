@@ -284,9 +284,14 @@ enum SessionControlText {
     }
 
     /// The running Bash commands of all live sessions (IDEEN-30 6): "shop: npm test", secrets masked, folders
-    /// masked in demo mode; nil when none runs one.
+    /// masked in demo mode; nil when none runs one. The measured calls count first, as the hook's `bash` is
+    /// cleared once a command goes to the background; `bash` is added when no call has the same command.
     static func runningText(_ live: [ControlSession]) -> String? {
-        let lines = live.filter(\.live).compactMap { s in s.bash.map { Demo.mask(s.folder) + ": " + LogTools.maskSecrets($0.command) } }
+        let lines = live.filter(\.live).flatMap { s -> [String] in
+            var commands = s.calls.map(\.command)
+            if let b = s.bash?.command, !commands.contains(b) { commands.append(b) }
+            return commands.map { Demo.mask(s.folder) + ": " + LogTools.maskSecrets($0) }
+        }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
     /// The name a notification uses (IDEEN-30 7): the own name where one is set, else the folder; in demo mode
@@ -361,6 +366,8 @@ enum SessionControlText {
         if let m = s.mb { parts.append(PerfText.gb(Int(m.rounded()))) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
+    /// How the totals line starts (IDEEN-32 9): how many sessions it adds up, "4 sessions: ".
+    static func totalsPrefix(_ n: Int) -> String { L("\(n) sessions: ", "\(n) Sitzungen: ") }
     /// "All sessions: CPU 320 % · 6.2 GB" under the list (IDEEN-22 7), from two sessions with figures on.
     static func totals(_ live: [ControlSession]) -> String? {
         let withCPU = live.compactMap(\.cpu), withMB = live.compactMap(\.mb)
@@ -374,7 +381,7 @@ enum SessionControlText {
             let n = Int(steps.reduce(0, +).rounded())
             parts.append(n == 1 ? L("1 step", "1 Schritt") : L("\(n) steps", "\(n) Schritte"))
         }
-        return L("All sessions: ", "Alle Sitzungen: ") + parts.joined(separator: " · ")
+        return totalsPrefix(live.count) + parts.joined(separator: " · ")
     }
     /// What the test notification (IDEEN-25 7) reports: handed to macOS, or held back here (and why it might be).
     static func testResult(_ handed: Bool) -> String {
@@ -580,6 +587,21 @@ enum SessionControlText {
             return a < b
         }
     }
+    /// The orders as the picker lists them (IDEEN-32 8), and the one `by` steps from `current`, wrapping round;
+    /// an unknown one starts at the first.
+    static let sortOrders = ["folder", "idle", "load", "new", "name", "steps", "old", "memory"]
+    static func nextSort(_ current: String, by step: Int) -> String {
+        guard let i = sortOrders.firstIndex(of: current) else { return sortOrders[0] }
+        let n = sortOrders.count
+        return sortOrders[((i + step) % n + n) % n]
+    }
+    /// "Most memory first" (IDEEN-32 4): the stuck ones stay on top, then by `mb` (none last), then by folder.
+    static func byMemory(_ live: [ControlSession]) -> [ControlSession] {
+        live.sorted {
+            let a = ($0.stuck ? 0 : 1, -($0.mb ?? -1)), b = ($1.stuck ? 0 : 1, -($1.mb ?? -1))
+            return a != b ? a < b : ($0.folder.lowercased(), $0.session) < ($1.folder.lowercased(), $1.session)
+        }
+    }
     /// "Longest running first" (IDEEN-30 3), the opposite of "Newest first": the stuck ones stay on top, then by
     /// `startedAt` ascending (none last), then by folder.
     static func byAge(_ live: [ControlSession]) -> [ControlSession] {
@@ -596,7 +618,7 @@ enum SessionControlText {
             return a != b ? a < b : ($0.folder.lowercased(), $0.session) < ($1.folder.lowercased(), $1.session)
         }
     }
-    /// The list in the order the picker names: "idle", "load", "new", "name" (with `labels`), "steps", "old", or the usual one.
+    /// The list in the order the picker names: "idle", "load", "new", "name" (with `labels`), "steps", "old", "memory", or the usual one.
     static func ordered(_ live: [ControlSession], by order: String, labels: [String: String] = [:], demo: Bool = false) -> [ControlSession] {
         switch order {
         case "name": return byName(live, labels: labels, demo: demo)
@@ -605,6 +627,7 @@ enum SessionControlText {
         case "new": return byStart(live)
         case "steps": return bySteps(live)
         case "old": return byAge(live)
+        case "memory": return byMemory(live)
         default: return live
         }
     }
@@ -643,6 +666,21 @@ enum SessionControlText {
         case "is:muted": return muted
         default: return nil
         }
+    }
+    /// The search history with `query` on top (IDEEN-32 3): trimmed, each once, at most five; an empty search or one
+    /// that looks like a secret is not kept.
+    static func rememberSearch(_ query: String, history: String) -> String {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty, !looksSecret(q) else { return history }
+        return ([q] + searchList(history).filter { $0 != q }).prefix(5).joined(separator: "\n")
+    }
+    static func searchList(_ history: String) -> [String] {
+        history.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+    /// The last sent message to copy (IDEEN-32 7): whole, trimmed, secrets masked; nil when empty.
+    static func sentCopy(_ text: String) -> String? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? nil : LogTools.maskSecrets(t)
     }
     /// "3 of 8" next to the search (IDEEN-29 7): how many live sessions the search finds; nil without a search.
     static func searchCount(_ live: [ControlSession], _ query: String, labels: [String: String], demo: Bool,
@@ -830,13 +868,15 @@ enum SessionControlText {
     static func interval(windowOpen: Bool) -> UInt64 { windowOpen ? 5 : 20 }
 
     /// The window title (IDEEN-21 5): "Claude Code sessions – 1 stuck", or how many wait for an answer; plain otherwise.
-    static func windowTitle(_ live: [ControlSession]) -> String {
+    /// `paused`: notifications are paused (IDEEN-32 10); said when nothing hangs and nothing asks.
+    static func windowTitle(_ live: [ControlSession], paused: Bool = false) -> String {
         let base = L("Claude Code sessions", "Claude-Code-Sitzungen")
         let stuck = live.filter(\.stuck).count
         if stuck > 0 { return base + " – " + (stuck == 1 ? L("1 stuck", "1 hängt") : L("\(stuck) stuck", "\(stuck) hängen")) }
         let asking = live.filter { $0.asking?.kind == "permission" }.count
         if asking > 0 { return base + " – " + (asking == 1 ? L("1 waits for your answer", "1 wartet auf deine Antwort")
                                                             : L("\(asking) wait for your answer", "\(asking) warten auf deine Antwort")) }
+        if paused { return base + " – " + L("notifications paused", "Mitteilungen pausiert") }
         return base
     }
 
@@ -945,6 +985,12 @@ enum SessionControlText {
         return (all.filter { !$0.live && seen.contains($0.session) && !muted.contains($0.session) }, keep)
     }
     static let endedNotifyKey = "sessionControlEndedNotify"
+    /// All sessions together went over 8 GB (IDEEN-32 6): announce on the step from under to over, not on the first
+    /// look and not again until they were under once more. `heavy` is what to remember for the next look.
+    static func memoryCrossed(was: Bool?, now: Bool) -> (announce: Bool, heavy: Bool) {
+        (was == false && now, now)
+    }
+    static let memoryNotifyKey = "sessionControlMemoryNotify"
 
     /// Sessions waiting 15 minutes or more for a message (IDEEN-27 1), not stuck, no question open, not muted, and not
     /// announced for this wait yet (one key per session and its last event); and the keys to keep. `seen` nil is the
@@ -1093,6 +1139,7 @@ final class SessionControlStore: ObservableObject {
             failed = nil; loaded = true; loadedAt = Date()
             tellEnded(s, muted: muted)
             tellLongWaiting(s, muted: muted)
+            tellMemory(SessionControlText.live(s))
             let keep = SessionControlText.pruneMuted(muted, live: SessionControlText.live(s))
             if keep != muted { muted = keep; UserDefaults.standard.set(Array(keep), forKey: "sessionControlMuted") }
             let ids = Set(SessionControlText.live(s).map(\.session))
@@ -1158,6 +1205,21 @@ final class SessionControlStore: ObservableObject {
                           L("\(shownName(x)) has waited 15 minutes for a message.", "\(shownName(x)) wartet seit 15 Minuten auf eine Nachricht."),
                           id: "control-wait-" + x.session)
         }
+    }
+
+    /// Whether all sessions held over 8 GB at the last look (IDEEN-32 6); nil until the first look.
+    private var memoryWasHeavy: Bool?
+    /// "Claude Code sessions use over 8 GB": once per crossing, only when switched on (off at first).
+    private func tellMemory(_ live: [ControlSession]) {
+        let r = SessionControlText.memoryCrossed(was: memoryWasHeavy, now: SessionControlText.memoryHeavy(live))
+        memoryWasHeavy = r.heavy
+        let d = UserDefaults.standard
+        guard r.announce, d.bool(forKey: SessionControlText.memoryNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true,
+              !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
+        Notify.remind(L("Claude Code sessions use a lot of memory", "Claude-Code-Sitzungen brauchen viel Speicher"),
+                      L("Together over 8 GB. A session you no longer need frees memory.",
+                        "Zusammen über 8 GB. Eine Sitzung, die du nicht mehr brauchst, gibt Speicher frei."),
+                      id: "control-memory")
     }
 
     /// The sessions live at the last look (IDEEN-23 3); nil until the first look, which announces nothing.
@@ -1313,6 +1375,7 @@ struct SessionControlView: View {
     @AppStorage(SessionControlText.longWaitNotifyKey) private var longWaitNotify = false
     /// A notification when a session ends (IDEEN-23 3); off at first.
     @AppStorage(SessionControlText.endedNotifyKey) private var endedNotify = false
+    @AppStorage(SessionControlText.memoryNotifyKey) private var memoryNotify = false
     /// Only the sessions of one origin (IDEEN-25 4); "" for all. Not remembered: the origins change.
     @State private var originFilter = ""
     /// The "Just ended" sessions the person hid (IDEEN-27 7); only while the window is open.
@@ -1327,6 +1390,8 @@ struct SessionControlView: View {
     @AppStorage("sessionControlTemplates") private var customTemplates = ""
     /// The search over folder, state and command (IDEEN-19 2); ⌘F puts the cursor in it.
     @State private var search = ""
+    /// The last searches (IDEEN-32 3), newest first, one per line; only on this Mac.
+    @AppStorage("sessionControlSearches") private var recentSearches = ""
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -1422,6 +1487,11 @@ struct SessionControlView: View {
                     .toggleStyle(.button).controlSize(.small)
                     .help(L("A notification when a session ends (not for muted ones)", "Eine Mitteilung, wenn eine Sitzung endet (nicht für stumm geschaltete)"))
                     .accessibilityLabel(L("Tell me when a session ends", "Melden, wenn eine Sitzung endet"))
+                Toggle(isOn: $memoryNotify) { Image(systemName: "memorychip") }
+                    .toggleStyle(.button).controlSize(.small)
+                    .help(L("A notification when all sessions together go over 8 GB (once each time)",
+                            "Eine Mitteilung, wenn alle Sitzungen zusammen über 8 GB kommen (einmal je Mal)"))
+                    .accessibilityLabel(L("Tell me about high memory", "Bei viel Speicher melden"))
                 if store.live.count > 1 {
                     Picker(L("Sort", "Sortieren"), selection: $sortOrder) {
                         Text(L("By folder", "Nach Ordner")).tag("folder")
@@ -1431,9 +1501,16 @@ struct SessionControlView: View {
                         Text(L("By name", "Nach Name")).tag("name")
                         Text(L("Most steps first", "Nach Schritten")).tag("steps")
                         Text(L("Longest running first", "Am längsten laufend")).tag("old")
+                        Text(L("Most memory first", "Höchster Speicher zuerst")).tag("memory")
                     }
                     .labelsHidden().fixedSize().controlSize(.small)
-                    .help(L("The order of the sessions; the stuck ones stay on top", "Reihenfolge der Sitzungen; hängende bleiben oben"))
+                    .help(L("The order of the sessions; the stuck ones stay on top; ⌘] and ⌘[ pick the next or previous",
+                            "Reihenfolge der Sitzungen; hängende bleiben oben; ⌘] und ⌘[ wählen die nächste oder vorige"))
+                    // ⌘] and ⌘[ step through the orders (IDEEN-32 8).
+                    .background {
+                        Button("") { sortOrder = SessionControlText.nextSort(sortOrder, by: 1) }.keyboardShortcut("]").hidden()
+                        Button("") { sortOrder = SessionControlText.nextSort(sortOrder, by: -1) }.keyboardShortcut("[").hidden()
+                    }
                 }
                 if !store.live.isEmpty {
                     Toggle(SessionControlText.onlyStuckTitle(store.stuckCount), isOn: Binding(get: { onlyStuck }, set: { onlyStuck = $0; if $0 { onlyWaitingOn = false } }))
@@ -1474,8 +1551,19 @@ struct SessionControlView: View {
                         .background(Button("") { searchFocused = true }.keyboardShortcut("f").hidden())
                         // Esc empties the search (IDEEN-26 8), as in the main window's list.
                         .onExitCommand { if EscapeClear.applies(search: search, onlyChanged: false) { search = "" } }
+                        .onSubmit { recentSearches = SessionControlText.rememberSearch(search, history: recentSearches) }
                         .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking, is:quiet, is:heavy, is:unread, is:long and is:bash test the state, steps>50 and cpu>100 the figures, is:named, is:pinned and is:muted what is kept here; tool:bash the last step, dir:shop only the folder",
                                 "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking, is:quiet, is:heavy, is:unread, is:long und is:bash prüfen den Zustand, steps>50 und cpu>100 die Zahlen, is:named, is:pinned und is:muted das hier Gemerkte; tool:bash den letzten Schritt, dir:shop nur den Ordner"))
+                    if !recentSearches.isEmpty {
+                        Menu {
+                            ForEach(SessionControlText.searchList(recentSearches), id: \.self) { q in Button(q) { search = q } }
+                            Divider()
+                            Button(L("Forget them", "Vergessen")) { recentSearches = "" }
+                        } label: { Image(systemName: "clock.arrow.circlepath") }
+                            .menuStyle(.borderlessButton).fixedSize()
+                            .help(L("The last searches (↩ in the field keeps one)", "Die letzten Suchen (↩ im Feld merkt eine)"))
+                            .accessibilityLabel(L("Last searches", "Letzte Suchen"))
+                    }
                     if let n = SessionControlText.searchCount(store.live, search, labels: store.labels, demo: Demo.on, pinned: store.pinned, muted: store.muted) {
                         Text(n).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                             .help(L("Sessions the search finds, of all running ones", "Sitzungen, die die Suche findet, von allen laufenden"))
@@ -1580,6 +1668,9 @@ struct SessionControlView: View {
                                     if let p = SessionControlText.copyablePath(e, demo: Demo.on) {
                                         Button(L("Copy the folder path", "Ordnerpfad kopieren")) { Pasteboard.copy(p) }
                                     }
+                                    // Just this line (IDEEN-32 5), not all of them as "Hide" does.
+                                    Divider()
+                                    Button(L("Hide only this one", "Nur diese ausblenden")) { hiddenEnded.insert(e.session) }
                                 }
                         }
                     }
@@ -1592,7 +1683,7 @@ struct SessionControlView: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(16).frame(minWidth: 520, minHeight: 320)
-        .navigationTitle(SessionControlText.windowTitle(store.live))
+        .navigationTitle(SessionControlText.windowTitle(store.live, paused: SessionControlText.isPaused(until: pausedUntil, now: Date())))
         .task { await store.refresh() }
         .alert(L("Name this session", "Diese Sitzung benennen"), isPresented: Binding(get: { labelFor != nil }, set: { if !$0 { labelFor = nil } })) {
             TextField(L("e.g. Login rework", "z. B. Umbau Login"), text: $labelText)
@@ -1868,6 +1959,12 @@ struct SessionControlView: View {
                     Text(SessionControlText.sentLine(sent.text, at: sent.at, now: ctx.date, pending: s.pending,
                                                      toolsAtSend: store.sentTools[s.session], tools: s.tools))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                // Right-click: the whole text that was sent (IDEEN-32 7), secrets masked.
+                .contextMenu {
+                    if let c = SessionControlText.sentCopy(sent.text) {
+                        Button(L("Copy the sent text", "Gesendeten Text kopieren")) { Pasteboard.copy(c) }
+                    }
                 }
             }
             if let h = SessionControlText.longHint(s, now: Date()) {

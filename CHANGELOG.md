@@ -3,6 +3,14 @@
 ## Unreleased
 
 - Idle folders, with a delete recommendation: `deploys disk idle [--days 14] [--json]` rates each folder one and two levels under the clean roots that nothing changed in for 14 days: red "keep" (a `DO-NOT-DELETE`/`NICHT-LOESCHEN`/`.keep-deploy-center` marker, a git repository with changes, a stash or unpushed commits, named in code or JSON of an active folder, or trained weights with no other copy), green "safe" (intermediate training checkpoints when the run has a final file, weights byte-identical elsewhere or in the Hugging Face cache, caches and build output, the data of a benchmark whose result is written in a small doc) or yellow "your call" (finished media in `out/`, measurement data, the rest), with the reasons and a plan of what goes and what stays. `deploys disk idle apply <folder> --yes` moves exactly that plan to the Trash (red refused, yellow only with `--include-yellow`). The Mac app shows the folders as cards under "Idle folders" with "Carry out recommendation" after a confirmation; the perf agent refreshes the list once a day at the lowest priority and never deletes anything itself.
+- Claude Code sessions window: the window title says when notifications are paused.
+- Claude Code sessions window: the totals under the list say how many sessions they add up.
+- Claude Code sessions window: ⌘] and ⌘[ pick the next or previous sort order.
+- Claude Code sessions window: right-clicking the "Sent …" line copies the whole sent text.
+- Claude Code sessions: an optional notification when all sessions together go over 8 GB of memory.
+- Claude Code sessions window: right-clicking a "Just ended" line can hide only that one.
+- Claude Code sessions window: sort "Most memory first".
+- Claude Code sessions window: a menu next to the search offers the last five searches.
 - Claude Code sessions window: is:bash in the search finds sessions running a Bash call now.
 - Claude Code sessions window: steps>50 and cpu>100 in the search.
 - Main list: ⌥⌘Y copies the name of the highlighted row.
