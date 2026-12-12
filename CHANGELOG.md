@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `status --watch` takes `--interval 30` and keeps the old table until the new one is there; `guard` and `autofix` take `-n` for `--dry-run`; the help names every `verify` flag and `deploy-changed --wait-for-window`.
 - Disk: `disk clear … --yes`, `disk idle apply --yes` and `disk restore` hold the lock `disk free` holds, so two runs never work on the same folders; changes to disk.json no longer overwrite each other; free.log is rotated at 1 MB.
 - Tests: the CSV of `outages` and `export` defuses cells starting with `= + - @`, and `journal backup --keep` removes only its own copies.
 - Docs: `deploys outages` says what ends an outage: only the next deploy, not a rollback.
