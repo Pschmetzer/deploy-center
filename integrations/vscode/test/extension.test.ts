@@ -139,6 +139,28 @@ test("show waiting changes: both reads failing names the error and opens nothing
   assert.equal(said("showDoc").length, 0);
 });
 
+test("snooze: the chosen time, the CLI's until, and Undo counts it again", async () => {
+  const c = await ready();
+  vs.answers.pick.push("1 day");
+  vs.answers.info.push("Undo");
+  await c.snooze(project(c, "app-web"));
+  assert.match(said("info").join("\n"), /app-web is snoozed until 2026-12-13 09:00\./);
+  assert.match(said("info").join("\n"), /app-web counts as waiting again\./);
+  const calls = cliCalls();
+  assert.match(calls, /snooze\napp-web\n1d\n/);
+  assert.match(calls, /snooze\napp-web\n--undo\n/);
+  assert.doesNotMatch(calls, /deploy-json|rollback/);
+});
+
+test("snooze: no time picked does nothing; a refusal is shown", async () => {
+  const c = await ready();
+  await c.snooze(project(c, "app-web"));
+  assert.doesNotMatch(cliCalls(), /snooze/);
+  vs.answers.pick.push("6 hours");
+  await c.snooze(project(c, "api"));
+  assert.match(said("error").join("\n"), /api: .*was seen yet/);
+});
+
 test("no CLI: the status bar says so and the menu offers the way out", async () => {
   vs.settings.cliPath = path.join(dir, "nope");
   const c = await ready();
