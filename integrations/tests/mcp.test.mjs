@@ -36,8 +36,9 @@ function start(env = {}, { elicit = null } = {}) {
       const msg = JSON.parse(line);
       if (msg.method === "elicitation/create") {
         s.asked.push(msg.params);
-        const result = elicit ? elicit(msg.params) : { action: "decline" };
-        child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result }) + "\n");
+        // An answer may be a promise: a human who takes a moment.
+        Promise.resolve(elicit ? elicit(msg.params) : { action: "decline" }).then((result) =>
+          child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result }) + "\n"));
         continue;
       }
       if (msg.method) continue; // other requests or notifications from the server
@@ -190,6 +191,14 @@ r = await s.call("deploys_doctor");
 check("the CLI gets no model keys of the host, but provider keys", !r.error && !/ANTHROPIC_API_KEY/.test(r.text) && /VERCEL_TOKEN/.test(r.text), r.text.slice(0, 300));
 check("the CLI gets an allowlist: no npm token, no ssh agent of the host", !/NPM_TOKEN|SSH_AUTH_SOCK/.test(r.text) && /PATH/.test(r.text), r.text.slice(0, 300));
 check("git variables that run programs are not passed on", !/GIT_ASKPASS|GIT_SSH_COMMAND/.test(r.text), r.text.slice(0, 300));
+s.stop();
+// The keys of every host, and what DEPLOYS_PASS_ENV names for a key command (never what makes bash run code).
+s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "", FAKE_ENV_DUMP: "1", FLY_API_TOKEN: "f", RAILWAY_API_TOKEN_CMD: "op read x", OP_SERVICE_ACCOUNT_TOKEN: "ops", VAULT_ADDR: "https://vault.example.com", BASH_ENV: "/tmp/evil", OP_OTHER: "no", DEPLOYS_PASS_ENV: "OP_SERVICE_ACCOUNT_TOKEN, VAULT_ADDR,BASH_ENV,not-a-name" });
+await s.init();
+r = await s.call("deploys_doctor");
+check("the keys of the newer hosts reach the CLI", /FLY_API_TOKEN/.test(r.text) && /RAILWAY_API_TOKEN_CMD/.test(r.text), r.text.slice(0, 400));
+check("DEPLOYS_PASS_ENV passes the named variables on", /OP_SERVICE_ACCOUNT_TOKEN/.test(r.text) && /VAULT_ADDR/.test(r.text) && !/OP_OTHER/.test(r.text), r.text.slice(0, 400));
+check("DEPLOYS_PASS_ENV never passes BASH_ENV", !/BASH_ENV/.test(r.text), r.text.slice(0, 400));
 s.stop();
 s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
 await s.init();
@@ -354,10 +363,10 @@ r = await s.call("deploys_local_sessions");
 check("local sessions: read-only, the count and cloud unknown", !r.error && callLog().trim() === "local-sessions --json" && /"count":9/.test(r.text) && /"unknown"/.test(r.text), r.text + callLog());
 writeFileSync(calls, "");
 r = await s.call("deploys_desktop_sessions");
-check("desktop sessions: read-only, candidates only", !r.error && callLog().trim() === "desktop-sessions --json" && JSON.parse(r.text).candidates.length === 2, r.text + callLog());
+check("desktop sessions: read-only, candidates only", !r.error && /^desktop-sessions --json$/m.test(callLog()) && JSON.parse(r.text).candidates.length === 2 && JSON.parse(r.text).archiveQueue.length === 1, r.text + callLog());
 writeFileSync(calls, "");
 r = await s.call("deploys_desktop_sessions", { idleHours: 6 });
-check("desktop sessions: the threshold is passed on", !r.error && callLog().trim() === "desktop-sessions --json --idle-hours 6", r.text + callLog());
+check("desktop sessions: the threshold is passed on", !r.error && /^desktop-sessions --json --idle-hours 6$/m.test(callLog()), r.text + callLog());
 writeFileSync(calls, "");
 r = await s.call("deploys_control_list", { stuckOnly: true });
 check("control list: stuckOnly keeps only the stuck session, read with list --json", !r.error && callLog().trim() === "control list --json" && JSON.parse(r.text).map((x) => x.session).join() === "s1", r.text + callLog());
@@ -684,6 +693,18 @@ const both = await Promise.all([s.call("deploys_deploy", { project: "app-web" })
 check("two deploys at once: the second is refused", both.filter((x) => x.error && /already in progress/.test(x.text)).length === 1 &&
   both.filter((x) => !x.error).length === 1, JSON.stringify(both));
 s.stop();
+// While the human has not answered yet, a second call is told so, not "in progress".
+{
+  const slow = (p) => new Promise((res) => setTimeout(() => res(yes(p)), 800));
+  s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "1", DEPLOYS_MCP_MAX_DEPLOYS: "5" }, { elicit: slow });
+  await s.init();
+  const first = s.call("deploys_deploy", { project: "app-web" });
+  while (!s.asked.length) await new Promise((res) => setTimeout(res, 20));
+  const second = await s.call("deploys_rollback", { project: "app-web" });
+  check("a call while the human has not answered says so", second.error && /waiting for the human's answer to "Deploy vercel:app-web/.test(second.text) && !/in progress/.test(second.text), second.text);
+  check("the first call goes on after the answer", !(await first).error);
+  s.stop();
+}
 
 // Preview-only.
 s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "preview" }, { elicit: yes });
@@ -773,6 +794,18 @@ writeFileSync(calls, "");
 ctlAnswer = { action: "decline" };
 r = await s.call("deploys_desktop_close", {});
 check("desktop close: declined, nothing ended", r.error && !/desktop-sessions close/.test(callLog()), r.text + callLog());
+ctlAnswer = { action: "accept", content: { confirm: true } };
+writeFileSync(calls, "");
+r = await s.call("deploys_desktop_archive", { ids: ["local_aaaa0001", "local_x;rm"] });
+check("desktop archive: only the queue is written, a bad id never reaches the CLI", !r.error && /desktop-sessions archive local_aaaa0001/.test(callLog()) && !/rm/.test(callLog()), r.text + callLog());
+check("desktop archive: the human was asked first", /Queue 1 finished session/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
+writeFileSync(calls, "");
+r = await s.call("deploys_desktop_archive", {});
+check("desktop archive: nothing given, nothing queued", /Give ids/.test(r.text) && !/archive/.test(callLog()), r.text + callLog());
+ctlAnswer = { action: "decline" };
+writeFileSync(calls, "");
+r = await s.call("deploys_desktop_archive", { finished: true });
+check("desktop archive: declined, nothing queued", r.error && !/desktop-sessions archive --finished/.test(callLog()), r.text + callLog());
 s.stop();
 s = start({});
 await s.init();
