@@ -7,7 +7,7 @@ export DEPLOYS_LIB=1
 . ./deploys
 set +e
 export ARGS="$tmp/args"; mkdir -p "$tmp/bin"
-resolve() { PLAT=vercel; PID=id-x; PNAME=x; }
+resolve() { export PLAT=vercel PID=id-x PNAME=x; }
 safe_arg() { :; }; team_on() { return 1; }; journal_add() { :; }; site_url_of() { echo "$SITE_URL"; }
 export SITE_URL="https://site.example.test"
 SELF="$tmp/self"; printf '#!/bin/bash\nexit "${WATCH_RC:-0}"\n' > "$SELF"; chmod +x "$SELF"

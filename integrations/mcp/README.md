@@ -336,6 +336,7 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
 | `DEPLOYS_BIN` | search | The `deploys` to run. |
 | `DEPLOYS_MCP_TIMEOUT` | `90` | Seconds per command. |
 | `DEPLOYS_MCP_SLOW_TIMEOUT` | `300` | Seconds for `deploys_simulate` and `deploys_ledger`. |
+| `DEPLOYS_MCP_PROGRESS_MS` | `10000` | When the client sends a `progressToken`, how often (milliseconds) a running call sends `notifications/progress` ("… still running (40 s)"), so a slow call (merges, simulate, a deploy start, the human's answer) is not given up on. |
 | `DEPLOYS_MCP_MAX_OUTPUT` | `20000` | Characters per answer. |
 | `DEPLOYS_MCP_MAX_PARALLEL` | `3` | Reading `deploys` runs at once. An agent that calls ten tools together waits for its turn instead of starting ten CLIs (each with `jq`, `gh`, `curl`); the timeout starts when a run starts. A deploy or rollback never waits behind reads. |
 | `DEPLOYS_MCP_MAX_DEPLOYS` | `3` | Deploys plus rollbacks one server process may start. |

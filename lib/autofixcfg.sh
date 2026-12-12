@@ -69,3 +69,17 @@ af_cfg_limits() {  # af_cfg_limits [--json] | perProject|perDay <n>
     *) die "Usage: deploys autofix limits [--json] | limits perProject|perDay <n> (0 = no cap)" ;;
   esac
 }
+
+# af_clock <epoch>: the local time of a hand-over (HH:MM, or the date too when not today).
+af_clock() {
+  local t="${1:-0}"
+  if [ "$(date -r "$t" +%F 2>/dev/null || date -d "@$t" +%F 2>/dev/null)" = "$(date +%F)" ]; then date -r "$t" +%H:%M 2>/dev/null || date -d "@$t" +%H:%M
+  else date -r "$t" '+%Y-%m-%d %H:%M' 2>/dev/null || date -d "@$t" '+%Y-%m-%d %H:%M'; fi
+}
+# af_again_hint <prev> <at> <now> <again>: when --again can hand the same failed build over once more (90 minutes on).
+af_again_hint() {
+  [ "$1" = fired ] || return 0
+  local left=$(( $2 + 5400 - $3 ))
+  if [ "$left" -gt 0 ]; then echo " --again works 90 minutes after the hand-over: in $(( (left + 59) / 60 )) min, from $(af_clock $(( $2 + 5400 )))."
+  elif [ -z "$4" ]; then echo " After 90 minutes without a fix PR: --again"; fi
+}

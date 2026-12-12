@@ -115,15 +115,27 @@ firebase_has() {
 }
 
 firebase_json() {
-  local sites p s rel rows="" row
+  local sites p s rel rows="" row tmpd lim n=0 pids=()
   p="$(firebase_project)" || die "Firebase: no project"
   sites="$(firebase_sites)" || die "Could not list Firebase Hosting sites"
+  # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
+  tmpd="$(mktemp -d)"; lim=4
+  if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r s; do
     [ -n "$s" ] || continue
-    if rel="$(firebase_releases "$s" 5 2>&1)"; then row="$(jq -nc --arg s "$s" --argjson r "$rel" '{site:$s, rel:$r}')"
-    else row="$(jq -nc --arg s "$s" --arg e "$rel" '{site:$s, rel:[], err:$e}')"; fi
-    rows="$rows$row"$'\n'
+    n=$((n + 1))
+    (
+      if rel="$(firebase_releases "$s" 5 2>&1)"; then row="$(jq -nc --arg s "$s" --argjson r "$rel" '{site:$s, rel:$r}')"
+      else row="$(jq -nc --arg s "$s" --arg e "$rel" '{site:$s, rel:[], err:$e}')"; fi
+      printf '%s\n' "$row" > "$tmpd/$n"
+    ) &
+    pids+=("$!")
+    # Only these jobs are waited for (not others of the calling shell).
+    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
   done < <(printf '%s' "$sites" | jq -r "$FIREBASE_JQ"'(.sites // [])[] | sid')
+  # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
+  wait ${pids[@]+"${pids[@]}"}
+  rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
   jq -n --argjson sites "$sites" --arg p "$p" --slurpfile rows <(printf '%s' "$rows") "$FIREBASE_JQ"'
     ($rows | map({(.site): .}) | add // {}) as $by
     | [($sites.sites // [])[] | . as $s | ($s | sid) as $id | ($by[$id] // {rel:[]}) as $x | ($x.rel[0] // {}) as $new
@@ -134,7 +146,7 @@ firebase_json() {
          lastAt:(($new.releaseTime // $new.version.createTime) | t), lastState:($new.version.status // null),
          lastSha:null, lastMsg:($new.message // null),
          fetchError:($x.err // null), phase:(if $x.err then null else ($new.version.status | phase) end),
-         releaseType:($new.type // null)}]
+         releaseType:($new.type // null), latestId:($new | if .name then rid else null end)}]
     | sort_by(.name | ascii_downcase)'
 }
 
@@ -237,13 +249,27 @@ firebase_history() {
 }
 
 # Back to the version that was live before: the next older release with another finished version.
-firebase_rollback() {
-  local site="$1" rel target out
+# firebase_rollback_target <site>: the version a rollback makes live again (reads only), as
+# {id, sha, createdAt, wasLive, liveId, version}: the next older release of the live channel with another
+# finished version. Every release of the live channel was live once. firebase_rollback uses it.
+firebase_rollback_target() {
+  local site="${1:-}" rel t
   rel="$(firebase_releases "$site" 10)" || die "Firebase: could not read the releases of $site"
-  target="$(printf '%s' "$rel" | jq -r '(.[0].version.name // "") as $live | [.[1:][] | select(.version.name != $live and .version.status == "FINALIZED")][0].version.name // empty')"
-  [ -n "$target" ] || die "Firebase: $site has no earlier version to go back to"
-  out="$(firebase_release "$site" "$target")" || die "Firebase did not roll $site back"
-  printf '%s' "$out" | jq -ce --arg t "${target##*/}" "$FIREBASE_JQ"'select(type == "object" and (.name // "") != "")
+  t="$(printf '%s' "$rel" | jq -c "$FIREBASE_JQ"'.[0] as $l | ($l.version.name // "") as $live
+    | [.[1:][] | select(.version.name != $live and .version.status == "FINALIZED")][0] // empty
+    | {id:(.version.name | split("/") | last), sha:null, createdAt:((.releaseTime // .version.createTime) | t), wasLive:true,
+       liveId:(($live | split("/") | last) | if . == "" then null else . end), version:.version.name}')"
+  [ -n "$t" ] || die "Firebase: $site has no earlier version to go back to"
+  printf '%s\n' "$t"
+}
+
+# Back to the version that was live before (firebase_rollback_target).
+firebase_rollback() {
+  local site="$1" target ver out
+  target="$(firebase_rollback_target "$site")" || exit 1
+  ver="$(printf '%s' "$target" | jq -r .version)"
+  out="$(firebase_release "$site" "$ver")" || die "Firebase did not roll $site back"
+  printf '%s' "$out" | jq -ce --arg t "${ver##*/}" "$FIREBASE_JQ"'select(type == "object" and (.name // "") != "")
     | {id:rid, state:(.version.status // "CLONING"), phase:((.version.status // "CLONING") | phase), message:"Firebase: going back to version \($t)"}' \
     || die "Firebase answered without a release for the rollback"
 }

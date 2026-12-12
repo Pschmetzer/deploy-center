@@ -97,6 +97,10 @@ rm -rf "$tmp/fx"; cp -R tests/fixtures "$tmp/fx"
 expect "cancel" "$(railway_cancel "$ID" dep-worker-2 | jq -c '[.id, .phase]')" '["dep-worker-2","canceled"]'
 expect "cancel: the id is a variable" "$(bodies | jq -r '.variables.d')" "dep-worker-2"
 : > "$CALLS"
+: > "$CALLS"
+t="$(railway_rollback_target "$ID")"
+expect "rollback target: the same one, read only" "$(echo "$t" | jq -c '[.id, .wasLive, .liveId, .sha[0:7]]'):$(bodies | grep -c deploymentRollback)" '["dep-old-2",true,"dep-live-3","2b3c4d5"]:0'
+: > "$CALLS"
 expect "rollback: the newest earlier deployment Railway can go back to" "$(railway_rollback "$ID" | jq -r '.id')" "dep-old-2"
 expect "rollback: the mutation names it" "$(bodies | grep deploymentRollback | jq -r '.variables.d')" "dep-old-2"
 expect "logs: the end of the build log" "$(railway_logs "$ID" 2 | tr '\n' '|')" "Step 2/4: build|Step 3/4: ship|"
