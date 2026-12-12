@@ -104,6 +104,8 @@ No key is ever printed.
   deploys after\-hours [\-\-hours 08\-18] [\-\-tz <z>]   deploys outside working hours and at weekends; failure rate inside/outside
   deploys heatmap [\-\-weeks 12] [\-\-project <p>]   the last weeks as a calendar, one block per day (! = a failure)
   deploys trend [<p>] [\-\-days 30]           deploys a day as a sparkline per project, failure days marked below
+  deploys merges [\-\-days 14] [\-\-owner <o>] pull requests merged a day per GitHub owner and repo, and how many went live
+  deploys shipped [<p>] [\-\-days 7]          the pull requests each deploy took live (written to the journal by deploy and deploy\-changed)
   deploys handover [\-\-hours 24] [\-\-no\-budget]   for the next person on duty: still failing, notes, counts, when the window closes, a budget near its end
   deploys report [\-\-week|\-\-month] [\-\-json|\-\-csv]   the week or the month: deploys, failures, build minutes, savings (journal)
   deploys flaky [\-\-days 30] [\-\-within 30m] [\-\-min 2]   projects whose builds fail and pass again within minutes
@@ -234,7 +236,7 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   coolify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on set\-url
   deno         list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   digitalocean list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on
-  firebase     list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
+  firebase     list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor previews
   fly          list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   ghpages      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor add remove
   heroku       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
@@ -259,6 +261,12 @@ observer mode: any value but 0, false, no, off turns it on
 .TP
 .B DEPLOYS_NO_GITHUB
 ask no git host (as status \-\-no\-github)
+.TP
+.B DEPLOYS_NO_SHIP
+1: a start writes no pull request list into the journal (deploys shipped)
+.TP
+.B DEPLOYS_MERGES_TTL, DEPLOYS_MERGES_PAUSE, DEPLOYS_MERGES_NO_CHECKOUTS
+deploys merges: seconds before today's count is asked again (900), seconds between two searches (2), 1 to leave the local checkouts out of the owners
 .TP
 .B DEPLOYS_JOURNAL
 the deploy journal file (default: the app's, on Linux in the config folder)

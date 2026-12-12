@@ -100,8 +100,14 @@ Two more hooks, both read-only, both on by default and each with its own switch.
   second class asks before a command **switches a safeguard off**: `autodeploy allow`, `prepare run --yes`, `cancel`,
   `ignore`, `freeze clear|remove`, `guard schedule off`, and a write (`sed -i`, `>`, `tee`, `mv`, `rm`) to
   `~/.config/deploys/{window,rules,ignored,overrides,vercel-repos,schedule}.json`.
+  It also asks before a command sets one of the MCP server's write rules or this gate (`DEPLOYS_MCP_ALLOW_DEPLOY`,
+  `DEPLOYS_MCP_CONFIRM`, `DEPLOYS_MCP_MAX_DEPLOYS`, `DEPLOYS_MCP_MAX_PER_HOUR`, `DEPLOYS_MCP_ALLOW_PROJECTS`,
+  `DEPLOYS_MCP_ALLOW_REPOS`, `DEPLOYS_DEPLOY_GATE`), as in `claude mcp add -e DEPLOYS_MCP_CONFIRM=client` or `export`:
+  with `DEPLOYS_MCP_CONFIRM=client` the server would deploy without asking the human.
 - [`scripts/before-config-edit.sh`](scripts/before-config-edit.sh) (PreToolUse, `Edit|Write|MultiEdit`) asks before
-  Claude edits one of those same files with an editor tool. Same switch as above.
+  Claude edits one of those same files with an editor tool, and before an edit of a settings or MCP file (`.mcp.json`,
+  `~/.claude.json`, `settings.json`, a shell profile, a `.env`) whose new text names one of those write rules. Code and
+  docs that name them (`.mjs`, `.md`, `.sh`) are left alone. Same switch as above.
 - [`hooks/perf-gate.sh`](hooks/perf-gate.sh) is not part of the plugin's `hooks.json`: copy it to `~/.claude/hooks/`
   and add the entry `deploys perf hook` prints. It holds heavy commands (build, test, install; also behind `env`,
   `bash -c`, `sudo`, `npx -y`, `node_modules/.bin/`) until the Mac has room. Only a command that *is*

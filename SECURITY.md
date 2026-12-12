@@ -1,5 +1,7 @@
 # Security
 
+The plain-language version of what the app reads, stores and sends, and where, is [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md).
+
 ## Report a problem
 
 Open a [private security advisory](https://github.com/Pschmetzer/deploy-center/security/advisories/new)

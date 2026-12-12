@@ -853,6 +853,7 @@ struct ContentView: View {
                     .accessibilityLabel(L("Demo mode is on: names are replaced by stand-ins", "Demo-Modus ist an: Namen sind durch Platzhalter ersetzt"))
             }
 
+            MergesHeadline(store: store)   // "today N PRs merged · M live" (Shipped.swift)
             TextField(L("Search", "Suchen"), text: $search,
                       prompt: Text(L("Search – e.g. is:failed host:render", "Suchen – z. B. is:failed host:render")))
                 .textFieldStyle(.roundedBorder)
@@ -2163,6 +2164,7 @@ struct ContentView: View {
                             : L("\(count) ticked", "\(count) angehakt"))
                 .foregroundStyle(.secondary)
                 .help(L("Shift-click ticks everything between the last tick and this one", "Mit ⇧-Klick wird alles zwischen dem letzten Haken und diesem angehakt"))
+            ClaudeAccountChip()
             // Ticks out of sight go along with a deploy: say so, with a way back to them.
             let hiddenTicks = HiddenTicks.count(selected: selectedAll, visible: visible)
             if hiddenTicks > 0 {

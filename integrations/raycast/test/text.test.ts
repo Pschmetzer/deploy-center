@@ -10,8 +10,12 @@ import {
   classify,
   cliEnv,
   costText,
+  helpHasRollbackDry,
   historyLine,
+  parseCaps,
+  parseRollbackDry,
   planRowText,
+  rollbackDryLine,
   rollbackPreview,
   usdText,
   idleText,
@@ -186,9 +190,10 @@ test("planRowText: a price, or would not start", () => {
   assert.equal(planRowText({ name: "web", platform: "vercel", action: "held-by-rule" }), "would not start");
 });
 
-test("rollbackPreview: the target is the newest earlier deploy that went live", () => {
+test("rollbackPreview: live is the newest production deploy that went live; running and failed ones are neither", () => {
   const r = rollbackPreview([
-    { state: "BUILDING", commit: "cccc333" },
+    { state: "BUILDING", commit: "dddd444" },
+    { state: "READY", commit: "cccc333" },
     { state: "ERROR", commit: "bbbb222" },
     { state: "READY", commit: "aaaa111" },
   ]);
@@ -196,8 +201,23 @@ test("rollbackPreview: the target is the newest earlier deploy that went live", 
   assert.equal(r.target?.commit, "aaaa111");
 });
 
+test("rollbackPreview: previews are never live nor the target; an older deploy of the same commit is skipped", () => {
+  const r = rollbackPreview([
+    { state: "READY", commit: "pppp999", target: "preview" },
+    { state: "READY", commit: "cccc333", target: "production" },
+    { state: "READY", commit: "cccc333", target: "production" },
+    { state: "READY", commit: "qqqq888", target: "preview" },
+    { state: "READY", commit: "aaaa111", target: "production" },
+  ]);
+  assert.equal(r.current?.commit, "cccc333");
+  assert.equal(r.target?.commit, "aaaa111");
+  // Render's history has no target; a deploy replaced by a newer one ended "deactivated" and went live
+  assert.equal(rollbackPreview([{ state: "live" }, { state: "deactivated", commit: "x" }]).target?.commit, "x");
+});
+
 test("rollbackPreview: no earlier live deploy, or no history", () => {
   assert.equal(rollbackPreview([{ state: "READY" }]).target, null);
+  assert.equal(rollbackPreview([{ state: "ERROR" }, { state: "ERROR" }]).current, null);
   assert.deepEqual(rollbackPreview([]), { current: null, target: null });
   assert.deepEqual(rollbackPreview(undefined), { current: null, target: null });
 });
@@ -208,4 +228,29 @@ test("historyLine: 7 characters of the commit, the state, and the time", () => {
     "aaaa111 · READY · yesterday",
   );
   assert.equal(historyLine({ state: "ERROR" }), "ERROR");
+});
+
+test("parseCaps reads providers --json; junk is null", () => {
+  const m = parseCaps('[{"id":"x","caps":{"rollback":true,"cancel":"yes"}},{"id":7},null]');
+  assert.deepEqual(m?.get("x"), { preview: false, rollback: true, cancel: false, sha: false });
+  assert.equal(m?.size, 1);
+  for (const bad of ["", "{}", "[]", "nope"]) assert.equal(parseCaps(bad), null, bad);
+});
+
+test("rollback --dry-run is only for a CLI whose help names it", () => {
+  assert.equal(helpHasRollbackDry("  deploys rollback <p> [<id>] [--dry-run]   production back"), true);
+  assert.equal(helpHasRollbackDry("  deploys rollback <p> [<id>]   back\n  deploys deploy <p> [--dry-run]"), false);
+  assert.equal(helpHasRollbackDry(""), false);
+});
+
+test("parseRollbackDry: only an answer that says nothing started", () => {
+  const d = parseRollbackDry(
+    '{"known":true,"started":false,"target":{"id":"dpl_1","sha":"abcdef1234","createdAt":0,"wasLive":true,"liveId":"dpl_2"}}',
+  );
+  assert.deepEqual(d, { known: true, id: "dpl_1", sha: "abcdef1234", createdAt: 0, wasLive: true, liveId: "dpl_2" });
+  assert.match(rollbackDryLine(d!), /^abcdef1 · dpl_1 · /);
+  assert.equal(parseRollbackDry('{"known":true,"target":{"id":"d"}}'), null);
+  assert.equal(parseRollbackDry('{"known":true,"started":true,"target":{"id":"d"}}'), null);
+  assert.equal(parseRollbackDry('{"known":false,"started":false,"target":null}')?.known, false);
+  assert.equal(parseRollbackDry("not json"), null);
 });
