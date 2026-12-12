@@ -57,7 +57,7 @@ Fertige Sitzungen beenden (nur mit deinem Ja): Als Kandidat gilt eine Sitzung, d
 Request und keinen laufenden Prozess hat; nie laufend, wartend, angepinnt, mit offenem PR oder stehen geblieben.
 `deploys desktop-sessions close [--idle-hours N] [--yes]` beendet deren Prozess (spart RAM; ohne `--yes` nur Liste), im
 Menü „Fertige Sitzungen beenden“ (fragt erst), per MCP `deploys_desktop_sessions` (lesend) und `deploys_desktop_close`
-(der Server fragt selbst). Die App-Dateien werden nie angefasst und nichts wird archiviert: das Archivieren in der
+(der Server fragt selbst). Die Stundenschwelle lässt sich auch in den Einstellungen einstellen (1 bis 48 Stunden); sie liest und schreibt `idleHours` in `desktop-sessions.json`, CLI, MCP und Menü nutzen denselben Wert, die übrigen Schlüssel bleiben. Die App-Dateien werden nie angefasst und nichts wird archiviert: das Archivieren in der
 Seitenleiste bleibt Sache der Claude-App. Keine Automatik, kein Timer.
 
 Schalter „Untätige Sitzungen weiterlaufen lassen“: `deploys desktop-sessions nudge on|off|status` (und ein Schalter im

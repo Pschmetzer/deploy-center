@@ -115,6 +115,16 @@ enum Notify {
         let n = QuietDigest.note(held, neutral: d.bool(forKey: "neutralNotifications"))
         add(n.title, n.body, id: QuietDigest.id, after: QuietDigest.seconds(until: to))
     }
+    /// After wake: a digest whose quiet hours ended in sleep is delivered now (see `QuietDigest.catchUp`), once.
+    static func catchUpDigest() {
+        guard available else { return }
+        let d = UserDefaults.standard
+        let held = d.stringArray(forKey: QuietDigest.key) ?? []
+        guard QuietDigest.catchUp(held: held, quiet: QuietHours.current(d)) else { return }
+        let n = QuietDigest.note(held, neutral: d.bool(forKey: "neutralNotifications"))
+        add(n.title, n.body, id: QuietDigest.id, after: 1)
+        d.removeObject(forKey: QuietDigest.key)
+    }
     static let escalationPrefix = "again|"
     static let failNotePrefix = "failed|"
     static let soundsKey = "resultSounds"

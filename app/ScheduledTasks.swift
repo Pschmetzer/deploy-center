@@ -28,6 +28,36 @@ struct TaskFire: Codable, Hashable {
     let error: String?
 }
 
+/// Pure rules for the task list: the last runs kept here (the script keeps only the last one), copies, undo.
+enum TaskRules {
+    /// The slots seen per task, newest first, at most 10; a run (status + slot) is added once, an update of the
+    /// same slot (pending -> fired) replaces the older line.
+    static func record(_ history: [String: [TaskFire]], tasks: [ScheduledTask]) -> [String: [TaskFire]] {
+        var h = history.filter { id, _ in tasks.contains { $0.id == id } }
+        for t in tasks {
+            guard let l = t.last else { continue }
+            var list = h[t.id] ?? []
+            if let i = list.firstIndex(where: { $0.slot != nil && $0.slot == l.slot }) { list[i] = l }
+            else if list.first != l { list.insert(l, at: 0) }
+            h[t.id] = Array(list.prefix(10))
+        }
+        return h
+    }
+
+    /// A copy: no id (the editor's save makes one), switched off, never sent.
+    static func duplicate(_ t: ScheduledTask) -> ScheduledTask {
+        var c = t; c.id = ""; c.on = false; c.last = nil
+        c.name = (t.name ?? t.repo) + L(" (copy)", " (Kopie)")
+        return c
+    }
+
+    /// The task list with `t` put back (undo of a delete): at its old place when known, never twice.
+    static func restore(_ t: ScheduledTask, at index: Int, in tasks: [ScheduledTask]) -> [ScheduledTask] {
+        guard !tasks.contains(where: { $0.id == t.id }) else { return tasks }
+        var out = tasks; out.insert(t, at: min(max(0, index), out.count)); return out
+    }
+}
+
 struct ScheduledTask: Codable, Identifiable, Hashable {
     var id: String
     var name: String?
@@ -79,6 +109,11 @@ struct TasksSettings: View {
     @State private var editTask: ScheduledTask?
     @State private var editBlock: TaskBlock?
     @State private var sendNow: ScheduledTask?
+    @State private var deleting: ScheduledTask?
+    @State private var deletingBlock: TaskBlock?
+    /// The last deleted task and where it stood, for "Undo".
+    @State private var undoTask: (task: ScheduledTask, index: Int)?
+    @State private var runs: [String: [TaskFire]] = (try? JSONDecoder().decode([String: [TaskFire]].self, from: UserDefaults.standard.data(forKey: "taskRunHistory") ?? Data())) ?? [:]
     @State private var setupAccount = ""
     @State private var setupLabel = ""
     @State private var setupModel = "sonnet"
@@ -136,6 +171,15 @@ struct TasksSettings: View {
                 }
                 .disabled(busy || s.blocks.isEmpty)
             }
+            if let u = undoTask {
+                HStack {
+                    Text(L("Deleted “\(u.task.name ?? u.task.id)”.", "„\(u.task.name ?? u.task.id)“ gelöscht.")).font(.caption)
+                    Button(L("Undo", "Rückgängig")) { Task { await undoDelete() } }.buttonStyle(.link).disabled(busy)
+                }
+            }
+            if status != nil {
+                Button(L("Export tasks …", "Aufgaben exportieren …")) { exportTasks() }.disabled(busy)
+            }
             if let m = message {
                 Text(m).font(.caption).foregroundStyle(failed ? .red : .secondary).textSelection(.enabled)
             }
@@ -155,6 +199,20 @@ struct TasksSettings: View {
                 editBlock = nil
                 if let saved { Task { await saveBlock(saved) } }
             }
+        }
+        .confirmationDialog(L("Delete “\(deleting?.name ?? deleting?.id ?? "")”?", "„\(deleting?.name ?? deleting?.id ?? "")“ löschen?"),
+                            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+            Button(L("Delete", "Löschen"), role: .destructive) { if let t = deleting { Task { await removeTask(t) } }; deleting = nil }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) { deleting = nil }
+        } message: {
+            Text(L("Nothing more is sent for it. You can undo this right after.", "Dafür wird nichts mehr gesendet. Gleich danach kannst du es rückgängig machen."))
+        }
+        .confirmationDialog(L("Delete the block “\(deletingBlock?.name ?? "")”?", "Baustein „\(deletingBlock?.name ?? "")“ löschen?"),
+                            isPresented: Binding(get: { deletingBlock != nil }, set: { if !$0 { deletingBlock = nil } }), titleVisibility: .visible) {
+            Button(L("Delete", "Löschen"), role: .destructive) { if let b = deletingBlock { Task { await deleteBlock(b) } }; deletingBlock = nil }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) { deletingBlock = nil }
+        } message: {
+            Text(L("Its text is gone with it. Export first if you want a copy.", "Sein Text geht damit verloren. Exportiere vorher, wenn du eine Kopie willst."))
         }
         .confirmationDialog(L("Send “\(sendNow?.name ?? sendNow?.id ?? "")” to Claude now?", "„\(sendNow?.name ?? sendNow?.id ?? "")“ jetzt an Claude senden?"),
                             isPresented: Binding(get: { sendNow != nil }, set: { if !$0 { sendNow = nil } }), titleVisibility: .visible) {
@@ -178,7 +236,7 @@ struct TasksSettings: View {
                     }
                     Spacer()
                     Button(L("Edit", "Bearbeiten")) { editBlock = b }.buttonStyle(.link).disabled(busy)
-                    Button(L("Delete", "Löschen")) { Task { await deleteBlock(b) } }.buttonStyle(.link)
+                    Button(L("Delete", "Löschen")) { deletingBlock = b }.buttonStyle(.link)
                         .disabled(busy || (status?.tasks.contains { $0.blocks.contains(b.id) } ?? false))
                         .help(L("A block that a task uses cannot be deleted.", "Ein Baustein, den eine Aufgabe nutzt, lässt sich nicht löschen."))
                 }
@@ -201,6 +259,11 @@ struct TasksSettings: View {
             Text(Self.summaryText(t, blocks: blocks, accounts: accounts))
                 .font(.caption).foregroundStyle(.secondary)
             if let l = t.last { lastSendRow(l) }
+            if let list = runs[t.id], list.count > 1 {
+                DisclosureGroup(L("Last \(list.count) runs", "Letzte \(list.count) Läufe")) {
+                    ForEach(Array(list.enumerated()), id: \.offset) { _, f in lastSendRow(f) }
+                }.font(.caption)
+            }
         }
     }
 
@@ -213,7 +276,8 @@ struct TasksSettings: View {
             Spacer()
             Button(L("Send now", "Jetzt senden")) { sendNow = t }.disabled(busy)
             Button(L("Edit", "Bearbeiten")) { editTask = t }.buttonStyle(.link).disabled(busy)
-            Button(L("Delete", "Löschen")) { remove(t) }.buttonStyle(.link).disabled(busy)
+            Button(L("Duplicate", "Duplizieren")) { editTask = TaskRules.duplicate(t) }.buttonStyle(.link).disabled(busy)
+            Button(L("Delete", "Löschen")) { deleting = t }.buttonStyle(.link).disabled(busy)
         }
     }
 
@@ -222,8 +286,28 @@ struct TasksSettings: View {
         Task { await run(["tasks", verb, t.id]) }
     }
 
-    private func remove(_ t: ScheduledTask) {
-        Task { await run(["tasks", "remove", t.id]) }
+    private func removeTask(_ t: ScheduledTask) async {
+        let idx = status?.tasks.firstIndex { $0.id == t.id } ?? 0
+        await run(["tasks", "remove", t.id])
+        if !failed { undoTask = (t, idx) }
+    }
+
+    private func undoDelete() async {
+        guard let u = undoTask, let s = status else { return }
+        undoTask = nil
+        await save(blocks: s.blocks, tasks: TaskRules.restore(u.task.saved, at: u.index, in: s.tasks))
+    }
+
+    /// The tasks and blocks as a JSON file (the same shape `deploys tasks save` takes).
+    private func exportTasks() {
+        guard let s = status else { return }
+        let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let data = try? enc.encode(TasksFile(perDay: s.perDay, perTask: s.perTask, blocks: s.blocks, tasks: s.tasks.map(\.saved))) else { return }
+        let p = NSSavePanel(); p.nameFieldStringValue = "tasks.json"
+        if p.runModal() == .OK, let u = p.url {
+            do { try data.write(to: u); message = L("Exported.", "Exportiert."); failed = false }
+            catch { message = error.localizedDescription; failed = true }
+        }
     }
 
     /// Schedule, model, account and block names of one task, in one line.
@@ -367,6 +451,7 @@ struct TasksSettings: View {
             t.id = id
             tasks.append(t)
         } else if let i = tasks.firstIndex(where: { $0.id == t.id }) { tasks[i] = t }
+        else { tasks.append(t) }
         await save(blocks: s.blocks, tasks: tasks)
     }
 
@@ -456,6 +541,10 @@ struct TasksSettings: View {
         do {
             status = try await Tool.json(["tasks", "status", "--json"], as: TasksStatus.self, timeout: 20)
             readError = nil
+            if let t = status?.tasks {
+                runs = TaskRules.record(runs, tasks: t)
+                if let d = try? JSONEncoder().encode(runs) { UserDefaults.standard.set(d, forKey: "taskRunHistory") }
+            }
         } catch { readError = error.localizedDescription }
     }
 }
@@ -543,6 +632,13 @@ struct TaskEditor: View {
                 Picker(L("Schedule", "Zeitplan"), selection: kind) {
                     Text(L("Once", "Einmalig")).tag("once"); Text(L("Hourly", "Stündlich")).tag("hourly")
                     Text(L("Daily", "Täglich")).tag("daily"); Text(L("Weekly", "Wöchentlich")).tag("weekly")
+                }
+                HStack {
+                    Button(L("Friday 16:00", "Freitag 16 Uhr")) { task.schedule = TaskPresets.fridayAfternoon(task.schedule) }.buttonStyle(.link)
+                    Toggle(L("Also after a failed deploy of this repo", "Auch nach einem fehlgeschlagenen Deploy dieses Repos"),
+                           isOn: Binding(get: { TaskTriggers.enabled().contains(task.id) }, set: { TaskTriggers.set(task.id, on: $0) }))
+                        .help(L("Sends the task when a deploy of this repo fails, at most once every 6 hours. The task opens pull requests; nothing is deployed.",
+                                "Schickt die Aufgabe, wenn ein Deploy dieses Repos fehlschlägt, höchstens alle 6 Stunden. Die Aufgabe öffnet Pull Requests; nichts wird deployt."))
                 }
                 switch task.schedule.kind {
                 case "once":

@@ -19,10 +19,10 @@ failing_from() {
     | ($all | map(select(.result == "ack"))) as $acks
     | $all | map(select(started or .result == "failed"))
     | group_by(key)
-    | map(sort_by(.t) | last | select(.result == "failed") | (.name // "" | clean) as $n | .t as $ft
+    | map(sort_by(.t) | last | select(.result == "failed") | (.name // "" | clean) as $n | (.platform // "" | clean) as $pf | .t as $ft
         | {project: key, platform: (.platform // "" | clean), name: $n, failedAt: .at, t: .t,
            sinceHours: ((($now - .t) / 360 | floor) / 10), detail: ((.detail // "") | clean),
-           ack: ([$acks[] | select((.name // "" | clean) == $n and .t >= $ft)] | sort_by(.t) | last
+           ack: ([$acks[] | select((.name // "" | clean) == $n and .t >= $ft and ((.platform // "cli" | clean | ascii_downcase) as $ap | $ap == "cli" or $ap == ($pf | ascii_downcase)))] | sort_by(.t) | last
                  | if . == null then null else {at: .at, text: ((.detail // "") | clean)} end)})
     | map(select($only != "unacked" or .ack == null))
     | sort_by(-.t) | map(del(.t)) as $rows

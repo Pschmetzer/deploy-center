@@ -15,6 +15,23 @@ struct FreezeReply: Decodable, Equatable {
     let rules: [Rule]?
 
     var ruleCount: Int { rules?.count ?? 0 }
+
+    /// "HH:MM" when the closed time that holds now ends, if the script names an end ("to"). Today's weekday decides.
+    func opensAt(now: Date = Date(), calendar: Calendar = .current) -> String? {
+        let wd = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][calendar.component(.weekday, from: now) - 1]
+        let minutes = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
+        func mins(_ t: String?) -> Int? {
+            guard let p = t?.split(separator: ":"), p.count == 2, let h = Int(p[0]), let m = Int(p[1]) else { return nil }
+            return h * 60 + m
+        }
+        for r in rules ?? [] {
+            guard let to = r.to, let end = mins(to) else { continue }
+            if let d = r.days, !d.isEmpty, !d.contains(where: { $0.lowercased().hasPrefix(wd) }) { continue }
+            let start = mins(r.from) ?? 0
+            if start <= end ? (minutes >= start && minutes < end) : (minutes >= start || minutes < end) { return to }
+        }
+        return nil
+    }
     /// Only when closed times are set; with none there is nothing to say.
     var visible: Bool { ruleCount > 0 }
     var closed: Bool { closedNow == true }
@@ -247,7 +264,7 @@ struct QuickFilterBar: View {
         .buttonStyle(.plain)
         .help(help)
         .accessibilityLabel(title + (count.map { $0 > 0 ? ", \($0)" : "" } ?? ""))
-        .accessibilityAddTraits(on ? [.isSelected] : [])
+        // One of the two, not both: "selected" and "on" said the same thing twice.
         .accessibilityValue(on ? L("on", "an") : L("off", "aus"))
     }
 }

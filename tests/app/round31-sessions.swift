@@ -74,3 +74,10 @@ import Foundation
     expect("31-9 demo", ListKeys.noteCopy("x", demo: true) ?? "nil", "nil")
     expect("31-9 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘J" }.count, 1)
 }
+
+@MainActor func suite_round31_namekey() {
+    // 10: the name (the helpers' rows are called "app"), and the toast.
+    expect("31-10 name", ListKeys.nameCopy(item(.vercel), demo: false), "app")
+    expect("31-10 toast", ListKeys.nameToast("app"), L("Copied: app", "Kopiert: app"))
+    expect("31-10 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘Y" }.count, 1)
+}

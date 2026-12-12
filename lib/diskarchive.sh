@@ -7,7 +7,8 @@
 #                                                          repo copy, lib/diskcopies.sh); without a name the list
 #
 # A project goes only when nothing would be lost: it has a remote, every commit of every ref (branches, tags, stash,
-# Deploy Center's backup refs) is on a remote-tracking branch, no stash, no other worktree, nothing uncommitted or
+# Deploy Center's backup refs) is on a remote-tracking branch of the remote that is recorded (origin, else the first),
+# no submodules, no stash, no other worktree, nothing uncommitted or
 # untracked, no process works in it. Before deletion the remote is fetched (--prune) and all of that checked again;
 # a project whose fetch fails stays. Ignored files outside build output (.env, local databases; not node_modules,
 # dist, .next …) are copied to <config>/disk/backup/<name>/ first (a project with more than 200 MB of them stays).
@@ -20,11 +21,16 @@ disk_archive_file() { printf '%s' "$DISK_DIR/archived.json"; }
 # Why a checkout must stay, or nothing when it may go. Checks only what is here (no network).
 disk_archive_block() {  # disk_archive_block <repo>
   local r="$1"
-  git -C "$r" remote get-url origin >/dev/null 2>&1 || [ -n "$(git -C "$r" remote 2>/dev/null | head -n 1)" ] || { echo "no remote"; return; }
+  local rem
+  rem="$(git -C "$r" remote 2>/dev/null | head -n 1)"; git -C "$r" remote get-url origin >/dev/null 2>&1 && rem=origin
+  [ -n "$rem" ] || { echo "no remote"; return; }
+  # Submodules keep their own commits in .git/modules, which no check here looks at: such a project stays.
+  [ ! -f "$r/.gitmodules" ] && [ ! -d "$r/.git/modules" ] || { echo "submodules"; return; }
   [ -z "$(git -C "$r" status --porcelain --untracked-files=all 2>/dev/null | head -n 1)" ] || { echo "uncommitted changes"; return; }
   ! git -C "$r" rev-parse -q --verify refs/stash >/dev/null 2>&1 || { echo "a stash"; return; }
   [ "$(git -C "$r" worktree list 2>/dev/null | wc -l | tr -d ' ')" = 1 ] || { echo "worktrees"; return; }
-  [ -z "$(git -C "$r" rev-list --all --not --remotes 2>/dev/null | head -n 1)" ] || { echo "commits not pushed"; return; }
+  # Pushed to the remote that is recorded and cloned back, not to some other one.
+  [ -z "$(git -C "$r" rev-list --all --not --remotes="$rem" 2>/dev/null | head -n 1)" ] || { echo "commits not pushed to $rem"; return; }
   [ -z "$(git -C "$r" ls-files --others --ignored --exclude-standard --directory 2>/dev/null | head -n 1)" ] || disk_archive_keep "$r" >/dev/null || { echo "over 200 MB of ignored files to keep"; return; }
   return 0
 }

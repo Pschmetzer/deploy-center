@@ -14,4 +14,31 @@ enum DeepLink {
               !value.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
         return (kind, value)
     }
+
+    /// Links that open a panel, read only: `deploycenter://disk`, `report?days=7`, `costs`, `sessions`,
+    /// `journal?project=name`. Anything else (and a `days` that is not a number from 1 to 366) is nil or
+    /// dropped: the link is never trusted further than "look here".
+    enum Panel: Equatable { case disk, report(days: Int?), costs, sessions, journal(project: String?) }
+    static func panel(_ url: URL) -> Panel? {
+        guard url.scheme == "deploycenter", let host = url.host else { return nil }
+        let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func value(_ n: String) -> String? { q.first { $0.name == n }?.value?.trimmingCharacters(in: .whitespaces).nilIfEmpty }
+        switch host {
+        case "disk": return .disk
+        case "costs": return .costs
+        case "sessions": return .sessions
+        case "report":
+            let d = value("days").flatMap { Int($0) }.flatMap { (1...366).contains($0) ? $0 : nil }
+            return .report(days: d)
+        case "journal": return .journal(project: value("project"))
+        default: return nil
+        }
+    }
+
+    /// The report window's own setting for a span: 7, 30 and 90 are its tabs, anything else the free span.
+    static func reportSettings(days: Int) -> (choice: Int, custom: Int) { [7, 30, 90].contains(days) ? (days, 14) : (0, days) }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }

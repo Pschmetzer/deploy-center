@@ -133,6 +133,14 @@ struct BuildLog: View {
                     Text(Demo.scrub(error, items: [live])).foregroundStyle(.secondary).textSelection(.enabled)
                     HStack {
                         Button(L("Try again", "Nochmal versuchen")) { self.error = nil; attempt += 1 }
+                        // The page did not load: the platform's own page still shows the build.
+                        Button(L("View in the dashboard", "Im Dashboard ansehen")) {
+                            if let u = live.dashboardURL { SafeLink.open(u) }
+                            else {
+                                let id = live.id
+                                Task { _ = try? await Tool.run(["open", id, "--dashboard"], timeout: 30) }
+                            }
+                        }
                         if let u = ErrorHelp.url(for: error) {
                             Button(L("Help", "Hilfe")) { SafeLink.open(u) }
                                 .help(L("Open the troubleshooting page for this message", "Die Hilfeseite zu dieser Meldung öffnen"))
@@ -347,6 +355,8 @@ struct ProjectDetail: View {
     /// Long lists show this many; the rest is on GitHub.
     private let listLimit = 50
     @State private var commitToDeploy: Details.Commit?
+    @State private var askedAt = Date()
+    @State private var confirmedCommit: String?
     @State private var details: Details?
     @State private var error: String?
     @AppStorage("demoMode") private var demoMode = false
@@ -422,6 +432,14 @@ struct ProjectDetail: View {
                     Text(scrub(error)).foregroundStyle(.secondary).textSelection(.enabled)
                     HStack {
                         Button(L("Try again", "Nochmal versuchen")) { self.error = nil; attempt += 1 }
+                        // The page did not load: the platform's own page still shows the build.
+                        Button(L("View in the dashboard", "Im Dashboard ansehen")) {
+                            if let u = live.dashboardURL { SafeLink.open(u) }
+                            else {
+                                let id = live.id
+                                Task { _ = try? await Tool.run(["open", id, "--dashboard"], timeout: 30) }
+                            }
+                        }
                         if let u = ErrorHelp.url(for: error) {
                             Button(L("Help", "Hilfe")) { SafeLink.open(u) }
                                 .help(L("Open the troubleshooting page for this message", "Die Hilfeseite zu dieser Meldung öffnen"))
@@ -442,20 +460,31 @@ struct ProjectDetail: View {
                 }
                 ScrollView { content(d).padding(16) }
             } else {
-                ProgressView(L("Asking \(GitHost(item).name) …", "Frage \(GitHost(item).name) …")).frame(maxWidth: .infinity, maxHeight: .infinity)
+                // After 15 seconds: say it takes long, and offer to ask again.
+                TimelineView(.periodic(from: askedAt, by: 1)) { ctx in
+                    VStack(spacing: 8) {
+                        ProgressView(L("Asking \(GitHost(item).name) …", "Frage \(GitHost(item).name) …"))
+                        if SlowCheck.isSlow(since: askedAt, now: ctx.date) {
+                            Text(L("This takes longer than usual.", "Das dauert länger als sonst.")).font(.caption).foregroundStyle(.secondary)
+                            Button(L("Ask again", "Nochmal fragen")) { askedAt = Date(); attempt += 1 }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
         }
         .frame(minWidth: 620, maxWidth: .infinity, minHeight: 420, idealHeight: 560, maxHeight: .infinity)
-        .alert(L("Deploy this commit?", "Diesen Commit deployen?"),
-               isPresented: Binding(get: { commitToDeploy != nil }, set: { if !$0 { commitToDeploy = nil } })) {
-            Button(L("Cancel", "Abbrechen"), role: .cancel) { commitToDeploy = nil }
-            Button(L("Deploy", "Deployen")) {
-                if let c = commitToDeploy, let full = c.full { deployCommit?(full); dismiss() }
-                commitToDeploy = nil
+        // The same question as everywhere else (names the commit); the older alert had its own wording.
+        .sheet(isPresented: Binding(get: { commitToDeploy != nil }, set: { if !$0 { commitToDeploy = nil } }), onDismiss: {
+            // After the sheet is gone (as DeployConfirmSheet asks): a question that follows is not lost.
+            if let full = confirmedCommit { confirmedCommit = nil; deployCommit?(full); dismiss() }
+        }) {
+            let c = commitToDeploy
+            DeployConfirmSheet(items: [live], platforms: false, marks: store.confirmMarks([live]),
+                               note: L("This commit goes live: \(c?.sha ?? "") – \(scrub(c?.msg ?? "")). Newer commits stay waiting.\n\n",
+                                       "Dieser Commit geht live: \(c?.sha ?? "") – \(scrub(c?.msg ?? "")). Neuere Commits warten weiter.\n\n")) {
+                confirmedCommit = c?.full
             }
-        } message: {
-            Text(L("\(Demo.mask(item.name)) goes live at \(commitToDeploy?.sha ?? "") – \(scrub(commitToDeploy?.msg ?? "")). Newer commits stay waiting.",
-                   "\(Demo.mask(item.name)) geht mit \(commitToDeploy?.sha ?? "") live – \(scrub(commitToDeploy?.msg ?? "")). Neuere Commits warten weiter."))
         }
         // Asked again when what is live or the branch moves (a deploy ended, a new commit came in).
         .task(id: "\(attempt)|\(item.lastSha ?? "")|\(item.headSha ?? "")") {
@@ -466,7 +495,7 @@ struct ProjectDetail: View {
                 let ck = "\(repo)|\(item.lastSha ?? "")|\(item.ref ?? item.headSha ?? "main")"
                 // Opened again within a minute (a sheet closed and reopened): the same answer, no new GitHub requests.
                 if attempt == 0, let hit = DetailsCache.hit(ck) { details = hit; error = nil; loadedAt = DetailsCache.when(ck); reloadFailed = nil; return }
-                details = try await Tool.json(["details", repo, item.lastSha ?? "", item.ref ?? item.headSha ?? "main"], as: Details.self)
+                details = try await Tool.json(["details", repo, item.lastSha ?? "", item.ref ?? item.headSha ?? "main"], as: Details.self, timeout: 60)
                 if let d = details { DetailsCache.put(ck, d) }
                 error = nil; loadedAt = Date(); reloadFailed = nil
             } catch {

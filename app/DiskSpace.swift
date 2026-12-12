@@ -50,6 +50,57 @@ struct DiskFreeResult: Decodable {
     let steps: [Step]
 }
 
+/// Pure rules around the disk: warning levels, plan age, log text, trash and Docker volume choices.
+enum DiskRules {
+    enum Level { case ok, low, critical }
+
+    /// Critical: under 15 GB or 5 % of the disk (whichever is more), or full within 3 days. Low: under 40 GB or 12 %,
+    /// or full within 14 days. A big disk is not "low" at 41 GB, a small one is not "ok" at 30 GB.
+    static func level(freeGB: Double, totalGB: Double, daysUntilFull: Int?) -> Level {
+        let crit = max(15, totalGB * 0.05), low = max(40, totalGB * 0.12)
+        if freeGB < crit || (daysUntilFull.map { $0 <= 3 } ?? false) { return .critical }
+        if freeGB < low || (daysUntilFull.map { $0 <= 14 } ?? false) { return .low }
+        return .ok
+    }
+
+    /// A plan older than this is calculated again before it is carried out (files come and go).
+    static let planMaxAge: TimeInterval = 120
+    static func planStale(_ at: Date?, now: Date = Date()) -> Bool { at.map { now.timeIntervalSince($0) > planMaxAge } ?? true }
+
+    /// "Docker is not reachable" instead of a silent gap: the line shown for a check that failed.
+    static func checkError(_ id: String, _ error: String) -> String {
+        let low = error.lowercased()
+        if id == "docker-volumes" || id == "docker", low.contains("docker") || low.contains("daemon") || low.contains("socket") || low.contains("connect") {
+            return L("Docker is not reachable (is it running?)", "Docker nicht erreichbar (läuft es?)")
+        }
+        let first = error.split(separator: "\n").first.map(String.init) ?? error
+        return String(first.prefix(120))
+    }
+
+    /// The result as text for the clipboard: one line per step with its status.
+    static func logText(_ r: DiskFreeResult, at: Date = Date()) -> String {
+        var lines = ["Deploy Center disk run \(ISO8601DateFormatter().string(from: at))"]
+        for s in r.steps {
+            lines.append("\(s.id)\t\(s.status ?? "-")\t\(DiskText.gb(s.kb ?? 0))\t\(s.what ?? "")")
+        }
+        lines.append("freed \(DiskText.gb(r.freedKB ?? 0)), failed \(r.failed ?? 0), free now \(DiskText.gb(r.freeKB ?? 0))")
+        return lines.joined(separator: "\n")
+    }
+
+    struct TrashItem: Equatable { let name: String; let kb: Int; let modified: Date }
+
+    /// The five biggest, and everything younger than 7 days (it may still be wanted).
+    static func trashView(_ items: [TrashItem], now: Date = Date()) -> (biggest: [TrashItem], recent: [TrashItem]) {
+        (Array(items.sorted { $0.kb > $1.kb }.prefix(5)),
+         items.filter { now.timeIntervalSince($0.modified) < 7 * 86400 }.sorted { $0.modified > $1.modified })
+    }
+
+    /// Typing the volume's name (or "DELETE" for all) is the confirmation for data that cannot come back.
+    static func typedConfirmOK(_ typed: String, expected: String) -> Bool {
+        !expected.isEmpty && typed.trimmingCharacters(in: .whitespaces) == expected
+    }
+}
+
 enum DiskText {
     static func gb(_ kb: Int) -> String { String(format: "%.1f GB", Double(kb) / 1_048_576) }
 
@@ -128,12 +179,12 @@ enum DiskText {
         case "docker-volumes": return L("Docker volumes that no container uses (docker volume prune -f), WITH THE DATA IN THEM: a database or uploads of a project whose containers were removed are gone for good. This cannot be undone. Volumes of existing containers, also stopped ones, stay. Recent Docker versions remove only anonymous volumes; named ones stay.", "Docker-Volumes, die kein Container nutzt (docker volume prune -f), MIT DEN DATEN DARIN: eine Datenbank oder Uploads eines Projekts, dessen Container entfernt wurden, sind endgültig weg. Das lässt sich nicht rückgängig machen. Volumes vorhandener Container, auch gestoppter, bleiben. Neuere Docker-Versionen entfernen nur anonyme Volumes; benannte bleiben.")
         case "dedupe": return L("Files that are byte for byte the same in several node_modules folders and Claude worktrees become APFS clones of one copy. Every file stays where it is, with its content, mode and date; programs notice nothing. Only the disk blocks are shared, until a copy is changed. Files under 64 KB, hard links and files that share blocks already are left alone. Can take several minutes.", "Dateien, die in mehreren node_modules-Ordnern und Claude-Worktrees Byte für Byte gleich sind, werden APFS-Klone einer Kopie. Jede Datei bleibt, wo sie ist, mit Inhalt, Rechten und Datum; Programme merken nichts. Nur die Blöcke auf der Platte werden geteilt, bis eine Kopie geändert wird. Dateien unter 64 KB, Hardlinks und Dateien, die schon Blöcke teilen, bleiben, wie sie sind. Kann einige Minuten dauern.")
         case "hf-old": return L("Revisions of Hugging Face models and datasets in ~/.cache/huggingface/hub that no ref points to any more, with the files only they use. The current revision of each model stays, so a model in use keeps working; an older one is downloaded again if a program asks for it by its commit.", "Revisionen von Hugging-Face-Modellen und -Datensätzen in ~/.cache/huggingface/hub, auf die kein Ref mehr zeigt, mit den Dateien, die nur sie nutzen. Die aktuelle Revision jedes Modells bleibt, ein genutztes Modell funktioniert also weiter; eine ältere wird neu geladen, wenn ein Programm sie über ihren Commit anfordert.")
-        case "archive-projects": return L("Project folders under your project folders that nobody touched for 60 days are deleted, but only when every commit of every branch and tag is on the remote and there is no stash, no worktree and no uncommitted change; the remote is fetched and all of that checked again first. .env, local databases and other ignored files outside build output are copied to Deploy Center's backup folder, the remote address goes into archived.json. `deploys disk restore <name>` clones a project back and puts those files back. node_modules and build output come back with the next install or build.", "Projektordner in deinen Projektordnern, die 60 Tage niemand angefasst hat, werden gelöscht, aber nur, wenn jeder Commit jedes Branches und Tags auf dem Remote liegt und es keinen Stash, keinen Worktree und keine offene Änderung gibt; vorher wird der Remote geholt und alles noch einmal geprüft. .env, lokale Datenbanken und andere ignorierte Dateien außerhalb der Build-Ausgabe werden in den Sicherungsordner von Deploy Center kopiert, die Remote-Adresse kommt in archived.json. `deploys disk restore <name>` klont ein Projekt zurück und legt diese Dateien wieder hinein. node_modules und Build-Ausgabe kommen mit der nächsten Installation oder dem nächsten Build wieder.")
+        case "archive-projects": return L("Project folders under your project folders that nobody touched for 60 days are deleted, but only when every commit of every branch and tag is on the remote and there is no stash, no worktree, no submodule and no uncommitted change; the remote is fetched and all of that checked again first. .env, local databases and other ignored files outside build output are copied to Deploy Center's backup folder, the remote address goes into archived.json. `deploys disk restore <name>` clones a project back and puts those files back. node_modules and build output come back with the next install or build.", "Projektordner in deinen Projektordnern, die 60 Tage niemand angefasst hat, werden gelöscht, aber nur, wenn jeder Commit jedes Branches und Tags auf dem Remote liegt und es keinen Stash, keinen Worktree, kein Submodul und keine offene Änderung gibt; vorher wird der Remote geholt und alles noch einmal geprüft. .env, lokale Datenbanken und andere ignorierte Dateien außerhalb der Build-Ausgabe werden in den Sicherungsordner von Deploy Center kopiert, die Remote-Adresse kommt in archived.json. `deploys disk restore <name>` klont ein Projekt zurück und legt diese Dateien wieder hinein. node_modules und Build-Ausgabe kommen mit der nächsten Installation oder dem nächsten Build wieder.")
         case "compress": return L("The files of projects under your project folders that nobody touched for 30 days get transparent APFS compression. They stay where they are and open as before; macOS unpacks them while reading. Left alone: git packs, media and archives that are compressed already, and files a program has open. The size shown is an estimate from a sample. Can take a long time.", "Die Dateien von Projekten in deinen Projektordnern, die 30 Tage niemand angefasst hat, werden transparent mit APFS komprimiert. Sie bleiben, wo sie sind, und öffnen sich wie vorher; macOS entpackt sie beim Lesen. Ausgelassen: Git-Packs, schon komprimierte Medien und Archive und Dateien, die ein Programm offen hat. Die angezeigte Größe ist aus einer Stichprobe geschätzt. Kann lange dauern.")
         case "sim-runtimes": return L("Simulator runtimes that are not the newest of their platform (iOS, watchOS …). The newest stays; Xcode downloads an older one again when a project needs it. Not while Xcode or xcodebuild runs.", "Simulator-Runtimes, die nicht die neueste ihrer Plattform sind (iOS, watchOS …). Die neueste bleibt; Xcode lädt eine ältere neu, wenn ein Projekt sie braucht. Nicht, solange Xcode oder xcodebuild läuft.")
         case "repo-copies": return L("A second clone of a repository you already have under your project folders, untouched for 14 days, without changes, stash or worktrees, and no program works in it. The copy touched last always stays. Commits that are on no remote branch go into a git bundle in Deploy Center's backup folder first (checked with git bundle verify), .env and other ignored files are copied there too. `deploys disk restore <name>` clones it back with those commits.", "Ein zweiter Klon eines Repos, das du in deinen Projektordnern schon hast, seit 14 Tagen unberührt, ohne Änderungen, Stash oder Worktrees, und kein Programm arbeitet darin. Die zuletzt benutzte Kopie bleibt immer. Commits, die auf keinem Remote-Branch liegen, kommen vorher in ein Git-Bundle im Sicherungsordner von Deploy Center (geprüft mit git bundle verify), .env und andere ignorierte Dateien werden ebenfalls dorthin kopiert. `deploys disk restore <name>` klont ihn mit diesen Commits zurück.")
         case "app-copies": return L("Folders under your project folders that hold nothing but .app bundles, such as old versions of an app kept as a backup, untouched for 14 days. Not while one of the apps runs, and never /Applications or ~/Applications. They go to the Trash; empty it to free the space.", "Ordner in deinen Projektordnern, in denen nur .app-Pakete liegen, etwa alte Versionen einer App als Sicherung, seit 14 Tagen unberührt. Nicht, solange eine der Apps läuft, und nie /Programme oder ~/Programme. Sie kommen in den Papierkorb; leere ihn, um den Platz freizugeben.")
-        case "worktrees-merged": return L("Worktree folders next to your projects whose PR is merged on GitHub with exactly this commit, without changes and not in use. Only the folder goes; branches and commits stay.", "Worktree-Ordner neben deinen Projekten, deren PR auf GitHub mit genau diesem Stand gemergt ist, ohne Änderungen und nicht in Benutzung. Nur der Ordner geht; Branches und Commits bleiben.")
+        case "worktrees-merged": return L("Worktree folders next to your projects whose PR is merged on GitHub with exactly this commit, without changes and not in use. Only the folder goes; branches and commits stay, .env and other ignored files are copied to the backup folder first.", "Worktree-Ordner neben deinen Projekten, deren PR auf GitHub mit genau diesem Stand gemergt ist, ohne Änderungen und nicht in Benutzung. Nur der Ordner geht; Branches und Commits bleiben, .env und andere ignorierte Dateien kommen vorher in den Sicherungsordner.")
         default: return ""
         }
     }
@@ -209,6 +260,21 @@ final class DiskModel: ObservableObject {
     }
     @Published var error: String?
     @Published var done: String?
+    /// When the plan was calculated; a plan older than DiskRules.planMaxAge is calculated again before it runs.
+    private var planAt: Date?
+    /// The last run's steps as text ("Copy as text").
+    @Published var lastLog: String?
+    /// When something was freed (the chart draws a mark there); kept 60 days.
+    @Published var cleanups: [Date] = (UserDefaults.standard.array(forKey: "diskCleanups") as? [Double] ?? []).map { Date(timeIntervalSince1970: $0) }
+    private func markCleanup() {
+        let cut = Date().addingTimeInterval(-60 * 86400)
+        cleanups = (cleanups + [Date()]).filter { $0 > cut }
+        UserDefaults.standard.set(cleanups.map(\.timeIntervalSince1970), forKey: "diskCleanups")
+    }
+    /// Per slow check (by category id): why it gave no number, instead of a silent gap.
+    @Published var checkErrors: [String: String] = [:]
+    private var checkTask: Task<Void, Never>?
+    func cancelChecks() { checkTask?.cancel() }
     private var timer: Timer?
 
     /// The free-space history the perf agent records; read again once an hour.
@@ -238,7 +304,11 @@ final class DiskModel: ObservableObject {
     var level: Level {
         guard let f = freeBytes else { return .ok }
         let gb = Double(f) / 1_073_741_824
-        return gb < 15 ? .critical : (gb < 40 ? .low : .ok)
+        switch DiskRules.level(freeGB: gb, totalGB: Double(totalBytes ?? 0) / 1_073_741_824, daysUntilFull: history?.daysUntilFull) {
+        case .ok: return .ok
+        case .low: return .low
+        case .critical: return .critical
+        }
     }
     var color: Color { level == .critical ? .red : (level == .low ? .orange : .green) }
     var freeText: String { freeBytes.map { String(format: "%.1f GB", Double($0) / 1_073_741_824) } ?? "–" }
@@ -265,7 +335,10 @@ final class DiskModel: ObservableObject {
 
     func load(refresh: Bool) async {
         measuring = true; error = nil; begin("measure"); defer { measuring = false; end("measure") }
-        do { report = try JSONDecoder().decode(DiskReport.self, from: try await Tool.run(["disk", "--json"] + (refresh ? ["--refresh"] : []), timeout: 600)) }
+        do {
+            report = try JSONDecoder().decode(DiskReport.self, from: try await Tool.run(["disk", "--json"] + (refresh ? ["--refresh"] : []), timeout: 600))
+            if let report { DiskWeekly.record(report) }
+        }
         catch { self.error = "\(error.localizedDescription)" }
         poll()
     }
@@ -275,6 +348,7 @@ final class DiskModel: ObservableObject {
         preparing = true; error = nil; done = nil; begin("prepare"); defer { preparing = false; end("prepare") }
         do {
             plan = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "free", "--json"], timeout: 600))
+            planAt = Date()
             return true
         } catch { self.error = "\(error.localizedDescription)"; return false }
     }
@@ -282,11 +356,22 @@ final class DiskModel: ObservableObject {
     struct ClearPlan: Decodable { let kb: Int; let count: Int? }
     func loadMerged() async {
         guard !checkingMerged else { return }
-        checkingMerged = true; begin("merged"); defer { checkingMerged = false; end("merged") }
+        checkingMerged = true; checkErrors = [:]; begin("merged")
+        let t = Task { await runChecks() }
+        checkTask = t
+        await t.value
+        checkTask = nil; checkingMerged = false; end("merged")
+    }
+
+    private func runChecks() async {
         // Slow checks of their own: merged worktrees against GitHub, git packs against their objects.
         for id in ["git-repack", "worktrees-merged", "worktrees-idle", "sim-runtimes", "docker-volumes", "dedupe", "compress", "archive-projects", "hf-old", "repo-copies", "app-copies"] {
-            if let p = try? JSONDecoder().decode(ClearPlan.self, from: try await Tool.run(["disk", "clear", id, "--json"], timeout: 900)) {
+            if Task.isCancelled { break }
+            do {
+                let p = try JSONDecoder().decode(ClearPlan.self, from: try await Tool.run(["disk", "clear", id, "--json"], timeout: 900))
                 extras[id] = DiskReport.Category(id: id, kb: p.kb, action: "manual", timedOut: nil, stale: nil, freeableKB: nil, parts: nil)
+            } catch {
+                if !Task.isCancelled { checkErrors[id] = DiskRules.checkError(id, error.localizedDescription) }
             }
         }
     }
@@ -297,7 +382,9 @@ final class DiskModel: ObservableObject {
         do {
             let r = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "clear", id, "--yes", "--json"], timeout: 3600))
             let gb = DiskText.gb(r.freedKB ?? 0)
+            CleanupLog.record(id: id, kb: r.freedKB ?? 0)
             done = DiskText.name(id) + ": " + L("\(gb) freed", "\(gb) freigegeben") + ((r.failed ?? 0) > 0 ? L(" (not everything could be removed)", " (nicht alles ließ sich entfernen)") : "")
+            lastLog = DiskRules.logText(r); if (r.freedKB ?? 0) > 0 { markCleanup() }
         } catch { self.error = DiskText.name(id) + ": " + error.localizedDescription }
         clearing = nil; end("clear-" + id)
         poll()
@@ -306,17 +393,106 @@ final class DiskModel: ObservableObject {
     }
 
     func free() async {
+        // An old plan may no longer match the disk: calculate it again and let the person look once more.
+        if DiskRules.planStale(planAt) {
+            guard await prepare() else { return }
+            error = L("The plan was more than 2 minutes old and is recalculated. Check it and press again.", "Der Plan war über 2 Minuten alt und ist neu berechnet. Prüfe ihn und drücke noch einmal.")
+            return
+        }
         freeing = true; error = nil; done = nil; begin("free")
         do {
             let r = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "free", "--yes", "--json"], timeout: 3600))
             let gb = DiskText.gb(r.freedKB ?? 0)
+            CleanupLog.record(id: "all", kb: r.freedKB ?? 0)
             done = L("Freed \(gb)", "\(gb) freigegeben") + ((r.failed ?? 0) > 0 ? L(", \(r.failed!) steps failed", ", \(r.failed!) Schritte fehlgeschlagen") : "")
+            lastLog = DiskRules.logText(r); if (r.freedKB ?? 0) > 0 { markCleanup() }
             Notify.post(L("Disk space freed", "Speicher freigegeben"),
                         L("\(gb) freed, \(DiskText.gb(r.freeKB ?? 0)) free now.", "\(gb) freigegeben, jetzt \(DiskText.gb(r.freeKB ?? 0)) frei."))
         } catch { self.error = L("Freeing failed: ", "Freigeben fehlgeschlagen: ") + error.localizedDescription }
         freeing = false; end("free")
         poll()
         await load(refresh: false)
+    }
+}
+
+/// Trash (five biggest, recent files) and unused Docker volumes one by one, with a typed confirmation.
+struct DiskDetailSheet: View {
+    enum Kind { case trash, volumes }
+    let kind: Kind
+    @Environment(\.dismiss) private var dismiss
+    @State private var trash: (biggest: [DiskRules.TrashItem], recent: [DiskRules.TrashItem])?
+    @State private var volumes: [String]?
+    @State private var error: String?
+    @State private var removing: String?
+    @State private var typed = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(kind == .trash ? L("Trash", "Papierkorb") : L("Unused Docker volumes", "Ungenutzte Docker-Volumes")).font(.title3.bold())
+            if let e = error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
+            switch kind {
+            case .trash:
+                if let t = trash {
+                    Text(L("The five biggest", "Die fünf größten")).font(.headline)
+                    ForEach(t.biggest, id: \.name) { i in HStack { Text(i.name).lineLimit(1); Spacer(); Text(DiskText.gb(i.kb)).monospacedDigit() } }
+                    Text(L("Younger than 7 days (you may still want them)", "Jünger als 7 Tage (vielleicht brauchst du sie noch)")).font(.headline)
+                    if t.recent.isEmpty { Text(L("None", "Keine")).foregroundStyle(.secondary) }
+                    ForEach(t.recent, id: \.name) { i in HStack { Text(i.name).lineLimit(1); Spacer(); Text(i.modified.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(.secondary) } }
+                    Text(L("Empty the Trash in Finder.", "Leere den Papierkorb im Finder.")).font(.caption).foregroundStyle(.secondary)
+                } else { ProgressView() }
+            case .volumes:
+                if let v = volumes {
+                    if v.isEmpty { Text(L("No unused volumes.", "Keine ungenutzten Volumes.")).foregroundStyle(.secondary) }
+                    ForEach(v, id: \.self) { name in
+                        HStack {
+                            Text(name).lineLimit(1).truncationMode(.middle)
+                            Spacer()
+                            Button(L("Delete …", "Löschen …"), role: .destructive) { removing = name; typed = "" }.controlSize(.small)
+                        }
+                    }
+                    if let n = removing {
+                        Divider()
+                        Text(L("Its data is lost for good. Type the name to confirm:", "Seine Daten sind endgültig weg. Zur Bestätigung den Namen eintippen:")).font(.callout)
+                        TextField(n, text: $typed).textFieldStyle(.roundedBorder)
+                        HStack {
+                            Button(L("Cancel", "Abbrechen")) { removing = nil }
+                            Button(L("Delete volume", "Volume löschen"), role: .destructive) { Task { await remove(n) } }
+                                .disabled(!DiskRules.typedConfirmOK(typed, expected: n))
+                        }
+                    }
+                } else if let e = error { Text(e) } else { ProgressView() }
+            }
+            HStack { Spacer(); Button(L("Close", "Schließen")) { dismiss() }.keyboardShortcut(.cancelAction) }
+        }
+        .padding(20).frame(width: 480)
+        .task { await load() }
+    }
+
+    private func load() async {
+        switch kind {
+        case .trash:
+            let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash")
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+            var items: [DiskRules.TrashItem] = []
+            for n in names where n != ".DS_Store" {
+                let u = dir.appendingPathComponent(n)
+                let r = await Tool.exec("/usr/bin/du", ["-sk", u.path], timeout: 20)
+                let kb = Int(String(decoding: r.out, as: UTF8.self).split(whereSeparator: { $0 == "\t" || $0 == " " }).first ?? "") ?? 0
+                let m = (try? u.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+                items.append(.init(name: n, kb: kb, modified: m))
+            }
+            trash = DiskRules.trashView(items)
+        case .volumes:
+            let r = await Tool.exec("/usr/bin/env", ["docker", "volume", "ls", "-q", "-f", "dangling=true"], timeout: 20)
+            if r.status == 0 { volumes = String(decoding: r.out, as: UTF8.self).split(separator: "\n").map(String.init) }
+            else { error = DiskRules.checkError("docker-volumes", "docker daemon not reachable") }
+        }
+    }
+
+    private func remove(_ name: String) async {
+        let r = await Tool.exec("/usr/bin/env", ["docker", "volume", "rm", name], mergeStderr: true, timeout: 60)
+        if r.status == 0 { volumes?.removeAll { $0 == name }; removing = nil; error = nil }
+        else { error = String(decoding: r.out, as: UTF8.self).prefix(200).description }
     }
 }
 
@@ -431,6 +607,7 @@ struct DiskSpaceSection: View {
     @ObservedObject var disk = DiskModel.shared
     @State private var confirming = false
     @State private var toClear: DiskReport.Category?
+    @State private var detail: DiskDetailSheet.Kind?
 
     private func cats(_ r: DiskReport, _ actions: Set<String>) -> [DiskReport.Category] {
         r.categories.filter { actions.contains($0.action) && ($0.kb > 0 || ($0.id == "snapshots" && !($0.parts ?? []).isEmpty)) }.sorted { $0.kb > $1.kb }
@@ -446,6 +623,7 @@ struct DiskSpaceSection: View {
                 Text(L("free", "frei")).foregroundStyle(.secondary)
             }
             ProgressView(value: disk.usedFraction).tint(disk.color)
+            DiskInsightsCard()
             if let t = disk.totalBytes {
                 Text(L("of \(String(format: "%.0f GB", Double(t) / 1_073_741_824)), checked every minute",
                        "von \(String(format: "%.0f GB", Double(t) / 1_073_741_824)), jede Minute geprüft"))
@@ -484,7 +662,19 @@ struct DiskSpaceSection: View {
             .background(RoundedRectangle(cornerRadius: 10).fill(Color.accentColor.opacity(0.10)))
 
             if let e = disk.error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
-            if let d = disk.done { Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+            if let d = disk.done {
+                HStack {
+                    Label(d, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    if let log = disk.lastLog {
+                        Button(L("Copy as text", "Als Text kopieren")) {
+                            NSPasteboard.general.clearContents(); NSPasteboard.general.setString(log, forType: .string)
+                        }.controlSize(.small)
+                    }
+                }
+            }
+            ForEach(disk.checkErrors.sorted(by: { $0.key < $1.key }), id: \.key) { id, msg in
+                Label(DiskText.name(id) + ": " + msg, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
+            }
 
             if let r = disk.report {
                 group(L("Freed by the button", "Räumt der Knopf"), "arrow.3.trianglepath", cats(r, ["auto"]))
@@ -493,6 +683,7 @@ struct DiskSpaceSection: View {
                     HStack {
                         ProgressView(L("Checking worktrees and git packs …", "Worktrees und Git-Packs werden geprüft …")).controlSize(.small)
                         DiskElapsed(op: "merged")
+                        Button(L("Cancel", "Abbrechen")) { disk.cancelChecks() }.controlSize(.small)
                     }
                 }
                 group(L("Stays", "Bleibt"), "lock", cats(r, ["never"]))
@@ -517,6 +708,7 @@ struct DiskSpaceSection: View {
         .task { if disk.extras.isEmpty { await disk.loadMerged() } }
         .task { await disk.loadAutoAll() }
         .sheet(isPresented: $confirming) { DiskFreeConfirm(shown: $confirming) }
+        .sheet(isPresented: Binding(get: { detail != nil }, set: { if !$0 { detail = nil } })) { DiskDetailSheet(kind: detail ?? .trash) }
         .alert(toClear.map { DiskText.clearTitle($0.id) } ?? "",
                isPresented: Binding(get: { toClear != nil }, set: { if !$0 { toClear = nil } }), presenting: toClear) { c in
             Button(DiskText.clearConfirm(c.id, c.kb), role: DiskText.keepsFiles.contains(c.id) ? nil : .destructive) { Task { await disk.clear(c.id) } }
@@ -542,6 +734,9 @@ struct DiskSpaceSection: View {
                         Text(c.id == "snapshots" ? L("\(c.parts?.count ?? 0) snapshots", "\(c.parts?.count ?? 0) Snapshots") : DiskText.gb(c.kb) + ((c.timedOut ?? false) ? (c.stale ?? false ? " ⏱" : "+") : ""))
                             .monospacedDigit()
                             .help((c.timedOut ?? false) ? L("Time ran out while measuring: an older or partial number", "Beim Messen lief die Zeit ab: eine ältere oder unvollständige Zahl") : "")
+                        if c.id == "trash" || c.id == "docker-volumes" {
+                            Button(L("Details …", "Details …")) { detail = c.id == "trash" ? .trash : .volumes }.controlSize(.small)
+                        }
                         if DiskText.clearable.contains(c.id) && c.kb > 0 {
                             if disk.clearing == c.id {
                                 HStack(spacing: 4) { ProgressView().controlSize(.small); DiskElapsed(op: "clear-" + c.id, short: true) }
@@ -578,6 +773,9 @@ struct DiskHistoryChart: View {
                 Chart(points) { p in
                     LineMark(x: .value(L("Time", "Zeit"), p.date), y: .value(L("Free GB", "Frei (GB)"), p.gb))
                         .foregroundStyle(disk.color).interpolationMethod(.monotone)
+                    ForEach(disk.cleanups.filter { c in c >= (points.first?.date ?? .distantFuture) }, id: \.self) { c in
+                        RuleMark(x: .value(L("Cleaned up", "Aufgeräumt"), c)).foregroundStyle(.green.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                    }
                 }
                 .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { _ in AxisGridLine(); AxisValueLabel().font(.system(size: 9)) } }
                 .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated)).font(.system(size: 9)) } }

@@ -46,6 +46,12 @@ import Foundation
     expect("30-6 one", SessionControlText.runningText([a, b]) ?? "nil", "shop: npm test")
     expect("30-6 masked", SessionControlText.runningText([key]) ?? "nil", "shop: echo [GITHUB TOKEN]")
     expect("30-6 none", SessionControlText.runningText([b]) ?? "nil", "nil")
+    // Background commands: the hook cleared `bash`, the measured calls still run; the same command is listed once.
+    let bg = controlSession("g", state: "working", calls: #"[{"pid":7,"ageS":90,"procs":2,"command":"npm run dev"}]"#)
+    expect("30-6 calls", SessionControlText.runningText([bg]) ?? "nil", "shop: npm run dev")
+    let both = controlSession("h", state: "working", bash: "npm test",
+                              calls: #"[{"pid":7,"ageS":90,"procs":1,"command":"npm test"},{"pid":8,"ageS":300,"procs":1,"command":"npm run dev"}]"#)
+    expect("30-6 once", SessionControlText.runningText([both]) ?? "nil", "shop: npm test\nshop: npm run dev")
 }
 
 @MainActor func suite_round30_notifyname() {

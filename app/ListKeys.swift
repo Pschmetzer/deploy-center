@@ -1,5 +1,5 @@
 // Deploy Center — The main list by keyboard (IDEEN-17 11): ↑/↓ move the highlighted row (the list's
-// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits, ⌥⌘I copies its live commit, ⌥⌘A its repo address, ⌥⌘T opens its pages to check after deploy, ⌥⌘B its monthly budget, ⌥⌘X turns Critical on or off, ⌥⌘D opens its dashboard, ⌥⌘V copies its waiting commits, ⌥⌘L the error of its failed deploy, ⌥⌘J its note; ⌥↓/⌥↑ jump
+// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⇧⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits, ⌥⌘I copies its live commit, ⌥⌘A its repo address, ⌥⌘T opens its pages to check after deploy, ⌥⌘B its monthly budget, ⌥⌘X turns Critical on or off, ⇧⌥⌘D opens its dashboard, ⌥⌘V copies its waiting commits, ⌥⌘L the error of its failed deploy, ⌥⌘J its note, ⌥⌘Y its name; ⌥↓/⌥↑ jump
 // between failed rows (FailedJump.swift), ⇧⌥↓/⇧⌥↑ between waiting ones. Nothing here deploys.
 
 import Foundation
@@ -11,6 +11,13 @@ enum ListKeys {
         guard let key else { return nil }
         return visible.first { Store.key($0) == key }
     }
+
+    /// ⌥⌘↩ deploys the highlighted row (after the question): what the row's menu offers as "Deploy".
+    static func canDeploy(_ i: Item, observer: Bool) -> Bool { i.deployable && !i.state.isActive && !observer }
+    /// ⌥⌘R builds a failed row again.
+    static func canRetry(_ i: Item, observer: Bool) -> Bool { canDeploy(i, observer: observer) && i.failed }
+    /// ⌥⌘. stops a running deploy.
+    static func canCancel(_ i: Item) -> Bool { i.state.isActive }
 
     /// Space ticks only what a click could tick: a deployable row with no deploy running.
     static func canTick(_ i: Item) -> Bool { i.deployable && !i.state.isActive }
@@ -43,7 +50,7 @@ enum ListKeys {
         return u
     }
 
-    /// ⌥⌘K checks the site of the highlighted row now (IDEEN-24 10), as "Check the site now" in its menu: one request
+    /// ⇧⌥⌘K checks the site of the highlighted row now (IDEEN-24 10), as "Check the site now" in its menu: one request
     /// to a web address the row links to; nothing is deployed or rolled back. The result comes as a toast.
     static func canCheckSite(_ i: Item) -> Bool {
         guard let l = i.link, let u = URL(string: l) else { return false }
@@ -94,13 +101,18 @@ enum ListKeys {
     /// ⌥⌘N opens the note of the highlighted row (IDEEN-22 10): the text to start from, empty for a row without one.
     static func noteDraft(_ note: String?) -> String { note ?? "" }
 
-    /// ⌥⌘D opens the dashboard of the highlighted row at its host (IDEEN-29 10), as in its menu: Render by its
+    /// ⌥⌘P pins or unpins the highlighted row (IDEEN-22 9); the toast says which, as no menu shows it.
+    /// ⇧⌥⌘D opens the dashboard of the highlighted row at its host (IDEEN-29 10), as in its menu: Render by its
     /// address, Vercel through the script (which knows the team); nil when the address is not one SafeLink allows.
     enum Dashboard: Equatable { case address(URL), vercel }
     static func dashboard(_ i: Item) -> Dashboard? {
         if let u = i.dashboardURL { return SafeLink.ok(u) ? .address(u) : nil }
         return i.platform == .vercel ? .vercel : nil
     }
+
+    /// ⌥⌘Y copies the name of the highlighted row (IDEEN-31 10), e.g. for `deploys` in a terminal; masked in demo mode.
+    static func nameCopy(_ i: Item, demo: Bool) -> String { demo ? Demo.mask(i.name) : i.name }
+    static func nameToast(_ name: String) -> String { L("Copied: \(name)", "Kopiert: \(name)") }
 
     /// ⌥⌘J copies the note of the highlighted row (IDEEN-31 9): nil without one, and in demo mode, where a note may
     /// name real things.
