@@ -1652,7 +1652,7 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
       if (!live.length) return JSON.stringify({ ended: 0, note: "No finished session with a running process has been idle that long. Nothing ended." });
       const list = live.slice(0, 20).map((c) => `${scrub(c.account)}: ${scrub(c.title || c.folder)}`).join("\n") + (live.length > 20 ? `\n… and ${live.length - 20} more` : "");
       await confirmWithHuman(`End ${live.length} finished Claude desktop session(s), idle ${h} h or more:\n${list}`, "Only their processes end (frees memory); nothing is archived. Confirm?");
-      return textOf(["desktop-sessions", "close", ...given, "--yes"], { mask: true }).then((t) => JSON.stringify({ ended: live.length, output: scrub(t) }));
+      return textOf(["desktop-sessions", "close", "--idle-hours", h, "--yes"], { mask: true }).then((t) => JSON.stringify({ ended: live.length, output: scrub(t) }));
     },
   },
   {

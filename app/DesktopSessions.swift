@@ -217,8 +217,9 @@ enum IdleHoursSetting {
         return base.appendingPathComponent("desktop-sessions.json")
     }
     static func parse(_ o: [String: Any]?) -> Int {
+        // Shown as saved: the CLI accepts more than 48, so a larger value is not clamped for display (only new picks are 1...48).
         let v = (o?["idleHours"] as? NSNumber)?.intValue ?? 4
-        return min(max(v, 1), 48)
+        return max(v, 1)
     }
     static var current: Int {
         guard let d = try? Data(contentsOf: url) else { return 4 }
