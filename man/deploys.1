@@ -475,6 +475,9 @@ deploys speed focus (tests): where apps are looked up (default /Applications and
 .B DEPLOYS_SPEED_CPUS, DEPLOYS_SPEED_LOAD, DEPLOYS_SPEED_MAX, DEPLOYS_SPEED_IDLE, DEPLOYS_SPEED_DIR
 deploys speed: the number of cores and the load to assume (tests), the longest stretch of rounds one job start runs (default 3000 s), the wait after a round with nothing to do (default 30 s), and the workers' folder (set by the round)
 .TP
+.B DEPLOYS_KEEP_CLAUDE_CONFIG
+1: keep the CLAUDE_CONFIG_DIR of the environment instead of the saved Claude account chosen with deploys prs claude use (PRS.md)
+.TP
 .B DEPLOYS_PRS_SHARD
 set by deploys speed with DEPLOYS_PRS_REPO: k/n, the worker takes only its share of that repo's pull requests, so several workers resolve conflicts in one repo side by side
 .TP

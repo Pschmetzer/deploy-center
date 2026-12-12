@@ -62,6 +62,24 @@ Regeln, die immer gelten:
   Macs werden entfernt.
 - Es merged nur. Auto-Deploy bleibt, wie es ist; eine Plattform, die bei jedem Merge auf main deployt, tut das weiter.
 
+## Mehrere Claude-Konten
+
+Die eigenen Claude-Aufrufe von Deploy Center (Konflikte, Fixes eines roten Pull Requests, die Grenzabfrage) laufen mit
+dem Login der CLI. Erreicht ein Konto seine Wochengrenze, speichere weitere und wähle, welches benutzt wird:
+
+```bash
+deploys prs claude accounts [--json]   # die gespeicherten Konten: Name, E-Mail, Tarif, Wochenverbrauch, wenn bekannt, welches benutzt wird
+deploys prs claude add arbeit          # ein neuer Konto-Ordner; öffnet das Terminal, um sich einmal anzumelden (claude auth login)
+deploys prs claude use arbeit          # Deploy Center benutzt es ab jetzt; `use default` geht zurück zum Login der CLI
+deploys prs claude login arbeit        # in diesem Ordner neu anmelden
+deploys prs claude remove arbeit       # diesen Ordner abmelden und löschen
+```
+
+Jedes Konto ist ein eigener CLI-Ordner unter `claude-profiles/` im Konfigurationsordner, einmal angemeldet und
+behalten; `deploys` setzt `CLAUDE_CONFIG_DIR` auf das benutzte (`claude.json`, `active`). Nichts wechselt von selbst:
+du wählst. Die Claude-App behält ihr eigenes Konto. `DEPLOYS_KEEP_CLAUDE_CONFIG=1` lässt ein `CLAUDE_CONFIG_DIR`, das du
+selbst setzt, unangetastet.
+
 ## Konflikte, die dieser Mac nicht lösen kann: eine Claude-Routine
 
 Manche Konflikte scheitern hier: git hält ohne Konflikte an („git merge failed without conflicts“), Claude lässt
@@ -194,7 +212,7 @@ Grund für jeden, den es in Ruhe gelassen hat. Die Meldungen sind englisch; hier
 | tried once at this commit | ein Konfliktversuch je Commit; ein Merge oder Update wird nach 6 Stunden wieder versucht | einen neuen Commit pushen oder selbst lösen |
 | cap of … per pass, per day, merges per pass reached | die Grenzen | der nächste Durchlauf, oder `set perRun`, `perDay`, `mergesPerRun` |
 | the Mac is busy | Speicher oder Swap sind knapp | nichts: der nächste Durchlauf versucht es wieder |
-| Claude is not available | abgemeldet oder an der Nutzungsgrenze | `claude auth login` mit einem anderen Konto |
+| Claude is not available | abgemeldet oder an der Nutzungsgrenze | `deploys prs claude use <name>` mit einem anderen gespeicherten Konto, oder `claude auth login` |
 | another pull request was merged into … in this pass | ein Merge je Basis und Durchlauf | der nächste Durchlauf |
 | a review is required | eine Regel auf GitHub | freigeben |
 | the repo allows neither merge commits nor squash | Repo-Einstellungen | eines der beiden erlauben |
