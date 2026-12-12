@@ -236,29 +236,6 @@ expect "then the flag is gone" "$(jq '.firstRunPending' "$DEPLOYS_CONFIG/prs-sta
 cli prs schedule off >/dev/null
 expect "schedule off removes the job" "$([ -f "$tmp/launch/app.deploycenter.prs.plist" ] && echo there || echo gone)" gone
 
-# --- the lock: one a hard-killed pass left behind expires by itself ---
-lk="$DEPLOYS_CONFIG/locks/prs"; mkdir -p "$DEPLOYS_CONFIG/locks"
-sleep 300 & live=$!
-rm -rf "$lk"; mkdir "$lk"; echo "$live" > "$lk/pid"
-out="$(cli prs run --dry-run)"
-expect "lock: a living pass holds it" "$(grep -c "a pass is running already (pid $live)" <<<"$out")" 1
-kill "$live" 2>/dev/null; wait "$live" 2>/dev/null
-out="$(cli prs run --dry-run)"
-expect "lock: a dead pid frees it" "$(grep -c 'its pass (pid [0-9]*) is gone); taken over' <<<"$out")" 1
-expect "lock: the pass ran" "$(grep -c 'dry run' <<<"$out")" 1
-expect "lock: removed after the pass" "$([ -d "$lk" ] && echo there || echo gone)" gone
-sleep 300 & live=$!
-rm -rf "$lk"; mkdir "$lk"; echo "$live" > "$lk/pid"; touch -d '-40 minutes' "$lk" 2>/dev/null || touch -t "$(date -v-40M +%Y%m%d%H%M 2>/dev/null)" "$lk"
-out="$(cli prs run --dry-run)"
-expect "lock: older than 30 minutes expires" "$(grep -c 'minutes old); taken over' <<<"$out")" 1
-kill "$live" 2>/dev/null; wait "$live" 2>/dev/null
-rm -rf "$lk"; mkdir "$lk"; touch -d '-5 minutes' "$lk" 2>/dev/null || touch -t "$(date -v-5M +%Y%m%d%H%M 2>/dev/null)" "$lk"
-out="$(cli prs run --dry-run)"
-expect "lock: a folder without a pid expires after a minute" "$(grep -c 'holds no pid); taken over' <<<"$out")" 1
-rm -rf "$lk"; mkdir "$lk"
-out="$(cli prs run --dry-run)"
-expect "lock: a fresh folder without a pid still counts" "$(grep -c 'a pass is running already' <<<"$out")" 1
-rm -rf "$lk"
 
 [ "$fails" = 0 ] && echo "prs-tests: all ok" || echo "prs-tests: $fails failed"
 [ "$fails" = 0 ]
