@@ -6,6 +6,7 @@ GET   */v2/apps?page=1&*                                         apps-page1.json
 GET   */v2/apps?page=2&*                                         apps-page2.json
 GET   */v2/apps/app-shop/deployments?page=1&per_page=1           deploys-shop-1.json
 GET   */v2/apps/app-shop/deployments?page=1&per_page=20          deploys-shop.json
+GET   */v2/apps/app-shop/deployments?page=1&per_page=4           deploys-shop-history.json
 GET   */v2/apps/app-blog/deployments?page=1&per_page=1           deploys-blog-1.json
 GET   */v2/apps/app-pinned/deployments?*                         deploys-pinned-1.json
 GET   */v2/apps/app-image/deployments?*                          empty-deploys.json

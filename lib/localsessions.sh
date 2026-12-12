@@ -178,8 +178,32 @@ lsess_print() {
     "Cloud: running count unknown; for a GitHub view of cloud sessions see deploys sessions."'
 }
 
-# deploys local-sessions stop <pid> --yes: SIGTERM to one session, after checking again that the pid is a live Claude Code
-# session of the list (not a reused pid). Without --yes it only says what it would do.
+# Ending a session's process (also used by desktop-sessions close). The only places that signal or probe it:
+lsess_signal() { kill "-$1" "$2" 2>/dev/null; }
+lsess_running() { kill -0 "$1" 2>/dev/null; }
+lsess_wait_gone() {  # lsess_wait_gone <pid> <half seconds>
+  local i=0
+  while lsess_running "$1"; do [ "$i" -lt "$2" ] || return 1; sleep 0.5; i=$((i + 1)); done
+}
+# lsess_end <pid> <check...>: TERM, up to 5 s to go; then KILL, only if <check> still says the pid is that session.
+# 0 the process is gone, 1 it still runs.
+lsess_end() {
+  local pid="$1"; shift
+  lsess_signal TERM "$pid" || ! lsess_running "$pid" || return 1
+  lsess_wait_gone "$pid" 10 && return 0
+  "$@" || { ! lsess_running "$pid"; return; }   # not surely the same process any more: no KILL
+  lsess_signal KILL "$pid"
+  lsess_wait_gone "$pid" 4
+}
+lsess_start() { lsess_procs "$1" "$(lsess_now)" | jq -r --arg p "$1" '.[$p].start // empty'; }
+# lsess_same_start <pid> <start>: the pid is still the process that began then (start is now minus ps elapsed: 2 s slack).
+lsess_same_start() {
+  local s; s="$(lsess_start "$1")"
+  [ -n "$s" ] && [ -n "$2" ] && [ $((s - $2)) -le 2 ] && [ $(($2 - s)) -le 2 ]
+}
+
+# deploys local-sessions stop <pid> --yes: ends one session (lsess_end), after checking again that the pid is a live Claude
+# Code session of the list (not a reused pid). Without --yes it only says what it would do.
 lsess_stop() {
   local yes=0 pid="" sid="" a snap s p started
   while [ $# -gt 0 ]; do
@@ -211,7 +235,7 @@ lsess_stop() {
     echo "Session $pid is gone or its pid was reused; nothing was ended." >&2; return 1
   fi
   [ -z "${DEPLOYS_LOCAL_SESSIONS_FIXTURE:-}" ] || { echo "Ended session $pid (fixture: nothing sent)."; return 0; }
-  kill -TERM "$pid" 2>/dev/null || { echo "Could not end session $pid." >&2; return 1; }
+  lsess_end "$pid" lsess_same_start "$pid" "$(jq -r .start <<<"$p")" || { echo "Could not end session $pid: its process still runs." >&2; return 1; }
   echo "Ended session $pid."
 }
 
@@ -220,7 +244,9 @@ lsess_set() {
   local k="${1:-}" v="${2:-}" key cur
   case "$k" in max-local) key=maxLocal ;; max-cloud) key=maxCloud ;; idle-min) key=idleMin ;; burst-min) key=burstMin ;; bundle-to) key=bundleTo ;;
     *) echo "Usage: deploys local-sessions set max-local|max-cloud|idle-min|burst-min|bundle-to <number>" >&2; return 2 ;; esac
-  case "$v" in ""|*[!0-9]*|0) echo "local-sessions set: $k needs a whole number of at least 1" >&2; return 2 ;; esac
+  case "$v" in ""|*[!0-9]*|???????*) v=0 ;; esac
+  v=$((10#$v))   # "010" is ten, "00" is not a number of at least 1
+  [ "$v" -ge 1 ] || { echo "local-sessions set: $k needs a whole number of at least 1 (six digits at most)" >&2; return 2; }
   mkdir -p "$(dirname "$LSESS_CONF")"
   cur='{}'; [ -f "$LSESS_CONF" ] && cur="$(jq -c 'if type == "object" then . else {} end' "$LSESS_CONF" 2>/dev/null || echo '{}')"
   if ! { jq --arg k "$key" --argjson v "$v" '.[$k] = $v' <<<"$cur" > "$LSESS_CONF.tmp" && mv "$LSESS_CONF.tmp" "$LSESS_CONF"; }; then

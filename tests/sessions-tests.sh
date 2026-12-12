@@ -50,6 +50,8 @@ cat > "$tmp/bin/gh" <<SH
 echo "\$*" >> "$tmp/gh.log"
 case "\$*" in
   *"name=broken"*) echo "GraphQL: Could not resolve to a Repository" >&2; exit 1 ;;
+  *"name=paged"*"prAfter=p1"*) cat "$tmp/page2.json" ;;
+  *"name=paged"*) cat "$tmp/page1.json" ;;
   *"api graphql"*) cat "$tmp/answer.json" ;;
   *) exit 1 ;;
 esac
@@ -97,6 +99,30 @@ expect "the query asks for the claude/ branches" "$(grep -c 'refs=refs/heads/cla
 txt="$(cli sessions)"
 expect "text: summary line" "$(grep -c '1 merged in the last hour, 1 waiting, 2 stuck, 2 open' <<<"$txt")" 1
 expect "text: a row" "$(grep -c 'waiting  claude/waits  #13' <<<"$txt")" 1
+
+# --- more than one page: pull requests until one is older than the window, branches to the end ---
+pr() { printf '{"number":%s,"title":"t","url":"u","state":"MERGED","headRefName":"claude/p%s","createdAt":"%s","updatedAt":"%s","mergedAt":"%s","closedAt":null,"first":{"nodes":[]},"last":{"nodes":[{"commit":{"committedDate":"%s","message":"x"}}]}}' "$1" "$1" "$(iso "$2")" "$(iso "$2")" "$(iso "$2")" "$(iso "$2")"; }
+br() { printf '{"name":"%s","target":{"committedDate":"%s","authoredDate":"%s","message":"wip"}}' "$1" "$(iso 2)" "$(iso 2)"; }
+printf '{"data":{"repository":{"defaultBranchRef":{"name":"main"},"pullRequests":{"pageInfo":{"hasNextPage":true,"endCursor":"p1"},"nodes":[%s]},"refs":{"pageInfo":{"hasNextPage":false,"endCursor":"r1"},"nodes":[%s]}}}}' "$(pr 1 5)" "$(br p1)" > "$tmp/page1.json"
+printf '{"data":{"repository":{"defaultBranchRef":{"name":"main"},"pullRequests":{"pageInfo":{"hasNextPage":true,"endCursor":"p2"},"nodes":[%s,%s]}}}}' "$(pr 2 7)" "$(pr 3 900)" > "$tmp/page2.json"
+: > "$tmp/gh.log"
+j="$(cli sessions --json --repo acme/paged)"
+expect "second page is read, a branch whose pull request is on it is one row" "$(jq -c '[.sessions[].branch] | sort' <<<"$j")" '["claude/p1","claude/p2"]'
+expect "no third page past the window" "$(grep -c 'name=paged' "$tmp/gh.log")" 2
+expect "the second call skips the finished branches" "$(grep -c 'heads=false' "$tmp/gh.log")" 1
+
+# --- wait, idle and hours of 0 in a hand-edited file fall back ---
+cp "$DEPLOYS_CONFIG/sessions.json" "$tmp/conf.bak"
+echo '{"repos":["acme/web"],"wait":0,"idle":0,"hours":"x"}' > "$DEPLOYS_CONFIG/sessions.json"
+expect "0 and a word fall back to the defaults" "$(cli sessions --json | jq -c '.settings | [.wait, .idle, .hours]')" '[3,20,6]'
+cp "$tmp/conf.bak" "$DEPLOYS_CONFIG/sessions.json"
+
+# --- more sessions with open pull requests than bundleTo ---
+expect "3 open pull requests are within 3" "$(cli sessions --json | jq -c .bundle)" '[]'
+echo '{"bundleTo":2}' > "$DEPLOYS_CONFIG/local-sessions.json"
+expect "over bundleTo: the repo is named" "$(cli sessions --json | jq -c '.bundle[] | [.repo, .sessions]')" '["acme/web",3]'
+expect "and in the text" "$(cli sessions | grep -c 'acme/web: 3 sessions have open pull requests; bundle tasks into 2')" 1
+rm -f "$DEPLOYS_CONFIG/local-sessions.json"
 
 # --- a repo that cannot be read: an error entry, the others still come ---
 cli sessions add acme/broken >/dev/null
