@@ -9,6 +9,7 @@ waiting from `deploys changed --json`, so ignored and snoozed projects do not co
 | ↵ | The project in Deploy Center (`deploycenter://select?project=…`) |
 | ⌘↵ | Its site (`deploys open`) |
 | ⌥↵ | A failed build: copies the first error of its build log (`deploys logs`, keys masked by the CLI) as a prompt for Claude Code, Cursor or a chat |
+| ⌃↵ | A waiting project: copies its release notes (`deploys notes`: what is merged but not live, as Markdown) |
 
 Building comes first, then failed, then waiting, then the rest. Typing filters by name.
 
@@ -60,6 +61,8 @@ with its own keyword and an **Open URL** action with `{query}` for ↵ (the cost
    `"/path/to/deploy-center/integrations/alfred/deploys-error.sh" "$1"`, connect it with the ⌥ modifier,
    and connect its output to **Outputs → Copy to Clipboard** with `{query}`. It takes the same excerpt as
    `deploys ai`: from 10 lines before the first error line, 80 lines at most.
+6. For ⌃↵: the same with `"/path/to/deploy-center/integrations/alfred/deploys-notes.sh" "$1"`, connected with the ⌃
+   modifier and to **Copy to Clipboard**. A notes read that fails copies nothing (not half the notes).
 
 The scripts find `deploys` in the Deploy Center app, then on `PATH` (Homebrew's folders are
 added), or in `DEPLOYS` if you set it in the workflow's environment variables. A deploy stays in

@@ -93,10 +93,11 @@ TEAM_REPO_RE='^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
 team_repo_list() {
   team_repo_named "$@" | { grep -E "$TEAM_REPO_RE" || true; } | { grep -Ev '(^|/)\.{1,2}(/|$)' || true; }
 }
-# The named repos whose shared file is not read (a GitLab path, a typo), as sources entries: said, not dropped.
+# The named repos whose shared file is not read (a GitLab path, a typo): a note, not an error, because a GitLab
+# repo is a normal thing to have. `team refresh` says it; the config's sources (the app) leave it out.
 team_repo_skipped() {
   team_repo_named "$@" | awk -v re="$TEAM_REPO_RE" '$0 !~ re || /(^|\/)\.\.?(\/|$)/' \
-    | jq -Rc --argjson now "$(date +%s)" '{repo:., fetchedAt:$now, error:"not a GitHub owner/name: a shared file is read from GitHub only"}'
+    | jq -Rc --argjson now "$(date +%s)" '{repo:., fetchedAt:$now, note:"not a GitHub owner/name: a shared file is read from GitHub only"}'
 }
 # Only this user may write the cache: what is in it sets approvals and observers.
 team_cache_dir() {
@@ -233,7 +234,7 @@ def resolve($n):
                    (($ov.groups // {}) | to_entries[] | {k:.key, v:.value, from:"overrides.json"})) as $g
              ({}; .[$g.k] = {value:$g.v, from:$g.from})),
    projects:(reduce $names[] as $n ({}; .[$n] = resolve($n))),
-   sources:[$files[] | {repo, path:(.path // null), sha:(.sha // null), fetchedAt:(.fetchedAt // null),
+   sources:[$files[] | select(.note | not) | {repo, path:(.path // null), sha:(.sha // null), fetchedAt:(.fetchedAt // null),
                         found:(.config != null), stale, error:(.error // null)}],
    configDir:$dir}'
 

@@ -122,7 +122,7 @@ fehl (das Netz bricht ab), sagt `deploys` das; `deploys cloudflare off <project>
 | `deploys cloudflare list` | Projekte, ob ein Push sie noch baut, und das neueste Deployment |
 | `deploys cloudflare status <project> [<id>]` | ein Deployment (ohne id das neueste) |
 | `deploys cloudflare logs <project> [lines] [<id>]` | das Ende des Build-Logs |
-| `deploys cloudflare rollback <project> [<id>]` | Produktion zurück auf das neueste gute Deployment vor dem aktuellen, oder auf `<id>` |
+| `deploys cloudflare rollback <project> [<id>]` | Produktion zurück auf das neueste gute Deployment vor dem aktuellen, oder auf `<id>`; `deploys rollback <project> --dry-run` nennt es vorher und ändert nichts |
 | `deploys cloudflare url <project> [--dashboard]` | die Site (eine eigene Domain vor `*.pages.dev`) oder ihre Seite im Dashboard |
 
 Phasen: `queued` (die Warteschlangen-Stufe), `building` (initialize, clone, build oder deploy laufen
