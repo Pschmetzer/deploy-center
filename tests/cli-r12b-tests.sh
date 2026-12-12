@@ -173,8 +173,7 @@ expect "completion: flags of a provider verb" "$(bcomp deploys vercel deploy web
 expect "completion: the path of the names file is quoted for the shell (%q)" "$(DEPLOYS_CONFIG="$tmp/conf ig" cli completion bash | grep -c 'conf\\ ig/names')" "1"
 
 # --- watch: with a fake platform (a function), in a subshell because it exits ---
-# shellcheck disable=SC2034  # read by watch_main
-resolve() { PLAT=fake; PID=x; PNAME=x; }
+resolve() { export PLAT=fake PID=x PNAME=x; }
 FAKE_MODE=ready
 fake_latest() { case "$FAKE_MODE" in
   ready) printf 'd1\tready\tready\n' ;; failed) printf 'd1\tfailed\tfailed\n' ;; canceled) printf 'd1\tcanceled\tcanceled\n' ;;

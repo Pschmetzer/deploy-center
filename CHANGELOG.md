@@ -3,12 +3,36 @@
 ## Unreleased
 
 - Tasks: a send that could not connect at all is tried again (and does not count toward the daily cap); a send that was cut off is shown as unclear; a routine id in `tasks-routines` is checked before it goes into the address.
+- Team: a GitLab repo in the remembered list is no longer reported as an error in the app; `deploys team refresh` says why its file is not read.
+- Notify: PagerDuty (`DEPLOYS_PAGERDUTY_KEY`): a failed deploy opens an incident for its project, the next live one resolves it.
+- GitHub Action: `notify-url` tells a chat (Slack, Discord, Teams, ntfy ...) which deploys started, went live or failed.
+- pre-push hook: `integrations/hooks/install.sh` installs it without losing the hook a repo already has (kept as `pre-push.local`, run first; its "no" still stops the push), `--uninstall` puts the old one back; with husky or lefthook (`core.hooksPath`) it says which line to add instead.
+- Amplify and Coolify: `deploys rollback <name> --dry-run` names the build or deployment whose commit a rollback goes back to, and starts nothing.
+- Netlify and Cloudflare Pages: `deploys rollback <name> --dry-run` names the deploy a rollback would go back to (id, commit, age, the live one) instead of listing the last deploys; the rollback itself picks the same one.
+- Docker cron image: a `notify` job posts the daily summary (or `--digest`, `--ask`) from the container on a schedule, e.g. `daily 08:00 notify --quiet-when-empty`; it posts a message and never deploys.
+- MCP server: with deploys allowed, its instructions tell the assistant to check `deploys_freeze` and `deploys_secrets` before a deploy and to tell you what they found.
+- Notify, digest and watch post to Signal (through a signal-cli-rest-api server) and Bark (iOS push, with a time-sensitive level for urgent messages).
+- `deploys rollback <name> --dry-run` names the exact release, deployment or version a rollback goes back to on Heroku, Railway and Firebase Hosting too (before: only Vercel and Render; the others showed the last deploys).
+- VS Code: **Snooze a Waiting Project** leaves a project out of "waiting" for 6 hours to a week (`deploys snooze`), with Undo.
+- Claude Code plugin: `/deploy-center:deploys-incident <project>` (a live site has problems: on call, last deploys, runtime log, outages, one way out) and `/deploy-center:deploys-weekly` (the week in deploys), both read-only.
+- Heroku, Fly.io, Deno Deploy, Firebase Hosting and GitHub Pages read their apps, projects or sites four at a time in a list (`DEPLOYS_PARALLEL`), not one after another.
+- MCP server: a call whose client sent a `progressToken` reports every 10 s that it still runs (`notifications/progress`), so slow calls are not given up on (`DEPLOYS_MCP_PROGRESS_MS`).
+- Raycast: **Snooze…** (⌘⇧Z in Waiting Deploys and Search Projects) leaves a waiting project out for 6 hours to a week with `deploys snooze`; Undo in the toast.
+- MCP server: a `deploys` run that has exited is done even while a helper it left running holds its output; it no longer ends as a timeout ("may have started" for a deploy).
+- Alfred: ⌃↵ on a waiting project copies its release notes (`deploys-notes.sh`, from `deploys notes`).
+- Providers: every list row with a state names its newest deploy (`latestId`, and `latestSha` where the host says): Netlify, Cloudflare Pages, AWS Amplify, Coolify, DigitalOcean and Firebase Hosting had none, and Vercel only when its newest-build list could be read.
+- Raycast: new **Certificates** command, the TLS certificate of every project's address with the days it has left (`deploys domains --json`), expired and renew-soon first. Read-only.
+- Raycast: **Show Waiting Changes** (⌘⇧W in Waiting Deploys and Search Projects) shows why a project counts as changed and the commits and files that are not live yet, read-only.
+- VS Code: **Show Waiting Changes** opens, for a waiting project, why it counts as changed and the commits and files that are not live yet (`deploys explain` and `deploys diff`), read-only.
+- Railway: a list cut after 20 pages of projects (over 1000) says so on stderr instead of ending without a word.
+- Heroku and Firebase Hosting: `url` and the address after a Heroku restart read the one app or site instead of every page of the list (one call instead of up to 20).
+- Docs: the hosts overview says which hosts have `deploys history`; docs/PROVIDERS.md names every provider on `http_call` and the history table's columns.
+- `deploys history <service>` works for Railway: the last deployments with time, state, commit and, where Railway names it, the reason; `--json` too.
+- Providers: a deploy id that could leave its API path (`../x`) is refused before any call in `cancel`, `status` and `logs`; `deploys <p> status|latest` on the newer hosts end with an error instead of an empty answer; every "no deploy" line is `none<TAB><TAB>none`; Railway's `url` no longer builds a broken address; Northflank names projects it could not read; Koyeb no longer shows a deployment id as the commit.
 - Raycast: Deploy Project and Rollback Preview read the project list without GitHub calls (quicker, no GitHub rate limit).
 - Raycast: Deploy Status no longer marks ignored or snoozed projects as "changes waiting" and loads without asking GitHub.
 - Notify watch: a lock left by a crash or a reboot no longer stops every later run when its pid was reused (taken over after `DEPLOYS_NOTIFY_LOCK_MINUTES`, default 60); two runs can no longer both take over a dead lock; the state file is always written whole.
 - Speed mode for a backlog of pull requests (`deploys speed on|off|status`, off by default; a bolt switch in the main window's header with merges per minute, deploys and load): rounds without a pause, one worker per repo with its own lock, as many as CPU cores, no caps; after a round that merged, `deploy-changed --yes --skip-failed` and autofix without caps (each can be switched off). It waits while memory or swap is tight or the load is above 90 %. `deploys speed auto on --threshold N` turns it on by itself at a backlog and off again below half.
-
-- Providers: a deploy id that could leave its API path (`../x`, `a/b?c`) is refused before any call in `cancel`, `status` and `logs` of every host (`deploys cancel <name> <id>` checked only the name); `deploys <p> status|latest` on Deno Deploy, Fly.io, Koyeb, Northflank, Heroku, Firebase, GitHub Pages and Railway end with an error instead of an empty answer; every "no deploy" status line is `none<TAB><TAB>none`; Railway's `url` names the service's page when it has no domain (it built a broken address) and fails for an unknown service; Northflank names the projects it could not read instead of leaving them out silently; Koyeb no longer shows a deployment id as the commit.
 - Alfred: ⌥↵ on a failed project copies the first error of its build log as a prompt for Claude Code, Cursor or a chat (`deploys-error.sh`; keys masked by `deploys logs`).
 - Digest: `--post` reaches every target in `DEPLOYS_NOTIFY_URLS` (before only the first) and exits 1 when one fails; an address in a commit or PR title (`https://…`, `www.…`) is no longer a clickable link in the issue or the message.
 - MCP server: `deploys_journal_search` reads the newest part of a large journal (it read the oldest); session control ends only what the human saw (a list that grew meanwhile is refused), refuses hidden characters in a message, and no longer fails on large session lists.
@@ -66,6 +90,7 @@
 - Docs: the Coolify and deploy-hook pages are in German too (`/de/docs/coolify/`, `/de/docs/deploy-hooks/`).
 - Docs: the AWS Amplify and DigitalOcean App Platform pages are in German too (`/de/docs/aws-amplify/`, `/de/docs/digitalocean/`).
 - Docs: the Fly.io and Railway host pages in German (`/de/docs/fly-io/`, `/de/docs/railway/`); the Railway page now says plainly that `rollback` goes to the newest deployment older than the live one
+- `deploys prs`: a base with linear history gets a squash; a pull request waiting for another required check is tried again after 15 minutes instead of 6 hours; "a review is required" and the last refused merge or red check show in the list.
 - Docs: the Netlify and Cloudflare Pages host pages in German (`/de/docs/netlify/`, `/de/docs/cloudflare-pages/`)
 - MCP server: at most three reading `deploys` runs at once (`DEPLOYS_MCP_MAX_PARALLEL`); an agent that calls ten tools together no longer starts ten CLIs with their `jq`, `gh` and `curl`. Deploys and rollbacks do not wait behind them.
 - Docs: the Vercel and Render host pages in German (`/de/docs/vercel/`, `/de/docs/render/`). The Render page named `deploys render status` and `cancel` with one id; both need the service id and the deploy id (`deploys cancel <service> <deploy id>` takes the name).

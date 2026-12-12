@@ -104,14 +104,26 @@ fly_has() {
 }
 
 fly_json() {
-  local apps name ms rows="" row
+  local apps name ms rows="" row tmpd lim n=0 pids=()
   apps="$(fly_apps)" || die "Could not list Fly.io apps"
+  # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
+  tmpd="$(mktemp -d)"; lim=4
+  if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r name; do
     [ -n "$name" ] || continue
-    if ms="$(fly_machines "$name" 2>&1)"; then row="$(jq -nc --arg n "$name" --argjson ms "$ms" '{name:$n, ms:$ms}')"
-    else row="$(jq -nc --arg n "$name" --arg e "$ms" '{name:$n, ms:[], err:$e}')"; fi
-    rows="$rows$row"$'\n'
+    n=$((n + 1))
+    (
+      if ms="$(fly_machines "$name" 2>&1)"; then row="$(jq -nc --arg n "$name" --argjson ms "$ms" '{name:$n, ms:$ms}')"
+      else row="$(jq -nc --arg n "$name" --arg e "$ms" '{name:$n, ms:[], err:$e}')"; fi
+      printf '%s\n' "$row" > "$tmpd/$n"
+    ) &
+    pids+=("$!")
+    # Only these jobs are waited for (not others of the calling shell).
+    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
   done < <(printf '%s' "$apps" | jq -r '.apps[].name')
+  # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
+  wait ${pids[@]+"${pids[@]}"}
+  rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
   printf '%s' "$rows" | jq -s "$FLY_JQ"'
     map(. as $a | ($a.ms | live) as $m
       | ($m | sort_by(.updated_at // "") | last // {}) as $new
