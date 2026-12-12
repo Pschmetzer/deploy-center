@@ -361,6 +361,7 @@ disk_steps() {  # disk_steps <report json>
   tr="$(disk_transcripts_old)"
   [ -z "$tr" ] || printf 'transcripts\t%s\t%s\n' "$(printf '%s\n' "$tr" | disk_sum_kb)" "Claude Code transcripts older than $(disk_transcript_days) days ($(printf '%s\n' "$tr" | grep -c '\.jsonl$' | tr -d ' ') sessions; they can no longer be resumed)"
   command -v xcrun >/dev/null 2>&1 && printf 'simulators\t%s\t%s\n' "$(disk_sim_test_kb)" "xcrun simctl delete unavailable; test devices in XCTestDevices (not while Xcode or xcodebuild runs)"
+  ! declare -F disk_wtdeps_step >/dev/null || disk_wtdeps_step  # lib/diskapps.sh
   return 0
 }
 
@@ -400,6 +401,7 @@ disk_run_step() {  # disk_run_step <id>
       if declare -F perf_xcode_up >/dev/null && perf_xcode_up; then echo "Xcode runs: DerivedData left alone."; return 0; fi
       find "$HOME/Library/Developer/Xcode/DerivedData" -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec rm -rf -- {} + ;;
     simulators) disk_sim_free ;;
+    wt-deps) disk_wtdeps_run ;;
     worktrees-done)
       local l wt repo rc=0; l="$(disk_done_worktrees)"
       # Clean as git sees it, but .env and other ignored files go to the backup folder first, as for old worktrees.

@@ -208,6 +208,10 @@ how much went there (`trashedKB`). With `deploys disk auto-all on` the daily aut
 `mail-downloads` and `logs`; the others go only by click or `--yes`. The app shows them under "You decide"; backups and
 AI models open a list ("Show …"), and each backup asks again before it goes.
 
+`disk free` also has a `wt-deps` step on macOS: a Claude worktree under the clean roots whose `node_modules` is a
+real copy (its big files take their own blocks) while its lockfiles equal the main checkout's gets the main
+checkout's `node_modules` as an APFS clone (`deploys worktree-deps`); not while a process has that folder as its own.
+
 `deploys disk clear media-caches [--yes] [--json]` searches the home folder (one file system, not `~/Library`, not
 hidden folders or `node_modules`, `DEPLOYS_MEDIA_DEPTH` 6 levels deep, `DEPLOYS_MEDIA_TIMEOUT` 120 seconds) for Final
 Cut Pro libraries (`*.fcpbundle`) and Lightroom catalogs (`*.lrcat`). Of a library where nothing changed for

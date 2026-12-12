@@ -131,6 +131,7 @@ enum DiskText {
         case "clean": return L("Old worktrees and Docker build cache", "Alte Worktrees und Docker-Build-Cache")
         case "worktrees-done": return L("Finished Claude worktrees", "Fertige Claude-Worktrees")
         case "worktrees-old": return L("Unused Claude worktrees", "Ungenutzte Claude-Worktrees")
+        case "wt-deps": return L("node_modules of Claude worktrees as clones", "node_modules von Claude-Worktrees als Klone")
         case "own-temp": return L("Deploy Center's leftover temp folders", "Liegen gebliebene Temp-Ordner von Deploy Center")
         case "node-cache": return L("Node compile cache", "Compile-Cache von Node")
         case "scan-mirrors": return L("Old scan copies of repositories", "Alte Scan-Kopien von Repos")
