@@ -233,7 +233,8 @@ amp_project() {
        lastSha:($live.commitId // null), lastMsg:($live.commitMessage | amp_msg),
        fetchError:(if $err == "" then null else $err end),
        fetchWarn:(if $warn == "" then null else $warn end),
-       phase:(if $new then ($new | amp_phase) else null end)}'
+       phase:(if $new then ($new | amp_phase) else null end),
+       latestId:(($new // {}).jobId // null), latestSha:(($new // {}).commitId // null)}'
 }
 
 amplify_json() {
