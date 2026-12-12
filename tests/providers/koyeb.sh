@@ -50,6 +50,14 @@ expect "status: a finished deployment is ready" "$(koyeb_status svc-alpha dep-al
 expect "latest: the newest deployment" "$(koyeb_latest svc-alpha | cut -f1)" "dep-alpha-3"
 expect "latest: none without deployments" "$(koyeb_latest svc-delta)" "$(printf 'none\t\tnone')"
 expect "status: an odd id is refused before a call" "$(: > "$CALLS"; (koyeb_status svc-alpha '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
+# history: the deployments as a table
+h="$(table() { cat; }; koyeb_history svc-alpha 3)"
+expect "history: header" "$(echo "$h" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK')"
+expect "history: a running push, no TOOK" "$(echo "$h" | sed -n 2p)" "$(printf '2026-03-03 10:00\tSTARTING\tabcdef1\tgit\t-')"
+expect "history: an offset time read as UTC, took to succeeded" "$(echo "$h" | sed -n 3p)" "$(printf '2026-03-02 11:00\tHEALTHY\t-\tresync\t120s')"
+expect "history: an error, took to terminated, no metadata" "$(echo "$h" | sed -n 4p | cut -f2-5)" "$(printf 'ERROR\t-\t-\t15s')"
+expect "history: an odd id is refused before a call" "$(: > "$CALLS"; (koyeb_history '../x' 3) >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
+( koyeb_history svc-alpha x ) >/dev/null 2>&1; expect "history: a non-number is refused" "$?" 1
 # More than 100 services: the second page is read with offset=100 and both are listed.
 pg="$tmp/pg"; mkdir -p "$pg"; cp -R "$PWD/tests/fixtures/koyeb" "$pg/koyeb"
 jq -n '{services:[range(0;100) | {id:"svc-p\(.)", name:"p\(.)", status:"HEALTHY", latest_deployment_id:"dep-x"}]}' > "$pg/p1.json"

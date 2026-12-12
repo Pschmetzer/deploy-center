@@ -173,8 +173,8 @@ No key is ever printed.
 
   deploys costs [days]                      Vercel charges per day (Vercel only)
   deploys triggers                          builds nobody started from here, deploying workflows, Blueprints
-  deploys simulate [\-\-days 30] [\-\-json]     estimate: what auto\-deploy costs a month vs. once a day
-  deploys ledger [\-\-json]                   estimate: builds skipped and money saved since auto\-deploy was off
+  deploys simulate [\-\-days 30] [\-\-project NAME] [\-\-platform P] [\-\-json]  estimate: what auto\-deploy costs a month vs. once a day
+  deploys ledger [\-\-project NAME] [\-\-platform P] [\-\-json]  estimate: builds skipped and money saved since auto\-deploy was off
   deploys price [set <vercel|render> <usd> | unset <p>]   your price of one build minute (prices.json)
   deploys budget [set <usd a month> [\-\-strict] | off]     deploy\-changed \-\-yes stops before going over it
   deploys team\-budget set <team> <usd> | off <team> | [\-\-json]   a monthly limit per Vercel team, forecast and warning
@@ -479,6 +479,9 @@ the base address of the Anthropic API for deploys ai (default https://api.anthro
 .B DEPLOYS_VERCEL_USD_PER_MIN, DEPLOYS_RENDER_USD_PER_MIN
 build\-minute prices for simulate and ledger
 .TP
+.B DEPLOYS_SAVINGS_TTL
+seconds simulate and ledger reuse the pushes and builds they read (default 3600, 0 reads again)
+.TP
 .B DEPLOYS_TIMEOUT
 the older name of DEPLOYS_CLI_TIMEOUT, used where that is not set
 .TP
@@ -507,7 +510,7 @@ the aws CLI profile for Amplify
 how often a Netlify start looks for its new build (default 15)
 .TP
 .B <NAME>_CMD
-a command that prints a key, asked after the variable <NAME> and before the keychain (RENDER_API_KEY_CMD='op read op://vault/render/key'; 1Password, pass, Vault, a company tool). First line of its output, 20 s limit. For CI and for Macs where the keychain is off limits
+a command that prints a key, asked after the variable <NAME> and before the keychain (RENDER_API_KEY_CMD='op read op://vault/render/key'; 1Password, pass, Vault, a company tool). First line of its output, 20 s limit. For CI and for Macs where the keychain is off limits. Started from the MCP server, VS Code or Raycast, deploys gets only an allowlist of their environment: name what the command needs in DEPLOYS_PASS_ENV (OP_SERVICE_ACCOUNT_TOKEN, VAULT_ADDR,VAULT_TOKEN)
 .TP
 .B DEPLOYS_NOTIFY_CMD
 your own command for notifications (ntfy, a webhook through curl, notify\-send on Linux): the text is on its stdin and in DEPLOYS_MESSAGE, 20 s limit

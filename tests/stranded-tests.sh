@@ -120,6 +120,18 @@ GH_VIS=PUBLIC; export GH_VIS
 case "$(D repos rescue "$root/w1" 2>&1; D repos rescue "$root/wt/.claude/worktrees/w1")" in *"PUBLIC"*) ok "public repo warned" ;; *) fail "public repo warned" "no warning" ;; esac
 D repos rescue "$root/dirty/sub" >/dev/null 2>&1; expect "missing folder" "$?" 1
 
+# ---- the key and token patterns (fake values, put together here so no scanner takes them for real ones) ----
+eval "$(sed -n '/^STRANDED_SECRET_RE=/p' lib/stranded.sh)"
+a20=abcdefghij0123456789; a40="$a20$a20"
+hit() { printf '%s\n' "$1" | grep -qE -e "$STRANDED_SECRET_RE"; }
+for v in "sk_""live_$a20" "rk_""live_$a20" "AI""za$a40" "npm""_$a40" "gl""pat-$a20" "eyJ$a20.eyJ$a20.$a20" \
+    "postgres://app:s3cretpw@db.example.com/x" "STRIPE_SECRET""=$a40" "API_KEY""='$a40'"; do
+  hit "$v" && ok "secret pattern: ${v%%$a20*}" || fail "secret pattern" "missed $v"
+done
+for v in 'postgres://app:$DB_PASSWORD@db.example.com/x' "postgres://app:secretpw@localhost/x" 'API_KEY=$(cat key)' 'TOKEN_URL=https://example.com/oauth/token' "const sha = \"$a40\""; do
+  hit "$v" && fail "no false alarm" "matched $v" || ok "no false alarm: ${v%% *}"
+done
+
 # ---- the automatic rescue: its own config folder and root, so the folders above do not count ----
 unset GH_VIS
 export DEPLOYS_CONFIG="$tmp/config2"; mkdir -p "$tmp/config2"
