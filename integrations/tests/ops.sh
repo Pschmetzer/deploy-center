@@ -240,7 +240,11 @@ expect "scheduler: the example schedule is valid" "$(DEPLOYS_INTEGRATIONS="$here
 rm -f "$tmp/stop.hb"
 DEPLOYS="$tmp/bin/deploys" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/stop.hb" PATH="$tmp/bin:$PATH" docker/scheduler.sh --jobs "$tmp/one.conf" --tick 37 >"$tmp/stop.out" 2>&1 & sp=$!
 for _ in $(seq 1 100); do grep -q 'job 1 done' "$tmp/stop.out" 2>/dev/null && break; sleep 0.1; done
-sleep 1; began=$SECONDS; kill -TERM "$sp" 2>/dev/null; wait "$sp"; rc=$?
+sleep 1; began=$SECONDS; kill -TERM "$sp" 2>/dev/null
+# A scheduler that ignores TERM must fail this test, not hang the suite: after 15 s it is killed (exit 137).
+for _ in $(seq 1 150); do kill -0 "$sp" 2>/dev/null || break; sleep 0.1; done
+kill -KILL "$sp" 2>/dev/null
+wait "$sp"; rc=$?
 [ "$rc" = 143 ] && [ $((SECONDS - began)) -lt 10 ] && ok "scheduler: TERM between looks stops it at once" || fail "scheduler: TERM between looks stops it at once" "exit $rc after $((SECONDS - began))s"
 # The files of the image.
 grep -q '^HEALTHCHECK' docker/Dockerfile && ok "docker: the image has a HEALTHCHECK" || fail "docker: the image has a HEALTHCHECK" missing
