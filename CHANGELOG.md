@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Digest approve workflow: approving by label deploys only the list the digest posted before the label was added (not a newer one posted while the run waited, or on a re-run); "all" is only accepted with Run workflow, and the digest lists a project named `all` as `platform:all`.
 - Docker compose example: the one-off `once` service runs locked down like `cron` (read-only, no capabilities, no new privileges); before, only `cron` was.
 - `deploys firebase previews <site>`: the preview channels of a Firebase Hosting site, newest first, with URL, state, release time, expiry and the pull request a `pr<n>-<branch>` channel belongs to (JSON, read only).
 - `deploys history <app>` works for AWS Amplify: the last jobs of the production branch (or `<appId>/<branch>`) with time, status, commit, job type, build time and branch; `--json` too.
