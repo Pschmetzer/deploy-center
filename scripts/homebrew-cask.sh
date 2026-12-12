@@ -101,7 +101,7 @@ CASK
 
 [ -d "$write" ] || die "no directory $write"
 if [ "$check" = 1 ]; then
-  got="$(curl -fsSL --retry 3 "$url" | shasum -a 256 | cut -d' ' -f1)" || die "could not download $url"
+  got="$(curl -fsSL --connect-timeout 15 --max-time 300 --retry 3 "$url" | shasum -a 256 | cut -d' ' -f1)" || die "could not download $url"
   [ "$got" = "$sha" ] || die "the published zip has SHA-256 $got, not $sha ($url)"
 fi
 mkdir -p "$write/Casks"

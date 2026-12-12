@@ -1,0 +1,167 @@
+// Deploy Center — Which pull requests go live: the ones waiting for the next deploy (the script's
+// `pendingList`), the ones a deploy took out (journal lines with `prs`, written by `deploy` and
+// `deploy-changed`, and by this app when a deploy it followed went live), and the header line
+// "today N PRs merged · M live" (`deploys merges --days 1 --json`).
+
+import SwiftUI
+
+/// One pull request by number and title, as the script writes it ({"n": 12, "title": "…"}).
+/// Tolerant: a title that is missing or not text is empty, never a lost journal line.
+struct ShippedPR: Codable, Hashable, Identifiable {
+    let n: Int
+    let title: String
+    var id: Int { n }
+    init(n: Int, title: String) { self.n = n; self.title = title }
+    private enum K: String, CodingKey { case n, title }
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: K.self)
+        n = (try? c.decode(Int.self, forKey: .n)) ?? (try? c.decode(Double.self, forKey: .n)).flatMap { Int(exactly: $0) } ?? 0
+        title = (try? c.decode(String.self, forKey: .title)) ?? ""
+    }
+}
+
+extension JournalEntry {
+    /// The same entry with the pull requests it took live (nil or empty: none known).
+    func with(prs list: [ShippedPR]?, repo r: String?) -> JournalEntry {
+        var e = self
+        if let list, !list.isEmpty { e.prs = list; e.repo = r }
+        return e
+    }
+}
+
+/// `deploys merges --json`, the parts the header reads.
+struct MergesReply: Decodable {
+    struct Day: Decodable { let date: String; let total: Int?; let live: Int?; let complete: Bool? }
+    let today: Day?
+    let rateLimited: Bool?
+}
+
+enum Shipped {
+    /// The journal entries of one project that list pull requests, newest first: what each deploy took live.
+    static func entries(_ item: Item, in list: [JournalEntry], limit: Int = 5) -> [JournalEntry] {
+        Array(list.reversed().filter { e in
+            e.name == item.name && e.platform.lowercased() == item.platform.cli.lowercased()
+                && !(e.prs ?? []).isEmpty && !["failed", "cancelled", "skipped", "rollback"].contains(e.result)
+        }.prefix(limit))
+    }
+
+    /// Whether the deploy of an entry is known to be live: the app saw it go live, or the project
+    /// now serves the commit the start built (the CLI only starts; it does not wait).
+    static func isLive(_ e: JournalEntry, item: Item?) -> Bool {
+        if e.result == "live" || e.result == "forced" { return true }
+        guard let s = e.sha, !s.isEmpty, let live = item?.lastSha, !live.isEmpty else { return false }
+        return live.hasPrefix(s) || s.hasPrefix(live)
+    }
+
+    /// The pull requests that went live today (UTC, as GitHub's `merged:` counts days), each once per repo.
+    static func liveToday(_ list: [JournalEntry], items: [Item], now: Date = Date()) -> Int {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        var seen = Set<String>()
+        for e in list where cal.isDate(e.at, inSameDayAs: now) {
+            guard let prs = e.prs, !prs.isEmpty else { continue }
+            let item = items.first { $0.name == e.name && $0.platform.cli.lowercased() == e.platform.lowercased() }
+            guard isLive(e, item: item) else { continue }
+            for p in prs { seen.insert("\(e.repo ?? e.name)#\(p.n)") }
+        }
+        return seen.count
+    }
+}
+
+/// In a project's detail: "Goes live with the next deploy" (waiting) and "Live with deploy …" (the last deploys), folded.
+struct ShippedSection: View {
+    let item: Item
+    @AppStorage("shippedOpen") private var open = false
+    @State private var entries: [JournalEntry] = []
+
+    var body: some View {
+        let waiting = item.pendingList ?? []
+        if waiting.isEmpty && entries.isEmpty {
+            EmptyView().task(id: item.id) { load() }
+        } else {
+            DisclosureGroup(isExpanded: $open) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if !waiting.isEmpty {
+                        Text(L("These PRs go live with the next deploy", "Diese PRs gehen beim nächsten Deploy live"))
+                            .font(.caption.weight(.semibold))
+                        prList(waiting, more: (item.pendingPRs ?? waiting.count) - waiting.count)
+                    }
+                    ForEach(entries, id: \.id) { e in
+                        let live = Shipped.isLive(e, item: item)
+                        Text(live ? L("Live with deploy \(label(e)) · \(uiTime(e.at))", "Mit Deploy \(label(e)) live gegangen · \(uiTime(e.at))")
+                                  : L("Started with deploy \(label(e)) · \(uiTime(e.at)), not live yet", "Mit Deploy \(label(e)) gestartet · \(uiTime(e.at)), noch nicht live"))
+                            .font(.caption.weight(.semibold)).foregroundStyle(live ? Color.primary : Color.secondary)
+                        prList(e.prs ?? [], more: 0)
+                    }
+                }
+                .padding(.top, 4)
+            } label: {
+                Text(waiting.isEmpty ? L("Pull requests that went live", "Live gegangene Pull Requests")
+                                     : L("Pull requests: \(item.pendingPRs ?? waiting.count) waiting", "Pull Requests: \(item.pendingPRs ?? waiting.count) wartend"))
+                    .font(.callout.weight(.medium))
+            }
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .task(id: item.id) { load() }
+            .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in load() }
+        }
+    }
+
+    private func load() {
+        let it = item
+        Task.detached(priority: .utility) {
+            let list = Shipped.entries(it, in: Journal.load(limit: .max))
+            await MainActor.run { entries = list }
+        }
+    }
+
+    private func label(_ e: JournalEntry) -> String {
+        if let d = e.deployId, !d.isEmpty { return String(d.prefix(12)) }
+        return e.sha.map { String($0.prefix(7)) } ?? "?"
+    }
+
+    @ViewBuilder private func prList(_ prs: [ShippedPR], more: Int) -> some View {
+        ForEach(prs.prefix(30)) { p in
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("#\(p.n)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Text(Demo.on ? L("Pull request", "Pull Request") : p.title).font(.caption).lineLimit(1).textSelection(.enabled)
+            }
+        }
+        let rest = max(0, prs.count - 30) + max(0, more)
+        if rest > 0 { Text(L("… and \(rest) more", "… und \(rest) weitere")).font(.caption).foregroundStyle(.secondary) }
+    }
+}
+
+/// The header line "today N PRs merged · M live". Asked every 15 minutes; the script caches the count.
+struct MergesHeadline: View {
+    @ObservedObject var store: Store
+    @State private var merged: Int?
+    @State private var live = 0
+
+    var body: some View {
+        Group {
+            if let merged {
+                Text(L("today \(merged) PRs merged · \(live) live", "heute \(merged) PRs gemergt · \(live) live"))
+                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+                    .help(L("Merged: GitHub's search over the owners of your projects (UTC day). Live: pull requests in a deploy that is live.",
+                            "Gemergt: GitHub-Suche über die Owner deiner Projekte (UTC-Tag). Live: Pull Requests in einem Deploy, der live ist."))
+            }
+        }
+        .task {
+            while !Task.isCancelled {
+                await refresh()
+                try? await Task.sleep(nanoseconds: 15 * 60 * 1_000_000_000)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in Task { await countLive() } }
+    }
+
+    private func refresh() async {
+        if let r = try? await Tool.json(["merges", "--days", "1", "--json"], as: MergesReply.self, timeout: 300), let t = r.today?.total { merged = t }
+        await countLive()
+    }
+
+    private func countLive() async {
+        let items = store.allItems
+        let n = await Task.detached(priority: .utility) { Shipped.liveToday(Journal.load(limit: .max), items: items) }.value
+        live = n
+    }
+}

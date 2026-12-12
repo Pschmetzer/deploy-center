@@ -71,23 +71,20 @@ out="$(cli prs run --dry-run)"
 expect "dry run: would check" "$(grep -c 'would check acme/app: #1, #2, #3' <<<"$out")" 1
 expect "dry run: nothing merged" "$(grep -c 'pr merge' "$tmp/gh.log")" 0
 
-# Pass 1: all three fail together (#2 is broken), the first half (#1) passes and is merged.
+# Pass 1: all three fail together (#2 is broken); the bisection finds #2: #1 passes and is merged, #2 is blamed.
 out="$(cli prs run --yes)"
 expect "pass 1: #1 merged" "$(merged 1)" 1
 expect "pass 1: #2 not merged" "$(merged 2)" 0
 expect "pass 1: success status on #1" "$(grep -c "^$(oid feat/one) success" "$tmp/status.log")" 1
 expect "merge only with the checked head" "$(grep -c "pr merge 1 --repo acme/app --merge --match-head-commit $(oid feat/one)" "$tmp/gh.log")" 1
+expect "pass 1: failure status on #2" "$(grep -c "^$(oid feat/bad) failure" "$tmp/status.log")" 1
 
-# Pass 2: #1 is gone; #2 and #3 fail together, #2 alone fails, the base passes: #2 is blamed.
+# Pass 2: #1 is gone; #2 failed at this commit and is left out; #3 passes and is merged.
 answer 2:feat/bad 3:feat/three
 out="$(cli prs run --yes)"
-expect "pass 2: failure status on #2" "$(grep -c "^$(oid feat/bad) failure" "$tmp/status.log")" 1
-expect "pass 2: #2 not merged" "$(merged 2)" 0
-
-# Pass 3: #2 failed at this commit and is left out; #3 passes alone and is merged.
-out="$(cli prs run --yes)"
-expect "pass 3: #3 merged" "$(merged 3)" 1
-expect "pass 3: #2 still not merged" "$(merged 2)" 0
+expect "pass 2: #3 merged" "$(merged 3)" 1
+expect "pass 2: #2 still not merged" "$(merged 2)" 0
+expect "pass 2: #2 blamed once" "$(grep -c "^$(oid feat/bad) failure" "$tmp/status.log")" 1
 
 # A base that fails by itself blames nobody.
 printf 'x\n' > "$seed/broken.txt"; G -C "$seed" add -A; G -C "$seed" commit -qm "main breaks"; G -C "$seed" push -q origin main
@@ -103,8 +100,11 @@ br feat/five five.txt
 G -C "$seed" checkout -q -b feat/fix main; G -C "$seed" rm -q broken.txt; G -C "$seed" commit -qm fix; G -C "$seed" push -q origin feat/fix; G -C "$seed" checkout -q main
 answer 4:feat/four 5:feat/five 6:feat/fix
 out="$(cli prs run --yes)"
-expect "red base: the batch with the fix passes and is merged" "$(merged 4)$(merged 5)$(merged 6)" 111
+expect "red base: the fix alone passes and is merged first" "$(merged 4)$(merged 5)$(merged 6)" 001
 G -C "$seed" merge -q feat/fix; G -C "$seed" push -q origin main
+answer 4:feat/four 5:feat/five
+out="$(cli prs run --yes)"
+expect "red base: once fixed, the others are merged" "$(merged 4)$(merged 5)" 11
 # Alone in the queue behind one that still fails: the fix is found.
 br feat/eight eight.txt
 G -C "$seed" checkout -q -b feat/bad2 main; printf 'y\n' > "$seed/broken.txt"; G -C "$seed" add -A; G -C "$seed" commit -qm bad2; G -C "$seed" push -q origin feat/bad2; G -C "$seed" checkout -q main
