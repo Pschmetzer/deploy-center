@@ -182,6 +182,10 @@ rm -f "$GH_LOG.flip"
 expect "auto: push asks claude agents again" "$(AGENTS_LATE="$a9" D repos rescue --auto --yes --json | jq -r '.items[] | select(.name == "a9") | .state'):$(pushed a9)" "error:0"
 rm -f "$tmp/agents.json.seen"
 case "$(D repos rescue --auto)" in *"Automatic rescue:"*"Nothing was pushed"*) ok "auto: text output" ;; *) fail "auto: text output" "$(D repos rescue --auto)" ;; esac
+lk="$tmp/config2/locks/rescue.lock"; mkdir -p "$lk"; echo $$ > "$lk/pid"; touch -t 202001010000 "$lk"
+expect "auto: a running run keeps its lock" "$(touch "$lk"; D repos rescue --auto --json 2>/dev/null | jq -r .busy)" true
+echo 999999 > "$lk/pid"
+expect "auto: the lock of a killed run is taken at once" "$(D repos rescue --auto --json 2>/dev/null | jq -r .busy):$([ -e "$lk" ] && echo held || echo free)" "null:free"
 if command -v launchctl >/dev/null 2>&1 && command -v plutil >/dev/null 2>&1; then
   ( export DEPLOYS_LAUNCH_DIR="$tmp/la"; launchctl() { [ "$1" != print ]; }; export -f launchctl
     echo '{"perRun":2}' > "$tmp/config2/rescue.json"; D repos rescue schedule on >/dev/null 2>&1 || true )

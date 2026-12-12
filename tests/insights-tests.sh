@@ -57,6 +57,12 @@ expect "timeline: the text starts with its title" "$(head -n 1 <<<"$out")" "Time
 expect "timeline: a failure is shouted, a day is a heading" "$(grep -c 'FAILED\|^  20' <<<"$out")" "6"
 expect "timeline: control characters in a detail are blanked" "$(timeline_from "$now" 3 "" 5 <<<'{"at":"'"$(h 1)"'","name":"x","result":"failed","detail":"a\u001b[31mb"}' | jq -r '.entries[0].detail')" "a [31mb"
 
+# --- insights_window ---
+w="$(insights_window "$now" 3 <<<"$journal")"
+expect "window: only clearly older lines go, junk and unreadable dates pass" "$(grep -c '"name":"old"' <<<"$w") $(grep -c . <<<"$w")" "0 10"
+expect "window: the cost share reads this month's deploys whatever --days says" "$(timeline_cost_from "$now" 1 "" 50 "" "" 10 "" "" <<<'{"at":"'"$(h 200)"'","platform":"Vercel","name":"a","result":"live"}
+{"at":"'"$(h 1)"'","platform":"Vercel","name":"b","result":"live"}' | jq -c '{total, costShareUsd}')" '{"total":1,"costShareUsd":5}'
+
 # --- recovery_from ---
 r="$(recovery_from "$now" 30 "" <<<"$journal")"
 expect "recovery: two failures in a row are one outage, ended by the next deploy" "$(jq -c '.projects[] | select(.name == "web") | {recovered, open, medianSeconds}' <<<"$r")" '{"recovered":1,"open":0,"medianSeconds":10800}'

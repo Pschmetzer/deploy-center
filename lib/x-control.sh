@@ -39,7 +39,7 @@
 #                                                   DEPLOYS_CONTROL_QUIET hours ("22-7"), told after them; also once per
 #                                                   permission question open over N min (default 10), never answered;
 #                                                   --waiting-min (or DEPLOYS_CONTROL_WAITING_MIN): once per finished turn;
-#                                                   --budget-min: once per session that runs longer than N min (only told)
+#                                                   --budget-min: once per working session started over N min ago (only told)
 #   deploys control log <session> [--last N]       what Deploy Center handed that session, when and at which step
 #                                                   (the last N, default 20); read only
 #   deploys control unsend <session>                withdraw the messages that session has not read yet
@@ -220,7 +220,7 @@ control_alert() {
       (select($wm >= 0 and .waitingS != null and (.askingS == null or .asking.kind != "permission") and .waitingS >= $wm * 60)
        | {key: "wait:\(.session)", value: "\(.session):wait\(.waitingSince // .lastAt // 0)", title: "Claude Code session done in",
           msg: "\($dir): done, waits for you for \(.waitingS / 60 | floor) min"}),
-      (select($bm >= 0 and .startedAt != null and .state != "ended" and .state != "gone" and ($now - .startedAt) >= $bm * 60)
+      (select($bm >= 0 and .startedAt != null and .state == "working" and ($now - .startedAt) >= $bm * 60)
        | {key: "budget:\(.session)", value: "\(.session):\(.startedAt)", title: "Claude Code session over its time budget in",
           msg: "\($dir): runs for \(($now - .startedAt) / 60 | floor) min, the budget is \($bm)"})]' <<<"$rows")"
   msgs="$(jq -r --argjson seen "$seen" '.[] | select($seen[.key] != .value) | "\(.key)\t\(.title)\t\(.msg)"' <<<"$ev")"
