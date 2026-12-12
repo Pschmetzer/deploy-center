@@ -32,6 +32,7 @@ clean|com.deploycenter.clean||clean schedule on|clean schedule off|deletes build
 perf|app.deploycenter.perf||perf install --yes|perf uninstall|the perf agent: Mac status every minute, notifications, cleanup report
 disk|cfg:disk.json:auto||disk schedule on --yes|disk schedule off|the perf agent frees caches that come back when the disk is low
 disk-daily|cfg:disk.json:autoAll||disk auto-all on|disk auto-all off|the perf agent also clears old Claude things once a day (with backups)
+warn-archive|cfg:desktop-sessions.json:warnAutoArchive||desktop-sessions warn on|desktop-sessions warn off|one notification per Claude account whose auto-archive after a PR merge is off
 settings-backup|app.deploycenter.settings-backup||settings backup schedule on|settings backup schedule off|backs up the settings once a day
 ROWS
 }

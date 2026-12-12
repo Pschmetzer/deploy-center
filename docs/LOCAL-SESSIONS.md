@@ -158,6 +158,15 @@ stores `{"enabled": true|false}` in `~/.config/deploys/nudge.json`, on when the 
 keeps the switch and nudges nothing itself: whatever you use to send "keep going" to idle sessions (for example a
 scheduled task in the Claude app) reads the file first and does nothing while it is off.
 
+**Warn when auto-archive is off.** `deploys desktop-sessions warn on|off|status` (also `deploys jobs warn-archive on`,
+and the switch "Warn when auto-archive is off in a Claude account" among the background jobs in Settings) stores
+`warnAutoArchive` in `desktop-sessions.json`, off until turned on. While it is on, each look at the sessions (the
+app does one every five minutes, or this command) sends one notification for every Claude account whose remembered
+setting "Auto-archive sessions when their pull request closes" is off, with the way to it (Claude → Settings →
+Claude Code). An account is told once; it is told again only after the setting was seen on in between
+(`warnedOff` in `claude-accounts.json`). `--json` names the accounts just told in `archiveWarnings`. A read-only run
+(`DEPLOYS_READONLY`) tells nothing.
+
 **Archiving is the Claude app's job.** Turn on "Auto-archive sessions when their pull request closes" (Settings →
 Claude Code) once in each account; the app then archives a session when its pull request merges or closes, also
 while it keeps running. Deploy Center does not edit the app's session files: they are private app state and an edit

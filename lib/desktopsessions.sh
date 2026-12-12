@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # lib/desktopsessions.sh — `deploys desktop-sessions [--json]`: the Code sessions of the Claude desktop app, for every
-# account signed in on this Mac, and which of them are done but still open (not archived). Read-only: it never writes,
-# archives or ends anything. Archiving is the Claude app's own job: "Auto-archive sessions when their pull request
+# account signed in on this Mac, and which of them are done but still open (not archived). It writes only its own
+# claude-accounts.json (what it saw of each account's auto-archive settings); it never archives or ends anything. Archiving is the Claude app's own job: "Auto-archive sessions when their pull request
 # closes" (Settings → Claude Code), once in each account. Bash 3.2.
 #
 # Sources (read-only, docs/LOCAL-SESSIONS.md):
@@ -56,6 +56,41 @@ dsess_nudge() {
   esac
 }
 
+# dsess_conf_set <key> <JSON value>: sets one key of desktop-sessions.json and keeps the others; an unreadable file is
+# left alone (exit 1), so labels written by hand are never lost.
+dsess_conf_set() {
+  local f='{}'
+  if [ -f "$DSESS_CONF" ]; then f="$(jq -c 'if type == "object" then . else error end' "$DSESS_CONF" 2>/dev/null)" || { echo "$DSESS_CONF is not a JSON object; left as it is." >&2; return 1; }; fi
+  mkdir -p "$(dirname "$DSESS_CONF")" || return 1
+  jq --arg k "$1" --argjson v "$2" '.[$k] = $v' <<<"$f" > "$DSESS_CONF.tmp.$$" && mv "$DSESS_CONF.tmp.$$" "$DSESS_CONF"
+}
+
+# Warn when auto-archive after a PR merge is off in a Claude account: warnAutoArchive in desktop-sessions.json, off
+# until turned on. While on, every look at the sessions (the app's every five minutes, or this command) sends one
+# notification per account whose remembered setting is off; it comes again only after the setting was on in between.
+dsess_warn() {
+  case "${1:-status}" in
+    on|off)
+      local v=true; [ "$1" = off ] && v=false
+      dsess_conf_set warnAutoArchive "$v" || return 1
+      echo "Warn when auto-archive after a PR merge is off in a Claude account: $1" ;;
+    status)
+      echo "Warn when auto-archive after a PR merge is off in a Claude account: $(dsess_conf | jq -r 'if .warnAutoArchive then "on" else "off" end')" ;;
+    *) echo "Usage: deploys desktop-sessions warn on|off|status" >&2; return 2 ;;
+  esac
+}
+
+# One notification: af_notify of deploys when it is there (Mac notification and DEPLOYS_NOTIFY_CMD), else the same two
+# ways here (this file also runs on its own). Nothing goes to stdout.
+dsess_notify() {
+  if declare -F af_notify >/dev/null; then af_notify "$1" >/dev/null 2>&1; return 0; fi
+  local m="${1//\"/}"; m="${m//\\/}"   # no quote or backslash can end the AppleScript string
+  [ "${DEPLOYS_NOTIFY:-1}" = 1 ] && command -v osascript >/dev/null 2>&1 \
+    && osascript -e "display notification \"$m\" with title \"Deploy Center\"" >/dev/null 2>&1
+  if [ -n "${DEPLOYS_NOTIFY_CMD:-}" ]; then printf '%s\n' "$1" | DEPLOYS_MESSAGE="$1" bash -c "$DEPLOYS_NOTIFY_CMD" >/dev/null 2>&1; fi
+  return 0
+}
+
 # --idle-hours N, at least 1: "00" would make every session ready to end at once.
 dsess_hours() {
   local v="$1"
@@ -69,8 +104,9 @@ dsess_hours() {
 dsess_conf() {
   local f='{}'
   [ -f "$DSESS_CONF" ] && f="$(jq -c 'if type == "object" then . else {} end' "$DSESS_CONF" 2>/dev/null || echo '{}')"
-  jq -nc --argjson f "$f" --arg o "${DSESS_IDLE_OVERRIDE:-}" '{labels: {}, idleHours: 4, stoppedMin: 10} + $f
+  jq -nc --argjson f "$f" --arg o "${DSESS_IDLE_OVERRIDE:-}" '{labels: {}, idleHours: 4, stoppedMin: 10, warnAutoArchive: false} + $f
     | .stoppedMin |= (if type == "number" and . >= 1 then floor else 10 end)
+    | .warnAutoArchive |= (. == true)
     | .labels |= (if type == "object" then with_entries(select(.value | type == "string")) else {} end)
     | .idleHours |= (if type == "number" and . >= 1 then floor else 4 end)
     | if ($o | length) > 0 then .idleHours = ($o | tonumber) else . end'
@@ -278,6 +314,69 @@ dsess_judge() {  # dsess_judge <files> <live> <agents> <activeOrg> <conf> <now> 
        hint: (if ($accounts | any(.done > 0)) then "Turn on \"Auto-archive sessions when their pull request closes\" (Claude app, Settings → Claude Code) in every account that has done sessions." else null end)}'
 }
 
+# Claude accounts and their auto-archive settings. The desktop app keeps ccAutoArchiveOnPrClose and
+# ccAutoArchiveInactiveDays (claude_desktop_config.json, preferences) for the account signed in now only, so Deploy
+# Center remembers what it saw for each account in claude-accounts.json (config folder): the signed-in account is the
+# one whose session files changed last (within 30 min). Accounts come from the session folders and the per-account keys
+# of the desktop config, so one that was connected before stays listed. Read: these settings, Remote Control, keep awake,
+# scheduled tasks (signed-in account only) and the per-account bypass opt-in; nothing else.
+DSESS_ACCTS="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/claude-accounts.json"
+dsess_desktop_conf() {
+  if [ -n "${DEPLOYS_DESKTOP_SESSIONS_FIXTURE:-}" ]; then cat "$DEPLOYS_DESKTOP_SESSIONS_FIXTURE/desktop_config.json" 2>/dev/null || echo '{}'
+  else cat "$HOME/Library/Application Support/Claude/claude_desktop_config.json" 2>/dev/null || echo '{}'; fi
+}
+dsess_desktop_account() {  # the account folder with the newest session file, if it changed within 30 minutes
+  local base f; base="$(dsess_base)"; [ -d "$base" ] || return 0
+  f="$(find "$base" -mindepth 3 -maxdepth 3 -name 'local_*.json' -mmin -30 -print 2>/dev/null | while IFS= read -r x; do printf '%s\t%s\n' "$(mtime "$x" 2>/dev/null || echo 0)" "$x"; done | sort -rn | head -1 | cut -f2)"
+  [ -n "$f" ] || return 0
+  f="${f#"$base"/}"; echo "${f%%/*}"
+}
+dsess_accounts() {  # dsess_accounts <snapshot>: the snapshot with .claudeAccounts added; remembers what it saw
+  local snap="$1" conf acct now mem
+  conf="$(dsess_desktop_conf)"; acct="$(dsess_desktop_account)"; now="$(dsess_now)"
+  mem="$(cat "$DSESS_ACCTS" 2>/dev/null || echo '{}')"; jq -e 'type == "object"' >/dev/null 2>&1 <<<"$mem" || mem='{}'
+  mem="$(jq -c --argjson c "$conf" --argjson s "$snap" --arg a "$acct" --argjson now "$now" '
+    (([$s.accounts[]?.id] + ([$c.preferences // {} | to_entries[] | select(.key | endswith("ByAccount")) | .value | objects | keys[]]))
+      | map(select(type == "string" and test("^[0-9a-fA-F-]{8,}$"))) | unique) as $ids
+    | (.accounts // {}) as $old
+    | {accounts: (reduce $ids[] as $i ($old; .[$i] = ((.[$i] // {firstSeen: $now}) + {lastSeen: $now})))}
+    | if $a != "" and (.accounts[$a] != null) then
+        .accounts[$a].autoArchive = {onPrClose: ($c.preferences.ccAutoArchiveOnPrClose // false),
+                                     inactiveDays: ($c.preferences.ccAutoArchiveInactiveDays // 0), seenAt: $now}
+        | .accounts[$a].settings = {remoteControl: ($c.preferences.ccRemoteControlDefaultEnabled // false),
+                                    keepAwake: ($c.preferences.keepAwakeEnabled // false),
+                                    scheduledTasks: ($c.preferences.ccdScheduledTasksEnabled // false), seenAt: $now}
+      else . end
+    | reduce ($ids[]) as $i (.; .accounts[$i].bypassAllowed = ($c.preferences.bypassPermissionsOptInByAccount[$i] // null))' <<<"$mem" 2>/dev/null)" || mem='{"accounts":{}}'
+  # The auto-archive warning: due for each account whose setting is off and that was not warned about since it last
+  # changed; warnedOff is cleared once the setting is seen on, so the next change to off is told again. Read-only
+  # runs mark nothing and tell nothing (else they would tell the same again and again).
+  local warn due='[]'
+  warn="$(dsess_conf | jq -r '.warnAutoArchive')"
+  mem="$(jq -c '.accounts |= with_entries(if .value.autoArchive.onPrClose == true then .value |= del(.warnedOff) else . end)' <<<"$mem")"
+  if [ "$warn" = true ] && [ -z "${DEPLOYS_READONLY:-}" ]; then
+    due="$(jq -c '[.accounts | to_entries[] | select(.value.autoArchive.onPrClose == false and .value.warnedOff != true) | .key]' <<<"$mem")"
+    mem="$(jq -c --argjson d "$due" 'reduce $d[] as $i (.; .accounts[$i].warnedOff = true)' <<<"$mem")"
+  fi
+  [ -n "${DEPLOYS_READONLY:-}" ] || { mkdir -p "$(dirname "$DSESS_ACCTS")"; printf '%s\n' "$mem" > "$DSESS_ACCTS.tmp.$$" && mv "$DSESS_ACCTS.tmp.$$" "$DSESS_ACCTS"; }
+  local out line
+  out="$(jq -c --argjson m "$mem" --arg a "$acct" --argjson due "$due" --argjson warn "$warn" '
+    ([.accounts[]? | {key: .id, value: .label}] | from_entries) as $labels
+    | .claudeAccounts = [$m.accounts | to_entries[] | .key as $k | .value as $v
+        | {id: $k, short: ($k | gsub("[^0-9a-fA-F]"; "") | .[0:8]),
+           label: ($labels[$k] // "Account (\($k | gsub("[^0-9a-fA-F]"; "") | .[0:8]))"),
+           active: ($k == $a), lastSeen: $v.lastSeen, autoArchive: ($v.autoArchive // null),
+           settings: ($v.settings // null), bypassAllowed: ($v.bypassAllowed // null)}]
+      | .claudeAccounts |= sort_by(.label)
+      | .warnAutoArchive = $warn
+      | .archiveWarnings = [.claudeAccounts[] | select(.id as $i | $due | index($i) != null) | {id, label}]' <<<"$snap")" || return 1
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    dsess_notify "Claude account $line: auto-archive after a PR merge is off. Turn it on there: Claude → Settings → Claude Code → \"Auto-archive sessions when their pull request closes\"."
+  done < <(jq -r '.archiveWarnings[].label' <<<"$out")
+  printf '%s\n' "$out"
+}
+
 dsess_snapshot() {
   local now files live agents org tails
   now="$(dsess_now)"
@@ -287,7 +386,7 @@ dsess_snapshot() {
   org="$(dsess_active_org)"
   tails="$(jq -r '.[] | select((.prs | length) == 0 or (.prs | any(.state == "OPEN"))) | .cli[]' <<<"$files" | dsess_tails)"
   [ -n "$tails" ] || tails='{}'
-  dsess_judge "$files" "$live" "$agents" "$org" "$(dsess_conf)" "$now" "$tails" "$(dsess_active_account)"
+  dsess_accounts "$(dsess_judge "$files" "$live" "$agents" "$org" "$(dsess_conf)" "$now" "$tails" "$(dsess_active_account)")"
 }
 
 dsess_print() {
@@ -306,6 +405,13 @@ dsess_print() {
       (.sessions[] | select(.state == "stopped") | "  stopped  \(name) — \(.folder) — \(.stopReason)\(if .stopNote then " (\(.stopNote))" else "" end) — open: \(.openUrl)"),
       (.sessions[] | select(.state == "idle" and (.idleHours // 0) >= $ih) | "  idle \(.idleHours | age)  \(name) — \(.folder) (no pull request)"),
       (if .done > 0 then "  Archiving is the Claude app'"'"'s job: turn on \"Auto-archive sessions when their pull request closes\" (Settings → Claude Code) in this account." else empty end)),
+    (if (.claudeAccounts // []) | length > 0 then "", "Settings per Claude account (Claude → Settings → Claude Code; known once the account was signed in):",
+      (.claudeAccounts[] | "  \(.label)\(if .active then "  (signed in now)" else "" end): " +
+        (if .autoArchive == null then "unknown (sign in to this account once in Claude)"
+         else "after PR merge \(if .autoArchive.onPrClose then "ON" else "OFF" end) · inactive \(if .autoArchive.inactiveDays > 0 then "\(.autoArchive.inactiveDays) d" else "never" end)" end)
+        + (if .settings then " · Remote Control \(if .settings.remoteControl then "on" else "off" end) · keep awake \(if .settings.keepAwake then "on" else "off" end) · scheduled tasks \(if .settings.scheduledTasks then "on" else "off" end)" else "" end)
+        + (if .bypassAllowed == null then "" else " · bypass mode \(if .bypassAllowed then "allowed" else "off" end)" end)) else empty end),
+    (if (.archiveWarnings // []) | length > 0 then "", "Warned now (auto-archive after a PR merge is off): \(.archiveWarnings | map(.label) | join(", "))" else empty end),
     (if .activeAmbiguous then "", "Note: the signed-in org appears in several accounts; \"signed in now\" may mark more than one." else empty end),
     (if .totals.closable > 0 then "", "Ready to end (idle \(.idleHours) h or more, done or no pull request, nothing asked): \(.totals.closable). deploys desktop-sessions close  (asks first)" else empty end),
     "",
@@ -396,7 +502,7 @@ dsess_archive() {
       st="$(dsess_archive_status "$snap")"
       n="$(jq '[.[] | select(.state == "pending" and .account_active)] | .[0:20] | length' <<<"$st")"
       [ "$n" -gt 0 ] || { echo "Nothing queued for the signed-in account." >&2; return 1; }
-      printf '%s\n' "Archive these Claude Code sessions of this account, one at a time, with mcp__ccd_session_mgmt__archive_session (session_id = the id; reason = \"finished: pull requests merged or closed\"). Skip any that is running, waiting for me, pinned or has an open pull request, and say why. Do nothing else. Afterwards archive this session with session_id \"self\"." \
+      printf '%s\n' "First show me, in one message, the full list of these Claude Code sessions of this account that can be archived (title and why it is finished), and the ones you will skip (running, waiting for me, pinned or with an open pull request) with the reason. Ask me once: archive all of them? Only after my yes, archive every listed session with mcp__ccd_session_mgmt__archive_session (session_id = the id; reason = \"finished: pull requests merged or closed\"), without asking again for each one. Do nothing else. Afterwards archive this session with session_id \"self\"." \
         "Session ids:" "$(jq -r '[.[] | select(.state == "pending" and .account_active)] | .[0:20][] | "- " + .id' <<<"$st")"
       return 0 ;;
   esac
@@ -437,9 +543,10 @@ desktopsessions_main() {
       if [ "$json" = 1 ]; then echo "$snap"; else dsess_print <<<"$snap"; fi ;;
     config) dsess_conf ;;
     nudge) dsess_nudge "${rest[1]:-status}" ;;
+    warn) dsess_warn "${rest[1]:-status}" ;;
     close) dsess_close ${rest[@]+"${rest[@]:1}"} ;;
     archive) dsess_archive ${rest[@]+"${rest[@]:1}"} ;;
-    *) echo "Usage: deploys desktop-sessions [--json] [--idle-hours N] | close [--idle-hours N] [--yes] | archive <id…>|--finished|--status|--prompt | config | nudge on|off|status" >&2; return 2 ;;
+    *) echo "Usage: deploys desktop-sessions [--json] [--idle-hours N] | close [--idle-hours N] [--yes] | archive <id…>|--finished|--status|--prompt | config | nudge on|off|status | warn on|off|status" >&2; return 2 ;;
   esac
 }
 

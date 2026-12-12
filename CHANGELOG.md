@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `status --watch` takes `--interval 30` and keeps the old table until the new one is there; `guard` and `autofix` take `-n` for `--dry-run`; the help names every `verify` flag and `deploy-changed --wait-for-window`.
+- Claude sessions: a switch (off by default; `deploys desktop-sessions warn on`, `deploys jobs warn-archive on`, or in Settings) sends one notification per Claude account whose "auto-archive after PR merge" is off, with the way to the setting; again only after it was on in between.
 - Tests: the team tests no longer write into the Mac's real deploy history (they failed there, and left made-up entries in it).
 - Website build: a table split by a blank line made `build-docs.py` run for ever; `check-docs.py` now warns about such rows and checks every shell example in the docs.
 - `timeline --platform render` keeps one platform, `timeline --tz Europe/Berlin` shows the times in that zone, and `--grep` no longer escapes letters such as ä.
