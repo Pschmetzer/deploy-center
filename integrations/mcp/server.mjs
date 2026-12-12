@@ -284,9 +284,10 @@ const SECRET_RULES = [
   [/\b(?:sk-[A-Za-z0-9_-]{8,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|glpat-[A-Za-z0-9_-]{8,}|xox[abprs]-[A-Za-z0-9-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{12,}|AIza[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}|rnd_[A-Za-z0-9]{8,}|dop_v1_[A-Za-z0-9]{16,}|nfp_[A-Za-z0-9]{16,}|sbp_[A-Za-z0-9]{16,}|sb_secret_[A-Za-z0-9_-]{8,}|hf_[A-Za-z0-9]{20,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|re_[A-Za-z0-9]{20,}|sntrys_[A-Za-z0-9+/=_-]{20,}|[0-9]{1,9}\|[A-Za-z0-9]{40}|[0-9]{8,10}:[A-Za-z0-9_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]+)/g, "[masked]"],
   // Webhook URLs are secrets by themselves (Slack, Discord, Teams/Power Automate).
   [/https:\/\/(?:hooks\.slack\.com\/services|(?:discord|discordapp)\.com\/api\/webhooks)\/[A-Za-z0-9_\/.-]+/g, "[masked webhook]"],
-  // NAME=value, NAME: value, "name": "value", Authorization: Bearer x, for names that say secret.
+  // NAME=value, NAME: value, "name": "value", Authorization: Bearer x, for names that say secret. Inside JSON text a
+  // quoted value is escaped (API_KEY=\"abc\"): masked whole, not only its backslash.
   // The i flag on the whole rule: JS before Node 23 has no scoped (?i:…).
-  [/\b([A-Za-z0-9_.-]*?(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|[_-]key|accountkey|authorization|auth|credentials?|dsn)["']?\s*[:=]\s*)((?:bearer|basic|token|bot)\s+)?("[^"]*"|'[^']*'|[^\s"',;]+)/gi, "$1$2[masked]"],
+  [/\b([A-Za-z0-9_.-]*?(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|[_-]key|accountkey|authorization|auth|credentials?|dsn)["']?\s*[:=]\s*)((?:bearer|basic|token|bot)\s+)?(\\"(?:(?!\\").)*\\"|"[^"]*"|'[^']*'|(?:[^\s"',;\\]|\\(?!"))+)/gi, "$1$2[masked]"],
   // Bearer x without a name in front (curl -H "Bearer …"), as the app masks it.
   [/\b(bearer)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 [masked]"],
   // Whole cookies, and the signature and credential parts of a signed URL (S3, Azure SAS, GCS).
@@ -400,7 +401,12 @@ const exitNote = (r) => `\n\n[exit ${r.code}${r.stderr.trim() ? `: ${trim(maskSe
 async function textOf(args, { keep = "head", timeoutMs = TIMEOUT_MS, mask = false } = {}) {
   const r = await runDeploys(args, { timeoutMs, keep });
   if (r.timedOut || (r.code !== 0 && !r.stdout.trim())) throw new ToolError(describeFailure(args, r, timeoutMs));
-  const text = mask ? maskSecrets(r.stdout.replace(ANSI, "")) : r.stdout;
+  // JSON is masked value by value (scrub): masking it as text would miss escaped quotes and break the JSON.
+  let text = null;
+  if (mask && !r.cut && /^\s*[[{]/.test(r.stdout)) {
+    try { text = JSON.stringify(scrub(JSON.parse(r.stdout))); } catch { text = null; }
+  }
+  if (text === null) text = mask ? maskSecrets(r.stdout.replace(ANSI, "")) : r.stdout;
   let out = trim(text, { keep, already: r.cut });
   if (r.code !== 0) out += exitNote(r);
   return out;
@@ -409,12 +415,17 @@ async function textOf(args, { keep = "head", timeoutMs = TIMEOUT_MS, mask = fals
 // Every string of a JSON answer, masked and without control or direction characters: commit
 // messages and error texts in it were written by whoever pushed, and this answer is not framed
 // as untrusted data (it must stay plain JSON).
-function scrub(v) {
+// A key that names a secret (VERCEL_TOKEN, apiKey, password, sentryDsn, …): its string value is masked whole, whatever
+// it looks like. Only names that END in the secret word, so tokenSource or keyEnv keep their values.
+const SECRET_KEY = /(?:token|secret|passw(?:or)?d|pwd|api[_-]?key|access[_-]?key|private[_-]?key|[_-]key|credentials?|dsn|cookie|authorization)$/i;
+const SCRUB_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+function scrub(v, key = "") {
   if (typeof v === "string") {
-    return maskSecrets(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f‪-‮⁦-⁩]/g, " ");
+    if (v && key && SECRET_KEY.test(key) && !/^\[masked[^\]]*\]$/.test(v)) return "[masked]";
+    return maskSecrets(v).replace(SCRUB_CHARS, " ");
   }
-  if (Array.isArray(v)) return v.map(scrub);
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrub(x)]));
+  if (Array.isArray(v)) return v.map((x) => scrub(x, key));
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [maskSecrets(k).replace(SCRUB_CHARS, " "), scrub(x, k)]));
   return v;
 }
 
@@ -2178,7 +2189,7 @@ async function startOne(args, platform, name) {
   try {
     return JSON.parse(r.stdout);
   } catch {
-    throw new ToolError(`deploys ${args.join(" ")} did not print JSON: ${trim(r.stdout, { max: 1000 })}`);
+    throw new ToolError(`deploys ${args.join(" ")} did not print JSON: ${trim(maskSecrets(r.stdout), { max: 1000 })}`);
   }
 }
 
@@ -2704,16 +2715,18 @@ server.setRequestHandler(CallToolRequestSchema, async (req, extra) => {
     // JSON answers also as structuredContent (an object, so arrays go under "result").
     if (tool.json) {
       try {
-        const v = JSON.parse(text);
-        return { content: [{ type: "text", text }], structuredContent: v && typeof v === "object" && !Array.isArray(v) ? v : { result: v } };
+        // Every JSON answer scrubbed once more here: journal notes, PR titles and session commands reach many tools.
+        const v = scrub(JSON.parse(text));
+        const clean = JSON.stringify(v, null, text.trim().includes("\n") ? 2 : 0);
+        return { content: [{ type: "text", text: clean }], structuredContent: v && typeof v === "object" && !Array.isArray(v) ? v : { result: v } };
       } catch {
         // The CLI exited 1 with a list (one project could not be read): the JSON is whole, the note follows it.
         const m = text.lastIndexOf("\n\n[exit ");
         if (m > 0) {
           try {
-            const v = JSON.parse(text.slice(0, m));
-            const warnings = [text.slice(m).trim()];
-            return { content: [{ type: "text", text }], structuredContent: v && typeof v === "object" && !Array.isArray(v) ? { ...v, warnings } : { result: v, warnings } };
+            const v = scrub(JSON.parse(text.slice(0, m)));
+            const warnings = [maskSecrets(text.slice(m).trim())];
+            return { content: [{ type: "text", text: `${JSON.stringify(v, null, text.slice(0, m).trim().includes("\n") ? 2 : 0)}\n\n${warnings[0]}` }], structuredContent: v && typeof v === "object" && !Array.isArray(v) ? { ...v, warnings } : { result: v, warnings } };
           } catch { /* not whole JSON either */ }
         }
         // A trimmed or partial answer: the text has it; the schema still wants an object.
