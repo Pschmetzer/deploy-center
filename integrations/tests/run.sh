@@ -179,6 +179,8 @@ case "\$*" in
   "netlify rollback shop") echo '{"id":"nd-0","state":"ready"}' ;;
   "render deploy-json api") echo '{"id":"dep-1","serviceId":"srv-1","state":"created"}' ;;
   "vercel rollback app-web") echo '{"id":"dpl_0","state":"READY"}' ;;
+  "cancel vercel:app-web dpl_1") echo '{"state":"CANCELED"}' ;;
+  "cancel vercel:app-web dpl_done") echo "Vercel: dpl_done is already READY, there is nothing to cancel" >&2; exit 1 ;;
   "render rollback api") echo '{"id":"dep-0","state":"live"}' ;;
   "details me/app aaaa111 main"|"details gitlab.com/grp/sub/app aaaa111 main") cat "$tmp/details-web.json" ;;
   "details gitlab.com/grp/sub/app bbbb222 main") cat "$tmp/details-api.json" ;;

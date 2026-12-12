@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // deploys-mcp: an MCP server (stdio) that wraps the Deploy Center `deploys` CLI.
 //
-// Read-only tools always. deploys_deploy and deploys_rollback exist only with
+// Read-only tools always. deploys_deploy, deploys_rollback and deploys_cancel exist only with
 // DEPLOYS_MCP_ALLOW_DEPLOY=1, and each call acts on exactly one project. Before either one
 // runs, the server itself asks the human (MCP elicitation); a client that cannot ask is refused
 // unless DEPLOYS_MCP_CONFIRM=client. The model alone cannot say yes.
@@ -11,8 +11,8 @@
 // Env:
 //   DEPLOYS_BIN                 path to `deploys` (else the app bundle, else PATH: the same order
 //                               as the VS Code and Raycast add-ons and the Claude Code hook)
-//   DEPLOYS_MCP_ALLOW_DEPLOY    1 = also offer deploys_deploy and deploys_rollback;
-//                               preview = only deploys_deploy, and only preview deploys
+//   DEPLOYS_MCP_ALLOW_DEPLOY    1 = also offer deploys_deploy, deploys_rollback and deploys_cancel;
+//                               preview = only deploys_deploy (preview deploys only) and deploys_cancel
 //   DEPLOYS_MCP_ALLOW_PROJECTS  comma list: only these projects may be deployed or rolled back
 //                               (name or platform:name; default: any)
 //   DEPLOYS_MCP_CONFIRM         how a write is confirmed: "ask" (default: the server asks the human,
@@ -1833,6 +1833,43 @@ if (ALLOW_DEPLOY) {
         });
       },
     },
+    {
+      name: "deploys_cancel",
+      description:
+        "Stop ONE build of a project that is still queued or building (deploys cancel <project> <id>), for example a deploy that was started by mistake " +
+        "or whose start timed out. id is the deploy id deploys_deploy returned. Production stays as it is; a build that already went live is not touched " +
+        "(use deploys_rollback for that). Ask the human first and call only after they said yes. The server then asks the human itself and stops nothing without that yes.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          project: projectProp,
+          id: { type: "string", pattern: ID_RE.source, maxLength: 128, description: "The deploy id, as deploys_deploy returned it (dpl_…, dep-…)." },
+        },
+        required: ["project", "id"],
+        additionalProperties: false,
+      },
+      annotations: { title: "Stop one running build", readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+      json: true,
+      run: async (a) => {
+        const p = checkProject(a.project);
+        const id = checkId(a.id);
+        return oneAtATime(async () => {
+          const { platform, name } = await platformOf(p);
+          if ((await capsOf(platform))?.cancel === false) throw new ToolError(`${platform} cannot stop a build from here. Nothing was changed; stop it in the platform's dashboard.`);
+          allowed(platform, name);
+          await confirmWithHuman(`Stop the build ${id} of ${platform}:${name} now.`, "The build ends; what is live now stays live. Confirm?");
+          // Not counted against the caps: stopping a build starts nothing.
+          const args = ["cancel", `${platform}:${name}`, id];
+          const r = await runDeploys(args, { timeoutMs: WRITE_TIMEOUT_MS });
+          if (r.timedOut || r.code !== 0) throw new ToolError(describeFailure(args, r, WRITE_TIMEOUT_MS));
+          let d = {};
+          try { d = JSON.parse(r.stdout); } catch { /* a provider that prints a line for people */ }
+          // A start that timed out may be the one stopped now: the next deploy need not read the status first.
+          unsure.delete(`${platform}:${name}`);
+          return JSON.stringify({ project: name, platform, id, cancelled: true, state: d?.state ?? null, phase: d?.phase ?? null }, null, 2);
+        });
+      },
+    },
   );
 }
 
@@ -1852,7 +1889,7 @@ const server = new Server(
       "The prompt ship-check walks through plan, notes and risk. " +
       "deploys_simulate and deploys_ledger estimate what auto-deploy costs and what turning it off saved; quote them as estimates (see their method field). " +
       (ALLOW_DEPLOY
-        ? "deploys_deploy and deploys_rollback change live sites: always ask the human first, one project per call. " +
+        ? "deploys_deploy and deploys_rollback change live sites, deploys_cancel stops a build: always ask the human first, one project per call. " +
           "The server also asks the human itself before it starts anything."
         : "This server is read-only: it cannot deploy. Tell the human to deploy in Deploy Center or with `deploys`."),
   },
@@ -1974,7 +2011,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
 server.setRequestHandler(CallToolRequestSchema, async (req, extra) => {
   const tool = tools.find((t) => t.name === req.params.name);
   if (!tool) {
-    const why = /^deploys_(deploy|rollback)$/.test(req.params.name)
+    const why = /^deploys_(deploy|rollback|cancel)$/.test(req.params.name)
       ? (PREVIEW_ONLY
         ? " This server deploys previews only (DEPLOYS_MCP_ALLOW_DEPLOY=preview): there is no rollback."
         : " Deploying is off: the server was started without DEPLOYS_MCP_ALLOW_DEPLOY=1.")

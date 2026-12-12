@@ -112,11 +112,11 @@ check("prompts and resources are offered", info?.capabilities?.prompts && info?.
 }
 const names = await s.names();
 check("lists the read tools", JSON.stringify(names) === JSON.stringify(READ), JSON.stringify(names));
-check("no write tool without DEPLOYS_MCP_ALLOW_DEPLOY", !names.includes("deploys_deploy") && !names.includes("deploys_rollback"), JSON.stringify(names));
+check("no write tool without DEPLOYS_MCP_ALLOW_DEPLOY", !names.includes("deploys_deploy") && !names.includes("deploys_rollback") && !names.includes("deploys_cancel"), JSON.stringify(names));
 {
   // The README's tool table keeps up: every tool the server lists (and the two write tools) has a row.
   const readme = readFileSync(join(here, "..", "mcp", "README.md"), "utf8");
-  const missing = [...names, "deploys_deploy", "deploys_rollback", "deploys_control_send", "deploys_control_abort"].filter((n) => !readme.includes("| `" + n));
+  const missing = [...names, "deploys_deploy", "deploys_rollback", "deploys_cancel", "deploys_control_send", "deploys_control_abort"].filter((n) => !readme.includes("| `" + n));
   check("README: every tool has a row in the table", missing.length === 0, missing.join());
 }
 check("read tools are marked read-only", (await s.tools()).every((t) => t.annotations?.readOnlyHint === true));
@@ -460,6 +460,8 @@ check("logs: a key cut off at the bottom is masked", !r.error && !r.text.include
 
 r = await s.call("deploys_deploy", { project: "app-web" });
 check("a write tool call is refused without the flag", r.error && r.text.includes("DEPLOYS_MCP_ALLOW_DEPLOY"), r.text);
+r = await s.call("deploys_cancel", { project: "app-web", id: "dpl_1" });
+check("cancel without the flag says deploying is off", r.error && r.text.includes("DEPLOYS_MCP_ALLOW_DEPLOY") && !/^cancel /m.test(callLog()), r.text);
 
 writeFileSync(calls, "");
 for (const bad of ["a b", "x;rm -rf /", "$(id)", "--all", "-x", "", "a/b", "../etc", "ä", "x".repeat(101)]) {
@@ -565,6 +567,17 @@ r = await s.call("deploys_rollback", { project: "app-web" });
 d = r.error ? {} : JSON.parse(r.text);
 check("rollback returns the id", d.id === "dpl_0" && d.platform === "vercel", r.text);
 check("rollback asks the human too", /Roll back vercel:app-web/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
+// Stopping a build: one id of one project, after the human's yes.
+writeFileSync(calls, "");
+r = await s.call("deploys_cancel", { project: "app-web", id: "dpl_1" });
+check("cancel stops that build", !r.error && JSON.parse(r.text).cancelled === true && JSON.parse(r.text).state === "CANCELED" && /^cancel vercel:app-web dpl_1$/m.test(callLog()), r.text);
+check("cancel asks the human first", /Stop the build dpl_1 of vercel:app-web/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
+r = await s.call("deploys_cancel", { project: "app-web", id: "dpl_done" });
+check("cancel of a finished build says why", r.error && /already READY/.test(r.text), r.text);
+r = await s.call("deploys_cancel", { project: "app-web", id: "--all" });
+check("cancel: an id that reads as an option is refused", r.error && !/--all/.test(callLog()), r.text);
+r = await s.call("deploys_cancel", { project: "app-web" });
+check("cancel needs an id", r.error, r.text);
 writeFileSync(calls, "");
 r = await s.call("deploys_deploy", { project: "site" });
 check("nothing waiting: no deploy without force", r.error && /force/.test(r.text) && !callLog().includes("deploy-json"), r.text);
@@ -710,7 +723,7 @@ s.stop();
 s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "preview" }, { elicit: yes });
 await s.init();
 const pnames = await s.names();
-check("preview mode: deploy but no rollback tool", pnames.includes("deploys_deploy") && !pnames.includes("deploys_rollback"), JSON.stringify(pnames));
+check("preview mode: deploy and cancel but no rollback tool", pnames.includes("deploys_deploy") && pnames.includes("deploys_cancel") && !pnames.includes("deploys_rollback"), JSON.stringify(pnames));
 r = await s.call("deploys_deploy", { project: "app-web" });
 check("preview mode: production is refused", r.error && /preview/.test(r.text), r.text);
 r = await s.call("deploys_deploy", { project: "app-web", preview: true });
@@ -724,6 +737,8 @@ await s.init();
 writeFileSync(calls, "");
 r = await s.call("deploys_deploy", { project: "site" });
 check("a project outside DEPLOYS_MCP_ALLOW_PROJECTS is refused", r.error && /DEPLOYS_MCP_ALLOW_PROJECTS/.test(r.text) && !callLog().includes("deploy-json"), r.text);
+r = await s.call("deploys_cancel", { project: "site", id: "dpl_9" });
+check("cancel of a project outside DEPLOYS_MCP_ALLOW_PROJECTS is refused", r.error && /DEPLOYS_MCP_ALLOW_PROJECTS/.test(r.text) && !/^cancel /m.test(callLog()), r.text);
 r = await s.call("deploys_deploy", { project: "app-web" });
 check("a listed project deploys", !r.error, r.text);
 r = await s.call("deploys_deploy", { project: "shop", force: true });
