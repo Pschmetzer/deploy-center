@@ -19,6 +19,7 @@ deploy-daily|app.deploycenter.daily|d|schedule daily 09:00|schedule off|deploy-c
 prepare|app.deploycenter.prepare|d|prepare on|prepare off|gets a deploy ready every morning; starts it only when set up with --yes
 autoship|app.deploycenter.autoship|d|autoship on|autoship off|deploys the projects and commit patterns set in autoship.json
 speed|app.deploycenter.speed|d|speed on|speed off|the speed mode: parallel PR rounds without a pause, then deploy and autofix (deploys speed)
+loadguard|cfg:speed.json:loadGuard||speed set loadguard on|speed set loadguard off|steps back while deploys perf says RED: fewer speed workers, conflicts and checks to the cloud or paused
 prs|app.deploycenter.prs|m|prs schedule on|prs schedule off|resolves conflicts and merges your pull requests every 5 minutes (as prs.json allows)
 prs-cloud|cfg:prs.json:cloudResolve||prs set cloudResolve on|prs set cloudResolve off|conflicts deploys prs cannot resolve on this Mac go to your Claude routine, which merges the base and pushes
 autofix|app.deploycenter.autofix||autofix schedule on|autofix schedule off|hands failed builds to your Claude routine, which opens a fix pull request
