@@ -252,6 +252,11 @@ prs_run() {  # prs_run <dry: 1 or "">
   # merge is tried again after two minutes (the next round) instead of six hours.
   local only="${DEPLOYS_PRS_REPO:-}" speed="${DEPLOYS_PRS_SPEED:-}"
   [ -z "$only" ] || [[ "$only" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "DEPLOYS_PRS_REPO is owner/name"
+  # Speed mode on by hand: its parallel rounds do this pass; a slow sequential pass would only hold the lock they need.
+  if [ -z "$dry" ] && [ -z "$speed" ] && [ -z "$only" ] && [ -z "${DEPLOYS_PRS_FORCE:-}" ] \
+     && jq -e '.on == true' "$CONFIG_DIR/speed.json" >/dev/null 2>&1; then
+    echo "deploys prs: speed mode is on, its rounds do this (DEPLOYS_PRS_FORCE=1 to run anyway)."; return 0
+  fi
   mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/prs${only:+.${only//\//__}}"
   job_lock "$lock" || { echo "deploys prs: a pass is running already."; return 0; }
   trap_fn job_unlock "$lock"
