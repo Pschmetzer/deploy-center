@@ -3,6 +3,7 @@
 ## Unreleased
 
 - MCP server: secrets inside JSON answers are masked value by value: an escaped value (`API_KEY=\"…\"`) no longer slips through, a value under a key that names a secret (`apiToken`, `STRIPE_SECRET`) is masked whole, and every JSON answer is cleaned once more (zero-width characters too).
+- Docker scheduler: a job like `deploys freeze --json clear` (or `add`) is refused when the schedule is read (it changed the deploy window before); `out=` files can be read by a web server (mode from umask, not 0600); the ping URL goes to curl on stdin, not its command line; the heartbeat is written whole, so the healthcheck never reads it empty.
 - MCP server: prompts `incident`, `weekly-review` and `morning-briefing` (all read-only), and the project argument of prompts and resource templates completes from `deploys list`.
 - `deploys local-sessions overlaps` names Claude sessions in different worktrees of one repo that changed the same files, before it becomes a merge conflict.
 - `deploys control alert --budget-min N` tells you once about each Claude Code session that runs longer than N minutes (it is only told, never ended).
