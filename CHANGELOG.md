@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `status --watch` takes `--interval 30` and keeps the old table until the new one is there; `guard` and `autofix` take `-n` for `--dry-run`; the help names every `verify` flag and `deploy-changed --wait-for-window`.
+- Autofix: `deploys autofix persist on` (switch in Settings > Claude > Autofix, off by default) hands a build over again when its Claude session opened no fix PR in 90 minutes, until it is green. The hand-over and the reason in the app carry the real error line (`error TS…`, `ESLint found too many warnings`), not the first `npm warn ERESOLVE`.
 - Claude sessions: a switch (off by default; `deploys desktop-sessions warn on`, `deploys jobs warn-archive on`, or in Settings) sends one notification per Claude account whose "auto-archive after PR merge" is off, with the way to the setting; again only after it was on in between.
 - Tests: the team tests no longer write into the Mac's real deploy history (they failed there, and left made-up entries in it).
 - Website build: a table split by a blank line made `build-docs.py` run for ever; `check-docs.py` now warns about such rows and checks every shell example in the docs.
