@@ -53,3 +53,12 @@ import Foundation
     expect("32-7 masked", SessionControlText.sentCopy("use ghp_abcdefghijklmnopqrstuvwxyz0123") ?? "nil", "use [GITHUB TOKEN]")
     expect("32-7 empty", SessionControlText.sentCopy(" ") ?? "nil", "nil")
 }
+
+@MainActor func suite_round32_sortkeys() {
+    // 8: step through the orders, wrapping; every order the list knows.
+    expect("32-8 next", SessionControlText.nextSort("folder", by: 1), "idle")
+    expect("32-8 wraps", SessionControlText.nextSort("memory", by: 1), "folder")
+    expect("32-8 back wraps", SessionControlText.nextSort("folder", by: -1), "memory")
+    expect("32-8 unknown", SessionControlText.nextSort("x", by: 1), "folder")
+    expect("32-8 listed", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys.contains("⌘]") }.count, 1)
+}
