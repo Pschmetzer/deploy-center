@@ -73,6 +73,13 @@ date, and off again below half of that; `deploys speed status` says why it is on
 the load. `deploys speed off` removes the launchd job `app.deploycenter.speed` (a job of that name written by hand is
 replaced by `speed on` and removed by `speed off`).
 
+When the speed mode only waits because the load is high (many Claude Code sessions at once), `deploys speed focus on --yes`
+(in the app: "Clear the Mac for the speed mode" in Settings or the menu) makes room. It asks the speed job, not the
+command itself, to quit the Claude app (busy sessions get up to 3 minutes to finish their turn; transcripts and files stay)
+and to end Claude Code sessions in a terminal (`claude --resume <id>` continues them; `focus status` lists the commands).
+Once the backlog is 0, or two rounds in a row that the brake did not hold brought nothing, it opens the apps again and
+turns speed off if focus turned it on. `focus off` does that at once; `focus apps Claude,OtherApp` names more apps to quit.
+
 ## Repos without CI
 
 For a repo that runs no CI (GitHub Actions turned off to save money), this Mac does the check:

@@ -459,6 +459,9 @@ the claude CLI that deploys desktop\-sessions asks for the signed\-in account (d
 .B DEPLOYS_PRS_REPO, DEPLOYS_PRS_REPORT, DEPLOYS_PRS_STATE_FILE, DEPLOYS_PRS_SPEED
 set by deploys speed for its workers: one repo (owner/name, with its own lock), the GitHub answer the round read, the worker's state file, and 1 for no caps and several merges per base
 .TP
+.B DEPLOYS_SPEED_FOCUS_APPS_DIR, DEPLOYS_SPEED_FOCUS_GRACE, DEPLOYS_SPEED_FOCUS_WAIT
+deploys speed focus (tests): where apps are looked up (default /Applications and ~/Applications), the seconds busy sessions get (default 180) and the seconds an app gets to quit (default 60)
+.TP
 .B DEPLOYS_SPEED_CPUS, DEPLOYS_SPEED_LOAD, DEPLOYS_SPEED_MAX, DEPLOYS_SPEED_IDLE, DEPLOYS_SPEED_DIR
 deploys speed: the number of cores and the load to assume (tests), the longest stretch of rounds one job start runs (default 3000 s), the wait after a round with nothing to do (default 30 s), and the workers' folder (set by the round)
 .TP
