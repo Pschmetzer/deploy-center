@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- MCP server: the `ship-check` prompt also reads the deploy freeze and the CI of each branch head; new prompt `post-deploy-check` (went it live, runtime errors since, roll back or not); `fix-failed-build` reads the build log instead of `deploys_explain`.
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
 
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.

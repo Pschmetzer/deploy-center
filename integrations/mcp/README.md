@@ -159,9 +159,17 @@ every project, so they can take a minute or two, and have their own timeout
 
 ## Prompt and resources
 
-- Prompt **`ship-check`** (optional argument `project`): asks the agent to call `deploys_plan`, then
-  `deploys_notes` and `deploys_risk` per project, and to answer "ship now / check first / wait" in a
-  few lines. It deploys nothing. In Claude Code it shows up as `/mcp__deploys__ship-check`.
+- Prompt **`ship-check`** (optional argument `project`): asks the agent to call `deploys_freeze`,
+  `deploys_plan`, then `deploys_notes`, `deploys_risk` and `deploys_ci` per project, and to answer
+  "ship now / check first / wait" in a few lines (never "ship now" while deploys are closed or CI is
+  red). It deploys nothing. In Claude Code it shows up as `/mcp__deploys__ship-check`.
+- Prompt **`fix-failed-build`** (`project`): the first error of the newest build log and the smallest
+  fix. Changes nothing.
+- Prompt **`rollback-check`** (`project`): roll back, wait or fix forward, from the newest deploys
+  and the build state. Rolls back nothing.
+- Prompt **`post-deploy-check`** (`project`): after a deploy, whether it went live (`deploys_status`,
+  `deploys_history`) and whether the runtime log shows errors since; "live and fine / watch it /
+  roll back". Changes nothing.
 - Resources **`deploys://changed`** and **`deploys://status`**: the JSON of `deploys changed --json`
   and `deploys status --json`, for clients that attach resources without a tool call.
 
