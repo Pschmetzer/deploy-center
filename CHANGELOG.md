@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- MCP server: a deploy whose call the client cancels while the human is asked starts nothing, even after a late yes; with `DEPLOYS_MCP_ALLOW_DEPLOY=preview`, `deploys_cancel` stops only builds the server started; a busy start log refuses the start instead of skipping the hourly cap.
 - MCP server: secrets inside JSON answers are masked value by value: an escaped value (`API_KEY=\"…\"`) no longer slips through, a value under a key that names a secret (`apiToken`, `STRIPE_SECRET`) is masked whole, and every JSON answer is cleaned once more (zero-width characters too).
 - Docker scheduler: a job like `deploys freeze --json clear` (or `add`) is refused when the schedule is read (it changed the deploy window before); `out=` files can be read by a web server (mode from umask, not 0600); the ping URL goes to curl on stdin, not its command line; the heartbeat is written whole, so the healthcheck never reads it empty.
 - MCP server: prompts `incident`, `weekly-review` and `morning-briefing` (all read-only), and the project argument of prompts and resource templates completes from `deploys list`.
