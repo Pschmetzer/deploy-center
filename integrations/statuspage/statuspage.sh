@@ -259,6 +259,9 @@ texts='{
 L="$(jq -c --arg l "$(jq -r .lang <<<"$cfg")" --argjson o "$(jq -c .texts <<<"$cfg")" '.[$l] + $o' <<<"$texts")"
 
 mkdir -p "$out"
+# The files are made in a folder of their own inside --out and moved over at the end, each with one mv: a web
+# server never serves a half-written page, and a step that fails leaves the old page as it was.
+stage="$(mktemp -d "$out/.statuspage.XXXXXX")"; trap 'rm -f "$tmp_hist"; rm -rf "$stage"' EXIT
 # status.json is the source for the page and the feed.
 jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson t "$timeline" --argjson all "$allrows" --argjson L "$L" --argjson now "$now" '
   def updated: $L.updated;
@@ -296,7 +299,7 @@ jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson 
              deployDays: ([$bars[] | select(.live > 0)] | length), bars: $bars} end)}],
    maintenance: [$maint[] | . as $m | {id: (.id // ((.title | slug) + "-" + (.start | strftime("%Y%m%d")))), title, note, start, end, state,
                   projects: [$p[] | . as $pv | select($m | concerns($pv)) | .label]}],
-   timeline: [$t[] | {name: .label, platform, result, at, seconds}]}' > "$out/status.json"
+   timeline: [$t[] | {name: .label, platform, result, at, seconds}]}' > "$stage/status.json"
 
 # --- index.html: one file, no external assets, light and dark, readable on a phone ---
 jq -r --arg css "$(cat "$here/page.css")" --argjson L "$L" '
@@ -365,14 +368,14 @@ jq -r --arg css "$(cat "$here/page.css")" --argjson L "$L" '
   # Local time where scripts run; the UTC text stays where they do not.
   "<script>for(const t of document.querySelectorAll(\"time\")){const d=new Date(t.dateTime);if(!isNaN(d))t.textContent=d.toLocaleString([], {dateStyle:\"medium\",timeStyle:\"short\"})}document.querySelector(\"footer\").textContent=\($L.footer | tojson | gsub("<"; "\\u003c"));"
     + "const s=document.querySelector(\".stale\");if(s){const h=(Date.now()/1000-Number(s.dataset.generated))/3600;if(h>=Number(s.dataset.hours)){s.textContent=(h>=48?s.dataset.textDays:s.dataset.text).replace(\"{n}\",String(Math.floor(h>=48?h/24:h)));s.hidden=false}}</script>",
-  "</body></html>"' "$out/status.json" > "$out/index.html"
+  "</body></html>"' "$stage/status.json" > "$stage/index.html"
 
 # strict: the script moves into status.js, and the page says what it may load. Not used when strict is off.
 if [ "$(jq -r '.strict' <<<"$cfg")" = true ]; then
-  sed -n 's#.*<script>\(.*\)</script>.*#\1#p' "$out/index.html" > "$out/status.js"
+  sed -n 's#.*<script>\(.*\)</script>.*#\1#p' "$stage/index.html" > "$stage/status.js"
   sed -e 's#<script>.*</script>#<script src="status.js"></script>#' \
       -e "s#<meta charset=\"utf-8\">#<meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src data:; base-uri 'none'; form-action 'none'\"><meta name=\"robots\" content=\"noindex\">#" \
-      "$out/index.html" > "$out/index.html.tmp" && mv "$out/index.html.tmp" "$out/index.html"
+      "$stage/index.html" > "$stage/index.html.tmp" && mv "$stage/index.html.tmp" "$stage/index.html"
 fi
 
 # --- the feeds: one list of entries, written as Atom (feed.xml) and as JSON Feed 1.1 (feed.json) ---
@@ -426,7 +429,7 @@ jq -r --argjson L "$L" "$entries_jq"'
     "    <summary type=\"text\">\(.summary | x)</summary>",
     (if $link != "" then "    <link href=\"\($link | x)\"/>" else empty end),
     "  </entry>"),
-  "</feed>"' "$out/status.json" > "$out/feed.xml"
+  "</feed>"' "$stage/status.json" > "$stage/feed.xml"
 
 # --- feed.json: JSON Feed 1.1 (https://jsonfeed.org/version/1.1), the same entries and ids ---
 jq --argjson L "$L" "$entries_jq"'
@@ -436,6 +439,8 @@ jq --argjson L "$L" "$entries_jq"'
   + (if $link != "" then {home_page_url: $link, feed_url: ($link + "feed.json")} else {} end)
   + {items: ([entries($L)] | sort_by(-.updated) | map({id, title, content_text: .summary,
        date_published: (.published | todate), date_modified: (.updated | todate), tags: [.tag]}
-       + (if $link != "" then {url: $link} else {} end)))}' "$out/status.json" > "$out/feed.json"
+       + (if $link != "" then {url: $link} else {} end)))}' "$stage/status.json" > "$stage/feed.json"
 
+# status.json first (the page's source), the page last; status.js before the page that loads it.
+for f in status.json feed.xml feed.json status.js index.html; do [ ! -f "$stage/$f" ] || mv -f "$stage/$f" "$out/$f"; done
 echo "$(jq '.projects | length' "$out/status.json") project(s), $(jq '.timeline | length' "$out/status.json") deploy(s) in $out/"

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Status page and badges: files are written whole (temp file, then one move), so a web server never serves half a page or badge and a run that fails keeps the old page; `badge/stats.sh --project` with a digest that has no project list no longer writes a green "0 %" badge.
 - MCP server: a deploy whose call the client cancels while the human is asked starts nothing, even after a late yes; with `DEPLOYS_MCP_ALLOW_DEPLOY=preview`, `deploys_cancel` stops only builds the server started; a busy start log refuses the start instead of skipping the hourly cap.
 - Raycast menu bar and Alfred filter: ignored and snoozed projects no longer count as waiting (they read `deploys changed`, as Waiting Deploys and VS Code do); Raycast says "12+ commits" when a count is unknown.
 - VS Code: **Show Recent Deploys** lists the last 7 days of the journal (this repo's projects when the folder matches one); an entry opens its project's actions.
