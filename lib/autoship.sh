@@ -6,10 +6,15 @@
 #
 # $CONFIG_DIR/autoship.json (the app's Settings > Deploy & guard writes it):
 #   {"projects":["vercel/site"], "patterns":["^docs:", "Approved-by: release-bot"],
-#    "intervalMinutes":15, "quietMinutes":10, "maxPerDay":3, "notify":true}
+#    "intervalMinutes":15, "quietMinutes":10, "maxPerDay":3, "notify":true,
+#    "authors":["octo-dev"], "requireVerified":true}
 # patterns are regular expressions tested on the FULL commit message (^ is the start of the message). A project
 # is deployed only when every waiting commit matches one, the preview says ok, the newest commit is quietMinutes
-# old and the day's limit is not reached. No patterns: nothing is deployed. The deploy is `deploys deploy
+# old and the day's limit is not reached. No patterns: nothing is deployed. A pattern is only text: whoever can
+# push can write it. "authors" (GitHub logins) and "requireVerified" are optional and strict when present: every
+# waiting commit must be by a listed login, or carry a signature GitHub verified. With both, the committer must be
+# listed too (or be GitHub's own web-flow), since the author of a commit is just an email anyone can set.
+# The deploy is `deploys deploy
 # <platform>:<name> --sha <the commit that was checked>`; nothing at the host is switched on.
 # autoship-state.json keeps the count of the day, the commit last started per project and the last runs.
 # Sourced by deploys; uses job_on, job_off, job_plist, job_missing, af_notify, atomic_write, require_write,
@@ -24,6 +29,7 @@ autoship_state_file() { echo "$CONFIG_DIR/autoship-state.json"; }
 
 # The config with its defaults. A file that is not an object is an error, never "the defaults": a half-written
 # file must not deploy. Empty or non-text patterns are dropped (an empty one would match every commit).
+# authors and requireVerified fail closed: a present key with a wrong value never means "not checked".
 autoship_config() {
   local f c; f="$(autoship_file)"
   c='{}'; [ ! -f "$f" ] || c="$(cat "$f")"
@@ -35,6 +41,9 @@ autoship_config() {
        intervalMinutes: (.intervalMinutes | num(15; 5; 1440)),
        quietMinutes: (.quietMinutes | num(10; 0; 1440)),
        maxPerDay: (.maxPerDay | num(3; 0; 50)),
+       authors: (if has("authors") | not then null
+                 else [.authors | arrays | .[] | strings | select(test("^[A-Za-z0-9][A-Za-z0-9-]*(\\[bot\\])?$")) | ascii_downcase] | unique end),
+       requireVerified: (has("requireVerified") and .requireVerified != false),
        notify: (.notify != false)}' 2>/dev/null <<<"$c"
 }
 
@@ -47,7 +56,8 @@ autoship_state() {  # autoship_state <today>: the state; counts of another day a
 }
 
 # The pure decision: autoship_decide <facts JSON> <config JSON> <deploys today> <commit last started> <now>.
-# facts: {changed, building, problem, headSha, compare:{status, total, commits:[{sha, message, at}]}, preview}.
+# facts: {changed, building, problem, headSha, compare:{status, total,
+#         commits:[{sha, message, at, author, committer, verified}]}, preview}.
 # One object {deploy, code, detail, reason}; deploy is true for the code "deploy" only.
 autoship_decide() {
   jq -nc --argjson f "$1" --argjson cfg "$2" --argjson today "$3" --arg tried "$4" --argjson now "$5" '
@@ -73,8 +83,18 @@ autoship_decide() {
       else
         [$c[] | select((.message // "") as $m | any($pats[]; . as $p | $m | test($p)) | not)] as $other
         | ($c | map((.at // "") | when) | max) as $newest
+        | ($cfg.authors) as $who
+        | [$c[] | select($who != null and (((.author // "") | ascii_downcase) as $a
+             | ((.committer // "") | ascii_downcase) as $m
+             | ($who | index($a) | not)
+               or ($cfg.requireVerified == true and $m != "web-flow" and ($who | index($m) | not))))] as $foreign
+        | [$c[] | select($cfg.requireVerified == true and .verified != true)] as $unsigned
         | if ($other | length) > 0 then
             out("unmatched"; ($other[0].sha[0:7]); "\($other | length) of \($c | length) commits match no pattern (first: \($other[0].sha[0:7]))")
+          elif ($foreign | length) > 0 then
+            out("unknown-author"; ($foreign[0].sha[0:7]); "\($foreign | length) of \($c | length) commits are not by a listed author (first: \($foreign[0].sha[0:7]))")
+          elif ($unsigned | length) > 0 then
+            out("unverified"; ($unsigned[0].sha[0:7]); "\($unsigned | length) of \($c | length) commits have no verified signature (first: \($unsigned[0].sha[0:7]))")
           elif $now - $newest < $cfg.quietMinutes * 60 then
             (((($newest + $cfg.quietMinutes * 60 - $now) / 60) | ceil) as $m
              | out("quiet"; "\($m)"; "the newest commit is too fresh, \($m) min of quiet time left"))
@@ -101,7 +121,8 @@ autoship_facts() {
   else
     # Uncached, and up to the very commit that would be deployed. GitHub lists 250 commits at most.
     cmp="$(gh api "repos/$repo/compare/$last...$head" </dev/null 2>/dev/null \
-      | jq -c '{status, total:.total_commits, commits:[.commits[] | {sha, message:.commit.message, at:.commit.committer.date}]}' 2>/dev/null)" || cmp=null
+      | jq -c '{status, total:.total_commits, commits:[.commits[] | {sha, message:.commit.message, at:.commit.committer.date,
+          author:(.author.login? // null), committer:(.committer.login? // null), verified:(.commit.verification.verified? == true)}]}' 2>/dev/null)" || cmp=null
     prev="$("$SELF" preview "$plat:$name" --json </dev/null 2>/dev/null | jq -c . 2>/dev/null)" || prev=null
   fi
   # A locked project (deploys lock) is not in the preview, and `deploy` would refuse it: that must not count
@@ -212,6 +233,9 @@ autoship_status() {
   jq -r '"autoship: \(if .scheduled then "on, every \(.config.intervalMinutes) min" else "off" end)",
     "  projects: \(if (.config.projects | length) == 0 then "none" else .config.projects | join(", ") end)",
     "  patterns: \(if (.config.patterns | length) == 0 then "none (nothing is deployed)" else .config.patterns | join("  |  ") end)",
+    (if .config.authors == null and (.config.requireVerified | not) then "  approval: commit message only (anyone with push rights can write it; see authors and requireVerified)"
+     else "  authors: \(if .config.authors == null then "any (not checked)" elif (.config.authors | length) == 0 then "no valid login (nothing is deployed)" else .config.authors | join(", ") end)",
+          "  signed commits: \(if .config.requireVerified then "required" else "not required" end)" end),
     "  quiet time \(.config.quietMinutes) min, at most \(.config.maxPerDay) a project a day",
     (.runs[0:10][] | "  \(.at | strflocaltime("%m-%d %H:%M"))  \(.project)  \(.code): \(.reason)")' <<<"$out"
 }

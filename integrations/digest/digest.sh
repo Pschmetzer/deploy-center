@@ -161,9 +161,10 @@ done
 
 digest="$(jq -s --arg date "$today" --arg title "$title" --argjson partial "$partial" '
   {date:$date, title:$title, partial:$partial, projects:.,
-   # A name on two platforms is listed as platform:name (approve-deploy.yml reads that form). A name
+   # A name on two platforms is listed as platform:name (approve-deploy.yml reads that form), so is a project
+   # named "all" (alone, "all" means everything waiting). A name
    # with other characters cannot be approved by name and is left out (said on stderr below).
-   names:(. as $all | map(.name as $n | (if (($all | map(select(.name == $n)) | length) > 1) and .platform then "\(.platform):\($n)" else $n end)
+   names:(. as $all | map(.name as $n | (if ((($all | map(select(.name == $n)) | length) > 1) or $n == "all") and .platform then "\(.platform):\($n)" else $n end)
             | select(test("^([a-z0-9]+:)?[A-Za-z0-9._-]+$")))
           | reduce .[] as $x ([]; if index($x) then . else . + [$x] end)),
    # Distinct pull requests (two projects of one repo share them), not one per project.
