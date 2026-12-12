@@ -595,6 +595,25 @@ async function platformOf(project) {
   throw new ToolError(`No project or service named "${name}"${want ? ` on ${want}` : ""} was found.`);
 }
 
+// deploys_insight: the journal's analyses. days: the default (null = takes none); project: takes --project
+// (or a positional name for trend); exit1: exit 1 means "found something", not a failure.
+const INSIGHTS = {
+  failing: { days: null, args: () => ["failing"], exit1: true },
+  flaky: { days: 30, args: (d) => ["flaky", "--days", String(d)] },
+  slowbuilds: { days: 30, args: (d) => ["slowbuilds", "--days", String(d)] },
+  buildtimes: { days: 30, project: true, args: (d, p) => ["buildtimes", "--days", String(d), ...(p ? ["--project", p] : [])] },
+  besttime: { days: 90, args: (d) => ["besttime", "--days", String(d)] },
+  overdue: { days: 180, args: (d) => ["overdue", "--days", String(d)], exit1: true },
+  outages: { days: 30, project: true, args: (d, p) => ["outages", "--days", String(d), ...(p ? ["--project", p] : [])] },
+  pairs: { days: 90, args: (d) => ["pairs", "--days", String(d)] },
+  bursts: { days: 90, args: (d) => ["bursts", "--days", String(d)] },
+  "by-platform": { days: 30, args: (d) => ["by-platform", "--days", String(d)] },
+  "after-hours": { days: 30, args: (d) => ["after-hours", "--days", String(d)] },
+  slo: { days: 30, project: true, args: (d, p) => ["slo", "--days", String(d), ...(p ? ["--project", p] : [])], exit1: true },
+  trend: { days: 30, project: true, args: (d, p) => ["trend", ...(p ? [p] : []), "--days", String(d)] },
+  heatmap: { days: 84, project: true, args: (d, p) => ["heatmap", "--weeks", String(Math.ceil(d / 7)), ...(p ? ["--project", p] : [])] },
+};
+
 // ---------- tools ----------
 
 const projectProp = {
@@ -953,6 +972,47 @@ const tools = [
       const args = ["weeks", "--days", String(checkRange(a.days, "days", 7, 90))];
       if (a.project !== undefined && a.project !== null) args.push("--project", checkProject(a.project));
       return textOf([...args, "--json"]);
+    },
+  },
+  {
+    name: "deploys_insight",
+    description:
+      "One of the journal's analyses, as JSON, read-only and offline (the local journal; nothing is asked of a platform). report: " +
+      "failing (projects failing now, and who is on call), flaky (fail and pass again within minutes), slowbuilds (newest builds much slower than usual), " +
+      "buildtimes (median, p90, longest per project), besttime (hours and days that went best and worst, and the next good slot), " +
+      "overdue (projects that usually deploy steadily and have not for long), outages (each outage with start, end and length), " +
+      "pairs (projects often deployed together), bursts (days with far more deploys than usual), by-platform (deploys, failures, median build per platform), " +
+      "after-hours (deploys outside 08–18 and at weekends, failure rate inside and outside), slo (share of working deploys against the goal), " +
+      "trend (deploys a day per project), heatmap (one cell per day). `project` narrows buildtimes, outages, slo, trend and heatmap.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        report: { type: "string", enum: Object.keys(INSIGHTS), description: "Which analysis." },
+        days: { type: "integer", minimum: 1, maximum: 365, description: "How many days to look back (default per report: 30; besttime, pairs, bursts 90; overdue 180; heatmap 84). Not for failing." },
+        project: { type: "string", description: "Only this project (buildtimes, outages, slo, trend, heatmap)." },
+      },
+      required: ["report"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Journal analyses", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => {
+      const def = INSIGHTS[a.report];
+      if (!def) throw new ToolError(`report must be one of: ${Object.keys(INSIGHTS).join(", ")}.`);
+      if (a.days !== undefined && def.days === null) throw new ToolError(`${a.report} takes no days.`);
+      const days = def.days === null ? null : checkRange(a.days, "days", def.days, 365);
+      let project = null;
+      if (a.project !== undefined && a.project !== null) {
+        if (!def.project) throw new ToolError(`${a.report} cannot be narrowed to one project; leave project out.`);
+        project = checkProject(a.project);
+      }
+      const args = def.args(days, project);
+      const r = await runDeploys([...args, "--json"]);
+      if (r.timedOut || (r.code !== 0 && !r.stdout.trim())) throw new ToolError(describeFailure(args, r));
+      // failing, overdue and slo exit 1 when they found something: that is their answer, not an error.
+      let out = trim(maskSecrets(r.stdout.replace(ANSI, "")), { already: r.cut });
+      if (r.code !== 0 && !(r.code === 1 && def.exit1)) out += exitNote(r);
+      return out;
     },
   },
   {
