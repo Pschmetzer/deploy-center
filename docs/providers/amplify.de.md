@@ -156,7 +156,8 @@ Amplify Hosting hat für Branches, die aus Git gebaut werden, kein sofortiges Zu
 startet einen neuen `RELEASE`-Job mit dem Commit eines früheren Builds (`start-job --commit-id`). Ohne
 Ziel nimmt es den neuesten erfolgreichen Build, dessen Commit sich vom live laufenden unterscheidet;
 ein neuer Build desselben Commits wird also übersprungen. Es ist ein voller Build und **kostet
-Build-Minuten** wie jeder andere.
+Build-Minuten** wie jeder andere. `deploys rollback <project> --dry-run` nennt diesen Build vorher
+(Job-ID, Commit, Alter, den live laufenden) und startet nichts.
 
 ## Grenzen
 

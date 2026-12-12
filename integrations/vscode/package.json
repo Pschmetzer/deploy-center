@@ -110,6 +110,18 @@
         "icon": "$(copy)"
       },
       {
+        "command": "deployCenter.showChanges",
+        "title": "%command.showChanges%",
+        "category": "Deploy Center",
+        "icon": "$(git-compare)"
+      },
+      {
+        "command": "deployCenter.snooze",
+        "title": "%command.snooze%",
+        "category": "Deploy Center",
+        "icon": "$(clock)"
+      },
+      {
         "command": "deployCenter.copyNotes",
         "title": "%command.copyNotes%",
         "category": "Deploy Center"
@@ -117,6 +129,12 @@
       {
         "command": "deployCenter.rollbackPreview",
         "title": "%command.rollbackPreview%",
+        "category": "Deploy Center",
+        "icon": "$(history)"
+      },
+      {
+        "command": "deployCenter.recent",
+        "title": "%command.recent%",
         "category": "Deploy Center",
         "icon": "$(history)"
       },
@@ -191,6 +209,11 @@
           "command": "deployCenter.deployRepo",
           "when": "view == deployCenter.projects && deployCenter.repoWaiting",
           "group": "navigation"
+        },
+        {
+          "command": "deployCenter.recent",
+          "when": "view == deployCenter.projects",
+          "group": "navigation@2"
         }
       ],
       "view/item/context": [
@@ -243,6 +266,16 @@
           "command": "deployCenter.copyForAi",
           "when": "view == deployCenter.projects && viewItem =~ /project/",
           "group": "3_log@2"
+        },
+        {
+          "command": "deployCenter.showChanges",
+          "when": "view =~ /^deployCenter\\./ && viewItem =~ /waiting/",
+          "group": "4_notes@1"
+        },
+        {
+          "command": "deployCenter.snooze",
+          "when": "view =~ /^deployCenter\\./ && viewItem =~ /waiting/",
+          "group": "4_notes@2"
         },
         {
           "command": "deployCenter.copyNotes",

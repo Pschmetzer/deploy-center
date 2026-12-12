@@ -33,8 +33,9 @@ deploys railway deploy <service> --yes
 Das ist Railways Redeploy des neuesten Deployments des Service (dieselbe Quelle, neu gebaut). Das neue Deployment wird ein paarmal gesucht (`DEPLOYS_RAILWAY_POLLS`, Standard 5, 2 s Abstand); steht es noch nicht in der Liste, hat die Antwort keine ID und sagt das, und `deploys railway latest <service>` zeigt es später. `--sha`, `--preview` und `--no-cache` werden abgelehnt.
 
 - `deploys railway cancel <service> <deployment id>` bricht ein Deployment ab, das wartet oder baut.
-- `deploys railway rollback <service>` geht zurück auf das neueste Deployment, das älter ist als das aktuelle und bei dem Railway es noch erlaubt (`canRollback`).
+- `deploys railway rollback <service>` geht zurück auf das neueste Deployment, das älter ist als das aktuelle und bei dem Railway es noch erlaubt (`canRollback`). `deploys rollback <service> --dry-run` nennt es vorher und ändert nichts.
 - `deploys railway logs <service> 100 [deployment id]` zeigt das Ende des Build-Logs.
+- `deploys history <service> [n]` listet die neuesten Deployments (höchstens 100) mit Zeit, Zustand, Commit und, wo Railway ihn nennt, dem Anlass; auch mit `--json`. Railway nennt keine Endzeit, daher bleibt die Build-Dauer `-`.
 
 ## Weitere Befehle
 

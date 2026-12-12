@@ -12,6 +12,8 @@ German: [REPOS.de.md](REPOS.de.md)
 ```bash
 deploys repos status            # fetch, then what each checkout is and what a sync would do; nothing changes
 deploys repos sync --yes        # do it (without --yes: the same report as status)
+deploys repos status --only needs-hand   # show one state only (also --name <repo>: that checkout only)
+deploys repos unpushed          # local branches whose commits are on no remote and not merged
 deploys repos last --json       # the last result, without git or network (the app and the MCP server read it)
 deploys repos schedule on       # every 30 minutes and at login, at low priority (a LaunchAgent)
 deploys repos schedule off
@@ -47,11 +49,12 @@ whose branch is merged is removed with `git worktree remove` (no `--force`) and 
 `repos.json` in the config folder (optional):
 
 ```json
-{"roots": ["~/Code"], "repos": ["~/other/project"], "skip": ["some-repo"]}
+{"roots": ["~/Code"], "repos": ["~/other/project"], "skip": ["some-repo", "archive-*"], "depth": 2}
 ```
 
 Without it the `roots` of `clean.json`, without that `~/Documents/Claude`. A repo is a folder directly under a root with
 a `.git` folder; a linked worktree belongs to its main checkout.
+`"depth": 2` (up to 4) also looks one folder further down (`~/Code/org/repo`); `skip` takes names, paths and patterns.
 
 ## Left-behind work and its rescue
 

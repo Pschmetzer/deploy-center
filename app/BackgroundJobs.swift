@@ -1,0 +1,266 @@
+// Deploy Center — Settings > Deploy & guard: every automatic part with its switch, so nothing has to be done by hand in a
+// launchd file or a JSON file. The automatic deploy (off, every 15/30/60 minutes, or daily at a time) reads
+// `deploys schedule status --json`; the list of background jobs reads `deploys jobs --json` and switches one with
+// `deploys jobs <name> on|off`. All of them are off until turned on here or in the terminal; this view only calls the script.
+
+import SwiftUI
+import AppKit
+
+/// One row of `deploys jobs --json`. Every field but the name is optional, so an older or newer script still decodes.
+struct BackgroundJob: Decodable, Identifiable, Equatable {
+    let name: String
+    let enabled: Bool?
+    let deploys: Bool?
+    let merges: Bool?
+    let what: String?
+    var id: String { name }
+
+    /// The job in the app's language; a job this app does not know yet keeps the script's English text.
+    var title: String {
+        switch name {
+        case "deploy-every": return L("Deploy changes every 15 min to 24 h", "Änderungen alle 15 Min. bis 24 Std. deployen")
+        case "deploy-daily": return L("Deploy changes once a day", "Änderungen einmal am Tag deployen")
+        case "prepare": return L("Prepare a deploy every morning", "Jeden Morgen einen Deploy vorbereiten")
+        case "autoship": return L("Autoship (deploy matching commits by itself)", "Autoship (passende Commits selbst deployen)")
+        case "speed": return L("Speed mode (parallel PR rounds, then deploy)", "Speed-Modus (parallele PR-Runden, dann deployen)")
+        case "prs": return L("Pull requests: resolve and merge every 5 minutes", "Pull Requests: alle 5 Minuten lösen und mergen")
+        case "autofix": return L("Autofix: hand failed builds to Claude", "Autofix: fehlgeschlagene Builds an Claude geben")
+        case "tasks": return L("Scheduled Claude tasks", "Geplante Claude-Aufgaben")
+        case "guard": return L("Auto-deploy guard every 30 minutes", "Auto-Deploy-Wächter alle 30 Minuten")
+        case "nightly": return L("Nightly check of every repo", "Nächtliche Prüfung aller Repos")
+        case "morning": return L("Morning report", "Morgenbericht")
+        case "repos": return L("Keep checkouts on top of main", "Checkouts auf dem Stand von main halten")
+        case "repos-clean": return L("Weekly cleanup of merged worktrees", "Wöchentliches Aufräumen gemergter Worktrees")
+        case "rescue": return L("Rescue left-behind work to draft pull requests", "Liegengebliebene Arbeit in Entwurfs-PRs retten")
+        case "clean": return L("Delete build folders when the disk is low", "Build-Ordner löschen, wenn die Platte voll wird")
+        case "perf": return L("Perf agent (Mac status every minute)", "Perf-Agent (Mac-Status jede Minute)")
+        case "disk": return L("Free caches when the disk is low", "Caches freigeben, wenn die Platte voll wird")
+        case "disk-daily": return L("Daily cleanup of old Claude things", "Tägliches Aufräumen alter Claude-Dateien")
+        case "settings-backup": return L("Back up the settings every day", "Einstellungen täglich sichern")
+        default: return what ?? name
+        }
+    }
+}
+
+/// Pure: the choices of the automatic deploy and the command line of each.
+enum AutoDeployChoice: Hashable {
+    case off, every(Int), daily
+
+    static let intervals = [15, 30, 60]
+
+    /// The choice the status shows: the interval when one is set, else daily when a time is set, else off.
+    static func from(everyMinutes: Int?, dailyAt: String?) -> AutoDeployChoice {
+        if let m = everyMinutes { return .every(m) }
+        return dailyAt == nil ? .off : .daily
+    }
+
+    /// The words after `deploys` for this choice; nil for daily without a valid time.
+    func args(at: String, skipFailed: Bool) -> [String] {
+        let extra = skipFailed ? ["--skip-failed"] : []
+        switch self {
+        case .off: return ["schedule", "off"]
+        case .every(let m): return ["schedule", "every", m % 60 == 0 ? "\(m / 60)h" : "\(m)m"] + extra
+        case .daily: return ["schedule", "daily", at] + extra
+        }
+    }
+}
+
+/// Pure: the intervals offered for autofix, with the one in use even when it is not one of them.
+enum AutofixChoice {
+    static func minutes(including m: Int?) -> [Int] {
+        var all = [10, 15, 30, 60, 120]
+        if let m, !all.contains(m) { all.append(m); all.sort() }
+        return all
+    }
+}
+
+/// A cap as a number (0 = no cap): typed, then set with the button, so a half-typed number is never sent.
+struct CapRow: View {
+    let title: String
+    let value: Int?
+    var fromEnv = false
+    let busy: Bool
+    let set: (Int) -> Void
+    @State private var text = ""
+
+    var body: some View {
+        LabeledContent(title) {
+            HStack {
+                TextField("", text: $text, prompt: Text(value.map(String.init) ?? "–"))
+                    .frame(width: 70).multilineTextAlignment(.trailing)
+                    .onSubmit(commit)
+                if let n = Int(text), n != value, (0...9999).contains(n) {
+                    Button(L("Set", "Setzen"), action: commit)
+                }
+            }
+        }
+        .disabled(busy || value == nil)
+        .help(fromEnv ? L("An environment variable sets this and wins over the setting.", "Eine Umgebungsvariable legt das fest und hat Vorrang.")
+                      : L("0 = no limit.", "0 = keine Grenze."))
+        .onAppear { text = value.map(String.init) ?? "" }
+        .onChange(of: value) { _, v in text = v.map(String.init) ?? "" }
+    }
+
+    private func commit() {
+        guard let n = Int(text), (0...9999).contains(n), n != value else { return }
+        set(n)
+    }
+}
+
+/// `deploys schedule status --json`, only what the picker needs.
+struct ScheduleStatus: Decodable {
+    struct Every: Decodable { let minutes: Int?; let args: [String]?; let scheduled: Bool? }
+    let at: String?
+    let args: [String]?
+    let scheduled: Bool?
+    let every: Every?
+}
+
+struct AutoDeploySettings: View {
+    @State private var status: ScheduleStatus?
+    @State private var busy = false
+    @State private var message: String?
+    @State private var dailyTime = AutoDeploySettings.time("09:00")
+
+    private var choice: AutoDeployChoice { AutoDeployChoice.from(everyMinutes: status?.every?.minutes, dailyAt: status?.at) }
+    /// An interval set in the terminal that the picker does not offer (2h, say): shown as it is.
+    private var otherInterval: Int? {
+        guard let m = status?.every?.minutes, !AutoDeployChoice.intervals.contains(m) else { return nil }
+        return m
+    }
+    private var skipFailed: Bool { ((status?.every?.minutes != nil ? status?.every?.args : status?.args) ?? []).contains("--skip-failed") }
+
+    var body: some View {
+        Section {
+            Text(L("Off by default: you decide when changes go live. When on, deploy-changed --yes starts every project with new commits at these times, also while the app is closed.",
+                   "Standardmäßig aus: Du entscheidest, wann Änderungen live gehen. Eingeschaltet startet deploy-changed --yes jedes Projekt mit neuen Commits zu diesen Zeiten, auch bei geschlossener App."))
+                .font(.caption).foregroundStyle(.secondary)
+            Picker(L("Deploy changes automatically", "Änderungen automatisch deployen"), selection: Binding(
+                get: { choice },
+                set: { c in Task { await apply(c, skipFailed: skipFailed) } })) {
+                Text(L("Off", "Aus")).tag(AutoDeployChoice.off)
+                ForEach(AutoDeployChoice.intervals, id: \.self) { m in
+                    Text(m % 60 == 0 ? L("Every \(m / 60) h", "Alle \(m / 60) Std.") : L("Every \(m) minutes", "Alle \(m) Minuten")).tag(AutoDeployChoice.every(m))
+                }
+                if let m = otherInterval {
+                    Text(L("Every \(m) minutes", "Alle \(m) Minuten")).tag(AutoDeployChoice.every(m))
+                }
+                Text(L("Daily at a set time", "Täglich zu einer Uhrzeit")).tag(AutoDeployChoice.daily)
+            }
+            if choice == .daily {
+                DatePicker(L("Time", "Uhrzeit"), selection: $dailyTime, displayedComponents: .hourAndMinute)
+                    .onChange(of: dailyTime) { _, _ in
+                        guard Self.text(dailyTime) != status?.at else { return }
+                        Task { await apply(.daily, skipFailed: skipFailed) }
+                    }
+            }
+            Toggle(L("Leave out projects whose last build failed at the same commit", "Projekte auslassen, deren letzter Build am selben Commit fehlschlug"), isOn: Binding(
+                get: { skipFailed },
+                set: { on in Task { await apply(choice, skipFailed: on) } }))
+                .disabled(choice == .off)
+            if let message { Text(message).font(.caption).foregroundStyle(.secondary) }
+        } header: {
+            Text(L("Automatic deploy", "Automatischer Deploy"))
+        }
+        .disabled(busy)
+        .task { await reload() }
+    }
+
+    private func reload() async {
+        guard let d = try? await Tool.run(["schedule", "status", "--json"], timeout: 30),
+              let s = try? JSONDecoder().decode(ScheduleStatus.self, from: d) else { return }
+        status = s
+        if let at = s.at { dailyTime = Self.time(at) }
+    }
+
+    /// Turning it on deploys without asking from then on: the owner check and a question first. Off, and a change while
+    /// it is on (another interval, another time), never ask.
+    private func apply(_ c: AutoDeployChoice, skipFailed: Bool) async {
+        if c != .off && choice == .off {
+            guard await OwnerCheck.confirm(L("deploy changes automatically", "Änderungen automatisch deployen")) else { return }
+            let a = NSAlert()
+            a.messageText = L("Deploy by itself from now on?", "Ab jetzt selbst deployen?")
+            a.informativeText = L("Every project with new commits is deployed to production at these times without asking again. Switch it off here at any time.",
+                                  "Jedes Projekt mit neuen Commits wird zu diesen Zeiten ohne weitere Nachfrage in Produktion deployt. Hier jederzeit ausschaltbar.")
+            a.addButton(withTitle: L("Switch on", "Einschalten")); a.addButton(withTitle: L("Cancel", "Abbrechen"))
+            NSApp.activate(ignoringOtherApps: true)
+            guard a.runModal() == .alertFirstButtonReturn else { return }
+        }
+        busy = true; defer { busy = false }
+        do {
+            let out = try await Tool.run(c.args(at: Self.text(dailyTime), skipFailed: skipFailed), timeout: 60)
+            message = String(decoding: out, as: UTF8.self).split(separator: "\n").last.map(String.init)
+        } catch { message = (error as? ToolError)?.message ?? error.localizedDescription }
+        await reload()
+    }
+
+    static func time(_ hhmm: String) -> Date {
+        let p = hhmm.split(separator: ":").compactMap { Int($0) }
+        return Calendar.current.date(bySettingHour: p.first ?? 9, minute: p.count > 1 ? p[1] : 0, second: 0, of: Date()) ?? Date()
+    }
+    static func text(_ d: Date) -> String {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: d)
+        return String(format: "%02d:%02d", c.hour ?? 9, c.minute ?? 0)
+    }
+}
+
+struct BackgroundJobsSettings: View {
+    @AppStorage(StatusAlerts.enabledKey) private var statusAlerts = true
+    @State private var jobs: [BackgroundJob] = []
+    @State private var busy = false
+    @State private var message: String?
+    /// Shown by the automatic deploy above (one picker for both).
+    private static let shownAbove: Set<String> = ["deploy-every", "deploy-daily", "speed"]
+
+    var body: some View {
+        Section {
+            Text(L("Everything that runs by itself, also while the app is closed. All are off until switched on; deploys jobs in the terminal shows the same.",
+                   "Alles, was von selbst läuft, auch bei geschlossener App. Alles ist aus, bis du es einschaltest; deploys jobs im Terminal zeigt dasselbe."))
+                .font(.caption).foregroundStyle(.secondary)
+            ForEach(jobs.filter { !Self.shownAbove.contains($0.name) }) { j in
+                Toggle(isOn: Binding(get: { j.enabled ?? false }, set: { on in Task { await switchJob(j, on: on) } })) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(j.title)
+                        if j.deploys == true { Text(L("Can deploy", "Kann deployen")).font(.caption).foregroundStyle(.orange) }
+                        else if j.merges == true { Text(L("Can merge", "Kann mergen")).font(.caption).foregroundStyle(.orange) }
+                    }
+                }
+                .help(j.what ?? "")
+            }
+            Toggle(L("Notify me when the guard or the nightly check fails", "Benachrichtigen, wenn der Wächter oder die nächtliche Prüfung scheitert"), isOn: $statusAlerts)
+            if jobs.isEmpty { Text(L("Reading the jobs …", "Jobs werden gelesen …")).font(.caption).foregroundStyle(.secondary) }
+            if let message { Text(message).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
+        } header: {
+            Text(L("Background jobs", "Hintergrund-Jobs"))
+        }
+        .disabled(busy)
+        .task { await reload() }
+    }
+
+    private func reload() async {
+        guard let d = try? await Tool.run(["jobs", "--json"], timeout: 30),
+              let j = try? JSONDecoder().decode([Lossy<BackgroundJob>].self, from: d) else { return }
+        jobs = j.compactMap(\.value)
+    }
+
+    /// A job that can deploy or merge asks first when switched on (owner check and a question); off never asks.
+    private func switchJob(_ j: BackgroundJob, on: Bool) async {
+        if on, j.deploys == true || j.merges == true {
+            guard await OwnerCheck.confirm(L("switch on a job that runs by itself", "einen selbst laufenden Job einschalten")) else { return }
+            let a = NSAlert()
+            a.messageText = L("Switch on “\(j.title)”?", "„\(j.title)“ einschalten?")
+            a.informativeText = j.deploys == true
+                ? L("It deploys to production without asking again.", "Er deployt ohne weitere Nachfrage in Produktion.")
+                : L("It merges pull requests without asking again.", "Er mergt Pull Requests ohne weitere Nachfrage.")
+            a.addButton(withTitle: L("Switch on", "Einschalten")); a.addButton(withTitle: L("Cancel", "Abbrechen"))
+            NSApp.activate(ignoringOtherApps: true)
+            guard a.runModal() == .alertFirstButtonReturn else { return }
+        }
+        busy = true; defer { busy = false }
+        do {
+            let out = try await Tool.run(["jobs", j.name, on ? "on" : "off"], timeout: 120)
+            message = String(decoding: out, as: UTF8.self).split(separator: "\n").last.map(String.init)
+        } catch { message = (error as? ToolError)?.message ?? error.localizedDescription }
+        await reload()
+    }
+}

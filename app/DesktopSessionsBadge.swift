@@ -86,13 +86,18 @@ struct DesktopSessionsPanel: View {
                         ForEach(s.accounts.filter { $0.done > 0 }) { a in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(DesktopSessionsText.account(a)).font(.subheadline.weight(.semibold))
+                                if !a.active {
+                                    Text(L("Not signed in to Claude now: switch accounts there to open or archive these.",
+                                           "In Claude gerade nicht angemeldet: zum Öffnen oder Archivieren dort das Konto wechseln."))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
                                 ForEach(a.sessions.filter { $0.state == "done" }) { x in
                                     HStack(spacing: 6) {
                                         Text(DesktopSessionsText.name(x)).lineLimit(1).truncationMode(.middle)
                                         let p = DesktopSessionsText.prs(x)
                                         if !p.isEmpty { Text(p).foregroundStyle(.secondary).monospacedDigit() }
                                         Spacer(minLength: 8)
-                                        Button(L("Open in Claude", "In Claude öffnen")) { DesktopSessionsText.open(x) }
+                                        Button(L("Open in Claude", "In Claude öffnen")) { DesktopSessionsText.open(x, in: a) }
                                             .buttonStyle(.link).font(.caption)
                                         Button(L("Archive …", "Archivieren …")) { Task { await DesktopArchive.queue([x.id], count: 1) } }
                                             .buttonStyle(.link).font(.caption)
