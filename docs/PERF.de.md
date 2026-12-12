@@ -4,7 +4,7 @@ Viele Claude-Code-Sitzungen auf einem Mac gehen gut, bis ein Dutzend davon gleic
 `next build` startet: Der Speicher läuft voll, macOS swappt, und der ganze Mac hängt. Der Leistungswächter zeigt, wie
 voll der Mac ist, und hält schwere Befehle zurück, bis Platz ist. Er beendet nie eine laufende Sitzung.
 
-Englisch, mit allen Details: [PERF.md](PERF.md)
+Deutsche Kurzfassung. Englisch, mit allen Details: [PERF.md](PERF.md)
 
 ## Die Anzeige lesen
 
