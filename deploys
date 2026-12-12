@@ -2909,7 +2909,7 @@ provider_verbs() {
 case "${1:-}" in
   -h|--help|help)
     if [ "${1:-}" = help ] && [ -n "${2:-}" ]; then exec "$SELF" "$2" --help; fi   # `help <command>` is `<command> --help`
-    _pg="${PAGER:-less -FRX}"; { [ -t 1 ] && command -v "${_pg%% *}" >/dev/null 2>&1; } || _pg=cat   # on a terminal, so the start stays
+    _pg="${PAGER:-less -FRX}"; { [ -t 1 ] && command -v "${_pg%% *}" >/dev/null 2>&1; } || _pg="cat"   # on a terminal, so the start stays
     { sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//'
     # The providers that are on, with every command each one takes (their own ones too).
     echo "Provider commands (deploys <p> <command>; the providers that are on here):"
