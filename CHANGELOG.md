@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- VS Code: **Snooze a Waiting Project** leaves a project out of "waiting" for 6 hours to a week (`deploys snooze`), with Undo.
 - Raycast: **Snooze…** (⌘⇧Z in Waiting Deploys and Search Projects) leaves a waiting project out for 6 hours to a week with `deploys snooze`; Undo in the toast.
 - MCP server: a `deploys` run that has exited is done even while a helper it left running holds its output; it no longer ends as a timeout ("may have started" for a deploy).
 - Alfred: ⌃↵ on a waiting project copies its release notes (`deploys-notes.sh`, from `deploys notes`).

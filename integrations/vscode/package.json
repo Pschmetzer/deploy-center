@@ -116,6 +116,12 @@
         "icon": "$(git-compare)"
       },
       {
+        "command": "deployCenter.snooze",
+        "title": "%command.snooze%",
+        "category": "Deploy Center",
+        "icon": "$(clock)"
+      },
+      {
         "command": "deployCenter.copyNotes",
         "title": "%command.copyNotes%",
         "category": "Deploy Center"
@@ -265,6 +271,11 @@
           "command": "deployCenter.showChanges",
           "when": "view =~ /^deployCenter\\./ && viewItem =~ /waiting/",
           "group": "4_notes@1"
+        },
+        {
+          "command": "deployCenter.snooze",
+          "when": "view =~ /^deployCenter\\./ && viewItem =~ /waiting/",
+          "group": "4_notes@2"
         },
         {
           "command": "deployCenter.copyNotes",
