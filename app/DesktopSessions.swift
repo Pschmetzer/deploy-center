@@ -118,7 +118,7 @@ final class DesktopSessionsMonitor: ObservableObject {
         guard !list.isEmpty else { return }
         let a = NSAlert()
         a.messageText = L("End \(list.count) finished sessions?", "\(list.count) fertige Sitzungen beenden?")
-        a.informativeText = list.prefix(12).map { "• " + Demo.mask($0.title.isEmpty ? $0.folder : $0.title) + " (" + $0.account + ")" }.joined(separator: "\n")
+        a.informativeText = list.prefix(12).map { "• " + Demo.mask($0.title.isEmpty ? $0.folder : $0.title) + " (" + Demo.mask($0.account) + ")" }.joined(separator: "\n")
             + L("\n\nOnly the sessions' processes end (this frees memory). Archiving stays with the Claude app.",
                 "\n\nNur die Prozesse der Sitzungen werden beendet (das spart Arbeitsspeicher). Archivieren bleibt Sache der Claude-App.")
         // The safe answer is the default (Return).
