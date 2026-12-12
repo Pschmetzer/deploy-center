@@ -799,4 +799,11 @@ r = await s.call("deploys_sessions", { repo: "-x/y" });
 check("sessions: a repo starting with - is refused", r.error === true && callLog() === "", r.text + callLog());
 s.stop();
 
+// JSON that is not complete comes back as marked raw text: masked, and with the exit note of a non-zero exit.
+s = start({ FAKE_LOCK_CUT: "1" });
+await s.init();
+r = await s.call("deploys_locks");
+check("locks: cut JSON is masked raw text, the exit is said", !r.error && /did not print complete JSON/.test(r.text) && !/ghp_abcdefghijklmnop1234/.test(r.text) && /\[masked\]/.test(r.text) && /\[exit 1/.test(r.text), r.text);
+s.stop();
+
 process.exit(fails ? 1 : 0);

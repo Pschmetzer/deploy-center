@@ -384,7 +384,8 @@ async function jsonListOf(args, filter) {
     list = undefined;
   }
   if (list === undefined) {
-    out = `[deploys ${args.join(" ")} did not print complete JSON; this is its raw text and may be cut.]\n${trim(r.stdout, { already: r.cut })}`;
+    // Not parsed, so not scrubbed value by value: the raw text is masked and cleaned as a whole before it is cut.
+    out = `[deploys ${args.join(" ")} did not print complete JSON; this is its raw text and may be cut.]\n${trim(scrub(r.stdout.replace(ANSI, "")), { already: r.cut })}`;
   } else {
     out = fitJson(list, args);
   }
