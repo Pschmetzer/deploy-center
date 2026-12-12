@@ -87,5 +87,19 @@ PRS_FILE=/dev/null CONFIG_DIR="$tmp/config" . lib/prscheck.sh
 printf '0 errors so far\nnpm warn error-prone package\n FAIL  tests/a.test.ts > adds\nnote: done\n' > "$tmp/x.log"
 expect "why: the FAIL line, not the noise" "$(prscheck_why "$tmp/x")" "FAIL  tests/a.test.ts > adds"
 
+# Claude's fix: its "RESULT: PASS" is not enough, the check is run again before the push.
+SCAN_TOOLS=(Read "Bash(npm test*)")
+sc_claude() { printf '%s\n' "${SCAN_TOOLS[@]}"; }
+got="$(prscheck_claude "$tmp" prompt 'export npm_config_engine_strict=false; (cd web && npm run lint) && CI=1 npm run test && rm * | cat')"
+expect "claude may run each part of the check, word for word" "$(printf '%s\n' "$got" | grep -c -x -F -e 'Bash(export npm_config_engine_strict=false)' -e 'Bash(npm run lint)' -e 'Bash(CI=1 npm run test)')" 3
+expect "a part with a pattern or pipe is not allowed" "$(printf '%s\n' "$got" | grep -c 'rm ')" 0
+expect "the list of others is as before" "${#SCAN_TOOLS[@]}" 2
+mkdir -p "$tmp/wt"; : > "$tmp/wt/ok"
+prscheck_why() { echo boom; }
+prscheck_exec() { (cd "$1" && bash -c "$(jq -r .run <<<"$2")"); }
+rc() { "$@" >/dev/null 2>&1 && echo 0 || echo 1; }
+expect "verified: the check passes" "$(rc prscheck_verified "$tmp/wt" '{"run":"test -e ok"}' ok)" 0
+expect "verified: a red check is said" "$(prscheck_verified "$tmp/wt" '{"run":"false"}' ok)" "the check still fails: boom"
+
 [ "$fails" = 0 ] && echo "prscheck-merge-tests: all ok" || echo "prscheck-merge-tests: $fails failed"
 [ "$fails" = 0 ]
