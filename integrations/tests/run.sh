@@ -606,7 +606,7 @@ printf 'GHSA-aaaa-bbbb-cccc\n' > "$tmp/ag/audit-allow.txt"; expect "audit gate: 
 printf '# GHSA-aaaa-bbbb-cccc  no patch yet\nGHSA-aaaa-bbbb-cccc\n' > "$tmp/ag/audit-allow.txt"; expect "audit gate: an id with a reason passes" "$(ag)" 0
 
 # --- examples/telegram-waiting-bot.sh: only listed chats, read-only answers ---
-case "$(TELEGRAM_BOT_TOKEN=1:SECRETTOKEN bash -x ../examples/telegram-waiting-bot.sh 2>&1)" in *SECRETTOKEN*) fail "telegram: bash -x does not print the token" printed ;; *) ok "telegram: bash -x does not print the token" ;; esac
+case "$(TELEGRAM_BOT_TOKEN=1:SECRETTOKEN bash -x ../examples/telegram-waiting-bot.sh 2>&1)" in *SECRETTOKEN*) fail "telegram: bash -x does not print the token" printed ;; *) ok "telegram: bash -x does not print the token" ;; esac  # secrets-ok (test with a fake token)
 tg() { DEPLOYS_BOT_CHATS="${CHATS-42, -100}" ../examples/telegram-waiting-bot.sh --reply "$(jq -nc --argjson c "$1" --arg t "$2" '{update_id:1, message:{chat:{id:$c}, text:$t}}')"; }
 expect "telegram bot: /waiting lists what waits" "$(tg 42 /waiting)" $'Waiting to go live (2):\n• app-web (vercel): 4 commit(s)\n• api (render): changes'
 expect "telegram bot: /waiting@bot works in groups" "$(tg -100 /waiting@deploys_bot | head -1)" "Waiting to go live (2):"
