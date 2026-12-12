@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Disk: the delete steps of `disk free` and `disk clear caches` share one check (inside the expected folder, no link, not the home folder); a file name with a newline can no longer make them delete another path, temp entries are looked at again right before they go, and `clear caches` reports what it could not delete.
+
 - Autoship: with `maxPerDay` 0, `autoship status` and `autoship on` say that nothing is deployed.
 - Automatic rescue: its lock belongs to the running process, so a long run is not taken over after an hour and a killed one does not block the next.
 - Tasks: a send that could not connect at all is tried again (and does not count toward the daily cap); a send that was cut off is shown as unclear; a routine id in `tasks-routines` is checked before it goes into the address.
