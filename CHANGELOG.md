@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: "Mute all …" mutes every running session after a question.
 - Claude Code sessions window: right-clicking a "Just ended" line can copy its folder path.
 - Claude Code sessions window: the copied report names the sessions' own names.
 - `deploys snooze <project> --until`: the end is stored exactly as given (it could be one second late)

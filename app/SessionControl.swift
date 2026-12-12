@@ -397,6 +397,15 @@ enum SessionControlText {
                : L("Remove all \(n) own names?", "Alle \(n) eigenen Namen entfernen?")
     }
 
+    /// Running sessions not muted yet (IDEEN-31 6): "Mute all …" shows from two on.
+    static func unmutedCount(_ live: [ControlSession], muted: Set<String>) -> Int {
+        live.filter { $0.live && !muted.contains($0.session) }.count
+    }
+    /// The question before all running sessions are muted (IDEEN-31 6).
+    static func muteAllQuestion(_ n: Int) -> String {
+        n == 1 ? L("Mute the one running session?", "Die eine laufende Sitzung stumm schalten?")
+               : L("Mute all \(n) running sessions?", "Alle \(n) laufenden Sitzungen stumm schalten?")
+    }
     /// Pinned sessions that still run (IDEEN-29 8): the button to unpin all shows from two on.
     static func pinnedCount(_ live: [ControlSession], pinned: Set<String>) -> Int {
         live.filter { pinned.contains($0.session) }.count
@@ -999,6 +1008,22 @@ final class SessionControlStore: ObservableObject {
         labels = [:]
         UserDefaults.standard.set(labels, forKey: "sessionControlLabels")
     }
+    /// Mutes every running session (IDEEN-31 6), after a question that says how many: no notifications about
+    /// them until they end or are turned back on. Only this Mac's notifications change; the sessions are not touched.
+    func muteAll() {
+        let n = SessionControlText.unmutedCount(live, muted: muted)
+        guard n > 0 else { return }
+        let a = NSAlert()
+        a.messageText = SessionControlText.muteAllQuestion(n)
+        a.informativeText = L("No notifications about them until they end or you turn them back on. The sessions go on as they are.",
+                              "Keine Mitteilungen über sie, bis sie enden oder du sie wieder einschaltest. Die Sitzungen laufen weiter wie sie sind.")
+        a.addButton(withTitle: L("Keep them on", "Eingeschaltet lassen"))
+        a.addButton(withTitle: L("Mute", "Stumm schalten"))
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertSecondButtonReturn else { return }
+        muted.formUnion(live.map(\.session))
+        UserDefaults.standard.set(Array(muted), forKey: "sessionControlMuted")
+    }
     /// Unpins every session (IDEEN-29 8), after a question that says how many still run pinned. Only the order
     /// on this Mac changes; the sessions are not touched.
     func unpinAll() {
@@ -1483,6 +1508,12 @@ struct SessionControlView: View {
                 Button(L("Remove all names …", "Alle Namen entfernen …")) { store.clearLabels() }
                     .controlSize(.small).buttonStyle(.link)
                     .help(L("The own names of the sessions, on this Mac only; asks first", "Die eigenen Namen der Sitzungen, nur auf diesem Mac; fragt vorher"))
+            }
+            if store.failed == nil, SessionControlText.unmutedCount(store.live, muted: store.muted) >= 2 {
+                Button(L("Mute all …", "Alle stumm schalten …")) { store.muteAll() }
+                    .controlSize(.small).buttonStyle(.link)
+                    .help(L("No notifications about the running sessions until they end; asks first",
+                            "Keine Mitteilungen über die laufenden Sitzungen, bis sie enden; fragt vorher"))
             }
             if SessionControlText.pinnedCount(store.live, pinned: store.pinned) >= 2 {
                 Button(L("Unpin all …", "Alle lösen …")) { store.unpinAll() }
