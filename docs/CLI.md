@@ -284,6 +284,7 @@ deploys local-sessions stop <pid> --yes # end one session (its transcript file s
 deploys desktop-sessions [--json]       # the desktop app's Code sessions per account: done but not archived yet (LOCAL-SESSIONS.md)
 deploys desktop-sessions close [--idle-hours N] [--yes]   # ends the process of finished sessions idle for N hours (default 4); asks/--yes, archives nothing (LOCAL-SESSIONS.md)
 deploys desktop-sessions nudge on|off   # the switch for keeping idle sessions going, in nudge.json (LOCAL-SESSIONS.md)
+deploys desktop-sessions warn on|off|status   # one notification per Claude account whose auto-archive after a PR merge is off; again only after it was on in between (off by default; LOCAL-SESSIONS.md)
 deploys local-sessions set max-local 30 | bundle-to 3 | burst-min 10 | idle-min 60   # yellow count, what counts as started together, idle
 deploys ai explain|notes|ship my-project   # ask Claude with your own key, see CLAUDE-IN-APP.md
 deploys scan start owner/repo           # Claude Code looks for bugs and opens one fix PR (SCAN.md)
@@ -317,6 +318,7 @@ deploys speed focus on --yes             # clear the Mac: the speed job quits Cl
 deploys speed set deploy off             # after a round: no deploy (`set autofix off`: no autofix); `set threshold <n>`, `set workers <n>` (0 = one per core)
 deploys autofix schedule on 30m          # the autofix job every 30 minutes (5m to 24h; 10 minutes by default; kept in autofix-schedule.json)
 deploys autofix limits [--json] | limits perProject 3 | limits perDay 0   # the autofix caps per 24 h, written to autofix-limits.json (0 = no cap)
+deploys autofix persist on | off | status [--json]   # a build whose Claude session opened no fix PR in 90 minutes is handed over again on each run until it is green (autofix-persist.json; off by default)
 deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # before each push: which builds it would start (integrations/hooks); --hook pre-commit stops a commit that adds a key
 deploys hooks uninstall | status [<repo>]
 deploys self-update --check              # is a newer release out? (DEPLOYS_UPDATE_BASE: another release folder or mirror) prints the command to update and what changed since yours (the `whatsnew --since` extra) (`--json`: `command`, `whatsnew`), installs nothing

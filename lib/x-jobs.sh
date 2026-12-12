@@ -21,6 +21,7 @@ autoship|app.deploycenter.autoship|d|autoship on|autoship off|deploys the projec
 speed|app.deploycenter.speed|d|speed on|speed off|the speed mode: parallel PR rounds without a pause, then deploy and autofix (deploys speed)
 prs|app.deploycenter.prs|m|prs schedule on|prs schedule off|resolves conflicts and merges your pull requests every 5 minutes (as prs.json allows)
 autofix|app.deploycenter.autofix||autofix schedule on|autofix schedule off|hands failed builds to your Claude routine, which opens a fix pull request
+autofix-persist|cfg:autofix-persist.json:on||autofix persist on|autofix persist off|autofix hands a build over again while no fix pull request came in 90 minutes, until it is green
 tasks|app.deploycenter.tasks||tasks schedule on|tasks schedule off|sends your scheduled prompts to a Claude routine
 guard|app.deploycenter.guard||guard schedule on|guard schedule off|checks every 30 minutes that auto-deploy stays off on the hosts
 nightly|app.deploycenter.nightly||nightly schedule on|nightly schedule off|the security check and bug scan on every repo, every night
@@ -32,6 +33,7 @@ clean|com.deploycenter.clean||clean schedule on|clean schedule off|deletes build
 perf|app.deploycenter.perf||perf install --yes|perf uninstall|the perf agent: Mac status every minute, notifications, cleanup report
 disk|cfg:disk.json:auto||disk schedule on --yes|disk schedule off|the perf agent frees caches that come back when the disk is low
 disk-daily|cfg:disk.json:autoAll||disk auto-all on|disk auto-all off|the perf agent also clears old Claude things once a day (with backups)
+warn-archive|cfg:desktop-sessions.json:warnAutoArchive||desktop-sessions warn on|desktop-sessions warn off|one notification per Claude account whose auto-archive after a PR merge is off
 settings-backup|app.deploycenter.settings-backup||settings backup schedule on|settings backup schedule off|backs up the settings once a day
 ROWS
 }

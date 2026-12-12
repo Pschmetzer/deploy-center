@@ -116,7 +116,7 @@ No key is ever printed.
   deploys when [\-\-days 90] [\-\-by weekday|hour]   on which weekday or hour deploys fail more often (UTC)
   deploys health [\-\-days 30] [\-\-project <p>] [\-\-no\-ci]   0\-100 per project from failures, recovery, age of the last deploy, CI
   deploys local\-sessions [\-\-json] | stop <pid> \-\-yes | set <key> <n>   Claude Code sessions on this Mac; tasks started together, twins (docs/LOCAL\-SESSIONS.md)
-  deploys desktop\-sessions [\-\-json|close|nudge on|off]  Claude desktop sessions of every account: done but still open; close ends idle ones with \-\-yes; nudge switch (docs/LOCAL\-SESSIONS.md)
+  deploys desktop\-sessions [\-\-json|close|nudge on|off|warn on|off]  Claude desktop sessions of every account: done but still open; close ends idle ones with \-\-yes; nudge switch; warn: notify once when auto\-archive is off in an account (docs/LOCAL\-SESSIONS.md)
   deploys sessions [\-\-hours 6] [\-\-json] | add <owner/repo>   Claude cloud sessions on GitHub: merged, waiting, stuck
   deploys prs [\-\-json] | run \-\-yes | schedule on|off   your open PRs in every repo: resolve conflicts, merge (opt\-in)
   deploys weeks [\-\-days 7] [\-\-project <p>|\-\-by\-project] the last days against the same number before: deploys, failure rate, recovery
@@ -160,7 +160,7 @@ No key is ever printed.
 
   deploys autofix [\-\-dry\-run] [\-\-only <platform> <p> [\-\-again]]   a failed build goes to a Claude Code routine, which opens a fix PR (never deploys)
   deploys autofix \-\-preview \-\-only <platform> <p> [\-\-json]   what a fire would send (masked log, prompt, routine id); sends nothing
-  deploys autofix set\-token | routine <id> | list | forget\-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>]
+  deploys autofix set\-token | routine <id> | list | forget\-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off
   deploys scan start <owner/repo> [branch] [\-\-findings <check id>]   Claude Code on this Mac looks for bugs and opens one fix PR (never merges)
   deploys scan status [\-\-json] | list | log <id>   the newest scans, their PRs and reports
   deploys check start <owner/repo> [branch] OSV\-Scanner, gitleaks and Semgrep (free, local, read\-only)

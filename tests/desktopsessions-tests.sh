@@ -233,4 +233,35 @@ expect "archive: the Claude app's files are untouched" "$(sum)" "$b3"
 f="$(find "$base" -name "$ID1.json")"; jq '.isArchived = true' "$f" > "$f.new" && mv "$f.new" "$f"
 expect "archive: archived once the file says so" "$(d archive --status | jq -r '.[0].state')" "archived"
 
+# --- the auto-archive warning (off until turned on; once per account and change)
+wb="$tmp/warnbase"; A9=99999999-eeee-4000-8000-000000000009; mkdir -p "$wb/$A9/$O1" "$tmp/wfx" "$tmp/wcfg"
+echo '{"title":"T","prs":[]}' > "$wb/$A9/$O1/local_dddddddd-0000-4000-8000-000000000099.json"
+cp "$tmp/fx/"* "$tmp/wfx/" 2>/dev/null || true
+w() { DEPLOYS_CONFIG="$tmp/wcfg" DEPLOYS_DESKTOP_SESSIONS_BASE="$wb" DEPLOYS_DESKTOP_SESSIONS_FIXTURE="$tmp/wfx" DEPLOYS_NOTIFY=0 \
+      DEPLOYS_NOTIFY_CMD="cat >> '$tmp/told'" bash lib/desktopsessions.sh "$@"; }
+told() { grep -c . "$tmp/told" 2>/dev/null || echo 0; }
+echo '{"preferences":{"ccAutoArchiveOnPrClose":false}}' > "$tmp/wfx/desktop_config.json"
+expect "warn: off by default" "$(w warn)" "Warn when auto-archive after a PR merge is off in a Claude account: off"
+w --json >/dev/null
+expect "warn: nothing told while the switch is off" "$(told)" 0
+expect "warn: the JSON says the switch is off" "$(w --json | jq -c '[.warnAutoArchive, .archiveWarnings]')" '[false,[]]'
+echo '{"labels":{"x":"Work"},"idleHours":6}' > "$tmp/wcfg/desktop-sessions.json"
+w warn on >/dev/null
+expect "warn: on keeps the other keys" "$(jq -c '[.labels.x, .idleHours, .warnAutoArchive]' "$tmp/wcfg/desktop-sessions.json")" '["Work",6,true]'
+expect "warn: the account is named in the JSON once" "$(w --json | jq -r '.archiveWarnings | length')" 1
+expect "warn: one notification" "$(told)" 1
+case "$(cat "$tmp/told")" in *"auto-archive after a PR merge is off"*"Settings → Claude Code"*) ok "warn: the notification says where the setting is" ;; *) fail "warn: says where" "$(cat "$tmp/told")" ;; esac
+w --json >/dev/null; w >/dev/null
+expect "warn: not again for the same setting" "$(told)" 1
+echo '{"preferences":{"ccAutoArchiveOnPrClose":true}}' > "$tmp/wfx/desktop_config.json"; w --json >/dev/null
+expect "warn: nothing while it is on" "$(told)" 1
+echo '{"preferences":{"ccAutoArchiveOnPrClose":false}}' > "$tmp/wfx/desktop_config.json"; w --json >/dev/null
+expect "warn: told again after it was turned off again" "$(told)" 2
+echo '{"preferences":{"ccAutoArchiveOnPrClose":true}}' > "$tmp/wfx/desktop_config.json"; w --json >/dev/null
+echo '{"preferences":{"ccAutoArchiveOnPrClose":false}}' > "$tmp/wfx/desktop_config.json"; DEPLOYS_READONLY=1 w --json >/dev/null
+expect "warn: a read-only run tells nothing" "$(told)" 2
+w warn off >/dev/null; w --json >/dev/null
+expect "warn: off again tells nothing" "$(told)" 2
+expect "warn: a wrong word is a usage error" "$(w warn maybe >/dev/null 2>&1; echo $?)" 2
+
 [ "$fails" = 0 ] && echo "all desktop-sessions tests passed" || { echo "$fails failed"; exit 1; }
