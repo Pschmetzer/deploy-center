@@ -57,6 +57,17 @@ jq -c '.versions |= map(select(.name | endswith("aaa111")))' <(head -n 1 tests/f
 expect "deploy: no newer version is refused, no POST" "$( (firebase_deploy_json alpha) 2>&1 | grep -c 'nothing to roll forward'):$(grep -c '^curl POST' "$CALLS")" "1:0"
 export FIXTURES="$PWD/tests/fixtures"
 
+# previews: the preview channels (both pages), newest first, without the live channel
+: > "$CALLS"
+pv="$(firebase_cli_previews alpha)"
+expect "previews: both pages read" "$(grep -c 'channels?pageSize=100' "$CALLS")" 2
+expect "previews: no live channel, newest first" "$(echo "$pv" | jq -c 'map(.id)')" '["staging","pr12-feat-cart","pr3-old"]'
+expect "previews: pr and branch from a pr<n>-<branch> channel" "$(echo "$pv" | jq -c '.[] | select(.id == "pr12-feat-cart") | [.pr, .branch, .phase, .at, .expiresAt]')" '[12,"feat-cart","ready",1772704800,1773309600]'
+expect "previews: another channel has no pr, its phase from the version, an offset time in UTC" "$(echo "$pv" | jq -c '.[0] | [.pr, .branch, .phase, .at]')" '[null,null,"building",1772791200]'
+expect "previews: a channel without a release has no phase" "$(echo "$pv" | jq -c '.[2] | [.phase, .at]')" '[null,1769904000]'
+: > "$CALLS"; msg="$( (firebase_cli_previews 'a/b') 2>&1 )"
+expect "previews: an odd site id is refused, nothing sent" "$(echo "$msg" | grep -c 'Usage'):$(grep -c '^curl' "$CALLS")" "1:0"
+
 # rollback: the version that was live before the live one (alpha was rolled back to aaa111 from bbb222)
 : > "$CALLS"
 rb="$(firebase_rollback alpha)"
