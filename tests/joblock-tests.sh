@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for lib/x-joblock.sh: one run of a job at a time, free again when the holder is gone.
 # Run: tests/joblock-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 fails=0

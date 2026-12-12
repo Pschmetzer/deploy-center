@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for the CLI and provider fixes of round 12, part B (docs/IDEEN-12.md): lib/http.sh, the hook
 # provider, completion, watch, verify, release.sh and the small helpers. No network, no real projects.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

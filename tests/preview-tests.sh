@@ -1,5 +1,6 @@
 #!/bin/bash
 # Tests for `deploys preview` (lib/preview.sh). Pure function with made-up JSON: no network, no real projects.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

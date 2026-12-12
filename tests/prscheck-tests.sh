@@ -3,6 +3,7 @@
 # No network: a stand-in `gh` answers the search with made-up pull requests of acme/app (their CI "failed", as when
 # GitHub Actions does not run) and logs merges; git runs against a bare repo in a temp folder.
 # Run: tests/prscheck-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

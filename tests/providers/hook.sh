@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for providers/hook.sh, the generic deploy-hook provider.
 # No network: curl, gh and security are stand-ins. Run: bash tests/providers/hook.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 fails=0

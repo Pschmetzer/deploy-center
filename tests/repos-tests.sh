@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for `deploys repos` (lib/repos.sh): made-up repos and one bare origin in a temp folder, gh faked. No network.
 # Run: tests/repos-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

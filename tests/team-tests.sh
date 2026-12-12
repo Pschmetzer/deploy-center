@@ -2,6 +2,7 @@
 # Tests for team mode (lib/team.sh): the merge order of the shared config, observer mode, and
 # the two-person rule. No network: `gh` and `vercel` are stand-ins that answer from
 # tests/fixtures/team. Run: tests/team-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 # No test may wait on the terminal: stand-ins such as the fake `security` read stdin.

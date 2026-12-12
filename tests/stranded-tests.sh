@@ -2,6 +2,7 @@
 # Tests for left-behind work and its rescue (lib/stranded.sh): made-up repos with a local bare origin, a stub gh on
 # PATH, made-up session files, a fixed clock. Nothing leaves the temporary folder.
 # Run: bash tests/stranded-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

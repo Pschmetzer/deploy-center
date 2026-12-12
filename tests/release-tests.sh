@@ -3,6 +3,7 @@
 # scripts/bump.sh, scripts/check-site.py, scripts/check-links.py, scripts/check-public.sh,
 # scripts/check-strings.py and scripts/homebrew-cask.sh. Each runs on a small copy in a temporary folder; nothing is pushed,
 # downloaded or published. Run: tests/release-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 repo="$PWD"

@@ -1,4 +1,5 @@
 # Shared by tests/x/*.sh: a temp config and journal, ok/fail/expect, and `cli` to run deploys with them.
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
 exec </dev/null

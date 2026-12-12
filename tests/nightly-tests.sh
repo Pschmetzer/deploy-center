@@ -2,6 +2,7 @@
 # Tests for the nightly check (lib/nightly.sh): which repos, only new findings count, Claude gets only
 # those, a refused scan keeps them for the next night, leaks are only reported. No network, no
 # launchd, no real HOME, no real checker or Claude. Run: tests/nightly-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null
