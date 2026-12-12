@@ -8,6 +8,7 @@
 #   deploys disk clear hf-old [--yes]          revisions in the Hugging Face cache that no ref needs: lib/diskapps.sh
 #   deploys disk clear compress [--yes]        transparent APFS compression of projects idle for 30 days: lib/diskcompress.sh
 #   deploys disk clear archive-projects [--yes] | disk restore [<name>]   idle, fully pushed checkouts: lib/diskarchive.sh
+#   deploys disk clear repo-copies|app-copies [--yes]   extra clones of a repo, folders of old app copies: lib/diskcopies.sh
 #   deploys disk map [--refresh] [--json]      where all the space goes: every folder of 0.5 GB and more, with its kind; dupes: lib/diskdupes.sh
 #   deploys disk auto-all [on|off]             the perf agent also clears old Claude things, daily (with backups)
 #   deploys disk transcript-days [<n>]         after how many days Claude Code transcripts go (default 14)
@@ -409,6 +410,7 @@ disk_run_step() {  # disk_run_step <id>
       if [ -n "$l" ]; then while IFS=$'\t' read -r _ _ wt repo; do disk_retire_worktree "$wt" "$repo" || { echo "kept $wt: backup or removal failed"; rc=1; }; done <<<"$l"; fi
       return "$rc" ;;
     worktrees-idle) disk_clear_run worktrees-idle ;;
+    repo-copies|app-copies) mkdir -p "$DISK_DIR/backup"; disk_copies_run "$1" ;;
     own-temp|node-cache|scan-mirrors)
       local l e rc=0; l="$(disk_own_list "$1")"
       if [ -n "$l" ]; then while IFS= read -r e; do
@@ -441,6 +443,7 @@ disk_free_main() {
   if [ "$auto" = 1 ]; then
     if [ "$(disk_cfg .autoAll)" = true ]; then
       steps="$steps"$'\n'"$(printf 'worktrees-idle\t0\t%s' "unused worktrees next to the projects (automatic)")"
+      steps="$steps"$'\n'"$(printf 'repo-copies\t0\tidle extra clones of a repo (bundle first)\napp-copies\t0\tidle folders of old app copies (to the Trash)')"
     else
       steps="$(printf '%s\n' "$steps" | grep -vE '^(deps|transcripts|worktrees-old)'$'\t' || true)"
     fi
@@ -576,7 +579,7 @@ disk_map_bg() {
 #   docker   every unused image and the whole build cache (containers and volumes stay)
 #   caches   ~/Library/Caches, except folders of apps that run and Apple's own
 #   pip|bun  their download caches          trash   the Trash (for good)
-DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-repack sim-runtimes docker-volumes"
+DISK_CLEAR_IDS="docker caches pip bun trash worktrees-merged worktrees-idle git-repack sim-runtimes docker-volumes repo-copies app-copies"
 disk_clear_what() {
   case "$1" in
     docker) echo "every unused Docker image and the whole build cache; containers and volumes stay" ;;
@@ -674,7 +677,7 @@ disk_main() {
   local refresh=0 a
   case "${1:-}" in
     free) shift; disk_free_main "$@"; return ;;
-    clear) shift; case " $* " in *" sim-runtimes "*|*" docker-volumes "*|*" hf-old "*) disk_clear_more "$@" ;; *" dedupe "*) disk_dedupe_main "$@" ;; *" compress "*) disk_compress_main "$@" ;; *" archive-projects "*) disk_archive_main "$@" ;; *) disk_clear_main "$@" ;; esac; return ;;
+    clear) shift; case " $* " in *" sim-runtimes "*|*" docker-volumes "*|*" hf-old "*) disk_clear_more "$@" ;; *" dedupe "*) disk_dedupe_main "$@" ;; *" compress "*) disk_compress_main "$@" ;; *" archive-projects "*) disk_archive_main "$@" ;; *" repo-copies "*|*" app-copies "*) disk_copies_main "$@" ;; *) disk_clear_main "$@" ;; esac; return ;;
     dupes) shift; disk_dupes_main "$@"; return ;;
     large|apps|large-scan) declare -F disk_large_main >/dev/null || die "lib/disklarge.sh is missing next to deploys."
       case "$1" in large) shift; disk_large_main "$@" ;; apps) shift; disk_apps_main "$@" ;; *) disk_large_scan ;; esac; return ;;

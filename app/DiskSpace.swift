@@ -90,6 +90,8 @@ enum DiskText {
         case "compress": return L("Projects untouched for 30 days (compress)", "Seit 30 Tagen unberührte Projekte (komprimieren)")
         case "archive-projects": return L("Projects untouched for 60 days, all pushed (archive)", "Seit 60 Tagen unberührte, ganz gepushte Projekte (archivieren)")
         case "worktrees-idle": return L("Unused project folders (worktrees)", "Ungenutzte Projektordner (Worktrees)")
+        case "repo-copies": return L("Extra clones of a repository", "Zusätzliche Klone eines Repos")
+        case "app-copies": return L("Folders of old app copies", "Ordner mit alten App-Kopien")
         case "deps": return L("node_modules of idle projects", "node_modules ruhender Projekte")
         case "transcripts": return L("Old Claude Code transcripts", "Alte Claude-Code-Verläufe")
         default: return id
@@ -97,7 +99,7 @@ enum DiskText {
     }
 
     /// Categories with their own delete button (`deploys disk clear <id>`).
-    static let clearable: Set<String> = ["docker", "caches", "pip", "bun", "trash", "worktrees-merged", "worktrees-idle", "git-repack", "sim-runtimes", "docker-volumes", "dedupe", "compress", "archive-projects", "hf-old"]
+    static let clearable: Set<String> = ["docker", "caches", "pip", "bun", "trash", "worktrees-merged", "worktrees-idle", "git-repack", "sim-runtimes", "docker-volumes", "dedupe", "compress", "archive-projects", "hf-old", "repo-copies", "app-copies"]
     /// Clear ids that change no file a program sees (they share or compress blocks): their button does not say "Delete".
     static let keepsFiles: Set<String> = ["dedupe", "compress"]
     static func clearButton(_ id: String) -> String {
@@ -129,6 +131,8 @@ enum DiskText {
         case "archive-projects": return L("Project folders under your project folders that nobody touched for 60 days are deleted, but only when every commit of every branch and tag is on the remote and there is no stash, no worktree and no uncommitted change; the remote is fetched and all of that checked again first. .env, local databases and other ignored files outside build output are copied to Deploy Center's backup folder, the remote address goes into archived.json. `deploys disk restore <name>` clones a project back and puts those files back. node_modules and build output come back with the next install or build.", "Projektordner in deinen Projektordnern, die 60 Tage niemand angefasst hat, werden gelöscht, aber nur, wenn jeder Commit jedes Branches und Tags auf dem Remote liegt und es keinen Stash, keinen Worktree und keine offene Änderung gibt; vorher wird der Remote geholt und alles noch einmal geprüft. .env, lokale Datenbanken und andere ignorierte Dateien außerhalb der Build-Ausgabe werden in den Sicherungsordner von Deploy Center kopiert, die Remote-Adresse kommt in archived.json. `deploys disk restore <name>` klont ein Projekt zurück und legt diese Dateien wieder hinein. node_modules und Build-Ausgabe kommen mit der nächsten Installation oder dem nächsten Build wieder.")
         case "compress": return L("The files of projects under your project folders that nobody touched for 30 days get transparent APFS compression. They stay where they are and open as before; macOS unpacks them while reading. Left alone: git packs, media and archives that are compressed already, and files a program has open. The size shown is an estimate from a sample. Can take a long time.", "Die Dateien von Projekten in deinen Projektordnern, die 30 Tage niemand angefasst hat, werden transparent mit APFS komprimiert. Sie bleiben, wo sie sind, und öffnen sich wie vorher; macOS entpackt sie beim Lesen. Ausgelassen: Git-Packs, schon komprimierte Medien und Archive und Dateien, die ein Programm offen hat. Die angezeigte Größe ist aus einer Stichprobe geschätzt. Kann lange dauern.")
         case "sim-runtimes": return L("Simulator runtimes that are not the newest of their platform (iOS, watchOS …). The newest stays; Xcode downloads an older one again when a project needs it. Not while Xcode or xcodebuild runs.", "Simulator-Runtimes, die nicht die neueste ihrer Plattform sind (iOS, watchOS …). Die neueste bleibt; Xcode lädt eine ältere neu, wenn ein Projekt sie braucht. Nicht, solange Xcode oder xcodebuild läuft.")
+        case "repo-copies": return L("A second clone of a repository you already have under your project folders, untouched for 14 days, without changes, stash or worktrees, and no program works in it. The copy touched last always stays. Commits that are on no remote branch go into a git bundle in Deploy Center's backup folder first (checked with git bundle verify), .env and other ignored files are copied there too. `deploys disk restore <name>` clones it back with those commits.", "Ein zweiter Klon eines Repos, das du in deinen Projektordnern schon hast, seit 14 Tagen unberührt, ohne Änderungen, Stash oder Worktrees, und kein Programm arbeitet darin. Die zuletzt benutzte Kopie bleibt immer. Commits, die auf keinem Remote-Branch liegen, kommen vorher in ein Git-Bundle im Sicherungsordner von Deploy Center (geprüft mit git bundle verify), .env und andere ignorierte Dateien werden ebenfalls dorthin kopiert. `deploys disk restore <name>` klont ihn mit diesen Commits zurück.")
+        case "app-copies": return L("Folders under your project folders that hold nothing but .app bundles, such as old versions of an app kept as a backup, untouched for 14 days. Not while one of the apps runs, and never /Applications or ~/Applications. They go to the Trash; empty it to free the space.", "Ordner in deinen Projektordnern, in denen nur .app-Pakete liegen, etwa alte Versionen einer App als Sicherung, seit 14 Tagen unberührt. Nicht, solange eine der Apps läuft, und nie /Programme oder ~/Programme. Sie kommen in den Papierkorb; leere ihn, um den Platz freizugeben.")
         case "worktrees-merged": return L("Worktree folders next to your projects whose PR is merged on GitHub with exactly this commit, without changes and not in use. Only the folder goes; branches and commits stay.", "Worktree-Ordner neben deinen Projekten, deren PR auf GitHub mit genau diesem Stand gemergt ist, ohne Änderungen und nicht in Benutzung. Nur der Ordner geht; Branches und Commits bleiben.")
         default: return ""
         }
@@ -145,6 +149,8 @@ enum DiskText {
         case "dedupe": return L("Same bytes become APFS clones; every file stays usable", "Gleiche Bytes werden APFS-Klone; jede Datei bleibt nutzbar")
         case "compress": return L("Transparent APFS compression; estimated, files stay usable", "Transparente APFS-Kompression; geschätzt, Dateien bleiben nutzbar")
         case "archive-projects": return L("Everything pushed; .env backed up; deploys disk restore brings one back", "Alles gepusht; .env gesichert; deploys disk restore holt eins zurück")
+        case "repo-copies": return L("Another copy stays; own commits go into a verified bundle first", "Eine andere Kopie bleibt; eigene Commits kommen vorher in ein geprüftes Bundle")
+        case "app-copies": return L("Only .app bundles, none running; to the Trash", "Nur .app-Pakete, keins läuft; in den Papierkorb")
         case "docker-volumes": return L("No container uses them; their data is lost for good", "Kein Container nutzt sie; ihre Daten sind endgültig weg")
         case "simulators": return L("Devices of removed runtimes and Xcode's test devices", "Geräte entfernter Runtimes und Test-Geräte von Xcode")
         case "worktrees-merged": return L("PR merged on GitHub, no changes, not in use; branches stay", "PR auf GitHub gemergt, keine Änderungen, nicht in Benutzung; Branches bleiben")
@@ -278,7 +284,7 @@ final class DiskModel: ObservableObject {
         guard !checkingMerged else { return }
         checkingMerged = true; begin("merged"); defer { checkingMerged = false; end("merged") }
         // Slow checks of their own: merged worktrees against GitHub, git packs against their objects.
-        for id in ["git-repack", "worktrees-merged", "worktrees-idle", "sim-runtimes", "docker-volumes", "dedupe", "compress", "archive-projects", "hf-old"] {
+        for id in ["git-repack", "worktrees-merged", "worktrees-idle", "sim-runtimes", "docker-volumes", "dedupe", "compress", "archive-projects", "hf-old", "repo-copies", "app-copies"] {
             if let p = try? JSONDecoder().decode(ClearPlan.self, from: try await Tool.run(["disk", "clear", id, "--json"], timeout: 900)) {
                 extras[id] = DiskReport.Category(id: id, kb: p.kb, action: "manual", timedOut: nil, stale: nil, freeableKB: nil, parts: nil)
             }

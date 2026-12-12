@@ -3,7 +3,8 @@
 #
 #   deploys disk clear archive-projects [--yes] [--json]   main checkouts under the clean roots untouched for
 #                                                          DEPLOYS_ARCHIVE_DAYS (60) days whose every commit is pushed
-#   deploys disk restore [<name>] [--json]                 clone one back, with its kept files; without a name the list
+#   deploys disk restore [<name>] [--json]                 clone one back, with its kept files (and the bundle of a
+#                                                          repo copy, lib/diskcopies.sh); without a name the list
 #
 # A project goes only when nothing would be lost: it has a remote, every commit of every ref (branches, tags, stash,
 # Deploy Center's backup refs) is on a remote-tracking branch, no stash, no other worktree, nothing uncommitted or
@@ -67,6 +68,13 @@ disk_archive_name() {  # disk_archive_name <repo>
   printf '%s' "$n"
 }
 
+# Copy the kept entries (disk_archive_keep) of a checkout to <dest>; on a failure nothing of <dest> stays.
+disk_archive_save() {  # disk_archive_save <repo> <dest> <entries>
+  local r="$1" dest="$2" keep="$3"
+  mkdir -p "$dest" || return 1
+  (cd "$r" && printf '%s\n' "$keep" | while IFS= read -r f; do mkdir -p "$dest/$(dirname "$f")" && cp -pPR "$f" "$dest/$f" || exit 1; done) || { rm -rf "$dest"; return 1; }
+}
+
 # One project: fetch, check again, keep the ignored files, record it, delete the folder.
 disk_archive_one() {  # disk_archive_one <repo> <remote url>
   local r="$1" url="$2" name dest keep rem br head f why
@@ -81,10 +89,7 @@ disk_archive_one() {  # disk_archive_one <repo> <remote url>
   fi
   keep="$(disk_archive_keep "$r")" || { echo "kept $r: over 200 MB of ignored files to keep"; return 1; }
   name="$(disk_archive_name "$r")"; dest="$DISK_DIR/backup/$name"
-  if [ -n "$keep" ]; then
-    mkdir -p "$dest" || return 1
-    (cd "$r" && printf '%s\n' "$keep" | while IFS= read -r f; do mkdir -p "$dest/$(dirname "$f")" && cp -pPR "$f" "$dest/$f" || exit 1; done) || { echo "kept $r: the backup failed"; rm -rf "$dest"; return 1; }
-  fi
+  if [ -n "$keep" ]; then disk_archive_save "$r" "$dest" "$keep" || { echo "kept $r: the backup failed"; return 1; }; fi
   br="$(git -C "$r" symbolic-ref -q --short HEAD 2>/dev/null || true)"; head="$(git -C "$r" rev-parse HEAD 2>/dev/null || true)"
   f="$(disk_archive_file)"; [ -f "$f" ] || echo '[]' > "$f"
   jq --arg n "$name" --arg p "$r" --arg u "$url" --arg b "$br" --arg h "$head" --argjson t "$(disk_now)" --arg k "$([ -n "$keep" ] && echo "$dest")" \
@@ -130,7 +135,7 @@ disk_archive_main() {
 # `deploys disk restore [<name>]`: without a name the archived projects; with one, clone it back to its folder, check
 # out its branch and put the kept files back. The record goes once that worked; the backup folder stays.
 disk_restore_main() {
-  local name="" a f e p u b h k
+  local name="" a f e p u b h k bu
   for a in "$@"; do case "$a" in --json) ;; -*) die "Usage: deploys disk restore [<name>] [--json]" ;; *) name="$a" ;; esac; done
   f="$(disk_archive_file)"
   if [ -z "$name" ]; then
@@ -141,10 +146,16 @@ disk_restore_main() {
   fi
   e="$( [ -f "$f" ] && jq -c --arg n "$name" '[.[] | select(.name == $n)][0] // empty' "$f")"
   [ -n "$e" ] || die "No archived project named $name. deploys disk restore lists them."
-  p="$(jq -r .path <<<"$e")"; u="$(jq -r .remote <<<"$e")"; b="$(jq -r '.branch // ""' <<<"$e")"; h="$(jq -r '.commit // ""' <<<"$e")"; k="$(jq -r '.backup // ""' <<<"$e")"
+  p="$(jq -r .path <<<"$e")"; u="$(jq -r .remote <<<"$e")"; b="$(jq -r '.branch // ""' <<<"$e")"; h="$(jq -r '.commit // ""' <<<"$e")"; k="$(jq -r '.backup // ""' <<<"$e")"; bu="$(jq -r '.bundle // ""' <<<"$e")"
   [ ! -e "$p" ] || die "$p is there already: move it away first."
   mkdir -p "$(dirname "$p")" || die "Could not create $(dirname "$p")."
   git clone -q "$u" "$p" </dev/null || die "Cloning $u failed; the record stays."
+  # A repo copy's commits that were on no remote branch: from its bundle, over the cloned branches (the copy's state wins).
+  if [ -n "$bu" ]; then
+    [ -f "$bu" ] || die "Cloned to $p, but the bundle $bu with the local commits is missing; the record stays."
+    git -C "$p" fetch -q --update-head-ok "$bu" '+refs/heads/*:refs/heads/*' '+refs/deploy-center/*:refs/deploy-center/*' </dev/null || die "Cloned to $p, but fetching $bu failed; the record stays."
+    git -C "$p" reset -q --hard </dev/null || true
+  fi
   if [ -n "$b" ] && [ "$(git -C "$p" symbolic-ref -q --short HEAD 2>/dev/null)" != "$b" ]; then
     git -C "$p" checkout -q "$b" 2>/dev/null || echo "Branch $b is not on the remote any more: $(git -C "$p" symbolic-ref -q --short HEAD 2>/dev/null || echo HEAD) is checked out."
   fi
@@ -153,5 +164,5 @@ disk_restore_main() {
   jq --arg n "$name" 'map(select(.name != $n))' "$f" > "$f.$$" && mv -f "$f.$$" "$f"
   journal_add cli disk live "Restored $name" 2>/dev/null || true
   if [ "${json:-0}" = 1 ]; then jq -nc --arg n "$name" --arg p "$p" '{restored:true, name:$n, path:$p}'
-  else echo "Restored $name to $p$([ -n "$k" ] && [ -d "$k" ] && echo ", with the kept files from $k")."; fi
+  else echo "Restored $name to $p$([ -n "$k" ] && [ -d "$k" ] && echo ", with the kept files from $k")$([ -n "$bu" ] && echo ", and the local commits from $bu")."; fi
 }

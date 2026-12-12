@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Disk: `deploys disk clear repo-copies` deletes idle extra clones of a repository (the newest copy stays; commits on no remote branch are kept in a verified git bundle, `deploys disk restore` brings them back), `deploys disk clear app-copies` moves idle folders of old app copies to the Trash. Both have a row in the app and run in the daily cleanup when auto-all is on.
 - Main list: ⌥⌘J copies the note of the highlighted row.
 - Claude Code sessions window: is:long in the search finds sessions running for over eight hours.
 - Claude Code sessions window: right-clicking "Copy report" copies the folder paths of all running sessions.
