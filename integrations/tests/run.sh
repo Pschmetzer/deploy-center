@@ -1045,6 +1045,47 @@ GH
   GH_FAIL=1 CHANGED='[]' comment; expect "action comment: a failed write warns, does not fail" "$?:$(grep -c '::warning::comment-on-pr' "$tmp/comment.out")" "0:1"
   PR_NUMBER=x CHANGED='[]' comment; expect "action comment: no pull request number writes nothing" "$?:$(grep -c POST "$tmp/gh.log")" "0:0"
   expect "action comment: only when asked, and not for setup" "$(step comment if)" "\${{ !cancelled() && inputs.comment-on-pr == 'true' && inputs.deploy != 'setup' && steps.changed.outputs.skipped != 'true' && (github.event.pull_request.number || github.event.issue.number) != '' }}"
+  # notify-url: one message per started or failed project, to a stand-in curl that logs each call.
+  step notify > "$tmp/notify-step.sh"
+  mkdir -p "$tmp/nfbin" "$tmp/nfrt"
+  cat > "$tmp/nfbin/curl" <<'CURL'
+#!/bin/bash
+cat >> "$NF_LOG"; for a in "$@"; do case "$a" in @*) cat "${a#@}" >> "$NF_LOG"; echo >> "$NF_LOG" ;; esac; done
+[ -z "${NF_FAIL:-}" ] || exit 22
+exit 0
+CURL
+  chmod +x "$tmp/nfbin/curl"
+  REPO='*' RUNNER_TEMP="$tmp/nfrt" run_step deploy.sh
+  expect "action notify: the deploy step keeps every record" "$(jq -c 'map(.action)' "$tmp/nfrt/deploys-result.json")" '["started","started"]'
+  nf() { : > "$tmp/nf.log"; PATH="$tmp/nfbin:$PATH" NF_LOG="$tmp/nf.log" RUNNER_TEMP="$tmp/nfrt" ACTION_PATH="$here/action" \
+      COMMIT=0123456789abcdef0123456789abcdef01234567 ACTOR="${NF_ACTOR-dev-one}" RUN_URL=https://github.com/me/app/actions/runs/9 \
+      bash "$tmp/notify-step.sh" > "$tmp/nf.out" 2>&1; }
+  NOTIFY_URL='https://hooks.slack.com/services/T0/B0/sekret-nf' STATES='{"app-web":"ready","api":"failed"}' nf
+  expect "action notify: two messages, the step passes" "$?:$(grep -c '^url = ' "$tmp/nf.log")" "0:2"
+  contains "action notify: a build that went live" "$(cat "$tmp/nf.log")" 'app-web is Live'
+  contains "action notify: a failed build" "$(cat "$tmp/nf.log")" 'api is Failed'
+  contains "action notify: the commit" "$(cat "$tmp/nf.log")" '0123456'
+  contains "action notify: who started it" "$(cat "$tmp/nf.log")" 'dev-one'
+  contains "action notify: the project's own link wins" "$(cat "$tmp/nf.log")" '"url":"https://x"'
+  contains "action notify: else the run" "$(cat "$tmp/nf.log")" 'actions/runs/9'
+  contains "action notify: the URL is masked" "$(cat "$tmp/nf.out")" '::add-mask::https://hooks.slack.com/services/T0/B0/sekret-nf'
+  expect "action notify: the URL is in the log only as a mask" "$(grep -v '::add-mask::' "$tmp/nf.out" | grep -c sekret-nf)" 0
+  NOTIFY_URL='https://hooks.slack.com/services/T0/B0/a, https://ntfy.sh/topic-nf' STATES='' nf
+  expect "action notify: two targets, two messages each" "$(grep -c '^url = ' "$tmp/nf.log")" 4
+  contains "action notify: without wait a start is building" "$(cat "$tmp/nf.log")" 'app-web is Building'
+  NF_ACTOR='github-actions[bot]' NOTIFY_URL='https://ntfy.sh/topic-nf' nf
+  case "$(cat "$tmp/nf.log")" in *'actions[bot]'*) fail "action notify: a login that is not a name is left out" "found" ;; *) ok "action notify: a login that is not a name is left out" ;; esac
+  NF_FAIL=1 NOTIFY_URL='https://ntfy.sh/topic-nf' nf
+  expect "action notify: a failed message warns, does not fail" "$?:$(grep -c '::warning::notify-url: target 1 (ntfy)' "$tmp/nf.out")" "0:2"
+  NOTIFY_URL='http://chat.example.test/hook' nf
+  expect "action notify: an http:// URL is refused with a warning" "$?:$(grep -c '^url = ' "$tmp/nf.log")" "0:0"
+  REPO='*' FAKE_RC=1 RUNNER_TEMP="$tmp/nfrt" run_step deploy.sh
+  NOTIFY_URL='https://ntfy.sh/topic-nf' NOTIFY_FORMAT=plain STATES='{"app-web":"timeout"}' nf
+  contains "action notify: a failed start is told" "$(cat "$tmp/nf.log")" 'api is Failed'
+  contains "action notify: notify-format is used" "$(head -n 2 "$tmp/nf.log" | tail -n 1)" '{"text":'
+  rm -f "$tmp/nfrt/deploys-result.json"; NOTIFY_URL='https://ntfy.sh/topic-nf' nf
+  expect "action notify: no result, no message, no failure" "$?:$(grep -c '^url = ' "$tmp/nf.log")" "0:0"
+  expect "action notify: only after the deploy step ran" "$(step notify if)" "\${{ !cancelled() && inputs.notify-url != '' && (steps.deploy.outcome == 'success' || steps.deploy.outcome == 'failure') }}"
   setup() { : > "$tmp/out"; : > "$tmp/genv"; env GITHUB_ENV="$tmp/genv" GITHUB_PATH="$tmp/gpath" RUNNER_TEMP="$tmp/rt" ACTION_PATH="$here/action" \
       VERCEL_TOKEN="${VT:-}" VERCEL_TEAM="${TEAM:-}" REPOS_JSON="${RJ:-}" CLI_VERSION="${CV:-65.12.1}" WAIT="${WT:-}" PATH="$PATH" bash "$tmp/setup.sh" >/dev/null 2>&1; echo $?; }
   mkdir -p "$tmp/rt"
