@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- MCP: `deploys_costs` gives Vercel's billed charges per day, month and project (`deploys costs`), read-only, next to the estimate of `deploys_cost`.
 - MCP: `deploys_journal_check` (the journal's lines checked), `deploys_tips` (hints on unused commands) and `deploys_team_budgets` (limit, spend and forecast per Vercel team), all read-only.
 - MCP: `deploys_morning` (what happened overnight, without a notification or a file) and `deploys_prs` (your open pull requests and what blocks each), both read-only.
 - MCP: five more read-only tools: `deploys_compare` (two projects side by side), `deploys_zones` (the deploy window in the team's time zones), `deploys_oncall`, `deploys_owners` and `deploys_limits`.
