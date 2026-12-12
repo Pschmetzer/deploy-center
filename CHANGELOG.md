@@ -3,6 +3,19 @@
 ## Unreleased
 
 - Settings: the idle hours after which finished Claude sessions may be ended (1 to 48, default 4) are a stepper; it writes `idleHours` in `desktop-sessions.json`, which the CLI, the MCP server and the menu read.
+- `deploys prs` asks once per pass whether the Claude CLI answers. When it is signed out or at its usage limit, conflict resolves and fixes wait with that reason instead of counting as failed attempts, and a notification (at most every 6 hours) says to sign in to another account with `claude auth login`; the next pass uses whichever account the CLI is signed in to.
+- `deploys prs`: more than 100 open pull requests are all seen (pages of 100). Changelog conflicts are merged as a union (both sides kept), without Claude. A local check that hangs ends after 20 minutes with every process it started. `deploys prs set readyDrafts on` marks drafts ready so they are checked and merged too. A base that fails its local check and that no waiting pull request fixes gets a fix pull request from Claude, checked and merged first; each waiting one is tried alone once per base commit, three per pass.
+- Claude Code sessions window: "Ask all to stop" now lists each session it could not ask, with the error; the tooltip names a failed tool call in words; the shortcut list says search shows from two sessions.
+- Claude Code sessions window: the window title says when notifications are paused.
+- Claude Code sessions window: the totals under the list say how many sessions they add up.
+- Claude Code sessions window: ⌘] and ⌘[ pick the next or previous sort order.
+- Claude Code sessions window: right-clicking the "Sent …" line copies the whole sent text.
+- Claude Code sessions: an optional notification when all sessions together go over 8 GB of memory.
+- Claude Code sessions window: right-clicking a "Just ended" line can hide only that one.
+- Claude Code sessions window: sort "Most memory first".
+- Claude Code sessions window: a menu next to the search offers the last five searches.
+- Claude Code sessions window: is:bash in the search finds sessions running a Bash call now.
+- Claude Code sessions window: steps>50 and cpu>100 in the search.
 - Main list: ⌥⌘Y copies the name of the highlighted row.
 - Main list: ⌥⌘J copies the note of the highlighted row.
 - Claude Code sessions window: is:long in the search finds sessions running for over eight hours.
