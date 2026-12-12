@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- MCP server: a `deploys` run that has exited is done even while a helper it left running holds its output; it no longer ends as a timeout ("may have started" for a deploy).
 - Railway: a list cut after 20 pages of projects (over 1000) says so on stderr instead of ending without a word.
 - Heroku and Firebase Hosting: `url` and the address after a Heroku restart read the one app or site instead of every page of the list (one call instead of up to 20).
 - Docs: the hosts overview says which hosts have `deploys history`; docs/PROVIDERS.md names every provider on `http_call` and the history table's columns.
