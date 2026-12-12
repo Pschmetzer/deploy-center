@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website: the build cost calculator copies its inputs and results as a Markdown report or downloads them as CSV.
 - Contributing: `scripts/check-public.sh` also checks commit addresses, commits, tags and history; `scripts/install-hooks.sh` runs it before every push, `scripts/ci-local.sh` is the local merge gate.
 - `deploys simulate` and `ledger`: `--project` and `--platform` narrow the report; pushes and builds are reused for an hour (`DEPLOYS_SAVINGS_TTL`); the JSON names the billing window (`costBasisDays`); reading no longer creates `render-off.json`; Vercel project names are URL-encoded.
 - Website: the 404 page suggests the closest address ("Did you mean …?"), and the CLI install box says how to read `install.sh` before running it.
