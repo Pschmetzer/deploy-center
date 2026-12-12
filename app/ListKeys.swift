@@ -1,5 +1,5 @@
 // Deploy Center — The main list by keyboard (IDEEN-17 11): ↑/↓ move the highlighted row (the list's
-// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits, ⌥⌘I copies its live commit, ⌥⌘A its repo address, ⌥⌘T opens its pages to check after deploy, ⌥⌘B its monthly budget, ⌥⌘X turns Critical on or off, ⌥⌘D opens its dashboard; ⌥↓/⌥↑ jump
+// own selection, not the ticks), space ticks it, return opens its details, ⌘L its build log, ⌥⌘P pins it, ⌥⌘N opens its note, ⌥⌘O its site, ⌥⌘S copies its summary, ⌥⌘G opens its repo, ⌥⌘K checks its site, ⌥⌘C copies its address, ⌥⌘E opens it in its own window, ⌥⌘U shows its waiting commits, ⌥⌘I copies its live commit, ⌥⌘A its repo address, ⌥⌘T opens its pages to check after deploy, ⌥⌘B its monthly budget, ⌥⌘X turns Critical on or off, ⌥⌘D opens its dashboard, ⌥⌘V copies its waiting commits, ⌥⌘L the error of its failed deploy; ⌥↓/⌥↑ jump
 // between failed rows (FailedJump.swift), ⇧⌥↓/⇧⌥↑ between waiting ones. Nothing here deploys.
 
 import Foundation
@@ -101,6 +101,19 @@ enum ListKeys {
     static func dashboard(_ i: Item) -> Dashboard? {
         if let u = i.dashboardURL { return SafeLink.ok(u) ? .address(u) : nil }
         return i.platform == .vercel ? .vercel : nil
+    }
+
+    /// ⌥⌘L copies the error of the highlighted row's failed deploy (IDEEN-30 10), as "Copy the error" in its menu
+    /// (`Row.errorCopy`, secrets masked); nil when its last deploy did not fail here or left no message.
+    static func errorText(_ i: Item) -> String? {
+        guard case .failed(let m) = i.state, !m.isEmpty else { return nil }
+        return Row.errorCopy(i, m)
+    }
+
+    /// ⌥⌘V copies the waiting commits of the highlighted row (IDEEN-30 9), as "Copy the waiting commits" in its
+    /// menu (`Row.waitingCopy`): what the toast says.
+    static func commitsToast(name: String) -> String {
+        L("Waiting commits of \(name) copied", "Wartende Commits von \(name) kopiert")
     }
 
     /// ⌥⌘X turns "Critical" of the highlighted row on or off (IDEEN-29 9), as the toggle in its menu: what the toast says.

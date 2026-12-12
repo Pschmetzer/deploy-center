@@ -178,6 +178,15 @@ enum SessionControlText {
         return d
     }
 
+    /// The own templates with `text` added as a new line (IDEEN-31 3); nil when it cannot be one: empty, more than
+    /// one line, looks like a secret, already a template, or ten own ones already.
+    static func addingTemplate(_ text: String, custom: String) -> String? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, !t.contains(where: \.isNewline), !looksSecret(t), !allTemplates(custom: custom).contains(t) else { return nil }
+        guard allTemplates(custom: custom).count < templates.count + 10 else { return nil }
+        let base = custom.trimmingCharacters(in: .whitespacesAndNewlines)
+        return base.isEmpty ? t : base + "\n" + t
+    }
     /// The fixed templates, then the person's own (IDEEN-23 1): one per line of `custom`, trimmed, each once,
     /// at most ten. A line that looks like a secret is left out, so no key sits in a menu.
     static func allTemplates(custom: String) -> [String] {
@@ -203,6 +212,10 @@ enum SessionControlText {
     static func ranFor(_ s: ControlSession) -> String? {
         guard let start = s.startedAt, start > 0, let end = s.lastAt, end > start else { return nil }
         return L(" · ran \(span(Int(end - start)))", " · lief \(span(Int(end - start)))")
+    }
+    /// The heading over the "Just ended" lines (IDEEN-30 4): with the count from two on.
+    static func endedTitle(_ n: Int) -> String {
+        n >= 2 ? L("Just ended (\(n))", "Gerade beendet (\(n))") : L("Just ended", "Gerade beendet")
     }
     /// The last step before the session ended (IDEEN-29 6): " · last Bash", so one that stopped mid-way shows it.
     static func endedTool(_ s: ControlSession) -> String? {
@@ -267,6 +280,17 @@ enum SessionControlText {
         return d == 1 ? L("since then 1 step", "seitdem 1 Schritt") : L("since then \(d) steps", "seitdem \(d) Schritte")
     }
 
+    /// The running Bash commands of all live sessions (IDEEN-30 6): "shop: npm test", secrets masked, folders
+    /// masked in demo mode; nil when none runs one.
+    static func runningText(_ live: [ControlSession]) -> String? {
+        let lines = live.filter(\.live).compactMap { s in s.bash.map { Demo.mask(s.folder) + ": " + LogTools.maskSecrets($0.command) } }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+    /// The name a notification uses (IDEEN-30 7): the own name where one is set, else the folder; in demo mode
+    /// always the masked folder, as the row hides own names there.
+    static func notifyName(_ s: ControlSession, labels: [String: String], demo: Bool) -> String {
+        label(s, labels: labels, demo: demo) ?? Demo.mask(s.folder)
+    }
     /// The rows of all stuck sessions as text for a chat (IDEEN-28 8), one per line; empty when none is stuck.
     static func stuckText(_ live: [ControlSession]) -> String {
         live.filter { $0.live && $0.stuck }.map(rowText).joined(separator: "\n")
@@ -319,6 +343,14 @@ enum SessionControlText {
         return r
     }
 
+    /// The tooltip on the usage (IDEEN-30 5): over 100 % CPU means more than one core, and how many that is.
+    static func usageHelp(_ s: ControlSession) -> String {
+        let base = L("The session and everything that runs under it", "Die Sitzung und alles, was unter ihr läuft")
+        guard let c = s.cpu, c > 100 else { return base }
+        let cores = Int((c / 100).rounded(.up))
+        return base + L(" – over 100 % CPU means more than one core: about \(cores) now",
+                        " – über 100 % CPU heißt mehr als ein Kern: gerade etwa \(cores)")
+    }
     /// "CPU 140 % · 2.1 GB" for the session and what runs under it (IDEEN-20 5); nil when neither is known.
     static func usage(_ s: ControlSession) -> String? {
         var parts: [String] = []
@@ -475,6 +507,14 @@ enum SessionControlText {
         return L("message waiting \(span(Int(p)))", "Nachricht wartet seit \(span(Int(p)))")
     }
 
+    /// A message unread for 10 minutes (IDEEN-31 2): the session takes no step, so it may be stuck or idle.
+    static func pendingStale(_ s: ControlSession) -> Bool { s.live && s.pending && (s.pendingS ?? 0) >= 600 }
+    static func pendingHelp(_ s: ControlSession) -> String {
+        pendingStale(s) ? L("Unread for over 10 minutes: the session takes no step. It reads the message at its next one.",
+                            "Seit über 10 Minuten ungelesen: die Sitzung macht keinen Schritt. Sie liest die Nachricht beim nächsten.")
+                        : L("The session reads the message at its next step.", "Die Sitzung liest die Nachricht beim nächsten Schritt.")
+    }
+
     /// "Waits 3 min for your answer in its terminal" (IDEEN-20 1): a permission question is open. Only shown;
     /// the answer is given in the session's own terminal, never here.
     static func askingHint(_ s: ControlSession) -> String? {
@@ -528,6 +568,15 @@ enum SessionControlText {
             return a < b
         }
     }
+    /// "Longest running first" (IDEEN-30 3), the opposite of "Newest first": the stuck ones stay on top, then by
+    /// `startedAt` ascending (none last), then by folder.
+    static func byAge(_ live: [ControlSession]) -> [ControlSession] {
+        live.sorted {
+            let a = ($0.stuck ? 0 : 1, $0.startedAt == nil ? 1 : 0, $0.startedAt ?? 0)
+            let b = ($1.stuck ? 0 : 1, $1.startedAt == nil ? 1 : 0, $1.startedAt ?? 0)
+            return a != b ? a < b : ($0.folder.lowercased(), $0.session) < ($1.folder.lowercased(), $1.session)
+        }
+    }
     /// "Most steps first" (IDEEN-29 3): the stuck ones stay on top, then by `tools` (none last), then by folder.
     static func bySteps(_ live: [ControlSession]) -> [ControlSession] {
         live.sorted {
@@ -535,7 +584,7 @@ enum SessionControlText {
             return a != b ? a < b : ($0.folder.lowercased(), $0.session) < ($1.folder.lowercased(), $1.session)
         }
     }
-    /// The list in the order the picker names: "idle", "load", "new", "name" (with `labels`), "steps", or the usual one.
+    /// The list in the order the picker names: "idle", "load", "new", "name" (with `labels`), "steps", "old", or the usual one.
     static func ordered(_ live: [ControlSession], by order: String, labels: [String: String] = [:], demo: Bool = false) -> [ControlSession] {
         switch order {
         case "name": return byName(live, labels: labels, demo: demo)
@@ -543,6 +592,7 @@ enum SessionControlText {
         case "load": return byLoad(live)
         case "new": return byStart(live)
         case "steps": return bySteps(live)
+        case "old": return byAge(live)
         default: return live
         }
     }
@@ -558,7 +608,8 @@ enum SessionControlText {
     /// The search over the sessions (IDEEN-19 2): every word must appear in the folder as shown, the state,
     /// the last tool or the running command (masked); case is ignored. An empty search keeps all.
     /// `label` is the session's own name (IDEEN-25 1), found too; nil in demo mode, as the row hides it there.
-    static func matches(_ s: ControlSession, _ query: String, label: String? = nil) -> Bool {
+    /// `pinned` and `muted` say whether this session is pinned or muted here, for `is:pinned` and `is:muted`.
+    static func matches(_ s: ControlSession, _ query: String, label: String? = nil, pinned: Bool = false, muted: Bool = false) -> Bool {
         let words = query.lowercased().split(whereSeparator: \.isWhitespace)
         guard !words.isEmpty else { return true }
         let hay = [Demo.mask(s.folder), s.state, state(s), s.lastTool ?? "", s.reason ?? "", s.reason.map(reasonText) ?? "",
@@ -567,26 +618,32 @@ enum SessionControlText {
         let text = hay.joined(separator: "\n").lowercased()
         return words.allSatisfy { w in
             if let t = isToken(String(w)) { return t(s) }
-            if let f = ownToken(String(w), label: label) { return f }
+            if let f = ownToken(String(w), label: label, pinned: pinned, muted: muted) { return f }
             return text.contains(w)
         }
     }
     /// Search words that test what is kept on this Mac, not the session (IDEEN-30 1): `is:named` has an own name
-    /// (none in demo mode, as the row hides them). nil for any other word.
-    static func ownToken(_ w: String, label: String?) -> Bool? {
+    /// (none in demo mode, as the row hides them); `is:pinned` and `is:muted` since IDEEN-30 8. nil for any other word.
+    static func ownToken(_ w: String, label: String?, pinned: Bool = false, muted: Bool = false) -> Bool? {
         switch w {
         case "is:named": return label != nil
+        case "is:pinned": return pinned
+        case "is:muted": return muted
         default: return nil
         }
     }
     /// "3 of 8" next to the search (IDEEN-29 7): how many live sessions the search finds; nil without a search.
-    static func searchCount(_ live: [ControlSession], _ query: String, labels: [String: String], demo: Bool) -> String? {
+    static func searchCount(_ live: [ControlSession], _ query: String, labels: [String: String], demo: Bool,
+                            pinned: Set<String> = [], muted: Set<String> = []) -> String? {
         guard !query.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
-        let n = live.filter { matches($0, query, label: label($0, labels: labels, demo: demo)) }.count
+        let n = live.filter {
+            matches($0, query, label: label($0, labels: labels, demo: demo), pinned: pinned.contains($0.session), muted: muted.contains($0.session))
+        }.count
         return L("\(n) of \(live.count)", "\(n) von \(live.count)")
     }
     /// `is:stuck`, `is:waiting`, `is:working` in the search (IDEEN-28 6): a test of the state, not of the text;
-    /// `is:asking` (a permission question open) and `is:quiet` (over two hours still) since IDEEN-29 1.
+    /// `is:asking` (a permission question open) and `is:quiet` (over two hours still) since IDEEN-29 1; `is:heavy`
+    /// (the orange usage) and `is:unread` (a message still waits) since IDEEN-31 1.
     static func isToken(_ w: String) -> ((ControlSession) -> Bool)? {
         switch w {
         case "is:stuck": return { $0.stuck }
@@ -594,8 +651,15 @@ enum SessionControlText {
         case "is:working": return { !$0.stuck && $0.state == "working" }
         case "is:asking": return { $0.live && $0.asking?.kind == "permission" }
         case "is:quiet": return { isQuiet($0) }
+        case "is:heavy": return { heavy($0) }
+        case "is:unread": return { $0.live && $0.pending }
         default:
             // `tool:bash` (IDEEN-29 2): the last step was this tool; case is ignored, an empty name matches nothing.
+            // `dir:shop` (IDEEN-30 2): only the folder as shown (masked in demo mode), a part is enough.
+            if w.hasPrefix("dir:") {
+                let part = String(w.dropFirst(4))
+                return { !part.isEmpty && Demo.mask($0.folder).lowercased().contains(part) }
+            }
             guard w.hasPrefix("tool:") else { return nil }
             let name = String(w.dropFirst(5))
             return { !name.isEmpty && ($0.lastTool ?? "").lowercased() == name }
@@ -1006,10 +1070,13 @@ final class SessionControlStore: ObservableObject {
               !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
         for x in SessionControlText.unmuted(r.announce, muted: muted) {
             Notify.remind(L("A Claude Code session hangs", "Eine Claude-Code-Sitzung hängt"),
-                          "\(Demo.mask(x.folder)): \(x.reason.map(SessionControlText.reasonText) ?? SessionControlText.state(x))",
+                          "\(shownName(x)): \(x.reason.map(SessionControlText.reasonText) ?? SessionControlText.state(x))",
                           id: "control-stuck-" + SessionControlText.stuckKey(x))
         }
     }
+
+    /// How notifications name a session (IDEEN-30 7): its own name if it has one, else the folder.
+    private func shownName(_ x: ControlSession) -> String { SessionControlText.notifyName(x, labels: labels, demo: Demo.on) }
 
     /// A permission question open for 5 minutes: one notification that says where to answer (IDEEN-21 1). Never
     /// answered from here. The first look is the silent baseline, as for stuck sessions.
@@ -1022,8 +1089,8 @@ final class SessionControlStore: ObservableObject {
               !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
         for x in SessionControlText.unmuted(r.announce, muted: muted) {
             Notify.remind(L("A Claude Code session waits for your answer", "Eine Claude-Code-Sitzung wartet auf deine Antwort"),
-                          L("\(Demo.mask(x.folder)): a permission question is open. Answer it in its terminal.",
-                            "\(Demo.mask(x.folder)): eine Berechtigungsfrage ist offen. Beantworte sie in ihrem Terminal."),
+                          L("\(shownName(x)): a permission question is open. Answer it in its terminal.",
+                            "\(shownName(x)): eine Berechtigungsfrage ist offen. Beantworte sie in ihrem Terminal."),
                           id: "control-asking-" + x.session)
         }
     }
@@ -1039,7 +1106,7 @@ final class SessionControlStore: ObservableObject {
               !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
         for x in r.announce {
             Notify.remind(L("A Claude Code session waits for you", "Eine Claude-Code-Sitzung wartet auf dich"),
-                          L("\(Demo.mask(x.folder)) has waited 15 minutes for a message.", "\(Demo.mask(x.folder)) wartet seit 15 Minuten auf eine Nachricht."),
+                          L("\(shownName(x)) has waited 15 minutes for a message.", "\(shownName(x)) wartet seit 15 Minuten auf eine Nachricht."),
                           id: "control-wait-" + x.session)
         }
     }
@@ -1055,7 +1122,7 @@ final class SessionControlStore: ObservableObject {
               !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
         for x in r.announce {
             Notify.remind(L("A Claude Code session has ended", "Eine Claude-Code-Sitzung ist beendet"),
-                          L("\(Demo.mask(x.folder)) is done.", "\(Demo.mask(x.folder)) ist fertig."),
+                          L("\(shownName(x)) is done.", "\(shownName(x)) ist fertig."),
                           id: "control-ended-" + x.session)
         }
     }
@@ -1235,6 +1302,13 @@ struct SessionControlView: View {
                                 "Alle Sitzungen als kurze Markdown-Liste kopieren (Befehle maskiert, ohne Sitzungs-IDs)"))
                         .accessibilityLabel(L("Copy report", "Bericht kopieren"))
                 }
+                if let cmds = SessionControlText.runningText(store.live) {
+                    Button { Pasteboard.copy(cmds) } label: { Image(systemName: "terminal") }
+                        .buttonStyle(.borderless)
+                        .help(L("Copy the running commands of all sessions, one per line with the folder (masked)",
+                                "Die laufenden Befehle aller Sitzungen kopieren, je Zeile mit dem Ordner (maskiert)"))
+                        .accessibilityLabel(L("Copy the running commands", "Laufende Befehle kopieren"))
+                }
                 Button { limitLines = nil; limitsError = nil; showLimits = true } label: { Image(systemName: "timer") }
                     .buttonStyle(.borderless)
                     .help(L("How long a Bash call may run before the session counts as stuck", "Wie lange ein Bash-Aufruf laufen darf, bevor die Sitzung als hängend gilt"))
@@ -1301,6 +1375,7 @@ struct SessionControlView: View {
                         Text(L("Newest first", "Neueste zuerst")).tag("new")
                         Text(L("By name", "Nach Name")).tag("name")
                         Text(L("Most steps first", "Nach Schritten")).tag("steps")
+                        Text(L("Longest running first", "Am längsten laufend")).tag("old")
                     }
                     .labelsHidden().fixedSize().controlSize(.small)
                     .help(L("The order of the sessions; the stuck ones stay on top", "Reihenfolge der Sitzungen; hängende bleiben oben"))
@@ -1344,9 +1419,9 @@ struct SessionControlView: View {
                         .background(Button("") { searchFocused = true }.keyboardShortcut("f").hidden())
                         // Esc empties the search (IDEEN-26 8), as in the main window's list.
                         .onExitCommand { if EscapeClear.applies(search: search, onlyChanged: false) { search = "" } }
-                        .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking and is:quiet test the state, is:named an own name; tool:bash the last step",
-                                "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking und is:quiet prüfen den Zustand, is:named einen eigenen Namen; tool:bash den letzten Schritt"))
-                    if let n = SessionControlText.searchCount(store.live, search, labels: store.labels, demo: Demo.on) {
+                        .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking, is:quiet, is:heavy and is:unread test the state, is:named, is:pinned and is:muted what is kept here; tool:bash the last step, dir:shop only the folder",
+                                "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking, is:quiet, is:heavy und is:unread prüfen den Zustand, is:named, is:pinned und is:muted das hier Gemerkte; tool:bash den letzten Schritt, dir:shop nur den Ordner"))
+                    if let n = SessionControlText.searchCount(store.live, search, labels: store.labels, demo: Demo.on, pinned: store.pinned, muted: store.muted) {
                         Text(n).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                             .help(L("Sessions the search finds, of all running ones", "Sitzungen, die die Suche findet, von allen laufenden"))
                     }
@@ -1372,7 +1447,10 @@ struct SessionControlView: View {
                     VStack(spacing: 8) {
                         let ordered = SessionControlText.waitingFirst(SessionControlText.pinnedFirst(SessionControlText.ordered(store.live, by: sortOrder, labels: store.labels, demo: Demo.on), pinned: store.pinned), waitingFirstOn)
                         let found = SessionControlText.onlyPinned(SessionControlText.byOrigin(SessionControlText.onlyWaiting(SessionControlText.shown(ordered, onlyStuck: onlyStuck), onlyWaitingOn), originFilter), onlyPinnedOn, pinned: store.pinned)
-                            .filter { SessionControlText.matches($0, search, label: SessionControlText.label($0, labels: store.labels, demo: Demo.on)) }
+                            .filter {
+                                SessionControlText.matches($0, search, label: SessionControlText.label($0, labels: store.labels, demo: Demo.on),
+                                                           pinned: store.pinned.contains($0.session), muted: store.muted.contains($0.session))
+                            }
                         let quiet = SessionControlText.hidingQuiet(found, hideQuiet, pinned: store.pinned)
                         let shown = quiet.shown
                         ForEach(shown) { row($0) }
@@ -1419,7 +1497,7 @@ struct SessionControlView: View {
                 if !ended.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
-                            Text(L("Just ended", "Gerade beendet")).font(.caption.weight(.semibold))
+                            Text(SessionControlText.endedTitle(ended.count)).font(.caption.weight(.semibold))
                             Button(L("Hide", "Ausblenden")) { hiddenEnded.formUnion(ended.map(\.session)) }
                                 .buttonStyle(.link).controlSize(.small)
                                 .help(L("Hide these until another session ends", "Diese ausblenden, bis eine weitere Sitzung endet"))
@@ -1512,6 +1590,10 @@ struct SessionControlView: View {
                 }
                 Menu(L("Templates", "Vorlagen")) {
                     ForEach(SessionControlText.allTemplates(custom: customTemplates), id: \.self) { t in Button(t) { text = t } }
+                    if let more = SessionControlText.addingTemplate(text, custom: customTemplates) {
+                        Divider()
+                        Button(L("Remember this text as a template", "Diesen Text als Vorlage merken")) { customTemplates = more }
+                    }
                 }
                 .fixedSize()
                 ownTemplates
@@ -1544,6 +1626,10 @@ struct SessionControlView: View {
                 }
                 Menu(L("Templates", "Vorlagen")) {
                     ForEach(SessionControlText.allTemplates(custom: customTemplates), id: \.self) { t in Button(t) { text = t } }
+                    if let more = SessionControlText.addingTemplate(text, custom: customTemplates) {
+                        Divider()
+                        Button(L("Remember this text as a template", "Diesen Text als Vorlage merken")) { customTemplates = more }
+                    }
                 }
                 .fixedSize()
                 ownTemplates
@@ -1679,11 +1765,14 @@ struct SessionControlView: View {
                         .help(L("Several sessions change the same folder; they can get in each other's way",
                                 "Mehrere Sitzungen ändern denselben Ordner; sie können sich in die Quere kommen"))
                 }
-                if let p = SessionControlText.pendingText(s) { Text(p).font(.caption).foregroundStyle(.blue) }
+                if let p = SessionControlText.pendingText(s) {
+                    Text(p).font(.caption).foregroundStyle(SessionControlText.pendingStale(s) ? Color.orange : Color.blue)
+                        .help(SessionControlText.pendingHelp(s))
+                }
                 Spacer()
                 if let u = SessionControlText.usage(s) {
                     Text(u).font(.caption.monospacedDigit()).foregroundStyle(SessionControlText.heavy(s) ? Color.orange : Color.secondary)
-                        .help(L("The session and everything that runs under it", "Die Sitzung und alles, was unter ihr läuft"))
+                        .help(SessionControlText.usageHelp(s))
                 }
             }
             if let b = SessionControlText.bash(s) {

@@ -3,6 +3,18 @@
 ## Unreleased
 
 - `deploys snooze <project> --until`: the end is stored exactly as given (it could be one second late)
+- Claude Code sessions window: the Templates menu can remember the typed message as an own template.
+- Claude Code sessions window: a message unread for over 10 minutes turns orange.
+- Claude Code sessions window: is:heavy and is:unread in the search.
+- Main list: ⌥⌘L copies the error of the highlighted row's failed deploy.
+- Main list: ⌥⌘V copies the waiting commits of the highlighted row.
+- Claude Code sessions window: is:pinned and is:muted in the search.
+- Claude Code sessions: notifications name a session by its own name when it has one.
+- Claude Code sessions window: a button copies the running commands of all sessions (masked).
+- Claude Code sessions window: the CPU figure's tooltip explains that over 100 % means more than one core.
+- Claude Code sessions window: the "Just ended" heading counts the sessions under it.
+- Claude Code sessions window: sort "Longest running first".
+- Claude Code sessions window: dir:<text> in the search looks only at the folder name.
 - Large files & apps: `deploys disk large` lists the biggest files under the home folder (kind, folder, last opened) and `deploys disk apps` every app with its size, last use, "unused 90 days", "installed twice" and its caches outside the bundle; nothing is deleted. In Free Disk Space: a new section with the tabs "Large files" and "Apps", thumbnails and app icons, filters by kind and folder, size bars, "Show in Finder" and "Move to Trash …" with a question (to the Trash, never deleted for good; an app bundle is never changed). The perf agent refreshes both once a day at the lowest priority
 - A production deploy refused for missing approvals is written to the journal as skipped (with the approvals it has and needs, the commit and the pull request) instead of as a failed start, and `integrations/notify/watch.sh` posts it to the chat as the new event `approval` with the pull request as the button, once a day per commit. Routes can pick it (`"events": ["approval"]`).
 - `deploys digest` (and `notify.sh --digest`) says who started the deploys ("By: dev-one (5), dev-two (2, 1 failed)") and, from the team journal, how many were approved and by whom, how many were forced past their approvals, and how many approvals were asked for.
