@@ -46,3 +46,10 @@ import Foundation
     expect("32-6 still over", SessionControlText.memoryCrossed(was: true, now: true).announce, false)
     expect("32-6 remembers", SessionControlText.memoryCrossed(was: true, now: false).heavy, false)
 }
+
+@MainActor func suite_round32_sentcopy() {
+    // 7: the whole text, trimmed, secrets masked.
+    expect("32-7 text", SessionControlText.sentCopy("  What is the status?\n") ?? "nil", "What is the status?")
+    expect("32-7 masked", SessionControlText.sentCopy("use ghp_abcdefghijklmnopqrstuvwxyz0123") ?? "nil", "use [GITHUB TOKEN]")
+    expect("32-7 empty", SessionControlText.sentCopy(" ") ?? "nil", "nil")
+}

@@ -662,6 +662,11 @@ enum SessionControlText {
     static func searchList(_ history: String) -> [String] {
         history.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
+    /// The last sent message to copy (IDEEN-32 7): whole, trimmed, secrets masked; nil when empty.
+    static func sentCopy(_ text: String) -> String? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? nil : LogTools.maskSecrets(t)
+    }
     /// "3 of 8" next to the search (IDEEN-29 7): how many live sessions the search finds; nil without a search.
     static func searchCount(_ live: [ControlSession], _ query: String, labels: [String: String], demo: Bool,
                             pinned: Set<String> = [], muted: Set<String> = []) -> String? {
@@ -1931,6 +1936,12 @@ struct SessionControlView: View {
                     Text(SessionControlText.sentLine(sent.text, at: sent.at, now: ctx.date, pending: s.pending,
                                                      toolsAtSend: store.sentTools[s.session], tools: s.tools))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                // Right-click: the whole text that was sent (IDEEN-32 7), secrets masked.
+                .contextMenu {
+                    if let c = SessionControlText.sentCopy(sent.text) {
+                        Button(L("Copy the sent text", "Gesendeten Text kopieren")) { Pasteboard.copy(c) }
+                    }
                 }
             }
             if let h = SessionControlText.longHint(s, now: Date()) {
