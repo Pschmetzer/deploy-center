@@ -10,6 +10,13 @@
 - Mac app, rows and details: a failed project still shows what waits; details open at once from the last answer; odd counts from a script no longer crash the app; self-managed GitLab hosts without a dot work.
 - Mac app, sessions and Claude: sessions are listed with the Claude Code line off; clearer stop and error texts; Node from version managers is found; config backups are removed after 7 days.
 
+- `deploys repos sync` on a Mac no longer overwrites an ignored local file (a `.env`) that the new branch tracks when the repo has more than one ignored file.
+- `deploys tips` shows every open hint in turn on a Mac: after the second one it started over.
+- Mac app: the deploy history is no longer cut off. Lines past 500 move unchanged into `journal-archive-YYYY-MM.jsonl` beside the journal, so the hash chain can still be checked.
+- `deploys env-check <project>`: names the environment variables the waiting code reads that production does not have (names only, never values), exit 1 so it can gate a deploy (Vercel).
+- `deploys diff <project>` ends with the link to the same comparison on GitHub.
+- `deploys waiting [--out <file>]`: everything merged but not live as one Markdown report (commits, risk, pull requests per project), safe to paste into a chat or a pull request.
+
 - Env check before a deploy (off by default; `deploys env-diff warn on`, or the switch in Settings): `deploys preview`, `deploys plan` and the project in the app name each project whose production and preview variable NAMES differ (Vercel; never a value). Names are kept 15 minutes, so a plan asks each project once.
 - Speed: `deploys speed set loadguard on` (switch under Speed mode, off by default) steps back while `deploys perf` says RED or memory gets tight: a quarter of the workers, conflicts to the Claude routine or paused, local checks paused; full power again once the Mac has room.
 - Disk: `deploys disk clear app-leftovers` finds the data of removed apps on macOS again (it found nothing), compressing a project no longer makes it count as just worked on, compression works with many open files (it found nothing then), and a hanging `du` on old DerivedData no longer holds up the whole report.

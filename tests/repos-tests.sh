@@ -58,7 +58,7 @@ echo q > "$tmp/root/prmoved/q.txt"; g "$tmp/root/prmoved" add -A; g "$tmp/root/p
 clone mainahead; g "$tmp/root/mainahead" switch -qc feat2       # branch merged, but local main has own commits
 echo o > "$tmp/root/mainahead/o.txt"; g "$tmp/root/mainahead" switch -q main; g "$tmp/root/mainahead" add -A; g "$tmp/root/mainahead" commit -qm own
 g "$tmp/root/mainahead" switch -q feat2
-clone envfile; echo secret > "$tmp/root/envfile/.env"           # an ignored .env that the new main tracks
+clone envfile; echo secret > "$tmp/root/envfile/.env"; echo n > "$tmp/root/envfile/.env.local"; echo .env.local >> "$tmp/root/envfile/.git/info/exclude"           # an ignored .env that the new main tracks
 clone hooked; mkdir -p "$tmp/root/hooked/.git/hooks"; printf '#!/bin/sh\ntouch "%s"\n' "$tmp/hook-ran" > "$tmp/root/hooked/.git/hooks/post-merge"; chmod +x "$tmp/root/hooked/.git/hooks/post-merge"
 clone offline
 # worktrees of "behind": one merged and clean (goes), one with a change (stays), one fresh (stays)

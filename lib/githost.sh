@@ -420,3 +420,10 @@ gitlab_user() { gitlab_api "$(gitlab_host)" user 2>/dev/null | jq -r '.username 
 par_fn gitlab_host githost_cache_name githost_split githost_split_v githost_of githost_head_of githost_pending_of githost_open_prs_of \
   gitlab_api gitlab_enc gitlab_project gitlab_head_of gitlab_pending_of gitlab_open_prs_of gitlab_mrs_of gitlab_token
 export GITLAB_KEYCHAIN
+
+# diff_link <repo> <project row JSON>: the last line of `deploys diff`, the same comparison on GitHub (GitHub repos only).
+diff_link() {
+  local sh rf
+  sh="$(jq -r '.lastSha // empty' <<<"$2")"; rf="$(jq -r '.ref // empty' <<<"$2")"
+  [ -z "$sh" ] || [ -z "$rf" ] || [ "$(githost_of "$1")" != github ] || echo "In the browser: https://github.com/$1/compare/$sh...$rf"
+}
