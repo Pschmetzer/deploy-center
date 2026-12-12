@@ -4,7 +4,7 @@ import { changed, planCost, plural } from "./lib/deploys";
 import { commitsSum, costText } from "./lib/text";
 import { changedItemProps, sortByAge, waitingSentence } from "./lib/changed";
 import { ChangesView } from "./lib/changes-view";
-import { ErrorView, ProjectActions, WarningItem, confirmAndDeploy } from "./lib/ui";
+import { ErrorView, ProjectActions, SnoozeAction, WarningItem, confirmAndDeploy } from "./lib/ui";
 
 export default function WaitingDeploys() {
   // The last list shows at once and is read again in the background (a read can take a minute).
@@ -63,6 +63,7 @@ export default function WaitingDeploys() {
                       shortcut={{ modifiers: ["cmd", "shift"], key: "w" }}
                       target={<ChangesView name={p.name} projectRef={p.projectRef} />}
                     />
+                    <SnoozeAction name={p.name} projectRef={p.projectRef} onDone={revalidate} />
                     <ProjectActions name={p.name} projectRef={p.projectRef} onRefresh={revalidate} />
                   </ActionPanel>
                 }
