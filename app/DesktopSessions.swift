@@ -311,6 +311,13 @@ struct DesktopSessionsMenuSection: View {
                     }
                     Text(DesktopSessionsText.hint).font(.caption)
                 }
+                let off = (s.claudeAccounts ?? []).filter { $0.autoArchive?.onPrClose == false }
+                if !off.isEmpty {
+                    Divider()
+                    Text(L("Auto-archive after a PR merge is off in: ", "Auto-Archiv nach PR-Merge ist aus in: ") + off.map { Demo.mask($0.label) }.joined(separator: ", "))
+                    Text(L("Claude → Settings → Claude Code → “Auto-archive sessions when their pull request closes”, in each of these accounts.",
+                           "Claude → Einstellungen → Claude Code → „Auto-archive sessions when their pull request closes“, in jedem dieser Konten.")).font(.caption)
+                }
                 Divider()
                 let n = DesktopSessionsText.closable(s).count
                 Button(L("End finished sessions (\(n)) …", "Fertige Sitzungen beenden (\(n)) …")) {
