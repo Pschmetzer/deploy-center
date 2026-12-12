@@ -1256,6 +1256,7 @@ final class Store: ObservableObject {
         if case .starting = s { items[p]![i].startedAt = Date(); items[p]![i].deployId = nil }
         // Queued again: an older start time must not become this deploy's duration.
         if case .queued = s { items[p]![i].startedAt = nil }
+        var shipped: [ShippedPR]? = nil   // the waiting PRs this deploy took live, for the journal (Shipped.swift)
         if case .done = s, countsAsLive {
             // An older commit deployed on purpose (a chosen commit, "when CI is green") is what is
             // live; the branch head may still be waiting.
@@ -1267,7 +1268,7 @@ final class Store: ObservableObject {
             items[p]![i].latestState = items[p]![i].lastState; items[p]![i].latestSha = live
             items[p]![i].latestId = items[p]![i].deployId ?? items[p]![i].latestId
             if behind { items[p]![i].changed = true }
-            else { items[p]![i].changed = false; items[p]![i].pendingCommits = 0; items[p]![i].pendingPRs = 0 }
+            else { shipped = items[p]![i].pendingList; items[p]![i].changed = false; items[p]![i].pendingCommits = 0; items[p]![i].pendingPRs = 0; items[p]![i].pendingList = nil }
         }
         let name = items[p]![i].name, rowKey = Self.key(items[p]![i])
         // Only a deploy that really started has a duration; a row that never left the queue has none.
@@ -1281,7 +1282,7 @@ final class Store: ObservableObject {
             let why = countsAsLive ? forcedReasons.removeValue(forKey: Self.key(items[p]![i])) : nil
             Journal.append(JournalEntry(platform: p.rawValue, name: name, result: why == nil ? r : "forced", seconds: took,
                                         detail: why.map { L("Deployed inside the deploy window: ", "Im Deploy-Fenster deployt: ") + $0 },
-                                        sha: entrySha, deployId: entryId))
+                                        sha: entrySha, deployId: entryId).with(prs: shipped, repo: items[p]![i].repo))
         case .failed(let m):
             // The reason for forcing it inside the deploy window stays in the entry, though the deploy failed.
             let why = forcedReasons.removeValue(forKey: Self.key(items[p]![i]))
@@ -1406,7 +1407,7 @@ final class Store: ObservableObject {
     /// `rollBack`: production is live and broken, so the notification offers "Roll back …" (a failed
     /// build never replaced production: there it offers only the log). `row` (`Store.key`) ties the
     /// message to its row. Names scrubbed in demo mode: a Mac notification shows up in a screen recording too.
-    private func say(_ title: String, _ body: String, ok: Bool, project: String? = nil, key: String? = nil, row: String? = nil,
+    func say(_ title: String, _ body: String, ok: Bool, project: String? = nil, key: String? = nil, row: String? = nil,
                      rollBack: Bool = false, silent: Bool = false, undoLabel: String? = nil, undo: (() -> Void)? = nil) {
         let all = allItems
         // Platform error texts can carry keys: masked before they reach the notification, the toast, messages.json or the journal.
@@ -1424,7 +1425,7 @@ final class Store: ObservableObject {
         log(Message(date: Date(), text: title + (body.isEmpty ? "" : " – " + body), ok: ok, project: row ?? key))
     }
     /// Newest first; `messages`' didSet keeps 30 and writes them to disk.
-    private func log(_ m: Message) {
+    func log(_ m: Message) {
         messages.insert(m, at: 0)
     }
 
@@ -1541,7 +1542,7 @@ final class Store: ObservableObject {
         /// Why it goes out inside a closed deploy window; the script writes it to the journal.
         var force: String? = nil
     }
-    private var queue: [Job] = [] { didSet { queueTextCache = [:] } }
+    private(set) var queue: [Job] = [] { didSet { queueTextCache = [:] } }
     private var running = 0
     private var cancelled: Set<String> = []
     var maxParallel: Int { let n = UserDefaults.standard.integer(forKey: "maxParallel"); return n >= 1 ? n : 3 }
@@ -1695,7 +1696,7 @@ final class Store: ObservableObject {
         return (title, bad == 0)
     }
 
-    private func itemNow(_ i: Item) -> Item? { items[i.platform]?.first { $0.id == i.id } }
+    func itemNow(_ i: Item) -> Item? { items[i.platform]?.first { $0.id == i.id } }
     private func clearPreview(_ i: Item) {
         if let k = items[i.platform]?.firstIndex(where: { $0.id == i.id }) { items[i.platform]![k].previewId = nil }
     }
@@ -1763,68 +1764,8 @@ final class Store: ObservableObject {
         }
     }
 
-    // MARK: The daily reminder: a notification at the chosen hour when something waits.
-    // It reminds; it never deploys by itself.
-
-    private func remindIfDue() {
-        let d = UserDefaults.standard
-        let hour = d.integer(forKey: "reminderHour")   // 0 = off
-        // From the hour for three hours: a Mac started at 23:50 does not say "time for the daily deploy".
-        let now = Calendar.current.component(.hour, from: Date())
-        guard hour > 0, now >= hour, now < hour + 3 else { return }
-        let today = localDay()
-        guard d.string(forKey: "lastReminder") != today else { return }
-        let w = waiting
-        guard w.projects > 0 else { return }
-        Notify.remind(L("Time for the daily deploy", "Zeit für den täglichen Deploy"), Self.reminderText(w)) { sent in
-            if sent { UserDefaults.standard.set(today, forKey: "lastReminder") }
-        }
-    }
-
-    /// "3 PRs in 2 projects wait to go live."; commits when no PR is counted.
-    nonisolated static func reminderText(_ w: Waiting) -> String {
-        let one = w.prs > 0 ? w.prs == 1 : w.commits == 1
-        let what = w.prs > 0 ? L(plural(w.prs, "PR", "PRs"), plural(w.prs, "PR", "PRs"))
-            : L(plural(w.commits, "commit", "commits"), plural(w.commits, "Commit", "Commits"))
-        return L("\(what) in \(plural(w.projects, "project", "projects")) \(one ? "waits" : "wait") to go live.",
-                 "\(what) in \(plural(w.projects, "Projekt", "Projekten")) \(one ? "wartet" : "warten") darauf, live zu gehen.")
-    }
-
-    /// The day's close (FEA-061) at the hour set, and on Mondays the week before (FEA-101); only
-    /// when something ended. From the journal; nothing is sent anywhere.
-    /// A refused or held-back notification (no permission, quiet hours) is tried again after a while,
-    /// not at every refresh with the whole journal read again.
-    private var summaryBlockedUntil = Date.distantPast
-    private func summaryIfDue(now: Date = Date()) {
-        guard now >= summaryBlockedUntil else { return }
-        let d = UserDefaults.standard, cal = Calendar.current
-        let hour = d.integer(forKey: "summaryHour")
-        if hour > 0, cal.component(.hour, from: now) >= hour, d.string(forKey: "lastSummary") != localDay() {
-            let day = localDay()
-            let today = Journal.load(limit: .max).filter { cal.isDate($0.at, inSameDayAs: now) }
-            if let line = JournalStats.summaryLine(today) {
-                Notify.remind(L("Today", "Heute"), line, id: "day-summary") { [weak self] sent in
-                    if sent { UserDefaults.standard.set(day, forKey: "lastSummary") } else { self?.summaryBlockedUntil = now.addingTimeInterval(900) }
-                }
-            } else { d.set(day, forKey: "lastSummary") }
-        }
-        // Monday from 9; a Mac that was off on Monday catches up on the next day it runs.
-        let lastWeekly = d.string(forKey: "lastWeekly")
-        let backToMonday = (cal.component(.weekday, from: now) + 5) % 7
-        let thisMonday = localDay(cal.date(byAdding: .day, value: -backToMonday, to: now) ?? now)
-        let weeklyDue = backToMonday == 0 || (lastWeekly.map { $0 < thisMonday } ?? false)
-        if d.bool(forKey: "weeklySummary"), weeklyDue, cal.component(.hour, from: now) >= 9, lastWeekly != localDay() {
-            let day = localDay()
-            let all = Journal.load(limit: .max), start = cal.startOfDay(for: now)
-            let week = JournalStats.periods(all, days: 7, now: start).recent
-            if var line = JournalStats.summaryLine(week) {
-                if let before = WeeklyCompare.beforeNote(all, now: start) { line += " (" + before + ")" }
-                Notify.remind(L("Last week", "Letzte Woche"), line, id: "week-summary") { [weak self] sent in
-                    if sent { UserDefaults.standard.set(day, forKey: "lastWeekly") } else { self?.summaryBlockedUntil = now.addingTimeInterval(900) }
-                }
-            } else { d.set(day, forKey: "lastWeekly") }
-        }
-    }
+    // The daily reminder and the summaries are in StoreReminders.swift.
+    var summaryBlockedUntil = Date.distantPast
 
     // MARK: How long a build usually takes, per project (the last five)
 
@@ -2414,7 +2355,7 @@ final class Store: ObservableObject {
         if on { autoRollback.insert(Self.key(i)) } else { autoRollback.remove(Self.key(i)) }
         UserDefaults.standard.set(Array(autoRollback), forKey: "autoRollback")
     }
-    private var rollbackCountdowns: [String: Task<Void, Never>] = [:]
+    var rollbackCountdowns: [String: Task<Void, Never>] = [:]
 
     var healthPathCount: Int { healthPathTexts.values.filter { !Self.cleanPaths($0).isEmpty }.count }
     /// Settings → Projects: one kind of mark off for every project (the dialog asked first).
@@ -2428,60 +2369,14 @@ final class Store: ObservableObject {
         case .ignoredTriggers: break   // an @AppStorage string of the window, cleared by Settings itself
         }
     }
-    static let rollbackSeconds = 10
-    nonisolated static let rollbackPrefix = "rollback|"
-
-    /// Ten seconds to say no, in a notification and a toast, then production goes back.
-    private func countDownToRollback(_ item: Item, _ link: String, _ code: Int?) {
-        let key = Self.key(item), id = Self.rollbackPrefix + key, n = Self.rollbackSeconds
-        guard rollbackCountdowns[key] == nil else { return }
-        let name = Demo.mask(item.name), shownLink = Demo.scrub(link, items: allItems)
-        let title = L("\(name) fails its check – rolling back in \(n) s", "\(name) besteht den Check nicht – Zurückrollen in \(n) s")
-        Notify.countdown(title, shownLink + " → " + (code.map(String.init) ?? L("no answer", "keine Antwort")), id: id)
-        show(Toast(text: title, ok: false, undoLabel: L("Cancel", "Abbrechen"), undo: { [weak self] in self?.cancelRollback(key) }), logged: true)
-        log(Message(date: Date(), text: title + " – " + shownLink, ok: false))
-        defer { holdAwake() }
-        let checkedId = itemNow(item)?.deployId
-        rollbackCountdowns[key] = Task { [weak self] in
-            defer { self?.holdAwake() }
-            try? await Task.sleep(nanoseconds: UInt64(n) * 1_000_000_000)
-            guard !Task.isCancelled, let self, self.rollbackCountdowns.removeValue(forKey: key) != nil else { return }
-            Notify.remove(id)
-            let now = self.itemNow(item)
-            // A newer deploy (a fix) is queued, waiting or building, or already went out: it is not rolled back.
-            let newer = self.queue.contains { Self.key($0.item) == Self.key(item) }
-            guard Self.rollbackStillDue(now, checkedId: checkedId, newerQueued: newer) else {
-                self.say(L("Rollback skipped", "Zurückrollen ausgelassen"),
-                         L("A newer deploy of \(item.name) is under way or live.", "Ein neuerer Deploy von \(item.name) läuft oder ist live."), ok: true)
-                return
-            }
-            // The automatic rollback does not wait for Touch ID: nobody may be at the Mac.
-            self.rollbackNow(now ?? item)
-        }
-    }
-    /// A new deploy of the row ends its countdown without a word: what goes out next is checked anew.
-    private func dropRollback(_ key: String) {
-        guard let t = rollbackCountdowns.removeValue(forKey: key) else { return }
-        t.cancel(); Notify.remove(Self.rollbackPrefix + key); holdAwake()
-    }
-
-    /// The countdown's rollback only goes ahead while the deploy it checked is still the newest one.
-    nonisolated static func rollbackStillDue(_ now: Item?, checkedId: String?, newerQueued: Bool) -> Bool {
-        guard let now, !newerQueued, !now.state.isActive else { return false }
-        return now.deployId == checkedId
-    }
-    func cancelRollback(_ key: String) {
-        guard let t = rollbackCountdowns.removeValue(forKey: key) else { return }
-        t.cancel(); Notify.remove(Self.rollbackPrefix + key); holdAwake()
-        say(L("Rollback cancelled", "Zurückrollen abgebrochen"), L("The new deploy stays live.", "Der neue Deploy bleibt live."), ok: true)
-    }
+    // The rollback countdown (opt-in per project) is in StoreReminders.swift.
 
     // MARK: Updates come from Sparkle (SoftwareUpdate.swift); it asks this before it restarts the app.
 
     /// While deploys are queued or building: no App Nap (it stretches the status naps, "live" would come
     /// minutes late) and no idle sleep (the queue would stop in the middle). Ends with the last deploy.
     private var awake: NSObjectProtocol?
-    private func holdAwake() {
+    func holdAwake() {
         // The rollback countdown too: a nap would stretch it.
         let busy = deploysBusy || !rollbackCountdowns.isEmpty
         if busy, awake == nil {
