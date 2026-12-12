@@ -288,6 +288,9 @@ deploys schedule every 30m [--skip-failed]   # deploy-changed --yes every 15 min
 deploys schedule off | status [--json]   # off: the daily and the interval deploy; `status --json` has `every` {minutes, args, scheduled}
 deploys jobs [--json]                    # every background job (auto-deploy, prepare, autoship, prs, autofix, tasks, guard, nightly, morning, repos, rescue, clean, perf, disk, settings backup): on or off, and whether it can deploy or merge
 deploys jobs deploy-every on | off       # one job on or off: runs the job's own command (here `schedule every 1h` and `schedule every off`); all are off until turned on
+deploys speed on | off | status [--json]   # the speed mode for a PR backlog (off by default): rounds without a pause, one worker per repo (as many at once as CPU cores, a lock per repo), no caps; after a round that merged: `deploy-changed --yes --skip-failed` and autofix without caps; waits while memory or swap is tight or the load is above 90 % ([PRS.md](PRS.md))
+deploys speed auto on --threshold 50      # on by itself at 50 pull requests to merge or bring up to date, off again below half; `speed auto off`
+deploys speed set deploy off             # after a round: no deploy (`set autofix off`: no autofix); `set threshold <n>`, `set workers <n>` (0 = one per core)
 deploys autofix schedule on 30m          # the autofix job every 30 minutes (5m to 24h; 10 minutes by default; kept in autofix-schedule.json)
 deploys autofix limits [--json] | limits perProject 3 | limits perDay 0   # the autofix caps per 24 h, written to autofix-limits.json (0 = no cap)
 deploys hooks install [<repo>] [--hook pre-commit] [--yes]   # before each push: which builds it would start (integrations/hooks); --hook pre-commit stops a commit that adds a key
@@ -461,6 +464,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_CONTROL_QUIET` | hours in which `deploys control alert` (and `watch --notify`) tells nothing, e.g. `22-7` (22:00 to 6:59) or `12-13`; a hang that lasts is told once they are over |
 | `DEPLOYS_CONTROL_WAITING_MIN` | minutes after which `deploys control alert` (and `watch --notify`) tells once that a session finished its turn and waits for you; off when not set (`alert --waiting-min N` sets it for one run) |
 | `DEPLOYS_CONTROL_STUCK_MIN` | minutes after which `deploys control list` calls a session stuck (default 20; a command with its own rule in `deploys control limit` gets that) |
+| `DEPLOYS_PRSCHECK_MERGE_RETRY` | `deploys prs check`: seconds a pull request GitHub refused to merge (a required review, a rule, a merge queue) waits before it is built again, unless a new push comes (default 21600) |
 | `DEPLOYS_PRSCHECK_FIXES` | how often a day `deploys prs check` tries to fix the same red pull request (default 3) |
 | `DEPLOYS_PRSCHECK_MERGE_RETRY` | seconds a pull request GitHub refused to merge waits before `deploys prs check` tries it again (default 21600) |
 | `DEPLOYS_WATCH_EVERY` | seconds between the redraws of `status --watch` (default 10) |
@@ -498,7 +502,8 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_CLAUDE_PROJECTS` | where Claude Code keeps its project folders (default `~/.claude/projects`) |
 | `DEPLOYS_AUTOFIX_PER_DAY`, `DEPLOYS_AUTOFIX_PER_PROJECT` | autofix caps per 24 h (default 6 and 2; `0` = no cap); also `~/.config/deploys/autofix-limits.json` with `perDay` and `perProject`, the variables win |
 | `DEPLOYS_CLAUDE_BIN` | the `claude` CLI that `deploys desktop-sessions` asks for the signed-in account (default: found on PATH) |
-| `DEPLOYS_PRS_LOCK_MAX` | `deploys prs`: seconds after which the lock of a pass is taken over in any case (default 1800); a lock whose pass is gone is free at once |
+| `DEPLOYS_PRS_REPO`, `DEPLOYS_PRS_REPORT`, `DEPLOYS_PRS_STATE_FILE`, `DEPLOYS_PRS_SPEED` | set by `deploys speed` for its workers: one repo (`owner/name`, with its own lock), the GitHub answer the round read, the worker's state file, and `1` for no caps and several merges per base |
+| `DEPLOYS_SPEED_CPUS`, `DEPLOYS_SPEED_LOAD`, `DEPLOYS_SPEED_MAX`, `DEPLOYS_SPEED_IDLE`, `DEPLOYS_SPEED_DIR` | `deploys speed`: the number of cores and the load to assume (tests), the longest stretch of rounds one job start runs (default 3000 s), the wait after a round with nothing to do (default 30 s), and the workers' folder (set by the round) |
 | `DEPLOYS_PRS_EVERY`, `DEPLOYS_PRS_TIMEOUT` | `deploys prs`: seconds between scheduled runs (default 300) and the most a conflict fix by Claude may take (default 1800); docs/PRS.md |
 | `DEPLOYS_GITLAB_HOSTS` | self-managed GitLab hosts (docs/GITLAB.md) |
 | `DEPLOYS_HTTP_TRACE` | `1`: one line per call to a platform on stderr (method, path without query, status, time; no header, no body); `--debug` sets it |

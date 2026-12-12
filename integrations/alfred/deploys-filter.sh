@@ -5,7 +5,8 @@
 #   integrations/alfred/deploys-filter.sh [query]
 #
 # ↵ shows the project in Deploy Center (deploycenter://select?project=…), ⌘↵ opens its site
-# (the arg is "open <platform>:<name>" for deploys-open.sh). Set up in Alfred: a Script Filter (bash,
+# (the arg is "open <platform>:<name>" for deploys-open.sh), ⌥↵ on a failed build copies its first error
+# (the arg is "error <platform>:<name>" for deploys-error.sh). Set up in Alfred: a Script Filter (bash,
 # "with input as argv") that runs this file with "$1", then an Open URL action for ↵ and a Run
 # Script action with deploys-open.sh for ⌘. See README.md.
 #
@@ -54,5 +55,8 @@ jq -c --arg q "$query" --argjson waiting "$waiting" '
       subtitle: ((if .building then "Building" elif failed then "Newest deploy failed (\(.state))" elif .changed then "Changes waiting" else "Up to date" end) + " · \(.platform)"),
       arg: "deploycenter://select?project=\("\(.platform):\(.name)" | @uri)",
       autocomplete: .name,
-      mods: {cmd: {arg: "open \(.platform):\(.name)", subtitle: "Open the site"}}
+      mods: {cmd: {arg: "open \(.platform):\(.name)", subtitle: "Open the site"},
+             # ⌥↵ copies the first error of a failed build (deploys-error.sh), ready for Claude Code, Cursor or a chat.
+             alt: (if failed then {arg: "error \(.platform):\(.name)", subtitle: "Copy the build error for Claude Code, Cursor or a chat", valid: true}
+                   else {subtitle: "Only a failed build has an error to copy", valid: false} end)}
     }) end)}' <<<"$out"

@@ -188,7 +188,10 @@ deno_status() {
   printf '%s' "$m" | jq -e 'type == "object" and has("id") and has("status")' >/dev/null 2>&1 || die "Deno Deploy answered without a deployment for $d"
   printf '%s\n' "$m" | deno_tsv
 }
-deno_cli_status() { deno_call GET "/deployments/$2"; }
+deno_cli_status() {
+  deno_valid "${1:-}" && deno_valid_id "${2:-}" || die "Usage: status <project> <deployment id>"
+  deno_call GET "/deployments/$2" || die "Deno Deploy: could not read deployment $2"
+}
 
 deno_latest() {
   local ds
@@ -196,7 +199,10 @@ deno_latest() {
   ds="$(deno_deployments "$1")" || die "Deno Deploy: could not read the deployments of $1"
   printf '%s' "$ds" | jq -c '.[0] // null' | deno_tsv
 }
-deno_cli_latest() { deno_deployments "$1"; }
+deno_cli_latest() {
+  deno_valid "${1:-}" || die "Deno Deploy: \"${1:-}\" is not a project name"
+  deno_deployments "$1" || die "Deno Deploy: could not read the deployments of $1"
+}
 
 deno_url() {
   deno_valid "$1" || die "Deno Deploy: \"$1\" is not a project name"

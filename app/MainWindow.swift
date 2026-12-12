@@ -854,6 +854,7 @@ struct ContentView: View {
             }
 
             MergesHeadline(store: store)   // "today N PRs merged · M live" (Shipped.swift)
+            SpeedBadge()   // the speed mode: its switch and throughput (Speed.swift)
             TextField(L("Search", "Suchen"), text: $search,
                       prompt: Text(L("Search – e.g. is:failed host:render", "Suchen – z. B. is:failed host:render")))
                 .textFieldStyle(.roundedBorder)
