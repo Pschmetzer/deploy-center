@@ -304,6 +304,14 @@ expect "hook after: it calls nothing" "$(wc -c < "$tmp/calls.log" | tr -d ' ')" 
 o="$(fl PostToolUse 'deploys deploy app-web' 'Deploy of app-web failed: build error')"
 expect "hook after: a PostToolUse whose output says failed counts" "$(jq -r .hookSpecificOutput.hookEventName <<<"$o")" PostToolUse
 expect "hook after: a PostToolUse that went well is silent" "$(fl PostToolUse 'deploys deploy app-web' 'app-web is live')" ""
+# Only the CLI's own failure lines count; the words elsewhere in a good deploy's output do not.
+for good in 'app-web is live (0 errors, 2 warnings)' 'cccc333 fix error handling in the login form' 'Built src/failed.ts' 'Retried after a refused connection; app-web is live'; do
+  expect "hook after: a good deploy saying \"$good\" is silent" "$(fl PostToolUse 'deploys deploy app-web --wait' "$good")" ""
+done
+for bad in 'Error: Deploys are closed now (window.json)' $'[app-web] \e[31mError:\e[0m Vercel: could not start' 'Build failed after 2m10s' 'deploy of app-web was canceled'; do
+  o="$(fl PostToolUse 'deploys deploy app-web --wait | tail -5' "$bad")"
+  expect "hook after: \"$(printf '%s' "$bad" | tr -d '\033')\" counts as a failure" "$(jq -r .hookSpecificOutput.hookEventName <<<"$o" 2>/dev/null)" PostToolUse
+done
 expect "hook after: a command that is no deploy is silent" "$(fl PostToolUseFailure 'npm run build')" ""
 expect "hook after: a dry run is silent" "$(fl PostToolUseFailure 'deploys deploy app-web --dry-run')" ""
 expect "hook after: a failed read is silent" "$(fl PostToolUseFailure 'deploys logs app-web')" ""
