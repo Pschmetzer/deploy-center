@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Tests: the team tests no longer write into the Mac's real deploy history (they failed there, and left made-up entries in it).
 - `timeline --platform render` keeps one platform, `timeline --tz Europe/Berlin` shows the times in that zone, and `--grep` no longer escapes letters such as ä.
 - Disk: before a checkout is deleted its git config, info and own hooks are kept in disk/git-local; backup folders are readable by you only; a worktree with anything new since its backup stays; node_modules a stopped run had moved aside come back; dedupe and compress leave a file that was written in between.
 
