@@ -82,6 +82,8 @@ Jede Datei wird mit `gh api repos/<repo>/contents/deploy-center.json` gelesen un
 in `~/.config/deploys/team-cache/` gehalten. Ist GitHub nicht erreichbar, wird die gespeicherte Kopie benutzt und
 als veraltet markiert. Jetzt neu lesen kannst du mit `deploys team refresh` oder `deploys config --refresh` (oder `DEPLOYS_TEAM_REFRESH=1` bei jedem Befehl); das Alter des Caches ist `DEPLOYS_TEAM_TTL` Sekunden (Standard 600). Die erneute Abfrage einer unveränderten Datei kostet kein GitHub-Kontingent (ETag). Der Ordner gehört nur dir (Modus 700), weil sein Inhalt Freigaben und Beobachter festlegt. `deploys team refresh` nennt auch ein gemerktes Repo, das kein GitHub-`owner/name` ist (ein GitLab-Pfad), mit Grund.
 
+`deploys team validate deploy-center.json` prüft eine Datei vor dem Commit (unbekannte Schlüssel, falsche Typen; ohne Netz). `deploys team doctor` liest jedes gemeinsame Repo neu und sagt, wer du bist, welche Dateien nicht lesbar sind und was darin falsch ist. Beide enden mit 1, wenn etwas nicht stimmt.
+
 ### Reihenfolge beim Zusammenführen
 
 Das Unterste zuerst. Eine spätere Ebene gewinnt:
