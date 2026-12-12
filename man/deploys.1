@@ -160,7 +160,7 @@ No key is ever printed.
 
   deploys autofix [\-\-dry\-run] [\-\-only <platform> <p> [\-\-again]]   a failed build goes to a Claude Code routine, which opens a fix PR (never deploys)
   deploys autofix \-\-preview \-\-only <platform> <p> [\-\-json]   what a fire would send (masked log, prompt, routine id); sends nothing
-  deploys autofix set\-token | routine <id> | list | forget\-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>]
+  deploys autofix set\-token | routine <id> | list | forget\-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off
   deploys scan start <owner/repo> [branch] [\-\-findings <check id>]   Claude Code on this Mac looks for bugs and opens one fix PR (never merges)
   deploys scan status [\-\-json] | list | log <id>   the newest scans, their PRs and reports
   deploys check start <owner/repo> [branch] OSV\-Scanner, gitleaks and Semgrep (free, local, read\-only)

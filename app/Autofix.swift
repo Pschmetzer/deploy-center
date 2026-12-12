@@ -93,6 +93,13 @@ struct AutofixSettings: View {
             .disabled(busy || status?.scheduled != true)
             .help(L("Switch the check on first; the interval is kept in autofix-schedule.json.",
                     "Zuerst die Prüfung einschalten; das Intervall steht in autofix-schedule.json."))
+            // Persist: no fix PR after 90 minutes → the same build goes out again, until it is green (off by default).
+            Toggle(L("Hand over again until it is green", "Erneut übergeben, bis es grün ist"), isOn: Binding(
+                get: { status?.persist ?? false },
+                set: { on in Task { await run(["autofix", "persist", on ? "on" : "off"]) } }))
+                .disabled(!ready || busy)
+                .help(L("When the Claude session opened no fix pull request within 90 minutes, the failed build is handed over again on the next check, as often as it takes. Deploys nothing.",
+                        "Hat die Claude-Sitzung nach 90 Minuten keinen Fix-PR geöffnet, wird der Build bei der nächsten Prüfung erneut übergeben, so oft wie nötig. Deployt nichts."))
             CapRow(title: L("Hand-overs per project and 24 h", "Übergaben pro Projekt und 24 h"), value: status?.limits?.perProject,
                    fromEnv: status?.limits?.perProjectFromEnv == true, busy: busy) { n in
                 Task { await run(["autofix", "limits", "perProject", String(n)]) }
@@ -128,6 +135,7 @@ struct AutofixSettings: View {
                             Text(Demo.mask(f.project))
                             Spacer()
                             if f.status == "failed" { Image(systemName: "xmark.octagon.fill").foregroundStyle(.red).accessibilityHidden(true) }
+                            if f.tries > 1 { Text(L("\(f.tries). try", "\(f.tries). Versuch")).foregroundStyle(.secondary) }
                             Text(Self.label(f)).foregroundStyle(f.status == "failed" ? Color.dangerText : Color.secondary)
                             if let n = f.prNumber, let s = f.prUrl, let url = URL(string: s), !Demo.on {
                                 Button("PR #\(n)") { SafeLink.open(url) }.buttonStyle(.link)
