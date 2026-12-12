@@ -52,8 +52,8 @@ enum DesktopSessionsBadgeText {
     static func queue(_ ids: [String]?, count: Int) async {
         let a = NSAlert()
         a.messageText = L("Archive \(count) finished \(count == 1 ? "session" : "sessions")?", "\(count) fertige \(count == 1 ? "Sitzung" : "Sitzungen") archivieren?")
-        a.informativeText = L("Deploy Center only writes a queue and opens a new Claude session with a prompt. You send it there, and Claude asks you before it archives each session. Only sessions of the account that is signed in can be archived now; the others stay queued. Undo: Claude's Archived list → Restore.",
-                              "Deploy Center schreibt nur eine Warteschlange und öffnet eine neue Claude-Sitzung mit einem Prompt. Du sendest ihn dort ab, und Claude fragt dich vor jedem Archivieren. Nur Sitzungen des angemeldeten Kontos lassen sich jetzt archivieren; die anderen bleiben in der Warteschlange. Rückgängig: Archiv-Liste in Claude → Wiederherstellen.")
+        a.informativeText = L("Deploy Center only writes a queue and opens a new Claude session with a prompt. You send it there; Claude shows the whole list and asks you once before it archives them all. Only sessions of the account that is signed in can be archived now; the others stay queued. Undo: Claude's Archived list → Restore.",
+                              "Deploy Center schreibt nur eine Warteschlange und öffnet eine neue Claude-Sitzung mit einem Prompt. Du sendest ihn dort ab; Claude zeigt dir die ganze Liste und fragt einmal, bevor es alle archiviert. Nur Sitzungen des angemeldeten Kontos lassen sich jetzt archivieren; die anderen bleiben in der Warteschlange. Rückgängig: Archiv-Liste in Claude → Wiederherstellen.")
         a.addButton(withTitle: L("Not now", "Jetzt nicht"))
         a.addButton(withTitle: L("Queue and open Claude", "Vormerken und Claude öffnen"))
         NSApp.activate(ignoringOtherApps: true)
