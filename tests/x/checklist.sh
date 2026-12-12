@@ -47,6 +47,7 @@ expect "lint: json" "$(cli lint --json 2>/dev/null | jq -c '[.checked,.withProbl
 clear_json; printf '{"deny":[{"days":["sat"],"from":"09:00","to":"24:00"}]}' > "$C/window.json"
 cli lint >/dev/null 2>&1; expect "lint: a good file exits 0" "$?" "0"
 cli lint --bad >/dev/null 2>&1; expect "lint: unknown option exits 2" "$?" "2"
+clear_json   # the window above is open on Saturdays only: it would refuse the deploys below on other days
 # preview and deploy --dry-run show the points (IDEEN-21-cli-b #6); a fake host, nothing starts
 inst="$tmp/inst"; mkdir -p "$inst"; cp -R deploys lib providers VERSION "$inst/"
 cat > "$inst/providers/fake.sh" <<'P'

@@ -80,7 +80,7 @@ x_tips_main() {
   if [ "$all" = 1 ]; then printf '%s\n' "$open" | awk -F'\t' '{ printf "  %s\n    %s\n", $2, $3 }'; return 0; fi
   # The next one not shown yet; once every open hint was shown, the turn starts again.
   f="$CONFIG_DIR/tips-shown"; shown="$(cat "$f" 2>/dev/null || true)"
-  pick="$(printf '%s\n' "$open" | awk -F'\t' -v s="$shown" 'BEGIN { n = split(s, a, "\n"); for (i = 1; i <= n; i++) seen[a[i]] = 1 } !($1 in seen) { print; exit }')"
+  pick="$(printf '%s\n' "$open" | TIPS_SHOWN="$shown" awk -F'\t' 'BEGIN { n = split(ENVIRON["TIPS_SHOWN"], a, "\n"); for (i = 1; i <= n; i++) seen[a[i]] = 1 } !($1 in seen) { print; exit }')"
   if [ -z "$pick" ]; then : > "$f" 2>/dev/null || true; pick="$(printf '%s\n' "$open" | head -n 1)"; fi
   printf '%s\n' "${pick%%$'\t'*}" >> "$f" 2>/dev/null || true
   printf '%s\n' "$pick" | awk -F'\t' '{ printf "Tip: %s\n  %s\n", $3, $2 }'

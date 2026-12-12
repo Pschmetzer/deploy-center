@@ -184,6 +184,13 @@ jobs:
         run: bash tests/clean-tests.sh
       - name: Disk tests (deploys disk)
         run: bash tests/disk-tests.sh
+      - name: Disk safety tests (hardening, lock, paths)
+        run: |
+          bash tests/disk-hardening-tests.sh
+          bash tests/disk-lock-tests.sh
+          bash tests/disk-safety-tests.sh
+      - name: Evening report tests (deploys evening)
+        run: bash tests/evening-tests.sh
       - name: Extra commands (lib/x-*.sh, tests/x/)
         run: bash tests/x-tests.sh
       - name: Repo upkeep tests (deploys repos)
@@ -429,6 +436,13 @@ jobs:
         run: bash tests/clean-tests.sh
       - name: Disk tests (deploys disk)
         run: bash tests/disk-tests.sh
+      - name: Disk safety tests (hardening, lock, paths)
+        run: |
+          bash tests/disk-hardening-tests.sh
+          bash tests/disk-lock-tests.sh
+          bash tests/disk-safety-tests.sh
+      - name: Evening report tests (deploys evening)
+        run: bash tests/evening-tests.sh
       - name: Extra commands (lib/x-*.sh)
         run: bash tests/x-tests.sh
       - name: Repo upkeep tests (deploys repos)
