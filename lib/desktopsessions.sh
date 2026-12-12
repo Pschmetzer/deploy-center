@@ -396,7 +396,7 @@ dsess_archive() {
       st="$(dsess_archive_status "$snap")"
       n="$(jq '[.[] | select(.state == "pending" and .account_active)] | .[0:20] | length' <<<"$st")"
       [ "$n" -gt 0 ] || { echo "Nothing queued for the signed-in account." >&2; return 1; }
-      printf '%s\n' "Archive these Claude Code sessions of this account, one at a time, with mcp__ccd_session_mgmt__archive_session (session_id = the id; reason = \"finished: pull requests merged or closed\"). Skip any that is running, waiting for me, pinned or has an open pull request, and say why. Do nothing else. Afterwards archive this session with session_id \"self\"." \
+      printf '%s\n' "First show me, in one message, the full list of these Claude Code sessions of this account that can be archived (title and why it is finished), and the ones you will skip (running, waiting for me, pinned or with an open pull request) with the reason. Ask me once: archive all of them? Only after my yes, archive every listed session with mcp__ccd_session_mgmt__archive_session (session_id = the id; reason = \"finished: pull requests merged or closed\"), without asking again for each one. Do nothing else. Afterwards archive this session with session_id \"self\"." \
         "Session ids:" "$(jq -r '[.[] | select(.state == "pending" and .account_active)] | .[0:20][] | "- " + .id' <<<"$st")"
       return 0 ;;
   esac
