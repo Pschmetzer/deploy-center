@@ -376,7 +376,7 @@ Global options, before or after the command: `--json` (the answer as JSON), `--q
 `deploys config export [<file>]` writes this Mac's settings (prices, rules, budget, window, providers, overrides, Vercel
 repos) as one JSON file, without keys, journal or hook URLs; `deploys config import <file> [--yes]` checks it (every part
 JSON, nothing that looks like a key or token), says what would change and writes it only with `--yes` (the old file stays
-as `<name>.bak`). `deploys digest`, `simulate` and `ledger` take `--format markdown`. `deploys metrics` also writes
+as `<name>.bak.<UTC time>`). `deploys digest`, `simulate` and `ledger` take `--format markdown`. `deploys metrics` also writes
 `deploycenter_up` (0 when a platform did not answer) and `deploycenter_scrape_timestamp_seconds`.
 
 `watch --json` prints one line at the end: `{project, id, phase, state, url}`; `phase` is `ready`, `failed`, `canceled`,
