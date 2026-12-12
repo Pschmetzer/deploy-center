@@ -35,7 +35,7 @@ deploys oncall at 2026-12-24 [--json]    # who is on call that day, past or to c
 deploys digest --by-owner [--days 7] [--json]   # the same per owner of owners.json: deploys, failures and projects of each, "no owner" last
 deploys owners set shop team-web        # who looks after a project (free text; a name, platform:name, or a prefix like shop-*); `deploys owners` lists every project seen with its owner, `owners remove <p>`
 deploys preview <project> [--json]       # what a production deploy would do: commits, files, risk, rule, deploy window, budget, your checklist points, verdict. Starts nothing
-deploys timeline [--days 3] [--project <name>] [--limit 50] [--json]   # what happened, newest day first: deploys, failures, rollbacks, forced starts (from the journal, UTC; reads only)
+deploys timeline [--days 3] [--project <name>] [--limit 50] [--platform <p>] [--tz <zone>] [--json]   # what happened, newest day first: deploys, failures, rollbacks, forced starts (from the journal; UTC, or --tz for the text; reads only)
 deploys timeline --cost                 # with an estimated cost per deploy: a build with its length in the journal at your price of a minute (deploys price), else this month's Vercel spend shared by its deploys (the share of `forecast`); a sum at the end
 deploys recovery [--days 30] [--project <name>] [--json]   # how long a failure lasted until the next deploy of that project; an outage without a later deploy is "open"
 deploys health [--days 30] [--project <name>] [--no-ci] [--json]   # 0-100 per project, worst first (formula below); CI is read from GitHub/GitLab, --no-ci stays offline
