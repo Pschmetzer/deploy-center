@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions: an optional notification when all sessions together go over 8 GB of memory.
 - Claude Code sessions window: right-clicking a "Just ended" line can hide only that one.
 - Claude Code sessions window: sort "Most memory first".
 - Claude Code sessions window: a menu next to the search offers the last five searches.
