@@ -1090,10 +1090,6 @@ final class Store: ObservableObject {
     /// The tab count, "Changed only", "select changed" and the summary all use this one rule.
     func isWaiting(_ i: Item) -> Bool { i.hasNewCommits && i.state == .idle && i.deployable && !isHidden(i) }
     var waiting: Waiting { waiting(for: Platform.allCases) }
-    /// Failed last deploys among the shown rows: title, chip, speech and repo header count alike.
-    func failedCount(_ platforms: [Platform] = Platform.allCases) -> Int {
-        platforms.flatMap { items[$0] ?? [] }.filter { !isHidden($0) && Row.keyFigure($0) == .failed }.count
-    }
     /// The summary as one sentence, for "Read the summary" (FEA-127).
     var spokenSummary: String {
         let all = Platform.allCases.flatMap { (items[$0] ?? []).filter { !isHidden($0) } }

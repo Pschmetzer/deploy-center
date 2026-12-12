@@ -338,6 +338,10 @@ extension Store {
     var enabledProviders: [ProviderInfo] { ProviderInfo.enabled(providers) }
     func isEnabled(_ p: Platform) -> Bool { enabledProviders.contains { $0.id == p.cli } }
     func provider(_ p: Platform) -> ProviderInfo? { providers.first { $0.id == p.cli } }
+    /// Failed last deploys among the shown rows: title, chip, speech and repo header count alike.
+    func failedCount(_ platforms: [Platform] = Platform.allCases) -> Int {
+        platforms.flatMap { items[$0] ?? [] }.filter { !isHidden($0) && Row.keyFigure($0) == .failed }.count
+    }
 
     /// Asks the script which providers exist and which are on. An older script has no such
     /// command: then it is Vercel and Render, as before.
