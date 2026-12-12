@@ -101,6 +101,11 @@ case "\$*" in
     '2026-11-04T09:00:00Z,render,api,forced,"Deployed in the window ""freeze"": VERCEL_TOKEN=s3cr3t-value hotfix"' \
     "2026-11-05T09:00:00Z,vercel,app-web,rollback,\"'=SUM(1) rolled back\"" ;;
   "journal verify --json") echo '{"lines":4,"linked":3,"unlinked":0,"broken":[]}' ;;
+  "journal-check --limit 50 --json") echo '{"file":"/tmp/journal.jsonl","lines":3,"readable":2,"problems":1,"byKind":{"broken":1},"shown":1,"list":[{"line":2,"kind":"broken","text":"no JSON object: token ghp_abcdefghijklmnop1234 \u001b[2J"}]}'; exit 1 ;;
+  "journal-check --limit 7 --json") echo '{"file":"/tmp/journal.jsonl","lines":3,"readable":3,"problems":0,"shown":0,"list":[]}' ;;
+  "tips --json") echo '[{"name":"window","command":"deploys freeze add fri 15:00","text":"Close deploys on Friday afternoons."}]' ;;
+  "team-budget status --warn 80 --json") echo '{"month":"2026-12","teams":[{"team":"team_example","name":"Shop team","monthlyUsd":20,"spentUsd":18,"projectedUsd":46.5,"percent":233,"warning":"over"}]}'; exit 1 ;;
+  "team-budget status --warn 50 --json") echo '{"month":"2026-12","teams":[]}' ;;
   "team ask web --json") echo '{"project":"web","platform":"vercel","repo":"acme/shop","branch":"main","sha":"bbbb222bbbb222bbbb222bbbb222bbbb222bbbb","by":"dev-one","need":1,"have":[],"prs":[{"number":13,"url":"https://github.com/acme/shop/pull/13"}],"approveUrl":"https://github.com/acme/shop/pull/13","ready":false}' ;;
   "team ask solo --json") echo '{"project":"solo","platform":"render","repo":"acme/shop","branch":"main","sha":"cccc333cccc333cccc333cccc333cccc333cccc","by":"dev-one","need":2,"have":[{"user":"dev-two"}],"prs":[],"approveUrl":null,"ready":false}' ;;
   "team ask docs --json") echo '{"project":"docs","need":1,"have":[{"user":"dev-two"}],"ready":true}' ;;
