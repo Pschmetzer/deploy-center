@@ -111,6 +111,16 @@ expect "status: an odd deployment id is refused before a call" "$(: > "$CALLS"; 
 expect "cli status: a deployment that is not listed is an error, not an empty answer" "$( (railway_cli_status "$ID" dep-nope) >/dev/null 2>&1; echo $?)" "1"
 expect "off is refused" "$( (railway_off "$ID") 2>&1 | grep -c 'Railway cannot')" "1"
 
+# history: the deployments as a table
+: > "$CALLS"
+h="$(table() { cat; }; railway_history "$ID" 5)"
+expect "history: header" "$(echo "$h" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK')"
+expect "history: one row per deployment" "$(echo "$h" | sed 1d | wc -l | tr -d ' ')" "3"
+expect "history: when, state, short commit" "$(echo "$h" | sed -n 2p | cut -f1-3)" "$(printf '2026-03-02 10:00\tSUCCESS\t2b3c4d5')"
+expect "history: n goes into the query" "$(bodies | jq -r 'select(.query | test("first: 5,")) | .variables.s' | head -n 1)" "$W"
+( railway_history "$ID" 0 ) >/dev/null 2>&1; expect "history: 0 is refused" "$?" 1
+expect "history: an odd id never reaches the API" "$(: > "$CALLS"; (railway_history 'x y' 5) >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
+
 # A GraphQL error comes with HTTP 200: it is an error here.
 cp "$tmp/fx/railway/errors.json" "$tmp/fx/railway/POST_graphql_v2.json"
 msg="$( (railway_json) 2>&1 )"; rc=$?
