@@ -261,6 +261,21 @@ expect "latest: none is null (people)" "$rc:$out" "0:null"
 out="$(bash -c '. ./providers/amplify.sh; amplify_latest Shop' 2>&1)"; rc=$?
 expect "latest: none is the contract's none line" "$rc:$out" "0:none		?"
 
+# --- history: the last jobs as a table (deploys history) ---
+routes "${STD[@]}"
+out="$(table() { cat; }; amplify_history Shop 5 2>&1)"
+expect "history: header" "$(echo "$out" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\tBRANCH')"
+has "history: n asked as max-items" "$(grep list-jobs "$CALLS")" "--max-items 5"
+expect "history: running, an offset time read as UTC, no TOOK" "$(echo "$out" | sed -n 2p)" "$(printf '2026-01-02 04:04\tRUNNING\tcccc333\tweb_hook\t-\tmain')"
+expect "history: a finished job took end - start" "$(echo "$out" | sed -n 3p | cut -f2-5)" "$(printf 'SUCCEED\tbbbb222\trelease\t300s')"
+expect "history: no end time, no TOOK" "$(echo "$out" | sed -n 5p | cut -f2,5)" "$(printf 'FAILED\t-')"
+expect "history: one line per job plus the header" "$(echo "$out" | grep -c .)" 6
+routes "${STD[@]}"
+out="$(table() { cat; }; amplify_history d1shop0001/dev 2 2>&1)"
+expect "history: <appId>/<branch> reads that branch" "$(grep -c 'list-jobs --app-id d1shop0001 --branch-name dev' "$CALLS")" 1
+expect "history: at most n rows" "$(echo "$out" | grep -c .)" 3
+( amplify_history Shop -1 ) >/dev/null 2>&1; expect "history: a negative number is refused" "$?" 1
+
 # --- cancel ---
 routes "${STD[@]}" "amplify stop-job d1shop0001 stop-job.json"
 out="$(amp cancel Shop)"

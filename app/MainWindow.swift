@@ -150,6 +150,8 @@ struct WindowCommands: Commands {
 
 struct ContentView: View {
     @ObservedObject var store: Store
+    @ObservedObject private var sessionsMon = DesktopSessionsMonitor.shared   // the finished-sessions capsule keeps the bar
+    @AppStorage(LocalSessionsMonitor.key) private var sessionsOn = true
     @Environment(\.openWindow) private var openWindow
     // The tab and the filter are remembered between launches. The tab is a provider id ("vercel");
     // older versions kept "Vercel", which reads the same lowercased.
@@ -851,6 +853,7 @@ struct ContentView: View {
                     .accessibilityLabel(L("Demo mode is on: names are replaced by stand-ins", "Demo-Modus ist an: Namen sind durch Platzhalter ersetzt"))
             }
 
+            MergesHeadline(store: store)   // "today N PRs merged · M live" (Shipped.swift)
             TextField(L("Search", "Suchen"), text: $search,
                       prompt: Text(L("Search – e.g. is:failed host:render", "Suchen – z. B. is:failed host:render")))
                 .textFieldStyle(.roundedBorder)
@@ -1277,7 +1280,7 @@ struct ContentView: View {
         let costs = scopes.contains(.vercel) && !nothingConnected ? store.costs : nil
         let saved = costs?.saved(today: CostsSheet.today())
         let line = waitingSummary(w, saved: saved, elsewhere: elsewhere, here: platform?.rawValue)
-        if w.projects > 0 || elsewhere > 0 || w.openPRs > 0 || costs != nil {
+        if w.projects > 0 || elsewhere > 0 || w.openPRs > 0 || costs != nil || (sessionsOn && (sessionsMon.snapshot?.totals.done ?? 0) > 0) {
             HStack(spacing: 8) {
                 if w.projects > 0 || elsewhere > 0 {
                     // The tab stays when it has changes of its own; else "All" shows where they are.
@@ -1303,6 +1306,7 @@ struct ContentView: View {
                 // The performance guard: how full this Mac is, with its panel (PerfGuard.swift).
                 // Free disk space with its button (DiskSpace.swift).
                 DiskPill()
+                DesktopSessionsPill()   // finished Claude sessions (DesktopSessionsBadge.swift)
                 PerfPill()
                 if let c = costs {
                     Button { showCosts = true } label: {
@@ -2335,95 +2339,5 @@ struct ContentView: View {
             }
             .padding(12).frame(width: 460, alignment: .leading)
         }
-    }
-}
-
-/// The list of saved searches: one per line in a user default, at most 12, newest first, no duplicates.
-enum SavedSearches {
-    static let limit = 12
-    static func parse(_ raw: String) -> [String] { raw.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
-    static func adding(_ q: String, to raw: String) -> String {
-        let t = q.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ")
-        guard !t.isEmpty else { return raw }
-        return ([t] + parse(raw).filter { $0 != t }).prefix(limit).joined(separator: "\n")
-    }
-    static func removing(_ q: String, from raw: String) -> String { parse(raw).filter { $0 != q }.joined(separator: "\n") }
-}
-
-/// The search box text split into operators (`is:failed`, `is:waiting`, `platform:render` or `host:render`, `repo:name`) and the words to find.
-struct SearchQuery {
-    /// The search text with `is:failed` added, or removed when it is there.
-    static func toggledFailed(_ raw: String) -> String {
-        let words = raw.split(separator: " ").map(String.init)
-        if words.contains(where: { $0.lowercased() == "is:failed" }) { return words.filter { $0.lowercased() != "is:failed" }.joined(separator: " ") }
-        return (words + ["is:failed"]).joined(separator: " ")
-    }
-    var failed = false
-    var waiting = false
-    var running = false
-    var platform: String?
-    var repo: String?
-    var text = ""
-    /// A word that looks like an operator but is none (`is:faild`): what it was probably meant to be.
-    var typo: (word: String, suggestion: String)?
-
-    static let operators = ["is:failed", "is:waiting", "is:running", "platform:vercel", "platform:render", "host:vercel", "host:render"]
-
-    /// Words split at spaces, except inside double quotes: `"my app" is:failed` is a phrase and an operator.
-    /// A quoted word is never an operator (`"is:failed"` looks for that text). An open quote runs to the end.
-    static func tokens(_ raw: String) -> [(text: String, quoted: Bool)] {
-        var out: [(String, Bool)] = []
-        var cur = "", inQuote = false, wasQuoted = false
-        for ch in raw {
-            if ch == "\"" { inQuote.toggle(); wasQuoted = true; continue }
-            if ch == " " && !inQuote {
-                if !cur.isEmpty { out.append((cur, wasQuoted)) }
-                cur = ""; wasQuoted = false; continue
-            }
-            cur.append(ch)
-        }
-        if !cur.isEmpty { out.append((cur, wasQuoted)) }
-        return out
-    }
-
-    /// The closest known operator within two edits, for a word with an operator's shape.
-    static func suggestion(for word: String) -> String? {
-        let l = word.lowercased()
-        guard let colon = l.firstIndex(of: ":"), colon != l.startIndex else { return nil }
-        let best = operators.map { ($0, distance(l, $0)) }.min { $0.1 < $1.1 }
-        if let best, best.1 <= 2, best.1 > 0 { return best.0 }
-        return nil
-    }
-
-    private static func distance(_ a: String, _ b: String) -> Int {
-        let x = Array(a), y = Array(b)
-        var prev = Array(0...y.count)
-        for i in 1...max(x.count, 1) where !x.isEmpty {
-            var row = [i]
-            for j in 1...max(y.count, 1) where !y.isEmpty {
-                row.append(min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (x[i - 1] == y[j - 1] ? 0 : 1)))
-            }
-            prev = row
-        }
-        return prev.last ?? 0
-    }
-
-    init(_ raw: String) {
-        var words: [String] = []
-        for (w, quoted) in Self.tokens(raw) {
-            let l = w.lowercased()
-            if quoted { words.append(w) }
-            else if l == "is:failed" { failed = true }
-            else if l == "is:waiting" { waiting = true }
-            else if l == "is:running" { running = true }
-            else if l.hasPrefix("platform:"), Platform.allCases.contains(where: { $0.cli == String(l.dropFirst(9)) }) { platform = String(l.dropFirst(9)) }
-            else if l.hasPrefix("host:"), Platform.allCases.contains(where: { $0.cli == String(l.dropFirst(5)) }) { platform = String(l.dropFirst(5)) }
-            else if l.hasPrefix("repo:"), l.count > 5 { repo = String(l.dropFirst(5)) }
-            else {
-                if typo == nil, let sug = Self.suggestion(for: w) { typo = (w, sug) }
-                words.append(w)
-            }
-        }
-        text = words.joined(separator: " ")
     }
 }

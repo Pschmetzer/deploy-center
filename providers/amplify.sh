@@ -370,6 +370,26 @@ amplify_latest_json() {
   echo "$jobs" | jq --arg b "$AMP_BRANCH" "$AMP_JQ"' .[0] // null | if . then amp_job($b) else null end'
 }
 
+# amplify_history <project> [n]: the last n jobs of the production branch (or <appId>/<branch>)
+# as a table for `deploys history`. TRIGGER is the job type (web_hook = a push, release, retry,
+# manual); TOOK from start to end once the job is over.
+amplify_history() {
+  local n="${2:-20}" jobs
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  amp_resolve "$1"
+  jobs="$(amp_jobs "$AMP_APP" "$AMP_BRANCH" "$n")" || exit 1
+  printf '%s' "$jobs" | jq -r --arg b "$AMP_BRANCH" --argjson n "$n" "$AMP_JQ"'
+    def when: if . then strftime("%Y-%m-%d %H:%M") else null end;
+    .[0:$n][] | ((.startTime // .commitTime) | amp_t) as $s | (.endTime | amp_t) as $e
+    | [($s | when), (.status // "?"), ((.commitId // "") | tostring | if . == "HEAD" then "" else .[0:7] end),
+       ((.jobType // "") | tostring | ascii_downcase),
+       (if $s and $e and (amp_phase | . == "ready" or . == "failed" or . == "canceled") then "\($e - $s)s" else "" end),
+       ($b | gsub("[^A-Za-z0-9._/+-]"; ""))]
+    | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\tBRANCH\n'; cat) | table
+}
+
 # amplify_status_json <project> [<job id>]: one job (the newest without an id).
 amplify_status_json() {
   [ -n "${2:-}" ] || { amplify_latest_json "$1"; return; }

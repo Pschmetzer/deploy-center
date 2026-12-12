@@ -181,12 +181,21 @@ prs_resolve() {  # prs_resolve <row json>
   local ident=()
   [ -n "$(git -C "$wt" config user.email 2>/dev/null)" ] || ident=(-c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com")
   how="clean merge"
-  if ! prs_git ${ident[@]+"${ident[@]}"} -C "$wt" merge -q --no-ff --no-edit -m "Merge $base into $head (deploys prs)" "refs/remotes/origin/$base" </dev/null >/dev/null 2>&1; then
+  # A repo with a local check: Claude may run it, and it is run again here before anything is pushed.
+  local cfg="" run="" out why
+  if declare -F prscheck_claude >/dev/null; then
+    cfg="$(prs_conf | jq -c --arg r "$repo" '.localCheck[$r] // empty')"; [ -z "$cfg" ] || run="$(jq -r .run <<<"$cfg")"
+  fi
+  if ! out="$(prs_git ${ident[@]+"${ident[@]}"} -C "$wt" merge -q --no-ff --no-edit -m "Merge $base into $head (deploys prs)" "refs/remotes/origin/$base" </dev/null 2>&1)"; then
     files="$(git -C "$wt" diff --name-only --diff-filter=U 2>/dev/null)"
-    if [ -z "$files" ]; then PRS_D="git merge failed without conflicts"
+    if [ -z "$files" ]; then PRS_D="git merge failed without conflicts: $(printf '%s' "$out" | tail -1 | cut -c1-120)"
     elif [ -z "$(sc_claude_bin)" ]; then PRS_D="conflicts in $(echo "$files" | wc -l | tr -d ' ') files and the Claude Code CLI is not installed"
     else
-      report="$(SCAN_TIMEOUT="$PRS_TIMEOUT" sc_claude "$wt" "$(prs_prompt "$base" "$head" "$files")" </dev/null 2>/dev/null)" || report=""
+      if [ -n "$cfg" ]; then
+        prscheck_deps "$PRSCHECK_DIR/$slug" "$wt"
+        report="$(prscheck_claude "$wt" "$(prs_prompt "$base" "$head" "$files")
+The check that has to pass before the merge: $run (run its parts one at a time, exactly as written)." "$run" </dev/null 2>/dev/null)" || report=""
+      else report="$(SCAN_TIMEOUT="$PRS_TIMEOUT" sc_claude "$wt" "$(prs_prompt "$base" "$head" "$files")" </dev/null 2>/dev/null)" || report=""; fi
       bad=""
       while IFS= read -r f; do
         [ -n "$f" ] || continue
@@ -200,6 +209,7 @@ prs_resolve() {  # prs_resolve <row json>
         PRS_D="Claude did not report passing checks: $(printf '%s\n' "$report" | grep -E '^RESULT:' | tail -1 | cut -c1-160)"
         [ -n "$report" ] || PRS_D="Claude gave no answer (timeout or error)"
       elif ! prs_git ${ident[@]+"${ident[@]}"} -C "$wt" commit -q --no-edit </dev/null >/dev/null 2>&1; then PRS_D="the merge commit failed"
+      elif [ -n "$cfg" ] && ! why="$(prscheck_verified "$wt" "$cfg" "$files")"; then PRS_D="not pushed: $why"
       else how="conflicts in $(echo "$files" | wc -l | tr -d ' ') files resolved by Claude, checks passed"; fi
     fi
     [ "$how" != "clean merge" ] || [ -z "$PRS_D" ] || { git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; rm -rf "$tmp"; return; }

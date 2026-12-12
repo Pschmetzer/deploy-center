@@ -191,6 +191,44 @@ firebase_latest() {
 }
 firebase_cli_latest() { firebase_releases "$1" 1 | jq '.[0] // null'; }
 
+# firebase_cli_previews <site>: the preview channels, newest release first:
+# [{id, pr, branch, url, phase, at, expiresAt}]. The GitHub action names a channel pr<n>-<branch>;
+# other channels keep pr and branch null. Only reads; the live channel is left out.
+firebase_cli_previews() {
+  local site="${1:-}" out pf tok="" n=0
+  firebase_valid "$site" || die "Usage: deploys firebase previews <site>"
+  pf="$(mktemp)"
+  while :; do
+    out="$(firebase_call GET "/sites/$site/channels?pageSize=100${tok:+&pageToken=$tok}")" || { rm -f "$pf"; exit 1; }
+    printf '%s' "$out" | jq -e '(.channels // []) | type == "array"' >/dev/null 2>&1 || { rm -f "$pf"; die "Firebase answered without a channel list for $site"; }
+    printf '%s\n' "$out" >> "$pf"
+    tok="$(printf '%s' "$out" | jq -r '.nextPageToken // ""')"
+    [ -n "$tok" ] || break
+    case "$tok" in *[!A-Za-z0-9._~-]*) rm -f "$pf"; die "Firebase sent a page token that cannot be used" ;; esac
+    n=$((n + 1)); [ "$n" -lt 5 ] || break
+  done
+  jq -s "$FIREBASE_JQ"'[.[].channels // [] | .[] | (.name // "" | split("/") | last) as $id | select($id != "live" and $id != "")
+    | ([$id | capture("^pr(?<n>[0-9]+)-(?<b>.+)$")][0] // null) as $m
+    | {id:$id, pr:($m.n // null | if . then tonumber else null end), branch:($m.b // null), url:(.url // null),
+       phase:(.release.version.status // null | phase), at:((.release.releaseTime // .updateTime // .createTime) | t),
+       expiresAt:(.expireTime | t)}] | sort_by(-(.at // 0))' "$pf"
+  rm -f "$pf"
+}
+
+# firebase_history <site> [n]: the last n releases of the live channel as a table for
+# `deploys history`. Firebase knows no commit: VERSION names the version a release put live,
+# TRIGGER is the release type (deploy, rollback, site_disable).
+firebase_history() {
+  local n="${2:-20}" rel
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  rel="$(firebase_releases "$1" "$n")" || die "Firebase: could not read the releases of $1"
+  printf '%s' "$rel" | jq -r "$FIREBASE_JQ"'.[] | [((.releaseTime // .version.createTime) | t | if . then strftime("%Y-%m-%d %H:%M") else null end),
+      (.version.status // "?"), ((.version.name // "") | split("/") | last | .[0:12]), ((.type // "") | ascii_downcase)]
+    | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tVERSION\tTRIGGER\n'; cat) | table
+}
+
 # Back to the version that was live before: the next older release with another finished version.
 firebase_rollback() {
   local site="$1" rel target out

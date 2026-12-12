@@ -1,8 +1,16 @@
 import { Action, ActionPanel, Color, Detail, Icon, List } from "@raycast/api";
 import { useCachedPromise, usePromise } from "@raycast/utils";
-import { StatusProject, buildLog, isFailedState, platformLabel, status } from "./lib/deploys";
+import { StatusProject, buildLog, isFailedState, platformLabel, providerCaps, status } from "./lib/deploys";
 import { fence, maskSecrets } from "./lib/log";
-import { ErrorView, ProjectActions, WarningItem, copyBuildError, errorMessage, platformTag } from "./lib/ui";
+import {
+  ErrorView,
+  ProjectActions,
+  WarningItem,
+  confirmAndCancel,
+  copyBuildError,
+  errorMessage,
+  platformTag,
+} from "./lib/ui";
 
 // The newest build log, masked, in a Detail view (what VS Code's "Show log" opens).
 function LogView(props: { p: StatusProject }) {
@@ -37,7 +45,7 @@ function LogView(props: { p: StatusProject }) {
   );
 }
 
-function StatusItem(props: { p: StatusProject; onRefresh: () => void }) {
+function StatusItem(props: { p: StatusProject; canCancel: boolean; onRefresh: () => void }) {
   const { p } = props;
   const building = p.building;
   return (
@@ -57,6 +65,17 @@ function StatusItem(props: { p: StatusProject; onRefresh: () => void }) {
       ]}
       actions={
         <ActionPanel title={`${p.name} (${platformLabel(p.platform)})`}>
+          {building && props.canCancel ? (
+            <ActionPanel.Section>
+              <Action
+                title="Stop Build…"
+                icon={{ source: Icon.Stop, tintColor: Color.Red }}
+                style={Action.Style.Destructive}
+                shortcut={{ modifiers: ["ctrl"], key: "x" }}
+                onAction={() => confirmAndCancel(p, props.onRefresh)}
+              />
+            </ActionPanel.Section>
+          ) : null}
           {building ? null : (
             <ActionPanel.Section>
               <Action
@@ -81,6 +100,8 @@ export default function DeployStatus() {
     keepPreviousData: true,
     onError: () => undefined,
   });
+  // Which platforms can stop a build from here (`deploys providers --json`, a local read).
+  const { data: caps } = usePromise(providerCaps, []);
   const all = data?.data ?? [];
   const building = all.filter((p) => p.building);
   const failed = all.filter((p) => !p.building && isFailedState(p.state));
@@ -106,12 +127,17 @@ export default function DeployStatus() {
           <WarningItem warning={data?.warning} onRetry={revalidate} />
           <List.Section title="Building" subtitle={building.length ? String(building.length) : undefined}>
             {building.map((p) => (
-              <StatusItem key={`${p.platform}/${p.name}`} p={p} onRefresh={revalidate} />
+              <StatusItem
+                key={`${p.platform}/${p.name}`}
+                p={p}
+                canCancel={caps?.get(p.platform)?.cancel === true}
+                onRefresh={revalidate}
+              />
             ))}
           </List.Section>
           <List.Section title="Failed" subtitle={failed.length ? String(failed.length) : undefined}>
             {failed.map((p) => (
-              <StatusItem key={`${p.platform}/${p.name}`} p={p} onRefresh={revalidate} />
+              <StatusItem key={`${p.platform}/${p.name}`} p={p} canCancel={false} onRefresh={revalidate} />
             ))}
           </List.Section>
         </>
