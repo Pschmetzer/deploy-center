@@ -12,6 +12,13 @@
 #                            {"project":"web","status":"live|failed|building|rolledback","platform":"vercel",
 #                             "duration":125,"commit":"abc1234","url":"https://…"}; project and status are required.
 #                            A live or failed event carries a rollback hint (text only: nothing is rolled back).
+#   --digest [--days 7]      the digest of the journal instead (`deploys digest`: deploys, failures, the projects,
+#                            the latest failures, who is on call, the savings), for a weekly post. --no-savings leaves
+#                            the savings out (they ask GitHub and the platforms); --quiet-when-empty posts nothing
+#                            for days without a journal line.
+#   --ask <project>          ask the team to approve a production deploy (`deploys team ask`): the commit, how many
+#                            approvals it has and needs, and the pull request to approve as the button. Posts
+#                            nothing when the approvals are there. It deploys nothing; a person does, afterwards.
 #
 # Env:
 #   DEPLOYS_NOTIFY_URL     where to post. A secret (Telegram's carries the bot token): it goes to
@@ -47,19 +54,28 @@ tz="${DEPLOYS_NOTIFY_TZ:-${DEPLOYS_TZ:-UTC}}"
 # An unknown zone would silently be read as UTC while the heading names it: refused when the zone folder is there to ask.
 case "$tz" in *..*|/*) echo "DEPLOYS_NOTIFY_TZ / DEPLOYS_TZ must be a zone name like Europe/Berlin" >&2; exit 1 ;; esac
 if [ -d /usr/share/zoneinfo ] && [ "$tz" != UTC ] && [ ! -f "/usr/share/zoneinfo/$tz" ]; then echo "DEPLOYS_NOTIFY_TZ / DEPLOYS_TZ: \"$tz\" is not a time zone known here (like Europe/Berlin)" >&2; exit 1; fi
-dry=0 quiet=0 from="" event="" link="${DEPLOYS_NOTIFY_LINK:-}"
+dry=0 quiet=0 from="" event="" link="${DEPLOYS_NOTIFY_LINK:-}" digest=0 days=7 nosav="" ask=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) dry=1 ;;
     --quiet-when-empty) quiet=1 ;;
     --link) link="${2:?--link <url>}"; shift ;;
     --event) event="${2:?--event <event.json|->}"; shift ;;
+    --digest) digest=1 ;;
+    --ask) ask="${2:?--ask <project>}"; shift ;;
+    --days) days="${2:?--days <n>}"; shift; case "$days" in *[!0-9]*|0) echo "--days takes a number of days, 1 or more" >&2; exit 1 ;; esac ;;
+    --no-savings) nosav=--no-savings ;;
     -) from=- ;;
-    -*) echo "Unknown option $1 (--dry-run, --quiet-when-empty, --link <url>, --event <file|->)" >&2; exit 1 ;;
+    -*) echo "Unknown option $1 (--dry-run, --quiet-when-empty, --link <url>, --event <file|->, --digest [--days 7] [--no-savings], --ask <project>)" >&2; exit 1 ;;
     *) [ -z "$from" ] || { echo "Only one list file, got $from and $1" >&2; exit 1; }; from="$1" ;;
   esac
   shift
 done
+# --digest and --ask are messages of their own: refused with an event, a list or each other before anything is posted.
+if [ "$digest" = 1 ] && { [ -n "$event" ] || [ -n "$from" ] || [ -n "$ask" ]; }; then
+  echo "--digest reads the journal: no --event, --ask or list file with it" >&2; exit 1
+fi
+if [ -n "$ask" ] && { [ -n "$event" ] || [ -n "$from" ]; }; then echo "--ask names one project: no --event and no list file with it" >&2; exit 1; fi
 # The link becomes a button and an "Open:" line: https only (http only to this machine), no javascript: and no quotes or spaces.
 case "$link" in
   ""|https://*|http://localhost|http://localhost[:/]*|http://127.0.0.1|http://127.0.0.1[:/]*) ;;
@@ -84,6 +100,56 @@ if [ -n "$event" ]; then
     [ -n "$url" ] || continue
     format="$(webhook_format "$url")"
     webhook_event_body "$format" "$evjson" "$link" "Open" || { rc=1; continue; }
+    if [ "$dry" = 1 ]; then printf 'format: %s\n%s\n' "$format" "$WEBHOOK_BODY"; continue; fi
+    if webhook_send "$url" "$format"; then echo "Posted ($format)."; else rc=1; fi
+  done <<<"$urls"
+  exit "$rc"
+fi
+
+# The digest of the journal (`deploys digest`), as it prints it. A CLI that cannot answer posts nothing (exit 1),
+# so a broken setup never looks like a quiet week.
+if [ -n "$ask" ]; then
+  # What a production deploy of the project still needs (`deploys team ask`), with the pull request to approve as the
+  # button. An approval given there counts for the next deploy, by a person; this message starts nothing.
+  aj="$("$DEPLOYS" team ask "$ask" --json </dev/null 2>/dev/null)" && jq -e '.project' >/dev/null 2>&1 <<<"$aj" \
+    || { echo "deploys team ask $ask gave no answer; nothing posted." >&2; exit 1; }
+  if [ "$(jq -r '.ready' <<<"$aj")" = true ]; then
+    echo "$ask needs no more approvals$(jq -r 'if (.have // []) | length > 0 then " (" + ([.have[].user] | join(", ")) + ")" else "" end' <<<"$aj"); nothing posted."; exit 0
+  fi
+  # The link is GitHub's own page: the pull request, else the commit (names checked, so no odd URL is built).
+  link="$(jq -r '(.approveUrl // "") as $u | if ($u | test("^https://github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/[0-9]+$")) then $u
+    elif (.repo | test("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")) and (.sha | test("^[0-9a-f]{7,40}$")) then "https://github.com/\(.repo)/commit/\(.sha)" else "" end' <<<"$aj")"
+  text="$(jq -r --arg lang "$lang" '(.prs[0].number // null) as $pr | (.have | length) as $n
+    | if $lang == "de" then
+        "Deploy Center: Freigabe gesucht für \(.project) (\(.platform // "?")), Commit \(.sha[0:7]) auf \(.repo) \(.branch). \($n) von \(.need) Freigabe(n), angefragt von \(.by).\n"
+        + (if $pr then "Freigeben: ein zustimmendes Review auf PR #\($pr)" else "Freigeben: das Label deploy-approved-by:dein-login auf einem offenen Issue, das \(.sha[0:12]) nennt" end)
+        + " (eigene Reviews zählen nicht). Deployt wird danach von einer Person, nicht von dieser Nachricht."
+      else
+        "Deploy Center: approval wanted for \(.project) (\(.platform // "?")), commit \(.sha[0:7]) on \(.repo) \(.branch). \($n) of \(.need) approval(s), asked by \(.by).\n"
+        + (if $pr then "Approve: an approving review on PR #\($pr)" else "Approve: the label deploy-approved-by:your-login on an open issue that names \(.sha[0:12])" end)
+        + " (your own reviews do not count). A person deploys it afterwards, not this message." end' <<<"$aj")"
+  btn="Approve"; [ "$lang" != de ] || btn="Freigeben"
+fi
+if [ "$digest" = 1 ]; then
+  btn="Open"
+  if [ "$quiet" = 1 ]; then
+    entries="$("$DEPLOYS" digest --days "$days" --no-savings --json </dev/null 2>/dev/null | jq -r '.entries // empty' 2>/dev/null)" \
+      || entries=""
+    [ -n "$entries" ] || { echo "deploys digest gave no answer; nothing posted." >&2; exit 1; }
+    [ "$entries" != 0 ] || { echo "Nothing in the journal for these days; nothing posted."; exit 0; }
+  fi
+  text="$("$DEPLOYS" digest --days "$days" ${nosav:+"$nosav"} </dev/null 2>/dev/null)" && [ -n "$text" ] \
+    || { echo "deploys digest gave no answer; nothing posted." >&2; exit 1; }
+  # Its lines are indented for a terminal; a chat shows them as they are.
+  text="Deploy Center: $(printf '%s\n' "$text" | sed 's/^  //')"
+fi
+if [ "$digest" = 1 ] || [ -n "$ask" ]; then
+  rc=0
+  if [ -z "$urls" ]; then format="$(webhook_format "")"; webhook_body "$format" "$text" "$link" "$btn"; printf 'format: %s\n%s\n' "$format" "$WEBHOOK_BODY"; exit 0; fi
+  while IFS= read -r url; do
+    [ -n "$url" ] || continue
+    format="$(webhook_format "$url")"
+    webhook_body "$format" "$text" "$link" "$btn" || { rc=1; continue; }
     if [ "$dry" = 1 ]; then printf 'format: %s\n%s\n' "$format" "$WEBHOOK_BODY"; continue; fi
     if webhook_send "$url" "$format"; then echo "Posted ($format)."; else rc=1; fi
   done <<<"$urls"

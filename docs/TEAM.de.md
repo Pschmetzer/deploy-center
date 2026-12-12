@@ -43,14 +43,31 @@ prüft dein Editor die Datei beim Tippen.
 
 | Schlüssel | Was er bewirkt |
 |---|---|
-| `approvals`, `health`, `window` auf oberster Ebene | Standardwerte für jedes Projekt, das aus diesem Repo deployt |
-| `projects.<name>` | Ein Vercel-Projekt oder ein Render-Dienst: `platform`, `repo` (Standard: dieses Repo), `branch`, `health`, `window`, `approvals`, `ignored` |
+| `approvals`, `health`, `window`, `freeze` auf oberster Ebene | Standardwerte für jedes Projekt, das aus diesem Repo deployt |
+| `projects.<name>` | Ein Vercel-Projekt oder ein Render-Dienst: `platform`, `repo` (Standard: dieses Repo), `branch`, `health`, `window`, `freeze`, `approvals`, `ignored` |
 | `ignored` | Wird bei `deploys changed` und `deploy-changed` ausgelassen |
 | `groups.<name>` | Projekte, die zusammen deployt werden, in Reihenfolge. `deploys deploy shop` startet `shop-web`, sobald `shop-api` live ist |
 | `observers` | GitHub-Logins, die ansehen, aber nicht deployen dürfen |
 
 `health` und `window` werden hier gespeichert und angezeigt. Die Prüfungen für sicheres Deployen nutzen sie (Health-Check
 nach einem Deploy, Deploy-Fenster). Diese Datei legt nur fest, was sie sind.
+
+### Ein gemeinsamer Freeze
+
+`freeze` sperrt Deploys für eine Zeitspanne auf jedem Mac, der die Datei liest, egal was das Fenster sagt:
+
+```json
+"freeze": [
+  { "from": "2026-12-20", "to": "2027-01-06", "reason": "Feiertage", "tz": "Europe/Berlin" },
+  { "from": "2026-11-27 15:00", "to": "2026-11-27 23:00", "reason": "Launch" }
+]
+```
+
+`from` und `to` zählen beide mit: ein Datum heißt der ganze Tag, ein Datum mit `HH:MM` diese Minute, in `tz` (Standard
+UTC). Auf oberster Ebene gilt er für jedes Projekt des Repos, unter `projects.<name>` für eines. Freezes addieren sich:
+einer in `overrides.json` auf deinem Mac sperrt mehr, und nichts hebt einen aus der gemeinsamen Datei auf. Während eines
+Freezes lehnen `deploys deploy`, `deploy-changed`, geplante Deploys und die App mit Grund und Ende ab; `--force "warum"`
+geht durch und landet im Journal, wie bei einem geschlossenen Fenster.
 
 ### Welche Repos gelesen werden
 
@@ -159,6 +176,30 @@ Error: shop-web needs 1 approval(s) from someone other than you (a-login) before
 Dieselbe Prüfung läuft überall, wo Produktions-Deploys starten: `deploys deploy`, `deploy-changed --yes`,
 `vercel deploy`, `render deploy` und die Buttons der App. Die App zeigt das Ende der Meldung;
 die ganze Meldung steht in ihrem Protokoll (Einstellungen → Hilfe → Fehlerprotokoll öffnen).
+
+### Freigaben, die ablaufen
+
+`"approvalsValidHours": 24` (oben oder pro Projekt) lässt eine Freigabe 24 Stunden nach ihrer Abgabe zählen: die Zeit
+des Reviews oder wann die Person das Label gesetzt hat. Eine ältere wird in der Ablehnung genannt („Expired (approvals
+count for 24 h): dev-two (review on PR #12, 30 h ago). Ask again.“) und zählt nicht. `overrides.json` auf deinem Mac
+kann die Stunden verkürzen, nie verlängern. Das Team-Journal hält fest, wann jede Freigabe gegeben wurde, wie lange
+sie zählten und welche abgelaufen waren. Eine Freigabe ohne Zeit (eine ältere Antwort von GitHub) zählt weiter.
+
+### Eine Freigabe aus dem Chat anfragen
+
+`deploys team ask shop-web` sagt, was ein Produktions-Deploy von `shop-web` noch braucht: den Commit an der Spitze
+seines Branches, wie viele Freigaben er hat und braucht (abgelaufene mit Namen) und den Pull Request zum Freigeben.
+Es startet nichts; die Anfrage steht im Team-Journal (`asked`). `--json` gibt dasselbe als JSON.
+
+`integrations/notify/notify.sh --ask shop-web` schickt das in den Team-Chat (Slack, Teams, Discord, Telegram, ntfy
+oder E-Mail), mit dem Pull Request als Knopf. Wer ihn öffnet, gibt dort mit einem Review frei, wie GitHub ihn kennt;
+das nächste `deploys deploy shop-web` zählt es (innerhalb von `approvalsValidHours`, falls gesetzt). Ohne Pull
+Request öffnet der Knopf den Commit, und die Nachricht nennt den Weg über das Label. Sind die Freigaben da, wird
+nichts geschickt.
+
+Ein abgelehnter Deploy fragt von selbst: er steht im Journal (als skipped, mit den Freigaben, die er hat und braucht,
+und dem Pull Request), und `integrations/notify/watch.sh` schickt ihn als Ereignis `approval` in den Chat, einmal am
+Tag je Commit.
 
 ### `--force`
 

@@ -81,6 +81,20 @@ prs_tried() {  # prs_tried <kind> <key> [retry after seconds]: an attempt that c
   jq -e --arg a "$1:$2" --argjson now "$(prs_now)" --argjson after "${3:-0}" \
     '(.attempts // {})[$a] as $x | $x != null and ($after == 0 or $x.result != "failed" or ($now - $x.at) < $after)' <<<"$PRS_RUN_STATE" >/dev/null
 }
+# prs_claude_down: empty when the Claude CLI answers; else why not (signed out, usage limit). Asked once per pass,
+# so a pass without Claude skips its resolves and fixes instead of counting them as failed attempts.
+PRS_CLAUDE=""
+prs_claude_down() {
+  if [ -z "$PRS_CLAUDE" ]; then
+    local out
+    if [ -n "${PRS_CLAUDE_PROBE:-}" ]; then out="$($PRS_CLAUDE_PROBE 2>&1)"
+    else out="$(cd /tmp && perl -e 'alarm shift; exec @ARGV or die' 90 "$(sc_claude_bin)" -p "Reply with OK" --model haiku \
+      --strict-mcp-config --tools "" --no-session-persistence --output-format json </dev/null 2>/dev/null)"; fi
+    if jq -e '.is_error != true and (.result // "") != ""' <<<"$out" >/dev/null 2>&1; then PRS_CLAUDE=ok
+    else PRS_CLAUDE="$(jq -r '.result // empty' <<<"$out" 2>/dev/null | head -1 | cut -c1-120)"; PRS_CLAUDE="Claude is not available: ${PRS_CLAUDE:-no answer (signed out? run: claude auth login)}"; fi
+  fi
+  [ "$PRS_CLAUDE" = ok ] || printf '%s\n' "$PRS_CLAUDE"
+}
 prs_day_count() { jq --argjson now "$(prs_now)" '[.events[]? | select(.at >= $now - 86400 and (.kind == "resolve" or .kind == "update"))] | length' <<<"$PRS_RUN_STATE"; }
 
 prs_prompt() {  # prs_prompt <base> <head> <files>
@@ -188,7 +202,7 @@ prs_run() {  # prs_run <dry: 1 or "">
     while IFS= read -r row <&3; do
       printf '%s\n' "$busy" | grep -qxF "$(jq -r '"\(.repo)\t\(.head)"' <<<"$row")" && continue
       gh pr ready "$(jq -r .pr <<<"$row")" --repo "$(jq -r .repo <<<"$row")" </dev/null >/dev/null 2>&1 \
-        && prs_event ready "$row" done "marked ready for review"
+        && prs_event ready "$row" "done" "marked ready for review"
     done 3< <(jq -c '.prs[] | select(.state == "draft")' <<<"$report")
   fi
 
@@ -214,6 +228,8 @@ prs_run() {  # prs_run <dry: 1 or "">
         prs_event update "$row" pushed "GitHub merged $(jq -r .base <<<"$row") into the branch"
       else prs_event update "$row" failed "GitHub did not update the branch"; fi
     else
+      down="$(prs_claude_down)"
+      if [ -n "$down" ]; then prs_skip "$row" "$down"; n=$((n - 1)); continue; fi
       prs_put --argjson r "$row" --argjson now "$(prs_now)" '.running = {key: $r.key, repo: $r.repo, pr: $r.pr, at: $now}'
       prs_resolve "$row"
       prs_put '.running = null'
