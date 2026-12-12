@@ -551,6 +551,11 @@ struct AutofixReport: Decodable {
     /// Totals since autofix was set up (newer scripts).
     struct Summary: Decodable { let handedOver: Int; let opened: Int; let merged: Int }
     var summary: Summary? = nil
+    /// How often the job runs, in minutes (newer scripts; 10 before).
+    var everyMinutes: Int? = nil
+    /// The caps per 24 h (0 = no cap) and whether an environment variable sets one (newer scripts).
+    struct Limits: Decodable { let perProject: Int?; let perDay: Int?; let perProjectFromEnv: Bool?; let perDayFromEnv: Bool? }
+    var limits: Limits? = nil
     /// A routine and its token are set: `deploys autofix --only` can hand a build over.
     var ready: Bool { routine != nil && token }
     init(routine: String?, token: Bool, fires: [Fire], scheduled: Bool = false, pathMissing: [String] = []) {
@@ -564,8 +569,10 @@ struct AutofixReport: Decodable {
         scheduled = ((try? c.decodeIfPresent(Bool.self, forKey: .scheduled)) ?? nil) ?? false
         pathMissing = ((try? c.decodeIfPresent([String].self, forKey: .pathMissing)) ?? nil) ?? []
         summary = (try? c.decodeIfPresent(Summary.self, forKey: .summary)) ?? nil
+        everyMinutes = (try? c.decodeIfPresent(Int.self, forKey: .everyMinutes)) ?? nil
+        limits = (try? c.decodeIfPresent(Limits.self, forKey: .limits)) ?? nil
     }
-    private enum K: String, CodingKey { case routine, token, fires, scheduled, pathMissing, summary }
+    private enum K: String, CodingKey { case routine, token, fires, scheduled, pathMissing, summary, everyMinutes, limits }
 
     /// The newest hand-over of this row. Fires name the project (a Render service by its name, not its id).
     func newest(for i: Item) -> Fire? {

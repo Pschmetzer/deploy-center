@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Automatic deploy every 15 minutes, half hour or hour (`deploys schedule every 30m [--skip-failed]`, `every off`), off by default; in the app under Settings > Deploy & guard: Off, every 15/30/60 minutes or daily at a time. The daily and the interval deploy replace each other; `schedule off` stops both.
+
+- `deploys jobs [--json]` lists every background job (auto-deploy, prepare, autoship, PRs, autofix, tasks, guard, nightly, morning, repos, rescue, clean, perf, disk, settings backup) with its state; `deploys jobs <name> on|off` switches one. The app shows the same list with a switch for each, and asks first before a job that can deploy or merge goes on.
+
+- Pull requests in the app: switches for "ignore checks", "merge in repos without checks" and "mark drafts ready", and the caps per pass, per day and merges per pass (0 = no limit).
+
+- Autofix: how often it runs (`deploys autofix schedule on 30m`, 10 minutes by default) and its caps (`deploys autofix limits perProject|perDay <n>`, 0 = no cap) can be set in the terminal and in the app, without editing autofix-limits.json.
+
+- PRs: a lock left behind by a pass that was killed hard no longer blocks every later pass ("a pass is running already"): the lock holds the pass's pid and is taken over when that pid is gone, or after 30 minutes (`DEPLOYS_PRS_LOCK_MAX`).
+
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
 
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.

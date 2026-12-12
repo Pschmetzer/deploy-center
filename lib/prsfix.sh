@@ -178,13 +178,33 @@ prs_resolve() {  # prs_resolve <row json>
 
 prs_merge_method() { jq -r 'if (.methods | index("merge")) then "merge" elif (.methods | index("squash")) then "squash" else "" end' <<<"$1"; }
 
+# The lock of a pass is a folder with its pid in it. A pass killed hard (kill -9, a crash, the Mac turned off) leaves it
+# behind, and every later pass would only say "a pass is running already". So it is free when its pid no longer lives,
+# when it holds no pid after a minute (killed between mkdir and the write), and after DEPLOYS_PRS_LOCK_MAX seconds in any
+# case (30 minutes; a pid can be reused).
+prs_lock_take() {  # prs_lock_take <dir>: 0 when this process holds it now
+  local lock="$1" pid="" m age why=""
+  if [ -d "$lock" ]; then
+    pid="$(cat "$lock/pid" 2>/dev/null || true)"; [[ "$pid" =~ ^[0-9]+$ ]] || pid=""
+    m="$(mtime "$lock" 2>/dev/null || echo 0)"; age=$(( $(date +%s) - m ))
+    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then why="its pass (pid $pid) is gone"
+    elif [ -z "$pid" ] && [ "$age" -ge 60 ]; then why="it holds no pid"
+    elif [ "$age" -ge "${DEPLOYS_PRS_LOCK_MAX:-1800}" ]; then why="it is $((age / 60)) minutes old"; fi
+    if [ -n "$why" ]; then
+      echo "deploys prs: the lock of an earlier pass was left behind ($why); taken over."
+      local t="$lock.stale.$$"; mv "$lock" "$t" 2>/dev/null && rm -rf "$t"
+    fi
+  fi
+  mkdir "$lock" 2>/dev/null || return 1
+  echo "$$" > "$lock/pid"
+}
+
 prs_run() {  # prs_run <dry: 1 or "">
   local dry="$1" lock conf report brake busy row key repo pr why n=0 merges=0 day perRun perDay perMerge pushed="" bases="" first=""
   [ -n "$dry" ] || require_write "prs run"
   mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/prs"
-  lock_clear_stale "$lock" 3600
-  mkdir "$lock" 2>/dev/null || { echo "deploys prs: a pass is running already."; return 0; }
-  trap_fn exit_rmdir "$lock"
+  prs_lock_take "$lock" || { echo "deploys prs: a pass is running already (pid $(cat "$lock/pid" 2>/dev/null || echo "?"))."; return 0; }
+  trap_fn exit_rmrf "$lock"
   conf="$(prs_conf)"; PRS_RUN_STATE="$(prs_state)"
   if [ -z "$dry" ] && jq -e '.firstRunPending == true' <<<"$PRS_RUN_STATE" >/dev/null; then dry=1; first=1; fi
   prs_put --argjson now "$(prs_now)" --argjson dry "$([ -n "$dry" ] && echo true || echo false)" \

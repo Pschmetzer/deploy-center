@@ -7,7 +7,10 @@ import SwiftUI
 import AppKit
 
 struct PRsReport: Decodable, Equatable {
-    struct Settings: Decodable, Equatable { let autoResolve: Bool?; let autoMerge: Bool?; let perRun: Int?; let perDay: Int? }
+    struct Settings: Decodable, Equatable {
+        let autoResolve: Bool?; let autoMerge: Bool?; let perRun: Int?; let perDay: Int?
+        var mergeWithoutChecks: Bool? = nil; var ignoreChecks: Bool? = nil; var readyDrafts: Bool? = nil; var mergesPerRun: Int? = nil
+    }
     struct Summary: Decodable, Equatable {
         let open: Int?; let conflicts: Int?; let unknown: Int?; let ready: Int?; let red: Int?; let behind: Int?
         let resolving: Int?; let mergedToday: Int?; let resolvedToday: Int?; let failedToday: Int?
@@ -136,7 +139,7 @@ enum PRsNews {
     /// Resolving, merging and the two automatic switches change other people's repos: owner check, and the list shown first.
     private func confirmed(_ args: [String]) async -> Bool {
         let isRun = args.first == "run"
-        let switchesOn = args.first == "set" && args.count >= 3 && ["autoMerge", "autoResolve"].contains(args[1]) && args[2] == "on"
+        let switchesOn = args.first == "set" && args.count >= 3 && ["autoMerge", "autoResolve", "mergeWithoutChecks", "ignoreChecks", "readyDrafts"].contains(args[1]) && args[2] == "on"
         guard isRun || switchesOn else { return true }
         guard await OwnerCheck.confirm(isRun ? L("resolve and merge pull requests", "Pull Requests lösen und mergen")
                                              : L("let pull requests be handled automatically", "Pull Requests automatisch bearbeiten lassen")) else { return false }
@@ -194,6 +197,24 @@ struct PRsSettingsSection: View {
             Toggle(L("Merge green pull requests automatically", "Grüne Pull Requests automatisch mergen"), isOn: bind(s?.autoMerge, "autoMerge"))
                 .help(L("Only when not a draft, mergeable, the checks are green and no changes are requested. Never with --admin. Deploys nothing.",
                         "Nur wenn kein Entwurf, mergebar, Checks grün und keine Änderungen verlangt. Nie mit --admin. Deployt nichts."))
+            Toggle(L("Merge pull requests in repos without any checks", "Pull Requests in Repos ganz ohne Checks mergen"), isOn: bind(s?.mergeWithoutChecks, "mergeWithoutChecks"))
+                .help(L("A repo that runs no checks at all counts as green. Off: such pull requests wait.",
+                        "Ein Repo ganz ohne Checks gilt als grün. Aus: solche Pull Requests warten."))
+            Toggle(L("Ignore checks (merge even when red or never run)", "Checks ignorieren (auch bei Rot oder nie gelaufen mergen)"), isOn: bind(s?.ignoreChecks, "ignoreChecks"))
+                .help(L("For accounts where GitHub Actions is turned off or locked: a mergeable pull request is merged whatever its checks say. Still never with --admin.",
+                        "Für Konten, in denen GitHub Actions aus oder gesperrt ist: Ein mergebarer Pull Request wird gemergt, egal was die Checks sagen. Weiter nie mit --admin."))
+            Toggle(L("Mark drafts ready for review", "Entwürfe als bereit markieren"), isOn: bind(s?.readyDrafts, "readyDrafts"))
+                .help(L("A draft that no session on this Mac works on is marked ready; the next pass may merge it.",
+                        "Ein Entwurf, an dem keine Sitzung auf diesem Mac arbeitet, wird als bereit markiert; der nächste Durchlauf kann ihn mergen."))
+            CapRow(title: L("Conflicts resolved per pass", "Gelöste Konflikte pro Durchlauf"), value: s?.perRun, busy: watch.busy) { n in
+                Task { await watch.run(["set", "perRun", String(n)]) }
+            }
+            CapRow(title: L("Conflicts resolved per day", "Gelöste Konflikte pro Tag"), value: s?.perDay, busy: watch.busy) { n in
+                Task { await watch.run(["set", "perDay", String(n)]) }
+            }
+            CapRow(title: L("Merges per pass", "Merges pro Durchlauf"), value: s?.mergesPerRun, busy: watch.busy) { n in
+                Task { await watch.run(["set", "mergesPerRun", String(n)]) }
+            }
             Toggle(L("Run every 5 minutes", "Alle 5 Minuten ausführen"), isOn: Binding(
                 get: { watch.report?.schedule ?? false },
                 set: { on in Task { await watch.run(["schedule", on ? "on" : "off"]) } }))
