@@ -37,6 +37,19 @@ JSON
   "history api 20 --json") echo '[{"when":"2026-11-18 14:00","state":"live","commit":"dddd444","trigger":"api","took":"90s","platform":"render"}]' ;;
   "vercel deploy-json app-web") echo '{"id":"dpl_1","url":"https://app-web-abc.vercel.app","state":"QUEUED"}' ;;
   "vercel deploy-json app-web --preview") echo '{"id":"dpl_p","url":"https://app-web-p.vercel.app","state":"QUEUED"}' ;;
+  "help")
+    # an older CLI's help has no --dry-run for rollback: the extension must then never send it
+    if [ -n "${DEPLOYS_FAKE_OLD_HELP:-}" ]; then echo "  deploys rollback <p> [<id>]                production back to the deploy before"
+    else echo "  deploys rollback <p> [<id>] [--dry-run]   production back to the deploy before (--dry-run: which one, starts nothing)"; fi ;;
+  "rollback app-web --dry-run --json") echo '{"project":"app-web","platform":"Vercel","known":true,"started":false,"target":{"id":"dpl_old","sha":"aaaa1112222","createdAt":1763281800,"wasLive":true,"liveId":"dpl_live","ageSeconds":100}}' ;;
+  "rollback nl --dry-run --json") echo '{"project":"nl","platform":"Netlify","target":null,"known":false,"started":false}' ;;
+  "rollback api --dry-run --json") echo "Error: Render: api has no earlier deploy to go back to" >&2; exit 1 ;;
+  "providers --json")
+    [ -n "${DEPLOYS_FAKE_OLD_PROVIDERS:-}" ] && { echo "Error: unknown option --json" >&2; exit 1; }
+    # caps as the CLI reports them; "hook" can do none of it, "netlify" rolls back and cancels
+    echo '[{"id":"vercel","caps":{"sha":true,"cancel":true,"rollback":true,"preview":true}},{"id":"render","caps":{"sha":true,"cancel":true,"rollback":true,"preview":false}},{"id":"netlify","caps":{"sha":false,"cancel":true,"rollback":true,"preview":false}},{"id":"hook","caps":{"sha":false,"cancel":false,"rollback":false,"preview":false}},{"id":"newhost","caps":{"sha":false,"cancel":true,"rollback":true,"preview":true}}]' ;;
+  "vercel cancel docs") [ -n "${DEPLOYS_FAKE_CANCEL_FAIL:-}" ] && { echo "Error: docs has no running build" >&2; exit 1; }; echo '{"id":"dpl_b","state":"CANCELED","phase":"canceled"}' ;;
+  "netlify rollback nl") echo '{"id":"d_prev","state":"ready","phase":"ready"}' ;;
   "vercel rollback app-web") [ -n "${DEPLOYS_FAKE_ROLLBACK_EMPTY:-}" ] && { echo '{}'; exit 0; }; echo '{"id":"dpl_0","state":"READY"}' ;;
   "render rollback api") echo "Error: no earlier deploy of api" >&2; exit 1 ;;
   "render deploy-json api") echo "Error: render-x is being started already (wait a minute)" >&2; exit 1 ;;

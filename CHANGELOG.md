@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- VS Code: rollback, preview and the commit pin follow `deploys providers --json` (a rollback now on every platform that has one, not only Vercel and Render); a running build can be stopped after a confirmation; the project menu opens the dashboard.
+- Tests: `tests/all.sh --changed` runs the example and repo-agreement suites when a file in `examples/` changed; before, it ran none.
+- `deploys prs`: Claude's fix can now run the repo's check (the packages are cloned into its worktree, the check's own commands are allowed), and nothing is pushed until the check passes on this Mac too and no secret-like file is in it. An attempt counts only when Claude could run.
+
+- Docs: good first issues list only open tasks; SECURITY.md links the security model; CONTRIBUTING says how to test just your change.
 - The Telegram bot example keeps its token out of `bash -x` and writes its state file for the owner only.
 - What goes live: each start by `deploy` and `deploy-changed` writes the pull requests it takes live (number and title, from the live commit to the commit built) into the journal; `deploys shipped` lists them, `changed --json` carries the waiting ones as `pendingList`. In the app, a project's details fold out "These PRs go live with the next deploy" and "Live with deploy …", and the header says "today N PRs merged · M live".
 - `deploys merges [--days 14]`: pull requests merged a day per GitHub owner and deployed repo (GitHub's search, cached per day), and how many of them went out in a deploy.
@@ -49,7 +54,10 @@
 - Docs: the Alfred README named `deploys prices`, which does not exist; the rate is set with `deploys price set`.
 - Releases: network calls of the release scripts time out instead of hanging; `CITATION.cff` names the current version again and `scripts/bump.sh` keeps it so.
 - Team and GitLab: unchanged team files cost no GitHub budget (ETag), a missing one two requests; the cache folder is private; repos that are not `owner/name` are named; a second GitLab host can have its own keychain token; `Retry-After` is honoured.
+- `deploys freeze add` refuses 24:00 as the start (such a rule never closed anything), does not add the same closed time twice, and no longer cuts a long reason in the middle of a character.
+
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
+- CLI: a flag word given as a text stays a text (`deploys note web "--json"`, `ai ask web --question "--debug"`), `deploy --force web` says that the project name was read as the reason, and `deploys quiet-days --json` prints JSON again.
 
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.
 

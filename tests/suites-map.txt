@@ -129,6 +129,8 @@ tests/examples-tests.sh providers/*
 tests/examples-tests.sh tests/fixtures/*
 tests/examples-tests.sh tests/cli/*
 tests/examples-tests.sh tests/providers/*
+tests/examples-tests.sh examples/*
+tests/welle10-tests.sh examples/*
 tests/sessions-tests.sh deploys
 tests/sessions-tests.sh lib/*
 tests/sessions-tests.sh providers/*
