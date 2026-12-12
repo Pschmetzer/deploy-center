@@ -470,6 +470,7 @@ netlify_deploy_json() {
 # netlify_status_json [<site>] <deploy-id>
 netlify_status_json() {
   local d="${2:-$1}" out
+  case "$d" in ''|*[!A-Za-z0-9_-]*) die "Netlify: \"$d\" is not a deploy id" ;; esac
   out="$(netlify_call GET "/deploys/$d")" || die "Netlify: could not read deploy $d"
   echo "$out" | jq "$NETLIFY_JQ"'deploy_out'
 }
@@ -504,7 +505,7 @@ netlify_latest_json() {
 }
 
 # The contract (watch, deploy --wait): deployId<TAB>phase<TAB>state, "none" when there is none.
-NETLIFY_TSV='if . == null then "none\t\t?" else "\(.id // "none")\t\(.phase // "")\t\(.state // "?")" end'
+NETLIFY_TSV='if . == null then "none\t\tnone" else "\(.id // "none")\t\(.phase // "")\t\(.state // "?")" end'
 # A failed or empty read fails here (a pipe would hide it and print nothing with exit 0).
 netlify_status() { local j; j="$(netlify_status_json "$@")" || return 1; [ -n "$j" ] || { echo "Netlify: no answer for the deploy" >&2; return 1; }; printf '%s\n' "$j" | jq -r "$NETLIFY_TSV"; }
 netlify_latest() { local j; j="$(netlify_latest_json "$@")" || return 1; [ -n "$j" ] || { echo "Netlify: no answer for the latest deploy" >&2; return 1; }; printf '%s\n' "$j" | jq -r "$NETLIFY_TSV"; }
@@ -541,6 +542,7 @@ netlify_history() {
 # netlify_cancel [<site>] <deploy-id>
 netlify_cancel() {
   local d="${2:-$1}"
+  case "$d" in ''|*[!A-Za-z0-9_-]*) die "Netlify: \"$d\" is not a deploy id" ;; esac
   netlify_call POST "/deploys/$d/cancel" >/dev/null || die "Netlify: could not cancel $d"
   jq -nc --arg d "$d" '{id:$d, state:"canceled", phase:"canceled", message:"Netlify: deploy \($d) canceled"}'
 }

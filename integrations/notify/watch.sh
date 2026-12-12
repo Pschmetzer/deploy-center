@@ -96,14 +96,20 @@ route_urls() {  # route_urls <variable name or empty>
 
 mkdir -p "$(dirname "$state")"
 lock="$state.lock"
-# The lock holds the pid of its run. It is taken over only when that run is gone (or, with no pid in it, after
-# 10 minutes), never because a long run is slow; and a run removes only its own lock.
+# The lock holds the pid of its run. It is taken over when that run is gone (or, with no pid in it, after
+# 10 minutes), and after DEPLOYS_NOTIFY_LOCK_MINUTES (default 60) whatever its pid says: after a crash or a reboot the
+# pid can belong to another process by now, and a run takes seconds, so the lock would otherwise block for good.
+# Taken over with one mv (only one of two runs can win it); a run removes only its own lock.
+lock_max="${DEPLOYS_NOTIFY_LOCK_MINUTES:-60}"; case "$lock_max" in ''|*[!0-9]*|0) lock_max=60 ;; esac
 if ! mkdir "$lock" 2>/dev/null; then
   owner="$(cat "$lock/pid" 2>/dev/null || true)"
   case "$owner" in ''|*[!0-9]*) owner="" ;; esac
-  if { [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; } || { [ -z "$owner" ] && [ -n "$(find "$lock" -maxdepth 0 -mmin +10 2>/dev/null)" ]; }; then
-    rm -rf "$lock"; mkdir "$lock" 2>/dev/null || exit 0
-  else echo "Another run is posting; nothing done." >&2; exit 0; fi
+  if { [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; } || { [ -z "$owner" ] && [ -n "$(find "$lock" -maxdepth 0 -mmin +10 2>/dev/null)" ]; } \
+     || [ -n "$(find "$lock" -maxdepth 0 -mmin "+$lock_max" 2>/dev/null)" ]; then
+    mv "$lock" "$lock.stale.$$" 2>/dev/null || { echo "Another run is posting; nothing done." >&2; exit 0; }
+    rm -rf "$lock.stale.$$"
+    mkdir "$lock" 2>/dev/null || { echo "Another run is posting; nothing done." >&2; exit 0; }
+  else echo "Another run is posting${owner:+ (pid $owner)}; nothing done." >&2; exit 0; fi
 fi
 echo "$$" > "$lock/pid"
 trap '[ "$(cat "$lock/pid" 2>/dev/null)" != "$$" ] || rm -rf "$lock"' EXIT
@@ -115,7 +121,8 @@ lines='[]'
 old='{}'; [ ! -s "$state" ] || old="$(jq -c 'if type == "object" then . else {} end' "$state" 2>/dev/null || echo '{}')"
 
 if [ "$(jq -r 'has("lastAt")' <<<"$old")" != true ]; then
-  [ "$dry" = 1 ] || jq -c '{lastAt:(map(.t) | max // 0), seen:((map(.t) | max // 0) as $m | map(select(.t > $m - 600) | .raw)), held:[]}' <<<"$lines" > "$state"
+  [ "$dry" = 1 ] || { jq -c '{lastAt:(map(.t) | max // 0), seen:((map(.t) | max // 0) as $m | map(select(.t > $m - 600) | .raw)), held:[]}' <<<"$lines" > "$state.$$" \
+    && mv "$state.$$" "$state" || { rm -f "$state.$$"; exit 1; }; }
   echo "Watching the journal from now on; nothing posted the first time."
   exit 0
 fi
@@ -307,5 +314,5 @@ dropped="$(jq '.dropped' <<<"$plan")"
 held_n="$(jq '.held | length' <<<"$plan")"
 [ "$held_n" = 0 ] || echo "Quiet hours: $held_n message(s) wait until they end."
 plan="$(jq -c --argjson r "$retry" '.held += $r' <<<"$plan")"
-[ "$dry" = 1 ] || { jq -c '{lastAt, seen, held, reminded, remindCheckedAt, approvalSent}' <<<"$plan" > "$state.$$" && mv "$state.$$" "$state"; }
+[ "$dry" = 1 ] || { jq -c '{lastAt, seen, held, reminded, remindCheckedAt, approvalSent}' <<<"$plan" > "$state.$$" && mv "$state.$$" "$state" || { rm -f "$state.$$"; exit 1; }; }
 exit "$rc"
