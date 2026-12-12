@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `deploys env-check <project>`: names the environment variables the waiting code reads that production does not have (names only, never values), exit 1 so it can gate a deploy (Vercel).
+- Disk: `deploys disk clear app-leftovers` finds the data of removed apps on macOS again (it found nothing), compressing a project no longer makes it count as just worked on, compression works with many open files (it found nothing then), and a hanging `du` on old DerivedData no longer holds up the whole report.
 
 - Claude sessions: `deploys desktop-sessions wake on` (or the switch in Settings; off by default) hands a stopped session (usage limit, API error, cut off) one "weiter" through the session control inbox once its limit has reset or 30 minutes passed. A session you stopped yourself is never woken.
 - Evening report (off by default): `deploys evening` gives the figures of the day (PRs merged per owner, went live, failed, fixed by autofix, still open) as a notification and a saved report; `deploys evening schedule on 20:00` or Settings → Deploy runs it every evening at the time you pick, and the app shows the latest one there.

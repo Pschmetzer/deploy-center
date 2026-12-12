@@ -59,12 +59,15 @@ disk_compress_open() { lsof -nP -u "$(id -u)" -Fn 2>/dev/null | sed -n 's/^n//p'
 
 # The plan: "<kb>\t<path>" per file, open ones left out.
 disk_compress_plan() {
-  local p open
-  open="$(disk_compress_open)"
+  local p busy
+  # A file, not the environment: the open files of a busy Mac are longer than a command line may be.
+  busy="$(mktemp "${TMPDIR:-/tmp}/dc-compress.XXXXXX")" || return 1
+  disk_compress_open > "$busy"
   disk_compress_projects | while IFS= read -r p; do
     nice -n 19 find "$p" -xdev \( -path "$p/.git/objects/pack" -o -path "$p/.claude/worktrees" \) -prune -o -type f -size +31k -print 2>/dev/null
   done | grep -Eiv "$DISK_COMPRESS_SKIP_RE" | disk_compress_filter |
-    DISK_OPEN="$open" awk -F'\t' 'BEGIN { n = split(ENVIRON["DISK_OPEN"], o, "\n"); for (i = 1; i <= n; i++) busy[o[i]] = 1 } !($2 in busy)'
+    awk -F'\t' 'FILENAME == ARGV[1] { busy[$0] = 1; next } !($2 in busy)' "$busy" -
+  rm -f -- "$busy"
 }
 
 # One file compressed in place; its mode and mtime stay. Never when the copy reads differently.
@@ -75,8 +78,13 @@ disk_compress_one() {  # disk_compress_one <file>
   mode="$(perl -e 'my @s = lstat($ARGV[0]) or exit 1; printf "%o", $s[2] & 07777' "$f")" || return 1
   tmp="$(dirname "$f")/.dc-compress.$$.$(basename "$f")"
   sig="$(disk_file_sig "$f")" || return 1
-  if ditto --hfsCompression "$f" "$tmp" && chmod "$mode" "$tmp" && touch -r "$f" "$tmp" && cmp -s -- "$tmp" "$f" && [ "$(disk_file_sig "$f")" = "$sig" ] && mv -f -- "$tmp" "$f"; then return 0; fi
-  rm -f -- "$tmp"; echo "could not compress, left alone: $f"; return 1
+  # The folder keeps its time too: the temp file must not make an idle project look worked on (clean_recent).
+  local dir when rc=0; dir="$(dirname "$f")"; when="$(mktemp "${TMPDIR:-/tmp}/dc-compress.XXXXXX")" || return 1
+  touch -r "$dir" "$when"
+  if ! { ditto --hfsCompression "$f" "$tmp" && chmod "$mode" "$tmp" && touch -r "$f" "$tmp" && cmp -s -- "$tmp" "$f" && [ "$(disk_file_sig "$f")" = "$sig" ] && mv -f -- "$tmp" "$f"; }; then
+    rm -f -- "$tmp"; echo "could not compress, left alone: $f"; rc=1
+  fi
+  touch -r "$when" "$dir"; rm -f -- "$when"; return "$rc"
 }
 
 # The savings of a sample of up to 100 files of the plan (stdin), in per mille of their size: each is compressed into a
