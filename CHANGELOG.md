@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docker compose example: the one-off `once` service runs locked down like `cron` (read-only, no capabilities, no new privileges); before, only `cron` was.
 - Notify, digest and watch post to Gotify (with priority and a tap link), Webex, Feishu/Lark and DingTalk; a refusal that Feishu or DingTalk send with HTTP 200 counts as failed.
 - `deploys history <app>` works for Coolify: the last deployments, PR previews included, with time, status, commit, trigger (push, API, dashboard, rollback), environment and build time; `--json` too.
 - `deploys history <app>` works for DigitalOcean App Platform: the last deployments with time, phase, commit, trigger and build time; `--json` too.
