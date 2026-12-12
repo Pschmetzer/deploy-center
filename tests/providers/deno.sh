@@ -49,6 +49,15 @@ done
 expect "status: a finished deployment is ready" "$(deno_status alpha dpl-alpha-3 | cut -f2,3)" "$(printf 'ready\tsuccess')"
 expect "latest: the newest deployment" "$(deno_latest alpha | cut -f1)" "dpl-alpha-3"
 expect "latest: none without deployments" "$(deno_latest delta)" "$(printf 'none\t\tnone')"
+# history: the deployments as a table
+: > "$CALLS"
+h="$(table() { cat; }; deno_history alpha 2)"
+expect "history: n asked as the limit" "$(grep -c 'deployments?limit=2$' "$CALLS")" 1
+expect "history: rows, newest first" "$(echo "$h" | sed 1d | tr '\t\n' ' |')" "2026-03-02 10:00 success aaaa333 main|2026-03-01 10:00 success aaaa222 main|"
+expect "history: header" "$(echo "$h" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tBRANCH')"
+case "$h" in *"Add page"*) fail "history: no commit message" "$h" ;; *) ok "history: no commit message" ;; esac
+expect "history: an odd id is refused before a call" "$(: > "$CALLS"; (deno_history '../x' 2) >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
+( deno_history alpha 0 ) >/dev/null 2>&1; expect "history: 0 is refused" "$?" 1
 expect "status: an odd id is refused before a call" "$(: > "$CALLS"; (deno_status alpha '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
 # More than 100 projects: page 2 is read; an API that ignores page does not loop.
 pg="$tmp/pg"; mkdir -p "$pg"; cp -R "$PWD/tests/fixtures/deno" "$pg/deno"
