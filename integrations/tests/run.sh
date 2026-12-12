@@ -103,6 +103,14 @@ case "\$*" in
     '2026-11-04T09:00:00Z,render,api,forced,"Deployed in the window ""freeze"": VERCEL_TOKEN=s3cr3t-value hotfix"' \
     "2026-11-05T09:00:00Z,vercel,app-web,rollback,\"'=SUM(1) rolled back\"" ;;
   "journal verify --json") echo '{"lines":4,"linked":3,"unlinked":0,"broken":[]}' ;;
+  "costs 7") echo '{"currency":"USD","offDay":"2026-11-02","buildsComplete":true,"days":[{"day":"2026-12-05","total":3.5,"build":2.25}],"missingDays":6,"months":[{"month":"2026-12","total":3.5,"build":2.25,"days":1}],"projects":[{"name":"shop-web\u001b[2J","build":2.25,"builds":9}]}' ;;
+  "costs 30") echo '{"currency":"USD","days":[],"missingDays":0,"months":[],"projects":[]}' ;;
+
+  "journal-check --limit 50 --json") echo '{"file":"/tmp/journal.jsonl","lines":3,"readable":2,"problems":1,"byKind":{"broken":1},"shown":1,"list":[{"line":2,"kind":"broken","text":"no JSON object: token ghp_abcdefghijklmnop1234 \u001b[2J"}]}'; exit 1 ;;
+  "journal-check --limit 7 --json") echo '{"file":"/tmp/journal.jsonl","lines":3,"readable":3,"problems":0,"shown":0,"list":[]}' ;;
+  "tips --json") echo '[{"name":"window","command":"deploys freeze add fri 15:00","text":"Close deploys on Friday afternoons."}]' ;;
+  "team-budget status --warn 80 --json") echo '{"month":"2026-12","teams":[{"team":"team_example","name":"Shop team","monthlyUsd":20,"spentUsd":18,"projectedUsd":46.5,"percent":233,"warning":"over"}]}'; exit 1 ;;
+  "team-budget status --warn 50 --json") echo '{"month":"2026-12","teams":[]}' ;;
   "team ask web --json") echo '{"project":"web","platform":"vercel","repo":"acme/shop","branch":"main","sha":"bbbb222bbbb222bbbb222bbbb222bbbb222bbbb","by":"dev-one","need":1,"have":[],"prs":[{"number":13,"url":"https://github.com/acme/shop/pull/13"}],"approveUrl":"https://github.com/acme/shop/pull/13","ready":false}' ;;
   "team ask solo --json") echo '{"project":"solo","platform":"render","repo":"acme/shop","branch":"main","sha":"cccc333cccc333cccc333cccc333cccc333cccc","by":"dev-one","need":2,"have":[{"user":"dev-two"}],"prs":[],"approveUrl":null,"ready":false}' ;;
   "team ask docs --json") echo '{"project":"docs","need":1,"have":[{"user":"dev-two"}],"ready":true}' ;;
@@ -111,6 +119,11 @@ case "\$*" in
   "history vercel:app-web 5 --json") echo '[{"when":"now","state":"BUILDING","commit":"cccc333","at":3},{"when":"b","state":"ERROR","commit":"bbbb222","at":2},{"when":"a","state":"READY","commit":"aaaa111","at":1}]' ;;
   "history vercel:site 5 --json") echo '[{"when":"now","state":"READY","commit":"dddd444","at":2}]' ;;
   "ledger --json") cat "$here/../tests/fixtures/savings/ledger-report.json" ;;
+  # The journal's analyses (deploys_insight): the arguments back as JSON; FAKE_FOUND=1 is "found something" (exit 1).
+  "failing --json"|"flaky --days "*|"slowbuilds --days "*|"buildtimes --days "*|"besttime --days "*|"overdue --days "*|"outages --days "*|"pairs --days "*|"bursts --days "*|"by-platform --days "*|"after-hours --days "*|"slo --days "*|"trend "*|"heatmap --weeks "*)
+    [ -n "\${FAKE_INSIGHT_CUT:-}" ] && { printf '%s' '[{"name":"app-web","note":"password=\\"hunter2-very-secret\\" ghp_abcdefghijklmnop1234'; exit 1; }
+    [ -n "\${FAKE_INSIGHT_TEXT:-}" ] && { echo "Error: journal unreadable near token ghp_abcdefghijklmnop1234"; exit 2; }
+    printf '{"args":"%s","note":"%s"}\n' "\$*" 'pushed by someone\u001b[2J'; [ -n "\${FAKE_FOUND:-}" ] && exit 1; exit 0 ;;
   "doctor") [ -n "\${FAKE_ENV_DUMP:-}" ] && { env | cut -d= -f1; exit 0; }
     [ -n "\${FAKE_DOCTOR_SLEEP:-}" ] && sleep "\$FAKE_DOCTOR_SLEEP"; echo "{\"renderKey\":\${FAKE_RENDER_KEY:-false}}" ;;
   "changed --json") [ -n "\${FAKE_NOTHING:-}" ] && { echo '[]'; exit 0; }
@@ -148,6 +161,18 @@ case "\$*" in
   "timeline --days "*" --json") echo '{"days":3,"project":null,"total":2,"shown":2,"entries":[{"kind":"failed"},{"kind":"deploy"}]}' ;;
 "recovery --days "*" --json") echo '{"days":30,"open":1,"outages":[{"name":"api","open":true}]}' ;;
 "freeze status --json") echo '{"configured":false,"closedNow":false,"reason":null,"rules":[]}' ;;
+"morning --hours "*" --json --no-notify --no-file"|"morning --hours "*" --json --no-notify --no-file --offline") printf '%s\n' '{"hours":'"\$3"',"deployed":[{"name":"app-web","msg":"fix\u001b[2J"}],"failed":[],"merged":[],"waiting":null,"onCall":"team-web"}' ;;
+"prs --json") echo '{"user":"someone","summary":{"open":2,"conflicts":1,"ready":1},"conflicts":[{"repo":"acme/web","number":7,"state":"conflict"}]}' ;;
+
+"compare "*" --json") [ "\$#" = 4 ] && echo '[{"field":"platform","a":"vercel","b":"vercel","differs":false},{"field":"live commit","a":"abc1234","b":"def5678","differs":true}]' ;;
+"zones --days "*" --json"|"zones --days "*" --zones "*" --json") echo '{"configured":true,"zones":["Europe/Berlin","UTC"],"closed":[{"reason":"Friday afternoon"}]}' ;;
+"zones --at "*) echo '{"at":1797098400,"here":{"zone":"UTC","local":"2026-12-12 18:00"},"zones":{"UTC":"Sat 2026-12-12 18:00"},"window":{"configured":true,"closed":true,"reason":"weekend"}}' ;;
+"oncall --json") echo '{"today":"2026-12-12","name":"team-web","since":"2026-12-07","swap":false,"instead":null}' ;;
+"oncall at "*" --json") echo '{"date":"'"\$3"'","name":"sam","since":null,"swap":true,"instead":"team-web"}' ;;
+"oncall list --json") echo '[{"from":"2026-12-07","name":"team-web","now":true},{"from":"2026-12-14","name":"team-api"}]' ;;
+"owners list --json") printf '%s\n' '[{"name":"app-web","owner":"team-web\u001b[2J"},{"name":"app-api","owner":"-"}]' ;;
+"limit list --json") echo '[{"project":"app-web","max":3,"per":"h","now":1}]' ;;
+
 "window test fri 16:00 --json") [ "\$#" = 4 ] && [ "\$3" = "fri 16:00" ] && echo '{"denied":true,"configured":true,"reason":"Friday afternoon","at":"2026-12-18 16:00","tz":null}' ;;
 "agenda --days "*" --json") echo '{"days":7,"runs":[{"kind":"daily","at":"2026-12-13 09:00","deploys":true,"closed":false}]}' ;;
 "rules check --json") echo '[{"rule":"docs only","index":0,"project":"app-web","matched":true,"action":"deploy","unmet":[]}]' ;;
@@ -250,6 +275,8 @@ cat > "$tmp/bin/curl" <<SH
 cat > "$tmp/curl.stdin"; printf '%s\n' "\$@" > "$tmp/curl.args"
 prev=""; for a in "\$@"; do case "\$a" in @*) cp "\${a#@}" "$tmp/curl.body" ;; esac; [ "\$prev" != -T ] || cp "\$a" "$tmp/curl.body"; prev="\$a"; done
 [ -z "\${FAKE_CURL_ERR:-}" ] || { echo "\$FAKE_CURL_ERR" >&2; exit 3; }
+# FAKE_CURL_RESP: the answer's body, written to the -o file (Feishu and DingTalk say "refused" in a 200).
+if [ -n "\${FAKE_CURL_RESP:-}" ]; then prev=""; for a in "\$@"; do [ "\$prev" != -o ] || printf '%s' "\$FAKE_CURL_RESP" > "\$a"; prev="\$a"; done; fi
 SH
 chmod +x "$tmp/bin/deploys" "$tmp/bin/curl" "$tmp/bin/gh" "$tmp/bin/glab"
 export PATH="$tmp/bin:$PATH" DEPLOYS="$tmp/bin/deploys" DEPLOYS_CONFIG="$tmp/config"
@@ -466,6 +493,35 @@ contains "notify: ntfy priority and tags" "$(cat "$tmp/curl.args")" $'Priority: 
 expect "notify: the ntfy token goes on stdin, not in the arguments" "$(sed -n 2p "$tmp/curl.stdin"):$(grep -c tk_secret123 "$tmp/curl.args")" 'header = "Authorization: Bearer tk_secret123":0'
 DEPLOYS_NOTIFY_PRIORITY=loud DEPLOYS_NOTIFY_URL='https://ntfy.sh/topic' notify/notify.sh >/dev/null 2>&1; expect "notify: an unknown ntfy priority is refused" "$?" 1
 DEPLOYS_NOTIFY_TOKEN='a"b' DEPLOYS_NOTIFY_URL='https://ntfy.sh/topic' notify/notify.sh >/dev/null 2>&1; expect "notify: a token with quotes is refused" "$?" 1
+# Gotify, Webex, Feishu/Lark, DingTalk: guessed from the URL, their bodies, and a refusal inside a 200.
+expect "notify: Gotify by its message?token= URL" "$(webhook_format 'https://push.example.test/message?token=Atok')" gotify
+expect "notify: Gotify with another query first" "$(webhook_format 'https://push.example.test/message?x=1&token=Atok')" gotify
+expect "notify: Webex by host" "$(webhook_format 'https://webexapis.com/v1/webhooks/incoming/abc')" webex
+expect "notify: Feishu by host" "$(webhook_format 'https://open.feishu.cn/open-apis/bot/v2/hook/abc')" feishu
+expect "notify: Lark by host" "$(webhook_format 'https://open.larksuite.com/open-apis/bot/v2/hook/abc')" feishu
+expect "notify: DingTalk by host" "$(webhook_format 'https://oapi.dingtalk.com/robot/send?access_token=abc')" dingtalk
+expect "notify: a /message path without a token stays Slack-style" "$(webhook_format 'https://hooks.example.test/message')" slack
+webhook_body gotify "hi" "https://example.test/x" "Open"
+expect "post: Gotify message and click link" "$(jq -c '[.title, .message, .extras["client::notification"].click.url, .extras["client::display"].contentType]' <<<"$WEBHOOK_BODY")" '["Deploy Center","hi\nOpen: https://example.test/x","https://example.test/x","text/plain"]'
+webhook_body gotify "hi"; expect "post: Gotify without a link has no click" "$(jq -c '.extras | keys' <<<"$WEBHOOK_BODY")" '["client::display"]'
+webhook_body webex "hi <@all>" "https://example.test/x" "Open"; expect "post: Webex text, not markdown" "$(jq -c . <<<"$WEBHOOK_BODY")" '{"text":"hi <@all>\nOpen: https://example.test/x"}'
+webhook_body feishu "hi" "https://example.test/x" "Open"; expect "post: Feishu text message" "$(jq -c . <<<"$WEBHOOK_BODY")" '{"msg_type":"text","content":{"text":"hi\nOpen: https://example.test/x"}}'
+webhook_body dingtalk "hi"; expect "post: DingTalk text, nobody @-mentioned" "$(jq -c . <<<"$WEBHOOK_BODY")" '{"msgtype":"text","text":{"content":"hi"},"at":{"isAtAll":false}}'
+expect "post: Webex cuts a long text" "$(webhook_body webex "$(printf 'x%.0s' $(seq 1 7000))"; jq -r '.text | length < 6200' <<<"$WEBHOOK_BODY")" true
+DEPLOYS_NOTIFY_PRIORITY=high DEPLOYS_NOTIFY_URL='https://push.example.test/message?token=Atok' notify/notify.sh >/dev/null
+expect "notify: Gotify high is priority 8 in the sent body" "$(jq -c .priority "$tmp/curl.body")" 8
+expect "notify: the Gotify URL with its token goes on stdin" "$(head -n 1 "$tmp/curl.stdin"):$(grep -c Atok "$tmp/curl.args")" 'url = "https://push.example.test/message?token=Atok":0'  # secrets-ok: a stand-in curl, the test checks the token is NOT on its command line
+DEPLOYS_NOTIFY_PRIORITY=7 DEPLOYS_NOTIFY_TOKEN=gk_secret1 DEPLOYS_NOTIFY_FORMAT=gotify DEPLOYS_NOTIFY_URL='https://push.example.test/message' notify/notify.sh >/dev/null
+expect "notify: Gotify 0-10 as it is" "$(jq -c .priority "$tmp/curl.body")" 7
+expect "notify: the Gotify token goes on stdin as X-Gotify-Key" "$(sed -n 2p "$tmp/curl.stdin"):$(grep -c gk_secret1 "$tmp/curl.args")" 'header = "X-Gotify-Key: gk_secret1":0'
+DEPLOYS_NOTIFY_PRIORITY=loud DEPLOYS_NOTIFY_URL='https://push.example.test/message?token=Atok' notify/notify.sh >/dev/null 2>&1; expect "notify: an unknown Gotify priority is refused" "$?" 1
+FAKE_CURL_RESP='{"code":0,"msg":"success"}' DEPLOYS_NOTIFY_URL='https://open.feishu.cn/open-apis/bot/v2/hook/abc' notify/notify.sh >/dev/null 2>&1; expect "notify: Feishu code 0 is sent" "$?" 0
+out="$(FAKE_CURL_RESP='{"code":19024,"msg":"Key Words Not Found"}' DEPLOYS_NOTIFY_URL='https://open.feishu.cn/open-apis/bot/v2/hook/abc' notify/notify.sh 2>&1)"; rc=$?
+expect "notify: a Feishu refusal in a 200 fails" "$rc" 1
+contains "notify: the Feishu refusal is shown" "$out" "Key Words Not Found"
+FAKE_CURL_RESP='{"errcode":310000,"errmsg":"sign not match"}' DEPLOYS_NOTIFY_URL='https://oapi.dingtalk.com/robot/send?access_token=abc' notify/notify.sh >/dev/null 2>&1; expect "notify: a DingTalk refusal in a 200 fails" "$?" 1
+FAKE_CURL_RESP='{"errcode":0,"errmsg":"ok"}' DEPLOYS_NOTIFY_URL='https://oapi.dingtalk.com/robot/send?access_token=abc' notify/notify.sh >/dev/null 2>&1; expect "notify: DingTalk errcode 0 is sent" "$?" 0
+expect "notify event: Webex gets the facts as text" "$(DEPLOYS_NOTIFY_FORMAT=webex DEPLOYS_NOTIFY_URL=https://webexapis.com/v1/webhooks/incoming/abc notify/notify.sh --event "$tmp/event-by.json" --dry-run | sed -n 2p | jq -r '.text | split("\n")[0]')" "app-web is Live"
 
 # --- examples/bot-only.sh: dependency-only projects held back, or kept alone ---
 expect "bot-only: a human commit anywhere is not bot-only" "$(../examples/bot-only.sh)" '{"botOnly":[],"other":["app-web","api"],"unknown":[]}'
