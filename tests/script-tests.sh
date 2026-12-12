@@ -203,6 +203,8 @@ case "$*" in
   *"repos/me/app/commits/main"*) hn="$(cat "$E2E/head.n" 2>/dev/null || echo 0)"; echo $((hn + 1)) > "$E2E/head.n"; hs=bbbb
     [ -n "${HEAD2:-}" ] && [ "$hn" -ge 1 ] && hs="$HEAD2"
     printf '{"sha":"%s","commit":{"message":"feat: new","committer":{"date":"2026-01-02T00:00:00Z"}}}\n' "$hs" ;;
+  # The PRs a start takes live (lib/x-shipped.sh): the live commit against the commit that is built.
+  *"compare/aaaa...bbbb"*) echo '{"ahead_by":2,"commits":[{"sha":"c1","commit":{"message":"Add the login page (#21)"}},{"sha":"bbbb","commit":{"message":"Merge pull request #22 from me/fix\n\nFix the footer"}}]}' ;;
   *"compare/aaaa...main"*) [ -n "${BIG:-}" ] && { cat "$BIG"; exit 0; }
                            echo '{"status":"ahead","ahead_by":1,"behind_by":0,"commits":[{"sha":"bbbb","commit":{"message":"feat: new\n\nCo-Authored-By: Some Agent <agent@example.test>","committer":{"date":"2026-01-02T00:00:00Z"}},"author":{"type":"User"}}]}' ;;
   *"pulls?state=open"*) echo '{"key":"me/app","value":{"all":0,"drafts":0,"bots":0}}' ;;
@@ -407,6 +409,20 @@ expect "when-green: checks still running after --wait are skipped" \
 expect "when-green: --wait is kept to (10+20+30 s)" "$(paste -sd' ' "$e2e/sleeps.log")" "sleep 10 sleep 20 sleep 30"
 fresh
 expect "when-green: a commit without checks goes" "$(CI=none run "$O" "$E" deploy-changed --yes --when-green; started)" $'0\n2'
+fresh; : > "$DEPLOYS_JOURNAL"
+expect "shipped: deploy-changed writes the PRs it takes live into the journal" \
+  "$(CI=none run "$O" "$E" deploy-changed --yes --when-green; jq -sc 'map(select(.prs) | [.name, .repo, .fromSha, .sha, [.prs[].n]]) | sort' "$DEPLOYS_JOURNAL")" \
+  $'0\n[["api","me/app","aaaa","bbbb",[22,21]],["web","me/app","aaaa","bbbb",[22,21]]]'
+expect "shipped: the journal text names them" "$(grep -c 'Started by deploy-changed from the terminal at bbbb (.*) · 2 PRs (#22, #21)' "$DEPLOYS_JOURNAL")" "2"
+expect "shipped: the titles" "$(jq -sc 'map(select(.name == "api") | .prs[].title)' "$DEPLOYS_JOURNAL")" '["Fix the footer","Add the login page"]'
+expect "shipped: deploys shipped reads them" "$(run "$O" "$E" shipped api; head -n 1 "$O")" $'0\nPull requests taken live, the last 7 days: 2'
+expect "shipped: the repo is remembered for merges" "$(cat "$e2e/config/merges-repos.txt")" "me/app"
+fresh; : > "$DEPLOYS_JOURNAL"
+expect "shipped: deploy <p> writes them too (the branch head)" \
+  "$(run "$O" "$E" deploy web; jq -sc 'map(select(.prs) | [.name, [.prs[].n]])' "$DEPLOYS_JOURNAL")" $'0\n[["web",[22,21]]]'
+fresh; : > "$DEPLOYS_JOURNAL"
+expect "shipped: DEPLOYS_NO_SHIP=1 leaves the list out" \
+  "$(DEPLOYS_NO_SHIP=1 CI=none run "$O" "$E" deploy-changed --yes --when-green; jq -sc 'map(select(.prs)) | length' "$DEPLOYS_JOURNAL")" $'0\n0'
 fresh
 expect "when-green --json: one record per project" \
   "$(CI=red run "$O" "$E" deploy-changed --yes --when-green --json; jq -c 'map({name, action}) | sort_by(.name)' "$O")" \
@@ -1363,7 +1379,9 @@ gh() { case "$*" in "repo clone"*) git clone -q "$sc/remote.git" "$4";; *) retur
 export DEPLOYS_SCAN_FOREGROUND=1
 sc_reset; out="$( ( PATH="$ck/bin:$PATH"; check_start me/web main ) 2>&1)"
 cid="$(echo "$out" | tail -n 1)"
-expect "check run: an id for the repo, printed last" "$(case "$cid" in check-*web-[0-9]*) echo ok;; *) echo "$cid";; esac)" "ok"
+# (a case inside $( ) inside quotes is a syntax error in bash 3.2, so the id is judged first)
+cid_ok="$cid"; case "$cid" in check-*web-[0-9]*) cid_ok=ok ;; esac
+expect "check run: an id for the repo, printed last" "$cid_ok" "ok"
 expect "check run: done, with the counts (semgrep secret rules count as secrets)" \
   "$(jq -c --arg i "$cid" '.checks[] | select(.id == $i) | [.status, .osv, .gitleaks, .semgrep, .tools.osv, .tools.gitleaks, .tools.semgrep]' "$SCAN_STATE")" \
   '["done",1,2,1,"found","found","found"]'
