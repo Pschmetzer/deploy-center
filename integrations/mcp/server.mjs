@@ -101,16 +101,30 @@ const FOR_CLI = new RegExp(
   "^(?:PATH|HOME|USER|LOGNAME|SHELL|TMPDIR|TERM|TZ|LANG|LANGUAGE|LC_[A-Z_]+|XDG_[A-Z_]+|" +
     "(?:HTTPS?|NO|ALL)_PROXY|(?:https?|no|all)_proxy|SSL_CERT_(?:FILE|DIR)|NODE_EXTRA_CA_CERTS|CURL_CA_BUNDLE|" +
     "DEPLOYS_[A-Z0-9_]+|VERCEL_[A-Z0-9_]+|RENDER_[A-Z0-9_]+|NETLIFY_[A-Z0-9_]+|CLOUDFLARE_[A-Z0-9_]+|CF_[A-Z0-9_]+|" +
-    "COOLIFY_[A-Z0-9_]+|DIGITALOCEAN_[A-Z0-9_]+|DO_[A-Z0-9_]+|AWS_[A-Z0-9_]+|GH_[A-Z0-9_]+|GITHUB_TOKEN|GITLAB_[A-Z0-9_]+|" +
+    "COOLIFY_[A-Z0-9_]+|DIGITALOCEAN_[A-Z0-9_]+|DO_[A-Z0-9_]+|AWS_[A-Z0-9_]+|GH_[A-Z0-9_]+|GITHUB_TOKEN(?:_CMD)?|GITLAB_[A-Z0-9_]+|" +
+    "FLY_[A-Z0-9_]+|HEROKU_[A-Z0-9_]+|RAILWAY_[A-Z0-9_]+|KOYEB_[A-Z0-9_]+|NORTHFLANK_[A-Z0-9_]+|DENO_DEPLOY_[A-Z0-9_]+|" +
+    "FIREBASE_[A-Z0-9_]+|GOOGLE_OAUTH_ACCESS_TOKEN(?:_CMD)?|GITHUB_PAGES_[A-Z0-9_]+|" +
     // Of git's own variables only the harmless ones: GIT_ASKPASS, GIT_SSH_COMMAND and GIT_EXEC_PATH run programs.
     "GIT_TERMINAL_PROMPT|GIT_SSL_CAINFO|GIT_SSL_CAPATH|GIT_CONFIG_NOSYSTEM)$",
 );
+// DEPLOYS_PASS_ENV=OP_SERVICE_ACCOUNT_TOKEN,VAULT_ADDR: more names passed on as they are, for what a <NAME>_CMD key
+// command needs (1Password's op, Vault, pass, an ssh agent). Never names that make bash or git run code.
+const NEVER_PASS = /^(?:BASH_ENV|ENV|SHELLOPTS|BASHOPTS|PS4|IFS|PROMPT_COMMAND|CDPATH|GLOBIGNORE|NODE_OPTIONS|LD_[A-Z_]*|DYLD_[A-Z_]*|BASH_FUNC_.*|GIT_ASKPASS|SSH_ASKPASS|GIT_SSH|GIT_SSH_COMMAND|GIT_EXEC_PATH|GIT_CONFIG_[A-Z_]*)$/;
+function passEnv(env) {
+  return new Set(
+    String(env.DEPLOYS_PASS_ENV ?? "")
+      .split(",")
+      .map((x) => x.trim())
+      .filter((x) => /^[A-Za-z_][A-Za-z0-9_]{0,99}$/.test(x) && !NEVER_PASS.test(x)),
+  );
+}
 // The stand-in `deploys` of the tests reads FAKE_* knobs; a real run never passes them on.
 const FOR_TESTS = /^FAKE_[A-Z0-9_]+$/;
 function childEnv(env = process.env) {
   const out = {};
   const testing = env.DEPLOYS_MCP_TEST === "1";
-  for (const [k, v] of Object.entries(env)) if (FOR_CLI.test(k) || (testing && FOR_TESTS.test(k))) out[k] = v;
+  const pass = passEnv(env);
+  for (const [k, v] of Object.entries(env)) if (FOR_CLI.test(k) || pass.has(k) || (testing && FOR_TESTS.test(k))) out[k] = v;
   out.NO_COLOR = "1";
   return out;
 }

@@ -890,6 +890,32 @@ fi
 rules() { sed -n '/^const errorPattern/,$p' "$1" | grep -v 'eslint-disable' | tr -d ' \n' | sed -e 's/,\]/]/g' -e 's/,)/)/g'; }
 [ "$(rules vscode/src/log.ts)" = "$(rules raycast/src/lib/log.ts)" ] && ok "raycast log.ts has the same error and masking rules as vscode" || fail "raycast log.ts has the same error and masking rules as vscode" "they differ"
 
+# --- the environment the CLI gets: MCP, VS Code and Raycast keep one allowlist (no shared package) ---
+# Each copy must be the same, and let through every key a provider names in keyEnv (and its <NAME>_CMD).
+if command -v node >/dev/null; then
+  envcheck="$(node -e '
+    const fs = require("fs");
+    const grab = (f, name) => {
+      const m = new RegExp("const " + name + " = (?:new RegExp\\(([\\s\\S]*?)\\);|(/.*/);)").exec(fs.readFileSync(f, "utf8"));
+      if (!m) return null;
+      return m[1] ? eval(m[1].replace(/^\s*\/\/.*$/gm, "").replace(/,\s*$/, "")) : m[2];
+    };
+    const files = process.argv.slice(1, 4), keys = process.argv.slice(4);
+    const bad = [];
+    for (const name of ["FOR_CLI", "NEVER_PASS"]) {
+      const all = files.map((f) => grab(f, name));
+      if (all.some((x) => x === null)) bad.push(name + " missing in " + files[all.indexOf(null)]);
+      else if (new Set(all).size !== 1) bad.push(name + " differs between " + files.join(", "));
+    }
+    const re = new RegExp(grab(files[0], "FOR_CLI"));
+    for (const k of keys) for (const n of [k, k + "_CMD"]) if (!re.test(n)) bad.push(n + " is not passed on");
+    console.log(bad.join("; ") || "same");
+  ' mcp/server.mjs vscode/src/cli.ts raycast/src/lib/text.ts $(cat ../providers/*.sh | grep -o '"keyEnv":\[[^]]*\]' | sed 's/^"keyEnv"://' | grep -o '[A-Z][A-Z0-9_]*' | sort -u))"
+  expect "env allowlist: one copy in MCP, VS Code and Raycast, with every provider's key and key command" "$envcheck" same
+else
+  skip "env allowlist: needs node"
+fi
+
 # --- VS Code extension: its own unit tests (node), when its dev dependencies are installed ---
 if command -v npm >/dev/null && [ -d vscode/node_modules ]; then
   (cd vscode && npm test --silent >"$tmp/vscode.log" 2>&1) && ok "vscode: unit tests" || { fail "vscode: unit tests" "see below"; cat "$tmp/vscode.log"; }
