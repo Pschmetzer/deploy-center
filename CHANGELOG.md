@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Alfred: the rollback preview no longer shows a preview, failed or running build as live or as the target, names the deploy Vercel and Render would really go back to (`rollback --dry-run`, only when the CLI knows it), and says the platform's refusal.
 - Raycast: Rollback Preview no longer takes a preview or a failed build for the live deploy, shows the deploy Vercel and Render name themselves (`rollback --dry-run`, only when the CLI knows it), and can roll back after a confirmation; Deploy Status stops a running build after a confirmation.
 - MCP: `deploys_costs` gives Vercel's billed charges per day, month and project (`deploys costs`), read-only, next to the estimate of `deploys_cost`.
 - MCP: `deploys_journal_check` (the journal's lines checked), `deploys_tips` (hints on unused commands) and `deploys_team_budgets` (limit, spend and forecast per Vercel team), all read-only.
