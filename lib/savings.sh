@@ -59,9 +59,8 @@ sv_projects() {
 # Most changes reach main through PR merges, which GitHub lists as pr_merge, not push.
 sv_pushes() {  # sv_pushes <owner/repo> <branch> <since epoch>
   local repo="$1" ref="$2" since="$3" age period raw basis=pushes
-  # GitLab pushes are not read yet: said as such, not as "GitHub could not be read".
   if declare -F githost_of >/dev/null && [ "$(githost_of "$repo")" = gitlab ]; then
-    echo '{"error":"a GitLab project: its pushes are not counted yet (GitHub only)"}'; return 0
+    sv_gitlab_pushes "$repo" "$ref" "$since"; return 0
   fi
   type -P gh >/dev/null 2>&1 || { echo '{"error":"counting pushes on GitHub needs gh: install it and run gh auth login"}'; return 0; }
   age=$(( ($(date +%s) - since) / 86400 ))
@@ -81,6 +80,31 @@ sv_pushes() {  # sv_pushes <owner/repo> <branch> <since epoch>
       | {at:(.timestamp | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601), sha:.after}]
       | map(select(.at >= $since)) | unique_by(.sha) | sort_by(.at) | {basis:$b, list:.}' 2>/dev/null \
     || echo '{"error":"unreadable answer from GitHub"}'
+}
+
+# The same from GitLab: the project's push events (a merged merge request is one too), newest first,
+# 100 a page and 20 pages at most; more than that is marked partial.
+sv_gitlab_pushes() {  # sv_gitlab_pushes <gitlab slug> <branch> <since epoch>
+  local host id after page=1 chunk list="" partial=false
+  read -r host id < <(gitlab_project "$1")
+  # "after" takes a day and leaves that day out: ask from the day before, then filter by time.
+  after="$(jq -rn --argjson s "$3" '$s - 86400 | strftime("%Y-%m-%d")')"
+  while :; do
+    if ! chunk="$(gitlab_api "$host" "projects/$id/events?action=pushed&after=$after&per_page=100&page=$page" 2>/dev/null)" \
+       || ! printf '%s' "$chunk" | jq -e 'type == "array"' >/dev/null 2>&1; then
+      echo '{"error":"GitLab could not be read (glab auth login, or deploys gitlab set-token)"}'; return 0
+    fi
+    list="$list$(printf '%s' "$chunk" | jq -c .)"$'\n'
+    [ "$(printf '%s' "$chunk" | jq length)" -ge 100 ] || break
+    [ "$page" -lt 20 ] || { partial=true; break; }
+    page=$((page + 1))
+  done
+  printf '%s' "$list" | jq -sc --arg ref "$2" --argjson since "$3" --argjson partial "$partial" "$GITLAB_JQ"'
+      [.[][] | select(.push_data.ref_type == "branch" and .push_data.ref == $ref and .push_data.commit_to != null)
+       | {at:(.created_at | gldate), sha:.push_data.commit_to}]
+      | map(select(.at >= $since)) | unique_by(.sha) | sort_by(.at)
+      | {basis:"pushes", list:.} + (if $partial then {partial:true} else {} end)' 2>/dev/null \
+    || echo '{"error":"unreadable answer from GitLab"}'
 }
 
 # Recent builds of one project: the minutes of finished builds, and which commits were built when.
@@ -207,6 +231,7 @@ def price($f; $p; $team): mins($p) as $m
 def unit($p): if $p.platform == "vercel" then "build minutes" else "pipeline minutes" end;
 def problem($p): if $p.pushes == null then null
   elif $p.pushes.error then $p.pushes.error
+  elif $p.pushes.partial then "only the newest 2000 push events were read; pushes may be too low"
   elif ($p.builds.minutes // []) | length == 0 then "no finished build to measure"
   else null end;
 '

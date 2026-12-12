@@ -130,9 +130,22 @@ expect "LOG-053: only the newest 100 builds: a problem is named" "$(echo "$cut" 
 expect "LOG-056: methodDe in both reports" "$(echo "$sim" | jq -r '.methodDe | startswith("Schätzung")'):$(echo "$led" | jq -r '.methodDe | startswith("Schätzung")')" "true:true"
 # CLI-096: --days is for simulate.
 expect "CLI-096: ledger --days is refused" "$(cli ledger --days 5 --json | grep -c 'is for simulate')" "1"
-# CLI-041: a GitLab project is named as not counted yet, not as "GitHub could not be read".
-expect "CLI-041: GitLab pushes are said to be uncounted" \
-  "$( (githost_of() { echo gitlab; }; sv_pushes gitlab.com/g/x main 0 | jq -r .error) )" "a GitLab project: its pushes are not counted yet (GitHub only)"
+# GitLab: the push events of the branch (other branches, tags and deletions left out).
+glpush() {
+  ( . ./lib/githost.sh 2>/dev/null
+    gitlab_api() { echo "$2" >> "$tmp/gl.log"; [ -z "${GL_DOWN:-}" ] || return 1
+      echo '[{"created_at":"2026-01-23T10:00:00.000+01:00","push_data":{"ref_type":"branch","ref":"main","commit_to":"g2"}},
+             {"created_at":"2026-01-22T10:00:00.000Z","push_data":{"ref_type":"branch","ref":"main","commit_to":"g1"}},
+             {"created_at":"2026-01-22T11:00:00.000Z","push_data":{"ref_type":"branch","ref":"other","commit_to":"o1"}},
+             {"created_at":"2026-01-22T12:00:00.000Z","push_data":{"ref_type":"tag","ref":"main","commit_to":"t1"}},
+             {"created_at":"2026-01-22T13:00:00.000Z","push_data":{"ref_type":"branch","ref":"main","commit_to":null}},
+             {"created_at":"2020-01-01T00:00:00.000Z","push_data":{"ref_type":"branch","ref":"main","commit_to":"old"}}]'; }
+    sv_pushes gitlab.com/g/sub/x main 1768867200 )
+}
+: > "$tmp/gl.log"
+expect "GitLab: pushes of the branch since then" "$(glpush | jq -c '{basis, s:[.list[].sha]}')" '{"basis":"pushes","s":["g1","g2"]}'
+expect "GitLab: the project's push events are asked" "$(head -n 1 "$tmp/gl.log")" "projects/g%2Fsub%2Fx/events?action=pushed&after=2026-01-19&per_page=100&page=1"
+expect "GitLab: unreadable is an error, not zero pushes" "$(GL_DOWN=1 glpush | jq 'has("error")')" "true"
 expect "CLI-041: without gh, each GitHub project says so (no stop for all)" \
   "$( (githost_of() { echo github; }; unset -f gh
        # A PATH with the system tools but no gh (on Linux runners gh is in /usr/bin).

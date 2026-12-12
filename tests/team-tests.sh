@@ -441,6 +441,26 @@ expect "FEA-052: team remove takes the same address" "$(grep -c '^acme/web$' "$D
 cp "$tmp/team-repos.keep" "$DEPLOYS_CONFIG/team-repos"
 # ===== end CLI track =====
 
+# --- validate and doctor ---
+for f in tests/fixtures/team/files/*/*/deploy-center.json; do
+  [ -f "$f" ] || continue
+  if jq -e . "$f" >/dev/null 2>&1; then expect "validate: the fixture $f has no problems" "$("${D[@]}" team validate "$f" 2>&1 | grep -c ': ok$')" "1"; fi
+done
+printf '{"version":2,"aprovals":1,"projects":{"web":{"approvals":"two","window":{"from":"9"}}},"observers":[5]}' > "$tmp/bad.json"
+out="$("${D[@]}" team validate "$tmp/bad.json" 2>&1)"; rc=$?
+expect "validate: exit 1, one line per problem" "$rc:$(printf '%s\n' "$out" | wc -l | tr -d ' ')" "1:5"
+has "validate: names the unknown key" "$out" "aprovals: unknown key"
+has "validate: names the wrong type" "$out" "projects.web.approvals: must be a whole number"
+printf '{"a":' > "$tmp/broken.json"
+has "validate: broken JSON is said" "$("${D[@]}" team validate "$tmp/broken.json" 2>&1)" "is not valid JSON"
+# The keys the check knows are the schema's.
+expect "validate: the top keys are the schema's" "$(jq -c '.properties | keys' docs/deploy-center.schema.json)" \
+  "$(grep -o 'unknown(\["\$schema"[^]]*]' lib/team.sh | sed 's/^unknown(//' | jq -c sort)"
+expect "validate: the project keys are the schema's" "$(jq -c '."$defs".project.properties | keys' docs/deploy-center.schema.json)" \
+  "$(grep -o 'unknown(\["platform"[^]]*]' lib/team.sh | sed 's/^unknown(//' | jq -c sort)"
+out="$("${D[@]}" team doctor 2>&1)"
+has "doctor: says who you are" "$out" "signed in as dev-one"
+
 # --- the cache folder, and names that are not read ---
 chmod 777 "$DEPLOYS_CONFIG/team-cache"
 out="$("${D[@]}" team refresh 2>&1)"

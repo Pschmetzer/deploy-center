@@ -32,6 +32,8 @@ Every number is an estimate and shows "≈". The JSON says how it was made (`met
 
 **Fresh or from the cache**: pushes and builds are kept for an hour, so a repeated run (the app asks often) costs GitHub nothing. `DEPLOYS_SAVINGS_TTL=0` reads everything again.
 
+**GitLab projects**: pushes are the project's push events on the deploy branch (a merged merge request is one); the token needs `read_api`.
+
 ## Examples
 
 ```bash
