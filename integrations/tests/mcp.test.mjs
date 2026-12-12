@@ -496,6 +496,23 @@ r = await s.call("deploys_doctor");
 check("a CLI that does not answer times out", r.error && r.text.includes("did not finish") && Date.now() - t0 < 8000, r.text);
 s.stop();
 
+// At most DEPLOYS_MCP_MAX_PARALLEL reading CLIs at once; the rest wait their turn, and all answer.
+{
+  s = start({ DEPLOYS_MCP_MAX_PARALLEL: "2", FAKE_SLEEP_ALL: "0.6" });
+  await s.init();
+  const t1 = Date.now();
+  const four = await Promise.all([1, 2, 3, 4].map(() => s.call("deploys_doctor")));
+  const took = Date.now() - t1;
+  check("four reads with DEPLOYS_MCP_MAX_PARALLEL=2 run two at a time, and all answer", four.every((x) => !x.error) && took >= 1150, `${took} ms ${JSON.stringify(four.map((x) => x.error))}`);
+  s.stop();
+  s = start({ FAKE_SLEEP_ALL: "0.6" });
+  await s.init();
+  const t2 = Date.now();
+  const three = await Promise.all([1, 2, 3].map(() => s.call("deploys_doctor")));
+  check("three reads run together by default", three.every((x) => !x.error) && Date.now() - t2 < 1150, `${Date.now() - t2} ms`);
+  s.stop();
+}
+
 // simulate and ledger get their own, longer timeout.
 s = start({ DEPLOYS_MCP_TIMEOUT: "1", FAKE_SLEEP_ALL: "2" });
 await s.init();
