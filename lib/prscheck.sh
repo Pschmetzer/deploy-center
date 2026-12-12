@@ -133,7 +133,7 @@ prscheck_batch() {  # <cfg json>
 }
 
 prscheck_cfgid() {  # <cfg json>: what the check runs; a red base found with another command is not red for this one
-  jq -r '"\(.run)\n\(.install // "")"' <<<"$1" | shasum | cut -c1-12
+  jq -c '[.run, (.install // "")]' <<<"$1" | shasum | cut -c1-12   # a JSON array: no two settings run together
 }
 
 prscheck_repo() {  # <dry> <repo> <report json>: each base on its own, the base of the oldest pull request first
@@ -193,16 +193,21 @@ prscheck_group() {  # <dry> <repo> <base> <its waiting pull requests, oldest fir
     fi
     mv -f "$dir.faillog" "$dir.log" 2>/dev/null
   fi
-  [ "$passed" -eq 0 ] || prscheck_merge "$repo" "$base" "$base_sha" "$(jq -c --argjson n "$passed" '.[0:$n]' <<<"$rows")" || true
+  local fixable=1
+  [ "$passed" -eq 0 ] || prscheck_merge "$repo" "$base" "$base_sha" "$(jq -c --argjson n "$passed" '.[0:$n]' <<<"$rows")" || fixable=""
   [ "$c" -lt 0 ] && return 0
   # The pull request that turned the group red: on the base with those before it (now merged) it fails. Its fix is
-  # made on the base as it is now, with those merged in.
+  # made on the base as it is now, with those merged in; when they did not all merge, or the base cannot be read
+  # again, the fix waits for the next pass rather than start from a base that passes with it.
   row="$(jq -c ".[$c]" <<<"$rows")"
-  [ "$passed" -eq 0 ] || prs_git -C "$dir" fetch -q --no-tags origin "+refs/heads/$base:refs/remotes/origin/$base" </dev/null >/dev/null 2>&1 || true
+  if [ "$passed" -gt 0 ] && [ -n "$fixable" ]; then
+    prs_git -C "$dir" fetch -q --no-tags origin "+refs/heads/$base:refs/remotes/origin/$base" </dev/null >/dev/null 2>&1 || fixable=""
+  fi
   prscheck_status "$repo" "$(jq -r .headOid <<<"$row")" failure "Local check failed: $(prscheck_why "$dir")"
   prs_event check "$row" failed "$(prscheck_why "$dir")"
   prs_put --arg k "$(jq -r .key <<<"$row")" --arg b "$base_sha" '.redOn = ((.redOn // {}) + {($k): $b}) | .redOn |= (to_entries | .[-500:] | from_entries)'
-  prscheck_red "$repo" "$row" "$dir" "$cfg" "$c"
+  if [ -n "$fixable" ]; then prscheck_red "$repo" "$row" "$dir" "$cfg" "$c"
+  else prs_skip "$row" "failed the check; its fix waits for the next pass (those before it did not all merge)"; fi
 }
 
 # One build for the whole group; when it fails, a bisection finds the first pull request that turns it red, in about
@@ -413,8 +418,11 @@ prscheck_red() {  # <repo> <row json> <dir with the failed run's log> <cfg> [<it
   git -C "$dir" worktree add -q --detach "$wt" "refs/prscheck/$idx" </dev/null >/dev/null 2>&1 || { prs_event fix "$row" failed "could not check out $head"; return 0; }
   [ "$(git -C "$wt" rev-parse HEAD)" = "$oid" ] || { git -C "$dir" worktree remove --force "$wt" >/dev/null 2>&1; return 0; }
   # The base merged in first: the fix is made against what will be merged, and the branch is up to date after it.
-  git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" merge -q --no-edit "$base_sha" </dev/null >/dev/null 2>&1 \
-    || git -C "$wt" merge --abort >/dev/null 2>&1
+  if ! git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" merge -q --no-edit "$base_sha" </dev/null >/dev/null 2>&1; then
+    # Without the base the fix would be made on a tree that is not the one that failed: left for the next pass.
+    git -C "$wt" merge --abort >/dev/null 2>&1; git -C "$dir" worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
+    prs_event fix "$row" failed "could not merge $(jq -r .base <<<"$row") into $head for the fix"; return 0
+  fi
   report="$(SCAN_TIMEOUT="${PRS_TIMEOUT:-1800}" sc_claude "$wt" "$(prscheck_prompt "$head" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log")")" </dev/null 2>/dev/null)" || report=""
   if printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
     git -C "$wt" add -A && git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \

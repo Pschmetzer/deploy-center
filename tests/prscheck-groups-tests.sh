@@ -195,6 +195,18 @@ rm -f "$tmp/merge-fails"
 out="$(cli prs run --yes)"
 expect "merge refused: merged in the next pass" "$(grep -c '#51 makes main pass again' <<<"$out")$(grep -c 'merge acme/big#51: merged' <<<"$out")" 11
 
+# The check identity tells run and install apart even when their text runs together.
+expect "cfgid: run and install are not run together" "$([ "$(lib 'prscheck_cfgid "$1"' '{"run":"echo x\nfalse","install":"true"}')" != "$(lib 'prscheck_cfgid "$1"' '{"run":"echo x","install":"false\ntrue"}')" ] && echo yes)" yes
+# A blamed pull request whose passing ones before it could not be merged: its fix waits for the next pass.
+G -C "$seed" merge -q --no-edit v51; G -C "$seed" push -q origin main
+br q61 q61.txt; br q62 broken.txt
+answer 61:q61 62:q62
+: > "$tmp/merge-fails"
+out="$(cli prs run --yes)"
+rm -f "$tmp/merge-fails"
+expect "fix deferred: #62 blamed" "$(grep -c "^$(oid q62) failure" "$tmp/status.log")" 1
+expect "fix deferred: until those before it merged" "$(grep -c 'skipped acme/big#62: failed the check; its fix waits' <<<"$out")" 1
+
 # --- 2. listing: every open pull request, past 100 (pages) and past GitHub's 1000 search results (split by creation time).
 dataset() {  # dataset <repo> <from> <to> ...: pull requests <from>..<to> of <repo>, one minute apart, in that order
   while [ "$#" -gt 0 ]; do seq "$2" "$3" | jq -c --arg r "$1" '{r: $r, n: .}'; shift 3; done | jq -sc '[.[] | {number: .n,
