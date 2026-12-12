@@ -14,5 +14,5 @@ Status: **PR** = umgesetzt, **offen** = Idee bleibt für eine spätere Runde. Ge
 6. Mitteilung, wenn alle Sitzungen zusammen über 8 GB Speicher kommen (abschaltbar, anfangs aus, einmal je Überschreiten). Status: PR (`SessionControlText.memoryCrossed`; Schalter mit dem Speicherchip neben den anderen Mitteilungen).
 7. Rechtsklick auf „Gesendet vor 3 min …“ kopiert den gesendeten Text. Status: PR (`SessionControlText.sentCopy`; ganz, Geheimnisse maskiert).
 8. ⌘] und ⌘[ wählen die nächste und vorige Sortierung; beide stehen in der Liste der Tastenkürzel (⌘/). Status: PR (`SessionControlText.sortOrders`, `nextSort`; ringsum, wie die Liste der Wahl).
-9. Die Summe unter der Liste nennt die Zahl der Sitzungen: „4 Sitzungen: CPU …“. Status: offen.
+9. Die Summe unter der Liste nennt die Zahl der Sitzungen: „4 Sitzungen: CPU …“. Status: PR (`SessionControlText.totalsPrefix`; statt „Alle Sitzungen:“).
 10. Der Fenstertitel sagt, wenn Mitteilungen pausiert sind: „Claude-Code-Sitzungen – Mitteilungen pausiert“ (wenn nichts hängt oder fragt). Status: offen.

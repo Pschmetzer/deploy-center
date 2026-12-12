@@ -86,6 +86,7 @@ MainActor.assumeIsolated {
     suite_round32_memorynotify()
     suite_round32_sentcopy()
     suite_round32_sortkeys()
+    suite_round32_totalscount()
     suite_round27_wait()
     suite_round27_name()
     suite_round27_endedresume()

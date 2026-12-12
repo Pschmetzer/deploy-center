@@ -62,3 +62,10 @@ import Foundation
     expect("32-8 unknown", SessionControlText.nextSort("x", by: 1), "folder")
     expect("32-8 listed", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys.contains("⌘]") }.count, 1)
 }
+
+@MainActor func suite_round32_totalscount() {
+    // 9: the totals line starts with the number of sessions.
+    expect("32-9 prefix", SessionControlText.totalsPrefix(4), L("4 sessions: ", "4 Sitzungen: "))
+    let a = controlSession20("a", extra: #","cpu":10"#), b = controlSession20("b", extra: #","cpu":10"#), c = controlSession20("c")
+    expect("32-9 counts all", SessionControlText.totals([a, b, c])?.hasPrefix(SessionControlText.totalsPrefix(3)) ?? false, true)
+}
