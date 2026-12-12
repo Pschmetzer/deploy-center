@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Notify watch: a lock left by a crash or a reboot no longer stops every later run when its pid was reused (taken over after `DEPLOYS_NOTIFY_LOCK_MINUTES`, default 60); two runs can no longer both take over a dead lock; the state file is always written whole.
 - Digest: `--post` reaches every target in `DEPLOYS_NOTIFY_URLS` (before only the first) and exits 1 when one fails; an address in a commit or PR title (`https://…`, `www.…`) is no longer a clickable link in the issue or the message.
 - MCP server: `deploys_journal_search` reads the newest part of a large journal (it read the oldest); session control ends only what the human saw (a list that grew meanwhile is refused), refuses hidden characters in a message, and no longer fails on large session lists.
 - Raycast: **Search Projects** lists every project with its state and all its actions (deploy, stop a build, log, rollback preview, site, dashboard, notes); deploys, stops and rollbacks ask first.
