@@ -149,6 +149,7 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_ledger` | `deploys ledger --json` | Estimate: builds skipped and minutes and USD saved since auto-deploy was turned off. |
 | `deploys_deploy(project, preview?, force?)` | `deploys <platform> deploy-json <p> [--preview]` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1` (or `preview`). Any platform `deploys` knows; the CLI checks the deploy window and approvals. Returns `id`, `url`, `state`. No preview on Render. A production deploy of a project with nothing waiting needs `force: true`. |
 | `deploys_rollback(project)` | `deploys <platform> rollback <p>` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1`. Production back to the deploy that was live before. |
+| `deploys_cancel(project, id)` | `deploys cancel <platform>:<p> <id>` | Only with `DEPLOYS_MCP_ALLOW_DEPLOY=1` (or `preview`). Stops one build that is queued or building, by the `id` `deploys_deploy` returned; what is live stays live. Asks the human like a deploy; not counted against the limits (it starts nothing). Refused on a platform whose `caps.cancel` is false. |
 
 `deploys_simulate` and `deploys_ledger` answer "what does auto-deploy cost us?" and "what did
 turning it off save?". Their numbers are estimates from pushes on GitHub and each project's average
@@ -159,14 +160,27 @@ every project, so they can take a minute or two, and have their own timeout
 
 ## Prompt and resources
 
-- Prompt **`ship-check`** (optional argument `project`): asks the agent to call `deploys_plan`, then
-  `deploys_notes` and `deploys_risk` per project, and to answer "ship now / check first / wait" in a
-  few lines. It deploys nothing. In Claude Code it shows up as `/mcp__deploys__ship-check`.
+- Prompt **`ship-check`** (optional argument `project`): asks the agent to call `deploys_freeze`,
+  `deploys_plan`, then `deploys_notes`, `deploys_risk` and `deploys_ci` per project, and to answer
+  "ship now / check first / wait" in a few lines (never "ship now" while deploys are closed or CI is
+  red). It deploys nothing. In Claude Code it shows up as `/mcp__deploys__ship-check`.
+- Prompt **`fix-failed-build`** (`project`): the first error of the newest build log and the smallest
+  fix. Changes nothing.
+- Prompt **`rollback-check`** (`project`): roll back, wait or fix forward, from the newest deploys
+  and the build state. Rolls back nothing.
+- Prompt **`post-deploy-check`** (`project`): after a deploy, whether it went live (`deploys_status`,
+  `deploys_history`) and whether the runtime log shows errors since; "live and fine / watch it /
+  roll back". Changes nothing.
 - Resources **`deploys://changed`** and **`deploys://status`**: the JSON of `deploys changed --json`
   and `deploys status --json`, for clients that attach resources without a tool call.
+- Resource templates **`deploys://project/{name}/status|notes|history|risk|logs`**: one project's
+  build state (JSON), release notes, newest deploys, risk and the last 80 lines of its newest build
+  log. All but `status` are masked and framed as untrusted data, as in the tools.
 
-Tools that answer JSON (changed, plan, status, list, risk, deploy, rollback) also return it as
-`structuredContent` (an array under `result`), so a client need not parse text.
+Tools that answer plain JSON (among them changed, plan, status, list, cost, simulate, ledger,
+providers, deploy and rollback) also return it as `structuredContent` (an array under `result`) and
+list an `outputSchema`, so a client need not parse text. Tools whose text is framed as untrusted
+data (risk, preview, notes, logs) answer as text only.
 
 To find out which platform a name is on, deploy and rollback use `deploys list --json` when the
 CLI has it, and otherwise `deploys status --json --no-github`, which needs no GitHub calls. A name
@@ -229,7 +243,8 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
   { "permissions": { "ask": ["mcp__deploys__deploys_deploy", "mcp__deploys__deploys_rollback"] } }
   ```
 - **One at a time, a limit, and a list.** A second deploy or rollback while one is starting is
-  refused. One server process starts at most `DEPLOYS_MCP_MAX_DEPLOYS` deploys plus rollbacks
+  refused; while the human has not answered the server's question yet, the refusal says so (and
+  names the question) instead of "in progress". One server process starts at most `DEPLOYS_MCP_MAX_DEPLOYS` deploys plus rollbacks
   (default 3), so an agent cannot deploy in a loop after one yes; restart the server or deploy the
   rest in Deploy Center. With `DEPLOYS_MCP_ALLOW_PROJECTS=web,vercel:api` only those projects can
   be deployed or rolled back.
@@ -269,14 +284,17 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
   known shape still goes through.
 - **Your logins.** The server uses the same Vercel CLI login, GitHub CLI login and Render key as
   `deploys` in your terminal. It adds none and prints none. The host's own model keys
-  (`ANTHROPIC_*`, `OPENAI_*` and the like) are not passed on to `deploys`; provider keys are. The agent can read whatever those
+  (`ANTHROPIC_*`, `OPENAI_*` and the like) are not passed on to `deploys`; provider keys (and their
+  `<NAME>_CMD`) are, for every host. A key command that needs more, such as `op read` with a 1Password
+  service account, gets the names you list in `DEPLOYS_PASS_ENV` (see below). The agent can read whatever those
   commands print (commit messages, build logs).
 
 | Env | Default | |
 |---|---|---|
-| `DEPLOYS_MCP_ALLOW_DEPLOY` | off | `1` adds `deploys_deploy` and `deploys_rollback`. `preview` adds only `deploys_deploy`, for preview deploys. |
+| `DEPLOYS_MCP_ALLOW_DEPLOY` | off | `1` adds `deploys_deploy`, `deploys_rollback` and `deploys_cancel`. `preview` adds only `deploys_deploy`, for preview deploys, and `deploys_cancel`. |
 | `DEPLOYS_MCP_CONFIRM` | `ask` | `ask`: the server asks you (elicitation) and refuses clients that cannot ask. `client`: rely on the client's own approval (for Claude Desktop and other clients without elicitation). |
 | `DEPLOYS_MCP_ALLOW_REPOS` | the repos of `deploys_list` | `deploys_ci` and `deploys_sessions` answer only for repos of your own projects. Add more as `owner/name,owner/name`, or `*` for every repo the GitHub token sees. |
+| `DEPLOYS_PASS_ENV` | none | Comma list of more variables `deploys` gets as they are, for a key command (`RENDER_API_KEY_CMD='op read …'`): `OP_SERVICE_ACCOUNT_TOKEN`, `VAULT_ADDR,VAULT_TOKEN`, `SSH_AUTH_SOCK`, `PASSWORD_STORE_DIR`. Names that make bash or git run code (`BASH_ENV`, `LD_*`, `DYLD_*`, `GIT_ASKPASS`, `GIT_SSH_COMMAND` …) are never passed. VS Code and Raycast read the same. |
 | `DEPLOYS_CONFIG` | `~/.config/deploys` | Where the server keeps `mcp-starts.json` (the hourly start cap) and the CLI its settings. |
 | `DEPLOYS_MCP_WRITE_TIMEOUT` | `300` | Seconds for a deploy or rollback to start. |
 | `DEPLOYS_BIN` | search | The `deploys` to run. |
