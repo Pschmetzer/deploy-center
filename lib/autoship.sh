@@ -236,7 +236,7 @@ autoship_status() {
     (if .config.authors == null and (.config.requireVerified | not) then "  approval: commit message only (anyone with push rights can write it; see authors and requireVerified)"
      else "  authors: \(if .config.authors == null then "any (not checked)" elif (.config.authors | length) == 0 then "no valid login (nothing is deployed)" else .config.authors | join(", ") end)",
           "  signed commits: \(if .config.requireVerified then "required" else "not required" end)" end),
-    "  quiet time \(.config.quietMinutes) min, at most \(.config.maxPerDay) a project a day",
+    "  quiet time \(.config.quietMinutes) min, \(if .config.maxPerDay == 0 then "maxPerDay is 0: nothing is deployed" else "at most \(.config.maxPerDay) a project a day" end)",
     (.runs[0:10][] | "  \(.at | strflocaltime("%m-%d %H:%M"))  \(.project)  \(.code): \(.reason)")' <<<"$out"
 }
 
@@ -251,7 +251,8 @@ autoship_main() {
       job_on "$AUTOSHIP_LABEL" "$((every * 60))" DeployCenter-autoship autoship run --yes
       command -v launchctl >/dev/null 2>&1 && echo "Autoship checks every $every minutes (log: ~/Library/Logs/DeployCenter-autoship.log)."
       jq -e '(.projects | length) > 0 and (.patterns | length) > 0' >/dev/null <<<"$cfg" \
-        || echo "Nothing will be deployed until projects and patterns are set in $(autoship_file) (app: Settings > Deploy & guard)." ;;
+        || echo "Nothing will be deployed until projects and patterns are set in $(autoship_file) (app: Settings > Deploy & guard)."
+      [ "$(jq -r .maxPerDay <<<"$cfg")" != 0 ] || echo "maxPerDay is 0 in $(autoship_file), so nothing will be deployed." ;;
     off) job_off "$AUTOSHIP_LABEL"; echo "Autoship is off." ;;
     status) autoship_status ;;
     run) shift; autoship_run "$@" ;;

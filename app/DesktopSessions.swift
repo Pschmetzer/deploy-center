@@ -37,10 +37,22 @@ struct DesktopSessionsSnapshot: Decodable, Equatable {
         let stopped: Int
         let sessions: [Session]
     }
+    /// Every Claude account seen on this Mac, with the auto-archive settings Deploy Center saw while it was signed in.
+    struct ClaudeAccount: Decodable, Equatable, Identifiable {
+        struct AutoArchive: Decodable, Equatable { let onPrClose: Bool; let inactiveDays: Int; let seenAt: Int? }
+        let id: String
+        let label: String
+        let active: Bool
+        let autoArchive: AutoArchive?
+        struct Settings: Decodable, Equatable { let remoteControl: Bool; let keepAwake: Bool; let scheduledTasks: Bool }
+        let settings: Settings?
+        let bypassAllowed: Bool?
+    }
     let totals: Totals
     let accounts: [Account]
     let idleHours: Int?
     let candidates: [Candidate]?
+    let claudeAccounts: [ClaudeAccount]?
 }
 
 enum DesktopSessionsText {
@@ -75,7 +87,17 @@ enum DesktopSessionsText {
         }
     }
 
-    static func open(_ s: DesktopSessionsSnapshot.Session) {
+    /// Claude opens only sessions of the account signed in now; for any other it does nothing at all. So for those
+    /// say which account to switch to instead of sending a link that is silently dropped.
+    @MainActor static func open(_ s: DesktopSessionsSnapshot.Session, in a: DesktopSessionsSnapshot.Account) {
+        guard a.active else {
+            let n = NSAlert()
+            n.messageText = L("Signed in to another account", "Anderes Konto angemeldet")
+            n.informativeText = L("“\(name(s))” belongs to \(Demo.mask(a.label)). Claude only opens sessions of the account that is signed in. Switch to that account in Claude (profile, bottom left), then click again.",
+                                  "„\(name(s))“ gehört zu \(Demo.mask(a.label)). Claude öffnet nur Sitzungen des angemeldeten Kontos. In Claude zu diesem Konto wechseln (Profil unten links), dann noch einmal klicken.")
+            NSApp.activate(ignoringOtherApps: true)
+            n.runModal(); return
+        }
         if let u = URL(string: s.openUrl), u.scheme == "claude" { NSWorkspace.shared.open(u) }
     }
 
@@ -298,10 +320,17 @@ struct DesktopSessionsMenuSection: View {
                     }
                     ForEach(a.sessions.filter { $0.state == "stopped" }.prefix(10)) { x in
                         Button(L("   Open in Claude: ", "   In Claude öffnen: ") + DesktopSessionsText.name(x) + " – " + DesktopSessionsText.reason(x)) {
-                            DesktopSessionsText.open(x)
+                            DesktopSessionsText.open(x, in: a)
                         }
                     }
                     Text(DesktopSessionsText.hint).font(.caption)
+                }
+                let off = (s.claudeAccounts ?? []).filter { $0.autoArchive?.onPrClose == false }
+                if !off.isEmpty {
+                    Divider()
+                    Text(L("Auto-archive after a PR merge is off in: ", "Auto-Archiv nach PR-Merge ist aus in: ") + off.map { Demo.mask($0.label) }.joined(separator: ", "))
+                    Text(L("Claude → Settings → Claude Code → “Auto-archive sessions when their pull request closes”, in each of these accounts.",
+                           "Claude → Einstellungen → Claude Code → „Auto-archive sessions when their pull request closes“, in jedem dieser Konten.")).font(.caption)
                 }
                 Divider()
                 let n = DesktopSessionsText.closable(s).count

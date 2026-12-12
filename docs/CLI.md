@@ -35,14 +35,14 @@ deploys oncall at 2026-12-24 [--json]    # who is on call that day, past or to c
 deploys digest --by-owner [--days 7] [--json]   # the same per owner of owners.json: deploys, failures and projects of each, "no owner" last
 deploys owners set shop team-web        # who looks after a project (free text; a name, platform:name, or a prefix like shop-*); `deploys owners` lists every project seen with its owner, `owners remove <p>`
 deploys preview <project> [--json]       # what a production deploy would do: commits, files, risk, rule, deploy window, budget, your checklist points, verdict. Starts nothing
-deploys timeline [--days 3] [--project <name>] [--limit 50] [--json]   # what happened, newest day first: deploys, failures, rollbacks, forced starts (from the journal, UTC; reads only)
+deploys timeline [--days 3] [--project <name>] [--limit 50] [--platform <p>] [--tz <zone>] [--json]   # what happened, newest day first: deploys, failures, rollbacks, forced starts (from the journal; UTC, or --tz for the text; reads only)
 deploys timeline --cost                 # with an estimated cost per deploy: a build with its length in the journal at your price of a minute (deploys price), else this month's Vercel spend shared by its deploys (the share of `forecast`); a sum at the end
 deploys recovery [--days 30] [--project <name>] [--json]   # how long a failure lasted until the next deploy of that project; an outage without a later deploy is "open"
 deploys health [--days 30] [--project <name>] [--no-ci] [--json]   # 0-100 per project, worst first (formula below); CI is read from GitHub/GitLab, --no-ci stays offline
 deploys sessions [--hours 6] [--repo <owner/name>] [--json]   # Claude Code cloud sessions on GitHub: merged (a slot is free), closed, open, waiting (pull request open for `wait` min), stuck (no change for `idle` min), pushed (branch without pull request); reads only
 deploys sessions add|remove <owner/name> | repos | set prefix|wait|idle|hours <value>   # the watched repos and settings, in sessions.json in the config folder (prefix claude/, wait 3, idle 20, hours 6)
 deploys prs [--json] | run --yes [--dry-run] | schedule on|off | set <key> <value>   # your open PRs in every repo: resolve conflicts, merge green ones (docs/PRS.md)
-deploys outages [--days 30] [--project <name>] [--limit 20] [--csv] [--json]   # every outage (first failure until the next deploy of that project) with start, end and length, longest first; an open one lasts until now (from the journal; reads only)
+deploys outages [--days 30] [--project <name>] [--limit 20] [--csv] [--json]   # every outage (first failure until the next deploy of that project) with start, end and length, longest first; an open one lasts until now; only a deploy ends an outage, a rollback does not (from the journal; reads only)
 deploys heatmap [--weeks 12] [--project <name>] [--json]   # the last weeks as a calendar, one block per day, Monday on top: darker = more deploys, ! = a failure that day (UTC, from the journal; reads only)
 deploys merges [--days 14] [--owner <o>]... [--refresh] [--json]   # pull requests merged a day (UTC) per GitHub owner and per deployed repo, and how many went out in a deploy (GitHub's search: total_count of `is:pr is:merged user:<owner> merged:<day>`; owners from vercel-repos.json, merges-repos.txt, the local checkouts, merges.json and --owner; each day cached in merges-cache.json)
 deploys shipped [<project>] [--days 7] [--json]   # the pull requests each deploy took live: `deploy` and `deploy-changed` write them (number and title, between the live commit and the commit built) into the journal line of the start; `changed --json` lists the waiting ones as pendingList (reads only)
@@ -125,8 +125,31 @@ deploys snooze my-project --until 2026-12-14T07:30   # the same until a fixed lo
 deploys list                            # every project on every provider that is on
 ```
 
-`freeze` writes only the `deny` list of `window.json` (its `tz` and other keys stay) and starts nothing; it is allowed in observer mode, since it only closes times. A `window.json` that cannot be read is never overwritten.
+`freeze` writes only the `deny` list of `window.json` (its `tz` and other keys stay) and starts nothing. In observer mode `freeze add` and `import` are allowed, since they only close times; `freeze clear` and `remove`, `unlock` and `limit <project> off` open one again and are refused. A `window.json` that cannot be read is never overwritten.
 `--json` is on every command that lists something: `list`, `idle`, `certs`, `creds`, `plan`, `history`, `providers`, `window`, `freeze`, `digest`, `timeline`, `recovery`, `outages`, `quiet-days`, `journal-check`, `failing`, `pairs`, `bursts`, `by-platform`, `after-hours`, `heatmap`, `trend`, `handover`, `flaky`, `besttime`, `slo`, `overdue`, `buildtimes`, `slowbuilds`, `when`, `health`, `weeks`, `export --format json`, `streak`, `doctor --fix`, `ignore --list`, `team list`, `scan list` and `autofix list`.
+
+## Disk: what is gone for good, what can come back
+
+`deploys disk free` and `disk clear <id>` delete nothing without `--yes`.
+
+| What (`id`) | What happens | How to get it back |
+| --- | --- | --- |
+| Package and build caches: `npm`, `pnpm`, `yarn`, `brew`, `pip`, `bun`, `caches`, `xcode`, `node-cache`, `hf-old`, `media-caches` | deleted | downloaded or built again |
+| Docker: `clean`, `docker` (images and build cache) | deleted | pulled or built again |
+| Docker volumes (`docker-volumes`, only by itself) | deleted with their data | not possible |
+| `simulators`, `sim-runtimes` | deleted | made or downloaded again in Xcode |
+| `tmp`, `own-temp`, `scan-mirrors`, `scratch-dirs` | deleted | not possible (scratch folders: only unused ones, never with unpushed git work) |
+| `node_modules` and build output of idle projects (`deps`) | deleted | `npm install`, next build |
+| Claude Code transcripts (`transcripts`) | packed, then deleted | 7 days: the archive in `disk/backup/transcripts` |
+| Old, idle, merged or finished worktrees | removed; branches stay | changes: `refs/deploy-center/backup/<name>`; ignored files such as `.env`: `disk/backup/<name>` |
+| `archive-projects`, `repo-copies` | folder deleted | `deploys disk restore <name>` (remote, kept files, bundle of local commits) |
+| `installers`, `app-leftovers`, `xcode-archives`, `ios-backups`, `app-copies`, `disk idle apply` | moved to the Trash | from the Trash |
+| `mail-downloads`, `ios-leftovers`, `logs` | deleted | Mail loads attachments again; the rest not |
+| `trash` | `~/.Trash` is emptied; if something in it cannot be removed, Finder empties the Trash (of all volumes) | not possible |
+| `dedupe`, `compress`, `git-repack`, `git-share`, `wt-deps` | same files, less space | nothing is lost |
+
+`disk/` is the folder in `~/.config/deploys`. Sizes come from `du`: files that APFS shares as clones count once each,
+so after `dedupe` a category can look as large as before while `df` shows more free space.
 
 ## Safe deploys ([SAFE-DEPLOY.md](SAFE-DEPLOY.md))
 
@@ -191,6 +214,8 @@ deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove
 ```bash
 deploys config [--json] [--refresh]     # the effective config, and where each value came from
 deploys team add|remove owner/repo | list | refresh | journal | ask <project>
+deploys team validate deploy-center.json    # unknown keys and wrong types, before you commit the file
+deploys team doctor                         # every shared repo: sign-in, file readable, what is wrong in it
 deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # see JOURNAL.md
 deploys journal backup [--keep 30] [--dir <folder>]   # a copy of the journal in config/backups (0600), checked first like verify: a broken chain is copied all the same, named "-broken" and said (exit 1); no copy when nothing changed; the oldest over --keep go
 deploys journal restore <file|name|latest> [--yes] [--allow-broken]   # a copy back in place: without --yes only what would change (lines, how many would be gone); the chain must hold; --yes backs up the journal now first
@@ -259,6 +284,7 @@ deploys local-sessions stop <pid> --yes # end one session (its transcript file s
 deploys desktop-sessions [--json]       # the desktop app's Code sessions per account: done but not archived yet (LOCAL-SESSIONS.md)
 deploys desktop-sessions close [--idle-hours N] [--yes]   # ends the process of finished sessions idle for N hours (default 4); asks/--yes, archives nothing (LOCAL-SESSIONS.md)
 deploys desktop-sessions nudge on|off   # the switch for keeping idle sessions going, in nudge.json (LOCAL-SESSIONS.md)
+deploys desktop-sessions warn on|off|status   # one notification per Claude account whose auto-archive after a PR merge is off; again only after it was on in between (off by default; LOCAL-SESSIONS.md)
 deploys local-sessions set max-local 30 | bundle-to 3 | burst-min 10 | idle-min 60   # yellow count, what counts as started together, idle
 deploys ai explain|notes|ship my-project   # ask Claude with your own key, see CLAUDE-IN-APP.md
 deploys scan start owner/repo           # Claude Code looks for bugs and opens one fix PR (SCAN.md)
@@ -288,6 +314,7 @@ deploys jobs [--json]                    # every background job (auto-deploy, pr
 deploys jobs deploy-every on | off       # one job on or off: runs the job's own command (here `schedule every 1h` and `schedule every off`); all are off until turned on
 deploys speed on | off | status [--json]   # the speed mode for a PR backlog (off by default): rounds without a pause, one worker per repo (as many at once as CPU cores, a lock per repo), no caps; after a round that merged: `deploy-changed --yes --skip-failed` and autofix without caps; waits while memory or swap is tight or the load is above 90 % ([PRS.md](PRS.md))
 deploys speed auto on --threshold 50      # on by itself at 50 pull requests to merge or bring up to date, off again below half; `speed auto off`
+deploys speed focus on --yes             # clear the Mac: the speed job quits Claude (busy sessions get 3 min) and other Claude Code sessions, opens them again when the backlog is worked off; `focus off`, `focus status`, `focus apps <A,B>` ([PRS.md](PRS.md))
 deploys speed set deploy off             # after a round: no deploy (`set autofix off`: no autofix); `set threshold <n>`, `set workers <n>` (0 = one per core)
 deploys autofix schedule on 30m          # the autofix job every 30 minutes (5m to 24h; 10 minutes by default; kept in autofix-schedule.json)
 deploys autofix limits [--json] | limits perProject 3 | limits perDay 0   # the autofix caps per 24 h, written to autofix-limits.json (0 = no cap)
@@ -376,7 +403,7 @@ Global options, before or after the command: `--json` (the answer as JSON), `--q
 `deploys config export [<file>]` writes this Mac's settings (prices, rules, budget, window, providers, overrides, Vercel
 repos) as one JSON file, without keys, journal or hook URLs; `deploys config import <file> [--yes]` checks it (every part
 JSON, nothing that looks like a key or token), says what would change and writes it only with `--yes` (the old file stays
-as `<name>.bak`). `deploys digest`, `simulate` and `ledger` take `--format markdown`. `deploys metrics` also writes
+as `<name>.bak.<UTC time>`). `deploys digest`, `simulate` and `ledger` take `--format markdown`. `deploys metrics` also writes
 `deploycenter_up` (0 when a platform did not answer) and `deploycenter_scrape_timestamp_seconds`.
 
 `watch --json` prints one line at the end: `{project, id, phase, state, url}`; `phase` is `ready`, `failed`, `canceled`,
@@ -501,6 +528,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_AUTOFIX_PER_DAY`, `DEPLOYS_AUTOFIX_PER_PROJECT` | autofix caps per 24 h (default 6 and 2; `0` = no cap); also `~/.config/deploys/autofix-limits.json` with `perDay` and `perProject`, the variables win |
 | `DEPLOYS_CLAUDE_BIN` | the `claude` CLI that `deploys desktop-sessions` asks for the signed-in account (default: found on PATH) |
 | `DEPLOYS_PRS_REPO`, `DEPLOYS_PRS_REPORT`, `DEPLOYS_PRS_STATE_FILE`, `DEPLOYS_PRS_SPEED` | set by `deploys speed` for its workers: one repo (`owner/name`, with its own lock), the GitHub answer the round read, the worker's state file, and `1` for no caps and several merges per base |
+| `DEPLOYS_SPEED_FOCUS_APPS_DIR`, `DEPLOYS_SPEED_FOCUS_GRACE`, `DEPLOYS_SPEED_FOCUS_WAIT` | `deploys speed focus` (tests): where apps are looked up (default `/Applications` and `~/Applications`), the seconds busy sessions get (default 180) and the seconds an app gets to quit (default 60) |
 | `DEPLOYS_SPEED_CPUS`, `DEPLOYS_SPEED_LOAD`, `DEPLOYS_SPEED_MAX`, `DEPLOYS_SPEED_IDLE`, `DEPLOYS_SPEED_DIR` | `deploys speed`: the number of cores and the load to assume (tests), the longest stretch of rounds one job start runs (default 3000 s), the wait after a round with nothing to do (default 30 s), and the workers' folder (set by the round) |
 | `DEPLOYS_PRS_EVERY`, `DEPLOYS_PRS_TIMEOUT` | `deploys prs`: seconds between scheduled runs (default 300) and the most a conflict fix by Claude may take (default 1800); docs/PRS.md |
 | `DEPLOYS_GITLAB_HOSTS` | self-managed GitLab hosts (docs/GITLAB.md) |

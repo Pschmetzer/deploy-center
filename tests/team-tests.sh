@@ -15,6 +15,8 @@ hasnt() { case "$2" in *"$3"*) fail "$1" "[$3] in: $(printf '%s' "$2" | head -c 
 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 export DEPLOYS_CONFIG="$tmp/config" FIX="$PWD/tests/fixtures/team" CALLS="$tmp/calls.log"
+# On a Mac the history is the app's own file, not one in DEPLOYS_CONFIG: keep the tests out of it.
+export DEPLOYS_JOURNAL="$tmp/config/journal.jsonl"
 export DEPLOYS_VERCEL_TEAM=tm1 GH_USER=dev-one GH_HEAD=""
 # A fixed clock inside the repo file's window (mon–thu 09:00–16:00 UTC): the tests must not
 # depend on when they run. Tests of the window itself set their own DEPLOYS_NOW (it counts
@@ -441,6 +443,26 @@ expect "FEA-052: team remove takes the same address" "$(grep -c '^acme/web$' "$D
 cp "$tmp/team-repos.keep" "$DEPLOYS_CONFIG/team-repos"
 # ===== end CLI track =====
 
+# --- validate and doctor ---
+for f in tests/fixtures/team/files/*/*/deploy-center.json; do
+  [ -f "$f" ] || continue
+  if jq -e . "$f" >/dev/null 2>&1; then expect "validate: the fixture $f has no problems" "$("${D[@]}" team validate "$f" 2>&1 | grep -c ': ok$')" "1"; fi
+done
+printf '{"version":2,"aprovals":1,"projects":{"web":{"approvals":"two","window":{"from":"9"}}},"observers":[5]}' > "$tmp/bad.json"
+out="$("${D[@]}" team validate "$tmp/bad.json" 2>&1)"; rc=$?
+expect "validate: exit 1, one line per problem" "$rc:$(printf '%s\n' "$out" | wc -l | tr -d ' ')" "1:5"
+has "validate: names the unknown key" "$out" "aprovals: unknown key"
+has "validate: names the wrong type" "$out" "projects.web.approvals: must be a whole number"
+printf '{"a":' > "$tmp/broken.json"
+has "validate: broken JSON is said" "$("${D[@]}" team validate "$tmp/broken.json" 2>&1)" "is not valid JSON"
+# The keys the check knows are the schema's.
+expect "validate: the top keys are the schema's" "$(jq -c '.properties | keys' docs/deploy-center.schema.json)" \
+  "$(grep -o 'unknown(\["\$schema"[^]]*]' lib/team.sh | sed 's/^unknown(//' | jq -c sort)"
+expect "validate: the project keys are the schema's" "$(jq -c '."$defs".project.properties | keys' docs/deploy-center.schema.json)" \
+  "$(grep -o 'unknown(\["platform"[^]]*]' lib/team.sh | sed 's/^unknown(//' | jq -c sort)"
+out="$("${D[@]}" team doctor 2>&1)"
+has "doctor: says who you are" "$out" "signed in as dev-one"
+
 # --- the cache folder, and names that are not read ---
 chmod 777 "$DEPLOYS_CONFIG/team-cache"
 out="$("${D[@]}" team refresh 2>&1)"
@@ -448,9 +470,12 @@ expect "cache: a folder others could write is made private" "$(stat -c %a "$DEPL
 echo "gitlab.com/gr/sub/app" >> "$DEPLOYS_CONFIG/team-repos"
 out="$("${D[@]}" team refresh 2>&1)"
 has "a repo that is not owner/name is named, not dropped" "$out" "gitlab.com/gr/sub/app: not a GitHub owner/name"
+expect "and it is no error in the config's sources (the app shows every error)" "$("${D[@]}" config --json 2>/dev/null | jq '[.sources[] | select(.repo == "gitlab.com/gr/sub/app")] | length')" "0"
 # --- a repo without the file: the root listing answers for the second name ---
 (
-  cat > "$tmp/bin/gh" <<'GH2'
+  # Its own folder: the shared stand-in stays for the tests after this one.
+  mkdir -p "$tmp/bin-bare"; export PATH="$tmp/bin-bare:$PATH"
+  cat > "$tmp/bin-bare/gh" <<'GH2'
 #!/bin/bash
 echo "gh $*" >> "$CALLS"
 for a in "$@"; do path="$a"; done
@@ -459,6 +484,7 @@ case "$path" in
   *) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
 esac
 GH2
+  chmod +x "$tmp/bin-bare/gh"
   export DEPLOYS_CONFIG="$tmp/bare"; mkdir -p "$DEPLOYS_CONFIG"; echo acme/bare > "$DEPLOYS_CONFIG/team-repos"
   : > "$CALLS"; o="$("${D[@]}" team refresh 2>&1)"
   expect "no file: two requests, and remembered as none" "$o:$(grep -c 'gh api' "$CALLS")" "acme/bare: no file:2"

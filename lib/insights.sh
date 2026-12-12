@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # lib/insights.sh — three read-only views of the journal: `deploys timeline`, `deploys recovery`, `deploys when`.
 #
-#   deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--cost] [--json] what happened, newest day first
+#   deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--platform <p>] [--tz <zone>] [--cost] [--json] what happened, newest day first
 #   deploys recovery [--days 30] [--project <name>] [--json]               how long a failure lasted until the next deploy
 #   deploys outages [--days 30] [--project <name>] [--limit 20] [--csv] [--json]   every outage, longest first
 #   deploys quiet-days [--days 30] [--project <name>] [--json]   days without a deploy and without a failure
@@ -11,7 +11,9 @@
 # live or a journaled start; "failed" is a failure. Times are UTC, as the journal writes them. Nothing here
 # starts, changes or sends anything; the journal is only read. Sourced by deploys; uses journal_file and die.
 
-# The part every view shares: parse the lines, keep those in the window, name the kind.
+# The part every view shares: parse the lines, keep those in the window, name the kind, and pair failures with the
+# deploy that ended them (outage_spans, on one project's lines in time order). Only a deploy ends an outage (a live
+# result or a journaled start); a rollback, a skipped project or a note leaves it open.
 INSIGHTS_JQ='
   def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
   def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
@@ -20,22 +22,40 @@ INSIGHTS_JQ='
   def lines($now; $days): ($now - $days * 86400) as $since
     | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts}
         | select(.t != null and .t >= $since and .t <= $now) ];
+  def outage_spans: reduce .[] as $e ({open: null, done: []};
+    if $e.result == "failed" then (if .open == null then .open = $e.t else . end)
+    elif ($e | started | not) then .
+    elif .open != null then .done += [{from: .open, to: $e.t}] | .open = null
+    else . end);
+'
+
+# insights_window <now> <days>: a cheap first pass over the journal (stdin to stdout) that drops lines dated before the
+# window, so jq does not have to hold years of entries. A line whose date it cannot read passes; jq decides as before.
+insights_window() {
+  local cut
+  cut="$(jq -rn --argjson now "$1" --argjson days "$2" '($now - ($days + 1) * 86400) | strftime("%Y-%m-%d")' 2>/dev/null)" || cut=""
+  LC_ALL=C awk -v cut="$cut" 'match($0, /"at"[ \t]*:[ \t]*"[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/) && substr($0, RSTART + RLENGTH - 10, 10) < cut { next } { print }'
+}
+
+# The timeline of the lines $l; $keep keeps each entry's build length (--cost).
+TIMELINE_JQ='
+  def timeline($l; $days; $project; $limit; $want; $text; $keep):   # a parameter named kind would hide def kind
+    [ $l[] | select($project == "" or ((.name // "") | tostring) == $project)
+        | {at:.at, t:.t, platform:(.platform // "" | clean), name:(.name // "" | clean), kind:kind, detail:((.detail // "") | clean), by:(if (.by | type) == "string" then (.by | clean) else null end), full:((.detail // "" | tostring | gsub("[\\x00-\\x1f\\x7f]"; " "))), seconds:(.seconds | numbers? // null)}
+        | select($want == "" or .kind == $want)
+        | select($platform == "" or (.platform | ascii_downcase) == ($platform | ascii_downcase))
+        | select($text == "" or ((.name + " " + .full) | test(($text | gsub("(?<c>[!-/:-@\\[-`{-~])"; "\\" + .c)); "i")))
+        | del(.full) ]
+      | sort_by(-.t) as $all
+    | {days:$days, project:(if $project == "" then null else $project end), total:($all | length),
+       shown:($all[0:$limit] | length), entries:($all[0:$limit] | map(if $keep then del(.t) else del(.t, .seconds) end))};
 '
 
 # timeline_from <now> <days> <project> <limit> [kind] [text]: stdin is the journal; one JSON object, newest first.
 # kind keeps one kind (deploy, failed, rollback ...); text keeps entries whose name or detail contains it (not case-sensitive).
 timeline_from() {
-  local keep="del(.t, .seconds)"; [ -z "${TIMELINE_KEEP_SECONDS:-}" ] || keep="del(.t)"
-  jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" --argjson limit "$4" --arg kind "${5:-}" --arg text "${6:-}" "$INSIGHTS_JQ"'
-    lines($now; $days) as $l
-    | [ $l[] | select($project == "" or ((.name // "") | tostring) == $project)
-        | {at:.at, t:.t, platform:(.platform // "" | clean), name:(.name // "" | clean), kind:kind, detail:((.detail // "") | clean), by:(if (.by | type) == "string" then (.by | clean) else null end), full:((.detail // "" | tostring | gsub("[\\x00-\\x1f\\x7f]"; " "))), seconds:(.seconds | numbers? // null)}
-        | select($kind == "" or .kind == $kind)
-        | select($text == "" or ((.name + " " + .full) | test(($text | gsub("(?<c>[^A-Za-z0-9 ])"; "\\" + .c)); "i")))
-        | del(.full) ]
-      | sort_by(-.t) as $all
-    | {days:$days, project:(if $project == "" then null else $project end), total:($all | length),
-       shown:($all[0:$limit] | length), entries:($all[0:$limit] | map('"$keep"'))}'
+  insights_window "$1" "$2" | jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" --argjson limit "$4" --arg kind "${5:-}" --arg text "${6:-}" --arg platform "${TIMELINE_PLATFORM:-}" "$INSIGHTS_JQ$TIMELINE_JQ"'
+    timeline(lines($now; $days); $days; $project; $limit; $kind; $text; false)'
 }
 
 # timeline_cost_from <now> <days> <project> <limit> <kind> <text> <vercel spend this month or null> <vercel $/min or ""> <render $/min or "">:
@@ -43,11 +63,15 @@ timeline_from() {
 # costs its minutes at your price (deploys price); else a Vercel deploy of this month gets this month's Vercel spend shared by
 # this month's Vercel deploys (the share of `deploys forecast`). Anything else has no price (null).
 timeline_cost_from() {
-  local jtext; jtext="$(cat)"
-  jq -c --argjson now "$1" --argjson spent "$7" --arg vr "${8:-}" --arg rr "${9:-}" --argjson all "$(TIMELINE_KEEP_SECONDS=1 timeline_from "$1" "$2" "$3" "$4" "$5" "$6" <<<"$jtext" | jq -c .)" \
-     --argjson raw "$(printf '%s' "$jtext" | jq -cRs "$INSIGHTS_JQ"'lines($now; 40) | map(select(started) | {t, platform:((.platform // "") | tostring | ascii_downcase), seconds:(.seconds | numbers? // null), at:.at})' --argjson now "$1")" -n '
+  local span="$2"
+  [ "$span" -ge 40 ] || span=40   # the share of this month's spend counts this month's deploys, whatever --days says
+  insights_window "$1" "$span" | jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" --argjson limit "$4" --arg kind "$5" --arg text "$6" --arg platform "${TIMELINE_PLATFORM:-}" \
+    --argjson spent "$7" --arg vr "${8:-}" --arg rr "${9:-}" "$INSIGHTS_JQ$TIMELINE_JQ"'
     def r2: (. * 100 | round) / 100;
-    ($now | strftime("%Y-%m")) as $month
+    . as $in
+    | ($in | timeline(lines($now; $days); $days; $project; $limit; $kind; $text; true)) as $all
+    | ($in | lines($now; 40) | map(select(started) | {platform:((.platform // "") | tostring | ascii_downcase), at:.at})) as $raw
+    | ($now | strftime("%Y-%m")) as $month
     | ([$raw[] | select(.platform == "vercel" and (.at // "" | tostring | .[0:7]) == $month)] | length) as $vn
     | (if $spent == null or $vn == 0 then null else ($spent / $vn | r2) end) as $share
     | ($vr | tonumber? // null) as $vrate | ($rr | tonumber? // null) as $rrate
@@ -61,13 +85,14 @@ timeline_cost_from() {
     | . + {costUsd:([.entries[].costUsd | numbers] | add // 0 | r2), costPriced:([.entries[].costUsd | numbers] | length), costShareUsd:$share}'
 }
 
-timeline_print() {  # stdin is timeline JSON
-  jq -r '
+timeline_print() {  # timeline_print [zone]: stdin is timeline JSON; times in that zone, else UTC
+  TZ="${1:-UTC}" jq -r --arg zone "${1:-}" '
     def plural($n; $w): "\($n) \($w)\(if $n == 1 then "" else "s" end)";
-    "Timeline of the last \(plural(.days; "day"))\(if .project then " for " + .project else "" end) (UTC)",
+    def there: . as $at | if $zone == "" then . else (try (sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601 | strflocaltime("%Y-%m-%dT%H:%M:%S")) catch $at) end;
+    "Timeline of the last \(plural(.days; "day"))\(if .project then " for " + .project else "" end) (\(if $zone == "" then "UTC" else $zone end))",
     (if .total == 0 then "  Nothing in the journal for this time."
      else
-       (reduce .entries[] as $e ({day: "", out: []};
+       (reduce (.entries[] | .at |= there) as $e ({day: "", out: []};
           ($e.at[0:10]) as $d
           | .out += (if $d != .day then ["  \($d)"] else [] end)
               + ["    \($e.at[11:16])  \(if $e.kind == "deploy" then "deploy  " elif $e.kind == "failed" then "FAILED  " else ($e.kind + "          ")[0:8] end) \($e.name) (\($e.platform))\(if $e.costUsd != null then " ~$\($e.costUsd)" else "" end)\(if $e.detail != "" then ": " + $e.detail else "" end)\(if $e.by then " – by " + $e.by else "" end)"]
@@ -78,7 +103,7 @@ timeline_print() {  # stdin is timeline JSON
 }
 
 timeline_main() {
-  local days=3 project="" limit=50 jf now kind="" text="" cost=0
+  local days=3 project="" limit=50 jf now kind="" text="" cost=0 tz="" TIMELINE_PLATFORM=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
@@ -87,7 +112,12 @@ timeline_main() {
       --result) case "${2:-}" in ''|*[!a-z]*) die "--result takes a kind such as deploy, failed, rollback, forced or note" ;; *) kind="$2" ;; esac; shift ;;
       --grep) [ -n "${2:-}" ] || die "--grep takes a text"; text="$2"; shift ;;
       --cost) cost=1 ;;
-      *) die "Unknown option $1. Usage: deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--cost] [--json]" ;;
+      --platform) [ -n "${2:-}" ] || die "--platform takes a platform such as vercel or render"; TIMELINE_PLATFORM="$2"; shift ;;
+      --tz)
+        case "${2:-}" in ''|/*|*..*|*[!A-Za-z0-9_+/-]*) die "--tz takes a time zone like Europe/Berlin" ;; esac
+        if [ -d /usr/share/zoneinfo ] && [ ! -f "/usr/share/zoneinfo/$2" ]; then die "--tz: the time zone \"$2\" is not known on this machine"; fi
+        tz="$2"; shift ;;
+      *) die "Unknown option $1. Usage: deploys timeline [--days 3] [--project <name>] [--limit 50] [--result <kind>] [--grep <text>] [--platform <p>] [--tz <zone>] [--cost] [--json]" ;;
     esac
     shift
   done
@@ -104,27 +134,23 @@ timeline_main() {
     if [ -f "$LIB_DIR/savings.sh" ]; then load_savings 2>/dev/null && { vr="$(sv_rate vercel)"; rr="$(sv_rate render)"; } || true; fi
     out="$(timeline_cost_from "$now" "$days" "$project" "$limit" "$kind" "$text" "$spent" "$vr" "$rr" < "$jf")" || die "Could not read the journal"
   else out="$(timeline_from "$now" "$days" "$project" "$limit" "$kind" "$text" < "$jf")"; fi
-  if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else timeline_print <<<"$out"; fi
+  if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else timeline_print "$tz" <<<"$out"; fi
 }
 
 # recovery_from <now> <days> <project>: how long each failure lasted until the next deploy of the same project.
 # Several failures in a row are one outage (it starts at the first). An outage without a later deploy is "open".
 recovery_from() {
-  jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" "$INSIGHTS_JQ"'
+  insights_window "$1" "$2" | jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" "$INSIGHTS_JQ"'
     def median: sort | if length == 0 then null else (.[(length - 1) / 2 | floor] + .[length / 2 | floor]) / 2 | floor end;
     lines($now; $days) as $l
     | [ $l[] | select(started or .result == "failed") | select($project == "" or ((.name // "") | tostring) == $project) ]
     | group_by([(.platform // ""), (.name // "")])
     | map(sort_by(.t) as $s
-        | (reduce $s[] as $e ({open: null, done: []};
-            if $e.result == "failed" then (if .open == null then .open = $e.t else . end)
-            elif ($e | started | not) then .
-            elif .open != null then .done += [$e.t - .open] | .open = null
-            else . end)) as $r
+        | ($s | outage_spans) as $r
         | {name:($s[0].name // "" | clean), platform:($s[0].platform // "" | clean),
            recovered:($r.done | length), open:(if $r.open == null then 0 else 1 end),
            openSince:(if $r.open == null then null else ($r.open | todate) end),
-           medianSeconds:($r.done | median), longestSeconds:($r.done | max)})
+           medianSeconds:($r.done | map(.to - .from) | median), longestSeconds:($r.done | map(.to - .from) | max)})
     | map(select(.recovered + .open > 0)) | sort_by(-.open, -(.longestSeconds // 0), .name) as $p
     | ([$p[].medianSeconds | select(. != null)] | median) as $m
     | {days:$days, project:(if $project == "" then null else $project end),
@@ -175,16 +201,12 @@ recovery_main() {
 # outages_from <now> <days> <project> <limit>: every outage (first failure until the next deploy of the same project), longest first.
 # An outage without a later deploy is "open" and lasts until now.
 outages_from() {
-  jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" --argjson limit "$4" "$INSIGHTS_JQ"'
+  insights_window "$1" "$2" | jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" --argjson limit "$4" "$INSIGHTS_JQ"'
     lines($now; $days) as $l
     | [ $l[] | select(started or .result == "failed") | select($project == "" or ((.name // "") | tostring) == $project) ]
     | group_by([(.platform // ""), (.name // "")])
     | map(sort_by(.t) as $s
-        | (reduce $s[] as $e ({open: null, done: []};
-            if $e.result == "failed" then (if .open == null then .open = $e.t else . end)
-            elif ($e | started | not) then .
-            elif .open != null then .done += [{from: .open, to: $e.t}] | .open = null
-            else . end)) as $r
+        | ($s | outage_spans) as $r
         | ($r.done + (if $r.open == null then [] else [{from: $r.open, to: null}] end))[]
         | {name:($s[0].name // "" | clean), platform:($s[0].platform // "" | clean),
            from:(.from | todate), to:(if .to == null then null else (.to | todate) end),
@@ -236,7 +258,7 @@ outages_main() {
 }
 
 quietdays_from() {  # quietdays_from <now> <days> <project>: stdin is the journal; days (UTC) with no deploy and no failure
-  jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" "$INSIGHTS_JQ"'
+  insights_window "$1" "$2" | jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" "$INSIGHTS_JQ"'
     lines($now; $days) as $l
     | [ $l[] | select(started or .result == "failed") | select($project == "" or ((.name // "") | tostring) == $project)
         | (.t | strftime("%Y-%m-%d")) ] | unique as $busy
@@ -274,7 +296,7 @@ quietdays_main() {
 # when_from <now> <days> <by>: failure rate per weekday (Mon..Sun) or per hour of the day, in UTC.
 # A slot needs at least 5 tries before it can be called the best or worst one: fewer is noise.
 when_from() {
-  jq -cRs --argjson now "$1" --argjson days "$2" --arg by "$3" "$INSIGHTS_JQ"'
+  insights_window "$1" "$2" | jq -cRs --argjson now "$1" --argjson days "$2" --arg by "$3" "$INSIGHTS_JQ"'
     def slot: if $by == "hour" then (.t | strftime("%H")) else (.t | strftime("%u %a")) end;
     lines($now; $days) as $l
     | [ $l[] | select(started or .result == "failed") ] as $x

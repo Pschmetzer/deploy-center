@@ -1,0 +1,156 @@
+// Deploy Center — Widgets: the small, medium, large and lock screen views of the main widget.
+
+import SwiftUI
+import WidgetKit
+
+struct SmallView: View {
+    let snap: DeploySnapshot
+    let date: Date
+    @Environment(\.words) private var w
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Header(snap: snap, date: date, compact: true)
+            Spacer(minLength: 0)
+            BigNumber(snap: snap, date: date, size: 44)
+            Text(snap.waitingPRs == 1 ? w("PR waiting", "PR wartet") : w("PRs waiting", "PRs warten")).font(.caption.weight(.medium))
+                .lineLimit(1).minimumScaleFactor(0.7)
+            Text(w.n(snap.waitingProjects, ("project", "Projekt"), ("projects", "Projekte"))).font(.caption2).foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.7)
+            StatusLine(snap: snap)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(snap.spoken(w))
+    }
+}
+
+/// Medium (three rows), large (six) and extra large (ten, iPad only: the Mac has no extra-large widget).
+struct ListView: View {
+    let snap: DeploySnapshot
+    let date: Date
+    let rows: Int
+    @Environment(\.words) private var w
+    @ScaledMetric(relativeTo: .caption) private var columnWidth = 104.0
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Header(snap: snap, date: date, compact: true)
+                Spacer(minLength: 0)
+                BigNumber(snap: snap, date: date, size: 36)
+                Text(snap.waitingPRs == 1 ? w("PR waiting", "PR wartet") : w("PRs waiting", "PRs warten")).font(.caption.weight(.medium))
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                Text(w.n(snap.waitingProjects, ("project", "Projekt"), ("projects", "Projekte"))).font(.caption2).foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                if let s = snap.saving, s.after < s.before {
+                    Text(w("≈ \(money(s.month, w))/mo saved", "≈ \(money(s.month, w))/Monat gespart"))
+                        .font(.caption2.weight(.semibold)).foregroundStyle(.green)
+                        .lineLimit(2).minimumScaleFactor(0.7)
+                }
+            }
+            // Grows with the text size.
+            .frame(minWidth: 0, idealWidth: columnWidth, maxWidth: columnWidth, alignment: .leading)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(snap.spoken(w))
+            VStack(alignment: .leading, spacing: 7) {
+                if snap.projects.isEmpty {
+                    Spacer()
+                    Text(w("Nothing waits.", "Nichts wartet.")).font(.callout).foregroundStyle(.secondary)
+                    // Old data (iPhone only, see isStale): the app reads the list again.
+                    if snap.isStale(at: date), let url = URL(string: "deploycenter://reload") {
+                        Link(destination: url) { Label(w("Check now", "Jetzt prüfen"), systemImage: "arrow.clockwise").font(.caption.weight(.semibold)) }
+                    }
+                    Spacer()
+                } else {
+                    ForEach(snap.projects.prefix(rows)) { p in Link(destination: link(p)) { ProjectRow(p: p) } }
+                    // The snapshot lists at most ten rows: the rest is counted from the totals.
+                    let more = snap.waitingProjects + snap.building + snap.failed - min(rows, snap.projects.count)
+                    if more > 0 {
+                        Text(w("+\(more) more", "+\(more) weitere")).font(.caption2).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+struct ProjectRow: View {
+    let p: DeploySnapshot.Project
+    @Environment(\.words) private var w
+    /// The icon column grows with Dynamic Type, so a larger icon does not push into the name.
+    @ScaledMetric(relativeTo: .caption) private var iconWidth: CGFloat = 14
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon).foregroundStyle(tint).font(.caption).frame(width: iconWidth).widgetAccentable().accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                // Names and commit lines are hidden on a locked device's lock screen; the counts are not.
+                Text(p.name).font(.caption.weight(.semibold)).lineLimit(1).privacySensitive()
+                Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+    private var icon: String {
+        switch p.status { case .building: "hammer.fill"; case .failed: "xmark.octagon.fill"; case .waiting: "arrow.up.circle.fill" }
+    }
+    private var tint: Color {
+        switch p.status { case .building: .blue; case .failed: .red; case .waiting: .accentColor }
+    }
+    private var detail: String {
+        switch p.status {
+        case .building: return w("building · \(p.platform)", "baut · \(p.platform)")
+        case .failed: return w("failed · \(p.platform)", "fehlgeschlagen · \(p.platform)")
+        case .waiting:
+            let prs = p.prs > 0 ? w.n(p.prs, ("PR", "PR"), ("PRs", "PRs")) + " · " : ""
+            // A waiting row with 0 commits means the count is unknown (e.g. rewritten history).
+            if p.commits == 0 { return prs + w("count unknown · \(p.platform)", "Anzahl unbekannt · \(p.platform)") }
+            return prs + w.n(p.commits, ("commit", "Commit"), ("commits", "Commits")) + " · \(p.platform)"
+        }
+    }
+}
+
+#if os(iOS)
+/// Lock screen and StandBy: the number, the worst state, one line.
+struct AccessoryView: View {
+    let snap: DeploySnapshot?
+    let date: Date
+    @Environment(\.widgetFamily) var family
+    @Environment(\.words) private var w
+    var body: some View {
+        if let s = snap, s.connected != false {
+            switch family {
+            case .accessoryCircular:
+                ZStack {
+                    AccessoryWidgetBackground()
+                    VStack(spacing: 0) {
+                        Image(systemName: worst(s)).font(.caption2)
+                        Text("\(s.waitingPRs)").font(.title3.weight(.bold).monospacedDigit()).minimumScaleFactor(0.6)
+                    }
+                }
+                .accessibilityElement(children: .ignore).accessibilityLabel(s.spoken(w))
+            case .accessoryInline:
+                Label(w("\(w.n(s.waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) waiting", "\(w.n(s.waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) \(s.waitingPRs == 1 ? "wartet" : "warten")")
+                      + (s.failed > 0 ? w(" · \(s.failed) failed", " · \(s.failed) fehlgeschlagen") : ""), systemImage: worst(s))
+            default:
+                VStack(alignment: .leading, spacing: 1) {
+                    Label(w("\(s.waitingPRs) waiting", "\(s.waitingPRs) wartend"), systemImage: "paperplane.fill").font(.headline).widgetAccentable()
+                    Text(w.n(s.waitingProjects, ("project", "Projekt"), ("projects", "Projekte"))
+                         + (s.building > 0 ? w(" · \(s.building) building", " · \(s.building) im Bau") : "")
+                         + (s.failed > 0 ? w(" · \(s.failed) failed", " · \(s.failed) fehlgeschlagen") : ""))
+                        .font(.caption)
+                    if let p = s.projects.first { Text(p.name).font(.caption2).lineLimit(1).privacySensitive() }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .ignore).accessibilityLabel(s.spoken(w))
+            }
+        } else {
+            Image(systemName: "paperplane").accessibilityLabel("Deploy Center")
+        }
+    }
+    private func worst(_ s: DeploySnapshot) -> String {
+        s.failed > 0 ? "xmark.octagon.fill" : s.building > 0 ? "hammer.fill" : s.waitingPRs > 0 ? "arrow.up.circle.fill" : "checkmark.circle.fill"
+    }
+}
+#endif

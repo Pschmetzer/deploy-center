@@ -85,7 +85,7 @@ No key is ever printed.
   deploys autoship on|off|status | run [\-\-dry\-run] [\-\-yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
   deploys digest [\-\-days 7] [\-\-json] [\-\-no\-savings] [\-\-by\-owner]   the last week from the journal: deploys, failures, savings
   deploys oncall [now|list] | set <name> [\-\-from <date>] | rota <a,b,c>   who is on call (the digest names it)
-  deploys timeline [\-\-days 3] [\-\-project <p>] [\-\-limit 50] [\-\-result failed] [\-\-grep text] [\-\-cost]   what happened, newest day first (from the journal)
+  deploys timeline [\-\-days 3] [\-\-project <p>] [\-\-limit 50] [\-\-result failed] [\-\-grep text] [\-\-platform <p>] [\-\-tz <zone>] [\-\-cost]   what happened, newest day first (from the journal)
   deploys recovery [\-\-days 30] [\-\-project <p>]   how long a failure lasted until the next deploy
   deploys outages [\-\-days 30] [\-\-project <p>] [\-\-limit 20] [\-\-csv]   every outage with start, end and length, longest first
   deploys claim <p> "note" [\-\-for 4h] | \-\-done <p> | [list]   "I am on it" for a failure; outages show it
@@ -116,7 +116,7 @@ No key is ever printed.
   deploys when [\-\-days 90] [\-\-by weekday|hour]   on which weekday or hour deploys fail more often (UTC)
   deploys health [\-\-days 30] [\-\-project <p>] [\-\-no\-ci]   0\-100 per project from failures, recovery, age of the last deploy, CI
   deploys local\-sessions [\-\-json] | stop <pid> \-\-yes | set <key> <n>   Claude Code sessions on this Mac; tasks started together, twins (docs/LOCAL\-SESSIONS.md)
-  deploys desktop\-sessions [\-\-json|close|nudge on|off]  Claude desktop sessions of every account: done but still open; close ends idle ones with \-\-yes; nudge switch (docs/LOCAL\-SESSIONS.md)
+  deploys desktop\-sessions [\-\-json|close|nudge on|off|warn on|off]  Claude desktop sessions of every account: done but still open; close ends idle ones with \-\-yes; nudge switch; warn: notify once when auto\-archive is off in an account (docs/LOCAL\-SESSIONS.md)
   deploys sessions [\-\-hours 6] [\-\-json] | add <owner/repo>   Claude cloud sessions on GitHub: merged, waiting, stuck
   deploys prs [\-\-json] | run \-\-yes | schedule on|off   your open PRs in every repo: resolve conflicts, merge (opt\-in)
   deploys weeks [\-\-days 7] [\-\-project <p>|\-\-by\-project] the last days against the same number before: deploys, failure rate, recovery
@@ -151,7 +151,7 @@ No key is ever printed.
   deploys guard status [\-\-json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
 
   deploys config [\-\-json] [\-\-refresh]       the effective config, and where each value came from
-  deploys team add|remove <owner/repo> | list | refresh | journal | ask <project>   shared repos; ask: what a deploy still needs
+  deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor   shared repos; ask: what a deploy still needs
   deploys team init <owner/repo>            print a deploy\-center.json for that repo from this Mac's settings (writes nothing)
   deploys hooks install|uninstall|status [<repo>]  the pre\-push check (integrations/hooks) in a repo,
                                             after a pre\-push that is there already (core.hooksPath counts)
@@ -458,6 +458,9 @@ the claude CLI that deploys desktop\-sessions asks for the signed\-in account (d
 .TP
 .B DEPLOYS_PRS_REPO, DEPLOYS_PRS_REPORT, DEPLOYS_PRS_STATE_FILE, DEPLOYS_PRS_SPEED
 set by deploys speed for its workers: one repo (owner/name, with its own lock), the GitHub answer the round read, the worker's state file, and 1 for no caps and several merges per base
+.TP
+.B DEPLOYS_SPEED_FOCUS_APPS_DIR, DEPLOYS_SPEED_FOCUS_GRACE, DEPLOYS_SPEED_FOCUS_WAIT
+deploys speed focus (tests): where apps are looked up (default /Applications and ~/Applications), the seconds busy sessions get (default 180) and the seconds an app gets to quit (default 60)
 .TP
 .B DEPLOYS_SPEED_CPUS, DEPLOYS_SPEED_LOAD, DEPLOYS_SPEED_MAX, DEPLOYS_SPEED_IDLE, DEPLOYS_SPEED_DIR
 deploys speed: the number of cores and the load to assume (tests), the longest stretch of rounds one job start runs (default 3000 s), the wait after a round with nothing to do (default 30 s), and the workers' folder (set by the round)

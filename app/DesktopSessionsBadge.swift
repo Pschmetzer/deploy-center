@@ -52,8 +52,8 @@ enum DesktopSessionsBadgeText {
     static func queue(_ ids: [String]?, count: Int) async {
         let a = NSAlert()
         a.messageText = L("Archive \(count) finished \(count == 1 ? "session" : "sessions")?", "\(count) fertige \(count == 1 ? "Sitzung" : "Sitzungen") archivieren?")
-        a.informativeText = L("Deploy Center only writes a queue and opens a new Claude session with a prompt. You send it there, and Claude asks you before it archives each session. Only sessions of the account that is signed in can be archived now; the others stay queued. Undo: Claude's Archived list → Restore.",
-                              "Deploy Center schreibt nur eine Warteschlange und öffnet eine neue Claude-Sitzung mit einem Prompt. Du sendest ihn dort ab, und Claude fragt dich vor jedem Archivieren. Nur Sitzungen des angemeldeten Kontos lassen sich jetzt archivieren; die anderen bleiben in der Warteschlange. Rückgängig: Archiv-Liste in Claude → Wiederherstellen.")
+        a.informativeText = L("Deploy Center only writes a queue and opens a new Claude session with a prompt. You send it there; Claude shows the whole list and asks you once before it archives them all. Only sessions of the account that is signed in can be archived now; the others stay queued. Undo: Claude's Archived list → Restore.",
+                              "Deploy Center schreibt nur eine Warteschlange und öffnet eine neue Claude-Sitzung mit einem Prompt. Du sendest ihn dort ab; Claude zeigt dir die ganze Liste und fragt einmal, bevor es alle archiviert. Nur Sitzungen des angemeldeten Kontos lassen sich jetzt archivieren; die anderen bleiben in der Warteschlange. Rückgängig: Archiv-Liste in Claude → Wiederherstellen.")
         a.addButton(withTitle: L("Not now", "Jetzt nicht"))
         a.addButton(withTitle: L("Queue and open Claude", "Vormerken und Claude öffnen"))
         NSApp.activate(ignoringOtherApps: true)
@@ -80,19 +80,43 @@ struct DesktopSessionsPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let s = mon.snapshot {
+                if let accts = s.claudeAccounts, !accts.isEmpty {
+                    Text(L("Claude accounts: settings", "Claude-Konten: Einstellungen")).font(.headline)
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(accts) { a in
+                            HStack(spacing: 6) {
+                                Image(systemName: a.autoArchive == nil ? "questionmark.circle"
+                                      : (a.autoArchive!.onPrClose ? "checkmark.circle.fill" : "xmark.circle.fill"))
+                                    .foregroundStyle(a.autoArchive == nil ? Color.secondary : (a.autoArchive!.onPrClose ? Color.green : Color.red))
+                                Text(a.label + (a.active ? L("  (signed in now)", "  (jetzt angemeldet)") : "")).lineLimit(1)
+                                Spacer(minLength: 8)
+                                Text(DesktopSessionsBadgeText.autoArchive(a)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            }
+                        }
+                    }
+                    Text(L("The Claude app keeps this setting per account; Deploy Center learns it each time an account is signed in. Change it in Claude → Settings → Claude Code.",
+                           "Die Claude-App speichert die Einstellung je Konto; Deploy Center liest sie, sobald ein Konto angemeldet ist. Ändern: Claude → Einstellungen → Claude Code."))
+                        .font(.caption).foregroundStyle(.secondary)
+                    Divider()
+                }
                 Text(DesktopSessionsText.summary(s)).font(.headline)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(s.accounts.filter { $0.done > 0 }) { a in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(DesktopSessionsText.account(a)).font(.subheadline.weight(.semibold))
+                                if !a.active {
+                                    Text(L("Not signed in to Claude now: switch accounts there to open or archive these.",
+                                           "In Claude gerade nicht angemeldet: zum Öffnen oder Archivieren dort das Konto wechseln."))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
                                 ForEach(a.sessions.filter { $0.state == "done" }) { x in
                                     HStack(spacing: 6) {
                                         Text(DesktopSessionsText.name(x)).lineLimit(1).truncationMode(.middle)
                                         let p = DesktopSessionsText.prs(x)
                                         if !p.isEmpty { Text(p).foregroundStyle(.secondary).monospacedDigit() }
                                         Spacer(minLength: 8)
-                                        Button(L("Open in Claude", "In Claude öffnen")) { DesktopSessionsText.open(x) }
+                                        Button(L("Open in Claude", "In Claude öffnen")) { DesktopSessionsText.open(x, in: a) }
                                             .buttonStyle(.link).font(.caption)
                                         Button(L("Archive …", "Archivieren …")) { Task { await DesktopArchive.queue([x.id], count: 1) } }
                                             .buttonStyle(.link).font(.caption)
@@ -116,5 +140,21 @@ struct DesktopSessionsPanel: View {
             }
         }
         .padding(14)
+    }
+}
+
+extension DesktopSessionsBadgeText {
+    static func autoArchive(_ a: DesktopSessionsSnapshot.ClaudeAccount) -> String {
+        guard let x = a.autoArchive else { return L("unknown: sign in once", "unbekannt: einmal anmelden") }
+        let pr = x.onPrClose ? L("after PR merge: on", "nach PR-Merge: an") : L("after PR merge: off", "nach PR-Merge: aus")
+        let idle = x.inactiveDays > 0 ? L("inactive: \(x.inactiveDays) d", "inaktiv: \(x.inactiveDays) T") : L("inactive: never", "inaktiv: nie")
+        var parts = [pr, idle]
+        if let s = a.settings {
+            parts.append("Remote Control: " + (s.remoteControl ? L("on", "an") : L("off", "aus")))
+            parts.append(L("keep awake: ", "wach halten: ") + (s.keepAwake ? L("on", "an") : L("off", "aus")))
+            parts.append(L("scheduled tasks: ", "geplante Aufgaben: ") + (s.scheduledTasks ? L("on", "an") : L("off", "aus")))
+        }
+        if let b = a.bypassAllowed { parts.append(L("bypass mode: ", "Bypass-Modus: ") + (b ? L("allowed", "erlaubt") : L("off", "aus"))) }
+        return parts.joined(separator: " · ")
     }
 }

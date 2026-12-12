@@ -36,6 +36,7 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
         case "perf": return L("Perf agent (Mac status every minute)", "Perf-Agent (Mac-Status jede Minute)")
         case "disk": return L("Free caches when the disk is low", "Caches freigeben, wenn die Platte voll wird")
         case "disk-daily": return L("Daily cleanup of old Claude things", "Tägliches Aufräumen alter Claude-Dateien")
+        case "warn-archive": return L("Warn when auto-archive is off in a Claude account", "Warnen, wenn Auto-Archiv in einem Claude-Konto aus ist")
         case "settings-backup": return L("Back up the settings every day", "Einstellungen täglich sichern")
         default: return what ?? name
         }

@@ -6,11 +6,14 @@
 - every providers/<x>.sh is named on the home page, in llms.txt, SECURITY.md, the plugin listing, the skills and (keychain item) UNINSTALL.md
 - no markdown file has two top-level "# " headings (a docs page becomes one <h1>)
 - warns (does not fail) about a line under "## Unreleased" in CHANGELOG.md longer than 500 characters
+- every ```bash block in the docs parses; warns about a table row without a header
     python3 -I scripts/check-docs.py [repo-dir]   exits 1 and lists the problems
 """
 import glob
 import os
 import re
+import shutil
+import subprocess
 import sys
 
 root = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), ".."))
@@ -165,6 +168,36 @@ if os.path.exists(os.path.join(root, "CHANGELOG.md")):
         elif unreleased and len(line) > LONG_ENTRY:
             warnings.append(f"warning: CHANGELOG.md:{n}: {len(line)} characters under ## Unreleased "
                             f"(keep an entry under {LONG_ENTRY}; details belong in the docs)")
+
+# 9. every ```bash block parses, and no table row stands without a header (a blank line splits a table in two)
+for path in sorted(p for pat in ("*.md", "docs/**/*.md", "integrations/*/README*.md", "examples/*.md")
+                   for p in glob.glob(os.path.join(root, pat), recursive=True)):
+    rel = os.path.relpath(path, root)
+    if rel == "CHANGELOG.md" or os.path.basename(rel).startswith("IDEEN"):
+        continue
+    lines = read(rel).splitlines()
+    fence, block, start, table = None, [], 0, False
+    for n, line in enumerate(lines, 1):
+        m = re.match(r"^\s*(```+|~~~+)\s*([\w+-]*)", line)
+        if fence:
+            if m and m.group(1).startswith(fence[0]) and not m.group(2):
+                if fence[1] in ("bash", "sh") and shutil.which("bash"):
+                    code = re.sub(r"<[^<>\n|]+>", "X", "\n".join(block))  # <project> is a placeholder, not a redirect
+                    run = subprocess.run(["bash", "-n"], input=code, text=True, capture_output=True)
+                    if run.returncode:
+                        problems.append(f"{rel}:{start}: the shell example does not parse: {run.stderr.strip().splitlines()[0]}")
+                fence = None
+            else:
+                block.append(line)
+            continue
+        if m:
+            fence, block, start, table = (m.group(1)[:3], m.group(2)), [], n, False
+        elif line.lstrip().startswith("|"):
+            if not table and not (n < len(lines) and re.match(r"^\s*\|?\s*:?-+", lines[n])):
+                warnings.append(f"warning: {rel}:{n}: table row without a header (a blank line above splits the table)")
+            table = True
+        else:
+            table = False
 
 for line in warnings:
     print(line)

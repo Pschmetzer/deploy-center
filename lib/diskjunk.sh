@@ -23,7 +23,7 @@
 
 DISK_JUNK_IDS="installers app-leftovers mail-downloads ios-leftovers xcode-archives logs"
 # Steps of the daily automatic run (autoAll): only what is safe without a look.
-DISK_JUNK_AUTO="installers mail-downloads logs"
+export DISK_JUNK_AUTO="installers mail-downloads logs"   # read by lib/disk.sh
 
 disk_junk_is() { case " $DISK_JUNK_IDS " in *" ${1:-} "*) [ -n "${1:-}" ] ;; *) return 1 ;; esac; }
 # The ids that go to the Trash instead of being deleted: the space comes back when the Trash is emptied.
@@ -126,7 +126,7 @@ disk_leftover_keep() {
 # "<path>\t<kb>\t<where>/<name>" for data of apps that are not installed: no installed app shares the id's first two
 # parts (the vendor), Spotlight knows no app of that vendor, nothing changed for 30 days, no process has a file open.
 disk_leftovers_list() {
-  local inst cand keep open v vendors e id e2
+  local inst cand keep open v vendors e e2
   inst="$(disk_installed_ids)"
   # Without any app found something is wrong (no access, another layout): then nothing is offered.
   [ -n "$inst" ] || return 0
@@ -149,7 +149,7 @@ disk_leftovers_list() {
 "
     done
   fi
-  while IFS=$'\t' read -r e id v; do
+  while IFS=$'\t' read -r e _ v; do
     [ -n "$e" ] || continue
     [ -z "$vendors" ] || ! printf '%s' "$vendors" | grep -qxF "$v" || continue
     disk_junk_idle "$e" 30 || continue
