@@ -29,6 +29,7 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
         case "guard": return L("Auto-deploy guard every 30 minutes", "Auto-Deploy-Wächter alle 30 Minuten")
         case "nightly": return L("Nightly check of every repo", "Nächtliche Prüfung aller Repos")
         case "morning": return L("Morning report", "Morgenbericht")
+        case "evening": return L("Evening report", "Abendbericht")
         case "repos": return L("Keep checkouts on top of main", "Checkouts auf dem Stand von main halten")
         case "repos-clean": return L("Weekly cleanup of merged worktrees", "Wöchentliches Aufräumen gemergter Worktrees")
         case "rescue": return L("Rescue left-behind work to draft pull requests", "Liegengebliebene Arbeit in Entwurfs-PRs retten")
@@ -211,7 +212,7 @@ struct BackgroundJobsSettings: View {
     @State private var busy = false
     @State private var message: String?
     /// Shown by the automatic deploy above (one picker for both).
-    private static let shownAbove: Set<String> = ["deploy-every", "deploy-daily", "speed"]
+    private static let shownAbove: Set<String> = ["deploy-every", "deploy-daily", "speed", "evening"]
 
     var body: some View {
         Section {

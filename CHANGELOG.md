@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Evening report (off by default): `deploys evening` gives the figures of the day (PRs merged per owner, went live, failed, fixed by autofix, still open) as a notification and a saved report; `deploys evening schedule on 20:00` or Settings → Deploy runs it every evening at the time you pick, and the app shows the latest one there.
 - PRs: `deploys prs set cloudResolve on` (switch in Settings > Pull requests, off by default) hands conflicts this Mac cannot resolve (git stops without conflicts, conflict markers left, Claude at its limit) to a Claude routine that merges the base, resolves and pushes; the next pass merges. Set up with `deploys prs cloud routine|set-token|prompt`.
 - `status --watch` takes `--interval 30` and keeps the old table until the new one is there; `guard` and `autofix` take `-n` for `--dry-run`; the help names every `verify` flag and `deploy-changed --wait-for-window`.
 - Tests can no longer touch the real deploy history or config: every suite runs with `DEPLOYS_TESTING=1`, under which `deploys` keeps both away from your own files.
