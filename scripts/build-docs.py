@@ -343,7 +343,9 @@ class Converter:
                 html_, i = self.list_(lines, i)
                 out.append(html_)
                 continue
-            para = []
+            # The first line is taken even when it looks like a block no branch above accepted (a "|" row without
+            # a header, e.g. a table split by a blank line): leaving it would loop here for ever.
+            para, i = [line.strip()], i + 1
             while i < n and lines[i].strip() and not self.starts_block(lines[i]):
                 para.append(lines[i].strip())
                 i += 1
