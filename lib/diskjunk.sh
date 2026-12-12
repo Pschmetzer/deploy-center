@@ -39,7 +39,7 @@ disk_junk_idle() { [ -z "$(find "$1" -mtime "-$2" -print -quit 2>/dev/null)" ]; 
 
 # Moves a file or folder into ~/.Trash under a name that is free there. The space comes back when the Trash is emptied.
 disk_to_trash() {
-  local p="$1" t="$HOME/.Trash" b n i=2
+  local p="$1" t="${DEPLOYS_TRASH_DIR:-$HOME/.Trash}" b n i=2
   [ -e "$p" ] || [ -L "$p" ] || return 0
   mkdir -p "$t" || return 1
   b="${p##*/}"; n="$b"
@@ -48,7 +48,7 @@ disk_to_trash() {
 }
 
 # A value of a plist: plutil where there is one, else read from XML (<string> or <date>).
-disk_plist_get() {  # disk_plist_get <plist> <key>
+disk_junk_plist() {  # disk_junk_plist <plist> <key>
   local v
   if command -v plutil >/dev/null 2>&1 && v="$(plutil -extract "$2" raw -o - "$1" 2>/dev/null)"; then printf '%s\n' "$v"; return 0; fi
   awk -v k="<key>$2</key>" '
@@ -90,7 +90,7 @@ disk_installed_ids() {
     for r in "${roots[@]}" /Volumes/*/Applications; do
       [ -d "$r" ] || continue
       while IFS= read -r -d '' a; do
-        [ -f "$a/Contents/Info.plist" ] && disk_plist_get "$a/Contents/Info.plist" CFBundleIdentifier
+        [ -f "$a/Contents/Info.plist" ] && disk_junk_plist "$a/Contents/Info.plist" CFBundleIdentifier
       done < <(find "$r" -maxdepth 3 -type d -name '*.app' -prune -print0 2>/dev/null)
     done
     lsappinfo list 2>/dev/null | sed -n 's/.*bundleID="\([^"]*\)".*/\1/p'
@@ -269,9 +269,9 @@ disk_backups_list() {
     disk_junk_ok "$d" || continue
     i="$d/Info.plist"; n=""; t=""; m=""
     if [ -f "$i" ]; then
-      n="$(disk_plist_get "$i" "Device Name" | head -n 1 | tr '\t' ' ')"
-      t="$(disk_plist_get "$i" "Last Backup Date" | head -n 1 | tr '\t' ' ')"
-      m="$(disk_plist_get "$i" "Product Name" | head -n 1 | tr '\t' ' ')"
+      n="$(disk_junk_plist "$i" "Device Name" | head -n 1 | tr '\t' ' ')"
+      t="$(disk_junk_plist "$i" "Last Backup Date" | head -n 1 | tr '\t' ' ')"
+      m="$(disk_junk_plist "$i" "Product Name" | head -n 1 | tr '\t' ' ')"
     fi
     printf '%s\t%s\t%s\t%s\t%s\n' "${d##*/}" "$(disk_junk_kb "$d")" "$n" "$t" "$m"
   done
