@@ -345,7 +345,8 @@ netlify_json() {
          lastAt:(($new.published_at // $new.created_at) | t), lastState:($new.state // null),
          lastSha:($live.commit_ref // null),
          lastMsg:(($live.title // null) | if . then split("\n")[0] else null end),
-         fetchError:(._d.fetchError // null), phase:($new.state // null | phase)} ]
+         fetchError:(._d.fetchError // null), phase:($new.state // null | phase),
+         latestId:($new.id // null), latestSha:($new.commit_ref // null)} ]
     | sort_by((.name // "") | ascii_downcase)'
 }
 

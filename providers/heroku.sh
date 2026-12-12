@@ -162,14 +162,26 @@ heroku_has() {
 }
 
 heroku_json() {
-  local apps name rel rows="" row
+  local apps name rel rows="" row tmpd lim n=0 pids=()
   apps="$(heroku_apps)" || die "Could not list Heroku apps"
+  # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
+  tmpd="$(mktemp -d)"; lim=4
+  if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r name; do
     [ -n "$name" ] || continue
-    if rel="$(heroku_releases "$name" 10 2>&1)"; then row="$(jq -nc --arg n "$name" --argjson r "$rel" '{name:$n, rel:$r}')"
-    else row="$(jq -nc --arg n "$name" --arg e "$rel" '{name:$n, rel:[], err:$e}')"; fi
-    rows="$rows$row"$'\n'
+    n=$((n + 1))
+    (
+      if rel="$(heroku_releases "$name" 10 2>&1)"; then row="$(jq -nc --arg n "$name" --argjson r "$rel" '{name:$n, rel:$r}')"
+      else row="$(jq -nc --arg n "$name" --arg e "$rel" '{name:$n, rel:[], err:$e}')"; fi
+      printf '%s\n' "$row" > "$tmpd/$n"
+    ) &
+    pids+=("$!")
+    # Only these jobs are waited for (not others of the calling shell).
+    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
   done < <(printf '%s' "$apps" | jq -r '.[].name')
+  # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
+  wait ${pids[@]+"${pids[@]}"}
+  rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
   jq -n --argjson apps "$apps" --slurpfile rows <(printf '%s' "$rows") "$HEROKU_JQ"'
     ($rows | map({(.name): .}) | add // {}) as $by
     | [$apps[] | . as $a | ($by[$a.name] // {rel:[]}) as $x | ($x.rel[0] // {}) as $new

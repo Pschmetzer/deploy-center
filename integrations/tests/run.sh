@@ -11,7 +11,7 @@ fail() { echo "FAIL $1: $2"; fails=$((fails+1)); }
 skip() { echo "skip $1"; skips=$((skips+1)); }
 expect()   { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
 # A leftover stand-in: a process that is exactly "sleep <odd duration>". The stand-ins use durations
-# no one else uses (30.4, 30.029, 20.31, 20.32, 20.33, 20.7), so shells elsewhere on this Mac never count.
+# no one else uses (30.4, 30.029, 20.31, 20.32, 20.33, 20.34, 20.7), so shells elsewhere on this Mac never count.
 stray_sleep() { ps -axo pid=,command= | awk -v a="$1" '$2 ~ /(^|\/)sleep$/ && $3 == a && NF == 3'; }
 contains() { case "$2" in *"$3"*) ok "$1" ;; *) fail "$1" "[$3] not in [$2]" ;; esac; }
 
@@ -68,6 +68,9 @@ case "\$*" in
     echo "[{\"when\":\"x\",\"state\":\"READY\",\"at\":$((now - 7200))},{\"when\":\"y\",\"state\":\"ERROR\",\"at\":$((now - 3600))},{\"when\":\"z\",\"state\":\"BUILDING\",\"at\":$((now - 60))}]" ;;
   "notes app-web") printf '## app-web\\n- New billing page (#12) – Ana\\n- Faster search – Ben\\n\\nDependency updates:\\n- Bump jq – dependabot\\n' ;;
   "sessions --json"|"sessions --hours 3 --repo acme/web --json") echo '{"summary":{"mergedLastHour":2,"waiting":1,"stuck":0,"open":0},"sessions":[]}' ;;
+  "notes vercel:app-web") printf '## app-web\\n- New billing page (#12) – Ana\\n' ;;
+  "notes render:api") printf '\033[31mpartial\033[0m\\n'; exit 1 ;;
+  "notes vercel:site") printf '\\n' ;;
   "notes broken") printf '\033[31mpartial notes\033[0m\n'; echo "Error: GitHub rate limit" >&2; exit 1 ;;
   "notes "*) exit 1 ;;
   "simulate --days "*" --json") jq --argjson d "\$3" '.days = \$d' "$here/../tests/fixtures/savings/simulate-report.json" ;;
@@ -113,7 +116,9 @@ case "\$*" in
     '2026-11-03T09:00:00Z,vercel,app-web,failed,"build failed, missing module"' \
     '2026-11-04T09:00:00Z,render,api,forced,"Deployed in the window ""freeze"": VERCEL_TOKEN=s3cr3t-value hotfix"' \
     "2026-11-05T09:00:00Z,vercel,app-web,rollback,\"'=SUM(1) rolled back\"" ;;
-  "journal verify --json") echo '{"lines":4,"linked":3,"unlinked":0,"broken":[]}' ;;
+  # FAKE_LEFTOVER=1: exits at once but leaves a child holding stdout open (a helper that keeps running).
+  "journal verify --json") [ -n "\${FAKE_LEFTOVER:-}" ] && { sleep 20.34 & echo '{"lines":1,"linked":1,"unlinked":0,"broken":[]}'; exit 0; }
+    echo '{"lines":4,"linked":3,"unlinked":0,"broken":[]}' ;;
   "costs 7") echo '{"currency":"USD","offDay":"2026-11-02","buildsComplete":true,"days":[{"day":"2026-12-05","total":3.5,"build":2.25}],"missingDays":6,"months":[{"month":"2026-12","total":3.5,"build":2.25,"days":1}],"projects":[{"name":"shop-web\u001b[2J","build":2.25,"builds":9}]}' ;;
   "costs 30") echo '{"currency":"USD","days":[],"missingDays":0,"months":[],"projects":[]}' ;;
 
@@ -655,6 +660,12 @@ expect "alfred: Alfred may cache the list for 30 s" "$(jq -c '.cache' <<<"$af")"
 expect "alfred: Alfred does not re-order by use" "$(jq -c '[.items[].skipknowledge] | unique' <<<"$af")" '[true]'
 expect "alfred plan: the query filters, the sum stays" "$(alfred/deploys-plan.sh API | jq -c '[.items[].title]')" '["2 builds, about $1.20","api"]'
 expect "alfred plan: a CLI without a plan says so" "$(DEPLOYS=/usr/bin/false alfred/deploys-plan.sh | jq -r '.items[0].title')" "Could not work out the plan"
+expect "alfred: ⌃ on a waiting project copies its release notes" "$(jq -c '.items[] | select(.title == "app-web") | .mods.ctrl | [.arg, .valid]' <<<"$af")" '["notes vercel:app-web",true]'
+expect "alfred: ⌃ on a project with nothing waiting does nothing" "$(jq -c '.items[] | select(.title == "site") | .mods.ctrl.valid' <<<"$af")" false
+expect "alfred notes: the release notes, for the clipboard" "$(alfred/deploys-notes.sh "notes vercel:app-web")" $'## app-web\n- New billing page (#12) – Ana'
+expect "alfred notes: a failed read copies nothing, not half the notes" "$(alfred/deploys-notes.sh "notes render:api" 2>&1; echo "rc=$?")" $'Could not read the release notes of render:api (deploys notes render:api)\nrc=1'
+expect "alfred notes: nothing waiting says so" "$(alfred/deploys-notes.sh "notes vercel:site" 2>&1; echo "rc=$?")" $'No release notes for vercel:site: nothing waits\nrc=1'
+expect "alfred notes: only a project name" "$(alfred/deploys-notes.sh 'notes a;b' 2>&1; echo "rc=$?")" $'Not a project: notes a;b\nrc=1'
 expect "alfred open: only a project name" "$(alfred/deploys-open.sh 'open a;b' 2>&1; echo "rc=$?")" $'Not a project: open a;b\nrc=1'
 DEPLOYS_NOTIFY_URL='http://api.telegram.org/botT/sendMessage' notify/notify.sh >/dev/null 2>&1; expect "notify: refuses http:// to another host" "$?" 1
 DEPLOYS_NOTIFY_URL='http://localhost:8080/topic' notify/notify.sh >/dev/null 2>&1; expect "notify: http:// to localhost is fine" "$?" 0

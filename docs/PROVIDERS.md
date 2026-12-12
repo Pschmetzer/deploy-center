@@ -172,7 +172,10 @@ lastSha, lastMsg, fetchError, phase}`. Every key is present; unknown values are 
   word for the newest attempt, kept raw for display.
 - `fetchError`: why the live deploy could not be read. A project with one is never counted as
   changed and never as up to date.
-- `phase`: see below. Extra fields (`latestState`, `latestId`, `latestSha`, `type`) are welcome.
+- `phase`: see below. Extra fields (`latestState`, `latestSha`, `type`) are welcome.
+- `latestId`: the id of the newest attempt (what `_status` and `_logs` take), `latestSha` its commit where the host
+  says. A row with a `phase` has a `latestId` (`contract.sh` checks it; the hook has no ids): the app and autofix
+  read them.
 - `fetchWarn` (optional): something that could not be read but does not make the row wrong
   enough for `fetchError`, for example Amplify's custom domains (the address shown may be the
   default one). The app shows it quietly at the row.
@@ -266,7 +269,10 @@ The plain `names` file (one name per line) stays for tab completion and `deploys
 ## Functions run under xargs
 
 `bash -c` under `xargs -P` sees only exported functions. A provider that reads in parallel
-exports its worker: `export -f render_last_of`.
+exports its worker: `export -f render_last_of`. Simpler, and what Amplify, Heroku, Fly.io, Deno Deploy, Firebase
+Hosting and GitHub Pages do: a background subshell per item (it sees every function), `parallel_limit 4` of them at
+a time (`DEPLOYS_PARALLEL`), a file each, read once at the end. `contract.sh` checks that `DEPLOYS_PARALLEL=1` gives
+the same list.
 
 ## Tests
 
