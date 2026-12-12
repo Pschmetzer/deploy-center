@@ -231,3 +231,21 @@ export function rollbackPreviewText(name: string, p: RollbackPreview | null): { 
       t("An estimate from the deploy history; the rollback reads the platform again. Nothing was changed.")].join("\n"),
   };
 }
+
+/** The words for what `deploys rollback <p> --dry-run --json` said (the platform's own answer, not a guess). */
+export function rollbackDryText(name: string, platform: string, d: { known: boolean; id: string | null; sha: string | null; createdAt: number | null; wasLive: boolean | null; liveId: string | null }): { message: string; detail: string } {
+  if (!d.known || !d.id) return {
+    message: t("{0} does not say ahead which deploy a rollback of {1} goes back to.", platform, name),
+    detail: t("Its rollback picks the deploy before the live one. Nothing was changed."),
+  };
+  const made = d.createdAt !== null ? new Date(d.createdAt * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC" : null;
+  return {
+    message: t("Rolling back {0} would put {1} live again.", name, d.sha ? d.sha.slice(0, 7) : d.id),
+    detail: [
+      t("Would go back to: {0}", [d.id, made].filter(Boolean).join(" · ")),
+      d.liveId ? t("Live now: {0}", d.liveId) : null,
+      d.wasLive === false ? t("That deploy was never live in production.") : null,
+      t("{0} names this deploy itself: it is the one its rollback picks. Nothing was changed.", platform),
+    ].filter(Boolean).join("\n"),
+  };
+}
