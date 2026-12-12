@@ -25,4 +25,9 @@ expect "--keep 2" "$(cd "$dir" && ls -1 journal-* | wc -l | tr -d ' ')" "2"
 cli journal backup --dir "$tmp/else" >/dev/null 2>&1
 expect "--dir" "$(cd "$tmp/else" && ls -1 journal-* | wc -l | tr -d ' ')" "1"
 cli journal backup --keep x >/dev/null 2>&1; expect "--keep x: exit 2" "$?" "2"
+# --keep only ever removes its own copies: other files in the folder stay, spaces in their names or not
+: > "$dir/journal-my notes.jsonl"; : > "$dir/notes.txt"
+printf '%s\n' "$(line 6 null)" >> "$DEPLOYS_JOURNAL"; cli journal backup --keep 1 >/dev/null 2>&1
+expect "--keep 1 leaves foreign files" "$([ -f "$dir/journal-my notes.jsonl" ] && [ -f "$dir/notes.txt" ] && echo kept)" "kept"
+expect "--keep 1: one copy of its own" "$(cd "$dir" && ls -1 journal-20*-*-*-*.jsonl | wc -l | tr -d ' ')" "1"
 exit "$fails"
