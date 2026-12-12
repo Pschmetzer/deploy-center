@@ -20,6 +20,7 @@ GET    */api/v1/applications/app-blog/rollback-images  -  error-404.json        
 POST   */api/v1/applications/app-shop/rollback     *  rollback.json               200  -           -
 POST   */api/v1/applications/app-blog/rollback     *  error-404.json              404  -           -
 GET    */api/v1/applications/app-shop/logs?*       -  runtime-logs.json           200  -           -
+GET    */api/v1/deployments/applications/app-shop?skip=*   -  deployments-shop-history.json    200  -           -
 GET    */api/v1/deployments/applications/app-shop?*   -  deployments-shop.json    200  -           -
 GET    */api/v1/deployments/applications/app-blog?*   -  deployments-blog.json    200  -           -
 GET    */api/v1/deployments/applications/app-cache?*  -  deployments-cache.json   200  -           -
