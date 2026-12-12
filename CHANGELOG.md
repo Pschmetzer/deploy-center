@@ -4,6 +4,16 @@
 
 - Mac app, nothing connected: the window says "Nothing connected yet" with a button per platform (and "Don't use"), the tabs show a dash and a warning sign instead of 0, the footer says "Connect a platform first", and the savings and cost bars stay away. Setup screens re-check with a spinner and a result line, run `vercel login`, `brew install jq` and `xcode-select --install` in Terminal on one click, tell a wrong Render key from no network and a locked keychain, explain what connecting does, and have a "?" help. ⌘R re-checks the access when something is missing; 401/403 offer "Connect again". The first-start guide also starts with "Connect platforms".
 - Mac app, search and keys: the search field explains itself (prompt and "?"), `"a phrase"` in quotes, "Did you mean is:failed?" for typos, ↓ or Tab moves into the list. New row keys: ⌥⌘↩ deploy (asks first), ⌥⌘. cancel, ⌥⌘R retry, ⌥⌘H hide; a key that cannot act says so instead of beeping. The deploy question lists each project with "Remove", offers "Preview instead", copies the list and confirms with ⌘↩; the name and migration questions keep their button grey until the name is typed or the box ticked. "Go live" is the one phrase for putting a project live.
+## 0.17.0 - 2026-12-12
+
+### Highlights
+
+- Finished Claude sessions: `deploys desktop-sessions` lists them across every account, `close` ends their processes after your yes (app menu, CLI, MCP), and the idle hours are a stepper in Settings.
+- Team: a shared deploy freeze, expiring approvals, `deploys team ask`, and the digest names who deployed what.
+- Notifications: e-mail over SMTP, deploy posts to Slack, Teams, Discord, Telegram and ntfy, reminders and more events in `watch.sh`.
+- Disk: idle folders with a delete recommendation, large files and apps, and cleanups for node_modules duplicates, Hugging Face revisions and old projects.
+- Claude Code sessions: more search filters, `deploys control` history and alerts, and lighter background polling on battery.
+
 - `deploys clean --worktrees` (and the disk clean-up step that runs it) copies a merged worktree's `.env` and other ignored files to the backup folder before removing it; `git worktree remove` deleted them. `deploys snooze --until` stores exactly the time given (it could be a second later)
 - `deploys disk clear docker-volumes` prunes only anonymous volumes, as its plan lists, also where an older Docker API would prune named ones; `deploys deploy-at` ticks that cannot get the list's lock start nothing (the next tick does); `deploys prs check off` reads every page of rules and says when the GitHub rule may stay; a worktree's backup folder is reserved before copying, so two clean-ups at once never mix their `.env` files
 - Session control: "Abort test …" shows only when a call runs over 60 s; a message that could not be sent comes back as the draft next to a newer one instead of replacing it
