@@ -59,11 +59,11 @@ disk_large_find() {  # disk_large_find <min bytes>
 }
 
 disk_large_measure() {  # disk_large_measure <min MB> <limit>
-  local mb="$1" n="$2" b m a f kb rows cand
+  local mb="$1" n="$2" m a f kb rows cand
   cand="$(disk_large_find $(( mb * 1048576 )))" || return 1
   # Every candidate is measured before the limit: a big sparse file holds less than it says.
   rows="$(printf '%s\n' "$cand" | sort -t "$(printf '\t')" -k1,1nr |
-    while IFS=$'\t' read -r b m a f; do
+    while IFS=$'\t' read -r _ m a f; do
       # Allocated, not apparent size: a sparse file takes what it holds.
       [ -n "$f" ] || continue
       kb="$(du -k -- "$f" 2>/dev/null | cut -f1)"; [ -n "$kb" ] || continue
