@@ -42,6 +42,35 @@ has "unknown command: points to help" "$u" "help"
 expect "--version: one line, a version number" "$(bash ./deploys --version | grep -cE '^[0-9]+\.[0-9]+\.[0-9]+$')" 1
 expect "--version matches VERSION" "$(bash ./deploys --version)" "$(tr -d '[:space:]' < VERSION)"
 
+# --- time limits, locks, journal ---
+lib() {  # lib <script>: run it with deploys sourced as a library
+  env PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/config" DEPLOYS_JOURNAL="$tmp/journal.jsonl" HOME="$tmp/home" NO_COLOR=1 bash -c ". ./deploys; $1" 2>&1
+}
+printf '#!/bin/bash\ntrap "" TERM\nsleep 30 &\necho $! > "%s"\nwait\nsleep 30\n' "$tmp/kid" > "$tmp/bin/deaf"; chmod +x "$tmp/bin/deaf"
+for call in "with_timeout 1 deaf" "DEPLOYS_CLI_TIMEOUT=1 cli_limit deaf"; do
+  rm -f "$tmp/kid"; s="$(date +%s)"; r="$(lib "rc=0; $call >/dev/null 2>&1 || rc=\$?; echo \$rc")"
+  expect "$call: exit 124" "$r" 124
+  [ "$(( $(date +%s) - s ))" -lt 10 ] && ok "$call: a program that ignores TERM does not hold it" || fail "$call" "took too long"
+  sleep 0.3; kill -0 "$(cat "$tmp/kid" 2>/dev/null)" 2>/dev/null && fail "$call: its child is gone" "still running" || ok "$call: its child is gone"
+done
+expect "with_timeout: the exit code of the command" "$(lib 'rc=0; with_timeout 5 bash -c "exit 7" || rc=$?; echo $rc')" 7
+
+j="$(lib 'journal_add cli ghp_NOTAREALTOKEN0123456789 note x; tail -n 1 "$DEPLOYS_JOURNAL"')"
+hasnt "journal: a token as a name is masked" "$j" NOTAREALTOKEN
+printf '{"at":"2026-01-01T00:00:00Z","name":"a"}\r\n' > "$tmp/journal.jsonl"
+lib 'journal_add cli web note hi' >/dev/null
+has "journal verify: CRLF lines keep the link" "$(DEPLOYS_JOURNAL="$tmp/journal.jsonl" lib 'env -u DEPLOYS_LIB bash ./deploys journal verify --json')" '"linked":1,"unlinked":0,"broken":[]'
+
+# mtime: GNU stat first, else BSD stat. lock_clear_stale gives back a lock a new holder made in between.
+printf '#!/bin/bash\n[ "$1" = -c ] && { echo 111; exit 0; }\necho 222\n' > "$tmp/bin/stat"; chmod +x "$tmp/bin/stat"
+expect "mtime: GNU stat" "$(lib 'mtime x')" 111
+printf '#!/bin/bash\n[ "$1" = -c ] && exit 1\necho 222\n' > "$tmp/bin/stat"
+expect "mtime: BSD stat" "$(lib 'mtime x')" 222
+rm -f "$tmp/bin/stat"
+: > "$tmp/a.lock"
+r="$(lib "mtime() { case \$1 in *.stale.*) echo 2 ;; *) echo 1 ;; esac; }; lock_clear_stale '$tmp/a.lock' 60; ls '$tmp' | grep -c 'a.lock'")"
+expect "lock_clear_stale: a lock made in between is given back" "$r" 1
+
 # --- help lists what the dispatcher knows (a command nobody can find is a command nobody uses) ---
 h="$(bash ./deploys help 2>&1)"
 for c in doctor changed deploy-changed plan deploy rollback cancel journal status watch logs history explain diff notes open ignore \
