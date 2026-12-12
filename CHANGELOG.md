@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Disk: Claude Code transcripts that `disk free` removes (also in the daily automatic run) are packed into the backup folder first and kept for 7 days; if that fails they stay.
+
 - Disk: the delete steps of `disk free` and `disk clear caches` share one check (inside the expected folder, no link, not the home folder); a file name with a newline can no longer make them delete another path, temp entries are looked at again right before they go, and `clear caches` reports what it could not delete.
 
 - Claude Code plugin: the deploy gate also asks before Claude sets a write rule of the MCP server (`DEPLOYS_MCP_CONFIRM=client`, `DEPLOYS_MCP_ALLOW_DEPLOY`, the caps, the allowlists) or turns the gate off, in a command or in a settings or MCP file.

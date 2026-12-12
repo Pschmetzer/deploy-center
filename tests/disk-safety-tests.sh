@@ -47,6 +47,22 @@ expect "guard: the home folder" "$(guard "$HOME" "$tmp")" no
 expect "guard: a relative path" "$(cd "$tmp" && guard root/a "$tmp/root")" no
 expect "guard: the root itself" "$(guard "$tmp/root" "$tmp/root")" no
 
+# Transcripts are packed before they go, and stay when packing fails.
+P="$HOME/.claude/projects/-Users-x-code-my app"
+mkdir -p "$P/s1/subagents" "$P/memory"; echo one > "$P/s1.jsonl"; echo two > "$P/s1/subagents/a.jsonl"; echo keep > "$P/memory/m.md"
+old "$P/s1.jsonl" "$P/s1"
+printf '#!/bin/bash\nexit 1\n' > "$tmp/bin/tar"; chmod +x "$tmp/bin/tar"; hash -r
+rc=0; disk_run_step transcripts >/dev/null 2>&1 || rc=$?
+expect "transcripts: no archive, nothing goes" "$rc $(there "$P/s1.jsonl") $(there "$P/s1")" "1 kept kept"
+rm -f "$tmp/bin/tar"; hash -r
+disk_run_step transcripts >/dev/null 2>&1
+expect "transcripts: the old session goes, memory stays" "$(there "$P/s1.jsonl") $(there "$P/s1") $(there "$P/memory/m.md")" "gone gone kept"
+a="$(find "$DEPLOYS_CONFIG/disk/backup/transcripts" -name 'transcripts-*.tar.gz' | head -n 1)"
+tar -xzf "$a" -C "$HOME/.claude/projects"
+expect "transcripts: brought back from the archive" "$(cat "$P/s1.jsonl" "$P/s1/subagents/a.jsonl" | tr '\n' ' ')" "one two "
+old "$a"; disk_run_step transcripts >/dev/null 2>&1
+expect "transcripts: an archive older than 7 days goes" "$(there "$a")" gone
+
 # clear caches says when something stayed.
 mkdir -p "$HOME/Library/Caches/locked/inner" "$HOME/Library/Caches/plain"; : > "$HOME/Library/Caches/locked/inner/f"
 chmod 500 "$HOME/Library/Caches/locked/inner"
