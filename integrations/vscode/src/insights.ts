@@ -249,3 +249,22 @@ export function rollbackDryText(name: string, platform: string, d: { known: bool
     ].filter(Boolean).join("\n"),
   };
 }
+
+/**
+ * The lines the deploy question adds from `deploys preview` (risk, what stops it, the rule, the budget, the checklist).
+ * Words from the CLI (reasons, checklist points) are shown as they are: they come from your own settings and repo checks.
+ */
+export function deployPreviewLines(pv: { verdict: string; risk: { level: string; reasons: string[] }; freeze: { denied: boolean; reason: string | null }; rule: { name: string; action: string } | null; budget: { monthlyUsd: number | null; spentUsd: number | null; over: boolean } | null; checklist: string[] } | null): string[] {
+  if (!pv) return [];
+  const out: string[] = [];
+  if (pv.freeze.denied) out.push(t("The deploy window is closed ({0}): the start will be refused.", pv.freeze.reason ?? t("closed time")));
+  if (pv.rule?.action === "hold") out.push(t("Rule \"{0}\" says hold.", pv.rule.name));
+  if (pv.budget?.over) out.push(t("Over the monthly budget: ${0} of ${1} spent.", pv.budget.spentUsd ?? "?", pv.budget.monthlyUsd ?? "?"));
+  const level = pv.risk.level;
+  if (level === "red" || level === "yellow" || level === "green") {
+    const word = level === "red" ? t("high") : level === "yellow" ? t("medium") : t("low");
+    out.push(t("Risk: {0}", word) + (pv.risk.reasons.length ? ` · ${pv.risk.reasons.join(" · ")}` : ""));
+  }
+  if (pv.checklist.length) out.push(t("Your checklist: {0}", pv.checklist.join(" · ")));
+  return out;
+}

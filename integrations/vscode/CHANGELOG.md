@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The deploy question says what `deploys preview` knows: the risk and its reasons, a closed deploy window (the start would be refused), a rule that says hold, an exceeded budget and your checklist. `deployCenter.previewBeforeDeploy` turns it off.
 - Preview, rollback and the commit pin follow what `deploys providers --json` says each platform can do, so a rollback works on every platform that has one (Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean, Coolify, Railway, Heroku, Firebase), not only Vercel and Render.
 - **Preview a Rollback** asks the CLI itself (`deploys rollback <p> --dry-run --json`, only when its help names the option), so it shows the deploy the rollback really picks.
 - **Stop a Running Build**: a building project gets a ⏹ button and a "Stop build…" menu item; it asks first, production stays.
