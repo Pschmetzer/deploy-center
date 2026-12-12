@@ -114,6 +114,7 @@ deploys deploy-changed --skip-failed      # leave out a project whose newest bui
 deploys deploy-changed --between 03:00-05:00 --yes  # outside these local times --yes starts nothing and ends with exit 0
 deploys plan [--when-green] [--skip-failed] [--since 1d]  # the same list with an estimate per build and the sum (starts nothing); --since: only what changed in that time
 deploys status                          # what is building now, and what failed last
+deploys status --watch [--interval 10]  # redraw every 10 s (or --interval, or DEPLOYS_WATCH_EVERY); Ctrl-C ends it
 deploys watch my-project [--timeout 30m] [--interval 6s] [--quiet] [--json]  # follow the newest deploy until live or failed
 deploys watch a --and b --and c            # several at once (six at a time); Ctrl-C stops them all
 deploys logs my-project                 # the end of the newest build log, keys and tokens always masked
@@ -313,6 +314,7 @@ deploys schedule every 30m [--skip-failed]   # deploy-changed --yes every 15 min
 deploys schedule off | status [--json]   # off: the daily and the interval deploy; `status --json` has `every` {minutes, args, scheduled}
 deploys jobs [--json]                    # every background job (auto-deploy, prepare, autoship, prs, autofix, tasks, guard, nightly, morning, repos, rescue, clean, perf, disk, settings backup): on or off, and whether it can deploy or merge
 deploys jobs deploy-every on | off       # one job on or off: runs the job's own command (here `schedule every 1h` and `schedule every off`); all are off until turned on
+deploys prs set cloudResolve on          # conflicts `prs run` cannot resolve here go to a Claude routine (`prs cloud routine <trig_id>`, `prs cloud set-token`, `prs cloud prompt`, `prs cloud status [--json]`; DEPLOYS_PRS_ROUTINE_TOKEN; off by default; [PRS.md](PRS.md))
 deploys speed on | off | status [--json]   # the speed mode for a PR backlog (off by default): rounds without a pause, one worker per repo (as many at once as CPU cores, a lock per repo), no caps; after a round that merged: `deploy-changed --yes --skip-failed` and autofix without caps; waits while memory or swap is tight or the load is above 90 % ([PRS.md](PRS.md))
 deploys speed auto on --threshold 50      # on by itself at 50 pull requests to merge or bring up to date, off again below half; `speed auto off`
 deploys speed focus on --yes             # clear the Mac: the speed job quits Claude (busy sessions get 3 min) and other Claude Code sessions, opens them again when the backlog is worked off; `focus off`, `focus status`, `focus apps <A,B>` ([PRS.md](PRS.md))

@@ -20,6 +20,7 @@ prepare|app.deploycenter.prepare|d|prepare on|prepare off|gets a deploy ready ev
 autoship|app.deploycenter.autoship|d|autoship on|autoship off|deploys the projects and commit patterns set in autoship.json
 speed|app.deploycenter.speed|d|speed on|speed off|the speed mode: parallel PR rounds without a pause, then deploy and autofix (deploys speed)
 prs|app.deploycenter.prs|m|prs schedule on|prs schedule off|resolves conflicts and merges your pull requests every 5 minutes (as prs.json allows)
+prs-cloud|cfg:prs.json:cloudResolve||prs set cloudResolve on|prs set cloudResolve off|conflicts deploys prs cannot resolve on this Mac go to your Claude routine, which merges the base and pushes
 autofix|app.deploycenter.autofix||autofix schedule on|autofix schedule off|hands failed builds to your Claude routine, which opens a fix pull request
 autofix-persist|cfg:autofix-persist.json:on||autofix persist on|autofix persist off|autofix hands a build over again while no fix pull request came in 90 minutes, until it is green
 tasks|app.deploycenter.tasks||tasks schedule on|tasks schedule off|sends your scheduled prompts to a Claude routine

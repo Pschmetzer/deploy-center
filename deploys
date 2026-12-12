@@ -16,7 +16,7 @@
 #   deploys deploy-changed [--yes]            deploy all of those (shows the list without --yes; --dry-run says so too)
 #     [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>]   narrow what it looks at
 #     [--by-rules]                            only what a "deploy" rule matches; "hold" rules always count
-#     [--when-green [--wait 30m] [--strict]]  only commits whose CI passed; waits for running checks
+#     [--when-green [--wait 30m] [--strict]] [--wait-for-window 3h]  only commits whose CI passed; waits for running checks, or for a closed window
 #     [--skip-failed]                         leave out what failed at the commit that would go out (a newer commit still goes)
 #     [--between 03:00-05:00]                 --yes starts nothing outside these local times (a late launchd run after sleep)
 #   deploys plan [--when-green] [--skip-failed] [--since 1d] [--json]      what deploy-changed --yes would start, and an estimate of its cost
@@ -36,7 +36,7 @@
 #   deploys journal report [--month YYYY-MM]  the month as Markdown: results and projects
 #   deploys journal backup [--keep 30] | restore <file|latest> [--yes]   a checked copy in config/backups (a broken chain: exit 1); back in place
 #   deploys metrics [--out <file>]            waiting commits, their age, failures: Prometheus text (a textfile for Grafana)
-#   deploys status [--watch] [--no-github]    what is building or failed (--no-github: no GitHub calls)
+#   deploys status [--watch] [--interval 10] [--no-github]    what is building or failed (--no-github: no GitHub calls)
 #   deploys watch <p> [<id>] [--preview] [--timeout 30m]   follow a deploy until it is live or failed
 #     [--and <p2>]...                         several at once, each line starting with its project
 #   deploys logs <project> [lines] [--id <d>] the end of the newest build log (or of deploy <d>), keys masked
@@ -65,6 +65,7 @@
 #   deploys verify <p> [--path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
 #     [--rollback-after 10] [--no-rollback] [--watch-timeout 30m]   count down, then roll back (Ctrl-C stops it)
 #     [--expect 200|2xx] [--follow]          only that status is healthy; follow up to 3 redirects
+#     [--tries 3] [--every 5] [--need 1] [--max-time 20] [--warmup 30s] [--retry-connrefused] [--match <text>] [--header 'Name: part'] [--cert-days n] [--url <address>]
 #   deploys secrets <project>|--stdin [--json]  added lines that look like a key or token (exit 1: a gate for scripts)
 #   deploys risk <project> [--json]           green/yellow/red for what waits: migrations, lockfiles, config, size
 #   deploys ci <owner/repo> [<ref>] [--wait 30m] [--exit-code]  the CI verdict of a commit: green, pending, red, none
@@ -540,7 +541,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh"; fi
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscheck autofixcfg schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in names ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prscheck autofixcfg schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -3027,7 +3028,7 @@ case "${1:-} ${2:-}" in
   "autoship on") require_write "autoship on" ;;
   "autoship run") ! args_has "--yes" "${@:3}" || args_has "--dry-run -n" "${@:3}" || require_write "autoship run --yes" ;;
   "autofix "|"autofix --"*|"guard "|"guard --"*)
-    args_has "--dry-run --preview" "${@:2}" || require_write "$1" ;;
+    args_has "--dry-run --preview -n" "${@:2}" || require_write "$1" ;;
 esac
 # FEA-110: "--dry-run" for turning auto-deploy on goes only to a provider that says it knows it
 # ("onDryRun": true in its meta). An older provider file ignores the flag and really turns it on,
@@ -3587,17 +3588,17 @@ case "${1:-} ${2:-}" in
     # status [--watch] [--no-github]
     # --no-github leaves GitHub out: what is building needs only the platforms. --watch asks
     # GitHub once, then every tenth round (about every 100 s), not every 10 s.
-    watch=0; nogh=""
-    for a in "${@:2}"; do case "$a" in --watch) watch=1;; --no-github) nogh=1;; *) die "Unknown option $a. Usage: deploys status [--watch] [--no-github] [--json]";; esac; done
+    watch=0; nogh=""; every="${DEPLOYS_WATCH_EVERY:-10}"; shift
+    while [ $# -gt 0 ]; do case "$1" in --watch) watch=1;; --no-github) nogh=1;; --interval) every="${2:-}"; case "$every" in *[!0-9]*) every="" ;; esac; case "$every" in *[1-9]*) ;; *) die "--interval takes seconds, 1 or more";; esac; shift;; *) die "Unknown option $1. Usage: deploys status [--watch] [--interval <s>] [--no-github] [--json]";; esac; shift; done
     if [ "$watch" = 1 ]; then
       # A screen that refreshes is for a person; for a program, ask status --json in a loop.
       [ "$json" = 0 ] || die "--watch draws a table for a person; for JSON, call deploys status --json again each time"
       round=0
       while :; do
         g="$nogh"; [ $((round % 10)) = 0 ] || g=1
+        out="$("$SELF" status ${g:+--no-github} 2>&1)" || true   # asked first, so the old table stays while it loads
         if [ -t 1 ]; then clear 2>/dev/null || true; fi   # a pipe or file gets no control characters
-        if [ -n "$g" ]; then "$SELF" status --no-github || true; else "$SELF" status || true; fi
-        round=$((round + 1)); sleep "${DEPLOYS_WATCH_EVERY:-10}"
+        printf '%s\n' "$out"; round=$((round + 1)); sleep "$every"
       done
     fi
     # What is building right now, on every platform, and what the newest attempt said.
@@ -4357,7 +4358,7 @@ case "${1:-} ${2:-}" in
   "guard "*)
     # guard [--dry-run]: auto-deploy off wherever it is on without a running allowance. For launchd.
     dry=""
-    for a in "${@:2}"; do case "$a" in --dry-run) dry=1;; *) die "Usage: deploys guard [--dry-run] | status [--json] | schedule on|off";; esac; done
+    for a in "${@:2}"; do case "$a" in --dry-run|-n) dry=1;; *) die "Usage: deploys guard [--dry-run] | status [--json] | schedule on|off";; esac; done
     guard_main "$dry" ;;
 
   "ai set-key")
@@ -4511,7 +4512,7 @@ case "${1:-} ${2:-}" in
     dry=""; oplat=""; oname=""; again=""; preview=""; shift
     while [ $# -gt 0 ]; do
       case "$1" in
-        --dry-run) dry=1;;
+        --dry-run|-n) dry=1;;
         --preview) preview=1;;
         --again) again=1;;
         --only) case "${2:-}" in vercel|render) ;; *) die "Usage: deploys autofix --only <vercel|render> <project>";; esac
