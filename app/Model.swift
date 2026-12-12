@@ -93,7 +93,7 @@ struct VercelProject: Decodable {
     let name: String; let auto: Bool; let repo: String?; let ref: String?; let deployable: Bool
     let domain: String?; let lastAt: Double?; let lastState: String?; let headAt: Double?; let headMsg: String?
     let lastSha: String?; let headSha: String?
-    let changed: Bool?; let pendingCommits: Int?; let pendingPRs: Int?; let openPRs: Int?
+    let changed: Bool?; let pendingCommits: Int?; let pendingPRs: Int?; let openPRs: Int?; let pendingList: [ShippedPR]?
     let building: Bool?; let pendingPartial: Bool?; let oldestPendingAt: Double?; let rewritten: Bool?
     let openDrafts: Int?; let openBots: Int?
     let lastMsg: String?
@@ -125,7 +125,7 @@ struct VercelProject: Decodable {
         headSha = l.str("headSha")
         changed = l.bool("changed")
         pendingCommits = l.num("pendingCommits").map { Int($0) }
-        pendingPRs = l.num("pendingPRs").map { Int($0) }
+        pendingPRs = l.num("pendingPRs").map { Int($0) }; pendingList = l.obj("pendingList")
         openPRs = l.num("openPRs").map { Int($0) }
         building = l.bool("building")
         pendingPartial = l.bool("pendingPartial")
@@ -151,7 +151,7 @@ struct RenderService: Decodable {
     let url: String?; let domain: String?; let repo: String?; let ref: String?
     let lastAt: Double?; let lastState: String?; let headAt: Double?; let headMsg: String?
     let lastSha: String?; let headSha: String?
-    let changed: Bool?; let pendingCommits: Int?; let pendingPRs: Int?; let openPRs: Int?
+    let changed: Bool?; let pendingCommits: Int?; let pendingPRs: Int?; let openPRs: Int?; let pendingList: [ShippedPR]?
     let building: Bool?; let pendingPartial: Bool?; let oldestPendingAt: Double?; let rewritten: Bool?
     let openDrafts: Int?; let openBots: Int?
     let lastMsg: String?
@@ -183,7 +183,7 @@ struct RenderService: Decodable {
         headSha = l.str("headSha")
         changed = l.bool("changed")
         pendingCommits = l.num("pendingCommits").map { Int($0) }
-        pendingPRs = l.num("pendingPRs").map { Int($0) }
+        pendingPRs = l.num("pendingPRs").map { Int($0) }; pendingList = l.obj("pendingList")
         openPRs = l.num("openPRs").map { Int($0) }
         building = l.bool("building")
         pendingPartial = l.bool("pendingPartial")
@@ -210,7 +210,7 @@ protocol ProjectRow {
     var repo: String? { get }; var ref: String? { get }; var domain: String? { get }
     var lastAt: Double? { get }; var lastState: String? { get }; var headAt: Double? { get }; var headMsg: String? { get }
     var lastSha: String? { get }; var headSha: String? { get }
-    var changed: Bool? { get }; var pendingCommits: Int? { get }; var pendingPRs: Int? { get }; var openPRs: Int? { get }
+    var changed: Bool? { get }; var pendingCommits: Int? { get }; var pendingPRs: Int? { get }; var openPRs: Int? { get }; var pendingList: [ShippedPR]? { get }
     var building: Bool? { get }; var pendingPartial: Bool? { get }; var oldestPendingAt: Double? { get }; var rewritten: Bool? { get }
     var openDrafts: Int? { get }; var openBots: Int? { get }; var lastMsg: String? { get }; var risk: Risk? { get }
     var latestId: String? { get }; var latestSha: String? { get }
@@ -227,7 +227,7 @@ extension ProjectRow {
              domain: domain, lastAt: date(lastAt), lastState: phase?.lowercased() == "queued" && triggeredSha != nil ? "queued" : lastState,
              headAt: date(headAt), headMsg: headMsg, lastSha: lastSha, headSha: headSha,
              repo: repo, ref: ref, changed: changed, pendingCommits: pendingCommits,
-             pendingPRs: pendingPRs, openPRs: openPRs, lastMsg: lastMsg, openDrafts: openDrafts, openBots: openBots,
+             pendingPRs: pendingPRs, pendingList: pendingList, openPRs: openPRs, lastMsg: lastMsg, openDrafts: openDrafts, openBots: openBots,
              building: building ?? false, pendingPartial: pendingPartial ?? false,
              oldestPendingAt: date(oldestPendingAt), rewritten: rewritten ?? false, risk: risk,
              latestState: latestState, latestId: latestId, latestSha: latestSha,
@@ -330,6 +330,8 @@ struct Item: Identifiable {
     var changed: Bool? = nil
     var pendingCommits: Int? = nil
     var pendingPRs: Int? = nil
+    /// The waiting pull requests by number and title (the script's pendingList, at most 100): what the next deploy takes live.
+    var pendingList: [ShippedPR]? = nil
     var openPRs: Int? = nil
     var lastMsg: String? = nil
     var openDrafts: Int? = nil

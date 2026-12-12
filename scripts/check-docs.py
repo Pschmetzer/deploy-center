@@ -5,6 +5,7 @@
 - man/deploys.1 is what scripts/build-man.py writes from the help and docs/CLI.md
 - every providers/<x>.sh is named on the home page, in llms.txt, SECURITY.md, the plugin listing, the skills and (keychain item) UNINSTALL.md
 - no markdown file has two top-level "# " headings (a docs page becomes one <h1>)
+- warns (does not fail) about a line under "## Unreleased" in CHANGELOG.md longer than 500 characters
     python3 -I scripts/check-docs.py [repo-dir]   exits 1 and lists the problems
 """
 import glob
@@ -131,6 +132,42 @@ for path in sorted(glob.glob(os.path.join(root, "providers", "*.sh"))):
         if os.path.exists(os.path.join(root, rel)) and "deploy-center-" + pid not in read(rel) and pid not in ("render",):
             problems.append(f"{rel}: no keychain item deploy-center-{pid}")
 
+# 7. every setting an integration reads is named in its README (or a docs page): DEPLOYS_*, STATUSPAGE_*, ...
+INTEGRATION_INTERNAL = {  # set by the integration itself, or only for its tests
+    "BADGE_NOW", "DEPLOYS_REPORT_NOW", "DEPLOYS_DIGEST_MAX_BODY", "DEPLOYS_MCP_TEST", "DEPLOYS_WAIT_S", "DIGEST_BOT", "DIGEST_TZ",
+}
+SKIP_DIRS = {"node_modules", "out", ".test-out", "test", "tests", "dist"}
+docs_text = "\n".join(read(os.path.relpath(f, root)) for f in glob.glob(os.path.join(root, "docs", "*.md")))
+for readme in sorted(glob.glob(os.path.join(root, "integrations", "*", "README.md"))):
+    d = os.path.dirname(readme)
+    own = read(os.path.relpath(readme, root))
+    names = {}
+    for dirpath, dirnames, files in os.walk(d):
+        dirnames[:] = [x for x in dirnames if x not in SKIP_DIRS]
+        for f in files:
+            if not (f.endswith((".sh", ".mjs", ".ts", ".js", ".yml", ".yaml")) or f.startswith("Dockerfile")):
+                continue
+            rel = os.path.relpath(os.path.join(dirpath, f), root)
+            for n in re.findall(r"\b((?:DEPLOYS|STATUSPAGE|BADGE|DIGEST)_[A-Z0-9_]*[A-Z0-9])\b", read(rel)):
+                names.setdefault(n, rel)
+    for n, rel in sorted(names.items()):
+        if n not in INTEGRATION_INTERNAL and n not in own and n not in docs_text:
+            problems.append(f"{os.path.relpath(readme, root)}: does not name {n} (read in {rel}); document it, or add it to INTEGRATION_INTERNAL")
+
+# 8. release notes stay readable: they go into the update dialog and the GitHub release as they are
+LONG_ENTRY = 500
+warnings = []
+if os.path.exists(os.path.join(root, "CHANGELOG.md")):
+    unreleased = False
+    for n, line in enumerate(read("CHANGELOG.md").splitlines(), 1):
+        if line.startswith("## "):
+            unreleased = line.strip() == "## Unreleased"
+        elif unreleased and len(line) > LONG_ENTRY:
+            warnings.append(f"warning: CHANGELOG.md:{n}: {len(line)} characters under ## Unreleased "
+                            f"(keep an entry under {LONG_ENTRY}; details belong in the docs)")
+
+for line in warnings:
+    print(line)
 for line in problems:
     print(line)
 print(f"check-docs: {len(problems)} problems")

@@ -70,7 +70,8 @@ Git auto-deploy is off on this project's Vercel/Render. A push does not go live;
         "Bash(deploys guard*)",
         "Bash(deploys autofix*)",
         "mcp__deploys__deploys_deploy",
-        "mcp__deploys__deploys_rollback"
+        "mcp__deploys__deploys_rollback",
+        "mcp__deploys__deploys_cancel"
       ]
     }
   }

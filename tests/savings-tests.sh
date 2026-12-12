@@ -140,5 +140,36 @@ expect "CLI-041: without gh, each GitHub project says so (no stop for all)" \
        PATH="$nogh"; sv_pushes me/app main 0 | jq -r '.error | startswith("counting pushes on GitHub needs gh")'; /bin/rm -rf "$nogh") )" "true"
 # ===== end CLI track =====
 
+# --- reading only, the cache, and narrowing to one project ---
+(
+  unset -f sv_projects; . ./lib/savings.sh
+  all_json() { echo '[{"platform":"render","name":"svc","id":"srv-x","repo":"me/svc","ref":"main"}]'; }
+  rm -f "$CONFIG_DIR/render-off.json"
+  expect "projects: without render-off.json nothing is off" "$(sv_projects | jq -c '.[0].offAt')" "null"
+  [ ! -e "$CONFIG_DIR/render-off.json" ] && ok "projects: render-off.json is not created by a read" || fail "projects" "render-off.json was written"
+  exit "$fails"
+); fails=$?
+
+(
+  SV_CACHE="$tmp/cache"; SV_TTL=600
+  sv_projects() { echo '[{"platform":"vercel","name":"web","id":"web","repo":"me/web","ref":"main","auto":true,"offAt":null},
+                         {"platform":"render","name":"svc","id":"srv-x","repo":"me/svc","ref":"main","auto":true,"offAt":null}]'; }
+  sv_pushes() { echo "$1" >> "$tmp/pushes.log"; echo '{"basis":"pushes","list":[]}'; }
+  sv_builds() { echo '{"minutes":[2],"built":[],"full":true}'; }
+  sv_costs() { echo null; }
+  : > "$tmp/pushes.log"
+  sv_facts simulate 30 >/dev/null; second="$(sv_facts simulate 30)"
+  expect "cache: the second run reads nothing again" "$(grep -c . "$tmp/pushes.log")" "2"
+  expect "cache: the age of what was reused is in the document" "$(echo "$second" | jq '.cachedAt != null')" "true"
+  sv_facts simulate 7 >/dev/null
+  expect "cache: another window is read anew" "$(grep -c . "$tmp/pushes.log")" "4"
+  rm -rf "$SV_CACHE"; : > "$tmp/pushes.log"
+  one="$(SV_ONLY_PROJECT=svc; sv_facts simulate 30 | sv_simulate_from)"
+  expect "--project: only its pushes are read, only its row" "$(cat "$tmp/pushes.log"):$(echo "$one" | jq -c '[.projects[].name, .filter.project]')" 'me/svc:["svc","svc"]'
+  expect "--project: an unknown name is said, not an empty report" "$( (savings_main simulate --project nope) 2>&1 | grep -c 'No project matches --project nope')" "1"
+  expect "--platform: narrows the text report" "$(savings_main simulate --platform render | grep -c '(vercel)')" "0"
+  exit "$fails"
+); fails=$?
+
 echo
 [ "$fails" = 0 ] && echo "All savings tests passed." || { echo "$fails savings tests failed."; exit 1; }

@@ -1,0 +1,51 @@
+# Integrationen
+
+Die deutsche Fassung von [README.md](README.md). Die Seiten der einzelnen Integrationen sind englisch.
+
+Kleine Erweiterungen, die die `deploys`-CLI aufrufen. Jede liest nur. Ausnahmen sind die GitHub Action, wenn ein
+Workflow `deploy: true` setzt (auch der Freigabe-Workflow des Digests, nachdem ein Mensch freigegeben hat), der MCP-Server, wenn er mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` gestartet wird, und die Raycast-Erweiterung, nachdem du einen Deploy bestätigt hast. Auto-Deploy
+bleibt aus: Nichts hier deployt, ohne dass ein Mensch darum bittet.
+
+| Ordner | Was er tut |
+|---|---|
+| [action/](action/) | Eine GitHub Action, die auflistet, was Änderungen hat (`deploys changed --json`), und nur mit `deploy: true` deployt. Dabei ist ein Beispiel-Workflow für eine `[deploy]`-Markierung im Commit. |
+| [hooks/](hooks/) | Ein git-`pre-push`-Hook. Er warnt, wie viele Builds ein Push bei Projekten starten würde, die noch bei jedem Push deployen. |
+| [badge/](badge/) | Ein SVG-Badge je Projekt, zum Beispiel `deployed · 3 d ago · 4 commits waiting`. Kein Server nötig. |
+| [statuspage/](statuspage/) | Eine statische Seite „was ging wann raus“ (`index.html`, ein Atom-Feed, `status.json`) für die Projekte, die du angibst, wahlweise mit einer Prüfung der Website. Jeder statische Host reicht. |
+| [notify/](notify/) | Eine tägliche Zusammenfassung („heute live / wartet“) an einen oder mehrere Webhooks: Discord, Slack-kompatibel (Mattermost, Rocket.Chat), ntfy, Telegram, Microsoft Teams, Google Chat, Matrix hookshot, Pushover oder dein eigenes jq-Template; `--event` meldet einen Deploy als Slack-Blöcke, Discord-Embed oder Teams Adaptive Card mit Status, Dauer, Link und einem Hinweis zum Rollback; E-Mail über SMTP; `watch.sh` meldet jeden Deploy, sobald er im Journal endet, je Projekt und Ereignis an das passende Ziel, mit Ruhezeiten und gebündelten Serien. |
+| [claude-code/](claude-code/) | Ein Claude-Code-Plugin: ein Skill, `/deploys-*`-Befehle und eine Erinnerung nach `git push`, die nur liest. Es deployt erst, wenn du ja sagst. Installieren: `/plugin marketplace add Pschmetzer/deploy-center`, dann `/plugin install deploy-center@deploy-center`. Siehe [docs/CLAUDE-CODE.de.md](../docs/CLAUDE-CODE.de.md). |
+| [mcp/](mcp/) | Ein MCP-Server für KI-Coding-Agenten (Claude Code, Claude Desktop, Cursor, VS Code). Werkzeuge, die nur lesen: was wartet, was baut, Release Notes, Logs, das Journal (Suche, Prüfung der Kette) und eine Vorschau auf den Rollback; Deploy und Rollback eines Projekts nur mit `DEPLOYS_MCP_ALLOW_DEPLOY=1`. |
+| [raycast/](raycast/) | Eine Raycast-Erweiterung: Waiting Deploys, Deploy Status, Deploy Costs, Rollback Preview, Deploy All Changed, Deploy Project und eine Zahl in der Menüleiste. Sie deployt erst nach einer Bestätigung. Noch nicht im Raycast Store ([PUBLISHING.md](raycast/PUBLISHING.md)). |
+| [alfred/](alfred/) | Alfred-Script-Filter: Projekte, die bauen, fehlgeschlagen sind oder warten (↵ zeigt eines in Deploy Center, ⌘↵ öffnet seine Website), die Kosten des nächsten Deploys und eine Vorschau auf den Rollback. Nur lesend. |
+| [vscode/](vscode/) | Eine VS-Code-Erweiterung, auch für Cursor und Windsurf (Open VSX): `⏳ 3 waiting` in der Statusleiste für das Repo dieses Ordners, ein Projektbaum, Deploy mit Bestätigung, das Build-Log und „Copy for AI“. Deployt erst nach einem Klick und einer Bestätigung. |
+| [digest/](digest/) | Ein täglicher Überblick über das, was wartet, Commits von Agenten und von Menschen getrennt, als Markdown, als Issue und als Webhook-Nachricht. Ein Mensch gibt mit einem Knopf oder dem Label `deploy-approved` frei; ein Beispiel-Workflow deployt dann nur die freigegebenen Projekte. |
+| [docker/](docker/) | Ein Linux-Image mit `deploys` und seinen Werkzeugen, für CI. |
+| [VERIFY.de.md](VERIFY.de.md) | Wie du ein Release prüfst: SHA-256, `codesign`, `spctl`. |
+
+Tests: `integrations/tests/run.sh`. Sie nutzen ein Ersatz-`deploys`, -`curl` und -`gh` und brauchen deshalb
+weder Netz noch Konten. Die MCP-Tests brauchen außerdem `node` und `npm ci` in `mcp/`, die Tests der Action
+und des Freigabe-Workflows `ruby` und die VS-Code-Tests `npm ci` in `vscode/`; jeder Teil meldet
+`skip …`, wenn sein Werkzeug fehlt.
+
+## Was getestet wird und was nicht
+
+| Erweiterung | Hier getestet (mit Ersatz, ohne Netz) | Vom Projekt nicht getestet |
+|---|---|---|
+| MCP-Server | jedes Werkzeug, die eigene Bestätigung des Servers (ja, nein, abbrechen, kein Häkchen, keine Elicitation), Grenzen, Zeitlimits, Maskieren | ein echter Deploy über jeden Host (Claude Code, Claude Desktop, Cursor, VS Code) |
+| Action | die Skripte der Schritte (changed, only/exclude, Probelauf, Deploy, auf Builds warten, Risiko-Sperre, Prüfung der Einrichtung) | ein Lauf auf GitHubs Runnern gegen echte Konten |
+| Digest und Freigabe-Workflow | die Skripte, die Texte von Issue und Nachricht, die Prüfung der Freigabe | ein Lauf auf GitHub und eine echte Nachricht |
+| Notify, Badge, Statusseite | die Texte, Payloads, Dateien und Fehlerfälle | eine echte Nachricht, eine veröffentlichte Seite |
+| Claude-Code-Plugin | der Hook (welche Befehle zählen), die Dateien mit `claude plugin validate`, wenn installiert | eine Sitzung gegen echte Konten |
+| pre-push-Hook | welche Pushes Builds starten, die Zeitlimits | — |
+| VS-Code-Erweiterung | der CLI-Aufruf, das Modell, das Maskieren, die Eingrenzung; der Controller gegen ein Ersatz-`vscode` (Bestätigung, doppelter Start, ein Repo deployen, Fehler, Copy for AI) | in einem echten Editor (kein Lauf mit `@vscode/test-electron`) |
+| Raycast-Erweiterung | Typprüfung, Lint; die Log-Regeln sind dieselben wie bei VS Code | die Befehle in Raycast |
+| Alfred-Filter | die JSON-Einträge, die Sortierung, die Suche, eine CLI, die fehlschlägt, die Prüfung der Namen | in Alfred |
+| Docker-Image | baut und führt `doctor` aus (von Hand) | ein Lauf gegen echte Konten |
+
+## Jedes Projekt lesen
+
+Badge, Notify, die Statusseite und der Hook brauchen jedes Projekt, auch die, die auf dem neuesten Stand
+sind. Das ist `deploys list --json`: jeder Provider, der an und eingerichtet ist (siehe [lib/projects.sh](lib/projects.sh)).
+Render wird nur gelesen, wenn ein Schlüssel da ist, in `RENDER_API_KEY` oder im Schlüsselbund des Macs. Ist der
+Render-Schlüssel falsch oder abgelaufen, schlägt `deploys render list --json` innerhalb einer Minute fehl und sagt das
+(HTTP 401/403). Setz einen funktionierenden Schlüssel oder entferne den falschen.
