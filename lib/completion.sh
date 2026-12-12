@@ -52,7 +52,7 @@ digest:--days --json --no-savings --format
 morning:--hours --json --no-notify --no-file --offline
 autoship:--dry-run --yes --json
 preview:--json
-timeline:--days --project --limit --json
+timeline:--days --project --limit --platform --tz --json
 recovery:--days --project --json
 health:--days --project --no-ci --json
 weeks:--days --project --by-project --json
