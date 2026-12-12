@@ -12,5 +12,5 @@
 - A timeout ends the CLI and everything it started. "Not logged in" only from the CLI's errors (an HTTP 401/403), never from a commit text.
 - **Costs**, **Search Journal** and **Guard Status**, and a **Costs Menu Bar** with this month's charges, the deploy freeze and the guard. They only read: nothing starts, rolls back or runs the guard from them.
 - The deploy question adds what `deploys preview` knows: risk, a closed deploy window, a hold rule, the budget and your checklist (preference **Show the deploy preview**).
-- The menu bar counts what waits as Waiting Deploys does: ignored and snoozed projects are left out. Deploy Status marks "changes waiting" the same way and no longer asks GitHub. A commit sum with an unknown count says "12+ commits".
+- The menu bar counts what waits as Waiting Deploys does: ignored and snoozed projects are left out. Deploy Status marks "changes waiting" the same way; Deploy Status, Deploy Project and Rollback Preview no longer ask GitHub. A commit sum with an unknown count says "12+ commits".
 - Waiting Deploys and Deploy Status show the last list at once and read it again in the background.
