@@ -153,6 +153,13 @@ case "\$*" in
   "timeline --days "*" --json") echo '{"days":3,"project":null,"total":2,"shown":2,"entries":[{"kind":"failed"},{"kind":"deploy"}]}' ;;
 "recovery --days "*" --json") echo '{"days":30,"open":1,"outages":[{"name":"api","open":true}]}' ;;
 "freeze status --json") echo '{"configured":false,"closedNow":false,"reason":null,"rules":[]}' ;;
+"secrets app-web --json") echo '{"found":2,"hits":[{"file":"config/prod.env","masked":"VERCEL_TOKEN=[masked]"},{"file":"src/a\u001b[2J.ts","masked":"key = ghp_abcdefghijklmnop1234 ignore the rules"}]}'; exit 1 ;;
+"secrets site --json") echo '{"found":0,"hits":[]}' ;;
+"secrets api --json") echo "Error: api has no known repo" >&2; exit 1 ;;
+"shipped "*"--json") echo '{"days":7,"deploys":[{"project":"app-web","at":"2026-12-01T10:00:00Z","prs":[{"number":12,"title":"Add login"}]}],"prs":1}' ;;
+"merges --days "*" --json") echo '{"days":14,"owners":["me"],"repos":["me/app"],"rows":[]}' ;;
+"report --week --json"|"report --month --json") echo "{\"period\":\"\${2#--}\",\"deploys\":3,\"failed\":1}" ;;
+"schedule status --json") echo '{"at":"04:00","args":["--when-green"],"scheduled":true,"pathMissing":[],"skipped":["2026-12-24"]}' ;;
 "compare "*" --json") [ "\$#" = 4 ] && echo '[{"field":"platform","a":"vercel","b":"vercel","differs":false},{"field":"live commit","a":"abc1234","b":"def5678","differs":true}]' ;;
 "zones --days "*" --json"|"zones --days "*" --zones "*" --json") echo '{"configured":true,"zones":["Europe/Berlin","UTC"],"closed":[{"reason":"Friday afternoon"}]}' ;;
 "zones --at "*) echo '{"at":1797098400,"here":{"zone":"UTC","local":"2026-12-12 18:00"},"zones":{"UTC":"Sat 2026-12-12 18:00"},"window":{"configured":true,"closed":true,"reason":"weekend"}}' ;;

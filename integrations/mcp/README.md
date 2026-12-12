@@ -105,6 +105,11 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_digest(days?)` | `deploys digest --days <n> --json` | The last N days (default 7) from the journal: deploys, failures and their rate, rollbacks, forced starts, busiest day, estimated saving. Read-only. |
 | `deploys_freeze()` | `deploys freeze status --json` | Are deploys closed now by the closed times of `window.json`, and which times are set. Read-only: no time is added or removed. |
 | `deploys_compare(a, b)` | `deploys compare <a> <b> --json` | Two projects side by side (staging and production): platform, branch, auto-deploy, live commit, state, age, and which rows differ. Read-only. |
+| `deploys_secrets(project)` | `deploys secrets <project> --json` | Added lines in what waits to go live that look like a key or token: file and masked line, never the secret. Exit 1 (found) is an answer. Read-only. |
+| `deploys_shipped(project?, days?)` | `deploys shipped [<project>] --days N --json` | Which pull requests each deploy took live (1–366 days, default 7), from the journal. |
+| `deploys_merges(days?, owners?)` | `deploys merges --days N [--owner o]… --json` | Pull requests merged a day per owner and repo and how many went live (1–90 days, GitHub search, cached; the longer timeout). |
+| `deploys_report(period?)` | `deploys report --week\|--month --json` | The week or month from the journal: deploys, failures, build minutes, savings, slowest builds. |
+| `deploys_schedule()` | `deploys schedule status --json` | The daily deploy run: its time (null = off), options, launchd job, skipped days. Read-only; changing it stays with the human. |
 | `deploys_zones(days?, at?, date?, zones?)` | `deploys zones --json` | The deploy window's closed times for the next 1–31 days in up to 6 time zones side by side; with `at`, one time in every zone and whether the window is open. |
 | `deploys_oncall(date?, list?)` | `deploys oncall [at <date>\|list] --json` | Who is on call today, on a day, or the coming entries. Read-only: nobody is set or swapped. |
 | `deploys_owners()` | `deploys owners list --json` | Who looks after which project. Read-only. |

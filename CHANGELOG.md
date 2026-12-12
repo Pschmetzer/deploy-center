@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- MCP server: five more read-only tools: `deploys_secrets` (keys or tokens in what waits to go live, masked; the ship-check prompt uses it), `deploys_shipped`, `deploys_merges`, `deploys_report` and `deploys_schedule`.
 - MCP: five more read-only tools: `deploys_compare` (two projects side by side), `deploys_zones` (the deploy window in the team's time zones), `deploys_oncall`, `deploys_owners` and `deploys_limits`.
 - `scripts/check-docs.py` warns about a line under `## Unreleased` in CHANGELOG.md longer than 500 characters, so the release notes in the update dialog stay readable
 - MCP server: `deploys_insight(report, days?, project?)` gives agents the journal's analyses: failing, flaky, slow builds, build times, best time, overdue, outages, pairs, bursts, by platform, after hours, SLO, trend and heatmap. Read-only and offline.
