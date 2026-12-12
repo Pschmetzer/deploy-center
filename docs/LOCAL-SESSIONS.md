@@ -103,7 +103,28 @@ Done is judged conservatively. A session counts as done only when:
 - its summary is not `review_ready` or `blocked`.
 
 A process that is alive but idle does not keep a session from being done (the app keeps processes of open sessions
-around). A completed session without a pull request is only shown as idle after `idleHours` (24).
+around). A completed session without a pull request is only shown as idle after `idleHours` (default 4; set it in
+`desktop-sessions.json` or per call with `--idle-hours N`).
+
+### Ending finished sessions (with your yes)
+
+The Claude app's own auto-archive is not reliable when you switch accounts, so Deploy Center looks at the files of
+every account on this Mac. A session is a **candidate** when it has been idle for `idleHours` (4 by default, the later
+of its last activity and its transcript) and it is either done (every pull request merged or closed) or has no pull
+request and no live process. It is never a candidate while it is running, waiting on you, pinned (if the file says so),
+holding an open pull request, stopped (limit, error, cut off) or showing a tool call without its result.
+
+- `deploys desktop-sessions [--json] [--idle-hours N]` lists them (`candidates` in the JSON: account label, title,
+  folder, pull requests, last activity, pid).
+- MCP: `deploys_desktop_sessions` lists them, read-only. `deploys_desktop_close` (with `DEPLOYS_MCP_SESSION_CONTROL=1`)
+  ends them after the server itself asked the human.
+- `deploys desktop-sessions close [--idle-hours N] [--yes]` ends the process of each candidate that still runs (SIGTERM,
+  after checking again that the pid is still that session's process). Without `--yes` it only lists. The menu has
+  "End finished sessions" and asks first.
+
+Ending only stops the process, which frees memory. It never writes the app's JSON and never sets `isArchived`:
+archiving in the sidebar stays with the Claude app. There is no timer, LaunchAgent or loop; nothing runs unless you
+(or a client you confirmed) ask.
 
 Where it reads: `~/Library/Application Support/Claude/claude-code-sessions/<account>/<org>/local_*.json`, one file
 per desktop session (title, folder, branch, pull requests, last activity, archived or not). Only `local_*.json` is

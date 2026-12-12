@@ -3,13 +3,33 @@
 ## Unreleased
 
 - Claude Code sessions window: dir:<text> in the search looks only at the folder name.
+- Large files & apps: `deploys disk large` lists the biggest files under the home folder (kind, folder, last opened) and `deploys disk apps` every app with its size, last use, "unused 90 days", "installed twice" and its caches outside the bundle; nothing is deleted. In Free Disk Space: a new section with the tabs "Large files" and "Apps", thumbnails and app icons, filters by kind and folder, size bars, "Show in Finder" and "Move to Trash …" with a question (to the Trash, never deleted for good; an app bundle is never changed). The perf agent refreshes both once a day at the lowest priority
+- A production deploy refused for missing approvals is written to the journal as skipped (with the approvals it has and needs, the commit and the pull request) instead of as a failed start, and `integrations/notify/watch.sh` posts it to the chat as the new event `approval` with the pull request as the button, once a day per commit. Routes can pick it (`"events": ["approval"]`).
+- `deploys digest` (and `notify.sh --digest`) says who started the deploys ("By: dev-one (5), dev-two (2, 1 failed)") and, from the team journal, how many were approved and by whom, how many were forced past their approvals, and how many approvals were asked for.
+- Team: ask for an approval from the chat. `deploys team ask <project>` says what a production deploy still needs (commit, approvals had and needed, the pull request to approve) and journals the ask; `integrations/notify/notify.sh --ask <project>` posts it to Slack, Teams, Discord, Telegram, ntfy or e-mail with the pull request as the button. Nothing is deployed by either.
+- Pushover: the app token and user key no longer appear among jq's process arguments when a message is sent.
+- `integrations/notify/watch.sh`: `DEPLOYS_NOTIFY_REMIND_HOURS=24` reminds once of each project whose commits have waited longer than 24 hours (event `waiting`, routable, held in quiet hours).
+- `integrations/notify/watch.sh` knows two more events: `failed-twice` (a project failed again; the message says how many in a row) and `slower` (a build more than 40 % over its usual time, as `deploys slowbuilds` sees it). Routes and quiet-hours exceptions can pick them.
+- `integrations/notify/watch.sh` posts each deploy that ended since its last run (from the journal) to Slack, Teams, Discord, Telegram, ntfy or e-mail: routed per project and per event (`notify-routes.json` names variables, never URLs), held back in quiet hours and sent together after them, a burst of 3 or more as one list.
+- `deploys desktop-sessions` lists finished, idle Claude desktop sessions of every account (done, or no pull request and no process; idle 4 h by default, `--idle-hours N`; never running, waiting, pinned or with an open pull request). `deploys desktop-sessions close [--yes]`, the MCP tools `deploys_desktop_sessions` (read-only) and `deploys_desktop_close` (the server asks the human) and a menu entry end their processes after a confirmation. Nothing is archived and the app's files are not touched; no timer ([docs/LOCAL-SESSIONS.md](docs/LOCAL-SESSIONS.md)).
+
+- Who deployed what: journal lines written by `deploys` name who ran it (`by`: `DEPLOYS_BY`, else the cached GitHub login, else the account); `deploys timeline` shows it, and `deploys history` has a BY column for Vercel and Netlify.
+- `integrations/notify/notify.sh --digest [--days 7]` posts the journal digest (`deploys digest`: deploys, failures, projects, latest failures, on call, savings) to Slack, Teams, Discord, Telegram, ntfy or e-mail, for a daily or weekly post.
+- Notifications by e-mail: `integrations/notify` sends over SMTP (`smtps://` or `smtp://` with STARTTLS, the login only on curl's stdin) to `DEPLOYS_NOTIFY_MAIL_TO`. A deploy event can name who started it (`"by"`), shown as "Started by" in Slack, Teams, Discord, ntfy, Telegram and e-mail.
+- Team: a shared deploy freeze in `deploy-center.json` (`"freeze": [{"from": "2026-12-20", "to": "2027-01-06", "reason": "Holidays"}]`, at the top or per project, dates or times, a zone): every Mac that reads the file refuses deploys inside it, `--force "why"` goes through and is journaled. Freezes add up; a Mac can add one, not lift one.
+- Team: approvals can expire. `"approvalsValidHours": 24` in `deploy-center.json` counts a review or label for 24 hours after it was given; an older one is named in the refusal ("Ask again"). A Mac can shorten the hours, not lengthen them; the team journal keeps when each approval was given and which had expired.
+- Vercel and Render showed as off and the window stayed empty when no providers file existed (macOS bash). Fixed.
+- `deploys disk clear hf-old`: deletes revisions in the Hugging Face hub cache that no ref points to, with the blobs only they use; the current revision of each model stays. The plan (`--json`) lists the models and GB. In Free Disk Space: "Old model revisions (Hugging Face)", with confirmation
 - Claude Code sessions window: is:named in the search finds sessions with an own name.
+- The app's Claude Code session lines (local every minute, desktop every 5 minutes) and the deploy-freeze footer also ask less often on battery in the background and while the Mac is overloaded, like the main refresh
 - Main list: ⌥⌘D opens the dashboard of the highlighted row at its host.
 - Main list: ⌥⌘X turns "Critical" on or off for the highlighted row.
 - Claude Code sessions window: "Unpin all …" unpins every pinned session after a question.
+- `deploys changed` and `status` start fewer processes per repo: the parallel GitHub readers name their files and keys without a subshell (forks for 200 projects: 6170 → 4820)
 - Claude Code sessions window: with a search, "3 of 8" next to the field says how many sessions it finds.
 - Claude Code sessions window: "Just ended" names the last step before a session ended.
 - Claude Code sessions window: the totals under the list also add up the steps of all sessions.
+- `man deploys` lists `deploys report` again and names `DEPLOYS_DISK_DUPES_TIMEOUT` and `DEPLOYS_CONTROL_QUIET`.
 - Claude Code sessions window: "Just ended" can copy the commands to resume all of them at once.
 - Claude Code sessions window: sort "Most steps first".
 - Claude Code sessions window: tool:bash in the search finds sessions whose last step was that tool.

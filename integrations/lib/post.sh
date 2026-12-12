@@ -16,6 +16,9 @@
 # plain:    {"text": ...} only, no blocks (Mattermost, Rocket.Chat, Zulip-style hooks)
 # Pushover: DEPLOYS_PUSHOVER_TOKEN (the app) and DEPLOYS_PUSHOVER_USER (you); the URL is
 #           https://api.pushover.net/1/messages.json
+# email:    an smtps:// (or smtp://, sent with STARTTLS) URL, with the login in it:
+#           smtps://user:password@smtp.example.com:465. DEPLOYS_NOTIFY_MAIL_FROM (one address) and
+#           DEPLOYS_NOTIFY_MAIL_TO (addresses, comma-separated). The URL goes to curl on stdin like a webhook's.
 
 # The destination URLs, one per line: DEPLOYS_NOTIFY_URL, DEPLOYS_NOTIFY_URLS (comma-separated) and the
 # first line of DEPLOYS_NOTIFY_URL_FILE. The file keeps the URL (a secret) out of a plist or crontab; it
@@ -36,6 +39,7 @@ webhook_urls() {
 webhook_format() {
   local host
   [ -n "${DEPLOYS_NOTIFY_FORMAT:-}" ] && { echo "$DEPLOYS_NOTIFY_FORMAT"; return; }
+  case "$1" in smtp://*|smtps://*) echo email; return ;; esac
   host="$(printf '%s' "$1" | sed -E 's#^[a-zA-Z]+://([^/:?]+).*#\1#')"
   case "$host" in
     discord.com|*.discord.com|discordapp.com|*.discordapp.com) echo discord ;;
@@ -67,6 +71,7 @@ webhook_body() {
     slack)    text="$(cut_text "$text" 25000)" ;;
     matrix)   text="$(cut_text "$text" 15000)" ;;
     plain)    text="$(cut_text "$text" 15000)" ;;
+    email)    text="$(cut_text "$text" 50000)" ;;
   esac
   case "$format" in
     discord)  WEBHOOK_TYPE="application/json"
@@ -118,14 +123,103 @@ webhook_body() {
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" "{text:\$t, url:\$u, label:\$l} | ${DEPLOYS_NOTIFY_TEMPLATE}")" \
                 || { echo "DEPLOYS_NOTIFY_TEMPLATE is not a valid jq program, or it failed on {text, url, label}" >&2; return 1; }
               [ -n "$WEBHOOK_BODY" ] || { echo "DEPLOYS_NOTIFY_TEMPLATE printed nothing" >&2; return 1; } ;;
-    *) echo "Unknown DEPLOYS_NOTIFY_FORMAT: $format (discord, slack, ntfy, telegram, teams, googlechat, matrix, pushover, plain, custom)" >&2; return 1 ;;
+    email)    WEBHOOK_TYPE="message/rfc822"
+              mail_message "$text" "$link" "$label" || return 1 ;;
+    *) echo "Unknown DEPLOYS_NOTIFY_FORMAT: $format (discord, slack, ntfy, telegram, teams, googlechat, matrix, pushover, plain, email, custom)" >&2; return 1 ;;
   esac
+}
+
+# An e-mail address list as SMTP takes it: one address per line. Plain addresses only (no names, no
+# quotes), so nothing in DEPLOYS_NOTIFY_MAIL_FROM / _TO can add a header or a recipient of its own.
+mail_addresses() {  # mail_addresses <variable name> <value> [one]
+  local name="$1" v="$2" one="${3:-}" a n=0 out=""
+  [ -n "$v" ] || { echo "E-mail needs $name" >&2; return 1; }
+  case "$v" in *[[:cntrl:]]*) echo "$name has a line break or another control character" >&2; return 1 ;; esac
+  while IFS= read -r a; do
+    a="$(printf '%s' "$a" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+    [ -n "$a" ] || continue
+    printf '%s' "$a" | grep -Eq '^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$' \
+      || { echo "$name: \"$a\" is not a plain e-mail address (name@example.com)" >&2; return 1; }
+    n=$((n + 1)); out="$out$a
+"
+  done <<EOT
+$(printf '%s' "$v" | tr ',' '\n')
+EOT
+  [ "$n" -gt 0 ] || { echo "E-mail needs $name" >&2; return 1; }
+  [ -z "$one" ] || [ "$n" = 1 ] || { echo "$name takes one address" >&2; return 1; }
+  [ "$n" -le 20 ] || { echo "$name: at most 20 addresses" >&2; return 1; }
+  printf '%s' "$out"
+}
+
+# The whole message (headers and text, CRLF line ends) in $WEBHOOK_BODY. The subject is the first line of the
+# text (120 characters at most): plain when it is printable ASCII, else encoded (RFC 2047) in words of 11 characters,
+# each under the 75 an encoded word may have, so an umlaut cannot break the header.
+mail_message() {
+  local text="$1" link="${2:-}" label="${3:-Open}" from to subj dom mid
+  from="$(mail_addresses DEPLOYS_NOTIFY_MAIL_FROM "${DEPLOYS_NOTIFY_MAIL_FROM:-}" one)" || return 1
+  to="$(mail_addresses DEPLOYS_NOTIFY_MAIL_TO "${DEPLOYS_NOTIFY_MAIL_TO:-}")" || return 1
+  from="$(printf '%s' "$from" | head -n 1)"; dom="${from#*@}"
+  subj="$(jq -rn --arg t "$text" '($t | split("\n")[0] | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:120]) as $s
+    | (if $s == "" then "Deploy Center" else $s end)
+    | if test("^[\\x20-\\x7e]*$") then . else [range(0; length; 11) as $i | .[$i:$i + 11] | "=?UTF-8?B?\(@base64)?="] | join("\n ") end')"
+  mid="$(date -u +%Y%m%d%H%M%S).$$.${RANDOM}@$dom"
+  [ -z "$link" ] || text="$text
+
+$label: $link"
+  WEBHOOK_BODY="$(
+    printf 'From: Deploy Center <%s>\n' "$from"
+    printf 'To: %s\n' "$(printf '%s' "$to" | paste -sd, - | sed 's/,/, /g')"
+    printf 'Subject: %s\n' "$subj"
+    printf 'Date: %s\n' "$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')"
+    printf 'Message-ID: <%s>\n' "$mid"
+    printf 'MIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nAuto-Submitted: auto-generated\n\n'
+    printf '%s\n' "$text"
+  )"
+  # CRLF line ends, as SMTP wants them (awk: BSD sed on macOS reads \r in a replacement as a plain r).
+  WEBHOOK_BODY="$(printf '%s\n' "$WEBHOOK_BODY" | awk '{ printf "%s\r\n", $0 }')"
+}
+
+# Sends $WEBHOOK_BODY (a whole message from mail_message) over SMTP. smtps:// is TLS from the start;
+# smtp:// must switch to TLS (STARTTLS, --ssl-reqd), except to this machine (a local relay). The URL with
+# the login, sender and recipients go to curl on stdin, never on its command line.
+mail_send() {
+  local url="$1" f h tls="" rc=0 from to a
+  case "$url" in
+    smtps://*) ;;
+    smtp://*) h="${url#smtp://}"; h="${h%%[/?#]*}"; h="${h##*@}"
+      case "$h" in localhost|localhost:*|127.0.0.1|127.0.0.1:*|\[::1\]|\[::1\]:*) ;; *) tls='ssl-reqd' ;; esac ;;
+    *) echo "E-mail: the URL must start with smtps:// or smtp://" >&2; return 1 ;;
+  esac
+  case "$url" in *'"'*|*'\'*|*$'\n'*|*[[:space:]]*) echo "The SMTP URL has characters a URL cannot have" >&2; return 1 ;; esac
+  from="$(mail_addresses DEPLOYS_NOTIFY_MAIL_FROM "${DEPLOYS_NOTIFY_MAIL_FROM:-}" one)" || return 1
+  to="$(mail_addresses DEPLOYS_NOTIFY_MAIL_TO "${DEPLOYS_NOTIFY_MAIL_TO:-}")" || return 1
+  f="$(umask 077; mktemp)" || return 1
+  # Ctrl-C or a timeout kill must not leave the message in $TMPDIR (as in webhook_send); the caller's traps come back after.
+  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
+  WEBHOOK_TMP="$f"
+  trap 'rm -f "$WEBHOOK_TMP" "$WEBHOOK_TMP.err"; exit 130' INT
+  trap 'rm -f "$WEBHOOK_TMP" "$WEBHOOK_TMP.err"; exit 143' TERM
+  printf '%s' "$WEBHOOK_BODY" > "$f"
+  { printf 'url = "%s"\n' "$url"; [ -z "$tls" ] || printf '%s\n' "$tls"
+    printf 'mail-from = "%s"\n' "$from"
+    while IFS= read -r a; do [ -z "$a" ] || printf 'mail-rcpt = "%s"\n' "$a"; done <<<"$to"; } \
+    | curl -g -sS -K - --connect-timeout 10 --max-time 30 -T "$f" 2>"$f.err" || rc=$?
+  # -g: a [ or { in the URL is no curl range. And curl may name the URL in an error: what it says is shown without a login (user:password@) in it.
+  if [ -s "$f.err" ]; then sed -E 's#(smtps?://)[^@/[:space:]]*@#\1[login hidden]@#g' "$f.err" | head -n 3 >&2; fi
+  rm -f "$f" "$f.err"
+  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
+  [ "$rc" = 0 ] || echo "E-mail not sent (curl exit $rc): check the SMTP URL, the login and the addresses" >&2
+  return "$rc"
 }
 
 # One finished deploy as a rich message: Slack blocks, a Discord embed, a Teams Adaptive Card; every other format
 # gets the same facts as text. The event is JSON:
 #   {"project":"web", "status":"live|failed|building|rolledback", "platform":"vercel", "duration":125,
-#    "commit":"abc1234", "url":"https://…"}      (project and status are required; duration in seconds)
+#    "commit":"abc1234", "by":"dev-one", "url":"https://…"}   (project and status are required; duration in
+#    seconds; "by" is who started it: a login or a name; optional "failedInARow" (a count) and "usualDuration"
+#    (seconds) add the facts "In a row" and "Usually ... slower")
+#    Status "approval" (a deploy refused until someone approves it) takes "approvalsHave" and "approvalsNeeded"
+#    (the fact "Approvals: 0 of 1"); its url is the pull request to approve.
 # Its link ("url") wins over the link argument. Nothing here deploys or rolls back: for a live or failed deploy the
 # message carries a rollback HINT (the commands to look and decide), as text. DEPLOYS_LANG=de for German.
 # Sets $WEBHOOK_BODY and $WEBHOOK_TYPE like webhook_body; returns 1 with a message for a bad event.
@@ -135,28 +229,47 @@ webhook_event_body() {
     def pad: tostring | if length < 2 then "0" + . else . end;
     def dur: floor as $s | if $s >= 3600 then "\($s / 3600 | floor) h \(($s % 3600) / 60 | floor | pad)"
       elif $s >= 60 then "\($s / 60 | floor) min \($s % 60 | pad) s" else "\($s) s" end;
-    (if $lang == "de" then {live:"Live", failed:"Fehlgeschlagen", building:"Baut", rolledback:"Zurückgerollt",
-        project:"Projekt", status:"Status", duration:"Dauer", commit:"Commit", platform:"Plattform",
+    (if $lang == "de" then {live:"Live", failed:"Fehlgeschlagen", building:"Baut", rolledback:"Zurückgerollt", waiting:"Wartet", approval:"Freigabe gesucht",
+        waits:"wartet", waitfor:"Wartet seit", awaits:"wartet auf Freigabe", approvals:"Freigaben", approvalsv:"%s von %s", hours:"%s h", commits:"Commits",
+        project:"Projekt", status:"Status", duration:"Dauer", commit:"Commit", platform:"Plattform", by:"Gestartet von",
+        row:"In Folge", rowv:"%s Fehlschläge", usual:"Sonst", slower:"langsamer",
         is:"ist", hint:"Rollback nur nach Prüfung: deploys history %s, dann deploys rollback %s --yes. Diese Nachricht rollt nichts zurück."}
-     else {live:"Live", failed:"Failed", building:"Building", rolledback:"Rolled back",
-        project:"Project", status:"Status", duration:"Duration", commit:"Commit", platform:"Platform",
+     else {live:"Live", failed:"Failed", building:"Building", rolledback:"Rolled back", waiting:"Waiting", approval:"Approval wanted",
+        waits:"is waiting", waitfor:"Waiting for", awaits:"waits for approval", approvals:"Approvals", approvalsv:"%s of %s", hours:"%s h", commits:"Commits",
+        project:"Project", status:"Status", duration:"Duration", commit:"Commit", platform:"Platform", by:"Started by",
+        row:"In a row", rowv:"%s failures", usual:"Usually", slower:"slower",
         is:"is", hint:"Roll back only after checking: deploys history %s, then deploys rollback %s --yes. This message rolls nothing back."} end) as $t
     | if type != "object" then error("the event must be a JSON object") else . end
     | if (.project | type) != "string" or (.project | test("^[A-Za-z0-9._:-]{1,100}$") | not) then error("event.project must be a project name") else . end
-    | if ([.status] | inside(["live", "failed", "building", "rolledback"]) | not) then error("event.status must be live, failed, building or rolledback") else . end
+    | if ([.status] | inside(["live", "failed", "building", "rolledback", "waiting", "approval"]) | not) then error("event.status must be live, failed, building, rolledback, waiting or approval") else . end
     | if .duration != null and ((.duration | type) != "number" or .duration < 0) then error("event.duration must be seconds (a number)") else . end
     | if .commit != null and ((.commit | type) != "string" or (.commit | test("^[0-9a-fA-F]{4,40}$") | not)) then error("event.commit must be a commit id") else . end
     | if .platform != null and ((.platform | type) != "string" or (.platform | test("^[a-z0-9]{1,30}$") | not)) then error("event.platform must be a platform id like vercel") else . end
+    | if .by != null and ((.by | type) != "string" or (.by | test("^[A-Za-z0-9][A-Za-z0-9._@ +-]{0,63}$") | not)) then error("event.by must be a name or login (letters, digits, . _ @ + - and spaces)") else . end
+    | if .failedInARow != null and ((.failedInARow | type) != "number" or .failedInARow < 1) then error("event.failedInARow must be a count") else . end
+    | if .waitingHours != null and ((.waitingHours | type) != "number" or .waitingHours < 0) then error("event.waitingHours must be a number") else . end
+    | if .pendingCommits != null and ((.pendingCommits | type) != "number" or .pendingCommits < 0) then error("event.pendingCommits must be a number") else . end
+    | if .approvalsHave != null and ((.approvalsHave | type) != "number" or .approvalsHave < 0) then error("event.approvalsHave must be a count") else . end
+    | if .approvalsNeeded != null and ((.approvalsNeeded | type) != "number" or .approvalsNeeded < 1) then error("event.approvalsNeeded must be a count, 1 or more") else . end
+    | if .usualDuration != null and ((.usualDuration | type) != "number" or .usualDuration < 0) then error("event.usualDuration must be seconds (a number)") else . end
     | (.url // $u) as $link
     | (if $link == null or $link == "" then ""
        elif ($link | test("^https://[^ \"\\\\<>]+$")) or ($link | test("^http://(localhost|127\\.0\\.0\\.1)([:/][^ \"\\\\<>]*)?$")) then $link
        else error("event.url must be an https:// address") end) as $url
-    | {project, status, title: "\(.project) \($t.is) \($t[.status])",
-       color: ({live: 3066993, failed: 15158332, building: 15844367, rolledback: 9807270}[.status]),
+    | {project, status, title: (if .status == "waiting" then "\(.project) \($t.waits)" elif .status == "approval" then "\(.project) \($t.awaits)" else "\(.project) \($t.is) \($t[.status])" end),
+       color: ({live: 3066993, failed: 15158332, building: 15844367, rolledback: 9807270, waiting: 3447003, approval: 10181046}[.status]),
        fields: ([[$t.project, .project], [$t.status, $t[.status]]]
          + (if .platform then [[$t.platform, .platform]] else [] end)
          + (if .duration != null then [[$t.duration, (.duration | dur)]] else [] end)
-         + (if .commit then [[$t.commit, .commit[0:7]]] else [] end)),
+         + (if .commit then [[$t.commit, .commit[0:7]]] else [] end)
+         + (if .by then [[$t.by, .by]] else [] end)
+         + (if .waitingHours != null then (.waitingHours | floor | tostring) as $h | [[$t.waitfor, ($t.hours | sub("%s"; $h))]] else [] end)
+         + (if .approvalsNeeded != null then ((.approvalsHave // 0) | floor | tostring) as $h | (.approvalsNeeded | floor | tostring) as $n
+             | [[$t.approvals, ($t.approvalsv | sub("%s"; $h) | sub("%s"; $n))]] else [] end)
+         + (if .pendingCommits != null then [[$t.commits, (.pendingCommits | floor | tostring)]] else [] end)
+         + (if .failedInARow then (.failedInARow | floor | tostring) as $n | [[$t.row, ($t.rowv | sub("%s"; $n))]] else [] end)
+         + (if .usualDuration != null then [[$t.usual, (.usualDuration | dur) + (if .duration != null and .usualDuration > 0 and .duration > .usualDuration
+             then " (+\(((.duration / .usualDuration - 1) * 100) | round) %, \($t.slower))" else "" end)]] else [] end)),
        hint: (if .status == "live" or .status == "failed" then ($t.hint | sub("%s"; $ev) | sub("%s"; $ev)) else "" end),
        url: $url}' --arg ev "$(jq -r '.project // empty' <<<"$ev" 2>/dev/null)" <<<"$ev" 2>&1)" \
     || { echo "Bad event: $(printf '%s' "$norm" | sed -n 's/^jq: error (at [^)]*): //p' | head -n 1)" >&2; return 1; }
@@ -180,7 +293,7 @@ webhook_event_body() {
              WEBHOOK_BODY="$(jq -c --arg l "$label" '{type:"message", attachments:[{contentType:"application/vnd.microsoft.card.adaptive", contentUrl:null, content:({
                "$schema":"http://adaptivecards.io/schemas/adaptive-card.json", type:"AdaptiveCard", version:"1.4",
                body: ([{type:"TextBlock", text:.title, weight:"Bolder", size:"Medium", wrap:true,
-                         color:({live:"Good", failed:"Attention", building:"Warning", rolledback:"Default"}[.status])},
+                         color:({live:"Good", failed:"Attention", building:"Warning", rolledback:"Default", waiting:"Accent", approval:"Accent"}[.status])},
                        {type:"FactSet", facts:(.fields | map({title:.[0], value:.[1]}))}]
                       + (if .hint != "" then [{type:"TextBlock", text:.hint, isSubtle:true, wrap:true, size:"Small"}] else [] end))}
                + (if .url != "" then {actions:[{type:"Action.OpenUrl", title:$l, url:.url}]} else {} end))}]}' <<<"$norm")" ;;
@@ -191,6 +304,7 @@ webhook_event_body() {
 
 webhook_send() {
   local url="$1" format="$2" f extra=() h
+  if [ "$format" = email ]; then mail_send "$url"; return; fi
   # http:// only to this machine (a local ntfy, a test server): elsewhere a token in the URL
   # (Telegram, Slack, Discord) would cross the network in clear text.
   case "$url" in
@@ -218,7 +332,9 @@ webhook_send() {
   trap 'rm -f "$WEBHOOK_TMP" "$WEBHOOK_TMP.resp"; exit 130' INT
   trap 'rm -f "$WEBHOOK_TMP" "$WEBHOOK_TMP.resp"; exit 143' TERM
   if [ "$format" = pushover ]; then
-    jq -c --arg k "${DEPLOYS_PUSHOVER_TOKEN:-}" --arg us "${DEPLOYS_PUSHOVER_USER:-}" '{token:$k, user:$us} + .' <<<"$WEBHOOK_BODY" > "$f"
+    # The keys from the environment inside jq, never as its arguments (ps would show them).
+    DEPLOYS_PUSHOVER_TOKEN="${DEPLOYS_PUSHOVER_TOKEN:-}" DEPLOYS_PUSHOVER_USER="${DEPLOYS_PUSHOVER_USER:-}" \
+      jq -c '{token:env.DEPLOYS_PUSHOVER_TOKEN, user:env.DEPLOYS_PUSHOVER_USER} + .' <<<"$WEBHOOK_BODY" > "$f"
   else printf '%s' "$WEBHOOK_BODY" > "$f"; fi
   local secret_header=""
   if [ "$format" = ntfy ]; then
@@ -278,7 +394,7 @@ $(printf 'header = "X-Deploy-Center-Key-Id: %s"' "$DEPLOYS_NOTIFY_KEY_ID")"
   # --fail-with-body (curl 7.76, macOS ships 8.x) keeps the answer text of an error; older curl only fails.
   if curl --help all 2>/dev/null </dev/null | grep -q -- '--fail-with-body'; then fail_opt=(--fail-with-body); fi
   { printf 'url = "%s"\n' "$url"; [ -z "$secret_header" ] || printf '%s\n' "$secret_header"; [ -z "$sig_headers" ] || printf '%s\n' "$sig_headers"; } \
-    | curl "${fail_opt[@]}" -sS -K - --connect-timeout 5 --max-time 20 --retry 3 \
+    | curl "${fail_opt[@]}" -g -sS -K - --connect-timeout 5 --max-time 20 --retry 3 \
         -X POST -H "Content-Type: $WEBHOOK_TYPE" ${extra[@]+"${extra[@]}"} --data-binary "@$f" -o "$f.resp" || rc=$?
   # Slack ("invalid_blocks"), Discord and Teams say what is wrong in the body: the first line, short, without anything that looks like a token.
   if [ "$rc" != 0 ] && [ -s "$f.resp" ]; then

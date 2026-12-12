@@ -92,7 +92,7 @@ No key is ever printed.
   deploys streak [\-\-days 90] [\-\-project <p>]   deploys in a row without a failure, per project
   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
   deploys clean [\-\-root <dir>] [\-\-worktrees] [\-\-yes] | clean schedule on|off   free disk space in old worktrees (a report without \-\-yes)
-  deploys disk [\-\-refresh] | disk free [\-\-yes] | disk schedule on|off|status   where the disk space goes; free caches that come back (a report without \-\-yes)
+  deploys disk [\-\-refresh] | disk free [\-\-yes] | disk schedule on|off|status | disk large | disk apps   where the disk space goes; free caches that come back (a report without \-\-yes); the biggest files and the apps
   deploys repos status|sync [\-\-yes]|last|schedule on|off|stranded|rescue <dir>|rescue \-\-auto|clean [\-\-yes]   checkouts on top of origin/main; rescue left\-behind work (docs/REPOS.md)
   deploys quiet\-days [\-\-days 30] [\-\-project <p>]   days (UTC) without a deploy and without a failure
   deploys journal\-check [\-\-limit 50]        the journal line by line: broken, future, unknown result, out of order, doubles
@@ -114,7 +114,7 @@ No key is ever printed.
   deploys when [\-\-days 90] [\-\-by weekday|hour]   on which weekday or hour deploys fail more often (UTC)
   deploys health [\-\-days 30] [\-\-project <p>] [\-\-no\-ci]   0\-100 per project from failures, recovery, age of the last deploy, CI
   deploys local\-sessions [\-\-json] | stop <pid> \-\-yes | set <key> <n>   Claude Code sessions on this Mac; tasks started together, twins (docs/LOCAL\-SESSIONS.md)
-  deploys desktop\-sessions [\-\-json|nudge on|off]  Claude desktop sessions of every account: done but still open; nudge switch (docs/LOCAL\-SESSIONS.md)
+  deploys desktop\-sessions [\-\-json|close|nudge on|off]  Claude desktop sessions of every account: done but still open; close ends idle ones with \-\-yes; nudge switch (docs/LOCAL\-SESSIONS.md)
   deploys sessions [\-\-hours 6] [\-\-json] | add <owner/repo>   Claude cloud sessions on GitHub: merged, waiting, stuck
   deploys prs [\-\-json] | run \-\-yes | schedule on|off   your open PRs in every repo: resolve conflicts, merge (opt\-in)
   deploys weeks [\-\-days 7] [\-\-project <p>|\-\-by\-project] the last days against the same number before: deploys, failure rate, recovery
@@ -149,7 +149,7 @@ No key is ever printed.
   deploys guard status [\-\-json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
 
   deploys config [\-\-json] [\-\-refresh]       the effective config, and where each value came from
-  deploys team add|remove <owner/repo> | list | refresh | journal   repos whose deploy\-center.json counts
+  deploys team add|remove <owner/repo> | list | refresh | journal | ask <project>   shared repos; ask: what a deploy still needs
   deploys team init <owner/repo>            print a deploy\-center.json for that repo from this Mac's settings (writes nothing)
   deploys hooks install|uninstall|status [<repo>]  the pre\-push check (integrations/hooks) in a repo,
                                             after a pre\-push that is there already (core.hooksPath counts)
@@ -185,6 +185,7 @@ No key is ever printed.
   deploys tips [\-\-all] [\-\-json]             one hint per call on a command this Mac has never used
   deploys control list|send|abort|clean   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
   deploys slowbuilds [\-\-days 30] [\-\-threshold 40]   projects whose newest builds are much slower than usual (journal)
+  deploys report [\-\-week|\-\-month] [\-\-json|\-\-csv]   the week or the month: deploys, failures, build minutes, savings (journal)
   deploys settings export|import|list|backup|backups|diff   this Mac's settings in one file, without keys; dated backups
   deploys where                             config folder, version, key source, logins
   deploys self\-update \-\-check [\-\-json]      is a newer release out? only checks and prints (exit 10: yes)
@@ -279,6 +280,12 @@ seconds the disk map may scan (default 1800)
 .B DEPLOYS_DISK_DUPES_TIMEOUT
 seconds deploys disk dupes may search for big files (default 1800)
 .TP
+.B DEPLOYS_DISK_LARGE_TIMEOUT
+seconds deploys disk large may search for big files (default 1800)
+.TP
+.B DEPLOYS_DISK_UNUSED_DAYS
+days without use before deploys disk apps calls an app unused (default 90)
+.TP
 .B DEPLOYS_DEPS_DAYS
 days a dependency folder (node_modules, .next …) must be untouched before deploys disk offers it (default 14)
 .TP
@@ -291,11 +298,26 @@ where the Claude desktop app keeps its sessions; deploys disk keeps the worktree
 .B DEPLOYS_GIT_BLOAT_MIN_KB
 how many KB a repo's packs must exceed twice its objects before deploys disk offers to repack it (default 1048576, 1 GB)
 .TP
+.B DEPLOYS_ARCHIVE_DAYS
+days a project must be untouched before deploys disk clear archive\-projects offers it (default 60)
+.TP
+.B DEPLOYS_ARCHIVE_MAX_KEEP_MB
+MB of ignored files (.env, local databases) archive\-projects copies aside before it removes a project; a project with more stays (default 200)
+.TP
+.B DEPLOYS_COMPRESS_DAYS
+days a project must be untouched before deploys disk clear compress compresses its files (default 30)
+.TP
 .B DEPLOYS_CONTROL_QUIET
 hours in which deploys control alert (and watch \-\-notify) tells nothing, e.g. 22\-7 (22:00 to 6:59) or 12\-13; a hang that lasts is told once they are over
 .TP
+.B DEPLOYS_CONTROL_WAITING_MIN
+minutes after which deploys control alert (and watch \-\-notify) tells once that a session finished its turn and waits for you; off when not set (alert \-\-waiting\-min N sets it for one run)
+.TP
 .B DEPLOYS_CONTROL_STUCK_MIN
 minutes after which deploys control list calls a session stuck (default 20; a command with its own rule in deploys control limit gets that)
+.TP
+.B DEPLOYS_PRSCHECK_FIXES
+how often a day deploys prs check tries to fix the same red pull request (default 3)
 .TP
 .B DEPLOYS_WATCH_EVERY
 seconds between the redraws of status \-\-watch (default 10)

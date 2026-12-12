@@ -60,7 +60,8 @@ struct FreezeNote: View {
         .task {
             while !Task.isCancelled {
                 reply = try? await Tool.json(["freeze", "--json"], as: FreezeReply.self, timeout: 30)
-                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                let f = await MainActor.run { PollPace.now }
+                try? await Task.sleep(nanoseconds: 60_000_000_000 * UInt64(f))
             }
         }
     }
