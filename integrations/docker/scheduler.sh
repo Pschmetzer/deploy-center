@@ -24,6 +24,8 @@
 #                                         doctor explain ledger simulate metrics costs window freeze (listing only)
 #   statuspage --config /config/statuspage.json --out /data/status       integrations/statuspage/statuspage.sh
 #   badges /data/badges        badge-stats /data/badges        report --out /data/reports
+#   notify --quiet-when-empty             integrations/notify/notify.sh: posts the daily summary (or --digest, --ask)
+#                                         to DEPLOYS_NOTIFY_URL; it posts a message and never deploys
 #
 # Words are split at spaces: no quotes, pipes or redirects. A job that takes longer than DEPLOYS_JOB_TIMEOUT seconds
 # (default 600, needs `timeout`) is stopped. A failed job is logged and tried again at its next time.
@@ -95,12 +97,16 @@ while IFS= read -r line || [ -n "$line" ]; do
       case "$allowed_cli" in *" ${2:-} "*) ;; *) bad "deploys ${2:-}: not allowed here, the scheduler runs reading commands only"; continue ;; esac
       # A reading command can still change something with a flag or a sub-command: freeze clear, doctor --fix, digest --post.
       for w in "$@"; do case "$w" in --fix|--post|--notify|--apply|--write|--install|--force|--set|--clear|--remove|--delete) bad "deploys ${2:-} $w: not allowed here, the scheduler only reads"; continue 2 ;; esac; done
-      case "${2:-}:${3:-}" in
-        freeze:|freeze:status|freeze:list|freeze:check|freeze:--json) ;;
-        freeze:*) bad "deploys freeze ${3:-}: only freeze, freeze status or freeze --json are allowed here"; continue ;;
-      esac ;;
+      # freeze: every word that is no option must be a reading one. The CLI drops --json wherever it stands, so
+      # "freeze --json clear" is "freeze clear": the first word after freeze is not enough.
+      if [ "${2:-}" = freeze ]; then
+        for w in "${@:3}"; do case "$w" in --*|status|list|check) ;;
+          *) bad "deploys freeze $w: only freeze, freeze status or freeze --json are allowed here"; continue 2 ;; esac; done
+      fi ;;
     statuspage|badges|badge-stats|report) ;;
-    *) bad "unknown job \"$1\" (deploys, statuspage, badges, badge-stats or report)"; continue ;;
+    # notify posts a message (summary, digest, approval ask, test): nothing it does can start a build.
+    notify) for w in "$@"; do case "$w" in -) bad "notify -: stdin is empty here, give a file"; continue 2 ;; esac; done ;;
+    *) bad "unknown job \"$1\" (deploys, statuspage, badges, badge-stats, report or notify)"; continue ;;
   esac
   kinds[n]="$kind"; specs[n]="$spec"; outs[n]="$out"; cmds[n]="$*"; lasts[n]=0
   n=$((n + 1))
@@ -126,6 +132,7 @@ run_job() {  # run_job <index>
     badges) words=("$integ/badge/badge.sh" "${words[@]:1}") ;;
     badge-stats) words=("$integ/badge/stats.sh" "${words[@]:1}") ;;
     report) words=("$integ/digest/report.sh" "${words[@]:1}") ;;
+    notify) words=("$integ/notify/notify.sh" "${words[@]:1}") ;;
   esac
   case "$lim" in ''|*[!0-9]*) lim=600 ;; esac
   if command -v timeout >/dev/null 2>&1; then words=(timeout "$lim" "${words[@]}"); fi
@@ -137,7 +144,8 @@ run_job() {  # run_job <index>
     DEPLOYS_READONLY=1 "${words[@]}" > "$tmp" </dev/null & cur_job=$!
     wait "$cur_job" || rc=$?
     cur_job=""
-    if [ "$rc" = 0 ]; then mv "$tmp" "${outs[$i]}"; else rm -f "$tmp"; fi
+    # mktemp makes the file 0600: give it the mode a new file gets here (umask), so a web server can read it.
+    if [ "$rc" = 0 ]; then chmod "$(printf '%o' $((0666 & ~0$(umask))))" "$tmp" 2>/dev/null || true; mv "$tmp" "${outs[$i]}"; else rm -f "$tmp"; fi
     cur_tmp=""
   else
     DEPLOYS_READONLY=1 "${words[@]}" </dev/null & cur_job=$!
@@ -146,7 +154,12 @@ run_job() {  # run_job <index>
   fi
   # A dead man's switch: one ping after a job that worked (healthchecks.io, Uptime Kuma push). https only.
   if [ "$rc" = 0 ] && [ -n "${DEPLOYS_PING_URL:-}" ]; then
-    case "$DEPLOYS_PING_URL" in https://*) curl -fsS -m 10 -o /dev/null "$DEPLOYS_PING_URL" 2>/dev/null || echo "ping failed" >&2 ;; *) echo "DEPLOYS_PING_URL must start with https://" >&2 ;; esac
+    # The URL holds the check's secret: to curl on stdin, never on its command line (ps would show it).
+    case "$DEPLOYS_PING_URL" in
+      *'"'*|*'\'*|*[[:space:]]*) echo "DEPLOYS_PING_URL has characters a URL cannot have" >&2 ;;
+      https://*) printf 'url = "%s"\n' "$DEPLOYS_PING_URL" | curl -fsS -m 10 -o /dev/null -K - 2>/dev/null || echo "ping failed" >&2 ;;
+      *) echo "DEPLOYS_PING_URL must start with https://" >&2 ;;
+    esac
   fi
   if [ "$rc" = 0 ]; then echo "[$(stamp "$now")] job $((i + 1)) done"; else echo "[$(stamp "$now")] job $((i + 1)) failed (exit $rc); it runs again at its next time" >&2; fi
   return "$rc"
@@ -162,6 +175,9 @@ due() {  # due <index> <epoch> <hhmm> <weekday> <day>
     weekly) [ "$4" = "${specs[$i]%% *}" ] && [ "$3" -ge "$((10#${specs[$i]#* }))" ] && [ "${lasts[$i]}" != "$5" ] ;;
   esac
 }
+
+# The heartbeat through a temp file and mv: the healthcheck must never read it half written (empty).
+beat() { local t="$hb.$$.${2:-main}"; printf '%s\n' "$1" > "$t" 2>/dev/null && mv -f "$t" "$hb" 2>/dev/null || rm -f "$t" 2>/dev/null || true; }  # beat <epoch> [writer]
 
 # TERM or INT: the running job, the heartbeat ticker and a half-written output go; the exit status is the signal's (143, 130).
 cur_job="" cur_tmp="" hb_pid="" nap=""
@@ -185,12 +201,12 @@ fi
 echo "[$(stamp "$now")] scheduler: $n job(s) from $jobs (UTC)"
 # The heartbeat comes from a ticker of its own: a job that runs for minutes must not make the container look dead.
 if [ -z "$virtual" ]; then
-  ( while :; do date +%s > "$hb" 2>/dev/null || true; sleep "$((tick > 30 ? 30 : (tick < 1 ? 1 : tick)))"; done ) & hb_pid=$!
+  ( while :; do beat "$(date +%s)" ticker; sleep "$((tick > 30 ? 30 : (tick < 1 ? 1 : tick)))"; done ) & hb_pid=$!
 fi
 count=0
 while :; do
   now="$(clock)"
-  printf '%s\n' "$now" > "$hb" 2>/dev/null || true
+  beat "$now"
   read -r hhmm wd day <<<"$(jq -nr --argjson t "$now" '$t | strftime("%H%M %u %Y%m%d")')"
   i=0
   while [ "$i" -lt "$n" ]; do

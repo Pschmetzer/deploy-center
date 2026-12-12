@@ -48,9 +48,9 @@ koyeb_valid() { case "$1" in ''|-*|*[!A-Za-z0-9-]*) return 1 ;; esac; }
 KOYEB_JQ='
   def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
   def phase: if . == null then null
-    elif test("^(PENDING|PROVISIONING|SCHEDULED|ALLOCATING|STARTING|HEALTHY_PENDING)$") then "building"
+    elif test("^(PENDING|PROVISIONING|SCHEDULED|ALLOCATING|STARTING|HEALTHY_PENDING|RESUMING)$") then "building"
     elif . == "STASHED" or . == "ERRORING" or . == "ERROR" or . == "UNHEALTHY" or . == "DEGRADED" then "failed"
-    elif . == "CANCELED" or . == "CANCELING" or . == "STOPPED" or . == "STOPPING" or . == "ERASED" or . == "ERASING" then "canceled"
+    elif . == "CANCELED" or . == "CANCELING" or . == "STOPPED" or . == "STOPPING" or . == "ERASED" or . == "ERASING" or . == "DELETING" or . == "DELETED" then "canceled"
     elif . == "HEALTHY" or . == "RUNNING" or . == "SLEEPING" then "ready"
     else null end;
 '
@@ -94,7 +94,7 @@ koyeb_json() {
          repo:null, ref:null, domain:null, url:null,
          dashboardUrl:("https://app.koyeb.com/services/" + $s.id),
          lastAt:(($s.updated_at // $s.created_at) | t), lastState:($s.status // null),
-         lastSha:($s.active_deployment_id // null), lastMsg:null,
+         lastSha:null, lastMsg:null, liveId:($s.active_deployment_id // null),
          fetchError:null, phase:(($s.status // null) | phase),
          latestId:($s.latest_deployment_id // null)}]
     | sort_by(.name | ascii_downcase)'
@@ -140,7 +140,10 @@ koyeb_status() {
   printf '%s' "$m" | jq -e '.deployment | type == "object" and has("id") and has("status")' >/dev/null 2>&1 || die "Koyeb answered without a deployment for $d"
   printf '%s\n' "$m" | jq -c '.deployment' | koyeb_tsv
 }
-koyeb_cli_status() { koyeb_call GET "/deployments/$2"; }
+koyeb_cli_status() {
+  koyeb_valid "${1:-}" && koyeb_valid "${2:-}" || die "Usage: status <service id> <deployment id>"
+  koyeb_call GET "/deployments/$2" || die "Koyeb: could not read deployment $2"
+}
 
 koyeb_latest() {
   local out
@@ -149,7 +152,10 @@ koyeb_latest() {
   printf '%s' "$out" | jq -e '.deployments | type == "array"' >/dev/null 2>&1 || die "Koyeb answered without a deployment list for $1"
   printf '%s' "$out" | jq -c '.deployments[0] // null' | koyeb_tsv
 }
-koyeb_cli_latest() { koyeb_call GET "/deployments?service_id=$1&limit=1"; }
+koyeb_cli_latest() {
+  koyeb_valid "${1:-}" || die "Koyeb: \"${1:-}\" is not a service id"
+  koyeb_call GET "/deployments?service_id=$1&limit=1" || die "Koyeb: could not read the deployments of $1"
+}
 
 # koyeb_history <service id> [n]: the last n deployments as a table for `deploys history`. COMMIT
 # and TRIGGER come from metadata.trigger where Koyeb fills it (a git push); TOOK runs from created

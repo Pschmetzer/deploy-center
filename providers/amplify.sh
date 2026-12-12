@@ -233,7 +233,8 @@ amp_project() {
        lastSha:($live.commitId // null), lastMsg:($live.commitMessage | amp_msg),
        fetchError:(if $err == "" then null else $err end),
        fetchWarn:(if $warn == "" then null else $warn end),
-       phase:(if $new then ($new | amp_phase) else null end)}'
+       phase:(if $new then ($new | amp_phase) else null end),
+       latestId:(($new // {}).jobId // null), latestSha:(($new // {}).commitId // null)}'
 }
 
 amplify_json() {
@@ -400,7 +401,7 @@ amplify_status_json() {
 
 # The contract (watch, deploy --wait): deployId<TAB>phase<TAB>state, "none" when there is none.
 # The JSON stays in amplify_status_json/_latest_json, and `deploys amplify status|latest` prints it.
-AMPLIFY_TSV='if . == null then "none\t\t?" else "\(.id // "none")\t\(.phase // "")\t\(.state // .status // .phase // "?")" end'
+AMPLIFY_TSV='if . == null then "none\t\tnone" else "\(.id // "none")\t\(.phase // "")\t\(.state // .status // .phase // "?")" end'
 amplify_status() { local j; j="$(amplify_status_json "$@")" || return 1; printf '%s\n' "${j:-null}" | jq -r "$AMPLIFY_TSV"; }
 amplify_latest() { local j; j="$(amp_resolve "$1"; jobs="$(amp_jobs "$AMP_APP" "$AMP_BRANCH" 1)" || exit 1; echo "$jobs" | jq -c --arg b "$AMP_BRANCH" "$AMP_JQ"' .[0] // null | if . then amp_job($b) else null end')" || return 1; printf '%s\n' "${j:-null}" | jq -r "$AMPLIFY_TSV"; }
 amplify_cli_status() { amplify_status_json "$@"; }
@@ -426,15 +427,30 @@ amplify_cancel() {
 # amplify_rollback <project> [<job id>|<sha>]: build an earlier commit again. Without a target,
 # the newest succeeded commit before the live one (a different commit, so it really changes).
 # Amplify has no instant rollback for Git builds: this is a new build and costs build minutes.
+# The build a rollback without a target goes back to: the newest good build of another commit than the
+# live one, with the live one under .live. amplify_rollback_target and amplify_rollback share it.
+AMP_RB_PICK='[.[] | select(.status == "SUCCEED" and (.commitId // "") != "")] as $ok
+  | ($ok[0] // {}) as $live | [$ok[] | select(.commitId != $live.commitId)][0] // empty | . + {live:$live}'
+
+# amplify_rollback_target <project>: the build a rollback rebuilds (reads only), as
+# {id (job id), sha, createdAt (epoch s), wasLive, liveId}. `deploys rollback --dry-run` shows it;
+# amplify_rollback without a target rebuilds the same commit.
+amplify_rollback_target() {
+  local p="$1" jobs t
+  amp_resolve "$p"
+  jobs="$(amp_jobs "$AMP_APP" "$AMP_BRANCH" 50)" || exit 1
+  t="$(echo "$jobs" | jq -c "$AMP_JQ $AMP_RB_PICK"' | {id:(.jobId // null), sha:.commitId,
+    createdAt:((.startTime // .commitTime) | amp_t), wasLive:true, liveId:(.live.jobId // null)}')"
+  [ -n "$t" ] || die "Amplify: no earlier good commit of $p to go back to"
+  printf '%s\n' "$t"
+}
+
 amplify_rollback() {
   local p="$1" target="${2:-}" jobs pick
   amp_resolve "$p"
   jobs="$(amp_jobs "$AMP_APP" "$AMP_BRANCH" 50)" || exit 1
-  pick="$(echo "$jobs" | jq -c --arg t "$target" '
-    [.[] | select(.status == "SUCCEED" and (.commitId // "") != "")] as $ok
-    | if $t == "" then
-        ($ok[0].commitId // null) as $live | [$ok[] | select(.commitId != $live)][0] // empty
-      else [.[] | select(.jobId == $t or ((.commitId // "") | startswith($t)) and $t != "")][0] // empty end')"
+  if [ -z "$target" ]; then pick="$(echo "$jobs" | jq -c "$AMP_RB_PICK")"
+  else pick="$(echo "$jobs" | jq -c --arg t "$target" '[.[] | select(.jobId == $t or ((.commitId // "") | startswith($t)) and $t != "")][0] // empty')"; fi
   if [ -z "$pick" ]; then
     [ -n "$target" ] && [[ "$target" =~ ^[0-9a-fA-F]{7,40}$ ]] && pick="{\"commitId\":\"$target\"}"
     [ -n "$pick" ] || die "Amplify: ${target:+no build $target of $p, and }no earlier good commit of $p to go back to"

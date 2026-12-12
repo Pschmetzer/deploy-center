@@ -11,7 +11,8 @@ write_badge() {  # write_badge <dir> <stem> <label> <message> <colour like #2e7d
   local dir="$1" stem="$2" left="$3" text="$4" colour="$5" lw rw w id iserr=false
   lw="$(badge_width "$left")"; rw="$(badge_width "$text")"; w=$((lw + rw))
   id="$(printf '%s' "$stem" | tr -c 'A-Za-z0-9_-' '_')"
-  cat > "$dir/$stem.svg" <<SVG
+  # Each file through a temp file and mv: a web server never serves half a badge.
+  cat > "$dir/$stem.svg.tmp.$$" <<SVG
 <svg xmlns="http://www.w3.org/2000/svg" width="$w" height="20" role="img" aria-label="$(badge_esc "$left"): $(badge_esc "$text")">
   <title>$(badge_esc "$left"): $(badge_esc "$text")</title>
   <linearGradient id="s-$id" x2="0" y2="100%"><stop offset="0" stop-color="#bbb" stop-opacity=".1"/><stop offset="1" stop-opacity=".1"/></linearGradient>
@@ -27,7 +28,8 @@ write_badge() {  # write_badge <dir> <stem> <label> <message> <colour like #2e7d
   </g>
 </svg>
 SVG
+  mv -f "$dir/$stem.svg.tmp.$$" "$dir/$stem.svg"
   [ "$colour" != "#c0392b" ] || iserr=true
   jq -n --arg l "$left" --arg m "$text" --arg c "${colour#\#}" --argjson e "$iserr" \
-    '{schemaVersion: 1, label: $l, message: $m, color: $c, labelColor: "555555", cacheSeconds: 300} + (if $e then {isError: true} else {} end)' > "$dir/$stem.json"
+    '{schemaVersion: 1, label: $l, message: $m, color: $c, labelColor: "555555", cacheSeconds: 300} + (if $e then {isError: true} else {} end)' > "$dir/$stem.json.tmp.$$" && mv -f "$dir/$stem.json.tmp.$$" "$dir/$stem.json"
 }

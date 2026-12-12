@@ -122,6 +122,13 @@ heroku_apps() {
   return "$rc"
 }
 
+# heroku_web_url <app>: the app's address from GET /apps/<app> (one call, not the whole app list); empty when unknown.
+heroku_web_url() {
+  local a
+  a="$(heroku_call GET "/apps/$1")" || return 1
+  printf '%s' "$a" | jq -r 'if type == "object" then .web_url // empty else empty end' 2>/dev/null | sed 's#/*$##'
+}
+
 # The newest releases of an app, newest first.
 heroku_releases() {  # heroku_releases <app> [n]
   local out
@@ -155,14 +162,26 @@ heroku_has() {
 }
 
 heroku_json() {
-  local apps name rel rows="" row
+  local apps name rel rows="" row tmpd lim n=0 pids=()
   apps="$(heroku_apps)" || die "Could not list Heroku apps"
+  # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
+  tmpd="$(mktemp -d)"; lim=4
+  if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r name; do
     [ -n "$name" ] || continue
-    if rel="$(heroku_releases "$name" 10 2>&1)"; then row="$(jq -nc --arg n "$name" --argjson r "$rel" '{name:$n, rel:$r}')"
-    else row="$(jq -nc --arg n "$name" --arg e "$rel" '{name:$n, rel:[], err:$e}')"; fi
-    rows="$rows$row"$'\n'
+    n=$((n + 1))
+    (
+      if rel="$(heroku_releases "$name" 10 2>&1)"; then row="$(jq -nc --arg n "$name" --argjson r "$rel" '{name:$n, rel:$r}')"
+      else row="$(jq -nc --arg n "$name" --arg e "$rel" '{name:$n, rel:[], err:$e}')"; fi
+      printf '%s\n' "$row" > "$tmpd/$n"
+    ) &
+    pids+=("$!")
+    # Only these jobs are waited for (not others of the calling shell).
+    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
   done < <(printf '%s' "$apps" | jq -r '.[].name')
+  # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
+  wait ${pids[@]+"${pids[@]}"}
+  rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
   jq -n --argjson apps "$apps" --slurpfile rows <(printf '%s' "$rows") "$HEROKU_JQ"'
     ($rows | map({(.name): .}) | add // {}) as $by
     | [$apps[] | . as $a | ($by[$a.name] // {rel:[]}) as $x | ($x.rel[0] // {}) as $new
@@ -206,7 +225,11 @@ heroku_status() {
   printf '%s' "$r" | jq -e 'type == "object" and has("id") and has("status")' >/dev/null 2>&1 || die "Heroku answered without a release for $d"
   heroku_line "$app" "$r"
 }
-heroku_cli_status() { heroku_call GET "/apps/$1/releases/$2"; }
+heroku_cli_status() {
+  heroku_valid "${1:-}" && [ -n "${2:-}" ] || die "Usage: status <app> <release id>"
+  case "$2" in *[!A-Za-z0-9-]*) die "Heroku: \"$2\" is not a release id" ;; esac
+  heroku_call GET "/apps/$1/releases/$2" || die "Heroku: could not read release $2"
+}
 
 heroku_latest() {
   local rel
@@ -216,7 +239,12 @@ heroku_latest() {
   [ -n "$rel" ] || { printf 'none\t\tnone\n'; return 0; }
   heroku_line "$1" "$rel"
 }
-heroku_cli_latest() { heroku_releases "$1" 1 | jq '.[0] // null'; }
+heroku_cli_latest() {
+  local rel
+  heroku_valid "${1:-}" || die "Heroku: \"${1:-}\" is not an app name"
+  rel="$(heroku_releases "$1" 1)" || die "Heroku: could not read the releases of $1"
+  printf '%s' "$rel" | jq '.[0] // null'
+}
 
 # heroku_deploy_json <app>: restart all dynos (the release that is live stays). The id is that release.
 heroku_deploy_json() {
@@ -237,8 +265,8 @@ heroku_deploy_json() {
   id="$(printf '%s' "$rel" | jq -r '([.[] | select(.current == true)][0] // .[0] // {}).id // empty')"
   [ -n "$id" ] || { rm -f "$lock"; die "Heroku: $app has no release yet; there is nothing to restart"; }
   heroku_call DELETE "/apps/$app/dynos" >/dev/null || { rm -f "$lock"; die "Heroku: could not restart the dynos of $app"; }
-  url="$(heroku_apps 2>/dev/null | jq -r --arg n "$app" '.[] | select(.name == $n) | .web_url // empty' | head -n 1)" || url=""
-  jq -nc --arg id "$id" --arg u "${url%/}" '{id:$id, url:(if $u == "" then null else $u end), state:"restarting", phase:"building"}'
+  url="$(heroku_web_url "$app" 2>/dev/null)" || url=""
+  jq -nc --arg id "$id" --arg u "$url" '{id:$id, url:(if $u == "" then null else $u end), state:"restarting", phase:"building"}'
 }
 
 # heroku_history <app> [n]: the last n releases as a table for `deploys history`. TRIGGER is read
@@ -260,18 +288,29 @@ heroku_history() {
     | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tRELEASE\tTRIGGER\tLIVE\n'; cat) | table
 }
 
-# Back to the release before the one that is live: the next older one that succeeded and has code.
-# Heroku makes it a new release (a new version number).
-heroku_rollback() {
-  local app="$1" rel target out
+# heroku_rollback_target <app>: the release a rollback goes back to (reads only), as
+# {id, sha, createdAt, wasLive, liveId, version}: the next older release that succeeded and has code, after
+# the one that is live. heroku_rollback uses it, so `deploys rollback --dry-run` names the same one.
+heroku_rollback_target() {
+  local app="${1:-}" rel t
   heroku_valid "$app" || die "Heroku: \"$app\" is not an app name"
   rel="$(heroku_releases "$app" 20)" || die "Heroku: could not read the releases of $app"
-  target="$(printf '%s' "$rel" | jq -r '(map(.current == true) | index(true)) as $c
+  t="$(printf '%s' "$rel" | jq -c "$HEROKU_JQ"'(map(.current == true) | index(true)) as $c
     | ($c // ([.[] | .status == "succeeded"] | index(true))) as $live
-    | if $live == null then empty else [.[($live + 1):][] | select(.status == "succeeded" and .slug != null)][0] // empty | "\(.id) \(.version)" end')"
-  [ -n "$target" ] || die "Heroku: $app has no earlier release to go back to"
-  out="$(heroku_call POST "/apps/$app/releases" "$(jq -nc --arg r "${target%% *}" '{release:$r}')")" || die "Heroku: could not roll $app back"
-  printf '%s' "$out" | jq -c --arg a "$app" --arg v "${target#* }" "$HEROKU_JQ"'{id, state:(.status // "pending"), phase:((.status // "pending") | phase), version:.version,
+    | if $live == null then empty else .[$live] as $l | ([.[($live + 1):][] | select(.status == "succeeded" and .slug != null)][0] // empty)
+      | {id, sha:sha, createdAt:(.created_at | t), wasLive:true, liveId:($l.id // null), version} end')"
+  [ -n "$t" ] || die "Heroku: $app has no earlier release to go back to"
+  printf '%s\n' "$t"
+}
+
+# Back to the release before the one that is live (heroku_rollback_target). Heroku makes it a new release
+# (a new version number).
+heroku_rollback() {
+  local app="$1" target id v out
+  target="$(heroku_rollback_target "$app")" || exit 1
+  id="$(printf '%s' "$target" | jq -r .id)"; v="$(printf '%s' "$target" | jq -r '.version // "?"')"
+  out="$(heroku_call POST "/apps/$app/releases" "$(jq -nc --arg r "$id" '{release:$r}')")" || die "Heroku: could not roll $app back"
+  printf '%s' "$out" | jq -c --arg a "$app" --arg v "$v" "$HEROKU_JQ"'{id, state:(.status // "pending"), phase:((.status // "pending") | phase), version:.version,
     message:"Heroku: \($a) is going back to v\($v) (a new release)"}' 2>/dev/null || die "Heroku answered without a release for the rollback"
 }
 
@@ -292,8 +331,8 @@ heroku_url() {
   local u
   heroku_valid "$1" || die "Heroku: \"$1\" is not an app name"
   if [ "${2:-}" = --dashboard ]; then echo "https://dashboard.heroku.com/apps/$1"; return 0; fi
-  u="$(heroku_apps | jq -r --arg n "$1" '.[] | select(.name == $n) | .web_url // empty' | head -n 1)" || die "Heroku: could not read $1"
-  echo "${u:-https://$1.herokuapp.com}" | sed 's#/*$##'
+  u="$(heroku_web_url "$1")" || die "Heroku: could not read $1"
+  echo "${u:-https://$1.herokuapp.com}"
 }
 
 heroku_setup_hint() { echo "heroku authorizations:create -d deploy-center -e 31536000, then: pbpaste | deploys heroku set-key   (or set HEROKU_API_KEY)"; }
