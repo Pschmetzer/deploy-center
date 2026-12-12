@@ -295,7 +295,10 @@ struct ContentView: View {
     /// largest count of one project, not the sum (they share the commits).
     static func repoSummary(_ items: [Item]) -> String {
         let n = items.count
-        let waiting = items.filter { $0.hasNewCommits }.compactMap(\.pendingCommits).max() ?? 0
+        // Each branch once: production and staging wait for different commits.
+        var perBranch: [String: Int] = [:]
+        for i in items where i.hasNewCommits { perBranch[RepoGroup.branch(i.ref)] = max(perBranch[RepoGroup.branch(i.ref)] ?? 0, i.pendingCommits ?? 0) }
+        let waiting = perBranch.values.reduce(0, +)
         let projects = L("\(n) \(n == 1 ? "project" : "projects")", "\(n) \(n == 1 ? "Projekt" : "Projekte")")
         let failed = items.filter { Row.keyFigure($0) == .failed }.count
         let failedText = failed > 0 ? " · " + L("\(failed) failed", "\(failed) fehlgeschlagen") : ""
@@ -306,8 +309,12 @@ struct ContentView: View {
 
     /// "35" projects, or "35 · 9" when 9 of them have changes waiting.
     private static func tabCount(_ store: Store, _ p: Platform) -> String {
-        let n = store.items[p]?.count ?? 0, c = Self.changedShown(store, p)
-        return c > 0 ? "\(n) · \(c)" : "\(n)"
+        tabCountText(shown: (store.items[p] ?? []).filter { !store.isHidden($0) }.count, waiting: changedShown(store, p))
+    }
+
+    /// Only shown projects count, so both numbers measure the same rows.
+    static func tabCountText(shown: Int, waiting: Int) -> String {
+        waiting > 0 ? "\(shown) · " + L("\(waiting) waiting", "\(waiting) wartend") : "\(shown)"
     }
 
     /// "All", or the provider's name.
@@ -318,6 +325,11 @@ struct ContentView: View {
 
     /// The name with its counts, for the header.
     private func tabTitle(_ t: ProviderTab) -> String {
+        if t == .all {
+            let all = providers.compactMap(\.platform)
+            let shown = all.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) }.count
+            return tabName(t) + "  " + Self.tabCountText(shown: shown, waiting: all.map { store.changedCount($0) }.reduce(0, +))
+        }
         guard case .provider(let id) = t, let p = Platform.allCases.first(where: { $0.cli == id }) else { return tabName(t) }
         return tabName(t) + "  " + Connection.tabCount(p, store.doctor, count: Self.tabCount(store, p))
     }
@@ -343,14 +355,14 @@ struct ContentView: View {
 
     private var waitingSubtitle: String {
         let n = store.waiting.projects
-        let failed = store.items.values.flatMap { $0 }.filter { Row.keyFigure($0) == .failed }.count
+        let failed = store.failedCount()
         let waits = n == 0 ? "" : L("\(n) \(n == 1 ? "project waits" : "projects wait")", "\(n) \(n == 1 ? "Projekt wartet" : "Projekte warten")")
         let bad = failed == 0 ? "" : L("\(failed) failed", "\(failed) fehlgeschlagen")
         return [waits, bad].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private static func tabLabel(_ store: Store, _ p: Platform) -> String {
-        let n = store.items[p]?.count ?? 0, c = Self.changedShown(store, p)
+        let n = (store.items[p] ?? []).filter { !store.isHidden($0) }.count, c = Self.changedShown(store, p)
         return L("\(p.rawValue), \(n) projects, \(c) with changes", "\(p.rawValue), \(n) Projekte, \(c) mit Änderungen")
     }
 
@@ -359,7 +371,8 @@ struct ContentView: View {
 
     private var visible: [Item] {
         var all = scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) }
-        if onlyChanged { all = all.filter { $0.hasNewCommits } }
+        // Not only idle rows: a row must not vanish from the list while it deploys.
+        if onlyChanged { all = all.filter { $0.hasNewCommits && $0.deployable } }
         if let key = exactKey {
             all = all.filter { Store.key($0) == key }
         } else if let exact = exactName {
@@ -394,12 +407,11 @@ struct ContentView: View {
             }
         let others = rest.filter { !($0.hasNewCommits && $0.deployable) }
         // Projects of one repo stay together, so they can sit under one repo header.
-        let usual = pins + RepoGroup.cluster(changed)
-            + RepoGroup.cluster(showsAll ? others.sorted(by: byName) : others)
-        guard sortOrder == "failed" else { return usual }
-        // Failed last deploys first, otherwise as usual.
+        let usual = pins + changed + (showsAll ? others.sorted(by: byName) : others)
+        guard sortOrder == "failed" else { return RepoGroup.cluster(usual) }
+        // Failed last deploys first, otherwise as usual; a repo goes where its first row is.
         let failed = usual.filter { Row.keyFigure($0) == .failed }
-        return failed + usual.filter { Row.keyFigure($0) != .failed }
+        return RepoGroup.cluster(failed + usual.filter { Row.keyFigure($0) != .failed })
     }
 
     /// How the list is sorted, remembered. "waiting" is the usual order.
@@ -1630,7 +1642,8 @@ struct ContentView: View {
                     if g.showsHeader, let repo = g.repo {
                         Section {
                             if !collapsedRepos.contains(repo) {
-                                ForEach(g.items) { item in row(item, costRows, complete) }
+                                let repeated = RepoGroup.repeated(g.items)
+                                ForEach(g.items) { item in row(item, costRows, complete, repeated: repeated.contains(Store.key(item))) }
                             }
                     } header: {
                             repoHeader(repo, g.items)
@@ -1710,7 +1723,7 @@ struct ContentView: View {
                     .keyboardShortcut("r", modifiers: [.command, .option])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
                 Button(L("Hide the highlighted row", "Hervorgehobene Zeile ausblenden")) { keyHide() }
-                    .keyboardShortcut("h", modifiers: [.command, .option])
+                    .keyboardShortcut("h", modifiers: [.command, .control])
                     .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
                 Button(L("Open the dashboard of the highlighted row", "Dashboard der hervorgehobenen Zeile öffnen")) { keyDashboard() }
                     .keyboardShortcut("d", modifiers: [.command, .option, .shift])   // ⌥⌘D is the system's Dock hiding
@@ -1846,7 +1859,7 @@ struct ContentView: View {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canCancel(i) else { keyHint(); return }
         store.cancel(i)
     }
-    /// ⌥⌘H: hide the highlighted row (with Undo), as "Hide" in its menu.
+    /// ⌃⌘H: hide the highlighted row (with Undo), as "Hide" in its menu.
     private func keyHide() {
         guard let i = ListKeys.item(cursor, in: visible) else { keyHint(); return }
         if i.selected { store.toggle(i.platform, i.id) }
@@ -1988,11 +2001,11 @@ struct ContentView: View {
         collapsedReposRaw = s.sorted().joined(separator: "\n")
     }
 
-    private func row(_ item: Item, _ costRows: [String: Costs.Project], _ complete: Bool) -> some View {
+    private func row(_ item: Item, _ costRows: [String: Costs.Project], _ complete: Bool, repeated: Bool = false) -> some View {
         let c = item.platform == .vercel ? costRows[item.name] : nil
         // Worked out once per row; the row and its background both need it.
         let fix = store.autofixState(item)
-        return Row(item: item, showPlatform: showsAll, cost: c?.build,
+        return Row(item: item, showPlatform: showsAll, sharedChanges: repeated, cost: c?.build,
             perBuild: complete ? c.flatMap { p in p.builds.flatMap { $0 > 0 ? p.build / Double($0) : nil } } : nil,
             pinned: store.isPinned(item), note: store.note(item),
             showDetails: item.repo == nil ? nil : { detailItem = item },

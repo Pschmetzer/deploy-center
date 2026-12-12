@@ -55,7 +55,7 @@ import Foundation
     let v = DiskRules.trashView(items, now: t)
     expect("d1 trash biggest", v.biggest.map(\.name), ["f8", "f7", "f6", "f5", "f4"])
     expect("d1 trash recent", v.recent.map(\.name), ["f1", "f2", "f3", "f4", "f5", "f6"])
-    let r = DiskFreeResult(deleted: true, freeKB: 1048576, estimateKB: nil, freedKB: 2048, failed: 1, steps: [.init(id: "npm", kb: 1024, what: "cache", status: "failed")])
+    let r = DiskFreeResult(deleted: true, freeKB: 1048576, estimateKB: nil, freedKB: 2048, failed: 1, steps: [.init(id: "npm", kb: 1024, what: "cache", status: "failed")], trashedKB: nil)
     let log = DiskRules.logText(r, at: t)
     expect("d1 log", log.contains("npm\tfailed") && log.contains("failed 1"), true)
 }

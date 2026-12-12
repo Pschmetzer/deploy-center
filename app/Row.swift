@@ -7,6 +7,8 @@ struct Row: View {
     let item: Item
     /// Under "All": a small platform name after the key figure.
     var showPlatform = false
+    /// An earlier row of the repo header shows the same commits and PRs: say so, do not repeat the numbers.
+    var sharedChanges = false
     var cost: Double? = nil
     var perBuild: Double? = nil
     var pinned = false
@@ -93,11 +95,9 @@ struct Row: View {
                     Text(Demo.on ? AttributedString(Demo.mask(item.name)) : highlighted(item.name)).font(.body.weight(.medium))
                     // Only red is shown in the row; yellow and the reasons are in the details.
                     if item.hasNewCommits, let r = item.risk, r.isRed {
-                        // With "Differentiate without colour" a shape, not only a red dot.
-                        Group {
-                            if noColour { Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(.red) }
-                            else { Circle().fill(Color.red).frame(width: 7, height: 7) }
-                        }
+                        // A shape and a word: a bare red dot looks like a colour tag and explains nothing.
+                        Label(L("risky", "riskant"), systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption2).foregroundStyle(Color.dangerText)
                             .help(L("Risky to ship: ", "Riskant zum Ausliefern: ") + r.reasons.filter { $0.level == "red" }.map(r.text).joined(separator: "; "))
                             .accessibilityHidden(true)   // said in `spoken`
                     }
@@ -187,7 +187,7 @@ struct Row: View {
     @ViewBuilder private var reasonLine: some View {
         switch item.state {
         case .failed(let m) where !m.isEmpty:
-            Text(Self.firstLine(LogTools.maskSecrets(Demo.scrub(m, items: [item])))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(1)
+            Text(Self.errorLine(LogTools.maskSecrets(Demo.scrub(m, items: [item])))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(1)
                 .help(LogTools.maskSecrets(Demo.scrub(m, items: [item])))
         case .skipped(let m) where !m.isEmpty:
             Text(Self.firstLine(Demo.scrub(m, items: [item]))).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -195,7 +195,7 @@ struct Row: View {
         default:
             if let e = earlierError {
                 let shown = LogTools.maskSecrets(Demo.scrub(e, items: [item]))
-                Text(Self.firstLine(shown)).font(.caption).foregroundStyle(Color.dangerText).lineLimit(1)
+                Text(Self.errorLine(shown)).font(.caption).foregroundStyle(Color.dangerText).lineLimit(1)
                     .help(L("From an earlier run:\n", "Aus einem früheren Lauf:\n") + shown)
             }
             if !item.deployable {
@@ -266,6 +266,9 @@ struct Row: View {
         }
     }
 
+    /// The known cause of an error in plain words; an unknown one keeps its first line.
+    static func errorLine(_ raw: String) -> String { ErrorPatterns.match(raw)?.title ?? firstLine(raw) }
+
     /// What the row's one line shows: a failed last deploy first, then what waits, then the last deploy.
     enum KeyFigure: Equatable { case failed, waiting, lastDeploy, never }
     static func keyFigure(_ i: Item) -> KeyFigure {
@@ -277,6 +280,9 @@ struct Row: View {
 
     @ViewBuilder private var keyFigure: some View {
         switch Self.keyFigure(item) {
+        case .waiting where sharedChanges:
+            Label(Self.sharedText, systemImage: "arrow.turn.left.up").font(.caption).foregroundStyle(.secondary)
+                .help(Self.waitingText(item))
         case .waiting:
             HStack(spacing: 4) {
                 Label(Self.waitingText(item), systemImage: "arrow.up.circle.fill")
@@ -342,6 +348,8 @@ struct Row: View {
         if let note { parts.append(L("note: ", "Notiz: ") + note) }
         return parts.filter { !$0.isEmpty }.joined(separator: ", ")
     }
+
+    static var sharedText: String { L("Same changes as above", "Dieselben Änderungen wie oben") }
 
     static func waitingText(_ i: Item) -> String {
         if i.rewritten { return L("New changes (branch was rewritten)", "Neue Änderungen (Branch wurde umgeschrieben)") }
@@ -623,7 +631,8 @@ struct AgentChips: View {
         case .merged: return L("Fix merged – deploy now", "Fix gemergt – jetzt deployen")
         case .handedBack(.startFailed): return L("Claude could not start", "Claude konnte nicht starten")
         case .handedBack(.fixFailed): return L("Fix failed – over to you", "Fix fehlgeschlagen – an dich übergeben")
-        case .noPR: return L("Claude opened no PR", "Claude hat keinen PR geöffnet")
+        case .noPR(let u): return u == nil ? L("Claude opened no PR", "Claude hat keinen PR geöffnet")
+            : L("Claude opened no PR · see the session", "Claude hat keinen PR geöffnet · Sitzung ansehen")
         case .unsupported: return L("Autofix: GitHub repos only", "Autofix: nur GitHub-Repos")
         }
     }
@@ -719,10 +728,10 @@ struct AgentChips: View {
                 .help(tip(a))
         }
         if let onDismiss {
-            Button(action: onDismiss) { Image(systemName: "xmark.circle.fill").hitArea() }
-                .buttonStyle(.plain).font(.caption2).foregroundStyle(.secondary)
+            // A word, not a bare ×: it says what happens to the note.
+            Button(L("Dismiss", "Verwerfen"), action: onDismiss)
+                .buttonStyle(.link).font(.caption2)
                 .help(L("Dismiss until the next hand-over", "Ausblenden bis zur nächsten Übergabe"))
-                .accessibilityLabel(L("Dismiss", "Verwerfen"))
         }
     }
 }
