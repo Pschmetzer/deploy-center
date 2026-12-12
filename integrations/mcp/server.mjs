@@ -1536,6 +1536,9 @@ async function canPreview(platform) {
 // The human says yes in the client, not the model: an MCP elicitation with one checkbox. A client
 // that cannot ask is refused, unless the server was started with DEPLOYS_MCP_CONFIRM=client (then
 // the client's own tool approval is the only yes).
+// The question the human has not answered yet (its first line), so a second write call is told it waits for
+// that answer, not that something runs.
+let asking = null;
 async function confirmWithHuman(summary, tail = "This starts a real build or changes a live site. Confirm?") {
   if (CONFIRM === "client") return;
   if (!server.getClientCapabilities()?.elicitation) {
@@ -1546,6 +1549,7 @@ async function confirmWithHuman(summary, tail = "This starts a real build or cha
     );
   }
   let r;
+  asking = oneLine(summary.split("\n")[0], 120);
   try {
     r = await server.elicitInput(
       {
@@ -1560,6 +1564,8 @@ async function confirmWithHuman(summary, tail = "This starts a real build or cha
     );
   } catch (e) {
     throw new ToolError(`No answer from the human (${e?.message ?? e}). Nothing was started.`);
+  } finally {
+    asking = null;
   }
   if (r?.action !== "accept" || r?.content?.confirm !== true) {
     throw new ToolError(
@@ -1571,6 +1577,12 @@ async function confirmWithHuman(summary, tail = "This starts a real build or cha
 
 // One write at a time: a second call while one runs is refused, not queued.
 async function oneAtATime(fn) {
+  if (writing && asking) {
+    throw new ToolError(
+      `Nothing runs yet: the server is waiting for the human's answer to "${asking}". Nothing was started for this call. ` +
+        "Wait until they answered that question, then try again if it is still wanted.",
+    );
+  }
   if (writing) throw new ToolError("A deploy or rollback is already in progress. One at a time: wait for it, then check deploys_status.");
   writing = true;
   try {
