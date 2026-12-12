@@ -3000,7 +3000,7 @@ case "${1:-} ${2:-}" in
   "autoship on") require_write "autoship on" ;;
   "autoship run") ! args_has "--yes" "${@:3}" || args_has "--dry-run -n" "${@:3}" || require_write "autoship run --yes" ;;
   "autofix "|"autofix --"*|"guard "|"guard --"*)
-    args_has "--dry-run --preview" "${@:2}" || require_write "$1" ;;
+    args_has "--dry-run --preview -n" "${@:2}" || require_write "$1" ;;
 esac
 # FEA-110: "--dry-run" for turning auto-deploy on goes only to a provider that says it knows it
 # ("onDryRun": true in its meta). An older provider file ignores the flag and really turns it on,
@@ -3561,7 +3561,7 @@ case "${1:-} ${2:-}" in
     # --no-github leaves GitHub out: what is building needs only the platforms. --watch asks
     # GitHub once, then every tenth round (about every 100 s), not every 10 s.
     watch=0; nogh=""; every="${DEPLOYS_WATCH_EVERY:-10}"; shift
-    while [ $# -gt 0 ]; do case "$1" in --watch) watch=1;; --no-github) nogh=1;; --interval) every="${2:-}"; case "$every" in ''|*[!0-9]*|0) die "--interval takes seconds, 1 or more";; esac; shift;; *) die "Unknown option $1. Usage: deploys status [--watch] [--interval <s>] [--no-github] [--json]";; esac; shift; done
+    while [ $# -gt 0 ]; do case "$1" in --watch) watch=1;; --no-github) nogh=1;; --interval) every="${2:-}"; case "$every" in *[!0-9]*) every="" ;; esac; case "$every" in *[1-9]*) ;; *) die "--interval takes seconds, 1 or more";; esac; shift;; *) die "Unknown option $1. Usage: deploys status [--watch] [--interval <s>] [--no-github] [--json]";; esac; shift; done
     if [ "$watch" = 1 ]; then
       # A screen that refreshes is for a person; for a program, ask status --json in a loop.
       [ "$json" = 0 ] || die "--watch draws a table for a person; for JSON, call deploys status --json again each time"
