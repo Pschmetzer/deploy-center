@@ -110,6 +110,12 @@
         "icon": "$(copy)"
       },
       {
+        "command": "deployCenter.showChanges",
+        "title": "%command.showChanges%",
+        "category": "Deploy Center",
+        "icon": "$(git-compare)"
+      },
+      {
         "command": "deployCenter.copyNotes",
         "title": "%command.copyNotes%",
         "category": "Deploy Center"
@@ -254,6 +260,11 @@
           "command": "deployCenter.copyForAi",
           "when": "view == deployCenter.projects && viewItem =~ /project/",
           "group": "3_log@2"
+        },
+        {
+          "command": "deployCenter.showChanges",
+          "when": "view =~ /^deployCenter\\./ && viewItem =~ /waiting/",
+          "group": "4_notes@1"
         },
         {
           "command": "deployCenter.copyNotes",

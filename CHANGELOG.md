@@ -3,6 +3,11 @@
 ## Unreleased
 
 - MCP server: a `deploys` run that has exited is done even while a helper it left running holds its output; it no longer ends as a timeout ("may have started" for a deploy).
+- Alfred: ⌃↵ on a waiting project copies its release notes (`deploys-notes.sh`, from `deploys notes`).
+- Providers: every list row with a state names its newest deploy (`latestId`, and `latestSha` where the host says): Netlify, Cloudflare Pages, AWS Amplify, Coolify, DigitalOcean and Firebase Hosting had none, and Vercel only when its newest-build list could be read.
+- Raycast: new **Certificates** command, the TLS certificate of every project's address with the days it has left (`deploys domains --json`), expired and renew-soon first. Read-only.
+- Raycast: **Show Waiting Changes** (⌘⇧W in Waiting Deploys and Search Projects) shows why a project counts as changed and the commits and files that are not live yet, read-only.
+- VS Code: **Show Waiting Changes** opens, for a waiting project, why it counts as changed and the commits and files that are not live yet (`deploys explain` and `deploys diff`), read-only.
 - Railway: a list cut after 20 pages of projects (over 1000) says so on stderr instead of ending without a word.
 - Heroku and Firebase Hosting: `url` and the address after a Heroku restart read the one app or site instead of every page of the list (one call instead of up to 20).
 - Docs: the hosts overview says which hosts have `deploys history`; docs/PROVIDERS.md names every provider on `http_call` and the history table's columns.

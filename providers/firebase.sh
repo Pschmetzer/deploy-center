@@ -134,7 +134,7 @@ firebase_json() {
          lastAt:(($new.releaseTime // $new.version.createTime) | t), lastState:($new.version.status // null),
          lastSha:null, lastMsg:($new.message // null),
          fetchError:($x.err // null), phase:(if $x.err then null else ($new.version.status | phase) end),
-         releaseType:($new.type // null)}]
+         releaseType:($new.type // null), latestId:($new | if .name then rid else null end)}]
     | sort_by(.name | ascii_downcase)'
 }
 

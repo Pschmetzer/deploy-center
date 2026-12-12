@@ -281,7 +281,8 @@ coolify_json() {
          lastAt:($new.created_at | t), lastState:($new.status // null),
          lastSha:(($live.commit // null) | if . == "HEAD" then null else . end),
          lastMsg:(($live.commit_message // null) | if . then split("\n")[0] else null end),
-         fetchError:(._d.fetchError // null), phase:($new.status // null | phase)} ]
+         fetchError:(._d.fetchError // null), phase:($new.status // null | phase),
+         latestId:($new.deployment_uuid // null), latestSha:(($new.commit // null) | if . == "HEAD" then null else . end)} ]
     | sort_by((.name // "") | ascii_downcase)'
 }
 

@@ -10,6 +10,7 @@
   "command.openDashboard": "Open Dashboard",
   "command.showLog": "Show Build Log",
   "command.copyForAi": "Copy Build Error for AI",
+  "command.showChanges": "Show Waiting Changes",
   "command.copyNotes": "Copy Release Notes",
   "config.cliPath.markdownDescription": "Full path to the `deploys` command. Empty: the one inside `/Applications/Deploy Center.app`, then `~/Applications`, then `PATH`.",
   "config.scope.description": "Which projects the status bar and the tree show.",

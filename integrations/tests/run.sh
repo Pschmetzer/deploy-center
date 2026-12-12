@@ -68,6 +68,9 @@ case "\$*" in
     echo "[{\"when\":\"x\",\"state\":\"READY\",\"at\":$((now - 7200))},{\"when\":\"y\",\"state\":\"ERROR\",\"at\":$((now - 3600))},{\"when\":\"z\",\"state\":\"BUILDING\",\"at\":$((now - 60))}]" ;;
   "notes app-web") printf '## app-web\\n- New billing page (#12) – Ana\\n- Faster search – Ben\\n\\nDependency updates:\\n- Bump jq – dependabot\\n' ;;
   "sessions --json"|"sessions --hours 3 --repo acme/web --json") echo '{"summary":{"mergedLastHour":2,"waiting":1,"stuck":0,"open":0},"sessions":[]}' ;;
+  "notes vercel:app-web") printf '## app-web\\n- New billing page (#12) – Ana\\n' ;;
+  "notes render:api") printf '\033[31mpartial\033[0m\\n'; exit 1 ;;
+  "notes vercel:site") printf '\\n' ;;
   "notes broken") printf '\033[31mpartial notes\033[0m\n'; echo "Error: GitHub rate limit" >&2; exit 1 ;;
   "notes "*) exit 1 ;;
   "simulate --days "*" --json") jq --argjson d "\$3" '.days = \$d' "$here/../tests/fixtures/savings/simulate-report.json" ;;
@@ -642,6 +645,12 @@ expect "alfred: Alfred may cache the list for 30 s" "$(jq -c '.cache' <<<"$af")"
 expect "alfred: Alfred does not re-order by use" "$(jq -c '[.items[].skipknowledge] | unique' <<<"$af")" '[true]'
 expect "alfred plan: the query filters, the sum stays" "$(alfred/deploys-plan.sh API | jq -c '[.items[].title]')" '["2 builds, about $1.20","api"]'
 expect "alfred plan: a CLI without a plan says so" "$(DEPLOYS=/usr/bin/false alfred/deploys-plan.sh | jq -r '.items[0].title')" "Could not work out the plan"
+expect "alfred: ⌃ on a waiting project copies its release notes" "$(jq -c '.items[] | select(.title == "app-web") | .mods.ctrl | [.arg, .valid]' <<<"$af")" '["notes vercel:app-web",true]'
+expect "alfred: ⌃ on a project with nothing waiting does nothing" "$(jq -c '.items[] | select(.title == "site") | .mods.ctrl.valid' <<<"$af")" false
+expect "alfred notes: the release notes, for the clipboard" "$(alfred/deploys-notes.sh "notes vercel:app-web")" $'## app-web\n- New billing page (#12) – Ana'
+expect "alfred notes: a failed read copies nothing, not half the notes" "$(alfred/deploys-notes.sh "notes render:api" 2>&1; echo "rc=$?")" $'Could not read the release notes of render:api (deploys notes render:api)\nrc=1'
+expect "alfred notes: nothing waiting says so" "$(alfred/deploys-notes.sh "notes vercel:site" 2>&1; echo "rc=$?")" $'No release notes for vercel:site: nothing waits\nrc=1'
+expect "alfred notes: only a project name" "$(alfred/deploys-notes.sh 'notes a;b' 2>&1; echo "rc=$?")" $'Not a project: notes a;b\nrc=1'
 expect "alfred open: only a project name" "$(alfred/deploys-open.sh 'open a;b' 2>&1; echo "rc=$?")" $'Not a project: open a;b\nrc=1'
 DEPLOYS_NOTIFY_URL='http://api.telegram.org/botT/sendMessage' notify/notify.sh >/dev/null 2>&1; expect "notify: refuses http:// to another host" "$?" 1
 DEPLOYS_NOTIFY_URL='http://localhost:8080/topic' notify/notify.sh >/dev/null 2>&1; expect "notify: http:// to localhost is fine" "$?" 0

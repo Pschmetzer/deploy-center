@@ -430,7 +430,9 @@ vercel_json() {
      lastSha:(.targets.production.meta // {} | vsha),
      lastMsg:(.targets.production.meta // {} | vmsg | if . then split("\n")[0] else null end),
      latestState:($recent[.name].state // null),
-     latestId:($recent[.name].id // null), latestSha:($recent[.name].sha // null),
+     # Not among the newest builds read: the production deploy is the newest one known.
+     latestId:($recent[.name].id // .targets.production.id // null),
+     latestSha:($recent[.name].sha // (.targets.production.meta // {} | vsha)),
      fetchError:null}
     + (if $partial then {partial:true} else {} end)
     # A build under way in either the newest attempt or the production target counts.

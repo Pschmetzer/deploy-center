@@ -3,6 +3,7 @@ import { useCachedPromise } from "@raycast/utils";
 import { changed, planCost, plural } from "./lib/deploys";
 import { commitsSum, costText } from "./lib/text";
 import { changedItemProps, sortByAge, waitingSentence } from "./lib/changed";
+import { ChangesView } from "./lib/changes-view";
 import { ErrorView, ProjectActions, WarningItem, confirmAndDeploy } from "./lib/ui";
 
 export default function WaitingDeploys() {
@@ -55,6 +56,12 @@ export default function WaitingDeploys() {
                       title="Deploy"
                       icon={Icon.Upload}
                       onAction={() => confirmAndDeploy(p, waitingSentence(p), revalidate)}
+                    />
+                    <Action.Push
+                      title="Show Waiting Changes"
+                      icon={Icon.List}
+                      shortcut={{ modifiers: ["cmd", "shift"], key: "w" }}
+                      target={<ChangesView name={p.name} projectRef={p.projectRef} />}
                     />
                     <ProjectActions name={p.name} projectRef={p.projectRef} onRefresh={revalidate} />
                   </ActionPanel>
