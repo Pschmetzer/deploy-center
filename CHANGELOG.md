@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website: the guide to stopping Netlify builds on every push is now also in German (`/de/anleitungen/netlify-builds-stoppen/`).
 - Website: the guide to turning off Render auto-deploy is now also in German (`/de/anleitungen/render-auto-deploy-abschalten/`).
 - Website: the guide to turning off Vercel auto-deploy is now also in German (`/de/anleitungen/vercel-auto-deploy-abschalten/`), linked both ways.
 - Docs: the German README links to the German pages (providers, glossary, good first issues) and no longer marks German pages as English.
