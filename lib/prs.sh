@@ -10,7 +10,8 @@
 #   deploys prs allow|deny|unlist <owner/name>            limit it to some repos, or leave some out
 #   deploys prs check <owner/name> "<command>"|off        check on this Mac instead of CI, then merge (lib/prscheck.sh)
 #
-# One GraphQL search (is:pr is:open author:@me) covers every repo, so nothing has to be configured to see them.
+# One GraphQL search (is:pr is:open author:@me, every page) covers every repo, so nothing has to be configured to see
+# them; past GitHub's 1000 search results each repo is read on its own.
 # The settings live in prs.json in the config folder (never in a repo): {"autoResolve":false,"autoMerge":false,
 # "mergeWithoutChecks":false,"perRun":2,"perDay":8,"mergesPerRun":10,"allow":[],"deny":[]}. Both automatic parts are
 # off until you turn them on. What a pass did is in prs-state.json and in the journal. The pass itself (resolving with
@@ -58,24 +59,43 @@ query($q:String!,$after:String){viewer{login} search(type:ISSUE,query:$q,first:1
 GRAPHQL
 }
 
-# The raw answer of GitHub, or {"error": "…"}.
-prs_fetch() {
-  # Pages of 100, up to PRS_PAGES (10, GitHub search stops at 1000): more than 100 open pull requests are all seen.
-  local out page all="" after="" i=0
+# One search, every page: prints {viewer, search: {issueCount, nodes}}, plus pageError when a later page failed (the pages
+# read so far are kept), or {"error": "…"} when the first failed. Oldest first (sort:created-asc), so a pull request
+# updated while the pages are read does not jump to a page already read, and a new one lands on the last page.
+prs_fetch_query() {  # <search query>
+  local page all="" after="" i=0 err=""
   while [ "$i" -lt "${PRS_PAGES:-10}" ]; do
-    if page="$(gh api graphql -f query="$(prs_query)" -f q="is:pr is:open author:@me archived:false sort:updated-desc" ${after:+-f after="$after"} 2>&1)" \
+    if page="$(gh api graphql -f query="$(prs_query)" -f q="$1" ${after:+-f after="$after"} 2>&1)" \
        && jq -e '.data.search' >/dev/null 2>&1 <<<"$page"; then
       if [ -z "$all" ]; then all="$(jq -c '.data' <<<"$page")"
       else all="$(jq -c --argjson p "$(jq -c '.data.search.nodes' <<<"$page")" '.search.nodes += $p' <<<"$all")"; fi
       jq -e '.data.search.pageInfo.hasNextPage == true' >/dev/null 2>&1 <<<"$page" || break
       after="$(jq -r '.data.search.pageInfo.endCursor' <<<"$page")"; i=$((i + 1))
-    else out="$page"; all=""; break; fi
+    else err="$(printf '%s' "$page" | head -c 300)"; [ -n "$err" ] || err="no answer from gh"; break; fi
   done
-  if [ -n "$all" ]; then
-    printf '%s\n' "$all"
-  else
-    jq -cn --arg e "$(printf '%s' "$out" | head -c 300)" '{error: (if $e == "" then "no answer from gh" else $e end)}'
+  if [ -z "$all" ]; then jq -cn --arg e "${err:-no answer from gh}" '{error: $e}'
+  elif [ -n "$err" ]; then jq -c --arg e "$err" '.pageError = $e' <<<"$all"
+  else printf '%s\n' "$all"; fi
+}
+
+# The raw answer of GitHub, or {"error": "…"}. Pages of 100 (PRS_PAGES, 10), so far more than 100 open pull requests are
+# seen. GitHub's search stops at 1000 results; when there are more (or more than PRS_PAGES pages), each repo is read on
+# its own, so the cap is per repo, not for all repos together. Each pull request once (by url), recently updated first.
+prs_fetch() {
+  local q="is:pr is:open author:@me archived:false sort:created-asc" all repo one
+  all="$(prs_fetch_query "$q")"
+  jq -e '.error' >/dev/null 2>&1 <<<"$all" && { printf '%s\n' "$all"; return 0; }
+  if jq -e '(.search.issueCount // 0) > (.search.nodes | length)' >/dev/null 2>&1 <<<"$all" && ! jq -e '.pageError' >/dev/null <<<"$all"; then
+    for repo in $(jq -r '[.search.nodes[]?.repository.nameWithOwner // empty] | unique | .[]' <<<"$all"); do
+      [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || continue
+      one="$(prs_fetch_query "$q repo:$repo")"
+      if jq -e '.error' >/dev/null 2>&1 <<<"$one"; then all="$(jq -c --arg e "$repo: $(jq -r .error <<<"$one")" '.pageError = $e' <<<"$all")"; continue; fi
+      all="$(jq -c --argjson p "$(jq -c '.search.nodes' <<<"$one")" '.search.nodes += $p' <<<"$all")"
+    done
   fi
+  jq -c '.search.nodes |= (reduce .[] as $n ({seen: {}, out: []};
+      ($n.url // "\($n.repository.nameWithOwner // "")#\($n.number // "")") as $k
+      | if .seen[$k] then . else .seen[$k] = true | .out += [$n] end) | .out | group_by(.updatedAt // "") | reverse | add // [])' <<<"$all"
 }
 
 # jq: the rows. In: {data, conf}. A repo outside allow (when allow is set) or in deny is left out.
@@ -114,6 +134,7 @@ prs_report() {  # the whole answer as JSON
   if jq -e '.error' >/dev/null <<<"$data"; then errors="$(jq -c '[{error: .error}]' <<<"$data")"
   else
     user="$(jq -r '.viewer.login // ""' <<<"$data")"
+    errors="$(jq -c '[if .pageError then {error: "only part of the list was read: \(.pageError)"} else empty end]' <<<"$data")"
     rows="$(jq -c --argjson c "$conf" "{data: ., conf: \$c} | $(prs_rows_jq)" <<<"$data")"
   fi
   prs_scheduled && sched=true
