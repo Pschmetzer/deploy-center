@@ -55,7 +55,8 @@ expect "wt-deps: not over a node_modules that is there, nor while its run works"
 # A file written while it is being swapped is not overwritten (cp -c: APFS).
 if [ "$(uname -s)" = Darwin ]; then
   echo same > "$tmp/keeper"; echo same > "$tmp/file"; n=0
-  cmp() { command cmp "$@" || return 1; n=$((n + 1)); [ "$n" != 2 ] || { sleep 1; echo same > "$tmp/file"; }; return 0; }
+  written="$tmp/file"   # (inside disk_dedupe_one, $tmp is its own local)
+  cmp() { command cmp "$@" || return 1; n=$((n + 1)); [ "$n" != 2 ] || { sleep 1; echo same > "$written"; }; return 0; }
   rc=0; disk_dedupe_one "$tmp/keeper" "$tmp/file" 644 >/dev/null || rc=$?
   unset -f cmp
   expect "dedupe: written in between, left alone" "$rc $(find "$tmp" -maxdepth 1 -name '.dc-dedupe.*' | wc -l | tr -d ' ')" "1 0"
