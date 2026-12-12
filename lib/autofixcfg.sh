@@ -1,0 +1,71 @@
+# shellcheck shell=bash
+# lib/autofixcfg.sh — the settings of `deploys autofix` without editing a file: how often its job runs and its caps.
+#
+#   deploys autofix schedule on [10m|30m|1h|...] | off | status [--json]   the launchd job (every 10 minutes by default)
+#   deploys autofix limits [--json]                                        the caps in force and where each comes from
+#   deploys autofix limits perProject|perDay <n>                           written to autofix-limits.json (0 = no cap)
+#
+# The interval lives in autofix-schedule.json ({"minutes":10}), the caps in autofix-limits.json ({"perProject":2,"perDay":6});
+# the environment variables DEPLOYS_AUTOFIX_PER_PROJECT and DEPLOYS_AUTOFIX_PER_DAY still win over the file (af_limit).
+# Sourced by deploys; uses CONFIG_DIR, AUTOFIX_LABEL, job_on, job_off, af_scheduled, duration_s, atomic_write, die.
+
+af_every_file() { echo "$CONFIG_DIR/autofix-schedule.json"; }
+# af_every_minutes: the chosen interval, 10 without a file (or with one that does not say 5 to 1440).
+af_every_minutes() {
+  local m; m="$(jq -r '.minutes // empty' "$(af_every_file)" 2>/dev/null || true)"
+  case "$m" in ''|*[!0-9]*) m=10 ;; esac
+  { [ "$m" -ge 5 ] && [ "$m" -le 1440 ]; } || m=10
+  echo "$m"
+}
+af_every_text() { local m="$1"; if [ $((m % 60)) = 0 ]; then echo "$((m / 60)) h"; else echo "$m minutes"; fi; }
+
+# af_limits_json: {perProject, perDay, perProjectFromEnv, perDayFromEnv} as autofix counts them now.
+af_limits_json() {
+  jq -nc --argjson p "${AUTOFIX_PER_PROJECT:-2}" --argjson d "${AUTOFIX_PER_DAY:-6}" \
+    --argjson pe "$([ -n "${DEPLOYS_AUTOFIX_PER_PROJECT:-}" ] && echo true || echo false)" \
+    --argjson de "$([ -n "${DEPLOYS_AUTOFIX_PER_DAY:-}" ] && echo true || echo false)" \
+    '{perProject:$p, perDay:$d, perProjectFromEnv:$pe, perDayFromEnv:$de}'
+}
+
+af_cfg_schedule() {  # af_cfg_schedule on [<interval>] | off | status [--json]
+  local s m
+  case "${1:-status}" in
+    on)
+      if [ -n "${2:-}" ]; then
+        s="$(duration_s "$2" 2>/dev/null)" || die "Usage: deploys autofix schedule on [10m|30m|1h|...] (5 minutes to 24 hours)"
+        { [ "$s" -ge 300 ] && [ "$s" -le 86400 ]; } || die "deploys autofix schedule on: 5m to 24h"
+        jq -n --argjson m "$((s / 60))" '{minutes:$m}' | atomic_write "$(af_every_file)" || die "Could not write $(af_every_file)"
+      fi
+      m="$(af_every_minutes)"
+      job_on "$AUTOFIX_LABEL" "$((m * 60))" DeployCenter-autofix autofix
+      echo "Autofix runs every $(af_every_text "$m") (log: ~/Library/Logs/DeployCenter-autofix.log)." ;;
+    off) job_off "$AUTOFIX_LABEL"; echo "Autofix no longer runs by itself." ;;
+    status)
+      if [ "${2:-}" = --json ] || [ "${json:-0}" = 1 ]; then
+        jq -nc --argjson on "$(af_scheduled && echo true || echo false)" --argjson m "$(af_every_minutes)" '{scheduled:$on, everyMinutes:$m}'
+      elif af_scheduled; then echo "on, every $(af_every_text "$(af_every_minutes)")"; else echo off; fi ;;
+    *) die "Usage: deploys autofix schedule on [10m|30m|1h|...] | off | status [--json]" ;;
+  esac
+}
+
+af_cfg_limits() {  # af_cfg_limits [--json] | perProject|perDay <n>
+  local f; f="$CONFIG_DIR/autofix-limits.json"
+  case "${1:-}" in
+    ""|--json)
+      if [ "${1:-}" = --json ] || [ "${json:-0}" = 1 ]; then af_limits_json
+      else af_limits_json | jq -r 'def c($n): if $n == 0 then "no cap" else "\($n)" end;
+        "per project and 24 h: \(c(.perProject))\(if .perProjectFromEnv then " (DEPLOYS_AUTOFIX_PER_PROJECT)" else "" end)",
+        "per account and 24 h: \(c(.perDay))\(if .perDayFromEnv then " (DEPLOYS_AUTOFIX_PER_DAY)" else "" end)"'; fi ;;
+    perProject|perDay)
+      [[ "${2:-}" =~ ^[0-9]{1,4}$ ]] || die "Usage: deploys autofix limits $1 <number, 0-9999 (0 = no cap)>"
+      mkdir -p "$CONFIG_DIR"
+      { jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null || echo '{}'; } \
+        | jq --arg k "$1" --argjson v "$((10#$2))" '.[$k] = $v' | atomic_write "$f" || die "Could not write $f"
+      echo "autofix: $1 is $((10#$2))$([ "$((10#$2))" = 0 ] && echo " (no cap)")."
+      case "$1" in
+        perProject) [ -z "${DEPLOYS_AUTOFIX_PER_PROJECT:-}" ] || echo "DEPLOYS_AUTOFIX_PER_PROJECT is set and wins over the file." ;;
+        perDay) [ -z "${DEPLOYS_AUTOFIX_PER_DAY:-}" ] || echo "DEPLOYS_AUTOFIX_PER_DAY is set and wins over the file." ;;
+      esac ;;
+    *) die "Usage: deploys autofix limits [--json] | limits perProject|perDay <n> (0 = no cap)" ;;
+  esac
+}
