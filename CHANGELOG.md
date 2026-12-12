@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code sessions window: a menu next to the search offers the last five searches.
 - Claude Code sessions window: is:bash in the search finds sessions running a Bash call now.
 - Claude Code sessions window: steps>50 and cpu>100 in the search.
 - Main list: ⌥⌘Y copies the name of the highlighted row.
