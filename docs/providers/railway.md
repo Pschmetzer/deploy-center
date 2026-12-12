@@ -35,6 +35,7 @@ This is Railway's redeploy of the service's newest deployment (the same source, 
 - `deploys railway cancel <service> <deployment id>` cancels a deployment that is queued or building.
 - `deploys railway rollback <service>` goes back to the newest deployment older than the live one that Railway still allows (`canRollback`).
 - `deploys railway logs <service> 100 [deployment id]` prints the end of the build log.
+- `deploys history <service> [n]` lists the newest deployments (at most 100) with time, state, commit and, where Railway names it, the reason; `--json` too. Railway gives no end time, so the build time stays `-`.
 
 ## Other commands
 

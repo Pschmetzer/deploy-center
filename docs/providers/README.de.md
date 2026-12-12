@@ -22,6 +22,8 @@ Vercel und Render sind standardmäßig an; die anderen sind opt-in (`deploys pro
 | [Deno Deploy](deno.de.md) | nein | nein | nein | nein | nein | nein |
 | [Deploy-Hook](hook.de.md) | nein | nein | nein | nein | nein | nein |
 
+`deploys history <name> [n]` listet die letzten Deploys (Zeit, Zustand, Commit, Auslöser, Build-Dauer; auch mit `--json`) bei jedem Host außer Fly.io (seine API führt keine Liste der Releases) und Deploy-Hooks (keine API dahinter).
+
 Fly.io, Heroku und Firebase Hosting haben hinter ihrer API keinen Build-Dienst: "Deployen" startet die Maschinen oder Dynos neu (Fly.io, Heroku) oder macht eine vorhandene Version live (Firebase Hosting) und baut oder lädt nie Code hoch. Deno Deploy, Koyeb und Railway deployen das neueste Deployment oder den Service neu, und GitHub Pages löst den Workflow der Site aus. Ihre Seiten sagen genau, was jeder tut.
 
 Ein "nein" ist das, was die API des Hosts heute erlaubt, oder das, was Deploy Center nicht an einem echten
