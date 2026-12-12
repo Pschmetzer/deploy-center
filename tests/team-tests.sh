@@ -231,6 +231,7 @@ has "it names the label" "$out" "deploy-approved-by:<their login>"
 has "it names --force" "$out" '--force "reason"'
 has "the verdict is the last line (the app shows the end)" "$(echo "$out" | tail -n 1)" "Error: web needs 1 approval(s)"
 expect "refused: nothing was sent to Vercel" "$(grep -c 'vercel POST' "$CALLS")" "0"
+expect "refused: journaled as skipped, with what it needs and the PR (for the chat)" "$(tail -n 1 "$DEPLOYS_CONFIG/journal.jsonl" | jq -r '"\(.result) \(.name) \(.detail)"')" "skipped web Waiting for approval: 0 of 1 for bbbb222bbbb222bbbb222bbbb222bbbb222bbbb (https://github.com/acme/shop/pull/13)"
 
 fresh; : > "$CALLS"
 out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
