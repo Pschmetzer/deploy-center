@@ -256,6 +256,7 @@ tests/autoship-tests.sh docs/*
 tests/prscheck-tests.sh deploys
 tests/prscheck-tests.sh lib/*
 tests/prscheck-tests.sh tests/fixtures/*
+tests/joblock-tests.sh lib/x-joblock.sh
 tests/prscheck-groups-tests.sh deploys
 tests/prscheck-groups-tests.sh lib/prs*
 tests/prscheck-merge-tests.sh lib/prs*.sh

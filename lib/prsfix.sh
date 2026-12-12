@@ -16,6 +16,8 @@
 # load brake (deploys perf) says memory or swap is tight, it is skipped and the next one tries again.
 # Every push and merge goes into the journal. Nothing here deploys: auto-deploy stays as it is.
 
+# shellcheck source=lib/x-joblock.sh
+declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
 PRS_CACHE="${CONFIG_DIR:-$HOME/.config/deploys}/prs-cache"
 PRS_TIMEOUT="${DEPLOYS_PRS_TIMEOUT:-1800}"
 
@@ -227,9 +229,8 @@ prs_run() {  # prs_run <dry: 1 or "">
   local dry="$1" lock conf report brake busy row key repo pr why n=0 merges=0 day perRun perDay perMerge pushed="" bases="" first=""
   [ -n "$dry" ] || require_write "prs run"
   mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/prs"
-  lock_clear_stale "$lock" 3600
-  mkdir "$lock" 2>/dev/null || { echo "deploys prs: a pass is running already."; return 0; }
-  trap_fn exit_rmdir "$lock"
+  job_lock "$lock" || { echo "deploys prs: a pass is running already."; return 0; }
+  trap_fn job_unlock "$lock"
   conf="$(prs_conf)"; PRS_RUN_STATE="$(prs_state)"
   if [ -z "$dry" ] && jq -e '.firstRunPending == true' <<<"$PRS_RUN_STATE" >/dev/null; then dry=1; first=1; fi
   prs_put --argjson now "$(prs_now)" --argjson dry "$([ -n "$dry" ] && echo true || echo false)" \
