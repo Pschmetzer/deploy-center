@@ -99,6 +99,22 @@ date, and off again below half of that; `deploys speed status` says why it is on
 the load. `deploys speed off` removes the launchd job `app.deploycenter.speed` (a job of that name written by hand is
 replaced by `speed on` and removed by `speed off`).
 
+### The load guard: step back before the Mac runs out of memory
+
+`deploys speed set loadguard on` (off by default; in the app: "Step back when the Mac is overloaded" under Speed mode;
+`deploys jobs loadguard on|off`) asks `deploys perf` before each speed round and each normal pass. While perf says RED
+(say a load of 138 on 14 cores) or memory is getting tight (pressure at warn, swapping out, little swap left), Deploy
+Center steps back before RAM and swap run out:
+
+- the speed mode runs a quarter of its workers (at least one), and no longer waits for the load alone: what is left for
+  this Mac is light (merges and GitHub's branch updates); tight memory or swap still stops a round
+- conflicts leave this Mac: to the Claude routine when `deploys prs set cloudResolve on` is set up (see above), else they
+  wait without counting as an attempt; local checks of repos without CI wait
+
+Full power comes back once perf says GREEN and memory is not tight, at the earliest 5 minutes after stepping back. One
+notification each way; `deploys speed status` shows `load guard: STEPPED BACK (…)` and `--json` has `loadGuard`
+{on, throttled, since, level, reasons}. The state is in `loadguard-state.json`.
+
 When the speed mode only waits because the load is high (many Claude Code sessions at once), `deploys speed focus on --yes`
 (in the app: "Clear the Mac for the speed mode" in Settings or the menu) makes room. It asks the speed job, not the
 command itself, to quit the Claude app (busy sessions get up to 3 minutes to finish their turn; transcripts and files stay)
