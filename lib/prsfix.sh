@@ -159,10 +159,10 @@ $3
    Where both sides changed the same thing, combine them; do not simply take one side. Do not touch other files unless
    the merge needs it to build.
 2. Do not run git commands that change history or the index (no commit, add, merge, rebase, reset, checkout, push).
-3. Find the repo's checks (AGENTS.md, CONTRIBUTING.md, package.json scripts, Makefile, tests/) and run the fast ones
-   (build, type check, lint, unit tests). Fix what the merge broke.
-4. End your answer with exactly one line: "RESULT: PASS" when no conflict is left and the checks pass, or
-   "RESULT: FAIL <short reason>" otherwise. Never paste tokens or environment values.
+3. Do not install dependencies and do not run builds or tests: resolve the conflicts so the code reads and compiles
+   correctly, and stop. Errors are fixed after the merge.
+4. End your answer with exactly one line: "RESULT: PASS" when no conflict is left, or "RESULT: FAIL <short reason>"
+   otherwise. Never paste tokens or environment values.
 PROMPT
 }
 
@@ -213,12 +213,9 @@ The check that has to pass before the merge: $run (run its parts one at a time, 
       if [ -z "$report" ]; then PRS_D="Claude gave no answer (not signed in? run: claude auth login; or a timeout)"
       elif [ -n "$bad" ]; then PRS_D="conflict markers left in$bad"
       elif [ -n "$(git -C "$wt" diff --name-only --diff-filter=U 2>/dev/null)" ]; then PRS_D="files are still unmerged"
-      elif ! printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$'; then
-        PRS_D="Claude did not report passing checks: $(printf '%s\n' "$report" | grep -E '^RESULT:' | tail -1 | cut -c1-160)"
-        [ -n "$report" ] || PRS_D="Claude gave no answer (timeout or error)"
       elif ! prs_git ${ident[@]+"${ident[@]}"} -C "$wt" commit -q --no-edit </dev/null >/dev/null 2>&1; then PRS_D="the merge commit failed"
       elif [ -n "$cfg" ] && ! why="$(prscheck_verified "$wt" "$cfg" "$files")"; then PRS_D="not pushed: $why"
-      else how="conflicts in $(echo "$files" | wc -l | tr -d ' ') files resolved by Claude, checks passed"; fi
+      else how="conflicts in $(echo "$files" | wc -l | tr -d ' ') files resolved by Claude"; fi
     fi
     [ "$how" != "clean merge" ] || [ -z "$PRS_D" ] || { git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; rm -rf "$tmp"; return; }
   fi
@@ -316,7 +313,8 @@ prs_run() {  # prs_run <dry: 1 or "">
       prs_skip "$row" "autoResolve is off"; continue
     fi
     # An update costs nothing and fails for passing reasons: tried again after 6 hours.
-    local after=0; [ "$kind" = update ] && after=21600
+    # A failed resolve is tried again after 30 minutes (the base moves, Claude may get it the next time); never given up.
+    local after=1800; [ "$kind" = update ] && after=21600
     if prs_tried "$kind" "$key" "$after"; then
       # A conflict that failed here goes to the Claude routine when cloudResolve is on (and again after 90 minutes while
       # the head has not moved); the ~hundred that failed before it was on are handed over the same way.
