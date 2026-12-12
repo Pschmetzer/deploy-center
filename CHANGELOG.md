@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Docs: CLI.md says per disk category whether it is gone for good, in the Trash or can be restored; `disk auto-all on` lists everything it removes.
+
 - Disk: Claude Code transcripts that `disk free` removes (also in the daily automatic run) are packed into the backup folder first and kept for 7 days; if that fails they stay.
 
 - Disk: the delete steps of `disk free` and `disk clear caches` share one check (inside the expected folder, no link, not the home folder); a file name with a newline can no longer make them delete another path, temp entries are looked at again right before they go, and `clear caches` reports what it could not delete.

@@ -19,7 +19,8 @@
 #   deploys disk schedule on|off|status [--min-free 100] [--yes]   the perf agent runs `disk free --yes` when less is free
 #
 # Measuring: every category at once in the background, each `du` with a time limit (DEPLOYS_DISK_TIMEOUT, 120 s), at
-# the lowest priority. A category that runs out of time is marked timedOut and counts what it measured so far.
+# the lowest priority. A category that runs out of time is marked timedOut; it counts the folders du finished (du
+# prints a folder's sum only at its end, so a category of one folder counts 0) or keeps the last full count.
 #
 # `disk free --yes` only touches what comes back on the next build or install:
 #   deploys clean --yes --docker (build folders of old worktrees, Docker's build cache older than 3 days, dangling
@@ -637,7 +638,7 @@ disk_clear_what() {
     docker) echo "every unused Docker image and the whole build cache; containers and volumes stay" ;;
     caches) echo "app caches in ~/Library/Caches, except those of running apps and Apple's; apps rebuild them" ;;
     pip) echo "pip cache purge" ;; bun) echo "bun pm cache rm" ;;
-    trash) echo "everything in the Trash, for good" ;;
+    trash) echo "everything in ~/.Trash, for good (not the Trash of other volumes)" ;;
     worktrees-idle) echo "worktree folders next to your projects unused for the set days and not held by an open session; changes and .env are backed up first, branches stay" ;;
     git-repack) echo "packs the same git objects only once (git repack -a -d) in repositories whose packs repeat them; history and branches stay. Packs that APFS shares as copies count fully here, so the real gain can be smaller" ;;
     worktrees-merged) echo "worktree folders next to your projects whose PR is merged on GitHub, without changes and not in use; branches stay" ;;
@@ -747,7 +748,7 @@ disk_main() {
         # On also turns on the automatic run below the free-space limit; off turns that off again only when on did it.
         on|off) mkdir -p "$CONFIG_DIR"; [ -f "$CONFIG_DIR/disk.json" ] || echo '{}' > "$CONFIG_DIR/disk.json"
           jq --argjson v "$([ "$2" = on ] && echo true || echo false)" '.autoAll = $v | if $v then (if .auto == true then . else .auto = true | .autoByAll = true end) else (if .autoByAll then .auto = false else . end) | del(.autoByAll) end' "$CONFIG_DIR/disk.json" > "$CONFIG_DIR/disk.json.new" && mv -f "$CONFIG_DIR/disk.json.new" "$CONFIG_DIR/disk.json"
-          [ "$2" = on ] && echo "On: once a day, and when space runs low, the perf agent also deletes old Claude transcripts, unused worktrees (changes and .env backed up), node_modules of idle projects, old logs and Mail attachment copies, and moves installers older than 14 days to the Trash." || echo "Off: those go only by click."
+          [ "$2" = on ] && echo "On: once a day, and when space runs low, the perf agent also deletes old Claude transcripts (kept packed for 7 days), unused and merged worktrees (changes and .env backed up), node_modules of idle projects, idle extra clones of a repo (bundle first), old logs and Mail attachment copies, and moves old app copies and installers older than 14 days to the Trash. What goes where: docs/CLI.md, Disk." || echo "Off: those go only by click."
           return 0 ;;
         *) die "Usage: deploys disk auto-all [on|off]" ;;
       esac ;;
