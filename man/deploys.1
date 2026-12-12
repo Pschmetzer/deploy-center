@@ -310,6 +310,9 @@ MB of ignored files (.env, local databases) archive\-projects copies aside befor
 .B DEPLOYS_COPIES_DAYS
 days an extra clone or a folder of app copies must be untouched before repo\-copies or app\-copies offers it (default 14)
 .TP
+.B DEPLOYS_TRASH_DIR
+the Trash folder that deploys disk idle apply and deploys disk clear app\-copies move folders to (default ~/.Trash; tests point it at a made\-up folder)
+.TP
 .B DEPLOYS_COMPRESS_DAYS
 days a project must be untouched before deploys disk clear compress compresses its files (default 30)
 .TP

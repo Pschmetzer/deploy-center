@@ -181,7 +181,7 @@ disk_copies_app_list() {
 
 # Move one folder to the Trash under a name that is free there. Never across volumes (that would copy).
 disk_copies_trash() {  # disk_copies_trash <folder>
-  local d="$1" t="$HOME/.Trash" n i=1 b
+  local d="$1" t="${DEPLOYS_TRASH_DIR:-$HOME/.Trash}" n i=1 b
   mkdir -p "$t" || return 1
   [ "$(df -P "$d" 2>/dev/null | awk 'NR == 2 {print $6}')" = "$(df -P "$t" 2>/dev/null | awk 'NR == 2 {print $6}')" ] || { echo "kept $d: not on the volume of the Trash"; return 1; }
   b="${d##*/}"; n="$b"

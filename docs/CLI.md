@@ -422,6 +422,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_ARCHIVE_DAYS` | days a project must be untouched before `deploys disk clear archive-projects` offers it (default 60) |
 | `DEPLOYS_ARCHIVE_MAX_KEEP_MB` | MB of ignored files (`.env`, local databases) `archive-projects` copies aside before it removes a project; a project with more stays (default 200) |
 | `DEPLOYS_COPIES_DAYS` | days an extra clone or a folder of app copies must be untouched before `repo-copies` or `app-copies` offers it (default 14) |
+| `DEPLOYS_TRASH_DIR` | the Trash folder that `deploys disk idle apply` and `deploys disk clear app-copies` move folders to (default `~/.Trash`; tests point it at a made-up folder) |
 | `DEPLOYS_COMPRESS_DAYS` | days a project must be untouched before `deploys disk clear compress` compresses its files (default 30) |
 | `DEPLOYS_CONTROL_QUIET` | hours in which `deploys control alert` (and `watch --notify`) tells nothing, e.g. `22-7` (22:00 to 6:59) or `12-13`; a hang that lasts is told once they are over |
 | `DEPLOYS_CONTROL_WAITING_MIN` | minutes after which `deploys control alert` (and `watch --notify`) tells once that a session finished its turn and waits for you; off when not set (`alert --waiting-min N` sets it for one run) |
