@@ -9,6 +9,7 @@
 #   deploys disk clear compress [--yes]        transparent APFS compression of projects idle for 30 days: lib/diskcompress.sh
 #   deploys disk clear archive-projects [--yes] | disk restore [<name>]   idle, fully pushed checkouts: lib/diskarchive.sh
 #   deploys disk map [--refresh] [--json]      where all the space goes: every folder of 0.5 GB and more, with its kind; dupes: lib/diskdupes.sh
+#   deploys disk idle [--days 14] [--json] | disk idle apply <folder> [--yes]   idle project folders, rated, with a plan: lib/diskidle.sh
 #   deploys disk auto-all [on|off]             the perf agent also clears old Claude things, daily (with backups)
 #   deploys disk transcript-days [<n>]         after how many days Claude Code transcripts go (default 14)
 #   deploys disk history [--json]              the free space once an hour (90 days), GB/day over 7 days, days until full
@@ -534,7 +535,7 @@ disk_detach() {  # disk_detach <log> <deploys args>...
 
 # One run of the perf agent (every minute): every 10 minutes a look at the free space; below minFreeGB (and at most
 # every everyHours) `disk free --yes --auto` in the background. Once a day a fresh report for the app, at low priority,
-# and (on another tick) a fresh `disk map`, then (on a later one) the large files and apps (lib/disklarge.sh).
+# and (on another tick) a fresh `disk map`, then (on a later one) the large files and apps (lib/disklarge.sh) and the idle folders (lib/diskidle.sh).
 disk_tick() {
   local now last
   now="$(disk_now)"
@@ -551,7 +552,8 @@ disk_tick() {
     return 0
   fi
   if disk_map_due; then disk_map_bg; return 0; fi
-  ! declare -F disk_large_tick >/dev/null || disk_large_tick  # lib/disklarge.sh: large files and apps, once a day
+  if declare -F disk_large_due >/dev/null && disk_large_due; then disk_large_bg; return 0; fi  # lib/disklarge.sh: large files and apps, once a day
+  ! declare -F disk_idle_due >/dev/null || ! disk_idle_due || disk_idle_bg  # lib/diskidle.sh: the list only, never a plan
   return 0
 }
 
@@ -676,6 +678,7 @@ disk_main() {
     free) shift; disk_free_main "$@"; return ;;
     clear) shift; case " $* " in *" sim-runtimes "*|*" docker-volumes "*|*" hf-old "*) disk_clear_more "$@" ;; *" dedupe "*) disk_dedupe_main "$@" ;; *" compress "*) disk_compress_main "$@" ;; *" archive-projects "*) disk_archive_main "$@" ;; *) disk_clear_main "$@" ;; esac; return ;;
     dupes) shift; disk_dupes_main "$@"; return ;;
+    idle) shift; declare -F disk_idle_main >/dev/null || die "lib/diskidle.sh is missing next to deploys."; disk_idle_main "$@"; return ;;
     large|apps|large-scan) declare -F disk_large_main >/dev/null || die "lib/disklarge.sh is missing next to deploys."
       case "$1" in large) shift; disk_large_main "$@" ;; apps) shift; disk_apps_main "$@" ;; *) disk_large_scan ;; esac; return ;;
     restore) shift; disk_restore_main "$@"; return ;;

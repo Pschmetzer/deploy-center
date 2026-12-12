@@ -79,6 +79,25 @@ final class ThermalSensor {
     }
 }
 
+/// "The Mac has been slowing down for 5 minutes": macOS says `serious` or `critical` without a break for
+/// `after` seconds. One message per stretch; a break (state below serious) starts a new one. Pure; the
+/// caller feeds it the state every time it reads it.
+struct ThrottleWatch: Equatable {
+    static let after: TimeInterval = 5 * 60
+    private(set) var since: Date?
+    private(set) var told = false
+
+    /// The message to show now, or nil.
+    mutating func observe(_ state: ProcessInfo.ThermalState, now: Date = Date()) -> String? {
+        guard state.rawValue >= ProcessInfo.ThermalState.serious.rawValue else { since = nil; told = false; return nil }
+        if since == nil { since = now }
+        guard !told, let s = since, now.timeIntervalSince(s) >= Self.after else { return nil }
+        told = true
+        let min = Int(now.timeIntervalSince(s) / 60)
+        return L("The Mac has been slowing down for \(min) min.", "Der Mac drosselt seit \(min) Min.")
+    }
+}
+
 /// A minimal reader for the System Management Controller: read-only, no root. The struct must match the
 /// kernel's SMCKeyData_t byte for byte (80 bytes), hence the explicit padding after `attr`.
 final class SMC {

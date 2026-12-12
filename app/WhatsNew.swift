@@ -48,23 +48,31 @@ enum WhatsNew {
         return out
     }
 
-    /// "1.12.3" as numbers; nil for anything else.
+    /// "1.12.3" as numbers; nil for anything else. A beta ("1.12.3-beta.2", "1.12.3+45") reads as its release numbers.
     nonisolated static func parts(_ v: String) -> [Int]? {
-        let p = v.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
+        let core = v.split(maxSplits: 1, omittingEmptySubsequences: false, whereSeparator: { $0 == "-" || $0 == "+" }).first.map(String.init) ?? v
+        let p = core.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
         guard p.count == 3, p.allSatisfy({ $0 != nil }) else { return nil }
         return p.compactMap { $0 }
     }
 
-    /// a > b by version numbers (1.10.0 is newer than 1.9.0); false when either is not a version.
+    /// "1.12.3-beta.2" is a beta: older than 1.12.3 itself, newer than 1.12.2.
+    nonisolated static func isBeta(_ v: String) -> Bool { v.contains("-") && parts(v) != nil }
+
+    /// a > b by version numbers (1.10.0 is newer than 1.9.0; a beta is older than its release); false when either is not a version.
     nonisolated static func newer(_ a: String, than b: String) -> Bool {
         guard let x = parts(a), let y = parts(b) else { return false }
-        return x.lexicographicallyPrecedes(y) == false && x != y
+        if x == y { return !isBeta(a) && isBeta(b) }
+        return !x.lexicographicallyPrecedes(y)
     }
 
-    /// The sections after `seen` up to and with `running`, newest first.
-    nonisolated static func between(_ all: [Section], seen: String, running: String) -> [Section] {
-        all.filter { newer($0.version, than: seen) && !newer($0.version, than: running) }
-            .sorted { newer($0.version, than: $1.version) }
+    /// How many versions one update shows at most; older ones are on GitHub.
+    static let maxSections = 3
+
+    /// The sections after `seen` up to and with `running`, newest first, the last `limit` of them.
+    nonisolated static func between(_ all: [Section], seen: String, running: String, limit: Int = 3) -> [Section] {
+        Array(all.filter { newer($0.version, than: seen) && !newer($0.version, than: running) }
+            .sorted { newer($0.version, than: $1.version) }.prefix(limit))
     }
 
     /// Show the sheet: only after an update (something was seen before, and this version is newer).

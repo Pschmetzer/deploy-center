@@ -51,6 +51,26 @@ enum PRsNews {
         return out
     }
 
+    /// From three new notes on one Mac notification, not a burst: [(ids it covers, title, body)].
+    static func grouped(_ news: [(id: String, title: String, body: String)], limit: Int = 3) -> [(ids: [String], title: String, body: String)] {
+        guard news.count >= limit else { return news.map { ([$0.id], $0.title, $0.body) } }
+        let conflicts = news.filter { $0.id.hasPrefix("conflict:") }.count
+        let merged = news.filter { $0.id.hasPrefix("merge:merged:") }.count
+        var parts: [String] = []
+        if conflicts > 0 { parts.append(conflicts == 1 ? L("1 conflict", "1 Konflikt") : L("\(conflicts) conflicts", "\(conflicts) Konflikte")) }
+        if merged > 0 { parts.append(L("\(merged) merged", "\(merged) gemergt")) }
+        let other = news.count - conflicts - merged
+        if other > 0 { parts.append(L("\(other) other", "\(other) weitere")) }
+        return [(news.map(\.id), L("\(news.count) pull request updates", "\(news.count) Pull-Request-Neuigkeiten"), parts.joined(separator: ", "))]
+    }
+
+    /// The memory of what was told, oldest first, newest 600 kept (a Set would drop a random half).
+    static func remember(_ old: [String], _ new: [String], cap: Int = 600) -> [String] {
+        var out = old
+        for id in new where !out.contains(id) { out.append(id) }
+        return Array(out.suffix(cap))
+    }
+
     /// "PRs: 2 conflicts, 1 resolving, 3 merged today", or nil when there is nothing to say.
     static func line(_ r: PRsReport) -> String? {
         guard let s = r.summary else { return nil }
@@ -79,14 +99,18 @@ enum PRsNews {
         timer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { _ in
             Task { @MainActor in
                 let w = PRsWatch.shared
-                guard PollPace.due(last: w.lastPoll, every: 300, factor: PollPace.now) else { return }
+                guard !PollPace.screensAsleep, w.pollable, PollPace.due(last: w.lastPoll, every: 300, factor: PollPace.now) else { return }
                 await w.refresh()
             }
         }
     }
     private var lastPoll: Date?
+    private var inFlight = false
 
     func refresh() async {
+        // One run at a time: the timer, the Settings page and every click ask for a refresh.
+        guard !inFlight else { return }
+        inFlight = true; defer { inFlight = false }
         lastPoll = Date()
         do {
             let r = try await Tool.json(["prs", "--json"], as: PRsReport.self, timeout: 60)
@@ -97,21 +121,47 @@ enum PRsNews {
         }
     }
 
+    /// Without a GitHub login `deploys prs` has nothing to ask: no polling (an unknown answer still polls).
+    var pollable: Bool { Store.current?.doctor?.githubLoggedIn != false }
+
     private func tell(_ r: PRsReport) {
         let d = UserDefaults.standard
         let first = d.object(forKey: seenKey) == nil
-        var seen = Set(d.stringArray(forKey: seenKey) ?? [])
-        let news = PRsNews.notes(r, seen: seen)
+        let old = d.stringArray(forKey: seenKey) ?? []
+        let news = PRsNews.notes(r, seen: Set(old))
         guard !news.isEmpty || first else { return }
         if !first && d.object(forKey: "prsNotifications") as? Bool ?? true {
-            for n in news { Notify.remind(n.title, n.body, id: "prs-" + n.id) }
+            for g in PRsNews.grouped(news) { Notify.remind(g.title, g.body, id: "prs-" + (g.ids.count == 1 ? g.ids[0] : "group")) }
         }
-        news.forEach { seen.insert($0.id) }
-        d.set(Array(seen.suffix(600)), forKey: seenKey)
+        d.set(PRsNews.remember(old, news.map(\.id)), forKey: seenKey)
+    }
+
+    /// Resolving, merging and the two automatic switches change other people's repos: owner check, and the list shown first.
+    private func confirmed(_ args: [String]) async -> Bool {
+        let isRun = args.first == "run"
+        let switchesOn = args.first == "set" && args.count >= 3 && ["autoMerge", "autoResolve"].contains(args[1]) && args[2] == "on"
+        guard isRun || switchesOn else { return true }
+        guard await OwnerCheck.confirm(isRun ? L("resolve and merge pull requests", "Pull Requests lösen und mergen")
+                                             : L("let pull requests be handled automatically", "Pull Requests automatisch bearbeiten lassen")) else { return false }
+        let rows = report?.conflicts ?? []
+        let a = NSAlert()
+        a.messageText = isRun ? L("Resolve and merge now?", "Jetzt lösen und mergen?") : L("Switch this on?", "Das einschalten?")
+        let list = rows.prefix(10).map { "• \($0.repo)#\($0.pr) \($0.title ?? "")" }.joined(separator: "\n")
+        let ready = report?.summary?.ready ?? 0
+        a.informativeText = (isRun
+            ? L("These pull requests get the base merged in, and green ones are merged (never with --admin):", "In diese Pull Requests wird die Basis gemergt, grüne werden gemergt (nie mit --admin):")
+            : L("From now on, without asking again: conflicts are resolved and/or green pull requests merged. Right now:", "Ab jetzt ohne Nachfrage: Konflikte werden gelöst bzw. grüne Pull Requests gemergt. Aktuell:"))
+            + "\n\n" + (list.isEmpty ? "" : list + (rows.count > 10 ? "\n…" : "") + "\n")
+            + L("\(ready) ready to merge", "\(ready) bereit zum Mergen")
+        a.addButton(withTitle: isRun ? L("Resolve and merge", "Lösen und mergen") : L("Switch on", "Einschalten"))
+        a.addButton(withTitle: L("Cancel", "Abbrechen"))
+        NSApp.activate(ignoringOtherApps: true)
+        return a.runModal() == .alertFirstButtonReturn
     }
 
     /// `deploys prs set …`, `deploys prs schedule …` or `deploys prs run --yes`: always after a click.
     func run(_ args: [String]) async {
+        guard await confirmed(args) else { return }
         busy = true; defer { busy = false }
         do {
             let out = try await Tool.run(["prs"] + args, timeout: args.first == "run" ? 3600 : 30)
