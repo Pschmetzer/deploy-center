@@ -1,6 +1,7 @@
 #!/bin/bash
 # The delete steps of `deploys disk` (lib/disk.sh, lib/diskworktrees.sh): what they must never remove. No network, no
 # real tool; everything under a made-up home. Run: tests/disk-safety-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 repo="$PWD"

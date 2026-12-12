@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for integrations/: a stand-in `deploys` answers from fixtures, a stand-in `curl`
 # records what would be posted. No network, no real projects. Run: integrations/tests/run.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../../tests/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 here="$PWD"

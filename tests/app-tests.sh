@@ -2,6 +2,7 @@
 # Compiles the app's sources without App.swift (it holds @main) and SoftwareUpdate.swift (it needs
 # Sparkle.framework) together with the tests, and runs them twice: in English and in German, the
 # two languages the app shows (L(en, de) follows AppleLanguages, not the Mac it runs on).
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT

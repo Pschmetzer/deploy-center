@@ -2,6 +2,7 @@
 # Tests for the performance history the app draws (perf/history.jsonl, lib/perf.sh perf_history_add) and the limits
 # and free disk in status.json. Made-up system outputs from tests/fixtures/perf-guard; nothing real is read.
 # Run: bash tests/perf-history-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

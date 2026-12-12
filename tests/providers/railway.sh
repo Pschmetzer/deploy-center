@@ -2,6 +2,7 @@
 # Tests for providers/railway.sh. No network and no account: curl (a wrapper that logs the JSON
 # body, then tests/lib/fake-curl.sh answers from tests/fixtures/railway), security and sleep are
 # stand-ins. Run: bash tests/providers/railway.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 # The security stand-in reads stdin: never wait on a terminal.

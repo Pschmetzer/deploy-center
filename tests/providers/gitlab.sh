@@ -3,6 +3,7 @@
 # asked again and a hung glab ends, a private project's 404 is not "history rewritten", the MR a
 # commit came from is asked once, open MRs past 100 are counted.
 # No network: glab and curl are stand-ins. Run: bash tests/providers/gitlab.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 fails=0

@@ -2,6 +2,7 @@
 # Tests for integrations/vercel-shim/vercel: which vercel it runs, when it reads the keychain, and that it cannot
 # call itself forever. Stand-ins for `vercel` and `security`; no network, no real account, nothing is deployed.
 # Run on its own (integrations/tests/vercel-shim.sh) or from integrations/tests/run.sh.
+. "$(dirname "${BASH_SOURCE[0]}")/../../tests/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 shim="$PWD/vercel-shim/vercel"

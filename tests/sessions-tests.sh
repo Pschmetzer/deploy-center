@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for `deploys sessions` (lib/sessions.sh): Claude cloud sessions read from GitHub. No network: a stand-in `gh`
 # answers the GraphQL call with made-up pull requests and branches. Run: tests/sessions-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

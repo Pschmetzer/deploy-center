@@ -10,6 +10,7 @@
 # The summary lists the time and the number of `ok` lines per suite (a falling count is worth a look);
 # in GitHub Actions it is also written to the job summary.
 # The integration tests need `npm ci` in integrations/mcp and integrations/vscode for their full run.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 # No suite may reach the real vercel CLI (a suite with a stand-in of its own puts it before this one).
