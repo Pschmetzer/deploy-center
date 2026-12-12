@@ -5,7 +5,7 @@ import { ChildProcess, spawn } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { Freeze, HistoryRow, MonthCost, OpenOutage, parseFreeze, parseHistory, parseMonthCost, parseOutages } from "./insights";
+import { Freeze, HistoryRow, MonthCost, OpenOutage, parseFreeze, parseHistory, parseMonthCost, parseOutages, parseTimeline, TimelineEntry } from "./insights";
 import { mergeProjects, parseArray, PlanTotal, Project } from "./model";
 import { t } from "./i18n";
 
@@ -220,6 +220,12 @@ export async function loadFreeze(run: Runner, timeoutMs: number): Promise<Freeze
 export async function loadOutages(run: Runner, timeoutMs: number): Promise<OpenOutage[] | null> {
   const r = await run(["recovery", "--days", "30", "--json"], timeoutMs);
   return r.code === 0 ? parseOutages(r.stdout) : null;
+}
+
+/** `deploys timeline --days <n> --limit 200 --json`: what happened, newest first. Reads the local journal only. */
+export async function loadTimeline(run: Runner, days: number, timeoutMs: number): Promise<TimelineEntry[] | null> {
+  const r = await run(["timeline", "--days", String(days), "--limit", "200", "--json"], timeoutMs);
+  return r.code === 0 ? parseTimeline(r.stdout) : null;
 }
 
 /** `deploys history <project> 20 --json`: the newest deploys, for the rollback preview. Null when unreadable. */
