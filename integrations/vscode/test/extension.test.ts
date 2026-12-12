@@ -430,3 +430,35 @@ test("with previewBeforeDeploy off, preview is not read", async () => {
   await c.deploy(project(c, "app-web"));
   assert.doesNotMatch(cliCalls(), /^preview$/m);
 });
+
+// ---- recent deploys (the journal) ----
+
+test("recent deploys: every project's entries, newest first; picking one opens its actions; it only reads", async () => {
+  const c = await ready();
+  vs.answers.pick.push("app-web", undefined);
+  await c.recent();
+  assert.match(cliCalls(), /timeline\n--days\n7\n--limit\n200\n--json/);
+  const picks = vs.calls.filter((x) => x.kind === "pick");
+  assert.deepEqual(picks[0].args[0], ["$(error) app-web", "$(history) api", "$(rocket) blog", "$(rocket) elsewhere"]);
+  assert.match(String(picks[1].args[1].title), /^app-web \(Vercel\)$/);
+  assert.doesNotMatch(cliCalls(), /deploy-json|rollback|cancel/);
+});
+
+test("recent deploys: only this repo's projects when the folder matches one", async () => {
+  vs.workspace.workspaceFolders = [{ uri: { scheme: "file", fsPath: dir } }];
+  execFileSync("git", ["init", "-q", dir]);
+  execFileSync("git", ["-C", dir, "remote", "add", "origin", "git@github.com:me/blog.git"]);
+  const c = await ready();
+  vs.answers.pick.push(undefined);
+  await c.recent();
+  assert.deepEqual(vs.calls.find((x) => x.kind === "pick")!.args[0], ["$(rocket) blog"]);
+});
+
+test("recent deploys: an unreadable journal is said", async () => {
+  process.env.DEPLOYS_FAKE_TIMELINE_FAIL = "1";
+  try {
+    const c = await ready();
+    await c.recent();
+    assert.deepEqual(said("error"), ["The journal could not be read (deploys timeline)."]);
+  } finally { delete process.env.DEPLOYS_FAKE_TIMELINE_FAIL; }
+});

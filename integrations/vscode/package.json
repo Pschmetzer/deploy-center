@@ -121,6 +121,12 @@
         "icon": "$(history)"
       },
       {
+        "command": "deployCenter.recent",
+        "title": "%command.recent%",
+        "category": "Deploy Center",
+        "icon": "$(history)"
+      },
+      {
         "command": "deployCenter.showFreeze",
         "title": "%command.showFreeze%",
         "category": "Deploy Center",
@@ -191,6 +197,11 @@
           "command": "deployCenter.deployRepo",
           "when": "view == deployCenter.projects && deployCenter.repoWaiting",
           "group": "navigation"
+        },
+        {
+          "command": "deployCenter.recent",
+          "when": "view == deployCenter.projects",
+          "group": "navigation@2"
         }
       ],
       "view/item/context": [
