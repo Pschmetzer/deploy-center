@@ -209,4 +209,25 @@ case "$o" in *"Would end 1 of"*"Add --yes"*) ok "close without --yes only lists"
 o="$(d close --idle-hours 1 --yes)"
 case "$o" in *"Ended pid 504"*"Archiving stays with the Claude app"*) ok "close --yes ends the live one only" ;; *) fail "close --yes ends the live one only" "$o" ;; esac
 expect "files untouched by close" "$(sum)" "$b2"
+# --- the archive queue: it writes only its own file, never the Claude app's
+ID1=local_dddddddd-0000-4000-8000-000000000001; ID3=local_dddddddd-0000-4000-8000-000000000003; ID5=local_dddddddd-0000-4000-8000-000000000005
+b3="$(sum)"
+expect "archive: an id that is not an id is a wrong call" "$(d archive 'local_x;rm' >/dev/null 2>&1; echo $?)" 2
+o="$(d archive $ID3 $ID5 2>&1)"
+case "$o" in *"Not queued: $ID3"*"Not queued: $ID5"*"Queued 0"*) ok "archive: open and running sessions are refused" ;; *) fail "archive: open and running sessions are refused" "$o" ;; esac
+expect "archive: nothing refused is written" "$(d archive --status | jq length)" 0
+o="$(d archive $ID1 2>&1)"
+case "$o" in *"Queued 1"*) ok "archive: a finished session is queued" ;; *) fail "archive: a finished session is queued" "$o" ;; esac
+d archive $ID1 >/dev/null 2>&1
+expect "archive: queued once" "$(d archive --status | jq length)" 1
+expect "archive: the entry says pending and names the account" "$(d archive --status | jq -r '.[0] | [.state, (.account | length > 0), (.accountId | length > 0)] | join(",")')" "pending,true,true"
+expect "archive: the queue file holds only its fields" "$(jq -r '.queue[0] | keys | join(",")' "$DEPLOYS_CONFIG/archive-queue.json")" "account,accountId,id,queuedAt,title"
+p="$(d archive --prompt 2>&1)"
+case "$p" in *"archive_session"*"$ID1"*) ok "archive: the prompt names the id and the tool" ;; *"Nothing queued for the signed-in account"*) ok "archive: the prompt waits for the signed-in account" ;; *) fail "archive: the prompt" "$p" ;; esac
+case "$p" in *"Merged one"*) fail "archive: the prompt carries no titles" "$p" ;; *) ok "archive: the prompt carries no titles" ;; esac
+expect "archive: the Claude app's files are untouched" "$(sum)" "$b3"
+# once the session's own file says isArchived, the entry says archived
+f="$(find "$base" -name "$ID1.json")"; jq '.isArchived = true' "$f" > "$f.new" && mv "$f.new" "$f"
+expect "archive: archived once the file says so" "$(d archive --status | jq -r '.[0].state')" "archived"
+
 [ "$fails" = 0 ] && echo "all desktop-sessions tests passed" || { echo "$fails failed"; exit 1; }

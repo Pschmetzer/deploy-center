@@ -245,10 +245,23 @@ runs:
         DEPLOY_IN: ${{ inputs.deploy }}
         EVENT_NAME: ${{ github.event_name }}
         ALLOW_UNTRUSTED: ${{ inputs.allow-untrusted-event }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        WHEN_GREEN: ${{ inputs.when-green }}
+        STRICT: ${{ inputs.strict }}
+        BY_RULES: ${{ inputs.by-rules }}
       run: |
         set -euo pipefail
         # A typo in deploy: ("True", "yes", "1") only reports; say so instead of looking like a success.
         case "${DEPLOY_IN:-}" in true|false|dry-run|setup|"") ;; *) echo "::warning::deploy: \"${DEPLOY_IN:-}\" is not true, dry-run, setup or false: this run only reports and starts nothing." ;; esac
+        # GitHub compares strings without case in `if:`, so "True" would reach the deploy step, but not the checks here.
+        low="$(printf '%s' "${DEPLOY_IN:-}" | tr '[:upper:]' '[:lower:]')"
+        if [ "$low" = true ] && [ "$DEPLOY_IN" != true ]; then echo "::error::deploy: write true in lower case, not \"$DEPLOY_IN\". Nothing was deployed."; exit 1; fi
+        # A switch that limits a deploy must be read as meant: "yes" for dry-run or when-green would deploy everything.
+        if [ "${DEPLOY_IN:-}" = true ]; then
+          for pair in "dry-run=${DRY_RUN:-}" "when-green=${WHEN_GREEN:-}" "strict=${STRICT:-}" "by-rules=${BY_RULES:-}"; do
+            case "${pair#*=}" in true|false|"") ;; *) echo "::error::${pair%%=*} must be true or false (lower case), not \"${pair#*=}\". Nothing was deployed."; exit 1 ;; esac
+          done
+        fi
         # Events that run with secrets for someone who cannot push: no deploy unless the workflow says it is fine.
         if [ "${DEPLOY_IN:-}" = true ]; then
           # Each of these runs with the repo's secrets and can be set off by someone without push rights: a fork's PR

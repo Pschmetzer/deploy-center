@@ -70,6 +70,20 @@ contains "gate: says it is missing" "$out" 'no "Version x.y.z ·" line'
 d="$(release_repo 1.2.0 1.2.0 1.1.0)"; echo '<rss><channel>' > "$d/site/appcast.xml"
 out="$(gate "$d")"; expect "gate: a broken appcast fails" "$?" 1
 
+# The pins Package.swift repeats, and the version in CITATION.cff.
+pins_repo() {  # pins_repo <macOS in Package.swift> <Sparkle in Package.swift> <version in CITATION.cff>
+  local d; d="$(release_repo 1.2.0 1.2.0 1.2.0 1.1.0)"
+  mkdir -p "$d/scripts"
+  printf 'SPARKLE_VERSION=2.0.0\n' > "$d/scripts/sparkle.sh"
+  printf 'platforms: [.macOS(.v%s)]\n.package(url: "https://example.com/Sparkle", exact: "%s")\n' "$1" "$2" > "$d/Package.swift"
+  printf 'version: "%s"\n' "$3" > "$d/CITATION.cff"
+  echo "$d"
+}
+d="$(pins_repo 15 1.9.0 1.1.0)"
+out="$(gate "$d")"; expect "gate: a stale Package.swift and CITATION.cff fail" "$?" 1
+contains "gate: names the Sparkle pin" "$out" "the Sparkle version is 1.9.0, scripts/sparkle.sh says 2.0.0"
+contains "gate: names the citation" "$out" "CITATION.cff: says version 1.1.0"
+
 # Each appcast item must be one Sparkle can install.
 item_case() {  # item_case <name> <sed expression on the appcast> <expected text>
   local d out; d="$(release_repo 1.2.0 1.2.0 1.2.0 1.1.0)"

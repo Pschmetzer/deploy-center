@@ -246,7 +246,7 @@ Ein Deploy-Hook hat keine Status-API, deshalb zählt eine 2xx-Antwort als bereit
 
 ### Der Agent sagt, Deploys seien nicht erlaubt
 
-Der MCP-Server ist standardmäßig nur lesend. Deployen muss in der Umgebung des Servers mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` eingeschaltet werden, und dann fragt er dich trotzdem vor jedem Deploy. Siehe [integrations/mcp](../integrations/mcp/README.md).
+Der MCP-Server ist standardmäßig nur lesend. Deployen muss in der Umgebung des Servers mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` eingeschaltet werden, und dann fragt er dich trotzdem vor jedem Deploy. Lass den Agenten `deploys_doctor` aufrufen: Der Teil `mcpServer` sagt, welches `deploys` der Server startet (aus `DEPLOYS_BIN`, der App oder `PATH`), ob Schreiben `on`, `preview` oder `off` ist, welche Projekte erlaubt sind und wie viel von `DEPLOYS_MCP_MAX_DEPLOYS` und `DEPLOYS_MCP_MAX_PER_HOUR` schon verbraucht ist. Siehe [integrations/mcp](../integrations/mcp/README.md).
 
 ### Der MCP-Server oder das Claude-Code-Plugin findet `deploys` nicht
 
