@@ -16,10 +16,17 @@ step() {  # step <what> <command>...
 }
 step "precheck" scripts/precheck.sh
 step "suites of what changed" env CHANGED_BASE="$base" bash tests/all.sh --changed
-step "build the docs" python3 -I scripts/build-docs.py
-step "site" python3 -I scripts/check-site.py
-step "links" python3 -I scripts/check-links.py
-step "accessibility" python3 -I scripts/check-a11y.py
+# build-docs.py also rewrites tracked pages, so the website is built and checked in a throwaway checkout of HEAD:
+# a check must not leave changes behind.
+tmp="$(mktemp -d)"
+trap 'git worktree remove --force "$tmp/site-check" >/dev/null 2>&1; rmdir "$tmp" 2>/dev/null' EXIT
+site_checks() {
+  git worktree add --quiet --detach "$tmp/site-check" HEAD || return 1
+  ( cd "$tmp/site-check" || exit 1
+    python3 -I scripts/build-docs.py && python3 -I scripts/check-site.py && python3 -I scripts/check-links.py \
+      && python3 -I scripts/check-a11y.py )
+}
+step "website: build, pages, links, accessibility (the committed state)" site_checks
 step "commits of this branch" scripts/check-public.sh --commits "$base..HEAD"
 if [ -n "$bad" ]; then echo "ci-local: failed:$bad"; exit 1; fi
 echo "ci-local: ok"
