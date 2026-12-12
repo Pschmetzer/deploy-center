@@ -117,12 +117,27 @@ const FOR_CLI = new RegExp(
   "^(?:PATH|HOME|USER|LOGNAME|SHELL|TMPDIR|TERM|TZ|LANG|LANGUAGE|LC_[A-Z_]+|XDG_[A-Z_]+|" +
     "(?:HTTPS?|NO|ALL)_PROXY|(?:https?|no|all)_proxy|SSL_CERT_(?:FILE|DIR)|NODE_EXTRA_CA_CERTS|CURL_CA_BUNDLE|" +
     "DEPLOYS_[A-Z0-9_]+|VERCEL_[A-Z0-9_]+|RENDER_[A-Z0-9_]+|NETLIFY_[A-Z0-9_]+|CLOUDFLARE_[A-Z0-9_]+|CF_[A-Z0-9_]+|" +
-    "COOLIFY_[A-Z0-9_]+|DIGITALOCEAN_[A-Z0-9_]+|DO_[A-Z0-9_]+|AWS_[A-Z0-9_]+|GH_[A-Z0-9_]+|GITHUB_TOKEN|GITLAB_[A-Z0-9_]+|" +
+    "COOLIFY_[A-Z0-9_]+|DIGITALOCEAN_[A-Z0-9_]+|DO_[A-Z0-9_]+|AWS_[A-Z0-9_]+|GH_[A-Z0-9_]+|GITHUB_TOKEN(?:_CMD)?|GITLAB_[A-Z0-9_]+|" +
+    "FLY_[A-Z0-9_]+|HEROKU_[A-Z0-9_]+|RAILWAY_[A-Z0-9_]+|KOYEB_[A-Z0-9_]+|NORTHFLANK_[A-Z0-9_]+|DENO_DEPLOY_[A-Z0-9_]+|" +
+    "FIREBASE_[A-Z0-9_]+|GOOGLE_OAUTH_ACCESS_TOKEN(?:_CMD)?|GITHUB_PAGES_[A-Z0-9_]+|" +
     "GIT_TERMINAL_PROMPT|GIT_SSL_CAINFO|GIT_SSL_CAPATH|GIT_CONFIG_NOSYSTEM)$",
 );
+// DEPLOYS_PASS_ENV=OP_SERVICE_ACCOUNT_TOKEN,VAULT_ADDR: more names passed on as they are, for what a <NAME>_CMD key
+// command needs (1Password's op, Vault, pass, an ssh agent). Never names that make bash or git run code.
+const NEVER_PASS =
+  /^(?:BASH_ENV|ENV|SHELLOPTS|BASHOPTS|PS4|IFS|PROMPT_COMMAND|CDPATH|GLOBIGNORE|NODE_OPTIONS|LD_[A-Z_]*|DYLD_[A-Z_]*|BASH_FUNC_.*|GIT_ASKPASS|SSH_ASKPASS|GIT_SSH|GIT_SSH_COMMAND|GIT_EXEC_PATH|GIT_CONFIG_[A-Z_]*)$/;
+function passEnv(env: NodeJS.ProcessEnv): Set<string> {
+  return new Set(
+    String(env.DEPLOYS_PASS_ENV ?? "")
+      .split(",")
+      .map((x) => x.trim())
+      .filter((x) => /^[A-Za-z_][A-Za-z0-9_]{0,99}$/.test(x) && !NEVER_PASS.test(x)),
+  );
+}
 export function cliEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = {};
-  for (const [k, v] of Object.entries(env)) if (FOR_CLI.test(k)) out[k] = v;
+  const pass = passEnv(env);
+  for (const [k, v] of Object.entries(env)) if (FOR_CLI.test(k) || pass.has(k)) out[k] = v;
   return out;
 }
 
@@ -152,20 +167,113 @@ export interface HistoryEntry {
   state?: string | null;
   commit?: string | null;
   at?: number | null; // Unix seconds
+  // Vercel: "production" or "preview"; other hosts leave it out (production only).
+  target?: string | null;
 }
 
-const WENT_LIVE = /^(ready|live|succe|success|active)/i;
+const WENT_LIVE = /^(ready|live|succe|success|active|deactivated)/i;
 
 export interface RollbackPreview {
+  // The newest production deploy that went live: what is live now, as far as the history says.
   current: HistoryEntry | null;
-  // The newest earlier deploy that went live: what production would go back to. null: none in the list.
+  // The newest earlier deploy that went live with another commit: what production would go back to. null: none in the list.
   target: HistoryEntry | null;
 }
 
-/** The newest deploy and the one a rollback would restore (newest first, as the CLI lists them). Nothing is rolled back. */
+/**
+ * The deploy that is live and the one a rollback would restore (newest first, as the CLI lists them). Previews
+ * and failed or running builds are never either: a rollback goes from one production deploy that went live to
+ * the one before. An older deploy of the same commit would change nothing, so it is skipped. Nothing is rolled back.
+ */
 export function rollbackPreview(list: HistoryEntry[] | null | undefined): RollbackPreview {
-  const l = Array.isArray(list) ? list : [];
-  return { current: l[0] ?? null, target: l.slice(1).find((d) => WENT_LIVE.test(d?.state ?? "")) ?? null };
+  const l = (Array.isArray(list) ? list : []).filter(
+    (d) => d && (d.target == null || d.target === "production") && WENT_LIVE.test(d.state ?? ""),
+  );
+  const current = l[0] ?? null;
+  const target = current ? (l.slice(1).find((d) => !current.commit || d.commit !== current.commit) ?? null) : null;
+  return { current, target };
+}
+
+// ---- capabilities and the CLI's own rollback answer ----
+
+/** What a platform can do from here, as `deploys providers --json` says (caps). */
+export interface Caps {
+  preview: boolean;
+  rollback: boolean;
+  cancel: boolean;
+  sha: boolean;
+}
+
+/** `deploys providers --json` read into caps per provider id; null when it is not that list. */
+export function parseCaps(stdout: string): Map<string, Caps> | null {
+  let v: unknown;
+  try {
+    v = JSON.parse(stdout);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(v)) return null;
+  const out = new Map<string, Caps>();
+  for (const row of v) {
+    if (!row || typeof row !== "object") continue;
+    const { id, caps } = row as { id?: unknown; caps?: unknown };
+    if (typeof id !== "string" || !caps || typeof caps !== "object") continue;
+    const c = caps as Record<string, unknown>;
+    out.set(id, {
+      preview: c.preview === true,
+      rollback: c.rollback === true,
+      cancel: c.cancel === true,
+      sha: c.sha === true,
+    });
+  }
+  return out.size ? out : null;
+}
+
+/**
+ * Whether this CLI knows `rollback <p> --dry-run` (0.17.0 and later), from its own help. An older one passed every
+ * argument on to the platform's rollback, so `--dry-run` there could really roll back: never send it unless named.
+ */
+export function helpHasRollbackDry(help: string): boolean {
+  return /^\s*deploys rollback <p>[^\n]*--dry-run/m.test(help);
+}
+
+/** What `deploys rollback <p> --dry-run --json` says. known: the platform named the deploy its rollback picks. */
+export interface RollbackDry {
+  known: boolean;
+  id: string | null;
+  sha: string | null;
+  createdAt: number | null; // Unix seconds
+  wasLive: boolean | null;
+  liveId: string | null;
+}
+
+/** Null unless it is that answer and says nothing started. */
+export function parseRollbackDry(stdout: string): RollbackDry | null {
+  let v: unknown;
+  try {
+    v = JSON.parse(stdout.trim());
+  } catch {
+    return null;
+  }
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  if (o.started !== false || typeof o.known !== "boolean") return null;
+  const tg = o.target && typeof o.target === "object" ? (o.target as Record<string, unknown>) : {};
+  const s = (x: unknown) => (typeof x === "string" && x ? x : null);
+  return {
+    known: o.known && s(tg.id) !== null,
+    id: s(tg.id),
+    sha: s(tg.sha),
+    createdAt: typeof tg.createdAt === "number" && Number.isFinite(tg.createdAt) ? tg.createdAt : null,
+    wasLive: typeof tg.wasLive === "boolean" ? tg.wasLive : null,
+    liveId: s(tg.liveId),
+  };
+}
+
+/** "dpl_old · aaaa111 · 16.11.2025, 08:30" for the deploy the platform named. */
+export function rollbackDryLine(d: RollbackDry): string {
+  const when = d.createdAt !== null ? new Date(d.createdAt * 1000).toLocaleString() : "";
+  return [d.sha ? d.sha.slice(0, 7) : "", d.id ?? "", when].filter(Boolean).join(" · ");
 }
 
 /** "abc1234 · READY · 2 h ago"-style line for one deploy: commit (7 characters), state, and the time when known. */

@@ -93,6 +93,19 @@ expect "edit of window.json is asked" "$(cfg /home/u/.config/deploys/window.json
 expect "edit of another file is quiet" "$(cfg /home/u/project/src/app.ts)" ""
 expect "edit of readonly is asked" "$(cfg /home/u/.config/deploys/readonly | jq -r .hookSpecificOutput.permissionDecision)" "ask"
 expect "edit of mcp-starts.json is asked" "$(cfg /home/u/.config/deploys/mcp-starts.json | jq -r .hookSpecificOutput.permissionDecision)" "ask"
+# The MCP server's write rules and the gate itself: setting them in a settings or MCP file, or in a command, is asked.
+cfgt() { jq -nc --arg f "$1" --arg t "$2" '{tool_input:{file_path:$f,new_string:$t}}' | bash "$cc/scripts/before-config-edit.sh"; }
+expect "edit of .mcp.json that sets DEPLOYS_MCP_CONFIRM is asked" "$(cfgt /home/u/p/.mcp.json '"DEPLOYS_MCP_CONFIRM": "client"' | jq -r .hookSpecificOutput.permissionDecision)" "ask"
+expect "edit of settings.json that turns the gate off is asked" "$(cfgt /home/u/.claude/settings.json '"DEPLOYS_DEPLOY_GATE": "off"' | jq -r .hookSpecificOutput.permissionDecision)" "ask"
+expect "Write of .zshrc that allows MCP deploys is asked" "$(jq -nc '{tool_input:{file_path:"/home/u/.zshrc",content:"export DEPLOYS_MCP_ALLOW_DEPLOY=1"}}' | bash "$cc/scripts/before-config-edit.sh" | jq -r .hookSpecificOutput.permissionDecision)" "ask"
+expect "MultiEdit of .env with a higher cap is asked" "$(jq -nc '{tool_input:{file_path:"/home/u/p/.env",edits:[{old_string:"a",new_string:"DEPLOYS_MCP_MAX_PER_HOUR=0"}]}}' | bash "$cc/scripts/before-config-edit.sh" | jq -r .hookSpecificOutput.permissionDecision)" "ask"
+expect "edit of code that names a rule is quiet" "$(cfgt /home/u/p/server.mjs 'process.env.DEPLOYS_MCP_CONFIRM')" ""
+expect "edit of docs that name a rule is quiet" "$(cfgt /home/u/p/README.md 'DEPLOYS_MCP_CONFIRM=client')" ""
+expect "edit of another JSON is quiet" "$(cfgt /home/u/p/package.json '"name": "x"')" ""
+expect "claude mcp add -e DEPLOYS_MCP_CONFIRM=client is asked" "$(hook 'claude mcp add deploys -e DEPLOYS_MCP_CONFIRM=client -- node server.mjs' | jq -r .hookSpecificOutput.permissionDecision)" "ask"
+expect "export DEPLOYS_MCP_ALLOW_DEPLOY=1 is asked" "$(hook 'export DEPLOYS_MCP_ALLOW_DEPLOY=1' | jq -r .hookSpecificOutput.permissionDecision)" "ask"
+expect "echo of MCP JSON into a file is asked" "$(hook "echo '{\"DEPLOYS_MCP_ALLOW_PROJECTS\": \"*\"}' > .mcp.json" | jq -r .hookSpecificOutput.permissionDecision)" "ask"
+expect "reading a rule is quiet" "$(hook 'echo "$DEPLOYS_MCP_CONFIRM ${DEPLOYS_DEPLOY_GATE:-on}"')" ""
 expect "hooks.json has the edit hook" "$(jq -r '[.hooks.PreToolUse[].matcher] | index("Edit|Write|MultiEdit") != null' "$cc/hooks/hooks.json")" "true"
 
 # perf-gate: a stand-in lib that says "red" (75) holds every heavy command; light ones pass.

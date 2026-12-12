@@ -320,5 +320,19 @@ out="$( http_stub; FAKE_STATUS=401 digitalocean_call GET /v2/account 2>&1 >/dev/
 expect "PRV-130: a 401 returns 1" "$rc" 1
 hasnt "PRV-130: no Error: prefix" "$out" "Error:"
 
+# --- history: the last deployments as a table (deploys history) ---
+reset
+out="$(table() { cat; }; digitalocean_history app-shop 4 2>&1)"
+expect "history: header" "$(echo "$out" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK')"
+expect "history: n asked as per_page" "$(calls 'deployments?page=1&per_page=4')" 1
+expect "history: a running build has no TOOK" "$(echo "$out" | sed -n 2p)" "$(printf '2026-11-02 09:00\tBUILDING\t-\tmanual\t-')"
+expect "history: active, commit of the component, took" "$(echo "$out" | sed -n 3p | cut -f2-5)" "$(printf 'ACTIVE\t2222222\tdeploy_on_push\t200s')"
+expect "history: commit from the cause, an offset time read as UTC" "$(echo "$out" | sed -n 4p)" "$(printf '2026-10-31 10:00\tERROR\t3333333\t-\t42s')"
+expect "history: a static site's commit, no updated_at" "$(echo "$out" | sed -n 5p | cut -f2-5)" "$(printf 'SUPERSEDED\t1111111\tmanual\t-')"
+hasnt "history: no repository path from the cause" "$out" "github.com"
+( digitalocean_history app-shop 0 ) >/dev/null 2>&1; expect "history: 0 is refused" "$?" 1
+reset; ( table() { cat; }; digitalocean_history app-shop 500 >/dev/null 2>&1 )
+expect "history: more than 100 is asked as 100" "$(calls 'deployments?page=1&per_page=100')" 1
+
 echo
 [ "$fails" = 0 ] && echo "All DigitalOcean provider tests passed." || { echo "$fails failed."; exit 1; }
