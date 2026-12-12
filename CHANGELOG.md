@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys history <app>` works for Heroku: the last releases with time, status, commit, release number, kind (deploy, rollback, config, add-on) and which one is live; `--json` too. The release description is not shown (it can name config vars).
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
 
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.
