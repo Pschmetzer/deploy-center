@@ -254,6 +254,18 @@ mkdir -p "$tmp/pingbin"
 printf '#!/bin/bash\nprintf "%%s\\n" "$@" > "%s"\ncat > "%s"\n' "$tmp/ping.args" "$tmp/ping.stdin" > "$tmp/pingbin/curl"; chmod +x "$tmp/pingbin/curl"
 DEPLOYS="$tmp/bin/deploys" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/sched.hb" PATH="$tmp/pingbin:$tmp/bin:$PATH" DEPLOYS_PING_URL=https://hc.example.test/ping/pingsecret1 docker/scheduler.sh --jobs "$tmp/one.conf" --once >/dev/null 2>&1
 expect "scheduler: the ping URL goes on curl's stdin" "$(cat "$tmp/ping.stdin" 2>/dev/null):$(grep -c pingsecret1 "$tmp/ping.args" 2>/dev/null)" 'url = "https://hc.example.test/ping/pingsecret1":0'
+# notify: the daily summary from the container. It posts and never deploys; stdin is empty there, so "-" is refused.
+printf 'daily 08:00 notify --dry-run\n' > "$tmp/nt.conf"
+expect "scheduler: a notify job is allowed" "$(sch --jobs "$tmp/nt.conf" --check 2>&1)" "job 1: daily 0800 -> notify --dry-run"
+: > "$tmp/calls.log"; out="$(sch --jobs "$tmp/nt.conf" --once 2>&1)"; rc=$?
+expect "scheduler: the notify job runs notify.sh, which reads the list" "$rc|$(grep -c '^list --json' "$tmp/calls.log")" "0|1"
+contains "scheduler: the notify job's output is logged" "$out" "format: slack"
+printf 'daily 08:00 notify -\n' > "$tmp/nt2.conf"
+sch --jobs "$tmp/nt2.conf" --check >/dev/null 2>&1; expect "scheduler: notify - is refused (no stdin)" "$?" 1
+printf 'daily 08:00 notify --yes\n' > "$tmp/nt3.conf"
+sch --jobs "$tmp/nt3.conf" --check >/dev/null 2>&1; expect "scheduler: notify --yes is refused like any --yes" "$?" 1
+grep -q '^COPY integrations/notify ' docker/Dockerfile.cron && grep -q '^!integrations/notify/notify.sh$' docker/Dockerfile.cron.dockerignore \
+  && ok "docker: the cron image has notify.sh" || fail "docker: the cron image has notify.sh" "COPY or .dockerignore line missing"
 printf 'every 5m deploys doctor\n' > "$tmp/fail.conf"
 sch --jobs "$tmp/fail.conf" --once >/dev/null 2>&1; expect "scheduler: a failing job is exit 1 with --once (the stand-in exits 2)" "$?" 1
 expect "scheduler: the example schedule is valid" "$(DEPLOYS_INTEGRATIONS="$here" docker/scheduler.sh --jobs docker/jobs.example.conf --check >/dev/null 2>&1; echo $?)" 0
