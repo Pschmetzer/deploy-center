@@ -1,20 +1,36 @@
 #!/bin/bash
 # Hands the Deploy Center keychain token to every `vercel` run, so a plain `vercel` never opens the
 # "Authorize Device" page when the CLI login has expired. Put this file first in PATH (for example
-# ~/.local/bin/vercel). `login` and `logout` pass through. An explicit VERCEL_TOKEN wins.
+# ~/.local/bin/vercel). `login`, `logout`, `help` and `--version` pass through without the keychain.
+# An explicit VERCEL_TOKEN wins. README.md next to this file.
+#
+# Env: VERCEL_REAL_BIN   the real CLI (default: the next `vercel` in PATH that is not a copy of this shim)
+#      VERCEL_KEYCHAIN   the keychain service (default: deploy-center-vercel, what `deploys vercel set-key` writes)
 self="$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")"
+# Every shim this run went through, so two copies in PATH (~/.local/bin and ~/bin) cannot call each other forever.
+seen=":${DEPLOY_CENTER_VERCEL_SHIMS:-}:"
+case "$seen" in *":$self:"*) echo "vercel shim: $self called itself again; set VERCEL_REAL_BIN to the real vercel CLI." >&2; exit 127 ;; esac
+export DEPLOY_CENTER_VERCEL_SHIMS="${DEPLOY_CENTER_VERCEL_SHIMS:+$DEPLOY_CENTER_VERCEL_SHIMS:}$self"
 real="${VERCEL_REAL_BIN:-}"
 if [ -z "$real" ]; then
   IFS=: read -ra dirs <<<"$PATH"
   for d in "${dirs[@]}"; do
+    [ -n "$d" ] || d=.   # an empty PATH entry is the current folder
     c="$d/vercel"
-    [ -x "$c" ] && [ "$(cd "$d" && pwd -P)/vercel" != "$self" ] && { real="$c"; break; }
+    [ -x "$c" ] && [ ! -d "$c" ] || continue
+    r="$(cd "$d" 2>/dev/null && pwd -P)/vercel"
+    case ":$DEPLOY_CENTER_VERCEL_SHIMS:" in *":$r:"*) continue ;; esac
+    # A second copy of this shim further down PATH is skipped too, not run as "the real CLI".
+    head -c 400 "$c" 2>/dev/null | grep -q 'Deploy Center keychain token' && continue
+    real="$c"; break
   done
 fi
 [ -n "$real" ] || { echo "vercel shim: the real vercel CLI was not found (set VERCEL_REAL_BIN)." >&2; exit 127; }
-case "${1:-}" in login|logout) exec "$real" "$@";; esac
-if [ -z "${VERCEL_TOKEN:-}" ]; then
+case "${1:-}" in login|logout|help|--help|-h|--version|-v) exec "$real" "$@";; esac
+# The token goes to the CLI in its environment, never on its command line (ps would show it).
+if [ -z "${VERCEL_TOKEN:-}" ] && command -v security >/dev/null 2>&1; then
   t="$(security find-generic-password -a "${USER:-$(id -un)}" -s "${VERCEL_KEYCHAIN:-deploy-center-vercel}" -w </dev/null 2>/dev/null)" || t=""
   [ -n "$t" ] && export VERCEL_TOKEN="$t"
+  unset t
 fi
 exec "$real" "$@"
