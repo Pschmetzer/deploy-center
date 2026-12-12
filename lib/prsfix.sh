@@ -162,7 +162,8 @@ conflicts in these files:
 $3
 
 1. Resolve every conflict: remove all conflict markers (<<<<<<<, =======, >>>>>>>) and keep the intent of both sides.
-   Where both sides changed the same thing, combine them; do not simply take one side. Do not touch other files unless
+   Where both sides changed the same thing, combine them; do not simply take one side. Never keep a line twice: an
+   import, a declaration (function, const, class, type) or a JSX attribute that both sides added must appear once. Do not touch other files unless
    the merge needs it to build.
 2. Do not run git commands that change history or the index (no commit, add, merge, rebase, reset, checkout, push).
 3. Do not install dependencies and do not run builds or tests: resolve the conflicts so the code reads and compiles
@@ -173,10 +174,45 @@ PROMPT
 }
 
 PRS_R="" PRS_D=""   # the result of prs_resolve: pushed|failed, or moved (no attempt: tried again in the next pass), and a detail
+# prs_dups <worktree> <files>: what a resolve left twice in JS/TS files: the same import line, a name imported twice
+# from anywhere, or a top-level function/const/class/type declared twice (overloads and interfaces are fine). One line per finding; nothing = clean.
+prs_dups() {
+  local wt="$1" f
+  while IFS= read -r f; do
+    case "$f" in *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs|*.mts|*.cts) ;; *) continue ;; esac
+    [ -f "$wt/$f" ] || continue
+    awk -v F="$f" '
+      /^import[ \t].*[\047"]/ { if (seen[$0]++) print F ": import twice: " $0 }
+      /^import[ \t]*(type[ \t]+)?\{/ {
+        line = $0; sub(/^[^{]*\{/, "", line); sub(/\}.*$/, "", line); n = split(line, parts, ",")
+        for (i = 1; i <= n; i++) { nm = parts[i]; gsub(/^[ \t]*(type[ \t]+)?/, "", nm); sub(/^.*[ \t]as[ \t]+/, "", nm); sub(/[ \t].*$/, "", nm)
+          if (nm != "" && imp[nm]++ == 1) print F ": " nm " imported twice" } }
+      /^export[ \t]+(default[ \t]+)?(async[ \t]+)?(function\*?|const|let|class|interface|type|enum)[ \t]/ || /^(async[ \t]+)?(function\*?|const|let|class|interface|type|enum)[ \t]/ {
+        line = $0; sub(/^export[ \t]+(default[ \t]+)?/, "", line); sub(/^async[ \t]+/, "", line)
+        sub(/^(function\*?|const|let|class|interface|type|enum)[ \t]+/, "", line); nm = line; sub(/[^A-Za-z0-9_$].*$/, "", nm)
+        if ($0 ~ /^(export[ \t]+)?(default[ \t]+)?(async[ \t]+)?function/ && $0 ~ /;[ \t]*$/) next   # an overload signature
+        if ($0 ~ /^(export[ \t]+)?interface[ \t]/) next                                          # interfaces merge
+        if (nm != "" && decl[nm]++ == 1) print F ": " nm " declared twice" }
+    ' "$wt/$f"
+  done <<<"$2"
+}
+# prs_dups_new <worktree> <cache> <base> <head> <files>: what prs_dups finds in the merge that neither side had before.
+prs_dups_new() {
+  local wt="$1" cache="$2" base="$3" head="$4" files="$5" side d f before
+  before="$(mktemp -d)"
+  for side in "refs/remotes/origin/$base" "refs/remotes/origin/$head"; do
+    d="$before/${side##*/}"; mkdir -p "$d"
+    while IFS= read -r f; do [ -n "$f" ] || continue; mkdir -p "$d/$(dirname "$f")"
+      git -C "$cache" show "$side:$f" > "$d/$f" 2>/dev/null || rm -f "$d/$f"; done <<<"$files"
+    prs_dups "$d" "$files"
+  done | sort -u > "$before/had"
+  prs_dups "$wt" "$files" | sort -u | comm -23 - "$before/had"
+  rm -rf "$before"
+}
 prs_cache_lock() { declare -F sc_repo_lock >/dev/null && sc_repo_lock "prscache-$1" || true; }
 prs_cache_unlock() { declare -F sc_repo_unlock >/dev/null && sc_repo_unlock "prscache-$1" || true; }
 prs_resolve() {  # prs_resolve <row json>
-  local repo base head oid slug cache tmp wt files f bad report sha how
+  local repo base head oid slug cache tmp wt files f bad report sha how dups
   repo="$(jq -r .repo <<<"$1")"; base="$(jq -r .base <<<"$1")"; head="$(jq -r .head <<<"$1")"; oid="$(jq -r .headOid <<<"$1")"
   slug="$(sc_slug "$repo")"; cache="$PRS_CACHE/$slug.git"; PRS_R=failed; PRS_D=""
   mkdir -p "$PRS_CACHE"
@@ -233,6 +269,7 @@ The check that has to pass before the merge: $run (run its parts one at a time, 
         PRS_R=moved; PRS_D="Claude gave no answer (signed out or at its limit?): waits"; PRS_CLAUDE=""
         prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; prs_cache_unlock "$repo"; rm -rf "$tmp"; return
       elif [ -n "$bad" ]; then PRS_D="conflict markers left in$bad"
+      elif dups="$(prs_dups_new "$wt" "$cache" "$base" "$head" "$files")" && [ -n "$dups" ]; then PRS_D="left twice after the merge: $(printf '%s\n' "$dups" | head -3 | paste -sd ';' - | cut -c1-200)"
       elif [ -n "$(git -C "$wt" diff --name-only --diff-filter=U 2>/dev/null)" ]; then PRS_D="files are still unmerged"
       elif ! prs_git ${ident[@]+"${ident[@]}"} -C "$wt" commit -q --no-edit </dev/null >/dev/null 2>&1; then PRS_D="the merge commit failed"
       elif [ -n "$cfg" ] && ! why="$(prscheck_verified "$wt" "$cfg" "$files")"; then PRS_D="not pushed: $why"
