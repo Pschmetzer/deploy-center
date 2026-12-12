@@ -11,7 +11,7 @@ fail() { echo "FAIL $1: $2"; fails=$((fails+1)); }
 skip() { echo "skip $1"; skips=$((skips+1)); }
 expect()   { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
 # A leftover stand-in: a process that is exactly "sleep <odd duration>". The stand-ins use durations
-# no one else uses (30.4, 30.029, 20.31, 20.32, 20.33, 20.7), so shells elsewhere on this Mac never count.
+# no one else uses (30.4, 30.029, 20.31, 20.32, 20.33, 20.34, 20.7), so shells elsewhere on this Mac never count.
 stray_sleep() { ps -axo pid=,command= | awk -v a="$1" '$2 ~ /(^|\/)sleep$/ && $3 == a && NF == 3'; }
 contains() { case "$2" in *"$3"*) ok "$1" ;; *) fail "$1" "[$3] not in [$2]" ;; esac; }
 
@@ -113,7 +113,9 @@ case "\$*" in
     '2026-11-03T09:00:00Z,vercel,app-web,failed,"build failed, missing module"' \
     '2026-11-04T09:00:00Z,render,api,forced,"Deployed in the window ""freeze"": VERCEL_TOKEN=s3cr3t-value hotfix"' \
     "2026-11-05T09:00:00Z,vercel,app-web,rollback,\"'=SUM(1) rolled back\"" ;;
-  "journal verify --json") echo '{"lines":4,"linked":3,"unlinked":0,"broken":[]}' ;;
+  # FAKE_LEFTOVER=1: exits at once but leaves a child holding stdout open (a helper that keeps running).
+  "journal verify --json") [ -n "\${FAKE_LEFTOVER:-}" ] && { sleep 20.34 & echo '{"lines":1,"linked":1,"unlinked":0,"broken":[]}'; exit 0; }
+    echo '{"lines":4,"linked":3,"unlinked":0,"broken":[]}' ;;
   "costs 7") echo '{"currency":"USD","offDay":"2026-11-02","buildsComplete":true,"days":[{"day":"2026-12-05","total":3.5,"build":2.25}],"missingDays":6,"months":[{"month":"2026-12","total":3.5,"build":2.25,"days":1}],"projects":[{"name":"shop-web\u001b[2J","build":2.25,"builds":9}]}' ;;
   "costs 30") echo '{"currency":"USD","days":[],"missingDays":0,"months":[],"projects":[]}' ;;
 
