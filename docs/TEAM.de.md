@@ -80,7 +80,7 @@ geht durch und landet im Journal, wie bei einem geschlossenen Fenster.
 
 Jede Datei wird mit `gh api repos/<repo>/contents/deploy-center.json` gelesen und zehn Minuten lang
 in `~/.config/deploys/team-cache/` gehalten. Ist GitHub nicht erreichbar, wird die gespeicherte Kopie benutzt und
-als veraltet markiert. Jetzt neu lesen kannst du mit `deploys team refresh` oder `deploys config --refresh` (oder `DEPLOYS_TEAM_REFRESH=1` bei jedem Befehl); das Alter des Caches ist `DEPLOYS_TEAM_TTL` Sekunden (Standard 600).
+als veraltet markiert. Jetzt neu lesen kannst du mit `deploys team refresh` oder `deploys config --refresh` (oder `DEPLOYS_TEAM_REFRESH=1` bei jedem Befehl); das Alter des Caches ist `DEPLOYS_TEAM_TTL` Sekunden (Standard 600). Die erneute Abfrage einer unveränderten Datei kostet kein GitHub-Kontingent (ETag). Der Ordner gehört nur dir (Modus 700), weil sein Inhalt Freigaben und Beobachter festlegt. Ein gemerkter Name, der kein GitHub-`owner/name` ist, wird mit Grund aufgeführt statt verworfen.
 
 ### Reihenfolge beim Zusammenführen
 
