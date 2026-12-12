@@ -75,6 +75,8 @@ deploys clean schedule on|off|status [--min-free 60]   # daily at 04:30, build o
 deploys disk [--refresh] [--json]   # where the disk space goes: worktree build folders, Docker, package caches, Xcode, ~/Library/Caches, Trash, Claude folders (measured in parallel with a time limit, cached 6 hours)
 deploys disk free [--yes] [--json]   # free only what comes back (clean --docker, npm/pnpm/yarn/brew caches, old DerivedData, unavailable simulators and Xcode's test devices); a report without --yes
 deploys disk dupes [--min-mb 500] [--refresh] [--json]   # big files under the home folder that are there more than once (same size, then same SHA-256), with the GB in extra copies; deletes nothing (APFS clones share blocks, so the real gain can be smaller)
+deploys disk large [--min-mb 200] [--limit 100] [--refresh] [--json]   # the biggest single files under the home folder: size, kind (video, image, archive, disk image, model, app data, other), last opened and modified, folder (Downloads, Movies, Documents, Desktop, other); without the Trash, .git, node_modules, app bundles, media libraries, Apple's containers and Docker/OrbStack disks; deletes nothing (cached a day, refreshed daily by the perf agent at the lowest priority)
+deploys disk apps [--refresh] [--json]   # every app in /Applications and ~/Applications: size, last used (Spotlight), unused for 90 days, installed twice (same bundle id), and its cache and old updater downloads outside the bundle; changes nothing, never edits an app bundle (cached a day)
 deploys disk clear sim-runtimes [--yes] [--json]   # simulator runtimes that are not the newest of their platform (a list without --yes; not while Xcode runs)
 deploys disk clear hf-old [--yes] [--json]   # Hugging Face hub cache: snapshot revisions and blobs no ref in refs/ points to; the current revision of each model stays (a list of models and GB without --yes)
 deploys disk clear docker-volumes [--yes] [--json]   # docker volume prune -f: volumes no container uses, with their data (a plan without --yes; never automatic)
@@ -406,6 +408,8 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `DEPLOYS_DISK_MAP_ROOTS` | folders (`:`-separated) the disk map scans instead of the home folder and the system |
 | `DEPLOYS_DISK_MAP_TIMEOUT` | seconds the disk map may scan (default 1800) |
 | `DEPLOYS_DISK_DUPES_TIMEOUT` | seconds `deploys disk dupes` may search for big files (default 1800) |
+| `DEPLOYS_DISK_LARGE_TIMEOUT` | seconds `deploys disk large` may search for big files (default 1800) |
+| `DEPLOYS_DISK_UNUSED_DAYS` | days without use before `deploys disk apps` calls an app unused (default 90) |
 | `DEPLOYS_DEPS_DAYS` | days a dependency folder (node_modules, .next …) must be untouched before `deploys disk` offers it (default 14) |
 | `DEPLOYS_WT_IDLE_DAYS` | days without a Claude Code transcript before `deploys disk` offers a worktree (default 2) |
 | `DEPLOYS_CLAUDE_SESSIONS_DIR` | where the Claude desktop app keeps its sessions; `deploys disk` keeps the worktrees of open ones (default `~/Library/Application Support/Claude/claude-code-sessions`) |

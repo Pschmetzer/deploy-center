@@ -312,6 +312,8 @@ expect "tick: old map refreshed in the background" "$(jq -r '.time > 1 and (.nod
 t1="$(jq -r .time "$D/map.json")"; rm -f "$D/last-check"
 DEPLOYS_DISK_MAP_ROOTS="$M" cli disk tick; sleep 2
 expect "tick: fresh map left alone" "$(jq -r .time "$D/map.json")" "$t1"
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -f "$D/apps.json" ] && [ -f "$D/large.json" ] && [ ! -f "$D/large.pid" ] && break; sleep 1; done
+expect "tick: with the map fresh, large files and apps in the background" "$(jq -r '.limit' "$D/large.json") $(jq -r '.apps | type' "$D/apps.json")" "100 array"
 
 # Growth: the previous map stays; each node gets deltaKB against it, new nodes null.
 dd if=/dev/zero of="$M/proj/node_modules/more" bs=1024 count=200000 2>/dev/null; fill "$M/new/big" 600000
@@ -623,6 +625,102 @@ cli disk restore ok >/dev/null 2>&1
 expect "restore: cloned back with .env" "$(cat "$A/code/ok/app.js") $(cat "$A/code/ok/.env")" "x SECRET=made-up"
 expect "restore: the record is gone" "$(jq length "$DEPLOYS_CONFIG/disk/archived.json")" 0
 expect "restore: an unknown name fails" "$(cli disk restore nope >/dev/null 2>&1 && echo ran || echo refused)" refused
+
+# `disk large` and `disk apps` (lib/disklarge.sh): a made-up home with big files in every folder group, things that
+# must be left out, and apps (one installed twice, one unused). Nothing may be deleted or changed.
+L="$tmp/large"; mkdir -p "$L"
+big() { mkdir -p "$(dirname "$1")"; dd if=/dev/zero of="$1" bs=1024 count="$2" 2>/dev/null; }
+big "$HOME/Downloads/installer-sample.dmg" 6144
+big "$HOME/Movies/holiday/clip-one.MOV" 8192
+big "$HOME/Documents/scan-archive.zip" 4096
+big "$HOME/Desktop/photo-big.heic" 3584
+big "$HOME/.cache/huggingface/hub/models--acme--tiny/blobs/weights.safetensors" 5120
+big "$HOME/Library/Application Support/SomeTool/data.db" 3200
+big "$HOME/misc/notes.bin" 3100
+big "$HOME/Downloads/small.zip" 1024
+big "$HOME/proj/node_modules/pkg/huge.bin" 9000
+big "$HOME/proj/.git/objects/pack/pack-x.pack" 9000
+big "$HOME/.Trash/thrown.mov" 9000
+big "$HOME/Applications/Tool.app/Contents/Resources/blob.dat" 9000
+big "$HOME/Library/Containers/com.docker.docker/Data/vms/0/Docker.raw" 9000
+big "$HOME/.orbstack/data/data.img" 9000
+big "$HOME/Library/Containers/com.apple.mail/Data/x.mbox" 9000
+big "$HOME/Pictures/Lib.photoslibrary/originals/a.heic" 9000
+N="$(date +%s)"; recent="$(jq -rn --argjson t "$((N - 86400))" '$t | strftime("%Y-%m-%d %H:%M:%S")')"
+printf '#!/bin/bash\nfor a in "$@"; do f="$a"; done\ncase "$f" in *Unused*) printf "2020-01-02 03:04:05 +0000" ;; *clip-one*|*Fresh*) printf "%s +0000" ;; *) printf "(null)" ;; esac\n' "$recent" > "$tmp/bin/mdls"; chmod +x "$tmp/bin/mdls"
+lg="$(json=1 DEPLOYS_DISK_NOW="$N" cli disk large --min-mb 3 --refresh --json)"
+expect "large: the files, biggest first" "$(echo "$lg" | jq -r '[.files[].name] | join(",")')" \
+  "clip-one.MOV,installer-sample.dmg,weights.safetensors,scan-archive.zip,photo-big.heic,data.db,notes.bin"
+expect "large: kind per file" "$(echo "$lg" | jq -r '[.files[].kind] | join(",")')" "video,disk-image,model,archive,image,app-data,other"
+expect "large: folder group per file" "$(echo "$lg" | jq -r '[.files[].group] | join(",")')" "movies,downloads,other,documents,desktop,other,other"
+expect "large: total of the shown files" "$(echo "$lg" | jq '.totalKB')" "$((8192+6144+5120+4096+3584+3200+3100))"
+expect "large: last opened from Spotlight, else the access time" "$(echo "$lg" | jq --argjson N "$N" '(.files[0].opened == ($N - 86400)) and (.files[1].opened > 0) and (.files[0].modified > 0)')" true
+expect "large: nothing under node_modules, .git, Trash, apps, VM disks, Apple's containers, photo libraries" \
+  "$(echo "$lg" | jq '[.files[].path | select(test("node_modules|/\\.git/|\\.Trash|\\.app/|Docker\\.raw|orbstack|com\\.apple|photoslibrary"))] | length')" 0
+expect "large: no real path, only the fake home" "$(echo "$lg" | jq --arg h "$HOME" '[.files[].path | select(startswith($h + "/") | not)] | length')" 0
+expect "large: second call from the cache" "$(DEPLOYS_DISK_NOW=$((N + 100)) cli disk large --min-mb 3 --json | jq -c '{cached, ageSec}')" '{"cached":true,"ageSec":100}'
+expect "large: a higher minimum and a lower limit come from the cache" \
+  "$(DEPLOYS_DISK_NOW=$((N + 100)) cli disk large --min-mb 5 --limit 2 --json | jq -c '{cached, n:(.files | length), minMB, totalKB}')" '{"cached":true,"n":2,"minMB":5,"totalKB":14336}'
+rm -f "$HOME/Desktop/photo-big.heic"
+expect "large: a file gone since drops out" "$(DEPLOYS_DISK_NOW=$((N + 100)) cli disk large --min-mb 3 --json | jq '[.files[].name] | index("photo-big.heic")')" null
+expect "large: a lower minimum searches again" "$(DEPLOYS_DISK_NOW=$((N + 100)) cli disk large --min-mb 2 --json | jq -c '{cached, small:([.files[].name] | index("small.zip"))}')" '{"cached":false,"small":null}'
+expect "large: text report" "$(DEPLOYS_DISK_NOW=$((N + 100)) cli disk large --min-mb 3 | head -n 1)" "The 6 biggest files of 3 MB and more: 29 MB together."
+expect "large: nothing was deleted" "$(for f in Downloads/installer-sample.dmg Downloads/small.zip proj/node_modules/pkg/huge.bin .Trash/thrown.mov Movies/holiday/clip-one.MOV; do [ -f "$HOME/$f" ] && echo y; done | grep -c y)" 5
+expect "large: a leading zero is a decimal number" "$(DEPLOYS_DISK_NOW=$((N + 100)) cli disk large --min-mb 08 --limit 09 --json | jq -c '{minMB, limit}')" '{"minMB":8,"limit":9}'
+# The search stopped by its time limit: the previous list stays, with its real age, and the stop is said.
+printf '#!/bin/bash\nexit 142\n' > "$tmp/bin/find"; chmod +x "$tmp/bin/find"
+cut_out="$(DEPLOYS_DISK_NOW=$((N + 200)) cli disk large --min-mb 3 --refresh --json 2>"$tmp/large.err")"
+expect "large: a stopped search keeps the previous list" "$(echo "$cut_out" | jq -c '{cached, ageSec, n:(.files | length)}')" '{"cached":true,"ageSec":100,"n":6}'
+expect "large: a stopped search says so" "$(grep -c 'stopped after' "$tmp/large.err")" 1
+rm -f "$tmp/bin/find"
+expect "large: bad --limit refused" "$(cli disk large --limit 0 >/dev/null 2>&1 && echo ran || echo refused)" refused
+
+plist() { mkdir -p "$1/Contents/MacOS"; printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>\n\t<key>CFBundleIdentifier</key>\n\t<string>%s</string>\n\t<key>CFBundleShortVersionString</key>\n\t<string>%s</string>\n</dict>\n</plist>\n' "$2" "$3" > "$1/Contents/Info.plist"; big "$1/Contents/MacOS/bin" "$4"; }
+plist "$DEPLOYS_DISK_APPS/Fresh Editor.app" com.example.fresheditor 3.2 300
+plist "$DEPLOYS_DISK_APPS/Unused Viewer.app" com.example.unusedviewer 1.0 200
+plist "$DEPLOYS_DISK_APPS/Vendor Suite/Suite Tool.app" com.example.suitetool 5 100
+plist "$HOME/Applications/Fresh Editor.app" com.example.fresheditor 3.1 280
+mkdir -p "$DEPLOYS_DISK_APPS/Fresh Editor.app/Contents/Helpers/Inner.app"
+ln -s "$DEPLOYS_DISK_APPS/Unused Viewer.app" "$DEPLOYS_DISK_APPS/Link.app"
+big "$HOME/Library/Caches/com.example.fresheditor/c" 64
+big "$HOME/Library/Caches/com.example.fresheditor.ShipIt/update.zip" 128
+big "$HOME/Library/Caches/unused-viewer-updater/pending/u.zip" 32
+before="$(find "$DEPLOYS_DISK_APPS" "$HOME/Applications" | sort | md5sum)"
+ap="$(json=1 DEPLOYS_DISK_NOW="$N" cli disk apps --refresh --json)"
+expect "apps: every bundle once, vendor folder included, no symlink, nothing inside an app" \
+  "$(echo "$ap" | jq -r '[.apps[].name] | sort | join(",")')" "Fresh Editor,Fresh Editor,Some,Suite Tool,Tool,Unused Viewer"
+expect "apps: biggest first, with version and folder" "$(echo "$ap" | jq -r '.apps[:2] | map(.name + " " + .version + " " + .folder) | join(",")')" "Tool  user,Fresh Editor 3.2 system"
+expect "apps: installed twice" "$(echo "$ap" | jq -c '[.apps[] | select(.duplicate) | .folder] | sort')" '["system","user"]'
+expect "apps: the other copy is named" "$(echo "$ap" | jq -r --arg h "$HOME" '.apps[] | select(.duplicate and .folder == "system") | .duplicates[0] | ltrimstr($h)')" "/Applications/Fresh Editor.app"
+expect "apps: unused for 90 days" "$(echo "$ap" | jq -c '[.apps[] | select(.unused) | .name]')" '["Unused Viewer"]'
+expect "apps: last used from Spotlight" "$(echo "$ap" | jq --argjson N "$N" '[.apps[] | select(.name == "Fresh Editor") | .lastUsed] | unique | length == 1 and .[0] == ($N - 86400)')" true
+expect "apps: extras outside the bundle (cache, ShipIt, updater)" \
+  "$(echo "$ap" | jq -r '.apps[] | select(.folder == "system" and .name == "Fresh Editor" or .name == "Unused Viewer") | "\(.name):\(.extras | map(.path | split("/") | last) | join("+"))"' | sort | tr '\n' ' ')" \
+  "Fresh Editor:com.example.fresheditor+com.example.fresheditor.ShipIt Unused Viewer:unused-viewer-updater "
+expect "apps: extras counted once for an app installed twice" "$(echo "$ap" | jq '.extrasKB >= 224 and .extrasKB < 300')" true
+expect "apps: no app bundle changed" "$(find "$DEPLOYS_DISK_APPS" "$HOME/Applications" | sort | md5sum)" "$before"
+expect "apps: cached" "$(DEPLOYS_DISK_NOW=$((N + 60)) cli disk apps --json | jq -c '{cached, ageSec}')" '{"cached":true,"ageSec":60}'
+expect "apps: text report flags" "$(DEPLOYS_DISK_NOW=$((N + 60)) cli disk apps | grep -c 'installed twice\|\[unused\]')" 3
+expect "apps: extras with their own size" "$(echo "$ap" | jq '[.apps[] | select(.name == "Unused Viewer") | .extras[0].kb >= 32 and .extrasKB == .extras[0].kb][0]')" true
+# A bundle id that would lead out of ~/Library/Caches names no extras.
+plist "$DEPLOYS_DISK_APPS/Odd.app" "../Application Support" 1 8
+mkdir -p "$HOME/Library/Application Support"
+expect "apps: a bundle id with a slash has no extras" \
+  "$(DEPLOYS_DISK_NOW="$N" cli disk apps --refresh --json | jq -c '[.apps[] | select(.name == "Odd") | .extras][0]')" '[]'
+rm -rf "$DEPLOYS_DISK_APPS/Odd.app"
+# One copy gone since the scan: the other is no longer installed twice.
+mv "$HOME/Applications/Fresh Editor.app" "$tmp/moved-away.app"
+expect "apps: a copy gone since, the other no longer twice" \
+  "$(DEPLOYS_DISK_NOW="$((N + 30))" cli disk apps --json | jq -c '[.apps[] | select(.name == "Fresh Editor") | {duplicate, n:(.duplicates | length)}]')" '[{"duplicate":false,"n":0}]'
+mv "$tmp/moved-away.app" "$HOME/Applications/Fresh Editor.app"
+expect "apps: bad flag refused" "$(cli disk apps --nope >/dev/null 2>&1 && echo ran || echo refused)" refused
+rm -f "$DEPLOYS_CONFIG/disk/large.json" "$DEPLOYS_CONFIG/disk/apps.json"
+DEPLOYS_DISK_NOW="$N" cli disk large-scan >/dev/null 2>&1
+expect "large-scan: both caches, no pid left" "$(jq '.limit' "$DEPLOYS_CONFIG/disk/large.json") $(jq '.apps | length' "$DEPLOYS_CONFIG/disk/apps.json") $([ -f "$DEPLOYS_CONFIG/disk/large.pid" ] && echo pid || echo none)" "100 6 none"
+due() { env DEPLOYS_DISK_NOW="$1" bash -c '. lib/disk.sh 2>/dev/null; . lib/disklarge.sh; DISK_DIR="$DEPLOYS_CONFIG/disk"; disk_large_due && echo due || echo not' ; }
+expect "large-scan: not due within a day" "$(due $((N + 600)))" not
+expect "large-scan: due after a day" "$(due $((N + 90000)))" due
+rm -f "$tmp/bin/mdls"
 
 [ "$fails" = 0 ] && echo "disk tests: all ok" || echo "disk tests: $fails failed"
 exit "$fails"
