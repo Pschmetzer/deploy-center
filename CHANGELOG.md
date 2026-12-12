@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `status --watch` takes `--interval 30` and keeps the old table until the new one is there; `guard` and `autofix` take `-n` for `--dry-run`; the help names every `verify` flag and `deploy-changed --wait-for-window`.
+- Website build: a table split by a blank line made `build-docs.py` run for ever; `check-docs.py` now warns about such rows and checks every shell example in the docs.
 - `timeline --platform render` keeps one platform, `timeline --tz Europe/Berlin` shows the times in that zone, and `--grep` no longer escapes letters such as ä.
 - Disk: before a checkout is deleted its git config, info and own hooks are kept in disk/git-local; backup folders are readable by you only; a worktree with anything new since its backup stays; node_modules a stopped run had moved aside come back; dedupe and compress leave a file that was written in between.
 
