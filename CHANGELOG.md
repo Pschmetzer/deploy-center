@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- pre-push hook: `integrations/hooks/install.sh` installs it without losing the hook a repo already has (kept as `pre-push.local`, run first; its "no" still stops the push), `--uninstall` puts the old one back; with husky or lefthook (`core.hooksPath`) it says which line to add instead.
 - Netlify and Cloudflare Pages: `deploys rollback <name> --dry-run` names the deploy a rollback would go back to (id, commit, age, the live one) instead of listing the last deploys; the rollback itself picks the same one.
 - Docker cron image: a `notify` job posts the daily summary (or `--digest`, `--ask`) from the container on a schedule, e.g. `daily 08:00 notify --quiet-when-empty`; it posts a message and never deploys.
 - MCP server: with deploys allowed, its instructions tell the assistant to check `deploys_freeze` and `deploys_secrets` before a deploy and to tell you what they found.

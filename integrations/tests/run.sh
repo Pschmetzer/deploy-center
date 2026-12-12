@@ -717,6 +717,29 @@ contains "pre-push: every platform from list --json (cloudflare)" "$out" "cloudf
 out="$(FAKE_NO_LIST=1 push "refs/heads/main $s1 refs/heads/main $z" https://github.com/me/site.git)"
 contains "pre-push: a CLI without list falls back to vercel and render" "$out" "vercel  site  (production, branch main)"
 
+# --- hooks/install.sh: installs, keeps a hook that was there (runs it first), takes itself out again ---
+git init -q "$tmp/irepo"; ih="$tmp/irepo/.git/hooks"
+printf '#!/bin/bash\ncat > "%s"; echo "own $*" >> "%s"; exit "${OWN_RC:-0}"\n' "$tmp/own.stdin" "$tmp/own.log" > "$ih/pre-push"; chmod +x "$ih/pre-push"
+out="$(hooks/install.sh "$tmp/irepo" 2>&1)"; rc=$?
+expect "hooks install: the earlier hook is kept as pre-push.local" "$rc:$(grep -c 'own ' "$ih/pre-push.local")" "0:1"
+contains "hooks install: says so" "$out" "kept as pre-push.local"
+expect "hooks install: ours is in place, executable" "$(grep -c 'pre-push — before a push' "$ih/pre-push"):$([ -x "$ih/pre-push" ] && echo x)" "1:x"
+ipush() { (cd "$tmp/irepo" && printf '%s\n' "$1" | DEPLOYS="$tmp/no-such-deploys" "$ih/pre-push" origin git@github.com:me/site.git 2>&1); echo "exit=$?"; }
+: > "$tmp/own.log"; out="$(ipush "refs/heads/main $s1 refs/heads/main $z")"
+expect "hooks install: the kept hook runs first with the arguments and the refs" "$out|$(cat "$tmp/own.log")|$(cat "$tmp/own.stdin")" "exit=0|own origin git@github.com:me/site.git|refs/heads/main $s1 refs/heads/main $z"
+out="$(OWN_RC=3 ipush "refs/heads/main $s1 refs/heads/main $z")"
+expect "hooks install: the kept hook's no stops the push" "$out" "exit=3"
+hooks/install.sh "$tmp/irepo" >/dev/null 2>&1
+expect "hooks install: a second run updates ours and keeps the kept one" "$?:$(grep -c 'own ' "$ih/pre-push.local")" "0:1"
+out="$(hooks/install.sh "$tmp/irepo" --uninstall 2>&1)"
+expect "hooks uninstall: the earlier hook is back" "$(grep -c 'own ' "$ih/pre-push"):$([ -e "$ih/pre-push.local" ] && echo kept || echo gone)" "1:gone"
+out="$(hooks/install.sh "$tmp/irepo" --uninstall 2>&1)"; contains "hooks uninstall: someone else's hook is left alone" "$out" "not Deploy Center's"
+git init -q "$tmp/hrepo"; git -C "$tmp/hrepo" config core.hooksPath .husky
+out="$(hooks/install.sh "$tmp/hrepo" 2>&1)"; rc=$?
+expect "hooks install: with core.hooksPath nothing is changed" "$rc:$([ -e "$tmp/hrepo/.husky/pre-push" ] && echo made || echo none)" "1:none"
+contains "hooks install: and it says which line to add" "$out" 'hooks/pre-push" "$@"'
+hooks/install.sh "$tmp/no-such-repo" >/dev/null 2>&1; expect "hooks install: not a repository" "$?" 1
+
 # --- status page ---
 # A stand-in curl for the site check: up for *.up.test, a 503 otherwise. The journal mixes kinds
 # and projects, has a broken line, and 35 deploys of app-web to check the limit of 30.
