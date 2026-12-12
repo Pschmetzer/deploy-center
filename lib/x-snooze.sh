@@ -98,7 +98,8 @@ x_snooze_main() {
   if [ -s "$CONFIG_DIR/names" ] && ! grep -qxF -- "$bare" "$CONFIG_DIR/names"; then
     die "No project or service named \"$p\" was seen yet (deploys changed reads the names)"
   fi
-  until=$(( $(snooze_now) + secs ))
+  # --until keeps its own time: until - now + a second now was a second late when the clock ticked in between.
+  [ -n "$at" ] || until=$(( $(snooze_now) + secs ))
   snooze_write "$p" "$until" || die "Could not write $(snooze_file)"
   echo "$p is left out of changed and deploy-changed until $(snooze_when "$until"); back sooner: deploys snooze $p --undo"
 }

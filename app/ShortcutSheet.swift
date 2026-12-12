@@ -61,6 +61,10 @@ enum ShortcutCatalog {
                 .init(keys: "⌥⌘.", title: L("Cancel the deploy of the highlighted row", "Deploy der hervorgehobenen Zeile abbrechen")),
                 .init(keys: "⌥⌘R", title: L("Build the highlighted row again if it failed (asks first)", "Hervorgehobene Zeile nochmal bauen, wenn sie fehlschlug (fragt vorher)")),
                 .init(keys: "⌥⌘H", title: L("Hide the highlighted row", "Hervorgehobene Zeile ausblenden")),
+                .init(keys: "⌥⌘V", title: L("Copy the waiting commits of the highlighted row", "Wartende Commits der hervorgehobenen Zeile kopieren")),
+                .init(keys: "⌥⌘L", title: L("Copy the error of the highlighted row", "Fehler der hervorgehobenen Zeile kopieren")),
+                .init(keys: "⌥⌘J", title: L("Copy the note of the highlighted row", "Notiz der hervorgehobenen Zeile kopieren")),
+                .init(keys: "⌥⌘Y", title: L("Copy the name of the highlighted row", "Namen der hervorgehobenen Zeile kopieren")),
                 .init(keys: "⌘/", title: L("This list", "Diese Liste")),
             ]),
             ShortcutGroup(name: L("Build log and details", "Build-Log und Details"), entries: [
@@ -69,9 +73,10 @@ enum ShortcutCatalog {
                 .init(keys: "esc", title: L("Close", "Schließen")),
             ]),
             ShortcutGroup(name: L("Claude Code sessions", "Claude-Code-Sitzungen"), entries: [
-                .init(keys: "⌘F", title: L("Search the sessions", "Sitzungen durchsuchen")),
+                .init(keys: "⌘F", title: L("Search the sessions (with two or more)", "Sitzungen durchsuchen (ab zwei)")),
                 .init(keys: "⌘R", title: L("Read the sessions now", "Sitzungen jetzt lesen")),
                 .init(keys: "⌘J", title: L("Message to the session that has waited longest", "Nachricht an die Sitzung, die am längsten wartet")),
+                .init(keys: "⌘]  /  ⌘[", title: L("Next or previous order", "Nächste oder vorige Sortierung")),
                 .init(keys: "esc", title: L("Clear the search (in the search field)", "Suche leeren (im Suchfeld)")),
             ]),
             ShortcutGroup(name: L("Sheets and questions", "Blätter und Rückfragen"), entries: [

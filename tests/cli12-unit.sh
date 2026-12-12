@@ -143,6 +143,17 @@ expect "digest_from: control characters in a detail are replaced" \
   "$(printf '{"at":"%s","name":"w","result":"failed","detail":"a\\u001b[31mb"}\n' "$d1" | digest_from "$now" 7 | jq -r '.lastFailures[0].detail' | cat -v)" "a [31mb"
 expect "digest_from: a fraction in the time is read" "$(printf '{"at":"%s","name":"w","result":"live"}\n' "${d1%Z}.123Z" | digest_from "$now" 7 | jq .deploys)" "1"
 
+# who started them, and the team journal (approved, forced, asked)
+bj="$(printf '{"at":"%s","name":"w","result":"live","by":"dev-one"}\n{"at":"%s","name":"w","result":"live","by":"dev-one"}\n{"at":"%s","name":"a","result":"failed","by":"dev-two"}\n{"at":"%s","name":"a","result":"live"}\n' "$d1" "$d1" "$d2" "$d2")"
+expect "digest_from: people, the most deploys first, lines without by left out" "$(digest_from "$now" 7 <<<"$bj" | jq -c '[.people[] | "\(.by) \(.deploys)/\(.failures)"]')" '["dev-one 2/0","dev-two 0/1"]'
+tj="$(printf '{"at":%s,"kind":"approved","project":"w","approvals":[{"user":"dev-two"}]}\n{"at":%s,"kind":"approved","project":"w","approvals":[{"user":"dev-two"},{"user":"dev-three"}]}\n{"at":%s,"kind":"forced","project":"a"}\n{"at":%s,"kind":"asked","project":"a"}\n{"at":%s,"kind":"approved","project":"old","approvals":[{"user":"dev-four"}]}\nnot json\n' $((now - 60)) $((now - 120)) $((now - 180)) $((now - 240)) $((now - 86400 * 20)))"
+expect "digest_team: counts in the window, approvers by count" "$(digest_team "$now" 7 <<<"$tj")" '{"approved":2,"forced":1,"asked":1,"approvers":[{"user":"dev-two","count":2},{"user":"dev-three","count":1}]}'
+expect "digest_team: nothing in the window is null" "$(digest_team "$now" 7 </dev/null)" "null"
+tt="$(digest_from "$now" 7 <<<"$bj" | jq -c --argjson t "$(digest_team "$now" 7 <<<"$tj")" '. + {team:$t, savings:null, savingsAsked:false}' | digest_print)"
+case "$tt" in *"  By: dev-one (2), dev-two (0, 1 failed)"*) ok "digest_print: the people line" ;; *) fail "digest_print: the people line" "[  By: dev-one (2), dev-two (0, 1 failed)] not in [$tt]" ;; esac
+case "$tt" in *"  Team: 2 approved (by dev-two 2, dev-three 1), 1 forced past their approvals, 1 ask"*) ok "digest_print: the team line" ;; *) fail "digest_print: the team line" "[  Team: 2 approved (by dev-two 2, dev-three 1), 1 forced past their approvals, 1 ask] not in [$tt]" ;; esac
+case "$(digest_from "$now" 7 <<<"$bj" | jq -c --argjson t "$(digest_team "$now" 7 <<<"$tj")" '. + {team:$t, savings:null}' | digest_markdown)" in *"- Approved: 2 (by dev-two 2, dev-three 1), forced past their approvals: 1, asks: 1"*) ok "digest_markdown: the team line" ;; *) fail "digest_markdown: the team line" "[- Approved: 2 (by dev-two 2, dev-three 1), forced past their approvals: 1, asks: 1] not in [$(digest_from "$now" 7 <<<"$bj" | jq -c --argjson t "$(digest_team "$now" 7 <<<"$tj")" '. + {team:$t, savings:null}' | digest_markdown)]" ;; esac
+
 # --- digest_savings, digest_print ---
 expect "digest_savings: from a ledger" "$(digest_savings "$(cat tests/fixtures/savings/ledger-report.json)" | jq -c '{estimate, since, usdComplete, k:(.skippedBuilds | type)}')" '{"estimate":true,"since":"2026-01-20","usdComplete":false,"k":"number"}'
 expect "digest_savings: no ledger is null" "$(digest_savings '{"error":"x"}')" "null"
@@ -162,6 +173,9 @@ expect "digest: no journal yet" "$(cli digest --no-savings | sed -n 2p)" "  Noth
 nowiso="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 printf '{"at":"%s","platform":"Vercel","name":"web","result":"live","detail":"ok"}\n{"at":"%s","platform":"Vercel","name":"web","result":"failed","detail":"x"}\n' "$nowiso" "$nowiso" > "$DEPLOYS_JOURNAL"
 expect "digest --json: counts" "$(cli digest --no-savings --json | jq -c '{deploys, failures, days, savings, savingsAsked}')" '{"deploys":1,"failures":1,"days":7,"savings":null,"savingsAsked":false}'
+printf '{"at":%s,"kind":"approved","project":"web","approvals":[{"user":"dev-two"}]}\n' "$(date +%s)" > "$DEPLOYS_CONFIG/team-journal.jsonl"
+expect "digest --json: the team journal is counted" "$(cli digest --no-savings --json | jq -c '.team')" '{"approved":1,"forced":0,"asked":0,"approvers":[{"user":"dev-two","count":1}]}'
+rm -f "$DEPLOYS_CONFIG/team-journal.jsonl"
 expect "digest --days 30 --json" "$(cli digest --no-savings --days 30 --json | jq .days)" "30"
 for bad in "--days 0" "--days x" "--days" "--days 99999" "--nope"; do
   # shellcheck disable=SC2086
@@ -372,7 +386,7 @@ expect "cost_day: build and total of one day, per project" \
   '["2026-03-01",4,2,[{"name":"web","build":2}]]'
 expect "cost_day: the team goes into the request" \
   "$(vercel_cli() { echo "$*" > "$tmp/costday.args"; echo '{}'; }; cost_day 2026-03-01 2026-03-02 team_1 "$cd_out"; grep -c 'billing/charges?from=2026-03-01T00:00:00.000Z&to=2026-03-02T00:00:00.000Z&teamId=team_1' "$tmp/costday.args")" "1"
-rm -f "$cd_out"/*
+rm -f "${cd_out:?}"/*
 expect "cost_day: a day that cannot be read writes nothing (missing, not \$0)" \
   "$(vercel_cli() { return 1; }; cost_day 2026-03-03 2026-03-04 "" "$cd_out"; ls "$cd_out" | wc -l | tr -d ' ')" "0"
 op_out="$tmp/openprs"; mkdir -p "$op_out"
