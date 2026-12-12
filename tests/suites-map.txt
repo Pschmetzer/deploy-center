@@ -256,3 +256,4 @@ tests/prscheck-tests.sh lib/*
 tests/prscheck-tests.sh tests/fixtures/*
 tests/prscheck-groups-tests.sh deploys
 tests/prscheck-groups-tests.sh lib/prs*
+tests/prscheck-merge-tests.sh lib/prs*.sh

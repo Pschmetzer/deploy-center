@@ -62,7 +62,16 @@ prscheck_set() {  # prscheck_set <owner/name> <command|off> [--install <cmd>] [-
 prscheck_status() {  # <repo> <sha> <state> <text>
   [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_PRSCHECK_STATUS_LOG:-}" ] && { echo "$2 $3" >> "$DEPLOYS_PRSCHECK_STATUS_LOG"; return 0; }
   gh api -X POST "repos/$1/statuses/$2" -f state="$3" -f context="$PRSCHECK_CONTEXT" -f description="$(printf '%s' "$4" | cut -c1-140)" \
-    </dev/null >/dev/null 2>&1
+    </dev/null >/dev/null 2>&1 || prscheck_status_down "$1"
+}
+# A status GitHub does not take (a token without the right) would block every merge behind a rule on it, silently.
+prscheck_status_down() {  # <repo>
+  local now; now="$(prs_now)"
+  echo "  check $1: could not set the status $PRSCHECK_CONTEXT on GitHub (may the gh token write statuses? gh auth refresh -s repo)"
+  if ! jq -e --argjson now "$now" '(.statusDownNotified // 0) > $now - 21600' <<<"$PRS_RUN_STATE" >/dev/null 2>&1; then
+    prs_put --argjson now "$now" '.statusDownNotified = $now'
+    af_notify "PR check: GitHub did not take the status for $1; merges may stay blocked. / PR-Prüfung: GitHub nahm den Status für $1 nicht an; Merges bleiben evtl. gesperrt." >/dev/null
+  fi
 }
 
 # The scan's clone of a repo when it can lend its objects: a full (not partial, not shallow) clone. Prints the folder.
@@ -140,13 +149,17 @@ prscheck_timed() {  # <dir> <command>
     local $SIG{ALRM} = sub { kill "TERM", -$pid; sleep 5; kill "KILL", -$pid; print "\n== timed out after ${s}s\n"; exit 124; };
     alarm $s; waitpid($pid, 0); exit($? & 127 ? 128 + ($? & 127) : $? >> 8);' "${PRSCHECK_TIMEOUT:-1200}" "$2") </dev/null
 }
-prscheck_why() {  # the first error line of the last run, short
-  grep -m1 -iE 'error|failed|✗' "$1.log" 2>/dev/null | sed -E 's/^[[:space:]]+//' | cut -c1-120
+prscheck_why() {  # the error line of the last run, short: the last FAIL or Error line, else the first that says so
+  local skip='(^|[^0-9])0 (errors?|failed|failures)|warn' l
+  l="$(grep -E '(^|[^A-Za-z_])(FAIL(ED)?|Error:|ERR!|✗)|timed out after' "$1.log" 2>/dev/null | grep -viE "$skip" | tail -1)"
+  [ -n "$l" ] || l="$(grep -iE 'error|failed|✗' "$1.log" 2>/dev/null | grep -viE "$skip" | head -1)"
+  printf '%s' "$l" | sed -E 's/^[[:space:]]+//' | cut -c1-120
 }
 
 # A run takes up to this many pull requests: one build for a large group, bisected only when it fails. Entries
 # written before there was a default kept batch 5 without batchSet: they get the default too.
 PRSCHECK_BATCH=50
+PRSCHECK_MERGE_RETRY="${DEPLOYS_PRSCHECK_MERGE_RETRY:-21600}"
 prscheck_batch() {  # <cfg json>
   jq -r --argjson d "$PRSCHECK_BATCH" 'if .batchSet == true then (.batch // $d) elif ((.batch // 5) == 5) then $d else .batch end' <<<"$1"
 }
@@ -162,6 +175,15 @@ prscheck_repo() {  # <dry> <repo> <report json>: each base on its own, the base 
   if [ -n "${PRS_BUSY:-}" ]; then
     all="$(jq -c --arg busy "$PRS_BUSY" '($busy | split("\n")) as $b | [.[] | select(("\(.repo)\t\(.head)") as $k | $b | index($k) | not)]' <<<"$all")"
   fi
+  # One GitHub refused to merge (a review is required, a rule, a merge queue) is not built again and again: it waits
+  # for a new push, or PRSCHECK_MERGE_RETRY seconds.
+  local held row
+  held="$(jq -c --argjson r "$(jq -c '.refused // {}' <<<"$PRS_RUN_STATE")" --argjson now "$(prs_now)" --argjson after "$PRSCHECK_MERGE_RETRY" '
+    [.[] | . as $p | $r[$p.key] as $x | select($x != null and $x.n >= 2 and ($now - $x.at) < $after) | $p + {whyHeld: $x.why}]' <<<"$all")"
+  while IFS= read -r row; do
+    [ -z "$row" ] || prs_skip "$row" "not merged: $(jq -r .whyHeld <<<"$row") (tried again after a new push or $((PRSCHECK_MERGE_RETRY / 3600)) h)"
+  done < <(jq -c '.[]' <<<"$held")
+  all="$(jq -c --argjson h "$(jq -c '[.[].key]' <<<"$held")" '[.[] | select(.key as $k | $h | index($k) | not)]' <<<"$all")"
   # A red base (a feature branch a stacked pull request points at) holds only its own pull requests, not the repo.
   for b in $(jq -r 'reduce .[].base as $b ([]; if index($b) then . else . + [$b] end) | .[]' <<<"$all"); do
     prscheck_group "$dry" "$repo" "$b" "$(jq -c --arg b "$b" '[.[] | select(.base == $b)]' <<<"$all")"
@@ -266,9 +288,27 @@ prscheck_merge() {  # <repo> <base> <base sha> <rows json array>
     m="$(prs_merge_method "$row")"; [ -n "$m" ] || { prs_skip "$row" "the repo allows neither merge commits nor squash"; return 1; }
     if why="$(gh pr merge "$(jq -r .pr <<<"$row")" --repo "$repo" "--$m" --match-head-commit "$oid" </dev/null 2>&1)"; then
       prs_event merge "$row" merged "merged into $base after the local check ($m)"
-    else prs_event merge "$row" failed "gh pr merge: $(printf '%s' "$why" | head -1 | cut -c1-160)"; return 1; fi
+    else prscheck_refused "$repo" "$base" "$row" "$why"; return 1; fi
     i=$((i + 1))
   done
+}
+
+# A merge GitHub refused. A base that moved in that second, or a branch that has to be up to date first, is not a
+# refusal: the next pass checks it again (after updating the branch). A rule that stays (a review, a merge queue)
+# holds it at once; anything else gets one more try, then holds it too.
+prscheck_refused() {  # <repo> <base> <row json> <what gh said>
+  local why n=1; why="gh pr merge: $(printf '%s' "$4" | head -1 | cut -c1-160)"
+  case "$4" in
+    *"Base branch was modified"*) prs_skip "$3" "$2 moved while merging; the next pass checks again"; return 0 ;;
+    *"not up to date"*|*"out of date"*|*"out-of-date"*)
+      if gh api -X PUT "repos/$1/pulls/$(jq -r .pr <<<"$3")/update-branch" -f expected_head_sha="$(jq -r .headOid <<<"$3")" </dev/null >/dev/null 2>&1; then
+        prs_event update "$3" pushed "$2 had to be in the branch first; GitHub merged it in, checked again in the next pass"; return 0
+      fi ;;
+  esac
+  case "$4" in *[Rr]eview*|*[Rr]ule*|*[Pp]rotected*|*"merge queue"*|*"ot allowed"*|*[Pp]ermission*) n=2 ;; esac
+  prs_put --arg k "$(jq -r .key <<<"$3")" --arg w "$why" --argjson n "$n" --argjson now "$(prs_now)" \
+    '.refused = ((.refused // {}) + {($k): {n: (((.refused // {})[$k].n // 0) + $n), at: $now, why: $w}}) | .refused |= (to_entries | .[-500:] | from_entries)'
+  prs_event merge "$3" failed "$why"
 }
 
 # A red base: the pull request that makes it green again is the one to merge, wherever it is in the queue. Deploy
