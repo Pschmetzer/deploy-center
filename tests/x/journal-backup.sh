@@ -19,7 +19,7 @@ printf '%s\n%s\n' "$(line 1 null | sed 's/shop/shoq/')" "$l2" > "$DEPLOYS_JOURNA
 out="$(cli journal backup 2>&1)"; rc=$?
 has "a broken chain is said" "$out" "the chain of the journal is broken"
 expect "exit 1" "$rc" "1"
-expect "the name says so" "$(cd "$dir" && ls -1 | grep -c -- '-broken.jsonl')" "1"
+expect "the name says so" "$(cd "$dir" && ls -1 | awk '/-broken\.jsonl/{n++} END{print n+0}')" "1"
 for i in 3 4 5; do printf '%s\n' "$(line $i null)" >> "$DEPLOYS_JOURNAL"; cli journal backup --keep 2 >/dev/null 2>&1; done
 expect "--keep 2" "$(cd "$dir" && ls -1 journal-* | wc -l | tr -d ' ')" "2"
 cli journal backup --dir "$tmp/else" >/dev/null 2>&1

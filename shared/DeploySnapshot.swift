@@ -221,13 +221,14 @@ struct DeploySnapshot: Codable, Equatable {
     /// what it knows instead of "Open the app". A change that breaks this must rename a field.
     static func read(_ url: URL? = groupURL) -> DeploySnapshot? { readOutcome(url).snapshot }
 
-    /// Why there is no snapshot to show: no file yet, a file that does not read, or a file that a newer app wrote
+    /// Why there is no snapshot to show: no App Group container in this build, no file yet, a file that does not read, or a file that a newer app wrote
     /// (this widget is older than the app and needs the update). The widget says which, instead of always
     /// asking to open the app.
-    enum ReadProblem: Equatable { case missing, unreadable, appNewer }
+    enum ReadProblem: Equatable { case noContainer, missing, unreadable, appNewer }
 
     static func readOutcome(_ url: URL? = groupURL) -> (snapshot: DeploySnapshot?, problem: ReadProblem?) {
-        guard let url, let data = try? Data(contentsOf: url) else { return (nil, .missing) }
+        guard let url else { return (nil, .noContainer) }
+        guard let data = try? Data(contentsOf: url) else { return (nil, .missing) }
         if let s = try? decoder.decode(DeploySnapshot.self, from: data) { return (s, nil) }
         struct Head: Decodable { let version: Int? }
         if let v = (try? decoder.decode(Head.self, from: data))?.version, v > Self.version { return (nil, .appNewer) }
