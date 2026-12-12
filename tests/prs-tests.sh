@@ -327,7 +327,7 @@ expect "speed status: active, by hand, 2 merged" "$(jq -c '[.active, .reason, .l
 expect "speed status: merges per minute" "$(jq .mergesPerMinute <<<"$s")" 0.2
 expect "speed status: load" "$(jq -c .load <<<"$s")" '{"avg":0.5,"cpus":4,"percent":12}'
 out="$(DEPLOYS_SPEED_LOAD=3.8 cli speed tick --once)"
-expect "speed: waits above 90 % load" "$(grep -c 'waiting, the Mac is busy (load 3.8 on 4 cores' <<<"$out")" 1
+expect "speed: high CPU load does not stop merging" "$(grep -c 'waiting, the Mac is busy' <<<"$out")" 0
 out="$(DEPLOYS_PRS_BRAKE="swap almost full" cli speed tick --once)"
 expect "speed: waits when swap is tight" "$(grep -c 'swap almost full' <<<"$out")" 1
 mkdir -p "$DEPLOYS_CONFIG/locks/prs"; echo "$$" > "$DEPLOYS_CONFIG/locks/prs/pid"
