@@ -761,6 +761,22 @@ const tools = [
     run: () => textOf(["plan", "--json"], { timeoutMs: SLOW_TIMEOUT_MS }),
   },
   {
+    name: "deploys_costs",
+    description:
+      "What Vercel charged per day over the last days, the build share, per calendar month, and per project over the last 7 days (deploys costs N). " +
+      "Vercel only; the CLI refuses when Vercel is off. Read-only. Returns {currency, offDay, buildsComplete, days: [{day, total, build}], missingDays, months, projects: [{name, build, builds}]}. " +
+      "These are Vercel's billed amounts, unlike deploys_cost's estimate. A day that could not be read is left out and counted in `missingDays`, not shown as $0; " +
+      "`offDay` is the first day auto-deploy was turned off here, the line between before and since.",
+    inputSchema: {
+      type: "object",
+      properties: { days: { type: "integer", minimum: 1, maximum: 90, description: "How many days back (default 7)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Vercel charges per day", ...READ },
+    json: true,
+    run: (a) => jsonListOf(["costs", String(checkRange(a.days, "days", 7, 90))], null, { timeoutMs: SLOW_TIMEOUT_MS }),
+  },
+  {
     name: "deploys_idle",
     description:
       "Projects with no deploy for `days` days (default 90) or that never deployed: candidates to pause (deploys idle --json). Read-only; " +
@@ -1160,6 +1176,37 @@ const tools = [
     annotations: { title: "Deploy freeze", ...READ },
     json: true,
     run: () => textOf(["freeze", "status", "--json"]),
+  },
+  // morning and prs answer with JSON that holds commit and PR titles written by others: through jsonListOf, so every
+  // string is scrubbed and the exit note of a non-zero exit stays after the JSON.
+  {
+    name: "deploys_morning",
+    description:
+      "What happened in the last hours (default 24): deployed, failed, pull requests merged by deploys prs, failures handed to Autofix, " +
+      "what still waits, who is on call, open claims (deploys morning --json --no-notify --no-file). Read-only: no notification is sent and no file is written. " +
+      "offline=true leaves out the waiting list and asks no platform. Use it for a morning summary or a handover.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        hours: { type: "integer", minimum: 1, maximum: 168, default: 24, description: "How many hours back (1–168, default 24)." },
+        offline: { type: "boolean", description: "Only what this Mac already has (journal, saved state); no call to a platform." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Overnight summary", ...READ },
+    json: true,
+    run: (a) =>
+      jsonListOf(["morning", "--hours", String(checkRange(a.hours, "hours", 24, 168)), "--json", "--no-notify", "--no-file", ...(a.offline === true ? ["--offline"] : [])]),
+  },
+  {
+    name: "deploys_prs",
+    description:
+      "Your open pull requests in every repository, each with what blocks it (conflict, behind, red, pending, draft, changes requested, ready), " +
+      "and what the scheduled pass did today (deploys prs --json). Read-only: nothing is resolved, updated or merged here; that is `deploys prs run --yes`, a human's call.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Your open pull requests", ...READ },
+    json: true,
+    run: () => jsonListOf(["prs", "--json"]),
   },
   // compare, zones, oncall, owners and limits answer with JSON that holds free text (commit messages, names, reasons):
   // through jsonListOf, so every string is scrubbed and the exit note of a non-zero exit stays after the JSON.
@@ -1606,6 +1653,48 @@ const tools = [
     annotations: { title: "Check the deploy journal", ...READ },
     json: true,
     run: () => textOf(["journal", "verify", "--json"]),
+  },
+  {
+    name: "deploys_journal_check",
+    description:
+      "The deploy journal checked line by line for what the other commands read (deploys journal-check --limit N --json): broken lines, empty lines, missing fields, " +
+      "times that are no ISO time or lie in the future, results no writer uses, lines out of order, lines written twice. Read-only: the journal is not changed. " +
+      "Returns {file, lines, readable, oldest, newest, problems, byKind, shown, list: [{line, kind, text}]}; the CLI exits 1 when there is a problem, which comes back as a warning. " +
+      "deploys_journal_verify checks the hash chain; this checks the content.",
+    inputSchema: {
+      type: "object",
+      properties: { limit: { type: "integer", minimum: 1, maximum: 500, description: "Most problems to list (default 50); `problems` counts them all." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Check the journal's lines", ...READ },
+    json: true,
+    run: (a) => jsonListOf(["journal-check", "--limit", String(checkRange(a.limit, "limit", 50, 500)), "--json"]),
+  },
+  {
+    name: "deploys_tips",
+    description:
+      "Hints on commands this Mac has never used, read from the settings files and the journal (deploys tips --json). Read-only: nothing is set up, and the turn of " +
+      "`deploys tips` is not moved. Returns [{name, command, text}]. The commands in it are suggestions for the human; some of them change settings or start deploys and need their consent.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Unused commands", ...READ },
+    json: true,
+    run: () => jsonListOf(["tips", "--json"]),
+  },
+  {
+    name: "deploys_team_budgets",
+    description:
+      "The monthly limit per Vercel team, this month's build spend of each team and a forecast to the end of the month (deploys team-budget status --warn N --json). " +
+      "Read-only: no limit is set or removed, and nothing is stopped. Returns {month, teams: [{team, name, monthlyUsd, spentUsd, why, projectedUsd, percent, warning}]}; " +
+      "warning is \"near\", \"over\" or null, and spentUsd is null with a `why` when the billing could not be read. The CLI exits 1 when a forecast is over its limit, which comes back as a warning. " +
+      "The forecast is an estimate; the shared budget of `deploys budget` is not part of it.",
+    inputSchema: {
+      type: "object",
+      properties: { warn: { type: "integer", minimum: 1, maximum: 100, description: "Percent of the limit from which a forecast is \"near\" (default 80)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Budgets per Vercel team", ...READ },
+    json: true,
+    run: (a) => jsonListOf(["team-budget", "status", "--warn", String(checkRange(a.warn, "warn", 80, 100)), "--json"]),
   },
   {
     name: "deploys_rollback_preview",

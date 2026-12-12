@@ -10,8 +10,22 @@
 # Keys are passed from your shell (or a .env file that stays out of git); a bare name takes its value from there.
 name: deploys
 
+# The same locked-down container for every service: no root, a read-only image, no capabilities, no setuid.
+x-hardened: &hardened
+  # Run as your own user so the folders keep their owner: UID:GID of the host (id -u, id -g).
+  user: "1000:1000"
+  read_only: true
+  tmpfs:
+    - /tmp:mode=1777
+    - /home/node:uid=1000,gid=1000,mode=0700
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
 services:
   cron:
+    <<: *hardened
     image: deploys-cron
     restart: unless-stopped
     environment:
@@ -24,16 +38,6 @@ services:
       - ./deploys-config:/config
       # data/: what the jobs write (status page, badges, reports). Serve it with any static host.
       - ./deploys-data:/data
-    # Run as your own user so the folders keep their owner: UID:GID of the host (id -u, id -g).
-    user: "1000:1000"
-    read_only: true
-    tmpfs:
-      - /tmp:mode=1777
-      - /home/node:uid=1000,gid=1000,mode=0700
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
     # The image's HEALTHCHECK, with the compose timings: unhealthy when the scheduler's heartbeat is older than 5 minutes.
     healthcheck:
       test: ["CMD", "/usr/local/bin/deploys-healthcheck"]
@@ -44,6 +48,7 @@ services:
 
   # A one-off: `docker compose -f ... run --rm once` runs every job now and exits (the same image, `--once`).
   once:
+    <<: *hardened
     image: deploys-cron
     profiles: ["manual"]
     command: ["--once"]
@@ -54,4 +59,3 @@ services:
     volumes:
       - ./deploys-config:/config
       - ./deploys-data:/data
-    user: "1000:1000"

@@ -1,0 +1,2 @@
+{"channels":[{"name":"sites/alpha/channels/staging","url":"https://alpha--staging-def456.web.app","release":{"version":{"status":"CREATED"},"releaseTime":"2026-03-06T11:00:00+01:00"}},{"name":"sites/alpha/channels/pr3-old","url":"https://alpha--pr3-old-x.web.app","createTime":"2026-02-01T00:00:00Z"}]}
+200
