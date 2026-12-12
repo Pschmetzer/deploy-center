@@ -98,6 +98,16 @@ for c in doctor changed deploy-changed plan deploy rollback cancel journal statu
   has "help: names $c" "$h" "deploys $c"
 done
 
+# --- tables, the followed log ---
+flib() { env PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 bash -c ". ./deploys; $1"; }
+t="$(flib "printf 'a\\t\\tc\\nxx\\tyy\\tzz\\n' | table")"
+row="$(sed -n 1p <<<"$t")"; two="$(sed -n 2p <<<"$t")"; row="${row%%c*}"; two="${two%%zz*}"
+expect "table: an empty field keeps its column" "${#row}" "${#two}"
+printf 'one\ntwo\n' > "$tmp/old"; printf 'seven\neight\n' > "$tmp/new"
+has "logs --follow: a gap is said" "$(flib "log_new_lines '$tmp/old' '$tmp/new' 2>&1")" "some lines may be missing"
+printf 'two\nthree\n' > "$tmp/new"
+expect "logs --follow: with an overlap only the new line" "$(flib "log_new_lines '$tmp/old' '$tmp/new' 2>&1")" "three"
+
 # --- vercel token from the keychain (instead of the refreshing CLI login) ---
 vt="$tmp/vt"; mkdir -p "$vt"
 printf '#!/bin/bash\necho "token=[${VERCEL_TOKEN:-}] $*" >> "%s/calls"\n[ "${VERCEL_TOKEN:-}" = vcp_good ] || [ -z "${VERCEL_TOKEN:-}" ] || exit 1\necho someone\n' "$vt" > "$vt/vercel"
