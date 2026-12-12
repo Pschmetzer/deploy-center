@@ -3,6 +3,7 @@
 # Tests for the rules in `deploys` that decide what has changes and what waits.
 # No network: `gh` is a stand-in that answers from the cases below. Run: tests/script-tests.sh
 set -uo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 cd "$(dirname "$0")/.." || exit 1
 # Stubs read stdin (the security stand-in does): never wait on a terminal or a pipe.
 exec </dev/null
@@ -682,7 +683,7 @@ expect "autofix: one fire per run" "$(fired)" "1"
 expect "autofix: the token is never in argv" "$(grep '^argv ' "$CALLS" | grep -c SECRET)" "0"
 expect "autofix: the token goes in on stdin" "$(grep -c '^stdin header = "Authorization: Bearer sk-ant-oat01-SECRET"' "$CALLS")" "1"
 expect "autofix: fired is recorded with the session" "$(jq -r '.fires[0] | "\(.status) \(.session)"' "$AUTOFIX_STATE")" "fired https://claude.ai/code/session_x"
-expect "autofix: the fire notes the kind of failure (FEA-017)" "$(jq -r '.fires[0] | "\(.class) \(.classReason)"' "$AUTOFIX_STATE")" "unknown null"
+expect "autofix: the fire notes the kind of failure (FEA-017)" "$(jq -r '.fires[0] | "\(.class) \(.classReason)"' "$AUTOFIX_STATE")" "unknown npm ERR! build failed"
 : > "$CALLS"; afrun >/dev/null
 expect "autofix: the same failed deploy does not fire twice; the next project does" "$(fired):$(jq -c '[.fires[].deployId]' "$AUTOFIX_STATE")" '1:["d1","r1"]'
 : > "$CALLS"; afrun >/dev/null
@@ -708,6 +709,35 @@ expect "autofix classify: env, auth, quota, outage, dependency, code, unknown" \
   "$(cls 'Error: environment variable DATABASE_URL is missing') $(cls 'Error: 401 Unauthorized') $(cls 'Build minutes quota exceeded') $(cls 'npm ERR! network ETIMEDOUT') $(cls 'npm ERR! code ERESOLVE') $(cls 'src/a.ts(3,1): error TS2322: x') $(cls 'something odd')" \
   "env auth quota outage dependency code unknown"
 expect "autofix classify: the line that says so goes along" "$(printf 'a\n  Error: 401 Unauthorized  \n' | af_classify | cut -f2)" "Error: 401 Unauthorized"
+
+# The real error line, not the first npm warning: in the reason and in the payload.
+expect "autofix classify: npm warn ERESOLVE is no cause; the TS error is" \
+  "$(printf '%s\n' 'npm warn ERESOLVE overriding peer dependency' 'src/a.ts(3,7): error TS6133: x is declared but never read.' 'Error: Command "npm run build" exited with 2' | af_classify)" \
+  "$(printf 'code\tsrc/a.ts(3,7): error TS6133: x is declared but never read.')"
+expect "autofix classify: ESLint's verdict, not the closing command line" \
+  "$(printf '%s\n' 'npm warn ERESOLVE x' 'ESLint found too many warnings (maximum: 0).' 'Error: Command "npm run build" exited with 1' | af_classify | cut -f2)" \
+  "ESLint found too many warnings (maximum: 0)."
+expect "autofix errline: ✖ over npm WARN" "$(printf '%s\n' 'npm WARN deprecated x' '✖ 3 problems (3 errors, 0 warnings)' | af_errline)" "✖ 3 problems (3 errors, 0 warnings)"
+expect "autofix payload: the error line goes along, masked" \
+  "$( ( af_logs() { printf 'npm warn ERESOLVE x\nError: token=ghp_abcdefghijklmnop failed\n'; }; af_payload '{"name":"web","platform":"vercel","repo":"me/web","latestId":"d1","latestSha":"aaaa111"}' | grep '^error line:' ) )" \
+  "error line: Error: token=[masked] failed"
+
+# Persist: a hand-over whose session opened no PR in 90 minutes goes out again by itself; with a PR, never.
+af_reset; OPENPRS='[]'; CLOSEDPRS='[]'
+ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"ERROR","latestId":"d1","latestSha":"aaaa111"}]'
+jq -n --argjson t "$(( $(date +%s) - 6000))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t}]}' > "$AUTOFIX_STATE"
+afrun >/dev/null
+expect "autofix persist off: no PR after 90 min is not handed over again" "$(fired)" "0"
+printf '{"on":true}' > "$DEPLOYS_CONFIG/autofix-persist.json"
+out="$(afrun)"
+expect "autofix persist on: handed over again, tries counted" "$(fired):$(echo "$out" | grep -c 'handing it over again (persist)'):$(jq -c '.fires[0] | [.status, .tries]' "$AUTOFIX_STATE")" '1:1:["fired",2]'
+: > "$CALLS"; afrun >/dev/null
+expect "autofix persist: not again within 90 minutes" "$(fired)" "0"
+jq -n --argjson t "$(( $(date +%s) - 6000))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t,prState:"closed",prNumber:4}]}' > "$AUTOFIX_STATE"
+: > "$CALLS"; afrun >/dev/null
+expect "autofix persist: a build whose session opened a PR is not handed over again" "$(fired)" "0"
+expect "autofix persist status --json" "$( (af_cfg_persist status --json) )" '{"on":true,"afterMinutes":90}'
+rm -f "$DEPLOYS_CONFIG/autofix-persist.json"
 
 # 429 is retried next run; any other error is recorded and not retried.
 af_reset; AFCODE=429 afrun >/dev/null

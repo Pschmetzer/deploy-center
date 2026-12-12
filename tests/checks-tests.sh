@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for the static check scripts (scripts/check-bash32.py, scripts/check-secrets.py): the repo passes, and
 # each rule fires on a made-up bad file and stays quiet on a good one. No network.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

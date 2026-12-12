@@ -540,8 +540,11 @@ struct AutofixReport: Decodable {
             // "unsupported" fires say why in `reason` (a GitLab repo, say).
             sha = s(.sha); error = s(.error) ?? s(.reason)
             done = ((try? c.decodeIfPresent(Bool.self, forKey: .done)) ?? nil) ?? false
+            tries = n(.tries) ?? 1
         }
-        private enum K: String, CodingKey { case at, project, platform, status, session, prNumber, pr, prState, prUrl, mergedSha, redeployedSha, sha, error, reason, done }
+        /// How often this build was handed over (persist and --again count up; newer scripts).
+        var tries = 1
+        private enum K: String, CodingKey { case at, project, platform, status, session, prNumber, pr, prState, prUrl, mergedSha, redeployedSha, sha, error, reason, done, tries }
     }
     let routine: String?
     let token: Bool
@@ -558,6 +561,8 @@ struct AutofixReport: Decodable {
     /// The caps per 24 h (0 = no cap) and whether an environment variable sets one (newer scripts).
     struct Limits: Decodable { let perProject: Int?; let perDay: Int?; let perProjectFromEnv: Bool?; let perDayFromEnv: Bool? }
     var limits: Limits? = nil
+    /// Persist: a build without a fix PR after 90 minutes is handed over again by itself (newer scripts; off by default).
+    var persist = false
     /// A routine and its token are set: `deploys autofix --only` can hand a build over.
     var ready: Bool { routine != nil && token }
     init(routine: String?, token: Bool, fires: [Fire], scheduled: Bool = false, pathMissing: [String] = []) {
@@ -573,8 +578,9 @@ struct AutofixReport: Decodable {
         summary = (try? c.decodeIfPresent(Summary.self, forKey: .summary)) ?? nil
         everyMinutes = (try? c.decodeIfPresent(Int.self, forKey: .everyMinutes)) ?? nil
         limits = (try? c.decodeIfPresent(Limits.self, forKey: .limits)) ?? nil
+        persist = ((try? c.decodeIfPresent(Bool.self, forKey: .persist)) ?? nil) ?? false
     }
-    private enum K: String, CodingKey { case routine, token, fires, scheduled, pathMissing, summary, everyMinutes, limits }
+    private enum K: String, CodingKey { case routine, token, fires, scheduled, pathMissing, summary, everyMinutes, limits, persist }
 
     /// The newest hand-over of this row. Fires name the project (a Render service by its name, not its id).
     func newest(for i: Item) -> Fire? {

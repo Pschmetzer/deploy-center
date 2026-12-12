@@ -3,6 +3,7 @@
 # scripts/homebrew-formula.sh. A fake release folder stands in for GitHub Releases
 # (file:// URLs), so nothing touches the network. Run: tests/install-tests.sh
 # INSTALL_SH=dash tests/install-tests.sh runs install.sh with another POSIX shell (default: sh).
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 repo="$PWD"

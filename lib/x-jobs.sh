@@ -20,11 +20,14 @@ prepare|app.deploycenter.prepare|d|prepare on|prepare off|gets a deploy ready ev
 autoship|app.deploycenter.autoship|d|autoship on|autoship off|deploys the projects and commit patterns set in autoship.json
 speed|app.deploycenter.speed|d|speed on|speed off|the speed mode: parallel PR rounds without a pause, then deploy and autofix (deploys speed)
 prs|app.deploycenter.prs|m|prs schedule on|prs schedule off|resolves conflicts and merges your pull requests every 5 minutes (as prs.json allows)
+prs-cloud|cfg:prs.json:cloudResolve||prs set cloudResolve on|prs set cloudResolve off|conflicts deploys prs cannot resolve on this Mac go to your Claude routine, which merges the base and pushes
 autofix|app.deploycenter.autofix||autofix schedule on|autofix schedule off|hands failed builds to your Claude routine, which opens a fix pull request
+autofix-persist|cfg:autofix-persist.json:on||autofix persist on|autofix persist off|autofix hands a build over again while no fix pull request came in 90 minutes, until it is green
 tasks|app.deploycenter.tasks||tasks schedule on|tasks schedule off|sends your scheduled prompts to a Claude routine
 guard|app.deploycenter.guard||guard schedule on|guard schedule off|checks every 30 minutes that auto-deploy stays off on the hosts
 nightly|app.deploycenter.nightly||nightly schedule on|nightly schedule off|the security check and bug scan on every repo, every night
 morning|app.deploycenter.morning||morning schedule on|morning schedule off|the morning report: what was deployed, failed and merged overnight
+evening|app.deploycenter.evening||evening schedule on|evening schedule off|the evening report at 20:00: PRs merged per owner, live, failed, fixed by autofix, still open
 repos|com.deploycenter.repos||repos schedule on|repos schedule off|keeps the checkouts on top of origin/main every 30 minutes
 repos-clean|com.deploycenter.repos-clean||repos clean schedule on|repos clean schedule off|removes merged worktrees and branches once a week
 rescue|com.deploycenter.rescue||repos rescue schedule on|repos rescue schedule off|rescues left-behind work to draft pull requests every hour

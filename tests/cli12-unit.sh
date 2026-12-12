@@ -3,6 +3,7 @@
 # commands that lacked it, completion of the new commands, and direct tests for lib/ helpers that had none
 # (http_retry_after, gitlab_enc, githost_cache_name, hooks_ours, hooks_husky, team_repo_list, sv_rate, rules_on).
 # No network, no real projects; the journal and window.json are files in a temp folder. Run: tests/cli12-unit.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null

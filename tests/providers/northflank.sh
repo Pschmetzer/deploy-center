@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for providers/northflank.sh. No network and no account: curl, security and sleep are stand-ins
 # (tests/lib/fake-curl.sh answers from tests/fixtures/northflank). Run: bash tests/providers/northflank.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 exec </dev/null

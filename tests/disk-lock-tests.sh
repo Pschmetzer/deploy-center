@@ -1,6 +1,7 @@
 #!/bin/bash
 # The lock of `deploys disk` (lib/diskschedule.sh): commands that delete run one at a time. A made-up home, no real tool.
 # Run: tests/disk-lock-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null
@@ -15,7 +16,7 @@ mkdir -p "$HOME/.Trash" "$TMPDIR" "$DEPLOYS_CONFIG/disk"
 printf '{"enabled":[]}' > "$DEPLOYS_CONFIG/providers.json"
 # Nothing of the real Mac is measured or asked.
 export DEPLOYS_DISK_APPS="$tmp/Applications" DEPLOYS_DISK_LIBRARY="$tmp/Library" DEPLOYS_DOCKER_BIN=/usr/bin/false DEPLOYS_DISK_TIMEOUT=5
-CONFIG_DIR="$DEPLOYS_CONFIG"
+export CONFIG_DIR="$DEPLOYS_CONFIG"
 . lib/disk.sh; . lib/diskschedule.sh
 
 there() { [ -e "$1" ] && echo held || echo free; }
