@@ -1,0 +1,79 @@
+# Ein Release prüfen, bevor du es öffnest
+
+Jedes Release auf GitHub ist ein Zip, `DeployCenter-<version>-universal.zip`. `release.sh` signiert es
+mit einer Developer ID, lässt es von Apple notarisieren, heftet das Ticket an und schreibt den SHA-256
+des Zips in die Release-Notes. Drei Prüfungen, jede ein einziger Befehl, zeigen dir, dass das Zip genau
+diese Datei ist.
+
+`<version>` steht hier für die Version, die du heruntergeladen hast, zum Beispiel `0.9.1`.
+
+## 1. Die Prüfsumme stimmt mit den Release-Notes überein
+
+```bash
+shasum -a 256 ~/Downloads/DeployCenter-<version>-universal.zip
+```
+
+Vergleich das mit der Zeile `SHA-256 of the zip:` in den Release-Notes. Die Zeile kannst du auch ohne
+Browser ausgeben:
+
+```bash
+gh release view v<version> --repo Pschmetzer/deploy-center --json body -q .body | grep SHA-256
+```
+
+Der Homebrew-Cask trägt denselben Wert in `sha256`, und `brew` prüft ihn für dich.
+
+## 2. Die Signatur ist intakt und gehört dem Projekt
+
+Pack die Datei zuerst aus (Finder oder `ditto -x -k <zip> .`) und führ dann aus:
+
+```bash
+codesign --verify --deep --strict --verbose=2 "Deploy Center.app"
+codesign -dv "Deploy Center.app" 2>&1 | grep -E 'Identifier|TeamIdentifier|flags'
+```
+
+Was du sehen solltest:
+
+- `valid on disk` und `satisfies its Designated Requirement` vom ersten Befehl.
+- `Identifier=app.deploycenter.mac`
+- `TeamIdentifier=<TEAMID>`, eine zehnstellige Apple-Team-ID. Es muss dieselbe ID sein, die `spctl` in
+  Klammern in seiner Zeile `origin=` zeigt (Schritt 3). Der Updater der App ist auf dasselbe Team
+  festgelegt: Er installiert ein Update nur, wenn es von diesem Team signiert ist.
+- `flags=0x10000(runtime)`, also ist die Hardened Runtime an, wie es die Notarisierung verlangt.
+
+`TeamIdentifier=not set` oder `Signature=adhoc` heißt: ein lokaler Build, kein Release.
+
+## 3. Gatekeeper nimmt es als notarisiert an
+
+```bash
+spctl --assess -vv "Deploy Center.app"
+xcrun stapler validate "Deploy Center.app"
+```
+
+Was du sehen solltest:
+
+- `accepted`
+- `source=Notarized Developer ID`
+- `origin=` gefolgt von der Developer ID mit derselben Team-ID wie oben
+- `The validate action worked!`, also ist das Ticket angeheftet, und die Prüfung klappt auch offline.
+
+`rejected` oder `source=Unnotarized Developer ID` heißt: nicht öffnen. Melde das in einem Issue,
+zusammen mit der Version und dem SHA-256 des Zips.
+
+## Die `deploys`-CLI für sich
+
+Die CLI ist nicht signiert. Jedes Release hat sie als Tarball, `deploys-cli-<version>.tar.gz`, mit
+`deploys`, `VERSION` und `providers/` darin (das Skript allein läuft ohne `providers/` nicht), und eine
+`checksums.txt` mit dem SHA-256 jeder Datei des Releases:
+
+```bash
+v=<version>
+base="https://github.com/Pschmetzer/deploy-center/releases/download/v$v"
+curl -fsSLO "$base/deploys-cli-$v.tar.gz"
+curl -fsSLO "$base/checksums.txt"
+shasum -a 256 -c checksums.txt --ignore-missing
+```
+
+`deploys-cli-<version>.tar.gz: OK` heißt, es ist die Datei des Releases. Das Installationsskript
+(`curl -fsSL https://deploycenter.app/install.sh | sh`) macht dieselbe Prüfung, bevor es irgendetwas
+schreibt. Die Dateien sind reiner Text, lies sie also, bevor du sie ausführst; um sie mit dem Quelltext
+zu vergleichen: `git diff --no-index <entpackter Ordner>/deploys <Checkout beim Tag v<version>>/deploys`.

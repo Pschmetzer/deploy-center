@@ -10,7 +10,7 @@ open an issue first.
   repos and domains with stand-ins.
 - Texts are English and German: use `L("English", "Deutsch")`.
 - Nothing may start a build without an explicit click or a command with `--yes`.
-- Add a line under `## Unreleased` in `CHANGELOG.md` for anything a user would notice.
+- Add a line under `## Unreleased` in `CHANGELOG.md` for anything a user would notice. Keep it under 500 characters: the notes go into the update dialog and the GitHub release as they are (`scripts/check-docs.py` warns).
   A release with many lines may start with `### Highlights` (three to five bullets for the update window) and put the rest under `### All changes`; `release.sh` and the Sparkle notes take the whole section. A heading may carry a date (`## 0.11.0 - 2027-01-05`).
 
 ## License of your contribution
@@ -58,6 +58,13 @@ bash tests/all.sh --changed  # only the suites whose sources changed against ori
 ```
 
 The integration tests need `npm ci` in `integrations/mcp` and `integrations/vscode` first.
+
+**Only your change:** `scripts/precheck.sh`, then `bash tests/all.sh --changed` (or `--only <name>`). Pull requests
+here are often merged before CI has run, so run these yourself. On a busy Mac run one check after the other, not in
+parallel ([docs/PERF.md](docs/PERF.md) holds heavy commands back). A test that passes only sometimes:
+`scripts/flaky-check.sh --runs 3 --only <name>` runs it several times and lists the lines that differ.
+`scripts/coverage.sh` needs bash 4.1 or newer: on a Mac `brew install bash`, then `bash scripts/coverage.sh` with
+the Homebrew bash before `/bin` in `PATH`.
 
 CI (`.github/workflows/ci.yml`) runs these, and they must pass. The two checks for personal data and file sizes run on Ubuntu, shellcheck and the tests on macOS:
 
@@ -123,6 +130,26 @@ A new guide is a folder `site/guides/<slug>/index.html`. Add it by hand to `site
 `site/llms.txt`, the guides list in the footer of the other guides and of `site/404.html`, and the
 related links of the guides on the same topic. A new docs page is one line in `PAGES` in
 `scripts/build-docs.py`.
+
+## Translations
+
+Deploy Center speaks English and German. Help with either needs no Swift:
+
+- **A German text in the app reads wrong:** search for the English text in `app/`, `shared/`,
+  `widgets/` or `ios/App/`; it sits next to the German one in `L("English", "Deutsch")`. Change the
+  German half. `python3 -I scripts/check-strings.py` checks that both halves are there.
+- **A docs page has no German version:** copy `docs/X.md` to `docs/X.de.md`, translate it and list it
+  in the German part of `docs/README.md`. `scripts/build-docs.py` publishes it under `/de/docs/`.
+  Keep commands, flags and file names as they are; translate only the prose.
+- **A third language:** the app has no place for one yet. Start with the word list:
+
+  ```bash
+  python3 -I scripts/export-strings.py --json > strings.json   # every pair: file, line, English, Deutsch
+  ```
+
+  Open a discussion in the Ideas category with the language and how many texts you would take on.
+  Adding the language is a change to the app (today `L(…)` takes two texts); it starts once
+  someone is ready to keep the translation current.
 
 ## Releases (maintainer)
 

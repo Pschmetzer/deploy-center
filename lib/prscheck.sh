@@ -62,7 +62,16 @@ prscheck_set() {  # prscheck_set <owner/name> <command|off> [--install <cmd>] [-
 prscheck_status() {  # <repo> <sha> <state> <text>
   [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_PRSCHECK_STATUS_LOG:-}" ] && { echo "$2 $3" >> "$DEPLOYS_PRSCHECK_STATUS_LOG"; return 0; }
   gh api -X POST "repos/$1/statuses/$2" -f state="$3" -f context="$PRSCHECK_CONTEXT" -f description="$(printf '%s' "$4" | cut -c1-140)" \
-    </dev/null >/dev/null 2>&1
+    </dev/null >/dev/null 2>&1 || prscheck_status_down "$1"
+}
+# A status GitHub does not take (a token without the right) would block every merge behind a rule on it, silently.
+prscheck_status_down() {  # <repo>
+  local now; now="$(prs_now)"
+  echo "  check $1: could not set the status $PRSCHECK_CONTEXT on GitHub (may the gh token write statuses? gh auth refresh -s repo)"
+  if ! jq -e --argjson now "$now" '(.statusDownNotified // 0) > $now - 21600' <<<"$PRS_RUN_STATE" >/dev/null 2>&1; then
+    prs_put --argjson now "$now" '.statusDownNotified = $now'
+    af_notify "PR check: GitHub did not take the status for $1; merges may stay blocked. / PR-Prüfung: GitHub nahm den Status für $1 nicht an; Merges bleiben evtl. gesperrt." >/dev/null
+  fi
 }
 
 # The scan's clone of a repo when it can lend its objects: a full (not partial, not shallow) clone. Prints the folder.
@@ -116,11 +125,15 @@ prscheck_tree() {  # <dir> <base> <rows json array> <k>
   echo "$i"
 }
 
+prscheck_lockhash() {  # <dir>: of its lockfiles
+  (cd "$1" && cat package-lock.json pnpm-lock.yaml yarn.lock bun.lock */package-lock.json */pnpm-lock.yaml */yarn.lock 2>/dev/null | shasum | cut -c1-12)
+}
+
 # Runs the check in the clone; 0 when it passed. The output is kept in <dir>.log.
 prscheck_exec() {  # <dir> <cfg json>
   local dir="$1" run install lock_now lock_was
   run="$(jq -r .run <<<"$2")"; install="$(jq -r '.install // ""' <<<"$2")"
-  lock_now="$(cd "$dir" && cat package-lock.json pnpm-lock.yaml yarn.lock bun.lock */package-lock.json */pnpm-lock.yaml */yarn.lock 2>/dev/null | shasum | cut -c1-12)"
+  lock_now="$(prscheck_lockhash "$dir")"
   lock_was="$(cat "$dir.lock" 2>/dev/null)"
   {
     echo "== $(date '+%F %T') $(git -C "$dir" log -1 --format=%h)"
@@ -140,13 +153,17 @@ prscheck_timed() {  # <dir> <command>
     local $SIG{ALRM} = sub { kill "TERM", -$pid; sleep 5; kill "KILL", -$pid; print "\n== timed out after ${s}s\n"; exit 124; };
     alarm $s; waitpid($pid, 0); exit($? & 127 ? 128 + ($? & 127) : $? >> 8);' "${PRSCHECK_TIMEOUT:-1200}" "$2") </dev/null
 }
-prscheck_why() {  # the first error line of the last run, short
-  grep -m1 -iE 'error|failed|✗' "$1.log" 2>/dev/null | sed -E 's/^[[:space:]]+//' | cut -c1-120
+prscheck_why() {  # the error line of the last run, short: the last FAIL or Error line, else the first that says so
+  local skip='(^|[^0-9])0 (errors?|failed|failures)|warn' l
+  l="$(grep -E '(^|[^A-Za-z_])(FAIL(ED)?|Error:|ERR!|✗)|timed out after' "$1.log" 2>/dev/null | grep -viE "$skip" | tail -1)"
+  [ -n "$l" ] || l="$(grep -iE 'error|failed|✗' "$1.log" 2>/dev/null | grep -viE "$skip" | head -1)"
+  printf '%s' "$l" | sed -E 's/^[[:space:]]+//' | cut -c1-120
 }
 
 # A run takes up to this many pull requests: one build for a large group, bisected only when it fails. Entries
 # written before there was a default kept batch 5 without batchSet: they get the default too.
 PRSCHECK_BATCH=50
+PRSCHECK_MERGE_RETRY="${DEPLOYS_PRSCHECK_MERGE_RETRY:-21600}"
 prscheck_batch() {  # <cfg json>
   jq -r --argjson d "$PRSCHECK_BATCH" 'if .batchSet == true then (.batch // $d) elif ((.batch // 5) == 5) then $d else .batch end' <<<"$1"
 }
@@ -162,6 +179,15 @@ prscheck_repo() {  # <dry> <repo> <report json>: each base on its own, the base 
   if [ -n "${PRS_BUSY:-}" ]; then
     all="$(jq -c --arg busy "$PRS_BUSY" '($busy | split("\n")) as $b | [.[] | select(("\(.repo)\t\(.head)") as $k | $b | index($k) | not)]' <<<"$all")"
   fi
+  # One GitHub refused to merge (a review is required, a rule, a merge queue) is not built again and again: it waits
+  # for a new push, or PRSCHECK_MERGE_RETRY seconds.
+  local held row
+  held="$(jq -c --argjson r "$(jq -c '.refused // {}' <<<"$PRS_RUN_STATE")" --argjson now "$(prs_now)" --argjson after "$PRSCHECK_MERGE_RETRY" '
+    [.[] | . as $p | $r[$p.key] as $x | select($x != null and $x.n >= 2 and ($now - $x.at) < $after) | $p + {whyHeld: $x.why}]' <<<"$all")"
+  while IFS= read -r row; do
+    [ -z "$row" ] || prs_skip "$row" "not merged: $(jq -r .whyHeld <<<"$row") (tried again after a new push or $((PRSCHECK_MERGE_RETRY / 3600)) h)"
+  done < <(jq -c '.[]' <<<"$held")
+  all="$(jq -c --argjson h "$(jq -c '[.[].key]' <<<"$held")" '[.[] | select(.key as $k | $h | index($k) | not)]' <<<"$all")"
   # A red base (a feature branch a stacked pull request points at) holds only its own pull requests, not the repo.
   for b in $(jq -r 'reduce .[].base as $b ([]; if index($b) then . else . + [$b] end) | .[]' <<<"$all"); do
     prscheck_group "$dry" "$repo" "$b" "$(jq -c --arg b "$b" '[.[] | select(.base == $b)]' <<<"$all")"
@@ -266,9 +292,27 @@ prscheck_merge() {  # <repo> <base> <base sha> <rows json array>
     m="$(prs_merge_method "$row")"; [ -n "$m" ] || { prs_skip "$row" "the repo allows neither merge commits nor squash"; return 1; }
     if why="$(gh pr merge "$(jq -r .pr <<<"$row")" --repo "$repo" "--$m" --match-head-commit "$oid" </dev/null 2>&1)"; then
       prs_event merge "$row" merged "merged into $base after the local check ($m)"
-    else prs_event merge "$row" failed "gh pr merge: $(printf '%s' "$why" | head -1 | cut -c1-160)"; return 1; fi
+    else prscheck_refused "$repo" "$base" "$row" "$why"; return 1; fi
     i=$((i + 1))
   done
+}
+
+# A merge GitHub refused. A base that moved in that second, or a branch that has to be up to date first, is not a
+# refusal: the next pass checks it again (after updating the branch). A rule that stays (a review, a merge queue)
+# holds it at once; anything else gets one more try, then holds it too.
+prscheck_refused() {  # <repo> <base> <row json> <what gh said>
+  local why n=1; why="gh pr merge: $(printf '%s' "$4" | head -1 | cut -c1-160)"
+  case "$4" in
+    *"Base branch was modified"*) prs_skip "$3" "$2 moved while merging; the next pass checks again"; return 0 ;;
+    *"not up to date"*|*"out of date"*|*"out-of-date"*)
+      if gh api -X PUT "repos/$1/pulls/$(jq -r .pr <<<"$3")/update-branch" -f expected_head_sha="$(jq -r .headOid <<<"$3")" </dev/null >/dev/null 2>&1; then
+        prs_event update "$3" pushed "$2 had to be in the branch first; GitHub merged it in, checked again in the next pass"; return 0
+      fi ;;
+  esac
+  case "$4" in *[Rr]eview*|*[Rr]ule*|*[Pp]rotected*|*"merge queue"*|*"ot allowed"*|*[Pp]ermission*) n=2 ;; esac
+  prs_put --arg k "$(jq -r .key <<<"$3")" --arg w "$why" --argjson n "$n" --argjson now "$(prs_now)" \
+    '.refused = ((.refused // {}) + {($k): {n: (((.refused // {})[$k].n // 0) + $n), at: $now, why: $w}}) | .refused |= (to_entries | .[-500:] | from_entries)'
+  prs_event merge "$3" failed "$why"
 }
 
 # A red base: the pull request that makes it green again is the one to merge, wherever it is in the queue. Deploy
@@ -414,6 +458,44 @@ $(gh repo list "$owner" --limit 300 --no-archived --json nameWithOwner,pushedAt 
   done
 }
 
+# A fresh worktree has no installed packages, so Claude could not run the check in it. When its lockfiles are the
+# clone's, the clone's node_modules are copied over as APFS clones (no extra disk); without that, nothing is copied
+# and the install runs as usual.
+prscheck_deps() {  # <kept clone> <worktree>
+  local dir="$1" wt="$2" m rel got=""
+  [ -f "$dir.lock" ] && [ "$(prscheck_lockhash "$wt")" = "$(cat "$dir.lock")" ] || return 0
+  for m in "$dir/node_modules" "$dir"/*/node_modules; do
+    [ -d "$m" ] || continue
+    rel="${m#"$dir"/}"
+    [ -d "$wt/$(dirname "$rel")" ] && [ ! -e "$wt/$rel" ] && git -C "$wt" check-ignore -q "$rel/x" || continue
+    cp -cR "$m" "$wt/$rel" 2>/dev/null || { rm -rf "${wt:?}/$rel"; return 0; }
+    got=1
+  done
+  [ -z "$got" ] || cp "$dir.lock" "$wt.lock"
+}
+# Claude with the check's own commands allowed too: each part of it, word for word (never a pattern). The command is
+# the one set for the repo in prs.json, which this Mac runs anyway.
+prscheck_claude() {  # <worktree> <prompt> <check command>
+  local extra=() seg
+  while IFS= read -r seg; do
+    case "$seg" in ''|'cd '*|*'*'*|*'|'*|*'<'*|*'>'*|*'$'*|*'`'*) continue ;; esac
+    extra+=("Bash($seg)")
+  done < <(printf '%s\n' "$3" | awk '{ gsub(/&&|;/, "\n"); print }' | sed -E 's/^[[:space:](]+//; s/[[:space:])]+$//')
+  local SCAN_TOOLS=(${SCAN_TOOLS[@]+"${SCAN_TOOLS[@]}"} ${extra[@]+"${extra[@]}"})
+  SCAN_TIMEOUT="${PRS_TIMEOUT:-1800}" sc_claude "$1" "$2"
+}
+# What Claude committed, checked here before it is pushed: no secret-like file or token in the files it changed, and
+# the check passes. "RESULT: PASS" alone is only Claude's word. Prints why not.
+prscheck_verified() {  # <worktree> <cfg json> <changed paths, one per line>
+  local wt="$1" bad
+  if declare -F stranded_check >/dev/null; then
+    bad="$(stranded_check "$wt" "$3" | head -1)"
+    [ -z "$bad" ] || { echo "$bad"; return 1; }
+  fi
+  [ "$(jq -r .run <<<"$2")" != true ] || return 0
+  prscheck_exec "$wt" "$2" || { echo "the check still fails: $(prscheck_why "$wt")"; return 1; }
+}
+
 # A pull request the check failed: Claude on this Mac fixes it on its own branch with a new commit, so the next pass
 # checks it again. Nothing is ever closed, deleted or force-pushed: the code stays. A fix that did not work is tried
 # again when the base has moved (main changed, so the same error may now be fixable) and at most PRSCHECK_FIXES times
@@ -428,10 +510,11 @@ prscheck_red() {  # <repo> <row json> <dir with the failed run's log> <cfg> [<it
   if jq -e --arg k "$repo#$pr" --arg o "$oid" --arg b "$base_sha" '((.prfix // {})[$k] // []) | any(.head == $o and .base == $b)' <<<"$PRS_RUN_STATE" >/dev/null; then
     prs_skip "$row" "already tried at this commit on this base; tried again when either moves"; return 0
   fi
-  prs_put --arg k "$repo#$pr" --arg o "$oid" --arg b "$base_sha" --argjson now "$(prs_now)" \
-    '.prfix = ((.prfix // {}) + {($k): ((((.prfix // {})[$k] // []) + [{at: $now, head: $o, base: $b}]) | .[-20:])})'
+  # An attempt counts only when Claude can run now.
   if [ -z "$(sc_claude_bin 2>/dev/null)" ] || [ "$(jq -r .cross <<<"$row")" = true ]; then return 0; fi
   if prs_claude_down; then prs_skip "$row" "$PRS_CLAUDE"; return 0; fi
+  prs_put --arg k "$repo#$pr" --arg o "$oid" --arg b "$base_sha" --argjson now "$(prs_now)" \
+    '.prfix = ((.prfix // {}) + {($k): ((((.prfix // {})[$k] // []) + [{at: $now, head: $o, base: $b}]) | .[-20:])})'
   wt="$dir.fix"; rm -rf "$wt"
   git -C "$dir" worktree prune >/dev/null 2>&1
   git -C "$dir" worktree add -q --detach "$wt" "refs/prscheck/$idx" </dev/null >/dev/null 2>&1 || { prs_event fix "$row" failed "could not check out $head"; return 0; }
@@ -442,16 +525,19 @@ prscheck_red() {  # <repo> <row json> <dir with the failed run's log> <cfg> [<it
     git -C "$wt" merge --abort >/dev/null 2>&1; git -C "$dir" worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
     prs_event fix "$row" failed "could not merge $(jq -r .base <<<"$row") into $head for the fix"; return 0
   fi
-  report="$(SCAN_TIMEOUT="${PRS_TIMEOUT:-1800}" sc_claude "$wt" "$(prscheck_prompt "$head" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log")")" </dev/null 2>/dev/null)" || report=""
+  prscheck_deps "$dir" "$wt"
+  local before why; before="$(git -C "$wt" rev-parse HEAD)"
+  report="$(prscheck_claude "$wt" "$(prscheck_prompt "$head" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log")")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
   if printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
     git -C "$wt" add -A && git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
       commit -qm "fix: what the local check of Deploy Center found ($(prscheck_why "$dir" | cut -c1-60))" </dev/null >/dev/null 2>&1
     sha="$(git -C "$wt" rev-parse HEAD)"
     # A normal push: if someone pushed in the meantime it is refused, and nothing of theirs is lost.
-    if prs_git -C "$wt" push -q origin "HEAD:refs/heads/$head" </dev/null >/dev/null 2>&1; then prs_event fix "$row" pushed "Claude fixed it, pushed ${sha:0:7}"
+    if ! why="$(prscheck_verified "$wt" "$cfg" "$(git -C "$wt" diff --name-only --diff-filter=ACMR "$before" HEAD)")"; then prs_event fix "$row" failed "not pushed: $why"
+    elif prs_git -C "$wt" push -q origin "HEAD:refs/heads/$head" </dev/null >/dev/null 2>&1; then prs_event fix "$row" pushed "Claude fixed it, pushed ${sha:0:7}"
     else prs_event fix "$row" failed "the push was refused (the branch moved?)"; fi
   else prs_event fix "$row" failed "Claude did not fix it: $(printf '%s\n' "$report" | grep -E '^RESULT:' | tail -1 | cut -c1-120)"; fi
-  git -C "$dir" worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
+  git -C "$dir" worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"; rm -f "$wt.log" "$wt.lock"
 }
 # A red base that no waiting pull request fixes: Claude fixes the base itself on a new branch, and Deploy Center opens
 # the pull request, which the next pass tries first. Once per base commit, at most PRSCHECK_FIXES a day per repo.
@@ -461,24 +547,27 @@ prscheck_basefix() {  # <repo> <base> <base sha> <dir with the base's failed log
   day="$(jq -r --arg r "$repo" --argjson now "$(prs_now)" '[((.basefix // {})[$r] // [])[] | select(.at > $now - 86400)] | length' <<<"$PRS_RUN_STATE")"
   [ "$day" -lt "$PRSCHECK_FIXES" ] || { echo "  check $repo: $base fixed $day times today without success; tried again tomorrow"; return 0; }
   if [ -n "$(sc_claude_bin 2>/dev/null)" ] && prs_claude_down; then echo "  check $repo: $base is red; $PRS_CLAUDE"; return 0; fi
+  [ -n "$(sc_claude_bin 2>/dev/null)" ] || return 0
   prs_put --arg r "$repo" --arg s "$sha" --argjson now "$(prs_now)" \
     '.basefix = ((.basefix // {}) + {($r): ((((.basefix // {})[$r] // []) + [{at: $now, sha: $s}]) | .[-20:])})'
-  [ -n "$(sc_claude_bin 2>/dev/null)" ] || return 0
   branch="deploy-center/fix-$base-${sha:0:7}"; wt="$dir.fix"; rm -rf "$wt"
   git -C "$dir" worktree prune >/dev/null 2>&1
   git -C "$dir" worktree add -q --detach "$wt" "$sha" </dev/null >/dev/null 2>&1 || { echo "  check $repo: could not check out $base for a fix"; return 0; }
   echo "  check $repo: Claude fixes $base itself"
-  report="$(SCAN_TIMEOUT="${PRS_TIMEOUT:-1800}" sc_claude "$wt" "$(prscheck_prompt "$branch" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log")")" </dev/null 2>/dev/null)" || report=""
+  prscheck_deps "$dir" "$wt"
+  local why
+  report="$(prscheck_claude "$wt" "$(prscheck_prompt "$branch" "$(jq -r .run <<<"$cfg")" "$(tail -60 "$dir.log")")" "$(jq -r .run <<<"$cfg")" </dev/null 2>/dev/null)" || report=""
   if printf '%s\n' "$report" | grep -qE '^RESULT: PASS[[:space:]]*$' && [ -n "$(git -C "$wt" status --porcelain)" ]; then
     git -C "$wt" add -A && git -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" -C "$wt" \
       commit -qm "fix: $base fails the local check of Deploy Center ($(prscheck_why "$dir" | cut -c1-60))" </dev/null >/dev/null 2>&1
-    if prs_git -C "$wt" push -q origin "HEAD:refs/heads/$branch" </dev/null >/dev/null 2>&1 \
+    if ! why="$(prscheck_verified "$wt" "$cfg" "$(git -C "$wt" diff --name-only --diff-filter=ACMR "$sha" HEAD)")"; then echo "  check $repo: the fix for $base is not pushed: $why"
+    elif prs_git -C "$wt" push -q origin "HEAD:refs/heads/$branch" </dev/null >/dev/null 2>&1 \
        && url="$(gh pr create --repo "$repo" --base "$base" --head "$branch" --title "fix: $base passes the local check again" \
             --body "$base failed the check of Deploy Center on ${sha:0:7} and no waiting pull request fixed it. Claude made this fix; Deploy Center checks it first and merges it, then the queue moves again." </dev/null 2>&1)"; then
       echo "  check $repo: opened $(printf '%s' "$url" | tail -1)"
     else echo "  check $repo: the fix for $base could not be pushed or opened"; fi
   else echo "  check $repo: Claude did not fix $base: $(printf '%s\n' "$report" | grep -E '^RESULT:' | tail -1 | cut -c1-120)"; fi
-  git -C "$dir" worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"
+  git -C "$dir" worktree remove --force "$wt" >/dev/null 2>&1 || rm -rf "$wt"; rm -f "$wt.log" "$wt.lock"
 }
 
 prscheck_prompt() {  # <branch> <check command> <log tail>
@@ -492,7 +581,8 @@ $3
 
 1. Fix the cause in the code of this branch so the check passes. Keep the change small and keep the pull request's intent.
 2. Do not run git commands that change history or the index (no commit, add, merge, rebase, reset, checkout, push).
-3. Run the check again (the command above) and fix until it passes.
+3. Run the check again (the command above) and fix until it passes. Run its parts one at a time, each as its own
+   command exactly as written there (joined commands are not allowed).
 4. End your answer with exactly one line: "RESULT: PASS" when the check passes, or "RESULT: FAIL <short reason>".
    Never paste tokens or environment values.
 PROMPT
