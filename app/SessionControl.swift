@@ -323,6 +323,14 @@ enum SessionControlText {
         return r
     }
 
+    /// The tooltip on the usage (IDEEN-30 5): over 100 % CPU means more than one core, and how many that is.
+    static func usageHelp(_ s: ControlSession) -> String {
+        let base = L("The session and everything that runs under it", "Die Sitzung und alles, was unter ihr läuft")
+        guard let c = s.cpu, c > 100 else { return base }
+        let cores = Int((c / 100).rounded(.up))
+        return base + L(" – over 100 % CPU means more than one core: about \(cores) now",
+                        " – über 100 % CPU heißt mehr als ein Kern: gerade etwa \(cores)")
+    }
     /// "CPU 140 % · 2.1 GB" for the session and what runs under it (IDEEN-20 5); nil when neither is known.
     static func usage(_ s: ControlSession) -> String? {
         var parts: [String] = []
@@ -1703,7 +1711,7 @@ struct SessionControlView: View {
                 Spacer()
                 if let u = SessionControlText.usage(s) {
                     Text(u).font(.caption.monospacedDigit()).foregroundStyle(SessionControlText.heavy(s) ? Color.orange : Color.secondary)
-                        .help(L("The session and everything that runs under it", "Die Sitzung und alles, was unter ihr läuft"))
+                        .help(SessionControlText.usageHelp(s))
                 }
             }
             if let b = SessionControlText.bash(s) {
