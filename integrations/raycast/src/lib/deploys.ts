@@ -387,8 +387,11 @@ export async function idleProjects(): Promise<JsonResult<IdleProject[]>> {
   return runJson<IdleProject[]>(["idle", "--json"]);
 }
 
-export async function status(): Promise<JsonResult<StatusProject[]>> {
-  const r = await runJson<Omit<StatusProject, "projectRef">[]>(["status", "--json"]);
+// Every project with its state. `github: false` leaves out the GitHub calls (commits, pull requests): enough where
+// only names and platforms matter, and quicker.
+export async function status(opts: { github?: boolean } = {}): Promise<JsonResult<StatusProject[]>> {
+  const args = opts.github === false ? ["status", "--json", "--no-github"] : ["status", "--json"];
+  const r = await runJson<Omit<StatusProject, "projectRef">[]>(args);
   return { ...r, data: withRefs<StatusProject>(r.data) };
 }
 
