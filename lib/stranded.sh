@@ -163,6 +163,16 @@ stranded_main() {
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$res"; else stranded_print <<<"$res"; fi
 }
 
+# What counts as a key or token inside a file: GitHub, GitLab, npm, OpenAI/Anthropic (sk-), Stripe (sk_/rk_),
+# Google (AIza), Slack, AWS, Vercel Blob, a JWT, a private key, a database address with its password (not on this
+# Mac, not a $VARIABLE), and a NAME_SECRET/TOKEN/PASSWORD/API_KEY=<long value> line. Long hex alone is not listed:
+# commit hashes and checksums would refuse almost every rescue.
+STRANDED_SECRET_RE='ghp_[A-Za-z0-9]{20,}|gh[ousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}'
+STRANDED_SECRET_RE="$STRANDED_SECRET_RE"'|sk-[A-Za-z0-9_-]{20,}|(sk|rk)_(live|test)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9]{24,}|AIza[0-9A-Za-z_-]{30,}|AKIA[0-9A-Z]{16}'
+STRANDED_SECRET_RE="$STRANDED_SECRET_RE"'|xox[abprs]-[A-Za-z0-9-]{10,}|vercel_blob_rw_[A-Za-z0-9_]{20,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY'
+STRANDED_SECRET_RE="$STRANDED_SECRET_RE"'|(postgres(ql)?|mysql|mongodb(\+srv)?|redis|amqp)s?://[^:/@[:space:]"]*:[^@/$<{*[:space:]"]{6,}@[^l1[:space:]]'
+STRANDED_SECRET_RE="$STRANDED_SECRET_RE"'|[A-Z0-9_]*(SECRET|TOKEN|PASSWORD|API_KEY|PRIVATE_KEY)[A-Z0-9_]*=["'"'"']?[A-Za-z0-9+/_-]{24,}'
+
 # The files of the rescue that must not go out, one reason per line: "secret: .env", "big: x.zip (9 MB)" ...
 stranded_check() {  # stranded_check <tree> <changed paths, one per line>
   local t="$1" f k n=0
@@ -178,7 +188,7 @@ stranded_check() {  # stranded_check <tree> <changed paths, one per line>
     [ -f "$t/$f" ] || continue
     k="$(du -k "$t/$f" 2>/dev/null | cut -f1)"
     [ -z "$k" ] || [ "$k" -le "$STRANDED_MAX_KB" ] || echo "file over $((STRANDED_MAX_KB / 1024)) MB: $f"
-    if grep -Iq -E 'ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY' "$t/$f" 2>/dev/null; then
+    if grep -Iq -E -e "$STRANDED_SECRET_RE" "$t/$f" 2>/dev/null; then
       echo "looks like a key or token inside: $f"
     fi
   done <<<"$2"
