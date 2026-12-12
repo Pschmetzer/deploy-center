@@ -415,6 +415,26 @@ digitalocean_latest() { local j; j="$(digitalocean_latest_json "$@")" || return 
 digitalocean_cli_status() { digitalocean_status_json "$@"; }
 digitalocean_cli_latest() { digitalocean_latest_json "$@"; }
 
+# digitalocean_history <app> [n]: the last n deployments as a table for `deploys history`. STATE is
+# App Platform's own phase; COMMIT the first component's source commit (or the one the cause names);
+# TOOK from created to updated once the deployment is over. One page: App Platform gives up to 200.
+digitalocean_history() {
+  local n="${2:-20}" id
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  id="$(digitalocean_id_fast "$1")" || die "DigitalOcean app $1 not found"
+  digitalocean_call GET "/v2/apps/$id/deployments?page=1&per_page=$n" | jq -r "$DIGITALOCEAN_JQ"'
+    def when: t | if . then strftime("%Y-%m-%d %H:%M") else null end;
+    def sha: first((.services, .static_sites, .workers, .jobs, .functions)[]? | .source_commit_hash // empty)
+      // .cause_details.git_push.commit_sha // ((.cause // "") | try capture("commit (?<c>[0-9a-f]{7,40})").c catch null);
+    def took: if (.phase | phase) as $p | ($p == "ready" or $p == "failed" or $p == "canceled")
+      then (.created_at | t) as $x | (.updated_at | t) as $y | if $x and $y then "\($y - $x)s" else "" end else "" end;
+    (.deployments // [])[] | [(.created_at | when), (.phase // "?"), ((sha // "") | tostring | .[0:7]),
+       ((.cause_details.type // (if .cause == "manual" then "MANUAL" else "" end)) | tostring | ascii_downcase), took]
+    | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\n'; cat) | table
+}
+
 # digitalocean_cancel <app> <deployment-id>
 digitalocean_cancel() {
   local app="${1:-}" d="${2:-}" id

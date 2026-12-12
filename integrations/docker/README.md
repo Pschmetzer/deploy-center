@@ -79,7 +79,7 @@ minutes does not make the container "unhealthy".
 The scheduler writes a heartbeat (`/tmp/scheduler.heartbeat`) at every look, and the healthcheck says "unhealthy" when it is more
 than 5 minutes old. [`compose.example.yml`](compose.example.yml) runs it as a service with a read-only root file system, no
 capabilities, keys passed by name from your shell and the same healthcheck; its `once` service (`docker compose run --rm once`)
-runs every job once.
+runs every job once, locked down the same way (both take the `x-hardened` block).
 
 Tested here without Docker: the scheduler (clock, due times, refused jobs), the healthcheck and the compose file are run by
 `integrations/tests/ops.sh` against stand-ins. Not tested here: building the two images (CI builds only `Dockerfile`; there is

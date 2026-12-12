@@ -19,11 +19,13 @@ import {
   DeploysError,
   DeploysErrorKind,
   buildLog,
+  cancelBuild,
   deploy,
   deployCenterURL,
   openProject,
   platformLabel,
   releaseNotes,
+  rollback,
 } from "./deploys";
 
 export const INSTALL_URL = "https://github.com/Pschmetzer/deploy-center#readme";
@@ -210,6 +212,64 @@ export async function confirmAndDeploy(
     primaryAction: { title: "Deploy", style: Alert.ActionStyle.Destructive },
   });
   if (ok) await deployOne(p, onDone);
+}
+
+// Production back to the deploy before the live one, after a destructive confirmation. `what` names the target
+// when it is known ("aaaa111 from 16.11."), so the person sees what goes live.
+export async function confirmAndRollback(
+  p: { name: string; platform: string; projectRef?: string },
+  what: string,
+  onDone?: () => void,
+) {
+  const ok = await confirmAlert({
+    title: `Roll back ${p.name}?`,
+    message:
+      `Production on ${platformLabel(p.platform)} goes back to the deploy before the live one${what ? ` (${what})` : ""}. ` +
+      "The site changes at once.",
+    icon: { source: Icon.ArrowCounterClockwise },
+    primaryAction: { title: "Roll Back", style: Alert.ActionStyle.Destructive },
+  });
+  if (!ok) return;
+  const toast = await showToast({ style: Toast.Style.Animated, title: `Rolling back ${p.name}` });
+  try {
+    const r = await rollback(p);
+    toast.style = Toast.Style.Success;
+    toast.title = r.id ? `${p.name}: rolled back to ${r.id}` : `${p.name}: rolled back`;
+    toast.message = r.state ?? "Check its state before you roll back again.";
+    toast.primaryAction = {
+      title: "Show in Deploy Center",
+      onAction: () => open(deployCenterURL(p.projectRef ?? p.name)),
+    };
+  } catch (e) {
+    toast.style = Toast.Style.Failure;
+    toast.title = `${p.name}: not rolled back`;
+    toast.message = errorMessage(e);
+  } finally {
+    onDone?.();
+  }
+}
+
+// Stops the build that is running, after a confirmation. Production stays on the deploy it has.
+export async function confirmAndCancel(p: { name: string; platform: string }, onDone?: () => void) {
+  const ok = await confirmAlert({
+    title: `Stop the build of ${p.name}?`,
+    message: `The build that is running on ${platformLabel(p.platform)} is canceled. Production stays on the deploy it has.`,
+    icon: { source: Icon.Stop },
+    primaryAction: { title: "Stop Build", style: Alert.ActionStyle.Destructive },
+  });
+  if (!ok) return;
+  const toast = await showToast({ style: Toast.Style.Animated, title: `Stopping the build of ${p.name}` });
+  try {
+    await cancelBuild(p);
+    toast.style = Toast.Style.Success;
+    toast.title = `${p.name}: build stopped`;
+  } catch (e) {
+    toast.style = Toast.Style.Failure;
+    toast.title = `${p.name}: build not stopped`;
+    toast.message = errorMessage(e);
+  } finally {
+    onDone?.();
+  }
 }
 
 // The actions every project row shares, below the row's own primary action. projectRef is the

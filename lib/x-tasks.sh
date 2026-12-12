@@ -32,6 +32,8 @@
 # exit_rm, require_write, dsess_active_account, table, die and json from there.
 # x-command: tasks | prompts of your own sent to a Claude routine for chosen repos on a schedule | deploys tasks [list|blocks|add|remove|enable|disable|run|tick|schedule|save|routine|set-token|accounts|repos|prompt|status] [--json]
 
+# shellcheck source=lib/x-joblock.sh
+declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
 TASKS_FILE="$CONFIG_DIR/tasks.json"
 TASKS_STATE="$CONFIG_DIR/tasks-state.json"
 TASKS_ROUTINES="$CONFIG_DIR/tasks-routines"
@@ -267,10 +269,10 @@ tasks_cap() {  # tasks_cap <env value> <json key> <default>
 tasks_tick() {  # tasks_tick <dry>
   local clk d hm wd due id slot n nt cap per rc=0 lock="$CONFIG_DIR/tasks.lock"
   clk="$(tasks_clock)"; d="${clk%% *}"; hm="$(echo "$clk" | cut -d' ' -f2)"; wd="${clk##* }"
-  mkdir -p "$CONFIG_DIR"; mkdir "$lock" 2>/dev/null || { echo "tasks: another run is busy; skipped."; return 0; }
-  trap_fn exit_rmdir "$lock"
+  mkdir -p "$CONFIG_DIR"; job_lock "$lock" || { echo "tasks: another run is busy; skipped."; return 0; }
+  trap_fn job_unlock "$lock"
   due="$(tasks_conf | tasks_due "$d" "$hm" "$wd" "${DEPLOYS_TASKS_LATE:-360}" "$(tasks_state)")"
-  if [ -z "$due" ]; then [ -z "$1" ] || echo "tasks (dry run): nothing is due at $hm."; rmdir "$lock" 2>/dev/null; return 0; fi
+  if [ -z "$due" ]; then [ -z "$1" ] || echo "tasks (dry run): nothing is due at $hm."; job_unlock "$lock"; return 0; fi
   cap="$(tasks_cap "${DEPLOYS_TASKS_PER_DAY:-}" perDay 30)"; per="$(tasks_cap "${DEPLOYS_TASKS_PER_TASK:-}" perTask 24)"
   while IFS=$'\t' read -r id slot; do
     [ -n "$id" ] || continue
@@ -280,7 +282,7 @@ tasks_tick() {  # tasks_tick <dry>
     if [ "$per" -gt 0 ] && [ "$nt" -ge "$per" ]; then echo "tasks: $id reached its cap of $per sends today."; continue; fi
     tasks_send "$id" "$slot" "$1" || rc=1
   done <<< "$due"
-  rmdir "$lock" 2>/dev/null || true
+  job_unlock "$lock"
   return "$rc"
 }
 
@@ -465,6 +467,11 @@ x_tasks_main() {
       [ -n "$dry" ] || require_write "tasks run"
       local clk; clk="$(tasks_clock)"
       # A send by hand is its own slot: it never takes the place of a scheduled one.
+      # The same lock as the tick: both read and write the state.
+      if [ -z "$dry" ]; then
+        mkdir -p "$CONFIG_DIR"; job_lock "$CONFIG_DIR/tasks.lock" || die "another tasks run is busy; try again in a minute"
+        trap_fn job_unlock "$CONFIG_DIR/tasks.lock"
+      fi
       tasks_send "$id" "${clk%% *}T$(echo "$clk" | cut -d' ' -f2)-now" "$dry" ;;
     tick)
       local yes="" dry=""
