@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys history <project/service>` works for Northflank: the last builds with time, status, commit, build time and branch; `--json` too.
 - `deploys history <service>` works for Koyeb: the last deployments with time, status, commit and trigger where Koyeb names them, and run time; `--json` too.
 - `deploys history <site>` works for GitHub Pages: the last runs of the site's workflow with time, result, commit, event and run time; `--json` too.
 - `deploys history <app>` works for Heroku: the last releases with time, status, commit, release number, kind (deploy, rollback, config, add-on) and which one is live; `--json` too. The release description is not shown (it can name config vars).
