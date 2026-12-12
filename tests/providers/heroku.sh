@@ -78,6 +78,17 @@ for o in --sha --preview --no-cache; do
 done
 expect "deploy: an app without a release has nothing to restart" "$( (heroku_deploy_json delta) 2>&1 | grep -c 'nothing to restart')" "1"
 
+# history: the releases as a table; the description is not printed
+: > "$CALLS"
+h="$(table() { cat; }; heroku_history alpha 4)"
+expect "history: header" "$(echo "$h" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tRELEASE\tTRIGGER\tLIVE')"
+has "history: n asked in the Range" "$(cat "$CALLS")" "max=4"
+expect "history: the live deploy" "$(echo "$h" | sed -n 2p)" "$(printf '2026-03-02 10:00\tsucceeded\t9f8e7d6\tv7\tdeploy\tyes')"
+expect "history: an add-on release has no commit" "$(echo "$h" | sed -n 3p | cut -f3-6)" "$(printf -- '-\tv6\taddon\t-')"
+expect "history: a failed deploy" "$(echo "$h" | sed -n 5p | cut -f2-5)" "$(printf 'failed\t0f0f0f0\tv4\tdeploy')"
+case "$h" in *DATABASE*) fail "history: no description" "$h" ;; *) ok "history: no description" ;; esac
+( heroku_history alpha 1x ) >/dev/null 2>&1; expect "history: a non-number is refused" "$?" 1
+
 # rollback: a new release from the next older one that succeeded and has code (v6 has none).
 : > "$CALLS"
 rb="$(heroku_rollback alpha)"
