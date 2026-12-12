@@ -147,7 +147,7 @@ hasnt "observer: limit list only reads" "$(ro limit)" "Observer mode"
 writes="autodeploy autofix autoship cancel check deploy deploy-at deploy-changed freeze guard limit nightly rollback scan unlock verify vercel render hook config jobs speed"
 reads="agenda ai after-hours ack badge besttime budget buildtimes bursts by-platform calendar certs changed changelog checklist ci claim clean compare control cost creds
   costs desktop-sessions details diff digest disk doctor domains env-diff exit-codes explain export failing flaky forecast github-budget gitlab group handover health heatmap history hooks
-  idle ignore journal journal-check ledger lint list local-sessions lock logs merges metrics more morning note notes oncall open outages overdue owners pairs perf plan preview prepare
+  idle ignore journal journal-check ledger lint list local-sessions lock logs merges metrics more morning evening note notes oncall open outages overdue owners pairs perf plan preview prepare
   price prs quiet-days readonly recovery report repos risk rules schedule secrets sessions settings shipped simulate slo slowbuilds snooze status streak stranded tasks team
   team-budget timeline tips trend triggers unignore update watch weeks whatsnew when where window worktree-deps zones completion providers self-update"
 names="$( { sed -n 's/^  "\([a-z][a-z-]*\)[ "*].*/\1/p' deploys; sed -n 's/^# x-command: \([a-z][a-z-]*\).*/\1/p' lib/x-*.sh; } | sort -u)"
