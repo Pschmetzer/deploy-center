@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The window's footer shows the Claude account that resolves conflicts and fixes pull requests: its e-mail, how much of its limit is used and when it resets, red when it is at its limit or signed out. A click shows every limit window with its reset time, "Check now", and "Sign in to another account …" (Terminal opens with `claude auth login`). A refresh button next to it checks now; the account itself is read again every 30 seconds. `deploys prs claude [--json] [--cached]` asks the same from the command line.
 - Docker compose example: the one-off `once` service runs locked down like `cron` (read-only, no capabilities, no new privileges); before, only `cron` was.
 - `deploys firebase previews <site>`: the preview channels of a Firebase Hosting site, newest first, with URL, state, release time, expiry and the pull request a `pr<n>-<branch>` channel belongs to (JSON, read only).
 - `deploys history <app>` works for AWS Amplify: the last jobs of the production branch (or `<appId>/<branch>`) with time, status, commit, job type, build time and branch; `--json` too.
