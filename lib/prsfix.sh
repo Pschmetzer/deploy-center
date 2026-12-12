@@ -222,7 +222,10 @@ The check that has to pass before the merge: $run (run its parts one at a time, 
         if [ -f "$wt/$f" ] && grep -qE '^(<<<<<<<|>>>>>>>)( |$)' "$wt/$f"; then bad="$bad $f"; else git -C "$wt" add -A -- "$f" 2>/dev/null || bad="$bad $f"; fi
       done <<<"$files"
       git -C "$wt" add -A 2>/dev/null || true
-      if [ -z "$report" ]; then PRS_D="Claude gave no answer (not signed in? run: claude auth login; or a timeout)"
+      if [ -z "$report" ]; then
+        # No answer: signed out or at the limit mid-pass. Not an attempt; the next conflict asks the CLI again first.
+        PRS_R=moved; PRS_D="Claude gave no answer (signed out or at its limit?): waits"; PRS_CLAUDE=""
+        prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; prs_cache_unlock "$repo"; rm -rf "$tmp"; return
       elif [ -n "$bad" ]; then PRS_D="conflict markers left in$bad"
       elif [ -n "$(git -C "$wt" diff --name-only --diff-filter=U 2>/dev/null)" ]; then PRS_D="files are still unmerged"
       elif ! prs_git ${ident[@]+"${ident[@]}"} -C "$wt" commit -q --no-edit </dev/null >/dev/null 2>&1; then PRS_D="the merge commit failed"
@@ -325,6 +328,26 @@ prs_run() {  # prs_run <dry: 1 or "">
     done 3< <(jq -c '.prs[] | select(.state == "draft")' <<<"$report")
   fi
 
+  # Ready ones first: merged before any conflict is resolved (minutes each), so they never wait a whole pass; the
+  # conflicts are then resolved against the newer base. One per repo and base outside speed mode.
+  while IFS= read -r row <&3; do
+    key="$(jq -r .key <<<"$row")"; repo="$(jq -r .repo <<<"$row")"; pr="$(jq -r .pr <<<"$row")"
+    if [ -z "$dry" ] && ! jq -e '.autoMerge' <<<"$conf" >/dev/null; then prs_skip "$row" "autoMerge is off"; continue; fi
+    case " $pushed " in *" $key "*) continue ;; esac
+    [ -n "$speed" ] || case " $bases " in *" $repo:$(jq -r .base <<<"$row") "*) prs_skip "$row" "another pull request was merged into $(jq -r .base <<<"$row") in this pass"; continue ;; esac
+    if printf '%s\n' "$busy" | grep -qxF "$repo$(printf '\t')$(jq -r .head <<<"$row")"; then prs_skip "$row" "a Claude Code session on this Mac is working on this branch"; continue; fi
+    if prs_tried merge "$key" "$([ -n "$speed" ] && echo 120 || echo 21600)"; then prs_skip "$row" "tried once at this commit"; continue; fi
+    if [ "$perMerge" -gt 0 ] && [ "$merges" -ge "$perMerge" ]; then prs_skip "$row" "cap of $perMerge merges per pass reached"; continue; fi
+    local m; m="$(prs_merge_method "$row")"
+    if [ -z "$m" ]; then prs_skip "$row" "the repo allows neither merge commits nor squash"; continue; fi
+    merges=$((merges + 1)); bases="$bases $repo:$(jq -r .base <<<"$row")"
+    if [ -n "$dry" ]; then prs_put --argjson r "$row" '.run.actions += [{kind: "merge", repo: $r.repo, pr: $r.pr, key: $r.key, result: "would", detail: ""}]'
+      echo "  would merge $repo#$pr"; continue; fi
+    if why="$(prs_gh_merge "$row" "$repo")"; then m="$why"
+      prs_event merge "$row" merged "merged into $(jq -r .base <<<"$row") ($m)"
+    else prs_event merge "$row" failed "gh pr merge: $(printf '%s' "$why" | head -1 | cut -c1-160)"; fi
+  done 3< <(jq -c '.prs[] | select(.state == "ready")' <<<"$report")
+
   # Conflicts and branches behind their base: brought up to date, within the caps.
   while IFS= read -r row <&3; do
     touch "$lock" 2>/dev/null || true   # a long pass keeps its lock
@@ -382,24 +405,6 @@ prs_run() {  # prs_run <dry: 1 or "">
     pushed="$pushed $key"
   done 3< <(jq -c '.prs[] | select(.state == "conflict" or .state == "behind")' <<<"$report")
 
-  # Ready ones: merged, one per repo and base, never one this pass pushed to.
-  while IFS= read -r row <&3; do
-    key="$(jq -r .key <<<"$row")"; repo="$(jq -r .repo <<<"$row")"; pr="$(jq -r .pr <<<"$row")"
-    if [ -z "$dry" ] && ! jq -e '.autoMerge' <<<"$conf" >/dev/null; then prs_skip "$row" "autoMerge is off"; continue; fi
-    case " $pushed " in *" $key "*) continue ;; esac
-    [ -n "$speed" ] || case " $bases " in *" $repo:$(jq -r .base <<<"$row") "*) prs_skip "$row" "another pull request was merged into $(jq -r .base <<<"$row") in this pass"; continue ;; esac
-    if printf '%s\n' "$busy" | grep -qxF "$repo$(printf '\t')$(jq -r .head <<<"$row")"; then prs_skip "$row" "a Claude Code session on this Mac is working on this branch"; continue; fi
-    if prs_tried merge "$key" "$([ -n "$speed" ] && echo 120 || echo 21600)"; then prs_skip "$row" "tried once at this commit"; continue; fi
-    if [ "$perMerge" -gt 0 ] && [ "$merges" -ge "$perMerge" ]; then prs_skip "$row" "cap of $perMerge merges per pass reached"; continue; fi
-    local m; m="$(prs_merge_method "$row")"
-    if [ -z "$m" ]; then prs_skip "$row" "the repo allows neither merge commits nor squash"; continue; fi
-    merges=$((merges + 1)); bases="$bases $repo:$(jq -r .base <<<"$row")"
-    if [ -n "$dry" ]; then prs_put --argjson r "$row" '.run.actions += [{kind: "merge", repo: $r.repo, pr: $r.pr, key: $r.key, result: "would", detail: ""}]'
-      echo "  would merge $repo#$pr"; continue; fi
-    if why="$(prs_gh_merge "$row" "$repo")"; then m="$why"
-      prs_event merge "$row" merged "merged into $(jq -r .base <<<"$row") ($m)"
-    else prs_event merge "$row" failed "gh pr merge: $(printf '%s' "$why" | head -1 | cut -c1-160)"; fi
-  done 3< <(jq -c '.prs[] | select(.state == "ready")' <<<"$report")
 
   # Repos without CI: checked on this Mac, then merged (lib/prscheck.sh).
   if [ -n "$offload" ]; then echo "  local checks wait: the Mac is overloaded (load guard)"
