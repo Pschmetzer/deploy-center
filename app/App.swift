@@ -106,6 +106,7 @@ struct SettingsView: View {
             page(.costs) { _ in costsSection }
             page(.claude) { proxy in
                 ClaudeSettings { withAnimation { proxy.scrollTo("autofix", anchor: .top) } }
+                DesktopSessionsSettings()
                 ClaudeAISettings(items: allItems).id("claudeAI")
                 PromptTemplateSettings()
                 AutofixSettings(store: store).id("autofix")
