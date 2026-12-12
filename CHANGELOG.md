@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Speed mode for a backlog of pull requests (`deploys speed on|off|status`, off by default; a bolt switch in the main window's header with merges per minute, deploys and load): rounds without a pause, one worker per repo with its own lock, as many as CPU cores, no caps; after a round that merged, `deploy-changed --yes --skip-failed` and autofix without caps (each can be switched off). It waits while memory or swap is tight or the load is above 90 %. `deploys speed auto on --threshold N` turns it on by itself at a backlog and off again below half.
+
 - Automatic deploy every 15 minutes, half hour or hour (`deploys schedule every 30m [--skip-failed]`, `every off`), off by default; in the app under Settings > Deploy & guard: Off, every 15/30/60 minutes or daily at a time. The daily and the interval deploy replace each other; `schedule off` stops both.
 
 - `deploys jobs [--json]` lists every background job (auto-deploy, prepare, autoship, PRs, autofix, tasks, guard, nightly, morning, repos, rescue, clean, perf, disk, settings backup) with its state; `deploys jobs <name> on|off` switches one. The app shows the same list with a switch for each, and asks first before a job that can deploy or merge goes on.

@@ -18,6 +18,7 @@ deploy-every|app.deploycenter.every|d|schedule every 1h|schedule every off|deplo
 deploy-daily|app.deploycenter.daily|d|schedule daily 09:00|schedule off|deploy-changed --yes once a day (deploys schedule daily)
 prepare|app.deploycenter.prepare|d|prepare on|prepare off|gets a deploy ready every morning; starts it only when set up with --yes
 autoship|app.deploycenter.autoship|d|autoship on|autoship off|deploys the projects and commit patterns set in autoship.json
+speed|app.deploycenter.speed|d|speed on|speed off|the speed mode: parallel PR rounds without a pause, then deploy and autofix (deploys speed)
 prs|app.deploycenter.prs|m|prs schedule on|prs schedule off|resolves conflicts and merges your pull requests every 5 minutes (as prs.json allows)
 autofix|app.deploycenter.autofix||autofix schedule on|autofix schedule off|hands failed builds to your Claude routine, which opens a fix pull request
 tasks|app.deploycenter.tasks||tasks schedule on|tasks schedule off|sends your scheduled prompts to a Claude routine
