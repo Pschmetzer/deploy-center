@@ -12,6 +12,9 @@
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://deploycenter.app/guides/roll-back-vercel-render-deployment/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/roll-back-vercel-render-deployment/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/deploy-zurueckrollen-vercel-render/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/roll-back-vercel-render-deployment/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
@@ -148,6 +151,7 @@
 <h1>How to roll back a bad deploy on Vercel or Render</h1>
 <p class="answer">On Vercel open <b>Deployments</b>, pick the last good production deployment and choose <b>Instant Rollback</b>, or run <code>vercel rollback</code>. On Render open the service, find the last good deploy and roll back to it. Then check the site.</p>
 <p class="meta">Last updated <time datetime="2026-12-11">11 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <p>A rollback points production at a deployment that already built, so nothing is rebuilt and it is fast. It does not undo database migrations or changes to environment variables.</p>
 <h2 id="vercel">Vercel</h2>
@@ -165,7 +169,7 @@
 <h2 id="check">Check the site afterwards</h2>
 <p>A rollback that you did not test is a guess. Ask the site, not the dashboard: the home page, a path that touches your database, and your health route.</p>
 <h2>Rollback in Deploy Center</h2>
-<p><a href="/">Deploy Center</a> has a Rollback button in the app, and <code>deploys vercel rollback &lt;project&gt;</code> and <code>deploys render rollback &lt;project&gt;</code> in the CLI, both going back to the deploy before the live one. <code>deploys verify &lt;project&gt; --path /health</code> asks the site after a deploy and rolls back on a 5xx by itself; <code>--no-rollback</code> only reports. See <a href="/docs/safe-deploy/">safe deploys</a>.</p>
+<p><a href="/">Deploy Center</a> has a Rollback button in the app, and <code>deploys rollback &lt;project&gt;</code> in the CLI, which goes back to the deploy before the live one on whichever platform the project is; <code>--dry-run</code> first shows which deploy that would be (id, commit, age) and what is live now, and rolls nothing back. <code>deploys verify &lt;project&gt; --path /health</code> asks the site after a deploy and rolls back on a 5xx by itself; <code>--no-rollback</code> only reports. See <a href="/docs/safe-deploy/">safe deploys</a>.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Does a rollback rebuild my app?</summary><p>No. It points production at a deployment that already built, so it is fast.</p></details>

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website: the rollback guide is now also in German (`/de/anleitungen/deploy-zurueckrollen-vercel-render/`), and both name `deploys rollback <project> --dry-run`.
 - Website: the guide to stopping Netlify builds on every push is now also in German (`/de/anleitungen/netlify-builds-stoppen/`).
 - Website: the guide to turning off Render auto-deploy is now also in German (`/de/anleitungen/render-auto-deploy-abschalten/`).
 - Website: the guide to turning off Vercel auto-deploy is now also in German (`/de/anleitungen/vercel-auto-deploy-abschalten/`), linked both ways.
