@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Claude Code plugin: the deploy gate also asks before Claude sets a write rule of the MCP server (`DEPLOYS_MCP_CONFIRM=client`, `DEPLOYS_MCP_ALLOW_DEPLOY`, the caps, the allowlists) or turns the gate off, in a command or in a settings or MCP file.
 - Docs: the Tasks page in German (`docs/TASKS.de.md`, on the website under /de/docs/tasks/).
 - Digest approvals: `DEPLOYS_DIGEST_BOT` works written with or without `[bot]`; before, a GitHub App's login matched either the comment check or the issue-body check, never both, so approving refused.
 - Docs: `DEPLOYS_DIGEST_BOT` (who writes the digest when it runs with its own token), `DEPLOYS_SESSION_CONTROL`, the status page's `DEPLOYS_NOTIFY_URL` and the digest's `DEPLOYS_NOTIFY_FORMAT` are now documented; `scripts/check-docs.py` checks that every setting an integration reads is named in its README.
