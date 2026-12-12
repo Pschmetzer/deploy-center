@@ -556,6 +556,21 @@ contains "notify: the Feishu refusal is shown" "$out" "Key Words Not Found"
 FAKE_CURL_RESP='{"errcode":310000,"errmsg":"sign not match"}' DEPLOYS_NOTIFY_URL='https://oapi.dingtalk.com/robot/send?access_token=abc' notify/notify.sh >/dev/null 2>&1; expect "notify: a DingTalk refusal in a 200 fails" "$?" 1
 FAKE_CURL_RESP='{"errcode":0,"errmsg":"ok"}' DEPLOYS_NOTIFY_URL='https://oapi.dingtalk.com/robot/send?access_token=abc' notify/notify.sh >/dev/null 2>&1; expect "notify: DingTalk errcode 0 is sent" "$?" 0
 expect "notify event: Webex gets the facts as text" "$(DEPLOYS_NOTIFY_FORMAT=webex DEPLOYS_NOTIFY_URL=https://webexapis.com/v1/webhooks/incoming/abc notify/notify.sh --event "$tmp/event-by.json" --dry-run | sed -n 2p | jq -r '.text | split("\n")[0]')" "app-web is Live"
+# Signal (signal-cli-rest-api) and Bark: guessed, bodies, numbers only at send time, priority as Bark's level.
+expect "notify: Signal by its /v2/send path" "$(webhook_format 'https://signal.example.test/v2/send')" signal
+expect "notify: Bark by host" "$(webhook_format 'https://api.day.app/devkey1')" bark
+sig() { DEPLOYS_SIGNAL_NUMBER="${SN-+15550001111}" DEPLOYS_SIGNAL_RECIPIENTS="${SR-+15550002222, group.YWJjZGVmZ2hpams=}" DEPLOYS_NOTIFY_URL='https://signal.example.test/v2/send' notify/notify.sh "$@"; }
+sig >/dev/null
+expect "notify: Signal body with the account and recipients" "$(jq -c '[.number, .recipients, (.message | split("\n")[0] | startswith("Deploy Center"))]' "$tmp/curl.body")" '["+15550001111",["+15550002222","group.YWJjZGVmZ2hpams="],true]'
+case "$(sig --dry-run)" in *15550001111*|*15550002222*) fail "notify: a Signal dry run does not print the numbers" printed ;; *) ok "notify: a Signal dry run does not print the numbers" ;; esac
+SN='' sig >/dev/null 2>&1; expect "notify: Signal without its number is refused" "$?" 1
+SR='+1555,x' sig >/dev/null 2>&1; expect "notify: a Signal recipient that is no number is refused" "$?" 1
+SR='' sig >/dev/null 2>&1; expect "notify: Signal without recipients is refused" "$?" 1
+webhook_body bark "hi" "https://example.test/x" "Open"; expect "post: Bark title, body, group and tap link" "$(jq -c . <<<"$WEBHOOK_BODY")" '{"title":"Deploy Center","body":"hi","group":"deploys","url":"https://example.test/x"}'
+DEPLOYS_NOTIFY_PRIORITY=urgent DEPLOYS_NOTIFY_URL='https://api.day.app/devkey1' notify/notify.sh >/dev/null
+expect "notify: Bark urgent is timeSensitive" "$(jq -r .level "$tmp/curl.body")" timeSensitive
+expect "notify: the Bark device key goes on stdin" "$(head -n 1 "$tmp/curl.stdin"):$(grep -c devkey1 "$tmp/curl.args")" 'url = "https://api.day.app/devkey1":0'
+DEPLOYS_NOTIFY_PRIORITY=loud DEPLOYS_NOTIFY_URL='https://api.day.app/devkey1' notify/notify.sh >/dev/null 2>&1; expect "notify: an unknown Bark priority is refused" "$?" 1
 # --test: one message per target, named by format and host only; deploys is never called.
 out="$(DEPLOYS="$tmp/no-such-deploys" DEPLOYS_NOTIFY_URLS='https://hooks.slack.com/services/T0/B0/sekret1,https://ntfy.sh/topic' notify/notify.sh --test 2>&1)"; rc=$?
 expect "notify --test: every target ok, without deploys" "$rc:$out" $'0:target 1 (slack, hooks.slack.com): ok\ntarget 2 (ntfy, ntfy.sh): ok'

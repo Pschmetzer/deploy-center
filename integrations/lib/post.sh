@@ -1,6 +1,6 @@
 #!/bin/bash
 # Sourced by notify and digest: one message to one webhook (Discord, Slack-style, ntfy, Telegram,
-# Microsoft Teams, Google Chat, Matrix hookshot, Pushover, Gotify, Webex, Feishu/Lark, DingTalk).
+# Microsoft Teams, Google Chat, Matrix hookshot, Pushover, Gotify, Webex, Feishu/Lark, DingTalk, Signal, Bark).
 #
 #   format="$(webhook_format "$url")"                 DEPLOYS_NOTIFY_FORMAT, or guessed from the host
 #   webhook_body "$format" "$text" [url] [label]      sets $WEBHOOK_BODY and $WEBHOOK_TYPE; with a
@@ -25,6 +25,11 @@
 # feishu:   a Feishu or Lark custom bot, https://open.feishu.cn/open-apis/bot/v2/hook/<id> (or open.larksuite.com)
 # dingtalk: a DingTalk custom robot, https://oapi.dingtalk.com/robot/send?access_token=<token>
 #           Feishu and DingTalk answer HTTP 200 with an error code in the body: a code other than 0 is a failure.
+# signal:   a signal-cli-rest-api server, https://signal.example.com/v2/send; DEPLOYS_SIGNAL_NUMBER (the account,
+#           +491701234567) and DEPLOYS_SIGNAL_RECIPIENTS (numbers or group.<id>, comma-separated). Added in
+#           webhook_send, so a dry run does not print them.
+# bark:     Bark (iOS push), https://api.day.app/<device key> or your own bark-server with DEPLOYS_NOTIFY_FORMAT=bark.
+#           DEPLOYS_NOTIFY_PRIORITY high/urgent (or 4, 5) is "timeSensitive", min/low (1, 2) "passive".
 
 # The destination URLs, one per line: DEPLOYS_NOTIFY_URL, DEPLOYS_NOTIFY_URLS (comma-separated) and the
 # first line of DEPLOYS_NOTIFY_URL_FILE. The file keeps the URL (a secret) out of a plist or crontab; it
@@ -57,7 +62,9 @@ webhook_format() {
     webexapis.com) echo webex ;;
     open.feishu.cn|open.larksuite.com) echo feishu ;;
     oapi.dingtalk.com) echo dingtalk ;;
-    *) case "$1" in https://*/message\?token=*|https://*/message\?*\&token=*) echo gotify ;; *) echo slack ;; esac ;;
+    api.day.app) echo bark ;;
+    *) case "$1" in https://*/message\?token=*|https://*/message\?*\&token=*) echo gotify ;;
+         */v2/send) echo signal ;; *) echo slack ;; esac ;;
   esac
 }
 
@@ -84,7 +91,8 @@ webhook_body() {
     # Webex takes about 7400 bytes, DingTalk 20 000, Feishu about 30 KB, Gotify has no fixed limit.
     webex)    text="$(cut_text "$text" 6000)" ;;
     dingtalk) text="$(cut_text "$text" 15000)" ;;
-    feishu|gotify) text="$(cut_text "$text" 15000)" ;;
+    feishu|gotify|signal) text="$(cut_text "$text" 15000)" ;;
+    bark)     text="$(cut_text "$text" 3500)" ;;   # an iOS push carries about 4 KB
   esac
   case "$format" in
     discord)  WEBHOOK_TYPE="application/json"
@@ -140,6 +148,12 @@ webhook_body() {
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{msg_type:"text", content:{text:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}}')" ;;
     dingtalk) WEBHOOK_TYPE="application/json"
               WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{msgtype:"text", text:{content:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}, at:{isAtAll:false}}')" ;;
+    signal)   WEBHOOK_TYPE="application/json"
+              # The numbers are added in webhook_send (checked there), so a dry run does not print them.
+              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" --arg l "$label" '{message:($t + (if $u != "" then "\n\($l): \($u)" else "" end))}')" ;;
+    bark)     WEBHOOK_TYPE="application/json; charset=utf-8"
+              # A tap opens the link; the level is added in webhook_send.
+              WEBHOOK_BODY="$(jq -nc --arg t "$text" --arg u "$link" '{title:"Deploy Center", body:$t, group:"deploys"} + (if $u != "" then {url:$u} else {} end)')" ;;
     custom)   WEBHOOK_TYPE="application/json"
               # Your own body for PagerDuty, Opsgenie, Zulip, Mattermost attachments or a Lambda:
               # DEPLOYS_NOTIFY_TEMPLATE is a jq program. Its input is {text, url, label}; what it prints is the body.
@@ -150,7 +164,7 @@ webhook_body() {
               [ -n "$WEBHOOK_BODY" ] || { echo "DEPLOYS_NOTIFY_TEMPLATE printed nothing" >&2; return 1; } ;;
     email)    WEBHOOK_TYPE="message/rfc822"
               mail_message "$text" "$link" "$label" || return 1 ;;
-    *) echo "Unknown DEPLOYS_NOTIFY_FORMAT: $format (discord, slack, ntfy, telegram, teams, googlechat, matrix, pushover, gotify, webex, feishu, dingtalk, plain, email, custom)" >&2; return 1 ;;
+    *) echo "Unknown DEPLOYS_NOTIFY_FORMAT: $format (discord, slack, ntfy, telegram, teams, googlechat, matrix, pushover, gotify, webex, feishu, dingtalk, signal, bark, plain, email, custom)" >&2; return 1 ;;
   esac
 }
 
@@ -369,6 +383,24 @@ webhook_send() {
       *) rm -f "$f"; echo "DEPLOYS_NOTIFY_PRIORITY must be 0-10 or min, low, default, high, urgent for Gotify" >&2; return 1 ;;
     esac
     jq -c --arg p "$gp" 'if $p != "" then . + {priority:($p | tonumber)} else . end' <<<"$WEBHOOK_BODY" > "$f"
+  elif [ "$format" = signal ]; then
+    # A number is + and 6-15 digits; a group is group.<base64 id>. Checked here, from the environment, not argv.
+    local sn="${DEPLOYS_SIGNAL_NUMBER:-}" sr="${DEPLOYS_SIGNAL_RECIPIENTS:-}" r
+    printf '%s' "$sn" | grep -Eq '^\+[0-9]{6,15}$' \
+      || { rm -f "$f"; echo "Signal needs DEPLOYS_SIGNAL_NUMBER, the account's number like +491701234567" >&2; return 1; }
+    [ -n "$sr" ] || { rm -f "$f"; echo "Signal needs DEPLOYS_SIGNAL_RECIPIENTS (numbers or group.<id>, comma-separated)" >&2; return 1; }
+    for r in $(printf '%s' "$sr" | tr ',' ' '); do
+      printf '%s' "$r" | grep -Eq '^(\+[0-9]{6,15}|group\.[A-Za-z0-9+/=_-]{8,200})$' \
+        || { rm -f "$f"; echo "DEPLOYS_SIGNAL_RECIPIENTS: \"$r\" is not a number (+491701234567) or group.<id>" >&2; return 1; }
+    done
+    DC_SN="$sn" DC_SR="$sr" jq -c '. + {number:env.DC_SN, recipients:(env.DC_SR | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != "")))}' <<<"$WEBHOOK_BODY" > "$f"
+  elif [ "$format" = bark ]; then
+    local bl=""
+    case "${DEPLOYS_NOTIFY_PRIORITY:-}" in
+      ""|3|default) ;; 4|5|high|max|urgent) bl=timeSensitive ;; 1|2|min|low) bl=passive ;;
+      *) rm -f "$f"; echo "DEPLOYS_NOTIFY_PRIORITY must be 1-5 or min, low, default, high, urgent" >&2; return 1 ;;
+    esac
+    jq -c --arg l "$bl" 'if $l != "" then . + {level:$l} else . end' <<<"$WEBHOOK_BODY" > "$f"
   else printf '%s' "$WEBHOOK_BODY" > "$f"; fi
   local secret_header=""
   if [ "$format" = gotify ] && [ -n "${DEPLOYS_NOTIFY_TOKEN:-}" ]; then
