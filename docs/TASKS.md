@@ -17,7 +17,7 @@ Deploy Center (this Mac, every 10 minutes)
 - **Nothing goes out by itself** until you turn the schedule on (`deploys tasks schedule on`, or the switch in the app). A task that is off is never sent. `deploys tasks run <task>` needs `--yes`.
 - **Once a slot**: a slot is one time a task is meant to run (the day for daily and weekly, the hour for hourly, the date and time for once). Each slot goes out once. A Mac that was asleep sends it when it wakes, on the same day, up to 6 hours late (`DEPLOYS_TASKS_LATE`, in minutes; hourly at most 50 minutes, so a late send never meets the next hour). After that the slot is skipped.
 - **Caps**: all tasks together send at most 30 a day (`perDay` in `tasks.json`, or `DEPLOYS_TASKS_PER_DAY`), one task at most 24 a day (`perTask`, or `DEPLOYS_TASKS_PER_TASK`). 0 is no cap.
-- **Retries**: a 429 is tried again on the next run (10 minutes later). Any other error is recorded and that slot is not tried again.
+- **Retries**: a 429 is tried again on the next run (10 minutes later). When no connection came up at all (nothing was sent), it is also tried again while the slot is in its window, and does not count toward the caps. Any other error is recorded and that slot is not tried again, since a session may have started. An hour that passed while the Mac slept is not made up for. A send that was cut off is listed as unclear: look at claude.ai/code before you send it again.
 - **Journal**: every send is a line in the journal (platform `claude`, the repo as name), with the link to the Cloud session.
 
 ## Several Claude accounts
