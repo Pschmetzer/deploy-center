@@ -72,7 +72,7 @@ function start(env = {}, { elicit = null } = {}) {
   return s;
 }
 
-const READ = ["deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_compare", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_costs", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_insight", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_morning", "deploys_notes", "deploys_oncall", "deploys_owners", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_prs", "deploys_recovery", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_sessions", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_weeks", "deploys_when", "deploys_window_test", "deploys_zones"];
+const READ = ["deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_compare", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_costs", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_doctor", "deploys_domains", "deploys_env_diff", "deploys_explain", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_insight", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_merges", "deploys_morning", "deploys_notes", "deploys_oncall", "deploys_owners", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_prs", "deploys_recovery", "deploys_report", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_schedule", "deploys_secrets", "deploys_sessions", "deploys_shipped", "deploys_simulate", "deploys_status", "deploys_streak", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_weeks", "deploys_when", "deploys_window_test", "deploys_zones"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -94,7 +94,7 @@ check("prompts and resources are offered", info?.capabilities?.prompts && info?.
   check("prompt ship-check is listed", pr.some((p) => p.name === "ship-check"), JSON.stringify(pr));
   const g = (await s.request("prompts/get", { name: "ship-check", arguments: { project: "app-web" } })).result;
   const gt = g?.messages?.[0]?.content?.text ?? "";
-  check("ship-check names the project, the tools, and deploys nothing", /app-web/.test(gt) && /deploys_plan/.test(gt) && /deploys_notes/.test(gt) && /Deploy nothing/.test(gt), gt);
+  check("ship-check names the project, the tools, and deploys nothing", /app-web/.test(gt) && /deploys_plan/.test(gt) && /deploys_notes/.test(gt) && /deploys_secrets/.test(gt) && /Deploy nothing/.test(gt), gt);
   const fx = (await s.request("prompts/get", { name: "fix-failed-build", arguments: { project: "app-web" } })).result?.messages?.[0]?.content?.text ?? "";
   check("fix-failed-build names the project, reads the log and changes nothing", /app-web/.test(fx) && /deploys_logs/.test(fx) && !/deploys_explain/.test(fx) && /Change nothing/.test(fx), fx);
   check("ship-check reads the freeze and CI too", /deploys_freeze/.test(gt) && /deploys_ci/.test(gt), gt);
@@ -352,6 +352,31 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   const cmp = await s.call("deploys_compare", { a: "app-web", b: "vercel:app-web-staging" });
   check("compare: both names go to the CLI as two arguments", !cmp.error && /compare app-web vercel:app-web-staging --json/.test(callLog()) && cmp.structured?.result?.[1]?.differs === true, cmp.text);
   check("compare: a name that looks like an option is refused", (await s.call("deploys_compare", { a: "--help", b: "x" })).error === true && !/compare --help/.test(callLog()));
+  // Keys in what waits: exit 1 with JSON is the answer, masked again and one line each; no JSON is an error.
+  let sec = await s.call("deploys_secrets", { project: "app-web" });
+  check("secrets: exit 1 with hits is an answer, not an error", !sec.error && sec.structured?.found === 2 && sec.structured?.hits?.length === 2 && /secrets app-web --json/.test(callLog()), sec.text);
+  check("secrets: a token in a hit is masked again, control characters go", !/ghp_abcdefghijklmnop1234/.test(sec.text) && !/\u001b/.test(sec.text) && !/\\u001b/.test(sec.text), sec.text);
+  check("secrets: the note says the human checks first", /human checks them/.test(sec.structured?.note ?? ""), sec.text);
+  sec = await s.call("deploys_secrets", { project: "site" });
+  check("secrets: nothing found is said", !sec.error && sec.structured?.found === 0 && /No added line/.test(sec.structured?.note ?? ""), sec.text);
+  sec = await s.call("deploys_secrets", { project: "api" });
+  check("secrets: a CLI error (exit 1, no JSON) is an error", sec.error && /no known repo/.test(sec.text), sec.text);
+  check("secrets: a name that looks like an option is refused", (await s.call("deploys_secrets", { project: "--stdin" })).error === true && !/secrets --stdin/.test(callLog()));
+  // Shipped, merges, report, schedule: the CLI arguments, the JSON as structuredContent.
+  const shp = await s.call("deploys_shipped", { project: "app-web", days: 30 });
+  check("shipped: project and days go to the CLI", !shp.error && /shipped app-web --days 30 --json/.test(callLog()) && shp.structured?.prs === 1, shp.text);
+  check("shipped: without a project, the default 7 days", !(await s.call("deploys_shipped")).error && /shipped --days 7 --json/.test(callLog()));
+  check("shipped: days over 366 is refused", (await s.call("deploys_shipped", { days: 400 })).error === true);
+  const mrg = await s.call("deploys_merges", { days: 3, owners: ["me", "acme-org"] });
+  check("merges: days and every owner go to the CLI", !mrg.error && /merges --days 3 --owner me --owner acme-org --json/.test(callLog()) && Array.isArray(mrg.structured?.rows), mrg.text);
+  check("merges: an owner that looks like an option or a path is refused", (await s.call("deploys_merges", { owners: ["--refresh"] })).error === true &&
+    (await s.call("deploys_merges", { owners: ["../x"] })).error === true && !/--owner --refresh/.test(callLog()));
+  check("merges: more than 90 days is refused", (await s.call("deploys_merges", { days: 91 })).error === true);
+  const rep = await s.call("deploys_report", { period: "month" });
+  check("report: month goes to the CLI as --month", !rep.error && /report --month --json/.test(callLog()) && rep.structured?.period === "month", rep.text);
+  check("report: week by default; another period is refused", (await s.call("deploys_report")).structured?.period === "week" && (await s.call("deploys_report", { period: "year" })).error === true);
+  const sch = await s.call("deploys_schedule");
+  check("schedule: status as JSON", !sch.error && /schedule status --json/.test(callLog()) && sch.structured?.at === "04:00" && sch.structured?.scheduled === true, sch.text);
   const zn = await s.call("deploys_zones", { days: 3, zones: ["Europe/Berlin", "America/New_York"] });
   check("zones: days and zones go to the CLI", !zn.error && /zones --days 3 --zones Europe\/Berlin,America\/New_York --json/.test(callLog()) && zn.structured?.configured === true, zn.text);
   const znAt = await s.call("deploys_zones", { at: "18:00", date: "2026-12-14" });

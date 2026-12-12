@@ -72,7 +72,7 @@ struct AutofixSettings: View {
             }
 
             // 3. Every 10 minutes through launchd, also while the app is closed.
-            Toggle(L("3. Check every 10 minutes", "3. Alle 10 Minuten prüfen"), isOn: Binding(
+            Toggle(L("3. Check automatically (every \(status?.everyMinutes ?? 10) minutes)", "3. Automatisch prüfen (alle \(status?.everyMinutes ?? 10) Minuten)"), isOn: Binding(
                 get: { status?.scheduled ?? false },
                 set: { on in Task {
                     // Every 10 minutes build logs may go to the cloud routine: the same check as "Run now".
@@ -81,6 +81,25 @@ struct AutofixSettings: View {
                 .disabled(!ready || busy)
             if let s = status, s.scheduled, !s.pathMissing.isEmpty {
                 PathMissingLine(missing: s.pathMissing, busy: busy) { Task { await run(["autofix", "schedule", "on"]) } }
+            }
+            // How often, and the caps per 24 h: `deploys autofix schedule on <interval>` and `deploys autofix limits`.
+            Picker(L("Check every", "Prüfen alle"), selection: Binding(
+                get: { status?.everyMinutes ?? 10 },
+                set: { m in Task { await run(["autofix", "schedule", "on", "\(m)m"]) } })) {
+                ForEach(AutofixChoice.minutes(including: status?.everyMinutes), id: \.self) { m in
+                    Text(m % 60 == 0 ? L("\(m / 60) h", "\(m / 60) Std.") : L("\(m) minutes", "\(m) Minuten")).tag(m)
+                }
+            }
+            .disabled(busy || status?.scheduled != true)
+            .help(L("Switch the check on first; the interval is kept in autofix-schedule.json.",
+                    "Zuerst die Prüfung einschalten; das Intervall steht in autofix-schedule.json."))
+            CapRow(title: L("Hand-overs per project and 24 h", "Übergaben pro Projekt und 24 h"), value: status?.limits?.perProject,
+                   fromEnv: status?.limits?.perProjectFromEnv == true, busy: busy) { n in
+                Task { await run(["autofix", "limits", "perProject", String(n)]) }
+            }
+            CapRow(title: L("Hand-overs per account and 24 h", "Übergaben pro Konto und 24 h"), value: status?.limits?.perDay,
+                   fromEnv: status?.limits?.perDayFromEnv == true, busy: busy) { n in
+                Task { await run(["autofix", "limits", "perDay", String(n)]) }
             }
 
             HStack {

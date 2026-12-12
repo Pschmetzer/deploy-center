@@ -160,6 +160,23 @@ expect "overlaps: the file both changed" "$(o --json | jq -c '.[0] | [.count, .f
 expect "overlaps: text" "$(o | grep -c '1 file(s) changed in both')" "1"
 git -C "$tmp/other" checkout -q -- a
 expect "overlaps: none left" "$(o)" "No two sessions changed the same files."
+# --- ending a process: stand-ins only, nothing is signalled ---
+cat > "$tmp/end.sh" <<'SH'
+. lib/localsessions.sh
+sleep() { :; }
+lsess_signal() { sent="$sent $1"; case "$1 $DIES" in "TERM term"|"KILL kill") alive=0 ;; esac; }
+lsess_running() { [ "$alive" = 1 ]; }
+alive=1 sent=""
+if lsess_end 1999999 "$SAME"; then r=gone; else r=runs; fi
+echo "$r$sent"
+SH
+e() { DIES="$1" SAME="$2" bash "$tmp/end.sh"; }
+expect "end: TERM is enough" "$(e term true)" "gone TERM"
+expect "end: a process that ignores TERM gets KILL" "$(e kill true)" "gone TERM KILL"
+expect "end: one that stays is not reported as ended" "$(e never true)" "runs TERM KILL"
+expect "end: no KILL when the pid is not surely the same process" "$(e kill false)" "runs TERM"
+s set idle-min 010 >/dev/null; expect "set: a leading zero is a plain number" "$(s config | jq .idleMin)" "10"
+s set idle-min 00 >/dev/null 2>&1; expect "set: 00 is refused" "$?" "2"
 
 # --- through deploys ---
 expect "deploys local-sessions --json" "$(./deploys local-sessions --json | jq -r .local.count)" "10"

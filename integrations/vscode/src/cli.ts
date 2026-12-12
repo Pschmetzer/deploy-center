@@ -282,6 +282,46 @@ export function capsOf(platform: string): Caps {
   return reported?.get(platform) ?? KNOWN_CAPS[platform] ?? NONE;
 }
 
+/** What `deploys preview <p> --json` says about a production deploy of one project. It starts nothing. */
+export interface DeployPreview {
+  verdict: string;
+  commits: number | null;
+  risk: { level: string; reasons: string[] };
+  freeze: { denied: boolean; reason: string | null };
+  rule: { name: string; action: string } | null;
+  budget: { monthlyUsd: number | null; spentUsd: number | null; over: boolean } | null;
+  checklist: string[];
+}
+
+/** Null unless it is that answer and says it started nothing. */
+export function parseDeployPreview(stdout: string): DeployPreview | null {
+  let v: unknown;
+  try { v = JSON.parse(stdout.trim()); } catch { return null; }
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  if (o.startedNothing !== true || typeof o.verdict !== "string") return null;
+  const obj = (x: unknown) => (x && typeof x === "object" && !Array.isArray(x) ? x as Record<string, unknown> : null);
+  const str = (x: unknown) => (typeof x === "string" && x ? x : null);
+  const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+  const strs = (x: unknown) => (Array.isArray(x) ? x.filter((y): y is string => typeof y === "string" && y !== "") : []);
+  const risk = obj(o.risk), freeze = obj(o.freeze), rule = obj(o.rule), budget = obj(o.budget), commits = obj(o.commits);
+  return {
+    verdict: o.verdict,
+    commits: num(commits?.count),
+    risk: { level: str(risk?.level) ?? "unknown", reasons: strs(risk?.reasons).slice(0, 5) },
+    freeze: { denied: freeze?.denied === true, reason: str(freeze?.reason) },
+    rule: rule && str(rule.name) && str(rule.action) ? { name: str(rule.name) as string, action: str(rule.action) as string } : null,
+    budget: budget ? { monthlyUsd: num(budget.monthlyUsd), spentUsd: num(budget.spentUsd), over: budget.over === true } : null,
+    checklist: strs(o.checklist).slice(0, 8),
+  };
+}
+
+/** `deploys preview <ref> --json`: risk, rule, window and budget for the deploy question. Null when it cannot be read. */
+export async function loadDeployPreview(run: Runner, p: { ref: string }, timeoutMs: number): Promise<DeployPreview | null> {
+  const r = await run(["preview", p.ref, "--json"], timeoutMs);
+  return r.code === 0 ? parseDeployPreview(r.stdout) : null;
+}
+
 /** The arguments that start one deploy: `deploys <provider> deploy-json <name> [--preview]`. */
 export function deployArgs(p: { platform: string; name: string }, preview = false, sha?: string | null): string[] {
   // --sha: the commit the person saw in the question, not whatever was pushed since (hex only).

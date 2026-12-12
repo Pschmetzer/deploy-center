@@ -38,6 +38,8 @@
 #                          (shared with the digest), else UTC.
 #   DEPLOYS_LANG           en (default) or de: the language of the message.
 #   --quiet-when-empty     post nothing when no project went live, waits or failed (for cron).
+#   --test                 send one test message to every target and say ok or failed for each (format and
+#                          host only, never the URL); deploys is not called. With --dry-run: the bodies.
 # A failed build sets ntfy's priority to high with the tag rotating_light, unless you set
 # DEPLOYS_NOTIFY_PRIORITY or DEPLOYS_NOTIFY_TAGS yourself.
 #
@@ -55,7 +57,7 @@ tz="${DEPLOYS_NOTIFY_TZ:-${DEPLOYS_TZ:-UTC}}"
 # An unknown zone would silently be read as UTC while the heading names it: refused when the zone folder is there to ask.
 case "$tz" in *..*|/*) echo "DEPLOYS_NOTIFY_TZ / DEPLOYS_TZ must be a zone name like Europe/Berlin" >&2; exit 1 ;; esac
 if [ -d /usr/share/zoneinfo ] && [ "$tz" != UTC ] && [ ! -f "/usr/share/zoneinfo/$tz" ]; then echo "DEPLOYS_NOTIFY_TZ / DEPLOYS_TZ: \"$tz\" is not a time zone known here (like Europe/Berlin)" >&2; exit 1; fi
-dry=0 quiet=0 from="" event="" link="${DEPLOYS_NOTIFY_LINK:-}" digest=0 days=7 nosav="" ask=""
+dry=0 quiet=0 test=0 from="" event="" link="${DEPLOYS_NOTIFY_LINK:-}" digest=0 days=7 nosav="" ask=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) dry=1 ;;
@@ -66,8 +68,9 @@ while [ $# -gt 0 ]; do
     --ask) ask="${2:?--ask <project>}"; shift ;;
     --days) days="${2:?--days <n>}"; shift; case "$days" in *[!0-9]*|0) echo "--days takes a number of days, 1 or more" >&2; exit 1 ;; esac ;;
     --no-savings) nosav=--no-savings ;;
+    --test) test=1 ;;
     -) from=- ;;
-    -*) echo "Unknown option $1 (--dry-run, --quiet-when-empty, --link <url>, --event <file|->, --digest [--days 7] [--no-savings], --ask <project>)" >&2; exit 1 ;;
+    -*) echo "Unknown option $1 (--dry-run, --quiet-when-empty, --link <url>, --event <file|->, --digest [--days 7] [--no-savings], --ask <project>, --test)" >&2; exit 1 ;;
     *) [ -z "$from" ] || { echo "Only one list file, got $from and $1" >&2; exit 1; }; from="$1" ;;
   esac
   shift
@@ -75,6 +78,9 @@ done
 # --digest and --ask are messages of their own: refused with an event, a list or each other before anything is posted.
 if [ "$digest" = 1 ] && { [ -n "$event" ] || [ -n "$from" ] || [ -n "$ask" ]; }; then
   echo "--digest reads the journal: no --event, --ask or list file with it" >&2; exit 1
+fi
+if [ "$test" = 1 ] && { [ "$digest" = 1 ] || [ -n "$event" ] || [ -n "$from" ] || [ -n "$ask" ]; }; then
+  echo "--test sends only a test message: no --event, --digest, --ask or list file with it" >&2; exit 1
 fi
 if [ -n "$ask" ] && { [ -n "$event" ] || [ -n "$from" ]; }; then echo "--ask names one project: no --event and no list file with it" >&2; exit 1; fi
 # The link becomes a button and an "Open:" line: https only (http only to this machine), no javascript: and no quotes or spaces.
@@ -87,6 +93,25 @@ lang="${DEPLOYS_LANG:-en}"; case "$lang" in en|de) ;; *) echo "DEPLOYS_LANG must
 urls="$(webhook_urls)" || exit 1
 [ "$dry" = 1 ] || [ -n "$urls" ] || { echo "Set DEPLOYS_NOTIFY_URL, DEPLOYS_NOTIFY_URLS or DEPLOYS_NOTIFY_URL_FILE (or use --dry-run)." >&2; exit 1; }
 export WEBHOOK_CUT_HINT="see deploys changed"
+
+# --test: one short message to every target, to check a new URL, token or format. deploys is not called.
+# Each target is named by its format and host only (the rest of a URL can hold a token), with ok or failed.
+if [ "$test" = 1 ]; then
+  if [ "$lang" = de ]; then text="Deploy Center: Testnachricht (notify.sh --test). Benachrichtigungen kommen hier an. Nichts wurde deployt."
+  else text="Deploy Center: test message (notify.sh --test). Notifications arrive here. Nothing was deployed."; fi
+  rc=0 n=0
+  [ -n "$urls" ] || urls="(no url)"
+  while IFS= read -r url; do
+    [ -n "$url" ] || continue
+    n=$((n + 1))
+    format="$(webhook_format "$url")"
+    host="$(printf '%s' "$url" | sed -E 's#^[a-zA-Z]+://##; s#[/?#].*$##; s#^.*@##')"
+    webhook_body "$format" "$text" "$link" "Open" || { echo "target $n ($format, $host): failed" >&2; rc=1; continue; }
+    if [ "$dry" = 1 ]; then printf 'format: %s\n%s\n' "$format" "$WEBHOOK_BODY"; continue; fi
+    if webhook_send "$url" "$format"; then echo "target $n ($format, $host): ok"; else echo "target $n ($format, $host): failed" >&2; rc=1; fi
+  done <<<"$urls"
+  exit "$rc"
+fi
 
 # One deploy as an event: no list, no summary. The same targets, formats and checks as the summary.
 if [ -n "$event" ]; then

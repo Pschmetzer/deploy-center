@@ -3,8 +3,8 @@
 
 import { execFile } from "node:child_process";
 import * as vscode from "vscode";
-import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadHistory, loadCaps, loadMonthCost, loadRollbackDry, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, urlIn } from "./cli";
-import { costStatusText, costTooltip, Freeze, freezeStatusText, freezeTooltip, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText } from "./insights";
+import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadHistory, loadCaps, loadMonthCost, loadRollbackDry, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, urlIn } from "./cli";
+import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText } from "./insights";
 import { count, setTranslator, t } from "./i18n";
 import { coalesce } from "./coalesce";
 import { aiPrompt, maskSecrets } from "./log";
@@ -33,6 +33,7 @@ function cfg() {
     timeoutMs: Math.max(10, c.get<number>("timeoutSeconds", 120)) * 1000,
     logLines: Math.max(20, Math.floor(c.get<number>("logLines", 200))),
     showCosts: c.get<boolean>("showCosts", true),
+    previewBeforeDeploy: c.get<boolean>("previewBeforeDeploy", true),
   };
 }
 
@@ -378,9 +379,14 @@ export class Controller implements vscode.TreeDataProvider<Project> {
 
   private async deployOne(run: Runner, p: Project): Promise<void> {
     const what = p.waiting ? describe(p) : t("Nothing is known to be waiting; this deploys the newest commit again.");
+    // What the CLI says about this deploy (risk, window, rule, budget), read first; it starts nothing. Slow or unreadable: left out.
+    const pv = cfg().previewBeforeDeploy
+      ? await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t("Checking {0}…", p.name) },
+        () => loadDeployPreview(run, p, Math.min(cfg().timeoutMs, 30_000)).catch(() => null))
+      : null;
     const go = t("Deploy");
     const ok = await vscode.window.showWarningMessage(t("Deploy {0} to production on {1}?", p.name, platformLabel(p.platform)),
-      { modal: true, detail: what }, go);
+      { modal: true, detail: [what, ...deployPreviewLines(pv)].join("\n") }, go);
     if (ok !== go) return;
     const res = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t("Starting {0}…", p.name) }, () => this.startOne(run, p));
     this.output.appendLine(res.text);
