@@ -83,16 +83,23 @@ disk_installers_list() {
 
 # Bundle ids of the installed apps (lowercase): .app bundles 3 levels deep in the app folders (DEPLOYS_APP_ROOTS,
 # ":"-separated) and the apps that run now.
+disk_app_ids() {  # disk_app_ids <folder>...: the bundle id of every app in them
+  local r a
+  for r in "$@"; do
+    [ -d "$r" ] || continue
+    while IFS= read -r -d '' a; do
+      [ -f "$a/Contents/Info.plist" ] && disk_junk_plist "$a/Contents/Info.plist" CFBundleIdentifier
+    done < <(find "$r" -maxdepth 3 -type d -name '*.app' -prune -print0 2>/dev/null)
+  done
+}
 disk_installed_ids() {
-  local roots=() r a
+  local roots=() found
   IFS=: read -r -a roots <<<"${DEPLOYS_APP_ROOTS:-/Applications:$HOME/Applications:/System/Applications:/System/Applications/Utilities}"
-  {
-    for r in "${roots[@]}" /Volumes/*/Applications; do
-      [ -d "$r" ] || continue
-      while IFS= read -r -d '' a; do
-        [ -f "$a/Contents/Info.plist" ] && disk_junk_plist "$a/Contents/Info.plist" CFBundleIdentifier
-      done < <(find "$r" -maxdepth 3 -type d -name '*.app' -prune -print0 2>/dev/null)
-    done
+  found="$(disk_app_ids "${roots[@]}")"
+  # Nothing here means the app folders cannot be read; the few running apps or those of a mounted disk alone would
+  # make everything else look like a removed app's data.
+  [ -n "$found" ] || return 0
+  { printf '%s\n' "$found"; disk_app_ids /Volumes/*/Applications
     lsappinfo list 2>/dev/null | sed -n 's/.*bundleID="\([^"]*\)".*/\1/p'
   } | tr '[:upper:]' '[:lower:]' | grep -v '^$' | sort -u
 }
@@ -132,10 +139,11 @@ disk_leftovers_list() {
   [ -n "$inst" ] || return 0
   open="$(disk_junk_open_files)" || { echo "lsof failed: app leftovers left alone." >&2; return 0; }
   keep="$(disk_leftover_keep | tr '[:upper:]' '[:lower:]' | grep -v '^$')"
-  cand="$(disk_leftover_candidates | awk -F'\t' -v inst="$inst" -v keep="$keep" '
+  # Through the environment: the awk of macOS refuses a line break in -v ("newline in string") and found nothing.
+  cand="$(disk_leftover_candidates | DISK_INST="$inst" DISK_KEEP="$keep" awk -F'\t' '
     function vendor(s,   p) { split(s, p, "."); return p[1] "." p[2] }
-    BEGIN { n = split(inst, a, "\n"); for (i = 1; i <= n; i++) if (a[i] != "") v[vendor(a[i])] = 1
-            m = split(keep, k, "\n") }
+    BEGIN { n = split(ENVIRON["DISK_INST"], a, "\n"); for (i = 1; i <= n; i++) if (a[i] != "") v[vendor(a[i])] = 1
+            m = split(ENVIRON["DISK_KEEP"], k, "\n") }
     { id = tolower($2)
       for (i = 1; i <= m; i++) if (k[i] != "" && (id == k[i] || index(id, k[i] ".") == 1)) next
       if (vendor(id) in v) next

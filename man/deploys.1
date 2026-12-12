@@ -83,6 +83,7 @@ No key is ever printed.
   deploys limit <p> 3/h|10/d|off | limit [\-\-json] at most n production starts per hour or day; over it a start needs \-\-force
   deploys unlock <p>                        open a locked project again
   deploys morning [\-\-hours 24] [\-\-json] [\-\-no\-notify] [\-\-offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting, on call, claims (a file and a notification)
+  deploys evening [\-\-hours N] [\-\-json] [\-\-offline] | last | schedule on [HH:MM]|off|status   the day: PRs merged per owner, live, failed, fixed by autofix, still open (a file and a notification)
   deploys autoship on|off|status | run [\-\-dry\-run] [\-\-yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
   deploys digest [\-\-days 7] [\-\-json] [\-\-no\-savings] [\-\-by\-owner]   the last week from the journal: deploys, failures, savings
   deploys oncall [now|list] | set <name> [\-\-from <date>] | rota <a,b,c>   who is on call (the digest names it)
@@ -117,7 +118,7 @@ No key is ever printed.
   deploys when [\-\-days 90] [\-\-by weekday|hour]   on which weekday or hour deploys fail more often (UTC)
   deploys health [\-\-days 30] [\-\-project <p>] [\-\-no\-ci]   0\-100 per project from failures, recovery, age of the last deploy, CI
   deploys local\-sessions [\-\-json] | stop <pid> \-\-yes | set <key> <n>   Claude Code sessions on this Mac; tasks started together, twins (docs/LOCAL\-SESSIONS.md)
-  deploys desktop\-sessions [\-\-json|close|nudge on|off|warn on|off]  Claude desktop sessions of every account: done but still open; close ends idle ones with \-\-yes; nudge switch; warn: notify once when auto\-archive is off in an account (docs/LOCAL\-SESSIONS.md)
+  deploys desktop\-sessions [\-\-json|close|nudge on|off|warn on|off|wake on|off|run]  Claude desktop sessions of every account: done but still open; close ends idle ones with \-\-yes; nudge switch; warn: notify once when auto\-archive is off in an account; wake on: a "weiter" for stopped sessions once the limit reset (docs/LOCAL\-SESSIONS.md)
   deploys sessions [\-\-hours 6] [\-\-json] | add <owner/repo>   Claude cloud sessions on GitHub: merged, waiting, stuck
   deploys prs [\-\-json] | run \-\-yes | schedule on|off   your open PRs in every repo: resolve conflicts, merge (opt\-in)
   deploys weeks [\-\-days 7] [\-\-project <p>|\-\-by\-project] the last days against the same number before: deploys, failure rate, recovery
@@ -457,8 +458,11 @@ autofix caps per 24 h (default 6 and 2; 0 = no cap); also ~/.config/deploys/auto
 .B DEPLOYS_CLAUDE_BIN
 the claude CLI that deploys desktop\-sessions asks for the signed\-in account (default: found on PATH)
 .TP
-.B DEPLOYS_PRS_REPO, DEPLOYS_PRS_REPORT, DEPLOYS_PRS_STATE_FILE, DEPLOYS_PRS_SPEED
-set by deploys speed for its workers: one repo (owner/name, with its own lock), the GitHub answer the round read, the worker's state file, and 1 for no caps and several merges per base
+.B DEPLOYS_PRS_REPO, DEPLOYS_PRS_REPORT, DEPLOYS_PRS_STATE_FILE, DEPLOYS_PRS_SPEED, DEPLOYS_PRS_OFFLOAD
+set by deploys speed for its workers: one repo (owner/name, with its own lock), the GitHub answer the round read, the worker's state file, 1 for no caps and several merges per base, and 1 while the load guard has stepped back (conflicts to the routine or paused, local checks paused)
+.TP
+.B DEPLOYS_LOADGUARD_SNAPSHOT
+tests only (with DEPLOYS_TESTING=1): the deploys perf status JSON the load guard reads instead of the Mac
 .TP
 .B DEPLOYS_SPEED_FOCUS_APPS_DIR, DEPLOYS_SPEED_FOCUS_GRACE, DEPLOYS_SPEED_FOCUS_WAIT
 deploys speed focus (tests): where apps are looked up (default /Applications and ~/Applications), the seconds busy sessions get (default 180) and the seconds an app gets to quit (default 60)

@@ -29,6 +29,7 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
         case "guard": return L("Auto-deploy guard every 30 minutes", "Auto-Deploy-Wächter alle 30 Minuten")
         case "nightly": return L("Nightly check of every repo", "Nächtliche Prüfung aller Repos")
         case "morning": return L("Morning report", "Morgenbericht")
+        case "evening": return L("Evening report", "Abendbericht")
         case "repos": return L("Keep checkouts on top of main", "Checkouts auf dem Stand von main halten")
         case "repos-clean": return L("Weekly cleanup of merged worktrees", "Wöchentliches Aufräumen gemergter Worktrees")
         case "rescue": return L("Rescue left-behind work to draft pull requests", "Liegengebliebene Arbeit in Entwurfs-PRs retten")
@@ -36,6 +37,7 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
         case "perf": return L("Perf agent (Mac status every minute)", "Perf-Agent (Mac-Status jede Minute)")
         case "disk": return L("Free caches when the disk is low", "Caches freigeben, wenn die Platte voll wird")
         case "disk-daily": return L("Daily cleanup of old Claude things", "Tägliches Aufräumen alter Claude-Dateien")
+        case "wake": return L("Wake stopped Claude sessions after the limit resets", "Stehen gebliebene Claude-Sitzungen nach dem Limit-Reset wecken")
         case "warn-archive": return L("Warn when auto-archive is off in a Claude account", "Warnen, wenn Auto-Archiv in einem Claude-Konto aus ist")
         case "settings-backup": return L("Back up the settings every day", "Einstellungen täglich sichern")
         default: return what ?? name
@@ -211,7 +213,7 @@ struct BackgroundJobsSettings: View {
     @State private var busy = false
     @State private var message: String?
     /// Shown by the automatic deploy above (one picker for both).
-    private static let shownAbove: Set<String> = ["deploy-every", "deploy-daily", "speed"]
+    private static let shownAbove: Set<String> = ["deploy-every", "deploy-daily", "speed", "evening"]
 
     var body: some View {
         Section {

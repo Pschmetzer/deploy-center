@@ -24,6 +24,16 @@
     "openPartial": false,
     "paused": false,
     "pendingCommits": 2,
+    "pendingList": [
+      {
+        "n": 12,
+        "title": "head bbbb"
+      },
+      {
+        "n": 11,
+        "title": "fix: one"
+      }
+    ],
     "pendingPRs": 2,
     "pendingPartial": false,
     "phase": "ready",
@@ -63,6 +73,16 @@
     "openPartial": false,
     "paused": false,
     "pendingCommits": 2,
+    "pendingList": [
+      {
+        "n": 12,
+        "title": "head bbbb"
+      },
+      {
+        "n": 11,
+        "title": "fix: one"
+      }
+    ],
     "pendingPRs": 2,
     "pendingPartial": false,
     "phase": "ready",
@@ -102,6 +122,7 @@
     "openPartial": false,
     "paused": false,
     "pendingCommits": 0,
+    "pendingList": null,
     "pendingPRs": 0,
     "pendingPartial": false,
     "phase": "ready",
@@ -135,6 +156,12 @@
     "openPartial": false,
     "paused": false,
     "pendingCommits": 2,
+    "pendingList": [
+      {
+        "n": 12,
+        "title": "head bbbb"
+      }
+    ],
     "pendingPRs": 2,
     "pendingPartial": false,
     "phase": "ready",
@@ -174,6 +201,7 @@
     "openPartial": false,
     "paused": false,
     "pendingCommits": null,
+    "pendingList": null,
     "pendingPRs": null,
     "pendingPartial": false,
     "phase": "ready",
@@ -207,6 +235,16 @@
     "openPartial": false,
     "paused": false,
     "pendingCommits": 2,
+    "pendingList": [
+      {
+        "n": 12,
+        "title": "head bbbb"
+      },
+      {
+        "n": 11,
+        "title": "fix: one"
+      }
+    ],
     "pendingPRs": 2,
     "pendingPartial": false,
     "phase": "ready",
@@ -246,6 +284,7 @@
     "openPartial": false,
     "paused": false,
     "pendingCommits": null,
+    "pendingList": null,
     "pendingPRs": null,
     "pendingPartial": false,
     "phase": "ready",
@@ -279,6 +318,7 @@
     "openPartial": false,
     "paused": false,
     "pendingCommits": null,
+    "pendingList": null,
     "pendingPRs": null,
     "pendingPartial": false,
     "phase": "ready",
@@ -312,6 +352,16 @@
     "openPartial": false,
     "paused": false,
     "pendingCommits": 2,
+    "pendingList": [
+      {
+        "n": 12,
+        "title": "head bbbb"
+      },
+      {
+        "n": 11,
+        "title": "fix: one"
+      }
+    ],
     "pendingPRs": 2,
     "pendingPartial": false,
     "phase": "ready",

@@ -19,6 +19,7 @@ settings:export import list
 guard:status schedule
 schedule:daily off status
 morning:schedule
+evening:schedule last
 autoship:on off status run
 hooks:install uninstall status
 team:add remove list refresh journal init ask
@@ -50,6 +51,7 @@ freeze:status add import remove clear --json
 lock:list --json
 digest:--days --json --no-savings --format
 morning:--hours --json --no-notify --no-file --offline
+evening:--hours --json --no-notify --no-file --offline
 autoship:--dry-run --yes --json
 preview:--json
 timeline:--days --project --limit --platform --tz --json

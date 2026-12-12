@@ -28,6 +28,7 @@ tasks|app.deploycenter.tasks||tasks schedule on|tasks schedule off|sends your sc
 guard|app.deploycenter.guard||guard schedule on|guard schedule off|checks every 30 minutes that auto-deploy stays off on the hosts
 nightly|app.deploycenter.nightly||nightly schedule on|nightly schedule off|the security check and bug scan on every repo, every night
 morning|app.deploycenter.morning||morning schedule on|morning schedule off|the morning report: what was deployed, failed and merged overnight
+evening|app.deploycenter.evening||evening schedule on|evening schedule off|the evening report at 20:00: PRs merged per owner, live, failed, fixed by autofix, still open
 repos|com.deploycenter.repos||repos schedule on|repos schedule off|keeps the checkouts on top of origin/main every 30 minutes
 repos-clean|com.deploycenter.repos-clean||repos clean schedule on|repos clean schedule off|removes merged worktrees and branches once a week
 rescue|com.deploycenter.rescue||repos rescue schedule on|repos rescue schedule off|rescues left-behind work to draft pull requests every hour
@@ -35,6 +36,7 @@ clean|com.deploycenter.clean||clean schedule on|clean schedule off|deletes build
 perf|app.deploycenter.perf||perf install --yes|perf uninstall|the perf agent: Mac status every minute, notifications, cleanup report
 disk|cfg:disk.json:auto||disk schedule on --yes|disk schedule off|the perf agent frees caches that come back when the disk is low
 disk-daily|cfg:disk.json:autoAll||disk auto-all on|disk auto-all off|the perf agent also clears old Claude things once a day (with backups)
+wake|app.deploycenter.wake||desktop-sessions wake on|desktop-sessions wake off|every 10 minutes: a "weiter" for stopped Claude sessions once their limit reset (never one you stopped)
 warn-archive|cfg:desktop-sessions.json:warnAutoArchive||desktop-sessions warn on|desktop-sessions warn off|one notification per Claude account whose auto-archive after a PR merge is off
 settings-backup|app.deploycenter.settings-backup||settings backup schedule on|settings backup schedule off|backs up the settings once a day
 ROWS
