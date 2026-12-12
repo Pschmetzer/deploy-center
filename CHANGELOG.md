@@ -3,6 +3,8 @@
 ## Unreleased
 
 - MCP server: five more read-only tools: `deploys_secrets` (keys or tokens in what waits to go live, masked; the ship-check prompt uses it), `deploys_shipped`, `deploys_merges`, `deploys_report` and `deploys_schedule`.
+- `deploys sessions`: busy repos show every session (all pages are read, not just 60 pull requests and 40 branches), a `wait`, `idle` or `hours` of 0 in the settings file falls back to the default, and a repo with more open-pull-request sessions than `bundleTo` gets a hint to bundle tasks.
+- Ending a Claude session (`local-sessions stop`, `desktop-sessions close`) says "Ended" only when its process is gone; one that ignores the request is killed after 5 s, after checking that the pid is still the same process. `--idle-hours 00` and `set idle-min 00` are refused (00 hours made every session ready to end).
 - Background jobs (PR pass, scheduled tasks, autoship, nightly check): the lock is held as long as its process lives. A long PR check is no longer taken over by the next pass, and a killed run no longer blocks the job forever.
 
 - The window's footer shows the Claude account that resolves conflicts and fixes pull requests: its e-mail, how much of its limit is used and when it resets, red when it is at its limit or signed out. A click shows every limit window with its reset time, "Check now", and "Sign in to another account …" (Terminal opens with `claude auth login`). A refresh button next to it checks now; the account itself is read again every 30 seconds. `deploys prs claude [--json] [--cached]` asks the same from the command line.
@@ -84,6 +86,8 @@
 
 - Main window: a capsule "Claude: N done, ready to archive" in the top bar lists the finished Claude desktop sessions per account, with "Open in Claude", the archive hint and the button that ends their processes after your confirmation. "Archive …" per session and "Archive all finished" queue them (`deploys desktop-sessions archive <id…>|--finished|--status|--prompt`, MCP `deploys_desktop_archive`) and open a Claude draft with the prompt that archives them through the Claude app's own tool, which asks you; Deploy Center never touches the app's files.
 - Docs: the Alfred README named `deploys prices`, which does not exist; the rate is set with `deploys price set`.
+- `deploys verify`: the answer is kept on disk only for `--match` (at most 10 MB), `--cert-days` handles IPv6 addresses and gives up after 10 s, a 404 without `--path` is noted, and `--json` gives a `reason` when nothing was checked.
+
 - Releases: network calls of the release scripts time out instead of hanging; `CITATION.cff` names the current version again and `scripts/bump.sh` keeps it so.
 - Team and GitLab: unchanged team files cost no GitHub budget (ETag), a missing one two requests; the cache folder is private; repos that are not `owner/name` are named; a second GitLab host can have its own keychain token; `Retry-After` is honoured.
 - `deploys freeze add` refuses 24:00 as the start (such a rule never closed anything), does not add the same closed time twice, and no longer cuts a long reason in the middle of a character.
