@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Nightly check: the state is saved after every repo, so a run that breaks off does not hand Claude the same findings again. A fix scan that fails is tried once more, and a check that did not run says why.
 - Background jobs (PR pass, scheduled tasks, autoship, nightly check): the lock is held as long as its process lives. A long PR check is no longer taken over by the next pass, and a killed run no longer blocks the job forever.
 - Docs: the GitHub Pages, Koyeb, Northflank and Deno Deploy pages are in German too, so every host page now has a German version (`/de/docs/github-pages/`, `/de/docs/koyeb/`, `/de/docs/northflank/`, `/de/docs/deno-deploy/`).
 - Docs: the Heroku and Firebase Hosting pages are in German too (`/de/docs/heroku/`, `/de/docs/firebase-hosting/`).
