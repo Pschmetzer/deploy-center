@@ -4,6 +4,8 @@
 #   deploys prs [--json]                                  the open pull requests you wrote, with what blocks each one
 #   deploys prs run --yes [--dry-run]                     one pass: resolve conflicts, bring branches up to date, merge
 #   deploys prs schedule on|off                           that pass every 5 minutes (launchd); the first one only reports
+#   deploys prs set model <name>     the Claude model for conflicts (haiku is cheapest; default sonnet)
+#   deploys prs set last <regex>     titles or branches matching it (any case) are tried only when nothing else is left
 #   deploys prs set autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks on|off   (ignoreChecks: merge mergeable PRs even when checks are red or never run, e.g. Actions billing-locked)
 #   deploys prs set perRun|perDay|mergesPerRun <n>        caps (0 = no cap)
 #   deploys prs set readyDrafts on|off                    drafts are marked ready, then checked and merged like the rest
@@ -44,7 +46,8 @@ prs_conf() {  # the settings with their defaults; a number that is not one falls
     | def n($k; $d): ($f[$k] | if type == "number" and . >= 0 then floor else $d end);
       def b($k): ($f[$k] == true);
       {autoResolve: b("autoResolve"), autoMerge: b("autoMerge"), mergeWithoutChecks: b("mergeWithoutChecks"), ignoreChecks: b("ignoreChecks"), readyDrafts: b("readyDrafts"),
-       cloudResolve: b("cloudResolve"),
+       cloudResolve: b("cloudResolve"), last: ($f.last | if type == "string" then . else "" end),
+       model: ($f.model | if type == "string" and test("^[A-Za-z0-9._-]+$") then . else "" end),
        perRun: n("perRun"; 2), perDay: n("perDay"; 8), mergesPerRun: n("mergesPerRun"; 10),
        allow: ([$f.allow[]? | strings] | unique), deny: ([$f.deny[]? | strings] | unique),
        localCheck: ($f.localCheck | if type == "object" then with_entries(select(.value | type == "object" and (.run | type == "string"))) else {} end)}' 2>/dev/null \
@@ -211,10 +214,16 @@ prs_set() {  # prs_set <key> <value>
     autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks|readyDrafts|cloudResolve)
       case "${2:-}" in on|true|1) v=true ;; off|false|0) v=false ;; *) die_usage "deploys prs set $1 on|off" ;; esac
       prs_conf | jq --arg k "$1" --argjson v "$v" '.[$k] = $v' | prs_save ;;
+    model)  # the Claude model that resolves conflicts (haiku, sonnet, opus or a full id); "" = the default (sonnet)
+      [ -z "${2:-}" ] || [[ "$2" =~ ^[A-Za-z0-9._-]+$ ]] || die_usage "deploys prs set model <haiku|sonnet|opus|model id>"
+      prs_conf | jq --arg v "${2:-}" '.model = $v' | prs_save ;;
+    last)   # a pattern (regex, any case) for titles or branches tried only when nothing else is left; "" = none
+      [ -z "${2:-}" ] || jq -n --arg v "$2" '"" | test($v)' >/dev/null 2>&1 || die_usage "deploys prs set last <regex>: not a valid pattern"
+      prs_conf | jq --arg v "${2:-}" '.last = $v' | prs_save ;;
     perRun|perDay|mergesPerRun)
       [[ "${2:-}" =~ ^[0-9]{1,4}$ ]] || die_usage "deploys prs set $1 <number, 0-9999 (0 = no cap)>"
       prs_conf | jq --arg k "$1" --argjson v "$((10#$2))" '.[$k] = $v' | prs_save ;;
-    *) die_usage "deploys prs set autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks|readyDrafts|cloudResolve on|off | perRun|perDay|mergesPerRun <n>" ;;
+    *) die_usage "deploys prs set autoResolve|autoMerge|mergeWithoutChecks|ignoreChecks|readyDrafts|cloudResolve on|off | perRun|perDay|mergesPerRun <n> | last <regex> | model <name>" ;;
   esac
   prs_conf | jq -r '"Resolve: \(if .autoResolve then "on" else "off" end)\(if .cloudResolve then " (what fails here goes to the Claude routine)" else "" end), merge: \(if .autoMerge then "on" else "off" end), without checks: \(if .mergeWithoutChecks then "yes" else "no" end), caps: \(.perRun) per pass, \(.perDay) per day, \(.mergesPerRun) merges per pass"'
 }

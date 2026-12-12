@@ -12,6 +12,10 @@ struct PRsReport: Decodable, Equatable {
         var mergeWithoutChecks: Bool? = nil; var ignoreChecks: Bool? = nil; var readyDrafts: Bool? = nil; var mergesPerRun: Int? = nil
         /// Conflicts this Mac cannot resolve go to a Claude Code routine (`deploys prs set cloudResolve`, newer scripts).
         var cloudResolve: Bool? = nil
+        /// The Claude model for conflicts (`deploys prs set model`); empty = the default (sonnet).
+        var model: String? = nil
+        /// Titles or branches matching it are tried only when nothing else is left (`deploys prs set last`).
+        var last: String? = nil
     }
     struct Summary: Decodable, Equatable {
         let open: Int?; let conflicts: Int?; let unknown: Int?; let ready: Int?; let red: Int?; let behind: Int?
@@ -205,8 +209,17 @@ struct PRsSettingsSection: View {
         Section(L("Pull requests", "Pull Requests")) {
             let s = watch.report?.settings
             Toggle(L("Resolve merge conflicts automatically", "Merge-Konflikte automatisch lösen"), isOn: bind(s?.autoResolve, "autoResolve"))
-                .help(L("Merges the base into the branch (Claude Code resolves what git cannot) and pushes only when the checks pass. Never a rebase or force push.",
-                        "Merged die Basis in den Branch (Claude Code löst, was git nicht kann) und pusht nur, wenn die Checks grün sind. Nie Rebase oder Force-Push."))
+                .help(L("Merges the base into the branch (Claude Code resolves what git cannot) and pushes once no conflict is left; no builds or tests first. A failed one is tried again after 30 minutes. Never a rebase or force push.",
+                        "Merged die Basis in den Branch (Claude Code löst, was git nicht kann) und pusht, sobald kein Konflikt mehr da ist; vorher keine Builds oder Tests. Ein gescheiterter wird nach 30 Minuten erneut versucht. Nie Rebase oder Force-Push."))
+            Picker(L("Claude model for conflicts", "Claude-Modell für Konflikte"), selection: Binding(
+                get: { (s?.model ?? "").isEmpty ? "sonnet" : (s?.model ?? "sonnet") },
+                set: { m in Task { await watch.run(["set", "model", m]) } })) {
+                Text("Haiku").tag("haiku"); Text("Sonnet").tag("sonnet"); Text("Opus").tag("opus")
+            }
+            .disabled(watch.busy)
+            .help(L("Haiku is about three times cheaper and enough for most conflicts; a failed one is tried again later.",
+                    "Haiku ist etwa dreimal günstiger und reicht für die meisten Konflikte; ein gescheiterter wird später erneut versucht."))
+            PRsLastField(value: s?.last ?? "", busy: watch.busy) { v in Task { await watch.run(["set", "last", v]) } }
             Toggle(L("Hand conflicts this Mac cannot resolve to a Claude routine", "Konflikte, die dieser Mac nicht löst, an eine Claude-Routine geben"), isOn: bind(s?.cloudResolve, "cloudResolve"))
                 .help(L("When the merge here fails (git stops without conflicts, conflict markers are left, Claude has no answer or is at its limit), a Claude Code session in the cloud merges the base into the branch, resolves the conflicts and pushes. Never a rebase or force push; the next pass merges as usual.",
                         "Scheitert der Merge hier (git bricht ohne Konflikte ab, Konfliktmarker bleiben, Claude antwortet nicht oder ist im Limit), mergt eine Claude-Code-Sitzung in der Cloud die Basis in den Branch, löst die Konflikte und pusht. Nie Rebase oder Force-Push; der nächste Durchlauf mergt wie gewohnt."))
@@ -477,5 +490,26 @@ struct PRsCloudSetup: View {
         }
         Pasteboard.copy(t)
         note = L("Prompt copied. Paste it into the new routine.", "Prompt kopiert. Füge ihn in die neue Routine ein.")
+    }
+}
+
+
+/// "Last": a pattern for titles or branches that wait until nothing else is left (e.g. ^rescue).
+struct PRsLastField: View {
+    let value: String
+    let busy: Bool
+    let save: (String) -> Void
+    @State private var text = ""
+    var body: some View {
+        LabeledContent(L("Only at the very end (title or branch, pattern)", "Erst ganz am Ende (Titel oder Branch, Muster)")) {
+            TextField("^rescue", text: $text)
+                .textFieldStyle(.roundedBorder).frame(maxWidth: 180)
+                .onSubmit { save(text.trimmingCharacters(in: .whitespaces)) }
+                .disabled(busy)
+        }
+        .help(L("Pull requests whose title or branch matches are tried only when nothing else is left to merge or resolve. Empty: none. Return saves.",
+                "Pull Requests, deren Titel oder Branch passt, kommen erst dran, wenn sonst nichts mehr zu mergen oder zu lösen ist. Leer: keine. Return speichert."))
+        .onAppear { text = value }
+        .onChange(of: value) { _, v in text = v }
     }
 }

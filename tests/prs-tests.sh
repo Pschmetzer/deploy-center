@@ -411,5 +411,17 @@ expect "load guard off: conflicts are not held back" "$(grep -c 'overloaded' <<<
 
 cli prs set autoMerge off >/dev/null; cli prs set perRun 2 >/dev/null; cli prs set mergesPerRun 10 >/dev/null
 
+# --- last (prs set last <regex>): matching pull requests wait while anything else is still to do ---
+answer; rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json"; : > "$tmp/gh.log"
+cli prs set autoResolve on >/dev/null; cli prs set autoMerge on >/dev/null; cli prs set perRun 0 >/dev/null
+cli prs set last '(' >/dev/null 2>&1; expect "last: a broken pattern is refused" "$?" 2
+cli prs set last '^feat/conflict$' >/dev/null
+expect "last: kept in prs.json" "$(jq -r .last "$DEPLOYS_CONFIG/prs.json")" '^feat/conflict$'
+out="$(DEPLOYS_PRS_FORCE=1 cli prs run --yes)"
+expect "last: the matching PR waits while others are to do" "$(grep -cE 'acme/web#1[: ]' <<<"$out")" 0
+expect "last: the others go on" "$(grep -cE 'acme/web#(8|2)[: ]' <<<"$out" | awk '$1 > 0 {print "yes"}')" yes
+cli prs set last '' >/dev/null; expect "last: cleared" "$(jq -r .last "$DEPLOYS_CONFIG/prs.json")" ""
+cli prs set autoMerge off >/dev/null; cli prs set perRun 2 >/dev/null
+
 [ "$fails" = 0 ] && echo "prs-tests: all ok" || echo "prs-tests: $fails failed"
 [ "$fails" = 0 ]
