@@ -167,7 +167,7 @@ perf_judge() {
     | { time:$t, level:(if ($red | length) > 0 then "red" elif ($warn | length) == 0 and ($rate == null or $rate < 1) then "green" else "yellow" end),
         reasons:(if ($red | length) > 0 then $red else $warn end),
         admit:(($red | length) == 0 and ($hold | length) == 0), hold:($red + $hold | unique),
-        memoryTight:($lvl >= 2 or ($rate // 0) >= 1 or ($free >= 0 and $free < 10) or ($sfree != null and $sfree < $c.minSwapFreeMB)),
+        memoryTight:($lvl >= 2 or ($rate // 0) >= 1 or ($free >= 0 and $free < 10) or ($sfree != null and $sfree < $c.minSwapFreeMB and ($lvl >= 2 or ($free >= 0 and $free < 20)))),
         pressure:{level:$lvl, name:({"1":"normal","2":"warn","4":"critical"}[$lvl | tostring] // "unknown")},
         memory:{totalMB:$mem, freePct:(if $free < 0 then null else $free end)},
         swap:{totalMB:$st, usedMB:$su, freeMB:$sfree, swapoutMBPerMin:$rate},
