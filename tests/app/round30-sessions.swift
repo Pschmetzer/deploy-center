@@ -24,3 +24,9 @@ import Foundation
     let none = controlSession20("n"), stuck = controlSession("s", state: "working", stuck: true)
     expect("30-3 order", SessionControlText.ordered([young, none, stuck, old], by: "old").map(\.session), ["s", "o", "y", "n"])
 }
+
+@MainActor func suite_round30_endedtitle() {
+    // 4: the count from two on.
+    expect("30-4 one", SessionControlText.endedTitle(1), L("Just ended", "Gerade beendet"))
+    expect("30-4 three", SessionControlText.endedTitle(3), L("Just ended (3)", "Gerade beendet (3)"))
+}

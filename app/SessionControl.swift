@@ -204,6 +204,10 @@ enum SessionControlText {
         guard let start = s.startedAt, start > 0, let end = s.lastAt, end > start else { return nil }
         return L(" · ran \(span(Int(end - start)))", " · lief \(span(Int(end - start)))")
     }
+    /// The heading over the "Just ended" lines (IDEEN-30 4): with the count from two on.
+    static func endedTitle(_ n: Int) -> String {
+        n >= 2 ? L("Just ended (\(n))", "Gerade beendet (\(n))") : L("Just ended", "Gerade beendet")
+    }
     /// The last step before the session ended (IDEEN-29 6): " · last Bash", so one that stopped mid-way shows it.
     static func endedTool(_ s: ControlSession) -> String? {
         guard let t = s.lastTool, !t.isEmpty else { return nil }
@@ -1435,7 +1439,7 @@ struct SessionControlView: View {
                 if !ended.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
-                            Text(L("Just ended", "Gerade beendet")).font(.caption.weight(.semibold))
+                            Text(SessionControlText.endedTitle(ended.count)).font(.caption.weight(.semibold))
                             Button(L("Hide", "Ausblenden")) { hiddenEnded.formUnion(ended.map(\.session)) }
                                 .buttonStyle(.link).controlSize(.small)
                                 .help(L("Hide these until another session ends", "Diese ausblenden, bis eine weitere Sitzung endet"))
