@@ -25,6 +25,13 @@ struct SpeedStatus: Decodable, Equatable {
     let deploysLastHour: Int?
     let deploying: Bool?
     let lastRound: Round?
+    /// `speed focus` (lib/speedfocus.sh): Claude closed until the backlog is worked off.
+    struct Focus: Decodable, Equatable {
+        struct Last: Decodable, Equatable { let at: Double?; let reason: String?; let reopened: [String]? }
+        let active: Bool?; let phase: String?; let since: Double?; let waitingFor: Int?
+        let closed: [String]?; let endedSessions: Int?; let last: Last?
+    }
+    var focus: Focus? = nil
 }
 
 /// Pure: the short line next to the switch, e.g. "1.4 merges/min · 3 deploys/h · load 62 %".
@@ -44,7 +51,31 @@ enum SpeedText {
         var out = s.reason ?? ""
         if let b = s.backlog { out += L("\n\(b) pull requests to work on", "\n\(b) Pull Requests zu bearbeiten") }
         if let b = s.brake { out += L("\nWaiting: \(b)", "\nWartet: \(b)") }
+        if s.focus?.active == true { out += "\n" + focus(s) }
         return out
+    }
+
+    /// The focus line: what is closed and when it starts again.
+    static func focus(_ s: SpeedStatus) -> String {
+        guard let f = s.focus else { return "" }
+        if f.active == true {
+            switch f.phase {
+            case "closed":
+                let what = (f.closed ?? []).joined(separator: ", ")
+                return L("Mac cleared: \(what.isEmpty ? "Claude Code sessions" : what) closed (\(f.endedSessions ?? 0) sessions). Starts again when the backlog is worked off.",
+                         "Mac freigeräumt: \(what.isEmpty ? "Claude-Code-Sessions" : what) geschlossen (\(f.endedSessions ?? 0) Sessions). Startet wieder, sobald der Rückstau abgearbeitet ist.")
+            case "closing":
+                if let w = f.waitingFor { return L("Clearing the Mac: waiting for \(w) busy sessions to finish their turn …", "Mac wird freigeräumt: warte auf \(w) laufende Sessions …") }
+                return L("Clearing the Mac: closing Claude …", "Mac wird freigeräumt: Claude wird geschlossen …")
+            default:
+                return L("Clearing the Mac: the speed job closes Claude shortly.", "Mac wird freigeräumt: der Speed-Job schließt Claude gleich.")
+            }
+        }
+        if let l = f.last, let r = l.reason {
+            let o = (l.reopened ?? []).joined(separator: ", ")
+            return L("Last clearing ended: \(r); started again: \(o.isEmpty ? "nothing" : o).", "Letztes Freiräumen beendet: \(r); wieder gestartet: \(o.isEmpty ? "nichts" : o).")
+        }
+        return ""
     }
 }
 
@@ -91,6 +122,26 @@ enum SpeedText {
         return a.runModal() == .alertFirstButtonReturn
     }
 
+    /// "Clear the Mac for the speed mode": quits Claude and every Claude Code session until the backlog is worked off.
+    func focus(_ on: Bool) async {
+        if on {
+            guard await OwnerCheck.confirm(L("clear the Mac for the speed mode", "den Mac für den Speed-Modus freiräumen")) else { return }
+            let a = NSAlert()
+            a.messageText = L("Clear the Mac for the speed mode?", "Mac für den Speed-Modus freiräumen?")
+            a.informativeText = L("Deploy Center quits the Claude app and ends every Claude Code session on this Mac, running ones too (busy ones get up to 3 minutes to finish their turn; transcripts and files stay). The speed mode then merges and deploys without the load brake. When the backlog is worked off, Claude starts again by itself.",
+                                  "Deploy Center beendet die Claude-App und alle Claude-Code-Sessions auf diesem Mac, auch laufende (beschäftigte bekommen bis zu 3 Minuten für ihren Zug; Verläufe und Dateien bleiben). Der Speed-Modus mergt und deployt dann ohne Lastbremse. Ist der Rückstau abgearbeitet, startet Claude von selbst wieder.")
+            a.addButton(withTitle: L("Clear the Mac", "Freiräumen")); a.addButton(withTitle: L("Cancel", "Abbrechen"))
+            NSApp.activate(ignoringOtherApps: true)
+            guard a.runModal() == .alertFirstButtonReturn else { return }
+        }
+        busy = true; defer { busy = false }
+        do {
+            let out = try await Tool.run(["speed", "focus"] + (on ? ["on", "--yes"] : ["off"]), timeout: 60)
+            message = String(decoding: out, as: UTF8.self).split(separator: "\n").first.map(String.init)
+        } catch { message = (error as? ToolError)?.message ?? error.localizedDescription }
+        await refresh()
+    }
+
     func run(_ args: [String]) async {
         guard await confirmed(args) else { return }
         busy = true; defer { busy = false }
@@ -114,6 +165,7 @@ struct SpeedBadge: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: active ? "bolt.fill" : "bolt").accessibilityHidden(true)
+                if s?.focus?.active == true { Image(systemName: "moon.zzz.fill").accessibilityHidden(true) }
                 Text(L("Speed", "Speed")).font(.caption.weight(.semibold))
                 if active, let s { Text(SpeedText.line(s)).font(.caption.monospacedDigit()) }
             }
@@ -145,6 +197,12 @@ struct SpeedMenuSection: View {
             Text(L("Speed mode: ", "Speed-Modus: ") + SpeedText.line(s))
             Button(L("Speed mode off", "Speed-Modus aus")) { Task { await watch.run(["off"]) } }.disabled(watch.busy || s.on != true)
         }
+        if watch.status?.focus?.active == true {
+            Text(SpeedText.focus(watch.status ?? .off))
+            Button(L("Start Claude again now", "Claude jetzt wieder starten")) { Task { await watch.focus(false) } }.disabled(watch.busy)
+        } else if watch.status != nil {
+            Button(L("Clear the Mac for the speed mode …", "Mac freiräumen für Speed-Modus …")) { Task { await watch.focus(true) } }.disabled(watch.busy)
+        }
     }
 }
 
@@ -175,6 +233,11 @@ struct SpeedSettings: View {
             CapRow(title: L("Workers (0 = one per CPU core)", "Worker (0 = einer pro CPU-Kern)"), value: s?.workers, busy: watch.busy) { n in
                 Task { await watch.run(["set", "workers", String(n)]) }
             }
+            Toggle(L("Clear the Mac for the speed mode", "Mac freiräumen für Speed-Modus"), isOn: Binding(
+                get: { s?.focus?.active ?? false }, set: { on in Task { await watch.focus(on) } }))
+                .help(L("Quits the Claude app and every Claude Code session until the speed mode has worked off the backlog, then starts Claude again (deploys speed focus).",
+                        "Beendet die Claude-App und alle Claude-Code-Sessions, bis der Speed-Modus den Rückstau abgearbeitet hat, und startet Claude danach wieder (deploys speed focus)."))
+            if let s, !SpeedText.focus(s).isEmpty { Text(SpeedText.focus(s)).font(.caption).foregroundStyle(.secondary) }
             if let s, s.active == true {
                 Text(SpeedText.why(s)).font(.caption).foregroundStyle(.secondary)
                 Text(SpeedText.line(s)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)

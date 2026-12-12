@@ -13,13 +13,14 @@
 #   deploys disk clear repo-copies|app-copies [--yes]   extra clones of a repo, folders of old app copies: lib/diskcopies.sh
 #   deploys disk map [--refresh] [--json]      where all the space goes: every folder of 0.5 GB and more, with its kind; dupes: lib/diskdupes.sh
 #   deploys disk idle [--days 14] [--json] | disk idle apply <folder> [--yes]   idle project folders, rated, with a plan: lib/diskidle.sh
-#   deploys disk auto-all [on|off]             the perf agent also clears old Claude things, daily (with backups)
+#   deploys disk auto-all [on|off]             the perf agent also clears old Claude things, daily
 #   deploys disk transcript-days [<n>]         after how many days Claude Code transcripts go (default 14)
 #   deploys disk history [--json]              the free space once an hour (90 days), GB/day over 7 days, days until full
 #   deploys disk schedule on|off|status [--min-free 100] [--yes]   the perf agent runs `disk free --yes` when less is free
 #
 # Measuring: every category at once in the background, each `du` with a time limit (DEPLOYS_DISK_TIMEOUT, 120 s), at
-# the lowest priority. A category that runs out of time is marked timedOut and counts what it measured so far.
+# the lowest priority. A category that runs out of time is marked timedOut; it counts the folders du finished (du
+# prints a folder's sum only at its end, so a category of one folder counts 0) or keeps the last full count.
 #
 # `disk free --yes` only touches what comes back on the next build or install:
 #   deploys clean --yes --docker (build folders of old worktrees, Docker's build cache older than 3 days, dangling
@@ -43,6 +44,8 @@ disk_cfg() {  # disk_cfg <jq path>: a value of disk.json, empty without one
 disk_now() { if [ -n "${DEPLOYS_DISK_NOW:-}" ]; then echo "$DEPLOYS_DISK_NOW"; else date +%s; fi; }
 disk_free_kb() { if [ -n "${DEPLOYS_DISK_FREE_KB:-}" ]; then echo "$DEPLOYS_DISK_FREE_KB"; else df -k "$HOME" 2>/dev/null | awk 'NR==2{print $4+0}'; fi; }
 disk_gb() { awk -v k="${1:-0}" 'BEGIN{printf "%.1f", k/1048576}'; }
+# The delete lists are one path per line: a name with a newline would fall apart into two other paths.
+disk_one_line() { case "$1" in *$'\n'*) return 1 ;; *) return 0 ;; esac; }
 
 # What each category is, for the text output (the app has its own texts per id) and the rule that decides it.
 #   auto: `disk free --yes` frees it   manual: you decide (a hint says how)   never: left alone, only shown
@@ -114,7 +117,7 @@ disk_tmp_old() {
   # lsof writes some characters escaped (\t, \x..): a folder with a backslash or a control character is left alone.
   case "$t" in *\\*|*[[:cntrl:]]*) echo "TMPDIR has a backslash or control character: temporary files left alone." >&2; return 1 ;; esac
   used="$(printf '%s\n' "$used" | DISK_P="n$t/" awk 'BEGIN { p = ENVIRON["DISK_P"] } index($0, p) == 1 { r = substr($0, length(p) + 1); sub(/\/.*/, "", r); if (r != "") print r }' | sort -u)"
-  find "$t" -mindepth 1 -maxdepth 1 -mtime +3 -user "$(id -u)" ! -name 'com.apple.*' ! -type s 2>/dev/null | while IFS= read -r e; do
+  find "$t" -mindepth 1 -maxdepth 1 -mtime +3 -user "$(id -u)" ! -name 'com.apple.*' ! -type s ! -type l ! -name $'*\n*' 2>/dev/null | while IFS= read -r e; do
     [ -z "$(find "$e" -mtime -3 -print -quit 2>/dev/null)" ] || continue
     printf '%s\n' "$used" | grep -qxF "$(basename "$e")" && continue
     printf '%s\n' "$e"
@@ -170,9 +173,10 @@ disk_measure_one() {  # disk_measure_one <id> <seconds> <dir>
         if [ "$to" = 0 ]; then kb=$(( kb - ${o% *} )); [ "$kb" -ge 0 ] || kb=0; else kb=0; fi
       fi ;;
   esac
-  jq -nc --arg id "$id" --argjson kb "${kb:-0}" --argjson to "${to:-0}" --argjson parts "$parts" \
+  local old=0; [ "$id" != xcode ] || old="$(disk_xcode_old_kb)"  # here: inside this category's time limit
+  jq -nc --arg id "$id" --argjson kb "${kb:-0}" --argjson to "${to:-0}" --argjson parts "$parts" --argjson old "${old:-0}" \
     --argjson paths "$(printf '%s\n' "${paths[@]+"${paths[@]}"}" | sed "s#^$HOME#~#" | jq -Rsc 'split("\n") | map(select(length > 0))')" \
-    '{id:$id, kb:$kb, timedOut:($to == 1), paths:$paths, parts:$parts}' > "$dir/$id.json.tmp" && mv -f "$dir/$id.json.tmp" "$dir/$id.json"
+    '{id:$id, kb:$kb, timedOut:($to == 1), paths:$paths, parts:$parts} + (if $id == "xcode" then {oldKB:$old} else {} end)' > "$dir/$id.json.tmp" && mv -f "$dir/$id.json.tmp" "$dir/$id.json"
 }
 
 # Measures every category at once; writes and prints the report.
@@ -213,7 +217,7 @@ disk_measure() {
     map(if .timedOut and ($prev[.id] != null) then .kb = $prev[.id] | .stale = true else . end) |
     map(.freeableKB = (if .action != "auto" then 0
       elif .id == "docker" then ([.parts[] | select(.name == "Build Cache" or .name == "Images") | .reclaimableKB] | add // 0)
-      elif .id == "simulators" or .id == "tmp" then 0 else .kb end)) |
+      elif .id == "xcode" then (.oldKB // 0) elif .id == "simulators" or .id == "tmp" then 0 else .kb end)) |
     ($df | split(" ") | map(tonumber? // 0)) as $d |
     {time:$time, diskKB:($d[0] // 0), usedKB:($d[1] // 0), freeKB:($d[2] // 0), measuredKB:(map(.kb) | add // 0),
      autoKB:(map(.freeableKB) | add // 0), categories:.} |
@@ -261,7 +265,7 @@ disk_transcripts_old() {
   local root="$HOME/.claude/projects" days f
   [ -d "$root" ] || return 0
   days="$(disk_transcript_days)"
-  find "$root" -mindepth 2 -maxdepth 2 -type f -name '*.jsonl' -mtime "+$days" 2>/dev/null | while IFS= read -r f; do
+  find "$root" -mindepth 2 -maxdepth 2 -type f -name '*.jsonl' -mtime "+$days" ! -path $'*\n*' 2>/dev/null | while IFS= read -r f; do
     printf '%s\n' "$f"
     [ -d "${f%.jsonl}" ] && [ ! -L "${f%.jsonl}" ] && [ "${f%.jsonl}" != "${f%/*}/memory" ] && printf '%s\n' "${f%.jsonl}"
   done
@@ -283,7 +287,7 @@ disk_deps_old() {
       case "$repo" in */.claude/worktrees/*) continue ;; esac
       clean_recent "$repo" "$days" && continue
       # Up to four levels down (monorepos: apps/web/node_modules), never into .git or .claude (worktrees).
-      find "$repo" -maxdepth 4 \( -name .git -o -name .claude \) -prune -o -type d \( -name node_modules -o -name .next -o -name .turbo -o -name __pycache__ \) -prune -print 2>/dev/null |
+      find "$repo" -maxdepth 4 \( -name .git -o -name .claude \) -prune -o -type d \( -name node_modules -o -name .next -o -name .turbo -o -name __pycache__ \) -prune ! -path $'*\n*' -print 2>/dev/null |
         while IFS= read -r d; do
           [ ! -L "$d" ] || continue
           git -C "$repo" check-ignore -q "${d#"$repo"/}" 2>/dev/null || continue
@@ -307,12 +311,12 @@ disk_own_what() {  # disk_own_what <id> <count>
 disk_own_list() {
   local t="${TMPDIR:-/tmp}"; t="${t%/}"
   case "$1" in
-    own-temp) find "$t" -mindepth 1 -maxdepth 1 -type d -name 'deploys-prs.*' -mmin +360 2>/dev/null ;;
-    node-cache) [ -d "$t/node-compile-cache" ] && find "$t/node-compile-cache" -mindepth 1 -maxdepth 1 -mtime +1 2>/dev/null ;;
+    own-temp) find "$t" -mindepth 1 -maxdepth 1 -type d -name 'deploys-prs.*' -mmin +360 ! -name $'*\n*' 2>/dev/null ;;
+    node-cache) [ -d "$t/node-compile-cache" ] && find "$t/node-compile-cache" -mindepth 1 -maxdepth 1 -mtime +1 ! -type l ! -name $'*\n*' 2>/dev/null ;;
     scan-mirrors)
       local sd="${SCAN_DIR:-${CONFIG_DIR:-$HOME/.config/deploys}/scan}" d
       for d in "$sd"/repos/*/; do
-        d="${d%/}"; [ -d "$d/.git" ] || continue
+        d="${d%/}"; [ -d "$d/.git" ] && disk_one_line "$d" || continue
         [ ! -d "${CONFIG_DIR:-$HOME/.config/deploys}/locks/repo-${d##*/}" ] || continue
         ! declare -F disk_gitshare_lent >/dev/null || ! disk_gitshare_lent "$d" || continue   # a check clone borrows from it
         local ref="$d/.git/FETCH_HEAD"; [ -f "$ref" ] || ref="$d/.git/HEAD"
@@ -340,6 +344,7 @@ disk_scratch_list() {
     for d in $pat; do
       [ -d "$d" ] && [ ! -L "$d" ] || continue
       real="$(cd "$d" 2>/dev/null && pwd -P)" || continue
+      disk_one_line "$real" || continue
       case "$real" in "$hreal"/?*) ;; *) echo "scratch: outside the home folder, kept: $d" >&2; continue ;; esac
       case "$real" in "$hreal"/Library|"$hreal"/Library/*|"$hreal"/.cache|"$hreal"/.cache/huggingface*) continue ;; esac
       [ -z "$(find "$real" -mtime -"$days" -print -quit 2>/dev/null)" ] || continue
@@ -374,7 +379,7 @@ disk_steps() {  # disk_steps <report json>
   command -v brew >/dev/null 2>&1 && printf 'brew\t%s\t%s\n' "$(disk_k brew)" "brew cleanup -s"
   local dd="$HOME/Library/Developer/Xcode/DerivedData" old
   if [ -d "$dd" ]; then
-    old="$(find "$dd" -mindepth 1 -maxdepth 1 -type d -mtime +7 2>/dev/null)"
+    old="$(disk_xcode_old)"
     [ -z "$old" ] || printf 'xcode\t%s\t%s\n' "$(printf '%s\n' "$old" | tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}')" "Xcode DerivedData older than 7 days ($(printf '%s\n' "$old" | wc -l | tr -d ' ') folders)"
   fi
   local tmpold
@@ -402,7 +407,7 @@ disk_steps() {  # disk_steps <report json>
   wts="$(disk_done_worktrees)"
   [ -z "$wts" ] || printf 'worktrees-done\t%s\t%s\n' "$(printf '%s\n' "$wts" | cut -f1 | disk_sum_kb)" "finished Claude worktrees: PR merged on GitHub, no changes, not in use ($(printf '%s\n' "$wts" | wc -l | tr -d ' ') folders; branches stay)"
   tr="$(disk_transcripts_old)"
-  [ -z "$tr" ] || printf 'transcripts\t%s\t%s\n' "$(printf '%s\n' "$tr" | disk_sum_kb)" "Claude Code transcripts older than $(disk_transcript_days) days ($(printf '%s\n' "$tr" | grep -c '\.jsonl$' | tr -d ' ') sessions; they can no longer be resumed)"
+  [ -z "$tr" ] || printf 'transcripts\t%s\t%s\n' "$(printf '%s\n' "$tr" | disk_sum_kb)" "Claude Code transcripts older than $(disk_transcript_days) days ($(printf '%s\n' "$tr" | grep -c '\.jsonl$' | tr -d ' ') sessions; packed into disk/backup/transcripts first and kept 7 days, then they can no longer be resumed)"
   command -v xcrun >/dev/null 2>&1 && printf 'simulators\t%s\t%s\n' "$(disk_sim_test_kb)" "xcrun simctl delete unavailable; test devices in XCTestDevices (not while Xcode or xcodebuild runs)"
   ! declare -F disk_wtdeps_step >/dev/null || disk_wtdeps_step  # lib/diskapps.sh
   return 0
@@ -441,8 +446,10 @@ disk_run_step() {  # disk_run_step <id>
        esac) ;;
     brew) brew cleanup -s ;;
     xcode)
-      if declare -F perf_xcode_up >/dev/null && perf_xcode_up; then echo "Xcode runs: DerivedData left alone."; return 0; fi
-      find "$HOME/Library/Developer/Xcode/DerivedData" -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec rm -rf -- {} + ;;
+      if disk_xcode_busy || { declare -F perf_xcode_up >/dev/null && perf_xcode_up; }; then echo "Xcode or a build runs: DerivedData left alone."; return 0; fi
+      local l e rc=0; l="$(disk_xcode_old)"
+      if [ -n "$l" ]; then while IFS= read -r e; do rm -rf -- "$e" || rc=1; done <<<"$l"; fi
+      return "$rc" ;;
     simulators) disk_sim_free ;;
     wt-deps) disk_wtdeps_run ;;
     worktrees-done)
@@ -459,32 +466,16 @@ disk_run_step() {  # disk_run_step <id>
     worktrees-idle) disk_clear_run worktrees-idle ;;
     worktrees-merged) disk_clear_run worktrees-merged ;;
     dedupe) mkdir -p "$DISK_DIR"; disk_now > "$DISK_DIR/last-dedupe"; (json=0 disk_dedupe_main dedupe --refresh --yes) ;;
-    scratch-dirs)
-      local l e rc=0; l="$(disk_scratch_list)"
-      if [ -n "$l" ]; then while IFS= read -r e; do [ -z "$e" ] || rm -rf -- "$e" || rc=1; done <<<"$l"; fi
-      return "$rc" ;;
+    scratch-dirs) disk_scratch_list | disk_rm_list "$HOME" ;;
     repo-copies|app-copies) mkdir -p "$DISK_DIR/backup"; disk_copies_run "$1" ;;
     installers|mail-downloads|logs) disk_junk_run "$1" ;;
-    own-temp|node-cache|scan-mirrors)
-      local l e rc=0; l="$(disk_own_list "$1")"
-      if [ -n "$l" ]; then while IFS= read -r e; do
-        [ -n "$e" ] || continue
-        if [ "$1" = own-temp ] && [ -d "$e/wt" ]; then
-          local gd; gd="$(sed -n 's/^gitdir: //p' "$e/wt/.git" 2>/dev/null)"
-          rm -rf -- "$e" || rc=1
-          [ -z "$gd" ] || git -C "${gd%/worktrees/*}" worktree prune 2>/dev/null || true
-        else rm -rf -- "$e" || rc=1; fi
-      done <<<"$l"; fi
-      return "$rc" ;;
-    deps|transcripts)
-      local list e rc=0
-      if [ "$1" = deps ]; then list="$(disk_deps_old)"; else list="$(disk_transcripts_old)"; fi
-      if [ -n "$list" ]; then while IFS= read -r e; do [ -n "$e" ] && { rm -rf -- "$e" || rc=1; }; done <<<"$list"; fi
-      return "$rc" ;;
+    own-temp) disk_own_temp_rm ;;
+    node-cache) disk_own_list node-cache | disk_rm_list "${TMPDIR:-/tmp}" ;;
+    scan-mirrors) disk_own_list scan-mirrors | disk_rm_list "${SCAN_DIR:-${CONFIG_DIR:-$HOME/.config/deploys}/scan}/repos" ;;
+    deps) disk_deps_old | disk_rm_list / ;;
+    transcripts) disk_transcripts_retire ;;
     tmp) local old; old="$(disk_tmp_old)" || return 1
-         local rc=0
-         if [ -n "$old" ]; then while IFS= read -r e; do rm -rf -- "$e" || rc=1; done <<<"$old"; fi
-         return "$rc" ;;
+         printf '%s\n' "$old" | disk_rm_list "$(disk_tmpdir)" disk_tmp_still ;;
   esac
 }
 
@@ -493,7 +484,8 @@ disk_free_main() {
   for a in "$@"; do case "$a" in --yes) yes=1 ;; --auto) auto=1 ;; --json) ;; *) die "Usage: deploys disk free [--yes] [--json]" ;; esac; done
   rep="$(disk_report 0)"; steps="$(disk_steps "$rep")"
   # The automatic run (perf agent) leaves transcripts, project dependencies and old worktrees alone unless "autoAll"
-  # is on (`deploys disk auto-all on`); then it also retires unused worktrees next to the projects. All with backups.
+  # is on (`deploys disk auto-all on`); then it also retires unused worktrees next to the projects. Backed up first: worktree
+  # changes and ignored files, transcripts (7 days). Not backed up: node_modules and build output (install brings them back).
   if [ "$auto" = 1 ]; then
     if [ "$(disk_cfg .autoAll)" = true ]; then
       steps="$steps"$'\n'"$(printf 'worktrees-idle\t0\t%s' "unused worktrees next to the projects (automatic)")"
@@ -659,7 +651,7 @@ disk_caches_list() {
   local running e n
   running="$(lsappinfo list 2>/dev/null | sed -n 's/.*bundleID="\([^"]*\)".*/\1/p' | sort -u)"
   for e in "$HOME/Library/Caches"/* "$HOME/Library/Caches"/.[!.]*; do
-    [ -e "$e" ] && [ ! -L "$e" ] || continue
+    [ -e "$e" ] && [ ! -L "$e" ] && disk_one_line "$e" || continue
     n="${e##*/}"
     case "$n" in com.apple.*|CloudKit|FamilyCircle|GeoServices|*Spotlight*) continue ;; esac
     printf '%s\n' "$running" | grep -qxF "$n" && continue
@@ -673,9 +665,7 @@ disk_clear_run() {
       local d="${DEPLOYS_DOCKER_BIN:-docker}"
       command -v "$d" >/dev/null 2>&1 && "$d" info >/dev/null 2>&1 || { echo "Docker does not run: start Docker Desktop first." >&2; return 1; }
       "$d" image prune -a -f && "$d" builder prune -a -f ;;
-    caches) local l e rc=0; l="$(disk_caches_list)"
-      if [ -n "$l" ]; then while IFS= read -r e; do rm -rf -- "$e" 2>/dev/null || rc=1; done <<<"$l"; fi
-      return 0 ;;
+    caches) disk_caches_list | disk_rm_list "$HOME/Library/Caches" ;;
     worktrees-merged)
       local l wt repo rc=0; l="$(disk_done_worktrees named)"
       # Clean as git sees it, but .env and other ignored files go to the backup folder first, as for old worktrees.
@@ -761,7 +751,7 @@ disk_main() {
         # On also turns on the automatic run below the free-space limit; off turns that off again only when on did it.
         on|off) mkdir -p "$CONFIG_DIR"; [ -f "$CONFIG_DIR/disk.json" ] || echo '{}' > "$CONFIG_DIR/disk.json"
           jq --argjson v "$([ "$2" = on ] && echo true || echo false)" '.autoAll = $v | if $v then (if .auto == true then . else .auto = true | .autoByAll = true end) else (if .autoByAll then .auto = false else . end) | del(.autoByAll) end' "$CONFIG_DIR/disk.json" > "$CONFIG_DIR/disk.json.new" && mv -f "$CONFIG_DIR/disk.json.new" "$CONFIG_DIR/disk.json"
-          [ "$2" = on ] && echo "On: once a day, and when space runs low, the perf agent also deletes old Claude transcripts, unused worktrees (changes and .env backed up), node_modules of idle projects, old logs and Mail attachment copies, and moves installers older than 14 days to the Trash." || echo "Off: those go only by click."
+          [ "$2" = on ] && echo "On: once a day, and when space runs low, the perf agent also deletes old Claude transcripts (kept packed for 7 days), unused and merged worktrees (changes and .env backed up), node_modules of idle projects, idle extra clones of a repo (bundle first), old logs and Mail attachment copies, and moves old app copies and installers older than 14 days to the Trash. What goes where: docs/CLI.md, Disk." || echo "Off: those go only by click."
           return 0 ;;
         *) die "Usage: deploys disk auto-all [on|off]" ;;
       esac ;;

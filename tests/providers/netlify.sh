@@ -262,6 +262,9 @@ expect "has: gives the id" "$(netlify_has blog)" "site-blog"
 out="$(netlify_cancel shop d-shop-3)"
 expect "cancel: posted" "$(calls 'curl POST .*/deploys/d-shop-3/cancel')" 1
 has "cancel: said" "$out" "canceled"
+posts="$(calls 'curl POST')"
+expect "rollback target: the ready deploy before the live one" "$(netlify_rollback_target shop | jq -c '[.id, .sha, .createdAt, .wasLive, .liveId]')" '["d-shop-1","1111111",1793523600,true,"d-shop-2"]'
+expect "rollback target: reads only" "$(calls 'curl POST')" "$posts"
 out="$(netlify_rollback shop)"; rc=$?
 expect "rollback: exit 0" "$rc" 0
 expect "rollback: restores the ready deploy before the live one" "$(calls 'curl POST .*/sites/site-shop/deploys/d-shop-1/restore')" 1

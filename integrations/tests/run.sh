@@ -571,6 +571,24 @@ DEPLOYS_NOTIFY_PRIORITY=urgent DEPLOYS_NOTIFY_URL='https://api.day.app/devkey1' 
 expect "notify: Bark urgent is timeSensitive" "$(jq -r .level "$tmp/curl.body")" timeSensitive
 expect "notify: the Bark device key goes on stdin" "$(head -n 1 "$tmp/curl.stdin"):$(grep -c devkey1 "$tmp/curl.args")" 'url = "https://api.day.app/devkey1":0'
 DEPLOYS_NOTIFY_PRIORITY=loud DEPLOYS_NOTIFY_URL='https://api.day.app/devkey1' notify/notify.sh >/dev/null 2>&1; expect "notify: an unknown Bark priority is refused" "$?" 1
+# PagerDuty: one incident per project, opened by a failed deploy and resolved by the next live one; the key from the environment.
+expect "notify: PagerDuty by host" "$(webhook_format 'https://events.eu.pagerduty.com/v2/enqueue')" pagerduty
+pd() { DEPLOYS_PAGERDUTY_KEY="${PK-0123456789abcdef0123456789abcdef}" DEPLOYS_NOTIFY_URL='https://events.pagerduty.com/v2/enqueue' notify/notify.sh "$@"; }
+printf '%s' '{"project":"app-web","status":"failed","platform":"vercel","commit":"abc1234","url":"https://example.test/d/1"}' > "$tmp/pd-failed.json"
+printf '%s' '{"project":"app-web","status":"live"}' > "$tmp/pd-live.json"
+printf '%s' '{"project":"app-web","status":"building"}' > "$tmp/pd-building.json"
+pd --event "$tmp/pd-failed.json" >/dev/null
+expect "notify: PagerDuty failed opens an incident for the project" "$(jq -c '[.routing_key, .event_action, .dedup_key, .payload.severity, .payload.component, .payload.custom_details.Commit, .links[0].href]' "$tmp/curl.body")" '["0123456789abcdef0123456789abcdef","trigger","deploy-center/app-web","error","app-web","abc1234","https://example.test/d/1"]'
+pd --event "$tmp/pd-live.json" >/dev/null
+expect "notify: PagerDuty live resolves it" "$(jq -c '[.event_action, .dedup_key]' "$tmp/curl.body")" '["resolve","deploy-center/app-web"]'
+pd --event "$tmp/pd-building.json" >/dev/null
+expect "notify: PagerDuty building is info and touches no incident" "$(jq -c '[.event_action, .payload.severity, has("dedup_key")]' "$tmp/curl.body")" '["trigger","info",false]'
+pd >/dev/null
+expect "notify: a PagerDuty text is an info event with its first line as summary" "$(jq -c '[.event_action, .payload.severity, (.payload.summary | startswith("Deploy Center")), (.payload.summary | contains("\n"))]' "$tmp/curl.body")" '["trigger","info",true,false]'
+case "$(pd --dry-run --event "$tmp/pd-failed.json")" in *0123456789abcdef*) fail "notify: a PagerDuty dry run does not print the key" printed ;; *) ok "notify: a PagerDuty dry run does not print the key" ;; esac
+expect "notify: the PagerDuty key is not an argument" "$(grep -c 0123456789abcdef "$tmp/curl.args")" 0
+PK='' pd >/dev/null 2>&1; expect "notify: PagerDuty without its key is refused" "$?" 1
+PK='key with spaces' pd >/dev/null 2>&1; expect "notify: a PagerDuty key that is no key is refused" "$?" 1
 # --test: one message per target, named by format and host only; deploys is never called.
 out="$(DEPLOYS="$tmp/no-such-deploys" DEPLOYS_NOTIFY_URLS='https://hooks.slack.com/services/T0/B0/sekret1,https://ntfy.sh/topic' notify/notify.sh --test 2>&1)"; rc=$?
 expect "notify --test: every target ok, without deploys" "$rc:$out" $'0:target 1 (slack, hooks.slack.com): ok\ntarget 2 (ntfy, ntfy.sh): ok'
@@ -716,6 +734,29 @@ out="$(DEPLOYS="$tmp/bin/pp-deploys" push "refs/heads/main $s1 refs/heads/main $
 contains "pre-push: every platform from list --json (cloudflare)" "$out" "cloudflare  cf  (production, branch main)"
 out="$(FAKE_NO_LIST=1 push "refs/heads/main $s1 refs/heads/main $z" https://github.com/me/site.git)"
 contains "pre-push: a CLI without list falls back to vercel and render" "$out" "vercel  site  (production, branch main)"
+
+# --- hooks/install.sh: installs, keeps a hook that was there (runs it first), takes itself out again ---
+git init -q "$tmp/irepo"; ih="$tmp/irepo/.git/hooks"
+printf '#!/bin/bash\ncat > "%s"; echo "own $*" >> "%s"; exit "${OWN_RC:-0}"\n' "$tmp/own.stdin" "$tmp/own.log" > "$ih/pre-push"; chmod +x "$ih/pre-push"
+out="$(hooks/install.sh "$tmp/irepo" 2>&1)"; rc=$?
+expect "hooks install: the earlier hook is kept as pre-push.local" "$rc:$(grep -c 'own ' "$ih/pre-push.local")" "0:1"
+contains "hooks install: says so" "$out" "kept as pre-push.local"
+expect "hooks install: ours is in place, executable" "$(grep -c 'pre-push — before a push' "$ih/pre-push"):$([ -x "$ih/pre-push" ] && echo x)" "1:x"
+ipush() { (cd "$tmp/irepo" && printf '%s\n' "$1" | DEPLOYS="$tmp/no-such-deploys" "$ih/pre-push" origin git@github.com:me/site.git 2>&1); echo "exit=$?"; }
+: > "$tmp/own.log"; out="$(ipush "refs/heads/main $s1 refs/heads/main $z")"
+expect "hooks install: the kept hook runs first with the arguments and the refs" "$out|$(cat "$tmp/own.log")|$(cat "$tmp/own.stdin")" "exit=0|own origin git@github.com:me/site.git|refs/heads/main $s1 refs/heads/main $z"
+out="$(OWN_RC=3 ipush "refs/heads/main $s1 refs/heads/main $z")"
+expect "hooks install: the kept hook's no stops the push" "$out" "exit=3"
+hooks/install.sh "$tmp/irepo" >/dev/null 2>&1
+expect "hooks install: a second run updates ours and keeps the kept one" "$?:$(grep -c 'own ' "$ih/pre-push.local")" "0:1"
+out="$(hooks/install.sh "$tmp/irepo" --uninstall 2>&1)"
+expect "hooks uninstall: the earlier hook is back" "$(grep -c 'own ' "$ih/pre-push"):$([ -e "$ih/pre-push.local" ] && echo kept || echo gone)" "1:gone"
+out="$(hooks/install.sh "$tmp/irepo" --uninstall 2>&1)"; contains "hooks uninstall: someone else's hook is left alone" "$out" "not Deploy Center's"
+git init -q "$tmp/hrepo"; git -C "$tmp/hrepo" config core.hooksPath .husky
+out="$(hooks/install.sh "$tmp/hrepo" 2>&1)"; rc=$?
+expect "hooks install: with core.hooksPath nothing is changed" "$rc:$([ -e "$tmp/hrepo/.husky/pre-push" ] && echo made || echo none)" "1:none"
+contains "hooks install: and it says which line to add" "$out" 'hooks/pre-push" "$@"'
+hooks/install.sh "$tmp/no-such-repo" >/dev/null 2>&1; expect "hooks install: not a repository" "$?" 1
 
 # --- status page ---
 # A stand-in curl for the site check: up for *.up.test, a 503 otherwise. The journal mixes kinds
@@ -1022,6 +1063,47 @@ GH
   GH_FAIL=1 CHANGED='[]' comment; expect "action comment: a failed write warns, does not fail" "$?:$(grep -c '::warning::comment-on-pr' "$tmp/comment.out")" "0:1"
   PR_NUMBER=x CHANGED='[]' comment; expect "action comment: no pull request number writes nothing" "$?:$(grep -c POST "$tmp/gh.log")" "0:0"
   expect "action comment: only when asked, and not for setup" "$(step comment if)" "\${{ !cancelled() && inputs.comment-on-pr == 'true' && inputs.deploy != 'setup' && steps.changed.outputs.skipped != 'true' && (github.event.pull_request.number || github.event.issue.number) != '' }}"
+  # notify-url: one message per started or failed project, to a stand-in curl that logs each call.
+  step notify > "$tmp/notify-step.sh"
+  mkdir -p "$tmp/nfbin" "$tmp/nfrt"
+  cat > "$tmp/nfbin/curl" <<'CURL'
+#!/bin/bash
+cat >> "$NF_LOG"; for a in "$@"; do case "$a" in @*) cat "${a#@}" >> "$NF_LOG"; echo >> "$NF_LOG" ;; esac; done
+[ -z "${NF_FAIL:-}" ] || exit 22
+exit 0
+CURL
+  chmod +x "$tmp/nfbin/curl"
+  REPO='*' RUNNER_TEMP="$tmp/nfrt" run_step deploy.sh
+  expect "action notify: the deploy step keeps every record" "$(jq -c 'map(.action)' "$tmp/nfrt/deploys-result.json")" '["started","started"]'
+  nf() { : > "$tmp/nf.log"; PATH="$tmp/nfbin:$PATH" NF_LOG="$tmp/nf.log" RUNNER_TEMP="$tmp/nfrt" ACTION_PATH="$here/action" \
+      COMMIT=0123456789abcdef0123456789abcdef01234567 ACTOR="${NF_ACTOR-dev-one}" RUN_URL=https://github.com/me/app/actions/runs/9 \
+      bash "$tmp/notify-step.sh" > "$tmp/nf.out" 2>&1; }
+  NOTIFY_URL='https://hooks.slack.com/services/T0/B0/sekret-nf' STATES='{"app-web":"ready","api":"failed"}' nf
+  expect "action notify: two messages, the step passes" "$?:$(grep -c '^url = ' "$tmp/nf.log")" "0:2"
+  contains "action notify: a build that went live" "$(cat "$tmp/nf.log")" 'app-web is Live'
+  contains "action notify: a failed build" "$(cat "$tmp/nf.log")" 'api is Failed'
+  contains "action notify: the commit" "$(cat "$tmp/nf.log")" '0123456'
+  contains "action notify: who started it" "$(cat "$tmp/nf.log")" 'dev-one'
+  contains "action notify: the project's own link wins" "$(cat "$tmp/nf.log")" '"url":"https://x"'
+  contains "action notify: else the run" "$(cat "$tmp/nf.log")" 'actions/runs/9'
+  contains "action notify: the URL is masked" "$(cat "$tmp/nf.out")" '::add-mask::https://hooks.slack.com/services/T0/B0/sekret-nf'
+  expect "action notify: the URL is in the log only as a mask" "$(grep -v '::add-mask::' "$tmp/nf.out" | grep -c sekret-nf)" 0
+  NOTIFY_URL='https://hooks.slack.com/services/T0/B0/a, https://ntfy.sh/topic-nf' STATES='' nf
+  expect "action notify: two targets, two messages each" "$(grep -c '^url = ' "$tmp/nf.log")" 4
+  contains "action notify: without wait a start is building" "$(cat "$tmp/nf.log")" 'app-web is Building'
+  NF_ACTOR='github-actions[bot]' NOTIFY_URL='https://ntfy.sh/topic-nf' nf
+  case "$(cat "$tmp/nf.log")" in *'actions[bot]'*) fail "action notify: a login that is not a name is left out" "found" ;; *) ok "action notify: a login that is not a name is left out" ;; esac
+  NF_FAIL=1 NOTIFY_URL='https://ntfy.sh/topic-nf' nf
+  expect "action notify: a failed message warns, does not fail" "$?:$(grep -c '::warning::notify-url: target 1 (ntfy)' "$tmp/nf.out")" "0:2"
+  NOTIFY_URL='http://chat.example.test/hook' nf
+  expect "action notify: an http:// URL is refused with a warning" "$?:$(grep -c '^url = ' "$tmp/nf.log")" "0:0"
+  REPO='*' FAKE_RC=1 RUNNER_TEMP="$tmp/nfrt" run_step deploy.sh
+  NOTIFY_URL='https://ntfy.sh/topic-nf' NOTIFY_FORMAT=plain STATES='{"app-web":"timeout"}' nf
+  contains "action notify: a failed start is told" "$(cat "$tmp/nf.log")" 'api is Failed'
+  contains "action notify: notify-format is used" "$(head -n 2 "$tmp/nf.log" | tail -n 1)" '{"text":'
+  rm -f "$tmp/nfrt/deploys-result.json"; NOTIFY_URL='https://ntfy.sh/topic-nf' nf
+  expect "action notify: no result, no message, no failure" "$?:$(grep -c '^url = ' "$tmp/nf.log")" "0:0"
+  expect "action notify: only after the deploy step ran" "$(step notify if)" "\${{ !cancelled() && inputs.notify-url != '' && (steps.deploy.outcome == 'success' || steps.deploy.outcome == 'failure') }}"
   setup() { : > "$tmp/out"; : > "$tmp/genv"; env GITHUB_ENV="$tmp/genv" GITHUB_PATH="$tmp/gpath" RUNNER_TEMP="$tmp/rt" ACTION_PATH="$here/action" \
       VERCEL_TOKEN="${VT:-}" VERCEL_TEAM="${TEAM:-}" REPOS_JSON="${RJ:-}" CLI_VERSION="${CV:-65.12.1}" WAIT="${WT:-}" PATH="$PATH" bash "$tmp/setup.sh" >/dev/null 2>&1; echo $?; }
   mkdir -p "$tmp/rt"

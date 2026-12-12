@@ -427,15 +427,30 @@ amplify_cancel() {
 # amplify_rollback <project> [<job id>|<sha>]: build an earlier commit again. Without a target,
 # the newest succeeded commit before the live one (a different commit, so it really changes).
 # Amplify has no instant rollback for Git builds: this is a new build and costs build minutes.
+# The build a rollback without a target goes back to: the newest good build of another commit than the
+# live one, with the live one under .live. amplify_rollback_target and amplify_rollback share it.
+AMP_RB_PICK='[.[] | select(.status == "SUCCEED" and (.commitId // "") != "")] as $ok
+  | ($ok[0] // {}) as $live | [$ok[] | select(.commitId != $live.commitId)][0] // empty | . + {live:$live}'
+
+# amplify_rollback_target <project>: the build a rollback rebuilds (reads only), as
+# {id (job id), sha, createdAt (epoch s), wasLive, liveId}. `deploys rollback --dry-run` shows it;
+# amplify_rollback without a target rebuilds the same commit.
+amplify_rollback_target() {
+  local p="$1" jobs t
+  amp_resolve "$p"
+  jobs="$(amp_jobs "$AMP_APP" "$AMP_BRANCH" 50)" || exit 1
+  t="$(echo "$jobs" | jq -c "$AMP_JQ $AMP_RB_PICK"' | {id:(.jobId // null), sha:.commitId,
+    createdAt:((.startTime // .commitTime) | amp_t), wasLive:true, liveId:(.live.jobId // null)}')"
+  [ -n "$t" ] || die "Amplify: no earlier good commit of $p to go back to"
+  printf '%s\n' "$t"
+}
+
 amplify_rollback() {
   local p="$1" target="${2:-}" jobs pick
   amp_resolve "$p"
   jobs="$(amp_jobs "$AMP_APP" "$AMP_BRANCH" 50)" || exit 1
-  pick="$(echo "$jobs" | jq -c --arg t "$target" '
-    [.[] | select(.status == "SUCCEED" and (.commitId // "") != "")] as $ok
-    | if $t == "" then
-        ($ok[0].commitId // null) as $live | [$ok[] | select(.commitId != $live)][0] // empty
-      else [.[] | select(.jobId == $t or ((.commitId // "") | startswith($t)) and $t != "")][0] // empty end')"
+  if [ -z "$target" ]; then pick="$(echo "$jobs" | jq -c "$AMP_RB_PICK")"
+  else pick="$(echo "$jobs" | jq -c --arg t "$target" '[.[] | select(.jobId == $t or ((.commitId // "") | startswith($t)) and $t != "")][0] // empty')"; fi
   if [ -z "$pick" ]; then
     [ -n "$target" ] && [[ "$target" =~ ^[0-9a-fA-F]{7,40}$ ]] && pick="{\"commitId\":\"$target\"}"
     [ -n "$pick" ] || die "Amplify: ${target:+no build $target of $p, and }no earlier good commit of $p to go back to"

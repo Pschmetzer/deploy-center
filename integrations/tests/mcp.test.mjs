@@ -800,6 +800,7 @@ check("the flag adds deploy and rollback", all.some((t) => t.name === "deploys_d
 check("write tools say to ask the human first", all.filter((t) => /deploy$|rollback$/.test(t.name)).every((t) => /ask the human/i.test(t.description)));
 check("write tools are marked destructive", all.filter((t) => /deploy$|rollback$/.test(t.name)).every((t) => t.annotations?.destructiveHint === true));
 check("instructions say ask first", /ask the human first/.test(info2?.instructions ?? ""), info2?.instructions);
+check("instructions name the freeze and secrets checks before a deploy", /deploys_freeze/.test(info2?.instructions ?? "") && /deploys_secrets/.test(info2?.instructions ?? ""), info2?.instructions);
 
 writeFileSync(calls, "");
 r = await s.call("deploys_deploy", { project: "app-web" });

@@ -90,7 +90,7 @@ einen Hook, aber noch keine bestätigte Regel hat, außer `DEPLOYS_NO_GITHUB` is
 | Einen bestimmten Commit deployen (`--sha`) | nein: Ein Build-Hook kann keinen Commit wählen |
 | Vorschau-Deploys von hier | nein |
 | Ein Deploy abbrechen | ja |
-| Zurückrollen | ja: stellt das fertige Produktions-Deploy vor dem aktuellen wieder her. Das baut nicht und kostet deshalb keine Build-Credits. |
+| Zurückrollen | ja: stellt das fertige Produktions-Deploy vor dem aktuellen wieder her. Das baut nicht und kostet deshalb keine Build-Credits. `deploys rollback <site> --dry-run` nennt dieses Deploy vorher und ändert nichts. |
 | Build-Log | nein: Die REST-API von Netlify liefert es nicht. `deploys logs` zeigt den Zustand, die Fehlermeldung und einen Link zum Log im Dashboard. |
 
 Builds, die die Regel übersprungen hat, erscheinen bei Netlify als abgebrochen ("no content
