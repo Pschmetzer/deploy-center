@@ -131,13 +131,16 @@ d="$tmp/detect"; mkdir -p "$d"
 printf '{"scripts":{"build":"vite build","typecheck":"tsc -b","test":"vitest","dev":"vite"}}' > "$d/package.json"; : > "$d/package-lock.json"
 expect "detect: typecheck, test, build in order" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .run)" \
   "export npm_config_engine_strict=false; npm run typecheck && CI=1 npm run test && npm run build"
-expect "detect: npm ci with a lockfile" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .install)" "npm_config_engine_strict=false npm ci"
+expect "detect: npm ci with a lockfile" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .install)" "npm_config_engine_strict=false; npm ci"
 printf '{"scripts":{"test":"echo \\"Error: no test specified\\" && exit 1"}}' > "$d/package.json"
 expect "detect: the npm placeholder test is no check: merged when clean" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .run)" true
-rm -f "$d/package.json"
+rm -f "$d/package.json"; mkdir -p "$d/web"; printf '{"scripts":{"build":"vite build"}}' > "$d/web/package.json"
+expect "detect: a folder's package.json without one in the root" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .run)" \
+  "export npm_config_engine_strict=false; (cd web && npm run build)"
+rm -rf "$d/web"
 expect "detect: nothing to run: merged when clean" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .run)" true
 : > "$d/Package.swift"
-expect "detect: Swift" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .run)" "swift build && swift test"
+expect "detect: Swift" "$(bash -c '. lib/prscheck.sh; prscheck_detect "$1"' _ "$d" | jq -r .run)" "export npm_config_engine_strict=false; swift build && swift test"
 
 # A red pull request: Claude fixes it on its branch with a new commit; nothing is closed, the branch keeps its history.
 br feat/red2 broken.txt

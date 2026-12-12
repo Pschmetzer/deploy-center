@@ -85,7 +85,7 @@ prscheck_tree() {  # <dir> <base> <rows json array> <k>
 prscheck_exec() {  # <dir> <cfg json>
   local dir="$1" run install lock_now lock_was
   run="$(jq -r .run <<<"$2")"; install="$(jq -r '.install // ""' <<<"$2")"
-  lock_now="$(cd "$dir" && cat package-lock.json pnpm-lock.yaml yarn.lock bun.lock 2>/dev/null | shasum | cut -c1-12)"
+  lock_now="$(cd "$dir" && cat package-lock.json pnpm-lock.yaml yarn.lock bun.lock */package-lock.json */pnpm-lock.yaml */yarn.lock 2>/dev/null | shasum | cut -c1-12)"
   lock_was="$(cat "$dir.lock" 2>/dev/null)"
   {
     echo "== $(date '+%F %T') $(git -C "$dir" log -1 --format=%h)"
@@ -190,22 +190,19 @@ prscheck_run() {  # <dry> <report json>: every repo with a local check and waiti
   jq -e '.settings.localCheck | length > 0' <<<"$2" >/dev/null 2>&1 || return 0
   if [ -z "$1" ] && ! jq -e '.settings.autoMerge' <<<"$2" >/dev/null; then return 0; fi
   for repo in $(jq -r '[.prs[] | select(.state == "queued") | .repo] | unique | .[]' <<<"$2"); do
+    touch "$CONFIG_DIR/locks/prs" 2>/dev/null || true  # a long pass keeps its lock: lock_clear_stale goes by age
     prscheck_repo "$1" "$repo" "$2"
   done
 }
 
-# The check of a repo, read from its files: what a person would run before merging. Prints {run, install} or nothing
-# (not a Node project, or no script worth running). typecheck, lint, test and build, in that order, those that exist.
-prscheck_detect() {  # <dir>
-  local d="$1" pm="npm" install run="" s
-  if [ ! -f "$d/package.json" ]; then
-    if [ -f "$d/Package.swift" ]; then jq -nc '{run: "swift build && swift test", install: ""}'
-    elif grep -qE '^test:' "$d/Makefile" 2>/dev/null; then jq -nc '{run: "make test", install: ""}'
-    elif { [ -f "$d/pyproject.toml" ] || [ -f "$d/requirements.txt" ]; } && ls "$d"/tests/test_*.py "$d"/test_*.py >/dev/null 2>&1; then
-      jq -nc '{run: "python3 -m pytest -q", install: ""}'
-    else jq -nc '{run: "true", install: "", none: true}'; fi   # nothing to run: merged once it merges cleanly
-    return 0
-  fi
+# The check of a repo, read from its files: what a person would run before merging. Prints {run, install}; run is
+# "true" (with none: true) when there is nothing to run, so the pull request is merged once it merges cleanly.
+# Node (package.json: typecheck, lint, test, build, in that order, those that exist; in the root or, without one, in
+# up to four first-level folders), Swift (Package.swift), a Makefile with `test`, Python tests (pytest), all found.
+prscheck_node() {  # <dir> <sub or ""> : two lines, the run and the install part, or nothing
+  local d="$1/${2:-.}" pm=npm install run="" s cd=""
+  [ -f "$d/package.json" ] || return 0
+  [ -z "$2" ] || cd="cd $2 && "
   if [ -f "$d/pnpm-lock.yaml" ]; then pm=pnpm; install="pnpm install --frozen-lockfile"
   elif [ -f "$d/yarn.lock" ]; then pm=yarn; install="yarn install --frozen-lockfile"
   elif [ -f "$d/bun.lock" ] || [ -f "$d/bun.lockb" ]; then pm=bun; install="bun install --frozen-lockfile"
@@ -216,9 +213,31 @@ prscheck_detect() {  # <dir>
     # vitest/jest in watch mode would never end: run them once.
     case "$s" in test) run="$run${run:+ && }CI=1 $pm run test" ;; *) run="$run${run:+ && }$pm run $s" ;; esac
   done
-  [ -n "$run" ] || { jq -nc '{run: "true", install: "", none: true}'; return 0; }
+  [ -n "$run" ] || return 0
+  if [ -n "$2" ]; then printf '(%s%s)\n(%s%s)\n' "$cd" "$run" "$cd" "$install"; else printf '%s\n%s\n' "$run" "$install"; fi
+}
+prscheck_detect() {  # <dir>
+  local d="$1" runs=() installs=() out sub n=0
+  if [ -f "$d/package.json" ]; then
+    out="$(prscheck_node "$d" "")"; [ -z "$out" ] || { runs+=("$(sed -n 1p <<<"$out")"); installs+=("$(sed -n 2p <<<"$out")"); }
+  else
+    for sub in "$d"/*/package.json; do
+      [ -f "$sub" ] && [ "$n" -lt 4 ] || continue
+      sub="$(basename "$(dirname "$sub")")"; case "$sub" in node_modules|docs|examples|fixtures|test|tests) continue ;; esac
+      out="$(prscheck_node "$d" "$sub")"; [ -n "$out" ] || continue
+      runs+=("$(sed -n 1p <<<"$out")"); installs+=("$(sed -n 2p <<<"$out")"); n=$((n + 1))
+    done
+  fi
+  [ -f "$d/Package.swift" ] && runs+=("swift build && swift test")
+  grep -qE '^test:' "$d/Makefile" 2>/dev/null && [ ! -f "$d/package.json" ] && runs+=("make test")
+  if { [ -f "$d/pytest.ini" ] || [ -f "$d/pyproject.toml" ] || [ -f "$d/requirements.txt" ]; } \
+     && { ls "$d"/tests/test_*.py "$d"/test_*.py "$d"/*/tests/test_*.py >/dev/null 2>&1; }; then runs+=("python3 -m pytest -q -x"); fi
+  if [ "${#runs[@]}" -eq 0 ]; then jq -nc '{run: "true", install: "", none: true}'; return 0; fi
+  local run="" install="" x
+  for x in "${runs[@]}"; do run="$run${run:+ && }$x"; done
+  for x in ${installs[@]+"${installs[@]}"}; do install="$install${install:+ && }$x"; done
   # A newer Node than the repo names (engines) is fine for a check; npm must not refuse to install for it.
-  jq -nc --arg r "export npm_config_engine_strict=false; $run" --arg i "npm_config_engine_strict=false $install" '{run: $r, install: $i}'
+  jq -nc --arg r "export npm_config_engine_strict=false; $run" --arg i "${install:+npm_config_engine_strict=false; }$install" '{run: $r, install: $i}'
 }
 
 # deploys prs check auto [--dry-run]: every repo you pushed to in the last 30 days (yours and your organisations')
@@ -239,6 +258,9 @@ $(gh repo list "$owner" --limit 300 --no-archived --json nameWithOwner,pushedAt 
     base="$(gh api "repos/$repo" --jq .default_branch </dev/null 2>/dev/null)" || { echo "  $repo: GitHub did not answer"; continue; }
     dir="$(prscheck_clone "$repo" "$base")" || { echo "  $repo: could not clone"; continue; }
     git -C "$dir" checkout -q -f --detach "refs/remotes/origin/$base" </dev/null >/dev/null 2>&1
+    if [ -n "$(ls "$dir/.github/workflows/"*.y*ml 2>/dev/null)" ] && [ "$(gh api "repos/$repo" --jq .private </dev/null 2>/dev/null)" = false ]; then
+      echo "  $repo: public with its own CI (free there); merged when that is green"; continue
+    fi
     cfg="$(prscheck_detect "$dir")"
     if jq -e '.none' <<<"$cfg" >/dev/null; then echo "  $repo: nothing to run; merged once it merges cleanly"
     else echo "  $repo: $(jq -r .run <<<"$cfg" | sed 's/^export npm_config_engine_strict=false; //')"; fi
