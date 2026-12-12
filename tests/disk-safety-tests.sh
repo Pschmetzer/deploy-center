@@ -60,7 +60,8 @@ expect "transcripts: the old session goes, memory stays" "$(there "$P/s1.jsonl")
 a="$(find "$DEPLOYS_CONFIG/disk/backup/transcripts" -name 'transcripts-*.tar.gz' | head -n 1)"
 tar -xzf "$a" -C "$HOME/.claude/projects"
 expect "transcripts: brought back from the archive" "$(cat "$P/s1.jsonl" "$P/s1/subagents/a.jsonl" | tr '\n' ' ')" "one two "
-mv "$a" "${a%/*}/transcripts-20200101-000000-1-1.tar.gz"; a="${a%/*}/transcripts-20200101-000000-1-1.tar.gz"  # a name of another run old "$a"; disk_run_step transcripts >/dev/null 2>&1
+mv "$a" "${a%/*}/transcripts-20200101-000000-1-1.tar.gz"; a="${a%/*}/transcripts-20200101-000000-1-1.tar.gz"  # a name of another run
+old "$a"; disk_run_step transcripts >/dev/null 2>&1
 expect "transcripts: an archive older than 7 days goes" "$(there "$a")" gone
 
 # clear caches says when something stayed.
