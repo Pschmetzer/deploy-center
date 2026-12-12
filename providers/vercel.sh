@@ -458,6 +458,7 @@ vercel_env_names() {
 
 # deployId<TAB>phase<TAB>raw state of one deployment.
 vercel_status() {
+  case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Vercel: \"${2:-}\" is not a deployment id" ;; esac
   vercel_call "/v13/deployments/${2:?deployment id}" \
     | jq -r "$VERCEL_PHASE"'"\(.id // .uid)\t\((.readyState // .status) | vphase // "")\t\(.readyState // .status // "?")"'
 }
@@ -482,7 +483,8 @@ vercel_cli_previews() {
 
 vercel_cancel() {
   local out st
-  out="$(vercel_call "/v12/deployments/${2:?deployment id}/cancel" --method PATCH)" || die "Vercel: could not cancel ${2}"
+  case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Vercel: \"${2:-}\" is not a deployment id" ;; esac
+  out="$(vercel_call "/v12/deployments/${2}/cancel" --method PATCH)" || die "Vercel: could not cancel ${2}"
   # The answer is the deployment: one that had already finished was not canceled, whatever the PATCH said.
   st="$(echo "$out" | jq -r '.readyState // .status // empty' 2>/dev/null)"
   case "$st" in
@@ -534,6 +536,7 @@ vercel_logs() {
   case "$n" in ''|*[!0-9]*|0) die "lines must be a number, 1 or more";; esac
   [ -n "$d" ] || d="$(vercel_call "/v6/deployments?app=$p&limit=1&target=production" | jq -r '.deployments[0].uid // empty')"
   [ -n "$d" ] || die "No deployment of $p"
+  case "$d" in *[!A-Za-z0-9_-]*) die "Vercel: \"$d\" is not a deployment id" ;; esac
   vercel_call "/v3/deployments/$d/events?builds=1&direction=backward&limit=2000" \
     | jq -r --argjson n "$n" 'sort_by(.created) | map(.payload.text // .text // "" | select(test("\\S"))) | .[-$n:][]'
 }
@@ -635,6 +638,7 @@ vercel_cli_deploy() {
 }
 
 vercel_cli_status() {
+  case "${1:-}" in ''|*[!A-Za-z0-9_-]*) die "Usage: deploys vercel status <deployment id>" ;; esac
   vercel_call "/v13/deployments/${1:?deployment id}" \
     | jq '{id, url:("https://" + .url), state:(.readyState // .status), error:(.errorMessage // null)}'
 }

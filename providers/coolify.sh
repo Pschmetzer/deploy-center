@@ -430,6 +430,7 @@ coolify_deploy_json() {
 # coolify_status_json [<app>] <deployment-uuid>
 coolify_status_json() {
   local d="${2:-$1}" out base
+  case "$d" in ''|*[!A-Za-z0-9_-]*) die "Coolify: \"$d\" is not a deployment id" ;; esac
   base="$(coolify_base)" || die "Coolify: no instance configured"
   out="$(coolify_call GET "/deployments/$d")" || die "Coolify: could not read deployment $d"
   echo "$out" | jq --arg base "$base" "$COOLIFY_JQ"'deploy_out'
@@ -446,7 +447,7 @@ coolify_latest_json() {
 
 # The contract (watch, deploy --wait): deployId<TAB>phase<TAB>state, "none" when there is none.
 # The JSON stays in coolify_status_json/_latest_json, and `deploys coolify status|latest` prints it.
-COOLIFY_TSV='if . == null then "none\t\t?" else "\(.id // "none")\t\(.phase // "")\t\(.state // .status // .phase // "?")" end'
+COOLIFY_TSV='if . == null then "none\t\tnone" else "\(.id // "none")\t\(.phase // "")\t\(.state // .status // .phase // "?")" end'
 # A deploy asked for by id that comes back empty is an error, not "no deploy" (`watch` would stop at "none").
 coolify_status() { local j; j="$(coolify_status_json "$@")" || return 1; [ -n "$j" ] || { echo "Coolify: no answer for the deployment" >&2; return 1; }; printf '%s\n' "$j" | jq -r "$COOLIFY_TSV"; }
 coolify_latest() { local j; j="$(coolify_latest_json "$@")" || return 1; printf '%s\n' "${j:-null}" | jq -r "$COOLIFY_TSV"; }
@@ -476,6 +477,7 @@ coolify_history() {
 # coolify_cancel [<app>] <deployment-uuid>
 coolify_cancel() {
   local d="${2:-$1}"
+  case "$d" in ''|*[!A-Za-z0-9_-]*) die "Coolify: \"$d\" is not a deployment id" ;; esac
   coolify_call POST "/deployments/$d/cancel" >/dev/null || die "Coolify: could not cancel $d"
   jq -nc --arg d "$d" '{id:$d, state:"cancelled-by-user", phase:"canceled", message:"Coolify: deployment \($d) canceled"}'
 }
@@ -531,6 +533,7 @@ coolify_logs() {
     d="$(coolify_latest_json "$app" | jq -r '.id // empty')"
     [ -n "$d" ] || die "Coolify: $app has no deployments yet"
   fi
+  case "$d" in *[!A-Za-z0-9_-]*) die "Coolify: \"$d\" is not a deployment id" ;; esac
   out="$(coolify_call GET "/deployments/$d")" || die "Coolify: could not read deployment $d"
   echo "$out" | jq -e 'has("logs") and .logs != null' >/dev/null \
     || die "Coolify sent no build log for $d: give the token the read:sensitive permission"
