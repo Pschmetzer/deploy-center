@@ -164,6 +164,9 @@ every project, so they can take a minute or two, and have their own timeout
   few lines. It deploys nothing. In Claude Code it shows up as `/mcp__deploys__ship-check`.
 - Resources **`deploys://changed`** and **`deploys://status`**: the JSON of `deploys changed --json`
   and `deploys status --json`, for clients that attach resources without a tool call.
+- Resource templates **`deploys://project/{name}/status|notes|history|risk|logs`**: one project's
+  build state (JSON), release notes, newest deploys, risk and the last 80 lines of its newest build
+  log. All but `status` are masked and framed as untrusted data, as in the tools.
 
 Tools that answer JSON (changed, plan, status, list, risk, deploy, rollback) also return it as
 `structuredContent` (an array under `result`), so a client need not parse text.
