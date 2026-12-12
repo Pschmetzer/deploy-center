@@ -289,6 +289,10 @@ amp cancel Shop 9 >/dev/null
 has "cancel: a given job" "$(grep stop-job "$CALLS")" "--job-id 9"
 
 # --- rollback ---
+routes "${STD[@]}"
+expect "rollback target: the newest good build of another commit than the live one" \
+  "$(bash -c 'set -euo pipefail; . providers/amplify.sh; amplify_rollback_target "$1"' _ Shop | jq -c '[.id, .sha, .createdAt, .wasLive, .liveId]')" '["8","aaaa111",1767085200,true,"11"]'
+expect "rollback target: starts nothing" "$(calls start-job)" 0
 rm -rf "$DEPLOYS_CONFIG/locks"
 routes "${STD[@]}" "amplify start-job d1shop0001 start-job-sha.json"
 out="$(amp rollback Shop 2>"$tmp/err")"; rc=$?
