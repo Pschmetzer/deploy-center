@@ -11,6 +11,8 @@
 # refused (open scan PR, daily cap) leaves its findings for the next night. New leaks are only
 # reported: a key is rotated, not fixed. One notification at the end, none when nothing is new.
 # Nothing is merged or deployed. See docs/SCAN.md.
+# shellcheck source=lib/x-joblock.sh
+declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
 NIGHTLY_LABEL="app.deploycenter.nightly"
 NIGHTLY_FILE="$CONFIG_DIR/nightly.json"             # settings: {at, fix, skip, review, reviewDay}
 NIGHTLY_MAX_SCANS="${DEPLOYS_NIGHTLY_MAX_SCANS:-2}"
@@ -83,13 +85,8 @@ ng_scan() {
   if [ "$rc" = 0 ]; then echo "$out" | tail -n 1; else echo "$out" | grep 'Error:' | tail -n 1 | sed 's/^.*Error:[^ ]* *//' | cut -c1-200; fi
   return "$rc"
 }
-ng_lock() {
-  local d="$CONFIG_DIR/locks/nightly"; mkdir -p "$CONFIG_DIR/locks"
-  # A run lasts hours at most (two scans of 90 minutes each, plus the checks): older than 6 h is stale.
-  lock_clear_stale "$d" 21600
-  mkdir "$d" 2>/dev/null
-}
-ng_unlock() { rmdir "$CONFIG_DIR/locks/nightly" 2>/dev/null || true; }
+ng_lock() { mkdir -p "$CONFIG_DIR/locks"; job_lock "$CONFIG_DIR/locks/nightly"; }
+ng_unlock() { job_unlock "$CONFIG_DIR/locks/nightly"; }
 
 # ---------- The weekly review: Claude looks at last week's changes only ----------
 # On the review day (or while a repo's review waits), each repo whose branch moved since its last
@@ -241,7 +238,7 @@ nightly_run() {
 }
 # nightly_start: one run in the background (the app's "Run now"); it outlives the window.
 nightly_start() {
-  [ ! -d "$CONFIG_DIR/locks/nightly" ] || die "a nightly run is in progress already"
+  ! job_locked "$CONFIG_DIR/locks/nightly" || die "a nightly run is in progress already"
   mkdir -p "$SCAN_DIR/logs"; nohup "$SELF" nightly run > "$SCAN_DIR/logs/nightly-$(date +%s).out" 2>&1 &
   echo "The nightly check runs in the background. You get a notification when something is new."
 }

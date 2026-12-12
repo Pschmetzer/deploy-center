@@ -88,6 +88,10 @@ A pull request the check fails is never closed and never force-pushed. Claude on
 branch, fixes what the check found and pushes a normal commit; the next pass checks it again. When that does not work
 it is tried again once the base or the branch moves, at most three times a day per pull request.
 
+The command runs the pull request's code, so it gets the environment Claude gets: no tokens or API keys of your shell
+(a test that needs one reads it from a file of its own). What the Mac's keychain gives any program stays reachable. Git
+in the kept clone runs no hooks of the repo.
+
 The statuses API is free. To keep sessions and people from merging around the check, require the status
 `deploy-center/verify` on the base branch (Settings > Rules > Rulesets, "Require status checks to pass", without
 "up to date"). It needs `set autoMerge on` and the schedule, and it pauses with the load brake like the rest.

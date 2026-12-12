@@ -82,6 +82,15 @@ sed -i.bak 's|GraphQL: At least 1 approving review is required (mergePullRequest
 cli prs run --yes >/dev/null; cli prs run --yes >/dev/null; cli prs run --yes >/dev/null
 expect "unknown error: tried twice, then held" "$(builds):$(grep -c 'pr merge 2 ' "$tmp/gh.log")" 2:2
 
+# The check runs without this shell's tokens, and git in the kept clone runs no hook (a husky hooksPath, say).
+br feat/env env.txt; answer 4:feat/env
+clone="$(echo "$DEPLOYS_CONFIG"/prscheck/*app)"
+printf '#!/bin/sh\ntouch "%s/hook-ran"\n' "$tmp" > "$clone/.git/hooks/post-checkout"; chmod +x "$clone/.git/hooks/post-checkout"
+cli prs check acme/app 'echo "token=${FAKE_API_TOKEN:-none} key=${ANTHROPIC_API_KEY:-none}" > "$HOME/env-seen"' >/dev/null
+FAKE_API_TOKEN=abc ANTHROPIC_API_KEY=abc cli prs run --yes >/dev/null
+expect "check env: no token, no API key" "$(cat "$HOME/env-seen" 2>/dev/null)" "token=none key=none"
+expect "clone: no hook runs" "$([ -e "$tmp/hook-ran" ] && echo ran || echo not)" not
+
 # Which line of the log names the failure.
 PRS_FILE=/dev/null CONFIG_DIR="$tmp/config" . lib/prscheck.sh
 printf '0 errors so far\nnpm warn error-prone package\n FAIL  tests/a.test.ts > adds\nnote: done\n' > "$tmp/x.log"
