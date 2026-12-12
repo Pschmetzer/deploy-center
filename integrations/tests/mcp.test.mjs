@@ -1,7 +1,7 @@
 // Tests for integrations/mcp/server.mjs, run from integrations/tests/run.sh.
 // A plain JSON-RPC client over stdio talks to the server; the server runs the stand-in
 // `deploys` from run.sh (DEPLOYS_BIN), which logs each call to $FAKE_MCP_CALLS. No network.
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -740,6 +740,17 @@ s.stop();
   try { ab = JSON.parse(inner(all.text) ?? "null"); } catch { /* below */ }
   check("journal search: no half record from the cut", ab?.entries?.every((e) => /^20[0-9]{2}-/.test(e.at) && e.platform === "vercel"), all.text.slice(0, 400));
   s.stop();
+}
+
+// A CLI that exited but left a child holding its stdout: the call ends with the exit code, not at the timeout.
+{
+  s = start({ FAKE_LEFTOVER: "1", DEPLOYS_MCP_TIMEOUT: "10" });
+  await s.init();
+  const t0 = Date.now();
+  const lo = await s.call("deploys_journal_verify");
+  check("a CLI that exited is done even while a child it left holds the output", !lo.error && lo.structured?.linked === 1 && Date.now() - t0 < 6000, `${Date.now() - t0} ms ${lo.text}`);
+  s.stop();
+  try { execFileSync("pkill", ["-f", "^sleep 20.34$"]); } catch { /* gone already */ }
 }
 
 // simulate and ledger get their own, longer timeout.
