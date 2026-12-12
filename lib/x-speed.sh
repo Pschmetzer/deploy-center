@@ -7,6 +7,8 @@
 #   deploys speed set deploy|autofix on|off        what follows each round (both on by default while speed is on)
 #   deploys speed set threshold <n>                the auto mode's threshold (50 by default)
 #   deploys speed set workers <n>                  parallel workers (0 = one per CPU core, the default)
+#   deploys speed set loadguard on|off             step back while deploys perf says RED: a quarter of the workers,
+#                                                  heavy work to the cloud or paused; full power again with room (lib/loadguard.sh)
 #   deploys speed tick                             one stretch of rounds (the launchd job app.deploycenter.speed runs it)
 #   deploys speed focus on [--yes] | off | status [--json] | apps <A,B>
 #                                                  make room: quit Claude (and its sessions) until the backlog is worked off,
@@ -21,7 +23,7 @@
 # What `prs run` allows still holds: autoResolve and autoMerge (prs.json) decide what a worker may do at all.
 # Settings: speed.json, state: speed-state.json in the config folder. Sourced by deploys; uses CONFIG_DIR, SELF, job_on,
 # job_off, job_plist, prs_report, prs_brake, prs_conf, job_lock, job_unlock (lib/x-joblock.sh), af_routine, atomic_write, die, die_usage, json.
-# x-command: speed | the speed mode for a PR backlog: parallel merges without a pause, then deploy and autofix | deploys speed on|off|status [--json] | auto on [--threshold N]|auto off | set deploy|autofix on|off | set threshold|workers <n> | focus on [--yes]|off|status
+# x-command: speed | the speed mode for a PR backlog: parallel merges without a pause, then deploy and autofix | deploys speed on|off|status [--json] | auto on [--threshold N]|auto off | set deploy|autofix|loadguard on|off | set threshold|workers <n> | focus on [--yes]|off|status
 
 SPEED_LABEL="app.deploycenter.speed"
 speed_file() { echo "$CONFIG_DIR/speed.json"; }
@@ -36,8 +38,8 @@ speed_conf() {
     | $f + {on: ($f.on == true), since: ($f.since // null),
        auto: {enabled: ($f.auto.enabled == true), threshold: ($f.auto.threshold | if type == "number" and . >= 1 then floor else 50 end)},
        deploy: ($f.deploy != false), autofix: ($f.autofix != false),
-       workers: ($f.workers | if type == "number" and . >= 0 then floor else 0 end)}' 2>/dev/null \
-    || echo '{"on":false,"since":null,"auto":{"enabled":false,"threshold":50},"deploy":true,"autofix":true,"workers":0}'
+       workers: ($f.workers | if type == "number" and . >= 0 then floor else 0 end), loadGuard: ($f.loadGuard == true)}' 2>/dev/null \
+    || echo '{"on":false,"since":null,"auto":{"enabled":false,"threshold":50},"deploy":true,"autofix":true,"workers":0,"loadGuard":false}'
 }
 speed_save() { jq . | atomic_write "$(speed_file)" || die "Could not write $(speed_file)"; }
 speed_state() { { [ -s "$(speed_state_file)" ] && jq -c 'if type == "object" then . else {} end' "$(speed_state_file)" 2>/dev/null; } || echo '{}'; }
@@ -113,15 +115,20 @@ speed_round() {
     (if $a and (.active != true) then .since = $now elif ($a | not) then .since = null else . end)
     | .active = $a | .reason = $r | .backlog = $b | .at = $now | .error = null | .load = {avg: $load, cpus: $cpus, percent: (($load / $cpus * 100) | floor)}'
   if [ "$active" != true ]; then speed_put '.outcome = "inactive"'; echo "speed: $reason"; return 1; fi
-  brake="$(speed_brake)"
+  # The load guard (lib/loadguard.sh): while perf says RED the round goes on with fewer workers and without the load
+  # brake (what is left here is light); memory and swap still stop it.
+  local lg=full; ! declare -F lg_check >/dev/null || lg="$(lg_check)"
+  if [ "$lg" = throttled ]; then brake="$(prs_brake 2>/dev/null || true)"; else brake="$(speed_brake)"; fi
+  speed_put --arg g "$lg" '.loadGuard = $g'
   speed_put --arg b "$brake" '.brake = (if $b == "" then null else $b end) | .outcome = (if $b == "" then .outcome else "brake" end)'
   if [ -n "$brake" ]; then echo "speed: waiting, the Mac is busy ($brake)"; return 1; fi
   repos="$(jq -r '[.prs[]? | select(.state == "ready" or .state == "behind" or .state == "conflict" or .state == "queued" or .state == "draft") | .repo] | unique | .[]' <<<"$report")"
   if [ -z "$repos" ]; then speed_put '.outcome = "nothing"'; echo "speed: nothing to merge or bring up to date"; return 1; fi
   d="$(mktemp -d)"; printf '%s' "$report" > "$d/report.json"
   w="$(speed_workers)"
+  local off=""; if [ "$lg" = throttled ]; then off=1; reason="$reason; load guard: $(lg_workers "$w") of $w workers, heavy work to the cloud or paused"; w="$(lg_workers "$w")"; fi
   echo "speed: $backlog pull requests in $(printf '%s\n' "$repos" | wc -l | tr -d ' ') repos, $w workers ($reason)"
-  printf '%s\n' "$repos" | DEPLOYS_SPEED_DIR="$d" DEPLOYS_PRS_REPORT="$d/report.json" xargs -P "$w" -n 1 bash "$SELF" speed worker
+  printf '%s\n' "$repos" | DEPLOYS_SPEED_DIR="$d" DEPLOYS_PRS_REPORT="$d/report.json" DEPLOYS_PRS_OFFLOAD="$off" xargs -P "$w" -n 1 bash "$SELF" speed worker
   # The workers' attempts and events go into the one state file of deploys prs (the app and `deploys prs` read it).
   main="$CONFIG_DIR/prs-state.json"
   for f in "$d"/*__*.json; do
@@ -192,8 +199,9 @@ speed_tick() {
 speed_status_json() {
   local now sch=false; now="$(speed_now)"
   [ -f "$(job_plist "$SPEED_LABEL")" ] && sch=true
-  jq -n --argjson c "$(speed_conf)" --argjson s "$(speed_state)" --argjson now "$now" --argjson sch "$sch" --argjson w "$(speed_workers)" '
-    $c + {scheduled: $sch, workers: $w, active: ($s.active == true), reason: ($s.reason // (if $c.on then "on by hand" else "off" end)),
+  jq -n --argjson c "$(speed_conf)" --argjson s "$(speed_state)" --argjson now "$now" --argjson sch "$sch" --argjson w "$(speed_workers)" \
+    --argjson lg "$(declare -F lg_status_json >/dev/null && lg_status_json || echo '{"on":false,"throttled":false}')" '
+    $c + {loadGuard: $lg, scheduled: $sch, workers: $w, active: ($s.active == true), reason: ($s.reason // (if $c.on then "on by hand" else "off" end)),
       activeSince: ($s.since // null), backlog: ($s.backlog // null), brake: ($s.brake // null), load: ($s.load // null),
       mergesPerMinute: ((([$s.merges[]? | select(. >= $now - 600)] | length) / 10 * 10 | floor) / 10),
       mergedLastHour: ([$s.merges[]? | select(. >= $now - 3600)] | length),
@@ -236,6 +244,11 @@ x_speed_main() {
           case "${3:-}" in on) c=true ;; off) c=false ;; *) die_usage "deploys speed set $2 on|off" ;; esac
           speed_conf | jq --arg k "$2" --argjson v "$c" '.[$k] = $v' | speed_save
           echo "speed: $2 after a round is $3." ;;
+        loadguard)
+          case "${3:-}" in on) c=true ;; off) c=false ;; *) die_usage "deploys speed set loadguard on|off" ;; esac
+          speed_conf | jq --argjson v "$c" '.loadGuard = $v' | speed_save
+          if [ "$c" = true ]; then echo "Load guard on: while deploys perf says RED or memory gets tight, a quarter of the speed workers run, conflicts go to the Claude routine (prs set cloudResolve) or wait, local checks wait; full power again when the Mac has room."
+          else echo "Load guard off."; ! declare -F lg_check >/dev/null || lg_check >/dev/null 2>&1 || true; fi ;;
         threshold)
           [[ "${3:-}" =~ ^[0-9]{1,5}$ ]] && [ "$((10#$3))" -ge 1 ] || die_usage "deploys speed set threshold <pull requests, 1 or more>"
           speed_conf | jq --argjson v "$((10#$3))" '.auto.threshold = $v' | speed_save
@@ -244,7 +257,7 @@ x_speed_main() {
           [[ "${3:-}" =~ ^[0-9]{1,3}$ ]] || die_usage "deploys speed set workers <n> (0 = one per CPU core)"
           speed_conf | jq --argjson v "$((10#$3))" '.workers = $v' | speed_save
           echo "speed: $(speed_workers) workers." ;;
-        *) die_usage "deploys speed set deploy|autofix on|off | set threshold <n> | set workers <n>" ;;
+        *) die_usage "deploys speed set deploy|autofix|loadguard on|off | set threshold <n> | set workers <n>" ;;
       esac ;;
     tick) shift; speed_tick "$@" ;;
     focus) shift; speed_focus_main "$@" ;;
@@ -261,6 +274,7 @@ x_speed_main() {
         "  throughput: \(.mergesPerMinute) merges/min, \(.mergedLastHour) merged and \(.deploysLastHour) deploys started in the last hour\(if .deploying then ", deploying now" else "" end)",
         (if .load then "  load: \(.load.percent) % of \(.load.cpus) cores" else empty end),
         (if .brake then "  waiting: \(.brake)" else empty end),
+        (if .loadGuard.on then "  load guard: \(if .loadGuard.throttled then "STEPPED BACK (\(.loadGuard.reasons | join("; ")))" else "on, full power" end)" else empty end),
         (if .focus.active then "  focus: Claude closed until the backlog is worked off (\(.focus.phase // "pending"))" else empty end)' ;;
     *) die_usage "Usage: deploys speed on|off|status [--json] | auto on [--threshold N]|auto off | set deploy|autofix on|off | set threshold <n> | set workers <n> | focus on [--yes]|off|status [--json]|apps <A,B>" ;;
   esac

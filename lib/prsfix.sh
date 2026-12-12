@@ -268,6 +268,10 @@ prs_run() {  # prs_run <dry: 1 or "">
     prs_put --arg b "$brake" '.run.brake = $b | .lastRun = .run | del(.run)'
     echo "deploys prs: skipped, the Mac is busy ($brake). The next pass tries again."; return 0
   fi
+  # Load guard (lib/loadguard.sh): while the Mac is overloaded, conflicts go to the Claude routine or wait and local checks
+  # wait; merges and GitHub's updates go on. A speed worker is told by its round (DEPLOYS_PRS_OFFLOAD=1).
+  local offload="${DEPLOYS_PRS_OFFLOAD:-}"
+  if [ -z "$only" ] && [ -z "$dry" ] && declare -F lg_check >/dev/null && [ "$(lg_check)" = throttled ]; then offload=1; fi
   # The speed round read GitHub once for all its workers (DEPLOYS_PRS_REPORT); each worker takes its repo's rows.
   if [ -n "$only" ] && [ -s "${DEPLOYS_PRS_REPORT:-}" ]; then report="$(jq -c --arg r "$only" '.prs |= map(select(.repo == $r)) | .conflicts |= map(select(.repo == $r))' "$DEPLOYS_PRS_REPORT")"
   else report="$(prs_report)"
@@ -322,6 +326,11 @@ prs_run() {  # prs_run <dry: 1 or "">
       echo "  would $kind $repo#$pr"; continue; fi
     brake="$(prs_brake)"
     if [ -n "$brake" ]; then prs_skip "$row" "the Mac is busy ($brake)"; break; fi
+    if [ -n "$offload" ] && [ "$kind" = resolve ]; then
+      if prs_cloud_handover "$row" "the Mac is overloaded (load guard)"; then prs_skip "$row" "with the Claude routine (the Mac is overloaded)"
+      else prs_skip "$row" "waits: the Mac is overloaded (load guard)"; fi
+      n=$((n - 1)); continue
+    fi
     if [ "$kind" = update ]; then
       if gh api -X PUT "repos/$repo/pulls/$pr/update-branch" -f expected_head_sha="$(jq -r .headOid <<<"$row")" </dev/null >/dev/null 2>&1; then
         prs_event update "$row" pushed "GitHub merged $(jq -r .base <<<"$row") into the branch"
@@ -362,7 +371,8 @@ prs_run() {  # prs_run <dry: 1 or "">
   done 3< <(jq -c '.prs[] | select(.state == "ready")' <<<"$report")
 
   # Repos without CI: checked on this Mac, then merged (lib/prscheck.sh).
-  if declare -F prscheck_run >/dev/null; then PRS_BUSY="$busy" prscheck_run "$dry" "$report"; fi
+  if [ -n "$offload" ]; then echo "  local checks wait: the Mac is overloaded (load guard)"
+  elif declare -F prscheck_run >/dev/null; then PRS_BUSY="$busy" prscheck_run "$dry" "$report"; fi
 
   prs_put "$( [ -n "$first" ] && echo '.firstRunPending = false |' ) .lastRun = .run | del(.run)"
   jq -r '.lastRun | "  done: \([.actions[] | select(.result != "would")] | length) actions, \([.actions[] | select(.result == "would")] | length) would be done, \(.skips | length) skipped",

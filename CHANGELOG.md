@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Speed: `deploys speed set loadguard on` (switch under Speed mode, off by default) steps back while `deploys perf` says RED or memory gets tight: a quarter of the workers, conflicts to the Claude routine or paused, local checks paused; full power again once the Mac has room.
 - PRs: `deploys prs set cloudResolve on` (switch in Settings > Pull requests, off by default) hands conflicts this Mac cannot resolve (git stops without conflicts, conflict markers left, Claude at its limit) to a Claude routine that merges the base, resolves and pushes; the next pass merges. Set up with `deploys prs cloud routine|set-token|prompt`.
 - `status --watch` takes `--interval 30` and keeps the old table until the new one is there; `guard` and `autofix` take `-n` for `--dry-run`; the help names every `verify` flag and `deploy-changed --wait-for-window`.
 - Tests can no longer touch the real deploy history or config: every suite runs with `DEPLOYS_TESTING=1`, under which `deploys` keeps both away from your own files.
