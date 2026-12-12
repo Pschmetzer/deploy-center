@@ -905,7 +905,7 @@ if command -v node >/dev/null; then
       if (!m) return null;
       return m[1] ? eval(m[1].replace(/^\s*\/\/.*$/gm, "").replace(/,\s*$/, "")) : m[2];
     };
-    const files = process.argv.slice(1, 4), keys = process.argv.slice(4);
+    const files = process.argv.slice(1, 4), keys = process.argv.slice(4).join("\n").split(/\s+/).filter(Boolean);
     const bad = [];
     for (const name of ["FOR_CLI", "NEVER_PASS"]) {
       const all = files.map((f) => grab(f, name));
@@ -915,7 +915,7 @@ if command -v node >/dev/null; then
     const re = new RegExp(grab(files[0], "FOR_CLI"));
     for (const k of keys) for (const n of [k, k + "_CMD"]) if (!re.test(n)) bad.push(n + " is not passed on");
     console.log(bad.join("; ") || "same");
-  ' mcp/server.mjs vscode/src/cli.ts raycast/src/lib/text.ts $(cat ../providers/*.sh | grep -o '"keyEnv":\[[^]]*\]' | sed 's/^"keyEnv"://' | grep -o '[A-Z][A-Z0-9_]*' | sort -u))"
+  ' mcp/server.mjs vscode/src/cli.ts raycast/src/lib/text.ts "$(cat ../providers/*.sh | grep -o '"keyEnv":\[[^]]*\]' | sed 's/^"keyEnv"://' | grep -o '[A-Z][A-Z0-9_]*' | sort -u)")"
   expect "env allowlist: one copy in MCP, VS Code and Raycast, with every provider's key and key command" "$envcheck" same
 else
   skip "env allowlist: needs node"

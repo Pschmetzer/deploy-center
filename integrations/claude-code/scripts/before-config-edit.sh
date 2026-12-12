@@ -13,7 +13,7 @@ f="$(jq -r '.tool_input.file_path // .tool_input.path // empty' <<<"$input" 2>/d
 # the MCP server's write rules or switches the deploy gate off: with DEPLOYS_MCP_CONFIRM=client the server deploys
 # without asking the human, so the human is asked now. Code and docs (.mjs, .md, .sh ...) that name them are left alone.
 case "${f##*/}" in
-  *.json|*.jsonc|*.json5|*.toml|*.yaml|*.yml|*.env|.env|.env.*|*.plist|*.conf|.*rc|.*profile|.zshenv|.envrc)
+  *.json|*.jsonc|*.json5|*.toml|*.yaml|*.yml|*.env|.env.*|*.plist|*.conf|.*rc|.*profile|.zshenv)
     text="$(jq -r '[.tool_input.content, .tool_input.new_string, (.tool_input.edits // [] | .[]? | .new_string)] | map(select(type == "string")) | join("\n")' <<<"$input" 2>/dev/null)"
     if printf '%s' "$text" | grep -Eq '(^|[^A-Za-z0-9_])(DEPLOYS_MCP_(ALLOW_DEPLOY|CONFIRM|MAX_DEPLOYS|MAX_PER_HOUR|ALLOW_PROJECTS|ALLOW_REPOS)|DEPLOYS_DEPLOY_GATE|CLAUDE_PLUGIN_OPTION_DEPLOY_GATE)([^A-Za-z0-9_]|$)'; then
       jq -cn --arg f "${f##*/}" '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision: "ask",permissionDecisionReason:("Deploy Center: this edit of " + $f + " sets a write rule of the deploys MCP server or the deploy gate (who confirms a deploy, how many, which projects). Confirm only if the user asked for it.")}}'
