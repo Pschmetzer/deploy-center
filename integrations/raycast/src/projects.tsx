@@ -8,6 +8,7 @@ import { commitsText, prsText, waitingSentence } from "./lib/text";
 import {
   ErrorView,
   ProjectActions,
+  SnoozeAction,
   WarningItem,
   confirmAndCancel,
   confirmAndDeploy,
@@ -118,6 +119,9 @@ export default function Projects() {
                             shortcut={{ modifiers: ["cmd", "shift"], key: "w" }}
                             target={<ChangesView name={r.name} projectRef={r.projectRef} />}
                           />
+                        ) : null}
+                        {r.waiting ? (
+                          <SnoozeAction name={r.name} projectRef={r.projectRef} onDone={revalidate} />
                         ) : null}
                         <Action.Push
                           title="Show Log"

@@ -494,6 +494,17 @@ export async function cancelBuild(p: { name: string; platform: string }): Promis
   return data && typeof data === "object" && !Array.isArray(data) ? data : {};
 }
 
+// Leaves a project out of "waiting" for a while (`deploys snooze <ref> <6h|1d|…>`); it comes back by itself. Deploys
+// nothing. Returns the CLI's sentence ("… until 2026-12-13 09:00; back sooner: …").
+export function snooze(ref: string, duration: string): Promise<string> {
+  return runText(["snooze", ref, duration], TIMEOUT.quick);
+}
+
+// Counts a snoozed project as waiting again (`deploys snooze <ref> --undo`).
+export function unsnooze(ref: string): Promise<string> {
+  return runText(["snooze", ref, "--undo"], TIMEOUT.quick);
+}
+
 // Whether this CLI's help names `rollback --dry-run` (helpHasRollbackDry), read once per command run.
 let dryKnown: Promise<boolean> | null = null;
 function knowsRollbackDry(): Promise<boolean> {

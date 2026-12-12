@@ -21,6 +21,7 @@ import {
   parseRollbackDry,
   planRowText,
   rollbackDryLine,
+  snoozeUntil,
   rollbackPreview,
   usdText,
   idleText,
@@ -347,4 +348,14 @@ test("parseDomains: expired first, then renew soon by days, unknown, valid; malf
   assert.equal(certDaysText(v.domains[3]), "could not be read");
   assert.equal(certDaysText({ ...v.domains[1], daysLeft: 1 }), "1 day left");
   assert.equal(certDaysText({ ...v.domains[1], daysLeft: 0 }), "expires today");
+});
+
+test("snoozeUntil: the time from the CLI's sentence, nothing when it says none", () => {
+  assert.equal(
+    snoozeUntil(
+      "vercel:app-web is left out of changed and deploy-changed until 2026-12-13 09:00; back sooner: deploys snooze vercel:app-web --undo",
+    ),
+    "until 2026-12-13 09:00",
+  );
+  assert.equal(snoozeUntil("snoozed"), undefined);
 });
