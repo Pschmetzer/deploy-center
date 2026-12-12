@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: "Check a release before you open it" is in German too (`/de/docs/verify/`); `scripts/build-docs.py` now also builds the German twin of a page under `integrations/`.
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
 
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.
