@@ -178,6 +178,15 @@ enum SessionControlText {
         return d
     }
 
+    /// The own templates with `text` added as a new line (IDEEN-31 3); nil when it cannot be one: empty, more than
+    /// one line, looks like a secret, already a template, or ten own ones already.
+    static func addingTemplate(_ text: String, custom: String) -> String? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, !t.contains(where: \.isNewline), !looksSecret(t), !allTemplates(custom: custom).contains(t) else { return nil }
+        guard allTemplates(custom: custom).count < templates.count + 10 else { return nil }
+        let base = custom.trimmingCharacters(in: .whitespacesAndNewlines)
+        return base.isEmpty ? t : base + "\n" + t
+    }
     /// The fixed templates, then the person's own (IDEEN-23 1): one per line of `custom`, trimmed, each once,
     /// at most ten. A line that looks like a secret is left out, so no key sits in a menu.
     static func allTemplates(custom: String) -> [String] {
@@ -1581,6 +1590,10 @@ struct SessionControlView: View {
                 }
                 Menu(L("Templates", "Vorlagen")) {
                     ForEach(SessionControlText.allTemplates(custom: customTemplates), id: \.self) { t in Button(t) { text = t } }
+                    if let more = SessionControlText.addingTemplate(text, custom: customTemplates) {
+                        Divider()
+                        Button(L("Remember this text as a template", "Diesen Text als Vorlage merken")) { customTemplates = more }
+                    }
                 }
                 .fixedSize()
                 ownTemplates
@@ -1613,6 +1626,10 @@ struct SessionControlView: View {
                 }
                 Menu(L("Templates", "Vorlagen")) {
                     ForEach(SessionControlText.allTemplates(custom: customTemplates), id: \.self) { t in Button(t) { text = t } }
+                    if let more = SessionControlText.addingTemplate(text, custom: customTemplates) {
+                        Divider()
+                        Button(L("Remember this text as a template", "Diesen Text als Vorlage merken")) { customTemplates = more }
+                    }
                 }
                 .fixedSize()
                 ownTemplates
