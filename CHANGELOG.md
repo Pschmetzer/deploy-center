@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys history <app>` works for AWS Amplify: the last jobs of the production branch (or `<appId>/<branch>`) with time, status, commit, job type, build time and branch; `--json` too.
 - Disk: with the daily run (autoAll) on, worktree folders next to the projects whose PR is merged, without changes and not in use go by themselves too (branches stay).
 
 - Disk: with the daily run (autoAll) on, identical files in node_modules and worktrees become APFS clones once a week by themselves (`disk clear dedupe`); nothing is deleted.
