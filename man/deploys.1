@@ -458,8 +458,11 @@ autofix caps per 24 h (default 6 and 2; 0 = no cap); also ~/.config/deploys/auto
 .B DEPLOYS_CLAUDE_BIN
 the claude CLI that deploys desktop\-sessions asks for the signed\-in account (default: found on PATH)
 .TP
-.B DEPLOYS_PRS_REPO, DEPLOYS_PRS_REPORT, DEPLOYS_PRS_STATE_FILE, DEPLOYS_PRS_SPEED
-set by deploys speed for its workers: one repo (owner/name, with its own lock), the GitHub answer the round read, the worker's state file, and 1 for no caps and several merges per base
+.B DEPLOYS_PRS_REPO, DEPLOYS_PRS_REPORT, DEPLOYS_PRS_STATE_FILE, DEPLOYS_PRS_SPEED, DEPLOYS_PRS_OFFLOAD
+set by deploys speed for its workers: one repo (owner/name, with its own lock), the GitHub answer the round read, the worker's state file, 1 for no caps and several merges per base, and 1 while the load guard has stepped back (conflicts to the routine or paused, local checks paused)
+.TP
+.B DEPLOYS_LOADGUARD_SNAPSHOT
+tests only (with DEPLOYS_TESTING=1): the deploys perf status JSON the load guard reads instead of the Mac
 .TP
 .B DEPLOYS_SPEED_FOCUS_APPS_DIR, DEPLOYS_SPEED_FOCUS_GRACE, DEPLOYS_SPEED_FOCUS_WAIT
 deploys speed focus (tests): where apps are looked up (default /Applications and ~/Applications), the seconds busy sessions get (default 180) and the seconds an app gets to quit (default 60)

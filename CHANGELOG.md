@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Speed: `deploys speed set loadguard on` (switch under Speed mode, off by default) steps back while `deploys perf` says RED or memory gets tight: a quarter of the workers, conflicts to the Claude routine or paused, local checks paused; full power again once the Mac has room.
 - Disk: `deploys disk clear app-leftovers` finds the data of removed apps on macOS again (it found nothing), compressing a project no longer makes it count as just worked on, compression works with many open files (it found nothing then), and a hanging `du` on old DerivedData no longer holds up the whole report.
 
 - Claude sessions: `deploys desktop-sessions wake on` (or the switch in Settings; off by default) hands a stopped session (usage limit, API error, cut off) one "weiter" through the session control inbox once its limit has reset or 30 minutes passed. A session you stopped yourself is never woken.
