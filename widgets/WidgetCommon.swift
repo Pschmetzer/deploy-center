@@ -51,6 +51,14 @@ func link(_ p: DeploySnapshot.Project) -> URL {
     return c.url ?? URL(string: "deploycenter://")!
 }
 
+/// deploycenter://deploy?key=… opens the confirmation in the iPhone app; nil for a row without the provider's id.
+func deployLink(_ p: DeploySnapshot.Project) -> URL? {
+    guard let k = p.key else { return nil }
+    var c = URLComponents(); c.scheme = "deploycenter"; c.host = "deploy"
+    c.queryItems = [URLQueryItem(name: "key", value: k)]
+    return c.url
+}
+
 extension DeploySnapshot {
     /// Only on iOS: there the app is often not running for hours. The Mac app writes the snapshot only
     /// when its content changes, so its time is the last change, not the last look: old there means nothing.

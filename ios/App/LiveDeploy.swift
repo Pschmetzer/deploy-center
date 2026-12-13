@@ -27,6 +27,16 @@ final class LiveDeploy {
         return l
     }
 
+    /// The one activity of "Deploy all". No project key: it has no Cancel button and ends as an orphan after a restart.
+    static func startBatch(count: Int) -> LiveDeploy {
+        let l = LiveDeploy()
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return l }
+        let attrs = DeployActivity(project: L("\(count) projects", "\(count) Projekte"), platform: "Deploy Center", started: Date(),
+                                   rollback: false, german: appIsGerman)
+        l.activity = try? Activity.request(attributes: attrs, content: content(.running, PhoneProject.stateWord("queued")), pushType: nil)
+        return l
+    }
+
     /// At launch nothing is followed yet: an activity that is still on the lock screen belongs to a run that
     /// ended with the app (killed, or out of background time) and would say "Building" for hours. Ended now.
     static func endOrphans() {

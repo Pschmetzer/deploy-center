@@ -61,7 +61,19 @@ struct ListView: View {
                     }
                     Spacer()
                 } else {
-                    ForEach(snap.projects.prefix(rows)) { p in Link(destination: link(p)) { ProjectRow(p: p) } }
+                    ForEach(snap.projects.prefix(rows)) { p in
+                        HStack(spacing: 4) {
+                            Link(destination: link(p)) { ProjectRow(p: p) }
+                            #if os(iOS)
+                            Spacer(minLength: 0)
+                            // Only opens the app's question for this project; a tap there and Face ID start it.
+                            if p.status == .waiting, let url = deployLink(p) {
+                                Link(destination: url) { Image(systemName: "paperplane.circle.fill").font(.title3) }
+                                    .accessibilityLabel(w("Deploy \(p.name) …", "\(p.name) deployen …"))
+                            }
+                            #endif
+                        }
+                    }
                     // The snapshot lists at most ten rows: the rest is counted from the totals.
                     let more = snap.waitingProjects + snap.building + snap.failed - min(rows, snap.projects.count)
                     if more > 0 {

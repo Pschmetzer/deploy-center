@@ -96,6 +96,8 @@ struct DeployWidgets: WidgetBundle {
         #if os(iOS)
         DeployActivityWidget()
         WaitingControl()
+        FailedControl()
+        ProjectControl()
         RefreshControl()
         FilteredWidget()
         #endif
