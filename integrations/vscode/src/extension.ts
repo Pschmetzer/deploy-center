@@ -3,8 +3,8 @@
 
 import { execFile } from "node:child_process";
 import * as vscode from "vscode";
-import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadHistory, loadTimeline, loadCaps, loadMonthCost, loadRollbackDry, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
-import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, projectOf, timelineFor, timelineIcon, timelineWhen } from "./insights";
+import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadHistory, loadTimeline, loadCaps, loadMonthCost, loadRollbackDry, loadStates, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
+import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, projectOf, localTime, timelineFor, timelineIcon, timelineWhen } from "./insights";
 import { count, setTranslator, t } from "./i18n";
 import { coalesce } from "./coalesce";
 import { aiPrompt, maskSecrets } from "./log";
@@ -19,6 +19,8 @@ type ViewState = "loading" | "missing" | "error" | "empty" | "nomatch" | "ok";
 const SITE = "https://deploycenter.app";
 /** A refresh on focus only when the last one is older than this. */
 const FOCUS_STALE_MS = 60_000;
+/** How long a start may take (as Raycast and the MCP server allow): ending it sooner can cut an upload off. */
+const DEPLOY_TIMEOUT_MS = 300_000;
 /** Build logs open as documents of this scheme: read-only, never saved, no "unsaved" prompt. */
 const LOG_SCHEME = "deploy-center-log";
 /** The month's costs are read at most this often: the CLI asks the billing API once per day of the month. */
@@ -100,9 +102,9 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   /** followMs: the pause between two looks at a started deploy (tests make it short). */
   constructor(private readonly followMs = 15_000) {
     this.status.name = "Deploy Center";
-    this.costItem.name = "Deploy Center: costs"; this.costItem.command = "deployCenter.costs";
-    this.freezeItem.name = "Deploy Center: deploy freeze"; this.freezeItem.command = "deployCenter.showFreeze";
-    this.outageItem.name = "Deploy Center: open outages"; this.outageItem.command = "deployCenter.menu";
+    this.costItem.name = t("Deploy Center: costs"); this.costItem.command = "deployCenter.costs";
+    this.freezeItem.name = t("Deploy Center: deploy freeze"); this.freezeItem.command = "deployCenter.showFreeze";
+    this.outageItem.name = t("Deploy Center: open outages"); this.outageItem.command = "deployCenter.showOutages";
     this.status.command = "deployCenter.menu";
     this.status.text = "$(sync~spin) Deploy Center";
     this.status.show();
@@ -366,7 +368,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
   }
 
   private async startOne(run: Runner, p: Project): Promise<{ ok: boolean; text: string; url: string | null }> {
-    const r = await run(deployArgs(p, false, p.headSha), 90_000);
+    const r = await run(deployArgs(p, false, p.headSha), DEPLOY_TIMEOUT_MS);
     const d = parseDeploy(r.stdout);
     if (r.code === 0 && d) return { ok: true, text: t("{0}: started ({1})", p.name, d.state ?? t("queued")), url: d.url };
     return { ok: false, text: `${p.name}: ${deployFailure(r)}`, url: null };
@@ -404,18 +406,27 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     if (res.ok) void this.follow(p); else this.refreshLater();
   }
 
-  /** After a start: look every 15 s (at most 60 looks) until the build is live or failed, then say so. */
-  private async follow(p: Project): Promise<void> {
+  /**
+   * After a start or a rollback: look every 15 s (at most 60 looks) until the build is live or failed, then say so.
+   * Each look reads the states only (no GitHub calls); the full read comes once, at the end.
+   */
+  private async follow(p: Project, afterRollback = false): Promise<void> {
     let seen = false;
+    let now: Project | undefined = p;
     for (let looks = 1; looks <= 60; looks++) {
       if (!await this.sleep(this.followMs)) return;
-      await this.refresh();
-      const now = this.all.find((x) => x.platform === p.platform && x.name === p.name);
+      const states = await this.readStates();
+      if (!states) continue;
+      now = states.find((x) => x.platform === p.platform && x.name === p.name);
       if (now?.building) seen = true;
       const step = followStep(now, seen, looks);
       if (step === "wait") continue;
+      await this.refresh();
+      // A rollback that built nothing: the newest attempt is still the one rolled back from, so its state says nothing.
+      if (afterRollback && !seen) return;
       if (step === "live") void vscode.window.showInformationMessage(t("{0} is live.", p.name));
       if (step === "canceled") void vscode.window.showWarningMessage(t("{0}: the build was canceled.", p.name));
+      if (step === "gone") await this.unknownResult(p);
       if (step === "failed" && now) {
         const ai = t("Copy for AI"), logBtn = t("Show log");
         const btn = await vscode.window.showErrorMessage(t("{0}: the build failed.", p.name), ai, logBtn);
@@ -424,6 +435,31 @@ export class Controller implements vscode.TreeDataProvider<Project> {
       }
       return;
     }
+    await this.refresh();
+    if (!afterRollback || seen) await this.unknownResult(p);
+  }
+
+  /** Every project's newest state, shown in the tree; null when it cannot be read. */
+  private async readStates(): Promise<Project[] | null> {
+    const run = this.run;
+    if (!run) return null;
+    const states = await loadStates(run, cfg().timeoutMs);
+    if (!states || this.disposed) return null;
+    const find = (x: Project) => states.find((y) => y.platform === x.platform && y.name === x.name);
+    for (const list of [this.all, this.shown]) {
+      for (const x of list) {
+        const y = find(x);
+        if (y) Object.assign(x, { building: y.building, failed: y.failed, canceled: y.canceled, state: y.state });
+      }
+    }
+    if (this.state === "ok") this.render("ok");
+    return states;
+  }
+
+  private async unknownResult(p: Project): Promise<void> {
+    const logBtn = t("Show log");
+    const btn = await vscode.window.showWarningMessage(t("{0}: the result is not known. Look at its log or refresh.", p.name), logBtn);
+    if (btn === logBtn) await this.showLog(p);
   }
 
   /** A preview deploy (Vercel): asked first, not followed (the tree shows production). */
@@ -435,7 +471,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
       { modal: true, detail: t("Builds the newest commit at a preview address. Production stays as it is.") }, go);
     if (ok !== go) return;
     const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t("Starting a preview of {0}…", p.name) },
-      () => run(deployArgs(p, true), 90_000));
+      () => run(deployArgs(p, true), DEPLOY_TIMEOUT_MS));
     const d = parseDeploy(r.stdout);
     if (r.code !== 0 || !d) { const msg = `${p.name}: ${deployFailure(r)}`; this.output.appendLine(msg); void vscode.window.showErrorMessage(msg); return; }
     const text = t("{0}: preview started ({1})", p.name, d.state ?? t("queued"));
@@ -455,7 +491,7 @@ export class Controller implements vscode.TreeDataProvider<Project> {
       const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t("Reading the deploys of {0}…", p.name) },
         () => run(rollbackDryArgs(p), cfg().timeoutMs));
       const d = r.code === 0 ? parseRollbackDry(r.stdout) : null;
-      if (r.code !== 0) { void vscode.window.showInformationMessage(`${p.name}: ${errorLine(r, "rollback --dry-run")}`, { modal: true, detail: t("Read from the newest deploys. Nothing was changed.") }); return; }
+      if (r.code !== 0) { void vscode.window.showInformationMessage(`${p.name}: ${errorLine(r, "rollback --dry-run")}`, { modal: true, detail: t("Nothing was changed. Refresh and try again, or run this in a terminal to see why: {0}", `deploys rollback ${p.ref} --dry-run`) }); return; }
       if (d) return this.offerRollback(p, rollbackDryText(p.name, platformLabel(p.platform), d));
     }
     const rows = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t("Reading the deploys of {0}…", p.name) },
@@ -479,6 +515,16 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     await this.loadExtras();
     if (!this.freeze || !this.freeze.configured) { void vscode.window.showInformationMessage(t("No closed times are set. Deploys are allowed at any time."), { detail: t("Set one in a terminal: deploys freeze add fri 15:00") }); return; }
     void vscode.window.showInformationMessage(freezeStatusText(this.freeze) ?? "", { modal: true, detail: freezeTooltip(this.freeze) });
+  }
+
+  /** The open outages as a list (the status bar item's click); one of them opens its project's actions. */
+  async showOutages(): Promise<void> {
+    if (!this.run) { await this.missingMenu(); return; }
+    if (!this.outages?.length) return this.menu();
+    const items = this.outages.map((o) => ({ label: `$(error) ${o.name}`, description: o.since ? localTime(Date.parse(o.since)) || o.since : "", name: o.name }));
+    const pick = await vscode.window.showQuickPick(items, { title: t("Open outages"), placeHolder: t("A failed deploy with no deploy after it:") });
+    const p = pick && this.all.find((x) => x.name === pick.name);
+    if (p) return this.projectMenu(p);
   }
 
   /** The month's costs, read again now (the status bar item's click). */
@@ -522,16 +568,39 @@ export class Controller implements vscode.TreeDataProvider<Project> {
 
   get pendingList(): PendingRow[] { return this.state === "ok" ? pendingRows(this.shown) : []; }
 
+  /** Projects whose rollback dialog or run is open: a second one would go back one more deploy. */
+  private readonly rolling = new Set<string>();
+
   /** Production back to the deploy before the current one: a live site changes, so asked first. */
   async rollback(p: Project): Promise<void> {
     const run = this.need(); if (!run) return;
     if (!canRollback(p)) { void vscode.window.showInformationMessage(t("{0} cannot be rolled back from here: {1} has no rollback in deploys.", p.name, platformLabel(p.platform))); return; }
+    const key = `${p.platform}:${p.name}`;
+    if (this.rolling.has(key)) { void vscode.window.showInformationMessage(t("{0} is being rolled back already.", p.name)); return; }
+    this.rolling.add(key);
+    try { await this.rollbackOne(run, p); } finally { this.rolling.delete(key); }
+  }
+
+  /** The line of the confirmation that names the target, from the CLI's dry run; "" when it does not say. */
+  private async rollbackTarget(run: Runner, p: Project): Promise<string> {
+    await this.loadCapsOnce();
+    if (!this.rollbackDry) return "";
+    const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t("Reading the deploys of {0}…", p.name) },
+      () => run(rollbackDryArgs(p), Math.min(cfg().timeoutMs, 30_000)));
+    const d = r.code === 0 ? parseRollbackDry(r.stdout) : null;
+    if (!d?.known || !d.id) return "";
+    const what = d.sha ? d.sha.slice(0, 7) : d.id;
+    return t("Goes back to: {0}", d.createdAt !== null ? `${what} · ${localTime(d.createdAt * 1000)}` : what);
+  }
+
+  private async rollbackOne(run: Runner, p: Project): Promise<void> {
+    const target = await this.rollbackTarget(run, p);
     const go = t("Roll back");
     const ok = await vscode.window.showWarningMessage(t("Roll back {0} on {1}?", p.name, platformLabel(p.platform)),
-      { modal: true, detail: t("Production goes back to the deploy before the current one. The site changes at once.") }, go);
+      { modal: true, detail: [t("Production goes back to the deploy before the current one. The site changes at once."), target].filter(Boolean).join("\n") }, go);
     if (ok !== go) return;
     const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t("Rolling back {0}…", p.name) },
-      () => run(rollbackArgs(p), 90_000));
+      () => run(rollbackArgs(p), DEPLOY_TIMEOUT_MS));
     const d = parseDeploy(r.stdout);
     // Exit 0 without an answer it can read: it most likely rolled back. Saying "failed" would
     // invite a second rollback, which goes back one more deploy.
@@ -543,7 +612,8 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     const text = d.state ? t("{0}: rolled back to {1} ({2})", p.name, d.id, d.state) : t("{0}: rolled back to {1}", p.name, d.id);
     this.output.appendLine(text);
     void vscode.window.showInformationMessage(text);
-    this.refreshLater(3_000);
+    // Already live (an instant rollback): nothing to follow. Otherwise it builds: say when it is done.
+    if (d.state && !/^(ready|live)$/i.test(d.state)) void this.follow(p, true); else this.refreshLater(3_000);
   }
 
   /** Stops the running build: the newest deploy goes, production stays as it is. Asked first. */
@@ -598,6 +668,14 @@ export class Controller implements vscode.TreeDataProvider<Project> {
       void vscode.window.showInformationMessage(this.matched ? t("Nothing of this repo is waiting.") : t("No project deploys from this folder's repo."));
       return;
     }
+    // The same lock as a single deploy: what is being started already is left out.
+    const free = waiting.filter((p) => !this.starting.has(`${p.platform}:${p.name}`));
+    if (!free.length) { void vscode.window.showInformationMessage(t("{0} is being started already.", waiting.map((p) => p.name).join(", "))); return; }
+    for (const p of free) this.starting.add(`${p.platform}:${p.name}`);
+    try { await this.deployMany(run, free); } finally { for (const p of free) this.starting.delete(`${p.platform}:${p.name}`); }
+  }
+
+  private async deployMany(run: Runner, waiting: Project[]): Promise<void> {
     const go = t("Deploy");
     const ok = await vscode.window.showWarningMessage(count(waiting.length, "Deploy {0} project of this repo to production?", "Deploy {0} projects of this repo to production?"),
       { modal: true, detail: waiting.map((p) => `• ${p.name} (${p.platform}): ${describe(p)}`).join("\n") }, go);
@@ -734,6 +812,7 @@ export function activate(context: vscode.ExtensionContext): void {
   reg("deployCenter.refresh", () => c.refresh());
   reg("deployCenter.menu", (p) => c.menu(p as Project | undefined));
   reg("deployCenter.deployRepo", () => c.deployRepo());
+  reg("deployCenter.showOutages", () => c.showOutages());
   reg("deployCenter.deployProject", async (a) => { const p = await c.pick(a); if (p) await c.deploy(p); });
   reg("deployCenter.deployPreview", async (a) => { const p = await c.pick(a, canPreview); if (p) await c.deployPreview(p); });
   reg("deployCenter.rollbackPreview", async (a) => { const p = await c.pick(a, canRollback); if (p) await c.rollbackPreview(p); });
