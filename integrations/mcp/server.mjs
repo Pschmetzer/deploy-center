@@ -997,6 +997,17 @@ const tools = [
     run: async () => JSON.stringify(await jsonOf(["desktop-sessions", "today", "--json"])),
   },
   {
+    name: "deploys_site_check",
+    description:
+      "The four checks of the production sites in one run (deploys site-check --exit-zero --json): DNS (deploys_dns_check), search engines (deploys_seo_check), security headers (deploys_headers_check) " +
+      "and redirects (deploys_redirect_check), side by side. What the Mac app's \"Site checks\" card shows. Read-only: nothing is changed. " +
+      "Returns {dns, seo, headers, redirects, problems, failed}: each the check's own JSON, null for one that could not run (named in failed); problems added up.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project (DNS always covers every custom domain)." } }, additionalProperties: false },
+    annotations: { title: "Site checks", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["site-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
     name: "deploys_seo_check",
     description:
       "Production sites hidden from search engines by accident (deploys seo-check --exit-zero --json): the home page and /robots.txt of each project's production address are fetched, " +

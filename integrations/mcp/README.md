@@ -116,6 +116,7 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_env_age(project?, days?, all?)` | `deploys env-age --json` | Variable names not changed for 180 days, a reminder to rotate keys. Never a value. |
 | `deploys_ci_minutes(days?, repo?, price?)` | `deploys ci-minutes --json` | GitHub Actions minutes per repo and workflow, the most first; with `price` the cost. An estimate, not the bill. |
 | `deploys_desktop_today()` | `deploys desktop-sessions today --json` | The Claude desktop sessions that finished today: time, title, project, summary, pull requests. |
+| `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, search engines, security headers and redirects of the production sites in one run, as the Mac app's "Site checks" card. |
 | `deploys_seo_check(project?)` | `deploys seo-check --exit-zero --json` | Production sites hidden from search engines by accident: noindex, or a robots.txt that disallows all. |
 | `deploys_dns_check()` | `deploys dns-check --exit-zero --json` | Whether each custom domain's DNS points at the host its project runs on. |
 | `deploys_redirect_check(project?)` | `deploys redirect-check --exit-zero --json` | Whether http:// and the www/apex twin of each custom domain lead to one https address. |
