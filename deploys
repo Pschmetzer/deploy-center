@@ -4134,7 +4134,7 @@ case "${1:-} ${2:-}" in
         /^\+\+\+ / { f = substr($0, 5); sub(/\t.*$/, "", f); sub(/^b\//, "", f); if (f == "/dev/null") f = ""; next }' > "$sfile"
     else
       safe_arg "$2"; resolve "$2"; plat="$PLAT"; p="$PNAME"
-      j="$("$SELF" "$plat" json | jq -c --arg p "$p" --arg id "$PID" '[.[] | select(.id == $id or .name == $p)][0] // empty')"
+      j="$(DEPLOYS_ONLY="$p" DEPLOYS_ONLY_ID="$PID" "$SELF" "$plat" json | jq -c --arg p "$p" --arg id "$PID" '[.[] | select(.id == $id or .name == $p)][0] // empty')"
       [ -n "$j" ] || die "$p not found"
       repo="$(echo "$j" | jq -r '.repo // empty')"; [ -n "$repo" ] || die "$p has no known repo"
       base="$(echo "$j" | jq -r '.lastSha // empty')"; ref="$(echo "$j" | jq -r '.ref // empty')"
@@ -4169,7 +4169,7 @@ case "${1:-} ${2:-}" in
   "risk "*)
     # risk <project>: green, yellow or red for what waits to go live, and why (see RISK_DEF).
     safe_arg "$2"; resolve "$2"; plat="$PLAT"; p="$PNAME"
-    j="$("$SELF" "$plat" json | jq -c --arg p "$p" --arg id "$PID" '[.[] | select(.id == $id or .name == $p)][0] // empty')"
+    j="$(DEPLOYS_ONLY="$p" DEPLOYS_ONLY_ID="$PID" "$SELF" "$plat" json | jq -c --arg p "$p" --arg id "$PID" '[.[] | select(.id == $id or .name == $p)][0] // empty')"
     [ -n "$j" ] || die "$p not found"
     repo="$(echo "$j" | jq -r '.repo // empty')"; [ -n "$repo" ] || die "$p has no known repo"
     base="$(echo "$j" | jq -r '.lastSha // empty')"; ref="$(echo "$j" | jq -r '.ref // empty')"

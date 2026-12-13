@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: faster reads: `secrets`, `risk`, watched repos, Claude accounts, CI in `health`, certificates in `domains` and the session files are asked together or only for the project; `prs` keeps the Claude account for a minute.
 - Security: secrets are masked in more places of the local check (commit status, commit message, Claude's prompt); an unattended conflict fix no longer commits files Claude left behind; observer mode refuses `prs check off`, `prs check auto --yes` and `repos rescue --yes`; rescue also checks unpushed commits and database addresses on any host; `disk clear trash` never empties other volumes; signed URLs and log payloads stay out of the process list; temporary key files go on Ctrl-C; the app and releases take only tracked files.
 - CLI: failed reads are said, not shown as empty (comparisons, open PRs, triggers, `logs --follow`); a GitHub rate limit is not a wrong key; "waiting since" never starts before the live commit; a bad routine or AI address stops only what uses it.
 - Mac app, speed and robustness: rules file and journal summaries are read off the main thread; site paths are checked at once and the page text is retried before a warning; certificates are checked daily; the widget file is written off the main thread; the output of other programs is capped; a newly installed CLI is found by "check again".
