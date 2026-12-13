@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- README-CLI: the command table names `settings` and `export` (English and German).
 - README: the feature list names the iPhone and iPad app, and the add-ons name Alfred, SwiftBar and the shell prompt segment (English and German).
 - Docs: the speed mode section, the exit codes and the export schema link their new guides.
 - Website: a guide to clearing a backlog of hundreds of pull requests with the speed mode (`deploys speed`: workers, the load guard, focus, the auto mode, and that it deploys unless `speed set deploy off`), in English and German.
