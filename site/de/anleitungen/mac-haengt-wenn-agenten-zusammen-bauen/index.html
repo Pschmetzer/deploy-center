@@ -187,11 +187,11 @@ deploys perf status --json   # dasselbe für Skripte</code></pre>
 <p>Grün heißt: Speicherdruck normal, nichts swappt, Last unter einem Prozess pro Kern. Gelb heißt ausgelastet. Rot heißt überlastet: kritischer Speicherdruck, Swap fast voll und weiter wachsend oder sehr hohe Last.</p>
 <h2 id="gate">2. Schwere Befehle warten lassen</h2>
 <p>Die Bremse hält einen Befehl zurück, bis Platz ist, und startet ihn dann:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys perf gate --max-wait 10m -- npm run verify</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys perf gate --max-wait 10m -- npm run verify</code></pre>
 <p>Ein Befehl startet, wenn der Speicherdruck normal ist (oder auf „warn“ mit wenig Swappen), die Last unter 1 pro Kern liegt (jetzt oder über fünf Minuten), weniger schwere Checks laufen als erlaubt und der letzte Start durch die Bremse mindestens 20 Sekunden zurückliegt. So ist der neue Prozess sichtbar, bevor der nächste startet. Nach <code>--max-wait</code> startet ein gelber Mac den Befehl trotzdem, ein roter nicht (Exit-Code 75), außer du gibst <code>--fail-open</code> an. Versagt die Bremse selbst, läuft der Befehl.</p>
 <h2 id="hook">3. Claude Code die Bremse nutzen lassen</h2>
 <p>Ein <code>PreToolUse</code>-Hook für das Bash-Werkzeug erkennt schwere Befehle wie <code>tsc</code>, <code>vitest</code>, <code>eslint</code>, <code>next build</code>, <code>npm run verify</code> oder <code>docker build</code> und lässt leichte sofort durch. Ein schwerer wartet auf Platz. Bleibt der Mac rot, startet der Befehl nicht, und Claude bekommt den Hinweis, zu warten oder eine Cloud-Sitzung zu nutzen.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys perf hook    # gibt den Eintrag für ~/.claude/settings.json aus; geändert wird nichts</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys perf hook    # gibt den Eintrag für ~/.claude/settings.json aus; geändert wird nichts</code></pre>
 <p>Kopiere <code>perf-gate.sh</code> aus dem Ordner <code>hooks</code> des Plugins nach <code>~/.claude/hooks/</code> und trage den ausgegebenen Eintrag unter <code>hooks.PreToolUse</code> ein. <code>DEPLOYS_PERF_GATE=0</code> schaltet den Hook für eine Sitzung aus.</p>
 <div class="note"><p><b>Abwägungen.</b> Die Bremse macht den zweiten und dritten Build absichtlich langsamer. Sie beendet nie eine laufende Sitzung und macht keinen einzelnen Build schneller. Ist ein Mac den ganzen Tag rot, lass weniger Sitzungen laufen oder verlege einige in die Cloud.</p></div>
 <h2 id="mac-app">In der Mac-App</h2>

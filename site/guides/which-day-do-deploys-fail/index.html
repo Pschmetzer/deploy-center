@@ -184,7 +184,7 @@
 deploys when --by hour --days 180
 deploys when --json</code></pre>
 <p>A made-up example with too little data:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-text">Failure rate by weekday, last 90 days (UTC)
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-text">Failure rate by weekday, last 90 days (UTC)
   Sat  50%     1 of 2  (too few to say)
   Sun  50%     1 of 2  (too few to say)
   No slot stands out.</code></pre>
@@ -196,7 +196,7 @@ deploys when --json</code></pre>
 </ul>
 <h2 id="act">3. Turn it into a rule</h2>
 <p>If one slot stands out, you can close it on purpose. A freeze is a rule in <code>window.json</code>:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys freeze add fri 15:00 --reason "Friday afternoon fails more often"
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys freeze add fri 15:00 --reason "Friday afternoon fails more often"
 deploys freeze status</code></pre>
 <p>Inside a closed window a deploy needs <code>--force "reason"</code> and the reason goes to the journal. More in <a href="/guides/deploy-freeze-friday/">the freeze guide</a>. Every number comes from the journal on your Mac. No network, no platform call, nothing is started.</p>
 

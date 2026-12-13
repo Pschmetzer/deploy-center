@@ -157,11 +157,11 @@
 }</code></pre>
 <p>Das ist <code>window.json</code> in <code>~/.config/deploys/</code>. <code>days</code> sind <code>mon</code> bis <code>sun</code>, <code>dates</code> sind <code>YYYY-MM-DD</code>, Uhrzeiten sind lokal. Ist <code>from</code> später als <code>to</code>, läuft die Regel über Mitternacht. Eine Regel ohne <code>days</code> gilt jeden Tag.</p>
 <h2 id="ask">Aus einem Skript abfragen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys window
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys window
 deploys freeze status</code></pre>
 <p><code>deploys window</code> endet mit Exit 0, wenn das Fenster offen ist, mit 1, wenn es geschlossen ist, und mit 2, wenn die Datei nicht gelesen werden kann. <code>freeze status</code> sagt, ob Deploys jetzt geschlossen sind und welche Zeiten gesetzt sind. In einem geschlossenen Fenster werden Production-Deploys abgelehnt, außer du gibst <code>--force</code> mit einem Grund an; Previews, Rollbacks und verify laufen weiter.</p>
 <h2 id="allowed">Das Gegenteil: nur innerhalb einer Zeit</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys deploy-changed --between 03:00-05:00 --yes</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys deploy-changed --between 03:00-05:00 --yes</code></pre>
 <p>Mit <code>--between</code> startet der Befehl außerhalb der angegebenen lokalen Zeiten nichts und endet mit Exit 0, ein stündlich laufender Job deployt also nur nachts. Kombiniere es mit <code>--when-green</code>, damit der Nacht-Deploy nur nimmt, was CI bestanden hat.</p>
 <h2 id="side">Schließe die Seitentüren</h2>
 <p>Das Fenster schützt Deploys, die mit Deploy Center gestartet werden. Ein Anbieter, der bei Push noch baut, ignoriert es, schalte also auch Auto-Deploy ab. Die Begründung steht in <a href="/de/blog/freitags-freeze-ist-eine-einstellung/">Ein Freitags-Freeze sollte eine Einstellung sein</a>.</p>

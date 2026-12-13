@@ -185,7 +185,7 @@
 <p><code>VERCEL_GIT_COMMIT_REF</code> ist der Branch des Commits. Branches von Menschen und die Produktion bauen weiter.</p>
 <h2 id="where">2. Wo du es einträgst</h2>
 <p>Im Projekt unter <b>Settings → Git → Ignored Build Step</b> oder als <code>ignoreCommand</code> in <code>vercel.json</code>:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-json">{
   "ignoreCommand": "bash -c 'case \"$VERCEL_GIT_COMMIT_REF\" in dependabot/*|renovate/*|claude/*|cursor/*) exit 0;; *) exit 1;; esac'"
 }</code></pre>
 <h2 id="agents">3. Agenten, die auf deine eigenen Branches pushen</h2>

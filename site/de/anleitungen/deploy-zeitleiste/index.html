@@ -191,7 +191,7 @@
 deploys timeline --days 7 --project web --limit 20
 deploys timeline --json</code></pre>
 <p>Ein ausgedachtes Beispiel (Zeiten in UTC; die Ausgabe der CLI ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-text">Timeline of the last 3 days (UTC)
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-text">Timeline of the last 3 days (UTC)
   2026-11-23
     05:04  forced   web (Vercel): Deployed in the window "Friday": hotfix
     04:04  rollback web (Vercel): back
@@ -208,7 +208,7 @@ deploys timeline --json</code></pre>
 <p>Im Journal steht nur, was Deploy Center gestartet oder aufgezeichnet hat. Ein Push, den dein Anbieter selbst gebaut hat, erscheint nicht. Das ist ein Grund, Auto-Deploy abzuschalten.</p>
 <h2 id="note">3. Eine eigene Zeile hinzufügen</h2>
 <p>Eine Notiz kommt ins Journal und erscheint in der Zeitleiste. Das hilft, wenn du einen Monat später hineinschaust:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys note web "Bild-CDN gewechselt"</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys note web "Bild-CDN gewechselt"</code></pre>
 <p>Eine Notiz hat höchstens 200 Zeichen. Ein Text, der wie ein Schlüssel oder Token aussieht, wird abgelehnt. Der Befehl berührt keinen Anbieter.</p>
 <h2 id="use">4. Wofür es gut ist</h2>
 <ul>

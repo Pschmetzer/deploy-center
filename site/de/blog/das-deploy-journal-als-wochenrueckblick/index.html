@@ -151,15 +151,15 @@
 deploys timeline --days 7</code></pre>
 <p><code>digest</code> fasst die Tage aus dem Journal zusammen: Deploys, Fehlschläge und ihre Rate, Rollbacks, erzwungene Starts, den geschäftigsten Tag und eine geschätzte Ersparnis. <code>timeline</code> listet, was geschah, der neueste Tag zuerst, mit Notizen.</p>
 <h2 id="trend">Wird es besser</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys weeks --days 7
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys weeks --days 7
 deploys streak --days 90</code></pre>
 <p><code>weeks</code> stellt die letzten Tage der gleichen Anzahl davor gegenüber: Deploys, Fehlerrate, typische Erholung und offene Fehler. <code>streak</code> zeigt Deploys in Folge ohne Fehlschlag, aktuell und am längsten, je Projekt.</p>
 <h2 id="when">Wo es scheitert</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys when --days 90 --by weekday
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys when --days 90 --by weekday
 deploys recovery --days 30</code></pre>
 <p><code>when</code> sagt, an welchem Wochentag oder zu welcher Stunde Deploys öfter scheiterten (UTC); ein Fach braucht fünf Versuche, um zu zählen. <code>recovery</code> zeigt, wie lange jeder Fehler bis zum nächsten Deploy dauerte und welche noch offen sind. Fällt ein Wochentag auf, ist das ein Kandidat für ein <a href="/de/blog/deploy-fenster-ueber-den-freitag-hinaus/">Deploy-Fenster</a>.</p>
 <h2 id="trust">Kann man dem Journal trauen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys journal verify</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys journal verify</code></pre>
 <p>Das Journal ist eine Hash-Kette, und <code>journal verify</code> sagt, ob sie intakt ist. Einen Monatsbericht als Markdown liefert <code>deploys journal report</code>. Geheimnisse werden maskiert, und eine Notiz, die wie eines aussieht, wird abgelehnt.</p>
 
 <h2 id="faq">Fragen</h2>

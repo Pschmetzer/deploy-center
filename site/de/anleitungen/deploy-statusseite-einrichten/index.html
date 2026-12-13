@@ -180,7 +180,7 @@
 }</code></pre>
 <p><code>projects</code> ist eine Allowlist: Nur diese werden angezeigt, in dieser Reihenfolge, und ohne sie hält das Skript an und schreibt nichts. <code>hideMessages: true</code> zeigt „Updated“ statt der Commit-Nachrichten, in der Seite, im Feed und in <code>status.json</code>.</p>
 <h2 id="run">3. Erzeuge die Seite</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">cp integrations/statuspage/statuspage.example.json statuspage.json   # dann bearbeiten
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">cp integrations/statuspage/statuspage.example.json statuspage.json   # dann bearbeiten
 integrations/statuspage/statuspage.sh                  # liest ./statuspage.json, schreibt ./public/</code></pre>
 <p>Öffne <code>public/index.html</code> zuerst lokal. Lade <code>public/</code> dann bei einem beliebigen statischen Host hoch: S3, Cloudflare Pages, einen Webserver mit <code>rsync -a public/ host:/var/www/status/</code> oder ziehe den Ordner auf Netlify Drop. Auf dem Server läuft nichts.</p>
 <h2 id="public">4. Bevor Fremde sie sehen</h2>

@@ -182,7 +182,7 @@
   -d '{"is_auto_deploy_enabled": false}'</code></pre>
 <p>Vorschau-Deployments für Pull Requests sind eine eigene Einstellung. Schalte sie auch aus, wenn sie an sind.</p>
 <h2 id="deploy">2. Deployen, wann du willst</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">curl -s -X POST "$COOLIFY_URL/api/v1/deploy?uuid=$APP_UUID" \
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">curl -s -X POST "$COOLIFY_URL/api/v1/deploy?uuid=$APP_UUID" \
   -H "Authorization: Bearer $COOLIFY_TOKEN"</code></pre>
 <p>Der Token braucht die Berechtigung <code>deploy</code>. Coolify baut den neuesten Commit des Branches.</p>
 <div class="note"><p><b>Was du dafür in Kauf nimmst.</b> Ein Push baut nichts mehr. Vergisst du das Deployen, läuft die alte Version weiter. Ein Token, der auf einige Projekte beschränkt ist, kann keine Anwendungen auflisten. Gib ihm den Geltungsbereich für das ganze Team.</p></div>

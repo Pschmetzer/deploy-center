@@ -175,7 +175,7 @@ deploys deploy-changed --when-green --wait 45m --yes --json   # ein JSON-Eintrag
   <li><code>DEPLOYS_CI_IGNORE</code>: ein regulärer Ausdruck für Check-Namen, die nicht zählen, für einen optionalen Check, der immer rot ist, zum Beispiel <code>DEPLOYS_CI_IGNORE='^(codecov|lint-optional)'</code>. Ohne ihn hält ein solcher Check jeden Deploy auf.</li>
 </ul>
 <h2 id="one">4. Frage nach einem Commit</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys ci owner/repo &lt;sha-or-branch&gt; --wait 10m</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys ci owner/repo &lt;sha-or-branch&gt; --wait 10m</code></pre>
 <p>Exit-Code 0 heißt grün oder keine Checks, 1 heißt rot, und 2 heißt: Checks laufen noch oder GitHub ist nicht erreichbar. Mit <code>--json</code> ist der Exit-Code immer 0 und das Urteil steht in der Antwort, was zu einem Skript passt, das selbst entscheidet.</p>
 <div class="note"><p><b>In der App hält ein rotes CI keinen Deploy auf.</b> Die Zeile zeigt „CI ist rot“ mit den fehlgeschlagenen Checks, und Deploy startet trotzdem. Die Regel oben gilt für die CLI, CI-Jobs und geplante Deploys.</p></div>
 <h2 id="host">5. Stattdessen beim Anbieter</h2>

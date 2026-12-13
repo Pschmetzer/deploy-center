@@ -155,7 +155,7 @@ deploys render deploy my-service
 deploys deploy-changed --yes</code></pre>
 <p><code>changed</code> listet, was gemergt und nicht live ist. <code>render deploy</code> startet einen Render-Service; <code>deploy-changed --yes</code> startet alles mit Änderungen, ohne <code>--yes</code> zeigt es nur die Liste. Hänge <code>--no-cache</code> an einen Render-Deploy, wenn du einen Build ohne den Cache des Anbieters brauchst.</p>
 <h2 id="check">Sieh, welche Services manuell sind</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys list --platform render --manual
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys list --platform render --manual
 deploys list --platform render --auto</code></pre>
 <p><code>--manual</code> zeigt Services, bei denen ein Push nicht baut; <code>--auto</code> die, die noch von selbst bauen. Führe den zweiten nach einer Änderung beim Anbieter aus, denn ein später angelegter Service startet mit Auto-Deploy an.</p>
 <h2 id="cost">Render hat keine Abrechnungs-API</h2>

@@ -201,7 +201,7 @@ deploys metrics --out /var/lib/node_exporter/deploys.prom</code></pre>
 <p>Und für den ganzen Lauf: <code>deploycenter_up</code> (0, wenn ein Anbieter nicht antwortete, dann können die Zahlen lückenhaft sein), <code>deploycenter_scrape_timestamp_seconds</code> und <code>deploycenter_projects</code> je Anbieter. Der Exit-Code ist 1, wenn ein Anbieter nicht antwortete.</p>
 <h2 id="schedule">3. Nach Zeitplan laufen lassen</h2>
 <p>Starte den Befehl alle paar Minuten aus cron oder launchd und lass node_exporter den Ordner mit <code>--collector.textfile.directory</code> lesen:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">*/5 * * * * deploys metrics --out /var/lib/node_exporter/deploys.prom</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">*/5 * * * * deploys metrics --out /var/lib/node_exporter/deploys.prom</code></pre>
 <p>Nimm <code>deploycenter_scrape_timestamp_seconds</code>, um bei einer veralteten Datei zu alarmieren. Projektnamen sind Labels, nimm in öffentlichen Dashboards und Screenshots also ausgedachte Namen.</p>
 <h2 id="alerts">4. Alarme, die sich lohnen</h2>
 <ul>

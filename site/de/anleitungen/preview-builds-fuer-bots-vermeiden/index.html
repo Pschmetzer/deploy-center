@@ -160,7 +160,7 @@
 <pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-toml"><span class="c"># netlify.toml</span>
 [build]
   ignore = "bash scripts/netlify-ignore.sh"</code></pre>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash"><span class="c">#!/usr/bin/env bash</span>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash"><span class="c">#!/usr/bin/env bash</span>
 <span class="c"># scripts/netlify-ignore.sh  -  Exit 0 = Build überspringen, Exit 1 = bauen</span>
 case "$BRANCH" in
   dependabot/*|renovate/*|claude/*|cursor/*) exit 0 ;;

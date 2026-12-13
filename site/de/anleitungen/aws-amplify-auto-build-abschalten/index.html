@@ -177,9 +177,9 @@
 <h2 id="off">1. Auto-Build für einen Branch abschalten</h2>
 <pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">aws amplify update-branch --app-id APP_ID --branch-name main --no-enable-auto-build</code></pre>
 <p>Mach das für jeden Branch, der beim Push baut. Die App hat außerdem eine Einstellung, die Branches automatisch baut, die Amplify später anlegt:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">aws amplify update-app --app-id APP_ID --no-enable-branch-auto-build</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">aws amplify update-app --app-id APP_ID --no-enable-branch-auto-build</code></pre>
 <h2 id="deploy">2. Selbst einen Build starten</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">aws amplify start-job --app-id APP_ID --branch-name main --job-type RELEASE</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">aws amplify start-job --app-id APP_ID --branch-name main --job-type RELEASE</code></pre>
 <p>Ein RELEASE-Job baut den neuesten Commit des Branches. Das geht genauso, wenn Auto-Build aus ist.</p>
 <div class="note"><p><b>Was du beachten musst.</b> Vorschauen für Pull Requests sind eine eigene Einstellung (<code>enablePullRequestPreview</code>). Sie bauen nur, wenn ein Pull Request geöffnet oder aktualisiert wird, und du schaltest sie in der Amplify-Konsole ab. Apps, die per Upload deployt werden, haben keine Git-Verbindung und nichts abzuschalten.</p></div>
 <h2 id="deploy-center">AWS Amplify in Deploy Center</h2>

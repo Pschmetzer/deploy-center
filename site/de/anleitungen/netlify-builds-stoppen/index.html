@@ -192,7 +192,7 @@
 <pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">netlify build
 netlify deploy --prod</code></pre>
 <p>Derselbe Schalter ist das Feld <code>stop_builds</code> in den Build-Einstellungen der Site in der Netlify-API:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">curl -s -X PATCH "https://api.netlify.com/api/v1/sites/$SITE_ID" \
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">curl -s -X PATCH "https://api.netlify.com/api/v1/sites/$SITE_ID" \
   -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"build_settings":{"stop_builds":true}}'</code></pre>
@@ -200,7 +200,7 @@ netlify deploy --prod</code></pre>
 
 <h2 id="ignore">2. Ein ignore-Befehl, der nur Build-Hooks durchlässt</h2>
 <p>Netlify führt den <code>ignore</code>-Befehl vor jedem Build aus: <b>Exit 0 bricht ab</b>, <b>Exit 1 baut</b>. Für Builds, die ein Build-Hook gestartet hat, setzt Netlify <code>INCOMING_HOOK_TITLE</code> (und <code>INCOMING_HOOK_URL</code>, <code>INCOMING_HOOK_BODY</code>); bei Pushes ist es leer. Das hier überspringt also alles außer Hook-Builds:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-toml"><span class="c"># netlify.toml</span>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-toml"><span class="c"># netlify.toml</span>
 [build]
   ignore = 'test -z "$INCOMING_HOOK_TITLE"'</code></pre>
 <p><code>test -z</code> endet mit 0, wenn die Variable leer ist (ein Push: überspringen), und mit 1, wenn sie gesetzt ist (ein Hook: bauen). Die einfachen Anführungszeichen machen daraus einen wörtlichen TOML-String, so kommen die doppelten unverändert in der Shell an.</p>
@@ -209,12 +209,12 @@ netlify deploy --prod</code></pre>
   <li>Committe die <code>netlify.toml</code> oben. Dieser Push ist der letzte, der von selbst baut.</li>
   <li>Deploye, wann du willst:</li>
 </ol>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">curl -s -X POST -d '{}' "https://api.netlify.com/build_hooks/$HOOK_ID"</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">curl -s -X POST -d '{}' "https://api.netlify.com/build_hooks/$HOOK_ID"</code></pre>
 <div class="note"><p><b>Was du dafür aufgibst.</b> Jeder Push erscheint weiter als abgebrochener Deploy. Ein Deploy über <b>Trigger deploy</b> in der Netlify-Oberfläche hat keinen Hook-Titel, diese Regel bricht ihn also auch ab; nimm den Hook. Deploy-Previews für Pull Requests werden ebenfalls übersprungen. Die Hook-URL ist ein Geheimnis: wer sie kennt, kann einen Build starten.</p></div>
 
 <h2 id="nur-einige-branches">Nur einige Branches</h2>
 <p>Um Deploy-Previews zu behalten und nur Produktions-Builds durch Pushes zu stoppen, prüfe den Kontext, den Netlify in <code>CONTEXT</code> setzt:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-toml">[build]
+<pre tabindex="0" role="region" aria-label="Codebeispiel 5"><code class="language-toml">[build]
   ignore = '[ "$CONTEXT" = production ] &amp;&amp; [ -z "$INCOMING_HOOK_TITLE" ]'</code></pre>
 
 <h2 id="deploy-center">Netlify in Deploy Center</h2>

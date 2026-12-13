@@ -157,7 +157,7 @@
 <p>Jeder Push in ein verbundenes Repository startet einen Build für jedes damit verbundene Projekt, auf jedem Branch. Die Zahl ist also Pushes mal Projekte, nicht Releases.</p>
 <pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-text">Builds = Pushes x Projekte, die mit dem Repository verbunden sind</code></pre>
 <p>Die Nutzungsseite deines Anbieters zeigt, was wirklich abgerechnet wurde. Im Terminal liest Deploy Center dieselben Daten, wo der Anbieter sie liefert:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys costs 14        # Vercel: Kosten pro Tag der letzten 14 Tage
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys costs 14        # Vercel: Kosten pro Tag der letzten 14 Tage
 deploys history web 20  # die letzten 20 Deploys eines Projekts
 deploys triggers        # Builds der letzten 24 Stunden, die niemand von hier gestartet hat</code></pre>
 <h2 id="cut">2. Streiche Builds, die größten zuerst</h2>
@@ -177,7 +177,7 @@ deploys triggers        # Builds der letzten 24 Stunden, die niemand von hier ge
 <div class="note"><p><b>Abwägung.</b> Weniger Builds heißt weniger Preview-Links und einen Fix, der erst nach deinem Deploy live ist. Behalte Previews dort, wo Menschen prüfen, und lass sie dort weg, wo niemand hinschaut.</p></div>
 <h2 id="check">4. Prüfe, was du gespart hast</h2>
 <p>Deploy Center schätzt die Wirkung und kennzeichnet die Zahlen als Schätzung:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys simulate --days 30   # Auto-Deploy einen Monat lang gegen einen Deploy am Tag
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys simulate --days 30   # Auto-Deploy einen Monat lang gegen einen Deploy am Tag
 deploys ledger               # Builds und Geld, die seit dem Abschalten von Auto-Deploy gespart wurden
 deploys price set vercel 0.008   # dein Preis pro Build-Minute, wo keine Abrechnung ihn nennt</code></pre>
 <p>Der <a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a> rechnet dasselbe im Browser mit deinen eigenen Zahlen.</p>

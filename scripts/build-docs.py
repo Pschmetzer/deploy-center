@@ -258,8 +258,9 @@ FENCE_RE = re.compile(r"^( *)(```+|~~~+)\s*([\w+-]*)")
 class Converter:
     """One Markdown file -> HTML. link(url) rewrites link targets; headings are collected."""
 
-    def __init__(self, link):
+    def __init__(self, link, lang="en"):
         self.link = link
+        self.lang = lang        # the words of the landmark names (Table, Code example)
         self.headings = []      # (level, id, text)
         self.seen = set()
         self.h1 = None
@@ -377,6 +378,8 @@ class Converter:
     def region_name(self, kind):
         """A landmark name of its own: the kind, the section it stands in, and a number when repeated."""
         section = getattr(self, "section", None) or self.h1
+        if self.lang == "de":
+            kind = {"Table": "Tabelle", "Code example": "Codebeispiel"}.get(kind, kind)
         name = f"{kind}: {section}" if section else kind
         names = self.__dict__.setdefault("region_names", {})
         names[name] = names.get(name, 0) + 1
@@ -393,7 +396,8 @@ class Converter:
         head, body = cells(rows[0]), [cells(r) for r in rows[1:]]
         head = [c.replace("\\|", "|") for c in head]
         body = [[c.replace("\\|", "|") for c in r] for r in body]
-        h = "".join(f'<th scope="col">{self.inline(c)}</th>' for c in head)
+        # an empty header cell is no header (a <th> must name its column): it stays an empty <td>
+        h = "".join(f'<th scope="col">{self.inline(c)}</th>' if c else "<td></td>" for c in head)
         # | | | has no header to show: then the first cell of a row is its header (WCAG 1.3.1)
         rowth = not any(head)
         b = "".join("<tr>" + "".join(
@@ -708,7 +712,7 @@ def build_pages(pages):
             p.dates_from = [p.source, "deploys"]
         else:
             md = text
-        conv = Converter(link_rewriter(src_for_links, by_source, anchors))
+        conv = Converter(link_rewriter(src_for_links, by_source, anchors), p.lang)
         p.body = conv.convert(md)
         p.headings = conv.headings
         p.title = conv.h1 or p.label
