@@ -1,12 +1,16 @@
 # Changelog
 
 ## Unreleased
+- iPhone app: "Open the troubleshooting guide" on a failed build opens the troubleshooting page on the website (in German when the app is German) instead of the Markdown file on GitHub; "Website and help" opens the German site when the app is German.
+- `deploys review-queue`: the open pull requests that have a ready preview, newest first, with every preview address (`--markdown` to paste); the Mac app copies it from the command palette. The tests of `stale-previews` no longer reach a real `gh`.
 - Website: the top menu stays on one line on mid-size windows.
+- Website: the Changelog links in the footers go to the changelog page on the site instead of GitHub.
 - Website: every German blog post names the German feed (one did not), and its title says it is the German one.
 
 - History and report: dates follow the app’s language, release notes have German headings, PR numbers open GitHub, a log search hit opens the log at that line, the Today widget marks partial PR figures, the report counts every skipped build of the period, PDF pages break between rows.
 - Costs: forecast and budget light use the header’s month estimate, over-budget projects always show, USD/EUR covers the whole sheet, it scrolls, rows have a budget button. Money follows the app’s language; the savings line says its age; the summary reads “17 of 56 projects waiting · 46 merged PRs not live”.
 - History: the monthly archives are read again (older entries, quarterly report, streaks, idle projects, health score), in the background. A … button per row, filters rest while figures show, weekly goals can be typed, the health score shows all projects with their points.
+- Integrations: MCP tools `deploys_why`, `deploys_speed_status` and `deploys_disk`; Alfred shows how long a project waits and sorts by it; the status page can list what was recently shipped (`"shipped": true`); the ship-reviewer agent notes its verdict in the history.
 - `deploys stale-previews`: previews whose pull request is merged or closed, or untouched for 14 days, as candidates to tidy up (deletes nothing); in the Mac app under Settings → Platforms. `deploys preview-links` no longer shifts its columns for a preview without a pull request.
 - Website: on German pages the logo and the first breadcrumb go to the German home page (`/de/`) instead of the English one, and German integration pages have a breadcrumb to the German integrations overview.
 - Reports: `morning` starts with up to three things for you (failed builds, permission questions, work only on this Mac, waiting projects), `digest` lists what changed per project, `sessions --summary` counts today's cloud sessions up to live, and `desktop-sessions close` notes in the history what each session brought.

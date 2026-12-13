@@ -46,6 +46,8 @@ cfg="$(jq -c '
      strict: (.strict // false),
      hideMessages: ((.hideMessages // false) or (.strict // false)),
      showAuthors: (.showAuthors // false),
+     # Opt-in: per project the titles of the pull requests that went live lately (from the journal), never with hideMessages.
+     shipped: (.shipped == true and ((.hideMessages // false) or (.strict // false) | not)),
      timeline: (.timeline // 30),
      # At most this many entries per project, so one busy project does not push the others out of the list.
      timelinePerProject: (.timelinePerProject // 10),
@@ -234,6 +236,17 @@ elif [ -f "$journal" ]; then
   timeline="$(jq -c --argjson cfg "$cfg" "$cap_timeline" <<<"$allrows")"
 fi
 
+# "shipped": true adds the titles of the newest merged pull requests that went live, per project name.
+shipped='{}'
+if [ "$(jq -r .shipped <<<"$cfg")" = true ] && [ -f "$journal" ]; then
+  shipped="$(jq -R -c 'fromjson? // empty' "$journal" | jq -s -c '
+    map(select(type == "object" and (.prs | type) == "array" and .result != "failed" and .result != "cancelled" and .result != "skipped"))
+    | group_by(.name) | map({key: (.[0].name // "" | tostring),
+        value: ([.[] | (.at // "") as $at | .prs[] | {n, title: ((.title // "") | tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:120]), at: $at}]
+                | unique_by(.n) | sort_by(.at, .n) | reverse | .[0:10] | map(.title) | map(select(length > 0)))}) | from_entries')" || shipped='{}'
+  [ -n "$shipped" ] || shipped='{}'
+fi
+
 # The page's texts, English and German (config "lang").
 texts='{
  "en": {"updated":"Updated","depUpdate":"Dependency update: ","never":"never","live":"Live","liveFailed":"Live · last deploy failed",
@@ -241,7 +254,7 @@ texts='{
         "unread":"Could not be read just now.","lastDeploy":"Last deploy","siteUp":"Site up","siteDown":"Site not reachable",
         "maintenance":"Maintenance","maintScheduled":"Scheduled","maintActive":"In progress","maintCompleted":"Completed","maintAffects":"Affects",
         "maintAll":"all projects","siteMaint":"Not reachable during planned maintenance","maintVerb":"maintenance","jsonFeed":"JSON feed",
-        "next":"Coming next","waiting":"Changes waiting to ship.","recent":"Recent deploys","noDeploys":"No deploys recorded yet.",
+        "next":"Coming next","shipped":"Recently shipped","waiting":"Changes waiting to ship.","recent":"Recent deploys","noDeploys":"No deploys recorded yet.",
         "wentLive":"went live","deployFailed":"deploy failed","siteDownVerb":"is not reachable","tookSeconds":"took","footerUtc":"Made with Deploy Center. Times in UTC.",
         "footer":"Made with Deploy Center.","stale":"This page was last made {n} hours ago and may be out of date.",
         "staleDays":"This page was last made {n} days ago and may be out of date.",
@@ -252,7 +265,7 @@ texts='{
         "unread":"Ließ sich gerade nicht lesen.","lastDeploy":"Letzter Deploy","siteUp":"Seite erreichbar","siteDown":"Seite nicht erreichbar",
         "maintenance":"Wartung","maintScheduled":"Geplant","maintActive":"Läuft","maintCompleted":"Abgeschlossen","maintAffects":"Betrifft",
         "maintAll":"alle Projekte","siteMaint":"Während der geplanten Wartung nicht erreichbar","maintVerb":"Wartung","jsonFeed":"JSON-Feed",
-        "next":"Als Nächstes","waiting":"Änderungen warten darauf, live zu gehen.","recent":"Letzte Deploys","noDeploys":"Noch keine Deploys aufgezeichnet.",
+        "next":"Als Nächstes","shipped":"Zuletzt ausgeliefert","waiting":"Änderungen warten darauf, live zu gehen.","recent":"Letzte Deploys","noDeploys":"Noch keine Deploys aufgezeichnet.",
         "wentLive":"ging live","deployFailed":"Deploy fehlgeschlagen","siteDownVerb":"ist nicht erreichbar","tookSeconds":"dauerte","footerUtc":"Erstellt mit Deploy Center. Zeiten in UTC.",
         "footer":"Erstellt mit Deploy Center.","stale":"Diese Seite wurde vor {n} Stunden zuletzt erstellt und ist vielleicht nicht aktuell.",
         "staleDays":"Diese Seite wurde vor {n} Tagen zuletzt erstellt und ist vielleicht nicht aktuell.",
@@ -265,7 +278,7 @@ mkdir -p "$out"
 # server never serves a half-written page, and a step that fails leaves the old page as it was.
 stage="$(mktemp -d "$out/.statuspage.XXXXXX")"; trap 'rm -f "$tmp_hist"; rm -rf "$stage"' EXIT
 # status.json is the source for the page and the feed.
-jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson t "$timeline" --argjson all "$allrows" --argjson L "$L" --argjson now "$now" '
+jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson t "$timeline" --argjson all "$allrows" --argjson shipped "$shipped" --argjson L "$L" --argjson now "$now" '
   def updated: $L.updated;
   def slug: ascii_downcase | gsub("[^a-z0-9]+"; "-") | sub("^-+"; "") | sub("-+$"; "");
   # A window is scheduled, active or completed; a completed one stays for a week.
@@ -284,6 +297,7 @@ jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson 
         at: $v.at,
         message: (if $v.found | not then null elif $cfg.hideMessages then (if $v.at then updated else null end) else $v.message end),
         waiting: ($v.changed // false),
+        shipped: ($shipped[$v.name] // []),
         next: (if $cfg.hideMessages then (if ($e.notes | length) > 0 then [updated] else [] end)
                else ($e.notes | map(if .kind == "dep" then $L.depUpdate + (.author as $a | .text | strip_author($a)) else (.author as $a | .text | strip_author($a)) end)) end),
         check: during($v; $e.check),
@@ -353,6 +367,9 @@ jq -r --arg css "$(cat "$here/page.css")" --argjson L "$L" '
           + (if $k.check == null then "–" else (if $k.check.up then $L.siteUp elif $k.check.maintenance then $L.siteMaint else $L.siteDown end | h)
              + (if $k.check.code > 0 then " · HTTP \($k.check.code)" else "" end) end) + "</span></li>") | join(""))
        + "</ul>" else empty end),
+    (if (.shipped | length) > 0 then "<details><summary>\($L.shipped | h) (\(.shipped | length))</summary><ul class=\"next\">"
+       + (.shipped | map("<li>\(h)</li>") | join("")) + "</ul></details>"
+     else empty end),
     (if (.next | length) > 0 then "<details><summary>\($L.next | h) (\(.next | length))</summary><ul class=\"next\">"
        + (.next | map("<li>\(h)</li>") | join("")) + "</ul></details>"
      elif .waiting then "<p class=\"muted\">\($L.waiting | h)</p>" else empty end),
