@@ -161,7 +161,7 @@
   <li><b>Ein <code>ignore</code>-Befehl</b> in <code>netlify.toml</code> bricht Builds ab, die er ablehnt. <code>test -z "$INCOMING_HOOK_TITLE"</code> überspringt alles außer Builds, die ein Build Hook gestartet hat.</li>
   <li><b>Previews für Bots</b> lassen sich mit einem Skript überspringen: <a href="/de/anleitungen/preview-builds-fuer-bots-vermeiden/">Preview-Builds für Bots vermeiden</a>.</li>
 </ul>
-<p>Einzelheiten und Abwägungen: <a href="/guides/netlify-stop-builds/">Stop Netlify builds</a> (englisch).</p>
+<p>Einzelheiten und Abwägungen: <a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a>.</p>
 <h2 id="render">3. Render</h2>
 <ul>
   <li><b>Auto-Deploy</b> hat drei Einstellungen: On Commit, After CI Checks Pass und Off. After CI Checks Pass überspringt Deploys von Pushes, deren Checks fehlschlagen.</li>
@@ -169,9 +169,9 @@
   <li><b><code>[skip render]</code></b> in einer Commit-Nachricht überspringt diesen Commit.</li>
   <li>Pull-Request-Previews sind eine eigene Einstellung.</li>
 </ul>
-<p>Einzelheiten: <a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a> (englisch).</p>
+<p>Einzelheiten: <a href="/de/anleitungen/render-auto-deploy-abschalten/">Auto-Deploy bei Render abschalten</a>.</p>
 <h2 id="cloudflare">4. Cloudflare Pages</h2>
-<p>Cloudflare berechnet nichts pro Build. Pages-Tarife haben ein Limit für die Zahl der Builds, und jeder Push in ein verbundenes Repository und jeder Push auf einen Preview-Branch verbraucht einen Build. Stelle <b>Production deployments</b> und <b>Preview deployments</b> auf aus, um Push-Builds zu stoppen, und prüfe mit einem echten Build, wie sich ein von Hand angelegtes Deployment verhält. Einzelheiten: <a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a> (englisch).</p>
+<p>Cloudflare berechnet nichts pro Build. Pages-Tarife haben ein Limit für die Zahl der Builds, und jeder Push in ein verbundenes Repository und jeder Push auf einen Preview-Branch verbraucht einen Build. Stelle <b>Production deployments</b> und <b>Preview deployments</b> auf aus, um Push-Builds zu stoppen, und prüfe mit einem echten Build, wie sich ein von Hand angelegtes Deployment verhält. Einzelheiten: <a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a>.</p>
 <h2 id="all">5. Bei jedem Anbieter</h2>
 <ol>
   <li>Schalte Push-Builds für Production ab und deploye einmal, wenn du bereit bist: <code>deploys netlify autodeploy-off &lt;site&gt;</code>, <code>deploys render autodeploy-off --all</code>, <code>deploys cloudflare off &lt;project&gt;</code>.</li>
@@ -199,11 +199,11 @@
 <p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/netlify/">Netlify</a> · <a href="/de/docs/render/">Render</a> · <a href="/de/docs/cloudflare-pages/">Cloudflare Pages</a> · <a href="/de/docs/savings/">Ersparnis</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
-  <li><a href="/guides/reduce-vercel-costs/" lang="en">Reduce Vercel costs</a></li>
+  <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken: Checkliste</a></li>
   <li><a href="/de/anleitungen/build-minuten-sparen/">Build-Minuten sparen, bei jedem Hosting-Anbieter</a></li>
-  <li><a href="/guides/netlify-stop-builds/" lang="en">Stop Netlify builds</a></li>
-  <li><a href="/guides/render-auto-deploy-off/" lang="en">Turn off Render auto-deploy</a></li>
-  <li><a href="/guides/cloudflare-pages-stop-builds/" lang="en">Stop Cloudflare Pages builds</a></li>
+  <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds bei jedem Push stoppen</a></li>
+  <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Auto-Deploy bei Render abschalten</a></li>
+  <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare Pages: Builds bei jedem Push stoppen</a></li>
   <li><a href="/de/vergleich/push-builds-stoppen-vergleich/">Push-Builds stoppen: Vercel, Netlify, Render, Cloudflare im Vergleich</a></li>
 </ul></div>
 </article></main>

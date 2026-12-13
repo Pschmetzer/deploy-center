@@ -178,7 +178,7 @@ git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- . ../../packages/ui</code
 <h2 id="render">4. Render</h2>
 <p>Nutze in <b>Settings → Build &amp; Deploy</b> des Dienstes die <b>Build Filters</b>: Pfade, die einbezogen, und Pfade, die ignoriert werden. Eine Änderung außerhalb der einbezogenen Pfade deployt nicht. Trage die geteilten Pakete, die der Dienst importiert, als einbezogene Pfade ein, sonst verpasst er eine Änderung, die ihn betrifft.</p>
 <h2 id="cloudflare">5. Cloudflare Pages</h2>
-<p>Öffne <b>Settings → Builds &amp; deployments</b> und suche nach Build Watch Paths, wo du die Pfade einträgst, die einen Build starten sollen, und die, die es nicht sollen. Zeigt dein Projekt sie nicht, nimm ein Pages-Projekt pro App und stelle die Production-Deployments wie in <a href="/guides/cloudflare-pages-stop-builds/">der Cloudflare-Pages-Anleitung</a> (englisch) ein.</p>
+<p>Öffne <b>Settings → Builds &amp; deployments</b> und suche nach Build Watch Paths, wo du die Pfade einträgst, die einen Build starten sollen, und die, die es nicht sollen. Zeigt dein Projekt sie nicht, nimm ein Pages-Projekt pro App und stelle die Production-Deployments wie in <a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">der Cloudflare-Pages-Anleitung</a> ein.</p>
 <h2 id="pitfalls">6. Fallen</h2>
 <ul>
   <li><b>Geteilter Code.</b> Eine Änderung in <code>packages/ui</code> muss jede App bauen, die es importiert. Trage geteilte Ordner in jede Regel ein.</li>
@@ -211,7 +211,7 @@ git diff --quiet "$CACHED_COMMIT_REF" "$COMMIT_REF" -- . ../../packages/ui</code
   <li><a href="/de/anleitungen/build-minuten-sparen/">Build-Minuten sparen, bei jedem Hosting-Anbieter</a></li>
   <li><a href="/de/anleitungen/preview-builds-fuer-bots-vermeiden/">Preview-Builds für Bots bei Netlify, Cloudflare und Render vermeiden</a></li>
   <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
-  <li><a href="/guides/stop-vercel-building-every-push/" lang="en">Stop Vercel building every push</a></li>
+  <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
   <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
 </ul></div>
 </article></main>

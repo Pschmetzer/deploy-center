@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: German guides, blog posts and comparisons link the German version of a guide where one exists (63 links that went to the English page), and drop the "(englisch)" notes that no longer apply.
 - Website: the German home page footer links the German versions of its guides and the German twin of its blog post, instead of the English pages.
 - Website: the press kit's platforms name the iPhone and iPad app (iOS 18 or later, built from source until it is in the App Store), in English and German.
 - Website: a comparison of GitHub auto-merge, a merge queue and `deploys prs` for keeping pull requests mergeable, in English and German.
