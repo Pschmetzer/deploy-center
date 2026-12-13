@@ -24,7 +24,8 @@ mkdir -p "$tmp/bin" "$FAKE_STATE"
 cat > "$tmp/bin/curl" <<'CURL'
 #!/bin/bash
 m=GET; prev=""; data=""; for a in "$@"; do
-  [ "$prev" = -X ] && m="$a"; [ "$prev" = --data ] && data="$a"; prev="$a"; done
+  [ "$prev" = -X ] && m="$a"; [ "$prev" = --data ] && data="NO-ARGV-BODY $a"
+  [ "$prev" = --data-binary ] && data="$(cat "${a#@}" 2>/dev/null)"; prev="$a"; done
 conf="$(cat)"
 # The URL comes in the config on stdin (url = "..."), never as an argument: a hook URL is a secret.
 url="$(printf '%s\n' "$conf" | sed -n 's/^url = "\(.*\)"$/\1/p')"

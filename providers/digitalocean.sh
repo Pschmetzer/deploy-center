@@ -88,7 +88,8 @@ digitalocean_http() {  # <method> <url> <body> <key> <fix>
 digitalocean_call() {
   local method="$1" path="$2" body="${3:-}" key out code try err bodyf=""
   key="$(digitalocean_key)" || return 1
-  # Not with a body: http_call passes it as an argument, and a spec can hold plain env values.
+  # Not with a body: this function keeps its own curl for those (a spec can hold plain env values; both ways
+  # write the body to a 0600 file, never an argument).
   # Not when the doctor wants the headers (DIGITALOCEAN_HEADERS): http_call does not keep them.
   if [ -z "$body" ] && [ -z "${DIGITALOCEAN_HEADERS:-}" ] && declare -F http_call >/dev/null; then
     local fix="deploys digitalocean set-key; the token needs read and update scope for apps"
@@ -183,10 +184,8 @@ digitalocean_id_of() {
 # An app id (a UUID, what watch passes every 6 s) as it is, without listing every app again.
 # Not for _has: there "exists" must be asked, and a UUID could be another provider's.
 digitalocean_id_fast() {
-  case "$1" in
-    [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*-*-*) echo "$1" ;;
-    *) digitalocean_id_of "$1" ;;
-  esac
+  # The whole UUID, as the strict check of _id_of: the loose glob let any text (/../) into an API path.
+  if [[ "$1" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then echo "$1"; else digitalocean_id_of "$1"; fi
 }
 
 # jq definitions shared by the readers below.
@@ -517,7 +516,7 @@ digitalocean_logs() {
   shift
   # `deploys logs` calls <app> <lines> <deployId>, positional; the flags work too.
   while [ $# -gt 0 ]; do case "$1" in
-    --id) d="${2:-}"; shift 2 ;;
+    --id) [ $# -ge 2 ] || die "--id needs a deploy id"; d="$2"; shift 2 ;;
     --component) only="${2:-}"; shift 2 ;;
     -*) die "Unknown option $1. Usage: digitalocean_logs <app> [lines] [deployId | --id <deployment>] [--component <name>]" ;;
     '') shift ;;
