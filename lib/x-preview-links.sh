@@ -51,7 +51,7 @@ plinks_print() {
   fi
   echo "Previews $3 ($n):"
   local line p pl url pr br ph at ago
-  while IFS=$'\t' read -r p pl url pr br ph at; do
+  while IFS=$'\x1f' read -r p pl url pr br ph at; do
     ago="$(plinks_ago "${at:-0}" "$now")"
     line="  $p ($pl)"
     [ -z "$pr" ] || line="$line  PR #$pr"
@@ -59,11 +59,39 @@ plinks_print() {
     [ "$ph" = ready ] || line="$line  [$ph]"
     [ -z "$ago" ] || line="$line  $ago"
     printf '%s\n    %s\n' "$line" "$url"
-  done < <(jq -r '.[] | [.project, .platform, .url, (.pr // ""), (.branch // ""), (.phase // ""), (.at // 0 | tostring)] | @tsv' <<<"$1")
+  done < <(jq -r '.[] | [.project, .platform, .url, (.pr // ""), (.branch // ""), (.phase // ""), (.at // 0 | tostring)] | map(tostring) | join("\u001f")' <<<"$1")
+}
+
+# plinks_projects [<name>...]: the projects `deploys list` shows, [{platform, name, repo}], only the named ones when
+# names are given (a name, or <platform>:<name>).
+plinks_projects() {
+  local ps
+  ps="$("$SELF" list --json 2>/dev/null | jq -c 'if type == "array" then map({platform:(.platform | ascii_downcase), name, repo:(.repo // null)}) else [] end' 2>/dev/null)" || ps=""
+  [ -n "$ps" ] || ps="[]"
+  if [ "$#" -gt 0 ]; then
+    ps="$(jq -c --argjson o "$(printf '%s\n' "$@" | jq -R . | jq -sc .)" \
+      'map(select(.name as $n | "\(.platform):\(.name)" as $q | $o | index($n) != null or index($q) != null))' <<<"$ps")"
+  fi
+  echo "$ps"
+}
+
+# plinks_rows <projects JSON>: asks each project on a host with previews; [{platform, name, repo, previews:[…]}].
+# A project whose answer cannot be read is named on stderr and left out.
+plinks_rows() {
+  local rows="[]" row pl nm prev
+  while IFS=$'\t' read -r pl nm; do
+    [ -n "$pl" ] && [ -n "$nm" ] || continue
+    declare -F "${pl}_cli_previews" >/dev/null || continue
+    prev="$("$SELF" "$pl" previews "$nm" 2>/dev/null)" || prev=""
+    jq -e 'type == "array"' <<<"$prev" >/dev/null 2>&1 || { echo "Could not read the previews of $pl:$nm." >&2; continue; }
+    row="$(jq -c --arg p "$pl" --arg n "$nm" --argjson all "$1" '{platform:$p, name:$n, repo:(first($all[] | select(.platform == $p and .name == $n) | .repo) // null), previews:.}' <<<"$prev")"
+    rows="$(jq -c --argjson r "$row" '. + [$r]' <<<"$rows")"
+  done < <(jq -r '.[] | [.platform, .name] | @tsv' <<<"$1")
+  echo "$rows"
 }
 
 x_preview_links_main() {
-  local pr="" br="" all=0 md=0 only=() ps rows="[]" row pl nm prev list what usage
+  local pr="" br="" all=0 md=0 only=() rows list what usage
   usage="Usage: deploys preview-links [--pr <n>|--branch <b>] [--all] [--project <p>]... [--markdown] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -78,20 +106,7 @@ x_preview_links_main() {
     shift
   done
   [ -z "$pr" ] || [ -z "$br" ] || die_usage "--pr or --branch, not both"
-  ps="$("$SELF" list --json 2>/dev/null | jq -c 'if type == "array" then map({platform:(.platform | ascii_downcase), name}) else [] end' 2>/dev/null)" || ps=""
-  [ -n "$ps" ] || ps="[]"
-  if [ "${#only[@]}" -gt 0 ]; then
-    ps="$(jq -c --argjson o "$(printf '%s\n' "${only[@]}" | jq -R . | jq -sc .)" \
-      'map(select(.name as $n | "\(.platform):\(.name)" as $q | $o | index($n) != null or index($q) != null))' <<<"$ps")"
-  fi
-  while IFS=$'\t' read -r pl nm; do
-    [ -n "$pl" ] && [ -n "$nm" ] || continue
-    declare -F "${pl}_cli_previews" >/dev/null || continue
-    prev="$("$SELF" "$pl" previews "$nm" 2>/dev/null)" || prev=""
-    jq -e 'type == "array"' <<<"$prev" >/dev/null 2>&1 || { echo "Could not read the previews of $pl:$nm." >&2; continue; }
-    row="$(jq -c --arg p "$pl" --arg n "$nm" '{platform:$p, name:$n, previews:.}' <<<"$prev")"
-    rows="$(jq -c --argjson r "$row" '. + [$r]' <<<"$rows")"
-  done < <(jq -r '.[] | [.platform, .name] | @tsv' <<<"$ps")
+  rows="$(plinks_rows "$(plinks_projects ${only[@]+"${only[@]}"})")"
   list="$(plinks_from "$rows" "$pr" "$br" "$all")"
   if [ "${json:-0}" = 1 ]; then echo "$list"; return 0; fi
   if [ -n "$pr" ]; then what="of PR #$pr"; elif [ -n "$br" ]; then what="of branch $br"; else what="ready"; fi
