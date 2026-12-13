@@ -1,7 +1,7 @@
 # Integrations
 
 Small add-ons that call the `deploys` CLI. Each one only reads, except the GitHub Action when a
-workflow sets `deploy: true` (also the digest's approve workflow, after a person approved), the MCP server when it is started with `DEPLOYS_MCP_ALLOW_DEPLOY=1`, and the Raycast extension after you confirm a deploy. Auto-deploy
+workflow sets `deploy: true` (also the digest's approve workflow, after a person approved), the MCP server when it is started with `DEPLOYS_MCP_ALLOW_DEPLOY=1`, and the Raycast extension, the VS Code extension and the Neovim plugin after you confirm a deploy. Auto-deploy
 stays off: nothing here deploys unless a person asks for it.
 
 | Folder | What it does |
@@ -18,6 +18,7 @@ stays off: nothing here deploys unless a person asks for it.
 | [swiftbar/](swiftbar/) | A menu-bar plugin for SwiftBar and xbar: `✗1 ⚙1 ⏳3` (failed, building, waiting) for people who use the CLI without the Mac app; a click shows a project in Deploy Center, its submenu opens the build log or the site. Read-only. |
 | [prompt/](prompt/) | A segment for the shell prompt (Starship, zsh, bash, fish) and the tmux status line: `✗1 ⚙1 ⏳3`, from a cache that refreshes in the background, so the prompt never waits. Read-only. |
 | [vscode/](vscode/) | A VS Code extension, also for Cursor and Windsurf (Open VSX): `⏳ 3 waiting` in the status bar for this folder's repo, a project tree, deploy with confirmation, the build log and "Copy for AI", "Is This Commit Live Yet?", "Why Is It Not Live?", the site and repo checks, costs and a rollback preview. Deploys, rolls back or stops a build only after a click and a confirmation. |
+| [neovim/](neovim/) | A Neovim plugin: `:Deploys` lists failed, building and waiting projects, with why it is not live, the build log, "is this commit live yet?" and `✗1 ⚙1 ⏳3` for the statusline. `:DeploysDeploy` deploys only after you confirm. |
 | [digest/](digest/) | A daily digest of what waits, agent and human commits apart, as Markdown, an issue and a webhook message. A person approves with a button or the `deploy-approved` label; an example workflow then deploys only the approved projects. |
 | [docker/](docker/) | A Linux image with `deploys` and its tools, for CI. |
 | [vercel-shim/](vercel-shim/) | A small `vercel` in front of the real Vercel CLI that hands it the token Deploy Center keeps in the keychain, so a plain `vercel` no longer asks to log in again. It never starts a build of its own. |
@@ -53,6 +54,7 @@ approve-workflow tests need `ruby`, and the VS Code tests `npm ci` in `vscode/`;
 | Claude Code plugin | the hook (which commands count), the files with `claude plugin validate` when installed | a session against real accounts |
 | pre-push hook | which pushes start builds, the timeouts | — |
 | VS Code extension | the CLI runner, the model, the masker, scoping; the controller against a stand-in `vscode` (confirmation, double start, deploy a repo, failures, Copy for AI) | inside a real editor (no `@vscode/test-electron` run) |
+| Neovim plugin | the list and its order, a name on two hosts, why, is-live, Cancel starts nothing, Deploy starts only the provider's deploy, German texts, a CLI that fails or is missing (headless Neovim) | inside your own Neovim setup |
 | Raycast extension | type check, lint; the log rules are the same as VS Code's | the commands in Raycast |
 | Alfred filter | the JSON items, sorting, the query, a CLI that fails, the name check | inside Alfred |
 | SwiftBar plugin | the title and the menu lines, the links, German texts, a CLI that fails, no deploy item | inside SwiftBar or xbar |
