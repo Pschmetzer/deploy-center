@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Codex findings beyond the CLI: `deploys morning` has a line with the newest `deploys codex` scan, the MCP server a read-only tool `deploys_codex_last`, and `deploys codex fix <n>` hands finding <n> to the autofix routine, which opens a fix PR (`--preview` shows what would go out). `deploys codex last` numbers the findings. Paste the routine prompt (`deploys autofix prompt`) again: it now covers a Codex finding.
 - `deploys pr-lead '#42'`: one pull request's way from opened to merged to live on each project, with the waits between; the Mac app copies it from the command palette.
 - Privacy policy: the SwiftBar and xbar plugin is named among the tools that call the `deploys` command line and send nothing to us.
 - `deploys dora`: the four DORA metrics (deploy frequency, lead time for changes, change failure rate, time to restore) with their band, from the journal and the pull requests' merge times; the Mac app copies them from the command palette.

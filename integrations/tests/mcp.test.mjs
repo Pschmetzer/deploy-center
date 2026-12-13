@@ -75,7 +75,7 @@ function start(env = {}, { elicit = null } = {}) {
   return s;
 }
 
-const READ = ["deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_compare", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_costs", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_disk", "deploys_doctor", "deploys_domains", "deploys_env_check", "deploys_env_diff", "deploys_explain", "deploys_failing", "deploys_flaky", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_insight", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_merges", "deploys_morning", "deploys_notes", "deploys_oncall", "deploys_outages", "deploys_owners", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_prs", "deploys_recovery", "deploys_report", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_schedule", "deploys_secrets", "deploys_sessions", "deploys_shipped", "deploys_simulate", "deploys_speed_status", "deploys_status", "deploys_streak", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_waiting", "deploys_weeks", "deploys_when", "deploys_why", "deploys_window", "deploys_window_test", "deploys_zones"];
+const READ = ["deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_codex_last", "deploys_compare", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_costs", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_disk", "deploys_doctor", "deploys_domains", "deploys_env_check", "deploys_env_diff", "deploys_explain", "deploys_failing", "deploys_flaky", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_insight", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_merges", "deploys_morning", "deploys_notes", "deploys_oncall", "deploys_outages", "deploys_owners", "deploys_perf", "deploys_plan", "deploys_preview", "deploys_providers", "deploys_prs", "deploys_recovery", "deploys_report", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_schedule", "deploys_secrets", "deploys_sessions", "deploys_shipped", "deploys_simulate", "deploys_speed_status", "deploys_status", "deploys_streak", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_waiting", "deploys_weeks", "deploys_when", "deploys_why", "deploys_window", "deploys_window_test", "deploys_zones"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -434,6 +434,18 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   const moOff = await s.call("deploys_morning", { offline: true });
   check("morning: offline, default 24 hours", !moOff.error && /morning --hours 24 --json --no-notify --no-file --offline/.test(callLog()), moOff.text);
   check("morning: more than 168 hours is refused", (await s.call("deploys_morning", { hours: 500 })).error === true);
+  writeFileSync(calls, "");
+  const cx = await s.call("deploys_codex_last");
+  check("codex_last: the newest scan through the CLI, nothing scanned or fixed", !cx.error && /codex last --json\n/.test(callLog()) && !/codex fix|codex --/.test(callLog()) && cx.structured?.findings === 3 && cx.structured?.shown === 3, cx.text);
+  check("codex_last: numbered findings per repo", JSON.stringify(cx.structured?.repos?.map((r) => r.findings.map((f) => f.n))) === "[[1,2],[3],[]]", cx.text);
+  check("codex_last: no local paths, an error stays", !/\/x\/shop/.test(cx.text) && cx.structured?.repos?.[2]?.error === "codex exited 1", cx.text);
+  check("codex_last: a title without control characters, a key masked", !/\u001b/.test(cx.text) && !/ghp_abcdefghijklmnop1234/.test(cx.text), cx.text);
+  const cxHigh = await s.call("deploys_codex_last", { severity: "high" });
+  check("codex_last: severity narrows", cxHigh.structured?.shown === 1 && cxHigh.structured?.repos?.[0]?.findings?.[0]?.n === 1 && cxHigh.structured?.findings === 3, cxHigh.text);
+  const cxRepo = await s.call("deploys_codex_last", { repo: "blog" });
+  check("codex_last: repo narrows", cxRepo.structured?.repos?.length === 1 && cxRepo.structured?.repos?.[0]?.repo === "blog", cxRepo.text);
+  check("codex_last: a repo that looks like an option is refused", (await s.call("deploys_codex_last", { repo: "--all" })).error === true);
+  check("codex_last: an unknown severity is refused", (await s.call("deploys_codex_last", { severity: "urgent" })).error === true);
   const pr = await s.call("deploys_prs");
   check("prs: the list, nothing run", !pr.error && /prs --json/.test(callLog()) && pr.structured?.summary?.conflicts === 1 && !/prs run/.test(callLog()), pr.text);
 
@@ -951,6 +963,13 @@ r = await s.call("deploys_deploy", { project: "app-web" });
 check("a name on two platforms is refused", r.error && /more than one platform/.test(r.text) && !callLog().includes("deploy-json"), r.text);
 r = await s.call("deploys_rollback", { project: "api" });
 check("rollback of a Render service", !r.error && JSON.parse(r.text).platform === "render" && callLog().includes("render rollback api"), r.text);
+s.stop();
+
+// No Codex bug scan yet: an answer, not an error.
+s = start({ FAKE_NO_CODEX: "1" });
+await s.init();
+r = await s.call("deploys_codex_last");
+check("codex_last: no scan yet is {scan:null}, not an error", !r.error && r.structured?.scan === null && /deploys codex/.test(r.structured?.note ?? ""), r.text);
 s.stop();
 
 // An older CLI without list --json: the platform comes from status.

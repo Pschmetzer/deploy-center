@@ -196,6 +196,8 @@ case "\$*" in
 "report --week --json"|"report --month --json") echo "{\"period\":\"\${2#--}\",\"deploys\":3,\"failed\":1}" ;;
 "schedule status --json") echo '{"at":"04:00","args":["--when-green"],"scheduled":true,"pathMissing":[],"skipped":["2026-12-24"]}' ;;
 "morning --hours "*" --json --no-notify --no-file"|"morning --hours "*" --json --no-notify --no-file --offline") printf '%s\n' '{"hours":'"\$3"',"deployed":[{"name":"app-web","msg":"fix\u001b[2J"}],"failed":[],"merged":[],"waiting":null,"onCall":"team-web"}' ;;
+"codex last --json") [ -z "\${FAKE_NO_CODEX:-}" ] || { echo "No bug scan yet. Run one: deploys codex" >&2; exit 1; }
+  printf '%s\n' '{"at":"2026-12-01T06:00:00Z","dryRun":false,"findings":3,"repos":[{"repo":"shop","path":"/x/shop","status":"scanned","from":null,"to":"aaaa111","findings":[{"severity":"high","file":"b.js","line":9,"title":"null deref\u001b[2J","detail":"key ghp_abcdefghijklmnop1234 in it","n":1},{"severity":"low","file":"a.js","line":3,"title":"off by one","detail":"d","n":2}]},{"repo":"blog","path":"/x/blog","status":"scanned","from":null,"to":"bbbb222","findings":[{"severity":"medium","file":"c.py","line":1,"title":"t","detail":"d","n":3}]},{"repo":"api","path":"/x/api","status":"error","error":"codex exited 1"}]}' ;;
 "prs --json") echo '{"user":"someone","summary":{"open":2,"conflicts":1,"ready":1},"conflicts":[{"repo":"acme/web","number":7,"state":"conflict"}]}' ;;
 
 "compare "*" --json") [ "\$#" = 4 ] && echo '[{"field":"platform","a":"vercel","b":"vercel","differs":false},{"field":"live commit","a":"abc1234","b":"def5678","differs":true}]' ;;

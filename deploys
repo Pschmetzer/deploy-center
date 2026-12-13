@@ -93,9 +93,9 @@
 #   deploys limit <p> 3/h|10/d|off | limit [--json] at most n production starts per hour or day; over it a start needs --force
 #   deploys unlock <p>                        open a locked project again
 #   deploys since [--peek] [--hours N] [--json]   what happened since you last looked: deploys, failures, rollbacks, notes, what fails now (journal; the mark moves unless --peek)
-#   deploys morning [--hours 24] [--json] [--no-notify] [--offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting, on call, claims (a file and a notification)
+#   deploys morning [--hours 24] [--json] [--no-notify] [--offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting, on call, claims, Codex bugs (a file and a notification)
 #   deploys evening [--hours N] [--json] [--offline] | last | schedule on [HH:MM]|off|status   the day: PRs merged per owner, live, failed, fixed by autofix, still open (a file and a notification)
-#   deploys codex [--only <repo>] [--full] [--dry-run] [--json] | last | schedule on [HH:MM]|off|status   OpenAI Codex reads the new commits of each repo and lists bugs (read-only; nothing is fixed)
+#   deploys codex [--only <repo>] [--full] [--dry-run] [--json] | last | fix <n> [--preview] | schedule on [HH:MM]|off|status   OpenAI Codex reads the new commits of each repo and lists bugs; fix <n> hands one to the autofix routine (a fix PR)
 #   deploys autoship on|off|status | run [--dry-run] [--yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
 #   deploys digest [--days 7] [--json] [--no-savings] [--by-owner]   the last week from the journal: deploys, failures, savings
 #   deploys oncall [now|list] | set <name> [--from <date>] | rota <a,b,c>   who is on call (the digest names it)
@@ -1870,6 +1870,12 @@ If there is no payload (a scheduled or manual run), do nothing and stop.
    "autofix(<project>): <short cause>". In the body: cause, fix, how you verified it.
    Never paste raw log lines, tokens or environment values into the PR or your report.
 7. Do not merge.
+
+A payload that starts with "kind: codex finding" is not a failed build but one bug that OpenAI Codex
+reported (deploys codex fix): severity, file, line, title and what goes wrong, instead of a build log.
+Follow the same steps with the finding in place of the log: first check at the given commit that the
+bug is real; if it is not, change nothing and say why in one paragraph. Otherwise fix it on the fix
+branch, add or adjust a test that shows it when the project has tests, and open the pull request.
 PROMPT
 }
 

@@ -72,7 +72,30 @@ If there is no payload (a scheduled or manual run), do nothing and stop.
    "autofix(<project>): <short cause>". In the body: cause, fix, how you verified it.
    Never paste raw log lines, tokens or environment values into the PR or your report.
 7. Do not merge.
+
+A payload that starts with "kind: codex finding" is not a failed build but one bug that OpenAI Codex
+reported (deploys codex fix): severity, file, line, title and what goes wrong, instead of a build log.
+Follow the same steps with the finding in place of the log: first check at the given commit that the
+bug is real; if it is not, change nothing and say why in one paragraph. Otherwise fix it on the fix
+branch, add or adjust a test that shows it when the project has tests, and open the pull request.
 ```
+
+
+## Ein Codex-Fund: `deploys codex fix <n>`
+
+```bash
+deploys codex last              # der neueste Bug-Scan von deploys codex, jeder Fund nummeriert
+deploys codex fix 3 --preview   # der Text, der hinausginge (maskiert); nichts wird gesendet
+deploys codex fix 3             # Fund 3 an die Routine: eine Claude-Sitzung prüft ihn und öffnet einen Fix-PR
+```
+
+Ein Fund von [`deploys codex`](CLI.md) geht an dieselbe Routine, durch dieselbe Maskierung und denselben Aufruf wie
+ein fehlgeschlagener Build; einen eigenen Fix-Weg gibt es nicht. Die Routine braucht den Absatz zu
+`kind: codex finding` am Ende des Prompts oben: Wer die Routine vorher eingerichtet hat, fügt den Prompt neu ein.
+Der Fix-Branch heißt `claude/autofix-<repo>-<sha7>-codex<n>`, der PR `autofix(<repo>): …`; die Routine merged ihn
+nie. Nur Repos, deren `origin` auf GitHub liegt. Die Obergrenzen, die Sperre und `autofix.json` der
+fehlgeschlagenen Builds gelten hier nicht: Jeder Aufruf übergibt den Fund, und `codex-fixes.json` im
+Konfigurationsordner hält fest, was hinausging (der Sitzungslink oder der Fehler). Exit 5: keine Routine gesetzt.
 
 ## Ein Fehler jetzt: `--only`
 
