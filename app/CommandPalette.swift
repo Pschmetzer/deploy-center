@@ -296,6 +296,14 @@ struct CommandPalette: View {
                                     dismiss()
                                 }
                                 .buttonStyle(.link).padding(.horizontal, 12).padding(.vertical, 4)
+                                // A commit or "#42": is it live yet? (deploys is-live, IsLive.swift)
+                                if IsLiveReport.askable(q) {
+                                    Button(L("Is “\(q)” live yet?", "Ist „\(q)“ schon live?")) {
+                                        Task { await IsLiveReport.ask(store, q) }
+                                        dismiss()
+                                    }
+                                    .buttonStyle(.link).padding(.horizontal, 12).padding(.vertical, 4)
+                                }
                             }
                             let hidden = PaletteCommands.hiddenMatches(store, query)
                             if hidden > 0 {
