@@ -165,6 +165,50 @@ deploys metrics --out datei.prom        # wartende Commits, Alter, Fehler als Pr
 eval "$(deploys completion zsh)"        # Tab-Vervollständigung (auch bash; fish: deploys completion fish | source)
 ```
 
+## Auswertungen aus dem Journal
+
+Alle lesen nur das Journal auf diesem Mac und starten nichts; `--json` gibt dieselben Zahlen für Skripte.
+
+```bash
+deploys weeks [--days 7] [--project <p>|--by-project]   # die letzten Tage gegen die gleiche Zahl davor: Deploys, Fehlerquote, Erholung
+deploys trend [<p>] [--days 30]          # Deploys pro Tag je Projekt als Sparkline, Fehlertage darunter markiert
+deploys heatmap [--weeks 12] [--project <p>]   # die letzten Wochen als Kalender, ein Block je Tag (! = ein Fehlschlag)
+deploys when [--days 90] [--by weekday|hour]   # an welchem Wochentag oder zu welcher Stunde Deploys öfter scheitern (UTC)
+deploys besttime [--days 90] [--next]    # wann es am besten und am schlechtesten lief; --next: der nächste gute Zeitpunkt, den das Fenster offen lässt
+deploys after-hours [--hours 08-18]      # Deploys außerhalb der Arbeitszeit und am Wochenende, mit Fehlerquote drinnen und draußen
+deploys by-platform [--days 30]          # je Plattform: Deploys, Fehler, Fehlerquote, typische Bauzeit
+deploys buildtimes [--days 30]           # Bauzeit je Projekt: Median, p90, längste
+deploys slowbuilds [--threshold 40]      # Projekte, deren neueste Builds viel langsamer sind als üblich
+deploys flaky [--days 30] [--within 30m] # Builds, die scheitern und kurz darauf wieder gehen (ein Neuversuch half)
+deploys recovery [--days 30]             # wie lange ein Fehlschlag bis zum nächsten Deploy dauerte
+deploys quiet-days [--days 30]           # Tage (UTC) ohne Deploy und ohne Fehlschlag
+deploys streak [--days 90]               # Deploys in Folge ohne Fehlschlag je Projekt
+deploys bursts [--factor 3]              # Tage mit weit mehr Deploys als üblich
+deploys pairs [--within 10m]             # oft zusammen deployte Projekte, Kandidaten für deploys group
+deploys overdue [--factor 3]             # Projekte, die sonst regelmäßig deployen und es lange nicht mehr taten (Exit 1)
+deploys slo [--goal 95] | set <Prozent> | off   # ein Ziel dafür, wie viele Deploys klappen; Exit 1 darunter
+deploys merges [--days 14] [--owner <o>] # gemergte Pull Requests pro Tag je Owner und Repo, und wie viele live gingen
+deploys journal-check [--limit 50]       # das Journal Zeile für Zeile prüfen: kaputt, in der Zukunft, unbekannt, doppelt
+```
+
+## Rund um diesen Mac
+
+Was etwas ändert oder löscht, zeigt ohne `--yes` nur, was es tun würde.
+
+```bash
+deploys disk [--refresh]                 # wohin der Speicherplatz geht; disk free [--yes] leert Caches, die wiederkommen
+deploys disk large | apps | idle         # die größten Dateien, die Apps, ungenutzte Ordner mit Lösch-Empfehlung
+deploys clean [--worktrees] [--yes]      # Platz in alten Worktrees freigeben (ohne --yes nur ein Bericht)
+deploys repos status | sync [--yes] | unpushed | stranded   # Checkouts auf origin/main, liegen gebliebene Arbeit (REPOS.md)
+deploys perf status|gate|brake|clean     # wie voll der Mac ist; schwere Befehle zurückhalten (PERF.md)
+deploys local-sessions [--json]          # Claude-Code-Sitzungen auf diesem Mac, gleichzeitig gestartete und doppelte
+deploys desktop-sessions [--json|close]  # Claude-Desktop-Sitzungen: fertig, aber noch offen; close beendet sie mit --yes
+deploys control list|send|abort|clean    # hängende Sitzungen finden, eine Nachricht schicken, einen hängenden Test beenden
+deploys sessions [--hours 6]             # Claude-Cloud-Sitzungen auf GitHub: gemergt, wartend, festgefahren
+deploys speed on|off|status              # Turbo für einen PR-Rückstand (standardmäßig aus)
+deploys worktree-deps <Worktree>         # ein Worktree bekommt node_modules des Haupt-Checkouts als APFS-Klon (macOS)
+```
+
 ## Autoship: wer freigeben darf
 
 Ein Muster in `autoship.json` wie `Approved-by: release-bot` ist nur Text in der Commit-Nachricht: **jeder mit
