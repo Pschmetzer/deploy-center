@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to `deploys pairs` and `deploys group`, deploying projects in order, in English and German.
 - Website: a guide to `deploys trend`, `deploys heatmap` and `deploys bursts`, the deploy history at a glance in the terminal, in English and German.
 - Website: a guide to `deploys merges`, merged pull requests a day and how many went live, in English and German.
 - Website: a guide to `deploys owners` and `deploys digest --by-owner`, an owner for each project and a digest per owner, in English and German.
