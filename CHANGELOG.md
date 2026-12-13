@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website: page titles and descriptions that search results would cut are shorter; the Alfred and vercel shim docs pages get a proper title and summary.
 - `deploys pin`: remember a known-good commit per project (`pin <p> --live` or `pin <p> <sha>`); `rollback --dry-run` and the Mac app's rollback question name it, the row menu has "Remember the live commit as known good", and `pin restore <p> --yes` goes back to it (a rollback to its deploy, or a build of that commit).
 - Koyeb: a service that never had a deployment is no longer offered for a deploy, since a redeploy needs one.
 - Website: German versions of the Ignored Build Step guide, "Ignored Build Step or auto-deploy off", the agents build bill post and the Claude Code page; German pages link them, and the German guides overview lists the 15 German guides it was missing.
