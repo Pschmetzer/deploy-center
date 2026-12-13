@@ -167,12 +167,13 @@ http_call() {
   if [[ "$code" != 2* ]]; then
     local hint="" rest="${url#*://}" path
     path="/${rest#*/}"; [ "$rest" != "${rest#*/}" ] || path="/"
+    path="${path%%[?#]*}"   # a signed URL's query (sig=, token=) stays out of the message
     case "$code" in
       000) hint=" (no answer: network or timeout)" ;;
       403) if [ -n "$limited" ]; then hint=" (rate limit: ${limit_hit:+the server asks to wait ${limit_hit} s; }try again later)"
            else hint=" (the key is wrong or expired${HTTP_FIX:+: $HTTP_FIX})"; fi ;;
       401) hint=" (the key is wrong or expired${HTTP_FIX:+: $HTTP_FIX})" ;;
-      404) hint="$(http_notfound_hint "${path%%[?#]*}")" ;;
+      404) hint="$(http_notfound_hint "$path")" ;;
       429) if [ -n "$limit_hit" ]; then hint=" (rate limit: the server asks to wait ${limit_hit} s; try again later)"
            else hint=" (rate limit: try again in a minute)"; fi ;;
       5*) hint=" ($label had a problem: try again later)" ;;
