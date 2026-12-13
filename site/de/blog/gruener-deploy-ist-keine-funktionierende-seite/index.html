@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ein grüner Deploy ist noch keine funktionierende Seite · Deploy Center</title>
+<meta name="description" content="Ready heißt: Der Build endete mit 0 und der Host liefert Dateien. Header, Weiterleitungen, Sitemap und fehlende Seiten können trotzdem kaputt sein.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/blog/gruener-deploy-ist-keine-funktionierende-seite/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/blog/a-green-deploy-is-not-a-working-site/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/blog/gruener-deploy-ist-keine-funktionierende-seite/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/blog/a-green-deploy-is-not-a-working-site/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Ein grüner Deploy ist noch keine funktionierende Seite · Deploy Center">
+<meta property="og:description" content="Ready heißt: Der Build endete mit 0 und der Host liefert Dateien. Header, Weiterleitungen, Sitemap und fehlende Seiten können trotzdem kaputt sein.">
+<meta property="og:url" content="https://deploycenter.app/de/blog/gruener-deploy-ist-keine-funktionierende-seite/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Ein grüner Deploy ist noch keine funktionierende Seite · Deploy Center">
+<meta name="twitter:description" content="Ready heißt: Der Build endete mit 0 und der Host liefert Dateien. Header, Weiterleitungen, Sitemap und fehlende Seiten können trotzdem kaputt sein.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="alternate" type="application/atom+xml" title="Deploy Center Blog (Deutsch)" href="/de/blog/feed.xml">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Ein grüner Deploy ist noch keine funktionierende Seite",
+  "description": "Ready heißt: Der Build endete mit 0 und der Host liefert Dateien. Header, Weiterleitungen, Sitemap und fehlende Seiten können trotzdem kaputt sein.",
+  "url": "https://deploycenter.app/de/blog/gruener-deploy-ist-keine-funktionierende-seite/",
+  "mainEntityOfPage": "https://deploycenter.app/de/blog/gruener-deploy-ist-keine-funktionierende-seite/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-13",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Ändert deploys site-check etwas?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Es lädt jede Produktions-Startseite und ein paar Adressen drumherum und zeigt an. Nichts startet einen Build, einen Deploy oder einen Rollback ohne Klick oder einen Befehl mit --yes."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Warum nicht in der CI?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Geht: Bei einem Problem endet es mit Exit 1. Nach dem Deploy ist aber der bessere Moment, weil es prüft, was live ist, nicht was der Build erzeugt hat."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Welche Seiten prüft es?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Die Produktionsdomains deiner verbundenen Projekte. deploys site-check shop-web beschränkt es auf ein Projekt; der DNS-Check deckt immer jede eigene Domain ab."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/de/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Blog",
+    "item": "https://deploycenter.app/de/blog/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Ein grüner Deploy ist noch keine funktionierende Seite",
+    "item": "https://deploycenter.app/de/blog/gruener-deploy-ist-keine-funktionierende-seite/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/blog/">Blog</a></p>
+<h1>Ein grüner Deploy ist noch keine funktionierende Seite</h1>
+<p class="answer">Ein Deploy, der grün wird, beweist, dass der Build lief und die Dateien ausgeliefert werden. Er sagt nichts über die Sicherheits-Header, die eine Konfigurationsänderung verloren hat, die Sitemap, die jetzt auf Staging zeigt, oder die fehlende Seite, die mit 200 antwortet. Ein lesender Befehl prüft fünfzehn solcher Dinge nach jedem Deploy.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="langnote"><a href="/blog/a-green-deploy-is-not-a-working-site/" hreflang="en" lang="en">English version</a></p>
+
+<h2 id="ready">Was „Ready“ prüft</h2>
+<p>Vercel, Render und Netlify melden einen Deploy als fertig, wenn der Build-Befehl mit 0 endete und die Ausgabe hochgeladen ist. Manche prüfen dazu einen Port. Keiner öffnet deine Startseite und liest sie so, wie ein Browser, eine Suchmaschine oder ein Screenreader es tut. Das ist fair: Sie können nicht wissen, wie deine Seite aussehen soll. Es heißt aber, dass der grüne Punkt den Build abdeckt, nicht die Seite.</p>
+<h2 id="break">Fünf Dinge, die ein Deploy kaputt macht, ohne fehlzuschlagen</h2>
+<ul>
+<li><b>Header.</b> Eine umgeschriebene <code>vercel.json</code>, <code>netlify.toml</code> oder <code>_headers</code>-Datei verliert HSTS oder den Frame-Schutz. Die Seite sieht gleich aus.</li>
+<li><b>Weiterleitungen.</b> Eine neue Domain kommt dazu, die alte zeigt ins Leere oder leitet zweimal weiter. Lesezeichen und Links anderer Seiten enden in einem Fehler.</li>
+<li><b>Die Sitemap.</b> Der Build backt eine Vorschau-Adresse ein, und die Sitemap nennt Adressen auf einem anderen Host. Suchmaschinen indexieren Staging.</li>
+<li><b>Fehlende Seiten.</b> Der Fallback einer Single-Page-App beantwortet jede Adresse mit 200, also wird eine gelöschte Seite zum „Soft 404“, der in den Suchergebnissen bleibt.</li>
+<li><b>Bilder.</b> Ein 2-MB-PNG landet im Titelbild; ein Bild ohne Alt-Text wird mit seinem Dateinamen vorgelesen.</li>
+</ul>
+<p>Keins davon lässt den Build fehlschlagen. Jedes ist in Sekunden gefunden, sobald man hinsieht.</p>
+<h2 id="check">Ein Befehl nach jedem Deploy</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys site-check
+deploys site-check shop-web</code></pre>
+<p><code>deploys site-check</code> führt fünfzehn Checks jeder Produktionsseite nebeneinander aus: DNS, Suchmaschinen, Sicherheits-Header, Weiterleitungen, gemischte Inhalte, Cookies, Cache, Kompression, Head-Tags, TLS, fehlende Seiten, security.txt, Bilder, die Sitemap und Barrierefreiheit. Er zeigt eine Zeile je Check und endet mit Exit 1, wenn einer ein Problem fand, passt also ans Ende eines Deploy-Skripts; <code>--exit-zero</code> behält 0, <code>--json</code> liefert die Antwort jedes Checks. Er liest nur.</p>
+<h2 id="order">Was zuerst beheben</h2>
+<p>Zuerst eine Seite, die nicht antwortet, oder ein TLS-Problem, dann fehlende Sicherheits-Header und kaputte Weiterleitungen, dann Sitemap und fehlende Seiten, dann Bilder und Head-Tags. Jeder Check hat eine eigene Anleitung mit der Lösung; die <a href="/de/anleitungen/#sites">Anleitungen zu den Seiten-Checks</a> listen sie. In der Mac-App sind dieselben Checks die Karte „Seiten-Checks“ unter Einstellungen → Plattformen; ein KI-Agent mit dem <a href="/de/docs/integrations/mcp/">MCP-Server</a> nutzt den Prompt <code>site-health</code>.</p>
+
+<h2 id="faq">Fragen</h2>
+  <details><summary>Ändert deploys site-check etwas?</summary><p>Nein. Es lädt jede Produktions-Startseite und ein paar Adressen drumherum und zeigt an. Nichts startet einen Build, einen Deploy oder einen Rollback ohne Klick oder einen Befehl mit <code>--yes</code>.</p></details>
+  <details><summary>Warum nicht in der CI?</summary><p>Geht: Bei einem Problem endet es mit Exit 1. Nach dem Deploy ist aber der bessere Moment, weil es prüft, was live ist, nicht was der Build erzeugt hat.</p></details>
+  <details><summary>Welche Seiten prüft es?</summary><p>Die Produktionsdomains deiner verbundenen Projekte. <code>deploys site-check shop-web</code> beschränkt es auf ein Projekt; der DNS-Check deckt immer jede eigene Domain ab.</p></details>
+
+<div class="ctabox">
+  <h2>Du nutzt Vercel oder Render?</h2>
+  <p>Deploy Center schaltet Auto-Deploy bei Vercel und Render mit einem Klick ab, Netlify und andere Hosts sind optional, und es deployt, was sich geändert hat, wenn du es entscheidest. Kostenlos und Open Source für macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für den Mac laden</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  </div>
+</div>
+
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/anleitungen/produktionsseiten-pruefen/">Produktionsseiten prüfen</a></p>
+
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/produktionsseiten-pruefen/">Produktionsseiten prüfen</a></li>
+  <li><a href="/de/anleitungen/soft-404-seiten-finden/">Soft-404-Seiten finden</a></li>
+  <li><a href="/de/anleitungen/sitemap-nach-jedem-deploy-pruefen/">Sitemap nach jedem Deploy prüfen</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Anleitungen</h2><ul>
+      <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
+      <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
+      <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
+      <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
+      <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
+      <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
+      <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
+      <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
+      <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
+      <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
+      <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
+      <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
+      <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
+      <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/de/">Startseite</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Rechtliches</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/datenschutz.html">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>
