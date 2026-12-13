@@ -10,5 +10,5 @@ func suite_branch_protection() {
     expect("branch protection: unprotected line", BranchProtectionReport.line(r!.repos[0]), "trunk · " + L("unprotected", "ungeschützt"))
     expect("branch protection: unknown line", BranchProtectionReport.line(r!.repos[1]), "main · " + L("pull request rule unknown (admin only)", "Pull-Request-Regel unbekannt (nur für Admins)"))
     expect("branch protection: ok line", BranchProtectionReport.line(r!.repos[2]), "main · " + L("pull request and checks required", "Pull Request und Checks nötig"))
-    expect("branch protection: the settings page", BranchProtectionReport.url("acme/api")?.absoluteString, "https://github.com/acme/api/settings/branches")
+    expect("branch protection: the settings page", BranchProtectionReport.url("acme/api")?.absoluteString ?? "nil", "https://github.com/acme/api/settings/branches")
 }
