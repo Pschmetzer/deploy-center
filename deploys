@@ -1977,10 +1977,14 @@ job_missing() {  # job_missing <label> [<more tools>]: space-separated tool name
   done
   echo "${out# }"
 }
+# The tools a job needs beyond the usual ones (a function: bash 3.2 cannot parse a case inside $(...)).
+job_tools() {  # job_tools <job>
+  if [ "$1" = nightly ]; then echo "${NIGHTLY_TOOLS:-}"; elif [ "$1" = codex ]; then echo "${DEPLOYS_CODEX:-codex}"; fi
+}
 job_missing_json() {  # ["autofix:gh", "guard:vercel"], without jq (doctor)
   local l t out=""
   for l in "autofix:$AUTOFIX_LABEL" "guard:$GUARD_LABEL" "nightly:${NIGHTLY_LABEL:-app.deploycenter.nightly}" "codex:${CODEX_LABEL:-app.deploycenter.codex}"; do
-    for t in $(job_missing "${l#*:}" "$(case "${l%%:*}" in nightly) echo "${NIGHTLY_TOOLS:-}" ;; codex) echo "${DEPLOYS_CODEX:-codex}" ;; esac)"); do out="$out,\"${l%%:*}:$t\""; done
+    for t in $(job_missing "${l#*:}" "$(job_tools "${l%%:*}")"); do out="$out,\"${l%%:*}:$t\""; done
   done
   echo "[${out#,}]"
 }
