@@ -82,6 +82,15 @@ Polybar (`type = custom/script`, `exec = ~/.local/bin/deploys-prompt.sh`, `inter
 (`command=~/.local/bin/deploys-prompt.sh`, `interval=60`) take the plain segment. `DEPLOYS_LANG=de` gives the Waybar
 tooltip in German.
 
+## Xfce, KDE and GNOME panels (Linux)
+
+For the Xfce panel, add a **Generic Monitor** item with the command `~/.local/bin/deploys-prompt.sh --genmon` and a
+period of 60 seconds. `--genmon` prints the counts in `<txt>` (red when something failed), the same tooltip as Waybar
+in `<tool>`, and nothing while everything is live. To open the [rofi menu](../rofi/README.md) on a click, set
+`DEPLOYS_GENMON_CLICK` in the command: `env DEPLOYS_GENMON_CLICK="$HOME/.local/bin/deploys-rofi.sh --menu"
+~/.local/bin/deploys-prompt.sh --genmon`. KDE's **Command Output** widget and GNOME extensions such as Executor take
+the plain segment.
+
 ## SketchyBar (macOS)
 
 `sketchybar-deploys.sh` is a [SketchyBar](https://felixkratz.github.io/SketchyBar/) plugin built on the same cache: the
@@ -104,7 +113,8 @@ The colours are yours to set; see Settings below.
 | `DEPLOYS` | The CLI to run. Default: the one inside Deploy Center.app, then `deploys` on PATH. |
 | `DEPLOYS_PROMPT_TTL` | Seconds before the cache counts as old and a refresh starts. Default 300. |
 | `DEPLOYS_PROMPT_DIR` | Where the cache (`prompt.json`) lives. Default `${XDG_CACHE_HOME:-~/.cache}/deploy-center`. |
-| `DEPLOYS_LANG` | `de`: the `--waybar` tooltip in German. |
+| `DEPLOYS_LANG` | `de`: the `--waybar` and `--genmon` tooltip in German. |
+| `DEPLOYS_GENMON_CLICK` | A command for `--genmon` to run when the panel item is clicked, for example `deploys-rofi.sh --menu`. |
 | `DEPLOYS_SKETCHYBAR_COLOR_FAILED`, `DEPLOYS_SKETCHYBAR_COLOR_BUILDING`, `DEPLOYS_SKETCHYBAR_COLOR_WAITING` | The SketchyBar label colours as `0xAARRGGBB`. Default red, yellow and blue. |
 | `DEPLOYS_PROMPT_SCRIPT` | The `deploys-prompt.sh` the SketchyBar plugin runs. Default: the one next to it, then on PATH. |
 

@@ -6,6 +6,7 @@
 #   integrations/prompt/deploys-prompt.sh --refresh   read the CLI now, write the cache, print the segment
 #   integrations/prompt/deploys-prompt.sh --tmux      the same with tmux colours (#[fg=red] when something failed)
 #   integrations/prompt/deploys-prompt.sh --waybar    one JSON line for a Waybar custom module: text, tooltip, class
+#   integrations/prompt/deploys-prompt.sh --genmon    for the Xfce Generic Monitor: <txt> (red when failed) and <tool>
 #
 # A prompt runs this at every Enter, so it never waits for the network: it prints what the last refresh found and, when
 # that is older than DEPLOYS_PROMPT_TTL seconds (default 300), starts one refresh in the background. The refresh reads
@@ -14,7 +15,8 @@
 # Env: DEPLOYS             the CLI (default: the app bundle, then deploys on PATH)
 #      DEPLOYS_PROMPT_TTL  seconds before the cache counts as old (default 300)
 #      DEPLOYS_PROMPT_DIR  where the cache lives (default: ${XDG_CACHE_HOME:-~/.cache}/deploy-center)
-#      DEPLOYS_LANG        de: the --waybar tooltip in German
+#      DEPLOYS_LANG        de: the --waybar and --genmon tooltip in German
+#      DEPLOYS_GENMON_CLICK  a command for --genmon to run on a click (<txtclick>), e.g. deploys-rofi.sh --menu
 set -uo pipefail
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 
@@ -24,7 +26,8 @@ for a in "$@"; do
     --refresh) refresh=true ;;
     --tmux) mode=tmux ;;
     --waybar) mode=waybar ;;
-    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --genmon) mode=genmon ;;
+    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "deploys-prompt: unknown option $a" >&2; exit 2 ;;
   esac
 done
@@ -65,6 +68,7 @@ do_refresh() {
 
 segment() {
   if [ "$mode" = waybar ]; then waybar; return 0; fi
+  if [ "$mode" = genmon ]; then genmon; return 0; fi
   [ -f "$cache" ] || return 0
   jq -r --arg mode "$mode" '
     . as $c
@@ -99,6 +103,32 @@ waybar() {
                  + (if .known == false then w(" (waiting not read)"; " (Wartendes nicht gelesen)") else "" end)),
        class: (if .failed > 0 then "failed" elif .building > 0 then "building" elif .waiting > 0 then "waiting" else "live" end)}' "$cache" 2>/dev/null \
     || echo '{"text":"","class":"unknown"}'
+}
+
+# The Xfce Generic Monitor reads XML-like tags: <txt> (Pango markup, so the counts can be red), <tool> for the tooltip
+# and <txtclick> for a command to run on a click (the plugin takes it as written). An empty <txt> leaves the panel item
+# blank while everything is live.
+genmon() {
+  local de=false
+  case "${DEPLOYS_LANG:-}" in de*) de=true ;; esac
+  if [ ! -f "$cache" ]; then
+    if $de; then printf '<txt></txt><tool>Deploy Center: noch nicht gelesen</tool>\n'
+    else printf '<txt></txt><tool>Deploy Center: not read yet</tool>\n'; fi
+    return 0
+  fi
+  jq -r --argjson de "$de" --arg click "${DEPLOYS_GENMON_CLICK:-}" '
+    def w(en; de): if $de then de else en end;
+    ([ (if .failed > 0 then "✗\(.failed)" else empty end),
+       (if .building > 0 then "⚙\(.building)" else empty end),
+       (if .waiting > 0 then "⏳\(.waiting)" else empty end) ] | join(" ")) as $s
+    | [ (if .failed > 0 then "\(.failed) " + w("failed"; "fehlgeschlagen") else empty end),
+        (if .building > 0 then "\(.building) " + w("building"; "baut") else empty end),
+        (if .waiting > 0 then "\(.waiting) " + w("waiting"; "warten") else empty end) ] as $t
+    | "<txt>" + (if .failed > 0 then "<span foreground=\"#e5534b\">\($s)</span>" else $s end) + "</txt>"
+      + "<tool>Deploy Center: " + (if ($t | length) == 0 then w("everything is live"; "alles ist live") else ($t | join(", ")) end)
+      + (if .known == false then w(" (waiting not read)"; " (Wartendes nicht gelesen)") else "" end) + "</tool>"
+      + (if $click == "" then "" else "<txtclick>\($click)</txtclick>" end)' "$cache" 2>/dev/null \
+    || printf '<txt></txt>\n'
 }
 
 if $refresh; then
