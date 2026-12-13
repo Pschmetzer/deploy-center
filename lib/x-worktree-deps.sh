@@ -42,11 +42,25 @@ wtdeps_locks_match() {  # wtdeps_locks_match <worktree> <main>
 }
 
 # Clones <main>/node_modules to <worktree>/node_modules (it must not be there). Temp name first; nothing half made stays.
-wtdeps_clone() {  # wtdeps_clone <main> <worktree>
+wtdeps_clone() (  # wtdeps_clone <main> <worktree>; its own shell, so a stop removes the half-made copy
   local tmp="$2/.node_modules.dc-clone.$$"
+  trap 'rm -rf -- "$tmp"' EXIT; trap 'exit 130' INT TERM HUP
   rm -rf -- "$tmp"
   if "${DEPLOYS_WTDEPS_CP:-cp}" -c -R "$1/node_modules" "$tmp" 2>/dev/null && mv "$tmp" "$2/node_modules"; then return 0; fi
-  rm -rf -- "$tmp"; return 1
+  return 1
+)
+
+# The node_modules of workspace folders: those whose package.json the worktree has unchanged. Prints how many.
+wtdeps_nested() {  # wtdeps_nested <main> <worktree>
+  local d rel n=0
+  while IFS= read -r d; do
+    [ "$d" != "$1/node_modules" ] || continue
+    rel="${d#"$1"/}"; rel="${rel%/node_modules}"
+    [ -f "$1/$rel/package.json" ] && cmp -s "$1/$rel/package.json" "$2/$rel/package.json" || continue
+    [ ! -e "$2/$rel/node_modules" ] && [ ! -L "$2/$rel/node_modules" ] || continue
+    ! wtdeps_clone "$1/$rel" "$2/$rel" || n=$((n + 1))
+  done < <(find "$1" -maxdepth 4 \( ! -path "$1" -name '.*' -prune \) -o \( -name node_modules -type d -prune -print \) 2>/dev/null)
+  echo "$n"
 }
 
 # One worktree: "<action>\t<text>" with action cloned, skipped or failed.
@@ -60,7 +74,10 @@ wtdeps_one() {
   [ -d "$main/node_modules" ] && [ ! -L "$main/node_modules" ] || { printf 'skipped\tthe main checkout has no node_modules\n'; return 0; }
   locks="$(wtdeps_locks_match "$wt" "$main")" || { printf 'skipped\t%s\n' "$locks"; return 0; }
   [ "$(wtdeps_os)" = Darwin ] || { printf 'skipped\tAPFS clones need macOS: nothing done, install as usual\n'; return 0; }
-  if wtdeps_clone "$main" "$wt"; then printf 'cloned\tnode_modules cloned from %s (%s matches; APFS clone, no extra space)\n' "$main" "$locks"
+  if wtdeps_clone "$main" "$wt"; then
+    local more; more="$(wtdeps_nested "$main" "$wt")"
+    [ "$more" = 0 ] && more="" || more="; also $more workspace folder(s)"
+    printf 'cloned\tnode_modules cloned from %s (%s matches; APFS clone, no extra space%s)\n' "$main" "$locks" "$more"
   else printf 'failed\tcp -c failed (not APFS?): install as usual\n'; fi
 }
 

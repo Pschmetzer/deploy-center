@@ -1,6 +1,6 @@
 // Deploy Center — the guided first start (FEA-106), after docs/SAFE-START.md: look first, see
 // what turning auto-deploy off would save (the simulator, a dry run), then turn it off for one
-// project only, after a confirmation. Shown once; Settings → Advanced opens it again.
+// project only, after a confirmation. Shown once; Settings → Help opens it again.
 
 import SwiftUI
 
@@ -19,6 +19,7 @@ struct FirstStartView: View {
     @State private var step = 1
     @State private var started = false
     @State private var turnedOff: String?
+    @State private var offFailed = false
     @Environment(\.openWindow) private var openWindow
     @State private var pick: String?
     @State private var confirming = false
@@ -60,16 +61,17 @@ struct FirstStartView: View {
         .onAppear { if !started { started = true; if nothingConnected { step = 0 } } }
         .onDisappear { if !(step == 0 && nothingConnected) { done = true } }   // closing the connect-only step keeps the rest of the guide for later
         .onChange(of: step) { _, n in
-            AccessibilityNotification.Announcement(L("Step \(n) of 3", "Schritt \(n) von 3")).post()
+            AccessibilityNotification.Announcement(n == 0 ? L("Connect your platforms", "Verbinde deine Plattformen") : L("Step \(n) of 3", "Schritt \(n) von 3")).post()
         }
         .alert(L("Turn off auto-deploy?", "Auto-Deploy ausschalten?"), isPresented: $confirming) {
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             Button(L("Turn off", "Ausschalten")) {
                 if let i = picked {
                     Task {
-                        await store.turnOffAutoDeploy(i)
-                        let msg = L("Auto-deploy is off for \(Demo.mask(i.name)).", "Auto-Deploy ist aus für \(Demo.mask(i.name)).")
-                        turnedOff = msg; pick = nil
+                        let failed = await store.turnOffAutoDeploy(i)
+                        let msg = failed.map { L("Auto-deploy not turned off: ", "Auto-Deploy nicht ausgeschaltet: ") + $0 }
+                            ?? L("Auto-deploy is off for \(Demo.mask(i.name)).", "Auto-Deploy ist aus für \(Demo.mask(i.name)).")
+                        turnedOff = msg; offFailed = failed != nil; if failed == nil { pick = nil }
                         AccessibilityNotification.Announcement(msg).post()
                     }
                 }
@@ -85,9 +87,12 @@ struct FirstStartView: View {
         Text(ConnectNotes.readOnly)
         if nothingConnected {
             ForEach(platformsOn) { p in
-                Label(L("\(p.rawValue) is not connected yet. Close this guide and press “Connect \(p.rawValue)” in the window.",
-                        "\(p.rawValue) ist noch nicht verbunden. Schließe diese Anleitung und drücke im Fenster „\(p.rawValue) verbinden“."),
-                      systemImage: "link.circle").foregroundStyle(Color.warningText)
+                Label(L("\(p.rawValue) is not connected yet.", "\(p.rawValue) ist noch nicht verbunden."), systemImage: "link.circle").foregroundStyle(Color.warningText)
+            }
+            // Closes the guide and opens the setup screen of the first platform that is not connected.
+            Button(L("Connect \(platformsOn.map(\.rawValue).joined(separator: "/"))", "\(platformsOn.map(\.rawValue).joined(separator: "/")) verbinden")) {
+                finish()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { PaletteCenter.shared.ask("connect") }
             }
         } else {
             Label(L("Connected.", "Verbunden."), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good)
@@ -119,7 +124,7 @@ struct FirstStartView: View {
         Text(L("Pick one you can afford to have wait a little. Auto-deploy goes off for it alone; the rest stays as it is.",
                "Nimm eins, das ruhig etwas warten darf. Auto-Deploy geht nur dort aus; der Rest bleibt, wie er ist."))
         if let turnedOff {
-            Label(turnedOff, systemImage: "checkmark.circle.fill").foregroundStyle(Color.good)
+            Label(turnedOff, systemImage: offFailed ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").foregroundStyle(offFailed ? Color.warningText : Color.good)
         }
         if autoOn.isEmpty {
             Label(L("No project builds on every push any more.", "Kein Projekt baut mehr bei jedem Push."), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good)

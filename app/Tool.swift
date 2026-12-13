@@ -116,7 +116,19 @@ enum Tool {
 
     /// The PATH of the person's login shell, read once, so `vercel` installed through nvm, volta or
     /// fnm is found too. The usual places come first in case the shell says nothing in time.
-    static let searchPath: String = {
+    static var searchPath: String {
+        pathLock.lock(); defer { pathLock.unlock() }
+        if let p = pathCache { return p }
+        let p = readSearchPath(); pathCache = p; return p
+    }
+    private static let pathLock = NSLock()
+    nonisolated(unsafe) private static var pathCache: String?
+    /// "Check again" after installing a CLI: it may sit in a folder that is new.
+    static func forgetSearchPath() {
+        pathLock.lock(); defer { pathLock.unlock() }
+        pathCache = nil; UserDefaults.standard.removeObject(forKey: "searchPath")
+    }
+    private static func readSearchPath() -> String {
         // Reading it starts a login shell (up to 3 s); once a day is enough. A shell that did not
         // answer in time is not saved, so the next start tries again instead of a day without it.
         let d = UserDefaults.standard
@@ -127,7 +139,7 @@ enum Tool {
         let result = deduped(found)
         if complete { d.set(result, forKey: "searchPath"); d.set(Date().timeIntervalSince1970, forKey: "searchPathAt") }
         return result
-    }()
+    }
 
     /// Each folder of a PATH once, in the order of its first appearance (empty entries go).
     static func deduped(_ path: String) -> String {
@@ -400,7 +412,13 @@ enum Tool {
             }
             pipe.fileHandleForReading.readabilityHandler = { h in
                 let d = h.availableData
-                c.lock.lock(); if d.isEmpty { c.openPipes -= 1 } else { c.out.append(d) }; c.lock.unlock()
+                c.lock.lock()
+                // Never more in memory than `run` keeps: past the cap the program is ended.
+                let room = Swift.max(0, Tool.maxOutput - c.out.count), over = !d.isEmpty && d.count > room && !c.capped
+                if d.isEmpty { c.openPipes -= 1 } else { c.out.append(d.prefix(room)) }
+                if over { c.capped = true }
+                c.lock.unlock()
+                if over && p.isRunning { killTree(p.processIdentifier) }
                 if d.isEmpty { h.readabilityHandler = nil; done(false) }
             }
             p.terminationHandler = { _ in

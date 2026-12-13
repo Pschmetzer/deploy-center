@@ -117,10 +117,10 @@ deploys preview mein-projekt [--json]   # was ein Produktions-Deploy tun würde:
 deploys shipped [mein-projekt] [--days 7]   # die Pull Requests, die jeder Deploy live gebracht hat (deploy und deploy-changed schreiben sie ins Journal; nur lesend)
 deploys env-diff mein-projekt [--json]  # Variablen-NAMEN, die es in Produktion, aber nicht in der Vorschau gibt, und umgekehrt (Vercel; nie Werte); Exit 1, wenn sie sich unterscheiden
 deploys env-diff warn on|off|status     # aus, bis du es einschaltest: preview und plan nennen vor einem Deploy jedes Projekt, dessen Namen sich unterscheiden; nie ein Wert, nie ein Stopp
-deploys env-check mein-projekt [--json] # Namen, die der wartende Code liest (process.env.X, os.environ …) und die Produktion nicht hat; nur Namen, Exit 1 als Tor (Vercel)
+deploys env-check mein-projekt [--json] # Namen, die der wartende Code liest (process.env.X, os.environ …) und die Produktion nicht hat; nur Namen, Exit 1 als Tor, 3 wenn nicht jede Datei durchsucht werden konnte (Vercel)
 deploys forecast [--warn 80] [--json]   # die Build-Kosten des Monats bis jetzt und wo sie enden (Schätzung) gegen `budget`; Exit 1 darüber
 deploys domains [--warn 30] [--json]    # eigene Domains und Plattform-Adressen mit den Tagen, die ihr TLS-Zertifikat noch hat; Exit 1 innerhalb von --warn
-deploys failing [--unacked] [--json]    # die Projekte, die gerade scheitern, aus dem Journal, ohne Netz; Exit 1, wenn eines scheitert (für Cron und den Shell-Prompt)
+deploys failing [--unacked] [--all] [--json]    # die Projekte, die gerade scheitern, aus dem Journal, ohne Netz; Exit 1, wenn eines scheitert (für Cron und den Shell-Prompt)
 deploys ack mein-projekt "schaue mir die Lockfile an"   # einen Fehlschlag bestätigen (eine Journal-Zeile); failing und handover zeigen ihn als bekannt
 deploys timeline [--days 3] [--project <name>] [--cost]   # was geschah, der neueste Tag zuerst: Deploys, Fehler, Rollbacks, erzwungene Starts (aus dem Journal; nur lesend)
 deploys handover [--hours 24]           # für die nächste Bereitschaft: was noch scheitert, Notizen, Zahlen, wann das Fenster schließt, ein Budget nahe am Ende

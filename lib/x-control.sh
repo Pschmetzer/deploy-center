@@ -191,8 +191,12 @@ control_send() {
   [ "$(jq -rn --arg t "$text" '$t | length')" -le 2000 ] || die_usage "The message is longer than 2000 characters."
   ( umask 077; mkdir -p "$CONTROL_DIR/inbox" ) || die "Cannot write $CONTROL_DIR/inbox"
   box="$CONTROL_DIR/inbox/$id.jsonl"
-  ( umask 077; jq -cn --arg k "$kind" --arg t "$text" --argjson at "$(date +%s)" '{at: $at, from: "deploy-center", kind: $k, text: $t}' >> "$box" ) \
-    || die "Cannot write $box"
+  # The same lock as unsend: a message written while the box is claimed would go with it.
+  local locked="" wrote=1
+  ! declare -F file_lock >/dev/null || { file_lock "$box" && locked=1; }
+  ( umask 077; jq -cn --arg k "$kind" --arg t "$text" --argjson at "$(date +%s)" '{at: $at, from: "deploy-center", kind: $k, text: $t}' >> "$box" ) || wrote=0
+  [ -z "$locked" ] || file_unlock "$box"
+  [ "$wrote" = 1 ] || die "Cannot write $box"
   chmod 600 "$box" 2>/dev/null || true
 }
 
@@ -578,7 +582,9 @@ x_control_main() {
       [ "$#" -eq 0 ] || die_usage "Usage: deploys control unsend <session>"
       row="$CONTROL_DIR/inbox/$id.jsonl" n=0
       # Claimed first, like the hook does: a message is either handed over or withdrawn, never both.
+      local locked=""; ! declare -F file_lock >/dev/null || [ ! -f "$row" ] || { file_lock "$row" && locked=1; }
       if [ -f "$row" ] && mv -f "$row" "$row.unsend.$$" 2>/dev/null; then n="$(grep -c . "$row.unsend.$$" || true)"; rm -f "$row.unsend.$$"; fi
+      [ -z "$locked" ] || file_unlock "$row"
       if [ "${json:-0}" = 1 ]; then jq -cn --arg s "$id" --argjson n "${n:-0}" '{session: $s, withdrawn: $n}'
       elif [ "${n:-0}" = 0 ]; then echo "${id:0:8}: no message waits (it was read already, or none was sent)."
       else echo "Withdrew ${n} message(s) from ${id:0:8}."; fi
