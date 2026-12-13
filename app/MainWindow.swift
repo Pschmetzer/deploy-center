@@ -576,6 +576,11 @@ struct ContentView: View {
                     a.isEligibleForHandoff = true; a.isEligibleForSearch = false
                 }
         }
+        .onChange(of: store.pendingAskDeploy?.id, initial: true) { _, _ in
+            guard let i = store.pendingAskDeploy else { return }
+            store.pendingAskDeploy = nil
+            askDeployItem = i
+        }
         .onChange(of: store.pendingDeploy?.id, initial: true) { _, _ in
             guard let i = store.pendingDeploy else { return }
             store.pendingDeploy = nil
@@ -680,6 +685,7 @@ struct ContentView: View {
                 } else { store.openSettings(.platforms) }
             case "shortcuts": showShortcuts = true
             case "journal": showJournal = true
+            case "messages": showMessages = true
             case "firstStart": showFirstStart = true
             case "sample": openWindow(id: "sample")
             default: break
@@ -856,6 +862,8 @@ struct ContentView: View {
                     + (store.fromCache.contains(p) ? L(" (saved copy, not current)", " (gespeicherte Kopie, nicht aktuell)") : "")
             }
         }.joined(separator: "\n")
+            // Fewer refreshes on battery, in Low Power Mode or under load: said, not silent.
+            + (PollPace.now > 1 ? L("\nSaving power: refreshes less often", "\nStromsparen: seltener aktualisiert") : "")
     }
 
     /// No tabs for one provider, a segmented control for two or three, a menu from four on.

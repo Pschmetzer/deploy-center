@@ -57,3 +57,4 @@
 "Turns the speed mode on or off. Turning it on asks first in Deploy Center." = "Schaltet den Speed-Modus ein oder aus. Einschalten fragt vorher in Deploy Center.";
 "On" = "An";
 "Speed mode on: ${on}" = "Speed-Modus an: ${on}";
+"Hide project names" = "Projektnamen verbergen";

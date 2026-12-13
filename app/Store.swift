@@ -750,7 +750,7 @@ final class Store: ObservableObject {
         // Project, repo and commit texts: readable by this user only, like the messages. Off the main thread.
         let url = cacheURL(p), same = cached[p] == data
         cached[p] = data
-        Task.detached(priority: .utility) {
+        PrivateFile.ordered.async {   // in order: an older answer never lands after a newer one
             // The same answer again: only its time moves (it is the "as of" of the next start).
             if same, (try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)) != nil { return }
             try? PrivateFile.write(data, to: url)
@@ -779,6 +779,7 @@ final class Store: ObservableObject {
         Journal.migrate()
         // The Cancel of the rollback countdown (see countDownToRollback).
         NotifyRouter.shared.install()
+        AwayWatch.shared.start(self)
         NotifyRouter.shared.onCancel = { [weak self] id in self?.cancelRollback(String(id.dropFirst(Store.rollbackPrefix.count))) }
         // A click on "X is live" / "X failed" brings the window up on that project.
         NotifyRouter.shared.onOpen = { [weak self] project in
@@ -801,8 +802,17 @@ final class Store: ObservableObject {
             guard let self else { return }
             // "Turn off" works in the background; it needs no window.
             if action == NotifyRouter.autoOffAction { self.turnOffAutoDeploy(key: key); return }
+            if action == NotifyRouter.openSiteAction {
+                if let u = self.item(key: key)?.link.flatMap(URL.init(string:)) { SafeLink.open(u) }
+                return
+            }
             NotifyRouter.shared.onOpen?(nil)
-            if action == NotifyRouter.logAction { self.pendingLog = key } else if !self.observer { self.pendingRollback = key }
+            if action == NotifyRouter.logAction { self.pendingLog = key }
+            else if action == NotifyRouter.digestAction { PaletteCenter.shared.ask("messages") }
+            else if self.observer { return }
+            else if action == NotifyRouter.retryAction { self.pendingAskDeploy = self.item(key: key) }
+            else if action == NotifyRouter.fixAction { if let i = self.item(key: key) { Task { await self.fixWithClaude(i) } } }
+            else if action == NotifyRouter.rollbackAction { self.pendingRollback = key }
         }
         // Back in the app: the failures were seen, their second reminders go.
         // The window comes to the front: lists older than a couple of minutes are read at once, not at the next round.
@@ -1811,6 +1821,8 @@ final class Store: ObservableObject {
     private var checkingDeploy: Set<String> = []
     /// Set by the palette: one project to deploy; the window asks about the deploy window like for a row.
     @Published var pendingDeploy: Item?
+    /// A notification's "Retry …": the window asks first, like the row's Deploy.
+    @Published var pendingAskDeploy: Item?
 
     /// Seconds between the click and the first build; in this time "cancel" in the row still costs nothing.
     var undoSeconds: Int { UserDefaults.standard.object(forKey: "undoSeconds") as? Int ?? 8 }

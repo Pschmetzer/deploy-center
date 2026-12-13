@@ -31,6 +31,16 @@ enum Tips {
         Entry(text: L("Save a search you use often: the bookmark next to the search field keeps it.", "Eine oft genutzte Suche speichern: das Lesezeichen neben dem Suchfeld behält sie.")),
     ] }
 
+    /// A tip that fits what is going on comes before the day's one: a failed deploy, or a backlog with the speed mode off.
+    static func entry(failed: Int, backlog: Int, speedOn: Bool, on day: Date = Date()) -> Entry {
+        if failed > 0 { return Entry(text: L("A deploy failed: is:failed shows only those.", "Ein Deploy ist fehlgeschlagen: is:failed zeigt nur diese."), action: .search("is:failed")) }
+        if backlog >= 10 && !speedOn {
+            return Entry(text: L("\(backlog) pull requests wait: the speed mode (the bolt) merges them in parallel.",
+                                 "\(backlog) Pull Requests warten: der Speed-Modus (Blitz) mergt sie parallel."))
+        }
+        return entry(on: day)
+    }
+
     static var all: [String] { entries.map(\.text) }
 
     /// The same tip all day, the next one tomorrow.

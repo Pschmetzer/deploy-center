@@ -20,6 +20,15 @@ enum Spotlight {
         return items.map { "\(flat($0.key))\t\(flat($0.name))\t\(flat($0.platform))" }.sorted()
     }
 
+    /// The hit's subtitle: what waits and the last deploy's day (a day, so the index is not rewritten all the time).
+    static func state(_ i: Item) -> String {
+        var parts: [String] = []
+        if let n = i.pendingCommits, n > 0 { parts.append(L("\(n) waiting", "\(n) wartend")) }
+        if MenuBarSummary.isFailed(i) { parts.append(L("last deploy failed", "letzter Deploy fehlgeschlagen")) }
+        else if let at = i.lastAt { parts.append(L("live \(uiDate(at))", "live \(uiDate(at))")) }
+        return parts.isEmpty ? L("no deploy yet", "noch kein Deploy") : parts.joined(separator: ", ")
+    }
+
     static func update(_ items: [Item]) {
         // A bare binary (the tests) has no index of its own.
         guard Bundle.main.bundleIdentifier != nil else { return }
@@ -29,14 +38,14 @@ enum Spotlight {
             last = []
             return
         }
-        let list = entries(items.map { (Store.key($0), $0.name, $0.platform.rawValue) })
+        let list = entries(items.map { (Store.key($0), $0.name, $0.platform.rawValue + " · " + state($0)) })
         guard list != last else { return }
         last = list
         let found = list.map { line -> CSSearchableItem in
             let p = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             let a = CSSearchableItemAttributeSet(contentType: .content)
             a.title = p[1]; a.contentDescription = p[2] + " · Deploy Center"
-            a.keywords = [p[2], "deploy", "Deploy Center"]
+            a.keywords = [String(p[2].split(separator: " ").first ?? ""), "deploy", "Deploy Center"]
             let item = CSSearchableItem(uniqueIdentifier: p[0], domainIdentifier: domain, attributeSet: a)
             item.expirationDate = .distantFuture   // the default is a month: a project stays findable
             return item
