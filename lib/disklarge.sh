@@ -269,7 +269,8 @@ disk_listed_trash() {  # disk_listed_trash large|apps <args>...
   return "$rc"
 }
 disk_listed_busy() {  # disk_listed_busy large|apps <path>: a file a program has open, an app that runs
-  if [ "$1" = apps ]; then ps -axo args= 2>/dev/null | grep -qF -- "$2/Contents/"; return; fi
+  # The list first, then the match: a `ps | grep` saw its own grep and called every app busy.
+  if [ "$1" = apps ]; then local procs; procs="$(ps -axo args= 2>/dev/null)"; case "$procs" in *"$2/Contents/"*) return 0 ;; esac; return 1; fi
   command -v lsof >/dev/null 2>&1 && lsof -- "$2" >/dev/null 2>&1
 }
 
