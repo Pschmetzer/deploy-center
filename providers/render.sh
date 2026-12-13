@@ -446,8 +446,10 @@ render_key_source() {
 }
 
 render_doctor() {
-  local src k=false; src="$(render_key_source)"; [ "$src" = none ] || k=true
-  printf '{"renderKey":%s,"renderKeySource":"%s"}\n' "$k" "$src"
+  local src k=false ok=null; src="$(render_key_source)"; [ "$src" = none ] || k=true
+  # Asked once, as the other providers do: a key that is there is not yet a key that works.
+  if [ "$k" = true ]; then ok=false; ! ( render_call GET "/owners?limit=1" ) >/dev/null 2>&1 || ok=true; fi
+  printf '{"renderKey":%s,"renderKeySource":"%s","renderKeyOk":%s}\n' "$k" "$src" "$ok"
 }
 
 render_where() {

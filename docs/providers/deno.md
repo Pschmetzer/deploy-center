@@ -2,6 +2,8 @@
 
 Deno Deploy builds from its GitHub integration (or `deployctl` in your CI). Deploy Center shows the projects of one organization with their newest deployment and can **redeploy that deployment as production**. It never builds another commit and never uploads code.
 
+> **Deploy Classic only.** This provider speaks `api.deno.com/v1`, the API of Deno Deploy Classic, which Deno has announced it is ending. Projects on the new Deno Deploy do not show up here.
+
 ## What you need
 
 An organization access token from the Deno Deploy dashboard, and the id of that organization (the UUID in the dashboard address). The token must be able to read projects and deployments, and to redeploy.
