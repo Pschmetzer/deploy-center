@@ -170,3 +170,6 @@ Ja. Jeder Befehl endet mit 0, wenn er fertig ist, mit 2 bei einem falschen Aufru
 
 ## Was passiert mit Arbeit, die eine Claude-Code-Session liegen ließ?
 `deploys repos stranded` listet Ordner mit Änderungen, die niemand committet oder gepusht hat, und `deploys repos rescue <ordner> --yes` schiebt sie auf einen neuen Branch mit Entwurfs-PR, ohne den Ordner anzufassen. [Repos](REPOS.de.md)
+
+## In welchen Editoren und Launchern lässt es sich anzeigen?
+VS Code, Cursor und Windsurf (eine Erweiterung), Neovim (ein Plugin), Emacs (ein Paket), Raycast und Alfred, SwiftBar oder xbar in der Menüleiste und dein Shell-Prompt oder tmux. Jedes ruft dieselbe `deploys`-CLI auf, hält keine Schlüssel und deployt erst nach deiner Bestätigung; Alfred, SwiftBar und der Prompt lesen nur. [Integrationen](../integrations/README.de.md)

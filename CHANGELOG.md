@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: the FAQ says which editors and launchers can show Deploy Center (VS Code, Cursor, Windsurf, Neovim, Emacs, Raycast, Alfred, SwiftBar, the prompt), in English and German.
 - Website: a guide to the Emacs package (the list, why it is not live, the mode line, a deploy that asks), in English and German.
 - Integrations: an Emacs package (`integrations/emacs`): `M-x deploy-center` lists failed, building and waiting projects, with why it is not live, the build log, "is this commit live yet?" and a mode-line count; `deploy-center-deploy` asks with yes-or-no-p before it starts anything. In English and German.
 - Integrations: the Neovim plugin has a help page, `:help deploy-center`, with its commands, the statusline and the settings.
