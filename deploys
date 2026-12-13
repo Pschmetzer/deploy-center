@@ -4088,13 +4088,13 @@ case "${1:-} ${2:-}" in
     rc=0; list="$(changed_json)" || rc=$?
     nonblank "$list" || list="[]"   # a read that printed nothing: jq on empty input prints nothing too, and every check below would misfire
     [ -z "$only" ] || list="$(echo "$list" | jq --arg p "$only" 'map(select(.platform == $p))')"; list="$(changed_filter "$minage" "$csort" <<<"$list")"   # lib/insights.sh
-    [ -z "$why" ] || list="$(why_rows <<<"$list")"   # lib/x-why.sh
+    [ -z "$why" ] || list="$(changed_why <<<"$list")"   # lib/x-now.sh
     if [ "$json" = 1 ]; then echo "$list"; exit "$rc"; fi
     if [ "$(echo "$list" | jq length)" = "0" ]; then
       [ "$rc" = 0 ] || die "Could not tell what has changes (see above). Nothing is known to be up to date."
       echo "Nothing to deploy: every project is on its newest commit."; exit 0
     fi
-    if [ -n "$why" ]; then why_print <<<"$list"; exit "$rc"; fi
+    if [ -n "$why" ]; then changed_why_print <<<"$list"; exit "$rc"; fi
     echo "$list" | jq -r '.[] | [.platform, .name, "\(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end)", "\(.pendingPRs // "?") PR\(if .pendingPRs == 1 then "" else "s" end)", (.headMsg // "" | .[0:60])] | @tsv' \
       | (printf 'PLATFORM\tPROJECT\tWAITING\tPRS\tNEWEST COMMIT\n'; cat) | table
     echo "$list" | jq -r '"\(length) projects, \(map(.pendingCommits // 0) | add) commits, \(map(.pendingPRs // 0) | add) pull requests waiting."'

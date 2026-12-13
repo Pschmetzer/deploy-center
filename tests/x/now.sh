@@ -1,5 +1,5 @@
 #!/bin/bash
-# deploys now, changed --why, --only-green-risk and the waiting list (lib/x-why.sh), named daily deploys
+# deploys now, changed --why, --only-green-risk and the waiting list (lib/x-now.sh), named daily deploys
 # (lib/schedule.sh) and notes --format (lib/notes.sh).
 . "$(dirname "$0")/lib.sh"
 mkdir -p "$tmp/lc" "$tmp/agents"; printf '#!/bin/bash\nexit 0\n' > "$tmp/lc/launchctl"; chmod +x "$tmp/lc/launchctl"
@@ -9,9 +9,9 @@ lib() { DEPLOYS_LIB=1 bash -c 'SELF="$PWD/deploys"; . ./deploys; '"$1"; }
 rows='[{"name":"shop","pendingCommits":2,"risk":{"level":"green"},"headSha":"aaa","latestSha":null},
  {"name":"api","pendingCommits":1,"risk":{"level":"red"},"platform":"vercel","latestState":"ERROR","headSha":"bbb","latestSha":"bbb"},
  {"name":"web","pendingCommits":1,"risk":null,"phase":"building"}]'
-out="$(ROWS="$rows" lib 'why_rows <<<"$ROWS"')"
+out="$(ROWS="$rows" lib 'changed_why <<<"$ROWS"')"
 expect "why: click, failed build, running build" "$(jq -c '[.[].why.code]' <<<"$out")" '["click","failed","building"]'
-expect "why: observer first" "$(ROWS="$rows" DEPLOYS_CONFIG="$tmp/obs" lib 'touch "$CONFIG_DIR/readonly"; why_rows <<<"$ROWS"' | jq -r '.[0].why.code')" observer
+expect "why: observer first" "$(ROWS="$rows" DEPLOYS_CONFIG="$tmp/obs" lib 'touch "$CONFIG_DIR/readonly"; changed_why <<<"$ROWS"' | jq -r '.[0].why.code')" observer
 out="$(ROWS="$rows" lib 'list="$ROWS"; failskip="[]"; only_green; echo "$list" | jq -c "[.[].name]"; echo "$failskip" | jq -c "[.[] | [.name, .action]]"')"
 expect "only green: kept and left out" "$out" "$(printf '["shop"]\n[["api","would-skip"],["web","would-skip"]]')"
 ROWS="$rows" lib 'waiting_remember <<<"$ROWS"'
