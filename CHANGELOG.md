@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Mac app: dates, weekdays and chart labels follow the app language; counts read "1 waits", "1 conflict", "1 build" in the widgets, palette, costs and disk lists; icon buttons in the disk views have VoiceOver labels; the tasks token watch ends with the sheet; the repeat of a neutral failure note reads "A deploy still needs a look"; the journal, PR list and cache writes do less work and keep their order. iPhone: German Shortcuts titles and error texts.
+- Widgets: lock screen widgets mark old data and no longer cut off a sentence; no "nothing failed" from old or partial data; readable colours, VoiceOver words for the counts, the next deploy as an inline widget, German widget settings.
+- iPhone app: rollbacks are followed after the app was closed; a held-back app reads the state before giving up; newest commits past 250; PRs counted per branch; deploy links wait for the project or say it was not found; Vercel shows "Git connected".
 - Daily Tasks: every preset, prompt block and repo now shows its full prompts (magnifier button, click on a column head, "What Claude gets" in the preset editor, copy all); a badge shows which preset a repo follows; repos carry their site logo or a coloured letter.
 
 - Integrations: Claude Code rollback questions name the target; the Docker scheduler no longer repeats daily jobs after a restart; German digest and badges; removed projects lose their badges; accessible status page history; fixes in the push reminder, perf gate, watch, action comment and Alfred.
