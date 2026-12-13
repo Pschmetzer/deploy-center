@@ -173,6 +173,7 @@ disk_copies_trash() {  # disk_copies_trash <folder>
   b="${d##*/}"; n="$b"
   while [ -e "$t/$n" ] || [ -L "$t/$n" ]; do i=$(( i + 1 )); n="$b $i"; done
   mv -- "$d" "$t/$n" || return 1
+  ! declare -F disk_trash_note >/dev/null || disk_trash_note "$d" "$t/$n"
   echo "moved $d to the Trash as $n"
 }
 

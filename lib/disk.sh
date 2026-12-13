@@ -727,7 +727,8 @@ disk_main() {
   case "${1:-}" in
     free) shift; disk_free_main "$@"; return ;;
     clear) shift; case " $* " in *" --yes "*) disk_locked disk_clear_any "$@" ;; *) disk_clear_any "$@" ;; esac; return ;;
-    dupes) shift; disk_dupes_main "$@"; return ;;
+    dupes) shift; case " $* " in *" --clone "*" --yes "*|*" --yes "*" --clone "*) disk_locked disk_dupes_main "$@" ;; *) disk_dupes_main "$@" ;; esac; return ;;
+    putback) shift; if [ -n "${1:-}" ] && [ "${1:-}" != --json ]; then disk_locked disk_putback_main "$@"; else disk_putback_main "$@"; fi; return ;;
     idle) shift; declare -F disk_idle_main >/dev/null || die "lib/diskidle.sh is missing next to deploys."
       case "${1:-} $* " in "apply "*" --yes "*) disk_locked disk_idle_main "$@" ;; *) disk_idle_main "$@" ;; esac; return ;;
     large|apps|large-scan) declare -F disk_large_main >/dev/null || die "lib/disklarge.sh is missing next to deploys."
