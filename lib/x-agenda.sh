@@ -44,12 +44,30 @@ agenda_daily() {
   done
 }
 
+# agenda_recurring: the jobs that run every so often (no single time to list), as a JSON list.
+agenda_recurring() {
+  local label kind what dep p s out=""
+  while IFS='|' read -r label kind dep what; do
+    p="$(job_plist "$label")"; [ -f "$p" ] || continue
+    s="$(sed -n 's|.*<key>StartInterval</key><integer>\([0-9]*\)</integer>.*|\1|p' "$p" | head -n 1)"
+    [ -n "$s" ] || continue
+    out="$out$kind"$'\t'"$what"$'\t'"$dep"$'\t'"$((s / 60))"$'\n'
+  done <<'ROWS'
+app.deploycenter.every|every|true|deploy-changed --yes
+app.deploycenter.autoship|autoship|true|autoship run
+app.deploycenter.speed|speed|true|speed mode rounds
+app.deploycenter.prs|prs|false|resolve and merge pull requests
+app.deploycenter.tasks|tasks|false|send due prompts
+ROWS
+  printf '%s' "$out" | jq -cRn '[inputs | split("\t") | {kind:.[0], what:.[1], deploys:(.[2] == "true"), everyMinutes:(.[3] | tonumber)}]'
+}
+
 x_agenda_main() {
   local days=7 now np today rows f skip what e k w dep why zl="" z zs
   local -a zlist=()
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number, 1 to 31" ;; esac; days="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number, 1 to 31" ;; esac; days=$((10#$2)); shift ;;
       # --zones [<a,b>]: each time in those zones too; without names, the ones of zones.json (IDEEN-23-cli-b #8)
       --zones) case "${2:-}" in ''|-*) zl="@" ;; *) zl="$2"; shift ;; esac ;;
       *) die_usage "Usage: deploys agenda [--days 7] [--zones [<a,b>]] [--json]" ;;
@@ -85,6 +103,11 @@ x_agenda_main() {
       f='{"at":"03:00"}'; [ ! -s "$CONFIG_DIR/nightly.json" ] || f="$(cat "$CONFIG_DIR/nightly.json")"
       agenda_daily "$f" nightly "security check of every repo" false "$days" "$today" "$now"
     fi
+    f="$(job_plist app.deploycenter.evening)"
+    if [ -f "$f" ]; then
+      w="$(sed -n 's|.*<key>Hour</key><integer>\([0-9]*\)</integer><key>Minute</key><integer>\([0-9]*\)</integer>.*|\1 \2|p' "$f" | head -n 1)"
+      [ -z "$w" ] || agenda_daily "{\"at\":\"$(printf '%02d:%02d' "${w% *}" "${w#* }")\"}" evening "evening report" false "$days" "$today" "$now"
+    fi
     if [ -s "$CONFIG_DIR/deploy-at.json" ]; then
       jq -r --argjson now "$now" --argjson end "$((now + days * 86400))" '.[]? | select((.at | type) == "number" and .at > $now and .at <= $end)
         | "\(.at)\tdeploy-at\t\(.platform):\(.name)\(if .sha then " if the branch is still at \(.sha[0:7])" else "" end)\ttrue\t"' "$CONFIG_DIR/deploy-at.json" 2>/dev/null
@@ -96,12 +119,14 @@ x_agenda_main() {
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$e" "$(agenda_fmt "$e" '%a %Y-%m-%d %H:%M')" "$k" "$w" "$dep" "${why:--}" "${zs:--}"
   done)"
   if [ "${json:-0}" = 1 ]; then
-    printf '%s\n' "$rows" | jq -cRn --argjson d "$days" '{days:$d, runs:[inputs | select(length > 0) | split("\t")
+    printf '%s\n' "$rows" | jq -cRn --argjson d "$days" --argjson rec "$(agenda_recurring)" '{days:$d, recurring:$rec, runs:[inputs | select(length > 0) | split("\t")
       | {at:(.[0] | tonumber), local:.[1][4:], weekday:.[1][0:3], kind:.[2], what:.[3], deploys:(.[4] == "true"), skipped:(.[4] == "skip"),
          windowClosed:(if .[5] == "-" then null else .[5] end)}
          + (if .[6] == "-" then {} else {zones:(.[6] | split(", ") | map(capture("^(?<key>[^ ]+) (?<value>.*)$")) | from_entries)} end)]}'
     return 0
   fi
+  local rec; rec="$(agenda_recurring | jq -r '.[] | "  every \(.everyMinutes) min  \(.kind)  \(.what)\(if .deploys then "  (can deploy)" else "" end)"')"
+  [ -z "$rec" ] || printf 'Repeating:\n%s\n' "$rec"
   echo "Planned for the next $days day(s):"
   [ -n "$rows" ] || { echo "  nothing (deploys schedule daily, deploys prepare on, deploys deploy-at)"; return 0; }
   printf '%s\n' "$rows" | while IFS=$'\t' read -r e when k w dep why zs; do

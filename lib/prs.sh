@@ -62,7 +62,7 @@ prs_scheduled() { [ -f "$(job_plist "$PRS_LABEL")" ] && launchctl print "gui/$(i
 prs_query() {
   cat <<'GRAPHQL'
 query($q:String!,$after:String){viewer{login} search(type:ISSUE,query:$q,first:100,after:$after){issueCount pageInfo{hasNextPage endCursor} nodes{... on PullRequest{
- number title url isDraft files(first:100){nodes{path additions deletions}} mergeable mergeStateStatus reviewDecision baseRefName headRefName headRefOid isCrossRepository updatedAt
+ number title url isDraft files(first:100){totalCount nodes{path additions deletions}} mergeable mergeStateStatus reviewDecision baseRefName headRefName headRefOid isCrossRepository updatedAt
  repository{nameWithOwner mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed}
  commits(last:1){nodes{commit{statusCheckRollup{state}}}}}}}}
 GRAPHQL
@@ -128,7 +128,8 @@ prs_rows_jq() {
 .conf as $c
 | [.data.search.nodes[]? | select(.number != null)
    | .repository.nameWithOwner as $repo
-   | select((($c.allow | length) == 0 or ($c.allow | index($repo))) and (($c.deny | index($repo)) | not))
+   | ($repo | ascii_downcase) as $low
+   | select((($c.allow | length) == 0 or any($c.allow[]; ascii_downcase == $low)) and (any($c.deny[]; ascii_downcase == $low) | not))
    | (.commits.nodes[0].commit.statusCheckRollup.state // null) as $ci
    | (if .isDraft then ["draft", "a draft"]
       elif .mergeable == "CONFLICTING" then ["conflict", "merge conflict with \(.baseRefName)"]
@@ -145,7 +146,11 @@ prs_rows_jq() {
       else ["blocked", "GitHub says \(.mergeStateStatus | ascii_downcase)"] end) as $s
    # The risk rules of a deploy (lib/risk.sh), applied to what this pull request alone changes.
    | (if .files == null then null
-      else {files: [.files.nodes[]? | {filename: .path, additions, deletions}]} | risk | if . == null then . else {level, reasons: [.reasons[].text]} end end) as $risk
+      else {files: [.files.nodes[]? | {filename: .path, additions, deletions}]} | risk | if . == null then . else {level, reasons: [.reasons[].text]} end end) as $risk0
+   | (if $risk0 != null and (.files.totalCount // 0) > (.files.nodes | length)
+      then $risk0 + {partial: true, level: (if $risk0.level == "green" then "yellow" else $risk0.level end),
+                     reasons: ($risk0.reasons + ["only the first \(.files.nodes | length) of \(.files.totalCount) files were looked at"])}
+      else $risk0 end) as $risk
    | {risk: $risk, repo: $repo, pr: .number, title, url, draft: .isDraft, mergeable, mergeState: .mergeStateStatus,
       review: .reviewDecision, ci: $ci, base: .baseRefName, head: .headRefName, headOid: .headRefOid,
       cross: .isCrossRepository, updatedAt, state: $s[0], why: $s[1],
@@ -166,7 +171,7 @@ prs_report() {  # the whole answer as JSON
     errors="$(jq -c '[if .pageError then {error: "only part of the list was read: \(.pageError)"} else empty end]' <<<"$data")"
     rows="$(jq -c --argjson c "$conf" "${RISK_DEF:-def risk: null;} {data: ., conf: \$c} | $(prs_rows_jq)" <<<"$data")"
     # What the last pass found at this commit, where it shows: the refused merge or the red check, not "waits".
-    rows="$(jq -c --argjson ev "$(jq -c '[.events[]? | select(.kind == "merge" or .kind == "check") | {key, kind, result, detail}]' <<<"$state")" '
+    rows="$(jq -c --slurpfile ev <(jq -c '.events[]? | select(.kind == "merge" or .kind == "check") | {key, kind, result, detail}' <<<"$state") '
       (reduce $ev[] as $e ({}; .[$e.key] = $e)) as $last
       | map($last[.key] as $e
           | if (.state == "queued" or .state == "ready") and $e != null and $e.result == "failed"
@@ -175,17 +180,20 @@ prs_report() {  # the whole answer as JSON
   fi
   prs_scheduled && sched=true
   # "resolving": a pass holds the lock and names the pull request it works on.
-  local running='null'
-  [ -d "$CONFIG_DIR/locks/prs" ] && running="$(jq -c '.running // null' <<<"$state")"
+  local running='null' l
+  for l in "$CONFIG_DIR/locks/prs" "$CONFIG_DIR"/locks/prs.*; do
+    if declare -F job_locked >/dev/null && job_locked "$l"; then running="$(jq -c '.running // null' <<<"$state")"; break; fi
+  done
+  local pending=false; [ ! -e "$CONFIG_DIR/prs-first-run" ] || pending=true
   # The Claude account: signed in now (read live, so a switch shows at once) and whether the last pass found it at its limit.
   local claude; claude="$(prs_claude_info)"
   # The rows on stdin: thousands of them are too long for an argument (128 KB per argument on Linux, 1 MB in all on macOS).
   jq --argjson errors "$errors" --argjson conf "$conf" --argjson now "$now" \
-     --argjson st "$state" --arg user "$user" --argjson sched "$sched" --argjson running "$running" --argjson claude "$claude" '
-    . as $rows | def cnt($s): [$rows[] | select(.state == $s)] | length;
+     --slurpfile stf <(printf '%s' "$state") --argjson pending "$pending" --arg user "$user" --argjson sched "$sched" --argjson running "$running" --argjson claude "$claude" '
+    . as $rows | $stf[0] as $st | def cnt($s): [$rows[] | select(.state == $s)] | length;
     ([$st.events[]? | select((.at // 0) >= $now - 86400)]) as $day
     | {at: ($now | todate), user: $user, settings: $conf, schedule: $sched, running: $running,
-       firstRunPending: ($st.firstRunPending == true), errors: $errors,
+       firstRunPending: ($pending or $st.firstRunPending == true), errors: $errors,
        claude: $claude,
        summary: {open: ($rows | length), conflicts: cnt("conflict"), unknown: cnt("unknown"), behind: cnt("behind"),
                  ready: cnt("ready"), queued: cnt("queued"), red: cnt("red"), pending: cnt("pending"), draft: cnt("draft"),
@@ -255,7 +263,7 @@ prs_main() {
     schedule)
       case "${2:-}" in
         on) job_on "$PRS_LABEL" "$PRS_EVERY" DeployCenter-prs prs run --yes
-            prs_state | jq '.firstRunPending = true' | prs_state_save
+            : > "$CONFIG_DIR/prs-first-run"   # its own file: a running pass writes its state over prs-state.json
             echo "deploys prs runs every $((PRS_EVERY / 60)) minutes (log: ~/Library/Logs/DeployCenter-prs.log). The first pass only reports what it would do." ;;
         off) job_off "$PRS_LABEL"; echo "deploys prs no longer runs by itself." ;;
         ""|status) if prs_scheduled; then echo on; else echo off; fi ;;
