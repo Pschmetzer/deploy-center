@@ -87,7 +87,7 @@ enum SpeedJournal {
         if e != entries { entries = e }
         days = SpeedJournal.days()
         ticks += 1
-        if ticks % 5 == 0 { Task { await SpeedWatch.shared.refresh() } }   // the status every 10 s
+        if ticks % 5 == 0 || SpeedWatch.shared.starting { Task { await SpeedWatch.shared.refresh() } }   // the status every 10 s
     }
 
     var isToday: Bool { Calendar.current.isDateInToday(day) }
@@ -148,20 +148,34 @@ struct SpeedLiveView: View {
                 .font(.title).foregroundStyle(active ? Color.orange : Color.secondary)
                 .symbolEffect(.pulse, isActive: active)
             VStack(alignment: .leading, spacing: 3) {
+                if s == nil {
+                    HStack(spacing: 6) { ProgressView().controlSize(.small); Text(L("Loading …", "Lädt …")).font(.headline) }
+                } else if watch.starting && !active {
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.small)
+                        Text(L("Speed mode is starting …", "Speed-Modus startet …")).font(.headline).foregroundStyle(.orange)
+                    }
+                    Text(L("The first round takes up to a minute to appear here.", "Bis die erste Runde hier erscheint, kann es bis zu einer Minute dauern."))
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
                 Text(active ? L("Speed mode is running", "Speed-Modus läuft")
                      : (s?.on == true ? L("Speed mode is on, but not running yet", "Speed-Modus ist an, läuft aber noch nicht")
                                       : L("Speed mode is off", "Speed-Modus ist aus")))
                     .font(.headline)
                     .foregroundStyle(s?.on == true && !active ? Color.orange : Color.primary)
+                }
                 if let b = s?.blocked {
                     Text(L("Waiting for a normal pull request pass\(b.since.map { " (since " + SpeedJournal.time($0) + ")" } ?? ""). Start now ends it; what it merged stays merged.",
                            "Wartet auf einen normalen PR-Durchlauf\(b.since.map { " (seit " + SpeedJournal.time($0) + ")" } ?? ""). Jetzt starten beendet ihn; was er gemergt hat, bleibt gemergt."))
                         .font(.caption).foregroundStyle(.orange)
                 }
-                if s?.on == true && !active || s?.blocked != nil {
+                if !watch.starting && (s?.on == true && !active || s?.blocked != nil) {
                     Button {
                         Task { await watch.run(["kick"]) }
-                    } label: { Label(L("Start now", "Jetzt starten"), systemImage: "play.fill") }
+                    } label: {
+                        if watch.busy { HStack(spacing: 4) { ProgressView().controlSize(.mini); Text(L("Starting …", "Startet …")) } }
+                        else { Label(L("Start now", "Jetzt starten"), systemImage: "play.fill") }
+                    }
                     .buttonStyle(.borderedProminent).tint(.orange).controlSize(.small)
                     .disabled(watch.busy)
                     .help(L("Ends a normal pull request pass that holds the lock and starts the speed mode at once.",
