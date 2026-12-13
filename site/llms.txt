@@ -36,6 +36,7 @@
 - [Stop Netlify builds](https://deploycenter.app/guides/netlify-stop-builds/): stop_builds versus an ignore command that only lets build hooks through.
 - [Reduce Vercel costs](https://deploycenter.app/guides/reduce-vercel-costs/): A checklist: builds first, then functions, images and bandwidth.
 - [Auto-fix failed builds with Claude](https://deploycenter.app/guides/auto-fix-failed-vercel-builds-with-claude/): A failed Vercel or Render build goes to a Claude Code routine, which opens a fix PR.
+- [A daily bug scan of your repos with Codex](https://deploycenter.app/guides/daily-bug-scan-with-codex/): Let the Codex CLI read the new commits on each repo's default branch every morning and list bugs, read-only, and hand one finding to autofix for a fix PR: deploys codex.
 - [Deploy hooks for any host](https://deploycenter.app/guides/deploy-hooks/): What a deploy hook is, where each host keeps it, calling it with curl, keeping the URL secret.
 - [Vercel build minutes and the build queue](https://deploycenter.app/guides/vercel-build-minutes-and-build-queue/): How builds add up from pushes, projects and branches, and how to measure them.
 - [Slow builds: how long they take and which got slower](https://deploycenter.app/guides/slow-builds-and-build-times/): Build time per project (median, p90, longest) with deploys buildtimes, and an alarm when the newest builds are much slower than usual with deploys slowbuilds.
