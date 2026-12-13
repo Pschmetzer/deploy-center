@@ -158,6 +158,7 @@ deploys team-budget set team_abc123 20 --name "Shop-Team"   # eine Monatsgrenze 
 deploys triggers                        # Builds, die niemand von hier gestartet hat, deployende Workflows, Blueprints
 deploys where                           # Konfigurationsordner, Version, Schlüsselquelle, Logins
 deploys autofix [--dry-run]             # siehe AUTOFIX.md
+deploys autofix engine [local|cloud]    # wo der Fix läuft: auf diesem Mac (Standard) oder in der Cloud-Routine
 deploys guard [--dry-run] | status | schedule on|off   # Auto-Deploy wieder aus, wo es zurückkam
 deploys schedule daily 09:00 [--when-green] [--by-rules]   # deploy-changed --yes einmal am Tag (launchd oder Cron-Zeile)
 deploys schedule skip-next [--days 3]   # der nächste Lauf (oder die nächsten 3) des täglichen Deploys startet nichts, der Job bleibt an (ein Feiertag); `schedule status` nennt die Tage, `schedule skip-clear` nimmt es zurück

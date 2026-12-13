@@ -179,7 +179,8 @@
 #   deploys readonly [on|off]                 observer mode: commands that change something are refused
 #                                             (a guard against slips, not access control: docs/TEAM.md)
 #
-#   deploys autofix [--dry-run] [--only <platform> <p> [--again]]   a failed build goes to a Claude Code routine, which opens a fix PR (never deploys)
+#   deploys autofix [--dry-run] [--only <platform> <p> [--again]]   a failed build goes to Claude on this Mac (or a cloud routine), which opens a fix PR (never deploys)
+#   deploys autofix engine [local|cloud]   where the fix runs: local (default, the claude CLI) or cloud (needs routine and set-token)
 #   deploys autofix --preview --only <platform> <p> [--json]   what a fire would send (masked log, prompt, routine id); sends nothing
 #   deploys autofix set-token | routine <id> | list | forget-token | prompt | status | sync | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off
 #   deploys scan start <owner/repo> [branch] [--findings <check id>]   Claude Code on this Mac looks for bugs and opens one fix PR (never merges)
@@ -233,7 +234,7 @@
 #   idle, doctor (without --strict)   always 0
 #   window           0 open, 1 closed, 2 window.json could not be read
 #   deploy-changed   with --strict also 2 when something was skipped (red or pending CI)
-#   autofix --only   2 not failed, 3 handed over already or busy, 4 a cap, 5 no routine, 6 locked
+#   autofix --only   2 not failed, 3 handed over already or busy, 4 a cap, 5 no routine (cloud engine only), 6 locked
 #   deploy           with --wait or a group, 3 started but its deploy id is unknown (not followed)
 #   env-check        1 a name is missing, 3 none is but not every file could be searched
 #
@@ -2044,6 +2045,8 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
     fsha="$(echo "$f" | jq -r '.sha // ""')"
     # The exact fix branch when the commit is known: "web" must not match the PRs of "web-app".
     if [ -n "$fsha" ]; then fb="claude/autofix-$p-${fsha:0:7}"; else fb=""; fi
+    # A local retry pushes to …-r2: the branch the run stored wins.
+    fb="$(echo "$f" | jq -r --arg d "$fb" '.fixBranch // $d')"
     isdone="$(echo "$f" | jq -r '.done // false')"
     local cur; cur="$(echo "$all" | jq -c --arg p "$p" --arg pl "$plat" '.[] | select(.name == $p and .platform == $pl)')"
     if [ "$isdone" != true ] && [ -n "$cur" ] && [ "$(echo "$cur" | jq "$AUTOFIX_FAILED")" != true ]; then
@@ -2301,7 +2304,13 @@ sc_checkout() {
   fi
   if [ "$rc" = 0 ]; then
     git -C "$cache" worktree prune
-    if [ -n "$nb" ]; then git -C "$cache" worktree add -q -b "$nb" "$work" "origin/$br" || rc=1
+    if [ -n "$nb" ]; then
+      # A branch left by an earlier run: commits on no remote are kept under …-kept-<sha>, then the name is reused
+      # (-B still refuses a branch another worktree has checked out).
+      if [ -n "$(git -C "$cache" rev-list -n1 "refs/heads/$nb" --not --remotes 2>/dev/null)" ]; then
+        git -C "$cache" branch -q -f "$nb-kept-$(git -C "$cache" rev-parse --short=12 "refs/heads/$nb")" "refs/heads/$nb" || rc=1
+      fi
+      [ "$rc" != 0 ] || git -C "$cache" worktree add -q -B "$nb" "$work" "origin/$br" || rc=1
     else git -C "$cache" worktree add -q --detach "$work" "origin/$br" || rc=1; fi
     [ "$rc" = 0 ] || echo "git worktree failed" >&2
   fi
@@ -4727,7 +4736,7 @@ case "${1:-} ${2:-}" in
         --only) case "${2:-}" in vercel|render) ;; *) die "Usage: deploys autofix --only <vercel|render> <project>";; esac
                 [ -n "${3:-}" ] || die "Usage: deploys autofix --only <vercel|render> <project>"
                 oplat="$2"; oname="$3"; shift 2;;
-        *) die "Unknown option $1. Usage: deploys autofix [--dry-run] [--only <platform> <project> [--again]] | set-token | routine [<id>] | list | status | sync | prompt | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off|status";;
+        *) die "Unknown option $1. Usage: deploys autofix [--dry-run] [--only <platform> <project> [--again]] | set-token | routine [<id>] | list | status | sync | prompt | schedule on [10m|1h]|off | limits [perProject|perDay <n>] | persist on|off|status | engine [local|cloud]";;
       esac; shift
     done
     # --preview (with --only): the text a fire would send, masked; nothing is sent or noted.
@@ -4735,7 +4744,7 @@ case "${1:-} ${2:-}" in
       [ -n "$oname" ] || die "Usage: deploys autofix --preview --only <vercel|render> <project> [--json]"
       af_preview "$oplat" "$oname"; exit $?
     fi
-    if [ -z "$dry" ]; then
+    if [ -z "$dry" ] && [ "$(af_engine)" = cloud ]; then   # the local engine needs no routine or token
       nr=1; [ -z "$oname" ] || nr="$AF_NO_ROUTINE"
       [ -n "$(af_routine)" ] || { echo "${ERED}Error:${EPLAIN} No routine set. See docs/AUTOFIX.md, then: deploys autofix routine <trig_id>" >&2; exit "$nr"; }
       [ -n "$(af_token)" ] || { echo "${ERED}Error:${EPLAIN} No routine token. Run: pbpaste | deploys autofix set-token" >&2; exit "$nr"; }

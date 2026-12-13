@@ -32,7 +32,7 @@ hooks:install uninstall status
 team:add remove list refresh journal init ask
 scan:start status list log
 check:start show
-autofix:set-token routine list forget-token prompt status sync schedule
+autofix:set-token routine list forget-token prompt status sync schedule engine
 rules:check
 price:set unset
 nightly:on off review status
