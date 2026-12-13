@@ -7,6 +7,15 @@ import Network
 extension Store {
     /// The site's certificate after going live (FEA-085): a word when it ends within two weeks,
     /// once a day per project. Platforms renew their own certificates; a custom one may not be.
+    /// Once a day every https site, so a certificate of a project not deployed for long is noticed too.
+    func checkCertificatesDaily() async {
+        let d = UserDefaults.standard, today = localDay()
+        guard Bundle.main.bundleIdentifier != nil, !Demo.on, d.string(forKey: "certDailyCheck") != today, !allItems.isEmpty else { return }
+        d.set(today, forKey: "certDailyCheck")
+        for i in allItems where !isHidden(i) {
+            if let u = i.link.flatMap(URL.init(string:)) { await checkCertificate(i, u) }
+        }
+    }
     private func checkCertificate(_ item: Item, _ url: URL) async {
         guard url.scheme == "https", let end = await CertificateProbe.expiry(url) else { return }
         guard let days = Self.certificateWarning(expires: end) else { return }
@@ -136,20 +145,30 @@ extension Store {
 
     /// After going live: every address in turn; the first is timed and watched.
     func checkSite(_ item: Item, _ links: [String], mayRollBack: Bool) async {
-        var first: URL?
-        for link in links {
-            guard let url = URL(string: link) else { continue }
-            // Every address is asked, also after one failed: its warning is its own.
-            guard await checkSite(item, link, url, mayRollBack: mayRollBack, timed: first == nil) else { continue }
-            if first == nil { first = url }
+        // Every address is asked, also after one failed (its warning is its own), all at once: each
+        // may take three tries of 20 s. The first one's answer time is kept.
+        let asked = links.enumerated().compactMap { n, link in URL(string: link).map { (n: n, link: link, url: $0) } }
+        let fine = await withTaskGroup(of: (Int, Bool).self) { group in
+            for a in asked {
+                group.addTask { @MainActor in (a.n, await self.checkSite(item, a.link, a.url, mayRollBack: mayRollBack, timed: a.n == asked.first?.n)) }
+            }
+            var ok: Set<Int> = []
+            for await (n, good) in group where good { ok.insert(n) }
+            return ok
         }
-        guard let url = first else { return }
+        guard let url = asked.first(where: { fine.contains($0.n) })?.url else { return }
         watch(item, url, mayRollBack: mayRollBack)
         await checkCertificate(item, url)
         // The text is a person's words on the front page, not in /health's JSON.
         let want = siteText(item)
         guard !want.isEmpty, let page = item.link.flatMap(URL.init(string:)),
-              let body = await Self.pageText(page), !Self.pageHas(body, want) else { return }
+              var body = await Self.pageText(page) else { return }
+        // A CDN may still hand out the old page: asked again twice before saying anything.
+        for _ in 0..<2 where !Self.pageHas(body, want) {
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+            body = await Self.pageText(page) ?? body
+        }
+        guard !Self.pageHas(body, want) else { return }
         say(L("\(item.name) is live, but the page lacks its text", "\(item.name) ist live, aber der Seite fehlt ihr Text"),
             L("Not found: ", "Nicht gefunden: ") + "\u{201C}\(want)\u{201D} – " + page.absoluteString, ok: false,
             project: item.name, key: Self.key(item), rollBack: true)

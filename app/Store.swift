@@ -63,7 +63,17 @@ final class Store: ObservableObject {
     private var rulesCache: (at: Date, rules: RulesConfig)?
     /// The rules file, read at most every 30 seconds (rows ask for it often).
     var rulesConfig: RulesConfig {
-        if let c = rulesCache, Date().timeIntervalSince(c.at) < 30 { return c.rules }
+        if let c = rulesCache {
+            // Read again in the background: a redraw of the rows does not wait for the disk.
+            if Date().timeIntervalSince(c.at) >= 30 {
+                rulesCache = (Date(), c.rules)
+                Task {
+                    let r = await Task.detached { RulesConfig.load() }.value
+                    if r != c.rules { rulesCache = (Date(), r); objectWillChange.send() }
+                }
+            }
+            return c.rules
+        }
         let r = RulesConfig.load(); rulesCache = (Date(), r); return r
     }
     /// Why a waiting row still waits, if something known says so (see WaitReason).
@@ -1267,6 +1277,7 @@ final class Store: ObservableObject {
         refreshInFlight = false
         for t in reads { await t.value }
         await loadAgentStatus()
+        Task { await checkCertificatesDaily() }
         // Costs and strays cost many calls: hourly. The status feeds are cheap: every time.
         // In Low Power Mode costs and strays wait (many calls); the status feeds stay.
         if Date().timeIntervalSince(lastExtras) > Timing.extrasEvery, !ProcessInfo.processInfo.isLowPowerModeEnabled { await loadExtras() } else { await checkProviders() }

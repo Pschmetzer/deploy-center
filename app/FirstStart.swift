@@ -1,6 +1,6 @@
 // Deploy Center — the guided first start (FEA-106), after docs/SAFE-START.md: look first, see
 // what turning auto-deploy off would save (the simulator, a dry run), then turn it off for one
-// project only, after a confirmation. Shown once; Settings → Advanced opens it again.
+// project only, after a confirmation. Shown once; Settings → Help opens it again.
 
 import SwiftUI
 

@@ -24,6 +24,7 @@ enum TerminalRun {
 extension Store {
     /// Reads the access again; true when the check found nothing missing (`ok` says what counts as fine).
     func recheckSetup(_ ok: (Doctor) -> Bool) async -> Bool {
+        Tool.forgetSearchPath()
         await start()
         guard doctorError == nil, let d = doctor else { return false }
         return ok(d)
