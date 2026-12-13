@@ -11,7 +11,8 @@ enum FailureHint {
         func text(german: Bool) -> String { german ? de : en }
     }
 
-    /// A phrase of the message (lowercase) and the anchor of its section in docs/TROUBLESHOOTING.md.
+    /// A phrase of the message (lowercase) and the anchor of its section on the troubleshooting page (both languages
+    /// have it; scripts/check-site.py checks the built pages).
     static let topics: [(needle: String, anchor: String)] = [
         ("install the vercel cli", "connect-vercel--install-the-vercel-cli-then-log-in-once-in-terminal"),
         ("log in once in terminal", "connect-vercel--log-in-once-in-terminal-the-app-uses-that-login"),
@@ -60,7 +61,8 @@ enum FailureHint {
          "Etwas dauerte zu lange (der Build oder ein Download). Erneut versuchen; wiederholt es sich, den langsamen Schritt suchen."),
     ]
 
-    static let base = "https://github.com/Pschmetzer/deploy-center/blob/main/docs/"
+    /// The troubleshooting page on the website: easier to read on a phone than the Markdown on GitHub.
+    static let base = "https://deploycenter.app/"
 
     /// The hint for one text (an error line or a message): a documented topic first, then a typical cause. nil when nothing matches.
     static func hint(for text: String) -> Hint? {
@@ -85,6 +87,6 @@ enum FailureHint {
     /// The troubleshooting page, at the hint's section when it has one.
     static func url(for hint: Hint, german: Bool) -> URL? {
         guard let a = hint.anchor else { return nil }
-        return URL(string: base + (german ? "TROUBLESHOOTING.de.md" : "TROUBLESHOOTING.md") + "#" + a)
+        return URL(string: base + (german ? "de/docs/troubleshooting/" : "docs/troubleshooting/") + "#" + a)
     }
 }
