@@ -208,7 +208,7 @@
   <li><code>reason</code>: the text shown. Without it the rule is described, for example <code>fri 15:00-24:00</code>.</li>
 </ul>
 <h2 id="check">2. Ask whether it is open</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys window          # Open or Closed, and which rule
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys window          # Open or Closed, and which rule
 deploys window --json   # {"denied":true,"reason":"fri 15:00-24:00",...}</code></pre>
 <p><code>deploys window</code> exits 1 while the window is closed, so a script can stop on it. With <code>--json</code> it always exits 0.</p>
 <h2 id="blocked">3. What it blocks, and what it does not</h2>
@@ -216,11 +216,11 @@ deploys window --json   # {"denied":true,"reason":"fri 15:00-24:00",...}</code><
 <p>These still go out, because they are fixes or harmless: previews (<code>--preview</code>), rollbacks, and <code>verify</code>.</p>
 <div class="note"><p><b>What it cannot stop.</b> The window guards deploys started with Deploy Center. A push that your host deploys by itself is not stopped by it. Turn auto-deploy off, and let the <a href="/docs/guard/">guard</a> turn it off again if it comes back, so every production deploy goes through the window.</p></div>
 <h2 id="force">4. Let a hotfix through</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys deploy-changed --yes --force "hotfix for the login page"</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys deploy-changed --yes --force "hotfix for the login page"</code></pre>
 <p>Every project started this way gets a <code>forced</code> entry in the deploy history, with the window and your reason. In the app, the confirmation asks first if the window is closed; <b>Deploy anyway…</b> takes the reason. <b>Settings → Deploy → Deploy window</b> edits the same file.</p>
 <h2 id="other">5. A script instead of a file</h2>
 <p>For a rule that a time table cannot say, a <code>pre-deploy</code> script in <code>~/.config/deploys/hooks.d</code> stops a start with a non-zero exit:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash"><span class="c">#!/bin/sh</span>
+<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash"><span class="c">#!/bin/sh</span>
 <span class="c"># no deploys on Friday afternoon</span>
 [ "$(date +%u%H)" -lt 515 ] || { echo "no deploys on Friday afternoon" &gt;&amp;2; exit 1; }</code></pre>
 <p>Make it executable with <code>chmod 700</code>. Hooks are read from your own config folder only, never from a repository.</p>
