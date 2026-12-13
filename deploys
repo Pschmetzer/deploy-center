@@ -1977,10 +1977,14 @@ job_missing() {  # job_missing <label> [<more tools>]: space-separated tool name
   done
   echo "${out# }"
 }
+# The tools a job needs beyond the usual ones (a function: bash 3.2 cannot parse a case inside $(...)).
+job_tools() {  # job_tools <job>
+  if [ "$1" = nightly ]; then echo "${NIGHTLY_TOOLS:-}"; elif [ "$1" = codex ]; then echo "${DEPLOYS_CODEX:-codex}"; fi
+}
 job_missing_json() {  # ["autofix:gh", "guard:vercel"], without jq (doctor)
   local l t out=""
   for l in "autofix:$AUTOFIX_LABEL" "guard:$GUARD_LABEL" "nightly:${NIGHTLY_LABEL:-app.deploycenter.nightly}" "codex:${CODEX_LABEL:-app.deploycenter.codex}"; do
-    for t in $(job_missing "${l#*:}" "$(case "${l%%:*}" in nightly) echo "${NIGHTLY_TOOLS:-}" ;; codex) echo "${DEPLOYS_CODEX:-codex}" ;; esac)"); do out="$out,\"${l%%:*}:$t\""; done
+    for t in $(job_missing "${l#*:}" "$(job_tools "${l%%:*}")"); do out="$out,\"${l%%:*}:$t\""; done
   done
   echo "[${out#,}]"
 }
@@ -2189,7 +2193,8 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
         --arg br "$(echo "$c" | jq -r '.ref // "main"')" --arg eng "$eng" \
         '.prev as $v | del(.prev) | .fires += [{deployId:$d, project:$p, platform:$pl, repo:$r, sha:$s, branch:$br, engine:$eng, at:$t, status:"pending", class:$k, classReason:(if $why == "" then null else $why end), tries:$v.tries, firstAt:$v.firstAt}]')"
     echo "$st" | af_save
-    if [ "$eng" = local ]; then st="$(af_local_fire "$st" "$did" "$text" "$p" "$now")"; rm -f "$text"; break; fi
+    # Local: every failed project in this run, not one per run (the memory brake above is checked before each).
+    if [ "$eng" = local ]; then st="$(af_local_fire "$st" "$did" "$text" "$p" "$now")"; rm -f "$text"; continue; fi
     resp="$(af_fire "$trig" "$text")"; rm -f "$text"; code="${resp%%$'\t'*}"; resp="${resp#*$'\t'}"
     case "$code" in
       2*) local url; url="$(echo "$resp" | jq -r '.claude_code_session_url // empty' 2>/dev/null)"
@@ -4351,6 +4356,7 @@ case "${1:-} ${2:-}" in
     yes=""; green=""; maxw=1800; strict=""; byrules=""; dryc=""; only=(); excl=(); platf=""; maxn=0; wfw=""; skipf=""; betw=""; greenrisk=""
     shift
     while [ $# -gt 0 ]; do
+      # shellcheck disable=SC2034  # read by star_first (lib/x-star.sh), through changed_json below
       case "$1" in
         --yes) yes=1 ;;
         --starred) starred=1 ;;
