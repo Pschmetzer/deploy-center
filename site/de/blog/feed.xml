@@ -7,6 +7,14 @@
   <updated>2026-12-13T00:00:00Z</updated>
   <author><name>Deploy Center</name></author>
   <entry>
+    <title>Zehn Agenten, ein main-Branch</title>
+    <link href="https://deploycenter.app/de/blog/zehn-agenten-ein-main-branch/"/>
+    <id>https://deploycenter.app/de/blog/zehn-agenten-ein-main-branch/</id>
+    <published>2026-12-13T00:00:00Z</published>
+    <updated>2026-12-13T00:00:00Z</updated>
+    <summary>Wenn viele Claude-Code-Sessions in ein Repo mergen, kollidieren Pull Requests, Checkouts fallen zurück und Arbeit bleibt in Worktrees liegen. Vier Gewohnheiten dagegen.</summary>
+  </entry>
+  <entry>
     <title>Ein grüner Deploy ist noch keine funktionierende Seite</title>
     <link href="https://deploycenter.app/de/blog/gruener-deploy-ist-keine-funktionierende-seite/"/>
     <id>https://deploycenter.app/de/blog/gruener-deploy-ist-keine-funktionierende-seite/</id>

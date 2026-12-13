@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a blog post, "Ten agents, one main branch", on keeping pull requests mergeable, checkouts current and left-behind work rescued when many Claude Code sessions share a repo (`deploys prs`, `deploys repos`, `deploy-changed`), in English and German.
 - Docs: the German repo upkeep page says that a public repo is named before a rescue, that a folder with changes is never cleaned away, and how to get a deleted branch back from `repos-clean-branches.log`.
 - Docs: the pull request page lists `deploys prs-usage`, which shows the Claude runs and tokens of the conflict fixes per repo (English and German).
 - Website: a guide to using deploys in scripts (exit codes per command, `--json` with jq, checks that fail on purpose), in English and German.
