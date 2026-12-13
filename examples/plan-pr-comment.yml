@@ -50,8 +50,8 @@ jobs:
           base="https://github.com/Pschmetzer/deploy-center/releases/download/v${DEPLOYS_VERSION}"
           file="deploys-cli-${DEPLOYS_VERSION}.tar.gz"
           mkdir -p "$RUNNER_TEMP/deploys-dl" && cd "$RUNNER_TEMP/deploys-dl"
-          curl -fsSL "$base/$file" -o "$file"
-          curl -fsSL "$base/checksums.txt" -o checksums.txt
+          curl -fsSL --retry 3 "$base/$file" -o "$file"
+          curl -fsSL --retry 3 "$base/checksums.txt" -o checksums.txt
           awk -v f="$file" '$2 == f' checksums.txt | sha256sum -c -
           tar -xzf "$file"
           echo "$RUNNER_TEMP/deploys-dl/deploys-cli-${DEPLOYS_VERSION}" >> "$GITHUB_PATH"

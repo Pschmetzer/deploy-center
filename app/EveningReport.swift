@@ -24,9 +24,9 @@ struct EveningReport: Decodable, Equatable {
 enum EveningReportText {
     static func lines(_ r: EveningReport) -> [String] {
         let owners = (r.merged?.owners ?? []).map { "\(Demo.mask($0.owner)) \($0.merged ?? 0)" }.joined(separator: ", ")
-        let m = r.merged?.total ?? 0
+        let merged = r.merged?.total.map { L("PRs merged: \($0)", "PRs gemergt: \($0)") } ?? L("PRs merged: not read", "PRs gemergt: nicht gelesen")
         return [
-            L("PRs merged: \(m)", "PRs gemergt: \(m)") + (owners.isEmpty ? "" : " (\(owners))"),
+            merged + (owners.isEmpty ? "" : " (\(owners))"),
             L("Went live: \(r.live?.count ?? 0)", "Live gegangen: \(r.live?.count ?? 0)"),
             L("Failed: \(r.failed?.count ?? 0)", "Fehlgeschlagen: \(r.failed?.count ?? 0)"),
             L("Fixed by autofix: \(r.autofixed?.count ?? 0)", "Vom Autofix repariert: \(r.autofixed?.count ?? 0)"),
@@ -48,12 +48,15 @@ struct EveningReportSettings: View {
     @State private var report: EveningReport?
     @State private var busy = false
     @State private var message: String?
+    /// The time is saved a moment after the last change: each keystroke used to run the command.
+    @State private var pendingTime: Task<Void, Never>?
 
     var body: some View {
         Section {
             Toggle(L("Every evening: a notification with the figures of the day", "Jeden Abend: eine Mitteilung mit den Zahlen des Tages"),
-                   isOn: Binding(get: { on }, set: { v in Task { await apply(on: v) } }))
-            DatePicker(L("At", "Um"), selection: Binding(get: { time }, set: { t in time = t; if on { Task { await apply(on: true) } } }),
+                   isOn: Binding(get: { on }, set: { v in pendingTime?.cancel(); Task { await apply(on: v) } }))
+                .disabled(busy)
+            DatePicker(L("At", "Um"), selection: Binding(get: { time }, set: { t in time = t; if on { saveTimeSoon() } }),
                        displayedComponents: .hourAndMinute)
             Text(L("PRs merged per owner, went live, failed, fixed by autofix, still open. Reads only; off until switched on. In the terminal: deploys evening.",
                    "Gemergte PRs je Owner, live gegangen, fehlgeschlagen, vom Autofix repariert, noch offen. Liest nur; aus, bis eingeschaltet. Im Terminal: deploys evening."))
@@ -65,12 +68,11 @@ struct EveningReportSettings: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            Button(L("Make today's report now", "Heutigen Bericht jetzt erstellen")) { Task { await makeNow() } }
+            Button(L("Make today's report now", "Heutigen Bericht jetzt erstellen")) { Task { await makeNow() } }.disabled(busy)
             if let message { Text(message).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
         } header: {
             Text(L("Evening report", "Abendbericht"))
         }
-        .disabled(busy)
         .task { await reload() }
     }
 
@@ -85,13 +87,27 @@ struct EveningReportSettings: View {
         }
     }
 
-    private func apply(on v: Bool) async {
-        busy = true; defer { busy = false }
+    private func saveTimeSoon() {
+        pendingTime?.cancel()
+        pendingTime = Task {
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            guard !Task.isCancelled else { return }
+            // Not cancelled any more once the command runs; the field stays usable.
+            pendingTime = nil
+            await apply(on: true, lock: false)
+        }
+    }
+
+    private func apply(on v: Bool, lock: Bool = true) async {
+        if lock { busy = true }
+        defer { if lock { busy = false } }
+        let wanted = time
         do {
-            let out = try await Tool.run(v ? ["evening", "schedule", "on", AutoDeploySettings.text(time)] : ["evening", "schedule", "off"], timeout: 60)
+            let out = try await Tool.run(v ? ["evening", "schedule", "on", AutoDeploySettings.text(wanted)] : ["evening", "schedule", "off"], timeout: 60)
             message = String(decoding: out, as: UTF8.self).split(separator: "\n").last.map(String.init)
         } catch { message = (error as? ToolError)?.message ?? error.localizedDescription }
-        await reload()
+        // A newer change of the time is waiting: it is saved next, do not put the old one back.
+        if pendingTime == nil, wanted == time { await reload() }
     }
 
     /// A click: the report of the day so far, saved and shown here, without a notification.

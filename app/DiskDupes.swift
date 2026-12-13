@@ -100,7 +100,12 @@ final class DiskDupesModel: ObservableObject {
     func trashGroup(_ g: DiskDupes.Group, rule: DupeRules.Keep) async {
         var m: [String: Date] = [:]
         for p in g.paths { m[p] = (try? URL(fileURLWithPath: p).resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate }
-        for p in DupeRules.toTrash(g.paths, rule: rule, mtimes: m) { await trash(p) }
+        error = nil
+        var problems: [String] = []
+        for p in DupeRules.toTrash(g.paths, rule: rule, mtimes: m) {
+            if let e = await move(p) { problems.append(DiskMapText.short(p) + ": " + e) }
+        }
+        if !problems.isEmpty { error = L("Could not move to the Trash:", "Ließ sich nicht in den Papierkorb legen:") + "\n" + problems.joined(separator: "\n") }
     }
 
     func load(refresh: Bool) async {
@@ -117,20 +122,23 @@ final class DiskDupesModel: ObservableObject {
     /// Moves one copy to the Trash (never deletes it), and drops it from the list; a group with one file left goes.
     func trash(_ path: String) async {
         error = nil
+        if let e = await move(path) { error = L("Could not move it to the Trash: ", "Ließ sich nicht in den Papierkorb legen: ") + e }
+    }
+
+    /// Nil when it is in the Trash, else why not.
+    private func move(_ path: String) async -> String? {
         do {
             try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
                 NSWorkspace.shared.recycle([URL(fileURLWithPath: path)]) { _, err in
                     if let err { c.resume(throwing: err) } else { c.resume() }
                 }
             }
-        } catch {
-            self.error = L("Could not move it to the Trash: ", "Ließ sich nicht in den Papierkorb legen: ") + error.localizedDescription
-            return
-        }
-        guard var d = dupes else { return }
+        } catch { return error.localizedDescription }
+        guard var d = dupes else { return nil }
         d.groups = d.groups.map { g in var g = g; g.paths.removeAll { $0 == path }; return g }.filter { $0.paths.count > 1 }
         dupes = d
         DiskModel.shared.poll()
+        return nil
     }
 }
 

@@ -1,0 +1,27 @@
+// IDEEN-33 app-extras.
+import Foundation
+
+@MainActor func suite_extras33_data() {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("extras33-\(UUID().uuidString)")
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let f = dir.appendingPathComponent("perf.json")
+    try? Data("{\"shed\": true,".utf8).write(to: f)
+    var c = QuitAppsConfig(); c.enabled = true
+    expect("33 perf.json with a typo is not written", QuitApps.save(c, to: f), false)
+    expect("33 perf.json with a typo stays", (try? String(contentsOf: f, encoding: .utf8)) ?? "", "{\"shed\": true,")
+    try? Data("{\"shed\": true}".utf8).write(to: f)
+    expect("33 perf.json is written", QuitApps.save(c, to: f), true)
+    expect("33 perf.json keeps other keys", (try? String(contentsOf: f, encoding: .utf8))?.contains("\"shed\":true") ?? false, true)
+    expect("33 helper plural", QuitApps.helpersStopped(1).contains("(s)") || QuitApps.helpersStopped(1) == QuitApps.helpersStopped(2), false)
+}
+
+@MainActor func suite_extras33_news() {
+    func item(_ n: String) -> StrandedReport.Item {
+        StrandedReport.Item(path: "/tmp/\(n)", name: n, repoName: "shop", branch: "b", changed: 1, unpushed: 0, idleHours: 5, session: "", title: "", class: "archived")
+    }
+    expect("33 stranded: nothing new, no note", StrandedText.note([]) == nil, true)
+    expect("33 stranded: one folder by name", StrandedText.note([item("alpha")])?.body.hasPrefix("alpha:") ?? false, true)
+    let many = StrandedText.note(["a", "b", "c", "d", "e"].map(item))?.body ?? ""
+    expect("33 stranded: three names and how many more", many.hasPrefix("a, b, c ") && many.contains(" 2 "), true)
+}
