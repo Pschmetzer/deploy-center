@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to deploy status badges in a README with `integrations/badge` (per project, plus failure rate, saving and last deploy), in English and German.
 - Website: a guide to sending a daily summary and each finished deploy to Slack, Discord, Teams, ntfy or e-mail with `integrations/notify` (routes, quiet hours, the URL kept secret), in English and German.
 - Website: the iPhone guide answers whether someone who saw your passcode can deploy, in English and German.
 - Docs: the badge and digest READMEs say how to get German texts (`--lang de`, `DEPLOYS_LANG=de`).
