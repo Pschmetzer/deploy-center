@@ -288,6 +288,9 @@ prscheck_group() {  # <dry> <repo> <base> <its waiting pull requests, oldest fir
   if [ "$passed" -gt 0 ] && [ -n "$fixable" ]; then
     prs_git -C "$dir" fetch -q --no-tags origin "+refs/heads/$base:refs/remotes/origin/$base" </dev/null >/dev/null 2>&1 || fixable=""
   fi
+  # Without an answer from `claude agents` a session may be on the branch: no fix is pushed, and the pull request is
+  # not marked red either, so the next pass checks it again and fixes it then.
+  if [ -n "$fixable" ] && grep -qxF '?' <<<"${PRS_BUSY:-}"; then prs_skip "$row" "failed the check; claude agents gave no answer, so its fix waits"; return 0; fi
   prscheck_status "$repo" "$(jq -r .headOid <<<"$row")" failure "Local check failed: $(prscheck_why "$dir")"
   prs_event check "$row" failed "$(prscheck_why "$dir")"
   prs_put --arg k "$(jq -r .key <<<"$row")" --arg b "$base_sha" '.redOn = ((.redOn // {}) + {($k): $b}) | .redOn |= (to_entries | .[-500:] | from_entries)'
@@ -560,7 +563,6 @@ prscheck_red() {  # <repo> <row json> <dir with the failed run's log> <cfg> [<it
   fi
   # An attempt counts only when Claude can run now.
   if [ "$(jq -r .cross <<<"$row")" = true ]; then prs_skip "$row" "the check failed; the branch is in a fork"; return 0; fi
-  if grep -qxF '?' <<<"${PRS_BUSY:-}"; then prs_skip "$row" "the check failed; claude agents gave no answer, so nothing is pushed to a branch a session may be on"; return 0; fi
   if [ -z "$(sc_claude_bin 2>/dev/null)" ]; then prs_skip "$row" "the check failed and the Claude Code CLI is not installed to fix it"; return 0; fi
   if prs_claude_down; then prs_skip "$row" "$PRS_CLAUDE"; return 0; fi
   prs_put --arg k "$repo#$pr" --arg o "$oid" --arg b "$base_sha" --argjson now "$(prs_now)" \
