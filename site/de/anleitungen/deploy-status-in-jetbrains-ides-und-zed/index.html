@@ -99,7 +99,7 @@
     "name": "Geht es in anderen Editoren?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Alles, was einen Befehl im Projektordner ausführt, kann die Hülle aufrufen: ein Build-System in Sublime Text, Helix mit :sh oder eine Taste in tmux."
+     "text": "Alles, was einen Befehl im Projektordner ausführt, kann die Hülle aufrufen: Helix mit :sh, eine Taste in tmux oder ein eigener Task-Runner."
     }
    }
   ]
@@ -151,6 +151,12 @@
     "position": 3,
     "name": "Zed: die Tasks einfügen",
     "url": "https://deploycenter.app/de/anleitungen/deploy-status-in-jetbrains-ides-und-zed/#zed"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Sublime Text: das Build-System einfügen",
+    "url": "https://deploycenter.app/de/anleitungen/deploy-status-in-jetbrains-ides-und-zed/#sublime"
    }
   ]
  }
@@ -190,10 +196,13 @@ $ deploys-ide.sh why shop-web
 $ deploys-ide.sh is-live '#42'</code></pre>
 <p>Übernimm <code>integrations/ide/zed/tasks.json</code> in <code>~/.config/zed/tasks.json</code> oder in <code>.zed/tasks.json</code> eines Projekts. <b>task: spawn</b> bietet dann Status, warum es nicht live ist, das Build-Log, ist HEAD live und ist der markierte Commit live. Sie rufen <code>deploys-ide.sh</code> beim Namen auf, also muss <code>~/.local/bin</code> im PATH deiner Shell liegen. Deployen mehrere Projekte aus dem Repo, listet die Hülle sie wie oben auf, und du nennst eins.</p>
 
+<h2 id="sublime">4. Sublime Text: das Build-System einfügen</h2>
+<p>Kopiere <code>integrations/ide/sublime/deploy-center.sublime-build</code> nach <code>Packages/User</code> (<b>Preferences → Browse Packages…</b>) und wähle <b>Tools → Build System → deploy-center</b>. <b>Build</b> zeigt den Status; <b>Build With…</b> bietet warum es nicht live ist, das Build-Log und ist HEAD live, für den ersten Ordner des Fensters. Es ruft <code>~/.local/bin/deploys-ide.sh</code> auf und hängt so nicht vom PATH von Sublime ab.</p>
+
 <h2 id="faq">Fragen</h2>
   <details><summary>Kann ich aus der IDE deployen?</summary><p>Mit diesen Werkzeugen nicht: Sie lesen nur. Deploye mit der CLI und --yes, mit der Mac-App oder mit der VS-Code-Erweiterung und ihrer Rückfrage.</p></details>
   <details><summary>Welche JetBrains-IDEs gehen?</summary><p>Jede IDE mit External Tools: IntelliJ IDEA, WebStorm, PyCharm, GoLand, PhpStorm, RubyMine, Rider und CLion.</p></details>
-  <details><summary>Geht es in anderen Editoren?</summary><p>Alles, was einen Befehl im Projektordner ausführt, kann die Hülle aufrufen: ein Build-System in Sublime Text, Helix mit :sh oder eine Taste in tmux.</p></details>
+  <details><summary>Geht es in anderen Editoren?</summary><p>Alles, was einen Befehl im Projektordner ausführt, kann die Hülle aufrufen: Helix mit :sh, eine Taste in tmux oder ein eigener Task-Runner.</p></details>
 
 <div class="ctabox">
   <h2>Du nutzt Vercel oder Render?</h2>

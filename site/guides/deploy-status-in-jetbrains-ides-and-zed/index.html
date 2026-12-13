@@ -99,7 +99,7 @@
     "name": "Does it work in other editors?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Anything that runs a command in the project folder can call the wrapper: a Sublime Text build system, Helix with :sh, or a key in tmux."
+     "text": "Anything that runs a command in the project folder can call the wrapper: Helix with :sh, a key in tmux, or a task runner of your own."
     }
    }
   ]
@@ -151,6 +151,12 @@
     "position": 3,
     "name": "Zed: add the tasks",
     "url": "https://deploycenter.app/guides/deploy-status-in-jetbrains-ides-and-zed/#zed"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Sublime Text: add the build system",
+    "url": "https://deploycenter.app/guides/deploy-status-in-jetbrains-ides-and-zed/#sublime"
    }
   ]
  }
@@ -190,10 +196,13 @@ $ deploys-ide.sh why shop-web
 $ deploys-ide.sh is-live '#42'</code></pre>
 <p>Merge <code>integrations/ide/zed/tasks.json</code> into <code>~/.config/zed/tasks.json</code> or a project's <code>.zed/tasks.json</code>. <b>task: spawn</b> then offers status, why it is not live, the build log, is HEAD live, and is the selected commit live. They call <code>deploys-ide.sh</code> by name, so <code>~/.local/bin</code> has to be on your shell's PATH. When several projects deploy from the repo, the wrapper lists them, as above, and you name one.</p>
 
+<h2 id="sublime">4. Sublime Text: add the build system</h2>
+<p>Copy <code>integrations/ide/sublime/deploy-center.sublime-build</code> into <code>Packages/User</code> (<b>Preferences → Browse Packages…</b>) and pick <b>Tools → Build System → deploy-center</b>. <b>Build</b> shows the status; <b>Build With…</b> offers why it is not live, the build log and is HEAD live, for the window's first folder. It calls <code>~/.local/bin/deploys-ide.sh</code>, so it does not depend on Sublime's PATH.</p>
+
 <h2 id="faq">Questions</h2>
   <details><summary>Can I deploy from the IDE?</summary><p>Not with these tools: they only read. Deploy with the CLI and --yes, the Mac app, or the VS Code extension with its confirmation.</p></details>
   <details><summary>Which JetBrains IDEs work?</summary><p>Every IDE with External Tools: IntelliJ IDEA, WebStorm, PyCharm, GoLand, PhpStorm, RubyMine, Rider and CLion.</p></details>
-  <details><summary>Does it work in other editors?</summary><p>Anything that runs a command in the project folder can call the wrapper: a Sublime Text build system, Helix with :sh, or a key in tmux.</p></details>
+  <details><summary>Does it work in other editors?</summary><p>Anything that runs a command in the project folder can call the wrapper: Helix with :sh, a key in tmux, or a task runner of your own.</p></details>
 
 <div class="ctabox">
   <h2>Use Vercel or Render too?</h2>
