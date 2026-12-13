@@ -44,7 +44,37 @@ disk_to_trash() {
   mkdir -p "$t" || return 1
   b="${p##*/}"; n="$b"
   while [ -e "$t/$n" ] || [ -L "$t/$n" ]; do n="$b $i"; i=$((i + 1)); done
-  mv -- "$p" "$t/$n"
+  mv -- "$p" "$t/$n" || return 1
+  disk_trash_note "$p" "$t/$n"
+}
+# Where something in the Trash came from, so `deploys disk putback` can bring it back.
+disk_trash_note() {  # disk_trash_note <from> <in the Trash>
+  [ -n "${DISK_DIR:-}" ] || return 0
+  mkdir -p "$DISK_DIR" 2>/dev/null &&
+    jq -nc --arg f "$1" --arg t "$2" --argjson at "$(date +%s)" '{from:$f, to:$t, time:$at}' >> "$DISK_DIR/trashed.jsonl" 2>/dev/null || true
+}
+
+# deploys disk putback [<name>]: what Deploy Center moved to the Trash and is still there; with a name, back it goes.
+disk_putback_main() {
+  local name="" a f="$DISK_DIR/trashed.jsonl" from to found="" rows
+  for a in "$@"; do case "$a" in --json) ;; -*) die "Usage: deploys disk putback [<name>] [--json]" ;; *) name="$a" ;; esac; done
+  rows="$({ cat "$f" 2>/dev/null || true; } | jq -r 'select(type == "object") | [.from, .to] | @tsv' 2>/dev/null |
+    while IFS=$'\t' read -r from to; do [ ! -e "$to" ] || printf '%s\t%s\n' "$from" "$to"; done)"
+  if [ -z "$name" ]; then
+    if [ "${json:-0}" = 1 ]; then jq -Rsc 'split("\n") | map(select(length > 0) | split("\t") | {from:.[0], to:.[1]})' <<<"$rows"; return 0; fi
+    [ -n "$rows" ] || { echo "Nothing that Deploy Center moved to the Trash is still there."; return 0; }
+    printf '%s\n' "$rows" | awk -F'\t' '{ printf "  %s  (in the Trash as %s)\n", $1, $2 }'
+    echo "Bring one back: deploys disk putback <name or path>"; return 0
+  fi
+  # The newest entry that matches the path or its last part.
+  while IFS=$'\t' read -r from to; do
+    if [ "$from" = "$name" ] || [ "${from##*/}" = "$name" ]; then found="$from"$'\t'"$to"; fi
+  done <<<"$rows"
+  [ -n "$found" ] || die "Nothing called $name in the Trash that Deploy Center put there (deploys disk putback)."
+  from="${found%%$'\t'*}"; to="${found#*$'\t'}"
+  [ ! -e "$from" ] && [ ! -L "$from" ] || die "$from is there already: move it away first."
+  mkdir -p "${from%/*}" && mv -- "$to" "$from" || die "Could not move $to back."
+  if [ "${json:-0}" = 1 ]; then jq -nc --arg f "$from" '{restored:true, path:$f}'; else echo "Back: $from"; fi
 }
 
 # A value of a plist: plutil where there is one, else read from XML (<string> or <date>).
@@ -63,6 +93,25 @@ disk_junk_open_files() { lsof -nP -u "$(id -u)" -Fn 2>/dev/null | sed -n 's/^n//
 # Whether a path or anything in it is in the list on stdin.
 disk_junk_in_use() { DISK_P="$1" awk 'BEGIN { p = ENVIRON["DISK_P"] } $0 == p || index($0, p "/") == 1 { f = 1; exit } END { exit !f }'; }
 
+# Whether a file came into its folder more than <days> days ago (Spotlight's "date added"): a download keeps the
+# server's old time. Without that date the file times alone count.
+disk_junk_added_old() {  # disk_junk_added_old <path> <days>
+  local a cut
+  a="$(mdls -raw -name kMDItemDateAdded "$1" 2>/dev/null || true)"
+  [[ "$a" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-9:]{8} ]] || return 0
+  cut="$(date -u -v-"$2"d '+%Y-%m-%d %H:%M:%S' 2>/dev/null || date -u -d "$2 days ago" '+%Y-%m-%d %H:%M:%S')"
+  [[ "${a:0:19}" < "$cut" ]]
+}
+# Whether <path> lies in a git work tree below <top>: a build result of one's own, not a download.
+disk_junk_in_repo() {  # disk_junk_in_repo <path> <top>
+  local d="${1%/*}"
+  while [ "${#d}" -ge "${#2}" ]; do
+    [ ! -e "$d/.git" ] || return 0
+    d="${d%/*}"
+  done
+  return 1
+}
+
 # --- installers -----------------------------------------------------------------------------------------------------
 
 disk_installers_list() {
@@ -72,6 +121,7 @@ disk_installers_list() {
     [ -d "$d" ] && [ ! -L "$d" ] || continue
     while IFS= read -r -d '' f; do
       disk_junk_ok "$f" || continue
+      ! disk_junk_in_repo "$f" "$d" && disk_junk_added_old "$f" 14 || continue
       if [ -n "$mounted" ] && printf '%s\n' "$mounted" | grep -qxF "$f"; then continue; fi
       disk_junk_line "$f"
     done < <(find "$d" -mindepth 1 -maxdepth 3 -type f \( -iname '*.dmg' -o -iname '*.pkg' -o -iname '*.xip' -o -iname '*.ipsw' \) -mtime +14 -print0 2>/dev/null)
@@ -152,8 +202,13 @@ disk_leftovers_list() {
   # Apps outside the app folders: Spotlight, once per vendor.
   vendors=""
   if command -v mdfind >/dev/null 2>&1; then
+    # With Spotlight off every app looks gone: nothing is offered then.
+    if mdutil -s / 2>/dev/null | grep -qi 'disabled'; then echo "Spotlight is off: app leftovers left alone." >&2; return 0; fi
+    local found
     for v in $(printf '%s\n' "$cand" | cut -f3 | sort -u); do
-      [ -z "$(perl -e 'alarm shift; exec @ARGV' 20 mdfind "kMDItemCFBundleIdentifier == \"$v.*\"c" 2>/dev/null | head -n 1)" ] || vendors="$vendors$v
+      # A search that failed or ran out of time counts as "installed".
+      if found="$(perl -e 'alarm shift; exec @ARGV' 20 mdfind "kMDItemCFBundleIdentifier == \"$v.*\"c" 2>/dev/null)" && [ -z "$found" ]; then continue; fi
+      vendors="$vendors$v
 "
     done
   fi
@@ -173,6 +228,9 @@ disk_mail_dir() { printf '%s' "$HOME/Library/Containers/com.apple.mail/Data/Libr
 disk_mail_list() {
   local d e; d="$(disk_mail_dir)"
   [ -d "$d" ] && [ ! -L "$d" ] || return 0
+  if ! ls "$d" >/dev/null 2>&1; then
+    echo "Mail Downloads cannot be read: give the app or the terminal Full Disk Access (System Settings > Privacy & Security)." >&2; return 0
+  fi
   while IFS= read -r -d '' e; do
     disk_junk_ok "$e" && disk_junk_idle "$e" 30 || continue
     disk_junk_line "$e" "Mail Downloads/${e##*/}"

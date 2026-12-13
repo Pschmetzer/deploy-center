@@ -173,6 +173,7 @@ disk_copies_trash() {  # disk_copies_trash <folder>
   b="${d##*/}"; n="$b"
   while [ -e "$t/$n" ] || [ -L "$t/$n" ]; do i=$(( i + 1 )); n="$b $i"; done
   mv -- "$d" "$t/$n" || return 1
+  ! declare -F disk_trash_note >/dev/null || disk_trash_note "$d" "$t/$n"
   echo "moved $d to the Trash as $n"
 }
 
@@ -231,5 +232,5 @@ disk_copies_main() {
   else
     echo "$id: $nd of $n folders $([ "$id" = app-copies ] && echo "moved to the Trash (empty it to free the space)" || echo deleted), $(disk_gb "$freed") GB freed, $(disk_gb "$after") GB free now.$([ "$rc" = 0 ] || echo " Some stayed (log: $DISK_DIR/free.log).")"
   fi
-  return 0
+  return "$rc"
 }

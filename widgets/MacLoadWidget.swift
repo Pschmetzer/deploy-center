@@ -38,7 +38,8 @@ struct MacLoadWidgetView: View {
     var body: some View {
         Group {
             if let s = entry.snap {
-                MacLoadContent(snap: s, mac: s.today?.current(at: entry.date)?.mac, date: entry.date, family: family)
+                MacLoadContent(snap: s, mac: s.today?.current(at: entry.date)?.mac,
+                               control: s.today?.current(at: entry.date)?.control, date: entry.date, family: family)
             } else {
                 NoSnapshotView(problem: entry.problem)
             }
@@ -69,6 +70,15 @@ struct MacLoadText {
         let t = until.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(w.locale))
         return w("Load brake paused until \(t)", "Lastbremse pausiert bis \(t)")
     }
+    /// "1 session hangs · 2 ask · 3 wait"; nil when none needs a look or the numbers are unknown.
+    func sessions(_ c: DeploySnapshot.Today.Control?) -> String? {
+        guard let c else { return nil }
+        var parts: [String] = []
+        if c.stuck > 0 { parts.append(w("\(c.stuck) stuck", "\(c.stuck) hängen")) }
+        if c.asking > 0 { parts.append(w("\(c.asking) asking", "\(c.asking) mit Frage")) }
+        if c.waiting > 0 { parts.append(w("\(c.waiting) waiting", "\(c.waiting) warten")) }
+        return parts.isEmpty ? nil : w("Sessions: ", "Sitzungen: ") + parts.joined(separator: " · ")
+    }
     func spoken(_ m: DeploySnapshot.Today.Mac?, at date: Date) -> String {
         guard let m else { return w("Mac load unknown", "Mac-Last unbekannt") }
         var s = "Mac: " + level(m.level)
@@ -84,6 +94,7 @@ struct MacLoadText {
 struct MacLoadContent: View {
     let snap: DeploySnapshot
     let mac: DeploySnapshot.Today.Mac?
+    var control: DeploySnapshot.Today.Control? = nil
     let date: Date
     let family: WidgetFamily
     @Environment(\.words) private var w
@@ -116,7 +127,7 @@ struct MacLoadContent: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(t.spoken(mac, at: date) + (snap.demo ? w(" Demo data.", " Demodaten.") : ""))
+        .accessibilityLabel(t.spoken(mac, at: date) + (t.sessions(control).map { " " + $0 + "." } ?? "") + (snap.demo ? w(" Demo data.", " Demodaten.") : ""))
     }
 
     private func num(_ n: Int?) -> String { n.map(String.init) ?? "–" }
@@ -139,6 +150,8 @@ struct MacLoadContent: View {
         }
         if let b = t.brake(m?.brakeUntil, at: date) {
             Label(b, systemImage: "pause.circle.fill").font(.caption2).warnText().lineLimit(2).minimumScaleFactor(0.7)
+        } else if let line = t.sessions(control) {
+            Text(line).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
         }
     }
 
@@ -159,6 +172,9 @@ struct MacLoadContent: View {
             }
         }
         Spacer(minLength: 0)
+        if let line = t.sessions(control) {
+            Label(line, systemImage: "terminal").font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+        }
         if let b = t.brake(m?.brakeUntil, at: date) {
             Label(b, systemImage: "pause.circle.fill").font(.caption2.weight(.semibold)).warnText().lineLimit(1)
         } else {

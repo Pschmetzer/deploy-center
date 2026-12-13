@@ -23,24 +23,20 @@ disk_history_record() {
   return 0
 }
 
-# The history as JSON: the points, GB/day over the last 7 days (a least-squares line without the jumps of cleanups;
-# negative while the disk fills)
-# and the days until full at that rate (null while the free space grows or stays, or with too little data).
+# The history as JSON: the points, GB/day over the last 7 days (the middle value of the changes between the daily
+# medians, so a cleanup or one odd day does not set it; negative while the disk fills) and the days until full at that
+# rate. No forecast with fewer than 3 days of data, or while more is free now than at the start of those 7 days.
 disk_history_json() {
   local f; f="$(disk_history_file)"
   { cat "$f" 2>/dev/null || true; } | jq -sc --argjson now "$(disk_now)" '
+    def median: sort | length as $n | if $n % 2 == 1 then .[($n - 1) / 2] else (.[$n / 2 - 1] + .[$n / 2]) / 2 end;
     map(select(type == "object" and (.time | type) == "number" and (.freeKB | type) == "number")) | sort_by(.time) as $p |
-    # A jump up of more than 2 GB from one point to the next is a cleanup: taken out, so the trend stays the filling.
-    ($p | map(select(.time >= $now - 7 * 86400)) | reduce .[] as $q ({up:0, last:null, out:[]};
-       (if .last != null and $q.freeKB - .last > 2097152 then .up += $q.freeKB - .last else . end)
-       | .last = $q.freeKB | .out += [{time:$q.time, freeKB:($q.freeKB - .up)}]) | .out) as $w |
-    (if ($w | length) >= 2 and (($w[-1].time - $w[0].time) >= 6 * 3600) then
-       ($w | length) as $n | ($w | map(.time) | add / $n) as $mt | ($w | map(.freeKB) | add / $n) as $mk |
-       ($w | map((.time - $mt) * (.freeKB - $mk)) | add) / ($w | map((.time - $mt) * (.time - $mt)) | add)
-     else null end) as $slope |
-    (if $slope == null then null else ($slope * 86400 / 1048576 * 10 | round / 10) end) as $gbd |
+    ($p | map(select(.time >= $now - 7 * 86400))) as $w |
+    ($w | group_by(.time / 86400 | floor) | map({day:(.[0].time / 86400 | floor), kb:(map(.freeKB) | median)})) as $d |
+    (if ($d | length) >= 3 then [range(1; $d | length) as $i | ($d[$i].kb - $d[$i - 1].kb) / ($d[$i].day - $d[$i - 1].day)] | median else null end) as $slope |
+    (if $slope == null then null else ($slope / 1048576 * 10 | round / 10) end) as $gbd |
     {points: $p, freeKB: (if ($p | length) > 0 then $p[-1].freeKB else null end), gbPerDay: $gbd,
-     daysUntilFull: (if $slope != null and $slope < 0 and ($p | length) > 0 then ($p[-1].freeKB / (-$slope * 86400) | floor) else null end)}'
+     daysUntilFull: (if $slope != null and $slope < 0 and $w[-1].freeKB <= $w[0].freeKB then ($w[-1].freeKB / (-$slope) | floor) else null end)}'
 }
 
 disk_history_main() {

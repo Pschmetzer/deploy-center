@@ -283,3 +283,9 @@ tests/prscheck-groups-tests.sh deploys
 tests/prscheck-groups-tests.sh lib/prs*
 tests/prscheck-merge-tests.sh lib/prs*.sh
 tests/joblock-tests.sh lib/x-joblock.sh
+tests/cli33-tests.sh deploys
+tests/cli33-tests.sh lib/*
+tests/cli33-tests.sh providers/*
+tests/cli33-tests.sh tests/fixtures/*
+tests/cli33-tests.sh tests/cli/*
+tests/cli33-tests.sh tests/providers/*

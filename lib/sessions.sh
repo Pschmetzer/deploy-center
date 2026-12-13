@@ -30,7 +30,7 @@ sessions_conf() {  # the settings with their defaults
     | {repos: ([.repos[]? | strings] | unique), prefix: (.prefix // "claude/"), wait: (.wait | n(3)), idle: (.idle | n(20)), hours: (.hours | n(6))}' 2>/dev/null \
     || echo '{"repos":[],"prefix":"claude/","wait":3,"idle":20,"hours":6}'
 }
-sessions_save() { jq . | atomic_write "$SESSIONS_FILE"; }
+sessions_save() { json_keep "$SESSIONS_FILE"; jq . | atomic_write "$SESSIONS_FILE"; }
 
 sessions_query() {
   cat <<'GRAPHQL'

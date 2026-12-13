@@ -100,12 +100,17 @@ struct DeploySnapshot: Codable, Equatable {
             var seq: Int? = nil
             var id: String { kind.rawValue + "/" + title + "/" + detail + (seq.map { "#\($0)" } ?? "") }
         }
+        /// Claude Code sessions on this Mac that need a look, as `deploys control count --json` counts them.
+        struct Control: Codable, Equatable {
+            let stuck: Int, asking: Int, waiting: Int
+        }
         /// The start of the day the numbers belong to: on another day the widget shows them as unknown.
         let day: Date
         var sessions: Sessions? = nil
         var deploys: Deploys? = nil
         var prs: PRs? = nil
         var mac: Mac? = nil
+        var control: Control? = nil
         /// What needs a look, most urgent first; at most eight.
         var attention: [Item] = []
         /// How many items there were before the cut to eight, for "+N more".
