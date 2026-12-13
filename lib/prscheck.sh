@@ -288,6 +288,9 @@ prscheck_group() {  # <dry> <repo> <base> <its waiting pull requests, oldest fir
   if [ "$passed" -gt 0 ] && [ -n "$fixable" ]; then
     prs_git -C "$dir" fetch -q --no-tags origin "+refs/heads/$base:refs/remotes/origin/$base" </dev/null >/dev/null 2>&1 || fixable=""
   fi
+  # Without an answer from `claude agents` a session may be on the branch: no fix is pushed, and the pull request is
+  # not marked red either, so the next pass checks it again and fixes it then.
+  if [ -n "$fixable" ] && grep -qxF '?' <<<"${PRS_BUSY:-}"; then prs_skip "$row" "failed the check; claude agents gave no answer, so its fix waits"; return 0; fi
   prscheck_status "$repo" "$(jq -r .headOid <<<"$row")" failure "Local check failed: $(prscheck_why "$dir")"
   prs_event check "$row" failed "$(prscheck_why "$dir")"
   prs_put --arg k "$(jq -r .key <<<"$row")" --arg b "$base_sha" '.redOn = ((.redOn // {}) + {($k): $b}) | .redOn |= (to_entries | .[-500:] | from_entries)'

@@ -2,6 +2,11 @@
 
 ## Unreleased
 - `deploys pr-size`: how big the pull requests behind your builds are (S/M/L/XL) and how often each size's builds failed; also a card in the Costs sheet.
+- MCP: `deploys_why_not_live`, `deploys_changelog`, `deploys_now`, `deploys_whatsnew`, `deploys_prs_usage`, `deploys_repo_match`, `deploys_jobs`, `deploys_evening` (the saved report) and `deploys_checklist`, all read-only.
+
+- `repos sync` and `repos clean` copy ignored files such as `.env` or a local database to the backup folder before they remove a worktree; a worktree whose files cannot be copied stays.
+- Autofix on this Mac does not push a fix that holds a key or a secret file; a local check fix waits while `claude agents` gives no answer; a set daily autofix number counts local runs too.
+- `logs --grep` and `watch --then` take any text; `--only` and `--exclude` take `project/service`; `schedule skip-next` works with named daily deploys; `digitalocean on` sets the saved spec aside after restoring it; the approval message names the 12 characters that count.
 - `deploys security-txt`: is there a /.well-known/security.txt with a Contact and an Expires date that has not passed? Also the twelfth check of `deploys site-check` and the app's "Site checks" card.
 - `deploys tls-check` in MCP (`deploys_tls_check`), Raycast and VS Code (a TLS row in the site checks), the site-check guide and the home page.
 - `deploys notfound-check`: does a page that does not exist answer 404, or 200 (a soft 404) or a server error? Also the eleventh check of `deploys site-check` and the app's "Site checks" card.
@@ -132,6 +137,7 @@
 - Website: the Changelog links in the footers go to the changelog page on the site instead of GitHub.
 - Website: every German blog post names the German feed (one did not), and its title says it is the German one.
 
+- Mac app: "Deploy this one first" in the queue and a fixed "first of its repo"; "Save as deploy group"; a dot for commits new since you last looked; own symbol per project; a note when a build took much longer than usual; "i" peeks at a row; "What goes live next"; a 14-day line of waiting PRs; migration files open in the repo; how far a staging branch is ahead; health score says what raises it; a "nothing older than 7 days" goal and all idle projects, clickable; the old-changes reminder separates failed builds and a click shows that list (`is:stale`).
 - Mac app, list: search for `pr:123`, `is:pinned`, `is:auto`, `is:migration`, `has:note`, `color:red`, `branch:dev`; a "Migrations" chip, and the chip line hides when there is nothing to filter; tabs show only what waits (totals in the tooltip); the risk chip names its reason; repo groups and the "for N days" tooltip say how long it waits; "N PRs merged, not live yet"; "today … live" leads to the waiting projects; named selections, the ticked names behind "N ticked", the time the queue still needs, Markdown with pull request links.
 - Mac app: a time line above each day of the history and the pull requests of each deploy; the week as a picture "PRs live"; builds and their usual minutes per project in the costs, what bundling saved, a dashed month forecast; "Why more expensive?" hands the dearest projects to Claude; the guard's last run says what a re-connected project would have built; the report filtered by GitHub owner and saved as PDF each week or month into a folder (off until switched on).
 - Mac app: the deploy question shows the waiting pull requests, keeps your own "before deploying" list per project and offers "Tonight at 18:00" (`deploys deploy-at`); "Deploy up to this commit" is in the commit's menu (it asks first); the variables note opens Vercel's variables page and copies the names; waiting rows name speed mode and get a button to the rule, window or key behind the wait; the palette counts what it ticks and can clear "Recent".

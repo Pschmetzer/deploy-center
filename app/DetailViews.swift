@@ -708,6 +708,7 @@ struct ProjectDetail: View {
                 }
             }
             risk(item)
+                        TwinAhead(item: item, all: allItems)
             waiting(d)
             let checks = SiteLog.checks(Store.key(item))
             if let up = SiteLog.uptime(checks) {
@@ -763,6 +764,14 @@ struct ProjectDetail: View {
                 ForEach(Array(r.reasons.enumerated()), id: \.offset) { _, reason in
                     Label(r.text(reason), systemImage: reason.level == "red" ? "exclamationmark.octagon.fill" : "exclamationmark.triangle")
                         .font(.caption).foregroundStyle(reason.level == "red" ? Color.red : Color.secondary).textSelection(.enabled)
+                    if reason.kind == "migrations", !Demo.on, let repo = item.repo, let at = item.headSha ?? item.ref {
+                        ForEach((reason.files ?? []).prefix(5), id: \.self) { f in
+                            if let u = MigrationFile.url(repo: repo, at: at, file: f) {
+                                Button(f) { SafeLink.open(u) }.buttonStyle(.link).font(.caption.monospaced())
+                                    .help(L("Open the migration file", "Migrationsdatei öffnen"))
+                            }
+                        }
+                    }
                 }
             }
         }

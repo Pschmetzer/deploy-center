@@ -76,24 +76,6 @@ final class Store: ObservableObject {
         }
         let r = RulesConfig.load(); rulesCache = (Date(), r); return r
     }
-    /// Why a waiting row still waits, if something known says so (see WaitReason).
-    func waitReason(_ i: Item) -> String? { waitContext(i).flatMap(WaitReason.text) }
-    /// The button that goes with the reason, if one helps.
-    func waitFix(_ i: Item) -> (title: String, run: () -> Void)? {
-        guard let fix = waitContext(i).flatMap(WaitReason.fix) else { return nil }
-        return (fix.title, { [weak self] in self?.openSettings(fix.tab) })
-    }
-    private func waitContext(_ i: Item) -> WaitReason.Context? {
-        guard i.hasNewCommits, i.state == .idle else { return nil }
-        // The same rule as canLoad: Vercel needs its API too, not only the login.
-        let keyOK: Bool? = doctor.map { i.platform == .vercel ? ($0.vercelLoggedIn && $0.vercelApi) : $0.renderKey }
-        let f = freezeReply, speed = SpeedWatch.shared.status
-        return .init(keyMissing: keyOK == false, observer: observer, freezeClosed: f?.closed == true, freezeReason: f?.reason,
-                     queue: queueText(i), holdRule: WaitReason.holdRule(project: i.id, name: i.name, platform: i.platform, in: rulesConfig),
-                     approvals: teamApprovals[i.name] ?? teamApprovals[i.id], opensAt: f?.closed == true ? f?.opensAt() : nil,
-                     speedDeploys: speed?.on == true && speed?.deploy == true,
-                     commitFailed: i.anyFailure && (i.latestSha == nil || i.latestSha == i.headSha))
-    }
     /// An observer by a shared list (deploy-center.json), as Settings > Team last read it.
     @Published var teamObserver = false
     /// Projects that need others' approval (deploy-center.json), by name: set where Settings → Team reads the config.
@@ -238,7 +220,7 @@ final class Store: ObservableObject {
         let n = old.count
         say(L("\(plural(n, "project waits", "projects wait")) for more than \(days) days",
               "\(plural(n, "Projekt wartet", "Projekte warten")) schon über \(days) Tage"),
-            oldest.prefix(5).map(\.name).joined(separator: ", "), ok: false)
+            Self.staleBody(oldest), ok: false, project: Self.staleClick)
     }
 
     /// "Place 2 of 5" for a queued row (only queued ones count, not the builds already running),
@@ -797,7 +779,9 @@ final class Store: ObservableObject {
         NotifyRouter.shared.onOpen = { [weak self] project in
             guard let self else { return }
             NSApp.activate(ignoringOtherApps: true)
-            if let project { self.pendingShow = ShowRequest(name: project, key: nil) }
+            if let project, project.hasPrefix("search:") {
+                PaletteCenter.shared.searchRequest = (PaletteCenter.shared.searchRequest.n + 1, String(project.dropFirst(7)))
+            } else if let project { self.pendingShow = ShowRequest(name: project, key: nil) }
             // An open window comes to the front; only without one is a new one asked for.
             if let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true && $0.canBecomeMain }) {
                 w.makeKeyAndOrderFront(nil)
@@ -1011,7 +995,7 @@ final class Store: ObservableObject {
             items[p]![k].state = .running(L("followed again after a restart", "nach dem Neustart weiter verfolgt"))
             let item = items[p]![k]
             rowNames[key] = item.name   // so the result is journaled even when the row leaves the list
-            if p == .render { queueBatch.insert(item.id) }
+            queueBatch.insert(item.id)
             // It takes a slot like any deploy, so no more than `maxParallel` build at once.
             running += 1
             Task {
@@ -2005,7 +1989,14 @@ final class Store: ObservableObject {
 
     /// The Render service of the same repo that a Vercel frontend waits for (QueueBlock).
     private func waitsFor(_ job: Job) -> Item? {
-        QueueBlock.backend(for: job.item, preview: job.preview, renders: items[.render] ?? [], queued: Set(queue.map { Self.key($0.item) }), batch: queueBatch)
+        QueueBlock.backend(for: job.item, preview: job.preview, renders: items[.render] ?? [], queued: Set(queue.map { Self.key($0.item) }), batch: queueBatch,
+                           first: QueueFirst.item(for: job.item, in: allItems))
+    }
+    /// "Deploy this one first": to the head of the line. Only queued rows move; nothing new starts.
+    func bringForward(_ i: Item) {
+        guard let k = queue.firstIndex(where: { Self.key($0.item) == Self.key(i) }), k > 0 else { return }
+        queue.insert(queue.remove(at: k), at: 0)
+        objectWillChange.send()
     }
     /// The backend a queued row waits for, for its "Show … first" link.
     func blocker(_ i: Item) -> Item? { queue.first { Self.key($0.item) == Self.key(i) }.flatMap(waitsFor) }
@@ -2067,6 +2058,13 @@ final class Store: ObservableObject {
     private var durations: [String: [Double]] {
         get { durationsCache }
         set { durationsCache = newValue; queueTextCache = [:]; UserDefaults.standard.set(newValue, forKey: "durations") }
+    }
+    /// How much longer (percent) the newest build took than the usual one before it; nil below 40 % or a minute.
+    func buildSlowdown(_ i: Item) -> Int? { Self.slowdown(durations[Self.key(i)] ?? []) }
+    static func slowdown(_ d: [Double]) -> Int? {
+        guard d.count >= 3, let last = d.last, let usual = median(Array(d.dropLast())), usual > 0,
+              last > usual * 1.4, last - usual >= 60 else { return nil }
+        return Int(((last / usual - 1) * 100).rounded())
     }
     func usualMinutes(_ i: Item) -> Int? {
         guard let d = durations[Self.key(i)], !d.isEmpty else { return nil }
@@ -2159,7 +2157,7 @@ final class Store: ObservableObject {
     private func deploy(_ job: Job) async {
         let item = job.item, p = item.platform
         guard Self.safeArg(item.id) else { set(p, item.id, .failed(L("Not started: the name starts with \"-\"", "Nicht gestartet: der Name beginnt mit \"-\""))); return }
-        if p == .render { queueBatch.insert(item.id) }
+        queueBatch.insert(item.id)
         set(p, item.id, .starting)
         cancelled.remove(Self.key(item)); cancelWhenStarted.remove(Self.key(item))
         clearPreview(item)   // an older preview must not be promoted over what this deploy brings

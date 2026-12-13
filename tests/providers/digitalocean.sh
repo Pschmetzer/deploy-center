@@ -183,6 +183,7 @@ expect "off again: backup kept" "$(jq -cS . "$bk")" "$(echo "$spec" | jq -cS .)"
 : > "$CALLS"
 out="$(digitalocean_on shop 2>&1)"; rc=$?
 expect "on shop: exit 0" "$rc" 0
+expect "on shop: the saved spec is set aside" "$([ -e "$bk" ] && echo there || echo aside):$([ -e "$bk.restored" ] && echo kept)" "aside:kept"
 expect "on shop: spec as before (bitbucket flag stays explicit false)" "$(last_body | jq -cS .spec)" \
   "$(echo "$spec" | jq -cS '.jobs[0].bitbucket.deploy_on_push = false')"
 expect "on shop: auto again" "$(digitalocean_json | jq -c '.[] | select(.name=="shop") | .auto')" true
