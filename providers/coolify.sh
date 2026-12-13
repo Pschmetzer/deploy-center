@@ -282,7 +282,7 @@ coolify_json() {
          domain:((domains[0] // null) | if . then sub("^https?://";"") | sub("/.*$";"") else null end),
          url:app_url,
          dashboardUrl:(($ds[0] // {}) | app_dash),
-         lastAt:($new.created_at | t), lastState:($new.status // null),
+         lastAt:($new.created_at | t), lastState:($new.status // null), liveAt:(($live.finished_at // $live.created_at) | t),
          lastSha:(($live.commit // null) | if . == "HEAD" then null else . end),
          lastMsg:(($live.commit_message // null) | if . then split("\n")[0] else null end),
          fetchError:(._d.fetchError // null), phase:($new.status // null | phase),
@@ -338,7 +338,7 @@ coolify_off_one() {
 
 # coolify_on <app>: put back what coolify_off found (not part of the contract).
 # shellcheck source=../lib/onmany.sh
-declare -F on_many >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+declare -F on_many >/dev/null || [ ! -f "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh" ] || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
 coolify_on() { on_many coolify "Coolify" coolify_on_one "$(jq -r 'keys[]' "$(coolify_off_file)" 2>/dev/null)" "$@"; }
 coolify_on_one() {
   local app="$1" id rec body

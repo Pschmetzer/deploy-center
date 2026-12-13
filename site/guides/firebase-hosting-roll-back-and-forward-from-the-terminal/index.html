@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Firebase Hosting: roll back and forward from the terminal · Deploy Center</title>
+<title>Firebase Hosting: roll back and forward in a terminal · Deploy Center</title>
 <meta name="description" content="Set a Firebase project and access token, then make a finished Hosting version live with deploys firebase deploy and rollback --yes. What it refuses; how to undo it.">
 <meta name="author" content="Deploy Center">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
@@ -21,7 +21,7 @@
 <meta property="article:author" content="https://deploycenter.app/">
 <meta property="article:modified_time" content="2026-12-11">
 <meta property="article:published_time" content="2026-12-11">
-<meta property="og:title" content="Firebase Hosting: roll back and forward from the terminal · Deploy Center">
+<meta property="og:title" content="Firebase Hosting: roll back and forward in a terminal · Deploy Center">
 <meta property="og:description" content="Set a Firebase project and access token, then make a finished Hosting version live with deploys firebase deploy and rollback --yes. What it refuses; how to undo it.">
 <meta property="og:url" content="https://deploycenter.app/guides/firebase-hosting-roll-back-and-forward-from-the-terminal/">
 <meta property="og:image" content="https://deploycenter.app/img/og.png">
@@ -30,7 +30,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Firebase Hosting: roll back and forward from the terminal · Deploy Center">
+<meta name="twitter:title" content="Firebase Hosting: roll back and forward in a terminal · Deploy Center">
 <meta name="twitter:description" content="Set a Firebase project and access token, then make a finished Hosting version live with deploys firebase deploy and rollback --yes. What it refuses; how to undo it.">
 <meta name="twitter:image" content="https://deploycenter.app/img/og.png">
 <meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
@@ -187,15 +187,15 @@
 <p>You need a Google OAuth access token that may use the Hosting API, and the project id. Tokens last an hour, so prefer a command that prints a fresh one:</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">export FIREBASE_PROJECT=my-project-id
 export FIREBASE_ACCESS_TOKEN_CMD=&#x27;gcloud auth print-access-token&#x27;</code></pre><p><code>FIREBASE_ACCESS_TOKEN</code> or <code>GOOGLE_OAUTH_ACCESS_TOKEN</code> hold a token directly. The project can also be <code>{"project":"my-project-id"}</code> in <code>~/.config/deploys/firebase.json</code>. The account needs the Firebase Hosting Admin role (or <code>firebasehosting.sites.*</code> and <code>firebasehosting.versions.*</code>).</p>
 <h2 id="turn-on">2. Turn the provider on</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys providers enable firebase</code></pre><p>Optionally store a token with <code>gcloud auth print-access-token | deploys firebase set-key</code>. That is for a token that will be gone within the hour; the command above is better. The token is tried first and saved in the keychain (<code>deploy-center-firebase</code>) only if Google takes it. It goes to curl on stdin, never as an argument.</p>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys providers enable firebase</code></pre><p>Optionally store a token with <code>gcloud auth print-access-token | deploys firebase set-key</code>. That is for a token that will be gone within the hour; the command above is better. The token is tried first and saved in the keychain (<code>deploy-center-firebase</code>) only if Google takes it. It goes to curl on stdin, never as an argument.</p>
 <h2 id="look">3. List your sites</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys firebase list
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys firebase list
 deploys firebase latest my-site
 deploys firebase doctor</code></pre><p>Only the sites of one project are listed (up to 100). Firebase Hosting does not deploy on push, so <code>deploys firebase autodeploy-off</code> says so and sends nothing.</p>
 <h2 id="deploy">4. Roll forward</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys firebase deploy my-site --yes</code></pre><p>This releases the newest finished version of the site that is <strong>newer than the live one</strong> (after a rollback, the version you came from). With nothing newer it refuses and sends nothing. The deploy id is the release id; <code>deploys firebase status my-site &lt;release id&gt;</code> follows it.</p>
+<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys firebase deploy my-site --yes</code></pre><p>This releases the newest finished version of the site that is <strong>newer than the live one</strong> (after a rollback, the version you came from). With nothing newer it refuses and sends nothing. The deploy id is the release id; <code>deploys firebase status my-site &lt;release id&gt;</code> follows it.</p>
 <h2 id="rollback">5. Roll back</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys firebase rollback my-site --yes</code></pre><p>This releases the version that was live before the current one. Rolling back twice goes back and forth between two versions.</p>
+<pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-bash">deploys firebase rollback my-site --yes</code></pre><p>This releases the version that was live before the current one. Rolling back twice goes back and forth between two versions.</p>
 <h2 id="errors">Error patterns</h2>
 <div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
   <thead><tr><th scope="col">Symptom</th><th scope="col">Cause</th><th scope="col">What to do</th></tr></thead>
@@ -266,12 +266,12 @@ deploys firebase doctor</code></pre><p>Only the sites of one project are listed 
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
   <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>

@@ -177,9 +177,9 @@
 <h2 id="off">1. Turn auto-build off for a branch</h2>
 <pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">aws amplify update-branch --app-id APP_ID --branch-name main --no-enable-auto-build</code></pre>
 <p>Do the same for each branch that builds on push. The app also has a setting that auto-builds branches Amplify creates later:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">aws amplify update-app --app-id APP_ID --no-enable-branch-auto-build</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">aws amplify update-app --app-id APP_ID --no-enable-branch-auto-build</code></pre>
 <h2 id="deploy">2. Start a build yourself</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">aws amplify start-job --app-id APP_ID --branch-name main --job-type RELEASE</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">aws amplify start-job --app-id APP_ID --branch-name main --job-type RELEASE</code></pre>
 <p>A RELEASE job builds the newest commit of the branch, and it works the same with auto-build off.</p>
 <div class="note"><p><b>Trade-offs.</b> Pull request previews are a separate setting (<code>enablePullRequestPreview</code>). They build only when a pull request is opened or updated, and you switch them off in the Amplify console. Apps deployed by upload have no Git connection and nothing to turn off.</p></div>
 <h2>AWS Amplify in Deploy Center</h2>
@@ -239,12 +239,12 @@
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
   <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>

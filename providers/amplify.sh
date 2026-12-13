@@ -236,7 +236,7 @@ amp_project() {
        ref:(if $b == "" then null else $b end),
        domain:$dom, url:(if $dom then "https://\($dom)" else null end),
        dashboardUrl:(if $b == "" then "https://\(amp_region).console.aws.amazon.com/amplify/apps/\(.appId)/overview" else amp_dash($b) end),
-       lastAt:(($new // {}) | (.startTime // .commitTime) | amp_t), lastState:(($new // {}).status // null),
+       lastAt:(($new // {}) | (.startTime // .commitTime) | amp_t), liveAt:($live | (.endTime // .startTime // .commitTime) | amp_t), lastState:(($new // {}).status // null),
        lastSha:($live.commitId // null), lastMsg:($live.commitMessage | amp_msg),
        fetchError:(if $err == "" then null else $err end),
        fetchWarn:(if $warn == "" then null else $warn end),
@@ -317,7 +317,7 @@ amp_off_edit() {
 }
 
 # shellcheck source=../lib/onmany.sh
-declare -F on_many >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+declare -F on_many >/dev/null || [ ! -f "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh" ] || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
 amplify_on() { on_many amplify "Amplify" amplify_on_one "$(jq -r 'keys[]' "$AMP_OFF_FILE" 2>/dev/null)" "$@"; }
 amplify_on_one() {
   local got prev b

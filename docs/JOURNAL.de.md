@@ -67,4 +67,4 @@ Der Bericht zählt Deploys und Fehler (mit Quote), die Build-Minuten (die gemess
 
 In der Mac-App ist derselbe Bericht **Darstellung → Bericht …** (⌥⌘R): eine Woche oder ein Monat, als CSV (eine Zeile je Projekt) oder PDF exportiert. Er liest das Journal dieses Macs und das Spar-Ledger, das die App schon hat; nichts wird verschickt.
 
-Siehe auch [CLI.de.md](CLI.de.md) und [TEAM.md](TEAM.md) (`deploys team journal`).
+Siehe auch [CLI.de.md](CLI.de.md) und [TEAM.de.md](TEAM.de.md) (`deploys team journal`).

@@ -6,7 +6,8 @@ import AppKit
 
 enum LogGroups {
     struct Group: Equatable { var signature: String; var sample: String; var projects: [String] }
-    struct Hit: Equatable { var project: String; var line: Int; var text: String }
+    /// `log`: which of the searched logs.
+    struct Hit: Equatable { var project: String; var line: Int; var text: String; var log = 0 }
 
     private static let steps: [(NSRegularExpression, String)] = [
         (#"https?://\S+"#, "<url>"),
@@ -42,12 +43,12 @@ enum LogGroups {
         let words = paletteFold(query).split(whereSeparator: { $0.isWhitespace }).map(String.init)
         guard !words.isEmpty else { return [] }
         var out: [Hit] = []
-        for l in logs {
+        for (at, l) in logs.enumerated() {
             var n = 0
             for (i, raw) in l.text.components(separatedBy: "\n").enumerated() {
                 let line = LogTools.clean(raw), folded = paletteFold(line)
                 guard words.allSatisfy({ folded.contains($0) }) else { continue }
-                out.append(Hit(project: l.project, line: i + 1, text: line.trimmingCharacters(in: .whitespaces)))
+                out.append(Hit(project: l.project, line: i + 1, text: line.trimmingCharacters(in: .whitespaces), log: at))
                 n += 1; if n >= perProject { break }
             }
         }
@@ -68,6 +69,10 @@ struct LogSearchView: View {
 
     /// The failed rows, taken once per read (`shown` runs for every line and every match).
     @State private var failed: [Item] = []
+    /// The project of each log read, and the hit whose log is open.
+    @State private var sources: [Item] = []
+    @State private var opened: Opened?
+    private struct Opened: Identifiable { let item: Item; let line: Int; var id: String { "\(item.id)|\(line)" } }
     private func shown(_ s: String) -> String { Demo.scrub(LogTools.maskSecrets(s), items: failed) }
 
     var body: some View {
@@ -112,11 +117,18 @@ struct LogSearchView: View {
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         ForEach(Array(hits.enumerated()), id: \.offset) { _, h in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(shown(h.text)).font(.system(.caption, design: .monospaced)).lineLimit(3).textSelection(.enabled)
-                                Text("\(shown(h.project)) · " + L("line \(h.line)", "Zeile \(h.line)")).font(.caption).foregroundStyle(.secondary)
+                            Button {
+                                if sources.indices.contains(h.log) { opened = Opened(item: sources[h.log], line: h.line) }
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(shown(h.text)).font(.system(.caption, design: .monospaced)).lineLimit(3)
+                                    Text("\(shown(h.project)) · " + L("line \(h.line)", "Zeile \(h.line)")).font(.caption).foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                             }
-                            .accessibilityElement(children: .combine)
+                            .buttonStyle(.plain)
+                            .help(L("Open the log at this line", "Log an dieser Zeile öffnen"))
+                            .contextMenu { Button(L("Copy the line", "Zeile kopieren")) { Pasteboard.copy(shown(h.text)) } }
                         }
                     }
                 }
@@ -130,17 +142,18 @@ struct LogSearchView: View {
         }
         .frame(minWidth: 560, minHeight: 420)
         .task { searchFocused = true; await load() }
+        .sheet(item: $opened) { o in BuildLog(store: store, item: o.item, line: o.line) }
     }
 
     private func load() async {
-        var got: [(project: String, text: String)] = []
+        var got: [(project: String, text: String)] = [], from: [Item] = []
         var bad = 0
         failed = store.allItems.filter { $0.failed }
         for i in failed {
             if let d = try? await Tool.run([i.platform.cli, "logs", i.id, "200"]), let t = String(data: d, encoding: .utf8) {
-                got.append((i.name, t))
+                got.append((i.name, t)); from.append(i)
             } else { bad += 1 }
         }
-        logs = got; unreadable = bad; readAt = Date(); loading = false
+        sources = from; logs = got; unreadable = bad; readAt = Date(); loading = false
     }
 }

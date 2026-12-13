@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deploy Center + Claude Code: Du entscheidest, was live geht</title>
+<meta name="description" content="Claude pusht viele kleine Commits, Deploy Center bündelt sie in einen Deploy bei Vercel oder Render, und Autofix gibt fehlgeschlagene Builds an Claude zurück.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/claude-code/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/claude-code/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/claude-code/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/claude-code/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-11-10">
+<meta property="og:title" content="Deploy Center + Claude Code: Du entscheidest, was live geht">
+<meta property="og:description" content="Claude pusht viele kleine Commits, Deploy Center bündelt sie in einen Deploy bei Vercel oder Render, und Autofix gibt fehlgeschlagene Builds an Claude zurück.">
+<meta property="og:url" content="https://deploycenter.app/de/claude-code/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Deploy Center + Claude Code: Du entscheidest, was live geht">
+<meta name="twitter:description" content="Claude pusht viele kleine Commits, Deploy Center bündelt sie in einen Deploy bei Vercel oder Render, und Autofix gibt fehlgeschlagene Builds an Claude zurück.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "headline": "Deploy Center + Claude Code: Der Agent pusht, du entscheidest, was live geht",
+  "description": "Claude pusht viele kleine Commits, Deploy Center bündelt sie in einen Deploy bei Vercel oder Render, und Autofix gibt fehlgeschlagene Builds an Claude zurück.",
+  "url": "https://deploycenter.app/de/claude-code/",
+  "mainEntityOfPage": "https://deploycenter.app/de/claude-code/",
+  "datePublished": "2026-11-10",
+  "dateModified": "2026-12-13",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Funktioniert Deploy Center mit Claude Code?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Ja. Claude Code pusht wie gewohnt zu GitHub; Deploy Center schaltet die automatischen Builds bei Vercel und Render ab, zeigt, was wartet, und deployt es, wenn du es entscheidest. Autofix gibt fehlgeschlagene Builds an eine Claude-Code-Routine."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Wie verhindere ich, dass Claude Code bei jedem Push einen Vercel-Build startet?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Schalte Auto-Deploy für das Projekt ab, entweder in den Git-Einstellungen bei Vercel oder für alle Projekte auf einmal in Deploy Center. Claude pusht weiter; nichts baut, bis du deployst."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Kann Claude selbst deployen?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Autofix öffnet Pull Requests und merged oder deployt nie. Der MCP-Server liest standardmäßig nur; sind Deploys erlaubt, deployt er ein Projekt nach dem anderen und erst, nachdem du bestätigt hast."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Ist Deploy Center von Anthropic?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Deploy Center ist ein unabhängiges Open-Source-Projekt. Claude ist eine Marke von Anthropic; Deploy Center ist nicht mit Anthropic verbunden."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/de/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Deploy Center + Claude Code",
+    "item": "https://deploycenter.app/de/claude-code/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/de/">Startseite</a></p>
+<h1>Deploy Center + Claude Code: Der Agent pusht, du entscheidest, was live geht</h1>
+<p class="answer">Claude Code pusht viele kleine Commits, und mit Auto-Deploy ist jeder davon ein bezahlter Build bei Vercel oder Render. Deploy Center schaltet diese Builds ab, liefert alles Wartende in einem Deploy aus, wenn du es entscheidest, und gibt fehlgeschlagene Builds an Claude zum Reparieren zurück.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="langnote"><a href="/claude-code/" hreflang="en" lang="en">English version</a></p>
+
+<p><b>Claude schreibt und pusht den Code. Deploy Center ist die andere Hälfte: Du entscheidest, was live geht, und Claude repariert, was kaputtgeht.</b> Deploy Center ist eine kostenlose Open-Source-App für den Mac, die mit Claude Code zusammenarbeitet.</p>
+
+<h2 id="autofix">Ein fehlgeschlagener Build repariert sich (fast) selbst</h2>
+<ol class="flowline" aria-label="Ablauf von Autofix">
+  <li class="fail"><span>Build schlägt fehl</span></li>
+  <li><span>Claude-Code-Routine</span></li>
+  <li><span>Fix-PR</span></li>
+  <li class="you"><span>Du mergst</span></li>
+  <li class="live"><span>Deploy mit einem Klick</span></li>
+</ol>
+<p>Alle 10 Minuten sucht Deploy Center nach fehlgeschlagenen Builds bei Vercel und Render. Jeden davon gibt es, mit dem Ende des Build-Logs und maskierten Geheimnissen, an eine Claude-Code-Routine in der Cloud. Claude findet die Ursache, behebt sie auf einem eigenen Branch, lässt den Build laufen und öffnet einen Pull Request. Du prüfst und mergst; Deploy Center sagt dir Bescheid, und du deployst den Fix mit einem Klick.</p>
+<ul>
+  <li><b>Es merged nie und deployt nie von selbst.</b> Ein Mensch merged, und du startest den Deploy.</li>
+  <li><b>Rate-Limits:</b> höchstens 2 Übergaben je Projekt und 6 je Konto in 24 Stunden. Derselbe Fehler wird nie zweimal übergeben.</li>
+  <li><b>Nicht jeder PR repariert den Deploy.</b> Die Cloud-Sitzung hat die Umgebungsvariablen deiner Plattform nicht, und ein fehlendes Geheimnis lässt sich nicht im Code beheben; das meldet Claude dann.</li>
+</ul>
+<p>Einrichtung und Details: <a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a>.</p>
+
+<h2 id="ein-deploy">Viele Pushes, ein Deploy</h2>
+<p>Claude Code committet und pusht in kleinen Schritten. Bei Vercel und Render baut jeder Push jedes Projekt, das mit dem Repository verbunden ist. Schalte Auto-Deploy einmal ab, und die Pushes warten in Deploy Center: die Commits und PRs, die noch nicht live sind, je Projekt und insgesamt. <b>Alle mit Änderungen anhaken → Deployen</b> liefert den neuesten Commit jedes Projekts aus. Siehe <a href="/de/blog/ki-agenten-und-die-build-rechnung/">Dein Agent pusht 40-mal. Du deployst einmal.</a></p>
+
+<h2 id="kopieren">Für Claude kopieren</h2>
+<p>Schlägt ein Build fehl, öffne sein Log in Deploy Center. Die fehlerhaften Zeilen sind rot, <b>Zum ersten Fehler</b> springt dorthin, und <b>Für Claude kopieren</b> kopiert Projekt, Commit und Fehlerzeilen als fertige Bitte um einen Fix. Füge sie in Claude Code ein.</p>
+
+<h2 id="mcp">Claude fragen, was wartet</h2>
+<p>Mit dem MCP-Server in <a href="https://github.com/Pschmetzer/deploy-center/tree/main/integrations/mcp"><code>integrations/mcp</code></a> kann Claude Code Deploy Center fragen, was darauf wartet, live zu gehen, Release Notes und Build-Logs lesen und, nur wenn du es einschaltest, ein Projekt deployen, nachdem du Ja gesagt hast. Standardmäßig liest er nur, und es gibt kein Werkzeug „alles deployen“.</p>
+<p><b>Mit einem Klick:</b> In der App verbindet <b>Einstellungen → Claude</b> Claude Desktop und Claude Code mit dem MCP-Server, der mit der App kommt (er braucht Node.js 18 oder neuer). Deploys bleiben aus, bis du sie dort erlaubst.</p>
+<p><b>Das Claude-Code-Plugin</b> bringt den MCP-Server, Skills, Befehle und Hooks mit: Nach einem Push sagt es, was wartet, vor einem Deploy fragt es dich zuerst (mit Risiko und Deploy-Fenster), nach einem fehlgeschlagenen Deploy verweist es auf die Diagnose, und es schreibt einen Sitzungs-Herzschlag für Deploy Center, wenn du <code>session_control</code> einschaltest (standardmäßig aus). In einer Claude-Code-Sitzung:</p>
+<pre tabindex="0" role="region" aria-label="Befehle zum Installieren des Plugins"><code class="language-text">/plugin marketplace add Pschmetzer/deploy-center
+/plugin install deploy-center@deploy-center</code></pre>
+<p>Dann <code>/deploy-center:deploys-waiting</code> ausführen, oder nachlesen, <a href="https://github.com/Pschmetzer/deploy-center/tree/main/integrations/claude-code">was das Plugin enthält</a>.</p>
+<p><b>Von Hand</b>, aus einem Klon des Repositorys:</p>
+<pre tabindex="0" role="region" aria-label="MCP-Server von Hand einrichten"><code class="language-bash"><span class="c"># braucht Node 18+; ersetze /path/to/deploy-center durch deinen Klon des Repos</span>
+cd /path/to/deploy-center/integrations/mcp &amp;&amp; npm ci
+
+<span class="c"># nur lesen: was wartet, Notes, Logs</span>
+claude mcp add deploys -- node /path/to/deploy-center/integrations/mcp/server.mjs
+
+<span class="c"># oder Deploys einzelner Projekte erlauben, jeder wird vorher erfragt</span>
+claude mcp add deploys -e DEPLOYS_MCP_ALLOW_DEPLOY=1 -- node /path/to/deploy-center/integrations/mcp/server.mjs</code></pre>
+<p>Dann frag Claude „Was wartet darauf, live zu gehen?“. Lass die Bestätigungsfrage für die Werkzeuge zum Deployen und Zurückrollen an.</p>
+
+<h2 id="digest">Eine Freigabe am Tag</h2>
+<p>Der <a href="https://github.com/Pschmetzer/deploy-center/tree/main/integrations/digest">Agent-Digest</a> fasst zusammen, was deine Agenten über den Tag gepusht haben: je Projekt die Commits von Agenten und von Menschen, die Pull Requests und was du zuerst prüfen solltest. Du gibst einen Deploy frei (ein Knopf in der Nachricht oder ein Label am Issue des Tages), statt auf jeden Push zu reagieren.</p>
+
+<h2 id="einrichtung">Einrichtung</h2>
+<ol>
+  <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Lade Deploy Center</a> und verbinde Vercel (deine Anmeldung in der <code>vercel</code>-CLI) und Render (ein API-Key im Schlüsselbund).</li>
+  <li>Klicke auf <b>Auto-Deploy ausschalten</b>. Claudes Pushes warten jetzt, statt zu bauen.</li>
+  <li>Optional: Richte Autofix unter <b>Einstellungen → Claude → Autofix</b> ein, oder im Terminal:</li>
+</ol>
+<pre tabindex="0" role="region" aria-label="Befehle zum Einrichten von Autofix"><code class="language-bash">pbpaste | deploys autofix set-token     # das API-Token der Routine
+deploys autofix routine trig_XXXXXXXX  # die Trigger-ID der Routine
+deploys autofix --dry-run              # sehen, was übergeben würde
+deploys autofix schedule on            # alle 10 Minuten prüfen</code></pre>
+
+<h2 id="sitzungen">Sitzungen</h2>
+<p>Deploy Center kann auch die Claude-Code-Sitzungen auf diesem Mac beobachten: <code>/deploy-center:deploys-sessions</code> zeigt die, die hängen, und sagt, warum. Einen hängenden Aufruf beendet es erst nach deinem Ja, und <code>deploys control send</code> gibt einer Sitzung beim nächsten Schritt eine Nachricht. Details in der <a href="https://github.com/Pschmetzer/deploy-center/tree/main/integrations/claude-code">README des Plugins</a> (englisch) und in <a href="/de/docs/local-sessions/">Lokale Sitzungen</a>.</p>
+
+<h2 id="fragen">Fragen</h2>
+  <details><summary>Funktioniert Deploy Center mit Claude Code?</summary><p>Ja. Claude Code pusht wie gewohnt zu GitHub; Deploy Center schaltet die automatischen Builds bei Vercel und Render ab, zeigt, was wartet, und deployt es, wenn du es entscheidest. Autofix gibt fehlgeschlagene Builds an eine Claude-Code-Routine.</p></details>
+  <details><summary>Wie verhindere ich, dass Claude Code bei jedem Push einen Vercel-Build startet?</summary><p>Schalte Auto-Deploy für das Projekt ab, entweder in den Git-Einstellungen bei Vercel oder für alle Projekte auf einmal in Deploy Center. Claude pusht weiter; nichts baut, bis du deployst.</p></details>
+  <details><summary>Kann Claude selbst deployen?</summary><p>Nein. Autofix öffnet Pull Requests und merged oder deployt nie. Der MCP-Server liest standardmäßig nur; sind Deploys erlaubt, deployt er ein Projekt nach dem anderen und erst, nachdem du bestätigt hast.</p></details>
+  <details><summary>Ist Deploy Center von Anthropic?</summary><p>Nein. Deploy Center ist ein unabhängiges Open-Source-Projekt. Claude ist eine Marke von Anthropic; Deploy Center ist nicht mit Anthropic verbunden.</p></details>
+
+<div class="ctabox">
+  <h2>Arbeitet mit Claude Code.</h2>
+  <p>Lass den Agenten pushen. Deploy Center entscheidet mit dir, was live geht, und Claude repariert, was kaputtgeht. Kostenlos und Open Source für macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  </div>
+</div>
+
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/claude-code/">Claude Code</a> · <a href="/de/docs/autofix/">Autofix</a> · <a href="/de/docs/integrations/">Integrationen</a></p>
+
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel Auto-Deploy abschalten</a></li>
+  <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
+  <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+  <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Auto-Deploy bei Render abschalten</a></li>
+  <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots und Agenten überspringen</a></li>
+  <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
+  <li><a href="/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/">Der Mac hängt, wenn Agenten zusammen bauen</a></li>
+  <li><a href="/de/blog/agenten-pushen-oft-deploye-einmal/">Agenten pushen oft. Deploye einmal. (Blog)</a></li>
+  <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">Dein Agent pusht 40-mal. Du deployst einmal.</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site" lang="en"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html" lang="de">Impressum</a></li>
+      <li><a href="/datenschutz.html" lang="de">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

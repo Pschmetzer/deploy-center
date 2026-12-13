@@ -140,7 +140,7 @@ mit dem Fenster und dem Grund. Diese gehen auch in einem Fenster live:
 - Rollbacks
 - `verify` (ein Rollback ist eine Reparatur)
 
-Autofix deployt nie (siehe [AUTOFIX.md](AUTOFIX.md)). Das Deploy des Fixes, nachdem du ihn gemergt hast, läuft durch das Fenster wie jedes andere.
+Autofix deployt nie (siehe [AUTOFIX.de.md](AUTOFIX.de.md)). Das Deploy des Fixes, nachdem du ihn gemergt hast, läuft durch das Fenster wie jedes andere.
 
 ```bash
 deploys window          # Open / Closed, and which rule

@@ -129,14 +129,12 @@ expect "text output" "$(cli repos status --no-fetch | tail -n 1 | grep -c 'need 
 cli repos sync --yes --json > "$tmp/out.json" 2>/dev/null
 expect "second run: up to date" "$(st behind):$(st squash):$(st gone)" "current:current:current"
 
-# schedule writes a background job that also runs at login (no real launchd: a test folder)
+# schedule writes a background job that also runs at login (no real launchd: a stand-in and a test folder, also on Linux)
 plist="$tmp/la/com.deploycenter.repos.plist"
-if command -v launchctl >/dev/null 2>&1 && command -v plutil >/dev/null 2>&1; then
-  ( export DEPLOYS_LAUNCH_DIR="$tmp/la"; launchctl() { [ "$1" != print ]; }; export -f launchctl; cli repos schedule on >/dev/null 2>&1 || true )
-  if [ -f "$plist" ]; then
-    expect "schedule: RunAtLoad, 30 minutes, sync --yes" "$(grep -c RunAtLoad "$plist"):$(grep -c '<integer>1800</integer>' "$plist"):$(grep -c '<string>--yes</string>' "$plist")" "1:1:1"
-  else ok "schedule: skipped (no job file written here)"; fi
-fi
+mkdir -p "$tmp/lbin"; printf '#!/bin/sh\ncase "$1" in print) exit 1;; esac\nexit 0\n' > "$tmp/lbin/launchctl"; chmod +x "$tmp/lbin/launchctl"
+( export DEPLOYS_LAUNCH_DIR="$tmp/la" PATH="$tmp/lbin:$PATH"; cli repos schedule on >/dev/null 2>&1 || true )
+expect "schedule: the job file is written" "$([ -f "$plist" ] && echo yes || echo no)" yes
+expect "schedule: RunAtLoad, 30 minutes, sync --yes" "$(grep -c RunAtLoad "$plist" 2>/dev/null):$(grep -c '<integer>1800</integer>' "$plist" 2>/dev/null):$(grep -c '<string>--yes</string>' "$plist" 2>/dev/null)" "1:1:1"
 
 # unpushed: branches with commits on no remote (read-only)
 out="$(cli repos unpushed --json)"

@@ -299,7 +299,7 @@ cloudflare_json() {
          ref:($c.production_branch // .production_branch // null),
          domain:$dom, url:(if $dom then "https://\($dom)" else null end),
          dashboardUrl:"https://dash.cloudflare.com/\($a)/pages/view/\(.name)",
-         lastAt:(($new // {}).created_on | cf_t), lastState:(($new // {}).latest_stage | if . and .name then "\(.name):\(.status // "")" else null end),
+         lastAt:(($new // {}).created_on | cf_t), liveAt:($live.created_on | cf_t), lastState:(($new // {}).latest_stage | if . and .name then "\(.name):\(.status // "")" else null end),
          lastSha:($live.deployment_trigger.metadata.commit_hash // null),
          lastMsg:($live.deployment_trigger.metadata.commit_message // null | if . then split("\n")[0] else null end),
          fetchError:null,
@@ -361,7 +361,7 @@ cloudflare_off_one() {
 
 # The settings from before `off`, or both on when none were kept.
 # shellcheck source=../lib/onmany.sh
-declare -F on_many >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+declare -F on_many >/dev/null || [ ! -f "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh" ] || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
 cloudflare_on() { on_many cloudflare "Cloudflare" cloudflare_on_one "$(cf_state | jq -r '.off // {} | keys[]' 2>/dev/null)" "$@"; }
 cloudflare_on_one() {
   local p="$1" prev

@@ -462,8 +462,9 @@ check(FailureHint.hint(lines: hintLog, errorAt: nil)?.en.contains("disk") == tru
 check(FailureHint.hint(lines: hintLog, errorAt: 9)?.en.contains("disk") == true, "hint: an error index out of range falls back")
 check(FailureHint.hint(lines: [], errorAt: 0) == nil, "hint: an empty log has none")
 let anchored = FailureHint.hint(for: "deploy window closed")!
-check(FailureHint.url(for: anchored, german: true)?.absoluteString.hasSuffix("TROUBLESHOOTING.de.md#deploy-window-closed") == true
-      && FailureHint.url(for: anchored, german: false)?.absoluteString.contains("TROUBLESHOOTING.md#") == true, "hint: the link follows the language")
+check(FailureHint.url(for: anchored, german: true)?.absoluteString == "https://deploycenter.app/de/docs/troubleshooting/#deploy-window-closed"
+      && FailureHint.url(for: anchored, german: false)?.absoluteString == "https://deploycenter.app/docs/troubleshooting/#deploy-window-closed",
+      "hint: the link follows the language")
 check(FailureHint.url(for: FailureHint.hint(for: "ENOSPC")!, german: false) == nil, "hint: a cause without a topic has no link")
 check(FailureHint.causes.allSatisfy { !$0.needles.isEmpty && $0.needles.allSatisfy { $0 == $0.lowercased() } && !$0.en.isEmpty && !$0.de.isEmpty },
       "hint: every cause has lowercase phrases and both texts")
@@ -680,6 +681,16 @@ check(PhoneProject.nameOrder(named("web", "a"), named("web", "b")) && !PhoneProj
 check(PhoneProject.nameList(["a", "b"]) == "a, b", "name list: a short list is shown whole")
 check(PhoneProject.nameList((1...40).map { "p\($0)" }) == "p1, p2, p3, p4, p5 and 35 more", "name list: 40 projects become five and a count")
 check(TokenShape.teamProblem("team_abc123") == nil && TokenShape.teamProblem("") == nil && TokenShape.teamProblem("my-team") != nil, "team id: a slug is refused, an id and nothing are fine")
+
+// IDEEN-33 welle2: share the failure, lock grace, live today
+let shared33 = FailureHint.shareText(project: "shop", platform: "Vercel", lines: (1...40).map { $0 == 20 ? "Error: heap out of memory" : "line \($0)" }, errorAt: 19, german: false)
+check(shared33.hasPrefix("shop (Vercel)\nLikely cause: ") && shared33.contains("line 17") && !shared33.contains("line 16\n") && !shared33.contains("line 32"), "share: cause and the lines around the error")
+let since33 = Date(timeIntervalSince1970: 1_700_000_000)
+check(LockGrace.expired(since: since33, now: since33, minutes: 0) && !LockGrace.expired(since: since33, now: since33.addingTimeInterval(59), minutes: 1)
+      && LockGrace.expired(since: since33, now: since33.addingTimeInterval(60), minutes: 1) && LockGrace.expired(since: since33, now: since33.addingTimeInterval(-5), minutes: 5), "lock grace: after the period, and when the clock went back")
+var live33 = named("shop"); live33.liveAt = since33
+check(Spoken.liveToday([live33], now: since33).contains("shop") && !Spoken.liveToday([live33], now: since33, hideNames: true).contains("shop")
+      && !Spoken.liveToday([live33], now: since33.addingTimeInterval(3 * 86400)).contains("shop"), "live today: today only, names hidden behind the lock")
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

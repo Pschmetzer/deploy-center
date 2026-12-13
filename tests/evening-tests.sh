@@ -60,6 +60,9 @@ expect "evening: nothing at all; a GitHub count that is not complete is not used
 mkdir -p "$DEPLOYS_CONFIG/evening"
 for i in $(seq 1 35); do echo '{}' > "$DEPLOYS_CONFIG/evening/2020-01-$(printf '%02d' "$i").json"; : > "$DEPLOYS_CONFIG/evening/2020-01-$(printf '%02d' "$i").txt"; done
 echo "$prs" > "$DEPLOYS_CONFIG/prs-state.json"
+# away_from_midnight [seconds]: a test that takes "today" apart from the run waits until the day cannot change under it.
+away_from_midnight() { local s; s=$((86400 - 10#$(date +%H) * 3600 - 10#$(date +%M) * 60 - 10#$(date +%S))); [ "$s" -gt "${1:-60}" ] || sleep "$((s + 1))"; }
+away_from_midnight 60
 out="$(env -u DEPLOYS_LIB bash ./deploys evening --offline --hours 6 2>&1)"; rc=$?
 expect "evening --offline: exit 0" "$rc" "0"
 case "$out" in *"Went live: 2 (docs, shop)"*) ok "evening: the text" ;; *) fail "evening: the text" "$out" ;; esac

@@ -120,7 +120,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -142,12 +142,12 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>So baut Vercel nicht mehr bei jedem Push</h1>
 <p class="answer">Vercel baut jedes verbundene Projekt für jeden Commit, den du pushst, auf jedem Branch: Produktion auf dem Produktions-Branch, überall sonst eine Vorschau. Um weniger zu bauen, lass Vorschauen weg, die niemand ansieht, überspringe Projekte, die ein Commit nicht berührt hat, und bündle viele Commits in einem Deploy statt einem Build je Push.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -160,7 +160,7 @@ vercel ls my-project</code></pre>
 
 <h2 id="bot-branches">2. Vorschauen für Bot- und Agenten-Branches auslassen</h2>
 <p>Trage das als Ignored Build Step ein (Settings → Git, oder <code>ignoreCommand</code> in vercel.json). Exit 0 überspringt, Exit 1 baut.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*|claude/*|cursor/*) exit 0;; *) exit 1;; esac'</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*|claude/*|cursor/*) exit 0;; *) exit 1;; esac'</code></pre>
 <p>Passe die Branch-Präfixe an die deiner Werkzeuge an. Für diese Branches gibt es dann keine Vorschauen mehr; Pull Requests von Menschen bekommen weiter eine.</p>
 
 <h2 id="monorepo">3. Unberührte Projekte überspringen</h2>
@@ -168,19 +168,19 @@ vercel ls my-project</code></pre>
 <ul>
   <li>Mit npm-, yarn- oder pnpm-Workspaces: Schalte in Vercel die Option ein, die Deployments überspringt, wenn sich Root Directory und Abhängigkeiten des Projekts nicht geändert haben (in den Build-Einstellungen des Projekts, unter Root Directory).</li>
   <li>Mit Turborepo: Setze den Ignored Build Step auf <code>npx turbo-ignore</code>.</li>
-  <li>Ohne beides: Vergleiche den Ordner selbst. Siehe die englische <a href="/guides/vercel-ignored-build-step/" hreflang="en" lang="en">Anleitung zum Ignored Build Step</a>.</li>
+  <li>Ohne beides: Vergleiche den Ordner selbst. Siehe die <a href="/de/anleitungen/vercel-ignored-build-step/">Anleitung zum Ignored Build Step</a>.</li>
 </ul>
 
 <h2 id="commit-nachricht">4. Bei Bedarf per Commit-Nachricht überspringen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">bash -c 'echo "$VERCEL_GIT_COMMIT_MESSAGE" | grep -qiF "[skip deploy]" &amp;&amp; exit 0 || exit 1'</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">bash -c 'echo "$VERCEL_GIT_COMMIT_MESSAGE" | grep -qiF "[skip deploy]" &amp;&amp; exit 0 || exit 1'</code></pre>
 <p>Ein Commit mit <code>[skip deploy]</code> in der Nachricht baut dann nichts. Geprüft wird nur der neueste Commit eines Pushs.</p>
 
 <h2 id="seltener-pushen">5. Seltener pushen</h2>
-<p>Committe, so oft du willst, und pushe, wenn ein Stück Arbeit fertig ist. Jeder Push ist ein Build je Projekt, nicht jeder Commit. Mit KI-Agenten, die nach jedem Schritt pushen, ist das schwer durchzuhalten: siehe <a href="/blog/ai-coding-agents-build-bill/" hreflang="en" lang="en">Your agent pushes 40 times. You deploy once.</a></p>
+<p>Committe, so oft du willst, und pushe, wenn ein Stück Arbeit fertig ist. Jeder Push ist ein Build je Projekt, nicht jeder Commit. Mit KI-Agenten, die nach jedem Schritt pushen, ist das schwer durchzuhalten: siehe <a href="/de/blog/ki-agenten-und-die-build-rechnung/">Dein Agent pusht 40-mal. Du deployst einmal.</a></p>
 
 <h2 id="selbst-deployen">6. Produktion nach deinem Zeitplan deployen</h2>
 <p>Die Schritte oben sparen Vorschauen. Für die Produktion schaltest du Auto-Deploy ab und deployst einmal, wenn du so weit bist, etwa am Ende des Tages. Die Anleitung <a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel Auto-Deploy abschalten</a> zeigt drei Wege. <a href="/de/">Deploy Center</a> macht das für alle Projekte auf einmal und deployt dann nur, was sich geändert hat:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys vercel autodeploy-off --all
+<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys vercel autodeploy-off --all
 deploys deploy-changed --yes</code></pre>
 
 <div class="note"><p><b>Abwägungen.</b> Weniger Vorschauen bedeuten weniger Links zum Anklicken im Review. Beim Deployen von Hand ist ein Fix erst live, wenn du ihn deployst. Behalte Vorschauen dort, wo Menschen prüfen, und lass sie weg, wo niemand hinschaut.</p></div>
@@ -204,7 +204,7 @@ deploys deploy-changed --yes</code></pre>
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel Auto-Deploy abschalten</a></li>
-  <li><a href="/guides/vercel-ignored-build-step/" hreflang="en" lang="en">Vercel Ignored Build Step</a></li>
+  <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
   <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Auto-Deploy bei Render abschalten</a></li>
   <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds bei jedem Push stoppen</a></li>
   <li><a href="/guides/vercel-build-minutes-and-build-queue/" hreflang="en" lang="en">Vercel build minutes and the build queue</a></li>

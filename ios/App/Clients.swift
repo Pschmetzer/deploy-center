@@ -138,7 +138,7 @@ struct HTTP {
     }
 
     func send(_ method: String, _ path: String, body: Any? = nil) async throws -> (json: Any, response: HTTPURLResponse?) {
-        guard let url = URL(string: base + path) else { throw APIError(status: 0, message: "bad URL") }
+        guard let url = URL(string: base + path) else { throw APIError(status: 0, message: L("Bad URL.", "Ungültige URL.")) }
         var r = URLRequest(url: url, timeoutInterval: Self.timeout)
         r.httpMethod = method
         // No header at all without a token: GitHub answers an empty "Bearer " with 401.
@@ -468,7 +468,7 @@ struct Vercel {
 
     func deploy(_ p: PhoneProject) async throws -> String {
         let r = try await http.request("POST", t("/v13/deployments"), body: try Self.deployBody(p)) as? JSON
-        guard let id = r?.str("id") else { throw APIError(status: 0, message: "Vercel returned no deployment id.") }
+        guard let id = r?.str("id") else { throw APIError(status: 0, message: L("Vercel returned no deployment id.", "Vercel hat keine Deployment-ID geliefert.")) }
         return id
     }
 
@@ -642,7 +642,7 @@ struct Render {
     }
     func deploy(_ p: PhoneProject) async throws -> String {
         let r = try await http.request("POST", "/services/\(p.id)/deploys", body: Self.deployBody(p)) as? JSON
-        guard let id = r?.str("id") else { throw APIError(status: 0, message: "Render returned no deploy id.") }
+        guard let id = r?.str("id") else { throw APIError(status: 0, message: L("Render returned no deploy id.", "Render hat keine Deploy-ID geliefert.")) }
         return id
     }
     func recentDeploy(_ p: PhoneProject, since: Date) async throws -> String? {

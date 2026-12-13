@@ -120,7 +120,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -142,12 +142,12 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Deine Deploy-Warteschlange: gemergt, aber nicht live</h1>
 <p class="answer">Bei abgeschaltetem Auto-Deploy ist deine Deploy-Warteschlange alles, was gemergt, aber nicht live ist. <code>deploys changed</code> listet sie je Projekt, <code>deploys plan</code> ergänzt eine Schätzung pro Build, und <code>deploys deploy-changed --yes</code> startet sie. Ohne <code>--yes</code> oder einen Klick startet nichts.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-12">12. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -167,14 +167,14 @@ deploys notes web               # dasselbe als Release Notes (Markdown)
 deploys waiting --out waiting.md   # alles, was gemergt und nicht live ist, als ein Markdown-Bericht, das riskanteste zuerst</code></pre>
 <p><code>deploys waiting</code> schreibt einen Bericht zum Einfügen in einen Chat oder ein Ticket: je Projekt die Commits, das Risiko und die Pull Requests. Ohne <code>--out</code> gibt es ihn aus.</p>
 <p><code>deploys plan</code> gibt dieselbe Liste mit einer Schätzung pro Build und der Summe aus. Es startet nichts:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys plan --when-green --since 1d</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys plan --when-green --since 1d</code></pre>
 <h2 id="start">3. Starte sie bewusst</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys deploy-changed              # zeigt die Liste, startet nichts
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys deploy-changed              # zeigt die Liste, startet nichts
 deploys deploy-changed --yes        # startet einen Deploy je Projekt mit Änderungen
 deploys deploy-changed --when-green --yes   # nur Commits, deren CI bestanden hat</code></pre>
 <p>Mehrere Projekte starten nicht alle gleichzeitig. Die Einstellung <b>Builds gleichzeitig</b> steht standardmäßig auf 2: Zehn Projekte starten zwei Builds, dann die nächsten zwei. Die Einstellung findest du in den Einstellungen, siehe <a href="/docs/settings/">die Einstellungsreferenz</a> (englisch).</p>
 <h2 id="watch">4. Beobachten und abbrechen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys status                  # was gerade baut und was zuletzt fehlschlug
+<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys status                  # was gerade baut und was zuletzt fehlschlug
 deploys watch web --timeout 30m # den neuesten Deploy verfolgen, bis live oder fehlgeschlagen
 deploys cancel web              # einen laufenden Build stoppen, bei jedem Anbieter</code></pre>
 <p>In der App lässt das Stoppen eines noch wartenden Deploys den nächsten starten und zählt ihn in der Zusammenfassung des Laufs als abgebrochen.</p>

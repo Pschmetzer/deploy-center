@@ -134,7 +134,7 @@ struct PerfHistoryCharts: View {
             Text(title).font(.caption2).foregroundStyle(.secondary)
             Chart {
                 ForEach(points) { p in
-                    if let v = value(p) { LineMark(x: .value("t", p.date), y: .value(title, v)).foregroundStyle(color).interpolationMethod(.monotone) }
+                    if let v = value(p) { LineMark(x: .value(L("Time", "Zeit"), p.date), y: .value(title, v)).foregroundStyle(color).interpolationMethod(.monotone) }
                 }
                 if let l = limit {
                     RuleMark(y: .value(L("Limit", "Grenze"), l)).foregroundStyle(.secondary).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))

@@ -117,7 +117,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -151,12 +151,12 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/" aria-current="page">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a></p>
 <h1>Vercel-Build-Kosten-Rechner</h1>
 <p class="answer">Auto-Deploy kostet im Monat ungefähr <b>Projekte × Pushes pro Tag × Kosten pro Build × Arbeitstage</b>. Deploy von Hand kostet dieselbe Formel mit deiner Zahl an Deploys statt deiner Zahl an Pushes; verschiebe die Regler, um beides mit deinen Zahlen zu sehen.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-11-16">16. November 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -188,7 +188,7 @@
 </div>
 
 <h2>So wird gerechnet</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code>mit Auto-Deploy    = Projekte × Pushes pro Tag × Kosten pro Build × Arbeitstage
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code>mit Auto-Deploy    = Projekte × Pushes pro Tag × Kosten pro Build × Arbeitstage
 Deploy von Hand    = Projekte × min(Deploys, Pushes) × Kosten pro Build × Arbeitstage
 Ersparnis          = mit Auto-Deploy − Deploy von Hand</code></pre>
 <ul>
@@ -212,7 +212,7 @@ Ersparnis          = mit Auto-Deploy − Deploy von Hand</code></pre>
 
 <h2 id="embed">Den Rechner auf der eigenen Seite einbauen</h2>
 <p>Kopiere das in eine Seite, einen Blogbeitrag oder ein Newsletter-Archiv. Der Rechner läuft im Frame, im Browser der Leserin oder des Lesers, und verlinkt hierher zurück.</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code>&lt;iframe id="dc-calc" src="https://deploycenter.app/de/vercel-build-kosten-rechner/?embed=1"
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code>&lt;iframe id="dc-calc" src="https://deploycenter.app/de/vercel-build-kosten-rechner/?embed=1"
   title="Vercel-Build-Kosten-Rechner" width="100%" height="620"
   loading="lazy" style="border:0"&gt;&lt;/iframe&gt;
 &lt;script&gt;
@@ -223,7 +223,7 @@ addEventListener("message", function (e) {
 &lt;/script&gt;</code></pre>
 <p>Der Frame meldet seine Höhe, braucht also bei keiner Breite Scrollbalken; ohne das Skript bleibt er 620 Pixel hoch. Hänge <code>&amp;p=12&amp;u=8&amp;c=6&amp;d=1&amp;w=22</code> an, um mit deinen eigenen Zahlen zu starten (Projekte, Pushes, Cent je Build, Deploys von Hand, Arbeitstage).
 Manche Seiten entfernen Frames (Newsletter-Archive zum Beispiel). Diese Fassung behält einen Link zum Rechner:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code>&lt;iframe src="https://deploycenter.app/de/vercel-build-kosten-rechner/?embed=1"
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code>&lt;iframe src="https://deploycenter.app/de/vercel-build-kosten-rechner/?embed=1"
   title="Vercel-Build-Kosten-Rechner" width="100%" height="620"
   loading="lazy" style="border:0"&gt;&lt;/iframe&gt;
 &lt;p&gt;Quelle: &lt;a href="https://deploycenter.app/de/vercel-build-kosten-rechner/"&gt;Deploy-Center-Kostenrechner&lt;/a&gt;&lt;/p&gt;</code></pre>
@@ -244,20 +244,20 @@ Manche Seiten entfernen Frames (Newsletter-Archive zum Beispiel). Diese Fassung 
   </div>
 </div>
 
-<div class="related"><h2>Verwandt (englisch)</h2><ul>
-  <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
-  <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
-  <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
-  <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
-  <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
-  <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
-  <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
-  <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
-  <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
-  <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
-  <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
-  <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
-  <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel Auto-Deploy abschalten</a></li>
+  <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
+  <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+  <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Auto-Deploy bei Render abschalten</a></li>
+  <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds bei jedem Push stoppen</a></li>
+  <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
+  <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
+  <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots und Agenten überspringen</a></li>
+  <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
+  <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
+  <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
+  <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
+  <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
 </ul></div>
 </article></main>
 <p class="embed-credit"><a href="https://deploycenter.app/de/vercel-build-kosten-rechner/" target="_blank" rel="noopener">Vercel-Build-Kosten-Rechner · Deploy Center</a></p>

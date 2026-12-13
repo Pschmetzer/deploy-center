@@ -465,7 +465,7 @@ struct DiskLargeSection: View {
                 Spacer()
             }
             HStack {
-                Text(L("\(shown.count) apps", "\(shown.count) Apps")).font(.headline)
+                Text(shown.count == 1 ? L("1 app", "1 App") : L("\(shown.count) apps", "\(shown.count) Apps")).font(.headline)
                 Spacer()
                 Text(DiskLargeText.size(shown.reduce(0) { $0 + $1.kb })).font(.headline).monospacedDigit()
             }

@@ -22,3 +22,9 @@ unset XDG_CONFIG_HOME CLAUDE_CONFIG_DIR
 # started on its own. A suite with stand-ins of its own puts them before these.
 PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/stubs:$PATH"
 export PATH
+# pid_alive <pid>: the process runs. kill -0 alone also says yes for a zombie, and in a container whose PID 1 does
+# not reap, every stopped orphan stays one.
+pid_alive() {
+  kill -0 "$1" 2>/dev/null || return 1
+  case "$(ps -o stat= -p "$1" 2>/dev/null)" in Z*|"") return 1 ;; esac
+}

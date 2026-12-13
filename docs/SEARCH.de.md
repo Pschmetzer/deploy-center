@@ -43,7 +43,7 @@ Die Befehlspalette hat **Logs fehlgeschlagener Projekte durchsuchen**: eine Such
 
 ## Gemergte Fixes
 
-Wird ein [Autofix](AUTOFIX.md)-Pull-Request gemergt, fällt seine Zeile auf, bis der Fix live ist. **Mehr → Die N gemergten Fixes anhaken** hakt alle an. Es hakt nur an; zum Deployen braucht es weiter deinen Klick.
+Wird ein [Autofix](AUTOFIX.de.md)-Pull-Request gemergt, fällt seine Zeile auf, bis der Fix live ist. **Mehr → Die N gemergten Fixes anhaken** hakt alle an. Es hakt nur an; zum Deployen braucht es weiter deinen Klick.
 
 ## Liste kopieren
 

@@ -120,7 +120,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -142,12 +142,12 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Einen Deploy-Freeze für Freitagnachmittag einrichten</h1>
 <p class="answer">Lege <code>~/.config/deploys/window.json</code> mit einer <code>deny</code>-Regel wie <code>{"days": ["fri"], "from": "15:00"}</code> an. In diesem Fenster starten <code>deploys deploy</code> und <code>deploy-changed --yes</code> keine Production-Deploys, außer du gibst <code>--force "Grund"</code> an.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-11-20">20. November 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -170,7 +170,7 @@
   <li><code>reason</code>: der angezeigte Text. Ohne ihn wird die Regel beschrieben, zum Beispiel <code>fri 15:00-24:00</code>.</li>
 </ul>
 <h2 id="check">2. Frage, ob es offen ist</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys window          # Open oder Closed, und welche Regel
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys window          # Open oder Closed, und welche Regel
 deploys window --json   # {"denied":true,"reason":"fri 15:00-24:00",...}</code></pre>
 <p><code>deploys window</code> endet mit Exit 1, solange das Fenster geschlossen ist; ein Skript kann daran anhalten. Mit <code>--json</code> endet es immer mit 0.</p>
 <h2 id="blocked">3. Was es sperrt und was nicht</h2>
@@ -178,11 +178,11 @@ deploys window --json   # {"denied":true,"reason":"fri 15:00-24:00",...}</code><
 <p>Diese laufen weiter, weil sie Fixes oder harmlos sind: Previews (<code>--preview</code>), Rollbacks und <code>verify</code>.</p>
 <div class="note"><p><b>Was es nicht stoppen kann.</b> Das Fenster schützt Deploys, die mit Deploy Center gestartet werden. Einen Push, den dein Anbieter von selbst deployt, hält es nicht auf. Schalte Auto-Deploy ab und lass den <a href="/docs/guard/">Guard</a> (englisch) es wieder abschalten, falls es zurückkommt, damit jeder Production-Deploy durch das Fenster geht.</p></div>
 <h2 id="force">4. Lass einen Hotfix durch</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys deploy-changed --yes --force "Hotfix für die Login-Seite"</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys deploy-changed --yes --force "Hotfix für die Login-Seite"</code></pre>
 <p>Jedes so gestartete Projekt bekommt einen <code>forced</code>-Eintrag im Deploy-Verlauf, mit dem Fenster und deinem Grund. In der App fragt die Bestätigung zuerst nach, wenn das Fenster geschlossen ist; <b>Trotzdem deployen …</b> nimmt den Grund auf. <b>Einstellungen → Deploy → Deploy-Fenster</b> bearbeitet dieselbe Datei.</p>
 <h2 id="other">5. Ein Skript statt einer Datei</h2>
 <p>Für eine Regel, die eine Zeittabelle nicht ausdrücken kann, hält ein <code>pre-deploy</code>-Skript in <code>~/.config/deploys/hooks.d</code> einen Start mit einem Exit ungleich 0 an:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash"><span class="c">#!/bin/sh</span>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash"><span class="c">#!/bin/sh</span>
 <span class="c"># keine Deploys am Freitagnachmittag</span>
 [ "$(date +%u%H)" -lt 515 ] || { echo "keine Deploys am Freitagnachmittag" &gt;&amp;2; exit 1; }</code></pre>
 <p>Mach es mit <code>chmod 700</code> ausführbar. Hooks werden nur aus deinem eigenen Konfigurationsordner gelesen, nie aus einem Repository.</p>

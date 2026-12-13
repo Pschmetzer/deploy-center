@@ -192,7 +192,7 @@
 <pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">netlify build
 netlify deploy --prod</code></pre>
 <p>The same switch is the <code>stop_builds</code> field in the site's build settings in the Netlify API:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">curl -s -X PATCH "https://api.netlify.com/api/v1/sites/$SITE_ID" \
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">curl -s -X PATCH "https://api.netlify.com/api/v1/sites/$SITE_ID" \
   -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"build_settings":{"stop_builds":true}}'</code></pre>
@@ -200,7 +200,7 @@ netlify deploy --prod</code></pre>
 
 <h2 id="ignore">2. An ignore command that only lets build hooks through</h2>
 <p>Netlify runs the <code>ignore</code> command before each build: <b>exit 0 cancels</b>, <b>exit 1 builds</b>. For builds started by a build hook, Netlify sets <code>INCOMING_HOOK_TITLE</code> (and <code>INCOMING_HOOK_URL</code>, <code>INCOMING_HOOK_BODY</code>); for pushes it is empty. So this skips everything except hook builds:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-toml"><span class="c"># netlify.toml</span>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-toml"><span class="c"># netlify.toml</span>
 [build]
   ignore = 'test -z "$INCOMING_HOOK_TITLE"'</code></pre>
 <p><code>test -z</code> exits 0 when the variable is empty (a push: skip) and 1 when it is set (a hook: build). Single quotes make it a literal TOML string, so the double quotes reach the shell unchanged.</p>
@@ -209,12 +209,12 @@ netlify deploy --prod</code></pre>
   <li>Commit the <code>netlify.toml</code> above. That push is the last one that builds by itself.</li>
   <li>Deploy when you want:</li>
 </ol>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">curl -s -X POST -d '{}' "https://api.netlify.com/build_hooks/$HOOK_ID"</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">curl -s -X POST -d '{}' "https://api.netlify.com/build_hooks/$HOOK_ID"</code></pre>
 <div class="note"><p><b>Trade-offs.</b> Each push still shows up as a cancelled deploy. A deploy started with <b>Trigger deploy</b> in the Netlify UI has no hook title, so this rule cancels it too; use the hook. Deploy previews for pull requests are skipped as well. The hook URL is a secret: anyone with it can start a build.</p></div>
 
 <h2>Only some branches</h2>
 <p>To keep deploy previews and only stop production builds from pushes, check the context Netlify sets in <code>CONTEXT</code>:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-toml">[build]
+<pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-toml">[build]
   ignore = '[ "$CONTEXT" = production ] &amp;&amp; [ -z "$INCOMING_HOOK_TITLE" ]'</code></pre>
 
 <h2>Netlify in Deploy Center</h2>
@@ -274,12 +274,12 @@ netlify deploy --prod</code></pre>
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
   <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>

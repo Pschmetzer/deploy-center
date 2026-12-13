@@ -47,6 +47,8 @@ forecast_main() {
     esac
     shift
   done
+  # budget_spent lives in lib/plan.sh, which deploys loads only for the commands that put a price on builds.
+  declare -F budget_spent >/dev/null || load_savings
   spent="$(budget_spent | jq -c '.spentUsd')"; [ -n "$spent" ] || spent=null
   limit=null; [ ! -f "$BUDGET" ] || limit="$(jq -c '.monthlyUsd | numbers' "$BUDGET" 2>/dev/null)"; [ -n "$limit" ] || limit=null
   j="$(journal_file)"; [ -f "$j" ] || j=/dev/null

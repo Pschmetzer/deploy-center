@@ -107,7 +107,7 @@ import AppKit
     }
 
     expect("cost note: all builds known", Store.costNote(perBuild: [1.5, 0.5], month: nil, budget: 0),
-           "\n\n" + L("These builds cost about \(2.0.formatted(.currency(code: "USD"))).", "Diese Builds kosten etwa \(2.0.formatted(.currency(code: "USD")))."))
+           "\n\n" + L("These builds cost about \(uiMoney(2.0)).", "Diese Builds kosten etwa \(uiMoney(2.0))."))
     expect("cost note: nothing known, budget fine", Store.costNote(perBuild: [nil], month: 10, budget: 20), "")
     expect("cost note: budget used up", Store.costNote(perBuild: [], month: 30, budget: 20).contains("20"), true)
     expect("queue ETA: first place starts at once", "\(String(describing: Store.queueETA(place: 1, parallel: 3, usualMinutes: 4)))", "nil")

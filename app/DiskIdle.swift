@@ -198,7 +198,7 @@ struct DiskIdleSection: View {
                 Spacer()
                 Text(DiskIdleText.size(f.kb)).monospacedDigit()
             }
-            Text(L("Last change ", "Zuletzt geändert ") + Date(timeIntervalSince1970: TimeInterval(f.newest)).formatted(date: .abbreviated, time: .omitted))
+            Text(L("Last change ", "Zuletzt geändert ") + Date(timeIntervalSince1970: TimeInterval(f.newest)).formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(uiLocale)))
                 .font(.caption).foregroundStyle(.secondary)
             ForEach(f.reasons, id: \.self) { r in
                 Text("• " + DiskIdleText.reason(r)).font(.callout).fixedSize(horizontal: false, vertical: true)

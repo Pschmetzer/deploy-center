@@ -120,7 +120,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -142,12 +142,12 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/vergleich/">Vergleiche</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/vergleich/">Vergleiche</a></p>
 <h1>Deploy auf Abruf: Hook, CLI, Actions oder Deploy Center</h1>
 <p class="answer">Sind Push-Builds aus, brauchst du einen Weg zum Ausliefern. Ein Deploy-Hook ist der kleinste, der Button oder die CLI des Anbieters braucht nichts Zusätzliches, GitHub Actions ergänzt Auslöser wie ein Label, und Deploy Center ergänzt eine Liste dessen, was wartet, CI- und Fenster-Prüfungen und einen Rollback.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-11-20">20. November 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -155,7 +155,7 @@
 
 <h2 id="table">Die vier Wege</h2>
 <div class="tablewrap" role="region" aria-label="Tabelle" tabindex="0"><table>
-  <thead><tr><th scope="col"></th><th scope="col">Deploy-Hook</th><th scope="col">Button oder CLI des Anbieters</th><th scope="col">GitHub Actions</th><th scope="col">Deploy Center</th></tr></thead>
+  <thead><tr><td></td><th scope="col">Deploy-Hook</th><th scope="col">Button oder CLI des Anbieters</th><th scope="col">GitHub Actions</th><th scope="col">Deploy Center</th></tr></thead>
   <tbody>
     <tr><th scope="row">Einrichtung</th><td>Hook anlegen, URL aufrufen</td><td>Nichts Zusätzliches</td><td>Eine Workflow-Datei und Secrets</td><td>App oder CLI installieren</td></tr>
     <tr><th scope="row">Zeigt, was wartet</th><td>Nein</td><td>Die eigene Deploy-Liste des Anbieters</td><td>Nur, was du einbaust</td><td>Ja, je Projekt, anbieterübergreifend</td></tr>

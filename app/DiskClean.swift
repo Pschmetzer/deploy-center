@@ -157,7 +157,7 @@ struct DiskCleanView: View {
             Button(L("Delete", "Löschen"), role: .destructive) { Task { await clean() } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: {
-            let when = checkedAt.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "?"
+            let when = checkedAt.map { $0.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(uiLocale)) } ?? "?"
             Text(L("Report from \(when): \(Self.gb(report?.totalKB ?? 0)) in \(report?.items.count ?? 0) folders. It is checked again before anything goes; \(CleanBackup.worktrees(report?.items ?? []).count) worktrees get their .env files saved first. Build output comes back with npm install; removed worktrees keep their branch.",
                    "Bericht von \(when): \(Self.gb(report?.totalKB ?? 0)) in \(report?.items.count ?? 0) Ordnern. Er wird vor dem Löschen neu geprüft; \(CleanBackup.worktrees(report?.items ?? []).count) Worktrees bekommen vorher ihre .env-Dateien gesichert. Build-Reste kommen mit npm install zurück, entfernte Worktrees behalten ihren Branch."))
         }

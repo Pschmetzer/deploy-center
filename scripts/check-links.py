@@ -36,6 +36,11 @@ class Parser(html.parser.HTMLParser):
         for key in ("href", "src"):
             if a.get(key) and not (tag == "link" and a.get("rel") in ("canonical", "preconnect", "dns-prefetch")):
                 self.links.append((key, a[key], self.getpos()[0]))
+        # srcset="a.png 1x, b.png 2x": each candidate is a link too.
+        if a.get("srcset"):
+            for cand in a["srcset"].split(","):
+                if cand.strip():
+                    self.links.append(("srcset", cand.split()[0], self.getpos()[0]))
 
 
 def parse(path, cache={}):

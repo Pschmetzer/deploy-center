@@ -438,6 +438,18 @@ dsess_same() { dsess_live | jq -e --argjson p "$1" --arg h "$2" 'any(.[]; .pid =
 # idle at least N hours, not pinned, no open PR, nobody asked) that still runs. Without --yes it only lists. It never
 # touches the app's JSON and never archives: the sidebar stays the Claude app's job. A session whose process is already
 # gone is only listed ("archive it in the app").
+# One journal line per ended session: what came out of it (its pull requests, the last commit in its folder).
+dsess_note() {  # dsess_note <snapshot> <session id>
+  local row cwd title what
+  row="$(jq -c --arg i "$2" '[.candidates[] | select(.id == $i)][0] // empty' <<<"$1")" || return 0
+  [ -n "$row" ] || return 0
+  title="$(jq -r 'if (.title // "") == "" then .folder else .title end | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:80]' <<<"$row")"
+  what="$(jq -r '[.prs[]? | .state] as $s | if ($s | length) == 0 then "no pull request" else "pull requests: \($s | map(select(. == "MERGED")) | length) merged, \($s | map(select(. != "MERGED")) | length) closed" end' <<<"$row")"
+  cwd="$(jq -r '.cwd // ""' <<<"$row")"
+  [ ! -d "$cwd" ] || what="$what; last commit: $(git -c core.hooksPath=/dev/null -C "$cwd" log -1 --format=%s 2>/dev/null | head -c 100)"
+  journal_add claude "$title" ended "Session ended, $what" 2>/dev/null || true
+}
+
 dsess_close() {
   local yes=0 snap n pid sid out=0 failed=0 line
   while [ $# -gt 0 ]; do
@@ -460,7 +472,7 @@ dsess_close() {
       echo "pid $pid is gone or belongs to another session now; skipped." >&2; failed=1; continue
     fi
     if [ -n "${DEPLOYS_DESKTOP_SESSIONS_FIXTURE:-}" ]; then echo "Ended pid $pid (fixture: nothing sent)."; out=$((out + 1)); continue; fi
-    if lsess_end "$pid" dsess_same "$pid" "$sid" "$(lsess_start "$pid")"; then echo "Ended pid $pid."; out=$((out + 1)); else echo "Could not end pid $pid: it still runs." >&2; failed=1; fi
+    if lsess_end "$pid" dsess_same "$pid" "$sid" "$(lsess_start "$pid")"; then echo "Ended pid $pid."; out=$((out + 1)); dsess_note "$snap" "$sid"; else echo "Could not end pid $pid: it still runs." >&2; failed=1; fi
   done < <(jq -r '.candidates[] | select(.live) | .id as $i | .pids[] | "\(.) \($i)"' <<<"$snap")
   echo "Ended $out. Archiving stays with the Claude app (sidebar)."
   [ "$failed" = 0 ]

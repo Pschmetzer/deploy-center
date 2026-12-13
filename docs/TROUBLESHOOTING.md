@@ -361,6 +361,8 @@ Another Autofix run holds the lock, often the scheduled one. Wait for it. A run 
 
 ## iPhone
 
+How the iPhone app connects and what it does: [IPHONE.md](IPHONE.md).
+
 ### "This build cannot use iCloud Keychain. Use the QR code."
 
 A self-built (ad hoc signed) app has no keychain group to share with the iPhone. Use **Show a QR code for the iPhone …** in Settings → iPhone, or install a release.

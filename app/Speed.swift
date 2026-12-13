@@ -312,7 +312,7 @@ struct SpeedSettings: View {
                 get: { s?.auto?.enabled ?? false },
                 set: { on in Task { await watch.run(on ? ["auto", "on"] : ["auto", "off"]) } }))
                 .help(L("On at that many pull requests to merge or bring up to date, off again below half of it.",
-                        "Ein ab so vielen Pull Requests zum Mergen oder Aktualisieren, wieder aus unter der Hälfte."))
+                        "An ab so vielen Pull Requests zum Mergen oder Aktualisieren, wieder aus unter der Hälfte davon."))
             CapRow(title: L("Backlog threshold (pull requests)", "Rückstau-Schwelle (Pull Requests)"), value: s?.auto?.threshold, busy: watch.busy) { n in
                 Task { await watch.run(["set", "threshold", String(max(n, 1))]) }
             }

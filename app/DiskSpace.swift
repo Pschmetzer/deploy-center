@@ -541,7 +541,7 @@ struct DiskDetailSheet: View {
                     ForEach(t.biggest, id: \.name) { i in HStack { Text(i.name).lineLimit(1); Spacer(); Text(DiskText.gb(i.kb)).monospacedDigit() } }
                     Text(L("Younger than 7 days (you may still want them)", "Jünger als 7 Tage (vielleicht brauchst du sie noch)")).font(.headline)
                     if t.recent.isEmpty { Text(L("None", "Keine")).foregroundStyle(.secondary) }
-                    ForEach(t.recent, id: \.name) { i in HStack { Text(i.name).lineLimit(1); Spacer(); Text(i.modified.formatted(date: .abbreviated, time: .omitted)).foregroundStyle(.secondary) } }
+                    ForEach(t.recent, id: \.name) { i in HStack { Text(i.name).lineLimit(1); Spacer(); Text(i.modified.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(uiLocale))).foregroundStyle(.secondary) } }
                     Text(L("Empty the Trash in Finder.", "Leere den Papierkorb im Finder.")).font(.caption).foregroundStyle(.secondary)
                 } else if error == nil { ProgressView() }
             case .volumes:

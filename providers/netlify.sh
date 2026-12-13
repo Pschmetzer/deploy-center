@@ -344,6 +344,7 @@ netlify_json() {
          domain:(.custom_domain // ((.ssl_url // .url // "") | sub("^https?://";"") | if . == "" then null else . end)),
          url:(.ssl_url // .url // null), dashboardUrl:(.admin_url // null),
          lastAt:(($new.published_at // $new.created_at) | t), lastState:($new.state // null),
+         liveAt:(($live.published_at // $live.created_at) | t),
          lastSha:($live.commit_ref // null),
          lastMsg:(($live.title // null) | if . then split("\n")[0] else null end),
          fetchError:(._d.fetchError // null), phase:($new.state // null | phase),
@@ -356,7 +357,7 @@ netlify_json() {
 # netlify_on <site>|--all [--dry-run]: take our build hook away again. The ignore rule lives in the repo's
 # netlify.toml, which only you can change: the step is named.
 # shellcheck source=../lib/onmany.sh
-declare -F on_many >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+declare -F on_many >/dev/null || [ ! -f "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh" ] || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
 netlify_on() { on_many netlify "Netlify" netlify_on_one "$(jq -r 'keys[]' "$(netlify_hooks_file)" 2>/dev/null)" "$@"; }
 netlify_on_one() {
   local site="$1" id rec hook repo ref base rule

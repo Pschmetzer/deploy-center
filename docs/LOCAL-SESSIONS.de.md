@@ -122,6 +122,17 @@ Jede Sitzung hat `openUrl` (`claude://claude.ai/epitaxy/<lokale Id>`), das sie i
 gestoppte Sitzungen mit einem Knopf „In Claude öffnen“. Mitteilungen dazu sind optional (ein Schalter in diesem Menü),
 je Haltepunkt einmal, höchstens 6 pro Stunde und 30 pro Tag.
 
+**Gestoppte Sitzungen wecken.** `deploys desktop-sessions wake on|off|status` (auch `deploys jobs wake on` und die Zeile
+„Stehen gebliebene Claude-Sitzungen nach dem Limit-Reset wecken“ unter den Hintergrundjobs in den Einstellungen) richtet einen Job ein,
+der alle 10 Minuten `deploys desktop-sessions wake run --yes` ausführt; aus, bis du ihn einschaltest. Jede **gestoppte** Sitzung
+(oben) bekommt ein „weiter“ über den Posteingang der Sitzungssteuerung (`deploys control send`; das Plugin deploy-center mit
+`session_control` an übergibt es beim nächsten Schritt der Sitzung): bei einem Nutzungslimit, sobald die Reset-Zeit vorbei ist
+(gelesen aus dem Hinweis „resets 3pm (Area/City)“, plus 2 Minuten; ohne Zeit 5 Stunden nach dem Stopp), bei einem API-Fehler
+oder einem abgebrochenen Zug nach `wakeAfterMin` Minuten (30, in `desktop-sessions.json`). Ein Zug, den du selbst angehalten
+hast („[Request interrupted by user“), gilt nie als gestoppt und wird also nie geweckt. Jeder Haltepunkt wird einmal geweckt
+(`wake-state.json`); ein neuer Stopp, nachdem sie wieder lief, zählt neu. `wake run` ohne `--yes` listet, was fällig ist und wann.
+Von der Claude-App wird nichts geschrieben.
+
 ### Warnen, wenn Auto-Archivieren aus ist
 
 `deploys desktop-sessions warn on|off|status` (auch `deploys jobs warn-archive on` und der Schalter „Warnen, wenn Auto-Archivieren

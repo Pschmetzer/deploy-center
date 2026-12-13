@@ -336,9 +336,8 @@ struct ReliefHistoryList: View {
     /// Read once when the list opens (and after a new record), not on every redraw.
     @State private var points: [PerfHistoryPoint] = []
     var body: some View {
-        let df: DateFormatter = { let f = DateFormatter(); f.dateStyle = .short; f.timeStyle = .short; return f }()
         ForEach(Array(records.suffix(10).reversed())) { rec in
-            Text("\(df.string(from: Date(timeIntervalSince1970: rec.at))) · \(Demo.mask(rec.name)) \(rec.action.verb) · \(rec.effect(points))")
+            Text("\(uiDate(Date(timeIntervalSince1970: rec.at), date: .numeric, time: .shortened)) · \(Demo.mask(rec.name)) \(rec.action.verb) · \(rec.effect(points))")
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
         }
         if records.count > 10 {
