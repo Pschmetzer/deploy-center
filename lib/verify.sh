@@ -319,12 +319,18 @@ verify_main() {
     fi
     [ "$json" = 1 ] || echo "${RED}$p fails its check${PLAIN} ($codes from $target)."
     if [ -n "$norb" ]; then [ "$json" = 1 ] || echo "Not rolled back (--no-rollback)."; report false false false 2; fi
+    # Not one answer, a name not found, and this Mac cannot reach the network either: nothing was checked, so
+    # nothing is rolled back.
+    if [[ " $codes " != *[1-9]* ]] && grep -q 'DNS: the name was not found' "$vd"/*.why 2>/dev/null; then
+      nrc=0; curl -sS -o /dev/null --connect-timeout 5 --max-time 8 "${DEPLOYS_NET_PROBE:-http://captive.apple.com}" >/dev/null 2>&1 </dev/null || nrc=$?
+      case "$nrc" in 6|7|28) nothing_checked network "This Mac cannot reach the network, so $p was not checked and nothing is rolled back" ;; esac
+    fi
     stop=""; trap 'stop=1' INT TERM
     for ((s = after; s > 0; s--)); do
       # On a terminal one line that counts down; in a log (no terminal) one line each, not carriage returns.
       if [ -t 2 ]; then printf '\rRolling back %s in %2d s – Ctrl-C to stop ' "$p" "$s" >&2
       else printf 'Rolling back %s in %2d s – Ctrl-C to stop\n' "$p" "$s" >&2; fi
-      sleep 1
+      sleep 1 || true   # Ctrl-C ends sleep with 130: the lines below must still run
       [ -z "$stop" ] || break
     done
     trap - INT TERM

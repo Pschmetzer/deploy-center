@@ -19,7 +19,7 @@
 #     [--when-green [--wait 30m] [--strict]] [--wait-for-window 3h]  only commits whose CI passed; waits for running checks, or for a closed window
 #     [--skip-failed]                         leave out what failed at the commit that would go out (a newer commit still goes)
 #     [--between 03:00-05:00]                 --yes starts nothing outside these local times (a late launchd run after sleep)
-#   deploys plan [--when-green] [--skip-failed] [--since 1d] [--json]      what deploy-changed --yes would start, and an estimate of its cost
+#   deploys plan [--when-green] [--skip-failed] [--since 1d] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] [--json]   what deploy-changed --yes would start, and an estimate of its cost
 #   deploys schedule daily [HH:MM] [--weekdays] [--when-green] [--skip-failed] [--between 03:00-05:00] [--by-rules] [--strict] [--only <p>] [--exclude <p>] [--platform <p>] [--max <n>] | every <15m|30m|1h> [--skip-failed] | every off | off | status [--json] | skip-next [--days N] | skip <date>… | skip-clear
 #                                             deploy-changed --yes once a day or every 15 min to 24 h (launchd; else the cron line; off by default)
 #   deploys agenda [--days 7] [--json]        everything planned for the next days, marked where the deploy window would refuse it
@@ -2689,6 +2689,7 @@ allow_main() {
   until=$(( $(date +%s) + hours * 3600 ))
   # Written before switching on: a guard run in between must already see it.
   ad_lock || die "Could not take the auto-deploy lock; nothing changed"
+  local before; before="$(allow_read | jq -c --arg k "$key" '.[$k] // null')"
   allow_read | jq --arg k "$key" --argjson u "$until" '.[$k] = $u' | allow_write
   ad_unlock
   if [ "$name" != "*" ]; then
@@ -2699,7 +2700,7 @@ allow_main() {
       *) id="$( ("${plat}_has" "$name") 2>/dev/null)" && [ -n "$id" ] || bad=1 ;;
     esac
     if [ "$bad" = 0 ] && ( ad_on "$plat" "$name" "$id" ); then :; else
-      ad_lock && { allow_read | jq --arg k "$key" 'del(.[$k])' | allow_write; ad_unlock; }
+      ad_lock && { allow_read | jq --arg k "$key" --argjson b "${before:-null}" 'if $b == null then del(.[$k]) else .[$k] = $b end' | allow_write; ad_unlock; }
       die "Auto-deploy of $plat $name was not turned on; the allowance is withdrawn"
     fi
   else
@@ -3154,7 +3155,14 @@ provider_cmd() {
   else die "$(meta_str "$p" label) has no command \"$asked\". Its commands: $(provider_verbs "$p")"; fi
   # Production starts wait for the deploy window (docs/SAFE-DEPLOY.md); a forced one is journaled.
   case "$verb" in
-    deploy|deploy_json) [[ " $* " == *" --preview "* ]] || freeze_check "${1:-}"; journal_forced "$p" "${1:-}" ;;
+    deploy|deploy_json) [[ " $* " == *" --preview "* ]] || freeze_check "${1:-}"
+      if [ -n "${frozen:-}" ]; then
+        # The start runs in its own shell with set -e, so the journal can say whether it happened.
+        local src=0
+        set +e; ( set -e; "$fn" "$@" ); src=$?; set -e
+        if [ "$src" = 0 ]; then journal_forced "$p" "${1:-}"; else journal_forced "$p" "${1:-}" failed; fi
+        return "$src"
+      fi ;;
   esac
   case "$verb" in
     rollback|cancel)
@@ -4185,13 +4193,17 @@ case "${1:-} ${2:-}" in
   "plan "*)
     # What deploy-changed would do, and what it would cost: its preview with a price per build.
     # --when-green asks CI as deploy-changed --when-green does. Starts nothing.
-    green=""; since=""; skipf=""; shift
+    green=""; since=""; skipf=""; only=(); excl=(); platf=""; maxn=0; shift
     while [ $# -gt 0 ]; do
       case "$1" in
         --when-green) green=1 ;;
         --skip-failed) skipf=1 ;;
         --since) since="$(duration_s "${2:-}")" || die "--since takes a time like 1d, 12h or 30m"; [ "$since" -gt 0 ] || die "--since takes a time like 1d, 12h or 30m"; shift ;;
-        *) die "Unknown option $1. Usage: deploys plan [--when-green] [--skip-failed] [--since 1d] [--json]" ;;
+        --only) [ -n "${2:-}" ] || die "--only takes a project name"; safe_name "$2"; only+=("$2"); shift ;;
+        --exclude) [ -n "${2:-}" ] || die "--exclude takes a project name"; safe_name "$2"; excl+=("$2"); shift ;;
+        --platform) [ -n "${2:-}" ] || die "--platform takes a platform"; is_provider "$2" || die "--platform: \"$2\" is not a platform here"; platf="$2"; shift ;;
+        --max) case "${2:-}" in ''|*[!0-9]*|0) die "--max takes a number of projects, 1 or more" ;; esac; maxn="$2"; shift ;;
+        *) die "Unknown option $1. Usage: deploys plan [--when-green] [--skip-failed] [--since 1d] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] [--json]" ;;
       esac
       shift
     done
@@ -4203,6 +4215,9 @@ case "${1:-} ${2:-}" in
     failskip="[]"; [ -z "$skipf" ] || skip_failed
     # --since: only what changed in that time (the newest commit on the branch is not older)
     [ -z "$since" ] || list="$(echo "$list" | jq -c --argjson cut "$(( $(date +%s) - since ))" 'map(select((.headAt // 0) >= $cut))')"
+    if [ "${#only[@]}" -gt 0 ] || [ "${#excl[@]}" -gt 0 ] || [ -n "$platf" ] || [ "$maxn" != 0 ]; then
+      narrow_check "$list"; list="$(narrow_list "$list")"
+    fi
     [ -z "$green" ] || [ "$(echo "$list" | jq length)" = 0 ] || list="$(with_ci_preview "$list")"
     rows="$(echo "$list" | jq -c "$PREVIEW_ROWS"' as $r | [., $r] | transpose | map(.[1] + {id:(.[0].id // null)})' 2>/dev/null \
       || echo "$list" | jq -c "$PREVIEW_ROWS")"
@@ -4259,15 +4274,8 @@ case "${1:-} ${2:-}" in
     apply_rules "$byrules"
     # --only / --exclude / --platform / --max narrow what was found (names without a platform: every platform).
     if [ "${#only[@]}" -gt 0 ] || [ "${#excl[@]}" -gt 0 ] || [ -n "$platf" ] || [ "$maxn" != 0 ]; then
-      list="$(echo "$list" | jq -c \
-        --argjson only "$(printf '%s\n' ${only[@]+"${only[@]}"} | jq -R . | jq -sc 'map(select(. != ""))')" \
-        --argjson ex "$(printf '%s\n' ${excl[@]+"${excl[@]}"} | jq -R . | jq -sc 'map(select(. != ""))')" \
-        --arg plat "$platf" --argjson max "$maxn" \
-        '[.[] | select((($only | length) == 0 or (.name as $n | $only | index($n)))
-                       and (.name as $n | ($ex | index($n)) | not)
-                       and ($plat == "" or .platform == $plat))]
-         # --max keeps the projects that have waited longest (oldest first), not the first ones by name.
-         | if $max > 0 then (sort_by(.oldestPendingAt // 9999999999999) | .[0:$max]) else . end')"
+      narrow_check "$list"
+      list="$(narrow_list "$list")"
     fi
     failskip="[]"; [ -z "$skipf" ] || skip_failed
     n="$(echo "$list" | jq length)"
@@ -4357,9 +4365,9 @@ case "${1:-} ${2:-}" in
     # repo also has a project on another platform in this batch starts last (sort_by is stable).
     todo="$(echo "$list" | jq -r '. as $all | sort_by(. as $x | if $x.platform == "vercel" and $x.repo
           and ($all | any(.platform != "vercel" and .repo == $x.repo)) then 1 else 0 end)
-        | .[] | "\(.platform)\t\(.name)\t\(.id // "-")\t\(.repo // "")\t\(.headSha // "")\t\(.ref // "")"')"
+        | .[] | [.platform, .name, (.id // "-"), (.repo // ""), (.headSha // ""), (.ref // "")] | join("\u001f")')"
     if [ -z "$green" ]; then
-      while IFS=$'\t' read -r plat name id _ _; do start "$plat" "$name" "" "" "$id"; done <<< "$todo"
+      while IFS=$'\037' read -r plat name id _ _ _; do start "$plat" "$name" "" "" "$id"; done <<< "$todo"
     else
       # Every project is asked in rounds, so one slow CI does not hold up the others; each starts
       # as soon as its own commit is green, at exactly that commit (a newer push waits for the next run).
@@ -4367,7 +4375,7 @@ case "${1:-} ${2:-}" in
       while [ -n "$todo" ]; do
         t0=$SECONDS   # the asking (and starting) counts toward --wait too
         next=""
-        while IFS=$'\t' read -r plat name id repo sha ref; do
+        while IFS=$'\037' read -r plat name id repo sha ref; do
           if [ -z "$repo" ] || [ -z "$sha" ]; then skip=$((skip+1)); say "$plat" "$name" skipped "the commit or repo is unknown, so its checks are too"; continue; fi
           v="$(ci_of "$repo" "$sha" </dev/null)"; s="$(echo "$v" | jq -r .state)"; why="$(echo "$v" | jq -r .reason)"
           case "$s" in
@@ -4376,7 +4384,10 @@ case "${1:-} ${2:-}" in
               # again, and if a push came in after the checks, wait for the next run instead of shipping it unchecked.
               if [ -n "$ref" ] && ! meta_flag "$plat" sha; then
                 hd="$(mktemp -d)"; githost_head_of "$repo" "$ref" "$hd" 2>/dev/null; now="$(git_merge "$hd" "$HEAD_JQ" | jq -r '.[].sha // empty' 2>/dev/null)"; rm -rf "$hd"
-                if [ -n "$now" ] && [ "$now" != "$sha" ]; then
+                if [ -z "$now" ]; then
+                  skip=$((skip+1)); say "$plat" "$name" skipped "the newest commit could not be read again after the checks on ${sha:0:7}, and $(meta_str "$plat" label) builds the newest one; the next run checks it"
+                  continue
+                elif [ "$now" != "$sha" ]; then
                   skip=$((skip+1)); say "$plat" "$name" skipped "a newer commit (${now:0:7}) came in after the checks on ${sha:0:7}, and $(meta_str "$plat" label) builds the newest one; the next run checks it"
                   continue
                 fi
@@ -4385,14 +4396,14 @@ case "${1:-} ${2:-}" in
             red) skip=$((skip+1)); say "$plat" "$name" skipped "CI is red on ${sha:0:7} ($why)" ;;
             *) if [ "$(echo "$v" | jq -r '.final // false')" = true ]; then skip=$((skip+1)); say "$plat" "$name" skipped "CI unknown: $why"
                elif [ "$waited" -ge "$maxw" ]; then skip=$((skip+1)); say "$plat" "$name" skipped "checks on ${sha:0:7} not done after $((maxw / 60))m ($why)"
-               else next="$next$plat"$'\t'"$name"$'\t'"$id"$'\t'"$repo"$'\t'"$sha"$'\t'"$ref"$'\n'; fi ;;
+               else next="$next$plat"$'\037'"$name"$'\037'"$id"$'\037'"$repo"$'\037'"$sha"$'\037'"$ref"$'\n'; fi ;;
           esac
         done <<< "$todo"
         todo="${next%$'\n'}"
         [ -n "$todo" ] || break
         el=$(( SECONDS - t0 )); [ "$el" -lt 5 ] || waited=$(( waited + el ))   # slow answers only: a second of rounding is no wait
         [ $((waited + delay)) -le "$maxw" ] || delay=$(( maxw - waited )); [ "$delay" -ge 0 ] || delay=0
-        [ "$json" = 1 ] || echo "Waiting for checks on $(echo "$todo" | cut -f2 | paste -sd, - | sed 's/,/, /g'); next look in ${delay}s." >&2
+        [ "$json" = 1 ] || echo "Waiting for checks on $(echo "$todo" | cut -d$'\037' -f2 | paste -sd, - | sed 's/,/, /g'); next look in ${delay}s." >&2
         sleep "$delay"; waited=$((waited + delay)); delay=$(( delay * 2 > 120 ? 120 : delay * 2 ))
       done
     fi

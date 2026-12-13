@@ -214,16 +214,13 @@ expect "shipped_from: one project" "$(shipped_from "$now" 7 api <<<"$sj" | jq -c
 mkdir -p "$tmp/mbin"; cat > "$tmp/mbin/gh" <<'G'
 #!/bin/bash
 echo "$*" >> "$MERGES_LOG"
-case "$*" in
-  *"search/issues"*) [ -f "$MERGES_LIMIT" ] && { echo "gh: API rate limit exceeded (HTTP 403)" >&2; exit 1; } ;;
-esac
-case "$*" in
-  *"user:acme merged:"*) echo 40 ;;
-  *"user:octo-org merged:"*) echo 7 ;;
-  *"repo:acme/web merged:"*) echo 25 ;;
-  *"search/issues"*) echo 0 ;;
-  *) exit 1 ;;
-esac
+case "$*" in *"api graphql"*) ;; *) exit 1 ;; esac
+[ -f "$MERGES_LIMIT" ] && { echo "gh: API rate limit exceeded (HTTP 403)" >&2; exit 1; }
+for a in "$@"; do
+  case "$a" in q[0-9]*=*) i="${a%%=*}"; i="${i#q}" ;; *) continue ;; esac
+  case "$a" in *"user:acme merged:"*) n=40 ;; *"user:octo-org merged:"*) n=7 ;; *"repo:acme/web merged:"*) n=25 ;; *) n=0 ;; esac
+  echo "$i $n"
+done
 G
 chmod +x "$tmp/mbin/gh"
 echo '{"web":{"org":"acme","repo":"web","ref":"main"},"lab":{"org":"acme","repo":"lab","ref":"main","type":"gitlab"}}' > "$DEPLOYS_CONFIG/vercel-repos.json"
@@ -234,14 +231,14 @@ m="$(mcli merges --days 2 --owner octo-org --json)"
 expect "merges: owners from vercel-repos.json and --owner, GitLab left out" "$(jq -c '[.owners, .repos]' <<<"$m")" '[["acme","octo-org"],["acme/web"]]'
 expect "merges: today's total is the sum of the owners" "$(jq -c '.today | [.date, .total, .complete]' <<<"$m")" '["2027-01-13",47,true]'
 expect "merges: per repo, merged and live from the journal" "$(jq -c '.today.repos' <<<"$m")" '[{"repo":"acme/web","merged":25,"live":2}]'
-expect "merges: the query" "$(grep -c 'q=is:pr is:merged user:acme merged:2027-01-12' "$tmp/m.log")" "1"
-expect "merges: three calls a day" "$(grep -c search/issues "$tmp/m.log")" "6"
+expect "merges: the query" "$(grep -c 'q[0-9]*=is:pr is:merged user:acme merged:2027-01-12' "$tmp/m.log")" "1"
+expect "merges: one call a day" "$(grep -c "api graphql" "$tmp/m.log")" "2"
 mcli merges --days 2 --owner octo-org >/dev/null
-expect "merges: a second run within 15 minutes asks nothing" "$(grep -c search/issues "$tmp/m.log")" "6"
+expect "merges: a second run within 15 minutes asks nothing" "$(grep -c "api graphql" "$tmp/m.log")" "2"
 expect "merges: the text" "$(mcli merges --days 1 --owner octo-org | sed -n 2p)" "  2027-01-13     47 merged     2 live   acme 40 · octo-org 7"
 : > "$tmp/m.log"; touch "$tmp/m.limit"
 m="$(mcli merges --days 3 --owner octo-org --json 2>"$tmp/m.err")"
-expect "merges: on the rate limit, it stops asking and says so" "$(jq -c '[.rateLimited, .rows[2].total, .rows[0].total]' <<<"$m"):$(grep -c search/issues "$tmp/m.log"):$(grep -c "search limit" "$tmp/m.err")" '[true,null,47]:1:1'
+expect "merges: on the rate limit, it stops asking and says so" "$(jq -c '[.rateLimited, .rows[2].total, .rows[0].total]' <<<"$m"):$(grep -c "api graphql" "$tmp/m.log"):$(grep -c "rate limit" "$tmp/m.err")" '[true,null,47]:1:1'
 rm -f "$tmp/m.limit"
 expect "merges: --days is checked" "$(mcli merges --days 0 2>&1 | head -c 40)" "Error: --days takes a number of days, 1 "
 rm -f "$DEPLOYS_CONFIG/vercel-repos.json"

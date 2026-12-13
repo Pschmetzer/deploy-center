@@ -3,6 +3,7 @@
 . "$(dirname "$0")/lib.sh"
 die() { echo "Error: $*" >&2; exit 1; }
 . lib/x-waiting.sh
+eval "$(sed -n '/^atomic_write() {/,/^}/p' deploys)"
 rows='[{"name":"shop","platform":"fake","repo":"acme/shop","pendingCommits":2,"risk":{"level":"green","reasons":[]},"pendingList":[{"n":7,"title":"fix: @someone see https://example.test <!channel> [x](y)"}]},
  {"name":"api","platform":"fake","repo":"acme/api","pendingCommits":null,"risk":{"level":"red","reasons":[{"level":"red","text":"a migration"}]},"pendingList":null}]'
 out="$(waiting_report <<<"$rows")"

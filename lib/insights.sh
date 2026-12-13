@@ -14,6 +14,14 @@
 # The part every view shares: parse the lines, keep those in the window, name the kind, and pair failures with the
 # deploy that ended them (outage_spans, on one project's lines in time order). Only a deploy ends an outage (a live
 # result or a journaled start); a rollback, a skipped project or a note leaves it open.
+# ignored_list: the projects `deploys ignore` leaves out (the team's list with team mode), as a JSON list.
+ignored_list() {
+  local l=""
+  if declare -F team_on >/dev/null && team_on; then l="$(team_ignored 2>/dev/null)" || l=""; fi
+  [ -n "$l" ] || l="$(jq -c 'if type == "array" then . else [] end' "${CONFIG_DIR:-}/ignored.json" 2>/dev/null)" || l=""
+  printf '%s' "${l:-[]}"
+}
+
 INSIGHTS_JQ='
   def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
   def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];

@@ -48,7 +48,7 @@ x_waiting_main() {
   [ "$rc" = 0 ] || text="$text
 
 Some projects could not be read and are missing here."
-  if [ -n "$out" ]; then printf '%s\n' "$text" > "$out" || die "Could not write $out"; echo "Written to $out"
+  if [ -n "$out" ]; then printf '%s\n' "$text" | atomic_write "$out" || die "Could not write $out"; echo "Written to $out"
   else printf '%s\n' "$text"; fi
   return "$rc"
 }

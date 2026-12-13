@@ -1,4 +1,5 @@
 # shellcheck shell=bash
+# shellcheck disable=SC2154 # only, excl, platf and maxn (narrow_list and its neighbours) are the caller's: deploy-changed, plan
 # lib/names.sh: the names for tab completion and lookups (remember_names), sourced by deploys.
 
 # Names for tab completion and lookups, kept up to date by every list read: `names` (one per
@@ -27,4 +28,27 @@ remember_names() {  # remember_names <p>, the list on stdin
     "$CONFIG_DIR/names.json" > "$t" 2>/dev/null && mv -f "$t" "$CONFIG_DIR/names" 2>/dev/null
   [ ! -e "$t" ] || rm -f "$t"
   return 0
+}
+
+# narrow_check <changed list JSON>: a name of --only or --exclude that no list ever had is a typo: said, never ignored
+# (a mistyped --exclude would deploy the project). Uses the arrays only and excl, and names.json.
+narrow_check() {
+  local n known
+  [ -s "$CONFIG_DIR/names.json" ] || return 0
+  known="$(jq -rn --argjson l "$1" --slurpfile s "$CONFIG_DIR/names.json" '($s[0] + $l) | .[] | .name, "\(.platform):\(.name)"' 2>/dev/null)" || return 0
+  [ -n "$known" ] || return 0
+  for n in ${only[@]+"${only[@]}"} ${excl[@]+"${excl[@]}"}; do
+    grep -qxF -- "$n" <<<"$known" || die "No project named \"$n\" was seen (--only and --exclude take names as deploys changed shows them). Nothing was started."
+  done
+}
+# narrow_list <changed list JSON>: what --only, --exclude, --platform and --max leave (only, excl, platf, maxn).
+narrow_list() {
+  jq -c \
+    --argjson only "$(printf '%s\n' ${only[@]+"${only[@]}"} | jq -R . | jq -sc 'map(select(. != ""))')" \
+    --argjson ex "$(printf '%s\n' ${excl[@]+"${excl[@]}"} | jq -R . | jq -sc 'map(select(. != ""))')" \
+    --arg plat "$platf" --argjson max "$maxn" \
+    'def named($l): [.name, "\(.platform):\(.name)"] as $k | any($k[]; . as $x | $l | index($x) != null);
+     [.[] | select((($only | length) == 0 or named($only)) and (named($ex) | not) and ($plat == "" or .platform == $plat))]
+     # --max keeps the projects that have waited longest (oldest first), not the first ones by name.
+     | if $max > 0 then (sort_by(.oldestPendingAt // 9999999999999) | .[0:$max]) else . end' <<<"$1"
 }
