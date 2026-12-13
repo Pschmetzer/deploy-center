@@ -2,6 +2,7 @@
 
 ## Unreleased
 - `deploys sitemap-check` in MCP (`deploys_sitemap_check`), Raycast and VS Code (a Sitemap row in the site checks), the site-check guide and the home page.
+- `deploys scan-alerts`: the open secret-scanning and code-scanning alerts of your repos, leaked secrets first (the secret itself is never read); also a card in Settings → Platforms.
 - `deploys image-check` in MCP (`deploys_image_check`), Raycast and VS Code (an Images row in the site checks), the site-check guide and the home page; `deploys repo-hygiene` in MCP (`deploys_repo_hygiene`) and the GitHub repo security guide.
 - `deploys sitemap-check`: is each production sitemap readable, on the right host, and do its addresses answer 200? Also the fourteenth check of `deploys site-check` and the app's "Site checks" card.
 - Raycast: "Why Is It Not Live?" (⌘⇧Y) in Waiting Deploys and Search Projects shows what holds a project back, with the command that clears each (`deploys why`).
