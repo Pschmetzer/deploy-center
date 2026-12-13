@@ -220,6 +220,8 @@ struct ContentView: View {
     @State private var askDeployItem: Item?
     /// Deploy was clicked in the question: started once its sheet is gone.
     @State private var confirmedItem: Item?
+    /// "Try again" of a failed run that had options (a commit, a cleared cache): kept over the question.
+    @State private var retryJob: Store.Job?
     @State private var confirmedAll = false
     /// The rows that were ticked when "Deploy" was clicked in the confirmation: exactly these go out.
     @State private var confirmedKeys: Set<String> = []
@@ -689,8 +691,10 @@ struct ContentView: View {
         }
         // One question for the footer, a row and the palette; the deploy starts once the sheet is gone.
         .sheet(item: $askDeployItem, onDismiss: {
-            if let i = confirmedItem { confirmedItem = nil; deployOne(i) }
-        }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks([i])) { confirmedItem = i } }
+            let job = retryJob; retryJob = nil
+            if let i = confirmedItem { confirmedItem = nil; deployOne(i, sha: job?.sha, clearCache: job?.clearCache ?? false) }
+        }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks([i]),
+                                     note: retryJob?.sha.map { L("Commit \($0.prefix(7)) goes live again.", "Commit \($0.prefix(7)) geht erneut live.") + "\n\n" } ?? "") { confirmedItem = i } }
         .sheet(isPresented: $confirming, onDismiss: {
             if confirmedAll { confirmedAll = false; startDeploy() }
             else if previewAfterConfirm { previewAfterConfirm = false; previewScopes.forEach { store.deploySelected($0, preview: true) } }
@@ -701,6 +705,7 @@ struct ContentView: View {
                                marks: store.confirmMarks(selectedAll),
                                onDeploy: { confirmedKeys = Set(selectedAll.map { Store.key($0) }); confirmedAll = true },
                                onPreview: previewScopes.isEmpty ? nil : { previewAfterConfirm = true },
+                               canPreview: { previewScopes.contains($0.platform) },
                                onRemoved: { gone in for i in gone where i.selected { store.toggle(i.platform, i.id) } })
         }
         // Each on a view of its own: one long chain of alerts is too much for the type checker.
@@ -1190,11 +1195,11 @@ struct ContentView: View {
             if OwnerCheck.needed(projects: count) || (OwnerCheck.on && critical),
                !(await OwnerCheck.confirm(L("put \(count) projects live", "\(count) Projekte live schalten"))) { return }
             if let w = await store.deployWindow(), w.denied {
-                frozenRun = { why in restore(); chosen.forEach { store.deploySelected($0, force: why) } }
+                frozenRun = { why in restore(); store.deploySelected(chosen, force: why) }
                 freezeReason = w.reason ?? ""; return
             }
             restore()
-            chosen.forEach { store.deploySelected($0) }
+            store.deploySelected(chosen)
         }
     }
 
@@ -1507,6 +1512,7 @@ struct ContentView: View {
                 Spacer()
                 Button(L("Turn off auto-deploy", "Auto-Deploy ausschalten")) { offPlatform = p; confirmingOff = true }
                     .buttonStyle(.borderedProminent).tint(.orange)
+                    .disabled(store.observer || store.turningOff.contains(p))
             }
             .padding(12)
             .background(ground(.orange, 0.1))
@@ -1855,7 +1861,20 @@ struct ContentView: View {
     /// ⌥⌘R: build a failed row again, after the same question.
     private func keyRetry() {
         guard let i = ListKeys.item(cursor, in: visible), ListKeys.canRetry(i, observer: store.observer) else { keyHint(); return }
-        askDeployItem = i
+        retryRow(i, ask: true)
+    }
+    /// Repeats what failed: a preview stays a preview, a rollback goes to its question, a deploy keeps
+    /// its commit and cache setting.
+    private func retryRow(_ item: Item, ask: Bool) {
+        switch store.failedAttempt(item) {
+        case .rollback: rollbackItem = item
+        case .deploy(let job) where job.preview: store.retry([job])
+        case let attempt:
+            var job: Store.Job?
+            if case .deploy(let j)? = attempt { job = j }
+            if ask { retryJob = job; askDeployItem = item }
+            else { deployOne(item, sha: job?.sha, clearCache: job?.clearCache ?? false) }
+        }
     }
     /// ⌥⌘.: stop the running deploy of the highlighted row.
     private func keyCancel() {
@@ -2019,7 +2038,7 @@ struct ContentView: View {
             // No log button where the platform has no build logs (Netlify, say): it would only fail.
             showLog: store.provider(item.platform)?.caps.logs == false ? nil : { logItem = item },
             onCancel: { store.cancel(item) },
-            onRetry: item.deployable && !store.observer ? { deployOne(item) } : nil,
+            onRetry: item.deployable && !store.observer ? { retryRow(item, ask: confirmSingle) } : nil,
             usualMinutes: store.usualMinutes(item), queueText: store.queueText(item), waitWhy: store.waitReason(item), blocker: item.state == .queued ? store.blocker(item) : nil,
             onShowBlocker: { if let b = store.blocker(item) { store.show(b) } }, earlierError: Row.earlierError(item), loadHover: item.repo != nil && item.hasNewCommits ? { await WaitingHover.load(item, budgetRemaining: store.githubBudget?.remaining) } : nil,
             onLinkRepo: !item.deployable && item.repo == nil && !store.observer ? { linkRepoText = ""; linkRepoError = nil; linkRepoItem = item } : nil, search: found,

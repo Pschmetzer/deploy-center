@@ -74,7 +74,7 @@ extension Store {
     /// Ten seconds to say no, in a notification and a toast, then production goes back.
     func countDownToRollback(_ item: Item, _ link: String, _ code: Int?) {
         let key = Self.key(item), id = Self.rollbackPrefix + key, n = Self.rollbackSeconds
-        guard rollbackCountdowns[key] == nil else { return }
+        guard !observer, rollbackCountdowns[key] == nil else { return }
         let name = Demo.mask(item.name), shownLink = Demo.scrub(link, items: allItems)
         let title = L("\(name) fails its check – rolling back in \(n) s", "\(name) besteht den Check nicht – Zurückrollen in \(n) s")
         Notify.countdown(title, shownLink + " → " + (code.map(String.init) ?? L("no answer", "keine Antwort")), id: id)
