@@ -44,6 +44,8 @@ zeigt, was es geladen hat. Mehr in [docs/CLAUDE-CODE.de.md](../../docs/CLAUDE-CO
 | Befehl | `/deploy-center:deploys-ship <projekt>` | Zeigt, was live gehen würde, und die offenen Punkte deiner `deploys checklist`, fragt „Deploy … now? (yes/no)“ und deployt nur bei yes. |
 | Befehl | `/deploy-center:deploys-incident <projekt>` | Eine Live-Seite wirft Fehler oder ist down, nur lesend: wer Bereitschaft hat, ob kurz vorher ein Deploy live ging, der erste Laufzeitfehler, frühere Ausfälle und ein Ausweg (zurückrollen, nach vorn beheben, abwarten). Ändert nichts. |
 | Befehl | `/deploy-center:deploys-weekly` | Die letzten 7 Tage, nur lesend: was mit seinen Pull Requests live ging, Fehlschläge, wackelige und langsame Builds, was wartet, die Kosten des Monats und ein, zwei Dinge, die sich zu beheben lohnen. |
+| Befehl | `/deploy-center:deploys-sites [projekt]` | Die Produktionsseiten, nur lesend: die fünfzehn Seiten-Checks in einem Lauf (`deploys site-check`) und die wenigen Probleme, die sich zuerst zu beheben lohnen, jedes mit seiner Lösung in einer Zeile. Ändert nichts. |
+| Befehl | `/deploy-center:deploys-repos` | Die GitHub-Repos, nur lesend: Sicherheitswarnungen, Scans, Branch-Schutz, Actions, Laufzeiten, Ordnung und Bot-Pull-Requests in einem Lauf (`deploys repo-check`) und die Lücken, die sich zuerst zu schließen lohnen. Ändert nichts. |
 | Befehl | `/deploy-center:deploys-notes <projekt>` | Die Release Notes dessen, was wartet, und ein, zwei Sätze dazu, was sich für Nutzer ändert. |
 | Befehl | `/deploy-center:deploys-rollback <projekt>` | Zeigt die letzten Deploys, fragt „Roll back … ? (yes/no)“ und rollt nur bei yes zurück. |
 | Subagent | `ship-reviewer` | Nur lesend: Plan, Notizen und Risiko je Projekt, dann ship now / check first / wait. Deployt nie. |
@@ -180,7 +182,7 @@ integrations/claude-code/
 ├── .claude-plugin/plugin.json         das Manifest (Name, Version, die Optionen push_reminder, session_hint, deploy_gate, failure_hint, session_control)
 ├── .claude-plugin/icon.png
 ├── skills/deploy-center/SKILL.md      der Skill, den Claude von selbst lädt
-├── skills/deploys-*/SKILL.md          die Befehle (waiting, status, precheck, diagnose, fix, ship, notes, rollback, sessions, incident, weekly)
+├── skills/deploys-*/SKILL.md          die Befehle (waiting, status, precheck, diagnose, fix, ship, notes, rollback, sessions, incident, weekly, sites, repos)
 ├── agents/ship-reviewer.md            der nur lesende Prüf-Subagent
 ├── agents/session-watch.md            der Subagent, der nach hängenden Sitzungen sucht
 ├── hooks/hooks.json                   PreToolUse und PostToolUse(Failure), Matcher Bash (die Skripte finden den Befehl); SessionStart

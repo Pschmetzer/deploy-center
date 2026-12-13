@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Claude Code plugin: `/deploy-center:deploys-sites [project]` runs the fifteen site checks and `/deploy-center:deploys-repos` the repo checks, read-only, and name what to fix first.
 - Docs: the iPhone guide covers the health and outage card with its status page links, and "Hide project names", in English and German.
 - Website: the guide indexes in English and German are grouped by topic (stop builds, costs, deploy safely, history, site checks, repos), with a jump list.
 - Website: a guide to `deploys sitemap-check`, checking your sitemap after each deploy, in English and German.
