@@ -6,6 +6,7 @@
 
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct TaskBlock: Codable, Identifiable, Hashable {
     var id: String
@@ -42,6 +43,45 @@ enum TaskRules {
             h[t.id] = Array(list.prefix(10))
         }
         return h
+    }
+
+    /// The pickers' minute choices: every 5 minutes, plus the saved one when the CLI set another.
+    static func minutes(with current: Int) -> [Int] {
+        Set(Array(stride(from: 0, to: 60, by: 5)) + [current]).sorted()
+    }
+
+    /// Whether a one-time date and time lies before now (it would never be sent).
+    static func isPast(date: String?, at: String?, now: Date = Date()) -> Bool {
+        guard let date, let at else { return false }
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd HH:mm"
+        guard let d = f.date(from: date + " " + at) else { return false }
+        return d < now
+    }
+
+    /// What an imported file adds to the tasks here. Nothing here is overwritten: an equal block or task is left out, a
+    /// taken id gets a new one (the imported tasks follow it), imported tasks come switched off, and an account this Mac
+    /// does not know becomes "the one signed in".
+    static func merge(blocks: [TaskBlock], tasks: [ScheduledTask], imported: (blocks: [TaskBlock], tasks: [ScheduledTask]),
+                      accounts: Set<String>) -> (blocks: [TaskBlock], tasks: [ScheduledTask]) {
+        func free(_ id: String, _ taken: Set<String>) -> String {
+            var new = id, k = 2
+            while taken.contains(new) { new = "\(id.prefix(28))-\(k)"; k += 1 }
+            return new
+        }
+        var newBlocks: [TaskBlock] = [], newTasks: [ScheduledTask] = [], rename: [String: String] = [:]
+        var blockIds = Set(blocks.map(\.id)), taskIds = Set(tasks.map(\.id))
+        for var b in imported.blocks {
+            if let same = (blocks + newBlocks).first(where: { $0.name == b.name && $0.text == b.text }) { rename[b.id] = same.id; continue }
+            let id = free(b.id, blockIds)
+            rename[b.id] = id; b.id = id; blockIds.insert(id); newBlocks.append(b)
+        }
+        for var t in imported.tasks {
+            t.blocks = t.blocks.map { rename[$0] ?? $0 }
+            if let a = t.account, !accounts.contains(a) { t.account = nil }
+            if (tasks + newTasks).contains(where: { $0.repo == t.repo && $0.name == t.name && $0.blocks == t.blocks && $0.schedule == t.schedule }) { continue }
+            t.id = free(t.id, taskIds); taskIds.insert(t.id); t.on = false; t.last = nil; newTasks.append(t)
+        }
+        return (newBlocks, newTasks)
     }
 
     /// A copy: no id (the editor's save makes one), switched off, never sent.
@@ -92,6 +132,18 @@ struct TasksStatus: Decodable {
     let needsSetup: [String]
 }
 
+/// What "Import tasks …" shows before it adds anything.
+private struct TasksImport: Identifiable {
+    let id = UUID()
+    let blocks: [TaskBlock]
+    let tasks: [ScheduledTask]
+}
+
+private struct TasksImportFile: Decodable {
+    let blocks: [TaskBlock]
+    let tasks: [ScheduledTask]
+}
+
 private struct TasksFile: Encodable {
     let version = 1
     let perDay: Int?
@@ -120,6 +172,8 @@ struct TasksSettings: View {
     @State private var routineId = ""
     @State private var token = ""
     @State private var watching = ""
+    @State private var tokenTask: Task<Void, Never>?
+    @State private var importing: TasksImport?
     @State private var repos: [String] = []
 
     static let models = ["sonnet", "haiku", "opus"]
@@ -179,6 +233,7 @@ struct TasksSettings: View {
             }
             if status != nil {
                 Button(L("Export tasks …", "Aufgaben exportieren …")) { exportTasks() }.disabled(busy)
+                Button(L("Import tasks …", "Aufgaben importieren …")) { importTasks() }.disabled(busy)
             }
             if let m = message {
                 Text(m).font(.caption).foregroundStyle(failed ? .red : .secondary).textSelection(.enabled)
@@ -188,11 +243,17 @@ struct TasksSettings: View {
         }
         .task { await reload() }
         .sheet(item: $editTask) { t in
-            TaskEditor(task: t, blocks: status?.blocks ?? [], repos: repos, accounts: status?.accounts ?? []) { saved in
+            TaskEditor(task: t, blocks: status?.blocks ?? [], repos: repos, accounts: status?.accounts ?? []) { saved, afterFail in
                 editTask = nil
-                if let saved { Task { await saveTask(saved) } }
+                if let saved { Task { await saveTask(saved, afterFail: afterFail) } }
             }
             .task { if repos.isEmpty { repos = (try? await Tool.json(["tasks", "repos", "--json"], as: [String].self, timeout: 60)) ?? [] } }
+        }
+        .sheet(item: $importing) { i in
+            TasksImportPreview(blocks: i.blocks, tasks: i.tasks) { yes in
+                importing = nil
+                if yes, let s = status { Task { await save(blocks: s.blocks + i.blocks, tasks: s.tasks + i.tasks) } }
+            }
         }
         .sheet(item: $editBlock) { b in
             TaskBlockEditor(block: b) { saved in
@@ -310,6 +371,21 @@ struct TasksSettings: View {
         }
     }
 
+    private func importTasks() {
+        guard let s = status else { return }
+        let p = NSOpenPanel(); p.allowedContentTypes = [.json]; p.allowsMultipleSelection = false
+        guard p.runModal() == .OK, let u = p.url else { return }
+        do {
+            let f = try JSONDecoder().decode(TasksImportFile.self, from: Data(contentsOf: u))
+            let add = TaskRules.merge(blocks: s.blocks, tasks: s.tasks, imported: (f.blocks, f.tasks), accounts: Set(s.accounts.map(\.id)))
+            if add.blocks.isEmpty && add.tasks.isEmpty {
+                message = L("Nothing new in that file.", "In der Datei steht nichts Neues."); failed = false
+            } else { importing = TasksImport(blocks: add.blocks, tasks: add.tasks) }
+        } catch {
+            message = L("Not a tasks file: ", "Keine Aufgaben-Datei: ") + error.localizedDescription; failed = true
+        }
+    }
+
     /// Schedule, model, account and block names of one task, in one line.
     private static func summaryText(_ t: ScheduledTask, blocks: [TaskBlock], accounts: [TaskAccount]) -> String {
         let schedule: String = scheduleText(t.schedule)
@@ -356,8 +432,9 @@ struct TasksSettings: View {
                                     Text(L("Waiting for the token: on the page, Trigger › + › API › Generate token, then copy it.",
                                            "Warte auf den Schlüssel: auf der Seite Trigger › + › API › Generate token, dann kopieren."))
                                         .font(.caption).foregroundStyle(.secondary)
+                                    Button(L("Cancel", "Abbrechen")) { tokenTask?.cancel() }.buttonStyle(.link)
                                 } else {
-                                    Button(L("Get the token …", "Schlüssel holen …")) { Task { await fetchToken(routine: r) } }
+                                    Button(L("Get the token …", "Schlüssel holen …")) { tokenTask = Task { await fetchToken(routine: r) } }
                                         .buttonStyle(.link).disabled(busy || !watching.isEmpty)
                                         .help(L("Opens the routine in the browser. Copy the new token there: Deploy Center takes it from the clipboard into the keychain and clears the clipboard.",
                                                 "Öffnet die Routine im Browser. Kopiere dort den neuen Schlüssel: Deploy Center übernimmt ihn aus der Zwischenablage in den Schlüsselbund und leert die Zwischenablage."))
@@ -441,7 +518,7 @@ struct TasksSettings: View {
         await run(["tasks", "save"], stdin: text)
     }
 
-    private func saveTask(_ t: ScheduledTask) async {
+    private func saveTask(_ t: ScheduledTask, afterFail: Bool) async {
         guard let s = status else { return }
         var t = t, tasks = s.tasks
         if t.id.isEmpty {
@@ -453,6 +530,8 @@ struct TasksSettings: View {
         } else if let i = tasks.firstIndex(where: { $0.id == t.id }) { tasks[i] = t }
         else { tasks.append(t) }
         await save(blocks: s.blocks, tasks: tasks)
+        // Only now: the id is final, and "Cancel" or a refused save changes nothing.
+        if !failed { TaskTriggers.set(t.id, on: afterFail) }
     }
 
     private func saveBlock(_ b: TaskBlock) async {
@@ -485,6 +564,7 @@ struct TasksSettings: View {
         let deadline = Date().addingTimeInterval(300)   // wall clock: time asleep counts too
         while Date() < deadline {
             try? await Task.sleep(nanoseconds: 1_000_000_000)
+            if Task.isCancelled { return }
             guard Date() < deadline else { break }
             guard pb.changeCount != seen else { continue }
             seen = pb.changeCount
@@ -555,7 +635,14 @@ struct TaskEditor: View {
     let blocks: [TaskBlock]
     let repos: [String]
     let accounts: [TaskAccount]
-    let done: (ScheduledTask?) -> Void
+    let done: (ScheduledTask?, Bool) -> Void
+    @State private var afterFail: Bool
+
+    init(task: ScheduledTask, blocks: [TaskBlock], repos: [String], accounts: [TaskAccount], done: @escaping (ScheduledTask?, Bool) -> Void) {
+        _task = State(initialValue: task)
+        _afterFail = State(initialValue: !task.id.isEmpty && TaskTriggers.enabled().contains(task.id))
+        self.blocks = blocks; self.repos = repos; self.accounts = accounts; self.done = done
+    }
 
     private static let day: DateFormatter = {
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX"); return f
@@ -581,21 +668,26 @@ struct TaskEditor: View {
             task.schedule = s
         })
     }
-    private var valid: Bool {
+    /// What "Save" still waits for, nil when the task can be saved.
+    private var missingText: String? {
         let s = task.schedule
-        let whenOK: Bool
-        switch s.kind {
-        case "once": whenOK = s.date != nil && s.at != nil
-        case "weekly": whenOK = (s.days ?? []).count == 1
-        default: whenOK = !(s.days ?? []).isEmpty
+        var out: [String] = []
+        if task.repo.range(of: "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", options: .regularExpression) == nil {
+            out.append(L("a repo as owner/name", "ein Repo als owner/name"))
         }
-        return task.repo.range(of: "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", options: .regularExpression) != nil && !task.blocks.isEmpty && whenOK
+        if task.blocks.isEmpty { out.append(L("a block", "ein Baustein")) }
+        switch s.kind {
+        case "once": if s.date == nil || s.at == nil { out.append(L("a date", "ein Datum")) }
+        case "weekly": if (s.days ?? []).count != 1 { out.append(L("one day", "ein Tag")) }
+        default: if (s.days ?? []).isEmpty { out.append(L("a day", "ein Tag")) }
+        }
+        return out.isEmpty ? nil : L("Still needed: ", "Es fehlt: ") + out.joined(separator: ", ")
     }
 
     private var timePickers: some View {
         HStack {
             Picker(L("At", "Um"), selection: hour) { ForEach(0..<24, id: \.self) { Text(String(format: "%02d", $0)).tag($0) } }.fixedSize()
-            Picker(":", selection: minute) { ForEach(Array(stride(from: 0, to: 60, by: 5)), id: \.self) { Text(String(format: "%02d", $0)).tag($0) } }.fixedSize()
+            Picker(":", selection: minute) { ForEach(TaskRules.minutes(with: minute.wrappedValue), id: \.self) { Text(String(format: "%02d", $0)).tag($0) } }.fixedSize()
             Text(L("local time", "Ortszeit")).font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -636,7 +728,7 @@ struct TaskEditor: View {
                 HStack {
                     Button(L("Friday 16:00", "Freitag 16 Uhr")) { task.schedule = TaskPresets.fridayAfternoon(task.schedule) }.buttonStyle(.link)
                     Toggle(L("Also after a failed deploy of this repo", "Auch nach einem fehlgeschlagenen Deploy dieses Repos"),
-                           isOn: Binding(get: { TaskTriggers.enabled().contains(task.id) }, set: { TaskTriggers.set(task.id, on: $0) }))
+                           isOn: $afterFail)
                         .help(L("Sends the task when a deploy of this repo fails, at most once every 6 hours. The task opens pull requests; nothing is deployed.",
                                 "Schickt die Aufgabe, wenn ein Deploy dieses Repos fehlschlägt, höchstens alle 6 Stunden. Die Aufgabe öffnet Pull Requests; nichts wird deployt."))
                 }
@@ -644,9 +736,14 @@ struct TaskEditor: View {
                 case "once":
                     DatePicker(L("On", "Am"), selection: date, displayedComponents: .date)
                     timePickers
+                    if TaskRules.isPast(date: task.schedule.date, at: task.schedule.at) {
+                        Label(L("This time has passed: a one-time task sent nothing before now will not be sent later.",
+                                "Dieser Zeitpunkt ist vorbei: eine einmalige Aufgabe geht dann womöglich nie raus."), systemImage: "exclamationmark.triangle")
+                            .font(.caption).foregroundStyle(.orange)
+                    }
                 case "hourly":
                     Picker(L("Minutes past the hour", "Minuten nach der vollen Stunde"), selection: Binding(get: { task.schedule.minute ?? 0 }, set: { task.schedule.minute = $0 })) {
-                        ForEach(Array(stride(from: 0, to: 60, by: 5)), id: \.self) { Text(String(format: ":%02d", $0)).tag($0) }
+                        ForEach(TaskRules.minutes(with: task.schedule.minute ?? 0), id: \.self) { Text(String(format: ":%02d", $0)).tag($0) }
                     }
                     dayToggles
                 case "weekly":
@@ -671,9 +768,10 @@ struct TaskEditor: View {
             }
             .formStyle(.grouped)
             HStack {
+                if let m = missingText { Text(m).font(.caption).foregroundStyle(.secondary) }
                 Spacer()
-                Button(L("Cancel", "Abbrechen"), role: .cancel) { done(nil) }.keyboardShortcut(.cancelAction)
-                Button(L("Save", "Sichern")) { done(task) }.keyboardShortcut(.defaultAction).disabled(!valid)
+                Button(L("Cancel", "Abbrechen"), role: .cancel) { done(nil, afterFail) }.keyboardShortcut(.cancelAction)
+                Button(L("Save", "Sichern")) { done(task, afterFail) }.keyboardShortcut(.defaultAction).disabled(missingText != nil)
             }
         }
         .padding()
@@ -681,25 +779,83 @@ struct TaskEditor: View {
     }
 }
 
-/// One prompt block: a name and its text.
+/// One prompt block: a name and its text. "Cancel" keeps changed text as a draft, so Esc loses nothing.
 struct TaskBlockEditor: View {
-    @State var block: TaskBlock
+    /// Unsaved edits by block id ("" = a new block), for as long as the app runs.
+    @MainActor static var drafts: [String: TaskBlock] = [:]
+
+    @State private var block: TaskBlock
+    @State private var restored: Bool
+    let original: TaskBlock
     let done: (TaskBlock?) -> Void
+
+    @MainActor init(block: TaskBlock, done: @escaping (TaskBlock?) -> Void) {
+        let draft = Self.drafts[block.id]
+        _block = State(initialValue: draft ?? block)
+        _restored = State(initialValue: draft != nil)
+        original = block
+        self.done = done
+    }
+
+    private var missingText: String? {
+        var out: [String] = []
+        if block.name.trimmingCharacters(in: .whitespaces).isEmpty { out.append(L("a name", "ein Name")) }
+        if block.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { out.append(L("a text", "ein Text")) }
+        return out.isEmpty ? nil : L("Still needed: ", "Es fehlt: ") + out.joined(separator: ", ")
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(block.id.isEmpty ? L("New prompt block", "Neuer Prompt-Baustein") : L("Prompt block", "Prompt-Baustein")).font(.headline)
+            if restored {
+                HStack {
+                    Text(L("Your unsaved text is back.", "Dein ungesicherter Text ist wieder da.")).font(.caption).foregroundStyle(.secondary)
+                    Button(L("Discard it", "Verwerfen")) { block = original; restored = false; Self.drafts[original.id] = nil }
+                        .buttonStyle(.link).font(.caption)
+                }
+            }
             TextField(L("Name", "Name"), text: $block.name).textFieldStyle(.roundedBorder)
             TextEditor(text: $block.text).font(.body).frame(minHeight: 220)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
             HStack {
+                if let m = missingText { Text(m).font(.caption).foregroundStyle(.secondary) }
                 Spacer()
-                Button(L("Cancel", "Abbrechen"), role: .cancel) { done(nil) }.keyboardShortcut(.cancelAction)
-                Button(L("Save", "Sichern")) { done(block) }.keyboardShortcut(.defaultAction)
-                    .disabled(block.name.trimmingCharacters(in: .whitespaces).isEmpty || block.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button(L("Cancel", "Abbrechen"), role: .cancel) {
+                    Self.drafts[original.id] = block == original ? nil : block
+                    done(nil)
+                }.keyboardShortcut(.cancelAction)
+                Button(L("Save", "Sichern")) { Self.drafts[original.id] = nil; done(block) }.keyboardShortcut(.defaultAction)
+                    .disabled(missingText != nil)
             }
         }
         .padding()
         .frame(width: 560)
+    }
+}
+
+/// What an import would add; nothing is changed until "Import".
+private struct TasksImportPreview: View {
+    let blocks: [TaskBlock]
+    let tasks: [ScheduledTask]
+    let done: (Bool) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L("Import tasks", "Aufgaben importieren")).font(.headline)
+            Text(L("New here (added next to what you have; tasks come switched off):",
+                   "Neu (kommt zu deinen dazu; Aufgaben kommen ausgeschaltet):")).font(.caption).foregroundStyle(.secondary)
+            List {
+                ForEach(blocks) { b in Label(b.name, systemImage: "text.alignleft") }
+                ForEach(tasks) { t in Label(Demo.mask(t.repo) + " · " + TasksSettings.scheduleText(t.schedule), systemImage: "clock") }
+            }
+            .frame(minHeight: 180)
+            HStack {
+                Spacer()
+                Button(L("Cancel", "Abbrechen"), role: .cancel) { done(false) }.keyboardShortcut(.cancelAction)
+                Button(L("Import", "Importieren")) { done(true) }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding()
+        .frame(width: 460)
     }
 }

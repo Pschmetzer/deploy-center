@@ -167,6 +167,15 @@ struct CoolingCard: View {
                    "Ohne → mit Pad, Mediane bei ähnlicher Last. Stell den Schalter um, wann immer du den Mac aufs Pad stellst oder runternimmst; die ersten 10 Minuten danach zählen nicht. Ein grober Vergleich: Raumtemperatur, Laden und Deckel ändern ihn auch."))
                 .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
-        .task(id: perf.cpuCelsius) { bands = CoolingCompare.compare(CoolingLog.load()) }
+        // Up to 12 000 lines: read off the main thread, every few minutes, not on every temperature change.
+        .task(id: padOn) {
+            let file = CoolingLog.file
+            while !Task.isCancelled {
+                bands = await Task.detached(priority: .utility) {
+                    CoolingCompare.compare((try? String(contentsOf: file, encoding: .utf8)).map(CoolingLog.load(text:)) ?? [])
+                }.value
+                try? await Task.sleep(nanoseconds: 180_000_000_000)
+            }
+        }
     }
 }

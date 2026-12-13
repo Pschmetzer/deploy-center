@@ -181,11 +181,13 @@ enum SessionControlText {
         return Notify.quiet(hour: calendar.component(.hour, from: now), from: q.from, to: q.to)
     }
 
-    /// "5 min", "40 s", "2 h"
+    /// "5 min", "40 s", "2 h", "1 h 59 min", "3 d"
     static func span(_ s: Int) -> String {
         if s < 90 { return "\(s) s" }
         if s < 5400 { return "\(s / 60) min" }
-        return "\(s / 3600) h"
+        if s >= 86_400 { return L("\(s / 86_400) d", "\(s / 86_400) T") }
+        let rest = s % 3600 / 60
+        return rest == 0 ? "\(s / 3600) h" : "\(s / 3600) h \(rest) min"
     }
 
     static func state(_ s: ControlSession) -> String {
@@ -1209,7 +1211,18 @@ final class SessionControlStore: ObservableObject {
     @Published private(set) var failed: String?
     /// When the list on screen was read.
     @Published private(set) var loadedAt: Date?
-    @Published private(set) var message: String?
+    @Published private(set) var message: String? {
+        didSet {
+            messageTimer?.cancel()
+            guard message != nil else { return }
+            messageTimer = Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+                if !Task.isCancelled { self?.message = nil }
+            }
+        }
+    }
+    private var messageTimer: Task<Void, Never>?
+    func clearMessage() { message = nil }
     /// The last message sent to each session in this run of the app (IDEEN-19 6); only in memory.
     /// The step count of a session when the last message went to it (IDEEN-28 1).
     @Published private(set) var sentTools: [String: Double] = [:]
@@ -1347,15 +1360,19 @@ final class SessionControlStore: ObservableObject {
         }
     }
 
+    /// Quiet hours or the hour of pause: nothing is marked as seen then, so it is told afterwards.
+    private func blocked(_ d: UserDefaults) -> Bool {
+        SessionControlText.isQuiet(d) || SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date())
+    }
+
     /// The first look is the silent baseline, so what already hangs at launch is not announced.
     private func tell(_ s: [ControlSession]) {
         let d = UserDefaults.standard
         let first = d.object(forKey: seenKey) == nil
-        if !first && SessionControlText.isQuiet(d) { return }   // a hang that lasts is told after them
+        if !first && blocked(d) { return }   // a hang that lasts is told after them
         let r = SessionControlText.newlyStuck(s, seen: Set(d.stringArray(forKey: seenKey) ?? []))
         d.set(Array(r.keep), forKey: seenKey)
-        guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true,
-              !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
+        guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true else { return }
         for x in SessionControlText.unmuted(r.announce, muted: muted) {
             Notify.remind(L("A Claude Code session hangs", "Eine Claude-Code-Sitzung hängt"),
                           "\(shownName(x)): \(x.reason.map(SessionControlText.reasonText) ?? SessionControlText.state(x))",
@@ -1371,11 +1388,10 @@ final class SessionControlStore: ObservableObject {
     private func tellAsking(_ s: [ControlSession]) {
         let d = UserDefaults.standard, key = "sessionControlAskingSeen"
         let first = d.object(forKey: key) == nil
-        if !first && SessionControlText.isQuiet(d) { return }
+        if !first && blocked(d) { return }
         let r = SessionControlText.newlyAsking(s, seen: Set(d.stringArray(forKey: key) ?? []))
         d.set(Array(r.keep), forKey: key)
-        guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true,
-              !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
+        guard !first, d.object(forKey: "sessionNotifications") as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true else { return }
         for x in SessionControlText.unmuted(r.announce, muted: muted) {
             Notify.remind(L("A Claude Code session waits for your answer", "Eine Claude-Code-Sitzung wartet auf deine Antwort"),
                           L("\(shownName(x)): a permission question is open. Answer it in its terminal.",
@@ -1389,10 +1405,10 @@ final class SessionControlStore: ObservableObject {
     /// "shop has waited 15 min for you": once per wait, only when switched on (off at first).
     private func tellLongWaiting(_ s: [ControlSession], muted: Set<String>) {
         let r = SessionControlText.newlyLongWaiting(s, seen: waitSeen, muted: muted)
-        waitSeen = r.keep
         let d = UserDefaults.standard
-        guard !SessionControlText.isQuiet(d), d.bool(forKey: SessionControlText.longWaitNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true,
-              !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
+        if waitSeen != nil && blocked(d) { return }
+        waitSeen = r.keep
+        guard !blocked(d), d.bool(forKey: SessionControlText.longWaitNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true else { return }
         for x in r.announce {
             Notify.remind(L("A Claude Code session waits for you", "Eine Claude-Code-Sitzung wartet auf dich"),
                           L("\(shownName(x)) has waited 15 minutes for a message.", "\(shownName(x)) wartet seit 15 Minuten auf eine Nachricht."),
@@ -1405,10 +1421,10 @@ final class SessionControlStore: ObservableObject {
     /// "Claude Code sessions use over 8 GB": once per crossing, only when switched on (off at first).
     private func tellMemory(_ live: [ControlSession]) {
         let r = SessionControlText.memoryCrossed(was: memoryWasHeavy, now: SessionControlText.memoryHeavy(live))
-        memoryWasHeavy = r.heavy
         let d = UserDefaults.standard
-        guard !SessionControlText.isQuiet(d), r.announce, d.bool(forKey: SessionControlText.memoryNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true,
-              !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
+        if r.announce && blocked(d) { return }
+        memoryWasHeavy = r.heavy
+        guard r.announce, d.bool(forKey: SessionControlText.memoryNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true else { return }
         Notify.remind(L("Claude Code sessions use a lot of memory", "Claude-Code-Sitzungen brauchen viel Speicher"),
                       L("Together over 8 GB. A session you no longer need frees memory.",
                         "Zusammen über 8 GB. Eine Sitzung, die du nicht mehr brauchst, gibt Speicher frei."),
@@ -1420,10 +1436,10 @@ final class SessionControlStore: ObservableObject {
     /// "shop is done": one notification when a session ends, only when switched on (off at first); not for muted ones.
     private func tellEnded(_ s: [ControlSession], muted: Set<String>) {
         let r = SessionControlText.newlyEnded(s, seen: liveSeen, muted: muted)
-        liveSeen = r.keep
         let d = UserDefaults.standard
-        guard !SessionControlText.isQuiet(d), d.bool(forKey: SessionControlText.endedNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true,
-              !SessionControlText.isPaused(until: d.double(forKey: SessionControlText.pauseKey), now: Date()) else { return }
+        if let seen = liveSeen, blocked(d) { liveSeen = seen.union(r.keep); return }
+        liveSeen = r.keep
+        guard !blocked(d), d.bool(forKey: SessionControlText.endedNotifyKey), d.object(forKey: "sessionNotifications") as? Bool ?? true else { return }
         for x in r.announce {
             Notify.remind(L("A Claude Code session has ended", "Eine Claude-Code-Sitzung ist beendet"),
                           L("\(shownName(x)) is done.", "\(shownName(x)) ist fertig."),
@@ -1450,17 +1466,18 @@ final class SessionControlStore: ObservableObject {
     }
 
     /// One message to every waiting session (IDEEN-21 4), after a question that names them; one by one.
-    func sendAll(_ targets: [ControlSession], text: String) async {
-        guard !targets.isEmpty else { return }
+    /// False when nothing was sent (cancelled): the sheet keeps the text as a draft then.
+    @discardableResult func sendAll(_ targets: [ControlSession], text: String) async -> Bool {
+        guard !targets.isEmpty else { return false }
         let q = SessionControlText.allQuestion(targets)
         let a = NSAlert()
         a.messageText = q.title; a.informativeText = q.info
         a.addButton(withTitle: L("Cancel", "Abbrechen"))
         a.addButton(withTitle: L("Send to all", "An alle senden"))
         NSApp.activate(ignoringOtherApps: true)
-        guard a.runModal() == .alertSecondButtonReturn else { return }
-        // Also here, not only in the callers: a key-like text never goes to many sessions unasked.
-        if SessionControlText.looksSecret(text) && !Self.confirmSecret() { return }
+        guard a.runModal() == .alertSecondButtonReturn else { return false }
+        // Here and only here: a key-like text never goes to many sessions unasked.
+        if SessionControlText.looksSecret(text) && !Self.confirmSecret() { return false }
         var failed: [(String, String)] = []
         for s in targets {
             if await !send(s, text: text, reread: false) { failed.append((Demo.mask(s.folder), message ?? "")) }
@@ -1468,6 +1485,7 @@ final class SessionControlStore: ObservableObject {
         message = SessionControlText.sendAllSummary(total: targets.count, failed: failed)
         // One read for the whole round, not one after each session.
         await refresh()
+        return true
     }
 
     /// Asks every stuck session to stop and report (IDEEN-26 3), after one question that names them all.
@@ -1583,6 +1601,8 @@ struct SessionControlView: View {
     @State private var limitsError: String?
     /// The sheet for one message to all waiting sessions (IDEEN-21 4).
     @State private var composingAll = false
+    /// The draft slot of the message to all waiting sessions, next to the ones per session.
+    static let allDraft = "all-waiting"
     /// Only the sessions that hang (IDEEN-18 5); remembered.
     @AppStorage("sessionControlOnlyStuck") private var onlyStuck = false
     /// Only the waiting sessions (IDEEN-22 5); one of the two switches at a time.
@@ -1679,7 +1699,7 @@ struct SessionControlView: View {
                                 "Öffnet die Nachricht an die Sitzung, die am längsten wartet (⌘J); gesendet wird erst mit Senden"))
                 }
                 if SessionControlText.waitingTargets(store.live).count >= 2 {
-                    Button(L("Message all waiting …", "Allen wartenden schreiben …")) { text = ""; composingAll = true }
+                    Button(L("Message all waiting …", "Allen wartenden schreiben …")) { text = drafts[Self.allDraft] ?? ""; composingAll = true }
                         .controlSize(.small)
                         .help(L("One message to every waiting session; asks first and names them", "Eine Nachricht an jede wartende Sitzung; fragt vorher und nennt sie"))
                 }
@@ -1697,32 +1717,20 @@ struct SessionControlView: View {
                         Button { pausedUntil = 0 } label: { Label(p, systemImage: "bell.slash") }
                             .controlSize(.small)
                             .help(L("Click to turn the notifications of the sessions back on", "Klicken schaltet die Mitteilungen der Sitzungen wieder ein"))
-                    } else {
-                        Button { pausedUntil = ctx.date.timeIntervalSince1970 + 3600 } label: { Image(systemName: "bell.slash") }
-                            .controlSize(.small)
-                            .help(L("Pause the notifications of the sessions for an hour", "Mitteilungen der Sitzungen eine Stunde pausieren"))
-                            .accessibilityLabel(L("Pause notifications for an hour", "Mitteilungen eine Stunde pausieren"))
                     }
                 }
-                Button { store.testNotification() } label: { Image(systemName: "bell.badge") }
-                    .controlSize(.small)
-                    .help(L("Send a test notification, to see whether macOS shows those of the sessions",
-                            "Eine Test-Mitteilung senden, um zu sehen, ob macOS die der Sitzungen zeigt"))
-                    .accessibilityLabel(L("Test notification", "Test-Mitteilung"))
-                Toggle(isOn: $longWaitNotify) { Image(systemName: "hourglass") }
-                    .toggleStyle(.button).controlSize(.small)
-                    .help(L("A reminder when a session has waited 15 minutes for a message (once per wait, not for muted ones)",
-                            "Eine Erinnerung, wenn eine Sitzung seit 15 Minuten auf eine Nachricht wartet (einmal je Warten, nicht für stumm geschaltete)"))
-                    .accessibilityLabel(L("Remind me of waiting sessions", "An wartende Sitzungen erinnern"))
-                Toggle(isOn: $endedNotify) { Image(systemName: "flag.checkered") }
-                    .toggleStyle(.button).controlSize(.small)
-                    .help(L("A notification when a session ends (not for muted ones)", "Eine Mitteilung, wenn eine Sitzung endet (nicht für stumm geschaltete)"))
-                    .accessibilityLabel(L("Tell me when a session ends", "Melden, wenn eine Sitzung endet"))
-                Toggle(isOn: $memoryNotify) { Image(systemName: "memorychip") }
-                    .toggleStyle(.button).controlSize(.small)
-                    .help(L("A notification when all sessions together go over 8 GB (once each time)",
-                            "Eine Mitteilung, wenn alle Sitzungen zusammen über 8 GB kommen (einmal je Mal)"))
-                    .accessibilityLabel(L("Tell me about high memory", "Bei viel Speicher melden"))
+                Menu {
+                    Toggle(L("Remind me of waiting sessions (15 minutes, once)", "An wartende Sitzungen erinnern (15 Minuten, einmal)"), isOn: $longWaitNotify)
+                    Toggle(L("Tell me when a session ends", "Melden, wenn eine Sitzung endet"), isOn: $endedNotify)
+                    Toggle(L("Tell me about high memory (over 8 GB together)", "Bei viel Speicher melden (zusammen über 8 GB)"), isOn: $memoryNotify)
+                    Divider()
+                    Button(L("Pause notifications for an hour", "Mitteilungen eine Stunde pausieren")) { pausedUntil = Date().timeIntervalSince1970 + 3600 }
+                    Button(L("Send a test notification", "Test-Mitteilung senden")) { store.testNotification() }
+                } label: {
+                    Label(L("Notifications", "Mitteilungen"), systemImage: "bell")
+                }
+                .controlSize(.small).fixedSize()
+                .help(L("Which notifications the sessions send; muted sessions send none", "Welche Mitteilungen die Sitzungen senden; stumm geschaltete keine"))
                 if store.live.count > 1 {
                     Picker(L("Sort", "Sortieren"), selection: $sortOrder) {
                         Text(L("By folder", "Nach Ordner")).tag("folder")
@@ -1773,6 +1781,13 @@ struct SessionControlView: View {
                         .toggleStyle(.button).controlSize(.small)
                         .help(L("Hide sessions that did nothing for over 2 hours and wait for nothing; pinned ones stay",
                                 "Sitzungen ausblenden, die seit über 2 Stunden nichts getan haben und auf nichts warten; angeheftete bleiben"))
+                }
+            }
+            if let m = store.message {
+                HStack {
+                    Text(m).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                    Button { store.clearMessage() } label: { Image(systemName: "xmark") }.buttonStyle(.borderless)
+                        .accessibilityLabel(L("Hide message", "Meldung ausblenden"))
                 }
             }
             if store.live.count > 1 || !search.isEmpty {
@@ -1837,11 +1852,14 @@ struct SessionControlView: View {
                                 Button(L("Show them", "Zeigen")) { hideQuiet = false }.controlSize(.small)
                             }
                         }
-                        if shown.isEmpty && !search.isEmpty {
-                            Text(L("No session matches the search.", "Keine Sitzung passt zur Suche.")).foregroundStyle(.secondary)
-                        }
-                        if onlyStuck && store.stuckCount == 0 {
-                            Text(L("No session hangs.", "Keine Sitzung hängt.")).foregroundStyle(.secondary)
+                        if shown.isEmpty && quiet.hidden == 0 && !store.live.isEmpty {
+                            VStack(spacing: 6) {
+                                Text(onlyStuck && store.stuckCount == 0 ? L("No session hangs.", "Keine Sitzung hängt.")
+                                     : L("No session matches the search and filters.", "Keine Sitzung passt zu Suche und Filtern.")).foregroundStyle(.secondary)
+                                Button(L("Reset filters", "Filter zurücksetzen")) {
+                                    search = ""; onlyStuck = false; onlyWaitingOn = false; originFilter = ""; onlyPinnedOn = false
+                                }.controlSize(.small)
+                            }
                         }
                     }
                 }
@@ -1911,7 +1929,6 @@ struct SessionControlView: View {
                     .foregroundStyle(.secondary).opacity(0.7)
                 }
             }
-            if let m = store.message { Text(m).font(.caption).foregroundStyle(.secondary) }
             Text(L("Messages are plain text the session reads at its next step. Nothing here approves a permission prompt.",
                    "Nachrichten sind Text, den die Sitzung beim nächsten Schritt liest. Hier wird keine Berechtigungsabfrage bestätigt."))
                 .font(.caption).foregroundStyle(.secondary)
@@ -1992,14 +2009,16 @@ struct SessionControlView: View {
                 }
                 HStack {
                     Spacer()
-                    Button(L("Cancel", "Abbrechen")) { composingAll = false }.keyboardShortcut(.cancelAction)
+                    Button(L("Cancel", "Abbrechen")) {
+                        drafts = SessionControlText.keepDraft(text, for: Self.allDraft, in: drafts); composingAll = false
+                    }.keyboardShortcut(.cancelAction)
                     Button(L("Send …", "Senden …")) {
                         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if SessionControlText.looksSecret(t) && !confirmSecret() { return }
                         composingAll = false
                         let targets = SessionControlText.waitingTargets(store.live)
-                        if !t.isEmpty { Task { await store.sendAll(targets, text: t) } }
-                    }.keyboardShortcut(.defaultAction).disabled(!SessionControlText.canSend(text))
+                        drafts = SessionControlText.keepDraft("", for: Self.allDraft, in: drafts)
+                        if !t.isEmpty { Task { if !(await store.sendAll(targets, text: t)) { drafts = SessionControlText.restoreDraft(t, for: Self.allDraft, in: drafts) } } }
+                    }.keyboardShortcut(.return, modifiers: .command).help(L("Send (⌘↩)", "Senden (⌘↩)")).disabled(!SessionControlText.canSend(text))
                 }
             }.padding(16).frame(width: 420)
         }
@@ -2063,7 +2082,7 @@ struct SessionControlView: View {
                         drafts = SessionControlText.keepDraft("", for: s.session, in: drafts)
                         // A refused message (too long, no inbox) comes back as the draft, so the text is not lost.
                         if !t.isEmpty { Task { if !(await store.send(s, text: t)) { drafts = SessionControlText.restoreDraft(t, for: s.session, in: drafts) } } }
-                    }.keyboardShortcut(.defaultAction).disabled(!SessionControlText.canSend(text))
+                    }.keyboardShortcut(.return, modifiers: .command).help(L("Send (⌘↩)", "Senden (⌘↩)")).disabled(!SessionControlText.canSend(text))
                 }
             }.padding(16).frame(width: 420)
             .task {
