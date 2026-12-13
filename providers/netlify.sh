@@ -60,7 +60,7 @@ netlify_hooks_file() {
   echo "$f"
 }
 # Change the hooks file with a jq filter; it stays 0600 because the hook URLs are secrets.
-# A mkdir lock: two runs at once (a list refresh and an autodeploy-off) must not lose each
+# Under file_lock: two runs at once (a list refresh and an autodeploy-off) must not lose each
 # other's change. A lock older than a minute is a crashed run's.
 netlify_hooks_edit() {
   local f tmp rc=0; f="$(netlify_hooks_file)"
@@ -127,7 +127,10 @@ netlify_call() {
     *) key="$(netlify_key)" || return 1; url="$NETLIFY_API$path" ;;
   esac
   local args=(-sS --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
-  [ -n "$body" ] && args+=(-H "Content-Type: application/json" --data "$body")
+  # The body from a 0600 file, like http_call: not an argument `ps` shows.
+  local bodyf=""
+  if [ -n "$body" ]; then bodyf="$(mktemp)"; chmod 600 "$bodyf"; printf '%s' "$body" > "$bodyf"
+    args+=(-H "Content-Type: application/json" --data-binary "@$bodyf"); fi
   # The URL and the token go to curl on stdin (-K -), never as arguments: a build hook URL is a secret
   # (anyone with it can start a build) and `ps` shows every argument. A quote or line break in either
   # must not add a directive of its own, so both are escaped (and a line break refused).
@@ -153,7 +156,7 @@ netlify_call() {
   [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
   # The doctor asks for the headers (rate limit) with NETLIFY_HEADERS=<file>.
   [ -z "${NETLIFY_HEADERS:-}" ] || cp "$hdr" "$NETLIFY_HEADERS" 2>/dev/null || true
-  rm -f "$err" "$hdr"
+  rm -f "$err" "$hdr" ${bodyf:+"$bodyf"}
   if [[ "$code" != 2* ]]; then
     local hint="" fix="deploys netlify set-key" msg
     [ -n "${NETLIFY_AUTH_TOKEN:-}" ] && fix="check NETLIFY_AUTH_TOKEN in the environment"
@@ -203,10 +206,8 @@ netlify_id_of() {
 # A site id (a UUID, what watch passes every 6 s) as it is, without reading every site again.
 # Not for _has: there "exists" must be asked, and a UUID could be another provider's.
 netlify_id_fast() {
-  case "$1" in
-    [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*-*-*) echo "$1" ;;
-    *) netlify_id_of "$1" ;;
-  esac
+  # The whole UUID, as the strict check of _id_of: the loose glob let any text (/../) into an API path.
+  if [[ "$1" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then echo "$1"; else netlify_id_of "$1"; fi
 }
 
 # jq definitions shared by the readers below.
@@ -267,7 +268,7 @@ netlify_rule_in_repo() {
 # noun, defaultOn, keyEnv (an array), keychain, caps (docs/PROVIDERS.md). Off by default.
 netlify_meta() {
   # printf, not jq: deploys reads it without jq (doctor, meta_str, key_of).
-  printf '{"id":"netlify","label":"Netlify","noun":"site","defaultOn":false,"keyEnv":["NETLIFY_AUTH_TOKEN"],"keychain":"%s","caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":false,"preview":false}}\n' "$NETLIFY_KEYCHAIN"
+  printf '{"id":"netlify","label":"Netlify","noun":"site","defaultOn":false,"keyEnv":["NETLIFY_AUTH_TOKEN"],"keychain":"%s","onDryRun":true,"caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":false,"preview":false}}\n' "$NETLIFY_KEYCHAIN"
 }
 
 # Usable without asking anyone: tools there and a token found (not checked against Netlify).
@@ -352,6 +353,30 @@ netlify_json() {
 
 # netlify_off <site> [--rule-added]: build hook + the netlify.toml step. --rule-added records the
 # rule by hand for repos gh cannot read (GitLab, Bitbucket, a private repo without access).
+# netlify_on <site>|--all [--dry-run]: take our build hook away again. The ignore rule lives in the repo's
+# netlify.toml, which only you can change: the step is named.
+# shellcheck source=../lib/onmany.sh
+declare -F on_many >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+netlify_on() { on_many netlify "Netlify" netlify_on_one "$(jq -r 'keys[]' "$(netlify_hooks_file)" 2>/dev/null)" "$@"; }
+netlify_on_one() {
+  local site="$1" id rec hook repo ref base rule
+  id="$(netlify_id_of "$site")" || die "Netlify site $site not found"
+  rec="$(jq -c --arg id "$id" '.[$id] // empty' "$(netlify_hooks_file)")"
+  [ -n "$rec" ] || { echo "Netlify: $site was not switched off by this tool; nothing to do."; return 0; }
+  hook="$(printf '%s' "$rec" | jq -r '.hookId // empty')"
+  case "$hook" in *[!A-Za-z0-9_-]*) hook="" ;; esac
+  [ -z "$hook" ] || netlify_call DELETE "/sites/$id/build_hooks/$hook" >/dev/null || die "Netlify: could not remove the build hook of $site"
+  repo="$(printf '%s' "$rec" | jq -r '.repo // "the repo"')"; ref="$(printf '%s' "$rec" | jq -r '.ref // "main"')"; base="$(printf '%s' "$rec" | jq -r '.base // ""')"
+  rule="$(printf '%s' "$rec" | jq -r '.rule == true')"
+  netlify_hooks_edit --arg id "$id" 'del(.[$id])' || die "Netlify: could not update the hooks file"
+  echo "Netlify: the build hook of $site is removed."
+  if [ "$rule" = true ]; then
+    echo "One step left: remove this line from ${base:+$base/}netlify.toml in $repo ($ref), or pushes are still skipped:"
+    echo "    $NETLIFY_IGNORE_LINE"
+  fi
+}
+netlify_cli_autodeploy_on() { netlify_on "$@"; }
+
 netlify_off() {
   # --all (docs/PROVIDERS.md): every site, one by one. One that fails does not stop the rest;
   # they are counted and the exit code says so. The list first, on its own: a failed read stops here.
@@ -590,7 +615,7 @@ netlify_logs() {
   shift
   # `deploys logs` calls <site> <lines> <deployId>, positional; --id <deploy> works too.
   while [ $# -gt 0 ]; do case "$1" in
-    --id) d="${2:-}"; shift 2 ;;
+    --id) [ $# -ge 2 ] || die "--id needs a deploy id"; d="$2"; shift 2 ;;
     -*) die "Unknown option $1. Usage: netlify_logs <site> [lines] [deployId | --id <deploy>]" ;;
     ''|*[!0-9]*) d="$1"; shift ;;
     *) shift ;;

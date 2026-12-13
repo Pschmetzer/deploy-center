@@ -164,7 +164,7 @@ amp_jobs() { amp_aws amplify list-jobs --app-id "$1" --branch-name "$2" --max-it
 # keyEnv is empty: DEPLOYS_AMPLIFY_PROFILE names an aws CLI profile, not a key (profileEnv).
 # printf, not jq: deploys reads it without jq (doctor, meta_str, key_of).
 amplify_meta() {
-  printf '%s\n' '{"id":"amplify","name":"amplify","label":"AWS Amplify Hosting","noun":"app","defaultOn":false,"default":false,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":true},"keyEnv":[],"profileEnv":"DEPLOYS_AMPLIFY_PROFILE","keychain":"deploy-center-amplify","needs":"aws CLI","billing":"build minutes ($0.01 per minute on the standard build instance)"}'
+  printf '%s\n' '{"id":"amplify","name":"amplify","label":"AWS Amplify Hosting","noun":"app","defaultOn":false,"default":false,"onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":true},"keyEnv":[],"profileEnv":"DEPLOYS_AMPLIFY_PROFILE","keychain":"deploy-center-amplify","needs":"aws CLI","billing":"build minutes ($0.01 per minute on the standard build instance)"}'
 }
 
 # Ready when the aws CLI is there and Amplify was chosen: a profile in DEPLOYS_AMPLIFY_PROFILE or
@@ -307,7 +307,10 @@ amp_off_edit() {
   jq "$@" "$AMP_OFF_FILE" > "$tmp" && mv "$tmp" "$AMP_OFF_FILE" || { rm -f "$tmp"; die "Could not write $AMP_OFF_FILE"; }
 }
 
-amplify_on() {
+# shellcheck source=../lib/onmany.sh
+declare -F on_many >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+amplify_on() { on_many amplify "Amplify" amplify_on_one "$(jq -r 'keys[]' "$AMP_OFF_FILE" 2>/dev/null)" "$@"; }
+amplify_on_one() {
   local got prev b
   amp_resolve "$1"
   got="$(amp_set_auto "$AMP_APP" "$AMP_BRANCH" --enable-auto-build)" || exit 1
@@ -430,7 +433,10 @@ amplify_cancel() {
 # The build a rollback without a target goes back to: the newest good build of another commit than the
 # live one, with the live one under .live. amplify_rollback_target and amplify_rollback share it.
 AMP_RB_PICK='[.[] | select(.status == "SUCCEED" and (.commitId // "") != "")] as $ok
-  | ($ok[0] // {}) as $live | [$ok[] | select(.commitId != $live.commitId)][0] // empty | . + {live:$live}'
+  | ($ok[0] // {}) as $live
+  # behind the first build of the live commit: a rollback rebuild must not lead back to the commit it left
+  | ([$ok | to_entries[] | select(.value.commitId == $live.commitId) | .key] | last // 0) as $o
+  | [$ok[$o:][] | select(.commitId != $live.commitId)][0] // empty | . + {live:$live}'
 
 # amplify_rollback_target <project>: the build a rollback rebuilds (reads only), as
 # {id (job id), sha, createdAt (epoch s), wasLive, liveId}. `deploys rollback --dry-run` shows it;

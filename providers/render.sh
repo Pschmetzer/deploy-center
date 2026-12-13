@@ -175,16 +175,17 @@ render_on() {
     [ "$bad" = 0 ] || die "$bad Render services could not be switched on (see above); the others are done"
     echo "Done. Every Render service deploys on push again."
   else
-    render_on_one "$(render_id_of "$target")" "$target"
+    id="$(render_id_of "$target")" || exit 1
+    render_on_one "$id" "$target"
   fi
 }
 render_cli_autodeploy_on() { render_on "$@"; }
 
 render_on_dry() {  # <service>|--all [--json]
-  local target="$1" list
+  local target="$1" list id
   [ -n "$target" ] || die "Give a service name or --all"
   if [ "$target" = --all ]; then list="$(render_services)" || exit 1
-  else list="$(render_call GET "/services/$(render_id_of "$target")" | jq -c '[.]')" || exit 1; fi
+  else id="$(render_id_of "$target")" || exit 1; list="$(render_call GET "/services/$id" | jq -c '[.]')" || exit 1; fi
   echo "$list" | jq -r --arg all "$target" '.[] | ('"$(render_auto)"') as $a
     | if $a == "off" then [.name, .id, "on", "auto-deploy On Commit"]
       elif $all == "--all" then empty else [.name, .id, "already", "auto-deploy is \($a)"] end | @tsv' \
@@ -202,7 +203,8 @@ render_off() {
     [ "$bad" = 0 ] || die "$bad Render services could not be switched off (see above); the others are done"
     echo "Done. No Render service deploys on push any more."
   else
-    render_off_one "$(render_id_of "$target")" "$target"
+    id="$(render_id_of "$target")" || exit 1
+    render_off_one "$id" "$target"
   fi
 }
 
@@ -348,7 +350,7 @@ render_latest() {
 render_cancel() {
   case "${1:-}" in ''|*[!A-Za-z0-9_-]*) die "Render: \"${1:-}\" is not a service id" ;; esac
   case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Render: \"${2:-}\" is not a deploy id" ;; esac
-  render_call POST "/services/${1:?service id}/deploys/${2:?deploy id}/cancel" '{}' | jq '{id, state:.status}'
+  render_call POST "/services/${1:?service id}/deploys/${2:?deploy id}/cancel" '{}' | jq "$RENDER_PHASE"'{id, state:.status, phase:(.status | rphase)}'
 }
 
 # Back to the deploy that was live before the current one.
@@ -358,7 +360,10 @@ render_rollback_target() {
   local id t
   id="$(render_id_of "${1:?service}")" || exit 1
   t="$(render_call GET "/services/$id/deploys?limit=20" | jq -c '[.[].deploy | select(.status=="live")][0] as $live | ($live.commit.id // "") as $cur
-      | [.[].deploy | select(.status=="deactivated" and ((.commit.id // "") != $cur))][0] as $t
+      # behind the oldest deploy of the live commit: after a rollback the newer, broken one is not a way back
+      | [.[].deploy] as $all
+      | ([$all | to_entries[] | select(if $cur == "" then .value.id == $live.id else (.value.commit.id // "") == $cur end) | .key] | last // 0) as $o
+      | [$all[$o:][] | select(.status=="deactivated" and ((.commit.id // "") != $cur))][0] as $t
       | if $t == null then empty else {id:$t.id, sha:($t.commit.id // null), createdAt:((($t.finishedAt // $t.createdAt // "") | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null)),
           wasLive:true, liveId:($live.id // null)} end')"
   [ -n "$t" ] || die "No earlier live deploy to roll back to"
@@ -373,7 +378,7 @@ render_rollback() {
     prev="$2"
   else prev="$(render_rollback_target "$1" | jq -r .id)" || exit 1; fi
   [ -n "$prev" ] || die "No earlier live deploy to roll back to"
-  render_call POST "/services/$id/rollback" "{\"deployId\":\"$prev\"}" | jq --arg s "$id" '{id, serviceId:$s, state:.status}'
+  render_call POST "/services/$id/rollback" "{\"deployId\":\"$prev\"}" | jq --arg s "$id" "$RENDER_PHASE"'{id, serviceId:$s, state:.status, phase:(.status | rphase)}'
 }
 
 # render_logs <service> <lines> [deployId]
@@ -417,7 +422,7 @@ render_logs() {
 }
 
 render_url() {
-  local svc; svc="$(render_call GET "/services/$(render_id_of "$1")")"
+  local svc id; id="$(render_id_of "$1")" || exit 1; svc="$(render_call GET "/services/$id")"
   if [ "${2:-}" = "--dashboard" ]; then echo "$svc" | jq -r '.dashboardUrl // empty'
   else echo "$svc" | jq -r '.serviceDetails.url // .dashboardUrl // empty'; fi
 }
@@ -446,8 +451,10 @@ render_key_source() {
 }
 
 render_doctor() {
-  local src k=false; src="$(render_key_source)"; [ "$src" = none ] || k=true
-  printf '{"renderKey":%s,"renderKeySource":"%s"}\n' "$k" "$src"
+  local src k=false ok=null; src="$(render_key_source)"; [ "$src" = none ] || k=true
+  # Asked once, as the other providers do: a key that is there is not yet a key that works.
+  if [ "$k" = true ]; then ok=false; ! ( render_call GET "/owners?limit=1" ) >/dev/null 2>&1 || ok=true; fi
+  printf '{"renderKey":%s,"renderKeySource":"%s","renderKeyOk":%s}\n' "$k" "$src" "$ok"
 }
 
 render_where() {
@@ -459,7 +466,8 @@ render_history() {
   local n="${2:-20}"
   [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
   [ "$n" -le 100 ] || n=100
-  render_call GET "/services/$(render_id_of "$1")/deploys?limit=$n" | jq -r 'def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end; def when: t | if . then strftime("%Y-%m-%d %H:%M") else null end; def took($a; $b): ($a | t) as $x | ($b | t) as $y | if $x and $y then "\($y - $x)s" else "" end;
+  local id; id="$(render_id_of "$1")" || exit 1
+  render_call GET "/services/$id/deploys?limit=$n" | jq -r 'def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end; def when: t | if . then strftime("%Y-%m-%d %H:%M") else null end; def took($a; $b): ($a | t) as $x | ($b | t) as $y | if $x and $y then "\($y - $x)s" else "" end;
     .[].deploy | [(.createdAt | when), .status, ((.commit.id // "")[0:7]), (.trigger // ""),
        (if .finishedAt then took(.createdAt; .finishedAt) else "" end)]
     | map(if . == "" or . == null then "-" else . end) | @tsv' \
@@ -485,7 +493,7 @@ render_cli_status() {
   local id
   case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Usage: deploys render status <service> <deploy id>" ;; esac
   id="$(render_id_of "${1:?Usage: deploys render status <service> <deploy id>}")" || exit 1
-  render_call GET "/services/$id/deploys/${2:?Usage: deploys render status <service> <deploy id>}" | jq '{id, state:.status}'
+  render_call GET "/services/$id/deploys/${2:?Usage: deploys render status <service> <deploy id>}" | jq "$RENDER_PHASE"'{id, state:.status, phase:(.status | rphase)}'
 }
 
 render_cli_forget_key() {

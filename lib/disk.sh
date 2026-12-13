@@ -306,6 +306,8 @@ disk_deps_old() {
       find "$repo" -maxdepth 4 \( -name .git -o -name .claude \) -prune -o -type d \( -name node_modules -o -name .next -o -name .turbo -o -name __pycache__ \) -prune ! -path $'*\n*' -print 2>/dev/null |
         while IFS= read -r d; do
           [ ! -L "$d" ] || continue
+          # A repo nested in this one is judged on its own (clean_recent above): its folders are not this repo's.
+          [ "$(git -C "${d%/*}" rev-parse --show-toplevel 2>/dev/null)" = "$rp" ] || continue
           git -C "$repo" check-ignore -q "${d#"$repo"/}" 2>/dev/null || continue
           [ -z "$(git -C "$repo" ls-files -- "${d#"$repo"/}" 2>/dev/null | head -n 1)" ] || continue
           printf '%s\n' "$d"
@@ -313,6 +315,22 @@ disk_deps_old() {
     done
   done < <(clean_cfg '.roots[]?')
   return 0
+}
+
+# Deletes the paths of disk_deps_old (stdin), each guarded against the clean root it is in (not against /, which
+# let any path through the containment check of disk_rm_guard).
+disk_deps_rm() {
+  local roots r e rc=0 done_
+  roots="$(clean_cfg '.roots[]?' | while IFS= read -r r; do r="${r/#\~/$HOME}"; [ -d "$r" ] && (cd "$r" && pwd -P); done)"
+  while IFS= read -r e; do
+    [ -n "$e" ] || continue; done_=""
+    while IFS= read -r r; do
+      [ -n "$r" ] || continue
+      if disk_rm_guard "$e" "$r"; then printf '%s\n' "$e" | disk_rm_list "$r" || rc=1; done_=1; break; fi
+    done <<<"$roots"
+    [ -n "$done_" ] || { echo "kept, not inside a clean root: $e"; rc=1; }
+  done
+  return "$rc"
 }
 
 # Deploy Center's own leftovers, and Node's compile cache. Prints one path per line.
@@ -448,7 +466,7 @@ disk_run_step() {  # disk_run_step <id>
     own-temp) disk_own_temp_rm ;;
     node-cache) disk_own_list node-cache | disk_rm_list "${TMPDIR:-/tmp}" ;;
     scan-mirrors) disk_own_list scan-mirrors | disk_rm_list "${SCAN_DIR:-${CONFIG_DIR:-$HOME/.config/deploys}/scan}/repos" ;;
-    deps) disk_deps_old | disk_rm_list / ;;
+    deps) disk_deps_old | disk_deps_rm ;;
     transcripts) disk_transcripts_retire ;;
     tmp) local old; old="$(disk_tmp_old)" || return 1
          printf '%s\n' "$old" | disk_rm_list "$(disk_tmpdir)" disk_tmp_still ;;

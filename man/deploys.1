@@ -197,7 +197,6 @@ No key is ever printed.
   deploys worktree\-deps <worktree>|\-\-hook   a worktree gets the main checkout's node_modules as an APFS clone (same lockfile, macOS)
   deploys control list|send|abort|clean|history [\-\-days 7] [\-\-summary]   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
   deploys slowbuilds [\-\-days 30] [\-\-threshold 40]   projects whose newest builds are much slower than usual (journal)
-  deploys report [\-\-week|\-\-month] [\-\-json|\-\-csv]   the week or the month: deploys, failures, build minutes, savings (journal)
   deploys settings export|import|list|backup|backups|diff   this Mac's settings in one file, without keys; dated backups
   deploys where                             config folder, version, key source, logins
   deploys self\-update \-\-check [\-\-json]      is a newer release out? only checks and prints (exit 10: yes)
@@ -252,7 +251,7 @@ In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
   heroku       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   hook         list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor add remove rm
   koyeb        list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
-  netlify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor previews
+  netlify      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on previews
   northflank   list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   railway      list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor
   render       list deploy meta ready json has off deploy\-json status latest cancel rollback logs url set\-key doctor on autodeploy\-on forget\-key
@@ -401,6 +400,9 @@ how often ghpages deploy looks for its run (default 6, 3 s apart)
 .B DEPLOYS_RAILWAY_POLLS
 how often railway deploy looks for the new deployment (default 5)
 .TP
+.B RAILWAY_ENVIRONMENT
+the Railway environment a service stands for (default production, else the project's first)
+.TP
 .B DEPLOYS_RENDER_NAME_TTL
 seconds the Render name list is kept (default 60)
 .TP
@@ -484,6 +486,9 @@ deploys speed: the number of cores and the load to assume (tests), the longest s
 .TP
 .B DEPLOYS_PRS_SHARD
 set by deploys speed with DEPLOYS_PRS_REPO: k/n, the worker takes only its share of that repo's pull requests, so several workers resolve conflicts in one repo side by side
+.TP
+.B DEPLOYS_PRS_CLONE_WAIT
+seconds deploys prs waits for the first clone of a repo before it goes on with the others and leaves the clone in the background (default 120)
 .TP
 .B DEPLOYS_PRS_FORCE
 1: deploys prs run runs even while speed mode is on (its rounds otherwise do this work, and a plain run stops with a note)

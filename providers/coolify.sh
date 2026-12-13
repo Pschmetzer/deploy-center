@@ -211,7 +211,7 @@ COOLIFY_JQ='
 # noun, defaultOn, keyEnv (an array), keychain, caps (docs/PROVIDERS.md). Off by default.
 coolify_meta() {
   # printf, not jq: deploys reads it without jq (doctor, meta_str, key_of).
-  printf '{"id":"coolify","label":"Coolify","noun":"application","defaultOn":false,"keyEnv":["COOLIFY_TOKEN"],"urlEnv":"COOLIFY_URL","keychain":"%s","runtimeLogs":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$COOLIFY_KEYCHAIN"
+  printf '{"id":"coolify","label":"Coolify","noun":"application","defaultOn":false,"keyEnv":["COOLIFY_TOKEN"],"urlEnv":"COOLIFY_URL","keychain":"%s","runtimeLogs":true,"onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$COOLIFY_KEYCHAIN"
 }
 
 # Usable without asking anyone: tools there, an instance and a token found (not checked against Coolify).
@@ -333,7 +333,10 @@ coolify_off_one() {
 }
 
 # coolify_on <app>: put back what coolify_off found (not part of the contract).
-coolify_on() {
+# shellcheck source=../lib/onmany.sh
+declare -F on_many >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+coolify_on() { on_many coolify "Coolify" coolify_on_one "$(jq -r 'keys[]' "$(coolify_off_file)" 2>/dev/null)" "$@"; }
+coolify_on_one() {
   local app="$1" id rec body
   id="$(coolify_id_of "$app")" || die "Coolify application $app not found"
   rec="$(jq -c --arg id "$id" '.[$id] // empty' "$(coolify_off_file)")"
@@ -397,7 +400,8 @@ coolify_deploy_json() {
   # `|| rc=$?`, not `; rc=$?`: under set -e a failed POST would end the script before the unpin.
   rc=0; out="$(coolify_call POST "/deploy?uuid=$id$force" 2>&1)" || rc=$?
   did=""
-  [ "$rc" != 0 ] || did="$(echo "$out" | jq -r '[.deployments[]? | select(.deployment_uuid != null)][0].deployment_uuid // empty')"
+  # `|| did=""`: an answer that is not JSON must not end the script (set -e) before the unpin below.
+  [ "$rc" != 0 ] || did="$(echo "$out" | jq -r '[.deployments[]? | select(.deployment_uuid != null)][0].deployment_uuid // empty' 2>/dev/null)" || did=""
   # The worker reads the application's git_commit_sha when the job STARTS, not when it is queued:
   # unpinning right after the POST could build the newest commit. Keep the pin until the
   # deployment has left "queued" (COOLIFY_PIN_WAIT seconds at most; the pin is put back anyway).
@@ -495,7 +499,9 @@ coolify_rollback_target() {
   list="$(coolify_call GET "/deployments/applications/$id?take=50")" || die "Coolify: could not read the deployments of $1"
   t="$(echo "$list" | jq -c "$COOLIFY_JQ"'[(.deployments // []) | prod | .[] | select(.status == "finished")] as $f
     | ($f[0] // {}) as $l | ($l.commit // null) as $live
-    | [$f[1:][] | select(.rollback != true and .commit != $live and .commit != "HEAD" and (.commit // "") != "")][0] // empty
+    # after a rollback: search behind the deployment that first built the live commit, not behind the rollback
+    | (if $l.rollback == true then ([$f | to_entries[] | select(.value.rollback != true and .value.commit == $live) | .key][0] // 0) else 0 end) as $o
+    | [$f[($o + 1):][] | select(.rollback != true and .commit != $live and .commit != "HEAD" and (.commit // "") != "")][0] // empty
     | {id:(.deployment_uuid // null), sha:.commit, createdAt:(.created_at | t), wasLive:true, liveId:($l.deployment_uuid // null)}')"
   [ -n "$t" ] || die "Coolify: $1 has no earlier finished deployment of another commit to go back to"
   printf '%s\n' "$t"
@@ -529,7 +535,7 @@ coolify_logs() {
   shift
   while [ $# -gt 0 ]; do
     case "$1" in
-      --id) d="${2:-}"; shift 2 ;;
+      --id) [ $# -ge 2 ] || die "--id needs a deploy id"; d="$2"; shift 2 ;;
       --runtime) runtime=1; shift ;;
       # `deploys logs` calls <app> <lines> <deployId>, positional. A typo (--runtme) is an error,
       # not quietly the newest deploy's log.
@@ -589,8 +595,11 @@ coolify_set_url() {
   d="$(coolify_config_dir)"; f="$d/coolify.json"; mkdir -p "$d"
   [ -s "$f" ] || echo '{}' > "$f"
   # The allowance belongs to one address: a new one starts without it.
-  tmp="$(mktemp "$f.XXXXXX")"; jq --arg u "$u" --argjson a "$allow" \
-    '(if $a then .allowHttp = true elif ((.url // "") != $u) then del(.allowHttp) else . end) | .url = $u' "$f" > "$tmp" && mv "$tmp" "$f"
+  tmp="$(mktemp "$f.XXXXXX")"
+  jq --arg u "$u" --argjson a "$allow" \
+    '(if $a then .allowHttp = true elif ((.url // "") != $u) then del(.allowHttp) else . end) | .url = $u' "$f" > "$tmp" 2>/dev/null \
+    || { rm -f "$tmp"; die "$f is not valid JSON; nothing was saved. Fix or move it, then set the URL again."; }
+  mv "$tmp" "$f"
   if [ "$allow" = true ]; then echo "Coolify instance set to $u (plain http allowed)"; else echo "Coolify instance set to $u"; fi
 }
 # What `deploys providers enable coolify` says comes next while it is not set up.

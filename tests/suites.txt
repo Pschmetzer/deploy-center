@@ -19,6 +19,7 @@ tests/cli33-tests.sh
 tests/cli-r12b-tests.sh
 tests/cli-r15-tests.sh
 tests/cli-r33-tests.sh
+tests/ideas-cli-tests.sh
 tests/insights-tests.sh
 tests/nightly-tests.sh
 tests/bughunt-tests.sh
@@ -48,6 +49,9 @@ tests/disk-tests.sh
 tests/disk-hardening-tests.sh
 tests/disk-lock-tests.sh
 tests/disk-safety-tests.sh
+tests/disk-archive-safety-tests.sh
+tests/disk-trash-tests.sh
+tests/disk-worktree-tests.sh
 tests/x-tests.sh
 tests/repos-tests.sh
 tests/repos-cleanup-tests.sh

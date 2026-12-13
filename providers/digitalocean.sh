@@ -88,7 +88,8 @@ digitalocean_http() {  # <method> <url> <body> <key> <fix>
 digitalocean_call() {
   local method="$1" path="$2" body="${3:-}" key out code try err bodyf=""
   key="$(digitalocean_key)" || return 1
-  # Not with a body: http_call passes it as an argument, and a spec can hold plain env values.
+  # Not with a body: this function keeps its own curl for those (a spec can hold plain env values; both ways
+  # write the body to a 0600 file, never an argument).
   # Not when the doctor wants the headers (DIGITALOCEAN_HEADERS): http_call does not keep them.
   if [ -z "$body" ] && [ -z "${DIGITALOCEAN_HEADERS:-}" ] && declare -F http_call >/dev/null; then
     local fix="deploys digitalocean set-key; the token needs read and update scope for apps"
@@ -183,10 +184,8 @@ digitalocean_id_of() {
 # An app id (a UUID, what watch passes every 6 s) as it is, without listing every app again.
 # Not for _has: there "exists" must be asked, and a UUID could be another provider's.
 digitalocean_id_fast() {
-  case "$1" in
-    [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*-*-*) echo "$1" ;;
-    *) digitalocean_id_of "$1" ;;
-  esac
+  # The whole UUID, as the strict check of _id_of: the loose glob let any text (/../) into an API path.
+  if [[ "$1" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then echo "$1"; else digitalocean_id_of "$1"; fi
 }
 
 # jq definitions shared by the readers below.
@@ -247,7 +246,7 @@ digitalocean_app() { digitalocean_call GET "/v2/apps/$1"; }
 # doctor). Contract fields: id, label, noun, defaultOn, keyEnv (an array), keychain, caps
 # (docs/PROVIDERS.md). Off by default.
 digitalocean_meta() {
-  printf '{"id":"digitalocean","label":"DigitalOcean App Platform","noun":"app","defaultOn":false,"keyEnv":["DIGITALOCEAN_TOKEN"],"keychain":"%s","caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$DIGITALOCEAN_KEYCHAIN"
+  printf '{"id":"digitalocean","label":"DigitalOcean App Platform","noun":"app","defaultOn":false,"keyEnv":["DIGITALOCEAN_TOKEN"],"keychain":"%s","onDryRun":true,"caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$DIGITALOCEAN_KEYCHAIN"
 }
 
 # Usable without asking anyone: tools there and a token found (not checked against DigitalOcean).
@@ -360,7 +359,10 @@ digitalocean_off_one() {
 
 # digitalocean_on <app>: the deploy_on_push flags from the saved spec put back on the current
 # spec. Only the flags: other changes made since `off` (env, sizes, domains) are kept.
-digitalocean_on() {
+# shellcheck source=../lib/onmany.sh
+declare -F on_many >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+digitalocean_on() { on_many digitalocean "DigitalOcean" digitalocean_on_one "$(for f in "$(digitalocean_specs_dir)"/*.json; do [ ! -e "$f" ] || basename "$f" .json; done)" "$@"; }
+digitalocean_on_one() {
   local app="$1" id info spec back new
   id="$(digitalocean_id_of "$app")" || die "DigitalOcean app $app not found"
   back="$(digitalocean_specs_dir)/$id.json"
@@ -465,7 +467,14 @@ digitalocean_rollback() {
     live="$(echo "$info" | jq -r '.app.active_deployment.id // empty')"
     list="$(digitalocean_call GET "/v2/apps/$id/deployments?page=1&per_page=20")" || die "DigitalOcean: could not read the deployments of $app"
     # Newest first. Only deployments older than the live one, and only ones that went live.
-    cands="$(echo "$list" | jq -r --arg live "$live" '.deployments // [] | (map(.id) | index($live)) as $i
+    # A rollback is a clone of an older deployment: go on behind the one it cloned, not behind the clone.
+    cands="$(echo "$list" | jq -r --arg live "$live" '.deployments // [] | . as $all
+      | def from($i): $all[$i] as $d
+          | if (($d.cause // "") | test("roll ?back"; "i")) and ($d.cloned_from // "") != "" then
+              ([$all | to_entries[] | select(.value.id == $d.cloned_from and .key > $i) | .key][0]) as $j
+              | if $j == null then $i else from($j) end
+            else $i end;
+      (map(.id) | index($live)) as $li | (if $li == null then null else from($li) end) as $i
       | (if $i == null then . else .[($i + 1):] end)
       | [.[] | select(.id != $live and (.phase == "SUPERSEDED" or .phase == "ACTIVE"))] | .[:5][] | .id')"
   fi
@@ -507,7 +516,7 @@ digitalocean_logs() {
   shift
   # `deploys logs` calls <app> <lines> <deployId>, positional; the flags work too.
   while [ $# -gt 0 ]; do case "$1" in
-    --id) d="${2:-}"; shift 2 ;;
+    --id) [ $# -ge 2 ] || die "--id needs a deploy id"; d="$2"; shift 2 ;;
     --component) only="${2:-}"; shift 2 ;;
     -*) die "Unknown option $1. Usage: digitalocean_logs <app> [lines] [deployId | --id <deployment>] [--component <name>]" ;;
     '') shift ;;

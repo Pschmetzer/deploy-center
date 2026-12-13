@@ -211,7 +211,16 @@ heroku_line() {  # heroku_line <app> <release json>
     dy="$(heroku_call GET "/apps/$1/dynos" 2>/dev/null)" || dy=""
     if [ -n "$dy" ] && printf '%s' "$dy" | jq -e 'type == "array"' >/dev/null 2>&1; then
       if printf '%s' "$dy" | jq -e 'any(.[]; .state == "crashed")' >/dev/null 2>&1; then ph=failed; st="crashed"
-      elif printf '%s' "$dy" | jq -e 'any(.[]; .state == "starting" or .state == "restarting")' >/dev/null 2>&1; then ph=building; st="starting"; fi
+      elif printf '%s' "$dy" | jq -e 'any(.[]; .state == "starting" or .state == "restarting")' >/dev/null 2>&1; then ph=building; st="starting"
+      else
+        # Just restarted: the old dynos may still say "up". Done only when every dyno is newer than the
+        # newest one from before (Heroku's times on both sides, so this Mac's clock does not matter).
+        local mark="" mid="" mat=""
+        mark="$(cat "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/heroku-restart-$1" 2>/dev/null)" || mark=""
+        read -r mid mat <<< "$mark"
+        if [ -n "$mat" ] && [ "$mid" = "$(printf '%s' "$rel" | jq -r .id)" ] \
+          && printf '%s' "$dy" | jq -e --arg t "$mat" 'any(.[]; (.created_at // "") != "" and .created_at <= $t)' >/dev/null 2>&1; then ph=building; st="restarting"; fi
+      fi
     fi
   fi
   printf '%s' "$rel" | jq -r --arg ph "$ph" --arg st "$st" '"\(.id)\t\($ph)\t\($st)"'
@@ -264,7 +273,10 @@ heroku_deploy_json() {
   rel="$(heroku_releases "$app" 5)" || { rm -f "$lock"; die "Heroku: could not read the releases of $app"; }
   id="$(printf '%s' "$rel" | jq -r '([.[] | select(.current == true)][0] // .[0] // {}).id // empty')"
   [ -n "$id" ] || { rm -f "$lock"; die "Heroku: $app has no release yet; there is nothing to restart"; }
+  local before cfg="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"
+  before="$(heroku_call GET "/apps/$app/dynos" 2>/dev/null | jq -r '[.[].created_at // empty] | max // empty' 2>/dev/null)" || before=""
   heroku_call DELETE "/apps/$app/dynos" >/dev/null || { rm -f "$lock"; die "Heroku: could not restart the dynos of $app"; }
+  [ -z "$before" ] || { mkdir -p "$cfg" && printf '%s %s\n' "$id" "$before" > "$cfg/heroku-restart-$app"; } 2>/dev/null || true
   url="$(heroku_web_url "$app" 2>/dev/null)" || url=""
   jq -nc --arg id "$id" --arg u "$url" '{id:$id, url:(if $u == "" then null else $u end), state:"restarting", phase:"building"}'
 }
@@ -297,7 +309,12 @@ heroku_rollback_target() {
   rel="$(heroku_releases "$app" 20)" || die "Heroku: could not read the releases of $app"
   t="$(printf '%s' "$rel" | jq -c "$HEROKU_JQ"'(map(.current == true) | index(true)) as $c
     | ($c // ([.[] | .status == "succeeded"] | index(true))) as $live
-    | if $live == null then empty else .[$live] as $l | ([.[($live + 1):][] | select(.status == "succeeded" and .slug != null)][0] // empty)
+    | . as $all
+    # a rollback release says where it went ("Rollback to v5"): go on from there, not from the release it left
+    | def from($i): (($all[$i].description // "") | (capture("^Roll ?back to v(?<v>[0-9]+)"; "i") | .v | tonumber) // null) as $v
+        | if $v == null then $i else ([$all | to_entries[] | select(.value.version == $v and .key > $i) | .key][0]) as $j
+          | if $j == null then ([$all | to_entries[] | select((.value.version // 0) > $v) | .key] | last // $i) else from($j) end end;
+      if $live == null then empty else .[$live] as $l | ([.[(from($live) + 1):][] | select(.status == "succeeded" and .slug != null)][0] // empty)
       | {id, sha:sha, createdAt:(.created_at | t), wasLive:true, liveId:($l.id // null), version} end')"
   [ -n "$t" ] || die "Heroku: $app has no earlier release to go back to"
   printf '%s\n' "$t"
