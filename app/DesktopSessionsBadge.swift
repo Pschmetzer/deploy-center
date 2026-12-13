@@ -58,18 +58,40 @@ enum DesktopSessionsBadgeText {
         a.addButton(withTitle: L("Queue and open Claude", "Vormerken und Claude öffnen"))
         NSApp.activate(ignoringOtherApps: true)
         guard a.runModal() == .alertSecondButtonReturn else { return }
-        _ = try? await Tool.run(["desktop-sessions", "archive"] + (ids ?? ["--finished"]), timeout: 60)
-        guard let d = try? await Tool.run(["desktop-sessions", "archive", "--prompt"], timeout: 60),
-              let prompt = String(data: d, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), !prompt.isEmpty,
-              let q = prompt.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&=+#?"))),
-              let url = URL(string: "claude://code/new?q=" + q) else {
-            let n = NSAlert()
-            n.messageText = L("Queued", "Vorgemerkt")
-            n.informativeText = L("None of them belongs to the account signed in to Claude now. They stay queued until that account is signed in; then use the button again.",
-                                  "Keine gehört zum Konto, das in Claude gerade angemeldet ist. Sie bleiben vorgemerkt, bis dieses Konto angemeldet ist; dann den Knopf noch einmal drücken.")
-            n.runModal(); return
+        let d: Data
+        do {
+            _ = try await Tool.run(["desktop-sessions", "archive"] + (ids ?? ["--finished"]), timeout: 60)
+        } catch {
+            return failed(L("Could not queue the sessions", "Die Sitzungen ließen sich nicht vormerken"), error)
         }
+        do { d = try await Tool.run(["desktop-sessions", "archive", "--prompt"], timeout: 60) }
+        catch {
+            // The one expected failure: nothing queued belongs to the signed-in account.
+            guard ((error as? ToolError)?.message ?? "").contains("Nothing queued for the signed-in account") else {
+                return failed(L("Queued, but Claude could not be opened", "Vorgemerkt, aber Claude ließ sich nicht öffnen"), error)
+            }
+            return noneForAccount()
+        }
+        guard let prompt = String(data: d, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), !prompt.isEmpty,
+              let q = prompt.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&=+#?"))),
+              let url = URL(string: "claude://code/new?q=" + q) else { return noneForAccount() }
         NSWorkspace.shared.open(url)
+    }
+
+    private static func noneForAccount() {
+        let n = NSAlert()
+        n.messageText = L("Queued", "Vorgemerkt")
+        n.informativeText = L("None of them belongs to the account signed in to Claude now. They stay queued until that account is signed in; then use the button again.",
+                              "Keine gehört zum Konto, das in Claude gerade angemeldet ist. Sie bleiben vorgemerkt, bis dieses Konto angemeldet ist; dann den Knopf noch einmal drücken.")
+        n.runModal()
+    }
+
+    private static func failed(_ title: String, _ error: Error) {
+        let n = NSAlert()
+        n.alertStyle = .warning
+        n.messageText = title
+        n.informativeText = Demo.mask((error as? ToolError)?.message ?? error.localizedDescription)
+        n.runModal()
     }
 }
 

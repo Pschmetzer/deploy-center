@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app, sessions: ending or archiving finished Claude sessions says what happened or why it failed; finished sessions in the menu open in Claude; cloud sessions have filter chips, plural words and a visible remove button with Undo.
 - iPhone app: version 1.1, so new builds reach TestFlight again (App Store Connect takes no new builds for the approved 1.0).
 - Docs: SECURITY lists the DigitalOcean spec folder, deploy-at, autoship and prepare with their switches, and a section on what can change code or branches; the release guide says how to resume a published release (`--publish-only --force-republish`); the man page shows the flags of clean, disk idle, desktop-sessions, control history and perf install.
 - MCP server: `deploys_list` takes `repo` to find the projects that deploy from a repository.
