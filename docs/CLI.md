@@ -327,6 +327,7 @@ deploys team-budget set team_abc123 20 --name "Shop team"   # a monthly limit pe
 deploys triggers                        # builds nobody started from here, deploying workflows, Blueprints
 deploys where                           # config folder, version, key source, logins
 deploys autofix [--dry-run]             # see AUTOFIX.md
+deploys autofix engine [local|cloud]    # where the fix runs: this Mac (default) or the cloud routine
 deploys autofix --only vercel my-project  # this one failure now
 deploys autofix --only vercel my-project --again   # hand it over again when a session ended without a fix PR, at least 90 minutes after the latest hand-over
 deploys autodeploy allow vercel my-project 4   # auto-deploy on for 4 hours (see GUARD.md)
@@ -520,7 +521,7 @@ JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[..
 | `doctor --text --strict` | `1` when a line says `FIX`; without `--strict` (and with the JSON) always `0` |
 | `idle` | always `0` |
 | `window` | `0` open, `1` closed, `2` window.json could not be read; with `--json` `0` unless it could not be read |
-| `autofix --only` | `2` the build did not fail, `3` a fix is already under way, `4` a cap is reached, `5` no routine set up, `6` another autofix run holds the lock ([AUTOFIX.md](AUTOFIX.md)) |
+| `autofix --only` | `2` the build did not fail, `3` a fix is already under way, `4` a cap is reached, `5` no routine set up (cloud engine only), `6` another autofix run holds the lock ([AUTOFIX.md](AUTOFIX.md)) |
 | `deploy-changed --strict` | also `2` when a project was skipped (red or pending CI) |
 | `deploy-changed --yes` with a budget | `1` over budget (or, with `--strict`, spending unknown) without `--force "why"` |
 | a GitHub, GitLab or Vercel CLI call | `124` when it gave no answer within `DEPLOYS_CLI_TIMEOUT` seconds |
