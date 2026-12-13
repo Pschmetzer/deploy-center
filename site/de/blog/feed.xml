@@ -7,6 +7,14 @@
   <updated>2026-12-13T00:00:00Z</updated>
   <author><name>Deploy Center</name></author>
   <entry>
+    <title>Ein grüner Deploy ist noch keine funktionierende Seite</title>
+    <link href="https://deploycenter.app/de/blog/gruener-deploy-ist-keine-funktionierende-seite/"/>
+    <id>https://deploycenter.app/de/blog/gruener-deploy-ist-keine-funktionierende-seite/</id>
+    <published>2026-12-13T00:00:00Z</published>
+    <updated>2026-12-13T00:00:00Z</updated>
+    <summary>Ready heißt: Der Build endete mit 0 und der Host liefert Dateien. Header, Weiterleitungen, Sitemap und fehlende Seiten können trotzdem kaputt sein.</summary>
+  </entry>
+  <entry>
     <title>Dein Agent pusht 40-mal. Du deployst einmal.</title>
     <link href="https://deploycenter.app/de/blog/ki-agenten-und-die-build-rechnung/"/>
     <id>https://deploycenter.app/de/blog/ki-agenten-und-die-build-rechnung/</id>

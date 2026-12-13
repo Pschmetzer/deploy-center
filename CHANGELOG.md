@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a blog post, "A green deploy is not a working site", on what to check after a deploy (`deploys site-check`), in English and German.
 - MCP server: three prompts, `why-not-live`, `site-health` (the fifteen site checks) and `repo-security` (the repo checks); each changes nothing.
 
 - Mac app: click the e-mail address in the Claude account popover (or under Saved accounts) to copy it.
