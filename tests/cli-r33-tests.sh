@@ -50,5 +50,10 @@ fake logs shop --grep nothing-here >/dev/null 2>&1; expect "logs --grep: no matc
 fake logs shop --grep abcdefghij >/dev/null 2>&1; expect "logs --grep: searches the masked text" "$?" 1
 fake logs shop --grep x --follow >/dev/null 2>&1; expect "logs --grep: not with --follow" "$?" 1
 
+# --- open --repo ---
+expect "open --repo: GitHub" "$(fake open shop --repo --print)" "https://github.com/acme/shop"
+expect "open --repo: another host" "$(fake open blog --repo --print)" "https://gitlab.com/acme/blog"
+fake open bare --repo --print >/dev/null 2>&1; expect "open --repo: no repo is an error" "$?" 1
+
 echo; [ "$fails" = 0 ] && echo "cli-r33: all passed" || echo "cli-r33: $fails failed"
 [ "$fails" = 0 ]
