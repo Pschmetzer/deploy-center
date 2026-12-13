@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- MCP server: `deploys_ci_minutes` (GitHub Actions minutes per repo and workflow) and `deploys_desktop_today` (the Claude sessions done today), both read-only.
 - Widgets (Mac): a new "Backlog" widget (open pull requests, merged today, trend, speed mode), a Control Center control that shows whether speed mode is on and opens the app (macOS 26), "disk full in N days" in the Mac load widget when the trend says so, and "autofix is on it" in the failure widgets.
 
 - Speed mode: the live window shows merges per hour for 24 hours, the remaining time, pull requests that keep failing and a "Deploy what waits" button (with the usual confirmation). The bolt turns yellow when nothing gets through, the menu bar shows the speed state with on/off, the Claude account popover shows what the conflict fixes used per repo, Shortcuts can read and switch the speed mode, and `deploycenter://waiting` and `deploycenter://speed` open those views.
