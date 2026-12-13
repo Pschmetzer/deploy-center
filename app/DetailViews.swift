@@ -75,6 +75,12 @@ struct BuildLog: View {
     @State private var reloadFailed: Date?
 
     private var live: Item { store.items[item.platform]?.first { $0.id == item.id } ?? item }
+    /// What failed in this run, so "Build again" repeats it: a failed preview stays a preview, with its commit and cache
+    /// choice (as the row's retry does), instead of going live. Nil for a failure read from the platform.
+    private var rebuildJob: Store.Job? {
+        if case .deploy(let j)? = store.failedAttempt(live) { return j }
+        return nil
+    }
 
     private func copy(_ s: String) { Pasteboard.copy(s) }
 
@@ -137,8 +143,14 @@ struct BuildLog: View {
                 Button(L("Close", "Schließen")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
             .padding(12)
-            .confirmationDialog(L("Build \(Demo.mask(live.name)) again and put it live?", "\(Demo.mask(live.name)) nochmal bauen und live schalten?"), isPresented: $askRebuild) {
-                Button(Wording.goLive) { if !store.observer { store.deployOne(live, preview: false) } }
+            .confirmationDialog(rebuildJob?.preview == true
+                                ? L("Build the preview of \(Demo.mask(live.name)) again?", "Vorschau von \(Demo.mask(live.name)) nochmal bauen?")
+                                : L("Build \(Demo.mask(live.name)) again and put it live?", "\(Demo.mask(live.name)) nochmal bauen und live schalten?"),
+                                isPresented: $askRebuild) {
+                Button(rebuildJob?.preview == true ? L("Build preview", "Vorschau bauen") : Wording.goLive) {
+                    guard !store.observer else { return }
+                    if let j = rebuildJob { store.retry([j]) } else { store.deployOne(live, preview: false) }
+                }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             }
             Divider()
