@@ -13,7 +13,7 @@
 # Commands:
 #   deploys doctor [--text [--strict]]        check tools and access (JSON; --text: one line each, with the fix, and the settings files as lint does; --strict: exit 1 on a FIX)
 #   deploys setup [--offline] [--json]        a first-run checklist: tools, a platform, auto-deploy off, the guard, a deploy by hand, a window, a daily deploy; the command for each next step (reads only)
-#   deploys star [list] [--json] | <project>... [--off]   favourites: first in changed, plan and deploy-changed (--starred: only them), pinned in the app
+#   deploys star [<project>...] [--off] [--json]   favourites: first in changed, plan and deploy-changed (--starred: only them), pinned in the app
 #   deploys changed [--why] [--min-age 1d] [--sort age|commits|name] [--json]          what has commits on GitHub that are not live
 #   deploys deploy-changed [--yes]            deploy all of those (shows the list without --yes; --dry-run says so too)
 #     [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>]   narrow what it looks at
@@ -29,6 +29,9 @@
 #   deploys deploy-at <p> <18:00> [--yes]    one deploy later, agreed to now for the commit seen now (list, cancel <p>)
 #   deploys rules check [--json]              which rule of rules.json matches which waiting project, and why not
 #   deploys preview <p> [--json]              what a production deploy of <p> would do (commits, files, risk, rule, window, budget); starts nothing
+#   deploys preview-links [--pr <n>|--branch <b>] [--all] [--markdown] [--json]   the preview address of every project in one list (reads only)
+#   deploys stale-previews [--days 14] [--json]   previews whose pull request is merged or closed, or untouched for days (reads only)
+#   deploys review-queue [--all] [--no-drafts] [--markdown] [--json]   open pull requests with a ready preview, newest first, with their addresses
 #   deploys deploy <p>|<group> [--preview] [--sha <c> | --ref <branch>] [--wait [--timeout 30m]] [--dry-run] [--force "reason"]
 #                                             deploy one project, or a group in its order (docs/TEAM.md);
 #                                             --dry-run says what would start and starts nothing
@@ -61,8 +64,10 @@
 #   deploys snooze <p> <2d|6h|30m> | --undo   the same for a while; it comes back by itself (--list)
 #   deploys certs [--days 14] [--json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
 #   deploys domains [--warn 30] [--json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside --warn
+#   deploys domains-expiry [--warn 30] [--exit-zero] [--json]   when the registration of each custom domain runs out (RDAP); exit 1 within --warn
 #   deploys forecast [--warn 80] [--json]     the month's build cost so far and where it ends (estimate), against `budget`; exit 1 when over
 #   deploys env-diff <p> [--json] [--cached] | warn on|off   variable NAMES in production but not in preview and the other way (never values); exit 1 when they differ; warn on: preview and plan name such projects
+#   deploys env-age [<p>...] [--days 180] [--all] [--json]   variable NAMES not changed for that long, a reminder to rotate keys (never values)
 #   deploys env-check <p> [--json]            variables the waiting code reads that production lacks (names only; exit 1, 3 incomplete)
 #   deploys perf status|gate|brake|clean|shed|finished|mcp|consumers|stop|wake|install [--stop-finished]  how full the Mac is, hold heavy commands, Docker stop/wake (docs/PERF.md)
 #   deploys group list|add <name> <p>...|remove <name>|run <name> [--yes]   your own ordered groups; run waits for each member, stops at the first failure, starts only with --yes or "y"
@@ -98,6 +103,7 @@
 #   deploys outages [--days 30] [--project <p>] [--limit 20] [--open] [--csv]   every outage, longest first (--open: still going)
 #   deploys claim <p> "note" [--for 4h] | --done <p> | [list]   "I am on it" for a failure; outages show it
 #   deploys streak [--days 90] [--project <p>]   deploys in a row without a failure, per project
+#   deploys wrapped [--year 2026] [--markdown]   the year in deploys: how many, the busiest day, the fastest build, the longest run without a failure
 #   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
 #   deploys clean [--root <dir>] [--worktrees] [--min-free <GB>] [--yes] | clean schedule on|off [--min-free 60]   free disk space in old worktrees (a report without --yes)
 #   deploys disk [--refresh] | disk free [--yes] | disk schedule on|off|status | disk large | disk apps | disk backups | disk idle [apply <folder> --include-yellow]   where the disk space goes; free caches that come back (a report without --yes); the biggest files and the apps; idle folders with a delete recommendation
@@ -3107,7 +3113,7 @@ esac
 # Reading, and this Mac's own settings (ignore, keys, team repos, readonly), stay allowed.
 case "${1:-} ${2:-}" in
   # Opening a closed time again (freeze clear|remove, unlock, limit off) is a change too.
-  "freeze clear"|"freeze remove"|"freeze rm"|"unlock "*) require_write "$1${2:+ $2}" ;;
+  "freeze clear"|"freeze remove"|"freeze rm"|"unlock "*) require_write "$1 $2" ;;
   "limit "*) [ "${3:-}" != off ] || require_write "$1 $2 off" ;;
   "deploy "*) args_has "--dry-run -n" "${@:2}" || require_write "$1 $2" ;;
   "rollback "*|"cancel "*) { [ "$1" = rollback ] && args_has --dry-run "${@:3}"; } || require_write "$1 $2" ;;
