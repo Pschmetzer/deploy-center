@@ -122,6 +122,15 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_compress_check(project?)` | `deploys compress-check --exit-zero --json` | brotli or gzip on the production pages, scripts and style sheets. |
 | `deploys_meta_check(project?)` | `deploys meta-check --exit-zero --json` | Title, viewport, canonical link and link-preview tags of the production home pages. |
 | `deploys_tls_check(project?)` | `deploys tls-check --exit-zero --json` | TLS 1.3, old TLS 1.0/1.1, HTTP/2 and HTTP/3 on the production sites. |
+| `deploys_why_not_live(project, offline?)` | `deploys why <project> --json` | Why a project is not live: each check that holds it back, with the command that clears it. |
+| `deploys_changelog(project, authors?)` | `deploys changelog <project> --json` | What waits to deploy as a changelog grouped by kind (features, fixes, docs …). |
+| `deploys_now()` | `deploys now --json` | What waits, what fails, speed mode and the disk in one look. |
+| `deploys_whatsnew(version?, since?)` | `deploys whatsnew --json` | What changed in the installed version (or since an older one), from the CHANGELOG. |
+| `deploys_prs_usage(days?)` | `deploys prs-usage --days 7 --json` | Claude runs and tokens of the conflict fixes per repo. |
+| `deploys_repo_match(project?)` | `deploys repo-match --all --json` | The GitHub repo a project without a Git source most likely deploys from. |
+| `deploys_jobs()` | `deploys jobs --json` | Every background job, on or off, and whether it can deploy or merge. |
+| `deploys_evening()` | `deploys evening last --json` | The newest saved evening report: the figures of the day. |
+| `deploys_checklist(project?)` | `deploys checklist --json` | Your own points to look at before deploying. |
 | `deploys_cookie_check(project?)` | `deploys cookie-check --exit-zero --json` | Secure, HttpOnly and SameSite of the cookies the production sites set. Names only, never a value. |
 | `deploys_mixed_content(project?)` | `deploys mixed-content --exit-zero --json` | http:// scripts, styles, images and frames on the https production sites. |
 | `deploys_page_weight(project?)` | `deploys page-weight --no-save --json` | How many bytes each production home page ships (HTML, JS, CSS) and how much it grew. Never saves. |
