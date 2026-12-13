@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: the guides index has two new sections, "Claude, agents and pull requests" and "The app, the iPhone and your Mac", so "Deploy safely" is about deploying again (English and German).
 - Website: a guide to verifying a Deploy Center download (SHA-256, codesign, spctl and stapler, the CLI's checksums.txt), in English and German.
 - Website: a guide to the deploy status widgets on the Mac and the iPhone (each widget, controls, what a widget can and cannot do), in English and German.
 - Website: a guide to what Deploy Center reads, stores and sends (keychain, config folder, journal, destinations, what it never does on its own), in English and German.
