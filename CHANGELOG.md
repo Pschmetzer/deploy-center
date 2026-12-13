@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Integrations: Claude Code rollback questions name the target; the Docker scheduler no longer repeats daily jobs after a restart; German digest and badges; removed projects lose their badges; accessible status page history; fixes in the push reminder, perf gate, watch, action comment and Alfred.
 - Tests run with their own HOME, without this shell's tokens and with harmless stand-ins for `vercel`, `gh`, `security` and `launchctl`, also when a suite is started alone; fewer fixed waits.
 - Disk: `disk history reset` starts the free-space history (and its forecast) again; `disk free` takes `--dry-run` and `--top <n>`; the notification of the automatic run names the biggest things it freed, in German too.
 - Mac app: "Build again" in the log of a failed preview builds the preview again, with its commit and cache choice, instead of going live; removing a project in the deploy question no longer moves Return onto "Go live"; questions that switch on speed mode, automatic deploys or merging, clear the Mac or remove an account have Cancel as the Return default; one unknown entry no longer empties the list of paused processes or the relief history; an API key pasted with a space can be saved.
