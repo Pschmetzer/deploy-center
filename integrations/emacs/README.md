@@ -2,6 +2,8 @@
 
 [Deutsch](README.de.md)
 
+A walk-through with examples: [Deploy status and deploys by hand in Emacs](https://deploycenter.app/guides/deploy-status-and-deploys-in-emacs/).
+
 What waits, what builds and what failed on Vercel, Render and every other host `deploys` knows, inside Emacs: a
 project list, "why is it not live?", the build log, "is this commit live yet?" and `✗1 ⚙1 ⏳3` in the mode line. It
 reads with `deploys status --json --no-github` and `deploys changed --json`, like the Neovim plugin and the prompt

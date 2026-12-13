@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deploy status and deploys by hand in Emacs · Deploy Center</title>
+<meta name="description" content="An Emacs package for Deploy Center: a list of failed, building and waiting projects, why one is not live, the build log, a mode-line count and a deploy that asks.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/deploy-status-and-deploys-in-emacs/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/deploy-status-and-deploys-in-emacs/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/deploy-status-und-deploys-in-emacs/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/deploy-status-and-deploys-in-emacs/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Deploy status and deploys by hand in Emacs · Deploy Center">
+<meta property="og:description" content="An Emacs package for Deploy Center: a list of failed, building and waiting projects, why one is not live, the build log, a mode-line count and a deploy that asks.">
+<meta property="og:url" content="https://deploycenter.app/guides/deploy-status-and-deploys-in-emacs/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Deploy status and deploys by hand in Emacs · Deploy Center">
+<meta name="twitter:description" content="An Emacs package for Deploy Center: a list of failed, building and waiting projects, why one is not live, the build log, a mode-line count and a deploy that asks.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Deploy status and deploys by hand in Emacs",
+  "description": "An Emacs package for Deploy Center: a list of failed, building and waiting projects, why one is not live, the build log, a mode-line count and a deploy that asks.",
+  "url": "https://deploycenter.app/guides/deploy-status-and-deploys-in-emacs/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/deploy-status-and-deploys-in-emacs/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-13",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does the package deploy on its own?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It only reads, except deploy-center-deploy or d in the list, and both ask with yes-or-no-p before anything starts."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does it block Emacs?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. The CLI runs as an asynchronous process; the mode line returns the last result at once and reads again at most every deploy-center-refresh seconds."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Where are my keys?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Where the CLI keeps them: the macOS keychain or the environment. The package never sees them."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Emacs",
+    "item": "https://deploycenter.app/guides/deploy-status-and-deploys-in-emacs/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Deploy status and deploys by hand in Emacs",
+  "description": "An Emacs package for Deploy Center: a list of failed, building and waiting projects, why one is not live, the build log, a mode-line count and a deploy that asks.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Install it",
+    "url": "https://deploycenter.app/guides/deploy-status-and-deploys-in-emacs/#install"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Open the list",
+    "url": "https://deploycenter.app/guides/deploy-status-and-deploys-in-emacs/#list"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Is it live, why, deploy",
+    "url": "https://deploycenter.app/guides/deploy-status-and-deploys-in-emacs/#more"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Deploy status and deploys by hand in Emacs: what waits, why it is not live, and a mode-line count</h1>
+<p class="answer">The Deploy Center package for Emacs shows what failed, what builds and what waits on Vercel, Render and the other hosts, in a list you open with <code>M-x deploy-center</code>. From a row you see why a project is not live, read its build log or deploy it; the deploy asks with <code>yes-or-no-p</code> first. A minor mode puts <code>✗1 ⚙1 ⏳3</code> in the mode line and never makes Emacs wait. It calls the <code>deploys</code> CLI and holds no keys.</p>
+<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/deploy-status-und-deploys-in-emacs/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="install">1. Install it</h2>
+<pre tabindex="0" role="region" aria-label="Load the Emacs package"><code class="language-elisp">;; from a clone of the repo
+(add-to-list 'load-path "~/src/deploy-center/integrations/emacs")
+(require 'deploy-center)
+(deploy-center-mode-line-mode 1)</code></pre>
+<p>It is one file, <code>deploy-center.el</code>, for Emacs 27.1 or newer, with no other packages; <code>use-package</code> with <code>:load-path</code> works too. It needs the <code>deploys</code> CLI, which it finds inside the Mac app, in <code>$DEPLOYS</code> or on <code>exec-path</code>.</p>
+<h2 id="list">2. Open the list</h2>
+<pre tabindex="0" role="region" aria-label="The M-x deploy-center list"><code class="language-text">   Project    Host    State
+✗  shop-api   render  failed
+⚙  docs-web   vercel  building
+⏳ shop-web   vercel  4 commit(s) waiting
+✓  site       vercel  live</code></pre>
+<p>Failed comes first, then building, then waiting with its commit count, then live. <kbd>w</kbd> or <kbd>RET</kbd> asks <code>deploys why</code>, <kbd>l</kbd> opens the newest build log, <kbd>d</kbd> deploys after asking, <kbd>g</kbd> reads again and <kbd>q</kbd> closes. A name that exists on two hosts is shown as <code>platform:name</code>.</p>
+<h2 id="more">3. Is it live, why, deploy</h2>
+<pre tabindex="0" role="region" aria-label="Commands"><code class="language-text">M-x deploy-center-is-live RET RET      ; is HEAD of this repo live yet?
+M-x deploy-center-why RET shop-web     ; what holds it back, and the command that clears it
+M-x deploy-center-deploy RET shop-web  ; asks; type yes, or nothing starts</code></pre>
+<p>The mode line shows what the last read found and reads again in the background every five minutes (<code>deploy-center-refresh</code>); nothing is shown while everything is live. <code>deploy-center-deploy</code> asks "Deploy shop-web (vercel) to production now?" and only a typed <code>yes</code> runs <code>deploys vercel deploy shop-web</code>. A freeze, observer mode or a missing approval stops it with the CLI's own reason.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Does the package deploy on its own?</summary><p>No. It only reads, except deploy-center-deploy or d in the list, and both ask with yes-or-no-p before anything starts.</p></details>
+  <details><summary>Does it block Emacs?</summary><p>No. The CLI runs as an asynchronous process; the mode line returns the last result at once and reads again at most every deploy-center-refresh seconds.</p></details>
+  <details><summary>Where are my keys?</summary><p>Where the CLI keeps them: the macOS keychain or the environment. The package never sees them.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/integrations/emacs/">Emacs package</a> · <a href="/docs/cli/">CLI reference</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/deploy-status-and-deploys-in-neovim/">Deploy status and deploys by hand in Neovim: what waits, why it is not live, and a statusline count</a></li>
+  <li><a href="/guides/see-and-deploy-from-vs-code-cursor-or-windsurf/">See what waits and deploy from VS Code, Cursor or Windsurf</a></li>
+  <li><a href="/guides/why-is-my-project-not-live/">Why is my project not live? One answer, with the fix</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>
