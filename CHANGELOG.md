@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Disk: `disk backups` lists the copies made before a removal (size, age) and moves named ones to the Trash; `disk large trash` and `disk apps trash` move listed files and apps there (`--yes`, never while in use; `disk putback` brings them back).
+
 - CLI: `jobs` shows each job's last output and error, `agenda` the repeating jobs and the evening report, `failing`/`overdue` skip ignored projects (`failing --all`), `after-hours --project`, `trend` says what it hides, `env-check` reads Go, Rust, PHP and Java (exit 3 when incomplete), `compare` asks in parallel, `merges` uses one call a day, `worktree-deps` clones workspace folders, `besttime` handles clock changes.
 
 - CLI: project `.mcp.json` servers in `perf mcp`, `--days` checked there and in `agenda`, load-guard notifications in one language, `waiting --out` atomic, `shipped` takes the last PR number and `platform:name`, cut-off speed rounds keep their attempts, `control unsend` cannot swallow a new message, the evening report starts at real midnight.
