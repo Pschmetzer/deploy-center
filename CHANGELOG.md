@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys headers-check`: the security headers of each production site (HSTS, CSP, nosniff, frame protection, Referrer- and Permissions-Policy), graded A to F; the Mac app checks them in Settings → Platforms.
 - Autofix with the local engine no longer asks for a cloud routine or token (also in speed mode), tracks the PR of a retry branch (`-r2`), and survives a leftover `claude/autofix-*` branch (unpushed commits are kept as `…-kept-<sha>`). `deploys help` lists `autofix engine`.
 - Docs: the German provider guide now covers Northflank and `_rollback_target`, and the German status page guide lists the `shipped` setting.
 - Docs: the German page on Claude sessions (`LOCAL-SESSIONS.de.md`) no longer sends readers to the English one: where it reads, account names, the menu bar line, why nothing resumes on its own, and the tests.
