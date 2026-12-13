@@ -46,7 +46,7 @@
   "name": "Deploy Center guides",
   "description": "Guides to turn off auto-deploy and skip unneeded builds on Vercel, Render, Netlify, Cloudflare, Amplify, DigitalOcean, Coolify and nine more hosts.",
   "url": "https://deploycenter.app/guides/",
-  "dateModified": "2026-12-11",
+  "dateModified": "2026-12-13",
   "author": {
    "@type": "Person",
    "name": "Patrick Schmetzer",
@@ -295,48 +295,60 @@
     {
      "@type": "ListItem",
      "position": 39,
+     "url": "https://deploycenter.app/guides/preview-links-for-pull-requests/",
+     "name": "Preview links for a pull request, across every project"
+    },
+    {
+     "@type": "ListItem",
+     "position": 40,
      "url": "https://deploycenter.app/guides/tls-certificate-expiry-check/",
      "name": "Find TLS certificates that run out soon"
     },
     {
      "@type": "ListItem",
-     "position": 40,
+     "position": 41,
      "url": "https://deploycenter.app/guides/find-projects-nobody-deploys/",
      "name": "Find projects that nobody deploys"
     },
     {
      "@type": "ListItem",
-     "position": 41,
+     "position": 42,
      "url": "https://deploycenter.app/guides/prometheus-metrics-for-deploys/",
      "name": "Deploy metrics in Grafana, without a server"
     },
     {
      "@type": "ListItem",
-     "position": 42,
+     "position": 43,
      "url": "https://deploycenter.app/guides/check-your-setup-deploys-doctor/",
      "name": "Check your setup: tools, logins and keys"
     },
     {
      "@type": "ListItem",
-     "position": 43,
+     "position": 44,
      "url": "https://deploycenter.app/guides/mac-hangs-when-agents-build-together/",
      "name": "A build gate for Claude Code agents that hang your Mac"
     },
     {
      "@type": "ListItem",
-     "position": 44,
+     "position": 45,
      "url": "https://deploycenter.app/guides/forecast-your-monthly-vercel-build-bill/",
      "name": "Forecast this month's Vercel build bill"
     },
     {
      "@type": "ListItem",
-     "position": 45,
+     "position": 46,
      "url": "https://deploycenter.app/guides/build-minutes-per-pull-request/",
      "name": "What each pull request costs in build minutes"
     },
     {
      "@type": "ListItem",
-     "position": 46,
+     "position": 47,
+     "url": "https://deploycenter.app/guides/github-actions-minutes-per-workflow/",
+     "name": "GitHub Actions minutes per repo and workflow"
+    },
+    {
+     "@type": "ListItem",
+     "position": 48,
      "url": "https://deploycenter.app/guides/env-diff-missing-variables-production-preview/",
      "name": "Compare production and preview variables"
     }
@@ -380,7 +392,7 @@
 <input id="site-q" type="search" data-site-search placeholder="Search guides, blog and docs" autocomplete="off" aria-controls="site-results">
 <ul id="site-results" hidden></ul>
 </div>
-<p class="meta">Last updated <time datetime="2026-12-11">11 December 2026</time></p>
+<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time></p>
 <div class="cards">
   <a href="/guides/disable-vercel-auto-deploy/"><b>Disable Vercel auto-deploy</b><span>Three ways to stop Vercel deploying on every push, and how to undo each.</span></a>
   <a href="/guides/stop-vercel-building-every-push/"><b>Stop Vercel building every push</b><span>Build less without turning Git off: previews, bots, monorepos, batching.</span></a>
@@ -417,6 +429,7 @@
   <a href="/guides/weekly-deploy-digest/"><b>A weekly digest of your deploys</b><span>Get the last week of your deploys in one block: deploys, failures, rollbacks, the busiest day, the projects and the estimated saving, with deploys digest.</span></a>
   <a href="/guides/dora-metrics-from-your-deploys/"><b>DORA metrics from your deploys, without a dashboard</b><span>Deploy frequency, lead time for changes, change failure rate and time to restore for Vercel, Render and other hosts in one command, each with its band: deploys dora.</span></a>
   <a href="/guides/is-my-commit-live-yet/"><b>Is my commit live yet? Check every project at once</b><span>Find out whether a commit or a merged pull request is live on Vercel, Render and your other hosts, on which projects and since when, with deploys is-live.</span></a>
+  <a href="/guides/preview-links-for-pull-requests/"><b>Preview links for a pull request, across every project</b><span>Get the preview address of every project for a pull request, the open pull requests that are ready to review, and the previews nobody needs, from the terminal.</span></a>
   <a href="/guides/tls-certificate-expiry-check/"><b>Find TLS certificates that run out soon</b><span>Check the TLS certificate of every project&#x27;s address in one command, get an exit code for a scheduler or CI, and see who is unreachable, with deploys certs.</span></a>
   <a href="/guides/find-projects-nobody-deploys/"><b>Find projects that nobody deploys</b><span>List every project with no deploy for 90 days or any number you choose, so you can pause or delete what you no longer need, with the deploys idle command.</span></a>
   <a href="/guides/prometheus-metrics-for-deploys/"><b>Deploy metrics in Grafana, without a server</b><span>Write waiting commits, their age, failed deploys and auto-deploy state as a Prometheus text file for node_exporter and Grafana, with deploys metrics.</span></a>
@@ -424,6 +437,7 @@
   <a href="/guides/mac-hangs-when-agents-build-together/"><b>A build gate for Claude Code agents that hang your Mac</b><span>A build gate: heavy commands wait for memory, swap and load to leave room. Works as a Claude Code hook.</span></a>
   <a href="/guides/forecast-your-monthly-vercel-build-bill/"><b>Forecast this month's Vercel build bill</b><span>deploys forecast projects the spend so far to the end of the month, per project, with a budget warning.</span></a>
   <a href="/guides/build-minutes-per-pull-request/"><b>What each pull request costs in build minutes</b><span>See the build minutes and the cost behind each pull request, the dearest first, failed builds included, for Vercel, Render and other hosts, with deploys cost-per-pr.</span></a>
+  <a href="/guides/github-actions-minutes-per-workflow/"><b>GitHub Actions minutes per repo and workflow</b><span>See how many GitHub Actions minutes each repo and workflow used in the last 30 days, the most first, with failed runs and an estimated cost, using deploys ci-minutes.</span></a>
   <a href="/guides/env-diff-missing-variables-production-preview/"><b>Compare production and preview variables</b><span>deploys env-diff compares production and preview variable names on Vercel, never values.</span></a>
 </div>
 <h2>More hosts</h2>

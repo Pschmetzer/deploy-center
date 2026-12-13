@@ -42,15 +42,15 @@ x_flaky_main() {
   local days=30 within=1800 min=2 jf now n
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
-      --min) case "${2:-}" in ''|*[!0-9]*|0) die "--min takes a number, 1 or more" ;; esac; min="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --min) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--min takes a number, 1 or more" ;; esac; min="$2"; shift ;;
       --within)
         case "${2:-}" in
           *m) n="${2%m}"; [ "${#n}" -le 4 ] || n="" ;;
           *h) n="${2%h}"; case "$n" in ''|*[!0-9]*|?????*) n="" ;; *) n=$((n * 60)) ;; esac ;;
           *) n="" ;;
         esac
-        case "$n" in ''|*[!0-9]*|0) die "--within takes minutes or hours: 30m, 2h" ;; esac
+        case "$n" in ''|*[!0-9]*|0) die_usage "--within takes minutes or hours: 30m, 2h" ;; esac
         within=$((n * 60)); shift ;;
       *) die_usage "Unknown option $1. Usage: deploys flaky [--days 30] [--within 30m] [--min 2] [--json]" ;;
     esac

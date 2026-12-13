@@ -45,15 +45,15 @@ x_after_hours_main() {
   local days=30 from=8 to=18 tz="" jf now out h1 h2 project=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --hours)
-        case "${2:-}" in [0-9][0-9]-[0-9][0-9]|[0-9]-[0-9][0-9]|[0-9]-[0-9]) ;; *) die "--hours takes two hours, from-to: 08-18" ;; esac
+        case "${2:-}" in [0-9][0-9]-[0-9][0-9]|[0-9]-[0-9][0-9]|[0-9]-[0-9]) ;; *) die_usage "--hours takes two hours, from-to: 08-18" ;; esac
         h1="${2%-*}"; h2="${2#*-}"; from=$((10#$h1)); to=$((10#$h2))
         [ "$from" -lt "$to" ] && [ "$to" -le 24 ] || die "--hours: the first hour must come before the second, 24 at most (08-18)"
         shift ;;
-      --project) [ -n "${2:-}" ] || die "--project takes a project name"; project="$2"; shift ;;
+      --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
       --tz)
-        case "${2:-}" in ''|/*|*..*|*[!A-Za-z0-9_+/-]*) die "--tz takes a time zone like Europe/Berlin" ;; esac
+        case "${2:-}" in ''|/*|*..*|*[!A-Za-z0-9_+/-]*) die_usage "--tz takes a time zone like Europe/Berlin" ;; esac
         if [ -d /usr/share/zoneinfo ] && [ ! -f "/usr/share/zoneinfo/$2" ]; then die "--tz: the time zone \"$2\" is not known on this machine"; fi
         tz="$2"; shift ;;
       *) die_usage "Unknown option $1. Usage: deploys after-hours [--days 30] [--hours 08-18] [--tz <zone>] [--project <p>] [--json]" ;;

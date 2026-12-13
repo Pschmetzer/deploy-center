@@ -36,7 +36,7 @@ x_by_platform_main() {
   local days=30 jf now out
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       *) die_usage "Unknown option $1. Usage: deploys by-platform [--days 30] [--json]" ;;
     esac
     shift

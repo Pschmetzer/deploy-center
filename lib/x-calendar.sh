@@ -48,8 +48,8 @@ x_calendar_main() {
   local days=30 out="" tz="" f src runs='[]' only=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
-      --out) [ -n "${2:-}" ] || die "--out takes a file name"; out="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --out) [ -n "${2:-}" ] || die_usage "--out takes a file name"; out="$2"; shift ;;
       --freezes-only) only=1 ;;
       *) die "Unknown option $1. Usage: deploys calendar [--days 30] [--out <file>] [--freezes-only]" ;;
     esac

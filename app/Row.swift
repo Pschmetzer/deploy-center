@@ -23,6 +23,8 @@ struct Row: View {
     var queueText: String? = nil
     /// "Why is this waiting?" (WaitReason), only for a row that waits.
     var waitWhy: String? = nil
+    /// The button that lifts that reason (`Store.waitFix`).
+    var waitFix: (title: String, run: () -> Void)? = nil
     /// A queued frontend that waits for its backend: "Show <backend> first" jumps to that row.
     var blocker: Item? = nil
     var onShowBlocker: (() -> Void)? = nil
@@ -142,7 +144,10 @@ struct Row: View {
                 }
                 .help(moreText)
                 if let w = waitWhy, item.hasNewCommits, item.state == .idle {
-                    Label(w, systemImage: "pause.circle").font(.caption).foregroundStyle(.secondary).lineLimit(1).help(w)
+                    HStack(spacing: 6) {
+                        Label(w, systemImage: "pause.circle").font(.caption).foregroundStyle(.secondary).lineLimit(1).help(w)
+                        if let f = waitFix { Button(f.title, action: f.run).buttonStyle(.link).font(.caption) }
+                    }
                 }
                 reasonLine
             }

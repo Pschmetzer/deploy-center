@@ -17,7 +17,7 @@ long="$(calendar_from "$now" 120 "" <<<"$w" | tr -d '\r' | grep -c '^DTSTART:202
 expect "ics: a date rule inside the range, floating time" "$long" "1"
 expect "ics: no window, no events" "$(calendar_from "$now" 5 "" </dev/null | tr -d '\r' | grep -c VEVENT)" "0"
 expect "ics: the Friday event starts 15:00 and ends 24:00 (next day 00:00)" "$(calendar_from "$now" 14 "" <<<'{"deny":[{"days":["fri"],"from":"15:00"}]}' | tr -d '\r' | grep -E '^DT(START|END)' | head -2 | paste -sd, -)" "DTSTART:20260925T150000,DTEND:20260926T000000"
-cli calendar --days 0 >/dev/null 2>&1; expect "cli: --days 0 refused" "$?" "1"
+cli calendar --days 0 >/dev/null 2>&1; expect "cli: --days 0 refused" "$?" "2"
 printf '%s' "$w" > "$DEPLOYS_CONFIG/window.json"
 has "cli: writes a file" "$(cli calendar --days 7 --out "$tmp/c.ics")" "Wrote $tmp/c.ics"
 has "cli: the file is a calendar" "$(head -c 15 "$tmp/c.ics")" "BEGIN:VCALENDAR"

@@ -70,7 +70,7 @@ expect "morning --json: an object" "$(env -u DEPLOYS_LIB bash ./deploys morning 
 rc=0; env -u DEPLOYS_LIB bash ./deploys morning --nope >/dev/null 2>&1 || rc=$?
 expect "morning: an unknown option is a wrong call" "$rc" "2"
 rc=0; env -u DEPLOYS_LIB bash ./deploys morning --hours 0 >/dev/null 2>&1 || rc=$?
-expect "morning: --hours 0 is refused" "$rc" "1"
+expect "morning: --hours 0 is refused" "$rc" "2"
 
 # --- schedule: a launchd job at 08:00 that runs `morning` ---
 mkdir -p "$tmp/lc" "$tmp/agents"
