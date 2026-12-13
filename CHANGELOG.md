@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: `control history --days N`, `--csv` and a total line under `--summary`; `control list --failed`; `shortcuts --markdown`.
 - CLI: a damaged `oncall.json`, `owners.json`, `team-budgets.json` or `snoozed.json` is no longer overwritten; `oncall clear` keeps a copy; `settings export` carries slo, oncall, zones, merges, prs, speed and disk settings and `lint` checks more files; `perf install --yes` without flags keeps what was on.
 
 - Mac app, live actions: "Try the failed again" and the retry arrow repeat what failed (a preview stays a preview, a rollback asks as a rollback, commit, cache and reason are kept); migration and name questions come once for the whole run before anything starts; a Vercel rollback says it cannot be cancelled and shows "Rolled back"; observer mode offers no rollback countdown, fix or auto-deploy switch; a closed deploy window offers "Deploy anyway" with a reason; "Preview instead" says how many projects it covers.
