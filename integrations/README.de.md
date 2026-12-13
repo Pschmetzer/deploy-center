@@ -36,6 +36,7 @@ Anleitungen auf der Website, eine je Erweiterung:
 - claude-code: [Das Claude-Code-Plugin: deployen erst nach deinem Ja](https://deploycenter.app/de/anleitungen/claude-code-plugin-deployen-erst-nach-deinem-ja/)
 - raycast, alfred, swiftbar, prompt: [Deploys in Raycast, Alfred, SwiftBar und im Prompt](https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/)
 - vscode: [Aus VS Code, Cursor oder Windsurf deployen](https://deploycenter.app/de/anleitungen/aus-vs-code-cursor-oder-windsurf-deployen/)
+- neovim: [Deploy-Status und Deploys von Hand in Neovim](https://deploycenter.app/de/anleitungen/deploy-status-und-deploys-in-neovim/)
 - digest: [Agenten-Deploys einmal am Tag per Digest freigeben](https://deploycenter.app/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/)
 - docker: [Deploy-Berichte mit Docker auf einem Server](https://deploycenter.app/de/anleitungen/deploy-berichte-mit-docker-auf-einem-server/)
 - vercel-shim: [Die Vercel-CLI nicht mehr ständig neu anmelden](https://deploycenter.app/de/anleitungen/vercel-cli-nicht-mehr-staendig-neu-anmelden/)

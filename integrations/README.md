@@ -34,6 +34,7 @@ Walk-throughs on the website, one per add-on:
 - claude-code: [The Claude Code plugin](https://deploycenter.app/guides/claude-code-plugin-deploy-only-after-your-yes/)
 - raycast, alfred, swiftbar, prompt: [Deploys in Raycast, Alfred, SwiftBar and your prompt](https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/)
 - vscode: [Deploy from VS Code, Cursor or Windsurf](https://deploycenter.app/guides/see-and-deploy-from-vs-code-cursor-or-windsurf/)
+- neovim: [Deploy status and deploys by hand in Neovim](https://deploycenter.app/guides/deploy-status-and-deploys-in-neovim/)
 - digest: [Approve agent deploys once a day from a digest](https://deploycenter.app/guides/approve-agent-deploys-once-a-day-from-a-digest/)
 - docker: [Read-only deploy reports on a server with Docker](https://deploycenter.app/guides/read-only-deploy-reports-on-a-server-with-docker/)
 - vercel-shim: [Stop the Vercel CLI asking you to log in again](https://deploycenter.app/guides/stop-the-vercel-cli-asking-you-to-log-in-again/)

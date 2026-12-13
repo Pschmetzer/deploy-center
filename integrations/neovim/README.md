@@ -2,6 +2,8 @@
 
 [Deutsch](README.de.md)
 
+A walk-through with examples: [Deploy status and deploys by hand in Neovim](https://deploycenter.app/guides/deploy-status-and-deploys-in-neovim/).
+
 What waits, what builds and what failed on Vercel, Render and every other host `deploys` knows, inside Neovim: a
 project list, "why is it not live?", the build log, "is this commit live yet?" and a statusline segment `✗1 ⚙1 ⏳3`.
 It reads with `deploys status --json --no-github` and `deploys changed --json`, like the SwiftBar plugin and the prompt

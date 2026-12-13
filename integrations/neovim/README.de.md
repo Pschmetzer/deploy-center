@@ -2,6 +2,8 @@
 
 Die deutsche Fassung von [README.md](README.md).
 
+Eine Anleitung mit Beispielen: [Deploy-Status und Deploys von Hand in Neovim](https://deploycenter.app/de/anleitungen/deploy-status-und-deploys-in-neovim/).
+
 Was bei Vercel, Render und jedem anderen Host, den `deploys` kennt, wartet, baut oder fehlgeschlagen ist, direkt in Neovim:
 eine Projektliste, „Warum ist es nicht live?“, das Build-Log, „Ist dieser Commit schon live?“ und ein Statuszeilen-Baustein
 `✗1 ⚙1 ⏳3`. Es liest mit `deploys status --json --no-github` und `deploys changed --json`, wie das SwiftBar-Plugin und der
