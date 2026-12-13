@@ -3834,7 +3834,7 @@ case "${1:-} ${2:-}" in
       { gh api --cache 5m "repos/$repo/compare/$base...$ref" 2>"$dt/cmp.err" \
         | jq "$SECRETS_JQ"' | del(.files[]?.patch)' > "$dt/cmp.t" 2>/dev/null \
         && [ -s "$dt/cmp.t" ] && mv "$dt/cmp.t" "$dt/cmp"; } \
-        || cmperr="$(grep -v '^[[:space:]]*$' "$dt/cmp.err" | tail -n 1 | cut -c1-200)"
+        || cmperr="$(grep -v '^[[:space:]]*$' "$dt/cmp.err" | tail -n 1 | cut -c1-200 || true)"
       [ "$(head -c 4 "$dt/cmp")" != null ] || [ -n "$cmperr" ] || cmperr="GitHub could not compare $base with $ref"
     fi
     # Every page (--paginate prints one object each): a failure past the first 100 counts too.
@@ -3850,7 +3850,7 @@ case "${1:-} ${2:-}" in
                     draft:.isDraft, updatedAt, url,
                     ci:(.statusCheckRollup // [] | map(.conclusion // .state // "") | map(ascii_upcase)
                         | if length == 0 then "none" elif any(. == "FAILURE" or . == "ERROR" or . == "TIMED_OUT") then "failed"
-                          elif any(. == "" or . == "PENDING" or . == "IN_PROGRESS" or . == "QUEUED") then "running" else "passed" end)}]' 2>/dev/null)" || { open='[]'; openerr="$(grep -v '^[[:space:]]*$' "$dt/open.err" | tail -n 1 | cut -c1-200)"; openerr="${openerr:-the open pull requests could not be read}"; }
+                          elif any(. == "" or . == "PENDING" or . == "IN_PROGRESS" or . == "QUEUED") then "running" else "passed" end)}]' 2>/dev/null)" || { open='[]'; openerr="$(grep -v '^[[:space:]]*$' "$dt/open.err" | tail -n 1 | cut -c1-200 || true)"; openerr="${openerr:-the open pull requests could not be read}"; }
     [ -n "$open" ] || open='[]'
     echo "$open" > "$dt/open"
     jq -n --slurpfile c "$dt/cmp" --argjson checks "$checks" --slurpfile open "$dt/open" --arg repo "$repo" --arg cmperr "$cmperr" --arg openerr "$openerr" "$RISK_DEF"'
