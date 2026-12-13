@@ -2,6 +2,8 @@
 
 ## Unreleased
 - `deploys image-check`: the images on your production home pages without alt text, broken, over 500 KB, without width and height, or big JPEG and PNG files; also the thirteenth check of `deploys site-check` and the app's "Site checks" card.
+- Website: a guide to `deploys pr-size`, do big pull requests fail more often, in English and German.
+- MCP: `deploys_pr_size`, pull request sizes behind the deploys and whether big ones fail more; read-only.
 - `deploys bot-prs`: the open Dependabot and Renovate pull requests of your repos, oldest first, with whether their checks pass; also a card in Settings → Platforms.
 - Website: a guide to `deploys why`, why a project is not live and what clears it, in English and German.
 - `deploys notfound-check` and `deploys security-txt` in MCP (`deploys_notfound_check`, `deploys_security_txt`), Raycast and VS Code (two more rows in the site checks), the site-check guide and the home page.

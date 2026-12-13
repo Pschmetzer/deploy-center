@@ -1244,6 +1244,26 @@ const tools = [
     run: async (a) => JSON.stringify(await jsonOf(["security-txt", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
   },
   {
+    name: "deploys_pr_size",
+    description:
+      "How big the pull requests behind the deploys were, and whether the big ones fail more (deploys pr-size --json): each pull request a start named in the journal gets that build's result; " +
+      "its size (lines added and deleted, files) comes from GitHub. Per size (S under 50 lines, M under 400, L under 1000, XL from 1000): pull requests, builds and the share that failed; " +
+      "the median size per repo and the biggest pull requests. Read-only. Returns {days, pullRequests, unknown, sizes: [{size, range, pullRequests, builds, failedBuilds, failedPct}], repos, biggest, verdict}; titles were written in the repos.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        days: { type: "integer", minimum: 1, maximum: 3650, description: "How many days back (default 30)." },
+        project: { ...projectProp, description: "Only this project." },
+        top: { type: "integer", minimum: 1, maximum: 100, description: "How many of the biggest pull requests (default 5)." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Pull request sizes", ...READ },
+    json: true,
+    run: async (a) =>
+      JSON.stringify(await jsonOf(["pr-size", "--days", String(checkRange(a.days, "days", 30, 3650)), ...(a.project !== undefined && a.project !== null ? ["--project", checkProject(a.project)] : []), "--top", String(checkRange(a.top, "top", 5, 100)), "--json"])),
+  },
+  {
     name: "deploys_tls_check",
     description:
       "Which TLS and HTTP versions the production sites speak (deploys tls-check --exit-zero --json): curl asks as a browser would (HTTP version, HTTP/3 offered in Alt-Svc), with TLS 1.3 only, and with TLS 1.0/1.1 only. " +
