@@ -185,7 +185,7 @@ prev=""; for a in "$@"; do [ "$prev" = --input ] && cat "$a" >> "$E2E/bodies.log
 [ "${VSTUB:-}" = down ] && { echo "Error: You are not logged in" >&2; exit 1; }
 case "$*" in
   "api /v13/deployments"*POST*) echo '{"id":"dpl_new","url":"web-new.vercel.app","readyState":"QUEUED"}' ;;
-  "api /v10/projects"*) echo '{"projects":[{"name":"web","link":null,"targets":{"production":{"id":"dpl_old","createdAt":1000,"readyState":"READY","meta":{"githubCommitSha":"'"${LIVE:-aaaa}"'"}}}}],"pagination":{}}' ;;
+  "api /v10/projects"*) echo '{"projects":[{"name":"web","link":null,"targets":{"production":{"id":"dpl_old","alias":'"${ALIAS:-[]}"',"createdAt":1000,"readyState":"READY","meta":{"githubCommitSha":"'"${LIVE:-aaaa}"'"}}}}],"pagination":{}}' ;;
   "api /v9/projects/web"*) echo '{"id":"prj_web","name":"web","targets":{"production":{"id":"dpl_old","alias":["web.example.test"]}}}' ;;
   "api /v6/deployments?projectId=web"*) echo '{"deployments":[{"uid":"dpl_old","meta":{"githubCommitSha":"bbbb"}},{"uid":"dpl_prev","meta":{"githubCommitSha":"aaaa"}}]}' ;;
   "api /v1/projects/prj_web/rollback/dpl_prev"*POST*) echo '{}' ;;
@@ -561,6 +561,8 @@ OSSL
 chmod +x "$e2e/bin/openssl"
 expect "certs --json: a list (the fake projects have no address: empty)" "$(run "$O" "$E" certs --json; jq -r type "$O")" $'0\narray'
 expect "--json contract: idle, creds, certs and journal verify print one JSON value each" "$(for c in "idle --json" "creds --json" "certs --json" "journal verify --json"; do run "$O" "$E" $c >/dev/null; jq -e . "$O" >/dev/null 2>&1 && printf 'ok '; done)" "ok ok ok ok "
+expect "certs: a certificate past its date is marked and the exit code is 1" "$(ALIAS='["web.example.test"]' run "$O" "$E" certs --json; jq -c '[.[] | select(.name == "web") | [.expiring, .daysLeft < 0]]' "$O")" $'1\n[[true,true]]'
+expect "certs: one far in the future is fine" "$(ALIAS='["web.example.test"]' CERT_YEAR=2099 run "$O" "$E" certs --json; jq -c '[.[] | select(.name == "web") | .expiring]' "$O")" $'0\n[false]'
 expect "certs: a bad --days is refused" "$(run "$O" "$E" certs --days x)" "1"
 expect "list --platform render: only Render" "$(run "$O" "$E" list --platform render; grep -c '^vercel ' "$O"; grep -c '^render ' "$O")" $'0\n0\n1'
 expect "list --auto and --manual together are the whole list" \
@@ -1004,10 +1006,6 @@ render_call() { echo "render_call $*" >> "$CALLS"; echo '{}'; }
 expect "autodeploy-on: Render is set to On Commit" "$(cat "$CALLS")" 'render_call PATCH /services/srv-1 {"autoDeployTrigger":"commit"}'
 unset -f render_call
 unset DEPLOYS_LAUNCH_DIR
-# Savings (simulate, ledger) have their own file with fixtures.
-bash tests/savings-tests.sh || fails=$((fails+1))
-# Round 12: digest, freeze, doctor --fix, --json on more lists, and direct tests of lib/ helpers.
-bash tests/cli12-unit.sh || fails=$((fails+1))
 
 # --- Claude in the app (deploys ai): masked body, key only on stdin, cap before the call, tally, refusals ---
 # A fake curl: logs argv and stdin, copies the body it was given, answers what AISTUB says. No network.

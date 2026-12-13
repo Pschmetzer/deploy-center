@@ -18,6 +18,8 @@ struct SettingsView: View {
     @AppStorage("noSpotlight") private var noSpotlight = false
     @State private var connect = false
     @State private var notesDenied = false
+    @AppStorage(NoteChoice.failuresOnlyKey) private var failuresOnly = false
+    @State private var mutedUntil = Notes.muted ? UserDefaults.standard.object(forKey: Notes.mutedKey) as? Date : nil
     @State private var testResults: [String] = []
     @State private var saveFailed = false
     @State private var badKey: String?
@@ -109,6 +111,17 @@ struct SettingsView: View {
                                 await checkNotes(); await store.updateBadge(); Background.schedule()
                             }
                         }
+                    if notify {
+                        Picker(L("Tell me about", "Melden"), selection: $failuresOnly) {
+                            Text(L("Everything", "Alles")).tag(false)
+                            Text(L("Failures only", "Nur Fehler")).tag(true)
+                        }
+                    }
+                    // "Mute for today" from a note: visible here, and undone here.
+                    if let until = mutedUntil {
+                        LabeledContent(L("Muted until", "Stumm bis"), value: until.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale)))
+                        Button(L("Unmute", "Aufheben")) { UserDefaults.standard.removeObject(forKey: Notes.mutedKey); mutedUntil = nil }
+                    }
                     if notesDenied {
                         Button(L("Notifications are off for Deploy Center. Open Settings …", "Mitteilungen sind für Deploy Center aus. Einstellungen öffnen …")) {
                             openSettings()
@@ -249,6 +262,8 @@ struct SettingsView: View {
                     team = r.id
                     if r.teams > 1 { note = L(" · personal account (\(r.teams) teams: enter a team id)", " · persönliches Konto (\(r.teams) Teams: Team-ID eintragen)") }
                 }
+                // A typed team id is asked about too: a typo would otherwise only show as an empty list.
+                if let id = t { note = " · " + L("Team: ", "Team: ") + (try await Vercel(token: v, team: id).teamName()) }
                 return try await Vercel(token: v, team: team).whoami() + note
             }))
         }

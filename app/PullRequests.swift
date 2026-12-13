@@ -182,10 +182,11 @@ enum PRsNews {
             : L("From now on, without asking again: conflicts are resolved and/or green pull requests merged. Right now:", "Ab jetzt ohne Nachfrage: Konflikte werden gelöst bzw. grüne Pull Requests gemergt. Aktuell:"))
             + "\n\n" + (list.isEmpty ? "" : list + (rows.count > 10 ? "\n…" : "") + "\n")
             + L("\(ready) ready to merge", "\(ready) bereit zum Mergen")
-        a.addButton(withTitle: isRun ? L("Resolve and merge", "Lösen und mergen") : L("Switch on", "Einschalten"))
+        // The safe answer is the default (Return): merging is the second button.
         a.addButton(withTitle: L("Cancel", "Abbrechen"))
+        a.addButton(withTitle: isRun ? L("Resolve and merge", "Lösen und mergen") : L("Switch on", "Einschalten"))
         NSApp.activate(ignoringOtherApps: true)
-        return a.runModal() == .alertFirstButtonReturn
+        return a.runModal() == .alertSecondButtonReturn
     }
 
     /// `deploys prs set …`, `deploys prs schedule …` or `deploys prs run --yes`: always after a click.
@@ -303,16 +304,18 @@ enum ClaudeLimitText {
         default: return (p ?? "").replacingOccurrences(of: "_", with: " ").capitalized
         }
     }
-    /// The short footer line: "Claude: a@b.c · Week 100 % · resets Tue 15 Dec 11:00".
+    /// The short footer line: "Claude · Week: 12 % used · resets Tue 11:00". The e-mail address is only in the
+    /// popover: the footer is always on screen.
     static func line(_ c: PRsReport.Claude) -> String {
         guard c.signedIn == true else { return L("Claude: not signed in", "Claude: nicht angemeldet") }
-        var parts = ["Claude: " + Demo.mask(c.email ?? "")]
-        if let w = c.limit?.unifiedWindows?.max(by: { ($0.value.utilization ?? 0) < ($1.value.utilization ?? 0) }) {
-            parts.append(window(w.key) + " " + percent(w.value.utilization))
-        }
+        var parts = ["Claude"]
+        let top = c.limit?.unifiedWindows?.max(by: { ($0.value.utilization ?? 0) < ($1.value.utilization ?? 0) })
+        if let w = top { parts.append(window(w.key) + ": " + L("\(percent(w.value.utilization)) used", "\(percent(w.value.utilization)) verbraucht")) }
         if c.down == true {
             parts.append(L("at its limit", "im Limit"))
             if let r = c.limit?.resetsAt { parts.append(L("back \(when(r))", "wieder ab \(when(r))")) }
+        } else if let r = top?.value.resetsAt, r > 0 {
+            parts.append(L("resets \(when(r))", "Reset \(when(r))"))
         }
         return parts.joined(separator: " · ")
     }
@@ -628,8 +631,9 @@ struct ClaudeProfilesList: View {
         a.messageText = L("Remove the account \(name)?", "Konto \(name) entfernen?")
         a.informativeText = L("Its sign-in on this Mac is deleted; the Claude account itself stays. You can add it again any time.",
                               "Die Anmeldung auf diesem Mac wird gelöscht; das Claude-Konto selbst bleibt. Du kannst es jederzeit neu hinzufügen.")
-        a.addButton(withTitle: L("Remove", "Entfernen")); a.addButton(withTitle: L("Cancel", "Abbrechen"))
-        guard a.runModal() == .alertFirstButtonReturn else { return }
+        a.addButton(withTitle: L("Cancel", "Abbrechen")); a.addButton(withTitle: L("Remove", "Entfernen")).hasDestructiveAction = true
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertSecondButtonReturn else { return }
         busy = true; failure = nil
         Task {
             do { _ = try await Tool.run(["prs", "claude", "remove", name], timeout: 30) } catch { failure = Self.why(error) }

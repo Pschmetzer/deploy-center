@@ -24,7 +24,7 @@ fly_config_dir() { echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}
 
 fly_key() {
   local k=""
-  if declare -F key_of >/dev/null; then k="$(key_of fly 2>/dev/null)" || k=""
+  if declare -F key_of >/dev/null; then k="$(key_of fly)" || k=""
   elif [ -n "${FLY_API_TOKEN:-}" ]; then k="$FLY_API_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$FLY_KEYCHAIN" -w 2>/dev/null)" || k=""
   fi
@@ -102,9 +102,9 @@ fly_machines() {  # fly_machines <app>: the machines as a JSON array
 
 fly_has() {
   fly_valid "$1" || return 1
-  local id
-  id="$(fly_apps 2>/dev/null | jq -r --arg n "$1" '.apps[] | select(.name == $n) | .name' | head -n 1)"
-  [ -n "$id" ] && printf '%s\n' "$id"
+  local o
+  o="$(has_call fly_call GET "/apps/$1")" || return $?
+  printf '%s' "$o" | jq -er '.name // empty' || return 1
 }
 
 fly_json() {

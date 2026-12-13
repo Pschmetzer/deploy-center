@@ -2,7 +2,7 @@
 # lib/disk.sh — `deploys disk`: where the Mac's disk space goes, and freeing what comes back by itself.
 #
 #   deploys disk [--refresh] [--json]          a report per category (cached for 6 hours; --refresh measures again)
-#   deploys disk free [--yes] [--json]         what can go; without --yes nothing is deleted
+#   deploys disk free [--yes] [--json]         what can go; without --yes nothing is deleted (--dry-run, --top <n>)
 #   deploys disk clear <category> [--yes]      one category left to you: docker, caches, pip, bun, trash
 #   deploys disk clear dedupe [--yes]          identical files in node_modules and worktrees become APFS clones: lib/diskdedupe.sh
 #   deploys disk clear hf-old|media-caches     old Hugging Face revisions, Final Cut Pro and Lightroom caches: lib/diskapps.sh
@@ -310,6 +310,8 @@ disk_deps_old() {
       find "$repo" -maxdepth 4 \( -name .git -o -name .claude \) -prune -o -type d \( -name node_modules -o -name .next -o -name .turbo -o -name __pycache__ \) -prune ! -path $'*\n*' -print 2>/dev/null |
         while IFS= read -r d; do
           [ ! -L "$d" ] || continue
+          # A repo nested in this one is judged on its own (clean_recent above): its folders are not this repo's.
+          [ "$(git -C "${d%/*}" rev-parse --show-toplevel 2>/dev/null)" = "$rp" ] || continue
           git -C "$repo" check-ignore -q "${d#"$repo"/}" 2>/dev/null || continue
           [ -z "$(git -C "$repo" ls-files -- "${d#"$repo"/}" 2>/dev/null | head -n 1)" ] || continue
           printf '%s\n' "$d"
@@ -317,6 +319,22 @@ disk_deps_old() {
     done
   done < <(clean_cfg '.roots[]?')
   return 0
+}
+
+# Deletes the paths of disk_deps_old (stdin), each guarded against the clean root it is in (not against /, which
+# let any path through the containment check of disk_rm_guard).
+disk_deps_rm() {
+  local roots r e rc=0 done_
+  roots="$(clean_cfg '.roots[]?' | while IFS= read -r r; do r="${r/#\~/$HOME}"; [ -d "$r" ] && (cd "$r" && pwd -P); done)"
+  while IFS= read -r e; do
+    [ -n "$e" ] || continue; done_=""
+    while IFS= read -r r; do
+      [ -n "$r" ] || continue
+      if disk_rm_guard "$e" "$r"; then printf '%s\n' "$e" | disk_rm_list "$r" || rc=1; done_=1; break; fi
+    done <<<"$roots"
+    [ -n "$done_" ] || { echo "kept, not inside a clean root: $e"; rc=1; }
+  done
+  return "$rc"
 }
 
 # Deploy Center's own leftovers, and Node's compile cache. Prints one path per line.
@@ -452,7 +470,7 @@ disk_run_step() {  # disk_run_step <id>
     own-temp) disk_own_temp_rm ;;
     node-cache) disk_own_list node-cache | disk_rm_list "${TMPDIR:-/tmp}" ;;
     scan-mirrors) disk_own_list scan-mirrors | disk_rm_list "${SCAN_DIR:-${CONFIG_DIR:-$HOME/.config/deploys}/scan}/repos" ;;
-    deps) disk_deps_old | disk_rm_list / ;;
+    deps) disk_deps_old | disk_deps_rm ;;
     transcripts) disk_transcripts_retire ;;
     tmp) local old; old="$(disk_tmp_old)" || return 1
          printf '%s\n' "$old" | disk_rm_list "$(disk_tmpdir)" disk_tmp_still ;;
@@ -460,8 +478,12 @@ disk_run_step() {  # disk_run_step <id>
 }
 
 disk_free_main() {
-  local yes=0 auto=0 a rep steps
-  for a in "$@"; do case "$a" in --yes) yes=1 ;; --auto) auto=1 ;; --json) ;; *) die "Usage: deploys disk free [--yes] [--json]" ;; esac; done
+  local yes=0 auto=0 dry=0 top=0 rep steps
+  while [ $# -gt 0 ]; do case "$1" in --yes) yes=1 ;; --auto) auto=1 ;; --json) ;; --dry-run|-n) dry=1 ;;
+    --top) [[ "${2:-}" =~ ^[1-9][0-9]?$ ]] || die "--top takes a number from 1 to 99"; top="$2"; shift ;;
+    *) die "Usage: deploys disk free [--yes] [--dry-run] [--top <n>] [--json]" ;; esac; shift; done
+  [ "$dry" = 0 ] || yes=0   # --dry-run wins over --yes
+  [ "$top" = 0 ] || [ "$yes" = 0 ] || die "--top only shortens the preview: leave out --yes"
   rep="$(disk_report 0)"; steps="$(disk_steps "$rep")"
   # The automatic run (perf agent) leaves transcripts, project dependencies and old worktrees alone unless "autoAll"
   # is on (`deploys disk auto-all on`); then it also retires unused worktrees next to the projects. Backed up first: worktree
@@ -483,12 +505,16 @@ disk_free_main() {
       steps="$(printf '%s\n' "$steps" | grep -vE '^(deps|transcripts|worktrees-old|scratch-dirs)'$'\t' || true)"
     fi
   fi
+  local total=""; if [ "$top" != 0 ]; then   # the biggest first; the estimate stays that of all steps
+    total="$(printf '%s\n' "$steps" | awk -F'\t' '{s+=$2} END{print s+0}')"
+    steps="$(printf '%s\n' "$steps" | awk 'NF' | sort -t $'\t' -k2,2nr | awk -v n="$top" 'NR<=n')"
+  fi
   local keep; keep="$(jq -c '[.categories[] | select(.action != "auto") | {id, label, kb, action, hint}]' <<<"$rep")"
   if [ "$yes" != 1 ]; then
     if [ "${json:-0}" = 1 ]; then
-      printf '%s\n' "$steps" | jq -Rsc --argjson keep "$keep" --argjson f "$(disk_free_kb)" '
+      printf '%s\n' "$steps" | jq -Rsc --argjson keep "$keep" --argjson f "$(disk_free_kb)" --arg total "$total" '
         (split("\n") | map(select(length > 0) | split("\t") | {id:.[0], kb:(.[1] | tonumber), what:.[2]})) as $s |
-        {deleted:false, freeKB:$f, estimateKB:($s | map(.kb) | add // 0), steps:$s, untouched:$keep}'
+        {deleted:false, freeKB:$f, estimateKB:(($total | tonumber?) // ($s | map(.kb) | add // 0)), steps:$s, untouched:$keep}'
     else
       echo "Would free (nothing was deleted; add --yes):"
       printf '%s\n' "$steps" | awk -F'\t' 'NF{printf "  %7.1f GB  %s\n", $2/1048576, $3}'
@@ -539,7 +565,7 @@ disk_free_main() {
   rm -f "$DISK_DIR/report.json"
   journal_add cli disk live "Freed $(disk_gb "$freed") GB$([ "$auto" = 1 ] && echo " (automatic)"), $failed steps failed" 2>/dev/null || true
   if [ "$auto" = 1 ] && declare -F perf_notify >/dev/null; then
-    perf_notify "Disk space freed" "$(disk_gb "$freed") GB freed, $(disk_gb "$after") GB free now."
+    disk_freed_notify "$freed" "$after" "$steps" "$results"
   fi
   if [ "${json:-0}" = 1 ]; then
     printf '%s' "$results" | jq -Rsc --argjson b "$before" --argjson a "$after" --argjson fd "$freed" --argjson fl "$failed" \
