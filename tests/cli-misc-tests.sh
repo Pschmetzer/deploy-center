@@ -157,9 +157,10 @@ expect "observer: limit list ends well" "${o##*$'\n'}" "rc=0"
 writes="autodeploy autofix autoship cancel check deploy deploy-at deploy-changed freeze guard limit nightly rollback scan unlock verify vercel render hook config jobs speed"
 reads="agenda ai after-hours ack badge besttime budget buildtimes bursts by-platform calendar certs changed changelog checklist ci claim clean compare control cost creds
   costs desktop-sessions details diff digest disk doctor domains env-check env-diff exit-codes explain export failing flaky forecast github-budget gitlab group handover health heatmap history hooks
-  idle ignore journal journal-check ledger lint list local-sessions lock logs merges metrics more morning evening note notes oncall open outages overdue owners pairs perf plan preview prepare
+  idle ignore journal journal-check ledger lint list local-sessions lock logs merges metrics more morning evening note notes now oncall open outages overdue owners pairs perf plan preview prepare
   price prs quiet-days readonly recovery report repos risk rules schedule secrets sessions settings shipped shortcuts simulate slo slowbuilds snooze status streak stranded tasks team
-  team-budget timeline tips trend triggers unignore update waiting watch weeks whatsnew when where window worktree-deps zones completion providers self-update"
+  team-budget timeline tips trend triggers unignore update waiting watch weeks whatsnew when where window worktree-deps zones completion providers self-update
+  why pin setup eta since"
 # every label of a case line ("lock "*|"unlock "*), not only the first
 names="$( { grep -E '^  "[a-z]' deploys | sed 's/).*//' | grep -oE '"[a-z][a-z-]*[ "*]' | sed 's/^"//; s/.$//'; sed -n 's/^# x-command: \([a-z][a-z-]*\).*/\1/p' lib/x-*.sh; } | sort -u)"
 unsorted=""

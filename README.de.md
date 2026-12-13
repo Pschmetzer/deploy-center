@@ -47,7 +47,7 @@ curl -fsSL https://deploycenter.app/install.sh | sh
 brew install pschmetzer/tap/deploys
 ```
 
-Docker, CI-Keys und erste Schritte: [README-CLI.md](README-CLI.md) (Englisch).
+Docker, CI-Keys und erste Schritte: [README-CLI.de.md](README-CLI.de.md).
 
 <details>
 <summary>Hinweise zu Homebrew und Voraussetzungen</summary>
@@ -116,7 +116,7 @@ Viele Pushes auf einmal (KI-Agenten)? [Sichere Deploys](docs/SAFE-DEPLOY.de.md):
 - **Für Claude kopieren.** Im Build-Log eines fehlgeschlagenen Deploys kopiert ein Knopf den Fehler und das Log drumherum als Prompt, fertig zum Einfügen.
 - **MCP-Server.** Claude kann fragen, was wartet, und deployt nur mit deinem OK. [MCP-Server](integrations/mcp/) · [Claude-Code-Plugin](integrations/claude-code/) (Englisch)
 - **Agent-Digest.** Einmal am Tag, was der Agent gepusht hat, zum Freigeben. [Digest](integrations/digest/) (Englisch)
-- **Sitzungssteuerung.** `deploys control` zeigt die Claude-Code-Sitzungen auf deinem Mac und markiert die hängenden. Du schickst einer Sitzung eine Nachricht oder beendest einen hängenden Test mit deinem OK. Aus, bis du die Plugin-Option `session_control` einschaltest. [Claude-Code-Sitzungen](README-CLI.md#claude-code-sessions) (Englisch)
+- **Sitzungssteuerung.** `deploys control` zeigt die Claude-Code-Sitzungen auf deinem Mac und markiert die hängenden. Du schickst einer Sitzung eine Nachricht oder beendest einen hängenden Test mit deinem OK. Aus, bis du die Plugin-Option `session_control` einschaltest. [Claude-Code-Sitzungen](README-CLI.de.md#claude-code-sitzungen)
 
 Mehr: [deploycenter.app/claude-code](https://deploycenter.app/claude-code/)
 

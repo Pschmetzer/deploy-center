@@ -21,8 +21,9 @@ import re
 import sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I leaves the script folder out
+from swiftstrings import pairs as call_pairs, without_interpolations  # noqa: E402
 LIT = r'"((?:[^"\\\n]|\\\((?:[^()"]|"(?:[^"\\]|\\.)*"|\((?:[^()"]|"(?:[^"\\]|\\.)*")*\))*\)|\\.)*)"'
-PAIR = re.compile(r"\bL\(\s*" + LIT + r"\s*,\s*" + LIT + r"\s*\)")
 # Views that show their first argument as text; a literal there is a visible string.
 VISIBLE = re.compile(r"\b(?:Text|Button|Label|Toggle|Section|TextField|SecureField|Picker|Menu|Link|DisclosureGroup|GroupBox|navigationTitle|help|alert|confirmationDialog)\(\s*" + LIT)
 DIRS = ("app", "shared", "widgets", "ios/App")
@@ -45,9 +46,10 @@ def pairs():
     out = []
     for path in sources():
         src = open(path, encoding="utf-8").read()
-        for m in PAIR.finditer(src):
-            out.append({"file": os.path.relpath(path, ROOT), "line": src.count("\n", 0, m.start()) + 1,
-                        "en": unescape(m.group(1)), "de": unescape(m.group(2))})
+        for start, _end, pair in call_pairs(src):
+            if pair:
+                out.append({"file": os.path.relpath(path, ROOT), "line": src.count("\n", 0, start) + 1,
+                            "en": unescape(pair[0]), "de": unescape(pair[1])})
     return out
 
 
@@ -60,13 +62,13 @@ def missing():
     for path in sources():
         src = open(path, encoding="utf-8").read()
         # The spans of the pairs: a literal inside L(…) is translated.
-        spans = [(m.start(), m.end()) for m in PAIR.finditer(src)]
+        spans = [(a, b) for a, b, pair in call_pairs(src) if pair]
         for m in VISIBLE.finditer(src):
             if any(a <= m.start() < b for a, b in spans):
                 continue
             text = m.group(1)
             # Needs a letter run of 3+ and no interpolation-only content; "·", "%", numbers and symbols are not texts.
-            if not re.search(r"[A-Za-zÄÖÜäöüß]{3,}", re.sub(r"\\\([^)]*\)", "", text)) or text in ignore:
+            if not re.search(r"[A-Za-zÄÖÜäöüß]{3,}", without_interpolations(text)) or text in ignore:
                 continue
             out.append({"file": os.path.relpath(path, ROOT), "line": src.count("\n", 0, m.start()) + 1, "text": text})
     return out
