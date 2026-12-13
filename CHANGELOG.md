@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: after a crash cut the journal's last line, the next entry links to it again (`journal verify` no longer reports a break); error messages leave the query of signed URLs out; `repos rescue --auto --yes` is refused in observer mode like `rescue --yes`; `deploy --timeout` is checked before the build starts; `details` survives a failing check-runs call; cron lines for intervals over an hour are valid; `autofix set-token` refuses tokens the fire step would refuse; a crashed rescue's temporary git index is cleaned up.
 - Editor add-on (VS Code, Cursor, Windsurf): a second deploy or rollback of the same project no longer starts twice; the rollback dialog names its target and the build is followed until live; starts may take 5 minutes; following a build reads only the states and says when the result is not known; journal and outage times in local time; platform names, translated status bar entries, an outage list on click, and "Open site" and "Show log" under Waiting.
 - Mac app: a `perf.json` with a typo is no longer overwritten; "Pick these" adds only the apps shown; picked apps that are not running show their name and can be removed; an API key typed for one host no longer stays in the form of another; Return saves an account; the routine token field keeps its text when saving fails.
 - Website (German): 13 more guides in German (Vercel build costs and queue, Autofix, deploy hooks, GitHub Actions, Cloudflare, Coolify, DigitalOcean, Amplify, build bill forecast, bot previews), with hreflang links and sitemap entries.
