@@ -3,6 +3,7 @@
 ## Unreleased
 
 - CLI: `secrets` no longer flags e-mail addresses or long lines; a Claude question that went out and got no answer is not sent again; `deploy-changed --when-green` skips a project when the window closed while it waited; `certs` asks six hosts at once; `logs web foo` says the count must be a number; locks take names with spaces; `schedule every` takes `--wait-for-window`; `rollback`/`cancel` keep `--json` and `--force`; GitLab details name a failed compare.
+- Mac app: the menu bar dot turns grey for outdated performance figures; saved Claude accounts say how much of the week is used; writing a deploy window time as "9:00" no longer counts as loosening the window.
 - iPhone app: tap the numbers or an outage to get there; hide a project until tomorrow; choose which notifications you get; Vercel dashboard link; share release notes; whole build log; team id check; unread histories are said.
 - Widgets: lock screen widgets mark old data and no longer cut off a sentence; no "nothing failed" from old or partial data; readable colours, VoiceOver words for the counts, the next deploy as an inline widget, German widget settings.
 - iPhone app: rollbacks are followed after the app was closed; a held-back app reads the state before giving up; newest commits past 250; PRs counted per branch; deploy links wait for the project or say it was not found; Vercel shows "Git connected".
