@@ -145,9 +145,21 @@ cp app/Localizable/de.lproj/Localizable.strings "$BUILD/Contents/Resources/de.lp
 cp deploys "$BUILD/Contents/Resources/deploys"
 chmod +x "$BUILD/Contents/Resources/deploys"
 # The platforms, one file each, next to the script: it finds them as providers/*.sh.
-cp -R providers "$BUILD/Contents/Resources/providers"
+# From git, as scripts/package-cli.sh does: a stray *.bak with a token in it must not end up in the app.
+copy_tracked() {  # copy_tracked <dir>
+  local f
+  if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    while IFS= read -r f; do
+      [ -f "$f" ] || continue
+      mkdir -p "$BUILD/Contents/Resources/$(dirname "$f")"; cp "$f" "$BUILD/Contents/Resources/$f"
+    done < <(git ls-files -- "$1")
+  else cp -R "$1" "$BUILD/Contents/Resources/"; fi
+}
+copy_tracked providers
+# `deploys shortcuts` reads the list of ⌘/ from here.
+mkdir -p "$BUILD/Contents/Resources/app" && cp app/ShortcutSheet.swift "$BUILD/Contents/Resources/app/"
 # Team mode (lib/team.sh) and GitLab support (lib/githost.sh) are sourced by the script from next to it.
-mkdir -p "$BUILD/Contents/Resources/lib" && cp lib/*.sh "$BUILD/Contents/Resources/lib/"
+copy_tracked lib
 # The changelog: the app's "What's new" sheet after an update, and `deploys whatsnew` from the app's copy.
 cp CHANGELOG.md "$BUILD/Contents/Resources/CHANGELOG.md"
 [ -f app/AppIcon.icns ] && cp app/AppIcon.icns "$BUILD/Contents/Resources/AppIcon.icns"

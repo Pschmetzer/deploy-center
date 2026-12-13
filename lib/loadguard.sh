@@ -51,10 +51,10 @@ lg_check() {
        load: (.load.perCore // null), cores: (.load.cores // null)}' <<<"$snap")" || { echo full; return 0; }
   printf '%s' "$res" | atomic_write "$(lg_state_file)" 2>/dev/null || true
   if [ "$(jq -r .throttled <<<"$res")" = true ]; then
-    [ "$was" = true ] || af_notify "Deploy Center steps back: the Mac is overloaded ($(jq -r '.reasons | join("; ")' <<<"$res")). Fewer speed workers, conflicts and checks go to the cloud or wait. / Mac überlastet: weniger Worker, Konflikte und Prüfungen in die Cloud oder Pause." >/dev/null 2>&1 || true
+    [ "$was" = true ] || af_notify "$(if declare -F disk_de >/dev/null && disk_de; then echo "Deploy Center tritt kürzer: der Mac ist überlastet. Weniger Worker, Konflikte und Prüfungen in die Cloud oder Pause."; else echo "Deploy Center steps back: the Mac is overloaded ($(jq -r '.reasons | join("; ")' <<<"$res")). Fewer speed workers, conflicts and checks go to the cloud or wait."; fi)" >/dev/null 2>&1 || true
     echo throttled
   else
-    [ "$was" != true ] || af_notify "Deploy Center is back at full power: the Mac has room again. / Wieder volle Leistung: der Mac hat wieder Luft." >/dev/null 2>&1 || true
+    [ "$was" != true ] || af_notify "$(if declare -F disk_de >/dev/null && disk_de; then echo "Wieder volle Leistung: der Mac hat wieder Luft."; else echo "Deploy Center is back at full power: the Mac has room again."; fi)" >/dev/null 2>&1 || true
     echo full
   fi
 }

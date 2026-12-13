@@ -1,4 +1,4 @@
-.TH DEPLOYS 1 "2026-12-12" "deploys 0.17.0" "Deploy Center"
+.TH DEPLOYS 1 "2026-12-13" "deploys 0.17.1" "Deploy Center"
 .SH NAME
 deploys \- turn off auto\-deploy on Vercel, Render and the other platforms in providers/ (deploys providers), then deploy by hand
 .SH SYNOPSIS
@@ -25,7 +25,7 @@ No key is ever printed.
     [\-\-when\-green [\-\-wait 30m] [\-\-strict]] [\-\-wait\-for\-window 3h]  only commits whose CI passed; waits for running checks, or for a closed window
     [\-\-skip\-failed]                         leave out what failed at the commit that would go out (a newer commit still goes)
     [\-\-between 03:00\-05:00]                 \-\-yes starts nothing outside these local times (a late launchd run after sleep)
-  deploys plan [\-\-when\-green] [\-\-skip\-failed] [\-\-since 1d] [\-\-json]      what deploy\-changed \-\-yes would start, and an estimate of its cost
+  deploys plan [\-\-when\-green] [\-\-skip\-failed] [\-\-since 1d] [\-\-only <p>] [\-\-exclude <p>] [\-\-platform <p>] [\-\-max <n>] [\-\-json]   what deploy\-changed \-\-yes would start, and an estimate of its cost
   deploys schedule daily [HH:MM] [\-\-weekdays] [\-\-when\-green] [\-\-skip\-failed] [\-\-between 03:00\-05:00] [\-\-by\-rules] [\-\-strict] [\-\-only <p>] [\-\-exclude <p>] [\-\-platform <p>] [\-\-max <n>] | every <15m|30m|1h> [\-\-skip\-failed] | every off | off | status [\-\-json] | skip\-next [\-\-days N] | skip <date>… | skip\-clear
                                             deploy\-changed \-\-yes once a day or every 15 min to 24 h (launchd; else the cron line; off by default)
   deploys agenda [\-\-days 7] [\-\-json]        everything planned for the next days, marked where the deploy window would refuse it
@@ -46,15 +46,16 @@ No key is ever printed.
   deploys watch <p> [<id>] [\-\-preview] [\-\-timeout 30m]   follow a deploy until it is live or failed
     [\-\-and <p2>]...                         several at once, each line starting with its project
   deploys logs <project> [lines] [\-\-id <d>] the end of the newest build log (or of deploy <d>), keys masked
+    [\-\-grep <text>]                       only the lines with that text (case does not count); exit 1: none
     [\-\-runtime]                             the running service's log instead (providers with runtimeLogs)
     [\-\-follow]                              read it again every few seconds, print what is new, until the build ends
-  deploys history <project> [n] [\-\-json]    the last n deploys (default 10): when, state, commit, source
+  deploys history <p> [n] [\-\-failed] [\-\-json]   the last n deploys (default 10); \-\-failed: only the failed ones among them
   deploys explain <project>                 why a project is (not) counted as changed
   deploys diff <project>                    commits and files between what is live and the branch, and the GitHub compare link
   deploys compare <A> <B> [\-\-json]          two projects side by side: branch, live commit, state, age (read only)
   deploys waiting [\-\-out <file>]            all that is merged but not live as one Markdown report (riskiest first)
   deploys notes <project> [\-\-json]          the same as release notes (Markdown; \-\-json: author as a field)
-  deploys open <project> [\-\-dashboard] [\-\-print]   the site, or its page at the platform (\-\-print: only the address)
+  deploys open <p> [\-\-dashboard|\-\-repo] [\-\-print]   the site, its page at the platform or its repository (\-\-print: the address)
   deploys ignore <p> [\-\-undo] | \-\-list      leave a project out of changed and deploy\-changed
   deploys snooze <p> <2d|6h|30m> | \-\-undo   the same for a while; it comes back by itself (\-\-list)
   deploys certs [\-\-days 14] [\-\-json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
@@ -67,7 +68,7 @@ No key is ever printed.
   deploys prepare on [HH:MM] [\-\-when\-green] [\-\-no\-freeze] [\-\-yes] | off | status | show | run   a morning job that gets a deploy ready; it starts only with \-\-yes stored
   deploys creds [\-\-max\-age 90] [\-\-json]     where each platform's key comes from, if it works, how old a keychain key is
   deploys idle [\-\-days 90] [\-\-json]         projects with no deploy for N days (candidates to pause)
-  deploys list [\-\-platform <p>] [\-\-auto|\-\-manual] [\-\-format tsv] [\-\-json]   every project on every provider that is on, with its platform
+  deploys list [\-\-platform <p>] [\-\-auto|\-\-manual] [\-\-repo <o/r>] [\-\-format tsv] [\-\-json]   every project of every platform that is on
 
   deploys verify <p> [\-\-path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
     [\-\-rollback\-after 10] [\-\-no\-rollback] [\-\-watch\-timeout 30m]   count down, then roll back (Ctrl\-C stops it)
@@ -78,6 +79,7 @@ No key is ever printed.
   deploys ci <owner/repo> [<ref>] [\-\-wait 30m] [\-\-exit\-code]  the CI verdict of a commit: green, pending, red, none
   deploys window [\-\-json]                   is the deploy window (window.json) open now?
   deploys zones [\-\-zones <a,b>] [\-\-days 7] the closed times of the window in several time zones side by side
+  deploys window next [\-\-json]              when it closes or opens next (within 8 days)
   deploys window test "fri 16:00" [\-\-json]  would it be open then, and which rule closes it
   deploys freeze [status] [\-\-json]          the closed times of window.json and whether deploys are closed now
   deploys freeze add <days|date> <from> [<to>] [\-\-reason "why"] | remove <n> | clear   e.g. freeze add fri 15:00
@@ -91,7 +93,7 @@ No key is ever printed.
   deploys oncall [now|list] | set <name> [\-\-from <date>] | rota <a,b,c>   who is on call (the digest names it)
   deploys timeline [\-\-days 3] [\-\-project <p>] [\-\-limit 50] [\-\-result failed] [\-\-grep text] [\-\-platform <p>] [\-\-tz <zone>] [\-\-cost]   what happened, newest day first (from the journal)
   deploys recovery [\-\-days 30] [\-\-project <p>]   how long a failure lasted until the next deploy
-  deploys outages [\-\-days 30] [\-\-project <p>] [\-\-limit 20] [\-\-csv]   every outage with start, end and length, longest first
+  deploys outages [\-\-days 30] [\-\-project <p>] [\-\-limit 20] [\-\-open] [\-\-csv]   every outage, longest first (\-\-open: still going)
   deploys claim <p> "note" [\-\-for 4h] | \-\-done <p> | [list]   "I am on it" for a failure; outages show it
   deploys streak [\-\-days 90] [\-\-project <p>]   deploys in a row without a failure, per project
   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
@@ -108,6 +110,7 @@ No key is ever printed.
   deploys after\-hours [\-\-hours 08\-18] [\-\-tz <z>]   deploys outside working hours and at weekends; failure rate inside/outside
   deploys heatmap [\-\-weeks 12] [\-\-project <p>]   the last weeks as a calendar, one block per day (! = a failure)
   deploys trend [<p>] [\-\-days 30]           deploys a day as a sparkline per project, failure days marked below
+  deploys shortcuts [<word>] [\-\-lang en|de]   the Mac app's keyboard shortcuts per window, from the app's own list
   deploys merges [\-\-days 14] [\-\-owner <o>] pull requests merged a day per GitHub owner and repo, and how many went live
   deploys shipped [<p>] [\-\-days 7]          the pull requests each deploy took live (written to the journal by deploy and deploy\-changed)
   deploys handover [\-\-hours 24] [\-\-no\-budget]   for the next person on duty: still failing, notes, counts, when the window closes, a budget near its end
@@ -338,7 +341,7 @@ the Trash folder that deploys disk idle apply and deploys disk clear app\-copies
 days a project must be untouched before deploys disk clear compress compresses its files (default 30)
 .TP
 .B DEPLOYS_CONTROL_QUIET
-hours in which deploys control alert (and watch \-\-notify) tells nothing, e.g. 22\-7 (22:00 to 6:59) or 12\-13; a hang that lasts is told once they are over
+hours in which deploys control alert (and watch \-\-notify) tells nothing, e.g. 22\-7 (22:00 to 6:59) or 12\-13; a hang that lasts is told once they are over. The Mac app has its own hours for session notifications (Settings) and starts with this value when it is set
 .TP
 .B DEPLOYS_CONTROL_WAITING_MIN
 minutes after which deploys control alert (and watch \-\-notify) tells once that a session finished its turn and waits for you; off when not set (alert \-\-waiting\-min N sets it for one run)
@@ -579,6 +582,9 @@ seconds one hooks.d script may run (default 300; 0 no limit; see "Hooks" below)
 .TP
 .B DEPLOYS_LOG_ROTATE
 1: rotate the job log of this run (the jobs from schedule, guard schedule and autofix schedule set it; DEPLOYS_LOG_MAX_BYTES is the size)
+.TP
+.B DEPLOYS_NET_PROBE
+address verify asks before a rollback when a site name was not found: no answer there means this Mac is offline and nothing is rolled back (default http://captive.apple.com)
 .TP
 .B DEPLOYS_FOLLOW_EVERY
 seconds between two reads of logs \-\-follow (default 5)

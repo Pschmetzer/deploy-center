@@ -52,24 +52,41 @@ jobs_on() {
   esac
 }
 
+# jobs_log <label>: "<mtime>\t<last Error: line>" of the job's log (both empty without one).
+jobs_log() {
+  local p log t="" e=""
+  case "$1" in cfg:*) printf '\t'; return 0 ;; esac
+  p="$(job_plist "$1")"
+  [ ! -f "$p" ] || log="$(sed -n 's|.*<key>StandardOutPath</key><string>\([^<]*\)</string>.*|\1|p' "$p" | head -n 1)"
+  if [ -n "${log:-}" ] && [ -s "$log" ]; then
+    t="$(stat -c %Y "$log" 2>/dev/null || stat -f %m "$log" 2>/dev/null)" || t=""
+    e="$(tail -n 40 "$log" 2>/dev/null | grep '^Error:' | tail -n 1 | tr -d '\000-\010\013-\037' | tr '\t' ' ' | cut -c1-200)" || e=""
+    [ -z "$e" ] || ! declare -F af_mask >/dev/null || e="$(printf '%s\n' "$e" | af_mask)"
+  fi
+  printf '%s\t%s' "$t" "$e"
+}
+
 jobs_json() {
-  local name label kind on off what out=""
+  local name label kind on off what
   while IFS='|' read -r name label kind on off what; do
     [ -n "$name" ] || continue
-    out="$out$(jq -nc --arg n "$name" --arg l "$label" --arg k "$kind" --arg on "$on" --arg off "$off" --arg w "$what" \
-      --argjson e "$(jobs_on "$label" && echo true || echo false)" \
-      '{name:$n, enabled:$e, deploys:($k == "d"), merges:($k == "m"), what:$w, on:("deploys " + $on), off:("deploys " + $off),
-        label:(if ($l | startswith("cfg:")) then null else $l end)}')"$'\n'
-  done < <(jobs_rows)
-  printf '%s' "$out" | jq -sc .
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$label" "$kind" "$on" "$off" "$what" \
+      "$(jobs_on "$label" && echo true || echo false)" "$(jobs_log "$label")"
+  done < <(jobs_rows) | jq -cRn '[inputs | split("\t") | {name:.[0], enabled:(.[6] == "true"), deploys:(.[2] == "d"), merges:(.[2] == "m"), what:.[5],
+      on:("deploys " + .[3]), off:("deploys " + .[4]), label:(if (.[1] | startswith("cfg:")) then null else .[1] end),
+      lastOutput:(if (.[7] // "") == "" then null else (.[7] | tonumber) end), lastError:(if (.[8] // "") == "" then null else .[8] end)}]'
 }
 
 x_jobs_main() {
   case "${1:-}" in
     ""|--json|list)
       if [ "${json:-0}" = 1 ] || [ "${1:-}" = --json ] || [ "${2:-}" = --json ]; then jobs_json; return 0; fi
-      jobs_json | jq -r '.[] | [.name, (if .enabled then "on" else "off" end), (if .deploys then "deploys" elif .merges then "merges" else "" end), .what] | @tsv' \
-        | (printf 'JOB\tSTATE\tCAN\tWHAT\n'; cat) | table
+      local j; j="$(jobs_json)"
+      jq -r --argjson now "$(date +%s)" 'def ago: if . == null then "-" else (($now - .) / 60 | floor) as $m
+          | if $m < 60 then "\($m) min" elif $m < 2880 then "\($m / 60 | floor) h" else "\($m / 1440 | floor) days" end end;
+        .[] | [.name, (if .enabled then "on" else "off" end), (if .deploys then "deploys" elif .merges then "merges" else "" end), (.lastOutput | ago), .what] | @tsv' <<<"$j" \
+        | (printf 'JOB\tSTATE\tCAN\tLAST\tWHAT\n'; cat) | table
+      jq -r '.[] | select(.enabled and .lastError != null) | "  \(.name), last error: \(.lastError)"' <<<"$j"
       echo "All are off until turned on. Switch one: deploys jobs <name> on|off" ;;
     *)
       local row words

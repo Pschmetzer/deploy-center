@@ -15,6 +15,16 @@ enum SavedSearches {
     static func removing(_ q: String, from raw: String) -> String { parse(raw).filter { $0 != q }.joined(separator: "\n") }
 }
 
+/// The row counts behind the saved searches, kept until the list they were counted on changes.
+final class SavedCounts {
+    private var key = "", values: [String: Int] = [:]
+    func counts(_ queries: [String], key new: String, _ count: (String) -> Int) -> [String: Int] {
+        if new != key { key = new; values = [:] }
+        for q in queries where values[q] == nil { values[q] = count(q) }
+        return values
+    }
+}
+
 /// The search box text split into operators (`is:failed`, `is:waiting`, `platform:render` or `host:render`, `repo:name`) and the words to find.
 struct SearchQuery {
     /// The search text with `is:failed` added, or removed when it is there.
@@ -29,6 +39,8 @@ struct SearchQuery {
     var platform: String?
     var repo: String?
     var text = ""
+    /// Each word on its own (a quoted phrase is one): all of them have to be found.
+    var terms: [String] = []
     /// A word that looks like an operator but is none (`is:faild`): what it was probably meant to be.
     var typo: (word: String, suggestion: String)?
 
@@ -89,6 +101,7 @@ struct SearchQuery {
                 words.append(w)
             }
         }
+        terms = words
         text = words.joined(separator: " ")
     }
 }

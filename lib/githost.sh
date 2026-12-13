@@ -265,15 +265,18 @@ gitlab_pending_of() {
     [ -n "$behind" ] || behind=null
     [ "$n" -gt 0 ] && status='"diverged"' || status='"behind"'
   fi
+  # Waiting since: never before the live commit (see pending_of).
+  local lv; lv="$(gitlab_api "$host" "projects/$id/repository/commits/$(gitlab_enc "$base")" 2>/dev/null | jq -r '.committed_date // empty' 2>/dev/null)" || lv=""
   # The risk of the diff, as on GitHub, from the diffs of the same answer: no extra call.
-  echo "$cmp" | jq -c --arg k "$key" --argjson st "$status" --argjson bb "$behind" "${RISK_DEF:-def risk: null;}$GITLAB_JQ"'
+  echo "$cmp" | jq -c --arg k "$key" --argjson st "$status" --argjson bb "$behind" --arg lv "$lv" "${RISK_DEF:-def risk: null;}$GITLAB_JQ"'
       (glfiles | risk) as $risk
       | [.commits[] | {sha:.id, n:glmr}] as $c
       | {key:$k, value:{commits:(.commits | length), status:$st, behindBy:$bb,
           nums:[$c[] | .n // empty],
           # GitLab lists every commit of a comparison: the count is never a floor.
           partial:false,
-          oldestAt:([.commits[].committed_date | gldate] | min), risk:$risk,
+          oldestAt:(([.commits[].committed_date | gldate] | min) as $o
+            | if $o == null or $lv == "" then $o else [$o, ($lv | gldate)] | max end), risk:$risk,
           bare:([$c[] | select(.n == null) | .sha])}}' > "$f" 2>/dev/null || return 0
   # A squash or fast-forward merge often leaves no !number in the message. For a few such
   # commits, ask which merged MR they came from; numbers are counted once.
@@ -426,4 +429,12 @@ diff_link() {
   local sh rf
   sh="$(jq -r '.lastSha // empty' <<<"$2")"; rf="$(jq -r '.ref // empty' <<<"$2")"
   [ -z "$sh" ] || [ -z "$rf" ] || [ "$(githost_of "$1")" != github ] || echo "In the browser: https://github.com/$1/compare/$sh...$rf"
+}
+
+# project_repo_url <platform> <id> <name>: the web address of the repository a project deploys from (`open --repo`).
+project_repo_url() {
+  local r
+  r="$(DEPLOYS_ONLY="$3" DEPLOYS_ONLY_ID="$2" "$SELF" "$1" json | jq -r --arg p "$3" --arg id "$2" '[.[] | select(.id == $id or .name == $p)][0].repo // empty')"
+  [ -n "$r" ] || die "$3 has no known repo"
+  case "$(githost_of "$r")" in github) echo "https://github.com/$r" ;; *) echo "https://$r" ;; esac
 }

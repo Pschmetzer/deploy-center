@@ -67,6 +67,38 @@ enum OwnerCheck {
 /// Projects marked critical (row menu) go live only after their name is typed (FEA-030).
 /// An NSAlert of its own, so every way to a live deploy (row, palette, details, Dock, footer)
 /// passes the same check without a view to present it.
+/// The reason for a deploy inside a closed deploy window, where no window of the app can ask.
+enum ForceReason {
+    @MainActor static func confirm(_ closedBecause: String) -> String? {
+        let a = NSAlert()
+        a.messageText = L("Deploy window closed", "Deploy-Fenster geschlossen")
+        a.informativeText = (closedBecause.isEmpty ? "" : closedBecause + "\n\n")
+            + L("To deploy anyway, give a reason. It goes into the journal.", "Um trotzdem zu deployen, einen Grund angeben. Er kommt ins Journal.")
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.setAccessibilityLabel(L("Reason", "Grund"))
+        a.accessoryView = field
+        a.addButton(withTitle: L("Deploy anyway", "Trotzdem deployen"))
+        a.addButton(withTitle: L("Cancel", "Abbrechen"))
+        a.window.initialFirstResponder = field
+        let text = { field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let gate = AlertGate(button: a.buttons.first) { !text().isEmpty }
+        let token = NotificationCenter.default.addObserver(forName: NSControl.textDidChangeNotification, object: field, queue: .main) { _ in
+            MainActor.assumeIsolated { gate.changed() }
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn, !text().isEmpty else { return nil }
+        return text()
+    }
+}
+
+/// The target of a link button in an alert.
+@MainActor private final class LinkTarget: NSObject {
+    let url: URL
+    init(_ url: URL) { self.url = url }
+    @objc func open() { SafeLink.open(url) }
+}
+
 enum NameCheck {
     /// Whether what was typed is the name as shown (masked in the demo), case and spaces aside.
     nonisolated static func matches(_ typed: String, _ name: String) -> Bool {
@@ -126,7 +158,9 @@ enum MigrationCheck {
         }
         let files = all.prefix(3).joined(separator: "\n")
             + (all.count > 3 ? "\n" + L("… and \(all.count - 3) more", "… und \(all.count - 3) weitere") : "")
-        let compare = items.compactMap(\.compareURL).first
+        let compares = items.compactMap { i in i.compareURL.map { (name: Demo.mask(i.name), url: $0) } }
+        // One project: a button of the alert. Several: a link for each, under the box.
+        let compare = compares.count == 1 ? compares.first?.url : nil
         var unticked = false
         while true {
             let a = NSAlert()
@@ -137,7 +171,18 @@ enum MigrationCheck {
                 + (files.isEmpty ? "" : "\n\n" + Demo.scrub(files, items: items))
             let box = NSButton(checkboxWithTitle: L("I checked the migrations", "Ich habe die Migrationen geprüft"), target: nil, action: nil)
             box.setAccessibilityLabel(L("I checked the migrations", "Ich habe die Migrationen geprüft"))
-            a.accessoryView = box
+            let links: [(button: NSButton, target: LinkTarget)] = (compares.count > 1 ? compares : []).map { c in
+                let open = LinkTarget(c.url)
+                let b = NSButton(title: L("View changes: \(c.name)", "Änderungen ansehen: \(c.name)"), target: open, action: #selector(LinkTarget.open))
+                b.bezelStyle = .inline
+                return (button: b, target: open)
+            }
+            if links.isEmpty { a.accessoryView = box } else {
+                let stack = NSStackView(views: [box] + links.map(\.button))
+                stack.orientation = .vertical; stack.alignment = .leading
+                stack.frame = NSRect(origin: .zero, size: stack.fittingSize)
+                a.accessoryView = stack
+            }
             a.addButton(withTitle: Wording.goLive)
             a.addButton(withTitle: L("Cancel", "Abbrechen"))
             if compare != nil { a.addButton(withTitle: L("View changes", "Änderungen ansehen")) }
@@ -146,7 +191,7 @@ enum MigrationCheck {
             box.target = gate; box.action = #selector(AlertGate.changed)
             NSApp.activate(ignoringOtherApps: true)
             let answer = a.runModal()
-            withExtendedLifetime(gate) {}
+            withExtendedLifetime((gate, links)) {}
             if answer == .alertThirdButtonReturn, let u = compare { SafeLink.open(u); continue }
             guard answer == .alertFirstButtonReturn else { return false }
             if box.state == .on { return true }

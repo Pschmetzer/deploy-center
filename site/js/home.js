@@ -1,3 +1,4 @@
+const DE=document.documentElement.lang==='de';
 // theme: follows the system until you choose; the choice stays in this browser only
 (function(){
   const root=document.documentElement;
@@ -17,7 +18,7 @@
   function paintBar(th){const m=document.querySelectorAll('meta[name="theme-color"]');if(!m.length||!COLORS[th])return;for(let i=1;i<m.length;i++)m[i].remove();m[0].removeAttribute('media');m[0].setAttribute('content',COLORS[th])}
   // another tab changed the theme
   addEventListener('storage',e=>{if(e.key!=='theme'||(e.newValue!=='light'&&e.newValue!=='dark'))return;root.setAttribute('data-theme',e.newValue);paintBar(e.newValue);swapImages();label()});
-  const label=()=>document.querySelectorAll('.theme').forEach(b=>b.setAttribute('aria-label',current()==='light'?'Switch to dark mode':'Switch to light mode'));
+  const label=()=>document.querySelectorAll('.theme').forEach(b=>b.setAttribute('aria-label',current()==='light'?(DE?'Zum dunklen Modus wechseln':'Switch to dark mode'):(DE?'Zum hellen Modus wechseln':'Switch to light mode')));
   if(root.hasAttribute('data-theme')) swapImages();
   label();
   matchMedia('(prefers-color-scheme: light)').addEventListener('change',label);
@@ -39,10 +40,10 @@
     const text=b.dataset.copy; let ok=false;
     try{await navigator.clipboard.writeText(text);ok=true}catch(e){ok=fallback(text)}
     if(!ok){const pre=b.parentElement.querySelector('pre');if(pre){const r=document.createRange();r.selectNodeContents(pre);const sel=getSelection();sel.removeAllRanges();sel.addRange(r)}}
-    b.textContent=ok?'Copied':'Selected: press '+copyKey;
+    b.textContent=ok?(DE?'Kopiert':'Copied'):(DE?'Markiert: ':'Selected: press ')+(DE?copyKey.replace('Ctrl','Strg'):copyKey);
     // Cleared first and set in the next tick: a second copy has the same text, and a live region says nothing for an unchanged one.
-    if(live){live.textContent='';setTimeout(()=>{live.textContent=ok?'Copied to the clipboard':'Copying failed; the command is selected, press '+copyKey},60)}
-    clearTimeout(b._t); b._t=setTimeout(()=>{b.textContent='Copy'},1600);
+    if(live){live.textContent='';setTimeout(()=>{live.textContent=ok?(DE?'In die Zwischenablage kopiert':'Copied to the clipboard'):(DE?'Kopieren fehlgeschlagen; der Befehl ist markiert, drücke ':'Copying failed; the command is selected, press ')+(DE?copyKey.replace('Ctrl','Strg'):copyKey)},60)}
+    clearTimeout(b._t); b._t=setTimeout(()=>{b.textContent=DE?'Kopieren':'Copy'},1600);
   }));
 })();
 // install tabs
@@ -82,28 +83,28 @@ document.addEventListener('click',e=>{document.querySelectorAll('details.menu[op
   const msgs=['fix typo','bump deps','wip','tweak css','add test','readme','refactor','fix lint','agent: step 3','agent: fix test','agent: rename','copy edits','try again','final'];
   const PER=0.06, PROJECTS=3, PUSHES=14;
   let n=0,a=0,paused=false,timer=null,started=false;
-  const money=v=>'≈ $'+v.toFixed(2)+' today';
+  const money=v=>DE?'≈ '+v.toFixed(2).replace('.',',')+' $ heute':'≈ $'+v.toFixed(2)+' today';
   function chip(el,cls,txt){const s=document.createElement('span');s.className='tick '+cls;s.textContent=txt;el.appendChild(s)}
   function reset(){A.innerHTML='';B.innerHTML='';n=0;a=0;bA.textContent=0;bB.textContent=0;cA.textContent=money(0);cB.textContent=money(0)}
-  function finish(){B.querySelectorAll('.wait').forEach(e=>e.remove());chip(B,'ok','✓ one deploy · '+PUSHES+' commits · '+PROJECTS+' builds');bB.textContent=PROJECTS;cB.textContent=money(PROJECTS*PER)}
+  function finish(){B.querySelectorAll('.wait').forEach(e=>e.remove());chip(B,'ok',DE?'✓ ein Deploy · '+PUSHES+' Commits · '+PROJECTS+' Builds':'✓ one deploy · '+PUSHES+' commits · '+PROJECTS+' builds');bB.textContent=PROJECTS;cB.textContent=money(PROJECTS*PER)}
   function step(){
     if(paused) return;
     if(n>=PUSHES){finish();timer=setTimeout(()=>{if(paused)return;reset();step()},3200);return}
     const m=msgs[n%msgs.length]; n++;
-    a+=PROJECTS; chip(A,'',`build ×${PROJECTS} · ${m}`); bA.textContent=a; cA.textContent=money(a*PER);
-    chip(B,'wait',`waiting · ${m}`);
+    a+=PROJECTS; chip(A,'',`${DE?'Build':'build'} ×${PROJECTS} · ${m}`); bA.textContent=a; cA.textContent=money(a*PER);
+    chip(B,'wait',`${DE?'wartet':'waiting'} · ${m}`);
     timer=setTimeout(step,520);
   }
-  function still(){reset();for(let i=0;i<PUSHES;i++)chip(A,'',`build ×${PROJECTS}`);a=PUSHES*PROJECTS;bA.textContent=a;cA.textContent=money(a*PER);finish()}
+  function still(){reset();for(let i=0;i<PUSHES;i++)chip(A,'',`${DE?'Build':'build'} ×${PROJECTS}`);a=PUSHES*PROJECTS;bA.textContent=a;cA.textContent=money(a*PER);finish()}
   ctl.addEventListener('click',()=>{
-    paused=!paused; ctl.setAttribute('aria-pressed',paused); ctl.textContent=paused?'Play animation':'Pause animation';
+    paused=!paused; ctl.setAttribute('aria-pressed',paused); ctl.textContent=paused?(DE?'Animation abspielen':'Play animation'):(DE?'Animation pausieren':'Pause animation');
     if(!paused&&started){clearTimeout(timer);if(n>=PUSHES)reset();step()}
   });
   // the system setting may change while the page is open
   mq.addEventListener&&mq.addEventListener('change',e=>{
     clearTimeout(timer);timer=null;
     if(e.matches){still();ctl.hidden=true}
-    else{ctl.hidden=false;paused=false;ctl.setAttribute('aria-pressed',false);ctl.textContent='Pause animation';reset();if(started)step()}
+    else{ctl.hidden=false;paused=false;ctl.setAttribute('aria-pressed',false);ctl.textContent=DE?'Animation pausieren':'Pause animation';reset();if(started)step()}
   });
   if(reduce){still();ctl.hidden=true;return}
   // a hidden tab pauses the loop; it goes on when the tab is visible again (unless paused by hand)

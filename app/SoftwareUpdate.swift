@@ -25,7 +25,8 @@ final class SoftwareUpdate: NSObject, ObservableObject, SPUUpdaterDelegate {
     private var installNow: (() -> Void)?
 
     /// "Install anyway": deploys running now are not stopped by an app restart that the person chose, but their follow-up ends.
-    func installAnyway() { let h = installNow; installNow = nil; waitingSince = nil; h?() }
+    // The handler stays: when the quit question is answered "Keep running", the offer is still there.
+    func installAnyway() { installNow?() }
 
     private var controller: SPUStandardUpdaterController!
     private var watch: AnyCancellable?
@@ -54,8 +55,7 @@ final class SoftwareUpdate: NSObject, ObservableObject, SPUUpdaterDelegate {
             guard Updater.postponeRestart(busy: isBusy()) else { return false }
             Log.write("update \(item.displayVersionString): waiting for running deploys")
             waitingSince = waitingSince ?? Date()
-            var done = false
-            installNow = { if !done { done = true; installHandler() } }
+            installNow = installHandler
             Task { @MainActor [weak self] in
                 while self?.isBusy() == true, self?.installNow != nil { try? await Task.sleep(nanoseconds: 5_000_000_000) }
                 guard let self, self.installNow != nil else { return }   // "Install anyway" ran it

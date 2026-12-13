@@ -15,8 +15,9 @@ enum SearchFilter {
         if let r = q.repo, Demo.on || !(i.repo ?? "").lowercased().contains(r) { return false }
         if q.text.isEmpty { return true }
         // In demo mode only the stand-in counts: typing a real name must not find the project.
-        if Demo.on { return Row.matches(Demo.mask(i.name), q.text) }
-        return folded(i, note: note).contains(Self.fold(q.text))
+        if Demo.on { return q.terms.allSatisfy { Row.matches(Demo.mask(i.name), $0) } }
+        let hay = folded(i, note: note)
+        return q.terms.allSatisfy { hay.contains(Self.fold($0)) }
     }
 
     /// In demo mode `repo:` finds nothing on purpose (real repo names must not be searchable); say so, so an empty list is not a mystery.

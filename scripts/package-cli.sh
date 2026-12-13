@@ -47,6 +47,7 @@ if [ -n "$ref" ]; then
   git cat-file -e "$ref:providers" 2>/dev/null && paths+=(providers)
   # lib/ (team mode, GitLab, savings) is sourced by deploys; without it those fall away in silence.
   git cat-file -e "$ref:lib" 2>/dev/null && paths+=(lib)
+  git cat-file -e "$ref:app/ShortcutSheet.swift" 2>/dev/null && paths+=(app/ShortcutSheet.swift)
   git cat-file -e "$ref:integrations/hooks/pre-push" 2>/dev/null && paths+=(integrations/hooks/pre-push)
   # The manual page (install.sh and the Homebrew formula put it where `man` looks).
   git cat-file -e "$ref:man/deploys.1" 2>/dev/null && paths+=(man/deploys.1)
@@ -76,6 +77,7 @@ else
     [ -d lib ] && cp -R lib "$dir/lib"
     find "$dir" \( -name '.DS_Store' -o -name '*~' -o -name '*.bak' -o -name '*.orig' -o -name '*.swp' \) -delete
   fi
+  if [ -f app/ShortcutSheet.swift ]; then mkdir -p "$dir/app" && cp app/ShortcutSheet.swift "$dir/app/"; fi
   if [ -f man/deploys.1 ]; then mkdir -p "$dir/man" && cp man/deploys.1 "$dir/man/"; fi
   if [ -f integrations/hooks/pre-push ]; then mkdir -p "$dir/integrations/hooks" && cp integrations/hooks/pre-push "$dir/integrations/hooks/"; fi
   chmod -R u=rwX,go=rX "$dir"

@@ -146,10 +146,10 @@ hasnt "observer: limit list only reads" "$(ro limit)" "Observer mode"
 # something on a platform or GitHub, or opens what was closed for starts, belongs in the guard (and in the list above).
 writes="autodeploy autofix autoship cancel check deploy deploy-at deploy-changed freeze guard limit nightly rollback scan unlock verify vercel render hook config jobs speed"
 reads="agenda ai after-hours ack badge besttime budget buildtimes bursts by-platform calendar certs changed changelog checklist ci claim clean compare control cost creds
-  costs desktop-sessions details diff digest disk doctor domains env-diff exit-codes explain export failing flaky forecast github-budget gitlab group handover health heatmap history hooks
+  costs desktop-sessions details diff digest disk doctor domains env-check env-diff exit-codes explain export failing flaky forecast github-budget gitlab group handover health heatmap history hooks
   idle ignore journal journal-check ledger lint list local-sessions lock logs merges metrics more morning evening note notes oncall open outages overdue owners pairs perf plan preview prepare
-  price prs quiet-days readonly recovery report repos risk rules schedule secrets sessions settings shipped simulate slo slowbuilds snooze status streak stranded tasks team
-  team-budget timeline tips trend triggers unignore update watch weeks whatsnew when where window worktree-deps zones completion providers self-update"
+  price prs quiet-days readonly recovery report repos risk rules schedule secrets sessions settings shipped shortcuts simulate slo slowbuilds snooze status streak stranded tasks team
+  team-budget timeline tips trend triggers unignore update waiting watch weeks whatsnew when where window worktree-deps zones completion providers self-update"
 names="$( { sed -n 's/^  "\([a-z][a-z-]*\)[ "*].*/\1/p' deploys; sed -n 's/^# x-command: \([a-z][a-z-]*\).*/\1/p' lib/x-*.sh; } | sort -u)"
 unsorted=""
 for c in $names; do case " $(echo $writes $reads) " in *" $c "*) ;; *) unsorted="$unsorted $c" ;; esac; done
@@ -173,7 +173,7 @@ done
 
 # --- --json: what comes on stdout is JSON, errors go to stderr ---
 for c in doctor window freeze "lock list" ignore digest timeline recovery outages quiet-days when weeks streak failing pairs bursts by-platform \
-         after-hours buildtimes overdue slo besttime flaky trend heatmap limit snooze owners zones oncall cost ledger providers --version \
+         after-hours buildtimes overdue slo besttime flaky trend shortcuts heatmap limit snooze owners zones oncall cost ledger providers --version \
          "journal verify" changed plan agenda rules "group list" tips team-budget claim; do
   # shellcheck disable=SC2086
   out="$(env -u DEPLOYS_LIB -u DEPLOYS_JOURNAL PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_NO_GITHUB=1 bash ./deploys $c --json 2>"$tmp/err")"; rc=$?
@@ -181,6 +181,12 @@ for c in doctor window freeze "lock list" ignore digest timeline recovery outage
   elif [ -z "$out" ] && [ "$rc" != 0 ] && [ -s "$tmp/err" ]; then ok "json: $c (an error, on stderr only)"
   else fail "json: $c (exit $rc)" "$(head -c 200 <<<"$out")"; fi
 done
+
+# --- shortcuts: the list of ⌘/ (app/ShortcutSheet.swift) ---
+expect "shortcuts: every entry of the app's list" "$(cli shortcuts --json | sed '$d' | jq '[.groups[].entries[]] | length')" "$(grep -c '\.init(keys:' app/ShortcutSheet.swift)"
+has "shortcuts: a word narrows it, in German" "$(cli shortcuts --lang de palette)" "Befehlspalette"
+has "shortcuts: as a Markdown table" "$(cli shortcuts --markdown)" "| --- | --- |"
+has "shortcuts: nothing fits" "$(cli shortcuts xyzzy)" "No shortcut matches."
 
 # --- cache_name_v: different keys, different files; no name leaves the folder ---
 cn() { env DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" bash -c '. ./deploys; for k in "$@"; do cache_name_v v "$k"; printf "%s\n" "$v"; done' _ "$@"; }

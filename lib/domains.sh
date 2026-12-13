@@ -33,11 +33,22 @@ domains_main() {
   all="$(all_json)" || rc=$?
   hosts="$(echo "$all" | jq -r '.[] | .platform as $pl | .name as $n | [.domain, .url] | map(select(. != null and . != "") | sub("^[a-z]+://"; "") | sub("[/:].*$"; "")) | unique | .[] | "\($pl)\t\($n)\t\(.)"')"
   rows=""
+  local t uh i=0; t="$(mktemp -d)"
+  uh="$(printf '%s\n' "$hosts" | cut -f3 | grep -v '^$' | sort -u)" || uh=""
+  while IFS= read -r h; do
+    [ -n "$h" ] || continue
+    i=$((i + 1))
+    while [ "$(jobs -r | wc -l)" -ge 8 ]; do sleep 0.1; done
+    { printf '%s\t%s\n' "$h" "$(cert_days_left "$h")"; } > "$t/$i" </dev/null &
+  done <<< "$uh"
+  wait
+  cat "$t"/* > "$t/all" 2>/dev/null || true
   while IFS=$'\t' read -r pl nm h; do
     [ -n "$h" ] || continue
-    d="$(cert_days_left "$h")"
+    d="$(awk -F'\t' -v h="$h" '$1 == h { print $2; exit }' "$t/all")"
     rows="$rows$pl"$'\t'"$nm"$'\t'"$h"$'\t'"$d"$'\n'
   done <<< "$hosts"
+  rm -rf "${t:?}"
   out="$(printf '%s' "$rows" | domains_from "$warn")"
   if [ "${json:-0}" = 1 ]; then echo "$out" | jq .; else echo "$out" | domains_print; fi
   [ "$(echo "$out" | jq .problems)" = 0 ] || exit 1
