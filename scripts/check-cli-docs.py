@@ -23,6 +23,14 @@ block = help_text.split("Commands:", 1)[-1].split("Exit codes:", 1)[0]
 help_cmds = set(re.findall(r"^  deploys ([a-z][a-z0-9-]*)", block, flags=re.M))
 help_cmds -= {"p"}
 providers = {os.path.basename(f)[:-3] for f in os.listdir(os.path.join(root, "providers")) if f.endswith(".sh")}
+# An extra command (lib/x-<name>.sh) needs no line in the help header: `deploys help <name>` and `deploys more` read its
+# x-command comment. It counts as a command all the same.
+extra_cmds = set()
+for f in os.listdir(os.path.join(root, "lib")):
+    if f.startswith("x-") and f.endswith(".sh"):
+        m = re.search(r"^# x-command: ([a-z][a-z0-9-]*) \|", open(os.path.join(root, "lib", f), encoding="utf-8").read(), flags=re.M)
+        if m:
+            extra_cmds.add(m.group(1))
 
 if len(help_cmds) < 20:
     problems.append(f"could not read the command list of `deploys help` ({len(help_cmds)} found)")
@@ -34,7 +42,7 @@ for rel in ("docs/CLI.md",):
     for c in sorted(help_cmds - mentioned):
         problems.append(f"{rel}: the help lists `deploys {c}`, the page never names it")
     if rel == "docs/CLI.md":
-        for c in sorted(coded - help_cmds - providers - {"help", "exit-codes", "completion", "deploys"}):
+        for c in sorted(coded - help_cmds - extra_cmds - providers - {"help", "exit-codes", "completion", "deploys"}):
             problems.append(f"{rel}: names `deploys {c}`, which is not a command in `deploys help`")
 
 # docs/providers/README.md lists the caps each provider reports (`deploys providers --json`)
