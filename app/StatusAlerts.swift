@@ -99,7 +99,14 @@ enum StatusAlerts {
         guard !news.isEmpty || first else { return }
         // The first answer after a start only fills the memory, like the PR watch; expiring allowances are always news.
         let loud = first ? news.filter { $0.id.hasPrefix("guard-expiry:") } : news
-        for n in loud { Notify.remind(n.title, n.body, id: "status-" + n.id) }
-        d.set(StatusAlerts.remember(old, news.map(\.id)), forKey: key)
+        let loudIds = Set(loud.map(\.id))
+        d.set(StatusAlerts.remember(old, news.map(\.id).filter { !loudIds.contains($0) }), forKey: key)
+        // Remembered only once delivered: what quiet hours or a Focus hold back comes with a later check.
+        let stored = key
+        for n in loud {
+            Notify.remind(n.title, n.body, id: "status-" + n.id) { sent in
+                if sent { d.set(StatusAlerts.remember(d.stringArray(forKey: stored) ?? [], [n.id]), forKey: stored) }
+            }
+        }
     }
 }
