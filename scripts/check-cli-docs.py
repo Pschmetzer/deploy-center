@@ -75,7 +75,9 @@ INTERNAL = {"DEPLOYS_WTDEPS_CP", "DEPLOYS_TASKS_LOCK_TRIES", "DEPLOYS_TASKS_LOGI
             # a test seam of deploys disk and a value handed to jq inside the Netlify provider, not settings
             "DEPLOYS_DISK_FREE_KB", "DEPLOYS_NETLIFY_HOOK",
             # test seams of deploys disk: the process list and the open files a scan reads instead of ps and lsof
-            "DEPLOYS_DISK_PS", "DEPLOYS_DISK_LSOF"}
+            "DEPLOYS_DISK_PS", "DEPLOYS_DISK_LSOF",
+            # a test seam of deploys tasks: the saved Claude logins instead of reading the profile folders
+            "DEPLOYS_TASKS_LOGINS"}
 def _read_all(paths):
     out = ""
     for pth in paths:

@@ -162,6 +162,9 @@ deploys hooks install [<repo>]          # vor jedem Push: welche Builds er start
 deploys logs mein-projekt --follow      # Build-Log laufend lesen (DEPLOYS_FOLLOW_EVERY Sekunden)
 deploys rollback mein-projekt | cancel mein-projekt   # zurück auf den Deploy davor, oder einen laufenden Build stoppen
 deploys rollback mein-projekt --dry-run   # auf welchen Deploy es zurückginge (ID, Commit, Alter, ob er live war) und was jetzt live ist; nichts geht zurück, auch im Beobachter-Modus (--json)
+deploys pin mein-projekt --live ["vor dem Umbau"]   # den Commit des neuesten Live-Deploys, der geklappt hat, als bekannt gut merken (oder `pin mein-projekt <sha>`); `rollback --dry-run` und die Rollback-Frage der App nennen ihn; `pin` listet alle, `pin mein-projekt --remove` vergisst einen (pins.json)
+deploys pin restore mein-projekt [--yes]   # zurück zum gemerkten Stand: ein Rollback auf dessen Deploy, wenn das Journal die Deploy-ID kennt, sonst ein neuer Build dieses Commits (deploy --sha); ohne --yes sagt es nur, was es täte
+deploys why mein-projekt [--offline] [--json]   # warum es nicht live ist, eine Prüfung pro Zeile: Beobachter-Modus, ignore, snooze, lock und limit, das Deploy-Fenster, ein fehlgeschlagener neuester Deploy, ein geplantes deploy-at, ein claim und (ohne --offline) ob es überhaupt Neues gibt und eine Halte-Regel; jeder Grund mit dem Befehl, der ihn aufhebt. Nur lesend, Exit 0; die Details der App zeigen dasselbe
 deploys metrics --out datei.prom        # wartende Commits, Alter, Fehler als Prometheus-Text (Grafana)
 eval "$(deploys completion zsh)"        # Tab-Vervollständigung (auch bash; fish: deploys completion fish | source)
 ```
