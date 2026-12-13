@@ -14,6 +14,7 @@ struct SettingsView: View {
     @State private var saved: [Key: String] = [:]
     @AppStorage("notify") private var notify = false
     @AppStorage("lockOnOpen") private var lockOnOpen = false
+    @AppStorage(LockGrace.key) private var lockGrace = 0
     @AppStorage("biometricsOnly") private var biometricsOnly = false
     @AppStorage("noSpotlight") private var noSpotlight = false
     @State private var connect = false
@@ -86,6 +87,17 @@ struct SettingsView: View {
                         .onChange(of: lockOnOpen) { _, _ in
                             Spotlight.index(store.projects, demo: store.demo); QuickActions.update(store.projects)
                         }
+                    if lockOnOpen {
+                        // A longer wait protects less: it asks first, like switching the lock off.
+                        Picker(L("Lock after", "Sperren nach"), selection: Binding(get: { lockGrace }, set: { new in
+                            if new <= lockGrace { lockGrace = new; return }
+                            Task { if await store.authenticate(L("Wait longer before locking", "Später sperren")) { lockGrace = new } }
+                        })) {
+                            ForEach(LockGrace.choices, id: \.self) { m in
+                                Text(m == 0 ? L("Immediately", "Sofort") : L("\(m) min", "\(m) Min.")).tag(m)
+                            }
+                        }
+                    }
                     Toggle(L("Face ID or Touch ID only (no passcode) to deploy", "Zum Deployen nur Face ID oder Touch ID (kein Code)"), isOn: guarded($biometricsOnly, L("Allow the passcode to deploy", "Code zum Deployen erlauben")))
                     Toggle(L("Keep projects out of Spotlight", "Projekte nicht in Spotlight zeigen"), isOn: $noSpotlight)
                         .onChange(of: noSpotlight) { _, _ in Spotlight.index(store.projects, demo: store.demo) }
