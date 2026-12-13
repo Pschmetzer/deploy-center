@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Disk cleanup keeps more: scratch patterns with spaces are never split, scratch folders with open work, a stash or a `.env` anywhere inside stay, `dist`/`build`/`out`/`target` are only dropped next to a file that builds them, tags are compared by object, notes and reflog-only commits are bundled, idle folders check every nested repository, git repacking keeps unreachable objects and sharing history stops the lender from pruning.
+
 - `deploys list --repo <owner/repo>`: the projects that deploy from that repository.
 - `deploys open <project> --repo`: the page of the repository the project deploys from.
 - Disk cleanup no longer loses work in Claude worktrees: ignored files are copied before anything changes, changes come back when the removal fails, the shared stash list is not touched by position, a failing `lsof`, a broken session file, an open session or a fresh change deep inside keeps the worktree, and sizes add up over every `du` run.
