@@ -55,7 +55,7 @@ struct RepoCareView: View {
                     }
                 }
                 .frame(minHeight: 260)
-                if let at = report?.ranAt { Text(L("Last run: \(at)", "Letzter Lauf: \(at)")).font(.caption).foregroundStyle(.secondary) }
+                if let at = report?.ranAt { Text(L("Last run: ", "Letzter Lauf: ") + Self.ranText(at)).font(.caption).foregroundStyle(.secondary) }
             } else if busy {
                 ProgressView(L("Looking …", "Wird geprüft …"))
             }
@@ -92,7 +92,7 @@ struct RepoCareView: View {
     @ViewBuilder private func row(_ r: RepoCareReport.Repo) -> some View {
         let look = icon(r.state)
         HStack(alignment: .top) {
-            Image(systemName: look.0).foregroundStyle(look.1)
+            Image(systemName: look.0).foregroundStyle(look.1).help(Self.stateText(r.state)).accessibilityLabel(Self.stateText(r.state))
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text(Demo.mask(r.name)).bold()
@@ -146,7 +146,26 @@ struct RepoCareView: View {
 
     private func setSchedule(_ on: Bool) async {
         do { _ = try await Tool.run(["repos", "schedule", on ? "on" : "off"], timeout: 60); scheduleOnDisk = on }
-        catch { self.error = "\(error.localizedDescription)" }
+        // The switch goes back to what the job really is.
+        catch { self.error = "\(error.localizedDescription)"; await readSchedule(); scheduled = scheduleOnDisk ?? !on }
+    }
+
+    static func stateText(_ s: String) -> String {
+        switch s {
+        case "current", "updated", "switched": return L("up to date", "aktuell")
+        case "behind": return L("behind", "liegt zurück")
+        case "merged": return L("branch already merged", "Branch schon gemergt")
+        case "unmerged": return L("branch not merged", "Branch nicht gemergt")
+        case "detached": return L("no branch checked out", "kein Branch ausgecheckt")
+        case "no-remote": return L("no remote", "kein Remote")
+        default: return L("needs attention", "braucht einen Blick")
+        }
+    }
+
+    /// The script's UTC time stamp as local date and time; unchanged when it cannot be read.
+    static func ranText(_ stamp: String) -> String {
+        guard let d = ISO8601DateFormatter().date(from: stamp) else { return stamp }
+        return uiDate(d, date: .abbreviated, time: .shortened)
     }
 }
 

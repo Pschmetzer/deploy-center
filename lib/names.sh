@@ -35,7 +35,9 @@ remember_names() {  # remember_names <p>, the list on stdin
 narrow_check() {
   local n known
   [ -s "$CONFIG_DIR/names.json" ] || return 0
-  known="$(jq -rn --argjson l "$1" --slurpfile s "$CONFIG_DIR/names.json" '($s[0] + $l) | .[] | .name, "\(.platform):\(.name)"' 2>/dev/null)" || return 0
+  # The list comes on stdin: a long one does not fit in one argument. When it cannot be read, that is said.
+  known="$(printf '%s' "$1" | jq -r --slurpfile s "$CONFIG_DIR/names.json" '($s[0] + .) | .[] | .name, "\(.platform):\(.name)"' 2>/dev/null)" \
+    || { echo "Warning: the names of --only and --exclude could not be checked for typos (names.json unreadable)" >&2; return 0; }
   [ -n "$known" ] || return 0
   for n in ${only[@]+"${only[@]}"} ${excl[@]+"${excl[@]}"}; do
     grep -qxF -- "$n" <<<"$known" || die "No project named \"$n\" was seen (--only and --exclude take names as deploys changed shows them). Nothing was started."
