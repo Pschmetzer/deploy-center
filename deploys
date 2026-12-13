@@ -4057,6 +4057,7 @@ case "${1:-} ${2:-}" in
     # Whether the deploy window is open now (window.json); exit 0 open, 1 closed (--json: always 0),
     # 2 window.json could not be read (it said why): never mistaken for "closed".
     if [ "${2:-}" = test ]; then declare -F window_test_main >/dev/null || die "window test needs lib/freeze.sh next to deploys."; window_test_main "${@:3}"; exit $?; fi
+    case "${2:-}" in ""|next|test) ;; *) die_usage "Unknown option $2. Usage: deploys window [next | test \"<when>\"] [--json]" ;; esac
     if [ "${2:-}" = next ]; then declare -F window_next_main >/dev/null || die "window next needs lib/x-handover.sh next to deploys."; window_next_main "${@:3}"; exit $?; fi
     w="$(window_json)" || exit 2
     [ ! -f "$WINDOW" ] || jq -r "$WINDOW_LINT" "$WINDOW" 2>/dev/null | sed "s|^|Warning: $WINDOW: |" >&2 || true
