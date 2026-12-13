@@ -24,7 +24,7 @@ declare -F http_call >/dev/null || { _nf_h="$(dirname "${BASH_SOURCE[0]}")/../li
 
 northflank_key() {
   local k=""
-  if declare -F key_of >/dev/null; then k="$(key_of northflank 2>/dev/null)" || k=""
+  if declare -F key_of >/dev/null; then k="$(key_of northflank)" || k=""
   elif [ -n "${NORTHFLANK_TOKEN:-}" ]; then k="$NORTHFLANK_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$NORTHFLANK_KEYCHAIN" -w 2>/dev/null)" || k=""
   fi
@@ -113,13 +113,15 @@ northflank_newest_build() {
 }
 
 northflank_has() {
-  local id
+  local l id
   case "$1" in ''|*[!A-Za-z0-9._/-]*) return 1 ;; esac
-  case "$1" in */*) northflank_valid "$1" || return 1
-    id="$(northflank_services 2>/dev/null | jq -r --arg n "$1" '.[] | select((.project + "/" + .id) == $n) | (.project + "/" + .id)' | head -n 1)" ;;
-    *) id="$(northflank_services 2>/dev/null | jq -r --arg n "$1" '.[] | select(.id == $n or .name == $n) | (.project + "/" + .id)' | head -n 1)" ;;
-  esac
-  [ -n "$id" ] && printf '%s\n' "$id"
+  case "$1" in */*) northflank_valid "$1" || return 1 ;; esac
+  l="$(northflank_services)" || return 2
+  id="$(printf '%s' "$l" | jq -r --arg n "$1" '.[] | select((.project + "/" + .id) == $n or (($n | contains("/") | not) and (.id == $n or .name == $n))) | (.project + "/" + .id)')"
+  [ -n "$id" ] || return 1
+  [ "$(printf '%s\n' "$id" | wc -l | tr -d ' ')" = 1 ] \
+    || { echo "Several Northflank services are named \"$1\"; use project/service: $(printf '%s' "$id" | tr '\n' ' ')" >&2; return 1; }
+  printf '%s\n' "$id"
 }
 
 northflank_json() {

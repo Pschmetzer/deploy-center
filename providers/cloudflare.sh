@@ -61,7 +61,7 @@ cf_state() { [ -s "$CLOUDFLARE_STATE" ] && cat "$CLOUDFLARE_STATE" || echo '{}';
 # cf_state_set <jq filter> [jq args...]: change the state file in one step.
 cf_state_set() {
   local f="$1" tmp; shift
-  mkdir -p "$CONFIG_DIR"; tmp="$(umask 077; mktemp)"
+  mkdir -p "$CONFIG_DIR"; tmp="$(umask 077; mktemp "$CLOUDFLARE_STATE.XXXXXX")"
   # file_lock (a lock file made with noclobber, taken over after a minute): two runs at once must
   # not lose each other's change. A mkdir lock does not hold on the Rust coreutils of Ubuntu 26.04.
   file_lock "$CLOUDFLARE_STATE" 60 || { rm -f "$tmp"; die "$CLOUDFLARE_STATE is locked by another run"; }
@@ -239,7 +239,12 @@ cloudflare_meta() {
 cloudflare_ready() { [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || ( cloudflare_key ) >/dev/null 2>&1; }
 
 # The project name is its id here: every Pages API path takes the name.
-cloudflare_has() { ( cf_call GET "$(cf_proj "$1")" ) 2>/dev/null | jq -er '.name // empty'; }
+cloudflare_has() {
+  local u o
+  u="$(cf_proj "$1")" || return 2
+  o="$(has_call cf_call GET "$u")" || return $?
+  printf '%s' "$o" | jq -er '.name // empty' || return 1
+}
 
 cf_projects() {
   local page=1 all="[]" out n total err again="" per="${DEPLOYS_CLOUDFLARE_PER_PAGE:-10}"
