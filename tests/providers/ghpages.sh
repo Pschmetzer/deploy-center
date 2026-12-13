@@ -105,6 +105,9 @@ expect "add" "$(ghpages_cli_add example/zeta deploy.yml release | head -n 1)" "G
 expect "add: kept in the file, defaults for the rest" "$(ghpages_cli_add example/eta >/dev/null; jq -c 'map([.repo, .workflow, .ref])' "$tmp/config/ghpages.json")" '[["example/zeta","deploy.yml","release"],["example/eta","pages.yml","main"]]'
 expect "add: the same repo again replaces it" "$(ghpages_cli_add example/zeta other.yml >/dev/null; jq -c 'map(.workflow)' "$tmp/config/ghpages.json")" '["pages.yml","other.yml"]'
 expect "add: a bad name is refused" "$( (ghpages_cli_add 'a b') 2>&1 | grep -c 'is not owner/name'):$( (ghpages_cli_add example/x 'x;y.yml') 2>&1 | grep -c 'not a workflow file'):$( (ghpages_cli_add example/x pages.yml '--x') 2>&1 | grep -c 'not a branch')" "1:1:1"
+cp "$tmp/config/ghpages.json" "$tmp/gp.keep"; printf '{not json' > "$tmp/config/ghpages.json"
+expect "add: a broken file is refused, not replaced" "$( (ghpages_cli_add example/theta) >/dev/null 2>&1; echo "$?:$(cat "$tmp/config/ghpages.json")")" "1:{not json"
+cp "$tmp/gp.keep" "$tmp/config/ghpages.json"
 expect "the file is private" "$(stat -c %a "$tmp/config/ghpages.json" 2>/dev/null || stat -f %Lp "$tmp/config/ghpages.json")" "600"
 expect "remove" "$(ghpages_cli_remove example/eta; ghpages_sites | jq -c 'map(.repo)')" 'GitHub Pages: example/eta removed.
 ["example/zeta"]'
