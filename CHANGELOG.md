@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- `deploys deps-drift`: the npm packages your projects' repos use at different major versions (react 18 here, 19 there), the widest spread first; the command palette copies it as Markdown.
 - MCP server: `deploys_dora`, `deploys_pr_lead` and `deploys_cost_per_pr` give agents the DORA metrics, a pull request's way to live and the build cost per pull request. All read-only.
 
 - `deploys vulns`: the open Dependabot security alerts of each project's repo, worst first, with the packages and their fix version; the Mac app checks them in Settings → Platforms.
