@@ -32,7 +32,7 @@ Settings → General → **Language**: English, Deutsch, or the Mac's language (
 The app checks once a day (Settings → General → **Check for updates automatically**) and on **Check for Updates …** in the app menu. Sparkle shows what is new and installs once no deploy is running. With Homebrew: `brew upgrade --cask --greedy deploy-center`.
 
 ## Windows or Linux?
-The app needs macOS 15 or newer. The `deploys` script is bash and runs on Linux and in WSL (install it inside the Linux distribution): `curl -fsSL https://deploycenter.app/install.sh | sh`. In CI the key comes from `RENDER_API_KEY` instead of the keychain. See [examples/](../examples/).
+The app needs macOS 15 or newer. The `deploys` script is bash and runs on Linux and in WSL (install it inside the Linux distribution): `curl -fsSL https://deploycenter.app/install.sh | sh`. In CI the key comes from `RENDER_API_KEY` instead of the keychain. See [examples/](../examples/). On a Linux desktop, a [Waybar module](../integrations/prompt/README.md) shows the counts in the bar and a [rofi or dmenu menu](../integrations/rofi/README.md) lists the projects, where a Mac has the menu bar.
 
 ## I disconnected a Vercel project before I used Deploy Center. It says "repo unknown".
 Tell it where the project deploys from: `deploys vercel map my-project me/my-repo main`.
