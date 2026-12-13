@@ -338,6 +338,7 @@ deploys perf install [--clean] [--docker] [--shed] [--stop-finished] --yes | uni
 deploys local-sessions [--json]         # Claude Code sessions on this Mac: tasks started together on one repo, twins, idle ones (LOCAL-SESSIONS.md)
 deploys local-sessions stop <pid> --yes # end one session (its transcript file stays); without --yes only what it would do
 deploys desktop-sessions [--json]       # the desktop app's Code sessions per account: done but not archived yet (LOCAL-SESSIONS.md)
+deploys desktop-sessions today [--json]   # the desktop sessions that finished today (archived ones too): time, title, project, the app's one-line summary, PRs; the "Done today" bar in the main window (LOCAL-SESSIONS.md)
 deploys desktop-sessions close [--idle-hours N] [--yes]   # ends the process of finished sessions idle for N hours (default 4); asks/--yes, archives nothing (LOCAL-SESSIONS.md)
 deploys desktop-sessions nudge on|off   # the switch for keeping idle sessions going, in nudge.json (LOCAL-SESSIONS.md)
 deploys desktop-sessions wake on|off|status   # every 10 minutes (launchd; off by default): stopped sessions (limit, API error, cut off; never one you stopped) get one "weiter" through the session control inbox once the limit reset or wakeAfterMin (30) passed (LOCAL-SESSIONS.md)
