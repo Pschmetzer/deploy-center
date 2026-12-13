@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: `prs` honors a reported conflict FAIL and binary conflicts, works through a partial list, matches deny whatever the case and pushes nothing while `claude agents` is silent; `repos` counts a merge only into the default branch.
 - Disk cleanup looks again before it deletes (projects and worktrees with a running process, caches of running apps, compress only still-idle projects, wt-deps), reports failures with exit 1, removes its temp files and jobs on Ctrl-C, takes over a stale lock, survives a broken report cache, lists what `clean` would delete, measures free space on a root that exists and rejects unknown `clean schedule on` arguments.
 
 - Mac app: session search `failed>N`; history by 7 or 30 days with a total and Copy as Markdown; a note while notifications are quiet; Copy in ⌘/.
