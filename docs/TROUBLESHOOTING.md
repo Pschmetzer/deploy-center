@@ -164,7 +164,7 @@ gh auth login
 
 ### "GitHub's hourly budget is nearly spent …"
 
-GitHub allows a fixed number of API calls per hour for your login. Under 300 left, Deploy Center reads only the newest commit of each branch and skips the counts. They come back when the hour resets. `deploys github-budget` shows what is left.
+GitHub allows a fixed number of API calls per hour for your login. Under 300 left, Deploy Center reads only the newest commit of each branch and skips the counts. They come back when the hour resets. `deploys github-budget` shows what is left. More: [GitHub's API rate limit with many repos](https://deploycenter.app/guides/github-api-rate-limit-with-many-repos/).
 
 ## GitLab
 
