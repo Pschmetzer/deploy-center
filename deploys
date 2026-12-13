@@ -3584,7 +3584,12 @@ case "${1:-} ${2:-}" in
       # A provider whose answer is not valid JSON must not make the whole doctor unreadable.
       # (Only checked with jq: without it every answer would look broken, and the missing jq is the news.)
       [ "$(has jq)" = false ] || printf '%s' "$o" | jq -e . >/dev/null 2>&1 || o="{\"provider\":\"$p\",\"error\":\"doctor answered something that is not JSON\"}"
-      pn="$pn,\"$p\":$o"
+      # One shape for every provider under "providers": {keySource, keyOk, error} next to its own fields.
+      local_o="$o"
+      [ "$(has jq)" = false ] || local_o="$(printf '%s' "$o" | jq -c 'def first_of: map(select(. != null)) | .[0];
+        . + {keySource: ([.keySource, .tokenSource, .renderKeySource, (.key | strings)] | first_of),
+             keyOk: ([.keyOk, .tokenOk, .tokenValid, .credentialsValid, .renderKeyOk] | first_of), error: (.error // null)}' 2>/dev/null)" || local_o="$o"
+      pn="$pn,\"$p\":${local_o:-$o}"
       # Objects with plain keys (provider, key, tokenOk, error: Netlify, Coolify and others) also go
       # under the provider's name at the top: side by side, the last one would win. Vercel, Render
       # and hook keep their prefixed keys at the top, where the app reads them.

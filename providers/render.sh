@@ -348,7 +348,7 @@ render_latest() {
 render_cancel() {
   case "${1:-}" in ''|*[!A-Za-z0-9_-]*) die "Render: \"${1:-}\" is not a service id" ;; esac
   case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Render: \"${2:-}\" is not a deploy id" ;; esac
-  render_call POST "/services/${1:?service id}/deploys/${2:?deploy id}/cancel" '{}' | jq '{id, state:.status}'
+  render_call POST "/services/${1:?service id}/deploys/${2:?deploy id}/cancel" '{}' | jq "$RENDER_PHASE"'{id, state:.status, phase:(.status | rphase)}'
 }
 
 # Back to the deploy that was live before the current one.
@@ -373,7 +373,7 @@ render_rollback() {
     prev="$2"
   else prev="$(render_rollback_target "$1" | jq -r .id)" || exit 1; fi
   [ -n "$prev" ] || die "No earlier live deploy to roll back to"
-  render_call POST "/services/$id/rollback" "{\"deployId\":\"$prev\"}" | jq --arg s "$id" '{id, serviceId:$s, state:.status}'
+  render_call POST "/services/$id/rollback" "{\"deployId\":\"$prev\"}" | jq --arg s "$id" "$RENDER_PHASE"'{id, serviceId:$s, state:.status, phase:(.status | rphase)}'
 }
 
 # render_logs <service> <lines> [deployId]
@@ -446,8 +446,10 @@ render_key_source() {
 }
 
 render_doctor() {
-  local src k=false; src="$(render_key_source)"; [ "$src" = none ] || k=true
-  printf '{"renderKey":%s,"renderKeySource":"%s"}\n' "$k" "$src"
+  local src k=false ok=null; src="$(render_key_source)"; [ "$src" = none ] || k=true
+  # Asked once, as the other providers do: a key that is there is not yet a key that works.
+  if [ "$k" = true ]; then ok=false; ! ( render_call GET "/owners?limit=1" ) >/dev/null 2>&1 || ok=true; fi
+  printf '{"renderKey":%s,"renderKeySource":"%s","renderKeyOk":%s}\n' "$k" "$src" "$ok"
 }
 
 render_where() {
@@ -485,7 +487,7 @@ render_cli_status() {
   local id
   case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Usage: deploys render status <service> <deploy id>" ;; esac
   id="$(render_id_of "${1:?Usage: deploys render status <service> <deploy id>}")" || exit 1
-  render_call GET "/services/$id/deploys/${2:?Usage: deploys render status <service> <deploy id>}" | jq '{id, state:.status}'
+  render_call GET "/services/$id/deploys/${2:?Usage: deploys render status <service> <deploy id>}" | jq "$RENDER_PHASE"'{id, state:.status, phase:(.status | rphase)}'
 }
 
 render_cli_forget_key() {

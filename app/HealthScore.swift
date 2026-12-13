@@ -119,6 +119,8 @@ struct HealthScoreCard: View {
     @State private var course: [String: [Double?]] = [:]
     @ObservedObject private var prs = PRsWatch.shared
     @ObservedObject var store: Store
+    /// Counts the journal's new lines, so a deploy that ended is scored without a new red pull request.
+    @State private var appended = 0
 
     var body: some View {
         Section(L("Health score (30 days)", "Gesundheitswert (30 Tage)")) {
@@ -136,7 +138,8 @@ struct HealthScoreCard: View {
                 Text(L("No deploys in the history yet.", "Noch keine Deploys im Verlauf.")).foregroundStyle(.secondary)
             }
         }
-        .task(id: prs.report?.summary?.red) {
+        .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in appended += 1 }
+        .task(id: "\(prs.report?.summary?.red ?? -1)/\(appended)") {
             let entries = Journal.load(limit: .max)
             let red = Set((prs.report?.conflicts ?? []).filter { $0.state == "red" }.map { $0.repo.lowercased() })
             let ci = HealthScore.ciStates(items: store.items.values.flatMap { $0 }.map { ($0.platform.cli, $0.name, $0.repo) }, redRepos: red)
