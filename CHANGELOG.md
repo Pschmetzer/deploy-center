@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website: the German docs pages have a search box, the docs search finds German docs pages and ranks pages in your language first, the search messages are German on German pages, and the German guides and blog overviews have the search box too.
 - Website: empty table header cells on the comparison pages are plain cells now, and links in docs table headers are underlined; `README.de.md` links the German docs and integration pages instead of the English ones.
 - `deploys star <project>`: favourites that come first in `changed`, `plan` and `deploy-changed` (`--starred` for only them); the Mac app pins starred projects to the top and stars what you pin there.
 - `changed` and `idle` go by when the live deploy was made (`liveAt`, now read on Render, Netlify, Cloudflare, Amplify, Coolify and DigitalOcean), not by a newer failed attempt.
