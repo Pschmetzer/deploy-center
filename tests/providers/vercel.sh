@@ -230,7 +230,7 @@ printf '{"id":"dpl_x","readyState":"READY"}\n200\n' > "$tmp/fx/vercel/PATCH_v12_
 lib 'vercel_cancel alpha dpl_x' >/dev/null; rc=$?
 expect "cancel: an already finished deployment is not reported as canceled" "$rc:$(grep -c 'already READY' "$tmp/err")" "1:1"
 printf '{"id":"dpl_x","readyState":"CANCELED"}\n200\n' > "$tmp/fx/vercel/PATCH_v12_deployments_dpl_x_cancel.json"
-expect "cancel: a canceled one says so" "$(lib 'vercel_cancel alpha dpl_x')" '{"state":"CANCELED"}'
+expect "cancel: a canceled one says so" "$(lib 'vercel_cancel alpha dpl_x')" '{"id":"dpl_x","state":"CANCELED","phase":"canceled"}'
 
 : "$root"
 echo; [ "$fails" = 0 ] && echo "All vercel tests passed." || { echo "$fails vercel tests failed."; exit 1; }
