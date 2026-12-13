@@ -63,6 +63,7 @@ lib 'render_json' >/dev/null
 expect "the list itself always asks Render" "$(grep -c 'services?limit=100' "$CALLS")" "1"
 
 # --- FEA-110: autodeploy-on --dry-run lists the services that would build on push again ---
+echo '{"srv-a":1,"crn-c":1,"srv-d":1}' > "$tmp/config/render-off.json"
 out="$(lib 'render_on --all --dry-run --json')"; rc=$?
 expect "FEA-110: --all --dry-run --json: the services that are off" "$rc:$(echo "$out" | jq -c '[.provider, .dryRun, [.items[].id], .on]')" '0:["render",true,["srv-a","crn-c","srv-d"],3]'
 expect "FEA-110: only reads" "$(grep -c '^curl \(POST\|PATCH\|PUT\|DELETE\)' "$CALLS")" 0
@@ -70,6 +71,11 @@ out="$(lib 'render_on srv-a --dry-run --json')"
 expect "FEA-110: one service" "$(echo "$out" | jq -c '[.items[] | [.name, .action]]')" '[["web","on"]]'
 out="$(PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys render autodeploy-on --all --dry-run --json 2>"$tmp/err" </dev/null)"
 expect "FEA-110: through deploys render autodeploy-on" "$(echo "$out" | jq -c .on 2>&1)" 3
+
+echo '{"srv-a":1}' > "$tmp/config/render-off.json"
+out="$(lib 'render_on --all --dry-run --json')"
+expect "--all leaves what this tool never turned off" "$(echo "$out" | jq -c '[.on, [.items[] | select(.action == "skip") | .id]]')" '[1,["crn-c","srv-d"]]'
+rm -f "$tmp/config/render-off.json"
 
 # --- FEA-022/FEA-093: --runtime reads the running service's log (type=app), oldest first ---
 out="$(lib 'render_logs srv-a 5 --runtime')"
