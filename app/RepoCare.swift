@@ -86,7 +86,8 @@ struct RepoCareView: View {
         guard Demo.on else { return text }
         var t = text
         for w in [r.path, r.branch, r.name] where w.count >= 4 { t = t.replacingOccurrences(of: w, with: Demo.mask(w)) }
-        return Demo.scrub(t, items: Store.current?.items.values.flatMap { $0 } ?? [])
+        // File names (the untracked ones the note lists), paths and links go too.
+        return Demo.repoNote(t, words: Demo.words(of: Store.current?.items.values.flatMap { $0 } ?? []))
     }
 
     @ViewBuilder private func row(_ r: RepoCareReport.Repo) -> some View {
@@ -106,7 +107,9 @@ struct RepoCareView: View {
             }
         }
         .contextMenu {
-            Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: r.path)]) }
+            Button(L("Show in Finder", "Im Finder zeigen")) { ClaudeOpen.showInFinder(r.path) }
+            Button(L("Open in Terminal", "Im Terminal öffnen")) { ClaudeOpen.openInTerminal(r.path) }
+            Button(L("Open in Claude", "In Claude öffnen")) { ClaudeOpen.open(prompt: ClaudeOpen.continuePrompt(path: r.path)) }
         }
     }
 

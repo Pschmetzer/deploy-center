@@ -36,8 +36,11 @@ koyeb_call() {
   k="$(koyeb_key)" || return 1
   [ -z "${KOYEB_TOKEN:-}" ] || fix="check KOYEB_TOKEN in the environment"
   e="$(mktemp)"
-  # HTTP_AUTH and HTTP_FIX are read by http_call: set for that one call only.
-  ( HTTP_AUTH="Authorization: Bearer $k" HTTP_FIX="$fix" http_call "Koyeb" "$1" "$KOYEB_API$2" "${3:-}" ) 2>"$e" || rc=$?
+  # HTTP_AUTH and HTTP_FIX are read by http_call. local, not a prefix assignment: a prefix would
+  # export the token into the environment of curl and jq.
+  local HTTP_AUTH="Authorization: Bearer $k" HTTP_FIX="$fix"
+  : "$HTTP_AUTH$HTTP_FIX" # both read by http_call; this tells shellcheck they are used
+  ( http_call "Koyeb" "$1" "$KOYEB_API$2" "${3:-}" ) 2>"$e" || rc=$?
   # On success its stderr is dropped, except the DEPLOYS_HTTP_TRACE lines (--debug) asked for.
   if [ "$rc" = 0 ]; then [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2; else sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
   rm -f "$e"; return "$rc"
