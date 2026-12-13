@@ -159,6 +159,12 @@
     "position": 3,
     "name": "Was danach",
     "url": "https://deploycenter.app/de/anleitungen/projekte-ohne-deploy-finden/#act"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Abseits des eigenen Takts",
+    "url": "https://deploycenter.app/de/anleitungen/projekte-ohne-deploy-finden/#pace"
    }
   ]
  }
@@ -197,6 +203,11 @@ deploys idle --json</code></pre>
   <li>Ein Projekt, das live ist und nur nicht deployt wird, nimmst du mit <code>deploys ignore &lt;project&gt;</code> aus der Warteschlange.</li>
 </ol>
 <div class="note"><p><b>Grenze.</b> Ein Projekt, das Besucher bedient, aber nicht neu deployt wird, ist in diesem Sinn ruhend. „Ruhend“ heißt also nicht „unbenutzt“. Die Liste ist ein Anlass zum Nachsehen, kein Urteil.</p></div>
+<h2 id="pace">4. Abseits des eigenen Takts</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys overdue                      # jedes Projekt gegen seinen eigenen Takt
+deploys overdue --factor 5 --min 6 --json</code></pre>
+<p><code>deploys idle</code> nimmt eine Grenze für alle Projekte. <code>deploys overdue</code> misst jedes Projekt an seinem eigenen Takt: Der übliche Abstand ist der Median der Zeit zwischen seinen Deploys in den letzten 180 Tagen (<code>--days</code>), und ein Projekt mit mindestens vier Deploys (<code>--min</code>) ist überfällig, wenn sein neuester Deploy mehr als dreimal so lange zurückliegt (<code>--factor</code>). Ein Shop, der täglich deployt, taucht nach ein paar ruhigen Tagen auf, lange vor 90. Der Befehl endet mit 1, wenn eines überfällig ist, damit ein Skript darauf reagieren kann, und er liest nur.</p>
+
 
 <h2 id="faq">Fragen</h2>
   <details><summary>Pausiert oder löscht es etwas?</summary><p>Nein. Es listet. Nichts startet einen Build, einen Deploy oder einen Rollback ohne Klick oder einen Befehl mit <code>--yes</code>.</p></details>

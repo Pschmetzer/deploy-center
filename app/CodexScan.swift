@@ -1,0 +1,173 @@
+// Deploy Center — Settings > Claude: the Codex bug scan (`deploys codex`, lib/x-codex.sh). A button runs it now for one
+// repo or all of them, a switch runs it every morning (`deploys codex schedule on|off`), and the newest result
+// (`deploys codex last --json`) is listed: severity, repo, file and line, what goes wrong. Codex only reads; nothing here
+// fixes, merges or deploys.
+
+import SwiftUI
+
+/// `deploys codex last --json`. Every field is optional, so an older or newer script still decodes.
+struct CodexScanResult: Decodable, Equatable {
+    struct Finding: Decodable, Equatable { let severity: String?; let file: String?; let line: Int?; let title: String?; let detail: String? }
+    struct Repo: Decodable, Equatable { let repo: String?; let status: String?; let error: String?; let findings: [Finding]? }
+    let at: String?
+    let findings: Int?
+    let repos: [Repo]?
+}
+
+/// Pure: what the settings show for one result.
+enum CodexScanText {
+    struct Row: Hashable { let headline: String; let detail: String; let rank: Int }
+
+    static func rank(_ s: String?) -> Int { ["high": 0, "medium": 1, "low": 2][s ?? ""] ?? 3 }
+
+    static func severity(_ s: String?) -> String {
+        switch s {
+        case "high": return L("high", "hoch")
+        case "medium": return L("medium", "mittel")
+        case "low": return L("low", "niedrig")
+        default: return s ?? "?"
+        }
+    }
+
+    /// One row per finding, the most severe first (in their order within a severity).
+    static func rows(_ r: CodexScanResult) -> [Row] {
+        var all: [Row] = []
+        for repo in r.repos ?? [] {
+            let name = Demo.mask(repo.repo ?? "?")
+            for f in repo.findings ?? [] {
+                let head = "[\(severity(f.severity))] \(name) · \(f.file ?? "?"):\(f.line ?? 0)  \(f.title ?? "")"
+                all.append(Row(headline: head, detail: f.detail ?? "", rank: rank(f.severity)))
+            }
+        }
+        let indexed = Array(all.enumerated())
+        let sorted = indexed.sorted { a, b in a.element.rank != b.element.rank ? a.element.rank < b.element.rank : a.offset < b.offset }
+        return sorted.map { $0.element }
+    }
+
+    static func summary(_ r: CodexScanResult) -> String {
+        let repos = r.repos ?? []
+        let scanned = repos.filter { $0.status == "scanned" }.count
+        let unchanged = repos.filter { $0.status == "unchanged" }.count
+        let n = r.findings ?? 0
+        var s = L("\(n) finding(s) in \(scanned) scanned repo(s)", "\(n) Fund(e) in \(scanned) geprüften Repo(s)")
+        if unchanged > 0 { s += L(", \(unchanged) unchanged", ", \(unchanged) unverändert") }
+        return s
+    }
+
+    static func errors(_ r: CodexScanResult) -> [String] {
+        (r.repos ?? []).filter { $0.status == "error" }.map { "\(Demo.mask($0.repo ?? "?")): \($0.error ?? "")" }
+    }
+
+    static func when(_ r: CodexScanResult) -> String? {
+        guard let a = r.at, let d = ISO8601DateFormatter().date(from: a) else { return nil }
+        return uiDate(d, date: .abbreviated, time: .shortened)
+    }
+}
+
+struct CodexScanSettings: View {
+    private struct Status: Decodable { let scheduled: Bool?; let codex: Bool? }
+    private struct RepoList: Decodable { struct R: Decodable { let name: String? }; let repos: [R]? }
+    /// Empty: every repo.
+    @State private var only = ""
+    @State private var repos: [String] = []
+    @State private var on = false
+    @State private var installed = true
+    @State private var result: CodexScanResult?
+    @State private var busy = false
+    @State private var scanning = false
+    @State private var message: String?
+
+    var body: some View {
+        Section {
+            Picker(L("Repo", "Repo"), selection: $only) {
+                Text(L("All repos", "Alle Repos")).tag("")
+                ForEach(repos, id: \.self) { Text(Demo.mask($0)).tag($0) }
+            }
+            .disabled(scanning)
+            scanRow
+            Toggle(L("Every morning at 06:00: scan the new commits", "Jeden Morgen um 06:00: die neuen Commits prüfen"),
+                   isOn: Binding(get: { on }, set: { v in Task { await schedule(v) } }))
+                .disabled(busy || scanning || !installed)
+            Text(hint).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+            if let r = result { resultView(r) }
+            if let message { Text(message).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
+        } header: {
+            Text(L("Codex bug scan", "Codex-Bugsuche"))
+        }
+        .task { await reload() }
+    }
+
+    private var hint: String {
+        installed
+            ? L("OpenAI Codex reads the commits since the last scan (the first time the whole repo) and lists bugs. Read-only: nothing is fixed, merged or deployed. In the terminal: deploys codex.",
+                "OpenAI Codex liest die Commits seit der letzten Prüfung (beim ersten Mal das ganze Repo) und listet Bugs. Nur lesend: nichts wird repariert, gemergt oder deployt. Im Terminal: deploys codex.")
+            : L("Codex is not installed. In the terminal: npm i -g @openai/codex, then run codex once and sign in.",
+                "Codex ist nicht installiert. Im Terminal: npm i -g @openai/codex, dann einmal codex starten und anmelden.")
+    }
+
+    private var scanRow: some View {
+        HStack {
+            Button(L("Check with Codex now", "Jetzt mit Codex prüfen")) { Task { await scanNow() } }
+                .disabled(busy || scanning || !installed)
+            if scanning {
+                ProgressView().controlSize(.small)
+                Text(L("Codex is reading … a few minutes per repo.", "Codex liest … ein paar Minuten je Repo."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func resultView(_ r: CodexScanResult) -> some View {
+        let rows = CodexScanText.rows(r)
+        let errors = CodexScanText.errors(r)
+        let title = L("Latest scan", "Letzte Prüfung") + (CodexScanText.when(r).map { " · \($0)" } ?? "") + " · " + CodexScanText.summary(r)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.callout.weight(.semibold))
+            if rows.isEmpty && errors.isEmpty { Text(L("No bugs found.", "Keine Bugs gefunden.")).font(.callout) }
+            ForEach(rows, id: \.self) { row in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(row.headline).font(.callout).foregroundStyle(row.rank == 0 ? Color.red : Color.primary)
+                    if !row.detail.isEmpty { Text(row.detail).font(.caption).foregroundStyle(.secondary) }
+                }
+                .textSelection(.enabled)
+            }
+            ForEach(errors, id: \.self) { Text($0).font(.caption).foregroundStyle(.orange).textSelection(.enabled) }
+        }
+    }
+
+    private func reload() async {
+        if let d = try? await Tool.run(["codex", "schedule", "status", "--json"], timeout: 30),
+           let s = try? JSONDecoder().decode(Status.self, from: d) {
+            on = s.scheduled ?? false
+            installed = s.codex ?? true
+        }
+        if repos.isEmpty, let d = try? await Tool.run(["repos", "status", "--no-fetch", "--json"], timeout: 60),
+           let l = try? JSONDecoder().decode(RepoList.self, from: d) {
+            repos = (l.repos ?? []).compactMap { $0.name }.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        }
+        if let d = try? await Tool.run(["codex", "last", "--json"], timeout: 30) {
+            result = try? JSONDecoder().decode(CodexScanResult.self, from: d)
+        }
+    }
+
+    private func schedule(_ v: Bool) async {
+        busy = true; defer { busy = false }
+        do {
+            let out = try await Tool.run(v ? ["codex", "schedule", "on"] : ["codex", "schedule", "off"], timeout: 60)
+            message = String(decoding: out, as: UTF8.self).split(separator: "\n").last.map(String.init)
+        } catch { message = (error as? ToolError)?.message ?? error.localizedDescription }
+        await reload()
+    }
+
+    /// A click: the scan now, for the chosen repo or all of them; the result is shown here (no notification).
+    private func scanNow() async {
+        scanning = true; message = nil; defer { scanning = false }
+        var args = ["codex", "--no-notify", "--json"]
+        if !only.isEmpty { args += ["--only", only] }
+        // All repos the first time can take hours; one repo a few minutes.
+        let limit: Double = only.isEmpty ? 6 * 3600 : 3600
+        do { _ = try await Tool.run(args, timeout: limit) }
+        catch { message = (error as? ToolError)?.message ?? error.localizedDescription }
+        await reload()
+    }
+}

@@ -2,6 +2,17 @@
 
 ## Unreleased
 - Mac and iPhone: `file:` search, "What does this migration do?" and "Ask Claude about the state" (prepared questions, you send them), who did it in the history, "run now" for guard and reports, the risk of waiting changes on the iPhone, account name in the header, tabs in the toolbar in compact mode, "merged PRs not live".
+- Website: a guide to `deploys agenda` and `deploys zones`, everything planned and the deploy window in your team's time zones, in English and German.
+- Website: a guide to `deploys lock` and `deploys limit`, closing one project or braking a loop of deploys, in English and German.
+- Website: a guide to `deploys codex`, a daily bug scan of your repos with Codex and a fix PR for one finding, in English and German.
+- Website: a guide to `deploys pairs` and `deploys group`, deploying projects in order, in English and German.
+- Mac app: Settings > Claude has a Codex bug scan section: a "Check with Codex now" button (one repo or all), the daily switch and the findings of the newest scan.
+- Website: a guide to `deploys trend`, `deploys heatmap` and `deploys bursts`, the deploy history at a glance in the terminal, in English and German.
+- Website: a guide to `deploys merges`, merged pull requests a day and how many went live, in English and German.
+- Website: a guide to `deploys owners` and `deploys digest --by-owner`, an owner for each project and a digest per owner, in English and German.
+- Website: the guide to projects nobody deploys now covers `deploys overdue`, which asks each project against its own pace, in English and German.
+- Website: a guide to `deploys besttime` and `deploys after-hours`, the best time to deploy from your own history, in English and German.
+- Website: a guide to `deploys disk`, freeing disk space on a developer Mac and what comes back, in English and German.
 - Website: a guide to `deploys slo`, a goal for how many deploys work, in English and German.
 - Website: a guide to `deploys oncall`, `claim`, `ack` and `handover`, an on-call rota and a handover for deploys, in English and German.
 - Website: a guide to `deploys buildtimes` and `deploys slowbuilds`, how long builds take and which got slower, in English and German.
