@@ -274,6 +274,7 @@ Built end to end (CLI command, Mac app, tests, docs), one pull request each. `[x
 - [x] `deploys pr-lead <repo>#<n>`: one pull request's way from opened to merged to live on each project, with the waits in between, for a retro on why something took long. **S** (#1289)
 - [x] `deploys cost-per-pr`: build minutes and cost behind each pull request from the journal (seconds split over the PRs a build took along); top five in the Costs sheet. **M** (#1293)
 - [x] `deploys quiet-projects [--days 60]`: projects nobody deployed or changed for that long, with their monthly cost where the host says, as candidates to pause or delete (reads only). **S** (already there: `deploys idle`)
+- [x] `deploys meta-check`: title, viewport, canonical to another host, a broken og:image; a ninth site check. **S**
 - [x] `deploys compress-check`: text files sent without brotli or gzip, gzip where brotli would do; an eighth site check. **S**
 - [x] `deploys cache-check`: HTML cached too long and unhashed assets cached for a year, the reasons a deploy shows late; a seventh site check. **S**
 - [x] `deploys cookie-check`: Secure, HttpOnly and SameSite of the cookies the production sites set, session cookies held to HttpOnly; a sixth site check. **S**
