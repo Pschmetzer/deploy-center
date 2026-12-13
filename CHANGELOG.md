@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Editor add-on (VS Code, Cursor, Windsurf): a second deploy or rollback of the same project no longer starts twice; the rollback dialog names its target and the build is followed until live; starts may take 5 minutes; following a build reads only the states and says when the result is not known; journal and outage times in local time; platform names, translated status bar entries, an outage list on click, and "Open site" and "Show log" under Waiting.
 - Website (German): 13 more guides in German (Vercel build costs and queue, Autofix, deploy hooks, GitHub Actions, Cloudflare, Coolify, DigitalOcean, Amplify, build bill forecast, bot previews), with hreflang links and sitemap entries.
 - Speed mode: a repo's first clone runs in the background, so a very large repo no longer holds up the whole round (other repos merge meanwhile; small repos are cloned at once as before). `speed status` and the app's live window show what each job does right now (pull request, step, how long), mark steps over 20 minutes as "stuck?" and list background clones.
 - iPhone app: Render cron jobs no longer show as waiting (with thousands of commits); they run the newest commit on their next schedule, as on the Mac.
