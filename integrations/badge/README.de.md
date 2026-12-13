@@ -2,6 +2,8 @@
 
 Die deutsche Fassung von [README.md](README.md).
 
+Eine Anleitung mit Beispielen: [Ein Deploy-Status-Badge in der README](https://deploycenter.app/de/anleitungen/deploy-status-badge-in-der-readme/).
+
 Das Skript schreibt ein SVG je Projekt in einen Ordner:
 
 ```bash
