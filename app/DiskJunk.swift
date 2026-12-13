@@ -110,6 +110,6 @@ struct DiskListSheet: View {
         working = false
         await load()
         disk.extras["ios-backups"] = nil
-        await disk.loadMerged()
+        await disk.check("ios-backups")
     }
 }
