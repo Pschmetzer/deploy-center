@@ -1,6 +1,7 @@
 // Deploy Center — Site checks: four reads of the production sites in one card of Settings → Platforms. "Check all"
 // runs `deploys dns-check`, `seo-check`, `headers-check` and `redirect-check` side by side (each with --exit-zero, so
-// a problem is an answer, not a failure) and lists what needs a look. Nothing is changed.
+// a problem is an answer, not a failure) and lists what needs a look; `deploys site-check` is the same in the
+// terminal. Nothing is changed.
 
 import SwiftUI
 
