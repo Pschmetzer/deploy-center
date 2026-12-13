@@ -46,6 +46,7 @@ deploys status                          # was gerade baut und was zuletzt fehlsc
 deploys watch mein-projekt [--timeout 30m]  # dem neuesten Deploy folgen, bis es live oder fehlgeschlagen ist
 deploys logs mein-projekt               # das Ende des neuesten Build-Logs, Schlüssel und Tokens immer maskiert
 deploys logs mein-projekt 200 --id <deploy>   # das Log dieses Deploys statt des neuesten, 200 Zeilen
+deploys logs mein-projekt 500 --grep error  # nur die Zeilen mit diesem Text (Groß/klein egal; nach dem Maskieren gesucht); Exit 1: keine
 deploys open mein-projekt [--dashboard] [--print]   # die Seite oder ihre Seite bei der Plattform; --print schreibt nur die Adresse
 deploys ignore mein-projekt             # aus changed / deploy-changed herauslassen
 deploys snooze mein-projekt 2d          # für 30m, 6h, 2d (höchstens 30 Tage) aus changed / deploy-changed herauslassen; kommt allein zurück (--undo, --list, --json)
@@ -67,6 +68,7 @@ deploys window                          # ist das Deploy-Fenster (window.json) j
 deploys zones --zones Europe/Berlin,America/New_York,Asia/Tokyo   # die Sperrzeiten des Deploy-Fensters der nächsten 7 Tage (--days) je Zeitzone nebeneinander; die Zonen des Teams können in zones.json {"zones":[...]} stehen (--json)
 deploys zones --at 18:00 [--date 2026-12-14]   # eine Uhrzeit dieses Rechners in jeder Zone, und ob das Deploy-Fenster dann offen ist (--json)
 deploys window test "fri 16:00"         # wäre es dann offen (der nächste Freitag; auch "16:00" heute oder "2026-12-24 16:00") und welche Regel schließt es; Exit 1, wenn zu, --json
+deploys window next [--json]              # wann das Fenster das nächste Mal schließt oder öffnet (window.json, innerhalb von 8 Tagen)
 deploys freeze                          # die gesperrten Zeiten aus window.json, nummeriert, und ob Deploys jetzt gesperrt sind (auch --json)
 deploys freeze add fri 15:00            # freitags ab 15 Uhr sperren (<Tage>: fri, fri,sat, mon-fri, weekend, weekdays, daily; <bis> ist 24:00, wenn es fehlt)
 deploys freeze add sat,sun 0 --reason "Wochenende"   # ein Grund steht in der Absage
@@ -125,6 +127,7 @@ deploys lock api "Migration läuft"      # ein Projekt für Starts sperren, bis 
 deploys compare shop-staging shop-prod   # zwei Projekte nebeneinander: Branch, Live-Commit, Status, Alter; Unterschiede markiert (nur lesend, --json)
 deploys notes mein-projekt              # dasselbe als Release-Notes (Markdown)
 deploys history mein-projekt [n]        # die letzten n Deploys
+deploys history mein-projekt 30 --failed   # nur die fehlgeschlagenen unter den letzten 30
 deploys costs [tage]                    # Vercel-Kosten pro Tag (nur Vercel)
 deploys simulate [--days 30]            # Schätzung: Auto-Deploy einen Monat vs. einmal am Tag (siehe ERSPARNIS.md)
 deploys ledger                          # Schätzung: gesparte Builds und Geld seit Auto-Deploy aus ist

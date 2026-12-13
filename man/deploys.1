@@ -46,9 +46,10 @@ No key is ever printed.
   deploys watch <p> [<id>] [\-\-preview] [\-\-timeout 30m]   follow a deploy until it is live or failed
     [\-\-and <p2>]...                         several at once, each line starting with its project
   deploys logs <project> [lines] [\-\-id <d>] the end of the newest build log (or of deploy <d>), keys masked
+    [\-\-grep <text>]                       only the lines with that text (case does not count); exit 1: none
     [\-\-runtime]                             the running service's log instead (providers with runtimeLogs)
     [\-\-follow]                              read it again every few seconds, print what is new, until the build ends
-  deploys history <project> [n] [\-\-json]    the last n deploys (default 10): when, state, commit, source
+  deploys history <p> [n] [\-\-failed] [\-\-json]   the last n deploys (default 10); \-\-failed: only the failed ones among them
   deploys explain <project>                 why a project is (not) counted as changed
   deploys diff <project>                    commits and files between what is live and the branch, and the GitHub compare link
   deploys compare <A> <B> [\-\-json]          two projects side by side: branch, live commit, state, age (read only)
@@ -78,6 +79,7 @@ No key is ever printed.
   deploys ci <owner/repo> [<ref>] [\-\-wait 30m] [\-\-exit\-code]  the CI verdict of a commit: green, pending, red, none
   deploys window [\-\-json]                   is the deploy window (window.json) open now?
   deploys zones [\-\-zones <a,b>] [\-\-days 7] the closed times of the window in several time zones side by side
+  deploys window next [\-\-json]              when it closes or opens next (within 8 days)
   deploys window test "fri 16:00" [\-\-json]  would it be open then, and which rule closes it
   deploys freeze [status] [\-\-json]          the closed times of window.json and whether deploys are closed now
   deploys freeze add <days|date> <from> [<to>] [\-\-reason "why"] | remove <n> | clear   e.g. freeze add fri 15:00

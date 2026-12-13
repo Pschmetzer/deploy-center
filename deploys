@@ -40,9 +40,10 @@
 #   deploys watch <p> [<id>] [--preview] [--timeout 30m]   follow a deploy until it is live or failed
 #     [--and <p2>]...                         several at once, each line starting with its project
 #   deploys logs <project> [lines] [--id <d>] the end of the newest build log (or of deploy <d>), keys masked
+#     [--grep <text>]                       only the lines with that text (case does not count); exit 1: none
 #     [--runtime]                             the running service's log instead (providers with runtimeLogs)
 #     [--follow]                              read it again every few seconds, print what is new, until the build ends
-#   deploys history <project> [n] [--json]    the last n deploys (default 10): when, state, commit, source
+#   deploys history <p> [n] [--failed] [--json]   the last n deploys (default 10); --failed: only the failed ones among them
 #   deploys explain <project>                 why a project is (not) counted as changed
 #   deploys diff <project>                    commits and files between what is live and the branch, and the GitHub compare link
 #   deploys compare <A> <B> [--json]          two projects side by side: branch, live commit, state, age (read only)
@@ -72,6 +73,7 @@
 #   deploys ci <owner/repo> [<ref>] [--wait 30m] [--exit-code]  the CI verdict of a commit: green, pending, red, none
 #   deploys window [--json]                   is the deploy window (window.json) open now?
 #   deploys zones [--zones <a,b>] [--days 7] the closed times of the window in several time zones side by side
+#   deploys window next [--json]              when it closes or opens next (within 8 days)
 #   deploys window test "fri 16:00" [--json]  would it be open then, and which rule closes it
 #   deploys freeze [status] [--json]          the closed times of window.json and whether deploys are closed now
 #   deploys freeze add <days|date> <from> [<to>] [--reason "why"] | remove <n> | clear   e.g. freeze add fri 15:00
@@ -3001,7 +3003,7 @@ case "${1:-} ${2:-}" in
   "explain "*)     usage_if_short $# 2 "explain <project>" ;;
   "diff "*)        usage_if_short $# 2 "diff <project>" ;;
   "notes "*)       usage_if_short $# 2 "notes <project>" ;;
-  "history "*)     usage_if_short $# 2 "history <project> [n]" ;;
+  "history "*)     usage_if_short $# 2 "history <project> [n] [--failed]" ;;
   "ai explain"|"ai notes"|"ai ship"|"ai risk"|"ai slow") usage_if_short $# 3 "ai ${2} <project> [--json]" ;;
   "ai ask") usage_if_short $# 3 "ai ask <project> --question \"…\" [--json]" ;;
   "verify "*)      usage_if_short $# 2 "verify <project> [--path /health] [--expect 200|2xx] [--follow] [--tries 3] [--every 5] [--need 1] [--watch-timeout 30m] [--rollback-after 10] [--no-rollback]" ;;
@@ -3494,21 +3496,22 @@ case "${1:-} ${2:-}" in
 
   "history "*)
     # The last n deploys of one project: when, how it ended, which commit, what started it.
-    p="$2"; n="${3:-10}"
+    p="$2"; n=10; hfail=""
+    for a in "${@:3}"; do case "$a" in --failed) hfail=1 ;; *) n="$a" ;; esac; done
     case "$n" in ''|*[!0-9]*) die "n must be a number";; esac
     # The platforms give at most 100 per page.
     [ "$n" -ge 1 ] && [ "$n" -le 100 ] || die "n must be from 1 to 100"
     resolve "$p"
     declare -F "${PLAT}_history" >/dev/null || die "$(meta_str "$PLAT" label) keeps no deploy history here"
-    if [ "$json" = 1 ]; then
+    if [ "$json" = 1 ] || [ -n "$hfail" ]; then
       # Each provider draws its table with `column`; without it the rows stay TSV under their
       # header, so every provider's history reads as data: [{when, at, state, commit, ...}], "-" = null.
       column() { cat; }
-      "${PLAT}_history" "$PID" "$n" | jq -R -s -c --arg pl "$PLAT" 'split("\n") | map(select(length > 0) | split("\t"))
+      h="$("${PLAT}_history" "$PID" "$n" | jq -R -s -c --arg pl "$PLAT" 'split("\n") | map(select(length > 0) | split("\t"))
         | (.[0] | map(ascii_downcase | sub(" *\\(utc\\)$"; "") | gsub("[^a-z0-9]+"; "_"))) as $h
         | .[1:] | map([$h, .] | transpose | map({(.[0]): (if .[1] == "-" then null else .[1] end)}) | add
-          | . + {platform:$pl, at:(try ((.when | sub(" "; "T")) + ":00Z" | fromdateiso8601) catch null)})'
-      unset -f column; exit 0
+          | . + {platform:$pl, at:(try ((.when | sub(" "; "T")) + ":00Z" | fromdateiso8601) catch null)})')"
+      unset -f column; history_show "$hfail" <<<"$h"; exit 0
     fi
     "${PLAT}_history" "$PID" "$n" ;;
 
@@ -3632,10 +3635,11 @@ case "${1:-} ${2:-}" in
     # Always masked (keys, tokens, passwords, email addresses), like everything that leaves through
     # autofix and ai: the log goes to terminals, the app, the MCP server and from there to models.
     # --masked is still taken (it is what callers of older versions ask for).
-    p="${2:?project}"; n=80; did=""; rt=""; follow=""; shift 2
-    while [ $# -gt 0 ]; do case "$1" in --id) did="${2:?Usage: deploys logs <project> [lines] [--id <deploy>] [--runtime] [--follow]}"; shift;; --runtime) rt=1;; -f|--follow) follow=1;; --masked) ;; ''|*[!0-9]*) die "Unknown option $1";; *) n="$1";; esac; shift; done
+    p="${2:?project}"; n=80; did=""; rt=""; follow=""; lgrep=""; shift 2
+    while [ $# -gt 0 ]; do case "$1" in --id) did="${2:?Usage: deploys logs <project> [lines] [--id <deploy>] [--runtime] [--follow]}"; shift;; --runtime) rt=1;; -f|--follow) follow=1;; --grep) lgrep="${2:-}"; [ -n "$lgrep" ] || die "--grep takes a text"; shift;; --masked) ;; ''|*[!0-9]*) die "Unknown option $1";; *) n="$1";; esac; shift; done
     # 0 lines is no log at all, not the whole one (jq's .[-0:] is the whole array).
     [ "$n" -ge 1 ] || die "lines must be 1 or more"
+    [ -z "$lgrep" ] || [ -z "$follow" ] || die "--grep searches what is there now, not with --follow"
     resolve "$p"; need_cap "$PLAT" logs "read build logs"
     if [ -n "$rt" ]; then
       [ -z "$did" ] || die "--runtime is the running service's log; --id is for a build log"
@@ -3667,7 +3671,12 @@ case "${1:-} ${2:-}" in
     # The exit code of the read, not of the mask: a log that could not be read stays an error.
     lt="$(mktemp)"; lrc=0; ( "${PLAT}_logs" "$PID" "$n" "$did" ) > "$lt" || lrc=$?
     trap_fn exit_rm "$lt"
-    log_clean "$lt"; af_mask < "$lt"; rm -f "$lt"; exit "$lrc" ;;
+    log_clean "$lt"
+    if [ -z "$lgrep" ]; then af_mask < "$lt"; rm -f "$lt"; exit "$lrc"; fi
+    # Searched after masking, so a search cannot tell what a hidden key says. Exit 1: no line matched.
+    found="$(af_mask < "$lt" | grep -iF -e "$lgrep")" || found=""; rm -f "$lt"
+    [ -n "$found" ] || { echo "No line with \"$lgrep\"." >&2; exit 1; }
+    printf '%s\n' "$found"; exit "$lrc" ;;
 
   "open "*)
     # The site, or with --dashboard the project's page at its platform.
@@ -3974,6 +3983,7 @@ case "${1:-} ${2:-}" in
     # Whether the deploy window is open now (window.json); exit 0 open, 1 closed (--json: always 0),
     # 2 window.json could not be read (it said why): never mistaken for "closed".
     if [ "${2:-}" = test ]; then declare -F window_test_main >/dev/null || die "window test needs lib/freeze.sh next to deploys."; window_test_main "${@:3}"; exit $?; fi
+    if [ "${2:-}" = next ]; then declare -F window_next_main >/dev/null || die "window next needs lib/x-handover.sh next to deploys."; window_next_main "${@:3}"; exit $?; fi
     w="$(window_json)" || exit 2
     [ ! -f "$WINDOW" ] || jq -r "$WINDOW_LINT" "$WINDOW" 2>/dev/null | sed "s|^|Warning: $WINDOW: |" >&2 || true
     if [ "$json" = 1 ]; then echo "$w" | jq '. + {file:$f}' --arg f "$WINDOW"; exit 0

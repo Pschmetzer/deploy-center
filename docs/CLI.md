@@ -126,6 +126,7 @@ deploys watch my-project [--timeout 30m] [--interval 6s] [--quiet] [--json]  # f
 deploys watch a --and b --and c            # several at once (six at a time); Ctrl-C stops them all
 deploys logs my-project                 # the end of the newest build log, keys and tokens always masked
 deploys logs my-project 200 --id <deploy>   # the log of that deploy instead of the newest, 200 lines
+deploys logs my-project 500 --grep error    # only the lines with that text (case does not count; searched after masking); exit 1: none
 deploys open my-project [--dashboard] [--print]   # the site, or its page at the platform; --print only writes the address
 deploys ignore my-project               # leave it out of changed / deploy-changed
 deploys snooze my-project 2d            # leave it out of changed / deploy-changed for 30m, 6h, 2d (at most 30 days); back by itself (--undo, --list, --json)
@@ -173,6 +174,7 @@ deploys window                          # is the deploy window (window.json) ope
 deploys zones --zones Europe/Berlin,America/New_York,Asia/Tokyo   # the closed times of the deploy window for the next 7 days (--days) in each zone side by side; the team's zones can live in zones.json {"zones":[...]} (--json)
 deploys zones --at 18:00 [--date 2026-12-14]   # one time of this machine in every zone, and whether the deploy window is open then (--json)
 deploys window test "fri 16:00"         # would it be open then (the next Friday; also "16:00", "tomorrow 16:00", "next fri 16:00" or "2026-12-24 16:00"), and which rule closes it; exit 1 when closed, --json
+deploys window next [--json]              # when the window closes or opens next (window.json, within 8 days); exit 0
 deploys freeze                          # the closed times of window.json, numbered, and whether deploys are closed now (--json too)
 deploys freeze add fri 15:00            # close Fridays from 15:00 (<days>: fri, fri,sat, mon-fri, weekend, weekdays, daily; <to> is 24:00 unless given; the same times twice are not added again)
 deploys freeze add sat,sun 0 --reason "weekend"   # a reason is shown in the refusal
@@ -257,6 +259,7 @@ deploys control limit xcodebuild 60     # a Bash call whose command contains the
 deploys control count [--json]         # only the numbers: "2 live · 1 stuck · 1 waiting" for a status bar or tmux; --json: live, working, waiting, asking, stuck, pending
 deploys notes my-project                # the same as release notes (Markdown)
 deploys history my-project [n]          # the last n deploys
+deploys history my-project 30 --failed  # only the failed ones among the last 30
 deploys logs my-project [lines] [--follow]  # the end of the newest build log; --follow reads it again (DEPLOYS_FOLLOW_EVERY) until the build ends
 deploys rollback my-project [<id>]      # production back to the deploy before, on whichever platform it is on (asks first; --yes in scripts)
 deploys rollback my-project --dry-run   # which deploy that would be (id, commit, age, whether it was live) and what is live now; rolls nothing back, allowed in observer mode (--json)

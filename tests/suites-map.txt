@@ -63,6 +63,10 @@ tests/cli-r12b-tests.sh providers/*
 tests/cli-r12b-tests.sh tests/fixtures/*
 tests/cli-r12b-tests.sh tests/cli/*
 tests/cli-r12b-tests.sh tests/providers/*
+tests/cli-r33-tests.sh deploys
+tests/cli-r33-tests.sh lib/*
+tests/cli-r33-tests.sh providers/*
+tests/cli-r33-tests.sh tests/fixtures/*
 tests/cli-r15-tests.sh deploys
 tests/cli-r15-tests.sh lib/*
 tests/cli-r15-tests.sh providers/*

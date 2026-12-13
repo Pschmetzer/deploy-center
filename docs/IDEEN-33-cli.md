@@ -1,0 +1,24 @@
+# Deploy Center – Ideen, Runde 33 (CLI, MCP, Integrationen)
+
+Zwölf Ideen für `deploys`, den MCP-Server und die Integrationen. „Beleg“ nennt die Suche, die zeigt, dass es das noch nicht gibt
+(Stand `origin/main` nach 0.17.1). Nichts davon startet einen Build, Deploy oder Rollback.
+Status: **PR** = umgesetzt, **offen** = noch nicht.
+
+## Kommandozeile
+
+1. `deploys window next [--json]`: wann schließt (oder öffnet) das Deploy-Fenster das nächste Mal. Beleg: `deploys window --help` kennt nur jetzt und `test`; die Rechnung steckt nur in `lib/x-handover.sh`. Status: PR (`feat/cli33-window-next`).
+2. `deploys history <p> --failed`: nur die fehlgeschlagenen Deploys. Beleg: `deploys history --help` kennt nur `[n]` und `--json`. Status: PR (`feat/cli33-history-failed`).
+3. `deploys logs <p> --grep <text>`: nur die Zeilen des Logs, die passen. Beleg: `--grep` gibt es nur bei `timeline` (`grep -rn -- --grep deploys lib/`). Status: PR (`feat/cli33-logs-grep`).
+4. `deploys open <p> --repo`: die Seite des Repositories statt der Website. Beleg: `deploys open --help` kennt nur `--dashboard` und `--print`. Status: offen.
+5. `deploys list --repo <owner/repo>`: welche Projekte aus diesem Repo deployen. Beleg: `deploys list --help` filtert nur nach Plattform und auto/manuell. Status: offen.
+6. `deploys outages --open`: nur die Ausfälle, die noch dauern. Beleg: `deploys outages` kennt `--days --project --limit --csv --json`. Status: offen.
+
+## MCP-Server
+
+7. Werkzeug `deploys_waiting`: alles Gemergte, das noch nicht live ist, als ein Bericht. Beleg: `deploys waiting` hat kein Werkzeug (`grep deploys_waiting integrations/mcp/server.mjs`: nichts). Status: offen.
+8. Werkzeug `deploys_env_check`: welche Variablen der wartende Code liest, die der Produktion fehlen. Beleg: nur `deploys_env_diff`, kein `env_check` in `server.mjs`. Status: offen.
+9. Werkzeug `deploys_failing`: was gerade scheitert, ohne Netz. Beleg: kein `deploys_failing` in `server.mjs`. Status: offen.
+10. Werkzeug `deploys_outages`: die Ausfälle mit Anfang, Ende und Dauer. Beleg: nur `deploys_recovery` (Zeiten je Projekt), kein `outages` in `server.mjs`. Status: offen.
+11. Werkzeug `deploys_window`: jetzt offen oder zu, und der nächste Wechsel. Beleg: nur `deploys_window_test` (ein gefragter Zeitpunkt). Status: offen.
+
+12. Werkzeug `deploys_flaky`: Projekte, deren Builds scheitern und kurz darauf wieder gehen. Beleg: kein `deploys_flaky` in `server.mjs` (Raycast hat schon „Waiting Deploys“ und „Deploy Status“, daher hier kein Raycast-Befehl). Status: offen.
