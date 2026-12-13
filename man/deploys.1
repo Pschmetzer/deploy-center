@@ -583,6 +583,9 @@ seconds one hooks.d script may run (default 300; 0 no limit; see "Hooks" below)
 .B DEPLOYS_LOG_ROTATE
 1: rotate the job log of this run (the jobs from schedule, guard schedule and autofix schedule set it; DEPLOYS_LOG_MAX_BYTES is the size)
 .TP
+.B DEPLOYS_NET_PROBE
+address verify asks before a rollback when a site name was not found: no answer there means this Mac is offline and nothing is rolled back (default http://captive.apple.com)
+.TP
 .B DEPLOYS_FOLLOW_EVERY
 seconds between two reads of logs \-\-follow (default 5)
 .TP
