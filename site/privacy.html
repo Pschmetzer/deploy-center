@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy · Deploy Center</title>
+<meta name="robots" content="noindex">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/datenschutz.html">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/privacy.html">
+<link rel="canonical" href="https://deploycenter.app/privacy.html">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main menu"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+<main id="main" class="wrap narrow legal">
+  <h1>Privacy policy</h1>
+  <p class="lead">As of 13 December 2026. This policy covers the website deploycenter.app and the Deploy Center apps. It is a translation of the <a href="/datenschutz.html" hreflang="de" lang="de">Datenschutzerklärung</a>; where the two differ, the German text applies.</p>
+
+  <section><h2>Controller</h2>
+    <p>Multi Media Design Patrick Schmetzer, Adam-Foßhag-Straße 37, 65428 Rüsselsheim am Main, Germany<br>
+    Email: <a href="mailto:Mail@Patrickschmetzer.com">Mail@Patrickschmetzer.com</a> · Phone: +49 1573 2047824</p></section>
+
+  <section><h2>In short</h2>
+    <p>This website sets no cookies, uses no analytics or tracking tools and loads no fonts, scripts or images from other servers. There is no contact form and no account.</p></section>
+
+  <section><h2>Hosting on GitHub Pages</h2>
+    <p>The website is served by GitHub Pages, a service of GitHub, Inc., 88 Colton Street, San Francisco, CA 94107, USA. When you open a page, GitHub processes the data needed to deliver it, in particular:</p>
+    <ul><li>IP address,</li><li>date and time of the request,</li><li>the page requested and the amount of data sent,</li><li>browser, operating system and referring page (referrer).</li></ul>
+    <p>This is needed to deliver the site safely and reliably and to fend off attacks. The legal basis is our legitimate interest under Art. 6(1)(f) GDPR. We do not see this data and do not analyse it.</p>
+    <p>Data may be transferred to the USA. GitHub says it bases such transfers on the EU-US Data Privacy Framework and on standard contractual clauses. More: <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>.</p></section>
+
+  <section><h2>Links to GitHub and X</h2>
+    <p>The site links to GitHub (download, source code, issues). The "Share on X" button in the cost calculator opens X (x.com) with a prepared text. The "Copy link" and "Share …" buttons (the latter only in browsers with a share feature; the dialog belongs to the browser or operating system) pass on the same link. Data goes to the provider only when you click one of these buttons; the provider's privacy policy then applies. The values in the cost calculator are computed only in your browser and sent nowhere unless you share them yourself.</p>
+    <p>For these buttons the calculator builds a link that carries your inputs (projects, pushes, cost per build, deploys) as values in the address, and passes it with the text to X, to the clipboard or to your device's share feature, depending on the button. Embedding the calculator in an iframe on another site (<code>?embed=1</code>) loads it from deploycenter.app; the calculation still happens only in the reader's browser. When someone opens such a link, the calculator is filled with these values; the web server (GitHub Pages, see above) sees the address like any other. These values are not personal data.</p></section>
+
+  <section><h2>The Deploy Center app</h2>
+    <p>The app sends no telemetry and has no account with us; we run no server. It uses your own credentials to talk directly to Vercel, Render and GitHub, opens your own websites for logos and for the check after a deploy, and looks for a new version once a day (can be turned off in the settings). For that it loads the file <code>https://deploycenter.app/appcast.xml</code> from GitHub Pages (see above); only the technically necessary data is sent, that is IP address and time, plus an identifier with the name and version of the app and the version of the update tool Sparkle. No system profile is sent. If there is an update and you install it, it is downloaded from GitHub (github.com). Before installing, the app checks the digital signature (EdDSA) and Apple's signature. Your Render API key is kept only in your Mac's keychain. Errors are stored only locally in <code>~/Library/Logs/DeployCenter.log</code>.</p>
+    <p>The app also reads the public status pages of Vercel, Render and GitHub (<code>www.vercel-status.com</code>, <code>status.render.com</code>, <code>www.githubstatus.com</code>) to show outages at these providers. No data of yours is sent, only the technically necessary connection data such as IP address and time.</p></section>
+
+  <section><h2>Other services, only if you set them up</h2>
+    <p>The following data flows are off until you set up the feature yourself. The data then goes directly from your device to the provider, with your own credentials; we do not receive it. The provider's privacy policy applies to its processing. The legal basis is your use of the feature (Art. 6(1)(b) GDPR, or your contract with the provider). With providers based in the USA, data may be transferred to the USA.</p>
+    <ul>
+      <li><b>Claude in the app</b> (Anthropic PBC, USA): if you turn the feature on and save your own Anthropic API key, the app sends to <code>api.anthropic.com</code>, when you ask: the part of the build log around the first error, or the titles of waiting commits and pull requests, or change statistics and the names of notable files. Known keys and passwords are masked first; this is a help, not a guarantee. Billing runs through your Anthropic account.</li>
+      <li><b>Autofix</b> (Anthropic PBC, USA): if you store a Claude Code routine and its token, the app or the CLI sends to <code>api.anthropic.com</code> after a failed build: project, repository, branch, commit, deploy ID and the end of the build log (at most 60 KB, masked). The routine runs in Anthropic's cloud under your Claude account, reads your repository there and opens a pull request.</li>
+      <li><b>PR care and conflict resolution with Claude</b> (Anthropic PBC, USA): PR care (<code>deploys prs</code>) keeps your open pull requests free of conflicts and merges green ones. Both are off until you turn them on. When on and git cannot go further by itself, the app starts the Claude Code CLI on your Mac, which sends the code of the affected branches to Anthropic to resolve conflicts. Claude pushes only to these PR branches. Speed mode runs the same steps at a larger scale. While it runs, it then deploys the changed projects and hands failed builds to Autofix; each can be turned off on its own.</li>
+      <li><b>Saved Claude accounts</b>: the sign-ins for Claude accounts you add for the features above are stored locally on your Mac in a folder <code>claude-profiles/</code> in Deploy Center's settings folder (permissions 700), with name, email address and plan. We do not receive them. <code>deploys prs claude remove &lt;name&gt;</code> signs the account out and deletes the folder.</li>
+      <li><b>GitLab</b> (GitLab Inc., USA, or your own GitLab instance): if a repository is on GitLab, the app reads commits and merge requests from <code>gitlab.com</code> or from the address in <code>GITLAB_HOST</code>, through <code>glab</code> or your <code>GITLAB_TOKEN</code>.</li>
+      <li><b>Other hosting providers</b>: if you turn on Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank or Deno Deploy, the app talks to their APIs (<code>api.netlify.com</code>, <code>api.cloudflare.com</code>, AWS through the <code>aws</code> CLI, <code>api.digitalocean.com</code>, your Coolify instance, <code>api.machines.dev</code> (Fly.io), <code>backboard.railway.com</code> (Railway), <code>api.heroku.com</code>, <code>firebasehosting.googleapis.com</code> (Firebase), <code>api.github.com</code> (GitHub Pages), <code>app.koyeb.com</code>, <code>api.northflank.com</code>, <code>api.deno.com</code>) to read projects and, when you ask, to deploy or roll back. Deploy hook addresses you store are also called only when you ask.</li>
+      <li><b>Security check and bug hunt</b> (<code>deploys check</code> and <code>deploys scan</code>, in the app "Security check" and "Find bugs with Claude"): the security check runs on your Mac. gitleaks works offline. OSV-Scanner looks up the names and versions of your dependencies at <code>api.osv.dev</code> (Google LLC, USA), Semgrep loads its rules from <code>semgrep.dev</code> (Semgrep, Inc., USA); no source code or keys are sent. The bug hunt starts the Claude Code CLI on your Mac, which sends data to Anthropic (USA) with your Claude account, under Anthropic's terms.</li>
+      <li><b>Extensions and tools</b>: the MCP server and the Claude Code plugin run on your computer and pass answers to the MCP client you use (for example Claude Desktop or Claude Code; its privacy policy applies there). The extensions for VS Code and Raycast, Alfred, the GitHub Action and the Docker image call the <code>deploys</code> command line and send nothing to us themselves; their data flows are those of the command line (Vercel, Render, GitHub and the other providers above, with your credentials). In a GitHub Action or a container this runs on the servers of GitHub or of your provider.</li>
+      <li><b>Deploy hooks and webhooks</b>: a deploy hook address you store is called when you deploy. The extra tools for a daily summary and the agent digest send project names, numbers and, for the digest, commit and PR titles with author names to the webhook address you give (for example Slack, Discord, Telegram or ntfy), and the digest opens an issue in a GitHub repository of yours. The recipient is the service you choose.</li>
+    </ul></section>
+
+  <section><h2>Download and installation</h2>
+    <p>The app, updates and the <code>deploys</code> command line are loaded from GitHub (github.com, GitHub Releases), the install script <code>install.sh</code> from this website (GitHub Pages). If you install with Homebrew, Homebrew loads the formula from our tap repository on GitHub and the file from GitHub Releases. GitHub processes the technically necessary data as described above. Homebrew itself may send its own anonymous usage statistics; Homebrew governs that, and <code>brew analytics off</code> turns it off. We see no data about single downloads.</p></section>
+
+  <section><h2>The Deploy Center app for iPhone and iPad</h2>
+    <p>The iOS app also sends no telemetry, has no account with us and uses no server of ours; we receive no data. Your Vercel, Render and GitHub keys are stored in your device's keychain. If you turn on "Connect to the iPhone app" in the Mac app, it puts these keys into your iCloud Keychain; Apple transfers them end-to-end encrypted to your devices with the same Apple ID, and we have no access to them. Alternatively the Mac app shows the keys for one minute as a QR code that the iOS app reads with the camera; the camera image does not leave the device. The keys are sent only directly to api.vercel.com, api.render.com and api.github.com, to read your projects and, when you ask, to deploy or roll back. Before every deploy and every rollback the app asks for Face ID or the device passcode; iOS does this check, and the app receives no biometric data. Alerts are created as local notifications on the device; with "Unlock on open" on, they name no project. Other features stay on your device: Spotlight can keep your project names in the device's search index (can be turned off in the settings, and not with "Unlock on open"); Handoff passes the name of an open project to your own devices with the same Apple ID, through Apple's service and only while the app is not locked; Live Activities and widgets show project names and numbers on the lock and home screen and read them from a file in the shared app container, not from the network; Siri and Shortcuts answer from the last state saved on the device. The camera is used only to read the Mac app's QR code. If a bug report is opened with "Report a problem", it holds only the app version, the system, the language and which accounts are connected, never a key or project name; the details are in the form's address, so GitHub receives them as soon as you open the form; the report is published only when you submit it on GitHub. "Remove all keys from this iPhone" also deletes the saved state, the history and the search index entries. Demo mode shows made-up data and sends nothing.</p>
+  </section>
+
+  <section><h2>Retention and local data</h2>
+    <p><b>Server logs.</b> The technically necessary data when you open this website (see "Hosting on GitHub Pages") is processed by GitHub; we do not receive it and cannot see it. How long GitHub keeps it is up to GitHub and is stated in its privacy statement (link above).</p>
+    <p><b>Emails.</b> We keep your message and our reply as long as needed to handle it and delete them once they are no longer needed for that and no legal retention duty applies.</p>
+    <p><b>Files of the app and the command line.</b> The app and <code>deploys</code> store on your device, never with us: the deploy journal (who started what and when), log files, settings and rules in the folder <code>~/.config/deploys</code>, the remembered repositories of Vercel projects, caches and the results of checks. Keys are stored in the keychain (or, in CI, in environment variables). You decide how long this stays: the files can be deleted at any time. Which paths exist and how to remove everything is in the <a href="/docs/uninstall/">uninstall guide</a>.</p></section>
+
+  <section><h2>Contact by email</h2>
+    <p>If you write to us, we process your details to answer your request (Art. 6(1)(b) or (f) GDPR) and delete them once they are no longer needed for that and no retention duty applies. For bug reports and ideas you can also use the public issues on GitHub; GitHub's privacy statement applies there.</p></section>
+
+  <section><h2>Your rights</h2>
+    <p>You have the right of access (Art. 15 GDPR), rectification (Art. 16), erasure (Art. 17), restriction of processing (Art. 18), data portability (Art. 20) and to object to processing based on legitimate interests (Art. 21). Write to the address above.</p>
+    <p>You can also complain to a data protection supervisory authority, for example the Hessian Commissioner for Data Protection and Freedom of Information (Der Hessische Beauftragte für Datenschutz und Informationsfreiheit), Gustav-Stresemann-Ring 1, 65189 Wiesbaden, Germany.</p></section>
+</main>
+<footer class="site"><div class="wrap"><p class="fine"><a href="/">← Back to Deploy Center</a> · <a href="/impressum.html" lang="de">Impressum</a> · <a href="/datenschutz.html" hreflang="de" lang="de">Datenschutz</a> · <a href="/docs/getting-started/">Docs</a> · <a href="/guides/">Guides</a></p></div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

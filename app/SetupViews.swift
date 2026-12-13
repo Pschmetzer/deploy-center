@@ -224,10 +224,13 @@ struct RenderKeySetup: View {
             }
             if let back { Button(L("Back to the list", "Zurück zur Liste"), action: back) }
             HStack {
-                // Offered only when the clipboard holds something that looks like a key; nothing is read otherwise.
-                if key.isEmpty, let clip = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
-                   clip.hasPrefix("rnd_"), clip.count >= 10, clip.count < 200 {
-                    Button(L("Paste key", "Key einfügen")) { key = clip }
+                // Offered when the clipboard holds text: only its type is checked on a redraw. The text is read
+                // on the click and taken only when it looks like a Render key.
+                if key.isEmpty, NSPasteboard.general.availableType(from: [.string]) != nil {
+                    Button(L("Paste key", "Key einfügen")) {
+                        if let clip = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                           clip.hasPrefix("rnd_"), clip.count >= 10, clip.count < 200 { key = clip }
+                    }
                 }
                 Button(L("Open Render", "Render öffnen")) {
                     NSWorkspace.shared.open(URL(string: "https://dashboard.render.com/u/settings#api-keys")!)

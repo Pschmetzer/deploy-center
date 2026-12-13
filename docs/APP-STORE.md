@@ -24,7 +24,7 @@ behind the app are in `docs/WIDGETS-IOS.md`.
 | Store texts, English and German | `ios/AppStore/en.md`, `ios/AppStore/de.md` |
 | Review notes | `ios/AppStore/en.md`, section "Notes for App Review" |
 | Screenshots, 6.9" and 6.3" iPhone, 13" iPad | `ios/AppStore/screenshots/` (demo data, native size) |
-| Privacy policy with an iOS section | `site/datenschutz.html`, URL https://deploycenter.app/datenschutz.html |
+| Privacy policy with an iOS section | `site/datenschutz.html` (German, binding), URL https://deploycenter.app/datenschutz.html; English translation `site/privacy.html`, URL https://deploycenter.app/privacy.html |
 
 ### Review risks and how they are handled
 
@@ -85,7 +85,7 @@ second app.
    | Price | free |
    | Category | Developer Tools; secondary: Productivity |
    | App Privacy | "Data Not Collected" |
-   | Privacy policy URL | https://deploycenter.app/datenschutz.html |
+   | Privacy policy URL | English: https://deploycenter.app/privacy.html, German: https://deploycenter.app/datenschutz.html |
    | Age rating questionnaire | all "None", which gives 4+ |
    | Pricing and Availability | turn off "iPhone and iPad Apps on Apple Silicon Macs" and "Apple Vision Pro": the Mac has its own app |
 
