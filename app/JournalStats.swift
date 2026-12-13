@@ -38,8 +38,8 @@ enum JournalStats {
         /// From a failure to the next good deploy of the same project, median, in seconds.
         let restoreMedian: Double?
     }
-    /// The days of the window `[end - days, end]` that the journal really covers: it keeps the last 500 entries
-    /// only, so with many deploys it starts later than the window and "per week" must not divide by days it lacks.
+    /// The days of the window `[end - days, end]` that the history really covers: a young one starts
+    /// later than the window, and "per week" must not divide by days it lacks.
     nonisolated static func coveredDays(_ days: Int, oldest: Date?, end: Date) -> Int {
         guard let oldest, days > 0 else { return days }
         let start = max(oldest, end.addingTimeInterval(-Double(days) * 86400))

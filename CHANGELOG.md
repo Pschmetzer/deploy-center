@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- History: entries moved to the monthly archives are read again (older entries, quarterly report, streaks, idle projects, health score), in the background. The history gets a … button per row, the filters rest while figures are shown, weekly goals can be typed, and the health score can show all projects with their points.
 - Evening report: a missing merge count says “not read” instead of 0, and changing the time no longer runs a command per keystroke. The week comparison counts deploys like the digest and report, shows build cost of both weeks in dollars and stays neutral without values. The health score updates after deploys, a failure trigger whose start fails is no longer paused for 6 hours, and the disk card stops rereading its file.
 - Mac app, security: error messages from the script are masked before they show; demo mode also covers Claude account names, repo upkeep, pull request dialog and notifications, watched repos and session titles; turning iPhone linking off reports a failed iCloud Keychain delete.
 - iPhone app: version 1.1, so new builds reach TestFlight again (App Store Connect takes no new builds for the approved 1.0).

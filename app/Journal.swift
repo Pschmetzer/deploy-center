@@ -233,9 +233,13 @@ enum Journal {
     /// Only the one line changes; every other line stays byte for byte (the script's lines, keys
     /// this app does not know, lines it cannot read).
     static func setNoteLocked(_ id: String, _ t: String) {
-        guard let text = try? String(contentsOf: url, encoding: .utf8), let out = withNote(text, id: id, note: t) else { return }
-        do { try PrivateFile.write(Data(out.utf8), to: url) }
-        catch { Log.write("journal: comment not saved (\(error.localizedDescription))") }
+        // The entry may have moved to an archive by now.
+        for file in [url] + archives(beside: url).reversed() {
+            guard let text = try? String(contentsOf: file, encoding: .utf8), let out = withNote(text, id: id, note: t) else { continue }
+            do { try PrivateFile.write(Data(out.utf8), to: file) }
+            catch { Log.write("journal: comment not saved (\(error.localizedDescription))") }
+            return
+        }
     }
     /// The file's text with the comment set on the one entry; nil when it is not there.
     static func withNote(_ text: String, id: String, note t: String) -> String? {
@@ -279,7 +283,27 @@ enum Journal {
             all += p.split(separator: "\n").compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }
             all.sort { $0.at < $1.at }
         }
+        // Older lines live in the monthly archives: read only when more is asked for than the journal holds.
+        if all.count < limit {
+            // A crash between the two writes of a trim leaves a line in both: taken once.
+            var seen = Set(all.map(\.id))
+            var older: [JournalEntry] = []
+            for file in archives(beside: url) {
+                guard let t = try? String(contentsOf: file, encoding: .utf8) else { continue }
+                for l in t.split(separator: "\n") {
+                    if let e = try? dec.decode(JournalEntry.self, from: Data(l.utf8)), seen.insert(e.id).inserted { older.append(e) }
+                }
+            }
+            if !older.isEmpty { all = (older + all).sorted { $0.at < $1.at } }
+        }
         return limit == .max ? all : Array(all.suffix(limit))
+    }
+
+    /// The monthly archives beside the journal, oldest first.
+    static func archives(beside file: URL) -> [URL] {
+        let dir = file.deletingLastPathComponent()
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        return names.filter { $0.hasPrefix("journal-archive-") && $0.hasSuffix(".jsonl") }.sorted().map { dir.appendingPathComponent($0) }
     }
 
     /// `perBuild`: an average Vercel build's price by project (Costs); a build that ran (live,
@@ -481,6 +505,9 @@ struct JournalView: View {
     @State private var days = 0
     @State private var saveError: String?
     @State private var platform: String?
+    /// Counts the reads, so an older one that finishes late does not replace a newer one.
+    @State private var reads = 0
+    @State private var reading = true
 
     private var shown: [JournalEntry] {
         let since = days > 0 ? Calendar.current.date(byAdding: .day, value: -days, to: Date()) : nil
@@ -536,11 +563,15 @@ struct JournalView: View {
                     ForEach(Array(Set(entries.map(\.platform))).sorted(), id: \.self) { p in Text(p).tag(String?.some(p)) }
                 }.fixedSize()
             }.padding(.horizontal, 12).padding(.bottom, 8)
+            // Figures and week count everything: the filters are for the list.
+            .disabled((week || stats) && !entries.isEmpty)
             Divider()
             if week && !entries.isEmpty {
                 WeekDigestView(entries: entries, scrub: scrub)
             } else if stats && !entries.isEmpty {
                 JournalStatsView(entries: entries, costs: costs)
+            } else if entries.isEmpty && reading {
+                ProgressView().controlSize(.small).padding(16)
             } else if entries.isEmpty {
                 Text(L("Nothing yet. Deploys that end are listed here.", "Noch nichts. Beendete Deploys stehen hier."))
                     .foregroundStyle(.secondary).padding(16)
@@ -590,6 +621,10 @@ struct JournalView: View {
                 Spacer()
                 if let took { Text(took).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
                 Text(uiTime(e.at)).font(.caption).foregroundStyle(.secondary)
+                Menu { rowMenu(e) } label: { Image(systemName: "ellipsis.circle") }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .help(L("Comment, copy, deploy again …", "Kommentieren, kopieren, erneut deployen …"))
+                    .accessibilityLabel(L("Actions for \(Demo.mask(e.name))", "Aktionen für \(Demo.mask(e.name))"))
             }
             if let detail, !detail.isEmpty {
                 Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2).padding(.leading, 26)
@@ -610,29 +645,42 @@ struct JournalView: View {
                 Button(L("Copy a postmortem template", "Postmortem-Vorlage kopieren")) { copy(JournalStats.postmortem(e, mask: Demo.mask, scrub: scrub)) }
             }
         }
-        .contextMenu {
-            if let sha = e.sha, !sha.isEmpty { Button(L("Copy the commit", "Commit kopieren")) { copy(sha) } }
-            if let id = e.deployId, !id.isEmpty { Button(L("Copy the deploy id", "Deploy-ID kopieren")) { copy(id) } }
-            if k == .failed || k == .rollback {
-                Button(L("Copy a postmortem template", "Postmortem-Vorlage kopieren")) { copy(JournalStats.postmortem(e, mask: Demo.mask, scrub: scrub)) }
-            }
-            Button(e.note == nil ? L("Add a comment …", "Kommentar hinzufügen …") : L("Edit the comment …", "Kommentar ändern …")) {
-                noteText = e.note ?? ""; noteFor = e
-            }
-            Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub)) }
-            let more = JournalRowActions.shared.entries(for: e)
-            if !more.isEmpty {
-                Divider()
-                ForEach(more, id: \.kind) { m in Button(m.title) { JournalRowActions.shared.run(m.kind, e) } }
-            }
+        .contextMenu { rowMenu(e) }
+    }
+
+    /// The row's actions, for the "…" button and the right click.
+    @ViewBuilder private func rowMenu(_ e: JournalEntry) -> some View {
+        let k = e.kind
+        if let sha = e.sha, !sha.isEmpty { Button(L("Copy the commit", "Commit kopieren")) { copy(sha) } }
+        if let id = e.deployId, !id.isEmpty { Button(L("Copy the deploy id", "Deploy-ID kopieren")) { copy(id) } }
+        if k == .failed || k == .rollback {
+            Button(L("Copy a postmortem template", "Postmortem-Vorlage kopieren")) { copy(JournalStats.postmortem(e, mask: Demo.mask, scrub: scrub)) }
+        }
+        Button(e.note == nil ? L("Add a comment …", "Kommentar hinzufügen …") : L("Edit the comment …", "Kommentar ändern …")) {
+            noteText = e.note ?? ""; noteFor = e
+        }
+        Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub)) }
+        let more = JournalRowActions.shared.entries(for: e)
+        if !more.isEmpty {
+            Divider()
+            ForEach(more, id: \.kind) { m in Button(m.title) { JournalRowActions.shared.run(m.kind, e) } }
         }
     }
 
     private func copy(_ s: String) { Pasteboard.copy(s) }
 
     private func reload() {
-        entries = Journal.load(limit: limit); failed = Journal.failureTable(entries); names = Self.makeNames(entries)
-        repeats = JournalStats.recurrences(entries)
+        reads += 1; reading = true
+        let read = reads, n = limit
+        Task {
+            // Off the main thread: with the archives this is every deploy ever.
+            let (list, table, again) = await Task.detached(priority: .userInitiated) {
+                let list = Journal.load(limit: n)
+                return (list, Journal.failureTable(list), JournalStats.recurrences(list))
+            }.value
+            guard read == reads else { return }
+            entries = list; failed = table; repeats = again; names = Self.makeNames(list); reading = false
+        }
     }
 
     private func save() {

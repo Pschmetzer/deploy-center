@@ -133,8 +133,9 @@ struct ReportView: View {
     @AppStorage("demoMode") private var demoMode = false
     @State private var entries: [JournalEntry] = []
     @State private var error: String?
-
-    private var report: PeriodReport { PeriodReport.make(entries, days: days, ledger: savings.ledger) }
+    /// Made once per change, in the background: it reads the whole history.
+    @State private var report: PeriodReport?
+    private var inputs: String { "\(days)|\(entries.count)|\(entries.last?.id ?? "")|\(savings.ledgerAt?.timeIntervalSince1970 ?? 0)|\(savings.ledger != nil)" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -149,21 +150,36 @@ struct ReportView: View {
                     Stepper(value: $customDays, in: 1...366) { Text(L("\(customDays) days", "\(customDays) Tage")).monospacedDigit() }
                 }
                 Spacer()
-                Button(L("Export CSV …", "CSV exportieren …")) { exportCSV() }.disabled(report.projects.isEmpty)
-                Button(L("Export JSON …", "JSON exportieren …")) { save(report.json(mask: Demo.mask), type: .json, ext: "json") }
-                Button(L("Export PDF …", "PDF exportieren …")) { exportPDF() }
+                Button(L("Export CSV …", "CSV exportieren …")) { exportCSV() }.disabled(report?.projects.isEmpty ?? true)
+                Button(L("Export JSON …", "JSON exportieren …")) { if let r = report { save(r.json(mask: Demo.mask), type: .json, ext: "json") } }.disabled(report == nil)
+                Button(L("Export PDF …", "PDF exportieren …")) { exportPDF() }.disabled(report == nil)
             }.padding(12)
             Divider()
-            ScrollView { ReportBody(report: report).padding(16) }
+            ScrollView {
+                if let report { ReportBody(report: report).padding(16) }
+                else { ProgressView().controlSize(.small).padding(24).frame(maxWidth: .infinity) }
+            }
             if let error { ErrorText(error).padding(.horizontal, 16).padding(.bottom, 10) }
         }
         .frame(minWidth: 560, minHeight: 480)
         .onAppear { reload() }
         .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in reload() }
         .task { if savings.ledger == nil { await savings.loadLedger() } }
+        .task(id: inputs) {
+            let list = entries, n = days, ledger = savings.ledger
+            let made = await Task.detached(priority: .userInitiated) { PeriodReport.make(list, days: n, ledger: ledger) }.value
+            if !Task.isCancelled, loaded { report = made }
+        }
     }
 
-    private func reload() { entries = Journal.load(limit: .max) }
+    @State private var loaded = false
+    private func reload() {
+        Task {
+            entries = await Task.detached(priority: .userInitiated) { Journal.load(limit: .max) }.value
+            loaded = true
+            report = PeriodReport.make(entries, days: days, ledger: savings.ledger)
+        }
+    }
 
     private var fileStem: String {
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
@@ -179,10 +195,10 @@ struct ReportView: View {
         catch { self.error = L("Could not save: \(error.localizedDescription)", "Konnte nicht speichern: \(error.localizedDescription)") }
     }
 
-    private func exportCSV() { save(Data(report.csv(mask: Demo.mask).utf8), type: .commaSeparatedText, ext: "csv") }
+    private func exportCSV() { if let r = report { save(Data(r.csv(mask: Demo.mask).utf8), type: .commaSeparatedText, ext: "csv") } }
 
     @MainActor private func exportPDF() {
-        guard let data = ReportPDF.make(report) else { error = L("The PDF could not be made.", "Das PDF ließ sich nicht erstellen."); return }
+        guard let r = report, let data = ReportPDF.make(r) else { error = L("The PDF could not be made.", "Das PDF ließ sich nicht erstellen."); return }
         save(data, type: .pdf, ext: "pdf")
     }
 }

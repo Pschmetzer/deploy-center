@@ -23,12 +23,18 @@ enum WeekGoals {
     /// reaches back to it; the walk stops at the journal's first entry's week. At most 52.
     nonisolated static func cleanStreak(_ list: [JournalEntry], maxFailed: Int, now: Date = Date(), calendar: Calendar = .current) -> Int {
         var cal = calendar; cal.firstWeekday = 2
-        guard maxFailed >= 0, let first = JournalStats.outcomes(list).map(\.at).min(),
+        let outcomes = JournalStats.outcomes(list)
+        guard maxFailed >= 0, let first = outcomes.map(\.at).min(),
               var end = cal.dateInterval(of: .weekOfYear, for: now)?.start else { return 0 }
+        // Failures by the week they fall in, counted once.
+        var failed: [Date: Int] = [:]
+        for e in outcomes where e.kind == .failed {
+            if let w = cal.dateInterval(of: .weekOfYear, for: e.at)?.start { failed[w, default: 0] += 1 }
+        }
+        let oldest = cal.dateInterval(of: .weekOfYear, for: first)?.start ?? first
         var n = 0
-        while n < 52, let start = cal.date(byAdding: .weekOfYear, value: -1, to: end), start >= (cal.dateInterval(of: .weekOfYear, for: first)?.start ?? first) {
-            let failed = JournalStats.outcomes(list).filter { $0.kind == .failed && $0.at >= start && $0.at < end }.count
-            if failed > maxFailed { break }
+        while n < 52, let start = cal.date(byAdding: .weekOfYear, value: -1, to: end), start >= oldest {
+            if failed[start, default: 0] > maxFailed { break }
             n += 1; end = start
         }
         return n
@@ -50,20 +56,27 @@ enum WeekGoals {
     }
 }
 
+/// What the goals section shows, worked out from the history in one go.
+struct GoalFigures {
+    var thisWeek = 0, failedThisWeek = 0, streak = 0
+    var line: String?, before: String?
+    var idle: [(project: String, last: Date)] = []
+}
+
 struct GoalsSection: View {
     @AppStorage("weeklyGoal") private var goal = 0
     /// 0 = off. "At most this many failed deploys a week".
     @AppStorage("weeklyFailGoal") private var failGoal = 0
-    @State private var entries: [JournalEntry] = []
+    @State private var figures = GoalFigures()
+    @State private var appended = 0
     var body: some View {
         Section(L("Goals and idle projects", "Ziele und ruhende Projekte")) {
             HStack {
                 Text(L("At most this many deploys a week (0 = off)", "Höchstens so viele Deploys pro Woche (0 = aus)"))
                 Spacer()
-                Stepper(value: $goal, in: 0...999) { Text("\(goal)").monospacedDigit() }
-                    .accessibilityLabel(L("Weekly deploy goal", "Wochenziel für Deploys"))
+                GoalField(value: $goal, label: L("Weekly deploy goal", "Wochenziel für Deploys"))
             }
-            let n = WeekGoals.thisWeek(entries)
+            let n = figures.thisWeek
             if goal > 0 {
                 let s = WeekGoals.state(count: n, goal: goal)
                 Text(L("This week (Mon–today): \(n) of \(goal)", "Diese Woche (Mo–heute): \(n) von \(goal)")
@@ -73,26 +86,24 @@ struct GoalsSection: View {
             HStack {
                 Text(L("At most this many failed deploys a week (0 = off)", "Höchstens so viele Fehler pro Woche (0 = aus)"))
                 Spacer()
-                Stepper(value: $failGoal, in: 0...999) { Text("\(failGoal)").monospacedDigit() }
-                    .accessibilityLabel(L("Weekly failure goal", "Wochenziel für Fehler"))
+                GoalField(value: $failGoal, label: L("Weekly failure goal", "Wochenziel für Fehler"))
             }
             if failGoal > 0 {
-                let f = WeekGoals.failedThisWeek(entries)
+                let f = figures.failedThisWeek
                 let s = WeekGoals.state(count: f, goal: failGoal)
-                let streak = WeekGoals.cleanStreak(entries, maxFailed: failGoal)
+                let streak = figures.streak
                 Text(L("Failed this week (Mon–today): \(f) of \(failGoal)", "Fehler diese Woche (Mo–heute): \(f) von \(failGoal)")
                      + (streak > 0 ? L(" · \(streak) weeks in a row within the goal", " · \(streak) Wochen in Folge im Ziel") : ""))
                     .foregroundStyle(s == .over ? Color.warningText : Color.secondary)
             }
             // The week in review: the last 7 days, and the 7 before them for comparison.
-            let p = JournalStats.periods(entries, days: 7)
-            if let line = JournalStats.summaryLine(p.recent) {
+            if let line = figures.line {
                 Text(L("Last 7 days: ", "Letzte 7 Tage: ") + line)
-                if let before = JournalStats.summaryLine(p.before) {
+                if let before = figures.before {
                     Text(L("The 7 days before: ", "Die 7 Tage davor: ") + before).font(.caption).foregroundStyle(.secondary)
                 }
             }
-            let idle = WeekGoals.idle(entries)
+            let idle = figures.idle
             if !idle.isEmpty {
                 Text(L("No deploy for 90 days (consider pausing):", "Seit 90 Tagen kein Deploy (Pausieren erwägen):")).font(.caption)
                 ForEach(idle.prefix(8), id: \.project) { i in
@@ -105,6 +116,30 @@ struct GoalsSection: View {
                 }
             }
         }
-        .task { entries = Journal.load(limit: .max) }
+        .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in appended += 1 }
+        .task(id: "\(failGoal)/\(appended)") {
+            let max = failGoal
+            figures = await Task.detached(priority: .userInitiated) {
+                let entries = Journal.load(limit: .max), p = JournalStats.periods(entries, days: 7)
+                return GoalFigures(thisWeek: WeekGoals.thisWeek(entries), failedThisWeek: WeekGoals.failedThisWeek(entries),
+                                   streak: WeekGoals.cleanStreak(entries, maxFailed: max),
+                                   line: JournalStats.summaryLine(p.recent), before: JournalStats.summaryLine(p.before),
+                                   idle: WeekGoals.idle(entries))
+            }.value
+        }
+    }
+}
+
+/// A goal from 0 to 999: typed, or stepped.
+struct GoalField: View {
+    @Binding var value: Int
+    let label: String
+    var body: some View {
+        HStack(spacing: 4) {
+            TextField("0", value: Binding(get: { value }, set: { value = min(999, max(0, $0)) }), format: .number)
+                .labelsHidden().frame(width: 56).multilineTextAlignment(.trailing).monospacedDigit()
+                .accessibilityLabel(label)
+            Stepper(label, value: $value, in: 0...999).labelsHidden()
+        }
     }
 }
