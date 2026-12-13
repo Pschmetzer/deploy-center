@@ -158,7 +158,7 @@
 <pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-text">Builds pro Tag = Pushes x Projekte, die mit dem Repository verbunden sind</code></pre>
 <p>Die Zahlen unten sind ausgedacht, um die Rechnung zu zeigen, keine Messwerte. Bekommt ein Repository mit 3 verbundenen Projekten 10 Pushes am Tag, sind das 30 Builds. Zwei dieser 10 Pushes kommen von einem Bot, und das sind trotzdem 6 der 30 Builds. Hat sich in jedem Push nur ein Projekt geändert, waren 2 der 3 Builds umsonst.</p>
 <h2 id="measure">Finde heraus, woher deine kommen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys history web 20     # die letzten 20 Deploys eines Projekts
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys history web 20     # die letzten 20 Deploys eines Projekts
 deploys costs 14           # Vercel: Kosten pro Tag der letzten 14 Tage
 deploys triggers           # Builds, die niemand von hier gestartet hat, letzte 24 Stunden
 deploys simulate --days 30 # eine Schätzung gegen einen Deploy am Tag</code></pre>

@@ -121,6 +121,8 @@ deploys list --repo acme/shop            # only the projects that deploy from th
 deploys idle [--days 90] [--json]       # projects with no deploy for N days: candidates to pause (read only)
 deploys now [--json]                    # five lines: what waits, what fails, speed mode, disk and the next command
 deploys changed --why                   # per project why it waits (observer, closed window, rule, running or failed build, speed mode) and the command that moves it on; `--json` adds `why` {code, text, fix}
+deploys prs-usage [--days 7] [--json]   # Claude runs, tokens and cost of the conflict fixes of `prs`, per repo
+deploys speed deploy-now [--yes]        # ship what is merged and not live without waiting for a speed round (without --yes only the list)
 deploys changed [--min-age 1d] [--sort age|commits|name]   # what is merged on GitHub and not live: commits and PRs per project; --min-age keeps what has waited that long, --sort age puts the longest wait first
 deploys deploy-changed                  # the daily deploy: shows the list; add --yes to start it
 deploys deploy-changed --when-green --yes  # only commits whose CI passed, or that have no checks after DEPLOYS_CI_GRACE (waits for running checks)
@@ -283,6 +285,9 @@ deploys rollback my-project --dry-run   # which deploy that would be (id, commit
 deploys pin my-project --live ["before the refactor"]   # remember the commit of the newest production deploy that worked as known good (or `pin my-project <sha>`); `rollback --dry-run` and the app's rollback question name it; `pin` lists them, `pin my-project --remove` forgets one (pins.json)
 deploys pin restore my-project [--yes]   # back to the pin: a rollback to its deploy when the journal knows the deploy id, else a new build of that commit (deploy --sha); without --yes it only says what it would do
 deploys why my-project [--offline] [--json]   # why it is not live, one check a line: observer mode, ignore, snooze, lock and limit, the deploy window, a failed newest deploy, a planned deploy-at, a claim, and (without --offline) whether there is anything new at all and a hold rule; each reason with the command that clears it. Reads only, exit 0; the app's details show the same
+deploys eta [my-project ...] [--days 90] [--json]   # how long the waiting deploys take (without names: what `changed` lists), from each project's median build time in the journal: one after the other and all at once; a project without a timed build counts with the median of the others. The app's deploy question says the same ("about 4 min")
+deploys since [--peek] [--hours N] [--json]   # what happened since you last looked (the first time: the last 24 hours): deploys that went live, failures, rollbacks, forced and cancelled starts, notes, and what fails now; offline, from the journal. The mark (since-mark) moves to now unless --peek; --hours looks back that far and leaves it. After a break of 8 hours the app says the same once as a toast
+deploys repo-match my-project | --all [--json]   # which of your GitHub repos (and your organisations', from gh) a project without a Git source most likely deploys from, the best three by name with a score; --all takes every project the platforms list without a repo. Links nothing: it names `deploys vercel map`, and the app's "Link repo" sheet shows the same as buttons
 deploys cancel my-project [<id>]        # stop a build that is running, on whichever platform
 deploys metrics --out /var/lib/node_exporter/deploys.prom   # waiting commits, their age, failures: Prometheus text
 deploys gitlab set-token                # a GitLab token into the keychain, read from stdin (GITLAB.md)

@@ -249,17 +249,22 @@ out="$(python3 -I scripts/check-strings.py "$sw" 2>&1)"; expect "strings: bad pa
 contains "strings: other values" "$out" "strings.swift:1: English and German interpolate different values"
 contains "strings: German left out" "$out" "strings.swift:2: the German text is the English one"
 contains "strings: empty text" "$out" "strings.swift:3: an empty text"
+# Interpolations nested three deep are compared too; a verb form that only picks between literals is not a value;
+# a call with expressions instead of two literals is counted as not checked.
 cat > "$sw" <<'SWIFT'
-let a = L("Budget \(b.formatted(.currency(code: "USD"))) a month", "Budget \(c.formatted(.currency(code: "USD"))) im Monat")
-let b = L("\(n) failed", "\(n) \(n == 1 ? "ist" : "sind") fehlgeschlagen")
-let c = L(plural(n, "file", "files") + " copied", plural(n, "Datei", "Dateien") + " kopiert")
-// L("in a comment", "")
+let a = L("Deep \(f(g(h(x)))) here", "Tief \(f(g(h(y)))) hier")
+let b = L("\(n) \(n == 1 ? "file" : "files") moved", "\(n) \(n == 1 ? "Datei" : "Dateien") \(n == 1 ? "ist" : "sind") verschoben")
+let c = L(plural(n, "a", "b"), plural(n, "c", "d"))
+let d = L("x \\(word) \(k)", "y \\(Wort) \(k)")
 SWIFT
-out="$(python3 -I scripts/check-strings.py "$sw" 2>&1)"
-contains "strings: three levels of parentheses are compared" "$out" "strings.swift:1: English and German interpolate different values"
-contains "strings: a word picked for German only is no other value" "$out" "2 L(en, de) pairs in 1 files, 1 problems"
-contains "strings: a computed text is counted as not compared" "$out" "1 L(…) calls with a computed text are not compared"
-contains "strings: --skipped names it" "$(python3 -I scripts/check-strings.py --skipped "$sw" 2>&1)" "strings.swift:3: not compared"
+out="$(python3 -I scripts/check-strings.py "$sw" 2>&1)"; expect "strings: three levels deep, other values fail" "$?" 1
+contains "strings: three levels deep" "$out" "strings.swift:1: English and German interpolate different values"
+expect "strings: a verb form and an escaped backslash are no values" "$(grep -c 'strings.swift:[24]:' <<<"$out")" 0
+contains "strings: expressions are counted as not checked" "$out" "3 L(en, de) pairs in 1 files, 1 problems; 1 L(…) calls take expressions"
+contains "strings: --unparsed lists them" "$(python3 -I scripts/check-strings.py --unparsed "$sw" 2>&1)" "not checked: "
+expect "export-strings: the same pairs as check-strings" "$(python3 -I scripts/export-strings.py "$sw" | tail -n +2 | wc -l | tr -d ' ')" 3
+printf 'let v = Text("\\(fmt(Date(timeIntervalSince1970: t), style: .short))")\n' > "$sw"
+expect "export-strings: a text that is only an interpolation is no missing pair" "$(python3 -I scripts/export-strings.py --check --strict "$sw" >/dev/null 2>&1; echo $?)" 0
 
 # --- homebrew-cask.sh ----------------------------------------------------------------------
 sha="$(printf '%064d' 7)"

@@ -79,10 +79,11 @@ reset() { : > "$CALLS"; rm -f "$FAKE_STATE/hooked"; }
 . ./providers/netlify.sh
 
 # --- contract ---
+missing=0
 for f in meta ready json has off deploy_json status latest cancel rollback logs url set_key doctor; do
-  declare -F "netlify_$f" >/dev/null || fail "contract: netlify_$f" "not defined"
+  declare -F "netlify_$f" >/dev/null || { fail "contract: netlify_$f" "not defined"; missing=1; }
 done
-ok "contract: all 14 functions defined"
+[ "$missing" = 0 ] && ok "contract: all 14 functions defined"
 meta="$(netlify_meta)"
 expect "meta: shape" "$(echo "$meta" | jq -c '[.id, .label, .keyEnv, .keychain, (.caps | keys)]')" \
   '["netlify","Netlify",["NETLIFY_AUTH_TOKEN"],"deploy-center-netlify",["cancel","logs","off","preview","rollback","sha"]]'

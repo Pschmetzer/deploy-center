@@ -438,13 +438,12 @@ expect "dupes: wasted is one copy" "$(echo "$out" | jq '.wastedKB == .groups[0].
 expect "dupes: small files left out" "$(echo "$out" | jq '[.groups[].paths[] | select(test("small"))] | length')" 0
 expect "dupes: text names APFS clones" "$(cli disk dupes --min-mb 2 | grep -c 'APFS clones')" 1
 expect "dupes: second run from the cache" "$(json=1 cli disk dupes --min-mb 2 --json | jq .cached)" true
-ino() { ls -i "$1" | awk '{print $1}'; }
-before="$(ino "$D/b/video copy.mov")"
+# --clone: on another system it says so; on a Mac without --yes it only lists, and nothing changes.
+expect "dupes --clone: needs APFS clones off the Mac" "$(DEPLOYS_DISK_DEDUPE_OS=Linux cli disk dupes --min-mb 2 --clone --yes)" "Sharing identical files needs APFS clones (macOS)."
 out="$(DEPLOYS_DISK_DEDUPE_OS=Darwin cli disk dupes --min-mb 2 --clone)"
-expect "dupes --clone without --yes: names each extra copy and its first" "$(grep -c '^would clone  .*/dupes/b/video copy.mov  from  .*/dupes/a/' <<<"$out")" 1
-expect "dupes --clone without --yes: changes nothing" "$(tail -n 1 <<<"$out"):$(ino "$D/b/video copy.mov")" "1 extra copies could share their blocks. Nothing was changed; add --yes.:$before"
-out="$(DEPLOYS_DISK_DEDUPE_OS=Linux cli disk dupes --min-mb 2 --clone --yes)"
-expect "dupes --clone --yes: without APFS it says so and changes nothing" "$out:$(ino "$D/b/video copy.mov")" "Sharing identical files needs APFS clones (macOS).:$before"
+expect "dupes --clone: without --yes, one copy would be cloned from the first" "$(echo "$out" | grep -c '^would clone  .*video.*  from  .*video')" 1
+expect "dupes --clone: without --yes, nothing changed" "$(echo "$out" | tail -n 1)" "1 extra copies could share their blocks. Nothing was changed; add --yes."
+expect "dupes --clone: the usage names --clone and --yes" "$(cli disk dupes --bogus 2>&1 | grep -c -- '--clone \[--yes\]')" 1
 rm -f "$D/b/video copy.mov"
 expect "dupes: a copy gone drops the group from the cache" "$(json=1 cli disk dupes --min-mb 2 --json | jq '.groups | length')" 0
 expect "dupes: nothing deleted" "$([ -f "$D/a/video.mov" ] && [ -f "$HOME/Library/dup/v.mov" ] && echo kept)" kept

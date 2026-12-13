@@ -148,16 +148,16 @@
 <h2 id="token">1. Token anlegen</h2>
 <p>Du brauchst einen Fly.io-Token, der die Apps einer Organisation lesen und ihre Maschinen neu starten darf: ein Org-Token oder ein Deploy-Token für eine App.</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">fly tokens create org</code></pre><p>Die Organisation nennst du mit <code>FLY_ORG</code> (Standard <code>personal</code>) oder mit <code>{"org":"my-org"}</code> in <code>~/.config/deploys/fly.json</code>. Apps werden pro Organisation aufgelistet.</p>
 <h2 id="turn-on">2. Anbieter einschalten und Token speichern</h2>
-<p>Fly.io ist aus, bis du es einschaltest, damit kein Befehl es versehentlich anspricht.</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys providers enable fly
+<p>Fly.io ist aus, bis du es einschaltest, damit kein Befehl es versehentlich anspricht.</p><pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys providers enable fly
 pbpaste | deploys fly set-key</code></pre><p><code>set-key</code> probiert den Token zuerst gegen die API und speichert ihn im Schlüsselbund (<code>deploy-center-fly</code>) nur, wenn Fly.io ihn annimmt. <code>FLY_API_TOKEN</code> in der Umgebung geht vor dem Schlüsselbund. Der Token geht über stdin an curl, nie als Argument.</p>
 <h2 id="look">3. Deine Apps ansehen</h2>
-<p>Liste die Apps und sieh den Zustand ihrer Maschinen.</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys fly list
+<p>Liste die Apps und sieh den Zustand ihrer Maschinen.</p><pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys fly list
 deploys fly latest my-app
 deploys fly doctor</code></pre><p>Die letzte Änderung einer App ist das neueste <code>updated_at</code> ihrer Maschinen.</p>
 <h2 id="deploy">4. Maschinen neu starten</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys fly deploy my-app --yes</code></pre><p>Das startet jede Maschine der App neu, die <strong>gestartet</strong> ist, eine nach der anderen und ohne dazwischen zu warten. Gestoppte Maschinen bleiben gestoppt, denn Autostop ist bei Fly normal. Bei nur einer Maschine ist die App für den Neustart nicht erreichbar.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys fly deploy my-app --yes</code></pre><p>Das startet jede Maschine der App neu, die <strong>gestartet</strong> ist, eine nach der anderen und ohne dazwischen zu warten. Gestoppte Maschinen bleiben gestoppt, denn Autostop ist bei Fly normal. Bei nur einer Maschine ist die App für den Neustart nicht erreichbar.</p>
 <h2 id="follow">5. Verfolgen</h2>
-<p>Die Deploy-ID ist die erste Maschine. Ihren Zustand verfolgst du so:</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys fly status my-app &lt;machine id&gt;</code></pre><p><code>created</code>, <code>starting</code> und <code>replacing</code> zählen als im Bau, <code>started</code> und <code>stopped</code> als fertig, <code>failed</code> als fehlgeschlagen. Neuen Code liefert <code>fly deploy</code> oder dein CI.</p>
+<p>Die Deploy-ID ist die erste Maschine. Ihren Zustand verfolgst du so:</p><pre tabindex="0" role="region" aria-label="Codebeispiel 5"><code class="language-bash">deploys fly status my-app &lt;machine id&gt;</code></pre><p><code>created</code>, <code>starting</code> und <code>replacing</code> zählen als im Bau, <code>started</code> und <code>stopped</code> als fertig, <code>failed</code> als fehlgeschlagen. Neuen Code liefert <code>fly deploy</code> oder dein CI.</p>
 <h2 id="errors">Fehlerbilder</h2>
 <div class="tablewrap" role="region" aria-label="Tabelle" tabindex="0"><table>
   <thead><tr><th scope="col">Symptom</th><th scope="col">Ursache</th><th scope="col">Was tun</th></tr></thead>

@@ -149,16 +149,16 @@
 <p>Die Pages-Quelle des Repositorys muss &quot;GitHub Actions&quot; sein, und sein Workflow braucht <code>on: workflow_dispatch</code>. Nimm ein fein abgestuftes Token mit Actions lesen und schreiben, Pages lesen und Metadata lesen, oder ein klassisches Token mit <code>repo</code>.</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys providers enable ghpages
 pbpaste | deploys ghpages set-key</code></pre><p>Das Token wird mit <code>GET /rate_limit</code> geprüft und nur im Schlüsselbund (<code>deploy-center-ghpages</code>) gespeichert, wenn GitHub es annimmt. Es geht über stdin an curl, nie als Argument. Gelesen werden <code>GITHUB_PAGES_TOKEN</code>, <code>GH_TOKEN</code> und <code>GITHUB_TOKEN</code> in dieser Reihenfolge.</p>
 <h2 id="sites">2. Seiten benennen</h2>
-<p>Format: <code>owner/repo[:workflow.yml[@branch]]</code>. Der Workflow ist standardmäßig <code>pages.yml</code>, der Branch <code>main</code>.</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">export DEPLOYS_GHPAGES_SITES=&quot;example/docs:deploy.yml@main example/blog&quot;
+<p>Format: <code>owner/repo[:workflow.yml[@branch]]</code>. Der Workflow ist standardmäßig <code>pages.yml</code>, der Branch <code>main</code>.</p><pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">export DEPLOYS_GHPAGES_SITES=&quot;example/docs:deploy.yml@main example/blog&quot;
 # oder gespeichert in ~/.config/deploys/ghpages.json:
 deploys ghpages add example/docs deploy.yml main
 deploys ghpages list</code></pre><p>Mit <code>deploys ghpages remove example/docs</code> nimmst du eine Seite wieder heraus.</p>
 <h2 id="push">3. Push-Deploys selbst abschalten</h2>
 <p>Von hier aus geht das nicht: Die API von GitHub kann die Trigger eines Workflows nicht ändern. Entferne den <code>push</code>-Trigger selbst aus der Workflow-Datei. <code>deploys ghpages autodeploy-off</code> wird ohne Aufruf abgelehnt, und eine Seite zeigt <code>auto: false</code>, weil ihre Trigger nicht gelesen werden.</p>
 <h2 id="deploy">4. Von Hand deployen</h2>
-<p>Das löst den Workflow auf dem Branch der Seite aus.</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys ghpages deploy example/docs --yes</code></pre><p>Der neue Run wird mehrmals gesucht (<code>DEPLOYS_GHPAGES_POLLS</code>, Standard 6, im Abstand von 3 Sekunden). Die Deploy-ID ist die Run-ID. Ist der Run noch nicht gelistet, hat die Antwort keine ID und sagt das.</p>
+<p>Das löst den Workflow auf dem Branch der Seite aus.</p><pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys ghpages deploy example/docs --yes</code></pre><p>Der neue Run wird mehrmals gesucht (<code>DEPLOYS_GHPAGES_POLLS</code>, Standard 6, im Abstand von 3 Sekunden). Die Deploy-ID ist die Run-ID. Ist der Run noch nicht gelistet, hat die Antwort keine ID und sagt das.</p>
 <h2 id="follow">5. Run verfolgen oder abbrechen</h2>
-<p>Verfolge ihn oder brich einen Run ab, der in der Warteschlange steht oder läuft:</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys ghpages status example/docs &lt;run id&gt;
+<p>Verfolge ihn oder brich einen Run ab, der in der Warteschlange steht oder läuft:</p><pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys ghpages status example/docs &lt;run id&gt;
 deploys ghpages cancel example/docs &lt;run id&gt;
 deploys ghpages latest example/docs
 deploys ghpages doctor</code></pre><p><code>queued</code>, <code>waiting</code>, <code>requested</code> und <code>pending</code> gelten als wartend, <code>in_progress</code> als im Bau, <code>success</code> oder <code>neutral</code> als fertig, <code>cancelled</code> und <code>skipped</code> als abgebrochen, alles andere als fehlgeschlagen.</p>

@@ -14,7 +14,6 @@ A check hit that is a symbol, a number, a path or a brand is not a missing pair:
 scripts/export-strings-ignore.txt (one literal per line) and it stays quiet. Standard library only.
 """
 import glob
-import importlib.util
 import signal
 import json
 import os
@@ -22,21 +21,9 @@ import re
 import sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I leaves the script folder out
+from swiftstrings import pairs as call_pairs, without_interpolations  # noqa: E402
 LIT = r'"((?:[^"\\\n]|\\\((?:[^()"]|"(?:[^"\\]|\\.)*"|\((?:[^()"]|"(?:[^"\\]|\\.)*")*\))*\)|\\.)*)"'
-# The pairs are read by check-strings.py's parser, so both find the same ones (interpolations at any depth).
-_spec = importlib.util.spec_from_file_location("check_strings", os.path.join(ROOT, "scripts", "check-strings.py"))
-check_strings = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(check_strings)
-
-
-def find_pairs(src):
-    """(offset, end, English, German) of each L("…", "…") pair; a file that cannot be read has none."""
-    try:
-        return check_strings.find_pairs(src)[0]
-    except check_strings.Unparsed:
-        return []
-
-
 # Views that show their first argument as text; a literal there is a visible string.
 VISIBLE = re.compile(r"\b(?:Text|Button|Label|Toggle|Section|TextField|SecureField|Picker|Menu|Link|DisclosureGroup|GroupBox|navigationTitle|help|alert|confirmationDialog)\(\s*" + LIT)
 DIRS = ("app", "shared", "widgets", "ios/App")
@@ -59,9 +46,10 @@ def pairs():
     out = []
     for path in sources():
         src = open(path, encoding="utf-8").read()
-        for at, _, en, de in find_pairs(src):
-            out.append({"file": os.path.relpath(path, ROOT), "line": src.count("\n", 0, at) + 1,
-                        "en": unescape(en), "de": unescape(de)})
+        for start, _end, pair in call_pairs(src):
+            if pair:
+                out.append({"file": os.path.relpath(path, ROOT), "line": src.count("\n", 0, start) + 1,
+                            "en": unescape(pair[0]), "de": unescape(pair[1])})
     return out
 
 
@@ -74,13 +62,13 @@ def missing():
     for path in sources():
         src = open(path, encoding="utf-8").read()
         # The spans of the pairs: a literal inside L(…) is translated.
-        spans = [(a, b) for a, b, _, _ in find_pairs(src)]
+        spans = [(a, b) for a, b, pair in call_pairs(src) if pair]
         for m in VISIBLE.finditer(src):
             if any(a <= m.start() < b for a, b in spans):
                 continue
             text = m.group(1)
             # Needs a letter run of 3+ and no interpolation-only content; "·", "%", numbers and symbols are not texts.
-            if not re.search(r"[A-Za-zÄÖÜäöüß]{3,}", re.sub(r"\\\([^)]*\)", "", text)) or text in ignore:
+            if not re.search(r"[A-Za-zÄÖÜäöüß]{3,}", without_interpolations(text)) or text in ignore:
                 continue
             out.append({"file": os.path.relpath(path, ROOT), "line": src.count("\n", 0, m.start()) + 1, "text": text})
     return out

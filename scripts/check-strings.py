@@ -2,13 +2,12 @@
 """Checks every L("English", "Deutsch") pair in the Swift sources:
 - neither text is empty
 - both interpolate the same values: \\(n) in one needs \\(n) in the other (string literals inside
-  an interpolation, such as n == 1 ? "commit" : "commits", may differ: they are translated too; an interpolation
-  that only picks a word, such as \\(n == 1 ? "ist" : "sind"), may stand in one language only)
+  an interpolation, such as n == 1 ? "commit" : "commits", may differ: they are translated too)
 - a text of more than three words is not the same in both languages (a German text left out)
 
-    python3 -I scripts/check-strings.py [--skipped] [file.swift …]    default: app/ shared/ widgets/ ios/App/
-An interpolation may nest parentheses and literals to any depth. A call whose text is computed (L(plural(…) + " …", …),
-L(en, de)) cannot be compared: they are counted, and --skipped lists them.
+    python3 -I scripts/check-strings.py [--unparsed] [file.swift …]    default: app/ shared/ widgets/ ios/App/
+A call whose arguments are not two one-line literals (plural(…), a variable) is counted and not checked; --unparsed
+lists those calls.
 Without file arguments it also checks the German docs pages: a docs/X.de.md under half the size of docs/X.md is a
 short version and has to link X.md in its first ten lines, so a reader knows there is more.
 Exits 1 and lists each problem. Standard library only.
@@ -19,157 +18,51 @@ import re
 import sys
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-IDENT = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
-
-
-class Unparsed(Exception):
-    pass
-
-
-def skip_string(src, i, calls=None):
-    """src[i] starts a string literal ("…", \"\"\"…\"\"\" or #"…"#). Returns (the index after it, its raw text). An
-    interpolation \\(…) is read as code, to any depth, so its parentheses and literals do not end the string."""
-    n, hashes = len(src), 0
-    while i < n and src[i] == "#":
-        hashes, i = hashes + 1, i + 1
-    if i >= n or src[i] != '"':
-        raise Unparsed("no string")
-    triple = src.startswith('"""', i)
-    j = i + (3 if triple else 1)
-    close = ('"""' if triple else '"') + "#" * hashes
-    escape = "\\" + "#" * hashes
-    begin = j
-    while j < n:
-        if src.startswith(escape, j):
-            k = j + len(escape)
-            if k < n and src[k] == "(":
-                j = scan_code(src, k + 1, calls, inner=True)
-            else:
-                j = k + 1
-            continue
-        if src.startswith(close, j):
-            return j + len(close), src[begin:j]
-        if src[j] == "\n" and not triple:
-            raise Unparsed("a string runs past its line")
-        j += 1
-    raise Unparsed("an open string")
-
-
-def scan_code(src, i, calls=None, inner=False):
-    """Reads Swift code from i: skips comments and string literals, notes where each L( call starts. With inner, it is
-    the code of an interpolation and stops after its closing parenthesis (the returned index)."""
-    n, depth = len(src), 0
-    while i < n:
-        c = src[i]
-        if src.startswith("//", i):
-            e = src.find("\n", i)
-            i = n if e < 0 else e
-            continue
-        if src.startswith("/*", i):
-            e = src.find("*/", i + 2)
-            i = n if e < 0 else e + 2
-            continue
-        if c == '"' or (c == "#" and re.match(r'#+"', src[i:i + 8])):
-            i, _ = skip_string(src, i, calls)
-            continue
-        if c == "(":
-            depth += 1
-        elif c == ")":
-            if inner and depth == 0:
-                return i + 1
-            depth -= 1
-        elif c == "L" and src.startswith("L(", i) and (i == 0 or (src[i - 1] not in IDENT and src[i - 1] != ".")) \
-                and calls is not None and not src[max(0, i - 5):i] == "func ":
-            calls.append(i)
-        i += 1
-    if inner:
-        raise Unparsed("an open interpolation")
-    return i
-
-
-def skip_space(src, i):
-    while i < len(src) and src[i] in " \t\r\n":
-        i += 1
-    return i
-
-
-def find_pairs(src):
-    """Every L( call of a Swift file: (pairs, skipped). A pair is (offset, end, English, German) when both arguments are
-    string literals; a call with a computed text (L(plural(…) + "…", …), L(en, de)) is skipped: (offset, why)."""
-    calls, pairs, skipped = [], [], []
-    scan_code(src, 0, calls)   # Unparsed: the file could not be read to its end
-    for at in calls:
-        try:
-            i = skip_space(src, at + 2)
-            i, en = skip_string(src, i)
-            i = skip_space(src, i)
-            if src[i:i + 1] != ",":
-                raise Unparsed("the English text is computed")
-            i, de = skip_string(src, skip_space(src, i + 1))
-            i = skip_space(src, i)
-            if src[i:i + 1] != ")":
-                raise Unparsed("the German text is computed")
-            pairs.append((at, i + 1, en, de))
-        except Unparsed as e:
-            why = str(e) if "computed" in str(e) else "a text is computed"
-            skipped.append((at, why))
-    return pairs, skipped
-
-
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I leaves the script folder out
+from swiftstrings import pairs, skip_expr  # noqa: E402
 def interpolations(text):
-    """The expressions of the interpolations \\(…) of a literal's raw text, at any depth of parentheses."""
-    out, i, n = [], 0, len(text)
-    while i < n:
-        if text.startswith("\\(", i):
-            e = scan_code(text, i + 2, None, inner=True)
-            out.append(text[i + 2:e - 1])
-            i = e
-        elif text[i] == "\\":
-            i += 2
-        else:
+    """The expressions of every \\( … ) in a literal's text."""
+    out, i = [], 0
+    while True:
+        i = text.find("\\(", i)
+        if i < 0:
+            return out
+        if (i - len(text[:i].rstrip("\\"))) % 2:  # an escaped backslash before it: not an interpolation
             i += 1
-    return out
-
-
-def blank_strings(expr):
-    """expr with each string literal in it (an interpolation's "commit" : "commits") as \"\"."""
-    out, i, n = [], 0, len(expr)
-    while i < n:
-        if expr[i] == '"' or (expr[i] == "#" and re.match(r'#+"', expr[i:i + 8])):
-            i, _ = skip_string(expr, i)
-            out.append('""')
-        else:
-            out.append(expr[i])
-            i += 1
-    return "".join(out)
+            continue
+        e = skip_expr(text, i + 2)
+        if e is None:
+            return out
+        out.append(text[i + 2:e - 1])
+        i = e
 
 
 def values(text):
-    """The interpolated expressions, with the string literals inside them blanked out. One that only picks a word
-    (\\(n == 1 ? "ist" : "sind"), German verb agreement) shows no value: it may stand in one language only."""
-    found = (blank_strings(e).replace(" ", "") for e in interpolations(text))
-    return sorted(e for e in found if not re.fullmatch(r'[^"?:]+\?"":""', e))
+    """The interpolated expressions, with the string literals inside them blanked out. One that only picks between
+    two literals (n == 1 ? "wartet" : "warten", a German verb form) is a choice of words, not a value."""
+    blanked = (re.sub(r'"(?:[^"\\]|\\.)*"', '""', e).replace(" ", "") for e in interpolations(text))
+    return sorted(e for e in blanked if not re.fullmatch(r'[^?"]*\?"":""', e))
 
 
-def check(path, problems, skips):
+def check(path, problems, unparsed):
     src = open(path, encoding="utf-8").read()
     rel = os.path.relpath(path, ROOT)
-    try:
-        pairs, skipped = find_pairs(src)
-    except Unparsed as e:
-        problems.append(f"{rel}: could not be read to its end ({e}), so its L(…) pairs are not checked")
-        return 0
-    for at, why in skipped:
-        skips.append(f"{rel}:{src.count(chr(10), 0, at) + 1}: not compared, {why}")
-    for at, _, en, de in pairs:
-        line = src.count("\n", 0, at) + 1
+    count = 0
+    for pos, _end, pair in pairs(src):
+        line = src.count("\n", 0, pos) + 1
+        if pair is None:
+            # An expression, not two literals (L(en, de) passed on, plural(…)): there is nothing to compare.
+            unparsed.append(f"{rel}:{line}: {src[pos:pos + 80].splitlines()[0]}")
+            continue
+        count += 1
+        en, de = pair
         if not en.strip() or not de.strip():
             problems.append(f"{rel}:{line}: an empty text in L(…)")
         elif values(en) != values(de):
             problems.append(f"{rel}:{line}: English and German interpolate different values: {values(en)} vs {values(de)}")
         elif en == de and len(en.split()) > 3:
             problems.append(f"{rel}:{line}: the German text is the English one: {en[:60]}")
-    return len(pairs)
+    return count
 
 
 def check_intents(problems):
@@ -204,24 +97,21 @@ def check_short_docs(problems):
             problems.append(f"{os.path.relpath(path, ROOT)}: under half the size of {name}: link {name} in the first 10 lines")
 
 
-def main(argv):
-    show = "--skipped" in argv
-    args = [a for a in argv if a != "--skipped"]
-    files = args or sorted(sum((glob.glob(os.path.join(ROOT, d, "*.swift")) for d in ("app", "shared", "widgets", "ios/App")), []))
-    problems, skips = [], []
-    pairs = sum(check(f, problems, skips) for f in files)
-    if not args:
-        check_intents(problems)
-        check_short_docs(problems)
-    for p in problems:
-        print(p)
-    for s in skips if show else []:
-        print(s)
-    if skips:
-        print(f"{len(skips)} L(…) calls with a computed text are not compared" + ("" if show else " (--skipped lists them)"))
-    print(f"{pairs} L(en, de) pairs in {len(files)} files, {len(problems)} problems")
-    return 1 if problems else 0
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+args = sys.argv[1:]
+show_unparsed = "--unparsed" in args
+args = [a for a in args if a != "--unparsed"]
+files = args or sorted(sum((glob.glob(os.path.join(ROOT, d, "*.swift")) for d in ("app", "shared", "widgets", "ios/App")), []))
+problems, unparsed = [], []
+pairs_n = sum(check(f, problems, unparsed) for f in files)
+if not args:
+    check_intents(problems)
+    check_short_docs(problems)
+for p in problems:
+    print(p)
+if show_unparsed:
+    for u in unparsed:
+        print("not checked: " + u)
+print(f"{pairs_n} L(en, de) pairs in {len(files)} files, {len(problems)} problems; "
+      f"{len(unparsed)} L(…) calls take expressions, not two literals, and are not checked"
+      + ("" if show_unparsed else " (--unparsed lists them)"))
+sys.exit(1 if problems else 0)
