@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys meta-check`: title, viewport, canonical link and link-preview tags of the production home pages, a canonical to another host and a broken og:image flagged; also the ninth check of `deploys site-check` and the app's "Site checks" card.
 - `deploys compress-check`: brotli or gzip on the production pages, scripts and style sheets; also the eighth check of `deploys site-check` and the app's "Site checks" card.
 - VS Code: **Check the Production Sites**, the seven site checks in one run with what needs a look (`deploys site-check`, read-only).
 - Raycast: **Site Checks**, the seven checks of the production sites in one list, with what needs a look (`deploys site-check`, read-only).
