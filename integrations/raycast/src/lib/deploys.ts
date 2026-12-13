@@ -35,6 +35,8 @@ import {
   parseRollbackDry,
   DomainCert,
   parseDomains,
+  LiveAnswer,
+  parseIsLive,
 } from "./text";
 
 // Pure helpers (no Raycast API) live in ./text, so they can be tested with node --test.
@@ -621,6 +623,21 @@ export async function domainCerts(): Promise<JsonResult<{ warnDays: number; doma
   if (!v) throw failure(args, r);
   const warning = r.stderr.trim() ? lastLines(r.stderr, 4).replace(/^Error:\s*/gm, "") : "";
   return warning ? { data: v, warning, warningKind: classify(r.stderr) } : { data: v };
+}
+
+// Whether a commit or pull request is live yet, per project (`deploys is-live <ref> --exit-zero --json`). Reads GitHub
+// (through gh) and the journal; starts nothing.
+export async function isLive(ref: string): Promise<LiveAnswer> {
+  const args = ["is-live", ref, "--exit-zero", "--json"];
+  const r = await run(args, 120_000);
+  let v: LiveAnswer | null = null;
+  try {
+    v = parseIsLive(JSON.parse(r.stdout));
+  } catch {
+    v = null;
+  }
+  if (!v) throw failure(args, r);
+  return v;
 }
 
 // This month's Vercel charges and the days and projects behind them (`deploys costs 31`: 31 days always

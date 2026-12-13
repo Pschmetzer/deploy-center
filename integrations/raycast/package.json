@@ -76,6 +76,21 @@
       "mode": "view"
     },
     {
+      "name": "is-live",
+      "title": "Is It Live?",
+      "subtitle": "Deploy Center",
+      "description": "Whether a commit or pull request (#42) is live yet, per project, and since when. Only reads.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "ref",
+          "placeholder": "abc1234 or #42",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
       "name": "deploy-all-changed",
       "title": "Deploy All Changed",
       "subtitle": "Deploy Center",
