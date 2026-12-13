@@ -11,7 +11,7 @@
 # ones only. The Mac app pins starred projects to the top of its list and stars what you pin there. A star changes
 # no order of builds on its own and starts nothing. Sourced by deploys; uses CONFIG_DIR, file_lock, file_unlock,
 # atomic_write, die, die_usage, json.
-# x-command: star | favourite projects: first in changed, plan and deploy-changed (--starred: only them) and pinned in the app | deploys star <project>... [--off] | [list] [--json] | --clear
+# x-command: star | favourite projects: first in changed, plan and deploy-changed (--starred: only them) and pinned in the app | deploys star [list] [--json] | <project>... [--off] | --clear
 
 star_file() { echo "$CONFIG_DIR/stars.json"; }
 
