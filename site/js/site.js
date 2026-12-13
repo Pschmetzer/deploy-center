@@ -2,6 +2,8 @@
 // only) and a copy button on every code block. Nothing is sent anywhere.
 (function () {
   var root = document.documentElement;
+  // German pages get German labels and messages (the visible ones and those for screen readers)
+  var tr = root.lang === 'de' ? function (en, de) { return de; } : function (en) { return en; };
   var current = function () {
     return root.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
   };
@@ -21,7 +23,7 @@
     root.setAttribute('data-theme', e.newValue);
     paintBar(e.newValue);
     var b = document.querySelector('nav.top .theme');
-    if (b) b.setAttribute('aria-label', e.newValue === 'light' ? 'Switch to dark mode' : 'Switch to light mode');
+    if (b) b.setAttribute('aria-label', e.newValue === 'light' ? tr('Switch to dark mode', 'Zum dunklen Modus wechseln') : tr('Switch to light mode', 'Zum hellen Modus wechseln'));
   });
 
   // theme switch in the top navigation
@@ -31,7 +33,7 @@
     btn.className = 'theme';
     btn.type = 'button';
     btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
-    var label = function () { btn.setAttribute('aria-label', current() === 'light' ? 'Switch to dark mode' : 'Switch to light mode'); };
+    var label = function () { btn.setAttribute('aria-label', current() === 'light' ? tr('Switch to dark mode', 'Zum dunklen Modus wechseln') : tr('Switch to light mode', 'Zum hellen Modus wechseln')); };
     label();
     matchMedia('(prefers-color-scheme: light)').addEventListener('change', label);
     btn.addEventListener('click', function () {
@@ -63,16 +65,16 @@
     var b = document.createElement('button'), timer;
     b.className = 'copy';
     b.type = 'button';
-    b.textContent = 'Copy';
-    b.setAttribute('aria-label', 'Copy this code');
+    b.textContent = tr('Copy', 'Kopieren');
+    b.setAttribute('aria-label', tr('Copy this code', 'Diesen Code kopieren'));
     b.addEventListener('click', function () {
       var code = pre.querySelector('code') || pre;
       var text = code.textContent.replace(/\n$/, '');
       var done = function (ok) {
-        b.textContent = ok ? 'Copied' : 'Copy failed';
-        say(ok ? 'Copied to the clipboard' : 'Copying failed');
+        b.textContent = ok ? tr('Copied', 'Kopiert') : tr('Copy failed', 'Fehlgeschlagen');
+        say(ok ? tr('Copied to the clipboard', 'In die Zwischenablage kopiert') : tr('Copying failed', 'Kopieren fehlgeschlagen'));
         clearTimeout(timer);
-        timer = setTimeout(function () { b.textContent = 'Copy'; }, 1800);
+        timer = setTimeout(function () { b.textContent = tr('Copy', 'Kopieren'); }, 1800);
       };
       if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallback(text)); });
       else done(fallback(text));
