@@ -3,8 +3,8 @@
 
 import { execFile } from "node:child_process";
 import * as vscode from "vscode";
-import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadHistory, loadIsLive, loadSiteChecks, loadTimeline, loadWhy, loadCaps, loadMonthCost, loadRollbackDry, loadStates, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
-import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, isLiveRef, isLiveText, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, siteCheckText, whyText, projectOf, localTime, timelineFor, timelineIcon, timelineWhen } from "./insights";
+import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadHistory, loadIsLive, loadSiteChecks, loadTimeline, loadWhy, loadRepoChecks, loadCaps, loadMonthCost, loadRollbackDry, loadStates, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
+import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, isLiveRef, isLiveText, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, siteCheckText, whyText, repoCheckText, projectOf, localTime, timelineFor, timelineIcon, timelineWhen } from "./insights";
 import { count, setTranslator, t } from "./i18n";
 import { coalesce } from "./coalesce";
 import { aiPrompt, maskSecrets } from "./log";
@@ -573,6 +573,21 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     if (await vscode.window.showInformationMessage(message, { modal: true, detail }, copy) === copy) await vscode.env.clipboard.writeText(`${message}\n\n${detail}`);
   }
 
+  /**
+   * The checks of the projects' GitHub repos in one run (`deploys repo-check --markdown --exit-zero`): security alerts,
+   * secret and code scanning, branch protection, risky workflows, runtimes, hygiene and bot pull requests. Reads only;
+   * "Copy" copies the Markdown list.
+   */
+  async repoChecks(): Promise<void> {
+    const run = this.need(); if (!run) return;
+    const md = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: t("Checking the repos…") },
+      () => loadRepoChecks(run, Math.max(cfg().timeoutMs, 300_000)).catch(() => null));
+    const r = md ? repoCheckText(md) : null;
+    if (!md || !r) { void vscode.window.showWarningMessage(t("The repos could not be checked. In a terminal: deploys repo-check")); return; }
+    const copy = t("Copy");
+    if (await vscode.window.showInformationMessage(r.message, { modal: true, detail: r.detail }, copy) === copy) await vscode.env.clipboard.writeText(md + "\n");
+  }
+
   /** The month's costs, read again now (the status bar item's click). */
   async showCosts(): Promise<void> {
     if (!this.run) { await this.missingMenu(); return; }
@@ -880,6 +895,7 @@ export function activate(context: vscode.ExtensionContext): void {
   reg("deployCenter.costs", () => c.showCosts());
   reg("deployCenter.isLive", () => c.isLive());
   reg("deployCenter.siteChecks", () => c.siteChecks());
+  reg("deployCenter.repoChecks", () => c.repoChecks());
   reg("deployCenter.rollback", async (a) => { const p = await c.pick(a, canRollback); if (p) await c.rollback(p); });
   reg("deployCenter.openSite", async (a) => { const p = await c.pick(a); if (p) await c.open(p, false); });
   reg("deployCenter.openDashboard", async (a) => { const p = await c.pick(a); if (p) await c.open(p, true); });

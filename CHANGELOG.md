@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Raycast "Repo Checks" and VS Code "Check the Repos": the seven repo checks in one run (`deploys repo-check`), copied as Markdown.
 - `deploys repo-check` in MCP (`deploys_repo_check`, read-only) and the GitHub repo security guide.
 - Website: the home page lists the repo security checks (workflows, branch protection, scanning alerts, bot pull requests, repo hygiene).
 - `deploys repo-check`: the seven checks of your repos in one run (security alerts, scanning, branch protection, Actions, runtimes, hygiene, bot pull requests); "Check the repos" in the Mac app's command palette copies the result as Markdown.
