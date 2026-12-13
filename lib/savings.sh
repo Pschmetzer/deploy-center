@@ -295,7 +295,9 @@ sv_ledger_from() {  # stdin: facts
          savedMinutes:(if $m then ($sk | length) * $m | round else null end),
          savedUsd:(if $pr.usd then ($sk | length) * $pr.usd | r2 else null end),
          builtUsd:(if $pr.usd then ($bu | length) * $pr.usd | r2 else null end),
-         skippedPushes:($sk | sort_by(-.at) | .[0:20] | map({day:(.at | day), sha:((.sha // "")[0:7])}))} ] as $rows
+         skippedPushes:($sk | sort_by(-.at) | .[0:20] | map({day:(.at | day), sha:((.sha // "")[0:7])})),
+         # Every skipped push counted by day: a report over a period needs more than the 20 listed.
+         skippedDays:($sk | map(.at | day) | group_by(.) | map({day:.[0], n:length}))} ] as $rows
   | ([ $rows[].offAt ] | min) as $first
   | def sum($k; $plat): [ $rows[] | select($plat == null or .platform == $plat) | .[$k] | numbers ] | add // 0;
     # Unknown, not 0, when a project skipped builds whose length is not known yet.
