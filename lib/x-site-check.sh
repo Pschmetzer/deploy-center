@@ -1,0 +1,64 @@
+# shellcheck shell=bash
+# lib/x-site-check.sh — `deploys site-check`: the five checks of the production sites in one run.
+#
+#   deploys site-check [<project>...] [--exit-zero] [--json]
+#
+# Runs `deploys dns-check`, `seo-check`, `headers-check`, `redirect-check` and `mixed-content` side by side (the named
+# projects for the four that take them) and prints one line per check with what needs a look. --json: {dns, seo,
+# headers, redirects, mixed, problems}, each the check's own JSON (null when it could not run). Exit 1 when one of them found a problem
+# (--exit-zero: 0 all the same). The Mac app's "Site checks" card in Settings → Platforms runs the same. Reads only.
+# Sourced by deploys; uses SELF, die_usage, json.
+# x-command: site-check | the DNS, search-engine, security-header, redirect and mixed-content checks of the production sites in one run | deploys site-check [<project>...] [--exit-zero] [--json]
+
+# site_check_from <dns> <seo> <headers> <redirects> [<mixed>]: the combined JSON (each may be "null"). Pure.
+site_check_from() {
+  jq -nc --argjson d "$1" --argjson s "$2" --argjson h "$3" --argjson r "$4" --argjson m "${5:-null}" \
+    '{dns: $d, seo: $s, headers: $h, redirects: $r, mixed: $m,
+      problems: (($d.problems // 0) + ($s.hidden // 0) + ($h.weak // 0) + ($r.problems // 0) + ($m.blocked // 0)),
+      failed: [("dns-check", $d), ("seo-check", $s), ("headers-check", $h), ("redirect-check", $r), ("mixed-content", $m)] | [range(0; length; 2) as $i | select(.[$i + 1] == null) | .[$i]]}'
+}
+
+site_check_print() {
+  jq -r '
+    "Site checks:",
+    "  DNS             " + (if .dns == null then "could not run (deploys dns-check)" else
+        "\(.dns.domains | length) domains" + (if .dns.problems > 0 then ", \(.dns.problems) not pointing at their host: \([.dns.domains[] | select(.state == "elsewhere" or .state == "none") | .host] | join(", "))" else ", all point at their host" end) end),
+    "  Search engines  " + (if .seo == null then "could not run (deploys seo-check)" else
+        "\(.seo.sites | length) sites" + (if .seo.hidden > 0 then ", \(.seo.hidden) HIDDEN: \([.seo.sites[] | select(.state == "hidden") | "\(.name) (\(.hidden | join(", ")))"] | join("; "))" else ", all indexable" end) end),
+    "  Headers         " + (if .headers == null then "could not run (deploys headers-check)" else
+        ([.headers.sites[] | select(.grade != null) | "\(.name) \(.grade)"] | join(", ")) + (if .headers.weak > 0 then " (\(.headers.weak) without HSTS and frame protection)" else "" end) end),
+    "  Redirects       " + (if .redirects == null then "could not run (deploys redirect-check)" else
+        "\(.redirects.domains | length) domains" + (if .redirects.problems > 0 then ", \(.redirects.problems) redirect badly: \([.redirects.domains[] | select(.state == "problem") | .host] | join(", "))" else ", each leads to one https address" end) end),
+    "  Mixed content   " + (if .mixed == null then "could not run (deploys mixed-content)" else
+        (if .mixed.blocked + .mixed.warned == 0 then "no http:// resources" else "\(.mixed.blocked) blocked, \(.mixed.warned) warned: \([.mixed.sites[] | select((.blocked | length) + (.warned | length) > 0) | .project] | join(", "))" end) end),
+    (if .problems > 0 then "Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-content. Nothing was changed." else empty end)' <<<"$1"
+}
+
+x_site_check_main() {
+  local zero=0 names=() t out usage="Usage: deploys site-check [<project>...] [--exit-zero] [--json]" d s h r m
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --exit-zero) zero=1 ;;
+      -h|--help) echo "$usage"; return 0 ;;
+      -*) die_usage "Unknown option $1. $usage" ;;
+      *) names+=("$1") ;;
+    esac
+    shift
+  done
+  t="$(mktemp -d)"
+  "$SELF" dns-check --json --exit-zero > "$t/d" 2>/dev/null &
+  "$SELF" seo-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/s" 2>/dev/null &
+  "$SELF" headers-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/h" 2>/dev/null &
+  "$SELF" redirect-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/r" 2>/dev/null &
+  "$SELF" mixed-content ${names[@]+"${names[@]}"} --json --exit-zero > "$t/m" 2>/dev/null &
+  wait
+  d="$(jq -c 'select(type == "object")' "$t/d" 2>/dev/null)"; [ -n "$d" ] || d=null
+  s="$(jq -c 'select(type == "object")' "$t/s" 2>/dev/null)"; [ -n "$s" ] || s=null
+  h="$(jq -c 'select(type == "object")' "$t/h" 2>/dev/null)"; [ -n "$h" ] || h=null
+  r="$(jq -c 'select(type == "object")' "$t/r" 2>/dev/null)"; [ -n "$r" ] || r=null
+  m="$(jq -c 'select(type == "object")' "$t/m" 2>/dev/null)"; [ -n "$m" ] || m=null
+  rm -rf "$t"
+  out="$(site_check_from "$d" "$s" "$h" "$r" "$m")"
+  if [ "${json:-0}" = 1 ]; then echo "$out"; else site_check_print "$out"; fi
+  [ "$zero" = 1 ] || [ "$(jq .problems <<<"$out")" = 0 ] || return 1
+}

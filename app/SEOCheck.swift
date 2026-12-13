@@ -1,7 +1,7 @@
 // Deploy Center — Search engines (`deploys seo-check`, lib/x-seo-check.sh): production sites hidden from search
-// engines by accident (a noindex, or a robots.txt that disallows everything). In Settings → Platforms; "Check" runs it.
+// engines by accident (a noindex, or a robots.txt that disallows everything). Shown in the Site checks card (SiteChecks.swift).
 
-import SwiftUI
+import Foundation
 
 struct SEOCheckReport: Decodable, Equatable {
     struct Site: Decodable, Equatable {
@@ -41,41 +41,5 @@ struct SEOCheckReport: Decodable, Equatable {
             default: return h
             }
         }.joined(separator: ", ")
-    }
-}
-
-struct SEOCheckCard: View {
-    @State private var report: SEOCheckReport?
-    @State private var checking = false
-    @State private var failed = false
-
-    var body: some View {
-        Section(L("Search engines", "Suchmaschinen")) {
-            HStack {
-                Text(report?.summary ?? L("Whether a production site is hidden from search engines by accident (noindex, or robots.txt).",
-                                          "Ob eine Produktionsseite versehentlich vor Suchmaschinen versteckt ist (noindex oder robots.txt)."))
-                    .font(.callout).foregroundStyle(report == nil ? .secondary : .primary)
-                Spacer()
-                if checking { ProgressView().controlSize(.small) }
-                Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
-            }
-            if failed {
-                Text(L("Could not check the sites. In the terminal: deploys seo-check", "Die Seiten ließen sich nicht prüfen. Im Terminal: deploys seo-check"))
-                    .font(.caption).foregroundStyle(Color.warningText)
-            }
-            ForEach((report?.sites ?? []).filter { $0.state == "hidden" }, id: \.url) { s in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(Demo.mask("\(s.platform):\(s.name)")).font(.callout)
-                    Text(SEOCheckReport.reason(s)).font(.caption).foregroundStyle(Color.warningText)
-                }
-                .accessibilityElement(children: .combine)
-            }
-        }
-    }
-
-    private func check() async {
-        checking = true; failed = false
-        let r = SEOCheckReport.parse(try? await Tool.run(["seo-check", "--json", "--exit-zero"], timeout: 180))
-        report = r; failed = r == nil; checking = false
     }
 }

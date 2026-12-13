@@ -23,6 +23,31 @@ extension Store {
     }
 }
 
+/// Hands the autopilot state to the iPhone through iCloud Keychain, when the iPhone link is on. At most every
+/// ten minutes and only when it changed: every write syncs to every device.
+@MainActor enum AutopilotPhone {
+    private static var sent: DeploySnapshot.Autopilot?
+    private static var sentAt = Date.distantPast
+    private static let queue = DispatchQueue(label: "autopilot-phone", qos: .utility)
+
+    static func push(_ state: DeploySnapshot.Autopilot?, now: Date = Date()) {
+        guard let state, UserDefaults.standard.bool(forKey: "phoneLink"), PhoneLink.group != nil, due(state, sent: sent, at: sentAt, now: now) else { return }
+        sent = state; sentAt = now
+        queue.async {
+            let s = PhoneLink.writeAutopilot(.init(at: now, autopilot: state))
+            if s != errSecSuccess { Log.write("phone link: autopilot write \(s)") }
+        }
+    }
+    /// The trend and the free space alone are no news; unchanged numbers are sent again after an hour, so "as of" stays true.
+    nonisolated static func due(_ state: DeploySnapshot.Autopilot, sent: DeploySnapshot.Autopilot?, at: Date, now: Date) -> Bool {
+        let age = now.timeIntervalSince(at)
+        guard age >= 600 else { return false }
+        var a = state, b = sent
+        a.trend = nil; b?.trend = nil; a.diskFreeGB = nil; b?.diskFreeGB = nil
+        return a != b || age >= 3600
+    }
+}
+
 enum AutopilotSummary {
     static func make(now: Date, speed: SpeedStatus?, prs: PRsReport?, freeBytes: Int64?, fullInDays: Int?,
                      calendar: Calendar = .current) -> DeploySnapshot.Autopilot {
