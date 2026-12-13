@@ -62,8 +62,8 @@ x_besttime_main() {
   local days=90 min=5 next=0 jf now win=null wnow="" tz out
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
-      --min) case "${2:-}" in ''|*[!0-9]*|0) die "--min takes a number, 1 or more" ;; esac; min="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --min) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--min takes a number, 1 or more" ;; esac; min="$2"; shift ;;
       --next) next=1 ;;
       *) die_usage "Unknown option $1. Usage: deploys besttime [--days 90] [--min 5] [--next] [--json]" ;;
     esac

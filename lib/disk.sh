@@ -480,7 +480,7 @@ disk_run_step() {  # disk_run_step <id>
 disk_free_main() {
   local yes=0 auto=0 dry=0 top=0 rep steps
   while [ $# -gt 0 ]; do case "$1" in --yes) yes=1 ;; --auto) auto=1 ;; --json) ;; --dry-run|-n) dry=1 ;;
-    --top) [[ "${2:-}" =~ ^[1-9][0-9]?$ ]] || die "--top takes a number from 1 to 99"; top="$2"; shift ;;
+    --top) [[ "${2:-}" =~ ^[1-9][0-9]?$ ]] || die_usage "--top takes a number from 1 to 99"; top="$2"; shift ;;
     *) die "Usage: deploys disk free [--yes] [--dry-run] [--top <n>] [--json]" ;; esac; shift; done
   [ "$dry" = 0 ] || yes=0   # --dry-run wins over --yes
   [ "$top" = 0 ] || [ "$yes" = 0 ] || die "--top only shortens the preview: leave out --yes"
