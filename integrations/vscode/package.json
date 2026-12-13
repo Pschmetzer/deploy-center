@@ -163,6 +163,12 @@
         "icon": "$(globe)"
       },
       {
+        "command": "deployCenter.repoChecks",
+        "title": "%command.repoChecks%",
+        "category": "Deploy Center",
+        "icon": "$(shield)"
+      },
+      {
         "command": "deployCenter.whyNotLive",
         "title": "%command.whyNotLive%",
         "category": "Deploy Center",

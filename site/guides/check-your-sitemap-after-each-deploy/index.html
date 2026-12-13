@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check your sitemap after each deploy · Deploy Center</title>
+<meta name="description" content="Check that each production sitemap loads, lists only addresses on its own site, and that they answer 200, not 404 or a redirect, with deploys sitemap-check.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/check-your-sitemap-after-each-deploy/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/check-your-sitemap-after-each-deploy/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/sitemap-nach-jedem-deploy-pruefen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/check-your-sitemap-after-each-deploy/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Check your sitemap after each deploy · Deploy Center">
+<meta property="og:description" content="Check that each production sitemap loads, lists only addresses on its own site, and that they answer 200, not 404 or a redirect, with deploys sitemap-check.">
+<meta property="og:url" content="https://deploycenter.app/guides/check-your-sitemap-after-each-deploy/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Check your sitemap after each deploy · Deploy Center">
+<meta name="twitter:description" content="Check that each production sitemap loads, lists only addresses on its own site, and that they answer 200, not 404 or a redirect, with deploys sitemap-check.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Check your sitemap after each deploy",
+  "description": "Check that each production sitemap loads, lists only addresses on its own site, and that they answer 200, not 404 or a redirect, with deploys sitemap-check.",
+  "url": "https://deploycenter.app/guides/check-your-sitemap-after-each-deploy/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/check-your-sitemap-after-each-deploy/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-13",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does deploys sitemap-check change anything?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It reads robots.txt, the sitemap and ten of its addresses, and prints. Nothing starts a build, a deploy or a rollback without a click or a command with --yes."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Why only ten addresses?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Ten catch a sitemap that points at the wrong domain or at pages that were removed, without hammering a large site. For every link on the pages themselves, see find broken links."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Do I need a sitemap?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "A small site with good internal links is found without one. For a shop or a docs site with many pages, it tells search engines what exists and what changed."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Check your sitemap",
+    "item": "https://deploycenter.app/guides/check-your-sitemap-after-each-deploy/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Check your sitemap after each deploy",
+  "description": "Check that each production sitemap loads, lists only addresses on its own site, and that they answer 200, not 404 or a redirect, with deploys sitemap-check.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "1. Run it",
+    "url": "https://deploycenter.app/guides/check-your-sitemap-after-each-deploy/#run"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "2. What it checks",
+    "url": "https://deploycenter.app/guides/check-your-sitemap-after-each-deploy/#count"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "3. Fix it",
+    "url": "https://deploycenter.app/guides/check-your-sitemap-after-each-deploy/#fix"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "4. In the Mac app and for agents",
+    "url": "https://deploycenter.app/guides/check-your-sitemap-after-each-deploy/#app"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Check your sitemap after each deploy: found, readable, addresses that answer</h1>
+<p class="answer"><code>deploys sitemap-check</code> finds each production site's sitemap through the <code>Sitemap:</code> line of robots.txt, else at <code>/sitemap.xml</code>, counts its addresses and asks the first ten. Problems: a sitemap named in robots.txt that does not load as XML, addresses on another host (often staging), and addresses that answer 404 or 500. Notes: no sitemap, addresses that redirect, no lastmod, a newest lastmod over 180 days old. It only reads.</p>
+<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/sitemap-nach-jedem-deploy-pruefen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="run">1. Run it</h2>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys sitemap-check
+deploys sitemap-check shop-web
+deploys sitemap-check --json</code></pre>
+<p>The answer looks like this (made-up projects and domains):</p>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Sitemaps of the production sites, most problems first:
+  vercel:shop-web  412 addresses in https://shop.example/sitemap.xml
+    PROBLEM  addresses on another host, e.g. https://shop-staging.example/products
+    note     2 addresses redirect; list the final ones
+  netlify:docs-web  none
+    note     no sitemap (not in robots.txt, none at /sitemap.xml)
+  render:blog-web  86 addresses in https://blog.example/sitemap.xml
+    note     newest lastmod is 240 days old
+Regenerate the sitemap from the deployed pages (most frameworks have a plugin) and name it in robots.txt. Nothing was changed here.</code></pre>
+<p>With a problem the command exits 1, so it fits a script after a deploy; <code>--exit-zero</code> keeps 0.</p>
+<h2 id="count">2. What it checks</h2>
+<ul>
+<li><b>Found and readable</b>: the sitemap named in robots.txt, else <code>/sitemap.xml</code>. For a sitemap index, its first sitemap. One named in robots.txt that does not load as XML is a problem; no sitemap at all is a note.</li>
+<li><b>On the site</b>: an address on another host, usually staging or a preview URL baked in at build time.</li>
+<li><b>Answering</b>: the first ten addresses are asked without following redirects. 404 or 500 is a problem; a redirect is a note, because a sitemap should list the final address.</li>
+<li><b>Fresh</b>: no <code>lastmod</code>, or a newest one more than 180 days old, hints at a sitemap that is no longer generated.</li>
+</ul>
+<h2 id="fix">3. Fix it</h2>
+<p>Generate the sitemap at build time from the pages you deploy (next-sitemap, @astrojs/sitemap, the sitemap module of Nuxt, the plugin of your static site generator), with the production domain set, not a preview URL. Name it in robots.txt:</p>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-text">User-agent: *
+Allow: /
+
+Sitemap: https://shop.example/sitemap.xml</code></pre>
+<p>Deploy the change yourself, then run the check again.</p>
+<h2 id="app">4. In the Mac app and for agents</h2>
+<p>The Mac app's "Site checks" card in Settings → Platforms has a row for the sitemap, and <code>deploys site-check</code> runs it with the other checks. An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_sitemap_check</code>.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Does deploys sitemap-check change anything?</summary><p>No. It reads robots.txt, the sitemap and ten of its addresses, and prints. Nothing starts a build, a deploy or a rollback without a click or a command with <code>--yes</code>.</p></details>
+  <details><summary>Why only ten addresses?</summary><p>Ten catch a sitemap that points at the wrong domain or at pages that were removed, without hammering a large site. For every link on the pages themselves, see <a href="/guides/find-broken-links-on-your-sites/">find broken links</a>.</p></details>
+  <details><summary>Do I need a sitemap?</summary><p>A small site with good internal links is found without one. For a shop or a docs site with many pages, it tells search engines what exists and what changed.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/find-broken-links-on-your-sites/">Find broken links on your sites</a></li>
+  <li><a href="/guides/find-soft-404-pages/">Find soft 404 pages</a></li>
+  <li><a href="/guides/check-your-production-sites/">Check your production sites</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

@@ -8,6 +8,6 @@ func suite_pr_size() {
     expect("pr-size: a broken answer is nil", PRSizeReport.parse(Data("[]".utf8)) == nil, true)
     expect("pr-size: a size", PRSizeReport.line(r!.sizes[2]), "XL · 1 PR · " + L("67% of 3 builds failed", "67 % von 3 Builds fehlgeschlagen"))
     expect("pr-size: an empty size", PRSizeReport.line(r!.sizes[1]), "L · 0 PRs")
-    expect("pr-size: the finding", r!.finding, L("XL pull requests failed 67% of their builds, S ones 25%.", "XL-Pull-Requests: 67 % ihrer Builds fehlgeschlagen, S: 25 %."))
+    expect("pr-size: the finding", r!.finding ?? "nil", L("XL pull requests failed 67% of their builds, S ones 25%.", "XL-Pull-Requests: 67 % ihrer Builds fehlgeschlagen, S: 25 %."))
     expect("pr-size: no verdict, no finding", PRSizeReport(days: 30, pullRequests: 1, unknown: 0, sizes: [], verdict: nil).finding == nil, true)
 }

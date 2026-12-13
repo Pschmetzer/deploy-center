@@ -13,6 +13,11 @@ for _v in $(env | sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p'); do
   case "$_v" in *_TOKEN|*_TOKEN_CMD|*_API_KEY|*_API_KEY_CMD|*_PAT|CLOUDFLARE_ACCOUNT_ID|COOLIFY_URL) unset "$_v" ;; esac
 done
 unset _v
+# Nor the network: every http(s) request goes to a proxy that is not there, so a test that misses a stand-in fails
+# at once instead of asking a real host (a made-up project on gitlab.com did). Servers on this machine stay reachable.
+for _v in HTTPS_PROXY https_proxy HTTP_PROXY http_proxy ALL_PROXY all_proxy; do export "$_v=http://127.0.0.1:9"; done
+for _v in NO_PROXY no_proxy; do export "$_v=localhost,127.0.0.1,::1"; done
+unset _v
 # A HOME of its own: no suite sees this account's settings, keychain or logins.
 HOME="$(mktemp -d "${TMPDIR:-/tmp}/dc-test-home.XXXXXX")" || exit 1
 export HOME

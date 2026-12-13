@@ -57,6 +57,9 @@ Das Deploy-Journal auf deinem Mac listet jeden Deploy. `deploys journal export` 
 ## Wie finde ich schnell die fehlgeschlagenen Render-Dienste?
 Tippe `is:failed host:render` ins Suchfeld und speichere es mit dem Lesezeichen-Knopf. Siehe [SEARCH.de.md](SEARCH.de.md).
 
+## Wie lese ich ein fehlgeschlagenes Build-Log schnell?
+Öffne das Projekt und sein Build-Log. **Nur Fehler** behält die Zeilen um Fehler herum; **Zum ersten Fehler**, **Voriger Fehler** und **Nächster Fehler** springen zwischen ihnen; **Mehr laden** zeigt bis zu 2000 Zeilen statt der letzten 200. **Neu seit letztem Erfolg** vergleicht mit dem letzten Build, der live ging, und zeigt nur die Warnungen und Fehler, die er nicht hatte, meist genau das, was kaputtging. **Für Claude kopieren** kopiert einen Prompt mit dem Fehler und dem Log drumherum. Eine bekannte Meldung hat einen Link zur Seite mit Lösungen. Das Log zu lesen ändert nichts.
+
 ## Etwas funktioniert nicht.
 Siehe [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md).
 
