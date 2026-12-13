@@ -148,7 +148,7 @@ pin_restore() {
   fi
   # --force "why" was taken off the command line by deploys itself: hand it on.
   local force=()
-  [ "${forced:-0}" != 1 ] || force=(--force "$force_reason")
+  [ "${forced:-0}" != 1 ] || force=(--force "${force_reason:-}")
   [ -z "$how" ] || exec "$SELF" rollback "$target" "$how" ${force[@]+"${force[@]}"}
   exec "$SELF" deploy "$target" --sha "$sha" ${force[@]+"${force[@]}"}
 }
