@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app, scheduled tasks: "Also after a failed deploy" is stored only on Save; tasks can be imported (preview, switched off, nothing overwritten); Cancel keeps a block's text as a draft; off-grid minutes show; waiting for a token can be cancelled; Save says what is missing.
 - Mac app, sessions: ending or archiving finished Claude sessions says what happened or why it failed; finished sessions in the menu open in Claude; cloud sessions have filter chips, plural words and a visible remove button with Undo.
 - Mac app, disk space: an error from deleting or freeing no longer vanishes with the next measurement and shows at the disk button too (an outdated plan opens the confirmation again); a failed auto-clean switch or days choice goes back; an unreadable Trash says so; partly moved idle folders and duplicates are reported.
 - Evening report: a missing merge count says “not read” instead of 0, and changing the time no longer runs a command per keystroke. The week comparison counts deploys like the digest and report, shows build cost of both weeks in dollars and stays neutral without values. The health score updates after deploys, a failure trigger whose start fails is no longer paused for 6 hours, and the disk card stops rereading its file.
