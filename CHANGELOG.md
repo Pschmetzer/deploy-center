@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `deploys tls-check` in MCP (`deploys_tls_check`), Raycast and VS Code (a TLS row in the site checks), the site-check guide and the home page.
 - Website: a guide to `deploys actions-audit` and `deploys branch-protection`, risky workflows and unprotected branches, in English and German.
 - `deploys tls-check`: whether the production sites still accept TLS 1.0 or 1.1, speak TLS 1.3, HTTP/2 and offer HTTP/3; also the tenth check of `deploys site-check` and the app's "Site checks" card.
 - MCP: `deploys_actions_audit` and `deploys_branch_protection`, read-only; a `repo` must be one of the projects' repos.

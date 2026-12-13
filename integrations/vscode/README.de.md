@@ -45,7 +45,7 @@ zurückzugeben.
 | Deploy Center: Letzte Deploys zeigen | Die letzten 7 Tage aus dem Journal (`deploys timeline --json`, eine lokale Datei): Deploys, Fehlschläge, Rollbacks, Abbrüche, das Neueste zuerst, nur die Projekte dieses Repos, wenn der Ordner zu einem passt. Wähl einen Eintrag für die Aktionen seines Projekts. Auch der Verlaufs-Knopf in der Titelleiste des Baums |
 | Deploy Center: Deploy-Freeze anzeigen / Kosten des Monats anzeigen | Die Sperrzeiten und die Kosten des Monats, jetzt gelesen |
 | Deploy Center: Ist dieser Commit schon live? | Der hier ausgecheckte Commit (oder `#42`), je Projekt: live seit wann oder noch nicht (`deploys is-live`). Liest nur |
-| Deploy Center: Produktionsseiten prüfen | DNS, Suchmaschinen, Sicherheits-Header, Weiterleitungen, gemischte Inhalte, Cookies, Caching, Komprimierung und Head-Tags in einem Lauf, mit dem, was einen Blick braucht (`deploys site-check`). Liest nur; Kopieren kopiert den Text |
+| Deploy Center: Produktionsseiten prüfen | DNS, Suchmaschinen, Sicherheits-Header, Weiterleitungen, gemischte Inhalte, Cookies, Caching, Komprimierung, Head-Tags und TLS-Versionen in einem Lauf, mit dem, was einen Blick braucht (`deploys site-check`). Liest nur; Kopieren kopiert den Text |
 | Deploy Center: Produktion zurückrollen | Wo die Plattform zurückrollen kann: die Produktion zurück auf den Deploy davor, nach einer Bestätigung |
 | Deploy Center: Laufenden Build abbrechen | Ein Projekt, das baut, wo die Plattform abbrechen kann: stoppt diesen Build nach einer Bestätigung; die Produktion bleibt. Auch der Knopf ⏹ an einem bauenden Projekt im Baum |
 
