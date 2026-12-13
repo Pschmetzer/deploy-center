@@ -1188,7 +1188,7 @@ changed_json() {
   if [ -n "$unknown" ]; then
     rc=1; echo "Error: state unknown, left out:" >&2; echo "$unknown" | sed 's/^/  /' >&2
   fi
-  all="$(echo "$all" | jq 'map(select(.changed))')"; ! declare -F star_first >/dev/null || all="$(star_first <<<"$all")"; echo "$all"   # lib/x-star.sh
+  all="$(echo "$all" | jq 'map(select(.changed))')"; ! declare -F star_first >/dev/null || all="$(starred="$starred" star_first <<<"$all")"; echo "$all"   # lib/x-star.sh (--starred)
   ! declare -F waiting_remember >/dev/null || waiting_remember <<<"$all"
   return "$rc"
 }

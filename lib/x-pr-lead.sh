@@ -33,7 +33,7 @@ prlead_dur() {
 }
 
 x_pr_lead_main() {
-  local what="" repo="" md=0 n ps pr opened merged title live rows out
+  local what="" repo="" md=0 n ps pr merged live out
   local usage="Usage: deploys pr-lead '#<n>'|<owner/name>#<n> [--repo <owner/name>] [--markdown] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
