@@ -171,7 +171,7 @@ files):
 | `.env` and `.env.*` | yellow |
 | config: `vercel.json`, `render.yaml`, `Dockerfile`, `docker-compose.yml`, `Procfile`, `next/vite/nuxt/astro/svelte/remix.config.*`, `.github/workflows/` | yellow |
 | more than 500 changed lines or 30 files | yellow |
-| more than 3000 changed lines or at least 100 files | red |
+| more than 3000 changed lines or at least 100 files | yellow |
 
 The worst finding sets the level.
 
