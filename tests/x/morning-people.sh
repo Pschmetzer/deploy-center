@@ -2,6 +2,7 @@
 # deploys morning names who is on call today and the open claims (lib/morning.sh morning_people, IDEEN-23-cli-b #1).
 . "$(dirname "$0")/lib.sh"
 unset DEPLOYS_NOW
+away_from_midnight 60
 m() { cli morning --offline --no-notify --no-file "$@" 2>/dev/null; }
 out="$(m)"
 expect "nobody on call: no line" "$(printf '%s\n' "$out" | grep -c 'On call today')" "0"
