@@ -80,5 +80,9 @@ for w in -- "--failed --json" "--dashboard --repo --print" "--follow --grep" "--
   case "$comp" in *"$w"*) ok "completion offers $w" ;; *) fail "completion offers $w" missing ;; esac
 done
 
+# --- a typo after window is a wrong call ---
+cli window nxt >/dev/null 2>&1; expect "window <typo>: exit 2" "$?" 2
+cli window >/dev/null 2>&1; expect "window alone still works" "$?" 0
+
 echo; [ "$fails" = 0 ] && echo "cli-r33: all passed" || echo "cli-r33: $fails failed"
 [ "$fails" = 0 ]

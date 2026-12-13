@@ -10,14 +10,18 @@
 - Teams: a shared deploy-center.json per repo, observer mode, and an optional two-person rule, without a server.
 - Integrations: VS Code/Cursor/Windsurf extension, Raycast, GitHub Action, badges, daily summary to Slack/Discord/Telegram/ntfy, status page, pre-push hook, Docker image.
 - Requirements: macOS 15 or later (app, universal); the `deploys` CLI is bash and installs on macOS, Linux, WSL and CI (`curl -fsSL https://deploycenter.app/install.sh | sh`).
-- Privacy: no account, no telemetry, no server of its own. Your own logins and keys in the macOS keychain. Claude features are opt-in, use your own Anthropic key and send only masked text.
-- Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.
+- Privacy: no account, no telemetry, no server of its own. Your own logins and keys in the macOS keychain. Claude features are opt-in: Claude in the app uses your own Anthropic key; Autofix, bug scans, daily tasks and pull request conflict fixes use your Claude account and send masked text or code to Anthropic.
+- Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.
 - Topics (each has a guide below): disable Vercel auto-deploy, Render auto-deploy off, Vercel Ignored Build Step, Vercel build cost, Netlify stop builds, deploy hooks, Claude Code with Vercel, fix failed Vercel builds with AI.
 
 ## Product
 
 - [Home](https://deploycenter.app/): What Deploy Center does, Claude and Autofix, safe deploys, widgets and iPhone, teams, integrations, FAQ.
 - [Docs](https://deploycenter.app/docs/getting-started/): Getting started, CLI reference, Autofix, FAQ, troubleshooting.
+- [Pull request upkeep](https://deploycenter.app/docs/prs/): keeps open pull requests free of conflicts; merges green ones only when you turn it on.
+- [Speed mode](https://deploycenter.app/docs/prs/): works through a backlog of pull requests in parallel; off by default.
+- [Performance guard](https://deploycenter.app/docs/perf/): waits while the Mac is short of memory or CPU before builds and scans start.
+- [Local session counter](https://deploycenter.app/docs/local-sessions/): counts and archives finished Claude Code sessions on this Mac.
 - [Download (GitHub releases)](https://github.com/Pschmetzer/deploy-center/releases/latest): Signed and notarized Mac app.
 - [Source code](https://github.com/Pschmetzer/deploy-center): MIT-licensed repository with README and docs.
 - [Changelog](https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md)
@@ -65,6 +69,14 @@
 - [A build gate for Claude Code agents that hang your Mac](https://deploycenter.app/guides/mac-hangs-when-agents-build-together/): A build gate: heavy commands wait for memory, swap and load to leave room. Works as a Claude Code hook.
 - [Forecast this month's Vercel build bill](https://deploycenter.app/guides/forecast-your-monthly-vercel-build-bill/): deploys forecast projects the spend so far to the end of the month, per project, with a budget warning.
 - [Compare production and preview variables](https://deploycenter.app/guides/env-diff-missing-variables-production-preview/): deploys env-diff compares production and preview variable names on Vercel, never values.
+- [Redeploy a Deno Deploy project as production](https://deploycenter.app/guides/deno-deploy-redeploy-as-production-from-the-terminal/): Redeploy the newest Deno Deploy deployment as production with deploys deno deploy: org token, org id, status, refused flags. Tested with fixtures.
+- [Deploy a GitHub Pages site from the terminal](https://deploycenter.app/guides/deploy-github-pages-workflow-from-the-terminal/): Start your GitHub Pages workflow with deploys ghpages deploy: token, sites, run lookup, cancel, refused flags. Not checked against a live account.
+- [Firebase Hosting: roll back and forward from the terminal](https://deploycenter.app/guides/firebase-hosting-roll-back-and-forward-from-the-terminal/): Set a Firebase project and access token, then make a finished Hosting version live with deploys firebase deploy and rollback --yes. What it refuses; how to undo it.
+- [Restart Fly.io machines from the terminal](https://deploycenter.app/guides/fly-io-restart-machines-from-the-terminal/): Create a Fly.io token, turn the provider on and restart an app's running machines with deploys fly deploy --yes. What it does, what it refuses and how to undo it.
+- [Restart Heroku dynos and roll back from the terminal](https://deploycenter.app/guides/heroku-restart-dynos-and-roll-back-from-the-terminal/): Create a Heroku API key, restart an app's dynos with deploys heroku deploy --yes, roll back to an earlier release and read the build log. With error patterns.
+- [Redeploy a Koyeb service from the terminal](https://deploycenter.app/guides/koyeb-redeploy-a-service-from-the-terminal/): Redeploy a Koyeb service with deploys koyeb deploy: API token, status values and refused flags. Written from the API reference, tested with fixtures.
+- [Start a Northflank build from the terminal](https://deploycenter.app/guides/northflank-start-a-build-from-the-terminal/): Start a Northflank build of a branch or a commit with deploys northflank deploy. API token, status values, refused flags. Tested with fixtures only.
+- [Redeploy and roll back a Railway service from the terminal](https://deploycenter.app/guides/railway-redeploy-and-roll-back-from-the-terminal/): Save a Railway account token, redeploy a service with deploys railway deploy --yes, cancel, roll back and read the build log. With refused flags and error patterns.
 
 ## Comparisons
 
@@ -73,6 +85,9 @@
 - [Deploy on demand: hook, CLI, Actions or Deploy Center](https://deploycenter.app/compare/ways-to-deploy-on-demand/): Four ways to ship when you decide, after push builds are off: a deploy hook, the host's own CLI or button, GitHub Actions, and Deploy Center. What each gives you.
 - [Scheduled deploys: cron, GitHub Actions or deploys schedule](https://deploycenter.app/compare/scheduled-deploys-compared/): Three ways to deploy on a timetable: cron with a deploy hook, a GitHub Actions schedule, and deploys schedule. Where each runs, what it checks and when it stops.
 - [Deploy status page: static file or hosted status service](https://deploycenter.app/compare/status-page-compared/): A static what-shipped-when page from Deploy Center against a hosted status service: what each shows, who runs it, what leaves your machine and what it cannot do.
+- [Gating deploys: GitHub Actions or Deploy Center](https://deploycenter.app/compare/deploy-center-vs-github-actions-gating/): You can gate a deploy in a GitHub Actions workflow or with Deploy Center's checks. What each gives you for CI, a freeze, a cost brake and a rollback, and how they combine.
+- [Deploy Center or an Ignored Build Step: a rule or a switch](https://deploycenter.app/compare/deploy-center-vs-ignored-build-step/): An Ignored Build Step skips a push build by script; Deploy Center turns push builds off and deploys what changed when you decide. What each decides, costs and cannot do.
+- [Vercel Spend Management or turning builds off: cap or cause](https://deploycenter.app/compare/deploy-center-vs-vercel-spend-management/): Spend Management caps and notifies on the host's total. Turning auto-deploy off removes the builds a push starts. How each works, what the budget brake adds and why to use both.
 
 ## Tools and reading
 
@@ -83,6 +98,18 @@
 - [A Friday freeze should be a setting, not a rule](https://deploycenter.app/blog/friday-freeze-is-a-setting/): A deploy freeze that depends on people remembering fails when it matters. Put it in a file, record the exceptions, keep rollbacks open and close the side doors.
 - [Count your builds before you cut them](https://deploycenter.app/blog/count-your-builds-before-you-cut/): Before you change a single setting, find out where your builds come from. A formula, four commands and the order in which cutting builds pays off.
 - [Previews are for people: a policy for bots and agents](https://deploycenter.app/blog/previews-are-for-people/): A preview build earns its cost when a person looks at it. A short policy: previews for pull requests people review, none for bot and agent branches.
+- [Agents push often. Deploy once.](https://deploycenter.app/blog/agents-push-often-deploy-once/): Coding agents push after almost every step. With auto-deploy off, the pushes pile up for free and one command turns them into one deploy. The commands and the checks around it.
+- [Auto-deploy off on Render and Netlify: what changes](https://deploycenter.app/blog/auto-deploy-off-on-render-and-netlify/): Turning auto-deploy off on Render and Netlify moves the decision from the push to you. What stops, what stays, how to deploy afterwards and how to see what is manual.
+- [A deploy workflow with Claude Code and MCP](https://deploycenter.app/blog/claude-code-and-mcp-deploy-workflow/): Let Claude Code write and push, and keep deploys yours. Read-only MCP tools, a question before each deploy, deny rules and a CLAUDE.md block, as the repo documents them.
+- [Deploy only what is green](https://deploycenter.app/blog/deploy-only-what-is-green/): Deploying the branch head ships whatever is on it. Deploying the commit whose checks passed ships what you tested. How the CI check treats green, pending, red and no checks.
+- [Deploy windows beyond Friday: nights, holidays, one-off dates](https://deploycenter.app/blog/deploy-windows-beyond-friday/): A deploy window is a list of closed times: days, dates and hours, also over midnight. How to write one, how to ask it from a script and where to schedule a deploy instead.
+- [How the build cost calculator works, line by line](https://deploycenter.app/blog/how-the-build-cost-calculator-works/): The calculator is two multiplications and a subtraction. What each slider means, what the result leaves out and how to put your real cost per build into it.
+- [Ignored Build Step or deploy by hand: which to pick](https://deploycenter.app/blog/ignored-build-step-or-deploy-by-hand/): An Ignored Build Step skips builds by rule; deploying by hand skips them by decision. What each costs to keep, where each breaks, and when to combine them.
+- [Monorepo: one push, many builds](https://deploycenter.app/blog/monorepo-one-push-many-builds/): In a monorepo every connected project builds on every push. How to count the waste, which rule each host offers and why a shared package is the usual trap.
+- [A rollback is a plan, not a button](https://deploycenter.app/blog/rollback-is-a-plan-not-a-button/): A rollback button is fast but answers none of the hard questions: back to what, who decides, what about the database. A short plan with the commands for each step.
+- [The deploy journal as a weekly review](https://deploycenter.app/blog/the-deploy-journal-as-a-weekly-review/): Deploy Center writes a local journal of every deploy, failure, rollback and forced start. Five read-only commands turn it into a ten-minute weekly review.
+- [What a preview build costs, and how to see yours](https://deploycenter.app/blog/what-a-preview-build-costs/): A preview is a full build per push to a branch. How to see which previews exist, why the cost estimate leaves them out, and when a preview is worth its minutes.
+- [Where your Vercel build minutes go](https://deploycenter.app/blog/where-vercel-build-minutes-go/): Build minutes are spent by every push to every connected project, production or preview. Three multipliers, three commands to measure them and the order to cut.
 - German versions: [Anleitungen](https://deploycenter.app/de/anleitungen/), [Vergleiche](https://deploycenter.app/de/vergleich/), [Blog](https://deploycenter.app/de/blog/).
 
 ## Optional
@@ -98,6 +125,11 @@
 - [Team mode](https://deploycenter.app/docs/team/)
 - [Savings](https://deploycenter.app/docs/savings/)
 - [Auto-deploy guard](https://deploycenter.app/docs/guard/)
+- [Pull request upkeep](https://deploycenter.app/docs/prs/)
+- [Performance guard](https://deploycenter.app/docs/perf/)
+- [Local session counter](https://deploycenter.app/docs/local-sessions/)
+- [Repo upkeep](https://deploycenter.app/docs/repos/)
+- [Tasks](https://deploycenter.app/docs/tasks/)
 - [GitLab as a source](https://deploycenter.app/docs/gitlab/)
 - [Install the CLI](https://deploycenter.app/docs/install-cli/): install script, Homebrew, Docker, CI variables.
 - [Vercel](https://deploycenter.app/docs/vercel/)
