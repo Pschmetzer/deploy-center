@@ -4,6 +4,11 @@
 
 - CLI: `preview` says "unknown" when commits or rules cannot be read; a mistyped `--only`/`--exclude` is refused; `rollback <p> <id>` goes to that deploy; group runs check locks first and pass `--force` on.
 - CLI: `verify` rolls nothing back while this Mac is offline; `schedule skip` counts for `every` too; `plan` takes the deploy-changed filters.
+- Disk cleanup looks again before it deletes (projects and worktrees with a running process, caches of running apps, compress only still-idle projects, wt-deps), reports failures with exit 1, removes its temp files and jobs on Ctrl-C, takes over a stale lock, survives a broken report cache, lists what `clean` would delete, measures free space on a root that exists and rejects unknown `clean schedule on` arguments.
+
+- Mac app: session search `failed>N`; history by 7 or 30 days with a total and Copy as Markdown; a note while notifications are quiet; Copy in ⌘/.
+- Mac app, sessions: the window has a History button (ended sessions per folder) and shows failed tool calls; quiet hours for session notifications in Settings; the "Mac load" widget names stuck, asking and waiting sessions.
+- Mac app, sessions: the window has a History button (ended sessions per folder) and shows failed tool calls; quiet hours for session notifications in Settings; the "Mac load" widget names stuck, asking and waiting sessions.
 - CLI: a damaged settings file (project locks, watched repos, groups, `prs.json`, local-sessions, autofix limits, skipped days, allowances, wake state) is named and left as it is, never replaced by defaults; damaged project locks close instead of opening, and with a damaged `ignored.json` nothing is deployed.
 - Fewer things stopped or lost by mistake: check runs are judged by the CPU of the whole process tree, visible test browsers, `xcodebuild`, long-command servers you restarted, reused branch names and sessions that cannot be read are respected, a red state from before a gap is forgotten, Docker calls time out and skip missing containers, port ranges count; `deploy-at` asks for `platform:name` when ambiguous and tells you when nothing started; `speed on` waits for a merge or deploy under way; `tasks` edits take the same lock as sends.
 

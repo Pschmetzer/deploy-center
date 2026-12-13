@@ -130,6 +130,7 @@ extension Store {
             DesktopSessionsMonitor.shared.$snapshot.map { _ in () }.eraseToAnyPublisher(),
             SessionsWatch.shared.$report.map { _ in () }.eraseToAnyPublisher(),
             PRsWatch.shared.$report.map { _ in () }.eraseToAnyPublisher(),
+            SessionControlStore.shared.$sessions.map { _ in () }.eraseToAnyPublisher(),
             PerfMonitor.shared.$status.map { _ in () }.eraseToAnyPublisher(),
             NotificationCenter.default.publisher(for: Journal.didAppend).map { _ in () }.eraseToAnyPublisher(),
             // The "Mac load" widget shows it: a Mac that runs hot is news before the next tick of the guard.
@@ -148,9 +149,15 @@ extension Store {
         let freshPerf = perf.flatMap { now.timeIntervalSince1970 - Double($0.time) < TodaySummary.fresh ? $0 : nil }
         let brake = try? String(contentsOf: PerfMonitor.agentFile.deletingLastPathComponent().appendingPathComponent("brake-paused-until"), encoding: .utf8)
         let extra = TodaySummary.macExtra(perf: freshPerf, thermal: ProcessInfo.processInfo.thermalState, brakeFile: brake, now: now)
-        return TodaySummary.make(now: now, desktop: DesktopSessionsMonitor.shared.snapshot, cloud: SessionsWatch.shared.report,
+        var today = TodaySummary.make(now: now, desktop: DesktopSessionsMonitor.shared.snapshot, cloud: SessionsWatch.shared.report,
                                  prs: PRsWatch.shared.report, level: level, memory: freshMemory, journal: Self.todayJournal(),
                                  failed: failed, demo: Demo.on, extra: extra)
+        let control = SessionControlStore.shared
+        if control.loaded && control.failed == nil {
+            let c = SessionControlText.widgetCounts(control.sessions)
+            today.control = .init(stuck: c.stuck, asking: c.asking, waiting: c.waiting)
+        }
+        return today
     }
 
     /// The journal's newest entries, read again only when the file changed.
