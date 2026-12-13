@@ -23,7 +23,7 @@ struct WaitingIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Int> {
         let (text, prs) = await MainActor.run { () -> (String, Int?) in
             guard let l = Spoken.last() else { return (L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal."), nil) }
-            return (Spoken.waiting(l.projects, at: l.at, hideNames: PhoneStore.lockOnOpen), l.projects.waitingPRCount)
+            return (Spoken.waiting(l.projects, at: l.at, hideNames: PhoneStore.hideNames), l.projects.waitingPRCount)
         }
         guard let prs else { throw IntentRejected(text: text) }
         return .result(value: prs, dialog: IntentDialog(stringLiteral: text))
@@ -38,7 +38,7 @@ struct FailuresIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let text = await MainActor.run {
             guard let l = Spoken.last() else { return L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.") }
-            return Spoken.failures(l.projects.filter(\.failed), hideNames: PhoneStore.lockOnOpen) + Spoken.age(l.at)
+            return Spoken.failures(l.projects.filter(\.failed), hideNames: PhoneStore.hideNames) + Spoken.age(l.at)
         }
         return .result(dialog: IntentDialog(stringLiteral: text))
     }
@@ -52,7 +52,7 @@ struct LiveTodayIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let text = await MainActor.run {
             guard let l = Spoken.last() else { return L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.") }
-            return Spoken.liveToday(l.projects, hideNames: PhoneStore.lockOnOpen) + Spoken.age(l.at)
+            return Spoken.liveToday(l.projects, hideNames: PhoneStore.hideNames) + Spoken.age(l.at)
         }
         return .result(dialog: IntentDialog(stringLiteral: text))
     }
@@ -71,7 +71,7 @@ struct ProjectEntity: AppEntity {
 struct ProjectQuery: EntityQuery {
     private func all() async -> [ProjectEntity] {
         await MainActor.run {
-            guard !PhoneStore.lockOnOpen, let l = Spoken.last() else { return [] }
+            guard !PhoneStore.hideNames, let l = Spoken.last() else { return [] }
             return l.projects.map { ProjectEntity(id: $0.key, name: $0.name, platform: $0.provider.rawValue) }
         }
     }
@@ -149,7 +149,7 @@ enum Spotlight {
     /// The new items are written first and only the ones that are gone are removed: no gap where a project is missing.
     @MainActor static func index(_ projects: [PhoneProject], demo: Bool) {
         // No key (or "Remove all keys"): nothing of the account may stay in the system-wide index.
-        let off = demo || projects.isEmpty || UserDefaults.standard.bool(forKey: "noSpotlight") || PhoneStore.lockOnOpen
+        let off = demo || projects.isEmpty || UserDefaults.standard.bool(forKey: "noSpotlight") || PhoneStore.hideNames
         let keys = off ? [] : projects.map { $0.key + "|" + $0.name + "|" + ($0.domain ?? "") }
         guard keys != indexed else { return }
         indexed = keys
