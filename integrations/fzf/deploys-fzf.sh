@@ -106,4 +106,5 @@ picked="$(printf '%s\n' "$lines" | fzf --delimiter "$(printf '\t')" --with-nth 2
   --bind "ctrl-r:reload($q --list)" \
   --bind "ctrl-d:execute($q --deploy {1})+reload($q --list)" \
   ${extra[@]+"${extra[@]}"})" || exit $?
-printf '%s\n' "${picked%%$(printf '\t')*}"
+tab="$(printf '\t')"
+printf '%s\n' "${picked%%"$tab"*}"

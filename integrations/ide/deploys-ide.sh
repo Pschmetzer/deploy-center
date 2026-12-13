@@ -70,7 +70,7 @@ project_or_this() {
   if [ "$n" = 1 ]; then echo "$found"; return 0; fi
   if [ "$n" -gt 1 ]; then
     say "Several projects deploy from this repo; name one:" "Mehrere Projekte deployen aus diesem Repo; nenne eins:" >&2
-    printf '  %s\n' $found >&2
+    printf '%s\n' "$found" | sed 's/^/  /' >&2
   else
     say "No project deploys from this folder's repo; name one (deploys list shows them)." \
         "Kein Projekt deployt aus dem Repo dieses Ordners; nenne eins (deploys list zeigt sie)." >&2
