@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `deploys env-age`: environment variable names (never values) not changed for 180 days, per project, as a reminder to rotate keys (Vercel); in the Mac app under Settings → Platforms, "Keys to rotate".
 - iPhone app: "Open the troubleshooting guide" on a failed build opens the troubleshooting page on the website (in German when the app is German) instead of the Markdown file on GitHub; "Website and help" opens the German site when the app is German.
 - `deploys review-queue`: the open pull requests that have a ready preview, newest first, with every preview address (`--markdown` to paste); the Mac app copies it from the command palette. The tests of `stale-previews` no longer reach a real `gh`.
 - Website: the top menu stays on one line on mid-size windows.
