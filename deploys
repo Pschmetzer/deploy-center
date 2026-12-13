@@ -56,7 +56,7 @@
 #   deploys domains [--warn 30] [--json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside --warn
 #   deploys forecast [--warn 80] [--json]     the month's build cost so far and where it ends (estimate), against `budget`; exit 1 when over
 #   deploys env-diff <p> [--json] [--cached] | warn on|off   variable NAMES in production but not in preview and the other way (never values); exit 1 when they differ; warn on: preview and plan name such projects
-#   deploys env-check <p> [--json]            variables the waiting code reads that production lacks (names only; exit 1)
+#   deploys env-check <p> [--json]            variables the waiting code reads that production lacks (names only; exit 1, 3 incomplete)
 #   deploys perf status|gate|brake|clean|shed|finished|mcp|consumers|stop|wake  how full the Mac is, hold heavy commands, Docker stop/wake (docs/PERF.md)
 #   deploys group list|add <name> <p>...|remove <name>|run <name> [--yes]   your own ordered groups; run waits for each member, stops at the first failure, starts only with --yes or "y"
 #   deploys prepare on [HH:MM] [--when-green] [--no-freeze] [--yes] | off | status | show | run   a morning job that gets a deploy ready; it starts only with --yes stored
@@ -92,7 +92,7 @@
 #   deploys streak [--days 90] [--project <p>]   deploys in a row without a failure, per project
 #   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
 #   deploys clean [--root <dir>] [--worktrees] [--yes] | clean schedule on|off   free disk space in old worktrees (a report without --yes)
-#   deploys disk [--refresh] | disk free [--yes] | disk schedule on|off|status | disk large | disk apps | disk idle   where the disk space goes; free caches that come back (a report without --yes); the biggest files and the apps; idle folders with a delete recommendation
+#   deploys disk [--refresh] | disk free [--yes] | disk schedule on|off|status | disk large | disk apps | disk backups | disk idle   where the disk space goes; free caches that come back (a report without --yes); the biggest files and the apps; idle folders with a delete recommendation
 #   deploys repos status|sync [--yes]|last|unpushed|schedule on|off|stranded|rescue <dir>|rescue --auto|clean [--yes]   checkouts on top of origin/main; rescue left-behind work (docs/REPOS.md)
 #   deploys quiet-days [--days 30] [--project <p>]   days (UTC) without a deploy and without a failure
 #   deploys journal-check [--limit 50]        the journal line by line: broken, future, unknown result, out of order, doubles
@@ -216,6 +216,7 @@
 #   deploy-changed   with --strict also 2 when something was skipped (red or pending CI)
 #   autofix --only   2 not failed, 3 handed over already or busy, 4 a cap, 5 no routine, 6 locked
 #   deploy           with --wait or a group, 3 started but its deploy id is unknown (not followed)
+#   env-check        1 a name is missing, 3 none is but not every file could be searched
 #
 # Config lives in ${DEPLOYS_CONFIG:-~/.config/deploys}:
 #   vercel-repos.json  which repo/branch each Vercel project deploys from
@@ -3023,6 +3024,8 @@ args_has() {  # args_has "<flag> <flag>…" <args…>
 if args_has "--help -h" "${@:2}"; then
   h="$(sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//' | grep -E "^  deploys $1( |$)" || true)"
   if [ -z "$h" ] && is_provider "$1"; then h="$(sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//' | grep -E '^  deploys <p> ' || true)"; fi
+  # An extra command (lib/x-<name>.sh) without a line in the help above: the usage of its x-command comment.
+  if [ -z "$h" ] && [[ "$1" =~ ^[a-z][a-z-]*$ ]] && [ -f "$LIB_DIR/x-$1.sh" ]; then h="$(sed -n "s/^# x-command: $1 | [^|]* | /  /p" "$LIB_DIR/x-$1.sh")"; fi
   [ -n "$h" ] || die_usage "No help for \"$1\". All commands: deploys --help"
   echo "$h"; exit 0
 fi
