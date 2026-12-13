@@ -67,7 +67,10 @@ approve-workflow tests need `ruby`, and the VS Code tests `npm ci` in `vscode/`;
 | Raycast extension | type check, lint; the log rules are the same as VS Code's | the commands in Raycast |
 | Alfred filter | the JSON items, sorting, the query, a CLI that fails, the name check | inside Alfred |
 | SwiftBar plugin | the title and the menu lines, the links, German texts, a CLI that fails, no deploy item | inside SwiftBar or xbar |
-| Prompt segment | the counts, the tmux colours, the background refresh and its lock, a fresh cache that starts nothing, a CLI that fails | inside a real shell or tmux |
+| Prompt segment and SketchyBar | the counts, the tmux colours, the Waybar JSON and the Xfce Generic Monitor tags (German too), the background refresh and its lock, a fresh cache that starts nothing, a CLI that fails; the SketchyBar label and colours | inside a real shell, tmux, Waybar, the Xfce panel or SketchyBar |
+| IDE wrapper (JetBrains, Zed, Sublime Text) | the project of the folder's remotes (GitHub, GitLab, several, `upstream` left out), why, logs, is-live and its commit check, German texts, a missing CLI; the Zed tasks and the Sublime build system call only known commands | inside the IDEs |
+| fzf picker | the list and its order, German texts, deploy answered no or yes, a CLI that gives no list | inside fzf |
+| rofi and dmenu menu | the rofi script mode and `--menu` with a stand-in menu: the list, the actions, the second menu with No first, no starts nothing, yes runs only the host's deploy, German texts, a missing `deploys-fzf.sh` | inside rofi, wofi, fuzzel or dmenu |
 | vercel shim | which `vercel` it runs (also through a symlink and with two copies in PATH), when it reads the keychain token, no token for `build` and `dev`, no loop when it would call itself | on a Mac with a real keychain and the real Vercel CLI |
 | Docker image | builds and runs `doctor` (by hand) | a run against real accounts |
 
