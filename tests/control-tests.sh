@@ -294,7 +294,11 @@ expect "history: text, one line" "$("$D" control history | grep -c 'abcd1234  sh
 expect "history: --folder of another folder" "$("$D" control history --folder other | grep -c '^No ended session in other')" "1"
 expect "history: --last 0 is refused" "$("$D" control history --last 0 >/dev/null 2>&1; echo $?)" "2"
 expect "history --summary: per folder" "$("$D" control history --summary --json | jq -c 'map([.folder, .sessions, (.tools > 0)])')" '[["shop",1,true]]'
-expect "history --summary: text" "$("$D" control history --summary --folder shop | tail -n 1 | cut -c1-29)" "  shop            1 session, "
+expect "history --summary: text" "$("$D" control history --summary --folder shop | tail -n 2 | head -n 1 | cut -c1-29)" "  shop            1 session, "
+expect "history --summary: a total line" "$("$D" control history --summary | tail -n 1 | cut -c1-19)" "  total           1"
+expect "history --days: today's session is in" "$("$D" control history --days 1 --json | jq length)" "1"
+expect "history --csv: header and one line" "$("$D" control history --csv | cut -d, -f2 | head -n 2 | tr '\n' ' ')" '"folder" "shop" '
+expect "history --summary --csv" "$("$D" control history --summary --csv | head -n 1)" '"folder","sessions","seconds","toolCalls","failures"'
 for i in $(seq 1 505); do echo '{"session":"old'"$i"'","cwd":"/w/old","tools":1}'; done >> "$DEPLOYS_CONFIG/control/history.jsonl"
 printf '{"session":"gone1234","cwd":"/w/old","pid":1,"startedAt":1,"lastAt":2,"state":"working"}' > "$DEPLOYS_CONFIG/control/sessions/gone1234.json"
 "$D" control clean --days 0 >/dev/null

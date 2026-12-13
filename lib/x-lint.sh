@@ -4,12 +4,12 @@
 #   deploys lint [--json]       exit 1 when a file has a problem; files that are not there are skipped
 #
 # Checked: window.json (deny rules: days, dates, from/to), budget.json (monthlyUsd), slo.json (percent), checklists.json
-# (lists of short texts), limits, oncall, snoozed, deploy-at and owners (their fields, IDEEN-23-cli-b #6), and for rules, prices, ignored, groups, guard, providers, clean, nightly, prepare and sessions that
+# (lists of short texts), limits, oncall, snoozed, deploy-at, owners, autoship, tasks, prs, speed and merges (their fields), and for rules, prices, ignored, groups, guard, providers, clean, nightly, prepare and sessions that
 # the file is valid JSON. Read-only. `deploys doctor` checks tools and access; this checks your files. Sourced by deploys;
 # uses CONFIG_DIR and die.
 # x-command: lint | check the settings files (window, budget, slo, checklists, rules …) for syntax and the fields each expects | deploys lint [--json]
 
-LINT_FILES="window rules budget prices ignored groups guard providers clean nightly prepare autofix-limits slo checklists sessions schedule limits oncall owners claims team-budgets zones snoozed deploy-at project-locks"
+LINT_FILES="window rules budget prices ignored groups guard providers clean nightly prepare autofix-limits slo checklists sessions schedule limits oncall owners claims team-budgets zones snoozed deploy-at project-locks autoship tasks prs speed merges"
 
 # lint_check <name> <file>: the problems of one file, one per line (nothing when it is fine).
 lint_check() {
@@ -51,6 +51,14 @@ lint_check() {
              (if (.at | type) != "number" then "entry \($i + 1): \"at\" must be a number (epoch seconds)" else empty end) end end' "$f" ;;
     owners) jq -r 'if type != "object" or (has("owners") | not) or (.owners | type) != "object" then "must be an object with an \"owners\" object: {\"owners\": {\"project\": \"team\"}}"
       else .owners | to_entries[] | select((.value | type) != "string" or .value == "") | "\"\(.key)\": the owner must be a text" end' "$f" ;;
+    autoship) jq -r 'if type != "object" then "must be an object" else (("projects", "patterns", "authors") as $k | select(has($k) and .[$k] != null and (.[$k] | type) != "array") | "\"\($k)\" must be a list"),
+        (("intervalMinutes", "quietMinutes", "maxPerDay") as $k | select(has($k) and (.[$k] | type) != "number") | "\"\($k)\" must be a number") end' "$f" ;;
+    tasks) jq -r 'if type != "object" then "must be an object" else (("tasks", "blocks") as $k | select(has($k) and (.[$k] | type) != "array") | "\"\($k)\" must be a list") end' "$f" ;;
+    prs) jq -r 'if type != "object" then "must be an object" else (("autoResolve", "autoMerge", "mergeWithoutChecks") as $k | select(has($k) and (.[$k] | type) != "boolean") | "\"\($k)\" must be true or false"),
+        (("perRun", "perDay", "mergesPerRun") as $k | select(has($k) and (.[$k] | type) != "number") | "\"\($k)\" must be a number"),
+        (("allow", "deny") as $k | select(has($k) and (.[$k] | type) != "array") | "\"\($k)\" must be a list") end' "$f" ;;
+    speed) jq -r 'if type != "object" then "must be an object" else empty end' "$f" ;;
+    merges) jq -r 'if type != "object" then "must be an object with \"owners\" and \"repos\" lists" else (("owners", "repos") as $k | select(has($k) and (.[$k] | type) != "array") | "\"\($k)\" must be a list") end' "$f" ;;
     *) : ;;
   esac
 }

@@ -4,7 +4,7 @@
 # The Claude Code plugin deploy-center (integrations/claude-code, option session_control) writes one heartbeat file per
 # session to <config>/control/sessions/<id>.json (scripts/session-beacon.sh). This command reads them:
 #
-#   deploys control list [--json] [--stuck-min N] [--stuck] [--waiting] [--folder name]
+#   deploys control list [--json] [--stuck-min N] [--stuck] [--waiting] [--failed] [--folder name]
 #                                                   every session: folder, state, last activity, the Bash call that runs
 #                                                   and for how long; `stuck` with a reason when it hangs; `waitingS`:
 #                                                   how long a session that ended its turn waits for you; `asking`:
@@ -26,10 +26,11 @@
 #                                                   the session why; without --yes it only shows what would end
 #   deploys control clean [--days N]                remove heartbeats of sessions that ended over N days ago (default 1);
 #                                                   each leaves one line in <config>/control/history.jsonl (last 500)
-#   deploys control history [--last N] [--folder name] [--summary]
+#   deploys control history [--last N] [--days N] [--folder name] [--summary] [--csv]
 #                                                   the sessions that ended and were cleaned: folder, start, how long,
 #                                                   tool calls and prompts (the last N, default 20); --summary: per
-#                                                   folder sessions, time, tool calls and failures; read only
+#                                                   folder sessions, time, tool calls and failures, and a total; --days: only what
+#                                                   ended in the last N days; --csv: a table; read only
 #   deploys control watch [--every S] [--count N] [--stuck-min N] [--stuck] [--waiting] [--folder name] [--notify]
 #                                                   the list again every S seconds (default 5) until Ctrl-C, or N times,
 #                                                   with the filters of list; --notify runs `alert` each round
@@ -304,7 +305,7 @@ control_end_tree() {
 }
 
 x_control_main() {
-  local sub="${1:-list}" min="" yes=0 minage=60 note="" stop=0 days=1 id="" row="" calls="" text="" n="" only=""
+  local csv=0 since="" sub="${1:-list}" min="" yes=0 minage=60 note="" stop=0 days=1 id="" row="" calls="" text="" n="" only=""
   [ "$#" -eq 0 ] || shift
   case "$sub" in
     list|ls)
@@ -313,8 +314,9 @@ x_control_main() {
           --stuck-min) min="${2:-}"; shift ;;
           --stuck) stop=1 ;;
           --waiting) yes=1 ;;
+          --failed) only=failed ;;
           --folder) note="${2:-}"; [ -n "$note" ] || die_usage "--folder needs a folder name."; shift ;;
-          *) die_usage "Usage: deploys control list [--json] [--stuck-min N] [--stuck] [--waiting] [--folder name]" ;;
+          *) die_usage "Usage: deploys control list [--json] [--stuck-min N] [--stuck] [--waiting] [--failed] [--folder name]" ;;
         esac; shift
       done
       case "$min" in ''|*[!0-9]*) min="" ;; esac
@@ -325,12 +327,14 @@ x_control_main() {
           and ($w == 0 or (.state != "ended" and .state != "gone" and (.waitingS != null or (.askingS != null and .asking.kind == "permission"))))
           and ($f == "" or (.cwd | split("/") | map(select(. != "")) | last // "") == ($f | split("/") | map(select(. != "")) | last // ""))))' <<<"$row")"
       fi
+      if [ "$only" = failed ]; then row="$(jq -c 'map(select(.state != "ended" and .state != "gone" and (.failures // 0) > 0))' <<<"$row")"; fi
       # --stuck / --waiting in a script: exit 1 while a session hangs or waits for you
       if { [ "$stop" = 1 ] || [ "$yes" = 1 ]; } && [ "$(jq length <<<"$row")" -gt 0 ]; then n=1; else n=0; fi
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$row"; return "$n"; fi
       if [ "$all" -gt 0 ] && [ "$(jq length <<<"$row")" = 0 ]; then
         if [ "$stop" = 1 ]; then echo "No stuck session${note:+ in $note}."
         elif [ "$yes" = 1 ]; then echo "No session waits for you${note:+ in $note}."
+        elif [ "$only" = failed ]; then echo "No session with a failed tool call${note:+ in $note}."
         else echo "No session in $note."; fi
         return 0
       fi
@@ -452,19 +456,23 @@ x_control_main() {
       if [ "${json:-0}" = 1 ]; then jq -cn --argjson n "$n" '{removed: $n}'; else echo "Removed $n ended session(s)."; fi
       ;;
     history)
-      n=20
+      n="" since="" csv=0
       while [ "$#" -gt 0 ]; do
         case "$1" in
           --last) n="${2:-}"; shift ;;
           --folder) note="${2:-}"; [ -n "$note" ] || die_usage "--folder needs a folder name."; shift ;;
           --summary) yes=1 ;;
-          *) die_usage "Usage: deploys control history [--last N] [--folder name] [--summary]" ;;
+          --days) since="${2:-}"; case "$since" in ''|*[!0-9]*|0) die_usage "--days takes a number (1 or more)." ;; esac; shift ;;
+          --csv) csv=1 ;;
+          *) die_usage "Usage: deploys control history [--last N] [--days N] [--folder name] [--summary] [--csv]" ;;
         esac; shift
       done
-      case "$n" in ''|*[!0-9]*|0) die_usage "--last takes a number (1 or more)." ;; esac
+      # --days alone means all of those days; else the last 20
+      if [ -z "$n" ]; then if [ -n "$since" ]; then n=500; else n=20; fi; fi
+      case "$n" in *[!0-9]*|0) die_usage "--last takes a number (1 or more)." ;; esac
       row="$CONTROL_DIR/history.jsonl"
-      text="$( { if [ -f "$row" ]; then cat "$row"; fi; } | jq -sc --arg f "$note" --argjson n "$n" '
-        map(select(type == "object" and ($f == "" or (.cwd // "" | split("/") | map(select(. != "")) | last // "") == ($f | split("/") | map(select(. != "")) | last // ""))))
+      text="$( { if [ -f "$row" ]; then cat "$row"; fi; } | jq -sc --arg f "$note" --argjson n "$n" --argjson since "$(( ${since:-0} * 86400 ))" '
+        map(select(type == "object" and ($since == 0 or (.endedAt // 0) >= now - $since) and ($f == "" or (.cwd // "" | split("/") | map(select(. != "")) | last // "") == ($f | split("/") | map(select(. != "")) | last // ""))))
         | .[-$n:]' 2>/dev/null)"
       [ -n "$text" ] || text='[]'
       # --summary: per folder, the most time first
@@ -474,14 +482,28 @@ x_control_main() {
                  runS: (map(.runS // 0) | add), tools: (map(.tools // 0) | add), failures: (map(.failures // 0) | add)})
           | sort_by(-.runS)' <<<"$text")"
         if [ "${json:-0}" = 1 ]; then printf '%s\n' "$text"; return 0; fi
+        if [ "$csv" = 1 ]; then
+          jq -r '(["folder","sessions","seconds","toolCalls","failures"] | @csv), (.[] | [.folder, .sessions, .runS, .tools, .failures] | @csv)' <<<"$text"
+          return 0
+        fi
         if [ "$(jq length <<<"$text")" = 0 ]; then echo "No ended session${note:+ in $note} in the history yet."; return 0; fi
         echo "Per folder (the last $n ended sessions at most):"
         jq -r '.[] | "  \(.folder | . + (" " * ([16 - length, 1] | max)))\(.sessions) session\(if .sessions == 1 then "" else "s" end), "
           + "\(if .runS >= 3600 then "\(.runS / 3600 | floor) h \(.runS % 3600 / 60 | floor) min" else "\(.runS / 60 | floor) min" end), "
           + "\(.tools) tool calls\(if .failures > 0 then " (\(.failures) failed)" else "" end)"' <<<"$text"
+        jq -r '(map(.sessions) | add) as $s | (map(.runS) | add) as $r | (map(.tools) | add) as $t | (map(.failures) | add) as $f
+          | "  total           \($s) session\(if $s == 1 then "" else "s" end), "
+            + "\(if $r >= 3600 then "\($r / 3600 | floor) h \($r % 3600 / 60 | floor) min" else "\($r / 60 | floor) min" end), "
+            + "\($t) tool calls\(if $f > 0 then " (\($f) failed)" else "" end)"' <<<"$text"
         return 0
       fi
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$text"; return 0; fi
+      if [ "$csv" = 1 ]; then
+        jq -r '(["session","folder","startedAt","seconds","toolCalls","failures","prompts","how"] | @csv),
+          (.[] | [.session, (.cwd // "" | split("/") | map(select(. != "")) | last // "?"),
+                  (if .startedAt then (.startedAt | floor | todate) else "" end), .runS, .tools, .failures, .prompts, .how] | @csv)' <<<"$text"
+        return 0
+      fi
       if [ "$(jq length <<<"$text")" = 0 ]; then echo "No ended session${note:+ in $note} in the history yet (deploys control clean, also nightly, writes it)."; return 0; fi
       echo "Ended Claude Code sessions (newest last):"
       jq -r '.[] | "  \(if .startedAt then (.startedAt | strflocaltime("%Y-%m-%d %H:%M")) else "?               " end)  \(.session[0:8])  \((.cwd | split("/") | map(select(. != "")) | last // "?") | . + (" " * ([16 - length, 1] | max)))"
