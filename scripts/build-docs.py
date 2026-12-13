@@ -171,11 +171,12 @@ INTEGRATIONS = {
     "raycast": ("Raycast extension", "See which projects have commits waiting and deploy them by hand, from Raycast."),
     "vscode": ("VS Code extension", "What is merged but not live, and a deploy by hand, inside VS Code, Cursor and Windsurf."),
     "alfred": ("Alfred workflow", "An Alfred Script Filter: type a keyword and see which projects are building, failed or waiting. It deploys nothing."),
+    "prompt": ("Shell prompt and tmux", "A segment for the shell prompt and the tmux status line: how many projects failed, build or wait, from a cache, never slowing the prompt."),
     "swiftbar": ("SwiftBar and xbar", "A menu-bar plugin for SwiftBar and xbar: how many projects failed, build or wait, from the deploys CLI. It deploys nothing."),
     "vercel-shim": ("vercel shim", "A small vercel in front of the real CLI that passes on Deploy Center's keychain token, so an expired login stops opening the browser."),
 }
 INTEGRATION_ORDER = ["action", "badge", "statuspage", "notify", "hooks", "mcp", "claude-code", "digest",
-                     "raycast", "vscode", "alfred", "swiftbar", "vercel-shim", "docker"]
+                     "raycast", "vscode", "alfred", "swiftbar", "prompt", "vercel-shim", "docker"]
 GROUPS = ["Start", "Using it", "Hosts", "Reference", "Integrations"]
 # CLI help lines without a description of their own.
 MISSING = {
@@ -508,6 +509,7 @@ DESC_DE = {
     "integrations/badge": "SVG-Status-Badges je Projekt (deployt vor 3 Tagen, 4 Commits warten) und Badges für Fehlerquote, Ersparnis und letzten Deploy. Ohne Server.",
     "integrations/alfred": "Alfred-Script-Filter: Projekte, die bauen, fehlgeschlagen sind oder warten, dazu Kosten, Rollback-Vorschau, Journal und Wächter. Nur lesend.",
     "integrations/raycast": "Eine Raycast-Erweiterung: was wartet, baut und fehlschlug, Kosten, Journal und Zertifikate, und Deploys von Hand, die vorher fragen.",
+    "integrations/prompt": "Ein Baustein für den Shell-Prompt und die tmux-Statuszeile: wie viele Projekte fehlschlugen, bauen oder warten, aus einem Cache, ohne den Prompt zu bremsen.",
     "integrations/swiftbar": "Ein Menüleisten-Plugin für SwiftBar und xbar: wie viele Projekte fehlschlugen, bauen oder warten, aus der CLI deploys. Deployt nichts.",
     "integrations/action": "Eine GitHub Action, die mit deploys changed --json auflistet, was sich geändert hat, und nur mit deploy: true die Projekte dieses Repos deployt.",
     "integrations/vscode": "Was gemergt, aber nicht live ist, und ein Deploy von Hand, in VS Code, Cursor und Windsurf. Auf Englisch und Deutsch.",

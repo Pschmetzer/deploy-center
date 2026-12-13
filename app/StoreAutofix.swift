@@ -14,13 +14,18 @@ extension Store {
         guard autofix != nil else { return nil }
         let newest = newestFire(for: i)
         if let f = newest, dismissedFires.contains(Self.fireKey(i, f)) { return nil }
-        return newest
+        guard var f = newest else { return nil }
+        f.routineBroken = autofix?.routineBroken == true; f.routineLastPRAt = autofix?.health?.lastPRAt
+        return f
     }
 
     func autofixState(_ i: Item) -> RowAutofix? {
         guard autofix != nil else { return nil }
         let newest = newestFire(for: i)
         if let f = newest, dismissedFires.contains(Self.fireKey(i, f)) { return nil }
-        return RowAutofix.of(i, newest)
+        let state = RowAutofix.of(i, newest)
+        // The routine's newest sessions all ended without a PR: not "Claude is fixing it", but a warning to look.
+        if autofix?.routineBroken == true, newest?.isLocal != true, case .fixing(let u)? = state { return .noPR(session: u) }
+        return state
     }
 }
