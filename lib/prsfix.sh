@@ -145,8 +145,19 @@ prs_claude_down() {
   [ "$PRS_CLAUDE" != ok ]
 }
 # prs_claude_info: the account now, with the last probe's limits when it was the same account.
+# prs_claude_auth_kept: the same, asked at most once a minute: every `prs --json` of the app asked the CLI again (up to
+# 10 s). Kept per account folder, so `prs claude use` shows at once.
+prs_claude_auth_kept() {
+  local f="$CONFIG_DIR/claude-auth-kept.json" now a k="${CLAUDE_CONFIG_DIR:-}"
+  [ -z "${PRS_CLAUDE_EMAIL+x}" ] || { prs_claude_auth; return; }
+  now="$(prs_now)"
+  a="$(jq -ce --arg k "$k" --argjson now "$now" 'select(.dir == $k and .at > $now - 60 and .at <= $now) | .auth' "$f" 2>/dev/null)" && { printf '%s\n' "$a"; return 0; }
+  a="$(prs_claude_auth)"
+  [ "$a" = '{}' ] || jq -nc --arg k "$k" --argjson now "$now" --argjson a "$a" '{dir:$k, at:$now, auth:$a}' | atomic_write "$f" 2>/dev/null || true
+  printf '%s\n' "$a"
+}
 prs_claude_info() {
-  local auth; auth="$(prs_claude_auth)"
+  local auth; auth="$(prs_claude_auth_kept)"
   jq -c --argjson a "$auth" -n --slurpfile f <(cat "$(prs_claude_file)" 2>/dev/null || echo '{}') '
     ($f[0] // {}) as $p | ($a.email // "") as $e | ($e != "" and $p.email == $e) as $same
     | {email: $e, plan: ($a.plan // ""), signedIn: ($e != ""), down: ($same and $p.ok == false),

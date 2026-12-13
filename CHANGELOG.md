@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: faster reads: `secrets`, `risk`, watched repos, Claude accounts, CI in `health`, certificates in `domains` and the session files are asked together or only for the project; `prs` keeps the Claude account for a minute.
 - Left-behind work: stashes, other branches and repos without a remote are listed; the rescue also refuses `*.env`, service-account and keystore files and quoted `apiKey:`-style values, shows why a push failed, warns on unknown visibility and treats `perRun`/`perDay` 0 as no limit. Folders are scanned in parallel.
 
 - Disk: the free-space trend no longer warns after a cleanup (median of daily changes, three days of data, no forecast while more is free than a week ago); installers count from when they arrived and never inside a git repo, app leftovers stay when Spotlight fails, unreadable Mail downloads are reported; the map lists the biggest files and marks timeouts; dupes cache hashes, mark timeouts and can become APFS clones (`dupes --clone`); date suffixes are no checkpoints and hard links no duplicates; `disk putback` brings back what went to the Trash.
