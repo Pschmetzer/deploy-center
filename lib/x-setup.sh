@@ -22,11 +22,11 @@ setup_steps() {
   if [ "$(jq -r '.jq // false' <<<"$d")" != true ]; then setup_row tools todo "Tools" "jq is missing (everything needs it)" "brew install jq" jq
   elif [ "$(jq -r '.githubCli // false' <<<"$d")" != true ]; then setup_row tools todo "Tools" "the GitHub CLI is missing: without it nothing knows what waits" "brew install gh && gh auth login" gh
   elif [ "$(jq -r '.githubLoggedIn // false' <<<"$d")" != true ]; then setup_row tools todo "Tools" "gh is not logged in: without it nothing knows what waits" "gh auth login" gh-login
-  else setup_row tools done "Tools" "jq and the GitHub CLI are there and logged in"; fi
+  else setup_row tools "done" "Tools" "jq and the GitHub CLI are there and logged in"; fi
   # 2. a platform
   n="$(jq -r '[(if .vercelLoggedIn == true then "Vercel" else empty end), (if .renderKeyOk == true or (.renderKeyOk == null and .renderKey == true) then "Render" else empty end),
       ((.providers // {}) | to_entries[] | select(.key != "vercel" and .key != "render" and .value.keyOk == true) | .key)] | unique | join(", ")' <<<"$d" 2>/dev/null)" || n=""
-  if [ -n "$n" ]; then setup_row platform done "A platform" "connected: $n" "" "$n"
+  if [ -n "$n" ]; then setup_row platform "done" "A platform" "connected: $n" "" "$n"
   else setup_row platform todo "A platform" "no platform is connected yet" "vercel login   (or: deploys render set-key, deploys providers)"; fi
   # 3. auto-deploy off
   if [ -n "$off" ]; then setup_row autodeploy unknown "Auto-deploy off" "not asked (--offline)" "deploys list --auto" offline
@@ -34,26 +34,26 @@ setup_steps() {
   else
     w="$("$SELF" list --auto --json 2>/dev/null | jq -r 'if type == "array" then length else "?" end' 2>/dev/null)" || w="?"
     case "$w" in
-      0) setup_row autodeploy done "Auto-deploy off" "no project builds on every push any more" ;;
+      0) setup_row autodeploy "done" "Auto-deploy off" "no project builds on every push any more" ;;
       ''|'?') setup_row autodeploy unknown "Auto-deploy off" "the platforms could not be asked" "deploys list --auto" ;;
       *) setup_row autodeploy todo "Auto-deploy off" "$w project(s) still build on every push" "deploys vercel autodeploy-off --all   (each platform: deploys <platform> autodeploy-off --all)" "$w" ;;
     esac
   fi
   # 4. the guard
   g="$("$SELF" guard status --json 2>/dev/null | jq -r '.enabled // false' 2>/dev/null)" || g=false
-  if [ "$g" = true ]; then setup_row guard done "The guard" "turns auto-deploy off again every 30 minutes where someone turned it on"
+  if [ "$g" = true ]; then setup_row guard "done" "The guard" "turns auto-deploy off again every 30 minutes where someone turned it on"
   else setup_row guard todo "The guard" "off: a teammate or a dashboard click can turn auto-deploy on again unnoticed" "deploys guard schedule on"; fi
   # 5. a first deploy by hand
   jf="$(journal_file)"
   if [ -s "$jf" ] && jq -e 'select(.result == "live" or .result == "forced")' "$jf" 2>/dev/null | grep -q .; then
-    setup_row first-deploy done "A deploy by hand" "the journal has deploys that went live"
+    setup_row first-deploy "done" "A deploy by hand" "the journal has deploys that went live"
   else setup_row first-deploy todo "A deploy by hand" "nothing went live from here yet: see what waits, then deploy it" "deploys deploy-changed   (shows the list; add --yes to start it)"; fi
   # 6. a deploy window (yours to choose)
-  if [ -s "$CONFIG_DIR/window.json" ]; then setup_row window done "A deploy window" "window.json says when deploys are closed"
+  if [ -s "$CONFIG_DIR/window.json" ]; then setup_row window "done" "A deploy window" "window.json says when deploys are closed"
   else setup_row window optional "A deploy window" "up to you: close deploys at times nobody watches (Friday afternoon, the night)" "deploys freeze add fri 15:00"; fi
   # 7. a daily deploy (yours to choose)
   s="$("$SELF" schedule status --json 2>/dev/null | jq -r '(.scheduled // false) or (.every.scheduled // false)' 2>/dev/null)" || s=false
-  if [ "$s" = true ]; then setup_row schedule done "A daily deploy" "deploy-changed runs by itself on your schedule"
+  if [ "$s" = true ]; then setup_row schedule "done" "A daily deploy" "deploy-changed runs by itself on your schedule"
   else setup_row schedule optional "A daily deploy" "up to you: deploy what changed once a day without a click (off by default)" "deploys schedule daily 09:00 --when-green"; fi
 }
 

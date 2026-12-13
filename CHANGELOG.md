@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `changed` and `idle` go by when the live deploy was made (`liveAt`, now read on Render, Netlify, Cloudflare, Amplify, Coolify and DigitalOcean), not by a newer failed attempt.
+- Guard: `autodeploy allow` refuses Netlify again (switching it on there only removes the build hook; the ignore rule in netlify.toml still skips pushes), so an allowance never does nothing.
 - Contributors: `scripts/precheck.sh` also runs the workflow, script-flag, build and missing-text checks; the personal-data check finds a home folder at the end of a path and an address next to an allowed one; the bash 3.2 and secrets checks see `declare -g`, `${x:0:-1}`, headers on continuation lines or in variables and `wget --header`; the site checks follow `srcset`; several tests no longer depend on the hour, the day or a real `launchctl`.
 - Speed mode: repos whose pull requests wait longest go to the workers first; one notification says what was merged, started and left when the backlog is worked off or speed is switched off; `speed deploy-now` ships what waits without a merge first; `prs-usage` shows Claude runs and tokens of the conflict fixes per repo.
 - Website: better accessibility found with axe: links in running text on the home page are underlined, the orange "soon" tag and the docs download button have enough contrast, landmarks have names of their own, German docs pages name their tables and code blocks in German, and empty table headers are no longer headers.

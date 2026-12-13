@@ -1032,7 +1032,9 @@ CHANGED_RULE='map(. + {building: (.phase == "queued" or .phase == "building")})
   and (.building | not) and (.fetchError == null)
   # The branch is behind what is live (live came from newer commits): deploying it would go back.
   and (.compareStatus != "behind")
-  and (if .lastSha and .headSha then .lastSha != .headSha else (.headAt // 0) > (.lastAt // 0) end))})'
+  # Without commits to compare, the time of what is live (liveAt), not of the newest attempt: a failed later attempt
+  # must not make the head look deployed.
+  and (if .lastSha and .headSha then .lastSha != .headSha else (.headAt // 0) > (.liveAt // .lastAt // 0) end))})'
 
 # Projects without a git repo to compare with: a service built from an image, or a repo on a host
 # deploys cannot read (Bitbucket). noRepo says why; null for every other project. Such a project
@@ -2568,7 +2570,8 @@ ad_list_render() { render_services | jq '[.[] | {name, id, auto:('"$(render_auto
 ad_list_any() { ( "${1}_json" ) | jq '[.[] | {name, id:(.id // .name), auto:(.auto == true)}]'; }
 ad_list() { if declare -F "ad_list_$1" >/dev/null; then "ad_list_$1"; else ad_list_any "$1"; fi; }
 # Whether auto-deploy of <p> can be switched on again from here (Netlify has no such switch).
-ad_can_on() { case "$1" in vercel|render) return 0 ;; esac; declare -F "${1}_on" >/dev/null; }
+# Netlify's _on only takes the build hook away: its ignore rule in netlify.toml still skips every push.
+ad_can_on() { case "$1" in vercel|render) return 0 ;; netlify) return 1 ;; esac; declare -F "${1}_on" >/dev/null; }
 ad_off() {
   case "$1" in
     vercel) vercel_off_one "$2" ;;
@@ -4864,7 +4867,7 @@ case "${1:-} ${2:-}" in
     done
     rc=0; all="$(all_json)" || rc=$?
     idle="$(echo "$all" | jq -c --argjson d "$idays" --argjson now "$(date +%s)" '
-      map(select((.paused // false) | not)) | map({platform, name, lastAt, days:(if .lastAt then (($now - .lastAt) / 86400 | floor) else null end)})
+      map(select((.paused // false) | not)) | map({platform, name, lastAt:(.liveAt // .lastAt), days:((.liveAt // .lastAt) as $l | if $l then (($now - $l) / 86400 | floor) else null end)})
       | map(select(.days == null or .days >= $d)) | sort_by(-(.days // 1e9))')"
     if [ "$json" = 1 ]; then echo "$idle"; exit "$rc"; fi
     if [ "$(echo "$idle" | jq length)" = 0 ]; then echo "No project has been idle for $idays days or more."; exit "$rc"; fi
