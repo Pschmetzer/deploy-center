@@ -692,5 +692,14 @@ var live33 = named("shop"); live33.liveAt = since33
 check(Spoken.liveToday([live33], now: since33).contains("shop") && !Spoken.liveToday([live33], now: since33, hideNames: true).contains("shop")
       && !Spoken.liveToday([live33], now: since33.addingTimeInterval(3 * 86400)).contains("shop"), "live today: today only, names hidden behind the lock")
 
+// Hide names: a stable stand-in per project, apart for different projects, never the real name.
+let maskA = NameMask.alias("vercel/prj_1"), maskB = NameMask.alias("render/srv-2")
+check(maskA == NameMask.alias("vercel/prj_1") && maskA != maskB && maskA.count == maskB.count, "hide names: one stand-in per key, the same every time")
+UserDefaults.standard.set(true, forKey: "maskNames")
+var masked = PhoneProject(provider: .vercel, id: "prj_1", name: "shop"); masked.domain = "shop.example.com"
+check(masked.shownName != "shop" && !masked.shownName.contains("shop") && masked.shownDomain == nil, "hide names: name and domain are hidden")
+UserDefaults.standard.removeObject(forKey: "maskNames")
+check(masked.shownName == "shop" && masked.shownDomain == "shop.example.com", "hide names: off shows the real name")
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
