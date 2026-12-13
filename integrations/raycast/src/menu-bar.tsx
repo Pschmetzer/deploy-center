@@ -17,6 +17,7 @@ export default function MenuBar() {
   const bits = [
     waiting.length ? String(waiting.length) : "",
     failed.length ? `${failed.length} ✗` : "",
+    building.length ? `${building.length} ⚒` : "",
     data?.warning ? "!" : "",
   ].filter(Boolean);
   const title = error ? "!" : bits.length ? bits.join(" ") : undefined;
@@ -66,7 +67,14 @@ export default function MenuBar() {
             icon={Icon.Clock}
             title={p.name}
             subtitle={platformLabel(p.platform)}
-            onAction={openWaiting}
+            tooltip="Show this project with its changes and Deploy"
+            onAction={() =>
+              launchCommand({
+                name: "waiting-deploys",
+                type: LaunchType.UserInitiated,
+                context: { select: `${p.platform}/${p.name}` },
+              })
+            }
           />
         ))}
       </MenuBarExtra.Section>
