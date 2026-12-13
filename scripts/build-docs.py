@@ -475,6 +475,10 @@ def page_list():
     return pages
 
 
+# German twins that do not follow the <NAME>.de.md rule: the German original of NUMBERS.md and the German SAVINGS.md.
+DE_TWIN = {"docs/NUMBERS.md": "docs/ZAHLEN.md", "docs/SAVINGS.md": "docs/ERSPARNIS.md"}
+
+
 def german_pages(pages):
     """A German twin for every docs page that has a <NAME>.de.md next to it (docs/, integrations/, examples/, and the two
     READMEs at the root):
@@ -484,7 +488,7 @@ def german_pages(pages):
         if not (p.source.startswith(("docs/", "integrations/", "examples/")) or p.source in ("README.md", "README-CLI.md")) \
                 or not p.source.endswith(".md") or p.source.endswith(".de.md"):
             continue
-        de = p.source[:-3] + ".de.md"
+        de = DE_TWIN.get(p.source, p.source[:-3] + ".de.md")
         if not os.path.isfile(os.path.join(ROOT, de)):
             continue
         q = Page(p.slug, p.label, GROUPS_DE.get(p.group, p.group), de, "")
@@ -496,6 +500,7 @@ def german_pages(pages):
 
 # Hand-written descriptions of the German pages (what a search result shows); a page not listed here takes its first paragraph.
 DESC_DE = {
+    "savings": "Mit deploys simulate die Kosten von Auto-Deploy schätzen und mit deploys ledger anzeigen, was bisher gespart wurde.",
     "integrations/hooks": "Ein git-pre-push-Hook, der warnt, wie viele Builds ein Push bei Projekten starten würde, die noch bei jedem Push deployen.",
     "integrations/vercel-shim": "Ein kleines vercel vor der echten CLI, das das Token aus dem Schlüsselbund weitergibt: Eine abgelaufene Anmeldung öffnet keinen Browser mehr.",
     "integrations/badge": "SVG-Status-Badges je Projekt (deployt vor 3 Tagen, 4 Commits warten) und Badges für Fehlerquote, Ersparnis und letzten Deploy. Ohne Server.",
@@ -723,7 +728,7 @@ def build_pages(pages):
         if not p.description:
             paras = [re.sub(r"<[^>]+>", "", html.unescape(x)) for x in re.findall(r"<p>(.*?)</p>", p.body, re.S)]
             if p.lang == "de":  # the first paragraph is the note that this is the German version
-                paras = [x for x in paras if not x.startswith("Die deutsche Fassung") and not x.startswith("Eine kurze deutsche")] or paras
+                paras = [x for x in paras if not x.startswith("Die deutsche Fassung") and not x.startswith("Deutsche Fassung") and not x.startswith("Eine kurze deutsche")] or paras
             p.description = DESC_DE.get(p.slug) or (paras[0] if paras else p.title)
             if p.lang == "de" and len(p.description) > 160:
                 p.description = p.description[:157].rsplit(" ", 1)[0].rstrip(" ,;:.") + "…"
