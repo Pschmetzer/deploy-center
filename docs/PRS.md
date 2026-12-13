@@ -23,6 +23,7 @@ deploys prs allow acme/web           # only these repos (empty: all of them)
 deploys prs deny acme/legacy         # never these
 deploys prs set perRun 2             # caps: resolves per pass, per day (perDay), merges per pass (mergesPerRun); 0 = no cap
 deploys prs set cloudResolve on      # what fails here goes to a Claude routine (off by default; see below)
+deploys prs-usage [--days 7] [--json] # Claude runs and tokens of the conflict fixes per repo (JSON: also the cost the CLI names)
 ```
 
 One GraphQL search, `is:pr is:open author:@me`, covers every repository, so nothing has to be set up first. It reads

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docs: the pull request page lists `deploys prs-usage`, which shows the Claude runs and tokens of the conflict fixes per repo (English and German).
 - Website: a guide to using deploys in scripts (exit codes per command, `--json` with jq, checks that fail on purpose), in English and German.
 - Website: a guide to exporting the deploy journal and Vercel costs to a spreadsheet with `deploys export` (CSV or JSON, fixed columns, masked secrets), in English and German.
 - Website: the guide to moving to a new Mac uses `deploys settings export` and `import` (all 28 settings files, with `settings diff`), and `config export` only for the remembered Vercel repos.
