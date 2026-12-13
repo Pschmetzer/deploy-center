@@ -126,6 +126,7 @@ deploys lock api "Migration läuft"      # ein Projekt für Starts sperren, bis 
 deploys compare shop-staging shop-prod   # zwei Projekte nebeneinander: Branch, Live-Commit, Status, Alter; Unterschiede markiert (nur lesend, --json)
 deploys notes mein-projekt              # dasselbe als Release-Notes (Markdown)
 deploys history mein-projekt [n]        # die letzten n Deploys
+deploys history mein-projekt 30 --failed   # nur die fehlgeschlagenen unter den letzten 30
 deploys costs [tage]                    # Vercel-Kosten pro Tag (nur Vercel)
 deploys simulate [--days 30]            # Schätzung: Auto-Deploy einen Monat vs. einmal am Tag (siehe ERSPARNIS.md)
 deploys ledger                          # Schätzung: gesparte Builds und Geld seit Auto-Deploy aus ist

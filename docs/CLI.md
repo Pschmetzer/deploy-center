@@ -258,6 +258,7 @@ deploys control limit xcodebuild 60     # a Bash call whose command contains the
 deploys control count [--json]         # only the numbers: "2 live · 1 stuck · 1 waiting" for a status bar or tmux; --json: live, working, waiting, asking, stuck, pending
 deploys notes my-project                # the same as release notes (Markdown)
 deploys history my-project [n]          # the last n deploys
+deploys history my-project 30 --failed  # only the failed ones among the last 30
 deploys logs my-project [lines] [--follow]  # the end of the newest build log; --follow reads it again (DEPLOYS_FOLLOW_EVERY) until the build ends
 deploys rollback my-project [<id>]      # production back to the deploy before, on whichever platform it is on (asks first; --yes in scripts)
 deploys rollback my-project --dry-run   # which deploy that would be (id, commit, age, whether it was live) and what is live now; rolls nothing back, allowed in observer mode (--json)
