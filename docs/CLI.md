@@ -128,6 +128,7 @@ deploys logs my-project                 # the end of the newest build log, keys 
 deploys logs my-project 200 --id <deploy>   # the log of that deploy instead of the newest, 200 lines
 deploys logs my-project 500 --grep error    # only the lines with that text (case does not count; searched after masking); exit 1: none
 deploys open my-project [--dashboard] [--print]   # the site, or its page at the platform; --print only writes the address
+deploys open my-project --repo          # the repository it deploys from (GitHub or GitLab)
 deploys ignore my-project               # leave it out of changed / deploy-changed
 deploys snooze my-project 2d            # leave it out of changed / deploy-changed for 30m, 6h, 2d (at most 30 days); back by itself (--undo, --list, --json)
 deploys snooze my-project --until 2026-12-14T07:30   # the same until a fixed local time (a day alone: 00:00)

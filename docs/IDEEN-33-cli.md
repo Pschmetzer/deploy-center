@@ -9,7 +9,7 @@ Status: **PR** = umgesetzt, **offen** = noch nicht.
 1. `deploys window next [--json]`: wann schließt (oder öffnet) das Deploy-Fenster das nächste Mal. Beleg: `deploys window --help` kennt nur jetzt und `test`; die Rechnung steckt nur in `lib/x-handover.sh`. Status: PR (`feat/cli33-window-next`).
 2. `deploys history <p> --failed`: nur die fehlgeschlagenen Deploys. Beleg: `deploys history --help` kennt nur `[n]` und `--json`. Status: PR (`feat/cli33-history-failed`).
 3. `deploys logs <p> --grep <text>`: nur die Zeilen des Logs, die passen. Beleg: `--grep` gibt es nur bei `timeline` (`grep -rn -- --grep deploys lib/`). Status: PR (`feat/cli33-logs-grep`).
-4. `deploys open <p> --repo`: die Seite des Repositories statt der Website. Beleg: `deploys open --help` kennt nur `--dashboard` und `--print`. Status: offen.
+4. `deploys open <p> --repo`: die Seite des Repositories statt der Website. Beleg: `deploys open --help` kennt nur `--dashboard` und `--print`. Status: PR (`feat/cli33-open-repo`).
 5. `deploys list --repo <owner/repo>`: welche Projekte aus diesem Repo deployen. Beleg: `deploys list --help` filtert nur nach Plattform und auto/manuell. Status: offen.
 6. `deploys outages --open`: nur die Ausfälle, die noch dauern. Beleg: `deploys outages` kennt `--days --project --limit --csv --json`. Status: offen.
 
