@@ -97,7 +97,7 @@ x_shipped_main() {
     esac
     shift
   done
-  [ "$days" -le 366 ] || die "--days: 366 at most"
+  [ "$days" -le 366 ] || die_usage "--days: 366 at most"
   jf="$(journal_file)"; now="${DEPLOYS_NOW:-$(date +%s)}"; [ -s "$jf" ] || jf=/dev/null
   if [ "${json:-0}" = 1 ]; then shipped_from "$now" "$days" "$project" < "$jf" | jq .; return; fi
   shipped_from "$now" "$days" "$project" < "$jf" | jq -r '

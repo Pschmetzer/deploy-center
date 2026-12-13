@@ -69,8 +69,8 @@ x_besttime_main() {
     esac
     shift
   done
-  [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die "--days: 3650 at most"
-  [ "${#min}" -le 6 ] || die "--min: too large"
+  [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
+  [ "${#min}" -le 6 ] || die_usage "--min: too large"
   local tz=""
   jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   if [ -f "$WINDOW" ]; then

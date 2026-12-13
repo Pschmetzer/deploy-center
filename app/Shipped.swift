@@ -149,16 +149,22 @@ struct ShippedSection: View {
 /// The header line "today N PRs merged · M live". Asked every 15 minutes; the script caches the count.
 struct MergesHeadline: View {
     @ObservedObject var store: Store
+    /// A click on the difference between merged and live: the projects that still wait.
+    var showWaiting: () -> Void = {}
     @State private var merged: Int?
     @State private var live = 0
 
     var body: some View {
         Group {
             if let merged {
+                Button(action: showWaiting) {
                 Text(L("today \(merged) PRs merged · \(live) live", "heute \(merged) PRs gemergt · \(live) live"))
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
                     .help(L("Merged: GitHub's search over the owners of your projects (UTC day). Live: pull requests in a deploy that is live.",
                             "Gemergt: GitHub-Suche über die Owner deiner Projekte (UTC-Tag). Live: Pull Requests in einem Deploy, der live ist."))
+                }
+                .buttonStyle(.plain).disabled(merged <= live)
+                .accessibilityHint(L("Shows the projects with changes that are not live", "Zeigt die Projekte mit Änderungen, die noch nicht live sind"))
             }
         }
         .task {

@@ -71,7 +71,7 @@ export_main() {
     esac
     shift
   done
-  [ "$days" -le 3650 ] || die "--days: 3650 at most"
+  [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   [ "$what" != all ] || [ "$fmt" = json ] || [ -n "$out" ] || die "csv with --what all is two files: give a folder with --out"
   jf="$(journal_file)"; now="$(date +%s)"; rows='[]'; costs='{"rows":[],"reason":null}'
   if [ "$what" != costs ]; then

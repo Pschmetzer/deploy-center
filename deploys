@@ -4329,7 +4329,7 @@ case "${1:-} ${2:-}" in
         --since) since="$(duration_s "${2:-}")" || die_usage "--since takes a time like 1d, 12h or 30m"; [ "$since" -gt 0 ] || die_usage "--since takes a time like 1d, 12h or 30m"; shift ;;
         --only) [ -n "${2:-}" ] || die_usage "--only takes a project name"; safe_name "$2"; only+=("$2"); shift ;;
         --exclude) [ -n "${2:-}" ] || die_usage "--exclude takes a project name"; safe_name "$2"; excl+=("$2"); shift ;;
-        --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die "--platform: \"$2\" is not a platform here"; platf="$2"; shift ;;
+        --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die_usage "--platform: \"$2\" is not a platform here"; platf="$2"; shift ;;
         --max) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--max takes a number of projects, 1 or more" ;; esac; maxn="$2"; shift ;;
         *) die "Unknown option $1. Usage: deploys plan [--when-green] [--skip-failed] [--only-green-risk] [--since 1d] [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>] [--json]" ;;
       esac
@@ -4382,7 +4382,7 @@ case "${1:-} ${2:-}" in
         --between) between_valid "${2:-}" || die_usage "--between takes two local times like 03:00-05:00"; betw="$2"; shift ;;
         --only) [ -n "${2:-}" ] || die_usage "--only takes a project name"; safe_name "$2"; only+=("$2"); shift ;;
         --exclude) [ -n "${2:-}" ] || die_usage "--exclude takes a project name"; safe_name "$2"; excl+=("$2"); shift ;;
-        --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die "--platform: \"$2\" is not a platform here"; platf="$2"; shift ;;
+        --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die_usage "--platform: \"$2\" is not a platform here"; platf="$2"; shift ;;
         --max) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--max takes a number of projects, 1 or more" ;; esac; maxn="$2"; shift ;;
         --wait-for-window) wfw="$(duration_s "${2:-}")" || die_usage "--wait-for-window takes a time like 3h, 90m or 30m"; shift ;;
         --wait) maxw="$(duration_s "${2:-}")" || die_usage "--wait takes a time like 30m, 90s or 1h"; shift ;;
@@ -4802,7 +4802,7 @@ case "${1:-} ${2:-}" in
     lplat=""; lauto=""; lrepo=""; lfmt=table; shift
     while [ $# -gt 0 ]; do
       case "$1" in
-        --platform) is_provider "${2:-}" || die "--platform: \"${2:-}\" is not a platform here (deploys providers)"; lplat="$2"; shift ;;
+        --platform) is_provider "${2:-}" || die_usage "--platform: \"${2:-}\" is not a platform here (deploys providers)"; lplat="$2"; shift ;;
         --repo) lrepo="${2:-}"; case "$lrepo" in */*) ;; *) die_usage "--repo takes owner/name" ;; esac; shift ;;
         --auto) lauto=auto ;;
         --manual) lauto=manual ;;

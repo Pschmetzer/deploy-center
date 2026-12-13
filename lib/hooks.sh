@@ -77,7 +77,7 @@ PC
 
 hooks_install() {  # hooks_install <repo> [pre-push|pre-commit]; HOOKS_YES=1 for a global core.hooksPath
   local repo="$1" kind="${2:-pre-push}" src d scope hp
-  case "$kind" in pre-push|pre-commit) ;; *) die "--hook is pre-push or pre-commit" ;; esac
+  case "$kind" in pre-push|pre-commit) ;; *) die_usage "--hook is pre-push or pre-commit" ;; esac
   if [ "$kind" = pre-commit ]; then src="$(mktemp)"; hooks_precommit_script > "$src"; trap_fn exit_rm "$src"
   else src="$(hooks_source)" || die "integrations/hooks/pre-push is not next to deploys. Install from a checkout or the CLI tarball, or set DEPLOYS_DIR."; fi
   d="$(hooks_dir "$repo")" || die "$repo is no git repo."
@@ -146,7 +146,7 @@ HOOK
 
 hooks_uninstall() {  # hooks_uninstall <repo> [pre-push|pre-commit]
   local repo="$1" kind="${2:-pre-push}" d; d="$(hooks_dir "$repo")" || die "$repo is no git repo."
-  case "$kind" in pre-push|pre-commit) ;; *) die "--hook is pre-push or pre-commit" ;; esac
+  case "$kind" in pre-push|pre-commit) ;; *) die_usage "--hook is pre-push or pre-commit" ;; esac
   if ! hooks_ours "$d/$kind"; then
     [ ! -e "$d/$kind.deploys" ] || rm -f "$d/$kind.deploys"
     echo "No $kind from deploys hooks install here: nothing to remove."; return 0
