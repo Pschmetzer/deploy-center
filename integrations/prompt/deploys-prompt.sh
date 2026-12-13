@@ -5,6 +5,7 @@
 #   integrations/prompt/deploys-prompt.sh             the segment from the cache, at once; refreshes it in the background when old
 #   integrations/prompt/deploys-prompt.sh --refresh   read the CLI now, write the cache, print the segment
 #   integrations/prompt/deploys-prompt.sh --tmux      the same with tmux colours (#[fg=red] when something failed)
+#   integrations/prompt/deploys-prompt.sh --waybar    one JSON line for a Waybar custom module: text, tooltip, class
 #
 # A prompt runs this at every Enter, so it never waits for the network: it prints what the last refresh found and, when
 # that is older than DEPLOYS_PROMPT_TTL seconds (default 300), starts one refresh in the background. The refresh reads
@@ -13,6 +14,7 @@
 # Env: DEPLOYS             the CLI (default: the app bundle, then deploys on PATH)
 #      DEPLOYS_PROMPT_TTL  seconds before the cache counts as old (default 300)
 #      DEPLOYS_PROMPT_DIR  where the cache lives (default: ${XDG_CACHE_HOME:-~/.cache}/deploy-center)
+#      DEPLOYS_LANG        de: the --waybar tooltip in German
 set -uo pipefail
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 
@@ -21,7 +23,8 @@ for a in "$@"; do
   case "$a" in
     --refresh) refresh=true ;;
     --tmux) mode=tmux ;;
-    -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --waybar) mode=waybar ;;
+    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "deploys-prompt: unknown option $a" >&2; exit 2 ;;
   esac
 done
@@ -61,6 +64,7 @@ do_refresh() {
 }
 
 segment() {
+  if [ "$mode" = waybar ]; then waybar; return 0; fi
   [ -f "$cache" ] || return 0
   jq -r --arg mode "$mode" '
     . as $c
@@ -70,6 +74,31 @@ segment() {
     | if $s == "" then empty
       elif $mode == "tmux" then (if $c.failed > 0 then "#[fg=red]\($s)#[default]" else $s end)
       else $s end' "$cache" 2>/dev/null
+}
+
+# Waybar's custom module with "return-type": "json": always one line. An empty text hides the module; the class
+# (failed, building, waiting, live, unknown) is for CSS (#custom-deploys.failed).
+waybar() {
+  local de=false
+  case "${DEPLOYS_LANG:-}" in de*) de=true ;; esac
+  if [ ! -f "$cache" ]; then
+    if $de; then echo '{"text":"","tooltip":"Deploy Center: noch nicht gelesen","class":"unknown"}'
+    else echo '{"text":"","tooltip":"Deploy Center: not read yet","class":"unknown"}'; fi
+    return 0
+  fi
+  jq -c --argjson de "$de" '
+    def w(en; de): if $de then de else en end;
+    [ (if .failed > 0 then "✗\(.failed)" else empty end),
+      (if .building > 0 then "⚙\(.building)" else empty end),
+      (if .waiting > 0 then "⏳\(.waiting)" else empty end) ] as $p
+    | [ (if .failed > 0 then "\(.failed) " + w("failed"; "fehlgeschlagen") else empty end),
+        (if .building > 0 then "\(.building) " + w("building"; "baut") else empty end),
+        (if .waiting > 0 then "\(.waiting) " + w("waiting"; "warten") else empty end) ] as $t
+    | {text: ($p | join(" ")),
+       tooltip: ("Deploy Center: " + (if ($t | length) == 0 then w("everything is live"; "alles ist live") else ($t | join(", ")) end)
+                 + (if .known == false then w(" (waiting not read)"; " (Wartendes nicht gelesen)") else "" end)),
+       class: (if .failed > 0 then "failed" elif .building > 0 then "building" elif .waiting > 0 then "waiting" else "live" end)}' "$cache" 2>/dev/null \
+    || echo '{"text":"","class":"unknown"}'
 }
 
 if $refresh; then

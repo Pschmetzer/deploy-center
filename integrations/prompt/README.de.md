@@ -60,6 +60,28 @@ set -g status-right '#(~/.local/bin/deploys-prompt.sh --tmux) %H:%M'
 set -g status-interval 60
 ```
 
+## Waybar, Polybar und i3blocks (Linux)
+
+Die CLI läuft auch unter Linux. Für Waybar gibt `--waybar` eine JSON-Zeile aus: die Zahlen als `text`, einen Tooltip in
+Worten und eine `class` (`failed`, `building`, `waiting`, `live`, `unknown`) zum Einfärben. Solange alles live ist, blendet
+sich das Modul aus.
+
+```json
+"custom/deploys": {
+  "exec": "~/.local/bin/deploys-prompt.sh --waybar",
+  "return-type": "json",
+  "interval": 60
+}
+```
+
+```css
+#custom-deploys.failed { color: #e5534b; }
+```
+
+Polybar (`type = custom/script`, `exec = ~/.local/bin/deploys-prompt.sh`, `interval = 60`) und i3blocks
+(`command=~/.local/bin/deploys-prompt.sh`, `interval=60`) nehmen den einfachen Baustein. Mit `DEPLOYS_LANG=de` ist der
+Tooltip in Waybar deutsch.
+
 ## Einstellungen
 
 | Variable | Was sie tut |
@@ -67,6 +89,7 @@ set -g status-interval 60
 | `DEPLOYS` | Die CLI, die läuft. Standard: die in Deploy Center.app, dann `deploys` im PATH. |
 | `DEPLOYS_PROMPT_TTL` | Sekunden, nach denen der Cache als alt gilt und eine Aktualisierung startet. Standard 300. |
 | `DEPLOYS_PROMPT_DIR` | Wo der Cache (`prompt.json`) liegt. Standard `${XDG_CACHE_HOME:-~/.cache}/deploy-center`. |
+| `DEPLOYS_LANG` | `de`: der Tooltip von `--waybar` auf Deutsch. |
 
 Der Cache enthält nur die drei Zahlen und die Zeit, keine Projektnamen. Eine Aktualisierung, die die Projekte nicht
 lesen kann, schreibt nichts: Der Prompt behält die letzten Zahlen und versucht es beim nächsten Prompt wieder. Zwei
