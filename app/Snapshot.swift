@@ -31,7 +31,7 @@ extension Store {
         let snap = makeSnapshot()
         if let last = Self.lastSnapshot, last.sameContent(as: snap) { return }
         // Only the "Today" part changed (a session, the free memory): reload only that widget.
-        let onlyToday = Self.lastSnapshot.map { var a = $0; a.today = snap.today; return a.sameContent(as: snap) } ?? false
+        let onlyToday = Self.lastSnapshot.map { var a = $0; a.today = snap.today; a.autopilot = snap.autopilot; return a.sameContent(as: snap) } ?? false
         guard let data = try? DeploySnapshot.encoder.encode(snap) else { return }
         Self.lastSnapshot = snap
         // The disk is written off the main thread, in order.
@@ -42,8 +42,10 @@ extension Store {
                 if onlyToday {
                     WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.todayKind)
                     WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.macKind)
+                    WidgetCenter.shared.reloadTimelines(ofKind: DeploySnapshot.backlogKind)
                 }
                 else { WidgetCenter.shared.reloadAllTimelines() }
+                if #available(macOS 26.0, *) { ControlCenter.shared.reloadControls(ofKind: DeploySnapshot.speedControlKind) }
             } catch {
                 Log.write("snapshot: \(error.localizedDescription)")
                 DispatchQueue.main.async { MainActor.assumeIsolated { Self.lastSnapshot = nil } }
@@ -63,10 +65,11 @@ extension Store {
             else if i.failed { status = .failed }
             else if i.hasNewCommits && i.state == .idle { status = .waiting }
             else { continue }
-            let row = DeploySnapshot.Project(name: Demo.mask(i.name), platform: i.platform.rawValue, status: status,
+            var row = DeploySnapshot.Project(name: Demo.mask(i.name), platform: i.platform.rawValue, status: status,
                                              commits: i.pendingCommits ?? 0, prs: i.pendingPRs ?? 0,
                                              since: status == .waiting ? i.oldestPendingAt : (i.startedAt ?? i.lastAt),
                                              message: nil)
+            if status == .failed { row.autofix = autofixOnIt(i) }
             found.append((row, i.headMsg))
         }
         let order: [DeploySnapshot.Project.Status: Int] = [.building: 0, .failed: 1, .waiting: 2]
@@ -84,14 +87,15 @@ extension Store {
         let shown: [DeploySnapshot.Project] = found.prefix(10).map { f in
             let r = f.row
             return DeploySnapshot.Project(name: r.name, platform: r.platform, status: r.status, commits: r.commits, prs: r.prs, since: r.since,
-                                          message: neutral ? nil : f.message.map { Demo.scrub($0, items: all) })
+                                          message: neutral ? nil : f.message.map { Demo.scrub($0, items: all) }, autofix: r.autofix)
         }
         return DeploySnapshot(at: Date(), demo: Demo.on, waitingProjects: w.projects, waitingCommits: w.commits,
                               waitingPRs: w.prs, building: rows.filter { $0.status == .building }.count,
                               failed: rows.filter { $0.status == .failed }.count, byPlatform: Self.counts(rows), saving: snapshotSaving,
                               projects: shown, language: isGerman ? "de" : "en",
                               nextScheduled: Self.nextScheduled(german: isGerman),
-                              today: makeToday(failed: rows.filter { $0.status == .failed }))
+                              today: makeToday(failed: rows.filter { $0.status == .failed }),
+                              autopilot: makeAutopilot())
     }
 
     /// The daily deploy (`deploys schedule daily`): its file and its launchd job. Read only; this starts nothing.

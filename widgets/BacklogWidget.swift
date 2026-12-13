@@ -1,0 +1,107 @@
+// Deploy Center — Widgets (Mac): the "Backlog" widget and the "Speed mode" control. Both only read the
+// autopilot part of the snapshot; a tap opens the app, where the switch is.
+
+#if os(macOS)
+import SwiftUI
+import WidgetKit
+import AppIntents
+
+struct BacklogWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: DeploySnapshot.backlogKind, provider: Provider()) { BacklogWidgetView(entry: $0) }
+            .configurationDisplayName(galleryWords("Backlog", "Rückstau"))
+            .description(galleryWords("Open pull requests, merged today and the speed mode.",
+                                      "Offene Pull Requests, heute gemergt und der Speed-Modus."))
+            .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
+struct BacklogWidgetView: View {
+    @Environment(\.widgetFamily) var family
+    let entry: Entry
+    var body: some View {
+        Group {
+            if let s = entry.snap {
+                BacklogContent(snap: s, date: entry.date, family: family)
+            } else {
+                NoSnapshotView(problem: entry.problem)
+            }
+        }
+        .environment(\.words, Words(entry.snap))
+        .containerBackground(.fill.tertiary, for: .widget)
+        .widgetURL(URL(string: "deploycenter://"))
+    }
+}
+
+struct BacklogContent: View {
+    let snap: DeploySnapshot
+    let date: Date
+    let family: WidgetFamily
+    @Environment(\.words) private var w
+    var body: some View {
+        let a = snap.autopilot
+        VStack(alignment: .leading, spacing: 4) {
+            Header(snap: snap, date: date, compact: true)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(a?.openPRs.map(String.init) ?? "–").font(.largeTitle.weight(.bold).monospacedDigit()).contentTransition(.numericText())
+                Text(w("open PRs", "offene PRs")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Text(line(a)).font(.caption2).foregroundStyle(.secondary).lineLimit(family == .systemSmall ? 2 : 1).minimumScaleFactor(0.7)
+            if family == .systemMedium, let t = a?.trend { TrendLine(values: t).frame(height: 28).accessibilityHidden(true) }
+            Spacer(minLength: 0)
+            if a?.claudeLimited == true {
+                Label(w("Claude at its limit", "Claude am Limit"), systemImage: "hourglass").font(.caption2.weight(.semibold)).warnText().lineLimit(1)
+            } else if let on = a?.speedOn {
+                Label(on ? w("Speed mode on", "Speed-Modus an") : w("Speed mode off", "Speed-Modus aus"),
+                      systemImage: on ? "bolt.fill" : "bolt.slash").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityElement(children: .combine)
+    }
+    private func line(_ a: DeploySnapshot.Autopilot?) -> String {
+        guard let a else { return w("Open Deploy Center to read the pull requests.", "Öffne Deploy Center, um die Pull Requests zu lesen.") }
+        var parts = [w("\(a.mergedToday(at: date).map(String.init) ?? "–") merged today", "\(a.mergedToday(at: date).map(String.init) ?? "–") heute gemergt")]
+        if let c = a.conflicts, c > 0 { parts.append(w.n(c, ("conflict", "Konflikt"), ("conflicts", "Konflikte"))) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// The backlog of the last hours as a line; the lowest value is zero, so a falling line means less to do.
+struct TrendLine: View {
+    let values: [Int]
+    var body: some View {
+        GeometryReader { g in
+            let top = CGFloat(max(values.max() ?? 1, 1)), step = g.size.width / CGFloat(max(values.count - 1, 1))
+            Path { p in
+                for (i, v) in values.enumerated() {
+                    let point = CGPoint(x: CGFloat(i) * step, y: g.size.height * (1 - CGFloat(v) / top))
+                    if i == 0 { p.move(to: point) } else { p.addLine(to: point) }
+                }
+            }
+            .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+        }
+    }
+}
+
+/// Control Center (macOS 26): whether speed mode is on. A tap only opens the app; the switch there asks first.
+@available(macOS 26.0, *)
+struct SpeedControl: ControlWidget {
+    struct Value: ControlValueProvider {
+        /// nil: not known.
+        var previewValue: Bool? { true }
+        func currentValue() async throws -> Bool? { DeploySnapshot.read()?.autopilot?.speedOn }
+    }
+    var body: some ControlWidgetConfiguration {
+        let w = Words(DeploySnapshot.read())
+        return StaticControlConfiguration(kind: DeploySnapshot.speedControlKind, provider: Value()) { on in
+            ControlWidgetButton(action: OpenURLIntent(URL(string: "deploycenter://")!)) {
+                Label(on == true ? w("Speed mode on", "Speed-Modus an") : on == false ? w("Speed mode off", "Speed-Modus aus") : w("Speed mode", "Speed-Modus"),
+                      systemImage: on == true ? "bolt.fill" : "bolt.slash")
+            }
+        }
+        .displayName(LocalizedStringResource(String.LocalizationValue(w("Speed mode", "Speed-Modus"))))
+        .description(LocalizedStringResource(String.LocalizationValue(w("Shows whether speed mode is on; opens Deploy Center.", "Zeigt, ob der Speed-Modus an ist; öffnet Deploy Center."))))
+    }
+}
+#endif
