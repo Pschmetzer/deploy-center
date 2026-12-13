@@ -192,6 +192,27 @@ cleanup() {
 trap 'cleanup; exit 143' TERM
 trap 'cleanup; exit 130' INT
 trap 'cleanup' EXIT
+# daily and weekly jobs keep the day of their last run in a file, so a restart after their time does not run them again
+# (notify would post twice). One line per job: the job as written, a tab, the day. Not writable: kept in memory only.
+lastfile="${DEPLOYS_SCHEDULER_STATE:-${DEPLOYS_CONFIG:-$(dirname "$jobs")}/scheduler-last}"
+job_key() { printf '%s %s %s %s' "${kinds[$1]}" "${specs[$1]}" "${outs[$1]}" "${cmds[$1]}"; }
+if [ "$once" = 0 ] && [ -f "$lastfile" ]; then
+  i=0
+  while [ "$i" -lt "$n" ]; do
+    if [ "${kinds[$i]}" != every ]; then
+      d="$(K="$(job_key "$i")" awk -F '\t' '$1 == ENVIRON["K"] { d = $2 } END { print d }' "$lastfile" 2>/dev/null || true)"
+      case "$d" in ''|*[!0-9]*) ;; *) lasts[i]="$d" ;; esac
+    fi
+    i=$((i + 1))
+  done
+fi
+save_lasts() {
+  local i=0 t="$lastfile.$$"
+  { while [ "$i" -lt "$n" ]; do
+      [ "${kinds[$i]}" = every ] || [ "${lasts[$i]}" = 0 ] || printf '%s\t%s\n' "$(job_key "$i")" "${lasts[$i]}"
+      i=$((i + 1))
+    done } 2>/dev/null > "$t" && mv -f "$t" "$lastfile" 2>/dev/null || rm -f "$t" 2>/dev/null || true
+}
 now="$(clock)"
 if [ "$once" = 1 ]; then
   failed=0; i=0
@@ -211,7 +232,7 @@ while :; do
   i=0
   while [ "$i" -lt "$n" ]; do
     if due "$i" "$now" "$((10#$hhmm))" "$wd" "$day"; then
-      case "${kinds[$i]}" in every) lasts[i]="$now" ;; *) lasts[i]="$day" ;; esac
+      case "${kinds[$i]}" in every) lasts[i]="$now" ;; *) lasts[i]="$day"; save_lasts ;; esac
       run_job "$i" || true
     fi
     i=$((i + 1))

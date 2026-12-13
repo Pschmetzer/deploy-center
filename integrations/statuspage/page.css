@@ -39,4 +39,6 @@ footer{margin-top:2.5rem;border-top:1px solid var(--line);padding-top:1rem}
 .days{list-style:none;margin:.6rem 0 0;padding:0;display:flex;gap:2px;height:1.6rem}
 .days li{flex:1;border-radius:2px;background:var(--line)}
 .days li.ok{background:var(--ok)}.days li.bad{background:var(--bad)}
+/* Not by colour alone: a day with a failure is taller than the others. */
+.days li.ok,.days li:not(.bad){margin-top:.45rem}
 .days-note{margin:.25rem 0 0;font-size:.8rem}

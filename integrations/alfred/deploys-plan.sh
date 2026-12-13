@@ -40,7 +40,7 @@ jq -c --arg q "$query" '
       [ {title: (if $t.builds == 0 then "Nothing would start" else "\($t.builds) build\(if $t.builds == 1 then "" else "s" end), about \($t.usd | usd)" end),
          subtitle: ("Estimate for the next deploy" + (if ($t.unpriced // 0) > 0 then " · \($t.unpriced) without a price" else "" end)),
          valid: false} ]
-      + ( .projects | map(select($q == "" or (.name | ascii_downcase | contains($q))))
+      + ( .projects | map(select($q == "" or ("\(.platform):\(.name)" | ascii_downcase | contains($q))))
           | map({
               uid: "\(.platform)/\(.name)",
               title: .name,
