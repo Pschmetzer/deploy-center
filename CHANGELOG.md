@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `deploys tls-check`: whether the production sites still accept TLS 1.0 or 1.1, speak TLS 1.3, HTTP/2 and offer HTTP/3; also the tenth check of `deploys site-check` and the app's "Site checks" card.
 - Website: a guide to `deploys wrapped`, your year in deploys from the journal, in English and German.
 - Raycast and VS Code: the site checks also list a check a newer CLI adds, with its problem count, instead of leaving it out.
 - MCP: `deploys_compress_check` and `deploys_meta_check`; `deploys_site_check`, Raycast's Site Checks, VS Code's Check the Production Sites, the site-checks guide and the home page cover compression and head tags.
