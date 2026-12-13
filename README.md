@@ -98,7 +98,7 @@ Batching many pushes (AI agents)? [Safe deploys](docs/SAFE-DEPLOY.md): green CI 
 - Repo upkeep: keeps checkouts on top of `origin/main` and rescues left-behind work into draft pull requests. [Repos](docs/REPOS.md)
 - Session counter: lists the Claude Code sessions on this Mac, flags tasks that should have been bundled and idle sessions. [Local sessions](docs/LOCAL-SESSIONS.md)
 - A bash CLI, `deploys`, that does all of this without the app, also on Linux and in CI. [CLI reference](docs/CLI.md)
-- Add-ons: a GitHub Action, badges, a daily summary to a webhook, a pre-push hook, a Docker image, an MCP server, a Claude Code plugin, VS Code and Raycast extensions, an Alfred workflow, a SwiftBar plugin, a shell prompt segment, an agent digest. [Integrations](integrations/)
+- Add-ons: a GitHub Action, badges, a daily summary to a webhook, a pre-push hook, a Docker image, an MCP server, a Claude Code plugin, VS Code and Raycast extensions, a Neovim plugin, an Alfred workflow, a SwiftBar plugin, a shell prompt segment, a status page, an agent digest, a `vercel` shim. [Integrations](integrations/)
 - Autofix: a failed build goes to a Claude Code routine that opens a fix PR. [Autofix](docs/AUTOFIX.md)
 - Ask Claude, with your own Anthropic key: why a build failed, release notes, is it safe to ship. [Claude in the app](docs/CLAUDE-IN-APP.md)
 - Safe deploys (CLI: only green CI with `--when-green`, health check with rollback, deploy windows), a guard that turns auto-deploy off again, and a team mode without a server. [Safe deploys](docs/SAFE-DEPLOY.md) · [Guard](docs/GUARD.md) · [Team](docs/TEAM.md)
@@ -157,7 +157,7 @@ settings: [docs/CLI.md](docs/CLI.md).
 - [x] Generic deploy hook (any platform with a deploy URL)
 - [x] GitLab as a source next to GitHub
 - [x] MCP server for AI agents, Claude Code plugin, agent digest, VS Code extension
-- [x] Raycast extension
+- [x] Raycast extension, Neovim plugin
 - [x] Linux CLI packaging (`install.sh`, Homebrew formula)
 - [x] Team mode (a shared `deploy-center.json`, no server)
 - [x] Mac widgets, command palette, Claude in the app
