@@ -382,6 +382,20 @@ solange dem Mac Speicher oder CPU fehlen (`deploys perf status`). Auch ein norma
 `deploys prs set autoMerge on` gemergt, und Konflikte werden nur mit `deploys prs set autoResolve on` gelöst; beides ist aus,
 bis du es einschaltest. Repos auf der Sperrliste (`deploys prs deny <repo>`) werden übersprungen. [PRS.de.md](PRS.de.md)
 
+## Repo-Pflege und Einstellungsdateien
+
+### „Not rescued: the changes in … hold something that must not be pushed“
+
+`deploys repos rescue` hat einen Dateinamen gefunden, der wie ein Geheimnis aussieht (`.env`, `*.pem`, `*.key`, `id_rsa`, `credentials` …), Text, der wie ein Token oder privater Schlüssel aussieht, eine Datei über 5 MB, mehr als 300 Dateien oder ein verschachteltes Repo; die Zeilen unter der Meldung nennen sie. Nimm Build-Ausgabe in `.gitignore` auf, schaff ein Geheimnis aus dem Ordner und starte die Rettung erneut. Die Grenzen sind `DEPLOYS_STRANDED_MAX_FILES` und `DEPLOYS_STRANDED_MAX_KB`. Siehe [REPOS.de.md](REPOS.de.md#liegengebliebene-arbeit-retten).
+
+### `deploys repos status` sagt `needs-hand`
+
+Der Checkout hat nicht committete Änderungen, einen laufenden Merge oder Rebase, Konflikte oder eine ignorierte lokale Datei, die ein Wechsel überschreiben würde; die Notiz daneben sagt, was davon. `repos sync` bewegt so einen Checkout nie. Committe oder stashe die Änderungen (oder lass `deploys repos rescue` sie in einen Entwurfs-PR schieben), schließ den Merge ab und synchronisiere dann erneut.
+
+### „… is not a Deploy Center settings file (deploys settings export)“
+
+`deploys settings import` und `settings diff` nehmen nur eine Datei, die `deploys settings export` oder `settings backup` geschrieben hat. Eine Datei aus `deploys config export` gehört zu `deploys config import`. „… holds a name that is not a setting that travels“ heißt, die Datei wurde von Hand bearbeitet; nichts wurde geändert.
+
 ## Immer noch nicht gelöst?
 
 Öffne ein [Issue](https://github.com/Pschmetzer/deploy-center/issues) mit der Ausgabe von **Diagnose kopieren** und den passenden Zeilen des Fehlerprotokolls. Issues sind öffentlich: Entferne vorher Projektnamen und Domains. Füge nie einen Schlüssel ein.
