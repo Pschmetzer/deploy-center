@@ -4,6 +4,15 @@
 
 - Watching a restart is stricter: Heroku waits for new dynos, Fly.io restarts one machine at a time and follows all of them (a crashed machine is failed); Railway reads are retried, `RAILWAY_ENVIRONMENT` picks the environment and a cut-off list is said; a Vercel rollback is "building" until production has moved; `cancel` and `rollback` answer `{id, state, phase}`; a hook's `queued` and `canceled` stay what they are.
 
+- Website (German): 13 more guides in German (Vercel build costs and queue, Autofix, deploy hooks, GitHub Actions, Cloudflare, Coolify, DigitalOcean, Amplify, build bill forecast, bot previews), with hreflang links and sitemap entries.
+- Speed mode: a repo's first clone runs in the background, so a very large repo no longer holds up the whole round (other repos merge meanwhile; small repos are cloned at once as before). `speed status` and the app's live window show what each job does right now (pull request, step, how long), mark steps over 20 minutes as "stuck?" and list background clones.
+- iPhone app: Render cron jobs no longer show as waiting (with thousands of commits); they run the newest commit on their next schedule, as on the Mac.
+- Mac app, security: error messages from the script are masked before they show; demo mode also covers Claude account names, repo upkeep, pull request dialog and notifications, watched repos and session titles; turning iPhone linking off reports a failed iCloud Keychain delete.
+- iPhone app: version 1.1, so new builds reach TestFlight again (App Store Connect takes no new builds for the approved 1.0).
+- Docs: SECURITY lists the DigitalOcean spec folder, deploy-at, autoship and prepare with their switches, and a section on what can change code or branches; the release guide says how to resume a published release (`--publish-only --force-republish`); the man page shows the flags of clean, disk idle, desktop-sessions, control history and perf install.
+- MCP server: `deploys_list` takes `repo` to find the projects that deploy from a repository.
+- Docs (German): local session thresholds, figures, stopped sessions and the auto-archive warning; the performance gate, hook, Docker, settings and test-browser parts; the automatic rescue limits. The German pages are summaries where marked and point to the English page for the rest.
+- MCP server: `deploys_logs` takes `grep` to show only the matching lines.
 - Docs: CONTRIBUTING and AGENTS name `scripts/ci-local.sh` as the gate (GitHub Actions is off); the Sparkle key export and the appcast resume steps are written; the speed mode, troubleshooting, glossary, auto-deploy and calendar import (`deploys freeze import`) pages match the code.
 - Docs: SECURITY, the security model, FAQ, README and UNINSTALL now list every launchd job with its off command, the PR upkeep and speed-mode deploys, Claude accounts (`claude-profiles/`), the status-page and hook status requests, and how to remove the perf hook by hand; `scripts/bump.sh` rewrites the manual page.
 - MCP server: `deploys_history` takes `failed` to show only the failed deploys.

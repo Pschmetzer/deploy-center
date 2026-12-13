@@ -88,7 +88,7 @@ struct DesktopSessionsPanel: View {
                                 Image(systemName: a.autoArchive == nil ? "questionmark.circle"
                                       : (a.autoArchive!.onPrClose ? "checkmark.circle.fill" : "xmark.circle.fill"))
                                     .foregroundStyle(a.autoArchive == nil ? Color.secondary : (a.autoArchive!.onPrClose ? Color.green : Color.red))
-                                Text(a.label + (a.active ? L("  (signed in now)", "  (jetzt angemeldet)") : "")).lineLimit(1)
+                                Text(Demo.mask(a.label) + (a.active ? L("  (signed in now)", "  (jetzt angemeldet)") : "")).lineLimit(1)
                                 Spacer(minLength: 8)
                                 Text(DesktopSessionsBadgeText.autoArchive(a)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                             }

@@ -63,6 +63,31 @@ enum SpeedJournal {
     }
 }
 
+/// Pure: how the "right now" lines read.
+enum SpeedNow {
+    static func ago(_ at: Double, _ now: Double) -> String {
+        let s = max(0, Int(now - at))
+        return s < 60 ? "\(s) s" : s < 3600 ? "\(s / 60) min" : "\(s / 3600) h \(s % 3600 / 60) min"
+    }
+    /// A step running longer than 20 minutes: only shown, nothing is stopped.
+    static func stuck(_ j: SpeedStatus.Now.Job, _ now: Double) -> Bool {
+        guard j.pr != nil, let at = j.stepAt else { return false }
+        return now - at > 1200
+    }
+    static func step(_ s: String?) -> String {
+        guard let s, !s.isEmpty else { return L("starting", "startet") }
+        switch s {
+        case "fetching": return L("fetching", "holt Stand")
+        case "merging": return L("merging", "merged")
+        default:
+            if s.hasPrefix("Claude resolves "), let n = s.split(separator: " ").dropFirst(2).first {
+                return L(s, "Claude löst \(n) Dateien")
+            }
+            return s
+        }
+    }
+}
+
 @MainActor final class SpeedLiveModel: ObservableObject {
     @Published var day = Calendar.current.startOfDay(for: Date())
     @Published private(set) var entries: [SpeedJournalEntry] = []
@@ -101,6 +126,10 @@ struct SpeedLiveView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header.padding(12)
+            if let n = watch.status?.now, n.at != nil || !(n.clones ?? []).isEmpty {
+                Divider()
+                nowSection(n).padding(.horizontal, 12).padding(.vertical, 8)
+            }
             Divider()
             HStack {
                 Picker(L("Day", "Tag"), selection: Binding(get: { model.day }, set: { model.day = $0; model.reload() })) {
@@ -204,6 +233,50 @@ struct SpeedLiveView: View {
             Toggle(L("Speed mode", "Speed-Modus"), isOn: Binding(
                 get: { s?.on ?? false }, set: { on in Task { await watch.run([on ? "on" : "off"]) } }))
                 .toggleStyle(.switch).disabled(watch.busy)
+        }
+    }
+
+    /// "Right now": the running round and each job's pull request and step; a step running over 20 minutes is marked.
+    @ViewBuilder private func nowSection(_ n: SpeedStatus.Now) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            let t = ctx.date.timeIntervalSince1970
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(.orange)
+                    Text(L("Right now", "Jetzt gerade")).font(.headline)
+                    if let at = n.at {
+                        Text(L("round running for \(SpeedNow.ago(at, t))", "Runde läuft seit \(SpeedNow.ago(at, t))"))
+                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                }
+                ForEach(n.jobs ?? []) { j in
+                    let stuck = SpeedNow.stuck(j, t)
+                    HStack(spacing: 6) {
+                        Image(systemName: j.pr != nil ? (stuck ? "exclamationmark.triangle.fill" : "gearshape.2.fill")
+                                                     : (j.started == true ? "checkmark.circle" : "hourglass"))
+                            .foregroundStyle(j.pr != nil ? (stuck ? Color.orange : Color.blue) : Color.secondary).frame(width: 16)
+                        Text(j.repo + (j.shard.map { " " + $0 } ?? "")).font(.callout.monospaced())
+                        if let pr = j.pr {
+                            if let url = URL(string: "https://github.com/\(j.repo)/pull/\(pr)") { Link("#\(pr)", destination: url) }
+                            Text(SpeedNow.step(j.step)).foregroundStyle(.secondary)
+                            if let at = j.stepAt { Text(SpeedNow.ago(at, t)).font(.caption.monospacedDigit()).foregroundStyle(stuck ? .orange : .secondary) }
+                            if stuck { Text(L("stuck?", "hängt?")).font(.caption.bold()).foregroundStyle(.orange) }
+                        } else {
+                            Text(j.started == true ? L("between pull requests or done", "zwischen zwei PRs oder fertig")
+                                                   : L("waiting for a free worker", "wartet auf freien Worker"))
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                    }.font(.callout)
+                }
+                ForEach(n.clones ?? []) { c in
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.down.circle").foregroundStyle(.purple).frame(width: 16)
+                        Text(L("Preparing local copy of \(c.repo) in the background", "Lokale Kopie von \(c.repo) wird im Hintergrund vorbereitet"))
+                        if let s = c.since { Text(SpeedNow.ago(s, t)).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
+                    }.font(.callout)
+                }
+            }
         }
     }
 
