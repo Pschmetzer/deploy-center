@@ -303,6 +303,9 @@ tests/cli33-tests.sh providers/*
 tests/cli33-tests.sh tests/fixtures/*
 tests/cli33-tests.sh tests/cli/*
 tests/cli33-tests.sh tests/providers/*
+tests/ideas-cli2-tests.sh deploys
+tests/ideas-cli2-tests.sh lib/*
+tests/ideas-cli2-tests.sh providers/*
 tests/app-tests.sh widgets/*
 tests/cli12-unit.sh deploys
 tests/cli12-unit.sh lib/*
