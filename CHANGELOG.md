@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: SECURITY lists the DigitalOcean spec folder, deploy-at, autoship and prepare with their switches, and a section on what can change code or branches; the release guide says how to resume a published release (`--publish-only --force-republish`); the man page shows the flags of clean, disk idle, desktop-sessions, control history and perf install.
 - Docs (German): local session thresholds, figures, stopped sessions and the auto-archive warning; the performance gate, hook, Docker, settings and test-browser parts; the automatic rescue limits. The German pages are summaries where marked and point to the English page for the rest.
 - MCP server: `deploys_logs` takes `grep` to show only the matching lines.
 - Docs: CONTRIBUTING and AGENTS name `scripts/ci-local.sh` as the gate (GitHub Actions is off); the Sparkle key export and the appcast resume steps are written; the speed mode, troubleshooting, glossary, auto-deploy and calendar import (`deploys freeze import`) pages match the code.

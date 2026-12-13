@@ -64,6 +64,21 @@ Out of scope: someone who already runs code as your Mac user (they can read your
 the same way the app does), and Vercel, Render, GitHub and their CLIs themselves (report those to
 the vendor).
 
+### What can change code or branches
+
+Each of these is off until you turn it on:
+
+- **PR upkeep** (`deploys prs`, `autoResolve` and `autoMerge`): merges the base branch into conflicting pull request
+  branches (with Claude Code when git cannot do it alone) and merges green ones. Claude Code runs with the CLI's own
+  login and `--restricted`: the repo's own Claude settings and MCP servers are ignored, and the environment variables
+  of this Mac that are not needed are removed. It changes files only in that PR branch, and it pushes only when no
+  conflict is left and Claude reports the checks passed.
+- **Bug scan and nightly check** (`deploys scan`, `deploys nightly`): a Claude Code session on this Mac opens fix pull
+  requests. It never merges them.
+- **Repo rescue** (`deploys repos rescue`): pushes left-behind work to a new `rescue/…` branch and opens a draft pull
+  request. The folder itself is not changed.
+- **Autofix**: a Claude routine in Anthropic's cloud, under your Claude account, opens fix pull requests. It never merges.
+
 ## What is sent where
 
 | What | To | How |
@@ -87,13 +102,6 @@ the vendor).
 | The bug scan (`deploys scan`): the repo, in a Claude Code session started on this Mac | Anthropic, through the `claude` CLI and your login | only when you start a scan |
 | A daily summary of project names and counts | the webhook you set in `DEPLOYS_NOTIFY_URL` | `integrations/notify/notify.sh`, only when you run it |
 | The agent digest: project names, commit titles and authors, PR titles, risk hints | the webhook you set, and an issue in a GitHub repo of yours | `integrations/digest/`, only when you run it (usually from your own GitHub workflow) |
-
-Pull request upkeep is the one place where Deploy Center changes code by itself, and only when you turn
-on `autoResolve` or `autoMerge` (both off by default): it merges the base branch into conflicting pull
-request branches and merges green ones. Claude Code, when used for a conflict, runs with the CLI's own
-login and `--restricted`: the repo's own Claude settings and MCP servers are ignored, and the
-environment variables of this Mac that are not needed are removed. It may change files only in that
-branch, and the push waits until no conflict is left and Claude reports the checks passed.
 
 The MCP server, the Claude Code plugin, the Raycast and VS Code extensions run on your Mac and call
 `deploys`; they send nothing on their own. The Autofix routine runs in Anthropic's cloud under your
@@ -136,6 +144,9 @@ GitHub sees the IP address and time of each download, as for any download from G
   mode `700`. `deploys prs claude remove <name>` signs the folder out and deletes it.
 - While `render json` reads many services at once, the key sits in a `0600` file inside a `0700`
   `mktemp -d` folder and is removed right after.
+- `do-specs/<app-id>.json` in the config folder (mode `0600`, DigitalOcean App Platform) keeps the app spec from before
+  the last `off` that changed a flag, so `on` can put the flags back. The spec can hold plain environment values; it
+  does not hold the API token.
 - `~/.config/deploys` is set to `0700` on every run. It holds the remembered repos, the team id,
   the ignore list, locks and the Autofix state, but no API key. Deploy hook URLs (Netlify's in
   `netlify-hooks.json`, and `hook-urls/` when there is no keychain) are secrets too: anyone with
@@ -177,7 +188,8 @@ does not make a copied key useless.
 - Every start, rollback and cancel is a click in the app or a command (`deploy-changed` only with
   `--yes`). A second start of the same project within a minute is refused.
 - Some automations deploy or merge without a click, but each one is off until you switch it on:
-  scheduled deploys (`deploys schedule`, `deploys deploy-at`), the speed mode (`deploys speed on`;
+  scheduled deploys (`deploys schedule`, `deploys deploy-at`), autoship (`deploys autoship`), prepare (`deploys prepare`,
+  which starts a deploy only when set up with `--yes`), the speed mode (`deploys speed on`;
   after each round it deploys what changed and lets Autofix work on failed builds, unless
   `deploys speed set deploy off` or `autofix off`), and PR upkeep with `autoMerge` (`deploys prs`).
   The table below lists every launchd job Deploy Center can write, what it does and how to switch it off.
@@ -204,6 +216,7 @@ does not make a copied key useless.
 | `perf` | the perf agent: Mac status every minute, notifications | `deploys perf uninstall` |
 | `wake` | every 10 min: a "weiter" for stopped Claude sessions after their limit reset | `deploys desktop-sessions wake off` |
 | `settings-backup` | backs up the settings once a day | `deploys settings backup schedule off` |
+| `deploy-at` | one production deploy at a time you agreed to with `--yes` | `deploys deploy-at cancel <project>` |
 | `repos` (`com.`) | keeps the checkouts on top of `origin/main` every 30 minutes | `deploys repos schedule off` |
 | `repos-clean` (`com.`) | removes merged worktrees and branches once a week | `deploys repos clean schedule off` |
 | `rescue` (`com.`) | rescues left-behind work to draft pull requests every hour | `deploys repos rescue schedule off` |
