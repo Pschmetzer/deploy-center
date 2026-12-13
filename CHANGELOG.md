@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to `deploys lock` and `deploys limit`, closing one project or braking a loop of deploys, in English and German.
 - Website: a guide to `deploys codex`, a daily bug scan of your repos with Codex and a fix PR for one finding, in English and German.
 - Website: a guide to `deploys pairs` and `deploys group`, deploying projects in order, in English and German.
 - Mac app: Settings > Claude has a Codex bug scan section: a "Check with Codex now" button (one repo or all), the daily switch and the findings of the newest scan.
