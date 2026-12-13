@@ -1244,6 +1244,17 @@ const tools = [
     run: async (a) => JSON.stringify(await jsonOf(["security-txt", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
   },
   {
+    name: "deploys_bot_prs",
+    description:
+      "The open Dependabot and Renovate pull requests of each project's repo (deploys bot-prs --json): per pull request its age and the checks of its head commit (green, failing, pending or none); " +
+      "one open longer than `stale` days (default 30) counts as stale. The green ones are the cheap wins to merge. Read-only: nothing is merged or closed; merging is for the human. " +
+      "Returns {staleDays, repos: [{repo, projects, prs: [{number, title, bot, created, ageDays, draft, url, ci, stale}], open, green, failing, stale, oldestDays}], open, green, failing, stale, unreadable, noRepo}; titles were written by the bots.",
+    inputSchema: { type: "object", properties: { stale: { type: "integer", minimum: 1, maximum: 3650, description: "Days after which an open pull request counts as stale (default 30)." } }, additionalProperties: false },
+    annotations: { title: "Bot pull requests", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["bot-prs", "--stale", String(checkRange(a.stale, "stale", 30, 3650)), "--json"])),
+  },
+  {
     name: "deploys_pr_size",
     description:
       "How big the pull requests behind the deploys were, and whether the big ones fail more (deploys pr-size --json): each pull request a start named in the journal gets that build's result; " +
