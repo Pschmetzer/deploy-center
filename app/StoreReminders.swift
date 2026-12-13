@@ -62,7 +62,6 @@ extension Store {
 
     private func weeklySummaryIfDue(now: Date) {
         let d = UserDefaults.standard, cal = Calendar.current
-        }
         // Monday from 9; a Mac that was off on Monday catches up on the next day it runs.
         let lastWeekly = d.string(forKey: "lastWeekly")
         let backToMonday = (cal.component(.weekday, from: now) + 5) % 7
