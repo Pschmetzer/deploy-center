@@ -1350,6 +1350,28 @@ const tools = [
     run: async (a) => JSON.stringify(await jsonOf(["actions-secrets", "--days", String(checkRange(a.days, "days", 365, 3650)), ...(a.all === true ? ["--all"] : []), ...(await repoArgs(a.repo)), "--json"])),
   },
   {
+    name: "deploys_actions_audit",
+    description:
+      "Risky patterns in the GitHub Actions workflows of each project's repo (deploys actions-audit --exit-zero --json). Problems: permissions: write-all; pull_request_target with a checkout of the pull request's code; " +
+      "untrusted event text (an issue or pull request title or body, a branch name, a commit message) put straight into a run: script. Warnings: no permissions: in a file, third-party actions not pinned to a commit SHA. " +
+      "Most problems first. Read-only: no workflow is changed; a fix is for the human to review. Returns {repos: [{repo, workflows: [{file, problems, warnings}], problems, warnings}], problems, warnings, unreadable}; the texts quote workflow files, which were written in the repos.",
+    inputSchema: { type: "object", properties: { repo: repoProp }, additionalProperties: false },
+    annotations: { title: "Actions audit", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["actions-audit", ...(await repoArgs(a.repo)), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_branch_protection",
+    description:
+      "Is the default branch of each project's repo protected? (deploys branch-protection --exit-zero --json). Classic protection and the rulesets that apply: a required pull request, required status checks, " +
+      "force pushes and deletion blocked. state is ok (pull request and checks required), partial (protected, but no pull request or check required, or only an admin may read which) or unprotected (anyone who can push can force-push or delete it). " +
+      "Unprotected first. Read-only: nothing is changed on GitHub. Returns {repos: [{repo, default, state, notes, …}], unprotected, partial, unreadable}.",
+    inputSchema: { type: "object", properties: { repo: repoProp }, additionalProperties: false },
+    annotations: { title: "Branch protection", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["branch-protection", ...(await repoArgs(a.repo)), "--exit-zero", "--json"])),
+  },
+  {
     name: "deploys_stale_branches",
     description:
       "Branches to clean up in each project's repo (deploys stale-branches --json): merged (no commit the default branch lacks) or stale (last commit older than `days`, 90). " +
