@@ -93,7 +93,32 @@ If there is no payload (a scheduled or manual run), do nothing and stop.
    "autofix(<project>): <short cause>". In the body: cause, fix, how you verified it.
    Never paste raw log lines, tokens or environment values into the PR or your report.
 7. Do not merge.
+
+A payload that starts with "kind: codex finding" is not a failed build but one bug that OpenAI Codex
+reported (deploys codex fix): severity, file, line, title and what goes wrong, instead of a build log.
+Follow the same steps with the finding in place of the log: first check at the given commit that the
+bug is real; if it is not, change nothing and say why in one paragraph. Otherwise fix it on the fix
+branch, add or adjust a test that shows it when the project has tests, and open the pull request.
 ```
+
+
+## Ein Codex-Fund: `deploys codex fix <n>`
+
+```bash
+deploys codex last              # der neueste Bug-Scan von deploys codex, jeder Fund nummeriert
+deploys codex fix 3 --preview   # der Text, der hinausginge (maskiert); nichts wird gesendet
+deploys codex fix 3             # Fund 3 an Autofix: Claude prüft ihn und öffnet einen Fix-PR
+```
+
+Ein Fund von [`deploys codex`](CLI.md) geht an Autofix wie ein fehlgeschlagener Build, durch dieselbe Maskierung
+und an die Engine, auf die Autofix eingestellt ist (`deploys autofix engine`); einen eigenen Fix-Weg gibt es nicht.
+**local** (Standard): Claude auf diesem Mac behebt ihn in einem Worktree, das Skript committet, pusht und öffnet den
+PR; die Übergabe steht in `autofix.json` mit `kind: "codex"`, `deploys autofix status` und die App zeigen sie.
+**cloud**: Die Routine bekommt ihn; sie braucht den Absatz zu `kind: codex finding` am Ende des Prompts oben, wer
+sie vorher eingerichtet hat, fügt den Prompt neu ein (Exit 5: keine Routine gesetzt). In beiden Fällen heißt der
+Fix-Branch `claude/autofix-<repo>-<sha7>-codex<n>`, der PR `autofix(<repo>): …`, und nichts wird gemergt. Nur
+Repos, deren `origin` auf GitHub liegt. Ein Fund zählt gegen keine Obergrenze der fehlgeschlagenen Builds und wird
+von keiner aufgehalten: Jeder Aufruf übergibt ihn, `codex-fixes.json` im Konfigurationsordner hält fest, was hinausging.
 
 ## Ein Fehler jetzt: `--only`
 

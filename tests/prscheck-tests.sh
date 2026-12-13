@@ -54,7 +54,7 @@ case "\$*" in
   *) exit 1 ;;
 esac
 SH
-printf '#!/bin/sh\nexit 1\n' > "$tmp/bin/claude"
+printf '#!/bin/sh\n[ "$1" = agents ] && { echo "[]"; exit 0; }\nexit 1\n' > "$tmp/bin/claude"
 chmod +x "$tmp/bin/"*
 export PATH="$tmp/bin:$PATH"
 cli() { bash ./deploys "$@"; }
@@ -153,6 +153,10 @@ case "$1" in -p) rm -f broken.txt; echo '{"result":"Removed it.\nRESULT: PASS"}'
 SH
 chmod +x "$tmp/bin/claude"
 before="$(oid feat/red2)"
+answer 11:feat/red2
+out="$(cli prs run --yes)"
+expect "red, claude agents without an answer: nothing pushed" "$(oid feat/red2)" "$before"
+sed -i.bak 's/^case "$1" in -p)/case "$1" in agents) echo "[]" ;; -p)/' "$tmp/bin/claude"; chmod +x "$tmp/bin/claude"
 answer 11:feat/red2
 out="$(cli prs run --yes)"
 expect "red: not merged" "$(merged 11)" 0

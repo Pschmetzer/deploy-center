@@ -116,9 +116,29 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_env_age(project?, days?, all?)` | `deploys env-age --json` | Variable names not changed for 180 days, a reminder to rotate keys. Never a value. |
 | `deploys_ci_minutes(days?, repo?, price?)` | `deploys ci-minutes --json` | GitHub Actions minutes per repo and workflow, the most first; with `price` the cost. An estimate, not the bill. |
 | `deploys_desktop_today()` | `deploys desktop-sessions today --json` | The Claude desktop sessions that finished today: time, title, project, summary, pull requests. |
-| `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, search engines, security headers, redirects, mixed content, cookies and caching of the production sites in one run, as the Mac app's "Site checks" card. |
+| `deploys_site_check(project?)` | `deploys site-check --exit-zero --json` | DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression, head tags, TLS versions, missing pages, security.txt, images and the sitemap of the production sites in one run, as the Mac app's "Site checks" card. |
 | `deploys_link_check(project?, max?, external?)` | `deploys link-check --exit-zero --json` | Broken links on the production sites: the home page's links and the sitemap. |
 | `deploys_cache_check(project?)` | `deploys cache-check --exit-zero --json` | Cache-Control of the production pages and assets: does a deploy reach browsers at once? |
+| `deploys_compress_check(project?)` | `deploys compress-check --exit-zero --json` | brotli or gzip on the production pages, scripts and style sheets. |
+| `deploys_meta_check(project?)` | `deploys meta-check --exit-zero --json` | Title, viewport, canonical link and link-preview tags of the production home pages. |
+| `deploys_tls_check(project?)` | `deploys tls-check --exit-zero --json` | TLS 1.3, old TLS 1.0/1.1, HTTP/2 and HTTP/3 on the production sites. |
+| `deploys_sitemap_check(project?)` | `deploys sitemap-check --exit-zero --json` | Each production sitemap: found, readable, its addresses on the site and answering 200. |
+| `deploys_image_check(project?)` | `deploys image-check --exit-zero --json` | Images on the production home pages: alt text, broken, oversized, no width and height, old formats. |
+| `deploys_repo_hygiene(repo?)` | `deploys repo-hygiene --json` | README, LICENSE, SECURITY.md, CODEOWNERS, Dependabot or Renovate config and .gitignore in each repo. |
+| `deploys_scan_alerts()` | `deploys scan-alerts --exit-zero --json` | Open secret-scanning and code-scanning alerts of each repo (the secret itself is never read). |
+| `deploys_pr_size(days?, project?, top?)` | `deploys pr-size --days 30 --json` | Pull request sizes behind the deploys (S/M/L/XL), and how often each size's builds failed. |
+| `deploys_bot_prs(stale?)` | `deploys bot-prs --stale 30 --json` | Open Dependabot and Renovate pull requests per repo: age, checks green or failing, stale. |
+| `deploys_notfound_check(project?)` | `deploys notfound-check --exit-zero --json` | Whether a missing page answers 404, or 200 (a soft 404) or a server error. |
+| `deploys_security_txt(project?)` | `deploys security-txt --exit-zero --json` | /.well-known/security.txt on the production sites: Contact, Expires, not expired. |
+| `deploys_why_not_live(project, offline?)` | `deploys why <project> --json` | Why a project is not live: each check that holds it back, with the command that clears it. |
+| `deploys_changelog(project, authors?)` | `deploys changelog <project> --json` | What waits to deploy as a changelog grouped by kind (features, fixes, docs …). |
+| `deploys_now()` | `deploys now --json` | What waits, what fails, speed mode and the disk in one look. |
+| `deploys_whatsnew(version?, since?)` | `deploys whatsnew --json` | What changed in the installed version (or since an older one), from the CHANGELOG. |
+| `deploys_prs_usage(days?)` | `deploys prs-usage --days 7 --json` | Claude runs and tokens of the conflict fixes per repo. |
+| `deploys_repo_match(project?)` | `deploys repo-match --all --json` | The GitHub repo a project without a Git source most likely deploys from. |
+| `deploys_jobs()` | `deploys jobs --json` | Every background job, on or off, and whether it can deploy or merge. |
+| `deploys_evening()` | `deploys evening last --json` | The newest saved evening report: the figures of the day. |
+| `deploys_checklist(project?)` | `deploys checklist --json` | Your own points to look at before deploying. |
 | `deploys_cookie_check(project?)` | `deploys cookie-check --exit-zero --json` | Secure, HttpOnly and SameSite of the cookies the production sites set. Names only, never a value. |
 | `deploys_mixed_content(project?)` | `deploys mixed-content --exit-zero --json` | http:// scripts, styles, images and frames on the https production sites. |
 | `deploys_page_weight(project?)` | `deploys page-weight --no-save --json` | How many bytes each production home page ships (HTML, JS, CSS) and how much it grew. Never saves. |
@@ -135,11 +155,14 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_unreleased(repo?, min?)` | `deploys unreleased --json` | Commits on each repo's default branch since its last release or tag, most first. Nothing is tagged. |
 | `deploys_ci_health(repo?, days?)` | `deploys ci-health --exit-zero --json` | GitHub Actions workflows on the default branches: red now, pass rate, flaky re-runs. |
 | `deploys_actions_secrets(repo?, days?, all?)` | `deploys actions-secrets --json` | Actions secrets not changed for 365 days, a reminder to rotate. Names and dates only. |
+| `deploys_actions_audit(repo?)` | `deploys actions-audit --exit-zero --json` | Risky patterns in the GitHub Actions workflows: write-all, pwn requests, untrusted text in `run:`, unpinned actions. |
+| `deploys_branch_protection(repo?)` | `deploys branch-protection --exit-zero --json` | Whether the default branch of each repo is protected (pull request, checks, force push). |
 | `deploys_stale_branches(repo?, days?)` | `deploys stale-branches --json` | Merged or stale branches to clean up. Nothing is deleted. |
 | `deploys_idle(days?)` | `deploys idle --days <n> --json` | Projects with no deploy for N days (default 90): candidates to pause. Nothing is paused. |
 | `deploys_digest(days?)` | `deploys digest --days <n> --json` | The last N days (default 7) from the journal: deploys, failures and their rate, rollbacks, forced starts, busiest day, estimated saving. Read-only. |
 | `deploys_freeze()` | `deploys freeze status --json` | Are deploys closed now by the closed times of `window.json`, and which times are set. Read-only: no time is added or removed. |
 | `deploys_morning(hours?, offline?)` | `deploys morning --hours N --json --no-notify --no-file` | What happened in the last 1–168 hours: deployed, failed, merged, handed to Autofix, waiting, on call. No notification, no file. |
+| `deploys_codex_last(repo?, severity?)` | `deploys codex last --json` | The newest Codex bug scan: findings numbered (n) with severity, file, line, title and detail per repo; no scan yet is `{scan:null}`. Nothing is scanned or fixed; the fix PR is `deploys codex fix <n>` in a terminal. |
 | `deploys_prs()` | `deploys prs --json` | Your open pull requests in every repo and what blocks each. Read-only: nothing is resolved or merged. |
 | `deploys_compare(a, b)` | `deploys compare <a> <b> --json` | Two projects side by side (staging and production): platform, branch, auto-deploy, live commit, state, age, and which rows differ. Read-only. |
 | `deploys_secrets(project)` | `deploys secrets <project> --json` | Added lines in what waits to go live that look like a key or token: file and masked line, never the secret. Exit 1 (found) is an answer. Read-only. |

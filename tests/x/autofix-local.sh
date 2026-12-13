@@ -40,6 +40,11 @@ af_prs() { [ "$3" = open ] && echo '[{"number":7,"ref":"claude/autofix-web-abcde
 now=100; all='[]'; dry=""; rc=0; af_sync_fires >/dev/null
 expect "sync: the retry branch's PR is tracked" "$(echo "$st" | jq -c '.fires[0] | [.prNumber, .prState]')" '[7,"open"]'
 
+sc_claude() { echo 'x=3' > "$1/a.js"; echo 'k' > "$1/server.pem"; printf 'Cause: a typo\nFix: x=3\n'; }
+: > "$CALLS"; fire 3; cp "$tmp/pay" "$(af_local_dir)/d1.payload"; ( af_local_run d1 ) >/dev/null 2>&1
+has "a secret file in the fix is not pushed" "$(jq -r '.fires[0].error' "$AUTOFIX_STATE")" "Not pushed: secret-like file: server.pem"
+expect "and no PR" "$(grep -c '^pr ' "$CALLS")" "0"
+
 # alive: only a running pid without an end counts
 sleep 30 & sp=$!
 printf '{"fires":[{"deployId":"a","engine":"local","pid":%s},{"deployId":"b","engine":"local","pid":%s,"localEnd":5},{"deployId":"c","engine":"local","pid":999999}]}' "$sp" "$sp" > "$AUTOFIX_STATE"

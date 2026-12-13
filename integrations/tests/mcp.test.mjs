@@ -75,7 +75,7 @@ function start(env = {}, { elicit = null } = {}) {
   return s;
 }
 
-const READ = ["deploys_actions_secrets", "deploys_agenda", "deploys_allowed", "deploys_cache_check", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_ci_health", "deploys_ci_minutes", "deploys_compare", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cookie_check", "deploys_cost", "deploys_cost_per_pr", "deploys_costs", "deploys_creds", "deploys_deps_drift", "deploys_desktop_sessions", "deploys_desktop_today", "deploys_diff", "deploys_digest", "deploys_disk", "deploys_dns_check", "deploys_doctor", "deploys_domains", "deploys_domains_expiry", "deploys_dora", "deploys_env_age", "deploys_env_check", "deploys_env_diff", "deploys_eta", "deploys_explain", "deploys_failing", "deploys_flaky", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_headers_check", "deploys_health", "deploys_history", "deploys_idle", "deploys_insight", "deploys_is_live", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_link_check", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_merges", "deploys_mixed_content", "deploys_morning", "deploys_notes", "deploys_oncall", "deploys_outages", "deploys_owners", "deploys_page_weight", "deploys_perf", "deploys_plan", "deploys_pr_lead", "deploys_preview", "deploys_preview_links", "deploys_providers", "deploys_prs", "deploys_recovery", "deploys_redirect_check", "deploys_report", "deploys_repos", "deploys_review_queue", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_runtimes", "deploys_schedule", "deploys_secrets", "deploys_seo_check", "deploys_sessions", "deploys_shipped", "deploys_simulate", "deploys_since", "deploys_site_check", "deploys_speed_status", "deploys_stale_branches", "deploys_stale_previews", "deploys_status", "deploys_streak", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_unreleased", "deploys_vulns", "deploys_waiting", "deploys_weeks", "deploys_when", "deploys_why", "deploys_window", "deploys_window_test", "deploys_wrapped", "deploys_zones"];
+const READ = ["deploys_actions_audit", "deploys_actions_secrets", "deploys_agenda", "deploys_allowed", "deploys_bot_prs", "deploys_branch_protection", "deploys_cache_check", "deploys_certs", "deploys_changed", "deploys_changelog", "deploys_checklist", "deploys_ci", "deploys_ci_health", "deploys_ci_minutes", "deploys_codex_last", "deploys_compare", "deploys_compress_check", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cookie_check", "deploys_cost", "deploys_cost_per_pr", "deploys_costs", "deploys_creds", "deploys_deps_drift", "deploys_desktop_sessions", "deploys_desktop_today", "deploys_diff", "deploys_digest", "deploys_disk", "deploys_dns_check", "deploys_doctor", "deploys_domains", "deploys_domains_expiry", "deploys_dora", "deploys_env_age", "deploys_env_check", "deploys_env_diff", "deploys_eta", "deploys_evening", "deploys_explain", "deploys_failing", "deploys_flaky", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_headers_check", "deploys_health", "deploys_history", "deploys_idle", "deploys_image_check", "deploys_insight", "deploys_is_live", "deploys_jobs", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_link_check", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_merges", "deploys_meta_check", "deploys_mixed_content", "deploys_morning", "deploys_notes", "deploys_notfound_check", "deploys_now", "deploys_oncall", "deploys_outages", "deploys_owners", "deploys_page_weight", "deploys_perf", "deploys_plan", "deploys_pr_lead", "deploys_pr_size", "deploys_preview", "deploys_preview_links", "deploys_providers", "deploys_prs", "deploys_prs_usage", "deploys_recovery", "deploys_redirect_check", "deploys_repo_hygiene", "deploys_repo_match", "deploys_report", "deploys_repos", "deploys_review_queue", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_runtimes", "deploys_scan_alerts", "deploys_schedule", "deploys_secrets", "deploys_security_txt", "deploys_seo_check", "deploys_sessions", "deploys_shipped", "deploys_simulate", "deploys_since", "deploys_site_check", "deploys_sitemap_check", "deploys_speed_status", "deploys_stale_branches", "deploys_stale_previews", "deploys_status", "deploys_streak", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_tls_check", "deploys_unreleased", "deploys_vulns", "deploys_waiting", "deploys_weeks", "deploys_whatsnew", "deploys_when", "deploys_why", "deploys_why_not_live", "deploys_window", "deploys_window_test", "deploys_wrapped", "deploys_zones"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -418,6 +418,23 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
     check("dns_check: never exits 1", await args("deploys_dns_check") === "dns-check --exit-zero --json");
     check("link_check: 60 links by default; project, max and external reach the CLI", await args("deploys_link_check") === "link-check --max 60 --exit-zero --json" && await args("deploys_link_check", { project: "shop-web", max: 200, external: true }) === "link-check shop-web --max 200 --external --exit-zero --json");
     check("cache_check: every site, or one project, never exits 1", await args("deploys_cache_check") === "cache-check --exit-zero --json" && await args("deploys_cache_check", { project: "shop-web" }) === "cache-check shop-web --exit-zero --json");
+    check("compress_check: every site, or one project, never exits 1", await args("deploys_compress_check") === "compress-check --exit-zero --json" && await args("deploys_compress_check", { project: "shop-web" }) === "compress-check shop-web --exit-zero --json");
+    check("why_not_live: the project, offline on request", await args("deploys_why_not_live", { project: "shop-web" }) === "why shop-web --json" && await args("deploys_why_not_live", { project: "shop-web", offline: true }) === "why shop-web --offline --json");
+    check("changelog: the project, authors on request", await args("deploys_changelog", { project: "shop-web" }) === "changelog shop-web --json" && await args("deploys_changelog", { project: "shop-web", authors: true }) === "changelog shop-web --authors --json");
+    check("now, jobs and the saved evening report", await args("deploys_now") === "now --json" && await args("deploys_jobs") === "jobs --json" && await args("deploys_evening") === "evening last --json");
+    check("whatsnew: this version, another, or since one", await args("deploys_whatsnew") === "whatsnew --json" && await args("deploys_whatsnew", { version: "0.16.0" }) === "whatsnew 0.16.0 --json" && await args("deploys_whatsnew", { since: "v0.15.0" }) === "whatsnew --since v0.15.0 --json");
+    check("prs_usage: 7 days by default", await args("deploys_prs_usage") === "prs-usage --days 7 --json" && await args("deploys_prs_usage", { days: 30 }) === "prs-usage --days 30 --json");
+    check("repo_match: every project without a repo, or one", await args("deploys_repo_match") === "repo-match --all --json" && await args("deploys_repo_match", { project: "shop-web" }) === "repo-match shop-web --json");
+    check("checklist: every list, or one project's", await args("deploys_checklist") === "checklist --json" && await args("deploys_checklist", { project: "shop-web" }) === "checklist shop-web --json");
+    check("notfound_check and security_txt: every site, or one project, never exit 1", await args("deploys_notfound_check") === "notfound-check --exit-zero --json" && await args("deploys_security_txt", { project: "shop-web" }) === "security-txt shop-web --exit-zero --json");
+    check("bot_prs: stale after 30 days by default", await args("deploys_bot_prs") === "bot-prs --stale 30 --json" && await args("deploys_bot_prs", { stale: 14 }) === "bot-prs --stale 14 --json");
+    check("pr_size: 30 days and the top 5 by default, one project on request", await args("deploys_pr_size") === "pr-size --days 30 --top 5 --json" && await args("deploys_pr_size", { days: 90, project: "shop-web", top: 10 }) === "pr-size --days 90 --project shop-web --top 10 --json");
+    check("image_check: every site, or one project, never exits 1", await args("deploys_image_check") === "image-check --exit-zero --json" && await args("deploys_image_check", { project: "shop-web" }) === "image-check shop-web --exit-zero --json");
+    check("scan_alerts: never exits 1", await args("deploys_scan_alerts") === "scan-alerts --exit-zero --json");
+    check("repo_hygiene: every repo, or one", await args("deploys_repo_hygiene") === "repo-hygiene --json" && await args("deploys_repo_hygiene", { repo: "acme/shop" }) === "repo-hygiene --repo acme/shop --json");
+    check("sitemap_check: every site, or one project, never exits 1", await args("deploys_sitemap_check") === "sitemap-check --exit-zero --json" && await args("deploys_sitemap_check", { project: "shop-web" }) === "sitemap-check shop-web --exit-zero --json");
+    check("tls_check: every site, or one project, never exits 1", await args("deploys_tls_check") === "tls-check --exit-zero --json" && await args("deploys_tls_check", { project: "shop-web" }) === "tls-check shop-web --exit-zero --json");
+    check("meta_check: every site, or one project, never exits 1", await args("deploys_meta_check") === "meta-check --exit-zero --json" && await args("deploys_meta_check", { project: "shop-web" }) === "meta-check shop-web --exit-zero --json");
     check("cookie_check: every site, or one project, never exits 1", await args("deploys_cookie_check") === "cookie-check --exit-zero --json" && await args("deploys_cookie_check", { project: "shop-web" }) === "cookie-check shop-web --exit-zero --json");
     check("mixed_content: never exits 1", await args("deploys_mixed_content", { project: "shop-web" }) === "mixed-content shop-web --exit-zero --json");
     check("page_weight: never saves to the history", await args("deploys_page_weight") === "page-weight --no-save --json");
@@ -433,6 +450,8 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
     check("unreleased: min 1 by default, repo and min reach the CLI", await args("deploys_unreleased") === "unreleased --min 1 --json" && await args("deploys_unreleased", { repo: "acme/shop", min: 5 }) === "unreleased --repo acme/shop --min 5 --json");
     check("ci_health: 14 days by default, at most 90", await args("deploys_ci_health") === "ci-health --days 14 --exit-zero --json" && (await args("deploys_ci_health", { days: 91 })).startsWith("ERROR"));
     check("actions_secrets: 365 days by default; all and repo", await args("deploys_actions_secrets") === "actions-secrets --days 365 --json" && await args("deploys_actions_secrets", { all: true, repo: "acme/shop" }) === "actions-secrets --days 365 --all --repo acme/shop --json");
+    check("actions_audit: every repo, or one, never exits 1", await args("deploys_actions_audit") === "actions-audit --exit-zero --json" && await args("deploys_actions_audit", { repo: "acme/shop" }) === "actions-audit --repo acme/shop --exit-zero --json");
+    check("branch_protection: every repo, or one, never exits 1", await args("deploys_branch_protection") === "branch-protection --exit-zero --json" && await args("deploys_branch_protection", { repo: "acme/shop" }) === "branch-protection --repo acme/shop --exit-zero --json");
     check("stale_branches: 90 days by default; a repo that is no owner/name is refused", await args("deploys_stale_branches") === "stale-branches --days 90 --json" && (await args("deploys_stale_branches", { repo: "--all" })).startsWith("ERROR"));
   }
   writeFileSync(calls, "");
@@ -516,6 +535,21 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   const moOff = await s.call("deploys_morning", { offline: true });
   check("morning: offline, default 24 hours", !moOff.error && /morning --hours 24 --json --no-notify --no-file --offline/.test(callLog()), moOff.text);
   check("morning: more than 168 hours is refused", (await s.call("deploys_morning", { hours: 500 })).error === true);
+  writeFileSync(calls, "");
+  const cx = await s.call("deploys_codex_last");
+  check("codex_last: the newest scan through the CLI, nothing scanned or fixed", !cx.error && /codex last --json\n/.test(callLog()) && !/codex fix|codex --/.test(callLog()) && cx.structured?.findings === 3 && cx.structured?.shown === 3, cx.text);
+  check("codex_last: numbered findings per repo", JSON.stringify(cx.structured?.repos?.map((r) => r.findings.map((f) => f.n))) === "[[1,2],[3],[]]", cx.text);
+  check("codex_last: no local paths, an error stays", !/\/x\/shop/.test(cx.text) && cx.structured?.repos?.[2]?.error === "codex exited 1", cx.text);
+  check("codex_last: a title without control characters, a key masked", !/\u001b/.test(cx.text) && !/ghp_abcdefghijklmnop1234/.test(cx.text), cx.text);
+  const cxHigh = await s.call("deploys_codex_last", { severity: "high" });
+  check("codex_last: severity narrows", cxHigh.structured?.shown === 1 && cxHigh.structured?.repos?.[0]?.findings?.[0]?.n === 1 && cxHigh.structured?.findings === 3, cxHigh.text);
+  const cxRepo = await s.call("deploys_codex_last", { repo: "blog" });
+  check("codex_last: repo narrows", cxRepo.structured?.repos?.length === 1 && cxRepo.structured?.repos?.[0]?.repo === "blog", cxRepo.text);
+  check("codex_last: repo and severity go to the CLI, which narrows before reading", /codex last --json --repo blog\n/.test(callLog()) && /codex last --json --severity high\n/.test(callLog()), callLog());
+  const cxSpace = await s.call("deploys_codex_last", { repo: "my shop" });
+  check("codex_last: a folder name with a space is accepted", !cxSpace.error && cxSpace.structured?.shown === 0, cxSpace.text);
+  check("codex_last: a repo that looks like an option is refused", (await s.call("deploys_codex_last", { repo: "--all" })).error === true);
+  check("codex_last: an unknown severity is refused", (await s.call("deploys_codex_last", { severity: "urgent" })).error === true);
   const pr = await s.call("deploys_prs");
   check("prs: the list, nothing run", !pr.error && /prs --json/.test(callLog()) && pr.structured?.summary?.conflicts === 1 && !/prs run/.test(callLog()), pr.text);
 
@@ -619,7 +653,7 @@ writeFileSync(calls, "");
   check("sessions: a repo outside the projects is refused with a tool error", q.error === true && /not one of the human's projects/.test(q.text), q.text);
   q = await s2.call("deploys_ci", { repo: "me/app" });
   check("ci: the repo of a project is allowed", !q.error, q.text);
-  for (const tool of ["deploys_ci_minutes", "deploys_ci_health", "deploys_unreleased", "deploys_actions_secrets", "deploys_stale_branches", "deploys_is_live"]) {
+  for (const tool of ["deploys_repo_hygiene", "deploys_actions_audit", "deploys_branch_protection", "deploys_ci_minutes", "deploys_ci_health", "deploys_unreleased", "deploys_actions_secrets", "deploys_stale_branches", "deploys_is_live"]) {
     writeFileSync(calls, "");
     q = await s2.call(tool, { repo: "stranger/private-repo", ...(tool === "deploys_is_live" ? { ref: "#4" } : {}) });
     check(`${tool.slice(8)}: a repo outside the projects is refused`, q.error === true && /not one of the human's projects/.test(q.text) && callLog().split("\n").every((l) => l === "" || l === "list --json"), q.text + callLog());
@@ -1039,6 +1073,37 @@ r = await s.call("deploys_deploy", { project: "app-web" });
 check("a name on two platforms is refused", r.error && /more than one platform/.test(r.text) && !callLog().includes("deploy-json"), r.text);
 r = await s.call("deploys_rollback", { project: "api" });
 check("rollback of a Render service", !r.error && JSON.parse(r.text).platform === "render" && callLog().includes("render rollback api"), r.text);
+s.stop();
+
+// A scan longer than one answer: still JSON, the details left out first, then whole findings, counted.
+s = start({ DEPLOYS_MCP_MAX_OUTPUT: "560" });
+await s.init();
+r = await s.call("deploys_codex_last");
+check("codex_last: too long stays JSON with the findings it could keep", !r.error && r.structured?.findings === 3 && r.structured?.omitted > 0 &&
+  r.structured?.shown === 3 - r.structured?.omitted && !/"detail"/.test(r.text) && r.structured?.repos?.[0]?.findings?.[0]?.n === 1, r.text);
+s.stop();
+s = start({ DEPLOYS_MCP_MAX_OUTPUT: "250" });
+await s.init();
+r = await s.call("deploys_codex_last");
+check("codex_last: far too long: the counts alone, still JSON", !r.error && r.structured?.findings === 3 && r.structured?.shown === 0 && r.structured?.omitted === 3 &&
+  r.text.length <= 250, r.text);
+s.stop();
+s = start({ DEPLOYS_MCP_MAX_OUTPUT: "100" });
+await s.init();
+r = await s.call("deploys_codex_last");
+check("codex_last: even the counts answer stays within the limit", !r.error && r.structured?.findings === 3 && r.structured?.omitted === 3 && r.text.length <= 100, r.text);
+s.stop();
+s = start({ DEPLOYS_MCP_MAX_OUTPUT: "30" });
+await s.init();
+r = await s.call("deploys_codex_last");
+check("codex_last: a limit too small even for the counts is an error that says so", r.error && /DEPLOYS_MCP_MAX_OUTPUT/.test(r.text), r.text);
+s.stop();
+
+// No Codex bug scan yet: an answer, not an error.
+s = start({ FAKE_NO_CODEX: "1" });
+await s.init();
+r = await s.call("deploys_codex_last");
+check("codex_last: no scan yet is {scan:null}, not an error", !r.error && r.structured?.scan === null && /deploys codex/.test(r.structured?.note ?? ""), r.text);
 s.stop();
 
 // An older CLI without list --json: the platform comes from status.

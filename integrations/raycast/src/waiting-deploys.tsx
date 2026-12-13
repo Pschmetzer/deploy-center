@@ -4,6 +4,7 @@ import { changed, planCost, plural } from "./lib/deploys";
 import { commitsSum, costText } from "./lib/text";
 import { changedItemProps, sortByAge, waitingSentence } from "./lib/changed";
 import { ChangesView } from "./lib/changes-view";
+import { WhyView } from "./lib/why-view";
 import { ErrorView, ProjectActions, SnoozeAction, WarningItem, confirmAndDeploy } from "./lib/ui";
 
 export default function WaitingDeploys(props: LaunchProps<{ launchContext?: { select?: string } }>) {
@@ -70,6 +71,12 @@ export default function WaitingDeploys(props: LaunchProps<{ launchContext?: { se
                       target={<ChangesView name={p.name} projectRef={p.projectRef} />}
                     />
                     <SnoozeAction name={p.name} projectRef={p.projectRef} onDone={revalidate} />
+                    <Action.Push
+                      title="Why Is It Not Live?"
+                      icon={Icon.QuestionMarkCircle}
+                      shortcut={{ modifiers: ["cmd", "shift"], key: "y" }}
+                      target={<WhyView name={p.name} projectRef={p.projectRef} />}
+                    />
                     <ProjectActions name={p.name} projectRef={p.projectRef} onRefresh={revalidate} />
                   </ActionPanel>
                 }

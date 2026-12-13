@@ -194,10 +194,6 @@ struct ContentView: View {
                                     "\(waiting) \(waiting == 1 ? "Commit wartet" : "Commits warten")")
     }
 
-    private func searchMarks(_ i: Item, _ journal: [JournalEntry]) -> SearchFilter.Marks {
-        .init(pinned: store.isPinned(i), color: store.projectColor(i),
-              shipped: journal.isEmpty ? [] : Shipped.entries(i, in: journal, limit: .max).flatMap { ($0.prs ?? []).map(\.n) })
-    }
 
     /// The tab's badge: only what waits (the totals are in the tooltip).
     private static func tabCount(_ store: Store, _ p: Platform) -> String {
@@ -275,7 +271,7 @@ struct ContentView: View {
         } else if !appliedSearch.isEmpty {
             let q = SearchQuery(appliedSearch)
             let journal = q.pr == nil ? [] : Journal.load(limit: 3000)
-            all = all.filter { SearchFilter.matches($0, q, note: store.note($0), marks: searchMarks($0, journal)) }
+            all = all.filter { SearchFilter.matches($0, q, note: store.note($0), marks: store.searchMarks($0, journal)) }
         }
         // Pinned first, then what waits to go live (most commits first), then the rest by name.
         let pins = all.filter { store.isPinned($0) }
@@ -586,6 +582,12 @@ struct ContentView: View {
                     a.isEligibleForHandoff = true; a.isEligibleForSearch = false
                 }
         }
+        .onChange(of: store.pendingAskDeploy?.id, initial: true) { _, _ in
+            guard let i = store.pendingAskDeploy else { return }
+            store.pendingAskDeploy = nil
+            askDeployItem = i
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in SeenHeads.mark(store.allItems) }
         .onChange(of: store.pendingDeploy?.id, initial: true) { _, _ in
             guard let i = store.pendingDeploy else { return }
             store.pendingDeploy = nil
@@ -692,6 +694,7 @@ struct ContentView: View {
                 } else { store.openSettings(.platforms) }
             case "shortcuts": showShortcuts = true
             case "journal": showJournal = true
+            case "messages": showMessages = true
             case "firstStart": showFirstStart = true
             case "sample": openWindow(id: "sample")
             default: break
@@ -868,6 +871,8 @@ struct ContentView: View {
                     + (store.fromCache.contains(p) ? L(" (saved copy, not current)", " (gespeicherte Kopie, nicht aktuell)") : "")
             }
         }.joined(separator: "\n")
+            // Fewer refreshes on battery, in Low Power Mode or under load: said, not silent.
+            + (PollPace.now > 1 ? L("\nSaving power: refreshes less often", "\nStromsparen: seltener aktualisiert") : "")
     }
 
     /// No tabs for one provider, a segmented control for two or three, a menu from four on.
@@ -904,6 +909,8 @@ struct ContentView: View {
     @State private var forceSetup: Platform?
     /// A line for a key that does nothing here (instead of a beep); clears itself.
     @State private var keyHintText: String?
+    /// "i" on a row: a short look at it.
+    @State private var peekItem: Item?
     @State private var previewAfterConfirm = false
     @FocusState private var listFocused: Bool
     /// The "GitHub CLI is not logged in" hint closed for this session (the budget warning stays).
@@ -1227,6 +1234,8 @@ struct ContentView: View {
                     .buttonStyle(.plain)
                     .help(summaryHelp(w))
                     .accessibilityHint(L("Shows the projects with changes", "Zeigt die Projekte mit Änderungen"))
+                    WaitingTrend(history: store.history)
+                    NextUpButton(items: store.allItems.filter { !store.isHidden($0) })
                 } else {
                     Text(line).font(.callout.weight(.medium)).foregroundStyle(.secondary)
                         .help(summaryHelp(w))
@@ -1595,6 +1604,11 @@ struct ContentView: View {
             .focused($listFocused)
             .onKeyPress(.space) { keyTick() }
             .onKeyPress(.return) { keyOpen() }
+            .onKeyPress(characters: CharacterSet(charactersIn: "i")) { press in
+                guard press.modifiers.isEmpty, let i = ListKeys.item(cursor, in: visible) else { return .ignored }
+                peekItem = i; return .handled
+            }
+            .sheet(item: $peekItem) { PeekSheet(item: $0) }
             .onKeyPress(.escape) {
                 guard EscapeClear.applies(search: search, onlyChanged: onlyChanged) else { return .ignored }
                 // The search first; a second Esc turns "Changed only" off.
@@ -1884,7 +1898,7 @@ struct ContentView: View {
         let base = scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) && (!onlyChanged || $0.hasNewCommits) }
         // Counted once per state of the list, not on every redraw (and twice under ViewThatFits).
         let counts = savedCounts.counts(savedSearches, key: "\(store.itemsVersion)|\(onlyChanged)|\(showsAll)|\(scopes)|\(store.hidden.count)|\(Demo.on)") {
-            SearchFilter.count(base, query: $0, note: { store.note($0) }, marks: { searchMarks($0, []) })
+            SearchFilter.count(base, query: $0, note: { store.note($0) }, marks: { store.searchMarks($0, []) })
         }
         ForEach(savedSearches, id: \.self) { q in
             Button(SearchFilter.title(q, count: counts[q] ?? 0)) { search = q }
@@ -1964,6 +1978,9 @@ struct ContentView: View {
                 Button(L("Open the repo on \(GitHost(first).name)", "Repo auf \(GitHost(first).name) öffnen")) { SafeLink.open(u) }
             }
             Button(collapsed ? L("Expand", "Aufklappen") : L("Collapse", "Zuklappen")) { toggleCollapsed(repo) }
+            if !store.observer {
+                Button(L("Save as deploy group …", "Als Deploy-Gruppe speichern …")) { DeployGroupSave.ask(repo: repo, items: items, store: store) }
+            }
         }
     }
 
@@ -2005,7 +2022,8 @@ struct ContentView: View {
                 confirming = true
             } : nil,
             onDismissAutofix: AgentChips.dismissable(fix) ? { store.dismissAutofix(item) } : nil,
-            colorTag: store.projectColor(item)) { tick(item) }
+            colorTag: store.projectColor(item), unread: SeenHeads.isNew(item), symbol: ProjectSymbol.of(item),
+            slower: store.buildSlowdown(item)) { tick(item) }
             // A merged fix waits for a click: the row stands out until it is live.
             .listRowBackground(isMerged(fix) ? ground(Color.good, 0.12) : nil)
             .contextMenu { rowMenu(item) }
@@ -2120,6 +2138,7 @@ struct ContentView: View {
             }
             Divider()
             Button(store.isPinned(item) ? L("Unpin", "Nicht mehr anheften") : L("Pin to the top", "Oben anheften")) { store.togglePin(item) }
+            RowOrderMenu(store: store, item: item)
             Picker(L("Colour", "Farbe"), selection: Binding(get: { store.projectColor(item) ?? "" }, set: { store.setProjectColor(item, $0.isEmpty ? nil : $0) })) {
                 Text(L("None", "Keine")).tag("")
                 ForEach(Store.projectColorNames, id: \.self) { Text(Row.tagName($0)).tag($0) }

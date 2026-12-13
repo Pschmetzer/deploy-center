@@ -91,7 +91,31 @@ If there is no payload (a scheduled or manual run), do nothing and stop.
    "autofix(<project>): <short cause>". In the body: cause, fix, how you verified it.
    Never paste raw log lines, tokens or environment values into the PR or your report.
 7. Do not merge.
+
+A payload that starts with "kind: codex finding" is not a failed build but one bug that OpenAI Codex
+reported (deploys codex fix): severity, file, line, title and what goes wrong, instead of a build log.
+Follow the same steps with the finding in place of the log: first check at the given commit that the
+bug is real; if it is not, change nothing and say why in one paragraph. Otherwise fix it on the fix
+branch, add or adjust a test that shows it when the project has tests, and open the pull request.
 ```
+
+## A Codex finding: `deploys codex fix <n>`
+
+```bash
+deploys codex last              # the newest bug scan of deploys codex, each finding numbered
+deploys codex fix 3 --preview   # the text that would go out (masked), nothing sent
+deploys codex fix 3             # finding 3 to autofix: Claude checks it and opens a fix PR
+```
+
+A finding of [`deploys codex`](CLI.md) goes to autofix like a failed build, through the same masking and to
+[the engine autofix is set to](#where-the-fix-runs-this-mac-or-the-cloud); there is no fix path of its own.
+**local** (the default): Claude on this Mac fixes it in a worktree, and the script commits, pushes and opens the PR;
+the hand-over is in `autofix.json` with `kind: "codex"`, so `deploys autofix status` and the app show it.
+**cloud**: the routine gets it; it needs the paragraph about `kind: codex finding` at the end of the prompt above, so
+paste the prompt again if you set the routine up before it was there (exit 5: no routine set). Either way the fix
+branch is `claude/autofix-<repo>-<sha7>-codex<n>`, the PR is titled `autofix(<repo>): …` and nothing is merged.
+Only repos whose `origin` is on GitHub. A finding counts against no cap of failed builds and is not held back by
+one: each call hands it over, and `codex-fixes.json` in the config folder keeps what went out.
 
 ## One failure now: `--only`
 

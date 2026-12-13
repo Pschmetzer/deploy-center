@@ -7,7 +7,17 @@ import { test } from "node:test";
 import type { ChangedProject } from "../src/lib/deploys";
 import { changesMarkdown } from "../src/lib/changes";
 import { aiPrompt, firstErrorBlock, isErrorLine, maskSecrets } from "../src/lib/log";
-import { isLiveRef, isLiveSummary, parseIsLive } from "../src/lib/text";
+import {
+  isLiveRef,
+  isLiveSummary,
+  parseIsLive,
+  parseSiteCheck,
+  siteCheckMarkdown,
+  siteCheckSummary,
+  parseWhy,
+  whyCommands,
+  whyMarkdown,
+} from "../src/lib/text";
 import {
   compareURL,
   followStep,
@@ -428,4 +438,166 @@ test("parseIsLive: live first, malformed rows out; isLiveSummary", () => {
     "No project's repo holds abc1234",
   );
   for (const bad of [null, [], {}, "x", { projects: "no" }]) assert.equal(parseIsLive(bad), null);
+});
+
+test("parseSiteCheck: what needs a look per check; a check that did not run; summary and Markdown", () => {
+  const s = parseSiteCheck({
+    dns: {
+      domains: [
+        { host: "shop.example", platform: "vercel", state: "elsewhere", pointsTo: ["netlify"] },
+        { host: "docs.example", state: "ok" },
+      ],
+      problems: 1,
+    },
+    seo: {
+      sites: [
+        { name: "shop-web", state: "hidden", hidden: ["robots.txt disallows all"] },
+        { name: "docs-web", state: "ok" },
+      ],
+      hidden: 1,
+    },
+    headers: {
+      sites: [
+        { name: "shop-web", grade: "F", state: "weak", missing: ["hsts", "frames"] },
+        { name: "docs-web", grade: "A", state: "ok", missing: [] },
+      ],
+      weak: 1,
+    },
+    redirects: { domains: [{ host: "shop.example", state: "ok" }], problems: 0 },
+    mixed: null,
+    cookies: {
+      sites: [
+        {
+          project: "shop-web",
+          weak: 1,
+          cookies: [
+            { name: "sid", state: "weak" },
+            { name: "theme", state: "ok" },
+          ],
+        },
+      ],
+      cookies: 2,
+      weak: 1,
+    },
+    cache: { sites: [{ project: "docs-web", problems: 0 }], problems: 0 },
+    compression: { sites: [{ project: "blog-web", problems: 2 }], problems: 2 },
+    meta: { sites: [{ project: "shop-web", problems: ["no viewport"], notes: [] }], problems: 1 },
+    tls: {
+      sites: [
+        { project: "vercel:shop-web", problems: ["accepts TLS 1.0 or 1.1, which browsers dropped in 2020"], notes: [] },
+      ],
+      problems: 1,
+    },
+    notfound: {
+      sites: [{ project: "vercel:shop-web", problems: ["a missing page answers 200: a soft 404"], notes: [] }],
+      problems: 1,
+    },
+    securitytxt: {
+      sites: [{ project: "vercel:shop-web", problems: [], notes: ["no security.txt"] }],
+      problems: 0,
+      missing: 1,
+    },
+    images: { sites: [{ project: "vercel:shop-web", problems: 2, notes: 1 }], problems: 2, images: 7 },
+    sitemap: {
+      sites: [
+        {
+          project: "vercel:docs-web",
+          problems: ["addresses on another host, e.g. https://staging.example/a"],
+          notes: [],
+        },
+      ],
+      problems: 1,
+      without: 0,
+    },
+    problems: 9,
+    failed: ["mixed-content"],
+  })!;
+  assert.deepEqual(
+    s.checks.map((c) => `${c.id}:${c.ran}:${c.rows.length}`),
+    [
+      "dns:true:1",
+      "seo:true:1",
+      "headers:true:1",
+      "redirects:true:0",
+      "mixed:false:0",
+      "cookies:true:1",
+      "cache:true:0",
+      "compression:true:1",
+      "meta:true:1",
+      "tls:true:1",
+      "notfound:true:1",
+      "securitytxt:true:0",
+      "images:true:1",
+      "sitemap:true:1",
+    ],
+  );
+  assert.equal(s.checks[0].rows[0].detail, "Points at netlify, not vercel");
+  assert.equal(s.checks[0].summary, "1 of 2 domains not pointing at their host");
+  assert.equal(s.checks[2].summary, "shop-web F, docs-web A (1 without HSTS and frame protection)");
+  assert.equal(s.checks[3].summary, "1 domain, each leads to one https address");
+  assert.equal(s.checks[4].summary, "Could not run (deploys mixed-content)");
+  assert.equal(s.checks[5].rows[0].detail, "Weak: sid");
+  assert.equal(s.checks[6].summary, "A deploy reaches browsers at once");
+  assert.equal(s.checks[7].rows[0].detail, "2 files sent uncompressed");
+  assert.equal(s.checks[8].rows[0].detail, "no viewport");
+  assert.equal(s.checks[9].summary, "1 site accepting TLS 1.0 or 1.1");
+  assert.equal(s.checks[10].summary, "1 site not answering 404");
+  assert.equal(s.checks[11].summary, "Valid where there is one; 1 site without");
+  assert.equal(s.checks[12].rows[0].detail, "2 image problems");
+  assert.equal(s.checks[13].summary, "1 thing to fix");
+  assert.equal(siteCheckSummary(s), "Site checks: 9 things to look at (1 could not run)");
+  assert.match(siteCheckMarkdown(s), /^## Site checks: 9 things/);
+  assert.match(siteCheckMarkdown(s), /\n {2}- shop\.example: Points at netlify, not vercel/);
+  const old = parseSiteCheck({
+    dns: { domains: [], problems: 0 },
+    seo: { sites: [], hidden: 0 },
+    headers: null,
+    redirects: null,
+    problems: 0,
+  })!;
+  assert.deepEqual(
+    old.checks.map((c) => c.id),
+    ["dns", "seo", "headers", "redirects"],
+  );
+  assert.equal(siteCheckSummary({ checks: [], problems: 0 }), "Site checks: nothing to look at");
+  const newer = parseSiteCheck({
+    dns: { domains: [] },
+    seo: { sites: [] },
+    fonts: { problems: 2 },
+    other: null,
+    problems: 2,
+  })!;
+  assert.deepEqual(
+    newer.checks.map((c) => `${c.id}:${c.ran}:${c.summary}`),
+    [
+      "dns:true:0 domains, all point at their host",
+      "seo:true:0 sites, all indexable",
+      "fonts:true:2 problems: deploys site-check",
+      "other:false:Could not run (deploys site-check)",
+    ],
+  );
+  for (const bad of [null, [], {}, "x", { dns: {} }]) assert.equal(parseSiteCheck(bad), null);
+});
+
+test("parseWhy, whyMarkdown and whyCommands: what holds first, with what clears it", () => {
+  const w = parseWhy({
+    project: "vercel:shop-web",
+    offline: false,
+    checks: [
+      { check: "observer", holds: false, says: "this Mac may deploy", clear: null },
+      { check: "snooze", holds: true, says: "snoozed until Tue 18:00", clear: "deploys snooze shop-web --undo" },
+      { check: "window", holds: true, says: "the deploy window is closed: Friday", clear: "deploys window next" },
+      { check: "odd", holds: false },
+    ],
+  })!;
+  assert.equal(w.checks.length, 3);
+  const md = whyMarkdown("shop-web", w);
+  assert.match(md, /^## shop-web · 2 things hold it back\n/);
+  assert.match(md, /\n- ✗ snoozed until Tue 18:00\n {2}- `deploys snooze shop-web --undo`\n/);
+  assert.match(md, /\n- ✓ this Mac may deploy$/);
+  assert.equal(whyCommands(w), "deploys snooze shop-web --undo\ndeploys window next");
+  const none = parseWhy({ project: "x", offline: true, checks: [{ check: "observer", holds: false, says: "ok" }] })!;
+  assert.match(whyMarkdown("x", none), /nothing holds it back[\s\S]*Nothing on this Mac holds it back\.$/);
+  assert.equal(whyCommands(none), "");
+  for (const bad of [null, [], {}, "x"]) assert.equal(parseWhy(bad), null);
 });

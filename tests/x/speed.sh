@@ -24,12 +24,17 @@ c speed set workers 0 >/dev/null; expect "workers 0: one per core" "$(c speed st
 c speed auto off >/dev/null
 expect "auto off: the job is gone" "$([ -f "$p" ] && echo there || echo gone)" "gone"
 c speed fast >/dev/null; expect "unknown word: usage" "$?" "2"
+expect "log --json without a journal is empty" "$(c speed log --json --day 2000-01-01)" ""
+expect "log --json is JSON lines" "$(c speed log --json -n 1 | jq -r 'has("kind")')" "true"
 expect "tick while off does nothing" "$(c speed tick --once)" "speed: off"
 expect "jobs lists it" "$(c jobs --json | jq -c '.[] | select(.name == "speed") | [.enabled, .deploys]')" '[false,true]'
 # after a merge, autofix runs without a routine on the local engine, not on the cloud one
 printf '#!/bin/bash\necho "$*" >> "%s"\n' "$tmp/self.calls" > "$tmp/self.sh"
+# a round writes its reason before anything follows it
 after() { : > "$tmp/self.calls"; ( export DEPLOYS_AUTOFIX_ENGINE="$1"; DEPLOYS_LIB=1 . ./deploys; SELF="$tmp/self.sh"
-    speed_conf() { echo '{"deploy":false,"autofix":true}'; }; speed_after 0 ) >/dev/null 2>&1; cat "$tmp/self.calls"; }
+    speed_conf() { echo '{"deploy":false,"autofix":true}'; }; speed_put '.reason = "on by hand"'; speed_after 0 ) >/dev/null 2>&1; cat "$tmp/self.calls"; }
 expect "local engine, no routine: autofix runs" "$(after local)" "autofix"
 expect "cloud engine, no routine: no autofix" "$(after cloud)" ""
+: > "$tmp/self.calls"; ( DEPLOYS_AUTOFIX_ENGINE=local; DEPLOYS_LIB=1 . ./deploys; SELF="$tmp/self.sh"; speed_put '.reason = "off"'; speed_after 0 ) >/dev/null 2>&1
+expect "switched off during the round: nothing follows it" "$(cat "$tmp/self.calls")" ""
 echo; [ "$fails" = 0 ] && echo "speed tests: all ok" || { echo "speed tests: $fails failed"; exit 1; }

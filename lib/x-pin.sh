@@ -3,6 +3,7 @@
 #
 #   deploys pin <project> <sha> ["note"]    remember that commit (7 to 40 hex characters) as known good
 #   deploys pin <project> --live ["note"]   the commit of the newest production deploy that worked (from the journal)
+#   deploys pin --all --live ["note"]       the same for every project the journal saw live
 #   deploys pin [list] [--json]             every pin, newest first
 #   deploys pin <project> [--json]          the pin of one project
 #   deploys pin <project> --remove          forget it
@@ -13,7 +14,7 @@
 # The pins live in pins.json as {"<project>": {"sha", "deployId", "platform", "note", "at"}}. `rollback --dry-run`
 # and the Mac app's rollback question name the pin. Nothing starts without --yes. Sourced by deploys; uses CONFIG_DIR,
 # journal_file, note_text (lib/notes.sh), file_lock, file_unlock, atomic_write, SELF, die, die_usage, json.
-# x-command: pin | remember a known-good commit per project; restore goes back to it (only with --yes) | deploys pin <project> <sha>|--live ["note"] | <project> --remove | restore <project> [--yes] | [list] [--json]
+# x-command: pin | remember a known-good commit per project; restore goes back to it (only with --yes) | deploys pin <project> <sha>|--live ["note"] | --all --live | <project> --remove | restore <project> [--yes] | [list] [--json]
 
 pin_file() { echo "$CONFIG_DIR/pins.json"; }
 pin_now() { if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi; }
@@ -25,10 +26,38 @@ pin_all() {
   jq -c 'if type == "object" then with_entries(select((.value | type) == "object" and (.value.sha | type) == "string")) else {} end' "$f" 2>/dev/null || echo '{}'
 }
 
+# pin_label <platform>: the platform as the journal writes it (the provider's label), in lower case.
+pin_label() {
+  local l=""; ! is_provider "$1" 2>/dev/null || l="$(meta_str "$1" label 2>/dev/null)"
+  printf '%s' "${l:-$1}" | tr 'A-Z' 'a-z'
+}
+
+# pin_id <journal platform>: the provider id for it ("Cloudflare Pages" -> cloudflare).
+pin_id() {
+  local want p; want="$(printf '%s' "$1" | tr 'A-Z' 'a-z')"
+  for p in ${PROVIDERS[@]+"${PROVIDERS[@]}"}; do
+    [ "$(pin_label "$p")" != "$want" ] || { echo "$p"; return 0; }
+  done
+  echo "$want"
+}
+
+# pin_key <project>: the entry of pins.json that belongs to it, or nothing. <platform>:<name> never takes the pin of
+# another platform: that would roll back (or forget) the wrong live project.
+pin_key() {
+  local n="$1" bare="${1#*:}" pre="" lab=""
+  case "$n" in *:*) pre="$(printf '%s' "${n%%:*}" | tr 'A-Z' 'a-z')"; lab="$(pin_label "$pre")" ;; esac
+  pin_all | jq -r --arg n "$n" --arg b "$bare" --arg pre "$pre" --arg lab "$lab" '
+    def fits: $pre == "" or ((.platform // "") | ascii_downcase) as $p | $p == "" or $p == $pre or $p == $lab;
+    if .[$n] then $n
+    elif .[$b] and (.[$b] | fits) then $b
+    else ([to_entries[] | select((.key | sub("^[a-z0-9-]+:"; "")) == $b)
+            | select($pre == "" or ((.value.platform // "") | ascii_downcase) as $p | $p == $pre or $p == $lab) | .key][0] // empty) end'
+}
+
 # pin_get <project>: the pin of that project (also when it was pinned as <platform>:<name> or by its bare name), or nothing.
 pin_get() {
-  local n="$1" bare="${1#*:}"
-  pin_all | jq -c --arg n "$n" --arg b "$bare" '(.[$n] // .[$b] // (to_entries | map(select((.key | sub("^[a-z0-9-]+:"; "")) == $b)) | .[0].value)) // empty'
+  local k; k="$(pin_key "$1")"; [ -n "$k" ] || return 0
+  pin_all | jq -c --arg k "$k" '.[$k] // empty'
 }
 
 # pin_line <project>: one line for rollback --dry-run and the like ("" without a pin).
@@ -51,11 +80,38 @@ pin_write() {
 }
 
 # pin_live <project>: {sha, deployId, platform} of the newest production deploy of it that worked, from the journal.
+# <platform>:<name> takes that platform's deploys only. Lines that are no JSON are passed over.
 pin_live() {
-  local jf bare="${1#*:}"; jf="$(journal_file)"
+  local jf bare="${1#*:}" pre="" lab=""; jf="$(journal_file)"
   [ -s "$jf" ] || return 1
-  jq -c --arg n "$1" --arg b "$bare" 'select((.name == $n or .name == $b) and (.result == "live" or .result == "forced" or .result == "rollback")
-      and (.sha | type) == "string" and (.sha | length) >= 7) | {sha, deployId:(.deployId // null), platform:(.platform // null)}' "$jf" 2>/dev/null | tail -n 1 | grep . || return 1
+  case "$1" in *:*) pre="$(printf '%s' "${1%%:*}" | tr 'A-Z' 'a-z')"; lab="$(pin_label "$pre")" ;; esac
+  jq -Rc --arg n "$1" --arg b "$bare" --arg pre "$pre" --arg lab "$lab" 'fromjson? | objects
+      | select((.name == $n or .name == $b) and (.result == "live" or .result == "forced" or .result == "rollback")
+          and (.sha | type) == "string" and (.sha | length) >= 7)
+      | select($pre == "" or ((.platform // "") | ascii_downcase) as $p | $p == $pre or $p == $lab)
+      | {sha, deployId:(.deployId // null), platform:(.platform // null)}' "$jf" 2>/dev/null | tail -n 1 | grep . || return 1
+}
+
+# pin_all_live <note> <now>: pin --all --live, the current commit of every project the journal saw live (before a big
+# round of merges). A name that is on two platforms is pinned as <platform>:<name>.
+pin_all_live() {
+  local jf rows name plat key pin n=0 names="[]"; jf="$(journal_file)"
+  [ -s "$jf" ] || die "The journal has no production deploy that worked with its commit."
+  rows="$(jq -Rr 'fromjson? | objects | select((.result == "live" or .result == "forced" or .result == "rollback")
+      and (.sha | type) == "string" and (.sha | length) >= 7 and (.name // "") != "" and (.platform // "") != "")
+      | [.name, (.platform | ascii_downcase)] | @tsv' "$jf" 2>/dev/null | sort -u)"
+  [ -n "$rows" ] || die "The journal has no production deploy that worked with its commit."
+  while IFS=$'\t' read -r name plat; do
+    case "$name" in *[!A-Za-z0-9._/@-]*) continue ;; esac
+    key="$name"
+    [ "$(awk -F'\t' -v n="$name" '$1 == n' <<<"$rows" | wc -l | tr -d ' ')" -le 1 ] || key="$(pin_id "$plat"):$name"
+    pin="$(pin_live "$key")" || continue
+    pin="$(jq -c --arg t "$1" --argjson at "$2" '. + {note:(if $t == "" then null else $t end), at:$at}' <<<"$pin")"
+    pin_write "$key" "$pin" || die "Could not write $(pin_file)"
+    names="$(jq -c --arg k "$key" '. + [$k]' <<<"$names")"; n=$((n+1))
+  done <<<"$rows"
+  if [ "${json:-0}" = 1 ]; then jq -c '{ok:true, projects:.}' <<<"$names"; return 0; fi
+  echo "Pinned the live commit of $n project(s). The list: deploys pin"
 }
 
 pin_list() {
@@ -67,7 +123,7 @@ pin_list() {
 }
 
 pin_restore() {
-  local p="" yes=0 pin sha id plat
+  local p="" yes=0 pin sha id plat target how
   while [ "$#" -gt 0 ]; do
     case "$1" in --yes|-y) yes=1 ;; -*) die_usage "Unknown option $1. Usage: deploys pin restore <project> [--yes]" ;;
       *) [ -z "$p" ] || die_usage "Usage: deploys pin restore <project> [--yes]"; p="$1" ;; esac
@@ -75,20 +131,30 @@ pin_restore() {
   done
   [ -n "$p" ] || die_usage "Usage: deploys pin restore <project> [--yes]"
   pin="$(pin_get "$p")"; [ -n "$pin" ] || die "$p has no pin. Set one: deploys pin $p --live"
-  sha="$(jq -r .sha <<<"$pin")"; id="$(jq -r '.deployId // ""' <<<"$pin")"; plat="$(jq -r '.platform // ""' <<<"$pin" | tr 'A-Z' 'a-z')"
+  sha="$(jq -r .sha <<<"$pin")"; id="$(jq -r '.deployId // ""' <<<"$pin")"; plat="$(jq -r '.platform // ""' <<<"$pin")"
+  target="$p"
+  [ -z "$plat" ] || { plat="$(pin_id "$plat")"; case "$plat" in *[!a-z0-9-]*) ;; *) target="$plat:${p#*:}" ;; esac; }
+  # What the platform's rollback takes: Coolify wants the commit; these cannot roll back to a named deploy from here
+  # (Firebase wants a version id, the journal has the release): there the commit is built again.
+  how="$id"
+  case "$plat" in
+    coolify) [ -z "$id" ] || how="$sha" ;;
+    deno|firebase|fly|ghpages|hook|koyeb|northflank) how="" ;;
+  esac
   if [ "$yes" != 1 ]; then
-    if [ -n "$id" ]; then echo "deploys pin restore $p --yes would roll production back to deploy $id (commit ${sha:0:7}); nothing builds."
+    if [ -n "$how" ]; then echo "deploys pin restore $p --yes would roll production back to deploy $how (commit ${sha:0:7}); nothing builds."
     else echo "deploys pin restore $p --yes would build commit ${sha:0:7} again and put it live (deploy --sha; costs one build)."; fi
     echo "Nothing was started."; return 0
   fi
-  if [ -n "$id" ]; then
-    case "$plat" in ''|*[!a-z0-9-]*) exec "$SELF" rollback "$p" "$id" ;; *) exec "$SELF" rollback "$plat:${p#*:}" "$id" ;; esac
-  fi
-  exec "$SELF" deploy "$p" --sha "$sha"
+  # --force "why" was taken off the command line by deploys itself: hand it on.
+  local force=()
+  [ "${forced:-0}" != 1 ] || force=(--force "${force_reason:-}")
+  [ -z "$how" ] || exec "$SELF" rollback "$target" "$how" ${force[@]+"${force[@]}"}
+  exec "$SELF" deploy "$target" --sha "$sha" ${force[@]+"${force[@]}"}
 }
 
 x_pin_main() {
-  local p="" sha="" live=0 remove=0 note="" pin now
+  local p="" sha="" live=0 remove=0 note="" pin now key all=0
   case "${1:-}" in
     ""|list|--list) [ "$#" -le 1 ] || die_usage "Usage: deploys pin [list] [--json]"; pin_list; return 0 ;;
     restore) shift; pin_restore "$@"; return $? ;;
@@ -96,6 +162,7 @@ x_pin_main() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --live) live=1 ;;
+      --all) all=1 ;;
       --remove|--undo) remove=1 ;;
       -*) die_usage "Unknown option $1. Usage: deploys pin <project> <sha>|--live [\"note\"] | <project> --remove" ;;
       *) if [ -z "$p" ]; then p="$1"
@@ -105,10 +172,16 @@ x_pin_main() {
     esac
     shift
   done
+  if [ "$all" = 1 ]; then
+    [ "$live" = 1 ] && [ "$remove" = 0 ] && [ -z "$note" ] || die_usage "Usage: deploys pin --all --live [\"note\"]"
+    [ -z "$p" ] || note="$(note_text "$p")" || exit 1
+    pin_all_live "$note" "$(pin_now)"; return $?
+  fi
   case "$p" in *[!A-Za-z0-9._:/@-]*) die "A project name has letters, digits and . _ : / @ - only" ;; esac
   if [ "$remove" = 1 ]; then
-    [ -n "$(pin_get "$p")" ] || { echo "$p has no pin."; return 0; }
-    pin_write "$p" "" || die "Could not write $(pin_file)"
+    key="$(pin_key "$p")"
+    [ -n "$key" ] || { echo "$p has no pin."; return 0; }
+    pin_write "$key" "" || die "Could not write $(pin_file)"
     echo "The pin of $p is forgotten."; return 0
   fi
   if [ "$live" = 0 ] && [ -z "$sha" ]; then

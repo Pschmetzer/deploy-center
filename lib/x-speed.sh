@@ -52,12 +52,13 @@ speed_log() {
   while [ $# -gt 0 ]; do case "$1" in -n) n="${2:-}"; [ $# -lt 2 ] || shift ;; --follow|-f) follow=1 ;; --json) asjson=1 ;;
     --day) day="${2:-}"; [[ "$day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die_usage "deploys speed log --day YYYY-MM-DD"; shift ;;
     *) die_usage "deploys speed log [-n N] [--follow] [--json] [--day YYYY-MM-DD]" ;; esac; shift; done
+  [ "${json:-0}" != 1 ] || asjson=1   # deploys takes --json off the command line itself
   [[ "$n" =~ ^[0-9]+$ ]] || die_usage "deploys speed log -n <number>"
   f="$(speed_jdir)/${day:-$(date +%F)}.jsonl"
-  [ -f "$f" ] || { echo "speed log: nothing yet for ${day:-today} ($f)"; return 0; }
+  [ -f "$f" ] || { [ -n "$asjson" ] || echo "speed log: nothing yet for ${day:-today} ($f)"; return 0; }
   local fmt='(.at | localtime | strftime("%H:%M:%S")) + "  " + (.kind | . + "        " | .[0:8]) + (if .repo then .repo + (if .pr then "#\(.pr)" else "" end) + "  " else "" end) + .text + (if .url then "  " + .url else "" end)'
   if [ -n "$asjson" ]; then tail -n "$n" "$f"; else tail -n "$n" "$f" | jq -r "$fmt" 2>/dev/null; fi
-  [ -z "$follow" ] || tail -n 0 -F "$f" | jq --unbuffered -r "$fmt"
+  [ -z "$follow" ] || if [ -n "$asjson" ]; then tail -n 0 -F "$f"; else tail -n 0 -F "$f" | jq --unbuffered -r "$fmt"; fi
 }
 
 # speed_conf: the settings with their defaults (other keys, such as focus, are kept: speed_save writes the whole of it).
@@ -169,13 +170,14 @@ speed_worker() {
   # what the worker adds is then exactly its own.
   jq -c 'del(.run, .lastRun, .running, .firstRunPending) | .events = []' "$CONFIG_DIR/prs-state.json" 2>/dev/null > "$sf" \
     || echo '{"events":[]}' > "$sf"
+  cp "$sf" "$sf.seed"   # what the worker started with: only what differs from it is its own
   DEPLOYS_PRS_REPO="$repo" DEPLOYS_PRS_SHARD="$shard" DEPLOYS_PRS_STATE_FILE="$sf" DEPLOYS_PRS_SPEED=1 bash "$SELF" prs run --yes 2>&1 | sed "s#^#[$repo${shard:+ $shard}] #"
 }
 
 # The workers' attempts and events go into the one state file of deploys prs (the app and `deploys prs` read it).
 # Sets SPEED_MERGED, SPEED_RESOLVED, SPEED_FAILED.
 speed_collect() {  # speed_collect <dir of the workers' state files>
-  local d="$1" f st main merged=0 resolved=0 failed=0
+  local d="$1" f st seed main merged=0 resolved=0 failed=0
   main="$CONFIG_DIR/prs-state.json"
   for f in "$d"/*__*.json; do
     [ -f "$f" ] || continue
@@ -183,9 +185,18 @@ speed_collect() {  # speed_collect <dir of the workers' state files>
     merged=$((merged + $(jq '[.events[] | select(.kind == "merge" and .result == "merged")] | length' <<<"$st")))
     resolved=$((resolved + $(jq '[.events[] | select((.kind == "resolve" or .kind == "update") and .result == "pushed")] | length' <<<"$st")))
     failed=$((failed + $(jq '[.events[] | select(.result == "failed")] | length' <<<"$st")))
-    { cat "$main" 2>/dev/null || echo '{}'; } | jq -c --argjson w "$st" '(if type == "object" then . else {} end)
+    seed="$(jq -c . "$f.seed" 2>/dev/null)" || seed=""
+    [ -n "$seed" ] || seed='{}'
+    # Entry by entry against the seed: every worker carries the whole state, so its untouched copies must not
+    # overwrite what another one changed; what it removed stays removed.
+    { cat "$main" 2>/dev/null || echo '{}'; } | jq -c --argjson w "$st" --argjson s "$seed" '(if type == "object" then . else {} end)
       | reduce ($w | del(.events, .lastRun) | to_entries[]) as $e (.;
-          if (.[$e.key] | type) == "object" and ($e.value | type) == "object" then .[$e.key] += $e.value
+          if ($e.value | type) == "object" and (.[$e.key] | type) == "object" then
+            ($s[$e.key] // {}) as $old
+            | reduce ($e.value | to_entries[]) as $x (.;
+                if ($old | has($x.key)) and $old[$x.key] == $x.value then . else .[$e.key][$x.key] = $x.value end)
+            | reduce (($old | keys) - ($e.value | keys))[] as $k (.; del(.[$e.key][$k]))
+          elif ($s | has($e.key)) and $s[$e.key] == $e.value then .
           elif ($e.value | type) == "number" and (.[$e.key] | type) == "number" then .[$e.key] = ([.[$e.key], $e.value] | max)
           else .[$e.key] = $e.value end)
       | .events = (((.events // []) + $w.events) | sort_by(.at) | .[-300:])' \
@@ -286,9 +297,14 @@ speed_summary() {
   af_notify "$msg" >/dev/null 2>&1 || true
 }
 
+# speed_switched_off: `deploys speed off` ran since the round began (the next round writes its own reason).
+speed_switched_off() { [ "$(speed_state | jq -r '.reason // ""' 2>/dev/null)" = off ]; }
+
 # speed_after <now>: what follows a round that merged something: live (deploy) and autofix, each when its setting is on.
 speed_after() {
   local c out n; c="$(speed_conf)"
+  # `speed off` during the round: it said nothing is deployed any more.
+  ! speed_switched_off || return 0
   if jq -e .deploy <<<"$c" >/dev/null; then
     speed_put --argjson now "$1" '.deploying = {at: $now}'
     out="$(bash "$SELF" deploy-changed --yes --skip-failed 2>&1)"; printf '%s\n' "$out" | sed 's/^/[deploy] /'
@@ -296,7 +312,7 @@ speed_after() {
     n="$(printf '%s\n' "$out" | sed -n 's/^\([0-9][0-9]*\) started.*/\1/p' | tail -n 1)"
     speed_put --argjson now "$1" --argjson n "${n:-0}" '.tally.deploys = ((.tally.deploys // 0) + $n) | .deploying = null | .deploys = (((.deploys // []) + [range(0; $n) | $now]) | map(select(. >= $now - 3600)))'
   fi
-  if jq -e .autofix <<<"$c" >/dev/null && { [ "$(af_engine 2>/dev/null)" = local ] || [ -n "$(af_routine 2>/dev/null)" ]; }; then
+  if ! speed_switched_off && jq -e .autofix <<<"$c" >/dev/null && { [ "$(af_engine 2>/dev/null)" = local ] || [ -n "$(af_routine 2>/dev/null)" ]; }; then
     DEPLOYS_AUTOFIX_PER_DAY=0 DEPLOYS_AUTOFIX_PER_PROJECT=0 bash "$SELF" autofix 2>&1 | while IFS= read -r l; do echo "[autofix] $l"; case "$l" in *[![:space:]]*) speed_jlog autofix "$l" ;; esac; done
   fi
 }
