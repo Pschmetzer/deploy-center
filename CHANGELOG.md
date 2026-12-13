@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to `deploys is-live`, "Is my commit live yet?", in English and German.
 - Website: a guide to the DORA metrics from your deploys with `deploys dora`, in English and German.
 
 - `deploys deps-drift`: the npm packages your projects' repos use at different major versions (react 18 here, 19 there), the widest spread first; the command palette copies it as Markdown.
