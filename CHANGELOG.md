@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- Mac app: click the e-mail address in the Claude account popover (or under Saved accounts) to copy it.
 - Docs: two FAQ entries, checking the production sites (`deploys site-check`) and the GitHub repos (`deploys repo-check`), in English and German.
 - Alfred: a Script Filter for the fifteen site checks (`deploys-sites.sh`, keyword `dcs`); ↵ opens the guide for a check.
 - Website: the Claude Code page lists every command of the plugin, in English and German.
