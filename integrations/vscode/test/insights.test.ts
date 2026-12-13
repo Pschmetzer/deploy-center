@@ -175,6 +175,8 @@ test("parseSiteCheck and siteCheckText: what needs a look per check; a check tha
   const old = parseSiteCheck('{"dns":{"domains":[]},"seo":{"sites":[]},"headers":null,"problems":0}')!;
   assert.deepEqual(old.checks.map((c) => c.id), ["dns", "seo", "headers"]);
   assert.equal(siteCheckText(old).message, "Site checks: nothing to look at. 1 check could not run.");
+  const newer = parseSiteCheck('{"dns":{"domains":[]},"seo":{"sites":[]},"fonts":{"problems":2},"other":null,"problems":2}')!;
+  assert.deepEqual(newer.checks.map((c) => `${c.id}:${c.ran}:${c.summary}`), ["dns:true:0 domains, all pointing at their host", "seo:true:0 sites, all indexable", "fonts:true:2 problems: deploys site-check", "other:false:Could not run (deploys site-check)"]);
   const esc = parseSiteCheck(JSON.stringify({ dns: { domains: [{ host: "a\u001b[2Jb.example", state: "none" }] }, seo: { sites: [] }, problems: 1 }))!;
   assert.ok(!/\u001b/.test(esc.checks[0].rows[0].title));
   for (const bad of ["", "null", "[]", "{}", "x", '{"dns":{}}']) assert.equal(parseSiteCheck(bad), null, bad);

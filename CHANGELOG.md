@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Raycast and VS Code: the site checks also list a check a newer CLI adds, with its problem count, instead of leaving it out.
 - MCP: `deploys_compress_check` and `deploys_meta_check`; `deploys_site_check`, Raycast's Site Checks, VS Code's Check the Production Sites, the site-checks guide and the home page cover compression and head tags.
 
 - `deploys pin`: `<platform>:<name>` no longer takes the pin or the journal line of the same name on another platform (restore could roll back the wrong live project); `--remove` removes the entry that matched; restore hands `--force` on, rolls Coolify back to the commit and builds it again where the platform cannot roll back. New: `deploys pin --all --live` pins what is live everywhere.

@@ -520,5 +520,21 @@ test("parseSiteCheck: what needs a look per check; a check that did not run; sum
     ["dns", "seo", "headers", "redirects"],
   );
   assert.equal(siteCheckSummary({ checks: [], problems: 0 }), "Site checks: nothing to look at");
+  const newer = parseSiteCheck({
+    dns: { domains: [] },
+    seo: { sites: [] },
+    fonts: { problems: 2 },
+    other: null,
+    problems: 2,
+  })!;
+  assert.deepEqual(
+    newer.checks.map((c) => `${c.id}:${c.ran}:${c.summary}`),
+    [
+      "dns:true:0 domains, all point at their host",
+      "seo:true:0 sites, all indexable",
+      "fonts:true:2 problems: deploys site-check",
+      "other:false:Could not run (deploys site-check)",
+    ],
+  );
   for (const bad of [null, [], {}, "x", { dns: {} }]) assert.equal(parseSiteCheck(bad), null);
 });

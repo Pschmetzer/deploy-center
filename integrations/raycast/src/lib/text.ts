@@ -670,6 +670,24 @@ export function parseSiteCheck(v: unknown): SiteChecks | null {
       rows: bad.map((s) => ({ title: scStr(s.project), detail: scStrs(s.problems).join("; ") })),
     };
   });
+  // A check a newer CLI adds: its name and how many problems it counts.
+  const known = new Set([...checks.map((c) => c.id), "problems", "failed"]);
+  for (const id of Object.keys(o).filter((k) => !known.has(k))) {
+    const x = scObj(o[id]);
+    const n = x ? scNum(x.problems) + scNum(x.weak) + scNum(x.hidden) + scNum(x.blocked) : 0;
+    checks.push({
+      id,
+      title: id.charAt(0).toUpperCase() + id.slice(1),
+      command: "site-check",
+      ran: x !== null,
+      summary: x
+        ? n
+          ? `${plural(n, "problem")}: deploys site-check`
+          : "Nothing to look at"
+        : "Could not run (deploys site-check)",
+      rows: [],
+    });
+  }
   return { checks, problems: scNum(o.problems) };
 }
 

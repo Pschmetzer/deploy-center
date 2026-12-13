@@ -262,5 +262,8 @@
   "Head tags": "Head-Tags",
   "{0} tag to fix": "{0} Tag zu beheben",
   "{0} tags to fix": "{0} Tags zu beheben",
-  "Title, viewport, canonical and preview image in order": "Titel, Viewport, Canonical und Vorschaubild in Ordnung"
+  "Title, viewport, canonical and preview image in order": "Titel, Viewport, Canonical und Vorschaubild in Ordnung",
+  "{0} problem: deploys site-check": "{0} Problem: deploys site-check",
+  "{0} problems: deploys site-check": "{0} Probleme: deploys site-check",
+  "Nothing to look at": "Nichts zum Ansehen"
 }
