@@ -12,6 +12,9 @@
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://deploycenter.app/guides/coolify-auto-deploy-off/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/coolify-auto-deploy-off/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/coolify-auto-deploy-aus/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/coolify-auto-deploy-off/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
@@ -168,6 +171,7 @@
 <h1>Turn off Auto Deploy in Coolify and stop build storms</h1>
 <p class="answer">Open the application in Coolify and turn <b>Auto Deploy</b> off in its settings, or set <code>is_auto_deploy_enabled</code> to <code>false</code> through the API. Coolify then ignores push webhooks for that application, and you deploy when you decide.</p>
 <p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/coolify-auto-deploy-aus/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <p>On Vercel or Netlify, too many builds show up on a bill. On Coolify they show up on your own server: it builds on the machine that runs your apps unless you set up a separate build server. Five quick pushes are five builds back to back, and only the last was ever going to stay live.</p>
 <h2 id="switch">1. Turn Auto Deploy off</h2>
