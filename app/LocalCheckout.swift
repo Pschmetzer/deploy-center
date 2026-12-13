@@ -72,9 +72,9 @@ struct LocalCheckoutMenu: View {
     var body: some View {
         if let path = LocalCheckout.path(for: repo, in: all.origins) {
             Menu(L("Local folder", "Lokaler Ordner")) {
-                Button(L("Show in Finder", "Im Finder zeigen")) { ClaudeLink.showInFinder(path) }
-                Button(L("Open in Terminal", "Im Terminal öffnen")) { ClaudeLink.openInTerminal(path) }
-                Button(L("Open in Claude", "In Claude öffnen")) { ClaudeLink.open(prompt: ClaudeLink.continuePrompt(path: path)) }
+                Button(L("Show in Finder", "Im Finder zeigen")) { ClaudeOpen.showInFinder(path) }
+                Button(L("Open in Terminal", "Im Terminal öffnen")) { ClaudeOpen.openInTerminal(path) }
+                Button(L("Open in Claude", "In Claude öffnen")) { ClaudeOpen.open(prompt: ClaudeOpen.continuePrompt(path: path)) }
             }
         }
     }

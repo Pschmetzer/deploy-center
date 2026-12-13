@@ -182,9 +182,9 @@ struct StrandedMenuSection: View {
                 ForEach(r.items.prefix(20)) { i in
                     Menu(StrandedText.line(i)) {
                         Button(L("Rescue as a draft pull request …", "Als Entwurfs-PR retten …")) { Task { await mon.rescue(i) } }
-                        Button(L("Let Claude finish it", "Von Claude fertigstellen lassen")) { ClaudeLink.open(prompt: ClaudeLink.finishPrompt(i)) }
-                        Button(L("Open in Terminal", "Im Terminal öffnen")) { ClaudeLink.openInTerminal(i.path) }
-                        Button(L("Show in Finder", "Im Finder zeigen")) { ClaudeLink.showInFinder(i.path) }
+                        Button(L("Let Claude finish it", "Von Claude fertigstellen lassen")) { ClaudeOpen.open(prompt: ClaudeOpen.finishPrompt(i)) }
+                        Button(L("Open in Terminal", "Im Terminal öffnen")) { ClaudeOpen.openInTerminal(i.path) }
+                        Button(L("Show in Finder", "Im Finder zeigen")) { ClaudeOpen.showInFinder(i.path) }
                     }
                 }
                 if r.items.count > 20 {
