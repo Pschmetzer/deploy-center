@@ -21,7 +21,7 @@ import Foundation
 
     let first = LogFirstSeen.update([:], signatures: ["s"], now: 1000)
     let later = LogFirstSeen.update(first, signatures: ["s"], now: 5000)
-    expect("first seen stays", later["s"], [1000, 5000])
+    expect("first seen stays", later["s"], [1000.0, 5000.0])
     expect("long gone is dropped", LogFirstSeen.update(later, signatures: [], now: 5000 + 31 * 86400).isEmpty, true)
 
     expect("probe answer", ClaudeProbe.answered("noise\n{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}\n"), true)
