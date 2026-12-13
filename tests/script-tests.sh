@@ -1428,7 +1428,8 @@ echo '{"runs":[],"checks":[{"id":"c0","repo":"me/web","at":'"$(date +%s)"',"stat
 expect "check start: one check of a repo at a time" "$( ( PATH="$ck/bin:$PATH"; check_start me/web main ) 2>&1 | grep -c 'a check of me/web is running already')" "1"
 expect "check start: a bad branch name is refused" "$( ( PATH="$ck/bin:$PATH"; check_start me/web 'a..b' ) 2>&1 | grep -c 'not a branch name')" "1"
 now_s="$(date +%s)"
-bash -c 'sleep 60; :' x "check run" & livepid=$!
+bash -c 'perl -e "sleep 60"; :' x "check run" & livepid=$!   # perl: sleep is a stub here
+for _ in $(seq 50); do case "$(ps -o command= -p "$livepid" 2>/dev/null)" in *"check run"*) break ;; esac; perl -e 'select(undef,undef,undef,0.1)'; done
 echo '{"runs":[],"checks":[{"id":"gone","repo":"me/a","at":'"$now_s"',"status":"running","pid":999999},
   {"id":"young","repo":"me/b","at":'"$now_s"',"status":"running"},
   {"id":"old","repo":"me/c","at":1,"status":"running"},
