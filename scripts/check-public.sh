@@ -72,7 +72,7 @@ email="(^|[^A-Za-z0-9._%+:/-])$email_at"
 email_n="^[0-9]+:(.*[^A-Za-z0-9._%+:/-])?$email_at"
 # The allowed addresses are taken out of a line, one by one, so another address on the same line is still found.
 email_ok='cursoragent@cursor\.com|git@[A-Za-z0-9.-]+|[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)*(example|invalid|test|localhost)(\.[A-Za-z0-9-]+)*([^A-Za-z0-9.-]|$)|[A-Za-z0-9._%+-]*(noreply|no-reply)[A-Za-z0-9._%+-]*@[A-Za-z0-9.-]+|[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)*(noreply|no-reply)[A-Za-z0-9.-]*'
-email_files='^site/(impressum|datenschutz)\.html$'
+email_files='^site/(impressum|datenschutz|privacy)\.html$'
 
 words_file="${DEPLOYS_PRIVATE_WORDS:-$HOME/.config/deploys/private-words}"
 words="" t=""
