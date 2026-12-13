@@ -116,7 +116,7 @@ way. Today Coolify, DigitalOcean (calls without a body), Cloudflare (JSON calls)
 Northflank, Firebase Hosting and GitHub Pages do this; Heroku and Railway have their own curl code (below).
 They keep their own code where `http_call` would lose something:
 
-- a request body that may hold env values (DigitalOcean specs): `http_call` puts it in argv;
+- a request body that may hold env values (DigitalOcean specs; both ways write it to a 0600 file, never an argument);
 - a form upload (Cloudflare `--form-string`);
 - `Retry-After` and other response headers (Render, Netlify, and the doctors' rate limits);
 - a call without the key (Netlify build hooks).
@@ -135,7 +135,7 @@ Which header asks a run to wait, where a provider reads one:
 
 | Provider | Header |
 | --- | --- |
-| everything on `http_call` (Coolify, DigitalOcean, Cloudflare calls) | `Retry-After`, a number of seconds, at most 60 (`http_retry_after` in `lib/http.sh`); an HTTP date is not read |
+| everything on `http_call` (Coolify, DigitalOcean, Cloudflare calls) | `Retry-After`, a number of seconds, at most 60, or an HTTP date (`http_retry_after` in `lib/http.sh`) |
 | Render | `Retry-After` |
 | Netlify | `Retry-After`, and `X-RateLimit-Reset` |
 | Cloudflare (doctor, remaining calls) | `Ratelimit` (the structured header, `r=` and `t=`) |

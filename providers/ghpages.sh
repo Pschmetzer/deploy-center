@@ -275,7 +275,9 @@ ghpages_cli_add() {
   ghpages_wf_ok "$wf" || die "\"$wf\" is not a workflow file name (for example pages.yml)"
   ghpages_ref_ok "$ref" || die "\"$ref\" is not a branch name"
   f="$(ghpages_file)"; mkdir -p "$(dirname "$f")"
-  cur='[]'; [ ! -s "$f" ] || cur="$(jq -c 'if type == "array" then . else [] end' "$f" 2>/dev/null)" || cur='[]'
+  # A file that is not a list is not overwritten: the other sites in it would be lost.
+  cur='[]'; [ ! -s "$f" ] || cur="$(jq -ce 'if type == "array" then . else error("not a list") end' "$f" 2>/dev/null)" \
+    || die "$f is not a JSON list of sites; nothing was changed. Fix or move it, then add $repo again."
   printf '%s' "$cur" | jq --arg r "$repo" --arg w "$wf" --arg f "$ref" '(map(select(.repo != $r))) + [{repo:$r, workflow:$w, ref:$f}]' | ghpages_write "$f"
   echo "GitHub Pages: $repo added (workflow $wf on $ref). The workflow needs \`on: workflow_dispatch\`."
   # With a token at hand, a wrong file or branch name is said now rather than at the first deploy.
