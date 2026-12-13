@@ -158,7 +158,7 @@ Nothing here adds caps, limits, gates or new questions; nothing may start a buil
 132. [x] `ios/App/Intents.swift:70` — Shortcuts titles and descriptions ("Open a project", "Prepare a deploy", "Project") have no German in Localizable.xcstrings. **S** · med (#1211)
 133. [x] `ios/App/PhoneStore.swift:861` — `order[$0.status]!` crashes once the status gets a new case. **S** · low (#1211)
 134. [ ] ~~`ios/App/FailureHint.swift:26` — help anchors built from headings with `<project>` and `<id>` do not match GitHub's slugs (also app/ErrorHelp.swift:19). **S** · low~~ Not done: not a bug. The German page reuses the English anchors, so the links resolve.
-135. [ ] `ios/App/SettingsView.swift:147` — "Privacy policy" opens a German-only page; English users have no English privacy notice. Needs an English page. **M** · med
+135. [x] `ios/App/SettingsView.swift:147` — "Privacy policy" opens a German-only page; English users have no English privacy notice. Needs an English page. **M** · med (#1232)
 
 ## Integrations
 
