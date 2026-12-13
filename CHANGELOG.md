@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: the guide to turning off Vercel auto-deploy covers `deploys autodeploy allow`, auto-deploy on for a few hours, in English and German.
 - Website: a guide to `deploys ai`, asking Claude why a build failed or whether a release is safe with your own API key, in English and German.
 - Website: the guide "Why is my project not live?" answers why a project never shows waiting commits, with `deploys repo-match`, in English and German.
 - Website: the disk space guide covers `deploys worktree-deps`, node_modules as an APFS clone for new worktrees, in English and German.
