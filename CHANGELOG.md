@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `deploys access-check` in MCP (`deploys_access_check`), Raycast and VS Code (an Accessibility row in the site checks), the site-check guide and the home page.
 - Website: a guide to `deploys notfound-check`, finding soft 404 pages, in English and German.
 - `deploys access-check`: the accessibility basics of the production home pages (links, buttons and form fields without a name, zoom blocked, heading order); a fifteenth row in `deploys site-check` and the Mac app's "Site checks" card.
 - Docs: an FAQ entry on reading a failed build log (errors only, jumps, New since last good, Copy for Claude).
