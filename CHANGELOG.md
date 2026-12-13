@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys seo-check`: production sites hidden from search engines by accident (a noindex header or meta tag, or a robots.txt that disallows everything); the Mac app checks it in Settings → Platforms.
 - Daily Tasks: presets get their own weekdays, minutes between repos and a symbol; applying shows each repo with its start time and what it had before; ticked repos can be switched on or off, given another model or sent at once; filter All / With task / Without / No preset; a click on a preset badge ticks every repo that follows it; presets export and import as JSON.
 - Raycast extension: "Is It Live?" asks `deploys is-live` for a commit or a pull request like `#42`, per project.
 - VS Code extension: "Is This Commit Live Yet?" asks `deploys is-live` for the commit checked out in the folder, or a pull request like `#42`.
