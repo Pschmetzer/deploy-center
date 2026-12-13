@@ -274,6 +274,8 @@ Built end to end (CLI command, Mac app, tests, docs), one pull request each. `[x
 - [x] `deploys pr-lead <repo>#<n>`: one pull request's way from opened to merged to live on each project, with the waits in between, for a retro on why something took long. **S** (#1289)
 - [x] `deploys cost-per-pr`: build minutes and cost behind each pull request from the journal (seconds split over the PRs a build took along); top five in the Costs sheet. **M** (#1293)
 - [x] `deploys quiet-projects [--days 60]`: projects nobody deployed or changed for that long, with their monthly cost where the host says, as candidates to pause or delete (reads only). **S** (already there: `deploys idle`)
+- [x] `deploys dns-check`: each custom domain's CNAME or A record against its host (elsewhere, none, unknown); in Settings → Platforms. **M**
+- [x] `deploys unreleased`: commits since the last release or tag per repo, with the pull requests among them; the palette copies it. **S**
 - [x] `deploys ci-health`: workflows on the default branches, red now first, pass rate, flaky re-runs; the palette copies it. **M**
 - [x] `deploys actions-secrets`: GitHub Actions secrets unchanged for a year, names and dates only, per repo; in Settings → Platforms. **S**
 - [x] `deploys stale-branches`: merged or long untouched branches in the repos, without the default, protected and open-PR ones; the palette copies them. **M**

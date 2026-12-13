@@ -46,7 +46,7 @@ x_changelog_main() {
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --authors) authors=1 ;;
-      --format) case "${2:-}" in md|text) fmt="$2" ;; *) die "--format takes md or text" ;; esac; shift ;;
+      --format) case "${2:-}" in md|text) fmt="$2" ;; *) die_usage "--format takes md or text" ;; esac; shift ;;
       -*) die "Unknown option $1. Usage: deploys changelog <project> [--authors] [--format md|text] [--json]" ;;
       *) [ -z "$p" ] || die "Usage: deploys changelog <project> [--authors] [--format md|text] [--json]"; p="$1" ;;
     esac

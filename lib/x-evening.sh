@@ -99,7 +99,7 @@ x_evening_main() {
   esac
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --hours) case "${2:-}" in ''|*[!0-9]*|0|????*) die "--hours takes a number of hours, 1 to 999" ;; esac; hours="$2"; shift ;;
+      --hours) case "${2:-}" in ''|*[!0-9]*|0|????*) die_usage "--hours takes a number of hours, 1 to 999" ;; esac; hours="$2"; shift ;;
       --no-notify) notify=0 ;;
       --no-file) file=0 ;;
       --offline) offline=1 ;;

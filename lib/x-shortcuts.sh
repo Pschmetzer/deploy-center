@@ -39,7 +39,7 @@ x_shortcuts_main() {
   local usage="Usage: deploys shortcuts [<word>...] [--lang en|de] [--markdown] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --lang) case "${2:-}" in en|de) lang="$2"; shift ;; *) die "--lang takes en or de" ;; esac ;;
+      --lang) case "${2:-}" in en|de) lang="$2"; shift ;; *) die_usage "--lang takes en or de" ;; esac ;;
       --markdown) md=1 ;;
       -*) die_usage "Unknown option $1. $usage" ;;
       *) words="$words $1" ;;

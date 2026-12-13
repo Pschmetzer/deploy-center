@@ -54,8 +54,8 @@ prepare_on() {
       [0-2][0-9]:[0-5][0-9]) [ "$((10#${a%%:*}))" -le 23 ] || die "The time is HH:MM, 00:00 to 23:59."; at="$a" ;;
       --weekdays) wkd=true ;; --when-green) green=true ;; --no-freeze) nofreeze=true ;; --yes) yes=true ;;
       --only|--exclude) [ -n "${2:-}" ] || die "$a takes a project name"; safe_name "$2"; args+=("$a" "$2"); shift ;;
-      --platform) [ -n "${2:-}" ] || die "--platform takes a platform"; is_provider "$2" || die "--platform: \"$2\" is not a platform here"; args+=("$a" "$2"); shift ;;
-      --max) case "${2:-}" in ''|*[!0-9]*|0) die "--max takes a number of projects, 1 or more" ;; esac; args+=("$a" "$2"); shift ;;
+      --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die "--platform: \"$2\" is not a platform here"; args+=("$a" "$2"); shift ;;
+      --max) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--max takes a number of projects, 1 or more" ;; esac; args+=("$a" "$2"); shift ;;
       *) die "Unknown option $a. Usage: deploys prepare on [HH:MM] [--weekdays] [--when-green] [--no-freeze] [--yes] [--only <p>]..." ;;
     esac
     shift

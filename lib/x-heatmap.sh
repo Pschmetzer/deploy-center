@@ -45,8 +45,8 @@ x_heatmap_main() {
   local weeks=12 project="" jf now
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --weeks) case "${2:-}" in ''|*[!0-9]*|0) die "--weeks takes a number of weeks, 1 or more" ;; esac; weeks="$2"; shift ;;
-      --project) [ -n "${2:-}" ] || die "--project takes a project name"; project="$2"; shift ;;
+      --weeks) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--weeks takes a number of weeks, 1 or more" ;; esac; weeks="$2"; shift ;;
+      --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
       *) die_usage "Unknown option $1. Usage: deploys heatmap [--weeks 12] [--project <name>] [--json]" ;;
     esac
     shift
