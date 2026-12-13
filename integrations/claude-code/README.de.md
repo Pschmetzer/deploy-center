@@ -2,6 +2,8 @@
 
 Die deutsche Fassung von [README.md](README.md).
 
+Eine Anleitung mit Beispielen: [Das Claude-Code-Plugin: deployen erst nach deinem Ja](https://deploycenter.app/de/anleitungen/claude-code-plugin-deployen-erst-nach-deinem-ja/).
+
 Deploy Center arbeitet mit Claude Code zusammen. Dieses Plugin bringt Claude bei, wie die `deploys`-CLI in
 deine Arbeit passt: Nach einem Push sagt es, was darauf wartet, live zu gehen, es liest die Logs fehlgeschlagener
 Builds und behebt die Ursache, und es deployt erst, wenn du Ja sagst. Nichts hier schaltet Auto-Deploy wieder ein.

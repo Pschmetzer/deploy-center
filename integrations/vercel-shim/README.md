@@ -1,5 +1,7 @@
 # vercel shim
 
+A walk-through with examples: [Stop the Vercel CLI asking you to log in again](https://deploycenter.app/guides/stop-the-vercel-cli-asking-you-to-log-in-again/).
+
 A small `vercel` in front of the real Vercel CLI. It hands the token that Deploy Center keeps in the Mac keychain
 (`deploys vercel set-key`) to every `vercel` run, so a plain `vercel` in your shell no longer opens the
 "Authorize Device" page when the CLI login has expired after a few hours.

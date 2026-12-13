@@ -2,6 +2,8 @@
 
 Die deutsche Fassung von [README.md](README.md).
 
+Eine Anleitung mit Beispielen: [Die Vercel-CLI nicht mehr ständig neu anmelden](https://deploycenter.app/de/anleitungen/vercel-cli-nicht-mehr-staendig-neu-anmelden/).
+
 Ein kleines `vercel` vor der echten Vercel-CLI. Es gibt das Token, das Deploy Center im Schlüsselbund des Macs aufbewahrt
 (`deploys vercel set-key`), an jeden `vercel`-Aufruf weiter. So öffnet ein einfaches `vercel` in deiner Shell nicht mehr die
 Seite „Authorize Device“, wenn die Anmeldung der CLI nach ein paar Stunden abgelaufen ist.

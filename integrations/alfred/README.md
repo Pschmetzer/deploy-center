@@ -1,5 +1,7 @@
 # Alfred
 
+A walk-through with examples: [Deploys in Raycast, Alfred, SwiftBar and your prompt](https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/).
+
 A Script Filter for [Alfred](https://www.alfredapp.com) (Powerpack): type a keyword, see which
 projects are building, failed or waiting: building and failed from `deploys status --json --no-github`,
 waiting from `deploys changed --json`, so ignored and snoozed projects do not count as waiting. It deploys nothing.
