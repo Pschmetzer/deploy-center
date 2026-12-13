@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to `deploys buildtimes` and `deploys slowbuilds`, how long builds take and which got slower, in English and German.
 - Website: a guide to `deploys flaky`, deploy builds that fail and pass on a retry, in English and German.
 - Website: a guide to `deploys calendar`, deploy freezes and planned deploys in your team calendar, in English and German.
 - Website: a guide to `deploys changelog`, release notes from commit titles before a deploy, in English and German.
