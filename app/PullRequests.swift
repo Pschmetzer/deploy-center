@@ -295,6 +295,14 @@ enum ClaudeLimitText {
         let f = DateFormatter(); f.locale = uiLocale; f.setLocalizedDateFormatFromTemplate("EEE d MMM HH:mm")
         return f.string(from: Date(timeIntervalSince1970: t))
     }
+    /// How long until `t`, short: "in 1 d 23 h", "in 3 h 20 min", "in 12 min"; empty when past or unknown. Pure.
+    static func until(_ t: Double?, now: Double = Date().timeIntervalSince1970) -> String {
+        guard let t, t > now else { return "" }
+        let m = Int(((t - now) / 60).rounded(.up)), d = m / 1440, h = (m % 1440) / 60, mm = m % 60
+        if d > 0 { return L("in \(d) d \(h) h", "in \(d) T \(h) Std.") }
+        if h > 0 { return L("in \(h) h \(mm) min", "in \(h) Std. \(mm) Min.") }
+        return L("in \(mm) min", "in \(mm) Min.")
+    }
     static func percent(_ u: Double?) -> String { "\(Int(((u ?? 0) * 100).rounded())) %" }
     static func plan(_ p: String?) -> String {
         switch p ?? "" {
@@ -408,11 +416,15 @@ struct ClaudeAccountChip: View {
         }
     }
 
+    private static func untilSuffix(_ r: Double) -> String {
+        let u = ClaudeLimitText.until(r); return u.isEmpty ? "" : " (\(u))"
+    }
+
     @ViewBuilder private func details(_ c: PRsReport.Claude) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(L("Claude account", "Claude-Konto")).font(.headline)
             if c.signedIn == true {
-                LabeledContent(L("E-mail", "E-Mail"), value: Demo.mask(c.email ?? ""))
+                LabeledContent(L("E-mail", "E-Mail")) { CopyableEmail(email: c.email ?? "") }
                 if !ClaudeLimitText.plan(c.plan).isEmpty { LabeledContent(L("Plan", "Tarif"), value: ClaudeLimitText.plan(c.plan)) }
                 LabeledContent(L("Status", "Status"), value: c.down == true ? L("At its limit: conflicts and fixes wait", "Im Limit: Konflikte und Reparaturen warten")
                                                                            : L("Available", "Verfügbar"))
@@ -430,7 +442,7 @@ struct ClaudeAccountChip: View {
                             ProgressView(value: min(1, max(0, w.utilization ?? 0)))
                                 .tint((w.utilization ?? 0) >= 1 ? .red : ((w.utilization ?? 0) >= 0.8 ? .orange : .accentColor))
                             if let r = w.resetsAt, r > 0 {
-                                Text(L("Resets \(ClaudeLimitText.when(r))", "Wird zurückgesetzt: \(ClaudeLimitText.when(r))")).font(.caption).foregroundStyle(.secondary)
+                                Text(L("Resets \(ClaudeLimitText.when(r))", "Wird zurückgesetzt: \(ClaudeLimitText.when(r))") + Self.untilSuffix(r)).font(.caption).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -609,8 +621,11 @@ struct ClaudeProfilesList: View {
                         .foregroundStyle(p.active == true ? Color.green : Color.secondary)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(p.name == "default" ? L("Standard (CLI login)", "Standard (CLI-Anmeldung)") : p.name).font(.callout)
-                        Text(p.loggedIn == true ? Demo.mask(p.email ?? "") : L("not signed in", "nicht angemeldet"))
-                            .font(.caption).foregroundStyle(p.loggedIn == true ? Color.secondary : Color.red)
+                        if p.loggedIn == true {
+                            CopyableEmail(email: p.email ?? "").font(.caption).foregroundStyle(Color.secondary)
+                        } else {
+                            Text(L("not signed in", "nicht angemeldet")).font(.caption).foregroundStyle(Color.red)
+                        }
                         if duplicate(p) {
                             Text(L("Same account as another entry: sign in again and pick the other account in the browser.",
                                    "Gleiches Konto wie ein anderer Eintrag: neu anmelden und im Browser das andere Konto wählen."))
@@ -620,7 +635,12 @@ struct ClaudeProfilesList: View {
                     Spacer()
                     if let w = p.usage?.week {
                         Text(L("week: \(ClaudeLimitText.percent(w)) used", "Woche: \(ClaudeLimitText.percent(w)) verbraucht"))
-                            .font(.caption.monospacedDigit()).foregroundStyle(w >= 0.9 ? Color.red : Color.secondary)
+                            .font(.caption.monospacedDigit()).foregroundStyle(w >= 0.9 ? Color.red : (w >= 0.8 ? Color.orange : Color.secondary))
+                    }
+                    if p.name == leastUsed {
+                        Text(L("most left", "am meisten frei")).font(.caption2.bold()).foregroundStyle(.green)
+                            .help(L("Of the signed-in accounts, this one has used the least of its week. Use switches to it.",
+                                    "Von den angemeldeten Konten hat dieses am wenigsten von seiner Woche verbraucht. Verwenden wechselt dorthin."))
                     }
                     if p.loggedIn != true && p.name != "default" {
                         Button(L("Sign in", "Anmelden")) { login(p.name) }.controlSize(.small)
@@ -654,6 +674,14 @@ struct ClaudeProfilesList: View {
     }
     private static func why(_ error: Error) -> String {
         LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription)
+    }
+    /// The signed-in, not active account with the lowest week use, when it is clearly below the active one (5 points). Nil otherwise.
+    private var leastUsed: String? {
+        guard let cur = profiles.first(where: { $0.active == true })?.usage?.week else { return nil }
+        let best = profiles.filter { $0.active != true && $0.loggedIn == true && $0.usage?.week != nil && !duplicate($0) }
+            .min { ($0.usage?.week ?? 1) < ($1.usage?.week ?? 1) }
+        guard let best, let w = best.usage?.week, w + 0.05 < cur else { return nil }
+        return best.name
     }
     private func duplicate(_ p: ClaudeProfile) -> Bool {
         guard p.name != "default", p.loggedIn == true, let e = p.email, !e.isEmpty else { return false }
@@ -752,5 +780,27 @@ struct PrsUsageList: View {
             }
         }
         .task { usage = try? await Tool.json(["prs-usage", "--json"], as: PrsUsage.self, timeout: 30) }
+    }
+}
+
+/// An e-mail address that copies itself to the clipboard when clicked and briefly says so.
+struct CopyableEmail: View {
+    let email: String
+    @State private var copied = false
+
+    var body: some View {
+        Button {
+            guard !email.isEmpty else { return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(email, forType: .string)
+            copied = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
+        } label: {
+            Text(copied ? L("Copied", "Kopiert") : Demo.mask(email))
+                .foregroundStyle(copied ? AnyShapeStyle(Color.green) : AnyShapeStyle(HierarchicalShapeStyle.primary))
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in if inside { NSCursor.pointingHand.push() } else { NSCursor.pop() } }
+        .help(L("Click to copy the e-mail address", "Klicken, um die E-Mail-Adresse zu kopieren"))
     }
 }

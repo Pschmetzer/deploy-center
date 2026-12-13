@@ -28,7 +28,8 @@ cmd="$(printf '%s\n' "$cmd" | awk '
   match($0, /(^|[^<])<<-?[ \t]*["\047\\]?[A-Za-z_][A-Za-z0-9_]*/) && $0 !~ /(^|[;&|( \/])(ba|z|da)?sh([ \t<]|$)/ {
     end = substr($0, RSTART, RLENGTH); sub(/^.*<<-?[ \t]*["\047\\]?/, "", end) }')"
 deploys_call "$cmd"
-[ -n "$DC_SUB" ] && [ "$DC_DRY" = 0 ] || exit 0
+case "$DC_SUB" in deploy|deploy-changed|rollback) ;; *) exit 0 ;; esac
+[ "$DC_DRY" = 0 ] || exit 0
 
 event="$(jq -r '.hook_event_name // empty' <<<"$input" 2>/dev/null)"
 [ "$event" = PostToolUseFailure ] || event=PostToolUse

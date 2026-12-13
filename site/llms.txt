@@ -62,12 +62,16 @@
 - [Find projects that nobody deploys](https://deploycenter.app/guides/find-projects-nobody-deploys/): List every project with no deploy for 90 days or any number you choose, so you can pause or delete what you no longer need, with the deploys idle command.
 - [Find TLS certificates that run out soon](https://deploycenter.app/guides/tls-certificate-expiry-check/): Check the TLS certificate of every project's address in one command, get an exit code for a scheduler or CI, and see who is unreachable, with deploys certs.
 - [A weekly digest of your deploys](https://deploycenter.app/guides/weekly-deploy-digest/): Get the last week of your deploys in one block: deploys, failures, rollbacks, the busiest day, the projects and the estimated saving, with deploys digest.
+- [DORA metrics from your deploys, without a dashboard](https://deploycenter.app/guides/dora-metrics-from-your-deploys/): Deploy frequency, lead time for changes, change failure rate and time to restore for Vercel, Render and other hosts in one command, each with its band: deploys dora.
+- [Is my commit live yet? Check every project at once](https://deploycenter.app/guides/is-my-commit-live-yet/): Find out whether a commit or a merged pull request is live on Vercel, Render and your other hosts, on which projects and since when, with deploys is-live.
+- [Preview links for a pull request, across every project](https://deploycenter.app/guides/preview-links-for-pull-requests/): Get the preview address of every project for a pull request, the open pull requests that are ready to review, and the previews nobody needs, from the terminal.
 - [Deploys in a row without a failure: your streak](https://deploycenter.app/guides/deploys-in-a-row-without-failure/): Count how many deploys in a row went live without a failure, per project, now and at best, and see when the last failure was, with deploys streak.
 - [When do your deploys fail most often?](https://deploycenter.app/guides/which-day-do-deploys-fail/): Find out whether your deploys fail more often on a weekday or at an hour of the day, from your own history, and what to do with it, with deploys when.
 - [How long do failed deploys last? Recovery time](https://deploycenter.app/guides/how-long-do-failed-deploys-last/): Measure how long a failure lasted until the next deploy of that project, per project and as a typical value, and see open outages, with deploys recovery.
 - [A deploy timeline: what happened, day by day](https://deploycenter.app/guides/deploy-timeline/): Read what your deploys did in the last days: deploys, failures, rollbacks and forced starts per day, from the journal, with the deploys CLI.
 - [A build gate for Claude Code agents that hang your Mac](https://deploycenter.app/guides/mac-hangs-when-agents-build-together/): A build gate: heavy commands wait for memory, swap and load to leave room. Works as a Claude Code hook.
 - [Forecast this month's Vercel build bill](https://deploycenter.app/guides/forecast-your-monthly-vercel-build-bill/): deploys forecast projects the spend so far to the end of the month, per project, with a budget warning.
+- [What each pull request costs in build minutes](https://deploycenter.app/guides/build-minutes-per-pull-request/): See the build minutes and the cost behind each pull request, the dearest first, failed builds included, for Vercel, Render and other hosts, with deploys cost-per-pr.
 - [Compare production and preview variables](https://deploycenter.app/guides/env-diff-missing-variables-production-preview/): deploys env-diff compares production and preview variable names on Vercel, never values.
 - [Redeploy a Deno Deploy project as production](https://deploycenter.app/guides/deno-deploy-redeploy-as-production-from-the-terminal/): Redeploy the newest Deno Deploy deployment as production with deploys deno deploy: org token, org id, status, refused flags. Tested with fixtures.
 - [Deploy a GitHub Pages site from the terminal](https://deploycenter.app/guides/deploy-github-pages-workflow-from-the-terminal/): Start your GitHub Pages workflow with deploys ghpages deploy: token, sites, run lookup, cancel, refused flags. Not checked against a live account.
@@ -121,6 +125,7 @@
 - [Claude in the app](https://deploycenter.app/docs/claude/): explain a failure, release notes, ship check, with your own key.
 - [Safe deploys](https://deploycenter.app/docs/safe-deploy/)
 - [Bug scan and security check](https://deploycenter.app/docs/scan/): Claude Code looks for bugs and opens one fix PR; OSV-Scanner, gitleaks and Semgrep run locally.
+- [The iPhone app](https://deploycenter.app/docs/iphone/): connect it to the Mac, what it shows, deploy and roll back with Face ID, notifications, widgets and Siri.
 - [Widgets and iPhone app](https://deploycenter.app/docs/widgets-ios/)
 - [Team mode](https://deploycenter.app/docs/team/)
 - [Savings](https://deploycenter.app/docs/savings/)
@@ -180,5 +185,7 @@
 - [Raycast extension](https://deploycenter.app/docs/integrations/raycast/): See which projects have commits waiting and deploy them by hand, from Raycast.
 - [VS Code extension](https://deploycenter.app/docs/integrations/vscode/): What is merged but not live, and a deploy by hand, inside VS Code, Cursor and Windsurf.
 - [Alfred workflow](https://deploycenter.app/docs/integrations/alfred/): An Alfred Script Filter: type a keyword and see which projects are building, failed or waiting. It deploys nothing.
+- [Shell prompt and tmux](https://deploycenter.app/docs/integrations/prompt/): A segment for the shell prompt and the tmux status line: how many projects failed, build or wait, from a cache, never slowing the prompt.
+- [SwiftBar and xbar](https://deploycenter.app/docs/integrations/swiftbar/): A menu-bar plugin for SwiftBar and xbar: how many projects failed, build or wait, from the deploys CLI. It deploys nothing.
 - [vercel shim](https://deploycenter.app/docs/integrations/vercel-shim/): A small vercel in front of the real CLI that passes on Deploy Center's keychain token, so an expired login stops opening the browser.
 - [Docker image](https://deploycenter.app/docs/integrations/docker/): A Linux image with the deploys CLI, jq, curl, git and gh, for CI and a read-only cron job.

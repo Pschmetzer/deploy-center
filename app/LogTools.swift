@@ -134,17 +134,17 @@ extension LogTools {
         // Without any prefix the list stays as it was: one plain list.
         guard parsed.contains(where: { $0.1.kind != nil }) else {
             var out = "## \(name)\n" + human.map { line($0, $0.msg) }.joined(separator: "\n")
-            if !bots.isEmpty { out += "\n\nDependency updates:\n" + bots.map { line($0, $0.msg) }.joined(separator: "\n") }
+            if !bots.isEmpty { out += "\n\n" + L("Dependency updates", "Abhängigkeits-Updates") + ":\n" + bots.map { line($0, $0.msg) }.joined(separator: "\n") }
             return out
         }
         var out = "## \(name)"
-        for (title, kinds) in [("Features", ["feat"]), ("Fixes", ["fix"])] {
+        for (title, kinds) in [(L("Features", "Neue Funktionen"), ["feat"]), (L("Fixes", "Fehlerbehebungen"), ["fix"])] {
             let these = parsed.filter { kinds.contains($0.1.kind ?? "") }
             if !these.isEmpty { out += "\n\n### \(title)\n" + these.map { line($0.0, $0.1.text) }.joined(separator: "\n") }
         }
         let rest = parsed.filter { !["feat", "fix"].contains($0.1.kind ?? "") }
-        if !rest.isEmpty { out += "\n\n### Other\n" + rest.map { line($0.0, $0.1.kind == nil ? $0.0.msg : $0.1.text) }.joined(separator: "\n") }
-        if !bots.isEmpty { out += "\n\n### Dependency updates\n" + bots.map { line($0, $0.msg) }.joined(separator: "\n") }
+        if !rest.isEmpty { out += "\n\n### " + L("Other", "Sonstiges") + "\n" + rest.map { line($0.0, $0.1.kind == nil ? $0.0.msg : $0.1.text) }.joined(separator: "\n") }
+        if !bots.isEmpty { out += "\n\n### " + L("Dependency updates", "Abhängigkeits-Updates") + "\n" + bots.map { line($0, $0.msg) }.joined(separator: "\n") }
         return out
     }
     private static let conventional = try! NSRegularExpression(pattern: #"^([A-Za-z]+)(?:\([^)]*\))?!?:\s*(.+)$"#)
@@ -161,6 +161,12 @@ enum Demo {
     /// The same input always gives the same stand-in.
     static func mask(_ s: String) -> String {
         guard on, !s.isEmpty else { return s }
+        return standIn(s)
+    }
+
+    /// The stand-in itself, whether demo mode is on or not (for helpers that take `demo:`).
+    static func standIn(_ s: String) -> String {
+        guard !s.isEmpty else { return s }
         var h: UInt64 = 1469598103934665603
         for b in s.utf8 { h = (h ^ UInt64(b)) &* 1099511628211 }
         // 40 words × 900 numbers: two of 40 projects share a stand-in in about 2 % of cases (was 35 %).

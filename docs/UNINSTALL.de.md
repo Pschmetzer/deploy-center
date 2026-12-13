@@ -103,6 +103,7 @@ Nur die CLI, mit Homebrew installiert: `brew uninstall deploys`.
 |---|---|---|
 | Render-API-Schlüssel | Schlüsselbund, ein Passwort-Eintrag mit dem Dienstnamen `deploy-center-render` (ältere Versionen: `render-api-key`) | `security delete-generic-password -a "$USER" -s deploy-center-render` |
 | Anthropic-API-Schlüssel (Claude in der App) | Schlüsselbund, Dienstname `deploy-center-anthropic` | `deploys ai forget-key`, oder `security delete-generic-password -a "$USER" -s deploy-center-anthropic` |
+| Routine-Tokens der Aufgaben (`deploys tasks`) | Schlüsselbund, Dienstname `deploy-center-tasks`, eines je Routine | `deploys tasks forget-token --routine trig_…`, oder `security delete-generic-password -a trig_… -s deploy-center-tasks` |
 | Autofix-Routine-Token | Schlüsselbund, Dienstname `deploy-center-routine` | `deploys autofix forget-token`, oder `security delete-generic-password -a "$USER" -s deploy-center-routine` |
 | Vercel-Token aus `deploys vercel set-key` | Schlüsselbund, Dienstname `deploy-center-vercel` | `security delete-generic-password -a "$USER" -s deploy-center-vercel` |
 | Claude-Konten für PR-Pflege und die übrigen Claude-Aufrufe (mit `deploys prs claude add` angelegt) | der Ordner `claude-profiles/` im Konfigurationsordner (`~/.config/deploys/claude-profiles/`), Rechte 700 | zuerst jedes Konto mit `deploys prs claude remove <name>` entfernen (meldet den Ordner ab), dann den Ordner löschen |

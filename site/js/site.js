@@ -92,6 +92,10 @@
   list.parentNode.insertBefore(st, list);
   q.closest('.site-search').hidden = false;   // shown only when this script runs
   var index = null, loading = null, offline = false;
+  // English and German pages share the index: the page's own language comes first, and the messages follow it
+  var DE = document.documentElement.lang === 'de';
+  function T(en, de) { return DE ? de : en; }
+  function own(u) { return (u.indexOf('/de/') === 0) === DE; }
   // "auto-deploy" and "autodeploy" are one word here (as in the docs search)
   function norm(s) { return s.toLowerCase().replace(/[-_`<>]/g, ''); }
   function load() {
@@ -110,8 +114,8 @@
   function render() {
     var terms = norm(q.value).split(/\s+/).filter(Boolean), found = [];
     if (terms.length && offline) {
-      list.innerHTML = '<li class="empty">Search is not available offline. Try again when you are back online.</li>';
-      list.hidden = false; st.textContent = 'Search is not available offline'; return;
+      list.innerHTML = '<li class="empty">' + T('Search is not available offline. Try again when you are back online.', 'Die Suche geht offline nicht. Versuch es wieder, wenn du online bist.') + '</li>';
+      list.hidden = false; st.textContent = T('Search is not available offline', 'Die Suche geht offline nicht'); return;
     }
     if (!terms.length || !index) { list.hidden = true; list.innerHTML = ''; st.textContent = ''; return; }
     index.forEach(function (x) {
@@ -120,16 +124,16 @@
         if (x.k.indexOf(terms[i]) < 0) return;
         score += x.p.indexOf(terms[i]) >= 0 ? 5 : 1;
       }
-      found.push({ e: x.e, s: score + (x.e.h ? 0 : 2) });
+      found.push({ e: x.e, s: score + (x.e.h ? 0 : 2) + (own(x.e.u) ? 4 : 0) });
     });
     found.sort(function (a, b) { return b.s - a.s; });
     found = found.slice(0, 8);
     list.innerHTML = found.length ? found.map(function (r) {
       var title = r.e.h ? r.e.p + ' › ' + r.e.h : r.e.p;
       return '<li><a href="' + esc(r.e.u) + '">' + esc(title) + '</a><small>' + esc(r.e.t.slice(0, 120)) + '</small></li>';
-    }).join('') : '<li class="empty">No results for \u201c' + esc(q.value.trim()) + '\u201d</li>';
+    }).join('') : '<li class="empty">' + T('No results for \u201c', 'Nichts gefunden f\u00fcr \u201e') + esc(q.value.trim()) + T('\u201d', '\u201c') + '</li>';
     list.hidden = false;
-    st.textContent = found.length ? found.length + (found.length === 1 ? ' result' : ' results') : 'No results';
+    st.textContent = found.length ? found.length + (found.length === 1 ? T(' result', ' Treffer') : T(' results', ' Treffer')) : T('No results', 'Nichts gefunden');
   }
   q.addEventListener('focus', load);
   q.addEventListener('input', function () { load().then(render); });
@@ -170,6 +174,8 @@
   }
   var asked = words(location.pathname);
   if (!asked.length) return;
+  // a German address (/de/…): a German page wins a tie, and the question is German
+  var de = location.pathname.indexOf('/de/') === 0;
   fetch('/sitemap.xml').then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (xml) {
     var best = null, top = 0;
     (xml.match(/<loc>[^<]+<\/loc>/g) || []).forEach(function (loc) {
@@ -177,13 +183,14 @@
       var there = words(path);
       var same = there.filter(function (w) { return asked.indexOf(w) >= 0; }).length;
       // shared words against all words of both, so a short exact page wins over a long one
-      var score = same / (asked.length + there.length - same);
+      var score = same / (asked.length + there.length - same) + ((path.indexOf('/de/') === 0) === de ? 0.01 : 0);
       if (score > top) { top = score; best = path; }
     });
     if (!best || top < 0.34) return;
     var a = box.querySelector('a');
     a.href = best;
     a.textContent = best;
+    if (de) { box.lang = 'de'; box.firstChild.nodeValue = 'Meintest du '; }
     box.hidden = false;
   }).catch(function () { /* offline: the page works without the suggestion */ });
 })();

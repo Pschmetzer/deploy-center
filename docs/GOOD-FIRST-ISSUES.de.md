@@ -10,7 +10,7 @@ wo, und wann sie fertig ist. Für alles, was Nutzer bemerken, kommt eine Zeile u
 ## Screenshots
 
 1. **Mehr Screenshots.** Mach einen Screenshot der Menüleiste und der Einstellungen im **Demo-Modus** (Einstellungen → Allgemein),
-   leg sie in `docs/images/` ab und nutze sie mit einer Bildunterschrift in [SAFE-START.md](SAFE-START.md) (englisch).
+   leg sie in `docs/images/` ab und nutze sie mit einer Bildunterschrift in [SAFE-START.de.md](SAFE-START.de.md).
    *Fertig, wenn:* die Seite beide Bilder zeigt und keins einen echten Namen enthält.
 
 2. **Screenshots für die Raycast- und VS-Code-Einträge.** Beide Store-Einträge haben noch keine; mach sie im Demo-Modus.
@@ -21,7 +21,7 @@ wo, und wann sie fertig ist. Für alles, was Nutzer bemerken, kommt eine Zeile u
 ## Doku
 
 3. **Ein Fehlerbehebungs-Eintrag aus einem echten Fehler.** Such eine Fehlermeldung in [`deploys`](../deploys), die noch nicht in
-   [TROUBLESHOOTING.md](TROUBLESHOOTING.md) steht, und schreib, was sie bedeutet und was zu tun ist (suche den genauen Text mit `grep`).
+   [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md) steht, und schreib, was sie bedeutet und was zu tun ist (suche den genauen Text mit `grep`).
    *Fertig, wenn:* die Meldung wörtlich zitiert ist und Ursache und nächster Schritt ein kurzer Absatz sind.
 
 4. **Gegenlesen durch Muttersprachler.** Lies [FAQ.de.md](FAQ.de.md) und [FIRST-START.de.md](FIRST-START.de.md) laut und bessere steife
@@ -42,12 +42,12 @@ wo, und wann sie fertig ist. Für alles, was Nutzer bemerken, kommt eine Zeile u
 
 8. **Ein Provider-Test für eine fehlgeschlagene Anmeldung.** Such dir einen Host in `tests/providers/` aus, leg unter `tests/fixtures/<host>/`
     eine Fixture für eine 401-Antwort an und teste, dass der Provider das sagt, statt eine leere Liste auszugeben. Der Vertrag steht in
-    [PROVIDERS.md](PROVIDERS.md).
+    [PROVIDERS.de.md](PROVIDERS.de.md).
 
 ## Größer, aber in sich abgeschlossen
 
-9. **Ein Git-Host.** [GITHOSTS.md](GITHOSTS.md) sagt, was ein neuer Host liefert. Nimm Bitbucket oder Gitea: die drei Funktionen
-    `*_head_of`, `*_pending_of` und `*_open_prs_of`, einen Test im Stil von `tests/providers/gitlab.sh` und eine Doku-Seite wie [GITLAB.md](GITLAB.md).
+9. **Ein Git-Host.** [GITHOSTS.de.md](GITHOSTS.de.md) sagt, was ein neuer Host liefert. Nimm Bitbucket oder Gitea: die drei Funktionen
+    `*_head_of`, `*_pending_of` und `*_open_prs_of`, einen Test im Stil von `tests/providers/gitlab.sh` und eine Doku-Seite wie [GITLAB.de.md](GITLAB.de.md).
 
 10. **Eine Anleitung für die Website.** Schreib `site/guides/<slug>/index.html` darüber, vor und nach einem Deploy ein eigenes Skript mit
     `hooks.d` laufen zu lassen (Quellen: [CLI.md](CLI.md#hooks-scripts-around-a-start-hooksd), [examples/config/hooks.d/](../examples/config/hooks.d/); nicht die Anleitung `deploy-hooks`, die von Build-Trigger-URLs handelt). Wo eine neue Anleitung überall eingetragen wird (Sitemap, `llms.txt`,

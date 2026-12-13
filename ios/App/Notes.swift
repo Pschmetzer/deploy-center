@@ -45,7 +45,7 @@ enum Notes {
     static func post(_ body: String, project: String?, projectName: String? = nil, id: String? = nil, news: Bool = false) async {
         if news && muted { return }
         // With "Unlock on open" the lock screen must not name projects either (IDEEN-12 C23).
-        let hide = UserDefaults.standard.bool(forKey: "lockOnOpen")
+        let hide = UserDefaults.standard.bool(forKey: "lockOnOpen") || NameMask.on
         let plan = NotePlan.make(id: id, project: project, projectName: projectName, hideNames: hide)
         let c = UNMutableNotificationContent()
         c.title = "Deploy Center"; c.sound = .default

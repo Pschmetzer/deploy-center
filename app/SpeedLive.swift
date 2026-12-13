@@ -52,6 +52,26 @@ enum SpeedJournal {
         }
     }
 
+    /// What a line says in demo mode: a pull request's title is hidden behind a plain word for what happened,
+    /// everything else loses links, paths and names. Pure.
+    static func demoText(_ e: SpeedJournalEntry, words: Set<String>, demo: Bool = Demo.on) -> String {
+        let t = e.text ?? ""
+        guard demo, !t.isEmpty else { return t }
+        guard e.pr != nil || e.kind == "merge" else { return Demo.text(t, words: words, demo: true) }
+        switch (e.kind ?? "", e.result ?? "") {
+        case (_, "failed"): return L("Pull request failed", "Pull Request fehlgeschlagen")
+        case ("merge", _): return L("Pull request merged", "Pull Request gemergt")
+        case ("resolve", _): return L("Pull request conflicts resolved", "Konflikte im Pull Request gelöst")
+        case ("update", _): return L("Pull request brought up to date", "Pull Request aktualisiert")
+        default: return L("Pull request handled", "Pull Request bearbeitet")
+        }
+    }
+
+    /// The repos a journal names, for masking them in demo mode.
+    static func repos(_ entries: [SpeedJournalEntry]) -> Set<String> {
+        Demo.words(repos: Array(Set(entries.compactMap(\.repo))))
+    }
+
     /// One formatter for every row (a DateFormatter is costly to make). Used on the main thread only.
     private static let timeFormat: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm:ss"; return f }()
     static func time(_ at: Double) -> String { timeFormat.string(from: Date(timeIntervalSince1970: at)) }
@@ -135,6 +155,8 @@ enum SpeedNow {
     @Published private(set) var merged = 0
     @Published private(set) var failed = 0
     @Published private(set) var days: [Date] = []
+    /// The repos of the lines on screen, for demo mode.
+    @Published private(set) var repoWords: Set<String> = []
     private var timer: Timer?
     private let reader = SpeedJournalReader()
     /// The file whose lines are on screen.
@@ -171,7 +193,7 @@ enum SpeedNow {
             if days != r.days { days = r.days }
             // Another day was picked meanwhile: read that one.
             guard file == SpeedJournal.file(for: day) else { reload(); return }
-            if r.changed || shown != file { entries = r.tail.entries; merged = r.tail.merged; failed = r.tail.failed; shown = file }
+            if r.changed || shown != file { entries = r.tail.entries; merged = r.tail.merged; failed = r.tail.failed; shown = file; repoWords = SpeedJournal.repos(entries) }
         }
     }
 
@@ -183,6 +205,15 @@ struct SpeedLiveView: View {
     @ObservedObject var watch = SpeedWatch.shared
     @StateObject private var model = SpeedLiveModel()
     @State private var onlyPRs = false
+
+    /// Demo mode: the names to hide, from the journal, the running jobs and the store.
+    private var words: Set<String> {
+        guard Demo.on else { return [] }
+        let n = watch.status?.now
+        return model.repoWords.union(Demo.words(repos: (n?.jobs ?? []).map(\.repo) + (n?.clones ?? []).map(\.repo)))
+            .union(Demo.words(of: Store.current?.items.values.flatMap { $0 } ?? []))
+    }
+    private func d(_ s: String) -> String { Demo.text(s, words: words) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -224,7 +255,8 @@ struct SpeedLiveView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity).padding()
             } else {
-                List(shown) { e in row(e) }
+                let w = words
+                List(shown) { e in row(e, words: w) }
                     .listStyle(.plain)
                     .font(.system(.callout, design: .monospaced))
             }
@@ -244,7 +276,7 @@ struct SpeedLiveView: View {
             VStack(alignment: .leading, spacing: 3) {
                 if s == nil, let e = watch.readError {
                     Text(L("Speed status unknown", "Speed-Status unbekannt")).font(.headline).foregroundStyle(Color.dangerText)
-                    Text(e).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    Text(d(e)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                     Button(L("Try again", "Erneut versuchen")) { Task { await watch.refresh() } }.controlSize(.small)
                 } else if s == nil {
                     HStack(spacing: 6) { ProgressView().controlSize(.small); Text(L("Loading …", "Lädt …")).font(.headline) }
@@ -283,21 +315,21 @@ struct SpeedLiveView: View {
                     Text(L("\(s.mergedLastHour ?? 0) merged in the last hour · \(s.backlog ?? 0) waiting · \(SpeedText.line(s))",
                            "\(s.mergedLastHour ?? 0) gemergt in der letzten Stunde · \(s.backlog ?? 0) warten · \(SpeedText.line(s))"))
                         .font(.callout.monospacedDigit())
-                    if let c = SpeedText.stall(s) { Text(c).font(.caption).foregroundStyle(.orange) }
-                    else if let b = s.brake { Text(L("Waiting: \(b)", "Wartet: \(b)")).font(.caption).foregroundStyle(.orange) }
+                    if let c = SpeedText.stall(s) { Text(d(c)).font(.caption).foregroundStyle(.orange) }
+                    else if let b = s.brake { Text(L("Waiting: \(d(b))", "Wartet: \(d(b))")).font(.caption).foregroundStyle(.orange) }
                     if s.loadGuard?.throttled == true {
-                        Text(L("Stepped back (\((s.loadGuard?.reasons ?? []).joined(separator: "; "))), fewer workers",
-                               "Zurückgeschaltet (\((s.loadGuard?.reasons ?? []).joined(separator: "; "))), weniger Worker"))
+                        Text(L("Stepped back (\(d((s.loadGuard?.reasons ?? []).joined(separator: "; ")))), fewer workers",
+                               "Zurückgeschaltet (\(d((s.loadGuard?.reasons ?? []).joined(separator: "; ")))), weniger Worker"))
                             .font(.caption).foregroundStyle(.orange)
                     }
-                    if !SpeedText.focus(s).isEmpty { Text(SpeedText.focus(s)).font(.caption).foregroundStyle(.secondary) }
+                    if !SpeedText.focus(s).isEmpty { Text(d(SpeedText.focus(s))).font(.caption).foregroundStyle(.secondary) }
                     if let r = s.lastRound, let at = r.at {
                         Text(L("Last round \(SpeedJournal.time(at)): \(r.merged ?? 0) merged, \(r.failed ?? 0) failed, \(r.seconds ?? 0) s",
                                "Letzte Runde \(SpeedJournal.time(at)): \(r.merged ?? 0) gemergt, \(r.failed ?? 0) fehlgeschlagen, \(r.seconds ?? 0) s"))
                             .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     }
                 }
-                if let m = watch.message { Text(m).font(.caption).foregroundStyle(.secondary) }
+                if let m = watch.message { Text(d(m)).font(.caption).foregroundStyle(.secondary) }
             }
             Spacer()
             Toggle(L("Speed mode", "Speed-Modus"), isOn: Binding(
@@ -325,9 +357,10 @@ struct SpeedLiveView: View {
                         Image(systemName: j.pr != nil ? (stuck ? "exclamationmark.triangle.fill" : "gearshape.2.fill")
                                                      : (j.started == true ? "checkmark.circle" : "hourglass"))
                             .foregroundStyle(j.pr != nil ? (stuck ? Color.orange : Color.blue) : Color.secondary).frame(width: 16)
-                        Text(j.repo + (j.shard.map { " " + $0 } ?? "")).font(.callout.monospaced())
+                        Text(Demo.text(j.repo, words: words) + (j.shard.map { " " + $0 } ?? "")).font(.callout.monospaced())
                         if let pr = j.pr {
-                            if let url = URL(string: "https://github.com/\(j.repo)/pull/\(pr)") { Link("#\(pr)", destination: url) }
+                            if Demo.on { Text("#\(pr)") }
+                            else if let url = URL(string: "https://github.com/\(j.repo)/pull/\(pr)") { Link("#\(pr)", destination: url) }
                             Text(SpeedNow.step(j.step)).foregroundStyle(.secondary)
                             if let at = j.stepAt { Text(SpeedNow.ago(at, t)).font(.caption.monospacedDigit()).foregroundStyle(stuck ? .orange : .secondary) }
                             if stuck { Text(L("stuck?", "hängt?")).font(.caption.bold()).foregroundStyle(.orange) }
@@ -342,7 +375,7 @@ struct SpeedLiveView: View {
                 ForEach(n.clones ?? []) { c in
                     HStack(spacing: 6) {
                         Image(systemName: "arrow.down.circle").foregroundStyle(.purple).frame(width: 16)
-                        Text(L("Preparing local copy of \(c.repo) in the background", "Lokale Kopie von \(c.repo) wird im Hintergrund vorbereitet"))
+                        Text(L("Preparing local copy of \(d(c.repo)) in the background", "Lokale Kopie von \(d(c.repo)) wird im Hintergrund vorbereitet"))
                         if let s = c.since { Text(SpeedNow.ago(s, t)).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
                     }.font(.callout)
                 }
@@ -350,18 +383,18 @@ struct SpeedLiveView: View {
         }
     }
 
-    private func row(_ e: SpeedJournalEntry) -> some View {
+    private func row(_ e: SpeedJournalEntry, words: Set<String>) -> some View {
         let (icon, color) = SpeedJournal.icon(e)
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(SpeedJournal.time(e.at)).foregroundStyle(.secondary)
             Image(systemName: icon).foregroundStyle(color).frame(width: 16)
             if let repo = e.repo {
-                let label = repo + (e.pr.map { "#\($0)" } ?? "")
-                if let u = e.url, let url = URL(string: u) {
+                let label = Demo.text(repo, words: words) + (e.pr.map { "#\($0)" } ?? "")
+                if !Demo.on, let u = e.url, let url = URL(string: u) {
                     Link(label, destination: url)
                 } else { Text(label) }
             }
-            Text(e.text ?? "").lineLimit(2).textSelection(.enabled)
+            Text(SpeedJournal.demoText(e, words: words)).lineLimit(2).textSelection(.enabled)
             Spacer(minLength: 0)
         }
     }

@@ -165,6 +165,9 @@ struct TasksSettings: View {
     @State private var sendNow: ScheduledTask?
     @State private var deleting: ScheduledTask?
     @State private var deletingBlock: TaskBlock?
+    /// A shared task from the clipboard, waiting for "Import" (and a repo where the file names none).
+    @State private var pasted: TaskShare.Pasted?
+    @State private var pastedRepo = ""
     @State private var templates: [TaskBlock] = []
     /// The last deleted task and where it stood, for "Undo".
     @State private var undoTask: (task: ScheduledTask, index: Int)?
@@ -272,6 +275,7 @@ struct TasksSettings: View {
             if status != nil {
                 Button(L("Export tasks …", "Aufgaben exportieren …")) { exportTasks() }.disabled(busy)
                 Button(L("Import tasks …", "Aufgaben importieren …")) { importTasks() }.disabled(busy)
+                Button(L("Paste a shared task …", "Geteilte Aufgabe einfügen …")) { pasteShared() }.disabled(busy)
             }
             if let m = message {
                 Text(m).font(.caption).foregroundStyle(failed ? .red : .secondary).textSelection(.enabled)
@@ -324,6 +328,20 @@ struct TasksSettings: View {
             Button(L("Cancel", "Abbrechen"), role: .cancel) { deleting = nil }
         } message: {
             Text(L("Nothing more is sent for it. You can undo this right after.", "Dafür wird nichts mehr gesendet. Gleich danach kannst du es rückgängig machen."))
+        }
+        .alert(L("Import the shared task?", "Geteilte Aufgabe importieren?"),
+               isPresented: Binding(get: { pasted != nil }, set: { if !$0 { pasted = nil } })) {
+            if pasted?.needsRepo == true {
+                TextField(L("owner/repo", "Besitzer/Repo"), text: $pastedRepo)
+            }
+            Button(L("Import", "Importieren")) {
+                if let p = pasted { Task { await run(TaskShare.importArgs(p, repo: pastedRepo), stdin: p.text) } }
+                pasted = nil
+            }
+            .disabled(pasted?.needsRepo == true && !TaskShare.validRepo(pastedRepo))
+            Button(L("Cancel", "Abbrechen"), role: .cancel) { pasted = nil }
+        } message: {
+            Text(pasted.map { TaskShare.summary($0) + ($0.needsRepo ? L(" Which repo is it for?", " Für welches Repo ist sie?") : "") } ?? "")
         }
         .confirmationDialog(L("Delete the block “\(deletingBlock?.name ?? "")”?", "Baustein „\(deletingBlock?.name ?? "")“ löschen?"),
                             isPresented: Binding(get: { deletingBlock != nil }, set: { if !$0 { deletingBlock = nil } }), titleVisibility: .visible) {
@@ -411,6 +429,9 @@ struct TasksSettings: View {
             Button(L("Send now", "Jetzt senden")) { sendNow = t }.disabled(busy)
             Button(L("Edit", "Bearbeiten")) { editTask = t }.buttonStyle(.link).disabled(busy)
             Button(L("Duplicate", "Duplizieren")) { editTask = TaskRules.duplicate(t) }.buttonStyle(.link).disabled(busy)
+            Button(L("Share", "Teilen")) { Task { await share(t) } }.buttonStyle(.link).disabled(busy)
+                .help(L("Copies the task and its blocks to send to someone: no account, routine, token or repo.",
+                        "Kopiert die Aufgabe und ihre Bausteine zum Weitergeben: ohne Konto, Routine, Schlüssel und Repo."))
             Button(L("Delete", "Löschen")) { deleting = t }.buttonStyle(.link).disabled(busy)
         }
     }
@@ -442,6 +463,26 @@ struct TasksSettings: View {
             do { try data.write(to: u, options: .atomic); message = L("Exported.", "Exportiert."); failed = false }
             catch { message = error.localizedDescription; failed = true }
         }
+    }
+
+    /// Copies `deploys tasks export <task>` for someone else; a block that looks like a secret is left out by the CLI.
+    private func share(_ t: ScheduledTask) async {
+        do {
+            let out = String(data: try await Tool.run(["tasks", "export", t.id], timeout: 20), encoding: .utf8) ?? ""
+            Pasteboard.copy(out)
+            message = L("Copied “\(t.name ?? t.id)” to share: no account, routine, token or repo. They add it with “Paste a shared task …”.",
+                        "„\(t.name ?? t.id)“ zum Teilen kopiert: ohne Konto, Routine, Schlüssel und Repo. Eingefügt wird es mit „Geteilte Aufgabe einfügen …“.")
+            failed = false
+        } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
+    }
+
+    private func pasteShared() {
+        guard let p = TaskShare.clipboard() else {
+            message = L("The clipboard holds no shared task. Copy one with “Share” first.",
+                        "In der Zwischenablage ist keine geteilte Aufgabe. Kopiere zuerst eine mit „Teilen“.")
+            failed = true; return
+        }
+        pastedRepo = ""; pasted = p
     }
 
     private func importTasks() {
@@ -767,98 +808,133 @@ struct TaskEditor: View {
         return out.isEmpty ? nil : L("Still needed: ", "Es fehlt: ") + out.joined(separator: ", ")
     }
 
+    /// Hour and minute side by side, labelled once; both pickers keep their natural width.
     private var timePickers: some View {
-        HStack {
-            Picker(L("At", "Um"), selection: hour) { ForEach(0..<24, id: \.self) { Text(String(format: "%02d", $0)).tag($0) } }.fixedSize()
-            Picker(":", selection: minute) { ForEach(TaskRules.minutes(with: minute.wrappedValue), id: \.self) { Text(String(format: "%02d", $0)).tag($0) } }.fixedSize()
-            Text(L("local time", "Ortszeit")).font(.caption).foregroundStyle(.secondary)
+        LabeledContent(L("At", "Um")) {
+            HStack(spacing: 4) {
+                Picker(L("Hour", "Stunde"), selection: hour) { ForEach(0..<24, id: \.self) { Text(String(format: "%02d", $0)).tag($0) } }
+                    .labelsHidden().fixedSize()
+                Text(":")
+                Picker(L("Minute", "Minute"), selection: minute) { ForEach(TaskRules.minutes(with: minute.wrappedValue), id: \.self) { Text(String(format: "%02d", $0)).tag($0) } }
+                    .labelsHidden().fixedSize()
+                Text(L("local time", "Ortszeit")).font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
     private var dayToggles: some View {
-        HStack {
-            ForEach(1...7, id: \.self) { d in
-                Toggle(String(NightlySettings.weekday(d).prefix(2)), isOn: Binding(
-                    get: { (task.schedule.days ?? []).contains(d) },
-                    set: { on in var ds = task.schedule.days ?? []; ds.removeAll { $0 == d }; if on { ds.append(d); ds.sort() }; task.schedule.days = ds }))
-                    .toggleStyle(.button)
+        LabeledContent(L("Days", "Tage")) {
+            HStack(spacing: 4) {
+                ForEach(1...7, id: \.self) { d in
+                    Toggle(String(NightlySettings.weekday(d).prefix(2)), isOn: Binding(
+                        get: { (task.schedule.days ?? []).contains(d) },
+                        set: { on in var ds = task.schedule.days ?? []; ds.removeAll { $0 == d }; if on { ds.append(d); ds.sort() }; task.schedule.days = ds }))
+                        .toggleStyle(.button).controlSize(.small)
+                }
             }
+            .fixedSize()
         }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(task.id.isEmpty ? L("New task", "Neue Aufgabe") : L("Task", "Aufgabe")).font(.headline)
+                .padding([.horizontal, .top]).padding(.bottom, 4)
             Form {
-                HStack {
-                    TextField(L("Repo (owner/name)", "Repo (owner/name)"), text: $task.repo).textFieldStyle(.roundedBorder)
-                    if !repos.isEmpty {
-                        Menu(L("Pick", "Wählen")) { ForEach(repos, id: \.self) { r in Button(r) { task.repo = r } } }.fixedSize()
+                Section {
+                    LabeledContent(L("Repo", "Repo")) {
+                        HStack {
+                            TextField(L("Repo", "Repo"), text: $task.repo, prompt: Text(L("owner/name", "Besitzer/Name"))).labelsHidden()
+                            if !repos.isEmpty {
+                                Menu(L("Pick", "Wählen")) { ForEach(repos, id: \.self) { r in Button(r) { task.repo = r } } }.fixedSize()
+                            }
+                        }
                     }
+                    TextField(L("Name", "Name"), text: Binding(get: { task.name ?? "" }, set: { task.name = $0.isEmpty ? nil : $0 }),
+                              prompt: Text(L("optional", "optional")))
                 }
-                TextField(L("Name (optional)", "Name (optional)"), text: Binding(get: { task.name ?? "" }, set: { task.name = $0.isEmpty ? nil : $0 }))
-                    .textFieldStyle(.roundedBorder)
-                VStack(alignment: .leading) {
-                    Text(L("Blocks", "Bausteine")).font(.caption).foregroundStyle(.secondary)
+                Section(L("Blocks", "Bausteine")) {
+                    if blocks.isEmpty {
+                        Text(L("No prompt blocks yet.", "Noch keine Prompt-Bausteine.")).foregroundStyle(.secondary)
+                    }
                     ForEach(blocks) { b in
-                        Toggle(b.name, isOn: Binding(get: { task.blocks.contains(b.id) },
-                                                     set: { on in task.blocks.removeAll { $0 == b.id }; if on { task.blocks.append(b.id) } }))
+                        Toggle(isOn: Binding(get: { task.blocks.contains(b.id) },
+                                             set: { on in task.blocks.removeAll { $0 == b.id }; if on { task.blocks.append(b.id) } })) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(b.name)
+                                Text(b.text).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                        }
+                        .help(b.text)
                     }
                 }
-                Picker(L("Schedule", "Zeitplan"), selection: kind) {
-                    Text(L("Once", "Einmalig")).tag("once"); Text(L("Hourly", "Stündlich")).tag("hourly")
-                    Text(L("Daily", "Täglich")).tag("daily"); Text(L("Weekly", "Wöchentlich")).tag("weekly")
-                }
-                HStack {
-                    Button(L("Friday 16:00", "Freitag 16 Uhr")) { task.schedule = TaskPresets.fridayAfternoon(task.schedule) }.buttonStyle(.link)
-                    Toggle(L("Also after a failed deploy of this repo", "Auch nach einem fehlgeschlagenen Deploy dieses Repos"),
-                           isOn: $afterFail)
-                        .help(L("Sends the task when a deploy of this repo fails, at most once every 6 hours. The task opens pull requests; nothing is deployed.",
-                                "Schickt die Aufgabe, wenn ein Deploy dieses Repos fehlschlägt, höchstens alle 6 Stunden. Die Aufgabe öffnet Pull Requests; nichts wird deployt."))
-                }
-                switch task.schedule.kind {
-                case "once":
-                    DatePicker(L("On", "Am"), selection: date, displayedComponents: .date)
-                    timePickers
-                    if TaskRules.isPast(date: task.schedule.date, at: task.schedule.at) {
-                        Label(L("This time has passed: a one-time task sent nothing before now will not be sent later.",
-                                "Dieser Zeitpunkt ist vorbei: eine einmalige Aufgabe geht dann womöglich nie raus."), systemImage: "exclamationmark.triangle")
-                            .font(.caption).foregroundStyle(.orange)
+                Section(L("Schedule", "Zeitplan")) {
+                    Picker(L("Repeat", "Wiederholen"), selection: kind) {
+                        Text(L("Once", "Einmalig")).tag("once"); Text(L("Hourly", "Stündlich")).tag("hourly")
+                        Text(L("Daily", "Täglich")).tag("daily"); Text(L("Weekly", "Wöchentlich")).tag("weekly")
                     }
-                case "hourly":
-                    Picker(L("Minutes past the hour", "Minuten nach der vollen Stunde"), selection: Binding(get: { task.schedule.minute ?? 0 }, set: { task.schedule.minute = $0 })) {
-                        ForEach(TaskRules.minutes(with: task.schedule.minute ?? 0), id: \.self) { Text(String(format: ":%02d", $0)).tag($0) }
+                    switch task.schedule.kind {
+                    case "once":
+                        DatePicker(L("On", "Am"), selection: date, displayedComponents: .date)
+                        timePickers
+                        if TaskRules.isPast(date: task.schedule.date, at: task.schedule.at) {
+                            Label(L("This time has passed: a one-time task sent nothing before now will not be sent later.",
+                                    "Dieser Zeitpunkt ist vorbei: eine einmalige Aufgabe geht dann womöglich nie raus."), systemImage: "exclamationmark.triangle")
+                                .font(.caption).foregroundStyle(.orange)
+                        }
+                    case "hourly":
+                        Picker(L("Minutes past the hour", "Minuten nach der vollen Stunde"), selection: Binding(get: { task.schedule.minute ?? 0 }, set: { task.schedule.minute = $0 })) {
+                            ForEach(TaskRules.minutes(with: task.schedule.minute ?? 0), id: \.self) { Text(String(format: ":%02d", $0)).tag($0) }
+                        }
+                        dayToggles
+                    case "weekly":
+                        Picker(L("Day", "Tag"), selection: Binding(get: { task.schedule.days?.first ?? 1 }, set: { task.schedule.days = [$0] })) {
+                            ForEach(1...7, id: \.self) { Text(NightlySettings.weekday($0)).tag($0) }
+                        }
+                        timePickers
+                    default:
+                        timePickers
+                        dayToggles
                     }
-                    dayToggles
-                case "weekly":
-                    Picker(L("Day", "Tag"), selection: Binding(get: { task.schedule.days?.first ?? 1 }, set: { task.schedule.days = [$0] })) {
-                        ForEach(1...7, id: \.self) { Text(NightlySettings.weekday($0)).tag($0) }
+                    LabeledContent(L("Shortcut", "Schnellwahl")) {
+                        Button(L("Friday 16:00", "Freitag 16 Uhr")) { task.schedule = TaskPresets.fridayAfternoon(task.schedule) }
                     }
-                    timePickers
-                default:
-                    timePickers
-                    dayToggles
+                    Toggle(isOn: $afterFail) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(L("Also after a failed deploy", "Auch nach fehlgeschlagenem Deploy"))
+                            Text(L("Sends the task when a deploy of this repo fails, at most once every 6 hours.",
+                                   "Schickt die Aufgabe, wenn ein Deploy dieses Repos fehlschlägt, höchstens alle 6 Stunden."))
+                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                 }
-                Picker(L("Model", "Modell"), selection: Binding(get: { task.model ?? "sonnet" }, set: { task.model = $0 })) {
-                    Text(L("Sonnet (recommended)", "Sonnet (empfohlen)")).tag("sonnet"); Text("Haiku").tag("haiku"); Text("Opus").tag("opus")
+                Section(L("Claude", "Claude")) {
+                    Picker(selection: Binding(get: { task.model ?? "sonnet" }, set: { task.model = $0 })) {
+                        Text(L("Sonnet (recommended)", "Sonnet (empfohlen)")).tag("sonnet"); Text("Haiku").tag("haiku"); Text("Opus").tag("opus")
+                    } label: {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(L("Model", "Modell"))
+                            Text(L("Haiku uses less and is enough for check and status tasks.", "Haiku verbraucht weniger und reicht für Prüf- und Statusaufgaben."))
+                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    Picker(L("Claude account", "Claude-Konto"), selection: Binding(get: { task.account ?? "" }, set: { task.account = $0.isEmpty ? nil : $0 })) {
+                        Text(L("The one signed in at the time", "Das zur Zeit angemeldete")).tag("")
+                        ForEach(accounts) { a in Text(a.title).tag(a.id) }
+                    }
+                    Toggle(L("Task switched on", "Aufgabe eingeschaltet"), isOn: Binding(get: { task.on ?? false }, set: { task.on = $0 }))
                 }
-                Text(L("Haiku uses less and is enough for check and status tasks.", "Haiku verbraucht weniger und reicht für Prüf- und Statusaufgaben."))
-                    .font(.caption).foregroundStyle(.secondary)
-                Picker(L("Claude account", "Claude-Konto"), selection: Binding(get: { task.account ?? "" }, set: { task.account = $0.isEmpty ? nil : $0 })) {
-                    Text(L("The one signed in at the time", "Das zur Zeit angemeldete")).tag("")
-                    ForEach(accounts) { a in Text(a.title).tag(a.id) }
-                }
-                Toggle(L("On", "An"), isOn: Binding(get: { task.on ?? false }, set: { task.on = $0 }))
             }
             .formStyle(.grouped)
+            Divider()
             HStack {
-                if let m = missingText { Text(m).font(.caption).foregroundStyle(.secondary) }
+                if let m = missingText { Text(m).font(.caption).foregroundStyle(.orange) }
                 Spacer()
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { done(nil, afterFail) }.keyboardShortcut(.cancelAction)
                 Button(L("Save", "Sichern")) { done(task, afterFail) }.keyboardShortcut(.defaultAction).disabled(missingText != nil)
             }
+            .padding()
         }
-        .padding()
-        .frame(width: 540)
+        .frame(width: 600).frame(minHeight: 420, idealHeight: 680, maxHeight: 680)
     }
 }
 

@@ -236,7 +236,7 @@ amp_project() {
        ref:(if $b == "" then null else $b end),
        domain:$dom, url:(if $dom then "https://\($dom)" else null end),
        dashboardUrl:(if $b == "" then "https://\(amp_region).console.aws.amazon.com/amplify/apps/\(.appId)/overview" else amp_dash($b) end),
-       lastAt:(($new // {}) | (.startTime // .commitTime) | amp_t), lastState:(($new // {}).status // null),
+       lastAt:(($new // {}) | (.startTime // .commitTime) | amp_t), liveAt:($live | (.endTime // .startTime // .commitTime) | amp_t), lastState:(($new // {}).status // null),
        lastSha:($live.commitId // null), lastMsg:($live.commitMessage | amp_msg),
        fetchError:(if $err == "" then null else $err end),
        fetchWarn:(if $warn == "" then null else $warn end),
@@ -274,7 +274,10 @@ amp_set_auto() {
 # amplify_off <project> [--all]: auto-build off for the production branch; --all also for every
 # other branch and for branches Amplify creates later.
 amplify_off() {
-  local p="$1" all="${2:-}" branches cur got others b
+  local p="${1:-}" all="${2:-}" branches cur got others b
+  # --all in front (off --all <app>) is the same; --all alone names no app.
+  if [ "$p" = --all ]; then p="$all"; all=--all; fi
+  case "$p" in ""|-*) die "Usage: deploys amplify off <app> [--all]" ;; esac
   amp_resolve "$p"
   branches="$(amp_branches "$AMP_APP")" || exit 1
   cur="$(echo "$branches" | jq -r --arg b "$AMP_BRANCH" '.[] | select(.branchName == $b) | .enableAutoBuild')"

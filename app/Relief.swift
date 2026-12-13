@@ -34,7 +34,7 @@ struct ReliefLoad: Equatable {
     /// Why the Mac counts as overloaded now; empty when it does not.
     var reasons: [String] {
         var r: [String] = []
-        if perCore >= maxPerCore { r.append(L("CPU load \(String(format: "%.1f", perCore)) per core", "CPU-Last \(String(format: "%.1f", perCore)) pro Kern")) }
+        if perCore >= maxPerCore { r.append(L("CPU load \(decimal(perCore)) per core", "CPU-Last \(decimal(perCore)) pro Kern")) }
         if memoryTight { r.append(L("memory pressure or swapping", "Speicherdruck oder Auslagern")) }
         if thermal >= 2 { r.append(thermal >= 3 ? L("thermal state critical", "Temperatur kritisch") : L("thermal state serious", "Temperatur ernst")) }
         return r
