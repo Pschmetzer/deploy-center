@@ -59,7 +59,7 @@ while IFS=$'\t' read -r want got d; do expect "phase $d" "$got" "$want"; done \
 
 # --- meta ---
 expect "meta: cancel is off" "$(cf meta | jq -c '.caps')" '{"off":true,"sha":false,"cancel":false,"rollback":true,"logs":true,"preview":true}'
-expect "meta: not a default provider" "$(cf meta | jq '.default')" false
+expect "meta: not a default provider" "$(cf meta | jq '.defaultOn')" false
 
 # --- account auto-detect ---
 routes "GET ^/accounts accounts-one.json"
