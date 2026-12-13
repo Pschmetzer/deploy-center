@@ -190,8 +190,14 @@ vercel_repos_edit() {
 }
 
 vercel_off_one() {
-  local p="$1" info
-  info="$(vercel_call "/v9/projects/$p")" || die "Vercel project $p not found"
+  local p="$1" info e why
+  e="$(mktemp)"
+  if ! info="$(vercel_call "/v9/projects/$p" 2>"$e")"; then
+    why="$(tail -n 1 "$e")"; rm -f "$e"
+    case "$why" in *[Nn]"ot found"*|*"(404)"*) die "Vercel project $p not found" ;; esac
+    die "Vercel: could not read the project $p${why:+: $why}"
+  fi
+  rm -f "$e"
   # The link is the only place the repo is written down. Keep it before removing it.
   remember_repo "$(echo "$info" | jq --arg p "$p" '{($p): ((.link // {}) | (if .type == "gitlab"
       then {type:"gitlab", repo:'"$GITHOST_VERCEL_LINK_JQ"', projectId} else {org, repo, repoId} end)
@@ -600,6 +606,8 @@ vercel_set_key() {
   ( VERCEL_TOKEN="$key" NO_UPDATE_NOTIFIER=1 vercel whoami </dev/null >/dev/null 2>&1 ) || die "Vercel did not accept that token; nothing was saved"
   printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$VERCEL_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
+  # The remembered team belongs to the old token's account: it is looked up again on the next call.
+  rm -f "$CONFIG_DIR/vercel-team"
   echo "Saved. Vercel commands now use this token instead of the CLI login."
 }
 
@@ -645,7 +653,7 @@ vercel_usage() {  # <argc> <verb>
 # ---------- Commands people type (deploys vercel <verb>), kept as they always were ----------
 
 vercel_cli_list() {
-  vercel_projects | jq -r '.[] | [.name, (if .link then "AUTO (\(.link.org // "")/\(.link.repo // ""))" else "manual" end)] | @tsv' \
+  vercel_projects | jq -r '.[] | [.name, (if .link then "AUTO (\(.link | '"$GITHOST_VERCEL_LINK_JQ"'))" else "manual" end)] | @tsv' \
     | table
 }
 

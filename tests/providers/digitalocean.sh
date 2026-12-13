@@ -296,7 +296,7 @@ expect "set-key 401: keychain untouched" "$(calls '^security')" 0
 reset
 out="$( unset DIGITALOCEAN_TOKEN; echo "dop_v1_good" | digitalocean_set_key 2>&1 )"; rc=$?
 expect "set-key: exit 0" "$rc" 0
-expect "set-key: checked with /v2/account" "$(calls 'curl GET https://api.digitalocean.com/v2/account')" 1
+expect "set-key: checked with /v2/apps" "$(calls 'curl GET https://api.digitalocean.com/v2/apps?per_page=1')" 1
 expect "set-key: saved via stdin" "$(grep -c 'security -i STDIN\[add-generic-password -U -a tester -s deploy-center-digitalocean -w dop_v1_good\]' "$CALLS")" 1
 expect "set-key: token never an argument" "$(grep -- 'dop_v1_good' "$CALLS" | grep -vc 'STDIN\[')" 0
 out="$(printf '' | digitalocean_set_key 2>&1)"; rc=$?
