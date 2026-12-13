@@ -189,7 +189,8 @@ lk="$tmp/config2/locks/rescue.lock"; mkdir -p "$lk"; echo $$ > "$lk/pid"; touch 
 expect "auto: a running run keeps its lock" "$(touch "$lk"; D repos rescue --auto --json 2>/dev/null | jq -r .busy)" true
 echo 999999 > "$lk/pid"
 expect "auto: the lock of a killed run is taken at once" "$(D repos rescue --auto --json 2>/dev/null | jq -r .busy):$([ -e "$lk" ] && echo held || echo free)" "null:free"
-if command -v launchctl >/dev/null 2>&1 && command -v plutil >/dev/null 2>&1; then
+# launchctl is a function here, so the job file is checked on Linux too (no plutil: job_on skips its lint).
+{
   ( export DEPLOYS_LAUNCH_DIR="$tmp/la"; launchctl() { [ "$1" != print ]; }; export -f launchctl
     echo '{"perRun":2}' > "$tmp/config2/rescue.json"; D repos rescue schedule on >/dev/null 2>&1 || true )
   plist="$tmp/la/com.deploycenter.rescue.plist"
@@ -197,7 +198,7 @@ if command -v launchctl >/dev/null 2>&1 && command -v plutil >/dev/null 2>&1; th
   expect "schedule on: opt-in kept with the settings" "$(jq -c . "$tmp/config2/rescue.json")" '{"perRun":2,"auto":true}'
   ( export DEPLOYS_LAUNCH_DIR="$tmp/la"; launchctl() { :; }; export -f launchctl; D repos rescue schedule off >/dev/null 2>&1 || true )
   expect "schedule off" "$([ -f "$plist" ] && echo there || echo gone):$(jq -r .auto "$tmp/config2/rescue.json")" "gone:false"
-else ok "schedule: skipped (no launchd here)"; fi
+}
 
 echo
 for v in 'apiKey: "'"$a40"'"' "client_secret = '$a40'" '"token": "'"$a40"'"'; do

@@ -213,7 +213,7 @@ deploys deploy-changed --when-green --wait 45m --yes --json   # one JSON record 
   <li><code>DEPLOYS_CI_IGNORE</code>: a regular expression for check names that do not count, for an optional check that is always red, for example <code>DEPLOYS_CI_IGNORE='^(codecov|lint-optional)'</code>. Without it one such check holds every deploy back.</li>
 </ul>
 <h2 id="one">4. Ask about one commit</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys ci owner/repo &lt;sha-or-branch&gt; --wait 10m</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys ci owner/repo &lt;sha-or-branch&gt; --wait 10m</code></pre>
 <p>Exit code 0 means green or no checks, 1 means red, and 2 means checks are still pending or GitHub is not reachable. With <code>--json</code> the exit code is always 0 and the verdict is in the answer, which suits a script that decides for itself.</p>
 <div class="note"><p><b>In the app a red CI does not hold a deploy back.</b> The row shows "CI is red" with the failed checks, and Deploy starts anyway. The rule above is for the CLI, CI jobs and scheduled deploys.</p></div>
 <h2 id="host">5. On the host instead</h2>
@@ -273,7 +273,7 @@ deploys deploy-changed --when-green --wait 45m --yes --json   # one JSON record 
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>

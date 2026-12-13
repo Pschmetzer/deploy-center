@@ -120,7 +120,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -142,12 +142,12 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Eine Statusseite für deine Deploys einrichten</h1>
 <p class="answer">Kopiere <code>statuspage.example.json</code> nach <code>statuspage.json</code>, trage die anzuzeigenden Projekte ein und führe <code>integrations/statuspage/statuspage.sh</code> aus. Es schreibt <code>index.html</code>, <code>feed.xml</code> und <code>status.json</code> nach <code>public/</code> und deployt nichts: Den Ordner lädst du bei einem beliebigen statischen Host hoch.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-11-20">20. November 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -180,7 +180,7 @@
 }</code></pre>
 <p><code>projects</code> ist eine Allowlist: Nur diese werden angezeigt, in dieser Reihenfolge, und ohne sie hält das Skript an und schreibt nichts. <code>hideMessages: true</code> zeigt „Updated“ statt der Commit-Nachrichten, in der Seite, im Feed und in <code>status.json</code>.</p>
 <h2 id="run">3. Erzeuge die Seite</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">cp integrations/statuspage/statuspage.example.json statuspage.json   # dann bearbeiten
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">cp integrations/statuspage/statuspage.example.json statuspage.json   # dann bearbeiten
 integrations/statuspage/statuspage.sh                  # liest ./statuspage.json, schreibt ./public/</code></pre>
 <p>Öffne <code>public/index.html</code> zuerst lokal. Lade <code>public/</code> dann bei einem beliebigen statischen Host hoch: S3, Cloudflare Pages, einen Webserver mit <code>rsync -a public/ host:/var/www/status/</code> oder ziehe den Ordner auf Netlify Drop. Auf dem Server läuft nichts.</p>
 <h2 id="public">4. Bevor Fremde sie sehen</h2>

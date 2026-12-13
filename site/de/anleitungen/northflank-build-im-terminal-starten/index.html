@@ -112,7 +112,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -134,12 +134,12 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Northflank-Build im Terminal starten</h1>
 <p class="answer">Deploy Center startet einen Build des Branches eines Northflank-Services oder mit <code>--sha</code> eines bestimmten Commits. Es lädt nie Code hoch. Ein Service, der nur ein Image ausführt, hat keinen Build. Der Provider wurde mit Fixtures getestet, nicht an einem echten Konto.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-11">11. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -149,16 +149,16 @@
 <p>Du brauchst ein Northflank-API-Token (Team-Einstellungen, API) mit den Rechten, Projekte, Services und Builds zu lesen und einen Build zu starten.</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys providers enable northflank
 pbpaste | deploys northflank set-key</code></pre><p>Das Token wird zuerst bei der API geprüft und nur im Schlüsselbund (<code>deploy-center-northflank</code>) gespeichert, wenn Northflank es annimmt. <code>NORTHFLANK_TOKEN</code> in der Umgebung hat Vorrang vor dem Schlüsselbund. Das Token geht über stdin an curl, nie als Argument.</p>
 <h2 id="list">2. Services auflisten</h2>
-<p>Die Liste zeigt die Services aller deiner Projekte mit dem Zustand ihres neuesten Builds. Ein Service wird als <code>&lt;project&gt;/&lt;service&gt;</code> angesprochen, beides Slugs. Listen werden seitenweise gelesen, 100 Einträge pro Seite, höchstens 20 Seiten.</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys northflank list
+<p>Die Liste zeigt die Services aller deiner Projekte mit dem Zustand ihres neuesten Builds. Ein Service wird als <code>&lt;project&gt;/&lt;service&gt;</code> angesprochen, beides Slugs. Listen werden seitenweise gelesen, 100 Einträge pro Seite, höchstens 20 Seiten.</p><pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys northflank list
 deploys northflank latest &lt;project&gt;/&lt;service&gt;
 deploys northflank url &lt;project&gt;/&lt;service&gt;</code></pre><p>Ein Service, der nur ein Image ausführt, hat keinen Build: Er steht in der Liste, ist aber nicht deploybar.</p>
 <h2 id="push">3. Build-Regeln bleiben in der Konsole</h2>
 <p>Push-Deploys abzuschalten geht von hier aus nicht. Die Build-Regeln eines Services änderst du in der Northflank-Konsole; <code>deploys northflank autodeploy-off</code> sagt das und sendet nichts.</p>
 <h2 id="deploy">4. Einen Build starten</h2>
-<p>Der Service wird zuerst gelesen (Branch, Typ), dann startet ein Build.</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys northflank deploy &lt;project&gt;/&lt;service&gt; --yes
+<p>Der Service wird zuerst gelesen (Branch, Typ), dann startet ein Build.</p><pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys northflank deploy &lt;project&gt;/&lt;service&gt; --yes
 deploys northflank deploy &lt;project&gt;/&lt;service&gt; --sha &lt;commit&gt; --yes</code></pre>
 <h2 id="follow">5. Den Build verfolgen</h2>
-<p>Die ID des neuen Builds ist die Deploy-ID.</p><pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys northflank status &lt;project&gt;/&lt;service&gt; &lt;build id&gt;</code></pre><p><code>PENDING</code> heißt wartend, <code>IN_PROGRESS</code> im Bau, <code>SUCCESS</code> fertig, <code>FAILURE</code> fehlgeschlagen, <code>CANCELLED</code> abgebrochen.</p>
+<p>Die ID des neuen Builds ist die Deploy-ID.</p><pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys northflank status &lt;project&gt;/&lt;service&gt; &lt;build id&gt;</code></pre><p><code>PENDING</code> heißt wartend, <code>IN_PROGRESS</code> im Bau, <code>SUCCESS</code> fertig, <code>FAILURE</code> fehlgeschlagen, <code>CANCELLED</code> abgebrochen.</p>
 <h2 id="errors">Fehlerbilder</h2>
 <div class="tablewrap" role="region" aria-label="Tabelle" tabindex="0"><table>
   <thead><tr><th scope="col">Symptom</th><th scope="col">Ursache</th><th scope="col">Was tun</th></tr></thead>

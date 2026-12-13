@@ -171,7 +171,8 @@ struct SettingsView: View {
                 Section {
                     // English users get the English translation; the German page is the binding text (IDEAS 135).
                     Link(L("Privacy policy", "Datenschutz"), destination: URL(string: appIsGerman ? "https://deploycenter.app/datenschutz.html" : "https://deploycenter.app/privacy.html")!)
-                    Link(L("Website and help", "Website und Hilfe"), destination: URL(string: "https://deploycenter.app")!)
+                    Link(L("Help for this app", "Hilfe zu dieser App"), destination: URL(string: appIsGerman ? "https://deploycenter.app/de/docs/iphone/" : "https://deploycenter.app/docs/iphone/")!)
+                    Link(L("Website and help", "Website und Hilfe"), destination: URL(string: appIsGerman ? "https://deploycenter.app/de/" : "https://deploycenter.app/")!)
                     LabeledContent(L("Version", "Version"), value: store.versionText)
                     // The report holds the version, the system and what is connected, never a key or a project name (IDEEN-12 C55).
                     if let u = store.reportURL { Link(L("Report a problem …", "Fehler melden …"), destination: u) }
