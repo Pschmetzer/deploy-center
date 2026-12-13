@@ -101,6 +101,14 @@
      "@type": "Answer",
      "text": "Nein. Nur grüne, außer du erlaubst ein Repo ganz ohne Checks mit set mergeWithoutChecks on."
     }
+   },
+   {
+    "@type": "Question",
+    "name": "Was verbrauchen die Konfliktlösungen?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "deploys prs-usage listet die Claude-Läufe und Tokens je Repo der letzten 7 Tage (--days für mehr); --json nennt dazu die Kosten, die die CLI angibt. Gespeichert werden nur Zeit, Repo und Zahlen, kein Text."
+    }
    }
   ]
  },
@@ -213,6 +221,7 @@ deploys speed status                 # Merges pro Minute, Deploys, Last</code></
   <details><summary>Braucht es eine Einrichtung je Repo?</summary><p>Nein. Eine Suche, <code>is:pr is:open author:@me</code>, deckt jedes Repo ab. <code>allow</code> und <code>deny</code> grenzen sie ein.</p></details>
   <details><summary>Welches Claude-Konto löst Konflikte?</summary><p>Die eigene Anmeldung der Claude-Code-CLI, ohne die Claude-Einstellungen und MCP-Server des Repos. <code>deploys prs claude use</code> wählt ein anderes gespeichertes Konto.</p></details>
   <details><summary>Merged es einen Pull Request mit roten Checks?</summary><p>Nein. Nur grüne, außer du erlaubst ein Repo ganz ohne Checks mit <code>set mergeWithoutChecks on</code>.</p></details>
+  <details><summary>Was verbrauchen die Konfliktlösungen?</summary><p><code>deploys prs-usage</code> listet die Claude-Läufe und Tokens je Repo der letzten 7 Tage (<code>--days</code> für mehr); <code>--json</code> nennt dazu die Kosten, die die CLI angibt. Gespeichert werden nur Zeit, Repo und Zahlen, kein Text.</p></details>
 
 <div class="ctabox">
   <h2>Du nutzt Vercel oder Render?</h2>

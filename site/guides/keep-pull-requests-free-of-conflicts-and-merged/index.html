@@ -101,6 +101,14 @@
      "@type": "Answer",
      "text": "No. Only green ones, unless you allow a repo without any checks with set mergeWithoutChecks on."
     }
+   },
+   {
+    "@type": "Question",
+    "name": "What do the conflict fixes use?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "deploys prs-usage lists the Claude runs and tokens per repo for the last 7 days (--days for more); --json adds the cost the CLI names. Only time, repo and counts are kept, no text."
+    }
    }
   ]
  },
@@ -213,6 +221,7 @@ deploys speed status                 # merges per minute, deploys, load</code></
   <details><summary>Does it need setup per repo?</summary><p>No. One search, <code>is:pr is:open author:@me</code>, covers every repo. <code>allow</code> and <code>deny</code> narrow it.</p></details>
   <details><summary>Which Claude account resolves conflicts?</summary><p>The Claude Code CLI's own login, with the repo's Claude settings and MCP servers ignored. <code>deploys prs claude use</code> picks another saved account.</p></details>
   <details><summary>Will it merge a pull request with failing checks?</summary><p>No. Only green ones, unless you allow a repo without any checks with <code>set mergeWithoutChecks on</code>.</p></details>
+  <details><summary>What do the conflict fixes use?</summary><p><code>deploys prs-usage</code> lists the Claude runs and tokens per repo for the last 7 days (<code>--days</code> for more); <code>--json</code> adds the cost the CLI names. Only time, repo and counts are kept, no text.</p></details>
 
 <div class="ctabox">
   <h2>Use Vercel or Render too?</h2>
