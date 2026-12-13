@@ -118,6 +118,7 @@ struct CostsSheet: View {
             chart
             ranking
             CostForecastCard(costs: costs, budgets: budgets)
+            CostPerPRCard()
             Text(L("From Vercel's billing data. Total incl. other usage, 7 days: ", "Aus Vercels Abrechnung. Gesamt inkl. sonstiger Nutzung, 7 Tage: ")
                  + money(last7.map(\.total).reduce(0, +)))
                 .font(.caption).foregroundStyle(.secondary)
