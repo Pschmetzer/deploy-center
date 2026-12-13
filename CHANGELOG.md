@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to `deploys owners` and `deploys digest --by-owner`, an owner for each project and a digest per owner, in English and German.
 - Website: the guide to projects nobody deploys now covers `deploys overdue`, which asks each project against its own pace, in English and German.
 - Website: a guide to `deploys besttime` and `deploys after-hours`, the best time to deploy from your own history, in English and German.
 - Website: a guide to `deploys disk`, freeing disk space on a developer Mac and what comes back, in English and German.
