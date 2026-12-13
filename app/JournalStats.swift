@@ -260,6 +260,8 @@ struct JournalStatsView: View {
     @ViewBuilder private func heat(_ list: [JournalEntry]) -> some View {
         let g = JournalStats.grid(list)
         let cal = Calendar.current
+        // Weekday names in the app's language; the order still follows the Mac's first weekday.
+        let names: Calendar = { var c = Calendar.current; c.locale = uiLocale; return c }()
         let order = (0..<7).map { (cal.firstWeekday - 1 + $0) % 7 + 1 }
         let cells = order.map { w in (0..<4).map { b in (b * 6..<b * 6 + 6).reduce((0, 0)) { a, h in let v = g[w]?[h] ?? (0, 0); return (a.0 + v.all, a.1 + v.failed) } } }
         let top = max(1, cells.flatMap { $0.map(\.0) }.max() ?? 1)
@@ -271,7 +273,7 @@ struct JournalStatsView: View {
             }
             ForEach(Array(order.enumerated()), id: \.offset) { i, w in
                 GridRow {
-                    Text(cal.shortWeekdaySymbols[w - 1]).font(.caption)
+                    Text(names.shortWeekdaySymbols[w - 1]).font(.caption)
                     ForEach(0..<4, id: \.self) { b in
                         let (n, f) = cells[i][b]
                         RoundedRectangle(cornerRadius: 3)
@@ -279,7 +281,7 @@ struct JournalStatsView: View {
                             .frame(width: 56, height: 18)
                             .overlay(Text(n == 0 ? "" : (f > 0 ? "\(n)·\(f)✕" : "\(n)")).font(.caption2.monospacedDigit()))   // failures as a mark, not only red (IDEEN-11 240)
                             .help(L("\(n) deploys, \(f) failed", "\(n) Deploys, \(f) fehlgeschlagen"))
-                            .accessibilityLabel(cal.weekdaySymbols[w - 1] + " \(["0–6", "6–12", "12–18", "18–24"][b]): " + L("\(n) deploys, \(f) failed", "\(n) Deploys, \(f) fehlgeschlagen"))
+                            .accessibilityLabel(names.weekdaySymbols[w - 1] + " \(["0–6", "6–12", "12–18", "18–24"][b]): " + L("\(n) deploys, \(f) failed", "\(n) Deploys, \(f) fehlgeschlagen"))
                     }
                 }
             }

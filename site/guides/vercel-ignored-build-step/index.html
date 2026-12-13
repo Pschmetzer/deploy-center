@@ -12,6 +12,9 @@
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://deploycenter.app/guides/vercel-ignored-build-step/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/vercel-ignored-build-step/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/vercel-ignored-build-step/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/vercel-ignored-build-step/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
@@ -148,6 +151,7 @@
 <h1>Vercel Ignored Build Step: script examples and pitfalls</h1>
 <p class="answer">The Ignored Build Step is a command Vercel runs before each Git build: <b>exit code 0 skips</b> the build, <b>exit code 1 builds</b>. Set it under Project → Settings → Git → Ignored Build Step, or as <code>ignoreCommand</code> in <code>vercel.json</code>.</p>
 <p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/vercel-ignored-build-step/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2>Where to put it</h2>
 <p>In the dashboard pick <b>Custom</b> and paste the command. Or keep it in the repository:</p>
@@ -264,7 +268,7 @@ git diff --quiet "$prev" HEAD -- "${paths[@]}"   # 0 = no change = skip</code></
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
   <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
