@@ -57,7 +57,8 @@ enum SpeedText {
     static func line(_ s: SpeedStatus) -> String {
         var parts: [String] = []
         let m = s.mergesPerMinute ?? 0
-        parts.append(L("\(String(format: "%.1f", m)) merges/min", "\(String(format: "%.1f", m)) Merges/Min."))
+        let per = DiskText.number(m)
+        parts.append(L("\(per) merges/min", "\(per) Merges/Min."))
         if s.deploying == true { parts.append(L("deploying", "deployt")) }
         else { parts.append(L("\(s.deploysLastHour ?? 0) deploys/h", "\(s.deploysLastHour ?? 0) Deploys/Std.")) }
         if let p = s.load?.percent { parts.append(L("load \(p) %", "Last \(p) %")) }
