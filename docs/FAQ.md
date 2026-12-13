@@ -55,6 +55,9 @@ The deploy journal on your Mac lists every deploy. `deploys journal export` writ
 ## How do I find the failed Render services quickly?
 Type `is:failed host:render` in the search field and save it with the bookmark button. See [SEARCH.md](SEARCH.md).
 
+## How do I read a failed build log quickly?
+Open the project and its build log. **Errors only** keeps the lines around errors; **Jump to the first error**, **Previous error** and **Next error** move between them; **Load more** shows up to 2000 lines instead of the last 200. **New since last good** compares with the last build that went live and shows only the warnings and errors that build did not have, which is usually what broke. **Copy for Claude** copies a prompt with the error and the log around it. A known message has a link to the troubleshooting page. Reading the log changes nothing.
+
 ## Something does not work.
 See [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 - `deploys access-check`: the accessibility basics of the production home pages (links, buttons and form fields without a name, zoom blocked, heading order); a fifteenth row in `deploys site-check` and the Mac app's "Site checks" card.
+- Docs: an FAQ entry on reading a failed build log (errors only, jumps, New since last good, Copy for Claude).
+- Docs: the search page lists every operator (`is:running`, `is:stale`, `is:migration`, `is:pinned`, `is:auto`, `has:note`, `color:`, `branch:`, `pr:`), quoted phrases and the typo hint.
+- Raycast "Repo Checks" and VS Code "Check the Repos": the seven repo checks in one run (`deploys repo-check`), copied as Markdown.
+- `deploys repo-check` in MCP (`deploys_repo_check`, read-only) and the GitHub repo security guide.
 - Website: the home page lists the repo security checks (workflows, branch protection, scanning alerts, bot pull requests, repo hygiene).
 - `deploys repo-check`: the seven checks of your repos in one run (security alerts, scanning, branch protection, Actions, runtimes, hygiene, bot pull requests); "Check the repos" in the Mac app's command palette copies the result as Markdown.
 - `deploys scan-alerts` in MCP (`deploys_scan_alerts`, read-only; the secret itself is never read) and the GitHub repo security guide.

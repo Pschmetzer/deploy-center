@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isLiveRef, isLiveText, parseIsLive, parseSiteCheck, siteCheckText, costStatusText, costTooltip, deployPreviewLines, parseTimeline, projectOf, timelineFor, timelineIcon, localTime, timelineWhen, freezeStatusText, freezeTooltip, parseFreeze, outageStatusText, outageTooltip, parseHistory, parseOutages, parseMonthCost, pendingDetails, pendingLabel, pendingRows, pendingSummary, plain, rollbackPreview, rollbackPreviewText, ruleText, parseWhy, whyText } from "../src/insights";
+import { isLiveRef, isLiveText, parseIsLive, parseSiteCheck, siteCheckText, costStatusText, costTooltip, deployPreviewLines, parseTimeline, projectOf, timelineFor, timelineIcon, localTime, timelineWhen, freezeStatusText, freezeTooltip, parseFreeze, outageStatusText, outageTooltip, parseHistory, parseOutages, parseMonthCost, pendingDetails, pendingLabel, pendingRows, pendingSummary, plain, rollbackPreview, rollbackPreviewText, ruleText, parseWhy, whyText, repoCheckText } from "../src/insights";
 import { mergeProjects } from "../src/model";
 
 const NOW = new Date("2026-11-20T10:00:00Z");
@@ -212,4 +212,12 @@ test("parseWhy and whyText: what holds first, with the commands that clear it; n
   assert.equal(none.commands, "");
   assert.match(none.detail, /Nothing on this Mac holds it back\.$/);
   for (const bad of ["", "[]", "{}", "nope"]) assert.equal(parseWhy(bad), null, bad);
+});
+
+test("repoCheckText: the problems as the message, one plain line per check", () => {
+  const r = repoCheckText("## Repo checks: 2 problems\n\n- **Security alerts** (needs a look): 3 open (1 critical, 2 high): acme/shop\n- **Hygiene**: 1 of 2 repos have README, LICENSE\n- **Branch protection** (needs a look): 1 unprotected: acme/docs")!;
+  assert.equal(r.message, "Repo checks: 2 problems.");
+  assert.equal(r.detail, "⚠ Security alerts: 3 open (1 critical, 2 high): acme/shop\n✓ Hygiene: 1 of 2 repos have README, LICENSE\n⚠ Branch protection: 1 unprotected: acme/docs");
+  assert.equal(repoCheckText("## Repo checks: 0 problems\n\n- **Runtimes**: every pinned runtime supported")!.message, "Repo checks: nothing to fix.");
+  for (const bad of ["", "Repo checks:", "## Site checks: 1 problem"]) assert.equal(repoCheckText(bad), null, bad);
 });

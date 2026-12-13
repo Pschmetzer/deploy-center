@@ -659,6 +659,12 @@ export async function siteChecks(): Promise<SiteChecks> {
   return v;
 }
 
+// The seven checks of the projects' GitHub repos as a Markdown list (`deploys repo-check --markdown --exit-zero`).
+// They run side by side in the CLI and each asks GitHub, so this gets more time than a plain read. Only reads.
+export function repoChecks(): Promise<string> {
+  return runText(["repo-check", "--markdown", "--exit-zero"], 300_000);
+}
+
 // What holds a project back (`deploys why <project> --json`): snooze, lock, window, a failed build, a hold rule or
 // nothing new, each with the command that clears it. Reads only (the platform and GitHub, as `explain` does).
 export function whyNotLive(ref: string): Promise<WhyNotLive> {
