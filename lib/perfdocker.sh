@@ -12,13 +12,18 @@
 # A stack counts as active while a TCP connection to one of its ports is open, its CPU is over 1 %, or a Claude Code
 # session works in its compose folder. Stacks in "docker":{"always":[...]} are never stopped.
 
-perfdocker_have() { [ -n "${DEPLOYS_PERF_FIXTURE:-}" ] || { command -v docker >/dev/null 2>&1 && docker ps -q >/dev/null 2>&1; }; }
+# A hung Docker daemon must not block the perf tick.
+perfdocker_to() {  # perfdocker_to <seconds> <command…>: a shell function of that name (the tests' fake docker) runs as it is
+  local t="$1"; shift
+  if [ "$(type -t "$1")" = function ]; then "$@"; else perl -e 'alarm shift; exec @ARGV' "$t" "$@"; fi
+}
+perfdocker_have() { [ -n "${DEPLOYS_PERF_FIXTURE:-}" ] || { command -v docker >/dev/null 2>&1 && perfdocker_to 20 docker ps -q >/dev/null 2>&1; }; }
 
 # perfdocker_list: JSON array of stacks {stack, kind, folder, running, total, memMB, cpu, ports, ids, dbIds, active, always}.
 perfdocker_list() {
   local ps stats est conf sessions
-  ps="$(perf_src dockerps docker ps -a --format '{{.ID}}\t{{.Names}}\t{{.State}}\t{{.Label "com.docker.compose.project"}}\t{{.Label "com.supabase.cli.project"}}\t{{.Label "com.docker.compose.project.working_dir"}}\t{{.Ports}}' || true)"
-  stats="$(perf_src dockerstats docker stats --no-stream --format '{{.ID}}\t{{.MemUsage}}\t{{.CPUPerc}}' || true)"
+  ps="$(perf_src dockerps perfdocker_to 30 docker ps -a --format '{{.ID}}\t{{.Names}}\t{{.State}}\t{{.Label "com.docker.compose.project"}}\t{{.Label "com.supabase.cli.project"}}\t{{.Label "com.docker.compose.project.working_dir"}}\t{{.Ports}}' || true)"
+  stats="$(perf_src dockerstats perfdocker_to 60 docker stats --no-stream --format '{{.ID}}\t{{.MemUsage}}\t{{.CPUPerc}}' || true)"
   # Local ports of open TCP connections (both ends), one per line.
   est="$(perf_src established lsof -nP -iTCP -sTCP:ESTABLISHED -Fn | sed -n 's/^n//p' | tr -- '->' '\n\n' | sed -n 's/.*:\([0-9][0-9]*\)$/\1/p' | sort -u | tr '\n' ' ' || true)"
   sessions="$(perf_session_cwds | tr '\n' '\t')"
@@ -35,7 +40,8 @@ perfdocker_list() {
       if ($6 != "") F[k] = $6; ids[k] = ids[k] " " id; tot[k]++
       if (name ~ /^supabase_db_/ || name ~ /(^|[-_])(db|postgres|pg)([-_0-9]|$)/) dbs[k] = dbs[k] " " id
       if (st == "running") { run[k]++; ID[id] = k }
-      np = split($7, pp, ", "); for (i = 1; i <= np; i++) if (pp[i] ~ /:[0-9]+->/) { p = pp[i]; sub(/->.*/, "", p); sub(/.*:/, "", p); ports[k] = ports[k] " " p } }
+      np = split($7, pp, ", "); for (i = 1; i <= np; i++) if (pp[i] ~ /:[0-9]+(-[0-9]+)?->/) { p = pp[i]; sub(/->.*/, "", p); sub(/.*:/, "", p)
+        nr = split(p, rg, "-"); hi = (nr > 1) ? rg[2] : rg[1]; for (q = rg[1] + 0; q <= hi + 0 && q < rg[1] + 1000; q++) ports[k] = ports[k] " " q } }
     END {
       for (id in ID) { k = ID[id]; M[k] += mem[id]; C[k] += cpu[id] }
       printf "["
@@ -63,13 +69,18 @@ perfdocker_log() { perf_log "docker: $*"; }
 perfdocker_act() {
   local what="$1" s="$2" ids=() dbs=() rest=() i missing=""
   read -r -a ids <<<"$(jq -r .ids <<<"$s")"; read -r -a dbs <<<"$(jq -r .dbIds <<<"$s")"
-  for i in ${ids[@]+"${ids[@]}"}; do case " ${dbs[*]-} " in *" $i "*) ;; *) rest+=("$i") ;; esac; done
-  for i in ${ids[@]+"${ids[@]}"}; do docker inspect "$i" >/dev/null 2>&1 || missing="$missing $i"; done
+  for i in ${ids[@]+"${ids[@]}"}; do perfdocker_to 20 docker inspect "$i" >/dev/null 2>&1 || missing="$missing $i"; done
+  # A container that is gone would make the whole stop or start fail: the others go without it.
+  local there=() d2=()
+  for i in ${ids[@]+"${ids[@]}"}; do case "$missing " in *" $i "*) ;; *) there+=("$i") ;; esac; done
+  for i in ${dbs[@]+"${dbs[@]}"}; do case "$missing " in *" $i "*) ;; *) d2+=("$i") ;; esac; done
+  dbs=(${d2[@]+"${d2[@]}"})
+  for i in ${there[@]+"${there[@]}"}; do case " ${dbs[*]-} " in *" $i "*) ;; *) rest+=("$i") ;; esac; done
   [ -z "$missing" ] || echo "perf: containers no longer there (removed with compose down?):$missing" >&2
   if [ "$what" = stop ]; then
-    { [ "${#rest[@]}" = 0 ] || docker stop "${rest[@]}" >/dev/null; } && { [ "${#dbs[@]}" = 0 ] || docker stop "${dbs[@]}" >/dev/null; }
+    { [ "${#rest[@]}" = 0 ] || perfdocker_to 120 docker stop "${rest[@]}" >/dev/null; } && { [ "${#dbs[@]}" = 0 ] || perfdocker_to 120 docker stop "${dbs[@]}" >/dev/null; }
   else
-    { [ "${#dbs[@]}" = 0 ] || { docker start "${dbs[@]}" >/dev/null && sleep "${DEPLOYS_PERF_DB_WAIT:-3}"; }; } && { [ "${#rest[@]}" = 0 ] || docker start "${rest[@]}" >/dev/null; }
+    { [ "${#dbs[@]}" = 0 ] || { perfdocker_to 120 docker start "${dbs[@]}" >/dev/null && sleep "${DEPLOYS_PERF_DB_WAIT:-3}"; }; } && { [ "${#rest[@]}" = 0 ] || perfdocker_to 120 docker start "${rest[@]}" >/dev/null; }
   fi
 }
 
@@ -133,6 +144,11 @@ perf_xcode_up() { local p; p="$(perf_src ps ps -axo args=)" || true; grep -Eq '/
 # Caches that grow: sizes in MB, measured at most once a day (nice, 60 s cap), read from perf/caches.json otherwise.
 perf_caches() {
   local f="$PERF_DIR/caches.json" now d out="" kb
+  # One measurement at a time: the tick starts it in the background every minute.
+  if [ "${1:-}" = measure ] && [ -z "${2:-}" ] && declare -F job_lock >/dev/null; then
+    mkdir -p "$PERF_DIR"; job_lock "$PERF_DIR/caches.lock" || return 0
+    perf_caches measure locked; job_unlock "$PERF_DIR/caches.lock"; return 0
+  fi
   now="$(perf_now)"
   if [ -f "$f" ] && [ $(( now - $(jq -r '.time // 0' "$f" 2>/dev/null || echo 0) )) -lt 86400 ]; then cat "$f"; return 0; fi
   [ "${1:-}" = measure ] || { [ -f "$f" ] && cat "$f" || echo '{"time":null,"caches":[]}'; return 0; }

@@ -125,7 +125,7 @@ budget_main() {  # budget_main [set <usd> [--strict] | off]
       [[ "${2:-}" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "Usage: deploys budget set <dollars a month> [--strict]"
       case "$2" in 0|0.*[!1-9]|0.0*|00*) [[ "$2" =~ [1-9] ]] || die "Usage: deploys budget set <dollars a month> [--strict] (0 would stop every deploy-changed --yes: use deploys budget off to remove the budget)" ;; esac
       local strict=false; [ "${3:-}" != --strict ] || strict=true
-      jq -n --argjson v "$2" --argjson s "$strict" '{monthlyUsd:$v, strict:$s}' > "$BUDGET" || die "Could not write $BUDGET."
+      jq -n --argjson v "$2" --argjson s "$strict" '{monthlyUsd:$v, strict:$s}' | atomic_write "$BUDGET" || die "Could not write $BUDGET."
       echo "Budget: \$$2 a month of Vercel build charges. deploy-changed --yes stops before going over it$([ "$strict" = true ] && echo ", and when the spending cannot be read")." ;;
     off) rm -f "$BUDGET"; echo "No budget." ;;
     "")
@@ -159,27 +159,4 @@ budget_check() {  # budget_check <preview rows JSON>
     budget_over="$(echo "$b" | jq -r '"over budget: $\(.spentUsd) spent + ≈ $\(.addUsd) of $\(.monthlyUsd)"')"
     [ "${forced:-0}" = 1 ] || die "Over budget: $(echo "$b" | jq -r '"$\(.spentUsd) spent this month + ≈ $\(.addUsd) for this run > $\(.monthlyUsd)"'). To deploy anyway: --force \"why\""
   fi
-}
-
-# narrow_check <changed list JSON>: a name of --only or --exclude that no list ever had is a typo: said, never ignored
-# (a mistyped --exclude would deploy the project). Uses the arrays only and excl, and names.json.
-narrow_check() {
-  local n known
-  [ -s "$CONFIG_DIR/names.json" ] || return 0
-  known="$(jq -rn --argjson l "$1" --slurpfile s "$CONFIG_DIR/names.json" '($s[0] + $l) | .[] | .name, "\(.platform):\(.name)"' 2>/dev/null)" || return 0
-  [ -n "$known" ] || return 0
-  for n in ${only[@]+"${only[@]}"} ${excl[@]+"${excl[@]}"}; do
-    grep -qxF -- "$n" <<<"$known" || die "No project named \"$n\" was seen (--only and --exclude take names as deploys changed shows them). Nothing was started."
-  done
-}
-# narrow_list <changed list JSON>: what --only, --exclude, --platform and --max leave (only, excl, platf, maxn).
-narrow_list() {
-  jq -c \
-    --argjson only "$(printf '%s\n' ${only[@]+"${only[@]}"} | jq -R . | jq -sc 'map(select(. != ""))')" \
-    --argjson ex "$(printf '%s\n' ${excl[@]+"${excl[@]}"} | jq -R . | jq -sc 'map(select(. != ""))')" \
-    --arg plat "$platf" --argjson max "$maxn" \
-    'def named($l): [.name, "\(.platform):\(.name)"] as $k | any($k[]; . as $x | $l | index($x) != null);
-     [.[] | select((($only | length) == 0 or named($only)) and (named($ex) | not) and ($plat == "" or .platform == $plat))]
-     # --max keeps the projects that have waited longest (oldest first), not the first ones by name.
-     | if $max > 0 then (sort_by(.oldestPendingAt // 9999999999999) | .[0:$max]) else . end' <<<"$1"
 }

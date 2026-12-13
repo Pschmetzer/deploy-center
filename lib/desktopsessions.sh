@@ -610,8 +610,12 @@ dsess_wake_run() {
     ( control_send "$cli" note "$DSESS_WAKE_TEXT" ) || { echo "Could not hand the message to $id." >&2; continue; }
     sent=$((sent + 1))
     mkdir -p "$(dirname "$DSESS_WAKE_STATE")"
-    jq -c --arg i "$id" --arg k "$key" '(if type == "object" then . else {} end) | .[$i] = $k' "$DSESS_WAKE_STATE" 2>/dev/null > "$DSESS_WAKE_STATE.tmp.$$" \
-      || jq -nc --arg i "$id" --arg k "$key" '{($i): $k}' > "$DSESS_WAKE_STATE.tmp.$$"
+    # A damaged file is set aside, not written over with this one session.
+    if [ -s "$DSESS_WAKE_STATE" ] && ! jq -e 'type == "object"' "$DSESS_WAKE_STATE" >/dev/null 2>&1; then
+      mv "$DSESS_WAKE_STATE" "$DSESS_WAKE_STATE.damaged.$(dsess_now)" && echo "$DSESS_WAKE_STATE was damaged; kept as $DSESS_WAKE_STATE.damaged.*" >&2
+    fi
+    { [ -s "$DSESS_WAKE_STATE" ] && cat "$DSESS_WAKE_STATE" || echo '{}'; } \
+      | jq -c --arg i "$id" --arg k "$key" '.[$i] = $k' > "$DSESS_WAKE_STATE.tmp.$$"
     mv "$DSESS_WAKE_STATE.tmp.$$" "$DSESS_WAKE_STATE"
     declare -F journal_add >/dev/null && journal_add cli desktop-sessions live "Woke stopped session $id" 2>/dev/null || true
   done < <(jq -r '.[] | select(.due) | [.id, .stopKey, .cli] | @tsv' <<<"$list")
