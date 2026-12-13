@@ -85,6 +85,9 @@ struct LedgerReport: Decodable {
     struct SkippedPush: Decodable { let day: String; let sha: String
         init(from decoder: Decoder) throws { let l = Lax(decoder); day = l.str("day") ?? ""; sha = l.str("sha") ?? "" }
     }
+    struct DayCount: Decodable { let day: String; let n: Int
+        init(from decoder: Decoder) throws { let l = Lax(decoder); day = l.str("day") ?? ""; n = Int(max(0, min(l.num("n") ?? 0, 1e9))) }
+    }
     struct Row: Decodable, Identifiable {
         let platform: String, name: String, unit: String, offDay: String?
         let basis: String?, problem: String?
@@ -92,6 +95,8 @@ struct LedgerReport: Decodable {
         let avgBuildMinutes: Double?, usdPerBuild: Double?, priceSource: String?
         let savedMinutes: Double?, savedUsd: Double?
         let skippedPushes: [SkippedPush]
+        /// All skipped pushes by day; empty from an older script (`skippedPushes` holds 20 at most).
+        let skippedDays: [DayCount]
         var id: String { platform + "/" + name }
 
         init(from decoder: Decoder) throws {
@@ -107,6 +112,7 @@ struct LedgerReport: Decodable {
             avgBuildMinutes = l.num("avgBuildMinutes"); usdPerBuild = l.num("usdPerBuild"); priceSource = l.str("priceSource")
             savedMinutes = l.num("savedMinutes"); savedUsd = l.num("savedUsd")
             skippedPushes = l.list("skippedPushes")
+            skippedDays = l.list("skippedDays")
         }
     }
     let since: String?, days: Double, method: String
@@ -378,6 +384,7 @@ enum SavingsFormat {
         guard let d = dayParser.date(from: s) else { return s }
         var style = Date.FormatStyle(date: .abbreviated, time: .omitted)
         style.timeZone = TimeZone(identifier: "UTC")!
+        style.locale = uiLocale
         return d.formatted(style)
     }
     static func name(_ n: String) -> String { Demo.mask(n) }
@@ -566,7 +573,7 @@ private struct EstimateFooter: View {
             .font(.caption)
             HStack {
                 if let at {
-                    Text(L("Estimated ", "Geschätzt ") + at.formatted(.relative(presentation: .named)))
+                    Text(L("Estimated ", "Geschätzt ") + at.formatted(Date.RelativeFormatStyle(presentation: .named, locale: uiLocale)))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()

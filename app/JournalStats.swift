@@ -149,7 +149,7 @@ enum JournalStats {
     nonisolated static func monthReport(_ list: [JournalEntry], month: Date = Date(), calendar: Calendar = .current, mask: (String) -> String = { $0 }) -> String {
         let mine = list.filter { calendar.isDate($0.at, equalTo: month, toGranularity: .month) }
         let o = outcomes(mine)
-        let title = month.formatted(.dateTime.month(.wide).year())
+        let title = month.formatted(Date.FormatStyle.dateTime.month(.wide).year().locale(uiLocale))
         var lines = ["# " + L("Deploys in \(title)", "Deploys im \(title)"), ""]
         lines.append("- " + L("Deploys: \(o.count)", "Deploys: \(o.count)"))
         lines.append("- " + L("Failed: \(o.filter { $0.kind == .failed }.count)", "Fehlgeschlagen: \(o.filter { $0.kind == .failed }.count)"))
@@ -259,7 +259,7 @@ struct JournalStatsView: View {
     /// Weekday × time of day (four blocks of six hours), darker = more deploys, red = failures.
     @ViewBuilder private func heat(_ list: [JournalEntry]) -> some View {
         let g = JournalStats.grid(list)
-        let cal = Calendar.current
+        var cal = Calendar.current; cal.locale = uiLocale
         let order = (0..<7).map { (cal.firstWeekday - 1 + $0) % 7 + 1 }
         let cells = order.map { w in (0..<4).map { b in (b * 6..<b * 6 + 6).reduce((0, 0)) { a, h in let v = g[w]?[h] ?? (0, 0); return (a.0 + v.all, a.1 + v.failed) } } }
         let top = max(1, cells.flatMap { $0.map(\.0) }.max() ?? 1)

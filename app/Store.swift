@@ -550,7 +550,7 @@ final class Store: ObservableObject {
     nonisolated static func fireKey(_ i: Item, _ f: AutofixReport.Fire) -> String { "\(i.platform.cli)/\(i.name)@\(Int(f.at))" }
     /// Hides the row's autofix chip until a newer hand-over; the button is free again.
     func dismissAutofix(_ i: Item) {
-        guard let f = (fireIndex[i.name] ?? []).filter({ ($0.platform?.lowercased() ?? i.platform.cli) == i.platform.cli }).max(by: { $0.at < $1.at }) else { return }
+        guard let f = newestFire(for: i) else { return }
         let key = Self.fireKey(i, f)
         dismissedOrder.removeAll { $0 == key }; dismissedOrder.append(key)
         if dismissedOrder.count > 100 { dismissedOrder.removeFirst(dismissedOrder.count - 100) }

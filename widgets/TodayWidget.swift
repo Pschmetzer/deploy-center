@@ -92,7 +92,7 @@ struct TodayContent: View {
         TodayLine(icon: "paperplane.fill", tint: .green, value: num(d?.live), label: w("live", "live"),
                   extra: (d?.failed ?? 0) > 0 ? w("\(d!.failed) failed", "\(d!.failed) fehlg.") : snap.building > 0 ? w("\(snap.building) building", "\(snap.building) baut") : nil,
                   bad: (d?.failed ?? 0) > 0)
-        TodayLine(icon: "arrow.triangle.merge", tint: .blue, value: num(p?.mergedToday), label: w("merged", "gemergt"),
+        TodayLine(icon: "arrow.triangle.merge", tint: .blue, value: num(p?.mergedToday) + (p?.partial == true ? "+" : ""), label: w("merged", "gemergt"),
                   extra: (p?.conflicts ?? 0) > 0 ? w("\(p!.conflicts) conflict", "\(p!.conflicts) Konflikt") : nil, warn: true)
         TodayLine(icon: "circle.fill", tint: levelColor, value: today?.mac?.freeGB.map { "\($0)" } ?? "–", label: w("GB free", "GB frei"),
                   extra: nil)
@@ -131,7 +131,8 @@ struct TodayContent: View {
 
     private var prsTile: some View {
         let p = today?.prs
-        let parts: [(String, Color?)] = p.map { [(w("\($0.conflicts) with conflict", "\($0.conflicts) mit Konflikt"), $0.conflicts > 0 ? .orange : nil)] } ?? []
+        var parts: [(String, Color?)] = p.map { [(w("\($0.conflicts) with conflict", "\($0.conflicts) mit Konflikt"), $0.conflicts > 0 ? .orange : nil)] } ?? []
+        if p?.partial == true { parts.append((w("incomplete", "unvollständig"), .orange)) }
         return TodayTile(title: "Pull Requests", icon: "arrow.triangle.merge", tint: .blue,
                          value: num(p?.mergedToday), unit: w("merged", "gemergt"), parts: parts)
     }
