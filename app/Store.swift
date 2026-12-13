@@ -400,7 +400,7 @@ final class Store: ObservableObject {
     @Published var autofix: AutofixReport? { didSet { fireIndex = Dictionary(grouping: autofix?.fires ?? [], by: \.project) } }
     /// Fires by project name, so a redraw does not scan every fire for every row.
     private(set) var fireIndex: [String: [AutofixReport.Fire]] = [:]
-    @Published var allowances: [AutoDeployAllowance] = []
+    @Published var allowances: [AutoDeployAllowance] = [] { didSet { watchAllowanceEnd() } }
     /// Rows being handed to Claude right now (`Store.key`), for disabling the button.
     @Published var autofixRunning: Set<String> = []
     /// In `autofixRunning` while Settings runs `deploys autofix` for every failed build.
@@ -544,6 +544,18 @@ final class Store: ObservableObject {
     }
     func allowance(_ i: Item, now: Date = Date()) -> AutoDeployAllowance? {
         allowances.first { $0.covers(i) && $0.expiresAt > now }
+    }
+    /// Redraws the banner and the chips the moment the next allowance runs out.
+    private var allowanceTimer: Task<Void, Never>?
+    func watchAllowanceEnd() {
+        allowanceTimer?.cancel()
+        guard let next = activeAllowances.map(\.expiresAt).min() else { return }
+        allowanceTimer = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(max(0, next.timeIntervalSinceNow) + 1) * 1_000_000_000)
+            guard !Task.isCancelled, let self else { return }
+            self.objectWillChange.send()
+            self.watchAllowanceEnd()
+        }
     }
     var activeAllowances: [AutoDeployAllowance] { allowances.filter { $0.expiresAt > Date() } }
     /// Failed builds a Claude session is working on, over both platforms (the menu bar).

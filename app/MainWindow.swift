@@ -696,16 +696,16 @@ struct ContentView: View {
         .sheet(item: $askDeployItem, onDismiss: {
             let job = retryJob; retryJob = nil
             if let i = confirmedItem { confirmedItem = nil; deployOne(i, sha: job?.sha, clearCache: job?.clearCache ?? false) }
-        }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks([i]),
+        }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks,
                                      note: retryJob?.sha.map { L("Commit \($0.prefix(7)) goes live again.", "Commit \($0.prefix(7)) geht erneut live.") + "\n\n" } ?? "") { confirmedItem = i } }
         .sheet(isPresented: $confirming, onDismiss: {
             if confirmedAll { confirmedAll = false; startDeploy() }
             else if previewAfterConfirm { previewAfterConfirm = false; previewScopes.forEach { store.deploySelected($0, preview: true) } }
         }) {
             DeployConfirmSheet(items: selectedAll, platforms: showsAll,
-                               costNote: Store.costNote(perBuild: selectedAll.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil },
-                                                        month: store.monthPace, budget: UserDefaults.standard.double(forKey: "monthlyBudget")),
-                               marks: store.confirmMarks(selectedAll),
+                               costNote: { kept in Store.costNote(perBuild: kept.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil },
+                                                                  month: store.monthPace, budget: UserDefaults.standard.double(forKey: "monthlyBudget")) },
+                               marks: store.confirmMarks,
                                onDeploy: { confirmedKeys = Set(selectedAll.map { Store.key($0) }); confirmedAll = true },
                                onPreview: previewScopes.isEmpty ? nil : { previewAfterConfirm = true },
                                canPreview: { previewScopes.contains($0.platform) },
@@ -2057,6 +2057,7 @@ struct ContentView: View {
             showLog: store.provider(item.platform)?.caps.logs == false ? nil : { logItem = item },
             onCancel: { store.cancel(item) },
             onRetry: item.deployable && !store.observer ? { retryRow(item, ask: confirmSingle) } : nil,
+            readOnly: store.observer,
             usualMinutes: store.usualMinutes(item), queueText: store.queueText(item), waitWhy: store.waitReason(item), blocker: item.state == .queued ? store.blocker(item) : nil,
             onShowBlocker: { if let b = store.blocker(item) { store.show(b) } }, earlierError: Row.earlierError(item), loadHover: item.repo != nil && item.hasNewCommits ? { await WaitingHover.load(item, budgetRemaining: store.githubBudget?.remaining) } : nil,
             onLinkRepo: !item.deployable && item.repo == nil && !store.observer ? { linkRepoText = ""; linkRepoError = nil; linkRepoItem = item } : nil, search: found,

@@ -17,6 +17,8 @@ struct Row: View {
     var showLog: (() -> Void)? = nil
     var onCancel: (() -> Void)? = nil
     var onRetry: (() -> Void)? = nil
+    /// Observer mode: nothing is ticked, there is no deploy to tick for.
+    var readOnly = false
     var usualMinutes: Int? = nil
     var queueText: String? = nil
     /// "Why is this waiting?" (WaitReason), only for a row that waits.
@@ -55,6 +57,10 @@ struct Row: View {
     /// How the search finds a text and how the row marks it: one rule for both, so a row the list
     /// keeps always shows why (any case, and "uber" finds "Über").
     static let matchOptions: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+    /// "5:03", from an hour on "2:05:03".
+    static func clock(_ secs: Int) -> String {
+        secs < 3600 ? String(format: "%d:%02d", secs / 60, secs % 60) : String(format: "%d:%02d:%02d", secs / 3600, secs / 60 % 60, secs % 60)
+    }
     static func matches(_ text: String, _ search: String) -> Bool {
         !search.isEmpty && text.range(of: search, options: matchOptions) != nil
     }
@@ -80,7 +86,9 @@ struct Row: View {
                     .opacity(item.deployable ? 1 : 0.3)
             }
             .buttonStyle(.plain)
-            .disabled(!item.deployable || item.state.isActive)
+            .disabled(!item.deployable || item.state.isActive || readOnly)
+            .opacity(readOnly ? 0 : 1)
+            .accessibilityHidden(readOnly)
             .help(!item.deployable ? L("Deploy Center cannot deploy this project (no Git source it can build from)",
                                        "Deploy Center kann dieses Projekt nicht deployen (keine Git-Quelle, aus der es bauen kann)")
                   : item.state.isActive ? L("A deploy is running", "Ein Deploy läuft gerade") : "")
@@ -95,6 +103,7 @@ struct Row: View {
                     if pinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.secondary).accessibilityHidden(true) }  // "pinned" is in `spoken`
                     if let c = colorTag { Circle().fill(Self.tagColor(c)).frame(width: 8, height: 8).accessibilityHidden(true) }
                     Text(Demo.on ? AttributedString(Demo.mask(item.name)) : highlighted(item.name)).font(.body.weight(.medium))
+                        .lineLimit(1).truncationMode(.middle).help(Demo.mask(item.name))
                     // Only red is shown in the row; yellow and the reasons are in the details.
                     if item.hasNewCommits, let r = item.risk, r.isRed {
                         // A shape and a word: a bare red dot looks like a colour tag and explains nothing.
@@ -104,8 +113,8 @@ struct Row: View {
                             .accessibilityHidden(true)   // said in `spoken`
                     }
                     if let d = item.domain, let u = item.link.flatMap(URL.init(string:)) {
-                        Button { SafeLink.open(u) } label: { Text(Demo.on ? AttributedString(Demo.mask(d)) : highlighted(d)).font(.caption) }
-                            .buttonStyle(.link).help(L("Open site", "Seite öffnen"))
+                        Button { SafeLink.open(u) } label: { Text(Demo.on ? AttributedString(Demo.mask(d)) : highlighted(d)).font(.caption).lineLimit(1).truncationMode(.middle) }
+                            .buttonStyle(.link).help(L("Open site", "Seite öffnen") + " – " + Demo.mask(d))
                     }
                 }
                 // Found by its source only (repo, service type): show that line, so the hit has a reason.
@@ -180,7 +189,7 @@ struct Row: View {
             .padding(10)
         }
         // Not dimmed as a whole (the text would fall under 3:1): the tick is faint and a line says why.
-        .onTapGesture { if !item.state.isActive { toggle() } }
+        .onTapGesture { if !item.state.isActive && !readOnly { toggle() } }
         // A double click opens the details; the two single clicks inside it tick and untick again.
         .simultaneousGesture(TapGesture(count: 2).onEnded { showDetails?() })
     }
@@ -522,7 +531,7 @@ struct Row: View {
                     TimelineView(.periodic(from: .now, by: 1)) { ctx in
                         // A clock that is a little off must not show "-1:-1".
                         let secs = max(0, Int(ctx.date.timeIntervalSince(start)))
-                        Text("\(s) · \(secs / 60):\(String(format: "%02d", secs % 60))"
+                        Text("\(s) · \(Self.clock(secs))"
                              + (usualMinutes.map { L(" (usually ~\($0) min)", " (meist ~\($0) Min)") } ?? ""))
                             .font(.caption.monospacedDigit())
                             // Twice as long as usual: something may be stuck.

@@ -59,6 +59,7 @@ struct BuildLog: View {
     @State private var firstError: Int?
     @State private var error: String?
     @State private var onlyErrors = false
+    @State private var askRebuild = false
     @State private var jump = 0
     @State private var nextError = 0
     @State private var prevError = 0
@@ -102,10 +103,7 @@ struct BuildLog: View {
                     ClaudeMenu(store: store, item: live, waiting: false)
                     // The two copies in one menu: the header had too many buttons.
                     Menu(L("Copy", "Kopieren")) {
-                        // Tokens masked like "Copy for Claude"; with ⌥ held the raw log.
-                        Button(L("Copy the log (⌥: with tokens)", "Log kopieren (⌥: mit Tokens)")) {
-                            copied(NSEvent.modifierFlags.contains(.option) ? text : LogTools.maskSecrets(text))
-                        }
+                        Button(L("Copy the log", "Log kopieren")) { copied(LogTools.maskSecrets(text)) }
                         Button(L("Copy for Claude (prompt with the error)", "Für Claude kopieren (Prompt mit Fehler)")) {
                             var msg: String?
                             if case .failed(let m) = live.state { msg = m }
@@ -127,10 +125,22 @@ struct BuildLog: View {
                     Button { fontSize = max(8, fontSize - 1) } label: { Image(systemName: "textformat.size.smaller") }
                         .keyboardShortcut("-").buttonStyle(.borderless).help(L("Smaller text (⌘−)", "Kleinere Schrift (⌘−)"))
                         .accessibilityLabel(L("Smaller text", "Kleinere Schrift"))
+                    // ⌘= is the same key as ⌘+ without ⇧; ⌘0 goes back to the usual size.
+                    Button("") { fontSize = min(20, fontSize + 1) }.keyboardShortcut("=")
+                        .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+                    Button("") { fontSize = Double(NSFont.smallSystemFontSize) }.keyboardShortcut("0")
+                        .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+                }
+                if live.failed && live.deployable && !live.state.isActive && !store.observer {
+                    Button(L("Build again …", "Nochmal bauen …")) { askRebuild = true }
                 }
                 Button(L("Close", "Schließen")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
             .padding(12)
+            .confirmationDialog(L("Build \(Demo.mask(live.name)) again and put it live?", "\(Demo.mask(live.name)) nochmal bauen und live schalten?"), isPresented: $askRebuild) {
+                Button(Wording.goLive) { if !store.observer { store.deployOne(live, preview: false) } }
+                Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+            }
             Divider()
             if let error {
                 VStack(alignment: .leading, spacing: 10) {
@@ -196,9 +206,10 @@ struct BuildLog: View {
                 // The app is in the background: nobody reads, so no request until it is back.
                 while !NSApp.isActive && !Task.isCancelled { try? await Task.sleep(nanoseconds: 1_000_000_000) }
                 if Task.isCancelled { break }
-                let before = lines.count
+                // The content, not the count: a log cut to N lines keeps its length while it grows.
+                let before = lines
                 await load()
-                quiet = lines.count == before ? quiet + 1 : 0
+                quiet = lines == before ? quiet + 1 : 0
             }
         }
         .onChange(of: demoMode) { _, _ in shownLines = scrubbed(lines) }
@@ -277,6 +288,15 @@ struct LogText: NSViewRepresentable {
         var firstError: Int?; var flagsFor: [String]?; var flags: [Bool] = []; var errorRanges: [NSRange] = []; var cursor = -1; var next = 0; var prev = 0 }
     func makeCoordinator() -> Coordinator { Coordinator() }
 
+    /// How many lines went from the front of `old` when `new` continues it (0: none, it only grew); nil when it does not.
+    static func overlap(_ old: [String], _ new: [String]) -> Int? {
+        // The log ends in an empty line, which every new load moves.
+        let old = old.last == "" ? Array(old.dropLast()) : old
+        guard !old.isEmpty else { return nil }
+        for k in 0..<old.count where old.count - k <= new.count && new.starts(with: old[k...]) { return k }
+        return nil
+    }
+
     func makeNSView(context: Context) -> NSScrollView {
         let sv = NSTextView.scrollableTextView()
         if let tv = sv.documentView as? NSTextView {
@@ -303,12 +323,30 @@ struct LogText: NSViewRepresentable {
             let old = c.shown ?? []
             let appendOnly = !first && !filterChanged && !sizeChanged && c.noColour == noColour && c.firstError == firstError
                 && lines.count >= old.count && Array(lines.prefix(old.count)) == old && tv.textStorage != nil
-            let base = appendOnly ? (tv.textStorage?.length ?? 0) : 0, from = appendOnly ? old.count : 0
+            // Past the line limit the log loses lines at the front as new ones come: cut those and append,
+            // so a marked text and the find indicator stay.
+            var dropped: Int? = nil
+            if !appendOnly && !first && !filterChanged && !sizeChanged && !onlyErrors && c.noColour == noColour {
+                dropped = Self.overlap(old, lines)
+                if let k = dropped, c.firstError.map({ $0 - k }) != firstError { dropped = nil }
+            }
+            var appendFrom = appendOnly ? old.count : 0
+            if let dropped, let storage = tv.textStorage {
+                let cut = old.prefix(dropped).reduce(0) { $0 + (Self.shown($1, bad: LogTools.isErrorLine($1), noColour: noColour) as NSString).length + 1 }
+                storage.deleteCharacters(in: NSRange(location: 0, length: min(cut, storage.length)))
+                if old.last == "", storage.length > 0 { storage.deleteCharacters(in: NSRange(location: storage.length - 1, length: 1)) }
+                appendFrom = (old.last == "" ? old.count - 1 : old.count) - dropped
+                c.errorRanges = c.errorRanges.compactMap { $0.location >= cut ? NSRange(location: $0.location - cut, length: $0.length) : nil }
+                c.errorRange = c.errorRange.flatMap { $0.location >= cut ? NSRange(location: $0.location - cut, length: $0.length) : nil }
+                c.cursor = -1
+            }
+            let grows = appendOnly || dropped != nil
+            let base = grows ? (tv.textStorage?.length ?? 0) : 0, from = appendFrom
             c.shown = lines; c.filter = onlyErrors; c.size = fontSize; c.noColour = noColour; c.firstError = firstError
             let font = NSFont.monospacedSystemFont(ofSize: CGFloat(fontSize), weight: .regular)
             let bold = NSFont.monospacedSystemFont(ofSize: CGFloat(fontSize), weight: .bold)
             let out = NSMutableAttributedString()
-            if !appendOnly { c.errorRange = nil; c.errorRanges = []; c.cursor = -1 }
+            if !grows { c.errorRange = nil; c.errorRanges = []; c.cursor = -1 }
             if c.flagsFor != lines { c.flags = lines.map(LogTools.isErrorLine); c.flagsFor = lines }
             for (n, raw) in lines.enumerated() where n >= from {
                 let bad = c.flags[n]
@@ -322,7 +360,7 @@ struct LogText: NSViewRepresentable {
                 if bad { c.errorRanges.append(NSRange(location: start, length: (line as NSString).length)) }
                 if n == firstError { c.errorRange = NSRange(location: start, length: (line as NSString).length) }
             }
-            if appendOnly { tv.textStorage?.append(out) } else { tv.textStorage?.setAttributedString(out) }
+            if grows { tv.textStorage?.append(out) } else { tv.textStorage?.setAttributedString(out) }
             if filterChanged, let r = c.errorRange { tv.scrollRangeToVisible(r) }
             else if sizeChanged || !atEnd { tv.scroll(visible.origin) }
             else { tv.scrollToEndOfDocument(nil) }
@@ -497,7 +535,7 @@ struct ProjectDetail: View {
             if let full = confirmedCommit { confirmedCommit = nil; deployCommit?(full); dismiss() }
         }) {
             let c = commitToDeploy
-            DeployConfirmSheet(items: [live], platforms: false, marks: store.confirmMarks([live]),
+            DeployConfirmSheet(items: [live], platforms: false, marks: store.confirmMarks,
                                note: L("This commit goes live: \(c?.sha ?? "") – \(scrub(c?.msg ?? "")). Newer commits stay waiting.\n\n",
                                        "Dieser Commit geht live: \(c?.sha ?? "") – \(scrub(c?.msg ?? "")). Neuere Commits warten weiter.\n\n")) {
                 confirmedCommit = c?.full
@@ -749,6 +787,10 @@ struct ProjectDetail: View {
                                 .accessibilityLabel(L("Open commit \(c.sha): \(scrub(c.msg))", "Commit \(c.sha) öffnen: \(scrub(c.msg))"))
                         }
                         Text(scrub(c.msg)).font(.callout).lineLimit(2).help(scrub(c.msg))
+                            .contextMenu {
+                                Button(L("Copy SHA", "SHA kopieren")) { Pasteboard.copy(c.full ?? c.sha) }
+                                Button(L("Copy line", "Zeile kopieren")) { Pasteboard.copy("\(c.sha) \(scrub(c.msg))") }
+                            }
                         Spacer(minLength: 8)
                         Text([Demo.person(c.author), Row.ago(Date(timeIntervalSince1970: c.at))].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
@@ -818,6 +860,9 @@ struct ProjectDetail: View {
                         .buttonStyle(.link).font(.caption.monospacedDigit())
                         .accessibilityLabel(L("Open pull request \(pr.number): \(scrub(pr.title))", "Pull Request \(pr.number) öffnen: \(scrub(pr.title))"))
                     Text(scrub(pr.title)).font(.callout).lineLimit(2)
+                        .contextMenu {
+                            Button(L("Copy line", "Zeile kopieren")) { Pasteboard.copy("\(GitHost.prLabel(live.repo, pr.number)) \(scrub(pr.title))") }
+                        }
                     if pr.draft { tag(L("draft", "Entwurf")) }
                     if pr.bot == true { tag(L("bot", "Bot")) }
                     Spacer(minLength: 8)
