@@ -13,7 +13,8 @@
 # a project whose fetch fails stays. Ignored files outside build output (.env, local databases; not node_modules,
 # dist, .next …) are copied to <config>/disk/backup/<name>/ first (a project with more than 200 MB of them stays).
 # <config>/disk/archived.json records name, path, remote, branch, commit and time. Never automatic: by click or --yes.
-# Sourced by deploys; uses die, journal_add, clean_cfg, clean_recent, DISK_DIR, DISK_REBUILD_RE, disk_free_kb, disk_gb.
+# Sourced by deploys; uses die, journal_add, clean_cfg, clean_recent, DISK_DIR, disk_ignored_keep, disk_wt_cwds, disk_wt_used,
+# disk_free_kb, disk_gb.
 
 disk_archive_what() { echo "projects untouched for ${DEPLOYS_ARCHIVE_DAYS:-60} days whose every commit is on the remote, without stash, worktrees or changes; .env and other ignored files are kept in the backup folder first, the remote URL in archived.json. deploys disk restore <name> clones one back"; }
 disk_archive_file() { printf '%s' "$DISK_DIR/archived.json"; }
@@ -38,18 +39,56 @@ disk_archive_block() {  # disk_archive_block <repo>
 # The ignored entries to keep (outside build output), one per line; fails when they are over the limit.
 disk_archive_keep() {  # disk_archive_keep <repo>
   local r="$1" l kb
-  l="$(cd "$r" && git -c core.quotePath=false ls-files --others --ignored --exclude-standard --directory 2>/dev/null | sed 's#/$##' | grep -Ev "$DISK_REBUILD_RE" || true)"
+  l="$(cd "$r" && git -c core.quotePath=false ls-files --others --ignored --exclude-standard --directory 2>/dev/null | sed 's#/$##' | disk_ignored_keep || true)"
   [ -n "$l" ] || return 0
   kb="$(cd "$r" && printf '%s\n' "$l" | tr '\n' '\0' | xargs -0 du -sk 2>/dev/null | awk '{s+=$1} END{print s+0}')"
   [ "${kb:-0}" -le $(( ${DEPLOYS_ARCHIVE_MAX_KEEP_MB:-200} * 1024 )) ] || return 1
   printf '%s\n' "$l"
 }
 
+# Whether every tag is on the remote and names the same object there: a tag of the same name elsewhere would be lost.
+disk_tags_on_remote() {  # disk_tags_on_remote <repo> <remote>
+  local here there
+  here="$(git -C "$1" for-each-ref --format='%(objectname) %(refname)' refs/tags)" || return 1
+  [ -n "$here" ] || return 0
+  there="$(perl -e 'alarm shift; exec @ARGV' 120 git -C "$1" ls-remote --tags "$2" </dev/null)" || return 1
+  [ -z "$(comm -23 <(printf '%s\n' "$here" | sort) <(printf '%s\n' "$there" | grep -v '\^{}$' | tr '\t' ' ' | sort))" ]
+}
+
+# What only this repository has, into a verified bundle: the commits of every ref (notes and others too) and those
+# only the reflog still knows, as far as no remote branch has them. No bundle when there is nothing of its own.
+disk_bundle_own() {  # disk_bundle_own <repo> <bundle>; prints the bundle's path when one was written
+  local r="$1" b="$2" refs f c tips rc=0
+  tips="$(git -C "$r" rev-list --reflog --not --all --parents 2>/dev/null |
+    awk '{ c[$1] = 1; for (i = 2; i <= NF; i++) p[$i] = 1 } END { for (x in c) if (!(x in p)) print x }')"
+  for c in $tips; do git -C "$r" update-ref "refs/deploy-center/reflog/$c" "$c" || rc=1; done
+  refs="$(git -C "$r" for-each-ref --format='%(refname)' | grep -v '^refs/remotes/' |
+    while IFS= read -r f; do [ -z "$(git -C "$r" rev-list -n 1 "$f" --not --remotes 2>/dev/null)" ] || printf '%s\n' "$f"; done)"
+  if [ "$rc" = 0 ] && [ -n "$refs" ]; then
+    mkdir -p "${b%/*}" && chmod 700 "${b%/*}" || rc=1
+    # shellcheck disable=SC2086  # ref names have no spaces
+    [ "$rc" != 0 ] || { git -C "$r" bundle create -q "$b" $refs --not --remotes </dev/null 2>/dev/null && git -C "$r" bundle verify -q "$b" >/dev/null 2>&1; } || rc=1
+    # Every ref with commits of its own must be in it.
+    [ "$rc" != 0 ] || while IFS= read -r f; do git -C "$r" bundle list-heads "$b" "$f" 2>/dev/null | grep -q . || rc=1; done <<<"$refs"
+    if [ "$rc" = 0 ]; then printf '%s' "$b"; else rm -f "$b"; fi
+  fi
+  for c in $tips; do git -C "$r" update-ref -d "refs/deploy-center/reflog/$c" 2>/dev/null || true; done
+  return "$rc"
+}
+
+# Whether a process works in the folder, looked at right before it goes. Without the list it counts as in use.
+disk_busy() {  # disk_busy <folder>
+  local cwds p
+  cwds="$(disk_wt_cwds)" || return 0
+  p="$(cd "$1" 2>/dev/null && pwd -P)" || return 0
+  disk_wt_used "$cwds" "$p"
+}
+
 # The candidates: "<kb>\t<path>\t<remote>" per checkout that may go.
 disk_archive_list() {
   declare -F clean_cfg >/dev/null && declare -F clean_recent >/dev/null || return 0
   local days="${DEPLOYS_ARCHIVE_DAYS:-60}" r repo cwds url
-  cwds="$(lsof -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | sort -u)"
+  cwds="$(disk_wt_cwds)" || return 0
   while IFS= read -r r; do
     [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
     for repo in "$r"/*/ "$r"/*/*/; do
@@ -108,17 +147,19 @@ disk_archive_one() {  # disk_archive_one <repo> <remote url>
   perl -e 'alarm shift; exec @ARGV' 300 git -C "$r" fetch -q --prune "$rem" </dev/null || { echo "kept $r: fetching $rem failed"; return 1; }
   why="$(disk_archive_block "$r")"; [ -z "$why" ] || { echo "kept $r: $why"; return 1; }
   # Tags that the remote does not have would be lost with the folder.
-  if [ -n "$(git -C "$r" tag -l | head -n 1)" ]; then
-    [ -z "$(comm -23 <(git -C "$r" tag -l | sort) <(perl -e 'alarm shift; exec @ARGV' 120 git -C "$r" ls-remote --tags "$rem" </dev/null | sed -n 's#.*refs/tags/##p' | sed 's/\^{}$//' | sort -u))" ] || { echo "kept $r: tags not on $rem"; return 1; }
-  fi
+  disk_tags_on_remote "$r" "$rem" || { echo "kept $r: tags not on $rem"; return 1; }
   keep="$(disk_archive_keep "$r")" || { echo "kept $r: over 200 MB of ignored files to keep"; return 1; }
   name="$(disk_archive_name "$r")"; dest="$DISK_DIR/backup/$name"
   if [ -n "$keep" ]; then disk_archive_save "$r" "$dest" "$keep" || { echo "kept $r: the backup failed"; return 1; }; fi
   disk_archive_gitlocal "$r" "$name" || { echo "kept $r: its git config and hooks could not be backed up"; return 1; }
+  # Commits only the reflog still knows go into a bundle.
+  local bundle
+  bundle="$(disk_bundle_own "$r" "$DISK_DIR/backup/$name-$(date +%Y-%m-%d).bundle")" || { echo "kept $r: the bundle could not be written or verified"; return 1; }
+  ! disk_busy "$r" || { echo "kept $r: a process works in it"; return 1; }
   br="$(git -C "$r" symbolic-ref -q --short HEAD 2>/dev/null || true)"; head="$(git -C "$r" rev-parse HEAD 2>/dev/null || true)"
   f="$(disk_archive_file)"; [ -f "$f" ] || echo '[]' > "$f"
-  jq --arg n "$name" --arg p "$r" --arg u "$url" --arg b "$br" --arg h "$head" --argjson t "$(disk_now)" --arg k "$([ -n "$keep" ] && echo "$dest")" \
-    '. + [{name:$n, path:$p, remote:$u, branch:$b, commit:$h, time:$t, backup:(if $k == "" then null else $k end)}]' "$f" > "$f.$$" && mv -f "$f.$$" "$f" || return 1
+  jq --arg n "$name" --arg p "$r" --arg u "$url" --arg b "$br" --arg h "$head" --argjson t "$(disk_now)" --arg k "$([ -n "$keep" ] && echo "$dest")" --arg bu "$bundle" \
+    '. + [{name:$n, path:$p, remote:$u, branch:$b, commit:$h, time:$t, backup:(if $k == "" then null else $k end), bundle:(if $bu == "" then null else $bu end)}]' "$f" > "$f.$$" && mv -f "$f.$$" "$f" || return 1
   rm -rf -- "$r" || { echo "could not delete all of $r"; return 1; }
   echo "archived $r as $name ($url)"
 }
@@ -178,7 +219,7 @@ disk_restore_main() {
   # A repo copy's commits that were on no remote branch: from its bundle, over the cloned branches (the copy's state wins).
   if [ -n "$bu" ]; then
     [ -f "$bu" ] || die "Cloned to $p, but the bundle $bu with the local commits is missing; the record stays."
-    git -C "$p" fetch -q --update-head-ok "$bu" '+refs/heads/*:refs/heads/*' '+refs/deploy-center/*:refs/deploy-center/*' </dev/null || die "Cloned to $p, but fetching $bu failed; the record stays."
+    git -C "$p" fetch -q --update-head-ok "$bu" '+refs/*:refs/*' </dev/null || die "Cloned to $p, but fetching $bu failed; the record stays."
     git -C "$p" reset -q --hard </dev/null || true
   fi
   if [ -n "$b" ] && [ "$(git -C "$p" symbolic-ref -q --short HEAD 2>/dev/null)" != "$b" ]; then
