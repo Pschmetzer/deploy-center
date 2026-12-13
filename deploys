@@ -94,9 +94,9 @@
 #   deploys limit <p> 3/h|10/d|off | limit [--json] at most n production starts per hour or day; over it a start needs --force
 #   deploys unlock <p>                        open a locked project again
 #   deploys since [--peek] [--hours N] [--json]   what happened since you last looked: deploys, failures, rollbacks, notes, what fails now (journal; the mark moves unless --peek)
-#   deploys morning [--hours 24] [--json] [--no-notify] [--offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting, on call, claims (a file and a notification)
+#   deploys morning [--hours 24] [--json] [--no-notify] [--offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting, on call, claims, Codex bugs (a file and a notification)
 #   deploys evening [--hours N] [--json] [--offline] | last | schedule on [HH:MM]|off|status   the day: PRs merged per owner, live, failed, fixed by autofix, still open (a file and a notification)
-#   deploys codex [--only <repo>] [--full] [--dry-run] [--json] | last | schedule on [HH:MM]|off|status   OpenAI Codex reads the new commits of each repo and lists bugs (read-only; nothing is fixed)
+#   deploys codex [--only <repo>] [--full] [--dry-run] [--json] | last | fix <n> [--preview] | schedule on [HH:MM]|off|status   OpenAI Codex reads the new commits of each repo and lists bugs; fix <n> hands one to the autofix routine (a fix PR)
 #   deploys autoship on|off|status | run [--dry-run] [--yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
 #   deploys digest [--days 7] [--json] [--no-savings] [--by-owner]   the last week from the journal: deploys, failures, savings
 #   deploys oncall [now|list] | set <name> [--from <date>] | rota <a,b,c>   who is on call (the digest names it)
@@ -1873,6 +1873,7 @@ If there is no payload (a scheduled or manual run), do nothing and stop.
    Never paste raw log lines, tokens or environment values into the PR or your report.
 7. Do not merge.
 PROMPT
+  ! declare -F codex_scan_af_prompt >/dev/null || codex_scan_af_prompt   # a Codex finding (lib/x-codex.sh)
 }
 
 # The launchd job that runs `autofix` every 10 minutes while this Mac is awake.
@@ -2032,7 +2033,7 @@ af_lock() {
 
 # The fires whose PR is still followed: handed over and not merged, and for a week those whose
 # build turned green by itself while their PR was still open (so "open" does not stay for ever).
-AF_SYNC_SEL='.status == "fired" and (.mergedSha == null)
+AF_SYNC_SEL='.status == "fired" and (.mergedSha == null) and (.kind // "") != "codex"
   and ((.done != true) or (.prState == "open" and (.at // 0) > ($t - 604800)))'
 
 # Step 1 of a run, and all of `autofix sync`: each handed-over failure gets the state of its fix PR.
@@ -2115,7 +2116,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
     else echo "autofix: $oplat $oname has no failed build to fix."; out="$AF_NOT_FAILED"; fi
     job_unlock "$lock"; return "$out"
   fi
-  day_count="$(echo "$st" | jq --argjson t "$now" '[.fires[] | select(.status != "ratelimited" and .status != "unsupported" and .at > ($t - 86400))] | length')"
+  day_count="$(echo "$st" | jq --argjson t "$now" '[.fires[] | select(.status != "ratelimited" and .status != "unsupported" and (.kind // "") != "codex" and .at > ($t - 86400))] | length')"
   local pat af_run eng brake; af_run="$(af_local_alive 2>/dev/null || echo '[]')"; eng="$(af_engine)"
   while IFS= read -r c; do
     [ -n "$c" ] || continue
@@ -2171,7 +2172,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
     # One session per project at a time: while the last hand-over of this project still works (no PR, under 90 min), a newer failure waits.
     if [ -z "$again" ] && [ "$(echo "$st" | jq --arg p "$p" --arg pl "$plat" --argjson t "$now" --argjson run "$af_run" --arg eng "$eng" '[.fires[] | select(.project == $p and .platform == $pl and .status == "fired" and (.done | not) and .prState == null and .mergedSha == null
         and (if .engine == "local" then (.deployId as $d | $run | index($d)) != null else ($eng == "cloud" and .at > ($t - 5400)) end))] | length')" != 0 ]; then echo "autofix: a Claude session still works on the last failure of $p; this one waits."; [ -z "$oname" ] || out="$AF_BUSY"; continue; fi
-    proj_count="$(echo "$st" | jq --arg p "$p" --argjson t "$now" '[.fires[] | select(.project == $p and (.status == "fired" or .status == "failed") and .at > ($t - 86400))] | length')"
+    proj_count="$(echo "$st" | jq --arg p "$p" --argjson t "$now" '[.fires[] | select(.project == $p and (.status == "fired" or .status == "failed") and (.kind // "") != "codex" and .at > ($t - 86400))] | length')"
     if [ "$AUTOFIX_PER_PROJECT" -gt 0 ] && [ "$proj_count" -ge "$AUTOFIX_PER_PROJECT" ]; then echo "autofix: $p already had $proj_count fixes today; skipped."; [ -z "$oname" ] || out="$AF_CAP"; continue; fi
     if [ "$AUTOFIX_PER_DAY" -gt 0 ] && [ "$day_count" -ge "$AUTOFIX_PER_DAY" ]; then echo "autofix: the daily cap ($AUTOFIX_PER_DAY) is reached."; [ -z "$oname" ] || out="$AF_CAP"; break; fi
     local open; open="$(af_prs "$repo" "$p" open 2>/dev/null)" || { echo "autofix: could not ask GitHub about $p; not firing" >&2; rc=1; continue; }
