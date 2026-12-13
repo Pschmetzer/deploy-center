@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docs: the German page on Claude sessions (`LOCAL-SESSIONS.de.md`) no longer sends readers to the English one: where it reads, account names, the menu bar line, why nothing resumes on its own, and the tests.
 - Raycast extension: "Is It Live?" asks `deploys is-live` for a commit or a pull request like `#42`, per project.
 - VS Code extension: "Is This Commit Live Yet?" asks `deploys is-live` for the commit checked out in the folder, or a pull request like `#42`.
 - CLI: a missing or wrong option value (`--only` without a name, `--days x`, a `--platform` typo) is a wrong call and exits 2, as documented; state errors still exit 1.
