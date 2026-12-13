@@ -17,9 +17,9 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/cwd" "$tmp/home"
 for x in gh vercel claude codex launchctl security osascript netlify flyctl railway heroku doctl aws firebase deployctl \
   wrangler pmset sysctl lsof docker npm whois open pbcopy terminal-notifier; do
-  printf '#!/bin/sh\nexit 1\n' > "$tmp/bin/$x"
+  printf '#!/bin/sh\necho "$0 $*" >> "%s/called"\nexit 1\n' "$tmp" > "$tmp/bin/$x"
 done
-printf '#!/bin/sh\necho "curl: (7) no network in the smoke test" >&2\nexit 7\n' > "$tmp/bin/curl"
+printf '#!/bin/sh\necho "curl $*" >> "%s/called"\necho "curl: (7) no network in the smoke test" >&2\nexit 7\n' "$tmp" > "$tmp/bin/curl"
 chmod +x "$tmp/bin"/*
 
 # Commands that follow, watch or wait until stopped: they would only time out here.
@@ -44,6 +44,18 @@ for c in $names; do
   done
 done
 [ -z "$bad" ] && ok "every command, bare and with --json, ends without a bash or jq error" || fail "commands that crash or hang" "$bad"
+# deploys <command> --help: the help of that command, exit 0, and nothing else: no platform CLI, no curl, no journal.
+bad=""
+for c in $names; do
+  case "$SKIP" in *" $c "*) continue ;; esac
+  rm -f "$tmp/called" "$tmp/journal.jsonl"
+  out="$(cd "$tmp/cwd" && timeout 20 env PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp/home" DEPLOYS_CONFIG="$tmp/config" \
+    DEPLOYS_JOURNAL="$tmp/journal.jsonl" DEPLOYS_TESTING=1 DEPLOYS_NO_GITHUB=1 NO_COLOR=1 bash "$root/deploys" "$c" --help 2>&1)"
+  rc=$?
+  if [ "$rc" != 0 ] || ! grep -q "deploys $c" <<<"$out"; then bad="$bad"$'\n'"  deploys $c --help (exit $rc): $(head -n 1 <<<"$out")"
+  elif [ -s "$tmp/called" ] || [ -e "$tmp/journal.jsonl" ]; then bad="$bad"$'\n'"  deploys $c --help did more: $(head -n 1 "$tmp/called" 2>/dev/null)"; fi
+done
+[ -z "$bad" ] && ok "every command answers --help with its help and does nothing else" || fail "--help" "$bad"
 # Nothing was written outside the test's own folders (the empty working folder stays empty).
 [ -z "$(ls -A "$tmp/cwd")" ] && ok "nothing was written to the working folder" || fail "files in the working folder" "$(ls -A "$tmp/cwd")"
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 - Website: a blog post, "A green deploy is not a working site", on what to check after a deploy (`deploys site-check`), in English and German.
+- `deploys autofix --only <platform> <name>`: a name with / ? % is refused first, also without a routine set (it said "No routine set").
+- `deploys details --help` and `deploys github-budget --help` show their help line instead of "No help".
 - MCP server: three prompts, `why-not-live`, `site-health` (the fifteen site checks) and `repo-security` (the repo checks); each changes nothing.
 
 - Mac app: click the e-mail address in the Claude account popover (or under Saved accounts) to copy it.
