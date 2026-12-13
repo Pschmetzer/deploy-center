@@ -465,6 +465,10 @@ def page_list():
     return pages
 
 
+# German twins that do not follow the <NAME>.de.md rule: the German original of NUMBERS.md and the German SAVINGS.md.
+DE_TWIN = {"docs/NUMBERS.md": "docs/ZAHLEN.md", "docs/SAVINGS.md": "docs/ERSPARNIS.md"}
+
+
 def german_pages(pages):
     """A German twin for every docs page that has a <NAME>.de.md next to it (docs/, and integrations/ for VERIFY.md):
     /de/docs/<slug>/. Pages without one stay English only."""
@@ -472,7 +476,7 @@ def german_pages(pages):
     for p in pages:
         if not p.source.startswith(("docs/", "integrations/")) or not p.source.endswith(".md") or p.source.endswith(".de.md"):
             continue
-        de = p.source[:-3] + ".de.md"
+        de = DE_TWIN.get(p.source, p.source[:-3] + ".de.md")
         if not os.path.isfile(os.path.join(ROOT, de)):
             continue
         q = Page(p.slug, p.label, GROUPS_DE.get(p.group, p.group), de, "")

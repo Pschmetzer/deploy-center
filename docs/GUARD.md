@@ -42,9 +42,10 @@ all, for 1, 4 or 24 hours.
 - `autodeploy allow` writes the allowance first, then turns auto-deploy on. A guard run in between
   already sees it. If turning on fails for a single project, the allowance is withdrawn again.
   With `--all`, Vercel projects whose repo is not known stay manual (counted in the output).
-- The guard reads every Vercel project and Render service. Where auto-deploy is on and no running
+- The guard reads every project of each host it looks at (below). Where auto-deploy is on and no running
   allowance covers it, it turns it off: on Vercel the repo is remembered first (as with
-  `autodeploy-off`), on Render the trigger goes to `off`. Then it sends a notification (macOS; on Linux set `DEPLOYS_NOTIFY_CMD`, see [CLI.md](CLI.md#environment-variables)).
+  `autodeploy-off`), on Render the trigger goes to `off`, on the other hosts their own `off` switch runs and the
+  state is read back (Netlify needs a line in `netlify.toml` first, so it stays a failure until that is there). Then it sends a notification (macOS; on Linux set `DEPLOYS_NOTIFY_CMD`, see [CLI.md](CLI.md#environment-variables)).
   The notification says why: `turned auto-deploy off for vercel web (its allowance ended), render api (auto-deploy was on and no allowance covers it)`.
   A failure names the first error too (short, token-like words masked), and is notified only when the set of failing projects changes.
 - Right before each switch the guard takes a lock shared with `allow` and `revoke`, and reads the
@@ -59,9 +60,10 @@ all, for 1, 4 or 24 hours.
   Revoking `vercel my-project` while an `all --all` allowance runs leaves the project on.
 
 Platforms the guard looks at: Vercel when the `vercel` CLI is there (or projects are remembered),
-Render when a key is set. Not yet Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean or Coolify:
-there a teammate or a dashboard click can turn automatic builds back on without the guard noticing.
-`deploys list --json` shows each project's `auto` flag, so check those by hand for now.
+Render when a key is set, and every other host you switched on (`deploys providers`) that is set up and can
+switch auto-deploy off: Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean and Coolify. Hosts without such a
+switch (Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy, deploy hooks) are
+not looked at. `deploys list --json` shows each project's `auto` flag.
 
 ## Files
 
@@ -86,7 +88,7 @@ there a teammate or a dashboard click can turn automatic builds back on without 
   { "platform": "all", "project": "*", "expiresAt": 1794280000 } ]
 ```
 
-`platform` is `vercel`, `render` or `all`; `project` is a name or `*`. Sorted by `expiresAt`.
+`platform` is a host id (`vercel`, `render`, `netlify` …) or `all`; `project` is a name or `*`. Sorted by `expiresAt`.
 
 `deploys guard status --json`:
 
