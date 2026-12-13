@@ -31,6 +31,10 @@ To undo it, see [AUTO-DEPLOY.md](AUTO-DEPLOY.md#back-to-auto-deploy).
 - If a connection is missing or an error appears, look it up word for word in [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 - All settings, with an example each: [SETTINGS.md](SETTINGS.md).
 
+## Where you are: the setup checklist
+
+**Settings → Help → Setting up** (or `deploys setup` in Terminal) lists seven steps and whether each is done: the tools, a platform, auto-deploy off, the guard, a deploy by hand, and two that are up to you, a deploy window and a daily deploy. An open step shows the one command for it, with a copy button. It only reads.
+
 ## When you want more than the tour
 
 Each of these is a file in your config folder (`~/.config/deploys`, shown by `deploys where`) and starts nothing by itself. Ready-made files you can copy are in [examples/config/](../examples/config/); `sh examples/config/validate.sh` checks them without an account.
