@@ -41,17 +41,32 @@ enum CostForecast {
     }
 
     /// The forecast per project, the dearest first. Budgets are monthly, by `BudgetKey`.
-    static func lines(_ c: Costs, budgets: [String: Double], daysInMonth: Int) -> [Line] {
+    static func lines(_ c: Costs, budgets: [String: Double], daysInMonth: Int, today: String? = nil) -> [Line] {
         c.projects.filter { $0.build > 0 && $0.build.isFinite }
-            .map { Line(name: $0.name, month: $0.build / 7 * Double(daysInMonth), budget: budgets[BudgetKey.key(platform: "vercel", name: $0.name)]) }
+            .map { Line(name: $0.name, month: month(of: $0.build, costs: c, daysInMonth: daysInMonth, today: today),
+                        budget: budgets[BudgetKey.key(platform: "vercel", name: $0.name)]) }
             .sorted { $0.month > $1.month }
     }
 
+    /// One project's month: its share of the week's builds, of the month the sheet's header shows
+    /// (`monthEstimate`), so the lines add up to it. Without daily data: the week's pace.
+    static func month(of week: Double, costs c: Costs, daysInMonth: Int, today: String? = nil) -> Double {
+        let all = c.projects.map(\.build).filter { $0 > 0 && $0.isFinite }.reduce(0, +)
+        if all > 0, let total = monthEstimate(c.days, today: today ?? CostsSheet.today()) { return week / all * total }
+        return week / 7 * Double(daysInMonth)
+    }
+
+    /// The lines the card shows: every one over its budget first, then the dearest, `limit` in all
+    /// (more only when more are over).
+    static func shown(_ lines: [Line], limit: Int = 6) -> [Line] {
+        let over = lines.filter { $0.over != nil }
+        return over + lines.filter { $0.over == nil }.prefix(max(0, limit - over.count))
+    }
+
     /// The warning for a line over its budget, e.g. "≈ $12.00 over the budget of $30.00".
-    static func warning(_ l: Line) -> String? {
+    static func warning(_ l: Line, money: (Double) -> String = { uiMoney($0) }) -> String? {
         guard let over = l.over, let b = l.budget else { return nil }
-        let usd = FloatingPointFormatStyle<Double>.Currency(code: "USD").locale(uiLocale)
-        return L("≈ \(over.formatted(usd)) over the budget of \(b.formatted(usd))", "≈ \(over.formatted(usd)) über dem Budget von \(b.formatted(usd))")
+        return L("≈ \(money(over)) over the budget of \(money(b))", "≈ \(money(over)) über dem Budget von \(money(b))")
     }
 }
 
@@ -113,7 +128,7 @@ enum CostMoney {
         return 0.92
     }
     static func format(_ usd: Double, code: String, prices: Data?) -> String {
-        (usd * rate(code, prices: prices)).formatted(FloatingPointFormatStyle<Double>.Currency(code: code).locale(uiLocale))
+        uiMoney(usd * rate(code, prices: prices), code: code)
     }
 }
 
@@ -132,13 +147,14 @@ extension CostForecast {
 /// In the costs sheet: the month forecast per project and what a move would cost.
 struct CostForecastCard: View {
     let costs: Costs
-    @State private var budgets = ProjectBudgets.all()
+    /// Read by the sheet, which also edits them.
+    let budgets: [String: Double]
     @ObservedObject private var savings = SavingsModel.shared
     @AppStorage(CostMoney.key) private var currency = "USD"
 
     var body: some View {
         let days = CostsSheet.daysInMonth(CostsSheet.today())
-        let lines = CostForecast.lines(costs, budgets: budgets, daysInMonth: days).prefix(6)
+        let lines = CostForecast.shown(CostForecast.lines(costs, budgets: budgets, daysInMonth: days))
         let prices = PlatformSwitch.pricesData()
         let rates = PlatformSwitch.rates(prices)
         let money: (Double) -> String = { CostMoney.format($0, code: currency, prices: prices) }
@@ -146,18 +162,13 @@ struct CostForecastCard: View {
         let renders = savings.simulation.map { CostForecast.renderLines($0, rates: rates) }?.prefix(4) ?? []
         if !lines.isEmpty || !renders.isEmpty {
             VStack(alignment: .leading, spacing: 3) {
-                HStack {
-                    Text(L("Forecast for the month", "Prognose für den Monat")).font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    Picker(L("Currency", "Währung"), selection: $currency) { Text("USD").tag("USD"); Text("EUR").tag("EUR") }
-                        .pickerStyle(.segmented).labelsHidden().frame(width: 100)
-                }
-                ForEach(Array(lines), id: \.name) { l in
+                Text(L("Forecast for the month", "Prognose für den Monat")).font(.caption).foregroundStyle(.secondary)
+                ForEach(lines, id: \.name) { l in
                     HStack {
                         if l.over != nil { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText).accessibilityHidden(true) }
                         Text(Demo.mask(l.name)).lineLimit(1)
                         Spacer()
-                        if let w = CostForecast.warning(l) { Text(w).font(.caption).foregroundStyle(Color.warningText) }
+                        if let w = CostForecast.warning(l, money: money) { Text(w).font(.caption).foregroundStyle(Color.warningText) }
                         Text("≈ " + money(l.month)).monospacedDigit()
                     }
                     .font(.callout)
