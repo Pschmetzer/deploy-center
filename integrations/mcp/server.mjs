@@ -1286,6 +1286,17 @@ const tools = [
     run: async (a) => JSON.stringify(await jsonOf(["image-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
   },
   {
+    name: "deploys_repo_check",
+    description:
+      "The checks of the projects' GitHub repos in one run (deploys repo-check --exit-zero --json): security alerts (deploys_vulns), secret and code scanning (deploys_scan_alerts), branch protection (deploys_branch_protection), " +
+      "risky workflows (deploys_actions_audit), runtimes (deploys_runtimes), repo hygiene (deploys_repo_hygiene) and bot pull requests (deploys_bot_prs), side by side; a newer CLI may add more. " +
+      "Read-only: nothing is changed. Returns {vulns, scan, branches, actions, runtimes, hygiene, botPrs, problems, failed}: each the check's own JSON, null for one that could not run (named in failed).",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Repo checks", ...READ },
+    json: true,
+    run: async () => JSON.stringify(await jsonOf(["repo-check", "--exit-zero", "--json"])),
+  },
+  {
     name: "deploys_scan_alerts",
     description:
       "The open secret-scanning and code-scanning alerts of each project's repo (deploys scan-alerts --exit-zero --json). For a leaked secret only its type, date, validity and link: the secret itself is never read. " +
