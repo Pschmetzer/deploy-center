@@ -74,15 +74,15 @@ struct DeployQuestions: ViewModifier {
         let nothingNew = p?.upToDate ?? false
         content
             .confirmationDialog(nothingNew ? L("Nothing new to deploy", "Nichts Neues zu deployen")
-                                           : L("Deploy \(p?.name ?? "")?", "\(p?.name ?? "") deployen?"),
+                                           : L("Deploy \(p?.shownName ?? "")?", "\(p?.shownName ?? "") deployen?"),
                                 isPresented: Binding(get: { asks.deploy != nil }, set: { if !$0 { asks.deploy = nil } }),
                                 titleVisibility: .visible, presenting: p) { p in
                 Button(nothingNew ? L("Build anyway", "Trotzdem bauen") : L("Deploy", "Deployen")) { Task { await store.deploy(p) } }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             } message: { p in
                 if nothingNew {
-                    Text(L("\(p.name) is already on the newest commit. A build costs build minutes and changes nothing.",
-                           "\(p.name) ist schon auf dem neuesten Stand. Ein Build kostet Build-Minuten und ändert nichts."))
+                    Text(L("\(p.shownName) is already on the newest commit. A build costs build minutes and changes nothing.",
+                           "\(p.shownName) ist schon auf dem neuesten Stand. Ein Build kostet Build-Minuten und ändert nichts."))
                 } else {
                     Text(p.deploySummary)
                 }
@@ -93,10 +93,10 @@ struct DeployQuestions: ViewModifier {
                 Button(L("Deploy all", "Alle deployen")) { Task { await store.deployMany(all) } }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             } message: { all in
-                Text(PhoneProject.nameList(all.map(\.name)) + L(". Each build can cost build minutes. One \(store.unlockName) question for all.",
+                Text(PhoneProject.nameList(all.map(\.shownName)) + L(". Each build can cost build minutes. One \(store.unlockName) question for all.",
                                                                   ". Jeder Build kann Build-Minuten kosten. Eine \(store.unlockName)-Frage für alle."))
             }
-            .confirmationDialog(L("Roll back \(asks.rollback?.project.name ?? "")?", "\(asks.rollback?.project.name ?? "") zurückrollen?"),
+            .confirmationDialog(L("Roll back \(asks.rollback?.project.shownName ?? "")?", "\(asks.rollback?.project.shownName ?? "") zurückrollen?"),
                                 isPresented: Binding(get: { asks.rollback != nil }, set: { if !$0 { asks.rollback = nil } }),
                                 titleVisibility: .visible, presenting: asks.rollback) { r in
                 Button(L("Roll back", "Zurückrollen"), role: .destructive) { Task { await store.rollback(r.project, to: r.target) } }

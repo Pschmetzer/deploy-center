@@ -388,6 +388,7 @@ struct ContentView: View {
         VStack(spacing: 0) {
             header
             Divider()
+            DoneTodayBar()   // Claude sessions finished today (DoneToday.swift)
             noticeArea
             if let err = store.doctorError, !scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
                 HStack(spacing: 8) {
@@ -545,8 +546,10 @@ struct ContentView: View {
             }
             .padding(20).frame(width: 400)
         }
+        .nightlyCard()
         .sheet(isPresented: $showFirstStart) { FirstStartView(store: store) }
         .whatsNewSheet()
+        .languageNotice(store)
         .onAppear { checkFirstStartOnce() }
         .onChange(of: autoOnTotal + (firstStartDone ? 0 : 1_000_000) + (nothingConnected ? 1 : 0)) { _, _ in
             if FirstStart.due(done: firstStartDone, autoOn: autoOnTotal, nothingConnected: nothingConnected), !Demo.on { showFirstStart = true }
@@ -636,7 +639,7 @@ struct ContentView: View {
         withSheets
         .alert(L("Check after deploy", "Prüfung nach dem Deploy"), isPresented: Binding(get: { pathItem != nil }, set: { if !$0 { pathItem = nil } })) {
             TextField("/health, /api/ping", text: $pathText)
-            TextField(L("Text the page must show (optional)", "Text, den die Seite zeigen muss (optional)"), text: $siteText)
+            TextField(L("Text the page must show, or status == ok (optional)", "Text, den die Seite zeigen muss, oder status == ok (optional)"), text: $siteText)
             Button(L("Cancel", "Abbrechen"), role: .cancel) { pathItem = nil }
             Button(L("Save", "Speichern")) { if let i = pathItem { store.setHealthPath(i, pathText); store.setSiteText(i, siteText) }; pathItem = nil }
         } message: {
@@ -2008,6 +2011,7 @@ struct ContentView: View {
     @ViewBuilder private func rowMenu(_ item: Item) -> some View {
         let canDeploy = item.deployable && !item.state.isActive && !store.observer
         let caps = store.provider(item.platform)?.caps ?? ProviderCaps()
+        LocalCheckoutMenu(repo: item.repo)
         if store.canFixWithClaude(item) {
             Button(L("Fix with Claude", "Mit Claude beheben")) { Task { await store.fixWithClaude(item) } }
                 .disabled(store.autofixBusy(item))
@@ -2178,6 +2182,7 @@ struct ContentView: View {
                             "Übliche Build-Zeit je angehaktem Projekt, aus den Builds, die dieser Mac gesehen hat"))
             }
             FreezeNote(reply: $store.freezeReply)
+            ThrottleNotice()
             // What these builds cost, before the button is pressed (an average build of the week each).
             let cost = Store.selectionCost(perBuild: selectedAll.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil })
             if count > 0, !cost.isEmpty {
