@@ -548,6 +548,13 @@ export function parseSiteCheck(stdout: string): SiteChecks | null {
       rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
     };
   });
+  add("a11y", t("Accessibility"), "access-check", (x) => {
+    const bad = recs(x.sites).filter((s) => strs(s.problems).length > 0);
+    return {
+      summary: n0(x.problems) ? count(n0(x.problems), "{0} thing to fix", "{0} things to fix") : t("Links, buttons and fields named, zoom allowed"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
+    };
+  });
   // A check a newer CLI adds: its name and how many problems it counts.
   const known = new Set([...checks.map((c) => c.id), "problems", "failed"]);
   for (const id of Object.keys(o).filter((k) => !known.has(k))) {

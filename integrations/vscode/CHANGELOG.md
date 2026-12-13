@@ -4,7 +4,7 @@
 
 - **Check the Repos**: security alerts, secret and code scanning, branch protection, risky workflows, runtimes, repo hygiene and bot pull requests of the projects' repos in one run (`deploys repo-check`). Reads only; Copy copies the Markdown list.
 - **Why Is It Not Live?**: for a waiting or failed project, what holds it back and the command that clears each (`deploys why`); in the project menu, the tree's context menu and the command palette. Reads only; "Copy commands" copies them.
-- **Check the Production Sites**: DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression, head tags, TLS versions, missing pages, security.txt, images and the sitemap in one run, each with what needs a look (`deploys site-check`). Reads only; Copy copies the text.
+- **Check the Production Sites**: DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression, head tags, TLS versions, missing pages, security.txt, images, the sitemap and accessibility in one run, each with what needs a look (`deploys site-check`). Reads only; Copy copies the text.
 - **Is This Commit Live Yet?**: the commit checked out in this folder, or a pull request like `#42`, per project: live since when, or not yet (`deploys is-live`). Reads GitHub and the journal; starts nothing.
 - **Snooze a Waiting Project**: 6 hours to a week out of "waiting" (`deploys snooze`), from the project menu, the tree's context menu or the command palette; the message offers Undo. Deploys nothing.
 - **Show Waiting Changes**: for a waiting project, why it counts as changed and the commits and files that are not live yet, in a read-only document (project menu, tree context menu, command palette). Reads only.

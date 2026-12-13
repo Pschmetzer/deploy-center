@@ -181,12 +181,12 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Produktionsseiten prüfen: DNS, SEO, Header</h1>
-<p class="answer"><code>deploys site-check</code> führt vierzehn reine Lese-Checks an den Produktionsseiten deiner Projekte auf einmal aus: ob das DNS jeder eigenen Domain auf den Host zeigt, auf dem das Projekt läuft, ob eine Seite versehentlich vor Suchmaschinen versteckt ist, welche Sicherheits-Header sie sendet (Note A bis F), ob http:// und der www-Zwilling zu einer https-Adresse führen, ob eine Seite etwas über einfaches http:// lädt, welche Flags ihre Cookies tragen, ob ein Deploy die Browser sofort erreicht, ob Seiten komprimiert gesendet werden und ob die Head-Tags (Titel, Viewport, Canonical-Link, Link-Vorschau) stimmen ob die alten TLS 1.0 und 1.1 noch angenommen werden, ob eine fehlende Seite mit 404 antwortet, ob eine gültige security.txt da ist ob die Bilder Alt-Text haben und in vernünftiger Größe laden und ob die Sitemap lädt und Adressen nennt, die antworten. Es ändert nichts.</p>
+<p class="answer"><code>deploys site-check</code> führt fünfzehn reine Lese-Checks an den Produktionsseiten deiner Projekte auf einmal aus: ob das DNS jeder eigenen Domain auf den Host zeigt, auf dem das Projekt läuft, ob eine Seite versehentlich vor Suchmaschinen versteckt ist, welche Sicherheits-Header sie sendet (Note A bis F), ob http:// und der www-Zwilling zu einer https-Adresse führen, ob eine Seite etwas über einfaches http:// lädt, welche Flags ihre Cookies tragen, ob ein Deploy die Browser sofort erreicht, ob Seiten komprimiert gesendet werden und ob die Head-Tags (Titel, Viewport, Canonical-Link, Link-Vorschau) stimmen ob die alten TLS 1.0 und 1.1 noch angenommen werden, ob eine fehlende Seite mit 404 antwortet, ob eine gültige security.txt da ist ob die Bilder Alt-Text haben und in vernünftiger Größe laden ob die Sitemap lädt und Adressen nennt, die antworten, und ob Links, Tasten und Formularfelder Namen haben, die ein Screenreader sagen kann. Es ändert nichts.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/check-your-production-sites/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys site-check                # alle vierzehn, je eine Zeile
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys site-check                # alle fünfzehn, je eine Zeile
 deploys site-check shop-web       # ein Projekt
 deploys dns-check
 deploys seo-check
@@ -202,6 +202,7 @@ deploys notfound-check
 deploys security-txt
 deploys image-check
 deploys sitemap-check
+deploys access-check
 deploys site-check --json</code></pre>
 <p>Die Antwort sieht so aus (erfundene Projekte und Domains; die Ausgabe ist englisch):</p>
 <pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Site checks:
@@ -219,7 +220,8 @@ deploys site-check --json</code></pre>
   security.txt    valid where there is one; 2 sites have none
   Images          2 to fix: shop-web
   Sitemap         every site has one, its addresses answer
-Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check, cache-check, compress-check, meta-check, tls-check, notfound-check, security-txt, image-check, sitemap-check. Nothing was changed.</code></pre>
+  Accessibility   1 to fix: shop-web
+Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check, cache-check, compress-check, meta-check, tls-check, notfound-check, security-txt, image-check, sitemap-check, access-check. Nothing was changed.</code></pre>
 <p>Jeder Check läuft auch allein, mit seinen eigenen Einzelheiten. Bei einem Problem enden die Befehle mit Exit 1, passen also in ein Skript oder einen CI-Schritt; <code>--exit-zero</code> behält 0.</p>
 <h2 id="what">2. Was jeder Check ansieht</h2>
 <ul>
@@ -237,6 +239,7 @@ Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-cont
 <li><b>security.txt</b> (<code>deploys security-txt</code>): <code>/.well-known/security.txt</code> (RFC 9116), wo jemand, der eine Lücke findet, nach einer Adresse sucht. Ein Problem: kein Contact-Feld, kein Expires-Feld oder ein Expires-Datum in der Vergangenheit. Hinweise: gar keine Datei, Expires in weniger als 30 Tagen oder mehr als ein Jahr voraus.</li>
 <li><b>Bilder</b> (<code>deploys image-check</code>): die ersten 20 Bilder der Startseite, jedes einmal geladen. Ein Problem: kein alt-Attribut (Screenreader lesen den Dateinamen vor; <code>alt=""</code> ist für ein schmückendes Bild in Ordnung), ein Bild, das nicht lädt, oder eines über 500 KB. Hinweise: keine Breite und Höhe (die Seite springt beim Laden), ein JPEG oder PNG über 100 KB (WebP oder AVIF ist meist viel kleiner).</li>
 <li><b>Sitemap</b> (<code>deploys sitemap-check</code>): die in robots.txt genannte Sitemap, sonst <code>/sitemap.xml</code>; ihre Adressen werden gezählt und die ersten zehn abgefragt. Ein Problem: eine in robots.txt genannte Sitemap, die nicht als XML lädt, Adressen auf einem anderen Host (oft Staging) oder Adressen, die mit 404 oder 500 antworten. Hinweise: gar keine Sitemap, Adressen, die weiterleiten (nenn die endgültigen), kein lastmod oder ein neuestes lastmod, das älter als 180 Tage ist.</li>
+<li><b>Barrierefreiheit</b> (<code>deploys access-check</code>): das HTML der Startseite, wie es ausgeliefert wird. Ein Problem: ein Link oder eine Taste ohne Text, den ein Screenreader sagen könnte (keine Wörter, kein <code>aria-label</code>, kein Bild mit Alt-Text darin), ein Formularfeld ohne Beschriftung (ein Platzhalter ist keine) oder ein Viewport, der Zoomen sperrt. Hinweise: kein <code>&lt;h1&gt;</code> oder mehr als eins, übersprungene Überschriftsebenen, iframes ohne Titel. Es ist ein erster Blick, keine Prüfung nach Norm.</li>
 </ul>
 <h2 id="fix">3. Beheben, was es findet</h2>
 <p>Behoben wird in den Einstellungen des Hosts oder im Build, nie von Deploy Center. Sicherheits-Header gehören in die Konfiguration des Hosts: <code>headers</code> in <code>vercel.json</code>, <code>[[headers]]</code> in <code>netlify.toml</code> oder eine Datei <code>_headers</code> bei Netlify und Cloudflare Pages:</p>
@@ -249,7 +252,7 @@ Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-cont
   Permissions-Policy: camera=(), microphone=(), geolocation=()</code></pre>
 <p>Probier eine Content-Security-Policy erst an einer Vorschau aus: Eine strenge kann deine eigenen Skripte sperren. Für Weiterleitungen legst du in den Domain-Einstellungen des Hosts eine Hauptdomain fest und lässt die andere dorthin weiterleiten. Bei einer versteckten Seite nimm das noindex oder das <code>Disallow: /</code> aus dem Produktions-Build. Zertifikate behandelt <a href="/de/anleitungen/tls-zertifikat-ablauf-pruefen/">prüfen, wann deine TLS-Zertifikate ablaufen</a>.</p>
 <h2 id="app">4. In der Mac-App und für Agenten</h2>
-<p>Die Mac-App hat eine Karte „Seiten-Checks“ unter Einstellungen → Plattformen; „Alle prüfen“ führt dieselben Checks aus. Ein KI-Agent mit dem <a href="/de/docs/integrations/mcp/">MCP-Server</a> fragt mit <code>deploys_site_check</code> oder jeden Check einzeln: <code>deploys_dns_check</code>, <code>deploys_seo_check</code>, <code>deploys_headers_check</code>, <code>deploys_redirect_check</code>, <code>deploys_mixed_content</code>, <code>deploys_cookie_check</code>, <code>deploys_cache_check</code>, <code>deploys_compress_check</code>, <code>deploys_meta_check</code>, <code>deploys_tls_check</code>, <code>deploys_notfound_check</code>, <code>deploys_security_txt</code>, <code>deploys_image_check</code>, <code>deploys_sitemap_check</code>.</p>
+<p>Die Mac-App hat eine Karte „Seiten-Checks“ unter Einstellungen → Plattformen; „Alle prüfen“ führt dieselben Checks aus. Ein KI-Agent mit dem <a href="/de/docs/integrations/mcp/">MCP-Server</a> fragt mit <code>deploys_site_check</code> oder jeden Check einzeln: <code>deploys_dns_check</code>, <code>deploys_seo_check</code>, <code>deploys_headers_check</code>, <code>deploys_redirect_check</code>, <code>deploys_mixed_content</code>, <code>deploys_cookie_check</code>, <code>deploys_cache_check</code>, <code>deploys_compress_check</code>, <code>deploys_meta_check</code>, <code>deploys_tls_check</code>, <code>deploys_notfound_check</code>, <code>deploys_security_txt</code>, <code>deploys_image_check</code>, <code>deploys_sitemap_check</code>, <code>deploys_access_check</code>.</p>
 
 <h2 id="faq">Fragen</h2>
   <details><summary>Ändert deploys site-check etwas?</summary><p>Nein. Es liest DNS-Antworten und ruft Seiten mit curl ab. Kein Eintrag, kein Header und keine Einstellung wird geändert, und nichts startet einen Build, einen Deploy oder einen Rollback ohne Klick oder einen Befehl mit <code>--yes</code>.</p></details>

@@ -1331,6 +1331,18 @@ const tools = [
     run: async (a) => JSON.stringify(await jsonOf(["sitemap-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
   },
   {
+    name: "deploys_access_check",
+    description:
+      "Accessibility basics of the production home pages, from the HTML as served (deploys access-check --exit-zero --json). " +
+      "Problems: links and buttons with no text a screen reader could say, form fields with no label (a placeholder is not one), a viewport that blocks zooming. " +
+      "Notes: no <h1> or more than one, heading levels that skip, iframes without a title. Images without alt are deploys_image_check. Most problems first. Read-only. " +
+      "Returns {sites: [{project, url, reached, problems: [...], notes: [...], …}], problems}.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Accessibility", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["access-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
     name: "deploys_tls_check",
     description:
       "Which TLS and HTTP versions the production sites speak (deploys tls-check --exit-zero --json): curl asks as a browser would (HTTP version, HTTP/3 offered in Alt-Svc), with TLS 1.3 only, and with TLS 1.0/1.1 only. " +
@@ -1482,8 +1494,8 @@ const tools = [
     description:
       "The checks of the production sites in one run (deploys site-check --exit-zero --json): DNS (deploys_dns_check), search engines (deploys_seo_check), security headers (deploys_headers_check), " +
       "redirects (deploys_redirect_check), mixed content (deploys_mixed_content), cookies (deploys_cookie_check), caching (deploys_cache_check), compression (deploys_compress_check), " +
-      "head tags (deploys_meta_check), TLS versions (deploys_tls_check), missing pages (deploys_notfound_check), security.txt (deploys_security_txt), images (deploys_image_check) and the sitemap (deploys_sitemap_check), side by side; a newer CLI may add more. What the Mac app's \"Site checks\" card shows. Read-only: nothing is changed. " +
-      "Returns {dns, seo, headers, redirects, mixed, cookies, cache, compression, meta, tls, notfound, securitytxt, images, sitemap, problems, failed}: each the check's own JSON, null for one that could not run (named in failed); problems added up.",
+      "head tags (deploys_meta_check), TLS versions (deploys_tls_check), missing pages (deploys_notfound_check), security.txt (deploys_security_txt), images (deploys_image_check), the sitemap (deploys_sitemap_check) and accessibility (deploys_access_check), side by side; a newer CLI may add more. What the Mac app's \"Site checks\" card shows. Read-only: nothing is changed. " +
+      "Returns {dns, seo, headers, redirects, mixed, cookies, cache, compression, meta, tls, notfound, securitytxt, images, sitemap, a11y, problems, failed}: each the check's own JSON, null for one that could not run (named in failed); problems added up.",
     inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project (DNS always covers every custom domain)." } }, additionalProperties: false },
     annotations: { title: "Site checks", ...READ },
     json: true,
