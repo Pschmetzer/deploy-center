@@ -125,6 +125,7 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_sitemap_check(project?)` | `deploys sitemap-check --exit-zero --json` | Each production sitemap: found, readable, its addresses on the site and answering 200. |
 | `deploys_image_check(project?)` | `deploys image-check --exit-zero --json` | Images on the production home pages: alt text, broken, oversized, no width and height, old formats. |
 | `deploys_repo_hygiene(repo?)` | `deploys repo-hygiene --json` | README, LICENSE, SECURITY.md, CODEOWNERS, Dependabot or Renovate config and .gitignore in each repo. |
+| `deploys_scan_alerts()` | `deploys scan-alerts --exit-zero --json` | Open secret-scanning and code-scanning alerts of each repo (the secret itself is never read). |
 | `deploys_pr_size(days?, project?, top?)` | `deploys pr-size --days 30 --json` | Pull request sizes behind the deploys (S/M/L/XL), and how often each size's builds failed. |
 | `deploys_bot_prs(stale?)` | `deploys bot-prs --stale 30 --json` | Open Dependabot and Renovate pull requests per repo: age, checks green or failing, stale. |
 | `deploys_notfound_check(project?)` | `deploys notfound-check --exit-zero --json` | Whether a missing page answers 404, or 200 (a soft 404) or a server error. |

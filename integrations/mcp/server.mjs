@@ -1286,6 +1286,17 @@ const tools = [
     run: async (a) => JSON.stringify(await jsonOf(["image-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
   },
   {
+    name: "deploys_scan_alerts",
+    description:
+      "The open secret-scanning and code-scanning alerts of each project's repo (deploys scan-alerts --exit-zero --json). For a leaked secret only its type, date, validity and link: the secret itself is never read. " +
+      "For code alerts the rule, severity, tool and file. A repo where a kind is off or not readable says so. Repos with a leaked secret first. " +
+      "Read-only: nothing is dismissed; rotating a leaked secret is for the human. Returns {repos: [{repo, projects, secrets: [...], code: [...], …}], secrets, active, code, high, …}.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Scanning alerts", ...READ },
+    json: true,
+    run: async () => JSON.stringify(await jsonOf(["scan-alerts", "--exit-zero", "--json"])),
+  },
+  {
     name: "deploys_repo_hygiene",
     description:
       "Do the projects' repos have the files every repo should have? (deploys repo-hygiene --json): a README, a LICENSE and a SECURITY.md (the two only for public repos), CODEOWNERS, " +

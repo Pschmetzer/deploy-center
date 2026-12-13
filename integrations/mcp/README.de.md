@@ -129,6 +129,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_sitemap_check(project?)` | `deploys sitemap-check --exit-zero --json` | Jede Produktions-Sitemap: gefunden, lesbar, ihre Adressen auf der Seite und mit 200. |
 | `deploys_image_check(project?)` | `deploys image-check --exit-zero --json` | Bilder auf den Produktions-Startseiten: Alt-Text, kaputt, zu groß, ohne Breite und Höhe, alte Formate. |
 | `deploys_repo_hygiene(repo?)` | `deploys repo-hygiene --json` | README, LICENSE, SECURITY.md, CODEOWNERS, Dependabot- oder Renovate-Konfiguration und .gitignore in jedem Repo. |
+| `deploys_scan_alerts()` | `deploys scan-alerts --exit-zero --json` | Offene Secret-Scanning- und Code-Scanning-Warnungen jedes Repos (das Secret selbst wird nie gelesen). |
 | `deploys_pr_size(days?, project?, top?)` | `deploys pr-size --days 30 --json` | Größen der Pull Requests hinter den Deploys (S/M/L/XL) und wie oft die Builds jeder Größe fehlschlugen. |
 | `deploys_bot_prs(stale?)` | `deploys bot-prs --stale 30 --json` | Offene Dependabot- und Renovate-Pull-Requests je Repo: Alter, Checks grün oder rot, veraltet. |
 | `deploys_notfound_check(project?)` | `deploys notfound-check --exit-zero --json` | Ob eine fehlende Seite mit 404 antwortet, oder mit 200 (ein Soft-404) oder einem Serverfehler. |
