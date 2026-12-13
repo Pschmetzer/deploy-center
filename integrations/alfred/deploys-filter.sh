@@ -31,14 +31,16 @@ fi
 
 # Building and failed from `status --json --no-github` (no GitHub calls); what waits from `changed --json`, which leaves
 # ignored and snoozed projects out (status --json alone counts them as changed). Either exits 1 when some project could
-# not be read; the list it printed still counts. Without a waiting list, nothing is called waiting.
+# not be read; the list it printed still counts. Without a waiting list, nothing is called waiting
+# or up to date.
 out="$("$bin" status --json --no-github </dev/null 2>/dev/null)"
 jq -e 'type == "array"' >/dev/null 2>&1 <<<"$out" || say "Could not read the projects" "Run deploys status in a terminal to see why"
 waiting="$("$bin" changed --json </dev/null 2>/dev/null)"
-jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || waiting='[]'
+known=true
+jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || { waiting='[]'; known=false; }
 waiting="$(jq -c '[.[] | select(type == "object") | "\(.platform)/\(.name)"]' <<<"$waiting")"
 
-jq -c --arg q "$query" --argjson waiting "$waiting" '
+jq -c --arg q "$query" --argjson waiting "$waiting" --argjson known "$known" '
   def failed: (.state // "") | test("error|fail"; "i");
   map(select($q == "" or (.name | ascii_downcase | contains($q))))
   | map(.changed = ("\(.platform)/\(.name)" as $k | $waiting | index($k) != null))
@@ -53,7 +55,7 @@ jq -c --arg q "$query" --argjson waiting "$waiting" '
       # skipknowledge: Alfred must not re-order by use; a failed build stays above a favourite.
       skipknowledge: true,
       title: .name,
-      subtitle: ((if .building then "Building" elif failed then "Newest deploy failed (\(.state))" elif .changed then "Changes waiting" else "Up to date" end) + " · \(.platform)"),
+      subtitle: ((if .building then "Building" elif failed then "Newest deploy failed (\(.state))" elif .changed then "Changes waiting" elif $known then "Up to date" else "Waiting state unknown" end) + " · \(.platform)"),
       arg: "deploycenter://select?project=\("\(.platform):\(.name)" | @uri)",
       autocomplete: .name,
       mods: {cmd: {arg: "open \(.platform):\(.name)", subtitle: "Open the site"},

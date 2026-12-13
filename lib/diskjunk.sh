@@ -313,6 +313,10 @@ disk_junk_run() {
   while IFS=$'\t' read -r p _ _; do
     [ -n "$p" ] && { [ -e "$p" ] || [ -L "$p" ]; } || continue
     case "$p" in "$HOME"/?*) ;; *) echo "not in the home folder, left alone: $p"; rc=1; continue ;; esac
+    # What is deleted (not moved to the Trash) passes the same guard as every other list step: no link, no ..,
+    # and its folder, with links resolved, inside the home folder.
+    case "$1" in installers|app-leftovers|xcode-archives) ;; *)
+      disk_rm_guard "$p" "$HOME" || { echo "kept, not safe to delete: $p"; rc=1; continue; } ;; esac
     case "$1" in
       installers|app-leftovers|xcode-archives) disk_to_trash "$p" || { echo "could not move to the Trash: $p"; rc=1; } ;;
       logs) if [ -d "$p" ]; then find "$p" -type f -mtime +14 -delete 2>/dev/null || rc=1

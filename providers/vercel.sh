@@ -178,20 +178,26 @@ remember_repo() {
   [ -z "$lk" ] || file_unlock "$REPOS"
 }
 
-# vercel_repos_edit <jq args and filter...>: the repo map rewritten under the same lock as remember_repo; a jq
-# that fails (a broken file) leaves no temp file behind and is said, instead of "deploys from" for nothing saved.
+# vercel_repos_edit <jq args and filter...>: the repo map rewritten under the same lock as remember_repo. A jq
+# that fails (a broken file) leaves no temp file behind and returns 1: the caller says that nothing was saved.
 vercel_repos_edit() {
   local tmp lk="" rc=0
-  tmp="$(mktemp "$REPOS.XXXXXX")"
+  tmp="$(mktemp "$REPOS.XXXXXX")" || return 1
   if type file_lock >/dev/null 2>&1 && file_lock "$REPOS"; then lk=1; fi
-  jq "$@" "$REPOS" > "$tmp" 2>/dev/null && mv "$tmp" "$REPOS" || { rc=1; rm -f "$tmp"; }
+  jq "$@" "$REPOS" > "$tmp" && mv "$tmp" "$REPOS" || { rm -f "$tmp"; rc=1; }
   [ -z "$lk" ] || file_unlock "$REPOS"
-  [ "$rc" = 0 ] || die "$REPOS could not be read or written (broken JSON?); nothing was saved"
+  return "$rc"
 }
 
 vercel_off_one() {
-  local p="$1" info
-  info="$(vercel_call "/v9/projects/$p")" || die "Vercel project $p not found"
+  local p="$1" info e why
+  e="$(mktemp)"
+  if ! info="$(vercel_call "/v9/projects/$p" 2>"$e")"; then
+    why="$(tail -n 1 "$e")"; rm -f "$e"
+    case "$why" in *[Nn]"ot found"*|*"(404)"*) die "Vercel project $p not found" ;; esac
+    die "Vercel: could not read the project $p${why:+: $why}"
+  fi
+  rm -f "$e"
   # The link is the only place the repo is written down. Keep it before removing it.
   remember_repo "$(echo "$info" | jq --arg p "$p" '{($p): ((.link // {}) | (if .type == "gitlab"
       then {type:"gitlab", repo:'"$GITHOST_VERCEL_LINK_JQ"', projectId} else {org, repo, repoId} end)
@@ -239,6 +245,8 @@ vercel_on_one() {
     die "Vercel: could not connect $p to $r again${e:+: $e}"
   fi
   rm -f "$body" "$err"
+  # Auto-deploy is on again: builds from now on are no longer ones it would have saved.
+  vercel_repos_edit --arg p "$p" 'if .[$p] then del(.[$p].offAt) else . end' || echo "Vercel: $p is connected, but $REPOS could not be updated" >&2
   echo "Vercel: $p deploys on push again ($r)"
 }
 
@@ -598,6 +606,8 @@ vercel_set_key() {
   ( VERCEL_TOKEN="$key" NO_UPDATE_NOTIFIER=1 vercel whoami </dev/null >/dev/null 2>&1 ) || die "Vercel did not accept that token; nothing was saved"
   printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$VERCEL_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
+  # The remembered team belongs to the old token's account: it is looked up again on the next call.
+  rm -f "$CONFIG_DIR/vercel-team"
   echo "Saved. Vercel commands now use this token instead of the CLI login."
 }
 
@@ -643,7 +653,7 @@ vercel_usage() {  # <argc> <verb>
 # ---------- Commands people type (deploys vercel <verb>), kept as they always were ----------
 
 vercel_cli_list() {
-  vercel_projects | jq -r '.[] | [.name, (if .link then "AUTO (\(.link.org // "")/\(.link.repo // ""))" else "manual" end)] | @tsv' \
+  vercel_projects | jq -r '.[] | [.name, (if .link then "AUTO (\(.link | '"$GITHOST_VERCEL_LINK_JQ"'))" else "manual" end)] | @tsv' \
     | table
 }
 
@@ -704,13 +714,15 @@ vercel_cli_map() {
     read -r glh glp < <(githost_split "$r"); r="$glh/$glp"
     pid="$(gitlab_project_id "$r" || true)"; [ -n "$pid" ] || die "GitLab project $r not found (is glab logged in, or GITLAB_TOKEN set?)"
     vercel_repos_edit --arg p "$p" --arg r "$r" --arg ref "$ref" --argjson pid "$pid" \
-      '.[$p] = ({type:"gitlab", repo:$r, projectId:$pid, ref:$ref} + (if .[$p].offAt then {offAt:.[$p].offAt} else {} end))'
+      '.[$p] = ({type:"gitlab", repo:$r, projectId:$pid, ref:$ref} + (if .[$p].offAt then {offAt:.[$p].offAt} else {} end))' \
+      || die "Vercel: could not write $REPOS; nothing was changed"
     echo "Vercel: $p deploys from $r ($ref)"; return 0
   fi
   type -P gh >/dev/null 2>&1 && rid="$(gh api "repos/$r" --jq .id 2>/dev/null || true)"
   # The whole entry is replaced: an old repoId would win over the new repo name.
   vercel_repos_edit --arg p "$p" --arg o "${r%%/*}" --arg n "${r#*/}" --arg ref "$ref" --arg rid "$rid" \
     '.[$p] = ({org:$o, repo:$n, ref:$ref} + (if .[$p].offAt then {offAt:.[$p].offAt} else {} end)
-              + (if $rid != "" then {repoId:($rid|tonumber)} else {} end))'
+              + (if $rid != "" then {repoId:($rid|tonumber)} else {} end))' \
+    || die "Vercel: could not write $REPOS; nothing was changed"
   echo "Vercel: $p deploys from $r ($ref)"
 }

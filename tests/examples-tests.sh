@@ -69,7 +69,9 @@ bk() { env -i PATH="$PATH" HOME="$tmp" DEPLOYS_CONFIG="$cfg" DEPLOY_BACKUP_DIR="
 expect "backup: exits 0" "$(bk)" 0
 expect "backup: one tar with the settings" "$(tar -tf "$tmp"/bk/deploys-*.tar | sort | tr '\n' ' ')" "budget.json rules.json "
 expect "backup: private (0600)" "$(ls -l "$tmp"/bk/deploys-*.tar | cut -c1-10)" "-rw-------"
-bk >/dev/null; sleep 1; bk >/dev/null; sleep 1; bk >/dev/null
+# the names carry the time: a stand-in `date` gives each run a second of its own without waiting
+mkdir -p "$tmp/clock"; printf '#!/bin/sh\necho "$FAKE_STAMP"\n' > "$tmp/clock/date"; chmod +x "$tmp/clock/date"
+for n in 1 2 3; do bk PATH="$tmp/clock:$PATH" FAKE_STAMP="20991231T00000$n" >/dev/null; done
 expect "backup: keeps only the newest 2" "$(ls "$tmp"/bk/deploys-*.tar | wc -l | tr -d ' ')" 2
 expect "backup: stops the start when the folder cannot be made" "$(bk DEPLOY_BACKUP_DIR=/proc/nope/x)" 1
 empty="$tmp/empty"; mkdir -p "$empty"

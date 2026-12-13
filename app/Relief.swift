@@ -308,11 +308,22 @@ struct PauseLedger {
 
     init(file: URL?, sig: ReliefSignals) {
         self.file = file; self.sig = sig
-        if let file { entries = Self.read(file); known = Set(entries.map(\.target)) }
+        if let file { entries = Self.read(file) ?? []; known = Set(entries.map(\.target)) }
     }
 
-    static func read(_ file: URL) -> [PausedEntry] {
-        (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([PausedEntry].self, from: $0) } ?? []
+    /// The entries this version can read, one by one: an entry it does not know (a kind of a newer script) no longer
+    /// empties the list. Nil when the file is there but no list can be read from it; [] when there is no file.
+    static func read(_ file: URL) -> [PausedEntry]? {
+        guard let d = try? Data(contentsOf: file) else { return FileManager.default.fileExists(atPath: file.path) ? nil : [] }
+        return (try? JSONDecoder().decode([Lossy<PausedEntry>].self, from: d))?.compactMap(\.value)
+    }
+
+    /// The elements of the file this version cannot read, as they are: written back with the rest, so the script can
+    /// still resume what they stopped.
+    static func unreadable(_ file: URL) -> [Any] {
+        guard let d = try? Data(contentsOf: file), let all = try? JSONSerialization.jsonObject(with: d) as? [Any],
+              let l = try? JSONDecoder().decode([Lossy<PausedEntry>].self, from: d), l.count == all.count else { return [] }
+        return zip(all, l).filter { $0.1.value == nil }.map(\.0)
     }
 
     func cooling(now: Date = Date()) -> Set<String> { Set(resumed.filter { now.timeIntervalSince($0.value) < Self.limit }.keys) }
@@ -393,12 +404,19 @@ struct PauseLedger {
     @discardableResult
     private mutating func syncLocked(write: Bool) -> Bool {
         guard let file else { return true }
-        let gone = known.subtracting(Self.read(file).map(\.target))
+        // A file that cannot be read is left as it is: it may hold processes that are stopped, and deleting or
+        // overwriting it would leave them stopped for good. Nothing is paused or dropped until it reads again.
+        guard let onDisk = Self.read(file) else { return false }
+        let others = Self.unreadable(file)
+        let gone = known.subtracting(onDisk.map(\.target))
         if !gone.isEmpty { entries.removeAll { gone.contains($0.target) } }
         var ok = true
         if write || !gone.isEmpty {
-            if entries.isEmpty { try? FileManager.default.removeItem(at: file) }
-            else if let d = try? JSONEncoder().encode(entries) { do { try PrivateFile.write(d, to: file) } catch { ok = false } }
+            if entries.isEmpty && others.isEmpty { try? FileManager.default.removeItem(at: file) }
+            else if let d = try? JSONEncoder().encode(entries), let mine = try? JSONSerialization.jsonObject(with: d) as? [Any],
+                    let out = try? JSONSerialization.data(withJSONObject: mine + others) {
+                do { try PrivateFile.write(out, to: file) } catch { ok = false }
+            }
             else { ok = false }
         }
         if ok { known = Set(entries.map(\.target)) }
@@ -471,8 +489,10 @@ struct ReliefRecord: Codable, Equatable, Identifiable {
             return now.timeIntervalSince1970 - at < 360 ? L("measuring …", "wird gemessen …") : L("no figures (agent not running)", "keine Werte (Agent läuft nicht)")
         }
         let mins = (p.t - Int(at)) / 60
-        var s = L("load \(String(format: "%.1f", loadBefore)) → \(String(format: "%.1f", la)) after \(mins) min",
-                  "Last \(String(format: "%.1f", loadBefore)) → \(String(format: "%.1f", la)) nach \(mins) min")
+        // In the app's language: "6,2" in German.
+        let n = { (v: Double) in v.formatted(.number.precision(.fractionLength(1)).locale(uiLocale)) }
+        var s = L("load \(n(loadBefore)) → \(n(la)) after \(mins) min",
+                  "Last \(n(loadBefore)) → \(n(la)) nach \(mins) min")
         if let fb = freeBefore, let fa = p.free {
             s += L(" · free memory \(Int(fb)) % → \(Int(fa)) %", " · freier Speicher \(Int(fb)) % → \(Int(fa)) %")
         }
@@ -488,7 +508,8 @@ struct ReliefHistory {
 
     init(file: URL?) {
         self.file = file
-        if let file, let d = try? Data(contentsOf: file), let r = try? JSONDecoder().decode([ReliefRecord].self, from: d) { records = r }
+        // One by one: a record that does not read is dropped alone, not the whole history (the next add would overwrite it).
+        if let file, let d = try? Data(contentsOf: file), let r = try? JSONDecoder().decode([Lossy<ReliefRecord>].self, from: d) { records = r.compactMap(\.value) }
     }
 
     mutating func add(_ r: ReliefRecord) {

@@ -78,7 +78,7 @@ if [ -n "$routes_file" ]; then
     | .routes | to_entries | map(.key as $i | .value
       | if type != "object" or ((.to // "") | test("^[A-Z][A-Z0-9_]{0,63}$") | not) then error("route \($i + 1): \"to\" must name an environment variable, like OPS_CHAT_URL")
         elif ((.projects // []) | type != "array" or any(.[]; type != "string" or (test("^[A-Za-z0-9._:*-]{1,100}$") | not))) then error("route \($i + 1): \"projects\" must be a list of names (* for any text)")
-        elif ((.events // []) | type != "array" or any(.[]; kind | not)) then error("route \($i + 1): \"events\" may hold live, failed, rolledback, failed-twice, slower, waiting")
+        elif ((.events // []) | type != "array" or any(.[]; kind | not)) then error("route \($i + 1): \"events\" may hold live, failed, rolledback, failed-twice, slower, waiting, approval")
         elif (.format != null and ((.format | type) != "string" or (.format | test("^[a-z]{1,20}$") | not))) then error("route \($i + 1): \"format\" must be a format name like slack")
         elif (has("quiet") and (.quiet | quietok | not)) then error("route \($i + 1): \"quiet\" needs \"from\" and \"to\" as HH:MM")
         else {id:({to, format:(.format // ""), projects:(.projects // []), events:(.events // [])} | tojson), n:($i + 1), to, format:(.format // ""), projects:(.projects // []), events:(.events // []),
@@ -138,6 +138,8 @@ found="$(jq -c --argjson old "$old" --argjson now "$now" '
   | map(select(.t > $last - 600 and (.raw as $r | $seen | index([$r])) == null)) as $new
   | ([$last] + ($new | map(.t)) | max) as $mark
   | {lastAt:$mark,
+     # What is older than a day (the Mac slept) is not posted any more; it is counted and said.
+     expired:([$new[] | select(.t < $now - 86400 and (.result == "live" or .result == "failed" or .result == "rollback" or .result == "rolledback") and .platform != "cli")] | length),
      seen:([$all[] | select(.t > $mark - 600) | .raw] | unique),
      events:[$new[] | select(.t >= $now - 86400)
       # A production deploy refused for missing approvals (lib/team.sh writes it as skipped, with what it needs):
@@ -161,6 +163,9 @@ found="$(jq -c --argjson old "$old" --argjson now "$now" '
               and .i <= $line.i and (.result == "live" or .result == "failed"))] | map(.result) | reverse
            | (map(. == "failed") | index(false) // length)) as $n
           | if $n >= 2 then . + {failedInARow:$n, alerts:["failed-twice"]} else . end end]}' <<<"$lines")"
+
+expired="$(jq -r '.expired // 0' <<<"$found")"
+[ "$expired" = 0 ] || echo "$expired event(s) older than 24 h were not posted." >&2
 
 # A refused deploy is asked for once a day per commit: trying again (or from two Macs) posts nothing new.
 asked="$(jq -c --argjson now "$now" '(.approvalSent // {}) | if type == "object" then with_entries(select((.value | type) == "number" and .value > $now - 86400)) else {} end' <<<"$old")"

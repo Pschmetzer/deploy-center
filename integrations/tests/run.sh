@@ -345,13 +345,18 @@ d3="$(day $((now - 3*86400)))"; d1="$(day $((now - 26*3600)))"
 contains "badge: the date and commits, not a relative age" "$(cat "$tmp/b/app-web.svg")" "$d3 · 4 commits waiting"
 contains "badge: Render shows the live commit's date, and a failed newest build" "$(cat "$tmp/b/api.svg")" "$d1 · build failed"
 contains "badge: a failed build is red" "$(cat "$tmp/b/api.svg")" 'fill="#c0392b'
+touch "$tmp/b/other.svg"; printf 'gone-project\n' >> "$tmp/b/.badges"; touch "$tmp/b/gone-project.svg" "$tmp/b/gone-project.json"
+RENDER_API_KEY=x badge/badge.sh "$tmp/b" >/dev/null
+expect "badge: a badge of a project that is gone is removed, other files stay" "$(cd "$tmp/b" && ls gone-project.* 2>/dev/null; echo other.*)" "other.svg"
+rm -f "$tmp/b/other.svg"
+expect "badge: German texts" "$(echo '[{"name":"neu","changed":false,"lastAt":0}]' | badge/badge.sh --lang de "$tmp/de" - >/dev/null; jq -r '.label + " " + .message' "$tmp/de/neu.json")" "live noch nie"
 echo '[{"name":"busy","changed":false,"lastAt":1,"building":true}]' | badge/badge.sh "$tmp/bb" - >/dev/null
 contains "badge: a running build is blue, not up to date" "$(cat "$tmp/bb/busy.svg")" 'building'
 contains "badge: up to date is green" "$(cat "$tmp/b/site.svg")" 'fill="#2e7d32"'
 echo '[{"name":"web","platform":"vercel","changed":false,"lastAt":0},{"name":"web","platform":"netlify","changed":false,"lastAt":0},{"name":"solo","platform":"render","changed":false,"lastAt":0}]' | badge/badge.sh "$tmp/tw" - >/dev/null
 expect "badge: a name on two platforms gets one badge each" "$(cd "$tmp/tw" && echo *.svg)" "netlify-web.svg solo.svg vercel-web.svg"
 echo '[{"name":"a<b>&\"c","changed":false,"lastAt":0}]' | badge/badge.sh "$tmp/e" - >/dev/null
-contains "badge: names are XML-escaped" "$(cat "$tmp/e/a_b___c.svg")" 'a&lt;b&gt;&amp;&quot;c: deployed never'
+contains "badge: names are XML-escaped" "$(cat "$tmp/e/a_b___c.svg")" 'a&lt;b&gt;&amp;&quot;c: deployed not yet'
 echo '[{"name":"web","platform":"vercel","lastAt":1},{"name":"web","platform":"render","lastAt":1},{"name":"a/b","lastAt":1},{"name":"a_b","lastAt":1}]' | badge/badge.sh "$tmp/c" - >/dev/null
 expect "badge: colliding names do not overwrite each other" "$(cd "$tmp/c" && echo *.svg)" "a_b.svg other_a_b.svg render-web.svg vercel-web.svg"
 expect "badge: a shields.io endpoint JSON next to each SVG" "$(jq -c '[.schemaVersion, .label, .message, .color]' "$tmp/b/app-web.json")" "[1,\"deployed\",\"$d3 · 4 commits waiting\",\"9a6700\"]"
@@ -1543,6 +1548,10 @@ else fail "notify watch: routes, quiet hours, bursts" "$(grep '^FAIL' <<<"$nw_ou
 # --- vercel-shim: which vercel it runs, the keychain token, no loop (tests/vercel-shim.sh) ---
 if vs_out="$(tests/vercel-shim.sh 2>&1)"; then ok "vercel shim: $(grep -c '^ok' <<<"$vs_out") checks (real CLI, keychain token, no loop)"
 else fail "vercel shim: real CLI, keychain token, no loop" "$(grep '^FAIL' <<<"$vs_out" | head -8)"; fi
+
+# --- the Alfred scripts for costs, journal and guard (alfred/test.sh) ---
+if al_out="$(alfred/test.sh 2>&1)"; then ok "alfred scripts: $(grep -c '^ok' <<<"$al_out") checks (costs, journal, guard)"
+else fail "alfred scripts: costs, journal, guard" "$(grep '^FAIL' <<<"$al_out" | head -8)"; fi
 
 echo
 if [ "$skips" -gt 0 ] && [ "${REQUIRE_ALL:-0}" = 1 ]; then
