@@ -30,7 +30,7 @@ ghpages_file() { echo "$(ghpages_config_dir)/ghpages.json"; }
 
 ghpages_key() {
   local k=""
-  if declare -F key_of >/dev/null; then k="$(key_of ghpages 2>/dev/null)" || k=""
+  if declare -F key_of >/dev/null; then k="$(key_of ghpages)" || k=""
   elif [ -n "${GITHUB_PAGES_TOKEN:-}" ]; then k="$GITHUB_PAGES_TOKEN"
   elif [ -n "${GH_TOKEN:-}" ]; then k="$GH_TOKEN"
   elif [ -n "${GITHUB_TOKEN:-}" ]; then k="$GITHUB_TOKEN"
@@ -152,7 +152,7 @@ ghpages_json() {
     map(. as $x | $x.site as $s | ($x.runs[0] // null) as $new
       | ([$x.runs[] | select(.conclusion == "success")][0] // {}) as $live
       | ($s.repo | split("/")) as $rp
-      | {name:$rp[1], id:$s.repo, auto:false, deployable:true, paused:false, repo:$s.repo, ref:$s.ref,
+      | {name:$rp[1], id:$s.repo, auto:null, deployable:true, paused:false, repo:$s.repo, ref:$s.ref,
          domain:(($x.pages.cname // (($x.pages.html_url // "") | sub("^https?://";"") | sub("/.*$";""))) | if . == "" then null else . end),
          url:($x.pages.html_url // null),
          dashboardUrl:("https://github.com/" + $s.repo + "/actions/workflows/" + $s.workflow),
@@ -185,10 +185,11 @@ ghpages_deploy_json() {
   repo="$(printf '%s' "$site" | jq -r .repo)"; wf="$(printf '%s' "$site" | jq -r .workflow)"; ref="$(printf '%s' "$site" | jq -r .ref)"
   if declare -F start_lock >/dev/null; then lock="$(start_lock "ghpages-$repo")" || exit 1; fi
   runs="$(ghpages_runs "$site" 5)" || { rm -f "$lock"; die "GitHub: could not read the runs of $repo"; }
-  prev="$(ghpages_runs "$site" 5 workflow_dispatch | jq -r '[.[].id] | max // 0')" || prev=0
+  # Not readable: no earlier run can be told apart from the new one, so no id is reported.
+  prev="$(ghpages_runs "$site" 5 workflow_dispatch | jq -r '[.[].id] | max // 0')" || prev=""
   ghpages_call POST "/repos/$repo/actions/workflows/$wf/dispatches" "$(jq -nc --arg r "$ref" '{ref:$r}')" >/dev/null \
     || { rm -f "$lock"; die "GitHub did not start $wf on $ref for $repo (does the workflow have \`on: workflow_dispatch\`, and may the token run workflows?)"; }
-  while [ "$n" -lt "${DEPLOYS_GHPAGES_POLLS:-6}" ]; do
+  while [ -n "$prev" ] && [ "$n" -lt "${DEPLOYS_GHPAGES_POLLS:-6}" ]; do
     new="$(ghpages_runs "$site" 5 workflow_dispatch 2>/dev/null | jq -c --argjson p "$prev" '[.[] | select(.id > $p)] | sort_by(.id) | last // empty')" || new=""
     [ -z "$new" ] || break
     n=$((n + 1)); sleep 3
@@ -275,9 +276,16 @@ ghpages_cli_add() {
   ghpages_wf_ok "$wf" || die "\"$wf\" is not a workflow file name (for example pages.yml)"
   ghpages_ref_ok "$ref" || die "\"$ref\" is not a branch name"
   f="$(ghpages_file)"; mkdir -p "$(dirname "$f")"
-  cur='[]'; [ ! -s "$f" ] || cur="$(jq -c 'if type == "array" then . else [] end' "$f" 2>/dev/null)" || cur='[]'
+  # A file that is not a list is not overwritten: the other sites in it would be lost.
+  cur='[]'; [ ! -s "$f" ] || cur="$(jq -ce 'if type == "array" then . else error("not a list") end' "$f" 2>/dev/null)" \
+    || die "$f is not a JSON list of sites; nothing was changed. Fix or move it, then add $repo again."
   printf '%s' "$cur" | jq --arg r "$repo" --arg w "$wf" --arg f "$ref" '(map(select(.repo != $r))) + [{repo:$r, workflow:$w, ref:$f}]' | ghpages_write "$f"
   echo "GitHub Pages: $repo added (workflow $wf on $ref). The workflow needs \`on: workflow_dispatch\`."
+  # With a token at hand, a wrong file or branch name is said now rather than at the first deploy.
+  if ghpages_ready >/dev/null 2>&1; then
+    ghpages_call GET "/repos/$repo/actions/workflows/$wf" >/dev/null 2>&1 || echo "Warning: GitHub shows no workflow $wf in $repo (or the token may not read it)." >&2
+    ghpages_call GET "/repos/$repo/branches/$ref" >/dev/null 2>&1 || echo "Warning: GitHub shows no branch $ref in $repo (or the token may not read it)." >&2
+  fi
 }
 ghpages_cli_remove() {
   local repo="${1:-}" f
@@ -296,7 +304,12 @@ ghpages_set_key() {
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys ghpages set-key"
   case "$key" in *\'*|*\"*|*\\*|*[[:space:]]*|*[[:cntrl:]]*) die "That does not look like a GitHub token" ;; esac
-  ( GITHUB_PAGES_TOKEN="$key"; key_of() { printf '%s' "$GITHUB_PAGES_TOKEN"; }; ghpages_call GET /rate_limit >/dev/null ) || die "GitHub did not accept that token; nothing was saved"
+  # /rate_limit answers any token; the runs of a configured site need what a deploy needs.
+  local probe="/rate_limit" first
+  first="$(ghpages_sites 2>/dev/null | jq -r '.[0].repo // empty' 2>/dev/null)" || first=""
+  [ -z "$first" ] || probe="/repos/$first/actions/runs?per_page=1"
+  ( GITHUB_PAGES_TOKEN="$key"; key_of() { printf '%s' "$GITHUB_PAGES_TOKEN"; }; ghpages_call GET "$probe" >/dev/null ) \
+    || die "GitHub did not accept that token${first:+ for the runs of $first (it needs Actions: read and write)}; nothing was saved"
   printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$GHPAGES_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   echo "GitHub token saved and working."

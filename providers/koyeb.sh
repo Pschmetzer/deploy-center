@@ -21,7 +21,7 @@ declare -F http_call >/dev/null || { _koyeb_h="$(dirname "${BASH_SOURCE[0]}")/..
 
 koyeb_key() {
   local k=""
-  if declare -F key_of >/dev/null; then k="$(key_of koyeb 2>/dev/null)" || k=""
+  if declare -F key_of >/dev/null; then k="$(key_of koyeb)" || k=""
   elif [ -n "${KOYEB_TOKEN:-}" ]; then k="$KOYEB_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$KOYEB_KEYCHAIN" -w 2>/dev/null)" || k=""
   fi
@@ -50,8 +50,8 @@ KOYEB_JQ='
   def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
   def phase: if . == null then null
     elif test("^(PENDING|PROVISIONING|SCHEDULED|ALLOCATING|STARTING|HEALTHY_PENDING|RESUMING)$") then "building"
-    elif . == "STASHED" or . == "ERRORING" or . == "ERROR" or . == "UNHEALTHY" or . == "DEGRADED" then "failed"
-    elif . == "CANCELED" or . == "CANCELING" or . == "STOPPED" or . == "STOPPING" or . == "ERASED" or . == "ERASING" or . == "DELETING" or . == "DELETED" then "canceled"
+    elif . == "ERRORING" or . == "ERROR" or . == "UNHEALTHY" or . == "DEGRADED" then "failed"
+    elif . == "CANCELED" or . == "CANCELING" or . == "STOPPED" or . == "STOPPING" or . == "ERASED" or . == "ERASING" or . == "DELETING" or . == "DELETED" or . == "STASHED" then "canceled"
     elif . == "HEALTHY" or . == "RUNNING" or . == "SLEEPING" then "ready"
     else null end;
 '
@@ -79,10 +79,15 @@ koyeb_services() {
 }
 
 koyeb_has() {
-  local id
+  local l id
   case "$1" in ''|*[!A-Za-z0-9._-]*) return 1 ;; esac
-  id="$(koyeb_services 2>/dev/null | jq -r --arg n "$1" '.services[] | select(.name == $n or .id == $n) | .id' | head -n 1)"
-  [ -n "$id" ] && printf '%s\n' "$id"
+  l="$(koyeb_services)" || return 2
+  id="$(printf '%s' "$l" | jq -r --arg n "$1" '.services[] | select(.name == $n or .id == $n) | .id')"
+  [ -n "$id" ] || return 1
+  # Two services of one name (in two apps): never pick one at random.
+  [ "$(printf '%s\n' "$id" | wc -l | tr -d ' ')" = 1 ] \
+    || { echo "Several Koyeb services are named \"$1\"; use the service id: $(printf '%s' "$id" | tr '\n' ' ')" >&2; return 1; }
+  printf '%s\n' "$id"
 }
 
 koyeb_json() {
@@ -90,7 +95,7 @@ koyeb_json() {
   out="$(koyeb_services)" || die "Could not list Koyeb services"
   printf '%s' "$out" | jq "$KOYEB_JQ"'
     [.services[] | . as $s
-      | {name:$s.name, id:$s.id, auto:false, deployable:true,
+      | {name:$s.name, id:$s.id, auto:null, deployable:true,
          paused:(($s.status // "") | test("^(PAUSED|PAUSING)$")),
          repo:null, ref:null, domain:null, url:null,
          dashboardUrl:("https://app.koyeb.com/services/" + $s.id),

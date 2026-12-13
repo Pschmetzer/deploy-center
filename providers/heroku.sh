@@ -30,7 +30,7 @@ declare -F curl_cfg_quote >/dev/null || { _he_h="$(dirname "${BASH_SOURCE[0]}")/
 
 heroku_key() {
   local k=""
-  if declare -F key_of >/dev/null; then k="$(key_of heroku 2>/dev/null)" || k=""
+  if declare -F key_of >/dev/null; then k="$(key_of heroku)" || k=""
   elif [ -n "${HEROKU_API_KEY:-}" ]; then k="$HEROKU_API_KEY"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$HEROKU_KEYCHAIN" -w 2>/dev/null)" || k=""
   fi
@@ -155,10 +155,10 @@ heroku_meta() {
 heroku_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && heroku_key >/dev/null 2>&1; }
 
 heroku_has() {
-  local id
+  local o
   heroku_valid "$1" || return 1
-  id="$(heroku_apps 2>/dev/null | jq -r --arg n "$1" '.[] | select(.name == $n) | .name' | head -n 1)"
-  [ -n "$id" ] && printf '%s\n' "$id"
+  o="$(has_call heroku_call GET "/apps/$1")" || return $?
+  printf '%s' "$o" | jq -er '.name // empty' || return 1
 }
 
 heroku_json() {
@@ -187,7 +187,7 @@ heroku_json() {
     ($rows | map({(.name): .}) | add // {}) as $by
     | [$apps[] | . as $a | ($by[$a.name] // {rel:[]}) as $x | ($x.rel[0] // {}) as $new
       | ([$x.rel[] | select(.status == "succeeded")][0] // {}) as $live
-      | {name:$a.name, id:$a.name, auto:false, deployable:true, paused:($a.maintenance // false),
+      | {name:$a.name, id:$a.name, auto:null, deployable:true, paused:($a.maintenance // false),
          repo:null, ref:null,
          domain:(($a.web_url // "") | sub("^https?://";"") | sub("/.*$";"") | if . == "" then null else . end),
          url:($a.web_url // null | if . then rtrimstr("/") else null end),

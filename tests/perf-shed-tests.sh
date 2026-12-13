@@ -64,7 +64,7 @@ expect "clean text names the condition" "$(json=0 perf_clean_main | grep -c 'rul
 
 # --- the stop: only under memory pressure, a real dummy process ---
 dummy="$(bash -c '(exec -a "node /work/z/node_modules/.bin/next dev" sleep 300) >/dev/null 2>&1 & echo $!')"
-sleep 0.3
+for _ in $(seq 1 100); do case "$(ps -o args= -p "$dummy" 2>/dev/null)" in *next*) break ;; esac; sleep 0.05; done   # until it has its name
 printf '%s 1 03:00:00 100000 S ?? node /work/z/node_modules/.bin/next dev\n' "$dummy" > "$fx/shedps"
 printf 'p%s\nn*:3999\n' "$dummy" > "$fx/shedlisten"; : > "$fx/shedest"; printf 'p%s\nn/nonexistent-shed/z\n' "$dummy" > "$fx/shedcwd"
 printf '%s\t%s\t%s\n' "$dummy" "$((now - 10800))" "$((now - 3600))" > "$DEPLOYS_CONFIG/perf/shed-seen.tsv"
@@ -77,7 +77,7 @@ perf_shed_tick '{"level":"yellow","memoryTight":false}'
 expect "the tick without memory pressure stops nothing" "$(kill -0 "$dummy" 2>/dev/null && echo alive)" "alive"
 journal_add() { printf '%s\t%s\t%s\t%s\n' "$@" >> "$tmp/journal"; }
 perf_shed_tick '{"level":"red","memoryTight":true}'
-sleep 0.3
+for _ in $(seq 1 100); do kill -0 "$dummy" 2>/dev/null || break; sleep 0.05; done   # until it is gone
 expect "under memory pressure: stopped" "$(kill -0 "$dummy" 2>/dev/null && echo alive || echo gone)" "gone"
 expect "a notification" "$(grep -c 'stopped 1 unused dev server' "$tmp/notified")" "1"
 expect "a journal entry" "$(cut -f1,3 "$tmp/journal")" "$(printf 'local\tshed')"

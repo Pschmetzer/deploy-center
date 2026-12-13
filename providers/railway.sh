@@ -23,7 +23,7 @@ declare -F curl_cfg_quote >/dev/null || { _ra_h="$(dirname "${BASH_SOURCE[0]}")/
 
 railway_key() {
   local k=""
-  if declare -F key_of >/dev/null; then k="$(key_of railway 2>/dev/null)" || k=""
+  if declare -F key_of >/dev/null; then k="$(key_of railway)" || k=""
   elif [ -n "${RAILWAY_API_TOKEN:-}" ]; then k="$RAILWAY_API_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$RAILWAY_KEYCHAIN" -w 2>/dev/null)" || k=""
   fi
@@ -134,7 +134,7 @@ railway_items() {
 # A service by name ("web", or "project/web" where two share a name) or by id.
 railway_has() {
   local items id
-  items="$(railway_items 2>/dev/null)" || return 1
+  items="$(railway_items)" || return 2
   id="$(printf '%s' "$items" | jq -r --arg n "$1" '
     (map(.sname) | group_by(.) | map({(.[0]): length}) | add // {}) as $c
     | [.[] | select((if $c[.sname] > 1 then .project + "/" + .sname else .sname end) == $n or (.sid + ":" + .eid) == $n) | (.sid + ":" + .eid)] | .[0] // empty')"

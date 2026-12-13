@@ -48,3 +48,13 @@ import Foundation
     expect("33 rules: order", r.rules.map(\.name), ["b", "a"])
     expect("33 repo care: unknown stamp stays", RepoCareView.ranText("soon"), "soon")
 }
+
+@MainActor func suite_extras33_texts() {
+    let json = #"{"email":"someone@example.com","signedIn":true,"limit":{"unifiedWindows":{"seven_day":{"utilization":0,"resetsAt":2000000000}}}}"#
+    let c = try! JSONDecoder().decode(PRsReport.Claude.self, from: Data(json.utf8))
+    let line = ClaudeLimitText.line(c)
+    expect("33 footer: no e-mail address", line.contains("@"), false)
+    expect("33 footer: what the percentage is", line.contains("0 % used") || line.contains("0 % verbraucht"), true)
+    let n = NightlyReport(scheduled: true, at: "03:00", fix: false, skip: [], review: nil, reviewDay: nil, maxScans: 1, pathMissing: [], lastRun: 5, failing: ["o/shop"], repos: [])
+    expect("33 nightly: the failed repo is named", NightlySettings.summary(n, at: 5).contains("o/shop"), true)
+}

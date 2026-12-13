@@ -69,7 +69,7 @@ cf_state() {
 # cf_state_set <jq filter> [jq args...]: change the state file in one step.
 cf_state_set() {
   local f="$1" tmp; shift
-  mkdir -p "$CONFIG_DIR"; tmp="$(umask 077; mktemp)"
+  mkdir -p "$CONFIG_DIR"; tmp="$(umask 077; mktemp "$CLOUDFLARE_STATE.XXXXXX")"
   # file_lock (a lock file made with noclobber, taken over after a minute): two runs at once must
   # not lose each other's change. A mkdir lock does not hold on the Rust coreutils of Ubuntu 26.04.
   file_lock "$CLOUDFLARE_STATE" 60 || { rm -f "$tmp"; die "$CLOUDFLARE_STATE is locked by another run"; }
@@ -142,8 +142,12 @@ cf_call() {
     printf '%s' "$out" | jq "${CF_JQ:-.result}"; return
   fi
   local args=(-sS --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
-  if [ "${1:-}" = -F ] || [ "${1:-}" = --form-string ]; then args+=("$@")
-  elif [ -n "${1:-}" ]; then args+=(-H "Content-Type: application/json" --data "$1"); fi
+  if [ "${1:-}" = -F ] || [ "${1:-}" = --form-string ]; then args+=("$@"); fi
+  # The body from a 0600 file, like http_call: not an argument `ps` shows.
+  local bodyf=""
+  if [ "${1:-}" != -F ] && [ "${1:-}" != --form-string ] && [ -n "${1:-}" ]; then
+    bodyf="$(mktemp)"; chmod 600 "$bodyf"; printf '%s' "$1" > "$bodyf"
+    args+=(-H "Content-Type: application/json" --data-binary "@$bodyf"); fi
   # The doctor asks for the headers (rate limit) with CLOUDFLARE_HEADERS=<file>.
   [ -z "${CLOUDFLARE_HEADERS:-}" ] || args+=(-D "$CLOUDFLARE_HEADERS")
   err="$(mktemp)"
@@ -157,7 +161,7 @@ cf_call() {
     break
   done
   [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
-  rm -f "$err"
+  rm -f "$err" ${bodyf:+"$bodyf"}
   # `|| ok=""`: an answer that is not JSON (an HTML 502, a curl error) must reach the message
   # below, not end the script without a word under set -e.
   local ok; ok="$(printf '%s' "$out" | jq -r '.success // false' 2>/dev/null)" || ok=""
@@ -179,9 +183,14 @@ cf_call() {
 
 # The account: environment, remembered, or the only one the token can see.
 cloudflare_account() {
-  if [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then echo "$CLOUDFLARE_ACCOUNT_ID"; return; fi
+  # The id goes into every API path: letters and digits only (no /, ? or ..).
+  if [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+    [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[A-Za-z0-9]+$ ]] || die "CLOUDFLARE_ACCOUNT_ID is not an account id (letters and digits)"
+    echo "$CLOUDFLARE_ACCOUNT_ID"; return; fi
   local id; id="$(cf_state | jq -r '.accountId // empty')"
-  if [ -n "$id" ]; then echo "$id"; return; fi
+  if [ -n "$id" ]; then
+    [[ "$id" =~ ^[A-Za-z0-9]+$ ]] || die "The account id in cloudflare.json is not an account id: set it again with deploys cloudflare account <id>"
+    echo "$id"; return; fi
   local accts n; accts="$(cf_call GET "/accounts?per_page=50")" || exit 1
   n="$(echo "$accts" | jq 'length')"
   case "$n" in
@@ -239,7 +248,12 @@ cloudflare_meta() {
 cloudflare_ready() { [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || ( cloudflare_key ) >/dev/null 2>&1; }
 
 # The project name is its id here: every Pages API path takes the name.
-cloudflare_has() { ( cf_call GET "$(cf_proj "$1")" ) 2>/dev/null | jq -er '.name // empty'; }
+cloudflare_has() {
+  local u o
+  u="$(cf_proj "$1")" || return 2
+  o="$(has_call cf_call GET "$u")" || return $?
+  printf '%s' "$o" | jq -er '.name // empty' || return 1
+}
 
 cf_projects() {
   local page=1 all="[]" out n total err again="" per="${DEPLOYS_CLOUDFLARE_PER_PAGE:-10}"
@@ -423,7 +437,9 @@ cloudflare_deploy_json() {
     # `doctor` names any that stayed open (togglesOpen).
     cf_state_set '.toggling[$p] = {before:$b, at:(now|floor)}' --arg p "$p" --argjson b "$before"
     trap 'cf_toggle_back "$p" "$before" "$sw"; rm -f "$lock"; eval "trap - INT TERM; $saved_traps"; exit 130' INT TERM
-    cf_patch_config "$p" "{\"$sw\":$onval}" || { eval "trap - INT TERM; $saved_traps"; cf_state_set 'del(.toggling[$p])' --arg p "$p"; rm -f "$lock"; exit 1; }
+    # In a subshell: cf_call dies on an error, which would skip this cleanup (lock, toggling record, trap). A PATCH
+    # that timed out may have gone through all the same, so the old value is put back, not only the record dropped.
+    ( cf_patch_config "$p" "{\"$sw\":$onval}" ) || { cf_toggle_back "$p" "$before" "$sw"; eval "trap - INT TERM; $saved_traps"; rm -f "$lock"; exit 1; }
     local rc=0; out="$(cf_post_deploy "$p" "$branch")" || rc=$?
     cf_toggle_back "$p" "$before" "$sw"
     eval "trap - INT TERM; $saved_traps"
@@ -521,6 +537,7 @@ cloudflare_rollback() {
     id="$(cloudflare_rollback_target "$p" | jq -r .id)" || exit 1
     [ -n "$id" ] || exit 1
   fi
+  case "$id" in *[!A-Za-z0-9_-]*) die "\"$id\" is not a Cloudflare deployment id";; esac
   cf_call POST "$(cf_proj "$p")/deployments/$id/rollback" | jq "$CF_PHASE"' cf_dep | {id, url, state:cf_raw, phase}'
 }
 
@@ -641,7 +658,9 @@ cloudflare_cli_selftest() {
   cloudflare_selftest "$1" "${2:-}"
 }
 cloudflare_cli_account() {
-  if [ -n "${1:-}" ]; then cf_state_set '.accountId = $a' --arg a "$1"; echo "Cloudflare account set."
+  if [ -n "${1:-}" ]; then
+    [[ "$1" =~ ^[A-Za-z0-9]+$ ]] || die "\"$1\" is not a Cloudflare account id (letters and digits, from the dashboard URL)"
+    cf_state_set '.accountId = $a' --arg a "$1"; echo "Cloudflare account set."
   else cloudflare_account; fi
 }
 
