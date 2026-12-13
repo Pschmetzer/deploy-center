@@ -62,8 +62,8 @@ No key is ever printed.
   deploys domains [\-\-warn 30] [\-\-json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside \-\-warn
   deploys forecast [\-\-warn 80] [\-\-json]     the month's build cost so far and where it ends (estimate), against `budget`; exit 1 when over
   deploys env\-diff <p> [\-\-json] [\-\-cached] | warn on|off   variable NAMES in production but not in preview and the other way (never values); exit 1 when they differ; warn on: preview and plan name such projects
-  deploys env\-check <p> [\-\-json]            variables the waiting code reads that production lacks (names only; exit 1)
-  deploys perf status|gate|brake|clean|shed|finished|mcp|consumers|stop|wake  how full the Mac is, hold heavy commands, Docker stop/wake (docs/PERF.md)
+  deploys env\-check <p> [\-\-json]            variables the waiting code reads that production lacks (names only; exit 1, 3 incomplete)
+  deploys perf status|gate|brake|clean|shed|finished|mcp|consumers|stop|wake|install [\-\-stop\-finished]  how full the Mac is, hold heavy commands, Docker stop/wake (docs/PERF.md)
   deploys group list|add <name> <p>...|remove <name>|run <name> [\-\-yes]   your own ordered groups; run waits for each member, stops at the first failure, starts only with \-\-yes or "y"
   deploys prepare on [HH:MM] [\-\-when\-green] [\-\-no\-freeze] [\-\-yes] | off | status | show | run   a morning job that gets a deploy ready; it starts only with \-\-yes stored
   deploys creds [\-\-max\-age 90] [\-\-json]     where each platform's key comes from, if it works, how old a keychain key is
@@ -97,8 +97,8 @@ No key is ever printed.
   deploys claim <p> "note" [\-\-for 4h] | \-\-done <p> | [list]   "I am on it" for a failure; outages show it
   deploys streak [\-\-days 90] [\-\-project <p>]   deploys in a row without a failure, per project
   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
-  deploys clean [\-\-root <dir>] [\-\-worktrees] [\-\-yes] | clean schedule on|off   free disk space in old worktrees (a report without \-\-yes)
-  deploys disk [\-\-refresh] | disk free [\-\-yes] | disk schedule on|off|status | disk large | disk apps | disk idle   where the disk space goes; free caches that come back (a report without \-\-yes); the biggest files and the apps; idle folders with a delete recommendation
+  deploys clean [\-\-root <dir>] [\-\-worktrees] [\-\-min\-free <GB>] [\-\-yes] | clean schedule on|off [\-\-min\-free 60]   free disk space in old worktrees (a report without \-\-yes)
+  deploys disk [\-\-refresh] | disk free [\-\-yes] | disk schedule on|off|status | disk large | disk apps | disk backups | disk idle [apply <folder> \-\-include\-yellow]   where the disk space goes; free caches that come back (a report without \-\-yes); the biggest files and the apps; idle folders with a delete recommendation
   deploys repos status|sync [\-\-yes]|last|unpushed|schedule on|off|stranded|rescue <dir>|rescue \-\-auto|clean [\-\-yes]   checkouts on top of origin/main; rescue left\-behind work (docs/REPOS.md)
   deploys quiet\-days [\-\-days 30] [\-\-project <p>]   days (UTC) without a deploy and without a failure
   deploys journal\-check [\-\-limit 50]        the journal line by line: broken, future, unknown result, out of order, doubles
@@ -123,7 +123,7 @@ No key is ever printed.
   deploys when [\-\-days 90] [\-\-by weekday|hour]   on which weekday or hour deploys fail more often (UTC)
   deploys health [\-\-days 30] [\-\-project <p>] [\-\-no\-ci]   0\-100 per project from failures, recovery, age of the last deploy, CI
   deploys local\-sessions [\-\-json] | stop <pid> \-\-yes | set <key> <n>   Claude Code sessions on this Mac; tasks started together, twins (docs/LOCAL\-SESSIONS.md)
-  deploys desktop\-sessions [\-\-json|close|nudge on|off|warn on|off|wake on|off|run]  Claude desktop sessions of every account: done but still open; close ends idle ones with \-\-yes; nudge switch; warn: notify once when auto\-archive is off in an account; wake on: a "weiter" for stopped sessions once the limit reset (docs/LOCAL\-SESSIONS.md)
+  deploys desktop\-sessions [\-\-json|close|nudge on|off|warn on|off|wake on|off|run] [\-\-idle\-hours N]  Claude desktop sessions of every account: done but still open; close ends idle ones with \-\-yes; nudge switch; warn: notify once when auto\-archive is off in an account; wake on: a "weiter" for stopped sessions once the limit reset (docs/LOCAL\-SESSIONS.md)
   deploys sessions [\-\-hours 6] [\-\-json] | add <owner/repo>   Claude cloud sessions on GitHub: merged, waiting, stuck
   deploys prs [\-\-json] | run \-\-yes | schedule on|off   your open PRs in every repo: resolve conflicts, merge (opt\-in)
   deploys weeks [\-\-days 7] [\-\-project <p>|\-\-by\-project] the last days against the same number before: deploys, failure rate, recovery
@@ -195,7 +195,7 @@ No key is ever printed.
   deploys owners [list] | set <p> <owner> | remove <p>   who looks after which project (owners.json)
   deploys tips [\-\-all] [\-\-json]             one hint per call on a command this Mac has never used
   deploys worktree\-deps <worktree>|\-\-hook   a worktree gets the main checkout's node_modules as an APFS clone (same lockfile, macOS)
-  deploys control list|send|abort|clean   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
+  deploys control list|send|abort|clean|history [\-\-days 7] [\-\-summary]   Claude Code sessions on this Mac: stuck ones, a message, end a hung test
   deploys slowbuilds [\-\-days 30] [\-\-threshold 40]   projects whose newest builds are much slower than usual (journal)
   deploys report [\-\-week|\-\-month] [\-\-json|\-\-csv]   the week or the month: deploys, failures, build minutes, savings (journal)
   deploys settings export|import|list|backup|backups|diff   this Mac's settings in one file, without keys; dated backups
@@ -224,6 +224,7 @@ Per command (docs/CLI.md has the table):
   deploy\-changed   with \-\-strict also 2 when something was skipped (red or pending CI)
   autofix \-\-only   2 not failed, 3 handed over already or busy, 4 a cap, 5 no routine, 6 locked
   deploy           with \-\-wait or a group, 3 started but its deploy id is unknown (not followed)
+  env\-check        1 a name is missing, 3 none is but not every file could be searched
 .fi
 .SH FILES
 In the config folder (DEPLOYS_CONFIG, default ~/.config/deploys):
@@ -275,7 +276,7 @@ ask no git host (as status \-\-no\-github)
 1: a start writes no pull request list into the journal (deploys shipped)
 .TP
 .B DEPLOYS_MERGES_TTL, DEPLOYS_MERGES_PAUSE, DEPLOYS_MERGES_NO_CHECKOUTS
-deploys merges: seconds before today's count is asked again (900), seconds between two searches (2), 1 to leave the local checkouts out of the owners
+deploys merges: seconds before today's count is asked again (900), seconds between two calls (2), 1 to leave the local checkouts out of the owners
 .TP
 .B DEPLOYS_JOURNAL
 the deploy journal file (default: the app's, on Linux in the config folder)

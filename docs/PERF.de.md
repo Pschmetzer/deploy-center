@@ -33,6 +33,20 @@ Cloud-Sitzung weiterzumachen.
 Befehle starten dann sofort. Danach ist sie von selbst wieder an; `deploys perf brake on` schaltet sie gleich wieder
 ein, `deploys perf brake` zeigt den Stand. Dasselbe geht in Kurzbefehle („Lastbremse anhalten“).
 
+`deploys perf gate [--max-wait 10m] [--fail-open] [--quiet] -- <befehl>` und `deploys perf wait [--max-wait 10m] [--fail-open]`
+(ohne Befehl) starten einen schweren Befehl erst, wenn alle Bedingungen gelten: Speicherdruck normal oder „warn“ mit weniger
+als 20 MB/min Swap-Ausgabe und mindestens 2 GB freiem Swap; Last unter 1 je Kern (jetzt oder in den letzten fünf Minuten);
+weniger schwere Prüfungen als das Limit (`max(2, Kerne / 4)`); der letzte Start durch die Bremse liegt mindestens 20 s zurück.
+Nach `--max-wait` startet ein gelber Mac den Befehl trotzdem, ein roter nicht (Exit 75), außer mit `--fail-open`. Ein Fehler
+der Bremse selbst lässt den Befehl laufen.
+
+Der Hook (`integrations/claude-code/hooks/perf-gate.sh`) ist ein `PreToolUse`-Hook für das Bash-Werkzeug und erkennt schwere
+Befehle nur als eigene Befehle, sodass `grep tsc` durchgeht. `deploys perf hook` druckt den Eintrag für
+`~/.claude/settings.json` und ändert nichts: Kopiere das Skript nach `~/.claude/hooks/perf-gate.sh` und trage den Eintrag unter
+`hooks.PreToolUse` ein. Das Hook-Timeout ist 660 s, über den 10 Minuten Wartezeit. `DEPLOYS_PERF_GATE=0` schaltet ihn für
+eine Sitzung aus. `deploys perf uninstall` entfernt nur den Job; den Hook und seinen Eintrag entfernst du von Hand
+([UNINSTALL.de.md](UNINSTALL.de.md)).
+
 ## Hängende und verwaiste Prozesse
 
 Alles, was Speicher kostet, gehört zu einer Klasse mit einer Regel: Prüfläufe (Lint, Typecheck, Tests, Builds),
@@ -52,6 +66,14 @@ gemeldet, nie gelöscht). Im Menü unter „Docker“ hat jeder laufende Stack �
 wird nur mit `docker stop`: Container, Volumes und Daten bleiben. Automatisches Stoppen nach 2 Stunden ohne Benutzung
 (bei Gelb 1 Stunde, bei Rot 30 Minuten) ist aus und wird mit `deploys perf install --docker --yes` eingeschaltet;
 Stacks unter `"docker": {"always": [...]}` in `~/.config/deploys/perf.json` bleiben immer an.
+
+`deploys perf docker` zeigt die Stacks mit Laufzeit, RAM, CPU und ob sie benutzt werden; `deploys perf stop simulators --yes`
+fährt gebootete Simulatoren herunter, außer Xcode oder Simulator.app läuft. Ein Stack ist ein Compose-Projekt, ein
+Supabase-CLI-Projekt oder ein einzelner Container. „Benutzt“ heißt: eine TCP-Verbindung zu einem seiner Ports ist offen, seine
+CPU liegt über 1 % oder eine Claude-Code-Sitzung arbeitet in seinem Compose-Ordner. Der Docker-VM gibt freien Speicher nur
+langsam an macOS zurück; Docker Desktops eigener Resource Saver (er stoppt die VM, wenn kein Container läuft) und ein
+niedrigeres Speicherlimit in Docker helfen oft mehr. Caches werden einmal am Tag mit niedriger Priorität gemessen und nur
+gemeldet, nie gelöscht.
 
 ## Speicherplatz
 
@@ -138,3 +160,16 @@ und die größten Verbraucher als Balken. Der Verlauf kommt vom Agenten: eine Ze
 Worktrees), `--yes` beendet sie. `deploys perf install --yes` richtet einen launchd-Agenten ein, der jede Minute misst,
 bei mehr als 5 Minuten Rot eine Mitteilung mit den größten Verbrauchern schickt und alle 10 Minuten aufräumt (nur
 Bericht, mit `--clean` auch beenden). Protokoll: `~/.config/deploys/perf/clean.log`.
+
+## Einstellungen
+
+`~/.config/deploys/perf.json`, jeder Schlüssel ist optional. Die Werte stehen in der englischen Fassung
+([PERF.md](PERF.md#settings)). Wichtig: `maxChecks: 0` heißt `max(2, Kerne / 4)`. Ein Swap-Verbrauch ab `maxSwapUsedMB`
+macht die Stufe gelb, hält schwere Befehle aber nicht an: macOS hält Swap stundenlang belegt, nachdem der Druck weg ist.
+Angehalten wird erst durch die Swap-Ausgabe und den freien Swap.
+
+## Testbrowser
+
+Playwright-Browser, Chrome for Testing und die Headless-Shell gelten als Testbrowser. Verwaiste werden nach 30 Minuten
+beendet. Ohne CPU-Fortschritt gelten sie nach einer Stunde als liegengeblieben, außer sie wurden mit `--headed` oder `--ui`
+gestartet; diese beiden werden verschont.

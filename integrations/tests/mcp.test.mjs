@@ -408,6 +408,19 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
     check("flaky: asks the CLI, read only", !t.error && callLog().trim() === "flaky --days 14 --json" && JSON.parse(t.text).args === "flaky --days 14 --json", t.text + callLog());
   }
   writeFileSync(calls, "");
+  writeFileSync(calls, "");
+  {
+    const t = await s.call("deploys_history", { project: "app-web", count: 5, failed: true });
+    check("history: failed goes to the CLI", !t.error && callLog().trim() === "history app-web 5 --failed", t.text + callLog());
+  }
+  writeFileSync(calls, "");
+  writeFileSync(calls, "");
+  {
+    const t = await s.call("deploys_logs", { project: "app-web", lines: 40, grep: "error" });
+    check("logs: grep goes to the CLI", !t.error && callLog().trim() === "logs app-web 40 --grep error", t.text + callLog());
+    check("logs: a grep of two lines is refused", (await s.call("deploys_logs", { project: "app-web", grep: "a\nb" })).error === true);
+  }
+  writeFileSync(calls, "");
   const fz = await s.call("deploys_freeze");
   check("freeze: status through the CLI, nothing added", !fz.error && /freeze status --json/.test(callLog()) && fz.structured?.closedNow === false && !/freeze add|freeze clear/.test(callLog()), fz.text);
   const mo = await s.call("deploys_morning", { hours: 12 });

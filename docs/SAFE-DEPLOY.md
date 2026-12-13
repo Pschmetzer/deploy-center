@@ -6,7 +6,7 @@ batch those pushes into one deploy, and four checks keep that deploy safe:
 1. **Green CI**: with `deploy-changed --when-green`, only commits whose checks passed go live (commits with no checks at all also go; in the app, red CI does not hold a deploy back).
 2. **Health check with rollback**: if the site is broken after the deploy, production goes back.
 3. **Deploy window**: no deploys at times you choose (Friday afternoon, holidays), unless you give a reason.
-4. **Risk light**: a red dot when the waiting diff has migrations, a very large diff, or similar.
+4. **Risk light**: a red dot when the waiting diff has migrations; a very large diff is yellow.
 
 All four work in the terminal (`deploys …`) and in the app.
 
@@ -155,6 +155,14 @@ is closed". Click **Deploy anyway…**, then give the reason, which goes to the 
 **Settings → Deploy → Deploy window** edits the same `window.json`: add a time (days, from, to,
 over midnight too), **Save**. Keys the editor does not know are kept.
 
+### Calendar import
+
+`deploys freeze import <calendar.ics> [--dry-run]` turns the closed dates of a calendar file into freeze days. All-day
+events close their days (the end is exclusive); a timed event of one day closes those hours; a longer one, or one in
+UTC, closes whole days, because the calendar's zone may not be the window's zone. Events that ended before today are
+left out, and repeating events (RRULE) are left out too, with a count; add those days with `deploys freeze add`.
+`--dry-run` shows the rules without saving them.
+
 ## 4. Risk light
 
 ```bash
@@ -171,7 +179,7 @@ files):
 | `.env` and `.env.*` | yellow |
 | config: `vercel.json`, `render.yaml`, `Dockerfile`, `docker-compose.yml`, `Procfile`, `next/vite/nuxt/astro/svelte/remix.config.*`, `.github/workflows/` | yellow |
 | more than 500 changed lines or 30 files | yellow |
-| more than 3000 changed lines or at least 100 files | red |
+| more than 3000 changed lines or at least 100 files | yellow |
 
 The worst finding sets the level.
 

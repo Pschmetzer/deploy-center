@@ -26,12 +26,40 @@ deploys local-sessions set burst-min 10   # „zusammen“: jede höchstens so v
 deploys local-sessions set idle-min 60    # untätig nach so vielen Minuten
 ```
 
+## Schwellen
+
+```bash
+deploys local-sessions set max-local 30   # gelb ab so vielen Sitzungen auf diesem Mac
+deploys local-sessions set max-cloud 30   # für eine Cloud-Zählung, siehe „Cloud-Sitzungen“
+deploys local-sessions set bundle-to 3    # wie viele zusammen gestartete Aufgaben eine Gruppe haben dürfen
+deploys local-sessions set burst-min 10   # „zusammen“: jede innerhalb von so vielen Minuten nach der vorigen, im selben Repo
+deploys local-sessions set idle-min 60    # untätig nach so vielen Minuten ohne Aktivität
+```
+
+Gespeichert in `~/.config/deploys/local-sessions.json`.
+
 ## In der Menüleiste
 
 Im Menü steht „Claude Code: 24 auf diesem Mac“ (Cloud-Sessions haben eine eigene Zeile) mit grünem oder gelbem Punkt. Darunter das Menü
 „Aufgaben bündeln“ mit den zusammen gestarteten Gruppen und ihren überzähligen Sitzungen, den doppelten, den Sitzungen im
 selben Ordner und den untätigen; ein Klick fragt nach
 und beendet dann die Sitzung. Ohne diesen Klick wird nichts beendet.
+
+## Für Claude Code
+
+Der MCP-Server hat das reine Lesewerkzeug `deploys_local_sessions` mit demselben JSON, sodass eine Sitzung die Zahl
+prüfen kann, bevor sie neue startet. Sie kann keine Sitzung beenden.
+
+## Woher die Zahlen kommen
+
+Alles nur lesend:
+
+- `~/.claude/sessions/<pid>.json`: eine kleine Datei je laufendem Claude-Code-Prozess (CLI und Desktop-App) mit Sitzungs-Id,
+  Ordner, Titel und Zustand. Es werden nur die `.json`-Dateien gelesen, nie die Dateien daneben.
+- `ps`: ob die PID lebt und ein Claude-Prozess ist und vor der Sitzung gestartet wurde (so zählt eine PID nicht, die
+  ein anderer Prozess wiederverwendet hat); CPU und RAM der Sitzung und alles, was sie gestartet hat.
+- `~/.claude/projects/*/<Sitzungs-Id>.jsonl`: das Protokoll; dessen Änderungszeit ist die letzte Aktivität, sein erster
+  Zeitstempel der Zeitpunkt, an dem die Aufgabe entstand. Ohne Protokoll zählt der Prozessstart für beides.
 
 ## Cloud-Sitzungen
 
@@ -73,3 +101,33 @@ Schalter „Untätige Sitzungen weiterlaufen lassen“: `deploys desktop-session
 Menü) schreibt `{"enabled": true|false}` nach `~/.config/deploys/nudge.json`, an, wenn die Datei fehlt. Deploy Center
 stößt selbst nichts an; was untätige Sitzungen anstößt (etwa eine geplante Aufgabe in der Claude-App), liest die Datei
 und tut nichts, solange sie aus ist.
+
+### Gestoppte Sitzungen
+
+Eine Sitzung, die weder fertig ist, noch läuft, noch jemanden fragt, gilt als **gestoppt**, wenn das Ende ihres Protokolls
+(`~/.claude/projects/*/<cliSessionId>.jsonl`, die letzten 80 Zeilen) zeigt, dass der letzte Zug nicht fertig wurde, und sie
+seit `stoppedMin` Minuten (10) untätig ist:
+
+- `limit`: die letzte Antwort ist eine Meldung über das Nutzungslimit; ihr Text „resets …“ wird angezeigt,
+- `error`: ein API-Fehler (`api_error`, ein Serverfehler, „connection lost“),
+- `cut`: ein Werkzeugergebnis oder eine Eingabe ohne Antwort danach (der Prozess ist gestorben oder die App mitten im Zug neu gestartet).
+
+Nie gestoppt: ein Zug, den du selbst angehalten hast (`[Request interrupted by user`), ein Werkzeugaufruf ohne Ergebnis
+(das kann eine Berechtigungsfrage sein), ein fertiger Zug (`stop_hook_summary` oder eine einfache Antwort), eine Mitteilung
+über eine Hintergrundaufgabe nach einem fertigen Zug sowie alles, was fertig, laufend oder wartend ist. Behalten werden nur
+die Art des letzten Eintrags und seine uuid (der Haltepunkt); Gesprächstext verlässt das Protokoll nie, außer der
+Zeit des Limits.
+
+Jede Sitzung hat `openUrl` (`claude://claude.ai/epitaxy/<lokale Id>`), das sie in der Claude-App öffnet. Das Menü listet
+gestoppte Sitzungen mit einem Knopf „In Claude öffnen“. Mitteilungen dazu sind optional (ein Schalter in diesem Menü),
+je Haltepunkt einmal, höchstens 6 pro Stunde und 30 pro Tag.
+
+### Warnen, wenn Auto-Archivieren aus ist
+
+`deploys desktop-sessions warn on|off|status` (auch `deploys jobs warn-archive on` und der Schalter „Warnen, wenn Auto-Archivieren
+in einem Claude-Konto aus ist“ unter den Hintergrundjobs in den Einstellungen) speichert `warnAutoArchive` in
+`desktop-sessions.json`, aus, bis du es einschaltest. Ist er an, schickt jeder Blick auf die Sitzungen (die App schaut alle
+fünf Minuten, oder dieser Befehl) je Claude-Konto eine Mitteilung, dessen gemerkte Einstellung „Auto-archive sessions when
+their pull request closes“ aus ist, mit dem Weg dorthin (Claude → Einstellungen → Claude Code). Ein Konto wird einmal gewarnt
+und erst wieder, nachdem die Einstellung zwischendurch an war (`warnedOff` in `claude-accounts.json`). `--json` nennt in
+`archiveWarnings` die gerade gewarnten Konten. Ein reiner Lesedurchlauf (`DEPLOYS_READONLY`) warnt nie.

@@ -45,6 +45,7 @@ mkdir -p "$HOME/my scratch/a" "$HOME/my" "$HOME/deep/x/y" "$HOME/envy/sub" "$HOM
 git init -q "$HOME/deep/x/y/clone"; git -C "$HOME/deep/x/y/clone" commit -qm local --allow-empty
 echo K=1 > "$HOME/envy/sub/.env"
 find "$HOME" -exec touch -h -t 202001010000 {} + 2>/dev/null
+# shellcheck disable=SC2088  # settings hold "~/..." as written; disk.sh expands it
 disk_cfg() { printf '%s\n' "~/my scratch" "~/deep" "~/envy" "~/plain"; }
 disk_transcript_days() { echo 14; }
 disk_one_line() { return 0; }
