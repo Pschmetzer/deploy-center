@@ -3,17 +3,42 @@
 # Claude worktrees, retiring one with its backups, and repositories whose history was packed many times. Moved out of
 # lib/disk.sh to keep it under its line ceiling (scripts/check-size.sh); sourced by deploys right after it.
 
+# The folders running processes work in. Fails when lsof fails: without the list every worktree would look unused.
+disk_wt_cwds() {
+  local raw
+  raw="$(lsof -d cwd -Fn 2>/dev/null)" || { echo "lsof failed: worktrees left alone." >&2; return 1; }
+  printf '%s\n' "$raw" | sed -n 's/^n//p' | sort -u
+}
+
+# The folders of the Claude app sessions that are not archived. Each file is read on its own: a broken one must
+# not hide the others.
+disk_wt_sessions() {
+  local sd="${DEPLOYS_CLAUDE_SESSIONS_DIR:-$HOME/Library/Application Support/Claude/claude-code-sessions}"
+  [ -d "$sd" ] || return 0
+  find "$sd" -name 'local_*.json' -exec jq -r 'select(.isArchived != true) | .cwd // empty' {} \; 2>/dev/null | sort -u
+}
+
+# Whether <worktree>, or a folder in it, is on the list (one folder per line).
+disk_wt_used() {  # disk_wt_used <list> <worktree>
+  DISK_W="$2" awk 'BEGIN { w = ENVIRON["DISK_W"] } $0 == w || index($0, w "/") == 1 { f = 1 } END { exit !f }' <<<"$1"
+}
+
+# KB of the files on stdin (NUL-separated, relative to the current folder). xargs may run du several times: every
+# "total" line counts.
+disk_du0_kb() { xargs -0 du -ck 2>/dev/null | awk -F'\t' '$2 == "total" { s += $1 } END { print s + 0 }'; }
+
 # Finished Claude worktrees (<repo>/.claude/worktrees/*) under the clean roots: the PR of its branch is merged on
 # GitHub with exactly this HEAD (or HEAD is in origin/main), no uncommitted or untracked change, not locked, no
-# process works in it, and no Claude Code transcript of it was written for DEPLOYS_WT_IDLE_DAYS (2) days. Only the
+# process works in it, no Claude app session that is not archived has it as its folder, and no Claude Code transcript of it was written for DEPLOYS_WT_IDLE_DAYS (2) days. Only the
 # worktree folder goes (git worktree remove); the branch and its commits stay. When gh fails for a repo, all of its
 # worktrees stay. Prints "<path>\t<repo>" per worktree.
 disk_done_worktrees() {  # disk_done_worktrees [named]: named = merged worktrees outside .claude/worktrees (by click)
   local scope="${1:-claude}"
   declare -F clean_cfg >/dev/null || return 0
   command -v gh >/dev/null 2>&1 || return 0
-  local idle="${DEPLOYS_WT_IDLE_DAYS:-2}" cwds r repo merged main wt head br locked esc rr
-  cwds="$(lsof -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | sort -u)"
+  local idle="${DEPLOYS_WT_IDLE_DAYS:-2}" cwds active r repo merged main wt head br locked esc rr
+  cwds="$(disk_wt_cwds)" || return 0
+  active="$(disk_wt_sessions)"
   while IFS= read -r r; do
     [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
     for repo in "$r"/*/ "$r"/*/*/; do
@@ -36,7 +61,8 @@ disk_done_worktrees() {  # disk_done_worktrees [named]: named = merged worktrees
           [ -n "$main" ] && git -C "$repo" merge-base --is-ancestor "$head" "$main" 2>/dev/null || continue
         fi
         [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ] || continue
-        printf '%s\n' "$cwds" | grep -q "^$wt\(/\|$\)" && continue
+        disk_wt_used "$cwds" "$wt" && continue
+        disk_wt_used "$active" "$wt" && continue
         esc="$HOME/.claude/projects/$(printf '%s' "$wt" | sed 's/[^A-Za-z0-9]/-/g')"
         [ -d "$esc" ] && [ -n "$(find "$esc" -maxdepth 1 -name '*.jsonl' -mtime "-$idle" -print -quit 2>/dev/null)" ] && continue
         printf '%s\t%s\n' "$wt" "$repo"
@@ -75,15 +101,34 @@ disk_git_bloated() {
 # git stash apply refs/deploy-center/backup/<name>), and ignored files outside build output (.env, local
 # databases) are copied to <config>/disk/backup/<name>/. A worktree whose untracked files exceed 200 MB, or whose
 # ignored files to keep exceed 50 MB, stays. Prints "<go-clean|go-dirty|keep>\t<reason>\t<path>\t<repo>".
-DISK_REBUILD_RE='(^|/)(node_modules|\.next|\.turbo|dist|build|\.build|target|\.vercel|coverage|__pycache__|\.venv|venv|\.cache|\.parcel-cache|out)(/|$)'
+# Ignored files that come back by themselves. The names on the first line always do; dist, build, target, coverage
+# and out only next to a file that builds them (else they may hold the only copy of someone's data).
+DISK_REBUILD_RE='(^|/)(node_modules|\.next|\.turbo|\.build|\.vercel|__pycache__|\.venv|venv|\.cache|\.parcel-cache)(/|$)'
+disk_has_manifest() {  # disk_has_manifest <folder>
+  local f
+  for f in package.json Cargo.toml pom.xml build.gradle build.gradle.kts settings.gradle Package.swift pyproject.toml setup.py CMakeLists.txt Makefile go.mod composer.json pubspec.yaml build.sh; do
+    [ ! -f "$1/$f" ] || return 0
+  done
+  return 1
+}
+# The ignored paths on stdin (relative to the current folder) that would not come back.
+disk_ignored_keep() {
+  local all d built=$'\n'
+  all="$(grep -Ev "$DISK_REBUILD_RE" || true)"
+  [ -n "$all" ] || return 0
+  # The folders that hold a dist, build, target, coverage or out and also a manifest.
+  while IFS= read -r d; do
+    [ -z "$d" ] || ! disk_has_manifest "$d" || built="$built$d"$'\n'
+  done < <(printf '%s\n' "$all" | awk -F/ '{ p = "."; for (i = 1; i <= NF; i++) { if ($i ~ /^(dist|build|target|coverage|out)$/) print p; p = p "/" $i } }' | sort -u)
+  printf '%s\n' "$all" | DISK_B="$built" awk -F/ 'BEGIN { b = ENVIRON["DISK_B"] } { p = "."; for (i = 1; i <= NF; i++) { if ($i ~ /^(dist|build|target|coverage|out)$/ && index(b, "\n" p "\n")) next; p = p "/" $i } print }'
+}
 disk_old_worktrees() {  # disk_old_worktrees [named]: named = worktrees next to the projects (by click only)
   local scope="${1:-claude}"
   declare -F clean_cfg >/dev/null || return 0
   local days cwds active r repo rr wt br locked gd esc untr ign
   days="$(disk_transcript_days)"
-  cwds="$(lsof -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | sort -u || true)"
-  local sd="${DEPLOYS_CLAUDE_SESSIONS_DIR:-$HOME/Library/Application Support/Claude/claude-code-sessions}"
-  active="$(find "$sd" -name 'local_*.json' -print0 2>/dev/null | xargs -0 jq -r 'select(.isArchived != true) | .cwd // empty' 2>/dev/null | sort -u || true)"
+  cwds="$(disk_wt_cwds)" || return 0
+  active="$(disk_wt_sessions)"
   while IFS= read -r r; do
     [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
     for repo in "$r"/*/ "$r"/*/*/; do
@@ -100,22 +145,19 @@ disk_old_worktrees() {  # disk_old_worktrees [named]: named = worktrees next to 
         k() { printf 'keep\t%s\t%s\t%s\n' "$1" "$wt" "$repo"; }
         [ "$locked" = 0 ] || { k locked; continue; }
         [ -n "$br" ] || { k detached; continue; }
-        if printf '%s\n' "$cwds" | grep -q "^$wt\(/\|$\)"; then k in-use; continue; fi
-        if printf '%s\n' "$active" | grep -qxF "$wt"; then k session; continue; fi
+        if disk_wt_used "$cwds" "$wt"; then k in-use; continue; fi
+        if disk_wt_used "$active" "$wt"; then k session; continue; fi
         esc="$HOME/.claude/projects/$(printf '%s' "$wt" | sed 's/[^A-Za-z0-9]/-/g')"
         if [ -d "$esc" ] && [ -n "$(find "$esc" -maxdepth 1 -name '*.jsonl' -mtime "-$days" -print -quit 2>/dev/null)" ]; then k recent; continue; fi
         gd="$(git -C "$wt" rev-parse --absolute-git-dir 2>/dev/null)" || { k broken; continue; }
-        if [ -n "$(find "$gd/logs/HEAD" "$gd/HEAD" -mtime "-$days" -print -quit 2>/dev/null)" ] ||
-           [ -n "$(find "$wt" -mindepth 1 -maxdepth 1 -mtime "-$days" -not -name node_modules -not -name .next -not -name .git -print -quit 2>/dev/null)" ]; then
-          k recent; continue
-        fi
+        if clean_recent "$wt" "$days"; then k recent; continue; fi
         if [ -n "$(git -C "$wt" ls-files -u 2>/dev/null | head -n 1)" ]; then k unfinished-merge; continue; fi
         if [ -z "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ]; then
-          ign="$(cd "$wt" && git ls-files --others --ignored --exclude-standard --directory 2>/dev/null | grep -Ev "$DISK_REBUILD_RE" | head -n 1 || true)"
+          ign="$(cd "$wt" && git ls-files --others --ignored --exclude-standard --directory 2>/dev/null | sed 's#/$##' | disk_ignored_keep | head -n 1 || true)"
           [ -n "$ign" ] && { printf 'go-dirty\tignored-files\t%s\t%s\n' "$wt" "$repo"; continue; }
           printf 'go-clean\tclean\t%s\t%s\n' "$wt" "$repo"; continue
         fi
-        untr="$(cd "$wt" && git ls-files --others --exclude-standard -z 2>/dev/null | xargs -0 du -ck 2>/dev/null | tail -n 1 | cut -f1 || true)"
+        untr="$(cd "$wt" && git ls-files --others --exclude-standard -z 2>/dev/null | disk_du0_kb || true)"
         [ "${untr:-0}" -le 204800 ] || { k big-untracked; continue; }
         printf 'go-dirty\tchanges\t%s\t%s\n' "$wt" "$repo"
       done 3< <(git -C "$repo" worktree list --porcelain 2>/dev/null | awk '
@@ -126,9 +168,11 @@ disk_old_worktrees() {  # disk_old_worktrees [named]: named = worktrees next to 
   return 0
 }
 
-# Back up what only this worktree has, then remove it. Fails (and keeps the worktree) when a backup fails.
+# Back up what only this worktree has, then remove it. Fails (and keeps the worktree as it was) when a backup or
+# the removal fails: the ignored files are checked and copied first, the changes are stashed last and come back
+# when git refuses to remove the folder.
 disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
-  local wt="$1" repo="$2" name dest ign kb before
+  local wt="$1" repo="$2" name dest ign kb sha="" tag n
   name="$(basename "$repo")-$(basename "$wt")"
   # A worktree of the same name retired earlier keeps its backup: the ref and the folder get a number.
   # The folder is made here (mkdir without -p fails when it is there), so two retirements at once never share a name.
@@ -138,26 +182,36 @@ disk_retire_worktree() {  # disk_retire_worktree <worktree> <repo>
     i=$(( i + 1 )); name="$b-$i"
     [ "$i" -le 1000 ] || return 1
   done
-  if [ -n "$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)" ]; then
-    before="$(git -C "$repo" rev-parse -q --verify refs/stash 2>/dev/null || true)"
-    git -C "$wt" stash push -u -q -m "deploy-center backup of $(basename "$wt")" || return 1
-    local now; now="$(git -C "$repo" rev-parse -q --verify refs/stash 2>/dev/null || true)"
-    [ -n "$now" ] && [ "$now" != "$before" ] || return 1
-    git -C "$repo" update-ref "refs/deploy-center/backup/$name" "$now" "" || return 1   # "": only if it is new
-    git -C "$repo" stash drop -q "stash@{0}" >/dev/null 2>&1 || true
-  fi
-  ign="$(cd "$wt" && git -c core.quotePath=false ls-files --others --ignored --exclude-standard 2>/dev/null | grep -Ev "$DISK_REBUILD_RE" || true)"
+  dest="$DISK_DIR/backup/$name"
+  # Looked at before the copy: a file that appears during it is not stashed away, git keeps the worktree for it.
+  local dirty; dirty="$(git -C "$wt" status --porcelain 2>/dev/null | head -n 1)"
+  ign="$(cd "$wt" && git -c core.quotePath=false ls-files --others --ignored --exclude-standard 2>/dev/null | disk_ignored_keep || true)"
   if [ -n "$ign" ]; then
-    kb="$(cd "$wt" && printf '%s\n' "$ign" | tr '\n' '\0' | xargs -0 du -ck 2>/dev/null | tail -n 1 | cut -f1)"
-    [ "${kb:-0}" -le 51200 ] || return 1
-    dest="$DISK_DIR/backup/$name"; mkdir -p "$dest" || return 1
+    kb="$(cd "$wt" && printf '%s\n' "$ign" | tr '\n' '\0' | disk_du0_kb)"
+    [ "${kb:-0}" -le 51200 ] || { rmdir "$dest" 2>/dev/null; return 1; }
     (cd "$wt" && printf '%s\n' "$ign" | while IFS= read -r f; do mkdir -p "$dest/$(dirname "$f")" && cp -pP "$f" "$dest/$f" || exit 1; done) || return 1
   fi
+  if [ -n "$dirty" ]; then
+    # The stash list is shared with the main checkout and every worktree: find the own entry by its tag.
+    tag="deploy-center backup of $(basename "$wt") [$name $$-$RANDOM]"
+    git -C "$wt" stash push -u -q -m "$tag" || return 1
+    sha="$(git -C "$repo" stash list --format='%H %gs' 2>/dev/null | DISK_T="$tag" awk 'index($0, ENVIRON["DISK_T"]) { print $1; exit }')"
+    [ -n "$sha" ] || return 1
+    git -C "$repo" update-ref "refs/deploy-center/backup/$name" "$sha" "" || { disk_stash_back "$wt" "$sha"; return 1; }   # "": only if it is new
+    n="$(git -C "$repo" stash list --format='%H' 2>/dev/null | awk -v s="$sha" '$1 == s { print NR - 1; exit }')"
+    [ -z "$n" ] || git -C "$repo" stash drop -q "stash@{$n}" >/dev/null 2>&1 || true
+  fi
   # A worktree without ignored files leaves no empty folder behind.
-  rmdir "$DISK_DIR/backup/$name" 2>/dev/null || true
+  rmdir "$dest" 2>/dev/null || true
   # Without --force: git looks once more, and keeps a worktree with anything changed or new since the backup.
-  git -C "$repo" worktree remove "$wt" || return 1
+  git -C "$repo" worktree remove "$wt" || { [ -z "$sha" ] || disk_stash_back "$wt" "$sha"; return 1; }
   git -C "$repo" worktree prune 2>/dev/null || true
+}
+
+# Put the stashed changes of a worktree that stays back into it.
+disk_stash_back() {  # disk_stash_back <worktree> <stash commit>
+  git -C "$1" stash apply -q --index "$2" >/dev/null 2>&1 || git -C "$1" stash apply -q "$2" >/dev/null 2>&1 ||
+    echo "Could not put the changes back. They are safe: git -C $(printf '%q' "$1") stash apply $2" >&2
 }
 
 # Sum of du -sk over the paths on stdin, in KB (used by lib/disk.sh).

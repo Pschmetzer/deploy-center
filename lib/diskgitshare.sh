@@ -34,6 +34,8 @@ disk_gitshare_one() {  # <check clone> <scan clone>: 0 shared, 1 left as it was 
   local d="$1" src="$2" alt="$1/.git/objects/info/alternates"
   git -C "$d" fsck --connectivity-only >/dev/null 2>&1 || { echo "git-share: $d fails fsck already; left alone"; return 1; }
   git -C "$src" fsck --connectivity-only >/dev/null 2>&1 || { echo "git-share: $src fails fsck; left alone"; return 1; }
+  # The scan clone's gc must not drop an object the check clone borrows.
+  git -C "$src" config gc.pruneExpire never || { echo "git-share: $src could not be told to keep its objects; left alone"; return 1; }
   mkdir -p "$d/.git/objects/info"
   printf '%s\n' "$(cd "$src/.git/objects" && pwd -P)" > "$alt"
   if git -C "$d" repack -a -d -l -q >/dev/null 2>&1 && git -C "$d" fsck --connectivity-only >/dev/null 2>&1; then return 0; fi
@@ -64,9 +66,10 @@ disk_gitshare_main() {
     done 3<<<"$l"
   fi
   after="$(disk_free_kb)"
+  local freed=$(( ${after:-0} - ${before:-0} )); [ "$freed" -ge 0 ] || freed=0
   ! declare -F journal_add >/dev/null || journal_add "disk" "git-share" "ok" "$ok of $n clones share" >/dev/null 2>&1 || true
-  if [ "${json:-0}" = 1 ]; then jq -nc --argjson n "$n" --argjson ok "$ok" --argjson fd "$(( after - before ))" '{deleted:true, id:"git-share", count:$n, shared:$ok, freedKB:$fd}'
-  else echo "git-share: $ok of $n clones now share their history, $(disk_gb "$(( after - before ))") GB freed, $(disk_gb "$after") GB free now."; fi
+  if [ "${json:-0}" = 1 ]; then jq -nc --argjson n "$n" --argjson ok "$ok" --argjson fd "$freed" '{deleted:true, id:"git-share", count:$n, shared:$ok, freedKB:$fd}'
+  else echo "git-share: $ok of $n clones now share their history, $(disk_gb "$freed") GB freed, $(disk_gb "$after") GB free now."; fi
 }
 disk_gitshare_kb_gb() { awk -v k="${1:-0}" 'BEGIN{printf "%.1f", k/1048576}'; }
 

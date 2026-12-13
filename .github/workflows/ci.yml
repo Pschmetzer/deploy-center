@@ -150,6 +150,8 @@ jobs:
           scripts/check-bash32.sh
       - name: CLI round 12 B tests (http, hooks, watch, verify, completion, release)
         run: bash tests/cli-r12b-tests.sh
+      - name: CLI round 33 tests
+        run: bash tests/cli-r33-tests.sh
       - name: CLI round 15 tests (locale, team window, exit codes, masking)
         run: bash tests/cli-r15-tests.sh
       - name: Insights tests (timeline, recovery, when)
@@ -406,6 +408,8 @@ jobs:
         run: bash tests/cli-fixes-tests.sh
       - name: CLI round 12 B tests
         run: bash tests/cli-r12b-tests.sh
+      - name: CLI round 33 tests
+        run: bash tests/cli-r33-tests.sh
       - name: CLI round 15 tests
         run: bash tests/cli-r15-tests.sh
       - name: Insights tests

@@ -1,0 +1,81 @@
+#!/bin/bash
+# Retiring and finding Claude worktrees (lib/diskworktrees.sh, lib/clean.sh): what must not be lost. Temp repos and
+# a fake lsof only. Run: tests/disk-worktree-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+exec </dev/null
+fails=0
+ok()   { echo "ok   $1"; }
+fail() { echo "FAIL $1: $2"; fails=$((fails+1)); }
+expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
+
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+tmp="$(cd "$tmp" && pwd -P)"
+export HOME="$tmp/home" DEPLOYS_CONFIG="$tmp/config" NO_COLOR=1 GIT_CONFIG_NOSYSTEM=1
+mkdir -p "$HOME/code" "$DEPLOYS_CONFIG" "$tmp/bin"
+printf '#!/bin/bash\necho p1\necho "n%s/elsewhere"\n' "$tmp" > "$tmp/bin/lsof"; chmod +x "$tmp/bin/lsof"
+export PATH="$tmp/bin:$PATH"
+export CONFIG_DIR="$DEPLOYS_CONFIG" DISK_DIR="$DEPLOYS_CONFIG/disk"
+export DEPLOYS_CLAUDE_SESSIONS_DIR="$tmp/sessions"
+. lib/clean.sh; . lib/diskworktrees.sh
+disk_transcript_days() { echo 14; }
+printf '{"roots":["%s/code"]}\n' "$HOME" > "$CONFIG_DIR/clean.json"
+git config --global user.email t@example.invalid; git config --global user.name t; git config --global init.defaultBranch main
+
+repo="$HOME/code/app"; git init -q "$repo"
+printf 'secret.env\nbig.bin\n' > "$repo/.gitignore"; echo one > "$repo/a"; git -C "$repo" add -A; git -C "$repo" commit -qm one
+wt() { git -C "$repo" worktree add -q -b "$1" "$repo/.claude/worktrees/$1"; echo "$repo/.claude/worktrees/$1"; }
+echo mine > "$repo/a"; git -C "$repo" stash push -q -m "the user's own"
+
+# Too many ignored files: the worktree stays with its changes.
+w="$(wt big)"; echo two > "$w/a"; echo new > "$w/u"; dd if=/dev/zero of="$w/big.bin" bs=1048576 count=52 2>/dev/null
+disk_retire_worktree "$w" "$repo" >/dev/null 2>&1; rc=$?
+expect "too big: fails and keeps the changes" "$rc $(cat "$w/a") $(cat "$w/u")" "1 two new"
+
+# git refuses to remove it: the changes come back.
+w="$(wt stays)"; echo two > "$w/a"; echo new > "$w/u"
+git() { case " $* " in *" worktree remove "*) return 1 ;; esac; command git "$@"; }
+disk_retire_worktree "$w" "$repo" >/dev/null 2>&1; rc=$?
+unset -f git
+expect "remove fails: the changes come back" "$rc $(cat "$w/a") $(cat "$w/u")" "1 two new"
+
+# It goes: the backup holds the changes and the ignored file, the user's stash stays.
+w="$(wt goes)"; echo three > "$w/a"; echo new > "$w/u"; echo key > "$w/secret.env"
+disk_retire_worktree "$w" "$repo" >/dev/null 2>&1; rc=$?
+expect "retire: gone" "$rc $([ -e "$w" ] && echo there || echo gone)" "0 gone"
+expect "retire: ignored file copied" "$(cat "$DISK_DIR/backup/app-goes/secret.env")" key
+expect "retire: changes in the backup ref" "$(git -C "$repo" show refs/deploy-center/backup/app-goes:a) $(git -C "$repo" show 'refs/deploy-center/backup/app-goes^3:u')" "three new"
+expect "retire: only the user's stash is left" "$(git -C "$repo" stash list | wc -l | tr -d ' ') $(git -C "$repo" stash list | grep -c "the user's own")" "1 1"
+
+# Sessions: a broken file hides nothing, and a session in a subfolder protects the worktree.
+old() { find "$@" -exec touch -h -t 202001010000 {} + 2>/dev/null; }
+w="$(wt held)"; mkdir -p "$w/sub" "$tmp/sessions/a"
+echo 'not json' > "$tmp/sessions/a/local_0.json"
+printf '{"cwd":"%s/sub","isArchived":false}\n' "$w" > "$tmp/sessions/a/local_1.json"
+old "$w" "$repo/.git/worktrees/held"
+expect "session in a subfolder: kept" "$(disk_old_worktrees | grep '/held' | cut -f1,2)" "$(printf 'keep\tsession')"
+printf '#!/bin/bash\nexit 0\n' > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"; hash -r
+git -C "$repo" update-ref refs/remotes/origin/main HEAD
+expect "session: not a finished worktree" "$(disk_done_worktrees | grep -c '/held')" 0
+rm "$tmp/sessions/a/local_1.json"
+expect "no session: finished" "$(disk_done_worktrees | grep -c '/held')" 1
+
+# lsof fails: no worktree is offered.
+printf '#!/bin/bash\nexit 1\n' > "$tmp/bin/lsof"
+expect "lsof fails: nothing finished" "$(disk_done_worktrees 2>/dev/null)" ""
+expect "lsof fails: nothing old" "$(disk_old_worktrees 2>/dev/null)" ""
+
+# A file deep inside with a non-ASCII name counts as recent use.
+w="$(wt deep)"; mkdir -p "$w/d"; echo x > "$w/d/ü.txt"; old "$w" "$repo/.git/worktrees/deep"
+touch "$w/d/ü.txt"; touch -t 202001010000 "$w/d"
+expect "non-ASCII change: recent" "$(clean_recent "$w" 2 && echo recent || echo idle)" recent
+
+# Sizes add up over several du runs.
+mkdir -p "$tmp/du"; (cd "$tmp/du" && for i in 1 2; do dd if=/dev/zero of="f$i" bs=1024 count=100 2>/dev/null; done)
+printf '#!/bin/bash\n/usr/bin/xargs -n 2 "$@"\n' > "$tmp/bin/xargs"; chmod +x "$tmp/bin/xargs"; hash -r
+printf '#!/bin/bash\nshift\nfor f; do printf "100\\t%%s\\n" "$f"; done\necho "$(( $# * 100 ))	total"\n' > "$tmp/bin/du"; chmod +x "$tmp/bin/du"; hash -r
+expect "du: every total counts" "$(cd "$tmp/du" && printf 'f1\0f2\0f1\0f2\0' | disk_du0_kb)" 400
+rm "$tmp/bin/xargs" "$tmp/bin/du"; hash -r
+
+[ "$fails" -eq 0 ] && echo "All disk worktree tests passed." || { echo "$fails failed"; exit 1; }
