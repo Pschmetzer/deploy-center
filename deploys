@@ -1132,6 +1132,7 @@ with_heads() {
 
 
 declare -F remember_names >/dev/null || remember_names() { cat >/dev/null; }   # without lib/names.sh: no names kept
+declare -F resolve_service >/dev/null || resolve_service() { SVC_ID="$3"; }   # without lib/names.sh: ids only
 # `deploys <p> json`: the provider's list, with the branch heads and the rule above.
 provider_json() {
   local p="$1" list; list="$("${p}_json")" || exit 1
@@ -3031,11 +3032,12 @@ safe_arg() {
 }
 # A project name as the commands take it: "p:name" is checked without its "p:". Amplify's ids are
 # <appId>/<branch> and go to the aws CLI as two values, never into a URL path: for amplify (an
-# "amplify:" name, or `deploys amplify <verb>`) one / between two safe parts is accepted.
+# "amplify:" name, or `deploys amplify <verb>`) one / between two safe parts is accepted, and so for
+# Northflank's and Railway's "project/service".
 safe_name() {  # safe_name <name> [<platform>]
   local n="$1" p="${2:-}"
   case "$n" in *:*) if is_provider "${n%%:*}"; then p="${n%%:*}"; n="${n#*:}"; fi ;; esac
-  if [ "$p" = amplify ] && [[ "$n" == ?*/?* ]] && [[ "${n#*/}" != */* ]]; then safe_arg "${n%%/*}"; safe_arg "${n#*/}"; return; fi
+  if [[ "$p" =~ ^(amplify|northflank|railway)$ ]] && [[ "$n" == ?*/?* ]] && [[ "${n#*/}" != */* ]]; then safe_arg "${n%%/*}"; safe_arg "${n#*/}"; return; fi
   safe_arg "$n"
 }
 check_args() {  # check_args [--platform <p>] <args...>: every value that is not an option
@@ -3231,13 +3233,16 @@ provider_cmd() {
   elif [ -z "$verb" ]; then sed -n '2,/^$/p' "$SELF" | sed 's/^# \{0,1\}//'; exit 1
   else die "$(meta_str "$p" label) has no command \"$asked\". Its commands: $(provider_verbs "$p")"; fi
   # Production starts wait for the deploy window (docs/SAFE-DEPLOY.md); a forced one is journaled.
+  local name="${1:-}" # the window, locks and journal go by the name as given; only the provider gets the id
+  case "$verb" in deploy|deploy_json) [[ " $* " == *" --preview "* ]] || freeze_check "$name" ;; esac
+  resolve_service "$p" "$verb" "$name"; [ $# = 0 ] || set -- "$SVC_ID" "${@:2}"
   case "$verb" in
-    deploy|deploy_json) [[ " $* " == *" --preview "* ]] || freeze_check "${1:-}"
+    deploy|deploy_json)
       if [ -n "${frozen:-}" ]; then
         # The start runs in its own shell with set -e, so the journal can say whether it happened.
         local src=0
         set +e; ( set -e; "$fn" "$@" ); src=$?; set -e
-        if [ "$src" = 0 ]; then journal_forced "$p" "${1:-}"; else journal_forced "$p" "${1:-}" failed; fi
+        if [ "$src" = 0 ]; then journal_forced "$p" "$name"; else journal_forced "$p" "$name" failed; fi
         return "$src"
       fi ;;
   esac
@@ -3245,8 +3250,8 @@ provider_cmd() {
     rollback|cancel)
       local prc=0 jr=rollback jd="Rolled back"; [ "$verb" = cancel ] && { jr=cancelled; jd="Cancelled"; }
       "$fn" "$@" || prc=$?
-      if [ "$prc" = 0 ]; then journal_cli "$p" "${1:-}" "$jr" "$jd from the terminal${2:+ ($2)}"
-      else journal_cli "$p" "${1:-}" failed "$verb failed from the terminal"; fi
+      if [ "$prc" = 0 ]; then journal_cli "$p" "$name" "$jr" "$jd from the terminal${2:+ ($2)}"
+      else journal_cli "$p" "$name" failed "$verb failed from the terminal"; fi
       return "$prc" ;;
   esac
   "$fn" "$@"

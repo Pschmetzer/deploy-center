@@ -124,16 +124,16 @@ struct DiskCleanView: View {
                         DisclosureGroup {
                             ForEach(Array(row.items.enumerated()), id: \.offset) { _, i in
                                 HStack {
-                                    Text(DiskMapText.short(i.path)).font(.callout).lineLimit(1).truncationMode(.middle).help(i.what)
+                                    Text(Demo.path(DiskMapText.short(i.path))).font(.callout).lineLimit(1).truncationMode(.middle).help(Demo.text(i.what))
                                     Spacer()
                                     Text(Self.gb(i.kb)).monospacedDigit()
                                     Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: i.path)]) } label: { Image(systemName: "magnifyingglass") }
                                         .buttonStyle(.borderless).help(L("Show in Finder", "Im Finder zeigen"))
-                                        .accessibilityLabel(L("Show \((i.path as NSString).lastPathComponent) in Finder", "\((i.path as NSString).lastPathComponent) im Finder zeigen"))
+                                        .accessibilityLabel(L("Show \(Demo.file((i.path as NSString).lastPathComponent)) in Finder", "\(Demo.file((i.path as NSString).lastPathComponent)) im Finder zeigen"))
                                 }
                             }
                         } label: {
-                            HStack { Text(row.name); Spacer(); Text("\(row.items.count)").foregroundStyle(.secondary); Text(Self.gb(row.kb)).monospacedDigit().frame(width: 80, alignment: .trailing) }
+                            HStack { Text(Demo.mask(row.name)); Spacer(); Text("\(row.items.count)").foregroundStyle(.secondary); Text(Self.gb(row.kb)).monospacedDigit().frame(width: 80, alignment: .trailing) }
                         }
                     }
                 }
