@@ -33,5 +33,5 @@ Status: **PR** = umgesetzt, **offen** = noch nicht.
 18. MCP `deploys_logs`: Parameter `grep`. Beleg: Schema ohne `grep`. Status: PR (`feat/cli33-mcp-logs-param`).
 19. MCP `deploys_list`: Filter `repo`. Beleg: `FILTER_PROPS` kennt `platform`, `query`, `limit`. Status: PR (`feat/cli33-mcp-list-param`).
 20. `docs/CLI.de.md` nennt die Auswertungen des Journals nicht (`besttime`, `buildtimes`, `slo`, `trend` …). Status: PR (`docs/cli33-de-1`).
-21. `docs/CLI.de.md` nennt die Befehle rund um diesen Mac nicht (`disk`, `clean`, `repos`, `perf`, `control`, `speed` …). Status: offen.
+21. `docs/CLI.de.md` nennt die Befehle rund um diesen Mac nicht (`disk`, `clean`, `repos`, `perf`, `control`, `speed` …). Status: PR (`docs/cli33-de-2`).
 22. `docs/CLI.de.md` nennt die Befehle rund um Claude, Plan und Einrichtung nicht (`ai`, `scan`, `check`, `nightly`, `tasks`, `jobs` …). Status: offen.

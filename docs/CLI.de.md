@@ -191,6 +191,24 @@ deploys merges [--days 14] [--owner <o>] # gemergte Pull Requests pro Tag je Own
 deploys journal-check [--limit 50]       # das Journal Zeile für Zeile prüfen: kaputt, in der Zukunft, unbekannt, doppelt
 ```
 
+## Rund um diesen Mac
+
+Was etwas ändert oder löscht, zeigt ohne `--yes` nur, was es tun würde.
+
+```bash
+deploys disk [--refresh]                 # wohin der Speicherplatz geht; disk free [--yes] leert Caches, die wiederkommen
+deploys disk large | apps | idle         # die größten Dateien, die Apps, ungenutzte Ordner mit Lösch-Empfehlung
+deploys clean [--worktrees] [--yes]      # Platz in alten Worktrees freigeben (ohne --yes nur ein Bericht)
+deploys repos status | sync [--yes] | unpushed | stranded   # Checkouts auf origin/main, liegen gebliebene Arbeit (REPOS.md)
+deploys perf status|gate|brake|clean     # wie voll der Mac ist; schwere Befehle zurückhalten (PERF.md)
+deploys local-sessions [--json]          # Claude-Code-Sitzungen auf diesem Mac, gleichzeitig gestartete und doppelte
+deploys desktop-sessions [--json|close]  # Claude-Desktop-Sitzungen: fertig, aber noch offen; close beendet sie mit --yes
+deploys control list|send|abort|clean    # hängende Sitzungen finden, eine Nachricht schicken, einen hängenden Test beenden
+deploys sessions [--hours 6]             # Claude-Cloud-Sitzungen auf GitHub: gemergt, wartend, festgefahren
+deploys speed on|off|status              # Turbo für einen PR-Rückstand (standardmäßig aus)
+deploys worktree-deps <Worktree>         # ein Worktree bekommt node_modules des Haupt-Checkouts als APFS-Klon (macOS)
+```
+
 ## Autoship: wer freigeben darf
 
 Ein Muster in `autoship.json` wie `Approved-by: release-bot` ist nur Text in der Commit-Nachricht: **jeder mit
