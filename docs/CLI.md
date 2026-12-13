@@ -113,6 +113,7 @@ deploys repos unpushed [--json]               # local branches whose commits are
 deploys repos status --only needs-hand        # one state only; --name <repo> for one checkout
 deploys repos last [--json] | repos schedule on|off|status   # the last result; every 30 minutes and at login
 deploys streak [--days 90] [--project <name>] [--json]   # deploys in a row without a failure per project: now and longest (from the journal; reads only)
+deploys wrapped [--year 2026] [--markdown] [--json]   # the year in deploys, from the journal: how many went live, failed and were rolled back, the project shipped most, the busiest day, month and weekday, the fastest and slowest build, the build time in all, the longest run without a failure, the first and the last deploy (local dates; the current year without --year). The Mac app copies it from the journal's Markdown menu. Reads only
 deploys note <project> "text"           # one line in the journal (result `note`, 200 characters); it shows in `timeline`. A text that looks like a secret is refused. Touches no platform.
 deploys when [--days 90] [--by weekday|hour] [--json]   # on which weekday or hour of the day your deploys failed more often (UTC); a slot needs 5 tries to count
 deploys list --format tsv               # platform, project, auto or manual, last state: tabs, no header, for scripts without jq
