@@ -40,6 +40,9 @@ func insightsAppTests(_ expect: (String, Any, Any) -> Void) {
         expect("forecast: over", ls[0].over ?? 0, 10.0)
         expect("forecast: no budget no warning", CostForecast.warning(ls[1]) == nil, true)
         expect("forecast: warning", CostForecast.warning(ls[0]) != nil, true)
+        let cheapOver = CostForecast.shown((1...7).map { CostForecast.Line(name: "p\($0)", month: Double(10 - $0), budget: $0 == 7 ? 1 : nil) })
+        expect("forecast: over budget first", cheapOver.map(\.name).first ?? "", "p7")
+        expect("forecast: six lines", cheapOver.count, 6)
     } else { expect("forecast: costs decode", false, true) }
     let simJSON = #"{"days":30,"projects":[{"platform":"vercel","name":"shop","pushes":60,"avgBuildMinutes":2},{"platform":"render","name":"api","pushes":30,"avgBuildMinutes":4},{"platform":"vercel","name":"noprice","pushes":5}]}"#
     if let r = try? JSONDecoder().decode(SimulateReport.self, from: Data(simJSON.utf8)) {

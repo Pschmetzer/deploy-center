@@ -31,6 +31,8 @@ struct PeriodReport {
     /// Builds auto-deploy off skipped in the period (pushes that did not build), and their price when known.
     var skippedBuilds = 0
     var savedUsd: Double?
+    /// An older script lists only the newest 20 skipped pushes of a project: the count is then a floor.
+    var skippedAtLeast = false
 
     var buildMinutes: Double { buildSeconds / 60 }
     var previousBuildMinutes: Double { previousBuildSeconds / 60 }
@@ -69,19 +71,35 @@ struct PeriodReport {
             by[k] = pr
         }
         r.projects = by.values.sorted { $0.deploys != $1.deploys ? $0.deploys > $1.deploys : ($0.failed != $1.failed ? $0.failed > $1.failed : $0.name < $1.name) }
-        if let ledger { (r.skippedBuilds, r.savedUsd) = saved(ledger, from: r.since, to: now) }
+        if let ledger {
+            (r.skippedBuilds, r.savedUsd) = saved(ledger, from: r.since, to: now)
+            r.skippedAtLeast = floor(ledger, from: r.since)
+        }
         return r
     }
 
-    /// The pushes the ledger lists as skipped on a day inside [from, to], priced by each project's price per build
-    /// (nil when a project with skipped pushes has no price: a partial sum would look like the whole).
-    nonisolated static func saved(_ ledger: LedgerReport, from: Date, to: Date) -> (Int, Double?) {
+    /// Whether pushes of the period may be missing: only a capped list, and all of it inside the period.
+    nonisolated static func floor(_ ledger: LedgerReport, from: Date) -> Bool {
+        let a = day(from)
+        return ledger.projects.contains { r in
+            r.skippedDays.isEmpty && r.skipped > Double(r.skippedPushes.count) && r.skippedPushes.allSatisfy { $0.day >= a }
+        }
+    }
+
+    nonisolated static func day(_ d: Date) -> String {
         let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "yyyy-MM-dd"
-        let a = f.string(from: from), b = f.string(from: to)
+        return f.string(from: d)
+    }
+
+    /// The pushes the ledger counts as skipped on a day inside [from, to], priced by each project's price per build
+    /// (nil when a project with skipped pushes has no price: a partial sum would look like the whole).
+    nonisolated static func saved(_ ledger: LedgerReport, from: Date, to: Date) -> (Int, Double?) {
+        let a = day(from), b = day(to)
         var n = 0, usd: Double? = 0
         for row in ledger.projects {
-            let k = row.skippedPushes.filter { $0.day >= a && $0.day <= b }.count
+            let k = row.skippedDays.isEmpty ? row.skippedPushes.filter { $0.day >= a && $0.day <= b }.count
+                : row.skippedDays.filter { $0.day >= a && $0.day <= b }.reduce(0) { $0 + $1.n }
             guard k > 0 else { continue }
             n += k
             if let p = row.usdPerBuild, let u = usd { usd = u + p * Double(k) } else { usd = nil }
@@ -133,8 +151,9 @@ struct ReportView: View {
     @AppStorage("demoMode") private var demoMode = false
     @State private var entries: [JournalEntry] = []
     @State private var error: String?
-
-    private var report: PeriodReport { PeriodReport.make(entries, days: days, ledger: savings.ledger) }
+    /// Made once per change, in the background: it reads the whole history.
+    @State private var report: PeriodReport?
+    private var inputs: String { "\(days)|\(entries.count)|\(entries.last?.id ?? "")|\(savings.ledgerAt?.timeIntervalSince1970 ?? 0)|\(savings.ledger != nil)|\(loaded)" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -149,21 +168,35 @@ struct ReportView: View {
                     Stepper(value: $customDays, in: 1...366) { Text(customDays == 1 ? L("1 day", "1 Tag") : L("\(customDays) days", "\(customDays) Tage")).monospacedDigit() }
                 }
                 Spacer()
-                Button(L("Export CSV …", "CSV exportieren …")) { exportCSV() }.disabled(report.projects.isEmpty)
-                Button(L("Export JSON …", "JSON exportieren …")) { save(report.json(mask: Demo.mask), type: .json, ext: "json") }
-                Button(L("Export PDF …", "PDF exportieren …")) { exportPDF() }
+                Button(L("Export CSV …", "CSV exportieren …")) { exportCSV() }.disabled(report?.projects.isEmpty ?? true)
+                Button(L("Export JSON …", "JSON exportieren …")) { if let r = report { save(r.json(mask: Demo.mask), type: .json, ext: "json") } }.disabled(report == nil)
+                Button(L("Export PDF …", "PDF exportieren …")) { exportPDF() }.disabled(report == nil)
             }.padding(12)
             Divider()
-            ScrollView { ReportBody(report: report).padding(16) }
+            ScrollView {
+                if let report { ReportBody(report: report).padding(16) }
+                else { ProgressView().controlSize(.small).padding(24).frame(maxWidth: .infinity) }
+            }
             if let error { ErrorText(error).padding(.horizontal, 16).padding(.bottom, 10) }
         }
         .frame(minWidth: 560, minHeight: 480)
         .onAppear { reload() }
         .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in reload() }
         .task { if savings.ledger == nil { await savings.loadLedger() } }
+        .task(id: inputs) {
+            let list = entries, n = days, ledger = savings.ledger
+            let made = await Task.detached(priority: .userInitiated) { PeriodReport.make(list, days: n, ledger: ledger) }.value
+            if !Task.isCancelled, loaded { report = made }
+        }
     }
 
-    private func reload() { entries = Journal.load(limit: .max) }
+    @State private var loaded = false
+    private func reload() {
+        Task {
+            entries = await Task.detached(priority: .userInitiated) { Journal.load(limit: .max) }.value
+            loaded = true
+        }
+    }
 
     private var fileStem: String {
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
@@ -179,10 +212,10 @@ struct ReportView: View {
         catch { self.error = L("Could not save: \(error.localizedDescription)", "Konnte nicht speichern: \(error.localizedDescription)") }
     }
 
-    private func exportCSV() { save(Data(report.csv(mask: Demo.mask).utf8), type: .commaSeparatedText, ext: "csv") }
+    private func exportCSV() { if let r = report { save(Data(r.csv(mask: Demo.mask).utf8), type: .commaSeparatedText, ext: "csv") } }
 
     @MainActor private func exportPDF() {
-        guard let data = ReportPDF.make(report) else { error = L("The PDF could not be made.", "Das PDF ließ sich nicht erstellen."); return }
+        guard let r = report, let data = ReportPDF.make(r) else { error = L("The PDF could not be made.", "Das PDF ließ sich nicht erstellen."); return }
         save(data, type: .pdf, ext: "pdf")
     }
 }
@@ -193,15 +226,20 @@ enum ReportPDF {
     @MainActor static func make(_ report: PeriodReport) -> Data? {
         let r = ImageRenderer(content: ReportBody(report: report, printed: true).padding(32).frame(width: PDFPaging.pageWidth).background(Color.white).environment(\.colorScheme, .light))
         let data = NSMutableData()
+        let blank = blankRows(r.cgImage)
         r.render { size, draw in
             guard let consumer = CGDataConsumer(data: data as CFMutableData) else { return }
             var box = CGRect(x: 0, y: 0, width: PDFPaging.pageWidth, height: PDFPaging.pageHeight)
             guard let ctx = CGContext(consumer: consumer, mediaBox: &box, nil) else { return }
-            for page in 0..<PDFPaging.pageCount(contentHeight: size.height) {
+            let margin = PDFPaging.margin, total = Int(size.height.rounded(.up))
+            let starts = PDFPaging.starts(height: total, page: Int(PDFPaging.pageHeight - 2 * margin), blank: blank)
+            for (page, start) in starts.enumerated() {
+                let end = page + 1 < starts.count ? starts[page + 1] : total
                 ctx.beginPDFPage(nil)
                 ctx.saveGState()
-                ctx.clip(to: box)
-                ctx.translateBy(x: 0, y: PDFPaging.shift(page: page, contentHeight: size.height))
+                ctx.clip(to: CGRect(x: 0, y: PDFPaging.pageHeight - margin - CGFloat(end - start), width: PDFPaging.pageWidth, height: CGFloat(end - start)))
+                // The page's top margin shows the content's row `start`.
+                ctx.translateBy(x: 0, y: PDFPaging.pageHeight - margin - size.height + CGFloat(start))
                 draw(ctx)
                 ctx.restoreGState()
                 ctx.endPDFPage()
@@ -210,11 +248,38 @@ enum ReportPDF {
         }
         return data.length > 0 ? data as Data : nil
     }
+
+    /// The rows of the picture (top first, one per point at scale 1) that are plain white: a page may end there.
+    static func blankRows(_ image: CGImage?) -> [Bool] {
+        guard let image else { return [] }
+        let w = image.width, h = image.height
+        var px = [UInt8](repeating: 0, count: w * h)
+        let drawn = px.withUnsafeMutableBytes { b -> Bool in
+            guard let c = CGContext(data: b.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
+                                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard drawn else { return [] }
+        return (0..<h).map { y in px[(y * w)..<((y + 1) * w)].allSatisfy { $0 > 250 } }
+    }
 }
 
 /// A4 in points, and how a tall content is cut into pages.
 enum PDFPaging {
     static let pageWidth: CGFloat = 595, pageHeight: CGFloat = 842
+    static let margin: CGFloat = 32
+    /// Where each page starts in the content: at the last blank row that fits on the page before it
+    /// (looked for in its lower half), else after a full page.
+    static func starts(height: Int, page: Int, blank: [Bool]) -> [Int] {
+        var out = [0]
+        while page > 1, let s = out.last, height - s > page {
+            var y = s + page
+            while y > s + page / 2, !(y < blank.count && blank[y]) { y -= 1 }
+            out.append(y > s + page / 2 ? y : s + page)
+        }
+        return out
+    }
     static func pageCount(contentHeight: CGFloat) -> Int { max(1, Int((contentHeight / pageHeight).rounded(.up))) }
     /// The upward shift of the content's drawing space for `page` (0 = first): page 0 shows the content's
     /// top, so the content's bottom edge lies below the page and later pages pull the content up.
@@ -257,7 +322,7 @@ struct ReportBody: View {
                 tile(L("Build minutes", "Build-Minuten"), Self.mins(report.buildMinutes),
                      report.previousBuildMinutes > 0 ? L("\(Self.mins(report.previousBuildMinutes)) before", "\(Self.mins(report.previousBuildMinutes)) davor") : nil)
                 tile(L("Saved", "Gespart"), savedText,
-                     report.skippedBuilds > 0 ? L("\(report.skippedBuilds) \(report.skippedBuilds == 1 ? "build" : "builds") skipped", "\(report.skippedBuilds) \(report.skippedBuilds == 1 ? "Build" : "Builds") übersprungen") : nil)
+                     report.skippedBuilds > 0 ? (report.skippedAtLeast ? "≥ " : "") + L("\(plural(report.skippedBuilds, "build", "builds")) skipped", "\(plural(report.skippedBuilds, "Build", "Builds")) übersprungen") : nil)
             }
             if !report.slowest.isEmpty {
                 section(L("Slowest builds", "Langsamste Builds"))
@@ -267,7 +332,7 @@ struct ReportBody: View {
                         Text(Demo.mask(b.name)).fontWeight(.medium)
                         Text(b.platform).foregroundStyle(.secondary)
                         Spacer()
-                        Text(b.at, format: .dateTime.day().month().hour().minute()).foregroundStyle(.secondary)
+                        Text(b.at.formatted(Date.FormatStyle.dateTime.day().month().hour().minute().locale(uiLocale))).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -300,7 +365,7 @@ struct ReportBody: View {
 
     private var savedText: String {
         if let u = report.savedUsd { return SavingsFormat.usdShort(u) }
-        return report.skippedBuilds > 0 ? "\(report.skippedBuilds)" : "–"
+        return report.skippedBuilds > 0 ? (report.skippedAtLeast ? "≥ " : "") + L(plural(report.skippedBuilds, "build", "builds"), plural(report.skippedBuilds, "Build", "Builds")) : "–"
     }
 
     private func delta(_ now: Int, _ before: Int) -> String? {

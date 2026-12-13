@@ -38,8 +38,8 @@ enum JournalStats {
         /// From a failure to the next good deploy of the same project, median, in seconds.
         let restoreMedian: Double?
     }
-    /// The days of the window `[end - days, end]` that the journal really covers: it keeps the last 500 entries
-    /// only, so with many deploys it starts later than the window and "per week" must not divide by days it lacks.
+    /// The days of the window `[end - days, end]` that the history really covers: a young one starts
+    /// later than the window, and "per week" must not divide by days it lacks.
     nonisolated static func coveredDays(_ days: Int, oldest: Date?, end: Date) -> Int {
         guard let oldest, days > 0 else { return days }
         let start = max(oldest, end.addingTimeInterval(-Double(days) * 86400))
@@ -127,7 +127,7 @@ enum JournalStats {
         let o = outcomes(list)
         guard !o.isEmpty else { return nil }
         let failed = o.filter { $0.kind == .failed }.count, back = o.filter { $0.kind == .rollback }.count
-        var parts = [L("\(o.count) deploys", "\(o.count) Deploys"), L("\(failed) failed", "\(failed) fehlgeschlagen")]
+        var parts = [L("\(plural(o.count, "deploy", "deploys"))", "\(plural(o.count, "Deploy", "Deploys"))"), L("\(failed) failed", "\(failed) fehlgeschlagen")]
         if back > 0 { parts.append(L("\(back) rolled back", "\(back) zurückgerollt")) }
         let slow = o.compactMap { e in e.seconds.map { (e.name, $0) } }.max { $0.1 < $1.1 }
         if let slow, slow.1 >= 60 { parts.append(L("slowest \(Demo.mask(slow.0)) \(Int(slow.1) / 60) min", "am längsten \(Demo.mask(slow.0)) \(Int(slow.1) / 60) min")) }
@@ -149,7 +149,7 @@ enum JournalStats {
     nonisolated static func monthReport(_ list: [JournalEntry], month: Date = Date(), calendar: Calendar = .current, mask: (String) -> String = { $0 }) -> String {
         let mine = list.filter { calendar.isDate($0.at, equalTo: month, toGranularity: .month) }
         let o = outcomes(mine)
-        let title = month.formatted(.dateTime.month(.wide).year())
+        let title = month.formatted(Date.FormatStyle.dateTime.month(.wide).year().locale(uiLocale))
         var lines = ["# " + L("Deploys in \(title)", "Deploys im \(title)"), ""]
         lines.append("- " + L("Deploys: \(o.count)", "Deploys: \(o.count)"))
         lines.append("- " + L("Failed: \(o.filter { $0.kind == .failed }.count)", "Fehlgeschlagen: \(o.filter { $0.kind == .failed }.count)"))
@@ -280,8 +280,8 @@ struct JournalStatsView: View {
                             .fill((f > 0 ? Color.red : Color.accentColor).opacity(n == 0 ? 0.06 : 0.2 + 0.8 * Double(n) / Double(top)))
                             .frame(width: 56, height: 18)
                             .overlay(Text(n == 0 ? "" : (f > 0 ? "\(n)·\(f)✕" : "\(n)")).font(.caption2.monospacedDigit()))   // failures as a mark, not only red (IDEEN-11 240)
-                            .help(L("\(n) deploys, \(f) failed", "\(n) Deploys, \(f) fehlgeschlagen"))
-                            .accessibilityLabel(names.weekdaySymbols[w - 1] + " \(["0–6", "6–12", "12–18", "18–24"][b]): " + L("\(n) deploys, \(f) failed", "\(n) Deploys, \(f) fehlgeschlagen"))
+                            .help(L("\(plural(n, "deploy", "deploys")), \(f) failed", "\(plural(n, "Deploy", "Deploys")), \(f) fehlgeschlagen"))
+                            .accessibilityLabel(names.weekdaySymbols[w - 1] + " \(["0–6", "6–12", "12–18", "18–24"][b]): " + L("\(plural(n, "deploy", "deploys")), \(f) failed", "\(plural(n, "Deploy", "Deploys")), \(f) fehlgeschlagen"))
                     }
                 }
             }
