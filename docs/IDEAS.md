@@ -274,6 +274,7 @@ Built end to end (CLI command, Mac app, tests, docs), one pull request each. `[x
 - [x] `deploys pr-lead <repo>#<n>`: one pull request's way from opened to merged to live on each project, with the waits in between, for a retro on why something took long. **S** (#1289)
 - [x] `deploys cost-per-pr`: build minutes and cost behind each pull request from the journal (seconds split over the PRs a build took along); top five in the Costs sheet. **M** (#1293)
 - [x] `deploys quiet-projects [--days 60]`: projects nobody deployed or changed for that long, with their monthly cost where the host says, as candidates to pause or delete (reads only). **S** (already there: `deploys idle`)
+- [x] `deploys link-check`: broken links of each production site's home page and sitemap, logins and rate limits apart; the palette copies them. **M**
 - [x] `deploys page-weight`: bytes each production home page ships (HTML, JS, CSS), kept per run with the live commit, growth since the last and the first; the palette measures. **M**
 - [x] `deploys site-check`: the four site checks in one run, one line each (the terminal twin of the "Site checks" card). **S**
 - [x] `deploys redirect-check`: http→https and the www/apex twin of each custom domain lead to one address; the app's "Site checks" card runs it with dns, seo and headers. **S**
