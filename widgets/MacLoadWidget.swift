@@ -39,7 +39,8 @@ struct MacLoadWidgetView: View {
         Group {
             if let s = entry.snap {
                 MacLoadContent(snap: s, mac: s.today?.current(at: entry.date)?.mac,
-                               control: s.today?.current(at: entry.date)?.control, date: entry.date, family: family)
+                               control: s.today?.current(at: entry.date)?.control, fullInDays: s.autopilot?.diskFullInDays,
+                               date: entry.date, family: family)
             } else {
                 NoSnapshotView(problem: entry.problem)
             }
@@ -53,6 +54,7 @@ struct MacLoadWidgetView: View {
 /// Words and colours of the Mac's state, shared by the sizes and VoiceOver.
 struct MacLoadText {
     let w: Words
+    func fullIn(_ days: Int) -> String { w("full in \(days) days", "voll in \(days) Tagen") }
     func level(_ l: String) -> String {
         switch l { case "green": w("Load green", "Last grün"); case "yellow": w("Load yellow", "Last gelb"); default: w("Load red", "Last rot") }
     }
@@ -97,6 +99,7 @@ struct MacLoadContent: View {
     let snap: DeploySnapshot
     let mac: DeploySnapshot.Today.Mac?
     var control: DeploySnapshot.Today.Control? = nil
+    var fullInDays: Int? = nil
     let date: Date
     let family: WidgetFamily
     @Environment(\.words) private var w
@@ -130,7 +133,7 @@ struct MacLoadContent: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(t.spoken(mac, at: date) + (t.sessions(control).map { " " + $0 + "." } ?? "") + (snap.demo ? w(" Demo data.", " Demodaten.") : ""))
+        .accessibilityLabel(t.spoken(mac, at: date) + (fullInDays.map { " " + t.fullIn($0) + "." } ?? "") + (t.sessions(control).map { " " + $0 + "." } ?? "") + (snap.demo ? w(" Demo data.", " Demodaten.") : ""))
     }
 
     private func num(_ n: Int?) -> String { n.map(String.init) ?? "–" }
@@ -144,7 +147,7 @@ struct MacLoadContent: View {
             Text(w("GB free", "GB frei")).font(.caption.weight(.medium)).lineLimit(1)
         }
         if let d = m?.diskFreeGB {
-            Text(w("\(d) GB disk free", "\(d) GB Platte frei")).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+            Text(w("\(d) GB disk free", "\(d) GB Platte frei") + (fullInDays.map { " · " + t.fullIn($0) } ?? "")).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
         }
         if let th = m?.thermal, let c = t.thermalColor(th) {
             // Yellow and orange text in the darker orange of warnText, for contrast; red as it is.
@@ -165,7 +168,7 @@ struct MacLoadContent: View {
                 TodayTile(title: w("Memory", "Speicher"), icon: "memorychip", tint: t.levelColor(m?.level),
                           value: num(m?.freeGB), unit: w("GB free", "GB frei"), parts: [])
                 TodayTile(title: w("Disk", "Platte"), icon: "internaldrive", tint: .gray,
-                          value: num(m?.diskFreeGB), unit: w("GB free", "GB frei"), parts: [])
+                          value: num(m?.diskFreeGB), unit: w("GB free", "GB frei"), parts: fullInDays.map { [(t.fullIn($0), $0 < 7 ? Color.orange : nil)] } ?? [])
             }
             GridRow {
                 TodayTile(title: w("Heat", "Wärme"), icon: "thermometer.medium", tint: t.thermalColor(m?.thermal) ?? .green,

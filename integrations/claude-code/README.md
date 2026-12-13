@@ -46,7 +46,7 @@ shows what it loaded. More in [docs/CLAUDE-CODE.md](../../docs/CLAUDE-CODE.md).
 | Command | `/deploy-center:deploys-rollback <project>` | Shows the last deploys, asks "Roll back … ? (yes/no)", and rolls back only on yes. |
 | Subagent | `ship-reviewer` | Read-only: plan, notes and risk per project, then ship now / check first / wait. Never deploys. |
 | Hook | PostToolUse on `git push` | One line after Claude pushes, for example `3 commits waiting on app-web: deploy when ready (deploys changed)`. |
-| Hook | PreToolUse on a deploy | When Claude is about to run `deploys deploy`, `deploys deploy-changed --yes` or `deploys rollback`, the user is asked first, with the risk and the deploy window in the question. [Details](#before-a-deploy-and-after-a-failure) |
+| Hook | PreToolUse on a deploy | When Claude is about to run `deploys deploy`, `deploys deploy-changed --yes`, `deploys rollback` or another `deploys` command that changes something, the user is asked first; for a deploy with the risk and the deploy window in the question. [Details](#before-a-deploy-and-after-a-failure) |
 | Hook | PostToolUseFailure on a deploy | After a failed deploy, one line that points Claude to `/deploy-center:deploys-diagnose <project>`. Runs nothing itself. |
 | Command | `/deploy-center:deploys-sessions` | Lists the Claude Code sessions on this Mac (`deploys control list`) and says which are stuck. Changes nothing; ends a hung call only after your yes. Needs `session_control`. |
 | Subagent | `session-watch` | Read-only check of stuck sessions. It proposes a message or an end of a hung call; it ends nothing without your yes. |
@@ -91,7 +91,7 @@ Two more hooks, both read-only, both on by default and each with its own switch.
 
 - [`scripts/before-deploy.sh`](scripts/before-deploy.sh) (PreToolUse, Bash) finds a command that starts a deploy or a
   rollback through `deploys` (also behind `cd dir &&`, `bash -c`, and a platform word as in `deploys vercel deploy web`;
-  `--dry-run` and `deploys deploy-changed` without `--yes` are not deploys). It answers **ask**: Claude Code shows its
+  `deploys deploy --dry-run`, `deploys rollback --dry-run` and `deploys deploy-changed` without `--yes` are not deploys). It answers **ask**: Claude Code shows its
   permission question, and the text names the project, `Risk: yellow (a lockfile changed).` from `deploys risk` and
   `Deploy window: closed (…)` from `deploys window`. It never answers *allow* and never *deny*, so your own permission
   rules stay as they are; it only makes sure a person sees the question. It waits at most `DEPLOYS_HOOK_TIMEOUT`
@@ -99,10 +99,12 @@ Two more hooks, both read-only, both on by default and each with its own switch.
   `deploy_gate` or `DEPLOYS_DEPLOY_GATE=off`. The command is read word by word, so wrappers (`command`, `env`,
   `nohup`, `time`, `sudo`, `xargs`, `eval`), an option with a value (`deploys --config x deploy web`), `(…)` and `{ …; }`,
   `for`/`if` bodies and an unreadable program (`$D deploy web`, `$(which deploys) deploy web`) are all asked about. A
-  second class asks before a command **switches a safeguard off**: `autodeploy allow`, `prepare run --yes`, `cancel`,
-  `ignore`, `freeze clear|remove`, `guard schedule off`, and a write (`sed -i`, `>`, `tee`, `mv`, `rm`) to
-  `~/.config/deploys/{window,rules,ignored,overrides,vercel-repos,schedule}.json`.
-  It also asks before a command sets one of the MCP server's write rules or this gate (`DEPLOYS_MCP_ALLOW_DEPLOY`,
+  second class asks before every other command that `deploys readonly` would refuse, also as `deploys <platform> <verb>`:
+  `autodeploy allow`, `freeze clear|remove`, `ignore`, `unlock`, `limit <p> off`, `guard schedule off`, `cancel`, `autodeploy-on|off`, `verify` without `--no-rollback` (it may roll back), `autoship run --yes`,
+  `prs run --yes`, `prepare run`, `guard`, `autofix`, `schedule`, `tasks` and so on, and `readonly off`. Commands that
+  only read (`list`, `status`) and the dry runs the CLI honours pass. It also asks before a write (`sed -i`, `>`, `tee`, `mv`, `rm`) to
+  `~/.config/deploys/{window,rules,ignored,overrides,vercel-repos,schedule}.json`,
+  and before a command sets one of the MCP server's write rules or this gate (`DEPLOYS_MCP_ALLOW_DEPLOY`,
   `DEPLOYS_MCP_CONFIRM`, `DEPLOYS_MCP_MAX_DEPLOYS`, `DEPLOYS_MCP_MAX_PER_HOUR`, `DEPLOYS_MCP_ALLOW_PROJECTS`,
   `DEPLOYS_MCP_ALLOW_REPOS`, `DEPLOYS_DEPLOY_GATE`), as in `claude mcp add -e DEPLOYS_MCP_CONFIRM=client` or `export`:
   with `DEPLOYS_MCP_CONFIRM=client` the server would deploy without asking the human.
