@@ -123,6 +123,15 @@ speed_blocker() {
   since="$(stat -f %B "$l/pid" 2>/dev/null || stat -c %W "$l/pid" 2>/dev/null || echo 0)"
   jq -nc --argjson p "$pid" --argjson s "${since:-0}" '{by: "prs", pid: $p, since: $s}'
 }
+# Whether the pass <pid> is inside a step that must not be cut off: a merge, a push or a deploy below it.
+speed_in_step() {  # speed_in_step <pid>
+  ps -axo pid=,ppid=,command= 2>/dev/null | awk -v root="$1" '
+    { p = $1; par[p] = $2; $1 = ""; $2 = ""; cmd[p] = $0 }
+    END { for (p in par) { q = par[p]; h = 0; while (q > 1 && q != root && h++ < 30) q = par[q]
+            if (q == root && cmd[p] ~ /gh pr (merge|update-branch)|git .* push( |$)|git push|deploys (deploy|deploy-changed)( |$)/) f = 1 }
+          exit !f }'
+}
+
 # speed_kick: start the speed job now: a normal pass that holds the lock is ended (its work is kept: what it merged is
 # merged), then launchd starts a tick at once. Called by `speed on` and the app's "Start now".
 speed_kick() {
@@ -132,6 +141,8 @@ speed_kick() {
     pid="$(jq -r .pid <<<"$b")"
     if [ -n "${DEPLOYS_TESTING:-}" ]; then echo "speed: would end the normal pass $pid"
     else
+      # Up to two minutes for the merge, push or deploy under way to finish.
+      for i in $(seq 1 120); do speed_in_step "$pid" || break; sleep 1; done
       pkill -TERM -P "$pid" 2>/dev/null || true; kill -TERM "$pid" 2>/dev/null || true
       for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
       echo "speed: ended the normal pass of deploys prs that held the lock (pid $pid)."

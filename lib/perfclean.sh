@@ -18,7 +18,7 @@
 # Chrome (/Applications/Google Chrome.app), Xcode.
 # The agent only reports (dry run) unless it was installed with --clean; `perf clean --yes` stops them by hand.
 
-PERF_PROTECT_RE='Claude\.app|claude-code/|/\.local/bin/claude|Docker|com\.docker|postgres|mysqld|mariadb|redis|mongod|/Applications/Google Chrome\.app|/Applications/Chromium\.app|Xcode\.app|launchd'
+PERF_PROTECT_RE='Claude\.app|claude-code/|/\.local/bin/claude|Docker|com\.docker|postgres|mysqld|mariadb|redis|mongod|/Applications/Google Chrome\.app|/Applications/Chromium\.app|Xcode\.app|(^|/)xcodebuild( |$)|launchd'
 PERF_LABEL="${DEPLOYS_PERF_LABEL:-app.deploycenter.perf}"
 
 perf_log() { mkdir -p "$PERF_DIR" 2>/dev/null; printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$PERF_DIR/clean.log" 2>/dev/null || true; }
@@ -167,6 +167,7 @@ perf_reap_list() {
       P[pid] = f6[2]; AGE[pid] = secs(f6[3]); R[pid] = f6[4]; ST[pid] = f6[5]; CPU[pid] = secs(f6[6]); TTY[pid] = f6[7]; A[pid] = a
       order[++n] = pid; C[pid] = cls(a); kids[f6[2]] = kids[f6[2]] " " pid }
     function tree(p,   k, m, i) { list = list "," p; mb += R[p]; m = split(kids[p], k, " "); for (i = 1; i <= m; i++) tree(k[i]) }
+    function tcpu(p,   k, m, i, s) { s = CPU[p]; m = split(kids[p], k, " "); for (i = 1; i <= m; i++) s += tcpu(k[i]); return s }
     function lim(x, floor) { x = x * f; return x < floor ? floor : x }
     END { split(c, L, " "); lim1 = lim(L[1], 15); np = split(per, pc, ","); for (i = 1; i <= np; i++) { split(pc[i], kv, "="); PER[kv[1]] = kv[2] }
       for (j = 1; j <= n; j++) { p = order[j]; k = C[p]; if (k == "" || A[p] ~ prot || ST[p] ~ /T/) continue
@@ -177,9 +178,10 @@ perf_reap_list() {
           if (A[q] ~ /claude-code\/[^ ]*\/claude( |$)|\/\.local\/bin\/claude( |$)/) live = 1; q = P[q]; h++ }
         if (up || bad) continue
         # CPU progress: same process (start within 5 s), cpu seconds unchanged since OT
-        start = now - AGE[p]; last = now
-        if ((p in OS) && OS[p] - start < 6 && start - OS[p] < 6 && CPU[p] - OC[p] < 1) last = OT[p]
-        printf "%s\t%d\t%s\t%d\n", p, start, CPU[p], last > cpuf
+        # the whole tree: an idle vitest or tsc parent with busy workers still works
+        start = now - AGE[p]; last = now; tc = tcpu(p)
+        if ((p in OS) && OS[p] - start < 6 && start - OS[p] < 6 && tc - OC[p] < 1 && OC[p] - tc < 1) last = OT[p]
+        printf "%s\t%d\t%.2f\t%d\n", p, start, tc, last > cpuf
         stall = (now - last >= L[3] * 60 && R[p] / 1024 >= L[4])
         v = "ok"; auto = 0; why = ""; orph = (P[p] == 1)
         # the command, for reap.perCommand (its hard limit): lint, verify, tsc, eslint, next build ...
@@ -192,7 +194,7 @@ perf_reap_list() {
           else if (AGE[p] > lim1 * 60 && stall) { v = "hang"; auto = 1; why = "over " int(lim1) " min without CPU progress" } }
         else if (k == "testbrowser") {
           if (orph && AGE[p] > 1800) { v = "orphan"; auto = 1; why = "its test run is gone" }
-          else if (a !~ /--headed|--ui|PWDEBUG/ && AGE[p] > lim(60, 5) * 60 && stall) { v = "hang"; why = "no CPU progress" } }
+          else if (A[p] !~ /--headed|--ui|PWDEBUG/ && AGE[p] > lim(60, 5) * 60 && stall) { v = "hang"; why = "no CPU progress" } }
         else if (k == "mcp") { if (orph && AGE[p] > 600) { v = "orphan"; auto = 1; why = "its session is gone" } }
         else if (k == "npmexec") { if (orph && AGE[p] > 1800) { v = "orphan"; auto = 1; why = "its session is gone" } }
         else if (k == "devserver" && TTY[p] ~ /^\?+$/ && !live && AGE[p] > L[5] * 60) {
@@ -203,12 +205,14 @@ perf_reap_list() {
   [ ! -f "$cpu.new" ] || mv -f "$cpu.new" "$cpu"
   [ -n "$rows" ] || { echo '[]'; return 0; }
   roots="$(printf '%s\n' "$rows" | awk -F'\t' '$3 != "ok" || $2 == "check" {print $1}' | tr '\n' ',' | sed 's/,$//')"
-  printf '%s\n' "$rows" | jq -Rsc --arg cwds "$( [ -z "$roots" ] || perf_src reapcwd lsof -a -d cwd -p "$roots" -Fpn | awk '/^p/ {p = substr($0, 2)} /^n/ {print p "\t" substr($0, 2)}')" '
+  printf '%s\n' "$rows" | jq -Rsc --arg sess "$(perf_session_cwds 2>/dev/null | tr '\n' '\t')" --arg cwds "$( [ -z "$roots" ] || perf_src reapcwd lsof -a -d cwd -p "$roots" -Fpn | awk '/^p/ {p = substr($0, 2)} /^n/ {print p "\t" substr($0, 2)}')" '
     ($cwds | split("\n") | map(select(length > 0) | split("\t") | {(.[0]): .[1]}) | add // {}) as $cwd
     | [split("\n")[] | select(length > 0) | split("\t")
        | {pid:(.[0] | tonumber), class:.[1], verdict:.[2], auto:(.[3] == "1"), reason:.[4], ageS:(.[5] | tonumber), mb:(.[6] | tonumber),
           pids:(.[7] | split(",") | map(tonumber)), args:.[8], key:.[9]}
-       | .folder = ($cwd[.pid | tostring] // null)] | sort_by(-.mb)'
+       | .folder = ($cwd[.pid | tostring] // null)
+       # a session whose folder the process itself works in still wants it, whatever its arguments say
+       | .folder as $f | if .verdict == "useless" and $f != null and ($sess | split("\t") | any(. != "" and (($f + "/") | startswith(. + "/")))) then .verdict = "ok" | .reason = "" else . end] | sort_by(-.mb)'
 }
 
 # perf_reap_main [--dry-run|--yes] [--pid N] [--all] [--quiet] [--notify]: stop what the agent may stop (verdict with
@@ -274,6 +278,9 @@ perf_tick_main() {
   perf_history_add "$snap"
   mkdir -p "$PERF_DIR"; echo "$snap" > "$PERF_DIR/status.json.$$" && mv -f "$PERF_DIR/status.json.$$" "$PERF_DIR/status.json"
   lvl="$(jq -r .level <<<"$snap")"
+  # A gap (restart, the agent paused): "red since" from before says nothing about now.
+  local seen; seen="$(cat "$PERF_DIR/last-tick" 2>/dev/null || true)"; echo "$now" > "$PERF_DIR/last-tick"
+  [[ "$seen" =~ ^[0-9]+$ ]] && [ $(( now - seen )) -le 600 ] || rm -f "$PERF_DIR/red-since"
   if [ "$lvl" = red ]; then
     [ -f "$PERF_DIR/red-since" ] || echo "$now" > "$PERF_DIR/red-since"
     since="$(cat "$PERF_DIR/red-since")"; last="$(cat "$PERF_DIR/last-notify" 2>/dev/null || echo 0)"
@@ -296,6 +303,7 @@ perf_tick_main() {
   ! declare -F perf_finished_tick >/dev/null || perf_finished_tick || true
   ! declare -F disk_tick >/dev/null || disk_tick || true
   [ ! -f "$(perf_relief_file)" ] || perf_relief_resume >/dev/null || true
+  ! declare -F log_rotate >/dev/null || [ -z "$(find "$PERF_DIR/clean.log" -size +1024k 2>/dev/null)" ] || mv -f "$PERF_DIR/clean.log" "$PERF_DIR/clean.log.1"
   declare -F perf_caches >/dev/null && perf_caches measure >/dev/null 2>&1 &
   lastc="$(cat "$PERF_DIR/last-clean" 2>/dev/null || echo 0)"
   if [ $(( now - lastc )) -ge 600 ]; then
