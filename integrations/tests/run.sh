@@ -767,6 +767,38 @@ else
   skip "fzf: a pick prints platform:name" "fzf is not installed"
 fi
 
+# --- rofi / dmenu menus ---
+# The rofi mode answers with rows ("label\0info\x1f..."); --menu runs a stand-in menu that picks by word.
+rr() { DEPLOYS="$fz/deploys" DEPLOYS_ROFI_QUIET=1 "$@" | tr '\000\037' '|^'; }
+rm -f "$fz/calls"
+expect "rofi: the first list is the projects, failed first" "$(rr rofi/deploys-rofi.sh | sed -n '4,5p')" "✗ shop-api  render  failed|info^project	render:shop-api
+⚙ docs-web  vercel  building|info^project	vercel:docs-web"
+contains "rofi: a project leads to its actions" "$(ROFI_RETV=1 ROFI_INFO="project	vercel:shop-web" rr rofi/deploys-rofi.sh x)" "Deploy to production …|info^action	vercel:shop-web	deploy"
+expect "rofi: deploy asks again, No first" "$(ROFI_RETV=1 ROFI_INFO="action	vercel:shop-web	deploy" rr rofi/deploys-rofi.sh x | sed -n '4,5p' | cut -d'|' -f1)" "No, do not deploy
+Yes, deploy shop-web (vercel) to production now"
+ROFI_RETV=1 ROFI_INFO="confirm	vercel:shop-web	no" rr rofi/deploys-rofi.sh x >/dev/null
+expect "rofi: no starts nothing" "$([ -f "$fz/calls" ] && cat "$fz/calls")" ""
+ROFI_RETV=1 ROFI_INFO="confirm	vercel:shop-web	yes" rr rofi/deploys-rofi.sh x >/dev/null
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$fz/calls" ] && break; sleep 0.2; done
+expect "rofi: yes runs the host's deploy" "$(cat "$fz/calls" 2>/dev/null)" "vercel deploy shop-web"
+contains "rofi: the menus in German" "$(ROFI_RETV=1 ROFI_INFO="project	vercel:shop-web" DEPLOYS_LANG=de rr rofi/deploys-rofi.sh x)" "In Produktion deployen …"
+cat > "$fz/menu" <<'SH'
+#!/bin/bash
+n=$(cat "$MENU_STATE" 2>/dev/null || echo 0); n=$((n+1)); echo "$n" > "$MENU_STATE"
+w=$(printf '%s\n' $MENU_PICKS | sed -n "${n}p")
+[ -n "$w" ] || exit 1
+grep -m1 -F -- "$w"
+SH
+chmod +x "$fz/menu"
+rm -f "$fz/calls" "$fz/mst"
+MENU_PICKS="shop-web Deploy No" MENU_STATE="$fz/mst" DEPLOYS_MENU="$fz/menu" rr rofi/deploys-rofi.sh --menu >/dev/null 2>&1
+expect "rofi --menu: No starts nothing" "$([ -f "$fz/calls" ] && cat "$fz/calls")" ""
+rm -f "$fz/mst"
+MENU_PICKS="shop-web Deploy Yes" MENU_STATE="$fz/mst" DEPLOYS_MENU="$fz/menu" rr rofi/deploys-rofi.sh --menu >/dev/null 2>&1
+expect "rofi --menu: Yes runs the host's deploy" "$(cat "$fz/calls" 2>/dev/null)" "vercel deploy shop-web"
+expect "rofi: without deploys-fzf.sh it says where to get it" "$(DEPLOYS="$fz/deploys" DEPLOYS_ROFI_QUIET=1 DEPLOYS_FZF_SCRIPT="$fz/no-such-script" rofi/deploys-rofi.sh --menu 2>&1; echo "rc=$?")" "deploys-rofi: deploys-fzf.sh was not found. Copy integrations/fzf/deploys-fzf.sh next to this script.
+rc=127"
+
 # --- SwiftBar / xbar plugin ---
 sb="$(LANG=en_US.UTF-8 swiftbar/deploys.5m.sh)"
 expect "swiftbar: the title counts what waits" "$(head -1 <<<"$sb")" "⏳2"
