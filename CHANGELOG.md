@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Building and releasing: `release.sh --finish` completes appcast, cask and formula after a public release, resumes a waiting notarization, never overwrites a release it cannot read as a draft, requires the Shortcuts metadata and writes the file size; `build.sh` ships only the MCP server's production packages, builds app and widgets at once, shares module and Sparkle caches, and `--fast` skips optimizing; the appcast is sorted by version; docs tables and code blocks have names screen readers can tell apart.
+
 - Docs (German): local session thresholds, figures, stopped sessions and the auto-archive warning; the performance gate, hook, Docker, settings and test-browser parts; the automatic rescue limits. The German pages are summaries where marked and point to the English page for the rest.
 - Docs: CONTRIBUTING and AGENTS name `scripts/ci-local.sh` as the gate (GitHub Actions is off); the Sparkle key export and the appcast resume steps are written; the speed mode, troubleshooting, glossary, auto-deploy and calendar import (`deploys freeze import`) pages match the code.
 - Docs: SECURITY, the security model, FAQ, README and UNINSTALL now list every launchd job with its off command, the PR upkeep and speed-mode deploys, Claude accounts (`claude-profiles/`), the status-page and hook status requests, and how to remove the perf hook by hand; `scripts/bump.sh` rewrites the manual page.
