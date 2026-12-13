@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app, speed mode: the capsule reads "21 open · 0 merged/h", names why nothing gets through and stays clickable; an unreadable status says so; the live window reads only new journal lines in the background, counts the whole day and moves on at midnight.
 - Mac app, settings: an unreadable schedule or job list says so with "Try again" instead of "Off" or endless loading; the switching job shows a spinner; Claude status says "checking" before it knows; autofix hand-overs show "10 of N" and the error.
 - Mac app, session control: notices due during a pause or quiet hours come afterwards; one key warning for "send to all", its text kept as a draft; ⌘↩ sends; one Notifications menu; filter reset on an empty list; feedback on top; "1 h 59 min" and days.
 - Mac app, scheduled tasks: "Also after a failed deploy" is stored only on Save; tasks can be imported (preview, switched off, nothing overwritten); Cancel keeps a block's text as a draft; off-grid minutes show; waiting for a token can be cancelled; Save says what is missing.
