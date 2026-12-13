@@ -16,4 +16,8 @@ func suite_ui_c33_money() {
     expect("bundled: PRs and the builds that took them", "\(bundle?.prs ?? 0) \(bundle?.builds ?? 0)", "3 1")
     expect("why expensive: nothing without a build", "\(CostExtras.why(builds: 0, minutes: 3) == nil) \(CostExtras.why(builds: 2, minutes: nil) != nil)", "true true")
     expect("month rest: days after today", CostExtras.rest(today: "2026-12-29", daysInMonth: 31).joined(separator: ","), "2026-12-30,2026-12-31")
+    var c = a; c.repo = "acme/shop"
+    expect("report owners: from the repo, filtered", "\(ReportOwners.all([a, c])) \(ReportOwners.filter([a, c], owner: "acme").count)", "[\"acme\"] 1")
+    let due = ReportAuto.due(weekly: true, monthly: true, done: { _ in nil }, now: now, calendar: cal)
+    expect("auto report: week and month, once", "\(due.map(\.days)) \(ReportAuto.due(weekly: true, monthly: false, done: { _ in due.first?.stamp }, now: now, calendar: cal).count)", "[7, 30] 0")
 }

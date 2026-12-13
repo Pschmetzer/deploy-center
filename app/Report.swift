@@ -134,7 +134,10 @@ struct ReportView: View {
     @State private var entries: [JournalEntry] = []
     @State private var error: String?
 
-    private var report: PeriodReport { PeriodReport.make(entries, days: days, ledger: savings.ledger) }
+    /// "" = everyone.
+    @State private var owner = ""
+    // The savings are not split by owner: left out while one is picked.
+    private var report: PeriodReport { PeriodReport.make(ReportOwners.filter(entries, owner: owner), days: days, ledger: owner.isEmpty ? savings.ledger : nil) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -148,6 +151,12 @@ struct ReportView: View {
                 if choice == 0 {
                     Stepper(value: $customDays, in: 1...366) { Text(customDays == 1 ? L("1 day", "1 Tag") : L("\(customDays) days", "\(customDays) Tage")).monospacedDigit() }
                 }
+                if ReportOwners.all(entries).count > 1 {
+                    Picker(L("Owner", "Besitzer"), selection: $owner) {
+                        Text(L("Everyone", "Alle")).tag("")
+                        ForEach(ReportOwners.all(entries), id: \.self) { o in Text(Demo.mask(o)).tag(o) }
+                    }.fixedSize()
+                }
                 Spacer()
                 Button(L("Export CSV …", "CSV exportieren …")) { exportCSV() }.disabled(report.projects.isEmpty)
                 Button(L("Export JSON …", "JSON exportieren …")) { save(report.json(mask: Demo.mask), type: .json, ext: "json") }
@@ -156,6 +165,7 @@ struct ReportView: View {
             Divider()
             ScrollView { ReportBody(report: report).padding(16) }
             if let error { ErrorText(error).padding(.horizontal, 16).padding(.bottom, 10) }
+            ReportAutoBar().padding(.horizontal, 16).padding(.bottom, 10)
         }
         .frame(minWidth: 560, minHeight: 480)
         .onAppear { reload() }
