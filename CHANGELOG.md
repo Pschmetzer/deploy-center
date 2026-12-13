@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Website: the home page lists the repo security checks (workflows, branch protection, scanning alerts, bot pull requests, repo hygiene).
+- `deploys repo-check`: the seven checks of your repos in one run (security alerts, scanning, branch protection, Actions, runtimes, hygiene, bot pull requests); "Check the repos" in the Mac app's command palette copies the result as Markdown.
 - `deploys scan-alerts` in MCP (`deploys_scan_alerts`, read-only; the secret itself is never read) and the GitHub repo security guide.
 - `deploys sitemap-check` in MCP (`deploys_sitemap_check`), Raycast and VS Code (a Sitemap row in the site checks), the site-check guide and the home page.
 - `deploys scan-alerts`: the open secret-scanning and code-scanning alerts of your repos, leaked secrets first (the secret itself is never read); also a card in Settings → Platforms.
