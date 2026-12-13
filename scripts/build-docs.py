@@ -314,7 +314,7 @@ class Converter:
                 i += 1
                 cls = f' class="language-{lang}"' if lang else ""
                 label = f' data-lang="{lang}"' if lang and lang != "text" else ""
-                out.append(f'<div class="code"{label}><pre tabindex="0" role="region" aria-label="Code example"><code{cls}>{html.escape(chr(10).join(body), quote=False)}</code></pre></div>')
+                out.append(f'<div class="code"{label}><pre tabindex="0" role="region" aria-label="{html.escape(self.region_name("Code example"))}"><code{cls}>{html.escape(chr(10).join(body), quote=False)}</code></pre></div>')
                 continue
             m = re.match(r"^(#{1,6}) +(.*?)\s*#*\s*$", line)
             if m:
@@ -363,10 +363,19 @@ class Converter:
             self.h1 = text
             return ""  # the page template prints the H1
         hid = slugify(text, self.seen)
+        self.section = text
         if level in (2, 3):
             self.headings.append((level, hid, text))
         return (f'<h{level} id="{hid}">{self.inline(md)}'
                 f'<a class="anchor" href="#{hid}" aria-label="Link to section: {html.escape(text)}">#</a></h{level}>')
+
+    def region_name(self, kind):
+        """A landmark name of its own: the kind, the section it stands in, and a number when repeated."""
+        section = getattr(self, "section", None) or self.h1
+        name = f"{kind}: {section}" if section else kind
+        names = self.__dict__.setdefault("region_names", {})
+        names[name] = names.get(name, 0) + 1
+        return name if names[name] == 1 else f"{name} ({names[name]})"
 
     def table(self, rows):
         def cells(row):
@@ -379,14 +388,14 @@ class Converter:
         head, body = cells(rows[0]), [cells(r) for r in rows[1:]]
         head = [c.replace("\\|", "|") for c in head]
         body = [[c.replace("\\|", "|") for c in r] for r in body]
-        h = "".join(f"<th>{self.inline(c)}</th>" for c in head)
+        h = "".join(f'<th scope="col">{self.inline(c)}</th>' for c in head)
         # | | | has no header to show: then the first cell of a row is its header (WCAG 1.3.1)
         rowth = not any(head)
         b = "".join("<tr>" + "".join(
             f'<th scope="row">{self.inline(c)}</th>' if rowth and n == 0 else f"<td>{self.inline(c)}</td>"
             for n, c in enumerate(r)) + "</tr>" for r in body)
         thead = f"<thead><tr>{h}</tr></thead>" if not rowth else ""
-        return f'<div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>{thead}<tbody>{b}</tbody></table></div>'
+        return f'<div class="tablewrap" role="region" aria-label="{html.escape(self.region_name("Table"))}" tabindex="0"><table>{thead}<tbody>{b}</tbody></table></div>'
 
     def list_(self, lines, i):
         m = LIST_RE.match(lines[i])

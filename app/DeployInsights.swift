@@ -33,6 +33,16 @@ enum CleanupLog {
         }
     }
 
+    /// The app's own file, read again only when it changed: the card asks on every redraw.
+    nonisolated(unsafe) private static var cache: (stamp: Date?, list: [CleanupEntry])?
+    static func cached() -> [CleanupEntry] {
+        let stamp = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+        if let c = cache, c.stamp == stamp { return c.list }
+        let list = load()
+        cache = (stamp, list)
+        return list
+    }
+
     static func load(file: URL? = nil) -> [CleanupEntry] {
         guard let text = try? String(contentsOf: file ?? url, encoding: .utf8) else { return [] }
         let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
@@ -99,7 +109,7 @@ enum DiskWeekly {
 struct DiskInsightsCard: View {
     @ObservedObject var disk = DiskModel.shared
     var body: some View {
-        let month = CleanupLog.monthLine(CleanupLog.load())
+        let month = CleanupLog.monthLine(CleanupLog.cached())
         let cats = Dictionary((disk.report?.categories ?? []).map { ($0.id, $0.kb) }, uniquingKeysWith: max)
         let grew = DiskWeekly.changes(now: cats, snapshots: DiskWeekly.load())
         if month != nil || grew != nil {
@@ -192,6 +202,9 @@ enum TaskTriggers {
     static let lastKey = "taskFailureTriggersLast"
     static func last(_ d: UserDefaults = .standard) -> [String: Double] { d.dictionary(forKey: lastKey) as? [String: Double] ?? [:] }
 
+    /// Triggers being sent right now: a second failure meanwhile does not send them again.
+    @MainActor private static var sending: Set<String> = []
+
     /// Which tasks a failure of a project in `repo` fires: switched on, same repo (case-insensitive), not sent within the cooldown.
     nonisolated static func due(tasks: [(id: String, repo: String, on: Bool)], failedRepo: String?, enabled: Set<String>, last: [String: Double], now: Date = Date()) -> [String] {
         guard let r = failedRepo?.lowercased(), !r.isEmpty else { return [] }
@@ -213,13 +226,16 @@ enum TaskTriggers {
         Task {
             guard let st = try? await Tool.json(["tasks", "status", "--json"], as: TasksStatus.self, timeout: 30) else { return }
             let ids = due(tasks: st.tasks.map { ($0.id, $0.repo, $0.on ?? false) }, failedRepo: repo, enabled: on, last: last(d), now: now)
+                .filter { !sending.contains($0) }
             guard !ids.isEmpty else { return }
-            var l = last(d)
-            for id in ids { l[id] = now.timeIntervalSince1970 }
-            d.set(l, forKey: lastKey)
+            sending.formUnion(ids)
             for id in ids {
-                do { _ = try await Tool.run(["tasks", "run", id, "--yes"], timeout: 60) }
-                catch { Log.write("tasks: trigger \(id) failed (\(error.localizedDescription))") }
+                defer { sending.remove(id) }
+                do {
+                    _ = try await Tool.run(["tasks", "run", id, "--yes"], timeout: 60)
+                    // The pause starts only once the task went out: a failed start is tried at the next failure.
+                    var l = last(d); l[id] = now.timeIntervalSince1970; d.set(l, forKey: lastKey)
+                } catch { Log.write("tasks: trigger \(id) failed (\(error.localizedDescription))") }
             }
         }
     }

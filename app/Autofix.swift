@@ -126,8 +126,10 @@ struct AutofixSettings: View {
             }
 
             if let fires = status?.fires, !fires.isEmpty {
-                // The last ten only, newest first.
-                DisclosureGroup(L("Last hand-overs (\(fires.count))", "Letzte Übergaben (\(fires.count))")) {
+                // The last ten only, newest first; the title says so.
+                let shown = min(fires.count, 10)
+                DisclosureGroup(shown < fires.count ? L("Last hand-overs (\(shown) of \(fires.count))", "Letzte Übergaben (\(shown) von \(fires.count))")
+                                                    : L("Last hand-overs (\(fires.count))", "Letzte Übergaben (\(fires.count))")) {
                     ForEach(fires.sorted { $0.at > $1.at }.prefix(10)) { f in
                         HStack {
                             Text(uiDate(Date(timeIntervalSince1970: f.at), date: .abbreviated, time: .shortened))
@@ -137,6 +139,7 @@ struct AutofixSettings: View {
                             if f.status == "failed" { Image(systemName: "xmark.octagon.fill").foregroundStyle(.red).accessibilityHidden(true) }
                             if f.tries > 1 { Text(L("\(f.tries). try", "\(f.tries). Versuch")).foregroundStyle(.secondary) }
                             Text(Self.label(f)).foregroundStyle(f.status == "failed" ? Color.dangerText : Color.secondary)
+                                .help(f.error.map { Demo.scrub(LogTools.maskSecrets($0), items: items) } ?? "")
                             if let n = f.prNumber, let s = f.prUrl, let url = URL(string: s), !Demo.on {
                                 Button("PR #\(n)") { SafeLink.open(url) }.buttonStyle(.link)
                             }

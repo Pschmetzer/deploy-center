@@ -87,11 +87,16 @@ def main(argv=None):
         S + "edSignature": a.signature,
     })
 
-    # Newest first: right after the channel's own fields.
+    # Highest version first (a hotfix of an older line goes below the newer ones), so --keep drops the oldest.
+    def version_key(el):
+        return [int(n) for n in re.findall(r"\d+", el.findtext(S + "version") or "")]
+
     first = next((i for i, el in enumerate(channel) if el.tag == "item"), len(channel))
-    channel.insert(first, item)
-    for extra in channel.findall("item")[a.keep:]:
-        channel.remove(extra)
+    items = channel.findall("item")
+    for old in items:
+        channel.remove(old)
+    for offset, el in enumerate(sorted([item] + items, key=version_key, reverse=True)[:a.keep]):
+        channel.insert(first + offset, el)
 
     ET.indent(tree, space="  ")
     tmp = a.appcast + ".tmp"
