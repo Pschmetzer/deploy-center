@@ -486,7 +486,8 @@ shasum -a 256 ~/Downloads/DeployCenter-*-universal.zip</pre><button type="button
     <li><b>What is waiting</b>Commits and merged PRs not live yet, per project and in total. <a href="/docs/numbers/">How it counts</a></li>
     <li><b>Preview and rollback</b>On the hosts that support them, from the row menu or <span class="kbd">⌘K</span>.</li>
     <li><b>Groups in order</b>Backend first, then frontend; each waits until the one before is live.</li>
-    <li><b>Readable build logs</b>Errors in red, errors only, jump to the first error, ANSI codes removed.</li>
+    <li><b>Readable build logs</b>Errors in red, errors only, jump to the first error, and what is new since the last good build. <a href="/guides/read-a-failed-build-log-quickly/">The guide</a></li>
+    <li><b>Search with operators</b><code>is:failed</code>, <code>is:migration</code>, <code>pr:42</code>, <code>host:render</code>, and saved searches. <a href="/guides/search-many-projects-with-operators/">The guide</a></li>
     <li><b>Snooze</b>Hide a waiting project for 6 hours up to a week (<code>deploys snooze</code>).</li>
     <li><b>Variables compared</b><code>deploys env-check</code> and <code>env-diff</code>: production next to preview, before a deploy fails on a missing key.</li>
     <li><b>Site checks</b>DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression, head tags, TLS versions, missing pages, security.txt, images, the sitemap and accessibility of the production sites in one run (<code>deploys site-check</code>). <a href="/guides/check-your-production-sites/">The guide</a></li>
