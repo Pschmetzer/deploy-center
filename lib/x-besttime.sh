@@ -34,7 +34,7 @@ besttime_from() {
        else ($wnow | split(" ")) as $p | ((($p[2] + "T" + $p[1] + ":00Z") | fromdateiso8601) - $now) as $d
          | ((($d / 900) | round) * 900) end) as $off
     | def closed($t): if $off == null then false
-        else (($t + $off) | {d: (strftime("%a") | ascii_downcase), h: strftime("%H:%M"), y: strftime("%Y-%m-%d")}) as $q
+        else (($t + $off + (($t | strflocaltime("%Y-%m-%dT%H:%M:%SZ") | fromdateiso8601) - $t) - (($now | strflocaltime("%Y-%m-%dT%H:%M:%SZ") | fromdateiso8601) - $now)) | {d: (strftime("%a") | ascii_downcase), h: strftime("%H:%M"), y: strftime("%Y-%m-%d")}) as $q
           | ($win | wat($q.d; $q.h; $q.y) | .denied) end;
       ($now / 86400 | floor) as $today
     | [ range(0; 15) as $o | $best[] | . as $s | ($today + $o) as $d | ($d * 86400 + $s.hour * 3600) as $at
@@ -71,6 +71,7 @@ x_besttime_main() {
   done
   [ "${#days}" -le 5 ] && [ "$days" -le 3650 ] || die "--days: 3650 at most"
   [ "${#min}" -le 6 ] || die "--min: too large"
+  local tz=""
   jf="$(journal_file)"; now="$(date +%s)"; [ -s "$jf" ] || jf=/dev/null
   if [ -f "$WINDOW" ]; then
     win="$(jq -c 'select(type == "object")' "$WINDOW" 2>/dev/null)" || win=""
@@ -80,7 +81,9 @@ x_besttime_main() {
       wnow="$(now_parts "$tz")"
     fi
   fi
-  out="$(besttime_from "$now" "$days" "$min" "$win" "$wnow" < "$jf")" || die "Could not read the journal"
+  # In the window's zone, so a slot after a clock change is read with that day's offset.
+  if [ -n "${tz:-}" ]; then out="$(TZ="$tz" besttime_from "$now" "$days" "$min" "$win" "$wnow" < "$jf")" || die "Could not read the journal"
+  else out="$(besttime_from "$now" "$days" "$min" "$win" "$wnow" < "$jf")" || die "Could not read the journal"; fi
   if [ "$next" = 1 ] && [ "${json:-0}" != 1 ]; then
     jq -r 'if .next then "\(.next.label) (\(.next.at))" elif (.best | length) > 0 then "no good slot in the next 15 days: the deploy window closes them" else "no good slot yet: not enough history" end' <<<"$out"
   elif [ "${json:-0}" = 1 ]; then jq . <<<"$out"

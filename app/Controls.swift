@@ -48,6 +48,16 @@ enum SafeLink {
     }
 }
 
+/// The main window: the one that is open comes to the front, only without one a new one is made.
+/// A `WindowGroup` would otherwise add a window on every `openWindow`.
+@MainActor enum MainWindowFront {
+    static var existing: NSWindow? { NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true && $0.canBecomeMain } }
+    static func bringUp(_ open: OpenWindowAction) {
+        NSApp.activate(ignoringOtherApps: true)
+        if let w = existing { w.deminiaturize(nil); w.makeKeyAndOrderFront(nil) } else { open(id: "main") }
+    }
+}
+
 /// Opens Settings when the store asks (Store.openSettings), for code that is not a view; also from
 /// the menu bar, where no main window may be open.
 /// The main window too, when a notification was clicked (Store.windowRequest).
@@ -62,7 +72,7 @@ struct OpensSettingsOnRequest: ViewModifier {
                 store.settingsRequest = nil
                 NSApp.activate(ignoringOtherApps: true); openSettings()
             }
-            .onChange(of: store.windowRequest) { openWindow(id: "main") }
+            .onChange(of: store.windowRequest) { MainWindowFront.bringUp(openWindow) }
     }
 }
 

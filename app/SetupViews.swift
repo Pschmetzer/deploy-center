@@ -6,13 +6,13 @@ import AppKit
 /// Opens Terminal with one of the few commands the setup screens offer (a `.command` file in the temp folder,
 /// so Terminal shows it running). Anything not on the list is refused: a setup screen never runs free text.
 enum TerminalRun {
-    static let allowed: Set<String> = ["vercel login", "brew install jq", "xcode-select --install", "npm i -g vercel", "npm i -g vercel@latest"]
+    static let allowed: Set<String> = ["vercel login", "brew install jq", "xcode-select --install", "npm i -g vercel", "npm i -g vercel@latest", "gh auth login", "claude login"]
     @discardableResult static func open(_ command: String) -> Bool {
         guard allowed.contains(command) else { return false }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("deploy-center-setup", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let file = dir.appendingPathComponent("setup-\(UUID().uuidString.prefix(8)).command")
-        let script = "#!/bin/zsh\nclear\necho '\(command)'\n\(command)\necho\necho 'Done. You can close this window and go back to Deploy Center.'\n"
+        let script = "#!/bin/zsh\nrm -f -- \"$0\"\nclear\necho '\(command)'\n\(command)\necho\necho 'Done. You can close this window and go back to Deploy Center.'\n"
         guard (try? script.write(to: file, atomically: true, encoding: .utf8)) != nil,
               (try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path)) != nil else { return false }
         NSWorkspace.shared.open([file], withApplicationAt: URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"),
@@ -24,6 +24,7 @@ enum TerminalRun {
 extension Store {
     /// Reads the access again; true when the check found nothing missing (`ok` says what counts as fine).
     func recheckSetup(_ ok: (Doctor) -> Bool) async -> Bool {
+        Tool.forgetSearchPath()
         await start()
         guard doctorError == nil, let d = doctor else { return false }
         return ok(d)
@@ -38,6 +39,8 @@ struct Setup: View {
     var details: String? = nil
     /// An extra link under the commands (Homebrew's site, say).
     var link: (String, URL)? = nil
+    /// "Back" to the list, where this screen was asked for and is not forced by a missing login.
+    var back: (() -> Void)? = nil
     /// Reads again; true when it is fine now.
     let retry: () async -> Bool
     @Environment(\.openWindow) private var openWindow
@@ -86,6 +89,7 @@ struct Setup: View {
                 .buttonStyle(.borderedProminent).disabled(checking)
                 if checking { ProgressView().controlSize(.small) }
             }
+            if let back { Button(L("Back to the list", "Zurück zur Liste"), action: back) }
             if let result { Text(result).font(.caption).foregroundStyle(.secondary).accessibilityLabel(result) }
             Button(L("Try with sample projects first", "Erst mit Beispielprojekten ausprobieren")) { openWindow(id: "sample") }.buttonStyle(.link)
             Text(ConnectNotes.readOnly).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -116,7 +120,7 @@ struct NothingConnectedView: View {
                         .accessibilityLabel(L("Set up \(p.rawValue)", "\(p.rawValue) einrichten"))
                     // Not the last one: with every platform off the window would have nothing to show.
                     Button(L("Don't use \(p.rawValue)", "\(p.rawValue) nicht verwenden")) {
-                        Task { _ = await store.setProvider(p.cli, on: false) }
+                        Task { await store.switchProvider(p.cli, on: false) }
                     }
                     .buttonStyle(.link).disabled(platforms.count < 2)
                     .help(L("Switches this platform off in Deploy Center. You can switch it on again in Settings.",
@@ -186,6 +190,7 @@ struct CheckingAccessView: View {
 struct RenderKeySetup: View {
     @ObservedObject var store: Store
     var onSaved: () -> Void = {}
+    var back: (() -> Void)? = nil
     @State private var key = ""
     @State private var error: String?
     @State private var saving = false
@@ -217,6 +222,7 @@ struct RenderKeySetup: View {
                     }
                 }.font(.caption)
             }
+            if let back { Button(L("Back to the list", "Zurück zur Liste"), action: back) }
             HStack {
                 // Offered only when the clipboard holds something that looks like a key; nothing is read otherwise.
                 if key.isEmpty, let clip = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines),

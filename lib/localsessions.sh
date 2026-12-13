@@ -167,7 +167,7 @@ lsess_snapshot() {
 lsess_changed() {
   local base
   { GIT_OPTIONAL_LOCKS=0 git -C "$1" -c core.quotePath=false status --porcelain -z --no-renames --untracked-files=all 2>/dev/null | tr '\0' '\n' | cut -c4-
-    base="$(git -C "$1" merge-base HEAD origin/HEAD 2>/dev/null || git -C "$1" merge-base HEAD origin/main 2>/dev/null)"
+    base="$(git -C "$1" merge-base HEAD origin/HEAD 2>/dev/null || git -C "$1" merge-base HEAD origin/main 2>/dev/null || git -C "$1" merge-base HEAD origin/master 2>/dev/null)"
     [ -z "$base" ] || git -C "$1" -c core.quotePath=false diff --name-only --no-renames "$base" HEAD 2>/dev/null
   } | sort -u
 }

@@ -43,13 +43,25 @@ extension Store {
         let hour = d.integer(forKey: "summaryHour")
         if hour > 0, cal.component(.hour, from: now) >= hour, d.string(forKey: "lastSummary") != localDay() {
             let day = localDay()
-            let today = Journal.load(limit: .max).filter { cal.isDate($0.at, inSameDayAs: now) }
-            if let line = JournalStats.summaryLine(today) {
-                Notify.remind(L("Today", "Heute"), line, id: "day-summary") { [weak self] sent in
-                    if sent { UserDefaults.standard.set(day, forKey: "lastSummary") } else { self?.summaryBlockedUntil = now.addingTimeInterval(900) }
-                }
-            } else { d.set(day, forKey: "lastSummary") }
+            // Held while the journal is read off the main thread, so a second call does not send twice.
+            summaryBlockedUntil = now.addingTimeInterval(60)
+            Task {
+                let today = await Task.detached { Journal.load(limit: .max) }.value.filter { cal.isDate($0.at, inSameDayAs: now) }
+                summaryBlockedUntil = .distantPast
+                if let line = JournalStats.summaryLine(today) {
+                    Notify.remind(L("Today", "Heute"), line, id: "day-summary") { [weak self] sent in
+                        if sent { UserDefaults.standard.set(day, forKey: "lastSummary") } else { self?.summaryBlockedUntil = now.addingTimeInterval(900) }
+                    }
+                } else { d.set(day, forKey: "lastSummary") }
+                weeklySummaryIfDue(now: now)
+            }
+            return
         }
+        weeklySummaryIfDue(now: now)
+    }
+
+    private func weeklySummaryIfDue(now: Date) {
+        let d = UserDefaults.standard, cal = Calendar.current
         // Monday from 9; a Mac that was off on Monday catches up on the next day it runs.
         let lastWeekly = d.string(forKey: "lastWeekly")
         let backToMonday = (cal.component(.weekday, from: now) + 5) % 7
@@ -57,14 +69,18 @@ extension Store {
         let weeklyDue = backToMonday == 0 || (lastWeekly.map { $0 < thisMonday } ?? false)
         if d.bool(forKey: "weeklySummary"), weeklyDue, cal.component(.hour, from: now) >= 9, lastWeekly != localDay() {
             let day = localDay()
-            let all = Journal.load(limit: .max), start = cal.startOfDay(for: now)
-            let week = JournalStats.periods(all, days: 7, now: start).recent
-            if var line = JournalStats.summaryLine(week) {
-                if let before = WeeklyCompare.beforeNote(all, now: start) { line += " (" + before + ")" }
-                Notify.remind(L("Last week", "Letzte Woche"), line, id: "week-summary") { [weak self] sent in
-                    if sent { UserDefaults.standard.set(day, forKey: "lastWeekly") } else { self?.summaryBlockedUntil = now.addingTimeInterval(900) }
-                }
-            } else { d.set(day, forKey: "lastWeekly") }
+            summaryBlockedUntil = now.addingTimeInterval(60)
+            Task {
+                let all = await Task.detached { Journal.load(limit: .max) }.value, start = cal.startOfDay(for: now)
+                summaryBlockedUntil = .distantPast
+                let week = JournalStats.periods(all, days: 7, now: start).recent
+                if var line = JournalStats.summaryLine(week) {
+                    if let before = WeeklyCompare.beforeNote(all, now: start) { line += " (" + before + ")" }
+                    Notify.remind(L("Last week", "Letzte Woche"), line, id: "week-summary") { [weak self] sent in
+                        if sent { UserDefaults.standard.set(day, forKey: "lastWeekly") } else { self?.summaryBlockedUntil = now.addingTimeInterval(900) }
+                    }
+                } else { d.set(day, forKey: "lastWeekly") }
+            }
         }
     }
 
@@ -78,7 +94,8 @@ extension Store {
         let name = Demo.mask(item.name), shownLink = Demo.scrub(link, items: allItems)
         let title = L("\(name) fails its check – rolling back in \(n) s", "\(name) besteht den Check nicht – Zurückrollen in \(n) s")
         Notify.countdown(title, shownLink + " → " + (code.map(String.init) ?? L("no answer", "keine Antwort")), id: id)
-        show(Toast(text: title, ok: false, undoLabel: L("Cancel", "Abbrechen"), undo: { [weak self] in self?.cancelRollback(key) }), logged: true)
+        show(Toast(text: title, ok: false, undoLabel: L("Cancel", "Abbrechen"), undo: { [weak self] in self?.cancelRollback(key) },
+                   until: Date().addingTimeInterval(Double(n)), urgent: true), logged: true)
         log(Message(date: Date(), text: title + " – " + shownLink, ok: false))
         defer { holdAwake() }
         let checkedId = itemNow(item)?.deployId

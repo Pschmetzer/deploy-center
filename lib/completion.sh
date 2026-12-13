@@ -42,7 +42,7 @@ prepare:on off status show run --weekdays --when-green --no-freeze --yes --only 
 group:list add remove run --yes --preview --json
 env-diff:--json --cached
 secrets:--stdin --json
-plan:--when-green --skip-failed --since --json
+plan:--when-green --skip-failed --since --only --exclude --platform --max --json
 list:--platform --auto --manual --format --json
 ignore:--list --undo --json
 readonly:on off

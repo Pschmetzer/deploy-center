@@ -568,6 +568,16 @@ dsess_reset_at() {
   read -r hh mm ss <<<"$(dsess_hms "$at" "$tz")"
   [ -n "$ss" ] || return 0
   mid=$((at - 10#$hh * 3600 - 10#$mm * 60 - 10#$ss))
+  if [[ "$note" =~ (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?[[:space:]]+([0-9]{1,2}) ]]; then
+    # The first such day from the stop on: local noon of each day has the same date in UTC.
+    local noon; noon="$(jq -rn --argjson t "$((mid + 43200))" --arg md "${BASH_REMATCH[1]} $((10#${BASH_REMATCH[2]}))" '
+      first(range(0; 400) | $t + . * 86400 | select((strftime("%b ") + (strftime("%d") | tonumber | tostring)) == $md))' 2>/dev/null)" || noon=""
+    if [ -n "$noon" ]; then
+      local dm=$((noon - 43200 + h * 3600 + m * 60)); [ "$dm" -gt "$at" ] || dm=$((dm + 365 * 86400))
+      # A limit resets within weeks: a date further off is a wrong reading, and the time of day alone counts.
+      [ $((dm - at)) -gt 3456000 ] || { echo "$dm"; return 0; }
+    fi
+  fi
   m=$((mid + h * 3600 + m * 60)); [ "$m" -gt "$at" ] || m=$((m + 86400))
   echo "$m"
 }

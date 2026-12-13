@@ -503,7 +503,10 @@ coolify_rollback_target() {
 
 coolify_rollback() {
   local id target images local_img="" out
-  target="$(coolify_rollback_target "$1" | jq -r '.sha // empty')"
+  if [ -n "${2:-}" ]; then
+    [[ "$2" =~ ^[0-9a-fA-F]{7,40}$ ]] || die "Coolify rolls back to a commit: give its hash, not \"$2\""
+    target="$2"
+  else target="$(coolify_rollback_target "$1" | jq -r '.sha // empty')"; fi
   [ -n "$target" ] || exit 1
   id="$(coolify_id_of "$1")" || die "Coolify application $1 not found"
   images="$(coolify_call GET "/applications/$id/rollback-images" 2>/dev/null)" || images=""

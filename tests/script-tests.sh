@@ -205,7 +205,7 @@ case "$*" in
     [ -n "${HEAD2:-}" ] && [ "$hn" -ge 1 ] && hs="$HEAD2"
     printf '{"sha":"%s","commit":{"message":"feat: new","committer":{"date":"2026-01-02T00:00:00Z"}}}\n' "$hs" ;;
   # The PRs a start takes live (lib/x-shipped.sh): the live commit against the commit that is built.
-  *"compare/aaaa...bbbb"*) echo '{"ahead_by":2,"commits":[{"sha":"c1","commit":{"message":"Add the login page (#21)"}},{"sha":"bbbb","commit":{"message":"Merge pull request #22 from me/fix\n\nFix the footer"}}]}' ;;
+  *"compare/aaaa...bbbb"*) [ -n "${BIG:-}" ] && { cat "$BIG"; exit 0; }; echo '{"ahead_by":2,"commits":[{"sha":"c1","commit":{"message":"Add the login page (#21)"}},{"sha":"bbbb","commit":{"message":"Merge pull request #22 from me/fix\n\nFix the footer"}}]}' ;;
   *"compare/aaaa...main"*) [ -n "${BIG:-}" ] && { cat "$BIG"; exit 0; }
                            echo '{"status":"ahead","ahead_by":1,"behind_by":0,"commits":[{"sha":"bbbb","commit":{"message":"feat: new\n\nCo-Authored-By: Some Agent <agent@example.test>","committer":{"date":"2026-01-02T00:00:00Z"}},"author":{"type":"User"}}]}' ;;
   *"pulls?state=open"*) echo '{"key":"me/app","value":{"all":0,"drafts":0,"bots":0}}' ;;
