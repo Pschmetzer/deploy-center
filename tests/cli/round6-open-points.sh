@@ -97,9 +97,8 @@ r6="$tmp/r6"; mkdir -p "$r6"
   expect "344: an off that worked is fine" \
     "$( (coolify_off() { :; }; ad_list_any() { echo '[{"name":"a","id":"a1","auto":false}]'; }; ad_off coolify a a1) >/dev/null 2>&1; echo $?)" "0"
   expect "344: allowances take the new providers" "$(ad_scope coolify app)" $'coolify:app\tcoolify\tapp'
-  # Netlify has netlify_on now; without it, as for a provider that cannot switch back on, no allowance.
-  out="$( (unset -f netlify_on; allow_main netlify site 2) 2>&1)"; rc=$?
-  expect "344: no allowance where auto-deploy cannot come back on (no <provider>_on)" "$rc:$(echo "$out" | grep -c 'cannot turn auto-deploy on again')" "1:1"
+  out="$( (allow_main netlify site 2) 2>&1)"; rc=$?
+  expect "344: no allowance where auto-deploy cannot come back on (Netlify)" "$rc:$(echo "$out" | grep -c 'cannot turn auto-deploy on again')" "1:1"
 
   # 346: the workflow check knows the deploy commands of the new providers.
   for w in "npx netlify deploy --prod" "npx wrangler pages deploy dist" "doctl apps create-deployment 123" "aws amplify start-job --app-id x" \
