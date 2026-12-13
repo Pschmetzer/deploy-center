@@ -43,6 +43,23 @@ enum DupeRules {
         return paths.filter { $0 != keep }
     }
 
+    /// "Undo": the copies are back in their groups; a group that had left the list comes back.
+    static func restoring(_ paths: Set<String>, from before: [DiskDupes.Group], into now: [DiskDupes.Group]) -> [DiskDupes.Group] {
+        var out = now
+        for old in before where old.paths.contains(where: paths.contains) {
+            if let i = out.firstIndex(where: { $0.hash == old.hash }) {
+                let have = Set(out[i].paths)
+                out[i].paths = old.paths.filter { have.contains($0) || paths.contains($0) }
+            } else {
+                var g = old
+                g.paths = old.paths.filter(paths.contains)
+                if g.paths.count < old.paths.count { g.paths = old.paths }
+                out.append(g)
+            }
+        }
+        return out
+    }
+
     /// Drops copies under an excluded folder; a group with fewer than two copies left goes.
     static func apply(excluded: [String], to groups: [DiskDupes.Group]) -> [DiskDupes.Group] {
         guard !excluded.isEmpty else { return groups }
@@ -81,6 +98,19 @@ final class DiskDupesModel: ObservableObject {
     @Published var minMB = UserDefaults.standard.integer(forKey: "diskDupesMinMB") == 0 ? 500 : UserDefaults.standard.integer(forKey: "diskDupesMinMB")
     @Published var excluded: [String] = UserDefaults.standard.stringArray(forKey: "diskDupesExcluded") ?? []
     @Published var cloneIDs: [String: UInt64] = [:]
+    /// What the last move put in the Trash, and the groups as they were before it.
+    struct Undo { var items: [TrashedItem]; let groups: [DiskDupes.Group] }
+    @Published var undo: Undo?
+    private var scan: Task<Data, Error>?
+    func cancel() { scan?.cancel() }
+
+    func undoTrash() {
+        guard let u = undo else { return }
+        let r = TrashUndo.putBack(u.items)
+        undo = nil; error = r.problem
+        if var d = dupes { d.groups = DupeRules.restoring(Set(r.restored.map(\.original.path)), from: u.groups, into: d.groups); dupes = d }
+        DiskModel.shared.poll()
+    }
 
     func setMinMB(_ v: Int) { minMB = v; UserDefaults.standard.set(v, forKey: "diskDupesMinMB"); Task { await load(refresh: true) } }
     func exclude(_ folder: String) {
@@ -102,9 +132,11 @@ final class DiskDupesModel: ObservableObject {
         for p in g.paths { m[p] = (try? URL(fileURLWithPath: p).resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate }
         error = nil
         var problems: [String] = []
+        undo = Undo(items: [], groups: dupes?.groups ?? [])
         for p in DupeRules.toTrash(g.paths, rule: rule, mtimes: m) {
             if let e = await move(p) { problems.append(DiskMapText.short(p) + ": " + e) }
         }
+        if undo?.items.isEmpty == true { undo = nil }
         if !problems.isEmpty { error = L("Could not move to the Trash:", "Ließ sich nicht in den Papierkorb legen:") + "\n" + problems.joined(separator: "\n") }
     }
 
@@ -112,27 +144,34 @@ final class DiskDupesModel: ObservableObject {
         guard !searching else { return }
         searching = true; error = nil
         DiskModel.shared.started["dupes"] = Date()
-        do { dupes = try JSONDecoder().decode(DiskDupes.self, from: try await Tool.run(["disk", "dupes", "--min-mb", String(minMB), "--json"] + (refresh ? ["--refresh"] : []), timeout: 3600)) }
-        catch { self.error = error.localizedDescription }
+        let args = ["disk", "dupes", "--min-mb", String(minMB), "--json"] + (refresh ? ["--refresh"] : [])
+        let task = Task { try await Tool.run(args, timeout: 3600) }
+        scan = task
+        var ok = false
+        do { dupes = try JSONDecoder().decode(DiskDupes.self, from: try await task.value); ok = true }
+        catch { if !task.isCancelled { self.error = error.localizedDescription } }
         await readClones()
-        if let t = DiskModel.shared.started.removeValue(forKey: "dupes") { UserDefaults.standard.set(Date().timeIntervalSince(t), forKey: "diskDuration.dupes") }
+        if let t = DiskModel.shared.started.removeValue(forKey: "dupes"), ok {
+            UserDefaults.standard.set(Date().timeIntervalSince(t), forKey: "diskDuration.dupes")
+            DiskScanNotice.finished(L("Duplicate files", "Doppelte Dateien"), since: t)
+        }
         searching = false
     }
 
     /// Moves one copy to the Trash (never deletes it), and drops it from the list; a group with one file left goes.
     func trash(_ path: String) async {
         error = nil
+        undo = Undo(items: [], groups: dupes?.groups ?? [])
         if let e = await move(path) { error = L("Could not move it to the Trash: ", "Ließ sich nicht in den Papierkorb legen: ") + e }
+        if undo?.items.isEmpty == true { undo = nil }
     }
 
     /// Nil when it is in the Trash, else why not.
     private func move(_ path: String) async -> String? {
         do {
-            try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
-                NSWorkspace.shared.recycle([URL(fileURLWithPath: path)]) { _, err in
-                    if let err { c.resume(throwing: err) } else { c.resume() }
-                }
-            }
+            let url = URL(fileURLWithPath: path)
+            let moved = try await NSWorkspace.shared.recycle([url])
+            if let t = moved.values.first { undo?.items.append(TrashedItem(original: url, trashed: t)) }
         } catch { return error.localizedDescription }
         guard var d = dupes else { return nil }
         d.groups = d.groups.map { g in var g = g; g.paths.removeAll { $0 == path }; return g }.filter { $0.paths.count > 1 }
@@ -153,7 +192,10 @@ struct DiskDupesView: View {
             HStack {
                 Label(L("Duplicate files", "Doppelte Dateien"), systemImage: "doc.on.doc").font(.headline)
                 Spacer()
-                if model.searching { ProgressView().controlSize(.small); DiskElapsed(op: "dupes", short: true) }
+                if model.searching {
+                    ProgressView().controlSize(.small); DiskElapsed(op: "dupes", short: true)
+                    Button(L("Cancel", "Abbrechen")) { model.cancel() }.controlSize(.small)
+                }
                 Button(model.dupes == nil ? L("Find duplicates", "Dubletten suchen") : L("Search again", "Neu suchen")) {
                     Task { await model.load(refresh: model.dupes != nil) }
                 }
@@ -172,6 +214,7 @@ struct DiskDupesView: View {
                    "Dateien ab der gewählten Größe im Benutzerordner mit genau gleichem Inhalt (ohne Library, .git und node_modules). APFS-Klone teilen sich den Platz, eine Kopie in den Papierkorb zu legen kann also weniger freigeben als angezeigt."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let e = model.error { Text(e).foregroundStyle(Color.dangerText).font(.callout) }
+            if let u = model.undo { TrashUndoBar(items: u.items, undo: { model.undoTrash() }, close: { model.undo = nil }) }
             if let d = model.dupes {
                 if model.shown.isEmpty {
                     Text(L("No duplicates found.", "Keine Dubletten gefunden.")).font(.callout).foregroundStyle(.secondary)
