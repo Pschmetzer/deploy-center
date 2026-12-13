@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Evening report: a missing merge count says “not read” instead of 0, and changing the time no longer runs a command per keystroke. The week comparison counts deploys like the digest and report, shows build cost of both weeks in dollars and stays neutral without values. The health score updates after deploys, a failure trigger whose start fails is no longer paused for 6 hours, and the disk card stops rereading its file.
 - MCP server: the archive and message questions name the sessions; `deploys_status` with a project applies its other filters; the rollback preview counts Render's deactivated deploys as earlier live ones; a broken archive queue no longer breaks the session list; the README describes `deploys_desktop_archive`.
 - Raycast: a second trigger no longer starts a second deploy, rollback or stop; the started build is followed until live or failed; the deploy question names the commit; Deploy All reports what differs from the confirmed list; the menu bar counts running builds and opens the clicked project; rollback preview for failed projects, Open Compare, Show in Deploy Center for idle projects and certificates; guard status keeps showing the deploy freeze; timeline in local time.
 - Netlify has `autodeploy-on`; Netlify, Coolify, DigitalOcean, Amplify and Cloudflare take `autodeploy-on --all` (only what Deploy Center switched off) and `--dry-run`; `doctor` checks the Render key and gives every host `keySource`, `keyOk` and `error`.

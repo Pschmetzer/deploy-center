@@ -80,11 +80,14 @@ func insightsAppTests2(_ expect: (String, Any, Any) -> Void) {
     // Weekly comparison.
     let list = [e(1, "live"), e(2, "live"), e(3, "failed"), e(9, "live"), e(10, "live"), e(11, "live"), e(12, "live"), e(13, "failed")]
     let rows = WeeklyCompare.rows(list, now: now)
-    expect("weekly: deploys now and before", rows[0].now + "/" + rows[0].before, "2/4")
+    expect("weekly: deploys now and before", rows[0].now + "/" + rows[0].before, "3/5")
     expect("weekly: deploys arrow down", rows[0].arrow, "↓")
     expect("weekly: failed same", rows[1].now + "/" + rows[1].before + rows[1].arrow, "1/1→")
-    expect("weekly: note", WeeklyCompare.beforeNote(list, now: now)?.contains("4") ?? false, true)
+    expect("weekly: note", WeeklyCompare.beforeNote(list, now: now)?.contains("5") ?? false, true)
     expect("weekly: no note without a week before", WeeklyCompare.beforeNote([e(1, "live")], now: now) == nil, true)
+    let quiet = WeeklyCompare.rows([e(9, "live")], now: now)
+    expect("weekly: no rate this week is neutral", quiet[2].better == nil, true)
+    expect("weekly: no restore time is neutral", quiet[3].better == nil, true)
     expect("weekly: arrow from nothing", WeeklyCompare.arrow(now: 3, before: 0), "↑")
     expect("weekly: markdown", WeeklyCompare.markdown(rows).hasPrefix("| |"), true)
 }
