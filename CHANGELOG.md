@@ -26,6 +26,7 @@
 - iPhone app: "Open the troubleshooting guide" on a failed build opens the troubleshooting page on the website (in German when the app is German) instead of the Markdown file on GitHub; "Website and help" opens the German site when the app is German.
 - `deploys review-queue`: the open pull requests that have a ready preview, newest first, with every preview address (`--markdown` to paste); the Mac app copies it from the command palette. The tests of `stale-previews` no longer reach a real `gh`.
 - Mac app: click the e-mail address in the Claude account popover (or under Saved accounts) to copy it.
+- Mac app: the Claude account popover says how long until a limit resets ("in 1 d 23 h"), marks the saved account with the most week left, and shows week use from 80 % in orange.
 - Website: the top menu stays on one line on mid-size windows.
 - Website: the Changelog links in the footers go to the changelog page on the site instead of GitHub.
 - Website: every German blog post names the German feed (one did not), and its title says it is the German one.
