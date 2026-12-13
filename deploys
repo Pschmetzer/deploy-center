@@ -3813,11 +3813,7 @@ case "${1:-} ${2:-}" in
 
   "explain "*)
     # One sentence on why a project is, or is not, counted as having changes.
-    p="${2:?project}"; nfmt=""
-    if [ "$1" = notes ] && [ "${3:-}" = --format ]; then
-      case "${4:-}" in slack|markdown|html) nfmt="$4" ;; *) die "--format takes slack, markdown or html" ;; esac
-    fi
-    resolve "$p"; p="$PNAME"
+    p="${2:?project}"; resolve "$p"; p="$PNAME"
     j="$(DEPLOYS_ONLY="$p" DEPLOYS_ONLY_ID="$PID" "$SELF" "$PLAT" json | jq -c --arg p "$p" --arg id "$PID" '[.[] | select(.id == $id or .name == $p)][0] // empty')"
     [ -n "$j" ] || die "$p not found"
     echo "$j" | jq -r 'def s: (. // "?") | tostring | .[0:7];
@@ -3834,7 +3830,11 @@ case "${1:-} ${2:-}" in
 
   "diff "*|"notes "*)
     # What is merged but not live for one project, from the same data the window shows.
-    p="${2:?project}"; resolve "$p"; p="$PNAME"
+    p="${2:?project}"; nfmt=""
+    if [ "$1" = notes ] && [ "${3:-}" = --format ]; then
+      case "${4:-}" in slack|markdown|html) nfmt="$4" ;; *) die "--format takes slack, markdown or html" ;; esac
+    fi
+    resolve "$p"; p="$PNAME"
     j="$(DEPLOYS_ONLY="$p" DEPLOYS_ONLY_ID="$PID" "$SELF" "$PLAT" json | jq -c --arg p "$p" --arg id "$PID" '[.[] | select(.id == $id or .name == $p)][0] // empty')"
     [ -n "$j" ] || die "$p not found"
     repo="$(echo "$j" | jq -r '.repo // empty')"; [ -n "$repo" ] || die "$p has no known repo"
