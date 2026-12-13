@@ -88,7 +88,7 @@ morning_todo() {
     ([($st.items // [])[] | select(((.hasRemote == false) or ((.unpushed // 0) > 0)) and ((.idleHours // 0) >= 72)) | .name]) as $here
     | (.autofix.projects) as $fixing
     | . + {onlyHere: $here, todo: ([
-        (.failed[] | select(.name as $n | $fixing | index($n) | not) | {text: "\(.name) failed to build", command: ((.platform | ascii_downcase) as $pl
+        (.failed[] | select(.name as $n | $fixing | index($n) | not) | {text: "\(.name) failed to build", command: ((.platform // "" | ascii_downcase) as $pl
           | if $fix == "autofix" and ($pl == "vercel" or $pl == "render") then "deploys autofix --only \($pl) \(.name)" else "deploys logs \(.name)" end)}),
         (if .codex and .codex.high > 0 then {text: "Codex found \(.codex.high) high-severity bug\(if .codex.high > 1 then "s" else "" end)", command: "deploys codex last"} else empty end),
         (if .sessions and .sessions.asking > 0 then {text: "\(.sessions.asking) Claude session(s) wait for a permission answer", command: "deploys control list"} else empty end),

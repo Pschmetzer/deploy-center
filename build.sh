@@ -121,7 +121,10 @@ build_slices() {  # build_slices <name> <swiftc args...>: build/<name>-<arch> fo
 # intents <module> <Resources dir> <bundle id> <swiftc args…>: scripts/intents-metadata.sh. With --fast
 # the last result for the same sources and arguments is used again instead of compiling them once more.
 intents() {
-  local module="$1" out="$2" bundle="$3" a key cache; shift 3
+  local module="$1" out="$2" bundle="$3" a key cache req="${DEPLOYS_REQUIRE_INTENTS:-}"; shift 3
+  # "app" (release.sh): only the app's actions are required; the widgets' settings stay a warning.
+  if [ "$req" = app ]; then req=""; [ "$module" != DeployCenter ] || req=1; fi
+  local DEPLOYS_REQUIRE_INTENTS="$req"; export DEPLOYS_REQUIRE_INTENTS
   if [ "$fast" != 1 ]; then scripts/intents-metadata.sh "$module" "$out" "$bundle" "$MIN_OS" "$@"; return; fi
   key="$( { echo "$module $bundle $MIN_OS $*"; swiftc -version 2>/dev/null; cat scripts/intents-metadata.sh
     for a in "$@"; do case "$a" in (*.swift) cat "$a" ;; esac; done; } | shasum -a 256 | cut -d' ' -f1)"
