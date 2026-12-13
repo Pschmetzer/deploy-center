@@ -123,6 +123,7 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_meta_check(project?)` | `deploys meta-check --exit-zero --json` | Title, viewport, canonical link and link-preview tags of the production home pages. |
 | `deploys_tls_check(project?)` | `deploys tls-check --exit-zero --json` | TLS 1.3, old TLS 1.0/1.1, HTTP/2 and HTTP/3 on the production sites. |
 | `deploys_pr_size(days?, project?, top?)` | `deploys pr-size --days 30 --json` | Pull request sizes behind the deploys (S/M/L/XL), and how often each size's builds failed. |
+| `deploys_bot_prs(stale?)` | `deploys bot-prs --stale 30 --json` | Open Dependabot and Renovate pull requests per repo: age, checks green or failing, stale. |
 | `deploys_notfound_check(project?)` | `deploys notfound-check --exit-zero --json` | Whether a missing page answers 404, or 200 (a soft 404) or a server error. |
 | `deploys_security_txt(project?)` | `deploys security-txt --exit-zero --json` | /.well-known/security.txt on the production sites: Contact, Expires, not expired. |
 | `deploys_why_not_live(project, offline?)` | `deploys why <project> --json` | Why a project is not live: each check that holds it back, with the command that clears it. |
