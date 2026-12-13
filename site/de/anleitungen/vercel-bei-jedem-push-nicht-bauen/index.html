@@ -160,7 +160,7 @@ vercel ls my-project</code></pre>
 
 <h2 id="bot-branches">2. Vorschauen für Bot- und Agenten-Branches auslassen</h2>
 <p>Trage das als Ignored Build Step ein (Settings → Git, oder <code>ignoreCommand</code> in vercel.json). Exit 0 überspringt, Exit 1 baut.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*|claude/*|cursor/*) exit 0;; *) exit 1;; esac'</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*|claude/*|cursor/*) exit 0;; *) exit 1;; esac'</code></pre>
 <p>Passe die Branch-Präfixe an die deiner Werkzeuge an. Für diese Branches gibt es dann keine Vorschauen mehr; Pull Requests von Menschen bekommen weiter eine.</p>
 
 <h2 id="monorepo">3. Unberührte Projekte überspringen</h2>
@@ -172,7 +172,7 @@ vercel ls my-project</code></pre>
 </ul>
 
 <h2 id="commit-nachricht">4. Bei Bedarf per Commit-Nachricht überspringen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">bash -c 'echo "$VERCEL_GIT_COMMIT_MESSAGE" | grep -qiF "[skip deploy]" &amp;&amp; exit 0 || exit 1'</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">bash -c 'echo "$VERCEL_GIT_COMMIT_MESSAGE" | grep -qiF "[skip deploy]" &amp;&amp; exit 0 || exit 1'</code></pre>
 <p>Ein Commit mit <code>[skip deploy]</code> in der Nachricht baut dann nichts. Geprüft wird nur der neueste Commit eines Pushs.</p>
 
 <h2 id="seltener-pushen">5. Seltener pushen</h2>
@@ -180,7 +180,7 @@ vercel ls my-project</code></pre>
 
 <h2 id="selbst-deployen">6. Produktion nach deinem Zeitplan deployen</h2>
 <p>Die Schritte oben sparen Vorschauen. Für die Produktion schaltest du Auto-Deploy ab und deployst einmal, wenn du so weit bist, etwa am Ende des Tages. Die Anleitung <a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel Auto-Deploy abschalten</a> zeigt drei Wege. <a href="/de/">Deploy Center</a> macht das für alle Projekte auf einmal und deployt dann nur, was sich geändert hat:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys vercel autodeploy-off --all
+<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys vercel autodeploy-off --all
 deploys deploy-changed --yes</code></pre>
 
 <div class="note"><p><b>Abwägungen.</b> Weniger Vorschauen bedeuten weniger Links zum Anklicken im Review. Beim Deployen von Hand ist ein Fix erst live, wenn du ihn deployst. Behalte Vorschauen dort, wo Menschen prüfen, und lass sie weg, wo niemand hinschaut.</p></div>
