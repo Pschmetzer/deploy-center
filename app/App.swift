@@ -123,10 +123,14 @@ struct SettingsView: View {
 
     var body: some View {
         TabView(selection: tab) {
-            page(.general) { _ in generalSection; notificationsSection; updatesSection; CommandPaletteSettings() }
+            page(.general) { _ in generalSection.id("general"); notificationsSection.id("notifications"); updatesSection.id("updates"); CommandPaletteSettings() }
             page(.platforms) { _ in platformsSection; HealthCard(store: store); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store) }
             page(.projects) { _ in projectsSection }
-            page(.deploy) { _ in deploySection; AutoDeploySettings(); DeployWindowSettings(); RulesSettings(); AutoshipSettings(store: store); GuardSettings(store: store); PRsSettingsSection(); SpeedSettings(); EveningReportSettings(); BackgroundJobsSettings() }
+            page(.deploy) { _ in
+                deploySection.id("deploy"); AutoDeploySettings().id("autoDeploy"); DeployWindowSettings().id("window"); RulesSettings().id("rules")
+                AutoshipSettings(store: store).id("autoship"); GuardSettings(store: store).id("guard"); PRsSettingsSection().id("prs")
+                SpeedSettings().id("speed"); EveningReportSettings().id("evening"); BackgroundJobsSettings().id("jobs")
+            }
             page(.costs) { _ in costsSection }
             page(.claude) { proxy in
                 ClaudeSettings { withAnimation { proxy.scrollTo("autofix", anchor: .top) } }
@@ -142,6 +146,7 @@ struct SettingsView: View {
             page(.help) { _ in helpSection; shortcutsSection }
         }
         .frame(minWidth: 560, minHeight: SettingsTab.resolve(tabRaw).height)
+        .safeAreaInset(edge: .bottom, spacing: 0) { SettingsSearchBar() }
         // The window keeps its place (it covered the main window's banners when it always opened on top of it).
         .background(WindowAccessor { $0.setFrameAutosaveName("DeployCenterSettings") })
         .task {

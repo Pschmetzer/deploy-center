@@ -106,7 +106,9 @@ struct RepoCareView: View {
             }
         }
         .contextMenu {
-            Button(L("Show in Finder", "Im Finder zeigen")) { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: r.path)]) }
+            Button(L("Show in Finder", "Im Finder zeigen")) { ClaudeLink.showInFinder(r.path) }
+            Button(L("Open in Terminal", "Im Terminal öffnen")) { ClaudeLink.openInTerminal(r.path) }
+            Button(L("Open in Claude", "In Claude öffnen")) { ClaudeLink.open(prompt: ClaudeLink.continuePrompt(path: r.path)) }
         }
     }
 

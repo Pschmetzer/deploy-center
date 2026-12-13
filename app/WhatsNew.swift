@@ -114,7 +114,7 @@ struct WhatsNewView: View {
                     ForEach(sections) { s in
                         VStack(alignment: .leading, spacing: 6) {
                             Text(s.date.map { "\(s.version) · \($0)" } ?? s.version).font(.headline).accessibilityAddTraits(.isHeader)
-                            ForEach(Array(s.lines.enumerated()), id: \.offset) { _, line in WhatsNewLine(line: line) }
+                            ForEach(Array(s.lines.enumerated()), id: \.offset) { _, line in WhatsNewLine(line: line, onClose: onClose) }
                         }
                     }
                 }.padding(16).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
@@ -135,6 +135,9 @@ struct WhatsNewView: View {
 /// One CHANGELOG line: "### Heading", "- bullet" or text; inline Markdown (`code`, **bold**, links) is rendered.
 private struct WhatsNewLine: View {
     let line: String
+    let onClose: () -> Void
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
     static func rich(_ s: String) -> AttributedString {
         (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(s)
     }
@@ -148,6 +151,17 @@ private struct WhatsNewLine: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("•").foregroundStyle(.secondary).accessibilityHidden(true)
                 Text(Self.rich(String(t.dropFirst(2)))).fixedSize(horizontal: false, vertical: true)
+                if let place = WhatsNewTry.place(for: t) {
+                    Spacer(minLength: 8)
+                    Button(L("Try it", "Ausprobieren")) {
+                        onClose()
+                        switch place {
+                        case .window(let id): openWindow(id: id)
+                        case .settings(let tab, let anchor): SettingsNav.prepare(tab, anchor: anchor); openSettings()
+                        }
+                        NSApp.activate(ignoringOtherApps: true)
+                    }.controlSize(.small)
+                }
             }
         } else {
             Text(Self.rich(t)).fixedSize(horizontal: false, vertical: true)
