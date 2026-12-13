@@ -17,7 +17,11 @@ completion_main() {
 control:list count show send abort unsend log history clean watch alert limit
 settings:export import list
 guard:status schedule
-schedule:daily off status
+schedule:daily every off status skip skip-next skip-clear
+prs:run schedule set allow deny unlist claude check cloud
+repos:status sync last unpushed schedule stranded rescue clean
+sessions:add remove repos set
+desktop-sessions:list close archive nudge warn wake config --json --idle-hours
 morning:schedule
 env-diff:warn
 evening:schedule last
@@ -96,7 +100,18 @@ notes:--json --days
 diff:--json
 costs:--json
 scan:--findings --json
-check:--findings --json"
+check:--findings --json
+desktop-sessions:--json --idle-hours --yes --finished --status --prompt
+failing:--unacked --json
+flaky:--days --within --min --json
+pairs:--days --within --json
+clean:--root --days --worktrees --docker --min-free --yes --json
+zones:--zones --days --at --date --json
+agenda:--zones --json
+control:--waiting-min --json
+digest:--by-owner --days --json
+disk:--include-yellow --min-free --refresh --yes --json
+perf:--stop-finished --clean --docker --shed --yes --json"
     verbs_of() {
       local v="list deploy rollback status cancel autodeploy-off json" x
       for x in $(declare -F | sed -n "s/^declare -f ${1}_cli_//p" | tr '_' '-'); do [[ " $v " == *" $x "* ]] || v="$v $x"; done

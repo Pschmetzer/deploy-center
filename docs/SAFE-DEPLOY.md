@@ -6,7 +6,7 @@ batch those pushes into one deploy, and four checks keep that deploy safe:
 1. **Green CI**: with `deploy-changed --when-green`, only commits whose checks passed go live (commits with no checks at all also go; in the app, red CI does not hold a deploy back).
 2. **Health check with rollback**: if the site is broken after the deploy, production goes back.
 3. **Deploy window**: no deploys at times you choose (Friday afternoon, holidays), unless you give a reason.
-4. **Risk light**: a red dot when the waiting diff has migrations, a very large diff, or similar.
+4. **Risk light**: a red dot when the waiting diff has migrations; a very large diff is yellow.
 
 All four work in the terminal (`deploys …`) and in the app.
 
@@ -171,7 +171,7 @@ files):
 | `.env` and `.env.*` | yellow |
 | config: `vercel.json`, `render.yaml`, `Dockerfile`, `docker-compose.yml`, `Procfile`, `next/vite/nuxt/astro/svelte/remix.config.*`, `.github/workflows/` | yellow |
 | more than 500 changed lines or 30 files | yellow |
-| more than 3000 changed lines or at least 100 files | red |
+| more than 3000 changed lines or at least 100 files | yellow |
 
 The worst finding sets the level.
 
