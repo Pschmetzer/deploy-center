@@ -13,6 +13,7 @@
 # Commands:
 #   deploys doctor [--text [--strict]]        check tools and access (JSON; --text: one line each, with the fix, and the settings files as lint does; --strict: exit 1 on a FIX)
 #   deploys setup [--offline] [--json]        a first-run checklist: tools, a platform, auto-deploy off, the guard, a deploy by hand, a window, a daily deploy; the command for each next step (reads only)
+#   deploys star [<project>...] [--off] [--json]   favourites: first in changed, plan and deploy-changed (--starred: only them), pinned in the app
 #   deploys changed [--why] [--min-age 1d] [--sort age|commits|name] [--json]          what has commits on GitHub that are not live
 #   deploys deploy-changed [--yes]            deploy all of those (shows the list without --yes; --dry-run says so too)
 #     [--only <p>]... [--exclude <p>]... [--platform <p>] [--max <n>]   narrow what it looks at
@@ -28,6 +29,9 @@
 #   deploys deploy-at <p> <18:00> [--yes]    one deploy later, agreed to now for the commit seen now (list, cancel <p>)
 #   deploys rules check [--json]              which rule of rules.json matches which waiting project, and why not
 #   deploys preview <p> [--json]              what a production deploy of <p> would do (commits, files, risk, rule, window, budget); starts nothing
+#   deploys preview-links [--pr <n>|--branch <b>] [--all] [--markdown] [--json]   the preview address of every project in one list (reads only)
+#   deploys stale-previews [--days 14] [--json]   previews whose pull request is merged or closed, or untouched for days (reads only)
+#   deploys review-queue [--all] [--no-drafts] [--markdown] [--json]   open pull requests with a ready preview, newest first, with their addresses
 #   deploys deploy <p>|<group> [--preview] [--sha <c> | --ref <branch>] [--wait [--timeout 30m]] [--dry-run] [--force "reason"]
 #                                             deploy one project, or a group in its order (docs/TEAM.md);
 #                                             --dry-run says what would start and starts nothing
@@ -52,6 +56,7 @@
 #   deploys diff <project>                    commits and files between what is live and the branch, and the GitHub compare link
 #   deploys compare <A> <B> [--json]          two projects side by side: branch, live commit, state, age (read only)
 #   deploys now [--json]                      what waits, what fails, speed mode and the disk at one look
+#   deploys prs-usage [--days 7] [--json]     Claude runs and tokens of the conflict fixes per repo
 #   deploys waiting [--out <file>]            all that is merged but not live as one Markdown report (riskiest first)
 #   deploys notes <project> [--format slack|markdown|html] [--json]   the same as release notes (Markdown; --json: author as a field)
 #   deploys open <p> [--dashboard|--repo] [--print]   the site, its page at the platform or its repository (--print: the address)
@@ -59,8 +64,10 @@
 #   deploys snooze <p> <2d|6h|30m> | --undo   the same for a while; it comes back by itself (--list)
 #   deploys certs [--days 14] [--json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
 #   deploys domains [--warn 30] [--json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside --warn
+#   deploys domains-expiry [--warn 30] [--exit-zero] [--json]   when the registration of each custom domain runs out (RDAP); exit 1 within --warn
 #   deploys forecast [--warn 80] [--json]     the month's build cost so far and where it ends (estimate), against `budget`; exit 1 when over
 #   deploys env-diff <p> [--json] [--cached] | warn on|off   variable NAMES in production but not in preview and the other way (never values); exit 1 when they differ; warn on: preview and plan name such projects
+#   deploys env-age [<p>...] [--days 180] [--all] [--json]   variable NAMES not changed for that long, a reminder to rotate keys (never values)
 #   deploys env-check <p> [--json]            variables the waiting code reads that production lacks (names only; exit 1, 3 incomplete)
 #   deploys perf status|gate|brake|clean|shed|finished|mcp|consumers|stop|wake|install [--stop-finished]  how full the Mac is, hold heavy commands, Docker stop/wake (docs/PERF.md)
 #   deploys group list|add <name> <p>...|remove <name>|run <name> [--yes]   your own ordered groups; run waits for each member, stops at the first failure, starts only with --yes or "y"
@@ -88,6 +95,7 @@
 #   deploys since [--peek] [--hours N] [--json]   what happened since you last looked: deploys, failures, rollbacks, notes, what fails now (journal; the mark moves unless --peek)
 #   deploys morning [--hours 24] [--json] [--no-notify] [--offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting, on call, claims (a file and a notification)
 #   deploys evening [--hours N] [--json] [--offline] | last | schedule on [HH:MM]|off|status   the day: PRs merged per owner, live, failed, fixed by autofix, still open (a file and a notification)
+#   deploys codex [--only <repo>] [--full] [--dry-run] [--json] | last | schedule on [HH:MM]|off|status   OpenAI Codex reads the new commits of each repo and lists bugs (read-only; nothing is fixed)
 #   deploys autoship on|off|status | run [--dry-run] [--yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
 #   deploys digest [--days 7] [--json] [--no-savings] [--by-owner]   the last week from the journal: deploys, failures, savings
 #   deploys oncall [now|list] | set <name> [--from <date>] | rota <a,b,c>   who is on call (the digest names it)
@@ -96,6 +104,7 @@
 #   deploys outages [--days 30] [--project <p>] [--limit 20] [--open] [--csv]   every outage, longest first (--open: still going)
 #   deploys claim <p> "note" [--for 4h] | --done <p> | [list]   "I am on it" for a failure; outages show it
 #   deploys streak [--days 90] [--project <p>]   deploys in a row without a failure, per project
+#   deploys wrapped [--year 2026] [--markdown]   the year in deploys: how many, the busiest day, the fastest build, the longest run without a failure
 #   deploys note <project> "text"             one line in the journal (shows in timeline); a text that looks like a secret is refused
 #   deploys clean [--root <dir>] [--worktrees] [--min-free <GB>] [--yes] | clean schedule on|off [--min-free 60]   free disk space in old worktrees (a report without --yes)
 #   deploys disk [--refresh] | disk free [--yes] | disk schedule on|off|status | disk large | disk apps | disk backups | disk idle [apply <folder> --include-yellow]   where the disk space goes; free caches that come back (a report without --yes); the biggest files and the apps; idle folders with a delete recommendation
@@ -113,8 +122,11 @@
 #   deploys shortcuts [<word>] [--lang en|de]   the Mac app's keyboard shortcuts per window, from the app's own list
 #   deploys merges [--days 14] [--owner <o>] pull requests merged a day per GitHub owner and repo, and how many went live
 #   deploys shipped [<p>] [--days 7]          the pull requests each deploy took live (written to the journal by deploy and deploy-changed)
+#   deploys is-live <commit>|'#<pr>' [--repo <owner/name>] [--json]   is it live yet, on which projects, since when; exit 1 while one waits
+#   deploys pr-lead '#<n>'|<owner/name>#<n> [--markdown] [--json]   one pull request's way: opened, merged, live on each project, the waits between
 #   deploys handover [--hours 24] [--no-budget]   for the next person on duty: still failing, notes, counts, when the window closes, a budget near its end
 #   deploys report [--week|--month] [--json|--csv]   the week or the month: deploys, failures, build minutes, savings (journal)
+#   deploys dora [--days 30] [--project <p>] [--offline] [--markdown]   the four DORA metrics: deploy frequency, lead time, change failure rate, time to restore
 #   deploys flaky [--days 30] [--within 30m] [--min 2]   projects whose builds fail and pass again within minutes
 #   deploys besttime [--days 90] [--min 5] [--next]   when deploys went best and worst; the next good slot the window leaves open
 #   deploys slo [--days 30|--by-month] [--goal 95] | set <percent> | off   a goal for how many deploys work; exit 1 below it
@@ -140,6 +152,7 @@
 #   deploys vercel autodeploy-on <p>|--all    connect Git again from the remembered repo (pushes build again)
 #   deploys vercel deploy <p> [--preview] [--sha <c>] [--wait]   --wait follows it until live or failed
 #   deploys vercel rollback <p>               production back to the previous deployment
+#   deploys repo-match <p>...|--all [--json]   which of your GitHub repos a project without a Git source most likely deploys from (by name; links nothing)
 #   deploys vercel map <p> <owner/repo> [br] [--no-check]   say where a project deploys from
 #                                             (GitLab: gitlab.com/group/name, see docs/GITLAB.md)
 #   deploys vercel team [<id>] [--no-check]   show or set the Vercel team
@@ -394,16 +407,11 @@ with_timeout() {  # with_timeout <seconds> <command...>
   else command "$@"; fi
 }
 par_fn limit_run with_timeout
-# Today in UTC (YYYY-MM-DD). DEPLOYS_TEST_TODAY stands in for tests, and only with DEPLOYS_TESTING=1, so the budget
-# tests also run on the 1st of a month.
-utc_today() {
-  if [ -n "${DEPLOYS_TEST_TODAY:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_TEST_TODAY"; else date -u +%Y-%m-%d; fi
-}
+# Today in UTC; DEPLOYS_TEST_TODAY stands in for tests (only with DEPLOYS_TESTING=1), so the budget tests run on the 1st too.
+test_today() { [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_TEST_TODAY:-}" ]; }
+utc_today() { if test_today; then echo "$DEPLOYS_TEST_TODAY"; else date -u +%Y-%m-%d; fi; }
 days_ago() {
-  if [ -n "${DEPLOYS_TEST_TODAY:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then
-    date -u -j -f %Y-%m-%d -v-"$1"d "$DEPLOYS_TEST_TODAY" +%Y-%m-%d 2>/dev/null || date -u -d "$DEPLOYS_TEST_TODAY - $1 days" +%Y-%m-%d
-    return
-  fi
+  if test_today; then date -u -j -f %Y-%m-%d -v-"$1"d "$DEPLOYS_TEST_TODAY" +%Y-%m-%d 2>/dev/null || date -u -d "$DEPLOYS_TEST_TODAY - $1 days" +%Y-%m-%d; return; fi
   date -u -v-"$1"d +%Y-%m-%d 2>/dev/null || date -u -d "$1 days ago" +%Y-%m-%d
 }
 b64d() { base64 -D 2>/dev/null || base64 -d; }
@@ -660,7 +668,7 @@ unset _p _ok
 
 is_provider() { local p; for p in "${PROVIDERS[@]}"; do [ "$p" = "${1:-}" ] && return 0; done; return 1; }
 # --json anywhere asks for the machine answer (`<p> list|deploy --json` is `<p> json|deploy-json`); old spellings keep working.
-json=0
+json=0; starred=""   # starred: --starred of changed, plan and deploy-changed (lib/x-star.sh)
 args=()
 forced=0; force_reason=""   # --force "reason" anywhere starts inside a closed deploy window; the reason goes to the journal
 while [ $# -gt 0 ]; do
@@ -1035,7 +1043,9 @@ CHANGED_RULE='map(. + {building: (.phase == "queued" or .phase == "building")})
   and (.building | not) and (.fetchError == null)
   # The branch is behind what is live (live came from newer commits): deploying it would go back.
   and (.compareStatus != "behind")
-  and (if .lastSha and .headSha then .lastSha != .headSha else (.headAt // 0) > (.lastAt // 0) end))})'
+  # Without commits to compare, the time of what is live (liveAt), not of the newest attempt: a failed later attempt
+  # must not make the head look deployed.
+  and (if .lastSha and .headSha then .lastSha != .headSha else (.headAt // 0) > (.liveAt // .lastAt // 0) end))})'
 
 # Projects without a git repo to compare with: a service built from an image, or a repo on a host
 # deploys cannot read (Bitbucket). noRepo says why; null for every other project. Such a project
@@ -1177,7 +1187,7 @@ changed_json() {
   if [ -n "$unknown" ]; then
     rc=1; echo "Error: state unknown, left out:" >&2; echo "$unknown" | sed 's/^/  /' >&2
   fi
-  all="$(echo "$all" | jq 'map(select(.changed))')"; echo "$all"
+  all="$(echo "$all" | jq 'map(select(.changed))')"; ! declare -F star_first >/dev/null || all="$(star_first <<<"$all")"; echo "$all"   # lib/x-star.sh
   ! declare -F waiting_remember >/dev/null || waiting_remember <<<"$all"
   return "$rc"
 }
@@ -1591,7 +1601,7 @@ cost_day() {
           | map({name:(.[0].Tags.ProjectName // "?"), build:(map(.BilledCost)|add)}))}' \
     > "$out/$from.json" 2>/dev/null || true
 }
-par_fn cost_day days_ago
+par_fn cost_day days_ago test_today
 
 # ---------- Other things that start builds ----------
 
@@ -1968,8 +1978,8 @@ job_missing() {  # job_missing <label> [<more tools>]: space-separated tool name
 }
 job_missing_json() {  # ["autofix:gh", "guard:vercel"], without jq (doctor)
   local l t out=""
-  for l in "autofix:$AUTOFIX_LABEL" "guard:$GUARD_LABEL" "nightly:${NIGHTLY_LABEL:-app.deploycenter.nightly}"; do
-    for t in $(job_missing "${l#*:}" "$([ "${l%%:*}" = nightly ] && echo "${NIGHTLY_TOOLS:-}")"); do out="$out,\"${l%%:*}:$t\""; done
+  for l in "autofix:$AUTOFIX_LABEL" "guard:$GUARD_LABEL" "nightly:${NIGHTLY_LABEL:-app.deploycenter.nightly}" "codex:${CODEX_LABEL:-app.deploycenter.codex}"; do
+    for t in $(job_missing "${l#*:}" "$(case "${l%%:*}" in nightly) echo "${NIGHTLY_TOOLS:-}" ;; codex) echo "${DEPLOYS_CODEX:-codex}" ;; esac)"); do out="$out,\"${l%%:*}:$t\""; done
   done
   echo "[${out#,}]"
 }
@@ -2250,7 +2260,7 @@ sc_claude() {  # sc_claude <dir> <prompt>: the report on stdout. The CLI's own l
       "$(sc_claude_bin)" -p "$2" --model "$SCAN_MODEL" --restricted --strict-mcp-config \
       --tools "Read,Grep,Glob,Edit,Write,MultiEdit,TodoWrite,Bash" --allowedTools "${SCAN_TOOLS[@]}" \
       --permission-mode acceptEdits --permission-prompts none --no-session-persistence --output-format json ) \
-    | jq -r 'if .is_error == true then ("claude: " + (.result // "error") + "\n" | halt_error(1)) else (.result // empty) end'
+    | { local ans; ans="$(cat)"; prs_usage_record <<<"$ans"; printf '%s\n' "$ans"; } | jq -r 'if .is_error == true then ("claude: " + (.result // "error") + "\n" | halt_error(1)) else (.result // empty) end'
 }
 sc_open_prs() {  # open scan PRs of a repo
   gh api "repos/$1/pulls?state=open&per_page=100" | jq -c --arg b "claude/scan-$(sc_slug "${1#*/}")-" '[.[] | select(.head.ref | startswith($b)) | {number, url:.html_url}]'
@@ -2571,7 +2581,8 @@ ad_list_render() { render_services | jq '[.[] | {name, id, auto:('"$(render_auto
 ad_list_any() { ( "${1}_json" ) | jq '[.[] | {name, id:(.id // .name), auto:(.auto == true)}]'; }
 ad_list() { if declare -F "ad_list_$1" >/dev/null; then "ad_list_$1"; else ad_list_any "$1"; fi; }
 # Whether auto-deploy of <p> can be switched on again from here (Netlify has no such switch).
-ad_can_on() { case "$1" in vercel|render) return 0 ;; esac; declare -F "${1}_on" >/dev/null; }
+# Netlify's _on only takes the build hook away: its ignore rule in netlify.toml still skips every push.
+ad_can_on() { case "$1" in vercel|render) return 0 ;; netlify) return 1 ;; esac; declare -F "${1}_on" >/dev/null; }
 ad_off() {
   case "$1" in
     vercel) vercel_off_one "$2" ;;
@@ -3106,7 +3117,7 @@ esac
 # Reading, and this Mac's own settings (ignore, keys, team repos, readonly), stay allowed.
 case "${1:-} ${2:-}" in
   # Opening a closed time again (freeze clear|remove, unlock, limit off) is a change too.
-  "freeze clear"|"freeze remove"|"freeze rm"|"unlock "*) require_write "$1 $2" ;;
+  "freeze clear"|"freeze remove"|"freeze rm"|"unlock "*) require_write "$1${2:+ $2}" ;;
   "limit "*) [ "${3:-}" != off ] || require_write "$1 $2 off" ;;
   "deploy "*) args_has "--dry-run -n" "${@:2}" || require_write "$1 $2" ;;
   "rollback "*|"cancel "*) { [ "$1" = rollback ] && args_has --dry-run "${@:3}"; } || require_write "$1 $2" ;;
@@ -4084,6 +4095,7 @@ case "${1:-} ${2:-}" in
         --min-age) minage="$(duration_s "${2:-}")" || die "--min-age takes a time like 90m, 6h or 1d"; shift ;;
         --sort) csort="${2:-}"; case "$csort" in age|commits|name) ;; *) die "--sort takes age, commits or name" ;; esac; shift ;;
         --why) why=1 ;;
+        --starred) starred=1 ;;   # lib/x-star.sh
         *) die "Unknown option $1. Usage: deploys changed [--why] [--platform <provider>] [--min-age 1d] [--sort age|commits|name] [--json]" ;;
       esac; shift
     done
@@ -4279,6 +4291,7 @@ case "${1:-} ${2:-}" in
     while [ $# -gt 0 ]; do
       case "$1" in
         --when-green) green=1 ;;
+        --starred) starred=1 ;;
         --skip-failed) skipf=1 ;;
         --only-green-risk) greenrisk=1 ;;
         --since) since="$(duration_s "${2:-}")" || die "--since takes a time like 1d, 12h or 30m"; [ "$since" -gt 0 ] || die "--since takes a time like 1d, 12h or 30m"; shift ;;
@@ -4326,6 +4339,7 @@ case "${1:-} ${2:-}" in
     while [ $# -gt 0 ]; do
       case "$1" in
         --yes) yes=1 ;;
+        --starred) starred=1 ;;
         --when-green) green=1 ;;
         --strict) strict=1 ;;   # exit 2 when anything was skipped (cron and CI see it)
         --by-rules) byrules=1 ;;  # only what a "deploy" rule in rules.json matches
@@ -4656,10 +4670,15 @@ case "${1:-} ${2:-}" in
       | (printf 'WHEN\tPROJECT\tSTATUS\tCOMMIT\tSESSION\tREDEPLOY\n'; cat) | table ;;
   "scan start")
     # scan start <owner/repo> [branch] [--findings <check id>]
-    for a in "${@:3}"; do case "$a" in --findings) ;; -*) die "Unknown option $a. Usage: deploys scan start <owner/repo> [branch] [--findings <check id>]" ;; esac; done
-    if [ "${5:-}" = --findings ]; then scan_start "${3:-}" "${4:-main}" "${6:-}"
-    elif [ "${4:-}" = --findings ]; then scan_start "${3:-}" main "${5:-}"
-    else scan_start "${3:-}" "${4:-main}"; fi ;;
+    # --findings without an id is a wrong call: a scan without the findings it was meant for would run otherwise.
+    srepo="${3:-}"; sbr=main; sfid=""; set -- "${@:4}"
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --findings) case "${2:-}" in ""|-*) die_usage "deploys scan start <owner/repo> [branch] --findings <check id>" ;; esac; sfid="$2"; shift ;;
+        -*) die_usage "Unknown option $1. Usage: deploys scan start <owner/repo> [branch] [--findings <check id>]" ;;
+        *) sbr="$1" ;;
+      esac; shift
+    done; scan_start "$srepo" "$sbr" "$sfid" ;;
   "scan run")
     # Internal: the detached half of `scan start`.
     scan_run "$3" "$4" "$5" "${6:-}" ;;
@@ -4862,7 +4881,7 @@ case "${1:-} ${2:-}" in
     done
     rc=0; all="$(all_json)" || rc=$?
     idle="$(echo "$all" | jq -c --argjson d "$idays" --argjson now "$(date +%s)" '
-      map(select((.paused // false) | not)) | map({platform, name, lastAt, days:(if .lastAt then (($now - .lastAt) / 86400 | floor) else null end)})
+      map(select((.paused // false) | not)) | map({platform, name, lastAt:(.liveAt // .lastAt), days:((.liveAt // .lastAt) as $l | if $l then (($now - $l) / 86400 | floor) else null end)})
       | map(select(.days == null or .days >= $d)) | sort_by(-(.days // 1e9))')"
     if [ "$json" = 1 ]; then echo "$idle"; exit "$rc"; fi
     if [ "$(echo "$idle" | jq length)" = 0 ]; then echo "No project has been idle for $idays days or more."; exit "$rc"; fi

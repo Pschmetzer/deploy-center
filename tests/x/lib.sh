@@ -14,3 +14,5 @@ mkdir -p "$HOME" "$DEPLOYS_CONFIG"
 printf '{"enabled":[]}' > "$DEPLOYS_CONFIG/providers.json"
 export DEPLOYS_JOURNAL="$tmp/journal.jsonl"
 cli() { bash ./deploys "$@"; }
+# away_from_midnight [seconds]: a test that takes "today" apart from the run waits until the day cannot change under it.
+away_from_midnight() { local s; s=$((86400 - 10#$(date +%H) * 3600 - 10#$(date +%M) * 60 - 10#$(date +%S))); [ "$s" -gt "${1:-60}" ] || sleep "$((s + 1))"; }

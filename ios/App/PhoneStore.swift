@@ -194,7 +194,19 @@ final class PhoneStore: ObservableObject {
     }
     private var unlocking = false
     /// Only on going to the background: the Face ID sheet itself makes the app inactive.
-    func lockIfWanted() { if Self.lockOnOpen && !demo { locked = true } }
+    func lockIfWanted() {
+        guard Self.lockOnOpen, !demo, !locked else { return }
+        if LockGrace.minutes == 0 { locked = true } else if awaySince == nil { awaySince = Date() }
+    }
+    /// Since when the app is in the background with a grace period running.
+    private var awaySince: Date?
+    /// True once that period is over: the cover stays up until `lockIfAway` has locked.
+    var graceExpired: Bool { awaySince.map { LockGrace.expired(since: $0, now: Date(), minutes: LockGrace.minutes) } ?? false }
+    /// Back in the foreground: locks when the app was away longer than the grace period.
+    func lockIfAway() {
+        if graceExpired && Self.lockOnOpen && !demo { locked = true }
+        awaySince = nil
+    }
 
     /// "Face ID", "Touch ID", "Optic ID" or the device code, for texts that name it.
     var unlockName: String {

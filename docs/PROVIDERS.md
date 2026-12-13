@@ -79,6 +79,7 @@ they only read and print what they would switch back on, one line each, or with 
 (`autodeploy-on --all --dry-run`: `deploys` checks the third word as a name). Their `_meta` says
 `"onDryRun":true`; a caller checks that first, because an older provider ignores `--dry-run` and
 really switches everything on.
+`<p>_env_ages <id>` (Vercel; optional) prints `[{key, targets, type, updatedAt, createdAt}]` (Unix seconds) of the project's environment variables for `deploys env-age`. Names and dates only: the function keeps just these fields in the same pipe as the request, so a value never leaves it.
 `<p>_cli_previews <id>` (Vercel, Netlify, Cloudflare, Firebase preview channels; optional) prints `[{id, pr, branch, url, phase, at, …}]`: the newest preview deployment per pull request, or per branch where the host names no PR. It only reads, and the host does not say whether a PR is still open.
 Platform extras that are not part of the contract stay where they are: `vercel map`,
 `vercel team`, `costs`, `triggers`.
@@ -168,8 +169,11 @@ lastSha, lastMsg, fetchError, phase}`. Every key is present; unknown values are 
   Vercel: only a repo written down counts. A project connected to Git without one is `deployable:false`
   with `repoUnknown:true` and is never built from its live link (`deploys vercel map` writes it down).
 - `repo` is `owner/name` on GitHub, `ref` the branch. Both are needed for "changed".
-- `lastAt` (Unix seconds), `lastSha`, `lastMsg`: what is live. `lastState`: the platform's own
-  word for the newest attempt, kept raw for display.
+- `lastSha`, `lastMsg`: what is live. `lastAt` (Unix seconds): when the live deploy was made on Vercel; on the other
+  hosts when the newest attempt was, which the app shows next to its state. `liveAt` (optional, Unix seconds): when
+  what is live was made, where the host says (Render, Netlify, Cloudflare, Amplify, Coolify, DigitalOcean); `changed`
+  and `idle` read `liveAt` before `lastAt`. `lastState`: the platform's own word for the newest attempt, kept raw for
+  display.
 - `fetchError`: why the live deploy could not be read. A project with one is never counted as
   changed and never as up to date.
 - `phase`: see below. Extra fields (`latestState`, `latestSha`, `type`) are welcome.

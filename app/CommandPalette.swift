@@ -65,7 +65,7 @@ func paletteOrder(query: String, entries: [(id: String, texts: [String])], recen
 enum PaletteAction: String, CaseIterable {
     case deployChanged, reload, stopAll, journal, settings, costs, logSearch
     case selectChanged, clearSelection, toggleFilter, showAll, demoMode, failedOnly
-case connectPlatform, shortcuts, firstStart, sampleProjects
+case connectPlatform, shortcuts, firstStart, sampleProjects, previewLinks, reviewQueue, dora
 }
 enum PaletteVerb: String, CaseIterable {
     case deploy, log, open, dashboard, rollback, notes, preview, pin, hide, show
@@ -142,6 +142,9 @@ enum PaletteCommands {
         for q in SavedSearches.parse(UserDefaults.standard.string(forKey: "savedSearches") ?? "") {
             out.append(PaletteCommand(id: "search." + q, title: L("Search: ", "Suche: ") + q, detail: nil, symbol: "bookmark", texts: [q, "search", "suche"], kind: .search(q)))
         }
+        add(.previewLinks, "Copy preview links (Markdown)", "Vorschau-Links kopieren (Markdown)", "link")
+        add(.reviewQueue, "Copy the review queue (Markdown)", "Review-Liste kopieren (Markdown)", "checklist")
+        add(.dora, "Copy the DORA metrics (Markdown)", "DORA-Kennzahlen kopieren (Markdown)", "gauge")
         add(.connectPlatform, "Connect a platform …", "Plattform verbinden …", "link.badge.plus")
         add(.shortcuts, "Keyboard shortcuts", "Tastenkürzel", "keyboard")
         add(.firstStart, "Show the first-start guide", "Erststart-Anleitung zeigen", "sparkles")
@@ -294,6 +297,21 @@ struct CommandPalette: View {
                                     dismiss()
                                 }
                                 .buttonStyle(.link).padding(.horizontal, 12).padding(.vertical, 4)
+                                // A commit or "#42": is it live yet? (deploys is-live, IsLive.swift)
+                                if IsLiveReport.askable(q) {
+                                    Button(L("Is “\(q)” live yet?", "Ist „\(q)“ schon live?")) {
+                                        Task { await IsLiveReport.ask(store, q) }
+                                        dismiss()
+                                    }
+                                    .buttonStyle(.link).padding(.horizontal, 12).padding(.vertical, 4)
+                                }
+                                if IsLiveReport.isPullRequest(q) {
+                                    Button(L("Copy the way of “\(q)” (opened, merged, live)", "Den Weg von „\(q)“ kopieren (geöffnet, gemergt, live)")) {
+                                        Task { await IsLiveReport.copyWay(store, q) }
+                                        dismiss()
+                                    }
+                                    .buttonStyle(.link).padding(.horizontal, 12).padding(.vertical, 4)
+                                }
                             }
                             let hidden = PaletteCommands.hiddenMatches(store, query)
                             if hidden > 0 {
@@ -639,6 +657,9 @@ struct CommandPaletteHost: ViewModifier {
             case .shortcuts: PaletteCenter.shared.ask("shortcuts")
             case .firstStart: PaletteCenter.shared.ask("firstStart")
             case .sampleProjects: PaletteCenter.shared.ask("sample")
+            case .previewLinks: Task { await PreviewLinks.copy(store) }
+            case .reviewQueue: Task { await ReviewQueue.copy(store) }
+            case .dora: Task { await DoraReport.copy(store) }
             case .demoMode:
                 let d = UserDefaults.standard
                 d.set(!d.bool(forKey: "demoMode"), forKey: "demoMode")

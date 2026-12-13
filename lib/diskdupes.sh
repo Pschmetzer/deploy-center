@@ -106,7 +106,7 @@ disk_dupes_main() {
       --clone) clone=1; shift ;;
       --yes) yes=1; shift ;;
       --json) shift ;;
-      *) die "Usage: deploys disk dupes [--min-mb 500] [--refresh] [--json]" ;;
+      *) die "Usage: deploys disk dupes [--min-mb 500] [--refresh] [--clone [--yes]] [--json]" ;;
     esac
   done
   if [ "$clone" = 1 ]; then disk_dupes_clone "$(disk_dupes "$mb" "$rf")" "$yes"; return; fi

@@ -93,6 +93,10 @@
   var q = document.getElementById('q'), list = document.getElementById('results');
   if (!q || !list) return;
   var index = null, loading = null, shown = [], offline = false;
+  // The index holds the English and the German pages: the page's own language comes first, and the messages follow it
+  var DE = document.documentElement.lang === 'de';
+  function T(en, de) { return DE ? de : en; }
+  function own(u) { return (u.indexOf('/de/') === 0) === DE; }
   // "auto-deploy" and "autodeploy", "<project>" and "project" are the same word here: hyphens, angle brackets,
   // backticks and underscores are dropped on both sides; a few words with their other spellings are one group.
   function norm(s) { return s.toLowerCase().replace(/[-_`<>]/g, ''); }
@@ -156,6 +160,7 @@
         score += s;
       }
       if (x.h.indexOf(whole) >= 0) score += 15;
+      if (own(x.e.u)) score += 6;
       res.push({ x: x, s: score });
     });
     res.sort(function (a, b) { return b.s - a.s; });
@@ -166,8 +171,8 @@
     var v = q.value.trim();
     if (!v) { close(); return; }
     if (offline) {
-      list.innerHTML = '<li class="empty">Search is not available offline. Try again when you are back online.</li>';
-      list.hidden = false; setStatus('Search is not available offline'); return;
+      list.innerHTML = '<li class="empty">' + T('Search is not available offline. Try again when you are back online.', 'Die Suche geht offline nicht. Versuch es wieder, wenn du online bist.') + '</li>';
+      list.hidden = false; setStatus(T('Search is not available offline', 'Die Suche geht offline nicht')); return;
     }
     shown = search(v);
     // a plain list of links: Tab and the arrow keys move through them, Enter opens one
@@ -175,9 +180,9 @@
       var title = r.e.h ? r.e.p + ' › ' + r.e.h : r.e.p;
       return '<li><a href="' + esc(r.e.u) + '">' + mark(title, r.terms) +
         '<small>' + mark(snippet(r.e.t, r.terms), r.terms) + '</small></a></li>';
-    }).join('') : '<li class="empty">No results for “' + esc(v) + '”</li>';
+    }).join('') : '<li class="empty">' + T('No results for “', 'Nichts gefunden für „') + esc(v) + T('”', '“') + '</li>';
     list.hidden = false;
-    setStatus(shown.length ? shown.length + (shown.length === 1 ? ' result' : ' results') : 'No results');
+    setStatus(shown.length ? shown.length + (shown.length === 1 ? T(' result', ' Treffer') : T(' results', ' Treffer')) : T('No results', 'Nichts gefunden'));
   }
   function close() { setStatus(''); list.hidden = true; }
   function move(d) {
