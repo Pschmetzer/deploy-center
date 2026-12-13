@@ -142,9 +142,17 @@ def main(argv):
     tdir, show_funcs, markdown, floor = argv[0], "--functions" in argv, "--markdown" in argv, None
     if "--min" in argv:
         floor = float(argv[argv.index("--min") + 1])
+    if not os.path.isdir(tdir):
+        print(f"coverage: no trace folder {tdir}", file=sys.stderr)
+        return 2
+    traces = os.listdir(tdir)
+    if not traces:
+        # No trace at all: the suites did not run with the trace on (BASH_ENV, bash 4.1); 0 % would be a false number.
+        print(f"coverage: {tdir} holds no trace (did the suites run with scripts/coverage.sh?)", file=sys.stderr)
+        return 2
     names = tracked_files()
     hit = {n: set() for n in names}
-    for name in os.listdir(tdir):
+    for name in traces:
         with open(os.path.join(tdir, name), errors="replace") as fh:
             for line in fh:
                 m = TRACE.match(line)
