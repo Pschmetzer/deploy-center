@@ -2,7 +2,7 @@
 
 Die deutsche Fassung von [AUTOFIX.md](AUTOFIX.md). Verlinkte Seiten ohne eigene deutsche Fassung sind englisch.
 
-`deploys autofix` achtet auf Builds, die fehlgeschlagen sind. Es übergibt jeden an eine Claude-Code-Routine in der Cloud. Die Routine repariert den Build und öffnet einen Pull Request. Nachdem du ihn gemergt hast, schickt der nächste Lauf eine Mitteilung; den Fix deployst du selbst, in der App oder mit `deploys`. Autofix deployt nie: Das würde die automatischen Builds zurückbringen, die Deploy Center ausschaltet.
+`deploys autofix` achtet auf Builds, die fehlgeschlagen sind. Es übergibt jeden an Claude: standardmäßig auf diesem Mac, oder an eine Claude-Code-Routine in der Cloud ([wo der Fix läuft](#wo-der-fix-läuft-dieser-mac-oder-die-cloud)). Claude repariert den Build, und ein Pull Request öffnet sich. Nachdem du ihn gemergt hast, schickt der nächste Lauf eine Mitteilung; den Fix deployst du selbst, in der App oder mit `deploys`. Autofix deployt nie: Das würde die automatischen Builds zurückbringen, die Deploy Center ausschaltet.
 
 ```
 build fails ──> deploys autofix (this Mac, every 10 min)
@@ -21,6 +21,27 @@ you merge ──> deploys autofix: notifies you; you deploy with a click
 - **Bis es grün ist (optional).** `deploys autofix persist on` (oder der Schalter „Erneut übergeben, bis es grün ist“ in Einstellungen > Claude > Autofix) übergibt einen Build erneut, wenn seine Claude-Sitzung binnen 90 Minuten keinen Fix-PR geöffnet hat, bei jedem Lauf, so oft wie nötig, und übergibt auch einen Fix, dessen Build fehlschlägt. Ein Build, dessen Sitzung einen PR geöffnet hat (offen, geschlossen oder gemergt), wird nicht wiederholt. Standardmäßig aus; von Hand dasselbe mit `deploys autofix --only <platform> <project> --again`. Die App zeigt den Versuch („3. Versuch“).
 - **Es mergt nie.** Ein Mensch mergt, oder das GitHub-Auto-Merge des Repos. Es deployt auch nie; der Merge wird nur gemeldet.
 - **Wiederholungen.** Ein 429 der Routines-API wird beim nächsten Lauf erneut versucht. Jeder andere Fehler wird festgehalten und nicht wiederholt.
+
+## Wo der Fix läuft: dieser Mac oder die Cloud
+
+Standardmäßig (`local`) geht ein fehlgeschlagener Build an die CLI `claude` auf diesem Mac, nicht an die
+Cloud-Routine: Die Cloud-Routine ließ sich nicht beobachten, und eine Sitzung, die nichts tat, sah aus wie eine, die
+arbeitet. Der lokale Lauf checkt das Repo in einen Worktree aus, lässt Claude eingeschränkt laufen (wie beim
+Bug-Scan), mit dem maskierten Ende des Build-Logs als nicht vertrauenswürdigen Daten, und committet, pusht und öffnet
+den Pull Request auf `claude/autofix-<projekt>-<sha7>` selbst. Er läuft losgelöst, der Autofix-Job wird also nie
+blockiert, während Claude arbeitet; `deploys autofix status --json` sagt, ob sein Prozess noch lebt, sodass die App
+„arbeitet“ nur zeigt, solange er das tut. Claude soll nichts ändern, wenn die Ursache nicht im Code liegt (ein
+fehlendes Geheimnis, ein abgelaufener Schlüssel, ein Ausfall), und nie Workflows, Geheimnisse, `.env`-Dateien oder
+Deploy-Einstellungen anfassen.
+
+```bash
+deploys autofix engine          # welcher an ist: local oder cloud
+deploys autofix engine cloud    # fehlgeschlagene Builds an die Cloud-Routine geben (Einrichtung unten)
+deploys autofix engine local    # zurück zu Claude auf diesem Mac
+```
+
+Die Wahl steht in `~/.config/deploys/autofix-engine`; `DEPLOYS_AUTOFIX_ENGINE=local|cloud` geht für einen Lauf vor
+der Datei. Die Einrichtung der Routine unten braucht es nur für `cloud`.
 
 ## Einrichtung (einmalig)
 

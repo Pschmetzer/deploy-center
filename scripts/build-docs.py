@@ -1077,6 +1077,13 @@ def update_sitemap(urls):
         text = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>\n'
     else:
         text = open(path, encoding="utf-8").read()
+    # A docs page that is new (or gone) changes the committed sitemap: say so, since check-site only sees the rewritten one.
+    before = set(re.findall(r"<loc>" + re.escape(BASE) + r"(/(?:de/)?docs/[^<]*)</loc>", text))
+    after = {u for u, _ in urls}
+    for verb, diff in (("adds", sorted(after - before)), ("drops", sorted(before - after))):
+        if diff:
+            print(f"build-docs: site/sitemap.xml {verb} {len(diff)} docs URL{'s' if len(diff) > 1 else ''} "
+                  f"({', '.join(diff[:5])}{' …' if len(diff) > 5 else ''}): commit site/sitemap.xml")
     text = re.sub(r"  <!-- docs: written by scripts/build-docs.py -->\n.*?  <!-- /docs -->\n", "", text, flags=re.S)
     # also drop docs URLs someone added by hand, so none is listed twice
     text = re.sub(r"  <url><loc>" + re.escape(BASE) + r"/(?:de/)?docs/[^<]*</loc>.*?</url>\n", "", text)
