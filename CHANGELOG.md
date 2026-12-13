@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `deploys pr-size`: how big the pull requests behind your builds are (S/M/L/XL) and how often each size's builds failed; also a card in the Costs sheet.
 - MCP: `deploys_why_not_live`, `deploys_changelog`, `deploys_now`, `deploys_whatsnew`, `deploys_prs_usage`, `deploys_repo_match`, `deploys_jobs`, `deploys_evening` (the saved report) and `deploys_checklist`, all read-only.
 
 - `repos sync` and `repos clean` copy ignored files such as `.env` or a local database to the backup folder before they remove a worktree; a worktree whose files cannot be copied stays.
