@@ -362,7 +362,7 @@ O="$tmp/code/oldproj"; mkdir -p "$O"; git -C "$O" init -q -b main
 printf '.env\nnode_modules/\n' > "$O/.gitignore"; echo a > "$O/a.txt"; git -C "$O" add -A; git -C "$O" -c user.email=t@t -c user.name=t commit -q -m init
 export DEPLOYS_CLAUDE_SESSIONS_DIR="$tmp/sessions"; mkdir -p "$DEPLOYS_CLAUDE_SESSIONS_DIR/x"
 old_wt() { git -C "$O" worktree add -q -b "o-$1" "$O/.claude/worktrees/$1" 2>/dev/null; }
-age_wt() { find "$O/.claude/worktrees/$1" -mindepth 1 -maxdepth 1 -exec touch -h -t 202001010000 {} +; touch -t 202001010000 "$O/.git/worktrees/$1/HEAD" "$O/.git/worktrees/$1/logs/HEAD"; }
+age_wt() { find "$O/.claude/worktrees/$1" -mindepth 1 -exec touch -h -t 202001010000 {} +; touch -t 202001010000 "$O/.git/worktrees/$1/HEAD" "$O/.git/worktrees/$1/logs/HEAD"; }
 for w in clean dirty held recent big; do old_wt "$w"; done
 echo change >> "$O/.claude/worktrees/dirty/a.txt"; echo SECRET=1 > "$O/.claude/worktrees/dirty/.env"
 mkdir -p "$O/.claude/worktrees/dirty/pfad mit ü"; echo X=2 > "$O/.claude/worktrees/dirty/pfad mit ü/.env"; ln -s /nonexistent "$O/.claude/worktrees/dirty/.env.link"

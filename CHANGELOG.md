@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Disk cleanup no longer loses work in Claude worktrees: ignored files are copied before anything changes, changes come back when the removal fails, the shared stash list is not touched by position, a failing `lsof`, a broken session file, an open session or a fresh change deep inside keeps the worktree, and sizes add up over every `du` run.
+
 - `deploys history <project> --failed`: only the failed deploys.
 - Website: the German home page `/de/` is now a full translation of the English one (all sections, FAQ, table, JSON-LD), linked to it with hreflang and a language link in both navigation bars; the animation and copy buttons speak German there.
 - CLI: `deploys shortcuts [<word>]` prints the Mac app's keyboard shortcuts per window, read from the list behind ⌘/.

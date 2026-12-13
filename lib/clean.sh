@@ -40,9 +40,13 @@ clean_recent() {  # clean_recent <worktree> <days>
   gd="$(git -C "$wt" rev-parse --absolute-git-dir 2>/dev/null)" || return 0
   [ -z "$(find "$gd/logs/HEAD" "$gd/HEAD" -mtime "-$days" -print -quit 2>/dev/null)" ] || return 0
   [ -z "$(find "$wt" -mindepth 1 -maxdepth 1 -mtime "-$days" -not -name node_modules -not -name .next -not -name .git -print -quit 2>/dev/null)" ] || return 0
-  while IFS= read -r f; do
-    [ -n "$f" ] && [ -n "$(find "$wt/$f" -maxdepth 0 -mtime "-$days" -print -quit 2>/dev/null)" ] && return 0
-  done < <(git -C "$wt" status --porcelain --untracked-files=all 2>/dev/null | head -n 200 | cut -c4- | sed 's/^.* -> //; s/^"//; s/"$//')
+  local n=0
+  # -z: names come as they are (without -z, git quotes and escapes non-ASCII names).
+  while IFS= read -r -d '' f; do
+    case "$f" in [RC]*|?[RC]*) IFS= read -r -d '' _ || true ;; esac   # a rename: the old name follows
+    n=$((n + 1)); [ "$n" -le 200 ] || break
+    [ -z "$(find "$wt/${f:3}" -maxdepth 0 -mtime "-$days" -print -quit 2>/dev/null)" ] || return 0
+  done < <(git -C "$wt" status --porcelain -z --untracked-files=all 2>/dev/null)
   return 1
 }
 
