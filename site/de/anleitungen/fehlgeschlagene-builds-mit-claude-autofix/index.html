@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fehlgeschlagene Builds mit Claude fixen · Deploy Center</title>
+<meta name="description" content="Fehlgeschlagene Vercel- oder Render-Builds automatisch reparieren: Deploy Center gibt das Log an eine Claude-Code-Routine, die einen PR öffnet.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/auto-fix-failed-vercel-builds-with-claude/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/auto-fix-failed-vercel-builds-with-claude/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-11-10">
+<meta property="og:title" content="Fehlgeschlagene Builds mit Claude fixen · Deploy Center">
+<meta property="og:description" content="Fehlgeschlagene Vercel- oder Render-Builds automatisch reparieren: Deploy Center gibt das Log an eine Claude-Code-Routine, die einen PR öffnet.">
+<meta property="og:url" content="https://deploycenter.app/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Fehlgeschlagene Builds mit Claude fixen · Deploy Center">
+<meta name="twitter:description" content="Fehlgeschlagene Vercel- oder Render-Builds automatisch reparieren: Deploy Center gibt das Log an eine Claude-Code-Routine, die einen PR öffnet.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Fehlgeschlagene Vercel-Builds automatisch mit Claude reparieren",
+  "description": "Fehlgeschlagene Vercel- oder Render-Builds automatisch reparieren: Deploy Center gibt das Log an eine Claude-Code-Routine, die einen PR öffnet.",
+  "url": "https://deploycenter.app/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/",
+  "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/",
+  "datePublished": "2026-11-10",
+  "dateModified": "2026-12-13",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Wie repariere ich einen fehlgeschlagenen Vercel-Build mit KI?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Gib dem Agenten die Fehlerzeilen aus dem Build-Log und den Commit. Deploy Center macht das für dich: „Für Claude kopieren“ für einen einzelnen Fehler oder Autofix, das jeden fehlgeschlagenen Build an eine Claude-Code-Routine gibt, die einen Fix-PR öffnet."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Merged oder deployt Autofix selbst?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Es öffnet einen Pull Request. Du mergst ihn (oder das Auto-Merge des Repos), und du deployst den Fix mit einem Klick."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Wird mein Build-Log irgendwohin gesendet?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nur an deine eigene Claude-Code-Routine, erkannte Secrets sind maskiert. Deploy Center hat keinen eigenen Server."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Geht das auch mit Render?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Ja, für Render-Deploys, die beim Build scheitern. Laufzeit- und Health-Check-Fehler werden gemeldet, aber nicht übergeben."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Anleitungen",
+    "item": "https://deploycenter.app/de/anleitungen/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Builds mit Claude reparieren",
+    "item": "https://deploycenter.app/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<h1>Fehlgeschlagene Vercel-Builds automatisch mit Claude reparieren</h1>
+<p class="answer">Autofix von Deploy Center sucht alle 10 Minuten nach fehlgeschlagenen Builds bei Vercel und Render. Jeden davon gibt es mit dem Build-Log, erkannte Secrets maskiert, an eine Claude-Code-Routine, die den Fehler behebt und einen Pull Request öffnet. Du prüfst und mergst den PR und deployst den Fix dann mit einem Klick.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-13">13. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="langnote"><a href="/guides/auto-fix-failed-vercel-builds-with-claude/" hreflang="en" lang="en">English version</a></p>
+
+<ol class="flowline" aria-label="Ablauf von Autofix">
+  <li class="fail"><span>Build schlägt fehl</span></li>
+  <li><span>Claude-Code-Routine</span></li>
+  <li><span>Fix-PR</span></li>
+  <li class="you"><span>Du mergst</span></li>
+  <li class="live"><span>Deploy per Klick</span></li>
+</ol>
+
+<h2 id="voraussetzungen">Was du brauchst</h2>
+<ul>
+  <li><a href="/de/">Deploy Center</a> auf einem Mac, verbunden mit Vercel und/oder Render.</li>
+  <li>Eine Claude-Code-Routine auf claude.ai/code mit den angehängten Repositories und eine Cloud-Umgebung, die deine Paket-Registries erreicht.</li>
+</ul>
+
+<h2 id="einrichten">Einrichten</h2>
+<ol>
+  <li><b>Lege die Routine an</b> auf claude.ai/code: <b>Routines → New</b>. Hänge die Repositories an, wähle die Umgebung und füge den Prompt ein. <code>deploys autofix prompt</code> gibt ihn aus, und die App hat einen Knopf, der ihn kopiert.</li>
+  <li><b>Füge einen API-Trigger hinzu</b> in der Routine: <b>Trigger → + → API → Generate token</b>. Das Token wird nur einmal angezeigt.</li>
+  <li><b>Gib beides an Deploy Center</b>, unter <b>Einstellungen → Claude → Autofix</b> oder im Terminal:</li>
+</ol>
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">pbpaste | deploys autofix set-token      # das Token kommt in den Schlüsselbund
+deploys autofix routine trig_XXXXXXXX</code></pre>
+<ol start="4">
+  <li><b>Probiere es, ohne etwas auszulösen:</b></li>
+</ol>
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys autofix --dry-run</code></pre>
+<ol start="5">
+  <li><b>Lass es alle 10 Minuten laufen</b> (installiert einen launchd-Job; <code>off</code> entfernt ihn):</li>
+</ol>
+<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys autofix schedule on</code></pre>
+<p><code>deploys autofix list</code> zeigt jede Übergabe mit dem Link zur Sitzung. Die vollständige Referenz steht in <a href="/de/docs/autofix/">der Autofix-Doku</a>.</p>
+
+<h2 id="was-es-tut">Was es tut und was nicht</h2>
+<ul>
+  <li><b>Löst aus bei</b> Vercel-Produktions-Deploys im Status <code>ERROR</code> und Render-Deploys im Status <code>build_failed</code>. Laufzeit- und Health-Check-Fehler bei Render werden nur gemeldet, weil das Build-Log ihre Ursache nicht zeigt.</li>
+  <li><b>Merged nie und deployt nie.</b> Den Merge machst du (oder das Auto-Merge des Repos auf GitHub), den Deploy startest du.</li>
+  <li><b>Grenzen:</b> standardmäßig 2 Übergaben je Projekt und 6 je Konto in 24 Stunden, änderbar mit <code>deploys autofix limits</code> (<code>0</code> heißt keine Grenze). Keine Doppelten, und keine neue Übergabe, solange ein Fix-PR für dieses Projekt offen ist.</li>
+  <li><b>Ein Versuch je Fix.</b> Scheitert auch der Fix, bekommst du eine Mitteilung statt einer weiteren Runde. Wer das anders will, schaltet <code>deploys autofix persist on</code> ein.</li>
+  <li><b>Secrets werden maskiert</b>, wenn sie im Log erkannt werden. Das hilft, ist aber keine Garantie: Wenn deine Build-Logs Secrets ausgeben könnten, nutze Autofix nicht.</li>
+</ul>
+
+<h2 id="grenzen">Ehrliche Grenzen</h2>
+<ul>
+  <li>Die Cloud-Sitzung hat die Umgebungsvariablen deiner Plattform nicht. Ein Build kann dort durchlaufen und bei Vercel trotzdem scheitern. Rechne mit einigen PRs, die den Deploy nicht reparieren.</li>
+  <li>Ursachen außerhalb des Codes, etwa ein fehlendes Secret, ein abgelaufener Schlüssel oder ein Ausfall der Plattform, lassen sich nicht per PR beheben. Claude nennt dann die Ursache.</li>
+  <li>Die Erkennung läuft, solange dein Mac wach ist. Jede Übergabe verbraucht einen Routine-Lauf, auch wenn das Ergebnis „im Code nichts zu reparieren“ ist.</li>
+  <li>Die Routines-API ist eine Research Preview und kann sich ändern.</li>
+</ul>
+
+<h2 id="copy-for-claude">Ohne Autofix: Für Claude kopieren</h2>
+<p>Für einen einzelnen Fehler öffnest du das Build-Log in Deploy Center und klickst auf <b>Für Claude kopieren</b> (englisch <b>Copy for Claude</b>). Damit kopierst du Projekt, Commit und Fehlerzeilen als Reparaturauftrag, den du in Claude Code einfügst.</p>
+
+<h2 id="fragen">Fragen</h2>
+  <details><summary>Wie repariere ich einen fehlgeschlagenen Vercel-Build mit KI?</summary><p>Gib dem Agenten die Fehlerzeilen aus dem Build-Log und den Commit. Deploy Center macht das für dich: „Für Claude kopieren“ für einen einzelnen Fehler oder Autofix, das jeden fehlgeschlagenen Build an eine Claude-Code-Routine gibt, die einen Fix-PR öffnet.</p></details>
+  <details><summary>Merged oder deployt Autofix selbst?</summary><p>Nein. Es öffnet einen Pull Request. Du mergst ihn (oder das Auto-Merge des Repos), und du deployst den Fix mit einem Klick.</p></details>
+  <details><summary>Wird mein Build-Log irgendwohin gesendet?</summary><p>Nur an deine eigene Claude-Code-Routine, erkannte Secrets sind maskiert. Deploy Center hat keinen eigenen Server.</p></details>
+  <details><summary>Geht das auch mit Render?</summary><p>Ja, für Render-Deploys, die beim Build scheitern. Laufzeit- und Health-Check-Fehler werden gemeldet, aber nicht übergeben.</p></details>
+
+<div class="ctabox">
+  <h2>Mach es für jedes Projekt mit einem Klick.</h2>
+  <p>Deploy Center ist eine kostenlose Open-Source-App für den Mac. Sie schaltet Auto-Deploy bei Vercel, Render, Netlify, Cloudflare Pages und weiteren ab, zeigt die Commits und PRs, die darauf warten, live zu gehen, und deployt, was sich geändert hat, wenn du es entscheidest.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  </div>
+</div>
+
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/autofix/">Autofix</a> · <a href="/de/docs/cli/">Kommandozeile</a> · <a href="/de/docs/troubleshooting/">Fehlerbehebung</a></p>
+
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel Auto-Deploy abschalten</a></li>
+  <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen lassen</a></li>
+  <li><a href="/guides/vercel-ignored-build-step/" hreflang="en" lang="en">Vercel Ignored Build Step</a></li>
+  <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Auto-Deploy bei Render abschalten</a></li>
+  <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds bei jedem Push stoppen</a></li>
+  <li><a href="/guides/vercel-build-minutes-and-build-queue/" hreflang="en" lang="en">Vercel build minutes and the build queue</a></li>
+  <li><a href="/guides/deploy-to-vercel-from-github-actions/" hreflang="en" lang="en">Deploy to Vercel from GitHub Actions</a></li>
+  <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/" hreflang="en" lang="en">Skip Vercel previews for bots and agents</a></li>
+  <li><a href="/guides/cloudflare-pages-stop-builds/" hreflang="en" lang="en">Stop Cloudflare Pages builds</a></li>
+  <li><a href="/guides/aws-amplify-disable-auto-build/" hreflang="en" lang="en">Disable AWS Amplify auto-build</a></li>
+  <li><a href="/guides/digitalocean-app-platform-deploy-on-push/" hreflang="en" lang="en">Stop DigitalOcean App Platform builds</a></li>
+  <li><a href="/guides/coolify-auto-deploy-off/" hreflang="en" lang="en">Coolify: Auto Deploy off</a></li>
+  <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site" lang="en"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html" lang="de">Impressum</a></li>
+      <li><a href="/datenschutz.html" lang="de">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

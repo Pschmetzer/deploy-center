@@ -65,14 +65,29 @@ enum QuitApps {
         return c
     }
 
-    /// Writes "quitApps" into perf.json and keeps every other key.
-    static func save(_ c: QuitAppsConfig) {
+    /// Writes "quitApps" into perf.json and keeps every other key. A perf.json that exists but cannot be read
+    /// (a typo) is left alone: writing would drop every other setting in it. False then and when writing failed.
+    @discardableResult
+    static func save(_ c: QuitAppsConfig, to file: URL = confFile) -> Bool {
         var o: [String: Any] = [:]
-        if let d = try? Data(contentsOf: confFile), let x = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { o = x }
+        if FileManager.default.fileExists(atPath: file.path) {
+            guard let d = try? Data(contentsOf: file), let x = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return false }
+            o = x
+        }
         o["quitApps"] = ["enabled": c.enabled, "apps": c.apps.filter(allowed), "idleMin": c.idleMin, "helpers": c.helpers,
                          "neverSuggest": c.neverSuggest]
-        guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]) else { return }
-        try? PrivateFile.write(d, to: confFile)
+        guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]) else { return false }
+        return (try? PrivateFile.write(d, to: file)) != nil
+    }
+
+    /// The name of an app that is not running; its bundle id only when macOS does not know it.
+    static func appName(_ id: String) -> String {
+        guard let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return id }
+        return FileManager.default.displayName(atPath: u.path)
+    }
+
+    static func helpersStopped(_ n: Int) -> String {
+        n == 1 ? L("1 helper stopped", "1 Helfer beendet") : L("\(n) helpers stopped", "\(n) Helfer beendet")
     }
 
     /// RSS in MB of each pid with everything below it (one ps). Shared pages count twice: enough to sort by.
@@ -171,6 +186,8 @@ final class AppQuitter: ObservableObject {
     static let shared = AppQuitter()
     @Published private(set) var apps: [RunningAppInfo] = []
     @Published var config = QuitApps.load()
+    /// Set when the last change could not be written into perf.json.
+    @Published private(set) var saveFailed = false
 
     private let started = Date()
     /// Per app instance (pid), so a relaunched app starts afresh.
@@ -203,7 +220,7 @@ final class AppQuitter: ObservableObject {
         }
     }
 
-    func save() { QuitApps.save(config) }
+    func save() { saveFailed = !QuitApps.save(config) }
 
     /// The running regular apps with their memory, biggest first.
     func refreshApps() async {
@@ -307,7 +324,7 @@ final class AppQuitter: ObservableObject {
     }
 
     private func announce(_ p: Pending, helpers n: Int) {
-        let extra = n > 0 ? L(", \(n) helper(s) stopped", ", \(n) Helfer beendet") : ""
+        let extra = n > 0 ? ", " + QuitApps.helpersStopped(n) : ""
         let gb = PerfText.gb(p.mb)
         Self.log("quit: \(p.name) quit, about \(p.mb) MB\(extra)")
         Notify.post(L("Quit \(p.name) to free memory", "\(p.name) beendet, um Speicher freizugeben"),
@@ -359,6 +376,10 @@ struct QuitAppsSettings: View {
             .onDisappear { q.settingsOpen = false }
             .help(L("Only when red with memory pressure for 5 minutes, only apps in the background, not used for a while, biggest first. Like ⌘Q: an app with unsaved documents stays open.",
                     "Nur bei Rot mit Speicherdruck seit 5 Minuten, nur Apps im Hintergrund, die eine Weile nicht benutzt wurden, größte zuerst. Wie ⌘Q: eine App mit ungesicherten Dokumenten bleibt offen."))
+        if q.saveFailed {
+            ErrorText(L("Not saved: perf.json cannot be read (a typo?). It was left unchanged; fix it in ~/.config/deploys.",
+                        "Nicht gespeichert: perf.json ist nicht lesbar (Tippfehler?). Die Datei bleibt unverändert; in ~/.config/deploys berichtigen."))
+        }
         if q.config.enabled {
             Stepper(value: $q.config.idleMin, in: 5...240, step: 5) {
                 Text(L("Not used for at least \(q.config.idleMin) minutes", "Mindestens \(q.config.idleMin) Minuten nicht benutzt"))
@@ -378,15 +399,26 @@ struct QuitAppsSettings: View {
             }
             let notRunning = q.config.apps.filter { id in !q.apps.contains { $0.id == id } }
             if !notRunning.isEmpty {
-                Text(L("Picked, not running: ", "Ausgewählt, läuft nicht: ") + notRunning.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
+                Text(L("Picked, not running:", "Ausgewählt, läuft nicht:")).font(.caption).foregroundStyle(.secondary)
+                ForEach(notRunning, id: \.self) { id in
+                    let name = Demo.mask(QuitApps.appName(id))
+                    HStack {
+                        Text(name).font(.callout)
+                        Spacer()
+                        Button { q.config.apps.removeAll { $0 == id }; q.save() } label: { Image(systemName: "xmark.circle") }
+                            .buttonStyle(.borderless).help(L("Remove from the list", "Aus der Liste entfernen"))
+                            .accessibilityLabel(L("Remove \(name)", "\(name) entfernen"))
+                    }
+                }
             }
             let s = q.suggestion
             if !s.isEmpty {
                 HStack {
                     Text(L("Not needed? ", "Nicht benötigt? ") + s.prefix(6).map { "\(Demo.mask($0.name)) (\(PerfText.gb($0.mb)))" }.joined(separator: ", "))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        .font(.caption).foregroundStyle(.secondary)
                     Spacer()
-                    Button(L("Pick all", "Alle übernehmen")) { q.config.apps.append(contentsOf: s.map(\.id)); q.save() }.controlSize(.small)
+                    // Only the apps named beside the button: nothing unseen goes on the quit list.
+                    Button(L("Pick these", "Diese übernehmen")) { q.config.apps.append(contentsOf: s.prefix(6).map(\.id)); q.save() }.controlSize(.small)
                 }
             }
             Text(L("Never: Claude, terminals, Xcode, the Simulator, Finder, Deploy Center. Needs Deploy Center running. deploys perf clean shows what would be quit.",

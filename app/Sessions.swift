@@ -46,7 +46,7 @@ enum SessionsNews {
         var out: [(id: String, title: String, body: String)] = []
         let done = news.filter { $0.state == "merged" || $0.state == "closed" }
         if !done.isEmpty {
-            let names = done.prefix(4).map { $0.title ?? $0.branch }.joined(separator: " · ")
+            let names = done.prefix(4).map { Demo.mask($0.title ?? $0.branch) }.joined(separator: " · ")
             let n = done.count
             out.append(("sessions-done-\(Int(Date().timeIntervalSince1970))",
                         n == 1 ? L("Cloud session done: room for a new one", "Cloud-Session fertig: Platz für eine neue")
@@ -54,11 +54,11 @@ enum SessionsNews {
                         names))
         }
         for r in news where r.state == "waiting" {
-            out.append(("sessions-" + key(r), L("Pull request waits: #\(r.pr ?? 0)", "Pull Request wartet: #\(r.pr ?? 0)"), r.title ?? r.branch))
+            out.append(("sessions-" + key(r), L("Pull request waits: #\(r.pr ?? 0)", "Pull Request wartet: #\(r.pr ?? 0)"), Demo.mask(r.title ?? r.branch)))
         }
         for r in news where r.state == "stuck" {
             out.append(("sessions-" + key(r), L("Session seems stuck for \(r.idleMinutes ?? hold) min", "Session hängt seit \(r.idleMinutes ?? hold) Min."),
-                        (r.pr.map { "#\($0) " } ?? "") + (r.title ?? r.branch)))
+                        (r.pr.map { "#\($0) " } ?? "") + Demo.mask(r.title ?? r.branch)))
         }
         return out
     }
@@ -208,10 +208,10 @@ struct SessionsView: View {
             HStack {
                 ForEach(r.repos, id: \.self) { repo in
                     HStack(spacing: 4) {
-                        Text(repo)
+                        Text(Demo.mask(repo))
                         Button { stopWatching(repo) } label: { Image(systemName: "xmark") }
                             .buttonStyle(.plain).help(L("Stop watching", "Nicht mehr beobachten"))
-                            .accessibilityLabel(L("Stop watching \(repo)", "\(repo) nicht mehr beobachten"))
+                            .accessibilityLabel(L("Stop watching \(Demo.mask(repo))", "\(Demo.mask(repo)) nicht mehr beobachten"))
                     }
                     .font(.caption).padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(.quaternary))
                     .contextMenu { Button(L("Stop watching", "Nicht mehr beobachten")) { stopWatching(repo) } }
