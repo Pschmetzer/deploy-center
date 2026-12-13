@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: the guide indexes in English and German are grouped by topic (stop builds, costs, deploy safely, history, site checks, repos), with a jump list.
 - Website: a guide to `deploys sitemap-check`, checking your sitemap after each deploy, in English and German.
 - Website: a guide to `deploys image-check`, alt text, broken and oversized images, in English and German.
 - Website: a guide to `deploys access-check`, accessibility basics of your home pages, in English and German.
