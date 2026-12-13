@@ -77,6 +77,8 @@ zeigt vorher, was passieren würde. Gerettet werden ohne Rückfrage nur Ordner a
 öffentliches Repo (das hieße veröffentlichen: von Hand retten oder `"public": true`), höchstens 3 pro Lauf und 10 pro
 Tag. Direkt vor jedem Push fragt er erneut, welche Sessions laufen und ob das Repo noch privat ist; antwortet `claude agents --json` nicht, tut der Lauf (und das wöchentliche Aufräumen) nichts. Einstellungen in `rescue.json`: `{"auto":true,"perRun":3,"perDay":10,"idleHours":24,"public":false}`.
 
+Grenzwerte per Umgebungsvariable: `DEPLOYS_STRANDED_MAX_FILES` (300), `DEPLOYS_STRANDED_MAX_KB` (5120) und `DEPLOYS_STRANDED_RECENT_MIN` (60: die Minuten, die ein Ordner unberührt sein muss). Mit `--json` ist eine Ablehnung eine Antwort (Exit 0, `"state": "refused"`).
+
 ## Wöchentliches Aufräumen
 
 `deploys repos clean` zeigt, was gehen würde und wie viel Platz das frei macht; `--yes` macht es,
