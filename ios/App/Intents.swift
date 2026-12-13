@@ -109,7 +109,7 @@ struct PrepareDeployIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult {
         // A project this app cannot deploy (a GitLab source, paused): said, not a silent "done".
         if let p = Spoken.last()?.projects.first(where: { $0.key == project.id }), !p.deployable {
-            throw IntentRejected(text: L("\(p.name) cannot be deployed from this app.", "\(p.name) kann von dieser App nicht deployt werden."))
+            throw IntentRejected(text: L("\(p.shownName) cannot be deployed from this app.", "\(p.shownName) kann von dieser App nicht deployt werden."))
         }
         PhoneStore.shared.confirmDeployKey = project.id
         return .result()

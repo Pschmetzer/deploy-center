@@ -970,7 +970,7 @@ final class PhoneStore: ObservableObject {
         // A few: one note each, with a fixed id, so the same news replaces itself instead of piling up.
         // Many: one summary that says how many more there are.
         if events.count <= 3 {
-            for e in events { await Notes.post(e.text, project: e.key, projectName: projects.first { $0.key == e.key }?.name, id: e.id, news: true) }
+            for e in events { await Notes.post(e.text, project: e.key, projectName: projects.first { $0.key == e.key }?.shownName, id: e.id, news: true) }
         } else {
             let more = events.count - 3
             await Notes.post(events.prefix(3).map(\.text).joined(separator: " · ") + " · " + L("+\(more) more", "+\(more) weitere"),

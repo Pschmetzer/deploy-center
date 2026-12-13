@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- iPhone app: the health card links the status page of Vercel or Render when a project there has an outage; outage rows follow "Hide project names".
 - Mac app: 24-hour bar of the site checks, before/after pictures of the site (off until switched on), a list of certificates ending within 30 days, a text check like `status == ok` for the health path, last night's check as a card in the morning, "End of day" (idle Docker, dev servers, sessions, after a preview), how much memory a relief freed, a note while the Mac throttles, and "Copy calculation" for the savings figures.
 - Mac app: a red disk pill says when the disk is full; "Grown since yesterday" (and the weekly comparison now keeps its older readings); start the free-space history again; load and memory figures use the app's decimal mark; deploys are marked in the performance history.
 - `logs --grep --force` (or `--json`, `--debug`) searches for that text instead of reading it as an option; `cost-per-pr` sorts by minutes while a platform has no price; `speed auto on` refuses unknown options and takes `--threshold 08`.
