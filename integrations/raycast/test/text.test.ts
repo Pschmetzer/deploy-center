@@ -479,7 +479,13 @@ test("parseSiteCheck: what needs a look per check; a check that did not run; sum
     cache: { sites: [{ project: "docs-web", problems: 0 }], problems: 0 },
     compression: { sites: [{ project: "blog-web", problems: 2 }], problems: 2 },
     meta: { sites: [{ project: "shop-web", problems: ["no viewport"], notes: [] }], problems: 1 },
-    problems: 4,
+    tls: {
+      sites: [
+        { project: "vercel:shop-web", problems: ["accepts TLS 1.0 or 1.1, which browsers dropped in 2020"], notes: [] },
+      ],
+      problems: 1,
+    },
+    problems: 5,
     failed: ["mixed-content"],
   })!;
   assert.deepEqual(
@@ -494,6 +500,7 @@ test("parseSiteCheck: what needs a look per check; a check that did not run; sum
       "cache:true:0",
       "compression:true:1",
       "meta:true:1",
+      "tls:true:1",
     ],
   );
   assert.equal(s.checks[0].rows[0].detail, "Points at netlify, not vercel");
@@ -505,8 +512,9 @@ test("parseSiteCheck: what needs a look per check; a check that did not run; sum
   assert.equal(s.checks[6].summary, "A deploy reaches browsers at once");
   assert.equal(s.checks[7].rows[0].detail, "2 files sent uncompressed");
   assert.equal(s.checks[8].rows[0].detail, "no viewport");
-  assert.equal(siteCheckSummary(s), "Site checks: 4 things to look at (1 could not run)");
-  assert.match(siteCheckMarkdown(s), /^## Site checks: 4 things/);
+  assert.equal(s.checks[9].summary, "1 site accepting TLS 1.0 or 1.1");
+  assert.equal(siteCheckSummary(s), "Site checks: 5 things to look at (1 could not run)");
+  assert.match(siteCheckMarkdown(s), /^## Site checks: 5 things/);
   assert.match(siteCheckMarkdown(s), /\n {2}- shop\.example: Points at netlify, not vercel/);
   const old = parseSiteCheck({
     dns: { domains: [], problems: 0 },

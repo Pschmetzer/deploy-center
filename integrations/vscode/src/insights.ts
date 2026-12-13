@@ -455,6 +455,14 @@ export function parseSiteCheck(stdout: string): SiteChecks | null {
       rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
     };
   });
+  add("tls", t("TLS versions"), "tls-check", (x) => {
+    const bad = recs(x.sites).filter((s) => strs(s.problems).length > 0);
+    const n = bad.length || n0(x.problems);
+    return {
+      summary: n0(x.problems) ? count(n, "{0} site accepts TLS 1.0 or 1.1", "{0} sites accept TLS 1.0 or 1.1") : t("No site accepts TLS 1.0 or 1.1"),
+      rows: bad.map((s) => ({ title: s0(s.project), detail: strs(s.problems).join("; ") })),
+    };
+  });
   // A check a newer CLI adds: its name and how many problems it counts.
   const known = new Set([...checks.map((c) => c.id), "problems", "failed"]);
   for (const id of Object.keys(o).filter((k) => !known.has(k))) {

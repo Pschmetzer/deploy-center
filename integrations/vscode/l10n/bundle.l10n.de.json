@@ -263,6 +263,10 @@
   "{0} tag to fix": "{0} Tag zu beheben",
   "{0} tags to fix": "{0} Tags zu beheben",
   "Title, viewport, canonical and preview image in order": "Titel, Viewport, Canonical und Vorschaubild in Ordnung",
+  "TLS versions": "TLS-Versionen",
+  "{0} site accepts TLS 1.0 or 1.1": "{0} Seite nimmt TLS 1.0 oder 1.1 an",
+  "{0} sites accept TLS 1.0 or 1.1": "{0} Seiten nehmen TLS 1.0 oder 1.1 an",
+  "No site accepts TLS 1.0 or 1.1": "Keine Seite nimmt TLS 1.0 oder 1.1 an",
   "{0} problem: deploys site-check": "{0} Problem: deploys site-check",
   "{0} problems: deploys site-check": "{0} Probleme: deploys site-check",
   "Nothing to look at": "Nichts zum Ansehen"

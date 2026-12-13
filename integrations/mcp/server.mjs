@@ -1109,6 +1109,17 @@ const tools = [
     run: async (a) => JSON.stringify(await jsonOf(["meta-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
   },
   {
+    name: "deploys_tls_check",
+    description:
+      "Which TLS and HTTP versions the production sites speak (deploys tls-check --exit-zero --json): curl asks as a browser would (HTTP version, HTTP/3 offered in Alt-Svc), with TLS 1.3 only, and with TLS 1.0/1.1 only. " +
+      "A problem: TLS 1.0 or 1.1 still accepted (browsers dropped them in 2020). Notes: no TLS 1.3, HTTP/1.1 only. Most problems first. Read-only. " +
+      "Returns {sites: [{project, url, reached, http, h3, tls13, oldTls, problems: [...], notes: [...]}], problems}.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "TLS versions", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["tls-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
     name: "deploys_cookie_check",
     description:
       "Secure, HttpOnly and SameSite of the cookies the production sites set on their home page (deploys cookie-check --exit-zero --json). Weak: a cookie without Secure on an https site, " +
@@ -1248,9 +1259,9 @@ const tools = [
     name: "deploys_site_check",
     description:
       "The checks of the production sites in one run (deploys site-check --exit-zero --json): DNS (deploys_dns_check), search engines (deploys_seo_check), security headers (deploys_headers_check), " +
-      "redirects (deploys_redirect_check), mixed content (deploys_mixed_content), cookies (deploys_cookie_check), caching (deploys_cache_check), compression (deploys_compress_check) " +
-      "and head tags (deploys_meta_check), side by side; a newer CLI may add more. What the Mac app's \"Site checks\" card shows. Read-only: nothing is changed. " +
-      "Returns {dns, seo, headers, redirects, mixed, cookies, cache, compression, meta, problems, failed}: each the check's own JSON, null for one that could not run (named in failed); problems added up.",
+      "redirects (deploys_redirect_check), mixed content (deploys_mixed_content), cookies (deploys_cookie_check), caching (deploys_cache_check), compression (deploys_compress_check), " +
+      "head tags (deploys_meta_check) and TLS versions (deploys_tls_check), side by side; a newer CLI may add more. What the Mac app's \"Site checks\" card shows. Read-only: nothing is changed. " +
+      "Returns {dns, seo, headers, redirects, mixed, cookies, cache, compression, meta, tls, problems, failed}: each the check's own JSON, null for one that could not run (named in failed); problems added up.",
     inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project (DNS always covers every custom domain)." } }, additionalProperties: false },
     annotations: { title: "Site checks", ...READ },
     json: true,
