@@ -5,7 +5,7 @@
 - MCP: `deploys_link_check`, `deploys_mixed_content`, `deploys_page_weight` (never saves), `deploys_runtimes`, `deploys_vulns`, `deploys_deps_drift`, `deploys_eta`, `deploys_wrapped` and `deploys_since` (always peeks, so your mark stays), all read-only.
 - Website: a guide to rotating old keys with `deploys actions-secrets` and `deploys env-age`, in English and German.
 
-- Host lists: a hanging item no longer holds back the next block, Northflank builds are read in parallel, keys are read once per list; a second Railway redeploy can be rolled back again; no allowance for Netlify. `release.sh` requires the Shortcuts metadata of the app only, not of the widgets.
+- Host lists: a hanging item no longer holds back the next block, Northflank builds are read in parallel, keys are read once per list; a second Railway redeploy can be rolled back again. `release.sh` requires the Shortcuts metadata of the app only, not of the widgets.
 
 - `deploys cookie-check`: Secure, HttpOnly and SameSite of the cookies the production sites set (names only, never a value); also the sixth check of `deploys site-check` and the app's "Site checks" card.
 - `deploys mixed-content`: http:// scripts, styles, images and frames on the https production sites; also the fifth check of `deploys site-check` and the app's "Site checks" card.
