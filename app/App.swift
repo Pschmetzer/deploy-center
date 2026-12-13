@@ -139,6 +139,7 @@ struct SettingsView: View {
                 PromptTemplateSettings()
                 AutofixSettings(store: store).id("autofix")
                 NightlySettings(store: store).id("nightly")
+                CodexScanSettings().id("codex")
             }
             page(.tasks) { _ in TasksSettings() }
             page(.iphone) { _ in PhoneLinkSettings() }
