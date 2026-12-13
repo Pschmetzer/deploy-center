@@ -499,7 +499,9 @@ coolify_rollback_target() {
   list="$(coolify_call GET "/deployments/applications/$id?take=50")" || die "Coolify: could not read the deployments of $1"
   t="$(echo "$list" | jq -c "$COOLIFY_JQ"'[(.deployments // []) | prod | .[] | select(.status == "finished")] as $f
     | ($f[0] // {}) as $l | ($l.commit // null) as $live
-    | [$f[1:][] | select(.rollback != true and .commit != $live and .commit != "HEAD" and (.commit // "") != "")][0] // empty
+    # after a rollback: search behind the deployment that first built the live commit, not behind the rollback
+    | (if $l.rollback == true then ([$f | to_entries[] | select(.value.rollback != true and .value.commit == $live) | .key][0] // 0) else 0 end) as $o
+    | [$f[($o + 1):][] | select(.rollback != true and .commit != $live and .commit != "HEAD" and (.commit // "") != "")][0] // empty
     | {id:(.deployment_uuid // null), sha:.commit, createdAt:(.created_at | t), wasLive:true, liveId:($l.deployment_uuid // null)}')"
   [ -n "$t" ] || die "Coolify: $1 has no earlier finished deployment of another commit to go back to"
   printf '%s\n' "$t"
