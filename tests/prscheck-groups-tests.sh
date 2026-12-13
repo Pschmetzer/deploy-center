@@ -95,8 +95,8 @@ expect "batch: an old entry with another batch keeps it" "$(lib 'prscheck_batch 
 expect "batch: 5 set on purpose stays" "$(lib 'prscheck_batch "$1"' '{"run":"x","batch":5,"batchSet":true}')" 5
 cli prs set autoMerge on >/dev/null
 expect "batch: 200 accepted" "$(cli prs check acme/big true --batch 200 >/dev/null 2>&1 && jq -c '.localCheck["acme/big"] | [.batch, .batchSet]' "$DEPLOYS_CONFIG/prs.json")" "[200,true]"
-expect "batch: 201 refused" "$(cli prs check acme/big true --batch 201 >/dev/null 2>&1; echo $?)" 1
-expect "batch: 0 refused" "$(cli prs check acme/big true --batch 0 >/dev/null 2>&1; echo $?)" 1
+expect "batch: 201 refused" "$(cli prs check acme/big true --batch 201 >/dev/null 2>&1; echo $?)" 2
+expect "batch: 0 refused" "$(cli prs check acme/big true --batch 0 >/dev/null 2>&1; echo $?)" 2
 out="$(cli prs check acme/big "echo run >> '$tmp/runs'; test ! -e broken.txt || { echo \"error: broken.txt is there\"; exit 1; }")"
 expect "batch: without --batch, the default is said" "$(grep -c 'up to 50 together' <<<"$out")" 1
 expect "batch: without --batch, none stored" "$(jq -c '.localCheck["acme/big"] | has("batch")' "$DEPLOYS_CONFIG/prs.json")" false
