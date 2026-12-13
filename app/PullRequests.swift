@@ -583,7 +583,7 @@ struct ClaudeProfilesList: View {
             await ClaudeAccountWatch.shared.load(probe: true)
         }
     }
-    /// Any name or e-mail becomes a folder name the script takes: "a.b@c.de" -> "a-b-c-de" (letters, digits, - and _, at most 32).
+    /// Any name or e-mail becomes a folder name the script takes: dots and @ become - (letters, digits, - and _, at most 32).
     static func slug(_ s: String) -> String {
         let mapped = s.lowercased().map { c -> Character in
             (c.isASCII && (c.isLetter || c.isNumber)) || c == "_" || c == "-" ? c : "-" }
