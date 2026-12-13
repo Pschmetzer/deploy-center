@@ -3,7 +3,7 @@
 #
 #   deploys codex [--only <repo>] [--full] [--dry-run] [--json] [--no-notify]   scan the repos (new commits only)
 #   deploys codex last [--json]                                                 the newest saved result, findings numbered
-#   deploys codex fix <n> [--preview]                                           hand finding <n> to the autofix routine (a fix PR)
+#   deploys codex fix <n> [--preview]                                           hand finding <n> to autofix (a fix PR)
 #   deploys codex schedule on [HH:MM] | off | status [--json]                   every day (launchd, 06:00 by default)
 #
 # Which repos: the same list as `deploys repos` (repos.json, see lib/repos.sh). Per repo: `git fetch origin`, then the
@@ -20,11 +20,13 @@
 # DEPLOYS_CODEX: another codex binary (tests use a fake); DEPLOYS_CODEX_MODEL: a model for `codex exec -m`;
 # DEPLOYS_CODEX_TIMEOUT: seconds one Codex run may take (1800).
 # `codex fix <n>` is the one step that leads to a change: finding <n> of the newest scan (the number `codex last` shows)
-# goes to the autofix routine (deploys autofix routine, docs/AUTOFIX.md) through the same masking (af_mask) and the same
-# fire (af_fire) as a failed build. The routine opens a fix PR on claude/autofix-<repo>-<sha7>-codex<n>; it never merges.
-# Exit: 0 done (findings or not), 1 an error, 2 usage, 3 Codex is missing, 5 (fix) no autofix routine set.
+# goes to autofix the way a failed build does, with the engine autofix is set to (deploys autofix engine, docs/AUTOFIX.md):
+# local runs Claude on this Mac (af_local_start), cloud fires the routine (af_fire); both after af_mask. The fix PR is
+# opened on claude/autofix-<repo>-<sha7>-codex<n>; nothing is merged.
+# Exit: 0 done (findings or not), 1 an error, 2 usage, 3 Codex is missing, 5 (fix, cloud engine) no routine set.
 # Sourced by deploys; uses CONFIG_DIR, die, die_usage, require_write, atomic_write, af_notify, af_routine, af_mask,
-# af_fire, job_on, job_off, job_plist, repos_list, repos_git, repos_default, lg_check and with_timeout.
+# af_fire, af_engine, af_lock, af_state, af_save, af_local_start, af_local_update, job_unlock, job_on, job_off,
+# job_plist, repos_list, repos_git, repos_default, lg_check and with_timeout.
 # x-command: codex | OpenAI Codex reads the new commits of each repo and lists bugs (read-only; nothing is fixed) | deploys codex [--only <repo>] [--full] [--dry-run] [--json] | last | fix <n> [--preview] | schedule on [HH:MM]|off|status
 
 CODEX_LABEL="app.deploycenter.codex"
@@ -178,8 +180,19 @@ codex_scan_fix_text() {  # codex_scan_fix_text <owner/name> <branch> <scan file 
       "```"'
 }
 
-# The end of the autofix routine's prompt (af_prompt in deploys, docs/AUTOFIX.md): what to do with a finding.
+# The end of the autofix prompts: the cloud routine's (af_prompt in deploys, docs/AUTOFIX.md) and, with "local", the one
+# Claude gets on this Mac (af_local_prompt in lib/autofixlocal.sh): what to do with a finding.
 codex_scan_af_prompt() {
+  if [ "${1:-}" = local ]; then
+    cat <<'PROMPT'
+
+If the text starts with "kind: codex finding", it is not a failed build but one bug that OpenAI Codex reported
+(severity, file, line, title, what goes wrong). Check first that the bug is real here; if it is not, change nothing.
+Otherwise make the smallest fix the same way, add or adjust a test that shows it when the project has tests,
+and end with the same report (Cause: the bug in one line).
+PROMPT
+    return
+  fi
   cat <<'PROMPT'
 
 A payload that starts with "kind: codex finding" is not a failed build but one bug that OpenAI Codex
@@ -191,6 +204,33 @@ PROMPT
 }
 
 codex_scan_fixes_file() { echo "$CONFIG_DIR/codex-fixes.json"; }
+
+# The local engine (lib/autofixlocal.sh): the finding becomes one hand-over in autofix.json (kind "codex", its own fix
+# branch), and af_local_start runs Claude on this Mac, which commits, pushes and opens the PR, as for a failed build.
+# kind "codex" keeps it out of the caps and the PR sync of failed builds; the app lists it with the other hand-overs.
+codex_scan_fix_local() {  # codex_scan_fix_local <finding JSON> <masked text file> <owner/name> <branch> <scan file>
+  local one="$1" tf="$2" gh="$3" def="$4" f="$5" n name to did fb now lock lpid st rec
+  n="$(jq -r .n <<<"$one")"; name="$(jq -r '.repo | gsub("[^A-Za-z0-9._-]"; "-")' <<<"$one")"; to="$(jq -r .to <<<"$one")"
+  now="$(date +%s)"; did="codex-$name-${to:0:7}-$n-$now"; fb="claude/autofix-$name-${to:0:7}-codex$n"
+  lock="$(af_lock)" || { rm -f "$tf"; return 1; }
+  st="$(af_state | jq --arg d "$did" --arg p "$name" --arg r "$gh" --arg s "$to" --arg b "$def" --arg fb "$fb" --argjson n "$n" \
+    --arg title "$(jq -r '.title' <<<"$one")" --argjson t "$now" \
+    '.fires += [{deployId:$d, project:$p, platform:"codex", kind:"codex", finding:$n, title:$title, repo:$r, sha:$s, branch:$b,
+      fixBranch:$fb, engine:"local", at:$t, status:"fired", step:"start", stepAt:$t, tries:1, firstAt:$t}]')" \
+    && echo "$st" | af_save
+  job_unlock "$lock"
+  lpid="$(af_local_start "$did" "$tf")"; rm -f "$tf"
+  # The run records its own pid and steps; this only fills the pid in if it has not yet.
+  [ -z "$lpid" ] || af_local_update "$did" "$(jq -nc --argjson pid "$lpid" '{pid:$pid}')" || true
+  rec="$(jq -c --argjson n "$n" --arg scan "$(basename "$f")" --arg gh "$gh" --arg d "$did" --arg fb "$fb" \
+    --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{at: $at, scan: $scan, n: $n, repo: .repo, github: $gh, severity, file, line, title,
+      engine: "local", status: "fired", handOver: $d, fixBranch: $fb, session: null, error: null}' <<<"$one")"
+  { [ -s "$(codex_scan_fixes_file)" ] && jq -c 'objects | .fixes // []' "$(codex_scan_fixes_file)" 2>/dev/null || echo '[]'; } \
+    | jq -c --argjson r "$rec" '{fixes: (. + [$r])}' | atomic_write "$(codex_scan_fixes_file)"
+  if [ "${json:-0}" = 1 ]; then jq . <<<"$rec"
+  else af_notify "Codex finding $n ($name: $(jq -r '.title' <<<"$one" | cut -c1-80)) went to Claude on this Mac (autofix, local); it opens a fix PR on $fb. deploys autofix status"; fi
+  return 0
+}
 
 # codex_scan_fix <n> [--preview]: finding <n> of the newest scan to the autofix routine. No routine of its own, no
 # limit and no gate: the same routine, masking and fire as a failed build (af_routine, af_mask, af_fire).
@@ -224,6 +264,8 @@ codex_scan_fix() {
     rm -f "$tf"; return 0
   fi
   require_write "codex fix"
+  # The engine autofix is set to (deploys autofix engine): local runs Claude on this Mac, cloud fires the routine.
+  if declare -F af_engine >/dev/null && [ "$(af_engine)" = local ]; then codex_scan_fix_local "$one" "$tf" "$gh" "$def" "$f"; return; fi
   trig="$(af_routine)"
   if [ -z "$trig" ]; then
     rm -f "$tf"

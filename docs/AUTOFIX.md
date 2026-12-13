@@ -104,16 +104,18 @@ branch, add or adjust a test that shows it when the project has tests, and open 
 ```bash
 deploys codex last              # the newest bug scan of deploys codex, each finding numbered
 deploys codex fix 3 --preview   # the text that would go out (masked), nothing sent
-deploys codex fix 3             # finding 3 to the routine: a Claude session checks it and opens a fix PR
+deploys codex fix 3             # finding 3 to autofix: Claude checks it and opens a fix PR
 ```
 
-A finding of [`deploys codex`](CLI.md) goes to the same routine, through the same masking and the same fire as a
-failed build; there is no fix path of its own. The routine needs the paragraph about `kind: codex finding` at
-the end of the prompt above: if you set the routine up before it was there, paste the prompt again. The fix branch
-is `claude/autofix-<repo>-<sha7>-codex<n>`; the PR is titled `autofix(<repo>): …` and is never merged by the
-routine. Only repos whose `origin` is on GitHub. The caps, the lock and `autofix.json` of failed builds do not
-apply: each call hands the finding over, and `codex-fixes.json` in the config folder keeps what went out (the
-session link, or the error). Exit 5: no routine set.
+A finding of [`deploys codex`](CLI.md) goes to autofix like a failed build, through the same masking and to
+[the engine autofix is set to](#where-the-fix-runs-this-mac-or-the-cloud); there is no fix path of its own.
+**local** (the default): Claude on this Mac fixes it in a worktree, and the script commits, pushes and opens the PR;
+the hand-over is in `autofix.json` with `kind: "codex"`, so `deploys autofix status` and the app show it.
+**cloud**: the routine gets it; it needs the paragraph about `kind: codex finding` at the end of the prompt above, so
+paste the prompt again if you set the routine up before it was there (exit 5: no routine set). Either way the fix
+branch is `claude/autofix-<repo>-<sha7>-codex<n>`, the PR is titled `autofix(<repo>): …` and nothing is merged.
+Only repos whose `origin` is on GitHub. A finding counts against no cap of failed builds and is not held back by
+one: each call hands it over, and `codex-fixes.json` in the config folder keeps what went out.
 
 ## One failure now: `--only`
 

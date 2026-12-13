@@ -2033,7 +2033,7 @@ af_lock() {
 
 # The fires whose PR is still followed: handed over and not merged, and for a week those whose
 # build turned green by itself while their PR was still open (so "open" does not stay for ever).
-AF_SYNC_SEL='.status == "fired" and (.mergedSha == null)
+AF_SYNC_SEL='.status == "fired" and (.mergedSha == null) and (.kind // "") != "codex"
   and ((.done != true) or (.prState == "open" and (.at // 0) > ($t - 604800)))'
 
 # Step 1 of a run, and all of `autofix sync`: each handed-over failure gets the state of its fix PR.
@@ -2116,7 +2116,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
     else echo "autofix: $oplat $oname has no failed build to fix."; out="$AF_NOT_FAILED"; fi
     job_unlock "$lock"; return "$out"
   fi
-  day_count="$(echo "$st" | jq --argjson t "$now" '[.fires[] | select(.status != "ratelimited" and .status != "unsupported" and .at > ($t - 86400))] | length')"
+  day_count="$(echo "$st" | jq --argjson t "$now" '[.fires[] | select(.status != "ratelimited" and .status != "unsupported" and (.kind // "") != "codex" and .at > ($t - 86400))] | length')"
   local pat af_run eng brake; af_run="$(af_local_alive 2>/dev/null || echo '[]')"; eng="$(af_engine)"
   while IFS= read -r c; do
     [ -n "$c" ] || continue
@@ -2172,7 +2172,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
     # One session per project at a time: while the last hand-over of this project still works (no PR, under 90 min), a newer failure waits.
     if [ -z "$again" ] && [ "$(echo "$st" | jq --arg p "$p" --arg pl "$plat" --argjson t "$now" --argjson run "$af_run" --arg eng "$eng" '[.fires[] | select(.project == $p and .platform == $pl and .status == "fired" and (.done | not) and .prState == null and .mergedSha == null
         and (if .engine == "local" then (.deployId as $d | $run | index($d)) != null else ($eng == "cloud" and .at > ($t - 5400)) end))] | length')" != 0 ]; then echo "autofix: a Claude session still works on the last failure of $p; this one waits."; [ -z "$oname" ] || out="$AF_BUSY"; continue; fi
-    proj_count="$(echo "$st" | jq --arg p "$p" --argjson t "$now" '[.fires[] | select(.project == $p and (.status == "fired" or .status == "failed") and .at > ($t - 86400))] | length')"
+    proj_count="$(echo "$st" | jq --arg p "$p" --argjson t "$now" '[.fires[] | select(.project == $p and (.status == "fired" or .status == "failed") and (.kind // "") != "codex" and .at > ($t - 86400))] | length')"
     if [ "$AUTOFIX_PER_PROJECT" -gt 0 ] && [ "$proj_count" -ge "$AUTOFIX_PER_PROJECT" ]; then echo "autofix: $p already had $proj_count fixes today; skipped."; [ -z "$oname" ] || out="$AF_CAP"; continue; fi
     if [ "$AUTOFIX_PER_DAY" -gt 0 ] && [ "$day_count" -ge "$AUTOFIX_PER_DAY" ]; then echo "autofix: the daily cap ($AUTOFIX_PER_DAY) is reached."; [ -z "$oname" ] || out="$AF_CAP"; break; fi
     local open; open="$(af_prs "$repo" "$p" open 2>/dev/null)" || { echo "autofix: could not ask GitHub about $p; not firing" >&2; rc=1; continue; }

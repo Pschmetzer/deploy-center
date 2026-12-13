@@ -107,16 +107,18 @@ branch, add or adjust a test that shows it when the project has tests, and open 
 ```bash
 deploys codex last              # der neueste Bug-Scan von deploys codex, jeder Fund nummeriert
 deploys codex fix 3 --preview   # der Text, der hinausginge (maskiert); nichts wird gesendet
-deploys codex fix 3             # Fund 3 an die Routine: eine Claude-Sitzung prüft ihn und öffnet einen Fix-PR
+deploys codex fix 3             # Fund 3 an Autofix: Claude prüft ihn und öffnet einen Fix-PR
 ```
 
-Ein Fund von [`deploys codex`](CLI.md) geht an dieselbe Routine, durch dieselbe Maskierung und denselben Aufruf wie
-ein fehlgeschlagener Build; einen eigenen Fix-Weg gibt es nicht. Die Routine braucht den Absatz zu
-`kind: codex finding` am Ende des Prompts oben: Wer die Routine vorher eingerichtet hat, fügt den Prompt neu ein.
-Der Fix-Branch heißt `claude/autofix-<repo>-<sha7>-codex<n>`, der PR `autofix(<repo>): …`; die Routine merged ihn
-nie. Nur Repos, deren `origin` auf GitHub liegt. Die Obergrenzen, die Sperre und `autofix.json` der
-fehlgeschlagenen Builds gelten hier nicht: Jeder Aufruf übergibt den Fund, und `codex-fixes.json` im
-Konfigurationsordner hält fest, was hinausging (der Sitzungslink oder der Fehler). Exit 5: keine Routine gesetzt.
+Ein Fund von [`deploys codex`](CLI.md) geht an Autofix wie ein fehlgeschlagener Build, durch dieselbe Maskierung
+und an die Engine, auf die Autofix eingestellt ist (`deploys autofix engine`); einen eigenen Fix-Weg gibt es nicht.
+**local** (Standard): Claude auf diesem Mac behebt ihn in einem Worktree, das Skript committet, pusht und öffnet den
+PR; die Übergabe steht in `autofix.json` mit `kind: "codex"`, `deploys autofix status` und die App zeigen sie.
+**cloud**: Die Routine bekommt ihn; sie braucht den Absatz zu `kind: codex finding` am Ende des Prompts oben, wer
+sie vorher eingerichtet hat, fügt den Prompt neu ein (Exit 5: keine Routine gesetzt). In beiden Fällen heißt der
+Fix-Branch `claude/autofix-<repo>-<sha7>-codex<n>`, der PR `autofix(<repo>): …`, und nichts wird gemergt. Nur
+Repos, deren `origin` auf GitHub liegt. Ein Fund zählt gegen keine Obergrenze der fehlgeschlagenen Builds und wird
+von keiner aufgehalten: Jeder Aufruf übergibt ihn, `codex-fixes.json` im Konfigurationsordner hält fest, was hinausging.
 
 ## Ein Fehler jetzt: `--only`
 
