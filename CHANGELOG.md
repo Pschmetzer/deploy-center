@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `deploys env-age`: environment variable names (never values) not changed for 180 days, per project, as a reminder to rotate keys (Vercel); in the Mac app under Settings → Platforms, "Keys to rotate".
 - iPhone app: "Open the troubleshooting guide" on a failed build opens the troubleshooting page on the website (in German when the app is German) instead of the Markdown file on GitHub; "Website and help" opens the German site when the app is German.
 - `deploys review-queue`: the open pull requests that have a ready preview, newest first, with every preview address (`--markdown` to paste); the Mac app copies it from the command palette. The tests of `stale-previews` no longer reach a real `gh`.
 - Website: the top menu stays on one line on mid-size windows.
@@ -10,6 +11,7 @@
 - History and report: dates follow the app’s language, release notes have German headings, PR numbers open GitHub, a log search hit opens the log at that line, the Today widget marks partial PR figures, the report counts every skipped build of the period, PDF pages break between rows.
 - Costs: forecast and budget light use the header’s month estimate, over-budget projects always show, USD/EUR covers the whole sheet, it scrolls, rows have a budget button. Money follows the app’s language; the savings line says its age; the summary reads “17 of 56 projects waiting · 46 merged PRs not live”.
 - History: the monthly archives are read again (older entries, quarterly report, streaks, idle projects, health score), in the background. A … button per row, filters rest while figures show, weekly goals can be typed, the health score shows all projects with their points.
+- Docs: the German security model lists the same exceptions as the English one (PR conflicts, rescue, tasks, scheduled deploys, autoship, speed mode, auto-merge); German pages for uninstall, autofix, troubleshooting, sessions, disk clearing and the nightly check catch up; German pages link German twins; `ZAHLEN.md` and `ERSPARNIS.md` are on the German website; the guard docs name every host it covers.
 - Integrations: MCP tools `deploys_why`, `deploys_speed_status` and `deploys_disk`; Alfred shows how long a project waits and sorts by it; the status page can list what was recently shipped (`"shipped": true`); the ship-reviewer agent notes its verdict in the history.
 - `deploys stale-previews`: previews whose pull request is merged or closed, or untouched for 14 days, as candidates to tidy up (deletes nothing); in the Mac app under Settings → Platforms. `deploys preview-links` no longer shifts its columns for a preview without a pull request.
 - Website: on German pages the logo and the first breadcrumb go to the German home page (`/de/`) instead of the English one, and German integration pages have a breadcrumb to the German integrations overview.
