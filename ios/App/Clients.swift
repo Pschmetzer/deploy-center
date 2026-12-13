@@ -378,6 +378,13 @@ struct Vercel {
         return (teams.count == 1 ? teams[0].str("id") : nil, teams.count)
     }
 
+    /// The name of the team this client was made for; throws when the id is no team of the token.
+    func teamName() async throws -> String {
+        let id = team ?? ""
+        let r = try await http.get("/v2/teams/\(id.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "_-"))) ?? id)") as? JSON
+        return r?.str("name") ?? r?.str("slug") ?? id
+    }
+
     /// For "Test": who the token belongs to, and how many projects it sees.
     func whoami() async throws -> String {
         let u = try await http.get("/v2/user") as? JSON
@@ -429,6 +436,7 @@ struct Vercel {
             x.liveAt = prod?.int("createdAt").map { Date(timeIntervalSince1970: Double($0) / 1000) }
             x.liveState = prod?.str("readyState")
             x.domain = (prod?["alias"] as? [String])?.first { !$0.hasSuffix(".vercel.app") }
+            x.vercelDashboard = PhoneProject.vercelProjectPage(inspector: latest[name]?.str("inspectorUrl"))
             if let l = latest[name] {
                 x.latestState = l.str("state"); x.latestId = l.str("uid")
                 x.latestAt = l.int("created").map { Date(timeIntervalSince1970: Double($0) / 1000) }

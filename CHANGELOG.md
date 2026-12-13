@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Docs: the German security model lists the same exceptions as the English one (PR conflicts, rescue, tasks, scheduled deploys, autoship, speed mode, auto-merge); German pages for uninstall, autofix, troubleshooting, sessions, disk clearing and the nightly check catch up; German pages link German twins; `ZAHLEN.md` and `ERSPARNIS.md` are on the German website; the guard docs name every host it covers.
+- iPhone app: tap the numbers or an outage to get there; hide a project until tomorrow; choose which notifications you get; Vercel dashboard link; share release notes; whole build log; team id check; unread histories are said.
 - Widgets: lock screen widgets mark old data and no longer cut off a sentence; no "nothing failed" from old or partial data; readable colours, VoiceOver words for the counts, the next deploy as an inline widget, German widget settings.
 - iPhone app: rollbacks are followed after the app was closed; a held-back app reads the state before giving up; newest commits past 250; PRs counted per branch; deploy links wait for the project or say it was not found; Vercel shows "Git connected".
 - Daily Tasks: every preset, prompt block and repo now shows its full prompts (magnifier button, click on a column head, "What Claude gets" in the preset editor, copy all); a badge shows which preset a repo follows; repos carry their site logo or a coloured letter.
