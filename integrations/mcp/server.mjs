@@ -1057,6 +1057,149 @@ const tools = [
     run: async () => JSON.stringify(await jsonOf(["desktop-sessions", "today", "--json"])),
   },
   {
+    name: "deploys_link_check",
+    description:
+      "Broken links on the production sites (deploys link-check --exit-zero --json): the links of each home page and the addresses in /sitemap.xml, same site only, other sites too with `external`. " +
+      "Up to `max` (60) per site are asked with curl, one after the other. Broken: 404, any 4xx or 5xx, or no answer; 401, 403 and 429 are \"not checked\". Most broken first. Read-only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { ...projectProp, description: "Only this project." },
+        max: { type: "integer", minimum: 1, maximum: 1000, description: "Links asked per site (default 60)." },
+        external: { type: "boolean", description: "Links to other sites too." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Broken links", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["link-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--max", String(checkRange(a.max, "max", 60, 1000)), ...(a.external === true ? ["--external"] : []), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_mixed_content",
+    description:
+      "http:// scripts, styles, images, frames, media and fonts on the https production sites (deploys mixed-content --exit-zero --json). Browsers block scripts, styles and frames loaded that way " +
+      "(\"blocked\") and warn about images and media (\"warned\"). Plain links are left out. Most first. Read-only.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Mixed content", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["mixed-content", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_page_weight",
+    description:
+      "How many bytes each production home page ships, HTML, JS and CSS as sent, and how much it grew since the runs the human saved (deploys page-weight --no-save --json). Biggest first. " +
+      "Read-only: this tool never adds to the saved history (--no-save).",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Page weight", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["page-weight", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--no-save", "--json"])),
+  },
+  {
+    name: "deploys_runtimes",
+    description:
+      "The Node.js and Python version each project's repo pins (.nvmrc, engines.node, .python-version …) and when its support ends (deploys runtimes --exit-zero --json). " +
+      "Ends that have passed first; within `warn` days (90) is a warning. Read-only: nothing is changed or deployed.",
+    inputSchema: {
+      type: "object",
+      properties: { warn: { type: "integer", minimum: 1, maximum: 3650, description: "Days before the end of support that count as a warning (default 90)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Runtimes and end of support", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["runtimes", "--warn", String(checkRange(a.warn, "warn", 90, 3650)), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_vulns",
+    description:
+      "The open Dependabot security alerts of each project's repo, worst first (deploys vulns --exit-zero --json): per repo how many of each severity, the packages, the fix version where there is one, " +
+      "and since when the oldest is open. A repo whose alerts cannot be read is \"not readable\". `min` leaves out lower severities. Read-only: no alert is dismissed.",
+    inputSchema: {
+      type: "object",
+      properties: { min: { type: "string", enum: ["low", "medium", "high", "critical"], description: "The lowest severity to show (default low: all)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Security alerts", ...READ },
+    json: true,
+    run: async (a) => {
+      const min = a.min ?? "low";
+      if (!["low", "medium", "high", "critical"].includes(min)) throw new ToolError("min must be low, medium, high or critical.");
+      return JSON.stringify(await jsonOf(["vulns", "--min", min, "--exit-zero", "--json"]));
+    },
+  },
+  {
+    name: "deploys_deps_drift",
+    description:
+      "The npm packages the projects' repos use at different major versions, the widest spread first, with the repos behind the newest (deploys deps-drift --json). From package.json on each default branch. " +
+      "`dev` counts devDependencies too; `package` shows one package wherever it is. Read-only: nothing is upgraded.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        package: { type: "string", pattern: "^(@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*$", maxLength: 214, description: "One npm package name, e.g. react or @scope/name." },
+        dev: { type: "boolean", description: "Count devDependencies too." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Dependency drift", ...READ },
+    json: true,
+    run: async (a) => {
+      const args = ["deps-drift"];
+      if (a.package !== undefined && a.package !== null) {
+        if (typeof a.package !== "string" || a.package.length > 214 || !/^(@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/.test(a.package)) throw new ToolError("package must be an npm package name.");
+        args.push("--package", a.package);
+      }
+      if (a.dev === true) args.push("--dev");
+      return JSON.stringify(await jsonOf([...args, "--json"]));
+    },
+  },
+  {
+    name: "deploys_eta",
+    description:
+      "How long the waiting deploys would take, from the median build times (deploys eta --json): one after the other (the sum) and all at once (the slowest). Without `project`, what deploys_changed lists. " +
+      "An estimate; nothing is started.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { ...projectProp, description: "Only this project." },
+        days: { type: "integer", minimum: 1, maximum: 3650, description: "Build times of the last N days (default 90)." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "How long the deploys take", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["eta", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--days", String(checkRange(a.days, "days", 90, 3650)), "--json"])),
+  },
+  {
+    name: "deploys_wrapped",
+    description:
+      "The year in deploys, from the journal (deploys wrapped --json): how many went live, failed and were rolled back, the project shipped most, the busiest day, month and weekday, " +
+      "the fastest and slowest build, and the longest run without a failure. Read-only.",
+    inputSchema: {
+      type: "object",
+      properties: { year: { type: "integer", minimum: 2000, maximum: 2100, description: "The year (default this year)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "The year in deploys", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => {
+      if (a.year !== undefined && a.year !== null && (typeof a.year !== "number" || !Number.isInteger(a.year) || a.year < 2000 || a.year > 2100)) throw new ToolError("year must be a year like 2026.");
+      return JSON.stringify(await jsonOf(["wrapped", ...(a.year ? ["--year", String(a.year)] : []), "--json"]));
+    },
+  },
+  {
+    name: "deploys_since",
+    description:
+      "What happened since the human last looked, from the journal (deploys since --peek --json): deploys that went live, failed, were rolled back or forced, notes, and what fails now. " +
+      "`hours` looks at the last N hours instead. Read-only: --peek leaves the human's mark where it is.",
+    inputSchema: {
+      type: "object",
+      properties: { hours: { type: "integer", minimum: 1, maximum: 8760, description: "The last N hours instead of since the last look." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Since you last looked", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["since", "--peek", ...(a.hours !== undefined && a.hours !== null ? ["--hours", String(checkRange(a.hours, "hours", 24, 8760))] : []), "--json"])),
+  },
+  {
     name: "deploys_site_check",
     description:
       "The four checks of the production sites in one run (deploys site-check --exit-zero --json): DNS (deploys_dns_check), search engines (deploys_seo_check), security headers (deploys_headers_check) " +

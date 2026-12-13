@@ -148,7 +148,7 @@ case "\$*" in
     printf '{"args":"%s","note":"%s"}\n' "\$*" 'pushed by someone\u001b[2J'; [ -n "\${FAKE_FOUND:-}" ] && exit 1; exit 0 ;;
   # deploys_dora, deploys_pr_lead, deploys_cost_per_pr: the arguments back as JSON.
   "ci-minutes "*|"desktop-sessions today --json") printf '{"args":"%s","note":"ghp_abcdefghijklmnop1234"}\n' "\$*" ;;
-  "is-live "*|"domains-expiry "*|"env-age"*|"site-check "*|"seo-check "*|"dns-check "*|"redirect-check "*|"headers-check "*|"unreleased "*|"ci-health "*|"actions-secrets "*|"stale-branches "*) printf '{"args":"%s"}\n' "\$*" ;;
+  "is-live "*|"domains-expiry "*|"env-age"*|"site-check "*|"link-check "*|"mixed-content "*|"page-weight "*|"runtimes "*|"vulns "*|"deps-drift"*|"eta "*|"wrapped"*|"since "*|"seo-check "*|"dns-check "*|"redirect-check "*|"headers-check "*|"unreleased "*|"ci-health "*|"actions-secrets "*|"stale-branches "*) printf '{"args":"%s"}\n' "\$*" ;;
   "review-queue"*|"preview-links"*|"stale-previews"*) printf '[{"args":"%s","title":"token ghp_abcdefghijklmnop1234"}]\n' "\$*" ;;
   "dora --days "*|"pr-lead "*|"cost-per-pr --days "*) printf '{"args":"%s"}\n' "\$*" ;;
   "doctor") [ -n "\${FAKE_ENV_DUMP:-}" ] && { env | cut -d= -f1; exit 0; }
