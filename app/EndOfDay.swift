@@ -17,7 +17,7 @@ enum EndOfDay {
             out.append(ReliefSuggestion(kind: .background, action: .stopRun, target: String(r.pid), name: r.key,
                                         detail: L("dev server", "Dev-Server"), mb: r.mb, cpu: 0))
         }
-        for s in sessions where s.idle && s.idleMin >= idleMinutes {
+        for s in sessions where s.idle && (s.idleMin ?? 0) >= idleMinutes {
             out.append(ReliefSuggestion(kind: .session, action: .endSession, target: String(s.pid), name: LocalSessionsText.name(s),
                                         detail: L("Claude Code session", "Claude-Code-Sitzung"), mb: s.mb, cpu: s.cpu))
         }
