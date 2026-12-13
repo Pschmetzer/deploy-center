@@ -70,7 +70,7 @@ enum DiskLargeText {
     }
     /// "1.2 GB" from 1 GB on, else "350 MB".
     static func size(_ kb: Int) -> String {
-        kb >= 1_048_576 ? DiskText.gb(kb) : String(format: "%.0f MB", Double(kb) / 1024)
+        DiskText.size(kb)
     }
     static func date(_ d: Date?) -> String {
         guard let d else { return L("unknown", "unbekannt") }
@@ -353,8 +353,10 @@ struct DiskLargeSection: View {
             .frame(width: 110, alignment: .trailing)
             Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: f.path)]) } label: { Image(systemName: "magnifyingglass") }
                 .buttonStyle(.borderless).help(L("Show in Finder", "Im Finder zeigen"))
+                .accessibilityLabel(L("Show \(f.name) in Finder", "\(f.name) im Finder zeigen"))
             Button { fileToTrash = f } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless).foregroundStyle(Color.dangerText).help(L("Move to Trash …", "In den Papierkorb …"))
+                .accessibilityLabel(L("Move \(f.name) to the Trash", "\(f.name) in den Papierkorb legen"))
         }
         .padding(.vertical, 6)
     }
@@ -424,11 +426,14 @@ struct DiskLargeSection: View {
                 Button(L("Caches \(DiskLargeText.size(a.extrasKB)) …", "Caches \(DiskLargeText.size(a.extrasKB)) …")) { extrasToTrash = a }
                     .controlSize(.small)
                     .help(L("Its cache and old update downloads outside the app", "Ihr Cache und alte Update-Downloads außerhalb der App"))
+                    .accessibilityLabel(L("Move the caches of \(a.name) to the Trash", "Caches von \(a.name) in den Papierkorb legen"))
             }
             Button { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: a.path)]) } label: { Image(systemName: "magnifyingglass") }
                 .buttonStyle(.borderless).help(L("Show in Finder", "Im Finder zeigen"))
+                .accessibilityLabel(L("Show \(a.name) in Finder", "\(a.name) im Finder zeigen"))
             Button { appToTrash = a } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless).foregroundStyle(Color.dangerText).help(L("Move to Trash …", "In den Papierkorb …"))
+                .accessibilityLabel(L("Move \(a.name) to the Trash", "\(a.name) in den Papierkorb legen"))
         }
         .padding(.vertical, 6)
     }
