@@ -186,13 +186,13 @@
 <p class="langnote"><a href="/de/anleitungen/dora-kennzahlen-aus-deinen-deploys/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys dora                    # the last 30 days, every project
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys dora                    # the last 30 days, every project
 deploys dora --days 90
 deploys dora --project web      # one project
 deploys dora --markdown         # a list to paste into notes or a pull request
 deploys dora --json</code></pre>
 <p>The answer looks like this (made-up numbers):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">DORA metrics, last 30 days:
+<pre tabindex="0" role="region" aria-label="Code example: Run it (2)"><code class="language-bash">DORA metrics, last 30 days:
   deployment frequency: 41 live, 1.37 a day  [elite]
   lead time for changes: 5.5h median, 37 pull requests  [elite]
   change failure rate: 4.9% (2 rolled back)  [elite]
@@ -208,11 +208,11 @@ deploys dora --json</code></pre>
 <p>The numbers come from the journal on your Mac: the deploys Deploy Center started and the results it recorded. A deploy that a host ran on its own, without Deploy Center, is not in it.</p>
 <h2 id="lead">3. Lead time needs the pull requests</h2>
 <p>When Deploy Center starts a deploy, it writes the pull requests that deploy takes live into the journal (<code>deploys shipped</code> lists them). <code>deploys dora</code> asks GitHub through <code>gh</code> when each of them was merged and keeps the answer in <code>dora-cache.json</code>, because a merge time never changes.</p>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys dora --offline    # no GitHub: lead time unknown</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: Lead time needs the pull requests"><code class="language-bash">deploys dora --offline    # no GitHub: lead time unknown</code></pre>
 <p>Lead time says <b>unknown</b> when no deploy in the period named a pull request, or with <code>--offline</code>.</p>
 <h2 id="one">4. Follow one pull request</h2>
 <p>The median hides the slow ones. <code>deploys pr-lead</code> shows one pull request's way: opened, merged, and live on each project, with the waits between. <a href="/guides/is-my-commit-live-yet/"><code>deploys is-live</code></a> answers the short question:</p>
-<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys pr-lead '#42'
+<pre tabindex="0" role="region" aria-label="Code example: Follow one pull request"><code class="language-bash">deploys pr-lead '#42'
 deploys is-live '#42'</code></pre>
 <p>In the Mac app, type <code>#42</code> into the command palette (⌘K). The palette also copies the DORA metrics.</p>
 

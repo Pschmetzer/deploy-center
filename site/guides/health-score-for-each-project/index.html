@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/de/anleitungen/gesundheitswert-fuer-jedes-projekt/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys health                   # every project, the last 30 days, worst first
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys health                   # every project, the last 30 days, worst first
 deploys health --no-ci           # offline, without the CI part
 deploys health --project shop-api --json</code></pre>
 <p>The answer (made-up names):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Health of your projects, last 30 days (0-100, worst first)
+<pre tabindex="0" role="region" aria-label="Code example: Run it (2)"><code class="language-bash">Health of your projects, last 30 days (0-100, worst first)
    41  shop-api (Render)  poor: 9 deploys, 4 failed, a failure is still open, last deploy 2 d ago, CI failure
    78  docs-web (Vercel)  watch: 6 deploys, 1 failed, last deploy 9 d ago, CI success
    97  shop-web (Vercel)  good: 22 deploys, 0 failed, last deploy 0 d ago, CI success
@@ -200,7 +200,7 @@ deploys health --project shop-api --json</code></pre>
 </table>
 <p>A part without data, such as no deploy in the window or CI that cannot be read, is left out and the others are scaled to 100, so a missing fact never counts as good or bad.</p>
 <h2 id="weeks">3. This week against the last</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys weeks                    # the last 7 days against the 7 before
+<pre tabindex="0" role="region" aria-label="Code example: This week against the last"><code class="language-bash">deploys weeks                    # the last 7 days against the 7 before
 deploys weeks --days 30 --by-project</code></pre>
 <p>Deploys, failure rate, typical recovery and open failures, each against the same number of days before.</p>
 <h2 id="act">4. Raise a low score</h2>

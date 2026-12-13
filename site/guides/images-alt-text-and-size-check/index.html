@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/de/anleitungen/bilder-alt-text-und-groesse-pruefen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys image-check
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys image-check
 deploys image-check shop-web
 deploys image-check --json</code></pre>
 <p>The answer looks like this (made-up projects and files):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Images on the production home pages, most problems first:
+<pre tabindex="0" role="region" aria-label="Code example: Run it (2)"><code class="language-bash">Images on the production home pages, most problems first:
   vercel:shop-web  14 images, 3 problems, 2 notes
     /img/hero.png
       PROBLEM  1840 KB
@@ -203,7 +203,7 @@ Give each &lt;img&gt; an alt text (alt="" when it only decorates) and shrink or 
 </ul>
 <p>Images inlined as <code>data:</code> addresses are not fetched. For the weight of the whole page, see <a href="/guides/page-weight-after-each-deploy/">page weight after each deploy</a>.</p>
 <h2 id="fix">3. Fix it</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-html">&lt;!-- describes something: say what it shows --&gt;
+<pre tabindex="0" role="region" aria-label="Code example: Fix it"><code class="language-html">&lt;!-- describes something: say what it shows --&gt;
 &lt;img src="/img/team.webp" alt="The team at the 2026 launch" width="1200" height="630"&gt;
 
 &lt;!-- only decoration: an empty alt, so screen readers skip it --&gt;

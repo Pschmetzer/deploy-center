@@ -186,13 +186,13 @@
 <p class="langnote"><a href="/guides/what-is-not-released-yet/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys unreleased
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys unreleased
 deploys unreleased --min 10        # nur Repos mit 10 Commits oder mehr
 deploys unreleased --repo acme/shop
 deploys unreleased --markdown      # eine Tabelle fürs Team
 deploys unreleased --json</code></pre>
 <p>Die Antwort sieht so aus (erfundene Repos und Commits; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Since the last release, most commits first:
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-bash">Since the last release, most commits first:
   acme/shop  14 commits on main since v2.3.0 (19 days ago), 9 pull requests
     a1b2c3d  Checkout: round the cart total once (#412)
     d4e5f6a  Search: keep the filters on back (#409)
@@ -209,7 +209,7 @@ Never released (no release, no tag): acme/tools</code></pre>
 <p>Ein Release ist kein Deploy: Viele Webprojekte deployen jeden Merge und taggen nie. Für sie ist „nie veröffentlicht“ normal, und <a href="/de/anleitungen/ist-mein-commit-schon-live/">ist mein Commit schon live?</a> ist die bessere Frage. Der Befehl ist für Bibliotheken, Apps und Dienste, die in Versionen ausgeliefert werden.</p>
 <h2 id="use">3. Release Notes daraus machen</h2>
 <p><code>--markdown</code> gibt eine Tabelle zum Einfügen in ein Issue oder einen Chat. Die Commit-Titel sind ein Anfang für die Release Notes; der Vergleichslink unter jedem Repo zeigt die ganze Liste. Deploy Center taggt nicht: Wenn du so weit bist, erstellst du das Release selbst, zum Beispiel:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">gh release create v2.4.0 --generate-notes</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Release Notes daraus machen"><code class="language-bash">gh release create v2.4.0 --generate-notes</code></pre>
 <h2 id="app">4. In der Mac-App und für Agenten</h2>
 <p>In der Mac-App hat die Befehlspalette „Unveröffentlichtes kopieren (Markdown)“. Ein KI-Agent mit dem <a href="/de/docs/integrations/mcp/">MCP-Server</a> fragt mit <code>deploys_unreleased</code>; er liest, er taggt nicht.</p>
 

@@ -178,15 +178,15 @@
 <p class="langnote"><a href="/de/anleitungen/taeglicher-bug-scan-mit-codex/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="install">1. Install Codex</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">npm i -g @openai/codex         # or: brew install --cask codex
+<pre tabindex="0" role="region" aria-label="Code example: Install Codex"><code class="language-bash">npm i -g @openai/codex         # or: brew install --cask codex
 codex                          # sign in once</code></pre>
 <p>Or set <code>CODEX_API_KEY</code> in the environment. The key stays with Codex; Deploy Center never reads it.</p>
 <h2 id="scan">2. Run a scan</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys codex --dry-run        # which repos would be scanned, from which commit
+<pre tabindex="0" role="region" aria-label="Code example: Run a scan"><code class="language-bash">deploys codex --dry-run        # which repos would be scanned, from which commit
 deploys codex                  # scan what is new on each default branch
 deploys codex --only shop-web --full</code></pre>
 <p>The repos are the same list as <code>deploys repos</code>. The first scan of a repo, or <code>--full</code>, reads the whole tree; later ones only the commits since the last scan, and a repo with nothing new is skipped without a Codex call. The answer (made-up names):</p>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">Bug scan 2026-12-13T06:00:12Z: 2 finding(s) in 2 scanned repo(s)
+<pre tabindex="0" role="region" aria-label="Code example: Run a scan (2)"><code class="language-bash">Bug scan 2026-12-13T06:00:12Z: 2 finding(s) in 2 scanned repo(s)
 
 example-org/shop-api  (3f2a9c1..8d04e7b)
   #1 [high] src/cart/total.ts:42  Discount applied twice for bundles
@@ -198,13 +198,13 @@ example-org/shop-web  (a91c3d0..c27e5f8)
 
 A fix PR for one of them: deploys codex fix &lt;n&gt;</code></pre>
 <h2 id="daily">3. Every morning</h2>
-<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys codex schedule on            # every day at 06:00
+<pre tabindex="0" role="region" aria-label="Code example: Every morning"><code class="language-bash">deploys codex schedule on            # every day at 06:00
 deploys codex schedule on 07:30
 deploys codex schedule status
 deploys codex schedule off</code></pre>
 <p>One notification says how many findings there are. In the Mac app, Settings &gt; Claude has a "Check with Codex now" button (one repo or all), the daily switch and the findings of the newest scan. While the Mac is under heavy load, a scheduled run waits for the next one.</p>
 <h2 id="fix">4. Fix one finding</h2>
-<pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-bash">deploys codex last --severity high   # the newest scan, findings numbered
+<pre tabindex="0" role="region" aria-label="Code example: Fix one finding"><code class="language-bash">deploys codex last --severity high   # the newest scan, findings numbered
 deploys codex fix 1 --preview        # the masked text that would go out, nothing sent
 deploys codex fix 1                  # finding 1 to autofix: a fix pull request</code></pre>
 <p>This is the one step that leads to a change: the finding goes to autofix the way a failed build does, masked first, and Claude checks it and opens a fix pull request. Nothing is merged. See <a href="/guides/auto-fix-failed-vercel-builds-with-claude/">auto-fix failed builds with Claude</a>. An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> reads the newest scan with <code>deploys_codex_last</code>.</p>

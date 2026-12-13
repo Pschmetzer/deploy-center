@@ -149,7 +149,7 @@
 <h2 id="table">What each state does</h2>
 <ul><li><b>Green</b> (passed, skipped or neutral): deployed, at exactly that commit.</li><li><b>No checks at all:</b> deployed, since there is nothing to wait for.</li><li><b>Pending:</b> asked again after 10 s, 20 s, 40 s, at most 2 minutes apart, up to <code>--wait</code> (default 30 minutes).</li><li><b>Red</b> (failure, timeout, cancel, action required): skipped, with the failed checks named.</li><li><b>GitHub not reachable:</b> treated like pending.</li></ul>
 <h2 id="run">Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys deploy-changed --when-green --wait 45m --yes
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys deploy-changed --when-green --wait 45m --yes
 deploys ci owner/repo main</code></pre>
 <p>The second command checks one commit or branch and exits 0 for green or no checks, 1 for red and 2 for pending or unreachable. With <code>--json</code> the exit code is always 0 and the verdict is in the answer.</p>
 <h2 id="grace">A young commit has no checks yet</h2>

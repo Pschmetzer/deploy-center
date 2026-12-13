@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/de/anleitungen/security-txt-ablauf-und-kontakt-pruefen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys security-txt
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys security-txt
 deploys security-txt shop-web
 deploys security-txt --json</code></pre>
 <p>The answer looks like this (made-up projects):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">security.txt on the production sites, most problems first:
+<pre tabindex="0" role="region" aria-label="Code example: Run it (2)"><code class="language-bash">security.txt on the production sites, most problems first:
   vercel:shop-web  1 contacts, expires 2026-10-01
     PROBLEM  expired 73 days ago
   netlify:docs-web  none
@@ -198,7 +198,7 @@ Write one at https://securitytxt.org and serve it as /.well-known/security.txt. 
 <p>It follows redirects. An answer that is not 200, or an HTML page (a soft 404 that answers every path), counts as no file.</p>
 <h2 id="fix">3. Write or renew the file</h2>
 <p>Put a plain text file at <code>/.well-known/security.txt</code>. On Vercel, Netlify and Cloudflare Pages that is <code>public/.well-known/security.txt</code> in most frameworks (the folder the host serves as is). A short one (made-up addresses):</p>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-text">Contact: mailto:security@shop.example
+<pre tabindex="0" role="region" aria-label="Code example: Write or renew the file"><code class="language-text">Contact: mailto:security@shop.example
 Expires: 2027-11-30T23:00:00Z
 Preferred-Languages: en, de
 Canonical: https://shop.example/.well-known/security.txt

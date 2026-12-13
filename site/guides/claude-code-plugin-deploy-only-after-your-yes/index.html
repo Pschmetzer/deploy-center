@@ -172,17 +172,17 @@
 <p class="langnote"><a href="/de/anleitungen/claude-code-plugin-deployen-erst-nach-deinem-ja/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="install">1. Install it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-text">/plugin marketplace add Pschmetzer/deploy-center
+<pre tabindex="0" role="region" aria-label="Code example: Install it"><code class="language-text">/plugin marketplace add Pschmetzer/deploy-center
 /plugin install deploy-center@deploy-center</code></pre>
 <p>Type both lines in a Claude Code session; newer versions also take <code>/plugin install deploy-center --marketplace Pschmetzer/deploy-center</code> in one line. You need the <code>deploys</code> CLI, which comes with the Mac app; the plugin finds it inside the app, so no <code>PATH</code> entry is needed.</p>
 <h2 id="use">2. What Claude does with it</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-text">3 commits waiting on shop-web: deploy when ready (deploys changed)
+<pre tabindex="0" role="region" aria-label="Code example: What Claude does with it"><code class="language-text">3 commits waiting on shop-web: deploy when ready (deploys changed)
 /deploy-center:deploys-precheck shop-web    # ship now, check first or wait; never deploys
 /deploy-center:deploys-diagnose shop-web    # the first error and its likely cause; changes nothing
 /deploy-center:deploys-ship shop-web        # asks "Deploy shop-web now? (yes/no)", deploys only on yes</code></pre>
 <p>The first line is what you see after Claude pushes to a branch a project deploys from; a push to a feature branch says nothing. The commands carry the plugin's name, so type <code>/deploys</code> and pick from the menu; only you start them. Others show the weekly summary, the release notes, the site and repo checks, and a rollback that asks first. When Claude is about to run <code>deploys deploy</code>, <code>deploy-changed --yes</code>, <code>rollback</code> or another command that changes something, the hook answers <em>ask</em>: Claude Code shows its permission question, and the hook never allows or denies on its own.</p>
 <h2 id="options">3. Turn parts off</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">DEPLOYS_PUSH_REMINDER=off     # no line after a push
+<pre tabindex="0" role="region" aria-label="Code example: Turn parts off"><code class="language-bash">DEPLOYS_PUSH_REMINDER=off     # no line after a push
 DEPLOYS_SESSION_HINT=off      # no line at session start (the option is off by default)
 DEPLOYS_DEPLOY_GATE=off       # no extra question before a deploy
 DEPLOYS_FAILURE_HINT=off      # no line after a failed deploy</code></pre>

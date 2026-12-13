@@ -172,14 +172,14 @@
 <p class="langnote"><a href="/guides/approve-agent-deploys-once-a-day-from-a-digest/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="setup">1. Zwei Workflows in einem ops-Repo</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash"># in deinem ops-Repo, auf dem Standard-Branch
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Zwei Workflows in einem ops-Repo"><code class="language-bash"># in deinem ops-Repo, auf dem Standard-Branch
 .github/workflows/approve-deploy.yml   # aus integrations/digest/examples/
 .github/workflows/daily-digest.yml     # aus integrations/digest/examples/
 # secrets: VERCEL_TOKEN, RENDER_API_KEY, DEPLOYS_NOTIFY_URL
 # variables: DEPLOYS_REPOS_JSON, DEPLOYS_VERCEL_TEAM, DEPLOYS_APPROVERS=dev-one,dev-two</code></pre>
 <p>Kopier beide Beispiel-Workflows in ein Repo von dir, etwa ein privates <code>ops</code>-Repo, auf seinen Standard-Branch; GitHub zeigt „Run workflow“ nur für Workflows dort. Pinne ihre <code>uses:</code>-Zeilen auf ein Release-Tag oder einen Commit. Ohne <code>DEPLOYS_APPROVERS</code> wird nichts deployt, und ein Login, dessen Token ein Agent nutzt, gehört nicht auf diese Liste. Sind die Projekt-Repos privat, gib dem Digest-Schritt ein Token, das sie lesen kann.</p>
 <h2 id="agents">2. Wer als Agent zählt</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">DEPLOYS_DIGEST_REPO=example-org/ops integrations/digest/digest.sh --issue --post --dry-run
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Wer als Agent zählt"><code class="language-bash">DEPLOYS_DIGEST_REPO=example-org/ops integrations/digest/digest.sh --issue --post --dry-run
 DEPLOYS_AGENT_LABELS="ai-generated agent" integrations/digest/digest.sh   # eigene Labels</code></pre>
 <p>Ein Commit zählt als der eines Agenten, wenn GitHub seinen Autor als Bot markiert, der Autor oder ein <code>Co-Authored-By:</code>-Trailer zu <code>DEPLOYS_AGENT_AUTHORS</code> passt, sein Pull Request ein Label aus <code>DEPLOYS_AGENT_LABELS</code> hat oder von so einem Login geöffnet wurde, oder der Branch mit <code>claude/</code>, <code>cursor/</code>, <code>codex/</code>, <code>copilot/</code> oder <code>devin/</code> beginnt. Alles andere ist menschlich. <code>--dry-run</code> gibt das Issue und die Nachricht aus, statt sie zu senden.</p>
 <h2 id="approve">3. Freigeben, und was dann passiert</h2>

@@ -192,21 +192,21 @@
   <li><b>Your queue of changes</b>: commits and pull requests merged on GitHub that no deploy has shipped yet. This is the one you can control, and the one Deploy Center shows.</li>
 </ul>
 <h2 id="see">2. See what is waiting</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys changed                 # commits and PRs per project that are merged and not live
+<pre tabindex="0" role="region" aria-label="Code example: See what is waiting"><code class="language-bash">deploys changed                 # commits and PRs per project that are merged and not live
 deploys explain web             # why a project is, or is not, counted as changed
 deploys diff web                # the commits and files between what is live and the branch, and the GitHub compare link
 deploys notes web               # the same as release notes (Markdown)
 deploys waiting --out waiting.md   # everything merged but not live as one Markdown report, riskiest first</code></pre>
 <p><code>deploys waiting</code> writes one report to paste into a chat or a ticket: per project the commits, the risk and the pull requests. Without <code>--out</code> it prints it.</p>
 <p><code>deploys plan</code> prints the same list with an estimate per build and the sum. It starts nothing:</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys plan --when-green --since 1d</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: See what is waiting (2)"><code class="language-bash">deploys plan --when-green --since 1d</code></pre>
 <h2 id="start">3. Start it on purpose</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys deploy-changed              # shows the list, starts nothing
+<pre tabindex="0" role="region" aria-label="Code example: Start it on purpose"><code class="language-bash">deploys deploy-changed              # shows the list, starts nothing
 deploys deploy-changed --yes        # starts one deploy per project with changes
 deploys deploy-changed --when-green --yes   # only commits whose CI passed</code></pre>
 <p>Several projects do not all start at once. The setting <b>Builds at the same time</b> defaults to 2: deploying ten projects starts two builds, then the next two. The setting is in Settings, see <a href="/docs/settings/">the settings reference</a>.</p>
 <h2 id="watch">4. Watch and cancel</h2>
-<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys status                  # what is building now, and what failed last
+<pre tabindex="0" role="region" aria-label="Code example: Watch and cancel"><code class="language-bash">deploys status                  # what is building now, and what failed last
 deploys watch web --timeout 30m # follow the newest deploy until live or failed
 deploys cancel web              # stop a build that is running, on whichever host</code></pre>
 <p>In the app, stopping a deploy that is still queued lets the next one start and counts it as cancelled in the summary of the run.</p>

@@ -172,13 +172,13 @@
 <p class="langnote"><a href="/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="raycast">1. Raycast</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">cd deploy-center/integrations/raycast
+<pre tabindex="0" role="region" aria-label="Code example: Raycast"><code class="language-bash">cd deploy-center/integrations/raycast
 npm ci &amp;&amp; npm run dev              # loads it into Raycast</code></pre>
 <p><b>Waiting Deploys</b> lists the projects with commits or pull requests not live yet, with the age of the oldest; Deploy asks first. <b>Deploy All Changed</b> starts nothing until you press ↵ and confirm a list that names every project. <b>Deploy Center Menu Bar</b> shows how many projects wait, red when a newest build failed. Further commands only read: Timeline, Is It Live?, Site Checks, Repo Checks, Costs, Search Journal and Rollback Preview, whose own rollback asks first.</p>
 <h2 id="alfred">2. Alfred</h2>
 <p>Add a Script Filter with the keyword <code>dc</code> that runs <code>integrations/alfred/deploys-filter.sh</code> (the README lists each step). Building comes first, then failed, then waiting with its age. ↵ shows the project in Deploy Center, ⌘↵ opens its site, ⌥↵ copies the first error of a failed build as a prompt for Claude Code or Cursor, ⌃↵ copies the release notes of a waiting project. Further filters show what the next deploy costs (<code>dcp</code>) and what a rollback would go back to (<code>dcr</code>). Alfred deploys nothing.</p>
 <h2 id="bar">3. The menu bar and the prompt</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">cp integrations/swiftbar/deploys.5m.sh ~/SwiftBar/ &amp;&amp; chmod +x ~/SwiftBar/deploys.5m.sh
+<pre tabindex="0" role="region" aria-label="Code example: The menu bar and the prompt"><code class="language-bash">cp integrations/swiftbar/deploys.5m.sh ~/SwiftBar/ &amp;&amp; chmod +x ~/SwiftBar/deploys.5m.sh
 cp integrations/prompt/deploys-prompt.sh ~/.local/bin/ &amp;&amp; chmod +x ~/.local/bin/deploys-prompt.sh
 # zsh, in ~/.zshrc
 setopt PROMPT_SUBST

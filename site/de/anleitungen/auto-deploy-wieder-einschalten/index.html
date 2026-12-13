@@ -178,18 +178,18 @@
 <p class="langnote"><a href="/guides/turn-auto-deploy-back-on/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="guard">1. Wächter aus, dann Vercel und Render</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys guard schedule off                     # zuerst, sonst schaltet der Wächter es wieder ab
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Wächter aus, dann Vercel und Render"><code class="language-bash">deploys guard schedule off                     # zuerst, sonst schaltet der Wächter es wieder ab
 deploys vercel autodeploy-on shop-web          # verbindet Git wieder aus dem gemerkten Repo
 deploys render autodeploy-on shop-api          # auto-deploy "On Commit"</code></pre>
 <p>Vercel braucht das Repo, das beim Abschalten in <code>~/.config/deploys/vercel-repos.json</code> gemerkt wurde; prüf danach, ob der Produktions-Branch in den Git-Einstellungen des Projekts passt. Nenn jedes Projekt: <code>--all</code> schaltet auch Dienste ein, die vorher manuell waren, und setzt jeden Render-Dienst auf „On Commit“, auch einen, der „After CI Checks Pass“ nutzte.</p>
 <h2 id="other">2. Die anderen Hosts</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys cloudflare autodeploy-on docs-web      # die Einstellungen von vor off
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die anderen Hosts"><code class="language-bash">deploys cloudflare autodeploy-on docs-web      # die Einstellungen von vor off
 deploys digitalocean autodeploy-on shop-app    # nur die deploy_on_push-Flags aus der gesicherten Spec
 deploys coolify autodeploy-on shop-admin       # was off vorfand
 deploys amplify autodeploy-on shop-landing     # Auto-Build auf dem Produktions-Branch</code></pre>
 <p><b>Netlify</b> ist anders: Die Ignore-Regel steht in der <code>netlify.toml</code> deines Repos, die nur du änderst. Entfern die Zeile und merge; <code>deploys netlify autodeploy-on &lt;site&gt;</code> nimmt den Build-Hook von Deploy Center wieder weg. Bei einem Render-Blueprint entfern auch <code>autoDeployTrigger: off</code> aus der <code>render.yaml</code>, sonst schaltet der nächste Sync es wieder ab.</p>
 <h2 id="hours">3. Oder nur für ein paar Stunden</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys autodeploy allow vercel shop-web 4     # 4 Stunden Auto-Deploy; der Wächter lässt es bis dahin in Ruhe</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Oder nur für ein paar Stunden"><code class="language-bash">deploys autodeploy allow vercel shop-web 4     # 4 Stunden Auto-Deploy; der Wächter lässt es bis dahin in Ruhe</code></pre>
 <p>Praktisch für einen Tag voller kleiner Fixes: Jeder Push deployt, und danach schaltet der Wächter Auto-Deploy von selbst wieder ab.</p>
 <h2 id="keep">4. Den Eintrag behalten</h2>
 <p>Behalt <code>vercel-repos.json</code>, bis jedes Vercel-Projekt wieder verbunden ist: Für ein mit Deploy Center getrenntes Projekt ist es der einzige Eintrag, wovon es deployt hat. Die App zeigt die Zeile dann wieder als „deployt bei jedem Push“.</p>

@@ -149,7 +149,7 @@
 <h2 id="same">A preview costs what a production build costs</h2>
 <p>The host builds the same code with the same steps, so a preview takes about as long as a production build. The difference is only who looks at it. A production build serves visitors; a preview serves a reviewer, and if there is none, it serves nobody.</p>
 <h2 id="see">See what exists</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys vercel previews web
+<pre tabindex="0" role="region" aria-label="Code example: See what exists"><code class="language-bash">deploys vercel previews web
 deploys env-diff web</code></pre>
 <p><code>previews</code> lists the newest preview per pull request with its URL (Vercel, Netlify and Cloudflare Pages; it only reads). <code>env-diff</code> prints the variable names that exist in production but not in preview, and the other way round, never the values. A preview with a missing variable fails or looks wrong, which wastes the build and the review.</p>
 <h2 id="estimate">Why the estimate leaves them out</h2>

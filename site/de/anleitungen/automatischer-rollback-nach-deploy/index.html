@@ -154,7 +154,7 @@
 <p class="langnote"><a href="/guides/automatic-rollback-after-deploy/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Führe die Prüfung nach dem Deploy aus</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys deploy web &amp;&amp; deploys verify web --path /api/health</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Führe die Prüfung nach dem Deploy aus"><code class="language-bash">deploys deploy web &amp;&amp; deploys verify web --path /api/health</code></pre>
 <p><code>verify</code> wartet zuerst, bis der neueste Production-Deploy live ist. Ist dieser Deploy fehlgeschlagen, gibt es nichts zu prüfen. Danach fragt es die Seite, plus <code>--path</code>, wenn du einen angibst, dreimal im Abstand von fünf Sekunden ab. Weiterleitungen werden verfolgt.</p>
 <h2 id="fail">2. Was als kaputt zählt</h2>
 <ul>

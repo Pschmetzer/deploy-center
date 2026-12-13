@@ -195,10 +195,10 @@
 <p>Bots and agents use predictable branch prefixes: <code>dependabot/…</code> for Dependabot, <code>renovate/…</code> for Renovate, and for coding agents whatever prefix the tool uses, such as <code>claude/…</code> or <code>cursor/…</code>. Check the branches in your own repository, then use those prefixes in the rules below. For Vercel see <a href="/guides/skip-vercel-previews-for-bots-and-agents/">the Vercel guide</a>.</p>
 <h2 id="netlify">2. Netlify: an ignore script</h2>
 <p>Netlify runs the <code>ignore</code> command before each build: exit 0 cancels the build, exit 1 builds. It sets <code>BRANCH</code> to the branch being built.</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-toml"><span class="c"># netlify.toml</span>
+<pre tabindex="0" role="region" aria-label="Code example: Netlify: an ignore script"><code class="language-toml"><span class="c"># netlify.toml</span>
 [build]
   ignore = "bash scripts/netlify-ignore.sh"</code></pre>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash"><span class="c">#!/usr/bin/env bash</span>
+<pre tabindex="0" role="region" aria-label="Code example: Netlify: an ignore script (2)"><code class="language-bash"><span class="c">#!/usr/bin/env bash</span>
 <span class="c"># scripts/netlify-ignore.sh  -  exit 0 = skip the build, exit 1 = build</span>
 case "$BRANCH" in
   dependabot/*|renovate/*|claude/*|cursor/*) exit 0 ;;

@@ -178,17 +178,17 @@
 <p class="langnote"><a href="/guides/project-owners-and-digest-per-owner/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="set">1. Besitzer setzen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys owners set shop-web team-web
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Besitzer setzen"><code class="language-bash">deploys owners set shop-web team-web
 deploys owners set 'shop-*' team-web          # jedes Projekt, das mit shop- beginnt
 deploys owners set render:shop-api "Kim (backend)"
 deploys owners                                  # jedes gesehene Projekt mit Besitzer
 deploys owners remove shop-web</code></pre>
 <p>Ein Projekt ist ein Name, <code>Plattform:Name</code> oder ein Präfix mit <code>*</code>. Der genaueste Eintrag gewinnt: <code>Plattform:Name</code>, dann der Name, dann das längste Präfix. Ein Besitzer ist eine Zeile Text, höchstens 80 Zeichen; einen mit Leerzeichen setzt du in Anführungszeichen.</p>
 <h2 id="digest">2. Das Digest je Besitzer</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys digest --by-owner                      # die letzten 7 Tage
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Das Digest je Besitzer"><code class="language-bash">deploys digest --by-owner                      # die letzten 7 Tage
 deploys digest --by-owner --days 30 --json</code></pre>
 <p>Die Antwort (erfundene Namen; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">Digest of the last 7 day(s) by owner (owners.json):
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Das Digest je Besitzer (2)"><code class="language-bash">Digest of the last 7 day(s) by owner (owners.json):
   team-web: 23 deploys, 2 failed (shop-web, shop-admin, docs-web)
   Kim (backend): 9 deploys, 0 failed (shop-api)
   no owner: 4 deploys, 1 failed (old-landing)

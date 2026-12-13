@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/guides/domain-registration-expiry-check/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys domains-expiry
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys domains-expiry
 deploys domains-expiry --warn 60
 deploys domains-expiry --json</code></pre>
 <p>Die Antwort sieht so aus (erfundene Domains und Projekte; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Domain registrations, soonest first:
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-bash">Domain registrations, soonest first:
   old-shop.example  RAN OUT 3 days ago  RENEW SOON
     vercel:shop-legacy
   shop.example  12 days, until 2027-01-04  RENEW SOON
@@ -201,7 +201,7 @@ Renew at your registrar; nothing was changed here.</code></pre>
 </ul>
 <p>Eine Registrierung ist nicht das TLS-Zertifikat: Das Zertifikat erneuert der Host selbst, aber nur, solange die Domain dir gehört. Für die Zertifikate siehe <a href="/de/anleitungen/tls-zertifikat-ablauf-pruefen/">TLS-Zertifikate, die bald ablaufen</a>.</p>
 <h2 id="watch">3. Rechtzeitig Bescheid bekommen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash"># every Monday at 08:00: a mail from cron when a domain runs out within 45 days
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Rechtzeitig Bescheid bekommen"><code class="language-bash"># every Monday at 08:00: a mail from cron when a domain runs out within 45 days
 0 8 * * 1  deploys domains-expiry --warn 45 &gt;/dev/null || echo "renew a domain" | mail -s "domain expiry" you@example.com</code></pre>
 <p>Ein längeres <code>--warn</code> als die Erinnerung des Registrars gibt dir Zeit, wenn diese an eine alte Adresse geht. Von hier wird nichts von selbst verlängert.</p>
 <h2 id="app">4. In der Mac-App und für Agenten</h2>

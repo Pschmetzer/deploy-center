@@ -154,11 +154,11 @@
 <p class="langnote"><a href="/guides/scheduled-daily-deploy/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="look">1. Sieh nach, bevor du planst</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys changed                       # was live gehen würde
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Sieh nach, bevor du planst"><code class="language-bash">deploys changed                       # was live gehen würde
 deploys deploy-changed --when-green   # die Liste mit CI-Urteilen; startet nichts</code></pre>
 <p>Führe das einige Tage von Hand aus. Entspricht die Liste deiner Erwartung, plane es.</p>
 <h2 id="mac">2. Auf deinem Mac</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys schedule daily 09:00 --when-green   # einmal täglich um 09:00, nur grüne Commits
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Auf deinem Mac"><code class="language-bash">deploys schedule daily 09:00 --when-green   # einmal täglich um 09:00, nur grüne Commits
 deploys schedule status                     # ist es eingerichtet, und mit welchen Argumenten
 deploys schedule off                        # entfernen</code></pre>
 <p>Der Job führt <code>deploys deploy-changed --yes</code> mit den Optionen aus, die du angegeben hast, über launchd, oder gibt die Cron-Zeile aus. Es gelten dieselben Regeln wie bei einem Deploy von Hand: Das <a href="/de/anleitungen/deploy-freeze-freitag/">Deploy-Fenster</a> kann ihn ablehnen, deine <code>pre-deploy</code>- und <code>post-deploy</code>-Hooks laufen darum herum, und ein Budget aus <code>deploys budget set</code> hält ihn an, bevor er darüber geht.</p>
@@ -175,7 +175,7 @@ deploys schedule off                        # entfernen</code></pre>
 
 <h2 id="prepare">5. Bereitlegen statt starten</h2>
 <p>Du willst die Liste am Morgen ohne einen Deploy, der von selbst startet? <code>deploys prepare</code> läuft zu einer festen Zeit, prüft seine Bedingungen und speichert, was live gehen würde. Es startet nichts, außer der Eintrag wurde mit <code>--yes</code> gespeichert; dann geht es mit denselben Filtern weiter zu <code>deploy-changed --yes</code>.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys prepare on 08:30 --weekdays --when-green --no-freeze   # jeden Werktagmorgen prüfen, nichts starten
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Bereitlegen statt starten"><code class="language-bash">deploys prepare on 08:30 --weekdays --when-green --no-freeze   # jeden Werktagmorgen prüfen, nichts starten
 deploys prepare show                                          # was bereitliegt, und der Befehl, der es startet
 deploys prepare status
 deploys prepare off</code></pre>

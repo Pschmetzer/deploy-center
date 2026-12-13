@@ -158,7 +158,7 @@
 </ul>
 <p>Keins davon lässt den Build fehlschlagen. Jedes ist in Sekunden gefunden, sobald man hinsieht.</p>
 <h2 id="check">Ein Befehl nach jedem Deploy</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys site-check
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Ein Befehl nach jedem Deploy"><code class="language-bash">deploys site-check
 deploys site-check shop-web</code></pre>
 <p><code>deploys site-check</code> führt fünfzehn Checks jeder Produktionsseite nebeneinander aus: DNS, Suchmaschinen, Sicherheits-Header, Weiterleitungen, gemischte Inhalte, Cookies, Cache, Kompression, Head-Tags, TLS, fehlende Seiten, security.txt, Bilder, die Sitemap und Barrierefreiheit. Er zeigt eine Zeile je Check und endet mit Exit 1, wenn einer ein Problem fand, passt also ans Ende eines Deploy-Skripts; <code>--exit-zero</code> behält 0, <code>--json</code> liefert die Antwort jedes Checks. Er liest nur.</p>
 <h2 id="order">Was zuerst beheben</h2>

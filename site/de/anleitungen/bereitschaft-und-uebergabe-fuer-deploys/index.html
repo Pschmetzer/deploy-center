@@ -178,7 +178,7 @@
 <p class="langnote"><a href="/guides/on-call-rota-and-handover-for-deploys/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="rota">1. Die Rota festlegen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys oncall rota alex,sam,kim          # one week each, from this Monday (8 weeks)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Rota festlegen"><code class="language-bash">deploys oncall rota alex,sam,kim          # one week each, from this Monday (8 weeks)
 deploys oncall set kim --from 2027-01-04  # or by hand, from a day
 deploys oncall swap 2026-12-24 sam        # one day with someone else; the rota stays
 deploys oncall                            # who is on call today
@@ -186,7 +186,7 @@ deploys oncall list
 deploys oncall at 2026-12-31</code></pre>
 <p>Namen sind einfacher Text bis 60 Zeichen, ohne Komma: eine Person, ein Team, ein Kanal. Ein Tausch erscheint als „that day only“ mit der Person, die er ersetzt, und <code>swap 2026-12-24 --undo</code> nimmt ihn zurück.</p>
 <h2 id="failing">2. Wenn etwas fehlschlägt</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys failing                         # what fails now, its owner, who is on call
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Wenn etwas fehlschlägt"><code class="language-bash">deploys failing                         # what fails now, its owner, who is on call
 deploys claim shop-web "looking at the build" --for 2h
 deploys ack shop-web "lockfile, fix in review"
 deploys failing --unacked                # what fails and nobody has taken (exit 1)

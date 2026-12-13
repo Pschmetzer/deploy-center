@@ -172,18 +172,18 @@
 <p class="langnote"><a href="/de/anleitungen/deploy-berichte-mit-docker-auf-einem-server/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="cli">1. Build the CLI image and read</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">docker build -f integrations/docker/Dockerfile -t deploys .     # from the repo root
+<pre tabindex="0" role="region" aria-label="Code example: Build the CLI image and read"><code class="language-bash">docker build -f integrations/docker/Dockerfile -t deploys .     # from the repo root
 docker run --rm -e VERCEL_TOKEN -e RENDER_API_KEY -e GH_TOKEN \
   -v "$PWD/deploys-config:/config" deploys changed --json</code></pre>
 <p>Keys come from the environment and are never written into the image. <code>/config</code> is the config folder: put your <code>vercel-repos.json</code> there. The image runs as an unprivileged user; a mounted folder keeps its owner from the host, so add <code>--user "$(id -u):$(id -g)"</code> when a command must write there. Without Vercel, <code>--build-arg WITH_VERCEL=0</code> leaves its CLI out: 567 MB instead of 1.09 GB.</p>
 <h2 id="jobs">2. Write the schedule</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-text">every 30m out=/data/changed.json deploys changed --json
+<pre tabindex="0" role="region" aria-label="Code example: Write the schedule"><code class="language-text">every 30m out=/data/changed.json deploys changed --json
 every 6h  statuspage --config /config/statuspage.json --out /data/status
 daily 06:10 badge-stats /data/badges --days 30
 weekly mon 07:30 report --out /data/reports --period week</code></pre>
 <p>A line starts with <code>every 30m|6h|1d</code>, <code>daily HH:MM</code> or <code>weekly mon HH:MM</code> (UTC), then an optional <code>out=FILE</code>, then the job. Jobs are <code>deploys</code> reads such as <code>changed</code>, <code>status</code>, <code>plan</code>, <code>digest</code> or <code>costs</code>, and <code>statuspage</code>, <code>badges</code>, <code>badge-stats</code>, <code>report</code> and <code>notify</code>. Each runs with <code>DEPLOYS_READONLY=1</code>.</p>
 <h2 id="run">3. Run it and keep it healthy</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">docker build -f integrations/docker/Dockerfile.cron -t deploys-cron .
+<pre tabindex="0" role="region" aria-label="Code example: Run it and keep it healthy"><code class="language-bash">docker build -f integrations/docker/Dockerfile.cron -t deploys-cron .
 cp integrations/docker/jobs.example.conf deploys-config/jobs.conf   # then edit it
 docker run --rm -v "$PWD/deploys-config:/config" deploys-cron --check   # the plan; runs nothing
 docker run -d --name deploys-cron -e VERCEL_TOKEN -e RENDER_API_KEY -e GH_TOKEN \

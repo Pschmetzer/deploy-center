@@ -172,19 +172,19 @@
 <p class="langnote"><a href="/guides/clear-a-backlog-of-hundreds-of-pull-requests/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="start">1. Starten</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys prs                          # wie viele offen sind und was sie blockiert
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Starten"><code class="language-bash">deploys prs                          # wie viele offen sind und was sie blockiert
 deploys speed set deploy off         # optional: live gehen bleibt deine Entscheidung
 deploys speed on                     # Runden ohne Pause, ein Worker je CPU-Kern
 deploys speed status                 # Merges pro Minute, Deploys, die Last</code></pre>
 <p>Worker haben keine Grenzen und dürfen mehrere Pull Requests in dieselbe Basis mergen; ein gescheiterter Merge wird in der nächsten Runde erneut versucht. Autofix übergibt gescheiterte Builds ebenfalls ohne Grenzen; <code>speed set autofix off</code> lässt das weg.</p>
 <h2 id="mac">2. Den Mac nutzbar halten</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys speed set workers 4          # weniger parallele Worker (0 = einer je Kern)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Den Mac nutzbar halten"><code class="language-bash">deploys speed set workers 4          # weniger parallele Worker (0 = einer je Kern)
 deploys speed set loadguard on       # ein Viertel der Worker, solange der Mac überlastet ist
 deploys speed focus on --yes         # Claude und Terminal-Sessions beenden, bis der Rückstau weg ist
 deploys speed focus off              # sie jetzt wieder öffnen</code></pre>
 <p>Eine Runde wartet, solange Speicher oder Swap knapp sind oder die Last über 90 % der Kerne liegt. Mit dem Lastwächter verlassen Konflikte diesen Mac (an die Claude-Routine, wenn sie eingerichtet ist, sonst warten sie), bis <code>deploys perf</code> wieder grün meldet. <code>focus</code> gibt beschäftigten Sessions bis zu 3 Minuten, ihren Zug zu beenden; Transkripte und Dateien bleiben, und <code>claude --resume</code> setzt sie fort.</p>
 <h2 id="stop">3. Von selbst ein- und ausschalten lassen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys speed auto on --threshold 50 # von selbst an ab 50 mergebaren Pull Requests
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Von selbst ein- und ausschalten lassen"><code class="language-bash">deploys speed auto on --threshold 50 # von selbst an ab 50 mergebaren Pull Requests
 deploys speed log --follow           # was jede Runde tut
 deploys speed off                    # zurück zu einem Durchlauf alle 5 Minuten</code></pre>
 <p>Der Automodus schaltet Speed unter der Hälfte der Schwelle wieder aus. <code>speed status --json</code> trägt den Zustand, und die Mac-App zeigt ihn als Blitz. Focus öffnet die Apps wieder, sobald der Rückstau 0 ist. Mehr steht in der <a href="/de/docs/prs/">Pull-Request-Doku</a>.</p>

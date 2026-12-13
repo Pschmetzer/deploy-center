@@ -172,16 +172,16 @@
 <p class="langnote"><a href="/de/anleitungen/github-api-limit-bei-vielen-repos/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="check">1. See what is left</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-text">deploys github-budget
+<pre tabindex="0" role="region" aria-label="Code example: See what is left"><code class="language-text">deploys github-budget
 {"remaining":4210,"limit":5000,"reset":1765623600}</code></pre>
 <p><code>reset</code> is the Unix time the hour starts again. When the budget is nearly spent, the app says so and the counts of waiting commits come back after the reset; what decides "has changes" (the branch head) is still read.</p>
 <h2 id="less">2. Spend less</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys status --no-github             # what builds and failed: platforms only, no GitHub call
+<pre tabindex="0" role="region" aria-label="Code example: Spend less"><code class="language-bash">deploys status --no-github             # what builds and failed: platforms only, no GitHub call
 DEPLOYS_NO_GITHUB=1 deploys list        # the same for any command
 DEPLOYS_PARALLEL=4 deploys changed      # fewer reads at once (default 8)</code></pre>
 <p>While nobody pushes, a refresh costs almost nothing: the heads answer 304. What costs calls is the comparison of the live commit with the branch and the open pull requests of each repo; these are the reads left out when the budget runs low.</p>
 <h2 id="who">3. Know whose budget it is</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">gh auth status                          # which login the calls count against
+<pre tabindex="0" role="region" aria-label="Code example: Know whose budget it is"><code class="language-bash">gh auth status                          # which login the calls count against
 deploys details example-org/shop-web    # one repo in depth, when the overview is not enough</code></pre>
 <p>The calls go through the GitHub CLI's login, so they share the hour with everything else that uses it, such as scripts, other tools or a busy Claude Code session with <code>gh</code>. GitLab limits per minute instead; only GitHub's budget switches a reload to branch heads, for GitLab repos too.</p>
 

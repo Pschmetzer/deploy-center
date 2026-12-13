@@ -172,16 +172,16 @@
 <p class="langnote"><a href="/guides/deploy-status-badge-in-your-readme/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="write">1. Die Badges schreiben</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">integrations/badge/badge.sh badges/            # ein SVG und ein JSON je Projekt
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Badges schreiben"><code class="language-bash">integrations/badge/badge.sh badges/            # ein SVG und ein JSON je Projekt
 integrations/badge/badge.sh --lang de badges/  # deutsche Texte
 ls badges/                                     # shop-web.svg  shop-web.json  docs-web.svg …</code></pre>
 <p>Ohne Liste liest das Skript beide Plattformlisten über <code>deploys</code>, also bekommt auch ein aktuelles Projekt ein Badge. Das Datum ist das des Live-Deploys, in UTC, weil die Datei lange nach dem Schreiben gelesen wird. Ein Name auf zwei Plattformen bekommt die Plattform in den Dateinamen (<code>vercel-web.svg</code>). Projekte, die mit <code>deploys ignore</code> ausgelassen sind, bekommen trotzdem ein Badge; filtere die Liste vorher, wenn du für sie keins willst.</p>
 <h2 id="readme">2. In einer README zeigen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-markdown">![shop-web](https://img.shields.io/endpoint?url=https://status.example.com/badges/shop-web.json)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: In einer README zeigen"><code class="language-markdown">![shop-web](https://img.shields.io/endpoint?url=https://status.example.com/badges/shop-web.json)
 ![shop-web](https://status.example.com/badges/shop-web.svg)</code></pre>
 <p>Liefere den Ordner von einem beliebigen statischen Host aus. Die erste Zeile lässt shields.io das Badge aus dem JSON zeichnen (<code>schemaVersion</code> 1: Beschriftung, Text, Farbe), also mit dem Stil und Cache von shields.io; die zweite zeigt dein eigenes SVG. Die Farben halten mit weißer Schrift einen Kontrast von 4,5:1.</p>
 <h2 id="stats">3. Badges für alle Projekte, aktuell gehalten</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">integrations/badge/stats.sh badges/              # failure-rate, savings, last-deploy (letzte 30 Tage)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Badges für alle Projekte, aktuell gehalten"><code class="language-bash">integrations/badge/stats.sh badges/              # failure-rate, savings, last-deploy (letzte 30 Tage)
 integrations/badge/stats.sh badges/ --days 7     # ein anderer Zeitraum
 # crontab: stündlich neu in den Ordner, den du auslieferst
 0 * * * * $HOME/deploy-center/integrations/badge/badge.sh $HOME/status/badges &amp;&amp; $HOME/deploy-center/integrations/badge/stats.sh $HOME/status/badges</code></pre>

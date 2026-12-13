@@ -178,12 +178,12 @@
 <p class="langnote"><a href="/guides/ask-claude-about-a-failed-build-or-release/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="key">1. Schlüssel speichern</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">pbpaste | deploys ai set-key          # der Schlüssel in den Schlüsselbund, von stdin gelesen
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Schlüssel speichern"><code class="language-bash">pbpaste | deploys ai set-key          # der Schlüssel in den Schlüsselbund, von stdin gelesen
 deploys ai verify                     # der Schlüssel funktioniert und das Modell ist verfügbar
 deploys ai status                     # Schlüssel gesetzt (nie der Schlüssel) und woher, Modell, Tokens diesen Monat</code></pre>
 <p>Der Schlüssel liegt im macOS-Schlüsselbund und wird nie ausgegeben oder als Argument übergeben. <code>DEPLOYS_ANTHROPIC_API_KEY</code>, danach <code>ANTHROPIC_API_KEY</code>, gewinnen gegen den Schlüsselbund; <code>ai status</code> warnt, wenn so eine Variable den gespeicherten Schlüssel verdeckt, denn dann zahlt ein anderes Konto. In der App: Einstellungen &gt; Claude &gt; Claude in der App.</p>
 <h2 id="ask">2. Fragen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys ai explain shop-api           # warum der neueste Build scheiterte, und der wahrscheinliche Fix
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Fragen"><code class="language-bash">deploys ai explain shop-api           # warum der neueste Build scheiterte, und der wahrscheinliche Fix
 deploys ai notes shop-web --lang de   # einfache Release Notes zu dem, was wartet, Englisch oder Deutsch
 deploys ai ship shop-web              # Risiko niedrig, mittel oder hoch, und was zu prüfen ist
 deploys ai ask shop-web --question "läuft dabei eine Migration?"</code></pre>

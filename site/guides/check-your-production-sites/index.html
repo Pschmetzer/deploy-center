@@ -186,7 +186,7 @@
 <p class="langnote"><a href="/de/anleitungen/produktionsseiten-pruefen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys site-check                # all fifteen, one line each
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys site-check                # all fifteen, one line each
 deploys site-check shop-web       # one project
 deploys dns-check
 deploys seo-check
@@ -205,7 +205,7 @@ deploys sitemap-check
 deploys access-check
 deploys site-check --json</code></pre>
 <p>The answer looks like this (made-up projects and domains):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Site checks:
+<pre tabindex="0" role="region" aria-label="Code example: Run it (2)"><code class="language-bash">Site checks:
   DNS             3 domains, 1 not pointing at their host: shop.example
   Search engines  3 sites, 1 HIDDEN: shop-web (robots.txt disallows all)
   Headers         shop-web C, docs-web A, blog-web F (1 without HSTS and frame protection)
@@ -243,7 +243,7 @@ Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-cont
 </ul>
 <h2 id="fix">3. Fix what it finds</h2>
 <p>The fixes are in the host's settings or in your build, never made by Deploy Center. Security headers go in the host's config: <code>headers</code> in <code>vercel.json</code>, <code>[[headers]]</code> in <code>netlify.toml</code>, or a <code>_headers</code> file on Netlify and Cloudflare Pages:</p>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-text">/*
+<pre tabindex="0" role="region" aria-label="Code example: Fix what it finds"><code class="language-text">/*
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Content-Security-Policy: default-src 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff

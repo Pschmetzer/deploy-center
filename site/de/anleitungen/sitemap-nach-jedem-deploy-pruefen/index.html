@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/guides/check-your-sitemap-after-each-deploy/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys sitemap-check
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys sitemap-check
 deploys sitemap-check shop-web
 deploys sitemap-check --json</code></pre>
 <p>Die Antwort sieht so aus (erfundene Projekte und Domains; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Sitemaps of the production sites, most problems first:
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-bash">Sitemaps of the production sites, most problems first:
   vercel:shop-web  412 addresses in https://shop.example/sitemap.xml
     PROBLEM  addresses on another host, e.g. https://shop-staging.example/products
     note     2 addresses redirect; list the final ones
@@ -201,7 +201,7 @@ Regenerate the sitemap from the deployed pages (most frameworks have a plugin) a
 </ul>
 <h2 id="fix">3. Beheben</h2>
 <p>Erzeug die Sitemap beim Build aus den Seiten, die du deployst (next-sitemap, @astrojs/sitemap, das Sitemap-Modul von Nuxt, das Plugin deines Static-Site-Generators), mit der Produktionsdomain, nicht einer Vorschau-Adresse. Nenn sie in der robots.txt:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-text">User-agent: *
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Beheben"><code class="language-text">User-agent: *
 Allow: /
 
 Sitemap: https://shop.example/sitemap.xml</code></pre>

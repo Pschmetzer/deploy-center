@@ -186,13 +186,13 @@
 <p class="langnote"><a href="/de/anleitungen/was-noch-nicht-veroeffentlicht-ist/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys unreleased
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys unreleased
 deploys unreleased --min 10        # only repos with 10 commits or more
 deploys unreleased --repo acme/shop
 deploys unreleased --markdown      # a table for the team
 deploys unreleased --json</code></pre>
 <p>The answer looks like this (made-up repos and commits):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Since the last release, most commits first:
+<pre tabindex="0" role="region" aria-label="Code example: Run it (2)"><code class="language-bash">Since the last release, most commits first:
   acme/shop  14 commits on main since v2.3.0 (19 days ago), 9 pull requests
     a1b2c3d  Checkout: round the cart total once (#412)
     d4e5f6a  Search: keep the filters on back (#409)
@@ -209,7 +209,7 @@ Never released (no release, no tag): acme/tools</code></pre>
 <p>A release is not a deploy: many web projects deploy every merge and never tag. For those, "never released" is normal, and <a href="/guides/is-my-commit-live-yet/">is my commit live yet?</a> is the better question. The command is for libraries, apps and services that ship in versions.</p>
 <h2 id="use">3. Turn it into release notes</h2>
 <p><code>--markdown</code> gives a table to paste into an issue or a chat. The commit titles are a start for the release notes; the compare link under each repo shows the whole list. Deploy Center does not tag: when you are ready, cut the release yourself, for example:</p>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">gh release create v2.4.0 --generate-notes</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: Turn it into release notes"><code class="language-bash">gh release create v2.4.0 --generate-notes</code></pre>
 <h2 id="app">4. In the Mac app and for agents</h2>
 <p>In the Mac app, the command palette has "Copy what is unreleased (Markdown)". An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_unreleased</code>; it reads, it does not tag.</p>
 

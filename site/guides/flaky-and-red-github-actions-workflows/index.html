@@ -186,13 +186,13 @@
 <p class="langnote"><a href="/de/anleitungen/wackelige-und-rote-github-actions-workflows/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys ci-health
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys ci-health
 deploys ci-health --days 30
 deploys ci-health --repo acme/shop
 deploys ci-health --markdown     # a table for an issue or a chat
 deploys ci-health --json</code></pre>
 <p>The answer looks like this (made-up repos and workflows):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">CI on the default branches, last 14 days: 1 red now, 6 flaky runs
+<pre tabindex="0" role="region" aria-label="Code example: Run it (2)"><code class="language-bash">CI on the default branches, last 14 days: 1 red now, 6 flaky runs
   acme/shop (main)
     RED    E2E  71.4% of 28 passed, 5 flaky, red for 9h: https://github.com/acme/shop/actions/runs/1234
     green  Tests  96.4% of 56 passed, 1 flaky

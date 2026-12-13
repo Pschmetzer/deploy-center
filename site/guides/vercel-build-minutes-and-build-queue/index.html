@@ -183,7 +183,7 @@
 <h2 id="count">1. Count the builds</h2>
 <p>Builds a month = pushes a day × projects that build from the repository × working days. Minutes = builds × the minutes one build takes. Cost = minutes × your price per build minute, which is on your Vercel usage page. Three projects, twenty pushes a day, twenty working days is 1,200 builds before a single bot branch.</p>
 <h2 id="measure">2. Measure with your own numbers</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys costs 14        <span class="c"># Vercel charges per day for the last 14 days</span>
+<pre tabindex="0" role="region" aria-label="Code example: Measure with your own numbers"><code class="language-bash">deploys costs 14        <span class="c"># Vercel charges per day for the last 14 days</span>
 deploys simulate        <span class="c"># an estimate: auto-deploy for a month against one deploy a day</span></code></pre>
 <p>Both are estimates and say so. The <a href="/vercel-build-cost-calculator/">build cost calculator</a> does the same sum in the browser with the numbers you type in.</p>
 <h2 id="cut">3. Cut builds first, then build time</h2>

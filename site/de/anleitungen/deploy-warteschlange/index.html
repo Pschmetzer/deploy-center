@@ -160,21 +160,21 @@
   <li><b>Deine Warteschlange an Änderungen</b>: auf GitHub gemergte Commits und Pull Requests, die noch kein Deploy ausgeliefert hat. Diese kannst du steuern, und diese zeigt Deploy Center.</li>
 </ul>
 <h2 id="see">2. Sieh, was wartet</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys changed                 # Commits und PRs je Projekt, die gemergt und nicht live sind
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Sieh, was wartet"><code class="language-bash">deploys changed                 # Commits und PRs je Projekt, die gemergt und nicht live sind
 deploys explain web             # warum ein Projekt als geändert zählt oder nicht
 deploys diff web                # die Commits und Dateien zwischen live und Branch, dazu der Vergleichslink auf GitHub
 deploys notes web               # dasselbe als Release Notes (Markdown)
 deploys waiting --out waiting.md   # alles, was gemergt und nicht live ist, als ein Markdown-Bericht, das riskanteste zuerst</code></pre>
 <p><code>deploys waiting</code> schreibt einen Bericht zum Einfügen in einen Chat oder ein Ticket: je Projekt die Commits, das Risiko und die Pull Requests. Ohne <code>--out</code> gibt es ihn aus.</p>
 <p><code>deploys plan</code> gibt dieselbe Liste mit einer Schätzung pro Build und der Summe aus. Es startet nichts:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys plan --when-green --since 1d</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Sieh, was wartet (2)"><code class="language-bash">deploys plan --when-green --since 1d</code></pre>
 <h2 id="start">3. Starte sie bewusst</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys deploy-changed              # zeigt die Liste, startet nichts
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Starte sie bewusst"><code class="language-bash">deploys deploy-changed              # zeigt die Liste, startet nichts
 deploys deploy-changed --yes        # startet einen Deploy je Projekt mit Änderungen
 deploys deploy-changed --when-green --yes   # nur Commits, deren CI bestanden hat</code></pre>
 <p>Mehrere Projekte starten nicht alle gleichzeitig. Die Einstellung <b>Builds gleichzeitig</b> steht standardmäßig auf 2: Zehn Projekte starten zwei Builds, dann die nächsten zwei. Die Einstellung findest du in den Einstellungen, siehe <a href="/de/docs/settings/">die Einstellungsreferenz</a>.</p>
 <h2 id="watch">4. Beobachten und abbrechen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys status                  # was gerade baut und was zuletzt fehlschlug
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Beobachten und abbrechen"><code class="language-bash">deploys status                  # was gerade baut und was zuletzt fehlschlug
 deploys watch web --timeout 30m # den neuesten Deploy verfolgen, bis live oder fehlgeschlagen
 deploys cancel web              # einen laufenden Build stoppen, bei jedem Anbieter</code></pre>
 <p>In der App lässt das Stoppen eines noch wartenden Deploys den nächsten starten und zählt ihn in der Zusammenfassung des Laufs als abgebrochen.</p>

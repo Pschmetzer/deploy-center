@@ -149,7 +149,7 @@
 <h2 id="pile">Lass die Pushes sich häufen</h2>
 <p>Der Code ist nach jedem Push auf GitHub sicher. Nichts muss live sein. Was wartet, ist eine Liste pro Projekt, und <code>deploys changed</code> zeigt sie: gemergte, noch nicht live gegangene Commits und Pull Requests, mit <code>--min-age 1d</code> nur das, was seit einem Tag wartet.</p>
 <h2 id="once">Mach aus dem Haufen einen Deploy</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys plan
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Mach aus dem Haufen einen Deploy"><code class="language-bash">deploys plan
 deploys deploy-changed --yes</code></pre>
 <p><code>plan</code> zeigt dieselbe Liste mit einer Schätzung pro Build und der Summe und startet nichts. <code>deploy-changed</code> ohne <code>--yes</code> zeigt nur, was es tun würde. Mit <code>--yes</code> startet es einen Deploy pro Projekt mit Änderungen, egal wie viele Commits darin stecken.</p>
 <h2 id="checks">Vier Prüfungen um diesen Deploy</h2>

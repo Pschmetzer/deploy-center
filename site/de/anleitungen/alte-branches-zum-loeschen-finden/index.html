@@ -186,13 +186,13 @@
 <p class="langnote"><a href="/guides/find-stale-branches-to-delete/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys stale-branches
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys stale-branches
 deploys stale-branches --days 180
 deploys stale-branches --repo acme/shop
 deploys stale-branches --markdown     # eine Liste für ein Issue
 deploys stale-branches --json</code></pre>
 <p>Die Antwort sieht so aus (erfundene Repos und Branches; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Branches to clean up: 3 merged, 2 untouched for 90 days or more
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-bash">Branches to clean up: 3 merged, 2 untouched for 90 days or more
   acme/shop  (default main)
     fix/cart-rounding  merged, last commit 41 days ago
     feat/new-checkout  merged, last commit 12 days ago
@@ -212,7 +212,7 @@ Nothing was deleted; delete on GitHub or with git push origin --delete &lt;branc
 <p>Ein Vergleich bleibt in <code>stale-branches-cache.json</code>, solange der Branch auf denselben Commit zeigt, also ist der nächste Lauf schnell.</p>
 <h2 id="del">3. Selbst löschen</h2>
 <p>Deploy Center löscht nie einen Branch. Lösch in GitHubs eigener Liste (der Link unter jedem Repo) oder im Terminal:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">git push origin --delete fix/cart-rounding</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Selbst löschen"><code class="language-bash">git push origin --delete fix/cart-rounding</code></pre>
 <p>GitHub kann den Branch eines gemergten Pull Requests selbst löschen: Settings → General → „Automatically delete head branches“. Alte Vorschau-Deploys gelöschter Branches behandelt <a href="/de/anleitungen/vorschau-links-fuer-pull-requests/">Vorschau-Links für Pull Requests</a>.</p>
 <h2 id="app">4. In der Mac-App und für Agenten</h2>
 <p>In der Mac-App hat die Befehlspalette „Aufzuräumende Branches kopieren (Markdown)“. Ein KI-Agent mit dem <a href="/de/docs/integrations/mcp/">MCP-Server</a> fragt mit <code>deploys_stale_branches</code>; er kann auflisten, nie löschen.</p>

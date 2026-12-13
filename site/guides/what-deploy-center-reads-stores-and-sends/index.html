@@ -202,7 +202,7 @@
   <li>Switch auto-deploy back on.</li>
 </ul>
 <h2 id="tight">5. Keep it tight</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys where      # where each key comes from (never the key)
+<pre tabindex="0" role="region" aria-label="Code example: Keep it tight"><code class="language-bash">deploys where      # where each key comes from (never the key)
 deploys creds      # whether each key works, and how old it is
 deploys readonly on   # observer mode: this Mac only looks</code></pre>
 <p>Make keys just for Deploy Center and revoke them when you uninstall. Verify a download before you open it. Observer mode stops slips; it is not access control. The full threat model is in <a href="https://github.com/Pschmetzer/deploy-center/blob/main/SECURITY.md" rel="noopener">SECURITY.md</a>, and the <a href="/docs/security-model/">security model</a> page lists every destination.</p>

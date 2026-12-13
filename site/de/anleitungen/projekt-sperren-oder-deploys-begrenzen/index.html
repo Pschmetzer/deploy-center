@@ -178,22 +178,22 @@
 <p class="langnote"><a href="/guides/lock-a-project-or-limit-its-deploys/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="lock">1. Ein Projekt sperren</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys lock shop-api "migration running"   # gesperrt, bis jemand es wieder öffnet
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Ein Projekt sperren"><code class="language-bash">deploys lock shop-api "migration running"   # gesperrt, bis jemand es wieder öffnet
 deploys lock                                 # jedes gesperrte Projekt, seit wann, von wem, warum
 deploys unlock shop-api</code></pre>
 <p>Ein Start eines gesperrten Projekts antwortet (die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">shop-api is locked: migration running. Starts are refused until: deploys unlock shop-api</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Ein Projekt sperren (2)"><code class="language-bash">shop-api is locked: migration running. Starts are refused until: deploys unlock shop-api</code></pre>
 <p>Die Sperren liegen in <code>project-locks.json</code> im Konfigurationsordner, mit Grund, Zeitpunkt und wer gesperrt hat. Eine beschädigte Datei schließt jedes Projekt, statt alle zu öffnen.</p>
 <h2 id="limit">2. Die Starts begrenzen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys limit shop-web 3/h      # höchstens 3 Produktionsstarts pro Stunde
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Starts begrenzen"><code class="language-bash">deploys limit shop-web 3/h      # höchstens 3 Produktionsstarts pro Stunde
 deploys limit '*' 20/d          # höchstens 20 pro Tag, alle Projekte zusammen
 deploys limit                   # jede Grenze mit den gerade gezählten Starts
 deploys limit shop-web off</code></pre>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">  shop-web                     3/h, 3 now  (closed until older starts drop out)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Starts begrenzen (2)"><code class="language-bash">  shop-web                     3/h, 3 now  (closed until older starts drop out)
   * (all projects)             20/d, 11 now</code></pre>
 <p>Die Starts werden aus dem Journal gezählt: jeder Produktionsstart aus dem Terminal (<code>deploy</code>, <code>deploy-changed</code>, Autoship, <code>deploy-at</code>). Previews und Rollbacks zählen nicht, ebenso wenig Pushes, die dein Host von selbst baut. Mit <code>'*'</code> wird ein Start abgelehnt, wenn seine eigene Grenze oder die für alle aufgebraucht ist.</p>
 <h2 id="force">3. Trotzdem deployen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 5"><code class="language-bash">deploys deploy shop-api --yes --force "Hotfix für den Checkout"</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Trotzdem deployen"><code class="language-bash">deploys deploy shop-api --yes --force "Hotfix für den Checkout"</code></pre>
 <p>Ein erzwungener Start kommt mit seinem Grund ins Journal, sodass das Team später sieht, warum die Sperre oder die Grenze übergangen wurde. <code>deploys group run</code> fragt die Sperre jedes Mitglieds, bevor das erste startet, damit eine Gruppe nie mittendrin anhält.</p>
 <h2 id="more">4. Für alle Projekte auf einmal</h2>
 <p>Um alle Projekte zu festen Zeiten zu schließen, nimm das Deploy-Fenster: <a href="/de/anleitungen/deploy-freeze-freitag/">ein Deploy-Freeze für Freitagnachmittag</a> oder <a href="/de/anleitungen/deploy-freezes-im-kalender/">Freezes im Kalender</a>. Eine Sperre gilt für ein Projekt und hat kein Ende.</p>

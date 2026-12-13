@@ -178,18 +178,18 @@
 <p class="langnote"><a href="/de/anleitungen/deploy-verlauf-trend-heatmap-und-stuerme/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="trend">1. A sparkline per project</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys trend                    # every project, the last 30 days
+<pre tabindex="0" role="region" aria-label="Code example: A sparkline per project"><code class="language-bash">deploys trend                    # every project, the last 30 days
 deploys trend shop-web --days 60</code></pre>
 <p>The answer (made-up names and numbers):</p>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Deploys a day, the last 14 days (UTC), oldest first
+<pre tabindex="0" role="region" aria-label="Code example: A sparkline per project (2)"><code class="language-bash">Deploys a day, the last 14 days (UTC), oldest first
   vercel/shop-web  ▂▄·▄█▂··▄▆▂▄··  26 deploys, 2 failed
                        !      !
   render/shop-api  ··▂·▄··▂··▄·▂·  9 deploys, 0 failed</code></pre>
 <p>The busiest 20 projects are shown; name one to see one that is left out.</p>
 <h2 id="heatmap">2. The calendar</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys heatmap                  # the last 12 weeks
+<pre tabindex="0" role="region" aria-label="Code example: The calendar"><code class="language-bash">deploys heatmap                  # the last 12 weeks
 deploys heatmap --weeks 26 --project shop-web</code></pre>
-<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">Deploys per day, 2026-10-19 to 2026-12-13 (UTC)
+<pre tabindex="0" role="region" aria-label="Code example: The calendar (2)"><code class="language-bash">Deploys per day, 2026-10-19 to 2026-12-13 (UTC)
   Mon ░ ▒ ░ ▓ ▒ ░ ▒ ░
   Tue ▒ ▓ ! ▒ █ ▒ ▓ ▒
   Wed ░ ▒ ▒ ░ ▓ ! ▒ ░
@@ -201,9 +201,9 @@ deploys heatmap --weeks 26 --project shop-web</code></pre>
   143 deploys, 4 failures in 8 weeks</code></pre>
 <p>Darker means more deploys, <code>!</code> marks a day with a failure. The default is 12 weeks.</p>
 <h2 id="bursts">3. Deploy storms</h2>
-<pre tabindex="0" role="region" aria-label="Code example 5"><code class="language-bash">deploys bursts                   # the last 90 days: 3x the usual day, at least 5 deploys
+<pre tabindex="0" role="region" aria-label="Code example: Deploy storms"><code class="language-bash">deploys bursts                   # the last 90 days: 3x the usual day, at least 5 deploys
 deploys bursts --factor 4 --min 8 --json</code></pre>
-<pre tabindex="0" role="region" aria-label="Code example 6"><code class="language-bash">Deploy storms of the last 90 days (UTC): 3x the usual day or more, at least 5 deploys
+<pre tabindex="0" role="region" aria-label="Code example: Deploy storms (2)"><code class="language-bash">Deploy storms of the last 90 days (UTC): 3x the usual day or more, at least 5 deploys
   Usually 3 deploy(s) on a day with any (61 such days).
   2026-11-27  14 deploys, 3 failures, 4 project(s): shop-web, shop-api, shop-admin, docs-web</code></pre>
 <p>The usual day is the median of the days that had any deploy. A day is a storm when it had at least <code>--factor</code> times that and at least <code>--min</code> deploys, so one busy day in a quiet month is not a storm of two.</p>

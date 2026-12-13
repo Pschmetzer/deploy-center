@@ -178,16 +178,16 @@
 <p class="langnote"><a href="/guides/check-export-and-back-up-the-deploy-journal/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="check">1. Prüfen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys journal verify           # ist die Hash-Kette intakt? sonst Exit 1
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Prüfen"><code class="language-bash">deploys journal verify           # ist die Hash-Kette intakt? sonst Exit 1
 deploys journal-check            # jede Zeile für sich geprüft, mit Zeilennummer</code></pre>
 <p>Die erste Zeile prüft <code>verify</code> nicht, weil die App die Datei von vorn kürzt. <code>journal-check</code> findet Zeilen, die kein JSON sind, denen Zeit, Projekt oder Ergebnis fehlt, die in der Zukunft liegen, nicht in der Reihenfolge stehen oder doppelt geschrieben wurden; es ändert nichts und endet mit 1, wenn es ein Problem gibt.</p>
 <h2 id="export">2. Exportieren</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys journal export > journal.csv
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Exportieren"><code class="language-bash">deploys journal export > journal.csv
 deploys journal export --since 2026-11-01 --project shop-web > shop-web.csv
 deploys journal report --month 2026-11     # Markdown: Ergebnisse und Projekte eines Monats</code></pre>
 <p>Die CSV hat die Spalten <code>at,platform,name,result,detail</code>. Text, den eine Tabellenkalkulation als Formel lesen könnte, bekommt ein <code>'</code> davor, sodass das Öffnen der Datei nie etwas ausführt.</p>
 <h2 id="backup">3. Sichern und zurückspielen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys journal backup                     # eine Kopie in backups/, die 30 neuesten bleiben
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Sichern und zurückspielen"><code class="language-bash">deploys journal backup                     # eine Kopie in backups/, die 30 neuesten bleiben
 deploys journal backup --keep 90 --dir /Volumes/Backup/deploys
 deploys journal restore latest             # sagt, was sich ändern würde, ändert nichts
 deploys journal restore latest --yes       # sichert das jetzige Journal, dann kommt die Kopie zurück</code></pre>

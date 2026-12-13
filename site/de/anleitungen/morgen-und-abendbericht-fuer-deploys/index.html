@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/guides/morning-and-evening-deploy-report/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="morning">1. Der Morgenbericht</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys morning                  # die letzten 24 Stunden, eine Textdatei und eine Mitteilung
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Der Morgenbericht"><code class="language-bash">deploys morning                  # die letzten 24 Stunden, eine Textdatei und eine Mitteilung
 deploys morning --offline        # ohne die Hosts zu fragen, was noch wartet
 deploys morning schedule on      # jeden Tag um 08:00</code></pre>
 <p>Die Antwort (erfundene Namen; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Deploy Center, the last 24 hours (until 2026-12-14 07:00 UTC)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Der Morgenbericht (2)"><code class="language-bash">Deploy Center, the last 24 hours (until 2026-12-14 07:00 UTC)
   1 thing for you:
     shop-api failed to build  -&gt;  deploys logs shop-api
   Deployed: 3 (shop-web, docs-web, shop-admin)
@@ -194,10 +194,10 @@ deploys morning schedule on      # jeden Tag um 08:00</code></pre>
     shop-web (Vercel), 2 commits</code></pre>
 <p>Der Text kommt nach <code>morning/&lt;Datum&gt;.txt</code> im Konfigurationsordner; die neuesten 30 bleiben.</p>
 <h2 id="evening">2. Der Abendbericht</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys evening                  # der bisherige Tag, seit Mitternacht
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Der Abendbericht"><code class="language-bash">deploys evening                  # der bisherige Tag, seit Mitternacht
 deploys evening last             # der neueste gespeicherte Bericht
 deploys evening schedule on 19:30</code></pre>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">Deploy Center, the day so far (2026-12-13 23:00 to 2026-12-14 18:30 UTC)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Der Abendbericht (2)"><code class="language-bash">Deploy Center, the day so far (2026-12-13 23:00 to 2026-12-14 18:30 UTC)
   PRs merged: 9 (example-org 8, kim-dev 1) — GitHub, UTC day 2026-12-14; 4 by Deploy Center
   Went live: 5 (shop-web, shop-api, docs-web)
   Failed: 0

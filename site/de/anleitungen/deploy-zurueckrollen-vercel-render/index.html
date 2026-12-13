@@ -170,7 +170,7 @@
 <p>Ein Rollback, den du nicht getestet hast, ist eine Vermutung. Frag die Seite, nicht das Dashboard: die Startseite, einen Pfad, der deine Datenbank berührt, und deine Health-Route.</p>
 <h2 id="deploy-center">Zurückrollen mit Deploy Center</h2>
 <p><a href="/de/">Deploy Center</a> hat in der App einen Rollback-Knopf. In der CLI geht <code>deploys rollback &lt;projekt&gt;</code> auf den Deploy vor dem Live-Deploy zurück, auf welcher Plattform das Projekt auch liegt; <code>--dry-run</code> zeigt vorher, welcher Deploy das wäre (ID, Commit, Alter) und was jetzt live ist, und rollt nichts zurück. <code>deploys verify &lt;projekt&gt; --path /health</code> fragt die Seite nach einem Deploy und rollt bei einem 5xx von selbst zurück; <code>--no-rollback</code> meldet nur. Siehe <a href="/de/docs/safe-deploy/">sichere Deploys</a> und die <a href="/de/anleitungen/automatischer-rollback-nach-deploy/">Anleitung zum automatischen Rollback</a>.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys rollback mein-projekt --dry-run   # wohin es zurückginge; startet nichts
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Zurückrollen mit Deploy Center"><code class="language-bash">deploys rollback mein-projekt --dry-run   # wohin es zurückginge; startet nichts
 deploys rollback mein-projekt             # fragt vorher (--yes in Skripten)
 deploys verify mein-projekt --path /health --no-rollback   # danach die Seite fragen</code></pre>
 

@@ -154,7 +154,7 @@
 <h2 id="trap">The shared package trap</h2>
 <p>A change in <code>packages/ui</code> must build every app that imports it. A rule that lists only the app's own folder misses it, and the app ships stale. Put shared folders in each rule, and decide whether a lockfile or a root config counts.</p>
 <h2 id="see">See what waits</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys changed
+<pre tabindex="0" role="region" aria-label="Code example: See what waits"><code class="language-bash">deploys changed
 deploys explain web</code></pre>
 <p><code>changed</code> counts the commits waiting per project from the repository's history, and <code>explain</code> says why a project is or is not counted. They do not apply your host's path rules, so a docs-only push can still list several projects. One repository with several projects is counted once in the banner and the menu bar.</p>
 

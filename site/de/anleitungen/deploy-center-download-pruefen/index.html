@@ -178,19 +178,19 @@
 <p class="langnote"><a href="/guides/verify-a-deploy-center-download/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="sha">1. Die Prüfsumme passt</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">shasum -a 256 ~/Downloads/DeployCenter-&lt;version&gt;-universal.zip
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Prüfsumme passt"><code class="language-bash">shasum -a 256 ~/Downloads/DeployCenter-&lt;version&gt;-universal.zip
 gh release view v&lt;version&gt; --repo Pschmetzer/deploy-center --json body -q .body | grep SHA-256</code></pre>
 <p>Vergleich das Ergebnis mit der Zeile <code>SHA-256 of the zip:</code> in den Release-Notes. Das Homebrew-Cask trägt denselben Wert, und <code>brew</code> prüft ihn für dich.</p>
 <h2 id="sign">2. Die Signatur gehört dem Projekt</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">codesign --verify --deep --strict --verbose=2 "Deploy Center.app"
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Signatur gehört dem Projekt"><code class="language-bash">codesign --verify --deep --strict --verbose=2 "Deploy Center.app"
 codesign -dv "Deploy Center.app" 2&gt;&amp;1 | grep -E 'Identifier|TeamIdentifier|flags'</code></pre>
 <p>Erst entpacken. Erwarte <code>valid on disk</code>, <code>Identifier=app.deploycenter.mac</code>, einen zehnstelligen <code>TeamIdentifier</code> und <code>flags=0x10000(runtime)</code>. <code>Signature=adhoc</code> oder <code>TeamIdentifier=not set</code> heißt ein lokaler Build, kein Release. Der Updater der App installiert ein Update nur, wenn es vom selben Team signiert ist.</p>
 <h2 id="gate">3. Gatekeeper nimmt sie an</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">spctl --assess -vv "Deploy Center.app"
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Gatekeeper nimmt sie an"><code class="language-bash">spctl --assess -vv "Deploy Center.app"
 xcrun stapler validate "Deploy Center.app"</code></pre>
 <p>Erwarte <code>accepted</code>, <code>source=Notarized Developer ID</code>, ein <code>origin=</code> mit derselben Team-ID wie oben und <code>The validate action worked!</code>. <code>rejected</code> oder <code>Unnotarized Developer ID</code> heißt: nicht öffnen; meld Version und SHA-256 des Zips in einem Issue.</p>
 <h2 id="cli">4. Die CLI allein</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">v=&lt;version&gt;
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die CLI allein"><code class="language-bash">v=&lt;version&gt;
 base="https://github.com/Pschmetzer/deploy-center/releases/download/v$v"
 curl -fsSLO "$base/deploys-cli-$v.tar.gz"
 curl -fsSLO "$base/checksums.txt"

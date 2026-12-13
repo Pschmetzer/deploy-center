@@ -178,11 +178,11 @@
 <p class="langnote"><a href="/guides/security-txt-check-expiry-and-contact/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="run">1. Aufrufen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys security-txt
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys security-txt
 deploys security-txt shop-web
 deploys security-txt --json</code></pre>
 <p>Die Antwort sieht so aus (erfundene Projekte; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">security.txt on the production sites, most problems first:
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-bash">security.txt on the production sites, most problems first:
   vercel:shop-web  1 contacts, expires 2026-10-01
     PROBLEM  expired 73 days ago
   netlify:docs-web  none
@@ -198,7 +198,7 @@ Write one at https://securitytxt.org and serve it as /.well-known/security.txt. 
 <p>Es folgt Weiterleitungen. Eine Antwort, die nicht 200 ist, oder eine HTML-Seite (ein Soft-404, der jeden Pfad beantwortet) zählt als keine Datei.</p>
 <h2 id="fix">3. Die Datei schreiben oder erneuern</h2>
 <p>Leg eine reine Textdatei unter <code>/.well-known/security.txt</code> ab. Auf Vercel, Netlify und Cloudflare Pages ist das in den meisten Frameworks <code>public/.well-known/security.txt</code> (der Ordner, den der Host unverändert ausliefert). Eine kurze (erfundene Adressen):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-text">Contact: mailto:security@shop.example
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Datei schreiben oder erneuern"><code class="language-text">Contact: mailto:security@shop.example
 Expires: 2027-11-30T23:00:00Z
 Preferred-Languages: en, de
 Canonical: https://shop.example/.well-known/security.txt

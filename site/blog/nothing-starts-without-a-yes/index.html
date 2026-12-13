@@ -149,13 +149,13 @@
 <h2 id="why">Why this is the rule</h2>
 <p>The whole point of turning auto-deploy off is that a push no longer starts a build. A tool that then starts builds on its own judgment would bring the bill and the surprise back. So every action that costs money or changes what is live needs a yes from a person: a click, a command with <code>--yes</code>, Face ID on the phone, or a schedule you set up yourself.</p>
 <h2 id="cli">In the terminal: the list first</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys deploy-changed              # the list: what would go live, and why
+<pre tabindex="0" role="region" aria-label="Code example: In the terminal: the list first"><code class="language-bash">deploys deploy-changed              # the list: what would go live, and why
 deploys deploy-changed --yes        # now it starts
 deploys rollback shop-web --dry-run # what a rollback would go back to
 deploys rollback shop-web           # the command is the yes</code></pre>
 <p><code>deploy-changed</code> without <code>--yes</code> shows what would go and starts nothing. A plain <code>deploys deploy shop-web</code> or <code>deploys rollback shop-web</code> names one project, so the command itself is the yes; <code>--dry-run</code> shows a rollback's target first. In scripts nothing changes: a script only does what you wrote into it.</p>
 <h2 id="schedules">Schedules are a yes you give once</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys schedule daily 09:00 --when-green   # you chose this, once
+<pre tabindex="0" role="region" aria-label="Code example: Schedules are a yes you give once"><code class="language-bash">deploys schedule daily 09:00 --when-green   # you chose this, once
 deploys prepare on 08:30                    # checks and saves the list; starts nothing
 deploys speed set deploy off                # the speed mode merges, you deploy</code></pre>
 <p>A daily deploy runs <code>deploy-changed --yes</code> because you set it up, and it is off until you do. <code>prepare</code> checks CI and the deploy window in the morning and saves what would go live, but starts nothing unless <code>--yes</code> is stored in the entry. The pull request upkeep and its speed mode are off by default; the speed mode does deploy after a round, which is why it says so and has its own switch.</p>

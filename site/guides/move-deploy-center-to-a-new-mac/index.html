@@ -178,18 +178,18 @@
 <p class="langnote"><a href="/de/anleitungen/deploy-center-auf-einen-neuen-mac-umziehen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="export">1. On the old Mac</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys settings export --out ~/Desktop/deploys-settings.json   # settings, no keys, no journal
+<pre tabindex="0" role="region" aria-label="Code example: On the old Mac"><code class="language-bash">deploys settings export --out ~/Desktop/deploys-settings.json   # settings, no keys, no journal
 deploys config export ~/Desktop/deploys-repos.json               # also the remembered Vercel repos
 deploys journal backup --dir /Volumes/Backup/deploys             # a checked copy of the journal</code></pre>
 <p>The export holds no keys, so the file is safe to copy. <code>deploys settings list</code> names the files that travel. The remembered Vercel repos are not among them, so <code>config export</code> takes them along.</p>
 <h2 id="import">2. On the new Mac</h2>
-<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys settings diff ~/Desktop/deploys-settings.json          # field by field, what would change
+<pre tabindex="0" role="region" aria-label="Code example: On the new Mac"><code class="language-bash">deploys settings diff ~/Desktop/deploys-settings.json          # field by field, what would change
 deploys settings import ~/Desktop/deploys-settings.json --yes   # write it (the old files stay as .bak)
 deploys config import ~/Desktop/deploys-repos.json --yes        # the Vercel repos
 deploys journal restore /Volumes/Backup/deploys/<file>          # what would change; --yes puts it in place</code></pre>
 <p>A file in which anything looks like a key or token is left out or refused. A journal copy has its chain checked; the journal in place is backed up before it is replaced.</p>
 <h2 id="keys">3. Sign in again</h2>
-<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys where              # config folder, version, who is logged in where
+<pre tabindex="0" role="region" aria-label="Code example: Sign in again"><code class="language-bash">deploys where              # config folder, version, who is logged in where
 deploys doctor --text      # what is missing, with the fix for each
 pbpaste | deploys vercel set-key   # a key into the keychain, read from stdin</code></pre>
 <p>Keys stay in each Mac's keychain, so log in to the host CLIs again (<code>vercel login</code>, <code>gh auth login</code>) or save each key with its <code>set-key</code> command. In the Mac app, Settings → Platforms does the same. Keys never go on a command line.</p>

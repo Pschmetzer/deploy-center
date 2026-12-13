@@ -166,7 +166,7 @@
 </ol>
 <p>Jeder Anbieter hat seinen eigenen Weg, die Regel zu schreiben: einen Ignored Build Step bei <a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel</a>, ein <code>ignore</code>-Skript bei Netlify, eine Preview-Einstellung bei Cloudflare Pages und Render. Siehe <a href="/de/anleitungen/preview-builds-fuer-bots-vermeiden/">die Anleitung für Netlify, Cloudflare und Render</a>.</p>
 <h2 id="check">Sieh, was existiert</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys vercel previews web    # neueste Preview je Pull Request, mit ihrer URL
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Sieh, was existiert"><code class="language-bash">deploys vercel previews web    # neueste Preview je Pull Request, mit ihrer URL
 deploys hooks install          # vor einem Push: welche Builds er starten würde</code></pre>
 <p><code>previews</code> liest nur und funktioniert bei Vercel, Netlify und Cloudflare Pages. Der Pre-Push-Hook ist eine Möglichkeit, einen Build zu bemerken, bevor er startet.</p>
 <h2 id="cost">Was die Regel kostet</h2>

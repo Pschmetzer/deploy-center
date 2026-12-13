@@ -178,18 +178,18 @@
 <p class="langnote"><a href="/guides/slow-builds-and-build-times/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="table">1. Wie lange Builds dauern</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys buildtimes
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Wie lange Builds dauern"><code class="language-bash">deploys buildtimes
 deploys slowbuilds
 deploys slowbuilds --recent 5 --threshold 25 --project shop-web</code></pre>
 <p>Die Tabelle (erfundene Projekte; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">Build times of the last 30 days (from the journal), the slowest p90 first
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Wie lange Builds dauern (2)"><code class="language-bash">Build times of the last 30 days (from the journal), the slowest p90 first
   project    builds  p50      p90      longest
   shop-web   42      3.1 min  5.4 min  9.8 min
   docs-web   18      48 s     71 s     2.2 min
   blog-web   6       35 s     40 s     52 s</code></pre>
 <p>Das p90 ist die Zeit, unter der neun von zehn Builds bleiben; ein großer Abstand zwischen p50 und p90 heißt, dass manche Builds viel länger brauchen, oft wegen eines kalten Caches.</p>
 <h2 id="alarm">2. Welche langsamer wurden</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">Build times of the last 30 days: the newest 3 builds against the usual (median), alarm above +40%
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Welche langsamer wurden"><code class="language-bash">Build times of the last 30 days: the newest 3 builds against the usual (median), alarm above +40%
   SLOWER  shop-web (vercel): 290s against usually 186s (+56%)
   ok      docs-web (netlify): 50s against usually 48s (+4%)
   blog-web (render): too few builds to compare (2 older)

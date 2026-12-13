@@ -178,15 +178,15 @@
 <p class="langnote"><a href="/guides/daily-bug-scan-with-codex/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="install">1. Codex installieren</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">npm i -g @openai/codex         # oder: brew install --cask codex
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Codex installieren"><code class="language-bash">npm i -g @openai/codex         # oder: brew install --cask codex
 codex                          # einmal anmelden</code></pre>
 <p>Oder setz <code>CODEX_API_KEY</code> in der Umgebung. Der Schlüssel bleibt bei Codex; Deploy Center liest ihn nie.</p>
 <h2 id="scan">2. Einen Scan starten</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys codex --dry-run        # welche Repos ab welchem Commit gescannt würden
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Einen Scan starten"><code class="language-bash">deploys codex --dry-run        # welche Repos ab welchem Commit gescannt würden
 deploys codex                  # scannen, was auf jedem Default-Branch neu ist
 deploys codex --only shop-web --full</code></pre>
 <p>Die Repos sind dieselbe Liste wie bei <code>deploys repos</code>. Der erste Scan eines Repos, oder <code>--full</code>, liest den ganzen Baum; spätere nur die Commits seit dem letzten Scan, und ein Repo ohne Neues wird ohne Codex-Aufruf übersprungen. Die Antwort (erfundene Namen; die Ausgabe ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">Bug scan 2026-12-13T06:00:12Z: 2 finding(s) in 2 scanned repo(s)
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Einen Scan starten (2)"><code class="language-bash">Bug scan 2026-12-13T06:00:12Z: 2 finding(s) in 2 scanned repo(s)
 
 example-org/shop-api  (3f2a9c1..8d04e7b)
   #1 [high] src/cart/total.ts:42  Discount applied twice for bundles
@@ -198,13 +198,13 @@ example-org/shop-web  (a91c3d0..c27e5f8)
 
 A fix PR for one of them: deploys codex fix &lt;n&gt;</code></pre>
 <h2 id="daily">3. Jeden Morgen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys codex schedule on            # jeden Tag um 06:00
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Jeden Morgen"><code class="language-bash">deploys codex schedule on            # jeden Tag um 06:00
 deploys codex schedule on 07:30
 deploys codex schedule status
 deploys codex schedule off</code></pre>
 <p>Eine Mitteilung sagt, wie viele Funde es gibt. In der Mac-App hat Einstellungen &gt; Claude einen Knopf „Jetzt mit Codex prüfen“ (ein Repo oder alle), den täglichen Schalter und die Funde des neuesten Scans. Solange der Mac stark ausgelastet ist, wartet ein geplanter Lauf auf den nächsten.</p>
 <h2 id="fix">4. Einen Fund fixen</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel 5"><code class="language-bash">deploys codex last --severity high   # der neueste Scan, Funde nummeriert
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Einen Fund fixen"><code class="language-bash">deploys codex last --severity high   # der neueste Scan, Funde nummeriert
 deploys codex fix 1 --preview        # der maskierte Text, der rausginge, nichts gesendet
 deploys codex fix 1                  # Fund 1 an Autofix: ein Fix-Pull-Request</code></pre>
 <p>Das ist der eine Schritt, der zu einer Änderung führt: Der Fund geht an Autofix wie ein fehlgeschlagener Build, zuerst maskiert, und Claude prüft ihn und öffnet einen Fix-Pull-Request. Nichts wird gemergt. Siehe <a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">fehlgeschlagene Builds mit Claude reparieren</a>. Ein KI-Agent mit dem <a href="/de/docs/integrations/mcp/">MCP-Server</a> liest den neuesten Scan mit <code>deploys_codex_last</code>.</p>
