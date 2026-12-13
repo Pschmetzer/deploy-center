@@ -121,6 +121,8 @@ deploys list --repo acme/shop            # only the projects that deploy from th
 deploys idle [--days 90] [--json]       # projects with no deploy for N days: candidates to pause (read only)
 deploys now [--json]                    # five lines: what waits, what fails, speed mode, disk and the next command
 deploys changed --why                   # per project why it waits (observer, closed window, rule, running or failed build, speed mode) and the command that moves it on; `--json` adds `why` {code, text, fix}
+deploys prs-usage [--days 7] [--json]   # Claude runs, tokens and cost of the conflict fixes of `prs`, per repo
+deploys speed deploy-now [--yes]        # ship what is merged and not live without waiting for a speed round (without --yes only the list)
 deploys changed [--min-age 1d] [--sort age|commits|name]   # what is merged on GitHub and not live: commits and PRs per project; --min-age keeps what has waited that long, --sort age puts the longest wait first
 deploys star <project>... [--off] | [list] [--json] | --clear   # favourites: starred projects come first in changed, plan and deploy-changed (in the order they had otherwise, `"starred": true` in --json); `--starred` on those three looks at only them. The Mac app pins starred projects to the top and stars what you pin there. Kept in stars.json; starts nothing
 deploys deploy-changed                  # the daily deploy: shows the list; add --yes to start it

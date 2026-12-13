@@ -186,14 +186,14 @@
 <h2 id="key">1. Create an API key</h2>
 <p>You need an authorization (API key) for the Platform API. One that expires is best:</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">heroku authorizations:create -d deploy-center -e 31536000</code></pre>
 <h2 id="turn-on">2. Turn the provider on and save the key</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys providers enable heroku
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys providers enable heroku
 pbpaste | deploys heroku set-key</code></pre><p>The key is tried (<code>GET /apps</code>) and saved in the keychain (<code>deploy-center-heroku</code>) only if Heroku takes it. <code>HEROKU_API_KEY</code> in the environment wins. The key goes to curl on stdin, never as an argument.</p>
 <h2 id="push">3. Stop push deploys in Heroku</h2>
 <p>This cannot be done from here, because the GitHub connection is not in the Platform API: <code>deploys heroku autodeploy-off</code> is refused without a call. Disconnect GitHub in the app's Deploy tab.</p>
 <h2 id="deploy">4. Restart the dynos</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys heroku deploy my-app --yes</code></pre><p>This restarts all dynos (<code>DELETE /apps/{app}/dynos</code>) on the release that is live. The deploy id is that release. <code>deploys heroku status my-app &lt;release id&gt;</code> reads the release and the dynos: a release that succeeded while its dynos are <code>starting</code> is still building, and <code>crashed</code> dynos make it failed.</p>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys heroku deploy my-app --yes</code></pre><p>This restarts all dynos (<code>DELETE /apps/{app}/dynos</code>) on the release that is live. The deploy id is that release. <code>deploys heroku status my-app &lt;release id&gt;</code> reads the release and the dynos: a release that succeeded while its dynos are <code>starting</code> is still building, and <code>crashed</code> dynos make it failed.</p>
 <h2 id="rollback">5. Roll back and read the build log</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys heroku rollback my-app
+<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys heroku rollback my-app
 deploys heroku logs my-app 100</code></pre><p><code>rollback</code> makes the next older release that succeeded and has code live again. Heroku does this as a <strong>new release</strong> (a new version number), and it brings back that release's config variables too. <code>logs</code> prints the end of the newest build's log, for builds made through the Build API: <code>git push</code>, the GitHub integration, CI.</p>
 <h2 id="errors">Error patterns</h2>
 <div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>

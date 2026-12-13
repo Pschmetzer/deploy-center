@@ -53,6 +53,7 @@
 #   deploys diff <project>                    commits and files between what is live and the branch, and the GitHub compare link
 #   deploys compare <A> <B> [--json]          two projects side by side: branch, live commit, state, age (read only)
 #   deploys now [--json]                      what waits, what fails, speed mode and the disk at one look
+#   deploys prs-usage [--days 7] [--json]     Claude runs and tokens of the conflict fixes per repo
 #   deploys waiting [--out <file>]            all that is merged but not live as one Markdown report (riskiest first)
 #   deploys notes <project> [--format slack|markdown|html] [--json]   the same as release notes (Markdown; --json: author as a field)
 #   deploys open <p> [--dashboard|--repo] [--print]   the site, its page at the platform or its repository (--print: the address)
@@ -396,16 +397,11 @@ with_timeout() {  # with_timeout <seconds> <command...>
   else command "$@"; fi
 }
 par_fn limit_run with_timeout
-# Today in UTC (YYYY-MM-DD). DEPLOYS_TEST_TODAY stands in for tests, and only with DEPLOYS_TESTING=1, so the budget
-# tests also run on the 1st of a month.
-utc_today() {
-  if [ -n "${DEPLOYS_TEST_TODAY:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_TEST_TODAY"; else date -u +%Y-%m-%d; fi
-}
+# Today in UTC; DEPLOYS_TEST_TODAY stands in for tests (only with DEPLOYS_TESTING=1), so the budget tests run on the 1st too.
+test_today() { [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_TEST_TODAY:-}" ]; }
+utc_today() { if test_today; then echo "$DEPLOYS_TEST_TODAY"; else date -u +%Y-%m-%d; fi; }
 days_ago() {
-  if [ -n "${DEPLOYS_TEST_TODAY:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then
-    date -u -j -f %Y-%m-%d -v-"$1"d "$DEPLOYS_TEST_TODAY" +%Y-%m-%d 2>/dev/null || date -u -d "$DEPLOYS_TEST_TODAY - $1 days" +%Y-%m-%d
-    return
-  fi
+  if test_today; then date -u -j -f %Y-%m-%d -v-"$1"d "$DEPLOYS_TEST_TODAY" +%Y-%m-%d 2>/dev/null || date -u -d "$DEPLOYS_TEST_TODAY - $1 days" +%Y-%m-%d; return; fi
   date -u -v-"$1"d +%Y-%m-%d 2>/dev/null || date -u -d "$1 days ago" +%Y-%m-%d
 }
 b64d() { base64 -D 2>/dev/null || base64 -d; }
@@ -1593,7 +1589,7 @@ cost_day() {
           | map({name:(.[0].Tags.ProjectName // "?"), build:(map(.BilledCost)|add)}))}' \
     > "$out/$from.json" 2>/dev/null || true
 }
-par_fn cost_day days_ago
+par_fn cost_day days_ago test_today
 
 # ---------- Other things that start builds ----------
 
@@ -2252,7 +2248,7 @@ sc_claude() {  # sc_claude <dir> <prompt>: the report on stdout. The CLI's own l
       "$(sc_claude_bin)" -p "$2" --model "$SCAN_MODEL" --restricted --strict-mcp-config \
       --tools "Read,Grep,Glob,Edit,Write,MultiEdit,TodoWrite,Bash" --allowedTools "${SCAN_TOOLS[@]}" \
       --permission-mode acceptEdits --permission-prompts none --no-session-persistence --output-format json ) \
-    | jq -r 'if .is_error == true then ("claude: " + (.result // "error") + "\n" | halt_error(1)) else (.result // empty) end'
+    | { local ans; ans="$(cat)"; prs_usage_record <<<"$ans"; printf '%s\n' "$ans"; } | jq -r 'if .is_error == true then ("claude: " + (.result // "error") + "\n" | halt_error(1)) else (.result // empty) end'
 }
 sc_open_prs() {  # open scan PRs of a repo
   gh api "repos/$1/pulls?state=open&per_page=100" | jq -c --arg b "claude/scan-$(sc_slug "${1#*/}")-" '[.[] | select(.head.ref | startswith($b)) | {number, url:.html_url}]'
@@ -4661,10 +4657,15 @@ case "${1:-} ${2:-}" in
       | (printf 'WHEN\tPROJECT\tSTATUS\tCOMMIT\tSESSION\tREDEPLOY\n'; cat) | table ;;
   "scan start")
     # scan start <owner/repo> [branch] [--findings <check id>]
-    for a in "${@:3}"; do case "$a" in --findings) ;; -*) die "Unknown option $a. Usage: deploys scan start <owner/repo> [branch] [--findings <check id>]" ;; esac; done
-    if [ "${5:-}" = --findings ]; then scan_start "${3:-}" "${4:-main}" "${6:-}"
-    elif [ "${4:-}" = --findings ]; then scan_start "${3:-}" main "${5:-}"
-    else scan_start "${3:-}" "${4:-main}"; fi ;;
+    # --findings without an id is a wrong call: a scan without the findings it was meant for would run otherwise.
+    srepo="${3:-}"; sbr=main; sfid=""; set -- "${@:4}"
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --findings) case "${2:-}" in ""|-*) die_usage "deploys scan start <owner/repo> [branch] --findings <check id>" ;; esac; sfid="$2"; shift ;;
+        -*) die_usage "Unknown option $1. Usage: deploys scan start <owner/repo> [branch] [--findings <check id>]" ;;
+        *) sbr="$1" ;;
+      esac; shift
+    done; scan_start "$srepo" "$sbr" "$sfid" ;;
   "scan run")
     # Internal: the detached half of `scan start`.
     scan_run "$3" "$4" "$5" "${6:-}" ;;

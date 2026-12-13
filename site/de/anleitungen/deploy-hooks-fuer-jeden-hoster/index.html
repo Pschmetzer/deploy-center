@@ -203,7 +203,7 @@
 <pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">curl -fsS -X POST "$DEPLOY_HOOK_URL"</code></pre>
 <p>Eine 2xx-Antwort heißt, dass der Build <b>gestartet</b> wurde, mehr nicht. Er kann beim Hoster trotzdem scheitern, also prüfe ihn dort. Wiederhole bei einem Timeout nicht blind: Die erste Anfrage hat vielleicht schon einen Build gestartet, und die Wiederholung startet einen zweiten.</p>
 <p>Manche Endpunkte brauchen einen Token im Header. Der Deploy-Webhook von Coolify ist ein GET mit API-Token. Der Endpunkt für neue Deployments bei DigitalOcean ist ein POST mit Token und kleinem Body:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">curl -fsS -H "Authorization: Bearer $COOLIFY_TOKEN" \
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">curl -fsS -H "Authorization: Bearer $COOLIFY_TOKEN" \
   "https://coolify.example.com/api/v1/deploy?uuid=$UUID&amp;force=false"
 
 curl -fsS -X POST -H "Authorization: Bearer $DO_TOKEN" -H "Content-Type: application/json" \
@@ -222,7 +222,7 @@ curl -fsS -X POST -H "Authorization: Bearer $DO_TOKEN" -H "Content-Type: applica
 
 <h2 id="deploy-center">Deploy-Hooks in Deploy Center</h2>
 <p><a href="/de/">Deploy Center</a> macht aus jeder solchen URL ein Projekt, das du von Hand deployst, neben Vercel und Render. Du schaltest das bewusst ein:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys providers enable hook
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys providers enable hook
 pbpaste | deploys hook add blog - --repo me/blog --site https://blog.example.com
 deploys changed          <span class="c"># Commits auf dem Branch seit dem letzten Auslösen</span>
 deploys hook deploy blog <span class="c"># eine Anfrage, nie wiederholt</span></code></pre>

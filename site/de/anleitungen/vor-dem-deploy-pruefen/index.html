@@ -158,7 +158,7 @@
 deploys diff web        # die Commits und Dateien zwischen live und Branch, dazu der Vergleichslink auf GitHub
 deploys notes web       # dasselbe als Release Notes (Markdown)</code></pre>
 <h2 id="risk">2. Die Risikobewertung</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys risk web --json</code></pre>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">deploys risk web --json</code></pre>
 <p>Sie bewertet den Diff zwischen live und Branch (aus GitHubs Vergleich, höchstens 300 Dateien). Der schlimmste Fund bestimmt die Stufe:</p>
 <div class="tablewrap" role="region" aria-label="Tabelle" tabindex="0"><table>
   <thead><tr><th scope="col">Fund</th><th scope="col">Stufe</th></tr></thead>
@@ -173,13 +173,13 @@ deploys notes web       # dasselbe als Release Notes (Markdown)</code></pre>
 </table></div>
 <p><code>deploy-changed</code> ohne <code>--yes</code> nennt ein rotes Risiko neben dem Projekt. In der App zeigt eine Zeile nur bei Rot einen roten Punkt; Gelb bleibt still, und die Details nennen jeden Grund.</p>
 <h2 id="secrets">3. Suche nach Secrets in dem, was wartet</h2>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys secrets web &amp;&amp; deploys deploy web     # ein Gate in einem Skript
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys secrets web &amp;&amp; deploys deploy web     # ein Gate in einem Skript
 git diff A..B | deploys secrets --stdin             # ein Diff, den du hineinleitest</code></pre>
 <p>Es sieht nur die Zeilen an, die in dem, was live gehen soll, hinzugefügt wurden, mit denselben Mustern, die Logs maskieren (Schlüssel, Tokens, private Schlüssel). Es gibt Dateinamen und die maskierte Zeile aus, nie das Secret, und endet mit Exit 1, wenn es eines findet. Es braucht <code>perl</code>.</p>
 <div class="note"><p><b>Kein vollständiger Scanner.</b> <code>deploys secrets</code> ist ein schnelles Gate. Für gitleaks, OSV-Scanner und Semgrep auf einer frischen Kopie des Repositorys nimm <code>deploys check start owner/repo</code>, siehe <a href="/docs/scan/">die Scan-Docs</a> (englisch).</p></div>
 <h2 id="plan">4. Stelle die Prüfungen vor den Deploy</h2>
 <p><code>deploys preview web</code> zeigt alles auf einer Seite für ein Projekt: die Commits und Dateien, das Risiko, die passende Regel, das Deploy-Fenster, das Budget, die Punkte deiner Checkliste und ein Urteil. Es startet nichts.</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys preview web              # alles, was ein Produktions-Deploy von web täte, auf einen Blick
+<pre tabindex="0" role="region" aria-label="Codebeispiel 4"><code class="language-bash">deploys preview web              # alles, was ein Produktions-Deploy von web täte, auf einen Blick
 deploys plan --when-green        # die Liste mit Schätzung je Build, nichts startet
 deploys risk web &amp;&amp; deploys secrets web &amp;&amp; deploys deploy web</code></pre>
 <p>Ein rotes Risiko ist eine Information, keine Sperre: Du liest die Gründe und entscheidest. Kombiniere es mit <a href="/de/anleitungen/nur-bei-gruenem-ci-deployen/">CI, das grün sein muss</a>, und <a href="/de/anleitungen/automatischer-rollback-nach-deploy/">einer Rollback-Prüfung</a>.</p>
