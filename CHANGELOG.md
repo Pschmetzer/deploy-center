@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Docs: the integrations overview's MCP row names the site and repo checks, the ten prompts and that stopping a build also needs `DEPLOYS_MCP_ALLOW_DEPLOY=1`, in English and German.
+
 - Docs: the integrations overview and the home page name the VS Code extension's newer commands (Is This Commit Live Yet?, Why Is It Not Live?, the site and repo checks), in English and German.
 
 - Docs: the Claude Code page lists the plugin's thirteen commands and two agents instead of "four commands", in English and German.
