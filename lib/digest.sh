@@ -119,15 +119,15 @@ digest_main() {
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --no-savings) savings=0 ;;
       --by-owner) byowner=1 ;;
-      --format) fmt="${2:-}"; shift; case "$fmt" in markdown|text|json) ;; *) die "--format is markdown, text or json" ;; esac ;;
+      --format) fmt="${2:-}"; shift; case "$fmt" in markdown|text|json) ;; *) die_usage "--format is markdown, text or json" ;; esac ;;
       *) die "Unknown option $1. Usage: deploys digest [--days 7] [--json | --format markdown] [--no-savings] [--by-owner]" ;;
     esac
     shift
   done
-  [ "$days" -le 3650 ] || die "--days: 3650 at most"
+  [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   if [ "$byowner" = 1 ]; then
     declare -F owners_digest >/dev/null || die "--by-owner needs lib/x-owners.sh next to deploys."
-    [ -z "$fmt" ] || [ "$fmt" = json ] || die "--by-owner is text or --json"
+    [ -z "$fmt" ] || [ "$fmt" = json ] || die_usage "--by-owner is text or --json"
     [ "$fmt" != json ] || json=1
     owners_digest "$days"; return $?
   fi

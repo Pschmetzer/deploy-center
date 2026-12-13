@@ -55,6 +55,7 @@ Cause: <one short line>
 Fix: <what you changed, or "none" and why>
 Verified: <the command that passed, or why it could not run>
 PROMPT
+  ! declare -F codex_scan_af_prompt >/dev/null || codex_scan_af_prompt local   # a Codex finding (lib/x-codex.sh)
 }
 
 # Starts the run detached and prints its pid. The payload is copied to a private file: it never goes into argv.
@@ -87,7 +88,9 @@ af_local_run() {
   [ -n "$f" ] || { echo "autofix: no hand-over $did" >&2; return 1; }
   p="$(echo "$f" | jq -r .project)"; repo="$(echo "$f" | jq -r '.repo // ""')"; br="$(echo "$f" | jq -r '.branch // "main"')"
   sha="$(echo "$f" | jq -r '.sha // ""')"; tries="$(echo "$f" | jq -r '.tries // 1')"
-  fb="claude/autofix-$p-${sha:0:7}"; [ "$tries" -le 1 ] || fb="$fb-r$tries"
+  # A Codex finding (deploys codex fix, lib/x-codex.sh) brings its own branch, one per finding.
+  fb="$(echo "$f" | jq -r '.fixBranch // empty')"
+  if [ -z "$fb" ]; then fb="claude/autofix-$p-${sha:0:7}"; [ "$tries" -le 1 ] || fb="$fb-r$tries"; fi
   work="$SCAN_DIR/work/autofix-$(sc_slug "$did")"
   AFL_DID="$did"; AFL_REPO="$repo"; AFL_WORK="$work"; AFL_PAY="$dir/$did.payload"; : "$AFL_DID" "$AFL_REPO" "$AFL_WORK" "$AFL_PAY"
   # Whatever ends it early: marked ended, so the app never shows a dead run as working.
@@ -115,7 +118,11 @@ af_local_run() {
     git -C "$work" add -A
     git -C "$work" reset -q -- '.env' '.env.*' '**/.env' '**/.env.*' 2>/dev/null || true
     body="$(mktemp)"
-    { cat "$log"; printf '\n---\nFixed by Claude Code on this Mac (Deploy Center autofix) after the %s build failed at %s. Review before merging.\n' "$p" "${sha:0:7}"; } > "$body"
+    if [ "$(echo "$f" | jq -r '.kind // ""')" = codex ]; then
+      { cat "$log"; printf '\n---\nFixed by Claude Code on this Mac (Deploy Center autofix) for a bug OpenAI Codex reported in %s at %s (deploys codex fix). Review before merging.\n' "$p" "${sha:0:7}"; } > "$body"
+    else
+      { cat "$log"; printf '\n---\nFixed by Claude Code on this Mac (Deploy Center autofix) after the %s build failed at %s. Review before merging.\n' "$p" "${sha:0:7}"; } > "$body"
+    fi
     n="autofix($p): ${cause:-fix the failed build}"
     # What is staged goes through the same look for keys and secret files as every other push of this tool.
     local bad=""

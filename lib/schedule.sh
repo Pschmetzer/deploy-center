@@ -102,7 +102,7 @@ sched_every() {
       --when-green|--by-rules|--strict|--skip-failed|--only-green-risk) extra+=("$a") ;;
       --between) between_valid "${2:-}" || die_usage "--between takes two local times like 03:00-05:00"; extra+=("$a" "$2"); shift ;;
       --only|--exclude) [ -n "${2:-}" ] || die "$a takes a project name"; safe_name "$2"; extra+=("$a" "$2"); shift ;;
-      --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die "--platform: \"$2\" is not a platform here"; extra+=("$a" "$2"); shift ;;
+      --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die_usage "--platform: \"$2\" is not a platform here"; extra+=("$a" "$2"); shift ;;
       --max) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--max takes a number of projects, 1 or more" ;; esac; extra+=("$a" "$2"); shift ;;
       --wait|--wait-for-window) duration_s "${2:-}" >/dev/null 2>&1 || die "$a takes a time like 30m, 90s or 3h"; extra+=("$a" "$2"); shift ;;
       *) die "$u" ;;
@@ -177,7 +177,7 @@ schedule_main() {
           --between) between_valid "${2:-}" || die_usage "--between takes two local times like 03:00-05:00"; extra+=("$a" "$2"); shift ;;
           # The options of deploy-changed that take a value, checked the way it checks them.
           --only|--exclude) [ -n "${2:-}" ] || die "$a takes a project name"; safe_name "$2"; extra+=("$a" "$2"); shift ;;
-          --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die "--platform: \"$2\" is not a platform here"; extra+=("$a" "$2"); shift ;;
+          --platform) [ -n "${2:-}" ] || die_usage "--platform takes a platform"; is_provider "$2" || die_usage "--platform: \"$2\" is not a platform here"; extra+=("$a" "$2"); shift ;;
           --max) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--max takes a number of projects, 1 or more" ;; esac; extra+=("$a" "$2"); shift ;;
           --wait|--wait-for-window) duration_s "${2:-}" >/dev/null 2>&1 || die "$a takes a time like 30m, 90s or 3h"; extra+=("$a" "$2"); shift ;;
           *) die "$sd_usage" ;;
