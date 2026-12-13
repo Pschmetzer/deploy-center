@@ -148,7 +148,7 @@ writes="autodeploy autofix autoship cancel check deploy deploy-at deploy-changed
 reads="agenda ai after-hours ack badge besttime budget buildtimes bursts by-platform calendar certs changed changelog checklist ci claim clean compare control cost creds
   costs desktop-sessions details diff digest disk doctor domains env-check env-diff exit-codes explain export failing flaky forecast github-budget gitlab group handover health heatmap history hooks
   idle ignore journal journal-check ledger lint list local-sessions lock logs merges metrics more morning evening note notes oncall open outages overdue owners pairs perf plan preview prepare
-  price prs quiet-days readonly recovery report repos risk rules schedule secrets sessions settings shipped shortcuts simulate slo slowbuilds snooze status streak stranded tasks team
+  price prs prs-usage quiet-days readonly recovery report repos risk rules schedule secrets sessions settings shipped shortcuts simulate slo slowbuilds snooze status streak stranded tasks team
   team-budget timeline tips trend triggers unignore update waiting watch weeks whatsnew when where window worktree-deps zones completion providers self-update"
 names="$( { sed -n 's/^  "\([a-z][a-z-]*\)[ "*].*/\1/p' deploys; sed -n 's/^# x-command: \([a-z][a-z-]*\).*/\1/p' lib/x-*.sh; } | sort -u)"
 unsorted=""
