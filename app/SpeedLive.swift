@@ -180,6 +180,7 @@ enum SpeedNow {
 }
 
 struct SpeedLiveView: View {
+    var store: Store? = nil
     @ObservedObject var watch = SpeedWatch.shared
     @StateObject private var model = SpeedLiveModel()
     @State private var onlyPRs = false
@@ -187,6 +188,11 @@ struct SpeedLiveView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header.padding(12)
+            VStack(alignment: .leading, spacing: 4) {
+                if let store { SpeedDeployWaiting(store: store) }
+                SpeedHistory(status: watch.status)
+            }
+            .padding(.horizontal, 12).padding(.bottom, 8)
             if let n = watch.status?.now, n.at != nil || !(n.clones ?? []).isEmpty {
                 Divider()
                 nowSection(n).padding(.horizontal, 12).padding(.vertical, 8)

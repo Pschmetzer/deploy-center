@@ -739,6 +739,9 @@ struct DeployCenterApp: App {
                     if let panel = DeepLink.panel(url) {
                         switch panel {
                         case .disk: openWindow(id: "clean")
+                        // Only the window with its filter and the live view: nothing is ticked or switched.
+                        case .waiting: UserDefaults.standard.set(true, forKey: "showAll"); UserDefaults.standard.set(true, forKey: "onlyChanged"); store.windowRequest += 1
+                        case .speed: openWindow(id: "speed")
                         case .sessions: openWindow(id: "sessions")
                         case .report(let days):
                             if let days { let r = DeepLink.reportSettings(days: days); UserDefaults.standard.set(r.choice, forKey: "reportDays"); UserDefaults.standard.set(r.custom, forKey: "reportCustomDays") }
@@ -820,7 +823,7 @@ struct DeployCenterApp: App {
         // Claude Code sessions on this Mac: message, stop, end a hung test (app/SessionControl.swift).
         Window(L("Claude Code Sessions", "Claude-Code-Sitzungen"), id: "control") { SessionControlView().panelHelp(.localSessions) }
         // Free disk space: a report of old worktrees, deleted only after a click and a confirmation.
-        Window(L("Speed Mode Live", "Speed-Modus live"), id: "speed") { SpeedLiveView() }
+        Window(L("Speed Mode Live", "Speed-Modus live"), id: "speed") { SpeedLiveView(store: store) }
             .defaultSize(width: 760, height: 560)
         Window(L("Free Disk Space", "Speicher freigeben"), id: "clean") { DiskCleanView().panelHelp(.disk) }
         // Local checkouts against origin/main: fast-forward and back to main, never a checkout with changes (app/RepoCare.swift).

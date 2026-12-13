@@ -50,3 +50,10 @@
 "Weekly report as PDF" = "Wochenbericht als PDF";
 "Makes the report of the last 7 days as a PDF file. Sends or saves nothing by itself." = "Erstellt den Bericht der letzten 7 Tage als PDF-Datei. Sendet oder speichert nichts selbst.";
 "Weekly report" = "Wochenbericht";
+
+"Speed mode status" = "Stand des Speed-Modus";
+"Whether the speed mode runs, the pull requests left and what was merged in the last hour. Gives the number left." = "Ob der Speed-Modus läuft, wie viele Pull Requests übrig sind und was in der letzten Stunde gemergt wurde. Gibt die Zahl der übrigen zurück.";
+"Switch the speed mode" = "Speed-Modus schalten";
+"Turns the speed mode on or off. Turning it on asks first in Deploy Center." = "Schaltet den Speed-Modus ein oder aus. Einschalten fragt vorher in Deploy Center.";
+"On" = "An";
+"Speed mode on: ${on}" = "Speed-Modus an: ${on}";
