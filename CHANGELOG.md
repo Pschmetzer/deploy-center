@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docs: the iPhone guide covers the health and outage card with its status page links, and "Hide project names", in English and German.
 - Website: the guide indexes in English and German are grouped by topic (stop builds, costs, deploy safely, history, site checks, repos), with a jump list.
 - Website: a guide to `deploys sitemap-check`, checking your sitemap after each deploy, in English and German.
 - Website: a guide to `deploys image-check`, alt text, broken and oversized images, in English and German.
