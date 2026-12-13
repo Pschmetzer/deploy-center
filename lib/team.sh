@@ -470,7 +470,7 @@ team_expire() {
   [ -n "$valid" ] || { printf '%s\n' "$3"; return 0; }
   case "$valid" in *[!0-9]*|0) die "\"approvalsValidHours\" for $2 is \"$valid\" ($(jq -r --arg p "$2" '.projects[$p].approvalsValidHours.from' <<< "$1")): it must be a whole number of hours (1 or more). Fix the file; until then $2 is not deployed." ;; esac
   jq -c --argjson now "$(team_now)" --argjson h "$valid" '
-    def age: if (.at | type) == "string" then $now - (.at | sub("\\.[0-9]+"; "") | try fromdateiso8601 catch $now) else 0 end;
+    def age: if (.at | type) == "string" then $now - (.at | sub("\\.[0-9]+"; "") | try fromdateiso8601 catch 0) else 0 end;
     .validHours = $h | .expired = [.have[] | select(age > $h * 3600) | . + {ageHours:(age / 3600 | floor)}]
     | .have = [.have[] | select(age <= $h * 3600)]' <<< "$3"
 }

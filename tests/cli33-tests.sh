@@ -61,4 +61,14 @@ expect "damaged ignored.json: no project is listed" \
      changed_json' 2>/dev/null)" "[]"
 rm -f "$C/ignored.json" "$C/wake-state.json"
 
+# --- live actions: filters, rollback id, the compare commit ---
+printf '[{"name":"shop","platform":"vercel","id":"p1"}]' > "$C/names.json"
+nc() { DEPLOYS_LIB=1 bash -c '. ./deploys; only=(); excl=(); platf=""; maxn=0; eval "$1"; L="[{\"name\":\"shop\",\"platform\":\"vercel\"},{\"name\":\"api\",\"platform\":\"render\"}]"; narrow_check "$L"; narrow_list "$L" | jq -r "map(.name) | join(\",\")"' x "$1" 2>&1; }
+has "narrow: a mistyped --exclude is an error" "$(nc 'excl=(shpo)')" 'No project named "shpo"'
+expect "narrow: platform:name is excluded" "$(nc 'excl=(vercel:shop)')" "api"
+expect "narrow: --only" "$(nc 'only=(shop)')" "shop"
+rm -f "$C/names.json"
+expect "preview: unreadable commits are unknown, not ok" \
+  "$(DEPLOYS_LIB=1 bash -c '. ./deploys; preview_from "{\"name\":\"w\",\"platform\":\"vercel\"}" "{\"commits\":[]}" "{\"level\":\"unknown\"}" "[]" "{}" null | jq -r .verdict')" "unknown"
+
 if [ "$fails" = 0 ]; then echo "all tests passed"; else echo "$fails failed"; exit 1; fi
