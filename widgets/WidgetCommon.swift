@@ -29,6 +29,19 @@ extension View {
     func warnText<S: ShapeStyle>(_ warn: Bool = true, otherwise other: S = Color.secondary) -> some View { modifier(WarnText(warn: warn, other: other)) }
 }
 
+/// Green for small text: the system green is about 2.2:1 on white; this one reaches 4.5:1 in light mode.
+struct GoodText: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View { content.foregroundStyle(scheme == .dark ? Color.green : Color(red: 0.07, green: 0.45, blue: 0.20)) }
+}
+extension View {
+    func goodText() -> some View { modifier(GoodText()) }
+}
+extension Color {
+    /// The system yellow is unreadable as text on a light background: a dark amber there.
+    static func readableYellow(_ scheme: ColorScheme) -> Color { scheme == .dark ? .yellow : Color(red: 0.52, green: 0.38, blue: 0) }
+}
+
 /// A link that shows one project in the app: deploycenter://select?project=…&platform=… (Mac and iPhone).
 func link(_ p: DeploySnapshot.Project) -> URL {
     var c = URLComponents(); c.scheme = "deploycenter"; c.host = "select"
@@ -107,10 +120,18 @@ struct BigNumber: View {
 
 struct StatusLine: View {
     let snap: DeploySnapshot
+    @Environment(\.words) private var w
     var body: some View {
         HStack(spacing: 8) {
-            if snap.building > 0 { Label("\(snap.building)", systemImage: "hammer.fill").foregroundStyle(.blue) }
-            if snap.failed > 0 { Label("\(snap.failed)", systemImage: "xmark.octagon.fill").foregroundStyle(.red) }
+            // VoiceOver gets words, not a bare number next to a symbol.
+            if snap.building > 0 {
+                Label("\(snap.building)", systemImage: "hammer.fill").foregroundStyle(.blue)
+                    .accessibilityLabel(w.n(snap.building, ("build running", "Build läuft"), ("builds running", "Builds laufen")))
+            }
+            if snap.failed > 0 {
+                Label("\(snap.failed)", systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+                    .accessibilityLabel(w.n(snap.failed, ("failed deploy", "fehlgeschlagener Deploy"), ("failed deploys", "fehlgeschlagene Deploys")))
+            }
         }
         .font(.caption2.weight(.semibold)).labelStyle(.titleAndIcon)
         .widgetAccentable()
@@ -121,17 +142,36 @@ struct NoSnapshotView: View {
     var notConnected = false
     var problem: DeploySnapshot.ReadProblem? = nil
     @Environment(\.words) private var w
+    @Environment(\.widgetFamily) private var family
     var body: some View {
+        #if os(iOS)
+        // The round and inline lock screen widgets hold no sentence: the symbol, with the sentence for VoiceOver.
+        if family == .accessoryCircular {
+            ZStack { AccessoryWidgetBackground(); Image(systemName: "paperplane") }
+                .accessibilityElement(children: .ignore).accessibilityLabel(text)
+        } else if family == .accessoryInline {
+            Label("Deploy Center", systemImage: "paperplane").accessibilityLabel(text)
+        } else {
+            full
+        }
+        #else
+        full
+        #endif
+    }
+    private var full: some View {
         VStack(alignment: .leading, spacing: 4) {
             Label("Deploy Center", systemImage: "paperplane.fill").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
             Spacer()
-            Text(notConnected ? w("Connect Deploy Center to your accounts to fill this widget.", "Verbinde Deploy Center mit deinen Konten, um dieses Widget zu füllen.")
-                 : problem == .appNewer ? w("Update Deploy Center: the app is newer than this widget.", "Aktualisiere Deploy Center: Die App ist neuer als dieses Widget.")
-                 : problem == .noContainer ? w("No App Group in this build, so no data. Build it with a signing identity.", "Diesem Build fehlt die App-Gruppe, daher keine Daten. Mit Signatur bauen.")
-                 : problem == .unreadable ? w("The widget could not read its data. Open Deploy Center to write it again.", "Das Widget konnte seine Daten nicht lesen. Öffne Deploy Center, um sie neu zu schreiben.")
-                              : w("Open Deploy Center once to fill this widget.", "Öffne Deploy Center einmal, um dieses Widget zu füllen."))
+            Text(text)
                 .font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+    private var text: String {
+        notConnected ? w("Connect Deploy Center to your accounts to fill this widget.", "Verbinde Deploy Center mit deinen Konten, um dieses Widget zu füllen.")
+                 : problem == .appNewer ? w("Update Deploy Center: the app is newer than this widget.", "Aktualisiere Deploy Center: Die App ist neuer als dieses Widget.")
+                 : problem == .noContainer ? w("No App Group in this build, so no data. Build it with a signing identity.", "Diesem Build fehlt die App-Gruppe, daher keine Daten. Mit Signatur bauen.")
+                 : problem == .unreadable ? w("The widget could not read its data. Open Deploy Center to write it again.", "Das Widget konnte seine Daten nicht lesen. Öffne Deploy Center, um sie neu zu schreiben.")
+                              : w("Open Deploy Center once to fill this widget.", "Öffne Deploy Center einmal, um dieses Widget zu füllen.")
     }
 }

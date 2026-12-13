@@ -163,7 +163,8 @@ final class PhoneStore: ObservableObject {
     func forgetOwnKeys() {
         for k in TokenKey.allCases { setOwnToken(k, "") }
         // Without the Mac's keys too nothing is left to show: clear what the keys' data left behind, as "Remove all keys" does.
-        if linkedToken(.vercel) == nil && linkedToken(.render) == nil { wipeTraces() } else { teamCache = nil }
+        if linkedToken(.vercel) == nil && linkedToken(.render) == nil { wipeTraces() }
+        else { teamCache = nil; ETags.shared.removeAll(); HistoryCache.clear(); RenderDeps.shared.removeAll() }
         Task { await reload() }
     }
 
@@ -494,7 +495,10 @@ final class PhoneStore: ObservableObject {
     /// the last run, and a deploy pins the newest commit), then the usual confirmation opens; Face ID follows it.
     func deployFromNote(key: String) async {
         _ = await reload()
-        guard let p = projects.first(where: { $0.key == key }) else { return }
+        guard let p = projects.first(where: { $0.key == key }) else {
+            say(L("Project not found. Nothing was started.", "Projekt nicht gefunden. Es wurde nichts gestartet."), error: true)
+            return
+        }
         openKey = key
         guard p.group == .waiting else {
             say(L("\(p.name) no longer waits. Nothing was started.", "\(p.name) wartet nicht mehr. Es wurde nichts gestartet."))
@@ -565,7 +569,12 @@ final class PhoneStore: ObservableObject {
             // A project that is gone: its run and its activity end. A run another window already follows keeps its record.
             guard let p = projects.first(where: { $0.key == run.key }) else { FollowedRuns.remove(run.key); LiveDeploy.end(key: run.key); continue }
             guard running[p.key] == nil else { continue }
-            Task { defer { running[p.key] = nil; deployIds[p.key] = nil }; await follow(p, run.id, since: run.started) }
+            Task {
+                defer { running[p.key] = nil; deployIds[p.key] = nil }
+                guard run.rollback == true else { await follow(p, run.id, since: run.started); return }
+                if run.byTarget == true { await followTarget(p, run.id, sha: run.sha, since: run.started) }
+                else { await follow(p, run.id, since: run.started, rollback: true) }
+            }
         }
     }
 
@@ -616,21 +625,30 @@ final class PhoneStore: ObservableObject {
                 let v = try await vercel()
                 try await v.rollback(p, to: target.id)
                 say(L("\(p.name) is rolling back.", "\(p.name) wird zurückgerollt."))
-                // Vercel moves the domain to the old deploy: done when the project's production target is it.
-                await follow(p, target.id, rollback: true, limit: 5 * 60) { try await v.productionId(p) == target.id ? "ready" : "rollback" }
+                await followTarget(p, target.id, sha: target.sha)
             case .render:
                 let r = Render(key: token(.render) ?? "")
                 let id = try await r.rollback(p, to: target.id)
                 say(L("\(p.name) is rolling back.", "\(p.name) wird zurückgerollt."))
                 if let id { await follow(p, id, rollback: true) } else {
                     // No id to follow: wait for the old commit to be live again (Render builds it anew), at most 5 minutes.
-                    await follow(p, target.id, rollback: true, limit: 5 * 60) {
-                        guard let sha = target.sha else { return "unknown" }
-                        return try await r.liveCommit(p) == sha ? "live" : "rollback"
-                    }
+                    await followTarget(p, target.id, sha: target.sha)
                 }
             }
         } catch { say(describe(error, p.provider), error: true) }
+    }
+
+    /// A rollback without a deploy of its own to watch: done when the target is what is live, at most 5 minutes.
+    /// Vercel moves the domain to the old deploy; Render without an id builds the old commit anew.
+    private func followTarget(_ p: PhoneProject, _ target: String, sha: String?, since: Date? = nil) async {
+        await follow(p, target, since: since, rollback: true, limit: 5 * 60, byTarget: true, sha: sha) {
+            switch p.provider {
+            case .vercel: return try await self.vercel().productionId(p) == target ? "ready" : "rollback"
+            case .render:
+                guard let sha else { return "unknown" }
+                return try await Render(key: self.token(.render) ?? "").liveCommit(p) == sha ? "live" : "rollback"
+            }
+        }
     }
 
     /// Render: pause, resume or restart, after Face ID.
@@ -731,11 +749,11 @@ final class PhoneStore: ObservableObject {
     /// background meanwhile, iOS gives it some more time (and on iOS 26 a progress in the system),
     /// and the end comes as a notification.
     private func follow(_ p: PhoneProject, _ id: String, since: Date? = nil, rollback: Bool = false, limit: TimeInterval = 20 * 60,
-                        check: (() async throws -> String)? = nil) async {
+                        byTarget: Bool = false, sha: String? = nil, check: (() async throws -> String)? = nil) async {
         deployIds[p.key] = rollback ? nil : id
         running[p.key] = rollback ? "rollback" : "queued"
         // Kept while this loop runs: an app that is killed meanwhile follows the deploy again at its next launch.
-        if !rollback { FollowedRuns.add(key: p.key, id: id, now: since ?? Date()) }
+        FollowedRuns.add(key: p.key, id: id, rollback: rollback, byTarget: byTarget, sha: sha, now: since ?? Date())
         // Cleared when this follow ends, however it ends: a cancel mark that was never used (the deploy finished first)
         // must not make a later canceled build of this project look like the person's own cancel.
         defer { FollowedRuns.remove(p.key); userCanceled.remove(p.key) }
@@ -751,8 +769,11 @@ final class PhoneStore: ObservableObject {
         // The person may never have been asked: the end of this deploy is reported to them in the background.
         // The system question comes after our own sentence (an alert in the window), not in the middle of the deploy.
         if await Notes.needsAsk, !UserDefaults.standard.bool(forKey: "notesAskDeclined") { askNotes = true }
-        while Date() < end && !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(PollEvery.seconds(elapsed: Date().timeIntervalSince(start))))
+        // One more look when the time is up: an app that was held back a long while reads the state before giving up.
+        var last = false
+        while !last && !Task.isCancelled {
+            last = Date() >= end
+            if !last { try? await Task.sleep(for: .seconds(PollEvery.seconds(elapsed: Date().timeIntervalSince(start)))) }
             let s: String
             do { s = try await (check ?? { try await self.status(p, id) })().lowercased() }
             catch {
@@ -763,10 +784,13 @@ final class PhoneStore: ObservableObject {
                 case .wait(let s):
                     // Rate limited: keep quiet until the limit is free (at most to the end of this follow).
                     lastError = explain(error)
+                    if last { break }
                     try? await Task.sleep(for: .seconds(min(s, max(0, end.timeIntervalSinceNow))))
                     continue
                 case .retry:
-                    lastError = explain(error); continue
+                    lastError = explain(error)
+                    if last { break }
+                    continue
                 }
                 break
             }
