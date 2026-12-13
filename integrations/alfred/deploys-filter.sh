@@ -31,15 +31,17 @@ fi
 
 # Building and failed from `status --json --no-github` (no GitHub calls); what waits from `changed --json`, which leaves
 # ignored and snoozed projects out (status --json alone counts them as changed). Either exits 1 when some project could
-# not be read; the list it printed still counts. Without a waiting list, nothing is called waiting.
+# not be read; the list it printed still counts. Without a waiting list, nothing is called waiting
+# or up to date.
 out="$("$bin" status --json --no-github </dev/null 2>/dev/null)"
 jq -e 'type == "array"' >/dev/null 2>&1 <<<"$out" || say "Could not read the projects" "Run deploys status in a terminal to see why"
 waiting="$("$bin" changed --json </dev/null 2>/dev/null)"
-jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || waiting='[]'
+known=true
+jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || { waiting='[]'; known=false; }
 # Per waiting project the time of its oldest waiting commit (null when unknown).
 waiting="$(jq -c 'map(select(type == "object") | {key: "\(.platform)/\(.name)", value: (.oldestPendingAt // null)}) | from_entries' <<<"$waiting")"
 
-jq -c --arg q "$query" --argjson waiting "$waiting" --argjson now "$(date +%s)" '
+jq -c --arg q "$query" --argjson waiting "$waiting" --argjson known "$known" --argjson now "$(date +%s)" '
   def failed: (.state // "") | test("error|fail"; "i");
   map(select($q == "" or (.name | ascii_downcase | contains($q))))
   | map("\(.platform)/\(.name)" as $k | .changed = ($waiting | has($k)) | .since = $waiting[$k])
@@ -56,7 +58,7 @@ jq -c --arg q "$query" --argjson waiting "$waiting" --argjson now "$(date +%s)" 
       skipknowledge: true,
       title: .name,
       subtitle: ((if .building then "Building" elif failed then "Newest deploy failed (\(.state))" elif .changed then "Changes waiting" + (if .since then (($now - .since) / 3600 | floor) as $h
-            | if $h >= 48 then " for \($h / 24 | floor) d" elif $h >= 1 then " for \($h) h" else "" end else "" end) else "Up to date" end) + " · \(.platform)"),
+            | if $h >= 48 then " for \($h / 24 | floor) d" elif $h >= 1 then " for \($h) h" else "" end else "" end) elif $known then "Up to date" else "Waiting state unknown" end) + " · \(.platform)"),
       arg: "deploycenter://select?project=\("\(.platform):\(.name)" | @uri)",
       autocomplete: .name,
       mods: {cmd: {arg: "open \(.platform):\(.name)", subtitle: "Open the site"},

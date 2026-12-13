@@ -2401,7 +2401,7 @@ if (["1", "on", "true", "yes"].includes(String(process.env.DEPLOYS_MCP_SESSION_C
       let where = "";
       try {
         const rows = await jsonOf(["control", "list", "--json"]);
-        const fit = (Array.isArray(rows) ? rows : []).filter((r) => String(r?.id ?? "").startsWith(a.session) || r?.folder === a.session);
+        const fit = (Array.isArray(rows) ? rows : []).filter((r) => String(r?.session ?? r?.id ?? "").startsWith(a.session) || r?.folder === a.session);
         if (fit.length === 1) where = [fit[0].folder, fit[0].title].filter(Boolean).map((v) => oneLine(v, 80)).join(", ");
       } catch { /* no list: the id alone */ }
       await confirmWithHuman(

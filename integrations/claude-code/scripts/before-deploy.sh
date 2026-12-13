@@ -53,6 +53,25 @@ elif [ -n "$DC_PROJECT" ]; then what="$what of $DC_PROJECT"; fi
 note=""
 
 bin="$(deploys_bin)"
+# A rollback: name the target and what is live, from the CLI's dry run. Only with a CLI whose help names
+# `rollback --dry-run`: an older one would take the flag for nothing and roll back.
+if [ -n "$bin" ] && [ "$DC_SUB" = rollback ] && [ -n "$DC_PROJECT" ]; then
+  tmp="$(mktemp -d 2>/dev/null)" || tmp=""
+  if [ -n "$tmp" ]; then
+    trap 'rm -rf "$tmp"' EXIT
+    limit="${DEPLOYS_HOOK_TIMEOUT:-8}"; case "$limit" in ''|*[!0-9]*) limit=8 ;; esac
+    if run_limited "$limit" "$tmp/help" "$bin" help && grep -Eq '^[[:space:]]*deploys rollback <p>.*--dry-run' "$tmp/help" \
+       && run_limited "$limit" "$tmp/roll" "$bin" rollback "$DC_PROJECT" --dry-run --json; then
+      r="$(jq -r 'def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:60];
+            if type == "object" and .started == false and .known == true and (.target.id | type) == "string" then
+              "Goes back to: \((.target.sha // .target.id) | clean | .[0:12])" +
+              (if (.target.createdAt | type) == "number" then " from \(.target.createdAt | floor | strftime("%Y-%m-%d %H:%M")) UTC" else "" end) +
+              (if (.target.liveId | type) == "string" then ". Live now: \(.target.liveId | clean)" else "" end) + "."
+            else empty end' "$tmp/roll" 2>/dev/null)"
+      [ -z "$r" ] || note="$note $r"
+    fi
+  fi
+fi
 if [ -n "$bin" ] && [ "$DC_SUB" != rollback ]; then
   tmp="$(mktemp -d 2>/dev/null)" || tmp=""
   if [ -n "$tmp" ]; then

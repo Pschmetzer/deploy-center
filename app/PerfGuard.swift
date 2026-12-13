@@ -257,12 +257,14 @@ final class PerfMonitor: ObservableObject {
     /// The menu bar icon: the SF Symbol, and with a level a colored dot at its lower right. Without a level it stays a
     /// template image (the menu bar tints it); with one it is drawn in the label color at draw time, so it still
     /// follows a light or dark menu bar, and the dot keeps its color.
-    static func icon(_ symbol: String, level: PerfLevel?) -> NSImage {
+    static func icon(_ symbol: String, level: PerfLevel?, stale: Bool = false) -> NSImage {
         let conf = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
         guard let base = NSImage(systemSymbolName: symbol, accessibilityDescription: "Deploy Center")?.withSymbolConfiguration(conf) else {
             return NSImage(size: NSSize(width: 16, height: 16))
         }
-        guard let level else { base.isTemplate = true; return base }
+        // Outdated figures: a grey dot, as in the window's pill.
+        guard let color = stale ? .systemGray : level?.color else { base.isTemplate = true; return base }
+        let text = stale ? outdatedText : (level?.text ?? "")
         let d: CGFloat = 7
         let size = NSSize(width: base.size.width + d + 1, height: base.size.height)
         let img = NSImage(size: size, flipped: false) { r in
@@ -273,11 +275,11 @@ final class PerfMonitor: ObservableObject {
             }
             tinted.draw(in: symRect)
             let dot = NSRect(x: r.maxX - d, y: 0, width: d, height: d)
-            level.color.setFill(); NSBezierPath(ovalIn: dot).fill()
+            color.setFill(); NSBezierPath(ovalIn: dot).fill()
             return true
         }
         img.isTemplate = false
-        img.accessibilityDescription = "Deploy Center – " + level.text
+        img.accessibilityDescription = "Deploy Center – " + text
         return img
     }
 
