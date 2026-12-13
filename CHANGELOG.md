@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docs: the German provider guide now covers Northflank and `_rollback_target`, and the German status page guide lists the `shipped` setting.
 - Docs: the German page on Claude sessions (`LOCAL-SESSIONS.de.md`) no longer sends readers to the English one: where it reads, account names, the menu bar line, why nothing resumes on its own, and the tests.
 
 - `deploys seo-check`: production sites hidden from search engines by accident (a noindex header or meta tag, or a robots.txt that disallows everything); the Mac app checks it in Settings → Platforms.
