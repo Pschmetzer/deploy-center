@@ -2,6 +2,8 @@
 
 Tasks send prompts of your own to a Claude Code routine in the cloud, for the repos you pick, on a schedule you pick: once, every hour, every day or every week. The routine works in the repo and opens pull requests. Deploy Center never deploys, merges or force-pushes for a task. The PR watcher (`deploys prs`) can merge the pull requests if you turned that on.
 
+A shorter walk-through with examples: [Schedule Claude Code to work on your repos](https://deploycenter.app/guides/schedule-claude-code-to-work-on-your-repos/).
+
 ```
 Deploy Center (this Mac, every 10 minutes)
   └─ a task is due (its slot passed, not sent yet)

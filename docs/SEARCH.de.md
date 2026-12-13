@@ -2,6 +2,8 @@
 
 Die deutsche Fassung von [SEARCH.md](SEARCH.md). Verlinkte Seiten ohne eigene deutsche Fassung sind englisch.
 
+Kürzer und mit Beispielen: [Viele Projekte auf einmal durchsuchen: is:failed, is:migration, pr:42 und mehr](https://deploycenter.app/de/anleitungen/viele-projekte-mit-operatoren-durchsuchen/).
+
 Das Suchfeld über der Liste filtert beim Tippen: Namen, Repos, Notizen, Branch und Commit-Text. Während der Suche zeigt das Feld, wie viele Zeilen passen („3/41“).
 
 ## Operatoren

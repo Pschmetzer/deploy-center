@@ -5,6 +5,8 @@ Haupt-Checkout eines Projekts auf dem Branch stehen, auf dem er zuletzt war. Ein
 Commits hinter `origin/main`, alte Branches sammeln sich, ebenso Worktrees, die niemand mehr nutzt. `deploys repos`
 zieht diese Checkouts wieder auf den Stand von origin, und zwar nur dort, wo dabei nichts verloren gehen kann.
 
+Kürzer und mit Beispielen: [Lokale Checkouts auf origin/main halten und liegengebliebene Arbeit retten](https://deploycenter.app/de/anleitungen/checkouts-auf-origin-main-halten-und-arbeit-retten/).
+
 English: [REPOS.md](REPOS.md)
 
 ## Im Terminal

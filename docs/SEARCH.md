@@ -2,6 +2,8 @@
 
 The search field above the list filters projects as you type. It looks at names, repos, notes, branch and commit text. While you search, the field shows how many rows match ("3/41").
 
+A shorter walk-through with examples: [Search many projects with operators](https://deploycenter.app/guides/search-many-projects-with-operators/).
+
 ## Operators
 
 Put operators next to ordinary words. Everything that is not an operator is searched as text.

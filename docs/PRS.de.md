@@ -6,6 +6,8 @@ Merge-Konflikten: Bei einem Konflikt merged es die Basis in den Branch (mit Clau
 schafft), lässt GitHub zurückliegende Branches aktualisieren und merged die grünen. Beide automatischen Teile sind aus,
 bis du sie einschaltest. Die englische Seite [PRS.md](PRS.md) ist maßgeblich, wenn sich beide unterscheiden.
 
+Kürzer und mit Beispielen: [Viele Pull Requests konfliktfrei halten und die grünen mergen](https://deploycenter.app/de/anleitungen/pull-requests-konfliktfrei-halten-und-mergen/).
+
 ## Im Terminal
 
 ```bash

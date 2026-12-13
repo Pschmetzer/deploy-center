@@ -4,6 +4,8 @@ Deploy Center für iPhone und iPad zeigt, was bei Vercel und Render wartet, baut
 ein Projekt nach Face ID zurück. Die App spricht mit deinen Schlüsseln direkt mit den Hosts und GitHub: kein Konto und
 kein Server von uns. Wie sie gebaut ist und warum, steht in [WIDGETS-IOS.de.md](WIDGETS-IOS.de.md).
 
+Kürzer und mit Beispielen: [Vom iPhone deployen und zurückrollen, mit Face ID](https://deploycenter.app/de/anleitungen/vom-iphone-deployen-und-zurueckrollen/).
+
 ## Mit dem Mac verbinden
 
 Die Mac-App gibt ihre Schlüssel ans Telefon weiter. Zwei Wege:
