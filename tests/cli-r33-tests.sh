@@ -59,7 +59,7 @@ fake open bare --repo --print >/dev/null 2>&1; expect "open --repo: no repo is a
 # --- list --repo ---
 expect "list --repo: the projects of that repo, case does not count" "$(fake list --repo Acme/Shop --json | jq -r '[.[].name] | join(" ")')" "shop"
 expect "list --repo: none" "$(fake list --repo acme/none --json)" "[]"
-fake list --repo >/dev/null 2>&1; expect "list --repo: a repo is needed" "$?" 1
+fake list --repo >/dev/null 2>&1; expect "list --repo: a repo is needed" "$?" 2
 
 # --- outages --open ---
 now=$(date -u +%s); iso() { date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ; }

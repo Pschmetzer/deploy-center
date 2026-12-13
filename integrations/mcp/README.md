@@ -108,6 +108,20 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_dora(days?, project?, offline?)` | `deploys dora --json` | The four DORA metrics with their band: deploys a day, lead time, change failure rate, time to restore. `offline` leaves GitHub out. |
 | `deploys_pr_lead(pr)` | `deploys pr-lead <pr> --json` | One pull request's way: opened, merged, live on each project, with the waits between. `pr` is `owner/name#42` or `#42`. |
 | `deploys_cost_per_pr(days?, project?, top?)` | `deploys cost-per-pr --json` | Build minutes and cost behind each pull request, the dearest first, from the journal. |
+| `deploys_is_live(ref, repo?)` | `deploys is-live <ref> --exit-zero --json` | Is a commit or pull request (`#42`) live yet, on which projects and since when. |
+| `deploys_review_queue(all?, no_drafts?)` | `deploys review-queue --json` | Open pull requests with a ready preview, newest first, with every preview address. |
+| `deploys_preview_links(pr?, branch?, all?)` | `deploys preview-links --json` | The preview address of every project, or of one pull request or branch. |
+| `deploys_stale_previews(days?)` | `deploys stale-previews --json` | Previews whose pull request is merged or closed, or untouched for days. Deletes nothing. |
+| `deploys_domains_expiry(warn?)` | `deploys domains-expiry --exit-zero --json` | When each custom domain's registration runs out (RDAP; only the domain name is sent). |
+| `deploys_env_age(project?, days?, all?)` | `deploys env-age --json` | Variable names not changed for 180 days, a reminder to rotate keys. Never a value. |
+| `deploys_ci_minutes(days?, repo?, price?)` | `deploys ci-minutes --json` | GitHub Actions minutes per repo and workflow, the most first; with `price` the cost. An estimate, not the bill. |
+| `deploys_desktop_today()` | `deploys desktop-sessions today --json` | The Claude desktop sessions that finished today: time, title, project, summary, pull requests. |
+| `deploys_seo_check(project?)` | `deploys seo-check --exit-zero --json` | Production sites hidden from search engines by accident: noindex, or a robots.txt that disallows all. |
+| `deploys_dns_check()` | `deploys dns-check --exit-zero --json` | Whether each custom domain's DNS points at the host its project runs on. |
+| `deploys_unreleased(repo?, min?)` | `deploys unreleased --json` | Commits on each repo's default branch since its last release or tag, most first. Nothing is tagged. |
+| `deploys_ci_health(repo?, days?)` | `deploys ci-health --exit-zero --json` | GitHub Actions workflows on the default branches: red now, pass rate, flaky re-runs. |
+| `deploys_actions_secrets(repo?, days?, all?)` | `deploys actions-secrets --json` | Actions secrets not changed for 365 days, a reminder to rotate. Names and dates only. |
+| `deploys_stale_branches(repo?, days?)` | `deploys stale-branches --json` | Merged or stale branches to clean up. Nothing is deleted. |
 | `deploys_idle(days?)` | `deploys idle --days <n> --json` | Projects with no deploy for N days (default 90): candidates to pause. Nothing is paused. |
 | `deploys_digest(days?)` | `deploys digest --days <n> --json` | The last N days (default 7) from the journal: deploys, failures and their rate, rollbacks, forced starts, busiest day, estimated saving. Read-only. |
 | `deploys_freeze()` | `deploys freeze status --json` | Are deploys closed now by the closed times of `window.json`, and which times are set. Read-only: no time is added or removed. |

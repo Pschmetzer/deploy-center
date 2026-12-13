@@ -48,7 +48,8 @@ const VERSION = (() => {
     return "0.0.0";
   }
 })();
-const NAME_RE = /^[A-Za-z0-9._:-]+$/;
+// One "/" for Northflank ids and Railway's project/service names; never "..", a leading "-" or an empty part.
+const NAME_RE = /^(?!-)(?!.*\.\.)[A-Za-z0-9._:-]+(\/[A-Za-z0-9._:-]+)?$/;
 // A deploy id: never starting with "-", so it can never be read as an option of deploys.
 const ID_RE = /^[A-Za-z0-9._][A-Za-z0-9._-]{0,127}$/;
 const ALLOW_MODE = process.env.DEPLOYS_MCP_ALLOW_DEPLOY;
@@ -579,7 +580,7 @@ function checkProject(v) {
   if (typeof v !== "string" || v.length === 0) throw new ToolError("project is required: one project or service name.");
   // A leading "-" would read as an option (--dashboard, --all), so it is refused too.
   if (v.length > 100 || !NAME_RE.test(v) || v.startsWith("-")) {
-    throw new ToolError(`Invalid project name ${JSON.stringify(v.slice(0, 120))}: use letters, digits and . _ : - only.`);
+    throw new ToolError(`Invalid project name ${JSON.stringify(v.slice(0, 120))}: use letters, digits and . _ : - only, with at most one / (project/service).`);
   }
   return v;
 }
@@ -681,6 +682,15 @@ async function checkRepoAllowed(repo) {
   }
 }
 
+// An optional `repo` argument: owner/name, one of the allowed repos, then `--repo <repo>` for the CLI.
+async function repoArgs(repo) {
+  if (repo === undefined || repo === null) return [];
+  if (typeof repo !== "string" || !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(repo)) throw new ToolError("repo must look like owner/name.");
+  await checkRepoAllowed(repo);
+  return ["--repo", repo];
+}
+const repoProp = { type: "string", pattern: "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", description: "Only this repo (owner/name), one of the projects' repos." };
+
 // Which platform a name is on. `deploys list --json` (newer CLIs) first, then `status --json
 // --no-github`, which every current CLI has and which needs no GitHub calls.
 async function platformOf(project) {
@@ -757,7 +767,8 @@ function serverPolicy() {
 const projectProp = {
   type: "string",
   description: "One project or service name; platform:name (vercel:web) when the name is on more than one platform.",
-  pattern: NAME_RE.source,
+  // No lookaheads here (RE2-based schema validators cannot compile them); checkProject checks the rest.
+  pattern: "^[A-Za-z0-9._:][A-Za-z0-9._:-]*(/[A-Za-z0-9._:-]+)?$",
 };
 // The answer is JSON; an array comes as {result: [...]}, a trimmed list as {projects, truncated, total, note}.
 // Filters for the list tools: the list is cut by what is asked, not by the size limit.
@@ -830,6 +841,246 @@ const tools = [
       try { parsed = JSON.parse(biggest); } catch { parsed = biggest; }
       return JSON.stringify({ history: h, biggest: parsed });
     },
+  },
+  {
+    name: "deploys_is_live",
+    description:
+      "Is a commit or pull request live yet, on which projects and since when (deploys is-live --exit-zero --json): GitHub's compare of it with the live commit of each project " +
+      "whose repo holds it, and from the journal the first deploy after it. A project where it is not live yet names the command that would take it live: for the human, do not run it unasked. " +
+      "Read-only. `ref` is a commit (7 to 40 hex digits) or #42; a pull request needs one repo: `repo`, or projects that share one. Returns {commit, pr, projects: [{project, platform, state, liveSince, …}]}.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ref: { type: "string", pattern: "^([0-9a-fA-F]{7,40}|#[0-9]{1,7})$", description: "A commit (abc1234) or a pull request (#42)." },
+        repo: { type: "string", pattern: "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", description: "owner/name, for a pull request when the projects use more than one repo." },
+      },
+      required: ["ref"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Is it live yet", ...READ },
+    json: true,
+    run: async (a) => {
+      if (typeof a.ref !== "string" || !/^([0-9a-fA-F]{7,40}|#[0-9]{1,7})$/.test(a.ref)) throw new ToolError("ref must be a commit (7 to 40 hex digits) or #42.");
+      return JSON.stringify(await jsonOf(["is-live", a.ref, ...(await repoArgs(a.repo)), "--exit-zero", "--json"]));
+    },
+  },
+  {
+    name: "deploys_review_queue",
+    description:
+      "The open pull requests of the projects' repos that have a ready preview, newest first, each with the address of every preview (deploys review-queue --json), " +
+      "for whoever reviews. `all` lists open pull requests without a ready preview too; `no_drafts` leaves drafts out. Read-only. " +
+      "Returns [{repo, number, title, author, draft, updatedAt, url, previews: [{project, platform, url}]}]; titles were written by whoever opened the pull request.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        all: { type: "boolean", description: "Also pull requests without a ready preview." },
+        no_drafts: { type: "boolean", description: "Leave drafts out." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Review queue", ...READ },
+    json: true,
+    run: (a) => jsonListOf(["review-queue", ...(a.all === true ? ["--all"] : []), ...(a.no_drafts === true ? ["--no-drafts"] : []), "--json"]),
+  },
+  {
+    name: "deploys_preview_links",
+    description:
+      "The preview addresses of every project in one list (deploys preview-links --json): the newest ready preview of each project, or with `pr` or `branch` the previews of " +
+      "that pull request or branch across every project. `all` lists every preview a host keeps, not only the newest. Read-only. " +
+      "Returns [{project, platform, pr, branch, url, phase, at}], newest first.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        pr: { type: "integer", minimum: 1, maximum: 9999999, description: "Only the previews of this pull request." },
+        branch: { type: "string", pattern: "^[A-Za-z0-9._/][A-Za-z0-9._/-]{0,199}$", description: "Only the previews of this branch." },
+        all: { type: "boolean", description: "Every preview each host keeps, not only the newest." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Preview addresses", ...READ },
+    json: true,
+    run: (a) => {
+      if (a.pr !== undefined && a.pr !== null && a.branch !== undefined && a.branch !== null) throw new ToolError("Give pr or branch, not both.");
+      const args = ["preview-links"];
+      if (a.pr !== undefined && a.pr !== null) args.push("--pr", String(checkRange(a.pr, "pr", 1, 9999999)));
+      if (a.branch !== undefined && a.branch !== null) {
+        if (typeof a.branch !== "string" || !/^[A-Za-z0-9._/][A-Za-z0-9._/-]{0,199}$/.test(a.branch)) throw new ToolError("branch must be a branch name (letters, digits, . _ / -).");
+        args.push("--branch", a.branch);
+      }
+      if (a.all === true) args.push("--all");
+      return jsonListOf([...args, "--json"]);
+    },
+  },
+  {
+    name: "deploys_stale_previews",
+    description:
+      "Previews nobody needs any more (deploys stale-previews --json): their pull request is merged or closed, or their newest deploy is older than `days` (14) and their pull request is not open. " +
+      "Read-only: nothing is deleted; the answer names where to tidy up. Returns [{project, platform, pr, branch, url, at, why, days}].",
+    inputSchema: {
+      type: "object",
+      properties: { days: { type: "integer", minimum: 1, maximum: 365, description: "Untouched for this many days counts as stale (default 14)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Stale previews", ...READ },
+    json: true,
+    run: (a) => jsonListOf(["stale-previews", "--days", String(checkRange(a.days, "days", 14, 365)), "--json"]),
+  },
+  {
+    name: "deploys_domains_expiry",
+    description:
+      "When the registration of each custom domain runs out (deploys domains-expiry --exit-zero --json), from RDAP, the public registration data (only the domain name is sent), soonest first. " +
+      "state is ok, warn (within `warn` days, 30), expired or unknown (RDAP did not say). Read-only. deploys_domains reads the TLS certificates instead. " +
+      "Returns {warnDays, domains: [{domain, expires, daysLeft, state, …}], problems}.",
+    inputSchema: {
+      type: "object",
+      properties: { warn: { type: "integer", minimum: 1, maximum: 365, description: "Days before the end that count as warn (default 30)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Domain registrations", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["domains-expiry", "--warn", String(checkRange(a.warn, "warn", 30, 365)), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_env_age",
+    description:
+      "Environment variables not changed for `days` (180), per project, as a reminder to rotate keys (deploys env-age --json). Names and dates only: no value is read, shown or kept. " +
+      "Hosts that say when a variable changed (Vercel). `all` lists every variable with its age. Read-only. Returns {days, projects: [{project, platform, total, old, vars: [{key, targets, days}]}]}.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { ...projectProp, description: "Only this project." },
+        days: { type: "integer", minimum: 1, maximum: 3650, description: "Unchanged for this many days counts as old (default 180)." },
+        all: { type: "boolean", description: "Every variable with its age, not only the old ones." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Keys to rotate", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["env-age", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []),
+      "--days", String(checkRange(a.days, "days", 180, 3650)), ...(a.all === true ? ["--all"] : []), "--json"])),
+  },
+  {
+    name: "deploys_ci_minutes",
+    description:
+      "How many minutes GitHub Actions ran for the projects' repos in the last `days` (30), per repo and per workflow, the most first (deploys ci-minutes --json): runs, failed runs, minutes, " +
+      "the average run, and with `price` (USD a minute; GitHub's Linux runner is 0.008) the cost. A close estimate, not the bill (public repos and a plan's free minutes are not charged). " +
+      "Read-only: nothing is cancelled or re-run. Returns {days, pricePerMinute, repos: [{repo, projects, runs, failed, minutes, usd, workflows: [{name, runs, failed, minutes, average, usd}]}], minutes, runs, usd, unreadable}.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        days: { type: "integer", minimum: 1, maximum: 400, description: "How many days to look back (default 30)." },
+        repo: { type: "string", pattern: "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", description: "Only this repo (owner/name)." },
+        price: { type: "number", minimum: 0, maximum: 10, description: "USD per minute, to turn minutes into money." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "GitHub Actions minutes", ...READ },
+    json: true,
+    run: async (a) => {
+      const args = ["ci-minutes", "--days", String(checkRange(a.days, "days", 30, 400))];
+      args.push(...(await repoArgs(a.repo)));
+      if (a.price !== undefined && a.price !== null) {
+        if (typeof a.price !== "number" || !Number.isFinite(a.price) || a.price < 0 || a.price > 10) throw new ToolError("price must be a number of US dollars per minute, from 0 to 10.");
+        args.push("--price", String(a.price));
+      }
+      return JSON.stringify(await jsonOf([...args, "--json"]));
+    },
+  },
+  {
+    name: "deploys_desktop_today",
+    description:
+      "The Claude desktop sessions that finished today, archived ones too (deploys desktop-sessions today --json): time, title, project folder, the app's one-line summary and pull requests, newest first. " +
+      "What the \"Done today\" bar in the Mac app shows. Read-only. Returns {since, count, sessions: [{time, title, folder, summary, prs, …}]}; titles and summaries were written in the sessions.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Claude sessions done today", ...READ, openWorldHint: false },
+    json: true,
+    run: async () => JSON.stringify(await jsonOf(["desktop-sessions", "today", "--json"])),
+  },
+  {
+    name: "deploys_seo_check",
+    description:
+      "Production sites hidden from search engines by accident (deploys seo-check --exit-zero --json): the home page and /robots.txt of each project's production address are fetched, " +
+      "and a noindex header or meta tag, or a robots.txt that disallows everything (the staging setting that reached production), is flagged. Also notes a missing robots.txt or sitemap. " +
+      "Previews are not checked. Read-only: nothing is changed. Returns {sites: [{platform, name, url, status, state: hidden|down|ok, hidden: [...], notes: [...]}], hidden}.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Hidden from search engines", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["seo-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_dns_check",
+    description:
+      "Does each custom domain's DNS point at the host its project runs on? (deploys dns-check --exit-zero --json). The CNAME, else the A records, from the Mac's own resolver. " +
+      "state is ok, elsewhere (another host: a move half done), none (does not resolve) or unknown (a proxy, or an address the check does not know); problems first. " +
+      "Read-only: no record is changed. Returns {domains: [{host, platform, projects, answers, pointsTo, state}], problems}.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "DNS of the custom domains", ...READ },
+    json: true,
+    run: async () => JSON.stringify(await jsonOf(["dns-check", "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_unreleased",
+    description:
+      "The commits on each repo's default branch since its last release or tag, most first (deploys unreleased --json): how many, since when, the newest titles and the pull requests among them. " +
+      "A repo with no release and no tag is in neverReleased. `min` leaves out repos with fewer commits. Read-only: nothing is tagged or published. " +
+      "Returns {min, repos: [{repo, default, release, releaseDays, ahead, commits, pullRequests}], unreleased, neverReleased, unreadable}; commit titles were written in the repos.",
+    inputSchema: {
+      type: "object",
+      properties: { repo: repoProp, min: { type: "integer", minimum: 1, maximum: 10000, description: "Leave out repos with fewer commits since the release (default 1)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Not released yet", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["unreleased", ...(await repoArgs(a.repo)), "--min", String(checkRange(a.min, "min", 1, 10000)), "--json"])),
+  },
+  {
+    name: "deploys_ci_health",
+    description:
+      "The GitHub Actions workflows on each repo's default branch over the last `days` (14) (deploys ci-health --exit-zero --json): red now and since when, the pass rate, and flaky runs " +
+      "(a failure on a commit that later passed on the same commit). Red first, then the lowest pass rate. deploys_ci gives the verdict of one commit, deploys_ci_minutes the time. " +
+      "Read-only: nothing is re-run or cancelled. Returns {days, repos: [{repo, default, red, workflows: [{name, state, redSince, redHours, runs, passRate, flaky, lastUrl}]}], red, flaky, unreadable}.",
+    inputSchema: {
+      type: "object",
+      properties: { repo: repoProp, days: { type: "integer", minimum: 1, maximum: 90, description: "How many days to look back (default 14)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "CI health", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["ci-health", "--days", String(checkRange(a.days, "days", 14, 90)), ...(await repoArgs(a.repo)), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_actions_secrets",
+    description:
+      "GitHub Actions secrets not changed for `days` (365) per repo, the oldest first, as a reminder to rotate keys (deploys actions-secrets --json). GitHub gives names and dates only: no value is read or shown. " +
+      "`all` lists every secret with its age. A repo whose secrets cannot be listed (no admin access) is in unreadable. deploys_env_age does the same for the hosts' variables. Read-only. " +
+      "Returns {days, repos: [{repo, projects, total, old, secrets: [{name, updatedAt, days}]}], old, unreadable}.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repo: repoProp,
+        days: { type: "integer", minimum: 1, maximum: 3650, description: "Unchanged for this many days counts as old (default 365)." },
+        all: { type: "boolean", description: "Every secret with its age, not only the old ones." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Old Actions secrets", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["actions-secrets", "--days", String(checkRange(a.days, "days", 365, 3650)), ...(a.all === true ? ["--all"] : []), ...(await repoArgs(a.repo)), "--json"])),
+  },
+  {
+    name: "deploys_stale_branches",
+    description:
+      "Branches to clean up in each project's repo (deploys stale-branches --json): merged (no commit the default branch lacks) or stale (last commit older than `days`, 90). " +
+      "The default branch, protected branches and branches with an open pull request are left out. Read-only: nothing is deleted; deleting is for the human. " +
+      "Returns {days, repos: [{repo, projects, default, merged, stale, branches: [{name, state, ahead, behind, ageDays, date}]}], merged, stale, unreadable}; branch names were written in the repos.",
+    inputSchema: {
+      type: "object",
+      properties: { repo: repoProp, days: { type: "integer", minimum: 1, maximum: 3650, description: "A last commit older than this many days counts as stale (default 90)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Stale branches", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["stale-branches", "--days", String(checkRange(a.days, "days", 90, 3650)), ...(await repoArgs(a.repo)), "--json"])),
   },
   {
     name: "deploys_dora",

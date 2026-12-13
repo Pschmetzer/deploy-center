@@ -77,9 +77,9 @@ clean_main() {
   [ "${1:-}" != schedule ] || { shift; clean_schedule "$@"; return; }
   while [ $# -gt 0 ]; do
     case "$1" in
-      --root) [ -n "${2:-}" ] || die "--root needs a folder"; roots+=("$2"); shift 2 ;;
-      --days) [[ "${2:-}" =~ ^[0-9]+$ ]] || die "--days needs a number"; days="$2"; shift 2 ;;
-      --min-free) [[ "${2:-}" =~ ^[0-9]+$ ]] || die "--min-free needs a number of GB"; minfree="$2"; shift 2 ;;
+      --root) [ -n "${2:-}" ] || die_usage "--root needs a folder"; roots+=("$2"); shift 2 ;;
+      --days) [[ "${2:-}" =~ ^[0-9]+$ ]] || die_usage "--days needs a number"; days="$2"; shift 2 ;;
+      --min-free) [[ "${2:-}" =~ ^[0-9]+$ ]] || die_usage "--min-free needs a number of GB"; minfree="$2"; shift 2 ;;
       --worktrees) wts=1; shift ;;
       --docker) dock=1; shift ;;
       --yes) yes=1; shift ;;
@@ -205,7 +205,7 @@ clean_schedule() {
     on)
       case "$#:${2:-}" in
         1:) ;;
-        3:--min-free) [[ "$3" =~ ^[0-9]+$ ]] || die "--min-free needs a number of GB"; minfree="$3" ;;
+        3:--min-free) [[ "$3" =~ ^[0-9]+$ ]] || die_usage "--min-free needs a number of GB"; minfree="$3" ;;
         *) die "Usage: deploys clean schedule on [--min-free 60]" ;;
       esac
       [ -n "$(clean_cfg '.roots[]?')" ] || die "Set the folders first: $CONFIG_DIR/clean.json {\"roots\":[\"~/Code\"]}"

@@ -188,24 +188,54 @@
     {
      "@type": "ListItem",
      "position": 22,
+     "url": "https://deploycenter.app/de/anleitungen/dora-kennzahlen-aus-deinen-deploys/",
+     "name": "DORA-Kennzahlen aus deinen Deploys, ohne Dashboard"
+    },
+    {
+     "@type": "ListItem",
+     "position": 23,
+     "url": "https://deploycenter.app/de/anleitungen/ist-mein-commit-schon-live/",
+     "name": "Ist mein Commit schon live? Alle Projekte prüfen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 24,
+     "url": "https://deploycenter.app/de/anleitungen/vorschau-links-fuer-pull-requests/",
+     "name": "Vorschau-Links eines Pull Requests, alle Projekte"
+    },
+    {
+     "@type": "ListItem",
+     "position": 25,
+     "url": "https://deploycenter.app/de/anleitungen/build-minuten-pro-pull-request/",
+     "name": "Was jeder Pull Request an Build-Minuten kostet"
+    },
+    {
+     "@type": "ListItem",
+     "position": 26,
+     "url": "https://deploycenter.app/de/anleitungen/github-actions-minuten-pro-workflow/",
+     "name": "GitHub-Actions-Minuten pro Repo und Workflow"
+    },
+    {
+     "@type": "ListItem",
+     "position": 27,
      "url": "https://deploycenter.app/de/anleitungen/tls-zertifikat-ablauf-pruefen/",
      "name": "TLS-Zertifikate finden, die bald ablaufen"
     },
     {
      "@type": "ListItem",
-     "position": 23,
+     "position": 28,
      "url": "https://deploycenter.app/de/anleitungen/projekte-ohne-deploy-finden/",
      "name": "Projekte finden, die niemand deployt"
     },
     {
      "@type": "ListItem",
-     "position": 24,
+     "position": 29,
      "url": "https://deploycenter.app/de/anleitungen/prometheus-metriken-fuer-deploys/",
      "name": "Deploy-Metriken in Grafana, ohne Server"
     },
     {
      "@type": "ListItem",
-     "position": 25,
+     "position": 30,
      "url": "https://deploycenter.app/de/anleitungen/einrichtung-pruefen-deploys-doctor/",
      "name": "Einrichtung prüfen: Tools, Logins, Schlüssel"
     }
@@ -264,6 +294,8 @@
   <a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/"><b>Vercel-Build-Minuten und Build-Warteschlange: warum viele Pushes kosten und warten</b><span>Wie Build-Minuten durch Pushes, Projekte und Branches wachsen, wie du sie mit eigenen Zahlen misst und was die Warteschlange verkürzt.</span></a>
   <a href="/de/anleitungen/vercel-kosten-senken/"><b>Vercel-Kosten senken: eine Checkliste</b><span>Checkliste gegen hohe Vercel-Rechnungen: Kosten finden, weniger bauen, passende Build-Maschine, dann Functions, Bilder und Datenverkehr.</span></a>
   <a href="/de/anleitungen/vercel-build-rechnung-im-monat-vorhersagen/"><b>Die Vercel-Build-Rechnung dieses Monats vorhersagen</b><span>Wie deploys forecast aus den bisherigen Build-Kosten das Monatsende schätzt, je Projekt, mit Warnung kurz vor deinem Budget.</span></a>
+  <a href="/de/anleitungen/build-minuten-pro-pull-request/"><b>Was jeder Pull Request an Build-Minuten kostet</b><span>Die Build-Minuten und Kosten hinter jedem Pull Request, die teuersten zuerst, fehlgeschlagene Builds inklusive, für Vercel, Render und andere Hosts: deploys cost-per-pr.</span></a>
+  <a href="/de/anleitungen/github-actions-minuten-pro-workflow/"><b>GitHub-Actions-Minuten pro Repo und Workflow</b><span>Sieh, wie viele GitHub-Actions-Minuten jedes Repo und jeder Workflow in 30 Tagen brauchte, die meisten zuerst, mit Fehlläufen und geschätzten Kosten: deploys ci-minutes.</span></a>
   <a href="/de/anleitungen/vercel-aus-github-actions-deployen/"><b>Aus GitHub Actions auf Vercel deployen: per Label oder Zeitplan</b><span>Aus GitHub Actions deployen, wann du willst: Deploy-Hook per Label, Prebuilt-Deploy mit der Vercel-CLI oder täglich nur das Geänderte.</span></a>
   <a href="/de/anleitungen/cloudflare-pages-builds-stoppen/"><b>So baut Cloudflare Pages nicht mehr bei jedem Push</b><span>Schalte Produktions- und Vorschau-Deployments in Cloudflare Pages ab, damit ein Push keinen Build mehr verbraucht, und deploye, wann du willst.</span></a>
   <a href="/de/anleitungen/aws-amplify-auto-build-abschalten/"><b>AWS Amplify: Auto-Build für einen Branch abschalten</b><span>Schalte den Auto-Build eines Branches in AWS Amplify Hosting mit der AWS CLI ab, starte Builds selbst und sieh, was sonst noch baut.</span></a>
@@ -288,6 +320,9 @@
   <a href="/de/anleitungen/an-welchem-tag-scheitern-deploys/"><b>Wann scheitern deine Deploys am häufigsten?</b><span>Finde heraus, ob deine Deploys an einem Wochentag oder zu einer Tagesstunde öfter scheitern, aus deiner eigenen Historie, und was du damit tust, mit deploys when.</span></a>
   <a href="/de/anleitungen/deploys-in-folge-ohne-fehlschlag/"><b>Deploys in Folge ohne Fehlschlag: deine Serie</b><span>Zähle, wie viele Deploys in Folge ohne Fehlschlag live gingen, je Projekt, jetzt und am längsten, und sieh den letzten Fehlschlag, mit deploys streak.</span></a>
   <a href="/de/anleitungen/woechentlicher-deploy-bericht/"><b>Wöchentlicher Bericht über deine Deploys</b><span>Die letzte Woche deiner Deploys in einem Block: Deploys, Fehlschläge, Rollbacks, aktivster Tag, Projekte und geschätzte Ersparnis, mit deploys digest.</span></a>
+  <a href="/de/anleitungen/dora-kennzahlen-aus-deinen-deploys/"><b>DORA-Kennzahlen aus deinen Deploys, ohne Dashboard</b><span>Deploy-Häufigkeit, Vorlaufzeit, Fehlerquote und Wiederherstellungszeit für Vercel, Render und andere Hosts mit einem Befehl, jeweils mit ihrer Stufe, mit deploys dora.</span></a>
+  <a href="/de/anleitungen/ist-mein-commit-schon-live/"><b>Ist mein Commit schon live? Alle Projekte prüfen</b><span>Finde heraus, ob ein Commit oder gemergter Pull Request auf Vercel, Render und anderen Hosts live ist, auf welchen Projekten und seit wann, mit deploys is-live.</span></a>
+  <a href="/de/anleitungen/vorschau-links-fuer-pull-requests/"><b>Vorschau-Links eines Pull Requests, alle Projekte</b><span>Hol die Vorschau-Adresse jedes Projekts für einen Pull Request, die offenen Pull Requests, die bereit zum Review sind, und die Vorschauen, die niemand mehr braucht.</span></a>
   <a href="/de/anleitungen/tls-zertifikat-ablauf-pruefen/"><b>TLS-Zertifikate finden, die bald ablaufen</b><span>Prüfe das TLS-Zertifikat jeder Projektadresse mit einem Befehl, bekomme einen Exit-Code für Zeitplaner oder CI und sieh, wer nicht erreichbar ist, mit deploys certs.</span></a>
   <a href="/de/anleitungen/projekte-ohne-deploy-finden/"><b>Projekte finden, die niemand deployt</b><span>Liste jedes Projekt ohne Deploy seit 90 Tagen oder einer Zahl deiner Wahl, damit du pausieren oder löschen kannst, was du nicht mehr brauchst, mit deploys idle.</span></a>
   <a href="/de/anleitungen/prometheus-metriken-fuer-deploys/"><b>Deploy-Metriken in Grafana, ohne Server</b><span>Schreibe wartende Commits, ihr Alter, fehlgeschlagene Deploys und den Auto-Deploy-Zustand als Prometheus-Textdatei für node_exporter und Grafana, mit deploys metrics.</span></a>

@@ -28,4 +28,10 @@ expect "log --json without a journal is empty" "$(c speed log --json --day 2000-
 expect "log --json is JSON lines" "$(c speed log --json -n 1 | jq -r 'has("kind")')" "true"
 expect "tick while off does nothing" "$(c speed tick --once)" "speed: off"
 expect "jobs lists it" "$(c jobs --json | jq -c '.[] | select(.name == "speed") | [.enabled, .deploys]')" '[false,true]'
+# after a merge, autofix runs without a routine on the local engine, not on the cloud one
+printf '#!/bin/bash\necho "$*" >> "%s"\n' "$tmp/self.calls" > "$tmp/self.sh"
+after() { : > "$tmp/self.calls"; ( export DEPLOYS_AUTOFIX_ENGINE="$1"; DEPLOYS_LIB=1 . ./deploys; SELF="$tmp/self.sh"
+    speed_conf() { echo '{"deploy":false,"autofix":true}'; }; speed_after 0 ) >/dev/null 2>&1; cat "$tmp/self.calls"; }
+expect "local engine, no routine: autofix runs" "$(after local)" "autofix"
+expect "cloud engine, no routine: no autofix" "$(after cloud)" ""
 echo; [ "$fails" = 0 ] && echo "speed tests: all ok" || { echo "speed tests: $fails failed"; exit 1; }

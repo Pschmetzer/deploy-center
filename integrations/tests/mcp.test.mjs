@@ -75,7 +75,7 @@ function start(env = {}, { elicit = null } = {}) {
   return s;
 }
 
-const READ = ["deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_compare", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_cost_per_pr", "deploys_costs", "deploys_creds", "deploys_desktop_sessions", "deploys_diff", "deploys_digest", "deploys_disk", "deploys_doctor", "deploys_domains", "deploys_dora", "deploys_env_check", "deploys_env_diff", "deploys_explain", "deploys_failing", "deploys_flaky", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_insight", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_merges", "deploys_morning", "deploys_notes", "deploys_oncall", "deploys_outages", "deploys_owners", "deploys_perf", "deploys_plan", "deploys_pr_lead", "deploys_preview", "deploys_providers", "deploys_prs", "deploys_recovery", "deploys_report", "deploys_repos", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_schedule", "deploys_secrets", "deploys_sessions", "deploys_shipped", "deploys_simulate", "deploys_speed_status", "deploys_status", "deploys_streak", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_waiting", "deploys_weeks", "deploys_when", "deploys_why", "deploys_window", "deploys_window_test", "deploys_zones"];
+const READ = ["deploys_actions_secrets", "deploys_agenda", "deploys_allowed", "deploys_certs", "deploys_changed", "deploys_ci", "deploys_ci_health", "deploys_ci_minutes", "deploys_compare", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cost", "deploys_cost_per_pr", "deploys_costs", "deploys_creds", "deploys_desktop_sessions", "deploys_desktop_today", "deploys_diff", "deploys_digest", "deploys_disk", "deploys_dns_check", "deploys_doctor", "deploys_domains", "deploys_domains_expiry", "deploys_dora", "deploys_env_age", "deploys_env_check", "deploys_env_diff", "deploys_explain", "deploys_failing", "deploys_flaky", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_health", "deploys_history", "deploys_idle", "deploys_insight", "deploys_is_live", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_merges", "deploys_morning", "deploys_notes", "deploys_oncall", "deploys_outages", "deploys_owners", "deploys_perf", "deploys_plan", "deploys_pr_lead", "deploys_preview", "deploys_preview_links", "deploys_providers", "deploys_prs", "deploys_recovery", "deploys_report", "deploys_repos", "deploys_review_queue", "deploys_risk", "deploys_rollback_preview", "deploys_rules_check", "deploys_schedule", "deploys_secrets", "deploys_seo_check", "deploys_sessions", "deploys_shipped", "deploys_simulate", "deploys_speed_status", "deploys_stale_branches", "deploys_stale_previews", "deploys_status", "deploys_streak", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_unreleased", "deploys_waiting", "deploys_weeks", "deploys_when", "deploys_why", "deploys_window", "deploys_window_test", "deploys_zones"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -404,6 +404,54 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
   writeFileSync(calls, "");
   writeFileSync(calls, "");
   {
+    const cm = await s.call("deploys_ci_minutes");
+    check("ci_minutes: 30 days by default, scrubbed", !cm.error && JSON.parse(cm.text).args === "ci-minutes --days 30 --json" && !/ghp_abcdefghijklmnop1234/.test(cm.text), cm.text);
+    const cm2 = await s.call("deploys_ci_minutes", { days: 7, repo: "acme/shop", price: 0.008 });
+    check("ci_minutes: days, repo and price reach the CLI", !cm2.error && JSON.parse(cm2.text).args === "ci-minutes --days 7 --repo acme/shop --price 0.008 --json", cm2.text);
+    const cm3 = await s.call("deploys_ci_minutes", { repo: "--all" });
+    check("ci_minutes: a repo that is no owner/name is refused", cm3.error, cm3.text);
+    const dt = await s.call("deploys_desktop_today");
+    check("desktop_today: reads today's sessions", !dt.error && JSON.parse(dt.text).args === "desktop-sessions today --json", dt.text);
+    const args = async (tool, input) => { const r = await s.call(tool, input); return r.error ? `ERROR ${r.text}` : JSON.parse(r.text).args; };
+    check("seo_check: every site, or one project, never exits 1", await args("deploys_seo_check") === "seo-check --exit-zero --json" && await args("deploys_seo_check", { project: "shop-web" }) === "seo-check shop-web --exit-zero --json");
+    check("seo_check: an option as a project is refused", (await args("deploys_seo_check", { project: "--json" })).startsWith("ERROR"));
+    check("dns_check: never exits 1", await args("deploys_dns_check") === "dns-check --exit-zero --json");
+    check("unreleased: min 1 by default, repo and min reach the CLI", await args("deploys_unreleased") === "unreleased --min 1 --json" && await args("deploys_unreleased", { repo: "acme/shop", min: 5 }) === "unreleased --repo acme/shop --min 5 --json");
+    check("ci_health: 14 days by default, at most 90", await args("deploys_ci_health") === "ci-health --days 14 --exit-zero --json" && (await args("deploys_ci_health", { days: 91 })).startsWith("ERROR"));
+    check("actions_secrets: 365 days by default; all and repo", await args("deploys_actions_secrets") === "actions-secrets --days 365 --json" && await args("deploys_actions_secrets", { all: true, repo: "acme/shop" }) === "actions-secrets --days 365 --all --repo acme/shop --json");
+    check("stale_branches: 90 days by default; a repo that is no owner/name is refused", await args("deploys_stale_branches") === "stale-branches --days 90 --json" && (await args("deploys_stale_branches", { repo: "--all" })).startsWith("ERROR"));
+  }
+  writeFileSync(calls, "");
+  {
+    const j = (t) => JSON.parse(t.text);
+    const il = await s.call("deploys_is_live", { ref: "abc1234" });
+    check("is_live: a commit, with --exit-zero", !il.error && j(il).args === "is-live abc1234 --exit-zero --json", il.text);
+    const il2 = await s.call("deploys_is_live", { ref: "#42", repo: "acme/shop" });
+    check("is_live: a pull request with its repo", !il2.error && j(il2).args === "is-live #42 --repo acme/shop --exit-zero --json", il2.text);
+    writeFileSync(calls, "");
+    const il3 = await s.call("deploys_is_live", { ref: "main" });
+    check("is_live: a branch name is refused before the CLI", il3.error && !/is-live/.test(callLog()), il3.text);
+    const rq = await s.call("deploys_review_queue", { all: true, no_drafts: true });
+    check("review_queue: all and no_drafts reach the CLI, titles scrubbed", !rq.error && /review-queue --all --no-drafts --json/.test(rq.text) && !/ghp_abcdefghijklmnop1234/.test(rq.text), rq.text);
+    const pl1 = await s.call("deploys_preview_links", { pr: 42 });
+    check("preview_links: a pull request", !pl1.error && /preview-links --pr 42 --json/.test(pl1.text), pl1.text);
+    const pl2 = await s.call("deploys_preview_links", { branch: "feature/x", all: true });
+    check("preview_links: a branch, every preview", !pl2.error && /preview-links --branch feature\/x --all --json/.test(pl2.text), pl2.text);
+    const pl3 = await s.call("deploys_preview_links", { branch: "-x" });
+    check("preview_links: a branch that reads as an option is refused", pl3.error, pl3.text);
+    const pl4 = await s.call("deploys_preview_links", { pr: 1, branch: "x" });
+    check("preview_links: pr and branch together are refused", pl4.error, pl4.text);
+    const sp = await s.call("deploys_stale_previews");
+    check("stale_previews: 14 days by default", !sp.error && /stale-previews --days 14 --json/.test(sp.text), sp.text);
+    const de = await s.call("deploys_domains_expiry", { warn: 60 });
+    check("domains_expiry: warn, with --exit-zero", !de.error && j(de).args === "domains-expiry --warn 60 --exit-zero --json", de.text);
+    const ea = await s.call("deploys_env_age", { project: "app-web", all: true });
+    check("env_age: a project and all", !ea.error && j(ea).args === "env-age app-web --days 180 --all --json", ea.text);
+    const ea2 = await s.call("deploys_env_age", { project: "-all" });
+    check("env_age: a project that reads as an option is refused", ea2.error, ea2.text);
+  }
+  writeFileSync(calls, "");
+  {
     const d = await s.call("deploys_dora");
     check("dora: 30 days by default, read only", !d.error && JSON.parse(d.text).args === "dora --days 30 --json", d.text);
     const d2 = await s.call("deploys_dora", { days: 90, project: "app-web", offline: true });
@@ -557,6 +605,11 @@ writeFileSync(calls, "");
   check("sessions: a repo outside the projects is refused with a tool error", q.error === true && /not one of the human's projects/.test(q.text), q.text);
   q = await s2.call("deploys_ci", { repo: "me/app" });
   check("ci: the repo of a project is allowed", !q.error, q.text);
+  for (const tool of ["deploys_ci_minutes", "deploys_ci_health", "deploys_unreleased", "deploys_actions_secrets", "deploys_stale_branches", "deploys_is_live"]) {
+    writeFileSync(calls, "");
+    q = await s2.call(tool, { repo: "stranger/private-repo", ...(tool === "deploys_is_live" ? { ref: "#4" } : {}) });
+    check(`${tool.slice(8)}: a repo outside the projects is refused`, q.error === true && /not one of the human's projects/.test(q.text) && callLog().split("\n").every((l) => l === "" || l === "list --json"), q.text + callLog());
+  }
   q = await s2.call("deploys_sessions", { repo: "bad repo" });
   check("sessions: a bad repo is a tool error, not an unexpected one", q.error === true && !/Unexpected error/.test(q.text), q.text);
   q = await s2.call("deploys_journal_search", { query: "x".repeat(200) });
@@ -698,7 +751,8 @@ r = await s.call("deploys_cancel", { project: "app-web", id: "dpl_1" });
 check("cancel without the flag says deploying is off", r.error && r.text.includes("DEPLOYS_MCP_ALLOW_DEPLOY") && !/^cancel /m.test(callLog()), r.text);
 
 writeFileSync(calls, "");
-for (const bad of ["a b", "x;rm -rf /", "$(id)", "--all", "-x", "", "a/b", "../etc", "ä", "x".repeat(101)]) {
+// One "/" is a name (Railway project/service, Northflank ids, #1327); two, or one at either end, are not.
+for (const bad of ["a b", "x;rm -rf /", "$(id)", "--all", "-x", "", "a/b/c", "/a", "a/", "../etc", "ä", "x".repeat(101)]) {
   r = await s.call("deploys_explain", { project: bad });
   check(`rejects the name ${JSON.stringify(bad.slice(0, 12))}`, r.error && /project/.test(r.text), r.text);
 }

@@ -27,6 +27,9 @@ struct TaskFire: Codable, Hashable {
     let slot: String?
     let session: String?
     let error: String?
+    /// "no-token": the routine exists but has no token yet (needs-setup only).
+    var reason: String? = nil
+    var routine: String? = nil
 }
 
 /// Pure rules for the task list: the last runs kept here (the script keeps only the last one), copies, undo.
@@ -615,6 +618,8 @@ struct TasksSettings: View {
         case "fired": return L("sent, a session works on it", "gesendet, eine Sitzung arbeitet daran") + when
         case "pending": return L("sending", "wird gesendet") + when
         case "ratelimited": return L("waiting (rate limit), tried again", "wartet (Rate-Limit), neuer Versuch") + when
+        case "needs-setup" where f.reason == "no-token":
+            return L("not sent: the routine has no token yet (Get the token … above)", "nicht gesendet: die Routine hat noch keinen Schlüssel (oben „Schlüssel holen …“)") + when
         case "needs-setup": return L("not sent: the Claude account has no routine yet", "nicht gesendet: das Claude-Konto hat noch keine Routine") + when
         case "failed": return L("could not send: ", "Senden fehlgeschlagen: ") + LogTools.maskSecrets(f.error ?? "") + when
         default: return f.status + when

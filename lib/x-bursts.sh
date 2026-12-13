@@ -37,9 +37,9 @@ x_bursts_main() {
   local days=90 factor=3 min=5 jf now out
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
-      --factor) case "${2:-}" in ''|*[!0-9]*|0|1) die "--factor takes a whole number, 2 or more" ;; esac; factor="$2"; shift ;;
-      --min) case "${2:-}" in ''|*[!0-9]*|0) die "--min takes a number of deploys, 1 or more" ;; esac; min="$2"; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --factor) case "${2:-}" in ''|*[!0-9]*|0|1) die_usage "--factor takes a whole number, 2 or more" ;; esac; factor="$2"; shift ;;
+      --min) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--min takes a number of deploys, 1 or more" ;; esac; min="$2"; shift ;;
       *) die_usage "Unknown option $1. Usage: deploys bursts [--days 90] [--factor 3] [--min 5] [--json]" ;;
     esac
     shift

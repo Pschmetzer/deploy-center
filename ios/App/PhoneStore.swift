@@ -91,6 +91,8 @@ final class PhoneStore: ObservableObject {
 
     /// The keys the Mac app handed over through iCloud Keychain (shared/PhoneLink.swift), if any.
     @Published var linked: LinkedKeys?
+    /// What the Mac's autopilot did last (speed mode, backlog, disk, Claude limit); nil without the iPhone link.
+    @Published var autopilot: PhoneLink.AutopilotState?
 
     var hasAccount: Bool { token(.vercel) != nil || token(.render) != nil }
     /// A key typed (or scanned) on this phone wins; otherwise the one from the Mac.
@@ -133,6 +135,8 @@ final class PhoneStore: ObservableObject {
     func refreshLink() async {
         let l = await Task.detached { PhoneLink.read() }.value
         if l != linked { linked = l }
+        let a = l == nil ? nil : await Task.detached { PhoneLink.readAutopilot() }.value
+        if a != autopilot { autopilot = a }
         booted = true
     }
     /// "Check again" in the connect sheet: the person wants the Mac link back.
@@ -532,7 +536,34 @@ final class PhoneStore: ObservableObject {
             guard requireOnline() else { return }
             guard await authenticate(L("Deploy \(todo.count) projects", "\(todo.count) Projekte deployen")) else { return }
         }
-        for p in todo { Task { await deploy(p, authenticated: true) } }
+        // One Live Activity for the batch; each project still follows its own build.
+        if todo.count > 1 {
+            batch = Batch(keys: Set(todo.map(\.key)), live: LiveDeploy.startBatch(total: todo.count))
+        }
+        await withTaskGroup(of: Void.self) { g in
+            for p in todo { g.addTask { await self.deploy(p, authenticated: true) } }
+        }
+        if let b = batch {
+            batch = nil
+            b.live.finish(b.ok == b.keys.count ? .live : .failed, LiveDeploy.batchWords(live: b.ok, failed: b.keys.count - b.ok, total: b.keys.count))
+        }
+    }
+
+    /// The running "Deploy all": its projects get no activity of their own.
+    private struct Batch { let keys: Set<String>; let live: LiveDeploy; var ok = 0, failed = 0 }
+    private var batch: Batch?
+
+    /// The Live Activity of one run, or none while it belongs to a batch.
+    private func activity(_ p: PhoneProject, rollback: Bool) -> LiveDeploy? {
+        batch?.keys.contains(p.key) == true ? nil : LiveDeploy.start(p, rollback: rollback)
+    }
+
+    /// One run of the batch ended.
+    private func batchEnded(_ key: String, ok: Bool) {
+        guard var b = batch, b.keys.contains(key) else { return }
+        if ok { b.ok += 1 } else { b.failed += 1 }
+        batch = b
+        b.live.update(LiveDeploy.batchWords(live: b.ok, failed: b.failed, total: b.keys.count))
     }
 
     func deploy(_ p: PhoneProject, authenticated: Bool = false) async {
@@ -599,6 +630,15 @@ final class PhoneStore: ObservableObject {
 
     /// Keys of followed deploys the person canceled in the app: their "canceled" end is not a failure.
     private var userCanceled: Set<String> = []
+
+    /// "Cancel" on the Live Activity; after a cold start the list may still be on its way.
+    func cancelFromActivity(_ key: String) async {
+        if !projects.contains(where: { $0.key == key }) { await reload() }
+        guard let p = projects.first(where: { $0.key == key }), buildId(p) != nil else {
+            say(L("No running build to cancel.", "Kein laufender Build zum Abbrechen.")); return
+        }
+        await cancelBuild(p)
+    }
 
     func cancelBuild(_ p: PhoneProject) async {
         guard let id = buildId(p) else { return }
@@ -777,7 +817,7 @@ final class PhoneStore: ObservableObject {
         defer { FollowedRuns.remove(p.key); userCanceled.remove(p.key) }
         let keep = KeepAlive.start(title: rollback ? L("Rolling back \(p.shownName)", "\(p.shownName) wird zurückgerollt") : L("Deploying \(p.shownName)", "\(p.shownName) wird deployt"),
                                    subtitle: p.provider.rawValue)
-        let live = LiveDeploy.start(p, rollback: rollback)
+        let live = activity(p, rollback: rollback)
         // After a restart the clock goes on where it was: progress and the 20 minutes do not begin again.
         let start = min(since ?? Date(), Date()), end = start.addingTimeInterval(limit)
         // The usual build time of this project, from its history: the progress bar is not a guess of five minutes.
@@ -815,7 +855,7 @@ final class PhoneStore: ObservableObject {
             lastError = nil
             if !rollback { running[p.key] = s }
             keep.update(PhoneProject.stateWord(s), fraction: BuildTime.fraction(elapsed: Date().timeIntervalSince(start), typical: typical))
-            live.update(rollback ? PhoneProject.stateWord("rollback") : PhoneProject.stateWord(s), expected: typical)
+            live?.update(rollback ? PhoneProject.stateWord("rollback") : PhoneProject.stateWord(s), expected: typical)
             if ["ready", "live", "succeeded"].contains(s) {
                 // After an Instant Rollback a ready deploy keeps no domain until one is promoted (Vercel docs).
                 if !rollback, p.provider == .vercel, await stagedOnly(id) {
@@ -850,7 +890,8 @@ final class PhoneStore: ObservableObject {
             + (lastError.map { " (\($0))" } ?? "")
         say(text, error: !ok && !replaced && !canceledByUser && !canceledByOthers, project: p.key)
         keep.finish(success: ok || canceledByUser || canceledByOthers)
-        live.finish(ok ? .live : canceledByUser || canceledByOthers ? .unknown : failed ? .failed : .unknown,
+        batchEnded(p.key, ok: ok)
+        live?.finish(ok ? .live : canceledByUser || canceledByOthers ? .unknown : failed ? .failed : .unknown,
                     ok ? (rollback ? L("Rolled back", "Zurückgerollt") : L("Live", "Live")) : canceledByUser || canceledByOthers ? L("Canceled", "Abgebrochen")
                        : failed ? text.replacingOccurrences(of: "\(p.shownName): ", with: "")
                        : L("No final state", "Kein Endstand"))
@@ -875,10 +916,11 @@ final class PhoneStore: ObservableObject {
 
     private func simulate(_ p: PhoneProject, _ start: String, _ done: String) async {
         running[p.key] = "building"; say(start)
-        let live = LiveDeploy.start(p, rollback: false)
-        live.update(PhoneProject.stateWord("building"))
+        let live = activity(p, rollback: false)
+        live?.update(PhoneProject.stateWord("building"))
         try? await Task.sleep(for: .seconds(3))
-        live.finish(.live, L("Live (demo)", "Live (Demo)"))
+        live?.finish(.live, L("Live (demo)", "Live (Demo)"))
+        batchEnded(p.key, ok: true)
         if let i = projects.firstIndex(where: { $0.key == p.key }) {
             projects[i].liveSha = projects[i].headSha; projects[i].latestState = p.provider == .vercel ? "READY" : "live"
             projects[i].liveState = projects[i].latestState; projects[i].pendingCommits = 0; projects[i].pendingPRs = 0
@@ -910,7 +952,8 @@ final class PhoneStore: ObservableObject {
                               waitingCommits: waiting.reduce(0) { $0 + ($1.pendingCommits ?? 0) }, waitingPRs: waitingPRs,
                               building: rows.filter { $0.status == .building }.count,
                               failed: rows.filter { $0.status == .failed }.count, byPlatform: DeploySnapshot.platformCounts(rows), saving: saving, projects: Array(sorted.prefix(10)),
-                              language: appLanguage, connected: demo || hasAccount)
+                              language: appLanguage, connected: demo || hasAccount,
+                              catalog: Self.hideNames ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue) })
     }
 
     /// The widget is reloaded only when what it shows changed, or its time is 15 minutes old:

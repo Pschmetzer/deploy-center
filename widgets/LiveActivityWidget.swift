@@ -4,6 +4,7 @@
 import SwiftUI
 import WidgetKit
 import ActivityKit
+import AppIntents
 
 /// The Live Activity of a deploy the iPhone app follows (ios/Common/DeployActivity.swift).
 struct DeployActivityWidget: Widget {
@@ -35,6 +36,8 @@ struct DeployActivityWidget: Widget {
 }
 
 private func activityLink(_ a: DeployActivity) -> URL {
+    // The "Deploy all" activity names no project: it opens the app.
+    if a.platform.isEmpty { return URL(string: "deploycenter://")! }
     var c = URLComponents(); c.scheme = "deploycenter"; c.host = "select"
     c.queryItems = [URLQueryItem(name: "project", value: a.project), URLQueryItem(name: "platform", value: a.platform)]
     if let k = a.key { c.queryItems?.append(URLQueryItem(name: "key", value: k)) }
@@ -99,6 +102,11 @@ struct DeployActivityView: View {
             if ctx.state.phase == .running, !ctx.isStale, let t = ctx.state.expected, t >= 10 {
                 ProgressView(timerInterval: ctx.attributes.started...ctx.attributes.started.addingTimeInterval(t), countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
                     .accessibilityHidden(true)
+            }
+            // Opens the app, which asks for Face ID before it cancels.
+            if ctx.state.phase == .running, !ctx.attributes.rollback, let key = ctx.attributes.key {
+                Button(intent: CancelBuildIntent(key: key)) { Label(w("Cancel the build …", "Build abbrechen …"), systemImage: "xmark.circle") }
+                    .font(.subheadline)
             }
             if ctx.state.phase == .live, !ctx.attributes.rollback, let d = ctx.attributes.domain, let u = URL(string: "https://" + d) {
                 Link(w("Open \(d)", "\(d) öffnen"), destination: u).font(.subheadline)

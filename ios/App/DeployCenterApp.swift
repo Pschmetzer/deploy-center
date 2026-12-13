@@ -35,6 +35,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         UNUserNotificationCenter.current().delegate = self
         Notes.registerActions()
         LiveDeploy.endOrphans()
+        // "Cancel" on the Live Activity: the same path as the app's button, with its Face ID question.
+        CancelBuildIntent.handler = { key in await PhoneStore.shared.cancelFromActivity(key) }
         return true
     }
 
