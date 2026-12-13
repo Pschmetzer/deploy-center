@@ -156,6 +156,39 @@ cd /tmp/status && git init -q && git add . && git commit -qm status && git push 
 
 To refresh it daily from the Mac, run the script from launchd or cron and then upload.
 
+## Reading `status.json` from other tools
+
+`status.json` is a plain file on the same host as the page, so a dashboard or a monitor can read it without an
+account. Each project in `projects` has a `state`: `live`, `building`, `failed`, `live-failed` (the newest attempt
+failed, the one before is still live), `never` or `unknown`, and `waiting` (`true` when commits are merged but not
+live). The examples use `https://status.example.com/`; put in your page's address.
+
+**Home Assistant**: a [RESTful sensor](https://www.home-assistant.io/integrations/rest/) in `configuration.yaml`.
+It reads the file every 5 minutes and gives two numbers and the names of what failed:
+
+```yaml
+rest:
+  - resource: https://status.example.com/status.json
+    scan_interval: 300
+    sensor:
+      - name: "Deploys failed"
+        value_template: "{{ value_json.projects | selectattr('state', 'in', ['failed', 'live-failed']) | list | count }}"
+      - name: "Deploys waiting"
+        value_template: "{{ value_json.projects | selectattr('waiting') | list | count }}"
+      - name: "Deploys failed names"
+        value_template: "{{ value_json.projects | selectattr('state', 'in', ['failed', 'live-failed']) | map(attribute='name') | join(', ') }}"
+```
+
+**Uptime Kuma**: a monitor of the type "HTTP(s) - Json Query" on `https://status.example.com/status.json`, with
+this expression and the expected value `0`. It goes down when a project's newest deploy failed:
+
+```text
+$count(projects[state in ["failed", "live-failed"]])
+```
+
+Both only read the file. The page is as fresh as its last run (`staleHours`, `generatedAt`), so a monitor that checks
+every minute still sees the state of the last run.
+
 ## Tests
 
 `integrations/tests/run.sh` runs the script against a stand-in `deploys`, a stand-in `curl` and a
