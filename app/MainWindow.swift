@@ -751,8 +751,8 @@ struct ContentView: View {
             Button(L("Cancel", "Abbrechen"), role: .cancel) { rollbackItem = nil }
             Button(L("Roll back", "Zurückrollen"), role: .destructive) { if let i = rollbackItem { store.rollback(i) }; rollbackItem = nil }
         } message: {
-            Text(L("\(shown(rollbackItem?.name)) goes back to the deploy that was live before this one.",
-                   "\(shown(rollbackItem?.name)) geht zurück auf den Stand, der davor live war."))
+            Text(Pins.rollbackMessage(L("\(shown(rollbackItem?.name)) goes back to the deploy that was live before this one.",
+                                        "\(shown(rollbackItem?.name)) geht zurück auf den Stand, der davor live war."), item: rollbackItem))
         }
         .alert(L("Turn off auto-deploy?", "Auto-Deploy ausschalten?"), isPresented: $confirmingOff) {
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
@@ -2079,6 +2079,15 @@ struct ContentView: View {
                 }
                 if store.provider(item.platform)?.caps.rollback ?? true {
                     Button(L("Roll back production …", "Live zurückrollen …")) { rollbackItem = item }
+                }
+                if item.lastSha != nil {
+                    // `deploys pin`: the live commit is remembered as known good; the rollback question names it.
+                    Button(L("Remember the live commit as known good", "Live-Commit als bekannt gut merken")) {
+                        Task {
+                            let err = await Pins.pinLive(item)
+                            store.show(Store.Toast(text: err ?? Pins.pinnedText(item), ok: err == nil))
+                        }
+                    }
                 }
             }
             if let u = item.compareURL {
