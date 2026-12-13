@@ -2,6 +2,8 @@
 
 ## Unreleased
 - Website: the home page lists the site checks and the repo checks (CI health, stale branches, unreleased commits, old secrets, runtimes), in English and German.
+
+- `deploys compress-check`: brotli or gzip on the production pages, scripts and style sheets; also the eighth check of `deploys site-check` and the app's "Site checks" card.
 - VS Code: **Check the Production Sites**, the seven site checks in one run with what needs a look (`deploys site-check`, read-only).
 - Raycast: **Site Checks**, the seven checks of the production sites in one list, with what needs a look (`deploys site-check`, read-only).
 - `deploys morning`: the to-do block works again for a failed build whose platform is unknown.
