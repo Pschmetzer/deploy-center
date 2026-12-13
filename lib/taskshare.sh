@@ -102,7 +102,7 @@ taskshare_import_cmd() {
   local src="" repo="" on=false dry=0 f c r id text usage="Usage: deploys tasks import <file>|- [--repo <owner/repo>] [--on] [--dry-run]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --repo) repo="${2:-}"; [[ "$repo" =~ $TASKS_REPO_RE ]] || die "--repo takes owner/repo"; shift ;;
+      --repo) repo="${2:-}"; [[ "$repo" =~ $TASKS_REPO_RE ]] || die_usage "--repo takes owner/repo"; shift ;;
       --on) on=true ;;
       --dry-run) dry=1 ;;
       -h|--help) echo "$usage"; return 0 ;;

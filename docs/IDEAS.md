@@ -268,12 +268,24 @@ Built end to end (CLI command, Mac app, tests, docs), one pull request each. `[x
 - [x] `deploys review-queue`: the open pull requests of your repos that have a ready preview, newest first, each with its address, so whoever reviews clicks through instead of searching; the app copies it from the command palette. **M** (#1274)
 - [x] `deploys env-age [--days 180]`: environment variables (names only, never a value) not changed for that long, per project, from the hosts that say when a variable was last changed; a reminder to rotate keys. **M** (#1279)
 - [x] `deploys domains-expiry`: when each custom domain of your projects runs out (from the hosts that say, else RDAP), soonest first, with a warning 30 days ahead; the app checks it in Settings → Platforms. **M** (#1281)
-- [ ] `deploys bundle-size <project>`: the size of what each production deploy shipped (from the hosts that list the files of a deploy), as a trend, and which deploy made it jump. **M**
+- [x] `deploys bundle-size <project>`: the size of what each production deploy shipped (from the hosts that list the files of a deploy), as a trend, and which deploy made it jump. **M** (done from the browser side as `deploys page-weight`: the hosts' file lists carry no sizes)
 - [x] `deploys is-live <commit>|'#42'`: is a commit or pull request live yet, on which projects, since when (GitHub's compare with the live commit, the journal for "since"); the palette asks it for a typed commit. **M** (#1284)
 - [x] `deploys dora`: the four DORA metrics with their band, from the journal (and gh for the merge times behind the lead time); the palette copies them. **M** (#1286)
 - [x] `deploys pr-lead <repo>#<n>`: one pull request's way from opened to merged to live on each project, with the waits in between, for a retro on why something took long. **S** (#1289)
 - [x] `deploys cost-per-pr`: build minutes and cost behind each pull request from the journal (seconds split over the PRs a build took along); top five in the Costs sheet. **M** (#1293)
 - [x] `deploys quiet-projects [--days 60]`: projects nobody deployed or changed for that long, with their monthly cost where the host says, as candidates to pause or delete (reads only). **S** (already there: `deploys idle`)
+- [x] `deploys cache-check`: HTML cached too long and unhashed assets cached for a year, the reasons a deploy shows late; a seventh site check. **S**
+- [x] `deploys cookie-check`: Secure, HttpOnly and SameSite of the cookies the production sites set, session cookies held to HttpOnly; a sixth site check. **S**
+- [x] `deploys mixed-content`: http:// resources on the https production sites, blocked and warned apart; a fifth site check. **S**
+- [x] `deploys link-check`: broken links of each production site's home page and sitemap, logins and rate limits apart; the palette copies them. **M**
+- [x] `deploys page-weight`: bytes each production home page ships (HTML, JS, CSS), kept per run with the live commit, growth since the last and the first; the palette measures. **M**
+- [x] `deploys site-check`: the four site checks in one run, one line each (the terminal twin of the "Site checks" card). **S**
+- [x] `deploys redirect-check`: http→https and the www/apex twin of each custom domain lead to one address; the app's "Site checks" card runs it with dns, seo and headers. **S**
+- [x] `deploys headers-check`: security headers of each production site graded A to F, version-leaking Server headers noted; in Settings → Platforms. **S**
+- [x] `deploys seo-check`: production sites hidden from search engines by accident (noindex, robots.txt disallowing all); in Settings → Platforms. **S**
+- [x] `deploys dns-check`: each custom domain's CNAME or A record against its host (elsewhere, none, unknown); in Settings → Platforms. **M**
+- [x] `deploys unreleased`: commits since the last release or tag per repo, with the pull requests among them; the palette copies it. **S**
+- [x] `deploys ci-health`: workflows on the default branches, red now first, pass rate, flaky re-runs; the palette copies it. **M**
 - [x] `deploys actions-secrets`: GitHub Actions secrets unchanged for a year, names and dates only, per repo; in Settings → Platforms. **S**
 - [x] `deploys stale-branches`: merged or long untouched branches in the repos, without the default, protected and open-PR ones; the palette copies them. **M**
 - [x] `deploys ci-minutes`: GitHub Actions minutes per repo and workflow, the most first, an estimate with `--price`; in the Costs sheet. **M**

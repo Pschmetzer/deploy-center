@@ -174,6 +174,10 @@ expect "tick: an account without routine takes a set-up account's routine" "$(ca
 reset
 rc=0; DEPLOYS_TASKS_TOKEN="" DEPLOYS_TASKS_ACCOUNT=nobody-0000 d run web --yes >/dev/null 2>&1 || rc=$?
 expect "run: a routine without token is needs-setup, not failed" "$rc:$(calls):$(st '.fires[-1].status')" "3:0:needs-setup"
+expect "run: a routine without token says so" "$(st '.fires[-1].reason')" "no-token"
+reset
+DEPLOYS_TASKS_CLOCK="2026-11-30 01:40 1" d tick --yes >/dev/null 2>&1
+expect "tick: no cap a day by default" "$(calls)" "2"
 reset
 jq '.tasks |= map(if .id == "web" then .account = "nobody-0000" else . end)' "$DEPLOYS_CONFIG/tasks.json" > "$tmp/t" && cp "$tmp/t" "$DEPLOYS_CONFIG/tasks.json"
 rc=0; d run web --yes >/dev/null 2>&1 || rc=$?

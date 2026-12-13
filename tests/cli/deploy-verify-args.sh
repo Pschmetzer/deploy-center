@@ -15,7 +15,7 @@ expect "no provider on: changed fails and says where to look" "$rc:$(echo "$out"
 
 # 284: a misspelt --platform is refused before anything is read.
 fresh
-expect "changed --platform: a typo is refused" "$(run "$O" "$E" changed --platform vercle; grep -c 'takes one of' "$E"; grep -c '^vercel api' "$e2e/calls.log")" $'1\n1\n0'
+expect "changed --platform: a typo is refused" "$(run "$O" "$E" changed --platform vercle; grep -c 'takes one of' "$E"; grep -c '^vercel api' "$e2e/calls.log")" $'2\n1\n0'
 
 # 281/282/293: logs 0, history past 100, open with a stray argument.
 expect "logs: 0 lines is refused (not the whole log)" "$(run "$O" "$E" logs web 0; grep -c '1 or more' "$E")" $'1\n1'

@@ -682,6 +682,15 @@ async function checkRepoAllowed(repo) {
   }
 }
 
+// An optional `repo` argument: owner/name, one of the allowed repos, then `--repo <repo>` for the CLI.
+async function repoArgs(repo) {
+  if (repo === undefined || repo === null) return [];
+  if (typeof repo !== "string" || !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(repo)) throw new ToolError("repo must look like owner/name.");
+  await checkRepoAllowed(repo);
+  return ["--repo", repo];
+}
+const repoProp = { type: "string", pattern: "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", description: "Only this repo (owner/name), one of the projects' repos." };
+
 // Which platform a name is on. `deploys list --json` (newer CLIs) first, then `status --json
 // --no-github`, which every current CLI has and which needs no GitHub calls.
 async function platformOf(project) {
@@ -852,8 +861,7 @@ const tools = [
     json: true,
     run: async (a) => {
       if (typeof a.ref !== "string" || !/^([0-9a-fA-F]{7,40}|#[0-9]{1,7})$/.test(a.ref)) throw new ToolError("ref must be a commit (7 to 40 hex digits) or #42.");
-      if (a.repo !== undefined && a.repo !== null && (typeof a.repo !== "string" || !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(a.repo))) throw new ToolError("repo must look like owner/name.");
-      return JSON.stringify(await jsonOf(["is-live", a.ref, ...(a.repo ? ["--repo", a.repo] : []), "--exit-zero", "--json"]));
+      return JSON.stringify(await jsonOf(["is-live", a.ref, ...(await repoArgs(a.repo)), "--exit-zero", "--json"]));
     },
   },
   {
@@ -960,7 +968,7 @@ const tools = [
     inputSchema: {
       type: "object",
       properties: {
-        days: { type: "integer", minimum: 1, maximum: 90, description: "How many days to look back (default 30)." },
+        days: { type: "integer", minimum: 1, maximum: 400, description: "How many days to look back (default 30)." },
         repo: { type: "string", pattern: "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", description: "Only this repo (owner/name)." },
         price: { type: "number", minimum: 0, maximum: 10, description: "USD per minute, to turn minutes into money." },
       },
@@ -969,11 +977,8 @@ const tools = [
     annotations: { title: "GitHub Actions minutes", ...READ },
     json: true,
     run: async (a) => {
-      const args = ["ci-minutes", "--days", String(checkRange(a.days, "days", 30, 90))];
-      if (a.repo !== undefined && a.repo !== null) {
-        if (typeof a.repo !== "string" || !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(a.repo)) throw new ToolError("repo must look like owner/name.");
-        args.push("--repo", a.repo);
-      }
+      const args = ["ci-minutes", "--days", String(checkRange(a.days, "days", 30, 400))];
+      args.push(...(await repoArgs(a.repo)));
       if (a.price !== undefined && a.price !== null) {
         if (typeof a.price !== "number" || !Number.isFinite(a.price) || a.price < 0 || a.price > 10) throw new ToolError("price must be a number of US dollars per minute, from 0 to 10.");
         args.push("--price", String(a.price));
@@ -990,6 +995,279 @@ const tools = [
     annotations: { title: "Claude sessions done today", ...READ, openWorldHint: false },
     json: true,
     run: async () => JSON.stringify(await jsonOf(["desktop-sessions", "today", "--json"])),
+  },
+  {
+    name: "deploys_link_check",
+    description:
+      "Broken links on the production sites (deploys link-check --exit-zero --json): the links of each home page and the addresses in /sitemap.xml, same site only, other sites too with `external`. " +
+      "Up to `max` (60) per site are asked with curl, one after the other. Broken: 404, any 4xx or 5xx, or no answer; 401, 403 and 429 are \"not checked\". Most broken first. Read-only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { ...projectProp, description: "Only this project." },
+        max: { type: "integer", minimum: 1, maximum: 1000, description: "Links asked per site (default 60)." },
+        external: { type: "boolean", description: "Links to other sites too." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Broken links", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["link-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--max", String(checkRange(a.max, "max", 60, 1000)), ...(a.external === true ? ["--external"] : []), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_cookie_check",
+    description:
+      "Secure, HttpOnly and SameSite of the cookies the production sites set on their home page (deploys cookie-check --exit-zero --json). Weak: a cookie without Secure on an https site, " +
+      "or a session-like one (session, sid, auth, token, jwt, login in the name) that scripts can read. Other missing flags are notes. Cookie names only, never a value. Most weak first. Read-only. " +
+      "Returns {sites: [{project, url, reached, weak, cookies: [{name, secure, httpOnly, sameSite, state, problems, notes}]}], cookies, weak}.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Cookie flags", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["cookie-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_mixed_content",
+    description:
+      "http:// scripts, styles, images, frames, media and fonts on the https production sites (deploys mixed-content --exit-zero --json). Browsers block scripts, styles and frames loaded that way " +
+      "(\"blocked\") and warn about images and media (\"warned\"). Plain links are left out. Most first. Read-only.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Mixed content", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["mixed-content", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_page_weight",
+    description:
+      "How many bytes each production home page ships, HTML, JS and CSS as sent, and how much it grew since the runs the human saved (deploys page-weight --no-save --json). Biggest first. " +
+      "Read-only: this tool never adds to the saved history (--no-save).",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Page weight", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["page-weight", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--no-save", "--json"])),
+  },
+  {
+    name: "deploys_runtimes",
+    description:
+      "The Node.js and Python version each project's repo pins (.nvmrc, engines.node, .python-version …) and when its support ends (deploys runtimes --exit-zero --json). " +
+      "Ends that have passed first; within `warn` days (90) is a warning. Read-only: nothing is changed or deployed.",
+    inputSchema: {
+      type: "object",
+      properties: { warn: { type: "integer", minimum: 1, maximum: 3650, description: "Days before the end of support that count as a warning (default 90)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Runtimes and end of support", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["runtimes", "--warn", String(checkRange(a.warn, "warn", 90, 3650)), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_vulns",
+    description:
+      "The open Dependabot security alerts of each project's repo, worst first (deploys vulns --exit-zero --json): per repo how many of each severity, the packages, the fix version where there is one, " +
+      "and since when the oldest is open. A repo whose alerts cannot be read is \"not readable\". `min` leaves out lower severities. Read-only: no alert is dismissed.",
+    inputSchema: {
+      type: "object",
+      properties: { min: { type: "string", enum: ["low", "medium", "high", "critical"], description: "The lowest severity to show (default low: all)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Security alerts", ...READ },
+    json: true,
+    run: async (a) => {
+      const min = a.min ?? "low";
+      if (!["low", "medium", "high", "critical"].includes(min)) throw new ToolError("min must be low, medium, high or critical.");
+      return JSON.stringify(await jsonOf(["vulns", "--min", min, "--exit-zero", "--json"]));
+    },
+  },
+  {
+    name: "deploys_deps_drift",
+    description:
+      "The npm packages the projects' repos use at different major versions, the widest spread first, with the repos behind the newest (deploys deps-drift --json). From package.json on each default branch. " +
+      "`dev` counts devDependencies too; `package` shows one package wherever it is. Read-only: nothing is upgraded.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        package: { type: "string", pattern: "^(@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*$", maxLength: 214, description: "One npm package name, e.g. react or @scope/name." },
+        dev: { type: "boolean", description: "Count devDependencies too." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Dependency drift", ...READ },
+    json: true,
+    run: async (a) => {
+      const args = ["deps-drift"];
+      if (a.package !== undefined && a.package !== null) {
+        if (typeof a.package !== "string" || a.package.length > 214 || !/^(@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/.test(a.package)) throw new ToolError("package must be an npm package name.");
+        args.push("--package", a.package);
+      }
+      if (a.dev === true) args.push("--dev");
+      return JSON.stringify(await jsonOf([...args, "--json"]));
+    },
+  },
+  {
+    name: "deploys_eta",
+    description:
+      "How long the waiting deploys would take, from the median build times (deploys eta --json): one after the other (the sum) and all at once (the slowest). Without `project`, what deploys_changed lists. " +
+      "An estimate; nothing is started.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        project: { ...projectProp, description: "Only this project." },
+        days: { type: "integer", minimum: 1, maximum: 3650, description: "Build times of the last N days (default 90)." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "How long the deploys take", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["eta", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--days", String(checkRange(a.days, "days", 90, 3650)), "--json"])),
+  },
+  {
+    name: "deploys_wrapped",
+    description:
+      "The year in deploys, from the journal (deploys wrapped --json): how many went live, failed and were rolled back, the project shipped most, the busiest day, month and weekday, " +
+      "the fastest and slowest build, and the longest run without a failure. Read-only.",
+    inputSchema: {
+      type: "object",
+      properties: { year: { type: "integer", minimum: 2000, maximum: 2100, description: "The year (default this year)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "The year in deploys", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => {
+      if (a.year !== undefined && a.year !== null && (typeof a.year !== "number" || !Number.isInteger(a.year) || a.year < 2000 || a.year > 2100)) throw new ToolError("year must be a year like 2026.");
+      return JSON.stringify(await jsonOf(["wrapped", ...(a.year ? ["--year", String(a.year)] : []), "--json"]));
+    },
+  },
+  {
+    name: "deploys_since",
+    description:
+      "What happened since the human last looked, from the journal (deploys since --peek --json): deploys that went live, failed, were rolled back or forced, notes, and what fails now. " +
+      "`hours` looks at the last N hours instead. Read-only: --peek leaves the human's mark where it is.",
+    inputSchema: {
+      type: "object",
+      properties: { hours: { type: "integer", minimum: 1, maximum: 8760, description: "The last N hours instead of since the last look." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Since you last looked", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["since", "--peek", ...(a.hours !== undefined && a.hours !== null ? ["--hours", String(checkRange(a.hours, "hours", 24, 8760))] : []), "--json"])),
+  },
+  {
+    name: "deploys_site_check",
+    description:
+      "The six checks of the production sites in one run (deploys site-check --exit-zero --json): DNS (deploys_dns_check), search engines (deploys_seo_check), security headers (deploys_headers_check), " +
+      "redirects (deploys_redirect_check), mixed content (deploys_mixed_content) and cookies (deploys_cookie_check), side by side. What the Mac app's \"Site checks\" card shows. Read-only: nothing is changed. " +
+      "Returns {dns, seo, headers, redirects, mixed, cookies, problems, failed}: each the check's own JSON, null for one that could not run (named in failed); problems added up.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project (DNS always covers every custom domain)." } }, additionalProperties: false },
+    annotations: { title: "Site checks", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["site-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_seo_check",
+    description:
+      "Production sites hidden from search engines by accident (deploys seo-check --exit-zero --json): the home page and /robots.txt of each project's production address are fetched, " +
+      "and a noindex header or meta tag, or a robots.txt that disallows everything (the staging setting that reached production), is flagged. Also notes a missing robots.txt or sitemap. " +
+      "Previews are not checked. Read-only: nothing is changed. Returns {sites: [{platform, name, url, status, state: hidden|down|ok, hidden: [...], notes: [...]}], hidden}.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Hidden from search engines", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["seo-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_redirect_check",
+    description:
+      "Do http:// and the www/apex twin of each custom domain lead to one https address? (deploys redirect-check --exit-zero --json). curl follows http and https of the domain and of its twin " +
+      "(www.example.com for example.com, and back). Problems: no https redirect, or a split (the twin lands somewhere else). A twin that does not resolve is fine. Problems first. " +
+      "Read-only: nothing is changed. Returns {domains: [{platform, name, host, twin, canonical, twinAnswers, problems: [...], state: problem|down|ok}], problems}.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Redirects of the custom domains", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["redirect-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_headers_check",
+    description:
+      "The security headers of each production site, with a grade (deploys headers-check --exit-zero --json): Strict-Transport-Security (max-age of 180 days or more), Content-Security-Policy, " +
+      "X-Content-Type-Options nosniff, frame protection, Referrer-Policy and Permissions-Policy; A (all six) to F. A Server or X-Powered-By header naming a version is a leak. " +
+      "weak means neither HSTS nor frame protection. Worst first. Read-only. Returns {sites: [{platform, name, url, grade, score, hstsMaxAge, missing: [...], leaks: [...], state: weak|ok|down}], weak}.",
+    inputSchema: { type: "object", properties: { project: { ...projectProp, description: "Only this project." } }, additionalProperties: false },
+    annotations: { title: "Security headers", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["headers-check", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_dns_check",
+    description:
+      "Does each custom domain's DNS point at the host its project runs on? (deploys dns-check --exit-zero --json). The CNAME, else the A records, from the Mac's own resolver. " +
+      "state is ok, elsewhere (another host: a move half done), none (does not resolve) or unknown (a proxy, or an address the check does not know); problems first. " +
+      "Read-only: no record is changed. Returns {domains: [{host, platform, projects, answers, pointsTo, state}], problems}.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "DNS of the custom domains", ...READ },
+    json: true,
+    run: async () => JSON.stringify(await jsonOf(["dns-check", "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_unreleased",
+    description:
+      "The commits on each repo's default branch since its last release or tag, most first (deploys unreleased --json): how many, since when, the newest titles and the pull requests among them. " +
+      "A repo with no release and no tag is in neverReleased. `min` leaves out repos with fewer commits. Read-only: nothing is tagged or published. " +
+      "Returns {min, repos: [{repo, default, release, releaseDays, ahead, commits, pullRequests}], unreleased, neverReleased, unreadable}; commit titles were written in the repos.",
+    inputSchema: {
+      type: "object",
+      properties: { repo: repoProp, min: { type: "integer", minimum: 1, maximum: 10000, description: "Leave out repos with fewer commits since the release (default 1)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Not released yet", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["unreleased", ...(await repoArgs(a.repo)), "--min", String(checkRange(a.min, "min", 1, 10000)), "--json"])),
+  },
+  {
+    name: "deploys_ci_health",
+    description:
+      "The GitHub Actions workflows on each repo's default branch over the last `days` (14) (deploys ci-health --exit-zero --json): red now and since when, the pass rate, and flaky runs " +
+      "(a failure on a commit that later passed on the same commit). Red first, then the lowest pass rate. deploys_ci gives the verdict of one commit, deploys_ci_minutes the time. " +
+      "Read-only: nothing is re-run or cancelled. Returns {days, repos: [{repo, default, red, workflows: [{name, state, redSince, redHours, runs, passRate, flaky, lastUrl}]}], red, flaky, unreadable}.",
+    inputSchema: {
+      type: "object",
+      properties: { repo: repoProp, days: { type: "integer", minimum: 1, maximum: 90, description: "How many days to look back (default 14)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "CI health", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["ci-health", "--days", String(checkRange(a.days, "days", 14, 90)), ...(await repoArgs(a.repo)), "--exit-zero", "--json"])),
+  },
+  {
+    name: "deploys_actions_secrets",
+    description:
+      "GitHub Actions secrets not changed for `days` (365) per repo, the oldest first, as a reminder to rotate keys (deploys actions-secrets --json). GitHub gives names and dates only: no value is read or shown. " +
+      "`all` lists every secret with its age. A repo whose secrets cannot be listed (no admin access) is in unreadable. deploys_env_age does the same for the hosts' variables. Read-only. " +
+      "Returns {days, repos: [{repo, projects, total, old, secrets: [{name, updatedAt, days}]}], old, unreadable}.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repo: repoProp,
+        days: { type: "integer", minimum: 1, maximum: 3650, description: "Unchanged for this many days counts as old (default 365)." },
+        all: { type: "boolean", description: "Every secret with its age, not only the old ones." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Old Actions secrets", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["actions-secrets", "--days", String(checkRange(a.days, "days", 365, 3650)), ...(a.all === true ? ["--all"] : []), ...(await repoArgs(a.repo)), "--json"])),
+  },
+  {
+    name: "deploys_stale_branches",
+    description:
+      "Branches to clean up in each project's repo (deploys stale-branches --json): merged (no commit the default branch lacks) or stale (last commit older than `days`, 90). " +
+      "The default branch, protected branches and branches with an open pull request are left out. Read-only: nothing is deleted; deleting is for the human. " +
+      "Returns {days, repos: [{repo, projects, default, merged, stale, branches: [{name, state, ahead, behind, ageDays, date}]}], merged, stale, unreadable}; branch names were written in the repos.",
+    inputSchema: {
+      type: "object",
+      properties: { repo: repoProp, days: { type: "integer", minimum: 1, maximum: 3650, description: "A last commit older than this many days counts as stale (default 90)." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Stale branches", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["stale-branches", "--days", String(checkRange(a.days, "days", 90, 3650)), ...(await repoArgs(a.repo)), "--json"])),
   },
   {
     name: "deploys_dora",

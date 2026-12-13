@@ -36,7 +36,7 @@ x_waiting_main() {
   local out="" rows rc=0 text
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --out) [ -n "${2:-}" ] || die "--out takes a file name"; out="$2"; shift ;;
+      --out) [ -n "${2:-}" ] || die_usage "--out takes a file name"; out="$2"; shift ;;
       *) die_usage "Unknown option $1. Usage: deploys waiting [--out <file>]" ;;
     esac
     shift
