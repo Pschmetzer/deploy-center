@@ -521,6 +521,8 @@ refused (`--retry-connrefused`); with several checks they run at the same time, 
 
 A part without data (no deploy in the window, no deploy ever, CI unknown or `--no-ci`) is left out and the others are scaled to 100; with no part at all the score is `null`. 80 or more is `good`, 50 or more `watch`, below `poor`. Projects without a deploy or failure in the last 365 days are not listed. The score is a hint from your own history, not a verdict.
 
+A walk-through: [Deploys and Vercel costs in a spreadsheet](https://deploycenter.app/guides/deploys-and-costs-in-a-spreadsheet/).
+
 `deploys export` writes these columns, always in this order (new columns are only added at the end):
 
 - `journal`: `at`, `platform`, `name`, `result`, `detail` (UTC; keys and tokens in `detail` are masked like a log; a cell that starts with `=`, `+`, `-` or `@` gets a `'` in front in CSV).
@@ -529,6 +531,8 @@ A part without data (no deploy in the window, no deploy ever, CI unknown or `--n
 JSON is `{"kind":"deploys-export","schema":1,"journal":[...],"costs":{"rows":[...],"reason":null}}`. With `--out` the file is written with mode 0600; `--what all --format csv` writes `journal.csv` and `costs.csv` into the folder given.
 
 ## Exit codes
+
+Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://deploycenter.app/guides/use-deploys-in-scripts-exit-codes-and-json/).
 
 | Command | Codes |
 |---|---|

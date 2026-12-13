@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docs: the speed mode section, the exit codes and the export schema link their new guides.
 - Website: a guide to clearing a backlog of hundreds of pull requests with the speed mode (`deploys speed`: workers, the load guard, focus, the auto mode, and that it deploys unless `speed set deploy off`), in English and German.
 - Website: a blog post, "Ten agents, one main branch", on keeping pull requests mergeable, checkouts current and left-behind work rescued when many Claude Code sessions share a repo (`deploys prs`, `deploys repos`, `deploy-changed`), in English and German.
 - Docs: the German repo upkeep page says that a public repo is named before a rescue, that a folder with changes is never cleaned away, and how to get a deleted branch back from `repos-clean-branches.log`.
