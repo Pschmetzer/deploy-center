@@ -676,18 +676,21 @@ struct ContentView: View {
                     a.isEligibleForHandoff = true; a.isEligibleForSearch = false
                 }
         }
-        .onChange(of: store.pendingDeploy?.id) { _, _ in
+        .onChange(of: store.pendingDeploy?.id, initial: true) { _, _ in
             guard let i = store.pendingDeploy else { return }
             store.pendingDeploy = nil
             deployOne(i)
         }
-        .onChange(of: store.pendingDeployAll) { _, go in
+        .onChange(of: store.pendingDeployAll, initial: true) { _, go in
             guard go else { return }
             store.pendingDeployAll = false
             showAllNow = true; onlyChangedNow = true
-            // Only platforms with a tab: a ticked project on a switched-off one would deploy unseen.
-            providers.compactMap(\.platform).forEach { store.selectChanged($0) }
-            if !selectedAll.isEmpty { confirming = true }
+            // A window just opened for this cannot present its sheet yet.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                // Only platforms with a tab: a ticked project on a switched-off one would deploy unseen.
+                providers.compactMap(\.platform).forEach { store.selectChanged($0) }
+                if !selectedAll.isEmpty { confirming = true }
+            }
         }
         // One question for the footer, a row and the palette; the deploy starts once the sheet is gone.
         .sheet(item: $askDeployItem, onDismiss: {
@@ -782,7 +785,7 @@ struct ContentView: View {
             default: break
             }
         }
-        .onChange(of: store.pendingShow) { _, req in
+        .onChange(of: store.pendingShow, initial: true) { _, req in
             guard let req else { return }
             // Exactly this project: "app" as a plain search would also show "app-backend".
             showAllNow = true; onlyChangedNow = false; search = Demo.mask(req.name); exactName = req.name; exactKey = req.key

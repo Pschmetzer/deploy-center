@@ -575,12 +575,12 @@ struct CommandPaletteHost: ViewModifier {
                 showing = true
             }
             // From a failure's notification: the log, or the rollback question (never the rollback itself).
-            .onChange(of: store.pendingLog) { _, k in
+            .onChange(of: store.pendingLog, initial: true) { _, k in
                 guard let k else { return }
                 store.pendingLog = nil
                 if let i = store.itemNamed(key: k) { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { sheet = .log(i) } }
             }
-            .onChange(of: store.pendingRollback) { _, k in
+            .onChange(of: store.pendingRollback, initial: true) { _, k in
                 guard let k else { return }
                 store.pendingRollback = nil
                 if let i = store.itemNamed(key: k), i.deployable, !i.state.isActive, !store.observer {

@@ -745,7 +745,13 @@ final class Store: ObservableObject {
             // An open window comes to the front; only without one is a new one asked for.
             if let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true && $0.canBecomeMain }) {
                 w.makeKeyAndOrderFront(nil)
-            } else { self.windowRequest += 1 }
+            } else {
+                self.windowRequest += 1
+                // Menu bar off and no window: nobody listens. A reopen makes SwiftUI open the main window.
+                if !(UserDefaults.standard.object(forKey: "showMenuBar") as? Bool ?? true) {
+                    NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: .init())
+                }
+            }
         }
         // "Show log" / "Roll back …" in a failure's notification: the window, then the log or the question.
         NotifyRouter.shared.onAction = { [weak self] action, key in
