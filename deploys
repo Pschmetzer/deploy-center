@@ -4304,7 +4304,7 @@ case "${1:-} ${2:-}" in
     # The daily deploy: everything with changes. Without --yes it only shows what it would do.
     # Only what is known to have changes is started; what could not be read is named and left out.
     # --when-green: only commits whose CI passed; pending checks are waited for (--wait, default 30m).
-    log_rotate "$(sched_log_name)"; ! declare -F sched_skip_now >/dev/null || sched_skip_now "$@"   # the job's log rotates; a day of schedule skip-next ends here
+    log_rotate "$(sched_log_name 2>/dev/null || echo DeployCenter-daily)"; ! declare -F sched_skip_now >/dev/null || sched_skip_now "$@"   # the job's log rotates; a day of schedule skip-next ends here
     yes=""; green=""; maxw=1800; strict=""; byrules=""; dryc=""; only=(); excl=(); platf=""; maxn=0; wfw=""; skipf=""; betw=""; greenrisk=""
     shift
     while [ $# -gt 0 ]; do
