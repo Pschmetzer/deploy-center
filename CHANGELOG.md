@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: the press kit's platforms name the iPhone and iPad app (iOS 18 or later, built from source until it is in the App Store), in English and German.
 - Website: a comparison of GitHub auto-merge, a merge queue and `deploys prs` for keeping pull requests mergeable, in English and German.
 - Website: the footer of every guide, blog and comparison page links the blog, and the English Guides column ends with All guides (as the German one does).
 - Website: the English home page footer links Compare, Blog, Press and All guides, as the German one does.
