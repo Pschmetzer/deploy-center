@@ -73,5 +73,12 @@ miss=""; for c in $(cli more --json | jq -r '.[].name'); do cli "$c" --help >/de
 expect "every extra command has --help" "$miss" ""
 case "$(cli checklist --help)" in *"deploys checklist"*) ok "checklist --help names its usage" ;; *) fail "checklist --help names its usage" "$(cli checklist --help)" ;; esac
 
+# --- completion knows the new flags and `window next` ---
+comp="$(cli completion bash)"
+for w in -- "--failed --json" "--dashboard --repo --print" "--follow --grep" "--manual --repo" "--limit --open" "next test"; do
+  [ "$w" = -- ] && continue
+  case "$comp" in *"$w"*) ok "completion offers $w" ;; *) fail "completion offers $w" missing ;; esac
+done
+
 echo; [ "$fails" = 0 ] && echo "cli-r33: all passed" || echo "cli-r33: $fails failed"
 [ "$fails" = 0 ]

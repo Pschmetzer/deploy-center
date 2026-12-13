@@ -4,6 +4,7 @@
 
 - CLI: tab completion knows the missing subcommands and flags, the short overview names `prs` and `repos`, and only database migrations make a diff red (a very large one is yellow).
 - Fewer things stopped or lost by mistake: check runs are judged by the CPU of the whole process tree, visible test browsers, `xcodebuild`, long-command servers you restarted, reused branch names and sessions that cannot be read are respected, a red state from before a gap is forgotten, Docker calls time out and skip missing containers, port ranges count; `deploy-at` asks for `platform:name` when ambiguous and tells you when nothing started; `speed on` waits for a merge or deploy under way; `tasks` edits take the same lock as sends.
+- Tab completion offers the new flags (`history --failed`, `logs --grep`, `open --repo`, `list --repo`, `outages --open`), `window next` and `window test`, and no longer `history --days --limit`, which never existed.
 - Security: the MCP server, VS Code, Raycast and iPhone log maskers catch more webhook URLs and passphrases (iPhone also more token formats), and editor logs are masked before lines are cut; the vercel shim hands no token to `vercel build` and `vercel dev`; a group-readable session inbox file is ignored; with "Unlock on open" the Live Activity shows no domain.
 - Disk: `disk backups` lists the copies made before a removal (size, age) and moves named ones to the Trash; `disk large trash` and `disk apps trash` move listed files and apps there (`--yes`, never while in use; `disk putback` brings them back).
 

@@ -15,6 +15,7 @@ completion_main() {
     # them: zsh, bash and fish read this table (a word listed three times drifts apart).
     subs_table="autodeploy:allow allowed revoke
 control:list count show send abort unsend log history clean watch alert limit
+window:next test
 settings:export import list
 guard:status schedule
 schedule:daily every off status skip skip-next skip-clear
@@ -47,7 +48,7 @@ group:list add remove run --yes --preview --json
 env-diff:--json --cached
 secrets:--stdin --json
 plan:--when-green --skip-failed --since --only --exclude --platform --max --json
-list:--platform --auto --manual --format --json
+list:--platform --auto --manual --repo --format --json
 ignore:--list --undo --json
 readonly:on off
 config:--refresh export import
@@ -65,7 +66,7 @@ health:--days --project --no-ci --json
 weeks:--days --project --by-project --json
 export:--format --what --days --project --out
 streak:--days --project --json
-outages:--days --project --limit --csv --json
+outages:--days --project --limit --open --csv --json
 quiet-days:--days --project --json
 slowbuilds:--days --recent --threshold --project --json
 settings:--out --yes
@@ -84,11 +85,12 @@ exit-codes:"
 deploy-changed:--yes --dry-run --when-green --wait --strict --by-rules --skip-failed --between --only --exclude --platform --max --wait-for-window --force --json
 watch:--preview --timeout --interval --quiet --json --and
 verify:--path --expect --follow --tries --every --need --max-time --match --header --cert-days --warmup --retry-connrefused --watch-timeout --rollback-after --no-rollback --url --json
-logs:--id --runtime --follow --json
+logs:--id --runtime --follow --grep --json
 rollback:--yes --dry-run --to --json
 cancel:--yes --json
 status:--json --no-github --watch --interval --platform
-history:--json --days --limit
+history:--failed --json
+open:--dashboard --repo --print
 risk:--json
 autodeploy-off:--yes --dry-run
 autodeploy-on:--yes --dry-run
