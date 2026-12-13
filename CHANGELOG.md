@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to scheduling Claude Code to work on your repos (`deploys tasks`: routine, blocks and presets, schedule, what it never does), in English and German.
 - Docs: the CLI page no longer says `deploys rollback` asks first; it starts at once, so run `--dry-run` first.
 - Website: a guide to rolling back on Netlify, Cloudflare Pages, DigitalOcean, Coolify and AWS Amplify (`deploys rollback`, which hosts rebuild), in English and German.
 - Website: a guide to deploying and rolling back from the iPhone with Face ID (connect, Live Activity, widgets, Siri, hide names), in English and German.
