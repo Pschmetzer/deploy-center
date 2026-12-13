@@ -195,17 +195,17 @@ final class DesktopSessionsMonitor: ObservableObject {
                 if x.state == "stopped" {
                     guard d.bool(forKey: Self.stoppedKey), allowStopped(d) else { continue }
                     Notify.remind(L("A session stopped", "Eine Sitzung ist stehen geblieben"),
-                                  L("\(DesktopSessionsText.name(x)) (\(a.label)): \(DesktopSessionsText.reason(x)). Open it in Claude to continue.",
-                                    "\(DesktopSessionsText.name(x)) (\(a.label)): \(DesktopSessionsText.reason(x)). In Claude öffnen, um weiterzumachen."),
+                                  L("\(DesktopSessionsText.name(x)) (\(Demo.mask(a.label))): \(DesktopSessionsText.reason(x)). Open it in Claude to continue.",
+                                    "\(DesktopSessionsText.name(x)) (\(Demo.mask(a.label))): \(DesktopSessionsText.reason(x)). In Claude öffnen, um weiterzumachen."),
                                   id: "desktop-session-" + key)
                 } else if x.state == "done" {
                     Notify.remind(L("Session done, still open", "Sitzung fertig, noch offen"),
-                                  L("\(DesktopSessionsText.name(x)) (\(a.label)): \(DesktopSessionsText.prs(x)) merged or closed. The Claude app can archive it.",
-                                    "\(DesktopSessionsText.name(x)) (\(a.label)): \(DesktopSessionsText.prs(x)) gemergt oder geschlossen. Die Claude-App kann sie archivieren."),
+                                  L("\(DesktopSessionsText.name(x)) (\(Demo.mask(a.label))): \(DesktopSessionsText.prs(x)) merged or closed. The Claude app can archive it.",
+                                    "\(DesktopSessionsText.name(x)) (\(Demo.mask(a.label))): \(DesktopSessionsText.prs(x)) gemergt oder geschlossen. Die Claude-App kann sie archivieren."),
                                   id: "desktop-session-" + key)
                 } else {
                     Notify.remind(L("A session waits on you", "Eine Sitzung wartet auf dich"),
-                                  "\(DesktopSessionsText.name(x)) (\(a.label))", id: "desktop-session-" + key)
+                                  "\(DesktopSessionsText.name(x)) (\(Demo.mask(a.label)))", id: "desktop-session-" + key)
                 }
             }
         }

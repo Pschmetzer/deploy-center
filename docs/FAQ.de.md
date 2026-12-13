@@ -7,7 +7,7 @@ Nichts. Deploy Center ist kostenlos und Open Source (MIT). Du zahlst deinen Host
 `deploys simulate` schätzt, was Auto-Deploy dich im Monat kostet, `deploys ledger`, was das Abschalten gespart hat: [ERSPARNIS.md](ERSPARNIS.md).
 
 ## Deployt es von allein etwas?
-Nein. Es deployt, wenn du **Deploy** drückst oder einen `deploys`-Befehl ausführst. Die tägliche Erinnerung in den Einstellungen ist nur eine Mitteilung, und nur wenn etwas wartet. Willst du ein geplantes Deploy, richte es selbst ein: [`scripts/daily-deploy.plist.example`](../scripts/daily-deploy.plist.example) auf dem Mac oder [examples/](../examples/) für CI.
+Nein, nicht solange du keine Automatik einschaltest. Es deployt, wenn du **Deploy** drückst oder einen `deploys`-Befehl ausführst. Drei Dinge deployen von selbst, jedes ist aus, bis du es einschaltest: geplante Deploys (`deploys schedule`, `deploys deploy-at`, oder [`scripts/daily-deploy.plist.example`](../scripts/daily-deploy.plist.example) auf dem Mac bzw. [examples/](../examples/) für CI), der Speed-Modus (er deployt die Änderungen nach jeder Runde, [PRS.md](PRS.md)) und Autoship (`deploys autoship`, für Projekte und Commit-Muster, die du einstellst). Die tägliche Erinnerung in den Einstellungen ist nur eine Mitteilung, und nur wenn etwas wartet. Die Liste aller Hintergrundjobs steht in [SECURITY.md](../SECURITY.md#what-starts-a-build-and-what-runs-on-its-own).
 
 ## Was passiert, wenn ich Auto-Deploy abschalte?
 Siehe [AUTO-DEPLOY.md](AUTO-DEPLOY.md) (englisch). Kurz: Vercel verliert die Git-Verbindung (das Repo wird gemerkt), bei Render wird Auto-Deploy auf *Off* gestellt, und ein Push baut nichts.
@@ -134,3 +134,15 @@ Nur wenn du es erlaubst. Der MCP-Server liest standardmäßig nur; die Werkzeuge
 
 ## Stoppt das Abschalten von Auto-Deploy auch Preview-Builds?
 Nicht immer, und es hängt vom Anbieter ab. Bei Netlify und Cloudflare Pages stoppt der Schalter auch Previews, wenn du sie nicht mit einer Regel behältst; bei Render sind Pull-Request-Previews eine eigene Einstellung; bei Vercel entscheidet ein Ignored Build Step pro Branch. Siehe [die Anbieter-Tabelle](providers/README.md).
+
+## Mergt Deploy Center Pull Requests?
+Nur, wenn du es einschaltest. `deploys prs` hält deine offenen Pull Requests frei von Merge-Konflikten: Es führt die Basis-Branch in einen konfliktierenden Branch, mit Claude Code, wenn git es allein nicht schafft, und lässt GitHub Branches, die zurückliegen, auf den neuesten Stand bringen. Grüne Pull Requests zu mergen ist ein eigener Schalter (`deploys prs set autoMerge on`). Beides ist aus, bis du es einschaltest. [PRS.md](PRS.md)
+
+## Was ist der Speed-Modus?
+`deploys speed on` oder der Blitz im Hauptfenster ist für einen Rückstau vieler Pull Requests gedacht: Er läuft die PR-Runden ohne die fünfminütige Pause, parallel. Nach einer Runde, die etwas gemergt hat, deployt er die geänderten Projekte und lässt Autofix fehlgeschlagene Builds bearbeiten; `deploys speed set deploy off` und `deploys speed set autofix off` schalten diese Teile aus. Standardmäßig ist er aus. [PRS.md](PRS.md)
+
+## Wo liegen meine Claude-Konten?
+Jedes Konto, das du für diese Funktionen hinzufügst, ist ein eigener Ordner unter `claude-profiles/` im Einstellungsordner von Deploy Center, Rechte 700. `deploys prs claude remove <name>` meldet es ab und löscht den Ordner. [SECURITY.md](../SECURITY.md#keys-and-secrets)
+
+## Was zeigt der Sitzungszähler?
+`deploys local-sessions` zählt die Claude-Code-Sitzungen auf diesem Mac, markiert Aufgaben, die auf einem Repo hätten gebündelt werden sollen, Zwillinge und untätige Sitzungen, und listet die überzähligen, die du schließen kannst. [Sitzungen](LOCAL-SESSIONS.md)

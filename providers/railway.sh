@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2016  # the $ in GraphQL queries and jq programs is theirs, never shell
 # providers/railway.sh — the Railway provider for `deploys` (opt-in: deploys providers enable railway).
 #
 # Railway has one GraphQL endpoint. A "project" there holds services; one service in one
@@ -64,13 +65,10 @@ railway_gql() {
   printf '%s' "$out" | jq -ce '.data | select(type == "object")' || { echo "Railway answered without data" >&2; return 1; }
 }
 
-# shellcheck disable=SC2016
 RAILWAY_LIST_Q='query($a: String) { projects(first: 50, after: $a) { pageInfo { hasNextPage endCursor } edges { node { id name environments { edges { node { id name } } } services { edges { node { id name serviceInstances { edges { node { environmentId latestDeployment { id status createdAt staticUrl meta } } } } } } } } } } }'
-# shellcheck disable=SC2016
 RAILWAY_DEPLOYS_Q='query($s: String!, $e: String!) { deployments(first: 20, input: {serviceId: $s, environmentId: $e}) { edges { node { id status createdAt staticUrl meta canRollback } } } }'
 
 # jq helpers. The timestamps end in Z (with or without fractions).
-# shellcheck disable=SC2016
 RAILWAY_JQ='
   def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
   def phase: if . == null then null
@@ -199,7 +197,6 @@ railway_deploy_json() {
   if declare -F start_lock >/dev/null; then lock="$(start_lock "railway-$id")" || exit 1; fi
   d="$(railway_deploys "$id")" || { rm -f "$lock"; die "Railway: could not read the deployments of $id"; }
   prev="$(printf '%s' "$d" | jq -r '.[0].id // ""')"
-  # shellcheck disable=SC2016
   railway_gql 'mutation($s: String!, $e: String!) { serviceInstanceRedeploy(serviceId: $s, environmentId: $e) }' \
     "$(jq -nc --arg s "$RW_S" --arg e "$RW_E" '{s:$s, e:$e}')" | jq -e '.serviceInstanceRedeploy == true' >/dev/null 2>&1 \
     || { rm -f "$lock"; die "Railway did not start the redeploy of $id"; }
@@ -248,7 +245,6 @@ railway_cli_latest() {
 railway_cancel() {
   local dep="${2:-}"
   case "$dep" in ''|*[!A-Za-z0-9-]*) die "Railway: \"$dep\" is not a deployment id" ;; esac
-  # shellcheck disable=SC2016
   railway_gql 'mutation($d: String!) { deploymentCancel(id: $d) }' "$(jq -nc --arg d "$dep" '{d:$d}')" \
     | jq -e '.deploymentCancel == true' >/dev/null 2>&1 || die "Railway did not cancel deployment $dep"
   jq -nc --arg d "$dep" '{id:$d, state:"canceled", phase:"canceled", message:"Railway: deployment \($d) canceled"}'
@@ -280,7 +276,6 @@ railway_rollback() {
     t="$(railway_rollback_target "$1")" || exit 1
     target="$(printf '%s' "$t" | jq -r .id)"
   fi
-  # shellcheck disable=SC2016
   railway_gql 'mutation($d: String!) { deploymentRollback(id: $d) }' "$(jq -nc --arg d "$target" '{d:$d}')" \
     | jq -e '.deploymentRollback == true' >/dev/null 2>&1 || die "Railway did not roll $1 back"
   jq -nc --arg t "$target" '{id:$t, state:"rolling back", phase:"building", message:"Railway: going back to deployment \($t)"}'
@@ -295,7 +290,6 @@ railway_logs() {
     [ -n "$dep" ] || die "Railway: $id has no deployments yet"
   fi
   case "$dep" in *[!A-Za-z0-9-]*) die "Railway: \"$dep\" is not a deployment id" ;; esac
-  # shellcheck disable=SC2016
   out="$(railway_gql 'query($d: String!, $n: Int) { buildLogs(deploymentId: $d, limit: $n) { message } }' \
     "$(jq -nc --arg d "$dep" --argjson n "$((lines + 0))" '{d:$d, n:$n}')")" || die "Railway: could not read the build log of $dep"
   printf '%s' "$out" | jq -r --argjson n "$((lines + 0))" '(.buildLogs // []) | map(.message // "") | .[-$n:] | .[]'

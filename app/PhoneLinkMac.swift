@@ -95,7 +95,12 @@ final class PhoneLinkModel: ObservableObject {
     }
 
     func turnOff() {
-        PhoneLink.remove(); lastPush = nil; problem = nil
+        let s = PhoneLink.remove()
+        lastPush = nil; problem = nil
+        // Nothing there (or no keychain group in this build) is fine; anything else leaves the keys in iCloud.
+        guard s != errSecSuccess, s != errSecItemNotFound, s != errSecMissingEntitlement else { return }
+        problem = L("The keys could not be removed from iCloud Keychain (error \(s)).", "Die Schlüssel konnten nicht aus dem iCloud-Schlüsselbund gelöscht werden (Fehler \(s)).")
+        Log.write("phone link: keychain delete \(s)")
     }
 
     /// The keys as the phone needs them. Vercel: the token made for the phone (the vercel CLI's own

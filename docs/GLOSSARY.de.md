@@ -2,6 +2,18 @@
 
 Die deutsche Fassung von [GLOSSARY.md](GLOSSARY.md). Verlinkte Seiten ohne eigene deutsche Fassung sind englisch.
 
+## Speed-Modus
+`deploys speed`: führt die PR-Runden ohne die fünfminütige Pause parallel aus. Nach einer Runde, die etwas gemergt hat, deployt er die geänderten Projekte und lässt Autofix fehlgeschlagene Builds bearbeiten, außer du schaltest das aus. Standardmäßig aus.
+
+## Lastbremse
+`deploys perf`: beobachtet Speicher, Swap und CPU und hält schwere Arbeit (Builds, Scans, Runden) zurück, solange dem Mac das davon knapp ist.
+
+## PR-Pflege
+`deploys prs`: hält offene Pull Requests frei von Merge-Konflikten und merged die grünen, sobald du es einschaltest.
+
+## Sitzung
+Ein Claude-Code-Lauf auf diesem Mac. `deploys local-sessions` zählt sie und markiert Aufgaben, die hätten gebündelt werden sollen.
+
 ## Auto-Deploy
 Die Plattform baut und deployt bei jedem Push ins Repo. Deploy Center schaltet das ab, damit nur gebaut wird, wenn du es startest.
 

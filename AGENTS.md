@@ -29,7 +29,7 @@ python3 -I scripts/check-strings.py       # English and German texts
 python3 -I scripts/check-release.py       # VERSION, website and appcast agree
 ```
 
-CI runs the same plus shellcheck and actionlint (`.github/workflows/ci.yml`).
+`.github/workflows/ci.yml` lists the same checks plus shellcheck and actionlint, but GitHub Actions is off for this repo: `scripts/ci-local.sh` is the gate.
 
 ## Where things are
 
