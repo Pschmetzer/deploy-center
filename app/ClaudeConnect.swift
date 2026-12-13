@@ -341,11 +341,11 @@ enum ClaudeRun {
 
 @MainActor
 final class ClaudeLink: ObservableObject {
-    enum Status: Equatable { case connected, notConnected, notFound, problem(String) }
+    enum Status: Equatable { case checking, connected, notConnected, notFound, problem(String) }
 
-    @Published var desktop: Status = .notFound
+    @Published var desktop: Status = .checking
     @Published var desktopAllows = false
-    @Published var code: Status = .notFound
+    @Published var code: Status = .checking
     @Published var codeAllows = false
     /// Connected, but the entry points to a place the app is no longer in.
     @Published var desktopStale = false
@@ -355,6 +355,8 @@ final class ClaudeLink: ObservableObject {
     @Published var server: String?
     @Published var serverProblem: String?
     @Published var autofix: AutofixReport?
+    /// Nil until read; false: `autofix status` could not be read.
+    @Published var autofixRead: Bool?
     @Published var busy = false
     @Published var message: String?
     @Published var failed = false
@@ -419,6 +421,7 @@ final class ClaudeLink: ObservableObject {
         }
 
         autofix = try? await Tool.json(["autofix", "status"], as: AutofixReport.self, timeout: 20)
+        autofixRead = autofix != nil
         ClaudeNudge.store(wanted: desktop == .notConnected || code == .notConnected)
     }
 
@@ -616,6 +619,7 @@ struct ClaudeSettings: View {
     private func status(_ s: ClaudeLink.Status) -> some View {
         let (text, color): (String, Color) = {
             switch s {
+            case .checking: return (L("checking …", "wird geprüft …"), .secondary)
             case .connected: return (L("connected", "verbunden"), Color.good)
             case .notConnected: return (L("not connected", "nicht verbunden"), .secondary)
             case .notFound: return (L("not found", "nicht gefunden"), .secondary)
@@ -623,7 +627,7 @@ struct ClaudeSettings: View {
             }
         }()
         return HStack(spacing: 4) {
-            Image(systemName: s == .connected ? "checkmark.circle.fill" : (s == .notFound ? "circle.dashed" : "circle")).accessibilityHidden(true)
+            Image(systemName: s == .connected ? "checkmark.circle.fill" : (s == .notFound || s == .checking ? "circle.dashed" : "circle")).accessibilityHidden(true)
             Text(text)
         }
         .font(.caption).foregroundStyle(color)
@@ -697,7 +701,7 @@ struct ClaudeSettings: View {
             if link.code == .notFound { Text(L("The claude CLI was not found.", "Die claude-CLI wurde nicht gefunden.")) }
             else if link.code == .notConnected, let m = link.missing { Text(m) }
         }
-        if link.code != .notFound {
+        if link.code != .notFound && link.code != .checking {
             HStack {
                 Text(L("Plugin (skill and commands): paste both into Claude Code.", "Plugin (Skill und Befehle): beides in Claude Code einfügen."))
                     .font(.caption).foregroundStyle(.secondary)
@@ -715,7 +719,8 @@ struct ClaudeSettings: View {
                 HStack(spacing: 4) {
                     Image(systemName: ready ? "checkmark.circle.fill" : "circle").accessibilityHidden(true)
                     Text(ready ? (a?.scheduled == true ? L("on", "an") : L("set up, not scheduled", "eingerichtet, nicht geplant"))
-                         : L("not set up", "nicht eingerichtet"))
+                         : link.autofixRead == nil ? L("checking …", "wird geprüft …")
+                         : link.autofixRead == false ? L("not readable", "nicht lesbar") : L("not set up", "nicht eingerichtet"))
                 }
                 .font(.caption).foregroundStyle(ready ? Color.good : .secondary)
                 Button(ready ? L("Show", "Zeigen") : L("Set up …", "Einrichten …"), action: showAutofix)

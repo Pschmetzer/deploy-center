@@ -335,6 +335,11 @@ vercel_sha_on_ref() {
   esac
 }
 
+# The id of a project's newest deploy, "none" without one, nothing when the list cannot be read.
+vercel_newest_id() {
+  vercel_call "/v6/deployments?app=$1&limit=1" 2>/dev/null | jq -r 'if (.deployments | type) == "array" then (.deployments[0] | .uid // .id // "none") else empty end' 2>/dev/null || true
+}
+
 vercel_start() {
   local target="$1" preview="${2:-}" sha="${3:-}" body out lock
   local repos; repos="$(repos_json)"
@@ -361,14 +366,15 @@ vercel_start() {
   local errf u rc=0; u="$(with_team /v13/deployments)" || { rm -f "$lock" "$body"; exit 1; }
   errf="$(mktemp)"
   # A POST without an answer may have started a build already, so it is asked again only after the
-  # list shows no deploy of this project newer than the first try (a list that cannot be read: no retry).
-  local t0 try newest; t0="$(( $(date +%s) * 1000 - 5000 ))"
+  # list's newest deploy is still the one from before the first try (a list that cannot be read: no retry).
+  # Ids, not times: this Mac's clock and Vercel's need not agree.
+  local try newest before; before="$(vercel_newest_id "$target")"
   for try in 1 2 3; do
     rc=0; out="$(vercel_run api "$u" --method POST --input "$body" 2>"$errf")" || rc=$?
     [ "$rc" != 0 ] || break
     [ "$try" -lt 3 ] && vercel_transient "$rc" "$errf" || break
-    newest="$(vercel_call "/v6/deployments?app=$target&limit=1" 2>/dev/null | jq -r '.deployments[0].created // empty' 2>/dev/null)" || newest=""
-    [ -n "$newest" ] && [ "$newest" -lt "$t0" ] || break
+    newest="$(vercel_newest_id "$target")"
+    [ -n "$before" ] && [ "$newest" = "$before" ] || break
     sleep $((try * 3))
   done
   if [ "$rc" != 0 ]; then

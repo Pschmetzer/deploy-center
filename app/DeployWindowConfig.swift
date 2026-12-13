@@ -36,9 +36,21 @@ struct DeployWindowConfig: Equatable {
     }
     static let weekdays = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
-    /// "9:5" is not a time; "09:05" and "24:00" are.
+    /// "9:00" becomes "09:00"; anything else stays as typed.
+    static func padded(_ s: String) -> String {
+        let t = s.trimmingCharacters(in: .whitespaces)
+        return t.count == 4 && t.dropFirst().first == ":" ? "0" + t : t
+    }
+    /// The times as they are written into the file.
+    var normalized: DeployWindowConfig {
+        var c = self
+        for i in c.deny.indices { c.deny[i].from = c.deny[i].from.map(Self.padded); c.deny[i].to = c.deny[i].to.map(Self.padded) }
+        return c
+    }
+
+    /// "9:5" is not a time; "9:05", "09:05" and "24:00" are.
     static func validTime(_ s: String) -> Bool {
-        let p = s.split(separator: ":", omittingEmptySubsequences: false)
+        let p = padded(s).split(separator: ":", omittingEmptySubsequences: false)
         guard p.count == 2, p[0].count == 2, p[1].count == 2, let h = Int(p[0]), let m = Int(p[1]) else { return false }
         return (0...23).contains(h) && (0...59).contains(m) || (h == 24 && m == 0)
     }
@@ -113,7 +125,7 @@ struct DeployWindowConfig: Equatable {
         // No file and no rules: nothing to write.
         if deny.isEmpty && old == nil { return nil }
         do {
-            try PrivateFile.write(try encoded(over: old), to: u)
+            try PrivateFile.write(try normalized.encoded(over: old), to: u)
             return nil
         } catch { return error.localizedDescription }
     }

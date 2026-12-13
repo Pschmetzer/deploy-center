@@ -333,17 +333,24 @@ struct ReliefSection: View {
 /// The last records, newest first, with what the load did afterwards (from perf/history.jsonl).
 struct ReliefHistoryList: View {
     let records: [ReliefRecord]
+    /// Read once when the list opens (and after a new record), not on every redraw.
+    @State private var points: [PerfHistoryPoint] = []
     var body: some View {
-        let since = Int(records.map(\.at).min() ?? 0)
-        let points = ReliefHistoryPoints.load(PerfHistory.file, since: since)
         let df: DateFormatter = { let f = DateFormatter(); f.dateStyle = .short; f.timeStyle = .short; return f }()
         ForEach(Array(records.suffix(10).reversed())) { rec in
             Text("\(df.string(from: Date(timeIntervalSince1970: rec.at))) · \(Demo.mask(rec.name)) \(rec.action.verb) · \(rec.effect(points))")
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
         }
+        if records.count > 10 {
+            Text(L("The newest 10 of \(records.count).", "Die neuesten 10 von \(records.count).")).font(.caption2).foregroundStyle(.secondary)
+        }
         Text(L("Kept on this Mac only (perf/relief-history.json). What happened afterwards, not proof of the cause.",
                "Nur auf diesem Mac (perf/relief-history.json). Was danach geschah, kein Beweis für die Ursache."))
             .font(.caption2).foregroundStyle(.secondary)
+            .task(id: records.count) {
+                let file = PerfHistory.file, since = Int(records.map(\.at).min() ?? 0)
+                points = await Task.detached { ReliefHistoryPoints.load(file, since: since) }.value
+            }
     }
 }
 
