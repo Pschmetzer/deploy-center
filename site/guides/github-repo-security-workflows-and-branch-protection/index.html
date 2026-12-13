@@ -189,7 +189,8 @@
 <pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys actions-audit
 deploys branch-protection
 deploys actions-audit --repo acme/shop
-deploys branch-protection --json</code></pre>
+deploys branch-protection --json
+deploys repo-hygiene</code></pre>
 <p>Without <code>--repo</code> they check the GitHub repo of every project. With a problem, or an unprotected branch, they exit 1, so they fit a script; <code>--exit-zero</code> keeps 0.</p>
 <h2 id="workflows">2. Risky workflows</h2>
 <p><code>deploys actions-audit</code> reads up to 30 files in <code>.github/workflows</code> per repo with <code>gh</code> and searches them line by line (made-up repos):</p>
@@ -219,8 +220,9 @@ deploys branch-protection --json</code></pre>
   acme/shop  main  protected: pull request and checks required  (shop-web)</code></pre>
 <p><b>Unprotected</b> means anyone who can push can force-push or delete the branch production deploys from. A protected branch without a required pull request or status check is a note. Where only an admin may read the classic settings, the answer is "unknown", not a guess. On a free plan, private repos cannot protect branches.</p>
 <p>Fix it on GitHub with a branch rule or a ruleset: require a pull request and the checks that must pass, block force pushes and deletion. A required check pairs well with <a href="/guides/deploy-only-when-ci-is-green/">deploying only when CI is green</a>.</p>
+<p><code>deploys repo-hygiene</code> adds the files every repo should have: a README, CODEOWNERS (who reviews what), a Dependabot or Renovate config (dependencies that update themselves) and a .gitignore, and for public repos a LICENSE (without one nobody may use the code) and a SECURITY.md (where to report a hole). Archived repos are skipped; the repos missing most come first.</p>
 <h2 id="app">4. In the Mac app and for agents</h2>
-<p>In the Mac app, Settings → Platforms has a card for each, "GitHub Actions workflows" and "Branch protection", with a Check button and a link to the repo. An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_actions_audit</code> and <code>deploys_branch_protection</code>.</p>
+<p>In the Mac app, Settings → Platforms has a card for each, "GitHub Actions workflows", "Branch protection" and "Repo hygiene", with a Check button and a link to the repo. An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_actions_audit</code>, <code>deploys_branch_protection</code> and <code>deploys_repo_hygiene</code>.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Do these commands change my workflows or settings?</summary><p>No. Both only read with <code>gh</code> and print. A fix is yours to make and review.</p></details>
