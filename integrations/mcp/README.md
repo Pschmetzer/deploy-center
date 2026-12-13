@@ -153,13 +153,13 @@ a different one needs `DEPLOYS_BIN`.
 | `deploys_team_budgets(warn?)` | `deploys team-budget status --warn N --json` | The monthly limit per Vercel team, the spend so far and a forecast with `near`/`over`. Read-only: no limit is set. |
 | `deploys_rollback_preview(project)` | `deploys history <p> 5 --json`, `deploys rollback <p> --dry-run --json` | What a rollback would do: the current deploy and the one production would go back to (the host's own choice where it can name it, `targetFrom` says which). Rolls nothing back; the rollback stays a separate step the human confirms. |
 | `deploys_status(project?)` | `deploys status --json` | What is building, and the newest state of each project (failed ones too). With `project`: only that one, via `--no-github` (no GitHub calls), to follow a deploy. |
-| `deploys_list(platform?, query?, limit?)` | `deploys list --json` | Every project with its platform, repo, branch and auto-deploy flag. No GitHub calls. The filters narrow the list before it is cut to fit (`deploys_changed` and `deploys_status` take them too; `deploys_status` also `only_failed`). |
+| `deploys_list(platform?, query?, limit?, repo?)` | `deploys list --json` | Every project with its platform, repo, branch and auto-deploy flag. No GitHub calls. The filters narrow the list before it is cut to fit (`deploys_changed` and `deploys_status` take them too; `deploys_status` also `only_failed`). |
 | `deploys_risk(project)` | `deploys risk <p> --json` | Green, yellow or red for what waits: migrations, lockfiles, config, size. |
 | `deploys_diff(project)` | `deploys diff <p>` | Commits and files between what is live and the branch. |
-| `deploys_history(project, count?)` | `deploys history <p> <n>` | The last deploys (default 10): when, state, commit, source. Read it before a rollback. |
+| `deploys_history(project, count?, failed?)` | `deploys history <p> <n> [--failed]` | The last deploys (default 10): when, state, commit, source. `failed`: only the failed ones. Read it before a rollback. |
 | `deploys_explain(project)` | `deploys explain <p>` | Why a project is, or is not, counted as changed. |
 | `deploys_notes(project)` | `deploys notes <p>` | Release notes (Markdown) between what is live and the branch. |
-| `deploys_logs(project, lines, id?, runtime?)` | `deploys logs <p> <lines> [--id <d>] [--runtime]` | The end of the newest build log, of one deploy (`id`, from `deploys_history`), or of the running service (`runtime: true`; platforms with runtime logs). `lines` 1–2000, default 80. |
+| `deploys_logs(project, lines, id?, runtime?, grep?)` | `deploys logs <p> <lines> [--id <d>] [--runtime]` | The end of the newest build log, of one deploy (`id`, from `deploys_history`), or of the running service (`runtime: true`; platforms with runtime logs). `lines` 1–2000, default 80. `grep`: only the lines with that text. |
 | `deploys_timeline(days?, project?, limit?)` | `deploys timeline --json` | What happened, newest day first: deploys, failures, rollbacks, forced starts, notes. Read-only. |
 | `deploys_recovery(days?, project?)` | `deploys recovery --json` | How long failures lasted until the next deploy, and which are still open. Read-only. |
 | `deploys_flaky(days?)` | `deploys flaky --json` | Projects where a retry helped. Read-only. |

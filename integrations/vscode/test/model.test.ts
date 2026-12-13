@@ -49,11 +49,11 @@ test("summary and status bar text", () => {
 
 test("describe", () => {
   const [a] = mergeProjects([{ name: "a", platform: "vercel", pendingCommits: 1, pendingPRs: 2, oldestPendingAt: 1000 }], null);
-  assert.equal(describe(a, 1000 + 3 * 86400), "1 commit, 2 PRs waiting (3 d) · vercel");
+  assert.equal(describe(a, 1000 + 3 * 86400), "1 commit, 2 PRs waiting (3 d) · Vercel");
   const [b] = mergeProjects(null, [{ name: "b", platform: "render", state: "build_failed" }]);
-  assert.equal(describe(b), "failed (build_failed) · render");
+  assert.equal(describe(b), "failed (build_failed) · Render");
   const [c] = mergeProjects(null, [{ name: "c", platform: "render", state: "live" }]);
-  assert.equal(describe(c), "up to date · render");
+  assert.equal(describe(c), "up to date · Render");
 });
 
 test("phase decides building and failed when the CLI has it", () => {

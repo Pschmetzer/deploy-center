@@ -33,15 +33,16 @@ Everything that comes from outside (project names, commit messages, build logs, 
 | the status pages of Vercel, Render and GitHub | a plain GET, nothing of yours | the app, to say whether a host is down |
 | `deploycenter.app/appcast.xml` | an update check, no system profile | once a day, can be turned off; the update itself comes from GitHub |
 | Anthropic | a masked log excerpt or commit titles, only with your own key or routine | only after you set up Claude in the app, Autofix or a scan, and only when you ask ([CLAUDE-IN-APP.md](CLAUDE-IN-APP.md#privacy), [AUTOFIX.md](AUTOFIX.md)) |
+| Anthropic, for pull request conflicts | the code of a conflicting PR branch, through the `claude` CLI with your login | only after you turn on `deploys prs` conflict resolution, which is off by default ([PRS.md](PRS.md)) |
 | OSV and Semgrep | package names and versions; the rule set is downloaded | only for the security check ([SCAN.md](SCAN.md)) |
 | a webhook you chose | project names and counts | only when you run the daily summary |
 
-Nothing else leaves the Mac. Masking of build logs (tokens, passwords, keys) is a help, not a guarantee: if a build can print secrets in an odd shape, do not turn Autofix on.
+Also the GitHub and GitLab calls of `deploys prs` and `deploys repos rescue` (which pushes a branch and opens a draft pull request), and your scheduled prompts to a Claude routine (`deploys tasks`). Nothing else leaves the Mac. Masking of build logs (tokens, passwords, keys) is a help, not a guarantee: if a build can print secrets in an odd shape, do not turn Autofix on.
 
 ## What it will not do on its own
 
-- Start a build, a rollback or a cancel: only a click, or a command with `--yes`. A `deploycenter://` link only shows a project or opens a settings tab.
-- Merge anything. Autofix and scans open pull requests; a person merges.
+- Start a build, a rollback or a cancel: only a click, or a command with `--yes`, except the automations you switch on yourself: scheduled deploys (`deploys schedule`, `deploys deploy-at`), autoship (`deploys autoship`) and the speed mode, which deploys what changed after each round. A `deploycenter://` link only shows a project or opens a settings tab. [SECURITY.md](../SECURITY.md#what-starts-a-build-and-what-runs-on-its-own) lists every job.
+- Merge anything, unless you switch on the merge of green pull requests (`deploys prs set autoMerge on`, off by default) or the speed mode, which merges in rounds. Autofix and scans open pull requests and never merge them; see [PRS.md](PRS.md).
 - Deploy from an AI agent: the MCP server is read-only unless you start it with `DEPLOYS_MCP_ALLOW_DEPLOY=1`, and then it asks you for each one by default (with `DEPLOYS_MCP_CONFIRM=client` the client's own approval is the only yes) ([integrations/mcp](../integrations/mcp/README.md#safety)).
 - Switch auto-deploy back on: only you can, and the [guard](GUARD.md) turns it off again.
 
