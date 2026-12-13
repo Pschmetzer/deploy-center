@@ -832,6 +832,64 @@ const tools = [
     },
   },
   {
+    name: "deploys_dora",
+    description:
+      "The four DORA metrics from the journal (deploys dora --json): deploys a day, lead time from merge to live (median, from GitHub's merge times), " +
+      "change failure rate (went live and rolled back before the next) and time to restore (failed to live again, median), each with its band (elite, high, medium, low). " +
+      "Read-only. `offline` leaves GitHub out (lead time then null). Returns {days, project, deploys, perDay, leadTime, leadSamples, changeFailureRate, rolledBack, timeToRestore, restores, bands}; times are seconds.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        days: { type: "integer", minimum: 1, maximum: 365, description: "How many days to look back (default 30)." },
+        project: { ...projectProp, description: "Only this project." },
+        offline: { type: "boolean", description: "Leave GitHub out: only the journal, no lead time." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "DORA metrics", ...READ },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["dora", "--days", String(checkRange(a.days, "days", 30, 365)),
+      ...(a.project !== undefined && a.project !== null ? ["--project", checkProject(a.project)] : []), ...(a.offline === true ? ["--offline"] : []), "--json"])),
+  },
+  {
+    name: "deploys_pr_lead",
+    description:
+      "One pull request's way (deploys pr-lead --json): when it was opened and merged (GitHub) and when it went live on each project of that repo (the journal), " +
+      "with the waits between. A project the journal names in no deploy is not live yet. Read-only. `pr` is owner/name#42, or #42 when the projects use one repo.",
+    inputSchema: {
+      type: "object",
+      properties: { pr: { type: "string", pattern: "^([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)?#[0-9]{1,7}$", description: "The pull request: owner/name#42 or #42." } },
+      required: ["pr"],
+      additionalProperties: false,
+    },
+    annotations: { title: "A pull request's way to live", ...READ },
+    json: true,
+    run: async (a) => {
+      if (typeof a.pr !== "string" || !/^([A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)?#[0-9]{1,7}$/.test(a.pr)) throw new ToolError("pr must look like owner/name#42 or #42.");
+      return JSON.stringify(await jsonOf(["pr-lead", a.pr, "--json"]));
+    },
+  },
+  {
+    name: "deploys_cost_per_pr",
+    description:
+      "Build minutes and cost behind each pull request (deploys cost-per-pr --json), the dearest first, offline from the journal: each build's seconds " +
+      "(failed ones too) split over the pull requests it took along, priced with the price of a build minute where one is set. Builds that name no pull request are counted apart. " +
+      "Read-only. Returns {days, project, priced, pullRequests, minutes, usd, perPullRequest, withoutPullRequest, list}.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        days: { type: "integer", minimum: 1, maximum: 365, description: "How many days to look back (default 30)." },
+        project: { ...projectProp, description: "Only this project." },
+        top: { type: "integer", minimum: 1, maximum: 500, description: "How many pull requests to list (default 10)." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Cost per pull request", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["cost-per-pr", "--days", String(checkRange(a.days, "days", 30, 365)),
+      ...(a.project !== undefined && a.project !== null ? ["--project", checkProject(a.project)] : []), "--top", String(checkRange(a.top, "top", 10, 500)), "--json"])),
+  },
+  {
     name: "deploys_plan",
     description:
       "What a daily deploy would start, without starting anything (deploys deploy-changed --json, no --yes): each project with " +
