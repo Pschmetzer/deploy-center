@@ -3,6 +3,11 @@
 ## Unreleased
 
 - Autofix with the local engine no longer asks for a cloud routine or token (also in speed mode), tracks the PR of a retry branch (`-r2`), and survives a leftover `claude/autofix-*` branch (unpushed commits are kept as `…-kept-<sha>`). `deploys help` lists `autofix engine`.
+- Docs: the German provider guide now covers Northflank and `_rollback_target`, and the German status page guide lists the `shipped` setting.
+- Docs: the German page on Claude sessions (`LOCAL-SESSIONS.de.md`) no longer sends readers to the English one: where it reads, account names, the menu bar line, why nothing resumes on its own, and the tests.
+
+- `deploys seo-check`: production sites hidden from search engines by accident (a noindex header or meta tag, or a robots.txt that disallows everything); the Mac app checks it in Settings → Platforms.
+- Daily Tasks: presets get their own weekdays, minutes between repos and a symbol; applying shows each repo with its start time and what it had before; ticked repos can be switched on or off, given another model or sent at once; filter All / With task / Without / No preset; a click on a preset badge ticks every repo that follows it; presets export and import as JSON.
 - Raycast extension: "Is It Live?" asks `deploys is-live` for a commit or a pull request like `#42`, per project.
 - VS Code extension: "Is This Commit Live Yet?" asks `deploys is-live` for the commit checked out in the folder, or a pull request like `#42`.
 - CLI: a missing or wrong option value (`--only` without a name, `--days x`, a `--platform` typo) is a wrong call and exits 2, as documented; state errors still exit 1.
