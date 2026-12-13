@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- CLI: `jobs` shows each job's last output and error, `agenda` the repeating jobs and the evening report, `failing`/`overdue` skip ignored projects (`failing --all`), `after-hours --project`, `trend` says what it hides, `env-check` reads Go, Rust, PHP and Java (exit 3 when incomplete), `compare` asks in parallel, `merges` uses one call a day, `worktree-deps` clones workspace folders, `besttime` handles clock changes.
+
 - CLI: project `.mcp.json` servers in `perf mcp`, `--days` checked there and in `agenda`, load-guard notifications in one language, `waiting --out` atomic, `shipped` takes the last PR number and `platform:name`, cut-off speed rounds keep their attempts, `control unsend` cannot swallow a new message, the evening report starts at real midnight.
 
 - CLI: `prs` honors a reported conflict FAIL and binary conflicts, works through a partial list, matches deny whatever the case and pushes nothing while `claude agents` is silent; `repos` counts a merge only into the default branch.
