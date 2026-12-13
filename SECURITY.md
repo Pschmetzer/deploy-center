@@ -77,14 +77,23 @@ the vendor).
 | The update feed (once a day, can be turned off; no system profile), then the zip | `deploycenter.app/appcast.xml`, `github.com` | HTTPS, see [Updates](#updates) |
 | Project icons, and the site check after a deploy (`deploys verify`, plain GETs) | each project's own domain (or the `--url` you pass) | HTTPS to `https://<domain>/` (and `--path`); icon links in that page are followed |
 | Is a host down? (a plain GET, nothing of yours) | `www.vercel-status.com`, `status.render.com`, `www.githubstatus.com` | HTTPS, from the app |
+| A deploy hook with a `statusUrl` (set with `deploys hook add --status-url`): a GET that reads the phase it reports (ready, building, failed), asked when the status is shown | that URL | `curl` over HTTPS (or `http://` to `localhost`), with the `Accept: application/json` header only |
 | Opt-in hosts, once turned on (`deploys providers enable <name>`): site lists, deploys, build logs, starts, rollbacks | `api.netlify.com`, `api.cloudflare.com`, AWS Amplify (through the `aws` CLI and your AWS profile), `api.digitalocean.com`, your own Coolify instance (`COOLIFY_URL`), `api.machines.dev` (Fly.io), `backboard.railway.com` (Railway), `api.heroku.com`, `firebasehosting.googleapis.com` (Firebase Hosting), `api.github.com` (GitHub Pages: workflow runs), `app.koyeb.com`, `api.northflank.com`, `api.deno.com` | HTTPS; each key from the keychain (`deploy-center-<name>`; for Amplify only a profile name) or the environment, on stdin |
 | A deploy hook: the POST that starts a build, with the method, headers and body you set; a header may send an environment variable you named in it (`deploys hook list` shows which, under SENDS; never a `DEPLOYS_*` setting) | the hook URL you added (`deploys hook add`) | `curl` over HTTPS (or `http://` to `localhost`); the URL from the keychain, on stdin |
+| PR upkeep (`deploys prs`, off by default): when git cannot merge the base into a conflicting pull request branch, the code of that branch | Anthropic, through the `claude` CLI with your login (`--restricted`, see below) | only after `deploys prs set autoResolve on` (or the switch in the app); it pushes only to that PR branch, and only when no conflict is left and the checks pass |
 | Claude in the app / `deploys ai` (opt-in, your own key): the masked log excerpt around the first error, or the titles of waiting commits and PRs, or diff stats and risky file names ([details](docs/CLAUDE-IN-APP.md#privacy)) | `api.anthropic.com` | `curl` over HTTPS; the key on stdin; only after you turn it on and save a key, only when you ask, with a monthly token cap |
 | Autofix: project, repo, branch, commit, deploy id and the last 60 KB of the build log, masked | `api.anthropic.com` (your routine) | `curl` over HTTPS; the token on stdin; only after you set up a routine and a token |
 | The security check (`deploys check`, the app's "Security check"): the package names and versions found in the lockfiles; the Semgrep rule set (`p/default`, downloaded, metrics off) | `api.osv.dev` (OSV-Scanner), `semgrep.dev` (rules) | the tools' own HTTPS requests from this Mac; no code of the repo and no secrets are sent; gitleaks works offline |
 | The bug scan (`deploys scan`): the repo, in a Claude Code session started on this Mac | Anthropic, through the `claude` CLI and your login | only when you start a scan |
 | A daily summary of project names and counts | the webhook you set in `DEPLOYS_NOTIFY_URL` | `integrations/notify/notify.sh`, only when you run it |
 | The agent digest: project names, commit titles and authors, PR titles, risk hints | the webhook you set, and an issue in a GitHub repo of yours | `integrations/digest/`, only when you run it (usually from your own GitHub workflow) |
+
+Pull request upkeep is the one place where Deploy Center changes code by itself, and only when you turn
+on `autoResolve` or `autoMerge` (both off by default): it merges the base branch into conflicting pull
+request branches and merges green ones. Claude Code, when used for a conflict, runs with the CLI's own
+login and `--restricted`: the repo's own Claude settings and MCP servers are ignored, and the
+environment variables of this Mac that are not needed are removed. It may change files only in that
+branch, and the push waits until no conflict is left and Claude reports the checks passed.
 
 The MCP server, the Claude Code plugin, the Raycast and VS Code extensions run on your Mac and call
 `deploys`; they send nothing on their own. The Autofix routine runs in Anthropic's cloud under your
@@ -108,7 +117,7 @@ GitHub sees the IP address and time of each download, as for any download from G
 - The Render key is stored in the macOS keychain (service `deploy-center-render`), the routine token
   under `deploy-center-routine`, the Anthropic key under `deploy-center-anthropic`, the keys of the
   opt-in hosts under `deploy-center-<name>`, each deploy hook URL under `deploy-center-hook-<name>`
-  and a Vercel token made for the iPhone under `deploy-center-phone-vercel`. All of them are read from stdin when you set them, stored through
+  a Vercel token made for the iPhone under `deploy-center-phone-vercel`, and the Vercel token from `deploys vercel set-key` under `deploy-center-vercel`. All of them are read from stdin when you set them, stored through
   `security -i` on stdin, and handed to `curl` on stdin. They are never a command-line argument
   (visible in `ps`), and never printed: not by `where`, `doctor`, `autofix status`, `--json` output
   or error messages. Prefer a key made only for this app.
@@ -116,7 +125,15 @@ GitHub sees the IP address and time of each download, as for any download from G
   item of your iCloud Keychain (`app.deploycenter.link`), end-to-end encrypted by Apple. Turning the
   switch off deletes that item on all your devices.
 - `RENDER_API_KEY` and `DEPLOYS_ROUTINE_TOKEN` in the environment take precedence (for CI). They are
-  not checked like a key typed into `set-key`, so set them only from a secret store.
+  not tested against the host before use, as `set-key` tests a key before it saves it; they are only
+  refused when they contain a quote, a backslash or a line break. Set them only from a secret store.
+- `<NAME>_CMD` (for example `RENDER_API_KEY_CMD='op read op://vault/render/key'`) is a command that prints
+  the key. It is yours, from your environment: `deploys` runs it with `bash -c` on this Mac, asks it
+  for up to 20 seconds, and uses the first line. The key is refused when it has a quote or a backslash.
+  It is asked after the variable and before the keychain.
+- Claude accounts for the PR upkeep and the other Claude calls are kept in folders under
+  `claude-profiles/` in the config folder, each one signed in once (`deploys prs claude add`), with
+  mode `700`. `deploys prs claude remove <name>` signs the folder out and deletes it.
 - While `render json` reads many services at once, the key sits in a `0600` file inside a `0700`
   `mktemp -d` folder and is removed right after.
 - `~/.config/deploys` is set to `0700` on every run. It holds the remembered repos, the team id,
@@ -155,17 +172,44 @@ Use a Vercel token made only for the phone, and a Render key you can revoke. If 
 been seen, or a device is lost, revoke the keys at Vercel, Render and GitHub; removing the link
 does not make a copied key useless.
 
-## Nothing starts a build by itself
+## What starts a build, and what runs on its own
 
 - Every start, rollback and cancel is a click in the app or a command (`deploy-changed` only with
   `--yes`). A second start of the same project within a minute is refused.
+- Some automations deploy or merge without a click, but each one is off until you switch it on:
+  scheduled deploys (`deploys schedule`, `deploys deploy-at`), the speed mode (`deploys speed on`;
+  after each round it deploys what changed and lets Autofix work on failed builds, unless
+  `deploys speed set deploy off` or `autofix off`), and PR upkeep with `autoMerge` (`deploys prs`).
+  The table below lists every launchd job Deploy Center can write, what it does and how to switch it off.
 - `deploycenter://select?project=<name>` (or `platform:name`) only shows that project in the main
   window, and `deploycenter://settings/<tab>` only opens a settings tab. Neither ticks, starts or
   rolls back anything, whatever the link says.
-- Autofix and the guard run as LaunchAgents (`app.deploycenter.autofix`, `app.deploycenter.guard`)
-  only after `deploys autofix schedule on` / `deploys guard schedule on` (or the switch in
-  Settings → Deploy for the guard and Settings → Claude for Autofix). The guard only turns
-  auto-deploy off; Autofix opens fix PRs and never merges.
+- The launchd jobs (`app.deploycenter.<name>` or `com.deploycenter.<name>` in `~/Library/LaunchAgents`) are
+  written only when you switch their job on; `deploys jobs` lists all of them with their switches. The guard only turns auto-deploy off; Autofix opens fix PRs and never merges.
+
+| Job (`app.deploycenter.`) | What it does | Switch it off |
+|---|---|---|
+| `every` | `deploy-changed --yes` every 15 min to 24 h | `deploys schedule every off` |
+| `daily` | `deploy-changed --yes` once a day | `deploys schedule off` |
+| `prepare` | gets a deploy ready every morning; starts only when set up with `--yes` | `deploys prepare off` |
+| `autoship` | deploys the projects and commit patterns set in `autoship.json` | `deploys autoship off` |
+| `speed` | parallel PR rounds, then deploy and autofix | `deploys speed off` |
+| `prs` | resolves conflicts and merges your pull requests every 5 minutes | `deploys prs schedule off` |
+| `autofix` | hands failed builds to your Claude routine (fix PRs) | `deploys autofix schedule off` |
+| `tasks` | sends your scheduled prompts to a Claude routine | `deploys tasks schedule off` |
+| `guard` | every 30 min checks that auto-deploy stays off on the hosts | `deploys guard schedule off` |
+| `nightly` | security check and bug scan on every repo, every night | `deploys nightly schedule off` |
+| `morning` | the morning report | `deploys morning schedule off` |
+| `evening` | the evening report at 20:00 | `deploys evening schedule off` |
+| `perf` | the perf agent: Mac status every minute, notifications | `deploys perf uninstall` |
+| `wake` | every 10 min: a "weiter" for stopped Claude sessions after their limit reset | `deploys desktop-sessions wake off` |
+| `settings-backup` | backs up the settings once a day | `deploys settings backup schedule off` |
+| `repos` (`com.`) | keeps the checkouts on top of `origin/main` every 30 minutes | `deploys repos schedule off` |
+| `repos-clean` (`com.`) | removes merged worktrees and branches once a week | `deploys repos clean schedule off` |
+| `rescue` (`com.`) | rescues left-behind work to draft pull requests every hour | `deploys repos rescue schedule off` |
+| `clean` (`com.`) | deletes build folders in old worktrees at 04:30 when the disk is low | `deploys clean schedule off` |
+
+Remove all of them at once as described in [UNINSTALL.md](docs/UNINSTALL.md).
 - The GitHub Action deploys only with `deploy: true`. Its inputs reach the scripts through `env:`,
   never as `${{ … }}` inside a `run:` script (a test checks this). It has no
   `pull_request_target` trigger. The examples set `permissions: contents: read` (or none) and

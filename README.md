@@ -93,6 +93,9 @@ Batching many pushes (AI agents)? [Safe deploys](docs/SAFE-DEPLOY.md): green CI 
 - Estimates what auto-deploy would cost a month, and what turning it off saved since. [How it estimates](docs/SAVINGS.md)
 - Menu bar icon with the number of PRs waiting, a notification when a deploy ends, Mac widgets, a command palette (⌘K, or ⌥⌘K from any app) and projects in Spotlight
 - Preview deploys and rollback to the previous live deploy, on the hosts that support them
+- Pull request upkeep (`deploys prs`, off by default): keeps your open PRs free of merge conflicts and merges the green ones when you turn it on; the speed mode works through a backlog in parallel. [PRS](docs/PRS.md)
+- Repo upkeep: keeps checkouts on top of `origin/main` and rescues left-behind work into draft pull requests. [Repos](docs/REPOS.md)
+- Session counter: lists the Claude Code sessions on this Mac, flags tasks that should have been bundled and idle sessions. [Local sessions](docs/LOCAL-SESSIONS.md)
 - A bash CLI, `deploys`, that does all of this without the app, also on Linux and in CI. [CLI reference](docs/CLI.md)
 - Add-ons: a GitHub Action, badges, a daily summary to a webhook, a pre-push hook, a Docker image, an MCP server, a Claude Code plugin, VS Code and Raycast extensions, an agent digest. [Integrations](integrations/)
 - Autofix: a failed build goes to a Claude Code routine that opens a fix PR. [Autofix](docs/AUTOFIX.md)
@@ -175,15 +178,14 @@ Which platform should come next? [Vote with an issue](https://github.com/Pschmet
 
 **What does it cost?** Nothing. You pay your hosts (Vercel, Render, …) for the builds you start, and fewer of them.
 
-**Does it deploy anything by itself?** No. It deploys when you press **Deploy** or run a `deploys`
-command with `--yes`. A scheduled deploy is yours to set up: [examples/](examples/).
+**Does it deploy anything by itself?** No, not unless you switch on an automation: scheduled deploys (`deploys schedule`, `deploys deploy-at`), autoship, or the speed mode, which deploys what changed after each pull request round. Otherwise it deploys when you press **Deploy** or run a `deploys` command with `--yes`. Examples for scheduled deploys: [examples/](examples/). The list of background jobs: [SECURITY.md](SECURITY.md#what-starts-a-build-and-what-runs-on-its-own).
 
 **Where is my Render key?** In your macOS keychain. It is sent only to api.render.com. It gives full
 access to your Render account.
 
 **Does the app send data anywhere?** No telemetry, no account, no server of ours. It talks to Vercel,
-Render and GitHub with your own logins, to your sites for logos and the check after a deploy, and once a
-day to deploycenter.app/appcast.xml for updates, downloaded from GitHub (Settings can turn that off). Errors go to `~/Library/Logs/DeployCenter.log` on your Mac.
+Render and GitHub with your own logins, to your sites for logos and the check after a deploy, to the public status pages of Vercel, Render and GitHub, and once a
+day to deploycenter.app/appcast.xml for updates, downloaded from GitHub (Settings can turn that off). Claude gets masked text or code only when you turn on Claude in the app, Autofix, a bug scan or pull request upkeep. [Privacy notes](SECURITY.md#what-is-sent-where). Errors go to `~/Library/Logs/DeployCenter.log` on your Mac.
 
 **GitLab or Bitbucket?** GitLab, yes: gitlab.com and self-managed, through `glab` or `GITLAB_TOKEN` ([GitLab](docs/GITLAB.md)). Bitbucket not yet.
 
