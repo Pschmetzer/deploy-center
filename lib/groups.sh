@@ -29,6 +29,7 @@ groups_print() {  # stdin: groups JSON
 groups_main() {
   local cmd="${1:-list}" name g
   [ "$#" -eq 0 ] || shift
+  json_keep "$GROUPS_FILE"
   case "$cmd" in
     list) groups_read | { if [ "${json:-0}" = 1 ]; then jq .; else groups_print; fi; } ;;
     add)

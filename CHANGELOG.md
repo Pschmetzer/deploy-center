@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CLI: a damaged settings file (project locks, watched repos, groups, `prs.json`, local-sessions, autofix limits, skipped days, allowances, wake state) is named and left as it is, never replaced by defaults; damaged project locks close instead of opening, and with a damaged `ignored.json` nothing is deployed.
 - Website: the German home page `/de/` is now a full translation of the English one (all sections, FAQ, table, JSON-LD), linked to it with hreflang and a language link in both navigation bars; the animation and copy buttons speak German there.
 - CLI: `deploys shortcuts [<word>]` prints the Mac app's keyboard shortcuts per window, read from the list behind ⌘/.
 - `deploys window next [--json]`: when the deploy window closes or opens next.
