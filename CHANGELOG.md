@@ -2,8 +2,18 @@
 
 ## Unreleased
 - Mac app: Settings > Claude has a Codex bug scan section: a "Check with Codex now" button (one repo or all), the daily switch and the findings of the newest scan.
+- Website: a guide to `deploys page-weight`, how many bytes each production home page ships and when it grew, in English and German.
+- MCP: `deploys_link_check`, `deploys_mixed_content`, `deploys_page_weight` (never saves), `deploys_runtimes`, `deploys_vulns`, `deploys_deps_drift`, `deploys_eta`, `deploys_wrapped` and `deploys_since` (always peeks, so your mark stays), all read-only.
+- Website: a guide to rotating old keys with `deploys actions-secrets` and `deploys env-age`, in English and German.
+
+- `deploys cookie-check`: Secure, HttpOnly and SameSite of the cookies the production sites set (names only, never a value); also the sixth check of `deploys site-check` and the app's "Site checks" card.
+- `deploys mixed-content`: http:// scripts, styles, images and frames on the https production sites; also the fifth check of `deploys site-check` and the app's "Site checks" card.
+- Website: a guide to `deploys unreleased`, the commits since each repo's last release or tag, in English and German.
+- Website: a guide to `deploys stale-branches`, merged and old branches to delete across repos, in English and German.
+- Website: a guide to `deploys ci-health`, flaky and red GitHub Actions workflows across repos, in English and German.
 - Website: a guide to `deploys site-check` (DNS, search engines, security headers, redirects of the production sites), in English and German. MCP: `deploys_site_check`.
 
+- `deploys link-check`: broken links on the production sites (the home page's links and the sitemap), most broken first; the command palette copies them as Markdown.
 - `deploys page-weight`: how many bytes each production home page ships (HTML, JS, CSS) and how much it grew since the last run, with the live commit; the command palette measures it.
 - MCP: `deploys_redirect_check` and `deploys_headers_check`, read-only, like the CLI commands.
 - MCP: `deploys_seo_check`, `deploys_dns_check`, `deploys_unreleased`, `deploys_ci_health`, `deploys_actions_secrets` and `deploys_stale_branches`, all read-only. A `repo` given to these, `deploys_ci_minutes` or `deploys_is_live` must be one of the projects' repos (or in `DEPLOYS_MCP_ALLOW_REPOS`), as for `deploys_ci`.
@@ -82,6 +92,7 @@
 - Website: the Changelog links in the footers go to the changelog page on the site instead of GitHub.
 - Website: every German blog post names the German feed (one did not), and its title says it is the German one.
 
+- Mac app: a time line above each day of the history and the pull requests of each deploy; the week as a picture "PRs live"; builds and their usual minutes per project in the costs, what bundling saved, a dashed month forecast; "Why more expensive?" hands the dearest projects to Claude; the guard's last run says what a re-connected project would have built; the report filtered by GitHub owner and saved as PDF each week or month into a folder (off until switched on).
 - Mac app: the deploy question shows the waiting pull requests, keeps your own "before deploying" list per project and offers "Tonight at 18:00" (`deploys deploy-at`); "Deploy up to this commit" is in the commit's menu (it asks first); the variables note opens Vercel's variables page and copies the names; waiting rows name speed mode and get a button to the rule, window or key behind the wait; the palette counts what it ticks and can clear "Recent".
 - Mac app: idle folders say when they are the sources of a project.
 - Mac app: search field over all settings; the project menu opens the local folder, Terminal or Claude there (Repo Upkeep too); left-behind work can be handed to Claude; "What's new" has "Try it"; a fourth first-start step sets up the autopilot; background jobs show their last output and error; a one-time note when the app's language differs from the Mac's.

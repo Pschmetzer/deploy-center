@@ -204,7 +204,7 @@ has "off --all: new branches too" "$(grep update-app "$CALLS")" "--no-enable-bra
 # IDEAS 40: --all alone names no app; --all in front of the app is the same as behind it.
 routes
 out="$(amp off --all 2>&1)"; rc=$?
-expect "off --all without an app: usage, nothing asked" "$rc:$(case "$out" in *"Usage: deploys amplify off <app> [--all]"*) echo usage;; esac):$(grep -c amplify "$CALLS")" "1:usage:0"
+expect "off --all without an app: usage, nothing asked" "$rc:$(case "$out" in (*"Usage: deploys amplify off <app> [--all]"*) echo usage;; esac):$(grep -c amplify "$CALLS")" "1:usage:0"
 routes "amplify list-apps . apps.json" "amplify list-branches d1shop0001 branches-shop.json" "amplify update-branch d1shop0001 update-off.json" "amplify update-app d1shop0001 update-app.json"
 out="$(amp off --all Shop 2>&1)"; rc=$?
 expect "off --all <app>: every branch too" "$rc/$(calls update-branch)" "0/2"
