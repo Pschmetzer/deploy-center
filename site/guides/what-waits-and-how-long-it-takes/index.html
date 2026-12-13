@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What waits to go live, and how long it will take · Deploy Center</title>
+<meta name="description" content="One look at what waits, what fails, speed mode and the disk in five lines, and an estimate for the waiting deploys from your median build times: deploys now and eta.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/what-waits-and-how-long-it-takes/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/what-waits-and-how-long-it-takes/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/was-wartet-und-wie-lange-es-dauert/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/what-waits-and-how-long-it-takes/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="What waits to go live, and how long it will take · Deploy Center">
+<meta property="og:description" content="One look at what waits, what fails, speed mode and the disk in five lines, and an estimate for the waiting deploys from your median build times: deploys now and eta.">
+<meta property="og:url" content="https://deploycenter.app/guides/what-waits-and-how-long-it-takes/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="What waits to go live, and how long it will take · Deploy Center">
+<meta name="twitter:description" content="One look at what waits, what fails, speed mode and the disk in five lines, and an estimate for the waiting deploys from your median build times: deploys now and eta.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "What waits to go live, and how long it will take",
+  "description": "One look at what waits, what fails, speed mode and the disk in five lines, and an estimate for the waiting deploys from your median build times: deploys now and eta.",
+  "url": "https://deploycenter.app/guides/what-waits-and-how-long-it-takes/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/what-waits-and-how-long-it-takes/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-13",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does now or eta start a deploy?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. Both only read. Nothing starts without a click or a command with --yes."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "How accurate is the estimate?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "It is the median of the last 90 days (--days) per project, so one slow build does not skew it. A big change can still take longer."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Can a script use it?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Yes. Both answer with --json; now is also a quick line for a status bar or a prompt."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "What waits and how long",
+    "item": "https://deploycenter.app/guides/what-waits-and-how-long-it-takes/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "What waits to go live, and how long it will take",
+  "description": "One look at what waits, what fails, speed mode and the disk in five lines, and an estimate for the waiting deploys from your median build times: deploys now and eta.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "One look",
+    "url": "https://deploycenter.app/guides/what-waits-and-how-long-it-takes/#now"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "How long it takes",
+    "url": "https://deploycenter.app/guides/what-waits-and-how-long-it-takes/#eta"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Two times, not one",
+    "url": "https://deploycenter.app/guides/what-waits-and-how-long-it-takes/#why"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Then",
+    "url": "https://deploycenter.app/guides/what-waits-and-how-long-it-takes/#next"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>What waits to go live, and how long the deploys will take</h1>
+<p class="answer"><code>deploys now</code> answers in five lines: how many projects and commits wait, what fails, whether speed mode is on, the free disk, and the next command to run. <code>deploys eta</code> estimates how long the waiting deploys take, from the median build time of each project in the journal: one after the other, and all at once as <code>deploy-changed</code> starts them. Both only read.</p>
+<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/was-wartet-und-wie-lange-es-dauert/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="now">1. One look</h2>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys now
+deploys now --json</code></pre>
+<p>The answer (made-up names):</p>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Waiting: 3 projects, 7 commits (shop-web, docs-web, shop-api)
+Failing: 0
+Speed:   off
+Disk:    84 GB free
+Next:    deploys changed --why</code></pre>
+<p>When something fails, the next command is <code>deploys logs</code> for it; when only something waits, <code>deploys changed --why</code> says why each project waits.</p>
+<h2 id="eta">2. How long it takes</h2>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys eta                      # what deploys changed lists
+deploys eta shop-web shop-api    # only these, offline
+deploys eta --days 30</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">Deploying 3 project(s):
+  vercel/shop-web  ≈ 2.4 min  (median of 31 builds)
+  vercel/docs-web  ≈ 48 s  (median of 12 builds)
+  render/shop-api  ≈ 4.1 min  (median of 9 builds)
+One after the other ≈ 7.3 min; all at once ≈ 4.1 min (a host may queue builds past its parallel limit).</code></pre>
+<p>Without names it takes what <code>deploys changed</code> lists, which asks your hosts and GitHub; with names it stays offline. A project without a timed build counts with the median of the others and is marked.</p>
+<h2 id="why">3. Two times, not one</h2>
+<p>All at once is the slowest build, because <code>deploy-changed</code> starts them together. Your host may still queue builds past its limit of parallel builds, so the real time lies between the two. Build times come from the journal, which the Mac app writes as deploys end.</p>
+<h2 id="next">4. Then</h2>
+<p>Start them: <code>deploys deploy-changed</code> shows the list and starts nothing without <code>--yes</code>. Why a project is not live: <a href="/guides/why-is-my-project-not-live/">why is my project not live?</a> Builds that got slower: <a href="/guides/slow-builds-and-build-times/">slow builds and build times</a>.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Does now or eta start a deploy?</summary><p>No. Both only read. Nothing starts without a click or a command with <code>--yes</code>.</p></details>
+  <details><summary>How accurate is the estimate?</summary><p>It is the median of the last 90 days (<code>--days</code>) per project, so one slow build does not skew it. A big change can still take longer.</p></details>
+  <details><summary>Can a script use it?</summary><p>Yes. Both answer with <code>--json</code>; <code>now</code> is also a quick line for a status bar or a prompt.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/why-is-my-project-not-live/">Why is my project not live?</a></li>
+  <li><a href="/guides/slow-builds-and-build-times/">Slow builds and build times</a></li>
+  <li><a href="/guides/deploy-queue/">The deploy queue</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>
