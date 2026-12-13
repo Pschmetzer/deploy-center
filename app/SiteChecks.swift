@@ -1,6 +1,6 @@
-// Deploy Center — Site checks: nine reads of the production sites in one card of Settings → Platforms. "Check all"
+// Deploy Center — Site checks: ten reads of the production sites in one card of Settings → Platforms. "Check all"
 // runs `deploys dns-check`, `seo-check`, `headers-check`, `redirect-check`, `mixed-content`, `cookie-check`,
-// `cache-check`, `compress-check` and `meta-check` side by side (each with --exit-zero, so a problem is an answer, not a failure) and lists what needs a look; `deploys site-check` is the same in the
+// `cache-check`, `compress-check`, `meta-check` and `tls-check` side by side (each with --exit-zero, so a problem is an answer, not a failure) and lists what needs a look; `deploys site-check` is the same in the
 // terminal. Nothing is changed.
 
 import SwiftUI
@@ -71,6 +71,12 @@ struct SiteCheckResult: Equatable, Identifiable {
                         failed: r == nil)
     }
 
+    static func tls(_ r: TLSCheckReport?) -> SiteCheckResult {
+        SiteCheckResult(id: "tls", title: "TLS", summary: r?.summary ?? failedText("tls-check"),
+                        rows: (r?.sites ?? []).filter { !$0.problems.isEmpty }.map { Row(title: $0.project, detail: TLSCheckReport.line($0), warn: true) },
+                        failed: r == nil)
+    }
+
     static func failedText(_ cmd: String) -> String {
         L("Could not check. In the terminal: deploys \(cmd)", "Ließ sich nicht prüfen. Im Terminal: deploys \(cmd)")
     }
@@ -84,8 +90,8 @@ struct SiteChecksCard: View {
         Section(L("Site checks", "Seiten-Checks")) {
             HStack {
                 Text(results.isEmpty
-                     ? L("DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression and head tags of the production sites, in one go.",
-                         "DNS, Suchmaschinen, Sicherheits-Header, Weiterleitungen, gemischte Inhalte, Cookies, Caching, Komprimierung und Head-Tags der Produktionsseiten, in einem Rutsch.")
+                     ? L("DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression, head tags and TLS of the production sites, in one go.",
+                         "DNS, Suchmaschinen, Sicherheits-Header, Weiterleitungen, gemischte Inhalte, Cookies, Caching, Komprimierung, Head-Tags und TLS der Produktionsseiten, in einem Rutsch.")
                      : L("\(results.reduce(0) { $0 + $1.rows.count }) things to look at.", "\(results.reduce(0) { $0 + $1.rows.count }) Dinge zum Ansehen."))
                     .font(.callout).foregroundStyle(results.isEmpty ? .secondary : .primary)
                 Spacer()
@@ -119,6 +125,7 @@ struct SiteChecksCard: View {
         async let cache = Tool.run(["cache-check", "--json", "--exit-zero"], timeout: 240)
         async let compression = Tool.run(["compress-check", "--json", "--exit-zero"], timeout: 240)
         async let meta = Tool.run(["meta-check", "--json", "--exit-zero"], timeout: 180)
+        async let tls = Tool.run(["tls-check", "--json", "--exit-zero"], timeout: 180)
         results = [
             .dns(DNSCheckReport.parse(try? await dns)),
             .seo(SEOCheckReport.parse(try? await seo)),
@@ -129,6 +136,7 @@ struct SiteChecksCard: View {
             .cache(CacheCheckReport.parse(try? await cache)),
             .compression(CompressCheckReport.parse(try? await compression)),
             .meta(MetaCheckReport.parse(try? await meta)),
+            .tls(TLSCheckReport.parse(try? await tls)),
         ]
         checking = false
     }
