@@ -65,7 +65,7 @@ func paletteOrder(query: String, entries: [(id: String, texts: [String])], recen
 enum PaletteAction: String, CaseIterable {
     case deployChanged, reload, stopAll, journal, settings, costs, logSearch
     case selectChanged, clearSelection, toggleFilter, showAll, demoMode, failedOnly
-    case connectPlatform, shortcuts, firstStart, sampleProjects, previewLinks, reviewQueue, dora, depsDrift, staleBranches, ciHealth, unreleased, pageWeight, clearRecent
+    case connectPlatform, shortcuts, firstStart, sampleProjects, previewLinks, reviewQueue, dora, depsDrift, staleBranches, ciHealth, unreleased, pageWeight, linkCheck, clearRecent
 }
 enum PaletteVerb: String, CaseIterable {
     case deploy, log, open, dashboard, rollback, notes, preview, pin, hide, show
@@ -146,6 +146,7 @@ enum PaletteCommands {
         add(.reviewQueue, "Copy the review queue (Markdown)", "Review-Liste kopieren (Markdown)", "checklist")
         add(.dora, "Copy the DORA metrics (Markdown)", "DORA-Kennzahlen kopieren (Markdown)", "gauge")
         add(.depsDrift, "Copy the dependency drift (Markdown)", "Abhängigkeits-Drift kopieren (Markdown)", "shippingbox")
+        add(.linkCheck, "Copy broken links of the sites (Markdown)", "Kaputte Links der Seiten kopieren (Markdown)", "link.badge.plus")
         add(.pageWeight, "Measure the page weight of the sites", "Seitengewicht der Seiten messen", "scalemass")
         add(.unreleased, "Copy what is unreleased (Markdown)", "Unveröffentlichtes kopieren (Markdown)", "tag")
         add(.ciHealth, "Copy the CI health (Markdown)", "CI-Zustand kopieren (Markdown)", "stethoscope")
@@ -672,6 +673,7 @@ struct CommandPaletteHost: ViewModifier {
             case .ciHealth: Task { await CIHealth.copy(store) }
             case .unreleased: Task { await Unreleased.copy(store) }
             case .pageWeight: Task { await PageWeight.measure(store) }
+            case .linkCheck: Task { await LinkCheck.copy(store) }
             case .demoMode:
                 let d = UserDefaults.standard
                 d.set(!d.bool(forKey: "demoMode"), forKey: "demoMode")
