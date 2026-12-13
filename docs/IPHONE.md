@@ -53,8 +53,8 @@ build …" on a running deploy opens the app, which asks for Face ID exactly as 
 - **Notifications.** A background refresh says when something new waits or a build failed, per project ("Notifications
   for this project"). The note has "Mute for today" and, for a waiting project, "Deploy with Face ID", which opens the
   app and asks for Face ID there.
-- **Widgets.** "Deploy Center" (what waits) and "Failed deploys" on the home screen; on iOS 18 controls for Control Center, the
-  lock screen and the Action button: what waits, "Failed deploys" and "Project state" for one project you choose. Widgets
+- **Widgets.** "Deploy Center" (what waits), "Deploy Center, filtered" (one platform, or only failed deploys), "Failed deploys" and "Open outages" on the home screen; on iOS 18 controls for Control Center, the
+  lock screen and the Action button: what waits, "Failed deploys", "Project state" for one project you choose, and "Refresh now". Widgets
   hold no keys. A waiting project in the widget has a deploy button that only opens the app's question for it; the
   deploy starts after a tap there and Face ID.
 - **Siri and Shortcuts.** "What waits in Deploy Center", "Failed deploys in Deploy Center" and "Live today in Deploy
