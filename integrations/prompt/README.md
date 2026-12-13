@@ -81,6 +81,21 @@ Polybar (`type = custom/script`, `exec = ~/.local/bin/deploys-prompt.sh`, `inter
 (`command=~/.local/bin/deploys-prompt.sh`, `interval=60`) take the plain segment. `DEPLOYS_LANG=de` gives the Waybar
 tooltip in German.
 
+## SketchyBar (macOS)
+
+`sketchybar-deploys.sh` is a [SketchyBar](https://felixkratz.github.io/SketchyBar/) plugin built on the same cache: the
+counts as the item's label, red when something failed, yellow while something builds, blue when only commits wait. The
+item hides itself while everything is live. Copy it next to `deploys-prompt.sh` (it looks there first, then on PATH).
+
+```bash
+# ~/.config/sketchybar/sketchybarrc
+sketchybar --add item deploys right \
+           --set deploys update_freq=60 script="$HOME/.local/bin/sketchybar-deploys.sh" \
+                         click_script="open -a 'Deploy Center'"
+```
+
+The colours are yours to set; see Settings below.
+
 ## Settings
 
 | Variable | What it does |
@@ -89,6 +104,8 @@ tooltip in German.
 | `DEPLOYS_PROMPT_TTL` | Seconds before the cache counts as old and a refresh starts. Default 300. |
 | `DEPLOYS_PROMPT_DIR` | Where the cache (`prompt.json`) lives. Default `${XDG_CACHE_HOME:-~/.cache}/deploy-center`. |
 | `DEPLOYS_LANG` | `de`: the `--waybar` tooltip in German. |
+| `DEPLOYS_SKETCHYBAR_COLOR_FAILED`, `DEPLOYS_SKETCHYBAR_COLOR_BUILDING`, `DEPLOYS_SKETCHYBAR_COLOR_WAITING` | The SketchyBar label colours as `0xAARRGGBB`. Default red, yellow and blue. |
+| `DEPLOYS_PROMPT_SCRIPT` | The `deploys-prompt.sh` the SketchyBar plugin runs. Default: the one next to it, then on PATH. |
 
 The cache holds only the three counts and the time; no project names. A refresh that cannot read the projects writes
 nothing, so the prompt keeps the last counts and tries again at the next prompt. Two prompts at once start one refresh

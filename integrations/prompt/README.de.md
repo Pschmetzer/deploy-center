@@ -82,6 +82,22 @@ Polybar (`type = custom/script`, `exec = ~/.local/bin/deploys-prompt.sh`, `inter
 (`command=~/.local/bin/deploys-prompt.sh`, `interval=60`) nehmen den einfachen Baustein. Mit `DEPLOYS_LANG=de` ist der
 Tooltip in Waybar deutsch.
 
+## SketchyBar (macOS)
+
+`sketchybar-deploys.sh` ist ein Plugin für [SketchyBar](https://felixkratz.github.io/SketchyBar/) auf demselben Cache:
+die Zahlen als Beschriftung des Eintrags, rot, wenn etwas fehlschlug, gelb, solange etwas baut, blau, wenn nur Commits
+warten. Solange alles live ist, blendet sich der Eintrag aus. Leg die Datei neben `deploys-prompt.sh` (dort sucht
+es zuerst, dann im PATH).
+
+```bash
+# ~/.config/sketchybar/sketchybarrc
+sketchybar --add item deploys right \
+           --set deploys update_freq=60 script="$HOME/.local/bin/sketchybar-deploys.sh" \
+                         click_script="open -a 'Deploy Center'"
+```
+
+Die Farben kannst du selbst setzen, siehe Einstellungen unten.
+
 ## Einstellungen
 
 | Variable | Was sie tut |
@@ -90,6 +106,8 @@ Tooltip in Waybar deutsch.
 | `DEPLOYS_PROMPT_TTL` | Sekunden, nach denen der Cache als alt gilt und eine Aktualisierung startet. Standard 300. |
 | `DEPLOYS_PROMPT_DIR` | Wo der Cache (`prompt.json`) liegt. Standard `${XDG_CACHE_HOME:-~/.cache}/deploy-center`. |
 | `DEPLOYS_LANG` | `de`: der Tooltip von `--waybar` auf Deutsch. |
+| `DEPLOYS_SKETCHYBAR_COLOR_FAILED`, `DEPLOYS_SKETCHYBAR_COLOR_BUILDING`, `DEPLOYS_SKETCHYBAR_COLOR_WAITING` | Die Farben der SketchyBar-Beschriftung als `0xAARRGGBB`. Standard: rot, gelb und blau. |
+| `DEPLOYS_PROMPT_SCRIPT` | Das `deploys-prompt.sh`, das das SketchyBar-Plugin aufruft. Standard: das daneben, dann das im PATH. |
 
 Der Cache enthält nur die drei Zahlen und die Zeit, keine Projektnamen. Eine Aktualisierung, die die Projekte nicht
 lesen kann, schreibt nichts: Der Prompt behält die letzten Zahlen und versucht es beim nächsten Prompt wieder. Zwei
