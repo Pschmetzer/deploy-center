@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Claude Code plugin (safety): the deploy gate now asks before every `deploys` command that changes something (`netlify cancel`, `autodeploy-on`, `autoship run --yes`, `verify`, `prs run --yes` ...), also behind `$HOME/...` or the app's path. A dry-run flag silences it only where the CLI honours it.
+- Website: a guide to preview links for a pull request, the review queue and stale previews, in English and German.
 - Website: a guide to `deploys cost-per-pr`, "What each pull request costs in build minutes", in English and German.
 
 - `deploys ci-minutes`: how many minutes GitHub Actions ran for your projects' repos, per repo and workflow, the most first (optionally in dollars with `--price`); the Mac app checks it in the Costs sheet.
