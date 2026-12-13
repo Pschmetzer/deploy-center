@@ -2,6 +2,8 @@
 
 Die deutsche Fassung von [README.md](README.md).
 
+Eine Anleitung mit Beispielen: [Deploy-Status in JetBrains-IDEs und Zed](https://deploycenter.app/de/anleitungen/deploy-status-in-jetbrains-ides-und-zed/).
+
 Was baut, fehlschlug und wartet, warum ein Projekt nicht live ist, sein Build-Log und „ist dieser Commit schon live?“,
 aus den Menüs des Editors: ein Werkzeugsatz für die External Tools der JetBrains-IDEs (IntelliJ IDEA, WebStorm, PyCharm,
 GoLand, PhpStorm, RubyMine, Rider, CLion) und Tasks für Zed. Beide rufen `deploys-ide.sh` auf, eine kleine Hülle um die
