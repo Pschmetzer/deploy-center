@@ -27,7 +27,7 @@ Status: **PR** = umgesetzt, **offen** = noch nicht.
 
 13. `deploys calendar --help` (ebenso `changelog`, `checklist`, `lint`, `whatsnew`) sagt „No help for“. Beleg: Schleife über `deploys more --json`, je `--help`. Status: PR (`fix/cli33-help-extras`).
 14. Tab-Vervollständigung bietet für `history` die Schalter `--days --limit` an, die es nicht gibt, und kennt `--failed`, `--grep`, `--repo`, `--open` nicht. Beleg: `lib/completion.sh`, `flags_table`. Status: PR (`fix/cli33-completion`).
-15. `deploys window nxt` (Tippfehler) zeigt still den Stand von jetzt, Exit 0. Beleg: `./deploys window nxt`. Status: offen.
+15. `deploys window nxt` (Tippfehler) zeigt still den Stand von jetzt, Exit 0. Beleg: `./deploys window nxt`. Status: PR (`fix/cli33-window-typo`).
 16. Tab-Vervollständigung kennt nach `window` die Wörter `next` und `test` nicht. Beleg: `subs_table` in `lib/completion.sh`. Status: PR (`fix/cli33-completion`).
 17. MCP `deploys_history`: Parameter `failed`. Beleg: Schema kennt nur `project` und `count`. Status: offen.
 18. MCP `deploys_logs`: Parameter `grep`. Beleg: Schema ohne `grep`. Status: offen.
