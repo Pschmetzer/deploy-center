@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app: session search `failed>N`; history by 7 or 30 days with a total and Copy as Markdown; a note while notifications are quiet; Copy in ⌘/.
 - Mac app, sessions: the window has a History button (ended sessions per folder) and shows failed tool calls; quiet hours for session notifications in Settings; the "Mac load" widget names stuck, asking and waiting sessions.
 - CLI: `control history --days N`, `--csv` and a total line under `--summary`; `control list --failed`; `shortcuts --markdown`.
 - CLI: a damaged `oncall.json`, `owners.json`, `team-budgets.json` or `snoozed.json` is no longer overwritten; `oncall clear` keeps a copy; `settings export` carries slo, oncall, zones, merges, prs, speed and disk settings and `lint` checks more files; `perf install --yes` without flags keeps what was on.

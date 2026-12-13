@@ -134,6 +134,32 @@ enum SessionControlText {
         return t
     }
 
+    /// All folders of the history added up (IDEEN-33 7).
+    static func historyTotal(_ rows: [ControlHistoryRow]) -> ControlHistoryRow {
+        ControlHistoryRow(folder: L("Total", "Summe"), sessions: rows.reduce(0) { $0 + $1.sessions }, runS: rows.reduce(0) { $0 + $1.runS },
+                          tools: rows.reduce(0) { $0 + $1.tools }, failures: rows.reduce(0) { $0 + $1.failures })
+    }
+    /// The history as a Markdown list with the total last, for a ticket or a chat (IDEEN-33 7).
+    static func historyMarkdown(_ rows: [ControlHistoryRow], demo: Bool) -> String {
+        (rows.map { "- **\(demo ? Demo.mask($0.folder) : $0.folder)**: \(historyText($0))" }
+            + ["- **\(L("Total", "Summe"))**: \(historyText(historyTotal(rows)))"]).joined(separator: "\n")
+    }
+    /// `deploys control history` for the chosen time (IDEEN-33 6): 0 is everything the history keeps.
+    static func historyArgs(days: Int) -> [String] {
+        ["control", "history", "--summary", "--json"] + (days > 0 ? ["--days", String(days)] : ["--last", "500"])
+    }
+    /// "Notifications quiet until 07:00" while the sessions' or the app's quiet hours hold them back (IDEEN-33 8).
+    static func quietNote(_ d: UserDefaults = .standard, now: Date = Date(), calendar: Calendar = .current,
+                          env: [String: String] = ProcessInfo.processInfo.environment) -> String? {
+        let own = quietHours(d, env: env), app = (from: d.integer(forKey: "quietFrom"), to: d.integer(forKey: "quietTo"))
+        let hour = calendar.component(.hour, from: now)
+        let ends = [own, app].filter { Notify.quiet(hour: hour, from: $0.from, to: $0.to) }.map(\.to)
+        // Both quiet: the one that ends later counts.
+        guard let to = ends.max(by: { ($0 - hour + 24) % 24 < ($1 - hour + 24) % 24 }) else { return nil }
+        let t = String(format: "%02d:00", to)
+        return L("Notifications quiet until \(t)", "Mitteilungen still bis \(t)")
+    }
+
     static let quietFromKey = "sessionControlQuietFrom", quietToKey = "sessionControlQuietTo"
     /// "22-7" as `DEPLOYS_CONTROL_QUIET` writes it; anything else is no quiet time.
     static func parseQuiet(_ s: String?) -> (from: Int, to: Int)? {
@@ -855,6 +881,7 @@ enum SessionControlText {
             // `steps>50` and `cpu>100` (IDEEN-32 1): more than the number; a word that is no number is plain text.
             if let n = numberToken(w, "steps>") { return { ($0.tools ?? 0) > n } }
             if let n = numberToken(w, "cpu>") { return { ($0.cpu ?? 0) > n } }
+            if let n = numberToken(w, "failed>") { return { ($0.failures ?? 0) > n } }
             // `dir:shop` (IDEEN-30 2): only the folder as shown (masked in demo mode), a part is enough.
             if w.hasPrefix("dir:") {
                 let part = String(w.dropFirst(4))
@@ -1482,8 +1509,8 @@ final class SessionControlStore: ObservableObject {
     }
 
     /// The ended sessions per folder (IDEEN-23 control 11); only reads.
-    func history() async -> Result<[ControlHistoryRow], Error> {
-        do { return .success(try await Tool.json(["control", "history", "--summary", "--json"], as: [ControlHistoryRow].self, timeout: 30)) }
+    func history(days: Int) async -> Result<[ControlHistoryRow], Error> {
+        do { return .success(try await Tool.json(SessionControlText.historyArgs(days: days), as: [ControlHistoryRow].self, timeout: 30)) }
         catch { return .failure(error) }
     }
 
@@ -1551,6 +1578,7 @@ struct SessionControlView: View {
     @State private var showHistory = false
     @State private var historyRows: [ControlHistoryRow]?
     @State private var historyError: String?
+    @State private var historyDays = 0
     @State private var limitLines: [String]?
     @State private var limitsError: String?
     /// The sheet for one message to all waiting sessions (IDEEN-21 4).
@@ -1655,6 +1683,11 @@ struct SessionControlView: View {
                         .controlSize(.small)
                         .help(L("One message to every waiting session; asks first and names them", "Eine Nachricht an jede wartende Sitzung; fragt vorher und nennt sie"))
                 }
+                TimelineView(.periodic(from: .now, by: 60)) { ctx in
+                    if let q = SessionControlText.quietNote(now: ctx.date) {
+                        Label(q, systemImage: "moon").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 Button { Task { await store.refresh() } } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless).keyboardShortcut("r")
                     .help(L("Read the sessions now (⌘R); otherwise every 5 seconds while this window is open", "Sitzungen jetzt lesen (⌘R); sonst alle 5 Sekunden, solange dieses Fenster offen ist"))
@@ -1750,8 +1783,8 @@ struct SessionControlView: View {
                         // Esc empties the search (IDEEN-26 8), as in the main window's list.
                         .onExitCommand { if EscapeClear.applies(search: search, onlyChanged: false) { search = "" } }
                         .onSubmit { recentSearches = SessionControlText.rememberSearch(search, history: recentSearches) }
-                        .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking, is:quiet, is:heavy, is:unread, is:long and is:bash test the state, steps>50 and cpu>100 the figures, is:named, is:pinned and is:muted what is kept here; tool:bash the last step, dir:shop only the folder",
-                                "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking, is:quiet, is:heavy, is:unread, is:long und is:bash prüfen den Zustand, steps>50 und cpu>100 die Zahlen, is:named, is:pinned und is:muted das hier Gemerkte; tool:bash den letzten Schritt, dir:shop nur den Ordner"))
+                        .help(L("⌘F; every word must appear; is:stuck, is:waiting, is:working, is:asking, is:quiet, is:heavy, is:unread, is:long and is:bash test the state, steps>50, cpu>100 and failed>3 the figures, is:named, is:pinned and is:muted what is kept here; tool:bash the last step, dir:shop only the folder",
+                                "⌘F; jedes Wort muss vorkommen; is:stuck, is:waiting, is:working, is:asking, is:quiet, is:heavy, is:unread, is:long und is:bash prüfen den Zustand, steps>50, cpu>100 und failed>3 die Zahlen, is:named, is:pinned und is:muted das hier Gemerkte; tool:bash den letzten Schritt, dir:shop nur den Ordner"))
                     if !recentSearches.isEmpty {
                         Menu {
                             ForEach(SessionControlText.searchList(recentSearches), id: \.self) { q in Button(q) { search = q } }
@@ -2082,7 +2115,16 @@ struct SessionControlView: View {
 
     private var historySheet: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(L("Ended sessions per folder", "Beendete Sitzungen je Ordner")).font(.headline)
+            HStack {
+                Text(L("Ended sessions per folder", "Beendete Sitzungen je Ordner")).font(.headline)
+                Spacer()
+                Picker(L("Time", "Zeitraum"), selection: $historyDays) {
+                    Text(L("7 days", "7 Tage")).tag(7)
+                    Text(L("30 days", "30 Tage")).tag(30)
+                    Text(L("All", "Alles")).tag(0)
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+            }
             if let e = historyError {
                 Text(e).foregroundStyle(.secondary)
             } else if let rows = historyRows {
@@ -2105,11 +2147,27 @@ struct SessionControlView: View {
                 ProgressView().controlSize(.small)
             }
             Spacer(minLength: 0)
-            HStack { Spacer(); Button(L("Close", "Schließen")) { showHistory = false }.keyboardShortcut(.cancelAction) }
+            if let rows = historyRows, !rows.isEmpty {
+                Divider()
+                HStack {
+                    Text(L("Total", "Summe")).bold()
+                    Spacer(minLength: 12)
+                    Text(SessionControlText.historyText(SessionControlText.historyTotal(rows))).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            HStack {
+                Button(L("Copy as Markdown", "Als Markdown kopieren")) {
+                    Pasteboard.copy(SessionControlText.historyMarkdown(historyRows ?? [], demo: Demo.on))
+                }
+                .disabled(historyRows?.isEmpty ?? true)
+                Spacer()
+                Button(L("Close", "Schließen")) { showHistory = false }.keyboardShortcut(.cancelAction)
+            }
         }
         .padding(20).frame(width: 460, height: 360)
-        .task {
-            switch await store.history() {
+        .task(id: historyDays) {
+            historyRows = nil; historyError = nil
+            switch await store.history(days: historyDays) {
             case .success(let r): historyRows = r
             case .failure(let e): historyError = LogTools.maskSecrets(e.localizedDescription)
             }
