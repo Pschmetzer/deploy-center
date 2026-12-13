@@ -679,6 +679,27 @@ export function parseSiteCheck(v: unknown): SiteChecks | null {
       rows: bad.map((s) => ({ title: scStr(s.project), detail: scStrs(s.problems).join("; ") })),
     };
   });
+  add("notfound", "Missing pages", "notfound-check", (x) => {
+    const bad = scList(x.sites).filter((s) => scStrs(s.problems).length > 0);
+    return {
+      summary: scNum(x.problems)
+        ? `${plural(bad.length || scNum(x.problems), "site")} not answering 404`
+        : "A missing page answers 404",
+      rows: bad.map((s) => ({ title: scStr(s.project), detail: scStrs(s.problems).join("; ") })),
+    };
+  });
+  add("securitytxt", "security.txt", "security-txt", (x) => {
+    const bad = scList(x.sites).filter((s) => scStrs(s.problems).length > 0);
+    const missing = scNum(x.missing);
+    return {
+      summary: scNum(x.problems)
+        ? `${plural(scNum(x.problems), "thing")} to fix`
+        : missing
+          ? `Valid where there is one; ${plural(missing, "site")} without`
+          : "Valid on every site",
+      rows: bad.map((s) => ({ title: scStr(s.project), detail: scStrs(s.problems).join("; ") })),
+    };
+  });
   // A check a newer CLI adds: its name and how many problems it counts.
   const known = new Set([...checks.map((c) => c.id), "problems", "failed"]);
   for (const id of Object.keys(o).filter((k) => !known.has(k))) {

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `deploys notfound-check` and `deploys security-txt` in MCP (`deploys_notfound_check`, `deploys_security_txt`), Raycast and VS Code (two more rows in the site checks), the site-check guide and the home page.
 - `deploys pr-size`: how big the pull requests behind your builds are (S/M/L/XL) and how often each size's builds failed; also a card in the Costs sheet.
 - MCP: `deploys_why_not_live`, `deploys_changelog`, `deploys_now`, `deploys_whatsnew`, `deploys_prs_usage`, `deploys_repo_match`, `deploys_jobs`, `deploys_evening` (the saved report) and `deploys_checklist`, all read-only.
 

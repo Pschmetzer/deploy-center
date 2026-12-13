@@ -485,7 +485,16 @@ test("parseSiteCheck: what needs a look per check; a check that did not run; sum
       ],
       problems: 1,
     },
-    problems: 5,
+    notfound: {
+      sites: [{ project: "vercel:shop-web", problems: ["a missing page answers 200: a soft 404"], notes: [] }],
+      problems: 1,
+    },
+    securitytxt: {
+      sites: [{ project: "vercel:shop-web", problems: [], notes: ["no security.txt"] }],
+      problems: 0,
+      missing: 1,
+    },
+    problems: 6,
     failed: ["mixed-content"],
   })!;
   assert.deepEqual(
@@ -501,6 +510,8 @@ test("parseSiteCheck: what needs a look per check; a check that did not run; sum
       "compression:true:1",
       "meta:true:1",
       "tls:true:1",
+      "notfound:true:1",
+      "securitytxt:true:0",
     ],
   );
   assert.equal(s.checks[0].rows[0].detail, "Points at netlify, not vercel");
@@ -513,8 +524,10 @@ test("parseSiteCheck: what needs a look per check; a check that did not run; sum
   assert.equal(s.checks[7].rows[0].detail, "2 files sent uncompressed");
   assert.equal(s.checks[8].rows[0].detail, "no viewport");
   assert.equal(s.checks[9].summary, "1 site accepting TLS 1.0 or 1.1");
-  assert.equal(siteCheckSummary(s), "Site checks: 5 things to look at (1 could not run)");
-  assert.match(siteCheckMarkdown(s), /^## Site checks: 5 things/);
+  assert.equal(s.checks[10].summary, "1 site not answering 404");
+  assert.equal(s.checks[11].summary, "Valid where there is one; 1 site without");
+  assert.equal(siteCheckSummary(s), "Site checks: 6 things to look at (1 could not run)");
+  assert.match(siteCheckMarkdown(s), /^## Site checks: 6 things/);
   assert.match(siteCheckMarkdown(s), /\n {2}- shop\.example: Points at netlify, not vercel/);
   const old = parseSiteCheck({
     dns: { domains: [], problems: 0 },
