@@ -17,7 +17,10 @@ SHIP_PR_DEF='def shippr: [(.commits // [])[] | (.commit.message // "" | split("\
     | if ($l[0] | test("^Merge pull request #[0-9]+")) then
         {n: ($l[0] | capture("#(?<n>[0-9]+)").n | tonumber), title: ([$l[1:][] | select(test("\\S"))][0] // $l[0])}
       elif ($l[0] | test("\\(#[0-9]+\\)")) then
-        {n: ($l[0] | capture("\\(#(?<n>[0-9]+)\\)").n | tonumber), title: ($l[0] | sub("\\s*\\(#[0-9]+\\)"; ""))}
+        # the last (#n): a revert names the reverted pull request first
+        ([$l[0] | scan("\\(#([0-9]+)\\)") | .[0]] | last) as $n
+        | ($l[0] | split("(#\($n))")) as $parts
+        | {n: ($n | tonumber), title: (($parts[0:-1] | join("(#\($n))") | sub("\\s+$"; "")) + $parts[-1])}
       else empty end
     | .title |= (gsub("^\\s+|\\s+$"; "") | .[0:200])] | reverse | unique_by(.n) | sort_by(-.n) | .[0:200];'
 # shellcheck disable=SC2090
@@ -77,7 +80,8 @@ shipped_from() {
     [split("\n")[] | select(length > 0) | (try fromjson catch null) | select(type == "object" and (.prs | type) == "array")
       | select(.result != "failed" and .result != "cancelled" and .result != "skipped")
       | . as $e | (try (.at | fromdateiso8601) catch null) as $t | select($t != null and $t > $now - $days * 86400 and $t <= $now + 60)
-      | select($project == "" or ((.name // "") | tostring) == $project)
+      | select($project == "" or ((.name // "") | tostring) == $project
+          or "\(.platform // ""):\(.name // "")" == $project or "\(.platform // "")/\(.name // "")" == $project)
       | {at, t:$t, platform:(.platform // ""), name:(.name // ""), result, repo:(.repo // null), fromSha:(.fromSha // null),
          sha:(.sha // null), deployId:(.deployId // null), prsPartial:(.prsPartial // false), prs:[.prs[] | {n, title}]}]
     | sort_by(-.t) | {days:$days, deploys:map(del(.t)), prs:(map(.prs | length) | add // 0)}'

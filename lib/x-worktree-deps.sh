@@ -42,12 +42,13 @@ wtdeps_locks_match() {  # wtdeps_locks_match <worktree> <main>
 }
 
 # Clones <main>/node_modules to <worktree>/node_modules (it must not be there). Temp name first; nothing half made stays.
-wtdeps_clone() {  # wtdeps_clone <main> <worktree>
+wtdeps_clone() (  # wtdeps_clone <main> <worktree>; its own shell, so a stop removes the half-made copy
   local tmp="$2/.node_modules.dc-clone.$$"
+  trap 'rm -rf -- "$tmp"' EXIT; trap 'exit 130' INT TERM HUP
   rm -rf -- "$tmp"
   if "${DEPLOYS_WTDEPS_CP:-cp}" -c -R "$1/node_modules" "$tmp" 2>/dev/null && mv "$tmp" "$2/node_modules"; then return 0; fi
-  rm -rf -- "$tmp"; return 1
-}
+  return 1
+)
 
 # One worktree: "<action>\t<text>" with action cloned, skipped or failed.
 wtdeps_one() {

@@ -110,7 +110,8 @@ x_evening_main() {
   log_rotate DeployCenter-evening
   now="${DEPLOYS_NOW:-$(date +%s)}"
   if [ -n "$hours" ]; then since=$((now - 10#$hours * 3600))
-  else since=$((now - 10#$(date -r "$now" +%H 2>/dev/null || date -d "@$now" +%H) * 3600 - 10#$(date -r "$now" +%M 2>/dev/null || date -d "@$now" +%M) * 60 - 10#$(date -r "$now" +%S 2>/dev/null || date -d "@$now" +%S))); fi
+  # Midnight itself, not "now minus the clock": on the days the clocks change that is an hour off.
+  else since="$(date -j -r "$now" -v0H -v0M -v0S +%s 2>/dev/null || date -d "$(date -d "@$now" +%Y-%m-%d) 00:00" +%s)"; fi
   if [ "$offline" = 0 ]; then
     # Each read may fail on its own (no gh, signed out, rate limit): the report still comes, with what is known.
     gh="$("$SELF" merges --days 1 --json 2>/dev/null </dev/null)" || gh=""
