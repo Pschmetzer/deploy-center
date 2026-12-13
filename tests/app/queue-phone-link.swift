@@ -65,7 +65,7 @@ import AppKit
 
     // Review fixes: one summary line, window.json never overwritten unread, hover hold per toast.
     expect("waiting summary: projects and PRs", waitingSummary(Store.Waiting(projects: 7, commits: 9, prs: 44, openPRs: 0), saved: 41),
-           L("7 projects · 44 PRs merged, not live yet · \(usd0(41)) saved", "7 Projekte · 44 PRs gemergt, noch nicht live · \(usd0(41)) gespart"))
+           L("7 projects · 44 PRs waiting · \(usd0(41)) saved", "7 Projekte · 44 PRs warten · \(usd0(41)) gespart"))
     expect("waiting summary: one project, no PRs", waitingSummary(Store.Waiting(projects: 1, commits: 2, prs: 0, openPRs: 0), saved: nil),
            L("1 project waiting", "1 Projekt wartet"))
     expect("window.json with a typo is not written over", DeployWindowConfig.unreadable(Data("{\"deny\": [".utf8)), true)
