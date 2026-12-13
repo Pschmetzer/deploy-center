@@ -369,7 +369,7 @@ netlify_json() {
 # netlify_on <site>|--all [--dry-run]: take our build hook away again. The ignore rule lives in the repo's
 # netlify.toml, which only you can change: the step is named.
 # shellcheck source=../lib/onmany.sh
-declare -F on_many >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+declare -F on_many >/dev/null || [ ! -f "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh" ] || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
 netlify_on() { on_many netlify "Netlify" netlify_on_one "$(jq -r 'keys[]' "$(netlify_hooks_file)" 2>/dev/null)" "$@"; }
 netlify_on_one() {
   local site="$1" id rec hook repo ref base rule

@@ -340,7 +340,7 @@ coolify_off_one() {
 
 # coolify_on <app>: put back what coolify_off found (not part of the contract).
 # shellcheck source=../lib/onmany.sh
-declare -F on_many >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+declare -F on_many >/dev/null || [ ! -f "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh" ] || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
 coolify_on() { on_many coolify "Coolify" coolify_on_one "$(jq -r 'keys[]' "$(coolify_off_file)" 2>/dev/null)" "$@"; }
 coolify_on_one() {
   local app="$1" id rec body

@@ -362,6 +362,8 @@ vercel_start() {
     sha="$(team_gate vercel "$target" "$(jq -r --arg p "$target" '.[$p] | if .type == "gitlab" or (.org | not) then "" else "\(.org)/\(.repo)" end' <<< "$repos")" \
       "$(jq -r --arg p "$target" '.[$p].ref // "main"' <<< "$repos")" "$sha")" || exit 1
   fi
+  # `deploy --ref <branch>`: that branch instead of the remembered one.
+  [ -z "${DEPLOYS_REF:-}" ] || repos="$(jq -c --arg p "$target" --arg r "$DEPLOYS_REF" '.[$p].ref = $r' <<< "$repos")"
   # FEA-042: a production build of a given commit must be on the remembered branch, not on a
   # fork or another branch (its code would go live under the project's name).
   [ -n "$preview" ] || [ -z "$sha" ] || vercel_sha_on_ref "$target" "$repos" "$sha" || exit 1

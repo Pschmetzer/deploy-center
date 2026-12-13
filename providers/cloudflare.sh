@@ -370,7 +370,7 @@ cloudflare_off_one() {
 
 # The settings from before `off`, or both on when none were kept.
 # shellcheck source=../lib/onmany.sh
-declare -F on_many >/dev/null || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+declare -F on_many >/dev/null || [ ! -f "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh" ] || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
 cloudflare_on() { on_many cloudflare "Cloudflare" cloudflare_on_one "$(cf_state | jq -r '.off // {} | keys[]' 2>/dev/null)" "$@"; }
 cloudflare_on_one() {
   local p="$1" prev
