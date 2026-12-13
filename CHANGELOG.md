@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Website: the integrations on the home page link to their docs pages, and the Alfred line no longer claims it deploys (it is read-only).
+- CLI: `scan start --findings` without a check id is a wrong call instead of a scan without the findings; `disk dupes` names `--clone [--yes]` in its usage line. The text check compares interpolations at any depth and says how many `L(…)` calls it cannot read.
 - `deploys repo-match`: which of your GitHub repos a project without a Git source most likely deploys from, by name (`--all` for every such project); the Mac app's "Link … to a repo" sheet shows the best matches as buttons.
 - Website: `llms.txt` lists every docs page (36 were missing: the CLI reference, troubleshooting, the newer hosts, the integrations) and the German docs; the sitemap has the 15 German docs pages that were missing.
 - `deploys since`: what happened since you last looked (deploys, failures, rollbacks, notes, what fails now), offline from the journal; `--peek` looks without moving the mark. The Mac app says it once as a toast when you come back after 8 hours.
