@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to `deploys disk`, freeing disk space on a developer Mac and what comes back, in English and German.
 - Website: a guide to `deploys slo`, a goal for how many deploys work, in English and German.
 - Website: a guide to `deploys oncall`, `claim`, `ack` and `handover`, an on-call rota and a handover for deploys, in English and German.
 - Website: a guide to `deploys buildtimes` and `deploys slowbuilds`, how long builds take and which got slower, in English and German.
