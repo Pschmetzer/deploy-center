@@ -193,6 +193,13 @@ export async function loadProjects(run: Runner, timeoutMs: number): Promise<Load
   };
 }
 
+/** `status --json --no-github` alone: every project's newest state, for following a build. Null when it cannot be read. */
+export async function loadStates(run: Runner, timeoutMs: number): Promise<Project[] | null> {
+  const r = await run(["status", "--json", "--no-github"], timeoutMs);
+  const status = parseArray(r.stdout);
+  return status ? mergeProjects([], status) : null;
+}
+
 /** `deploys plan --json`: what the next deploy would cost (an estimate). Null when it cannot be read. */
 export async function loadPlanTotal(run: Runner, timeoutMs: number): Promise<PlanTotal | null> {
   const r = await run(["plan", "--json"], timeoutMs);

@@ -265,6 +265,8 @@ struct PRsSettingsSection: View {
 /// used and when it resets; red when it is at its limit or signed out. A click opens the details with a button to sign
 /// in to another account (the next pass uses it).
 enum ClaudeLimitText {
+    /// The checked use is older than 30 minutes (or was never checked).
+    static func stale(_ at: Double?, now: Double) -> Bool { guard let at, at > 0 else { return true }; return now - at > 1800 }
     static func window(_ key: String) -> String {
         switch key {
         case "five_hour": return L("5 hours", "5 Stunden")
@@ -311,6 +313,7 @@ enum ClaudeLimitText {
     @Published private(set) var info: PRsReport.Claude?
     @Published private(set) var checking = false
     private var timer: Timer?
+    private var lastAutoProbe: Double = 0
     func start() {
         guard timer == nil else { return }
         Task { await load(probe: false) }
@@ -323,6 +326,12 @@ enum ClaudeLimitText {
         defer { if probe { checking = false } }
         if let c = try? await Tool.json(["prs", "claude", "--json"] + (probe ? [] : ["--cached"]), as: PRsReport.Claude.self, timeout: probe ? 120 : 20) {
             info = c
+            // The cached use is only renewed when a pass asks Claude; with no pass for a while it stayed at an old value
+            // (0 % for hours). Older than 30 minutes: ask again once.
+            let now = Date().timeIntervalSince1970
+            if !probe, !checking, now - lastAutoProbe > 1800, ClaudeLimitText.stale(c.checkedAt, now: now) {
+                lastAutoProbe = now; await load(probe: true)
+            }
         }
     }
 }
@@ -464,7 +473,8 @@ struct PRsCloudSetup: View {
             }
             HStack {
                 SecureField(L("API token", "API-Token"), text: $token, prompt: Text("sk-ant-…"))
-                Button(L("Save", "Speichern")) { Task { await call(["prs", "cloud", "set-token"], stdin: token.trimmingCharacters(in: .whitespacesAndNewlines)); token = "" } }
+                // Kept when saving failed, so it can be tried again without pasting anew.
+                Button(L("Save", "Speichern")) { Task { if await call(["prs", "cloud", "set-token"], stdin: token.trimmingCharacters(in: .whitespacesAndNewlines)) { token = "" } } }
                     .disabled(!token.hasPrefix("sk-ant-"))
                 if status?.token == true { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel(L("Saved", "Gespeichert")) }
             }
@@ -480,12 +490,16 @@ struct PRsCloudSetup: View {
     private func reload() async {
         if let d = try? await Tool.run(["prs", "cloud", "status", "--json"], timeout: 20) { status = try? JSONDecoder().decode(Status.self, from: d) }
     }
-    private func call(_ args: [String], stdin: String? = nil) async {
+    @discardableResult
+    private func call(_ args: [String], stdin: String? = nil) async -> Bool {
+        var ok = false
         do {
             let out = try await Tool.run(args, stdin: stdin, timeout: 20)
             note = String(decoding: out, as: UTF8.self).split(separator: "\n").last.map(String.init)
+            ok = true
         } catch { note = (error as? ToolError)?.message ?? error.localizedDescription }
         await reload()
+        return ok
     }
     private func copyPrompt() async {
         guard let d = try? await Tool.run(["prs", "cloud", "prompt"], timeout: 10), let t = String(data: d, encoding: .utf8), !t.isEmpty else {
