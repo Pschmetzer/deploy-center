@@ -35,7 +35,7 @@ Entfällt: Firebase Hosting deployt nicht bei Push. `deploys firebase autodeploy
 deploys firebase deploy <site> --yes
 ```
 
-Das veröffentlicht die neueste fertige Version der Site, die **neuer als die live laufende** ist (nach einem Zurückrollen die Version, von der du kamst). Gibt es nichts Neueres, lehnt es ab und schickt nichts. Die Deploy-ID ist die Release-ID; `deploys firebase status <site> <release id>` verfolgt sie. `--sha`, `--preview` und `--no-cache` werden abgelehnt: Vorschau-Kanäle legst du mit `firebase hosting:channel:deploy` an.
+Das veröffentlicht die neueste fertige Version der Site, die **neuer als die live laufende** ist (nach einem Zurückrollen die Version, von der du kamst), und nur eine, die auf dieser Site schon einmal live war: Eine Version, die nur ein Vorschau-Kanal bekam, geht nie live. Gibt es nichts Neueres, lehnt es ab und schickt nichts. Die Deploy-ID ist die Release-ID; `deploys firebase status <site> <release id>` verfolgt sie. `--sha`, `--preview` und `--no-cache` werden abgelehnt: Vorschau-Kanäle legst du mit `firebase hosting:channel:deploy` an.
 
 ```bash
 deploys firebase rollback <site> --yes

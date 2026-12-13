@@ -78,7 +78,8 @@ digitalocean_http() {  # <method> <url> <body> <key> <fix>
   local HTTP_AUTH="Authorization: Bearer $4" HTTP_FIX="$5"
   e="$(mktemp)"
   ( http_call DigitalOcean "$1" "$2" "$3" ) 2>"$e" || rc=$?
-  [ "$rc" = 0 ] || sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2
+  # On success its stderr is dropped, except the DEPLOYS_HTTP_TRACE lines (--debug) asked for.
+  if [ "$rc" = 0 ]; then [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2; else sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
   rm -f "$e"; return "$rc"
 }
 
@@ -584,6 +585,8 @@ digitalocean_set_key() {
 digitalocean_doctor() {
   local src="missing" ok=false err="" n=null specs h rl=null
   if [ -n "${DIGITALOCEAN_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${DIGITALOCEAN_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$DIGITALOCEAN_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ "$src" != missing ]; then
     h="$(mktemp)"

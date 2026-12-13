@@ -103,7 +103,8 @@ coolify_http() {  # <method> <url> <body> <key> <fix>
   local HTTP_AUTH="Authorization: Bearer $4" HTTP_FIX="$5"
   e="$(mktemp)"
   ( http_call Coolify "$1" "$2" "$3" ) 2>"$e" || rc=$?
-  [ "$rc" = 0 ] || sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2
+  # On success its stderr is dropped, except the DEPLOYS_HTTP_TRACE lines (--debug) asked for.
+  if [ "$rc" = 0 ]; then [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2; else sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
   rm -f "$e"; return "$rc"
 }
 
@@ -183,7 +184,8 @@ COOLIFY_JQ='
     elif . == "finished" then "ready"
     elif . == "failed" then "failed"
     elif test("^cancel") then "canceled"
-    else "building" end;
+    elif . == "in_progress" then "building"
+    else null end;
   # owner/repo for GitHub (the GitHub App stores it short), null for other hosts and image apps.
   def repo_of: (.git_repository // "") as $r
     | if (.build_pack // "") == "dockerimage" or $r == "" then null
@@ -629,6 +631,8 @@ coolify_doctor() {
   elif [ -f "$(coolify_config_dir)/coolify.json" ] && jq -e '.url' "$(coolify_config_dir)/coolify.json" >/dev/null 2>&1; then usrc="file"; fi
   base="$(coolify_base 2>/dev/null)" || base=""
   if [ -n "${COOLIFY_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${COOLIFY_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$COOLIFY_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ -n "$base" ] && [ "$src" != missing ]; then
     e="$(mktemp)"; h="$(mktemp)"

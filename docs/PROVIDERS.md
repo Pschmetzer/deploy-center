@@ -237,10 +237,10 @@ Not every platform lets an API start a build from a commit. The providers for su
 | `fly` | a restart of the started machines on their current image | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
 | `railway` | `serviceInstanceRedeploy` of the newest deployment | `--sha`, `--preview`, `--no-cache`, `off` |
 | `heroku` | a restart of the dynos (a deploy id is a release id; `status` also looks at the dynos) | `--sha`, `--preview`, `--no-cache`, `off`, `cancel` |
-| `firebase` | releasing the newest finished version that is newer than the live one | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `logs` |
+| `firebase` | releasing the newest finished version that is newer than the live one and was live before | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `logs` |
 | `koyeb` | a redeploy of the service with its current definition | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
 | `northflank` | a build of the service's branch (or `--sha`); an image-only service has no build | `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
-| `deno` | a redeploy of the newest deployment as production | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
+| `deno` | a redeploy of the newest deployment of the production branch as production | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
 | `ghpages` | a `workflow_dispatch` of the site's workflow on its branch | `--sha`, `--preview`, `--no-cache`, `off`, `rollback`, `logs` |
 
 A GraphQL API (Railway) has one URL for every call, so `tests/fixtures/railway/POST_graphql_v2.json`

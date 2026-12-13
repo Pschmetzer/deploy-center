@@ -50,6 +50,13 @@ R429=/deploys RA=7 lib 'render_json' > "$tmp/list.json"
 # Eight run at once, so more than one may see the 429: every wait is the 7 s asked for.
 expect "the list's parallel reads wait for Retry-After too" "$(grep '^sleep' "$CALLS" | sort -u):$(jq -r 'map(select(.fetchError != null)) | length' "$tmp/list.json")" "sleep 7:0"
 
+# --- a service without deploys: the contract's none line ---
+expect "latest: no deploy is none, none" "$(lib 'render_latest srv-b')" "$(printf 'none\t\tnone')"
+
+# --- a keychain key with a quote never reaches curl's config ---
+out="$(lib 'unset RENDER_API_KEY; security() { printf "%s\n" "ab\"c"; }; render_call GET /services/srv-a')"; rc=$?
+expect "a key with a quote is refused before curl" "$rc:$(grep -c '^curl' "$CALLS"):$(grep -c 'cannot be in a key' "$tmp/err")" "1:0:1"
+
 # --- PRV-033: names are kept for a minute ---
 rm -f "$tmp/config/render-names.json"
 lib 'render_id_of web; render_id_of web' > "$tmp/ids"

@@ -58,6 +58,11 @@ rm -rf "$tmp/fx"; cp -R tests/fixtures "$tmp/fx"; export FIXTURES="$tmp/fx"
 jq -c '.versions |= map(select(.name | endswith("aaa111")))' <(head -n 1 tests/fixtures/firebase/GET_v1beta1_sites_alpha_versions_pageSize_25.json) | { cat; echo 200; } > "$tmp/fx/firebase/GET_v1beta1_sites_alpha_versions_pageSize_25.json"
 : > "$CALLS"
 expect "deploy: no newer version is refused, no POST" "$( (firebase_deploy_json alpha) 2>&1 | grep -c 'nothing to roll forward'):$(grep -c '^curl POST' "$CALLS")" "1:0"
+# A newer finished version that only a preview channel got is never put live.
+jq -c '.versions += [{"name":"sites/alpha/versions/ggg777","status":"FINALIZED","createTime":"2026-03-09T08:00:00Z"}]' <(head -n 1 tests/fixtures/firebase/GET_v1beta1_sites_alpha_versions_pageSize_25.json) | { cat; echo 200; } > "$tmp/fx/firebase/GET_v1beta1_sites_alpha_versions_pageSize_25.json"
+: > "$CALLS"
+firebase_deploy_json alpha >/dev/null 2>&1
+expect "deploy: a preview channel's newer version is skipped (IDEAS 29)" "$(grep '^curl POST' "$CALLS" | sed 's/.*versionName=//')" "sites/alpha/versions/bbb222"
 export FIXTURES="$PWD/tests/fixtures"
 
 # previews: the preview channels (both pages), newest first, without the live channel

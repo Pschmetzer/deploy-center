@@ -51,7 +51,8 @@ deno_call() {
   local HTTP_AUTH="Authorization: Bearer $k" HTTP_FIX="$fix"
   e="$(mktemp)"
   ( http_call "Deno Deploy" "$1" "$DENO_API$2" "${3:-}" ) 2>"$e" || rc=$?
-  [ "$rc" = 0 ] || sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2
+  # On success its stderr is dropped, except the DEPLOYS_HTTP_TRACE lines (--debug) asked for.
+  if [ "$rc" = 0 ]; then [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2; else sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
   rm -f "$e"; return "$rc"
 }
 
@@ -163,7 +164,7 @@ deno_cancel() { die "Deno Deploy cannot cancel a deployment from here"; }
 deno_rollback() { die "Deno Deploy cannot roll back from here: promote an earlier deployment in the dashboard"; }
 deno_logs() { die "Deno Deploy cannot show build logs from here: open the deployment in the dashboard"; }
 
-# deno_deploy_json <project>: redeploy the newest deployment as production.
+# deno_deploy_json <project>: redeploy the newest deployment of the production branch as production.
 deno_deploy_json() {
   local p="${1:-}" ds newest lock="" out
   shift || true
@@ -179,8 +180,18 @@ deno_deploy_json() {
   deno_valid "$p" || die "Deno Deploy: \"$p\" is not a project name"
   if declare -F start_lock >/dev/null; then lock="$(start_lock "deno-$p")" || exit 1; fi
   ds="$(deno_deployments "$p")" || { rm -f "$lock"; die "Deno Deploy: could not read the deployments of $p"; }
-  newest="$(printf '%s' "$ds" | jq -r '.[0].id // empty')"
-  [ -n "$newest" ] || { rm -f "$lock"; die "Deno Deploy: $p has no deployment to redeploy"; }
+  # Only a deployment of the production branch goes to production, never a preview branch's. Deno's
+  # API does not name that branch: "branches" in deno.json ({"branches":{"<project>":"live"}}), else
+  # main, else master. A deployment without a branch (deployctl) counts.
+  local f br=""; f="$(deno_config_dir)/deno.json"
+  [ ! -f "$f" ] || br="$(jq -r --arg p "$p" '.branches[$p] // empty' "$f" 2>/dev/null)" || br=""
+  [ -n "$br" ] || br="$(printf '%s' "$ds" | jq -r '[.[].relatedCommit.branch // empty] as $b | if ($b | index("main")) then "main" elif ($b | index("master")) then "master" else "main" end')"
+  newest="$(printf '%s' "$ds" | jq -r --arg b "$br" '[.[] | select((.relatedCommit.branch // null) == null or .relatedCommit.branch == $b)][0].id // empty')"
+  if [ -z "$newest" ]; then
+    rm -f "$lock"
+    [ "$(printf '%s' "$ds" | jq 'length')" != 0 ] || die "Deno Deploy: $p has no deployment to redeploy"
+    die "Deno Deploy: $p has no deployment of its production branch $br, only of other branches. If production is another branch: {\"branches\":{\"$p\":\"<branch>\"}} in $f"
+  fi
   deno_valid_id "$newest" || { rm -f "$lock"; die "Deno Deploy: odd deployment id \"$newest\""; }
   if ! out="$(deno_call POST "/deployments/$newest/redeploy" '{"production":true}' 2>&1)"; then
     rm -f "$lock"; die "Deno Deploy: redeploying $p failed: $out"
@@ -239,6 +250,8 @@ deno_doctor() {
   local src="missing" ok=false err="" n=null e org=""
   org="$(deno_org 2>/dev/null)" || org=""
   if [ -n "${DENO_DEPLOY_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${DENO_DEPLOY_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$DENO_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ "$src" != missing ] && [ -n "$org" ]; then
     e="$(mktemp)"

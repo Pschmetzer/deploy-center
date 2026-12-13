@@ -267,7 +267,10 @@ amp_set_auto() {
 # amplify_off <project> [--all]: auto-build off for the production branch; --all also for every
 # other branch and for branches Amplify creates later.
 amplify_off() {
-  local p="$1" all="${2:-}" branches cur got others b
+  local p="${1:-}" all="${2:-}" branches cur got others b
+  # --all in front (off --all <app>) is the same; --all alone names no app.
+  if [ "$p" = --all ]; then p="$all"; all=--all; fi
+  case "$p" in ""|-*) die "Usage: deploys amplify off <app> [--all]" ;; esac
   amp_resolve "$p"
   branches="$(amp_branches "$AMP_APP")" || exit 1
   cur="$(echo "$branches" | jq -r --arg b "$AMP_BRANCH" '.[] | select(.branchName == $b) | .enableAutoBuild')"

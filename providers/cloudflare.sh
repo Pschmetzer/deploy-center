@@ -57,7 +57,15 @@ declare -F start_lock >/dev/null || start_lock() {
 
 # ---------- state: account id, remembered settings, the self-test ----------
 
-cf_state() { [ -s "$CLOUDFLARE_STATE" ] && cat "$CLOUDFLARE_STATE" || echo '{}'; }
+# Not a JSON object (cut off, edited by hand): every jq on it would fail with a riddle. Kept as .bak
+# (it holds what `off` remembered) and started again, as Netlify does with its hooks file.
+cf_state() {
+  if [ -s "$CLOUDFLARE_STATE" ] && ! jq -e 'type == "object"' "$CLOUDFLARE_STATE" >/dev/null 2>&1; then
+    mv -f "$CLOUDFLARE_STATE" "$CLOUDFLARE_STATE.bak" 2>/dev/null && chmod 600 "$CLOUDFLARE_STATE.bak" \
+      && echo "Cloudflare: $CLOUDFLARE_STATE was not readable; kept as $CLOUDFLARE_STATE.bak and started again. The account id and what autodeploy-off remembered are in the .bak." >&2
+  fi
+  [ -s "$CLOUDFLARE_STATE" ] && cat "$CLOUDFLARE_STATE" || echo '{}'
+}
 # cf_state_set <jq filter> [jq args...]: change the state file in one step.
 cf_state_set() {
   local f="$1" tmp; shift
@@ -101,6 +109,7 @@ cloudflare_key() {
 }
 cf_key_source() {
   if [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then echo environment
+  elif [ -n "${CLOUDFLARE_API_TOKEN_CMD:-}" ]; then echo command
   elif security find-generic-password -a "$USER" -s "$CLOUDFLARE_KEYCHAIN" -w >/dev/null 2>&1; then echo keychain
   else echo none; fi
 }
@@ -478,7 +487,15 @@ cloudflare_history() {
     | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tENV\tTOOK\tBRANCH\n'; cat) | table
 }
 
-cloudflare_cancel() { die "Cloudflare Pages cannot cancel a deployment from here: it has no documented way. Stop it in the dashboard: $(cloudflare_url "$1" --dashboard)"; }
+# The dashboard link without asking the API: the remembered account, else Cloudflare's own
+# "/:account/" placeholder (the dashboard picks the account).
+cloudflare_cancel() {
+  local acct="${CLOUDFLARE_ACCOUNT_ID:-}"
+  [ -n "$acct" ] || acct="$(cf_state | jq -r '.accountId // empty' 2>/dev/null)" || acct=""
+  case "$acct" in ""|*[!A-Za-z0-9]*) acct="" ;; esac
+  if [ -n "$acct" ]; then acct="https://dash.cloudflare.com/$acct/pages/view/$1"; else acct="https://dash.cloudflare.com/?to=/:account/pages/view/$1"; fi
+  die "Cloudflare Pages cannot cancel a deployment from here: it has no documented way. Stop it in the dashboard: $acct"
+}
 
 # cloudflare_rollback <project> [<id>]: production back to <id>, or to the newest good one before live.
 # cloudflare_rollback_target <project>: the deployment a rollback goes back to (reads only), as
@@ -559,12 +576,16 @@ cloudflare_doctor() {
   fi
   cf_state | jq -c --arg src "$src" --argjson valid "$valid" --arg acct "$acct" --arg asrc "$asrc" --arg tg "${DEPLOYS_CLOUDFLARE_TOGGLE:-}" --argjson st "$(cf_selftests)" \
     --argjson exp "${exp:-null}" --argjson rl "${rl:-null}" '
-    {provider:"cloudflare", tokenSource:$src, tokenValid:$valid,
+    # deployWhileOff from the per-project self-tests that still count (cf_selftests), not the last one ever run.
+    ([$st | to_entries[] | select(.value.result == "verified") | .key]) as $ok
+    | ([$st | to_entries[] | select(.value.result == "failed") | .key]) as $bad
+    | {provider:"cloudflare", tokenSource:$src, tokenValid:$valid,
      account:(if $acct == "" then null else $acct end), accountSource:$asrc,
-     deployWhileOff:(.selftest.result // "unverified"), selftest:(.selftest // null), selftests:$st,
+     deployWhileOff:(if ($bad | length) > 0 then "failed" elif ($ok | length) > 0 then "verified" else "unverified" end),
+     selftest:(.selftest // null), selftests:$st,
      toggleFallback:($tg == "1"), togglesOpen:((.toggling // {}) | keys), expiresAt:$exp, rateLimit:$rl,
-     note:(if (.selftest.result // "unverified") == "verified" then "a deploy builds while push-deploys are off (self-test passed for \(.selftest.project // "one project"); each project needs its own)"
-           elif .selftest.result == "failed" then "Cloudflare skipped the self-test build: deploy needs --toggle"
+     note:(if ($bad | length) > 0 then "Cloudflare skipped the self-test build for \($bad | join(", ")): deploy needs --toggle there"
+           elif ($ok | length) > 0 then "a deploy builds while push-deploys are off (self-test passed for \($ok | join(", ")); each project needs its own)"
            else "unverified: run deploys cloudflare selftest <project> --yes" end)}'
 }
 

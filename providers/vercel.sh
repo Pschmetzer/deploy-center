@@ -84,6 +84,9 @@ vercel_token() {
   vercel_token_load; printf '%s' "$_VERCEL_TOKEN_KC"
 }
 # vercel_cli <args>: the vercel CLI with the token (when there is one) in its environment only.
+# A project name as a query value (@uri): a name with & or # must not cut the query.
+vuri() { jq -rn --arg s "$1" '$s | @uri'; }
+
 vercel_cli() {
   # An explicit VERCEL_TOKEN wins, and then the keychain is not asked at all.
   local t="${VERCEL_TOKEN:-}"; [ -n "$t" ] || { vercel_token_load; t="$_VERCEL_TOKEN_KC"; }
@@ -325,7 +328,7 @@ vercel_sha_on_ref() {
 
 # The id of a project's newest deploy, "none" without one, nothing when the list cannot be read.
 vercel_newest_id() {
-  vercel_call "/v6/deployments?app=$1&limit=1" 2>/dev/null | jq -r 'if (.deployments | type) == "array" then (.deployments[0] | .uid // .id // "none") else empty end' 2>/dev/null || true
+  vercel_call "/v6/deployments?app=$(vuri "$1")&limit=1" 2>/dev/null | jq -r 'if (.deployments | type) == "array" then (.deployments[0] | .uid // .id // "none") else empty end' 2>/dev/null || true
 }
 
 vercel_start() {
@@ -431,7 +434,7 @@ vercel_json() {
      domain:$domain,
      url:(($domain // .targets.production.alias[0]?) // null | if . then "https://\(.)" else null end),
      dashboardUrl:null,
-     lastAt:((.targets.production.createdAt // 0) / 1000 | floor),
+     lastAt:(.targets.production.createdAt // null | if . then (. / 1000 | floor) else null end),
      lastState:(.targets.production.readyState // null),
      lastSha:(.targets.production.meta // {} | vsha),
      lastMsg:(.targets.production.meta // {} | vmsg | if . then split("\n")[0] else null end),
@@ -474,15 +477,15 @@ vercel_status() {
 # The newest deployment of a project: production, or any target with --preview. "none" if there is none.
 vercel_latest() {
   local tgt="&target=production"; [ "${2:-}" = --preview ] && tgt=""
-  vercel_call "/v6/deployments?app=$1&limit=1$tgt" \
-    | jq -r "$VERCEL_PHASE"'(.deployments[0] // {uid:"none"}) | "\(.uid)\t\(.state | vphase // "")\t\(.state // "?")"'
+  vercel_call "/v6/deployments?app=$(vuri "$1")&limit=1$tgt" \
+    | jq -r "$VERCEL_PHASE"'.deployments[0] // null | if . == null then "none\t\tnone" else "\(.uid)\t\(.state | vphase // "")\t\(.state // "?")" end'
 }
 
 # vercel_cli_previews <project>: the newest preview deployment per pull request (per branch when
 # no PR is named): [{id, pr, branch, url, state, phase, at}]. Vercel does not say whether the PR is
 # still open; the list is what the newest 50 deployments hold.
 vercel_cli_previews() {
-  vercel_call "/v6/deployments?app=${1:?project}&limit=50" | jq "$VERCEL_PHASE$VERCEL_META"'[.deployments[]?
+  vercel_call "/v6/deployments?app=$(vuri "${1:?project}")&limit=50" | jq "$VERCEL_PHASE$VERCEL_META"'[.deployments[]?
       | select((.target // "preview") != "production")
       | {id:.uid, pr:(.meta.githubPrId // .meta.gitlabMergeRequestId // null), branch:(.meta.githubCommitRef // .meta.gitlabCommitRef // null),
          url:(if .url then "https://\(.url)" else null end), state, phase:(.state | vphase), at:((.created // 0) / 1000 | floor)}]
@@ -555,7 +558,7 @@ vercel_logs() {
   local p="$1" n="${2:-80}" d="${3:-}"
   # jq's .[-0:] is the whole array: 0 lines must not print the whole log.
   case "$n" in ''|*[!0-9]*|0) die "lines must be a number, 1 or more";; esac
-  [ -n "$d" ] || d="$(vercel_call "/v6/deployments?app=$p&limit=1&target=production" | jq -r '.deployments[0].uid // empty')"
+  [ -n "$d" ] || d="$(vercel_call "/v6/deployments?app=$(vuri "$p")&limit=1&target=production" | jq -r '.deployments[0].uid // empty')"
   [ -n "$d" ] || die "No deployment of $p"
   case "$d" in *[!A-Za-z0-9_-]*) die "Vercel: \"$d\" is not a deployment id" ;; esac
   vercel_call "/v3/deployments/$d/events?builds=1&direction=backward&limit=2000" \
@@ -596,8 +599,9 @@ vercel_doctor() {
   # Each vercel run is a Node start of a second or so: without the CLI, none.
   if type -P vercel >/dev/null 2>&1; then
     cli=true
-    vercel api --help >/dev/null 2>&1 && vapi=true
-    vercel_cli whoami </dev/null >/dev/null 2>&1 && vlogin=true
+    # vercel_run: with the CLI time limit, so a hanging CLI cannot block doctor.
+    vercel_run api --help </dev/null >/dev/null 2>&1 && vapi=true
+    vercel_run whoami </dev/null >/dev/null 2>&1 && vlogin=true
   fi
   printf '{"vercelCli":%s,"vercelApi":%s,"vercelLoggedIn":%s}\n' "$cli" "$vapi" "$vlogin"
 }
@@ -610,7 +614,7 @@ vercel_where() {
 
 # The last n deploys: when, target, state, commit, source, build time.
 vercel_history() {
-  vercel_call "/v6/deployments?app=$1&limit=$2" | jq -r "$VERCEL_META"'.deployments[]
+  vercel_call "/v6/deployments?app=$(vuri "$1")&limit=$2" | jq -r "$VERCEL_META"'.deployments[]
     | [(.created/1000 | strftime("%Y-%m-%d %H:%M")), (.target // "preview"), .state,
        (((.meta // {} | vsha) // "")[0:7]), (.source // ""),
        (if .ready and .buildingAt then "\(((.ready - .buildingAt)/1000) | floor)s" else "" end),
@@ -673,7 +677,7 @@ vercel_cli_team() {
   for a in "$@"; do case "$a" in --no-check) chk="" ;; *) id="$a" ;; esac; done
   if [ -n "$id" ]; then
     valid_team "$id" || die "A team id has letters, digits, _ and - only"
-    if [ -n "$chk" ]; then vercel api "/v2/teams/$id" >/dev/null 2>&1 || die "Vercel does not know team $id here (or could not be asked). Check the id (vercel teams ls), or keep it unchecked: deploys vercel team $id --no-check"; fi
+    if [ -n "$chk" ]; then vercel_api_raw "/v2/teams/$id" >/dev/null 2>&1 || die "Vercel does not know team $id here (or could not be asked). Check the id (vercel teams ls), or keep it unchecked: deploys vercel team $id --no-check"; fi
     printf '%s' "$id" > "$CONFIG_DIR/vercel-team"; echo "Vercel team set to $id"
   else vercel_team; echo; fi
 }

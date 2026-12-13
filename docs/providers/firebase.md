@@ -35,7 +35,7 @@ Not applicable: Firebase Hosting does not deploy on push. `deploys firebase auto
 deploys firebase deploy <site> --yes
 ```
 
-This releases the newest finished version of the site that is **newer than the live one** (after a rollback, the version you came from). With nothing newer it refuses and sends nothing. The deploy id is the release id; `deploys firebase status <site> <release id>` follows it. `--sha`, `--preview` and `--no-cache` are refused: preview channels are made with `firebase hosting:channel:deploy`.
+This releases the newest finished version of the site that is **newer than the live one** (after a rollback, the version you came from), and only one that was live on this site before: a version that only a preview channel got is never put live. With nothing newer it refuses and sends nothing. The deploy id is the release id; `deploys firebase status <site> <release id>` follows it. `--sha`, `--preview` and `--no-cache` are refused: preview channels are made with `firebase hosting:channel:deploy`.
 
 ```bash
 deploys firebase rollback <site> --yes

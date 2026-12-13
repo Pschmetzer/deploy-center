@@ -158,6 +158,8 @@ expect "off --rule-added: gh not asked" "$(calls '^gh api repos/me/blog/contents
 rule() { printf '%b' "$1" | netlify_rule_in_build && echo yes || echo no; }
 expect "rule: our line in [build]" "$(rule '[build]\n  command = "x"\n  ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]"\n')" yes
 expect "rule: the same line under a context does not count" "$(rule '[build]\n  command = "x"\n[context.deploy-preview]\n  ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]"\n')" no
+expect "rule: comments after the header and the rule still count (IDEAS 45)" "$(rule '[build] # site\n  ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]" # deploy center\n')" yes
+expect "rule: a commented-out rule does not count" "$(rule '[build]\n  # ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]"\n')" no
 expect "rule: a reversed test does not count" "$(rule '[build]\n  ignore = "[ -n \\"$INCOMING_HOOK_TITLE\\" ]"\n')" no
 # --all: each site, one failing does not stop the next, and the exit code says so.
 out="$( netlify_sites() { echo '[{"id":"s-a"},{"id":"s-b"}]'; }; netlify_off_one() { echo "off $1"; [ "$1" = s-b ]; }
@@ -292,6 +294,8 @@ expect "doctor 401" "$(echo "$out" | jq -c '[.key, .tokenOk, (.error | test("401
 expect "doctor ok" "$(netlify_doctor | jq -c '[.provider, .key, .tokenOk, .sites, .gh]')" '["netlify","env",true,4,true]'
 out="$( unset NETLIFY_AUTH_TOKEN; netlify_doctor )"
 expect "doctor: no token" "$(echo "$out" | jq -c '[.key, .tokenOk]')" '["missing",false]'
+out="$( unset NETLIFY_AUTH_TOKEN; NETLIFY_AUTH_TOKEN_CMD='echo tok' netlify_doctor 2>/dev/null )"
+expect "doctor: a _CMD counts as a key source (IDEAS 46)" "$(echo "$out" | jq -r '.key')" "command"
 
 # --- history: the last deploys as a table ---
 reset

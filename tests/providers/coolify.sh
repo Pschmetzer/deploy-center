@@ -92,11 +92,11 @@ expect "base: none is an error" "$rc" 1
 has "base: says how" "$out" "deploys coolify set-url"
 
 # --- phases ---
-for pair in queued:queued in_progress:building finished:ready failed:failed cancelled-by-user:canceled; do
+for pair in queued:queued in_progress:building finished:ready failed:failed cancelled-by-user:canceled some-new-state:null; do
   got="$(jq -rn --arg s "${pair%%:*}" --arg base x "$COOLIFY_JQ"'$s | phase')"
   [ "$got" = "${pair#*:}" ] || fail "phase ${pair%%:*}" "expected ${pair#*:}, got $got"
 done
-ok "phase: every Coolify status maps to queued|building|ready|failed|canceled"
+ok "phase: every Coolify status maps to queued|building|ready|failed|canceled, an unknown one to null"
 
 # --- json ---
 reset
@@ -325,6 +325,9 @@ out="$( http_stub; coolify_apps 2>"$tmp/err" | jq 'length' )"
 expect "PRV-130: list through http_call" "$out" 4
 has "PRV-130: http_call with the bearer header and a fix" "$(cat "$CALLS")" "http_call Coolify GET https://coolify.example.com/api/v1/applications auth[bearer] fix[set]"
 hasnt "PRV-130: the token is not in curl's arguments" "$(grep '^curl' "$CALLS")" "tok-secret-123"
+reset
+out="$( http_stub; DEPLOYS_HTTP_TRACE=1 coolify_apps 2>&1 >/dev/null )"
+has "IDEAS 27: DEPLOYS_HTTP_TRACE lines show on success" "$out" "http: GET /api/v1/applications -> 200"
 reset
 out="$( http_stub; FAKE_STATUS=401 coolify_call GET /applications 2>&1 >/dev/null )"; rc=$?
 expect "PRV-130: a 401 returns 1, not the end of the run" "$rc" 1

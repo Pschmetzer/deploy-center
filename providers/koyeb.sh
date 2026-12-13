@@ -38,7 +38,8 @@ koyeb_call() {
   e="$(mktemp)"
   # HTTP_AUTH and HTTP_FIX are read by http_call: set for that one call only.
   ( HTTP_AUTH="Authorization: Bearer $k" HTTP_FIX="$fix" http_call "Koyeb" "$1" "$KOYEB_API$2" "${3:-}" ) 2>"$e" || rc=$?
-  [ "$rc" = 0 ] || sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2
+  # On success its stderr is dropped, except the DEPLOYS_HTTP_TRACE lines (--debug) asked for.
+  if [ "$rc" = 0 ]; then [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2; else sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
   rm -f "$e"; return "$rc"
 }
 
@@ -196,6 +197,8 @@ koyeb_set_key() {
 koyeb_doctor() {
   local src="missing" ok=false err="" n=null e
   if [ -n "${KOYEB_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${KOYEB_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$KOYEB_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ "$src" != missing ]; then
     e="$(mktemp)"

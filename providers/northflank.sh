@@ -40,7 +40,8 @@ northflank_call() {
   [ -z "${NORTHFLANK_TOKEN:-}" ] || fix="check NORTHFLANK_TOKEN in the environment"
   e="$(mktemp)"
   ( HTTP_AUTH="Authorization: Bearer $k" HTTP_FIX="$fix" http_call "Northflank" "$1" "$NORTHFLANK_API$2" "${3:-}" ) 2>"$e" || rc=$?
-  [ "$rc" = 0 ] || sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2
+  # On success its stderr is dropped, except the DEPLOYS_HTTP_TRACE lines (--debug) asked for.
+  if [ "$rc" = 0 ]; then [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2; else sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
   rm -f "$e"; return "$rc"
 }
 
@@ -123,29 +124,39 @@ northflank_has() {
 }
 
 northflank_json() {
-  local svcs rows="" row s id b
+  local svcs rows s id b tmpd lim n=0 pids=()
   svcs="$(northflank_services)" || die "Could not list Northflank services"
+  # One call per service, four at a time (DEPLOYS_PARALLEL), as the other providers do: a file each, read once at the end.
+  tmpd="$(mktemp -d)"; lim=4
+  if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r s; do
     [ -n "$s" ] || continue
-    id="$(printf '%s' "$s" | jq -r '.project + "/" + .id')"
-    if [ "$(printf '%s' "$s" | jq -r '.serviceType // "combined"')" != combined ]; then
-      row="$(printf '%s' "$s" | jq -c --arg id "$id" '{name:(.name // .id), id:$id, auto:false, deployable:false, paused:(.status.deployment.status == "PAUSED"),
-        repo:null, ref:null, domain:null, url:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
-        lastAt:null, lastState:null, lastSha:null, lastMsg:null, fetchError:null, phase:null}')"
-    elif b="$(northflank_newest_build "$id" 2>&1)"; then
-      row="$(printf '%s' "$s" | jq -c --arg id "$id" --argjson b "$b" "$NORTHFLANK_JQ"'
-        {name:(.name // .id), id:$id, auto:(.disabledCI == false), deployable:true, paused:(.status.deployment.status == "PAUSED"),
-         repo:null, ref:($b.branch // null), domain:null, url:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
-         lastAt:(($b.concluded // $b.createdAt // null) | t), lastState:($b.status // null), lastSha:($b.sha // null), lastMsg:($b.message // null),
-         fetchError:null, phase:(($b.status // null) | phase), latestId:($b.id // null)}')"
-    else
-      row="$(printf '%s' "$s" | jq -c --arg id "$id" --arg e "$b" '{name:(.name // .id), id:$id, auto:false, deployable:true, paused:false,
-        repo:null, ref:null, domain:null, url:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
-        lastAt:null, lastState:null, lastSha:null, lastMsg:null, fetchError:$e, phase:null}')"
-    fi
-    rows="$rows$row
-"
+    n=$((n + 1))
+    (
+      id="$(printf '%s' "$s" | jq -r '.project + "/" + .id')"
+      if [ "$(printf '%s' "$s" | jq -r '.serviceType // "combined"')" != combined ]; then
+        printf '%s' "$s" | jq -c --arg id "$id" '{name:(.name // .id), id:$id, auto:false, deployable:false, paused:(.status.deployment.status == "PAUSED"),
+          repo:null, ref:null, domain:null, url:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
+          lastAt:null, lastState:null, lastSha:null, lastMsg:null, fetchError:null, phase:null, latestId:null}'
+      elif b="$(northflank_newest_build "$id" 2>&1)"; then
+        printf '%s' "$s" | jq -c --arg id "$id" --argjson b "$b" "$NORTHFLANK_JQ"'
+          {name:(.name // .id), id:$id, auto:(.disabledCI == false), deployable:true, paused:(.status.deployment.status == "PAUSED"),
+           repo:null, ref:($b.branch // null), domain:null, url:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
+           lastAt:(($b.concluded // $b.createdAt // null) | t), lastState:($b.status // null), lastSha:($b.sha // null), lastMsg:($b.message // null),
+           fetchError:null, phase:(($b.status // null) | phase), latestId:($b.id // null)}'
+      else
+        printf '%s' "$s" | jq -c --arg id "$id" --arg e "$b" '{name:(.name // .id), id:$id, auto:false, deployable:true, paused:false,
+          repo:null, ref:null, domain:null, url:null, dashboardUrl:("https://app.northflank.com/t/" + (.project) + "/services"),
+          lastAt:null, lastState:null, lastSha:null, lastMsg:null, fetchError:$e, phase:null, latestId:null}'
+      fi > "$tmpd/$n"
+    ) &
+    pids+=("$!")
+    # Only these jobs are waited for (not others of the calling shell).
+    [ $((n % lim)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
   done < <(printf '%s' "$svcs" | jq -c '.[]')
+  # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
+  wait ${pids[@]+"${pids[@]}"}
+  rows="$(cat "$tmpd"/* 2>/dev/null)"; rm -rf "$tmpd"
   printf '%s' "$rows" | jq -s -c 'sort_by(.name | ascii_downcase)'
 }
 
@@ -249,6 +260,8 @@ northflank_set_key() {
 northflank_doctor() {
   local src="missing" ok=false err="" n=null e
   if [ -n "${NORTHFLANK_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${NORTHFLANK_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$NORTHFLANK_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ "$src" != missing ]; then
     e="$(mktemp)"

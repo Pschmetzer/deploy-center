@@ -4,7 +4,7 @@
 # Firebase Hosting has no build service: `firebase deploy` (or your CI) uploads the files and
 # makes a new version live. What the Hosting REST API can do from here is read the sites, their
 # live releases and versions, and make an existing version live again. So:
-#   deploy    = release the newest finished version that is not live (roll forward, e.g. after a rollback)
+#   deploy    = release the newest finished version, newer than the live one, that was live before (roll forward after a rollback)
 #   rollback  = release the version that was live before
 # It never uploads files and builds nothing (docs/providers/firebase.md).
 #
@@ -57,7 +57,8 @@ firebase_call() {
   local HTTP_AUTH="Authorization: Bearer $k" HTTP_FIX="$fix"
   e="$(mktemp)"
   ( http_call "Firebase" "$1" "$FIREBASE_API$2" "${3:-}" ) 2>"$e" || rc=$?
-  [ "$rc" = 0 ] || sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2
+  # On success its stderr is dropped, except the DEPLOYS_HTTP_TRACE lines (--debug) asked for.
+  if [ "$rc" = 0 ]; then [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2; else sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
   rm -f "$e"; return "$rc"
 }
 
@@ -161,7 +162,7 @@ firebase_release() {  # firebase_release <site> <version name: sites/<s>/version
 
 # The newest finished version of a site that is not the live one.
 firebase_deploy_json() {
-  local site="${1:-}" lock="" live vs new out
+  local site="${1:-}" lock="" live vs new out rels
   shift || true
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -174,13 +175,18 @@ firebase_deploy_json() {
   done
   firebase_valid "$site" || die "Firebase: \"$site\" is not a site id"
   if declare -F start_lock >/dev/null; then lock="$(start_lock "firebase-$site")" || exit 1; fi
-  live="$(firebase_releases "$site" 1 | jq -r '.[0].version.name // empty')" || { rm -f "$lock"; die "Firebase: could not read the live release of $site"; }
+  # The live channel's releases: the live version, and every version that was ever live. A version
+  # only a preview channel got (firebase hosting:channel:deploy) is finished too, but never goes live here.
+  rels="$(firebase_releases "$site" 50)" || { rm -f "$lock"; die "Firebase: could not read the live release of $site"; }
+  live="$(printf '%s' "$rels" | jq -r '.[0].version.name // empty')"
   vs="$(firebase_call GET "/sites/$site/versions?pageSize=25")" || { rm -f "$lock"; die "Firebase: could not read the versions of $site"; }
-  # Only a finished version that is newer than the live one counts: after a rollback, the one that was live before.
-  new="$(printf '%s' "$vs" | jq -r --arg l "$live" '(.versions // []) as $v | (([$v[] | select(.name == $l) | .createTime][0]) // "") as $lt
-      | [$v[] | select(.status == "FINALIZED" and .name != $l and (.createTime // "") > $lt)] | sort_by(.createTime) | last.name // empty' 2>/dev/null)" \
+  # Only a finished version that is newer than the live one and was live before counts: after a rollback, the one that was live before.
+  new="$(printf '%s' "$vs" | jq -r --arg l "$live" --argjson rels "$rels" '(.versions // []) as $v | (([$v[] | select(.name == $l) | .createTime][0]) // "") as $lt
+      | ([$rels[] | .version.name // empty]) as $was
+      | [$v[] | select(.status == "FINALIZED" and .name != $l and (.createTime // "") > $lt) | select(.name as $n | $was | index($n))]
+      | sort_by(.createTime) | last.name // empty' 2>/dev/null)" \
     || { rm -f "$lock"; die "Firebase answered without a version list for $site"; }
-  [ -n "$new" ] || { rm -f "$lock"; die "Firebase: $site has no finished version newer than the live one; nothing to roll forward to (upload with \`firebase deploy\`)"; }
+  [ -n "$new" ] || { rm -f "$lock"; die "Firebase: $site has no finished version newer than the live one that was live before; nothing to roll forward to (upload with \`firebase deploy\`; a preview channel's version is not put live)"; }
   out="$(firebase_release "$site" "$new")" || { rm -f "$lock"; die "Firebase did not release $new for $site"; }
   printf '%s' "$out" | jq -ce --arg u "https://$site.web.app" "$FIREBASE_JQ"'select(type == "object" and (.name // "") != "")
     | {id:rid, url:$u, state:(.version.status // "CLONING"), phase:((.version.status // "CLONING") | phase)}' \

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Providers: Firebase rolls forward only to a version that was live before, never a preview channel's; Deno Deploy redeploys only the production branch (`branches` in `deno.json`); Fly.io apps and Railway services with nothing to restart are not deployable; Vercel and Render say `none` for a project without deploys; a broken `cloudflare.json` is kept as `.bak`; `--debug` traces every host; doctors count a `<KEY>_CMD`; `amplify off --all` without an app is a usage error.
 - A second rollback no longer brings the broken deploy back (Cloudflare Pages, Coolify, Amplify, Heroku, Firebase, Railway, DigitalOcean, Render); Render service lookups that fail stop the command; a Vercel start is not repeated because this Mac's clock runs ahead; Deno Deploy asks for the newest deploys first.
 - Mac app settings: commas can be typed in rule fields and rules can be reordered; the deploy window takes "9:00" and edits holiday dates; added team repos can be removed; the auto-deploy switch says why it is grey; Repo Upkeep shows local times, names each state and resets its switch on failure.
 - Mac app: outdated performance figures show grey; the performance panel scrolls on small screens; its history, cooling and relief lists are read in the background; a Docker stack in use says "Stop anyway"; the guard's last run says "3 matches".

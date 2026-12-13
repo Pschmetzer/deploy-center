@@ -50,7 +50,8 @@ ghpages_call() {
   local HTTP_AUTH="Authorization: Bearer $k" HTTP_FIX="$fix"
   e="$(mktemp)"
   ( http_call "GitHub" "$1" "$GHPAGES_API$2" "${3:-}" ) 2>"$e" || rc=$?
-  [ "$rc" = 0 ] || sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2
+  # On success its stderr is dropped, except the DEPLOYS_HTTP_TRACE lines (--debug) asked for.
+  if [ "$rc" = 0 ]; then [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2; else sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
   rm -f "$e"; return "$rc"
 }
 
@@ -304,6 +305,8 @@ ghpages_set_key() {
 ghpages_doctor() {
   local src="missing" ok=false err="" n=0 e rl=null out
   if [ -n "${GITHUB_PAGES_TOKEN:-}" ] || [ -n "${GH_TOKEN:-}" ] || [ -n "${GITHUB_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${GITHUB_PAGES_TOKEN_CMD:-}${GH_TOKEN_CMD:-}${GITHUB_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$GHPAGES_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   n="$(ghpages_sites 2>/dev/null | jq 'length' 2>/dev/null)" || n=0
   if [ "$src" != missing ]; then

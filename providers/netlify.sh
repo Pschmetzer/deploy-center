@@ -241,7 +241,20 @@ NETLIFY_JQ='
 # A reversed test (-n) or one under [context.deploy-preview] does not turn pushes off.
 netlify_rule_in_build() {
   local want; want="$(printf '%s' "$NETLIFY_IGNORE_LINE" | tr -d '[:space:]')"
-  awk '/^[[:space:]]*\[/ { s = $0; gsub(/[[:space:]]/, "", s); inb = (s == "[build]"); next }
+  # A TOML comment (# outside a string) after a header or after the rule does not count.
+  awk 'function nocomment(x,   i, c, q, out) {
+         q = 0; out = ""
+         for (i = 1; i <= length(x); i++) {
+           c = substr(x, i, 1)
+           if (q && c == "\\") { out = out c substr(x, i + 1, 1); i++; continue }
+           if (c == "\"") q = !q
+           else if (c == "#" && !q) break
+           out = out c
+         }
+         return out
+       }
+       { $0 = nocomment($0) }
+       /^[[:space:]]*\[/ { s = $0; gsub(/[[:space:]]/, "", s); inb = (s == "[build]"); next }
        inb { l = $0; gsub(/[[:space:]]/, "", l); print l }' | grep -qxF "$want"
 }
 
@@ -656,6 +669,8 @@ netlify_set_key() {
 netlify_doctor() {
   local src="missing" ok=false err="" n=null hooks h rl=null
   if [ -n "${NETLIFY_AUTH_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${NETLIFY_AUTH_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$NETLIFY_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ "$src" != missing ]; then
     h="$(mktemp)"

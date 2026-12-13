@@ -29,6 +29,15 @@ render_key() {
          fi
          die "No Render API key. Create one at dashboard.render.com > Account Settings > API Keys, then: deploys render set-key"; }
 }
+# render_key_safe: the key, refused when it holds a quote, backslash or control character: it goes
+# into a header line of curl's config (-K -), where such a character would end the line or add a
+# directive. key_of checks the environment; this also covers the old keychain item and a _CMD.
+render_key_safe() {
+  local k; k="$(render_key)" || return 1
+  case "$k" in *[\"\\]*|*[[:cntrl:]]*) echo "Error: the Render key has a character that cannot be in a key (quote, backslash or line break)." >&2; return 1 ;; esac
+  printf '%s\n' "$k"
+}
+
 # Whether a key is there. In a subshell: render_key ends with `die` (exit) when there is none,
 # and an exit inside an `if` ends the whole script, not only the test.
 render_ready() { ( render_key ) >/dev/null 2>&1; }
@@ -47,7 +56,7 @@ par_fn render_wait
 # The key goes to curl on stdin so it never shows in the process list.
 render_call() {
   local method="$1" path="$2" body="${3:-}" key out code
-  key="$(render_key)" || exit 1
+  key="$(render_key_safe)" || exit 1
   # A hung connection must not hang the app: 10 s to connect, 60 s in all.
   local args=(-sS --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
   # The body through a file (0600), not --data on the command line: it can hold an environment
@@ -290,7 +299,7 @@ render_json() {
   if declare -F trap_fn >/dev/null 2>&1; then trap_fn exit_rmrf "$tmp"
   else RENDER_TMP="$tmp"; trap 'rm -rf "$RENDER_TMP"' EXIT; fi
   # The key file goes on every way out: a failed key read or xargs must not leave it behind.
-  if ! (umask 077; render_key > "$kf"); then rm -rf "$tmp"; exit 1; fi
+  if ! (umask 077; render_key_safe > "$kf"); then rm -rf "$tmp"; exit 1; fi
   echo "$list" | jq -r '.[].id' | xargs_par -P "$(parallel_limit 8)" -n 1 bash -c 'render_last_of "$2" "$0" "$1"' "$tmp" "$kf" || true
   rm -f "$kf"
   lasts="$(cat_all "$tmp"/*.json | jq -s 'from_entries' 2>/dev/null)" || lasts=""
@@ -344,7 +353,7 @@ render_status() {
 render_latest() {
   local j; j="$(render_call GET "/services/${1:?service id}/deploys?limit=1")" || return 1
   echo "$j" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Render: the answer is not a deploy list" >&2; return 1; }
-  echo "$j" | jq -r "$RENDER_PHASE"'(.[0].deploy // {id:"none"}) | "\(.id)\t\(.status | rphase // "")\t\(.status // "?")"'
+  echo "$j" | jq -r "$RENDER_PHASE"'.[0].deploy // null | if . == null then "none\t\tnone" else "\(.id)\t\(.status | rphase // "")\t\(.status // "?")" end'
 }
 
 render_cancel() {
@@ -445,6 +454,7 @@ render_set_key() {
 # Whether a key is there and where from, without reading it into a variable. printf, not jq.
 render_key_source() {
   if [ -n "${RENDER_API_KEY:-}" ]; then echo environment
+  elif [ -n "${RENDER_API_KEY_CMD:-}" ]; then echo command
   elif security find-generic-password -a "$USER" -s "$RENDER_KEYCHAIN_SERVICE" -w >/dev/null 2>&1 \
     || security find-generic-password -a "$USER" -s "$RENDER_LEGACY_KEYCHAIN_SERVICE" -w >/dev/null 2>&1; then echo keychain
   else echo none; fi
@@ -458,7 +468,7 @@ render_doctor() {
 }
 
 render_where() {
-  local src; src="$(render_key_source)"; [ "$src" = environment ] && src="environment (RENDER_API_KEY)"
+  local src; src="$(render_key_source)"; case "$src" in environment) src="environment (RENDER_API_KEY)" ;; command) src="command (RENDER_API_KEY_CMD)" ;; esac
   printf '%-13s%s\n' "render key" "$src"
 }
 

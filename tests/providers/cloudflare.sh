@@ -330,5 +330,26 @@ expect "PRV-130: success:false with a 2xx still fails" "$rc" 1
 has "PRV-130: with Cloudflare's own error text" "$out" "Cloudflare GET /user/tokens/verify:"
 
 
+# --- a broken state file is kept as .bak, not a jq riddle (IDEAS 18) ---
+routes "GET /user/tokens/verify token-active.json"
+printf '{"off":{"site":' > "$DEPLOYS_CONFIG/cloudflare.json"
+out="$(cf doctor 2>"$tmp/err")"; rc=$?
+expect "broken state: doctor still answers" "$rc:$(echo "$out" | jq -r .provider)" "0:cloudflare"
+expect "broken state: kept as .bak and said so" "$(head -c 9 "$DEPLOYS_CONFIG/cloudflare.json.bak"):$(grep -c 'kept as' "$tmp/err"):$(grep -c 'jq:' "$tmp/err")" '{"off":{":1:0'
+rm -f "$DEPLOYS_CONFIG/cloudflare.json.bak"
+
+# --- cancel asks no API for its dashboard link (IDEAS 21) ---
+routes
+out="$(CLOUDFLARE_ACCOUNT_ID='' cf cancel site d-1 2>&1)"
+expect "cancel: no API call, the dashboard picks the account" "$(calls GET):$(case "$out" in *'?to=/:account/pages/view/site'*) echo link;; esac)" "0:link"
+
+# --- doctor follows the per-project self-tests that still count (IDEAS 22) ---
+routes "GET /user/tokens/verify token-active.json"
+echo '{"selftest":{"result":"verified","at":1,"project":"old"},"selftests":{"old":{"result":"verified","at":1}}}' > "$DEPLOYS_CONFIG/cloudflare.json"
+expect "doctor: an expired self-test is unverified" "$(cf doctor | jq -r .deployWhileOff)" unverified
+echo "{\"selftests\":{\"site\":{\"result\":\"verified\",\"at\":$(date +%s)}}}" > "$DEPLOYS_CONFIG/cloudflare.json"
+expect "doctor: a current self-test is verified, by name" "$(cf doctor | jq -r '"\(.deployWhileOff) \(.note)"' | cut -c1-79)" "verified a deploy builds while push-deploys are off (self-test passed for site;"
+
+
 echo
 [ "$fails" = 0 ] && echo "All Cloudflare tests passed." || { echo "$fails failed."; exit 1; }
