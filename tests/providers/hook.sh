@@ -246,5 +246,9 @@ export DEPLOYS_HOOK_STORE=file
 out="$(env -u DEPLOYS_LIB bash providers/hook.sh list 2>&1)"
 expect "providers/hook.sh runs on its own" "$?:$(grep -c '^ci' <<< "$out")" "0:1"
 
+hook_cli add st "https://hooks.example.com/st/s3cr3t-4" --status-url "https://status.example.com/s?token=s3cr3t-5" >/dev/null 2>&1
+out="$(hook_cli add st "https://hooks.example.com/st/s3cr3t-4" 2>&1)"
+expect "add again: the kept status URL is masked" "$out" "Hook st updated (https://hooks.example.com/•••); kept: statusUrl https://status.example.com/•••; method POST."
+
 echo
 if [ "$fails" = 0 ]; then echo "All hook provider tests passed."; else echo "$fails failed."; exit 1; fi

@@ -54,3 +54,27 @@ narrow_list() {
      # --max keeps the projects that have waited longest (oldest first), not the first ones by name.
      | if $max > 0 then (sort_by(.oldestPendingAt // 9999999999999) | .[0:$max]) else . end' <<<"$1"
 }
+
+# The integrations pass a project's display name, but Koyeb, Railway and Northflank take ids: the
+# name is looked up here (<p>_has) and SVC_ID set. An unknown or ambiguous name ends the command.
+# Verbs that take no service, and options or nothing in its place, pass as they are.
+resolve_service() {  # resolve_service <provider> <verb> <name or id>
+  local rc=0 said err
+  SVC_ID="$3"
+  case "$2:$3" in
+    *:|*:-*) return 0 ;;
+    deploy:*|deploy_json:*|rollback:*|cancel:*|status:*|latest:*|logs:*|url:*|history:*) ;;
+    *) return 0 ;;
+  esac
+  case "$1" in
+    koyeb) [[ "$3" =~ ^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$ ]] && return 0 ;;
+    railway) railway_ids "$3" && return 0 ;;
+    northflank) northflank_valid "$3" && return 0 ;;
+    *) return 0 ;;
+  esac
+  err="$(mktemp)"
+  SVC_ID="$("${1}_has" "$3" 2>"$err")" || rc=$?
+  said="$(cat "$err")"; rm -f "$err"
+  [ "$rc" != 2 ] || die "$(meta_str "$1" label) could not be asked about \"$3\" (network or login); try again${said:+: $said}"
+  [ "$rc" = 0 ] && [ -n "$SVC_ID" ] || die "${said:-No $(meta_str "$1" label) $(meta_str "$1" noun) named \"$3\"}"
+}

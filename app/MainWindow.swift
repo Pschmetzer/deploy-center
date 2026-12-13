@@ -388,6 +388,7 @@ struct ContentView: View {
         VStack(spacing: 0) {
             header
             Divider()
+            DoneTodayBar()   // Claude sessions finished today (DoneToday.swift)
             noticeArea
             if let err = store.doctorError, !scopes.allSatisfy({ (store.items[$0] ?? []).isEmpty }) {
                 HStack(spacing: 8) {

@@ -178,6 +178,18 @@ codex_scan_fix_text() {  # codex_scan_fix_text <owner/name> <branch> <scan file 
       "```"'
 }
 
+# The end of the autofix routine's prompt (af_prompt in deploys, docs/AUTOFIX.md): what to do with a finding.
+codex_scan_af_prompt() {
+  cat <<'PROMPT'
+
+A payload that starts with "kind: codex finding" is not a failed build but one bug that OpenAI Codex
+reported (deploys codex fix): severity, file, line, title and what goes wrong, instead of a build log.
+Follow the same steps with the finding in place of the log: first check at the given commit that the
+bug is real; if it is not, change nothing and say why in one paragraph. Otherwise fix it on the fix
+branch, add or adjust a test that shows it when the project has tests, and open the pull request.
+PROMPT
+}
+
 codex_scan_fixes_file() { echo "$CONFIG_DIR/codex-fixes.json"; }
 
 # codex_scan_fix <n> [--preview]: finding <n> of the newest scan to the autofix routine. No routine of its own, no

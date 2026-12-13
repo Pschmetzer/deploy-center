@@ -1,0 +1,90 @@
+# shellcheck shell=bash
+# lib/x-ci-minutes.sh — `deploys ci-minutes`: how many minutes GitHub Actions ran for your projects' repos, per workflow.
+#
+#   deploys ci-minutes [--days 30] [--repo <owner/repo>]... [--price <usd per minute>] [--json]
+#
+# The workflow runs of each project's GitHub repo (or of the --repo given) started in the last --days days are read
+# with gh (repos/<repo>/actions/runs, at most 500 per repo). A run's minutes are from its start to its last update,
+# rounded up per run, as GitHub bills: a close estimate, not the bill (public repos and the free minutes of a plan are
+# not charged). Per repo and per workflow: runs, failed runs, minutes, the average run, the most expensive first.
+# --price turns minutes into US dollars (GitHub's Linux runner: 0.008). Reads only: nothing is cancelled or re-run.
+# Sourced by deploys; uses all_json, die, die_usage, json, DEPLOYS_NOW (tests).
+# x-command: ci-minutes | how many minutes GitHub Actions ran for your projects' repos, per workflow, the most first | deploys ci-minutes [--days 30] [--repo <owner/repo>]... [--price <usd per minute>] [--json]
+
+# cim_runs <owner/repo> <since YYYY-MM-DD>: the runs since then, shortened, as one JSON list; nothing when unreadable.
+cim_runs() {
+  local page=1 out="[]" got n
+  while [ "$page" -le 5 ]; do
+    got="$(gh api "repos/$1/actions/runs?created=%3E%3D$2&per_page=100&page=$page" 2>/dev/null)" || { [ "$page" -gt 1 ] && break; return 0; }
+    got="$(jq -c '[.workflow_runs[]? | {name: (.name // "?"), conclusion, started: (.run_started_at // .created_at), updated: .updated_at, event}]' <<<"$got" 2>/dev/null)" || break
+    out="$(jq -c --argjson g "$got" '. + $g' <<<"$out")"
+    n="$(jq length <<<"$got")"
+    [ "$n" -eq 100 ] || break
+    page=$((page + 1))
+  done
+  echo "$out"
+}
+
+# cim_from <rows: [{repo, projects, runs:[…]|null}]> <days> <price or ""> : the report. Pure.
+cim_from() {
+  jq -c --argjson days "$2" --arg price "$3" '
+    def t: (. // "" | sub("\\.[0-9]+"; "") | try fromdateiso8601 catch null);
+    def mins: ((.updated | t) as $u | (.started | t) as $s | if $u == null or $s == null or $u < $s then 0 else (($u - $s) / 60 | ceil) end);
+    def usd: if $price == "" then null else (. * ($price | tonumber) * 100 | round / 100) end;
+    [ .[] | select(.runs != null) | . as $r
+      | ([.runs[] | . + {minutes: mins}]) as $runs
+      | {repo, projects, runs: ($runs | length), failed: ([$runs[] | select(.conclusion == "failure" or .conclusion == "timed_out")] | length),
+         minutes: ([$runs[].minutes] | add // 0),
+         workflows: ($runs | group_by(.name) | map({name: .[0].name, runs: length,
+                       failed: ([.[] | select(.conclusion == "failure" or .conclusion == "timed_out")] | length),
+                       minutes: ([.[].minutes] | add // 0)} | . + {average: (if .runs > 0 then (.minutes / .runs * 10 | round / 10) else 0 end), usd: (.minutes | usd)})
+                     | sort_by([-.minutes, .name]))}
+      | . + {usd: (.minutes | usd)} ] as $repos
+    | {days: $days, pricePerMinute: (if $price == "" then null else ($price | tonumber) end),
+       repos: ($repos | sort_by([-.minutes, .repo])),
+       minutes: ([$repos[].minutes] | add // 0), runs: ([$repos[].runs] | add // 0),
+       usd: (([$repos[].minutes] | add // 0) | usd),
+       unreadable: [.[] | select(.runs == null) | .repo]}' <<<"$1"
+}
+
+cim_print() {
+  jq -r 'def money: if . == null then "" else "  $\(. * 100 | round / 100)" end;
+    if (.repos | length) == 0 then "No GitHub Actions runs in the last \(.days) days."
+    else "GitHub Actions, last \(.days) days: \(.minutes) min in \(.runs) runs\(.usd | money)",
+      (.repos[] | "  \(.repo)  \(.minutes) min, \(.runs) runs\(if .failed > 0 then ", \(.failed) failed" else "" end)\(.usd | money)",
+        (.workflows[0:5][] | "    \(.name)  \(.minutes) min, \(.runs) runs, \(.average) min each\(if .failed > 0 then ", \(.failed) failed" else "" end)\(.usd | money)"))
+    end,
+    (if (.unreadable | length) > 0 then "Not readable (Actions off, or no access): \(.unreadable | join(", "))" else empty end),
+    (if (.repos | length) > 0 then "Minutes from start to end of each run, rounded up: an estimate; public repos and the free minutes of a plan are not billed." else empty end)' <<<"$1"
+}
+
+x_ci_minutes_main() {
+  local days=30 price="" repos="" all rows="[]" r ps since now runs out usage="Usage: deploys ci-minutes [--days 30] [--repo <owner/repo>]... [--price <usd per minute>] [--json]"
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --days) days="${2:-}"; [[ "$days" =~ ^[0-9]+$ ]] && [ "$days" -ge 1 ] && [ "$days" -le 400 ] || die_usage "--days takes 1 to 400"; shift ;;
+      --repo) [[ "${2:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die_usage "--repo takes owner/repo"; repos="$repos$2 "; shift ;;
+      --price) price="${2:-}"; [[ "$price" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die_usage "--price takes US dollars per minute, like 0.008"; shift ;;
+      -h|--help) echo "$usage"; return 0 ;;
+      *) die_usage "Unknown option $1. $usage" ;;
+    esac
+    shift
+  done
+  command -v gh >/dev/null 2>&1 || die "deploys ci-minutes reads the runs with gh: install it and run gh auth login"
+  now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
+  since="$(jq -rn --argjson t "$((now - days * 86400))" '$t | strftime("%Y-%m-%d")')"
+  if [ -n "$repos" ]; then
+    all="$(tr ' ' '\n' <<<"$repos" | jq -Rnc '[inputs | select(length > 0) | {repo: ., projects: []}] | unique_by(.repo)')"
+  else
+    all="$(all_json 2>/dev/null)" || true
+    jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
+    all="$(jq -c '[map(select((.repo // "") | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) | group_by(.repo)[] | {repo: .[0].repo, projects: (map("\(.platform):\(.name)") | unique)}]' <<<"$all")"
+  fi
+  while IFS=$'\x1f' read -r r ps; do
+    [ -n "$r" ] || continue
+    runs="$(cim_runs "$r" "$since")"; [ -n "$runs" ] || runs="null"
+    rows="$(jq -c --arg r "$r" --argjson ps "$ps" --argjson runs "$runs" '. + [{repo: $r, projects: $ps, runs: $runs}]' <<<"$rows")"
+  done < <(jq -r '.[] | [.repo, (.projects | tojson)] | join("\u001f")' <<<"$all")
+  out="$(cim_from "$rows" "$days" "$price")"
+  if [ "${json:-0}" = 1 ]; then echo "$out"; else cim_print "$out"; fi
+}

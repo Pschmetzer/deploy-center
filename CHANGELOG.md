@@ -2,6 +2,15 @@
 
 ## Unreleased
 - Codex findings beyond the CLI: `deploys morning` has a line with the newest `deploys codex` scan, the MCP server a read-only tool `deploys_codex_last`, and `deploys codex fix <n>` hands finding <n> to the autofix routine, which opens a fix PR (`--preview` shows what would go out). `deploys codex last` numbers the findings. Paste the routine prompt (`deploys autofix prompt`) again: it now covers a Codex finding.
+- Website: a guide to `deploys cost-per-pr`, "What each pull request costs in build minutes", in English and German.
+
+- `deploys ci-minutes`: how many minutes GitHub Actions ran for your projects' repos, per repo and workflow, the most first (optionally in dollars with `--price`); the Mac app checks it in the Costs sheet.
+- Website: a guide to `deploys is-live`, "Is my commit live yet?", in English and German.
+- Website: a guide to the DORA metrics from your deploys with `deploys dora`, in English and German.
+
+- `deploys deps-drift`: the npm packages your projects' repos use at different major versions (react 18 here, 19 there), the widest spread first; the command palette copies it as Markdown.
+- iPhone app: "Deploy all" shows one Live Activity for the whole batch ("3 of 7 live, 1 failed") instead of one per project; it names no project.
+- iPhone app: in a team with more than 100 recent production deploys, a running build behind them is still shown as building.
 - MCP server: `deploys_is_live`, `deploys_review_queue`, `deploys_preview_links`, `deploys_stale_previews`, `deploys_domains_expiry` and `deploys_env_age`, all read-only.
 - MCP server: `deploys_dora`, `deploys_pr_lead` and `deploys_cost_per_pr` give agents the DORA metrics, a pull request's way to live and the build cost per pull request. All read-only.
 
@@ -12,6 +21,7 @@
 - Mac app: a red disk pill says when the disk is full; "Grown since yesterday" (and the weekly comparison now keeps its older readings); start the free-space history again; load and memory figures use the app's decimal mark; deploys are marked in the performance history.
 - `logs --grep --force` (or `--json`, `--debug`) searches for that text instead of reading it as an option; `cost-per-pr` sorts by minutes while a platform has no price; `speed auto on` refuses unknown options and takes `--threshold 08`.
 - Docs: the iPhone guide covers jumping to and sharing the error, "Today at a glance", "Live today" and "Lock after".
+- Deploy and rollback from the MCP server, VS Code and Raycast work on Koyeb, Railway and Northflank again: project names are looked up, unknown or shared ones are refused, and project/service names are accepted. Re-adding a hook no longer prints its status URL's token; Koyeb and Northflank tokens stay out of curl's environment.
 - Docs: AUTOFIX explains where the fix runs (this Mac or the cloud), `deploys autofix engine` and `DEPLOYS_AUTOFIX_ENGINE`.
 - Integrations: a segment for the shell prompt and the tmux status line (`integrations/prompt/`): `✗1 ⚙1 ⏳3` from a cache that refreshes in the background, so the prompt never waits. It deploys nothing.
 
@@ -21,6 +31,7 @@
 - `deploys cost-per-pr`: the build minutes (and cost, with a price set) behind each pull request, the dearest first; the Mac app shows the top five in the Costs sheet.
 - Docs: the Raycast extension's README in German (`integrations/raycast/README.de.md`), also on the German website.
 - iPhone and iPad: jump to the error line in a build log and share the error with its likely cause, "Lock after" immediately, 1 or 5 minutes, "Today at a glance" over the recent deploys, the Siri shortcut "Live today", and a link to note an idea as a GitHub issue.
+- Demo mode now also hides real names in Speed Mode Live (repos, pull request titles, links), Daily Tasks (repos), Free Disk Space (idle folders, file names), Repo Upkeep (untracked file names) and the Claude Code sessions (paths and file names in running commands).
 - `deploys pr-lead '#42'`: one pull request's way from opened to merged to live on each project, with the waits between; the Mac app copies it from the command palette.
 - Privacy policy: the SwiftBar and xbar plugin is named among the tools that call the `deploys` command line and send nothing to us.
 - `deploys dora`: the four DORA metrics (deploy frequency, lead time for changes, change failure rate, time to restore) with their band, from the journal and the pull requests' merge times; the Mac app copies them from the command palette.

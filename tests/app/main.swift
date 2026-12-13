@@ -226,6 +226,8 @@ suite_ideen33_tasks()
     suite_task_share()
     suite_runtimes()
     suite_vulns()
+    suite_deps_drift()
+    suite_ci_minutes()
     suite_list_keys()
     suite_log_intent()
     suite_whats_new()
@@ -238,6 +240,7 @@ suite_ideen33_tasks()
     suite_ui_c33_disk()
     suite_disk_map(); suite_disk_idle_result(); suite_disk_map_sizes(); suite_disk_sizes(); suite_disk_lists()
     insightsAppTests(expect); insightsAppTests2(expect)
+    suite_demo_text()
 }
 
 if fails == 0 { print("All app tests passed.") } else { print("\(fails) failed."); exit(1) }
