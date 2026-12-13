@@ -172,13 +172,14 @@ INTEGRATIONS = {
     "vscode": ("VS Code extension", "What is merged but not live, and a deploy by hand, inside VS Code, Cursor and Windsurf."),
     "neovim": ("Neovim plugin", "What failed, builds and waits, why it is not live and the build log, inside Neovim; a deploy only after you confirm."),
     "emacs": ("Emacs package", "What failed, builds and waits, why it is not live and the build log, inside Emacs; a deploy only after you type yes."),
+    "ide": ("JetBrains IDEs and Zed", "What builds, failed and waits, why it is not live, the build log and is-live, from External Tools in JetBrains IDEs and Zed tasks. Read-only."),
     "alfred": ("Alfred workflow", "An Alfred Script Filter: type a keyword and see which projects are building, failed or waiting. It deploys nothing."),
     "prompt": ("Shell prompt and tmux", "A segment for the shell prompt and the tmux status line: how many projects failed, build or wait, from a cache, never slowing the prompt."),
     "swiftbar": ("SwiftBar and xbar", "A menu-bar plugin for SwiftBar and xbar: how many projects failed, build or wait, from the deploys CLI. It deploys nothing."),
     "vercel-shim": ("vercel shim", "A small vercel in front of the real CLI that passes on Deploy Center's keychain token, so an expired login stops opening the browser."),
 }
 INTEGRATION_ORDER = ["action", "badge", "statuspage", "notify", "hooks", "mcp", "claude-code", "digest",
-                     "raycast", "vscode", "neovim", "emacs", "alfred", "swiftbar", "prompt", "vercel-shim", "docker"]
+                     "raycast", "vscode", "neovim", "emacs", "ide", "alfred", "swiftbar", "prompt", "vercel-shim", "docker"]
 GROUPS = ["Start", "Using it", "Hosts", "Reference", "Integrations"]
 # CLI help lines without a description of their own.
 MISSING = {
@@ -515,6 +516,7 @@ DESC_DE = {
     "integrations/swiftbar": "Ein Menüleisten-Plugin für SwiftBar und xbar: wie viele Projekte fehlschlugen, bauen oder warten, aus der CLI deploys. Deployt nichts.",
     "integrations/action": "Eine GitHub Action, die mit deploys changed --json auflistet, was sich geändert hat, und nur mit deploy: true die Projekte dieses Repos deployt.",
     "integrations/emacs": "Was fehlschlägt, baut und wartet, warum es nicht live ist und das Build-Log, in Emacs; ein Deploy erst, wenn du yes tippst.",
+    "integrations/ide": "Was baut, fehlschlug und wartet, warum es nicht live ist, das Build-Log und is-live, aus den External Tools der JetBrains-IDEs und aus Zed-Tasks. Nur lesend.",
     "integrations/neovim": "Was fehlschlägt, baut und wartet, warum es nicht live ist und das Build-Log, in Neovim; ein Deploy erst nach deiner Bestätigung.",
     "integrations/vscode": "Was gemergt, aber nicht live ist, und ein Deploy von Hand, in VS Code, Cursor und Windsurf. Auf Englisch und Deutsch.",
     "integrations/notify": "Eine tägliche Zusammenfassung (heute live, wartet) an Slack, Discord, Teams, ntfy, Telegram oder per E-Mail, und jeder Deploy, sobald er endet.",
