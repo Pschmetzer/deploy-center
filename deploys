@@ -2716,7 +2716,7 @@ allow_main() {
   [ "$hours" -ge 1 ] && [ "$hours" -le 168 ] || die "Hours must be between 1 and 168"
   scope="$(ad_scope "$1" "${2:-}")" || exit 1
   IFS=$'\t' read -r key plat name <<< "$scope"
-  # Netlify cannot switch auto-deploy on again from here: no allowance that would do nothing.
+  # A provider without <provider>_on cannot switch auto-deploy on again: no allowance that would do nothing.
   [ "$plat" = all ] || ad_can_on "$plat" || die "$(meta_str "$plat" label) cannot turn auto-deploy on again from here (do it in its dashboard); nothing changed"
   until=$(( $(date +%s) + hours * 3600 ))
   # Written before switching on: a guard run in between must already see it.
