@@ -48,7 +48,7 @@ zeigt, was es geladen hat. Mehr in [docs/CLAUDE-CODE.de.md](../../docs/CLAUDE-CO
 | Befehl | `/deploy-center:deploys-rollback <projekt>` | Zeigt die letzten Deploys, fragt „Roll back … ? (yes/no)“ und rollt nur bei yes zurück. |
 | Subagent | `ship-reviewer` | Nur lesend: Plan, Notizen und Risiko je Projekt, dann ship now / check first / wait. Deployt nie. |
 | Hook | PostToolUse bei `git push` | Eine Zeile, nachdem Claude gepusht hat, zum Beispiel `3 commits waiting on app-web: deploy when ready (deploys changed)`. |
-| Hook | PreToolUse vor einem Deploy | Wenn Claude gleich `deploys deploy`, `deploys deploy-changed --yes` oder `deploys rollback` ausführen will, wirst du zuerst gefragt, mit Risiko und Deploy-Fenster in der Frage. [Details](#vor-einem-deploy-und-nach-einem-fehlschlag) |
+| Hook | PreToolUse vor einem Deploy | Wenn Claude gleich `deploys deploy`, `deploys deploy-changed --yes`, `deploys rollback` oder einen anderen `deploys`-Befehl ausführen will, der etwas ändert, wirst du zuerst gefragt; bei einem Deploy mit Risiko und Deploy-Fenster in der Frage. [Details](#vor-einem-deploy-und-nach-einem-fehlschlag) |
 | Hook | PostToolUseFailure bei einem Deploy | Nach einem fehlgeschlagenen Deploy eine Zeile, die Claude auf `/deploy-center:deploys-diagnose <projekt>` hinweist. Führt selbst nichts aus. |
 | Befehl | `/deploy-center:deploys-sessions` | Listet die Claude-Code-Sitzungen auf diesem Mac (`deploys control list`) und sagt, welche hängen. Ändert nichts; beendet einen hängenden Aufruf erst nach deinem Ja. Braucht `session_control`. |
 | Subagent | `session-watch` | Prüft nur lesend auf hängende Sitzungen. Er schlägt eine Nachricht oder das Ende eines hängenden Aufrufs vor; ohne dein Ja beendet er nichts. |
@@ -91,7 +91,7 @@ Zwei weitere Hooks, beide nur lesend, beide standardmäßig an und jeder mit eig
 
 - [`scripts/before-deploy.sh`](scripts/before-deploy.sh) (PreToolUse, Bash) findet einen Befehl, der über `deploys`
   einen Deploy oder ein Rollback startet (auch hinter `cd dir &&`, `bash -c` und mit Plattformwort wie in
-  `deploys vercel deploy web`; `--dry-run` und `deploys deploy-changed` ohne `--yes` sind keine Deploys). Er antwortet
+  `deploys vercel deploy web`; `deploys deploy --dry-run`, `deploys rollback --dry-run` und `deploys deploy-changed` ohne `--yes` sind keine Deploys). Er antwortet
   **ask**: Claude Code zeigt seine Berechtigungsfrage, und der Text nennt das Projekt, `Risk: yellow (a lockfile changed).`
   aus `deploys risk` und `Deploy window: closed (…)` aus `deploys window`. Er antwortet nie *allow* und nie *deny*, deine
   eigenen Berechtigungsregeln bleiben also, wie sie sind; er sorgt nur dafür, dass ein Mensch die Frage sieht. Er wartet
@@ -99,11 +99,14 @@ Zwei weitere Hooks, beide nur lesend, beide standardmäßig an und jeder mit eig
   Aus mit der Option `deploy_gate` oder `DEPLOYS_DEPLOY_GATE=off`. Der Befehl wird Wort für Wort gelesen, deshalb wird bei
   Wrappern (`command`, `env`, `nohup`, `time`, `sudo`, `xargs`, `eval`), einer Option mit Wert
   (`deploys --config x deploy web`), `(…)` und `{ …; }`, Rümpfen von `for`/`if` und einem unlesbaren Programm
-  (`$D deploy web`, `$(which deploys) deploy web`) immer gefragt. Eine zweite Klasse fragt, bevor ein Befehl **eine
-  Schutzvorkehrung abschaltet**: `autodeploy allow`, `prepare run --yes`, `cancel`, `ignore`, `freeze clear|remove`,
-  `guard schedule off` und ein Schreibzugriff (`sed -i`, `>`, `tee`, `mv`, `rm`) auf
-  `~/.config/deploys/{window,rules,ignored,overrides,vercel-repos,schedule}.json`.
-  Er fragt auch, bevor ein Befehl eine der Schreibregeln des MCP-Servers oder diese Sperre setzt
+  (`$D deploy web`, `$(which deploys) deploy web`) immer gefragt. Eine zweite Klasse fragt vor jedem anderen
+  Befehl, den `deploys readonly` ablehnen würde, auch als `deploys <Plattform> <Verb>`: `autodeploy allow`,
+  `freeze clear|remove`, `ignore`, `unlock`, `limit <p> off`, `guard schedule off`, `cancel`, `autodeploy-on|off`,
+  `verify` ohne `--no-rollback` (kann zurückrollen), `autoship run --yes`, `prs run --yes`, `prepare run`, `guard`,
+  `autofix`, `schedule`, `tasks` und so weiter, und vor `readonly off`. Befehle, die nur lesen (`list`, `status`), und die
+  Dry-Runs, die die CLI beachtet, gehen durch. Er fragt auch vor einem Schreibzugriff (`sed -i`, `>`, `tee`, `mv`, `rm`) auf
+  `~/.config/deploys/{window,rules,ignored,overrides,vercel-repos,schedule}.json`,
+  und bevor ein Befehl eine der Schreibregeln des MCP-Servers oder diese Sperre setzt
   (`DEPLOYS_MCP_ALLOW_DEPLOY`, `DEPLOYS_MCP_CONFIRM`, `DEPLOYS_MCP_MAX_DEPLOYS`, `DEPLOYS_MCP_MAX_PER_HOUR`,
   `DEPLOYS_MCP_ALLOW_PROJECTS`, `DEPLOYS_MCP_ALLOW_REPOS`, `DEPLOYS_DEPLOY_GATE`), wie in
   `claude mcp add -e DEPLOYS_MCP_CONFIRM=client` oder `export`: Mit `DEPLOYS_MCP_CONFIRM=client` würde der Server
