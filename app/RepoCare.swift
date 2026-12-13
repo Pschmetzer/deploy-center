@@ -106,9 +106,9 @@ struct RepoCareView: View {
             }
         }
         .contextMenu {
-            Button(L("Show in Finder", "Im Finder zeigen")) { ClaudeLink.showInFinder(r.path) }
-            Button(L("Open in Terminal", "Im Terminal öffnen")) { ClaudeLink.openInTerminal(r.path) }
-            Button(L("Open in Claude", "In Claude öffnen")) { ClaudeLink.open(prompt: ClaudeLink.continuePrompt(path: r.path)) }
+            Button(L("Show in Finder", "Im Finder zeigen")) { ClaudeOpen.showInFinder(r.path) }
+            Button(L("Open in Terminal", "Im Terminal öffnen")) { ClaudeOpen.openInTerminal(r.path) }
+            Button(L("Open in Claude", "In Claude öffnen")) { ClaudeOpen.open(prompt: ClaudeOpen.continuePrompt(path: r.path)) }
         }
     }
 

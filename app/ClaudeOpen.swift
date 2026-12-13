@@ -3,7 +3,7 @@
 
 import AppKit
 
-enum ClaudeLink {
+enum ClaudeOpen {
     static func url(prompt: String) -> URL? {
         guard !prompt.isEmpty,
               let q = prompt.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&=+#?")))

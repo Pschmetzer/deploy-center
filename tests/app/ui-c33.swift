@@ -11,7 +11,7 @@ func suite_ui_c33() {
     expect("local checkout: the origin url", LocalCheckout.originURL(cfg) ?? "-", "git@github.com:Acme/Shop.git")
     expect("local checkout: by repo, any case", LocalCheckout.path(for: "acme/shop", in: ["acme/shop": "/tmp/shop"]) ?? "-", "/tmp/shop")
     expect("local checkout: no repo", LocalCheckout.path(for: nil, in: ["acme/shop": "/tmp/shop"]) ?? "-", "-")
-    expect("claude link: query characters are encoded", ClaudeLink.url(prompt: "a&b c?")?.absoluteString ?? "-", "claude://code/new?q=a%26b%20c%3F")
+    expect("claude link: query characters are encoded", ClaudeOpen.url(prompt: "a&b c?")?.absoluteString ?? "-", "claude://code/new?q=a%26b%20c%3F")
     expect("language notice: once, when they differ",
            "\(LanguageNotice.due(shown: false, running: .en, mac: .de)) \(LanguageNotice.due(shown: true, running: .en, mac: .de)) \(LanguageNotice.due(shown: false, running: .de, mac: .de))",
            "true false false")
