@@ -15,6 +15,7 @@ stays off: nothing here deploys unless a person asks for it.
 | [mcp/](mcp/) | An MCP server for AI coding agents (Claude Code, Claude Desktop, Cursor, VS Code). Read-only tools for what is waiting, building, release notes, logs, the journal (search, chain check) and a rollback preview; deploy and rollback of one project only with `DEPLOYS_MCP_ALLOW_DEPLOY=1`. |
 | [raycast/](raycast/) | A Raycast extension with 15 commands: Waiting Deploys, Deploy Status, Search Projects, Timeline, Idle Projects, Certificates, Deploy Costs, Costs, Rollback Preview, Search Journal, Guard Status, Deploy All Changed, Deploy Project and two menu-bar items (the waiting count and the costs). It deploys only after a confirmation. Not on the Raycast Store yet ([PUBLISHING.md](raycast/PUBLISHING.md)). |
 | [alfred/](alfred/) | Alfred Script Filters: building, failed and waiting projects (↵ shows one in Deploy Center, ⌘↵ opens its site), the cost of the next deploy, and a rollback preview. Read-only. |
+| [swiftbar/](swiftbar/) | A menu-bar plugin for SwiftBar and xbar: `✗1 ⚙1 ⏳3` (failed, building, waiting) for people who use the CLI without the Mac app; a click shows a project in Deploy Center, its submenu opens the build log or the site. Read-only. |
 | [vscode/](vscode/) | A VS Code extension, also for Cursor and Windsurf (Open VSX): `⏳ 3 waiting` in the status bar for this folder's repo, a project tree, deploy with confirmation, the build log and "Copy for AI". Deploys only after a click and a confirmation. |
 | [digest/](digest/) | A daily digest of what waits, agent and human commits apart, as Markdown, an issue and a webhook message. A person approves with a button or the `deploy-approved` label; an example workflow then deploys only the approved projects. |
 | [docker/](docker/) | A Linux image with `deploys` and its tools, for CI. |
@@ -39,6 +40,7 @@ approve-workflow tests need `ruby`, and the VS Code tests `npm ci` in `vscode/`;
 | VS Code extension | the CLI runner, the model, the masker, scoping; the controller against a stand-in `vscode` (confirmation, double start, deploy a repo, failures, Copy for AI) | inside a real editor (no `@vscode/test-electron` run) |
 | Raycast extension | type check, lint; the log rules are the same as VS Code's | the commands in Raycast |
 | Alfred filter | the JSON items, sorting, the query, a CLI that fails, the name check | inside Alfred |
+| SwiftBar plugin | the title and the menu lines, the links, German texts, a CLI that fails, no deploy item | inside SwiftBar or xbar |
 | vercel shim | which `vercel` it runs (also through a symlink and with two copies in PATH), when it reads the keychain token, no token for `build` and `dev`, no loop when it would call itself | on a Mac with a real keychain and the real Vercel CLI |
 | Docker image | builds and runs `doctor` (by hand) | a run against real accounts |
 
