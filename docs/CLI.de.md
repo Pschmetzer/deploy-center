@@ -194,6 +194,7 @@ deploys flaky [--days 30] [--within 30m] # Builds, die scheitern und kurz darauf
 deploys recovery [--days 30]             # wie lange ein Fehlschlag bis zum nächsten Deploy dauerte
 deploys quiet-days [--days 30]           # Tage (UTC) ohne Deploy und ohne Fehlschlag
 deploys streak [--days 90]               # Deploys in Folge ohne Fehlschlag je Projekt
+deploys wrapped [--year 2026] [--markdown] [--json]   # das Jahr in Deploys aus dem Journal: wie viele live gingen, fehlschlugen und zurückgerollt wurden, das häufigste Projekt, der stärkste Tag, Monat und Wochentag, der schnellste und langsamste Build, die Build-Zeit gesamt, die längste Serie ohne Fehler, der erste und letzte Deploy. Die Mac-App kopiert es aus dem Markdown-Menü des Journals. Nur lesend
 deploys bursts [--factor 3]              # Tage mit weit mehr Deploys als üblich
 deploys pairs [--within 10m]             # oft zusammen deployte Projekte, Kandidaten für deploys group
 deploys overdue [--factor 3]             # Projekte, die sonst regelmäßig deployen und es lange nicht mehr taten (Exit 1)

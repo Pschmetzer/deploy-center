@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys wrapped`: the year in deploys from the journal (how many, the busiest day, the fastest build, the longest run without a failure); the Mac app copies it from the journal's Markdown menu.
 - `deploys preview-links`: the preview address of every project in one list; `--pr 42` for that pull request across every project, `--markdown` to paste it. The Mac app copies the list from the command palette (⌘K, "Copy preview links").
 - Website: empty table header cells on the comparison pages are plain cells now, and links in docs table headers are underlined; `README.de.md` links the German docs and integration pages instead of the English ones.
 - `deploys star <project>`: favourites that come first in `changed`, `plan` and `deploy-changed` (`--starred` for only them); the Mac app pins starred projects to the top and stars what you pin there.
