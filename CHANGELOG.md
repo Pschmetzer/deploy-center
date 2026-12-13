@@ -5,6 +5,7 @@
 - CLI: `deploys now` shows what waits, fails, speed mode and disk at one look; `changed --why` says why each project waits and how to move it on; `plan` names the command for what it leaves out.
 - CLI: `--only-green-risk` on `deploy-changed` and `plan`; `deploy <p> --ref <branch>`; `watch --notify` and `--then <command>`; `notes --format slack|markdown|html` grouped by kind; more than one daily deploy with `schedule daily --name`.
 - Hooks get `DEPLOYS_TARGET` (production or preview); `deploys deploy <Tab>` offers waiting projects first (zsh, fish).
+- Docs: German pages for the pre-push hook, the vercel shim, status badges, Alfred and the Docker image (`/de/docs/integrations/…`); folder links on German docs pages go to the German page when there is one.
 - Website: page titles and descriptions that search results would cut are shorter; the Alfred and vercel shim docs pages get a proper title and summary.
 - `deploys why <project>`: one answer to "why is this not live?": observer mode, ignore, snooze, lock and limit, the deploy window, a failed newest deploy, nothing new, a hold rule, each with the command that clears it. The Mac app's details show what holds a project back, with a copy button for each command.
 - `deploys pin`: remember a known-good commit per project (`pin <p> --live` or `pin <p> <sha>`); `rollback --dry-run` and the Mac app's rollback question name it, the row menu has "Remember the live commit as known good", and `pin restore <p> --yes` goes back to it (a rollback to its deploy, or a build of that commit).
