@@ -67,6 +67,31 @@ enum OwnerCheck {
 /// Projects marked critical (row menu) go live only after their name is typed (FEA-030).
 /// An NSAlert of its own, so every way to a live deploy (row, palette, details, Dock, footer)
 /// passes the same check without a view to present it.
+/// The reason for a deploy inside a closed deploy window, where no window of the app can ask.
+enum ForceReason {
+    @MainActor static func confirm(_ closedBecause: String) -> String? {
+        let a = NSAlert()
+        a.messageText = L("Deploy window closed", "Deploy-Fenster geschlossen")
+        a.informativeText = (closedBecause.isEmpty ? "" : closedBecause + "\n\n")
+            + L("To deploy anyway, give a reason. It goes into the journal.", "Um trotzdem zu deployen, einen Grund angeben. Er kommt ins Journal.")
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.setAccessibilityLabel(L("Reason", "Grund"))
+        a.accessoryView = field
+        a.addButton(withTitle: L("Deploy anyway", "Trotzdem deployen"))
+        a.addButton(withTitle: L("Cancel", "Abbrechen"))
+        a.window.initialFirstResponder = field
+        let text = { field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let gate = AlertGate(button: a.buttons.first) { !text().isEmpty }
+        let token = NotificationCenter.default.addObserver(forName: NSControl.textDidChangeNotification, object: field, queue: .main) { _ in
+            MainActor.assumeIsolated { gate.changed() }
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn, !text().isEmpty else { return nil }
+        return text()
+    }
+}
+
 enum NameCheck {
     /// Whether what was typed is the name as shown (masked in the demo), case and spaces aside.
     nonisolated static func matches(_ typed: String, _ name: String) -> Bool {

@@ -71,21 +71,23 @@ disk_compress_plan() {
 }
 
 # One file compressed in place; its mode and mtime stay. Never when the copy reads differently.
-disk_compress_one() {  # disk_compress_one <file>
-  local f="$1" tmp mode sig
+disk_compress_one() (  # disk_compress_one <file>
+  local f="$1" tmp="" mode sig when=""
   [ -f "$f" ] && [ ! -L "$f" ] || return 1
   if command -v afsctool >/dev/null 2>&1; then afsctool -c "$f"; return; fi
+  # A stop must not leave .dc-compress.* files in a project (this function runs in its own shell).
+  trap 'rm -f -- "$tmp" "$when"' EXIT; trap 'exit 130' INT TERM HUP
   mode="$(perl -e 'my @s = lstat($ARGV[0]) or exit 1; printf "%o", $s[2] & 07777' "$f")" || return 1
   tmp="$(dirname "$f")/.dc-compress.$$.$(basename "$f")"
   sig="$(disk_file_sig "$f")" || return 1
   # The folder keeps its time too: the temp file must not make an idle project look worked on (clean_recent).
-  local dir when rc=0; dir="$(dirname "$f")"; when="$(mktemp "${TMPDIR:-/tmp}/dc-compress.XXXXXX")" || return 1
+  local dir rc=0; dir="$(dirname "$f")"; when="$(mktemp "${TMPDIR:-/tmp}/dc-compress.XXXXXX")" || return 1
   touch -r "$dir" "$when"
   if ! { ditto --hfsCompression "$f" "$tmp" && chmod "$mode" "$tmp" && touch -r "$f" "$tmp" && cmp -s -- "$tmp" "$f" && [ "$(disk_file_sig "$f")" = "$sig" ] && mv -f -- "$tmp" "$f"; }; then
     rm -f -- "$tmp"; echo "could not compress, left alone: $f"; rc=1
   fi
   touch -r "$when" "$dir"; rm -f -- "$when"; return "$rc"
-}
+)
 
 # The savings of a sample of up to 100 files of the plan (stdin), in per mille of their size: each is compressed into a
 # temp folder and measured with du. 0 when nothing could be measured.
@@ -140,10 +142,18 @@ disk_compress_main() {
   fi
   mkdir -p "$DISK_DIR"
   before="$(disk_free_kb)"
-  open="$(disk_compress_open)"
+  open="$(mktemp "${TMPDIR:-/tmp}/dc-compress.XXXXXX")" || die "Could not make a temp file"
+  disk_compress_open > "$open"
+  # The plan can be hours old: only files of projects that are still idle, and not open now (matched in one pass).
+  local idle; idle="$(disk_compress_projects)"
+  l="$([ -z "$l" ] || printf '%s\n' "$l" | DISK_IDLE="$idle" awk -F'\t' 'BEGIN { n = split(ENVIRON["DISK_IDLE"], d, "\n") }
+    FILENAME == ARGV[1] { busy[$0] = 1; next }
+    !($2 in busy) { for (i = 1; i <= n; i++) if (d[i] != "" && index($2, d[i] "/") == 1) { print; next } }' "$open" -)"
+  rm -f -- "$open"
   if [ -n "$l" ]; then
+    local i=0 total; total="$(printf '%s\n' "$l" | wc -l | tr -d ' ')"
     while IFS=$'\t' read -r _ f; do
-      printf '%s\n' "$open" | grep -qxF -- "$f" && continue
+      i=$(( i + 1 )); [ $(( i % 200 )) != 0 ] || echo "compress: $i of $total files" >&2
       if disk_compress_one "$f" >> "$DISK_DIR/free.log" 2>&1; then nd=$(( nd + 1 )); else rc=1; fi
     done <<<"$l"
   fi
@@ -154,5 +164,5 @@ disk_compress_main() {
     jq -nc --argjson ok "$([ "$rc" = 0 ] && echo true || echo false)" --argjson f "$freed" --argjson a "${after:-0}" --argjson c "$nd" --argjson n "${n:-0}" \
       '{deleted:true, id:"compress", ok:$ok, freedKB:$f, freeKB:$a, count:$c, failed:($n - $c), steps:[]}'
   else echo "compress: $nd of $n files compressed, $(disk_gb "$freed") GB freed, $(disk_gb "$after") GB free now.$([ "$rc" = 0 ] || echo " Some were left alone (log: $DISK_DIR/free.log).")"; fi
-  return 0
+  return "$rc"
 }

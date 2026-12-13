@@ -362,7 +362,7 @@ O="$tmp/code/oldproj"; mkdir -p "$O"; git -C "$O" init -q -b main
 printf '.env\nnode_modules/\n' > "$O/.gitignore"; echo a > "$O/a.txt"; git -C "$O" add -A; git -C "$O" -c user.email=t@t -c user.name=t commit -q -m init
 export DEPLOYS_CLAUDE_SESSIONS_DIR="$tmp/sessions"; mkdir -p "$DEPLOYS_CLAUDE_SESSIONS_DIR/x"
 old_wt() { git -C "$O" worktree add -q -b "o-$1" "$O/.claude/worktrees/$1" 2>/dev/null; }
-age_wt() { find "$O/.claude/worktrees/$1" -mindepth 1 -maxdepth 1 -exec touch -h -t 202001010000 {} +; touch -t 202001010000 "$O/.git/worktrees/$1/HEAD" "$O/.git/worktrees/$1/logs/HEAD"; }
+age_wt() { find "$O/.claude/worktrees/$1" -mindepth 1 -exec touch -h -t 202001010000 {} +; touch -t 202001010000 "$O/.git/worktrees/$1/HEAD" "$O/.git/worktrees/$1/logs/HEAD"; }
 for w in clean dirty held recent big; do old_wt "$w"; done
 echo change >> "$O/.claude/worktrees/dirty/a.txt"; echo SECRET=1 > "$O/.claude/worktrees/dirty/.env"
 mkdir -p "$O/.claude/worktrees/dirty/pfad mit ü"; echo X=2 > "$O/.claude/worktrees/dirty/pfad mit ü/.env"; ln -s /nonexistent "$O/.claude/worktrees/dirty/.env.link"
@@ -462,7 +462,7 @@ expect "history: days until full" "$(json=1 hist "$now" --json | jq -c .daysUnti
 expect "history: text says when full" "$(hist "$now" | grep -c 'Full in about 42 days')" 1
 # A big jump up is a cleanup: the trend stays.
 htick $(( now + d )) 419430400
-expect "history: a jump up keeps days until full" "$(json=1 hist $(( now + d )) --json | jq -c '.daysUntilFull > 0')" true
+expect "history: more free than a week ago: no forecast, the trend stays" "$(json=1 hist $(( now + d )) --json | jq -c '[.gbPerDay, .daysUntilFull]')" "[-2,null]"
 # 90 days later the old points are gone.
 htick $(( t0 + 100 * d )) 50000000
 expect "history: 90 days kept" "$(jq -s "map(select(.time < $(( t0 + 10 * d )))) | length" "$H/disk/history.jsonl")" 0
@@ -470,7 +470,7 @@ expect "history: too little data, no trend" "$(json=1 hist $(( t0 + 100 * d )) -
 # A cleanup in between (+20 GB) does not hide that the disk fills by 1 GB a day.
 J="$tmp/jump"; mkdir -p "$J/disk"; : > "$J/disk/history.jsonl"
 for i in 0 1 2 3 4 5 6; do kb=$(( (50 - i) * 1048576 )); [ "$i" -lt 5 ] || kb=$(( kb + 20 * 1048576 )); printf '{"time":%s,"freeKB":%s}\n' $(( 2000000 + i * 86400 )) "$kb" >> "$J/disk/history.jsonl"; done
-expect "history: a cleanup jump is left out of the trend" "$(DEPLOYS_CONFIG="$J" DEPLOYS_DISK_NOW=$(( 2000000 + 6 * 86400 )) cli disk history --json | jq -c '[.gbPerDay, .daysUntilFull]')" "[-0.8,77]"
+expect "history: a cleanup jump is left out of the trend" "$(DEPLOYS_CONFIG="$J" DEPLOYS_DISK_NOW=$(( 2000000 + 6 * 86400 )) cli disk history --json | jq -c '[.gbPerDay, .daysUntilFull]')" "[-1,null]"
 # Free space growing by 1 GB a day: no days until full.
 G="$tmp/grow"; mkdir -p "$G/disk"; for i in 0 1 2 3; do printf '{"time":%s,"freeKB":%s}\n' $(( 2000000 + i * 86400 )) $(( (50 + i) * 1048576 )); done > "$G/disk/history.jsonl"
 expect "history: growing gives null" "$(DEPLOYS_CONFIG="$G" DEPLOYS_DISK_NOW=$(( 2000000 + 3 * 86400 )) cli disk history --json | jq -c '[.gbPerDay, .daysUntilFull]')" "[1,null]"
@@ -675,7 +675,7 @@ git -C "$sc/acme-git" init -q && git -C "$sc/acme-git" -c user.email=t@t -c user
 touch "$sc/acme-git/dirty"
 find "$sc"/acme-old "$sc"/acme-busy "$sc"/acme-pg "$sc"/acme-git -exec touch -h -t 202001010000 {} + 2>/dev/null
 touch -h -t 202001010000 "$sc/acme-link"
-scr() { (CONFIG_DIR="$DEPLOYS_CONFIG"; export DEPLOYS_DISK_PS="node $sc/acme-busy/run.js" DEPLOYS_DISK_LSOF=""; . lib/disk.sh; disk_transcript_days() { echo 3; }; disk_scratch_list 2>/dev/null) | sed "s#^$(cd "$HOME" && pwd -P)/##" | sort | tr '\n' ' '; }
+scr() { (CONFIG_DIR="$DEPLOYS_CONFIG"; export DEPLOYS_DISK_PS="node $sc/acme-busy/run.js" DEPLOYS_DISK_LSOF=""; . lib/disk.sh; . lib/diskworktrees.sh; disk_transcript_days() { echo 3; }; disk_scratch_list 2>/dev/null) | sed "s#^$(cd "$HOME" && pwd -P)/##" | sort | tr '\n' ' '; }
 echo '{}' > "$DEPLOYS_CONFIG/disk.json"
 expect "scratch: nothing without scratchDirs" "$(scr)" ""
 echo '{"scratchDirs":["~/.cache/acme-*","'"$tmp"'/outside/*"]}' > "$DEPLOYS_CONFIG/disk.json"
@@ -708,7 +708,7 @@ res="$(json=1 cli disk clear repo-copies --yes --json)"
 expect "repo-copies: result" "$(echo "$res" | jq -c '{deleted, ok, count}')" '{"deleted":true,"ok":true,"count":1}'
 expect "repo-copies: the copy goes, main, dirty and stash stay" "$([ -d "$R/code/old/widget-copy" ] && echo kept || echo gone) $(ls "$R/code/old" | tr '\n' ' ')$([ -d "$R/code/widget" ] && echo main)" "gone widget-dirty widget-stash main"
 bun="$(jq -r '[.[] | select(.kind == "repo-copy")][0].bundle' "$DEPLOYS_CONFIG/disk/archived.json")"
-expect "repo-copies: a verified bundle with both branches" "$(case "$bun" in ("$DEPLOYS_CONFIG"/disk/backups/widget-copy-*.bundle) echo path ;; esac) $(git -C "$R/code/widget" bundle verify -q "$bun" >/dev/null 2>&1 && echo verified) $(git bundle list-heads "$bun" | awk '{print $2}' | sort | tr '\n' ' ')" "path verified refs/heads/main refs/heads/side " 
+expect "repo-copies: a verified bundle with both branches" "$(case "$bun" in ("$DEPLOYS_CONFIG"/disk/backup/widget-copy-*.bundle) echo path ;; esac) $(git -C "$R/code/widget" bundle verify -q "$bun" >/dev/null 2>&1 && echo verified) $(git bundle list-heads "$bun" | awk '{print $2}' | sort | tr '\n' ' ')" "path verified refs/heads/main refs/heads/side " 
 expect "repo-copies: .env kept" "$(cat "$DEPLOYS_CONFIG/disk/backup/widget-copy/.env" 2>/dev/null)" "TOKEN=made-up"
 cli disk restore widget-copy >/dev/null 2>&1
 expect "repo-copies: restore brings the local commits back" "$(git -C "$R/code/old/widget-copy" rev-parse HEAD 2>/dev/null) $(git -C "$R/code/old/widget-copy" log -1 --format=%s side 2>/dev/null) $(cat "$R/code/old/widget-copy/.env" 2>/dev/null)" "$head_main side work TOKEN=made-up"

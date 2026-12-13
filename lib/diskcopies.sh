@@ -8,7 +8,7 @@
 # repo-copies: a copy goes when nobody touched it for DEPLOYS_COPIES_DAYS (14) days, no process works in it, nothing is
 # uncommitted or untracked, there is no stash (a stash blocks: a bundle would keep only its newest entry), no other
 # worktree and no unfinished merge or rebase. Commits on no remote branch do not block: origin is fetched (--prune),
-# then `git bundle create <config>/disk/backups/<name>-<date>.bundle <branches, tags, refs/deploy-center> --not
+# then `git bundle create <config>/disk/backup/<name>-<date>.bundle <branches, tags, refs/deploy-center> --not
 # --remotes` writes them, `git bundle verify` checks it, and the copy stays when either fails. Ignored files outside
 # build output (.env) are copied to <config>/disk/backup/<name>/ as archive-projects does. archived.json gets the
 # archive record plus "bundle" and "main"; `deploys disk restore <name>` clones origin and fetches the bundle back.
@@ -43,7 +43,6 @@ disk_copies_touched() {  # disk_copies_touched <repo>
 }
 
 # The working directories of all processes, real paths, one per line.
-disk_copies_cwds() { lsof -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | sort -u; }
 
 # Every main checkout under the roots once (by real path): "<touched>\t<real path>\t<normalized origin>".
 disk_copies_checkouts() {
@@ -82,7 +81,7 @@ disk_copies_repo_list() {
   days="$(disk_copies_days)"
   all="$(disk_copies_checkouts | sort -u -t$'\t' -k2,2)"
   [ -n "$all" ] || return 0
-  cwds="$(disk_copies_cwds)"
+  cwds="$(disk_wt_cwds)" || return 0
   # Newest first within each origin: the first of a group is the main copy.
   all="$(printf '%s\n' "$all" | sort -t$'\t' -k3,3 -k1,1nr -k2,2)"
   while IFS=$'\t' read -r t p u; do
@@ -104,36 +103,22 @@ disk_copies_repo_list() {
 
 # One copy: fetch, check again, bundle what only it has, keep the ignored files, record it, delete the folder.
 disk_copies_repo_one() {  # disk_copies_repo_one <repo> <main copy>
-  local r="$1" mp="$2" why url name keep dest bundle="" br head f refs tl
+  local r="$1" mp="$2" why url name keep dest bundle="" br head f
   case "$r" in /?*/?*) ;; *) return 1 ;; esac
   [ -d "$r/.git" ] && [ ! -L "$r" ] && [ -d "$mp/.git" ] || { echo "kept $r: it or its main copy $mp is not there"; return 1; }
   url="$(git -C "$r" remote get-url origin 2>/dev/null)" || { echo "kept $r: no origin"; return 1; }
   perl -e 'alarm shift; exec @ARGV' 300 git -C "$r" fetch -q --prune origin </dev/null || { echo "kept $r: fetching origin failed"; return 1; }
   why="$(disk_copies_block "$r")"; [ -z "$why" ] || { echo "kept $r: $why"; return 1; }
   # Tags that point at pushed commits but are not on origin would be lost by name: they stay with the folder.
-  tl="$(git -C "$r" for-each-ref --format='%(refname:strip=2)' refs/tags)"
-  if [ -n "$tl" ]; then
-    [ -z "$(comm -23 <(printf '%s\n' "$tl" | sort) <(perl -e 'alarm shift; exec @ARGV' 120 git -C "$r" ls-remote --tags origin </dev/null | sed -n 's#.*refs/tags/##p' | sed 's/\^{}$//' | sort -u))" ] || { echo "kept $r: tags not on origin"; return 1; }
-  fi
+  disk_tags_on_remote "$r" origin || { echo "kept $r: tags not on origin"; return 1; }
   name="$(disk_archive_name "$r")"
-  refs="$(git -C "$r" for-each-ref --format='%(refname)' refs/heads refs/deploy-center)"
-  if [ -n "$refs" ] && [ -n "$(git -C "$r" rev-list $refs --not --remotes 2>/dev/null | head -n 1)" ]; then
-    mkdir -p "$DISK_DIR/backups" && chmod 700 "$DISK_DIR/backups" || return 1
-    bundle="$DISK_DIR/backups/$name-$(date +%Y-%m-%d).bundle"
-    # Only refs with commits of their own: git refuses a bundle ref whose commit the remotes exclude.
-    refs="$(printf '%s\n' "$refs" | while IFS= read -r f; do [ -z "$(git -C "$r" rev-list -n 1 "$f" --not --remotes 2>/dev/null)" ] || printf '%s\n' "$f"; done)"
-    # shellcheck disable=SC2086  # ref names have no spaces
-    git -C "$r" bundle create -q "$bundle" $refs --not --remotes </dev/null 2>/dev/null &&
-      git -C "$r" bundle verify -q "$bundle" >/dev/null 2>&1 || { rm -f "$bundle"; echo "kept $r: the bundle could not be written or verified"; return 1; }
-    # Every ref with commits of its own must be in it.
-    while IFS= read -r f; do
-      git -C "$r" bundle list-heads "$bundle" "$f" 2>/dev/null | grep -q . || { rm -f "$bundle"; echo "kept $r: $f is not in the bundle"; return 1; }
-    done <<<"$refs"
-  fi
+  bundle="$(disk_bundle_own "$r" "$DISK_DIR/backup/$name-$(date +%Y-%m-%d).bundle")" || { echo "kept $r: the bundle could not be written or verified"; return 1; }
   keep="$(disk_archive_keep "$r")" || { rm -f "$bundle"; echo "kept $r: over 200 MB of ignored files to keep"; return 1; }
   dest="$DISK_DIR/backup/$name"
   if [ -n "$keep" ]; then disk_archive_save "$r" "$dest" "$keep" || { rm -f "$bundle"; echo "kept $r: the backup failed"; return 1; }; fi
   disk_archive_gitlocal "$r" "$name" || { rm -f "$bundle"; echo "kept $r: its git config and hooks could not be backed up"; return 1; }
+  # Looked at again right before it goes: a session may have started here since the list was made.
+  if clean_recent "$r" "$(disk_copies_days)" || disk_busy "$r"; then rm -f "$bundle"; echo "kept $r: used again"; return 1; fi
   br="$(git -C "$r" symbolic-ref -q --short HEAD 2>/dev/null || true)"; head="$(git -C "$r" rev-parse HEAD 2>/dev/null || true)"
   f="$(disk_archive_file)"; [ -f "$f" ] || echo '[]' > "$f"
   jq --arg n "$name" --arg p "$r" --arg u "$url" --arg b "$br" --arg h "$head" --argjson t "$(disk_now)" --arg k "$([ -n "$keep" ] && echo "$dest")" \
@@ -188,6 +173,7 @@ disk_copies_trash() {  # disk_copies_trash <folder>
   b="${d##*/}"; n="$b"
   while [ -e "$t/$n" ] || [ -L "$t/$n" ]; do i=$(( i + 1 )); n="$b $i"; done
   mv -- "$d" "$t/$n" || return 1
+  ! declare -F disk_trash_note >/dev/null || disk_trash_note "$d" "$t/$n"
   echo "moved $d to the Trash as $n"
 }
 
@@ -246,5 +232,5 @@ disk_copies_main() {
   else
     echo "$id: $nd of $n folders $([ "$id" = app-copies ] && echo "moved to the Trash (empty it to free the space)" || echo deleted), $(disk_gb "$freed") GB freed, $(disk_gb "$after") GB free now.$([ "$rc" = 0 ] || echo " Some stayed (log: $DISK_DIR/free.log).")"
   fi
-  return 0
+  return "$rc"
 }

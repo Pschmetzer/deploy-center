@@ -185,6 +185,7 @@ done
 # --- shortcuts: the list of ⌘/ (app/ShortcutSheet.swift) ---
 expect "shortcuts: every entry of the app's list" "$(cli shortcuts --json | sed '$d' | jq '[.groups[].entries[]] | length')" "$(grep -c '\.init(keys:' app/ShortcutSheet.swift)"
 has "shortcuts: a word narrows it, in German" "$(cli shortcuts --lang de palette)" "Befehlspalette"
+has "shortcuts: as a Markdown table" "$(cli shortcuts --markdown)" "| --- | --- |"
 has "shortcuts: nothing fits" "$(cli shortcuts xyzzy)" "No shortcut matches."
 
 # --- cache_name_v: different keys, different files; no name leaves the folder ---

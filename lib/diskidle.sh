@@ -150,6 +150,7 @@ for my $w (@weights) {
   if ($stem !~ /-of-\d+$/ && ($stem =~ /^(.*?)[-_.](?:step|steps|epoch|ep|checkpoint|ckpt|iter)[-_]?(\d+)$/i || $stem =~ /^(.*?)[-_.](\d{3,})$/ || $stem =~ /^()(?:step|epoch|checkpoint|ckpt|iter)[-_]?(\d+)$/i)) { ($r, $s) = ($1, $2) }
   my ($pd, $pb) = $d ne "" ? $split->($d) : ("", "");
   if (!defined $s && $pb =~ /^(?:checkpoint|step|ckpt|epoch)[-_]?(\d+)$/i) { $ckdir{$d} = [$pd, $1 + 0]; $w->[3] = "dir"; next }
+  $s = undef if defined $s && $s =~ /^(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])$/;   # a date, not a step
   if (defined $s) { $w->[3] = "f\0$d\0" . lc($r); $w->[4] = $s + 0; push @{ $run{$w->[3]} }, $w; next }
   $finals{"$d\0" . lc $stem} = 1; $finals{"$d\0*"} = 1;
 }
@@ -188,6 +189,8 @@ for my $w (@weights) {
     $c = "model";
     for my $o (@{ $idx{$w->[2]} || [] }) {
       next if index($o, "$unit/") == 0;
+      my @x = stat("$unit/$w->[0]"); my @y = stat($o);
+      next if @x && @y && $x[0] == $y[0] && $x[1] == $y[1];   # a hard link: dropping it frees nothing
       if ($same->("$unit/$w->[0]", $o)) { $c = "dup"; $dupof //= $o; last }
     }
   }
@@ -249,10 +252,11 @@ print JSON::PP->new->canonical->encode({
 # Why a folder's git repositories must stay: "<code>\t<repo, relative>\t<n>" per finding.
 disk_idle_git() {  # disk_idle_git <folder>
   local u="$1" g r rel n
-  find "$u" -maxdepth 3 \( -name node_modules -o -name venv -o -name .venv \) -prune -o -name .git -print 2>/dev/null | while IFS= read -r g; do
+  find "$u" \( -name node_modules -o -name venv -o -name .venv \) -prune -o -name .git -print 2>/dev/null | while IFS= read -r g; do
     r="${g%/.git}"; rel="${r#"$u"}"; rel="${rel#/}"; [ -n "$rel" ] || rel="."
-    git -C "$r" rev-parse --git-dir >/dev/null 2>&1 || continue
-    [ -z "$(git -C "$r" status --porcelain 2>/dev/null | head -n 1)" ] || printf 'git-changes\t%s\t0\n' "$rel"
+    # A repository git cannot read may hold open work: it counts as changed.
+    local st; st="$(git -C "$r" status --porcelain 2>/dev/null)" || { printf 'git-changes\t%s\t0\n' "$rel"; continue; }
+    [ -z "$st" ] || printf 'git-changes\t%s\t0\n' "$rel"
     ! git -C "$r" rev-parse -q --verify refs/stash >/dev/null 2>&1 || printf 'git-stash\t%s\t0\n' "$rel"
     n="$(git -C "$r" rev-list --count --all --not --remotes 2>/dev/null || echo 0)"
     [ "${n:-0}" = 0 ] || printf 'git-unpushed\t%s\t%s\n' "$rel" "$n"
@@ -320,8 +324,10 @@ disk_idle_measure() {  # disk_idle_measure <days>
   sed 's#.*/##' "$t/units" | sort -u > "$t/names"
   disk_idle_index > "$t/index"
   disk_idle_refs "$t/scan" "$t/names" > "$t/refs"
+  local i=0 total; total="$(grep -c . "$t/units" || true)"
   while IFS= read -r u; do
     [ -n "$u" ] || continue
+    i=$(( i + 1 )); echo "idle: rating $i of $total: ${u##*/}" >&2
     disk_idle_rate "$u" "$t/index" "$t/refs"
   done < "$t/units" | jq -sc --argjson time "$(disk_now)" --argjson days "$days" --argjson min "$min" '
     map(select(.kb > 0 and .kb >= $min)) |

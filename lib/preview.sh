@@ -10,12 +10,14 @@
 # preview_from <project JSON> <notes JSON> <risk JSON> <rules JSON> <window JSON> <budget JSON>: one object.
 # Every part may be null (not known / not set up); the verdict is the worst of what is known.
 preview_from() {
-  jq -nc --argjson p "$1" --argjson notes "$2" --argjson risk "$3" --argjson rules "$4" --argjson win "$5" --argjson budget "$6" --argjson cl "${7:-[]}" --argjson env "${8:-null}" '
+  jq -nc --argjson p "$1" --argjson notes "$2" --argjson risk "$3" --argjson rules "$4" --argjson win "$5" --argjson budget "$6" --argjson cl "${7:-[]}" --argjson env "${8:-null}" --arg unk "${9:-}" '
     ($notes.commits // []) as $c
     | ($rules | map(select(.matched)) | sort_by(.index) | .[0]) as $rule
     | ($win.denied == true) as $frozen
     | ($budget != null and $budget.over == true) as $over
     | ($rule != null and $rule.action == "hold") as $held
+    | (if $unk != "" then $unk
+       elif ($c | length) == 0 and ($risk.level // "unknown") == "unknown" then "the waiting commits could not be read" else "" end) as $why
     | { project:$p.name, platform:$p.platform, wouldDeploy:true, preview:false,
         commits:{count:($c | length), list:($c[0:10] | map({sha:(.sha // null), message:.message, author:(.author // null)}))},
         files:($risk.files // null), lines:($risk.lines // null),
@@ -25,8 +27,10 @@ preview_from() {
         budget:(if $budget == null then null else {monthlyUsd:$budget.monthlyUsd, spentUsd:$budget.spentUsd, over:$budget.over} end),
         blockers:([ (if $frozen then "deploy window closed: \($win.reason)" else empty end),
                     (if $over then "over the monthly budget" else empty end),
-                    (if $held then "rule \"\($rule.rule)\" says hold" else empty end) ]),
+                    (if $held then "rule \"\($rule.rule)\" says hold" else empty end),
+                    (if $why != "" and ($frozen or $over or $held | not) then $why else empty end) ]),
         verdict:(if $frozen or $over or $held then "blocked"
+                 elif $why != "" then "unknown"
                  elif ($risk.level // "") == "red" then "careful"
                  elif ($c | length) == 0 and $risk.level == "green" then "nothing-waits"
                  else "ok" end),
@@ -65,10 +69,15 @@ preview_main() {  # preview_main <project> [--json handled globally]
   [ -n "$p" ] || die_usage "Usage: deploys preview <project> [--json]"
   safe_name "$p"; resolve "$p"
   local plat="$PLAT" name="$PNAME" notes risk rules win budget
-  notes="$("$SELF" notes "$p" --json 2>/dev/null)" || notes='{"commits":[]}'
-  risk="$("$SELF" risk "$p" --json 2>/dev/null)" || risk='{"level":"unknown","reasons":[]}'
-  rules="$("$SELF" rules check --json 2>/dev/null | jq -c --arg n "$name" --arg pl "$plat" '[.[]? | select(.name == $n and .platform == $pl)]' 2>/dev/null)" || rules='[]'
-  [ -n "$rules" ] || rules='[]'
+  local unk=""
+  notes="$("$SELF" notes "$p" --json 2>/dev/null)" && [ -n "$notes" ] || { notes='{"commits":[]}'; unk="the waiting commits could not be read"; }
+  risk="$("$SELF" risk "$p" --json 2>/dev/null)" && [ -n "$risk" ] || risk='{"level":"unknown","reasons":[]}'
+  # The rules, asked about this one project only. Output and exit code count apart: a platform that could not be read
+  # ends "rules check" with an error, and what it did say (a hold rule) still counts.
+  local raw rrc=0
+  raw="$(DEPLOYS_ONLY="$name" DEPLOYS_ONLY_ID="$PID" "$SELF" rules check --json 2>/dev/null)" || rrc=$?
+  rules="$(jq -c --arg n "$name" --arg pl "$plat" 'if type == "array" then [.[] | select(.name == $n and .platform == $pl)] else error("no list") end' 2>/dev/null <<<"$raw")" || rules=""
+  if [ -z "$rules" ] || { [ "$rrc" != 0 ] && [ "$rules" = '[]' ]; }; then rules='[]'; unk="the rules could not be checked"; fi
   win="$(window_json)" || win='{"denied":false}'
   if team_on; then
     local why; why="$(team_window_denied "$name" 2>/dev/null || true)"
@@ -79,6 +88,6 @@ preview_main() {  # preview_main <project> [--json handled globally]
   local cl='[]'; ! declare -F checklist_points >/dev/null || cl="$(checklist_points "$name")"; [ -n "$cl" ] || cl='[]'
   # Production and preview variable names, only with the switch on (lib/envdiff.sh); never a value, never a stop.
   local env=null; if declare -F envdiff_warn_on >/dev/null && envdiff_warn_on; then env="$(envdiff_quick "$plat" "$PID")"; [ -n "$env" ] || env=null; fi
-  j="$(preview_from "$(jq -nc --arg n "$name" --arg p "$plat" '{name:$n, platform:$p}')" "$notes" "$risk" "$rules" "$win" "$budget" "$cl" "$env")"
+  j="$(preview_from "$(jq -nc --arg n "$name" --arg p "$plat" '{name:$n, platform:$p}')" "$notes" "$risk" "$rules" "$win" "$budget" "$cl" "$env" "$unk")"
   if [ "${json:-0}" = 1 ]; then echo "$j" | jq .; else echo "$j" | preview_print; fi
 }
