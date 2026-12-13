@@ -37,6 +37,9 @@ enum EnvDiffSetting {
 struct EnvDiffNote: View {
     let item: Item
     @State private var note: String?
+    /// The differing names, for "Copy names".
+    @State private var names: [String] = []
+    @State private var failed: String?
 
     var body: some View {
         Group {
@@ -46,16 +49,30 @@ struct EnvDiffNote: View {
                     Text(Demo.on ? L("Production and preview have different variable names", "Production und Preview haben unterschiedliche Variablennamen") : note)
                         .textSelection(.enabled)
                     Spacer()
+                    Button(L("Variables page", "Variablen-Seite")) { openVariables() }.buttonStyle(.link)
+                    if !Demo.on && !names.isEmpty { CopyButton(title: L("Copy names", "Namen kopieren")) { names.joined(separator: "\n") }.buttonStyle(.link) }
+                    if let failed { Text(failed).foregroundStyle(.secondary) }
                 }
                 .font(.caption)
                 .padding(.horizontal, 16).padding(.vertical, 6)
-                .accessibilityElement(children: .combine)
             }
         }
         .task(id: item.id) {
             guard item.platform == .vercel, EnvDiffSetting.on else { note = nil; return }
             let r = try? await Tool.json(["env-diff", item.name, "--cached", "--json"], as: EnvDiffResult.self, timeout: 60)
             note = r?.note
+            names = (r?.onlyProduction ?? []) + (r?.onlyPreview ?? [])
+        }
+    }
+
+    /// The project's page at Vercel (`deploys open --dashboard --print`), its environment variables.
+    private func openVariables() {
+        Task {
+            do {
+                let out = String(data: try await Tool.run(["open", item.id, "--dashboard", "--print"], timeout: 30), encoding: .utf8) ?? ""
+                let base = out.trimmingCharacters(in: .whitespacesAndNewlines)
+                if let u = URL(string: base + "/settings/environment-variables") { SafeLink.open(u); failed = nil }
+            } catch { failed = Tool.shorten(error.localizedDescription) }
         }
     }
 }
