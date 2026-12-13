@@ -1,5 +1,5 @@
 #!/bin/bash
-# deploys bugscan (lib/x-bugscan.sh): a made-up repo with an origin, and a fake codex that answers from a file.
+# deploys codex (lib/x-codex.sh): a made-up repo with an origin, and a fake codex that answers from a file.
 . "$(dirname "$0")/lib.sh"
 export DEPLOYS_NOTIFY=0 GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
 g() { git -c init.defaultBranch=main -c core.hooksPath=/dev/null "$@"; }
@@ -22,13 +22,13 @@ SH
 chmod +x "$tmp/codex"; export FAKE_DIR="$tmp" DEPLOYS_CODEX="$tmp/codex"
 echo '{"findings":[{"severity":"low","file":"x.py","line":1,"title":"small","detail":"d1"},{"severity":"high","file":"x.py","line":1,"title":"big","detail":"d2"}]}' > "$tmp/answer"
 
-DEPLOYS_CODEX="$tmp/nope" cli bugscan >/dev/null 2>&1; expect "no codex: exit 3" "$?" "3"
-has "no codex: says how to install" "$(DEPLOYS_CODEX="$tmp/nope" cli bugscan 2>&1)" "npm i -g @openai/codex"
-cli bugscan --bogus >/dev/null 2>&1; expect "an unknown option: usage" "$?" "2"
-expect "dry run: would scan the whole tree" "$(cli bugscan --dry-run --json | jq -c '[.repos[0].status, .repos[0].from, .dryRun]')" '["would scan",null,true]'
+DEPLOYS_CODEX="$tmp/nope" cli codex >/dev/null 2>&1; expect "no codex: exit 3" "$?" "3"
+has "no codex: says how to install" "$(DEPLOYS_CODEX="$tmp/nope" cli codex 2>&1)" "npm i -g @openai/codex"
+cli codex --bogus >/dev/null 2>&1; expect "an unknown option: usage" "$?" "2"
+expect "dry run: would scan the whole tree" "$(cli codex --dry-run --json | jq -c '[.repos[0].status, .repos[0].from, .dryRun]')" '["would scan",null,true]'
 expect "dry run: no codex call" "$([ -f "$tmp/args" ] && echo called || echo none)" "none"
 
-o="$(cli bugscan --json)"; expect "first scan exits 0" "$?" "0"
+o="$(cli codex --json)"; expect "first scan exits 0" "$?" "0"
 expect "first scan: two findings, whole tree" "$(jq -c '[.findings, .repos[0].status, .repos[0].from]' <<<"$o")" '[2,"scanned",null]'
 has "codex runs read-only" "$(cat "$tmp/args")" "exec --sandbox read-only --ephemeral"
 has "codex gets a schema" "$(cat "$tmp/args")" "--output-schema"
@@ -36,30 +36,35 @@ has "whole-tree prompt" "$(cat "$tmp/prompt")" "whole repository"
 expect "codex saw the tree" "$(cat "$tmp/sawtree")" "yes"
 case "$(cat "$tmp/cd")" in "$tmp/roots/app"*) fail "not in the checkout" "$(cat "$tmp/cd")" ;; *) ok "not in the checkout" ;; esac
 expect "the temporary worktree is gone" "$(g -C "$tmp/roots/app" worktree list | wc -l | tr -d ' ')" "1"
-expect "state saved" "$(jq -r --arg r "$tmp/roots/app" '.[$r].sha | length' "$DEPLOYS_CONFIG/bugscan-state.json")" "40"
-t="$(cli bugscan last)"
+expect "state saved" "$(jq -r --arg r "$tmp/roots/app" '.[$r].sha | length' "$DEPLOYS_CONFIG/codex-state.json")" "40"
+t="$(cli codex last)"
 has "last: high comes first" "$(grep -n '\[high\]\|\[low\]' <<<"$t" | head -n 1)" "[high]"
 has "last: the line" "$t" "x.py:1  big"
 
 rm -f "$tmp/args"
-expect "nothing new: unchanged, no codex call" "$(cli bugscan --json | jq -r '.repos[0].status')$([ -f "$tmp/args" ] && echo +called)" "unchanged"
+expect "nothing new: unchanged, no codex call" "$(cli codex --json | jq -r '.repos[0].status')$([ -f "$tmp/args" ] && echo +called)" "unchanged"
 
 old="$(g -C "$tmp/roots/app" rev-parse HEAD)"
 echo 'b = 2' >> "$tmp/roots/app/x.py"; g -C "$tmp/roots/app" commit -qam two; g -C "$tmp/roots/app" push -q origin HEAD:main 2>/dev/null
 echo '{"findings":[]}' > "$tmp/answer"
-o="$(cli bugscan --json)"
+o="$(cli codex --json)"
 expect "new commit: only the diff" "$(jq -r '.repos[0].from' <<<"$o")" "$old"
 has "diff prompt" "$(cat "$tmp/prompt")" "git diff $old"
-has "no findings: text" "$(cli bugscan last)" "no bugs found"
+has "no findings: text" "$(cli codex last)" "no bugs found"
 
 echo 'c = 3' >> "$tmp/roots/app/x.py"; g -C "$tmp/roots/app" commit -qam three; g -C "$tmp/roots/app" push -q origin HEAD:main 2>/dev/null
-before="$(cat "$DEPLOYS_CONFIG/bugscan-state.json")"
-o="$(FAKE_FAIL=1 cli bugscan --json)"
+before="$(cat "$DEPLOYS_CONFIG/codex-state.json")"
+o="$(FAKE_FAIL=1 cli codex --json)"
 expect "codex fails: an error line" "$(jq -r '.repos[0].status' <<<"$o")" "error"
 has "codex fails: its message" "$(jq -r '.repos[0].error' <<<"$o")" "not signed in"
-expect "codex fails: the state stays" "$(cat "$DEPLOYS_CONFIG/bugscan-state.json")" "$before"
-expect "--full: whole tree again" "$(cli bugscan --full --json | jq -c '.repos[0].from')" "null"
-cli bugscan --only nothere >/dev/null 2>&1; expect "--only an unknown repo: an error" "$?" "1"
-expect "schedule status" "$(cli bugscan schedule status --json | jq -c .codex)" "true"
-has "more lists it" "$(cli more)" "bugscan"
+expect "codex fails: the state stays" "$(cat "$DEPLOYS_CONFIG/codex-state.json")" "$before"
+echo 'd = 4' >> "$tmp/roots/app/x.py"; g -C "$tmp/roots/app" commit -qam four; g -C "$tmp/roots/app" push -q origin HEAD:main 2>/dev/null
+has "codex fails: a notification all the same" "$(FAKE_FAIL=1 DEPLOYS_NOTIFY=1 DEPLOYS_NOTIFY_CMD='cat' cli codex 2>/dev/null; FAKE_FAIL=1 DEPLOYS_NOTIFY=1 DEPLOYS_NOTIFY_CMD="cat > $tmp/note" cli codex >/dev/null 2>&1; cat "$tmp/note")" "1 error(s): app"
+DEPLOYS_CODEX="$tmp/nope" DEPLOYS_NOTIFY=1 DEPLOYS_NOTIFY_CMD="cat > $tmp/note2" cli codex --scheduled >/dev/null 2>&1
+has "scheduled without codex: a notification" "$(cat "$tmp/note2" 2>/dev/null)" "did not run"
+has "deploys jobs lists it" "$(cli jobs 2>/dev/null)" "codex"
+expect "--full: whole tree again" "$(cli codex --full --json | jq -c '.repos[0].from')" "null"
+cli codex --only nothere >/dev/null 2>&1; expect "--only an unknown repo: an error" "$?" "1"
+expect "schedule status" "$(cli codex schedule status --json | jq -c .codex)" "true"
+has "more lists it" "$(cli more)" "codex"
 exit "$fails"
