@@ -152,7 +152,7 @@
 <p>Bei abgeschaltetem Auto-Deploy baut nichts, bis du es startest, es gibt also keine Regel zu pflegen. Der Preis: Jemand muss deployen. Dafür sind <code>deploys changed</code> und <code>deploy-changed</code> da: Sie listen, was wartet, und starten es, wenn du mit <code>--yes</code> bestätigst.</p>
 <h2 id="pick">So wählst du</h2>
 <ul><li>Viele Projekte in einem Repository, ein Push berührt meist eins: eine <a href="/de/blog/monorepo-ein-push-viele-builds/">Regel pro Projekt</a>.</li><li>Ein Projekt, viele Pushes am Tag, Production, wenn du entscheidest: der Schalter.</li><li>Beides: der Schalter für Production, eine Regel für Previews von Bot-Branches.</li></ul>
-<p>Die Anleitung <a href="/guides/ignored-build-step-or-auto-deploy-off/" lang="en">Ignored Build Step or auto-deploy off</a> geht dieselbe Wahl mit den Schritten für jede durch.</p>
+<p>Die Anleitung <a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a> geht dieselbe Wahl mit den Schritten für jede durch.</p>
 <h2 id="test">Teste, was du wählst</h2>
 <p>Führe die Regel lokal aus und gib ihren Exit-Code aus, bevor du ihr vertraust. Für den Schalter: Mach einen unwichtigen Push und prüfe, dass kein Build startet. Beide Tests dauern eine Minute und fangen die üblichen Fehler.</p>
 
@@ -173,8 +173,8 @@
 <p class="reference"><b>Nachschlagen:</b> <a href="/docs/auto-deploy/" lang="en">Auto-deploy</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
-  <li><a href="/guides/vercel-ignored-build-step/" lang="en">Vercel Ignored Build Step</a></li>
-  <li><a href="/guides/ignored-build-step-or-auto-deploy-off/" lang="en">Ignored Build Step or auto-deploy off</a></li>
+  <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+  <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
   <li><a href="/de/vergleich/push-builds-stoppen-vergleich/">Push-Builds stoppen im Vergleich</a></li>
 </ul></div>
 </article></main>

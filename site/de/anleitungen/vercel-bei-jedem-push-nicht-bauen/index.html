@@ -168,7 +168,7 @@ vercel ls my-project</code></pre>
 <ul>
   <li>Mit npm-, yarn- oder pnpm-Workspaces: Schalte in Vercel die Option ein, die Deployments überspringt, wenn sich Root Directory und Abhängigkeiten des Projekts nicht geändert haben (in den Build-Einstellungen des Projekts, unter Root Directory).</li>
   <li>Mit Turborepo: Setze den Ignored Build Step auf <code>npx turbo-ignore</code>.</li>
-  <li>Ohne beides: Vergleiche den Ordner selbst. Siehe die englische <a href="/guides/vercel-ignored-build-step/" hreflang="en" lang="en">Anleitung zum Ignored Build Step</a>.</li>
+  <li>Ohne beides: Vergleiche den Ordner selbst. Siehe die <a href="/de/anleitungen/vercel-ignored-build-step/">Anleitung zum Ignored Build Step</a>.</li>
 </ul>
 
 <h2 id="commit-nachricht">4. Bei Bedarf per Commit-Nachricht überspringen</h2>
@@ -176,7 +176,7 @@ vercel ls my-project</code></pre>
 <p>Ein Commit mit <code>[skip deploy]</code> in der Nachricht baut dann nichts. Geprüft wird nur der neueste Commit eines Pushs.</p>
 
 <h2 id="seltener-pushen">5. Seltener pushen</h2>
-<p>Committe, so oft du willst, und pushe, wenn ein Stück Arbeit fertig ist. Jeder Push ist ein Build je Projekt, nicht jeder Commit. Mit KI-Agenten, die nach jedem Schritt pushen, ist das schwer durchzuhalten: siehe <a href="/blog/ai-coding-agents-build-bill/" hreflang="en" lang="en">Your agent pushes 40 times. You deploy once.</a></p>
+<p>Committe, so oft du willst, und pushe, wenn ein Stück Arbeit fertig ist. Jeder Push ist ein Build je Projekt, nicht jeder Commit. Mit KI-Agenten, die nach jedem Schritt pushen, ist das schwer durchzuhalten: siehe <a href="/de/blog/ki-agenten-und-die-build-rechnung/">Dein Agent pusht 40-mal. Du deployst einmal.</a></p>
 
 <h2 id="selbst-deployen">6. Produktion nach deinem Zeitplan deployen</h2>
 <p>Die Schritte oben sparen Vorschauen. Für die Produktion schaltest du Auto-Deploy ab und deployst einmal, wenn du so weit bist, etwa am Ende des Tages. Die Anleitung <a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel Auto-Deploy abschalten</a> zeigt drei Wege. <a href="/de/">Deploy Center</a> macht das für alle Projekte auf einmal und deployt dann nur, was sich geändert hat:</p>
@@ -204,7 +204,7 @@ deploys deploy-changed --yes</code></pre>
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel Auto-Deploy abschalten</a></li>
-  <li><a href="/guides/vercel-ignored-build-step/" hreflang="en" lang="en">Vercel Ignored Build Step</a></li>
+  <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
   <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Auto-Deploy bei Render abschalten</a></li>
   <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds bei jedem Push stoppen</a></li>
   <li><a href="/guides/vercel-build-minutes-and-build-queue/" hreflang="en" lang="en">Vercel build minutes and the build queue</a></li>

@@ -1785,13 +1785,15 @@ expect "FEA-009: costs sums per month" \
 export DEPLOYS_JOURNAL="$e2e/journal.jsonl" RENDER_API_KEY=rnd_test
 fresh; : > "$DEPLOYS_JOURNAL"; run "$O" "$E" budget set 1 >/dev/null
 bill='{"BilledCost":5,"ServiceName":"Build","Tags":{"ProjectName":"web"}}'
-if [ "$(date -u +%d)" != 01 ]; then
+# A fixed day in the middle of a month: on the 1st no day of this month is billed yet.
+export DEPLOYS_TEST_TODAY=2026-11-15
   expect "FEA-002: over budget, deploy-changed --yes starts nothing" \
     "$(BILL="$bill" run "$O" "$E" deploy-changed --yes; started; grep -c 'Over budget' "$E")" $'1\n0\n1'
   expect "FEA-002: --force \"why\" goes ahead and journals it" \
     "$(BILL="$bill" run "$O" "$E" deploy-changed --yes --force "release day"; started; grep -c 'over budget.*release day' "$DEPLOYS_JOURNAL")" $'0\n2\n2'
   expect "FEA-002: plan says it would go over" "$(BILL="$bill" run "$O" "$E" plan --json; jq -c '.budget | [.monthlyUsd, .over]' "$O")" $'0\n[1,true]'
-fi
+  expect "FEA-002: only this month's days count" "$(BILL="$bill" run "$O" "$E" budget; cat "$O")" $'0\n$70 of $1 spent this month.'
+unset DEPLOYS_TEST_TODAY
 fresh
 expect "FEA-002: unknown spending warns and goes ahead" "$(run "$O" "$E" deploy-changed --yes; started; grep -c 'budget is not checked' "$E")" $'0\n2\n1'
 fresh; run "$O" "$E" budget set 1 --strict >/dev/null
