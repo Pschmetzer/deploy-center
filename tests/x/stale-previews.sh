@@ -48,7 +48,8 @@ has "text: deletes nothing" "$o" "Nothing was deleted"
 has "none" "$(run 0 --project nothing 2>/dev/null)" "No stale preview"
 run 0 --days 0 >/dev/null 2>&1; expect "--days 0 is refused" "$?" "2"
 run 0 --bogus >/dev/null 2>&1; expect "unknown option" "$?" "2"
-# Without gh: only the age counts
-expect "without gh: old ones only" "$(PATH="/usr/bin:/bin" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; json=1; x_stale_previews_main' _ "$tmp/self" 2>/dev/null | jq -c 'map([.pr // .branch, .why])')" '[["39","old"],["draft","old"],["40","old"]]'
+# gh without an answer (not logged in, offline): only the age counts. Never the real gh.
+mkdir -p "$tmp/nogh"; printf '#!/bin/bash\nexit 4\n' > "$tmp/nogh/gh"; chmod +x "$tmp/nogh/gh"
+expect "gh without an answer: old ones only" "$(PATH="$tmp/nogh:$PATH" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; SELF="$1"; json=1; x_stale_previews_main' _ "$tmp/self" 2>/dev/null | jq -c 'map([.pr // .branch, .why])')" '[["39","old"],["draft","old"],["40","old"]]'
 has "more lists it" "$(cli more)" "stale-previews"
 exit "$fails"
