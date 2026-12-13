@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Integrations: the Neovim plugin has a help page, `:help deploy-center`, with its commands, the statusline and the settings.
 - Docs: the READMEs and llms.txt name every add-on, the Neovim plugin, the status page and the vercel shim included.
 - Website: a guide to the Neovim plugin (the list, why it is not live, the statusline, a deploy that asks), in English and German; the home page lists the plugin.
 - Integrations: a Neovim plugin (`integrations/neovim`): `:Deploys` lists failed, building and waiting projects, with why it is not live, the build log, "is this commit live yet?" and a statusline segment; `:DeploysDeploy` asks before it starts anything. In English and German.

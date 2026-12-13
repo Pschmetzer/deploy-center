@@ -32,7 +32,7 @@ Es braucht die `deploys`-CLI. Gesucht wird in `setup({ cli = "…" })`, dann in 
 | `:DeploysLive [commit oder #PR]` | `deploys is-live`: auf welchen Projekten er live ist, seit wann. Ohne Argument: `HEAD` des Repos im aktuellen Verzeichnis. |
 | `:DeploysDeploy {projekt}` | Fragt „… jetzt in Produktion deployen?“ und führt dann `deploys <host> deploy <projekt>` aus. Abbrechen startet nichts. |
 
-Projektnamen ergänzt Tab, sobald die Liste gelesen ist. Ein Name, den es auf zwei Hosts gibt, heißt `plattform:name`.
+`:help deploy-center` zeigt dasselbe in Neovim (englisch). Projektnamen ergänzt Tab, sobald die Liste gelesen ist. Ein Name, den es auf zwei Hosts gibt, heißt `plattform:name`.
 
 ## Statuszeile
 

@@ -32,7 +32,7 @@ in `/Applications` or `~/Applications`, then on `PATH` (also `/opt/homebrew/bin`
 | `:DeploysLive [commit or #PR]` | `deploys is-live`: on which projects it is live, since when. Without an argument: `HEAD` of the current directory's repo. |
 | `:DeploysDeploy {project}` | Asks "Deploy … to production now?", then runs `deploys <host> deploy <project>`. Cancel starts nothing. |
 
-Project names complete with Tab once the list was read. A name that exists on two hosts is written `platform:name`.
+`:help deploy-center` has the same in Neovim. Project names complete with Tab once the list was read. A name that exists on two hosts is written `platform:name`.
 
 ## Statusline
 
