@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Website: German versions of the Ignored Build Step guide, "Ignored Build Step or auto-deploy off", the agents build bill post and the Claude Code page; German pages link them, and the German guides overview lists the 15 German guides it was missing.
 - Mac app: dates, weekdays and chart labels follow the app language; counts read "1 waits", "1 conflict", "1 build" in the widgets, palette, costs and disk lists; icon buttons in the disk views have VoiceOver labels; the tasks token watch ends with the sheet; the repeat of a neutral failure note reads "A deploy still needs a look"; the journal, PR list and cache writes do less work and keep their order. iPhone: German Shortcuts titles and error texts.
 - Website: an English privacy policy at `/privacy.html` (a translation of the German Datenschutzerklärung); English pages, the docs and the iPhone app in English link it.
 - CLI: `secrets` no longer flags e-mail addresses or long lines; a Claude question that went out and got no answer is not sent again; `deploy-changed --when-green` skips a project when the window closed while it waited; `certs` asks six hosts at once; `logs web foo` says the count must be a number; locks take names with spaces; `schedule every` takes `--wait-for-window`; `rollback`/`cancel` keep `--json` and `--force`; GitLab details name a failed compare.
