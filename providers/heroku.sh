@@ -309,7 +309,12 @@ heroku_rollback_target() {
   rel="$(heroku_releases "$app" 20)" || die "Heroku: could not read the releases of $app"
   t="$(printf '%s' "$rel" | jq -c "$HEROKU_JQ"'(map(.current == true) | index(true)) as $c
     | ($c // ([.[] | .status == "succeeded"] | index(true))) as $live
-    | if $live == null then empty else .[$live] as $l | ([.[($live + 1):][] | select(.status == "succeeded" and .slug != null)][0] // empty)
+    | . as $all
+    # a rollback release says where it went ("Rollback to v5"): go on from there, not from the release it left
+    | def from($i): (($all[$i].description // "") | (capture("^Roll ?back to v(?<v>[0-9]+)"; "i") | .v | tonumber) // null) as $v
+        | if $v == null then $i else ([$all | to_entries[] | select(.value.version == $v and .key > $i) | .key][0]) as $j
+          | if $j == null then ([$all | to_entries[] | select((.value.version // 0) > $v) | .key] | last // $i) else from($j) end end;
+      if $live == null then empty else .[$live] as $l | ([.[(from($live) + 1):][] | select(.status == "succeeded" and .slug != null)][0] // empty)
       | {id, sha:sha, createdAt:(.created_at | t), wasLive:true, liveId:($l.id // null), version} end')"
   [ -n "$t" ] || die "Heroku: $app has no earlier release to go back to"
   printf '%s\n' "$t"
