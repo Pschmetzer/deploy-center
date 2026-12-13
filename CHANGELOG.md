@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Docs: the integrations overview and the home page name the VS Code extension's newer commands (Is This Commit Live Yet?, Why Is It Not Live?, the site and repo checks), in English and German.
+
 - Docs: the Claude Code page lists the plugin's thirteen commands and two agents instead of "four commands", in English and German.
 
 - Docs: the integrations overview counts Raycast's 18 commands (Is It Live?, Site Checks, Repo Checks) and every Alfred filter, in English and German.
