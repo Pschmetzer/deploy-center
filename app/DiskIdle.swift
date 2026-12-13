@@ -39,6 +39,15 @@ enum DiskIdleText {
     /// "0.4 GB", or MB below 0.1 GB.
     static func size(_ kb: Int) -> String { kb < 104_858 ? "\(Int((Double(kb) / 1024).rounded())) MB" : DiskText.gb(kb) }
 
+    /// Why a folder stays in the list after "carry out": nothing moved, or some paths did not. Nil when all went.
+    static func problem(_ r: DiskIdleApplied, name: String) -> String? {
+        if !r.moved { return L("Nothing was moved from \(name). Rate the folders again.", "Aus \(name) wurde nichts verschoben. Bewerte die Ordner neu.") }
+        let n = r.failed ?? 0
+        guard n > 0 else { return nil }
+        return L("\(n == 1 ? "1 path" : "\(n) paths") of \(name) could not be moved to the Trash. Rate the folders again.",
+                 "\(n == 1 ? "1 Pfad" : "\(n) Pfade") von \(name) ließ\(n == 1 ? "" : "en") sich nicht in den Papierkorb legen. Bewerte die Ordner neu.")
+    }
+
     static func badge(_ rating: String) -> (title: String, color: Color, icon: String) {
         switch rating {
         case "green": return (L("Safe", "Sicher"), .green, "checkmark.circle.fill")
@@ -102,8 +111,11 @@ final class DiskIdleModel: ObservableObject {
         do {
             let r = try JSONDecoder().decode(DiskIdleApplied.self, from: try await Tool.run(args, timeout: 1800))
             let kb = r.movedKB ?? 0
-            done = L("Moved to the Trash: \(DiskIdleText.size(kb)) from \(f.name)", "In den Papierkorb gelegt: \(DiskIdleText.size(kb)) aus \(f.name)")
-            idle?.folders.removeAll { $0.path == f.path }
+            if r.moved, (r.count ?? 0) > 0 || (r.failed ?? 0) == 0 {
+                done = L("Moved to the Trash: \(DiskIdleText.size(kb)) from \(f.name)", "In den Papierkorb gelegt: \(DiskIdleText.size(kb)) aus \(f.name)")
+            }
+            if let problem = DiskIdleText.problem(r, name: f.name) { error = problem }
+            else { idle?.folders.removeAll { $0.path == f.path } }
             DiskModel.shared.poll()
         } catch { self.error = error.localizedDescription }
         applying = nil
