@@ -504,7 +504,7 @@ vercel_cancel() {
   case "$st" in
     READY|ERROR) die "Vercel: ${2} is already $st, there is nothing to cancel" ;;
   esac
-  jq -nc --arg s "${st:-CANCELED}" '{state:$s}'
+  jq -nc --arg i "$2" --arg s "${st:-CANCELED}" "$VERCEL_PHASE"'{id:$i, state:$s, phase:($s | vphase)}'
 }
 
 # Production back to the previous ready production deployment.
@@ -545,7 +545,15 @@ vercel_rollback() {
     pid="$(jq -r '.projectId // empty' <<<"$t")"
   fi
   err="$(vercel_call "/v1/projects/${pid:-$p}/rollback/$prev" --method POST 2>&1 >/dev/null)" || die "Vercel: rollback of $p failed${err:+ ($err)}"
-  echo "{\"id\":\"$prev\",\"state\":\"READY\"}"
+  # Vercel moves production over after it has answered: ready only once production points there.
+  local i now=""
+  for i in 1 2 3 4 5; do
+    now="$(vercel_call "/v9/projects/${pid:-$p}" 2>/dev/null | jq -r '.targets.production.id // empty' 2>/dev/null)" || now=""
+    [ -n "$now" ] && [ "$now" != "$prev" ] || break
+    [ "$i" = 5 ] || sleep 2
+  done
+  if [ "$now" = "$prev" ]; then jq -nc --arg i "$prev" '{id:$i, state:"READY", phase:"ready"}'
+  else jq -nc --arg i "$prev" '{id:$i, state:"ROLLING_BACK", phase:"building"}'; fi
 }
 
 # vercel_logs <project> <lines> [deployId]: the end of a build log (newest production by default).
