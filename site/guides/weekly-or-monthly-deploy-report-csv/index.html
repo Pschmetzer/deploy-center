@@ -198,7 +198,7 @@ deploys report --no-savings      # offline, without the savings estimate</code><
 <pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-text">project,platform,deploys,failures,build_minutes
 "shop-web","vercel",22,1,51
 "shop-api","render",9,2,38</code></pre>
-<p>Every cell is quoted, and a name that starts with <code>=</code>, <code>+</code>, <code>-</code> or <code>@</code> is defused, so a spreadsheet does not read it as a formula. <code>--json</code> gives everything, including the period before.</p>
+<p>Every cell is quoted, and a name that starts with <code>=</code>, <code>+</code>, <code>-</code> or <code>@</code> is defused, so a spreadsheet does not read it as a formula. <code>--json</code> gives everything, including the period before. In the Mac app the same report is <b>View → Report …</b> (⌥⌘R), exported as CSV or PDF.</p>
 <h2 id="hosts">3. Per host</h2>
 <pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys by-platform              # the last 30 days
 deploys by-platform --days 90 --json</code></pre>

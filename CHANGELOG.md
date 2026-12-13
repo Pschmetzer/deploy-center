@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to the deploy journal: `journal verify`, `journal-check`, export, monthly report, backup and restore, in English and German. The deploy report guide mentions View > Report in the Mac app.
 - Website: a guide to `deploys report` and `deploys by-platform`, a weekly or monthly deploy report as text, JSON or CSV and the numbers per host, in English and German.
 - Website: a guide to `deploys compare`, staging and production side by side, in English and German.
 - Website: the guide to forecasting the monthly Vercel build bill covers `deploys team-budget`, one limit per Vercel team, in English and German.
