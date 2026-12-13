@@ -151,6 +151,8 @@ struct CostForecastCard: View {
     let budgets: [String: Double]
     @ObservedObject private var savings = SavingsModel.shared
     @AppStorage(CostMoney.key) private var currency = "USD"
+    /// The history is read once, off the main thread, not on every redraw.
+    @State private var bundled: (prs: Int, builds: Int)?
 
     var body: some View {
         let days = CostsSheet.daysInMonth(CostsSheet.today())
@@ -184,6 +186,9 @@ struct CostForecastCard: View {
                     .font(.callout)
                     .accessibilityElement(children: .combine)
                 }
+                if let b = bundled {
+                    Text(CostExtras.bundledText(prs: b.prs, builds: b.builds)).font(.caption).foregroundStyle(.secondary).padding(.top, 4)
+                }
                 if !moves.isEmpty {
                     Text(L("On the other host (estimate, your prices per build minute)", "Beim anderen Host (Schätzung, deine Preise je Build-Minute)")).font(.caption).foregroundStyle(.secondary).padding(.top, 4)
                     ForEach(Array(moves), id: \.id) { m in
@@ -195,6 +200,10 @@ struct CostForecastCard: View {
                         .font(.callout).accessibilityElement(children: .combine)
                     }
                 }
+            }
+            .task {
+                let list = await Task.detached { Journal.load(limit: 500) }.value
+                bundled = CostExtras.bundled(list)
             }
         }
     }
