@@ -85,4 +85,26 @@ printf 'b\0b' > "$g/pic"; echo y > "$g/txt"; gc commit -qam b; gc checkout -q ot
 gc merge -q - >/dev/null 2>&1
 expect "prs: a binary conflict is named, a text one is not" "$(DEPLOYS_LIB=1 bash -c '. ./deploys; prs_binary_conflicts "$1" "$(printf "pic\ntxt")"' x "$g")" "pic"
 
+# --- github-budget, ci, explain (gh is a stand-in) ---
+cat > "$tmp/bin/gh" <<'G'
+#!/bin/bash
+case "$*" in
+  "api rate_limit"*) echo '{"remaining":4000,"limit":5000,"reset":0}' ;;
+  *"/status?"*) echo '{"state":"pending","statuses":[]}' ;;
+  *"/check-runs"*) case "${CI_MODE:-green}" in
+      green) echo '{"total_count":1,"check_runs":[{"status":"completed","conclusion":"success","name":"t"}]}' ;;
+      red) echo '{"total_count":1,"check_runs":[{"status":"completed","conclusion":"failure","name":"t"}]}' ;;
+      *) echo '{"total_count":1,"check_runs":[{"status":"in_progress","conclusion":null,"name":"t"}]}' ;; esac ;;
+  *) exit 1 ;;
+esac
+G
+chmod +x "$tmp/bin/gh"
+expect "github-budget: what is left" "$(d github-budget | jq -c '[.remaining, .limit]')" '[4000,5000]'
+ci() { rc=0; out="$(CI_MODE="$1" ./deploys ci acme/shop abc1234 "${@:2}" 2>&1)" || rc=$?; echo "$rc"; }
+expect "ci: green is exit 0" "$(ci green)" "0"
+expect "ci: red is exit 1" "$(ci red)" "1"
+expect "ci: still running after --wait is exit 2" "$(ci wait --wait 1s)" "2"
+rm -f "$tmp/bin/gh"
+has "explain: a project name is needed" "$(d explain)" "explain <project>"
+
 if [ "$fails" = 0 ]; then echo "all tests passed"; else echo "$fails failed"; exit 1; fi

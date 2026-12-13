@@ -99,7 +99,7 @@ http_notfound_hint() {  # http_notfound_hint <path without query>
 }
 
 http_call() {
-  local label="$1" method="$2" url="$3" body="${4:-}" out code try err hdr own="" wait bodyf="" rc t0 deadline limit_hit="" auth q
+  local label="$1" method="$2" url="$3" body="${4:-}" out code try err hdr own="" wait bodyf="" rc t0 deadline limit_hit="" limited="" auth q
   # Under `bash -x` the trace would print the key (and the body): off for this call, on again at its end.
   local xt=""; case $- in *x*) xt=1; set +x ;; esac
   local args=(-sS --connect-timeout 10 --max-time "${HTTP_MAX_TIME:-60}" -X "$method" -H "Accept: application/json" -K -)
@@ -139,8 +139,11 @@ http_call() {
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
     # How long to wait before the next try, and whether the whole budget allows another one.
     wait=""
-    case "$code" in
-      429) wait="$(http_retry_after "$hdr")"
+    # GitHub answers its rate limit with 403: nothing left, or a Retry-After, is a limit and not a bad key.
+    limited=""
+    if [ "$code" = 403 ] && grep -qiE '^(x-ratelimit-remaining:[[:space:]]*0[[:space:]]*$|retry-after:)' <(tr -d '\r' < "$hdr" 2>/dev/null); then limited=1; fi
+    case "$code${limited:+l}" in
+      429|403l) wait="$(http_retry_after "$hdr")"
            if [ -n "$wait" ] && [ "$wait" -gt 60 ]; then limit_hit="$wait"; break; fi
            [ "$try" -lt 3 ] && { wait="${wait:-$((try * 3 + RANDOM % 3))}"; } ;;
       5*|000)
@@ -166,7 +169,9 @@ http_call() {
     path="/${rest#*/}"; [ "$rest" != "${rest#*/}" ] || path="/"
     case "$code" in
       000) hint=" (no answer: network or timeout)" ;;
-      401|403) hint=" (the key is wrong or expired${HTTP_FIX:+: $HTTP_FIX})" ;;
+      403) if [ -n "$limited" ]; then hint=" (rate limit: ${limit_hit:+the server asks to wait ${limit_hit} s; }try again later)"
+           else hint=" (the key is wrong or expired${HTTP_FIX:+: $HTTP_FIX})"; fi ;;
+      401) hint=" (the key is wrong or expired${HTTP_FIX:+: $HTTP_FIX})" ;;
       404) hint="$(http_notfound_hint "${path%%[?#]*}")" ;;
       429) if [ -n "$limit_hit" ]; then hint=" (rate limit: the server asks to wait ${limit_hit} s; try again later)"
            else hint=" (rate limit: try again in a minute)"; fi ;;
