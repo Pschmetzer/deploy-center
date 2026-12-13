@@ -13,7 +13,14 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
     let deploys: Bool?
     let merges: Bool?
     let what: String?
+    /// When the job's log was written last (seconds since 1970) and its last error line.
+    var lastOutput: Double? = nil
+    var lastError: String? = nil
     var id: String { name }
+
+    var lastRunText: String? {
+        lastOutput.map { L("Last output ", "Letzte Ausgabe ") + uiDate(Date(timeIntervalSince1970: $0), date: .abbreviated, time: .shortened) }
+    }
 
     /// The job in the app's language; a job this app does not know yet keeps the script's English text.
     var title: String {
@@ -222,6 +229,8 @@ struct AutoDeploySettings: View {
 }
 
 struct BackgroundJobsSettings: View {
+    /// Only these jobs, without the rest of the section (the first start's last step).
+    var only: Set<String>? = nil
     @AppStorage(StatusAlerts.enabledKey) private var statusAlerts = true
     @State private var jobs: [BackgroundJob] = []
     @State private var jobsError: String?
@@ -237,18 +246,24 @@ struct BackgroundJobsSettings: View {
             Text(L("Everything that runs by itself, also while the app is closed. All are off until switched on; deploys jobs in the terminal shows the same.",
                    "Alles, was von selbst läuft, auch bei geschlossener App. Alles ist aus, bis du es einschaltest; deploys jobs im Terminal zeigt dasselbe."))
                 .font(.caption).foregroundStyle(.secondary)
-            ForEach(jobs.filter { !Self.shownAbove.contains($0.name) }) { j in
+            ForEach(jobs.filter { only?.contains($0.name) ?? !Self.shownAbove.contains($0.name) }) { j in
                 Toggle(isOn: Binding(get: { j.enabled ?? false }, set: { on in Task { await switchJob(j, on: on) } })) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(j.title)
                         if j.deploys == true { Text(L("Can deploy", "Kann deployen")).font(.caption).foregroundStyle(.orange) }
                         else if j.merges == true { Text(L("Can merge", "Kann mergen")).font(.caption).foregroundStyle(.orange) }
+                        if let t = j.lastRunText { Text(t).font(.caption).foregroundStyle(.secondary) }
+                        if j.enabled == true, let e = j.lastError {
+                            Text(LogTools.maskSecrets(Demo.mask(e))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2).textSelection(.enabled)
+                        }
                     }
                     if switching == j.name { ProgressView().controlSize(.small) }
                 }
                 .help(j.what ?? "")
             }
-            Toggle(L("Notify me when the guard or the nightly check fails", "Benachrichtigen, wenn der Wächter oder die nächtliche Prüfung scheitert"), isOn: $statusAlerts)
+            if only == nil {
+                Toggle(L("Notify me when the guard or the nightly check fails", "Benachrichtigen, wenn der Wächter oder die nächtliche Prüfung scheitert"), isOn: $statusAlerts)
+            }
             if let jobsError {
                 HStack {
                     Text(L("Could not read the jobs: ", "Jobs nicht lesbar: ") + jobsError).font(.caption).foregroundStyle(Color.dangerText).textSelection(.enabled)

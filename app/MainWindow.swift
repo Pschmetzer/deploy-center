@@ -548,6 +548,7 @@ struct ContentView: View {
         .nightlyCard()
         .sheet(isPresented: $showFirstStart) { FirstStartView(store: store) }
         .whatsNewSheet()
+        .languageNotice(store)
         .onAppear { checkFirstStartOnce() }
         .onChange(of: autoOnTotal + (firstStartDone ? 0 : 1_000_000) + (nothingConnected ? 1 : 0)) { _, _ in
             if FirstStart.due(done: firstStartDone, autoOn: autoOnTotal, nothingConnected: nothingConnected), !Demo.on { showFirstStart = true }
@@ -2007,6 +2008,7 @@ struct ContentView: View {
     @ViewBuilder private func rowMenu(_ item: Item) -> some View {
         let canDeploy = item.deployable && !item.state.isActive && !store.observer
         let caps = store.provider(item.platform)?.caps ?? ProviderCaps()
+        LocalCheckoutMenu(repo: item.repo)
         if store.canFixWithClaude(item) {
             Button(L("Fix with Claude", "Mit Claude beheben")) { Task { await store.fixWithClaude(item) } }
                 .disabled(store.autofixBusy(item))
