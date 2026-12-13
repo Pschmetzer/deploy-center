@@ -50,3 +50,4 @@
 "Weekly report as PDF" = "Wochenbericht als PDF";
 "Makes the report of the last 7 days as a PDF file. Sends or saves nothing by itself." = "Erstellt den Bericht der letzten 7 Tage als PDF-Datei. Sendet oder speichert nichts selbst.";
 "Weekly report" = "Wochenbericht";
+"Hide project names" = "Projektnamen verbergen";

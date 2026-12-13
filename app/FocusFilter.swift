@@ -10,6 +10,8 @@ struct FocusRule: Codable, Equatable {
     /// Store.key of the chosen projects; empty: every project.
     var keys: [String] = []
     var failuresOnly = false
+    /// Demo mode (project names hidden) while the Focus is on, for presentations.
+    var maskNames: Bool? = nil
     /// When the Focus turned it on.
     var since: Date
 
@@ -18,7 +20,7 @@ struct FocusRule: Codable, Equatable {
     static let maxAge: TimeInterval = 24 * 3600
 
     /// Nothing chosen: the filter lets everything through, as without one.
-    var isEmpty: Bool { keys.isEmpty && !failuresOnly }
+    var isEmpty: Bool { keys.isEmpty && !failuresOnly && maskNames != true }
 
     /// Whether a notification may show. `key` nil: not about one project (free disk, savings), so only "only failures"
     /// holds it back. `urgent`: a broken live site or a rollback countdown, which always gets through.
@@ -42,9 +44,17 @@ struct FocusRule: Codable, Equatable {
         d.set(data, forKey: defaultsKey)
     }
 
+    /// Turns demo mode on for the Focus and back off after it; a demo mode the person set themselves stays.
+    static func applyMask(_ on: Bool, _ d: UserDefaults = .standard) {
+        let ours = "focusSetDemo"
+        if on, !d.bool(forKey: "demoMode") { d.set(true, forKey: "demoMode"); d.set(true, forKey: ours) }
+        else if !on, d.bool(forKey: ours) { d.set(false, forKey: "demoMode"); d.removeObject(forKey: ours) }
+    }
+
     /// One line for Settings and the filter's own label.
     var summary: String {
         let n = keys.count
+        if keys.isEmpty && !failuresOnly && maskNames == true { return L("Project names hidden", "Projektnamen verborgen") }
         switch (failuresOnly, n) {
         case (false, 1): return L("Only 1 project", "Nur 1 Projekt")
         case (false, _): return L("Only \(n) projects", "Nur \(n) Projekte")
@@ -62,7 +72,9 @@ struct DeployFocusFilter: SetFocusFilterIntent {
     @Parameter(title: "Only these projects") var projects: [ProjectEntity]?
     @Parameter(title: "Only failures", default: false) var failuresOnly: Bool
 
-    var rule: FocusRule { FocusRule(keys: (projects ?? []).map(\.id), failuresOnly: failuresOnly, since: Date()) }
+    @Parameter(title: "Hide project names", default: false) var maskNames: Bool
+
+    var rule: FocusRule { FocusRule(keys: (projects ?? []).map(\.id), failuresOnly: failuresOnly, maskNames: maskNames, since: Date()) }
 
     var displayRepresentation: DisplayRepresentation {
         let r = rule
@@ -72,6 +84,7 @@ struct DeployFocusFilter: SetFocusFilterIntent {
     /// Called when the Focus turns on (with the choice) and off (with nothing chosen, which removes the rule).
     func perform() async throws -> some IntentResult {
         FocusRule.store(rule)
+        FocusRule.applyMask(maskNames)
         return .result()
     }
 }

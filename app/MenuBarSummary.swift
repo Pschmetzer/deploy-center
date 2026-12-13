@@ -25,4 +25,40 @@ enum MenuBarSummary {
     static func digit(_ index: Int) -> Character? {
         (0..<9).contains(index) ? Character(String(index + 1)) : nil
     }
+
+    /// What the number next to the menu bar icon counts (the menu's "Menu bar shows").
+    enum Counter: String, CaseIterable {
+        case waiting, failed, backlog, disk
+        static let key = "menuCounter"
+        var title: String {
+            switch self {
+            case .waiting: return L("Waiting projects", "Wartende Projekte")
+            case .failed: return L("Failed deploys", "Fehlgeschlagene Deploys")
+            case .backlog: return L("Speed backlog", "Speed-Rückstau")
+            case .disk: return L("Free disk space", "Freier Speicher")
+            }
+        }
+    }
+
+    /// nil: nothing next to the icon.
+    static func counter(_ c: Counter, waiting: Int, failed: Int, backlog: Int?, freeBytes: Int64?) -> String? {
+        switch c {
+        case .waiting: return waiting > 0 ? "\(waiting)" : nil
+        case .failed: return failed > 0 ? "\(failed)" : nil
+        case .backlog: return backlog.flatMap { $0 > 0 ? "\($0)" : nil }
+        case .disk: return freeBytes.map { "\($0 / 1_000_000_000) GB" }
+        }
+    }
+
+    /// The project that went live last (its newest deploy did not fail and none is running), not hidden.
+    static func lastLive(_ items: [Item], hidden: (Item) -> Bool) -> Item? {
+        items.filter { $0.lastAt != nil && !isFailed($0) && !$0.state.isActive && !hidden($0) }
+            .max { ($0.lastAt ?? .distantPast) < ($1.lastAt ?? .distantPast) }
+    }
+
+    static func lastLiveLine(_ name: String, at: Date, now: Date = Date()) -> String {
+        let m = max(0, Int(now.timeIntervalSince(at) / 60))
+        let ago = m < 60 ? L("\(m) min ago", "vor \(m) min") : m < 2880 ? L("\(m / 60) h ago", "vor \(m / 60) h") : L("\(m / 1440) days ago", "vor \(m / 1440) Tagen")
+        return L("Last live: \(name) \(ago)", "Zuletzt live: \(name) \(ago)")
+    }
 }

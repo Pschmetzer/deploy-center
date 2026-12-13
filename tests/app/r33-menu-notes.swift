@@ -1,0 +1,33 @@
+// App tests: menu bar counter, live notes, away note, focus demo mode. Called from tests/app/main.swift.
+
+import Foundation
+
+@MainActor func suite_r33_menu_notes() {
+    expect("counter waiting", MenuBarSummary.counter(.waiting, waiting: 3, failed: 1, backlog: nil, freeBytes: nil), "3")
+    expect("counter nothing", MenuBarSummary.counter(.failed, waiting: 3, failed: 0, backlog: nil, freeBytes: nil) == nil, true)
+    expect("counter backlog", MenuBarSummary.counter(.backlog, waiting: 0, failed: 0, backlog: 21, freeBytes: nil), "21")
+    expect("counter disk", MenuBarSummary.counter(.disk, waiting: 0, failed: 0, backlog: nil, freeBytes: 12_500_000_000), "12 GB")
+    let now = Date(timeIntervalSince1970: 100_000)
+    expect("last live in minutes", MenuBarSummary.lastLiveLine("atlas", at: now.addingTimeInterval(-240), now: now).contains("4 min"), true)
+
+    let held = Notify.adding("b", to: [(now.addingTimeInterval(-700), "old"), (now.addingTimeInterval(-60), "a")], now: now)
+    expect("batch keeps ten minutes", held.map(\.title), ["a", "b"])
+    let note = Notify.batchNote((1...8).map { "p\($0)" })
+    expect("batch newest first, the rest counted", note.body.hasPrefix("p8\n") && note.body.contains("2"), true)
+
+    expect("away: nothing deployed, no note", AwayWatch.text(nil, waiting: 3) == nil, true)
+    expect("away: waiting added", AwayWatch.text("x", waiting: 2)?.hasPrefix("x · ") == true, true)
+
+    let d = UserDefaults(suiteName: "r33-focus")!
+    d.removePersistentDomain(forName: "r33-focus")
+    FocusRule.applyMask(true, d)
+    expect("focus turns demo mode on", d.bool(forKey: "demoMode"), true)
+    FocusRule.applyMask(false, d)
+    expect("and off again", d.bool(forKey: "demoMode"), false)
+    d.set(true, forKey: "demoMode"); FocusRule.applyMask(true, d); FocusRule.applyMask(false, d)
+    expect("the person's own demo mode stays", d.bool(forKey: "demoMode"), true)
+    d.removePersistentDomain(forName: "r33-focus")
+
+    expect("tip for a failed deploy", Tips.entry(failed: 1, backlog: 0, speedOn: false).action, .search("is:failed"))
+    expect("tip for a backlog", Tips.entry(failed: 0, backlog: 40, speedOn: false).text.contains("40"), true)
+}
