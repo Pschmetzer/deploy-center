@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys star <project>`: favourites that come first in `changed`, `plan` and `deploy-changed` (`--starred` for only them); the Mac app pins starred projects to the top and stars what you pin there.
 - `changed` and `idle` go by when the live deploy was made (`liveAt`, now read on Render, Netlify, Cloudflare, Amplify, Coolify and DigitalOcean), not by a newer failed attempt.
 - Guard: `autodeploy allow` refuses Netlify again (switching it on there only removes the build hook; the ignore rule in netlify.toml still skips pushes), so an allowance never does nothing.
 - Contributors: `scripts/precheck.sh` also runs the workflow, script-flag, build and missing-text checks; the personal-data check finds a home folder at the end of a path and an address next to an allowed one; the bash 3.2 and secrets checks see `declare -g`, `${x:0:-1}`, headers on continuation lines or in variables and `wget --header`; the site checks follow `srcset`; several tests no longer depend on the hour, the day or a real `launchctl`.
