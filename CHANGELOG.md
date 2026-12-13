@@ -2,7 +2,6 @@
 
 ## Unreleased
 - MCP server: `deploys_dora`, `deploys_pr_lead` and `deploys_cost_per_pr` give agents the DORA metrics, a pull request's way to live and the build cost per pull request. All read-only.
-
 - `logs --grep --force` (or `--json`, `--debug`) searches for that text instead of reading it as an option; `cost-per-pr` sorts by minutes while a platform has no price; `speed auto on` refuses unknown options and takes `--threshold 08`.
 - Docs: the iPhone guide covers jumping to and sharing the error, "Today at a glance", "Live today" and "Lock after".
 - Docs: AUTOFIX explains where the fix runs (this Mac or the cloud), `deploys autofix engine` and `DEPLOYS_AUTOFIX_ENGINE`.
