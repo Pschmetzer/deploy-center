@@ -139,7 +139,7 @@ for path in sorted(glob.glob(os.path.join(root, "providers", "*.sh"))):
 
 # 7. every setting an integration reads is named in its README (or a docs page): DEPLOYS_*, STATUSPAGE_*, ...
 INTEGRATION_INTERNAL = {  # set by the integration itself, or only for its tests
-    "BADGE_NOW", "DEPLOYS_REPORT_NOW", "DEPLOYS_DIGEST_MAX_BODY", "DEPLOYS_MCP_TEST", "DEPLOYS_WAIT_S", "DIGEST_BOT", "DIGEST_TZ",
+    "BADGE_NOW", "DEPLOYS_REPORT_NOW", "DEPLOYS_DIGEST_MAX_BODY", "DEPLOYS_MCP_TEST", "DEPLOYS_WAIT_S", "DIGEST_BOT", "DIGEST_TZ", "DEPLOYS_FZF_TTY",
 }
 SKIP_DIRS = {"node_modules", "out", ".test-out", "test", "tests", "dist"}
 docs_text = "\n".join(read(os.path.relpath(f, root)) for f in glob.glob(os.path.join(root, "docs", "*.md")))

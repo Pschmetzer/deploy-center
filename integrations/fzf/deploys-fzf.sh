@@ -1,0 +1,109 @@
+#!/bin/bash
+# deploys-fzf.sh — pick a project with fzf: failed, building, waiting and live projects in one list, with
+# `deploys why` in the preview. Enter prints the project (platform:name), so it fits in other commands:
+#
+#   deploys logs "$(deploys-fzf.sh)"
+#
+# Keys in the list:
+#   ctrl-l  the newest build log, in your pager
+#   ctrl-o  open the site
+#   ctrl-r  read the projects again
+#   ctrl-d  deploy to production, after a y/N question (only y or yes starts it)
+#
+# It reads with `deploys status --json --no-github` and `deploys changed --json`, like the prompt segment.
+#
+# Env: DEPLOYS         the CLI (default: the app bundle, then deploys on PATH)
+#      DEPLOYS_LANG    de: the list and the question in German
+#      DEPLOYS_FZF_OPTS  more fzf options, for example "--height 60%"
+set -uo pipefail
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+
+de=false
+case "${DEPLOYS_LANG:-${LANG:-}}" in de*) de=true ;; esac
+say() { if $de; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
+
+bin="${DEPLOYS:-}"
+if [ -z "$bin" ]; then
+  for c in "/Applications/Deploy Center.app/Contents/Resources/deploys" "$HOME/Applications/Deploy Center.app/Contents/Resources/deploys"; do
+    [ -x "$c" ] && { bin="$c"; break; }
+  done
+  [ -n "$bin" ] || bin="$(command -v deploys 2>/dev/null)"
+fi
+self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+tty="${DEPLOYS_FZF_TTY:-/dev/tty}"   # the tests answer the question through a file
+
+need_cli() {
+  if [ -z "$bin" ] || ! command -v "$bin" >/dev/null 2>&1; then
+    say "The deploys CLI was not found. Install Deploy Center, or set DEPLOYS to the CLI." \
+        "Die deploys-CLI wurde nicht gefunden. Installiere Deploy Center oder setze DEPLOYS auf die CLI." >&2; echo >&2
+    exit 127
+  fi
+}
+
+# One line per project: "platform:name<TAB>✗ name  platform  failed", failed first, then building, waiting, live.
+list() {
+  local out waiting
+  out="$("$bin" status --json --no-github </dev/null 2>/dev/null)"
+  jq -e 'type == "array"' >/dev/null 2>&1 <<<"$out" || {
+    say "Could not read the projects (run deploys status in a terminal to see why)." \
+        "Konnte die Projekte nicht lesen (deploys status im Terminal zeigt, warum)." >&2; echo >&2
+    return 1; }
+  waiting="$("$bin" changed --json </dev/null 2>/dev/null)"
+  jq -e 'type == "array"' >/dev/null 2>&1 <<<"$waiting" || waiting='[]'
+  jq -r --argjson waiting "$waiting" --argjson de "$de" '
+    def w(en; de): if $de then de else en end;
+    def failed: (.state // "") | test("error|fail"; "i");
+    def ref: "\(.platform):\(.name)";
+    ($waiting | map(select(type == "object") | {key: ref, value: (.pendingCommits // null)}) | from_entries) as $w
+    | map(select(type == "object" and .name and .platform))
+    | map(. as $p | ref as $r
+        | if failed then {o: 0, i: "✗", s: w("failed"; "fehlgeschlagen")}
+          elif .building then {o: 1, i: "⚙", s: w("building"; "baut")}
+          elif ($w | has($r)) then {o: 2, i: "⏳",
+            s: (if ($w[$r] | type) == "number" then "\($w[$r]) " + w("commit(s) waiting"; "Commit(s) warten") else w("changes waiting"; "Änderungen warten") end)}
+          else {o: 3, i: "✓", s: "live"} end
+        | . + {r: $r, n: $p.name, p: $p.platform})
+    | sort_by(.o, .n) | .[]
+    | "\(.r)\t\(.i) \(.n)  \(.p)  \(.s)"' <<<"$out"
+}
+
+deploy_one() {
+  local ref="$1" platform name answer
+  case "$ref" in *:*) platform="${ref%%:*}"; name="${ref#*:}" ;; *) echo "deploys-fzf: platform:name expected" >&2; return 2 ;; esac
+  say "Deploy $name ($platform) to production now? [y/N] " "$name ($platform) jetzt in Produktion deployen? [j/N] "
+  read -r answer <"$tty" || answer=""
+  case "$answer" in
+    y|Y|yes|YES|j|J|ja|JA) "$bin" "$platform" deploy "$name" <"$tty" ;;
+    *) say "Nothing was started." "Nichts wurde gestartet."; echo ;;
+  esac
+  say "Press Enter to go back." "Enter führt zurück."; read -r _ <"$tty" || true
+}
+
+case "${1:-}" in
+  -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  --list) need_cli; list; exit $? ;;
+  # Run from inside fzf, whose own output is the pick: these talk to the terminal through stderr.
+  --deploy) exec 1>&2; need_cli; deploy_one "${2:-}"; exit $? ;;
+  --logs) exec 1>&2; need_cli; "$bin" logs "${2:-}" </dev/null 2>&1 | ${PAGER:-less -R}; exit 0 ;;
+  "") ;;
+  *) echo "deploys-fzf: unknown option $1" >&2; exit 2 ;;
+esac
+
+need_cli
+command -v fzf >/dev/null 2>&1 || { say "fzf is not installed (brew install fzf)." "fzf ist nicht installiert (brew install fzf)." >&2; echo >&2; exit 127; }
+command -v jq >/dev/null 2>&1 || { say "jq is not installed (brew install jq)." "jq ist nicht installiert (brew install jq)." >&2; echo >&2; exit 127; }
+
+lines="$(list)" || exit 1
+q="$(printf '%q' "$self")"
+b="$(printf '%q' "$bin")"
+header="$(say "enter: print  ctrl-l: log  ctrl-o: open  ctrl-r: reload  ctrl-d: deploy (asks)" \
+              "Enter: ausgeben  Strg-L: Log  Strg-O: öffnen  Strg-R: neu lesen  Strg-D: deployen (fragt)")"
+# shellcheck disable=SC2086  # DEPLOYS_FZF_OPTS is a list of options
+picked="$(printf '%s\n' "$lines" | fzf --delimiter "$(printf '\t')" --with-nth 2.. --no-multi --ansi \
+  --header "$header" --preview "$b why {1}" --preview-window 'right,55%,wrap' \
+  --bind "ctrl-l:execute($q --logs {1})" \
+  --bind "ctrl-o:execute-silent($b open {1})" \
+  --bind "ctrl-r:reload($q --list)" \
+  --bind "ctrl-d:execute($q --deploy {1})+reload($q --list)" \
+  ${DEPLOYS_FZF_OPTS:-})" || exit $?
+printf '%s\n' "${picked%%$(printf '\t')*}"

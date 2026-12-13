@@ -737,6 +737,36 @@ rc=0"
 expect "ide: no CLI says how to get one" "$( cd "$ide/repo" && DEPLOYS="$ide/none" "$here/ide/deploys-ide.sh" status 2>&1; echo "rc=$?")" "The deploys CLI was not found. Install Deploy Center, or set DEPLOYS to the CLI.
 rc=127"
 
+# --- fzf picker ---
+fz="$tmp/fzf-t"; mkdir -p "$fz"
+cat > "$fz/deploys" <<SH
+#!/bin/bash
+case "\$*" in
+  "status --json --no-github") echo '[{"platform":"vercel","name":"shop-web","state":"READY"},{"platform":"render","name":"shop-api","state":"build_failed"},{"platform":"vercel","name":"docs-web","state":"BUILDING","building":true},{"platform":"vercel","name":"site","state":"READY"},{"platform":"render","name":"jobs","state":"live"}]' ;;
+  "changed --json") echo '[{"platform":"vercel","name":"shop-web","pendingCommits":4},{"platform":"render","name":"jobs"}]' ;;
+  *) echo "\$*" >> "$fz/calls"; echo "ran: \$*" ;;
+esac
+SH
+chmod +x "$fz/deploys"
+expect "fzf: the list puts failed, building, waiting, live in that order" "$(DEPLOYS="$fz/deploys" fzf/deploys-fzf.sh --list | cut -f2)" "✗ shop-api  render  failed
+⚙ docs-web  vercel  building
+⏳ jobs  render  changes waiting
+⏳ shop-web  vercel  4 commit(s) waiting
+✓ site  vercel  live"
+expect "fzf: each line starts with platform:name" "$(DEPLOYS="$fz/deploys" fzf/deploys-fzf.sh --list | cut -f1 | tr '\n' ' ')" "render:shop-api vercel:docs-web render:jobs vercel:shop-web vercel:site "
+contains "fzf: the list in German" "$(DEPLOYS="$fz/deploys" DEPLOYS_LANG=de fzf/deploys-fzf.sh --list)" "⏳ shop-web  vercel  4 Commit(s) warten"
+printf 'n\n' > "$fz/no"; printf 'yes\n' > "$fz/yes"
+expect "fzf: deploy answered no starts nothing" "$(DEPLOYS="$fz/deploys" DEPLOYS_FZF_TTY="$fz/no" fzf/deploys-fzf.sh --deploy vercel:shop-web 2>&1; [ -f "$fz/calls" ] && cat "$fz/calls")" "Deploy shop-web (vercel) to production now? [y/N] Nothing was started.
+Press Enter to go back."
+expect "fzf: deploy answered yes runs the host's deploy" "$(DEPLOYS="$fz/deploys" DEPLOYS_FZF_TTY="$fz/yes" fzf/deploys-fzf.sh --deploy vercel:shop-web >/dev/null 2>&1; cat "$fz/calls")" "vercel deploy shop-web"
+expect "fzf: a CLI that gives no list says so" "$(DEPLOYS=/usr/bin/false fzf/deploys-fzf.sh --list 2>&1; echo "rc=$?")" "Could not read the projects (run deploys status in a terminal to see why).
+rc=1"
+if command -v fzf >/dev/null 2>&1; then
+  expect "fzf: a pick prints platform:name" "$(DEPLOYS="$fz/deploys" DEPLOYS_FZF_OPTS="--filter=docs" fzf/deploys-fzf.sh)" "vercel:docs-web"
+else
+  skip "fzf: a pick prints platform:name" "fzf is not installed"
+fi
+
 # --- SwiftBar / xbar plugin ---
 sb="$(LANG=en_US.UTF-8 swiftbar/deploys.5m.sh)"
 expect "swiftbar: the title counts what waits" "$(head -1 <<<"$sb")" "⏳2"
