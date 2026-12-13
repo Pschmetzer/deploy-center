@@ -162,6 +162,7 @@ sv_facts() {  # sv_facts <mode> <days>
   local mode="$1" days="$2" now t projects costs=null i=0 since p cached=""
   local op="${SV_ONLY_PROJECT:-}" opl="${SV_ONLY_PLATFORM:-}"
   now="$(date +%s)"; t="$(mktemp -d)"
+  trap_fn exit_rmrf "$t"
   projects="$(sv_projects)"
   if [ -n "$op$opl" ]; then
     projects="$(echo "$projects" | jq -c --arg n "$op" --arg pl "$opl" \
