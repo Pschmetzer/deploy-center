@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- Docs: the integrations overview counts Raycast's 18 commands (Is It Live?, Site Checks, Repo Checks) and every Alfred filter, in English and German.
 - Website: a guide to reading a failed build log quickly (errors only, New since last good, Copy for Claude, `deploys logs --grep`), in English and German.
 - Website: a guide to projects that deploy from GitLab: glab or a read_api token, what is read and what differs from GitHub, in English and German.
 - Website: the guide to turning off Vercel auto-deploy covers `deploys autodeploy allow`, auto-deploy on for a few hours, in English and German.
