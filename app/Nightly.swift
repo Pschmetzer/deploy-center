@@ -67,6 +67,9 @@ struct NightlySettings: View {
     @State private var message: String?
     @State private var failed = false
     @State private var confirmRun = false
+    /// Started here and not finished yet: the figures are read again until the run's time changes.
+    @State private var waiting: Waiting?
+    struct Waiting: Equatable { let previous: Double? }
 
     private var hour: Binding<Int> {
         Binding(get: { Int(status?.at.prefix(2) ?? "3") ?? 3 },
@@ -130,8 +133,9 @@ struct NightlySettings: View {
             }
 
             HStack {
-                Button(L("Run now", "Jetzt ausführen")) { confirmRun = true }.disabled(busy)
-                if busy { ProgressView().controlSize(.small) }
+                Button(L("Run now", "Jetzt ausführen")) { confirmRun = true }.disabled(busy || waiting != nil)
+                if busy || waiting != nil { ProgressView().controlSize(.small) }
+                if waiting != nil { Text(L("The check is running …", "Prüfung läuft …")).font(.caption).foregroundStyle(.secondary) }
             }
             if let readError {
                 ErrorText(L("Could not read the nightly check: ", "Nächtliche Prüfung nicht lesbar: ") + Demo.scrub(readError, items: store.allItems))
@@ -149,6 +153,10 @@ struct NightlySettings: View {
                 DisclosureGroup(L("Repos (\(repos.count))", "Repos (\(repos.count))")) {
                     ForEach(repos) { r in
                         HStack {
+                            if status?.failing?.contains(r.repo) == true {
+                                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText)
+                                    .accessibilityLabel(L("The check failed", "Prüfung fehlgeschlagen"))
+                            }
                             Text(Demo.on ? Demo.mask(r.repo) : r.repo)
                             Spacer()
                             Text(Demo.scrub(Self.label(r), items: store.allItems)).foregroundStyle(r.newLeaks > 0 ? Color.warningText : .secondary)
@@ -173,8 +181,23 @@ struct NightlySettings: View {
             Text(L("Nightly check", "Nächtliche Prüfung"))
         }
         .task { await reload() }
+        .task(id: waiting) {
+            guard let w = waiting else { return }
+            // An hour of looking; a run that writes nothing by then is not waited for any longer.
+            for _ in 0..<360 {
+                try? await Task.sleep(nanoseconds: 10_000_000_000)
+                if Task.isCancelled { return }
+                await reload()
+                if status?.lastRun != w.previous { break }
+            }
+            waiting = nil
+        }
         .confirmationDialog(L("Check every repo now?", "Jetzt jedes Repo prüfen?"), isPresented: $confirmRun, titleVisibility: .visible) {
-            Button(L("Run now", "Jetzt ausführen")) { Task { await run(["nightly", "start"]) } }
+            Button(L("Run now", "Jetzt ausführen")) { Task {
+                let before = status?.lastRun
+                await run(["nightly", "start"])
+                if !failed { waiting = Waiting(previous: before) }
+            } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: {
             Text(L("It runs in the background and can take a while. The first check of a repo only notes what is there. With \"Claude fixes new findings\" on, it may start bug scans that open pull requests.",
@@ -232,7 +255,10 @@ struct NightlySettings: View {
         let prs = last.filter { $0.scanStatus == "pr" }.count, failed = s.failing?.count ?? 0
         var line = L("\(last.count) repos, \(new) new finding(s), \(leaks) new leaked key(s), \(prs) fix PR(s)",
                      "\(last.count) Repos, \(new) neue(r) Fund(e), \(leaks) neue(r) geleakte(r) Schlüssel, \(prs) Fix-PR(s)")
-        if failed > 0 { line += L(", \(failed) check(s) failed", ", \(failed) Prüfung(en) fehlgeschlagen") }
+        if failed > 0 {
+            line += L(", \(failed) check(s) failed", ", \(failed) Prüfung(en) fehlgeschlagen")
+                + " (" + (s.failing ?? []).map { Demo.on ? Demo.mask($0) : $0 }.joined(separator: ", ") + ")"
+        }
         return line
     }
 

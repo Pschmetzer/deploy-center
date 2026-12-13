@@ -67,6 +67,8 @@ tests/cli-r33-tests.sh deploys
 tests/cli-r33-tests.sh lib/*
 tests/cli-r33-tests.sh providers/*
 tests/cli-r33-tests.sh tests/fixtures/*
+tests/ideas-cli-tests.sh deploys
+tests/ideas-cli-tests.sh lib/*
 tests/cli-r15-tests.sh deploys
 tests/cli-r15-tests.sh lib/*
 tests/cli-r15-tests.sh providers/*
