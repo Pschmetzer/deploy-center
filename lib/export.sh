@@ -93,7 +93,7 @@ export_main() {
   jcsv="$(export_csv "at,platform,name,result,detail" '["at","platform","name","result","detail"]' <<<"$rows")"
   ccsv="$(jq '.rows' <<<"$costs" | export_csv "day,total_usd,build_usd" '["day","total_usd","build_usd"]')"
   if [ "$what" = all ]; then
-    mkdir -p "$out" || die "Could not make the folder $out."
+    (umask 077; mkdir -p "$out") || die "Could not make the folder $out."
     export_write "$out/journal.csv" "$jcsv"; export_write "$out/costs.csv" "$ccsv"
   elif [ -n "$out" ]; then
     export_write "$out" "$([ "$what" = journal ] && echo "$jcsv" || echo "$ccsv")"

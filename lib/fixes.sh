@@ -16,7 +16,9 @@ fixes_from() {
       ((.jobsMissing // [])[] | {problem:"the scheduled job \"\(.)\" lost a tool on its PATH", command:"deploys \(split(":")[0]) schedule on"}),
       ((.providers // {}) | to_entries[]
         | select((.value.tokenOk == false) or (.value.error != null and (.value.error | type) == "string" and .value.error != ""))
-        | {problem:"\(.key): \(if .value.error then (.value.error | tostring | .[0:100]) else "the key does not work" end)", command:"deploys \(.key) set-key"}),
+        | (.value.error // "" | tostring) as $e
+        | {problem:"\(.key): \(if $e != "" then $e[0:100] else "the key does not work" end)",
+           command:(if $e == "" or ($e | test("HTTP 40[13]|401|403|[Uu]nauthori[sz]ed|forbidden|token|key"; "i")) then "deploys \(.key) set-key" else "deploys doctor   (no key problem: check the network and try again)" end)}),
       (if .readonly == true then {problem:"observer mode is on: commands that change something are refused", command:"deploys readonly off"} else empty end)
     ]' 2>/dev/null <<<"$1" || echo '[]'
 }

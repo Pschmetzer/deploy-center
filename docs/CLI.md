@@ -22,7 +22,7 @@ deploys tips [--all] [--json]   # one hint per call on something this Mac has ne
 deploys env-diff <project> [--json]    # variable NAMES that exist in production but not in preview and the other way round (Vercel; values are never read into output). Exit 1 when they differ; hosts without a preview/production split say so
 deploys env-diff <project> --cached [--json]   # the same from the names of the last 15 minutes (env-diff-cache.json, names only), always exit 0 (what the app reads)
 deploys env-diff warn on|off|status     # off by default: deploys preview and deploys plan (and the app on the project) name each project whose production and preview variable names differ, before a deploy; never a value, never a stop (also deploys jobs env-diff on)
-deploys env-check <project> [--json]   # names the waiting code reads (process.env.X, os.environ …) that production does not have; names only, exit 1 as a gate (Vercel)
+deploys env-check <project> [--json]   # names the waiting code reads (process.env.X, os.environ, os.Getenv, env::var, getenv …) that production does not have; names only, exit 1 as a gate, 3 when not every file could be searched (Vercel)
 deploys group list | add <name> <p>... | remove <name> | run <name> [--preview] [--yes]   # your own ordered groups (groups.json in the config folder): `run` deploys one member after the other, waits until each is live and stops at the first failure. Without --yes it asks on a terminal and otherwise only shows the order. Team groups: `deploys deploy group:<name>`
 deploys prepare on [HH:MM] [--weekdays] [--when-green] [--no-freeze] [--yes] [--only <p>]... | off | status | show | run   # a conditional morning job: it checks its conditions (CI green, no closed deploy window), saves what would go live (`prepare show`) and starts NOTHING, unless --yes is stored in the entry; then it runs `deploy-changed --yes`. It never uses --force through a closed window
 deploys creds [--max-age 90] [--json]   # per platform: where its key comes from (environment, keychain, login), if it works, how old a keychain key is. Reads only; never shows a key.
@@ -62,14 +62,14 @@ deploys slo --by-month [--months 6] [--json]   # the same per calendar month (UT
 deploys slo set 99.5 | off               # write or remove the goal (refused in observer mode)
 deploys overdue [--days 180] [--factor 3] [--min 4] [--project <name>] [--json]   # projects that deploy at a steady pace and now have not for more than 3x their usual gap (median); exit 1 when one is (from the journal; reads only)
 deploys buildtimes [--days 30] [--project <name>] [--json]   # build time per project as median (p50), p90 and the longest, the slowest p90 first (from the journal; reads only)
-deploys after-hours [--days 30] [--hours 08-18] [--tz <zone>] [--json]   # deploys outside working hours and at weekends (local time), per project, and the failure rate inside against outside (from the journal; reads only)
+deploys after-hours [--days 30] [--hours 08-18] [--tz <zone>] [--project <p>] [--json]   # deploys outside working hours and at weekends (local time), per project, and the failure rate inside against outside (from the journal; reads only)
 deploys by-platform [--days 30] [--json]   # per platform: projects, deploys, failures, failure rate and the median build time (from the journal; reads only)
 deploys bursts [--days 90] [--factor 3] [--min 5] [--json]   # days (UTC) with 3x the usual number of deploys or more, with their failures and projects (from the journal; reads only)
 deploys pairs [--days 90] [--within 10m] [--min 3] [--json]   # projects that are often deployed within minutes of each other, as candidates for deploys group (from the journal; reads only)
-deploys failing [--unacked] [--json]    # the projects whose newest start or failure is a failure, with the time since and the reason; no network, exit 1 when one fails (for cron and the shell prompt)
+deploys failing [--unacked] [--all] [--json]    # the projects whose newest start or failure is a failure, with the time since and the reason; no network, exit 1 when one fails (for cron and the shell prompt)
 deploys ack my-project "looking at the lockfile"   # acknowledge a failure (one journal line); failing and handover show it, failing --unacked leaves it out; a new failure needs a new ack
 deploys journal-check [--limit 50] [--json]   # the journal checked line by line: no JSON, empty, missing fields, no ISO time, in the future, unknown result, out of order, written twice; exit 1 on a problem (changes nothing)
-deploys failing [--json]                # the projects whose newest start or failure is a failure, with the time since and the reason; no network, exit 1 when one fails (for cron and the shell prompt)
+deploys failing --all [--json]          # the projects whose newest start or failure is a failure, with the time since and the reason; no network, exit 1 when one fails (for cron and the shell prompt)
 deploys claim shop "looking at the build" [--for 4h]   # "I am on it" for a failure, so nobody else starts on it: runs out by itself (5m to 24h), `claim --done shop` sooner, `claim` lists them; `outages` shows the note next to an open outage
 deploys quiet-days [--days 30] [--project <name>] [--json]   # days (UTC) without a deploy and without a failure, from the journal; reads only
 deploys slowbuilds [--days 30] [--recent 3] [--threshold 40] [--project <name>] [--json]   # projects whose newest builds are more than 40% slower than their usual build time (median of the older ones); exit 1 when one is (from the journal; reads only)
@@ -669,6 +669,8 @@ an override never adds a condition. `skip` lists rule names that do not apply to
   `code`, `unknown`) and `reason` (the masked log line that says so); `null` for older fires.
 - `deploys triggers --json`: build entries carry `minutes` and `usd` (minutes × your price per minute
   from `deploys price`; `null` when either is unknown).
+  An entry `{kind: "unchecked", where, detail}` means that place could not be read, so it is not
+  known to be quiet.
 - `deploys team add` takes `https://github.com/owner/repo(.git)` and `git@github.com:owner/repo.git` too.
 - `deploys verify <p> --json` when nothing was checked (exit 3, after the newest deploy was looked for): `{project, checked:false, reason}` with `reason` `watch-timeout`, `unreachable`, `not-live`, `no-address` or `network` (this Mac is offline).
 - `deploys verify <p> --json`: `checks` `[{url, codes, healthy}]`, one per check asked. `url` and

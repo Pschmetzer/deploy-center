@@ -58,12 +58,11 @@ perf_mcp_usage() {
   fi
   # cache lines: file<TAB>mtime<TAB>server<TAB>calls<TAB>project (a file with no calls has one line with server "-").
   # The project is the folder the session worked in (its first "cwd"), a worktree counted as its repo, by its name.
-  awk -F'\t' 'NR == FNR { want[$1] = $2; next } ($1 in want) && want[$1] == $2 { print; have[$1] = 1 } END { for (f in want) if (!(f in have)) print f > "/dev/stderr" }' \
+  awk -F'\t' 'NR == FNR { want[$1] = $2; next } ($1 in want) && want[$1] == $2 { print; have[$1] = 1 } END { for (f in want) if (!(f in have)) print f "\t" want[f] > "/dev/stderr" }' \
     "$cache.files" "$cache" 2> "$cache.todo" > "$cache.keep"
   local proj
-  while IFS= read -r f; do
+  while IFS=$'\t' read -r f m; do
     [ -n "$f" ] || continue
-    m="$(awk -F'\t' -v f="$f" '$1 == f {print $2; exit}' "$cache.files")"
     proj="$(grep -m1 -oE '"cwd":"[^"]*"' "$f" 2>/dev/null | sed -E 's/^"cwd":"//; s/"$//; s#/\.claude/worktrees/.*##; s#.*/##')"
     [ -n "$proj" ] || proj="?"
     line="$(nice -n 19 grep -oE '"type":"tool_use","id":"[^"]*","name":"mcp__[A-Za-z0-9_.-]+' "$f" 2>/dev/null | sed -E 's/.*"name":"mcp__//; s/__.*//' | sort | uniq -c)"
@@ -79,8 +78,15 @@ perf_mcp_usage() {
 perf_mcp_config() {
   local f="$HOME/.claude.json"
   [ -f "$f" ] || { echo '[]'; return 0; }
-  jq -c '[(.mcpServers // {} | keys[] | {name:., where:"everywhere"}),
-          (.projects // {} | to_entries[] | (.key | split("/") | last) as $p | (.value.mcpServers // {}) | keys[] | {name:., where:$p})]' "$f" 2>/dev/null || echo '[]'
+  local base dir more=""
+  # The servers a project brings in its own .mcp.json (names only).
+  while IFS= read -r dir; do
+    [ -f "$dir/.mcp.json" ] || continue
+    more="$more$(jq -c --arg p "${dir##*/}" '(.mcpServers // {}) | keys[] | {name:., where:$p}' "$dir/.mcp.json" 2>/dev/null)"$'\n'
+  done < <(jq -r '.projects // {} | keys[]' "$f" 2>/dev/null)
+  base="$(jq -c '[(.mcpServers // {} | keys[] | {name:., where:"everywhere"}),
+          (.projects // {} | to_entries[] | (.key | split("/") | last) as $p | (.value.mcpServers // {}) | keys[] | {name:., where:$p})]' "$f" 2>/dev/null)" || base='[]'
+  printf '%s' "$more" | jq -sc --argjson b "${base:-[]}" '$b + . | unique' 2>/dev/null || echo '[]'
 }
 
 # perf_mcp_report <days>: JSON {days, servers:[{name, processes, mb, sessions, calls, projects, usedIn:[{project,calls}],
@@ -118,7 +124,7 @@ perf_mcp_report() {
 perf_mcp_main() {
   local days=7 r
   while [ "$#" -gt 0 ]; do
-    case "$1" in --days) days="${2:-7}"; shift ;; *) echo "Usage: deploys perf mcp [--days 7] [--json]" >&2; return 2 ;; esac
+    case "$1" in --days) case "${2:-}" in ''|*[!0-9]*) echo "--days takes a number of days (deploys perf mcp --days 7)" >&2; return 2 ;; esac; days="$2"; shift ;; *) echo "Usage: deploys perf mcp [--days 7] [--json]" >&2; return 2 ;; esac
     shift
   done
   case "$days" in ''|*[!0-9]*) days=7 ;; esac

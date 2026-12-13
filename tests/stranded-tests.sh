@@ -116,6 +116,7 @@ expect "too many files refused" "$(DEPLOYS_STRANDED_MAX_FILES=10 D repos rescue 
 expect "big file refused" "$(DEPLOYS_STRANDED_MAX_KB=0 D repos rescue "$root/dirty" --json | jq -r '.problems | length > 0')" true
 D repos rescue "$root/live" --yes >/dev/null 2>&1; expect "live session refused" "$?" 1
 expect "nothing pushed when refused" "$(git -C "$tmp/origin-secret.git" branch --list 'rescue/*' | wc -l | tr -d ' ')" 0
+DEPLOYS_READONLY=1 D repos rescue "$root/w1" --yes >/dev/null 2>&1; expect "observer mode: rescue --yes refused" "$?" 1
 expect "clean: nothing to rescue" "$(D repos rescue "$root/clean" --yes --json | jq -r .state)" nothing
 GH_VIS=PUBLIC; export GH_VIS
 case "$(D repos rescue "$root/w1" 2>&1; D repos rescue "$root/wt/.claude/worktrees/w1")" in *"PUBLIC"*) ok "public repo warned" ;; *) fail "public repo warned" "no warning" ;; esac
@@ -124,12 +125,13 @@ D repos rescue "$root/dirty/sub" >/dev/null 2>&1; expect "missing folder" "$?" 1
 # ---- the key and token patterns (fake values, put together here so no scanner takes them for real ones) ----
 eval "$(sed -n '/^STRANDED_SECRET_RE=/p' lib/stranded.sh)"
 a20=abcdefghij0123456789; a40="$a20$a20"
-hit() { printf '%s\n' "$1" | grep -qE -e "$STRANDED_SECRET_RE"; }
+eval "$(sed -n '/^stranded_has_secret() {/,/^}/p' lib/stranded.sh)"
+hit() { printf '%s\n' "$1" | stranded_has_secret; }
 for v in "sk_""live_$a20" "rk_""live_$a20" "AI""za$a40" "npm""_$a40" "gl""pat-$a20" "eyJ$a20.eyJ$a20.$a20" \
-    "postgres://app:s3cretpw@db.example.com/x" "STRIPE_SECRET""=$a40" "API_KEY""='$a40'"; do
+    "postgres://app:s3cretpw@db.example.com/x" "postgres://app:s3cretpw@live.example.com/x" "redis://app:s3cretpw@10.0.0.5:6379" "STRIPE_SECRET""=$a40" "API_KEY""='$a40'"; do
   hit "$v" && ok "secret pattern: ${v%%$a20*}" || fail "secret pattern" "missed $v"
 done
-for v in 'postgres://app:$DB_PASSWORD@db.example.com/x' "postgres://app:secretpw@localhost/x" 'API_KEY=$(cat key)' 'TOKEN_URL=https://example.com/oauth/token' "const sha = \"$a40\""; do
+for v in 'postgres://app:$DB_PASSWORD@db.example.com/x' "postgres://app:secretpw@localhost/x" "postgres://app:secretpw@127.0.0.1:5432/x" 'API_KEY=$(cat key)' 'TOKEN_URL=https://example.com/oauth/token' "const sha = \"$a40\""; do
   hit "$v" && fail "no false alarm" "matched $v" || ok "no false alarm: ${v%% *}"
 done
 

@@ -38,20 +38,28 @@ merges_owners() {  # merges_owners <repos> <extra owners>
   } | { grep -E '^[A-Za-z0-9_.-]+$' || true; } | sort -uf
 }
 
-# merges_count <query>: total_count on stdout; return 2 on the search's rate limit, 1 on any other failure.
-merges_count() {
-  local out
-  if out="$(gh api -X GET search/issues -f q="$1" -f per_page=1 --jq '.total_count' 2>&1)"; then
-    case "$out" in ''|*[!0-9]*) return 1 ;; *) printf '%s\n' "$out"; return 0 ;; esac
+# merges_counts <query>...: one GraphQL call with an alias per query; "<index> <count>" lines on stdout.
+# Return 2 on GitHub's rate limit, 1 on any other failure.
+merges_counts() {
+  local out q i=0 vars="" body=""
+  local -a args=()
+  for q in "$@"; do
+    args[${#args[@]}]=-f; args[${#args[@]}]="q$i=$q"
+    vars="$vars\$q$i:String!,"; body="$body a$i:search(query:\$q$i,type:ISSUE){issueCount}"
+    i=$((i + 1))
+  done
+  if out="$(gh api graphql -f query="query(${vars%,}){$body }" "${args[@]}" --jq '.data | to_entries[] | "\(.key[1:]) \(.value.issueCount)"' 2>&1)"; then
+    printf '%s\n' "$out"; return 0
   fi
-  case "$out" in *[Rr]"ate limit"*|*"HTTP 429"*|*"secondary rate"*) return 2 ;; esac
+  case "$out" in *[Rr]"ate limit"*|*"RATE_LIMIT"*|*"HTTP 429"*|*"secondary rate"*) return 2 ;; esac
   return 1
 }
 
 # merges_day <date YYYY-MM-DD> <day start epoch> <now> <keys>: the day's counts in the cache, asked where missing or stale.
 # <keys> are "o:<owner>" and "r:<owner/repo>", one a line. Sets merges_limited=1 when the rate limit stopped it.
 merges_day() {
-  local d="$1" start="$2" now="$3" keys="$4" cached at final k n q rc ttl="${DEPLOYS_MERGES_TTL:-900}" add=""
+  local d="$1" start="$2" now="$3" keys="$4" cached at final k j out rc ttl="${DEPLOYS_MERGES_TTL:-900}" add=""
+  local -a ks=() qs=()
   cached="$(jq -c --arg d "$d" '.[$d] // {}' "$MERGES_CACHE" 2>/dev/null)" || cached='{}'
   [ -n "$cached" ] || cached='{}'
   at="$(printf '%s' "$cached" | jq -r '.at // 0')"
@@ -61,20 +69,34 @@ merges_day() {
   [ -z "${MERGES_REFRESH:-}" ] || [ "$final" = 1 ] || cached='{}'
   while IFS= read -r k; do
     [ -n "$k" ] || continue
-    [ "$(printf '%s' "$cached" | jq -r --arg k "$k" '.n[$k] // empty')" = "" ] || continue
-    [ "${merges_limited:-0}" = 0 ] || break
-    case "$k" in o:*) q="is:pr is:merged user:${k#o:} merged:$d" ;; r:*) q="is:pr is:merged repo:${k#r:} merged:$d" ;; *) continue ;; esac
+    case "$k" in
+      o:*) ks[${#ks[@]}]="$k"; qs[${#qs[@]}]="is:pr is:merged user:${k#o:} merged:$d" ;;
+      r:*) ks[${#ks[@]}]="$k"; qs[${#qs[@]}]="is:pr is:merged repo:${k#r:} merged:$d" ;;
+    esac
+  done <<< "$(printf '%s\n' "$keys" | jq -rR --argjson c "$cached" 'select(length > 0) | select(($c.n // {})[.] == null)')"
+  j=0
+  while [ "$j" -lt "${#ks[@]}" ] && [ "${merges_limited:-0}" = 0 ]; do
     [ "${merges_calls:-0}" = 0 ] || sleep "${DEPLOYS_MERGES_PAUSE:-2}"
     merges_calls=$(( ${merges_calls:-0} + 1 ))
-    rc=0; n="$(merges_count "$q")" || rc=$?
+    rc=0; out="$(merges_counts "${qs[@]:$j:20}")" || rc=$?
     if [ "$rc" = 2 ]; then merges_limited=1; break; fi
-    [ "$rc" = 0 ] || { merges_failed=1; continue; }
-    add="$add$(jq -nc --arg k "$k" --argjson n "$n" '{($k): $n}')"$'\n'
-  done <<< "$keys"
+    if [ "$rc" != 0 ]; then merges_failed=1; j=$((j + 20)); continue; fi
+    local idx n
+    while read -r idx n; do
+      case "$idx$n" in ''|*[!0-9]*) merges_failed=1; continue ;; esac
+      [ -n "$n" ] || { merges_failed=1; continue; }
+      add="$add$(jq -nc --arg k "${ks[$((j + idx))]}" --argjson n "$n" '{($k): $n}')"$'\n'
+    done <<< "$out"
+    j=$((j + 20))
+  done
   [ -n "$add" ] || return 0
-  # Written at once (atomic_write), so a run stopped halfway leaves the cache readable.
+  # Read again and written under a lock: the evening report and a run by hand keep each other's days.
+  local locked=0; ! declare -F file_lock >/dev/null || { ! file_lock "$MERGES_CACHE" 30 || locked=1; }
   printf '%s' "$add" | jq -s -c --arg d "$d" --argjson now "$now" --argjson old "$cached" --slurpfile c "$MERGES_CACHE" '
     ($c[0] // {}) + {($d): {at: $now, n: (($old.n // {}) + add)}}' | atomic_write "$MERGES_CACHE"
+  rc=$?
+  [ "$locked" = 0 ] || file_unlock "$MERGES_CACHE"
+  return "$rc"
 }
 
 # merges_report <now> <days> <repos> <owners>: the JSON answer from the cache and the journal.
@@ -113,7 +135,7 @@ x_merges_main() {
     esac
     shift
   done
-  [ "$days" -le 90 ] || die "--days: 90 at most (the search allows 30 calls a minute)"
+  [ "$days" -le 90 ] || die "--days: 90 at most (one GitHub call a day of history)"
   command -v gh >/dev/null 2>&1 || die "merges counts with GitHub's search and needs gh (brew install gh; gh auth login)."
   MERGES_CACHE="$CONFIG_DIR/merges-cache.json"
   mkdir -p "$CONFIG_DIR"; [ -s "$MERGES_CACHE" ] && jq -e 'type == "object"' "$MERGES_CACHE" >/dev/null 2>&1 || echo '{}' | atomic_write "$MERGES_CACHE"
@@ -130,7 +152,7 @@ x_merges_main() {
   done
   local rep; rep="$(merges_report "$now" "$days" "$repos" "$owners")" || die "Could not read $MERGES_CACHE."
   rep="$(printf '%s' "$rep" | jq -c --argjson l "$merges_limited" --argjson f "$merges_failed" '. + {rateLimited: ($l == 1), failed: ($f == 1)}')"
-  [ "$merges_limited" = 0 ] || echo "GitHub's search limit (30 a minute) was reached: some days are not counted yet. Run it again in a minute; what was counted is kept." >&2
+  [ "$merges_limited" = 0 ] || echo "GitHub's rate limit was reached: some days are not counted yet. Run it again in a minute; what was counted is kept." >&2
   [ "$merges_failed" = 0 ] || echo "Some counts could not be read from GitHub (signed in? gh auth status); they show as ?." >&2
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$rep" | jq .; return 0; fi
   printf '%s\n' "$rep" | jq -r '

@@ -232,7 +232,7 @@ perf_wait_main() {
   conf="$(perf_conf 2>/dev/null)" || return 0
   [ -n "$maxw" ] || maxw="$(jq -r .maxWait <<<"$conf")"
   maxw="$(perf_dur "$maxw")"; case "$maxw" in ''|*[!0-9]*) maxw=600 ;; esac
-  stag="$(jq -r '.stagger | floor' <<<"$conf" 2>/dev/null || echo 20)"; poll="$(jq -r '.pollEvery | floor' <<<"$conf" 2>/dev/null || echo 10)"
+  IFS=' ' read -r stag poll <<<"$(jq -r '"\(.stagger | floor) \(.pollEvery | floor)"' <<<"$conf" 2>/dev/null || echo "20 10")"
   start="$(date +%s)"
   while :; do
     raw="$(perf_raw 2>/dev/null)" || return 0
