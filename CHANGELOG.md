@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Website: a guide to `deploys autoship`, deploying by itself only when every waiting commit is approved, in English and German.
 - Website: a guide to finding your way around the CLI: `deploys setup`, `tips`, `more`, `whatsnew`, `shortcuts`, `--help` and tab completion, in English and German.
 - Website: a guide to `deploys star`, `deploys snooze` and `deploys ignore`, keeping a long project list short, in English and German.
 - Website: a guide to `deploys jobs`, every background job with its switch, in English and German.
