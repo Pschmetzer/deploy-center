@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Netlify has `autodeploy-on`; Netlify, Coolify, DigitalOcean, Amplify and Cloudflare take `autodeploy-on --all` (only what Deploy Center switched off) and `--dry-run`; `doctor` checks the Render key and gives every host `keySource`, `keyOk` and `error`.
+- Watching a restart is stricter: Heroku waits for new dynos, Fly.io restarts one machine at a time and follows all of them (a crashed machine is failed); Railway reads are retried, `RAILWAY_ENVIRONMENT` picks the environment and a cut-off list is said; a Vercel rollback is "building" until production has moved; `cancel` and `rollback` answer `{id, state, phase}`; a hook's `queued` and `canceled` stay what they are.
 
 - Editor add-on (VS Code, Cursor, Windsurf): a second deploy or rollback of the same project no longer starts twice; the rollback dialog names its target and the build is followed until live; starts may take 5 minutes; following a build reads only the states and says when the result is not known; journal and outage times in local time; platform names, translated status bar entries, an outage list on click, and "Open site" and "Show log" under Waiting.
 - Mac app: a `perf.json` with a typo is no longer overwritten; "Pick these" adds only the apps shown; picked apps that are not running show their name and can be removed; an API key typed for one host no longer stays in the form of another; Return saves an account; the routine token field keeps its text when saving fails.
