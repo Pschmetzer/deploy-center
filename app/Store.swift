@@ -267,15 +267,15 @@ final class Store: ObservableObject {
         var parts: [String] = []
         let known = perBuild.compactMap { $0 }
         if !known.isEmpty {
-            let sum = known.reduce(0, +).formatted(.currency(code: "USD"))
+            let sum = uiMoney(known.reduce(0, +))
             parts.append(known.count == perBuild.count
                          ? L("These builds cost about \(sum).", "Diese Builds kosten etwa \(sum).")
                          : L("About \(sum) for \(known.count) of \(perBuild.count) builds (the others unknown).",
                              "Etwa \(sum) für \(known.count) von \(perBuild.count) Builds (die anderen unbekannt)."))
         }
         if budget > 0, let m = month, m > budget {
-            parts.append(L("The monthly budget of \(budget.formatted(.currency(code: "USD"))) is used up at this pace (≈ \(m.formatted(.currency(code: "USD")))).",
-                           "Das Monatsbudget von \(budget.formatted(.currency(code: "USD"))) ist bei diesem Tempo aufgebraucht (≈ \(m.formatted(.currency(code: "USD"))))."))
+            parts.append(L("The monthly budget of \(uiMoney(budget)) is used up at this pace (≈ \(uiMoney(m))).",
+                           "Das Monatsbudget von \(uiMoney(budget)) ist bei diesem Tempo aufgebraucht (≈ \(uiMoney(m)))."))
         }
         return parts.isEmpty ? "" : "\n\n" + parts.joined(separator: " ")
     }
@@ -283,7 +283,7 @@ final class Store: ObservableObject {
     nonisolated static func selectionCost(perBuild: [Double?]) -> String {
         let known = perBuild.compactMap { $0 }
         guard !known.isEmpty else { return "" }
-        let sum = known.reduce(0, +).formatted(.currency(code: "USD"))
+        let sum = uiMoney(known.reduce(0, +))
         return "≈ " + sum + (known.count < perBuild.count ? "+" : "")
     }
     /// Build costs for the month (see `CostForecast.monthEstimate`): so far plus the pace of the last
@@ -338,8 +338,8 @@ final class Store: ObservableObject {
             guard d.string(forKey: k) != today else { continue }
             d.set(today, forKey: k); d.set(today, forKey: "budgetAlarm|" + Self.key(i))
             say(m > b ? L("\(i.name) over its budget", "\(i.name) über seinem Budget") : L("\(i.name) near its budget", "\(i.name) nahe an seinem Budget"),
-                L("At this pace ≈ \(m.formatted(.currency(code: "USD"))) a month, budget \(b.formatted(.currency(code: "USD")))",
-                  "Bei diesem Tempo ≈ \(m.formatted(.currency(code: "USD"))) im Monat, Budget \(b.formatted(.currency(code: "USD")))"), ok: false)
+                L("At this pace ≈ \(uiMoney(m)) a month, budget \(uiMoney(b))",
+                  "Bei diesem Tempo ≈ \(uiMoney(m)) im Monat, Budget \(uiMoney(b))"), ok: false)
         }
     }
 
@@ -354,7 +354,7 @@ final class Store: ObservableObject {
         let over = month > budget, key = over ? "lastBudgetOverAlarm" : "lastBudgetAlarm"
         guard d.string(forKey: key) != today else { return }
         d.set(today, forKey: key); d.set(today, forKey: "lastBudgetAlarm")
-        let m = month.formatted(.currency(code: "USD")), b = budget.formatted(.currency(code: "USD"))
+        let m = uiMoney(month), b = uiMoney(budget)
         say(over ? L("Build costs over your budget", "Build-Kosten über dem Budget") : L("Build costs near your budget", "Build-Kosten nahe am Budget"),
             L("At this pace ≈ \(m) a month, budget \(b)", "Bei diesem Tempo ≈ \(m) im Monat, Budget \(b)"), ok: false)
     }
@@ -550,7 +550,7 @@ final class Store: ObservableObject {
     nonisolated static func fireKey(_ i: Item, _ f: AutofixReport.Fire) -> String { "\(i.platform.cli)/\(i.name)@\(Int(f.at))" }
     /// Hides the row's autofix chip until a newer hand-over; the button is free again.
     func dismissAutofix(_ i: Item) {
-        guard let f = (fireIndex[i.name] ?? []).filter({ ($0.platform?.lowercased() ?? i.platform.cli) == i.platform.cli }).max(by: { $0.at < $1.at }) else { return }
+        guard let f = newestFire(for: i) else { return }
         let key = Self.fireKey(i, f)
         dismissedOrder.removeAll { $0 == key }; dismissedOrder.append(key)
         if dismissedOrder.count > 100 { dismissedOrder.removeFirst(dismissedOrder.count - 100) }
@@ -813,6 +813,7 @@ final class Store: ObservableObject {
                 await self.autoRefresh()
             }
         }
+        SinceDigest.install(self)   // after a long break: one toast with what happened meanwhile (deploys since)
         // After sleep the lists can be hours old, and the daily reminder may be overdue.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.woke(always: true) }
@@ -1644,7 +1645,8 @@ final class Store: ObservableObject {
         let id = key[key.index(after: slash)...]
         return items[p]?.first { $0.id == id }
     }
-    func isPinned(_ i: Item) -> Bool { pinned.contains(Self.key(i)) }
+    /// Pinned here, or starred with `deploys star` (Stars.swift): the two are the same favourite.
+    func isPinned(_ i: Item) -> Bool { pinned.contains(Self.key(i)) || Stars.has(i) }
     func isHidden(_ i: Item) -> Bool { hidden.contains(Self.key(i)) }
     func note(_ i: Item) -> String? { notes[Self.key(i)] }
     /// What the person marked on these projects, as lines for the deploy question: "shop: critical",
@@ -1667,8 +1669,10 @@ final class Store: ObservableObject {
         UserDefaults.standard.set(projectColors, forKey: "projectColors")
     }
     func togglePin(_ i: Item) {
-        if pinned.remove(Self.key(i)) == nil { pinned.insert(Self.key(i)) }
+        let on = !isPinned(i)
+        if on { pinned.insert(Self.key(i)) } else { pinned.remove(Self.key(i)) }
         UserDefaults.standard.set(pinned.sorted(), forKey: "pinned")
+        Stars.set(i, on: on)
     }
     func toggleHidden(_ i: Item) {
         if hidden.remove(Self.key(i)) == nil { hidden.insert(Self.key(i)); items[i.platform]?.indices.forEach { j in

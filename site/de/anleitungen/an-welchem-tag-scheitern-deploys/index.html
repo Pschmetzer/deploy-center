@@ -120,7 +120,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -168,12 +168,12 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
   <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Wann scheitern deine Deploys am häufigsten?</h1>
 <p class="answer"><code>deploys when</code> zeigt die Fehlerquote deiner Deploys je Wochentag oder je Tagesstunde (UTC), aus dem Journal. Ein Fach braucht 5 Deploys, damit es zählt, ein Hinweis beruht also nie auf einem schlechten Nachmittag.</p>
 <p class="meta">Zuletzt aktualisiert am <time datetime="2026-11-23">23. November 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
@@ -184,7 +184,7 @@
 deploys when --by hour --days 180
 deploys when --json</code></pre>
 <p>Ein ausgedachtes Beispiel mit zu wenig Daten (die Ausgabe der CLI ist englisch):</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-text">Failure rate by weekday, last 90 days (UTC)
+<pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-text">Failure rate by weekday, last 90 days (UTC)
   Sat  50%     1 of 2  (too few to say)
   Sun  50%     1 of 2  (too few to say)
   No slot stands out.</code></pre>
@@ -196,7 +196,7 @@ deploys when --json</code></pre>
 </ul>
 <h2 id="act">3. Eine Regel daraus machen</h2>
 <p>Fällt ein Fach auf, kannst du es bewusst schließen. Ein Freeze ist eine Regel in <code>window.json</code>:</p>
-<pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">deploys freeze add fri 15:00 --reason "Freitagnachmittag scheitert öfter"
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys freeze add fri 15:00 --reason "Freitagnachmittag scheitert öfter"
 deploys freeze status</code></pre>
 <p>In einem geschlossenen Fenster braucht ein Deploy <code>--force "Grund"</code>, und der Grund kommt ins Journal. Mehr in <a href="/de/anleitungen/deploy-freeze-freitag/">der Freeze-Anleitung</a>. Jede Zahl kommt aus dem Journal auf deinem Mac. Kein Netz, kein Aufruf beim Anbieter, nichts wird gestartet.</p>
 

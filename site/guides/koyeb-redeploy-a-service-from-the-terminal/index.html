@@ -187,15 +187,15 @@
 <p>You need a Koyeb API token (Organization settings, API) that can read services and deployments and redeploy a service.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys providers enable koyeb
 pbpaste | deploys koyeb set-key</code></pre><p>The token is tried against the API first and saved in the keychain (<code>deploy-center-koyeb</code>) only if Koyeb takes it. <code>KOYEB_TOKEN</code> in the environment wins over the keychain. The token goes to curl on stdin, never as an argument.</p>
 <h2 id="list">2. List your services</h2>
-<p>Each service is shown with the state of its newest deployment. The list reads 100 services at a time, up to 2000.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys koyeb list
+<p>Each service is shown with the state of its newest deployment. The list reads 100 services at a time, up to 2000.</p><pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys koyeb list
 deploys koyeb latest &lt;service id&gt;
 deploys koyeb url &lt;service id&gt;</code></pre>
 <h2 id="push">3. Push-deploys stay as they are</h2>
 <p>Turning them off is not available from here. The Git integration is changed in the Koyeb console; <code>deploys koyeb autodeploy-off</code> says so and sends nothing.</p>
 <h2 id="deploy">4. Redeploy by hand</h2>
-<p>The service is read first, then redeployed with its current definition.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys koyeb deploy &lt;service&gt; --yes</code></pre>
+<p>The service is read first, then redeployed with its current definition.</p><pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys koyeb deploy &lt;service&gt; --yes</code></pre>
 <h2 id="follow">5. Follow the new deployment</h2>
-<p>The deploy id is the new deployment.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys koyeb status &lt;service id&gt; &lt;deployment id&gt;</code></pre><p><code>PENDING</code>, <code>STARTING</code> and similar count as building, <code>HEALTHY</code> as ready, <code>ERROR</code> as failed.</p>
+<p>The deploy id is the new deployment.</p><pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys koyeb status &lt;service id&gt; &lt;deployment id&gt;</code></pre><p><code>PENDING</code>, <code>STARTING</code> and similar count as building, <code>HEALTHY</code> as ready, <code>ERROR</code> as failed.</p>
 <h2 id="errors">Error patterns</h2>
 <div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
   <thead><tr><th scope="col">Symptom</th><th scope="col">Cause</th><th scope="col">What to do</th></tr></thead>
@@ -263,7 +263,7 @@ deploys koyeb url &lt;service id&gt;</code></pre>
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>

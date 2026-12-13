@@ -20,7 +20,7 @@ Nothing here adds caps, limits, gates or new questions; nothing may start a buil
 6. [x] `providers/vercel.sh:691` — `vercel_cli_map` rewrites the repo map without `file_lock`, while `remember_repo` locks the same file. **S** · med (#1203)
 7. [x] `providers/vercel.sh:471` — the project name goes into query strings unencoded (also lines 544 and 599). Encode with jq `@uri`. **S** · low (#1220)
 8. [x] `providers/vercel.sh:585` — `doctor` runs `vercel api --help` without a timeout; a hanging CLI blocks doctor. **S** · low (#1220)
-9. [ ] `providers/render.sh:269` — `lastAt` comes from the newest attempt, not the live deploy, against the contract (same in netlify, cloudflare, amplify, coolify, digitalocean). Decide whether the field or the contract text changes. **M** · med (needs a decision: should `lastAt` follow the live deploy, or should the contract text change?)
+9. [x] `providers/render.sh:269` — `lastAt` comes from the newest attempt, not the live deploy, against the contract (same in netlify, cloudflare, amplify, coolify, digitalocean). Decide whether the field or the contract text changes. **M** · med (needs a decision: should `lastAt` follow the live deploy, or should the contract text change?) Decided: `lastAt` stays the newest attempt (the app shows it with its state), the contract says so, and a new `liveAt` carries the live deploy's time, which `changed` and `idle` read first (#1260).
 10. [x] `providers/render.sh:61` — the key goes into the curl config without `curl_cfg_quote` (also line 236); the legacy keychain path skips `key_of`'s character check. **S** · high (#1220)
 11. [x] `providers/netlify.sh:130` — the fallback curl puts the JSON body on the command line with `--data`. Use a 0600 file like `http_call`. **S** · med (#1203)
 12. [x] `providers/cloudflare.sh:137` — the same `--data` body on the command line in the fallback curl. **S** · med (#1203)
@@ -215,7 +215,7 @@ Nothing here adds caps, limits, gates or new questions; nothing may start a buil
 177. [x] `tests/evening-tests.sh:66` — "today" is computed apart from the run: flaky at midnight (also morning, handover-people, morning-people). **S** · low (#1221)
 178. [x] `tests/cli12-unit.sh:206` — "doctor --fix writes nothing" compares `ls -lR`, which has minute resolution. **S** · low (#1221)
 179. [x] `tests/providers/coolify.sh:99` — "all 14 functions defined" prints ok after a loop of fails (also netlify, digitalocean, hook). **S** · low (#1221)
-180. [ ] `tests/` — no test runs `ci --exit-code`, `scan start --findings`, `verify --max-time` and `--retry-connrefused`, `disk dupes --clone`, `prs check --install`, `deploys triggers`, or `nightly fix|review` through the CLI. **M** · med
+180. [x] `tests/` — no test runs `ci --exit-code`, `scan start --findings`, `verify --max-time` and `--retry-connrefused`, `disk dupes --clone`, `prs check --install`, `deploys triggers`, or `nightly fix|review` through the CLI. **M** · med (#1243)
 181. [x] `scripts/check-public.sh:52` — `/home/<name>` without a trailing slash is not caught. **S** · med (#1221)
 182. [x] `scripts/check-public.sh:61` — `/Users/me/../<name>` passes the allow-list. **S** · low (#1221)
 183. [x] `scripts/check-public.sh:139` — a line with one allowed address (`demo@example.com`) hides a real one on the same line. **S** · high (#1221)
@@ -224,8 +224,8 @@ Nothing here adds caps, limits, gates or new questions; nothing may start a buil
 186. [x] `scripts/check-bash32.py:16` — misses `declare -g`, `${x:0:-1}` and `exec {FD}>` with capitals. **S** · med (#1221)
 187. [x] `scripts/check-bash32.py:47` — `\"` inside a string is not handled, so a later `# mapfile` comment is flagged. **S** · low (#1221)
 188. [x] `scripts/check-secrets.py:21` — misses a header on a continuation line, a header in a variable and `wget --header=`. **S** · med (#1221)
-189. [ ] `scripts/check-strings.py:22` — interpolation with three levels of parentheses is not compared. **M** · low
-190. [ ] `scripts/check-strings.py:30` — 41 `L(` calls are never parsed, and nothing says so. **M** · low
+189. [x] `scripts/check-strings.py:22` — interpolation with three levels of parentheses is not compared. **M** · low (#1243)
+190. [x] `scripts/check-strings.py:30` — 41 `L(` calls are never parsed, and nothing says so. **M** · low (#1243)
 191. [x] `scripts/check-docs.py:98` — an IndexError at 13 Settings tabs; tabs on a second `case` line are missed. **S** · low (#1221)
 192. [x] `scripts/check-docs.py:174` — a code fence that is never closed hides the rest of the file from the checks. **S** · low (#1221)
 193. [x] `scripts/check-links.py:34` — `srcset` is not checked (also check-site.py:55). **S** · med (#1221)
@@ -259,4 +259,16 @@ Built end to end (CLI command, Mac app, tests, docs), one pull request each. `[x
 - [x] A first-run checklist (`deploys setup`): what is set up and what is next, step by step, read from doctor, providers, the guard and the schedule; Settings → Help shows it. **M** (#1244)
 - [x] Ready-made Daily Tasks presets (maintenance, quality, release prep, hardening): `deploys tasks presets`, `tasks add <repo> --preset <id>`, and a "Ready-made" menu in the Daily Tasks window. **M** (#1246)
 - [x] `deploys eta`: how long the waiting deploys take, from each project's median build time (one after the other and side by side); the deploy question in the app says "about 4 min". **S** (#1249)
-- [ ] `deploys since`: what happened since you last looked (deploys, failures, new waiting commits), with a mark that moves on each look; the app's window says it once after a long break. **M**
+- [x] `deploys since`: what happened since you last looked (deploys, failures, new waiting commits), with a mark that moves on each look; the app's window says it once after a long break. **M** (#1252)
+- [x] `deploys repo-match`: the GitHub repo a project without a Git source most likely deploys from (by name); the app's "Link repo" sheet shows the matches as buttons. **S** (#1254)
+- [x] `deploys star <project>`: favourites that come first in `changed`, `plan` and the app's list, with `--starred` to look at only them; pinning in the app stars, and the other way round. **S** (#1259)
+- [x] `deploys preview-links`: the newest preview of each project with its address, ready to paste into a review; the app copies the same list. **M** (#1262)
+- [x] `deploys wrapped [--year 2026]`: the year in deploys from the journal: how many went live, the busiest day and month, the fastest and slowest build, the longest run without a failure, the project shipped most; the app copies it from the journal's Markdown menu. **S** (#1264)
+- [x] `deploys stale-previews [--days 14]`: previews whose pull request is merged or closed (asked with gh) or that nobody touched for days, per project, as candidates to tidy up on the host; reads only. **M** (#1268)
+- [x] `deploys review-queue`: the open pull requests of your repos that have a ready preview, newest first, each with its address, so whoever reviews clicks through instead of searching; the app copies it from the command palette. **M** (#1274)
+- [x] `deploys env-age [--days 180]`: environment variables (names only, never a value) not changed for that long, per project, from the hosts that say when a variable was last changed; a reminder to rotate keys. **M** (#1279)
+- [x] `deploys domains-expiry`: when each custom domain of your projects runs out (from the hosts that say, else RDAP), soonest first, with a warning 30 days ahead; the app checks it in Settings → Platforms. **M** (#1281)
+- [ ] `deploys bundle-size <project>`: the size of what each production deploy shipped (from the hosts that list the files of a deploy), as a trend, and which deploy made it jump. **M**
+- [x] `deploys is-live <commit>|'#42'`: is a commit or pull request live yet, on which projects, since when (GitHub's compare with the live commit, the journal for "since"); the palette asks it for a typed commit. **M** (#1284)
+- [x] `deploys dora`: the four DORA metrics with their band, from the journal (and gh for the merge times behind the lead time); the palette copies them. **M** (#1286)
+- [x] `deploys pr-lead <repo>#<n>`: one pull request's way from opened to merged to live on each project, with the waits in between, for a retro on why something took long. **S** (#1289)

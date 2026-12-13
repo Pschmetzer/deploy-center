@@ -55,11 +55,33 @@ morning_sessions() {
   jq -c --argjson c "${c:-null}" '. + {sessions: $c}'
 }
 
+# morning_todo: stdin is morning JSON; adds todo (at most 3): what no automatic part settles by itself, each with the
+# command that does it. Also onlyHere: checkouts with commits or changes on no remote, idle for 3 days or more
+# (the last `deploys repos stranded`; nothing is scanned here).
+morning_todo() {
+  local st='{}' auto=false fix=logs
+  # With an autofix routine set up, a failed build is one command from its fix.
+  ! declare -F af_routine >/dev/null || [ -z "$(af_routine 2>/dev/null)" ] || fix=autofix
+  [ ! -s "$CONFIG_DIR/stranded-last.json" ] || st="$(jq -c 'objects' "$CONFIG_DIR/stranded-last.json" 2>/dev/null)" || st='{}'
+  [ -n "$st" ] || st='{}'
+  ! declare -F speed_conf >/dev/null || ! speed_conf 2>/dev/null | jq -e '.on == true and .deploy == true' >/dev/null 2>&1 || auto=true
+  jq -c --argjson st "$st" --argjson auto "$auto" --arg fix "$fix" '
+    ([($st.items // [])[] | select(((.hasRemote == false) or ((.unpushed // 0) > 0)) and ((.idleHours // 0) >= 72)) | .name]) as $here
+    | (.autofix.projects) as $fixing
+    | . + {onlyHere: $here, todo: ([
+        (.failed[] | select(.name as $n | $fixing | index($n) | not) | {text: "\(.name) failed to build", command: "deploys \($fix) \(.name)"}),
+        (if .sessions and .sessions.asking > 0 then {text: "\(.sessions.asking) Claude session(s) wait for a permission answer", command: "deploys control list"} else empty end),
+        (if ($here | length) > 0 then {text: "work only on this Mac for 3 days or more: \($here[0:3] | join(", "))", command: "deploys repos stranded"} else empty end),
+        (if ($auto | not) and ((.waiting // []) | length) > 0 then {text: "\(.waiting | length) project(s) wait to go live", command: "deploys deploy-changed"} else empty end)
+      ] | .[0:3])}'
+}
+
 # morning_text: stdin is morning JSON; the lines of the report.
 morning_text() {
   jq -r '
     def names: map(.name) | join(", ");
     "Deploy Center, the last \(.hours) hours (until \(.until[0:16] | sub("T"; " ")) UTC)",
+    (if ((.todo // []) | length) > 0 then "  \(.todo | length) thing\(if (.todo | length) > 1 then "s" else "" end) for you:", (.todo[] | "    \(.text)  ->  \(.command)") else empty end),
     "  Deployed: \(.deployed | length)\(if (.deployed | length) > 0 then " (\(.deployed | names))" else "" end)",
     "  Failed: \(.failed | length)", (.failed[] | "    \(.name) (\(.platform)): \(.detail)"),
     "  Merged PRs: \(.merged | length)", (.merged[] | "    \(.repo)#\(.pr) \(.title)"),
@@ -128,6 +150,7 @@ morning_main() {
   if [ -s "$jf" ]; then out="$(morning_from "$now" "$hours" "$d" "$f" "$w" < "$jf")"; else out="$(morning_from "$now" "$hours" "$d" "$f" "$w" < /dev/null)"; fi
   out="$(morning_people <<<"$out")"
   out="$(morning_sessions <<<"$out")"
+  out="$(morning_todo <<<"$out")"
   txt="$(morning_text <<<"$out")"
   if [ "$file" = 1 ]; then
     mkdir -p "$(morning_dir)"

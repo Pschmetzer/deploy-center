@@ -124,7 +124,7 @@ struct SettingsView: View {
     var body: some View {
         TabView(selection: tab) {
             page(.general) { _ in generalSection; notificationsSection; updatesSection; CommandPaletteSettings() }
-            page(.platforms) { _ in platformsSection; HealthCard(store: store); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store) }
+            page(.platforms) { _ in platformsSection; HealthCard(store: store); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store); StalePreviewsCard(); EnvAgeCard(); DomainExpiryCard() }
             page(.projects) { _ in projectsSection }
             page(.deploy) { _ in deploySection; AutoDeploySettings(); DeployWindowSettings(); RulesSettings(); AutoshipSettings(store: store); GuardSettings(store: store); PRsSettingsSection(); SpeedSettings(); EveningReportSettings(); BackgroundJobsSettings() }
             page(.costs) { _ in costsSection }
@@ -554,7 +554,7 @@ struct SettingsView: View {
             HStack {
                 Text(L("Monthly build budget (0 = off)", "Monatliches Build-Budget (0 = aus)"))
                 Spacer()
-                TextField("0", value: $monthlyBudget, format: .currency(code: "USD").precision(.fractionLength(0...2)))
+                TextField("0", value: $monthlyBudget, format: .currency(code: "USD").precision(.fractionLength(0...2)).locale(uiLocale))
                     .frame(width: 90).multilineTextAlignment(.trailing)
                     .accessibilityLabel(L("Monthly build budget in dollars", "Monatliches Build-Budget in Dollar"))
                     // A budget below zero means nothing; it becomes "off".

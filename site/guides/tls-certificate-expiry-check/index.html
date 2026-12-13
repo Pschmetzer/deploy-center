@@ -192,13 +192,13 @@ deploys certs --json</code></pre>
 <p>It asks each address once and reads the certificate. It does not deploy, change or renew anything.</p>
 <h2 id="exit">2. Use the exit code</h2>
 <p>The exit code is <code>0</code> when nothing ends soon and <code>1</code> when a certificate does. That fits a scheduler, a CI job or a pre-deploy step:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys certs --days 21 || echo "a certificate ends within 21 days"</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">deploys certs --days 21 || echo "a certificate ends within 21 days"</code></pre>
 <p>Put it in a weekly job and send the failure to the chat you already read. Hosts such as Vercel, Netlify and Render renew their own certificates. A custom domain with its own certificate, or a DNS record that points elsewhere, is what usually runs out.</p>
 <h2 id="unknown">3. Unknown is not failed</h2>
 <p>A host that does not answer (DNS, refused, timeout) shows as <b>unknown</b>. That does not set the exit code to 1, so a project that is offline does not wake you at night. Look at the unknown ones yourself, they are often a retired project. <code>deploys ignore &lt;project&gt;</code> leaves such a project out.</p>
 <h2 id="after">4. Check one deploy too</h2>
 <p>After a deploy, <code>deploys verify</code> can check the certificate in the same run, see <a href="/guides/automatic-rollback-after-deploy/">roll back automatically</a>:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys verify web --cert-days 14</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys verify web --cert-days 14</code></pre>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Does deploys certs start a deploy?</summary><p>No. It reads the certificates and prints. Nothing starts a build, a deploy or a rollback without a click or a command with <code>--yes</code>.</p></details>
@@ -252,7 +252,7 @@ deploys certs --json</code></pre>
       <li><a href="/">Home</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>

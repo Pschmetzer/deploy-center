@@ -12,7 +12,7 @@ Das ist freiwillig und standardmäßig aus.
 | **Kann das live gehen?** | Detailfenster, wenn Commits warten: *Claude fragen* | die Diff-Statistik, die riskanten Dateinamen (Migrationen, env-Dateien, Lockfiles, Build-Konfiguration, Workflows), die Commit-Titel, ob Auto-Deploy an ist |
 
 *Diesen Fehler erklären* bietet auch **Mit Claude beheben** an, derselbe Knopf wie in der Zeile: Der fehlgeschlagene
-Build geht an deine [Autofix](AUTOFIX.md)-Routine (`deploys autofix --only <platform> <project>`),
+Build geht an deine [Autofix](AUTOFIX.de.md)-Routine (`deploys autofix --only <platform> <project>`),
 unter den üblichen Obergrenzen. Ist Autofix nicht eingerichtet, bietet er stattdessen die Einrichtung an.
 
 ## Einschalten
@@ -86,6 +86,6 @@ bekommen keine Secrets und werden übersprungen; stelle ihn nicht auf `pull_requ
 ## Weitere Wege, Claude mit Deploy Center zu nutzen
 
 - **Für Claude kopieren** im Build-Log: ein fertiger Prompt mit dem maskierten Log, für jeden Claude-Chat.
-- [Autofix](AUTOFIX.md): Ein fehlgeschlagener Build geht an eine Claude-Code-Routine, die einen Fix-PR öffnet.
+- [Autofix](AUTOFIX.de.md): Ein fehlgeschlagener Build geht an eine Claude-Code-Routine, die einen Fix-PR öffnet.
 - Einstellungen → Claude verbindet Claude Desktop und Claude Code (den [MCP-Server](../integrations/mcp/)
   und das [Claude-Code-Plugin](../integrations/claude-code/)).
