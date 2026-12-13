@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Tasks: a routine that only lacks its token now says so ("the routine has no token yet") on each task, in the notification and in `deploys tasks run`, instead of "the account has no routine yet". Daily Tasks have no send caps by default any more (`perDay`/`perTask` 0 = none; you can still set one).
 - `logs --grep --force` (or `--json`, `--debug`) searches for that text instead of reading it as an option; `cost-per-pr` sorts by minutes while a platform has no price; `speed auto on` refuses unknown options and takes `--threshold 08`.
 - Docs: the iPhone guide covers jumping to and sharing the error, "Today at a glance", "Live today" and "Lock after".
 - Docs: AUTOFIX explains where the fix runs (this Mac or the cloud), `deploys autofix engine` and `DEPLOYS_AUTOFIX_ENGINE`.

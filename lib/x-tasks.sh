@@ -269,9 +269,16 @@ tasks_send() {
   if [ -z "$(echo "$t" | jq -r '.account // empty')" ] && { [ -z "$routine" ] || [ -z "$(tasks_token "$routine")" ]; }; then
     local other; other="$(tasks_fallback_account "$model")"
     [ -z "$other" ] || { acct="$other"; routine="$(tasks_routine_for "$acct" "$model")"; }
+    # No account can send: name a routine that only lacks its token, so the hint says "get the token", not "set up".
+    if [ -z "$other" ] && [ -z "$routine" ]; then
+      local a; for a in $(tasks_routines | jq -r '.accounts | keys[]'); do
+        routine="$(tasks_routine_for "$a" "$model")"; [ -z "$routine" ] || { acct="$a"; break; }
+      done
+    fi
   fi
-  # A routine without its token cannot send: noted as needs-setup (tried again), not as failed.
-  [ -z "$routine" ] || [ -n "${3:-}" ] || [ -n "$(tasks_token "$routine")" ] || routine=""
+  # A routine without its token cannot send: noted as needs-setup (tried again), not as failed, with the routine named.
+  local notoken=""
+  if [ -n "$routine" ] && [ -z "${3:-}" ] && [ -z "$(tasks_token "$routine")" ]; then notoken="$routine"; routine=""; fi
   text="$(mktemp)"; trap_fn exit_rm "$text"
   echo "$c" | tasks_payload "$1" "$2" > "$text" || die "Task $1 could not be put together"
   if [ -n "$3" ]; then
@@ -283,15 +290,20 @@ tasks_send() {
   if [ -z "$routine" ]; then
     local today; today="$(tasks_clock)"; today="${today%% *}"
     st="$(echo "$st" | jq -c --arg id "$1" --arg s "$2" --arg r "$repo" --arg a "$acct" --argjson t "$now" \
-      '.fires += [{task:$id, repo:$r, slot:$s, at:$t, account:(if $a == "" then null else $a end), status:"needs-setup"}]')"
+      --arg nt "$notoken" \
+      '.fires += [{task:$id, repo:$r, slot:$s, at:$t, account:(if $a == "" then null else $a end), status:"needs-setup"}
+        + (if $nt == "" then {} else {reason:"no-token", routine:$nt} end)]')"
     # One notification a day per account: the tick runs every 10 minutes.
     if [ "$(echo "$st" | jq -r --arg a "${acct:-none}" '.notices[$a] // ""')" != "$today" ]; then
-      if [ -n "$acct" ]; then af_notify "Tasks: set up a routine for the Claude account $(tasks_account_label "$acct") or get its token (Settings > Tasks). Nothing was sent."
+      if [ -n "$notoken" ]; then af_notify "Tasks: the routine $notoken has no token yet, so nothing was sent. Get its token (Settings > Tasks)."
+      elif [ -n "$acct" ]; then af_notify "Tasks: set up a routine for the Claude account $(tasks_account_label "$acct") or get its token (Settings > Tasks). Nothing was sent."
       else af_notify "Tasks: no Claude account is signed in on this Mac, so nothing was sent."; fi
       st="$(echo "$st" | jq -c --arg a "${acct:-none}" --arg d "$today" '.notices[$a] = $d')"
     fi
     echo "$st" | tasks_state_save; rm -f "$text"
-    echo "tasks: no routine for the account ${acct:-<none signed in>}. Set one up: deploys tasks routine <trig_id>" >&2; return 3
+    if [ -n "$notoken" ]; then echo "tasks: the routine $notoken has no token yet. Add it: deploys tasks set-token --routine $notoken" >&2
+    else echo "tasks: no routine for the account ${acct:-<none signed in>}. Set one up: deploys tasks routine <trig_id>" >&2; fi
+    return 3
   fi
   # Noted before the call: the API has no idempotency, a crash must not send twice.
   st="$(echo "$st" | jq -c --arg id "$1" --arg s "$2" --arg r "$repo" --arg m "$model" --arg ro "$routine" --arg a "$acct" --argjson t "$now" \
@@ -317,8 +329,8 @@ tasks_send() {
   esac
 }
 
-# Caps of sends a day: all tasks (DEPLOYS_TASKS_PER_DAY, else perDay in tasks.json, else 30) and one task
-# (DEPLOYS_TASKS_PER_TASK, else perTask, else 24: an hourly task, once an hour). 0 is no cap.
+# Caps of sends a day: all tasks (DEPLOYS_TASKS_PER_DAY, else perDay in tasks.json) and one task
+# (DEPLOYS_TASKS_PER_TASK, else perTask). None by default: 0 is no cap.
 tasks_cap() {  # tasks_cap <env value> <json key> <default>
   local v="$1"; [ -n "$v" ] || v="$(tasks_conf | jq -r --arg k "$2" '.[$k] // empty')"
   case "$v" in ''|*[!0-9]*) v="$3" ;; esac; echo "$v"
@@ -342,7 +354,7 @@ tasks_tick() {  # tasks_tick <dry>
   trap_fn job_unlock "$lock"
   due="$(tasks_conf | tasks_due "$d" "$hm" "$wd" "${DEPLOYS_TASKS_LATE:-360}" "$(tasks_state)")"
   if [ -z "$due" ]; then [ -z "$1" ] || echo "tasks (dry run): nothing is due at $hm."; job_unlock "$lock"; return 0; fi
-  cap="$(tasks_cap "${DEPLOYS_TASKS_PER_DAY:-}" perDay 30)"; per="$(tasks_cap "${DEPLOYS_TASKS_PER_TASK:-}" perTask 24)"
+  cap="$(tasks_cap "${DEPLOYS_TASKS_PER_DAY:-}" perDay 0)"; per="$(tasks_cap "${DEPLOYS_TASKS_PER_TASK:-}" perTask 0)"
   while IFS=$'\t' read -r id slot; do
     [ -n "$id" ] || continue
     # A send that never connected used up nothing; any other may have started a session.
@@ -424,7 +436,7 @@ tasks_accounts_json() {
 tasks_status_json() {
   local sched acc; sched="$(json=1 tasks_schedule status | jq .scheduled)"; acc="$(tasks_accounts_json)"
   tasks_conf | jq --argjson st "$(tasks_state)" --argjson acc "$acc" --argjson sched "$sched" --argjson now "$(date +%s)" \
-    --argjson cap "$(tasks_cap "${DEPLOYS_TASKS_PER_DAY:-}" perDay 30)" '
+    --argjson cap "$(tasks_cap "${DEPLOYS_TASKS_PER_DAY:-}" perDay 0)" '
     . + {scheduled:$sched, perDay:$cap, active:$acc.active, accounts:$acc.accounts, logins:$acc.logins,
          needsSetup:(if [$acc.accounts[] | select((.tokens | length) > 0)] | length > 0 then []
            else [$st.fires[] | select(.status == "needs-setup" and (.at // 0) > ($now - 86400)) | .account // "none"] | unique end),
