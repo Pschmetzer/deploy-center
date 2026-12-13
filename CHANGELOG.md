@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Widgets (Mac): the disk numbers in the autopilot state follow the disk again, not only the reading at launch.
 - Website: a guide to `deploys actions-audit` and `deploys branch-protection`, risky workflows and unprotected branches, in English and German.
 - `deploys tls-check`: whether the production sites still accept TLS 1.0 or 1.1, speak TLS 1.3, HTTP/2 and offer HTTP/3; also the tenth check of `deploys site-check` and the app's "Site checks" card.
 - MCP: `deploys_actions_audit` and `deploys_branch_protection`, read-only; a `repo` must be one of the projects' repos.
