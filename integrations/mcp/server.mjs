@@ -960,7 +960,7 @@ const tools = [
     inputSchema: {
       type: "object",
       properties: {
-        days: { type: "integer", minimum: 1, maximum: 90, description: "How many days to look back (default 30)." },
+        days: { type: "integer", minimum: 1, maximum: 400, description: "How many days to look back (default 30)." },
         repo: { type: "string", pattern: "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", description: "Only this repo (owner/name)." },
         price: { type: "number", minimum: 0, maximum: 10, description: "USD per minute, to turn minutes into money." },
       },
@@ -969,7 +969,7 @@ const tools = [
     annotations: { title: "GitHub Actions minutes", ...READ },
     json: true,
     run: async (a) => {
-      const args = ["ci-minutes", "--days", String(checkRange(a.days, "days", 30, 90))];
+      const args = ["ci-minutes", "--days", String(checkRange(a.days, "days", 30, 400))];
       if (a.repo !== undefined && a.repo !== null) {
         if (typeof a.repo !== "string" || !/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(a.repo)) throw new ToolError("repo must look like owner/name.");
         args.push("--repo", a.repo);
