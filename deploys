@@ -45,6 +45,7 @@
 #     [--runtime]                             the running service's log instead (providers with runtimeLogs)
 #     [--follow]                              read it again every few seconds, print what is new, until the build ends
 #   deploys history <p> [n] [--failed] [--json]   the last n deploys (default 10); --failed: only the failed ones among them
+#   deploys why <project> [--offline] [--json]   why it is not live: observer, ignore, snooze, lock, window, a failure, nothing new, a hold rule; with the command that clears each (reads only)
 #   deploys explain <project>                 why a project is (not) counted as changed
 #   deploys diff <project>                    commits and files between what is live and the branch, and the GitHub compare link
 #   deploys compare <A> <B> [--json]          two projects side by side: branch, live commit, state, age (read only)
