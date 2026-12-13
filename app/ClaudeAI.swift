@@ -166,7 +166,7 @@ struct ClaudeAISettings: View {
                 HStack {
                     SecureField(L("API key", "API-Schlüssel"), text: $key, prompt: Text("sk-ant-…"))
                     Button(L("Save", "Speichern")) { Task { await saveKey() } }
-                        .disabled(!key.hasPrefix("sk-ant-") || busy)
+                        .disabled(!key.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("sk-ant-") || busy)   // saveKey trims too
                     Image(systemName: status?.key == true ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(status?.key == true ? Color.good : .secondary)
                         .accessibilityLabel(status?.key == true ? L("Key saved", "Schlüssel gespeichert") : L("No key", "Kein Schlüssel"))
