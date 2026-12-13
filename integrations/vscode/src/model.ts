@@ -186,7 +186,7 @@ export function describe(p: Project, now = Date.now() / 1000): string {
     bits.push(w);
   }
   if (!bits.length) bits.push(t("up to date"));
-  bits.push(p.platform);
+  bits.push(platformLabel(p.platform));
   return bits.join(" · ");
 }
 
