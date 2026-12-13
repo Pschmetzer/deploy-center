@@ -107,6 +107,7 @@ Nothing here adds caps, limits, gates or new questions; nothing may start a buil
 87. [x] `lib/clean.sh:33` — `df -k` without `-P`: a long device name wraps and the free space is read wrongly. **S** · low (#1201)
 88. [x] `deploys:1127` — `why` is not local in `all_json` and leaks into the caller. **S** · low (#1201)
 89. [x] `deploys:3424` — `rollback`/`cancel` run the provider again without the global `--json`/`--color` flags. **S** · med (#1223)
+203. [ ] `deploys:3521` — `deploys cancel <p>` without a deploy id hands the project id on as the deploy id: Vercel (`vercel_cli_cancel`), Netlify and Coolify (`${2:-$1}`) ask the cancel endpoint for the project and fail, Render dies with "\"\" is not a deploy id"; only Amplify finds the running build. Look up the running production build when no id is given (docs/CLI.md and the deploy-queue guide show it without one). **S** · med
 
 ## Mac app
 
