@@ -295,7 +295,9 @@ struct QRScanner: UIViewControllerRepresentable {
             camera = cam
             session.addInput(input)
             let out = AVCaptureMetadataOutput()
-            guard session.canAddOutput(out) else { return }
+            guard session.canAddOutput(out) else {
+                finish { $0.cancel?(L("The camera cannot read codes here. Paste the code instead.", "Die Kamera kann hier keine Codes lesen. Füge den Code stattdessen ein."), false) }; return
+            }
             session.addOutput(out)
             out.setMetadataObjectsDelegate(self, queue: .main)
             out.metadataObjectTypes = [.qr]

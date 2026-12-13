@@ -203,6 +203,13 @@ struct DeploySnapshot: Codable, Equatable {
         return s
     }
 
+    /// What a failure widget may say. An old snapshot (`stale`) cannot say that nothing failed.
+    enum Failures: Equatable { case failed(Int), unknown, none }
+    func failures(stale: Bool) -> Failures { failed > 0 ? .failed(failed) : stale ? .unknown : .none }
+
+    /// The next scheduled deploy still ahead of `date`: a time in the past is not "next".
+    func upcomingRun(at date: Date) -> NextRun? { nextScheduled.flatMap { $0.at > date ? $0 : nil } }
+
     /// Equal apart from the time it was written: nothing a widget shows has changed.
     func sameShown(as o: DeploySnapshot) -> Bool {
         var a = self, b = o

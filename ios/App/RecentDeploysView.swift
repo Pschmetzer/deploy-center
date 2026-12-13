@@ -7,6 +7,7 @@ struct RecentDeploysView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var days: [DeployTimeline.Day] = []
     @State private var loading = true
+    @State private var unread = 0
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
@@ -26,6 +27,11 @@ struct RecentDeploysView: View {
                             Text(L("\(day.failures) failed", "\(day.failures) fehlgeschlagen")).foregroundStyle(Color.warningText)
                         }
                     }
+                }
+                if unread > 0 {
+                    Text(unread == 1 ? L("1 project could not be read: the list may be incomplete.", "1 Projekt nicht gelesen: die Liste kann unvollständig sein.")
+                                     : L("\(unread) projects could not be read: the list may be incomplete.", "\(unread) Projekte nicht gelesen: die Liste kann unvollständig sein."))
+                        .font(.footnote).foregroundStyle(Color.warningText)
                 }
             }
             .navigationTitle(L("Recent deploys", "Letzte Deploys"))
@@ -54,7 +60,7 @@ struct RecentDeploysView: View {
             if AdaptiveLayout.timeBesideName(scale) { HStack { name; Spacer(); time } }
             else { name; time }
             HStack(spacing: 6) {
-                Text(PhoneProject.stateWord(r.state)).foregroundStyle(r.failed ? .red : r.current ? .green : .secondary)
+                Text(PhoneProject.stateWord(r.state)).foregroundStyle(r.failed ? Color.errorText : r.current ? Color.successText : Color.secondary)
                 if let t = r.title { Text(t).lineLimit(AdaptiveLayout.titleLines(scale)) }
             }
             .font(.caption).foregroundStyle(.secondary)
@@ -70,9 +76,11 @@ struct RecentDeploysView: View {
             days = DeployTimeline.build(store.projects.compactMap { p in read[p.key].map { DeployTimeline.Source(key: p.key, name: p.name, records: $0) } }, now: Date())
         }
         show()
+        var failed = 0
         for p in store.projects.sorted(by: { ($0.latestAt ?? .distantPast) > ($1.latestAt ?? .distantPast) }).prefix(8) {
-            if let r = await store.history(p, quiet: true) { read[p.key] = r; show() }
+            if let r = await store.history(p, quiet: true, failed: { failed += 1 }) { read[p.key] = r; show() }
         }
+        unread = failed
         loading = false
     }
 }

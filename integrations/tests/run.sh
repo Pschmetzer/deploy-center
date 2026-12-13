@@ -80,7 +80,7 @@ case "\$*" in
   "control send "*) echo '{"sent":true}' ;;
   "control log s1-abcd --last "*" --json") echo '{"session":"s1-abcd","delivered":[{"at":1,"event":"PostToolUse","text":"use token ghp_abcdefghijklmnop1234 please"}]}' ;;
   "control history --last "*) echo '[{"session":"s9","cwd":"/w/shop","startedAt":1,"endedAt":61,"runS":60,"tools":3,"prompts":1,"how":"ended"}]' ;;
-  "control list --json") echo '[{"session":"s1","state":"working","stuck":true,"bash":{"command":"curl -H \\"Authorization: Bearer ghp_abcdefghijklmnop1234\\" https://api.example.invalid"}},{"session":"s2","state":"working","stuck":false},{"session":"s3","state":"ended","stuck":false},{"session":"s4","state":"waiting","stuck":false,"waitingS":600},{"session":"s5","state":"working","stuck":false,"askingS":60,"asking":{"kind":"permission","since":1}}]' ;;
+  "control list --json") echo '[{"session":"s1-abcd","folder":"shopfolder","state":"working","stuck":true,"bash":{"command":"curl -H \\"Authorization: Bearer ghp_abcdefghijklmnop1234\\" https://api.example.invalid"}},{"session":"s2","state":"working","stuck":false},{"session":"s3","state":"ended","stuck":false},{"session":"s4","state":"waiting","stuck":false,"waitingS":600},{"session":"s5","state":"working","stuck":false,"askingS":60,"asking":{"kind":"permission","since":1}}]' ;;
   # FAKE_GROW=1: from the second look on, one more call or session qualifies (it crossed the age while the human was asked).
   "control abort s1-abcd --min-age "*" --yes --json"*) echo '{"ended":[701]}' ;;
   "control abort s1-abcd --min-age "*" --json") n="\$(cat "$tmp/grow.n" 2>/dev/null || echo 0)"; echo \$((n + 1)) > "$tmp/grow.n"

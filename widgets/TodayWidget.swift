@@ -156,7 +156,7 @@ struct TodayContent: View {
                 .font(.caption).foregroundStyle(.secondary)
         } else if items.isEmpty {
             Label(w("Nothing waits on you", "Nichts wartet auf dich"), systemImage: "checkmark.circle.fill")
-                .font(.callout.weight(.medium)).foregroundStyle(.green).widgetAccentable()
+                .font(.callout.weight(.medium)).goodText().widgetAccentable()
         } else {
             ForEach(items.prefix(5)) { i in
                 HStack(spacing: 6) {
