@@ -61,15 +61,21 @@ struct OutagesView: View {
         let bad = snap.projects.filter { $0.status == .failed }
         VStack(alignment: .leading, spacing: 6) {
             Header(snap: snap, date: date, compact: true)
-            if bad.isEmpty && snap.isStale(at: date) {
+            if bad.isEmpty && snap.failures(stale: snap.isStale(at: date)) == .unknown {
                 Spacer(minLength: 0)
                 Label(w("Out of date: open the app", "Veraltet: App öffnen"), systemImage: "clock.badge.exclamationmark")
                     .font(.callout.weight(.medium)).warnText()
                 Spacer(minLength: 0)
+            } else if bad.isEmpty && snap.failed > 0 {
+                // The snapshot lists ten rows at most: the failures are counted even when none of them is listed.
+                Spacer(minLength: 0)
+                Label(w.n(snap.failed, ("failed deploy", "fehlgeschlagener Deploy"), ("failed deploys", "fehlgeschlagene Deploys")), systemImage: "xmark.octagon.fill")
+                    .font(.callout.weight(.medium)).foregroundStyle(.red).widgetAccentable()
+                Spacer(minLength: 0)
             } else if bad.isEmpty {
                 Spacer(minLength: 0)
                 Label(w("No open outages", "Keine offenen Ausfälle"), systemImage: "checkmark.circle.fill")
-                    .font(.callout.weight(.medium)).foregroundStyle(.green).widgetAccentable()
+                    .font(.callout.weight(.medium)).goodText().widgetAccentable()
                 Spacer(minLength: 0)
             } else {
                 ForEach(bad.prefix(rows)) { p in
@@ -101,13 +107,18 @@ struct OutagesView: View {
 /// Lock screen: only the number of failed deploys (and the first one's name), nothing else.
 struct ProblemsAccessoryView: View {
     let snap: DeploySnapshot
+    let date: Date
     @Environment(\.widgetFamily) var family
     @Environment(\.words) private var w
     var body: some View {
         let n = snap.failed
-        let icon = n == 0 ? "checkmark.circle" : "xmark.octagon.fill"
-        let spoken = n == 0 ? w("No failed deploys", "Keine fehlgeschlagenen Deploys")
-                            : w.n(n, ("failed deploy", "fehlgeschlagener Deploy"), ("failed deploys", "fehlgeschlagene Deploys"))
+        // An old snapshot with no failure says since when it knows that, not a tick.
+        let old = snap.failures(stale: snap.isStale(at: date)) == .unknown
+        let since = snap.at.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(w.locale))
+        let icon = old ? "clock.badge.exclamationmark" : n == 0 ? "checkmark.circle" : "xmark.octagon.fill"
+        let spoken = old ? w("State of \(since)", "Stand von \(since)")
+                         : n == 0 ? w("No failed deploys", "Keine fehlgeschlagenen Deploys")
+                                  : w.n(n, ("failed deploy", "fehlgeschlagener Deploy"), ("failed deploys", "fehlgeschlagene Deploys"))
         switch family {
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
@@ -121,7 +132,7 @@ struct ProblemsAccessoryView: View {
                 AccessoryWidgetBackground()
                 VStack(spacing: 0) {
                     Image(systemName: icon).font(.caption2)
-                    Text("\(n)").font(.title3.weight(.bold).monospacedDigit()).minimumScaleFactor(0.6)
+                    Text(old ? "?" : "\(n)").font(.title3.weight(.bold).monospacedDigit()).minimumScaleFactor(0.6)
                 }
             }
             .accessibilityElement(children: .ignore).accessibilityLabel(spoken)
@@ -137,7 +148,7 @@ struct ProblemsWidgetView: View {
         Group {
             #if os(iOS)
             if family == .accessoryCircular || family == .accessoryRectangular {
-                if let s = entry.snap, s.connected != false { ProblemsAccessoryView(snap: s) }
+                if let s = entry.snap, s.connected != false { ProblemsAccessoryView(snap: s, date: entry.date) }
                 else { NoSnapshotView(notConnected: entry.snap?.connected == false, problem: entry.problem) }
             } else if let s = entry.snap, s.connected != false { ProblemsView(snap: s, date: entry.date, rows: family == .systemLarge ? 8 : family == .systemMedium ? 3 : 2) }
             else { NoSnapshotView(notConnected: entry.snap?.connected == false, problem: entry.problem) }
@@ -163,7 +174,7 @@ struct ProblemsView: View {
         let bad = snap.projects.filter { $0.status != .waiting }
         VStack(alignment: .leading, spacing: 6) {
             Header(snap: snap, date: date, compact: true)
-            if bad.isEmpty && snap.isStale(at: date) {
+            if bad.isEmpty && snap.failures(stale: snap.isStale(at: date)) == .unknown {
                 // An old snapshot cannot say that nothing failed.
                 Spacer(minLength: 0)
                 Label(w("Out of date: open the app", "Veraltet: App öffnen"), systemImage: "clock.badge.exclamationmark")
@@ -172,7 +183,7 @@ struct ProblemsView: View {
             } else if bad.isEmpty {
                 Spacer(minLength: 0)
                 Label(w("Nothing failed", "Nichts fehlgeschlagen"), systemImage: "checkmark.circle.fill")
-                    .font(.callout.weight(.medium)).foregroundStyle(.green).widgetAccentable()
+                    .font(.callout.weight(.medium)).goodText().widgetAccentable()
                 Spacer(minLength: 0)
             } else {
                 StatusLine(snap: snap)

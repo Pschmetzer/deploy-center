@@ -82,7 +82,7 @@ deploys export [--format csv|json] [--what journal|costs|all] [--days 30] [--pro
 deploys clean [--root <dir>] [--days 2] [--worktrees] [--docker] [--min-free <GB>] [--yes] [--json]   # free disk space in old git worktrees: ignored build output, with --worktrees merged worktrees without changes, with --docker Docker's old build cache and dangling images (a report without --yes)
 deploys clean schedule on|off|status [--min-free 60]   # daily at 04:30, build output and Docker's old build cache, when less than <GB> are free
 deploys disk [--refresh] [--json]   # where the disk space goes: worktree build folders, Docker, package caches, Xcode, ~/Library/Caches, Trash, Claude folders (measured in parallel with a time limit, cached 6 hours)
-deploys disk free [--yes] [--json]   # free only what comes back (clean --docker, npm/pnpm/yarn/brew caches, old DerivedData, unavailable simulators and Xcode's test devices); a report without --yes
+deploys disk free [--yes] [--dry-run] [--top <n>] [--json]   # --dry-run never deletes (also with --yes), --top shows the n biggest steps of the preview; free only what comes back (clean --docker, npm/pnpm/yarn/brew caches, old DerivedData, unavailable simulators and Xcode's test devices); a report without --yes
 deploys disk dupes [--min-mb 500] [--refresh] [--json]   # big files under the home folder that are there more than once (same size, then same SHA-256), with the GB in extra copies; deletes nothing (APFS clones share blocks, so the real gain can be smaller)
 deploys disk dupes --clone [--yes]   # every extra copy becomes an APFS clone of the first one (compared byte by byte); every path stays, without --yes only the plan
 deploys disk putback [<name>] [--json]   # what Deploy Center moved to the Trash and is still there; with a name or path it goes back
@@ -104,6 +104,7 @@ deploys disk clear docker-volumes [--yes] [--json]   # docker volume prune -f: v
 deploys disk clear repo-copies [--yes] [--json]   # extra clones of a repository under the clean roots (same origin as another checkout; the newest-touched copy stays), untouched for 14 days, without changes, stash or worktrees; commits on no remote branch go into a verified git bundle in <config>/disk/backup/ first (notes and reflog-only commits too), .env into the backup folder; `deploys disk restore <name>` clones it back with the bundle (also in the daily run with auto-all)
 deploys disk clear app-copies [--yes] [--json]   # folders under the clean roots that hold only .app bundles (old app versions kept as a backup), untouched for 14 days, none running, never /Applications or ~/Applications; moved to the Trash (also in the daily run with auto-all)
 deploys disk schedule on|off|status [--min-free 100] [--yes]   # the perf agent runs `disk free --yes` when less than <GB> are free (docs/PERF.md)
+deploys disk history reset   # starts the history again (a wrong forecast); the old points stay as history.jsonl.bak
 deploys disk history [--json]   # the free space the perf agent records once an hour (90 days kept), GB/day over the last 7 days and the days until full (null while space grows)
 deploys repos status [--no-fetch] [--json]   # local checkouts against origin/main: what a sync would do (changes nothing; docs/REPOS.md)
 deploys repos sync [--yes] [--json]           # fast-forward clean checkouts, back to main from merged branches; never one with changes
@@ -274,6 +275,8 @@ deploys history my-project 30 --failed  # only the failed ones among the last 30
 deploys logs my-project [lines] [--follow]  # the end of the newest build log; --follow reads it again (DEPLOYS_FOLLOW_EVERY) until the build ends
 deploys rollback my-project [<id>]      # production back to the deploy before, on whichever platform it is on (asks first; --yes in scripts)
 deploys rollback my-project --dry-run   # which deploy that would be (id, commit, age, whether it was live) and what is live now; rolls nothing back, allowed in observer mode (--json)
+deploys pin my-project --live ["before the refactor"]   # remember the commit of the newest production deploy that worked as known good (or `pin my-project <sha>`); `rollback --dry-run` and the app's rollback question name it; `pin` lists them, `pin my-project --remove` forgets one (pins.json)
+deploys pin restore my-project [--yes]   # back to the pin: a rollback to its deploy when the journal knows the deploy id, else a new build of that commit (deploy --sha); without --yes it only says what it would do
 deploys cancel my-project [<id>]        # stop a build that is running, on whichever platform
 deploys metrics --out /var/lib/node_exporter/deploys.prom   # waiting commits, their age, failures: Prometheus text
 deploys gitlab set-token                # a GitLab token into the keychain, read from stdin (GITLAB.md)
@@ -333,7 +336,7 @@ deploys agenda --zones [America/New_York,Asia/Tokyo]   # each time in those zone
 deploys deploy-at shop 18:00 --yes        # one production deploy later today (or "2026-12-24 18:00", at most 7 days ahead): the --yes now agrees to the commit at the head now; a moved branch or a missed time (--grace 30m) starts nothing; list, cancel <p>, --any-commit
 deploys autoship on | off | status          # deploy by itself when every waiting commit matches your patterns (autoship.json; off by default)
 deploys autoship run --dry-run              # one check now: what would start, and why the rest waits (run --yes deploys)
-deploys schedule every 30m [--skip-failed]   # deploy-changed --yes every 15 minutes to 24 hours instead (off by default; replaces the daily one, and the daily one replaces it); `schedule every off`, `schedule every status [--json]`
+deploys schedule every 30m [--skip-failed] [--wait-for-window 3h]   # deploy-changed --yes every 15 minutes to 24 hours instead, with the options of schedule daily (off by default; replaces the daily one, and the daily one replaces it); `schedule every off`, `schedule every status [--json]`
 deploys schedule off | status [--json]   # off: the daily and the interval deploy; `status --json` has `every` {minutes, args, scheduled}
 deploys jobs [--json]                    # every background job (auto-deploy, prepare, autoship, prs, autofix, tasks, guard, nightly, morning, repos, rescue, clean, perf, disk, settings backup): on or off, and whether it can deploy or merge
 deploys jobs deploy-every on | off       # one job on or off: runs the job's own command (here `schedule every 1h` and `schedule every off`); all are off until turned on
@@ -617,7 +620,7 @@ billing down) it warns and goes ahead; with `--strict` it stops instead. Render 
 and is not in the sum. `deploys costs --json` names days it could not read (`missingDays`) and
 sums per month (`months`).
 
-`DEPLOYS_NOW` (the time the window rules read) counts only with `DEPLOYS_TESTING=1`: it is for tests.
+`DEPLOYS_NOW` (the time the window rules read) counts only with `DEPLOYS_TESTING=1`: it is for tests. The same holds for `DEPLOYS_TEST_TODAY` (the UTC day `costs` and the budget count from).
 
 `deploys hooks install` puts a small `pre-push` into the repo's hooks folder (git's own, or
 `core.hooksPath`). A `pre-push` that was there is kept as `pre-push.local` and runs first; its

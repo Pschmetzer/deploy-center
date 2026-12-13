@@ -71,7 +71,8 @@ struct DeployConfirmSheet: View {
                         .help(L("Builds a preview that is not live", "Baut eine Vorschau, die nicht live ist"))
                 }
                 // Many projects or a red risk: Return must not be the way to go live; Cancel is the default then.
-                let careful = kept.count > 3 || kept.contains { $0.risk?.isRed == true } || !marks(kept).isEmpty
+                // From the list as it opened (items), not what is left: removing a project must not move Return onto "Go live".
+                let careful = items.count > 3 || items.contains { $0.risk?.isRed == true } || !marks(items).isEmpty
                 Button(L("Cancel", "Abbrechen")) { dismiss() }.keyboardShortcut(careful ? .defaultAction : .cancelAction)
                 Button(Wording.goLive) { onRemoved(items.filter { removed.contains(Store.key($0)) }); onDeploy(); dismiss() }
                     .disabled(kept.isEmpty)

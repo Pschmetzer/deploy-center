@@ -2,7 +2,7 @@
 # lib/disk.sh — `deploys disk`: where the Mac's disk space goes, and freeing what comes back by itself.
 #
 #   deploys disk [--refresh] [--json]          a report per category (cached for 6 hours; --refresh measures again)
-#   deploys disk free [--yes] [--json]         what can go; without --yes nothing is deleted
+#   deploys disk free [--yes] [--json]         what can go; without --yes nothing is deleted (--dry-run, --top <n>)
 #   deploys disk clear <category> [--yes]      one category left to you: docker, caches, pip, bun, trash
 #   deploys disk clear dedupe [--yes]          identical files in node_modules and worktrees become APFS clones: lib/diskdedupe.sh
 #   deploys disk clear hf-old|media-caches     old Hugging Face revisions, Final Cut Pro and Lightroom caches: lib/diskapps.sh
@@ -128,8 +128,12 @@ disk_tmp_old() {
 disk_du() {
   local t="$1" out rc; shift
   [ $# -gt 0 ] || { echo "0 0"; return 0; }
-  out="$(perl -e 'alarm shift; exec @ARGV' "$t" nice -n 19 du -sk "$@" 2>/dev/null)"; rc=$?
-  printf '%s %s\n' "$(printf '%s\n' "$out" | awk '{s+=$1} END{print s+0}')" "$([ "$rc" -ge 128 ] && echo 1 || echo 0)"
+  # perl's alarm ends du with a signal (rc 128+); without perl, timeout(1) answers 124.
+  if command -v perl >/dev/null 2>&1; then out="$(perl -e 'alarm shift; exec @ARGV' "$t" nice -n 19 du -sk "$@" 2>/dev/null)"; rc=$?
+  elif command -v timeout >/dev/null 2>&1; then out="$(timeout "$t" nice -n 19 du -sk "$@" 2>/dev/null)"; rc=$?
+  elif command -v gtimeout >/dev/null 2>&1; then out="$(gtimeout "$t" nice -n 19 du -sk "$@" 2>/dev/null)"; rc=$?
+  else out="$(nice -n 19 du -sk "$@" 2>/dev/null)"; rc=$?; fi
+  printf '%s %s\n' "$(printf '%s\n' "$out" | awk '{s+=$1} END{print s+0}')" "$({ [ "$rc" -ge 128 ] || [ "$rc" = 124 ]; } && echo 1 || echo 0)"
 }
 
 # "1.2GB" / "512.3MB" / "0B" (docker system df) -> kb
@@ -175,7 +179,7 @@ disk_measure_one() {  # disk_measure_one <id> <seconds> <dir>
   esac
   local old=0; [ "$id" != xcode ] || old="$(disk_xcode_old_kb)"  # here: inside this category's time limit
   jq -nc --arg id "$id" --argjson kb "${kb:-0}" --argjson to "${to:-0}" --argjson parts "$parts" --argjson old "${old:-0}" \
-    --argjson paths "$(printf '%s\n' "${paths[@]+"${paths[@]}"}" | sed "s#^$HOME#~#" | jq -Rsc 'split("\n") | map(select(length > 0))')" \
+    --argjson paths "$(printf '%s\n' "${paths[@]+"${paths[@]}"}" | jq -Rsc --arg h "$HOME" 'split("\n") | map(select(length > 0) | if . == $h or startswith($h + "/") then "~" + .[($h | length):] else . end)')" \
     '{id:$id, kb:$kb, timedOut:($to == 1), paths:$paths, parts:$parts} + (if $id == "xcode" then {oldKB:$old} else {} end)' > "$dir/$id.json.tmp" && mv -f "$dir/$id.json.tmp" "$dir/$id.json"
 }
 
@@ -474,8 +478,12 @@ disk_run_step() {  # disk_run_step <id>
 }
 
 disk_free_main() {
-  local yes=0 auto=0 a rep steps
-  for a in "$@"; do case "$a" in --yes) yes=1 ;; --auto) auto=1 ;; --json) ;; *) die "Usage: deploys disk free [--yes] [--json]" ;; esac; done
+  local yes=0 auto=0 dry=0 top=0 rep steps
+  while [ $# -gt 0 ]; do case "$1" in --yes) yes=1 ;; --auto) auto=1 ;; --json) ;; --dry-run|-n) dry=1 ;;
+    --top) [[ "${2:-}" =~ ^[1-9][0-9]?$ ]] || die "--top takes a number from 1 to 99"; top="$2"; shift ;;
+    *) die "Usage: deploys disk free [--yes] [--dry-run] [--top <n>] [--json]" ;; esac; shift; done
+  [ "$dry" = 0 ] || yes=0   # --dry-run wins over --yes
+  [ "$top" = 0 ] || [ "$yes" = 0 ] || die "--top only shortens the preview: leave out --yes"
   rep="$(disk_report 0)"; steps="$(disk_steps "$rep")"
   # The automatic run (perf agent) leaves transcripts, project dependencies and old worktrees alone unless "autoAll"
   # is on (`deploys disk auto-all on`); then it also retires unused worktrees next to the projects. Backed up first: worktree
@@ -497,12 +505,16 @@ disk_free_main() {
       steps="$(printf '%s\n' "$steps" | grep -vE '^(deps|transcripts|worktrees-old|scratch-dirs)'$'\t' || true)"
     fi
   fi
+  local total=""; if [ "$top" != 0 ]; then   # the biggest first; the estimate stays that of all steps
+    total="$(printf '%s\n' "$steps" | awk -F'\t' '{s+=$2} END{print s+0}')"
+    steps="$(printf '%s\n' "$steps" | awk 'NF' | sort -t $'\t' -k2,2nr | awk -v n="$top" 'NR<=n')"
+  fi
   local keep; keep="$(jq -c '[.categories[] | select(.action != "auto") | {id, label, kb, action, hint}]' <<<"$rep")"
   if [ "$yes" != 1 ]; then
     if [ "${json:-0}" = 1 ]; then
-      printf '%s\n' "$steps" | jq -Rsc --argjson keep "$keep" --argjson f "$(disk_free_kb)" '
+      printf '%s\n' "$steps" | jq -Rsc --argjson keep "$keep" --argjson f "$(disk_free_kb)" --arg total "$total" '
         (split("\n") | map(select(length > 0) | split("\t") | {id:.[0], kb:(.[1] | tonumber), what:.[2]})) as $s |
-        {deleted:false, freeKB:$f, estimateKB:($s | map(.kb) | add // 0), steps:$s, untouched:$keep}'
+        {deleted:false, freeKB:$f, estimateKB:(($total | tonumber?) // ($s | map(.kb) | add // 0)), steps:$s, untouched:$keep}'
     else
       echo "Would free (nothing was deleted; add --yes):"
       printf '%s\n' "$steps" | awk -F'\t' 'NF{printf "  %7.1f GB  %s\n", $2/1048576, $3}'
@@ -553,7 +565,7 @@ disk_free_main() {
   rm -f "$DISK_DIR/report.json"
   journal_add cli disk live "Freed $(disk_gb "$freed") GB$([ "$auto" = 1 ] && echo " (automatic)"), $failed steps failed" 2>/dev/null || true
   if [ "$auto" = 1 ] && declare -F perf_notify >/dev/null; then
-    perf_notify "Disk space freed" "$(disk_gb "$freed") GB freed, $(disk_gb "$after") GB free now."
+    disk_freed_notify "$freed" "$after" "$steps" "$results"
   fi
   if [ "${json:-0}" = 1 ]; then
     printf '%s' "$results" | jq -Rsc --argjson b "$before" --argjson a "$after" --argjson fd "$freed" --argjson fl "$failed" \
