@@ -173,6 +173,14 @@ deploys schedule off                        # entfernen</code></pre>
   <li>Schalte Auto-Deploy beim Anbieter ab, sonst deployen Pushes zusätzlich von selbst. <code>deploys triggers</code> listet Builds, die niemand von hier gestartet hat.</li>
 </ol>
 
+<h2 id="prepare">5. Bereitlegen statt starten</h2>
+<p>Du willst die Liste am Morgen ohne einen Deploy, der von selbst startet? <code>deploys prepare</code> läuft zu einer festen Zeit, prüft seine Bedingungen und speichert, was live gehen würde. Es startet nichts, außer der Eintrag wurde mit <code>--yes</code> gespeichert; dann geht es mit denselben Filtern weiter zu <code>deploy-changed --yes</code>.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel 3"><code class="language-bash">deploys prepare on 08:30 --weekdays --when-green --no-freeze   # jeden Werktagmorgen prüfen, nichts starten
+deploys prepare show                                          # was bereitliegt, und der Befehl, der es startet
+deploys prepare status
+deploys prepare off</code></pre>
+<p>Mit <code>--no-freeze</code> tut ein Lauf in einem geschlossenen Deploy-Fenster nichts und nutzt nie <code>--force</code>. Mit <code>--when-green</code> zählen nur Commits, deren CI bestanden hat. <code>deploys agenda</code> zeigt die nächsten Läufe: <a href="/de/anleitungen/geplante-deploys-und-zeitzonen/">alles Geplante</a>.</p>
+
 <h2 id="faq">Fragen</h2>
   <details><summary>Deployt Deploy Center standardmäßig nach Zeitplan?</summary><p>Nein. Es deployt, wenn du Deploy drückst oder einen <code>deploys</code>-Befehl ausführst. Die tägliche Erinnerung in den Einstellungen ist nur eine Benachrichtigung, und nur wenn etwas wartet. Einen geplanten Deploy richtest du selbst ein.</p></details>
   <details><summary>Kann ich nur werktags deployen?</summary><p>Ein Deploy-Fenster kann Wochenenden sperren, siehe die Freeze-Anleitung. Das GitHub-Actions-Beispiel läuft werktags.</p></details>
