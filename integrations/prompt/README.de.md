@@ -3,7 +3,8 @@
 Eine Anleitung mit Beispielen: [Deploys in Raycast, Alfred, SwiftBar und im Prompt](https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/).
 
 Ein kurzer Baustein für deinen Shell-Prompt oder die tmux-Statuszeile: `✗1 ⚙1 ⏳3` (neuester Deploy fehlgeschlagen,
-baut, Commits warten; eine Zahl, die 0 ist, fehlt), nichts, wenn alles live ist. Für alle, die im Terminal leben. Er
+baut, Commits warten; eine Zahl, die 0 ist, fehlt), nichts, wenn alles live ist. Für alle, die im Terminal leben. Dieselben
+Zahlen gehen in eine Statusleiste: SketchyBar auf dem Mac, Waybar, Polybar oder i3blocks unter Linux (siehe unten). Er
 deployt nichts.
 
 `deploys-prompt.sh` lässt den Prompt nie warten: Er zeigt, was die letzte Aktualisierung fand, aus einer kleinen
