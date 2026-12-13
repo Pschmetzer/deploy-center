@@ -50,8 +50,8 @@ awk -v v="$new" -v d="$(date +%Y-%m-%d)" '!done && /^## Unreleased/ { print; pri
 mv "$tmp" CHANGELOG.md
 echo "$new" > VERSION
 # The site's home page names the version four times (the line under the download button; in the JSON-LD
-# softwareVersion of the app and of the CLI, on one line, hence the g, and downloadUrl; fileSize follows
-# after ./release.sh --publish). site/llms.txt names it once.
+# softwareVersion of the app and of the CLI, on one line, hence the g, and downloadUrl; fileSize is written by
+# ./release.sh --publish). site/llms.txt names it once.
 if [ -f site/index.html ]; then
   sed -i.bak -e "s/Version $cur_re ·/Version $new ·/" -e "s/\"softwareVersion\": \"$cur_re\"/\"softwareVersion\": \"$new\"/g" -e "s#/download/v$cur_re/DeployCenter-$cur_re-#/download/v$new/DeployCenter-$new-#" site/index.html
   rm -f site/index.html.bak

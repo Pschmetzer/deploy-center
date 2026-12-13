@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Building and releasing: `release.sh --finish` completes appcast, cask and formula after a public release, resumes a waiting notarization, never overwrites a release it cannot read as a draft, requires the Shortcuts metadata and writes the file size; `build.sh` ships only the MCP server's production packages, builds app and widgets at once, shares module and Sparkle caches, and `--fast` skips optimizing; the appcast is sorted by version; docs tables and code blocks have names screen readers can tell apart.
 - Watching a restart is stricter: Heroku waits for new dynos, Fly.io restarts one machine at a time and follows all of them (a crashed machine is failed); Railway reads are retried, `RAILWAY_ENVIRONMENT` picks the environment and a cut-off list is said; a Vercel rollback is "building" until production has moved; `cancel` and `rollback` answer `{id, state, phase}`; a hook's `queued` and `canceled` stay what they are.
 
 - Editor add-on (VS Code, Cursor, Windsurf): a second deploy or rollback of the same project no longer starts twice; the rollback dialog names its target and the build is followed until live; starts may take 5 minutes; following a build reads only the states and says when the result is not known; journal and outage times in local time; platform names, translated status bar entries, an outage list on click, and "Open site" and "Show log" under Waiting.
