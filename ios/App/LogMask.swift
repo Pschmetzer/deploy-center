@@ -16,7 +16,7 @@ enum LogMask {
     /// templates: `$1` for a group (empty when it did not match, as in perl), `[` is literal.
     static let rules: [(String, String)] = [
         // Known prefixes: Anthropic/OpenAI, Stripe, GitHub, GitLab, Slack, AWS, Google, npm, Render, JWT.
-        (#"\b(sk-[A-Za-z0-9_-]{8,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|glpat-[A-Za-z0-9_-]{8,}|xox[abprs]-[A-Za-z0-9-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{12,}|AIza[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}|rnd_[A-Za-z0-9]{8,}|dop_v1_[A-Za-z0-9]{16,}|nfp_[A-Za-z0-9]{16,}|sbp_[A-Za-z0-9]{16,}|sb_secret_[A-Za-z0-9_-]{8,}|hf_[A-Za-z0-9]{20,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|re_[A-Za-z0-9]{20,}|sntrys_[A-Za-z0-9+/=_-]{20,}|[0-9]{1,9}\|[A-Za-z0-9]{40}|[0-9]{8,10}:[A-Za-z0-9_-]{35}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]+)"#, "[masked]"),
+        (#"\b(sk-[A-Za-z0-9_-]{8,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|glpat-[A-Za-z0-9_-]{8,}|xox[abprs]-[A-Za-z0-9-]{8,}|(?:AKIA|ASIA)[A-Z0-9]{12,}|AIza[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{20,}|rnd_[A-Za-z0-9]{8,}|dop_v1_[A-Za-z0-9]{16,}|nfp_[A-Za-z0-9]{16,}|sbp_[A-Za-z0-9]{16,}|sb_secret_[A-Za-z0-9_-]{8,}|hf_[A-Za-z0-9]{20,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|re_[A-Za-z0-9]{20,}|sntrys_[A-Za-z0-9+/=_-]{20,}|[0-9]{1,9}\|[A-Za-z0-9]{40}|[0-9]{8,10}:[A-Za-z0-9_-]{35}|(?:vcp|vck|cfut|cfat|fo1)_[A-Za-z0-9_-]{8,}|HRKU-[A-Za-z0-9_-]{8,}|dp\.st\.[A-Za-z0-9._-]{8,}|lin_api_[A-Za-z0-9]{16,}|ya29\.[A-Za-z0-9_-]{20,}|GOCSPX-[A-Za-z0-9_-]{16,}|shp(?:at|ca|pa|ss)_[A-Za-z0-9]{16,}|pypi-[A-Za-z0-9_-]{16,}|dckr_pat_[A-Za-z0-9_-]{8,}|SK[0-9a-f]{32}|key-[0-9a-f]{32}|ops_eyJ[A-Za-z0-9+/=_-]{10,}|nfp_[A-Za-z0-9]{8,}|dop_v1_[A-Fa-f0-9]{16,}|re_[A-Za-z0-9]{16,}|sntrys_[A-Za-z0-9+/=_-]{16,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_.-]+)"#, "[masked]"),
         // Webhook URLs are secrets by themselves: Slack (services, workflows, triggers), Discord, Teams (old and new),
         // Google Chat (the key and token are in the query), and a Telegram bot token in the path.
         (#"https?://hooks\.slack\.com/(?:services|workflows|triggers)/[A-Za-z0-9_/.-]+"#, "[masked webhook]"),
@@ -24,6 +24,8 @@ enum LogMask {
         (#"https?://[a-z0-9.-]+\.(?:webhook|office)\.com/(?:webhookb2|webhook)[A-Za-z0-9@./_-]*"#, "[masked webhook]"),
         (#"https?://chat\.googleapis\.com/v1/spaces/[^\s"\x27]+"#, "[masked webhook]"),
         (#"(api\.telegram\.org/(?:file/)?bot)[A-Za-z0-9:_-]+"#, "$1[masked]"),
+        // A password with spaces in it ("password: my secret phrase"): the rest of the line, unless it is quoted.
+        (#"\b((?i:[A-Za-z0-9_.-]{0,40}?(?:passphrase|password|secret))["\x27]?\s*[:=]\s*)(?![\s"\x27]|\[masked\])(?!(?i:bearer|basic|token|bot)\s)(?=\S*[ \t]+\S)[^\r\n]+"#, "$1[masked]"),
         // NAME=value, NAME: value, "name": "value", Authorization: Bearer x, for names that say secret.
         (#"\b((?i:[A-Za-z0-9_.-]*?(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|[_-]key|accountkey|authorization|auth|credentials?|dsn))["\x27]?\s*[:=]\s*)((?i:bearer|basic|token|bot)\s+)?("[^"]*"|\x27[^\x27]*\x27|[^\s"\x27,;]+)"#, "$1$2[masked]"),
         // Bearer/Basic with no name before it, and whole cookies.
@@ -39,17 +41,29 @@ enum LogMask {
         (#"\b(?!git@)[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"#, "[email]"),
     ]
 
+    /// af_mask's two rules that only run on a line with a certain word: (word, pattern, template).
+    static let lineRules: [(String, String, String)] = [
+        // curl -u user:password, --user user:password.
+        (#"\b(?i:curl|wget|http)"#, #"(\s(?:-u|--user)(?:=|\s+))[^\s:"\x27]+:[^\s"\x27]+"#, "$1[masked]"),
+        // A long unbroken base64 or hex run on a line that talks about keys.
+        (#"(?i:token|secret|passw|api[_-]?key|credential|authoriz|bearer)"#,
+         #"(?<![A-Za-z0-9+/=_-])(?![0-9a-f]{40}(?![A-Za-z0-9]))(?=[A-Za-z0-9+/=_-]*[0-9])(?=[A-Za-z0-9+/=_-]*[A-Za-z])[A-Za-z0-9+/=_-]{40,}(?![A-Za-z0-9+/=_-])"#, "[masked]"),
+    ]
+
     /// A line of a key's base64 body.
     private static let keyBody = #"^[A-Za-z0-9+/=]{16,}\s*$"#
 
     private struct Compiled { let oneLine: NSRegularExpression; let begin: NSRegularExpression; let end: NSRegularExpression; let body: NSRegularExpression
-                              let rules: [(NSRegularExpression, String)] }
+                              let rules: [(NSRegularExpression, String)]
+                              let lineRules: [(NSRegularExpression, NSRegularExpression, String)] }
     /// nil when a pattern does not compile: then nothing is shown (fail closed, like af_mask without perl).
     private static let compiled: Compiled? = {
         guard let o = re(oneLineKey), let b = re(begin), let e = re(end), let k = re(keyBody) else { return nil }
         var out: [(NSRegularExpression, String)] = []
         for (p, t) in rules { guard let r = re(p) else { return nil }; out.append((r, t)) }
-        return Compiled(oneLine: o, begin: b, end: e, body: k, rules: out)
+        var cond: [(NSRegularExpression, NSRegularExpression, String)] = []
+        for (w, p, t) in lineRules { guard let a = re(w), let r = re(p) else { return nil }; cond.append((a, r, t)) }
+        return Compiled(oneLine: o, begin: b, end: e, body: k, rules: out, lineRules: cond)
     }()
     static var works: Bool { compiled != nil }
 
@@ -78,6 +92,7 @@ enum LogMask {
                 out.append("[masked private key]"); continue
             }
             for (r, t) in c.rules { l = sub(r, l, t) }
+            for (w, r, t) in c.lineRules where has(w, l) { l = sub(r, l, t) }
             out.append(l)
         }
         return out

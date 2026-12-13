@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Security: the MCP server, VS Code, Raycast and iPhone log maskers catch more webhook URLs and passphrases (iPhone also more token formats), and editor logs are masked before lines are cut; the vercel shim hands no token to `vercel build` and `vercel dev`; a group-readable session inbox file is ignored; with "Unlock on open" the Live Activity shows no domain.
+- Disk: `disk backups` lists the copies made before a removal (size, age) and moves named ones to the Trash; `disk large trash` and `disk apps trash` move listed files and apps there (`--yes`, never while in use; `disk putback` brings them back).
+
+- CLI: a living run keeps its lock however long it takes (autofix, scans, repo clones, `repos`); a failed journal backup stops `journal restore`; a half clone or a reused process number no longer blocks a scan or check.
+- Deploy menu → "Daily Tasks …" (⇧⌘T): the tasks as a grid, repo by prompt block. One click switches a block on or off for a repo; presets (a named set of blocks with a model and a time) go to several repos at once, staggered by 30 minutes. A banner says when nothing is sent because the signed-in Claude account has no routine.
+
+- `deploys <command> --help` works for `calendar`, `changelog`, `checklist`, `lint` and `whatsnew` too.
 - CLI: faster reads: `secrets`, `risk`, watched repos, Claude accounts, CI in `health`, certificates in `domains` and the session files are asked together or only for the project; `prs` keeps the Claude account for a minute.
 - Security: secrets are masked in more places of the local check (commit status, commit message, Claude's prompt); an unattended conflict fix no longer commits files Claude left behind; observer mode refuses `prs check off`, `prs check auto --yes` and `repos rescue --yes`; rescue also checks unpushed commits and database addresses on any host; `disk clear trash` never empties other volumes; signed URLs and log payloads stay out of the process list; temporary key files go on Ctrl-C; the app and releases take only tracked files.
 - CLI: failed reads are said, not shown as empty (comparisons, open PRs, triggers, `logs --follow`); a GitHub rate limit is not a wrong key; "waiting since" never starts before the live commit; a bad routine or AI address stops only what uses it.

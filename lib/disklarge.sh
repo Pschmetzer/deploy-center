@@ -11,6 +11,9 @@
 #       kMDItemLastUsedDate), unused for 90 days or more, installed twice (the same bundle id more than once), and the
 #       extras outside the bundle that can go without harm: its cache in ~/Library/Caches and old updater downloads.
 #
+#   deploys disk large trash <path>... [--yes] | disk apps trash <app>... [--yes]
+#       What the list shows goes to the Trash, unless a program has it open; `disk putback` brings it back.
+#
 # Nothing is deleted here, and an .app bundle is never changed (that breaks its signature): the app moves a file, an
 # app or its extras to the Trash on a click and after a question. Both results are cached in <config>/disk/large.json
 # and apps.json; the perf agent refreshes them once a day at the lowest priority (disk_large_tick, from disk_tick).
@@ -132,7 +135,7 @@ disk_large_main() {
       "The \(.files | length) biggest files of \(.minMB) MB and more: \(.totalKB | gb) together.",
       (.files[] | "  \(.kb | gb | (" " * (9 - length)) + .)  \(.kind | (. + " " * (10 - length)))  \(.path | sub("^" + $home; "~"))"),
       "",
-      "Nothing was deleted. Move what you no longer need to the Trash in Finder, or in the app (Free Disk Space)."
+      "Nothing was deleted. To the Trash: deploys disk large trash <path> --yes (or Finder, or the app)."
     end,
     (if .cached then "(searched \(.ageSec / 60 | floor) min ago; --refresh searches again)" else empty end)'
 }
@@ -235,8 +238,39 @@ disk_apps_main() {
        (if .extrasKB > 0 then "  +\(.extrasKB | gb) extras" else "" end) +
        "  " + (.path | sub("^" + $home; "~"))),
     "",
-    "Nothing was changed. Move an app to the Trash in Finder or in the app (Free Disk Space); an app bundle is never edited.",
+    "Nothing was changed. To the Trash: deploys disk apps trash <path> --yes (or Finder, or the app). An app bundle is never edited.",
     (if .cached then "(looked \(.ageSec / 60 | floor) min ago; --refresh looks again)" else empty end)'
+}
+
+# `disk large trash <path>...` and `disk apps trash <app>...`: only what the list shows, never something in use, into the
+# Trash (where `disk putback` finds it). Without --yes only the plan.
+disk_listed_trash() {  # disk_listed_trash large|apps <args>...
+  local kind="$1" yes=0 a p rc=0 st f key
+  shift
+  local -a paths=()
+  for a in "$@"; do
+    case "$a" in --yes) yes=1 ;; --json) ;; -*) die "Usage: deploys disk $kind trash <path>... [--yes]" ;; *) paths[${#paths[@]}]="$a" ;; esac
+  done
+  [ "${#paths[@]}" -gt 0 ] || die "Usage: deploys disk $kind trash <path>... [--yes]"
+  f="$DISK_DIR/$kind.json"; key=files; [ "$kind" = large ] || key=apps
+  for p in "${paths[@]}"; do
+    jq -e --arg k "$key" --arg p "$p" 'any(.[$k][]?; .path == $p)' "$f" >/dev/null 2>&1 \
+      || die "$p is not in the list of deploys disk $kind: only what it shows can be moved (give the full path, see --json)"
+  done
+  for p in "${paths[@]}"; do
+    if [ ! -e "$p" ]; then st="is gone already"
+    elif disk_listed_busy "$kind" "$p"; then st="in use: left where it is"; rc=1
+    elif [ "$yes" != 1 ]; then st="would go to the Trash"
+    elif disk_to_trash "$p"; then st="moved to the Trash"
+    else st="could not be moved (rights?)"; rc=1; fi
+    echo "  $p: $st"
+  done
+  [ "$yes" = 1 ] || echo "Nothing was changed. Add --yes to move."
+  return "$rc"
+}
+disk_listed_busy() {  # disk_listed_busy large|apps <path>: a file a program has open, an app that runs
+  if [ "$1" = apps ]; then ps -axo args= 2>/dev/null | grep -qF -- "$2/Contents/"; return; fi
+  command -v lsof >/dev/null 2>&1 && lsof -- "$2" >/dev/null 2>&1
 }
 
 # --- Once a day from the perf agent -------------------------------------------------------------------------------

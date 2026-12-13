@@ -68,5 +68,10 @@ now=$(date -u +%s); iso() { date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || d
 expect "outages: both" "$(cli outages --json | jq .total)" 2
 expect "outages --open: only the one still going" "$(cli outages --open --json | jq -r '[.total, .outages[].name] | join(" ")')" "1 still"
 
+# --- --help of every extra command ---
+miss=""; for c in $(cli more --json | jq -r '.[].name'); do cli "$c" --help >/dev/null 2>&1 || miss="$miss $c"; done
+expect "every extra command has --help" "$miss" ""
+case "$(cli checklist --help)" in *"deploys checklist"*) ok "checklist --help names its usage" ;; *) fail "checklist --help names its usage" "$(cli checklist --help)" ;; esac
+
 echo; [ "$fails" = 0 ] && echo "cli-r33: all passed" || echo "cli-r33: $fails failed"
 [ "$fails" = 0 ]

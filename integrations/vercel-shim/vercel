@@ -27,6 +27,17 @@ if [ -z "$real" ]; then
 fi
 [ -n "$real" ] || { echo "vercel shim: the real vercel CLI was not found (set VERCEL_REAL_BIN)." >&2; exit 127; }
 case "${1:-}" in login|logout|help|--help|-h|--version|-v) exec "$real" "$@";; esac
+# build and dev run the project's scripts and dependencies: they would inherit the token, so none is handed to them.
+skip=""
+for a in "$@"; do
+  if [ -n "$skip" ]; then skip=""; continue; fi
+  case "$a" in
+    --cwd|--scope|-S|--team|-T|--local-config|-A|--global-config|-Q|--token|-t) skip=1 ;;
+    -*) ;;
+    build|dev) exec "$real" "$@" ;;
+    *) break ;;
+  esac
+done
 # The token goes to the CLI in its environment, never on its command line (ps would show it).
 if [ -z "${VERCEL_TOKEN:-}" ] && command -v security >/dev/null 2>&1; then
   t="$(security find-generic-password -a "${USER:-$(id -un)}" -s "${VERCEL_KEYCHAIN:-deploy-center-vercel}" -w </dev/null 2>/dev/null)" || t=""

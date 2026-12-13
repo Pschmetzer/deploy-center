@@ -60,11 +60,13 @@ envdiff_quick() {
   jq -e '.exposed == true' <<<"$out" >/dev/null 2>&1 || return 0
   out="$(jq -c '{same, onlyProduction, onlyPreview}' <<<"$out")"
   mkdir -p "$(dirname "$ENVDIFF_CACHE")"
+  local held=""; file_lock "$ENVDIFF_CACHE" && held=1
   { jq -c 'if type == "object" then . else {} end' "$ENVDIFF_CACHE" 2>/dev/null || echo '{}'; } \
     | jq -c --arg k "$key" --argjson now "$now" --argjson d "$out" --argjson ttl "${DEPLOYS_ENVDIFF_TTL:-900}" \
       'with_entries(select((.value.at // 0) > $now - $ttl)) | .[$k] = {at: $now, diff: $d}' > "$ENVDIFF_CACHE.tmp.$$" \
     && mv "$ENVDIFF_CACHE.tmp.$$" "$ENVDIFF_CACHE"
   chmod 600 "$ENVDIFF_CACHE" 2>/dev/null || true
+  [ -z "$held" ] || file_unlock "$ENVDIFF_CACHE"
   echo "$out"
 }
 # envdiff_line <envdiff JSON>: one line for a person, or nothing when the names are the same.
