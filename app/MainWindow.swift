@@ -573,7 +573,7 @@ struct ContentView: View {
             guard let t else { return }
             // Said out loud once, instead of a region that "updates frequently".
             AccessibilityNotification.Announcement(Demo.scrub(t.text, items: allItems)).post()
-            stickyError = t.ok ? nil : t
+            if !t.ok { stickyError = t }   // only a newer failure replaces it
             // A failure that stays until it is closed is a stale one after a while: it lets go after two minutes
             // (the messages list still has it).
             if !t.ok {
@@ -741,7 +741,11 @@ struct ContentView: View {
             TextField("USD", text: $budgetText)
             Button(L("Cancel", "Abbrechen"), role: .cancel) { budgetItem = nil }
             Button(L("Save", "Speichern")) {
-                if let i = budgetItem { store.setProjectBudget(i, Self.parseBudget(budgetText)) }
+                if let i = budgetItem {
+                    let v = Self.parseBudget(budgetText)
+                    if v != nil || budgetText.trimmingCharacters(in: .whitespaces).isEmpty { store.setProjectBudget(i, v) }
+                    else { store.show(Store.Toast(text: L("That is no amount – the budget is unchanged", "Das ist kein Betrag – das Budget bleibt, wie es war"), ok: false)) }
+                }
                 budgetItem = nil
             }
         } message: {

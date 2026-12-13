@@ -199,7 +199,9 @@ final class Store: ObservableObject {
         let d = UserDefaults.standard
         let days = d.integer(forKey: "staleDays")
         let today = localDay()
-        guard days > 0, d.string(forKey: "lastStaleAlarm") != today else { return }
+        guard days > 0, d.string(forKey: "lastStaleAlarm") != today,
+              // Said once a day, so only when every platform has answered (or failed).
+              Platform.allCases.filter(canLoad).allSatisfy({ (loadedAt[$0] != nil && !fromCache.contains($0)) || loadError[$0] != nil }) else { return }
         let old = allItems.filter { i in
             i.hasNewCommits && i.state == .idle && i.deployable && !isHidden(i)
                 && (i.oldestPendingAt.map { Date().timeIntervalSince($0) > Double(days) * 86400 } ?? false)
@@ -693,7 +695,7 @@ final class Store: ObservableObject {
         let off = Set(UserDefaults.standard.stringArray(forKey: "disabledProviders") ?? [])
         for p in Platform.allCases where !off.contains(p.cli) {
             guard let data = try? Data(contentsOf: cacheURL(p)), let list = try? Self.decode(p, data) else { continue }
-            items[p] = list
+            items[p] = SelectionMemory.restore(list, remembered: SelectionMemory.load(p))
             fromCache.insert(p)
             loadedAt[p] = (try? FileManager.default.attributesOfItem(atPath: cacheURL(p).path)[.modificationDate]) as? Date
         }
@@ -890,7 +892,6 @@ final class Store: ObservableObject {
         async let b: Void = r ? load(.render) : ()
         async let s: Void = loadAgentStatus()
         _ = await (a, b, s)
-        resumeFollowed()
         preselectMergedFixes()   // the rows may have come after the agent status
         await loadExtras()
     }
@@ -914,15 +915,24 @@ final class Store: ObservableObject {
         guard all.removeValue(forKey: "\(p.cli)/\(id)") != nil else { return }
         writeFollowed(all)
     }
-    private var resumed = false
-    /// Once per run, after the first lists: what was followed before the restart, at most 2 hours old.
+    private var resumed: Set<Platform> = []
+    /// Once per platform and run, after its first list that was really read: what was followed before the
+    /// restart. A list that could not be read yet keeps its entries for the next try.
     private func resumeFollowed() {
-        guard !resumed else { return }
-        resumed = true
         var all = Self.readFollowed()
+        let ready = Platform.allCases.filter { !resumed.contains($0) && loadedAt[$0] != nil && !fromCache.contains($0) }
+        guard !ready.isEmpty else { return }
+        ready.forEach { resumed.insert($0) }
         for (key, f) in all {
-            guard Date().timeIntervalSince1970 - f.startedAt < 7200, let p = Platform.allCases.first(where: { $0.cli == f.platform }),
-                  let k = items[p]?.firstIndex(where: { $0.id == f.id }), items[p]![k].state == .idle else { all[key] = nil; continue }
+            guard let p = ready.first(where: { $0.cli == f.platform }) else { continue }
+            guard let k = items[p]?.firstIndex(where: { $0.id == f.id }), items[p]![k].state == .idle else { all[key] = nil; continue }
+            // Older than two hours: not followed any more, but how it ended still goes into the journal.
+            guard Date().timeIntervalSince1970 - f.startedAt < 7200 else {
+                all[key] = nil
+                let item = items[p]![k]
+                Task { await journalLate(item, f) }
+                continue
+            }
             items[p]![k].deployId = f.deployId
             items[p]![k].startedAt = Date(timeIntervalSince1970: f.startedAt)
             items[p]![k].state = .running(L("followed again after a restart", "nach dem Neustart weiter verfolgt"))
@@ -938,6 +948,19 @@ final class Store: ObservableObject {
         }
         writeFollowed(all)
         holdAwake()
+    }
+
+    private func journalLate(_ item: Item, _ f: Followed) async {
+        guard let s = await status(item, f.deployId).reply, let state = s.state?.lowercased() else { return }
+        let result: String
+        switch state {
+        case "ready", "live", "succeeded": result = f.preview ? "preview" : f.rolledBack ? "rollback" : "live"
+        case "error", "build_failed", "update_failed", "pre_deploy_failed", "deactivated": result = "failed"
+        case "canceled": result = "cancelled"
+        default: return
+        }
+        Journal.append(JournalEntry(platform: item.platform.rawValue, name: item.name, result: result, seconds: nil,
+                                    detail: s.error, sha: f.sha, deployId: f.deployId))
     }
 
     /// The platform is on and its login is there: the same rule at start and on every refresh.
@@ -1009,6 +1032,7 @@ final class Store: ObservableObject {
             resumeWatches()
             Spotlight.update(allItems.filter { !isHidden($0) })
             checkStale()
+            resumeFollowed()
         } catch {
             guard loadGeneration[p] == gen else { return }
             emptyOnce.remove(p)   // "empty twice" means two answers in a row
@@ -1151,6 +1175,8 @@ final class Store: ObservableObject {
     nonisolated static func keepsState(old o: Item, fresh n: Item) -> Bool {
         if o.state == .idle { return false }
         if o.state.isActive { return true }
+        // Built again successfully somewhere else (the dashboard): the failure here is history.
+        if case .failed = o.state, let since = o.startedAt, let at = n.lastAt, at > since, !n.anyFailure { return false }
         guard let was = o.headSha, !was.isEmpty, let now = n.headSha else { return false }
         return was == now
     }
@@ -1184,7 +1210,7 @@ final class Store: ObservableObject {
     /// doctor's await, so this flag keeps a second round from starting meanwhile.
     private var refreshInFlight = false
     func autoRefresh() async {
-        guard loading.isEmpty, !refreshInFlight else { return }
+        guard !refreshInFlight else { return }
         refreshInFlight = true; defer { refreshInFlight = false }
         lastAutoRefresh = Date()
         if doctor == nil { await start(); return }
@@ -1196,10 +1222,10 @@ final class Store: ObservableObject {
         }
         // Both platforms load, a deploy under way too: `merge` keeps the state of an active row
         // (deploy id, timer, preview id), so the list stays current and the row is not touched.
-        let v = canLoad(.vercel), r = canLoad(.render)
-        async let a: Void = v ? load(.vercel) : ()
-        async let b: Void = r ? load(.render) : ()
-        _ = await (a, b)
+        // A platform still being read (a slow one) is left alone; the other one is not held up by it.
+        let reads = Platform.allCases.filter { canLoad($0) && !loading.contains($0) }.map { p in Task { await load(p) } }
+        refreshInFlight = false
+        for t in reads { await t.value }
         await loadAgentStatus()
         // Costs and strays cost many calls: hourly. The status feeds are cheap: every time.
         // In Low Power Mode costs and strays wait (many calls); the status feeds stay.
@@ -1312,16 +1338,19 @@ final class Store: ObservableObject {
     }
 
     /// Auto-deploy off for one project only (the first start's step 3).
-    func turnOffAutoDeploy(_ item: Item) async {
+    @discardableResult
+    func turnOffAutoDeploy(_ item: Item) async -> String? {
         busyMessage = L("Turning off auto-deploy …", "Schalte Auto-Deploy aus …")
         defer { busyMessage = nil }
         do {
             _ = try await Tool.run([item.platform.cli, "autodeploy-off", item.id])
             await load(item.platform, fresh: true)
             say(L("Auto-deploy is off for \(Demo.mask(item.name))", "Auto-Deploy ist aus bei \(Demo.mask(item.name))"), "", ok: true)
+            return nil
         } catch {
             await load(item.platform, fresh: true)
             say(L("Auto-deploy not turned off", "Auto-Deploy nicht ausgeschaltet"), error.localizedDescription, ok: false)
+            return error.localizedDescription
         }
     }
 
@@ -1459,6 +1488,10 @@ final class Store: ObservableObject {
     struct Toast: Equatable {
         let id = UUID(); let text: String; let ok: Bool
         var undoLabel: String? = nil; var undo: (() -> Void)? = nil
+        /// After this the offer is void (the builds run): an expired toast is dropped, not shown late.
+        var until: Date? = nil
+        /// Shown at once, also over another "Undo" (which comes back afterwards).
+        var urgent = false
         static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }
     }
     /// One toast at a time. One with "Undo" is not pushed away by the next: those wait until it is gone.
@@ -1467,10 +1500,15 @@ final class Store: ObservableObject {
         didSet {
             // A hover hold belongs to the toast it was on; SwiftUI may never say the pointer left.
             if toast != oldValue { toastHeld = false; toastReleasedAt = nil }
-            if toast == nil, !toastQueue.isEmpty { let next = toastQueue.removeFirst(); DispatchQueue.main.async { self.show(next) } }
+            if toast == nil { showNext() }
         }
     }
     private var toastQueue: [Toast] = []
+    private func showNext() {
+        guard !toastQueue.isEmpty else { return }
+        let next = toastQueue.removeFirst()
+        DispatchQueue.main.async { self.show(next, logged: true) }
+    }
     /// At most two plain toasts wait behind "Undo" (older news is in `messages` anyway); every "Undo" waits.
     nonisolated static func queued(_ q: [Toast], _ t: Toast) -> [Toast] {
         var q = q + [t]
@@ -1481,7 +1519,11 @@ final class Store: ObservableObject {
     /// here, so one that is pushed away by an "Undo" toast can still be read afterwards.
     func show(_ t: Toast, logged: Bool = false) {
         if !logged { log(Message(date: Date(), text: LogTools.maskSecrets(t.text), ok: t.ok)) }
-        if let cur = toast, cur.undo != nil { toastQueue = Self.queued(toastQueue, t); return }
+        if let u = t.until, u <= Date() { toast == nil ? showNext() : (); return }
+        if let cur = toast, cur.undo != nil {
+            guard t.urgent else { toastQueue = Self.queued(toastQueue, t); return }
+            toastQueue.insert(cur, at: 0)
+        }
         toast = t
         // "Undo" gets longer to be reached.
         let secs: UInt64 = t.undo == nil ? 5 : 10
@@ -1821,7 +1863,7 @@ final class Store: ObservableObject {
                            undo: { [weak self] in
                                guard let self else { return }
                                for k in keys { if let i = self.item(key: k) { self.cancel(i) } }
-                           }))
+                           }, until: Date().addingTimeInterval(Double(n))))
             } else {
                 show(Toast(text: L("Starting in \(n) s – cancel in the row to stop", "Startet in \(n) s – in der Zeile abbrechen"), ok: true))
             }

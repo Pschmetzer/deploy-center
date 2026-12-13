@@ -19,6 +19,7 @@ struct FirstStartView: View {
     @State private var step = 1
     @State private var started = false
     @State private var turnedOff: String?
+    @State private var offFailed = false
     @Environment(\.openWindow) private var openWindow
     @State private var pick: String?
     @State private var confirming = false
@@ -60,16 +61,17 @@ struct FirstStartView: View {
         .onAppear { if !started { started = true; if nothingConnected { step = 0 } } }
         .onDisappear { if !(step == 0 && nothingConnected) { done = true } }   // closing the connect-only step keeps the rest of the guide for later
         .onChange(of: step) { _, n in
-            AccessibilityNotification.Announcement(L("Step \(n) of 3", "Schritt \(n) von 3")).post()
+            AccessibilityNotification.Announcement(n == 0 ? L("Connect your platforms", "Verbinde deine Plattformen") : L("Step \(n) of 3", "Schritt \(n) von 3")).post()
         }
         .alert(L("Turn off auto-deploy?", "Auto-Deploy ausschalten?"), isPresented: $confirming) {
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             Button(L("Turn off", "Ausschalten")) {
                 if let i = picked {
                     Task {
-                        await store.turnOffAutoDeploy(i)
-                        let msg = L("Auto-deploy is off for \(Demo.mask(i.name)).", "Auto-Deploy ist aus für \(Demo.mask(i.name)).")
-                        turnedOff = msg; pick = nil
+                        let failed = await store.turnOffAutoDeploy(i)
+                        let msg = failed.map { L("Auto-deploy not turned off: ", "Auto-Deploy nicht ausgeschaltet: ") + $0 }
+                            ?? L("Auto-deploy is off for \(Demo.mask(i.name)).", "Auto-Deploy ist aus für \(Demo.mask(i.name)).")
+                        turnedOff = msg; offFailed = failed != nil; if failed == nil { pick = nil }
                         AccessibilityNotification.Announcement(msg).post()
                     }
                 }
@@ -119,7 +121,7 @@ struct FirstStartView: View {
         Text(L("Pick one you can afford to have wait a little. Auto-deploy goes off for it alone; the rest stays as it is.",
                "Nimm eins, das ruhig etwas warten darf. Auto-Deploy geht nur dort aus; der Rest bleibt, wie er ist."))
         if let turnedOff {
-            Label(turnedOff, systemImage: "checkmark.circle.fill").foregroundStyle(Color.good)
+            Label(turnedOff, systemImage: offFailed ? "exclamationmark.triangle.fill" : "checkmark.circle.fill").foregroundStyle(offFailed ? Color.warningText : Color.good)
         }
         if autoOn.isEmpty {
             Label(L("No project builds on every push any more.", "Kein Projekt baut mehr bei jedem Push."), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good)

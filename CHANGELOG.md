@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Mac app, nothing lost: ticks survive a start from the cached list; followed deploys wait for their list and old ones still reach the journal; a failed row clears once the same project was built successfully elsewhere; "Cancel all" and the rollback countdown are not shown late; error notes stay until closed; an unreadable budget keeps the old one; the first start says when auto-deploy could not be turned off; a slow platform no longer holds up the other one.
 - Mac app, live actions: "Try the failed again" and the retry arrow repeat what failed (a preview stays a preview, a rollback asks as a rollback, commit, cache and reason are kept); migration and name questions come once for the whole run before anything starts; a Vercel rollback says it cannot be cancelled and shows "Rolled back"; observer mode offers no rollback countdown, fix or auto-deploy switch; a closed deploy window offers "Deploy anyway" with a reason; "Preview instead" says how many projects it covers.
 - Disk cleanup no longer loses work in Claude worktrees: ignored files are copied before anything changes, changes come back when the removal fails, the shared stash list is not touched by position, a failing `lsof`, a broken session file, an open session or a fresh change deep inside keeps the worktree, and sizes add up over every `du` run.
 

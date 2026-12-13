@@ -78,7 +78,8 @@ extension Store {
         let name = Demo.mask(item.name), shownLink = Demo.scrub(link, items: allItems)
         let title = L("\(name) fails its check – rolling back in \(n) s", "\(name) besteht den Check nicht – Zurückrollen in \(n) s")
         Notify.countdown(title, shownLink + " → " + (code.map(String.init) ?? L("no answer", "keine Antwort")), id: id)
-        show(Toast(text: title, ok: false, undoLabel: L("Cancel", "Abbrechen"), undo: { [weak self] in self?.cancelRollback(key) }), logged: true)
+        show(Toast(text: title, ok: false, undoLabel: L("Cancel", "Abbrechen"), undo: { [weak self] in self?.cancelRollback(key) },
+                   until: Date().addingTimeInterval(Double(n)), urgent: true), logged: true)
         log(Message(date: Date(), text: title + " – " + shownLink, ok: false))
         defer { holdAwake() }
         let checkedId = itemNow(item)?.deployId
