@@ -11,9 +11,12 @@ enum CostInsights {
     static func monthly(week: Double) -> Double { week / 7 * 30 }
 
     /// Green up to 80 % of the budget, yellow up to the budget, red above. Nil without a budget.
-    static func light(week: Double, budget: Double) -> Light? {
-        guard budget > 0, week.isFinite else { return nil }
-        let r = monthly(week: week) / budget
+    static func light(week: Double, budget: Double) -> Light? { light(month: monthly(week: week), budget: budget) }
+
+    /// The same for a month already estimated (the forecast's), so the dot and the warning agree.
+    static func light(month: Double, budget: Double) -> Light? {
+        guard budget > 0, month.isFinite else { return nil }
+        let r = month / budget
         return r <= 0.8 ? .green : (r <= 1 ? .yellow : .red)
     }
 
@@ -71,6 +74,7 @@ extension Costs {
 
 struct Sparkline: View {
     let values: [Double]
+    var code = "USD"
     var body: some View {
         GeometryReader { g in
             let top = max(values.max() ?? 0, 0.0001)
@@ -85,7 +89,7 @@ struct Sparkline: View {
         }
         .frame(width: 70, height: 18)
         .accessibilityLabel(L("Build costs, last 7 days", "Build-Kosten, letzte 7 Tage"))
-        .accessibilityValue(values.map { $0.formatted(.currency(code: "USD")) }.joined(separator: ", "))
+        .accessibilityValue(values.map { uiMoney($0, code: code == "EUR" ? "EUR" : "USD") }.joined(separator: ", "))
     }
 }
 
@@ -122,13 +126,14 @@ enum ProjectBudgets {
 
 struct ProjectBudgetEditor: View {
     let name: String
+    var onSave: () -> Void = {}
     @State private var value = 0.0
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L("Monthly budget for this project (0 = none)", "Monatsbudget für dieses Projekt (0 = keins)")).font(.caption)
-            TextField("0", value: $value, format: .currency(code: "USD").precision(.fractionLength(0...2)))
-                .frame(width: 140).onSubmit { ProjectBudgets.set(name, value) }
-            Button(L("Save", "Sichern")) { ProjectBudgets.set(name, value) }
+            TextField("0", value: $value, format: .currency(code: "USD").precision(.fractionLength(0...2)).locale(uiLocale))
+                .frame(width: 140).onSubmit { ProjectBudgets.set(name, value); onSave() }
+            Button(L("Save", "Sichern")) { ProjectBudgets.set(name, value); onSave() }
         }
         .padding(12).onAppear { value = ProjectBudgets.value(name: name) ?? 0 }
     }
