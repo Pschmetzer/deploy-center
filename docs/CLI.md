@@ -275,6 +275,7 @@ deploys rollback my-project [<id>]      # production back to the deploy before, 
 deploys rollback my-project --dry-run   # which deploy that would be (id, commit, age, whether it was live) and what is live now; rolls nothing back, allowed in observer mode (--json)
 deploys pin my-project --live ["before the refactor"]   # remember the commit of the newest production deploy that worked as known good (or `pin my-project <sha>`); `rollback --dry-run` and the app's rollback question name it; `pin` lists them, `pin my-project --remove` forgets one (pins.json)
 deploys pin restore my-project [--yes]   # back to the pin: a rollback to its deploy when the journal knows the deploy id, else a new build of that commit (deploy --sha); without --yes it only says what it would do
+deploys why my-project [--offline] [--json]   # why it is not live, one check a line: observer mode, ignore, snooze, lock and limit, the deploy window, a failed newest deploy, a planned deploy-at, a claim, and (without --offline) whether there is anything new at all and a hold rule; each reason with the command that clears it. Reads only, exit 0; the app's details show the same
 deploys cancel my-project [<id>]        # stop a build that is running, on whichever platform
 deploys metrics --out /var/lib/node_exporter/deploys.prom   # waiting commits, their age, failures: Prometheus text
 deploys gitlab set-token                # a GitLab token into the keychain, read from stdin (GITLAB.md)
