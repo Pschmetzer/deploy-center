@@ -101,6 +101,7 @@ Handbuchseite wird mit dem Skript und mit Homebrew installiert (`man deploys`).
 | `tasks` (deine Prompts für eine Claude-Routine nach Zeitplan) | [docs/TASKS.de.md](docs/TASKS.de.md) |
 | `disk` (was Platz belegt, was wiederkommen kann) | [docs/CLI.md](docs/CLI.md#disk-what-is-gone-for-good-what-can-come-back) |
 | `site-check` (fünfzehn Checks der Produktionsseiten) und `repo-check` (die GitHub-Repos), jeder auch einzeln | [docs/CLI.md](docs/CLI.md) |
+| `settings` (die Einstellungen dieses Macs als eine Datei für einen anderen Mac, datierte Sicherungen, `diff`), `export` (Journal und Vercel-Kosten als CSV oder JSON) | [docs/CLI.md](docs/CLI.md), [Umzug auf einen neuen Mac](https://deploycenter.app/de/anleitungen/deploy-center-auf-einen-neuen-mac-umziehen/) |
 
 ## Erste Schritte
 
