@@ -154,7 +154,7 @@ deploys deploy-changed --yes</code></pre>
 <p><code>plan</code> zeigt dieselbe Liste mit einer Schätzung pro Build und der Summe und startet nichts. <code>deploy-changed</code> ohne <code>--yes</code> zeigt nur, was es tun würde. Mit <code>--yes</code> startet es einen Deploy pro Projekt mit Änderungen, egal wie viele Commits darin stecken.</p>
 <h2 id="checks">Vier Prüfungen um diesen Deploy</h2>
 <ul><li><code>--when-green</code>: nur Commits, deren Checks bestanden haben (Rot wird übersprungen, Ausstehendes abgewartet).</li><li><code>--skip-failed</code>: ein Projekt auslassen, dessen neuester Build bei diesem Commit schon gescheitert ist.</li><li><code>verify</code>: danach die Seite fragen und bei 5xx zurückrollen.</li><li>Ein Deploy-Fenster und die Risiko-Ampel für Migrationen und große Diffs.</li></ul>
-<p>Wie sich jede verhält, steht in <a href="/docs/safe-deploy/" lang="en">Safe deploys</a>.</p>
+<p>Wie sich jede verhält, steht in <a href="/de/docs/safe-deploy/">Sicher deployen</a>.</p>
 <h2 id="who">Wer den Knopf drückt</h2>
 <p>Du, oder ein Job, den du eingerichtet hast. Nichts in Deploy Center deployt von selbst: Es deployt per Klick oder per Befehl mit <code>--yes</code>. Soll ein Agent den Befehl ausführen, siehe den <a href="/de/blog/claude-code-und-mcp-deploy-ablauf/">MCP-Ablauf</a>.</p>
 
@@ -172,7 +172,7 @@ deploys deploy-changed --yes</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Nachschlagen:</b> <a href="/docs/safe-deploy/" lang="en">Safe deploys</a></p>
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/safe-deploy/">Sicher deployen</a></p>
 
 <div class="related"><h2>Verwandt</h2><ul>
   <li><a href="/de/anleitungen/nur-bei-gruenem-ci-deployen/">Nur bei grünem CI deployen</a></li>
