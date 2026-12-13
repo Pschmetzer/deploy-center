@@ -30,8 +30,10 @@ enum Spoken {
         let live = projects.filter { p in p.liveAt.map { calendar.isDate($0, inSameDayAs: now) } ?? false }
             .sorted { ($0.liveAt ?? .distantPast) > ($1.liveAt ?? .distantPast) }
         if live.isEmpty { return L("Nothing went live today.", "Heute ging nichts live.") }
-        let count = plural(live.count, ("project", "Projekt"), ("projects", "Projekte"))
-        if hideNames { return L("\(count) went live today.", "\(count) \(live.count == 1 ? "ging" : "gingen") heute live.") }
+        if hideNames {
+            return L("\(plural(live.count, ("project", "Projekt"), ("projects", "Projekte"))) live today.",
+                     "\(plural(live.count, ("project", "Projekt"), ("projects", "Projekte"))) heute live.")
+        }
         let names = live.prefix(5).map(\.name).joined(separator: ", ") + (live.count > 5 ? L(" and \(live.count - 5) more", " und \(live.count - 5) weitere") : "")
         return L("Live today: \(names).", "Heute live: \(names).")
     }
