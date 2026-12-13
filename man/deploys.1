@@ -72,6 +72,7 @@ No key is ever printed.
   deploys domains [\-\-warn 30] [\-\-json]      custom domains and platform addresses with the days their TLS certificate has left; exit 1 inside \-\-warn
   deploys domains\-expiry [\-\-warn 30] [\-\-exit\-zero] [\-\-json]   when the registration of each custom domain runs out (RDAP); exit 1 within \-\-warn
   deploys forecast [\-\-warn 80] [\-\-json]     the month's build cost so far and where it ends (estimate), against `budget`; exit 1 when over
+  deploys cost\-per\-pr [\-\-days 30] [\-\-project <p>] [\-\-top 10] [\-\-json]   build minutes and cost behind each pull request, the dearest first
   deploys env\-diff <p> [\-\-json] [\-\-cached] | warn on|off   variable NAMES in production but not in preview and the other way (never values); exit 1 when they differ; warn on: preview and plan name such projects
   deploys env\-age [<p>...] [\-\-days 180] [\-\-all] [\-\-json]   variable NAMES not changed for that long, a reminder to rotate keys (never values)
   deploys env\-check <p> [\-\-json]            variables the waiting code reads that production lacks (names only; exit 1, 3 incomplete)
@@ -101,6 +102,7 @@ No key is ever printed.
   deploys since [\-\-peek] [\-\-hours N] [\-\-json]   what happened since you last looked: deploys, failures, rollbacks, notes, what fails now (journal; the mark moves unless \-\-peek)
   deploys morning [\-\-hours 24] [\-\-json] [\-\-no\-notify] [\-\-offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting, on call, claims (a file and a notification)
   deploys evening [\-\-hours N] [\-\-json] [\-\-offline] | last | schedule on [HH:MM]|off|status   the day: PRs merged per owner, live, failed, fixed by autofix, still open (a file and a notification)
+  deploys codex [\-\-only <repo>] [\-\-full] [\-\-dry\-run] [\-\-json] | last | schedule on [HH:MM]|off|status   OpenAI Codex reads the new commits of each repo and lists bugs (read\-only; nothing is fixed)
   deploys autoship on|off|status | run [\-\-dry\-run] [\-\-yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
   deploys digest [\-\-days 7] [\-\-json] [\-\-no\-savings] [\-\-by\-owner]   the last week from the journal: deploys, failures, savings
   deploys oncall [now|list] | set <name> [\-\-from <date>] | rota <a,b,c>   who is on call (the digest names it)
@@ -128,6 +130,7 @@ No key is ever printed.
   deploys merges [\-\-days 14] [\-\-owner <o>] pull requests merged a day per GitHub owner and repo, and how many went live
   deploys shipped [<p>] [\-\-days 7]          the pull requests each deploy took live (written to the journal by deploy and deploy\-changed)
   deploys is\-live <commit>|'#<pr>' [\-\-repo <owner/name>] [\-\-json]   is it live yet, on which projects, since when; exit 1 while one waits
+  deploys pr\-lead '#<n>'|<owner/name>#<n> [\-\-markdown] [\-\-json]   one pull request's way: opened, merged, live on each project, the waits between
   deploys handover [\-\-hours 24] [\-\-no\-budget]   for the next person on duty: still failing, notes, counts, when the window closes, a budget near its end
   deploys report [\-\-week|\-\-month] [\-\-json|\-\-csv]   the week or the month: deploys, failures, build minutes, savings (journal)
   deploys dora [\-\-days 30] [\-\-project <p>] [\-\-offline] [\-\-markdown]   the four DORA metrics: deploy frequency, lead time, change failure rate, time to restore
@@ -584,6 +587,15 @@ a command that prints a key, asked after the variable <NAME> and before the keyc
 .TP
 .B DEPLOYS_NOTIFY_CMD
 your own command for notifications (ntfy, a webhook through curl, notify\-send on Linux): the text is on its stdin and in DEPLOYS_MESSAGE, 20 s limit
+.TP
+.B DEPLOYS_CODEX
+the Codex CLI deploys codex runs (default codex on the PATH)
+.TP
+.B DEPLOYS_CODEX_MODEL
+a model for codex exec \-\-model in deploys codex (default: what Codex is set to)
+.TP
+.B DEPLOYS_CODEX_TIMEOUT
+seconds one Codex run of deploys codex may take (1800)
 .TP
 .B DEPLOYS_CI_GRACE
 seconds a young commit without any check counts as "CI not started yet" for \-\-when\-green (default 90; SAFE\-DEPLOY.md)

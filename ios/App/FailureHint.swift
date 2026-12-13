@@ -84,6 +84,18 @@ enum FailureHint {
         return nil
     }
 
+    /// What "Share the error" sends: the project, the likely cause and the lines around the first error.
+    /// `lines` are the log's masked lines.
+    static func shareText(project: String, platform: String, lines: [String], errorAt: Int?, german: Bool) -> String {
+        var out = [project + " (" + platform + ")"]
+        if let h = hint(lines: lines, errorAt: errorAt) { out.append((german ? "Wahrscheinliche Ursache: " : "Likely cause: ") + h.text(german: german)) }
+        let i = errorAt.flatMap { lines.indices.contains($0) ? $0 : nil }
+        let excerpt = i.map { lines[max(0, $0 - 3)..<min(lines.count, $0 + 12)] } ?? lines.suffix(15)
+        out.append("")
+        out.append(contentsOf: excerpt)
+        return out.joined(separator: "\n")
+    }
+
     /// The troubleshooting page, at the hint's section when it has one.
     static func url(for hint: Hint, german: Bool) -> URL? {
         guard let a = hint.anchor else { return nil }

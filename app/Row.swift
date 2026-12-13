@@ -351,8 +351,8 @@ struct Row: View {
         if let o = item.openPRs, o > 0 { lines.append(Self.openText(item, o)) }
         lines.append(contentsOf: Self.gapTexts(item))
         if let cost, cost >= 0.01 {
-            lines.append(L("Builds 7 days: ", "Builds 7 Tage: ") + cost.formatted(.currency(code: "USD"))
-                         + (perBuild.map { L(", about ", ", etwa ") + $0.formatted(.currency(code: "USD")) + L(" per build", " pro Build") } ?? ""))
+            lines.append(L("Builds 7 days: ", "Builds 7 Tage: ") + uiMoney(cost)
+                         + (perBuild.map { L(", about ", ", etwa ") + uiMoney($0) + L(" per build", " pro Build") } ?? ""))
         }
         return lines.filter { !$0.isEmpty }.joined(separator: "\n")
     }

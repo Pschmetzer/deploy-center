@@ -25,6 +25,19 @@ import Foundation
     Journal.trim(file, keep: 1, now: now)
     expect("archive: appended, nothing lost", read(archive) + read(file), text(lines))
 
+    expect("archive: listed beside the journal", Journal.archives(beside: file).map(\.lastPathComponent), ["journal-archive-2026-11.jsonl"])
+    // An entry that moved to an archive is still part of the history, once.
+    let old = JournalEntry(at: Date(timeIntervalSince1970: 1_000), platform: "vercel", name: "archived-only", result: "live", seconds: nil, detail: nil)
+    let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601
+    if let data = try? enc.encode(old) {
+        let line = String(decoding: data, as: UTF8.self)
+        let real = Journal.archiveURL(beside: Journal.url, now: now)
+        try? fm.createDirectory(at: Journal.dir, withIntermediateDirectories: true)
+        try? (line + "\n" + line + "\n").write(to: real, atomically: true, encoding: .utf8)
+        expect("archive: read with the history, no duplicate", Journal.load(limit: .max).filter { $0.name == "archived-only" }.count, 1)
+        try? fm.removeItem(at: real)
+    }
+
     // The archive cannot be written: the journal stays whole.
     try? text(lines).write(to: file, atomically: true, encoding: .utf8)
     try? fm.removeItem(at: archive)

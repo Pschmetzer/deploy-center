@@ -154,13 +154,13 @@ hasnt "observer: limit list only reads" "$o" "Observer mode"
 expect "observer: limit list ends well" "${o##*$'\n'}" "rc=0"
 # Every command of the dispatcher and of lib/x-*.sh is named here: a new one has to be sorted in. A command that changes
 # something on a platform or GitHub, or opens what was closed for starts, belongs in the guard (and in the list above).
-writes="autodeploy autofix autoship cancel check deploy deploy-at deploy-changed freeze guard limit nightly rollback scan unlock verify vercel render hook config jobs speed"
+writes="autodeploy autofix autoship cancel check deploy deploy-at deploy-changed freeze guard limit nightly rollback scan unlock verify vercel render hook config jobs speed codex"
 reads="agenda ai after-hours ack badge besttime budget buildtimes bursts by-platform calendar certs changed changelog checklist ci claim clean compare control cost creds
   costs desktop-sessions details diff digest disk doctor domains env-check env-diff exit-codes explain export failing flaky forecast github-budget gitlab group handover health heatmap history hooks
   idle ignore journal journal-check ledger lint list local-sessions lock logs merges metrics more morning evening note notes now oncall open outages overdue owners pairs perf plan preview prepare
   price prs prs-usage quiet-days readonly recovery report repos risk rules schedule secrets sessions settings shipped shortcuts simulate slo slowbuilds snooze status streak stranded tasks team
   team-budget timeline tips trend triggers unignore update waiting watch weeks whatsnew when where window worktree-deps zones completion providers self-update
-  why pin setup eta since repo-match star preview-links wrapped stale-previews review-queue env-age domains-expiry is-live dora"
+  why pin setup eta since repo-match star preview-links wrapped stale-previews review-queue env-age domains-expiry is-live dora pr-lead cost-per-pr"
 # every label of a case line ("lock "*|"unlock "*), not only the first
 names="$( { grep -E '^  "[a-z]' deploys | sed 's/).*//' | grep -oE '"[a-z][a-z-]*[ "*]' | sed 's/^"//; s/.$//'; sed -n 's/^# x-command: \([a-z][a-z-]*\).*/\1/p' lib/x-*.sh; } | sort -u)"
 unsorted=""

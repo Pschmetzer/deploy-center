@@ -76,7 +76,8 @@ struct DeploySnapshot: Codable, Equatable {
         }
         /// Deploys that ended today (the journal); the running ones are `building` of the snapshot.
         struct Deploys: Codable, Equatable { let live: Int; let failed: Int }
-        struct PRs: Codable, Equatable { let mergedToday: Int; let conflicts: Int }
+        /// `partial`: one owner could not be read, so the numbers may be low (nil from older apps).
+        struct PRs: Codable, Equatable { let mergedToday: Int; let conflicts: Int; var partial: Bool? = nil }
         /// The load guard: "green", "yellow" or "red", and the free memory in whole GB. The rest is for the
         /// "Mac load" widget; nil from older apps and whenever it is not known.
         struct Mac: Codable, Equatable {

@@ -44,6 +44,20 @@ struct FailuresIntent: AppIntent {
     }
 }
 
+struct LiveTodayIntent: AppIntent {
+    static let title: LocalizedStringResource = "Live today"
+    static let description = IntentDescription("Which projects went live today, from the state Deploy Center read last.")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let text = await MainActor.run {
+            guard let l = Spoken.last() else { return L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.") }
+            return Spoken.liveToday(l.projects, hideNames: PhoneStore.lockOnOpen) + Spoken.age(l.at)
+        }
+        return .result(dialog: IntentDialog(stringLiteral: text))
+    }
+}
+
 /// A project as Shortcuts and Siri know it: from the last state read. With "Unlock on open" none is offered (the names stay behind the lock).
 struct ProjectEntity: AppEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Project"
@@ -108,6 +122,8 @@ struct DeployCenterShortcuts: AppShortcutsProvider {
                     shortTitle: "What waits", systemImageName: "clock")
         AppShortcut(intent: FailuresIntent(), phrases: ["Failed deploys in \(.applicationName)", "What failed in \(.applicationName)"],
                     shortTitle: "Failed deploys", systemImageName: "exclamationmark.triangle")
+        AppShortcut(intent: LiveTodayIntent(), phrases: ["What went live today in \(.applicationName)", "Live today in \(.applicationName)"],
+                    shortTitle: "Live today", systemImageName: "checkmark.circle")
         // With a project: "Open Atlas in Deploy Center" (also in Spotlight and the Shortcuts gallery). Nothing starts by itself.
         AppShortcut(intent: OpenProjectIntent(), phrases: ["Open \(\.$target) in \(.applicationName)", "Show \(\.$target) in \(.applicationName)"],
                     shortTitle: "Open a project", systemImageName: "folder")
