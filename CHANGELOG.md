@@ -3,6 +3,8 @@
 ## Unreleased
 
 - `deploys cache-check`: Cache-Control of the production pages and their scripts and style sheets, so a deploy reaches browsers at once; also the seventh check of `deploys site-check` and the app's "Site checks" card.
+- Website: a guide to `deploys page-weight`, how many bytes each production home page ships and when it grew, in English and German.
+- MCP: `deploys_link_check`, `deploys_mixed_content`, `deploys_page_weight` (never saves), `deploys_runtimes`, `deploys_vulns`, `deploys_deps_drift`, `deploys_eta`, `deploys_wrapped` and `deploys_since` (always peeks, so your mark stays), all read-only.
 - Website: a guide to rotating old keys with `deploys actions-secrets` and `deploys env-age`, in English and German.
 
 - `deploys cookie-check`: Secure, HttpOnly and SameSite of the cookies the production sites set (names only, never a value); also the sixth check of `deploys site-check` and the app's "Site checks" card.
