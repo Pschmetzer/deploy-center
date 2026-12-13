@@ -398,7 +398,7 @@ expect "open_prs_of: counts, drafts, bots" \
 expect "open_prs_of: 100 or more is marked partial" \
   "$(gh() { jq -nc '[range(100) | {draft:false, user:{type:"User"}}]'; }; open_prs_of acme/big "$op_out"; git_merge "$op_out" "$OPENS_JQ" | jq -c '.["acme/big"] | [.all, .partial]')" '[100,true]'
 expect "open_prs_of: gh failing records no count (not 0 open)" \
-  "$(gh() { return 1; }; open_prs_of acme/none "$op_out"; cat "$op_out/$(cache_name acme/none).json" 2>/dev/null | jq -s 'length')" "0"
+  "$(gh() { return 1; }; open_prs_of acme/none "$op_out"; git_merge "$op_out" "$OPENS_JQ" | jq -c '.["acme/none"] | [.all, (.error != null)]')" '[null,true]'
 expect "default_branch_of: GitHub's default branch" \
   "$(githost_of() { echo github; }; gh() { echo "$*" > "$tmp/db.args"; echo trunk; }; default_branch_of acme/web; grep -c '^api --cache 1h repos/acme/web --jq' "$tmp/db.args")" "$(printf 'trunk\n1')"
 expect "default_branch_of: gh failing is nothing, no error" "$(githost_of() { echo github; }; gh() { return 1; }; default_branch_of acme/web; echo "rc=$?")" "rc=0"
