@@ -4,8 +4,11 @@
 
 - Disk cleanup keeps more: scratch patterns with spaces are never split, scratch folders with open work, a stash or a `.env` anywhere inside stay, `dist`/`build`/`out`/`target` are only dropped next to a file that builds them, tags are compared by object, notes and reflog-only commits are bundled, idle folders check every nested repository, git repacking keeps unreachable objects and sharing history stops the lender from pruning.
 
+- `deploys list --repo <owner/repo>`: the projects that deploy from that repository.
+- `deploys open <project> --repo`: the page of the repository the project deploys from.
 - Disk cleanup no longer loses work in Claude worktrees: ignored files are copied before anything changes, changes come back when the removal fails, the shared stash list is not touched by position, a failing `lsof`, a broken session file, an open session or a fresh change deep inside keeps the worktree, and sizes add up over every `du` run.
 
+- `deploys logs <project> --grep <text>`: only the log lines with that text.
 - `deploys history <project> --failed`: only the failed deploys.
 - Website: the German home page `/de/` is now a full translation of the English one (all sections, FAQ, table, JSON-LD), linked to it with hreflang and a language link in both navigation bars; the animation and copy buttons speak German there.
 - CLI: `deploys shortcuts [<word>]` prints the Mac app's keyboard shortcuts per window, read from the list behind ⌘/.

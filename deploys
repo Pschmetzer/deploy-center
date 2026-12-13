@@ -40,6 +40,7 @@
 #   deploys watch <p> [<id>] [--preview] [--timeout 30m]   follow a deploy until it is live or failed
 #     [--and <p2>]...                         several at once, each line starting with its project
 #   deploys logs <project> [lines] [--id <d>] the end of the newest build log (or of deploy <d>), keys masked
+#     [--grep <text>]                       only the lines with that text (case does not count); exit 1: none
 #     [--runtime]                             the running service's log instead (providers with runtimeLogs)
 #     [--follow]                              read it again every few seconds, print what is new, until the build ends
 #   deploys history <p> [n] [--failed] [--json]   the last n deploys (default 10); --failed: only the failed ones among them
@@ -48,7 +49,7 @@
 #   deploys compare <A> <B> [--json]          two projects side by side: branch, live commit, state, age (read only)
 #   deploys waiting [--out <file>]            all that is merged but not live as one Markdown report (riskiest first)
 #   deploys notes <project> [--json]          the same as release notes (Markdown; --json: author as a field)
-#   deploys open <project> [--dashboard] [--print]   the site, or its page at the platform (--print: only the address)
+#   deploys open <p> [--dashboard|--repo] [--print]   the site, its page at the platform or its repository (--print: the address)
 #   deploys ignore <p> [--undo] | --list      leave a project out of changed and deploy-changed
 #   deploys snooze <p> <2d|6h|30m> | --undo   the same for a while; it comes back by itself (--list)
 #   deploys certs [--days 14] [--json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
@@ -61,7 +62,7 @@
 #   deploys prepare on [HH:MM] [--when-green] [--no-freeze] [--yes] | off | status | show | run   a morning job that gets a deploy ready; it starts only with --yes stored
 #   deploys creds [--max-age 90] [--json]     where each platform's key comes from, if it works, how old a keychain key is
 #   deploys idle [--days 90] [--json]         projects with no deploy for N days (candidates to pause)
-#   deploys list [--platform <p>] [--auto|--manual] [--format tsv] [--json]   every project on every provider that is on, with its platform
+#   deploys list [--platform <p>] [--auto|--manual] [--repo <o/r>] [--format tsv] [--json]   every project of every platform that is on
 #
 #   deploys verify <p> [--path /health]       after a deploy: ask the site 3 times; on 5xx or no answer
 #     [--rollback-after 10] [--no-rollback] [--watch-timeout 30m]   count down, then roll back (Ctrl-C stops it)
@@ -2998,7 +2999,7 @@ usage_if_short() {  # `deploy --force web`: the word after --force is the reason
 case "${1:-} ${2:-}" in
   "watch "*)       usage_if_short $# 2 "watch <project>" ;;
   "logs "*)        usage_if_short $# 2 "logs <project> [lines] [--id <deploy>] [--follow]" ;;
-  "open "*)        usage_if_short $# 2 "open <project> [--dashboard] [--print]" ;;
+  "open "*)        usage_if_short $# 2 "open <project> [--dashboard|--repo] [--print]" ;;
   "explain "*)     usage_if_short $# 2 "explain <project>" ;;
   "diff "*)        usage_if_short $# 2 "diff <project>" ;;
   "notes "*)       usage_if_short $# 2 "notes <project>" ;;
@@ -3634,10 +3635,11 @@ case "${1:-} ${2:-}" in
     # Always masked (keys, tokens, passwords, email addresses), like everything that leaves through
     # autofix and ai: the log goes to terminals, the app, the MCP server and from there to models.
     # --masked is still taken (it is what callers of older versions ask for).
-    p="${2:?project}"; n=80; did=""; rt=""; follow=""; shift 2
-    while [ $# -gt 0 ]; do case "$1" in --id) did="${2:?Usage: deploys logs <project> [lines] [--id <deploy>] [--runtime] [--follow]}"; shift;; --runtime) rt=1;; -f|--follow) follow=1;; --masked) ;; ''|*[!0-9]*) die "Unknown option $1";; *) n="$1";; esac; shift; done
+    p="${2:?project}"; n=80; did=""; rt=""; follow=""; lgrep=""; shift 2
+    while [ $# -gt 0 ]; do case "$1" in --id) did="${2:?Usage: deploys logs <project> [lines] [--id <deploy>] [--runtime] [--follow]}"; shift;; --runtime) rt=1;; -f|--follow) follow=1;; --grep) lgrep="${2:-}"; [ -n "$lgrep" ] || die "--grep takes a text"; shift;; --masked) ;; ''|*[!0-9]*) die "Unknown option $1";; *) n="$1";; esac; shift; done
     # 0 lines is no log at all, not the whole one (jq's .[-0:] is the whole array).
     [ "$n" -ge 1 ] || die "lines must be 1 or more"
+    [ -z "$lgrep" ] || [ -z "$follow" ] || die "--grep searches what is there now, not with --follow"
     resolve "$p"; need_cap "$PLAT" logs "read build logs"
     if [ -n "$rt" ]; then
       [ -z "$did" ] || die "--runtime is the running service's log; --id is for a build log"
@@ -3669,14 +3671,21 @@ case "${1:-} ${2:-}" in
     # The exit code of the read, not of the mask: a log that could not be read stays an error.
     lt="$(mktemp)"; lrc=0; ( "${PLAT}_logs" "$PID" "$n" "$did" ) > "$lt" || lrc=$?
     trap_fn exit_rm "$lt"
-    log_clean "$lt"; af_mask < "$lt"; rm -f "$lt"; exit "$lrc" ;;
+    log_clean "$lt"
+    if [ -z "$lgrep" ]; then af_mask < "$lt"; rm -f "$lt"; exit "$lrc"; fi
+    # Searched after masking, so a search cannot tell what a hidden key says. Exit 1: no line matched.
+    found="$(af_mask < "$lt" | grep -iF -e "$lgrep")" || found=""; rm -f "$lt"
+    [ -n "$found" ] || { echo "No line with \"$lgrep\"." >&2; exit 1; }
+    printf '%s\n' "$found"; exit "$lrc" ;;
 
   "open "*)
     # The site, or with --dashboard the project's page at its platform.
-    p="${2:?project}"; odash=""; oprint=""
-    for a in "${@:3}"; do case "$a" in --dashboard) odash=--dashboard;; --print) oprint=1;; *) die "Unknown option $a. Usage: deploys open <project> [--dashboard] [--print]";; esac; done
+    p="${2:?project}"; odash=""; oprint=""; orepo=""
+    for a in "${@:3}"; do case "$a" in --dashboard) odash=--dashboard;; --print) oprint=1;; --repo) orepo=1;; *) die "Unknown option $a. Usage: deploys open <project> [--dashboard|--repo] [--print]";; esac; done
+    [ -z "$orepo" ] || [ -z "$odash" ] || die "Give --dashboard or --repo, not both"
     resolve "$p"
-    url="$("${PLAT}_url" "$PID" ${odash:+"$odash"})"
+    if [ -n "$orepo" ]; then url="$(project_repo_url "$PLAT" "$PID" "$PNAME")" || exit 1
+    else url="$("${PLAT}_url" "$PID" ${odash:+"$odash"})"; fi
     [ -n "$url" ] || die "No address known for $p"
     # The address comes from a platform's answer: only a web address is opened, never file:// or
     # an app's own scheme (open would start whatever handles it).
@@ -4587,19 +4596,20 @@ case "${1:-} ${2:-}" in
   "list "*)
     # Every project on every provider that is on and set up, each with its platform.
     # --platform <p>, --auto (a push builds by itself) or --manual narrow it.
-    lplat=""; lauto=""; lfmt=table; shift
+    lplat=""; lauto=""; lrepo=""; lfmt=table; shift
     while [ $# -gt 0 ]; do
       case "$1" in
         --platform) is_provider "${2:-}" || die "--platform: \"${2:-}\" is not a platform here (deploys providers)"; lplat="$2"; shift ;;
+        --repo) lrepo="${2:-}"; case "$lrepo" in */*) ;; *) die "--repo takes owner/name" ;; esac; shift ;;
         --auto) lauto=auto ;;
         --manual) lauto=manual ;;
         --format) case "${2:-}" in tsv|table) lfmt="$2" ;; json) json=1 ;; *) die "--format takes tsv, table or json" ;; esac; shift ;;
-        *) die "Unknown option $1. Usage: deploys list [--platform <p>] [--auto|--manual] [--format tsv|table|json] [--json]" ;;
+        *) die "Unknown option $1. Usage: deploys list [--platform <p>] [--auto|--manual] [--repo <owner/repo>] [--format tsv|table|json] [--json]" ;;
       esac
       shift
     done
     rc=0; all="$(all_json)" || rc=$?
-    all="$(echo "$all" | jq -c --arg p "$lplat" --arg a "$lauto" 'map(select(($p == "" or .platform == $p) and ($a == "" or (($a == "auto") == (.auto == true)))))')"
+    all="$(echo "$all" | jq -c --arg p "$lplat" --arg a "$lauto" --arg r "$lrepo" 'map(select(($p == "" or .platform == $p) and ($a == "" or (($a == "auto") == (.auto == true))) and ($r == "" or ((.repo // "") | ascii_downcase) == ($r | ascii_downcase))))')"
     if [ "$json" = 1 ]; then echo "$all"; exit "$rc"; fi
     if [ "$lfmt" = tsv ]; then   # for scripts without jq: no header, tabs, one project per line
       echo "$all" | jq -r '.[] | [.platform, .name, (if .auto then "auto" else "manual" end), (.lastState // "-")] | @tsv'; exit "$rc"
