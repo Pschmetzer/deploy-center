@@ -1063,6 +1063,48 @@ FOOTER_GUIDES = [
     ("/vercel-build-cost-calculator/", "Build cost calculator"),
     ("/blog/ai-coding-agents-build-bill/", "AI coding agents and your build bill"),
 ]
+# The German twin of a footer guide, where there is one: the footer of the pages under site/de/ links it in German.
+FOOTER_GUIDES_DE = {
+    "/guides/disable-vercel-auto-deploy/": ("/de/anleitungen/vercel-auto-deploy-abschalten/", "Vercel-Auto-Deploy abschalten"),
+    "/guides/stop-vercel-building-every-push/": ("/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/", "Vercel nicht bei jedem Push bauen"),
+    "/guides/render-auto-deploy-off/": ("/de/anleitungen/render-auto-deploy-abschalten/", "Render-Auto-Deploy abschalten"),
+    "/guides/netlify-stop-builds/": ("/de/anleitungen/netlify-builds-stoppen/", "Netlify-Builds stoppen"),
+    "/guides/vercel-build-minutes-and-build-queue/": ("/de/anleitungen/vercel-build-minuten-und-build-warteschlange/", "Vercel-Build-Minuten und Build-Warteschlange"),
+    "/guides/deploy-to-vercel-from-github-actions/": ("/de/anleitungen/vercel-aus-github-actions-deployen/", "Aus GitHub Actions auf Vercel deployen"),
+    "/guides/skip-vercel-previews-for-bots-and-agents/": ("/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/", "Vercel-Vorschauen für Bots überspringen"),
+    "/guides/cloudflare-pages-stop-builds/": ("/de/anleitungen/cloudflare-pages-builds-stoppen/", "Cloudflare-Pages-Builds stoppen"),
+    "/guides/aws-amplify-disable-auto-build/": ("/de/anleitungen/aws-amplify-auto-build-abschalten/", "AWS Amplify Auto-Build abschalten"),
+    "/guides/digitalocean-app-platform-deploy-on-push/": ("/de/anleitungen/digitalocean-app-platform-builds-stoppen/", "DigitalOcean-App-Platform-Builds stoppen"),
+    "/guides/coolify-auto-deploy-off/": ("/de/anleitungen/coolify-auto-deploy-aus/", "Coolify: Auto Deploy aus"),
+    "/guides/roll-back-vercel-render-deployment/": ("/de/anleitungen/deploy-zurueckrollen-vercel-render/", "Deploy bei Vercel oder Render zurückrollen"),
+    "/guides/reduce-vercel-costs/": ("/de/anleitungen/vercel-kosten-senken/", "Vercel-Kosten senken"),
+    "/guides/auto-fix-failed-vercel-builds-with-claude/": ("/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/", "Fehlgeschlagene Builds mit Claude fixen"),
+    "/guides/deploy-hooks/": ("/de/anleitungen/deploy-hooks-fuer-jeden-hoster/", "Deploy-Hooks für jeden Hoster"),
+    "/vercel-build-cost-calculator/": ("/de/vercel-build-kosten-rechner/", "Build-Kosten-Rechner"),
+}
+FOOTER_DE_RE = re.compile(r'<footer class="site"(?: lang="en")?><div class="wrap">\n  <div class="cols">\n    <div><h2>(?:Guides|Anleitungen)</h2>.*?</div></footer>', re.S)
+
+
+def footer_de():
+    """The footer of the hand-written German pages: German twins first, then the guides that exist in English only."""
+    de = [FOOTER_GUIDES_DE[h] for h, _ in FOOTER_GUIDES if h in FOOTER_GUIDES_DE]
+    en = [(h, label) for h, label in FOOTER_GUIDES if h not in FOOTER_GUIDES_DE]
+    items = "".join(f'\n      <li><a href="{h}">{html.escape(label)}</a></li>' for h, label in de)
+    items += '\n      <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>'
+    items += "".join(f'\n      <li><a href="{h}" lang="en">{html.escape(label)}</a></li>' for h, label in en)
+    return ('<footer class="site"><div class="wrap">\n  <div class="cols">\n    <div><h2>Anleitungen</h2><ul>' + items +
+            '\n    </ul></div>\n    <div><h2>Deploy Center</h2><ul>\n      <li><a href="/de/">Startseite</a></li>'
+            '\n      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>'
+            '\n      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>'
+            '\n      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>'
+            '\n      <li><a href="/llms.txt">llms.txt</a></li>\n    </ul></div>'
+            '\n    <div><h2>Rechtliches</h2><ul>\n      <li><a href="/impressum.html">Impressum</a></li>'
+            '\n      <li><a href="/datenschutz.html">Datenschutz</a></li>\n    </ul></div>\n  </div>'
+            '\n  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, '
+            'Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>'
+            '\n</div></footer>')
+
+
 FOOTER_GUIDES_RE = re.compile(r"(<div><h2>Guides</h2><ul>)(.*?)(\n *</ul></div>)", re.S)
 
 
@@ -1154,7 +1196,11 @@ def sync_footer_guides():
                 continue
             path = os.path.join(dirpath, name)
             text = open(path, encoding="utf-8").read()
-            new = FOOTER_GUIDES_RE.sub(lambda m: m.group(1) + items + m.group(3), text)
+            if os.path.relpath(path, SITE).startswith("de" + os.sep):
+                # A German page gets the German footer (an English one from an older copy is replaced too)
+                new = FOOTER_DE_RE.sub(lambda m: footer_de(), text)
+            else:
+                new = FOOTER_GUIDES_RE.sub(lambda m: m.group(1) + items + m.group(3), text)
             if new != text:
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(new)

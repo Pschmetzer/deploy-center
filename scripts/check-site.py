@@ -153,6 +153,8 @@ for p, pg in pages.items():
             problems.append(f"{rel(p)}: invalid JSON-LD: {e}")
     if not pg.lang:
         problems.append(f"{rel(p)}: no <html lang>")
+    elif pg.lang == "de" and '<footer class="site" lang="en">' in open(p, encoding="utf-8").read():
+        problems.append(f"{rel(p)}: German page with the English footer (run scripts/build-docs.py)")
     # Content-Security-Policy: present, allows exactly the inline scripts there are (by hash), and the
     # page has no inline style or handler that the policy would block (run scripts/build-docs.py to refresh)
     if not ENFORCE_CSP:
