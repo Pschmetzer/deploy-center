@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docs: the search page lists every operator (`is:running`, `is:stale`, `is:migration`, `is:pinned`, `is:auto`, `has:note`, `color:`, `branch:`, `pr:`), quoted phrases and the typo hint.
 - Raycast "Repo Checks" and VS Code "Check the Repos": the seven repo checks in one run (`deploys repo-check`), copied as Markdown.
 - `deploys repo-check` in MCP (`deploys_repo_check`, read-only) and the GitHub repo security guide.
 - Website: the home page lists the repo security checks (workflows, branch protection, scanning alerts, bot pull requests, repo hygiene).
