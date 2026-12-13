@@ -1601,7 +1601,7 @@ struct ContentView: View {
             // Nothing waits here, but maybe on another tab: say where, instead of "everything is live".
             let elsewhere = appliedSearch.isEmpty ? providers.compactMap(\.platform).filter { !scopes.contains($0) && store.changedCount($0) > 0 } : []
             let hiddenHits = appliedSearch.isEmpty ? 0 : inScope.filter { store.isHidden($0)
-                && Row.matches(Demo.on ? Demo.mask($0.name) : $0.name, SearchQuery(appliedSearch).text) }.count
+                && { name in SearchQuery(appliedSearch).terms.allSatisfy { Row.matches(name, $0) } }(Demo.on ? Demo.mask($0.name) : $0.name) }.count
             VStack(spacing: 8) {
                 Image(systemName: !appliedSearch.isEmpty ? "magnifyingglass" : elsewhere.isEmpty ? "checkmark.seal.fill" : "checkmark.circle").font(.system(size: 34)).accessibilityHidden(true)
                     .foregroundStyle(appliedSearch.isEmpty && elsewhere.isEmpty ? Color.good : .secondary)
@@ -1939,17 +1939,28 @@ struct ContentView: View {
 
     /// Searches kept by the person (one per line), e.g. `is:failed host:render`. Only text; nothing runs.
     @AppStorage("savedSearches") private var savedSearchesRaw = ""
+    @State private var savedCounts = SavedCounts()
     private var savedSearches: [String] { SavedSearches.parse(savedSearchesRaw) }
 
     @ViewBuilder private var savedSearchItems: some View {
         let current = search.trimmingCharacters(in: .whitespaces)
         if !current.isEmpty && !savedSearches.contains(current) {
-            Button(L("Save this search", "Diese Suche speichern")) { savedSearchesRaw = SavedSearches.adding(current, to: savedSearchesRaw) }
+            Button(L("Save this search", "Diese Suche speichern")) {
+                let before = savedSearchesRaw, full = savedSearches.count >= SavedSearches.limit
+                savedSearchesRaw = SavedSearches.adding(current, to: before)
+                guard full else { return }
+                store.show(Store.Toast(text: L("The oldest saved search was dropped", "Die älteste gespeicherte Suche ist herausgefallen"), ok: true,
+                                       undoLabel: L("Undo", "Rückgängig"), undo: { savedSearchesRaw = before }))
+            }
         }
         // Each with how many rows it would show now (IDEEN-21 9), with "Changed only" as it is.
         let base = scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) && (!onlyChanged || $0.hasNewCommits) }
+        // Counted once per state of the list, not on every redraw (and twice under ViewThatFits).
+        let counts = savedCounts.counts(savedSearches, key: "\(store.itemsVersion)|\(onlyChanged)|\(showsAll)|\(scopes)|\(store.hidden.count)|\(Demo.on)") {
+            SearchFilter.count(base, query: $0, note: { store.note($0) })
+        }
         ForEach(savedSearches, id: \.self) { q in
-            Button(SearchFilter.title(q, count: SearchFilter.count(base, query: q, note: { store.note($0) }))) { search = q }
+            Button(SearchFilter.title(q, count: counts[q] ?? 0)) { search = q }
         }
         if !savedSearches.isEmpty {
             Divider()

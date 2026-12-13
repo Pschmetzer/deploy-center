@@ -10,12 +10,15 @@ import Network
 final class Store: ObservableObject {
     @Published var items: [Platform: [Item]] = [.vercel: [], .render: []] {
         didSet {
+            itemsVersion &+= 1
             waitingCache = [:]; queueTextCache = [:]; allItemsCache = Platform.allCases.flatMap { items[$0] ?? [] }
             // Rows unloaded (provider off): keep the last ticks now, an empty list is never saved.
             for p in Platform.allCases where (items[p] ?? []).isEmpty { SelectionMemory.save(p, rows: oldValue[p] ?? []) }
             scheduleSelectionSave()
         }
     }
+    /// Counts the changes of `items`, for caches in views.
+    private(set) var itemsVersion = 0
     /// `allItems`, rebuilt once per change of `items` instead of on every read.
     private var allItemsCache: [Item] = []
     private var selectionSaveTask: Task<Void, Never>?

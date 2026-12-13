@@ -256,7 +256,11 @@ struct CommandPalette: View {
         commands = PaletteCommands.all(store)
         reorder()
     }
-    private func reorder() { ordered = Self.order(commands, query: query, recent: PaletteCommands.recent) }
+    @discardableResult private func reorder() -> Int {
+        let o = Self.order(commands, query: query, recent: PaletteCommands.recent)
+        ordered = o
+        return o.total
+    }
 
     var body: some View {
         let o = ordered
@@ -306,6 +310,8 @@ struct CommandPalette: View {
                             if n == 0 && recent > 0 { header(L("Recent", "Zuletzt")) }
                             if n == recent && recent > 0 { header(L("All", "Alle")) }
                             row(cmd, selected: cmd.id == current?.id).id(cmd.id)
+                                // Return runs what the pointer is on.
+                                .onHover { if $0 { selection = cmd.id } }
                         }
                         if more > 0 {
                             Text(L("\(more) more – type to narrow down", "\(more) weitere – tippen, um einzugrenzen"))
@@ -343,10 +349,9 @@ struct CommandPalette: View {
         }
         .onDisappear { if let monitor { NSEvent.removeMonitor(monitor) }; monitor = nil }
         .onChange(of: query) { _, q in
-            reorder(); selection = results.first?.id
+            let n = reorder(); selection = results.first?.id
             // Said aloud: the list changes under the field, where VoiceOver would not notice.
             if !q.trimmingCharacters(in: .whitespaces).isEmpty {
-                let n = Self.order(commands, query: q, recent: PaletteCommands.recent).total
                 NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
                                      userInfo: [.announcement: n == 0 ? L("No results", "Keine Treffer") : L("\(n) results", "\(n) Treffer"),
                                                 .priority: NSAccessibilityPriorityLevel.low.rawValue])

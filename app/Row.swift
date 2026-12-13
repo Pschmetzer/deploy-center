@@ -62,7 +62,9 @@ struct Row: View {
     /// The part of a text that matches the search, marked.
     private func highlighted(_ text: String) -> AttributedString {
         var a = AttributedString(text)
-        guard !search.isEmpty, let r = a.range(of: search, options: Self.matchOptions) else { return a }
+        // The whole text first; with several words, the first one found here.
+        guard !search.isEmpty, let r = a.range(of: search, options: Self.matchOptions)
+            ?? search.split(separator: " ").lazy.compactMap({ a.range(of: $0, options: Self.matchOptions) }).first else { return a }
         a[r].backgroundColor = .yellow.opacity(0.35)
         return a
     }
