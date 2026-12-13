@@ -342,7 +342,7 @@ rm -f "$DEPLOYS_CONFIG/cloudflare.json.bak"
 # --- cancel asks no API for its dashboard link (IDEAS 21) ---
 routes
 out="$(CLOUDFLARE_ACCOUNT_ID='' cf cancel site d-1 2>&1)"
-expect "cancel: no API call, the dashboard picks the account" "$(calls GET):$(case "$out" in *'?to=/:account/pages/view/site'*) echo link;; esac)" "0:link"
+expect "cancel: no API call, the dashboard picks the account" "$(calls GET):$(case "$out" in (*'?to=/:account/pages/view/site'*) echo link;; esac)" "0:link"
 
 # --- doctor follows the per-project self-tests that still count (IDEAS 22) ---
 routes "GET /user/tokens/verify token-active.json"

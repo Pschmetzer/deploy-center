@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find stale branches to delete, across repos · Deploy Center</title>
+<meta name="description" content="Find the branches in your repos that are merged or untouched for 90 days, merged first, leaving out default, protected and open pull request branches.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/find-stale-branches-to-delete/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/find-stale-branches-to-delete/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/alte-branches-zum-loeschen-finden/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/find-stale-branches-to-delete/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-13">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Find stale branches to delete, across repos · Deploy Center">
+<meta property="og:description" content="Find the branches in your repos that are merged or untouched for 90 days, merged first, leaving out default, protected and open pull request branches.">
+<meta property="og:url" content="https://deploycenter.app/guides/find-stale-branches-to-delete/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Find stale branches to delete, across repos · Deploy Center">
+<meta name="twitter:description" content="Find the branches in your repos that are merged or untouched for 90 days, merged first, leaving out default, protected and open pull request branches.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Find stale branches to delete, across repos",
+  "description": "Find the branches in your repos that are merged or untouched for 90 days, merged first, leaving out default, protected and open pull request branches.",
+  "url": "https://deploycenter.app/guides/find-stale-branches-to-delete/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/find-stale-branches-to-delete/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-13",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does deploys stale-branches delete branches?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It reads and lists. Deleting is yours, on GitHub or with git push origin --delete."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "What does it need?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "The GitHub command line gh, logged in with access to the repos."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Why is a branch with an open pull request missing?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Branches with an open pull request are in use, so they are left out, as are the default branch and protected branches."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Why is a squash-merged branch shown as not merged?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "A squash merge makes a new commit, so the branch's own commits never reach the default branch. Check the pull request: if it was merged, the branch can go."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Stale branches",
+    "item": "https://deploycenter.app/guides/find-stale-branches-to-delete/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Find stale branches to delete, across repos",
+  "description": "Find the branches in your repos that are merged or untouched for 90 days, merged first, leaving out default, protected and open pull request branches.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "1. Run it",
+    "url": "https://deploycenter.app/guides/find-stale-branches-to-delete/#run"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "2. How it decides",
+    "url": "https://deploycenter.app/guides/find-stale-branches-to-delete/#count"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "3. Delete them yourself",
+    "url": "https://deploycenter.app/guides/find-stale-branches-to-delete/#del"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "4. In the Mac app and for agents",
+    "url": "https://deploycenter.app/guides/find-stale-branches-to-delete/#app"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Find stale branches to delete, across repos</h1>
+<p class="answer"><code>deploys stale-branches</code> compares every branch of your projects' repos with the default branch. It lists the ones that are merged (no commit the default branch lacks) and the ones whose last commit is older than 90 days, merged first. The default branch, protected branches and branches with an open pull request are left out. It deletes nothing.</p>
+<p class="meta">Last updated <time datetime="2026-12-13">13 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/alte-branches-zum-loeschen-finden/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="run">1. Run it</h2>
+<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys stale-branches
+deploys stale-branches --days 180
+deploys stale-branches --repo acme/shop
+deploys stale-branches --markdown     # a checklist for an issue
+deploys stale-branches --json</code></pre>
+<p>The answer looks like this (made-up repos and branches):</p>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">Branches to clean up: 3 merged, 2 untouched for 90 days or more
+  acme/shop  (default main)
+    fix/cart-rounding  merged, last commit 41 days ago
+    feat/new-checkout  merged, last commit 12 days ago
+    try/redis-cache  6 commits not merged, last commit 203 days ago
+    https://github.com/acme/shop/branches/stale
+  acme/docs  (default main)
+    docs/old-api  merged, last commit 95 days ago
+    spike/search  2 commits not merged, last commit 130 days ago
+    https://github.com/acme/docs/branches/stale
+Nothing was deleted; delete on GitHub or with git push origin --delete &lt;branch&gt;.</code></pre>
+<h2 id="count">2. How it decides</h2>
+<p>For each GitHub repo of your projects, or each <code>--repo</code> you name, it reads the branches with <code>gh</code> (up to 300) and compares each with the default branch.</p>
+<ul>
+<li><b>Merged</b>: the branch has no commit the default branch lacks. A squash-merged branch is not merged by this measure, since its own commits never reach the default branch; it shows up once it is old.</li>
+<li><b>Stale</b>: its last commit is older than <code>--days</code> (90), with commits that were never merged. Look before you delete: it may hold work someone wants back.</li>
+</ul>
+<p>A comparison is kept in <code>stale-branches-cache.json</code> for as long as the branch points at the same commit, so the next run is quick.</p>
+<h2 id="del">3. Delete them yourself</h2>
+<p>Deploy Center never deletes a branch. Delete on GitHub's own list (the link under each repo) or in the terminal:</p>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">git push origin --delete fix/cart-rounding</code></pre>
+<p>GitHub can delete the branch of a merged pull request by itself: Settings → General → "Automatically delete head branches". Old preview deploys of deleted branches are covered in <a href="/guides/preview-links-for-pull-requests/">preview links for pull requests</a>.</p>
+<h2 id="app">4. In the Mac app and for agents</h2>
+<p>In the Mac app, the command palette has "Copy branches to clean up (Markdown)". An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_stale_branches</code>; it can list, never delete.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Does deploys stale-branches delete branches?</summary><p>No. It reads and lists. Deleting is yours, on GitHub or with <code>git push origin --delete</code>.</p></details>
+  <details><summary>What does it need?</summary><p>The GitHub command line <code>gh</code>, logged in with access to the repos.</p></details>
+  <details><summary>Why is a branch with an open pull request missing?</summary><p>Branches with an open pull request are in use, so they are left out, as are the default branch and protected branches.</p></details>
+  <details><summary>Why is a squash-merged branch shown as not merged?</summary><p>A squash merge makes a new commit, so the branch's own commits never reach the default branch. Check the pull request: if it was merged, the branch can go.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/preview-links-for-pull-requests/">Preview links for pull requests</a></li>
+  <li><a href="/guides/find-projects-nobody-deploys/">Find projects nobody deploys</a></li>
+  <li><a href="/guides/flaky-and-red-github-actions-workflows/">Flaky and red GitHub Actions workflows</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

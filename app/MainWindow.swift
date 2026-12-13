@@ -194,14 +194,19 @@ struct ContentView: View {
                                     "\(waiting) \(waiting == 1 ? "Commit wartet" : "Commits warten")")
     }
 
-    /// "35" projects, or "35 · 9" when 9 of them have changes waiting.
+    private func searchMarks(_ i: Item, _ journal: [JournalEntry]) -> SearchFilter.Marks {
+        .init(pinned: store.isPinned(i), color: store.projectColor(i),
+              shipped: journal.isEmpty ? [] : Shipped.entries(i, in: journal, limit: .max).flatMap { ($0.prs ?? []).map(\.n) })
+    }
+
+    /// The tab's badge: only what waits (the totals are in the tooltip).
     private static func tabCount(_ store: Store, _ p: Platform) -> String {
         tabCountText(shown: (store.items[p] ?? []).filter { !store.isHidden($0) }.count, waiting: changedShown(store, p))
     }
 
     /// Only shown projects count, so both numbers measure the same rows.
     static func tabCountText(shown: Int, waiting: Int) -> String {
-        waiting > 0 ? "\(shown) · " + L("\(waiting) waiting", "\(waiting) wartend") : "\(shown)"
+        waiting > 0 ? "\(waiting)" : ""
     }
 
     /// "All", or the provider's name.
@@ -269,7 +274,8 @@ struct ContentView: View {
             all = all.filter { $0.name == exact }
         } else if !appliedSearch.isEmpty {
             let q = SearchQuery(appliedSearch)
-            all = all.filter { SearchFilter.matches($0, q, note: store.note($0)) }
+            let journal = q.pr == nil ? [] : Journal.load(limit: 3000)
+            all = all.filter { SearchFilter.matches($0, q, note: store.note($0), marks: searchMarks($0, journal)) }
         }
         // Pinned first, then what waits to go live (most commits first), then the rest by name.
         let pins = all.filter { store.isPinned($0) }
@@ -580,6 +586,11 @@ struct ContentView: View {
                     a.isEligibleForHandoff = true; a.isEligibleForSearch = false
                 }
         }
+        .onChange(of: store.pendingAskDeploy?.id, initial: true) { _, _ in
+            guard let i = store.pendingAskDeploy else { return }
+            store.pendingAskDeploy = nil
+            askDeployItem = i
+        }
         .onChange(of: store.pendingDeploy?.id, initial: true) { _, _ in
             guard let i = store.pendingDeploy else { return }
             store.pendingDeploy = nil
@@ -686,6 +697,7 @@ struct ContentView: View {
                 } else { store.openSettings(.platforms) }
             case "shortcuts": showShortcuts = true
             case "journal": showJournal = true
+            case "messages": showMessages = true
             case "firstStart": showFirstStart = true
             case "sample": openWindow(id: "sample")
             default: break
@@ -786,7 +798,7 @@ struct ContentView: View {
                     .accessibilityLabel(L("Demo mode is on: names are replaced by stand-ins", "Demo-Modus ist an: Namen sind durch Platzhalter ersetzt"))
             }
 
-            MergesHeadline(store: store)   // "today N PRs merged · M live" (Shipped.swift)
+            MergesHeadline(store: store, showWaiting: { search = "is:waiting" })   // "today N PRs merged · M live" (Shipped.swift)
             SpeedBadge()   // the speed mode: its switch and throughput (Speed.swift)
             TextField(L("Search", "Suchen"), text: $search,
                       prompt: Text(L("Search – e.g. is:failed platform:render", "Suchen – z. B. is:failed platform:render")))
@@ -862,6 +874,8 @@ struct ContentView: View {
                     + (store.fromCache.contains(p) ? L(" (saved copy, not current)", " (gespeicherte Kopie, nicht aktuell)") : "")
             }
         }.joined(separator: "\n")
+            // Fewer refreshes on battery, in Low Power Mode or under load: said, not silent.
+            + (PollPace.now > 1 ? L("\nSaving power: refreshes less often", "\nStromsparen: seltener aktualisiert") : "")
     }
 
     /// No tabs for one provider, a segmented control for two or three, a menu from four on.
@@ -869,6 +883,7 @@ struct ContentView: View {
         let keys = ProviderTab.shortcuts(tabs).values.sorted()
         let hint = L("Projects · of them with changes waiting", "Projekte · davon mit wartenden Änderungen")
             + (keys.isEmpty ? "" : " (" + keys.map { "⌘\($0)" }.joined(separator: ", ") + ")")
+            + "\n" + providers.compactMap(\.platform).map { Self.tabLabel(store, $0) }.joined(separator: "\n")
         switch tabLayout {
         case .hidden:
             EmptyView()
@@ -1877,7 +1892,7 @@ struct ContentView: View {
         let base = scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) && (!onlyChanged || $0.hasNewCommits) }
         // Counted once per state of the list, not on every redraw (and twice under ViewThatFits).
         let counts = savedCounts.counts(savedSearches, key: "\(store.itemsVersion)|\(onlyChanged)|\(showsAll)|\(scopes)|\(store.hidden.count)|\(Demo.on)") {
-            SearchFilter.count(base, query: $0, note: { store.note($0) })
+            SearchFilter.count(base, query: $0, note: { store.note($0) }, marks: { searchMarks($0, []) })
         }
         ForEach(savedSearches, id: \.self) { q in
             Button(SearchFilter.title(q, count: counts[q] ?? 0)) { search = q }
@@ -1917,7 +1932,7 @@ struct ContentView: View {
             Button { toggleCollapsed(repo) } label: {
                 HStack(spacing: 4) {
                     Image(systemName: collapsed ? "chevron.right" : "chevron.down").font(.caption2).frame(width: 10)
-                    Text(Demo.mask(repo) + " · " + Self.repoSummary(items)).font(.caption.weight(.semibold))
+                    Text(Demo.mask(repo) + " · " + Self.repoSummary(items) + GroupAge.text(items)).font(.caption.weight(.semibold))
                 }
                 .foregroundStyle(.secondary)
             }
@@ -2160,13 +2175,17 @@ struct ContentView: View {
         let count = selectedAll.count
         let changedHere = scopes.map { Self.changedShown(store, $0) }.reduce(0, +)
         return HStack {
+            TickedCount(items: selectedAll, onRemove: { store.toggle($0.platform, $0.id) }) {
             Text(nothingConnected ? Connection.footerHint
                  : count == 0 && store.observer ? L("Observer mode: nothing is deployed from here", "Beobachter-Modus: von hier wird nichts deployt")
                  : count == 0 ? L("Tick the projects that should go live", "Projekte anhaken, die live gehen sollen")
                             : L("\(count) ticked", "\(count) angehakt"))
                 .foregroundStyle(.secondary)
                 .help(L("Shift-click ticks everything between the last tick and this one", "Mit ⇧-Klick wird alles zwischen dem letzten Haken und diesem angehakt"))
-            ClaudeAccountChip()
+            }
+            TickSetsMenu(selected: selectedAll, all: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) },
+                         onTick: { for i in $0 { store.toggle(i.platform, i.id) } })
+            QueueLeftNote(items: allItems, parallel: store.maxParallel, usual: { store.usualMinutes($0) })
             // Ticks out of sight go along with a deploy: say so, with a way back to them.
             let hiddenTicks = HiddenTicks.count(selected: selectedAll, visible: visible)
             if hiddenTicks > 0 {
@@ -2198,6 +2217,7 @@ struct ContentView: View {
                     .help(L("Ticked on another tab", "Auf einem anderen Tab angehakt"))
             }
             Spacer()
+            ClaudeAccountChip()
             if scopes.contains(where: { p in (store.items[p] ?? []).contains { $0.state.isActive } }) {
                 Button(L("Stop all …", "Alles abbrechen …"), role: .destructive) { confirmingStop = true }
                     .controlSize(.small).padding(.trailing, 8)   // apart from the buttons next to it
@@ -2298,6 +2318,11 @@ struct ContentView: View {
                     store.show(Store.Toast(text: L(plural(visible.count, "row", "rows") + " copied", plural(visible.count, "Zeile", "Zeilen") + " kopiert"), ok: true))
                 }
                 .disabled(visible.isEmpty)
+                Button(L("Copy as Markdown with pull request links", "Als Markdown mit Pull-Request-Links kopieren")) {
+                    Pasteboard.copy(ListMarkdown.textWithPRs(waitingRows))
+                    store.show(Store.Toast(text: L(plural(waitingRows.count, "project", "projects") + " copied", plural(waitingRows.count, "Projekt", "Projekte") + " kopiert"), ok: true))
+                }
+                .disabled(waitingRows.isEmpty)
                 // Every error of the rows shown, for a ticket.
                 Button(L("Copy all errors", "Alle Fehler kopieren")) {
                     Pasteboard.copy(Self.errorList(errorRows))

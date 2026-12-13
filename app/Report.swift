@@ -151,9 +151,12 @@ struct ReportView: View {
     @AppStorage("demoMode") private var demoMode = false
     @State private var entries: [JournalEntry] = []
     @State private var error: String?
+
+    /// "" = everyone.
+    @State private var owner = ""
     /// Made once per change, in the background: it reads the whole history.
     @State private var report: PeriodReport?
-    private var inputs: String { "\(days)|\(entries.count)|\(entries.last?.id ?? "")|\(savings.ledgerAt?.timeIntervalSince1970 ?? 0)|\(savings.ledger != nil)|\(loaded)" }
+    private var inputs: String { "\(days)|\(owner)|\(entries.count)|\(entries.last?.id ?? "")|\(savings.ledgerAt?.timeIntervalSince1970 ?? 0)|\(savings.ledger != nil)|\(loaded)" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -167,6 +170,12 @@ struct ReportView: View {
                 if choice == 0 {
                     Stepper(value: $customDays, in: 1...366) { Text(customDays == 1 ? L("1 day", "1 Tag") : L("\(customDays) days", "\(customDays) Tage")).monospacedDigit() }
                 }
+                if ReportOwners.all(entries).count > 1 {
+                    Picker(L("Owner", "Besitzer"), selection: $owner) {
+                        Text(L("Everyone", "Alle")).tag("")
+                        ForEach(ReportOwners.all(entries), id: \.self) { o in Text(Demo.mask(o)).tag(o) }
+                    }.fixedSize()
+                }
                 Spacer()
                 Button(L("Export CSV …", "CSV exportieren …")) { exportCSV() }.disabled(report?.projects.isEmpty ?? true)
                 Button(L("Export JSON …", "JSON exportieren …")) { if let r = report { save(r.json(mask: Demo.mask), type: .json, ext: "json") } }.disabled(report == nil)
@@ -178,13 +187,15 @@ struct ReportView: View {
                 else { ProgressView().controlSize(.small).padding(24).frame(maxWidth: .infinity) }
             }
             if let error { ErrorText(error).padding(.horizontal, 16).padding(.bottom, 10) }
+            ReportAutoBar().padding(.horizontal, 16).padding(.bottom, 10)
         }
         .frame(minWidth: 560, minHeight: 480)
         .onAppear { reload() }
         .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in reload() }
         .task { if savings.ledger == nil { await savings.loadLedger() } }
         .task(id: inputs) {
-            let list = entries, n = days, ledger = savings.ledger
+            // The savings are not split by owner: left out while one is picked.
+            let list = ReportOwners.filter(entries, owner: owner), n = days, ledger = owner.isEmpty ? savings.ledger : nil
             let made = await Task.detached(priority: .userInitiated) { PeriodReport.make(list, days: n, ledger: ledger) }.value
             if !Task.isCancelled, loaded { report = made }
         }

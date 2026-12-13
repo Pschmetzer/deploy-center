@@ -202,7 +202,7 @@
 <p>Die meisten Hooks nehmen ein leeres POST an. Halte die URL in einer Variable oder in einem Secret-Speicher, nie im Repository:</p>
 <pre tabindex="0" role="region" aria-label="Codebeispiel"><code class="language-bash">curl -fsS -X POST "$DEPLOY_HOOK_URL"</code></pre>
 <p>Eine 2xx-Antwort heißt, dass der Build <b>gestartet</b> wurde, mehr nicht. Er kann beim Hoster trotzdem scheitern, also prüfe ihn dort. Wiederhole bei einem Timeout nicht blind: Die erste Anfrage hat vielleicht schon einen Build gestartet, und die Wiederholung startet einen zweiten.</p>
-<p>Manche Endpunkte brauchen einen Token im Header. Der Deploy-Webhook von Coolify ist ein GET mit API-Token. Der Endpunkt für neue Deployments bei DigitalOcean ist ein POST mit Token und kleinem Body:</p>
+<p>Manche Endpunkte brauchen einen Token im Header. Der Deploy-Webhook von Coolify nimmt ein GET mit API-Token an (der eingebaute Coolify-Host von <code>deploys</code> schickt an denselben Endpunkt ein POST). Der Endpunkt für neue Deployments bei DigitalOcean ist ein POST mit Token und kleinem Body:</p>
 <pre tabindex="0" role="region" aria-label="Codebeispiel 2"><code class="language-bash">curl -fsS -H "Authorization: Bearer $COOLIFY_TOKEN" \
   "https://coolify.example.com/api/v1/deploy?uuid=$UUID&amp;force=false"
 

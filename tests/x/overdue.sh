@@ -28,7 +28,7 @@ has "text: empty" "$(overdue_from "$now" 180 3 4 </dev/null | overdue_print)" "N
 cli overdue >/dev/null 2>&1; expect "cli: an empty journal exits 0" "$?" "0"
 cli overdue --factor 1 >/dev/null 2>&1; expect "cli: --factor 1 refused" "$?" "2"
 cli overdue --min 2 >/dev/null 2>&1; expect "cli: --min 2 refused" "$?" "2"
-cli overdue --days 99999999999 >/dev/null 2>&1; expect "cli: a huge --days refused" "$?" "1"
+cli overdue --days 99999999999 >/dev/null 2>&1; expect "cli: a huge --days refused" "$?" "2"
 cli overdue --bad >/dev/null 2>&1; expect "cli: unknown option, usage" "$?" "2"
 expect "cli: --json" "$(cli overdue --json | jq -c '[.factor, .min, .overdue]')" "[3,4,0]"
 echo "$j" > "$DEPLOYS_JOURNAL"
