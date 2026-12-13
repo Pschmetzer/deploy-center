@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Raycast: "Deploy All Changed" starts only the projects you confirmed (`--only` for each), so a push in between no longer adds one; Raycast and the editor add-on no longer report a finished deploy as timed out when a helper of vercel or gh keeps running; Alfred's plan filter reuses its answer for a minute instead of asking every host at each key press; MCP and integrations READMEs list session control, the archive tool, all Raycast commands and the vercel shim.
+- iPhone app: tap the numbers or an outage to get there; hide a project until tomorrow; choose which notifications you get; Vercel dashboard link; share release notes; whole build log; team id check; unread histories are said.
 - Widgets: lock screen widgets mark old data and no longer cut off a sentence; no "nothing failed" from old or partial data; readable colours, VoiceOver words for the counts, the next deploy as an inline widget, German widget settings.
 - iPhone app: rollbacks are followed after the app was closed; a held-back app reads the state before giving up; newest commits past 250; PRs counted per branch; deploy links wait for the project or say it was not found; Vercel shows "Git connected".
 - Daily Tasks: every preset, prompt block and repo now shows its full prompts (magnifier button, click on a column head, "What Claude gets" in the preset editor, copy all); a badge shows which preset a repo follows; repos carry their site logo or a coloured letter.
