@@ -65,7 +65,7 @@ func paletteOrder(query: String, entries: [(id: String, texts: [String])], recen
 enum PaletteAction: String, CaseIterable {
     case deployChanged, reload, stopAll, journal, settings, costs, logSearch
     case selectChanged, clearSelection, toggleFilter, showAll, demoMode, failedOnly
-case connectPlatform, shortcuts, firstStart, sampleProjects, previewLinks, reviewQueue, dora, depsDrift, staleBranches
+    case connectPlatform, shortcuts, firstStart, sampleProjects, previewLinks, reviewQueue, dora, depsDrift, staleBranches, ciHealth, unreleased, pageWeight, linkCheck, clearRecent
 }
 enum PaletteVerb: String, CaseIterable {
     case deploy, log, open, dashboard, rollback, notes, preview, pin, hide, show
@@ -132,7 +132,7 @@ enum PaletteCommands {
         if store.failedCount() > 0 {
             add(.logSearch, "Search the logs of failed projects", "Logs fehlgeschlagener Projekte durchsuchen", "text.magnifyingglass")
         }
-        if !looksOnly && w.projects > 0 { add(.selectChanged, "Select all changed", "Alle mit Änderungen anhaken", "checkmark.circle") }
+        if !looksOnly && w.projects > 0 { add(.selectChanged, "Select all changed (\(w.projects))", "Alle mit Änderungen anhaken (\(w.projects))", "checkmark.circle") }
         if store.items.values.contains(where: { $0.contains { $0.selected } }) {
             add(.clearSelection, "Clear the selection", "Auswahl leeren", "circle")
         }
@@ -146,12 +146,17 @@ enum PaletteCommands {
         add(.reviewQueue, "Copy the review queue (Markdown)", "Review-Liste kopieren (Markdown)", "checklist")
         add(.dora, "Copy the DORA metrics (Markdown)", "DORA-Kennzahlen kopieren (Markdown)", "gauge")
         add(.depsDrift, "Copy the dependency drift (Markdown)", "Abhängigkeits-Drift kopieren (Markdown)", "shippingbox")
+        add(.linkCheck, "Copy broken links of the sites (Markdown)", "Kaputte Links der Seiten kopieren (Markdown)", "link.badge.plus")
+        add(.pageWeight, "Measure the page weight of the sites", "Seitengewicht der Seiten messen", "scalemass")
+        add(.unreleased, "Copy what is unreleased (Markdown)", "Unveröffentlichtes kopieren (Markdown)", "tag")
+        add(.ciHealth, "Copy the CI health (Markdown)", "CI-Zustand kopieren (Markdown)", "stethoscope")
         add(.staleBranches, "Copy branches to clean up (Markdown)", "Aufzuräumende Branches kopieren (Markdown)", "arrow.triangle.branch")
         add(.connectPlatform, "Connect a platform …", "Plattform verbinden …", "link.badge.plus")
         add(.shortcuts, "Keyboard shortcuts", "Tastenkürzel", "keyboard")
         add(.firstStart, "Show the first-start guide", "Erststart-Anleitung zeigen", "sparkles")
         add(.sampleProjects, "Try with sample projects", "Mit Beispielprojekten ausprobieren", "shippingbox")
         add(.showAll, "Show all platforms", "Alle Plattformen zeigen", "square.grid.2x2")
+        if !recent.isEmpty { add(.clearRecent, "Clear the “Recent” list", "Liste „Zuletzt“ leeren", "trash") }
         add(.demoMode, Demo.on ? "Turn off demo mode" : "Turn on demo mode", Demo.on ? "Demo-Modus ausschalten" : "Demo-Modus einschalten", "theatermasks")
 
         // Only platforms with a tab: a switched-off one may still have its old list in memory.
@@ -659,11 +664,16 @@ struct CommandPaletteHost: ViewModifier {
             case .shortcuts: PaletteCenter.shared.ask("shortcuts")
             case .firstStart: PaletteCenter.shared.ask("firstStart")
             case .sampleProjects: PaletteCenter.shared.ask("sample")
+            case .clearRecent: UserDefaults.standard.removeObject(forKey: PaletteCommands.recentKey)
             case .previewLinks: Task { await PreviewLinks.copy(store) }
             case .reviewQueue: Task { await ReviewQueue.copy(store) }
             case .dora: Task { await DoraReport.copy(store) }
             case .depsDrift: Task { await DepsDrift.copy(store) }
             case .staleBranches: Task { await StaleBranches.copy(store) }
+            case .ciHealth: Task { await CIHealth.copy(store) }
+            case .unreleased: Task { await Unreleased.copy(store) }
+            case .pageWeight: Task { await PageWeight.measure(store) }
+            case .linkCheck: Task { await LinkCheck.copy(store) }
             case .demoMode:
                 let d = UserDefaults.standard
                 d.set(!d.bool(forKey: "demoMode"), forKey: "demoMode")
@@ -728,7 +738,7 @@ private struct PaletteQuestions: ViewModifier {
             // The window's own question, checkbox included; the window deploys once the sheet is gone.
             .sheet(item: $deployItem, onDismiss: {
                 if let i = confirmed { confirmed = nil; store.pendingDeploy = i }
-            }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks) { confirmed = i } }
+            }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks, onDeploy: { confirmed = i }, atHead: true, onLater: { store.deployLater($0) }) }
             .alert(L("Nothing new to deploy", "Nichts Neues zu deployen"), isPresented: binding($unchangedItem)) {
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { unchangedItem = nil }
                 Button(L("Build anyway", "Trotzdem bauen")) { if let i = unchangedItem { store.pendingDeploy = i }; unchangedItem = nil }

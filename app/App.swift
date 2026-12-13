@@ -124,7 +124,7 @@ struct SettingsView: View {
     var body: some View {
         TabView(selection: tab) {
             page(.general) { _ in generalSection.id("general"); notificationsSection.id("notifications"); updatesSection.id("updates"); CommandPaletteSettings() }
-            page(.platforms) { _ in platformsSection; HealthCard(store: store); CertificateList(store: store); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store); StalePreviewsCard(); EnvAgeCard(); DomainExpiryCard() }
+            page(.platforms) { _ in platformsSection; HealthCard(store: store); CertificateList(store: store); HealthScoreCard(store: store); AccountsCard(store: store); FailureGroupsCard(store: store); StalePreviewsCard(); EnvAgeCard(); DomainExpiryCard(); SiteChecksCard(); RuntimesCard(); VulnsCard(); ActionsSecretsCard() }
             page(.projects) { _ in projectsSection; SiteShotSettings() }
             page(.deploy) { _ in
                 deploySection.id("deploy"); AutoDeploySettings().id("autoDeploy"); DeployWindowSettings().id("window"); RulesSettings().id("rules")
@@ -672,7 +672,7 @@ struct SettingsView: View {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // The login shell's PATH takes seconds: read on a thread of its own, not on one of the async pool.
         Thread.detachNewThread { _ = Tool.searchPath }
-        SessionsWatch.shared.start(); DesktopSessionsMonitor.shared.start(); PRsWatch.shared.start(); StatusAlertsWatch.shared.start(); StrandedMonitor.shared.start()
+        SessionsWatch.shared.start(); DesktopSessionsMonitor.shared.start(); PRsWatch.shared.start(); StatusAlertsWatch.shared.start(); StrandedMonitor.shared.start(); ReportAuto.start()
     }
 
     func attach(_ s: Store) {

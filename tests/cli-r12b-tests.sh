@@ -168,6 +168,8 @@ done
 bcomp() { bash -c 'eval "$1"; shift; COMP_WORDS=("$@"); COMP_CWORD=$(( $# - 1 )); _deploys; echo "${COMPREPLY[*]}"' _ "$(cat "$tmp/comp.bash")" "$@"; }
 expect "completion: after --json the command word is found" "$(bcomp deploys --json guard '')" "status schedule"
 expect "completion: ai, gitlab, providers and completion come from the one table" "$(bcomp deploys gitlab ''):$(bcomp deploys providers ''):$(bcomp deploys completion '')" "set-token forget-token:enable disable:zsh bash fish"
+expect "completion: autofix engine" "$(bcomp deploys autofix eng)" "engine"
+expect "help lists autofix engine" "$(env -u DEPLOYS_LIB bash ./deploys help | grep -c 'deploys autofix engine')" "1"
 expect "completion: the subcommands of control" "$(bcomp deploys control h)" "history"
 expect "completion: flags of a command after a dash" "$(bcomp deploys watch x --t)" "--timeout"
 expect "completion: flags of a provider verb" "$(bcomp deploys vercel deploy web --pre)" "--preview"

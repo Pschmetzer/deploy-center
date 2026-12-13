@@ -327,3 +327,45 @@ export function localTime(ms: number): string {
 export function timelineWhen(at: string): string {
   return (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(at) && localTime(Date.parse(at))) || at;
 }
+
+// ---- is it live yet ----
+
+export interface IsLiveRow { project: string; platform: string; state: "live" | "waiting" | "unknown"; liveSince: string | null }
+export interface IsLive { commit: string | null; pr: string | null; merged: boolean; projects: IsLiveRow[] }
+
+/** A commit (7 to 40 hex digits) or a pull request (#42), what `deploys is-live` takes. */
+export function isLiveRef(s: string): string | null {
+  const x = s.trim();
+  return /^([0-9a-f]{7,40}|#[0-9]{1,7})$/i.test(x) ? x : null;
+}
+
+/** `deploys is-live <ref> --exit-zero --json`; null for anything else. */
+export function parseIsLive(stdout: string): IsLive | null {
+  const o = obj(stdout);
+  if (!o || !Array.isArray(o.projects)) return null;
+  const projects: IsLiveRow[] = [];
+  for (const v of o.projects) {
+    const r = rec(v); const project = r && str(r.project);
+    if (!r || !project) continue;
+    const st = r.state === "live" || r.state === "waiting" ? r.state : "unknown";
+    projects.push({ project, platform: str(r.platform) ?? "", state: st, liveSince: str(r.liveSince) });
+  }
+  return { commit: str(o.commit), pr: str(o.pr), merged: o.merged !== false, projects };
+}
+
+/** The message and the lines under it. */
+export function isLiveText(r: IsLive, asked: string): { message: string; detail: string } {
+  if (!r.merged) return { message: t("{0} is not merged: nothing of it can be live.", plain(asked, 20)), detail: "" };
+  if (!r.projects.length) return { message: t("No project's repo holds {0}.", plain(asked, 20)), detail: "" };
+  const live = r.projects.filter((p) => p.state === "live").length;
+  const message = live === r.projects.length
+    ? t("{0} is live on every project ({1}).", plain(asked, 20), r.projects.length)
+    : t("{0} is live on {1} of {2} projects.", plain(asked, 20), live, r.projects.length);
+  const lines = r.projects.map((p) => {
+    const who = `${plain(p.project, 60)}${p.platform ? ` (${plain(p.platform, 20)})` : ""}`;
+    if (p.state === "live") return p.liveSince ? t("{0}: live since {1}", who, plain(p.liveSince, 30)) : t("{0}: live", who);
+    if (p.state === "waiting") return t("{0}: not live yet", who);
+    return t("{0}: unknown (no live commit known, or GitHub did not answer)", who);
+  });
+  return { message, detail: lines.join("\n") };
+}

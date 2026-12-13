@@ -3,8 +3,8 @@
 
 import { execFile } from "node:child_process";
 import * as vscode from "vscode";
-import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadHistory, loadTimeline, loadCaps, loadMonthCost, loadRollbackDry, loadStates, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
-import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, projectOf, localTime, timelineFor, timelineIcon, timelineWhen } from "./insights";
+import { cancelArgs, canCancel, canPreview, canRollback, deployArgs, deployFailure, errorLine, findCli, loadFreeze, loadOutages, loadDeployPreview, loadHistory, loadIsLive, loadTimeline, loadCaps, loadMonthCost, loadRollbackDry, loadStates, parseRollbackDry, rollbackDryArgs, loadPlanTotal, loadProjects, makeRunner, parseDeploy, projectArgs, rollbackArgs, Runner, setCaps, snoozeArgs, snoozeUntil, urlIn } from "./cli";
+import { costStatusText, costTooltip, deployPreviewLines, Freeze, freezeStatusText, freezeTooltip, isLiveRef, isLiveText, MonthCost, OpenOutage, outageStatusText, outageTooltip, pendingDetails, pendingLabel, pendingRows, PendingRow, pendingSummary, rollbackDryText, rollbackPreview, rollbackPreviewText, projectOf, localTime, timelineFor, timelineIcon, timelineWhen } from "./insights";
 import { count, setTranslator, t } from "./i18n";
 import { coalesce } from "./coalesce";
 import { aiPrompt, maskSecrets } from "./log";
@@ -46,6 +46,14 @@ function workspaceRemotes(): Promise<string[]> {
     execFile("git", ["-C", f.uri.fsPath, "remote", "-v"], { timeout: 5000, windowsHide: true },
       (err, stdout) => resolve(err ? [] : parseRemotes(String(stdout))));
   }))).then((all) => [...new Set(all.flat())]);
+}
+
+/** The commit checked out in the first open folder (`git rev-parse HEAD`), or "" outside a git folder. */
+function workspaceHead(): Promise<string> {
+  const f = (vscode.workspace.workspaceFolders ?? []).find((x) => x.uri.scheme === "file");
+  if (!f) return Promise.resolve("");
+  return new Promise((resolve) => execFile("git", ["-C", f.uri.fsPath, "rev-parse", "HEAD"], { timeout: 5000, windowsHide: true },
+    (err, stdout) => resolve(err ? "" : String(stdout).trim())));
 }
 
 export class Controller implements vscode.TreeDataProvider<Project> {
@@ -527,6 +535,28 @@ export class Controller implements vscode.TreeDataProvider<Project> {
     if (p) return this.projectMenu(p);
   }
 
+  /**
+   * Whether a commit or pull request is live yet, per project (`deploys is-live --exit-zero --json`). The box starts with
+   * the commit checked out here; #42 asks for a pull request. Reads GitHub and the journal; starts nothing.
+   */
+  async isLive(): Promise<void> {
+    const run = this.need(); if (!run) return;
+    const head = await workspaceHead();
+    const typed = await vscode.window.showInputBox({
+      title: t("Is it live yet?"),
+      prompt: t("A commit, or a pull request like #42"),
+      value: /^[0-9a-f]{40}$/i.test(head) ? head.slice(0, 12) : "",
+      validateInput: (v) => (isLiveRef(v) ? null : t("A commit (7 to 40 hex characters) or #42")),
+    });
+    const ref = typed === undefined ? null : isLiveRef(typed);
+    if (!ref) return;
+    const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: t("Checking {0}…", ref) },
+      () => loadIsLive(run, ref, cfg().timeoutMs).catch(() => null));
+    if (!r) { void vscode.window.showWarningMessage(t("Could not tell. In a terminal: deploys is-live {0}", ref.startsWith("#") ? `'${ref}'` : ref)); return; }
+    const { message, detail } = isLiveText(r, ref);
+    void vscode.window.showInformationMessage(message, { modal: true, detail });
+  }
+
   /** The month's costs, read again now (the status bar item's click). */
   async showCosts(): Promise<void> {
     if (!this.run) { await this.missingMenu(); return; }
@@ -820,6 +850,7 @@ export function activate(context: vscode.ExtensionContext): void {
   reg("deployCenter.showFreeze", () => c.showFreeze());
   reg("deployCenter.recent", () => c.recent());
   reg("deployCenter.costs", () => c.showCosts());
+  reg("deployCenter.isLive", () => c.isLive());
   reg("deployCenter.rollback", async (a) => { const p = await c.pick(a, canRollback); if (p) await c.rollback(p); });
   reg("deployCenter.openSite", async (a) => { const p = await c.pick(a); if (p) await c.open(p, false); });
   reg("deployCenter.openDashboard", async (a) => { const p = await c.pick(a); if (p) await c.open(p, true); });

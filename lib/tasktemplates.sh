@@ -41,7 +41,7 @@ tasktpl_all() {
 }
 
 tasktpl_lang() {  # tasktpl_lang <value>: sets TASKTPL_LANG or dies
-  case "${1:-}" in en|de) TASKTPL_LANG="$1" ;; *) die "--lang takes en or de" ;; esac
+  case "${1:-}" in en|de) TASKTPL_LANG="$1" ;; *) die_usage "--lang takes en or de" ;; esac
 }
 
 tasktpl_list() {

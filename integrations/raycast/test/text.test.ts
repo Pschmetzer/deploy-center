@@ -7,6 +7,7 @@ import { test } from "node:test";
 import type { ChangedProject } from "../src/lib/deploys";
 import { changesMarkdown } from "../src/lib/changes";
 import { aiPrompt, firstErrorBlock, isErrorLine, maskSecrets } from "../src/lib/log";
+import { isLiveRef, isLiveSummary, parseIsLive } from "../src/lib/text";
 import {
   compareURL,
   followStep,
@@ -389,4 +390,42 @@ test("followStep, planDrift and compareURL", () => {
   );
   assert.equal(compareURL("no link"), null);
   assert.deepEqual(localDayTime("unreadable"), ["unreadable", ""]);
+});
+
+test("isLiveRef: a commit, #42 or a bare number; nothing else", () => {
+  assert.equal(isLiveRef(" abc1234 "), "abc1234");
+  assert.equal(isLiveRef("#42"), "#42");
+  assert.equal(isLiveRef("42"), "#42");
+  for (const bad of ["", "main", "abc12", "#", "#x", "--all", "abc1234 --json", "g".repeat(7)])
+    assert.equal(isLiveRef(bad), null, bad);
+});
+
+test("parseIsLive: live first, malformed rows out; isLiveSummary", () => {
+  const a = parseIsLive({
+    commit: "abc1234def",
+    pr: "42",
+    projects: [
+      { project: "shop-api", platform: "render", state: "waiting", liveSince: null },
+      { project: "shop-web", platform: "vercel", state: "live", liveSince: "2026-12-12 14:03 UTC" },
+      { project: "odd", platform: "x", state: "weird" },
+      { platform: "x" },
+      null,
+    ],
+  })!;
+  assert.deepEqual(
+    a.projects.map((p) => `${p.project}:${p.state}`),
+    ["shop-web:live", "shop-api:waiting", "odd:unknown"],
+  );
+  assert.equal(a.projects[0].liveSince, "2026-12-12 14:03 UTC");
+  assert.equal(isLiveSummary(a, "#42"), "#42 is live on 1 of 3 projects");
+  assert.equal(isLiveSummary({ ...a, projects: [a.projects[0]] }, "#42"), "#42 is live on every project (1)");
+  assert.equal(
+    isLiveSummary(parseIsLive({ commit: null, pr: "7", merged: false, projects: [] })!, "#7"),
+    "#7 is not merged: nothing of it can be live",
+  );
+  assert.equal(
+    isLiveSummary(parseIsLive({ commit: "abc1234", projects: [] })!, "abc1234"),
+    "No project's repo holds abc1234",
+  );
+  for (const bad of [null, [], {}, "x", { projects: "no" }]) assert.equal(parseIsLive(bad), null);
 });

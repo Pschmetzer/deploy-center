@@ -29,9 +29,9 @@ has "text: outside" "$txt" "outside: 2 deploys (1 at weekends), 2 failures (50% 
 has "text: the hint" "$txt" "fail more often here"
 has "text: empty" "$(after_hours_from "$now" 30 8 18 </dev/null | after_hours_print)" "(- failed)"
 cli after-hours --hours 18-08 >/dev/null 2>&1; expect "cli: --hours backwards refused" "$?" "1"
-cli after-hours --hours 8 >/dev/null 2>&1; expect "cli: --hours one number refused" "$?" "1"
+cli after-hours --hours 8 >/dev/null 2>&1; expect "cli: --hours one number refused" "$?" "2"
 cli after-hours --hours 08-25 >/dev/null 2>&1; expect "cli: --hours past 24 refused" "$?" "1"
-cli after-hours --tz ../etc >/dev/null 2>&1; expect "cli: --tz with .. refused" "$?" "1"
+cli after-hours --tz ../etc >/dev/null 2>&1; expect "cli: --tz with .. refused" "$?" "2"
 cli after-hours --bad >/dev/null 2>&1; expect "cli: unknown option, usage" "$?" "2"
 expect "cli: --hours 09-17 --json" "$(cli after-hours --hours 09-17 --json | jq -c '.hours')" '{"from":9,"to":17}'
 echo "$j" > "$DEPLOYS_JOURNAL"

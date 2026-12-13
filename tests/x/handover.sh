@@ -35,7 +35,7 @@ expect "next: the night ends Tuesday 06:00" "$(handover_next "$wf" "tue 01:00 20
 printf '%s' '{"deny":[]}' > "$wf"
 expect "next: no rule, no change" "$(handover_next "$wf" "fri 08:49 2026-12-11")" "null"
 # the command
-cli handover --hours 0 >/dev/null 2>&1; expect "cli: --hours 0 refused" "$?" "1"
+cli handover --hours 0 >/dev/null 2>&1; expect "cli: --hours 0 refused" "$?" "2"
 cli handover --hours 99999999999999999999 >/dev/null 2>&1; expect "cli: a huge --hours refused" "$?" "1"
 cli handover --bad >/dev/null 2>&1; expect "cli: unknown option, usage" "$?" "2"
 has "cli: runs on an empty journal" "$(cli handover)" "Deploy window: none set"

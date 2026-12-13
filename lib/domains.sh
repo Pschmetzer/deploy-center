@@ -24,7 +24,7 @@ domains_main() {
   local warn=30 rc=0 all hosts rows pl nm h d out
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --warn) case "${2:-}" in ''|*[!0-9]*|0) die "--warn takes a number of days, 1 or more" ;; esac; warn="$2"; shift ;;
+      --warn) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--warn takes a number of days, 1 or more" ;; esac; warn="$2"; shift ;;
       *) die "Unknown option $1. Usage: deploys domains [--warn 30] [--json]" ;;
     esac
     shift
