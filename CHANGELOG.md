@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Docs: the CLI page no longer says `deploys rollback` asks first; it starts at once, so run `--dry-run` first.
+- Website: a guide to rolling back on Netlify, Cloudflare Pages, DigitalOcean, Coolify and AWS Amplify (`deploys rollback`, which hosts rebuild), in English and German.
 - Website: a guide to deploying and rolling back from the iPhone with Face ID (connect, Live Activity, widgets, Siri, hide names), in English and German.
 
 - Docs: the integrations overview's MCP row names the site and repo checks, the ten prompts and that stopping a build also needs `DEPLOYS_MCP_ALLOW_DEPLOY=1`, in English and German.
