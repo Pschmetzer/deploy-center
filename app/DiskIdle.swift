@@ -44,8 +44,9 @@ enum DiskIdleText {
         if !r.moved { return L("Nothing was moved from \(name). Rate the folders again.", "Aus \(name) wurde nichts verschoben. Bewerte die Ordner neu.") }
         let n = r.failed ?? 0
         guard n > 0 else { return nil }
-        return L("\(n == 1 ? "1 path" : "\(n) paths") of \(name) could not be moved to the Trash. Rate the folders again.",
-                 "\(n == 1 ? "1 Pfad" : "\(n) Pfade") von \(name) ließ\(n == 1 ? "" : "en") sich nicht in den Papierkorb legen. Bewerte die Ordner neu.")
+        let what = n == 1 ? L("1 path", "1 Pfad") : L("\(n) paths", "\(n) Pfade")
+        return L("Not moved to the Trash: \(what) of \(name). Rate the folders again.",
+                 "Nicht in den Papierkorb gelegt: \(what) von \(name). Bewerte die Ordner neu.")
     }
 
     static func badge(_ rating: String) -> (title: String, color: Color, icon: String) {
