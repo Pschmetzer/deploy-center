@@ -19,6 +19,7 @@ SECRET_HDR = r"(authorization|bearer|token|api[-_]?key|x-api|cookie|secret|priva
 
 RULES = [
     (re.compile(r"\bcurl\b[^|]*?(-H|--header)\s*[\"']?[^\"'\s]*" + SECRET_HDR, re.I), "curl with a secret header on the command line (use -K - and stdin)"),
+    (re.compile(r"\bwget\b[^|]*?--header[=\s]\s*[\"']?[^\"'\s]*" + SECRET_HDR, re.I), "wget with a secret header on the command line"),
     (re.compile(r"\bcurl\b[^|]*?\s(-u|--user|--oauth2-bearer|--proxy-user)\s"), "curl with credentials on the command line"),
     (re.compile(r"\bcurl\b[^|]*?[?&](access_token|token|api_?key|key|secret)=", re.I), "curl with a secret in the URL"),
     (re.compile(r"\bsecurity\b[^|]*add-generic-password\b[^|]*\s-w\s+\S"), "security add-generic-password -w <value> (the keychain item goes through `security -i`)"),
@@ -36,9 +37,14 @@ def default_files():
     return out
 
 
-def scan(path):
-    bad = []
-    heredoc = None
+# A variable that holds a secret header: h="Authorization: Bearer $t", or an array with -H and one.
+HDR_VAR = re.compile(r"(?:^|[\s;(])(?:local\s+|export\s+)?([A-Za-z_][A-Za-z0-9_]*)\+?=\(?\s*(?:[\"']?-H[\"']?\s+)?[\"']" + SECRET_HDR + r"[^\"'=]*:", re.I)
+
+
+def logical_lines(path):
+    """(first line number, text) per command: lines ending in a backslash are joined, so a header on a continuation
+    line is seen with its curl. Heredoc bodies and comment lines are left out."""
+    out, heredoc, buf, start = [], None, "", 0
     with open(path, encoding="utf-8", errors="replace") as f:
         for n, raw in enumerate(f, 1):
             line = raw.rstrip("\n")
@@ -46,15 +52,39 @@ def scan(path):
                 if line.strip() == heredoc:
                     heredoc = None
                 continue
-            m = re.search(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1", line)
-            if m and "<<<" not in line:
-                heredoc = m.group(2)
-            if line.lstrip().startswith("#") or "secrets-ok" in line:
+            if not buf and line.lstrip().startswith("#"):
+                continue  # a comment that shows `cat <<END` starts no heredoc
+            if not buf:
+                start = n
+            if line.endswith("\\") and not line.endswith("\\\\"):
+                buf += line[:-1] + " "
                 continue
-            for rx, why in RULES:
-                if rx.search(line):
-                    bad.append((n, why, line.strip()))
-                    break
+            text, buf = buf + line, ""
+            m = re.search(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1", text)
+            if m and "<<<" not in text:
+                heredoc = m.group(2)
+            out.append((start, text))
+    if buf:
+        out.append((start, buf))
+    return out
+
+
+def scan(path):
+    bad = []
+    lines = logical_lines(path)
+    hvars = {m.group(1) for _, t in lines if "secrets-ok" not in t for m in HDR_VAR.finditer(t)}
+    var_rx = re.compile(r"\b(curl|wget)\b[^|]*?(?:-H|--header=?)\s*[\"']?\$\{?(" + "|".join(map(re.escape, sorted(hvars))) + r")\b") if hvars else None
+    arr_rx = re.compile(r"\b(curl|wget)\b[^|]*?\$\{(" + "|".join(map(re.escape, sorted(hvars))) + r")\[@\]\}") if hvars else None
+    for n, line in lines:
+        if "secrets-ok" in line:
+            continue
+        for rx, why in RULES:
+            if rx.search(line):
+                bad.append((n, why, line.strip()))
+                break
+        else:
+            if var_rx and (var_rx.search(line) or arr_rx.search(line)):
+                bad.append((n, "curl with a secret header from a variable on the command line (use -K - and stdin)", line.strip()))
     return bad
 
 

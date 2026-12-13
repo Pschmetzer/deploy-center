@@ -187,16 +187,16 @@
 <p>The repository's Pages source must be &quot;GitHub Actions&quot;, and its workflow needs <code>on: workflow_dispatch</code>. Use a fine-grained token with Actions read and write, Pages read and Metadata read, or a classic token with <code>repo</code>.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys providers enable ghpages
 pbpaste | deploys ghpages set-key</code></pre><p>The token is tried with <code>GET /rate_limit</code> and saved in the keychain (<code>deploy-center-ghpages</code>) only if GitHub takes it. It reaches curl on stdin, never as an argument. The variables <code>GITHUB_PAGES_TOKEN</code>, <code>GH_TOKEN</code> and <code>GITHUB_TOKEN</code> are read in that order.</p>
 <h2 id="sites">2. Name your sites</h2>
-<p>Use <code>owner/repo[:workflow.yml[@branch]]</code>. The workflow defaults to <code>pages.yml</code>, the branch to <code>main</code>.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">export DEPLOYS_GHPAGES_SITES=&quot;example/docs:deploy.yml@main example/blog&quot;
+<p>Use <code>owner/repo[:workflow.yml[@branch]]</code>. The workflow defaults to <code>pages.yml</code>, the branch to <code>main</code>.</p><pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-bash">export DEPLOYS_GHPAGES_SITES=&quot;example/docs:deploy.yml@main example/blog&quot;
 # or, saved in ~/.config/deploys/ghpages.json:
 deploys ghpages add example/docs deploy.yml main
 deploys ghpages list</code></pre><p><code>deploys ghpages remove example/docs</code> takes a site out again.</p>
 <h2 id="push">3. Turn push-deploys off yourself</h2>
 <p>This cannot be done from here: GitHub's API cannot edit a workflow's triggers. Remove the <code>push</code> trigger from the workflow file. <code>deploys ghpages autodeploy-off</code> is refused without a call, and a site shows <code>auto: false</code> because its triggers are not read.</p>
 <h2 id="deploy">4. Deploy by hand</h2>
-<p>This dispatches the workflow on the site's branch.</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys ghpages deploy example/docs --yes</code></pre><p>The new run is looked up a few times (<code>DEPLOYS_GHPAGES_POLLS</code>, default 6, 3 seconds apart). The deploy id is the run id. If the run is not listed yet, the answer has no id and says so.</p>
+<p>This dispatches the workflow on the site's branch.</p><pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash">deploys ghpages deploy example/docs --yes</code></pre><p>The new run is looked up a few times (<code>DEPLOYS_GHPAGES_POLLS</code>, default 6, 3 seconds apart). The deploy id is the run id. If the run is not listed yet, the answer has no id and says so.</p>
 <h2 id="follow">5. Follow or cancel the run</h2>
-<p>Follow it, or cancel a run that is queued or in progress:</p><pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys ghpages status example/docs &lt;run id&gt;
+<p>Follow it, or cancel a run that is queued or in progress:</p><pre tabindex="0" role="region" aria-label="Code example 4"><code class="language-bash">deploys ghpages status example/docs &lt;run id&gt;
 deploys ghpages cancel example/docs &lt;run id&gt;
 deploys ghpages latest example/docs
 deploys ghpages doctor</code></pre><p><code>queued</code>, <code>waiting</code>, <code>requested</code> and <code>pending</code> count as queued, <code>in_progress</code> as building, <code>success</code> or <code>neutral</code> as ready, <code>cancelled</code> and <code>skipped</code> as canceled, everything else as failed.</p>

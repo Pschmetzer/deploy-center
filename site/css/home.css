@@ -6,6 +6,8 @@ html{scroll-behavior:smooth;scroll-padding-top:64px}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
+/* links inside running text are underlined, not only coloured (WCAG 1.4.1): the muted text is too close to the link colour */
+.list li>a,.more a,.platforms a,.lead a{text-decoration:underline;text-underline-offset:2px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
 .skip{position:absolute;left:-9999px;top:8px;z-index:100;background:var(--card);padding:8px 14px;border-radius:8px;border:1px solid var(--line)}
 .skip:focus{left:12px}

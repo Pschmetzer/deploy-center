@@ -216,10 +216,10 @@
 <p>Exit 0 means nothing changed, so Vercel skips the build. <code>HEAD^</code> only looks at the newest commit of a push; the <a href="/guides/vercel-ignored-build-step/">Ignored Build Step guide</a> has a script that compares with the last deployment instead.</p>
 <h2 id="netlify">3. Netlify</h2>
 <p>Netlify sets <code>CACHED_COMMIT_REF</code> (the commit of the last build) and <code>COMMIT_REF</code> (the commit being built). Compare the folders between them:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-toml"><span class="c"># netlify.toml, in the site's folder</span>
+<pre tabindex="0" role="region" aria-label="Code example 2"><code class="language-toml"><span class="c"># netlify.toml, in the site's folder</span>
 [build]
   ignore = "bash scripts/netlify-ignore.sh"</code></pre>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash"><span class="c">#!/usr/bin/env bash</span>
+<pre tabindex="0" role="region" aria-label="Code example 3"><code class="language-bash"><span class="c">#!/usr/bin/env bash</span>
 <span class="c"># scripts/netlify-ignore.sh  -  exit 0 = skip the build, exit 1 = build</span>
 [ -n "${CACHED_COMMIT_REF:-}" ] || exit 1                 # no earlier build: build
 [ "$CACHED_COMMIT_REF" != "$COMMIT_REF" ] || exit 1       # nothing to compare with: build
