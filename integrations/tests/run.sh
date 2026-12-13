@@ -684,6 +684,10 @@ expect "prompt: a CLI that fails keeps the cache" "$(DEPLOYS=/usr/bin/false DEPL
 1"
 expect "prompt: nothing waits prints nothing" "$(FAKE_NOTHING=1 DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh)" ""
 expect "prompt: building counts apart" "$(FAKE_BUILDING=site DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh)" "⚙1 ⏳2"
+expect "prompt: --waybar gives one JSON line with a class" "$(FAKE_FAILED=app-web DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --waybar)" '{"text":"✗1 ⏳1","tooltip":"Deploy Center: 1 failed, 1 waiting","class":"failed"}'
+expect "prompt: --waybar in German" "$(DEPLOYS_LANG=de DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --waybar)" '{"text":"✗1 ⏳1","tooltip":"Deploy Center: 1 fehlgeschlagen, 1 warten","class":"failed"}'
+expect "prompt: --waybar while everything is live hides the module" "$(FAKE_NOTHING=1 DEPLOYS_PROMPT_DIR="$pd" prompt/deploys-prompt.sh --refresh --waybar)" '{"text":"","tooltip":"Deploy Center: everything is live","class":"live"}'
+expect "prompt: --waybar before the first read" "$(DEPLOYS=/usr/bin/false DEPLOYS_PROMPT_DIR="$tmp/prompt-none" prompt/deploys-prompt.sh --waybar)" '{"text":"","tooltip":"Deploy Center: not read yet","class":"unknown"}'
 expect "prompt: an unknown option" "$(prompt/deploys-prompt.sh --x 2>&1; echo "rc=$?")" "deploys-prompt: unknown option --x
 rc=2"
 

@@ -59,6 +59,28 @@ set -g status-right '#(~/.local/bin/deploys-prompt.sh --tmux) %H:%M'
 set -g status-interval 60
 ```
 
+## Waybar, Polybar and i3blocks (Linux)
+
+The CLI runs on Linux too. For Waybar, `--waybar` prints one JSON line: the counts as `text`, a tooltip in words, and a
+`class` (`failed`, `building`, `waiting`, `live`, `unknown`) to colour it. The module hides itself while everything is
+live.
+
+```json
+"custom/deploys": {
+  "exec": "~/.local/bin/deploys-prompt.sh --waybar",
+  "return-type": "json",
+  "interval": 60
+}
+```
+
+```css
+#custom-deploys.failed { color: #e5534b; }
+```
+
+Polybar (`type = custom/script`, `exec = ~/.local/bin/deploys-prompt.sh`, `interval = 60`) and i3blocks
+(`command=~/.local/bin/deploys-prompt.sh`, `interval=60`) take the plain segment. `DEPLOYS_LANG=de` gives the Waybar
+tooltip in German.
+
 ## Settings
 
 | Variable | What it does |
@@ -66,6 +88,7 @@ set -g status-interval 60
 | `DEPLOYS` | The CLI to run. Default: the one inside Deploy Center.app, then `deploys` on PATH. |
 | `DEPLOYS_PROMPT_TTL` | Seconds before the cache counts as old and a refresh starts. Default 300. |
 | `DEPLOYS_PROMPT_DIR` | Where the cache (`prompt.json`) lives. Default `${XDG_CACHE_HOME:-~/.cache}/deploy-center`. |
+| `DEPLOYS_LANG` | `de`: the `--waybar` tooltip in German. |
 
 The cache holds only the three counts and the time; no project names. A refresh that cannot read the projects writes
 nothing, so the prompt keeps the last counts and tries again at the next prompt. Two prompts at once start one refresh
