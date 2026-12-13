@@ -108,6 +108,6 @@ struct Row: View {
     private var line: String {
         let state = running.map { $0 == "rollback" ? PhoneProject.stateWord($0) : L("deploying: ", "deployt: ") + PhoneProject.stateWord($0) } ?? p.stateText
         // Auto-deploy on means every push builds: the cost this app is about.
-        return state + " · " + p.provider.rawValue + (p.autoDeploy ? " · " + L("auto-deploy", "Auto-Deploy") : "")
+        return state + " · " + p.provider.rawValue + (p.autoDeploy ? " · " + (p.provider == .vercel ? L("Git connected", "Git verbunden") : L("auto-deploy", "Auto-Deploy")) : "")
     }
 }
