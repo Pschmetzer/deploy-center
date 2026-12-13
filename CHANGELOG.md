@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- MCP server: `deploys_ci_minutes` (GitHub Actions minutes per repo and workflow) and `deploys_desktop_today` (the Claude sessions done today), both read-only.
 - Website: a guide to preview links for a pull request, the review queue and stale previews, in English and German.
 - Website: a guide to `deploys cost-per-pr`, "What each pull request costs in build minutes", in English and German.
 
