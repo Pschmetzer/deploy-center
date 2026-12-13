@@ -11,5 +11,5 @@ func suite_actions_audit() {
     expect("actions audit: an unknown finding stays", ActionsAuditReport.finding("odd"), "odd")
     expect("actions audit: only files with findings", ActionsAuditReport.line(r!.repos[0]).hasPrefix("greet.yml: "), true)
     expect("actions audit: a clean repo has no line", ActionsAuditReport.line(r!.repos[1]), "")
-    expect("actions audit: the folder", ActionsAuditReport.url("acme/shop")?.absoluteString, "https://github.com/acme/shop/tree/HEAD/.github/workflows")
+    expect("actions audit: the folder", ActionsAuditReport.url("acme/shop")?.absoluteString ?? "nil", "https://github.com/acme/shop/tree/HEAD/.github/workflows")
 }
