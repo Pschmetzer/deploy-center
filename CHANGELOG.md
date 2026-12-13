@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `deploys repo-match`: which of your GitHub repos a project without a Git source most likely deploys from, by name (`--all` for every such project); the Mac app's "Link … to a repo" sheet shows the best matches as buttons.
 - `deploys since`: what happened since you last looked (deploys, failures, rollbacks, notes, what fails now), offline from the journal; `--peek` looks without moving the mark. The Mac app says it once as a toast when you come back after 8 hours.
 - Website: German docs pages for getting started, installing the CLI and deploying from CI (`/de/docs/getting-started/`, `/de/docs/install-cli/`, `/de/docs/ci/`), from `README.de.md` and the new `README-CLI.de.md` and `examples/README.de.md`.
 - `deploys eta`: how long the waiting deploys take, one after the other and all at once, from each project's median build time in the journal. The Mac app's "Put this live now?" question says it too ("about 4 min when they build at once").

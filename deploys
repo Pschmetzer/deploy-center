@@ -140,6 +140,7 @@
 #   deploys vercel autodeploy-on <p>|--all    connect Git again from the remembered repo (pushes build again)
 #   deploys vercel deploy <p> [--preview] [--sha <c>] [--wait]   --wait follows it until live or failed
 #   deploys vercel rollback <p>               production back to the previous deployment
+#   deploys repo-match <p>...|--all [--json]   which of your GitHub repos a project without a Git source most likely deploys from (by name; links nothing)
 #   deploys vercel map <p> <owner/repo> [br] [--no-check]   say where a project deploys from
 #                                             (GitLab: gitlab.com/group/name, see docs/GITLAB.md)
 #   deploys vercel team [<id>] [--no-check]   show or set the Vercel team
